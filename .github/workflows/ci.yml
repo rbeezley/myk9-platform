@@ -18,7 +18,7 @@ on:
   # on top of the current `main` before it lands. The required checks must
   # report on that queue commit, or the queue times every PR out. The `main`
   # push run that follows skips its jobs when this run already passed on the
-  # same SHA (the `queue-verdict` job below).
+  # same SHA, or a PR run passed on the same tree (the `queue-verdict` job below).
   merge_group:
     types: [checks_requested]
 
@@ -44,39 +44,75 @@ env:
   TURBO_TEAM: ${{ vars.TURBO_TEAM }}
 
 jobs:
-  # Runs only on `main` pushes. When the merge queue already ran this workflow
-  # green on exactly this SHA, it outputs `tested=true` and every other job
-  # skips, so a queued PR is not tested twice (MYK9-2239). Anything else (a
-  # direct push, a failed or missing queue run, a GitHub query that fails)
-  # outputs `tested=false` and the full suite runs: see
-  # scripts/qa/ci-queue-verdict.sh. On PR and merge-queue runs it is skipped,
-  # and the other jobs' `!failure() && !cancelled()` lets them run anyway; a
-  # bare `needs:` on a skipped job would skip them too.
-  # Also skipped until the repository variable MERGE_QUEUE_ENABLED is 'true'
-  # (set with the ruleset change, docs/plan-merge-queue.md), so without a
-  # queue no `main` push waits for a runner to run this job first.
+  # Runs only on `main` pushes. When this exact code already passed CI, it
+  # outputs `tested=true` and every other job skips, so a merge is not tested
+  # twice. Two independent answers, either one is enough:
+  #   - the merge queue ran this workflow green on this very SHA (only while
+  #     the repository variable MERGE_QUEUE_ENABLED is 'true', MYK9-2239,
+  #     scripts/qa/ci-queue-verdict.sh);
+  #   - a pull request run passed on a tree identical to this commit's tree,
+  #     i.e. nothing else merged between that run and the squash (MYK9-2588,
+  #     scripts/qa/ci-tree-verdict.sh). It reads the `ci-tested-tree` notice
+  #     the PR run's Smoke scope job records.
+  # Anything else (a direct push, a draft or failed PR run, a different tree,
+  # a GitHub query that fails) outputs `tested=false` and the full suite runs.
+  # On PR and merge-queue runs it is skipped, and the other jobs'
+  # `!failure() && !cancelled()` lets them run anyway; a bare `needs:` on a
+  # skipped job would skip them too.
   queue-verdict:
     name: Queue verdict
     runs-on: ubuntu-latest
-    # The script waits up to 30 minutes for an in-progress queue run.
+    # The queue step waits up to 30 minutes for an in-progress queue run (only
+    # while the merge queue is on); the tree step makes a handful of API calls.
     timeout-minutes: 35
-    if: github.event_name == 'push' && vars.MERGE_QUEUE_ENABLED == 'true'
+    if: github.event_name == 'push'
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+      pull-requests: read
     outputs:
-      tested: ${{ steps.verdict.outputs.tested }}
+      tested: ${{ steps.final.outputs.tested }}
 
     steps:
       - uses: actions/checkout@v7
         with:
-          sparse-checkout: scripts/qa/ci-queue-verdict.sh
+          sparse-checkout: |
+            scripts/qa/ci-queue-verdict.sh
+            scripts/qa/ci-tree-verdict.sh
           sparse-checkout-cone-mode: false
 
       - name: Did the merge queue already test this commit?
-        id: verdict
+        id: queue
+        continue-on-error: true
+        if: vars.MERGE_QUEUE_ENABLED == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ github.sha }}
           REPO: ${{ github.repository }}
         run: bash scripts/qa/ci-queue-verdict.sh
+
+      - name: Did a pull request already pass on exactly this code?
+        id: tree
+        continue-on-error: true
+        if: steps.queue.outputs.tested != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+          REPO: ${{ github.repository }}
+        run: bash scripts/qa/ci-tree-verdict.sh
+
+      - name: Verdict
+        id: final
+        env:
+          QUEUE_TESTED: ${{ steps.queue.outputs.tested }}
+          TREE_TESTED: ${{ steps.tree.outputs.tested }}
+        run: |
+          if [[ "$QUEUE_TESTED" == "true" || "$TREE_TESTED" == "true" ]]; then
+            echo "tested=true" >>"$GITHUB_OUTPUT"
+          else
+            echo "tested=false" >>"$GITHUB_OUTPUT"
+          fi
 
   # Browser smoke tests are valuable for runtime/UI changes, but too expensive
   # for docs/tooling-only PRs. This job keeps required CI checks present while
@@ -163,6 +199,21 @@ jobs:
             echo "run=false" >>"$GITHUB_OUTPUT"
             echo "reason=no frontend/runtime files changed" >>"$GITHUB_OUTPUT"
           fi
+
+      # MYK9-2588: record the tree this run tested. Every job in the run checks
+      # out the same github.sha, so this is the tree every job tested. The
+      # `main` push run's Queue verdict job (scripts/qa/ci-tree-verdict.sh)
+      # reads it to skip its jobs when the squash commit holds the same tree.
+      # PR runs only: a push run's tree is not evidence about any other commit.
+      # The smoke fields are recorded because `main` never honours the
+      # skip-smoke label; the reason is last and takes the rest of the line.
+      - name: Record the tested tree
+        if: github.event_name == 'pull_request'
+        env:
+          SMOKE_RUN: ${{ steps.scope.outputs.run }}
+          SMOKE_REASON: ${{ steps.scope.outputs.reason }}
+        run: |
+          echo "::notice title=ci-tested-tree::tree=$(git rev-parse 'HEAD^{tree}') smoke_run=${SMOKE_RUN} smoke_reason=${SMOKE_REASON}"
 
   quality:
     name: Quality Checks

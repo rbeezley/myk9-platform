@@ -1,5 +1,5 @@
 /**
- * The two confirms for club admin role changes, shared by the Admins tab and the Members row menu
+ * The two confirms for club admin role changes, shared by the header Add menu and the Members row menu
  * (MYK9-2364) so both ask the same question before the same RPC runs.
  */
 import React, { useState } from 'react';

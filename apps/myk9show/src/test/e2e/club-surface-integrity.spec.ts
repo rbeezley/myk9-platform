@@ -94,7 +94,7 @@ test.describe('club surface integrity — read-only', () => {
     await signInAsAdmin(page, '/club-admin/members');
     await expect(
       page
-        .getByRole('tab', { name: 'Officers' })
+        .getByRole('button', { name: 'Add', exact: true })
         .or(page.getByText(/More than one club is linked|couldn.t verify your club access/i))
     ).toBeVisible({
       timeout: 30_000,

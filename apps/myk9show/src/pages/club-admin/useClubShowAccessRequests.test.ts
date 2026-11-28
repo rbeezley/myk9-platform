@@ -70,11 +70,10 @@ describe('useClubShowAccessRequests', () => {
     const { result } = renderTheHook();
 
     await waitFor(() => {
-      expect(result.current.roleRequestsTabProps.pendingRequests).toHaveLength(1);
+      expect(result.current.roleRequestsProps.requests).toHaveLength(1);
     });
 
-    expect(result.current.roleRequestsTabProps.pendingRequests[0]?.id).toBe('request-1');
-    expect(result.current.clubMembersTabs.find(tab => tab.id === 'show-access')?.badge).toBe(1);
+    expect(result.current.roleRequestsProps.requests[0]?.id).toBe('request-1');
   });
 
   it('invalidates the club officials after approving a secretary request', async () => {
@@ -86,7 +85,7 @@ describe('useClubShowAccessRequests', () => {
       secretaryNames: [],
     });
 
-    result.current.roleRequestsTabProps.onApproveRequest('request-1');
+    result.current.roleRequestsProps.onApprove('request-1');
 
     await waitFor(() => expect(approveClubRoleRequest).toHaveBeenCalledWith('request-1'));
     await waitFor(() =>

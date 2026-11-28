@@ -9,7 +9,7 @@
  *
  * DESIGN PRINCIPLE (guardrail): a request is an ask; it never grants
  * anything. The club admin's appointment (grant_club_secretary, driven from
- * the Show Access tab) remains the only grant. This card only submits an ask
+ * the Add menu or a row menu on the Members list) remains the only grant. This card only submits an ask
  * and reflects its own status back — pending ("Under review") or a standing
  * denial (rendered as unavailable, not as a re-askable button).
  *
@@ -110,7 +110,7 @@ export const RequestShowAccessCard: React.FC<RequestShowAccessCardProps> = ({ cl
             <p className="text-sm text-muted-foreground">
               Ask {club.name} to appoint you as a secretary. This sends a request to the club
               &apos;s admins — it does not grant access on its own. They can approve or deny it from
-              Members &gt; Show secretaries.
+              the requests card on their Members page.
             </p>
             <FormField label="Why are you asking?" fieldId="show-access-note" required>
               <Textarea

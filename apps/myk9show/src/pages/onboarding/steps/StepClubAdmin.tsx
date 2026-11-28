@@ -3,7 +3,7 @@
  *
  * A quick check, not a form: it points at the pages that already own the club
  * profile (/clubs/:id, "Edit club" in its Actions menu) and the officers
- * (/club-admin/members, Officers tab). Nothing here edits club data.
+ * (/club-admin/members, the one Members list). Nothing here edits club data.
  */
 
 import { Building2 } from 'lucide-react';

@@ -17,28 +17,28 @@ import { signInAsAdmin } from '../helpers/testUsers';
  * club-admin-only fixture (TEST_USERS.CLUB_ADMIN, MYK9-137) exists for that, and
  * needs E2E_CLUB_ADMIN_PASSWORD provisioned before it can sign in.
  *
- * Add Member / Assign Officer dialogs are opened and verified, then cancelled
+ * Add Member / Assign Officer dialogs (from the header Add menu) are opened and verified, then cancelled
  * without saving — the club roster is shared fixture data other specs and the
  * screenshot-docs guides read from.
  */
 
 test.describe('Club-admin membership + staffing journey', () => {
-  test('members tab shows Members/Officers tabs and the Add Member dialog', async ({ page }) => {
+  test('members tab is one list with an Add menu that opens the Add Member dialog', async ({
+    page,
+  }) => {
     await signInAsAdmin(page, '/club-admin/members');
     // /club-admin/members redirects to the Members tab of the club page (MYK9-1293).
     await expect(page).toHaveURL(/\/clubs\/[^/?]+\?.*tab=members/, { timeout: 20_000 });
 
-    // Two tab strips: the club page's own, and the manager's "Member management" strip.
+    // One list (MYK9-2364): the manager has no sub-tab strip of its own.
     const clubPageTabs = page
       .getByRole('tablist')
       .filter({ has: page.getByRole('tab', { name: /Upcoming Shows/ }) });
-    const memberManagementTabs = page.getByRole('tablist', { name: 'Member management' });
-    const membersTab = clubPageTabs.getByRole('tab', { name: /^Members/ });
-    const officersTab = memberManagementTabs.getByRole('tab', { name: 'Officers' });
-    await expect(membersTab).toBeVisible();
-    await expect(officersTab).toBeVisible();
+    await expect(clubPageTabs.getByRole('tab', { name: /^Members/ })).toBeVisible();
+    await expect(page.getByRole('tablist', { name: 'Member management' })).toHaveCount(0);
 
-    await page.getByRole('button', { name: 'Add Member' }).click();
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Add member' }).click();
     await expect(page.getByText('Add Member', { exact: true }).last()).toBeVisible();
     await expect(page.getByText('Person', { exact: true })).toBeVisible();
     await expect(page.getByText('Membership Type', { exact: true })).toBeVisible();
@@ -48,21 +48,16 @@ test.describe('Club-admin membership + staffing journey', () => {
     await page.getByRole('button', { name: 'Cancel' }).click();
   });
 
-  test('officers tab shows the Assign Officer dialog with a position field', async ({ page }) => {
+  test('Add > Add officer by name shows the Assign Officer dialog with a position field', async ({
+    page,
+  }) => {
     await signInAsAdmin(page, '/club-admin/members');
     await expect(page).toHaveURL(/\/clubs\/[^/?]+\?.*tab=members/, { timeout: 20_000 });
 
-    await page.getByRole('tab', { name: 'Officers' }).click();
-    const officersPanel = page.getByRole('tabpanel', { name: 'Officers' });
-    const assignOfficerButton = officersPanel
-      .getByRole('button', { name: 'Assign Officer' })
-      .first();
-
-    await expect(assignOfficerButton).toBeVisible({
-      timeout: 15_000,
-    });
-    // The toolbar and empty-state buttons intentionally trigger the same dialog.
-    await assignOfficerButton.click();
+    const addMenu = page.getByRole('button', { name: 'Add', exact: true });
+    await expect(addMenu).toBeVisible({ timeout: 15_000 });
+    await addMenu.click();
+    await page.getByRole('menuitem', { name: 'Add officer by name' }).click();
 
     await expect(page.getByText('Assign Officer', { exact: true }).last()).toBeVisible();
     await expect(page.getByLabel('Position')).toBeVisible();

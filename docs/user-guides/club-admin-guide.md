@@ -116,13 +116,13 @@ If your club needs any of those done, ask your secretary — or grant secretary 
 
 ## Section 3 — Appoint a Show Secretary
 
-Show access is managed from the **Members** tab of your club's page, on its **Show secretaries** tab and in each member's action menu, not from the show itself. This is how you give **someone else** the operational role — you do not grant it to yourself. Your own club admin role already covers your club's shows (see [Section 2](#section-2--your-clubs-shows)).
+Show access is managed from the **Members** tab of your club's page, from the **Add** menu and each person's action menu, not from the show itself. This is how you give **someone else** the operational role — you do not grant it to yourself. Your own club admin role already covers your club's shows (see [Section 2](#section-2--your-clubs-shows)).
 
 When you appoint someone to show access, they can manage any of your club's shows, and they get the three things your own role does not carry: entering on an exhibitor's behalf (mail-in, phone, walk-up) and late entries, entering results from paper scoresheets, and volunteer scheduling. Everything else — entries, run order, show-day operations, results, and registry submission — they share with you.
 
 **The person does not need to be a club member.** Appointment is the grant, and club membership is not checked, so you can appoint a hired or professional secretary who is not on your roster. A member whose membership lapses, is suspended, or is resigned keeps show access until you revoke it.
 
-**To appoint anyone with a myK9Show account:** open **My Club** → **Members**, go to the **Show secretaries** tab, click **Appoint show secretary**, search for the person by name or email, select them, and click **Appoint**. A person who is not on your member list shows a **Not a club member** badge. That is only a note: you can still appoint them.
+**To appoint anyone with a myK9Show account:** open **My Club** → **Members**, click **Add**, choose **Appoint show secretary**, search for the person by name or email, select them, and click **Appoint**. A person who is not on your member list shows a **Not a club member** badge. That is only a note: you can still appoint them.
 
 **To appoint someone already on your member list:**
 
@@ -131,13 +131,13 @@ When you appoint someone to show access, they can manage any of your club's show
 3. Click **⋮** (the action menu) next to their name.
 4. Under **Show secretary**, click **Appoint show secretary**.
 
-![Members tab — members with the Show secretary badge on those who can run shows](../screenshots/C-03.png)
+![Members tab — people with the Show secretary badge on those who can run shows](../screenshots/C-03.png)
 
-The member's row now shows a **Show secretary** badge (key icon) indicating active show access. They can sign in and immediately access show management for all of your club's shows.
+The person's row now shows a **Show secretary** badge (key icon) indicating active show access. To see only your secretaries, open the **View** list above the table and choose **Show secretaries**; people who are not club members are listed there too. They can sign in and immediately access show management for all of your club's shows.
 
-**When someone asks for access:** an exhibitor can ask your club for secretary access from **Request additional access**. Every active club admin of your club receives an email with their name, email address, and reason. The request also appears on the **Show secretaries** tab under **Pending requests**, which shows a count badge while requests are waiting. Click **Approve** to appoint them, or **Deny** to decline, optionally with a reason. The requester is emailed either way, and your reason is included in the email. They also see the decision, and your reason, when they return to **Request additional access**.
+**When someone asks for access:** an exhibitor can ask your club for secretary access from **Request additional access**. Every active club admin of your club receives an email with their name, email address, and reason. The request also appears in the card above the Members list under **Show secretary requests**, which shows a count while requests are waiting. Click **Approve** to appoint them, or **Deny** to decline, optionally with a reason. The requester is emailed either way, and your reason is included in the email. They also see the decision, and your reason, when they return to **Request additional access**.
 
-**To revoke access:** open the same **⋮** menu and click **Revoke show secretary**, or use **Revoke** on the **Show secretaries** tab. The person loses management access immediately. If they are a club member, they stay one.
+**To revoke access:** open the same **⋮** menu and click **Revoke show secretary**, and confirm. The person loses management access immediately. If they are a club member, they stay one.
 
 > **Note:** Show access is club-wide — anyone you appoint can manage all of your club's shows, not just one. There is no show-by-show secretary access: naming someone as an official on one show is paperwork only and grants nothing. Judges are assigned to shows or classes separately and do not need to be club members.
 
@@ -145,7 +145,7 @@ The member's row now shows a **Show secretary** badge (key icon) indicating acti
 
 ## Section 4 — Connect Your Bank Account to Receive Payouts
 
-Before your club can receive entry fee revenue, a treasurer needs to complete Stripe's onboarding. This takes about 10 minutes and only needs to be done once per club. The bank step needs a club admin. If your treasurer is not one yet, add them first (see [Section 7](#section-7--club-members), **Admins tab**), then point them to this section: the steps below are theirs.
+Before your club can receive entry fee revenue, a treasurer needs to complete Stripe's onboarding. This takes about 10 minutes and only needs to be done once per club. The bank step needs a club admin. If your treasurer is not one yet, add them first (see [Section 7](#section-7--club-members), **Add → Add admin by email**), then point them to this section: the steps below are theirs.
 
 **Have this ready before you start:**
 
@@ -246,22 +246,22 @@ Two things: Stripe's card processing, which myK9Show neither sets nor receives, 
 
 ## Section 7 — Club Members
 
-The **Members** tab lists your club's member roster. Each member has a **Type** (Full Member, Associate, Junior or Honorary) and a **Status** (Active, Lapsed, Suspended or Resigned). Use it to add members, change their type or status, and give or take away show access.
+The **Members** tab is one list of everyone with a part in your club: members, admins, show secretaries and officers. Each person who is a member has a **Type** (Full Member, Associate, Junior or Honorary) and a **Status** (Active, Lapsed, Suspended or Resigned). Use it to add members, change their type or status, and give or take away admin access, show access and officer titles. A person who holds a role shows a badge beside their name (**Admin**, **Show secretary**, or an officer title such as **President**). A person with a role who is not a club member shows **Not a club member** and has no membership options in their menu.
 
-> **Note:** This is not a general membership roster. It lists only people who have been added to your club in myK9Show. Membership alone does not let anyone set up or run shows; that is appointing a **Show secretary** (Section 3).
+> **Note:** This is not a general membership roster. It lists only people who have been added to your club in myK9Show, plus anyone you have made an admin, secretary or officer. Membership alone does not let anyone set up or run shows; that is appointing a **Show secretary** (Section 3).
 
 **View current members:**
 
 1. In the sidebar, open **My Club**, then **Members**. Your club's page opens on its **Members** tab.
-2. The **Members** view lists each person with their type and status. Switch between **All**, **Active**, **Lapsed**, **Suspended** and **Resigned**, or search by name or email.
+2. The list shows each person with their type and status. Use **View** to switch between **All**, **Admins**, **Show secretaries** and **Officers**, use the **Status** filter for **Active**, **Lapsed**, **Suspended** or **Resigned**, or search by name or email.
 
-![Club Members tab — the Members, Officers, Show secretaries and Admins sub-tabs above Membership requests](../screenshots/C-06.png)
+![Club Members tab — one list with role badges, the View and Status filters, and the Add menu](../screenshots/C-06.png)
 
-**Membership requests:** exhibitors can ask to join your club from **Request additional access**. Every active club admin of your club receives an email about each request. Waiting requests appear at the top of the **Members** view under **Membership requests**, and the tab shows a count badge. **Approve** adds the person to the member list as an active member, without show access. **Deny** declines, with an optional reason. The requester is emailed either way, and your reason is included. A denied person cannot send the same request again, but you can still add them yourself at any time.
+**Membership requests:** exhibitors can ask to join your club from **Request additional access**. Every active club admin of your club receives an email about each request. Waiting requests appear in a card above the list under **Membership requests**, with a count. **Approve** adds the person to the member list as an active member, without show access. **Deny** declines, with an optional reason. The requester is emailed either way, and your reason is included. A denied person cannot send the same request again, but you can still add them yourself at any time.
 
 **Add a member:**
 
-1. On the Members tab, click **Add Member**.
+1. On the Members tab, click **Add**, then **Add member**.
 2. Search for the person by name or email and select them.
 3. Choose a **Membership Type**.
 4. Click **Add Member** — they are on the roster immediately.
@@ -276,19 +276,19 @@ If the person does not appear in the search, they may not have a myK9Show accoun
 2. Choose **Change Type** or **Change Status** and pick the new value, or choose **Remove Member**.
 3. For **Remove Member**, confirm with **Remove member**. They are off the roster immediately.
 
-**Admins tab:**
+**Admins:**
 
-Use the **Admins** tab to give another person club admin access, for example your treasurer. Club admins can edit the club, manage members, appoint secretaries and open Payments.
+Give another person club admin access, for example your treasurer. Club admins can edit the club, manage members, appoint secretaries and open Payments.
 
-1. On the Members page, open the **Admins** tab.
-2. Under **Add an admin**, type the email on their myK9Show account and click **Add admin**.
+1. On the Members page, click **Add**, then **Add admin by email**. For someone already in the list, open their **⋮** menu and choose **Make admin** instead.
+2. Type the email on their myK9Show account and click **Add admin**.
 3. Confirm "Add (their email) as an admin of (your club)?" with **Add admin**. They become an admin at once.
 
-The person needs a myK9Show account first. To take access away, click **Remove admin** beside their name and confirm. A club always keeps at least one admin, so the last one cannot be removed. Changing admins may ask you to type your password again.
+The person needs a myK9Show account first. To take access away, open their **⋮** menu, choose **Remove admin** and confirm. To see only your admins, choose **Admins** in the **View** list. A club always keeps at least one admin, so the last one cannot be removed. Changing admins may ask you to type your password again.
 
-**Officers tab:**
+**Officers:**
 
-The **Officers** tab tracks the club's formal officers. Click **Assign Officer**, choose the person and a **Position** (President, Vice President, Secretary, Treasurer or Board Member). This is for your club's internal reference. It does not change what anyone can do in the app.
+Officer titles are the club's formal positions. Open a person's **⋮** menu and choose **Set officer title**, then pick a **Position** (President, Vice President, Secretary, Treasurer or Board Member). To list someone who has no myK9Show account, click **Add**, then **Add officer by name**, and type their name. Titles print in your premium list and change nothing else: they do not change what anyone can do in the app. To take a title away, open the person's **⋮** menu and choose **Remove** followed by the title. A person can hold more than one title. **Event Committee** is its own card under the list.
 
 ---
 

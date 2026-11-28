@@ -45,7 +45,7 @@ describe('MockTaskCard', () => {
     expect(onTick).toHaveBeenCalledWith('3.4', true);
   });
 
-  it('saves both minutes boxes with the other one kept, only when changed', async () => {
+  it('reports only the field that changed, and only when it changed', async () => {
     const { user, onMinutes } = setup();
 
     const access = screen.getByLabelText('Minutes in your Access program (roughly)');
@@ -54,12 +54,17 @@ describe('MockTaskCard', () => {
     expect(onMinutes).not.toHaveBeenCalled();
     await user.tab();
     expect(onMinutes).toHaveBeenCalledTimes(1);
-    expect(onMinutes).toHaveBeenCalledWith({ minutes: 20, accessMinutes: 12 });
+    expect(onMinutes).toHaveBeenCalledWith('accessMinutes', 12);
 
     const ours = screen.getByLabelText('Minutes it took');
     await user.click(ours);
     await user.tab();
     expect(onMinutes).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows no count until the saved ticks have loaded', () => {
+    setup({ countsLoaded: false });
+    expect(screen.queryByText('0 of 9')).not.toBeInTheDocument();
   });
 
   it('refuses junk minutes with a message and saves nothing', async () => {

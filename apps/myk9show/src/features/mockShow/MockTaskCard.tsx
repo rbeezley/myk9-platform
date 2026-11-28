@@ -3,7 +3,7 @@ import { MockNoteBox } from './MockNoteBox';
 import { MockStepRow } from './MockStepRow';
 import { CLUB_REQUEST_TASK } from './mockShowTickets';
 import { MOCK_SHOW_NOTE_PROMPTS, countSteps, type MockShowTask } from './mockShowSheet';
-import type { MockTaskMinutes } from './mockShowProgress';
+import type { MinutesField, MockTaskMinutes } from './mockShowProgress';
 import type { SupportTicket } from '../support/supportTickets';
 
 interface MockTaskCardProps {
@@ -13,9 +13,11 @@ interface MockTaskCardProps {
   minutes: MockTaskMinutes;
   ticket: SupportTicket | null;
   onTick: (stepId: string, ticked: boolean) => void;
-  onMinutes: (minutes: MockTaskMinutes) => void;
+  onMinutes: (field: MinutesField, value: number | null) => void;
   /** Shown above the note box for "Asking for your club" in place of the generic label. */
   noteLabel?: string;
+  /** False until the saved ticks have loaded: no count is shown, so no false "0 of 9". */
+  countsLoaded?: boolean;
   /** True until the saved ticks and minutes have loaded, so nothing can overwrite them. */
   disabled?: boolean;
 }
@@ -28,6 +30,7 @@ export function MockTaskCard({
   onTick,
   onMinutes,
   noteLabel,
+  countsLoaded = true,
   disabled = false,
 }: MockTaskCardProps) {
   const isClubRequest = task.number === CLUB_REQUEST_TASK;
@@ -42,12 +45,14 @@ export function MockTaskCard({
         ) : (
           <h3 className="text-base font-semibold sm:text-lg">{`Task ${task.number}. ${task.name}`}</h3>
         )}
-        <p
-          className="text-sm font-medium text-muted-foreground"
-          aria-label={`${isClubRequest ? 'Asking for your club' : `Task ${task.number}`}: ${ticked} of ${total} steps ticked`}
-        >
-          {ticked} of {total}
-        </p>
+        {countsLoaded && (
+          <p
+            className="text-sm font-medium text-muted-foreground"
+            aria-label={`${isClubRequest ? 'Asking for your club' : `Task ${task.number}`}: ${ticked} of ${total} steps ticked`}
+          >
+            {ticked} of {total}
+          </p>
+        )}
       </div>
 
       <ul className="mt-2 space-y-1">
@@ -69,14 +74,14 @@ export function MockTaskCard({
               id={`mock-minutes-${task.number}`}
               label="Minutes it took"
               value={minutes.minutes}
-              onCommit={value => onMinutes({ ...minutes, minutes: value })}
+              onCommit={value => onMinutes('minutes', value)}
               disabled={disabled}
             />
             <MockMinutesField
               id={`mock-access-minutes-${task.number}`}
               label="Minutes in your Access program (roughly)"
               value={minutes.accessMinutes}
-              onCommit={value => onMinutes({ ...minutes, accessMinutes: value })}
+              onCommit={value => onMinutes('accessMinutes', value)}
               disabled={disabled}
             />
           </>

@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -13,7 +14,7 @@ import {
   saveMockStepTick,
   saveMockTaskMinutes,
   type MockShowProgress,
-  type MockTaskMinutes,
+  type MinutesField,
 } from './mockShowProgress';
 import {
   listMyMockTestTickets,
@@ -24,28 +25,40 @@ import {
 
 const progressKey = (userId: string | undefined) => ['mock-show-progress', userId ?? null] as const;
 
-/** What one save changes: a step tick, or a task's two minutes. */
+/** What one save changes: a step tick, or ONE of a task's two minutes. */
 export type MockProgressChange =
   | { kind: 'step'; stepId: string; ticked: boolean }
-  | { kind: 'minutes'; number: number; minutes: MockTaskMinutes };
+  | { kind: 'minutes'; number: number; field: MinutesField; value: number | null };
 
 function applyChange(progress: MockShowProgress, change: MockProgressChange): MockShowProgress {
   if (change.kind === 'step') {
     return { ...progress, steps: { ...progress.steps, [change.stepId]: change.ticked } };
   }
-  return { ...progress, minutes: { ...progress.minutes, [change.number]: change.minutes } };
+  const current = progress.minutes[change.number] ?? EMPTY_TASK_MINUTES;
+  return {
+    ...progress,
+    minutes: { ...progress.minutes, [change.number]: { ...current, [change.field]: change.value } },
+  };
 }
 
-/** The change that puts back what was there before `change`, leaving every other key alone. */
-function undoChange(before: MockShowProgress, change: MockProgressChange): MockProgressChange {
+/** The change that puts back what `progress` holds for the key `change` touches. */
+function restoreOf(progress: MockShowProgress, change: MockProgressChange): MockProgressChange {
   if (change.kind === 'step') {
-    return { kind: 'step', stepId: change.stepId, ticked: before.steps[change.stepId] === true };
+    return { kind: 'step', stepId: change.stepId, ticked: progress.steps[change.stepId] === true };
   }
-  return {
-    kind: 'minutes',
-    number: change.number,
-    minutes: before.minutes[change.number] ?? EMPTY_TASK_MINUTES,
-  };
+  const current = progress.minutes[change.number] ?? EMPTY_TASK_MINUTES;
+  return { ...change, value: current[change.field] };
+}
+
+const changeKey = (change: MockProgressChange) =>
+  change.kind === 'step' ? `step:${change.stepId}` : `${change.field}:${change.number}`;
+
+/** What is known about one key while saves of it are in flight. */
+interface KeyState {
+  /** The last value known to be saved, or the value before the first save started. */
+  baseline: MockProgressChange;
+  baselineSeq: number;
+  latest: number;
 }
 
 export const MOCK_SAVE_FAILED = {
@@ -65,6 +78,9 @@ export function useMockShowProgress() {
     queryFn: () => loadMockShowProgress(userId!),
   });
 
+  const keys = useRef(new Map<string, KeyState>());
+  const counter = useRef(0);
+
   const mutation = useMutation({
     // 'always': offline, the default would park the save as pending and the tick would
     // stay shown as saved. Failing at once lets onError undo it and say so.
@@ -72,20 +88,37 @@ export function useMockShowProgress() {
     mutationFn: (change: MockProgressChange) =>
       change.kind === 'step'
         ? saveMockStepTick(userId!, change.stepId, change.ticked)
-        : saveMockTaskMinutes(userId!, change.number, change.minutes),
+        : saveMockTaskMinutes(userId!, change.number, change.field, change.value),
     onMutate: async change => {
       await queryClient.cancelQueries({ queryKey: progressKey(userId) });
       const before =
         queryClient.getQueryData<MockShowProgress>(progressKey(userId)) ?? EMPTY_MOCK_SHOW_PROGRESS;
       queryClient.setQueryData<MockShowProgress>(progressKey(userId), applyChange(before, change));
-      return { undo: undoChange(before, change) };
+      // A per-key sequence: with two saves of one key in flight, only the newest may undo,
+      // and it undoes to the last saved value, not to the first save's optimistic one.
+      const key = changeKey(change);
+      const seq = ++counter.current;
+      const state = keys.current.get(key);
+      if (state) state.latest = seq;
+      else
+        keys.current.set(key, { baseline: restoreOf(before, change), baselineSeq: 0, latest: seq });
+      return { key, seq };
+    },
+    onSuccess: (_data, change, context) => {
+      const state = context && keys.current.get(context.key);
+      if (state && context.seq > state.baselineSeq) {
+        state.baseline = change;
+        state.baselineSeq = context.seq;
+      }
     },
     onError: (_error, change, context) => {
-      // Undo only this key, so a save that is still in flight elsewhere is not erased.
-      const current =
-        queryClient.getQueryData<MockShowProgress>(progressKey(userId)) ?? EMPTY_MOCK_SHOW_PROGRESS;
-      if (context)
-        queryClient.setQueryData(progressKey(userId), applyChange(current, context.undo));
+      const state = context && keys.current.get(context.key);
+      if (state && state.latest === context.seq) {
+        const current =
+          queryClient.getQueryData<MockShowProgress>(progressKey(userId)) ??
+          EMPTY_MOCK_SHOW_PROGRESS;
+        queryClient.setQueryData(progressKey(userId), applyChange(current, state.baseline));
+      }
       toast.error(MOCK_SAVE_FAILED[change.kind === 'step' ? 'step' : 'minutes']);
     },
   });

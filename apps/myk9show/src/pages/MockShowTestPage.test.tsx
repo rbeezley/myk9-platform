@@ -12,7 +12,13 @@ const TEST_CLUB = 'club-test';
 const ORDINARY_CLUB = 'club-ordinary';
 
 const { authState, mockFrom, mockRpc } = vi.hoisted(() => ({
-  authState: { clubId: 'club-test', role: 'secretary', clubsFail: false },
+  authState: {
+    clubId: 'club-test',
+    role: 'secretary',
+    clubsFail: false,
+    prefs: null as Record<string, unknown> | null,
+    prefsFail: false,
+  },
   mockFrom: vi.fn(),
   mockRpc: vi.fn(),
 }));
@@ -79,7 +85,15 @@ function stubDatabase() {
     const read = {
       eq: vi.fn(),
       order: vi.fn(),
-      maybeSingle: () => Promise.resolve({ data: null, error: null }),
+      maybeSingle: () =>
+        Promise.resolve(
+          authState.prefsFail
+            ? { data: null, error: { message: 'offline' } }
+            : {
+                data: authState.prefs ? { preferences: { data: authState.prefs } } : null,
+                error: null,
+              }
+        ),
       then: (resolve: (value: typeof empty) => unknown) => Promise.resolve(empty).then(resolve),
     };
     read.eq.mockReturnValue(read);
@@ -119,6 +133,8 @@ describe('mock show test access (MYK9-2022)', () => {
     authState.clubId = TEST_CLUB;
     authState.role = UserRole.SECRETARY;
     authState.clubsFail = false;
+    authState.prefs = null;
+    authState.prefsFail = false;
   });
 
   it('shows the tasks, both rules and the closing questions to a test club secretary', async () => {
@@ -179,12 +195,64 @@ describe('mock show test access (MYK9-2022)', () => {
     );
     await user.tab();
 
-    expect(mockRpc).toHaveBeenLastCalledWith('merge_user_preferences', {
+    const patches = mockRpc.mock.calls.map(call => call[1].p_patch);
+    expect(patches).toEqual([{ mockTask2: { minutes: 30 } }, { mockTaskAccess2: { minutes: 10 } }]);
+  });
+
+  it('saving Access minutes sends a patch holding only mockTaskAccess3', async () => {
+    mockRpc.mockResolvedValue({ data: null, error: null });
+    authState.prefs = { mockTask3: { done: true, minutes: 15 } };
+    const { user } = renderPage();
+    await screen.findByRole('heading', { name: 'Mock show test' });
+    const access = await screen.findByLabelText('Minutes in your Access program (roughly)', {
+      selector: '#mock-access-minutes-3',
+    });
+    await waitFor(() => expect(access).toBeEnabled());
+    // The older { done, minutes } row still reads as 15 minutes.
+    expect(screen.getByLabelText('Minutes it took', { selector: '#mock-minutes-3' })).toHaveValue(
+      15
+    );
+
+    await user.type(access, '40');
+    await user.tab();
+
+    expect(mockRpc).toHaveBeenCalledTimes(1);
+    expect(mockRpc).toHaveBeenCalledWith('merge_user_preferences', {
       p_user_id: 'tester-1',
       p_app: 'myk9show',
       p_category: 'data',
-      p_patch: { mockTask2: { minutes: 30, accessMinutes: 10 } },
+      p_patch: { mockTaskAccess3: { minutes: 40 } },
     });
+  });
+
+  it('shows no "0 of N" counts when the saved ticks could not be loaded', async () => {
+    authState.prefsFail = true;
+    renderPage();
+
+    await screen.findByText(/Could not load your ticks and minutes/);
+    expect(screen.queryByText(/^\d+ of \d+$/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/steps ticked/)).not.toBeInTheDocument();
+  });
+
+  it('with two saves of one tick both failing, ends where it started', async () => {
+    const rejects: Array<(error: Error) => void> = [];
+    mockRpc.mockImplementation(
+      () => new Promise((_resolve, reject) => rejects.push(reject as (error: Error) => void))
+    );
+    const { user } = renderPage();
+    await screen.findByRole('heading', { name: 'Mock show test' });
+    const box = await screen.findByRole('checkbox', { name: 'Step 2.3' });
+    await waitFor(() => expect(box).toBeEnabled());
+
+    await user.click(box);
+    await user.click(box);
+    await waitFor(() => expect(rejects).toHaveLength(2));
+    rejects[0]!(new Error('offline'));
+    rejects[1]!(new Error('offline'));
+
+    await waitFor(() => expect(mockRpc).toHaveBeenCalledTimes(2));
+    await screen.findAllByText(/That tick was not saved/);
+    await waitFor(() => expect(box).not.toBeChecked());
   });
 
   it('says so in plain words and unticks the step when the save fails offline', async () => {

@@ -180,8 +180,9 @@ export default function MockShowTestPage() {
 
       <h2 className="mt-8 text-xl font-semibold">Before you start</h2>
       <p className="text-sm text-muted-foreground">
-        {countSteps(MOCK_SHOW_BEFORE_YOU_START, progress.steps).ticked} of{' '}
-        {MOCK_SHOW_BEFORE_YOU_START.length} ready. Use the entries from a show you have already run.
+        {progressQuery.isSuccess &&
+          `${countSteps(MOCK_SHOW_BEFORE_YOU_START, progress.steps).ticked} of ${MOCK_SHOW_BEFORE_YOU_START.length} ready. `}
+        Use the entries from a show you have already run.
       </p>
       <ul className="mt-2 rounded-md border border-border bg-card p-3 sm:p-4">
         {MOCK_SHOW_BEFORE_YOU_START.map(step => (
@@ -206,6 +207,7 @@ export default function MockShowTestPage() {
           minutes={EMPTY_TASK_MINUTES}
           ticket={ticketFor({ part: 'task', number: CLUB_REQUEST_TASK })}
           noteLabel={MOCK_SHOW_CLUB_REQUEST_NOTE_PROMPT}
+          countsLoaded={progressQuery.isSuccess}
           disabled={!progressQuery.isSuccess}
           onTick={tickStep}
           onMinutes={() => undefined}
@@ -221,9 +223,11 @@ export default function MockShowTestPage() {
           <section key={stage.title} className="mt-8">
             <h2 className="text-xl font-semibold">
               {stage.title}
-              <span className="ml-2 text-base font-medium text-muted-foreground">
-                {ticked} of {total}
-              </span>
+              {progressQuery.isSuccess && (
+                <span className="ml-2 text-base font-medium text-muted-foreground">
+                  {ticked} of {total}
+                </span>
+              )}
             </h2>
             <p className="text-sm text-muted-foreground">{stage.intro}</p>
             <ol className="mt-3 space-y-4">
@@ -234,10 +238,11 @@ export default function MockShowTestPage() {
                   ticks={progress.steps}
                   minutes={progress.minutes[task.number] ?? EMPTY_TASK_MINUTES}
                   ticket={ticketFor({ part: 'task', number: task.number })}
+                  countsLoaded={progressQuery.isSuccess}
                   disabled={!progressQuery.isSuccess}
                   onTick={tickStep}
-                  onMinutes={minutes =>
-                    mutation.mutate({ kind: 'minutes', number: task.number, minutes })
+                  onMinutes={(field, value) =>
+                    mutation.mutate({ kind: 'minutes', number: task.number, field, value })
                   }
                 />
               ))}

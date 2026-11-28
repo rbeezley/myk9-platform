@@ -23,9 +23,10 @@ On production the same exhibitor question still passes, fails, then passes (log,
 
 The model chooses blocks. It never copies text.
 
-1. **Blocks.** A new `guideBlocks.ts` splits each guide into numbered blocks. A block is a blank-line-separated chunk: a paragraph, a bold Q&A, or a whole list. A list stays one block, nested items included. Images and `> **Watch:**` lines are not blocks. Each block gets a stable id, `<guide id>#<n>`, plus its section heading. The split is deterministic, so the prompt and the lookup always agree. It is computed once per cold start from `ASKQ_GUIDES`.
+1. **Blocks.** A new `guideBlocks.ts` splits each guide into numbered blocks. A block is a blank-line-separated chunk: a paragraph, a bold Q&A, or a whole list. A list stays one block, nested items included. Images and `> **Watch:**` lines are not blocks. **A Markdown table is split by row:** each body row is its own block, displayed as one line of `Header: cell` pairs. For example, the status table row becomes "Status: Pending review · What it means: …". A label never loses its value, and the pipes and separator dashes never reach the user. Each block gets a stable id, `<guide id>#<n>`, plus its section heading. The split is deterministic, so the prompt and the lookup always agree. It is computed once per cold start from `ASKQ_GUIDES`.
 2. **Prompt.** `buildGuidesPrompt` shows each guide with a `[<guide id>#<n>]` tag before every block. The support-mode instructions become: reply `SUPPORT_ANSWER`, then one `SUPPORT_BLOCK [<id>]` line per block that answers the question, in the order a user would follow them, at most 6. If no block answers, reply `SUPPORT_HANDOFF`. The handoff rule for one person's own money (MYK9-2572) stays as written.
 3. **Server.** `parseSupportAnswer` reads the block ids and handles each case:
+   - It looks ids up only in the role-scoped guides that `buildGuidesPrompt` showed this caller. That keeps the MYK9-1775 boundary: an exhibitor's answer can never print a block from `secretary-guide` or `club-admin-guide`, even when the id exists in the full cache. Such an id counts as unknown.
    - It drops unknown ids and repeats. They are logged, and they never cause a refusal.
    - It keeps the first 6 ids if the model sent more. Truncating is better than refusing.
    - If no valid id remains, it hands off.
@@ -58,10 +59,12 @@ The anti-invention guarantee is unchanged, and it now holds by construction: the
    - a list stays one block;
    - images and Watch lines are excluded;
    - ids are stable for the same input;
-   - every non-empty prose line of every guide lands in exactly one block.
+   - every non-empty prose line of every guide lands in exactly one block;
+   - a real guide table row, such as the exhibitor status table's "Pending review" row, displays as `Header: cell` pairs, with no pipes or dashes.
 2. **Parser tests:**
    - valid ids are printed verbatim, in order, and grouped by guide;
    - unknown ids are dropped;
+   - one `secretary-guide` block id is printed for a staff caller and dropped for an exhibitor, in both the answer and its sources;
    - more than 6 picks are cut to 6;
    - no valid id means a handoff;
    - prose outside the `SUPPORT_BLOCK` lines is never printed.

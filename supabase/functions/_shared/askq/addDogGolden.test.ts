@@ -1,9 +1,10 @@
 // @vitest-environment node
-// MYK9-2472 / MYK9-2473 golden questions: no live model call. Asserts on the guide context the
-// model would see and on the quote verifier for the answers a model naturally writes. On
-// 2026-11-26 production refused both questions with `support_quote_rejected`.
+// MYK9-2472 / MYK9-2473 / MYK9-2574 golden questions: no live model call. Asserts on the guide
+// context the model would see and on the block parser for the picks a model naturally writes.
+// Production refused both questions at random while the model had to copy text exactly.
 import { describe, expect, it } from 'vitest';
 import { ASKQ_GUIDES } from './documentAssets.ts';
+import { blockIdFor, pickReply } from './guideBlockTestHelpers.ts';
 import { buildGuidesPrompt } from './sourcePrompts.ts';
 import { getSupportEscalationForQuestion, parseSupportAnswer } from './supportMode.ts';
 import type { UserContext } from './types.ts';
@@ -25,63 +26,50 @@ const { systemPrompt, guides } = buildGuidesPrompt({
   allGuides: ASKQ_GUIDES,
 });
 
-const answer = (...passages: string[]) =>
-  [
-    'SUPPORT_ANSWER',
-    ...passages.map(passage => `SUPPORT_QUOTE [exhibitor-guide]: "${passage}"`),
-  ].join('\n');
-
 const STEP_1 = 'Go to **My Dogs** in the navigation.';
 const STEP_2 =
   'Open **Actions** → **Add Dog**. (Before you have any dogs, the page shows an **Add Dog** button instead.) The panel opens on the **Registration** tab.';
-const STEP_3_START =
-  'Choose the **Registration Organization**, type the **Registration Number**, and click **Find dog**.';
+// The guide puts a screenshot between steps 4 and 5, so the six steps are two list blocks.
+const STEPS_1_TO_4 = blockIdFor(
+  'exhibitor-guide',
+  'Go to My Dogs in the navigation.\n2. Open Actions'
+);
+const STEPS_5_TO_6 = blockIdFor('exhibitor-guide', '5. On the Essential tab, fill in:');
 
 describe('MYK9-2472 "How do I add my dog?" (exhibitor, guides source)', () => {
   it('does not escalate the question before the model sees it', () => {
     expect(getSupportEscalationForQuestion(ADD_DOG_QUESTION)).toBeNull();
   });
 
-  it('gives the model section 3 with the Add Dog steps', () => {
+  it('gives the model section 3 with the Add Dog steps, each list tagged with its block id', () => {
     expect(systemPrompt).toContain('## Section 3 — Add Your Dog');
-    expect(systemPrompt).toContain(STEP_1);
-    expect(systemPrompt).toContain(STEP_2);
+    expect(systemPrompt).toContain(`[${STEPS_1_TO_4}]\n1. ${STEP_1}\n2. ${STEP_2}`);
+    expect(systemPrompt).toContain(`[${STEPS_5_TO_6}]\n5. On the **Essential** tab, fill in:`);
+    expect(systemPrompt).toContain('SUPPORT_BLOCK [<block id>]');
   });
 
-  it('accepts the steps quoted one per line, starting with the seven-word step 1', () => {
-    // The natural answer. Step 1 alone used to reject all three lines.
-    const parsed = parseSupportAnswer(answer(STEP_1, STEP_2, STEP_3_START), guides);
+  it.each([
+    ['an exhibitor', false],
+    ['an admin', true],
+  ])('prints all six steps, around the screenshot, for %s (MYK9-2574)', (_who, hasStaffRole) => {
+    const scoped = buildGuidesPrompt({ userContext, hasStaffRole, allGuides: ASKQ_GUIDES }).guides;
+    const parsed = parseSupportAnswer(pickReply(STEPS_1_TO_4, STEPS_5_TO_6), scoped);
 
     expect(parsed.escalation).toBeNull();
-    expect(parsed.answerText).toBe(
-      [
-        'From the Exhibitor Guide:',
-        '“Go to My Dogs in the navigation.”',
-        '“Open Actions → Add Dog. (Before you have any dogs, the page shows an Add Dog button instead.) The panel opens on the Registration tab.”',
-        '“Choose the Registration Organization, type the Registration Number, and click Find dog.”',
-      ].join('\n')
+    expect(parsed.blockNotes).toEqual([]);
+    expect(parsed.answerText).toMatch(
+      /^From the Exhibitor Guide:\n\n1\. Go to My Dogs in the navigation\.\n2\. Open Actions → Add Dog\. \(Before you have any dogs, the page shows an Add Dog button instead\.\) The panel opens on the Registration tab\.\n3\. Choose the Registration Organization/
     );
-  });
-
-  it('accepts steps that run on past the screenshot between step 4 and step 5', () => {
-    const parsed = parseSupportAnswer(
-      answer(
-        `${STEP_1} ${STEP_2}`,
-        'Otherwise, fill in the **Registered Name** and **Registered Breed** (the other registration fields are optional), then click **Save and continue**. On the **Essential** tab, fill in:'
-      ),
-      guides
-    );
-
-    expect(parsed.escalation).toBeNull();
+    for (const step of [
+      '4. Otherwise, fill in',
+      '5. On the Essential tab, fill in:',
+      '   - Call Name (required)',
+      '6. Open the Optional details tab',
+    ]) {
+      expect(parsed.answerText).toContain(step);
+    }
+    expect(parsed.answerText).not.toContain('![');
     expect(parsed.guideSources).toHaveLength(2);
-  });
-
-  it('records which rule refused a step-per-line answer of all six steps', () => {
-    // Still refused: more than three quote lines. The log now says so.
-    const parsed = parseSupportAnswer(answer(STEP_1, STEP_2, STEP_3_START, STEP_1), guides);
-
-    expect(parsed.escalationCause).toBe('quote_rejected');
-    expect(parsed.escalationDetail).toBe('too_many_quotes');
   });
 });
 
@@ -92,19 +80,19 @@ describe('MYK9-2473 drop my dog and get my money back (exhibitor, guides source)
     expect(systemPrompt).toContain('leaving a class (Pull or Withdraw)');
   });
 
-  it('accepts the path, the pull-refund rule and the seven-word fee sentence', () => {
-    // "Any refund returns the entry fee only." is seven words and used to reject the answer.
+  it('prints the path, the pull-refund rule and the fee sentence from the picked blocks', () => {
     const parsed = parseSupportAnswer(
-      answer(
-        "On **My Shows**, find the class on your dog's card and tap **Pull or withdraw…**.",
-        "Refunds for a pull are at the club's discretion.",
-        'Any refund returns the entry fee only.'
+      pickReply(
+        blockIdFor('exhibitor-guide', 'tap Pull or withdraw…'),
+        blockIdFor('exhibitor-guide', "Refunds for a pull are at the club's discretion."),
+        blockIdFor('exhibitor-guide', 'Any refund returns the entry fee only.')
       ),
       guides
     );
 
     expect(parsed.escalation).toBeNull();
-    expect(parsed.answerText).toContain('tap Pull or withdraw…');
+    expect(parsed.answerText).toContain('Pull or withdraw…');
+    expect(parsed.answerText).toContain("Refunds for a pull are at the club's discretion.");
     expect(parsed.answerText).toContain('Any refund returns the entry fee only.');
     expect(parsed.answerText).not.toContain('Remove entry');
   });

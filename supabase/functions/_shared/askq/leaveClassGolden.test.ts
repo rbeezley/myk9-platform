@@ -1,8 +1,10 @@
 // @vitest-environment node
 // MYK9-1775 golden question: no live model call. Asserts on the prompt and guide
-// context the model would see, and on the quote verifier for a stubbed answer.
+// context the model would see, and on the block parser for a stubbed answer.
 import { describe, expect, it } from 'vitest';
 import { ASKQ_GUIDES } from './documentAssets.ts';
+import { blockIdFor, pickReply } from './guideBlockTestHelpers.ts';
+import { getGuideBlocks } from './guideBlocks.ts';
 import { callerHoldsStaffRole, scopeGuidesToRole } from './guideScope.ts';
 import { buildGuidesPrompt, buildShowDataPrompt } from './sourcePrompts.ts';
 import { getSupportEscalationForQuestion, parseSupportAnswer } from './supportMode.ts';
@@ -61,26 +63,30 @@ describe('MYK9-1775 leave class / refund (exhibitor, guides source)', () => {
     expect(systemPrompt).toContain('adjusts, reassigns');
   });
 
-  it('accepts a stubbed answer built from section 9 quotes and shows only the quotes', () => {
-    const stub = [
-      'SUPPORT_ANSWER',
-      `SUPPORT_QUOTE [exhibitor-guide]: "${ENTRY_FEE_ONLY} ${SERVICE_FEE}"`,
-    ].join('\n');
-    const parsed = parseSupportAnswer(stub, guides);
+  it('prints the picked section 9 blocks and nothing else', () => {
+    const parsed = parseSupportAnswer(
+      pickReply(blockIdFor('exhibitor-guide', ENTRY_FEE_ONLY)),
+      guides
+    );
     expect(parsed.escalation).toBeNull();
     expect(parsed.guideSources.map(source => source.id)).toEqual(['exhibitor-guide']);
+    expect(parsed.answerText).toContain(ENTRY_FEE_ONLY);
     expect(parsed.answerText).not.toContain('Remove entry');
     expect(parsed.answerText).not.toContain('30 minutes');
   });
 
-  it('rejects a stubbed answer quoting the secretary guide for an exhibitor', () => {
-    const stub = [
-      'SUPPORT_ANSWER',
-      'SUPPORT_QUOTE [secretary-guide]: "Remove entry The entry was made by mistake. It removes that entry."',
-    ].join('\n');
-    const parsed = parseSupportAnswer(stub, guides);
+  it('refuses a pick of a secretary-guide block for an exhibitor', () => {
+    const secretaryGuide = ASKQ_GUIDES.find(guide => guide.id === 'secretary-guide')!;
+    const removeEntry = getGuideBlocks(secretaryGuide).find(block =>
+      block.display.includes('Remove entry')
+    )!;
+    const parsed = parseSupportAnswer(pickReply(removeEntry.id), guides);
     expect(parsed.escalation).not.toBeNull();
     expect(parsed.guideSources).toEqual([]);
+    expect(parsed.blockNotes).toEqual(['support_block_unknown']);
+    // The same pick is a real block for staff.
+    const staffGuides = assemble(true).guides;
+    expect(parseSupportAnswer(pickReply(removeEntry.id), staffGuides).guideSources).toHaveLength(1);
   });
 });
 

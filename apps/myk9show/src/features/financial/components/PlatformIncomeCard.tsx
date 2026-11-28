@@ -48,10 +48,12 @@ function PlatformFigures({ income }: { income: PlatformIncomeSummary }) {
   const refundedTotal = refundedCents + makeWholeRefundedCents;
 
   // The net figure is ALWAYS a real number now. It used to read "Pending" the
-  // moment a single order's Stripe balance transaction was delayed, which — since
-  // nothing retries the fee capture — would have disabled the headline number for
-  // good. The orders whose processing cost is still unknown are named in the
-  // note below instead of silently disappearing into a zero.
+  // moment a single order's Stripe balance transaction was delayed, which would
+  // have held the headline number hostage to one slow fee. The nightly fee job
+  // (cron-stripe-fee-backfill, MYK9-2541) fills a missing fee in for orders up to
+  // 30 days old, and the order then drops out of this count. Until then the
+  // orders whose processing cost is still unknown are named in the note below
+  // instead of silently disappearing into a zero.
   const pendingNote =
     pendingOrderCount > 0
       ? ` Excludes ${pendingOrderCount} order${pendingOrderCount === 1 ? '' : 's'} ` +

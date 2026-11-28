@@ -45,7 +45,6 @@ export function useClubPeopleList({
   const admins = useClubAdmins(clubId);
   const [confirmingEmail, setConfirmingEmail] = useState<string | null>(null);
 
-  const view = parseRoleView(searchParams.get('view'));
   const rawStatus = searchParams.get('status');
   // An unknown ?status= has no control to show or reset it, so it reads as 'all'.
   const status = (STATUS_IDS.find(id => id === rawStatus) ?? 'all') as MemberStatusFilter;
@@ -61,10 +60,16 @@ export function useClubPeopleList({
     () => ({ members, admins: adminsKnown ? admins.admins : null, showManagers, officers }),
     [members, adminsKnown, admins.admins, showManagers, officers]
   );
+  // No partial role views: until every role source has loaded the list shows everyone and the
+  // View dropdown is off, whatever ?view= says.
   const complete =
     sources.admins !== null && sources.showManagers !== null && sources.officers !== null;
+  const view = complete ? parseRoleView(searchParams.get('view')) : 'all';
   const rows = useMemo(() => mergeClubPersonRows(sources), [sources]);
-  const views = useMemo<ListView[]>(() => buildRoleViews(rows, sources), [rows, sources]);
+  const views = useMemo<ListView[]>(
+    () => (complete ? buildRoleViews(rows) : [{ id: 'all', label: 'All' }]),
+    [complete, rows]
+  );
   const filteredRows = useMemo(
     () => filterClubPersonRows(rows, { view, status, search: searchQuery }),
     [rows, view, status, searchQuery]

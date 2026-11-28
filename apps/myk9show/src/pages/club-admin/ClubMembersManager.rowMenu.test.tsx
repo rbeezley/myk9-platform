@@ -468,18 +468,6 @@ describe('ClubMembersManager row menu: admin, show secretary and officer titles'
     }
   });
 
-  it('does not call a partial list the total when a role list failed', async () => {
-    m.getClubAdmins.mockRejectedValue(new Error('network'));
-    renderList();
-    await screen.findByText('Ada Lovelace');
-
-    await waitFor(() => expect(screen.getByText(/found so far/)).toBeInTheDocument());
-    expect(screen.queryByText(/Showing all/)).not.toBeInTheDocument();
-    expect(screen.getByRole('combobox', { name: 'View: Member views' })).toHaveTextContent(
-      /^All \(.*\u2014/
-    );
-  });
-
   it('an empty role view is not the empty-club prompt', async () => {
     m.getClubOfficers.mockResolvedValue([]);
     render(<ClubMembersManager clubId="club-1" clubName="Heartland Club" />, {
@@ -550,26 +538,5 @@ describe('ClubMembersManager row menu: admin, show secretary and officer titles'
     );
     expect(dialog).not.toHaveTextContent('upcoming');
     expect(within(dialog).getByRole('button', { name: 'Revoke show secretary' })).toBeEnabled();
-  });
-
-  it('an unavailable role list is not reported as an empty view', async () => {
-    m.getClubAdmins.mockRejectedValue(new Error('network'));
-    render(<ClubMembersManager clubId="club-1" clubName="Heartland Club" />, {
-      initialRoute: '/?view=admins',
-    });
-
-    expect(await screen.findByText("Can't tell who matches yet")).toBeInTheDocument();
-    expect(screen.queryByText('Nobody in this view')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Show all people' })).toBeInTheDocument();
-  });
-
-  it('keeps Show all people next to a partial count while filters match someone', async () => {
-    m.getClubAdmins.mockRejectedValue(new Error('network'));
-    render(<ClubMembersManager clubId="club-1" clubName="Heartland Club" />, {
-      initialRoute: '/?status=active',
-    });
-
-    await waitFor(() => expect(screen.getByText(/found so far/)).toBeInTheDocument());
-    expect(screen.getByRole('button', { name: 'Show all people' })).toBeInTheDocument();
   });
 });

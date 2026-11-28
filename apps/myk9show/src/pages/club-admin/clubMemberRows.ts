@@ -7,8 +7,8 @@
  * officer has no person id, so each such officer is its own row keyed by the officer id.
  *
  * A source that failed to load (or cannot load offline, like the admin list) is passed as `null`.
- * It is never treated as "nobody": the row's flag for that source is `null` (unknown), and the
- * matching role view reports an unknown count.
+ * It is never treated as "nobody": the row's flag for that source is `null` (unknown). The role
+ * views are only offered once every source is known (no partial role views).
  */
 
 import type { ListView } from '@/components/list-toolkit';
@@ -170,20 +170,12 @@ export function filterClubPersonRows(
   });
 }
 
-/** Role views with a count over the whole list; a view whose source is unknown counts as unknown. */
-export function buildRoleViews(rows: ClubPersonRow[], sources: ClubRowSources): ListView[] {
-  // "All" is only a total once every source is known: a person found only in a failed source is
-  // missing from it.
-  const unknown: Record<RoleView, boolean> = {
-    all: sources.admins === null || sources.showManagers === null || sources.officers === null,
-    admins: sources.admins === null,
-    secretaries: sources.showManagers === null,
-    officers: sources.officers === null,
-  };
+/** Role views with a count over the whole list. Only built once every role source has loaded. */
+export function buildRoleViews(rows: ClubPersonRow[]): ListView[] {
   return ROLE_VIEW_IDS.map(id => ({
     id,
     label: ROLE_VIEW_LABELS[id],
-    count: unknown[id] ? null : rows.filter(row => inRoleView(row, id)).length,
+    count: rows.filter(row => inRoleView(row, id)).length,
   }));
 }
 

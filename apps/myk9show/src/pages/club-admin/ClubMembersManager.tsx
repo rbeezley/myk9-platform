@@ -11,12 +11,7 @@ import { Badge } from '@/components/ui/badge';
 import { TabsContent } from '@/components/ui/tabs';
 import { PrimaryTabs } from '@/components/common/PrimaryTabs';
 import { TableSkeleton } from '@/components/common/SkeletonLoaders';
-import {
-  ListFilterBar,
-  ListResultLine,
-  ListViewTabs,
-  LIST_LINK_BUTTON,
-} from '@/components/list-toolkit';
+import { ListFilterBar, ListResultLine, ListViewTabs } from '@/components/list-toolkit';
 import { Plus, Shield, AlertTriangle } from 'lucide-react';
 import { AddMemberDialog, AssignOfficerDialog } from './ClubMemberDialogs';
 import { ClubShowAccessRequests } from './ClubShowAccessRequests';
@@ -34,6 +29,8 @@ const MEMBER_NOUN = ['person', 'people'] as const;
 
 const ROLE_EXPLAINER =
   "Admins manage the club: members, payments and branding. Show secretaries create and run the club's shows. Officer titles print in your premium list and change nothing else.";
+
+const ROLES_UNAVAILABLE_LINE = "Roles couldn't load right now, so everyone is shown";
 
 const NOTICE_CLASS =
   'rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning';
@@ -217,6 +214,7 @@ export const ClubMembersManager: React.FC<ClubMembersManagerProps> = ({ clubId, 
                   views={list.views}
                   activeId={list.view}
                   onSelect={list.selectView}
+                  disabled={!list.complete}
                 />
                 <ListFilterBar
                   searchValue={searchQuery}
@@ -236,17 +234,8 @@ export const ClubMembersManager: React.FC<ClubMembersManagerProps> = ({ clubId, 
                     onShowAll={list.showAll}
                   />
                 ) : (
-                  // Some role lists are missing, so people found only there are missing too: say
-                  // what is shown, never "all N".
                   <p role="status" className="text-sm text-muted-foreground">
-                    Showing {list.filteredRows.length}{' '}
-                    {list.filteredRows.length === 1 ? 'person' : 'people'} found so far. The list is
-                    not complete yet.
-                    {list.hasActiveFilters && list.filteredRows.length > 0 && (
-                      <button type="button" onClick={list.showAll} className={LIST_LINK_BUTTON}>
-                        Show all people
-                      </button>
-                    )}
+                    {ROLES_UNAVAILABLE_LINE}
                   </p>
                 )}
 
@@ -256,7 +245,7 @@ export const ClubMembersManager: React.FC<ClubMembersManagerProps> = ({ clubId, 
                   roleActions={roleActions}
                   searchQuery={searchQuery}
                   filtered={list.hasActiveFilters}
-                  incomplete={!list.complete}
+                  rolesUnavailable={!list.complete}
                   onShowAll={list.showAll}
                   onAddMember={() => setShowAddMember(true)}
                   onChangeType={handleChangeType}

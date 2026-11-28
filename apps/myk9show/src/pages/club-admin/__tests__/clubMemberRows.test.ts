@@ -139,7 +139,7 @@ describe('role views and filtering', () => {
   const all = { view: 'all', status: 'all', search: '' } as const;
 
   it('counts every view over the whole list', () => {
-    expect(buildRoleViews(rows, sources).map(v => [v.id, v.count])).toEqual([
+    expect(buildRoleViews(rows).map(v => [v.id, v.count])).toEqual([
       ['all', 4],
       ['admins', 2],
       ['secretaries', 1],
@@ -180,10 +180,9 @@ describe('role views and filtering', () => {
     expect(names(filterClubPersonRows(rows, { ...all, search: 'typed' }))).toEqual(['Pat Typed']);
   });
 
-  it('a view over a failed source has an unknown count and matches nobody', () => {
+  it('a view over a failed source matches nobody', () => {
     const failed: ClubRowSources = { ...sources, admins: null };
     const failedRows = mergeClubPersonRows(failed);
-    expect(buildRoleViews(failedRows, failed).find(v => v.id === 'admins')?.count).toBeNull();
     expect(filterClubPersonRows(failedRows, { ...all, view: 'admins' })).toEqual([]);
   });
 

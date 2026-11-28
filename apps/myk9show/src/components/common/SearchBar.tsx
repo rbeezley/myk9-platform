@@ -12,6 +12,8 @@ interface SearchBarProps {
   size?: 'default' | 'sm';
   /** Focus the input when the bar mounts (a view whose first act is searching). */
   autoFocus?: boolean;
+  /** The text stays but cannot be edited or cleared. */
+  disabled?: boolean;
 }
 
 // `clearButton` is the hit area, `clearIcon` only the glyph inside it. They were
@@ -42,6 +44,7 @@ export function SearchBar({
   'aria-label': ariaLabel,
   size = 'default',
   autoFocus = false,
+  disabled = false,
 }: SearchBarProps) {
   const styles = sizeConfig[size];
 
@@ -58,6 +61,7 @@ export function SearchBar({
         placeholder={placeholder}
         value={value}
         autoFocus={autoFocus}
+        disabled={disabled}
         onChange={e => onChange(e.target.value)}
         onKeyDown={e => {
           // Clearing text is the whole job of this Escape; it must not also close a dialog around it.
@@ -70,11 +74,11 @@ export function SearchBar({
         className={cn(
           // placeholder: the browser default gray reads at 2.5:1 on the white
           // card in light mode; the muted token passes AA in both themes.
-          'w-full bg-card shadow-card placeholder:text-muted-foreground focus:shadow-card-hover focus:ring-2 focus:ring-ring outline-none transition-all',
+          'w-full bg-card shadow-card disabled:cursor-not-allowed disabled:opacity-60 placeholder:text-muted-foreground focus:shadow-card-hover focus:ring-2 focus:ring-ring outline-none transition-all',
           styles.input
         )}
       />
-      {value && (
+      {value && !disabled && (
         <button
           type="button"
           className={cn(

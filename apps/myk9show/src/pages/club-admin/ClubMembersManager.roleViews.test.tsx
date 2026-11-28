@@ -99,4 +99,37 @@ describe('ClubMembersManager role views need every role source', () => {
     expect(viewSelect()).toBeEnabled();
     expect(screen.queryByText(LINE)).not.toBeInTheDocument();
   });
+
+  it('with roles unavailable, search and Status are suspended and off, and the typed text is kept', async () => {
+    m.getClubAdmins.mockRejectedValue(new Error('network'));
+    render(<ClubMembersManager clubId="club-1" clubName="Heartland Club" />, {
+      initialRoute: '/?status=lapsed&q=zzz',
+    });
+
+    expect(await screen.findByText('Ada Lovelace')).toBeInTheDocument();
+    expect(screen.getByText(LINE)).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Status' })).toBeDisabled();
+    expect(screen.getByRole('textbox', { name: /Search people/ })).toBeDisabled();
+  });
+
+  it('a kept search applies again once roles load', async () => {
+    let resolveAdmins: (admins: unknown[]) => void = () => {};
+    m.getClubAdmins.mockReturnValue(
+      new Promise(resolve => {
+        resolveAdmins = resolve;
+      })
+    );
+    render(<ClubMembersManager clubId="club-1" clubName="Heartland Club" />, {
+      initialRoute: '/?q=zzz',
+    });
+
+    expect(await screen.findByText('Ada Lovelace')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /Search people/ })).toBeDisabled();
+
+    resolveAdmins([]);
+    expect(await screen.findByText('No Members Found')).toBeInTheDocument();
+    expect(screen.queryByText('Ada Lovelace')).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /Search people/ })).toBeEnabled();
+    expect(screen.getByRole('textbox', { name: /Search people/ })).toHaveValue('zzz');
+  });
 });

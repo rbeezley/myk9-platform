@@ -70,9 +70,11 @@ export function useClubPeopleList({
     () => (complete ? buildRoleViews(rows) : [{ id: 'all', label: 'All' }]),
     [complete, rows]
   );
+  // Until roles load "everyone is shown" has to be true: search and Status are suspended (their
+  // text and ?status= are kept and apply again once every source has loaded).
   const filteredRows = useMemo(
-    () => filterClubPersonRows(rows, { view, status, search: searchQuery }),
-    [rows, view, status, searchQuery]
+    () => (complete ? filterClubPersonRows(rows, { view, status, search: searchQuery }) : rows),
+    [complete, rows, view, status, searchQuery]
   );
 
   const statusField: ListFilterField = {
@@ -107,7 +109,7 @@ export function useClubPeopleList({
     view,
     status,
     statusField,
-    hasActiveFilters: view !== 'all' || status !== 'all' || searchQuery.trim() !== '',
+    hasActiveFilters: complete && (view !== 'all' || status !== 'all' || searchQuery.trim() !== ''),
     adminsUnavailable,
     adminsOffline,
     complete,

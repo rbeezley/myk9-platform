@@ -44,6 +44,8 @@ interface ListFilterBarProps {
    * and what is applied shows beside it. Date-range fields stay inline. Find Shows only.
    */
   layout?: 'inline' | 'panel';
+  /** Search and the inline fields are shown but cannot be changed; their values stay. */
+  disabled?: boolean;
   className?: string;
 }
 
@@ -61,7 +63,15 @@ function optionText(label: string, count: number | undefined): string {
   return count === undefined ? label : `${label} (${count.toLocaleString()})`;
 }
 
-function OptionsControl({ field, compact }: { field: ListOptionsFilterField; compact: boolean }) {
+function OptionsControl({
+  field,
+  compact,
+  disabled,
+}: {
+  field: ListOptionsFilterField;
+  compact: boolean;
+  disabled: boolean;
+}) {
   const allLabel = field.allLabel ?? `Any ${field.label.toLowerCase()}`;
   // A value the field no longer offers still shows — raw — so a stale URL is
   // visible and changeable rather than silently filtering.
@@ -75,6 +85,7 @@ function OptionsControl({ field, compact }: { field: ListOptionsFilterField; com
       <Select
         value={field.value ?? ALL_VALUE}
         onValueChange={value => field.onChange(value === ALL_VALUE ? null : value)}
+        disabled={disabled}
       >
         <SelectTrigger
           aria-label={field.label}
@@ -153,6 +164,7 @@ export function ListFilterBar({
   onClearAll,
   compact = false,
   layout = 'inline',
+  disabled = false,
   className,
 }: ListFilterBarProps) {
   const anythingActive = fields.some(isFieldActive) || searchValue.trim() !== '';
@@ -169,6 +181,7 @@ export function ListFilterBar({
           onChange={onSearchChange}
           placeholder={searchPlaceholder}
           size="sm"
+          disabled={disabled}
           className={compact ? 'min-w-0 flex-1' : 'w-full sm:w-72 lg:w-80'}
         />
         <ListFilterMenu fields={optionFields} triggerRef={filterButtonRef} sheetOnPhone />
@@ -192,11 +205,12 @@ export function ListFilterBar({
         onChange={onSearchChange}
         placeholder={searchPlaceholder}
         size="sm"
+        disabled={disabled}
         className={compact ? 'min-w-0 flex-1' : 'w-full sm:w-72 lg:w-80'}
       />
       {fields.map(field =>
         field.kind === 'options' ? (
-          <OptionsControl key={field.key} field={field} compact={compact} />
+          <OptionsControl key={field.key} field={field} compact={compact} disabled={disabled} />
         ) : (
           <DateRangeControl key={field.key} field={field} />
         )

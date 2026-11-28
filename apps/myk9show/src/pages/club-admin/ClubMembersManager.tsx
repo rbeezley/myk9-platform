@@ -221,6 +221,7 @@ export const ClubMembersManager: React.FC<ClubMembersManagerProps> = ({ clubId, 
                   onSearchChange={setSearchQuery}
                   searchPlaceholder="Search people by name or email..."
                   fields={[list.statusField]}
+                  disabled={!list.complete}
                 />
                 {list.complete ? (
                   <ListResultLine

@@ -210,6 +210,14 @@ const reviewedLaterPolicyDdl: Readonly<Record<string, string>> = {
     'privilege on stripe_orders. Same policy name, same SELECT command, same TO authenticated ' +
     'role — predicate only. stripe_orders_manage_insert/update/delete are untouched, so the ' +
     'consolidation counts and overlap groups this test pins are unaffected.',
+  '20261128235700_myk9_2577_judge_assignments_select_hoist.sql':
+    'MYK9-2577. Drops and recreates judge_assignments_select (TO authenticated) with the same ' +
+    'name, the same SELECT command and the same role; the first three arms are verbatim and the ' +
+    'two per-row calls (is_show_office_manager, is_show_official) become IN (SELECT ' +
+    'entry_enrollment_select_show_ids()) and IN (SELECT official_show_ids()), the same sets ' +
+    'once per statement. The visible rows are pinned by its behavioral SQL test. ' +
+    'judge_assignments_anon_select, every write policy, and every other table are untouched, ' +
+    'with no grant or new function, so the consolidation counts this test pins are unaffected.',
 };
 
 const tableCases: TableCase[] = [

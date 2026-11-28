@@ -47,6 +47,13 @@ export interface ReplicatedShow extends ShowCloseRecord, ShowAscaFacts {
    * directly, so a rebuilt row never carries a cached copy back over it.
    */
   allowsWaitlist?: boolean | undefined;
+  /**
+   * shows.allow_class_changes_after_close / allow_same_day_move_ups (MYK9-2425), read-only here:
+   * the Edit show "Class changes" card writes them directly, so a rebuilt row never carries a
+   * cached copy back. My Entries reads them to hide what the server would refuse (MYK9-2525).
+   */
+  allowsClassChangesAfterClose?: boolean | undefined;
+  allowsSameDayMoveUps?: boolean | undefined;
   /** shows.version as last read from the server (read-only; never written). */
   serverVersion?: number | undefined;
   logoUrl?: string | undefined;

@@ -247,6 +247,8 @@ export function useMyEntriesData({
       deleted_at?: string | null;
       status?: string | null;
       entry_close_date?: string | null;
+      allow_class_changes_after_close?: boolean | null;
+      allow_same_day_move_ups?: boolean | null;
       venue_name?: string;
       location?: string | null;
       city?: string;
@@ -413,6 +415,8 @@ export function useMyEntriesData({
       // A DATE column, not an instant: `new Date()` here read the midnight-UTC
       // round-trip as the previous evening (MYK9-384 / E28).
       entryCloseDate: parseShowDate(show?.entry_close_date),
+      allowClassChangesAfterClose: show?.allow_class_changes_after_close ?? undefined,
+      allowSameDayMoveUps: show?.allow_same_day_move_ups ?? undefined,
       submittedAt: new Date((entry.submitted_at as string) || (entry.created_at as string)),
       lastUpdated: new Date(entry.updated_at as string),
     };

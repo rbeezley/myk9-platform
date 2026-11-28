@@ -215,4 +215,6 @@ export const mapReplicatedShowToEntryRow = (show: ReplicatedShow): Record<string
     state: 'state',
     status: 'status',
     deleted_at: 'deletedAt',
+    allow_class_changes_after_close: 'allowsClassChangesAfterClose',
+    allow_same_day_move_ups: 'allowsSameDayMoveUps',
   });

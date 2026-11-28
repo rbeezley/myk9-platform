@@ -1,8 +1,7 @@
 import { formatDistanceToNow, format, isToday, isTomorrow, differenceInDays } from 'date-fns';
 import { EntryStatus, PaymentStatus } from '@/types/show-registration-types';
 import { buildVenueMapsUrls, formatVenueAddress } from '@/utils/venueMaps';
-import { getEntryWindowTimezone } from '@/utils/entryWindowDate';
-import { calendarDayOf, isEntryCloseDayPast } from './dayCheckIn';
+import { isOrderEntryClosePast } from './dayCheckIn';
 import {
   buildOrderPaymentHref,
   getOrderOnlinePrompt,
@@ -83,20 +82,9 @@ export function deriveMyEntryCardState(
   // must stop inferring and carry the show's own entry-window timezone through
   // the data layer instead — the entered classes cannot name the show's
   // primary trial when the exhibitor skipped it.
-  const knownTrialZones = entry.classes
-    .filter(cls => Boolean(cls.trialTimezone))
-    .map(cls => ({
-      id: cls.trialNumber ?? null,
-      date: cls.trialDate ? calendarDayOf(cls.trialDate) : null,
-      timezone: cls.trialTimezone ?? null,
-    }));
   // Before any trial replicates the zone is unknown, NOT New York; the day
   // helper then answers only where every zone agrees.
-  const isPastEntryDeadline = isEntryCloseDayPast(
-    entry.entryCloseDate,
-    knownTrialZones.length > 0 ? getEntryWindowTimezone(knownTrialZones) : undefined,
-    currentTime
-  );
+  const isPastEntryDeadline = isOrderEntryClosePast(entry, currentTime);
   const isCompleted =
     entry.entryStatus === EntryStatus.COMPLETED || entry.entryStatusKind === 'completed';
   const hasEditableStatus =

@@ -12,6 +12,8 @@
 import type { ClassAvailability } from '@/hooks/useClassAvailability';
 import { getClassEntryWindow } from '@/components/shows/RegistrationWorkflow/ClassSelectionStep.availability';
 import { EntryStatus } from '@/types/show-registration-types';
+import { isOrderEntryClosePast } from './dayCheckIn';
+import type { MyEntry } from './my-entries-types';
 import type { ClassRowKind } from './myShowDogState';
 import type { MyShowClass } from './groupEntriesByShow';
 
@@ -30,6 +32,23 @@ export interface ChangeClassRowContext {
   unresolved: boolean;
   hasShowId: boolean;
   entryStatus: MyShowClass['entryStatus'];
+  /** The show does not take class changes after entries close, and they have (`classChangesClosedByShow`). */
+  closedByShowSwitch?: boolean;
+}
+
+/**
+ * The show's first switch (`shows.allow_class_changes_after_close`, MYK9-2425): off
+ * and entries closed means the exhibitor is not offered "Change class…". Entries are
+ * closed on the same rule the rest of My Entries uses (the close day is inclusive and
+ * read in the show's trial zone). An unknown switch reads as allowed; the server
+ * (`request_own_entry_class_change`) still refuses.
+ */
+export function classChangesClosedByShow(
+  order: Pick<MyEntry, 'entryCloseDate' | 'allowClassChangesAfterClose' | 'classes'> | undefined,
+  now: Date
+): boolean {
+  if (!order || order.allowClassChangesAfterClose !== false) return false;
+  return isOrderEntryClosePast(order, now);
 }
 
 /**
@@ -42,6 +61,7 @@ export function canChangeClass(context: ChangeClassRowContext): boolean {
     !context.isShowClosedOut &&
     !context.unresolved &&
     context.hasShowId &&
+    !context.closedByShowSwitch &&
     context.entryStatus === EntryStatus.ACCEPTED &&
     BEFORE_THE_RING.has(context.kind)
   );
@@ -68,10 +88,25 @@ export function listChangeClassOptions(input: {
   currentClassId: string | undefined;
   /** Every class this dog is already entered in at this show. */
   dogClassIds: ReadonlySet<string>;
+  /**
+   * `shows.allow_same_day_move_ups` (MYK9-2425). False omits classes in another trial on
+   * the current class's trial date, the server's rule. Unknown reads as allowed.
+   */
+  allowSameDayMoveUps?: boolean | undefined;
 }): ChangeClassOption[] {
+  const current = input.classes.find(cls => cls.classId === input.currentClassId);
   return input.classes
     .filter(cls => {
       if (cls.classId === input.currentClassId || input.dogClassIds.has(cls.classId)) return false;
+      if (
+        input.allowSameDayMoveUps === false &&
+        current &&
+        cls.trialId !== current.trialId &&
+        cls.trialDate &&
+        cls.trialDate === current.trialDate
+      ) {
+        return false;
+      }
       return getClassEntryWindow({
         status: cls.status,
         hasStarted: cls.hasStarted,

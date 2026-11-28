@@ -110,7 +110,7 @@ export const AtShowDogPage: React.FC = () => {
       </div>
 
       {loadFailed && <StaleReadNotice onRetry={onRetry} />}
-      {!isComplete && <PartialReplicaNotice />}
+      {!isComplete && <PartialReplicaNotice onRetry={loadFailed ? undefined : onRetry} />}
 
       <h2 className="mb-2 text-sm font-semibold">Class Entries</h2>
       <ul className="space-y-2">

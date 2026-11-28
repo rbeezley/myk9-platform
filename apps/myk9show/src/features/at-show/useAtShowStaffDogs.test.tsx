@@ -10,6 +10,7 @@ const classState = vi.hoisted(() => ({
   groups: [] as unknown[],
   available: true,
   syncGate: null as Promise<unknown> | null,
+  syncCalls: [] as unknown[][],
   settled: [] as Array<() => void>,
   realtime: null as null | {
     showId: string | undefined;
@@ -22,7 +23,10 @@ vi.mock('@/hooks/useReplicationSync', () => ({
 }));
 vi.mock('./atShowDataAdapter', async importOriginal => ({
   ...(await importOriginal<typeof import('./atShowDataAdapter')>()),
-  syncAtShowData: () => classState.syncGate ?? Promise.resolve(),
+  syncAtShowData: (...args: unknown[]) => {
+    classState.syncCalls.push(args);
+    return classState.syncGate ?? Promise.resolve();
+  },
   subscribeAtShowSyncSettled: (_showId: string, listener: () => void) => {
     classState.settled.push(listener);
     return () => {
@@ -100,6 +104,62 @@ describe('useAtShowStaffDogs', () => {
     result.current.onRetry();
     expect(classState.refresh).toHaveBeenCalled();
     classState.error = null;
+  });
+
+  it('the one Try again runs the forced full sync, then re-reads (MYK9-2507)', async () => {
+    getEntriesByShow.mockResolvedValue([]);
+    classState.syncCalls = [];
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const { result } = renderHook(() => useAtShowStaffDogs('s1'), { wrapper });
+    await waitFor(() => expect(getEntriesByShow).toHaveBeenCalled());
+    const readsBefore = getEntriesByShow.mock.calls.length;
+
+    result.current.onRetry();
+
+    await waitFor(() =>
+      expect(classState.syncCalls).toContainEqual(['s1', { forceFullSync: true }])
+    );
+    await waitFor(() => expect(getEntriesByShow.mock.calls.length).toBeGreaterThan(readsBefore));
+  });
+
+  it('Try again re-reads the local replica before the forced sync finishes (MYK9-2507)', async () => {
+    getEntriesByShow.mockResolvedValue([]);
+    classState.syncCalls = [];
+    classState.syncGate = null;
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const { result } = renderHook(() => useAtShowStaffDogs('s1'), { wrapper });
+    await waitFor(() => expect(getEntriesByShow).toHaveBeenCalled());
+    // Let mount hydration finish first, so nothing but the retry waits on the gate.
+    await waitFor(() => expect(classState.syncCalls.length).toBeGreaterThan(0));
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    classState.syncCalls = [];
+    let finishSync: () => void = () => undefined;
+    classState.syncGate = new Promise<void>(resolve => {
+      finishSync = resolve;
+    });
+    const readsBefore = getEntriesByShow.mock.calls.length;
+
+    result.current.onRetry();
+
+    // The sync is still pending, yet the local read already ran again.
+    await waitFor(() => expect(getEntriesByShow.mock.calls.length).toBe(readsBefore + 1));
+    expect(classState.syncCalls).toEqual([['s1', { forceFullSync: true }]]);
+    const readsWhileSyncing = getEntriesByShow.mock.calls.length;
+
+    finishSync();
+    classState.syncGate = null;
+    await waitFor(() =>
+      expect(getEntriesByShow.mock.calls.length).toBeGreaterThan(readsWhileSyncing)
+    );
   });
 
   it('maps both sections of a Novice A/B pair to the combined route ids', async () => {

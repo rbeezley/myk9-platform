@@ -294,4 +294,43 @@ REVOKE ALL ON FUNCTION public.quote_class_change_fees(uuid, uuid[]) FROM anon;
 REVOKE ALL ON FUNCTION public.quote_class_change_fees(uuid, uuid[]) FROM service_role;
 GRANT EXECUTE ON FUNCTION public.quote_class_change_fees(uuid, uuid[]) TO authenticated;
 
+-- The secretary's Class changes list quotes every waiting request in one call.
+-- Each pair goes through quote_class_change_fees itself, so there is still one
+-- authorization rule and one pricing rule: a pair the caller may not quote fails
+-- the whole call with that function's 42501.
+CREATE OR REPLACE FUNCTION public.quote_class_change_fees_batch(
+  p_entry_ids uuid[],
+  p_to_class_ids uuid[]
+)
+RETURNS TABLE (entry_id uuid, to_class_id uuid, from_fee numeric, to_fee numeric)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  IF coalesce(cardinality(p_entry_ids), 0) <> coalesce(cardinality(p_to_class_ids), 0) THEN
+    RAISE EXCEPTION 'quote_class_change_fees_batch: p_entry_ids and p_to_class_ids must be the same length'
+      USING errcode = '22023';
+  END IF;
+  IF coalesce(cardinality(p_entry_ids), 0) > 200 THEN
+    RAISE EXCEPTION 'quote_class_change_fees_batch: at most 200 pairs' USING errcode = '22023';
+  END IF;
+
+  RETURN QUERY
+  SELECT pair.asked_entry_id, q.to_class_id, q.from_fee, q.to_fee
+    FROM unnest(coalesce(p_entry_ids, ARRAY[]::uuid[]), coalesce(p_to_class_ids, ARRAY[]::uuid[]))
+         AS pair(asked_entry_id, asked_class_id)
+   CROSS JOIN LATERAL public.quote_class_change_fees(pair.asked_entry_id, ARRAY[pair.asked_class_id]) q;
+END;
+$$;
+
+COMMENT ON FUNCTION public.quote_class_change_fees_batch(uuid[], uuid[]) IS
+  'MYK9-2571: quote_class_change_fees for many (entry, class) pairs at once, through the single-entry function (one authorization rule, one pricing rule). Arrays of equal length, at most 200 pairs, else 22023. Display only.';
+
+REVOKE ALL ON FUNCTION public.quote_class_change_fees_batch(uuid[], uuid[]) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.quote_class_change_fees_batch(uuid[], uuid[]) FROM anon;
+REVOKE ALL ON FUNCTION public.quote_class_change_fees_batch(uuid[], uuid[]) FROM service_role;
+GRANT EXECUTE ON FUNCTION public.quote_class_change_fees_batch(uuid[], uuid[]) TO authenticated;
+
 COMMIT;

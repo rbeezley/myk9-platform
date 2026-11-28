@@ -369,6 +369,77 @@ select pg_temp.refused('anon cannot execute it', null, 'anon',
   '00000000-0000-0000-0000-000002571031');
 
 -- ---- Grants and no writes ----------------------------------------------------
+-- ---- The batch: the same function per pair ------------------------------------
+-- The batch as `caller`, as {"entry:class": "from|to"}, or the SQLSTATE it raised.
+create function pg_temp.batch(caller uuid, caller_role text, entries uuid[], targets uuid[])
+returns text language plpgsql as $$
+declare
+  v jsonb;
+begin
+  perform set_config('request.jwt.claim.sub', coalesce(caller::text, ''), true);
+  perform set_config('request.jwt.claims',
+    jsonb_build_object('sub', caller, 'role', caller_role)::text, true);
+  perform set_config('role', caller_role, true);
+  select coalesce(jsonb_object_agg(q.entry_id::text || ':' || q.to_class_id::text,
+           coalesce(q.from_fee::numeric(10,2)::text, 'null') || '|' ||
+           coalesce(q.to_fee::numeric(10,2)::text, 'null')), '{}'::jsonb)
+    into v
+    from public.quote_class_change_fees_batch(entries, targets) q;
+  reset role;
+  return v::text;
+exception when others then
+  reset role;
+  return sqlstate;
+end;
+$$;
+
+select pg_temp.expect('batch: two pairs price exactly as two single calls',
+  pg_temp.batch('00000000-0000-0000-0000-000002571201', 'authenticated',
+    array['00000000-0000-0000-0000-000002571031', '00000000-0000-0000-0000-000002571032']::uuid[],
+    array['00000000-0000-0000-0000-000002571012', '00000000-0000-0000-0000-000002571013']::uuid[]),
+  jsonb_build_object(
+    '00000000-0000-0000-0000-000002571031:00000000-0000-0000-0000-000002571012',
+    pg_temp.quote('00000000-0000-0000-0000-000002571201', '00000000-0000-0000-0000-000002571031',
+      array['00000000-0000-0000-0000-000002571012']::uuid[])->>'00000000-0000-0000-0000-000002571012',
+    '00000000-0000-0000-0000-000002571032:00000000-0000-0000-0000-000002571013',
+    pg_temp.quote('00000000-0000-0000-0000-000002571201', '00000000-0000-0000-0000-000002571032',
+      array['00000000-0000-0000-0000-000002571013']::uuid[])->>'00000000-0000-0000-0000-000002571013'
+  )::text);
+select pg_temp.expect('batch: the two pairs are the regular and day-of fees',
+  pg_temp.batch('00000000-0000-0000-0000-000002571201', 'authenticated',
+    array['00000000-0000-0000-0000-000002571031', '00000000-0000-0000-0000-000002571032']::uuid[],
+    array['00000000-0000-0000-0000-000002571012', '00000000-0000-0000-0000-000002571013']::uuid[]),
+  jsonb_build_object(
+    '00000000-0000-0000-0000-000002571031:00000000-0000-0000-0000-000002571012', '25.00|40.00',
+    '00000000-0000-0000-0000-000002571032:00000000-0000-0000-0000-000002571013', '30.00|25.00')::text);
+select pg_temp.expect('batch: arrays of different lengths raise 22023',
+  pg_temp.batch('00000000-0000-0000-0000-000002571201', 'authenticated',
+    array['00000000-0000-0000-0000-000002571031', '00000000-0000-0000-0000-000002571032']::uuid[],
+    array['00000000-0000-0000-0000-000002571012']::uuid[]),
+  '22023');
+select pg_temp.expect('batch: more than 200 pairs raise 22023',
+  pg_temp.batch('00000000-0000-0000-0000-000002571201', 'authenticated',
+    array_fill('00000000-0000-0000-0000-000002571031'::uuid, array[201]),
+    array_fill('00000000-0000-0000-0000-000002571012'::uuid, array[201])),
+  '22023');
+select pg_temp.expect('batch: an outsider is refused with 42501',
+  pg_temp.batch('00000000-0000-0000-0000-000002571203', 'authenticated',
+    array['00000000-0000-0000-0000-000002571031']::uuid[],
+    array['00000000-0000-0000-0000-000002571012']::uuid[]),
+  '42501');
+select pg_temp.expect('batch: anon cannot execute it',
+  pg_temp.batch(null, 'anon',
+    array['00000000-0000-0000-0000-000002571031']::uuid[],
+    array['00000000-0000-0000-0000-000002571012']::uuid[]),
+  '42501');
+select pg_temp.expect('grants: the batch is authenticated only',
+  (has_function_privilege('anon', 'public.quote_class_change_fees_batch(uuid[], uuid[])', 'execute')::text
+   || ',' ||
+   has_function_privilege('service_role', 'public.quote_class_change_fees_batch(uuid[], uuid[])', 'execute')::text
+   || ',' ||
+   has_function_privilege('authenticated', 'public.quote_class_change_fees_batch(uuid[], uuid[])', 'execute')::text),
+  'false,false,true');
+
 select pg_temp.expect('grants: the quote is authenticated only',
   (has_function_privilege('anon', 'public.quote_class_change_fees(uuid, uuid[])', 'execute')::text
    || ',' ||

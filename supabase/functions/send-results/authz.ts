@@ -18,6 +18,8 @@ export interface ResultsShowScope {
   id: string;
   club_id: string | null;
   secretary_email: string | null;
+  /** The show's club; `is_demo` marks a test club that must never reach a registry. */
+  clubs: { is_demo: boolean | null } | null;
 }
 
 export interface SendResultsAuthorization {
@@ -97,7 +99,7 @@ export async function assertSendResultsAuthorization(args: {
 
   const { data: show, error: showError } = (await args.supabase
     .from('shows')
-    .select('id, club_id, secretary_email')
+    .select('id, club_id, secretary_email, clubs(is_demo)')
     .eq('id', args.showId)
     .maybeSingle()) as SupabaseQueryResult<ResultsShowScope>;
 

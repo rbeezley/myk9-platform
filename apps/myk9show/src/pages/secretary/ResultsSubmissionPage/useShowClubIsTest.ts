@@ -1,0 +1,26 @@
+import { useQuery } from '@tanstack/react-query';
+import { supabase } from '@/services/database/supabaseClient';
+
+/**
+ * Whether this show's club is a test club (`clubs.is_demo`). Sending results is
+ * an online-only path, so this is a direct read. While it loads `isPending` is
+ * true and the page keeps Send hidden; if the read fails the page offers Send
+ * anyway and relies on the server's refusal.
+ */
+export function useShowClubIsTest(showId: string | undefined) {
+  const query = useQuery({
+    queryKey: ['results-submission', 'club-is-test', showId],
+    enabled: !!showId,
+    queryFn: async (): Promise<boolean> => {
+      const { data, error } = await supabase
+        .from('shows')
+        .select('clubs(is_demo)')
+        .eq('id', showId ?? '')
+        .maybeSingle();
+      if (error) throw error;
+      const club = data?.clubs as { is_demo: boolean | null } | null | undefined;
+      return club?.is_demo === true;
+    },
+  });
+  return { isTestClub: query.data === true, isPending: !!showId && query.isPending };
+}

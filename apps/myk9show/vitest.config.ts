@@ -91,6 +91,7 @@ export default defineConfig({
       '../../supabase/functions/send-lifecycle-email/lifecycle-email-showCancelled.test.ts',
       '../../supabase/functions/send-lifecycle-email/lifecycle-email-route.test.ts',
       '../../supabase/functions/send-results/authz.test.ts',
+      '../../supabase/functions/send-results/testClub.test.ts',
       '../../supabase/functions/send-email/authz.test.ts',
       '../../supabase/functions/send-email/recipientResolution.test.ts',
       '../../supabase/functions/send-registration-email/*.test.ts',

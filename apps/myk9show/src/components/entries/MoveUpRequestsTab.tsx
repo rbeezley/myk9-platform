@@ -52,6 +52,7 @@ import {
   type ListData,
   type MoveUpRequest,
 } from './classChangeListData';
+import { useClassChangeFeeQuotes } from './useClassChangeFeeQuotes';
 
 interface MoveUpRequestsTabProps {
   showId: string;
@@ -70,7 +71,6 @@ export const MoveUpRequestsTab: React.FC<MoveUpRequestsTabProps> = ({ showId, on
   const [trialStarts, setTrialStarts] = useState<Record<string, StartableTrial>>({});
   const [details, setDetails] = useState<Record<string, ClassChangeRequestDetails>>({});
   const [requestedClasses, setRequestedClasses] = useState<ListData['requestedClasses']>({});
-  const [feeQuotes, setFeeQuotes] = useState<ListData['feeQuotes']>({});
   /** The stored class asked for could not be read: Accept is off rather than guessing. */
   const [detailsError, setDetailsError] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -79,6 +79,13 @@ export const MoveUpRequestsTab: React.FC<MoveUpRequestsTabProps> = ({ showId, on
   /** The class-capacity read failed, so move-up TARGETS are unknown. */
   const [classesError, setClassesError] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+  // Each request's fee quote loads on its own and never holds up the list (MYK9-2571).
+  const feeQuotes = useClassChangeFeeQuotes(
+    showId,
+    Object.values(details).flatMap(d =>
+      d.targetClassId ? [{ entryId: d.entryId, targetClassId: d.targetClassId }] : []
+    )
+  );
 
   // Dialog state
   const [pickerRequest, setPickerRequest] = useState<MoveUpRequest | null>(null);
@@ -108,7 +115,6 @@ export const MoveUpRequestsTab: React.FC<MoveUpRequestsTabProps> = ({ showId, on
     setDetailsError(data.requests !== null && data.details === null);
     setDetails(data.details ?? {});
     setRequestedClasses(data.requestedClasses);
-    setFeeQuotes(data.feeQuotes);
   };
 
   // Load requests and classes

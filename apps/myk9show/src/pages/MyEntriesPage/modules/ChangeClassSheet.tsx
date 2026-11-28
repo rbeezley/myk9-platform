@@ -14,7 +14,6 @@
  */
 
 import React from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -32,7 +31,6 @@ import { useQueryOnlineStatus } from '@/hooks/guestServerRead';
 import {
   CLASS_CHANGE_REASONS,
   CLASS_CHANGE_REASON_LABELS,
-  quoteClassChangeFees,
   requestClassChange,
   type ClassChangeReason,
 } from '@/services/database/entries/classChangeRequests';
@@ -47,11 +45,8 @@ import {
   isLateClassChange,
   minutesBeforeStart,
 } from '@/features/show-map/classChangeLateness';
-import {
-  classChangeFeeDifference,
-  exhibitorFeeDifferenceText,
-} from '@/features/show-map/classChangeFeeDifference';
 import { listChangeClassOptions } from './changeClassRow';
+import { ChangeClassFeeLine } from './ChangeClassFeeLine';
 
 export interface ChangeClassSheetProps {
   open: boolean;
@@ -111,21 +106,6 @@ export const ChangeClassSheet: React.FC<ChangeClassSheetProps> = ({
         })
       )
     );
-
-  // The server prices this entry in its class and in every class it could ask
-  // for, by its own tier (MYK9-2571). Online only; a failed or missing quote
-  // shows no fee line.
-  const candidateIds = options.map(option => option.classId);
-  const quote = useQuery({
-    queryKey: ['class-change-fee-quote', entryId, candidateIds],
-    queryFn: () => quoteClassChangeFees(entryId, candidateIds),
-    enabled: open && isOnline && candidateIds.length > 0,
-  });
-  const chosenQuote =
-    isOnline && targetClassId && !quote.isError ? quote.data?.[targetClassId] : undefined;
-  const feeNote = chosenQuote
-    ? exhibitorFeeDifferenceText(classChangeFeeDifference(chosenQuote.fromFee, chosenQuote.toFee))
-    : null;
 
   const send = async () => {
     if (!targetClassId || !reason) return;
@@ -202,10 +182,15 @@ export const ChangeClassSheet: React.FC<ChangeClassSheetProps> = ({
             </RadioGroup>
           </fieldset>
 
-          {feeNote && (
-            <p className="text-sm" data-testid="class-change-fee-difference">
-              {feeNote}
-            </p>
+          {/* Mounted only while open, so each opening quotes afresh (MYK9-2571). */}
+          {open && (
+            <ChangeClassFeeLine
+              showId={showId}
+              entryId={entryId}
+              candidateClassIds={options.map(option => option.classId)}
+              targetClassId={targetClassId}
+              isOnline={isOnline}
+            />
           )}
 
           {isLate && (

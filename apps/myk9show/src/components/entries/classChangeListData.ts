@@ -1,6 +1,7 @@
 /**
- * What one load of the Class changes list reads (MYK9-1978), and the fee
- * difference each request line shows (MYK9-2571). Split out of
+ * What one load of the Class changes list reads (MYK9-1978), and the words for
+ * the fee difference each request line shows (MYK9-2571; the quotes themselves
+ * load apart, in `useClassChangeFeeQuotes`, so they never hold up the list). Split out of
  * `MoveUpRequestsTab` so the list stays one component.
  */
 import {
@@ -12,7 +13,6 @@ import { getTrialsByShow } from '@/services/database/trials';
 import {
   getClassChangeRequestDetails,
   getRequestedClassesByIds,
-  quoteClassChangeFees,
   type ClassChangeFeeQuote,
   type ClassChangeRequestDetails,
   type RequestedClassFacts,
@@ -55,31 +55,6 @@ export interface ListData {
   details: Record<string, ClassChangeRequestDetails> | null;
   /** Name and trial of each class asked for, read apart from capacity. */
   requestedClasses: Record<string, RequestedClassFacts>;
-  /** The server's fee quote for the class asked for, by entry id; absent is unknown. */
-  feeQuotes: Record<string, ClassChangeFeeQuote>;
-}
-
-/**
- * One quote per request for the class it asks for (MYK9-2571). A failed quote
- * leaves that request out, so its line shows no fee rather than a guess.
- */
-async function readFeeQuotes(
-  details: Record<string, ClassChangeRequestDetails>
-): Promise<ListData['feeQuotes']> {
-  const asked = Object.values(details).filter(d => d.targetClassId);
-  const quoted = await Promise.all(
-    asked.map(async ({ entryId, targetClassId }) => {
-      try {
-        const quote = (await quoteClassChangeFees(entryId, [targetClassId as string]))[
-          targetClassId as string
-        ];
-        return quote ? ([entryId, quote] as const) : null;
-      } catch {
-        return null;
-      }
-    })
-  );
-  return Object.fromEntries(quoted.filter(q => q !== null));
 }
 
 export async function readListData(showId: string): Promise<ListData> {
@@ -92,17 +67,13 @@ export async function readListData(showId: string): Promise<ListData> {
 
   let details: ListData['details'] = null;
   let requestedClasses: ListData['requestedClasses'] = {};
-  let feeQuotes: ListData['feeQuotes'] = {};
   if (requests) {
     try {
       details = await getClassChangeRequestDetails(requests.map(request => request.id));
       const targetIds = [
         ...new Set(Object.values(details).flatMap(d => (d.targetClassId ? [d.targetClassId] : []))),
       ];
-      [requestedClasses, feeQuotes] = await Promise.all([
-        getRequestedClassesByIds(targetIds),
-        readFeeQuotes(details),
-      ]);
+      requestedClasses = await getRequestedClassesByIds(targetIds);
     } catch {
       details = null;
     }
@@ -115,7 +86,6 @@ export async function readListData(showId: string): Promise<ListData> {
       : (trialsResult.data as ReadonlyArray<Record<string, unknown>>),
     details,
     requestedClasses,
-    feeQuotes,
   };
 }
 

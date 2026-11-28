@@ -3,7 +3,7 @@
  * server's quote (`quote_class_change_fees`), by the same helper the exhibitor's
  * Change class sheet reads. Display only.
  */
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from '@/test/utils/testUtils';
 import { MoveUpRequestsTab } from './MoveUpRequestsTab';
@@ -77,6 +77,14 @@ beforeEach(() => {
   mocks.names.mockResolvedValue({ 'class-adv': { name: 'Container Advanced A', trialId: null } });
 });
 
+/** Let the quote settle, so a "says nothing" check is not made before it answers. */
+async function quoteSettled() {
+  await waitFor(() => expect(mocks.quote).toHaveBeenCalled());
+  await act(async () => {
+    await Promise.allSettled(mocks.quote.mock.results.map(r => r.value));
+  });
+}
+
 async function factsLine() {
   render(<MoveUpRequestsTab showId="show-1" />);
   return screen.findByTestId('class-change-target-facts');
@@ -94,7 +102,9 @@ describe('MoveUpRequestsTab fee difference', () => {
     ['cheaper', { fromFee: 30, toFee: 25 }, 'The club owes the exhibitor $5.00'],
   ])('names the difference for a %s class', async (_label, quote, sentence) => {
     mocks.quote.mockResolvedValue({ 'class-adv': quote });
-    expect(await factsLine()).toHaveTextContent(sentence);
+    // The list renders first; the fee fills in when its own quote answers.
+    const facts = await factsLine();
+    await waitFor(() => expect(facts).toHaveTextContent(sentence));
   });
 
   it.each([
@@ -104,14 +114,26 @@ describe('MoveUpRequestsTab fee difference', () => {
   ])('says nothing when %s', async (_label, quote) => {
     mocks.quote.mockResolvedValue(quote);
     const facts = await factsLine();
-    await waitFor(() => expect(mocks.quote).toHaveBeenCalled());
+    await quoteSettled();
     expect(facts).toHaveTextContent('4 of 12 entered');
     expect(facts).not.toHaveTextContent(/owes|\$0/);
+  });
+
+  it('shows the request and its actions while the quote never answers', async () => {
+    mocks.quote.mockReturnValue(new Promise(() => undefined));
+    const facts = await factsLine();
+    expect(facts).toHaveTextContent('4 of 12 entered');
+    expect(facts).not.toHaveTextContent(/owes/);
+    expect(screen.getByText('Scout')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Accept' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Decline' })).toBeEnabled();
+    expect(mocks.quote).toHaveBeenCalledWith('req-1', ['class-adv']);
   });
 
   it('says nothing, and keeps the request line, when the quote fails', async () => {
     mocks.quote.mockRejectedValue(new Error('network'));
     const facts = await factsLine();
+    await quoteSettled();
     expect(facts).toHaveTextContent('4 of 12 entered');
     expect(facts).not.toHaveTextContent(/owes/);
     expect(screen.getByRole('button', { name: 'Accept' })).toBeEnabled();

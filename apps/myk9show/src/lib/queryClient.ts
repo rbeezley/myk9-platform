@@ -184,6 +184,12 @@ export const queryKeys = {
   showFinancialSummary: (showId: string) => ['shows', showId, 'financial-summary'] as const,
   /** Under `show(id)`, so every waitlist mutation's show invalidation refreshes it (MYK9-717). */
   showWaitlistReport: (showId: string) => ['shows', showId, 'waitlist-report'] as const,
+  /**
+   * The server's class change fee quote for one entry (MYK9-2571). Under `show(id)`,
+   * so a show's fee change invalidation refreshes it.
+   */
+  classChangeFeeQuote: (showId: string, entryId: string, classIds: readonly string[]) =>
+    ['shows', showId, 'class-change-fee-quote', entryId, ...classIds] as const,
   upcomingShows: ['shows', 'upcoming'] as const,
 
   // Class Requirements

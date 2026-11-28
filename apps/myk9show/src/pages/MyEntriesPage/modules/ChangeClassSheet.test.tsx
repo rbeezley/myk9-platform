@@ -6,7 +6,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { render } from '@/test/utils/testUtils';
+import { createTestQueryClient, render } from '@/test/utils/testUtils';
 import { ChangeClassSheet } from './ChangeClassSheet';
 
 const mocks = vi.hoisted(() => ({
@@ -45,10 +45,10 @@ function availability(overrides: Record<string, unknown>) {
 const onSent = vi.fn();
 const onOpenChange = vi.fn();
 
-function renderSheet(allowSameDayMoveUps?: boolean) {
-  render(
+function sheet(open: boolean, allowSameDayMoveUps?: boolean) {
+  return (
     <ChangeClassSheet
-      open
+      open={open}
       onOpenChange={onOpenChange}
       entryId="entry-scout-novice"
       showId="show-1"
@@ -60,6 +60,10 @@ function renderSheet(allowSameDayMoveUps?: boolean) {
       onSent={onSent}
     />
   );
+}
+
+function renderSheet(allowSameDayMoveUps?: boolean) {
+  return render(sheet(true, allowSameDayMoveUps));
 }
 
 beforeEach(() => {
@@ -293,6 +297,35 @@ describe('ChangeClassSheet', () => {
       await waitFor(() => expect(mocks.quote).toHaveBeenCalled());
       await user.click(screen.getByRole('radio', { name: /Container Advanced/ }));
       expect(screen.queryByTestId('class-change-fee-difference')).not.toBeInTheDocument();
+    });
+
+    it('asks again on every opening, and never shows the old amount first', async () => {
+      let resolveSecond: (value: unknown) => void = () => undefined;
+      mocks.quote
+        .mockResolvedValueOnce({ 'class-adv': { fromFee: 30, toFee: 45 } })
+        .mockReturnValueOnce(
+          new Promise(resolve => {
+            resolveSecond = resolve;
+          })
+        );
+      const user = userEvent.setup();
+      // One client across both openings, as in the app, so a cached quote could show.
+      const view = render(sheet(true), { queryClient: createTestQueryClient() });
+      await user.click(screen.getByRole('radio', { name: /Container Advanced/ }));
+      expect(await screen.findByTestId('class-change-fee-difference')).toHaveTextContent(
+        'You owe the club $15.00'
+      );
+
+      view.rerender(sheet(false));
+      view.rerender(sheet(true));
+      await waitFor(() => expect(mocks.quote).toHaveBeenCalledTimes(2));
+      expect(screen.queryByTestId('class-change-fee-difference')).not.toBeInTheDocument();
+
+      resolveSecond({ 'class-adv': { fromFee: 30, toFee: 35 } });
+      expect(await screen.findByTestId('class-change-fee-difference')).toHaveTextContent(
+        'You owe the club $5.00'
+      );
+      expect(screen.queryByText('You owe the club $15.00')).not.toBeInTheDocument();
     });
 
     it('does not ask offline', () => {

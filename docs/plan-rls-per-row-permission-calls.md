@@ -69,7 +69,7 @@ Further tables, one migration each, each measured first, per the issue:
 
   Draft B is what separates show-only access from club-wide access: the pinned steward sees A's assignments and not B's, while the club-scoped roles see both. Club 2's draft is what an overly broad grant would expose. These assertions describe today's visibility, so they **pass before and after**. They are the contract this change preserves.
 
-- The failing-before, passing-after test is the plan shape. As the club 1 secretary, `EXPLAIN (ANALYZE, FORMAT JSON)` of the count over the fixture's draft assignments (rows that reach the permission arms) must show no subplan calling `is_show_office_manager` or `is_show_official` with loops above 1. It fails on the current policy and passes on the new one.
+- The failing-before, passing-after test is the plan shape. As the club 1 secretary, `EXPLAIN (ANALYZE, VERBOSE, FORMAT JSON)` of the count (VERBOSE, so each subplan's Output names its helper) over the fixture's draft assignments (rows that reach the permission arms) must show no subplan calling `is_show_office_manager` or `is_show_official` with loops above 1. It must be seen failing on the current policy (finding a named helper with loops above 1) before its pass on the new one counts.
 - Register the new file in both `TEST_FILES` in `scripts/qa/run-behavioral-sql-tests.sh` and `launchCriticalSqlTests` in its contract test. Its result is read from the PR's `SQL tests` job log, confirming the named file ran, since that job runs only in CI.
 - `pnpm exec vitest run src/test/database/` from `apps/myk9show` (migration contract suite).
 - `migration-auditor` on the file; `independent` review (Codex until 2026-12-08).

@@ -98,7 +98,10 @@ export function ClubOnboarding() {
     e.preventDefault();
     if (fail()) return;
 
-    if (!isSignedIn(user, authLoading)) return;
+    if (!isSignedIn(user, authLoading)) {
+      setError('Sign in again to add your club.');
+      return;
+    }
 
     setSubmitting(true);
     setError('');
@@ -170,7 +173,11 @@ export function ClubOnboarding() {
     // The form is for a signed-in visitor: say why, then send her to sign in or sign up, which
     // brings her back to this form (also from the confirmation email, in a new tab).
     const comeBack = addYourClubPath(returnTo);
-    card = authLoading ? null : (
+    card = authLoading ? (
+      <div className="l-onboard-card" role="status">
+        <p>Checking your sign-in...</p>
+      </div>
+    ) : (
       <div className="l-onboard-card" data-testid="club-sign-in-gate">
         <p className="l-success-title">Sign in or create your account to add your club.</p>
         <p>

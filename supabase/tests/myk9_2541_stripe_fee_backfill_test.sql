@@ -38,6 +38,7 @@ INSERT INTO public.stripe_customers (id, person_id, stripe_customer_id)
 VALUES ('00000000-0000-0000-0000-000002541061', '00000000-0000-0000-0000-000002541051',
         'cus_2541_card');
 
+-- format('%s', boolean) prints t / f.
 CREATE TEMP TABLE t2541_expect (label text, got text, want text) ON COMMIT DROP;
 -- Results the service-role calls write; created here so the reads below need no role.
 CREATE TEMP TABLE t2541_form (id uuid, row_version text) ON COMMIT DROP;
@@ -112,7 +113,7 @@ SELECT '1b a fee-only write leaves the order, the entry and the form as they wer
                   AND handler_id = '00000000-0000-0000-0000-000002541051'),
               (SELECT e.ctid::text IS DISTINCT FROM f.row_version
                  FROM public.enrollments e JOIN t2541_form f ON f.id = e.id)),
-       'fee=122 order_enrollment=null entry_registration=null forms=1 form_touched=false'
+       'fee=122 order_enrollment=null entry_registration=null forms=1 form_touched=f'
   FROM public.stripe_orders o
  WHERE o.id = '00000000-0000-0000-0000-000002541201';
 
@@ -129,7 +130,7 @@ SELECT '1c a status write still syncs the form',
                 WHERE id = '00000000-0000-0000-0000-000002541201'),
               (SELECT registration_id = (SELECT id FROM t2541_form) FROM public.entries
                 WHERE id = '00000000-0000-0000-0000-000002541101')),
-       'order_enrollment=true entry_registration=true';
+       'order_enrollment=t entry_registration=t';
 
 -- ── 2. The selection ─────────────────────────────────────────────────────────────────────
 -- No customer and no entries: the enrollment sync has nothing to do with these rows.
@@ -221,7 +222,7 @@ RESET ROLE;
 
 INSERT INTO t2541_expect
 SELECT '3a the first call writes the fee and resolves the open webhook alert',
-       format('written=%s resolved=%s', fee_written, alerts_resolved), 'written=true resolved=1'
+       format('written=%s resolved=%s', fee_written, alerts_resolved), 'written=t resolved=1'
   FROM t2541_first;
 
 INSERT INTO t2541_expect
@@ -229,7 +230,7 @@ SELECT '3b the second call writes nothing and resolves nothing',
        format('written=%s resolved=%s fee=%s', s.fee_written, s.alerts_resolved,
               (SELECT stripe_processing_fee_cents FROM public.stripe_orders
                 WHERE id = '00000000-0000-0000-0000-000002541401')),
-       'written=false resolved=0 fee=245'
+       'written=f resolved=0 fee=245'
   FROM t2541_second s;
 
 INSERT INTO t2541_expect
@@ -237,8 +238,8 @@ SELECT '3c the resolved alert carries the note; the other source and the old row
        string_agg(format('%s:%s:%s', a.source, a.resolved_at IS NOT NULL,
                          COALESCE(a.detail ->> 'resolution_note', '-')),
                   ' ' ORDER BY a.source, a.title),
-       'some-other-job:false:- stripe-webhook:true:filled by the nightly job '
-       || 'stripe-webhook:true:-'
+       'some-other-job:f:- stripe-webhook:t:filled by the nightly job '
+       || 'stripe-webhook:t:-'
   FROM public.operator_alerts a
  WHERE a.dedupe_key = 'processing-fee-pending-pi_2541_record';
 
@@ -248,7 +249,7 @@ SELECT '3d an order with no intent resolves its fallback-keyed alert',
               (SELECT count(*) FROM public.operator_alerts
                 WHERE dedupe_key = 'processing-fee-pending-cart cart-2541'
                   AND resolved_at IS NULL)),
-       'written=true resolved=1 open=0'
+       'written=t resolved=1 open=0'
   FROM t2541_cart c;
 
 -- A refused fee changes nothing.
@@ -306,9 +307,9 @@ SELECT '4 settled alerts close with the note, the missing one stays open, no fee
                             WHERE id = '00000000-0000-0000-0000-000002541502'), 'null'),
                  (SELECT stripe_processing_fee_cents FROM public.stripe_orders
                    WHERE id = '00000000-0000-0000-0000-000002541503')),
-       'processing-fee-pending-payment link link-2541:true:fee already recorded '
-       || 'processing-fee-pending-pi_2541_by_hand:true:fee already recorded '
-       || 'processing-fee-pending-pi_2541_missing:false:- fees=77,null,55'
+       'processing-fee-pending-payment link link-2541:t:fee already recorded '
+       || 'processing-fee-pending-pi_2541_by_hand:t:fee already recorded '
+       || 'processing-fee-pending-pi_2541_missing:f:- fees=77,null,55'
   FROM public.operator_alerts a
  WHERE a.dedupe_key IN ('processing-fee-pending-pi_2541_by_hand',
                         'processing-fee-pending-pi_2541_missing',
@@ -325,7 +326,7 @@ SELECT '5 ' || f.sig || ' is service_role only',
               has_function_privilege('anon', f.sig, 'EXECUTE'),
               has_function_privilege('authenticated', f.sig, 'EXECUTE'),
               has_function_privilege('service_role', f.sig, 'EXECUTE')),
-       'public=false anon=false authenticated=false service_role=true'
+       'public=f anon=f authenticated=f service_role=t'
   FROM (VALUES ('public.stripe_fee_backfill_candidates(timestamptz,integer)'),
                ('public.record_order_processing_fee(uuid,integer,text)'),
                ('public.resolve_settled_processing_fee_alerts(text)')) AS f(sig);
@@ -343,7 +344,7 @@ SELECT '5 the alert-key helper has no client grant',
               has_function_privilege('authenticated',
                                      'private.processing_fee_alert_keys(text,text,jsonb)',
                                      'EXECUTE')),
-       'public=false anon=false authenticated=false';
+       'public=f anon=f authenticated=f';
 
 DO $$
 DECLARE r record; v_fail int := 0;

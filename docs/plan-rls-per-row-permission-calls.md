@@ -20,13 +20,15 @@ The repo already fixed this shape twice, by replacing the per-row call with a se
 
 ## Measured on the live project, 2026-11-28
 
-Rolled-back psql transactions on the session pooler. "Now" is `set local role authenticated` plus the user's JWT claims, `explain analyze select count(*) from public.judge_assignments`. "Proposed" is the same count as `postgres` with the same claims and the proposed predicate written out, so only that predicate filters.
+Rolled-back psql transactions on the session pooler, nothing shared altered. Each run copies `judge_assignments` into two temp tables, enables RLS on both, gives one the current policy text and the other the proposed one, then runs `set local role authenticated` with the user's JWT claims and `explain analyze select count(*)` on each copy. Both arms run as `authenticated`, so RLS on `shows` inside the public-show EXISTS applies to both. "Same IDs" compares the sorted arrays of visible assignment ids (old copy, new copy, and the live table under its real policy), not counts.
 
-| User (no other roles) | Now    | Arm 4 loops  | Proposed | Rows identical |
-| --------------------- | ------ | ------------ | -------- | -------------- |
-| Club secretary        | 137 ms | 129 × 1.0 ms | 5.8 ms   | yes (136)      |
-| Judge                 | 33 ms  | 26 × 1.2 ms  | 6.2 ms   | yes (218)      |
-| Exhibitor             | 142 ms | 129 × 1.0 ms | 5.6 ms   | yes (115)      |
+| User (no other roles) | Current policy | Arm 4 loops  | Proposed policy | Same IDs (old, new, live) |
+| --------------------- | -------------- | ------------ | --------------- | ------------------------- |
+| Club secretary        | 142 ms         | 129 × 1.0 ms | 6.2 ms          | yes, 136 rows             |
+| Judge                 | 32 ms          | 26 × 1.1 ms  | 6.5 ms          | yes, 218 rows             |
+| Exhibitor             | 140 ms         | 129 × 1.0 ms | 5.6 ms          | yes, 115 rows             |
+
+This is the shape of the production data (55 shows, 244 assignments), not a load test. Three users cannot cover every role and show shape, so the ID match is evidence, not proof. The behavioral test below carries the proof.
 
 ## Proposed shape
 
@@ -49,13 +51,14 @@ Further tables, one migration each, each measured first, per the issue:
 
 ## Options for the owner
 
-1. **Do the one policy above (recommended).** About 24x faster on the sync pass's most expensive count probe, no new functions, visibility pinned by tests. Small and reversible.
+1. **Do the one policy above (recommended).** About 5x to 24x faster, by role, on the sync pass's most expensive count probe, no new functions, visibility pinned by tests. Small and reversible.
 2. **Do nothing.** 137 ms for 234 rows is harmless today. The cost grows with every club's shows and judge assignments, on a probe every device repeats; the sync-pass alert at 5,000 classes (MYK9-2279) would catch it late, since it counts classes, not this table.
 3. **Delete the probe instead.** Retiring the platform-wide sync pass (MYK9-2264) removes the caller. The owner parked that on 2026-11-19, so this plan does not reopen it.
 
 ## Testing phase
 
-- Behavioral SQL test under `supabase/tests/` that seeds a show and its judge assignments and asserts each role sees exactly the expected rows: site admin, club secretary (office manager), club admin of the show, club-scoped steward and show-scoped steward (officials), the judge's own rows, an unrelated exhibitor, and anon (anon policy untouched). Written and run red against a copy of the old predicate first.
-- `pnpm exec vitest run src/test/database/` from `apps/myk9show` (migration contract suite).
+- Behavioral SQL test under `supabase/tests/`. It seeds a published show, a draft show of the same club, and a draft show of another club, each with judge assignments. It then asserts the exact set of visible assignment ids, both ways (nothing missing, nothing extra), for: site admin, club secretary (office manager), club admin of the show, club-scoped steward and show-scoped steward (officials), the judge's own rows, an unrelated exhibitor, and anon (anon policy untouched). The other club's draft show is the row an overly broad grant would expose. These assertions describe today's visibility, so they **pass before and after**. They are the contract this change preserves.
+- The failing-before, passing-after test is the plan shape: as a secretary, `explain` of the count must show no SubPlan whose loops scale with rows. It fails on the current policy and passes on the new one.
+- `pnpm exec vitest run src/test/database/` from `apps/myk9show` (migration contract suite). The behavioral SQL test runs only in CI, so its result is read from the PR's `SQL tests` job.
 - `migration-auditor` on the file; `independent` review (Codex until 2026-12-08).
 - After the owner-approved `db push`: re-run the three EXPLAINs above as the real roles, record before/after on MYK9-2577, confirm no per-row SubPlan, and read `pg_policies.qual` and both helpers' `proacl` live.

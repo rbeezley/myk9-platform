@@ -216,13 +216,16 @@ export const ClubMembersManager: React.FC<ClubMembersManagerProps> = ({ clubId, 
                   onSelect={list.selectView}
                   disabled={!list.complete}
                 />
-                <ListFilterBar
-                  searchValue={searchQuery}
-                  onSearchChange={setSearchQuery}
-                  searchPlaceholder="Search people by name or email..."
-                  fields={[list.statusField]}
-                  disabled={!list.complete}
-                />
+                {/* Until every role source loads, search and Status are not offered: everyone
+                    is shown. Their values stay in the URL and apply once roles load. */}
+                {list.complete && (
+                  <ListFilterBar
+                    searchValue={searchQuery}
+                    onSearchChange={setSearchQuery}
+                    searchPlaceholder="Search people by name or email..."
+                    fields={[list.statusField]}
+                  />
+                )}
                 {list.complete ? (
                   <ListResultLine
                     shown={list.filteredRows.length}

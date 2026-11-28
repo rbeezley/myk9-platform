@@ -125,21 +125,56 @@ export async function getClassNamesByIds(
   return Object.fromEntries(Object.entries(classes).map(([id, facts]) => [id, facts.name]));
 }
 
+/** What the server quotes for one asked-for class (MYK9-2571); a null fee is unknown. */
+export interface ClassChangeFeeQuote {
+  fromFee: number | null;
+  toFee: number | null;
+}
+
+// The generated Database types gain this RPC at the post-push types regen; a
+// narrow client keeps the call typed until then (useMyEntryQueuePlaces).
+interface QuoteFeesRpcClient {
+  rpc: (
+    functionName: 'quote_class_change_fees',
+    args: { p_entry_id: string; p_to_class_ids: string[] }
+  ) => Promise<{ data: unknown; error: unknown }>;
+}
+
+function feeOrNull(value: unknown): number | null {
+  const fee = typeof value === 'string' ? Number(value) : value;
+  return typeof fee === 'number' && Number.isFinite(fee) && fee > 0 ? fee : null;
+}
+
 /**
- * `entries.junior_fee_declared` by entry id, for pricing a class change by the
- * entry's own tier (MYK9-2571). Online, like the other class change reads: the
- * entry-results views the replica is built from do not carry the column. An id
- * missing from the result is unknown, never "not declared". It never selects
- * `junior_fee_override_by`, which no API role may read.
+ * The fee this entry would be charged in its current class and in each asked-for
+ * class, priced by the server (`quote_class_change_fees`): `private.price_entry_fee`
+ * with the tier of the entry's money root, day-of and junior included. Display
+ * only. A class missing from the result is unknown. Throws on a failed call.
  */
-export async function getEntriesJuniorFeeDeclared(
-  entryIds: readonly string[]
-): Promise<Record<string, boolean>> {
-  if (entryIds.length === 0) return {};
-  const { data, error } = await supabase
-    .from('entries')
-    .select('id, junior_fee_declared')
-    .in('id', [...entryIds]);
+export async function quoteClassChangeFees(
+  entryId: string,
+  toClassIds: readonly string[]
+): Promise<Record<string, ClassChangeFeeQuote>> {
+  if (toClassIds.length === 0) return {};
+  const { data, error } = await (supabase as unknown as QuoteFeesRpcClient).rpc(
+    'quote_class_change_fees',
+    { p_entry_id: entryId, p_to_class_ids: [...toClassIds] }
+  );
   if (error) throw error;
-  return Object.fromEntries((data ?? []).map(row => [row.id, row.junior_fee_declared === true]));
+  const quotes: Record<string, ClassChangeFeeQuote> = {};
+  for (const row of Array.isArray(data) ? data : []) {
+    const {
+      to_class_id: classId,
+      from_fee: fromFee,
+      to_fee: toFee,
+    } = (row ?? {}) as {
+      to_class_id?: unknown;
+      from_fee?: unknown;
+      to_fee?: unknown;
+    };
+    if (typeof classId === 'string') {
+      quotes[classId] = { fromFee: feeOrNull(fromFee), toFee: feeOrNull(toFee) };
+    }
+  }
+  return quotes;
 }

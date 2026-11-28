@@ -70,10 +70,7 @@ export const MoveUpRequestsTab: React.FC<MoveUpRequestsTabProps> = ({ showId, on
   const [trialStarts, setTrialStarts] = useState<Record<string, StartableTrial>>({});
   const [details, setDetails] = useState<Record<string, ClassChangeRequestDetails>>({});
   const [requestedClasses, setRequestedClasses] = useState<ListData['requestedClasses']>({});
-  const [feeFacts, setFeeFacts] = useState<Pick<ListData, 'showFees' | 'juniorDeclared'>>({
-    showFees: null,
-    juniorDeclared: {},
-  });
+  const [feeQuotes, setFeeQuotes] = useState<ListData['feeQuotes']>({});
   /** The stored class asked for could not be read: Accept is off rather than guessing. */
   const [detailsError, setDetailsError] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -111,7 +108,7 @@ export const MoveUpRequestsTab: React.FC<MoveUpRequestsTabProps> = ({ showId, on
     setDetailsError(data.requests !== null && data.details === null);
     setDetails(data.details ?? {});
     setRequestedClasses(data.requestedClasses);
-    setFeeFacts({ showFees: data.showFees, juniorDeclared: data.juniorDeclared });
+    setFeeQuotes(data.feeQuotes);
   };
 
   // Load requests and classes
@@ -389,9 +386,7 @@ export const MoveUpRequestsTab: React.FC<MoveUpRequestsTabProps> = ({ showId, on
                     targetClass && !classesError
                       ? enteredNote(targetClass.accepted_count, targetClass.max_entries)
                       : null,
-                  feeNote: classesError
-                    ? null
-                    : requestFeeNote(request, classes, stored?.targetClassId, feeFacts),
+                  feeNote: requestFeeNote(feeQuotes[request.id]),
                 }}
                 acceptDisabledReason={detailsError ? MOVE_UP_COPY.targetUnreadable : null}
                 isBusy={isProcessing}

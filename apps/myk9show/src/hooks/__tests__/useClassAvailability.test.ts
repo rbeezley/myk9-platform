@@ -85,11 +85,7 @@ function row(overrides: Partial<AvailabilityRow> = {}): AvailabilityRow {
   };
 }
 
-function serve(
-  rows: AvailabilityRow[] | null,
-  rpcError: unknown = null,
-  classes: unknown[] = CLASS_DATA
-) {
+function serve(rows: AvailabilityRow[] | null, rpcError: unknown = null, classes = CLASS_DATA) {
   mockFrom.mockImplementation((table: string) => {
     if (table === 'classes') return makeClassQuery(classes);
     // Everything else an exhibitor could read directly returns what it would:
@@ -210,22 +206,6 @@ describe('useClassAvailability', () => {
     expect(result.current.classes).toEqual([]);
     expect(result.current.fullClasses).toBe(0);
     expect(result.current.totalSpotsAvailable).toBe(0);
-  });
-
-  it('carries each class fee and its show fee columns for pricing a class change (MYK9-2571)', async () => {
-    const show = { pre_entry_fee: 25, day_of_show_fee: 20, junior_handler_fee: 15 };
-    const trials = { ...CLASS_DATA[0]!.trials, show };
-    serve([row(), row({ class_id: 'c2' })], null, [
-      { ...CLASS_DATA[0]!, entry_fee: 40, trials },
-      { ...CLASS_DATA[0]!, id: 'c2', entry_fee: null, trials: { ...trials, show: null } },
-    ]);
-
-    const result = await renderFor('show-1');
-
-    expect(result.current.classes.map(cls => [cls.classEntryFee, cls.showFees])).toEqual([
-      [40, { preEntryFee: 25, dayOfShowFee: 20, juniorHandlerFee: 15 }],
-      [null, null],
-    ]);
   });
 
   it('sets error when the class fetch fails', async () => {

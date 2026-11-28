@@ -13,7 +13,6 @@ import { useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { logger } from '@/services/LoggingService';
-import type { ClassChangeFeeShow } from '@/features/show-map/classChangeFeeDifference';
 
 export interface ClassAvailability {
   classId: string;
@@ -62,13 +61,6 @@ export interface ClassAvailability {
   judgeDayFull: boolean;
   /** Self-service spots left on the tightest judge day; 0 when no judge is assigned. */
   judgeDayAvailable: number;
-  /** `classes.entry_fee`, the class's own fee (MYK9-1931). Display only (MYK9-2571). */
-  classEntryFee?: number | null | undefined;
-  /**
-   * The show's fee columns, for pricing a class change with `effectiveClassFee`.
-   * Null when the show could not be read, which prices as unknown.
-   */
-  showFees?: ClassChangeFeeShow | null | undefined;
 }
 
 interface UseClassAvailabilityOptions {
@@ -84,7 +76,6 @@ interface ClassWithTrialRow {
   status: string | null;
   max_entries: number | null;
   allow_waitlist: boolean | null;
-  entry_fee: number | null;
   trial_id: string;
   trials: {
     id: string;
@@ -93,11 +84,6 @@ interface ClassWithTrialRow {
     planned_start_time: string | null;
     timezone: string | null;
     show_id: string;
-    show: {
-      pre_entry_fee: number | null;
-      day_of_show_fee: number | null;
-      junior_handler_fee: number | null;
-    } | null;
   };
 }
 
@@ -146,7 +132,6 @@ export function useClassAvailability(
           status,
           max_entries,
           allow_waitlist,
-          entry_fee,
           trial_id,
           trials!inner (
             id,
@@ -154,8 +139,7 @@ export function useClassAvailability(
             date,
             planned_start_time,
             timezone,
-            show_id,
-            show:shows ( pre_entry_fee, day_of_show_fee, junior_handler_fee )
+            show_id
           )
         `
         )
@@ -236,14 +220,6 @@ export function useClassAvailability(
           judgeId,
           judgeDayFull: counts.judge_day_full,
           judgeDayAvailable,
-          classEntryFee: cls.entry_fee,
-          showFees: trial.show
-            ? {
-                preEntryFee: trial.show.pre_entry_fee,
-                dayOfShowFee: trial.show.day_of_show_fee,
-                juniorHandlerFee: trial.show.junior_handler_fee,
-              }
-            : null,
         };
       });
     } catch (err) {

@@ -11,7 +11,7 @@ import { ChangeClassSheet } from './ChangeClassSheet';
 
 const mocks = vi.hoisted(() => ({
   requestClassChange: vi.fn(),
-  juniorDeclared: vi.fn(),
+  quote: vi.fn(),
   isOnline: vi.fn(),
   classes: [] as unknown[],
 }));
@@ -19,7 +19,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/services/database/entries/classChangeRequests', async importActual => ({
   ...(await importActual<typeof import('@/services/database/entries/classChangeRequests')>()),
   requestClassChange: mocks.requestClassChange,
-  getEntriesJuniorFeeDeclared: mocks.juniorDeclared,
+  quoteClassChangeFees: mocks.quote,
 }));
 vi.mock('@/hooks/guestServerRead', () => ({ useQueryOnlineStatus: () => mocks.isOnline() }));
 vi.mock('@/hooks/useClassAvailability', () => ({
@@ -45,14 +45,12 @@ function availability(overrides: Record<string, unknown>) {
 const onSent = vi.fn();
 const onOpenChange = vi.fn();
 
-// `null` renders the sheet with the day-of flag unread.
-function renderSheet(allowSameDayMoveUps?: boolean, isDayOfShow: boolean | null = false) {
+function renderSheet(allowSameDayMoveUps?: boolean) {
   render(
     <ChangeClassSheet
       open
       onOpenChange={onOpenChange}
       entryId="entry-scout-novice"
-      isDayOfShow={isDayOfShow ?? undefined}
       showId="show-1"
       dogName="Scout"
       className="Container Novice A"
@@ -68,7 +66,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.isOnline.mockReturnValue(true);
   mocks.requestClassChange.mockResolvedValue({ error: null });
-  mocks.juniorDeclared.mockResolvedValue({ 'entry-scout-novice': false });
+  mocks.quote.mockResolvedValue({});
   mocks.classes = [
     availability({ classId: 'class-novice-a', className: 'Container Novice A' }),
     availability({ classId: 'class-interior', className: 'Interior Novice A' }),
@@ -233,65 +231,75 @@ describe('ChangeClassSheet', () => {
   });
 
   describe('the fee difference (MYK9-2571)', () => {
-    // $25 pre-entry, $20 day-of, $15 junior; class fees as named.
-    const showFees = { preEntryFee: 25, dayOfShowFee: 20, juniorHandlerFee: 15 };
+    // What the server quotes for this entry, day-of and junior already applied.
     beforeEach(() => {
+      mocks.quote.mockResolvedValue({
+        'class-adv': { fromFee: 30, toFee: 45 },
+        'class-full': { fromFee: 30, toFee: 25 },
+        'class-same': { fromFee: 30, toFee: 30 },
+        'class-unpriced': { fromFee: 30, toFee: null },
+      });
       mocks.classes = [
-        availability({ classId: 'class-novice-a', className: 'Container Novice A', showFees }),
-        availability({
-          classId: 'class-adv',
-          className: 'Container Advanced',
-          classEntryFee: 40,
-          showFees,
-        }),
-        availability({
-          classId: 'class-ext',
-          className: 'Exterior Novice A',
-          classEntryFee: 20,
-          showFees,
-        }),
-        availability({ classId: 'class-buried', className: 'Buried Novice A', showFees }),
-        availability({
-          classId: 'class-unset',
-          className: 'Handler Discrimination',
-          classEntryFee: 40,
-          showFees: null,
-        }),
+        availability({ classId: 'class-novice-a', className: 'Container Novice A' }),
+        availability({ classId: 'class-adv', className: 'Container Advanced' }),
+        availability({ classId: 'class-full', className: 'Container Excellent' }),
+        availability({ classId: 'class-same', className: 'Buried Novice A' }),
+        availability({ classId: 'class-unpriced', className: 'Exterior Novice A' }),
+        availability({ classId: 'class-unquoted', className: 'Handler Discrimination' }),
       ];
     });
 
+    it('asks the server once for every class the entry could move to', async () => {
+      renderSheet();
+      await waitFor(() => expect(mocks.quote).toHaveBeenCalledTimes(1));
+      const [entryId, classIds] = mocks.quote.mock.calls[0] as [string, string[]];
+      expect(entryId).toBe('entry-scout-novice');
+      expect([...classIds].sort()).toEqual([
+        'class-adv',
+        'class-full',
+        'class-same',
+        'class-unpriced',
+        'class-unquoted',
+      ]);
+    });
+
     it.each([
-      ['a dearer class', /Container Advanced/, false, 'You owe the club $15.00'],
-      ['a cheaper class', /Exterior Novice A/, false, 'The club owes you $5.00'],
-      // A day-of entrant paid $20 in the show-priced class; the $40 class charges $40.
-      ['a dearer class, day-of', /Container Advanced/, true, 'You owe the club $20.00'],
-    ])('names the difference for %s', async (_label, option, dayOf, sentence) => {
+      ['a dearer class', /Container Advanced/, 'You owe the club $15.00'],
+      ['a cheaper class', /Container Excellent/, 'The club owes you $5.00'],
+    ])('names the difference for %s', async (_label, option, sentence) => {
       const user = userEvent.setup();
-      renderSheet(undefined, dayOf);
+      renderSheet();
       await user.click(screen.getByRole('radio', { name: option }));
       expect(await screen.findByTestId('class-change-fee-difference')).toHaveTextContent(sentence);
     });
 
     it.each([
-      ['the same fee', /Buried Novice A/, false, false],
-      ['an unknown show fee', /Handler Discrimination/, false, false],
-      ['an unknown day-of flag', /Container Advanced/, null, false],
-      ['a declared junior fee', /Container Advanced/, false, true],
-    ])('says nothing for %s', async (_label, option, dayOf, declared) => {
-      mocks.juniorDeclared.mockResolvedValue({ 'entry-scout-novice': declared });
+      ['the same fee', /Buried Novice A/],
+      ['an unpriced class', /Exterior Novice A/],
+      ['a class the quote left out', /Handler Discrimination/],
+    ])('says nothing for %s', async (_label, option) => {
       const user = userEvent.setup();
-      renderSheet(undefined, dayOf);
+      renderSheet();
+      await waitFor(() => expect(mocks.quote).toHaveBeenCalled());
       await user.click(screen.getByRole('radio', { name: option }));
-      await waitFor(() => expect(mocks.juniorDeclared).toHaveBeenCalled());
       expect(screen.queryByTestId('class-change-fee-difference')).not.toBeInTheDocument();
       expect(screen.queryByText(/\$0/)).not.toBeInTheDocument();
     });
 
-    it('reads the junior declaration for this entry', async () => {
+    it('says nothing when the quote fails', async () => {
+      mocks.quote.mockRejectedValue(new Error('network'));
+      const user = userEvent.setup();
       renderSheet();
-      await waitFor(() =>
-        expect(mocks.juniorDeclared).toHaveBeenCalledWith(['entry-scout-novice'])
-      );
+      await waitFor(() => expect(mocks.quote).toHaveBeenCalled());
+      await user.click(screen.getByRole('radio', { name: /Container Advanced/ }));
+      expect(screen.queryByTestId('class-change-fee-difference')).not.toBeInTheDocument();
+    });
+
+    it('does not ask offline', () => {
+      mocks.isOnline.mockReturnValue(false);
+      renderSheet();
+      expect(mocks.quote).not.toHaveBeenCalled();
+      expect(screen.queryByTestId('class-change-fee-difference')).not.toBeInTheDocument();
     });
   });
 

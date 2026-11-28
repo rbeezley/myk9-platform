@@ -59,7 +59,7 @@ describe('createDayOfEntry', () => {
     });
     replicationMocks.getTrialsByShow.mockResolvedValue([{ id: 'trial-1' }]);
     replicationMocks.getClassesByTrial.mockResolvedValue([
-      { id: 'class-1', name: 'Novice A', trialId: 'trial-1', maxEntries: 2, entryFee: 40 },
+      { id: 'class-1', name: 'Novice A', trialId: 'trial-1', maxEntries: 2 },
       {
         id: 'class-deleted',
         name: 'Deleted Class',
@@ -158,7 +158,6 @@ describe('createDayOfEntry', () => {
         element: null,
         level: null,
         section: null,
-        entry_fee: 40,
       },
     ]);
   });

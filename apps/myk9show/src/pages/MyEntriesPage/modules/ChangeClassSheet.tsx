@@ -32,7 +32,7 @@ import { useQueryOnlineStatus } from '@/hooks/guestServerRead';
 import {
   CLASS_CHANGE_REASONS,
   CLASS_CHANGE_REASON_LABELS,
-  getEntriesJuniorFeeDeclared,
+  quoteClassChangeFees,
   requestClassChange,
   type ClassChangeReason,
 } from '@/services/database/entries/classChangeRequests';
@@ -49,9 +49,6 @@ import {
 } from '@/features/show-map/classChangeLateness';
 import {
   classChangeFeeDifference,
-  effectiveClassFee,
-  entryFeeTier,
-  entryJuniorFeeDeclared,
   exhibitorFeeDifferenceText,
 } from '@/features/show-map/classChangeFeeDifference';
 import { listChangeClassOptions } from './changeClassRow';
@@ -61,10 +58,6 @@ export interface ChangeClassSheetProps {
   onOpenChange: (open: boolean) => void;
   /** The class row's `entries.id`. */
   entryId: string;
-  /** `entries.moved_from_entry_id`: a moved entry's junior declaration lives there. */
-  movedFromEntryId?: string | null | undefined;
-  /** `entries.is_day_of_show`; absent prices the fee difference as unknown. */
-  isDayOfShow?: boolean | undefined;
   showId: string;
   dogName: string;
   className: string;
@@ -81,8 +74,6 @@ export const ChangeClassSheet: React.FC<ChangeClassSheetProps> = ({
   open,
   onOpenChange,
   entryId,
-  movedFromEntryId,
-  isDayOfShow,
   showId,
   dogName,
   className,
@@ -121,25 +112,19 @@ export const ChangeClassSheet: React.FC<ChangeClassSheetProps> = ({
       )
     );
 
-  // Both classes are priced by this entry's own tier (day-of, junior), as the
-  // server would price it (MYK9-2571). Any unknown flag shows nothing.
-  const juniorRead = useQuery({
-    queryKey: ['class-change-junior-declared', entryId, movedFromEntryId ?? null],
-    queryFn: () =>
-      getEntriesJuniorFeeDeclared(movedFromEntryId ? [entryId, movedFromEntryId] : [entryId]),
-    enabled: open && isOnline,
+  // The server prices this entry in its class and in every class it could ask
+  // for, by its own tier (MYK9-2571). Online only; a failed or missing quote
+  // shows no fee line.
+  const candidateIds = options.map(option => option.classId);
+  const quote = useQuery({
+    queryKey: ['class-change-fee-quote', entryId, candidateIds],
+    queryFn: () => quoteClassChangeFees(entryId, candidateIds),
+    enabled: open && isOnline && candidateIds.length > 0,
   });
-  const tier = entryFeeTier(
-    isDayOfShow,
-    entryJuniorFeeDeclared(juniorRead.data, entryId, movedFromEntryId)
-  );
-  const currentClass = availability.classes.find(cls => cls.classId === currentClassId);
-  const priced = (cls: typeof chosenClass) =>
-    cls ? effectiveClassFee(cls.showFees, cls.classEntryFee, tier) : null;
-  const feeNote = chosenClass
-    ? exhibitorFeeDifferenceText(
-        classChangeFeeDifference(priced(currentClass), priced(chosenClass))
-      )
+  const chosenQuote =
+    isOnline && targetClassId && !quote.isError ? quote.data?.[targetClassId] : undefined;
+  const feeNote = chosenQuote
+    ? exhibitorFeeDifferenceText(classChangeFeeDifference(chosenQuote.fromFee, chosenQuote.toFee))
     : null;
 
   const send = async () => {

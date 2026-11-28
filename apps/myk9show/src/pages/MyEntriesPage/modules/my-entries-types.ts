@@ -37,8 +37,6 @@ export interface EntryClass {
   name: string;
   number: string;
   fee: number;
-  /** `entries.is_day_of_show`: the entry's own pricing tier; absent when unread (MYK9-2571). */
-  isDayOfShow?: boolean | undefined;
   /** Trial date for this class row, distinct from the show start date. */
   trialDate?: Date | undefined;
   /** classes.start_time as stored ('9:00 AM' or 'HH:MM'); orders same-day rows (MYK9-1193). */

@@ -18,10 +18,6 @@ type DayOfReadEntry = {
   handler: string | null;
   armband: string | null;
   entry_fee?: number | null;
-  /** `entries.is_day_of_show`; null when the replica row has not got it. */
-  is_day_of_show?: boolean | null;
-  /** `entries.moved_from_entry_id`, set on a move's destination. */
-  moved_from_entry_id?: string | null;
   payment_status?: string | null;
   stripe_payment_intent_id?: string | null;
   special_requests?: string | null;
@@ -171,8 +167,6 @@ async function enrichDayOfEntry(
     handler: entry.handler ?? null,
     armband: entry.armband ?? null,
     entry_fee: entry.entryFee ?? null,
-    is_day_of_show: entry.isDayOfShow ?? null,
-    moved_from_entry_id: entry.movedFromEntryId ?? entry.moved_from_entry_id ?? null,
     payment_status: entry.paymentStatus ?? null,
     stripe_payment_intent_id: entry.stripePaymentIntentId ?? null,
     special_requests: specialRequests,

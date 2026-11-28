@@ -11,19 +11,15 @@ import {
 import { getTrialsByShow } from '@/services/database/trials';
 import {
   getClassChangeRequestDetails,
-  getEntriesJuniorFeeDeclared,
   getRequestedClassesByIds,
+  quoteClassChangeFees,
+  type ClassChangeFeeQuote,
   type ClassChangeRequestDetails,
   type RequestedClassFacts,
 } from '@/services/database/entries/classChangeRequests';
-import { replicatedShowsTable } from '@/services/replication';
 import {
   classChangeFeeDifference,
-  effectiveClassFee,
-  entryFeeTier,
-  entryJuniorFeeDeclared,
   secretaryFeeDifferenceText,
-  type ClassChangeFeeShow,
 } from '@/features/show-map/classChangeFeeDifference';
 
 export interface MoveUpRequest {
@@ -37,9 +33,6 @@ export interface MoveUpRequest {
   updated_at: string | null;
   handler: string | null;
   armband: string | null;
-  /** `entries.is_day_of_show`; null or absent is unknown. */
-  is_day_of_show?: boolean | null;
-  moved_from_entry_id?: string | null;
   dog: {
     id: string;
     name: string;
@@ -62,58 +55,54 @@ export interface ListData {
   details: Record<string, ClassChangeRequestDetails> | null;
   /** Name and trial of each class asked for, read apart from capacity. */
   requestedClasses: Record<string, RequestedClassFacts>;
-  /** The replicated show's fee columns; null when the show is not on this device. */
-  showFees: ClassChangeFeeShow | null;
-  /** `entries.junior_fee_declared` by entry id; a missing id is unknown. */
-  juniorDeclared: Record<string, boolean>;
+  /** The server's fee quote for the class asked for, by entry id; absent is unknown. */
+  feeQuotes: Record<string, ClassChangeFeeQuote>;
 }
 
-async function readShowFees(showId: string): Promise<ClassChangeFeeShow | null> {
-  try {
-    const show = await replicatedShowsTable.getShowById(showId);
-    return show
-      ? {
-          preEntryFee: show.preEntryFee,
-          dayOfShowFee: show.dayOfShowFee,
-          juniorHandlerFee: show.juniorHandlerFee,
-        }
-      : null;
-  } catch {
-    return null;
-  }
-}
-
-/** Unknown (empty) on a failed read, so every line shows no fee rather than a guess. */
-async function readJuniorDeclared(requests: readonly MoveUpRequest[]) {
-  const ids = requests.flatMap(r =>
-    r.moved_from_entry_id ? [r.id, r.moved_from_entry_id] : [r.id]
+/**
+ * One quote per request for the class it asks for (MYK9-2571). A failed quote
+ * leaves that request out, so its line shows no fee rather than a guess.
+ */
+async function readFeeQuotes(
+  details: Record<string, ClassChangeRequestDetails>
+): Promise<ListData['feeQuotes']> {
+  const asked = Object.values(details).filter(d => d.targetClassId);
+  const quoted = await Promise.all(
+    asked.map(async ({ entryId, targetClassId }) => {
+      try {
+        const quote = (await quoteClassChangeFees(entryId, [targetClassId as string]))[
+          targetClassId as string
+        ];
+        return quote ? ([entryId, quote] as const) : null;
+      } catch {
+        return null;
+      }
+    })
   );
-  try {
-    return await getEntriesJuniorFeeDeclared([...new Set(ids)]);
-  } catch {
-    return {};
-  }
+  return Object.fromEntries(quoted.filter(q => q !== null));
 }
 
 export async function readListData(showId: string): Promise<ListData> {
-  const [requestsResult, classesResult, trialsResult, showFees] = await Promise.all([
+  const [requestsResult, classesResult, trialsResult] = await Promise.all([
     getPendingMoveUpRequests(showId),
     getClassesWithCapacity(showId),
     getTrialsByShow(showId),
-    readShowFees(showId),
   ]);
   const requests = requestsResult.error ? null : (requestsResult.data as MoveUpRequest[]);
 
   let details: ListData['details'] = null;
   let requestedClasses: ListData['requestedClasses'] = {};
-  const juniorDeclared = requests ? await readJuniorDeclared(requests) : {};
+  let feeQuotes: ListData['feeQuotes'] = {};
   if (requests) {
     try {
       details = await getClassChangeRequestDetails(requests.map(request => request.id));
       const targetIds = [
         ...new Set(Object.values(details).flatMap(d => (d.targetClassId ? [d.targetClassId] : []))),
       ];
-      requestedClasses = await getRequestedClassesByIds(targetIds);
+      [requestedClasses, feeQuotes] = await Promise.all([
+        getRequestedClassesByIds(targetIds),
+        readFeeQuotes(details),
+      ]);
     } catch {
       details = null;
     }
@@ -126,31 +115,17 @@ export async function readListData(showId: string): Promise<ListData> {
       : (trialsResult.data as ReadonlyArray<Record<string, unknown>>),
     details,
     requestedClasses,
-    showFees,
-    juniorDeclared,
+    feeQuotes,
   };
 }
 
 /**
- * "Exhibitor owes the club $5.00" / "The club owes the exhibitor $5.00" for one
- * request, by the same helper the exhibitor's sheet reads, with both classes
- * priced by the source entry's own tier (day-of, junior). Null when the fees
- * match or anything it needs is unknown (never "$0").
+ * "Exhibitor owes the club $5.00" / "The club owes the exhibitor $5.00" from the
+ * server's quote, by the same helper the exhibitor's sheet reads. Null when the
+ * fees match or the quote is missing or unpriced (never "$0").
  */
-export function requestFeeNote(
-  request: MoveUpRequest,
-  classes: readonly ClassWithCapacity[],
-  toClassId: string | null | undefined,
-  data: Pick<ListData, 'showFees' | 'juniorDeclared'>
-): string | null {
-  const tier = entryFeeTier(
-    request.is_day_of_show,
-    entryJuniorFeeDeclared(data.juniorDeclared, request.id, request.moved_from_entry_id)
-  );
-  const fee = (classId: string | null | undefined) => {
-    const cls = classId ? classes.find(c => c.id === classId) : undefined;
-    return cls ? effectiveClassFee(data.showFees, cls.entry_fee, tier) : null;
-  };
-  const fromClassId = request.class?.id ?? request.class_id;
-  return secretaryFeeDifferenceText(classChangeFeeDifference(fee(fromClassId), fee(toClassId)));
+export function requestFeeNote(quote: ClassChangeFeeQuote | undefined): string | null {
+  return quote
+    ? secretaryFeeDifferenceText(classChangeFeeDifference(quote.fromFee, quote.toFee))
+    : null;
 }

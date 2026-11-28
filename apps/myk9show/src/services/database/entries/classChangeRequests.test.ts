@@ -10,6 +10,7 @@ vi.mock('../supabaseClient', () => ({ supabase: { rpc: mocks.rpc, from: vi.fn() 
 import {
   cancelClassChange,
   classChangeReasonLabel,
+  quoteClassChangeFees,
   requestClassChange,
 } from './classChangeRequests';
 import {
@@ -75,5 +76,40 @@ describe('copy', () => {
     const message = classChangeErrorMessage(null, CLASS_CHANGE_TAKE_BACK_FALLBACK_MESSAGE);
     expect(message).toMatch(/take that request back/);
     expect(message).not.toMatch(/send/);
+  });
+});
+
+describe('quoteClassChangeFees (MYK9-2571)', () => {
+  it('calls the quote with the entry and the classes asked about', async () => {
+    mocks.rpc.mockResolvedValue({ data: [], error: null });
+    await quoteClassChangeFees('entry-1', ['class-2', 'class-3']);
+    expect(mocks.rpc).toHaveBeenCalledWith('quote_class_change_fees', {
+      p_entry_id: 'entry-1',
+      p_to_class_ids: ['class-2', 'class-3'],
+    });
+  });
+
+  it('reads each row, and an unpriced or 0 fee as unknown', async () => {
+    mocks.rpc.mockResolvedValue({
+      data: [
+        { to_class_id: 'class-2', from_fee: 30, to_fee: '45.00' },
+        { to_class_id: 'class-3', from_fee: 30, to_fee: null },
+        { to_class_id: 'class-4', from_fee: 0, to_fee: 25 },
+      ],
+      error: null,
+    });
+    expect(await quoteClassChangeFees('entry-1', ['class-2', 'class-3', 'class-4'])).toEqual({
+      'class-2': { fromFee: 30, toFee: 45 },
+      'class-3': { fromFee: 30, toFee: null },
+      'class-4': { fromFee: null, toFee: 25 },
+    });
+  });
+
+  it('throws on a failed quote, and asks nothing for no classes', async () => {
+    mocks.rpc.mockResolvedValue({ data: null, error: { code: '42501' } });
+    await expect(quoteClassChangeFees('entry-1', ['class-2'])).rejects.toEqual({ code: '42501' });
+    mocks.rpc.mockClear();
+    expect(await quoteClassChangeFees('entry-1', [])).toEqual({});
+    expect(mocks.rpc).not.toHaveBeenCalled();
   });
 });

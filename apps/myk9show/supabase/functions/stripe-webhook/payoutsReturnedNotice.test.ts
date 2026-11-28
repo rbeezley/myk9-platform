@@ -141,12 +141,12 @@ describe('resolvePayoutsReturned', () => {
   it('every open off alert for the club closes, from more than one episode', async () => {
     const w = world();
     await notifyPayoutsTurnedOff(w.offDeps(CLUB_A, 'evt_1'), { payouts_enabled: false });
-    // An earlier episode's alert still open (e.g. raised before this fix).
+    // An earlier episode's alert still open.
     w.alerts.push({
       id: 'stale',
       source: 'stripe-webhook',
       dedupe_key: `payouts-turned-off-${CLUB_A}-evt_0`,
-      detail: {},
+      detail: { stripe_account_id: 'acct_1', stripe_event_created_at: '2026-11-20T00:00:00.000Z' },
       resolved_at: null,
     });
     await expect(resolvePayoutsReturned(w.onDeps(CLUB_A), { payouts_enabled: true })).resolves.toBe(
@@ -224,6 +224,21 @@ describe('resolvePayoutsReturned', () => {
     await expect(
       resolvePayoutsReturned(w.onDeps(CLUB_A, { at: earlier }), { payouts_enabled: true })
     ).resolves.toBe(0);
+    expect(w.alerts[0].resolved_at).toBeNull();
+  });
+
+  it('an alert raised before MYK9-2540 (no account or event time) stays open for a person', async () => {
+    const w = world();
+    w.alerts.push({
+      id: 'legacy-1',
+      source: 'stripe-webhook',
+      dedupe_key: `payouts-turned-off-${CLUB_A}-evt_old`,
+      detail: { html: '<p>old</p>' },
+      resolved_at: null,
+    });
+    await expect(resolvePayoutsReturned(w.onDeps(CLUB_A), { payouts_enabled: true })).resolves.toBe(
+      0
+    );
     expect(w.alerts[0].resolved_at).toBeNull();
   });
 

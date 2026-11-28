@@ -11,8 +11,9 @@
 //
 // Only an alert raised for THIS Stripe account (a club can hold a test and a
 // live account) by an OLDER off event closes: Stripe can deliver events out of
-// order, and an older "on" must never close a newer outage. An alert raised
-// before those fields were recorded closes as before. Nothing here moves money.
+// order, and an older "on" must never close a newer outage. An alert that does
+// not record both (raised before MYK9-2540) cannot be checked, so it stays open
+// for a person to resolve. Nothing here moves money.
 
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.49.1';
 import type { AlertMatch, OpenAlertRow } from '../_shared/alertResolve.ts';
@@ -46,12 +47,10 @@ export function payoutsOnClosesAlert(
   stripeAccountId: string,
   eventCreatedAt: Date
 ): boolean {
-  const account = row.detail?.stripe_account_id;
-  if (typeof account === 'string' && account !== stripeAccountId) return false;
+  if (row.detail?.stripe_account_id !== stripeAccountId) return false;
   const offAt = row.detail?.stripe_event_created_at;
-  if (typeof offAt !== 'string') return true;
-  const offTime = Date.parse(offAt);
-  return Number.isNaN(offTime) || offTime < eventCreatedAt.getTime();
+  const offTime = typeof offAt === 'string' ? Date.parse(offAt) : Number.NaN;
+  return offTime < eventCreatedAt.getTime();
 }
 
 /** Never throws: a failure is logged and the next payouts-on event retries. Returns how many it resolved. */

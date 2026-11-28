@@ -183,20 +183,18 @@ describe('ReplicatedTableCache batch-write dirty protection', () => {
           return (storeNames: string | string[], mode?: IDBTransactionMode) => {
             txCount++;
             if (txCount === 2 && mode === 'readwrite') {
-              const fakeTx = {
-                store: {
-                  get: async () => {
-                    const injectTx = realTransaction(
-                      REPLICATION_STORES.REPLICATED_TABLES,
-                      'readwrite'
-                    );
-                    await injectTx.store.put(dirtyRow);
-                    await injectTx.done;
-                    throw new Error('Simulated failure after concurrent dirty write');
-                  },
+              const store = {
+                get: async () => {
+                  const injectTx = realTransaction(
+                    REPLICATION_STORES.REPLICATED_TABLES,
+                    'readwrite'
+                  );
+                  await injectTx.store.put(dirtyRow);
+                  await injectTx.done;
+                  throw new Error('Simulated failure after concurrent dirty write');
                 },
-                done: Promise.resolve(),
               };
+              const fakeTx = { store, objectStore: () => store, done: Promise.resolve() };
               return fakeTx as unknown as ReturnType<typeof realTransaction>;
             }
             return realTransaction(storeNames as Parameters<typeof realTransaction>[0], mode);

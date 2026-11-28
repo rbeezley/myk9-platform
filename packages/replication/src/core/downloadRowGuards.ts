@@ -65,15 +65,36 @@ export function downloadLeavesRowAsIs<T>(
  * version. Still holding it means the server returned an older copy than one it
  * had already given this device: its numbering went backwards (a restore,
  * delete-and-recreate, a repair). The server copy then wins for this account's
- * own rows; another account's row keeps the guard (MYK9-1148).
+ * own rows.
+ *
+ * Another account's row keeps the guard only while it holds UNSENT work
+ * (MYK9-1148): dirty, not a clean synced copy, or a pending or failed mutation
+ * under any account (`foreignRowHasQueuedWork`; undefined, not asked, keeps the
+ * guard). A clean foreign row with nothing to send protects nothing, and keeping
+ * it strands the scope foreign forever (MYK9-2507): it yields to the server copy
+ * when it records no upload of this device's own, or, on a full sync, when its
+ * version has not moved since the fetch began (an acknowledged upload during the
+ * fetch moves it, and is kept).
  */
 export function shouldKeepNewerRow<T extends { id: string }>(
   existingRow: ReplicatedRow<T> | undefined,
   remoteServerVersion: number | undefined,
   ownerAuthUserId: string | undefined,
-  versionAtFetch?: number
+  versionAtFetch?: number,
+  foreignRowHasQueuedWork?: boolean
 ): boolean {
   if (!existingRow || !isOlderThanRow(existingRow, remoteServerVersion)) return false;
+  const foreign =
+    ownerAuthUserId !== undefined &&
+    existingRow.ownerAuthUserId !== undefined &&
+    existingRow.ownerAuthUserId !== ownerAuthUserId;
+  if (foreign) {
+    // Unknown queue state (not asked) keeps the guard.
+    if (foreignRowHasQueuedWork !== false) return true;
+    if (existingRow.isDirty || existingRow.syncStatus !== 'synced') return true;
+    if (existingRow.lastOwnUpload === undefined) return false;
+    return !(versionAtFetch !== undefined && versionAtFetch === existingRow.serverVersion);
+  }
   if (
     versionAtFetch !== undefined &&
     versionAtFetch === existingRow.serverVersion &&

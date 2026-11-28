@@ -184,9 +184,9 @@ export async function syncReplicatedTable<TRemote, TLocal extends { id: string }
       forceFullSync,
       options.incrementalBufferMs ?? 0
     );
-    // MYK9-1633: how a full sync's write tells a restore from a race (shouldKeepNewerRow).
+    // MYK9-1633: how a full sync's write tells a restore from a race; MYK9-2507: foreign rows too.
     const versionsAtFetch = forceFullSync
-      ? await table.cleanServerVersions(localRows.map(r => r.id))
+      ? await table.cleanServerVersions((await getAllRowsForScope()).map(r => r.id))
       : undefined;
     const fetchStartedAt = Date.now();
     stopIfAborted();

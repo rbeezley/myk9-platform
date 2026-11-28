@@ -3,11 +3,11 @@
 // they describe has cleared, so nobody should have to press Resolve, and an
 // alert left open after payouts return reads as an outage that is not there.
 //
-// "Back on" is the database transition, the mirror of payoutsDisabledNotice:
-// an UPDATE that only matches a row whose payouts_enabled is still false. The
-// first account.updated that turns payouts on flips it and is the only one
-// that resolves; every later one (Stripe re-delivers) matches nothing. Only
-// the club whose row flipped is touched, so another club's alert stays open.
+// Every account.updated that reports payouts on resolves the open alerts of the
+// clubs on that Stripe account. It does not wait for the false -> true
+// transition: that is consumed once, so a failed resolve or a slow off-alert
+// insert would leave the alert open for good. A resolve with nothing open does
+// nothing, so a redelivery is harmless, and another club's alert stays open.
 // Nothing here moves money.
 
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.49.1';
@@ -18,8 +18,8 @@ import { PAYOUTS_ALERT_SOURCE, payoutsTurnedOffKeyPrefix } from './payoutsDisabl
 export type ResolveAlerts = (source: string, match: AlertMatch, note: string) => Promise<number>;
 
 export interface PayoutsReturnedDeps {
-  /** Flip payouts_enabled false -> true; returns the club ids whose row actually flipped. */
-  claimPayoutsTurnedOn: () => Promise<string[]>;
+  /** The club ids on this Stripe account. */
+  clubIdsForAccount: () => Promise<string[]>;
   resolveAlerts: ResolveAlerts;
   now: () => Date;
 }
@@ -29,11 +29,7 @@ export function payoutsReturnedNote(at: Date): string {
   return `Payouts returned: Stripe reported payouts enabled again at ${at.toISOString()}.`;
 }
 
-/**
- * Run BEFORE the general account.updated row patch, which would otherwise set
- * payouts_enabled=true first and leave no transition to claim. Never throws.
- * Returns how many alerts it resolved.
- */
+/** Never throws: a failure is logged and the next payouts-on event retries. Returns how many it resolved. */
 export async function resolvePayoutsReturned(
   deps: PayoutsReturnedDeps,
   patch: { payouts_enabled: boolean }
@@ -41,9 +37,9 @@ export async function resolvePayoutsReturned(
   if (!patch.payouts_enabled) return 0;
   let clubIds: string[];
   try {
-    clubIds = await deps.claimPayoutsTurnedOn();
+    clubIds = await deps.clubIdsForAccount();
   } catch (err) {
-    console.error('Payouts-returned transition failed:', err);
+    console.error('Payouts-returned club lookup failed:', err);
     return 0;
   }
   let resolved = 0;
@@ -68,17 +64,12 @@ export function createPayoutsReturnedDeps(
   resolveAlerts: ResolveAlerts
 ): PayoutsReturnedDeps {
   return {
-    claimPayoutsTurnedOn: async () => {
+    clubIdsForAccount: async () => {
       const { data, error } = await supabase
         .from('club_stripe_accounts')
-        .update({ payouts_enabled: true })
-        .eq('stripe_account_id', stripeAccountId)
-        .eq('payouts_enabled', false)
-        .select('club_id');
-      if (error) {
-        console.error(`Payouts-on transition failed for ${stripeAccountId}:`, error);
-        return [];
-      }
+        .select('club_id')
+        .eq('stripe_account_id', stripeAccountId);
+      if (error) throw new Error(`club lookup for ${stripeAccountId}: ${error.message}`);
       return ((data ?? []) as Array<{ club_id: string }>).map(row => row.club_id);
     },
     resolveAlerts,

@@ -79,10 +79,15 @@ export interface ConfirmedRequest {
   title?: string;
 }
 
-/** Closed requests owe nothing: no awaiting-approval alert for them. */
-const CLOSED_REQUEST_STATUSES: ReadonlySet<string> = new Set([
+/**
+ * Requests that no longer await an approval: closed ones, and awaiting_stripe,
+ * whose refund a person already approved and Stripe is still settling
+ * (MYK9-2540: a redelivery must not re-raise the alert the approval closed).
+ */
+const NO_APPROVAL_OWED_STATUSES: ReadonlySet<string> = new Set([
   'refunded',
   'resolved_without_refund',
+  'awaiting_stripe',
 ]);
 
 /**
@@ -91,14 +96,15 @@ const CLOSED_REQUEST_STATUSES: ReadonlySet<string> = new Set([
  * kind, whether the write created it, found it already there, or read it
  * back, so an alert lost with a lost response is always recovered. It is
  * keyed on the request id, and alertAdmin deduplicates it while unresolved.
- * A closed request (refunded, resolved without refund) is not re-announced.
+ * A request that owes no approval (refunded, resolved without refund, or
+ * approved and awaiting Stripe) is not re-announced.
  * Called only by the queue helpers: those below and cartFulfillment.ts.
  */
 export async function ensureRefundRequestAlert(
   deps: Pick<RefundQueueDeps, 'alertAdmin'>,
   request: ConfirmedRequest
 ): Promise<void> {
-  if (request.status && CLOSED_REQUEST_STATUSES.has(request.status)) return;
+  if (request.status && NO_APPROVAL_OWED_STATUSES.has(request.status)) return;
   console.error(
     `CRITICAL: refund of ${request.amountCents}¢ for session ${request.sessionId} (${request.kind}) awaits approval`
   );
@@ -288,12 +294,11 @@ export interface SessionRefundRequest {
   stripe_payment_intent_id: string;
 }
 
-/** Requests that still owe a decision: their alert is ensured on a redelivery. */
-export const OPEN_REQUEST_STATUSES: ReadonlySet<string> = new Set([
-  'pending',
-  'awaiting_stripe',
-  'failed',
-]);
+/**
+ * Requests that still owe a decision: their alert is ensured on a redelivery.
+ * Not awaiting_stripe: a person approved it, and its alert is closed (MYK9-2540).
+ */
+export const OPEN_REQUEST_STATUSES: ReadonlySet<string> = new Set(['pending', 'failed']);
 
 /**
  * A redelivery of a session that already has refund request(s) (Codex round 15

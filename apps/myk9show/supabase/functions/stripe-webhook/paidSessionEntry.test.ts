@@ -128,10 +128,18 @@ describe('a refund request is read before ANY first-time validation (Codex round
     expect(w.alertTexts.some(t => instructsManualRefund(t))).toBe(false);
   });
 
-  it.each(['awaiting_stripe', 'failed'])('a %s request is open: alert ensured', async status => {
-    const w = world(false, [request(status)]);
+  it('a failed request is open: alert ensured', async () => {
+    const w = world(false, [request('failed')]);
     await routePaidSession({ checkoutType: 'entry', mode: 'payment' }, w.handlers);
     expect(w.alerts).toEqual(['refund-request-rr-9']);
+    expect(w.ran).toEqual(['refund requested']);
+  });
+
+  // MYK9-2540: awaiting_stripe means a person approved it; the approval closed its alert.
+  it('an approved request awaiting Stripe: no alert re-raised', async () => {
+    const w = world(false, [request('awaiting_stripe')]);
+    await routePaidSession({ checkoutType: 'entry', mode: 'payment' }, w.handlers);
+    expect(w.alerts).toEqual([]);
     expect(w.ran).toEqual(['refund requested']);
   });
 

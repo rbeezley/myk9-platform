@@ -919,7 +919,7 @@ async function handleAccountUpdated(account: Stripe.Account, eventId: string, li
     ),
     patch
   );
-  // MYK9-2540: claims the false -> true transition, and resolves that club's open payouts-off alerts.
+  // MYK9-2540: payouts on resolves the open payouts-off alerts of this account's clubs.
   await resolvePayoutsReturned(
     createPayoutsReturnedDeps(supabase, account.id, resolveOperatorAlerts),
     patch

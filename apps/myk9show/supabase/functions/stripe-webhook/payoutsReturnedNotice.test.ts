@@ -89,7 +89,11 @@ function world() {
 
   function onDeps(clubId: string): PayoutsReturnedDeps {
     return {
-      claimPayoutsTurnedOn: async () => flip(clubId, true),
+      // The general account.updated patch sets the row true either way.
+      clubIdsForAccount: async () => {
+        flip(clubId, true);
+        return [clubId];
+      },
       resolveAlerts,
       now: () => NOW,
     };
@@ -139,11 +143,10 @@ describe('resolvePayoutsReturned', () => {
     const w = world();
     const deps = w.onDeps(CLUB_A);
     const resolveAlerts = vi.fn(deps.resolveAlerts);
-    // Already on: no transition to claim, nothing resolved.
+    // Nothing open: the resolve runs and closes nothing.
     await expect(
       resolvePayoutsReturned({ ...deps, resolveAlerts }, { payouts_enabled: true })
     ).resolves.toBe(0);
-    expect(resolveAlerts).not.toHaveBeenCalled();
     expect(w.alerts).toEqual([]);
   });
 
@@ -170,16 +173,33 @@ describe('resolvePayoutsReturned', () => {
     );
   });
 
+  it('the row is already back on: an open alert still closes on the next payouts-on event', async () => {
+    const w = world();
+    await notifyPayoutsTurnedOff(w.offDeps(CLUB_A, 'evt_off'), { payouts_enabled: false });
+    const failing: PayoutsReturnedDeps = {
+      ...w.onDeps(CLUB_A),
+      resolveAlerts: async () => {
+        throw new Error('db down');
+      },
+    };
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await resolvePayoutsReturned(failing, { payouts_enabled: true });
+    errorSpy.mockRestore();
+    await expect(resolvePayoutsReturned(w.onDeps(CLUB_A), { payouts_enabled: true })).resolves.toBe(
+      1
+    );
+  });
+
   it('payouts still off: claims nothing', async () => {
-    const claimPayoutsTurnedOn = vi.fn(async () => [CLUB_A]);
+    const clubIdsForAccount = vi.fn(async () => [CLUB_A]);
     const resolveAlerts = vi.fn(async () => 1);
     await expect(
       resolvePayoutsReturned(
-        { claimPayoutsTurnedOn, resolveAlerts, now: () => NOW },
+        { clubIdsForAccount, resolveAlerts, now: () => NOW },
         { payouts_enabled: false }
       )
     ).resolves.toBe(0);
-    expect(claimPayoutsTurnedOn).not.toHaveBeenCalled();
+    expect(clubIdsForAccount).not.toHaveBeenCalled();
     expect(resolveAlerts).not.toHaveBeenCalled();
   });
 
@@ -188,7 +208,7 @@ describe('resolvePayoutsReturned', () => {
     await expect(
       resolvePayoutsReturned(
         {
-          claimPayoutsTurnedOn: async () => {
+          clubIdsForAccount: async () => {
             throw new Error('db down');
           },
           resolveAlerts: async () => 1,
@@ -200,7 +220,7 @@ describe('resolvePayoutsReturned', () => {
     await expect(
       resolvePayoutsReturned(
         {
-          claimPayoutsTurnedOn: async () => [CLUB_A],
+          clubIdsForAccount: async () => [CLUB_A],
           resolveAlerts: async () => {
             throw new Error('db down');
           },
@@ -221,46 +241,37 @@ describe('resolvePayoutsReturned', () => {
 });
 
 describe('createPayoutsReturnedDeps', () => {
-  it('claims only a row that is still off, for this Stripe account', async () => {
+  it('reads the club ids of this Stripe account and writes nothing', async () => {
     const calls: Array<[string, ...unknown[]]> = [];
     const builder = {
-      update(values: unknown) {
-        calls.push(['update', values]);
-        return builder;
-      },
-      eq(column: string, value: unknown) {
-        calls.push(['eq', column, value]);
-        return builder;
-      },
-      async select(columns: string) {
+      select(columns: string) {
         calls.push(['select', columns]);
+        return builder;
+      },
+      async eq(column: string, value: unknown) {
+        calls.push(['eq', column, value]);
         return { data: [{ club_id: CLUB_A }], error: null };
       },
     };
     const client = { from: vi.fn(() => builder) } as unknown as SupabaseClient;
     const deps = createPayoutsReturnedDeps(client, 'acct_1', async () => 0);
 
-    await expect(deps.claimPayoutsTurnedOn()).resolves.toEqual([CLUB_A]);
+    await expect(deps.clubIdsForAccount()).resolves.toEqual([CLUB_A]);
     expect(client.from).toHaveBeenCalledWith('club_stripe_accounts');
     expect(calls).toEqual([
-      ['update', { payouts_enabled: true }],
-      ['eq', 'stripe_account_id', 'acct_1'],
-      ['eq', 'payouts_enabled', false],
       ['select', 'club_id'],
+      ['eq', 'stripe_account_id', 'acct_1'],
     ]);
   });
 
-  it('a failed claim reads as no transition', async () => {
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+  it('a failed lookup throws, so resolvePayoutsReturned logs it', async () => {
     const builder = {
-      update: () => builder,
-      eq: () => builder,
-      select: async () => ({ data: null, error: { message: 'boom' } }),
+      select: () => builder,
+      eq: async () => ({ data: null, error: { message: 'boom' } }),
     };
     const client = { from: () => builder } as unknown as SupabaseClient;
     await expect(
-      createPayoutsReturnedDeps(client, 'acct_1', async () => 0).claimPayoutsTurnedOn()
-    ).resolves.toEqual([]);
-    errorSpy.mockRestore();
+      createPayoutsReturnedDeps(client, 'acct_1', async () => 0).clubIdsForAccount()
+    ).rejects.toThrow('boom');
   });
 });

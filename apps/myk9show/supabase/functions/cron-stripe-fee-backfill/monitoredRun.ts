@@ -20,6 +20,15 @@ export type FeeBackfillAlert = (
   options: AlertRowOptions & AlertDeliveryOptions
 ) => Promise<unknown>;
 
+/**
+ * Stripe could not be read for any order: an outage or a rate limit on the whole batch. One
+ * failed lookup among others is retried next night and stays an ok run; Stripe answering
+ * "pending" or "not found" is an answer, not a failure.
+ */
+export function everyLookupFailed(results: FeeBackfillResults): boolean {
+  return results.checked > 0 && results.transient === results.checked;
+}
+
 function failureAlert(results: FeeBackfillResults | null) {
   if (results?.configError) {
     return {
@@ -28,6 +37,15 @@ function failureAlert(results: FeeBackfillResults | null) {
         '<p>The nightly processing-fee job could not read Stripe, so it stopped. ' +
         'Check STRIPE_SECRET_KEY for cron-stripe-fee-backfill. Orders still missing a ' +
         'fee are retried on the next run.</p>',
+    };
+  }
+  if (results && everyLookupFailed(results)) {
+    return {
+      title: 'Stripe fee backfill failed: every Stripe lookup failed',
+      html:
+        `<p>The nightly processing-fee job could not read Stripe for any of the ${results.checked} ` +
+        'orders it checked (Stripe down or rate limiting). Orders still missing a fee are ' +
+        'retried on the next run. Nothing was charged or refunded.</p>',
     };
   }
   return {
@@ -55,7 +73,9 @@ export async function runMonitoredFeeBackfill(args: {
       MONITOR_SLUG,
       async () => {
         const result = await args.work();
-        if (result.configError || result.errors.length) throw new FeeBackfillFailure(result);
+        if (result.configError || result.errors.length || everyLookupFailed(result)) {
+          throw new FeeBackfillFailure(result);
+        }
         return result;
       },
       { logger }

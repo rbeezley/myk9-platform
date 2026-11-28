@@ -275,6 +275,54 @@ describe('runMonitoredFeeBackfill', () => {
     );
   });
 
+  it('every Stripe lookup failing marks the check-in failed and raises one error alert', async () => {
+    const m = monitor();
+    const world = fakeWorld(
+      [order('a', '2026-11-20T10:00:00Z'), order('b', '2026-11-21T10:00:00Z')],
+      {
+        pi_a: { kind: 'transient', message: 'Rate limited' },
+        pi_b: { kind: 'transient', message: 'Rate limited' },
+      }
+    );
+
+    const response = await runMonitoredFeeBackfill({ ...m, work: () => run(world.deps) });
+
+    expect(response.status).toBe(500);
+    expect(m.client.captureCheckIn).toHaveBeenLastCalledWith(
+      expect.objectContaining({ monitorSlug: 'cron-stripe-fee-backfill', status: 'error' })
+    );
+    expect(m.alert).toHaveBeenCalledTimes(1);
+    expect(m.alert).toHaveBeenCalledWith(
+      'Stripe fee backfill failed: every Stripe lookup failed',
+      expect.any(String),
+      expect.objectContaining({
+        source: 'cron-stripe-fee-backfill',
+        severity: 'error',
+        dedupeKey: 'stripe-fee-backfill:2026-11-29',
+        skipEmailOnDuplicate: true,
+      })
+    );
+  });
+
+  it('some Stripe lookups failing still checks in ok and raises no alert', async () => {
+    const m = monitor();
+    const world = fakeWorld(
+      [order('a', '2026-11-20T10:00:00Z'), order('b', '2026-11-21T10:00:00Z')],
+      {
+        pi_a: { kind: 'transient', message: 'Rate limited' },
+        pi_b: { kind: 'pending' },
+      }
+    );
+
+    const response = await runMonitoredFeeBackfill({ ...m, work: () => run(world.deps) });
+
+    expect(response.status).toBe(200);
+    expect(m.client.captureCheckIn).toHaveBeenLastCalledWith(
+      expect.objectContaining({ status: 'ok' })
+    );
+    expect(m.alert).not.toHaveBeenCalled();
+  });
+
   it('a clean night checks in ok and raises no alert', async () => {
     const m = monitor();
     const world = fakeWorld([order('a', '2026-11-20T10:00:00Z')], {

@@ -275,7 +275,16 @@ SELECT
           'Authorization', 'Bearer ' || service_role_key,
           'x-function-secret', fee_backfill_cron_secret
         ),
-        body := '{}'::jsonb
+        body := '{}'::jsonb,
+        -- pg_net defaults to 5s, and the handler answers only after up to 50
+        -- sequential Stripe lookups plus a write per recovered fee (tens of
+        -- seconds on a healthy night). 120s matches the packet crons. If a
+        -- slow Stripe night outlasts it and the runtime tears the isolate
+        -- down, nothing is half-written: each fee write is its own idempotent
+        -- transaction, unread orders are retried the next night, and the
+        -- open Sentry check-in shows as a timed-out run. This does NOT block
+        -- the cron transaction: pg_net dispatches through a background worker.
+        timeout_milliseconds := 120000
       );
     end
     $nightly_stripe_fee_backfill$;

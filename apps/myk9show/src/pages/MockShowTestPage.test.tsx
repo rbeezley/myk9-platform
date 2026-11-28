@@ -158,9 +158,9 @@ describe('mock show test access (MYK9-2022)', () => {
     mockRpc.mockResolvedValue({ data: null, error: null });
     const { user } = renderPage();
     await screen.findByRole('heading', { name: 'Mock show test' });
-    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Step 1.1' })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: /^1\.1 / })).toBeEnabled());
 
-    await user.click(screen.getByRole('checkbox', { name: 'Step 1.1' }));
+    await user.click(screen.getByRole('checkbox', { name: /^1\.1 / }));
 
     expect(mockRpc).toHaveBeenCalledWith('merge_user_preferences', {
       p_user_id: 'tester-1',
@@ -168,7 +168,7 @@ describe('mock show test access (MYK9-2022)', () => {
       p_category: 'data',
       p_patch: { mockStep1_1: true },
     });
-    expect(screen.getByRole('checkbox', { name: 'Step 1.1' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: /^1\.1 / })).toBeChecked();
     expect(screen.getByLabelText('Task 1: 1 of 8 steps ticked')).toBeInTheDocument();
     expect(screen.getByText('1 of 45')).toBeInTheDocument();
   });
@@ -241,7 +241,7 @@ describe('mock show test access (MYK9-2022)', () => {
     );
     const { user } = renderPage();
     await screen.findByRole('heading', { name: 'Mock show test' });
-    const box = await screen.findByRole('checkbox', { name: 'Step 2.3' });
+    const box = await screen.findByRole('checkbox', { name: /^2\.3 / });
     await waitFor(() => expect(box).toBeEnabled());
 
     await user.click(box);
@@ -259,17 +259,15 @@ describe('mock show test access (MYK9-2022)', () => {
     mockRpc.mockRejectedValue(new TypeError('Failed to fetch'));
     const { user } = renderPage();
     await screen.findByRole('heading', { name: 'Mock show test' });
-    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Step 2.1' })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: /^2\.1 / })).toBeEnabled());
 
-    await user.click(screen.getByRole('checkbox', { name: 'Step 2.1' }));
+    await user.click(screen.getByRole('checkbox', { name: /^2\.1 / }));
 
     const messages = await screen.findAllByText(
       /That tick was not saved, so it is not ticked\. You may be offline/
     );
     expect(messages.length).toBeGreaterThan(0);
-    await waitFor(() =>
-      expect(screen.getByRole('checkbox', { name: 'Step 2.1' })).not.toBeChecked()
-    );
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: /^2\.1 / })).not.toBeChecked());
     expect(screen.getByLabelText('Task 2: 0 of 4 steps ticked')).toBeInTheDocument();
   });
 
@@ -277,13 +275,13 @@ describe('mock show test access (MYK9-2022)', () => {
     mockRpc.mockRejectedValue(new TypeError('Failed to fetch'));
     const { user } = renderPage();
     await screen.findByRole('heading', { name: 'Mock show test' });
-    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Step 2.2' })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: /^2\.2 / })).toBeEnabled());
 
     onlineManager.setOnline(false);
     try {
-      await user.click(screen.getByRole('checkbox', { name: 'Step 2.2' }));
+      await user.click(screen.getByRole('checkbox', { name: /^2\.2 / }));
       expect((await screen.findAllByText(/That tick was not saved/)).length).toBeGreaterThan(0);
-      expect(screen.getByRole('checkbox', { name: 'Step 2.2' })).not.toBeChecked();
+      expect(screen.getByRole('checkbox', { name: /^2\.2 / })).not.toBeChecked();
     } finally {
       onlineManager.setOnline(true);
     }

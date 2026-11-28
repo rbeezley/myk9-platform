@@ -21,7 +21,7 @@ export function MockMinutesField({ id, label, value, onCommit, disabled }: MockM
     const parsed = trimmed === '' ? null : Number(trimmed);
     // A number field holding junk reports an empty value, so read its validity too.
     const invalid =
-      input.validity.badInput || (parsed !== null && (!Number.isFinite(parsed) || parsed < 0));
+      input.validity.badInput || (parsed !== null && (!Number.isInteger(parsed) || parsed < 0));
     if (invalid) {
       setError(true);
       return;
@@ -40,6 +40,7 @@ export function MockMinutesField({ id, label, value, onCommit, disabled }: MockM
         <Input
           id={id}
           type="number"
+          step={1}
           inputMode="numeric"
           min={0}
           value={text}

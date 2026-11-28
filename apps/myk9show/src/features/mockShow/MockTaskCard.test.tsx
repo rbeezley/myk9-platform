@@ -31,15 +31,15 @@ describe('MockTaskCard', () => {
 
     expect(screen.getAllByRole('checkbox')).toHaveLength(task.steps.length);
     expect(screen.getByText('2 of 9')).toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: 'Step 3.1' })).toBeChecked();
-    expect(screen.getByRole('checkbox', { name: 'Step 3.3' })).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: /^3\.1 / })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: /^3\.3 / })).not.toBeChecked();
     expect(screen.getAllByText('You should see')).toHaveLength(9);
   });
 
   it('ticks the one step clicked, once, by its id', async () => {
     const { user, onTick } = setup();
 
-    await user.click(screen.getByRole('checkbox', { name: 'Step 3.4' }));
+    await user.click(screen.getByRole('checkbox', { name: /^3\.4 / }));
 
     expect(onTick).toHaveBeenCalledTimes(1);
     expect(onTick).toHaveBeenCalledWith('3.4', true);
@@ -77,10 +77,20 @@ describe('MockTaskCard', () => {
     expect(onMinutes).not.toHaveBeenCalled();
   });
 
+  it('takes whole minutes only', async () => {
+    const { user, onMinutes } = setup({ minutes: { minutes: null, accessMinutes: null } });
+
+    await user.type(screen.getByLabelText('Minutes it took'), '2.5');
+    await user.tab();
+
+    expect(await screen.findByText('Type the minutes as a number, like 20.')).toBeInTheDocument();
+    expect(onMinutes).not.toHaveBeenCalled();
+  });
+
   it('locks every tick and minutes box until the saved progress has loaded', async () => {
     const { user, onTick } = setup({ disabled: true });
 
-    await user.click(screen.getByRole('checkbox', { name: 'Step 3.1' }));
+    await user.click(screen.getByRole('checkbox', { name: /^3\.1 / }));
     expect(screen.getByLabelText('Minutes it took')).toBeDisabled();
     expect(screen.getByLabelText('Minutes in your Access program (roughly)')).toBeDisabled();
     expect(onTick).not.toHaveBeenCalled();

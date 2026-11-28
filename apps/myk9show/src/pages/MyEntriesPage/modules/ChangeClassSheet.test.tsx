@@ -11,6 +11,7 @@ import { ChangeClassSheet } from './ChangeClassSheet';
 
 const mocks = vi.hoisted(() => ({
   requestClassChange: vi.fn(),
+  juniorDeclared: vi.fn(),
   isOnline: vi.fn(),
   classes: [] as unknown[],
 }));
@@ -18,6 +19,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/services/database/entries/classChangeRequests', async importActual => ({
   ...(await importActual<typeof import('@/services/database/entries/classChangeRequests')>()),
   requestClassChange: mocks.requestClassChange,
+  getEntriesJuniorFeeDeclared: mocks.juniorDeclared,
 }));
 vi.mock('@/hooks/guestServerRead', () => ({ useQueryOnlineStatus: () => mocks.isOnline() }));
 vi.mock('@/hooks/useClassAvailability', () => ({
@@ -43,12 +45,14 @@ function availability(overrides: Record<string, unknown>) {
 const onSent = vi.fn();
 const onOpenChange = vi.fn();
 
-function renderSheet(allowSameDayMoveUps?: boolean) {
+// `null` renders the sheet with the day-of flag unread.
+function renderSheet(allowSameDayMoveUps?: boolean, isDayOfShow: boolean | null = false) {
   render(
     <ChangeClassSheet
       open
       onOpenChange={onOpenChange}
       entryId="entry-scout-novice"
+      isDayOfShow={isDayOfShow ?? undefined}
       showId="show-1"
       dogName="Scout"
       className="Container Novice A"
@@ -64,6 +68,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.isOnline.mockReturnValue(true);
   mocks.requestClassChange.mockResolvedValue({ error: null });
+  mocks.juniorDeclared.mockResolvedValue({ 'entry-scout-novice': false });
   mocks.classes = [
     availability({ classId: 'class-novice-a', className: 'Container Novice A' }),
     availability({ classId: 'class-interior', className: 'Interior Novice A' }),
@@ -228,35 +233,65 @@ describe('ChangeClassSheet', () => {
   });
 
   describe('the fee difference (MYK9-2571)', () => {
+    // $25 pre-entry, $20 day-of, $15 junior; class fees as named.
+    const showFees = { preEntryFee: 25, dayOfShowFee: 20, juniorHandlerFee: 15 };
     beforeEach(() => {
       mocks.classes = [
-        availability({ classId: 'class-novice-a', className: 'Container Novice A', baseFee: 30 }),
-        availability({ classId: 'class-adv', className: 'Container Advanced', baseFee: 35 }),
-        availability({ classId: 'class-ext', className: 'Exterior Novice A', baseFee: 25 }),
-        availability({ classId: 'class-buried', className: 'Buried Novice A', baseFee: 30 }),
-        availability({ classId: 'class-unset', className: 'Handler Discrimination' }),
+        availability({ classId: 'class-novice-a', className: 'Container Novice A', showFees }),
+        availability({
+          classId: 'class-adv',
+          className: 'Container Advanced',
+          classEntryFee: 40,
+          showFees,
+        }),
+        availability({
+          classId: 'class-ext',
+          className: 'Exterior Novice A',
+          classEntryFee: 20,
+          showFees,
+        }),
+        availability({ classId: 'class-buried', className: 'Buried Novice A', showFees }),
+        availability({
+          classId: 'class-unset',
+          className: 'Handler Discrimination',
+          classEntryFee: 40,
+          showFees: null,
+        }),
       ];
     });
 
     it.each([
-      ['a dearer class', /Container Advanced/, 'You owe the club $5.00'],
-      ['a cheaper class', /Exterior Novice A/, 'The club owes you $5.00'],
-    ])('names the difference for %s', async (_label, option, sentence) => {
+      ['a dearer class', /Container Advanced/, false, 'You owe the club $15.00'],
+      ['a cheaper class', /Exterior Novice A/, false, 'The club owes you $5.00'],
+      // A day-of entrant paid $20 in the show-priced class; the $40 class charges $40.
+      ['a dearer class, day-of', /Container Advanced/, true, 'You owe the club $20.00'],
+    ])('names the difference for %s', async (_label, option, dayOf, sentence) => {
       const user = userEvent.setup();
-      renderSheet();
+      renderSheet(undefined, dayOf);
       await user.click(screen.getByRole('radio', { name: option }));
-      expect(screen.getByTestId('class-change-fee-difference')).toHaveTextContent(sentence);
+      expect(await screen.findByTestId('class-change-fee-difference')).toHaveTextContent(sentence);
     });
 
     it.each([
-      ['the same fee', /Buried Novice A/],
-      ['an unknown fee', /Handler Discrimination/],
-    ])('says nothing for %s', async (_label, option) => {
+      ['the same fee', /Buried Novice A/, false, false],
+      ['an unknown show fee', /Handler Discrimination/, false, false],
+      ['an unknown day-of flag', /Container Advanced/, null, false],
+      ['a declared junior fee', /Container Advanced/, false, true],
+    ])('says nothing for %s', async (_label, option, dayOf, declared) => {
+      mocks.juniorDeclared.mockResolvedValue({ 'entry-scout-novice': declared });
       const user = userEvent.setup();
-      renderSheet();
+      renderSheet(undefined, dayOf);
       await user.click(screen.getByRole('radio', { name: option }));
+      await waitFor(() => expect(mocks.juniorDeclared).toHaveBeenCalled());
       expect(screen.queryByTestId('class-change-fee-difference')).not.toBeInTheDocument();
       expect(screen.queryByText(/\$0/)).not.toBeInTheDocument();
+    });
+
+    it('reads the junior declaration for this entry', async () => {
+      renderSheet();
+      await waitFor(() =>
+        expect(mocks.juniorDeclared).toHaveBeenCalledWith(['entry-scout-novice'])
+      );
     });
   });
 

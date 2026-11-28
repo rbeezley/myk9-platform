@@ -212,18 +212,20 @@ describe('useClassAvailability', () => {
     expect(result.current.totalSpotsAvailable).toBe(0);
   });
 
-  it("gives each class its fee by the MYK9-1931 rule: its own, else the show's (MYK9-2571)", async () => {
-    const show = { pre_entry_fee: 30 };
+  it('carries each class fee and its show fee columns for pricing a class change (MYK9-2571)', async () => {
+    const show = { pre_entry_fee: 25, day_of_show_fee: 20, junior_handler_fee: 15 };
     const trials = { ...CLASS_DATA[0]!.trials, show };
-    serve([row(), row({ class_id: 'c2' }), row({ class_id: 'c3' })], null, [
-      { ...CLASS_DATA[0]!, entry_fee: 35, trials },
-      { ...CLASS_DATA[0]!, id: 'c2', entry_fee: null, trials },
-      { ...CLASS_DATA[0]!, id: 'c3', entry_fee: null, trials: { ...trials, show: null } },
+    serve([row(), row({ class_id: 'c2' })], null, [
+      { ...CLASS_DATA[0]!, entry_fee: 40, trials },
+      { ...CLASS_DATA[0]!, id: 'c2', entry_fee: null, trials: { ...trials, show: null } },
     ]);
 
     const result = await renderFor('show-1');
 
-    expect(result.current.classes.map(cls => cls.baseFee)).toEqual([35, 30, null]);
+    expect(result.current.classes.map(cls => [cls.classEntryFee, cls.showFees])).toEqual([
+      [40, { preEntryFee: 25, dayOfShowFee: 20, juniorHandlerFee: 15 }],
+      [null, null],
+    ]);
   });
 
   it('sets error when the class fetch fails', async () => {

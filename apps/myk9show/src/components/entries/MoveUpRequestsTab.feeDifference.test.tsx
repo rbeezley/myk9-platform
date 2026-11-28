@@ -12,6 +12,8 @@ const mocks = vi.hoisted(() => ({
   details: vi.fn(),
   names: vi.fn(),
   show: vi.fn(),
+  junior: vi.fn(),
+  requests: vi.fn(),
 }));
 
 const REQUEST = vi.hoisted(() => ({
@@ -25,12 +27,14 @@ const REQUEST = vi.hoisted(() => ({
   updated_at: '2026-01-01T00:00:00Z',
   handler: 'Alice',
   armband: '1',
+  is_day_of_show: false as boolean | null,
+  moved_from_entry_id: null,
   dog: { id: 'dog-1', name: 'Scout', call_name: 'Scout' },
   class: { id: 'class-novice', name: 'Container Novice A', class_number: '1', trial_id: 'trial-1' },
 }));
 
 vi.mock('@/services/database/day-of-operations', () => ({
-  getPendingMoveUpRequests: vi.fn().mockResolvedValue({ data: [REQUEST], error: null }),
+  getPendingMoveUpRequests: (...args: unknown[]) => mocks.requests(...args),
   getClassesWithCapacity: (...args: unknown[]) => mocks.capacity(...args),
 }));
 vi.mock('@/services/show-day/requestManagement', () => ({
@@ -42,6 +46,7 @@ vi.mock('@/services/database/entries/classChangeRequests', async importActual =>
   ...(await importActual<typeof import('@/services/database/entries/classChangeRequests')>()),
   getClassChangeRequestDetails: mocks.details,
   getRequestedClassesByIds: mocks.names,
+  getEntriesJuniorFeeDeclared: mocks.junior,
 }));
 vi.mock('@/services/database/trials', () => ({
   getTrialsByShow: vi.fn().mockResolvedValue({ data: [], error: null }),
@@ -76,13 +81,21 @@ function asksFor(targetClassId: string) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.show.mockResolvedValue({ id: 'show-1', preEntryFee: 30 });
+  // $25 pre-entry, $20 day-of, $15 junior.
+  mocks.show.mockResolvedValue({
+    id: 'show-1',
+    preEntryFee: 25,
+    dayOfShowFee: 20,
+    juniorHandlerFee: 15,
+  });
+  mocks.requests.mockResolvedValue({ data: [REQUEST], error: null });
+  mocks.junior.mockResolvedValue({ 'req-1': false });
   mocks.capacity.mockResolvedValue({
     data: [
       capacityRow('class-novice', null),
-      capacityRow('class-dear', 35),
-      capacityRow('class-cheap', 25),
-      capacityRow('class-same', 30),
+      capacityRow('class-dear', 40),
+      capacityRow('class-cheap', 20),
+      capacityRow('class-same', 25),
     ],
     error: null,
   });
@@ -90,12 +103,36 @@ beforeEach(() => {
 
 describe('MoveUpRequestsTab fee difference', () => {
   it.each([
-    ['a dearer class', 'class-dear', 'Exhibitor owes the club $5.00'],
+    ['a dearer class', 'class-dear', 'Exhibitor owes the club $15.00'],
     ['a cheaper class', 'class-cheap', 'The club owes the exhibitor $5.00'],
   ])('names the difference for %s', async (_label, target, sentence) => {
     asksFor(target);
     render(<MoveUpRequestsTab showId="show-1" />);
     expect(await screen.findByTestId('class-change-target-facts')).toHaveTextContent(sentence);
+  });
+
+  it("prices both classes by a day-of entry's own tier", async () => {
+    // Paid $20 day-of in the show-priced class; the $40 class charges $40.
+    mocks.requests.mockResolvedValue({ data: [{ ...REQUEST, is_day_of_show: true }], error: null });
+    asksFor('class-dear');
+    render(<MoveUpRequestsTab showId="show-1" />);
+    expect(await screen.findByTestId('class-change-target-facts')).toHaveTextContent(
+      'Exhibitor owes the club $20.00'
+    );
+  });
+
+  it.each([
+    ['the day-of flag is unknown', { ...REQUEST, is_day_of_show: null }, { 'req-1': false }],
+    ['the junior fee was declared', REQUEST, { 'req-1': true }],
+    ['the junior declaration could not be read', REQUEST, {}],
+  ])('says nothing when %s', async (_label, request, junior) => {
+    mocks.requests.mockResolvedValue({ data: [request], error: null });
+    mocks.junior.mockResolvedValue(junior);
+    asksFor('class-dear');
+    render(<MoveUpRequestsTab showId="show-1" />);
+    const facts = await screen.findByTestId('class-change-target-facts');
+    expect(facts).toHaveTextContent('4 of 12 entered');
+    expect(facts).not.toHaveTextContent(/owes/);
   });
 
   it('says nothing when the fees match', async () => {

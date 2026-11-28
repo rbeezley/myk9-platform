@@ -11,6 +11,7 @@ import {
 import { getTrialsByShow } from '@/services/database/trials';
 import {
   getClassChangeRequestDetails,
+  getEntriesJuniorFeeDeclared,
   getRequestedClassesByIds,
   type ClassChangeRequestDetails,
   type RequestedClassFacts,
@@ -19,7 +20,10 @@ import { replicatedShowsTable } from '@/services/replication';
 import {
   classChangeFeeDifference,
   effectiveClassFee,
+  entryFeeTier,
+  entryJuniorFeeDeclared,
   secretaryFeeDifferenceText,
+  type ClassChangeFeeShow,
 } from '@/features/show-map/classChangeFeeDifference';
 
 export interface MoveUpRequest {
@@ -33,6 +37,9 @@ export interface MoveUpRequest {
   updated_at: string | null;
   handler: string | null;
   armband: string | null;
+  /** `entries.is_day_of_show`; null or absent is unknown. */
+  is_day_of_show?: boolean | null;
+  moved_from_entry_id?: string | null;
   dog: {
     id: string;
     name: string;
@@ -55,29 +62,51 @@ export interface ListData {
   details: Record<string, ClassChangeRequestDetails> | null;
   /** Name and trial of each class asked for, read apart from capacity. */
   requestedClasses: Record<string, RequestedClassFacts>;
-  /** `shows.pre_entry_fee` from the replicated show; null when unknown. */
-  showPreEntryFee: number | null;
+  /** The replicated show's fee columns; null when the show is not on this device. */
+  showFees: ClassChangeFeeShow | null;
+  /** `entries.junior_fee_declared` by entry id; a missing id is unknown. */
+  juniorDeclared: Record<string, boolean>;
 }
 
-async function readShowPreEntryFee(showId: string): Promise<number | null> {
+async function readShowFees(showId: string): Promise<ClassChangeFeeShow | null> {
   try {
-    return (await replicatedShowsTable.getShowById(showId))?.preEntryFee ?? null;
+    const show = await replicatedShowsTable.getShowById(showId);
+    return show
+      ? {
+          preEntryFee: show.preEntryFee,
+          dayOfShowFee: show.dayOfShowFee,
+          juniorHandlerFee: show.juniorHandlerFee,
+        }
+      : null;
   } catch {
     return null;
   }
 }
 
+/** Unknown (empty) on a failed read, so every line shows no fee rather than a guess. */
+async function readJuniorDeclared(requests: readonly MoveUpRequest[]) {
+  const ids = requests.flatMap(r =>
+    r.moved_from_entry_id ? [r.id, r.moved_from_entry_id] : [r.id]
+  );
+  try {
+    return await getEntriesJuniorFeeDeclared([...new Set(ids)]);
+  } catch {
+    return {};
+  }
+}
+
 export async function readListData(showId: string): Promise<ListData> {
-  const [requestsResult, classesResult, trialsResult, showPreEntryFee] = await Promise.all([
+  const [requestsResult, classesResult, trialsResult, showFees] = await Promise.all([
     getPendingMoveUpRequests(showId),
     getClassesWithCapacity(showId),
     getTrialsByShow(showId),
-    readShowPreEntryFee(showId),
+    readShowFees(showId),
   ]);
   const requests = requestsResult.error ? null : (requestsResult.data as MoveUpRequest[]);
 
   let details: ListData['details'] = null;
   let requestedClasses: ListData['requestedClasses'] = {};
+  const juniorDeclared = requests ? await readJuniorDeclared(requests) : {};
   if (requests) {
     try {
       details = await getClassChangeRequestDetails(requests.map(request => request.id));
@@ -97,24 +126,31 @@ export async function readListData(showId: string): Promise<ListData> {
       : (trialsResult.data as ReadonlyArray<Record<string, unknown>>),
     details,
     requestedClasses,
-    showPreEntryFee,
+    showFees,
+    juniorDeclared,
   };
 }
 
 /**
  * "Exhibitor owes the club $5.00" / "The club owes the exhibitor $5.00" for one
- * request, by the same helper the exhibitor's sheet reads. Null when the fees
- * match or either class's fee is unknown (never "$0").
+ * request, by the same helper the exhibitor's sheet reads, with both classes
+ * priced by the source entry's own tier (day-of, junior). Null when the fees
+ * match or anything it needs is unknown (never "$0").
  */
 export function requestFeeNote(
+  request: MoveUpRequest,
   classes: readonly ClassWithCapacity[],
-  fromClassId: string | null | undefined,
   toClassId: string | null | undefined,
-  showPreEntryFee: number | null
+  data: Pick<ListData, 'showFees' | 'juniorDeclared'>
 ): string | null {
+  const tier = entryFeeTier(
+    request.is_day_of_show,
+    entryJuniorFeeDeclared(data.juniorDeclared, request.id, request.moved_from_entry_id)
+  );
   const fee = (classId: string | null | undefined) => {
     const cls = classId ? classes.find(c => c.id === classId) : undefined;
-    return cls ? effectiveClassFee(showPreEntryFee, cls.entry_fee) : null;
+    return cls ? effectiveClassFee(data.showFees, cls.entry_fee, tier) : null;
   };
+  const fromClassId = request.class?.id ?? request.class_id;
   return secretaryFeeDifferenceText(classChangeFeeDifference(fee(fromClassId), fee(toClassId)));
 }

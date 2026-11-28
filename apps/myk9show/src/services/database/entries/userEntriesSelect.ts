@@ -19,6 +19,7 @@ const USER_ENTRIES_SELECT_BASE = `
       entry_status,
       check_in_status,
       entry_fee,
+      is_day_of_show,
       armband,
       run_order,
       jump_height,

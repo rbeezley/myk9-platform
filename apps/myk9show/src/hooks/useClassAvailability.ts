@@ -13,7 +13,7 @@ import { useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { logger } from '@/services/LoggingService';
-import { effectiveClassFee } from '@/features/show-map/classChangeFeeDifference';
+import type { ClassChangeFeeShow } from '@/features/show-map/classChangeFeeDifference';
 
 export interface ClassAvailability {
   classId: string;
@@ -62,11 +62,13 @@ export interface ClassAvailability {
   judgeDayFull: boolean;
   /** Self-service spots left on the tightest judge day; 0 when no judge is assigned. */
   judgeDayAvailable: number;
+  /** `classes.entry_fee`, the class's own fee (MYK9-1931). Display only (MYK9-2571). */
+  classEntryFee?: number | null | undefined;
   /**
-   * The class's effective pre-entry fee by the MYK9-1931 rule (`effectiveClassFee`):
-   * its own fee, else the show's. Null when neither is set. Display only (MYK9-2571).
+   * The show's fee columns, for pricing a class change with `effectiveClassFee`.
+   * Null when the show could not be read, which prices as unknown.
    */
-  baseFee?: number | null | undefined;
+  showFees?: ClassChangeFeeShow | null | undefined;
 }
 
 interface UseClassAvailabilityOptions {
@@ -91,7 +93,11 @@ interface ClassWithTrialRow {
     planned_start_time: string | null;
     timezone: string | null;
     show_id: string;
-    show: { pre_entry_fee: number | null } | null;
+    show: {
+      pre_entry_fee: number | null;
+      day_of_show_fee: number | null;
+      junior_handler_fee: number | null;
+    } | null;
   };
 }
 
@@ -149,7 +155,7 @@ export function useClassAvailability(
             planned_start_time,
             timezone,
             show_id,
-            show:shows ( pre_entry_fee )
+            show:shows ( pre_entry_fee, day_of_show_fee, junior_handler_fee )
           )
         `
         )
@@ -230,7 +236,14 @@ export function useClassAvailability(
           judgeId,
           judgeDayFull: counts.judge_day_full,
           judgeDayAvailable,
-          baseFee: effectiveClassFee(trial.show?.pre_entry_fee, cls.entry_fee),
+          classEntryFee: cls.entry_fee,
+          showFees: trial.show
+            ? {
+                preEntryFee: trial.show.pre_entry_fee,
+                dayOfShowFee: trial.show.day_of_show_fee,
+                juniorHandlerFee: trial.show.junior_handler_fee,
+              }
+            : null,
         };
       });
     } catch (err) {

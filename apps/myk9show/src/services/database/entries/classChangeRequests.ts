@@ -124,3 +124,22 @@ export async function getClassNamesByIds(
   const classes = await getRequestedClassesByIds(classIds);
   return Object.fromEntries(Object.entries(classes).map(([id, facts]) => [id, facts.name]));
 }
+
+/**
+ * `entries.junior_fee_declared` by entry id, for pricing a class change by the
+ * entry's own tier (MYK9-2571). Online, like the other class change reads: the
+ * entry-results views the replica is built from do not carry the column. An id
+ * missing from the result is unknown, never "not declared". It never selects
+ * `junior_fee_override_by`, which no API role may read.
+ */
+export async function getEntriesJuniorFeeDeclared(
+  entryIds: readonly string[]
+): Promise<Record<string, boolean>> {
+  if (entryIds.length === 0) return {};
+  const { data, error } = await supabase
+    .from('entries')
+    .select('id, junior_fee_declared')
+    .in('id', [...entryIds]);
+  if (error) throw error;
+  return Object.fromEntries((data ?? []).map(row => [row.id, row.junior_fee_declared === true]));
+}

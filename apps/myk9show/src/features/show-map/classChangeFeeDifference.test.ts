@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   classChangeFeeDifference,
   effectiveClassFee,
+  entryFeeTier,
+  entryJuniorFeeDeclared,
   exhibitorFeeDifferenceText,
   secretaryFeeDifferenceText,
 } from './classChangeFeeDifference';
@@ -30,23 +32,106 @@ describe('classChangeFeeDifference', () => {
   });
 });
 
-describe('effectiveClassFee (the MYK9-1931 rule)', () => {
-  it("a class's own fee wins over the show's fee", () => {
-    expect(effectiveClassFee(30, 40)).toBe(40);
+// Rows from the SHARED CASES in supabase/tests/myk9_1931_class_fee_wins_test.sql.
+const SHOW = { preEntryFee: 25, dayOfShowFee: 30, juniorHandlerFee: 15 };
+const PRE = { isDayOfShow: false, chargeJuniorFee: false };
+const DAY_OF = { isDayOfShow: true, chargeJuniorFee: false };
+const JUNIOR = { isDayOfShow: false, chargeJuniorFee: true };
+
+describe('effectiveClassFee (the MYK9-1931 matrix, priced by the entry tier)', () => {
+  it.each([
+    ['show fee only', SHOW, null, PRE, 25],
+    ['show fee only, day-of', SHOW, null, DAY_OF, 30],
+    ['class fee set', SHOW, 40, PRE, 40],
+    ['class fee set, day-of adds the show surcharge', SHOW, 40, DAY_OF, 45],
+    ['class fee zero is the show fee', SHOW, 0, PRE, 25],
+    [
+      'day-of fee below pre-entry adds nothing to a class fee',
+      { ...SHOW, dayOfShowFee: 20 },
+      40,
+      DAY_OF,
+      40,
+    ],
+    [
+      'day-of fee below pre-entry still prices a class without a fee',
+      { ...SHOW, dayOfShowFee: 20 },
+      null,
+      DAY_OF,
+      20,
+    ],
+    [
+      'no show fee, class fee',
+      { preEntryFee: null, dayOfShowFee: null, juniorHandlerFee: null },
+      28,
+      PRE,
+      28,
+    ],
+    ['junior in a dearer class', SHOW, 40, JUNIOR, 15],
+    ['junior in a class without a fee', SHOW, null, JUNIOR, 15],
+    ['junior fee not requested in a dearer class', SHOW, 40, PRE, 40],
+  ])('%s', (_label, show, classFee, tier, expected) => {
+    expect(effectiveClassFee(show, classFee, tier)).toBe(expected);
   });
 
-  it("a class with no fee of its own (or 0) charges the show's fee", () => {
-    expect(effectiveClassFee(30, null)).toBe(30);
-    expect(effectiveClassFee(30, 0)).toBe(30);
+  it('an unpriced class is unknown, not free', () => {
+    const noFees = { preEntryFee: null, dayOfShowFee: null, juniorHandlerFee: null };
+    expect(effectiveClassFee(noFees, null, PRE)).toBeNull();
+    expect(effectiveClassFee({ ...noFees, preEntryFee: 0 }, undefined, PRE)).toBeNull();
   });
 
-  it('no fee anywhere is unknown, not free', () => {
-    expect(effectiveClassFee(null, null)).toBeNull();
-    expect(effectiveClassFee(0, undefined)).toBeNull();
+  it('an unknown show or tier is unknown', () => {
+    expect(effectiveClassFee(null, 40, PRE)).toBeNull();
+    expect(effectiveClassFee(SHOW, 40, null)).toBeNull();
+  });
+});
+
+describe('a class change priced by the entry tier', () => {
+  const diff = (fromFee: number | null, toFee: number | null, tier: typeof PRE) =>
+    classChangeFeeDifference(
+      effectiveClassFee({ ...SHOW, dayOfShowFee: 20 }, fromFee, tier),
+      effectiveClassFee({ ...SHOW, dayOfShowFee: 20 }, toFee, tier)
+    );
+
+  it('a day-of entrant moving from a show-priced class to a $40 class owes $20', () => {
+    // $25 pre-entry, $20 day-of: the show-priced class charged $20 day-of; the
+    // $40 class charges $40 (a day-of fee below pre-entry adds no surcharge).
+    expect(diff(null, 40, DAY_OF)).toEqual({ kind: 'exhibitor-owes', amount: 20 });
   });
 
-  it('an unknown show fee still knows a class that has its own fee', () => {
-    expect(effectiveClassFee(undefined, 35)).toBe(35);
+  it('a junior on both sides owes nothing', () => {
+    expect(diff(null, 40, JUNIOR)).toEqual({ kind: 'none', amount: 0 });
+  });
+
+  it('a junior moving into a cheaper class than the junior fee is owed the difference', () => {
+    expect(diff(null, 10, JUNIOR)).toEqual({ kind: 'club-owes', amount: 5 });
+  });
+});
+
+describe('entryFeeTier', () => {
+  it('prices an undeclared entry by its own day-of flag, without the junior fee', () => {
+    expect(entryFeeTier(true, false)).toEqual({ isDayOfShow: true, chargeJuniorFee: false });
+    expect(entryFeeTier(false, false)).toEqual({ isDayOfShow: false, chargeJuniorFee: false });
+  });
+
+  it('is unknown when either flag is unknown, or the junior fee was declared', () => {
+    expect(entryFeeTier(undefined, false)).toBeNull();
+    expect(entryFeeTier(null, false)).toBeNull();
+    expect(entryFeeTier(false, undefined)).toBeNull();
+    expect(entryFeeTier(false, true)).toBeNull();
+  });
+});
+
+describe('entryJuniorFeeDeclared', () => {
+  it('reads the entry, and the entry it was moved from', () => {
+    expect(entryJuniorFeeDeclared({ e1: false }, 'e1', null)).toBe(false);
+    expect(entryJuniorFeeDeclared({ e1: true }, 'e1', null)).toBe(true);
+    expect(entryJuniorFeeDeclared({ e2: false, e1: true }, 'e2', 'e1')).toBe(true);
+  });
+
+  it('is unknown when a row was not read', () => {
+    expect(entryJuniorFeeDeclared(undefined, 'e1', null)).toBeUndefined();
+    expect(entryJuniorFeeDeclared({}, 'e1', null)).toBeUndefined();
+    expect(entryJuniorFeeDeclared({ e2: false }, 'e2', 'e1')).toBeUndefined();
   });
 });
 

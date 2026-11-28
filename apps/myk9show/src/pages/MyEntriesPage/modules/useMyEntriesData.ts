@@ -325,6 +325,7 @@ export function useMyEntriesData({
           classData?.name || (show ? CLASS_DETAILS_UNAVAILABLE_LABEL : CLASS_NOT_PUBLISHED_LABEL),
         number: classData?.class_number || '',
         fee: (entry.entry_fee as number) || 0,
+        isDayOfShow: typeof entry.is_day_of_show === 'boolean' ? entry.is_day_of_show : undefined,
         trialDate,
         startTime: classData?.start_time || undefined,
         trialName,

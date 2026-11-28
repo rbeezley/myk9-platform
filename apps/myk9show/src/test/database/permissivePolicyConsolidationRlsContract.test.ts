@@ -217,7 +217,7 @@ const reviewedLaterPolicyDdl: Readonly<Record<string, string>> = {
     'entry_enrollment_select_show_ids()) and IN (SELECT official_show_ids()), the same sets ' +
     'once per statement. The visible rows are pinned by its behavioral SQL test. ' +
     'judge_assignments_anon_select, every write policy, and every other table are untouched, ' +
-    'with no grant or new function, so the consolidation counts this test pins are unaffected.',
+    'with no new function or grant change. It also rewrites the body of entry_enrollment_select_show_ids() in place (same set, driven by the caller own role rows, not a scan of every show), so the consolidation counts this test pins are unaffected.',
 };
 
 const tableCases: TableCase[] = [

@@ -4,15 +4,25 @@
 --
 -- Part 1 (visibility) describes today's behavior, so it passes before and after the migration.
 -- It is the contract the change preserves: the exact visible id set per role, both directions.
--- Part 2 (plan shape) is the red-then-green check:
---   BEFORE (20260912154500 policy): arms 4 and 5 take judge_assignments.show_id, so Postgres
---   cannot hoist them. For the secretary the six draft-show rows (A, B, C) get past arms 1 to 3
---   and each calls both functions, so the EXPLAIN shows a SubPlan Result whose Output names
---   is_show_office_manager(...) with Actual Loops 6. The assertion therefore RAISES against the
---   old policy. (Not executed locally: no Docker here and behavioral SQL runs only in CI. The
---   live measurement that motivated it, 129 loops at 1 ms each, is in MYK9-2577.)
---   AFTER: the arms are hashed subplans over entry_enrollment_select_show_ids() and
---   official_show_ids(); neither name contains the two function names, and they run once.
+-- Part 2 (plan shape) is the red-then-green check, in two halves over the whole EXPLAIN text:
+--   (a) the plan must not contain is_show_office_manager( or is_show_official(. BEFORE (policy of
+--   20260912154500): arms 4 and 5 take judge_assignments.show_id, so Postgres cannot hoist them.
+--   The six draft-show rows (A, B, C) get past arms 1 to 3 for the secretary, so the SubPlan
+--   Result's Output is is_show_office_manager(judge_assignments.show_id) and the text matches:
+--   the assertion RAISES on the old policy. A call left unwrapped would sit in the Seq Scan's
+--   Filter with loops=1, which a loops>1 check alone would miss; matching the whole text catches
+--   both. official_show_ids( does not match the regex.
+--   (b) positive identification: the plan must contain a node whose Output names
+--   entry_enrollment_select_show_ids() and another naming official_show_ids() (ProjectSet nodes
+--   under hashed SubPlans), each with Actual Loops exactly 1. If either helper became
+--   correlated, or the arm vanished, the node would be missing or looped and this fails. For the
+--   club 1 secretary drafts A and B reach arm 4 and club 2's draft C reaches arm 5.
+--   (Not executed locally: no Docker here and behavioral SQL runs only in CI. The live
+--   measurement that motivated it, 129 loops at 1 ms each, is in MYK9-2577.)
+-- Part 4 asserts the rewritten entry_enrollment_select_show_ids() returns the same set as its
+-- previous body (is_site_admin() OR is_show_club_admin(id) OR is_trial_secretary(club_id) over
+-- shows) for every fixture user. The old body is restated as a SECURITY DEFINER function created
+-- inside this rolled-back transaction, because inlined in the test it would run under shows RLS.
 -- All fixtures roll back.
 
 BEGIN;
@@ -54,7 +64,11 @@ VALUES
   ('00000000-0000-0000-0000-000000257113', 'MYK9-2577', 'Club Admin', '00000000-0000-0000-0000-000000257203'),
   ('00000000-0000-0000-0000-000000257114', 'MYK9-2577', 'Club Steward', '00000000-0000-0000-0000-000000257204'),
   ('00000000-0000-0000-0000-000000257115', 'MYK9-2577', 'Pinned Steward', '00000000-0000-0000-0000-000000257205'),
-  ('00000000-0000-0000-0000-000000257117', 'MYK9-2577', 'Exhibitor', '00000000-0000-0000-0000-000000257207');
+  ('00000000-0000-0000-0000-000000257117', 'MYK9-2577', 'Exhibitor', '00000000-0000-0000-0000-000000257207'),
+  ('00000000-0000-0000-0000-000000257118', 'MYK9-2577', 'Expired Club Admin', '00000000-0000-0000-0000-000000257208'),
+  ('00000000-0000-0000-0000-000000257119', 'MYK9-2577', 'Inactive Secretary', '00000000-0000-0000-0000-000000257209'),
+  ('00000000-0000-0000-0000-000000257120', 'MYK9-2577', 'Pinned Secretary', '00000000-0000-0000-0000-000000257210'),
+  ('00000000-0000-0000-0000-000000257121', 'MYK9-2577', 'Pinned Club Admin', '00000000-0000-0000-0000-000000257211');
 
 INSERT INTO public.user_roles (user_id, role_id, club_id, show_id, is_active, auth_user_id)
 SELECT f.person_id, r.id, f.club_id, f.show_id, true, f.auth_id
@@ -67,6 +81,39 @@ FROM (
     ('00000000-0000-0000-0000-000000257115'::uuid, '00000000-0000-0000-0000-000000257205'::uuid, '00000000-0000-0000-0000-000000257001'::uuid, '00000000-0000-0000-0000-000000257012'::uuid, 'steward')
 ) AS f(person_id, auth_id, club_id, show_id, role_name)
 JOIN public.roles r ON r.name = f.role_name;
+
+-- Edge-case appointments (each is also in Part 1 and Part 4):
+--   208 club_admin, EXPIRED yesterday: both helpers require expires_at null or future.
+--   209 secretary, club 1, INACTIVE: is_active = false.
+--   210 secretary pinned to draft A (show_id set): is_trial_secretary needs show_id IS NULL, and
+--       official_show_ids arm 2 needs show_id IS NULL (arm 3 is stewards only).
+--   211 club_admin pinned to draft A: is_show_club_admin ignores show_id, so it is club-wide.
+INSERT INTO public.user_roles (user_id, role_id, club_id, show_id, is_active, expires_at, auth_user_id)
+SELECT f.person_id, r.id, '00000000-0000-0000-0000-000000257001', f.show_id, f.active, f.expires, f.auth_id
+FROM (
+  VALUES
+    ('00000000-0000-0000-0000-000000257118'::uuid, '00000000-0000-0000-0000-000000257208'::uuid, NULL::uuid, true, now() - interval '1 day', 'club_admin'),
+    ('00000000-0000-0000-0000-000000257119'::uuid, '00000000-0000-0000-0000-000000257209'::uuid, NULL::uuid, false, NULL::timestamptz, 'secretary'),
+    ('00000000-0000-0000-0000-000000257120'::uuid, '00000000-0000-0000-0000-000000257210'::uuid, '00000000-0000-0000-0000-000000257012'::uuid, true, NULL::timestamptz, 'secretary'),
+    ('00000000-0000-0000-0000-000000257121'::uuid, '00000000-0000-0000-0000-000000257211'::uuid, '00000000-0000-0000-0000-000000257012'::uuid, true, NULL::timestamptz, 'club_admin')
+) AS f(person_id, auth_id, show_id, active, expires, role_name)
+JOIN public.roles r ON r.name = f.role_name;
+
+-- The previous body of entry_enrollment_select_show_ids() (20261113222900), for Part 4.
+CREATE FUNCTION public.myk9_2577_old_manager_show_ids()
+RETURNS SETOF uuid
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT s.id
+  FROM public.shows s
+  WHERE (SELECT public.is_site_admin())
+     OR (SELECT public.is_show_club_admin(s.id))
+     OR (SELECT public.is_trial_secretary(s.club_id));
+$$;
+GRANT EXECUTE ON FUNCTION public.myk9_2577_old_manager_show_ids() TO authenticated;
 
 -- P: 301, 302. A: 311 (the signed-in judge's own), 312. B: 321, 322. C: 331, 332.
 INSERT INTO public.judge_assignments (id, person_id, show_id, status)
@@ -101,7 +148,15 @@ BEGIN
       ('00000000-0000-0000-0000-000000257204', 'club 1 club-scoped steward', p || a || b),
       ('00000000-0000-0000-0000-000000257205', 'steward pinned to draft A', p || a),
       ('00000000-0000-0000-0000-000000257206', 'judge (own row on A)', p || ARRAY['00000000-0000-0000-0000-000000257311']::uuid[]),
-      ('00000000-0000-0000-0000-000000257207', 'unrelated exhibitor', p)
+      ('00000000-0000-0000-0000-000000257207', 'unrelated exhibitor', p),
+      -- expired club admin: no manager arm holds, public rows only
+      ('00000000-0000-0000-0000-000000257208', 'club admin with an expired role', p),
+      -- inactive secretary: no arm holds, public rows only
+      ('00000000-0000-0000-0000-000000257209', 'inactive secretary', p),
+      -- secretary pinned to A: not a club-scoped secretary and not an official, public rows only
+      ('00000000-0000-0000-0000-000000257210', 'secretary pinned to draft A', p),
+      -- club admin pinned to A: club-wide through is_show_club_admin, so A and B, not club 2's C
+      ('00000000-0000-0000-0000-000000257211', 'club admin pinned to draft A', p || a || b)
     ) AS v(auth_id, label, expect)
   LOOP
     PERFORM set_config('request.jwt.claim.sub', caller.auth_id, true);
@@ -130,7 +185,9 @@ DO $$
 DECLARE
   auth_id constant text := '00000000-0000-0000-0000-000000257202';
   plan_json json;
-  per_row integer;
+  helper text;
+  found integer;
+  looped integer;
 BEGIN
   PERFORM set_config('request.jwt.claim.sub', auth_id, true);
   PERFORM set_config('request.jwt.claims',
@@ -139,16 +196,24 @@ BEGIN
   EXECUTE 'EXPLAIN (ANALYZE, VERBOSE, FORMAT JSON) SELECT count(*) FROM public.judge_assignments'
     INTO plan_json;
 
-  SELECT count(*) INTO per_row
-  FROM jsonb_path_query(plan_json::jsonb, 'strict $.**') AS node
-  WHERE jsonb_typeof(node) = 'object'
-    AND (node ->> 'Actual Loops')::numeric > 1
-    AND (node -> 'Output')::text ~ 'is_show_office_manager|is_show_official';
-
-  IF per_row > 0 THEN
-    RAISE EXCEPTION 'FAIL % plan node(s) call is_show_office_manager/is_show_official once per row: %',
-      per_row, plan_json;
+  IF plan_json::text ~ 'is_show_office_manager\(|is_show_official\(' THEN
+    RAISE EXCEPTION 'FAIL the plan still calls is_show_office_manager/is_show_official: %', plan_json;
   END IF;
+
+  FOR helper IN SELECT unnest(ARRAY['entry_enrollment_select_show_ids()', 'official_show_ids()']) LOOP
+    SELECT count(*), count(*) FILTER (WHERE (node ->> 'Actual Loops')::numeric <> 1)
+    INTO found, looped
+    FROM jsonb_path_query(plan_json::jsonb, 'strict $.**') AS node
+    WHERE jsonb_typeof(node) = 'object'
+      AND (node -> 'Output')::text LIKE '%' || helper || '%';
+
+    IF found = 0 THEN
+      RAISE EXCEPTION 'FAIL no plan node outputs %: %', helper, plan_json;
+    END IF;
+    IF looped > 0 THEN
+      RAISE EXCEPTION 'FAIL % runs more than once per statement: %', helper, plan_json;
+    END IF;
+  END LOOP;
 
   RAISE NOTICE 'PASS judge_assignments_select runs no permission function per row';
 END;
@@ -175,6 +240,37 @@ BEGIN
   END IF;
 
   RAISE NOTICE 'PASS anon sees only the published show assignments';
+END;
+$$;
+
+RESET ROLE;
+
+-- Part 4: the rewritten entry_enrollment_select_show_ids() equals its old body for every user.
+SET LOCAL ROLE authenticated;
+
+DO $$
+DECLARE
+  auth_id text;
+  new_ids uuid[];
+  old_ids uuid[];
+BEGIN
+  FOR auth_id IN
+    SELECT '00000000-0000-0000-0000-000000257' || n FROM unnest(ARRAY['201','202','203','204','205','206','207','208','209','210','211']) AS n
+  LOOP
+    PERFORM set_config('request.jwt.claim.sub', auth_id, true);
+    PERFORM set_config('request.jwt.claims',
+      jsonb_build_object('sub', auth_id, 'role', 'authenticated')::text, true);
+
+    SELECT coalesce(array_agg(x ORDER BY x), '{}') INTO new_ids FROM public.entry_enrollment_select_show_ids() AS x;
+    SELECT coalesce(array_agg(x ORDER BY x), '{}') INTO old_ids FROM public.myk9_2577_old_manager_show_ids() AS x;
+
+    IF new_ids IS DISTINCT FROM old_ids THEN
+      RAISE EXCEPTION 'FAIL entry_enrollment_select_show_ids() differs from its old body for %: new %, old %',
+        auth_id, new_ids, old_ids;
+    END IF;
+  END LOOP;
+
+  RAISE NOTICE 'PASS entry_enrollment_select_show_ids() matches its previous body for every fixture user';
 END;
 $$;
 

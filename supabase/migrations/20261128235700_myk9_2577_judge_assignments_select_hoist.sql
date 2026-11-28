@@ -20,8 +20,24 @@
 -- A NULL show_id is admitted by neither the old functions nor IN (...), so those rows keep the
 -- same answer.
 --
--- NO NEW FUNCTIONS, so no new grants. Both helpers are already EXECUTE to authenticated and
--- service_role only. The policy stays TO authenticated, so anon never reaches them (a TO public
+-- entry_enrollment_select_show_ids() BODY CHANGE (same set, same signature). Its latest body
+-- (20261113222900) scanned EVERY show and called is_show_club_admin(s.id) for each, so the set
+-- cost grew with the whole platform (4.2 ms over 55 shows live) and made a single-draft-show read
+-- slower once this policy adopted it. It is rewritten below to be driven by the caller's own
+-- user_roles rows, joined to shows, which is the same set:
+--   is_site_admin()              -> an active, unexpired site_admin row: every show.
+--   is_show_club_admin(s.id)     -> any active club_admin row for s.club_id, show_id ignored
+--                                   (club-wide, 20261113222900).
+--   is_trial_secretary(s.club_id)-> an active club-scoped (show_id IS NULL) secretary or
+--                                   trial_secretary row for s.club_id (20260830210000). Its
+--                                   "NULL club means any club" branch is unreachable: shows.club_id
+--                                   is NOT NULL since 20261004181900.
+-- Callers all get the same set. Live pg_policies on 2026-11-28 lists entries_select,
+-- enrollments_select, waitlist_entries_select and secretary_admin_select_result_submissions; this
+-- policy is the fifth. No function body calls it.
+--
+-- NO NEW FUNCTIONS, so no new grants. Both helpers are EXECUTE to authenticated and
+-- service_role only (the rewrite restates that below). The policy stays TO authenticated, so anon never reaches them (a TO public
 -- policy calling a function anon cannot execute raises 42501 for the whole request, MYK9-469);
 -- judge_assignments_anon_select is untouched.
 --
@@ -31,6 +47,49 @@
 -- MIGRATION FILE ONLY. `supabase db push` is still required after merge.
 
 BEGIN;
+
+CREATE OR REPLACE FUNCTION public.entry_enrollment_select_show_ids()
+RETURNS SETOF uuid
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  -- Arm 1: a site admin manages every show (is_site_admin()).
+  SELECT s.id
+  FROM public.shows s
+  WHERE EXISTS (
+    SELECT 1
+    FROM public.user_roles ur
+    JOIN public.roles r ON r.id = ur.role_id
+    WHERE ur.auth_user_id = (SELECT auth.uid())
+      AND r.name = 'site_admin'
+      AND ur.is_active = true
+      AND (ur.expires_at IS NULL OR ur.expires_at > now())
+  )
+
+  UNION
+
+  -- Arm 2: is_show_club_admin(s.id) (any club_admin row of the show's club) and
+  -- is_trial_secretary(s.club_id) (a CLUB-scoped secretary or trial_secretary, show_id IS NULL).
+  SELECT s.id
+  FROM public.shows s
+  JOIN public.user_roles ur ON ur.club_id = s.club_id
+  JOIN public.roles r ON r.id = ur.role_id
+  WHERE ur.auth_user_id = (SELECT auth.uid())
+    AND ur.is_active = true
+    AND (ur.expires_at IS NULL OR ur.expires_at > now())
+    AND (
+      r.name = 'club_admin'
+      OR (r.name IN ('secretary', 'trial_secretary') AND ur.show_id IS NULL)
+    );
+$$;
+
+COMMENT ON FUNCTION public.entry_enrollment_select_show_ids() IS
+  'MYK9-2577: the set form of is_site_admin() OR is_show_club_admin(id) OR is_trial_secretary(club_id) over shows, driven by the caller''s own user_roles rows so it does not scan every show. Same set for every caller (entries_select, enrollments_select, waitlist_entries_select, secretary_admin_select_result_submissions, judge_assignments_select).';
+
+REVOKE ALL ON FUNCTION public.entry_enrollment_select_show_ids() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.entry_enrollment_select_show_ids() TO authenticated, service_role;
 
 DROP POLICY IF EXISTS "judge_assignments_select" ON public.judge_assignments;
 

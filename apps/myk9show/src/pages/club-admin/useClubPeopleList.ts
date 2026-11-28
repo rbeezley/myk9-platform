@@ -1,10 +1,10 @@
 /**
  * The merged "one list" behind the club Members tab (MYK9-2364): rows from members, admins, show
  * secretaries and officers, the role views carried in `?view=`, the Status filter field carried in
- * `?status=`, and the admin actions that open the same confirms the Admins tab uses.
+ * `?status=`, and the admin actions that open the confirms for adding and removing an admin.
  */
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { patchSearchParams } from '@/components/list-toolkit';
 import type { ListFilterField, ListView } from '@/components/list-toolkit';
@@ -44,6 +44,12 @@ export function useClubPeopleList({
   const [searchParams, setSearchParams] = useSearchParams();
   const admins = useClubAdmins(clubId);
   const [confirmingEmail, setConfirmingEmail] = useState<string | null>(null);
+  // The header "Add admin by email" form. `adminDraft` keeps the typed address while its confirm is
+  // up, so cancelling or a refused add returns to the form with the address still there.
+  const [adminFormOpen, setAdminFormOpen] = useState(false);
+  const [adminDraft, setAdminDraft] = useState('');
+  // The confirm's own Add admin button closes it too (onOpenChange): that is not a cancel.
+  const addConfirmed = useRef(false);
 
   const rawStatus = searchParams.get('status');
   // An unknown ?status= has no control to show or reset it, so it reads as 'all'.
@@ -92,13 +98,18 @@ export function useClubPeopleList({
   };
 
   const confirmAdd = async () => {
+    addConfirmed.current = true;
     const target = confirmingEmail;
     setConfirmingEmail(null);
     if (!target) return;
     try {
-      await admins.addAdmin(target);
+      const result = await admins.addAdmin(target);
+      if (result === 'added') setAdminDraft('');
+      // 'no_account' was already reported by the hook: a form-started add goes back to the form.
+      else if (adminDraft) setAdminFormOpen(true);
     } catch {
-      // The hook already told the admin.
+      // The hook already told the admin; a form-started add goes back to the form to fix it.
+      if (adminDraft) setAdminFormOpen(true);
     }
   };
 
@@ -119,13 +130,36 @@ export function useClubPeopleList({
     showAll: () => patchSearchParams(setSearchParams, { view: null, status: null, q: null }),
     adminDialogProps: {
       confirmingEmail,
-      onCancelAdd: () => setConfirmingEmail(null),
+      onCancelAdd: () => {
+        if (addConfirmed.current) {
+          addConfirmed.current = false;
+          return;
+        }
+        setConfirmingEmail(null);
+        if (adminDraft) setAdminFormOpen(true);
+      },
       onConfirmAdd: () => void confirmAdd(),
       pendingRemoval: admins.pendingRemoval,
       onCancelRemoval: admins.cancelRemoval,
       onConfirmRemoval: admins.confirmRemoval,
     },
+    addAdminForm: {
+      open: adminFormOpen,
+      initialEmail: adminDraft,
+      show: () => setAdminFormOpen(true),
+      close: () => {
+        setAdminFormOpen(false);
+        setAdminDraft('');
+      },
+      submit: (email: string) => {
+        addConfirmed.current = false;
+        setAdminDraft(email);
+        setAdminFormOpen(false);
+        setConfirmingEmail(email);
+      },
+    },
     makeAdmin: (row: ClubPersonRow) => {
+      addConfirmed.current = false;
       if (row.email) setConfirmingEmail(row.email);
     },
     removeAdmin: (row: ClubPersonRow) => {

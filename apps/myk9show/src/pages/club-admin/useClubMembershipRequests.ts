@@ -59,7 +59,6 @@ export function useClubMembershipRequests(
   });
 
   return {
-    pendingCount: pendingRequests.length,
     listProps: {
       requests: pendingRequests,
       unavailable: requestsQuery.isError,

@@ -21,9 +21,6 @@
 #
 #   SHA    the pushed commit (github.sha); required, 40 hex characters
 #   REPO   owner/name (github.repository); required
-#   SMOKE_CI_ENABLED  the MYK9SHOW_SMOKE_CI_ENABLED repository variable. Unless it
-#          is exactly `true`, `main` skips the browser smoke jobs too, so a
-#          skipped smoke job in the PR run proves nothing was left untested.
 #
 # Writes `tested=<bool>` to $GITHUB_OUTPUT when set; always logs to stdout.
 # Exits 0 in every case: the answer is the output, not the exit status.
@@ -161,17 +158,17 @@ if [[ "$recorded_tree" != "$tree" ]]; then
   answer false "run $run_id tested tree $recorded_tree, not $tree"
 fi
 
-# Smoke jobs: green; or skipped while the smoke switch is off (main skips
-# them too); or skipped only because the PR changed nothing a browser could
-# see. `main` never honours the skip-smoke label, so a label-skipped PR's
-# code was never smoke-tested.
-smoke_bad="$(jq -r --arg switch "${SMOKE_CI_ENABLED:-}" --arg run "$smoke_run" --arg reason "$smoke_reason" --arg ok "$smoke_ok_reason" '
+# Smoke jobs: green, or skipped only because the PR changed nothing a
+# browser could see. `main` never honours the skip-smoke label, so a
+# label-skipped PR's code was never smoke-tested. A smoke job skipped for any
+# other reason (the MYK9SHOW_SMOKE_CI_ENABLED switch off included) runs the
+# full suite: that costs runner time only, never a false green.
+smoke_bad="$(jq -r --arg run "$smoke_run" --arg reason "$smoke_reason" --arg ok "$smoke_ok_reason" '
   [ "A11y smoke", "E2E PR Smoke" ] as $names
   | [ $names[] as $n
       | ([.jobs[] | select(.name == $n)]) as $found
       | if ($found | length) != 1 then $n + " missing"
         elif $found[0].conclusion == "success" then empty
-        elif $found[0].conclusion == "skipped" and $switch != "true" then empty
         elif $found[0].conclusion == "skipped" and $run == "false" and $reason == $ok then empty
         else $n + " " + ($found[0].conclusion // "null") end ]
   | join(", ")' <<<"$jobs")" ||

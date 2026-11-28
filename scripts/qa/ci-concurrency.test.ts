@@ -86,9 +86,8 @@ describe('CI tested-tree wiring', () => {
     expect(verdict).toMatch(/- uses: actions\/checkout@v7\n {8}continue-on-error: true\n/);
   });
 
-  it('passes the smoke kill switch to the tree step', () => {
-    const verdict = jobBlock('queue-verdict');
-    expect(verdict).toContain('SMOKE_CI_ENABLED: ${{ vars.MYK9SHOW_SMOKE_CI_ENABLED }}');
+  it('gives the tree step no smoke switch: a switched-off smoke job never counts', () => {
+    expect(jobBlock('queue-verdict')).not.toContain('SMOKE_CI_ENABLED');
   });
 
   it('lets a crashing verdict step fall through to tested=false instead of failing the job', () => {

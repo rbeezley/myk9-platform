@@ -157,7 +157,6 @@ if [ -n "$jq" ]; then jq -r "$jq" "$dir/$key.json"; else cat "$dir/$key.json"; f
       PATH: `${bin}:${process.env.PATH}`,
       HOME: process.env.HOME,
       GITHUB_OUTPUT: out,
-      SMOKE_CI_ENABLED: 'true',
       SHA,
       REPO,
       ...env,
@@ -401,40 +400,15 @@ describe('ci-tree-verdict.sh: may a main push run skip its jobs?', () => {
     expect(r.stdout).toContain('run 2002 tested tree');
   });
 
-  describe('with the smoke switch (MYK9SHOW_SMOKE_CI_ENABLED)', () => {
-    const labelSkipped = {
+  it('rejects smoke jobs skipped by the smoke switch, whatever the environment says', () => {
+    // The script reads no smoke switch: skipped while smoke was needed is a doubt.
+    const switchedOff = {
       jobs: { body: jobsBody(SMOKE_SKIPPED) },
-      annotations: { body: notice(TREE, 'false', 'skipped by skip-smoke label') },
+      annotations: { body: notice(TREE, 'true', 'frontend/runtime files changed') },
     };
-
-    it('accepts a skipped smoke job whatever the reason when the switch is off', () => {
-      for (const switchValue of ['', 'false', 'TRUE', '1']) {
-        expect(outputWith(labelSkipped, { SMOKE_CI_ENABLED: switchValue }), switchValue).toBe(TRUE);
-      }
-    });
-
-    it('accepts a skipped smoke job although the run said smoke was needed when the switch is off', () => {
-      expect(
-        outputWith(
-          {
-            jobs: { body: jobsBody(SMOKE_SKIPPED) },
-            annotations: { body: notice(TREE, 'true', 'frontend/runtime files changed') },
-          },
-          { SMOKE_CI_ENABLED: 'false' }
-        )
-      ).toBe(TRUE);
-    });
-
-    it('still rejects a failed smoke job when the switch is off', () => {
-      const failed = jobsBody({ 'A11y smoke': 'failure', 'E2E PR Smoke': 'skipped' });
-      expect(outputWith({ jobs: { body: failed } }, { SMOKE_CI_ENABLED: 'false' })).toBe(FALSE);
-      const cancelled = jobsBody({ 'E2E PR Smoke': 'cancelled' });
-      expect(outputWith({ jobs: { body: cancelled } }, { SMOKE_CI_ENABLED: 'false' })).toBe(FALSE);
-    });
-
-    it('rejects the skip-smoke label when the switch is on', () => {
-      expect(outputWith(labelSkipped, { SMOKE_CI_ENABLED: 'true' })).toBe(FALSE);
-    });
+    for (const value of ['', 'false', 'TRUE', 'true']) {
+      expect(outputWith(switchedOff, { SMOKE_CI_ENABLED: value }), value).toBe(FALSE);
+    }
   });
 
   it.each(['commit', 'pulls', 'files', 'runs', 'jobs', 'annotations'])(

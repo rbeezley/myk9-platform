@@ -103,9 +103,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ github.sha }}
           REPO: ${{ github.repository }}
-          # main skips the browser smoke jobs too unless this is 'true', so a
-          # skipped smoke job in the PR run then proves nothing was missed.
-          SMOKE_CI_ENABLED: ${{ vars.MYK9SHOW_SMOKE_CI_ENABLED }}
         run: bash scripts/qa/ci-tree-verdict.sh
 
       - name: Verdict

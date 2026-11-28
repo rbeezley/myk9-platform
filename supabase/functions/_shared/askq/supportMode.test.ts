@@ -19,62 +19,29 @@ const tools: ToolDefinition[] = [
 ];
 
 describe('AskQ support mode', () => {
-  it('flags payment and refund questions before model routing', () => {
-    expect(isPaymentOrRefundQuestion('Can you refund my Stripe payment?')).toBe(true);
-    expect(getSupportEscalationForQuestion('My card was charged twice')).toMatchObject({
-      escalate: true,
-      reason: 'payment_or_refund',
-    });
-  });
-
-  // MYK9-2505 (owner, "Guides answer"): every money question reaches the guide path, which
-  // quotes the guides or hands off; only the short list of unmistakable disputes skips it.
+  // MYK9-2505 (owner, 2026-11-28, option 1): no money question is pre-checked by wording. Every
+  // one reaches the guides model, which quotes the guides or hands off; a dispute and a policy
+  // question both go there.
   it.each([
     'Does Stripe need my full Social Security number?',
     'When do we get paid, and does myK9Show take a cut?',
     'A dog was pulled. How do I refund the exhibitor?',
-    'Where is the refund button?',
     'Is the service fee refunded on a $45 entry?',
-    "What is my club's refund policy?",
-    'Can my club charge a fee?',
+    'What if I need a refund?',
+    "What does 'Card Declined' mean?",
     'Where is my refund for Heartland?',
-    'When will my payout for last weekend arrive?',
-    'Will the club refund my service fee if the show is cancelled?',
-    'How do I avoid paying twice?',
-    'What happens if a payment is declined?',
-    'What if I have not received my payout?',
-    'Will the club refund me if I withdraw?',
-    'Where are my payouts?',
-  ])('sends the money question to the guide path: %s', question => {
-    expect(isPaymentOrRefundQuestion(question)).toBe(true);
+    'Why was I charged twice?',
+    'Please refund my entry for Heartland',
+    'I was charged twice. Could you help?',
+    'When will I get my money back?',
+  ])('sends the money question to the guides model: %s', question => {
     expect(getSupportEscalationForQuestion(question)).toBeNull();
   });
 
-  it('does not treat an entry status word as a money dispute', () => {
-    expect(getSupportEscalationForQuestion('What does Declined mean on my entry?')).toBeNull();
-    expect(getSupportEscalationForQuestion('Why was my entry declined?')).toBeNull();
-  });
-
-  it.each([
-    'Why was I charged twice?',
-    'Why did Stripe charge me twice?',
-    'I was billed twice for one entry',
-    'I paid twice for the same entry',
-    'Please refund me',
-    'Please refund my entry for Heartland',
-    'Can you refund my Stripe payment?',
-    'Why was my credit card declined?',
-    'I have not received my payout yet',
-    "I haven't received my refund",
-    "I'd like a refund",
-    'I\u2019ve been double charged',
-    'Stripe refund me now, I was charged twice',
-  ])('sends the unmistakable dispute straight to a person: %s', question => {
-    expect(getSupportEscalationForQuestion(question)).toMatchObject({
-      escalate: true,
-      reason: 'payment_or_refund',
-      message: 'Payment and refund questions need a person to review the account context.',
-    });
+  it('keeps the money keyword check that support triage uses', () => {
+    expect(isPaymentOrRefundQuestion('Can you refund my Stripe payment?')).toBe(true);
+    expect(isPaymentOrRefundQuestion('Where are my payouts?')).toBe(true);
+    expect(isPaymentOrRefundQuestion('How do I time a two-area search?')).toBe(false);
   });
 
   it("tells the guides model to hand off a question about one person's own money", () => {
@@ -133,9 +100,10 @@ describe('AskQ support mode', () => {
     }
   });
 
-  it('checks payment before the destructive guard', () => {
+  it('still escalates a destructive money question by its destructive wording', () => {
     expect(getSupportEscalationForQuestion('Delete my card and refund me')).toMatchObject({
-      reason: 'payment_or_refund',
+      escalate: true,
+      reason: 'low_confidence',
     });
   });
 

@@ -1,5 +1,4 @@
 import type { AskQGuideAsset } from './documentContext.ts';
-import { needsPaymentEscalation } from './supportPaymentPolicy.ts';
 import {
   MAX_QUOTE_TOKENS,
   MAX_QUOTES,
@@ -52,14 +51,9 @@ SUPPORT MODE:
 - A policy the guides state in words, such as leaving a class (Pull or Withdraw), who decides a pull refund, or that the service fee is not refunded, is quoted from the guide like any other passage.`;
 }
 
+// Money questions are not pre-checked (MYK9-2505): the guides model decides, and its prompt
+// hands off one person's own charge, payout or refund.
 export function getSupportEscalationForQuestion(message: string): SupportEscalationPayload | null {
-  if (needsPaymentEscalation(message)) {
-    return {
-      escalate: true,
-      reason: 'payment_or_refund',
-      message: 'Payment and refund questions need a person to review the account context.',
-    };
-  }
   return hasUnsupportedDestructiveIntent(message) ? getSupportLowConfidenceEscalation() : null;
 }
 

@@ -385,7 +385,7 @@ describe('guide claims fail closed (criterion 4)', () => {
   });
 });
 
-describe('money pre-check runs only on guides-only routes (supportMode)', () => {
+describe('pre-check runs only on guides-only routes (supportMode)', () => {
   it('answers a show-data question that uses money words', async () => {
     const model = stubModel({ verdict: ['show_data'], showData: 'Paid entries: 12.' });
     const answered = await run(model, {
@@ -416,14 +416,16 @@ describe('money pre-check runs only on guides-only routes (supportMode)', () => 
     expect(answered.escalation).toBeNull();
   });
 
-  it('still escalates a guide refund question without calling the guides model', async () => {
-    const model = stubModel({ verdict: ['guides'], guides: GUIDE_REPLY });
+  // MYK9-2505 (owner, option 1): a refund request reaches the guides model, which hands it off.
+  it('lets the guides model decide a refund request, and its hand-off escalates', async () => {
+    const model = stubModel({ verdict: ['guides'], guides: 'SUPPORT_HANDOFF' });
     const answered = await run(model, {
       message: 'Please refund my entry.',
       supportMode: true,
     }).promise;
-    expect(answered.escalation).toMatchObject({ escalate: true, reason: 'payment_or_refund' });
-    expect(model.recorded.guides).toHaveLength(0);
+    expect(model.recorded.guides).toHaveLength(1);
+    expect(answered.escalation).toMatchObject({ escalate: true });
+    expect(answered.escalationCause).toBe('handoff');
   });
 
   it('does not pre-check outside supportMode', async () => {
@@ -464,43 +466,20 @@ describe('money pre-check runs only on guides-only routes (supportMode)', () => 
     expect(runTool).not.toHaveBeenCalled();
   });
 
-  describe('classifier failure still pre-checks money questions', () => {
-    const refund = 'Please refund my entry.';
-
-    it('escalates when the classifier throws, calling no show-data or rulebook model', async () => {
-      const model = stubModel({ verdict: ['guides'], showData: 'x', rulebook: RULE_REPLY });
-      const call: ModelCall = async (messages, tools, system, max) => {
-        if (system === CLASSIFIER_SYSTEM_PROMPT) throw new Error('outage');
-        return model.call(messages, tools, system, max);
-      };
-      const { promise, runTool } = run(model, { call, message: refund, supportMode: true });
-      const answered = await promise;
-      expect(answered.escalation).toMatchObject({ escalate: true, reason: 'payment_or_refund' });
-      expect(model.recorded.showData).toHaveLength(0);
-      expect(model.recorded.rulebook).toHaveLength(0);
-      expect(model.recorded.guides).toHaveLength(0);
-      expect(runTool).not.toHaveBeenCalled();
-    });
-
-    it('escalates when the classifier returns garbage', async () => {
-      const model = stubModel({ verdict: 'I am not JSON', showData: 'x', rulebook: RULE_REPLY });
-      const { promise, runTool } = run(model, { message: refund, supportMode: true });
-      const answered = await promise;
-      expect(answered.escalation).toMatchObject({ escalate: true, reason: 'payment_or_refund' });
-      expect(model.recorded.showData).toHaveLength(0);
-      expect(model.recorded.rulebook).toHaveLength(0);
-      expect(runTool).not.toHaveBeenCalled();
-    });
-
-    it.each(['Where is my refund?', 'Where are my payouts?'])(
-      'sends any other money question to the guides alone on a classifier failure: %s',
+  // MYK9-2505 (owner, option 1): a support-mode classifier failure answers from the guides alone,
+  // for every question, so no wording decides whether show data or the rulebook is read.
+  describe('a classifier failure in support mode uses the guides alone', () => {
+    it.each(['Please refund my entry.', 'When will I get my money back?', 'Where is my deposit?'])(
+      'reads no show data or rulebook when the classifier throws: %s',
       async message => {
-        const model = stubModel({ verdict: 'garbage', showData: 'x', rulebook: RULE_REPLY });
-        const { promise, runTool } = run(model, {
-          message,
-          supportMode: true,
-        });
+        const model = stubModel({ verdict: ['guides'], showData: 'x', rulebook: RULE_REPLY });
+        const call: ModelCall = async (messages, tools, system, max) => {
+          if (system === CLASSIFIER_SYSTEM_PROMPT) throw new Error('outage');
+          return model.call(messages, tools, system, max);
+        };
+        const { promise, runTool } = run(model, { call, message, supportMode: true });
         const answered = await promise;
+        expect(answered.sources).toEqual(['guides']);
         expect(model.recorded.guides).toHaveLength(1);
         expect(model.recorded.showData).toHaveLength(0);
         expect(model.recorded.rulebook).toHaveLength(0);
@@ -509,19 +488,22 @@ describe('money pre-check runs only on guides-only routes (supportMode)', () => 
       }
     );
 
-    it('still answers an ordinary question on a classifier failure', async () => {
-      const model = stubModel({ verdict: 'garbage', showData: 'Running now: 2.' });
-      const answered = await run(model, {
-        message: 'What is running now?',
+    it('answers an ordinary question from the guides when the classifier returns garbage', async () => {
+      const model = stubModel({ verdict: 'garbage', guides: GUIDE_REPLY, showData: 'x' });
+      const { promise, runTool } = run(model, {
+        message: 'How do I time a two-area search?',
         supportMode: true,
-      }).promise;
-      expect(answered.escalation).toBeNull();
+      });
+      const answered = await promise;
+      expect(answered.sources).toEqual(['guides']);
+      expect(model.recorded.showData).toHaveLength(0);
+      expect(runTool).not.toHaveBeenCalled();
     });
   });
 
   it('logs the pre-check under its own marker, apart from a guide refusal', async () => {
     const pre = await run(stubModel({ verdict: ['guides'] }), {
-      message: 'Please refund my entry.',
+      message: 'How do I delete my dog profile?',
       supportMode: true,
     }).promise;
     expect(escalationMarkers(pre.escalationCause)).toEqual([

@@ -56,6 +56,8 @@ export interface ChangeClassSheetProps {
   currentClassId: string | undefined;
   /** Every class this dog is already entered in at the show. */
   dogClassIds: ReadonlySet<string>;
+  /** `shows.allow_same_day_move_ups`; false hides other trials on the same day. */
+  allowSameDayMoveUps?: boolean | undefined;
   /** Re-read the entries once the server has the request. */
   onSent: () => void | Promise<void>;
 }
@@ -69,6 +71,7 @@ export const ChangeClassSheet: React.FC<ChangeClassSheetProps> = ({
   className,
   currentClassId,
   dogClassIds,
+  allowSameDayMoveUps,
   onSent,
 }) => {
   const isOnline = useQueryOnlineStatus();
@@ -82,6 +85,7 @@ export const ChangeClassSheet: React.FC<ChangeClassSheetProps> = ({
     classes: availability.classes,
     currentClassId,
     dogClassIds,
+    allowSameDayMoveUps,
   });
   const chosen = options.find(option => option.classId === targetClassId);
   // Asked inside the deadline still sends; the club is told it may not be accepted.

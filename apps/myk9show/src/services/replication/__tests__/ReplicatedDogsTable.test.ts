@@ -139,6 +139,11 @@ describe('ReplicatedDogsTable', () => {
       dogsTable as unknown as { init: () => Promise<MockIDBDatabase> },
       'init'
     ).mockResolvedValue(mockDb);
+
+    // MYK9-2507: a full sync snapshots every account's rows; here that is the stubbed reader.
+    vi.spyOn(dogsTable, 'getAllOrThrowIncludingOtherAccounts').mockImplementation(scope =>
+      dogsTable.getAllOrThrow(scope)
+    );
   });
 
   afterEach(() => {

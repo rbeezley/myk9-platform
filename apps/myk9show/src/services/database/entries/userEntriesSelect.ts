@@ -62,6 +62,8 @@ const USER_ENTRIES_SELECT_BASE = `
         start_date,
         end_date,
         entry_close_date,
+        allow_class_changes_after_close,
+        allow_same_day_move_ups,
         venue_name,
         location,
         city,

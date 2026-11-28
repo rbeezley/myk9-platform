@@ -30,7 +30,7 @@ import { ClassRequirementsDialog } from '@/features/at-show/slots/RequirementsDi
 import { formatStartTime } from '@/components/schedule/schedule-timeline.utils';
 import { runQueueStateNote } from '@myk9/ringside/run-queue';
 import { canLeaveClass } from './leaveClassRow';
-import { canChangeClass } from './changeClassRow';
+import { canChangeClass, classChangesClosedByShow } from './changeClassRow';
 import { ClassChangeRowControls } from './ClassChangeRowControls';
 import type { ClassRowKind } from './myShowDogState';
 import { CLASS_ROW_TEXT, classRowDisplay } from './classRowStatusText';
@@ -172,6 +172,7 @@ export const MyShowClassRow: React.FC<MyShowClassRowProps> = ({
     unresolved: Boolean(cls.unresolved),
     hasShowId: showId !== '',
     entryStatus: cls.entryStatus,
+    closedByShowSwitch: classChangesClosedByShow(order, checkInContext.now),
   });
   // The same discriminator the row already shows. Two trials of one show can
   // run a class with the SAME display name, which is why RemoveFromClassDialog
@@ -279,6 +280,7 @@ export const MyShowClassRow: React.FC<MyShowClassRowProps> = ({
           dogName={dogName}
           showId={showId}
           dogClassIds={dogClassIds}
+          allowSameDayMoveUps={order?.allowSameDayMoveUps}
           canChange={canChange}
           onChanged={onClassChanged}
         />

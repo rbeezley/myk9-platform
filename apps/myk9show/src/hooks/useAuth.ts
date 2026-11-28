@@ -1,4 +1,5 @@
 import { clearAllRbacWarmTokens } from '@/context/rbacWarmToken';
+import { clearLegacyClubOnboardingDrafts } from '@/components/landing/lifecycle/legacyClubDraftCleanup';
 import { useEffect, useState, useCallback } from 'react';
 import { AuthTimeoutError } from '@/lib/authErrorCopy';
 import { changePassword } from '@/features/step-up/passwordChange';
@@ -12,7 +13,6 @@ import { ringsideClaimMatchesUser } from '@/features/at-show/ringsideClaimCache'
 import { useRingsideGrantStore } from '@/store/ringsideGrantStore';
 import { bumpSignOutGeneration, setRedactionPending } from '@/store/userStoreContactRedaction';
 import type { User } from '@supabase/supabase-js';
-import { clearAllClubOnboardingDrafts } from '@/components/landing/lifecycle/clubOnboardingDraft';
 import {
   isNetworkClassAuthError,
   resolveGetSessionUser,
@@ -155,6 +155,8 @@ export function useAuth() {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
       authEventReceived = true;
+      // MYK9-2547: drafts the previous release left behind hold contact details.
+      clearLegacyClubOnboardingDrafts();
       // Only SIGNED_OUT is a verdict; a null INITIAL_SESSION is an unresolved refresh (MYK9-1992).
       const nextUser = resolveSessionUser(_event, session);
       setUser(nextUser);
@@ -197,8 +199,6 @@ export function useAuth() {
         void import('@/services/database/users/signOutPeopleRedaction')
           .then(m => m.redactPeopleContactsOnDevice())
           .catch(error => console.error('Could not remove saved contact details:', error));
-        // MYK9-2046: the unsent home page club form holds contact details.
-        clearAllClubOnboardingDrafts();
         clearAllRbacWarmTokens();
         useRingsideGrantStore.getState().clearGrant();
       }

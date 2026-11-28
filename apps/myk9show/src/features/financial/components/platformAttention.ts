@@ -50,9 +50,10 @@
 //     processingFeePendingCount, which is a newly-charged order whose Stripe
 //     balance-transaction fee simply hasn't been captured. That count stays part
 //     of the calm "pending" net income state and is NEVER counted as attention
-//     here — but note it does NOT self-heal: nothing retries the fee capture, so
-//     clearing it requires a manual backfill. It is calm because a pending net
-//     figure is honest, not because it fixes itself.
+//     here. The nightly fee job (cron-stripe-fee-backfill, MYK9-2541) asks Stripe
+//     again for orders up to 30 days old; an order older than that keeps its open
+//     alert for a person. It is calm because a pending net figure is honest, not
+//     because it always fixes itself.
 import type { FinancialReconciliationPayout } from '../financialReconciliation';
 import { summarizePayoutSettlement } from '../payoutSettlement';
 

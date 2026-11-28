@@ -18,20 +18,43 @@ export function StaleReadNotice({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-/** This device has no completed sync of the show, so the list may be missing dogs or classes. */
-export function PartialReplicaNotice() {
+/**
+ * This device has no completed sync of the show, so the list may be missing dogs or classes.
+ * `onRetry` runs the forced full sync; a page that already shows a Try again (the stale-read
+ * notice) leaves it out, so there is one retry on screen, not two (MYK9-2507).
+ */
+export function PartialReplicaNotice({ onRetry }: { onRetry?: () => void }) {
   return (
-    <p className="mb-3 rounded-md border px-3 py-2 text-sm text-muted-foreground" role="status">
-      This device hasn't finished getting this show's data, so some dogs or classes may be missing.
-    </p>
+    <div
+      className="mb-3 flex items-center justify-between gap-3 rounded-md border px-3 py-2"
+      role="status"
+    >
+      <p className="text-sm text-muted-foreground">
+        This device hasn't finished getting this show's data, so some dogs or classes may be
+        missing.
+      </p>
+      {onRetry && (
+        <Button variant="outline" onClick={onRetry}>
+          Try again
+        </Button>
+      )}
+    </div>
   );
 }
 
 /** Why an exhibitor's own dogs show no check-in control while ownership is still unknown (MYK9-1807). */
-export function EntryListNotices({ partial, own }: { partial: boolean; own: string | null }) {
+export function EntryListNotices({
+  partial,
+  own,
+  onRetry,
+}: {
+  partial: boolean;
+  own: string | null;
+  onRetry: () => void;
+}) {
   return (
     <>
-      {partial && <PartialReplicaNotice />}
+      {partial && <PartialReplicaNotice onRetry={onRetry} />}
       {own && (
         <p className="mb-3 rounded-md border px-3 py-2 text-sm text-muted-foreground" role="status">
           {own}

@@ -377,7 +377,11 @@ export const AtShowEntryListPage: React.FC = () => {
             onDismiss={dismissNudge}
           />
         )}
-        <EntryListNotices partial={entriesIncomplete && entries.length > 0} own={ownershipNotice} />
+        <EntryListNotices
+          partial={entriesIncomplete && entries.length > 0}
+          own={ownershipNotice}
+          onRetry={manualRefresh}
+        />
         <EntryListPage
           classId={classId}
           data={{ entries, classInfo }}

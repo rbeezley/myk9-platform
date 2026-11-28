@@ -168,7 +168,9 @@ export const AtShowDogsPage: React.FC = () => {
         {formatDogCount(visible.length, dogs.length)}
       </p>
 
-      {!isComplete && !isLoading && <PartialReplicaNotice />}
+      {!isComplete && !isLoading && (
+        <PartialReplicaNotice onRetry={loadFailed ? undefined : onRetry} />
+      )}
       {loadFailed && dogs.length > 0 && <StaleReadNotice onRetry={onRetry} />}
       {loadFailed && dogs.length === 0 ? (
         <div className="flex flex-col items-center gap-3 py-10 text-center" role="alert">

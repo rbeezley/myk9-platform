@@ -8,10 +8,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const webhookSource = readFileSync(resolve(__dirname, 'index.ts'), 'utf8');
-const processingFeeSource = readFileSync(
-  resolve(__dirname, '../_shared/processingFee.ts'),
-  'utf8'
-);
+const processingFeeSource = readFileSync(resolve(__dirname, '../_shared/processingFee.ts'), 'utf8');
 const migrationSource = readFileSync(
   resolve(
     __dirname,

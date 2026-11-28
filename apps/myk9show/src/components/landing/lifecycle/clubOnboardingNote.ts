@@ -40,7 +40,14 @@ const text = (value: unknown): string => (typeof value === 'string' ? value.trim
  * then the sign-in provider's, then her email (MYK9-2547: she no longer types it).
  */
 export function accountContactName({ profilePerson, metadata, email }: AccountNameSources): string {
-  const fromProfile = [text(profilePerson?.first_name), text(profilePerson?.last_name)]
+  // handle_new_user writes 'Unknown' / 'User' when the provider sent no first and last name
+  // (Google and Apple send full_name): a placeholder is no name.
+  const profileFirst = text(profilePerson?.first_name);
+  const profileLast = text(profilePerson?.last_name);
+  const fromProfile = [
+    profileFirst === 'Unknown' ? '' : profileFirst,
+    profileLast === 'User' ? '' : profileLast,
+  ]
     .filter(Boolean)
     .join(' ');
   if (fromProfile) return fromProfile;

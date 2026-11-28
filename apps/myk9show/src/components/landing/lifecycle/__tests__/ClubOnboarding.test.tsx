@@ -301,6 +301,16 @@ describe('ClubOnboarding', () => {
       expect(screen.queryByLabelText(/club name/i)).not.toBeInTheDocument();
     });
 
+    it('shows the existing-club link before sign-in', () => {
+      Object.assign(auth, { user: { ...signedInUser, is_anonymous: true } });
+      render(<ClubOnboarding />, { initialRoute: '/' });
+      const gate = screen.getByTestId('club-sign-in-gate');
+      expect(within(gate).getByRole('link', { name: /find your club/i })).toHaveAttribute(
+        'href',
+        '/request-access'
+      );
+    });
+
     it('treats an anonymous passcode session as signed out', () => {
       Object.assign(auth, { user: { ...signedInUser, is_anonymous: true } });
       render(<ClubOnboarding />, { initialRoute: '/' });

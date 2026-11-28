@@ -169,6 +169,18 @@ export function ClubOnboarding() {
     }
   };
 
+  // A club already on myK9Show is joined, not added: shown before sign-in too, so she can pick
+  // the right path first.
+  const existingClubNote = (
+    <p className="l-fineprint">
+      Is your club already on myK9Show? Ask its admin to add you, or{' '}
+      <Link to="/request-access" className="l-btn-text inline-flex min-h-11 items-center">
+        find your club
+      </Link>
+      .
+    </p>
+  );
+
   // --- Card body: the form, or the confirmation once the club exists ---
   let card: React.ReactNode;
 
@@ -201,6 +213,7 @@ export function ClubOnboarding() {
             Create account
           </Link>
         </div>
+        {existingClubNote}
       </div>
     );
   } else if (createdClubId) {
@@ -372,13 +385,7 @@ export function ClubOnboarding() {
           Your club is created right away, under {contactEmail}. We review every new club before
           anything goes public.
         </p>
-        <p className="l-fineprint">
-          Is your club already on myK9Show? Ask its admin to add you, or{' '}
-          <Link to="/request-access" className="l-btn-text inline-flex min-h-11 items-center">
-            find your club
-          </Link>
-          .
-        </p>
+        {existingClubNote}
       </form>
     );
   }

@@ -27,7 +27,8 @@ describe('AskQ support mode', () => {
     });
   });
 
-  // MYK9-2505: how-it-works money questions reach the guide path; account-specific ones escalate.
+  // MYK9-2505 (owner, "Guides answer"): every money question reaches the guide path, which
+  // quotes the guides or hands off; only the short list of unmistakable disputes skips it.
   it.each([
     'Does Stripe need my full Social Security number?',
     'When do we get paid, and does myK9Show take a cut?',
@@ -35,27 +36,37 @@ describe('AskQ support mode', () => {
     'Where is the refund button?',
     'Is the service fee refunded on a $45 entry?',
     "What is my club's refund policy?",
-  ])('sends the guide-policy money question to the guide path: %s', question => {
+    'Can my club charge a fee?',
+    'Where is my refund for Heartland?',
+    'When will my payout for last weekend arrive?',
+  ])('sends the money question to the guide path: %s', question => {
     expect(isPaymentOrRefundQuestion(question)).toBe(true);
     expect(getSupportEscalationForQuestion(question)).toBeNull();
   });
 
   it.each([
-    'Where is my refund for Heartland?',
     'Why was I charged twice?',
-    'When will my payout for last weekend arrive?',
-    'Can you refund my Stripe payment?',
-    'I have not received my payout yet',
-    'I was charged $45 for an entry',
-    'Please refund my entry for Heartland',
+    'Why did Stripe charge me twice?',
+    'I was billed twice for one entry',
     'I paid twice for the same entry',
+    'Please refund me',
+    'Please refund my entry for Heartland',
+    'Can you refund my Stripe payment?',
     'Why was my credit card declined?',
-  ])('escalates the account-specific money question: %s', question => {
+    'I have not received my payout yet',
+    "I haven't received my refund",
+  ])('sends the unmistakable dispute straight to a person: %s', question => {
     expect(getSupportEscalationForQuestion(question)).toMatchObject({
       escalate: true,
       reason: 'payment_or_refund',
       message: 'Payment and refund questions need a person to review the account context.',
     });
+  });
+
+  it("tells the guides model to hand off a question about one person's own money", () => {
+    const prompt = buildSupportModePrompt('base prompt', ASKQ_GUIDES);
+    expect(prompt).toContain("one person's own charge, payout or refund");
+    expect(prompt).toContain('hand off; never answer it');
   });
 
   it('disables live data tools in support mode because guides are bundled in the prompt', () => {

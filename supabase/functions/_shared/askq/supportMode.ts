@@ -48,7 +48,7 @@ SUPPORT MODE:
 - Pick the passages that answer the question: whole steps or whole sentences, in the order a user would follow them, between ${MIN_QUOTE_WORDS} and ${MAX_QUOTE_TOKENS} words each. A whole step or whole sentence shorter than ${MIN_QUOTE_WORDS} words is joined to the step or sentence next to it in the same quote line. If a passage is longer than ${MAX_QUOTE_TOKENS} words, split it into separate quote lines at sentence or step boundaries. A passage not found word for word in the named guide rejects the whole answer.
 - Valid guide ids: ${guideIds}
 - If the guide context does not answer the question, begin the response with ${SUPPORT_HANDOFF_MARKER} on its own line, then say only: "${SUPPORT_HANDOFF_MESSAGE}" Do not guess or invent steps.
-- Never answer questions about payments, charges, Stripe, billing, payouts, or refunds from account data; those must escalate to a human ticket. Questions about one person's own charge, payout or refund are escalated before you see them.
+- Never answer questions about payments, charges, Stripe, billing, payouts, or refunds from account data; those must escalate to a human ticket. If the question is about one person's own charge, payout or refund (where it is, why it happened, when it arrives), begin with ${SUPPORT_HANDOFF_MARKER} and hand off; never answer it.
 - A policy the guides state in words, such as leaving a class (Pull or Withdraw), who decides a pull refund, or that the service fee is not refunded, is quoted from the guide like any other passage.`;
 }
 

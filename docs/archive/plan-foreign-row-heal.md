@@ -1,6 +1,6 @@
 # A judge's phone that holds another account's copy of an entry never finishes syncing
 
-> **Status:** Active
+> **Status:** Complete
 
 Tracking: MYK9-2507. This is design-first because the fix changes how the offline copy decides which account owns a row, and a test on `main` asserts today's behavior on purpose.
 

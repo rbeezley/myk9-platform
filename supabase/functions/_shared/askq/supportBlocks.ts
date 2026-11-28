@@ -33,9 +33,16 @@ export type SupportBlockVerification =
 const DECORATION = '\\s*_`#>\\-';
 const ANSWER_LINE_RE = new RegExp(`^[${DECORATION}]*${SUPPORT_ANSWER_MARKER}[\\s*_\`:]*(.*)$`);
 const BLOCK_START_RE = new RegExp(`^[${DECORATION}]*${SUPPORT_BLOCK_MARKER}`);
-const BLOCK_ID_RE = new RegExp(
-  `^[${DECORATION}]*${SUPPORT_BLOCK_MARKER}[\\s*_\`:]*\\[?\\s*([^\\]\\s*\`]+)`
-);
+const BLOCK_REST_RE = new RegExp(`^[${DECORATION}]*${SUPPORT_BLOCK_MARKER}[\\s*_\`:]*(.*)$`);
+
+/** Every id on one pick line: `[a#1]`, `[a#1, a#2]`, `[a#1] [a#2]` or a bare `a#1`; trailing `.,;:)` dropped. */
+function idsOnPickLine(line: string): string[] {
+  const rest = BLOCK_REST_RE.exec(line.trim())?.[1] ?? '';
+  return rest
+    .split(/[\s,\[\]]+/)
+    .map(token => token.replace(/[*_`]+/g, '').replace(/[.,;:)]+$/, ''))
+    .filter(Boolean);
+}
 
 function formatAnswer(sources: VerifiedGuideQuote[]): string {
   const groups: VerifiedGuideQuote[][] = [];
@@ -76,9 +83,12 @@ export function verifySupportAnswerBlocks(
   const notes = new Set<SupportBlockNote>();
   const picked = new Set<string>();
   for (const line of pickLines) {
-    const id = BLOCK_ID_RE.exec(line.trim())?.[1];
-    if (!id || !index.has(id) || picked.has(id)) notes.add('support_block_unknown');
-    else picked.add(id);
+    const ids = idsOnPickLine(line);
+    if (ids.length === 0) notes.add('support_block_unknown');
+    for (const id of ids) {
+      if (!index.has(id) || picked.has(id)) notes.add('support_block_unknown');
+      else picked.add(id);
+    }
   }
   let ids = [...picked];
   if (ids.length > MAX_BLOCKS) {

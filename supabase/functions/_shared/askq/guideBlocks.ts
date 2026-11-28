@@ -27,11 +27,17 @@ const RULE_RE = /^\s{0,3}([-*_])(\s*\1){2,}\s*$/;
 const LIST_ITEM_RE = /^(\s*)([-*+]|\d{1,3}[.)])\s+(.*)$/;
 const TABLE_SEPARATOR_RE = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
 
+// Single-delimiter emphasis only where it wraps text at word boundaries, so snake_case survives.
+const EMPHASIS_UNDERSCORE_RE = /(^|[^\w])_([^_\s](?:[^_]*[^_\s])?)_(?=$|[^\w])/g;
+const EMPHASIS_ASTERISK_RE = /(^|[^\w*])\*([^*\s](?:[^*]*[^*\s])?)\*(?=$|[^\w*])/g;
+
 function cleanInline(text: string): string {
   return text
     .replace(IMAGE_RE, ' ')
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/(\*\*|__|`)/g, '')
+    .replace(EMPHASIS_UNDERSCORE_RE, '$1$2')
+    .replace(EMPHASIS_ASTERISK_RE, '$1$2')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -161,7 +167,30 @@ export function splitGuideIntoBlocks(guide: AskQGuideAsset): GuideBlock[] {
       push(start, i - 1, proseDisplay(body));
     }
   }
-  return blocks;
+  return joinLabels(guide.id, blocks);
+}
+
+/**
+ * A single line ending in ":" (a label such as "Step 4 — Receipt:" or "Steps:") belongs to what it
+ * introduces, so it joins the block after it, even across a screenshot. Ids are numbered after.
+ */
+function joinLabels(guideId: string, blocks: GuideBlock[]): GuideBlock[] {
+  const joined: GuideBlock[] = [];
+  for (let i = blocks.length - 1; i >= 0; i--) {
+    const block = blocks[i];
+    const next = joined[0];
+    const isLabel = !block.display.includes('\n') && block.display.endsWith(':');
+    if (isLabel && next && !block.tableRow && !next.tableRow) {
+      joined[0] = {
+        ...block,
+        display: `${block.display}\n${next.display}`,
+        endLine: next.endLine,
+      };
+    } else {
+      joined.unshift(block);
+    }
+  }
+  return joined.map((block, index) => ({ ...block, id: `${guideId}#${index + 1}` }));
 }
 
 const blockCache = new WeakMap<AskQGuideAsset, GuideBlock[]>();

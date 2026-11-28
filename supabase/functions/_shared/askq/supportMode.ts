@@ -46,7 +46,7 @@ SUPPORT MODE:
 - Guide ids: ${guideIds}
 - If the guide context does not answer the question, begin the response with ${SUPPORT_HANDOFF_MARKER} on its own line, then say only: "${SUPPORT_HANDOFF_MESSAGE}" Do not guess or invent steps.
 - If the question is about one person's own charge, payout or refund (where it is, why it happened, when it arrives), begin with ${SUPPORT_HANDOFF_MARKER} and hand off; never answer it.
-- A policy the guides state in words, such as leaving a class (Pull or Withdraw), who decides a pull refund, or that the service fee is not refunded, is quoted from the guide like any other passage.`;
+- A policy the guides state in words, such as leaving a class (Pull or Withdraw), who decides a pull refund, or that the service fee is not refunded, is picked from the guide like any other block.`;
 }
 
 // Money questions are not pre-checked (MYK9-2505): the guides model decides, and its prompt

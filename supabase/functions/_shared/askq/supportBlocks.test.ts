@@ -118,4 +118,23 @@ describe('verifySupportAnswerBlocks', () => {
     );
     expect(parsed.guideSources).toHaveLength(2);
   });
+
+  it('accepts several ids on one pick line, and drops trailing punctuation from an id', () => {
+    const [a, b, c] = quickIds;
+    for (const line of [
+      `SUPPORT_BLOCK [${a}, ${b}]`,
+      `SUPPORT_BLOCK [${a}] [${b}]`,
+      `SUPPORT_BLOCK ${a}, ${b}.`,
+    ]) {
+      const parsed = parseSupportAnswer(`SUPPORT_ANSWER\n${line}`, exhibitor);
+      expect(parsed.guideSources.map(s => s.quote)).toEqual(
+        getGuideBlocks(quickstart)
+          .filter(blk => [a, b].includes(blk.id))
+          .map(blk => blk.display)
+      );
+      expect(parsed.blockNotes).toEqual([]);
+    }
+    const punctuated = parseSupportAnswer(`SUPPORT_ANSWER\nSUPPORT_BLOCK [${c}].`, exhibitor);
+    expect(punctuated.guideSources).toHaveLength(1);
+  });
 });

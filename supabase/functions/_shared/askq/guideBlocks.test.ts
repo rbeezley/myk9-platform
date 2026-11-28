@@ -73,6 +73,26 @@ describe('splitGuideIntoBlocks', () => {
     ]);
   });
 
+  it('strips single-delimiter emphasis at word boundaries and keeps in-word underscores', () => {
+    const [block] = splitGuideIntoBlocks(
+      guideOf('See _3 / 200 entries_ and *this* but keep snake_case_name and a*b*c.')
+    );
+    expect(block.display).toBe('See 3 / 200 entries and this but keep snake_case_name and a*b*c.');
+  });
+
+  it('joins a label line ending in a colon to the block after it, across a screenshot', () => {
+    const blocks = splitGuideIntoBlocks(
+      guideOf(
+        ['_Step 4 — Receipt:_', '', '![Shot](../a.png)', '', '1. One', '2. Two', '', 'After.'].join(
+          '\n'
+        )
+      )
+    );
+    expect(blocks.map(b => b.display)).toEqual(['Step 4 — Receipt:\n1. One\n2. Two', 'After.']);
+    expect(blocks.map(b => b.id)).toEqual(['g#1', 'g#2']);
+    expect([blocks[0].startLine, blocks[0].endLine]).toEqual([0, 5]);
+  });
+
   it('is stable for the same input', () => {
     const guide = ASKQ_GUIDES[0];
     expect(splitGuideIntoBlocks(guide)).toEqual(splitGuideIntoBlocks({ ...guide }));
@@ -111,6 +131,8 @@ describe('the real guides', () => {
       });
       for (const block of blocks) {
         expect(block.display).not.toMatch(/\*\*|!\[|\]\(|^\s*\|/);
+        expect(block.display).not.toMatch(/(^|[^\w])_[^_\s][^_]*_(?=$|[^\w])/);
+        expect(block.display).not.toMatch(/(^|[^\w*])\*[^*\s][^*]*\*(?=$|[^\w*])/);
       }
     }
   );

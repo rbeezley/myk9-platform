@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { ASKQ_GUIDES } from './documentAssets.ts';
 import { blockIdFor, pickReply } from './guideBlockTestHelpers.ts';
+import { getGuideBlocks } from './guideBlocks.ts';
 import { buildGuidesPrompt } from './sourcePrompts.ts';
 import { getSupportEscalationForQuestion, parseSupportAnswer } from './supportMode.ts';
 import type { UserContext } from './types.ts';
@@ -95,5 +96,23 @@ describe('MYK9-2473 drop my dog and get my money back (exhibitor, guides source)
     expect(parsed.answerText).toContain("Refunds for a pull are at the club's discretion.");
     expect(parsed.answerText).toContain('Any refund returns the entry fee only.');
     expect(parsed.answerText).not.toContain('Remove entry');
+  });
+});
+
+describe('MYK9-2574 "How do I enter my dog in a show?" (exhibitor, guides source)', () => {
+  it('fits the whole Enter a Show flow in the 6-block cap and prints steps 1 to 10', () => {
+    const exhibitorGuide = guides.find(g => g.id === 'exhibitor-guide')!;
+    const section = getGuideBlocks(exhibitorGuide).filter(
+      b => b.heading === 'Section 4 — Enter a Show' && /^(Step \d|\d+\. )/.test(b.display)
+    );
+    expect(section.length).toBeGreaterThan(0);
+    expect(section.length).toBeLessThanOrEqual(6);
+
+    const parsed = parseSupportAnswer(pickReply(...section.map(b => b.id)), guides);
+    expect(parsed.escalation).toBeNull();
+    expect(parsed.blockNotes).toEqual([]);
+    for (let n = 1; n <= 10; n++) expect(parsed.answerText).toMatch(new RegExp(`^${n}\\. `, 'm'));
+    expect(parsed.answerText).toContain('Step 4 — Receipt:');
+    expect(parsed.answerText).not.toMatch(/(^|\W)_\S/);
   });
 });

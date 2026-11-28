@@ -54,11 +54,12 @@ describe('AskQ support mode', () => {
     expect(getSupportModeTools(tools)).toEqual([]);
   });
 
-  it('injects the human-escalation payment rule into the server prompt', () => {
+  it('injects the one-person money handoff rule, without a blanket payments ban, into the server prompt', () => {
     const prompt = buildSupportModePrompt('base prompt', ASKQ_GUIDES);
 
-    expect(prompt).toContain('Never answer questions about payments');
-    expect(prompt).toContain('must escalate to a human ticket');
+    expect(prompt).not.toContain('Never answer questions about payments');
+    expect(prompt).toContain("one person's own charge, payout or refund");
+    expect(prompt).toContain('hand off; never answer it');
     expect(prompt).toContain('verified user-guide context');
     expect(prompt).toContain('SUPPORT_ANSWER');
     expect(prompt).toContain('SUPPORT_HANDOFF');

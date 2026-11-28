@@ -115,6 +115,10 @@ vi.mock('@/features/results-tab/useClassUnsyncedScores', () => ({
   classHasUnsyncedScores: mockUnsynced,
 }));
 
+const mockClubFlag = vi.hoisted(() => ({ isTestClub: false, isPending: false }));
+vi.mock('../ResultsSubmissionPage/useShowClubIsTest', () => ({
+  useShowClubIsTest: () => mockClubFlag,
+}));
 const mockInvoke = vi.hoisted(() => vi.fn());
 vi.mock('@/services/database/supabaseClient', () => ({
   supabase: {
@@ -150,6 +154,8 @@ describe('ResultsSubmissionPage', () => {
     mockUnsynced.mockResolvedValue(false);
     mockScoreChanges.mockReset();
     mockScoreChanges.mockResolvedValue(new Map());
+    mockClubFlag.isTestClub = false;
+    mockClubFlag.isPending = false;
     mockAKCData.data = null;
     mockAKCData.isLoading = false;
     mockAKCData.isError = false;
@@ -407,6 +413,71 @@ describe('ResultsSubmissionPage', () => {
     expect(await screen.findByTestId('send-confirm-dialog')).toHaveTextContent(
       '1 entries will be included.'
     );
+  });
+
+  describe('test club (MYK9-2567)', () => {
+    const SENTENCE =
+      'This is a practice club, so results are not sent to AKC. Download the file to see what would be sent.';
+
+    it('offers no Send, says why, and keeps Download and Mark as submitted', async () => {
+      mockAKCData.data = makeAKCSubmissionData();
+      mockClubFlag.isTestClub = true;
+
+      renderPage();
+
+      expect(await screen.findByTestId('test-club-notice')).toHaveTextContent(SENTENCE);
+      expect(screen.queryByTestId('send-btn')).not.toBeInTheDocument();
+      expect(screen.getByTestId('download-btn')).not.toBeDisabled();
+      expect(screen.getByTestId('mark-submitted-btn')).not.toBeDisabled();
+      expect(screen.queryByTestId('action-help')).not.toBeInTheDocument();
+    });
+
+    it('keeps a manual registry help line visible while the club lookup is pending', async () => {
+      mockShowState.organization = 'UKC';
+      mockClubFlag.isPending = true;
+
+      renderPage();
+
+      expect(await screen.findByTestId('action-help')).toHaveTextContent('official process');
+    });
+
+    it('keeps Send hidden while the club lookup is still loading', async () => {
+      mockAKCData.data = makeAKCSubmissionData();
+      mockClubFlag.isPending = true;
+
+      renderPage();
+
+      await screen.findByTestId('download-btn');
+      expect(screen.queryByTestId('send-btn')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('test-club-notice')).not.toBeInTheDocument();
+    });
+
+    it('leaves an ordinary club unchanged: Send shown, no notice', async () => {
+      mockAKCData.data = makeAKCSubmissionData();
+
+      renderPage();
+
+      expect(await screen.findByTestId('send-btn')).toBeInTheDocument();
+      expect(screen.queryByTestId('test-club-notice')).not.toBeInTheDocument();
+    });
+
+    it('shows the same sentence when the server refuses a send from an older state', async () => {
+      mockAKCData.data = makeAKCSubmissionData();
+      mockInvoke.mockResolvedValue({
+        data: null,
+        error: {
+          context: {
+            clone: () => ({ json: async () => ({ error: 'refused', code: 'test_club_not_sent' }) }),
+          },
+        },
+      });
+
+      renderPage();
+      fireEvent.click(await screen.findByTestId('send-btn'));
+      fireEvent.click(await screen.findByTestId('send-confirm-btn'));
+
+      expect(await screen.findByText(SENTENCE)).toBeInTheDocument();
+    });
   });
 
   it('"Send to AKC" calls supabase.functions.invoke with send-results', async () => {

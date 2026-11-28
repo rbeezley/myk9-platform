@@ -13,6 +13,7 @@ import {
   deriveResultsAddresses,
   type SendResultsSupabaseClient,
 } from './authz.ts';
+import { refuseTestClubSend, type TestClubLogClient } from './testClub.ts';
 
 // Server-side map: organization:sportType → submission email
 // Client cannot override this — prevents email redirection abuse.
@@ -71,6 +72,10 @@ handle<SendResultsPayload>(
       user,
       showId,
     });
+
+    // A test club's results never go to a registry's real inbox. Before any
+    // address lookup or Resend call.
+    await refuseTestClubSend(supabase as unknown as TestClubLogClient, show);
 
     const toEmail = SUBMISSION_EMAILS[`${organization.toUpperCase()}:${sportType.toLowerCase()}`];
 

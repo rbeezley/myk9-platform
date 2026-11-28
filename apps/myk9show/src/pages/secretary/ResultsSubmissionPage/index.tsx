@@ -38,6 +38,9 @@ import {
 import { useAKCSubmissionData } from '@/hooks/queries/useAKCSubmissionData';
 import { useResultSubmission, useResultSubmissions } from '@/hooks/mutations/useResultSubmission';
 import { buildFilename, buildAKCSubmissionReadiness, downloadXml } from './helpers';
+import { TestClubNotice } from './TestClubNotice';
+import { TEST_CLUB_NOT_SENT_MESSAGE, isTestClubRefusal } from './testClubRefusal';
+import { useShowClubIsTest } from './useShowClubIsTest';
 import { SubmissionHistory } from './SubmissionHistory';
 import { RegistrySubmissionGuidance } from './RegistrySubmissionGuidance';
 import {
@@ -56,6 +59,7 @@ export default function ResultsSubmissionPage() {
   const params = useParams<{ showId?: string; id?: string }>();
   const showId = params.showId ?? params.id;
   const { show } = useFastShowDetails(showId);
+  const clubFlag = useShowClubIsTest(showId);
 
   const formatters = useMemo(() => listFormatters(), []);
   const submissionOptions = useMemo(() => buildRegistrySubmissionOptions(formatters), [formatters]);
@@ -326,8 +330,12 @@ export default function ResultsSubmissionPage() {
       }
 
       setSendSuccess(true);
-    } catch {
-      // Deliberately does not read the thrown error. Supabase throws
+    } catch (err) {
+      if (await isTestClubRefusal(err)) {
+        setSendError(TEST_CLUB_NOT_SENT_MESSAGE);
+        return;
+      }
+      // Deliberately does not read the thrown error otherwise. Supabase throws
       // "Edge Function returned a non-2xx status code" for every failure, which
       // names nothing the secretary can act on. The recovery is the same in
       // every case and the page already offers it.
@@ -414,7 +422,8 @@ export default function ResultsSubmissionPage() {
             "Mark as submitted" = "I already filed these elsewhere; just log
             it." The helper line below names the difference in words. */}
         <div className="flex flex-wrap items-center gap-2 pb-0.5">
-          {activeFormatter?.submissionEmail && (
+          {activeFormatter?.submissionEmail && clubFlag.isTestClub && <TestClubNotice />}
+          {activeFormatter?.submissionEmail && !clubFlag.isTestClub && !clubFlag.isPending && (
             <>
               <Button
                 className="min-h-[44px]"
@@ -538,23 +547,26 @@ export default function ResultsSubmissionPage() {
 
         {/* Plain-language contrast between the two intents, branched on whether
             the org accepts an in-app email submission at all. */}
-        {activeSubmissionOption && (
-          <p className="w-full text-xs text-muted-foreground" data-testid="action-help">
-            {activeFormatter?.submissionEmail ? (
-              <>
-                <span className="font-medium">Send to {activeFormatter.organization}</span> emails
-                the file now. Already filed these results through {activeFormatter.organization}
-                &apos;s portal? <span className="font-medium">Mark as submitted</span> just logs it
-                here.
-              </>
-            ) : (
-              <>
-                Submit through {activeSubmissionOption.organization}&apos;s official process, then
-                use <span className="font-medium">Mark as submitted</span> to log it here.
-              </>
-            )}
-          </p>
-        )}
+        {/* On an email registry the help line names Send, so it waits for the club
+            flag and is left out for a test club, whose notice already says it all. */}
+        {activeSubmissionOption &&
+          !(activeFormatter?.submissionEmail && (clubFlag.isPending || clubFlag.isTestClub)) && (
+            <p className="w-full text-xs text-muted-foreground" data-testid="action-help">
+              {activeFormatter?.submissionEmail && !clubFlag.isTestClub ? (
+                <>
+                  <span className="font-medium">Send to {activeFormatter.organization}</span> emails
+                  the file now. Already filed these results through {activeFormatter.organization}
+                  &apos;s portal? <span className="font-medium">Mark as submitted</span> just logs
+                  it here.
+                </>
+              ) : (
+                <>
+                  Submit through {activeSubmissionOption.organization}&apos;s official process, then
+                  use <span className="font-medium">Mark as submitted</span> to log it here.
+                </>
+              )}
+            </p>
+          )}
       </div>
 
       {activeSubmissionOption && (

@@ -128,23 +128,31 @@ describe('useAtShowStaffDogs', () => {
   it('Try again re-reads the local replica before the forced sync finishes (MYK9-2507)', async () => {
     getEntriesByShow.mockResolvedValue([]);
     classState.syncCalls = [];
-    let finishSync: () => void = () => undefined;
-    classState.syncGate = new Promise<void>(resolve => {
-      finishSync = resolve;
-    });
+    classState.syncGate = null;
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const wrapper = ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={client}>{children}</QueryClientProvider>
     );
     const { result } = renderHook(() => useAtShowStaffDogs('s1'), { wrapper });
     await waitFor(() => expect(getEntriesByShow).toHaveBeenCalled());
+    // Let mount hydration finish first, so nothing but the retry waits on the gate.
+    await waitFor(() => expect(classState.syncCalls.length).toBeGreaterThan(0));
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    classState.syncCalls = [];
+    let finishSync: () => void = () => undefined;
+    classState.syncGate = new Promise<void>(resolve => {
+      finishSync = resolve;
+    });
     const readsBefore = getEntriesByShow.mock.calls.length;
 
     result.current.onRetry();
 
     // The sync is still pending, yet the local read already ran again.
     await waitFor(() => expect(getEntriesByShow.mock.calls.length).toBe(readsBefore + 1));
-    expect(classState.syncCalls).toContainEqual(['s1', { forceFullSync: true }]);
+    expect(classState.syncCalls).toEqual([['s1', { forceFullSync: true }]]);
     const readsWhileSyncing = getEntriesByShow.mock.calls.length;
 
     finishSync();

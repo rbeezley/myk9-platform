@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ReplicatedTable } from './core/ReplicatedTable';
 import { databaseManager, REPLICATION_STORES } from './core/DatabaseManager';
 import { shouldKeepNewerRow } from './core/downloadRowGuards';
+import { configureRemoteCountCadence, resetRemoteCountCadenceForTests } from './remoteCountCadence';
 import { MutationManager } from './MutationManager';
 import { syncReplicatedTable, type SyncReplicatedTableAdapter } from './syncReplicatedTable';
 import type { ReplicatedRow, SyncResult } from './types';
@@ -49,14 +50,17 @@ describe('a clean foreign row yields to the server copy (MYK9-2507)', () => {
   let table: OwnedTable;
   let tableName: string;
   let onFetch: () => Promise<void>;
-  let remoteCount: number;
+  let countCalls: number;
 
   const adapter: SyncReplicatedTableAdapter<RemoteRow, LocalRow> = {
     fetchRemoteRows: async () => {
       await onFetch();
       return remoteRows;
     },
-    getRemoteRowCount: async () => remoteCount,
+    getRemoteRowCount: async () => {
+      countCalls++;
+      return remoteRows.length;
+    },
     getRemoteId: r => r.id,
     getRemoteUpdatedAt: () => undefined,
     toLocalRow: r => ({ id: r.id, showId: r.showId, name: r.name }),
@@ -91,7 +95,8 @@ describe('a clean foreign row yields to the server copy (MYK9-2507)', () => {
   beforeEach(async () => {
     await databaseManager.reset();
     onFetch = async () => {};
-    remoteCount = remoteRows.length;
+    countCalls = 0;
+    resetRemoteCountCadenceForTests();
     tableName = `yield_${Date.now()}_${Math.random().toString(36).slice(2)}`;
     table = new OwnedTable(tableName);
     const who = { current: 'user-a' as string | null };
@@ -117,6 +122,7 @@ describe('a clean foreign row yields to the server copy (MYK9-2507)', () => {
   });
 
   afterEach(async () => {
+    resetRemoteCountCadenceForTests();
     await databaseManager.reset();
   });
 
@@ -145,20 +151,38 @@ describe('a clean foreign row yields to the server copy (MYK9-2507)', () => {
     expect((await stored())?.serverVersion).toBe(10);
   });
 
-  it('heals on a real incremental sync of a warm scope that passes the short check', async () => {
+  it('heals on a real incremental sync of a warm scope whose count is not due', async () => {
     // Account B completes a full sync, then a second account's copy of e1 comes
-    // back at a version above the server's; the count says one row is expected.
+    // back at a version above the server's.
     await fullSync();
     await patchStored({ ownerAuthUserId: 'user-a', serverVersion: 12 });
-    remoteCount = 1;
-    await table.updateSyncMetadata({ expectedRemoteRows: 1 }, { scopeValue: 'show-1' });
+    const countsBefore = countCalls;
 
     const result = await syncReplicatedTable(table, adapter, { value: 'show-1' }, {});
 
     expect(result.operation).toBe('incremental-sync');
+    // The cadence skipped the count, so no short check ran on this pass.
+    expect(countCalls).toBe(countsBefore);
     const row = await stored();
     expect(row?.ownerAuthUserId).toBe('user-b');
     expect(row?.serverVersion).toBe(10);
+  });
+
+  it('a due count on a scope holding a foreign row runs a full sync and the short check passes', async () => {
+    // The server counts e1 too, and e1 is not this account's until healed, so
+    // the replica reads short and the engine escalates instead of staying incremental.
+    await fullSync();
+    await patchStored({ ownerAuthUserId: 'user-a', serverVersion: 12 });
+    configureRemoteCountCadence({ everyPass: true });
+    const countsBefore = countCalls;
+
+    const result = await syncReplicatedTable(table, adapter, { value: 'show-1' }, {});
+
+    expect(result.operation).toBe('full-sync');
+    expect(result.success).toBe(true);
+    expect(countCalls).toBeGreaterThan(countsBefore);
+    expect((await stored())?.ownerAuthUserId).toBe('user-b');
+    expect((await table.getAllOrThrow()).map(r => r.id).sort()).toEqual(['e1', 'e2']);
   });
 
   it.each([

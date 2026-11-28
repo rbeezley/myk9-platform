@@ -39,12 +39,12 @@ vi.mock('@/store/clubStore', () => {
   };
 });
 
-vi.mock('@/store/userStore', () => ({
-  useUserStore: () => ({
-    people: [],
-    loadUsers: vi.fn(),
-  }),
-}));
+vi.mock('@/store/userStore', () => {
+  const people = [
+    { id: 'person-outsider', firstName: 'Katherine', lastName: 'Johnson', email: 'kj@example.com' },
+  ];
+  return { useUserStore: () => ({ people, loadUsers: vi.fn() }) };
+});
 
 vi.mock('@/services/database/club-memberships', () => ({
   getClubMembers: vi.fn().mockResolvedValue([
@@ -209,51 +209,52 @@ describe('ClubMembersManager show access', () => {
   });
 });
 
-describe('ClubMembersManager Show Access tab wiring', () => {
+const hired = {
+  personId: 'person-hired',
+  personName: 'Grace Hopper',
+  personEmail: 'grace@example.com',
+  isClubMember: false,
+  membershipStatus: null,
+};
+
+describe('ClubMembersManager show secretaries in the one list', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     countUpcomingClubShows.mockResolvedValue(0);
     setClubShowManagerAccess.mockResolvedValue(undefined);
   });
 
-  it('reaches an appointee who has no membership row', async () => {
-    // The wiring assertion. ClubShowAccessTab is correct in isolation and worth
-    // nothing if the page never mounts it — this drives the real page to the real tab
-    // and finds a person the members roster structurally cannot render.
-    getClubShowManagers.mockResolvedValue([
-      {
-        personId: 'person-hired',
-        personName: 'Grace Hopper',
-        personEmail: 'grace@example.com',
-        isClubMember: false,
-        membershipStatus: null,
-      },
-    ]);
-    const user = userEvent.setup();
-    render(<ClubMembersManager clubId="club-1" clubName="Heartland Club" />);
-
-    await user.click(await screen.findByRole('tab', { name: /show secretaries/i }));
+  it('reaches an appointee who has no membership row, in the Show secretaries view', async () => {
+    // The wiring assertion: the roster cannot render this person, the merged list must.
+    getClubShowManagers.mockResolvedValue([hired]);
+    render(<ClubMembersManager clubId="club-1" clubName="Heartland Club" />, {
+      initialRoute: '/?view=secretaries',
+    });
 
     expect(await screen.findByText('Grace Hopper')).toBeInTheDocument();
     expect(screen.getByText('Not a club member')).toBeInTheDocument();
+    expect(screen.getByText('Show secretary')).toBeInTheDocument();
+    expect(screen.queryByText('Ada Lovelace')).not.toBeInTheDocument();
   });
 
-  it('revokes a non-member appointee from the tab', async () => {
-    // Before this tab existed there was no control anywhere that could do this.
-    getClubShowManagers.mockResolvedValue([
-      {
-        personId: 'person-hired',
-        personName: 'Grace Hopper',
-        personEmail: 'grace@example.com',
-        isClubMember: false,
-        membershipStatus: null,
-      },
-    ]);
+  it('labels only the non-member as one', async () => {
+    getClubShowManagers.mockResolvedValue([hired]);
+    render(<ClubMembersManager clubId="club-1" clubName="Heartland Club" />);
+
+    await screen.findByText('Grace Hopper');
+    // Ada is a member: one "Not a club member" badge, on the right person, not "everyone external".
+    expect(screen.getAllByText('Not a club member')).toHaveLength(1);
+    expect(screen.getByText('Ada Lovelace')).toBeInTheDocument();
+  });
+
+  it('revokes a non-member appointee from the row menu, only after the confirm', async () => {
+    // Before the one list there was no control on the roster that could do this.
+    getClubShowManagers.mockResolvedValue([hired]);
     const user = userEvent.setup();
     render(<ClubMembersManager clubId="club-1" clubName="Heartland Club" />);
 
-    await user.click(await screen.findByRole('tab', { name: /show secretaries/i }));
-    await user.click(await screen.findByRole('button', { name: /revoke/i }));
+    await user.click(await screen.findByRole('button', { name: 'Actions for Grace Hopper' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Revoke show secretary' }));
     expect(setClubShowManagerAccess).not.toHaveBeenCalled();
     await user.click(await screen.findByRole('button', { name: 'Revoke show secretary' }));
 
@@ -266,18 +267,29 @@ describe('ClubMembersManager Show Access tab wiring', () => {
     });
   });
 
-  it('appoints someone who is not a club member', async () => {
+  it('Add > Appoint show secretary offers people who are not club members and appoints the pick', async () => {
     getClubShowManagers.mockResolvedValue([]);
     const user = userEvent.setup();
     render(<ClubMembersManager clubId="club-1" clubName="Heartland Club" />);
 
-    await user.click(await screen.findByRole('tab', { name: /show secretaries/i }));
-    await user.click(await screen.findByRole('button', { name: /appoint show secretary/i }));
-
-    // people comes from the mocked userStore, which is empty, so the dialog opening
-    // with its membership-free copy is what this can prove at the page level. The
-    // selection path itself is covered in ClubShowAccessTab.test.tsx.
+    await user.click(await screen.findByRole('button', { name: 'Add' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Appoint show secretary' }));
     expect(await screen.findByText(/Club membership is not required/i)).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText('Person'), 'Kath');
+    await user.click(await screen.findByText('Katherine Johnson'));
+    await user.click(screen.getByRole('button', { name: /^appoint$/i }));
+
+    await waitFor(() => {
+      expect(setClubShowManagerAccess).toHaveBeenCalledWith({
+        clubId: 'club-1',
+        personId: 'person-outsider',
+        grant: true,
+      });
+    });
+    expect(notificationSuccess).toHaveBeenCalledWith(
+      'Show secretary role granted to Katherine Johnson.'
+    );
   });
 });
 
@@ -291,21 +303,13 @@ describe('ClubMembersManager show-access confirmations name the person', () => {
     setClubShowManagerAccess.mockResolvedValue(undefined);
   });
 
-  it('names a non-member when revoking from the tab', async () => {
-    getClubShowManagers.mockResolvedValue([
-      {
-        personId: 'person-hired',
-        personName: 'Grace Hopper',
-        personEmail: 'grace@example.com',
-        isClubMember: false,
-        membershipStatus: null,
-      },
-    ]);
+  it('names a non-member when revoking from the row menu', async () => {
+    getClubShowManagers.mockResolvedValue([hired]);
     const user = userEvent.setup();
     render(<ClubMembersManager clubId="club-1" clubName="Heartland Club" />);
 
-    await user.click(await screen.findByRole('tab', { name: /show secretaries/i }));
-    await user.click(await screen.findByRole('button', { name: /revoke/i }));
+    await user.click(await screen.findByRole('button', { name: 'Actions for Grace Hopper' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Revoke show secretary' }));
     expect(setClubShowManagerAccess).not.toHaveBeenCalled();
     expect(await screen.findByRole('alertdialog')).toHaveTextContent(
       'Grace Hopper will no longer be able to create or run'

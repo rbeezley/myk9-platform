@@ -9,7 +9,7 @@
  *
  * DESIGN PRINCIPLE (guardrail): a request is an ask; it never grants
  * anything. The club admin's appointment (grant_club_secretary, driven from
- * the Show Access tab) remains the only grant. This card only submits an ask
+ * the Add menu or a row menu on the Members list) remains the only grant. This card only submits an ask
  * and reflects its own status back — pending ("Under review") or a standing
  * denial (rendered as unavailable, not as a re-askable button).
  *

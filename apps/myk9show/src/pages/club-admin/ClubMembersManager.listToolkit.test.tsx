@@ -93,13 +93,12 @@ describe('ClubMembersManager list toolkit', () => {
     countUpcomingClubShows.mockResolvedValue(0);
   });
 
-  it("names its tab strip so it is distinct from the club page's own tabs", async () => {
+  it('is one list: no Members / Officers / Show secretaries / Admins sub-tabs', async () => {
     render(<ClubMembersManager clubId="club-1" clubName="Heartland Club" />);
 
     expect(await screen.findByText('Ada Lovelace')).toBeInTheDocument();
-    const strip = screen.getByRole('tablist', { name: 'Member management' });
-    expect(within(strip).getByRole('tab', { name: /Members/ })).toBeInTheDocument();
-    expect(within(strip).getByRole('tab', { name: /Officers/ })).toBeInTheDocument();
+    expect(screen.queryByRole('tablist', { name: 'Member management' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
   });
 
   it('shows the role views with counts, and both members by default', async () => {

@@ -78,7 +78,7 @@ export async function denyRoleRequest(requestId: string, reviewerNote: string): 
 // --- Club-routed secretary requests (MYK9-571) ---
 //
 // A request is an ask; it never grants anything. Appointment
-// (grant_club_secretary, driven from the club admin's Show Access tab)
+// (grant_club_secretary, driven from the club admin's Members list)
 // remains the only thing that grants club-scoped secretary access. These
 // functions only submit, list and review the ask.
 

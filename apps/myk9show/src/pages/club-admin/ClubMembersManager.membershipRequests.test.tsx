@@ -125,13 +125,13 @@ describe('ClubMembersManager membership requests', () => {
     denyClubMembershipRequest.mockResolvedValue(undefined);
   });
 
-  it('lists a pending membership request on the Members tab with its reason and a badge', async () => {
+  it('lists a pending membership request in the requests card with its reason and a count', async () => {
     render(<ClubMembersManager clubId="club-1" clubName="Heartland Club" />);
 
     expect(await screen.findByText('Membership requests')).toBeInTheDocument();
     expect(screen.getByText('Rita Requester')).toBeInTheDocument();
     expect(screen.getByText(/shown with the club for two years/)).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /Members.*1/ })).toBeInTheDocument();
+    expect(screen.getByText('1')).toBeInTheDocument();
     expect(listClubMembershipRequests).toHaveBeenCalledWith('club-1');
   });
 

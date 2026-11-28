@@ -193,7 +193,7 @@ describe('ClubMembersManager row menu: admin, show secretary and officer titles'
     expect(m.addClubAdminByEmail).not.toHaveBeenCalled();
   });
 
-  it('Make admin reports an address with no account the way the Admins tab does', async () => {
+  it('Make admin reports an address with no account the way the Add menu does', async () => {
     m.getClubAdmins.mockResolvedValue([]);
     m.addClubAdminByEmail.mockResolvedValue('no_account');
     const user = userEvent.setup();
@@ -476,8 +476,9 @@ describe('ClubMembersManager row menu: admin, show secretary and officer titles'
 
     expect(await screen.findByText('Nobody in this view')).toBeInTheDocument();
     expect(screen.queryByText('No Members Yet')).not.toBeInTheDocument();
-    // Only the header's Add Member remains: the empty-club prompt would be a second one.
-    expect(screen.getAllByRole('button', { name: 'Add Member' })).toHaveLength(1);
+    // The header's Add menu is the only way in: the empty-club prompt's Add Member button is absent.
+    expect(screen.queryByRole('button', { name: 'Add Member' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Show all people' })).toBeInTheDocument();
   });
 

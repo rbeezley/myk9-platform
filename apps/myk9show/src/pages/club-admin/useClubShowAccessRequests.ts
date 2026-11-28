@@ -1,16 +1,10 @@
 /**
- * Show Access tab state for club-routed secretary requests (MYK9-571).
- *
- * Extracted from ClubMembersPage.tsx (CLAUDE.md's 500-line file cap — this
- * PR pushed the page to 753 lines) rather than trimmed: everything here —
- * the pending-requests query, the approve/deny mutations, the deny-note
- * handler, and the tab-def memo that carries the pending-count badge — is
- * specific to this one tab and has no other caller.
+ * State for club-routed secretary requests (MYK9-571), shown in the requests card above the
+ * Members list (MYK9-2364): the pending-requests query, the approve/deny mutations and the
+ * deny-note handler.
  */
 import { useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Users, Shield, KeyRound, ShieldCheck } from 'lucide-react';
-import type { PrimaryTabDef } from '@/components/common/PrimaryTabs';
 import {
   approveClubRoleRequest,
   denyClubRoleRequest,
@@ -21,15 +15,12 @@ import { queryKeys } from '@/lib/queryClient';
 
 export function useClubShowAccessRequests(
   clubId: string | undefined,
-  reportMutationFailure: (what: string, error: unknown) => void,
-  /** Pending membership requests (MYK9-685), badged on the Members tab. */
-  pendingMembershipCount = 0
+  reportMutationFailure: (what: string, error: unknown) => void
 ) {
   const queryClient = useQueryClient();
 
-  // Pending club-scoped secretary requests, shown on the Show Access tab. A
-  // failed fetch does not block the rest of the tab — it says so inline,
-  // same shape as ClubMembersPage's showManagersQuery.
+  // Pending club-scoped secretary requests. A failed fetch does not block the rest of the page:
+  // it says so inline.
   const roleRequestsQuery = useQuery({
     queryKey: ['club-role-requests', clubId],
     queryFn: () => listClubRoleRequests(clubId!),
@@ -47,32 +38,6 @@ export function useClubShowAccessRequests(
   const pendingRoleRequests = useMemo(
     () => (roleRequestsQuery.data ?? []).filter(request => request.status === 'pending'),
     [roleRequestsQuery.data]
-  );
-
-  // The Show Access tab strip carries a count badge for pending requests, so
-  // a club admin does not have to open the tab to notice one. Memoized (not
-  // a module-level constant) because `badge` varies with live data.
-  const clubMembersTabs: PrimaryTabDef[] = useMemo(
-    () => [
-      {
-        id: 'members',
-        label: 'Members',
-        icon: Users,
-        ...(pendingMembershipCount > 0 ? { badge: pendingMembershipCount } : {}),
-      },
-      { id: 'officers', label: 'Officers', icon: Shield },
-      // Separate from Members on purpose: an appointed secretary need not be a member, so
-      // this tab can list people the roster structurally cannot.
-      {
-        id: 'show-access',
-        label: 'Show secretaries',
-        icon: KeyRound,
-        ...(pendingRoleRequests.length > 0 ? { badge: pendingRoleRequests.length } : {}),
-      },
-      // MYK9-2209: add or remove a club admin by email.
-      { id: 'admins', label: 'Admins', icon: ShieldCheck },
-    ],
-    [pendingRoleRequests.length, pendingMembershipCount]
   );
 
   // Approving routes through grant_club_secretary (same permission_audit_log
@@ -112,17 +77,15 @@ export function useClubShowAccessRequests(
     denyRoleRequestMutation.mutate(note !== undefined ? { requestId, note } : { requestId });
   };
 
-  // Bundled as one object (rather than six separate return fields) so the
-  // page can spread it straight onto ClubShowAccessTab's matching props.
+  // Bundled as one object so the card can spread it straight onto ClubShowAccessRequests.
   return {
-    clubMembersTabs,
-    roleRequestsTabProps: {
-      pendingRequests: pendingRoleRequests,
-      requestsUnavailable: roleRequestsQuery.isError,
-      onRetryRequests: () => void roleRequestsQuery.refetch(),
-      onApproveRequest: (requestId: string) => approveRoleRequestMutation.mutate(requestId),
-      onDenyRequest: handleDenyRequest,
-      isSavingRequest: approveRoleRequestMutation.isPending || denyRoleRequestMutation.isPending,
+    roleRequestsProps: {
+      requests: pendingRoleRequests,
+      unavailable: roleRequestsQuery.isError,
+      onRetry: () => void roleRequestsQuery.refetch(),
+      onApprove: (requestId: string) => approveRoleRequestMutation.mutate(requestId),
+      onDeny: handleDenyRequest,
+      isSaving: approveRoleRequestMutation.isPending || denyRoleRequestMutation.isPending,
     },
   };
 }

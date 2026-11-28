@@ -16,7 +16,7 @@ const page = ['ClubMembersManager.tsx', 'useClubMembersManager.ts', 'ClubRemoval
   .map(file => readFileSync(resolve(__dirname, file), 'utf8'))
   .join('\n');
 const dialogs = readFileSync(resolve(__dirname, 'ClubMemberDialogs.tsx'), 'utf8');
-const showAccess = readFileSync(resolve(__dirname, 'ClubShowAccessTab.tsx'), 'utf8');
+const showAccess = readFileSync(resolve(__dirname, 'AppointSecretaryDialog.tsx'), 'utf8');
 
 describe('roster query gating', () => {
   it('gates the page on all three queries, not just members', () => {
@@ -44,15 +44,17 @@ describe('partial failure never asserts absence', () => {
     expect(page).toContain("'Officers unavailable'");
   });
 
-  it('suppresses the officers table entirely when the query failed', () => {
-    // Its empty state reads "No Officers Assigned", which would confirm as
-    // fact the very thing the notice says could not be checked.
-    expect(page).toContain('{!officersUnavailable && (');
+  it('hands the list no officers at all when the query failed, so titles read as unknown', () => {
+    // The old Officers table was suppressed on failure because its empty state read "No Officers
+    // Assigned". In the one list the equivalent is null (unknown) rather than [] (none): the
+    // rows then show "Officer titles unknown", never an absent title.
+    expect(page).toContain('officers: officersUnavailable ? null : officers');
+    expect(page).toContain('showManagers: showAccessUnavailable ? null : showManagers');
   });
 
   it('keeps the members roster visible when only an annotation query fails', () => {
-    // The full-page error takeover is members-only. Officers populate a
-    // different tab and show-managers annotate one column; letting either blank
+    // The full-page error takeover is members-only. Officers and show-managers only badge
+    // rows; letting either blank
     // a roster that loaded fine is worse than the bug it was fixing.
     expect(page).toContain('const rosterError = neverAnswered(membersQuery);');
   });

@@ -8,7 +8,6 @@ import { useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useUserStore } from '@/store/userStore';
 import {
-  OFFICER_POSITION_ORDER,
   type MembershipType,
   type MembershipStatus,
   type OfficerPosition,
@@ -37,10 +36,7 @@ export function useClubMembersManager(clubId: string) {
   const queryClient = useQueryClient();
   const { people, loadUsers } = useUserStore();
 
-  const [selectedTab, setSelectedTab] = useState('members');
-  // URL-backed so a refresh or shared link keeps the same result set
-  // (docs/plan-list-toolkit.md). Independent of `selectedTab`, which stays
-  // local state — these two params only mean anything on the Members tab.
+  // URL-backed so a refresh or shared link keeps the same result set (docs/plan-list-toolkit.md).
   const [searchParams, setSearchParams] = useSearchParams();
   const searchQuery = searchParams.get('q') ?? '';
   const setSearchQuery = (value: string) => {
@@ -110,14 +106,6 @@ export function useClubMembersManager(clubId: string) {
   // The roster still annotates member rows, so it still needs the id set — now derived
   // from the same fetch instead of a second RPC.
   const showManagerIds = useMemo(() => new Set(showManagers.map(m => m.personId)), [showManagers]);
-
-  // Sorted officers by position order
-  const sortedOfficers = useMemo(() => {
-    const positionIndex = Object.fromEntries(OFFICER_POSITION_ORDER.map((p, i) => [p, i]));
-    return [...officers].sort(
-      (a, b) => (positionIndex[a.position] ?? 99) - (positionIndex[b.position] ?? 99)
-    );
-  }, [officers]);
 
   // Mutations
   // A rejected write used to do nothing at all: five of these six mutations
@@ -244,11 +232,7 @@ export function useClubMembersManager(clubId: string) {
 
   // MYK9-571 / MYK9-685: request state and mutations live in their own hooks.
   const membershipRequests = useClubMembershipRequests(clubId, reportMutationFailure);
-  const { clubMembersTabs, roleRequestsTabProps } = useClubShowAccessRequests(
-    clubId,
-    reportMutationFailure,
-    membershipRequests.pendingCount
-  );
+  const { roleRequestsProps } = useClubShowAccessRequests(clubId, reportMutationFailure);
 
   // Handlers
   const handleChangeType = (memberId: string, membershipType: MembershipType) => {
@@ -362,8 +346,6 @@ export function useClubMembersManager(clubId: string) {
 
   return {
     people,
-    selectedTab,
-    setSelectedTab,
     searchQuery,
     setSearchQuery,
     showAddMember,
@@ -381,7 +363,7 @@ export function useClubMembersManager(clubId: string) {
       setIsShowAccessRevokeOpen,
       pendingShowAccessRevoke,
       // Revoking the only secretary of a club with upcoming shows leaves them with nobody to run
-      // them; the confirm says so, from the row menu as well as the Show secretaries tab.
+      // them; the confirm says so, from the row menu.
       // Counted by person: one person can hold two secretary grants, and revoking removes both.
       // A show count that has not loaded stays unknown (null), never a confirmed zero.
       lastSecretary:
@@ -401,13 +383,11 @@ export function useClubMembersManager(clubId: string) {
     officers,
     showManagers,
     showManagerIds,
-    sortedOfficers,
     addMemberMutation,
     addOfficerMutation,
     toggleShowAccessMutation,
     membershipRequests,
-    clubMembersTabs,
-    roleRequestsTabProps,
+    roleRequestsProps,
     handleChangeType,
     handleChangeStatus,
     handleRemoveMember,

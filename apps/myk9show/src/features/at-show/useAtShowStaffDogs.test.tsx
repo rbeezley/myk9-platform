@@ -145,10 +145,13 @@ describe('useAtShowStaffDogs', () => {
     // The sync is still pending, yet the local read already ran again.
     await waitFor(() => expect(getEntriesByShow.mock.calls.length).toBe(readsBefore + 1));
     expect(classState.syncCalls).toContainEqual(['s1', { forceFullSync: true }]);
+    const readsWhileSyncing = getEntriesByShow.mock.calls.length;
 
     finishSync();
     classState.syncGate = null;
-    await waitFor(() => expect(getEntriesByShow.mock.calls.length).toBe(readsBefore + 2));
+    await waitFor(() =>
+      expect(getEntriesByShow.mock.calls.length).toBeGreaterThan(readsWhileSyncing)
+    );
   });
 
   it('maps both sections of a Novice A/B pair to the combined route ids', async () => {

@@ -38,7 +38,7 @@ VALUES
   ('00000000-0000-0000-0000-000000257013', 'MYK9-2577 B', 'AKC', current_date + 10, current_date + 11, '00000000-0000-0000-0000-000000257001', 'draft'),
   ('00000000-0000-0000-0000-000000257014', 'MYK9-2577 C', 'AKC', current_date + 10, current_date + 11, '00000000-0000-0000-0000-000000257002', 'draft');
 
--- 101 to 108 own the assignments (101 is the judge who signs in); 111 to 117 are the other users.
+-- 101 to 108 own the assignments (101 is the judge who signs in); 111 to 115 and 117 are the other users.
 INSERT INTO public.people (id, first_name, last_name, auth_user_id)
 VALUES
   ('00000000-0000-0000-0000-000000257101', 'MYK9-2577', 'Judge', '00000000-0000-0000-0000-000000257206'),

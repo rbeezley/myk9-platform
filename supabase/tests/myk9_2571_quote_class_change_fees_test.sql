@@ -54,10 +54,19 @@ values
   ('00000000-0000-0000-0000-000002571013', '00000000-0000-0000-0000-000002571004', 'Container Excellent A', 'upcoming', 20),
   ('00000000-0000-0000-0000-000002571014', '00000000-0000-0000-0000-000002571004', 'Container Master A', 'upcoming', 25),
   ('00000000-0000-0000-0000-000002571015', '00000000-0000-0000-0000-000002571005', 'Interior Novice A', 'upcoming', null),
-  ('00000000-0000-0000-0000-000002571016', '00000000-0000-0000-0000-000002571005', 'Interior Advanced A', 'upcoming', null),
-  -- H $8: below the $15 junior fee on both tiers ($13 day-of), so the junior
-  -- LEAST picks the class fee here and nowhere else.
-  ('00000000-0000-0000-0000-000002571017', '00000000-0000-0000-0000-000002571004', 'Buried Novice A', 'upcoming', 8);
+  ('00000000-0000-0000-0000-000002571016', '00000000-0000-0000-0000-000002571005', 'Interior Advanced A', 'upcoming', null);
+
+-- H $8: below the $15 junior fee on both tiers ($13 day-of), so the junior LEAST
+-- picks the class fee here and nowhere else. MYK9-1975 refuses such a class at
+-- setup, but its triggers are AFTER INSERT/UPDATE of a fee and leave existing rows
+-- alone, so a show already over the limit still prices through the LEAST safety
+-- net. The fixture stands in for that row by skipping the setup check for this one
+-- insert (rolled back with the file).
+alter table public.classes disable trigger trg_classes_junior_fee_limit;
+insert into public.classes (id, trial_id, name, status, entry_fee)
+values ('00000000-0000-0000-0000-000002571017', '00000000-0000-0000-0000-000002571004',
+  'Buried Novice A', 'upcoming', 8);
+alter table public.classes enable trigger trg_classes_junior_fee_limit;
 
 -- Persons 1 owner, 2 co-owner, 3 outsider, 4 club secretary.
 insert into public.people (id, first_name, last_name, auth_user_id)

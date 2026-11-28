@@ -13,19 +13,37 @@ import { PageShell } from '@/components/common/PageShell';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { MockNoteBox } from '@/features/mockShow/MockNoteBox';
 import { MockTaskCard } from '@/features/mockShow/MockTaskCard';
+import { MockStepRow } from '@/features/mockShow/MockStepRow';
 import {
+  MOCK_SHOW_BEFORE_YOU_START,
   MOCK_SHOW_CLOSING_QUESTIONS,
+  MOCK_SHOW_CLUB_REQUEST_NOTE_PROMPT,
+  MOCK_SHOW_CLUB_REQUEST_STEPS,
+  MOCK_SHOW_HOW_IT_WORKS,
+  MOCK_SHOW_KEEP_OPEN,
   MOCK_SHOW_RULES,
-  MOCK_SHOW_TASKS,
+  MOCK_SHOW_STAGES,
+  countSteps,
 } from '@/features/mockShow/mockShowSheet';
-import { findMockTestTicket } from '@/features/mockShow/mockShowTickets';
+import { EMPTY_TASK_MINUTES } from '@/features/mockShow/mockShowProgress';
+import { CLUB_REQUEST_TASK, findMockTestTicket } from '@/features/mockShow/mockShowTickets';
 import { useMockShowTestAccess } from '@/features/mockShow/useMockShowTestAccess';
-import { useMockShowProgress, useMyMockTestTickets } from '@/features/mockShow/useMockShowTest';
+import {
+  MOCK_SAVE_FAILED,
+  useMockShowProgress,
+  useMyMockTestTickets,
+} from '@/features/mockShow/useMockShowTest';
+
+const CLUB_REQUEST_SECTION = {
+  number: CLUB_REQUEST_TASK,
+  name: 'Asking for your club',
+  steps: MOCK_SHOW_CLUB_REQUEST_STEPS,
+};
 
 export default function MockShowTestPage() {
   const { user } = useAuthContext();
   const access = useMockShowTestAccess();
-  const { query: progressQuery, mutation, progressFor } = useMockShowProgress();
+  const { query: progressQuery, mutation, progress } = useMockShowProgress();
   const tickets = useMyMockTestTickets();
   const [freeNoteOpen, setFreeNoteOpen] = useState(false);
 
@@ -59,6 +77,9 @@ export default function MockShowTestPage() {
   const ticketFor = (target: Parameters<typeof findMockTestTicket>[2]) =>
     findMockTestTicket(myTickets, user.id, target);
 
+  const tickStep = (stepId: string, ticked: boolean) =>
+    mutation.mutate({ kind: 'step', stepId, ticked });
+
   return (
     <PageShell maxWidth="max-w-4xl">
       <PageHeader
@@ -78,19 +99,25 @@ export default function MockShowTestPage() {
         }
       />
 
-      <p className="text-muted-foreground">
-        Thank you for testing. Work through the tasks in order. Tick each one, write down how long
-        it took, and tell us what happened. Your notes go straight to us.
+      <p className="font-medium">{MOCK_SHOW_KEEP_OPEN}</p>
+      <p className="mt-2 text-muted-foreground">
+        Thank you for testing. Tick each step as you do it, write down how long each task took, and
+        tell us what happened. Your notes go straight to us.
       </p>
+      <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+        {MOCK_SHOW_HOW_IT_WORKS.map(line => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
 
       <Alert className="mt-4">
-        <AlertTitle>Two rules for the test</AlertTitle>
+        <AlertTitle>Three rules for the test</AlertTitle>
         <AlertDescription>
-          <ul className="list-disc space-y-1 pl-5">
+          <ol className="list-decimal space-y-1 pl-5">
             {MOCK_SHOW_RULES.map(rule => (
               <li key={rule}>{rule}</li>
             ))}
-          </ul>
+          </ol>
         </AlertDescription>
       </Alert>
 
@@ -125,10 +152,6 @@ export default function MockShowTestPage() {
         )}
       </section>
 
-      <h2 className="mt-8 text-xl font-semibold">The tasks</h2>
-      <p className="text-sm text-muted-foreground">
-        Use the entries from a show you have already run.
-      </p>
       {progressQuery.isError && (
         <Alert variant="destructive" className="mt-3">
           <AlertDescription className="space-y-3">
@@ -150,22 +173,78 @@ export default function MockShowTestPage() {
       {mutation.isError && (
         <Alert variant="destructive" className="mt-3" role="alert">
           <AlertDescription>
-            Your last tick or minutes did not save. Check your connection and try again.
+            {MOCK_SAVE_FAILED[mutation.variables?.kind === 'minutes' ? 'minutes' : 'step']}
           </AlertDescription>
         </Alert>
       )}
-      <ol className="mt-3 space-y-4">
-        {MOCK_SHOW_TASKS.map(task => (
-          <MockTaskCard
-            key={task.number}
-            task={task}
-            progress={progressFor(task.number)}
-            ticket={ticketFor({ part: 'task', number: task.number })}
+
+      <h2 className="mt-8 text-xl font-semibold">Before you start</h2>
+      <p className="text-sm text-muted-foreground">
+        {countSteps(MOCK_SHOW_BEFORE_YOU_START, progress.steps).ticked} of{' '}
+        {MOCK_SHOW_BEFORE_YOU_START.length} ready. Use the entries from a show you have already run.
+      </p>
+      <ul className="mt-2 rounded-md border border-border bg-card p-3 sm:p-4">
+        {MOCK_SHOW_BEFORE_YOU_START.map(step => (
+          <MockStepRow
+            key={step.id}
+            step={step}
+            ticked={progress.steps[step.id] === true}
+            onTick={tickStep}
             disabled={!progressQuery.isSuccess}
-            onProgress={progress => mutation.mutate({ number: task.number, progress })}
           />
         ))}
+      </ul>
+
+      <h2 className="mt-8 text-xl font-semibold">Asking for your club</h2>
+      <p className="text-sm text-muted-foreground">
+        You do this before this page exists for you, so tick it afterwards and tell us how it went.
+      </p>
+      <ol className="mt-3">
+        <MockTaskCard
+          task={CLUB_REQUEST_SECTION}
+          ticks={progress.steps}
+          minutes={EMPTY_TASK_MINUTES}
+          ticket={ticketFor({ part: 'task', number: CLUB_REQUEST_TASK })}
+          noteLabel={MOCK_SHOW_CLUB_REQUEST_NOTE_PROMPT}
+          disabled={!progressQuery.isSuccess}
+          onTick={tickStep}
+          onMinutes={() => undefined}
+        />
       </ol>
+
+      {MOCK_SHOW_STAGES.map(stage => {
+        const { ticked, total } = countSteps(
+          stage.tasks.flatMap(task => task.steps),
+          progress.steps
+        );
+        return (
+          <section key={stage.title} className="mt-8">
+            <h2 className="text-xl font-semibold">
+              {stage.title}
+              <span className="ml-2 text-base font-medium text-muted-foreground">
+                {ticked} of {total}
+              </span>
+            </h2>
+            <p className="text-sm text-muted-foreground">{stage.intro}</p>
+            <ol className="mt-3 space-y-4">
+              {stage.tasks.map(task => (
+                <MockTaskCard
+                  key={task.number}
+                  task={task}
+                  ticks={progress.steps}
+                  minutes={progress.minutes[task.number] ?? EMPTY_TASK_MINUTES}
+                  ticket={ticketFor({ part: 'task', number: task.number })}
+                  disabled={!progressQuery.isSuccess}
+                  onTick={tickStep}
+                  onMinutes={minutes =>
+                    mutation.mutate({ kind: 'minutes', number: task.number, minutes })
+                  }
+                />
+              ))}
+            </ol>
+          </section>
+        );
+      })}
 
       <h2 className="mt-8 text-xl font-semibold">Three questions at the end</h2>
       <ol className="mt-3 space-y-4">

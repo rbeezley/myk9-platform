@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { onlineManager } from '@tanstack/react-query';
 import { Route, Routes } from 'react-router-dom';
 import { screen, waitFor } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
@@ -125,10 +126,99 @@ describe('mock show test access (MYK9-2022)', () => {
 
     expect(await screen.findByRole('heading', { name: 'Mock show test' })).toBeInTheDocument();
     expect(screen.getByText(/Pay only with the test card/)).toBeInTheDocument();
-    expect(screen.getByText(/Do not type exhibitors' real email addresses/)).toBeInTheDocument();
-    expect(screen.getAllByRole('checkbox')).toHaveLength(12);
+    expect(screen.getByText(/Do not type real email addresses/)).toBeInTheDocument();
+    expect(screen.getByText(/Send nothing to the registry/)).toBeInTheDocument();
+    expect(screen.getByText(/Keep this page open in its own tab/)).toBeInTheDocument();
+    // 9 before you start, 4 asking for your club, 45 + 19 + 6 steps in the three stages.
+    expect(screen.getAllByRole('checkbox')).toHaveLength(83);
+    expect(screen.getByText(/Stage 1: Set up the show, at home/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Asking for your club' })).toBeInTheDocument();
+    expect(screen.queryByText(/AKC/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Send a note/ })).toBeInTheDocument();
     expect(screen.getByText(/Would you run a real show on this/)).toBeInTheDocument();
+  });
+
+  it('saves a tick as its own key and counts it on the task and the stage', async () => {
+    mockRpc.mockResolvedValue({ data: null, error: null });
+    const { user } = renderPage();
+    await screen.findByRole('heading', { name: 'Mock show test' });
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Step 1.1' })).toBeEnabled());
+
+    await user.click(screen.getByRole('checkbox', { name: 'Step 1.1' }));
+
+    expect(mockRpc).toHaveBeenCalledWith('merge_user_preferences', {
+      p_user_id: 'tester-1',
+      p_app: 'myk9show',
+      p_category: 'data',
+      p_patch: { mockStep1_1: true },
+    });
+    expect(screen.getByRole('checkbox', { name: 'Step 1.1' })).toBeChecked();
+    expect(screen.getByLabelText('Task 1: 1 of 8 steps ticked')).toBeInTheDocument();
+    expect(screen.getByText('1 of 45')).toBeInTheDocument();
+  });
+
+  it('saves both minutes with the task under its own key', async () => {
+    mockRpc.mockResolvedValue({ data: null, error: null });
+    const { user } = renderPage();
+    await screen.findByRole('heading', { name: 'Mock show test' });
+    await waitFor(() =>
+      expect(
+        screen.getByLabelText('Minutes it took', { selector: '#mock-minutes-2' })
+      ).toBeEnabled()
+    );
+
+    await user.type(
+      screen.getByLabelText('Minutes it took', { selector: '#mock-minutes-2' }),
+      '30'
+    );
+    await user.type(
+      screen.getByLabelText('Minutes in your Access program (roughly)', {
+        selector: '#mock-access-minutes-2',
+      }),
+      '10'
+    );
+    await user.tab();
+
+    expect(mockRpc).toHaveBeenLastCalledWith('merge_user_preferences', {
+      p_user_id: 'tester-1',
+      p_app: 'myk9show',
+      p_category: 'data',
+      p_patch: { mockTask2: { minutes: 30, accessMinutes: 10 } },
+    });
+  });
+
+  it('says so in plain words and unticks the step when the save fails offline', async () => {
+    mockRpc.mockRejectedValue(new TypeError('Failed to fetch'));
+    const { user } = renderPage();
+    await screen.findByRole('heading', { name: 'Mock show test' });
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Step 2.1' })).toBeEnabled());
+
+    await user.click(screen.getByRole('checkbox', { name: 'Step 2.1' }));
+
+    const messages = await screen.findAllByText(
+      /That tick was not saved, so it is not ticked\. You may be offline/
+    );
+    expect(messages.length).toBeGreaterThan(0);
+    await waitFor(() =>
+      expect(screen.getByRole('checkbox', { name: 'Step 2.1' })).not.toBeChecked()
+    );
+    expect(screen.getByLabelText('Task 2: 0 of 4 steps ticked')).toBeInTheDocument();
+  });
+
+  it('does not park a tick as saved while the browser is offline: it fails and unticks', async () => {
+    mockRpc.mockRejectedValue(new TypeError('Failed to fetch'));
+    const { user } = renderPage();
+    await screen.findByRole('heading', { name: 'Mock show test' });
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Step 2.2' })).toBeEnabled());
+
+    onlineManager.setOnline(false);
+    try {
+      await user.click(screen.getByRole('checkbox', { name: 'Step 2.2' }));
+      expect((await screen.findAllByText(/That tick was not saved/)).length).toBeGreaterThan(0);
+      expect(screen.getByRole('checkbox', { name: 'Step 2.2' })).not.toBeChecked();
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 
   it('sends a secretary of an ordinary club back to the account page', async () => {

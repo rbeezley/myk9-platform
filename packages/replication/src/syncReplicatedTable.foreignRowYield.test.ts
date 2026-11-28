@@ -156,6 +156,11 @@ describe('a clean foreign row yields to the server copy (MYK9-2507)', () => {
     // back at a version above the server's.
     await fullSync();
     await patchStored({ ownerAuthUserId: 'user-a', serverVersion: 12 });
+    // A foreign row is counted by the server but not covered locally, so with a
+    // consistent expected count the engine always escalates (next test). The
+    // incremental write path is reachable only when the stored count was last
+    // taken with the row absent; this pins that path's ownership change.
+    await table.updateSyncMetadata({ expectedRemoteRows: 1 }, { scopeValue: 'show-1' });
     const countsBefore = countCalls;
 
     const result = await syncReplicatedTable(table, adapter, { value: 'show-1' }, {});

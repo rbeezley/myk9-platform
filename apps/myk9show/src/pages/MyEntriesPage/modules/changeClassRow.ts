@@ -12,8 +12,7 @@
 import type { ClassAvailability } from '@/hooks/useClassAvailability';
 import { getClassEntryWindow } from '@/components/shows/RegistrationWorkflow/ClassSelectionStep.availability';
 import { EntryStatus } from '@/types/show-registration-types';
-import { getEntryWindowTimezone } from '@/utils/entryWindowDate';
-import { calendarDayOf, isEntryCloseDayPast } from './dayCheckIn';
+import { isOrderEntryClosePast } from './dayCheckIn';
 import type { MyEntry } from './my-entries-types';
 import type { ClassRowKind } from './myShowDogState';
 import type { MyShowClass } from './groupEntriesByShow';
@@ -49,18 +48,7 @@ export function classChangesClosedByShow(
   now: Date
 ): boolean {
   if (!order || order.allowClassChangesAfterClose !== false) return false;
-  const zones = order.classes
-    .filter(cls => Boolean(cls.trialTimezone))
-    .map(cls => ({
-      id: cls.trialNumber ?? null,
-      date: cls.trialDate ? calendarDayOf(cls.trialDate) : null,
-      timezone: cls.trialTimezone ?? null,
-    }));
-  return isEntryCloseDayPast(
-    order.entryCloseDate,
-    zones.length > 0 ? getEntryWindowTimezone(zones) : undefined,
-    now
-  );
+  return isOrderEntryClosePast(order, now);
 }
 
 /**

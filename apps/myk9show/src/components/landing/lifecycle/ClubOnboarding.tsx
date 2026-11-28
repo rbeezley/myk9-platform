@@ -7,7 +7,8 @@ import {
   TooManyClubRequestsError,
   requestNewClub,
 } from '@/services/database/club-access-requests.request';
-import { buildClubOnboardingNote } from './clubOnboardingNote';
+import { useExhibitorProfile } from '@/hooks/useExhibitorProfile';
+import { accountContactName, buildClubOnboardingNote } from './clubOnboardingNote';
 import { scopesHoldClubRole } from './clubRoleLoaded';
 import { logger } from '@/services/LoggingService';
 import {
@@ -88,11 +89,13 @@ export function ClubOnboarding() {
   const clubNumberError = shown[firstClubNumberId];
 
   // Contact name and email come from her account, never from typed fields.
-  const meta = user?.user_metadata;
-  const firstName = (meta?.firstName as string) ?? (meta?.first_name as string) ?? '';
-  const lastName = (meta?.lastName as string) ?? (meta?.last_name as string) ?? '';
+  const { profile } = useExhibitorProfile();
   const contactEmail = user?.email ?? '';
-  const contactName = [firstName, lastName].filter(Boolean).join(' ') || contactEmail;
+  const contactName = accountContactName({
+    profilePerson: profile?.person,
+    metadata: user?.user_metadata,
+    email: contactEmail,
+  });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

@@ -23,6 +23,15 @@ const signedInUser = {
   user_metadata: { firstName: 'Pat', lastName: 'Morgan' },
 };
 
+const mockProfile = vi.hoisted(() => ({
+  person: undefined as undefined | { first_name: string; last_name: string },
+}));
+vi.mock('@/hooks/useExhibitorProfile', () => ({
+  useExhibitorProfile: () => ({
+    profile: mockProfile.person ? { person: mockProfile.person } : null,
+  }),
+}));
+
 vi.mock('@/hooks/useAuthContext', () => ({
   useAuthContext: () => auth,
 }));
@@ -76,6 +85,7 @@ describe('ClubOnboarding', () => {
     auth.userWithRoles = undefined;
     auth.user = signedInUser;
     auth.loading = false;
+    mockProfile.person = undefined;
   });
 
   it('creates the club and points her at it, waiting for approval', async () => {
@@ -250,6 +260,19 @@ describe('ClubOnboarding', () => {
       'href',
       '/request-access'
     );
+  });
+
+  it("uses the account profile's name for a Google or Apple account with no sign-up name", async () => {
+    mockSubmit.mockResolvedValue(created);
+    Object.assign(auth, { user: { id: 'user-2', email: 'g@example.com', user_metadata: {} } });
+    mockProfile.person = { first_name: 'Gale', last_name: 'Ortiz' };
+    render(<ClubOnboarding />, { initialRoute: '/' });
+    fireEvent.change(screen.getByLabelText(/club name/i), { target: { value: 'Tri-State' } });
+    fireEvent.change(screen.getByLabelText('AKC club number'), { target: { value: '1' } });
+    submitForm();
+
+    await waitFor(() => expect(mockSubmit).toHaveBeenCalledTimes(1));
+    expect(mockSubmit.mock.calls[0]![0].note).toContain('Contact: Gale Ortiz <g@example.com>');
   });
 
   describe('signed out (MYK9-2547)', () => {

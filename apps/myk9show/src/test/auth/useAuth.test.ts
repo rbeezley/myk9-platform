@@ -881,6 +881,19 @@ describe('useAuth', () => {
       expect(readPersistedRingsideClaim('show-oct10')).toBeNull();
     });
 
+    it('removes club-form drafts the previous release left in storage on an auth event', async () => {
+      localStorage.setItem('myk9:club-onboarding-draft:abc', '{"contactEmail":"pat@example.com"}');
+      localStorage.setItem('myk9:club-onboarding-draft', '{}');
+      renderHook(() => useAuth());
+
+      await act(async () => {
+        authChangeCallback('SIGNED_OUT', null);
+      });
+
+      expect(localStorage.getItem('myk9:club-onboarding-draft:abc')).toBeNull();
+      expect(localStorage.getItem('myk9:club-onboarding-draft')).toBeNull();
+    });
+
     it('the real Account-menu sign-out path (useAuth().signOut) reaches the same clear', async () => {
       persistRingsideClaim({ showId: 'show-oct10', role: 'judge' });
       const { result } = renderHook(() => useAuth());

@@ -1,4 +1,5 @@
 import { clearAllRbacWarmTokens } from '@/context/rbacWarmToken';
+import { clearLegacyClubOnboardingDrafts } from '@/components/landing/lifecycle/legacyClubDraftCleanup';
 import { useEffect, useState, useCallback } from 'react';
 import { AuthTimeoutError } from '@/lib/authErrorCopy';
 import { changePassword } from '@/features/step-up/passwordChange';
@@ -154,6 +155,8 @@ export function useAuth() {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
       authEventReceived = true;
+      // MYK9-2547: drafts the previous release left behind hold contact details.
+      clearLegacyClubOnboardingDrafts();
       // Only SIGNED_OUT is a verdict; a null INITIAL_SESSION is an unresolved refresh (MYK9-1992).
       const nextUser = resolveSessionUser(_event, session);
       setUser(nextUser);

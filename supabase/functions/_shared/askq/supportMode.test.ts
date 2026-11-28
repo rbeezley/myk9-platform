@@ -19,12 +19,35 @@ const tools: ToolDefinition[] = [
 ];
 
 describe('AskQ support mode', () => {
-  it('flags payment and refund questions before model routing', () => {
+  // MYK9-2505 (owner, 2026-11-28, option 1): no money question is pre-checked by wording. Every
+  // one reaches the guides model, which quotes the guides or hands off; a dispute and a policy
+  // question both go there.
+  it.each([
+    'Does Stripe need my full Social Security number?',
+    'When do we get paid, and does myK9Show take a cut?',
+    'A dog was pulled. How do I refund the exhibitor?',
+    'Is the service fee refunded on a $45 entry?',
+    'What if I need a refund?',
+    "What does 'Card Declined' mean?",
+    'Where is my refund for Heartland?',
+    'Why was I charged twice?',
+    'Please refund my entry for Heartland',
+    'I was charged twice. Could you help?',
+    'When will I get my money back?',
+  ])('sends the money question to the guides model: %s', question => {
+    expect(getSupportEscalationForQuestion(question)).toBeNull();
+  });
+
+  it('keeps the money keyword check that support triage uses', () => {
     expect(isPaymentOrRefundQuestion('Can you refund my Stripe payment?')).toBe(true);
-    expect(getSupportEscalationForQuestion('My card was charged twice')).toMatchObject({
-      escalate: true,
-      reason: 'payment_or_refund',
-    });
+    expect(isPaymentOrRefundQuestion('Where are my payouts?')).toBe(true);
+    expect(isPaymentOrRefundQuestion('How do I time a two-area search?')).toBe(false);
+  });
+
+  it("tells the guides model to hand off a question about one person's own money", () => {
+    const prompt = buildSupportModePrompt('base prompt', ASKQ_GUIDES);
+    expect(prompt).toContain("one person's own charge, payout or refund");
+    expect(prompt).toContain('hand off; never answer it');
   });
 
   it('disables live data tools in support mode because guides are bundled in the prompt', () => {
@@ -77,9 +100,10 @@ describe('AskQ support mode', () => {
     }
   });
 
-  it('checks payment before the destructive guard', () => {
+  it('still escalates a destructive money question by its destructive wording', () => {
     expect(getSupportEscalationForQuestion('Delete my card and refund me')).toMatchObject({
-      reason: 'payment_or_refund',
+      escalate: true,
+      reason: 'low_confidence',
     });
   });
 

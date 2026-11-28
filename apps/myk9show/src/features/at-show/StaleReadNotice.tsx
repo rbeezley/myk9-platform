@@ -23,7 +23,7 @@ export function StaleReadNotice({ onRetry }: { onRetry: () => void }) {
  * `onRetry` runs the forced full sync; a page that already shows a Try again (the stale-read
  * notice) leaves it out, so there is one retry on screen, not two (MYK9-2507).
  */
-export function PartialReplicaNotice({ onRetry }: { onRetry?: () => void }) {
+export function PartialReplicaNotice({ onRetry }: { onRetry?: (() => void) | undefined }) {
   return (
     <div
       className="mb-3 flex items-center justify-between gap-3 rounded-md border px-3 py-2"

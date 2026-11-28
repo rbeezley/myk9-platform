@@ -8,6 +8,10 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const webhookSource = readFileSync(resolve(__dirname, 'index.ts'), 'utf8');
+const processingFeeSource = readFileSync(
+  resolve(__dirname, '../_shared/processingFee.ts'),
+  'utf8'
+);
 const migrationSource = readFileSync(
   resolve(
     __dirname,
@@ -19,7 +23,8 @@ const migrationSource = readFileSync(
 describe('stripe-webhook snapshot wiring (source-pinned)', () => {
   it('imports the pure snapshot helpers', () => {
     expect(webhookSource).toContain('buildOrderSnapshotFields');
-    expect(webhookSource).toContain('extractProcessingFeeCents');
+    // MYK9-2541: the fee read is shared with the nightly backfill job.
+    expect(webhookSource).toContain('lookupProcessingFee');
     // The payment-link snapshot is built from the ACCEPTED entries, never
     // back-derived from the gross session total (review finding 2): deriving it
     // from the total made `amount == subtotal + fee` true by construction, so a
@@ -30,7 +35,8 @@ describe('stripe-webhook snapshot wiring (source-pinned)', () => {
   });
 
   it('fetches the charge balance transaction to capture the processing fee', () => {
-    expect(webhookSource).toContain("expand: ['latest_charge.balance_transaction']");
+    expect(processingFeeSource).toContain("['latest_charge.balance_transaction']");
+    expect(processingFeeSource).toContain('extractProcessingFeeCents');
   });
 
   it('spreads snapshot fields into EVERY stripe_orders insert', () => {
@@ -323,13 +329,17 @@ describe('stripe-webhook snapshot wiring (source-pinned)', () => {
     expect(webhookSource).toContain('net income cannot be finalized');
   });
 
-  it('does NOT claim the pending processing fee self-heals (nothing retries it)', () => {
+  it('says the nightly job retries the pending fee, and no longer asks for a manual backfill', () => {
     const start = webhookSource.indexOf('async function warnMissingProcessingFee');
     const end = webhookSource.indexOf('\nasync function', start + 1);
     const body = webhookSource.slice(start, end);
-    expect(body).not.toMatch(/self-heals/);
-    expect(body).toContain('MANUAL BACKFILL REQUIRED');
-    expect(body).toContain('does NOT resolve on its own');
+    expect(body).toContain(
+      "'Stripe processing fee not recorded yet: the nightly job retries it for 30 days.'"
+    );
+    expect(body).not.toContain('MANUAL BACKFILL REQUIRED');
+    expect(body).not.toContain('does NOT resolve on its own');
+    // cron-stripe-fee-backfill resolves the alert by this key.
+    expect(body).toContain('dedupeKey: `processing-fee-pending-${paymentIntentId ?? context}`');
   });
 });
 

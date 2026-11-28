@@ -3,10 +3,11 @@ export const TEST_CLUB_NOT_SENT_MESSAGE =
 
 /** True when a failed send-results call was the server's practice-club refusal. */
 export async function isTestClubRefusal(error: unknown): Promise<boolean> {
-  const context = (error as { context?: { json?: () => Promise<unknown> } } | null)?.context;
-  if (!context?.json) return false;
+  const context = (error as { context?: { clone?: () => { json: () => Promise<unknown> } } } | null)
+    ?.context;
+  if (typeof context?.clone !== 'function') return false;
   try {
-    const body = (await context.json()) as { code?: string } | null;
+    const body = (await context.clone().json()) as { code?: string } | null;
     return body?.code === 'test_club_not_sent';
   } catch {
     return false;

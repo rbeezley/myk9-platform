@@ -456,7 +456,9 @@ describe('ResultsSubmissionPage', () => {
       mockInvoke.mockResolvedValue({
         data: null,
         error: {
-          context: { json: async () => ({ error: 'refused', code: 'test_club_not_sent' }) },
+          context: {
+            clone: () => ({ json: async () => ({ error: 'refused', code: 'test_club_not_sent' }) }),
+          },
         },
       });
 

@@ -11,6 +11,9 @@ export function useShowClubIsTest(showId: string | undefined) {
   const query = useQuery({
     queryKey: ['results-submission', 'club-is-test', showId],
     enabled: !!showId,
+    // One retry: a failed lookup falls back to showing Send (the server refuses),
+    // so a long backoff would only hold the button row back.
+    retry: 1,
     queryFn: async (): Promise<boolean> => {
       const { data, error } = await supabase
         .from('shows')

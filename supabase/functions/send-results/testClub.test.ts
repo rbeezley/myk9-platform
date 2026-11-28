@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
 import { HttpError } from '../_shared/http/responses';
@@ -8,6 +10,24 @@ function makeClient(error: unknown = null) {
   const client: TestClubLogClient = { from: vi.fn(() => ({ insert })) };
   return { client, insert };
 }
+
+describe('send-results handler order', () => {
+  // The handler runs under Deno and has no harness here, so this pins the one
+  // line that keeps a test club away from Resend: it must stay after
+  // authorization and before the address lookup and the send.
+  it('refuses a test club after authorization and before any address lookup or Resend call', () => {
+    const source = readFileSync(join(__dirname, 'index.ts'), 'utf8');
+    const authz = source.indexOf('await assertSendResultsAuthorization(');
+    const refusal = source.indexOf('await refuseTestClubSend(');
+    const lookup = source.indexOf('SUBMISSION_EMAILS[');
+    const send = source.indexOf('sendResendEmailWithRetry(');
+
+    expect(authz).toBeGreaterThan(-1);
+    expect(refusal).toBeGreaterThan(authz);
+    expect(lookup).toBeGreaterThan(refusal);
+    expect(send).toBeGreaterThan(lookup);
+  });
+});
 
 describe('refuseTestClubSend', () => {
   it('refuses a test club with a 409, logs one failed row naming the reason, and sends nothing', async () => {

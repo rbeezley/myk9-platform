@@ -43,6 +43,8 @@ describe('AskQ support mode', () => {
     'How do I avoid paying twice?',
     'What happens if a payment is declined?',
     'What if I have not received my payout?',
+    'Will the club refund me if I withdraw?',
+    'Where are my payouts?',
   ])('sends the money question to the guide path: %s', question => {
     expect(isPaymentOrRefundQuestion(question)).toBe(true);
     expect(getSupportEscalationForQuestion(question)).toBeNull();
@@ -50,6 +52,7 @@ describe('AskQ support mode', () => {
 
   it('does not treat an entry status word as a money dispute', () => {
     expect(getSupportEscalationForQuestion('What does Declined mean on my entry?')).toBeNull();
+    expect(getSupportEscalationForQuestion('Why was my entry declined?')).toBeNull();
   });
 
   it.each([
@@ -63,6 +66,9 @@ describe('AskQ support mode', () => {
     'Why was my credit card declined?',
     'I have not received my payout yet',
     "I haven't received my refund",
+    "I'd like a refund",
+    'I\u2019ve been double charged',
+    'Stripe refund me now, I was charged twice',
   ])('sends the unmistakable dispute straight to a person: %s', question => {
     expect(getSupportEscalationForQuestion(question)).toMatchObject({
       escalate: true,

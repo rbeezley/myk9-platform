@@ -1,4 +1,4 @@
-export const SUPPORT_PAYMENT_REFUND_PATTERN_SOURCE = String.raw`\b(payment|payments|paid|paying|charge|charged|charges|refund|refunded|refunds|stripe|checkout|credit card|debit card|card declined|invoice|billing|payout|withdrawal|transaction|receipt)\b`;
+export const SUPPORT_PAYMENT_REFUND_PATTERN_SOURCE = String.raw`\b(payment|payments|paid|paying|charge|charged|charges|refund|refunded|refunds|stripe|checkout|credit card|debit card|card declined|invoice|invoices|billing|payout|payouts|withdrawal|withdrawals|transaction|transactions|receipt|receipts)\b`;
 
 const PAYMENT_REFUND_PATTERN = new RegExp(SUPPORT_PAYMENT_REFUND_PATTERN_SOURCE, 'i');
 
@@ -16,18 +16,17 @@ export function isPaymentOrRefundQuestion(message: string): boolean {
 const REFUND_REQUESTS: RegExp[] = [
   /\bplease\s+refund\b/i,
   /\b(?:can|could|would|will)\s+you\s+(?:please\s+)?refund\b/i,
-  /\brefund\s+me\b/i,
-  /\bi\s+(?:want|need|would\s+like|'d\s+like)\s+(?:a|my)\s+refund\b/i,
+  /\bi(?:\s+want|\s+need|\s+would\s+like|['\u2019]d\s+like)\s+(?:a|my)\s+refund\b/i,
 ];
 
 // A report that it already happened to her: "Stripe charged me twice", "my card was declined".
 const DISPUTE_REPORTS: RegExp[] = [
+  /\brefund\s+me\b/i,
   /\b(?:charged|billed)\s+(?:me\s+|us\s+)?(?:twice|double|two\s+times)\b/i,
   /\bcharge[ds]?\s+(?:me|us)\s+(?:twice|double|two\s+times)\b/i,
   /\b(?:i|we)\s+paid\s+(?:twice|double|two\s+times)\b/i,
-  /\b(?:i|we)\s+(?:was|were|got|have\s+been|'ve\s+been)\s+(?:double[-\s]?)(?:charged|billed)\b/i,
-  /\b(?:card|payment)\s+(?:was|got|has\s+been|keeps\s+getting)\s+declined\b/i,
-  /\bwhy\s+(?:was|is|did|does)\s+(?:my|our)\b[^?]*\bdeclined\b/i,
+  /\b(?:i|we)(?:\s+was|\s+were|\s+got|\s+have\s+been|['\u2019]ve\s+been)\s+(?:double[-\s]?)(?:charged|billed)\b/i,
+  /\b(?:card|payment)\s+(?:was\s+|got\s+|has\s+been\s+|keeps\s+getting\s+)?declined\b/i,
   /\b(?:i|we)\s+(?:still\s+)?(?:have\s+not|haven't|never|did\s+not|didn't)\s+(?:yet\s+)?(?:received|got|gotten)\s+(?:my|our|the|a)\s+(?:refund|payout|payment|money|deposit)s?\b/i,
 ];
 

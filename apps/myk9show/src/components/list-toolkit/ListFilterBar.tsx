@@ -184,16 +184,20 @@ export function ListFilterBar({
           disabled={disabled}
           className={compact ? 'min-w-0 flex-1' : 'w-full sm:w-72 lg:w-80'}
         />
-        <ListFilterMenu fields={optionFields} triggerRef={filterButtonRef} sheetOnPhone />
-        {fields.map(field =>
-          field.kind === 'dateRange' ? <DateRangeControl key={field.key} field={field} /> : null
-        )}
-        <ListAppliedFilters
-          fields={optionFields}
-          {...(onClearAll ? { onClearAll } : {})}
-          alsoNarrowed={searchValue.trim() !== ''}
-          focusTargetRef={filterButtonRef}
-        />
+        {/* A disabled fieldset disables every native control inside it: the menu, the date
+            ranges, the remove buttons and Clear all, so a paused list keeps its values. */}
+        <fieldset disabled={disabled} className="contents">
+          <ListFilterMenu fields={optionFields} triggerRef={filterButtonRef} sheetOnPhone />
+          {fields.map(field =>
+            field.kind === 'dateRange' ? <DateRangeControl key={field.key} field={field} /> : null
+          )}
+          <ListAppliedFilters
+            fields={optionFields}
+            {...(onClearAll ? { onClearAll } : {})}
+            alsoNarrowed={searchValue.trim() !== ''}
+            focusTargetRef={filterButtonRef}
+          />
+        </fieldset>
       </div>
     );
   }
@@ -208,22 +212,24 @@ export function ListFilterBar({
         disabled={disabled}
         className={compact ? 'min-w-0 flex-1' : 'w-full sm:w-72 lg:w-80'}
       />
-      {fields.map(field =>
-        field.kind === 'options' ? (
-          <OptionsControl key={field.key} field={field} compact={compact} disabled={disabled} />
-        ) : (
-          <DateRangeControl key={field.key} field={field} />
-        )
-      )}
-      {onClearAll && anythingActive && (
-        <button
-          type="button"
-          onClick={onClearAll}
-          className="h-11 rounded-lg px-3 text-sm text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          Clear all
-        </button>
-      )}
+      <fieldset disabled={disabled} className="contents">
+        {fields.map(field =>
+          field.kind === 'options' ? (
+            <OptionsControl key={field.key} field={field} compact={compact} disabled={disabled} />
+          ) : (
+            <DateRangeControl key={field.key} field={field} />
+          )
+        )}
+        {onClearAll && anythingActive && (
+          <button
+            type="button"
+            onClick={onClearAll}
+            className="h-11 rounded-lg px-3 text-sm text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            Clear all
+          </button>
+        )}
+      </fieldset>
     </div>
   );
 }

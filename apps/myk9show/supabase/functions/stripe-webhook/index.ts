@@ -319,7 +319,12 @@ async function handleEvent(event: Stripe.Event) {
       break;
 
     case 'account.updated':
-      await handleAccountUpdated(event.data.object as Stripe.Account, event.id, event.livemode);
+      await handleAccountUpdated(
+        event.data.object as Stripe.Account,
+        event.id,
+        event.livemode,
+        new Date(event.created * 1000)
+      );
       break;
 
     case 'account.application.deauthorized':
@@ -905,7 +910,12 @@ async function alertIfShowRefundEntriesUnstamped(charge: Stripe.Charge, showId: 
 /**
  * Mirror a connected account's onboarding/payout flags onto club_stripe_accounts.
  */
-async function handleAccountUpdated(account: Stripe.Account, eventId: string, livemode: boolean) {
+async function handleAccountUpdated(
+  account: Stripe.Account,
+  eventId: string,
+  livemode: boolean,
+  eventCreatedAt: Date
+) {
   // The event's own livemode, never a default (MYK9-2187).
   const patch = accountToRowPatch(account, livemode);
   // MYK9-1986/2191: claims the true -> false transition before the patch below: one club email, one operator alert.
@@ -915,13 +925,13 @@ async function handleAccountUpdated(account: Stripe.Account, eventId: string, li
       account.id,
       createResendSender(resendApiKey, FROM_EMAIL),
       Deno.env.get('SITE_URL'),
-      { alert: alertAdmin, eventId, livemode }
+      { alert: alertAdmin, eventId, eventCreatedAt, livemode }
     ),
     patch
   );
   // MYK9-2540: payouts on resolves the open payouts-off alerts of this account's clubs.
   await resolvePayoutsReturned(
-    createPayoutsReturnedDeps(supabase, account.id, resolveOperatorAlerts),
+    createPayoutsReturnedDeps(supabase, account.id, eventCreatedAt, resolveOperatorAlerts),
     patch
   );
   const { data, error } = await supabase

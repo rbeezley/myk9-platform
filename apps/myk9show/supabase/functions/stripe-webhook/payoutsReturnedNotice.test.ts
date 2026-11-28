@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { resolveOperatorAlertsWith, type AlertMatch } from '../_shared/alertResolve';
+import {
+  resolveOperatorAlertsWith,
+  type AlertMatch,
+  type OpenAlertRow,
+} from '../_shared/alertResolve';
 import { notifyPayoutsTurnedOff, type PayoutsDisabledDeps } from './payoutsDisabledNotice';
 import {
   createPayoutsReturnedDeps,
@@ -10,6 +14,8 @@ import {
 } from './payoutsReturnedNotice';
 
 const NOW = new Date('2026-11-23T20:56:00.000Z');
+/** When the payouts-off event in these tests happened: an hour before the on event. */
+const OFF_AT = new Date('2026-11-23T19:56:00.000Z');
 const CLUB_A = '11111111-1111-4111-8111-111111111111';
 const CLUB_B = '22222222-2222-4222-8222-222222222222';
 
@@ -39,7 +45,12 @@ function world() {
     return [clubId];
   }
 
-  const resolveAlerts = (source: string, match: AlertMatch, note: string) =>
+  const resolveAlerts = (
+    source: string,
+    match: AlertMatch,
+    note: string,
+    only?: (row: OpenAlertRow) => boolean
+  ) =>
     resolveOperatorAlertsWith(
       {
         findOpen: async (src, m) =>
@@ -59,10 +70,10 @@ function world() {
           return true;
         },
       },
-      { source, match, note, now: NOW }
+      { source, match, note, now: NOW, ...(only ? { only } : {}) }
     );
 
-  function offDeps(clubId: string, eventId: string): PayoutsDisabledDeps {
+  function offDeps(clubId: string, eventId: string, eventCreatedAt = OFF_AT): PayoutsDisabledDeps {
     return {
       claimPayoutsTurnedOff: async () => flip(clubId, false),
       loadClub: async () => ({ name: `Club ${clubId.slice(0, 1)}`, email: null }),
@@ -73,6 +84,7 @@ function world() {
       stripeAccountId: `acct_${clubId.slice(0, 1)}`,
       operator: {
         eventId,
+        eventCreatedAt,
         livemode: false,
         alert: async (_subject, _html, opts) => {
           alerts.push({
@@ -87,7 +99,10 @@ function world() {
     };
   }
 
-  function onDeps(clubId: string): PayoutsReturnedDeps {
+  function onDeps(
+    clubId: string,
+    { account = `acct_${clubId.slice(0, 1)}`, at = NOW }: { account?: string; at?: Date } = {}
+  ): PayoutsReturnedDeps {
     return {
       // The general account.updated patch sets the row true either way.
       clubIdsForAccount: async () => {
@@ -95,7 +110,8 @@ function world() {
         return [clubId];
       },
       resolveAlerts,
-      now: () => NOW,
+      stripeAccountId: account,
+      eventCreatedAt: at,
     };
   }
 
@@ -190,12 +206,33 @@ describe('resolvePayoutsReturned', () => {
     );
   });
 
+  it("another account of the same club (test vs live) leaves this account's alert open", async () => {
+    const w = world();
+    await notifyPayoutsTurnedOff(w.offDeps(CLUB_A, 'evt_off'), { payouts_enabled: false });
+    await expect(
+      resolvePayoutsReturned(w.onDeps(CLUB_A, { account: 'acct_other' }), {
+        payouts_enabled: true,
+      })
+    ).resolves.toBe(0);
+    expect(w.alerts[0].resolved_at).toBeNull();
+  });
+
+  it('an older payouts-on event delivered late does not close a newer outage', async () => {
+    const w = world();
+    await notifyPayoutsTurnedOff(w.offDeps(CLUB_A, 'evt_off'), { payouts_enabled: false });
+    const earlier = new Date(OFF_AT.getTime() - 60_000);
+    await expect(
+      resolvePayoutsReturned(w.onDeps(CLUB_A, { at: earlier }), { payouts_enabled: true })
+    ).resolves.toBe(0);
+    expect(w.alerts[0].resolved_at).toBeNull();
+  });
+
   it('payouts still off: claims nothing', async () => {
     const clubIdsForAccount = vi.fn(async () => [CLUB_A]);
     const resolveAlerts = vi.fn(async () => 1);
     await expect(
       resolvePayoutsReturned(
-        { clubIdsForAccount, resolveAlerts, now: () => NOW },
+        { clubIdsForAccount, resolveAlerts, stripeAccountId: 'acct_1', eventCreatedAt: NOW },
         { payouts_enabled: false }
       )
     ).resolves.toBe(0);
@@ -212,7 +249,8 @@ describe('resolvePayoutsReturned', () => {
             throw new Error('db down');
           },
           resolveAlerts: async () => 1,
-          now: () => NOW,
+          stripeAccountId: 'acct_1',
+          eventCreatedAt: NOW,
         },
         { payouts_enabled: true }
       )
@@ -224,7 +262,8 @@ describe('resolvePayoutsReturned', () => {
           resolveAlerts: async () => {
             throw new Error('db down');
           },
-          now: () => NOW,
+          stripeAccountId: 'acct_1',
+          eventCreatedAt: NOW,
         },
         { payouts_enabled: true }
       )
@@ -254,7 +293,7 @@ describe('createPayoutsReturnedDeps', () => {
       },
     };
     const client = { from: vi.fn(() => builder) } as unknown as SupabaseClient;
-    const deps = createPayoutsReturnedDeps(client, 'acct_1', async () => 0);
+    const deps = createPayoutsReturnedDeps(client, 'acct_1', NOW, async () => 0);
 
     await expect(deps.clubIdsForAccount()).resolves.toEqual([CLUB_A]);
     expect(client.from).toHaveBeenCalledWith('club_stripe_accounts');
@@ -271,7 +310,7 @@ describe('createPayoutsReturnedDeps', () => {
     };
     const client = { from: () => builder } as unknown as SupabaseClient;
     await expect(
-      createPayoutsReturnedDeps(client, 'acct_1', async () => 0).clubIdsForAccount()
+      createPayoutsReturnedDeps(client, 'acct_1', NOW, async () => 0).clubIdsForAccount()
     ).rejects.toThrow('boom');
   });
 });

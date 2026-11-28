@@ -51,7 +51,12 @@ const SHOWS: FakeShow[] = [
 ];
 
 function operator(alert: OperatorAlert = vi.fn<OperatorAlert>(async () => {})) {
-  return { alert, eventId: 'evt_1', livemode: true };
+  return {
+    alert,
+    eventId: 'evt_1',
+    eventCreatedAt: new Date('2026-11-23T19:56:00.000Z'),
+    livemode: true,
+  };
 }
 
 /**
@@ -299,6 +304,7 @@ describe('operator alert when Stripe turns payouts off', () => {
         detail: {
           html: expect.stringContaining('<code>acct_test_1</code>'),
           stripe_account_id: 'acct_test_1',
+          stripe_event_created_at: '2026-11-23T19:56:00.000Z',
           lifecycle: 'live',
           live_subject: { kind: 'club_payments', club_id: 'club-1' },
         },

@@ -50,9 +50,17 @@ export interface AlertResolveStore {
  */
 export async function resolveOperatorAlertsWith(
   store: AlertResolveStore,
-  input: { source: string; match: AlertMatch; note: string; now: Date }
+  input: {
+    source: string;
+    match: AlertMatch;
+    note: string;
+    now: Date;
+    /** Resolve only the matched rows this accepts; all of them when absent. */
+    only?: (row: OpenAlertRow) => boolean;
+  }
 ): Promise<number> {
-  const rows = await store.findOpen(input.source, input.match);
+  const found = await store.findOpen(input.source, input.match);
+  const rows = input.only ? found.filter(input.only) : found;
   const resolvedAt = input.now.toISOString();
   let resolved = 0;
   for (const row of rows) {

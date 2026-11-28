@@ -96,7 +96,8 @@ async function insertOperatorAlert(
 export async function resolveOperatorAlerts(
   source: string,
   match: AlertMatch,
-  note: string
+  note: string,
+  only?: (row: OpenAlertRow) => boolean
 ): Promise<number> {
   if (!supabase) {
     console.error(`operator_alerts client unavailable; not resolving ${source} alerts`);
@@ -131,7 +132,7 @@ export async function resolveOperatorAlerts(
           return (data ?? []).length > 0;
         },
       },
-      { source, match, note, now: new Date() }
+      { source, match, note, now: new Date(), ...(only ? { only } : {}) }
     );
   } catch (err) {
     console.error(`Resolving ${source} alerts failed:`, err);

@@ -66,6 +66,8 @@ export interface PayoutsOffOperatorContext {
   alert: OperatorAlert;
   /** The Stripe event that claimed the transition: unique per off-episode. */
   eventId: string;
+  /** When Stripe created that event: a later payouts-on event closes this alert, an older one does not. */
+  eventCreatedAt: Date;
   livemode: boolean;
 }
 
@@ -172,6 +174,7 @@ async function raiseOperatorAlert(
     detail: {
       html,
       stripe_account_id: deps.stripeAccountId,
+      stripe_event_created_at: deps.operator.eventCreatedAt.toISOString(),
       ...liveAlertDetail({ kind: 'club_payments', club_id: clubId }),
     },
   });

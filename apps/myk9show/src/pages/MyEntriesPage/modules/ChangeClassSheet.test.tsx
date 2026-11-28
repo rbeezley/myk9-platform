@@ -227,6 +227,39 @@ describe('ChangeClassSheet', () => {
     expect(mocks.requestClassChange).not.toHaveBeenCalled();
   });
 
+  describe('the fee difference (MYK9-2571)', () => {
+    beforeEach(() => {
+      mocks.classes = [
+        availability({ classId: 'class-novice-a', className: 'Container Novice A', baseFee: 30 }),
+        availability({ classId: 'class-adv', className: 'Container Advanced', baseFee: 35 }),
+        availability({ classId: 'class-ext', className: 'Exterior Novice A', baseFee: 25 }),
+        availability({ classId: 'class-buried', className: 'Buried Novice A', baseFee: 30 }),
+        availability({ classId: 'class-unset', className: 'Handler Discrimination' }),
+      ];
+    });
+
+    it.each([
+      ['a dearer class', /Container Advanced/, 'You owe the club $5.00'],
+      ['a cheaper class', /Exterior Novice A/, 'The club owes you $5.00'],
+    ])('names the difference for %s', async (_label, option, sentence) => {
+      const user = userEvent.setup();
+      renderSheet();
+      await user.click(screen.getByRole('radio', { name: option }));
+      expect(screen.getByTestId('class-change-fee-difference')).toHaveTextContent(sentence);
+    });
+
+    it.each([
+      ['the same fee', /Buried Novice A/],
+      ['an unknown fee', /Handler Discrimination/],
+    ])('says nothing for %s', async (_label, option) => {
+      const user = userEvent.setup();
+      renderSheet();
+      await user.click(screen.getByRole('radio', { name: option }));
+      expect(screen.queryByTestId('class-change-fee-difference')).not.toBeInTheDocument();
+      expect(screen.queryByText(/\$0/)).not.toBeInTheDocument();
+    });
+  });
+
   describe('the late warning (MYK9-2122)', () => {
     beforeEach(() => {
       vi.useFakeTimers({ toFake: ['Date'] });

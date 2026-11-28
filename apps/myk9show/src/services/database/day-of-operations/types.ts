@@ -82,4 +82,6 @@ export interface ClassWithCapacity {
   element: string | null;
   level: string | null;
   section: string | null;
+  /** `classes.entry_fee`: the class's own fee, when it has one (MYK9-1931). */
+  entry_fee?: number | null | undefined;
 }

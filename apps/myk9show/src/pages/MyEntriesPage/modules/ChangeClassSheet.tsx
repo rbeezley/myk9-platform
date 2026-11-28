@@ -6,7 +6,9 @@
  * secretary accepts. Online only: the request is awaited and never queued, and
  * offline the sheet says so rather than pretending to send.
  *
- * No fee line: a show has one entry fee and class fees are MYK9-1931.
+ * The fee difference for the chosen class reads "You owe the club $X" or "The
+ * club owes you $X" (MYK9-2571). Display only: the club settles it, the app
+ * never charges or refunds it.
  *
  * @module MyEntriesPage/modules/ChangeClassSheet
  */
@@ -43,6 +45,10 @@ import {
   isLateClassChange,
   minutesBeforeStart,
 } from '@/features/show-map/classChangeLateness';
+import {
+  classChangeFeeDifference,
+  exhibitorFeeDifferenceText,
+} from '@/features/show-map/classChangeFeeDifference';
 import { listChangeClassOptions } from './changeClassRow';
 
 export interface ChangeClassSheetProps {
@@ -103,6 +109,13 @@ export const ChangeClassSheet: React.FC<ChangeClassSheetProps> = ({
         })
       )
     );
+
+  const currentClass = availability.classes.find(cls => cls.classId === currentClassId);
+  const feeNote = chosenClass
+    ? exhibitorFeeDifferenceText(
+        classChangeFeeDifference(currentClass?.baseFee, chosenClass.baseFee)
+      )
+    : null;
 
   const send = async () => {
     if (!targetClassId || !reason) return;
@@ -178,6 +191,12 @@ export const ChangeClassSheet: React.FC<ChangeClassSheetProps> = ({
               ))}
             </RadioGroup>
           </fieldset>
+
+          {feeNote && (
+            <p className="text-sm" data-testid="class-change-fee-difference">
+              {feeNote}
+            </p>
+          )}
 
           {isLate && (
             <Alert role="status">

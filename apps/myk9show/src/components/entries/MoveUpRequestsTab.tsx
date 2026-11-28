@@ -15,12 +15,7 @@ import { ListFilterBar, ListResultLine } from '@/components/list-toolkit';
 import { toast } from 'sonner';
 import { ArrowUpCircle, AlertCircle, RefreshCw } from 'lucide-react';
 import { TableSkeleton } from '@/components/common/SkeletonLoaders';
-import {
-  getPendingMoveUpRequests,
-  getClassesWithCapacity,
-  type ClassWithCapacity,
-} from '@/services/database/day-of-operations';
-import { getTrialsByShow } from '@/services/database/trials';
+import type { ClassWithCapacity } from '@/services/database/day-of-operations';
 import {
   acceptClassChangeRequestReplicated,
   approveMoveUpRequestReplicated,
@@ -29,9 +24,7 @@ import {
 import {
   classChangeReasonLabel,
   getClassChangeRequestDetails,
-  getRequestedClassesByIds,
   type ClassChangeRequestDetails,
-  type RequestedClassFacts,
 } from '@/services/database/entries/classChangeRequests';
 import { undoShowMapMoveUp } from '@/features/show-map/showMapActionMutations';
 import { getMoveUpErrorMessage } from '@/services/replication/moveUpEntryRpc';
@@ -53,77 +46,16 @@ import { MOVE_UP_COPY } from '@/hooks/entryManagementErrorCopy';
 import { ClassChangeRequestCard } from './ClassChangeRequestCard';
 import { ClassChangeDeclineDialog } from './ClassChangeDeclineDialog';
 import { MoveUpApproveDialog } from './MoveUpApproveDialog';
-
-interface MoveUpRequest {
-  id: string;
-  class_id: string | null;
-  trial_id: string | null;
-  entry_status: string | null;
-  jump_height: string | null;
-  special_requests: string | null;
-  created_at: string | null;
-  updated_at: string | null;
-  handler: string | null;
-  armband: string | null;
-  dog: {
-    id: string;
-    name: string;
-    call_name: string | null;
-  } | null;
-  class: {
-    id: string;
-    name: string;
-    class_number: string | null;
-    trial_id: string;
-  } | null;
-}
+import {
+  readListData,
+  requestFeeNote,
+  type ListData,
+  type MoveUpRequest,
+} from './classChangeListData';
 
 interface MoveUpRequestsTabProps {
   showId: string;
   onRefresh?: () => void;
-}
-
-/** Everything one load of the list reads, applied to state in one place. */
-interface ListData {
-  requests: MoveUpRequest[] | null;
-  classes: ClassWithCapacity[] | null;
-  trials: ReadonlyArray<Record<string, unknown>> | null;
-  /** The stored class asked for, by entry id; null when it could not be read. */
-  details: Record<string, ClassChangeRequestDetails> | null;
-  /** Name and trial of each class asked for, read apart from capacity. */
-  requestedClasses: Record<string, RequestedClassFacts>;
-}
-
-async function readListData(showId: string): Promise<ListData> {
-  const [requestsResult, classesResult, trialsResult] = await Promise.all([
-    getPendingMoveUpRequests(showId),
-    getClassesWithCapacity(showId),
-    getTrialsByShow(showId),
-  ]);
-  const requests = requestsResult.error ? null : (requestsResult.data as MoveUpRequest[]);
-
-  let details: ListData['details'] = null;
-  let requestedClasses: ListData['requestedClasses'] = {};
-  if (requests) {
-    try {
-      details = await getClassChangeRequestDetails(requests.map(request => request.id));
-      const targetIds = [
-        ...new Set(Object.values(details).flatMap(d => (d.targetClassId ? [d.targetClassId] : []))),
-      ];
-      requestedClasses = await getRequestedClassesByIds(targetIds);
-    } catch {
-      details = null;
-    }
-  }
-  return {
-    requests,
-    classes: classesResult.error ? null : classesResult.data,
-    trials: trialsResult.error
-      ? null
-      : (trialsResult.data as ReadonlyArray<Record<string, unknown>>),
-    details,
-    requestedClasses,
-  };
 }
 
 export const MoveUpRequestsTab: React.FC<MoveUpRequestsTabProps> = ({ showId, onRefresh }) => {
@@ -138,6 +70,7 @@ export const MoveUpRequestsTab: React.FC<MoveUpRequestsTabProps> = ({ showId, on
   const [trialStarts, setTrialStarts] = useState<Record<string, StartableTrial>>({});
   const [details, setDetails] = useState<Record<string, ClassChangeRequestDetails>>({});
   const [requestedClasses, setRequestedClasses] = useState<ListData['requestedClasses']>({});
+  const [showPreEntryFee, setShowPreEntryFee] = useState<number | null>(null);
   /** The stored class asked for could not be read: Accept is off rather than guessing. */
   const [detailsError, setDetailsError] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -175,6 +108,7 @@ export const MoveUpRequestsTab: React.FC<MoveUpRequestsTabProps> = ({ showId, on
     setDetailsError(data.requests !== null && data.details === null);
     setDetails(data.details ?? {});
     setRequestedClasses(data.requestedClasses);
+    setShowPreEntryFee(data.showPreEntryFee);
   };
 
   // Load requests and classes
@@ -452,6 +386,14 @@ export const MoveUpRequestsTab: React.FC<MoveUpRequestsTabProps> = ({ showId, on
                     targetClass && !classesError
                       ? enteredNote(targetClass.accepted_count, targetClass.max_entries)
                       : null,
+                  feeNote: classesError
+                    ? null
+                    : requestFeeNote(
+                        classes,
+                        request.class?.id ?? request.class_id,
+                        stored?.targetClassId,
+                        showPreEntryFee
+                      ),
                 }}
                 acceptDisabledReason={detailsError ? MOVE_UP_COPY.targetUnreadable : null}
                 isBusy={isProcessing}

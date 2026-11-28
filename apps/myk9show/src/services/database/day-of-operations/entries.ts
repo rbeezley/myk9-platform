@@ -110,6 +110,7 @@ export const getClassesWithCapacity = async (showId: string) => {
           element: cls.element ?? null,
           level: cls.level ?? null,
           section: cls.section ?? null,
+          entry_fee: cls.entryFee ?? null,
         };
       })
       .sort((a, b) => a.name.localeCompare(b.name));

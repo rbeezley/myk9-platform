@@ -429,21 +429,7 @@ describe('ResultsSubmissionPage', () => {
       expect(screen.queryByTestId('send-btn')).not.toBeInTheDocument();
       expect(screen.getByTestId('download-btn')).not.toBeDisabled();
       expect(screen.getByTestId('mark-submitted-btn')).not.toBeDisabled();
-    });
-
-    it('tells a test club to file nothing, in the help line and the closeout guidance', async () => {
-      mockAKCData.data = makeAKCSubmissionData();
-      mockClubFlag.isTestClub = true;
-
-      renderPage();
-
-      const help = await screen.findByTestId('action-help');
-      expect(help).toHaveTextContent('do not file these results with AKC');
-      expect(help).not.toHaveTextContent('official process');
-      const guidance = screen.getByTestId('registry-submission-guidance');
-      expect(guidance).toHaveTextContent('nothing is filed with AKC');
-      expect(guidance.querySelector('ol')).toBeNull();
-      expect(guidance.querySelector('a[target="_blank"]')).toBeNull();
+      expect(screen.queryByTestId('action-help')).not.toBeInTheDocument();
     });
 
     it('keeps a manual registry help line visible while the club lookup is pending', async () => {

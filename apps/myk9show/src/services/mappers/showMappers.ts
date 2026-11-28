@@ -683,6 +683,8 @@ export const mapReplicatedShowToDbRow = (
       logo_url: 'logoUrl',
       cover_image_url: 'coverImageUrl',
       accent_color: 'accentColor',
+      // MYK9-2114: the Edit show form reads the note from this row; without it the form reopens empty.
+      confirmation_message: 'confirmationMessage',
       style: 'style',
       experience_is_published: 'experienceIsPublished',
       experience_published_at: 'experiencePublishedAt',

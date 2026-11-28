@@ -10,8 +10,9 @@
 #
 # The PR run records the tree it tested as a `ci-tested-tree` notice annotation
 # on its `Smoke scope` job (.github/workflows/ci.yml, "Record the tested
-# tree"). This script finds the merged PR for SHA, finds the latest
-# CI run of the PR head, which must be fully green of the PR head, reads that annotation and compares trees.
+# tree"). This script finds the merged PR for SHA and the latest CI run of
+# the PR's head, which must be fully green, then reads that run's annotation
+# and compares trees.
 #
 # Prints `tested=true` ONLY when every check below holds. EVERY doubt prints
 # `tested=false`, so the full suite runs: a wrong answer here must cost runner
@@ -160,9 +161,10 @@ if [[ "$recorded_tree" != "$tree" ]]; then
   answer false "run $run_id tested tree $recorded_tree, not $tree"
 fi
 
-# Smoke jobs: green, or skipped only because the PR changed nothing a
-# browser could see. `main` never honours the skip-smoke label, so a
-# label-skipped PR's code was never smoke-tested.
+# Smoke jobs: green; or skipped while the smoke switch is off (main skips
+# them too); or skipped only because the PR changed nothing a browser could
+# see. `main` never honours the skip-smoke label, so a label-skipped PR's
+# code was never smoke-tested.
 smoke_bad="$(jq -r --arg switch "${SMOKE_CI_ENABLED:-}" --arg run "$smoke_run" --arg reason "$smoke_reason" --arg ok "$smoke_ok_reason" '
   [ "A11y smoke", "E2E PR Smoke" ] as $names
   | [ $names[] as $n

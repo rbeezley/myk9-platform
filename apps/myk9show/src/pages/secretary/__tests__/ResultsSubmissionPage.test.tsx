@@ -431,6 +431,30 @@ describe('ResultsSubmissionPage', () => {
       expect(screen.getByTestId('mark-submitted-btn')).not.toBeDisabled();
     });
 
+    it('tells a test club to file nothing, in the help line and the closeout guidance', async () => {
+      mockAKCData.data = makeAKCSubmissionData();
+      mockClubFlag.isTestClub = true;
+
+      renderPage();
+
+      const help = await screen.findByTestId('action-help');
+      expect(help).toHaveTextContent('do not file these results with AKC');
+      expect(help).not.toHaveTextContent('official process');
+      const guidance = screen.getByTestId('registry-submission-guidance');
+      expect(guidance).toHaveTextContent('nothing is filed with AKC');
+      expect(guidance.querySelector('ol')).toBeNull();
+      expect(guidance.querySelector('a[target="_blank"]')).toBeNull();
+    });
+
+    it('keeps a manual registry help line visible while the club lookup is pending', async () => {
+      mockShowState.organization = 'UKC';
+      mockClubFlag.isPending = true;
+
+      renderPage();
+
+      expect(await screen.findByTestId('action-help')).toHaveTextContent('official process');
+    });
+
     it('keeps Send hidden while the club lookup is still loading', async () => {
       mockAKCData.data = makeAKCSubmissionData();
       mockClubFlag.isPending = true;

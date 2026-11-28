@@ -43,6 +43,7 @@ import { TEST_CLUB_NOT_SENT_MESSAGE, isTestClubRefusal } from './testClubRefusal
 import { useShowClubIsTest } from './useShowClubIsTest';
 import { SubmissionHistory } from './SubmissionHistory';
 import { RegistrySubmissionGuidance } from './RegistrySubmissionGuidance';
+import { ActionHelp } from './ActionHelp';
 import {
   buildRegistrySubmissionOptions,
   chooseDefaultSubmissionOptionKey,
@@ -545,29 +546,23 @@ export default function ResultsSubmissionPage() {
           </AlertDialog>
         </div>
 
-        {/* Plain-language contrast between the two intents, branched on whether
-            the org accepts an in-app email submission at all. */}
-        {activeSubmissionOption && !clubFlag.isPending && (
-          <p className="w-full text-xs text-muted-foreground" data-testid="action-help">
-            {activeFormatter?.submissionEmail && !clubFlag.isTestClub ? (
-              <>
-                <span className="font-medium">Send to {activeFormatter.organization}</span> emails
-                the file now. Already filed these results through {activeFormatter.organization}
-                &apos;s portal? <span className="font-medium">Mark as submitted</span> just logs it
-                here.
-              </>
-            ) : (
-              <>
-                Submit through {activeSubmissionOption.organization}&apos;s official process, then
-                use <span className="font-medium">Mark as submitted</span> to log it here.
-              </>
-            )}
-          </p>
+        {/* Email-registry help waits for the club flag (Send depends on it); a
+            manual registry's help never does, so it shows offline too. */}
+        {activeSubmissionOption && !(activeFormatter?.submissionEmail && clubFlag.isPending) && (
+          <ActionHelp
+            organization={activeSubmissionOption.organization}
+            offersSend={!!activeFormatter?.submissionEmail}
+            isTestClub={clubFlag.isTestClub}
+          />
         )}
       </div>
 
       {activeSubmissionOption && (
-        <RegistrySubmissionGuidance option={activeSubmissionOption} showId={showId} />
+        <RegistrySubmissionGuidance
+          option={activeSubmissionOption}
+          showId={showId}
+          isTestClub={clubFlag.isTestClub}
+        />
       )}
 
       {/* Send feedback */}

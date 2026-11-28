@@ -84,7 +84,7 @@ describe('Stripe persisted-id mode scoping', () => {
 
   it('stamps connected account webhook rows with Stripe livemode', () => {
     // MYK9-2187: from the event, never the account payload (which has none).
-    expect(webhookSource).toContain('event.id, event.livemode)');
+    expect(webhookSource).toMatch(/handleAccountUpdated\(\s*[^)]*event\.id,\s*event\.livemode\b/);
     expect(webhookSource).toContain('accountToRowPatch(account, livemode)');
   });
 

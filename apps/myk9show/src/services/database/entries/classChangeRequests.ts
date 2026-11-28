@@ -193,15 +193,31 @@ export interface ClassChangeFeePair {
 export const classChangeFeePairKey = (entryId: string, toClassId: string) =>
   `${entryId}:${toClassId}`;
 
+/** The most pairs `quote_class_change_fees_batch` takes in one call (it raises 22023 above). */
+export const CLASS_CHANGE_FEE_BATCH_LIMIT = 200;
+
 /**
- * The server's quote for many requests in one call (`quote_class_change_fees_batch`,
- * the single-entry quote per pair), keyed by {@link classChangeFeePairKey}. A pair
- * missing from the result is unknown. Throws on a failed call.
+ * The server's quote for many requests (`quote_class_change_fees_batch`, the
+ * single-entry quote per pair), in calls of at most {@link CLASS_CHANGE_FEE_BATCH_LIMIT}
+ * pairs, keyed by {@link classChangeFeePairKey}. A pair missing from the result is
+ * unknown. Throws if any call fails.
  */
 export async function quoteClassChangeFeesBatch(
   pairs: readonly ClassChangeFeePair[]
 ): Promise<Record<string, ClassChangeFeeQuote>> {
-  if (pairs.length === 0) return {};
+  const quotes: Record<string, ClassChangeFeeQuote> = {};
+  for (let start = 0; start < pairs.length; start += CLASS_CHANGE_FEE_BATCH_LIMIT) {
+    Object.assign(
+      quotes,
+      await quoteOneBatch(pairs.slice(start, start + CLASS_CHANGE_FEE_BATCH_LIMIT))
+    );
+  }
+  return quotes;
+}
+
+async function quoteOneBatch(
+  pairs: readonly ClassChangeFeePair[]
+): Promise<Record<string, ClassChangeFeeQuote>> {
   const { data, error } = await (supabase as unknown as QuoteFeesRpcClient).rpc(
     'quote_class_change_fees_batch',
     {

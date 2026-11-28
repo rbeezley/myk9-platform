@@ -145,6 +145,31 @@ describe('quoteClassChangeFeesBatch (MYK9-2571)', () => {
     });
   });
 
+  it('splits more than 200 pairs into calls of at most 200 and keeps every answer', async () => {
+    const many = Array.from({ length: 201 }, (_, i) => ({
+      entryId: `entry-${i}`,
+      toClassId: `class-${i}`,
+    }));
+    mocks.rpc.mockImplementation(
+      async (_name: string, args: { p_entry_ids: string[]; p_to_class_ids: string[] }) => ({
+        data: args.p_entry_ids.map((entryId, i) => ({
+          entry_id: entryId,
+          to_class_id: args.p_to_class_ids[i],
+          from_fee: 25,
+          to_fee: 40,
+        })),
+        error: null,
+      })
+    );
+    const quotes = await quoteClassChangeFeesBatch(many);
+    expect(mocks.rpc).toHaveBeenCalledTimes(2);
+    expect(mocks.rpc.mock.calls[0][1].p_entry_ids).toHaveLength(200);
+    expect(mocks.rpc.mock.calls[1][1].p_entry_ids).toEqual(['entry-200']);
+    expect(quotes['entry-0:class-0']).toEqual({ fromFee: 25, toFee: 40 });
+    expect(quotes['entry-200:class-200']).toEqual({ fromFee: 25, toFee: 40 });
+    expect(Object.keys(quotes)).toHaveLength(201);
+  });
+
   it('throws on a failed quote, and asks nothing for no pairs', async () => {
     mocks.rpc.mockResolvedValue({ data: null, error: { code: '22023' } });
     await expect(quoteClassChangeFeesBatch(PAIRS)).rejects.toEqual({ code: '22023' });

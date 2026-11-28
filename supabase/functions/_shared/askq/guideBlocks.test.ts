@@ -122,7 +122,7 @@ describe('the real guides', () => {
           !/^\s{0,3}#{1,6}\s/.test(line) &&
           !/^\s{0,3}([-*_])(\s*\1){2,}\s*$/.test(line) &&
           !/^\s*!\[[^\]]*\]\([^)]*\)\s*$/.test(line) &&
-          !/^\s*>\s*\*\*Watch:\*\*/.test(line) &&
+          !/^\s*>\s*\*\*Watch[^*]*\*\*/.test(line) &&
           !/^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(line);
         const isTableHeader =
           line.trimStart().startsWith('|') && /^\s*\|?\s*:?-{2,}/.test(lines[index + 1] ?? '');
@@ -144,5 +144,40 @@ describe('the real guides', () => {
         expect(tagged.split(`[${block.id}]`)).toHaveLength(2);
       }
     }
+  });
+
+  it('excludes every Watch callout from every guide, including "Watch before show day:"', () => {
+    for (const guide of ASKQ_GUIDES) {
+      for (const block of getGuideBlocks(guide)) {
+        expect({ id: block.id, starts: block.display.startsWith('Watch') }).toEqual({
+          id: block.id,
+          starts: false,
+        });
+        expect(block.display).not.toContain('youtu.be');
+      }
+    }
+    const quickstart = ASKQ_GUIDES.find(g => g.id === 'judge-steward-quickstart')!;
+    expect(quickstart.content).toContain('> **Watch before show day:**');
+  });
+
+  it('keeps the continuation paragraph under the parent item, after a blank line', () => {
+    const secretary = ASKQ_GUIDES.find(g => g.id === 'secretary-guide')!;
+    const blocks = getGuideBlocks(secretary);
+
+    const judge = blocks.find(b => b.display.startsWith('- Add a judge to the show:'))!;
+    const judgeLines = judge.display.split('\n');
+    const nestedLast = judgeLines.findIndex(l => l.startsWith('  - Someone already in myK9Show:'));
+    expect(judgeLines[nestedLast + 1]).toBe('');
+    expect(judgeLines[nestedLast + 2]).toMatch(
+      /^ {2}Ticking a judge, or adding one, shows Assigned to show, but the judge is on the show only once you choose Save Changes\./
+    );
+    expect(judgeLines[nestedLast]).not.toContain('Ticking a judge');
+
+    const waitlist = blocks.find(b => b.display.includes('Offer open spots automatically'))!;
+    const waitLines = waitlist.display.split('\n');
+    const off = waitLines.findIndex(l => l.startsWith('   - Off:'));
+    expect(waitLines[off]).not.toContain('Either way');
+    expect(waitLines[off + 1]).toBe('');
+    expect(waitLines[off + 2]).toMatch(/^ {3}Either way the dog moves off the queue/);
   });
 });

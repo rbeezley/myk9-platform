@@ -21,7 +21,7 @@ export interface GuideBlock {
 
 const IMAGE_RE = /!\[[^\]]*\]\([^)]*\)/g;
 const IMAGE_LINE_RE = /^\s*!\[[^\]]*\]\([^)]*\)\s*$/;
-const WATCH_LINE_RE = /^\s*>\s*\*\*Watch:\*\*/;
+const WATCH_LINE_RE = /^\s*>\s*\*\*Watch[^*]*\*\*/;
 const HEADING_RE = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/;
 const RULE_RE = /^\s{0,3}([-*_])(\s*\1){2,}\s*$/;
 const LIST_ITEM_RE = /^(\s*)([-*+]|\d{1,3}[.)])\s+(.*)$/;
@@ -55,16 +55,28 @@ function tableRowDisplay(headers: string[], cells: string[]): string {
     .join(' · ');
 }
 
-/** List lines keep their marker and indent; a wrapped line joins the item above it. */
+/**
+ * List lines keep their marker and indent; a wrapped line joins the item above it. A paragraph
+ * after a blank line keeps its own indent and a blank line before it, so it stays attached to the
+ * item it indents under (often the parent) rather than the last nested bullet.
+ */
 function listDisplay(lines: string[]): string {
   const out: string[] = [];
+  let sawBlank = false;
   for (const line of lines) {
+    if (!line.trim()) {
+      sawBlank = true;
+      continue;
+    }
     const item = LIST_ITEM_RE.exec(line);
     if (item) {
       out.push(`${item[1]}${item[2]} ${cleanInline(item[3])}`);
+    } else if (sawBlank && out.length > 0) {
+      out.push('', `${/^\s*/.exec(line)![0]}${cleanInline(line)}`);
     } else if (out.length > 0) {
       out[out.length - 1] = `${out[out.length - 1]} ${cleanInline(line)}`;
     }
+    sawBlank = false;
   }
   return out.join('\n');
 }
@@ -140,7 +152,7 @@ export function splitGuideIntoBlocks(guide: AskQGuideAsset): GuideBlock[] {
         end = i;
         i++;
       }
-      const body = lines.slice(start, end + 1).filter(l => l.trim() && !IMAGE_LINE_RE.test(l));
+      const body = lines.slice(start, end + 1).filter(l => !IMAGE_LINE_RE.test(l));
       push(start, end, listDisplay(body));
     } else {
       const start = i;

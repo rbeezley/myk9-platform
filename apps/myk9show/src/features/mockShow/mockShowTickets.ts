@@ -12,6 +12,9 @@ import { MOCK_SHOW_CLOSING_QUESTIONS, MOCK_SHOW_TASKS } from './mockShowSheet';
 export type MockNoteTarget =
   { part: 'task'; number: number } | { part: 'closing'; number: number } | { part: 'free' };
 
+/** Task number 0 is "Asking for your club"; tasks 1 to 12 keep their numbers, so earlier tickets are still found. */
+export const CLUB_REQUEST_TASK = 0;
+
 const SUBJECT_PREFIX = 'Mock test · ';
 const SUBJECT_LIMIT = 200;
 
@@ -23,8 +26,11 @@ export function mockMarkFor(target: MockNoteTarget): SupportMockTestMark {
   return { part: target.part, number: target.part === 'free' ? null : target.number };
 }
 
-/** "Mock test · Task 3: Key in 10 mail-in entries" */
+/** "Mock test · Task 3: Key in the mail-in entries" */
 export function buildMockTestSubject(target: MockNoteTarget, body: string): string {
+  if (target.part === 'task' && target.number === CLUB_REQUEST_TASK) {
+    return clip(`${SUBJECT_PREFIX}Asking for your club`);
+  }
   if (target.part === 'task') {
     const task = MOCK_SHOW_TASKS.find(item => item.number === target.number);
     return clip(`${SUBJECT_PREFIX}Task ${target.number}: ${task?.name ?? 'Unknown task'}`);

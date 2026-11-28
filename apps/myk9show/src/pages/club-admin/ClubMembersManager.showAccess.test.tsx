@@ -267,6 +267,24 @@ describe('ClubMembersManager show secretaries in the one list', () => {
     });
   });
 
+  it('starts the next Appoint dialog with nothing selected after a successful appoint', async () => {
+    getClubShowManagers.mockResolvedValue([]);
+    const user = userEvent.setup();
+    render(<ClubMembersManager clubId="club-1" clubName="Heartland Club" />);
+
+    await user.click(await screen.findByRole('button', { name: 'Add' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Appoint show secretary' }));
+    await user.type(screen.getByLabelText('Person'), 'Kath');
+    await user.click(await screen.findByText('Katherine Johnson'));
+    await user.click(screen.getByRole('button', { name: /^appoint$/i }));
+    await waitFor(() => expect(setClubShowManagerAccess).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.queryByLabelText('Person')).not.toBeInTheDocument());
+
+    await user.click(screen.getByRole('button', { name: 'Add' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Appoint show secretary' }));
+    expect(await screen.findByRole('button', { name: /^appoint$/i })).toBeDisabled();
+  });
+
   it('Add > Appoint show secretary offers people who are not club members and appoints the pick', async () => {
     getClubShowManagers.mockResolvedValue([]);
     const user = userEvent.setup();

@@ -47,7 +47,6 @@ export const ClubRoleNotices: React.FC<ClubRoleNoticesProps> = ({
       {showAccessUnavailable && (
         <p role="status" className={NOTICE_CLASS}>
           We couldn&apos;t load show secretaries just now, so who holds that role is unknown here.
-          Everything else on this list is current.
           <RetryButton onRetry={onRetryShowAccess} />
         </p>
       )}

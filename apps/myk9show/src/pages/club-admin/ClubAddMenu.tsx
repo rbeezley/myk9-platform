@@ -23,6 +23,8 @@ interface ClubAddMenuProps {
   onAddOfficer: () => void;
   /** Who is an admin can only be changed online (the admin list is online-only). */
   adminOffline: boolean;
+  /** The secretary list did not load: appointing could re-grant someone already appointed. */
+  secretariesUnknown: boolean;
 }
 
 export const ClubAddMenu: React.FC<ClubAddMenuProps> = ({
@@ -31,6 +33,7 @@ export const ClubAddMenu: React.FC<ClubAddMenuProps> = ({
   onAppointSecretary,
   onAddOfficer,
   adminOffline,
+  secretariesUnknown,
 }) => (
   <DropdownMenu>
     <DropdownMenuTrigger asChild>
@@ -50,9 +53,16 @@ export const ClubAddMenu: React.FC<ClubAddMenuProps> = ({
         Add admin by email
         {adminOffline && <span className="ml-1 text-xs text-muted-foreground">(offline)</span>}
       </DropdownMenuItem>
-      <DropdownMenuItem onClick={onAppointSecretary} className={ITEM_CLASS}>
+      <DropdownMenuItem
+        onClick={onAppointSecretary}
+        disabled={secretariesUnknown}
+        className={ITEM_CLASS}
+      >
         <KeyRound className="h-3.5 w-3.5" />
         Appoint show secretary
+        {secretariesUnknown && (
+          <span className="ml-1 text-xs text-muted-foreground">(list unavailable)</span>
+        )}
       </DropdownMenuItem>
       <DropdownMenuItem onClick={onAddOfficer} className={ITEM_CLASS}>
         <Shield className="h-3.5 w-3.5" />

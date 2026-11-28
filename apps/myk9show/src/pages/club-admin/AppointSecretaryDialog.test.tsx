@@ -134,3 +134,31 @@ describe('AppointSecretaryDialog title', () => {
     expect(screen.getByRole('heading', { name: 'Appoint show secretary' })).toBeInTheDocument();
   });
 });
+
+describe('AppointSecretaryDialog selection', () => {
+  it('drops the selection when a new search hides the chosen person', async () => {
+    const appointed: string[] = [];
+    const user = userEvent.setup();
+    render(
+      <AppointSecretaryDialog
+        open
+        onClose={() => {}}
+        onAppoint={personId => appointed.push(personId)}
+        people={people}
+        appointedIds={new Set()}
+        isSaving={false}
+      />
+    );
+
+    await user.type(screen.getByLabelText('Person'), 'Kath');
+    await user.click(await screen.findByText('Katherine Johnson'));
+    expect(screen.getByRole('button', { name: /^appoint$/i })).toBeEnabled();
+
+    await user.clear(screen.getByLabelText('Person'));
+    await user.type(screen.getByLabelText('Person'), 'Ada');
+
+    expect(screen.queryByText('Katherine Johnson')).toBeNull();
+    expect(screen.getByRole('button', { name: /^appoint$/i })).toBeDisabled();
+    expect(appointed).toEqual([]);
+  });
+});

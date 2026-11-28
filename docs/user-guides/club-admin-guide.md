@@ -145,7 +145,7 @@ The person's row now shows a **Show secretary** badge (key icon) indicating acti
 
 ## Section 4 — Connect Your Bank Account to Receive Payouts
 
-Before your club can receive entry fee revenue, a treasurer needs to complete Stripe's onboarding. This takes about 10 minutes and only needs to be done once per club. The bank step needs a club admin. If your treasurer is not one yet, add them first (see [Section 7](#section-7--club-members), **Admins tab**), then point them to this section: the steps below are theirs.
+Before your club can receive entry fee revenue, a treasurer needs to complete Stripe's onboarding. This takes about 10 minutes and only needs to be done once per club. The bank step needs a club admin. If your treasurer is not one yet, add them first (see [Section 7](#section-7--club-members), **Add → Add admin by email**), then point them to this section: the steps below are theirs.
 
 **Have this ready before you start:**
 

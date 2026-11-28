@@ -10,6 +10,7 @@ import { ClubMembersManager } from './ClubMembersManager';
 
 const m = vi.hoisted(() => ({
   getClubAdmins: vi.fn(),
+  getClubShowManagers: vi.fn(),
   addClubAdminByEmail: vi.fn(),
   addClubMember: vi.fn(),
   refreshPermissions: vi.fn(),
@@ -62,7 +63,7 @@ vi.mock('@/services/database/club-memberships', () => ({
   getClubAdmins: m.getClubAdmins,
   addClubAdminByEmail: m.addClubAdminByEmail,
   removeClubAdmin: vi.fn(),
-  getClubShowManagers: vi.fn(() => Promise.resolve([])),
+  getClubShowManagers: m.getClubShowManagers,
   setClubShowManagerAccess: vi.fn(),
   getClubOfficers: vi.fn(() => Promise.resolve([])),
   addClubOfficer: vi.fn(),
@@ -98,6 +99,7 @@ async function confirmAdd(user: ReturnType<typeof userEvent.setup>) {
 beforeEach(() => {
   vi.clearAllMocks();
   m.getClubAdmins.mockResolvedValue([]);
+  m.getClubShowManagers.mockResolvedValue([]);
   m.refreshPermissions.mockResolvedValue(undefined);
 });
 
@@ -117,6 +119,18 @@ describe('the header Add menu', () => {
       expect(await screen.findByRole('menuitem', { name })).toBeInTheDocument();
     }
     expect(screen.queryByRole('button', { name: 'Add Member' })).not.toBeInTheDocument();
+  });
+
+  it('Appoint show secretary is off until the secretary list is known', async () => {
+    m.getClubShowManagers.mockRejectedValue(new Error('network'));
+    const user = userEvent.setup();
+    renderList();
+
+    await screen.findByText('Ada Lovelace');
+    await user.click(await screen.findByRole('button', { name: 'Add' }));
+    const item = await screen.findByRole('menuitem', { name: /Appoint show secretary/ });
+    expect(item).toHaveAttribute('aria-disabled', 'true');
+    expect(item).toHaveTextContent('(list unavailable)');
   });
 
   it('Add member adds the chosen person with the chosen type', async () => {

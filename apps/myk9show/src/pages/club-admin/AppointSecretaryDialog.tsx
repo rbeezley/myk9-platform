@@ -48,6 +48,11 @@ export const AppointSecretaryDialog: React.FC<AppointDialogProps> = ({
     [people, appointedIds, search]
   );
 
+  // Only a person still in the eligible results can be appointed: a new search can hide the pick.
+  const eligibleSelectedId = picker.people.some(p => p.id === selectedPersonId)
+    ? selectedPersonId
+    : '';
+
   const reset = () => {
     setSelectedPersonId('');
     setSearch('');
@@ -81,7 +86,10 @@ export const AppointSecretaryDialog: React.FC<AppointDialogProps> = ({
                 id="secretary-search"
                 placeholder="Search by name or email..."
                 value={search}
-                onChange={e => setSearch(e.target.value)}
+                onChange={e => {
+                  setSearch(e.target.value);
+                  setSelectedPersonId('');
+                }}
                 className="pl-9 border-border"
               />
             </div>
@@ -95,7 +103,7 @@ export const AppointSecretaryDialog: React.FC<AppointDialogProps> = ({
                     onClick={() => setSelectedPersonId(person.id)}
                     className={cn(
                       'w-full text-left px-3 py-2 text-sm min-h-11 transition-colors',
-                      selectedPersonId === person.id
+                      eligibleSelectedId === person.id
                         ? 'bg-primary/10 text-primary'
                         : 'hover:bg-card text-foreground'
                     )}
@@ -119,8 +127,8 @@ export const AppointSecretaryDialog: React.FC<AppointDialogProps> = ({
               Cancel
             </Button>
             <Button
-              onClick={() => selectedPersonId && onAppoint(selectedPersonId)}
-              disabled={!selectedPersonId || isSaving}
+              onClick={() => eligibleSelectedId && onAppoint(eligibleSelectedId)}
+              disabled={!eligibleSelectedId || isSaving}
             >
               {isSaving ? 'Appointing...' : 'Appoint'}
             </Button>

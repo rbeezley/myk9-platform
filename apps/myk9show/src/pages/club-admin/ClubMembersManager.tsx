@@ -156,6 +156,7 @@ export const ClubMembersManager: React.FC<ClubMembersManagerProps> = ({ clubId, 
             onAppointSecretary={() => setShowAppointSecretary(true)}
             onAddOfficer={() => setShowAssignOfficer(true)}
             adminOffline={list.adminsOffline}
+            secretariesUnknown={showAccessUnavailable}
           />
         </div>
 
@@ -276,6 +277,8 @@ export const ClubMembersManager: React.FC<ClubMembersManagerProps> = ({ clubId, 
       />
 
       <AppointSecretaryDialog
+        // Remounts per open, so a successful appoint (closed by the parent) leaves no selection.
+        key={showAppointSecretary ? 'open' : 'closed'}
         open={showAppointSecretary}
         onClose={() => setShowAppointSecretary(false)}
         onAppoint={handleAppointSecretary}

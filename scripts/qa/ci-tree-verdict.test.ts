@@ -157,6 +157,7 @@ if [ -n "$jq" ]; then jq -r "$jq" "$dir/$key.json"; else cat "$dir/$key.json"; f
       PATH: `${bin}:${process.env.PATH}`,
       HOME: process.env.HOME,
       GITHUB_OUTPUT: out,
+      SMOKE_CI_ENABLED: 'true',
       SHA,
       REPO,
       ...env,
@@ -240,7 +241,7 @@ describe('ci-tree-verdict.sh: may a main push run skip its jobs?', () => {
     expect(outputWith({ runs: { body: runsBody([]) } })).toBe(FALSE);
   });
 
-  it('says false when the only runs failed, were cancelled, or are another workflow', () => {
+  it('says false when the latest run is in progress, ignoring other workflows and heads', () => {
     const runs = runsBody([
       ciRun(1, { conclusion: 'failure' }),
       ciRun(2, { conclusion: 'cancelled' }),
@@ -250,7 +251,7 @@ describe('ci-tree-verdict.sh: may a main push run skip its jobs?', () => {
     ]);
     const r = run({ ...happy(), runs: { body: runs } });
     expect(r.output).toBe(FALSE);
-    expect(r.stdout).toContain('no successful CI run');
+    expect(r.stdout).toContain('not a success');
   });
 
   it('says false for a draft run (its suite jobs were skipped)', () => {
@@ -355,32 +356,85 @@ describe('ci-tree-verdict.sh: may a main push run skip its jobs?', () => {
     expect(outputWith({ jobs: { body: { jobs: jobsBody().jobs } } })).toBe(FALSE);
   });
 
-  it('uses the second candidate run when the first does not match', () => {
+  it('says true when the latest run is green on this tree, whatever older runs did', () => {
     const r = run({
       ...happy(),
-      runs: { body: runsBody([ciRun(2002), ciRun(1001)]) },
-      // The newer run (2002, created later) tested a different tree.
+      runs: {
+        body: runsBody([ciRun(1001), ciRun(1002, { conclusion: 'failure' }), ciRun(1003)]),
+      },
+    });
+    expect(r.output).toBe(TRUE);
+    expect(r.stdout).toContain('run 1003');
+  });
+
+  it('never falls back to an older green run when the latest run failed', () => {
+    const runs = runsBody([ciRun(1001), ciRun(1002, { conclusion: 'failure' })]);
+    const r = run({ ...happy(), runs: { body: runs } });
+    expect(r.output).toBe(FALSE);
+    expect(r.stdout).toContain('run 1002');
+  });
+
+  it.each([
+    ['in progress', { status: 'in_progress', conclusion: null }],
+    ['cancelled', { conclusion: 'cancelled' }],
+  ])('never falls back to an older green run when the latest run is %s', (_label, over) => {
+    const runs = runsBody([ciRun(1001), ciRun(1002, over)]);
+    expect(outputWith({ runs: { body: runs } })).toBe(FALSE);
+  });
+
+  it('orders runs by run_number before created_at', () => {
+    const runs = runsBody([
+      ciRun(1001, { run_number: 7, created_at: '2026-11-28T08:00:00Z' }),
+      ciRun(1002, { run_number: 8, created_at: '2026-11-28T07:00:00Z', conclusion: 'failure' }),
+    ]);
+    expect(outputWith({ runs: { body: runs } })).toBe(FALSE);
+  });
+
+  it('does not fall back to an older run whose tree matches when the latest tested another tree', () => {
+    const r = run({
+      ...happy(),
+      runs: { body: runsBody([ciRun(1001), ciRun(2002)]) },
       'annotations-5002': { body: notice(OTHER_TREE) },
       'jobs-2002': { body: renumbered(jobsBody(), 5002) },
     });
-    expect(r.output).toBe(TRUE);
-    expect(r.stdout).toContain('run 1001');
+    expect(r.output).toBe(FALSE);
     expect(r.stdout).toContain('run 2002 tested tree');
   });
 
-  it('checks at most 10 candidate runs', () => {
-    const many = Array.from({ length: 12 }, (_, i) =>
-      ciRun(100 + i, { created_at: `2026-11-28T09:${String(10 + i)}:00Z` })
-    );
-    // Only the oldest run (created first, so 12th by recency) would match.
-    expect(
-      outputWith({
-        runs: { body: runsBody(many) },
-        annotations: { body: notice(OTHER_TREE) },
-        'annotations-5000': { body: notice(TREE) },
-        'jobs-100': { body: renumbered(jobsBody(), 5000) },
-      })
-    ).toBe(FALSE);
+  describe('with the smoke switch (MYK9SHOW_SMOKE_CI_ENABLED)', () => {
+    const labelSkipped = {
+      jobs: { body: jobsBody(SMOKE_SKIPPED) },
+      annotations: { body: notice(TREE, 'false', 'skipped by skip-smoke label') },
+    };
+
+    it('accepts a skipped smoke job whatever the reason when the switch is off', () => {
+      for (const switchValue of ['', 'false', 'TRUE', '1']) {
+        expect(outputWith(labelSkipped, { SMOKE_CI_ENABLED: switchValue }), switchValue).toBe(TRUE);
+      }
+    });
+
+    it('accepts a skipped smoke job although the run said smoke was needed when the switch is off', () => {
+      expect(
+        outputWith(
+          {
+            jobs: { body: jobsBody(SMOKE_SKIPPED) },
+            annotations: { body: notice(TREE, 'true', 'frontend/runtime files changed') },
+          },
+          { SMOKE_CI_ENABLED: 'false' }
+        )
+      ).toBe(TRUE);
+    });
+
+    it('still rejects a failed smoke job when the switch is off', () => {
+      const failed = jobsBody({ 'A11y smoke': 'failure', 'E2E PR Smoke': 'skipped' });
+      expect(outputWith({ jobs: { body: failed } }, { SMOKE_CI_ENABLED: 'false' })).toBe(FALSE);
+      const cancelled = jobsBody({ 'E2E PR Smoke': 'cancelled' });
+      expect(outputWith({ jobs: { body: cancelled } }, { SMOKE_CI_ENABLED: 'false' })).toBe(FALSE);
+    });
+
+    it('rejects the skip-smoke label when the switch is on', () => {
+      expect(outputWith(labelSkipped, { SMOKE_CI_ENABLED: 'true' })).toBe(FALSE);
+    });
   });
 
   it.each(['commit', 'pulls', 'files', 'runs', 'jobs', 'annotations'])(

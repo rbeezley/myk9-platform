@@ -75,7 +75,10 @@ jobs:
       tested: ${{ steps.final.outputs.tested }}
 
     steps:
+      # A failed checkout must not fail the job (and so skip the whole suite):
+      # the script steps then fail too, and the Verdict step says tested=false.
       - uses: actions/checkout@v7
+        continue-on-error: true
         with:
           sparse-checkout: |
             scripts/qa/ci-queue-verdict.sh
@@ -100,6 +103,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ github.sha }}
           REPO: ${{ github.repository }}
+          # main skips the browser smoke jobs too unless this is 'true', so a
+          # skipped smoke job in the PR run then proves nothing was missed.
+          SMOKE_CI_ENABLED: ${{ vars.MYK9SHOW_SMOKE_CI_ENABLED }}
         run: bash scripts/qa/ci-tree-verdict.sh
 
       - name: Verdict

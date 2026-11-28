@@ -11,7 +11,7 @@ import {
   reconcileEntryPaymentRequest,
 } from '../_shared/entryPaymentReconcile.ts';
 import { reconcileEntryPaymentUpdateOutcome } from '../_shared/entryPaymentUpdateReconcile.ts';
-import { alertAdmin } from '../_shared/alertAdmin.ts';
+import { alertAdmin, resolveOperatorAlerts } from '../_shared/alertAdmin.ts';
 import { logReceiptEmail, type ReceiptContent } from './receiptEmailLog.ts';
 import { loadStoredEntryJunior, priceCartItems } from '../_shared/cartItemPricing.ts';
 import { showTimeZoneFromTrials, type ShowTrialZoneRow } from '../_shared/showTimeZone.ts';
@@ -22,11 +22,11 @@ import {
 } from '../_shared/platformFee.ts';
 import {
   buildOrderSnapshotFields,
-  extractProcessingFeeCents,
   resolveAcceptedEntrySnapshot,
   refundIsClubFunded,
   refundKindFromMetadata,
 } from '../_shared/orderSnapshot.ts';
+import { lookupProcessingFee } from '../_shared/processingFee.ts';
 import { loadEntryPaymentLineItemFeesFromStripe } from '../_shared/entryPaymentLineItems.ts';
 import {
   resolveWithdrawalPolicy,
@@ -50,6 +50,7 @@ import { buildReceiptStampPayload } from '../_shared/entryReceiptStamp.ts';
 import { sendResendEmailWithRetry } from '../_shared/resendEmail.ts';
 import { createWebhookRequestHandler } from './webhookHandler.ts';
 import { createPayoutsDisabledDeps, notifyPayoutsTurnedOff } from './payoutsDisabledNotice.ts';
+import { createPayoutsReturnedDeps, resolvePayoutsReturned } from './payoutsReturnedNotice.ts';
 import { createResendSender } from '../_shared/clubMoneyEmails.ts';
 import { routePaidSession } from './paidSessionEntry.ts';
 import { buildPaymentLinkOrder } from './paymentLinkOrder.ts';
@@ -207,61 +208,51 @@ Deno.serve(
 );
 
 /**
- * Retrieve Stripe's actual processing fee (cents) for a charge by expanding the
- * payment intent's latest charge balance transaction. Returns null when the fee
- * is not yet available (delayed balance-transaction data) or on any retrieve
- * error — the snapshot then records it as PENDING (never an estimated zero), per
- * the financial-reconciliation contract. Never throws; a committed payment must
- * not be disturbed by a missing fee lookup.
+ * Stripe's actual processing fee (cents), read from the payment intent's latest charge
+ * balance transaction (_shared/processingFee.ts). Every outcome except a fee becomes null:
+ * the snapshot then records it as PENDING (never an estimated zero), per the
+ * financial-reconciliation contract. Never throws; a committed payment must not be
+ * disturbed by a missing fee lookup.
  */
 async function fetchProcessingFeeCents(paymentIntentId: string | null): Promise<number | null> {
   if (!paymentIntentId) return null;
-  try {
-    const pi = await stripe.paymentIntents.retrieve(paymentIntentId, {
-      expand: ['latest_charge.balance_transaction'],
-    });
-    const charge = pi.latest_charge;
-    if (!charge || typeof charge === 'string') return null;
-    return extractProcessingFeeCents(charge as { balance_transaction?: string | { fee?: number } });
-  } catch (e) {
-    console.error(`Could not retrieve processing fee for intent ${paymentIntentId}:`, e);
-    return null;
+  const outcome = await lookupProcessingFee(stripe, { paymentIntentId });
+  if (outcome.kind === 'fee') return outcome.feeCents;
+  if (outcome.kind !== 'pending') {
+    console.error(`Could not retrieve processing fee for intent ${paymentIntentId}:`, outcome);
   }
+  return null;
 }
 
 /**
- * Log (and, once per intent, alert) when a succeeded charge's Stripe processing
- * fee could not be captured. The missing fee is recorded as NULL (pending),
- * never treated as zero.
+ * Log, and once per order alert, when a succeeded charge's Stripe processing fee could not
+ * be captured. The missing fee is recorded as NULL (pending), never treated as zero.
  *
- * NOT self-healing — verified, do not soften this. Nothing retries: no later
- * webhook event re-reads the balance transaction, there is no backfill job, and
- * no reconciliation action writes stripe_processing_fee_cents. The order's net
- * platform income stays pending FOREVER until an operator fills the fee in by
- * hand. The alert below must therefore ask for manual action; if a real
- * backfill path is ever added, update this comment and the alert together.
+ * cron-stripe-fee-backfill (MYK9-2541) asks Stripe again every night for orders up to 30
+ * days old. When it fills the fee in, it resolves this alert by its dedupe key (see
+ * private.processing_fee_alert_keys); keep the key and that function together. An order
+ * still missing its fee after 30 days ages out of the job and keeps this alert for a person.
  */
 async function warnMissingProcessingFee(
   paymentIntentId: string | null,
   context: string
 ): Promise<void> {
   console.error(
-    `Processing fee PENDING for ${context} (intent ${paymentIntentId ?? 'unknown'}) — ` +
-      `net income cannot be finalized until the balance-transaction fee is captured. ` +
-      `Nothing retries this automatically; it needs a manual backfill.`
+    `Processing fee PENDING for ${context} (intent ${paymentIntentId ?? 'unknown'}): ` +
+      `net income cannot be finalized until the balance-transaction fee is captured; ` +
+      `the nightly fee job retries it for 30 days.`
   );
   await alertAdmin(
-    'Stripe processing fee not captured — MANUAL BACKFILL REQUIRED',
-    `<p>The Stripe balance-transaction processing fee for ${context} (payment intent
+    'Stripe processing fee not recorded yet: the nightly job retries it for 30 days.',
+    `<p>The Stripe processing fee for ${context} (payment intent
      <code>${paymentIntentId ?? 'unknown'}</code>) was not available when the order was
-     recorded (usually delayed balance-transaction data). The charge facts are stored
-     and net platform income is marked pending.</p>
-     <p><strong>This does NOT resolve on its own.</strong> No webhook, job, or
-     reconciliation run ever retries the fee lookup — the order stays pending
-     indefinitely until someone acts.</p>
-     <p>Recovery: read the fee from the payment intent's latest charge balance
-     transaction in the Stripe dashboard, then set
-     <code>stripe_orders.stripe_processing_fee_cents</code> for that payment intent.</p>`,
+     recorded (usually delayed balance-transaction data). The charge is stored and this
+     order's net platform income is marked pending.</p>
+     <p>Every night the fee job asks Stripe again, for orders up to 30 days old, and
+     resolves this alert when it records the fee. If this alert is still open after 30
+     days, read the fee from the payment intent's latest charge balance transaction in the
+     Stripe dashboard and set <code>stripe_orders.stripe_processing_fee_cents</code> for
+     that order; the next nightly run then resolves this alert.</p>`,
     {
       source: 'stripe-webhook',
       severity: 'warn',
@@ -318,7 +309,12 @@ async function handleEvent(event: Stripe.Event) {
       break;
 
     case 'account.updated':
-      await handleAccountUpdated(event.data.object as Stripe.Account, event.id, event.livemode);
+      await handleAccountUpdated(
+        event.data.object as Stripe.Account,
+        event.id,
+        event.livemode,
+        new Date(event.created * 1000)
+      );
       break;
 
     case 'account.application.deauthorized':
@@ -904,7 +900,12 @@ async function alertIfShowRefundEntriesUnstamped(charge: Stripe.Charge, showId: 
 /**
  * Mirror a connected account's onboarding/payout flags onto club_stripe_accounts.
  */
-async function handleAccountUpdated(account: Stripe.Account, eventId: string, livemode: boolean) {
+async function handleAccountUpdated(
+  account: Stripe.Account,
+  eventId: string,
+  livemode: boolean,
+  eventCreatedAt: Date
+) {
   // The event's own livemode, never a default (MYK9-2187).
   const patch = accountToRowPatch(account, livemode);
   // MYK9-1986/2191: claims the true -> false transition before the patch below: one club email, one operator alert.
@@ -914,8 +915,13 @@ async function handleAccountUpdated(account: Stripe.Account, eventId: string, li
       account.id,
       createResendSender(resendApiKey, FROM_EMAIL),
       Deno.env.get('SITE_URL'),
-      { alert: alertAdmin, eventId, livemode }
+      { alert: alertAdmin, eventId, eventCreatedAt, livemode }
     ),
+    patch
+  );
+  // MYK9-2540: payouts on resolves the open payouts-off alerts of this account's clubs.
+  await resolvePayoutsReturned(
+    createPayoutsReturnedDeps(supabase, account.id, eventCreatedAt, resolveOperatorAlerts),
     patch
   );
   const { data, error } = await supabase

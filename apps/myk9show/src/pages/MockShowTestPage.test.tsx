@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { onlineManager } from '@tanstack/react-query';
 import { Route, Routes } from 'react-router-dom';
 import { screen, waitFor } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
@@ -11,7 +12,13 @@ const TEST_CLUB = 'club-test';
 const ORDINARY_CLUB = 'club-ordinary';
 
 const { authState, mockFrom, mockRpc } = vi.hoisted(() => ({
-  authState: { clubId: 'club-test', role: 'secretary', clubsFail: false },
+  authState: {
+    clubId: 'club-test',
+    role: 'secretary',
+    clubsFail: false,
+    prefs: null as Record<string, unknown> | null,
+    prefsFail: false,
+  },
   mockFrom: vi.fn(),
   mockRpc: vi.fn(),
 }));
@@ -78,7 +85,15 @@ function stubDatabase() {
     const read = {
       eq: vi.fn(),
       order: vi.fn(),
-      maybeSingle: () => Promise.resolve({ data: null, error: null }),
+      maybeSingle: () =>
+        Promise.resolve(
+          authState.prefsFail
+            ? { data: null, error: { message: 'offline' } }
+            : {
+                data: authState.prefs ? { preferences: { data: authState.prefs } } : null,
+                error: null,
+              }
+        ),
       then: (resolve: (value: typeof empty) => unknown) => Promise.resolve(empty).then(resolve),
     };
     read.eq.mockReturnValue(read);
@@ -118,6 +133,8 @@ describe('mock show test access (MYK9-2022)', () => {
     authState.clubId = TEST_CLUB;
     authState.role = UserRole.SECRETARY;
     authState.clubsFail = false;
+    authState.prefs = null;
+    authState.prefsFail = false;
   });
 
   it('shows the tasks, both rules and the closing questions to a test club secretary', async () => {
@@ -125,10 +142,149 @@ describe('mock show test access (MYK9-2022)', () => {
 
     expect(await screen.findByRole('heading', { name: 'Mock show test' })).toBeInTheDocument();
     expect(screen.getByText(/Pay only with the test card/)).toBeInTheDocument();
-    expect(screen.getByText(/Do not type exhibitors' real email addresses/)).toBeInTheDocument();
-    expect(screen.getAllByRole('checkbox')).toHaveLength(12);
+    expect(screen.getByText(/Do not type real email addresses/)).toBeInTheDocument();
+    expect(screen.getByText(/Send nothing to the registry/)).toBeInTheDocument();
+    expect(screen.getByText(/Keep this page open in its own tab/)).toBeInTheDocument();
+    // 9 before you start, 4 asking for your club, 45 + 19 + 6 steps in the three stages.
+    expect(screen.getAllByRole('checkbox')).toHaveLength(83);
+    expect(screen.getByText(/Stage 1: Set up the show, at home/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Asking for your club' })).toBeInTheDocument();
+    expect(screen.queryByText(/AKC/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Send a note/ })).toBeInTheDocument();
     expect(screen.getByText(/Would you run a real show on this/)).toBeInTheDocument();
+  });
+
+  it('saves a tick as its own key and counts it on the task and the stage', async () => {
+    mockRpc.mockResolvedValue({ data: null, error: null });
+    const { user } = renderPage();
+    await screen.findByRole('heading', { name: 'Mock show test' });
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: /^1\.1 / })).toBeEnabled());
+
+    await user.click(screen.getByRole('checkbox', { name: /^1\.1 / }));
+
+    expect(mockRpc).toHaveBeenCalledWith('merge_user_preferences', {
+      p_user_id: 'tester-1',
+      p_app: 'myk9show',
+      p_category: 'data',
+      p_patch: { mockStep1_1: true },
+    });
+    expect(screen.getByRole('checkbox', { name: /^1\.1 / })).toBeChecked();
+    expect(screen.getByLabelText('Task 1: 1 of 8 steps ticked')).toBeInTheDocument();
+    expect(screen.getByText('1 of 45')).toBeInTheDocument();
+  });
+
+  it('saves both minutes with the task under its own key', async () => {
+    mockRpc.mockResolvedValue({ data: null, error: null });
+    const { user } = renderPage();
+    await screen.findByRole('heading', { name: 'Mock show test' });
+    await waitFor(() =>
+      expect(
+        screen.getByLabelText('Minutes it took', { selector: '#mock-minutes-2' })
+      ).toBeEnabled()
+    );
+
+    await user.type(
+      screen.getByLabelText('Minutes it took', { selector: '#mock-minutes-2' }),
+      '30'
+    );
+    await user.type(
+      screen.getByLabelText('Minutes in your Access program (roughly)', {
+        selector: '#mock-access-minutes-2',
+      }),
+      '10'
+    );
+    await user.tab();
+
+    const patches = mockRpc.mock.calls.map(call => call[1].p_patch);
+    expect(patches).toEqual([{ mockTask2: { minutes: 30 } }, { mockTaskAccess2: { minutes: 10 } }]);
+  });
+
+  it('saving Access minutes sends a patch holding only mockTaskAccess3', async () => {
+    mockRpc.mockResolvedValue({ data: null, error: null });
+    authState.prefs = { mockTask3: { done: true, minutes: 15 } };
+    const { user } = renderPage();
+    await screen.findByRole('heading', { name: 'Mock show test' });
+    const access = await screen.findByLabelText('Minutes in your Access program (roughly)', {
+      selector: '#mock-access-minutes-3',
+    });
+    await waitFor(() => expect(access).toBeEnabled());
+    // The older { done, minutes } row still reads as 15 minutes.
+    expect(screen.getByLabelText('Minutes it took', { selector: '#mock-minutes-3' })).toHaveValue(
+      15
+    );
+
+    await user.type(access, '40');
+    await user.tab();
+
+    expect(mockRpc).toHaveBeenCalledTimes(1);
+    expect(mockRpc).toHaveBeenCalledWith('merge_user_preferences', {
+      p_user_id: 'tester-1',
+      p_app: 'myk9show',
+      p_category: 'data',
+      p_patch: { mockTaskAccess3: { minutes: 40 } },
+    });
+  });
+
+  it('shows no "0 of N" counts when the saved ticks could not be loaded', async () => {
+    authState.prefsFail = true;
+    renderPage();
+
+    await screen.findByText(/Could not load your ticks and minutes/);
+    expect(screen.queryByText(/^\d+ of \d+$/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/steps ticked/)).not.toBeInTheDocument();
+  });
+
+  it('with two saves of one tick both failing, ends where it started', async () => {
+    const rejects: Array<(error: Error) => void> = [];
+    mockRpc.mockImplementation(
+      () => new Promise((_resolve, reject) => rejects.push(reject as (error: Error) => void))
+    );
+    const { user } = renderPage();
+    await screen.findByRole('heading', { name: 'Mock show test' });
+    const box = await screen.findByRole('checkbox', { name: /^2\.3 / });
+    await waitFor(() => expect(box).toBeEnabled());
+
+    await user.click(box);
+    await user.click(box);
+    await waitFor(() => expect(rejects).toHaveLength(2));
+    rejects[0]!(new Error('offline'));
+    rejects[1]!(new Error('offline'));
+
+    await waitFor(() => expect(mockRpc).toHaveBeenCalledTimes(2));
+    await screen.findAllByText(/That tick was not saved/);
+    await waitFor(() => expect(box).not.toBeChecked());
+  });
+
+  it('says so in plain words and unticks the step when the save fails offline', async () => {
+    mockRpc.mockRejectedValue(new TypeError('Failed to fetch'));
+    const { user } = renderPage();
+    await screen.findByRole('heading', { name: 'Mock show test' });
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: /^2\.1 / })).toBeEnabled());
+
+    await user.click(screen.getByRole('checkbox', { name: /^2\.1 / }));
+
+    const messages = await screen.findAllByText(
+      /That tick was not saved, so it is not ticked\. You may be offline/
+    );
+    expect(messages.length).toBeGreaterThan(0);
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: /^2\.1 / })).not.toBeChecked());
+    expect(screen.getByLabelText('Task 2: 0 of 4 steps ticked')).toBeInTheDocument();
+  });
+
+  it('does not park a tick as saved while the browser is offline: it fails and unticks', async () => {
+    mockRpc.mockRejectedValue(new TypeError('Failed to fetch'));
+    const { user } = renderPage();
+    await screen.findByRole('heading', { name: 'Mock show test' });
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: /^2\.2 / })).toBeEnabled());
+
+    onlineManager.setOnline(false);
+    try {
+      await user.click(screen.getByRole('checkbox', { name: /^2\.2 / }));
+      expect((await screen.findAllByText(/That tick was not saved/)).length).toBeGreaterThan(0);
+      expect(screen.getByRole('checkbox', { name: /^2\.2 / })).not.toBeChecked();
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 
   it('sends a secretary of an ordinary club back to the account page', async () => {

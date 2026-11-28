@@ -37,7 +37,7 @@ export interface AnsweredQuestion {
   /** Real tool names only. */
   toolsUsed: string[];
   guideSources: VerifiedGuideQuote[];
-  /** Set only when guides was the sole source and refused or tripped the money pre-check on a supportMode request. */
+  /** Set only when guides was the sole source and refused or tripped the destructive-action pre-check on a supportMode request. */
   escalation: SupportEscalationPayload | null;
   escalationCause: SupportQuoteRefusal | 'precheck' | null;
   /**
@@ -135,27 +135,24 @@ export function guideSourcesForEvent(
 /** One classifier call, then each chosen source answered under its own guard, in parallel. */
 export async function answerQuestion(input: AnswerQuestionInput): Promise<AnsweredQuestion> {
   const hasVerifiedShow = input.userContext.showId !== null;
-  const {
-    sources: chosen,
-    needsShow,
-    fallback,
-  } = await classifyQuestionSources({
+  const classified = await classifyQuestionSources({
     message: input.message,
     hasVerifiedShow,
     showRegistries: input.userContext.showRegistries ?? [],
     call: input.call,
   });
-  // Money and destructive-action pre-check: only a question routed to the guides alone (app
-  // help). Rules and show-data questions that merely use money words ("how many entries have
-  // paid?", "AKC withdrawal rule") are answered. A mixed route is answered too: its guide
-  // section is quoted from the guides under the support prompt, which never answers account money.
+  const { fallback } = classified;
+  // MYK9-2505 (owner): with no verdict, Get Help uses the guides alone for every question, never
+  // show data or the rulebook, so the guide prompt's hand-off for one person's own money applies
+  // without sorting questions by wording.
+  const guidesFallback = fallback && input.supportMode;
+  const chosen: AskQSource[] = guidesFallback ? ['guides'] : classified.sources;
+  const needsShow = guidesFallback ? false : classified.needsShow;
+  // Destructive-action pre-check: only a question routed to the guides alone (app help). A
+  // support-mode classifier failure is already guides-only above.
   const guidesOnly = chosen.length === 1 && chosen[0] === 'guides' && !needsShow;
-  // A classifier failure (fallback) counts as guides-only for this check only: with no verdict,
-  // a refund or delete question must not reach show data or the rulebook.
   const precheck =
-    (guidesOnly || fallback) && input.supportMode
-      ? getSupportEscalationForQuestion(input.message)
-      : null;
+    guidesOnly && input.supportMode ? getSupportEscalationForQuestion(input.message) : null;
   if (precheck) {
     return {
       sources: chosen,

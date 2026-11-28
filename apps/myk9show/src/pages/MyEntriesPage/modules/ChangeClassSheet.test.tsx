@@ -43,7 +43,7 @@ function availability(overrides: Record<string, unknown>) {
 const onSent = vi.fn();
 const onOpenChange = vi.fn();
 
-function renderSheet() {
+function renderSheet(allowSameDayMoveUps?: boolean) {
   render(
     <ChangeClassSheet
       open
@@ -54,6 +54,7 @@ function renderSheet() {
       className="Container Novice A"
       currentClassId="class-novice-a"
       dogClassIds={new Set(['class-novice-a', 'class-interior'])}
+      allowSameDayMoveUps={allowSameDayMoveUps}
       onSent={onSent}
     />
   );
@@ -89,6 +90,54 @@ describe('ChangeClassSheet', () => {
       'aria-disabled',
       'true'
     );
+  });
+
+  describe('same-day move-ups switch (shows.allow_same_day_move_ups)', () => {
+    beforeEach(() => {
+      mocks.classes = [
+        availability({
+          classId: 'class-novice-a',
+          className: 'Container Novice A',
+          trialId: 't1',
+          trialDate: '2026-03-07',
+        }),
+        availability({
+          classId: 'class-same-trial',
+          className: 'Container Advanced',
+          trialId: 't1',
+          trialDate: '2026-03-07',
+        }),
+        availability({
+          classId: 'class-other-trial-same-day',
+          className: 'Container Excellent',
+          trialId: 't2',
+          trialName: 'Trial 3',
+          trialDate: '2026-03-07',
+        }),
+        availability({
+          classId: 'class-other-day',
+          className: 'Container Master',
+          trialId: 't3',
+          trialName: 'Trial 4',
+          trialDate: '2026-03-08',
+        }),
+      ];
+    });
+
+    it('omits classes in another trial on the same day when the switch is off', () => {
+      renderSheet(false);
+      expect(screen.queryByText(/Container Excellent/)).not.toBeInTheDocument();
+      expect(screen.getByText(/Container Advanced/)).toBeInTheDocument();
+      expect(screen.getByText(/Container Master/)).toBeInTheDocument();
+    });
+
+    it.each([
+      ['on', true],
+      ['unknown', undefined],
+    ])('lists them when the switch is %s', (_label, value) => {
+      renderSheet(value);
+      expect(screen.getByText(/Container Excellent/)).toBeInTheDocument();
+    });
   });
 
   it('offers the three reasons in plain words', () => {

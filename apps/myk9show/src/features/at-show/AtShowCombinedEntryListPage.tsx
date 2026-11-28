@@ -411,7 +411,11 @@ export const AtShowCombinedEntryListPage: React.FC = () => {
             onDismiss={dismissNudge}
           />
         )}
-        <EntryListNotices partial={entriesIncomplete && entries.length > 0} own={ownershipNotice} />
+        <EntryListNotices
+          partial={entriesIncomplete && entries.length > 0}
+          own={ownershipNotice}
+          onRetry={manualRefresh}
+        />
         <EntryListPage
           classId={classIdA}
           combined={{

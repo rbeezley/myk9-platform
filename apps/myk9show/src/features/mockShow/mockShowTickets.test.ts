@@ -87,7 +87,10 @@ describe('mock show notes', () => {
 
   it('names the task in the subject', () => {
     expect(buildMockTestSubject({ part: 'task', number: 3 }, 'x')).toBe(
-      'Mock test · Task 3: Key in 10 mail-in entries'
+      'Mock test · Task 3: Key in the mail-in entries'
+    );
+    expect(buildMockTestSubject({ part: 'task', number: 0 }, 'x')).toBe(
+      'Mock test · Asking for your club'
     );
     expect(buildMockTestSubject({ part: 'closing', number: 1 }, 'x')).toContain(
       'Closing question 1: Would you run a real show on this?'
@@ -112,7 +115,7 @@ describe('mock show notes', () => {
     expect(mockRpc).toHaveBeenCalledTimes(1);
     expect(mockRpc).toHaveBeenCalledWith('create_support_ticket', {
       p_owner_id: 'tester-1',
-      p_subject: 'Mock test · Task 3: Key in 10 mail-in entries',
+      p_subject: 'Mock test · Task 3: Key in the mail-in entries',
       p_diagnostics: expect.objectContaining({
         kind: 'mock-test',
         mockTest: { part: 'task', number: 3 },
@@ -121,6 +124,39 @@ describe('mock show notes', () => {
       p_is_show_day_priority: false,
       p_body: 'The Add entry button was hard to find.',
     });
+  });
+
+  it('"Asking for your club" (task 0) gets its own ticket, not task 3\'s', async () => {
+    const { messageInsert } = stubTables([ticketRow()]);
+    mockRpc.mockResolvedValue({ data: [{ id: 'club-ticket' }], error: null });
+
+    const result = await saveMockNote({
+      ownerId: 'tester-1',
+      target: { part: 'task', number: 0 },
+      body: 'The email took an hour.',
+      diagnostics: diagnosticsFor({ part: 'task', number: 0 }),
+    });
+
+    expect(result).toEqual({ ticketId: 'club-ticket' });
+    expect(messageInsert).not.toHaveBeenCalled();
+    expect(mockRpc).toHaveBeenCalledWith(
+      'create_support_ticket',
+      expect.objectContaining({
+        p_subject: 'Mock test · Asking for your club',
+        p_diagnostics: expect.objectContaining({ mockTest: { part: 'task', number: 0 } }),
+      })
+    );
+  });
+
+  it('still finds a ticket a tester opened before the script changed (old subject, same mark)', () => {
+    const old = {
+      id: 'old',
+      ownerId: 'tester-1',
+      subject: 'Mock test · Task 3: Key in 10 mail-in entries',
+      diagnostics: { kind: 'mock-test', mockTest: { part: 'task', number: 3 } },
+    } as never;
+    expect(findMockTestTicket([old], 'tester-1', { part: 'task', number: 3 })?.id).toBe('old');
+    expect(findMockTestTicket([old], 'tester-1', { part: 'task', number: 0 })).toBeNull();
   });
 
   it('a second note on the same task adds a message to that ticket and opens no other', async () => {

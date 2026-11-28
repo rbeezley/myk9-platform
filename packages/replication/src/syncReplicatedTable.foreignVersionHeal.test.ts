@@ -121,8 +121,16 @@ describe('foreign rows with a higher serverVersion heal in one sync (MYK9-1632)'
     expect((await table.getReplicatedRow('e1'))?.data.name).toBe('server-1');
   });
 
-  it("still skips an older download for another account's row (MYK9-1148)", async () => {
+  it("still skips an older download for another account's unsent row (MYK9-1148)", async () => {
     await seed('user-b', 31);
+    const { databaseManager, REPLICATION_STORES } = await import('./core/DatabaseManager');
+    const db = await databaseManager.getDatabase('heal');
+    const stored = await db.get(REPLICATION_STORES.REPLICATED_TABLES, [table.getTableName(), 'e1']);
+    await db.put(REPLICATION_STORES.REPLICATED_TABLES, {
+      ...stored,
+      isDirty: true,
+      syncStatus: 'pending',
+    });
 
     await fullSync();
 

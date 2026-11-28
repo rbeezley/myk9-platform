@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { EntryStatus } from '@/types/show-registration-types';
 import {
   canChangeClass,
+  classChangesClosedByShow,
   declinedClassChangeReason,
   listChangeClassOptions,
   type ChangeClassRowContext,
@@ -33,6 +34,33 @@ describe('canChangeClass', () => {
     ['a missing show', { hasShowId: false }],
   ])('is not offered for %s', (_name, change) => {
     expect(canChangeClass({ ...OPEN, ...change })).toBe(false);
+  });
+
+  it('is hidden when entries have closed and the show does not allow changes after close', () => {
+    expect(canChangeClass({ ...OPEN, closedByShowSwitch: true })).toBe(false);
+  });
+});
+
+describe('classChangesClosedByShow', () => {
+  const order = (allow: boolean | undefined) => ({
+    entryCloseDate: new Date(2026, 0, 10),
+    allowClassChangesAfterClose: allow,
+    classes: [
+      { trialTimezone: 'America/New_York', trialNumber: 1, trialDate: new Date(2026, 0, 17) },
+    ] as never,
+  });
+  const afterClose = new Date('2026-01-12T17:00:00Z');
+  const closeDay = new Date('2026-01-10T17:00:00Z');
+
+  it('is true only when the switch is off AND the close day is behind us', () => {
+    expect(classChangesClosedByShow(order(false), afterClose)).toBe(true);
+    expect(classChangesClosedByShow(order(false), closeDay)).toBe(false);
+  });
+
+  it('reads an on or unknown switch as allowed', () => {
+    expect(classChangesClosedByShow(order(true), afterClose)).toBe(false);
+    expect(classChangesClosedByShow(order(undefined), afterClose)).toBe(false);
+    expect(classChangesClosedByShow(undefined, afterClose)).toBe(false);
   });
 });
 

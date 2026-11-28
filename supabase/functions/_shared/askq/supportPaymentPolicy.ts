@@ -12,20 +12,32 @@ export function isPaymentOrRefundQuestion(message: string): boolean {
 // go straight to a person. A dispute worded another way gets a guide quote and the offer of a
 // person, never an answer about her account. Do not grow this into a classifier: a phrase list
 // cannot tell a policy question from a dispute (Codex rounds 1-2 on #4539).
-const ALWAYS_TO_A_PERSON: RegExp[] = [
-  // charged or billed twice: "charged me twice", "Stripe charge me twice", "billed twice"
-  /\b(?:charged?|billed?|bill|paid|pay)\s+(?:me\s+|us\s+)?(?:twice|double|two\s+times)\b/i,
-  /\bdouble[-\s]?(?:charged|billed|charge|payment)\b/i,
-  /\bduplicate\s+(?:charges?|payments?)\b/i,
-  // "refund me", "refund my entry", "refund our order"
-  /\brefund\s+(?:me|my|us|our)\b/i,
-  // "my card was declined", "payment declined"
-  /\bdeclined\b/i,
-  // "I have not received my refund", "never got the payout"
-  /\b(?:haven't|have\s+not|hasn't|has\s+not|never|didn't|did\s+not|not)\s+(?:yet\s+)?(?:received|got|gotten)\s+(?:my\s+|our\s+|the\s+|a\s+)?(?:refunds?|payouts?|payments?|money|deposits?)\b/i,
+// A direct request for a refund: "Please refund my entry", "Can you refund me?".
+const REFUND_REQUESTS: RegExp[] = [
+  /\bplease\s+refund\b/i,
+  /\b(?:can|could|would|will)\s+you\s+(?:please\s+)?refund\b/i,
+  /\brefund\s+me\b/i,
+  /\bi\s+(?:want|need|would\s+like|'d\s+like)\s+(?:a|my)\s+refund\b/i,
 ];
 
-/** An unmistakable dispute about one charge, refund or payout: it goes straight to a person. */
+// A report that it already happened to her: "Stripe charged me twice", "my card was declined".
+const DISPUTE_REPORTS: RegExp[] = [
+  /\b(?:charged|billed)\s+(?:me\s+|us\s+)?(?:twice|double|two\s+times)\b/i,
+  /\bcharge[ds]?\s+(?:me|us)\s+(?:twice|double|two\s+times)\b/i,
+  /\b(?:i|we)\s+paid\s+(?:twice|double|two\s+times)\b/i,
+  /\b(?:i|we)\s+(?:was|were|got|have\s+been|'ve\s+been)\s+(?:double[-\s]?)(?:charged|billed)\b/i,
+  /\b(?:card|payment)\s+(?:was|got|has\s+been|keeps\s+getting)\s+declined\b/i,
+  /\bwhy\s+(?:was|is|did|does)\s+(?:my|our)\b[^?]*\bdeclined\b/i,
+  /\b(?:i|we)\s+(?:still\s+)?(?:have\s+not|haven't|never|did\s+not|didn't)\s+(?:yet\s+)?(?:received|got|gotten)\s+(?:my|our|the|a)\s+(?:refund|payout|payment|money|deposit)s?\b/i,
+];
+
+// "Will I be charged twice?", "What happens if a payment is declined?": a question about the
+// policy, which the guides answer.
+const HYPOTHETICAL = /\b(?:will|would|could|might|if|what\s+happens|in\s+case|avoid|prevent)\b/i;
+
+/** An unmistakable request or dispute about her own money: it goes straight to a person. */
 export function needsPaymentEscalation(message: string): boolean {
-  return ALWAYS_TO_A_PERSON.some(pattern => pattern.test(message));
+  if (REFUND_REQUESTS.some(pattern => pattern.test(message))) return true;
+  if (HYPOTHETICAL.test(message)) return false;
+  return DISPUTE_REPORTS.some(pattern => pattern.test(message));
 }

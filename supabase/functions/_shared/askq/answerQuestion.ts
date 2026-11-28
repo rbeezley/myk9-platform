@@ -10,6 +10,7 @@ import {
 } from './sourceAnswerers.ts';
 import { joinSourceSections, NEEDS_SHOW_SENTENCE, type SourceSection } from './sourceJoin.ts';
 import { getSupportEscalationForQuestion, type SupportEscalationPayload } from './supportMode.ts';
+import { isPaymentOrRefundQuestion } from './supportPaymentPolicy.ts';
 import type {
   SupportQuoteRefusal,
   SupportQuoteRejection,
@@ -135,16 +136,18 @@ export function guideSourcesForEvent(
 /** One classifier call, then each chosen source answered under its own guard, in parallel. */
 export async function answerQuestion(input: AnswerQuestionInput): Promise<AnsweredQuestion> {
   const hasVerifiedShow = input.userContext.showId !== null;
-  const {
-    sources: chosen,
-    needsShow,
-    fallback,
-  } = await classifyQuestionSources({
+  const classified = await classifyQuestionSources({
     message: input.message,
     hasVerifiedShow,
     showRegistries: input.userContext.showRegistries ?? [],
     call: input.call,
   });
+  const { fallback } = classified;
+  // MYK9-2505: with no verdict, a money question goes to the guides alone, never to show data
+  // or the rulebook, so the guide prompt's hand-off for one person's own money still applies.
+  const moneyFallback = fallback && input.supportMode && isPaymentOrRefundQuestion(input.message);
+  const chosen: AskQSource[] = moneyFallback ? ['guides'] : classified.sources;
+  const needsShow = moneyFallback ? false : classified.needsShow;
   // Money and destructive-action pre-check: only a question routed to the guides alone (app
   // help). Rules and show-data questions that merely use money words ("how many entries have
   // paid?", "AKC withdrawal rule") are answered. A mixed route is answered too: its guide

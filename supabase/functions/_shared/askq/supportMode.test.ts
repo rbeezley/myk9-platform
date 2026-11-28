@@ -39,9 +39,17 @@ describe('AskQ support mode', () => {
     'Can my club charge a fee?',
     'Where is my refund for Heartland?',
     'When will my payout for last weekend arrive?',
+    'Will the club refund my service fee if the show is cancelled?',
+    'How do I avoid paying twice?',
+    'What happens if a payment is declined?',
+    'What if I have not received my payout?',
   ])('sends the money question to the guide path: %s', question => {
     expect(isPaymentOrRefundQuestion(question)).toBe(true);
     expect(getSupportEscalationForQuestion(question)).toBeNull();
+  });
+
+  it('does not treat an entry status word as a money dispute', () => {
+    expect(getSupportEscalationForQuestion('What does Declined mean on my entry?')).toBeNull();
   });
 
   it.each([

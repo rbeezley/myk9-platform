@@ -492,6 +492,20 @@ describe('money pre-check runs only on guides-only routes (supportMode)', () => 
       expect(runTool).not.toHaveBeenCalled();
     });
 
+    it('sends any other money question to the guides alone on a classifier failure', async () => {
+      const model = stubModel({ verdict: 'garbage', showData: 'x', rulebook: RULE_REPLY });
+      const { promise, runTool } = run(model, {
+        message: 'Where is my refund?',
+        supportMode: true,
+      });
+      const answered = await promise;
+      expect(model.recorded.guides).toHaveLength(1);
+      expect(model.recorded.showData).toHaveLength(0);
+      expect(model.recorded.rulebook).toHaveLength(0);
+      expect(runTool).not.toHaveBeenCalled();
+      expect(answered.escalation).toMatchObject({ escalate: true });
+    });
+
     it('still answers an ordinary question on a classifier failure', async () => {
       const model = stubModel({ verdict: 'garbage', showData: 'Running now: 2.' });
       const answered = await run(model, {

@@ -190,6 +190,12 @@ export const queryKeys = {
    */
   classChangeFeeQuote: (showId: string, entryId: string, classIds: readonly string[]) =>
     ['shows', showId, 'class-change-fee-quote', entryId, ...classIds] as const,
+  /**
+   * The secretary list's one batch quote for every waiting request (MYK9-2571).
+   * Its own key, never shared with `classChangeFeeQuote`'s shape; under `show(id)`.
+   */
+  classChangeFeeQuotesBatch: (showId: string, pairsKey: string) =>
+    ['shows', showId, 'class-change-fee-quotes-batch', pairsKey] as const,
   upcomingShows: ['shows', 'upcoming'] as const,
 
   // Class Requirements

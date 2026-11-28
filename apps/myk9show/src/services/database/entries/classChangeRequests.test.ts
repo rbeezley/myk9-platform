@@ -11,6 +11,7 @@ import {
   cancelClassChange,
   classChangeReasonLabel,
   quoteClassChangeFees,
+  quoteClassChangeFeesBatch,
   requestClassChange,
 } from './classChangeRequests';
 import {
@@ -110,6 +111,45 @@ describe('quoteClassChangeFees (MYK9-2571)', () => {
     await expect(quoteClassChangeFees('entry-1', ['class-2'])).rejects.toEqual({ code: '42501' });
     mocks.rpc.mockClear();
     expect(await quoteClassChangeFees('entry-1', [])).toEqual({});
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe('quoteClassChangeFeesBatch (MYK9-2571)', () => {
+  const PAIRS = [
+    { entryId: 'entry-1', toClassId: 'class-2' },
+    { entryId: 'entry-2', toClassId: 'class-3' },
+  ];
+
+  it('asks once, with the entries and classes as parallel arrays', async () => {
+    mocks.rpc.mockResolvedValue({ data: [], error: null });
+    await quoteClassChangeFeesBatch(PAIRS);
+    expect(mocks.rpc).toHaveBeenCalledTimes(1);
+    expect(mocks.rpc).toHaveBeenCalledWith('quote_class_change_fees_batch', {
+      p_entry_ids: ['entry-1', 'entry-2'],
+      p_to_class_ids: ['class-2', 'class-3'],
+    });
+  });
+
+  it('keys each row by entry and class, and reads an unpriced or 0 fee as unknown', async () => {
+    mocks.rpc.mockResolvedValue({
+      data: [
+        { entry_id: 'entry-1', to_class_id: 'class-2', from_fee: 30, to_fee: '45.00' },
+        { entry_id: 'entry-2', to_class_id: 'class-3', from_fee: 0, to_fee: null },
+      ],
+      error: null,
+    });
+    expect(await quoteClassChangeFeesBatch(PAIRS)).toEqual({
+      'entry-1:class-2': { fromFee: 30, toFee: 45 },
+      'entry-2:class-3': { fromFee: null, toFee: null },
+    });
+  });
+
+  it('throws on a failed quote, and asks nothing for no pairs', async () => {
+    mocks.rpc.mockResolvedValue({ data: null, error: { code: '22023' } });
+    await expect(quoteClassChangeFeesBatch(PAIRS)).rejects.toEqual({ code: '22023' });
+    mocks.rpc.mockClear();
+    expect(await quoteClassChangeFeesBatch([])).toEqual({});
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
 });

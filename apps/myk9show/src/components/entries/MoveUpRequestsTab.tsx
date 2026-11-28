@@ -79,11 +79,13 @@ export const MoveUpRequestsTab: React.FC<MoveUpRequestsTabProps> = ({ showId, on
   /** The class-capacity read failed, so move-up TARGETS are unknown. */
   const [classesError, setClassesError] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
-  // Each request's fee quote loads on its own and never holds up the list (MYK9-2571).
+  // One batch quote for every waiting request with a class, loaded apart from the
+  // list so it never holds it up (MYK9-2571). Built from all requests, not the
+  // search-filtered view.
   const feeQuotes = useClassChangeFeeQuotes(
     showId,
     Object.values(details).flatMap(d =>
-      d.targetClassId ? [{ entryId: d.entryId, targetClassId: d.targetClassId }] : []
+      d.targetClassId ? [{ entryId: d.entryId, toClassId: d.targetClassId }] : []
     )
   );
 
@@ -146,6 +148,13 @@ export const MoveUpRequestsTab: React.FC<MoveUpRequestsTabProps> = ({ showId, on
     } finally {
       setIsLoading(false);
     }
+  };
+
+  // The Refresh buttons ask for the fee quotes again too; no card shows an amount
+  // until the new answer lands (MYK9-2571).
+  const refresh = () => {
+    void feeQuotes.refetch();
+    return loadData();
   };
 
   const afterChange = async () => {
@@ -289,7 +298,7 @@ export const MoveUpRequestsTab: React.FC<MoveUpRequestsTabProps> = ({ showId, on
             they asked for.
           </p>
         </div>
-        <Button variant="outline" size="sm" onClick={loadData}>
+        <Button variant="outline" size="sm" onClick={refresh}>
           <RefreshCw className="h-4 w-4 mr-2" />
           Refresh
         </Button>
@@ -330,7 +339,7 @@ export const MoveUpRequestsTab: React.FC<MoveUpRequestsTabProps> = ({ showId, on
             <p className="mt-1 text-sm text-muted-foreground">
               We don&rsquo;t know whether this show has any pending requests.
             </p>
-            <Button className="mt-4" onClick={loadData}>
+            <Button className="mt-4" onClick={refresh}>
               Try again
             </Button>
           </CardContent>
@@ -392,7 +401,7 @@ export const MoveUpRequestsTab: React.FC<MoveUpRequestsTabProps> = ({ showId, on
                     targetClass && !classesError
                       ? enteredNote(targetClass.accepted_count, targetClass.max_entries)
                       : null,
-                  feeNote: requestFeeNote(feeQuotes[request.id]),
+                  feeNote: requestFeeNote(feeQuotes.quoteFor(request.id, stored?.targetClassId)),
                 }}
                 acceptDisabledReason={detailsError ? MOVE_UP_COPY.targetUnreadable : null}
                 isBusy={isProcessing}

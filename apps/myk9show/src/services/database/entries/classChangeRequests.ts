@@ -134,10 +134,14 @@ export interface ClassChangeFeeQuote {
 // The generated Database types gain this RPC at the post-push types regen; a
 // narrow client keeps the call typed until then (useMyEntryQueuePlaces).
 interface QuoteFeesRpcClient {
-  rpc: (
+  rpc(
     functionName: 'quote_class_change_fees',
     args: { p_entry_id: string; p_to_class_ids: string[] }
-  ) => Promise<{ data: unknown; error: unknown }>;
+  ): Promise<{ data: unknown; error: unknown }>;
+  rpc(
+    functionName: 'quote_class_change_fees_batch',
+    args: { p_entry_ids: string[]; p_to_class_ids: string[] }
+  ): Promise<{ data: unknown; error: unknown }>;
 }
 
 function feeOrNull(value: unknown): number | null {
@@ -174,6 +178,56 @@ export async function quoteClassChangeFees(
     };
     if (typeof classId === 'string') {
       quotes[classId] = { fromFee: feeOrNull(fromFee), toFee: feeOrNull(toFee) };
+    }
+  }
+  return quotes;
+}
+
+/** One (entry, asked-for class) pair for the batch quote. */
+export interface ClassChangeFeePair {
+  entryId: string;
+  toClassId: string;
+}
+
+/** The lookup key the batch answer is keyed by. */
+export const classChangeFeePairKey = (entryId: string, toClassId: string) =>
+  `${entryId}:${toClassId}`;
+
+/**
+ * The server's quote for many requests in one call (`quote_class_change_fees_batch`,
+ * the single-entry quote per pair), keyed by {@link classChangeFeePairKey}. A pair
+ * missing from the result is unknown. Throws on a failed call.
+ */
+export async function quoteClassChangeFeesBatch(
+  pairs: readonly ClassChangeFeePair[]
+): Promise<Record<string, ClassChangeFeeQuote>> {
+  if (pairs.length === 0) return {};
+  const { data, error } = await (supabase as unknown as QuoteFeesRpcClient).rpc(
+    'quote_class_change_fees_batch',
+    {
+      p_entry_ids: pairs.map(pair => pair.entryId),
+      p_to_class_ids: pairs.map(pair => pair.toClassId),
+    }
+  );
+  if (error) throw error;
+  const quotes: Record<string, ClassChangeFeeQuote> = {};
+  for (const row of Array.isArray(data) ? data : []) {
+    const {
+      entry_id: entryId,
+      to_class_id: classId,
+      from_fee: fromFee,
+      to_fee: toFee,
+    } = (row ?? {}) as {
+      entry_id?: unknown;
+      to_class_id?: unknown;
+      from_fee?: unknown;
+      to_fee?: unknown;
+    };
+    if (typeof entryId === 'string' && typeof classId === 'string') {
+      quotes[classChangeFeePairKey(entryId, classId)] = {
+        fromFee: feeOrNull(fromFee),
+        toFee: feeOrNull(toFee),
+      };
     }
   }
   return quotes;

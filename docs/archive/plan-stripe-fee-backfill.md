@@ -1,6 +1,6 @@
 # Nightly retry for a missing Stripe processing fee
 
-> **Status:** Active
+> **Status:** Complete
 
 Tracking: MYK9-2541. Owner decision 3 (2026-11-27): "Nightly retry". Money code, design first.
 

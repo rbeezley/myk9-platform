@@ -13,7 +13,9 @@
 -- a cheaper and an equal class, an unpriced class (show 2 has no fees), a broken
 -- (cyclic) chain, another show's class dropped, the owner, co-owner and the
 -- club's secretary allowed, an outsider and anon refused, the junior step equal
--- to price_entry_fee(..., true) run as the secretary, and that nothing is written.
+-- to price_entry_fee(..., true) run as the secretary, price_entry_fee still
+-- refusing the override from a non-secretary, the grants on the quote and the
+-- pricing core, and that nothing is written.
 
 begin;
 
@@ -285,6 +287,20 @@ begin
 end;
 $$;
 
+create function pg_temp.junior_override_state(caller uuid)
+returns text language plpgsql as $$
+begin
+  perform set_config('request.jwt.claim.sub', caller::text, true);
+  perform set_config('request.jwt.claims',
+    jsonb_build_object('sub', caller, 'role', 'authenticated')::text, true);
+  perform * from private.price_entry_fee('00000000-0000-0000-0000-000002571002',
+    '00000000-0000-0000-0000-000002571012', false, true);
+  return 'no error';
+exception when others then
+  return sqlstate;
+end;
+$$;
+
 create temp table asked_junior on commit drop as
   select array[
     '00000000-0000-0000-0000-000002571011',
@@ -353,11 +369,22 @@ select pg_temp.refused('anon cannot execute it', null, 'anon',
   '00000000-0000-0000-0000-000002571031');
 
 -- ---- Grants and no writes ----------------------------------------------------
-select pg_temp.expect('grants: authenticated only',
+select pg_temp.expect('grants: the quote is authenticated only',
   (has_function_privilege('anon', 'public.quote_class_change_fees(uuid, uuid[])', 'execute')::text
    || ',' ||
+   has_function_privilege('service_role', 'public.quote_class_change_fees(uuid, uuid[])', 'execute')::text
+   || ',' ||
    has_function_privilege('authenticated', 'public.quote_class_change_fees(uuid, uuid[])', 'execute')::text),
-  'false,true');
+  'false,false,true');
+select pg_temp.expect('grants: no API role may run the pricing core or price_entry_fee',
+  (select string_agg(has_function_privilege(r, f, 'execute')::text, ',' order by f, r)
+     from unnest(array['anon', 'authenticated', 'service_role']) r,
+          unnest(array['private.price_entry_fee_core(uuid, uuid, boolean, boolean)',
+                       'private.price_entry_fee(uuid, uuid, boolean, boolean)']) f),
+  'false,false,false,false,false,false');
+select pg_temp.expect('price_entry_fee still refuses the override from a non-secretary',
+  (select pg_temp.junior_override_state('00000000-0000-0000-0000-000002571201')),
+  '42501');
 
 select pg_temp.expect('no entry changed',
   ((select jsonb_object_agg(e.id::text, to_jsonb(e)) from public.entries e

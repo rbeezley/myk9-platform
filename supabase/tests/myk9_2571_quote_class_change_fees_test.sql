@@ -7,7 +7,7 @@
 --   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/myk9_2571_quote_class_change_fees_test.sql
 --
 -- Show 1: pre-entry $25, day-of $30, junior $15. Classes: A no fee of its own
--- (the show's), B $40, C $20, D $25, G in another show.
+-- (the show's), B $40, C $20, D $25, H $8 (below the junior fee), G in another show.
 -- Covers: regular, day-of, declared junior, desk-override junior (override set,
 -- declared false), an A -> B -> C move chain whose declaration is on the root,
 -- a cheaper and an equal class, an unpriced class (show 2 has no fees), a broken
@@ -54,7 +54,10 @@ values
   ('00000000-0000-0000-0000-000002571013', '00000000-0000-0000-0000-000002571004', 'Container Excellent A', 'upcoming', 20),
   ('00000000-0000-0000-0000-000002571014', '00000000-0000-0000-0000-000002571004', 'Container Master A', 'upcoming', 25),
   ('00000000-0000-0000-0000-000002571015', '00000000-0000-0000-0000-000002571005', 'Interior Novice A', 'upcoming', null),
-  ('00000000-0000-0000-0000-000002571016', '00000000-0000-0000-0000-000002571005', 'Interior Advanced A', 'upcoming', null);
+  ('00000000-0000-0000-0000-000002571016', '00000000-0000-0000-0000-000002571005', 'Interior Advanced A', 'upcoming', null),
+  -- H $8: below the $15 junior fee on both tiers ($13 day-of), so the junior
+  -- LEAST picks the class fee here and nowhere else.
+  ('00000000-0000-0000-0000-000002571017', '00000000-0000-0000-0000-000002571004', 'Buried Novice A', 'upcoming', 8);
 
 -- Persons 1 owner, 2 co-owner, 3 outsider, 4 club secretary.
 insert into public.people (id, first_name, last_name, auth_user_id)
@@ -72,12 +75,12 @@ from public.roles where name = 'secretary';
 insert into public.dogs (id, name, call_name, breed, owner_id, co_owner_id)
 select ('00000000-0000-0000-0000-0000025713' || n)::uuid, 'MYK9-2571 Dog ' || n, 'Dog' || n,
   'Beagle', '00000000-0000-0000-0000-000002571101', '00000000-0000-0000-0000-000002571102'
-from generate_series(21, 30) n;
+from generate_series(21, 34) n;
 
 insert into public.dog_registrations (dog_id, organization, registration_number, is_primary)
 select ('00000000-0000-0000-0000-0000025713' || n)::uuid, 'AKC (American Kennel Club)',
   'SR2571' || n, true
-from generate_series(21, 30) n;
+from generate_series(21, 34) n;
 
 -- 31 regular, 32 day-of, 33 declared junior, 34 desk-override junior (declared
 -- false), 35 -> 36 -> 37 a chain (root 35 declared, now in C), 38 in show 2,
@@ -103,6 +106,19 @@ values
    '00000000-0000-0000-0000-000002571002', '00000000-0000-0000-0000-000002571004', 'confirmed', 'pending', 0, 'no-status', false, false, false, null),
   ('00000000-0000-0000-0000-000002571040', '00000000-0000-0000-0000-000002571330', '00000000-0000-0000-0000-000002571011',
    '00000000-0000-0000-0000-000002571002', '00000000-0000-0000-0000-000002571004', 'moved', 'pending', 0, 'no-status', false, false, false, null);
+
+-- 41 declared junior and 42 declared junior day-of, 43 desk override and 44 desk
+-- override day-of, all in H ($8), where the junior LEAST keeps the class fee.
+insert into public.entries (id, dog_id, class_id, show_id, trial_id, entry_status,
+  payment_status, entry_fee, check_in_status, is_scored, is_day_of_show,
+  junior_fee_declared, junior_fee_override_by)
+select ('00000000-0000-0000-0000-0000025710' || n)::uuid,
+       ('00000000-0000-0000-0000-0000025713' || (n - 10))::uuid,
+       '00000000-0000-0000-0000-000002571017', '00000000-0000-0000-0000-000002571002',
+       '00000000-0000-0000-0000-000002571004', 'confirmed', 'pending', 8, 'no-status', false,
+       n in (42, 44), n in (41, 42),
+       case when n in (43, 44) then '00000000-0000-0000-0000-000002571104'::uuid end
+from generate_series(41, 44) n;
 
 -- The chain's destinations are money-neutral and carry no declaration, as
 -- move_up_entry writes them (it copies is_day_of_show only).
@@ -228,22 +244,68 @@ select pg_temp.expect('desk-override junior (declared false)',
     '00000000-0000-0000-0000-000002571013', '15.00|15.00',
     '00000000-0000-0000-0000-000002571014', '15.00|15.00')::text);
 
--- The junior step is price_entry_fee's own: run it as the show's secretary.
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000002571204', true);
-select set_config('request.jwt.claims',
-  jsonb_build_object('sub', '00000000-0000-0000-0000-000002571204', 'role', 'authenticated')::text,
-  true);
-select pg_temp.expect('the junior step equals price_entry_fee with the override',
-  (select string_agg(p.fee::numeric(10,2)::text, ',' order by c.id)
-     from public.classes c,
-          lateral private.price_entry_fee('00000000-0000-0000-0000-000002571002', c.id, false, true) p
-    where c.id = any (((select ids from asked))[1:3])),
-  '15.00,15.00,15.00');
-select pg_temp.expect('the junior step equals price_entry_fee with the override, day-of',
-  (select p.fee::numeric(10,2)::text
-     from private.price_entry_fee('00000000-0000-0000-0000-000002571002',
-       '00000000-0000-0000-0000-000002571012', true, true) p),
-  '15.00');
+-- The junior step is price_entry_fee's own. Each pin quotes as the owner, then
+-- prices the same entry in the same classes with price_entry_fee(..., true) as
+-- the show's secretary, and the two must match class by class. Without the
+-- LEAST the from fee of the H entries (8 / 13) and the to fee of H (8) would
+-- read 15.
+create function pg_temp.pin_junior(label text, entry uuid, targets uuid[])
+returns void language plpgsql as $$
+declare
+  v_got jsonb;
+  v_want jsonb;
+  v_class uuid;
+  v_day_of boolean;
+begin
+  v_got := pg_temp.quote('00000000-0000-0000-0000-000002571201', entry, targets);
+  select e.class_id, coalesce(e.is_day_of_show, false) into v_class, v_day_of
+    from public.entries e where e.id = entry;
+  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000002571204', true);
+  perform set_config('request.jwt.claims',
+    jsonb_build_object('sub', '00000000-0000-0000-0000-000002571204', 'role', 'authenticated')::text,
+    true);
+  select jsonb_object_agg(t.id::text,
+           (select p.fee from private.price_entry_fee(
+              '00000000-0000-0000-0000-000002571002', v_class, v_day_of, true) p)::numeric(10,2)::text
+           || '|' ||
+           (select p.fee from private.price_entry_fee(
+              '00000000-0000-0000-0000-000002571002', t.id, v_day_of, true) p)::numeric(10,2)::text)
+    into v_want
+    from unnest(targets) t(id);
+  perform pg_temp.expect(label, v_got::text, v_want::text);
+end;
+$$;
+
+create temp table asked_junior on commit drop as
+  select array[
+    '00000000-0000-0000-0000-000002571011',
+    '00000000-0000-0000-0000-000002571012',
+    '00000000-0000-0000-0000-000002571013',
+    '00000000-0000-0000-0000-000002571014',
+    '00000000-0000-0000-0000-000002571017'
+  ]::uuid[] as ids;
+
+select pg_temp.pin_junior('junior pin: declared, regular, from A',
+  '00000000-0000-0000-0000-000002571033', (select ids from asked_junior));
+select pg_temp.pin_junior('junior pin: desk override, regular, from A',
+  '00000000-0000-0000-0000-000002571034', (select ids from asked_junior));
+select pg_temp.pin_junior('junior pin: declared, regular, from H',
+  '00000000-0000-0000-0000-000002571041', (select ids from asked_junior));
+select pg_temp.pin_junior('junior pin: declared, day-of, from H',
+  '00000000-0000-0000-0000-000002571042', (select ids from asked_junior));
+select pg_temp.pin_junior('junior pin: desk override, regular, from H',
+  '00000000-0000-0000-0000-000002571043', (select ids from asked_junior));
+select pg_temp.pin_junior('junior pin: desk override, day-of, from H',
+  '00000000-0000-0000-0000-000002571044', (select ids from asked_junior));
+
+select pg_temp.expect('a junior entry quotes the $8 class at 8, not the $15 junior fee',
+  pg_temp.quote('00000000-0000-0000-0000-000002571201', '00000000-0000-0000-0000-000002571033',
+    array['00000000-0000-0000-0000-000002571017']::uuid[])::text,
+  jsonb_build_object('00000000-0000-0000-0000-000002571017', '15.00|8.00')::text);
+select pg_temp.expect('a day-of junior entry in the $8 class quotes 13, not 15',
+  pg_temp.quote('00000000-0000-0000-0000-000002571201', '00000000-0000-0000-0000-000002571042',
+    array['00000000-0000-0000-0000-000002571012']::uuid[])::text,
+  jsonb_build_object('00000000-0000-0000-0000-000002571012', '13.00|15.00')::text);
 
 -- ---- A -> B -> C: the tier is the root's ------------------------------------
 select pg_temp.expect('a chain is priced by its root''s junior declaration',

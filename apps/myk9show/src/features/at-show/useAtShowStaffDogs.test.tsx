@@ -125,6 +125,32 @@ describe('useAtShowStaffDogs', () => {
     await waitFor(() => expect(getEntriesByShow.mock.calls.length).toBeGreaterThan(readsBefore));
   });
 
+  it('Try again re-reads the local replica before the forced sync finishes (MYK9-2507)', async () => {
+    getEntriesByShow.mockResolvedValue([]);
+    classState.syncCalls = [];
+    let finishSync: () => void = () => undefined;
+    classState.syncGate = new Promise<void>(resolve => {
+      finishSync = resolve;
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const { result } = renderHook(() => useAtShowStaffDogs('s1'), { wrapper });
+    await waitFor(() => expect(getEntriesByShow).toHaveBeenCalled());
+    const readsBefore = getEntriesByShow.mock.calls.length;
+
+    result.current.onRetry();
+
+    // The sync is still pending, yet the local read already ran again.
+    await waitFor(() => expect(getEntriesByShow.mock.calls.length).toBe(readsBefore + 1));
+    expect(classState.syncCalls).toContainEqual(['s1', { forceFullSync: true }]);
+
+    finishSync();
+    classState.syncGate = null;
+    await waitFor(() => expect(getEntriesByShow.mock.calls.length).toBe(readsBefore + 2));
+  });
+
   it('maps both sections of a Novice A/B pair to the combined route ids', async () => {
     const section = (id: string, sectionName: string) => ({
       id,

@@ -92,8 +92,11 @@ export function shouldKeepNewerRow<T extends { id: string }>(
     // Unknown queue state (not asked) keeps the guard.
     if (foreignRowHasQueuedWork !== false) return true;
     if (existingRow.isDirty || existingRow.syncStatus !== 'synced') return true;
-    if (existingRow.lastOwnUpload === undefined) return false;
-    return !(versionAtFetch !== undefined && versionAtFetch === existingRow.serverVersion);
+    // A full sync's snapshot: the stored version moved during the fetch, so the
+    // response is stale for this row, whether or not an upload of ours moved it
+    // (a bulk write sets no lastOwnUpload).
+    if (versionAtFetch !== undefined) return versionAtFetch !== existingRow.serverVersion;
+    return existingRow.lastOwnUpload !== undefined;
   }
   if (
     versionAtFetch !== undefined &&

@@ -186,7 +186,10 @@ export async function syncReplicatedTable<TRemote, TLocal extends { id: string }
     );
     // MYK9-1633: how a full sync's write tells a restore from a race; MYK9-2507: foreign rows too.
     const versionsAtFetch = forceFullSync
-      ? await table.cleanServerVersions((await getAllRowsForScope()).map(r => r.id))
+      ? await table.cleanServerVersions(
+          // Only an account-owned table can hold rows localRows leaves out (another account's).
+          (accountOwned ? await getAllRowsForScope() : localRows).map(r => r.id)
+        )
       : undefined;
     const fetchStartedAt = Date.now();
     stopIfAborted();

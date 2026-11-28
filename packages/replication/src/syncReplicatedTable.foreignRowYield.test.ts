@@ -49,13 +49,14 @@ describe('a clean foreign row yields to the server copy (MYK9-2507)', () => {
   let table: OwnedTable;
   let tableName: string;
   let onFetch: () => Promise<void>;
+  let remoteCount: number;
 
   const adapter: SyncReplicatedTableAdapter<RemoteRow, LocalRow> = {
     fetchRemoteRows: async () => {
       await onFetch();
       return remoteRows;
     },
-    getRemoteRowCount: async () => remoteRows.length,
+    getRemoteRowCount: async () => remoteCount,
     getRemoteId: r => r.id,
     getRemoteUpdatedAt: () => undefined,
     toLocalRow: r => ({ id: r.id, showId: r.showId, name: r.name }),
@@ -90,6 +91,7 @@ describe('a clean foreign row yields to the server copy (MYK9-2507)', () => {
   beforeEach(async () => {
     await databaseManager.reset();
     onFetch = async () => {};
+    remoteCount = remoteRows.length;
     tableName = `yield_${Date.now()}_${Math.random().toString(36).slice(2)}`;
     table = new OwnedTable(tableName);
     const who = { current: 'user-a' as string | null };
@@ -135,12 +137,64 @@ describe('a clean foreign row yields to the server copy (MYK9-2507)', () => {
     expect((await table.getAllOrThrow()).map(r => r.id).sort()).toEqual(['e1', 'e2']);
   });
 
-  it('also heals on an incremental sync', async () => {
+  it('heals when an incremental request escalates to a full sync (scope not stamped by this account)', async () => {
     const result = await syncReplicatedTable(table, adapter, { value: 'show-1' }, {});
 
     expect(result.success).toBe(true);
     expect((await stored())?.ownerAuthUserId).toBe('user-b');
     expect((await stored())?.serverVersion).toBe(10);
+  });
+
+  it('heals on a real incremental sync of a warm scope that passes the short check', async () => {
+    // Account B completes a full sync, then a second account's copy of e1 comes
+    // back at a version above the server's; the count says one row is expected.
+    await fullSync();
+    await patchStored({ ownerAuthUserId: 'user-a', serverVersion: 12 });
+    remoteCount = 1;
+    await table.updateSyncMetadata({ expectedRemoteRows: 1 }, { scopeValue: 'show-1' });
+
+    const result = await syncReplicatedTable(table, adapter, { value: 'show-1' }, {});
+
+    expect(result.operation).toBe('incremental-sync');
+    const row = await stored();
+    expect(row?.ownerAuthUserId).toBe('user-b');
+    expect(row?.serverVersion).toBe(10);
+  });
+
+  it.each([
+    ['equal', 12],
+    ['newer', 14],
+  ])(
+    'keeps a foreign row with a failed mutation against an %s download',
+    async (_label, version) => {
+      await queue(REPLICATION_STORES.FAILED_MUTATIONS);
+      await table.batchSet(
+        [{ id: 'e1', showId: 'show-1', name: 'download' }],
+        new Map([['e1', version]]),
+        'user-b'
+      );
+      const row = await stored();
+      expect(row?.ownerAuthUserId).toBe('user-a');
+      expect(row?.serverVersion).toBe(12);
+      expect(row?.data.name).toBe('stale-1');
+    }
+  );
+
+  it('takes over a clean foreign row with an equal download', async () => {
+    await table.batchSet(
+      [{ id: 'e1', showId: 'show-1', name: 'download' }],
+      new Map([['e1', 12]]),
+      'user-b'
+    );
+    expect((await stored())?.ownerAuthUserId).toBe('user-b');
+  });
+
+  it('keeps a foreign row with no upload of its own when its version moved during the fetch', async () => {
+    onFetch = () => patchStored({ serverVersion: 13 });
+    await fullSync();
+    const row = await stored();
+    expect(row?.serverVersion).toBe(13);
+    expect(row?.ownerAuthUserId).toBe('user-a');
   });
 
   it('keeps a dirty foreign row', async () => {

@@ -57,8 +57,20 @@ Further tables, one migration each, each measured first, per the issue:
 
 ## Testing phase
 
-- Behavioral SQL test under `supabase/tests/`. It seeds a published show, a draft show of the same club, and a draft show of another club, each with judge assignments. It then asserts the exact set of visible assignment ids, both ways (nothing missing, nothing extra), for: site admin, club secretary (office manager), club admin of the show, club-scoped steward and show-scoped steward (officials), the judge's own rows, an unrelated exhibitor, and anon (anon policy untouched). The other club's draft show is the row an overly broad grant would expose. These assertions describe today's visibility, so they **pass before and after**. They are the contract this change preserves.
-- The failing-before, passing-after test is the plan shape: as a secretary, `explain` of the count must show no SubPlan whose loops scale with rows. It fails on the current policy and passes on the new one.
-- `pnpm exec vitest run src/test/database/` from `apps/myk9show` (migration contract suite). The behavioral SQL test runs only in CI, so its result is read from the PR's `SQL tests` job.
+- Behavioral SQL test under `supabase/tests/`. The fixture is club 1 with one published show and two draft shows (A and B), plus club 2 with one draft show. Each show has several judge assignments. The test asserts the exact set of visible assignment ids, both ways (nothing missing, nothing extra), for these users:
+  - site admin;
+  - club 1 secretary (office manager);
+  - club 1 club admin;
+  - club 1 club-scoped steward (official);
+  - a steward pinned to draft A only;
+  - the judge's own rows;
+  - an unrelated exhibitor;
+  - anon (anon policy untouched).
+
+  Draft B is what separates show-only access from club-wide access: the pinned steward sees A's assignments and not B's, while the club-scoped roles see both. Club 2's draft is what an overly broad grant would expose. These assertions describe today's visibility, so they **pass before and after**. They are the contract this change preserves.
+
+- The failing-before, passing-after test is the plan shape. As the club 1 secretary, `EXPLAIN (ANALYZE, FORMAT JSON)` of the count over the fixture's draft assignments (rows that reach the permission arms) must show no subplan calling `is_show_office_manager` or `is_show_official` with loops above 1. It fails on the current policy and passes on the new one.
+- Register the new file in both `TEST_FILES` in `scripts/qa/run-behavioral-sql-tests.sh` and `launchCriticalSqlTests` in its contract test. Its result is read from the PR's `SQL tests` job log, confirming the named file ran, since that job runs only in CI.
+- `pnpm exec vitest run src/test/database/` from `apps/myk9show` (migration contract suite).
 - `migration-auditor` on the file; `independent` review (Codex until 2026-12-08).
 - After the owner-approved `db push`: re-run the three EXPLAINs above as the real roles, record before/after on MYK9-2577, confirm no per-row SubPlan, and read `pg_policies.qual` and both helpers' `proacl` live.

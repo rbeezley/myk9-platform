@@ -1,8 +1,13 @@
 // @vitest-environment node
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { buildPagePayload } from './pageMessage.ts';
-import { SEND_CONCURRENCY, sendAll, type KeyedSubscription } from './sendPool.ts';
+import {
+  HARD_STOP_AFTER_DEADLINE_MS,
+  SEND_CONCURRENCY,
+  sendAll,
+  type KeyedSubscription,
+} from './sendPool.ts';
 
 function keyed(count: number): KeyedSubscription[] {
   return Array.from({ length: count }, (_, i) => ({
@@ -70,6 +75,44 @@ describe('sendAll', () => {
       status: 'retryable',
       code: null,
       at: 'at',
+    });
+  });
+
+  describe('a send that never answers', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('is recorded as retryable at the hard stop, inside the lease', async () => {
+      vi.useFakeTimers();
+      const deleteSubscriptions = vi.fn(async () => {});
+      const run = sendAll(
+        {
+          send: () => new Promise<void>(() => {}),
+          deleteSubscriptions,
+          now: () => new Date(Date.now()),
+        },
+        keyed(2),
+        payload,
+        { at: 'at', deadline: Date.now() + 30_000 }
+      );
+      let done = false;
+      void run.then(() => {
+        done = true;
+      });
+
+      await vi.advanceTimersByTimeAsync(30_000 + HARD_STOP_AFTER_DEADLINE_MS - 1);
+      expect(done).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      const result = await run;
+
+      // Claim + 45 seconds, 15 seconds before the 60-second lease ends.
+      expect(30_000 + HARD_STOP_AFTER_DEADLINE_MS).toBeLessThan(60_000);
+      expect(Object.values(result.endpoints)).toEqual([
+        { user: 'admin-a', status: 'retryable', code: null, at: 'at' },
+        { user: 'admin-a', status: 'retryable', code: null, at: 'at' },
+      ]);
+      expect(deleteSubscriptions).not.toHaveBeenCalled();
     });
   });
 });

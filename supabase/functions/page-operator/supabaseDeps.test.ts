@@ -6,7 +6,6 @@ import { describe, expect, it } from 'vitest';
 
 import { OPERATOR_PAGE_KINDS } from '../../../apps/myk9show/supabase/functions/_shared/alertAdminCore.ts';
 import { PAGE_KINDS } from './pageMessage.ts';
-import { isAllowedPushEndpoint } from './pushEndpointAllowlist.ts';
 import { createDatabaseDeps, hashEndpoint } from './supabaseDeps.ts';
 
 interface Captured {
@@ -132,27 +131,6 @@ function migrationSql(): string {
   expect(file).toBeDefined();
   return readFileSync(`${migrations}${file}`, 'utf8');
 }
-
-describe('the push endpoint allowlist is one list', () => {
-  it('names the same hosts in page-operator and private.is_allowed_push_endpoint', () => {
-    const sql = migrationSql();
-    const body = sql.slice(sql.indexOf('FUNCTION private.is_allowed_push_endpoint'));
-    const exact = [...body.matchAll(/host = '([a-z0-9.-]+)'/g)].map(match => match[1]);
-    const suffixes = [...body.matchAll(/host LIKE '%_(\.[a-z0-9.-]+)'/g)].map(match => match[1]);
-
-    expect(exact.sort()).toEqual(['fcm.googleapis.com', 'web.push.apple.com']);
-    expect(suffixes.sort()).toEqual([
-      '.notify.windows.com',
-      '.push.apple.com',
-      '.push.services.mozilla.com',
-    ]);
-    for (const host of exact) expect(isAllowedPushEndpoint(`https://${host}/x`)).toBe(true);
-    for (const suffix of suffixes) {
-      expect(isAllowedPushEndpoint(`https://a${suffix}/x`)).toBe(true);
-      expect(isAllowedPushEndpoint(`https://${suffix.slice(1)}.evil.test/x`)).toBe(false);
-    }
-  });
-});
 
 describe('the page_kind allowlist is one list', () => {
   it('matches between page-operator, alertAdmin and the migration CHECK', () => {

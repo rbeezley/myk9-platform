@@ -1,8 +1,8 @@
 // Push endpoints page-operator may send to (MYK9-2402). A send is a server-side request
 // to the stored URL, so only the push services browsers use are reachable: https, one of
-// these hosts, no userinfo. private.is_allowed_push_endpoint() applies the same list in
-// claim_my_push_subscription(); this check runs again before every send, in every mode,
-// so a row stored before the allowlist (or written another way) is never contacted.
+// these hosts, no userinfo. It is checked here, before every send in every mode, and not
+// when a subscription is stored: claim_my_push_subscription must keep handing a shared
+// browser's endpoint to the new account, whatever its host.
 
 const EXACT_HOSTS = new Set(['fcm.googleapis.com', 'web.push.apple.com']);
 const HOST_SUFFIXES = ['.push.apple.com', '.push.services.mozilla.com', '.notify.windows.com'];

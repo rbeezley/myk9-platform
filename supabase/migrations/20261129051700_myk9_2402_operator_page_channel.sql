@@ -23,7 +23,9 @@
 --
 -- Retries and the one reminder are cron-health-check's job (operator_pages_due(), then
 -- page-operator per row; no schedule here). Every delivery holds a lease (section 2b).
--- claim_my_push_subscription() accepts only the browser push services (section 5).
+-- Push endpoints are checked against the browser push services at send time, in
+-- page-operator (pushEndpointAllowlist.ts), not here: claim_my_push_subscription keeps
+-- moving a shared browser's endpoint to the new account, whatever its host.
 --
 -- Required Vault secrets (both already exist for the support-message trigger):
 --   edge_function_base_url   e.g. https://<ref>.supabase.co/functions/v1
@@ -428,70 +430,6 @@ $$;
 
 REVOKE ALL ON FUNCTION public.confirm_operator_page_test(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.confirm_operator_page_test(uuid) TO authenticated;
-
--- -----------------------------------------------------------------------------
--- 5. Push endpoints: browser push services only
--- -----------------------------------------------------------------------------
--- page-operator makes a server-side request to every stored endpoint, so an endpoint is
--- accepted only at the push services browsers use (https, a known host, no userinfo).
--- The same list is in supabase/functions/page-operator/pushEndpointAllowlist.ts, which
--- checks every endpoint again before a send.
-CREATE OR REPLACE FUNCTION private.is_allowed_push_endpoint(p_endpoint text)
-RETURNS boolean
-LANGUAGE sql
-IMMUTABLE
-SET search_path = ''
-AS $$
-  WITH parsed AS (
-    SELECT substring(lower(coalesce(p_endpoint, '')) FROM '^https://([a-z0-9.-]+)(?::[0-9]+)?(?:[/?#]|$)') AS host
-  )
-  SELECT coalesce(
-    host = 'fcm.googleapis.com'
-      OR host = 'web.push.apple.com'
-      OR host LIKE '%_.push.apple.com'
-      OR host LIKE '%_.push.services.mozilla.com'
-      OR host LIKE '%_.notify.windows.com',
-    false
-  )
-  FROM parsed
-$$;
-
-REVOKE ALL ON FUNCTION private.is_allowed_push_endpoint(text) FROM PUBLIC, anon, authenticated;
-
--- Body as in 20261105031700 (MYK9-1701), plus the allowlist check.
-CREATE OR REPLACE FUNCTION public.claim_my_push_subscription(p_endpoint text, p_p256dh text, p_auth text)
-RETURNS void
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = ''
-AS $$
-DECLARE v_uid uuid := auth.uid();
-BEGIN
-  IF v_uid IS NULL OR coalesce((auth.jwt() ->> 'is_anonymous')::boolean, false) THEN
-    RAISE EXCEPTION 'Sign in to turn on push notifications' USING ERRCODE = '42501';
-  END IF;
-
-  IF coalesce(btrim(p_endpoint), '') = '' OR coalesce(btrim(p_p256dh), '') = '' OR coalesce(btrim(p_auth), '') = '' THEN
-    RAISE EXCEPTION 'endpoint, p256dh and auth are required' USING ERRCODE = '22023';
-  END IF;
-
-  IF NOT private.is_allowed_push_endpoint(p_endpoint) THEN
-    RAISE EXCEPTION 'This browser''s push service is not supported' USING ERRCODE = '22023';
-  END IF;
-
-  INSERT INTO public.push_subscriptions (user_id, endpoint, p256dh, auth)
-  VALUES (v_uid, p_endpoint, p_p256dh, p_auth)
-  ON CONFLICT (endpoint) DO UPDATE
-    SET user_id = EXCLUDED.user_id, p256dh = EXCLUDED.p256dh, auth = EXCLUDED.auth, license_key = NULL;
-END;
-$$;
-
-REVOKE ALL ON FUNCTION public.claim_my_push_subscription(text, text, text) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.claim_my_push_subscription(text, text, text) FROM anon;
-GRANT EXECUTE ON FUNCTION public.claim_my_push_subscription(text, text, text) TO authenticated;
-
-COMMENT ON FUNCTION public.claim_my_push_subscription(text, text, text) IS
-  'MYK9-1701: assigns the presented push endpoint to the caller, taking it from a previous account on a shared device. The endpoint is the capability: only the browser holding the subscription knows it. Caller-only (auth.uid()), non-anonymous. MYK9-2402: only https endpoints at the browser push services are accepted.';
 
 NOTIFY pgrst, 'reload schema';
 

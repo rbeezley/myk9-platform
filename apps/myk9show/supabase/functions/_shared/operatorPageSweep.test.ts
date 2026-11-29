@@ -32,7 +32,7 @@ describe('runOperatorPageSweep', () => {
     const outcome = await runOperatorPageSweep(deps({ listDue, callPageOperator }));
 
     expect(DUE_LIMIT).toBe(50);
-    expect(listDue).toHaveBeenCalledWith(50);
+    expect(listDue).toHaveBeenCalledWith(50, expect.any(AbortSignal));
     expect(callPageOperator).toHaveBeenCalledWith('retry-me', 'page', expect.any(AbortSignal));
     expect(callPageOperator).toHaveBeenCalledWith('remind-me', 'reminder', expect.any(AbortSignal));
     expect(outcome).toEqual({ retried: 1, reminded: 1, failedCalls: 0, deferred: 0 });
@@ -72,6 +72,46 @@ describe('runOperatorPageSweep', () => {
 
     expect(callPageOperator).toHaveBeenCalledTimes(1);
     expect(outcome).toEqual({ retried: 1, reminded: 0, failedCalls: 0, deferred: 7 });
+  });
+
+  it('counts the due-list read against the budget, with the same signal as the calls', async () => {
+    let clock = 0;
+    let listSignal: AbortSignal | undefined;
+    const callPageOperator = vi.fn(async () => ({ ok: true }));
+
+    const outcome = await runOperatorPageSweep(
+      deps({
+        listDue: async (...args) => {
+          listSignal = args[1];
+          clock += 41_000;
+          return due(3);
+        },
+        callPageOperator,
+        now: () => clock,
+      })
+    );
+
+    expect(listSignal).toBeInstanceOf(AbortSignal);
+    expect(callPageOperator).not.toHaveBeenCalled();
+    expect(outcome).toEqual({ retried: 0, reminded: 0, failedCalls: 0, deferred: 3 });
+  });
+
+  it('aborts a due-list read still running when the budget runs out', async () => {
+    const logError = vi.fn();
+
+    const outcome = await runOperatorPageSweep(
+      deps({
+        listDue: async (...args) => {
+          await new Promise(resolve => args[1].addEventListener('abort', resolve));
+          throw new Error('aborted');
+        },
+        logError,
+        budgetMs: 5,
+      })
+    );
+
+    expect(outcome.error).toBe('aborted');
+    expect(logError).toHaveBeenCalledWith(expect.stringContaining('aborted'));
   });
 
   it('aborts a call still running when the budget runs out, and counts it deferred', async () => {

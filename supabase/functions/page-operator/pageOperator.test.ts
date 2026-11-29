@@ -280,7 +280,7 @@ describe('page-operator reminder mode', () => {
       title: 'myK9Show alert, still open',
       data: { messageId: 'operator-page-alert-1-reminder', actionUrl: '/admin/health' },
     });
-    expect(result).toMatchObject({ mode: 'reminder', counts: { accepted: 2 }, written: true });
+    expect(result).toMatchObject({ mode: 'reminder', counts: { accepted: 2 }, reminded: true });
     expect(record.sends[0].options).toEqual({ ttlSeconds: 3600, timeoutMs: 5000 });
     expect(w.alert?.reminded_at).toBe(NOW.toISOString());
     expect(w.alert?.page_attempts).toBe(1);

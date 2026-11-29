@@ -243,12 +243,45 @@ describe('the reminder under the lease', () => {
 
     const next = await page(w, 'reminder');
     expect(next.record.sends).toHaveLength(1);
-    expect(next.result).toMatchObject({ mode: 'reminder', written: true });
+    expect(next.result).toMatchObject({ mode: 'reminder', reminded: true });
     expect(w.alert?.reminded_at).toBe(NOW.toISOString());
 
     const again = await page(w, 'reminder');
     expect(again.result).toEqual({ mode: 'reminder', skipped: 'not_due' });
     expect(again.record.sends).toEqual([]);
+  });
+
+  it('a reminder that reached no device is not stamped and stays due', async () => {
+    // No device attempted (none set up), then every device failing: both leave it due.
+    const none = world({ alert: pagedLongAgo(), subscriptions: [] });
+    const first = await page(none, 'reminder');
+    expect(first.result).toMatchObject({ mode: 'reminder', reminded: false });
+    expect(first.record.sends).toEqual([]);
+    expect(none.alert).toMatchObject({ reminded_at: null, lease_token: null });
+    expect(dueNextSweep(none, 'reminder')).toBe(true);
+
+    const failing = world({
+      alert: pagedLongAgo(),
+      failures: { [endpoint('admin-a', 'phone')]: 503 },
+    });
+    const second = await page(failing, 'reminder');
+    expect(second.result).toMatchObject({ reminded: false, counts: { accepted: 0, failed: 1 } });
+    expect(failing.alert?.reminded_at).toBeNull();
+    expect(dueNextSweep(failing, 'reminder')).toBe(true);
+  });
+
+  it('one accepted device is enough: a partial fan-out stamps the reminder', async () => {
+    const w = world({
+      alert: pagedLongAgo(),
+      subscriptions: [sub('admin-a', 'phone'), sub('admin-a', 'tablet')],
+      failures: { [endpoint('admin-a', 'tablet')]: 503 },
+    });
+
+    const { result } = await page(w, 'reminder');
+
+    expect(result).toMatchObject({ reminded: true, counts: { accepted: 1, retryable: 1 } });
+    expect(w.alert?.reminded_at).toBe(NOW.toISOString());
+    expect(dueNextSweep(w, 'reminder')).toBe(false);
   });
 
   it('never sends the reminder to an endpoint outside the push services', async () => {

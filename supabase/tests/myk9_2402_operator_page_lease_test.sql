@@ -5,7 +5,8 @@
 --   1. The delivery lease: a second claim fails while a lease is live, a stale-token write
 --      changes nothing, a released reminder stays due and the stamped one never is; the
 --      due list is the due rule, oldest first, bounded; all of it service_role only.
---   2. claim_my_push_subscription accepts only https endpoints at the browser push services.
+--   2. claim_my_push_subscription still hands a shared browser's endpoint to the new
+--      account whatever its host (the allowlist is page-operator's, at send time).
 --   3. An enqueue error inside the trigger keeps the alert, pending and due for the sweep.
 --
 -- Rows are inserted as the migration owner. Urgent inserts fire the page trigger, which
@@ -27,7 +28,7 @@ BEGIN
 END;
 $$;
 
--- One account, to claim a push endpoint as.
+-- Two accounts sharing one browser.
 INSERT INTO auth.users (
   id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
   created_at, updated_at, raw_app_meta_data, raw_user_meta_data,
@@ -36,6 +37,9 @@ INSERT INTO auth.users (
 VALUES
   ('00000000-0000-0000-0000-00000024031a', '00000000-0000-0000-0000-000000000000',
    'authenticated', 'authenticated', 'myk9-2402-lease@example.test', '', now(), now(), now(),
+   '{}', '{}', false, false, false),
+  ('00000000-0000-0000-0000-00000024031b', '00000000-0000-0000-0000-000000000000',
+   'authenticated', 'authenticated', 'myk9-2402-lease-b@example.test', '', now(), now(), now(),
    '{}', '{}', false, false, false);
 
 -- 1. Delivery leases, the due rule and the due list (Codex round 2), as page-operator and
@@ -195,9 +199,7 @@ BEGIN
      OR has_function_privilege('anon', 'private.operator_page_is_due(public.operator_alerts, text)', 'EXECUTE')
      OR has_function_privilege('authenticated', 'private.operator_page_is_due(public.operator_alerts, text)', 'EXECUTE')
      OR has_function_privilege('anon', 'private.enqueue_operator_page(uuid)', 'EXECUTE')
-     OR has_function_privilege('authenticated', 'private.enqueue_operator_page(uuid)', 'EXECUTE')
-     OR has_function_privilege('anon', 'private.is_allowed_push_endpoint(text)', 'EXECUTE')
-     OR has_function_privilege('authenticated', 'private.is_allowed_push_endpoint(text)', 'EXECUTE') THEN
+     OR has_function_privilege('authenticated', 'private.enqueue_operator_page(uuid)', 'EXECUTE') THEN
     RAISE EXCEPTION 'FAIL MYK9-2402: a lease or due function is executable by a client role';
   END IF;
   IF NOT has_function_privilege('service_role', 'public.claim_operator_page(uuid, text)', 'EXECUTE')
@@ -209,46 +211,32 @@ BEGIN
 END;
 $$;
 
--- 2. Push endpoints: claim_my_push_subscription accepts the browser push services only.
+-- 2. Handover is not gated by the send-time allowlist: a shared browser's endpoint moves
+--    to the new account whatever its host, so the old account stops receiving its pushes.
+--    page-operator, not claim_my_push_subscription, refuses to send to such an endpoint.
 DO $$
-DECLARE
-  v_bad text;
 BEGIN
-  PERFORM pg_temp.act_as('00000000-0000-0000-0000-00000024031a');
+  INSERT INTO public.push_subscriptions (user_id, endpoint, p256dh, auth)
+  VALUES ('00000000-0000-0000-0000-00000024031a', 'https://push.example.test/myk9-2402-shared', 'old-key', 'old-auth');
+
+  PERFORM pg_temp.act_as('00000000-0000-0000-0000-00000024031b');
   SET LOCAL ROLE authenticated;
-  FOREACH v_bad IN ARRAY ARRAY[
-    'http://fcm.googleapis.com/fcm/send/myk9-2402',
-    'https://push.example.test/myk9-2402',
-    'https://169.254.169.254/latest/meta-data',
-    'https://fcm.googleapis.com.evil.test/myk9-2402',
-    'https://fcm.googleapis.com@evil.test/myk9-2402',
-    'https://user@fcm.googleapis.com/myk9-2402',
-    'https://push.services.mozilla.com/myk9-2402'
-  ] LOOP
-    BEGIN
-      PERFORM public.claim_my_push_subscription(v_bad, 'k', 'a');
-      RAISE EXCEPTION 'FAIL MYK9-2402: claim_my_push_subscription accepted %', v_bad;
-    EXCEPTION WHEN invalid_parameter_value THEN NULL;
-    END;
-  END LOOP;
-  PERFORM public.claim_my_push_subscription('https://fcm.googleapis.com/fcm/send/myk9-2402', 'k', 'a');
+  PERFORM public.claim_my_push_subscription('https://push.example.test/myk9-2402-shared', 'new-key', 'new-auth');
   RESET ROLE;
+
   IF NOT EXISTS (
     SELECT 1 FROM public.push_subscriptions
-     WHERE endpoint = 'https://fcm.googleapis.com/fcm/send/myk9-2402'
+     WHERE endpoint = 'https://push.example.test/myk9-2402-shared'
+       AND user_id = '00000000-0000-0000-0000-00000024031b'
+       AND p256dh = 'new-key'
+  ) OR EXISTS (
+    SELECT 1 FROM public.push_subscriptions
+     WHERE endpoint = 'https://push.example.test/myk9-2402-shared'
        AND user_id = '00000000-0000-0000-0000-00000024031a'
   ) THEN
-    RAISE EXCEPTION 'FAIL MYK9-2402: an FCM endpoint was not stored';
+    RAISE EXCEPTION 'FAIL MYK9-2402: a non-allowlisted endpoint was not handed over to the new account';
   END IF;
-  IF NOT (private.is_allowed_push_endpoint('https://updates.push.services.mozilla.com/wpush/v2/x')
-      AND private.is_allowed_push_endpoint('https://web.push.apple.com/x')
-      AND private.is_allowed_push_endpoint('https://api.push.apple.com/x')
-      AND private.is_allowed_push_endpoint('https://wns2-par02p.notify.windows.com/w/?token=x')
-      AND private.is_allowed_push_endpoint('HTTPS://FCM.GOOGLEAPIS.COM/fcm/send/x'))
-     OR private.is_allowed_push_endpoint(NULL) THEN
-    RAISE EXCEPTION 'FAIL MYK9-2402: the endpoint allowlist refused a push service or accepted NULL';
-  END IF;
-  RAISE NOTICE 'PASS MYK9-2402 push endpoints are limited to the browser push services';
+  RAISE NOTICE 'PASS MYK9-2402 a shared browser endpoint is handed over whatever its host';
 END;
 $$;
 

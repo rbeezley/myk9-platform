@@ -13,6 +13,8 @@
 // SQL, so a row that is resolved, settled, out of attempts or already reminded is never
 // claimed. Every result goes back through finishPage (finish_operator_page) with the
 // lease token, which also clears the lease. A worker that lost its lease writes nothing.
+// Delivery is at least once: a send the worker stopped waiting on (sendPool.ts) may still
+// arrive, and the device is sent to again on the next attempt.
 
 import { HttpError } from '../_shared/http/responses.ts';
 import { timingSafeEqual } from '../_shared/timingSafeEqual.ts';
@@ -88,7 +90,8 @@ export interface PageOperatorRequest {
 export type PageOperatorResult =
   | { mode: PageMode; skipped: 'not_due' }
   | { mode: 'page'; state: PageState; attempts: number; counts: PageCounts; written: boolean }
-  | { mode: 'reminder'; counts: PageCounts; written: boolean }
+  /** reminded: reminded_at was stamped (a device accepted, and the lease still held). */
+  | { mode: 'reminder'; counts: PageCounts; reminded: boolean }
   | { mode: 'test'; outcome: 'sent' | 'no_device' | 'failed'; sent: number; devices: number };
 
 interface Audience {
@@ -260,14 +263,22 @@ async function runReminder(deps: PageOperatorDeps, alertId: string): Promise<Pag
     deadline: started.getTime() + SEND_BUDGET_MS,
   });
   const counts = countOutcomes(sent.endpoints, audience.recipients.length);
+  if (counts.accepted === 0) {
+    // Nothing reached a device (no device, all failed, or none reached in time): release
+    // the lease with no result, so the reminder stays due for the next sweep. One
+    // acceptance is enough; a reminder is a nudge, so per-device progress is not kept.
+    await finish(deps, alert, {});
+    deps.log?.(`page-operator: alert ${alert.id} reminder reached no device; still due`);
+    return { mode: 'reminder', counts, reminded: false };
+  }
   const stored = (alert.page_detail ?? {}) as PageDetail;
-  // reminded_at is set here, in the leased result write, after the audience resolved.
+  // reminded_at is set here, in the leased result write, once a device accepted.
   const written = await finish(deps, alert, {
     reminded_at: at,
     page_detail: { ...stored, reminder: { ...counts, at } },
   });
   deps.log?.(`page-operator: alert ${alert.id} reminder (accepted ${counts.accepted})`);
-  return { mode: 'reminder', counts, written };
+  return { mode: 'reminder', counts, reminded: written };
 }
 
 async function runTest(deps: PageOperatorDeps, token: string): Promise<PageOperatorResult> {

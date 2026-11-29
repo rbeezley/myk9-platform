@@ -3,6 +3,11 @@
 // deadline: a device not reached in time is recorded as retryable ("not sent yet"), so
 // the row stays due and the next sweep sends to it. The deadline keeps a worker well
 // inside its 60-second lease (claim_operator_page), even when a push service hangs.
+//
+// The worker also stops waiting on a send at the hard stop (the deadline plus
+// HARD_STOP_AFTER_DEADLINE_MS, 15 seconds before the lease ends) and records that device
+// as retryable. The outbound request may still reach the push service afterwards, and the
+// next sweep sends to the device again: delivery is at least once, never at most once.
 
 import type { PagePushPayload } from './pageMessage.ts';
 import { classifyPushError, type EndpointOutcome, type EndpointOutcomes } from './pageOutcomes.ts';
@@ -13,6 +18,23 @@ export const DEVICE_TIMEOUT_MS = 5_000;
 export const SEND_CONCURRENCY = 5;
 /** From the claim; the 60-second lease leaves room for in-flight sends and the write. */
 export const SEND_BUDGET_MS = 30_000;
+/** Claim + 45 seconds: the result write still lands inside the 60-second lease. */
+export const HARD_STOP_AFTER_DEADLINE_MS = 15_000;
+
+const STOPPED = Symbol('stopped');
+
+/** The send's own result, or STOPPED once `ms` has passed, whichever comes first. */
+async function untilStop(send: Promise<void>, ms: number): Promise<void | typeof STOPPED> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const stop = new Promise<typeof STOPPED>(resolve => {
+    timer = setTimeout(() => resolve(STOPPED), Math.max(0, ms));
+  });
+  try {
+    return await Promise.race([send, stop]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 export interface Subscription {
   user_id: string;
@@ -67,8 +89,15 @@ export async function sendAll(
       }
       let outcome: EndpointOutcome;
       try {
-        await deps.send(sub, body, options);
-        outcome = { user: sub.user_id, status: 'accepted', code: null, at: ctx.at };
+        const hardStop = ctx.deadline + HARD_STOP_AFTER_DEADLINE_MS;
+        const sent = await untilStop(
+          deps.send(sub, body, options),
+          hardStop - deps.now().getTime()
+        );
+        outcome =
+          sent === STOPPED
+            ? { user: sub.user_id, status: 'retryable', code: null, at: ctx.at }
+            : { user: sub.user_id, status: 'accepted', code: null, at: ctx.at };
       } catch (err) {
         const { status, code } = classifyPushError(err);
         outcome = { user: sub.user_id, status, code, at: ctx.at };

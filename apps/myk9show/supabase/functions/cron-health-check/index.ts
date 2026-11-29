@@ -217,8 +217,10 @@ async function runOperatorPages(): Promise<void> {
     return;
   }
   const outcome = await runOperatorPageSweep({
-    listDue: async limit => {
-      const { data, error } = await supabase.rpc('operator_pages_due', { p_limit: limit });
+    listDue: async (limit, signal) => {
+      const { data, error } = await supabase
+        .rpc('operator_pages_due', { p_limit: limit })
+        .abortSignal(signal);
       return error ? { error: error.message } : ((data ?? []) as DuePage[]);
     },
     callPageOperator: async (alertId, mode, signal) => {

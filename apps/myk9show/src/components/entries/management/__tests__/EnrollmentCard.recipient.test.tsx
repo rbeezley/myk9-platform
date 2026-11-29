@@ -109,7 +109,6 @@ describe('EnrollmentCard exhibitor email recipient (MYK9-2506)', () => {
       <EnrollmentCard
         {...defaultProps}
         group={handlerNotOwner('owen@test.com')}
-        enrollmentId="enroll-1"
         onSendDecisionEmail={vi.fn().mockResolvedValue(undefined)}
       />
     );
@@ -123,7 +122,6 @@ describe('EnrollmentCard exhibitor email recipient (MYK9-2506)', () => {
       <EnrollmentCard
         {...defaultProps}
         group={handlerNotOwner('')}
-        enrollmentId="enroll-1"
         onSendDecisionEmail={vi.fn().mockResolvedValue(undefined)}
       />
     );

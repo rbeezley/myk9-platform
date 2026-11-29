@@ -11,7 +11,6 @@ import { NEXT_UP_PREVIEW_LIMIT } from '@/features/at-show/atShowNextUpPreview';
 import { resultStatusLabel } from '@/components/common/resultStatusLabel';
 import {
   isAccountedFor,
-  isOnClassRunList,
   isAwaitingApproval,
   isExpectedEntry,
   isNonRunningEntry,
@@ -341,9 +340,9 @@ export function entriesEmptyReason(
 }
 
 /**
- * How many entry rows the tree holds for the class that are off its run list (moved out, not
- * accepted): in the tree, but neither listed nor counted (MYK9-2592). Held entries are on the run
- * list, so they are never counted here.
+ * How many entry rows the tree holds for the class that the table leaves out (moved out, not
+ * accepted): in the tree, but neither listed nor counted (MYK9-2592). Held entries are counted
+ * by `heldEntryCount`, never here.
  */
 export function filteredEntryCount(classId: string, tree: ShowMapTree): number {
   const childIds = tree.childIdsByParentId[getShowMapNodeId('class', classId)] ?? [];
@@ -351,7 +350,17 @@ export function filteredEntryCount(classId: string, tree: ShowMapTree): number {
   for (const childId of childIds) {
     const display = tree.nodesById[childId]?.entryDisplay;
     if (!display || display.deletedAt != null) continue;
-    if (!isOnClassRunList(accountingFields(display))) filtered += 1;
+    const entryStatus = display.entryStatus?.trim().toLowerCase();
+    // The table's own rule: a held row is also unlisted, but it is counted as held, not here.
+    if (isListed(accountingFields(display), entryStatus, display.awaitingRegistrationNumber))
+      continue;
+    if (
+      !isHeldEntry({
+        ...accountingFields(display),
+        awaitingRegistrationNumber: display.awaitingRegistrationNumber,
+      })
+    )
+      filtered += 1;
   }
   return filtered;
 }

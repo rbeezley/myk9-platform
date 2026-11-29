@@ -349,6 +349,15 @@ describe('classEntriesForClass', () => {
     expect(heldEntryCount('class-1', tree)).toBe(0);
   });
 
+  it.each(['withdrawn', 'scratched', 'absent'])(
+    'does not count a listed %s entry as filtered',
+    status => {
+      const { tree, rows } = rowsFor([entryRow('Listed', { entry_status: status })]);
+      expect(rows).toHaveLength(1);
+      expect(filteredEntryCount('class-1', tree)).toBe(0);
+    }
+  );
+
   it('counts no filtered entries for a genuinely empty class', () => {
     const { tree } = rowsFor([]);
     expect(filteredEntryCount('class-1', tree)).toBe(0);

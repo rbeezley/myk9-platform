@@ -289,7 +289,7 @@ describe('one class’s sheets', () => {
       const model = classSheetModel(input, input.trials[0]!, classItem);
       const server = (await Promise.all(buildClassSheetParts(model, jsPDF).map(pageTexts))).flat();
       const app = (
-        await Promise.all(buildBrowserClassSheetParts(judgeClass).map(pageTexts))
+        await Promise.all((await buildBrowserClassSheetParts(judgeClass)).map(pageTexts))
       ).flat();
       expect(server.length).toBeGreaterThan(1);
       expect(server).toEqual(app);

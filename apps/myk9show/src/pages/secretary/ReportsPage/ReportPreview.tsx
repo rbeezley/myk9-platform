@@ -16,6 +16,7 @@ import { getReportRenderingMode } from './reportRenderingMode';
 import { omitHeldEntries } from './reportHeldEntries';
 import { isStaticOfficialPdfReport } from '@/features/organization-forms/officialPdfReports';
 import { NO_HOSTED_REPORT_DATA, type HostedReportData } from './useHostedReportData';
+import { useBuiltReportPdf } from './useBuiltReportPdf';
 import { releasePdfFrame, writeMarkupIntoFrame } from './reportPreviewFrame';
 import { isReportForeignToScope, type TrialReportOption } from './reportScopedRegistries';
 import { ForeignReportNotice } from './ForeignReportNotice';
@@ -106,25 +107,7 @@ export function ReportPreview({
     return { show, pages };
   }, [report, show, isLoading, isError, trialId, classId, trials, classes, entries]);
 
-  // Built once per selection (memoized), not on every render — a multi-page
-  // jsPDF render is synchronous and would otherwise jank the page. A throw
-  // from the renderer is caught here so it can be shown inline with a retry,
-  // never left to blank the pane or bubble to an error boundary.
-  const pdfResult = useMemo(() => {
-    if (!pdfDataSet || !report?.buildPdf) return null;
-    try {
-      return { bytes: report.buildPdf(pdfDataSet, sortOrder), error: null } as const;
-    } catch (error) {
-      return {
-        bytes: null,
-        error: error instanceof Error ? error.message : 'Could not build the PDF.',
-      } as const;
-    }
-    // `pdfRetryKey` is not read in the body — it exists only to force this
-    // memo to re-run when the Try Again button bumps it, since nothing else
-    // about the selection changed after a transient renderer failure.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pdfDataSet, report, sortOrder, pdfRetryKey]);
+  const pdfResult = useBuiltReportPdf(pdfDataSet, report, sortOrder, pdfRetryKey);
 
   // Renders the built PDF into the same iframe the markup path uses. Revokes
   // the previous object URL on every change and on unmount so a re-render

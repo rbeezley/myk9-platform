@@ -90,11 +90,13 @@ describe('collateTrialPacket', () => {
     for (const judge of packet.judges) {
       for (const item of judge.classes) {
         const single = buildPages(TRIAL.id, item.classId, [TRIAL], CLASSES, ENTRIES);
-        const expected = ['check-in-sheet', 'scoresheet'].map(id => {
-          const report = getReportById(id);
-          return report?.buildPdf?.({ show: SHOW, pages: single }, 'run-order');
-        });
-        const packetParts = buildClassSheetParts(item);
+        const expected = await Promise.all(
+          ['check-in-sheet', 'scoresheet'].map(id => {
+            const report = getReportById(id);
+            return report?.buildPdf?.({ show: SHOW, pages: single }, 'run-order');
+          })
+        );
+        const packetParts = await buildClassSheetParts(item);
         expect(packetParts).toHaveLength(2);
         for (const [index, part] of packetParts.entries()) {
           // The same renderer on the same rows. jsPDF stamps a random file id in the trailer, so
@@ -115,7 +117,9 @@ describe('collateTrialPacket', () => {
       await buildJudgePacketPdf(packet, judge, SHOW.name)
     );
     const expectedPages = (
-      await Promise.all(judge.classes.flatMap(buildClassSheetParts).map(pageContentStreams))
+      await Promise.all(
+        (await Promise.all(judge.classes.map(buildClassSheetParts))).flat().map(pageContentStreams)
+      )
     ).flat();
     // Page 1 is the cover. Stamping wraps a page's own streams in a save/restore pair (`q` first,
     // `Q` last) and adds the footer after them, so the class's content is what lies between.

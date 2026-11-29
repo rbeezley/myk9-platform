@@ -129,7 +129,7 @@ async function expectRenderedReportPdf(input: {
   expect(model.pages.some(page => page.entries.some(entry => entry.id === 'entry-1'))).toBe(true);
   expect(model.pages.some(page => page.entries.some(entry => entry.armband === '101'))).toBe(true);
 
-  const bytes = getReportById(input.reportId)?.buildPdf?.(dataset, 'run-order');
+  const bytes = await getReportById(input.reportId)?.buildPdf?.(dataset, 'run-order');
   expect(bytes).toBeInstanceOf(Uint8Array);
   const pdf = await PDFDocument.load(bytes as Uint8Array);
   expect(pdf.getPageCount()).toBeGreaterThan(0);

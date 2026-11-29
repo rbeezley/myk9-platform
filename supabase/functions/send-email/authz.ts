@@ -155,24 +155,22 @@ export async function assertSendEmailAuthorization(args: {
     throw new HttpError(403, 'Forbidden: show official role required');
   }
 
-  const listed = (args.data.entries ?? []).map(entry => entry?.entryId);
-  const named = listed.filter(id => id !== undefined);
-  if (
-    named.length > 0 &&
-    (named.length < listed.length || named.some(id => typeof id !== 'string' || !id))
-  ) {
-    throw new HttpError(400, 'Each listed entry needs its entryId');
+  // MYK9-2506: every listed entry names its entryId, and the list is not empty. A request
+  // without ids comes from a tab opened before this change; its body may describe entries the
+  // form no longer has, so it is refused and the secretary reloads.
+  const listed = args.data.entries ?? [];
+  const entryIds = listed.map(entry => entry?.entryId);
+  if (listed.length === 0 || entryIds.some(id => typeof id !== 'string' || !id)) {
+    throw new HttpError(
+      400,
+      'This page is out of date. Reload it and send the email again.',
+      'stale_request'
+    );
   }
-  // A browser that predates entryIds names no entries: the email may then cover the whole form
-  // only when every live entry on it has one owner (else 400 several_owners below).
-  const entryIds =
-    named.length > 0
-      ? (named as string[])
-      : (registration.entries ?? []).filter(entry => !entry.deleted_at).map(entry => entry.id);
 
   // MYK9-2506: the recipient is the listed entries' one dog owner, read here, never the body's
   // `to` or the form's handler. Entries of two owners are two emails, never one.
-  const owner = resolveNamedEntriesOwner(registration.entries, entryIds);
+  const owner = resolveNamedEntriesOwner(registration.entries, entryIds as string[]);
   if (owner.kind === 'not_on_form') {
     throw new HttpError(400, 'Entries do not belong to this registration');
   }

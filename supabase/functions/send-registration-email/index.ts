@@ -133,8 +133,11 @@ handle<SendRegistrationEmailPayload>(
       .eq('registration_id', registrationId)
       .is('deleted_at', null);
     if (submittedIds) entriesQuery = entriesQuery.in('id', submittedIds);
-    const { data: fetchedEntries } = await entriesQuery;
+    const { data: fetchedEntries, error: entriesError } = await entriesQuery;
+    if (entriesError) throw new HttpError(500, 'Failed to read the entries for this receipt');
     let entries = fetchedEntries ?? [];
+    // A form whose dogs were all removed has nothing to confirm: never send an empty receipt.
+    if (entries.length === 0) throw new HttpError(400, 'No live entries on this registration');
     if (submittedIds && entries.length !== submittedIds.length) {
       throw new HttpError(400, 'Entries do not belong to this registration');
     }

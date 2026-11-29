@@ -215,33 +215,30 @@ describe('send-email authorization helpers', () => {
     });
   }
 
-  it("accepts a request without entryIds when the form's live entries have one owner", async () => {
+  // A tab opened before entryIds existed may describe entries the form no longer has, so a
+  // request without ids is refused, even on a one-owner form, and the secretary reloads.
+  it('refuses a request without entryIds, whatever the owners', async () => {
     const oneOwnerForm = {
       ...twoOwnerForm,
       entries: [
         ownedBy('entry-1', 'p-owen', 'owen@example.com'),
         ownedBy('entry-2', 'p-owen', 'owen@example.com'),
-        // A removed dog of another owner does not make the form two owners'.
-        { ...ownedBy('entry-gone', 'p-olive', 'olive@example.com'), deleted_at: '2026-01-01' },
       ],
     };
-    await expect(authorizeOldRequest(oneOwnerForm)).resolves.toMatchObject({
-      registration: { exhibitorEmail: 'owen@example.com' },
-    });
-    await expect(authorizeOldRequest(oneOwnerForm, [{ dogName: 'Ditto' }])).resolves.toMatchObject({
-      registration: { exhibitorEmail: 'owen@example.com' },
-    });
-  });
-
-  it('refuses a request without entryIds on a form with two owners', async () => {
-    await expect(authorizeOldRequest(twoOwnerForm)).rejects.toMatchObject({
-      status: 400,
-      code: 'several_owners',
-    });
-    await expect(authorizeOldRequest(twoOwnerForm, [{ dogName: 'Ditto' }])).rejects.toMatchObject({
-      status: 400,
-      code: 'several_owners',
-    });
+    for (const form of [oneOwnerForm, twoOwnerForm]) {
+      await expect(authorizeOldRequest(form)).rejects.toMatchObject({
+        status: 400,
+        code: 'stale_request',
+      });
+      await expect(authorizeOldRequest(form, [{ dogName: 'Ditto' }])).rejects.toMatchObject({
+        status: 400,
+        code: 'stale_request',
+      });
+      await expect(authorizeOldRequest(form, [])).rejects.toMatchObject({
+        status: 400,
+        code: 'stale_request',
+      });
+    }
   });
 
   it('refuses a list where only some entries carry an entryId', async () => {
@@ -261,7 +258,7 @@ describe('send-email authorization helpers', () => {
           entries: [{ entryId: 'entry-owen' }, {}],
         },
       })
-    ).rejects.toMatchObject({ status: 400, message: 'Each listed entry needs its entryId' });
+    ).rejects.toMatchObject({ status: 400, code: 'stale_request' });
   });
 
   it('leaves the address unknown when the owner has none, even if the handler has one', async () => {

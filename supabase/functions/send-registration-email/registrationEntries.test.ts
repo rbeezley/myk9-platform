@@ -50,4 +50,12 @@ describe('registration email entries', () => {
     expect(read).toContain(".eq('registration_id', registrationId)");
     expect(read).toContain(".is('deleted_at', null)");
   });
+
+  // A failed read or a form with no live dogs never sends an empty receipt as a success.
+  it('refuses a receipt when the entries read fails or finds no live entry', () => {
+    const source = readFileSync(new URL('./index.ts', import.meta.url), 'utf8');
+    const after = source.slice(source.indexOf('await entriesQuery'));
+    expect(after).toMatch(/if \(entriesError\) throw new HttpError\(500/);
+    expect(after).toMatch(/if \(entries\.length === 0\) throw new HttpError\(400/);
+  });
 });

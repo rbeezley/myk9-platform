@@ -40,7 +40,12 @@ interface MockOptions {
   targetPerson?: { auth_user_id: string | null } | null;
   identityUser?: { id: string; email?: string | null; email_confirmed_at?: string | null } | null;
   /** The newest email_log row for this person and type, if any. */
-  lastSend?: { created_at: string; email_type: string; recipient_email?: string } | null;
+  lastSend?: {
+    created_at: string;
+    email_type: string;
+    recipient_email?: string;
+    related_id?: string;
+  } | null;
   logReadError?: unknown;
 }
 
@@ -84,14 +89,24 @@ function makeSupabase(opts: MockOptions = {}) {
       const query = chain(opts.lastSend ?? null, opts.logReadError ?? null);
       // The history read filters on the recipient, case-insensitively, as the real query does.
       let recipient: string | null = null;
+      let person: string | null = null;
+      let type: string | null = null;
+      query.eq = vi.fn((column: string, value: string) => {
+        if (column === 'related_id') person = value;
+        if (column === 'email_type') type = value;
+        return query;
+      });
       query.ilike = vi.fn((_column: string, value: string) => {
         recipient = value.toLowerCase();
         return query;
       });
       query.maybeSingle = vi.fn(async () => {
         const row = opts.lastSend ?? null;
+        // Filters on person, type AND recipient, so the query cannot silently drop one.
         const matches =
           row &&
+          (!person || (row.related_id ?? 'person-1') === person) &&
+          (!type || row.email_type === type) &&
           (!recipient || (row.recipient_email ?? CONFIRMED.email).toLowerCase() === recipient);
         return { data: matches ? row : null, error: opts.logReadError ?? null };
       });
@@ -352,6 +367,46 @@ describe('generateResetLinkHandler: the already-sent window', () => {
     });
     expect(sendEmail).toHaveBeenCalledTimes(1);
     expect(insert).toHaveBeenCalledTimes(1);
+  });
+
+  // One field differs at a time: person, type, recipient. Each recent row must NOT suppress.
+  it.each([
+    { label: 'a different person', differs: { related_id: 'person-2' } },
+    { label: 'a different type', differs: { email_type: 'admin_signin_link' } },
+    { label: 'a different recipient', differs: { recipient_email: 'someone.else@example.test' } },
+  ])('a recent row for $label does not suppress', async ({ differs }) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-29T12:00:00Z'));
+    const { supabase } = makeSupabase({
+      lastSend: {
+        created_at: new Date(Date.now() - 60 * 1000).toISOString(),
+        email_type: 'admin_password_reset',
+        recipient_email: 'identity@example.test',
+        related_id: 'person-1',
+        ...differs,
+      },
+    });
+    const { deps, sendEmail } = makeDeps();
+
+    await expect(invoke(supabase, deps)).resolves.toMatchObject({ ok: true, outcome: 'sent' });
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it('a recent row with the same person, type and recipient suppresses', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-29T12:00:00Z'));
+    const { supabase } = makeSupabase({
+      lastSend: {
+        created_at: new Date(Date.now() - 60 * 1000).toISOString(),
+        email_type: 'admin_password_reset',
+        recipient_email: 'Identity@Example.test',
+        related_id: 'person-1',
+      },
+    });
+    const { deps, sendEmail } = makeDeps();
+
+    await expect(invoke(supabase, deps)).resolves.toMatchObject({ outcome: 'already_sent' });
+    expect(sendEmail).not.toHaveBeenCalled();
   });
 
   it('does not suppress a send to a different recipient address', async () => {

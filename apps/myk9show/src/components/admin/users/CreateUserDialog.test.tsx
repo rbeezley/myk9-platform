@@ -216,6 +216,18 @@ describe('CreateUserDialog — never reports what did not happen', () => {
     expect(screen.getByText(/contact record only/i)).toBeInTheDocument();
   });
 
+  it('does not invite, and shows the creation failure, when the created person has no id', async () => {
+    mutateAsync.mockResolvedValue({ first_name: 'Pat' });
+
+    renderDialog();
+    fillRequired();
+    submit();
+
+    expect(await screen.findByText('Failed to create user. Please try again.')).toBeInTheDocument();
+    expect(mockSupabase.functions.invoke).not.toHaveBeenCalled();
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
   it('shows an already-sent result as a notice, never as "sent" (MYK9-2559)', async () => {
     mockSupabase.functions.invoke.mockResolvedValue({
       data: {

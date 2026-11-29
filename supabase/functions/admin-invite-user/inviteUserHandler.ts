@@ -257,6 +257,17 @@ export async function inviteUserHandler(
     throw new HttpError(401, 'Authentication failed');
   }
 
+  // MYK9-2559: every send is recorded against a person and guarded per person, so a request
+  // without one is refused up front, before any lookup, link or email. Every app caller
+  // creates or opens the person first.
+  if (!body.personId) {
+    throw new HttpError(
+      400,
+      'Choose the person to invite. Create or open their record first.',
+      'person_required'
+    );
+  }
+
   await assertSiteAdmin(supabase, user.id);
 
   // MYK9-1393: an invitation mints a sign-in for an account that may already hold roles

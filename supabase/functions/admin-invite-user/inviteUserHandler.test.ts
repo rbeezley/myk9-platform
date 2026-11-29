@@ -68,7 +68,10 @@ function makeSupabase(opts: MockOptions = {}) {
       const isTarget = peopleCall++ > 0;
       if (isTarget) {
         return chain(
-          opts.targetPerson === undefined ? null : opts.targetPerson,
+          // Default: a person with no identity yet, whose row email is the default request email.
+          opts.targetPerson === undefined
+            ? { auth_user_id: null, email: 'new.secretary@example.test' }
+            : opts.targetPerson,
           opts.targetError ?? null
         );
       }
@@ -123,7 +126,8 @@ function reqSignedIn(ageSeconds: number): Request {
 function invoke(
   supabase: unknown,
   deps: InviteUserDeps,
-  body: Record<string, unknown> = { email: 'new.secretary@example.test' },
+  // Every send is for a person (MYK9-2559); the function refuses a request without one.
+  body: Record<string, unknown> = { email: 'new.secretary@example.test', personId: 'person-new' },
   user: unknown = { id: 'auth-caller' },
   req: Request = reqSignedIn(10)
 ) {
@@ -211,7 +215,7 @@ describe('inviteUserHandler — validation', () => {
     const { supabase } = makeSupabase();
     const { deps } = makeDeps();
 
-    await expect(invoke(supabase, deps, {})).rejects.toMatchObject({
+    await expect(invoke(supabase, deps, { personId: 'person-new' })).rejects.toMatchObject({
       status: 400,
       message: 'email is required',
     });
@@ -236,7 +240,10 @@ describe('inviteUserHandler — invitation', () => {
     const { supabase, generateLink } = makeSupabase();
     const { deps, sendEmail } = makeDeps();
 
-    const result = await invoke(supabase, deps, { email: 'New.Secretary@Example.test' });
+    const result = await invoke(supabase, deps, {
+      email: 'New.Secretary@Example.test',
+      personId: 'person-new',
+    });
 
     expect(result).toEqual({
       ok: true,
@@ -277,7 +284,11 @@ describe('inviteUserHandler — invitation', () => {
     const { supabase } = makeSupabase();
     const { deps, sendEmail } = makeDeps();
 
-    await invoke(supabase, deps, { email: 'a@b.test', roleLabels: ['club_admin'] });
+    await invoke(supabase, deps, {
+      email: 'a@b.test',
+      personId: 'person-new',
+      roleLabels: ['club_admin'],
+    });
 
     const payload = JSON.parse((sendEmail.mock.calls[0][0] as { body: string }).body);
     expect(payload.html).toContain('club admin');
@@ -395,7 +406,11 @@ describe('inviteUserHandler — redirect handling', () => {
     const { supabase, generateLink } = makeSupabase();
     const { deps, sendEmail } = makeDeps();
 
-    await invoke(supabase, deps, { email: 'a@b.test', redirectPath: '/admin/users' });
+    await invoke(supabase, deps, {
+      email: 'a@b.test',
+      personId: 'person-new',
+      redirectPath: '/admin/users',
+    });
 
     // buildAuthActionUrl only forwards redirect params from an /auth/callback
     // URL, so the destination has to ride ON the callback rather than replace it.
@@ -414,7 +429,11 @@ describe('inviteUserHandler — redirect handling', () => {
     const { supabase, generateLink } = makeSupabase();
     const { deps, sendEmail } = makeDeps();
 
-    await invoke(supabase, deps, { email: 'a@b.test', redirectPath: 'https://evil.test/steal' });
+    await invoke(supabase, deps, {
+      email: 'a@b.test',
+      personId: 'person-new',
+      redirectPath: 'https://evil.test/steal',
+    });
 
     expect(generateLink).toHaveBeenCalledWith(
       expect.objectContaining({ options: { redirectTo: 'https://app.test/auth/callback' } })
@@ -426,7 +445,11 @@ describe('inviteUserHandler — redirect handling', () => {
     const { supabase, generateLink } = makeSupabase();
     const { deps, sendEmail } = makeDeps();
 
-    await invoke(supabase, deps, { email: 'a@b.test', redirectPath: '//evil.test/steal' });
+    await invoke(supabase, deps, {
+      email: 'a@b.test',
+      personId: 'person-new',
+      redirectPath: '//evil.test/steal',
+    });
 
     expect(generateLink).toHaveBeenCalledWith(
       expect.objectContaining({ options: { redirectTo: 'https://app.test/auth/callback' } })
@@ -447,6 +470,7 @@ describe('inviteUserHandler — redirect handling', () => {
 
     await invoke(supabase, deps, {
       email: 'a@b.test',
+      personId: 'person-new',
       redirectPath: '/auth/callback?returnTo=%2Fadmin%2Fusers',
     });
 
@@ -462,7 +486,11 @@ describe('inviteUserHandler — redirect handling', () => {
     const { supabase, generateLink } = makeSupabase();
     const { deps } = makeDeps();
 
-    await invoke(supabase, deps, { email: 'a@b.test', redirectPath: '/auth/callback' });
+    await invoke(supabase, deps, {
+      email: 'a@b.test',
+      personId: 'person-new',
+      redirectPath: '/auth/callback',
+    });
 
     expect(generateLink).toHaveBeenCalledWith(
       expect.objectContaining({ options: { redirectTo: 'https://app.test/auth/callback' } })
@@ -480,7 +508,11 @@ describe('inviteUserHandler — redirect handling', () => {
     });
     const { deps, sendEmail } = makeDeps();
 
-    await invoke(supabase, deps, { email: 'a@b.test', redirectPath: '/admin/users' });
+    await invoke(supabase, deps, {
+      email: 'a@b.test',
+      personId: 'person-new',
+      redirectPath: '/admin/users',
+    });
 
     const link = deliveredLink(sendEmail);
     expect(link).toContain('returnTo=%2Fadmin%2Fusers');
@@ -564,16 +596,6 @@ describe('inviteUserHandler — identity vs contact email (MYK9-134)', () => {
       expect.objectContaining({ type: 'invite', email: 'fresh@example.test' })
     );
     expect(result).toMatchObject({ outcome: 'invited', deliveredTo: 'fresh@example.test' });
-  });
-
-  it('ignores identity resolution entirely when no personId is supplied', async () => {
-    // The create flow has no person to resolve yet.
-    const { supabase, getUserById } = makeSupabase();
-    const { deps } = makeDeps();
-
-    await invoke(supabase, deps, { email: 'brand.new@example.test' });
-
-    expect(getUserById).not.toHaveBeenCalled();
   });
 });
 
@@ -745,14 +767,5 @@ describe('inviteUserHandler — server-authoritative address (personId)', () => 
     ).rejects.toMatchObject({ status: 400 });
     expect(generateLink).not.toHaveBeenCalled();
     expect(sendEmail).not.toHaveBeenCalled();
-  });
-
-  it('still invites the request email when there is no personId (brand-new invite)', async () => {
-    const { supabase } = makeSupabase();
-    const { deps } = makeDeps();
-
-    const result = await invoke(supabase, deps, { email: 'brand.new@example.test' });
-
-    expect(result).toMatchObject({ outcome: 'invited', deliveredTo: 'brand.new@example.test' });
   });
 });

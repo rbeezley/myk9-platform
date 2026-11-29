@@ -108,6 +108,9 @@ export const CreateUserDialog: React.FC<CreateUserDialogProps> = ({
         zip_code: validatedData.zipCode || null,
         country: validatedData.country || null,
       });
+      // The invitation is recorded against this person, so a created row without an id is a
+      // failed creation: take the same path as any other, and never invite.
+      if (!newUser?.id) throw new Error('Created user has no id');
     } catch (error) {
       logger.error('Failed to create user:', 'admin', {}, error as Error);
       // people.email carries a case-insensitive partial unique index, so a
@@ -164,7 +167,7 @@ export const CreateUserDialog: React.FC<CreateUserDialogProps> = ({
           firstName: validatedData.firstName,
           roleLabels: grantedRoles,
           // The person just created, so the send is logged and checked against them.
-          ...(newUser?.id ? { personId: newUser.id } : {}),
+          personId: newUser.id,
         },
       });
       if (error) throw error;

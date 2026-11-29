@@ -125,7 +125,10 @@ function renderMenu() {
   );
 }
 
-describe('mock show test access (MYK9-2022)', () => {
+// Each test renders the whole 45-step script. On a loaded CI shard one render
+// took 3.6 s and three tests ran 8.8 to 10.3 s, so the 10 s default timed one
+// out (main run 46200644012). The time is jsdom rendering the page, not typing.
+describe('mock show test access (MYK9-2022)', { timeout: 30_000 }, () => {
   beforeEach(() => {
     mockFrom.mockReset();
     mockRpc.mockReset();

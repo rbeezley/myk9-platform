@@ -57,12 +57,12 @@ export const STAGE_1: MockShowStage = {
       steps: [
         {
           id: '2.1',
-          text: "Find the list of what is needed before you can publish, and work through each line. If it asks for club approval, the club's bank account or payouts, leave that to Richard.",
+          text: "Find the list of what is needed before you can publish, and work through each line. If it asks for club approval, the club's bank account or payouts, leave that to Richard. The premium line clears in 2.2.",
           shouldSee: 'each line clear as you finish it.',
         },
         {
           id: '2.2',
-          text: 'Create the premium and read it through. Creating it also publishes the show, so do this only once 2.1 is done.',
+          text: 'Create the premium and read it through.',
           shouldSee: 'the right club, dates, judges, classes and fees.',
         },
         {
@@ -118,7 +118,7 @@ export const STAGE_1: MockShowStage = {
         },
         {
           id: '3.8',
-          text: 'Start adding an owner who is already in, by typing the same name and street address again.',
+          text: 'Start adding an owner who is already in, by typing the name and street address of the owner from 3.1 again.',
           shouldSee: 'the app offer the person already there, not make a second one.',
         },
         {
@@ -207,7 +207,7 @@ export const STAGE_1: MockShowStage = {
         },
         {
           id: '6.2',
-          text: 'Withdraw one dog from the full class, as if she came into season.',
+          text: 'Withdraw one dog from the full class, as if the dog came into season.',
           shouldSee: 'the dog marked withdrawn, and a place open in the class.',
         },
         {

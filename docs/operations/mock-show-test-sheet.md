@@ -55,8 +55,8 @@ On your own, at your own pace, over a few days.
 
 ### Task 2. Publish it and open entries
 
-- 2.1 Find the list of what is needed before you can publish, and work through each line. If it asks for club approval, the club's bank account or payouts, leave that to Richard. _You should see_ each line clear as you finish it.
-- 2.2 Create the premium and read it through. Creating it also publishes the show, so do this only once 2.1 is done. _You should see_ the right club, dates, judges, classes and fees.
+- 2.1 Find the list of what is needed before you can publish, and work through each line. If it asks for club approval, the club's bank account or payouts, leave that to Richard. The premium line clears in 2.2. _You should see_ each line clear as you finish it.
+- 2.2 Create the premium and read it through. _You should see_ the right club, dates, judges, classes and fees.
 - 2.3 Publish the show. _You should see_ the show marked as published and taking entries.
 - 2.4 Open the show's own link in a private browser window, where you are not signed in. A practice show is kept off the public list of shows, so use its link. _You should see_ what a stranger would: dates, classes, fees and how to enter.
 
@@ -69,7 +69,7 @@ On your own, at your own pace, over a few days.
 - 3.5 Make sure one dog is handled by someone who is not its owner. _You should see_ the owner and the handler both named.
 - 3.6 Record one form as paid by check, with the check number, and one as paid in cash. _You should see_ how each was paid, and nothing still due.
 - 3.7 Leave one form unpaid. _You should see_ the amount still due on that form.
-- 3.8 Start adding an owner who is already in, by typing the same name and street address again. _You should see_ the app offer the person already there, not make a second one.
+- 3.8 Start adding an owner who is already in, by typing the name and street address of the owner from 3.1 again. _You should see_ the app offer the person already there, not make a second one.
 - 3.9 Add up the fees for three forms yourself, from the premium. _You should see_ the same totals on the forms.
 
 ### Task 4. Enter online as an exhibitor
@@ -92,7 +92,7 @@ On your own, at your own pace, over a few days.
 ### Task 6. Change something
 
 - 6.1 Move one mail-in dog up to another class. _You should see_ the dog in the new class and gone from the old one.
-- 6.2 Withdraw one dog from the full class, as if she came into season. _You should see_ the dog marked withdrawn, and a place open in the class.
+- 6.2 Withdraw one dog from the full class, as if the dog came into season. _You should see_ the dog marked withdrawn, and a place open in the class.
 - 6.3 Give the open place to the waitlisted dog. As the exhibitor, take the place and pay with the test card. _You should see_ the dog in the class, paid, with an armband number.
 - 6.4 Withdraw one of the exhibitor's paid online entries and decide its refund. _You should see_ the refund on the form, and the exhibitor's own page saying withdrawn and refunded.
 - 6.5 Change the judge on one class the online exhibitor is entered in. _You should see_ an email in the second inbox naming the new judge.
@@ -117,7 +117,7 @@ About two hours. You at the desk and your helper as the judge. Richard watches o
 - 8.1 On the laptop, turn Wi-Fi off. Open the entry forms and the Show Desk. Then turn Wi-Fi back on. Zoom will drop while it is off, so tell Richard first. _You should see_ everything open without the internet, with owners' names showing.
 - 8.2 At the check-in desk, check in the dogs for your first class. _You should see_ each dog marked as checked in.
 - 8.3 Mark one dog absent, and pull one dog as if it scratched at check-in. _You should see_ both listed as not running.
-- 8.4 Add one late entry at the desk, paid in cash. _You should see_ the dog join the class, at the day-of-show fee if entries have closed.
+- 8.4 Add one late entry at the desk, paid in cash. Write down the fee it asks for. _You should see_ the dog join the class, at the day-of-show fee if entries have closed or it is show day.
 - 8.5 Your helper opens Ringside on the phone and types in the judge's access code. _You should see_ that judge's classes and no one else's.
 - 8.6 Your helper scores the first half of the class from the real scoresheets: time, faults, qualified or not. Include one dog that did not qualify, with its reason. _You should see_ each dog marked as scored on the phone, and the same on the laptop.
 - 8.7 Your helper switches the phone to airplane mode and scores two more dogs. _You should see_ the scores kept on the phone and shown as not sent yet.

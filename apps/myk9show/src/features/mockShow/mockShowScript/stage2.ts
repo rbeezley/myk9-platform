@@ -27,8 +27,9 @@ export const STAGE_2: MockShowStage = {
         },
         {
           id: '8.4',
-          text: 'Add one late entry at the desk, paid in cash.',
-          shouldSee: 'the dog join the class, at the day-of-show fee if entries have closed.',
+          text: 'Add one late entry at the desk, paid in cash. Write down the fee it asks for.',
+          shouldSee:
+            'the dog join the class, at the day-of-show fee if entries have closed or it is show day.',
         },
         {
           id: '8.5',

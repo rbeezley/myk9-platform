@@ -29,6 +29,10 @@
  *   refund_denied (MYK9-2249)                 same drain and `held` rule; also sent after closeout
  *   show_cancelled (MYK9-2127)                same drain, same `held` release; sent only while the show
  *                                             is still cancelled and the person still has an entry
+ *   results_available (MYK9-2426)             five quiet minutes after the show's last release; sent
+ *                                             while the show is live or completed and the person
+ *                                             still has an entry. A row converted from the manual
+ *                                             Review is reconciled against an earlier delivery
  */
 import {
   deliverViaResend,
@@ -38,19 +42,25 @@ import {
   insertEmailLog,
   type LifecycleEmailJobRow,
   type LifecycleEmailSupabaseClient,
-  type QueryResult,
   type SendLifecycleEmailDeps,
 } from './lifecycle-email-shared.ts';
+import {
+  loadAttempts,
+  loadShow,
+  personHasLiveEntry,
+  resolveCurrentEmail,
+  stepIsEnabled,
+} from './lifecycle-email-autoSend.reads.ts';
 import { planJudgeChangedEmail, renderJudgeChangedEmail } from './lifecycle-email-judgeChanged.ts';
 import { planEntryChangedEmail, renderEntryChangedEmail } from './lifecycle-email-entryChanged.ts';
 import { isCancelledShow, renderShowCancelledEmail } from './lifecycle-email-showCancelled.ts';
 import { planPulledOutEmail, renderPulledOutEmail } from './lifecycle-email-pullOut.ts';
 import { buildRefundDeniedEmail, showHearsDenial } from './lifecycle-email-refundDenied.ts';
+import { isPublishedShow, renderShowChangedEmail } from './lifecycle-email-showChanged.ts';
 import {
-  isPublishedShow,
-  renderShowChangedEmail,
-  type ShowChangedShow,
-} from './lifecycle-email-showChanged.ts';
+  renderResultsAvailableEmail,
+  showHearsResults,
+} from './lifecycle-email-resultsAvailable.ts';
 
 export const AUTO_SEND_BATCH_SIZE = 25;
 /** Jobs a producer makes `held`, for a sender deployed before this one never to mail them wrongly. */
@@ -73,9 +83,6 @@ export const AUTO_SEND_RETRY_DELAYS_MS = [
   3 * 60 * 60 * 1000,
 ];
 
-const SHOW_SELECT =
-  'id, name, status, deleted_at, venue_name, location, address, city, state, zip_code, trials(name, date, deleted_at)';
-
 interface ClaimedJob {
   job_id: string;
   attempt_id: string;
@@ -86,13 +93,6 @@ interface ClaimedJob {
   recipient_name: string | null;
   idempotency_key: string;
   due_at: string;
-}
-
-interface AttemptRow {
-  attempted_at: string;
-  email_log_id: string | null;
-  resend_message_id: string | null;
-  status: string;
 }
 
 export type AutoSendOutcome = 'sent' | 'reconciled' | 'retry' | 'failed' | 'skipped' | 'error';
@@ -207,6 +207,14 @@ async function processClaimedJob(args: {
     await finishJob(args, { status: 'sent', emailLogId: emailLogId ?? null });
     return 'reconciled';
   }
+  // MYK9-2426: a results job converted from the manual Review may have gone out by hand.
+  if (job.step_type === 'results_available') {
+    const delivered = await findExistingDelivery(supabase, job.job_id);
+    if (delivered) {
+      await finishJob(args, { status: 'sent', emailLogId: delivered.id });
+      return 'reconciled';
+    }
+  }
 
   // Only refusals since the job last became due count: a retry or a new edit starts afresh.
   const failedBefore = attempts.filter(
@@ -219,13 +227,16 @@ async function processClaimedJob(args: {
   }
 
   const show = await loadShow(supabase, job.show_id);
-  // A cancel email goes only while the show is still cancelled (MYK9-2127); the others only while published.
+  // A cancel email goes only while the show is still cancelled (MYK9-2127), a results email also
+  // once it is completed (MYK9-2426); the others only while published.
   const showFits =
     job.step_type === 'show_cancelled'
       ? isCancelledShow(show ?? { status: null })
       : job.step_type === 'refund_denied'
         ? show !== null && showHearsDenial(show)
-        : show !== null && isPublishedShow(show);
+        : job.step_type === 'results_available'
+          ? show !== null && showHearsResults(show)
+          : show !== null && isPublishedShow(show);
   if (!show || !showFits || !job.recipient_person_id) {
     await finishJob(args, { status: 'skipped' });
     return 'skipped';
@@ -271,17 +282,15 @@ async function processClaimedJob(args: {
       registryId: plan.registryId,
       changes: plan.changes,
     });
-  } else if (job.step_type === 'show_cancelled') {
-    // MYK9-2127: skipped when every entry of this person was pulled or withdrawn meanwhile.
+  } else if (job.step_type === 'show_cancelled' || job.step_type === 'results_available') {
+    // MYK9-2127, MYK9-2426: skipped when every entry of this person was pulled or withdrawn meanwhile.
     if (!(await personHasLiveEntry(supabase, job.show_id, job.recipient_person_id))) {
       await finishJob(args, { status: 'skipped' });
       return 'skipped';
     }
-    text = renderShowCancelledEmail({
-      showId: job.show_id,
-      showName: show.name,
-      recipientName: job.recipient_name,
-    });
+    const render =
+      job.step_type === 'show_cancelled' ? renderShowCancelledEmail : renderResultsAvailableEmail;
+    text = render({ showId: job.show_id, showName: show.name, recipientName: job.recipient_name });
   } else if (job.step_type === 'entry_changed') {
     // MYK9-2126: told only what still stands on the person's own entries.
     const plan = await planEntryChangedEmail({
@@ -372,79 +381,6 @@ async function processClaimedJob(args: {
   });
   await finishJob(args, { status: 'sent', emailLogId: emailLogId ?? null, rendered: text });
   return 'sent';
-}
-
-async function loadAttempts(
-  supabase: LifecycleEmailSupabaseClient,
-  jobId: string
-): Promise<AttemptRow[]> {
-  const { data, error } = (await supabase
-    .from('show_lifecycle_email_attempts')
-    .select('attempted_at, email_log_id, resend_message_id, status')
-    .eq('job_id', jobId)) as QueryResult<AttemptRow[]>;
-  if (error) throw new Error('Failed to load email attempts');
-  return data ?? [];
-}
-
-async function loadShow(
-  supabase: LifecycleEmailSupabaseClient,
-  showId: string
-): Promise<ShowChangedShow | null> {
-  const { data, error } = (await supabase
-    .from('shows')
-    .select(SHOW_SELECT)
-    .eq('id', showId)
-    .single()) as QueryResult<ShowChangedShow>;
-  // A missing show is a skip; a failed read must not read as one.
-  if (error && !data) {
-    const code = (error as { code?: string }).code;
-    if (code === 'PGRST116') return null;
-    throw new Error('Failed to load show');
-  }
-  return data;
-}
-
-async function stepIsEnabled(
-  supabase: LifecycleEmailSupabaseClient,
-  showId: string,
-  stepType: string
-): Promise<boolean> {
-  const { data, error } = (await supabase
-    .from('show_lifecycle_email_steps')
-    .select('is_enabled')
-    .eq('show_id', showId)
-    .eq('step_type', stepType)) as QueryResult<Array<{ is_enabled: boolean }>>;
-  // A failed read must not read as "switched off": leave the job for the next drain.
-  if (error) throw new Error('Failed to load email step');
-  return data?.[0]?.is_enabled === true;
-}
-
-async function resolveCurrentEmail(
-  supabase: LifecycleEmailSupabaseClient,
-  personId: string
-): Promise<string | null> {
-  const { data, error } = (await supabase
-    .from('people')
-    .select('email, deleted_at')
-    .eq('id', personId)) as QueryResult<Array<{ email: string | null; deleted_at: string | null }>>;
-  // A failed read must not read as "no email": leave the job for the next drain.
-  if (error) throw new Error('Failed to load the recipient');
-  const person = data?.[0];
-  if (!person || person.deleted_at) return null;
-  return person.email?.trim() || null;
-}
-
-async function personHasLiveEntry(
-  supabase: LifecycleEmailSupabaseClient,
-  showId: string,
-  personId: string
-): Promise<boolean> {
-  const { data, error } = await supabase.rpc('show_person_has_live_entry', {
-    p_show_id: showId,
-    p_person_id: personId,
-  });
-  if (error) throw new Error('Failed to check the recipient');
-  return data === true;
 }
 
 /** Compare-and-set on attempt_id: an abandoned attempt finishing late changes nothing. */

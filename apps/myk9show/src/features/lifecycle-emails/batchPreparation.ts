@@ -4,8 +4,8 @@
 import { calculateLifecycleEmailDueAt } from './schedule';
 import { buildLifecycleEmailIdempotencyKey, type LifecycleEmailStepType } from './types';
 
-export type ReviewedBatchStepType =
-  'two_week_reminder' | 'day_before_reminder' | 'results_available';
+// Results available is not a reviewed batch: the server sends it by itself (MYK9-2426).
+export type ReviewedBatchStepType = 'two_week_reminder' | 'day_before_reminder';
 
 export interface LifecycleBatchRecipientSource {
   enrollmentId: string;
@@ -25,7 +25,6 @@ export interface LifecycleBatchPreparationInput {
   isStepEnabled: boolean;
   recipients: readonly LifecycleBatchRecipientSource[];
   now?: Date;
-  resultsReadyConfirmed?: boolean;
 }
 
 export interface PreparedLifecycleBatchRecipient {
@@ -63,9 +62,6 @@ export function prepareReviewedLifecycleEmailBatch(
   const warnings: string[] = [];
 
   if (!input.isStepEnabled) warnings.push('This step is disabled.');
-  if (input.stepType === 'results_available' && !input.resultsReadyConfirmed) {
-    warnings.push('Results need secretary confirmation before review.');
-  }
 
   return {
     showId: input.showId,
@@ -74,10 +70,7 @@ export function prepareReviewedLifecycleEmailBatch(
     dueAt,
     isDue,
     requiresSendNow: true,
-    canReview:
-      input.isStepEnabled &&
-      isDue &&
-      (input.stepType !== 'results_available' || input.resultsReadyConfirmed === true),
+    canReview: input.isStepEnabled && isDue,
     recipients: input.recipients.map(recipient => prepareRecipient(input, batchKey, recipient)),
     warnings,
   };
@@ -86,11 +79,7 @@ export function prepareReviewedLifecycleEmailBatch(
 export function isReviewedBatchStepType(
   stepType: LifecycleEmailStepType
 ): stepType is ReviewedBatchStepType {
-  return (
-    stepType === 'two_week_reminder' ||
-    stepType === 'day_before_reminder' ||
-    stepType === 'results_available'
-  );
+  return stepType === 'two_week_reminder' || stepType === 'day_before_reminder';
 }
 
 function prepareRecipient(

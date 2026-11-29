@@ -14,7 +14,7 @@ interface ClubBankStatusCardProps {
 }
 
 /** Where the club stands with bank set-up, in third-person words. */
-export function clubBankStatusSentence(account: ClubStripeAccount | null): string {
+function clubBankStatusSentence(account: ClubStripeAccount | null): string {
   if (!account) return 'This club has not connected a bank account yet.';
   if (!account.onboarding_complete) return 'This club has not finished bank set-up.';
   if (!account.payouts_enabled) {

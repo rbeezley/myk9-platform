@@ -2458,7 +2458,7 @@ May 15
 Capacity
 No entry limit
 Venue
-To be announced
+123 Main St, Tulsa, OK 74101
 Welcome
 Details
 Judges
@@ -2476,6 +2476,8 @@ Entries open
 Apr 1, 2026
 Entries close
 May 15, 2030
+Entry limit
+No entry limit
 First entry
 $20.00
 per dog, per trial
@@ -2516,6 +2518,7 @@ Test Club"
 exports[`premium public page facts parity (8 styles) > fieldGuide prints the same facts for a published show 1`] = `
 "TC.2026.SS
 An A.K.C. Licensed Trial
+NO ENTRY LIMIT
 §01
 §02
 §03
@@ -2545,6 +2548,8 @@ SANCTIONING
 An A.K.C. Licensed Trial
 FORMAT
 1 trial
+ENTRY LIMIT
+NO ENTRY LIMIT
 OPEN — CLOSE
 2026-04-01 → 2030-05-15
 FIRST ENTRY
@@ -2619,10 +2624,14 @@ in particular
 All the facts an entrant requires, set out in the customary manner.
 Sanctioning
 An A.K.C. Licensed Trial
+Venue
+123 Main St, Tulsa, OK 74101
 Opens
 Wednesday, April 1, 2026
 Closes
 Wednesday, May 15, 2030
+Entry limit
+No entry limit
 First entry
 $20.00
 Day-of entry
@@ -2857,6 +2866,8 @@ Opens
 Wednesday, April 1, 2026
 Closes
 Wednesday, May 15, 2030
+Entry limit
+No entry limit
 Of the Fees
 $20.00
 First entry
@@ -2954,6 +2965,8 @@ Opens
 Wednesday, April 1, 2026
 Closes
 Wednesday, May 15, 2030
+Entry limit
+No entry limit
 First entry
 $20.00
 Day-of entry
@@ -3046,6 +3059,8 @@ Entries open
 Apr 1, 2026
 Entries close
 May 15, 2030
+Entry limit
+No entry limit
 First entry
 $20.00
 Day-of entry
@@ -3092,7 +3107,7 @@ SPRING
 SCENT
 TRIAL.
 '26
-An A.K.C. Licensed Trial · 1 Trial
+No entry limit
 Closing
 MAY 15
 Spring Scent Trial
@@ -3106,6 +3121,8 @@ ENTRIES OPEN
 Apr 1, 2026
 ENTRIES CLOSE
 MAY 15
+ENTRY LIMIT
+NO ENTRY LIMIT
 FIRST ENTRY
 per dog, per trial
 DAY-OF ENTRY

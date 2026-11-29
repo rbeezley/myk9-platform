@@ -1,3 +1,4 @@
+import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { usePendingEntryCopy } from '@/features/_shared/landing/PendingEntryCopyContext';
 import { FieldGuideDarkBand } from '../../components/FieldGuideDarkBand';
 import { fieldGuideColors } from '../../tokens';
@@ -56,7 +57,7 @@ export function TopStrip({
       <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
         <strong style={{ color: fieldGuideColors.orange, fontWeight: 600 }}>{showCode}</strong>
         <span>{licenseLanguage}</span>
-        {entryLimit != null && <span>{entryLimit}-RUN LIMIT</span>}
+        <span>{formatEntryLimit(entryLimit).toUpperCase()}</span>
       </div>
       <nav aria-label="Show sections" style={{ display: 'flex', gap: 16 }}>
         {SECTION_ANCHORS.map(anchor => (

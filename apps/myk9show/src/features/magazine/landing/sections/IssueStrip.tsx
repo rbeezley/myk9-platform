@@ -38,15 +38,7 @@ export function IssueStrip({
     closeValue ? { label: 'Closes', value: closeValue } : null,
     {
       label: 'Capacity',
-      // The gold accent on the unit stays for a set limit; "No entry limit" is plain text.
-      value:
-        entryLimit != null ? (
-          <>
-            {entryLimit} <em className="em-gold">runs</em>
-          </>
-        ) : (
-          formatEntryLimit(entryLimit)
-        ),
+      value: formatEntryLimit(entryLimit),
     },
     licenseLanguage ? { label: 'License', value: licenseLanguage } : null,
   ];

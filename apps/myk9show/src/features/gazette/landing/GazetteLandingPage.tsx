@@ -120,6 +120,7 @@ export function GazetteLandingPage({
           entryCloseDate={data.entryCloseDate}
           confirmationDate={data.confirmationDate}
           entryLimit={data.entryLimit}
+          venueAddress={data.venueAddress}
           fees={data.fees}
           timezone={data.timezone}
           volumeRoman={data.volumeRoman}

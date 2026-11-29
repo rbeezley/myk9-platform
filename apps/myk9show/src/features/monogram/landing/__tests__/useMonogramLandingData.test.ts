@@ -26,7 +26,8 @@ function makeShow(overrides: Partial<Show> = {}): Show {
   return {
     id: 'show-1',
     name: 'Spring Scent Work Trial',
-    organization: 'Bexar County Kennel Club',
+    organization: 'AKC',
+    clubName: 'Bexar County Kennel Club',
     startDate: '2026-06-12',
     endDate: '2026-06-14',
     entryOpenDate: '2026-05-13',
@@ -52,14 +53,14 @@ function makeTrial(overrides: TrialOverrides = {}): Trial {
 
 describe('useMonogramLandingData', () => {
   it('derives monogramLetters from the club name', () => {
-    const show = makeShow({ organization: 'Bexar County Kennel Club' });
+    const show = makeShow({ clubName: 'Bexar County Kennel Club' });
     const { result } = renderHook(() => useMonogramLandingData(show, null, []), { wrapper });
     expect(result.current.monogramLetters).toBe('BCK');
   });
 
   it('falls back to the show name when no club name is set', () => {
     const show = makeShow({
-      organization: undefined as unknown as string,
+      clubName: undefined as unknown as string,
       name: 'Lone Pine Trial',
     });
     const { result } = renderHook(() => useMonogramLandingData(show, null, []), { wrapper });
@@ -68,7 +69,7 @@ describe('useMonogramLandingData', () => {
 
   it('returns "?" when neither club nor show name resolve', () => {
     const show = makeShow({
-      organization: undefined as unknown as string,
+      clubName: undefined as unknown as string,
       name: undefined as unknown as string,
     });
     const { result } = renderHook(() => useMonogramLandingData(show, null, []), { wrapper });
@@ -132,18 +133,17 @@ describe('useMonogramLandingData', () => {
     expect(result.current.trials.length).toBe(2);
   });
 
-  it('reports the highest configured entry limit across trials', () => {
-    const show = makeShow();
+  it('reports the show-level total entry limit, the one the premium PDF prints', () => {
+    const show = makeShow({ maxTotalEntries: 360 });
     const trials: Trial[] = [
       makeTrial({ id: 't1', trialNumber: 1, maxTotalEntries: 100 }),
-      makeTrial({ id: 't2', trialNumber: 2, maxTotalEntries: 360 }),
-      makeTrial({ id: 't3', trialNumber: 3, maxTotalEntries: 200 }),
+      makeTrial({ id: 't2', trialNumber: 2 }),
     ];
     const { result } = renderHook(() => useMonogramLandingData(show, null, trials), { wrapper });
     expect(result.current.entryLimit).toBe(360);
   });
 
-  it('returns null entryLimit when no trial has a max', () => {
+  it('returns null entryLimit when the show has no limit', () => {
     const show = makeShow();
     const trials: Trial[] = [makeTrial({ trialNumber: 1 })];
     const { result } = renderHook(() => useMonogramLandingData(show, null, trials), { wrapper });

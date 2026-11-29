@@ -160,6 +160,8 @@ export const CreateUserDialog: React.FC<CreateUserDialogProps> = ({
           email: validatedData.email,
           firstName: validatedData.firstName,
           roleLabels: grantedRoles,
+          // The person just created, so the send is logged and checked against them.
+          ...(newUser?.id ? { personId: newUser.id } : {}),
         },
       });
       if (error) throw error;

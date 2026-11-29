@@ -87,6 +87,10 @@ export function useBulkAccountActions({
       if (data?.outcome === 'skipped') {
         throw new BulkItemSkippedError('already signed in — not re-invited');
       }
+      // The same email went out moments ago and still works: nothing new was sent.
+      if (data?.outcome === 'already_sent') {
+        throw new BulkItemSkippedError('already sent recently, not sent again');
+      }
       // The server read the person row itself (never the email captured at
       // dispatch) and it no longer exists: nothing was sent.
       if (data?.outcome === 'not_found') {

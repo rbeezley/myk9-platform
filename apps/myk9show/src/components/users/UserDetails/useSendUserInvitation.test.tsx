@@ -11,7 +11,7 @@ import { mockSupabase } from '@/test/mocks/supabase';
 import { notifications } from '@/lib/notifications';
 
 vi.mock('@/lib/notifications', () => ({
-  notifications: { success: vi.fn(), error: vi.fn() },
+  notifications: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
 }));
 
 function wrapper({ children }: { children: React.ReactNode }) {
@@ -125,6 +125,23 @@ describe('useSendUserInvitation', () => {
     expect(notifications.success).not.toHaveBeenCalledWith(
       expect.stringContaining('pat@example.test')
     );
+  });
+
+  it('shows an already-sent result as a notice with the time, never as "sent" (MYK9-2559)', async () => {
+    const sentAt = new Date(Date.now() - 2 * 60 * 1000).toISOString();
+    mockSupabase.functions.invoke.mockResolvedValue({
+      data: { ok: true, outcome: 'already_sent', sentAt },
+      error: null,
+    });
+    const { result } = renderHook(() => useSendUserInvitation(), { wrapper });
+
+    act(() => result.current.sendInvitation(ARGS));
+
+    await waitFor(() =>
+      expect(notifications.info).toHaveBeenCalledWith('Already sent 2 minutes ago.')
+    );
+    expect(notifications.success).not.toHaveBeenCalled();
+    expect(notifications.error).not.toHaveBeenCalled();
   });
 
   it.each([

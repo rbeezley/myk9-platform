@@ -106,6 +106,8 @@ describe('CreateUserDialog — the invitation actually happens', () => {
           email: 'new.secretary@example.test',
           firstName: 'Pat',
           roleLabels: ['exhibitor'],
+          // The created person, so the send is recorded and checked against them (MYK9-2559).
+          personId: 'person-1',
         },
       });
     });
@@ -338,7 +340,12 @@ describe('CreateUserDialog — role grant failures', () => {
     );
     if (sendInvite) {
       expect(mockSupabase.functions.invoke).toHaveBeenCalledWith('admin-invite-user', {
-        body: { email: 'new.secretary@example.test', firstName: 'Pat', roleLabels: ['exhibitor'] },
+        body: {
+          email: 'new.secretary@example.test',
+          firstName: 'Pat',
+          roleLabels: ['exhibitor'],
+          personId: 'person-1',
+        },
       });
     } else {
       expect(mockSupabase.functions.invoke).not.toHaveBeenCalled();
@@ -363,7 +370,12 @@ describe('CreateUserDialog — role checklist', () => {
     submit();
     await waitFor(() => expect(onUserCreated).toHaveBeenCalled());
     expect(mockSupabase.functions.invoke).toHaveBeenCalledWith('admin-invite-user', {
-      body: { email: 'new.secretary@example.test', firstName: 'Pat', roleLabels: [] },
+      body: {
+        email: 'new.secretary@example.test',
+        firstName: 'Pat',
+        roleLabels: [],
+        personId: 'person-1',
+      },
     });
     expect(toast.success).not.toHaveBeenCalled();
     expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/could not assign.*Exhibitor/i));
@@ -418,7 +430,12 @@ describe('CreateUserDialog — ambiguous role-service result', () => {
     submit();
     await waitFor(() => expect(onUserCreated).toHaveBeenCalled());
     expect(mockSupabase.functions.invoke).toHaveBeenCalledWith('admin-invite-user', {
-      body: { email: 'new.secretary@example.test', firstName: 'Pat', roleLabels: [] },
+      body: {
+        email: 'new.secretary@example.test',
+        firstName: 'Pat',
+        roleLabels: [],
+        personId: 'person-1',
+      },
     });
     expect(toast.success).not.toHaveBeenCalled();
     expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/could not assign.*Exhibitor/i));
@@ -455,7 +472,12 @@ describe('CreateUserDialog — ambiguous role-service result', () => {
     expect(query.is).toHaveBeenCalledWith('club_id', null);
     expect(query.is).toHaveBeenCalledWith('show_id', null);
     expect(mockSupabase.functions.invoke).toHaveBeenCalledWith('admin-invite-user', {
-      body: { email: 'new.secretary@example.test', firstName: 'Pat', roleLabels: ['exhibitor'] },
+      body: {
+        email: 'new.secretary@example.test',
+        firstName: 'Pat',
+        roleLabels: ['exhibitor'],
+        personId: 'person-1',
+      },
     });
     expect(toast.error).not.toHaveBeenCalled();
   });

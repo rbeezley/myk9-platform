@@ -19,7 +19,7 @@ import { supabase } from '@/services/database/supabaseClient';
 import { notifications } from '@/lib/notifications';
 import { logger } from '@/services/LoggingService';
 import { queryKeys } from '@/lib/queryClient';
-import { inviteNotSentMessage } from './inviteOutcome';
+import { inviteAlreadySentMessage, inviteNotSentMessage } from './inviteOutcome';
 import {
   isEdgeStepUpRefusal,
   isStepUpRefusalError,
@@ -41,8 +41,10 @@ export interface SendInvitationArgs {
 }
 
 export interface InviteResponse {
-  outcome?: 'invited' | 'reinvited' | 'skipped' | 'not_found';
+  outcome?: 'invited' | 'reinvited' | 'skipped' | 'not_found' | 'already_sent';
   reason?: 'already_signed_in';
+  /** With outcome 'already_sent': when the email that is still good went out (ISO time). */
+  sentAt?: string;
   /** The address the link actually went to — may differ from the contact email. */
   deliveredTo?: string;
 }
@@ -88,6 +90,12 @@ export function useSendUserInvitation() {
   const mutation = useMutation({
     mutationFn: invokeAdminInvite,
     onSuccess: ({ data }) => {
+      // Sent moments ago: the earlier email still works, so this is a notice, not a failure.
+      const alreadySent = inviteAlreadySentMessage(data);
+      if (alreadySent) {
+        notifications.info(alreadySent);
+        return;
+      }
       // A 200 can still mean nothing was sent (person gone / already signed in).
       const notSent = inviteNotSentMessage(data);
       if (notSent) {

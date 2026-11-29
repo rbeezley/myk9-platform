@@ -51,6 +51,88 @@ describe('buildAlertRow', () => {
   });
 });
 
+describe('buildAlertRow: urgent rows (MYK9-2402)', () => {
+  it('marks an urgent row for paging with its kind, verified show and a pending state', () => {
+    const row = buildAlertRow('Payout failed', '<p>tr_123 for $40.00</p>', {
+      source: 'cron-process-payouts',
+      dedupeKey: 'payout-failed-po_1',
+      urgent: true,
+      pageKind: 'payout_failed',
+      pageShowId: 'show-1',
+    });
+
+    expect(row).toEqual({
+      source: 'cron-process-payouts',
+      severity: 'error',
+      title: 'Payout failed',
+      detail: { html: '<p>tr_123 for $40.00</p>' },
+      dedupe_key: 'payout-failed-po_1',
+      urgent: true,
+      page_kind: 'payout_failed',
+      page_show_id: 'show-1',
+      page_state: 'pending',
+    });
+  });
+
+  it('writes a platform-level urgent row with no show', () => {
+    const row = buildAlertRow('Conflicts', '<p>x</p>', { urgent: true, pageKind: 'dispute' });
+
+    expect(row.page_show_id).toBeNull();
+    expect(row.page_state).toBe('pending');
+  });
+
+  it('leaves every page column to the table defaults on an ordinary row', () => {
+    const row = buildAlertRow('Refund failed', '<p>x</p>', { source: 'stripe-webhook' });
+
+    expect(row).not.toHaveProperty('urgent');
+    expect(row).not.toHaveProperty('page_kind');
+    expect(row).not.toHaveProperty('page_state');
+    expect(row).not.toHaveProperty('page_show_id');
+  });
+});
+
+describe('runAlertAdmin: urgent rows send no push themselves (MYK9-2402)', () => {
+  it('inserts the urgent row once and emails as before, calling nothing else', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    const row = buildAlertRow('Dispute opened', '<p>dp_1</p>', {
+      urgent: true,
+      pageKind: 'dispute',
+    });
+    const insert = vi.fn().mockResolvedValue({ error: null });
+    const sendEmail = vi.fn().mockResolvedValue({ sent: true });
+
+    const result = await runAlertAdmin('Dispute opened', {
+      insert: () => insert(row),
+      sendEmail,
+    });
+
+    expect(insert).toHaveBeenCalledTimes(1);
+    expect(insert).toHaveBeenCalledWith(
+      expect.objectContaining({ urgent: true, page_kind: 'dispute', page_state: 'pending' })
+    );
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(result).toEqual({
+      insertOutcome: 'inserted',
+      emailAttempted: true,
+      emailError: null,
+      emailSent: true,
+    });
+    fetchSpy.mockRestore();
+  });
+
+  it('a dedupe hit writes nothing new: one insert attempt, no retry', async () => {
+    const insert = vi.fn().mockResolvedValue({ error: { code: '23505', message: 'dup' } });
+    const sendEmail = vi.fn().mockResolvedValue({ sent: true });
+
+    const result = await runAlertAdmin('Dispute opened', { insert, sendEmail });
+
+    expect(insert).toHaveBeenCalledTimes(1);
+    expect(result.insertOutcome).toBe('deduped');
+    expect(result.emailAttempted).toBe(true);
+  });
+});
+
 describe('classifyInsertResult', () => {
   it('classifies a clean insert as inserted', () => {
     expect(classifyInsertResult({ error: null })).toBe('inserted');

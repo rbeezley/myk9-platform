@@ -65,6 +65,22 @@ These bind the implementing PRs:
 - **One first notification per show-day ticket.** `create_support_ticket` inserts the ticket and its first message together. For a ticket with `is_show_day_priority`, the urgent row pages, and `push-trigger-support-message` skips the push for that first message only. Follow-up messages push as today. Tests check one initial notification, normal follow-ups, and one reminder if nobody answers.
 - **"Device", not "phone".** The test push goes to every subscription the caller has. So the board says "Last confirmed on a device: <time>", and the show-eve check says to open the test alert on your phone. Nothing claims the phone without the person doing that.
 
+### Delivery model (PR1, Codex implementation rounds 2 and 3)
+
+- **One lease per row.** page-operator claims an `operator_alerts` row with `claim_operator_page()` before it sends. The claim sets `page_lease_token` and a 60-second `page_lease_until`, and only succeeds while the row is due and no live lease is held. A page claim counts the attempt. Every result write goes through `finish_operator_page()`, which matches the token and clears the lease. A worker whose lease lapsed and was claimed again writes nothing. The insert trigger's call, overlapping health-check sweeps and the manual check therefore never page the same attempt twice.
+- **The due rule is in SQL.** It lives in `private.operator_page_is_due()`.
+  - A page is due when the row is open, urgent and under five attempts, and is `pending` or `failed`, or `paged` with an endpoint still `retryable`.
+  - The reminder is due when the row is open, `paged` at least 30 minutes ago, and not yet reminded.
+  - cron-health-check reads `operator_pages_due(50)`, oldest first, and calls page-operator per row.
+- **The reminder is stamped only once a device accepted it.** If no device accepts, the lease is released and the reminder stays due.
+- **Bounded time.**
+  - Each send has 5 seconds, at most 5 run at once, and no new send starts 30 seconds after the claim.
+  - The worker stops waiting on a send at claim + 45 seconds and records that device as `retryable`.
+  - The sweep runs within 40 seconds, counted from before its due-list read.
+- **At-least-once delivery.** A send the worker stopped waiting on may still arrive, and a lost result write lets the lease lapse. Either way the device can receive a page, or a reminder, twice. It is never left unpaged on purpose.
+- **Send-time allowlist.** page-operator sends only to https endpoints at the browser push services: `fcm.googleapis.com`, `*.push.services.mozilla.com`, `*.notify.windows.com`, `web.push.apple.com` and `*.push.apple.com`. The check runs before every send in page, reminder and test modes. `claim_my_push_subscription` is unchanged: it still hands a shared browser's endpoint to the new account whatever its host, so the previous account stops receiving that browser's pushes.
+- **TTL.** The page and the reminder carry a TTL of 3600 seconds, so a phone that was offline does not get them hours after the incident.
+
 ## Do nothing, delete or link
 
 - **Link: Sentry alert rules plus the Sentry phone app.** This needs no code: a rule on the `short-replica` fingerprint and on error spikes, delivered by Sentry's own push.

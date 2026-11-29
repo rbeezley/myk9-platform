@@ -253,6 +253,8 @@ test.describe('Class change requests, exhibitor and secretary', () => {
     expect((await entryRow(admin, entry.entryId)).entry_status).toBe('moved');
     await expectAfterReload(exhibitor, async () => {
       await expect(classRow(exhibitor, dogName, TO_CLASS_NAME)).toBeVisible({ timeout: 5_000 });
+      // Accepted: the card no longer says the change is waiting.
+      await expect(dogCard(exhibitor, dogName).getByText('Change requested')).toHaveCount(0);
     });
   });
 

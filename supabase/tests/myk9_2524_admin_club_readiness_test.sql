@@ -113,6 +113,17 @@ INSERT INTO public.club_access_requests (
    '00000000-0000-0000-0000-000002524021', 'MYK9-2524 Waiting', 'pending',
    '00000000-0000-0000-0000-000002524002', now() - interval '1 day');
 
+-- Expected blockers, from the secretary list's own rule, computed before the role
+-- switch: authenticated may not execute private.club_publish_blockers_for.
+CREATE TEMP TABLE myk9_2524_expected_blockers ON COMMIT DROP AS
+SELECT c.id AS club_id,
+       coalesce((SELECT array_agg(b.key ORDER BY b."position")
+                   FROM private.club_publish_blockers_for(c.id) b),
+                ARRAY[]::text[]) AS blockers
+  FROM public.clubs c
+ WHERE c.deleted_at IS NULL;
+GRANT SELECT ON myk9_2524_expected_blockers TO authenticated;
+
 -- 1. Site admin
 SET LOCAL ROLE authenticated;
 
@@ -131,32 +142,32 @@ BEGIN
   IF v_n <> 6 THEN RAISE EXCEPTION 'FAIL 1 expected 6 live fixture clubs, got %', v_n; END IF;
 
   SELECT * INTO r FROM public.admin_club_readiness() WHERE club_id = '00000000-0000-0000-0000-000002524001';
-  IF r.request_status IS DISTINCT FROM 'denied' OR r.blockers <> ARRAY['club_not_approved','payouts_not_enabled'] THEN
+  IF r.request_status IS DISTINCT FROM 'denied' OR r.blockers IS DISTINCT FROM ARRAY['club_not_approved','payouts_not_enabled'] THEN
     RAISE EXCEPTION 'FAIL 1 declined: % %', r.request_status, r.blockers;
   END IF;
 
   SELECT * INTO r FROM public.admin_club_readiness() WHERE club_id = '00000000-0000-0000-0000-000002524002';
-  IF r.request_status IS DISTINCT FROM 'pending' OR NOT ('club_not_approved' = ANY (r.blockers)) THEN
+  IF r.request_status IS DISTINCT FROM 'pending' OR ('club_not_approved' = ANY (r.blockers)) IS NOT TRUE THEN
     RAISE EXCEPTION 'FAIL 1 waiting: % %', r.request_status, r.blockers;
   END IF;
 
   SELECT * INTO r FROM public.admin_club_readiness() WHERE club_id = '00000000-0000-0000-0000-000002524003';
-  IF r.blockers <> ARRAY['payouts_not_enabled'] OR r.request_status IS NOT NULL OR r.has_published_or_draft_show THEN
+  IF r.blockers IS DISTINCT FROM ARRAY['payouts_not_enabled'] OR r.request_status IS NOT NULL OR r.has_published_or_draft_show IS DISTINCT FROM false THEN
     RAISE EXCEPTION 'FAIL 1 no bank account: % % %', r.blockers, r.request_status, r.has_published_or_draft_show;
   END IF;
 
   SELECT * INTO r FROM public.admin_club_readiness() WHERE club_id = '00000000-0000-0000-0000-000002524004';
-  IF cardinality(r.blockers) <> 0 OR r.has_published_or_draft_show THEN
+  IF r.blockers IS DISTINCT FROM ARRAY[]::text[] OR r.has_published_or_draft_show IS DISTINCT FROM false THEN
     RAISE EXCEPTION 'FAIL 1 no show yet: % %', r.blockers, r.has_published_or_draft_show;
   END IF;
 
   SELECT * INTO r FROM public.admin_club_readiness() WHERE club_id = '00000000-0000-0000-0000-000002524005';
-  IF cardinality(r.blockers) <> 0 OR NOT r.has_published_or_draft_show THEN
+  IF r.blockers IS DISTINCT FROM ARRAY[]::text[] OR r.has_published_or_draft_show IS DISTINCT FROM true THEN
     RAISE EXCEPTION 'FAIL 1 ready: % %', r.blockers, r.has_published_or_draft_show;
   END IF;
 
   SELECT * INTO r FROM public.admin_club_readiness() WHERE club_id = '00000000-0000-0000-0000-000002524006';
-  IF cardinality(r.blockers) <> 0 OR NOT r.has_published_or_draft_show THEN
+  IF r.blockers IS DISTINCT FROM ARRAY[]::text[] OR r.has_published_or_draft_show IS DISTINCT FROM true THEN
     RAISE EXCEPTION 'FAIL 1 draft only: % %', r.blockers, r.has_published_or_draft_show;
   END IF;
 
@@ -166,9 +177,9 @@ BEGIN
 
   -- The blockers are the secretary list's own rule, club by club.
   FOR r IN SELECT * FROM public.admin_club_readiness() LOOP
-    SELECT coalesce(array_agg(key ORDER BY "position"), ARRAY[]::text[]) INTO v_expected
-      FROM private.club_publish_blockers_for(r.club_id);
-    IF r.blockers IS DISTINCT FROM v_expected THEN
+    SELECT e.blockers INTO v_expected
+      FROM myk9_2524_expected_blockers e WHERE e.club_id = r.club_id;
+    IF NOT FOUND OR r.blockers IS DISTINCT FROM v_expected THEN
       RAISE EXCEPTION 'FAIL 1 blockers for % differ from club_publish_blockers_for', r.club_id;
     END IF;
   END LOOP;

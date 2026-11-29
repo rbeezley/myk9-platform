@@ -1,6 +1,6 @@
 import type { MutationManager } from '@myk9/replication';
 import { toast } from 'sonner';
-import { isPersistedAuthSessionExpired } from '@/services/database/persistedAuthUserId';
+import { isServerReachable } from '@/lib/serverReachability';
 
 /**
  * MYK9-2359: the two answers to the "could not be sent" notice. The notice closes only when the
@@ -63,9 +63,9 @@ export async function tryAgainFailedWrites(
   queue: FailedWriteQueue,
   ids: string[]
 ): Promise<FailedWriteOutcome> {
-  // Offline with an expired token, the live sign-in lookup retries a refresh with backoff and
-  // holds both buttons for tens of seconds. Answer from the stored session instead.
-  if (isOffline() && isPersistedAuthSessionExpired()) {
+  // A known-offline app never asks for the live session: offline, that lookup retries a token
+  // refresh with backoff and holds both buttons for tens of seconds. Say so at once instead.
+  if (isOffline() || !isServerReachable()) {
     return {
       ok: false,
       message: TRY_AGAIN_NEEDS_SESSION_MESSAGE,
@@ -76,9 +76,7 @@ export async function tryAgainFailedWrites(
   return perId(
     ids,
     id => queue.retryFailedMutation(id),
-    isOffline()
-      ? TRY_AGAIN_NEEDS_SESSION_MESSAGE
-      : 'This change could not be sent again. Check your sign-in and connection, then try again.'
+    'This change could not be sent again. Check your sign-in and connection, then try again.'
   );
 }
 

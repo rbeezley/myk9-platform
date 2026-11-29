@@ -50,34 +50,6 @@ export function readPersistedAuthUserId(
 }
 
 /**
- * Whether the persisted session's access token has expired (MYK9-2359), read without touching
- * the network: `supabase.auth.getSession()` would retry a token refresh with backoff while
- * offline. True on any doubt (no session, no expiry, unreadable store), so a caller that must
- * not wait on a refresh treats an unknown session as one that needs signing in again.
- */
-export function isPersistedAuthSessionExpired(
-  storage: ReadableStorage | undefined = typeof window === 'undefined'
-    ? undefined
-    : window.localStorage,
-  storageKey?: string,
-  nowMs: number = Date.now()
-): boolean {
-  try {
-    const key = storageKey ?? deriveDefaultAuthStorageKey(import.meta.env.VITE_SUPABASE_URL || '');
-    const raw = storage?.getItem(key);
-    if (!raw) return true;
-    const parsed = JSON.parse(raw) as {
-      expires_at?: unknown;
-      currentSession?: { expires_at?: unknown };
-    } | null;
-    const expiresAt = parsed?.expires_at ?? parsed?.currentSession?.expires_at;
-    return typeof expiresAt !== 'number' || expiresAt * 1000 <= nowMs;
-  } catch {
-    return true;
-  }
-}
-
-/**
  * Whether the persisted session is for `authUserId` AND that user is anonymous
  * (a passcode session), for the queue's anonymous-owner stamp (MYK9-1205). False
  * on any doubt: an unreadable store, another account's session, a missing flag.

@@ -1,11 +1,7 @@
 // @vitest-environment node
 import { createClient } from '@supabase/supabase-js';
 import { describe, expect, it } from 'vitest';
-import {
-  deriveDefaultAuthStorageKey,
-  isPersistedAuthSessionExpired,
-  readPersistedAuthUserId,
-} from '../persistedAuthUserId';
+import { deriveDefaultAuthStorageKey, readPersistedAuthUserId } from '../persistedAuthUserId';
 
 /**
  * MYK9-1133: the account stamp compares WHO is signed in, so it must not go
@@ -79,25 +75,5 @@ describe('readPersistedAuthUserId', () => {
 
     entries[KEY] = session('user-b'); // the next sign-in overwrites it
     expect(readPersistedAuthUserId(storage, KEY)).toBe('user-b');
-  });
-});
-
-describe('isPersistedAuthSessionExpired (MYK9-2359)', () => {
-  const NOW_MS = 1_800_000_000_000;
-  const at = (expiresAt: unknown) =>
-    storageWith({ [KEY]: JSON.stringify({ expires_at: expiresAt, user: { id: 'u' } }) });
-
-  it('is false while the stored token is still valid', () => {
-    expect(isPersistedAuthSessionExpired(at(NOW_MS / 1000 + 60), KEY, NOW_MS)).toBe(false);
-  });
-
-  it('is true once the stored token has expired', () => {
-    expect(isPersistedAuthSessionExpired(at(NOW_MS / 1000 - 1), KEY, NOW_MS)).toBe(true);
-  });
-
-  it('is true on any doubt: no session, no expiry, unreadable store', () => {
-    expect(isPersistedAuthSessionExpired(storageWith({}), KEY, NOW_MS)).toBe(true);
-    expect(isPersistedAuthSessionExpired(at(undefined), KEY, NOW_MS)).toBe(true);
-    expect(isPersistedAuthSessionExpired(storageWith({ [KEY]: '{nope' }), KEY, NOW_MS)).toBe(true);
   });
 });

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { toast } from 'sonner';
+import { markServerUnreachable, resetServerReachabilityForTests } from '@/lib/serverReachability';
 import {
   discardFailedWrites,
   settleFailedWriteNotice,
@@ -8,11 +9,6 @@ import {
 } from './failedWriteActions';
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
-
-const { sessionExpiredMock } = vi.hoisted(() => ({ sessionExpiredMock: vi.fn(() => true) }));
-vi.mock('@/services/database/persistedAuthUserId', () => ({
-  isPersistedAuthSessionExpired: sessionExpiredMock,
-}));
 
 /** MYK9-2359: offline past sign-in expiry the notice stays honest about what each action did. */
 function makeQueue() {
@@ -33,7 +29,7 @@ function refusing(fn: (id: string) => Promise<void>, refused: string[]) {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.clearAllMocks();
-  sessionExpiredMock.mockReturnValue(true);
+  resetServerReachabilityForTests();
 });
 
 describe('failed write notice offline past expiry', () => {
@@ -50,16 +46,15 @@ describe('failed write notice offline past expiry', () => {
     expect(close).toHaveBeenCalledTimes(1);
   });
 
-  it('Try again offline with an expired sign-in answers at once, without a session lookup', async () => {
-    vi.stubGlobal('navigator', { onLine: false });
-    sessionExpiredMock.mockReturnValue(true);
+  // retryFailedMutation is what asks supabase for the session, and offline that waits out a
+  // token refresh with backoff, so a known-offline app never calls it.
+  async function expectAnsweredAtOnce() {
     const queue = makeQueue();
     const close = vi.fn();
 
     const outcome = await tryAgainFailedWrites(queue, ['m1']);
     settleFailedWriteNotice(outcome, close, 'sync-failed:m1');
 
-    // retryFailedMutation is what asks supabase for the session (and waits out a refresh).
     expect(queue.retryFailedMutation).not.toHaveBeenCalled();
     expect(outcome).toEqual({
       ok: false,
@@ -71,11 +66,21 @@ describe('failed write notice offline past expiry', () => {
     expect(toast.error).toHaveBeenCalledWith(TRY_AGAIN_NEEDS_SESSION_MESSAGE, {
       id: 'sync-failed:m1:why',
     });
+  }
+
+  it('Try again with the device offline answers at once, without a session lookup', async () => {
+    vi.stubGlobal('navigator', { onLine: false });
+    await expectAnsweredAtOnce();
   });
 
-  it('Try again offline with a still-valid sign-in requeues locally', async () => {
-    vi.stubGlobal('navigator', { onLine: false });
-    sessionExpiredMock.mockReturnValue(false);
+  it('Try again with the device online but the server unreachable answers at once too', async () => {
+    vi.stubGlobal('navigator', { onLine: true });
+    markServerUnreachable();
+    await expectAnsweredAtOnce();
+  });
+
+  it('Try again online and reachable asks the queue', async () => {
+    vi.stubGlobal('navigator', { onLine: true });
     const queue = makeQueue();
 
     const outcome = await tryAgainFailedWrites(queue, ['m1']);

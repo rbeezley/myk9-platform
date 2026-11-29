@@ -82,7 +82,8 @@ describe('createProximityPushPort', () => {
     const { client } = fakeSupabase([row('u1', 'a'), row('u1', 'b'), row('u2', 'a')]);
     const webpush = {
       sendNotification: vi.fn(async (s: { endpoint: string }) => {
-        if (s.endpoint !== 'https://fcm.googleapis.com/fcm/send/u1/b') throw new Error('push service down');
+        if (s.endpoint !== 'https://fcm.googleapis.com/fcm/send/u1/b')
+          throw new Error('push service down');
       }),
     };
     const sendPush = createProximityPushPort({

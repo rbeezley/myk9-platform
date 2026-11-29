@@ -7,6 +7,7 @@ import {
   parseSupportAnswer,
 } from './supportMode.ts';
 import { ASKQ_GUIDES } from './documentAssets.ts';
+import { getGuideBlocks } from './guideBlocks.ts';
 import { isPaymentOrRefundQuestion } from './supportPaymentPolicy.ts';
 import type { ToolDefinition } from './types.ts';
 
@@ -63,12 +64,10 @@ describe('AskQ support mode', () => {
     expect(prompt).toContain('verified user-guide context');
     expect(prompt).toContain('SUPPORT_ANSWER');
     expect(prompt).toContain('SUPPORT_HANDOFF');
-    expect(prompt).toContain('SUPPORT_QUOTE [<guide id>]:');
-    // MYK9-1679: the multi-area passage is over the maximum, so the model must know to split it.
-    expect(prompt).toContain('between 8 and 120 words each');
-    expect(prompt).toContain('split it into separate quote lines');
-    expect(prompt).toContain('1 to 3 lines');
+    expect(prompt).toContain('SUPPORT_BLOCK [<block id>]');
+    expect(prompt).toContain('at most 6');
     expect(prompt).toContain('Write no explanation of your own');
+    expect(prompt).not.toContain('SUPPORT_QUOTE');
   });
 
   it('lists every guide id in the prompt', () => {
@@ -108,44 +107,33 @@ describe('AskQ support mode', () => {
     });
   });
 
-  it('accepts a verified answer and shows only the quoted passage', () => {
-    const quote = "Before you tap Save, check that every area's field has a time.";
+  it('accepts a block pick and shows only the picked block', () => {
+    const quickstart = ASKQ_GUIDES.find(guide => guide.id === 'judge-steward-quickstart')!;
+    const block = getGuideBlocks(quickstart).find(b => b.display.includes('every area'))!;
     const parsed = parseSupportAnswer(
-      `SUPPORT_ANSWER\nTime each area, then record the area time.\nSUPPORT_QUOTE [judge-steward-quickstart]: "${quote}"`,
+      `SUPPORT_ANSWER\nTime each area, then record the area time.\nSUPPORT_BLOCK [${block.id}]`,
       ASKQ_GUIDES
     );
     expect(parsed.escalation).toBeNull();
-    expect(parsed.answerText).toBe(`From the Ringside Quickstart:\n“${quote}”`);
+    expect(parsed.answerText).toBe(`From the Ringside Quickstart:\n\n${block.display}`);
     expect(parsed.guideSources).toEqual([
-      expect.objectContaining({ id: 'judge-steward-quickstart', quote, content: quote }),
+      expect.objectContaining({ id: 'judge-steward-quickstart', quote: block.display }),
     ]);
   });
 
-  it('escalates handoffs, unquoted answers and plain text with the low-confidence payload', () => {
+  it('escalates handoffs, picks of no block and plain text with the low-confidence payload', () => {
     for (const text of [
       `SUPPORT_HANDOFF\n${SUPPORT_HANDOFF_MESSAGE}`,
       'SUPPORT_ANSWER\nOpen Entries Management.',
+      'SUPPORT_ANSWER\nSUPPORT_BLOCK [exhibitor-guide#99999]',
       'Open Entries Management.',
       '',
     ]) {
       expect(parseSupportAnswer(text, ASKQ_GUIDES)).toMatchObject({
         escalation: { escalate: true, reason: 'low_confidence' },
+        escalationCause: 'handoff',
         guideSources: [],
       });
     }
-  });
-
-  it('records why it escalated, for the log only', () => {
-    expect(
-      parseSupportAnswer(`SUPPORT_HANDOFF\n${SUPPORT_HANDOFF_MESSAGE}`, ASKQ_GUIDES)
-    ).toMatchObject({
-      escalationCause: 'handoff',
-    });
-    expect(
-      parseSupportAnswer('SUPPORT_ANSWER\nOpen Entries Management.', ASKQ_GUIDES)
-    ).toMatchObject({
-      escalationCause: 'quote_rejected',
-      escalation: { reason: 'low_confidence' },
-    });
   });
 });

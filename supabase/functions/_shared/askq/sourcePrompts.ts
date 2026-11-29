@@ -37,13 +37,17 @@ export interface GuidesPromptInput {
   allGuides: AskQGuideAsset[];
 }
 
-/** Role-scoped guides, no rulebook, no tools; the answer is shown only if its quotes verify. */
+/** Role-scoped guides, no rulebook, no tools; the server prints the guide blocks the model picks. */
 export function buildGuidesPrompt(input: GuidesPromptInput): {
   systemPrompt: string;
   guides: AskQGuideAsset[];
 } {
   const guides = scopeGuidesToRole(input.allGuides, input.hasStaffRole);
-  const documentContext = buildDocumentContext({ guides, omitRulebookSection: true });
+  const documentContext = buildDocumentContext({
+    guides,
+    omitRulebookSection: true,
+    tagGuideBlocks: true,
+  });
   const base = `${buildMyK9ShowPrompt(input.userContext, documentContext)}${GUIDES_SOURCE}${APP_HELP_GROUNDING_RULES}`;
   return { systemPrompt: buildSupportModePrompt(base, guides), guides };
 }

@@ -13,6 +13,8 @@ import {
   type AnsweredQuestion,
 } from './answerQuestion.ts';
 import { ASKQ_GUIDES, ASKQ_RULEBOOKS } from './documentAssets.ts';
+import { blockIdFor, pickReply } from './guideBlockTestHelpers.ts';
+import { getGuideBlocks } from './guideBlocks.ts';
 import { CLASSIFIER_SYSTEM_PROMPT, type AskQSource } from './sourceClassifier.ts';
 import { NEEDS_SHOW_SENTENCE, NO_GUIDE_ANSWER_SENTENCE, SHOW_DATA_LABEL } from './sourceJoin.ts';
 import { TOOLS } from './toolDefinitions.ts';
@@ -23,8 +25,10 @@ const SERVICE_FEE =
   'The service fee you paid at checkout is not refunded, including when the show is cancelled.';
 const LATE_ENTRY =
   'Same flow as entering for someone else. The row is greyed, with the reason, when no class has room.';
-const GUIDE_REPLY = `SUPPORT_ANSWER\nSUPPORT_QUOTE [exhibitor-guide]: "${ENTRY_FEE_ONLY} ${SERVICE_FEE}"`;
-const LATE_ENTRY_REPLY = `SUPPORT_ANSWER\nSUPPORT_QUOTE [secretary-guide]: "${LATE_ENTRY}"`;
+const FEE_BLOCK = blockIdFor('exhibitor-guide', ENTRY_FEE_ONLY);
+const GUIDE_REPLY = pickReply(FEE_BLOCK);
+const fabricatedReply = pickReply('exhibitor-guide#99999');
+const LATE_ENTRY_REPLY = pickReply(blockIdFor('secretary-guide', LATE_ENTRY));
 const RULE_REPLY = 'Using AKC Scent Work rules:\nA dog in season may be withdrawn.';
 
 const akcRulebook = ASKQ_RULEBOOKS.find(rulebook => rulebook.id === 'akc-scent-work')!;
@@ -139,7 +143,7 @@ describe('golden questions, no mode sent', () => {
     expect(clean.recorded.showData).toEqual([]);
     expect(clean.recorded.rulebook).toEqual([]);
     expect(answered.sources).toEqual(['guides']);
-    expect(answered.text).toMatch(/^From the .*Exhibitor.*:\n“/);
+    expect(answered.text).toMatch(/^From the .*Exhibitor.*:\n\n/);
     expect(answered.text).toContain(ENTRY_FEE_ONLY);
     expect(answered.text).not.toContain('Extra prose');
     expect(answered.guideSources.map(source => source.id)).toEqual(['exhibitor-guide']);
@@ -279,16 +283,12 @@ describe('no prompt tells the user to switch modes or tabs (criterion 3)', () =>
 
 describe('guide claims fail closed (criterion 4)', () => {
   const proseThenAnswer = `Great question! Here is what I know: leave the class any time.\n${GUIDE_REPLY}`;
-  const fabricated = `SUPPORT_ANSWER\nSUPPORT_QUOTE [exhibitor-guide]: "You may withdraw until midnight the day before the show for a full refund."`;
-  const tooMany = [
-    'SUPPORT_ANSWER',
-    ...Array(4).fill(`SUPPORT_QUOTE [exhibitor-guide]: "${ENTRY_FEE_ONLY} ${SERVICE_FEE}"`),
-  ].join('\n');
+  const fabricated = fabricatedReply;
 
   it.each([
     ['introductory prose before the marker', proseThenAnswer],
-    ['a quote that is not in the guide', fabricated],
-    ['too many quotes', tooMany],
+    ['a block id that is not in any guide', fabricated],
+    ['a block id of the secretary guide, for an exhibitor', LATE_ENTRY_REPLY],
     ['a plain unmarked answer', 'You can leave a class from your entry and get a full refund.'],
     ['a handoff', 'SUPPORT_HANDOFF\nI need to get a person to help with that.'],
     ['an empty reply', ''],
@@ -309,7 +309,7 @@ describe('guide claims fail closed (criterion 4)', () => {
     // MYK9-2473: the refused guide half is left out, never printed as a refusal beside an answer.
     expect(answered.text).toBe('Withdrawn: 2.');
     expect(answered.text).not.toContain('Great question');
-    expect(answered.guideRefusal).toEqual({ cause: 'handoff', detail: null });
+    expect(answered.guideRefusal).toEqual({ cause: 'handoff' });
   });
 
   it('escalates only when guides was the sole source on a supportMode request', async () => {
@@ -317,7 +317,7 @@ describe('guide claims fail closed (criterion 4)', () => {
       supportMode: true,
     }).promise;
     expect(sole.escalation?.escalate).toBe(true);
-    expect(sole.escalationCause).toBe('quote_rejected');
+    expect(sole.escalationCause).toBe('handoff');
 
     const plain = await run(stubModel({ verdict: ['guides'], guides: fabricated })).promise;
     expect(plain.escalation).toBeNull();
@@ -339,32 +339,22 @@ describe('guide claims fail closed (criterion 4)', () => {
       { supportMode: true }
     ).promise;
     expect(shared.escalation).toBeNull();
-    expect(shared.guideRefusal?.cause).toBe('quote_rejected');
-    expect(guideRefusalMarkers(shared.guideRefusal)).toContain('support_quote_rejected');
+    expect(shared.guideRefusal?.cause).toBe('handoff');
+    expect(guideRefusalMarkers(shared.guideRefusal)).toEqual(['support_handoff']);
     // What index.ts logs: the refusal alone here, and the escalation when it is the whole reply.
-    // A fabricated quote is not in the guide, so it earned the one retry (MYK9-2472), which also fails.
-    expect(refusalMarkers(shared)).toEqual([
-      ...guideRefusalMarkers(shared.guideRefusal),
-      'support_quote_retry',
-    ]);
+    // The unknown id is logged beside the handoff.
+    expect(refusalMarkers(shared)).toEqual(['support_handoff', 'support_block_unknown']);
     const sole = await run(stubModel({ verdict: ['guides'], guides: fabricated }), {
       supportMode: true,
     }).promise;
     expect(refusalMarkers(sole)).toEqual([
-      ...escalationMarkers(sole.escalationCause, sole.guideRefusal?.detail ?? null),
-      'support_quote_retry',
+      'support_escalation',
+      'support_handoff',
+      'support_block_unknown',
     ]);
     expect(refusalMarkers(sole)[0]).toBe('support_escalation');
     expect(guideRefusalMarkers(null)).toEqual([]);
-    expect(guideRefusalMarkers({ cause: 'quote_rejected', detail: 'quote_too_short' })).toEqual([
-      'support_quote_rejected',
-      'support_quote_too_short',
-    ]);
-    expect(escalationMarkers('quote_rejected', 'too_many_quotes')).toEqual([
-      'support_escalation',
-      'support_quote_rejected',
-      'support_too_many_quotes',
-    ]);
+    expect(guideRefusalMarkers({ cause: 'handoff' })).toEqual(['support_handoff']);
   });
 
   // Codex review of #4464: neither of these is an answer, so the guide refusal stays in the reply.
@@ -519,10 +509,38 @@ describe('pre-check runs only on guides-only routes (supportMode)', () => {
       'support_escalation',
       'support_handoff',
     ]);
-    expect(escalationMarkers('quote_rejected')).toEqual([
-      'support_escalation',
-      'support_quote_rejected',
-    ]);
+    expect(escalationMarkers('handoff')).toEqual(['support_escalation', 'support_handoff']);
+  });
+});
+
+describe('picks the parser dropped or cut are logged (MYK9-2574)', () => {
+  it('logs support_block_unknown beside an answer that still printed', async () => {
+    const model = stubModel({
+      verdict: ['guides'],
+      guides: pickReply(FEE_BLOCK, 'exhibitor-guide#99999'),
+    });
+    const answered = await run(model, { supportMode: true }).promise;
+    expect(answered.escalation).toBeNull();
+    expect(answered.text).toContain(ENTRY_FEE_ONLY);
+    expect(refusalMarkers(answered)).toEqual(['support_block_unknown']);
+  });
+
+  it('logs support_block_truncated when more than 6 blocks were picked', async () => {
+    const quickstart = ASKQ_GUIDES.find(g => g.id === 'judge-steward-quickstart')!;
+    const ids = getGuideBlocks(quickstart)
+      .slice(0, 7)
+      .map(b => b.id);
+    const answered = await run(stubModel({ verdict: ['guides'], guides: pickReply(...ids) }), {
+      supportMode: true,
+    }).promise;
+    expect(answered.guideSources).toHaveLength(6);
+    expect(refusalMarkers(answered)).toEqual(['support_block_truncated']);
+  });
+
+  it('never asks the model a second time', async () => {
+    const model = stubModel({ verdict: ['guides'], guides: fabricatedReply });
+    await run(model, { supportMode: true }).promise;
+    expect(model.recorded.guides).toHaveLength(1);
   });
 });
 

@@ -78,7 +78,6 @@ describe('conflict choices offline past session expiry (MYK9-2337)', () => {
   let manager: MutationManager;
   let table: ClassesTable;
   let expired = false;
-  let rpc: ReturnType<typeof makeServer>['rpc'];
 
   const deviceRow = async () => (await table.getReplicatedRow('c1')) as ReplicatedRow<ClassRow>;
   const queued = async () => {
@@ -134,8 +133,7 @@ describe('conflict choices offline past session expiry (MYK9-2337)', () => {
       }
     );
     expect(outcome.conflict).toBe(true);
-    rpc = fake.rpc;
-    rpc.mockClear();
+    fake.rpc.mockClear();
 
     // The phone is now offline and the session token has expired.
     expired = true;
@@ -162,115 +160,14 @@ describe('conflict choices offline past session expiry (MYK9-2337)', () => {
     expect(await manager.sendRowNow(table.getTableName(), 'c1')).toEqual([]);
   });
 
-  it('Keep the other change: discards the queued write and shows the server copy, in one write', async () => {
+  it('Keep the other change: discards the queued write and shows the server copy', async () => {
+    await manager.discardPendingMutationsForRow(table.getTableName(), 'c1');
     expect(await table.resolveReplicationConflict('c1', 'take-remote')).toBe(true);
 
     expect(await queued()).toEqual([]);
     const row = await deviceRow();
     expect(row.data.classStatus).toBe('cancelled');
     expect(row.syncStatus).not.toBe('conflict');
-  });
-
-  /** Runs `interfere` after the choice read the row and before its write (MYK9-2357). */
-  const interfereBeforeCommit = (interfere: () => Promise<unknown>) => {
-    const commit = manager.commitConflictResolution.bind(manager);
-    vi.spyOn(manager, 'commitConflictResolution').mockImplementationOnce(
-      async (...args: Parameters<typeof commit>) => {
-        await interfere();
-        return commit(...args);
-      }
-    );
-  };
-  const replaceConflict = async () => {
-    const first = (await deviceRow()).conflict!;
-    await table.markConflict(
-      'c1',
-      { ...first, detectedAt: first.detectedAt + 1, remoteServerVersion: 6 },
-      6
-    );
-  };
-
-  it('Keep my change is refused, leaving the conflict and the queue, when an edit lands first (MYK9-2357)', async () => {
-    const before = await queued();
-    // The judge saves another edit to the same entry while the choice is being resolved.
-    interfereBeforeCommit(() => table.setStatus('c1', 'completed'));
-
-    expect(await table.resolveReplicationConflict('c1', 'keep-local')).toBe(false);
-
-    const row = await deviceRow();
-    expect(row.data.classStatus).toBe('completed');
-    expect(row.conflict).toBeDefined();
-    // The queued writes were not rebased onto the server version.
-    expect(await queued()).toEqual(expect.arrayContaining(before));
-    expect(before[0]?.serverVersion).not.toBe(5);
-  });
-
-  it('Keep my change leaves the queued write alone when a replacement conflict lands first (MYK9-2357)', async () => {
-    const before = await queued();
-    interfereBeforeCommit(replaceConflict);
-
-    expect(await table.resolveReplicationConflict('c1', 'keep-local')).toBe(false);
-
-    expect(await queued()).toEqual(before);
-    expect((await deviceRow()).conflict?.remoteServerVersion).toBe(6);
-  });
-
-  it('Keep the other change leaves the queued write when a replacement conflict lands first (MYK9-2357)', async () => {
-    const before = await queued();
-    interfereBeforeCommit(replaceConflict);
-
-    expect(await table.resolveReplicationConflict('c1', 'take-remote')).toBe(false);
-
-    // Nothing was discarded, so Keep my change still has a write to send.
-    expect(await queued()).toEqual(before);
-    expect((await deviceRow()).syncStatus).toBe('conflict');
-  });
-
-  it('a prompt is refused when a local edit moved the row version while it was open (MYK9-2357)', async () => {
-    const shown = (await deviceRow()).conflict!;
-    await table.setStatus('c1', 'completed');
-    const before = await queued();
-    expect(before).toHaveLength(2);
-
-    expect(await table.resolveReplicationConflict('c1', 'take-remote', { expected: shown })).toBe(
-      false
-    );
-    expect(await table.resolveReplicationConflict('c1', 'keep-local', { expected: shown })).toBe(
-      false
-    );
-    expect(await queued()).toEqual(before);
-    // Nothing rebuilds the prompt: the row still holds the conflict as detected, and the next
-    // sync's own detection raises a fresh one.
-    expect((await table.getConflictedRows())[0]).toEqual(shown);
-    expect((await deviceRow()).syncStatus).toBe('conflict');
-  });
-
-  it('a claim for another row version is refused by clearConflict', async () => {
-    const claim = { version: (await deviceRow()).version, conflictId: 'x' };
-    expect(await table.clearConflict('c1', 5, { claim })).toBe(false);
-    expect((await deviceRow()).syncStatus).toBe('conflict');
-  });
-
-  it('a replacement snapshot with the same row version is a different conflict (MYK9-2357)', async () => {
-    const first = (await deviceRow()).conflict!;
-    await replaceConflict();
-    expect((await deviceRow()).version).toBe(first.localVersion);
-
-    // The prompt built from the first snapshot is stale: refused, nothing released.
-    expect(await table.resolveReplicationConflict('c1', 'keep-local', { expected: first })).toBe(
-      false
-    );
-    expect(await table.resolveReplicationConflict('c1', 'take-remote', { expected: first })).toBe(
-      false
-    );
-    expect((await deviceRow()).syncStatus).toBe('conflict');
-    expect(await queued()).toHaveLength(1);
-
-    // The prompt for the replacement still works.
-    const [replacement] = await table.getConflictedRows();
-    expect(
-      await table.resolveReplicationConflict('c1', 'take-remote', { expected: replacement })
-    ).toBe(true);
   });
 
   describe('a failed write offline past expiry (MYK9-2359)', () => {
@@ -322,9 +219,9 @@ describe('conflict choices offline past session expiry (MYK9-2337)', () => {
     expect(await manager.getFailedMutations()).toEqual([]);
   });
 
-  it('a failed write leaves the conflict snapshot and the queued write untouched', async () => {
+  it('a failed reconcile leaves the conflict snapshot and the queued write untouched', async () => {
     const before = (await queued())[0];
-    vi.spyOn(manager, 'commitConflictResolution').mockRejectedValueOnce(
+    vi.spyOn(manager, 'reconcilePendingMutationsForRow').mockRejectedValueOnce(
       new Error('queue unavailable')
     );
 
@@ -340,38 +237,5 @@ describe('conflict choices offline past session expiry (MYK9-2337)', () => {
     // The person can choose again, and it now succeeds.
     expect(await table.resolveReplicationConflict('c1', 'keep-local')).toBe(true);
     expect((await deviceRow()).conflict).toBeUndefined();
-  });
-
-  describe('an upload pass overlapping a choice (MYK9-2357)', () => {
-    /** Runs the choice once, right before the pass reads the row after reading the queued write. */
-    const chooseDuringUpload = async (resolution: 'keep-local' | 'take-remote') => {
-      expired = false;
-      vi.stubGlobal('navigator', { onLine: true });
-      const db = await databaseManager.getDatabase('MutationManager');
-      // The earlier refused upload left a retry wait; the pass under test must reach the row read.
-      for (const write of await queued()) {
-        await db.put(REPLICATION_STORES.PENDING_MUTATIONS, { ...write, nextRetryAt: undefined });
-      }
-      const realGet = db.get.bind(db);
-      let chosen = false;
-      vi.spyOn(db, 'get').mockImplementation((async (store: string, key: unknown) => {
-        if (store === REPLICATION_STORES.REPLICATED_TABLES && !chosen) {
-          chosen = true;
-          await table.resolveReplicationConflict('c1', resolution);
-        }
-        return realGet(store as never, key as never);
-      }) as typeof db.get);
-      await manager.uploadPendingMutations();
-    };
-
-    it('does not send a write the person discarded while the pass was reading', async () => {
-      await chooseDuringUpload('take-remote');
-      expect(rpc).not.toHaveBeenCalled();
-    });
-
-    it('does not send the pre-rebase write when the person kept their change meanwhile', async () => {
-      await chooseDuringUpload('keep-local');
-      expect(rpc).not.toHaveBeenCalled();
-    });
   });
 });

@@ -7,45 +7,37 @@
  * queue's own "could not be sent" notice says why and offers Try again and Discard; Discard
  * puts the row back to the server's copy on the tables that revert on discard.
  *
- * Keep the other change: the queued write is dropped in the SAME write that releases the row
- * from the conflict (MYK9-2357). In any other order an upload pass in between would send the old
- * value and overwrite the change the person just chose, or a refused choice would already have
- * lost the write.
- *
- * Either choice names the prompt the person saw. It is refused (false), touching nothing, when
- * the row now holds a different conflict or a newer local edit than that prompt showed.
+ * Keep the other change: the queued write is dropped BEFORE the row is released from the
+ * conflict. In the other order an upload pass in between would send the old value and
+ * overwrite the change the person just chose.
  */
-import type { ConflictPromptIdentity, MutationManager, ReplicatedTable } from '@myk9/replication';
-
-export type ConflictPrompt = ConflictPromptIdentity;
+import type { MutationManager, ReplicatedTable } from '@myk9/replication';
 
 export type ConflictChoiceTable = Pick<
   ReplicatedTable<{ id: string }>,
   'resolveReplicationConflict'
 >;
-export type ConflictChoiceQueue = Pick<MutationManager, 'sendRowNow'>;
+export type ConflictChoiceQueue = Pick<
+  MutationManager,
+  'sendRowNow' | 'discardPendingMutationsForRow'
+>;
 
 export async function keepMyChange(
   table: ConflictChoiceTable,
   queue: ConflictChoiceQueue,
   tableName: string,
-  rowId: string,
-  prompt?: ConflictPrompt
-): Promise<boolean> {
-  const resolved = prompt
-    ? await table.resolveReplicationConflict(rowId, 'keep-local', { expected: prompt })
-    : await table.resolveReplicationConflict(rowId, 'keep-local');
-  if (!resolved) return false;
+  rowId: string
+): Promise<void> {
+  if (!(await table.resolveReplicationConflict(rowId, 'keep-local'))) return;
   await queue.sendRowNow(tableName, rowId);
-  return true;
 }
 
 export async function keepOtherChange(
   table: ConflictChoiceTable,
-  rowId: string,
-  prompt?: ConflictPrompt
-): Promise<boolean> {
-  return prompt
-    ? table.resolveReplicationConflict(rowId, 'take-remote', { expected: prompt })
-    : table.resolveReplicationConflict(rowId, 'take-remote');
+  queue: ConflictChoiceQueue,
+  tableName: string,
+  rowId: string
+): Promise<void> {
+  await queue.discardPendingMutationsForRow(tableName, rowId);
+  await table.resolveReplicationConflict(rowId, 'take-remote');
 }

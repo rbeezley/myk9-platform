@@ -16,8 +16,6 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Logger } from './dependencies';
 import { noopLogger } from './dependencies';
 import { getMutationQueueCapacity } from './mutation-queue-capacity';
-import { databaseManager } from './core/DatabaseManager';
-import { commitConflictResolution, type ConflictCommit } from './mutation-conflict-commit';
 import { MutationQueueStore } from './MutationQueueStore';
 import { MutationIdentity } from './mutation-identity';
 import { MutationUploadRunner } from './MutationUploadRunner';
@@ -515,21 +513,6 @@ export class MutationManager {
     await this.queueStore.clearRetryWaitForRow(tableName, rowId, authUserId);
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return [];
     return this.uploadPendingMutations();
-  }
-
-  /**
-   * MYK9-2357: answer a conflict as ONE claim-conditional write across the row and its queued
-   * writes (see mutation-conflict-commit.ts). The queue owner is settled here, before the
-   * transaction opens. Returns false, with the queue and the row untouched, when the claim no
-   * longer holds.
-   */
-  async commitConflictResolution<T extends { id: string }>(
-    commit: Omit<ConflictCommit<T>, 'authUserId'>
-  ): Promise<boolean> {
-    const db = await databaseManager.getDatabase('MutationManager');
-    const authUserId = await this.requireQueueOwnerUserId();
-    await this.requireSameQueueOwnerUserId(authUserId);
-    return commitConflictResolution(db, { ...commit, authUserId });
   }
 
   /** Stop this row's queued UPDATEs carrying `fields` the server won (MYK9-2010). */

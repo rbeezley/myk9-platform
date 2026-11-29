@@ -1,8 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { ReplicatedTable } from './ReplicatedTable';
 import type { SyncResult, SyncOptions } from '../types';
-import { databaseManager } from './DatabaseManager';
-import { commitConflictResolution, type ConflictCommit } from '../mutation-conflict-commit';
 
 /** A sync that has not been cancelled. */
 const LIVE = { aborted: false } as const;
@@ -482,12 +480,9 @@ describe('ReplicatedTable', () => {
     });
 
     it('resolveReplicationConflict keep-local keeps local conflict fields and adopts untouched server fields', async () => {
-      // The queued change rides in the same write as the release (MYK9-2357).
-      const commitQueue = vi.fn(async (commit: ConflictCommit<TestEntity>) =>
-        commitConflictResolution(await databaseManager.getDatabase('test'), commit)
-      );
+      const reconcileQueue = vi.fn(async () => {});
       table.setMutationManager({
-        commitConflictResolution: commitQueue,
+        reconcilePendingMutationsForRow: reconcileQueue,
       } as unknown as import('../MutationManager').MutationManager);
       table.setLegacyOmittedKeysServerWins(['status']);
 
@@ -528,18 +523,16 @@ describe('ReplicatedTable', () => {
         baseData: { status: 'absent', finalPlacement: 2 },
         serverVersion: 5,
       });
-      expect(commitQueue).toHaveBeenCalledWith(
-        expect.objectContaining({
-          tableName: table.getTableName(),
-          rowId: '1',
-          queue: {
-            kind: 'keep',
-            serverVersion: 5,
-            rebuiltData: { id: '1', status: 'checked-in', final_placement: 2 },
-            legacyOmittedKeysServerWins: ['status'],
-            dropFields: [],
-          },
-        })
+      expect(reconcileQueue).toHaveBeenCalledWith(
+        table.getTableName(),
+        '1',
+        5,
+        {
+          id: '1',
+          status: 'checked-in',
+          final_placement: 2,
+        },
+        ['status']
       );
     });
 

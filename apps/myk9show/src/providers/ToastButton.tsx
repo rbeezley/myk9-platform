@@ -2,7 +2,7 @@ import { useSyncExternalStore, type ReactNode } from 'react';
 import { isNoticeBusy, subscribeNoticeBusy } from './noticeBusy';
 
 /**
- * A notice button whose dismissal the caller owns (MYK9-2359, MYK9-2357). Sonner closes a notice
+ * A notice button whose dismissal the caller owns (MYK9-2359). Sonner closes a notice
  * after its own `cancel` button's click no matter what, and after an `action` click unless the
  * handler prevents it; a notice that must stay open after a refused or failed choice passes these
  * as elements instead, wearing sonner's own button attributes so they look the same.

@@ -28,7 +28,6 @@ import type {
 import type { Logger, ReplicatedTableDependencies } from '../dependencies';
 import { noopLogger } from '../dependencies';
 import type { MutationManager } from '../MutationManager';
-import { commitConflictResolution, type ConflictQueueEffect } from '../mutation-conflict-commit';
 import {
   fetchRowForDiscard,
   refetchDirtyRowsById,
@@ -50,11 +49,6 @@ import {
   applyConflictSnapshot,
   buildRemoteReplacementRow,
   clearConflictSnapshot,
-  claimFor,
-  holdsConflictClaim,
-  holdsPromptedConflict,
-  type ConflictClaim,
-  type ConflictPromptIdentity,
   getConflictSnapshots,
 } from './ReplicatedTableConflict';
 import {
@@ -945,12 +939,8 @@ export abstract class ReplicatedTable<T extends { id: string }> {
       mergedData?: T;
       newBaseData?: T;
       rebuildUpdatePayload?: (local: T) => Record<string, unknown>;
-      /** MYK9-2357: release only the conflict and version this choice was read against. */
-      claim?: ConflictClaim;
-      /** MYK9-2010: fields the server won; the queued writes stop carrying them. */
-      dropFields?: readonly string[];
     }
-  ): Promise<boolean> {
+  ): Promise<void> {
     const db = await this.init();
     const normalizedId = String(id);
     const key = [this.tableName, normalizedId];
@@ -974,71 +964,43 @@ export abstract class ReplicatedTable<T extends { id: string }> {
     const planned = build(
       (await db.get(REPLICATION_STORES.REPLICATED_TABLES, key)) as ReplicatedRow<T> | undefined
     );
-    if (!planned) return false;
+    if (!planned) return;
 
-    // MYK9-2337 / MYK9-2357: the queued change and the release are ONE write, conditional on the
-    // claim. If it throws or is refused, the stored row still holds syncStatus 'conflict' and
-    // row.conflict, and the queue is untouched, so the person can choose again.
-    return this.commitRelease(
-      normalizedId,
-      row => holdsConflictClaim(row, options?.claim),
-      build,
-      newServerVersion === undefined
-        ? undefined
-        : {
-            kind: 'keep',
-            serverVersion: newServerVersion,
-            rebuiltData:
-              options?.rebuildUpdatePayload?.(planned.data) ??
-              this.rebuildUpdatePayload(planned.data),
-            legacyOmittedKeysServerWins: this.getLegacyOmittedKeysServerWins() ?? [],
-            dropFields: options?.dropFields ?? [],
-          }
-    );
+    // MYK9-2337: sort the queued change out FIRST. If this throws, the stored row still
+    // holds syncStatus 'conflict' and row.conflict, so the person can choose again.
+    // Reconciling is forward-only, so a retry after a later failure is safe.
+    if (newServerVersion !== undefined) {
+      const rebuiltData =
+        options?.rebuildUpdatePayload?.(planned.data) ?? this.rebuildUpdatePayload(planned.data);
+      await this.reconcileQueuedMutations(normalizedId, newServerVersion, rebuiltData);
+    }
+
+    const tx = db.transaction(REPLICATION_STORES.REPLICATED_TABLES, 'readwrite');
+    const nextRow = build((await tx.store.get(key)) as ReplicatedRow<T> | undefined);
+    if (nextRow) await tx.store.put(nextRow);
+    await tx.done;
+
+    this.notifyListeners();
   }
 
-  /** One claim-conditional write across the row and its queued writes (MYK9-2357). */
-  private async commitRelease(
-    id: string,
-    holds: (row: ReplicatedRow<T> | undefined) => boolean,
-    release: (row: ReplicatedRow<T> | undefined) => ReplicatedRow<T> | undefined,
-    queue?: ConflictQueueEffect
-  ): Promise<boolean> {
-    const commit = { tableName: this.tableName, rowId: id, holds, release, queue };
-    const applied =
-      queue && this.mutationManager?.commitConflictResolution
-        ? await this.mutationManager.commitConflictResolution<T>(commit)
-        : await commitConflictResolution(await this.init(), commit);
-    if (applied) this.notifyListeners();
-    return applied;
-  }
-
-  /**
-   * Returns false, writing nothing, when `claim` names a conflict the row no longer holds.
-   * `discardQueued` drops the row's queued writes in the same write as the release, so a
-   * refused choice leaves them in place (MYK9-1993, MYK9-2357).
-   */
-  async replaceFromRemote(
-    id: string,
-    remoteData: T,
-    remoteServerVersion?: number,
-    claim?: ConflictClaim,
-    discardQueued = false
-  ): Promise<boolean> {
+  async replaceFromRemote(id: string, remoteData: T, remoteServerVersion?: number): Promise<void> {
+    const db = await this.init();
     const normalizedId = String(id);
-    return this.commitRelease(
-      normalizedId,
-      row => !claim || holdsConflictClaim(row, claim),
-      existingRow =>
-        buildRemoteReplacementRow({
-          tableName: this.tableName,
-          id: normalizedId,
-          remoteData,
-          existingRow,
-          remoteServerVersion,
-        }),
-      discardQueued ? { kind: 'discard' } : undefined
-    );
+    const tx = db.transaction(REPLICATION_STORES.REPLICATED_TABLES, 'readwrite');
+    const existingRow = (await tx.store.get([this.tableName, normalizedId])) as
+      ReplicatedRow<T> | undefined;
+
+    const row = buildRemoteReplacementRow({
+      tableName: this.tableName,
+      id: normalizedId,
+      remoteData,
+      existingRow,
+      remoteServerVersion,
+    });
+
+    await tx.store.put(row);
+    await tx.done;
+    this.notifyListeners();
   }
 
   /**
@@ -1330,18 +1292,11 @@ export abstract class ReplicatedTable<T extends { id: string }> {
   async resolveReplicationConflict(
     id: string,
     resolution: ReplicationConflictResolution,
-    options?: {
-      rebuildUpdatePayload?: (local: T) => Record<string, unknown>;
-      /** MYK9-2357: the conflict the prompt showed; refused when the row now holds another. */
-      expected?: ConflictPromptIdentity;
-    }
+    options?: { rebuildUpdatePayload?: (local: T) => Record<string, unknown> }
   ): Promise<boolean> {
     const row = await this.getReplicatedRow(id);
     const snapshot = row?.conflict;
-    if (!row || !snapshot) return false;
-    if (options?.expected && !holdsPromptedConflict(row, options.expected)) return false;
-    // The row version and the conflict, from this first read, travel to the release.
-    const claim = claimFor(row);
+    if (!snapshot) return false;
 
     if (resolution === 'keep-local') {
       const merged = this.mergeServerFields(snapshot.baseData, row.data, snapshot.remoteData);
@@ -1353,22 +1308,18 @@ export abstract class ReplicatedTable<T extends { id: string }> {
           snapshot.remoteData as Record<string, unknown>
         )[field];
       }
-      return this.clearConflict(id, snapshot.remoteServerVersion, {
+      if (serverWon.length > 0) {
+        await this.mutationManager?.dropQueuedFieldsForRow?.(this.tableName, id, serverWon);
+      }
+      await this.clearConflict(id, snapshot.remoteServerVersion, {
         mergedData: merged,
         newBaseData: snapshot.remoteData,
         rebuildUpdatePayload: options?.rebuildUpdatePayload,
-        claim,
-        dropFields: serverWon,
       });
+    } else {
+      await this.replaceFromRemote(id, snapshot.remoteData, snapshot.remoteServerVersion);
     }
-    // The queued writes go in the same write as the release (MYK9-1993, MYK9-2357).
-    return this.replaceFromRemote(
-      id,
-      snapshot.remoteData,
-      snapshot.remoteServerVersion,
-      claim,
-      true
-    );
+    return true;
   }
 
   /**

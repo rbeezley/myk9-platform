@@ -86,63 +86,7 @@ export function buildRemoteReplacementRow<T extends { id: string }>({
 export function getConflictSnapshots<T>(
   rows: Array<ReplicatedRow<T>>
 ): Array<ReplicationConflictSnapshot<T>> {
-  return rows.flatMap(row =>
-    row.syncStatus === 'conflict' && row.conflict !== undefined ? [row.conflict] : []
-  );
-}
-
-/**
- * What tells one conflict prompt from the next on the same row. A replacement snapshot may
- * arrive without `row.version` moving, but it is built at a new `detectedAt` and names the
- * server version it lost to; a local edit moves the row version past the snapshot's
- * `localVersion`. A prompt whose identity no longer matches the row is refused, never
- * refreshed: the next sync raises a fresh one (MYK9-2357).
- */
-export function conflictIdentity(
-  conflict: Pick<ReplicationConflictSnapshot, 'detectedAt' | 'remoteServerVersion' | 'localVersion'>
-): string {
-  return `${conflict.detectedAt}:${conflict.remoteServerVersion}:${conflict.localVersion}`;
-}
-
-/** The row version and conflict a resolution (or a prompt) was read against. */
-export interface ConflictClaim {
-  version: number;
-  conflictId: string;
-}
-
-/** The claim a resolution makes from its first read of the row. */
-export function claimFor<T>(row: ReplicatedRow<T>): ConflictClaim | undefined {
-  return row.conflict ? { version: row.version, conflictId: rowConflictIdentity(row) } : undefined;
-}
-
-/**
- * True only while the row is still in conflict and, when a claim is given, still holds the very
- * conflict, at the very version, the claim names.
- */
-export function holdsConflictClaim<T>(
-  row: ReplicatedRow<T> | null | undefined,
-  claim?: ConflictClaim
-): boolean {
-  if (!row || row.syncStatus !== 'conflict' || !row.conflict) return false;
-  if (!claim) return true;
-  return row.version === claim.version && rowConflictIdentity(row) === claim.conflictId;
-}
-
-/** The identity of the conflict the row holds now, at the row's current version. */
-function rowConflictIdentity<T>(row: ReplicatedRow<T>): string {
-  return conflictIdentity({ ...row.conflict!, localVersion: row.version });
-}
-
-/** The prompt a person was shown: the conflict and the row version it named. */
-export type ConflictPromptIdentity = Pick<
-  ReplicationConflictSnapshot,
-  'detectedAt' | 'remoteServerVersion' | 'localVersion'
->;
-
-/** Whether the row still holds the very conflict, at the very row version, a prompt showed. */
-export function holdsPromptedConflict<T>(
-  row: ReplicatedRow<T> | null | undefined,
-  prompt: ConflictPromptIdentity
-): boolean {
-  return holdsConflictClaim(row) && rowConflictIdentity(row!) === conflictIdentity(prompt);
+  return rows
+    .filter(row => row.syncStatus === 'conflict' && row.conflict !== undefined)
+    .map(row => row.conflict!);
 }

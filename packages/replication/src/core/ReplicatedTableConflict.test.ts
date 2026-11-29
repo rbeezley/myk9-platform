@@ -157,7 +157,6 @@ describe('ReplicatedTable conflict row helpers', () => {
       row({ id: 'entry-3', syncStatus: 'conflict', conflict: undefined }),
     ];
 
-    // The prompt shows the stored snapshot as detected, never a refreshed overlay (MYK9-2357).
     expect(getConflictSnapshots(rows)).toEqual([conflict]);
   });
 });

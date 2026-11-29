@@ -1,6 +1,6 @@
 # AskQ app help: the model picks guide blocks, the server prints them
 
-> **Status:** Active
+> **Status:** Complete
 
 Issue: MYK9-2574. Owner decision 2026-11-28 (convergence stop, option 1): "the model picks, the server copies".
 

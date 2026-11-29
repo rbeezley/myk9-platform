@@ -225,4 +225,11 @@ BEGIN
 END;
 $$;
 
+-- Unchanged grant decision (MYK9-2364 / 20261126210900): signed-in callers only;
+-- the function authorizes per show inside. Restated so the grant contract sees it.
+REVOKE ALL ON FUNCTION public.get_show_email_delivery_history(uuid, integer, timestamptz, uuid, text)
+  FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_show_email_delivery_history(uuid, integer, timestamptz, uuid, text)
+  TO authenticated;
+
 COMMIT;

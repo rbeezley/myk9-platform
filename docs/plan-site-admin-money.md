@@ -6,13 +6,13 @@ Linear: MYK9-2538 (the screens), with server sub-issues MYK9-2539, MYK9-2540, MY
 
 ## Where the sub-issues stand (2026-11-28)
 
-| Issue     | What                                                           | State                                                                       |
-| --------- | -------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| MYK9-2540 | Live alerts close themselves (payouts back on, refund decided) | Merged #4541, functions deployed, In Review                                 |
-| MYK9-2541 | Nightly Stripe fee retry closes its alert                      | Merged #4544, pushed, secrets set, first run closed 4 alerts; In Review     |
-| MYK9-2539 | A site admin can read any club's reconciliation (migration)    | Being built separately (worktree `myk9-2539`)                               |
-| MYK9-2542 | Club Payments tab for a site admin: status only                | Being built separately                                                      |
-| MYK9-2543 | Owner clears the test alerts and decides the test refund       | Backlog; after Phase 0 and this plan's screens                              |
+| Issue     | What                                                           | State                                                                   |
+| --------- | -------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| MYK9-2540 | Live alerts close themselves (payouts back on, refund decided) | Merged #4541, functions deployed, In Review                             |
+| MYK9-2541 | Nightly Stripe fee retry closes its alert                      | Merged #4544, pushed, secrets set, first run closed 4 alerts; In Review |
+| MYK9-2539 | A site admin can read any club's reconciliation (migration)    | Being built separately (worktree `myk9-2539`)                           |
+| MYK9-2542 | Club Payments tab for a site admin: status only                | Being built separately                                                  |
+| MYK9-2543 | Owner clears the test alerts and decides the test refund       | Backlog; after Phase 0 and this plan's screens                          |
 
 So this plan covers only the screens MYK9-2538 owns, plus two gaps found while reading the merged work (see PR 4 and PR 0).
 

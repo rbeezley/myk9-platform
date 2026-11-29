@@ -183,7 +183,9 @@ describe('MoveUpRequestsTab fee difference', () => {
     expect(screen.getByText('Scout')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Accept' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Decline' })).toBeEnabled();
-    expect(mocks.quote).toHaveBeenCalledWith([ASK]);
+    // The quote starts after the list renders, so wait for it rather than race it.
+    await waitFor(() => expect(mocks.quote).toHaveBeenCalledWith([ASK]));
+    expect(facts).not.toHaveTextContent(/owes/);
   });
 
   it('says nothing, and keeps the request line, when the quote fails', async () => {

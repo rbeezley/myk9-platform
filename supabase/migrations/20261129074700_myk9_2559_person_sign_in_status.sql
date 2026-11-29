@@ -24,16 +24,8 @@ BEGIN
     RAISE EXCEPTION 'Not authenticated' USING ERRCODE = '42501';
   END IF;
 
-  IF NOT EXISTS (
-    SELECT 1
-      FROM public.people cp
-      JOIN public.user_roles ur ON ur.user_id = cp.id
-      JOIN public.roles rl ON rl.id = ur.role_id
-     WHERE cp.auth_user_id = v_caller
-       AND cp.deleted_at IS NULL
-       AND rl.name = 'site_admin'
-       AND ur.is_active = TRUE
-  ) THEN
+  -- is_site_admin() checks is_active and expires_at, keyed on auth.uid().
+  IF NOT public.is_site_admin() THEN
     RAISE EXCEPTION 'Unauthorized: requires site_admin role' USING ERRCODE = '42501';
   END IF;
 

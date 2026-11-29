@@ -8,7 +8,8 @@
 --      unconfirmed account (null date), a person with no account
 --      (has_account false, null dates), and gets no row for a deleted or unknown
 --      person. The person is found through people.auth_user_id, not people.id.
---   2. A club admin, a secretary and a plain user are refused (42501); anon is
+--   2. A club admin, a secretary, a plain user and a site admin whose grant
+--      has expired are refused (42501); anon is
 --      refused.
 --
 -- Run with psql -X -v ON_ERROR_STOP=1 after migrations. All fixtures roll back.
@@ -52,7 +53,8 @@ INSERT INTO public.people (id, first_name, last_name, email, status) VALUES
   ('00000000-0000-0000-0000-000002559014', 'MYK9-2559', 'Confirmed', 'myk9-2559-confirmed@example.test', 'suspended'),
   ('00000000-0000-0000-0000-000002559015', 'MYK9-2559', 'Unconfirmed', 'myk9-2559-unconfirmed@example.test', 'active'),
   ('00000000-0000-0000-0000-000002559016', 'MYK9-2559', 'NoAccount', 'myk9-2559-noaccount@example.test', 'active'),
-  ('00000000-0000-0000-0000-000002559017', 'MYK9-2559', 'Deleted', 'myk9-2559-deleted@example.test', 'active');
+  ('00000000-0000-0000-0000-000002559017', 'MYK9-2559', 'Deleted', 'myk9-2559-deleted@example.test', 'active'),
+  ('00000000-0000-0000-0000-000002559018', 'MYK9-2559', 'ExpiredAdmin', 'myk9-2559-expiredadmin@example.test', 'active');
 
 INSERT INTO auth.users (
   id, instance_id, aud, role, email, encrypted_password, email_confirmed_at, last_sign_in_at,
@@ -69,7 +71,9 @@ VALUES
   ('00000000-0000-0000-0000-000002559024', '00000000-0000-0000-0000-000000000000',
    'authenticated', 'authenticated', 'myk9-2559-confirmed@example.test', '', '2026-03-04 10:00:00+00', '2026-05-06 11:00:00+00', now(), now(), '{}', '{}', false, false, false),
   ('00000000-0000-0000-0000-000002559025', '00000000-0000-0000-0000-000000000000',
-   'authenticated', 'authenticated', 'myk9-2559-unconfirmed@example.test', '', NULL, NULL, now(), now(), '{}', '{}', false, false, false);
+   'authenticated', 'authenticated', 'myk9-2559-unconfirmed@example.test', '', NULL, NULL, now(), now(), '{}', '{}', false, false, false),
+  ('00000000-0000-0000-0000-000002559026', '00000000-0000-0000-0000-000000000000',
+   'authenticated', 'authenticated', 'myk9-2559-expiredadmin@example.test', '', now(), now(), now(), now(), '{}', '{}', false, false, false);
 
 UPDATE public.people SET auth_user_id = CASE id
   WHEN '00000000-0000-0000-0000-000002559011' THEN '00000000-0000-0000-0000-000002559021'::uuid
@@ -77,10 +81,11 @@ UPDATE public.people SET auth_user_id = CASE id
   WHEN '00000000-0000-0000-0000-000002559013' THEN '00000000-0000-0000-0000-000002559023'::uuid
   WHEN '00000000-0000-0000-0000-000002559014' THEN '00000000-0000-0000-0000-000002559024'::uuid
   WHEN '00000000-0000-0000-0000-000002559015' THEN '00000000-0000-0000-0000-000002559025'::uuid
+  WHEN '00000000-0000-0000-0000-000002559018' THEN '00000000-0000-0000-0000-000002559026'::uuid
 END
 WHERE id IN ('00000000-0000-0000-0000-000002559011', '00000000-0000-0000-0000-000002559012',
              '00000000-0000-0000-0000-000002559013', '00000000-0000-0000-0000-000002559014',
-             '00000000-0000-0000-0000-000002559015');
+             '00000000-0000-0000-0000-000002559015', '00000000-0000-0000-0000-000002559018');
 
 UPDATE public.people SET deleted_at = now() WHERE id = '00000000-0000-0000-0000-000002559017';
 
@@ -89,6 +94,11 @@ VALUES ('00000000-0000-0000-0000-000002559001', 'MYK9-2559 Club', now());
 
 INSERT INTO public.user_roles (user_id, role_id, is_active, auth_user_id)
 SELECT '00000000-0000-0000-0000-000002559011', id, true, '00000000-0000-0000-0000-000002559021'
+  FROM public.roles WHERE name = 'site_admin';
+-- An active site_admin grant that has expired must not read.
+INSERT INTO public.user_roles (user_id, role_id, is_active, auth_user_id, expires_at)
+SELECT '00000000-0000-0000-0000-000002559018', id, true, '00000000-0000-0000-0000-000002559026',
+       now() - interval '1 day'
   FROM public.roles WHERE name = 'site_admin';
 INSERT INTO public.user_roles (user_id, role_id, club_id, is_active, auth_user_id)
 SELECT '00000000-0000-0000-0000-000002559012', id, '00000000-0000-0000-0000-000002559001', true,
@@ -154,7 +164,8 @@ BEGIN
   FOREACH v_sub IN ARRAY ARRAY[
     '00000000-0000-0000-0000-000002559022',
     '00000000-0000-0000-0000-000002559023',
-    '00000000-0000-0000-0000-000002559024']::uuid[]
+    '00000000-0000-0000-0000-000002559024',
+    '00000000-0000-0000-0000-000002559026']::uuid[]
   LOOP
     PERFORM set_config('request.jwt.claim.sub', v_sub::text, true);
     PERFORM set_config('request.jwt.claims',
@@ -166,7 +177,7 @@ BEGIN
       NULL;
     END;
   END LOOP;
-  RAISE NOTICE 'PASS 2 club admin, secretary and plain user refused';
+  RAISE NOTICE 'PASS 2 club admin, secretary, plain user and expired site admin refused';
 END;
 $$;
 

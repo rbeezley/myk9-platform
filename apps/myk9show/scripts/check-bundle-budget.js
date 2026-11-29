@@ -61,7 +61,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // brought initialJs and maxChunk down to the figures below. The total is unchanged, so the
 // precache ceiling stays. Ratchet down only.
 export const BUDGETS = {
-  initialJsKb: 1275, // entry + eager (modulepreload) vendor chunks
+  initialJsKb: 1030, // entry + eager (modulepreload) vendor chunks; MYK9-2584 measured 938.5 (was 1180.7) with the database client out of the landing page
   initialCssKb: 325, // stylesheets linked from index.html
   maxChunkKb: 1360, // ceiling for any single JS chunk (today the router file)
   precacheTotalKb: 13312, // 13 MB: everything the service worker fetches on first visit

@@ -37,11 +37,17 @@ values
   ('00000000-0000-0000-0000-000002553031', '00000000-0000-0000-0000-000002553021',
     'Container Novice A', 'Container', 'Novice', 'completed', 'manual'),
   ('00000000-0000-0000-0000-000002553032', '00000000-0000-0000-0000-000002553021',
-    'Interior Novice A', 'Interior', 'Novice', 'completed', 'manual');
+    'Interior Novice A', 'Interior', 'Novice', 'upcoming', 'manual');
 
-insert into public.dogs (id, name, call_name, breed, status)
+-- Dog 4 has an exhibitor, so the late entry takes the real form path
+-- (trg_zz_entries_attach_entry_form returns early for an ownerless dog).
+insert into public.people (id, first_name, last_name)
+values ('00000000-0000-0000-0000-000002553052', 'MYK9-2553', 'Exhibitor');
+
+insert into public.dogs (id, name, call_name, breed, status, owner_id)
 select ('00000000-0000-0000-0000-00000255304' || n)::uuid, 'MYK9-2553 Dog ' || n, 'Dog' || n,
-  'Beagle', 'active'
+  'Beagle', 'active',
+  case n when 4 then '00000000-0000-0000-0000-000002553052'::uuid end
 from generate_series(1, 4) n;
 
 insert into public.dog_registrations (dog_id, organization, registration_number, is_primary)
@@ -72,6 +78,14 @@ values
     '00000000-0000-0000-0000-000002553031', '00000000-0000-0000-0000-000002553011',
     '00000000-0000-0000-0000-000002553021', 'confirmed', false, 'pending', 0);
 
+-- Entries seeded into a completed class reopen it (handle_entry_scoring_state_change), so
+-- the source class is completed by hand AFTER seeding, and again before each write below.
+create function pg_temp.close_source_class() returns void language sql as $f$
+  update public.classes
+     set status = 'completed', status_source = 'manual'
+   where id = '00000000-0000-0000-0000-000002553031';
+$f$;
+
 do $$
 begin
   if (select status from public.shows where id = '00000000-0000-0000-0000-000002553011')
@@ -81,23 +95,23 @@ begin
 end;
 $$;
 
+-- 1. Correct a score: nq -> qualified, with a new time.
+select pg_temp.close_source_class();
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000002553151', true);
 select set_config('request.jwt.claims',
   '{"sub":"00000000-0000-0000-0000-000002553151","role":"authenticated","app_metadata":{}}',
   true);
-
 do $$
 declare
   v_rows int;
-  v_status text;
   v_result text;
   v_time numeric;
-  v_class uuid;
-  v_name text;
-  v_handler text;
 begin
-  -- 1. Correct a score: nq -> qualified, with a new time.
+  if (select status from public.classes where id = '00000000-0000-0000-0000-000002553031')
+     is distinct from 'completed' then
+    raise exception 'FAIL fixture: the source class is not completed before the score write';
+  end if;
   update public.entries
      set result_status = 'qualified', search_time_seconds = 45
    where id = '00000000-0000-0000-0000-000002553061';
@@ -110,9 +124,23 @@ begin
   if v_result is distinct from 'qualified' or v_time is distinct from 45 then
     raise exception 'FAIL score correction not persisted: % / %', v_result, v_time;
   end if;
-  raise notice 'PASS secretary corrects a score on a completed show';
+  raise notice 'PASS secretary corrects a score in a completed class of a completed show';
+end;
+$$;
+reset role;
 
-  -- 2. Edit an entry.
+-- 2. Edit an entry.
+select pg_temp.close_source_class();
+set local role authenticated;
+do $$
+declare
+  v_rows int;
+  v_handler text;
+begin
+  if (select status from public.classes where id = '00000000-0000-0000-0000-000002553031')
+     is distinct from 'completed' then
+    raise exception 'FAIL fixture: the source class is not completed before the entry edit';
+  end if;
   update public.entries set handler = 'MYK9-2553 Edited Handler'
    where id = '00000000-0000-0000-0000-000002553062';
   get diagnostics v_rows = row_count;
@@ -123,52 +151,90 @@ begin
       v_rows, v_handler;
   end if;
   raise notice 'PASS secretary edits an entry on a completed show';
+end;
+$$;
+reset role;
 
-  -- 3. Add a late entry (the replicated desk INSERT).
+-- 3. Add a late entry (the replicated desk INSERT) for an exhibitor's dog: the entry form
+-- trigger must find or create the exhibitor's form on the completed show.
+select pg_temp.close_source_class();
+set local role authenticated;
+do $$
+declare
+  v_rows int;
+  v_form uuid;
+begin
+  if (select status from public.classes where id = '00000000-0000-0000-0000-000002553031')
+     is distinct from 'completed' then
+    raise exception 'FAIL fixture: the source class is not completed before the late entry';
+  end if;
   insert into public.entries (id, dog_id, class_id, show_id, trial_id, entry_status,
     payment_status, entry_fee, is_day_of_show)
   values ('00000000-0000-0000-0000-000002553064', '00000000-0000-0000-0000-000002553044',
     '00000000-0000-0000-0000-000002553031', '00000000-0000-0000-0000-000002553011',
     '00000000-0000-0000-0000-000002553021', 'confirmed', 'pending', 25, true);
   get diagnostics v_rows = row_count;
-  if v_rows <> 1 or not exists (
-    select 1 from public.entries where id = '00000000-0000-0000-0000-000002553064'
-  ) then
-    raise exception 'FAIL secretary late entry on a completed show: % rows', v_rows;
+  select registration_id into v_form
+    from public.entries where id = '00000000-0000-0000-0000-000002553064';
+  if v_rows <> 1 or v_form is null then
+    raise exception 'FAIL secretary late entry on a completed show: % rows, form %', v_rows, v_form;
   end if;
-  raise notice 'PASS secretary adds a late entry on a completed show';
+  raise notice 'PASS secretary adds a late entry on a completed show and it gets a form';
+end;
+$$;
+reset role;
 
-  -- 4a. Change an entry's class.
-  update public.entries set class_id = '00000000-0000-0000-0000-000002553032'
-   where id = '00000000-0000-0000-0000-000002553063';
-  get diagnostics v_rows = row_count;
-  select class_id into v_class
+-- 4a. Change an entry's class through the established path (move_up_entry, which the app
+-- calls). The SHOW is completed; the destination CLASS is not (move_up_entry refuses a
+-- completed or cancelled destination class, a class rule, not a show rule).
+set local role authenticated;
+do $$
+declare
+  v_source text;
+  v_dest_count int;
+begin
+  perform public.move_up_entry('00000000-0000-0000-0000-000002553063',
+    '00000000-0000-0000-0000-000002553032', '00000000-0000-0000-0000-000002553065');
+  select entry_status into v_source
     from public.entries where id = '00000000-0000-0000-0000-000002553063';
-  if v_rows <> 1 or v_class is distinct from '00000000-0000-0000-0000-000002553032'::uuid then
-    raise exception 'FAIL secretary entry class change on a completed show: % rows, class %',
-      v_rows, v_class;
+  select count(*) into v_dest_count from public.entries
+   where id = '00000000-0000-0000-0000-000002553065'
+     and class_id = '00000000-0000-0000-0000-000002553032';
+  if v_source is distinct from 'moved' or v_dest_count <> 1 then
+    raise exception 'FAIL secretary class change on a completed show: source %, destination rows %',
+      v_source, v_dest_count;
   end if;
   raise notice 'PASS secretary moves an entry to another class on a completed show';
+end;
+$$;
+reset role;
 
-  -- 4b. Change a class itself.
+-- 4b. Change a class itself (the completed one).
+set local role authenticated;
+do $$
+declare
+  v_rows int;
+  v_name text;
+  v_show text;
+begin
   update public.classes set name = 'MYK9-2553 Renamed Class'
-   where id = '00000000-0000-0000-0000-000002553032';
+   where id = '00000000-0000-0000-0000-000002553031';
   get diagnostics v_rows = row_count;
   select name into v_name from public.classes
-   where id = '00000000-0000-0000-0000-000002553032';
+   where id = '00000000-0000-0000-0000-000002553031';
   if v_rows <> 1 or v_name is distinct from 'MYK9-2553 Renamed Class' then
     raise exception 'FAIL secretary class edit on a completed show: % rows, name %',
       v_rows, v_name;
   end if;
   raise notice 'PASS secretary changes a class on a completed show';
 
-  select status into v_status from public.shows
+  select status into v_show from public.shows
    where id = '00000000-0000-0000-0000-000002553011';
-  if v_status is distinct from 'completed' then
-    raise exception 'FAIL the show left completed during the test: %', v_status;
+  if v_show is distinct from 'completed' then
+    raise exception 'FAIL the show left completed during the test: %', v_show;
   end if;
 end;
 $$;
-
 reset role;
+
 rollback;

@@ -46,7 +46,11 @@ One true-or-false setting on the existing site settings row: `platform_settings.
 - **On:** every signed-in account has Premium. Nothing can be bought.
 - **Off:** today's behaviour, unchanged.
 
-The setting is the only switch. The server reads it to allow writes. The app reads it to decide what to show. There is no second flag in the app's build, so the two cannot disagree for longer than the app's five-minute refresh.
+The setting is the only switch. The server reads it to allow writes. The app reads it to decide what to show. There is no second flag in the app's build.
+
+**[EXPANDED]** While the app is online it re-reads the switch at least every five minutes, so the two agree within that time. Offline, the app shows the last value it saw (see App, item 4). The server is always the authority: whatever the app shows, a write the server does not allow is refused.
+
+**[ADDED] Who can change it.** There is no screen for it. The only writers are a migration and a site admin's direct update, which the existing update policy and write guard on `platform_settings` already limit to site admins. Each change sets the row's `updated_at` and `updated_by`. Every change to production needs the owner's go-ahead.
 
 ### Server (one migration, then a one-row migration)
 
@@ -56,11 +60,21 @@ The setting is the only switch. The server reads it to allow writes. The app rea
 4. `reserve_askq_query` calls `has_paid_or_granted_premium`. With the switch on, everyone gets the standard daily limit, and a paid or granted account would still get the higher one. More AskQ questions is then the natural thing for a later paid tier to sell.
 5. A second migration, shipped with the app changes, sets `premium_included = true`. Until that row changes, every step above is a no-op.
 
+**[ADDED] Details the migrations must hold to.**
+
+- Each migration runs in one transaction, so a failure leaves nothing half-applied.
+- A missing settings row or an empty value reads as **off**. The helper never errors, because row-level policies call it.
+- Both functions stay `STABLE`, `SECURITY DEFINER` and `search_path = ''`, as today. End with `NOTIFY pgrst, 'reload schema'`.
+- The second migration refuses to run if any paid subscription is active (`exhibitor_profiles` with a paid tier and a future expiry). It raises an error and changes nothing. That turns "no paid subscriber when the switch goes on" from a checklist step into a guard. The linked database has none today. A database seeded with a paid test account would be blocked until that account is cleared, which is the intended behaviour.
+- Regenerate the database types after the first migration, so the new column is typed in the app.
+
 ### Checkout (edge function)
 
 `stripe-checkout` handles entry payments and subscriptions in one function (`apps/myk9show/supabase/functions/stripe-checkout/index.ts`). Only `handleSubscriptionCheckout` changes: it reads the switch and refuses to open a subscription checkout while it is on. If the switch cannot be read, it refuses. A stale app or a hand-made request can then never charge for something that is free.
 
 Entry checkout is not touched. The customer portal, plan changes and the subscription webhook are not touched, so an account that somehow holds a paid subscription can still cancel it.
+
+**[ADDED] What the person sees.** The refusal carries a reason code. An up-to-date app never reaches it, because the Pricing page redirects first. If it does arrive (the switch changed while the page was open), the app sends the person to `/fees` with the message "Everything is included with your account. There is nothing to pay for." An out-of-date app shows its existing "Could not start checkout" message. Nobody is charged in either case.
 
 ### App
 
@@ -68,6 +82,9 @@ Entry checkout is not touched. The customer portal, plan changes and the subscri
 2. **The resolver gains a source.** `resolveEntitlement` (`apps/myk9show/src/features/entitlement/`) takes the switch as an input. Order: active paid subscription, then active grant, then `included`, then expired or free. `included` is Premium, active, with no end date and no billing. `EntitlementSource` gains `'included'`, so the compiler lists every screen that must handle it.
 3. **The locks need no change.** `BlurGate` and `PremiumReadOnlyNotice` already disappear for any Premium account. With the switch on, every account is one.
 4. **Remember the last answer on the device.** The entitlement read is online-only. Today a failed read shows the lock. With the switch on, that would put "Upgrade to Premium" in front of every exhibitor with a weak signal at a show. So the app stores the last known value of the switch on the device and uses it when a fresh read is not available. Saving a record still needs a connection, as it does today.
+5. **[ADDED] The remembered value is for display only.** It is one site-wide true-or-false, not account data, so it is safe to keep across sign-out. Someone who edits it on their own device unlocks nothing: the server still decides every write.
+6. **[ADDED] While the read is in flight.** The Pricing page shows a neutral loading state until the switch is known, so the paid plans never flash. The dog page already waits for the entitlement read before it draws a lock, and it waits for the switch the same way.
+7. **[ADDED] The Analytics trial.** `useSubscriptionGate` reports "in trial" for any account that is not paying. While the switch is on it must report false, or the Analytics page would show "You're exploring Premium Analytics free" with a pricing link on the day Analytics is turned on.
 
 ### What each screen does while the switch is on
 
@@ -80,7 +97,7 @@ Entry checkout is not touched. The customer portal, plan changes and the subscri
 | Account, Billing section                      | Hidden unless the account has a paid subscription.                                               |
 | `/subscription`                               | Sends the visitor to `/account` unless the account has a paid subscription.                      |
 | AskQ panel                                    | Shows the standard limit. No "Upgrade for more queries" link.                                    |
-| Analytics                                     | Still switched off for everyone (`features.analytics`). No change.                               |
+| Analytics                                     | Still switched off for everyone (`features.analytics`). No trial banner when it is turned on.    |
 | Site admin: Complimentary Premium on a person | Unchanged. Granting still works and still records who and why; it has no visible effect for now. |
 | Landing page and `/fees`                      | Unchanged. They already say "An account is free." and never mention Premium.                     |
 
@@ -96,6 +113,12 @@ No. Nothing is added: no page, sheet, dialog or admin toggle. The pricing addres
 4. Set `premium_included` to false. This is a change to production data and needs the owner's go-ahead each time.
 
 No deploy is needed for step 4. The app follows the switch within five minutes.
+
+### [ADDED] Rolling back
+
+- **After Phase 1.** Nothing to roll back in behaviour: the switch is off and production acts as before. If the migration itself is faulty, a follow-up migration restores the previous body of `has_effective_premium_access`, which is kept word for word in `has_paid_or_granted_premium`.
+- **After Phase 2.** Setting `premium_included` to false restores paid behaviour everywhere within five minutes, with no deploy. Records created while it was on are kept. Their owners can still view, export and delete them, and cannot add or edit until the switch is on again.
+- **A bad app deploy.** Roll the frontend back as usual. An older app treats the switch as off and shows the locks, while the server still allows the writes. That is untidy but loses nothing.
 
 ## Questions for the owner
 
@@ -123,6 +146,10 @@ Money work with a migration: its own branch and PRs, never batched with other wo
 - The checkout refusal in `handleSubscriptionCheckout`.
 - SQL and function tests (see Testing).
 - `docs/entitlement-operations.md`: what the switch is, how to read it, and the checklist for changing it.
+- **[ADDED] Checks before writing the migration.**
+  - Count accounts with no linked person record. If any of them owns a dog, stop and raise it on MYK9-2598: the helper would still answer false for them.
+  - Read the suites that already pin `platform_settings` grants and shape (`schema_security_invariants_test.sql`, `pre_rule_table_grants_test.sql`, `myk9_781_platform_settings_singleton_test.sql`) and update whatever lists its columns or `anon` grants.
+  - Read `supabase/functions/ask-myk9show` and `supabase/functions/_shared/askq` for a daily limit of their own. Not checked yet. If one exists, it must take its number from `reserve_askq_query`.
 
 Done when: with the switch off, the existing SQL suite passes unchanged. With the switch on inside a test transaction, a plain account can write to all ten tables.
 
@@ -154,7 +181,10 @@ Write the assertion first and watch it fail before touching the implementation, 
 
 **SQL (`supabase/tests/`, runs in CI only).** Extend `subscription_entitlement_grants_test.sql` and `askq_quota_reservation_test.sql`.
 
+- **[ADDED]** Each suite sets the switch itself at the top of its transaction, from Phase 1 on. Once the second migration lands, the test database has the switch on, and a suite that relied on the database's value would quietly stop testing paid mode.
 - Switch off: every existing assertion is unchanged.
+- **[ADDED]** Settings row missing or value empty: the helper answers as if off and does not error.
+- **[ADDED]** The second migration raises and changes nothing when an active paid subscription exists, and succeeds when none does.
 - Switch on: a plain account can insert and update on each of the ten tables for its own dog.
 - Switch on: it still cannot write to another person's dog. Ownership is not weakened.
 - Switch on: asking about another person's id still returns false for a non-admin.
@@ -174,6 +204,9 @@ Write the assertion first and watch it fail before touching the implementation, 
 - `resolveEntitlement`: included alone; included with an active paid subscription resolves to paid; included with an active grant resolves to the grant; included with an expired grant resolves to included, not expired.
 - `useSubscriptionGate` and `useEntitlement`: a failed fresh read with a remembered "on" shows no lock; with nothing remembered it shows the lock.
 - `PricingPage`: redirects to `/fees` signed in and signed out while on; renders the plans while off.
+- **[ADDED]** `PricingPage`: shows the neutral loading state, never the plans, while the switch is unknown. A checkout refusal with the included reason code sends the person to `/fees` with the message.
+- **[ADDED]** `useSubscriptionGate`: "in trial" is false while the switch is on.
+- **[ADDED]** A remembered "on" with a fresh read that says "off" shows the locks again. The fresh read wins.
 - Account and `/subscription`: Billing hidden while on, shown for a paid account.
 - `AskQPanel`: no upgrade link while on; the limit shown is the server's.
 - Whole app suite once with `pnpm vitest run --sequence.shuffle`. The remembered value is state outside the module, so run the whole suite shuffled six times.
@@ -208,6 +241,15 @@ Write the assertion first and watch it fail before touching the implementation, 
 - **An old app version after the switch.** It shows the locks until it updates, and its Subscribe button gets the server's refusal. Nobody is charged.
 - **An account with no linked person record.** The helper answers false for it, as it does today. Before Phase 1, count such accounts and confirm none of them owns a dog.
 - **Charging later.** Re-locking free features makes existing records read-only for people who do not pay. That is the cost of this decision, already accepted.
+- **[ADDED] The switch changes while someone is editing.** Turning it off mid-edit means their save is refused. They see the form's existing save-failed message, and the read-only notice appears within five minutes. This only happens on a deliberate change by the owner, so no extra handling is planned.
+- **[ADDED] Speed.** The helper gains one read of a one-row table. The policies call it inside a sub-select, so it runs once per statement, not once per row. The app adds one small request per session, refreshed every five minutes. No index or cache is needed.
+- **[ADDED] Paid mode loses its browser coverage.** After this change, paid mode is covered by unit and SQL tests only. That is accepted while the switch is on, and the paid-mode browser walk is required before it is turned off.
+
+## [ADDED] Validation Profile
+
+- Risk: high
+- Validation: full
+- Rationale: the change adds a migration, alters the function behind 20 row-level policies and touches the checkout function, so it gets the full ladder and an independent review.
 
 ## The four open subscription issues
 

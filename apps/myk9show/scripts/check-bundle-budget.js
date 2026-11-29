@@ -63,7 +63,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const BUDGETS = {
   initialJsKb: 1275, // entry + eager (modulepreload) vendor chunks
   initialCssKb: 325, // stylesheets linked from index.html
-  maxChunkKb: 1360, // ceiling for any single JS chunk (today the router file)
+  maxChunkKb: 1345, // ceiling for any single JS chunk (today react-pdf, 1222.8 KB; router 1109.6 KB)
   precacheTotalKb: 13312, // 13 MB: everything the service worker fetches on first visit
   precacheNonCodeFileKb: 1024, // any precached file that is not .js/.css (MYK9-1356)
 };

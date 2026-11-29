@@ -754,6 +754,15 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
   // Failed mutations are kept in the failed_mutations IDB store until the
   // user explicitly retries or discards them — never auto-deleted.
   useEffect(() => {
+    const trackFailedSyncToast = (toastId: string) => {
+      if (!failedSyncToastIdsRef.current.includes(toastId)) {
+        failedSyncToastIdsRef.current.push(toastId);
+      }
+    };
+    const clearFailedSyncToast = (toastId: string) => {
+      failedSyncToastIdsRef.current = failedSyncToastIdsRef.current.filter(id => id !== toastId);
+      toast.dismiss(toastId);
+    };
     const handleSyncFailed = (event: Event) => {
       const detail = (event as CustomEvent<SyncFailedEventDetail>).detail;
       logger.error('Replication sync failed', 'replication', {
@@ -784,24 +793,17 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
           : `sync-failed:${
               isPermanentScoreAuthorizationFailure ? 'authorization' : 'other'
             }:unknown`;
-        if (!failedSyncToastIdsRef.current.includes(toastId)) {
-          failedSyncToastIdsRef.current.push(toastId);
-        }
+        trackFailedSyncToast(toastId);
         while (failedSyncToastIdsRef.current.length > 3) {
           const oldest = failedSyncToastIdsRef.current.shift();
           if (oldest) toast.dismiss(oldest);
         }
-        const clearToastId = () => {
-          failedSyncToastIdsRef.current = failedSyncToastIdsRef.current.filter(
-            id => id !== toastId
-          );
-          toast.dismiss(toastId);
-        };
         showFailedWriteNotice({
           detail: failureDetail,
           toastId,
           queue: mutationManager,
-          clearToastId,
+          clearToastId: clearFailedSyncToast,
+          trackToastId: trackFailedSyncToast,
         });
       }
     };

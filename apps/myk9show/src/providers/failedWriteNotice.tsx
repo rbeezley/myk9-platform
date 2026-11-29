@@ -27,20 +27,32 @@ export function showFailedWriteNotice({
   toastId,
   queue,
   clearToastId,
+  trackToastId,
 }: {
   detail: SyncFailedEventDetail;
   toastId: string;
   queue: Pick<MutationManager, 'retryFailedMutation' | 'discardFailedMutation'>;
-  clearToastId: () => void;
+  /** Stop tracking a notice and dismiss it. */
+  clearToastId: (toastId: string) => void;
+  /** Start tracking a notice, so the provider's cap and dedupe see it. */
+  trackToastId: (toastId: string) => void;
 }): void {
   const ids = detail.mutations.map(m => m.id).filter(Boolean);
   const narrowNotice = (remainingIds: string[]) => {
     const mutations = detail.mutations.filter(m => remainingIds.includes(m.id));
+    // The notice is keyed by its first write. If that write is the one that got resolved, a later
+    // failure of it must not land on (and replace) this notice, so re-key to a write still in it.
+    const narrowedToastId = remainingIds[0] ? `sync-failed:${remainingIds[0]}` : toastId;
+    if (narrowedToastId !== toastId) {
+      clearToastId(toastId);
+      trackToastId(narrowedToastId);
+    }
     showFailedWriteNotice({
       detail: { ...detail, count: mutations.length, mutations },
-      toastId,
+      toastId: narrowedToastId,
       queue,
       clearToastId,
+      trackToastId,
     });
   };
   const reason = formatSyncFailureReason(detail);
@@ -60,7 +72,7 @@ export function showFailedWriteNotice({
         onClick={() =>
           void runNoticeAction(toastId, () =>
             tryAgainFailedWrites(queue, ids).then(outcome =>
-              settleFailedWriteNotice(outcome, clearToastId, toastId, narrowNotice)
+              settleFailedWriteNotice(outcome, () => clearToastId(toastId), toastId, narrowNotice)
             )
           )
         }
@@ -78,7 +90,7 @@ export function showFailedWriteNotice({
           void runNoticeAction(toastId, () =>
             discardFailedWrites(queue, ids).then(outcome => {
               announceUnsentChanged();
-              settleFailedWriteNotice(outcome, clearToastId, toastId, narrowNotice);
+              settleFailedWriteNotice(outcome, () => clearToastId(toastId), toastId, narrowNotice);
             })
           )
         }

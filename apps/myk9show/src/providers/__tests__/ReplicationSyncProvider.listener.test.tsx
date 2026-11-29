@@ -349,14 +349,15 @@ describe('ReplicationSyncProvider — replication:sync-failed listener', () => {
       );
     }
 
-    /** The notice as last shown under the group's toast id. */
-    function lastNotice() {
+    /** The notice as last shown under a toast id. */
+    function noticeFor(toastId: string) {
       const call = vi
         .mocked(toast.error)
-        .mock.calls.filter(([, options]) => (options as ToastOptions)?.id === 'sync-failed:mut-1')
+        .mock.calls.filter(([, options]) => (options as ToastOptions)?.id === toastId)
         .at(-1);
       return { title: call?.[0], options: call?.[1] as ToastOptions };
     }
+    const lastNotice = () => noticeFor('sync-failed:mut-1');
 
     it('after one Try again works, the notice counts and discards only the other two', async () => {
       retryFailedMutationMock
@@ -372,16 +373,53 @@ describe('ReplicationSyncProvider — replication:sync-failed listener', () => {
       await act(async () => {
         lastNotice().options.action!.props.onClick();
       });
-      await vi.waitFor(() => expect(lastNotice().title).toMatch(/2 changes/));
-      expect(toast.dismiss).not.toHaveBeenCalledWith('sync-failed:mut-1');
+      // mut-1 is back in the queue, so the two left are re-keyed to the first of them.
+      await vi.waitFor(() => expect(noticeFor('sync-failed:mut-2').title).toMatch(/2 changes/));
 
       await act(async () => {
-        lastNotice().options.cancel!.props.onClick();
+        noticeFor('sync-failed:mut-2').options.cancel!.props.onClick();
       });
       await vi.waitFor(() => expect(discardFailedMutationMock).toHaveBeenCalledTimes(2));
       expect(discardFailedMutationMock).toHaveBeenCalledWith('mut-2');
       expect(discardFailedMutationMock).toHaveBeenCalledWith('mut-3');
       expect(discardFailedMutationMock).not.toHaveBeenCalledWith('mut-1');
+    });
+
+    it('a requeued write that fails again gets its own notice and leaves the narrowed one alone', async () => {
+      retryFailedMutationMock
+        .mockResolvedValueOnce(undefined)
+        .mockRejectedValueOnce(new Error('offline'))
+        .mockRejectedValueOnce(new Error('offline'));
+      renderProvider();
+      act(() => {
+        dispatchThreeFailed();
+      });
+      await act(async () => {
+        lastNotice().options.action!.props.onClick();
+      });
+      // mut-1 went back to the queue, so the two left are re-keyed to the first of them.
+      await vi.waitFor(() => expect(noticeFor('sync-failed:mut-2').title).toMatch(/2 changes/));
+      expect(toast.dismiss).toHaveBeenCalledWith('sync-failed:mut-1');
+      vi.mocked(toast.error).mockClear();
+
+      act(() => {
+        dispatchSyncFailed(); // mut-1 failed again
+      });
+      expect(noticeFor('sync-failed:mut-1').options).toBeDefined();
+
+      // mut-1 has a notice of its own, and its Discard acts on mut-1 alone.
+      await act(async () => {
+        noticeFor('sync-failed:mut-1').options.cancel!.props.onClick();
+      });
+      await vi.waitFor(() => expect(discardFailedMutationMock).toHaveBeenCalledTimes(1));
+      expect(discardFailedMutationMock).toHaveBeenCalledWith('mut-1');
+      // The narrowed notice was not replaced: nothing re-shows it under its own id.
+      expect(
+        vi
+          .mocked(toast.error)
+          .mock.calls.some(([, o]) => (o as ToastOptions)?.id === 'sync-failed:mut-2')
+      ).toBe(false);
+      expect(toast.dismiss).not.toHaveBeenCalledWith('sync-failed:mut-2');
     });
 
     it('after one Discard works, a later Try again acts on only the other two', async () => {

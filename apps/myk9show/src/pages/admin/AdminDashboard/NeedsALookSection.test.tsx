@@ -24,6 +24,7 @@ const ITEMS = [
   item('b', 'service', 'Edge function stale'),
   item('c', 'service', 'Cron missed'),
   item('d', 'deadline', 'Entries closing'),
+  item('e', 'requests', 'Cannot see my entries'),
 ];
 
 function Harness() {
@@ -37,10 +38,11 @@ describe('NeedsALookSection', () => {
 
     await user.click(screen.getByRole('combobox', { name: /view: filter what needs a look/i }));
 
-    expect(await screen.findByRole('option', { name: 'All (4)' })).toBeInTheDocument();
+    expect(await screen.findByRole('option', { name: 'All (5)' })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'Money (1)' })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'Service (2)' })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'Deadlines (1)' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Requests (1)' })).toBeInTheDocument();
   });
 
   it('gives each row action link the 44px touch-target floor', () => {
@@ -57,7 +59,7 @@ describe('NeedsALookSection', () => {
 
   it('narrows the queue to the picked view and can show everything again', async () => {
     const { user } = render(<Harness />);
-    expect(screen.getByText('Showing all 4 open items.')).toBeInTheDocument();
+    expect(screen.getByText('Showing all 5 open items.')).toBeInTheDocument();
 
     await user.click(screen.getByRole('combobox', { name: /view: filter what needs a look/i }));
     await user.click(await screen.findByRole('option', { name: 'Service (2)' }));
@@ -65,10 +67,10 @@ describe('NeedsALookSection', () => {
     expect(screen.getByText('Edge function stale')).toBeInTheDocument();
     expect(screen.getByText('Cron missed')).toBeInTheDocument();
     expect(screen.queryByText('Payout ledger drifted')).not.toBeInTheDocument();
-    expect(screen.getByText('Showing 2 of 4 open items.')).toBeInTheDocument();
+    expect(screen.getByText('Showing 2 of 5 open items.')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Show all open items' }));
     expect(screen.getByText('Payout ledger drifted')).toBeInTheDocument();
-    expect(screen.getByText('Showing all 4 open items.')).toBeInTheDocument();
+    expect(screen.getByText('Showing all 5 open items.')).toBeInTheDocument();
   });
 });

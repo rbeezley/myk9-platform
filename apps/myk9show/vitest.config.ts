@@ -59,6 +59,8 @@ export default defineConfig({
       // hand-maintained, and a new colocated test that nobody remembers to
       // register runs green locally and never runs in CI.
       '../../supabase/functions/push-trigger-run-proximity/*.test.ts',
+      // MYK9-2402: the operator page worker (page, retry, reminder, test).
+      '../../supabase/functions/page-operator/*.test.ts',
       '../../supabase/functions/calendar-feed/*.test.ts',
       '../../supabase/functions/_shared/sms/*.test.ts',
       '../../supabase/functions/sms-opt-in/*.test.ts',

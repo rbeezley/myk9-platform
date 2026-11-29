@@ -6,6 +6,7 @@
  */
 import type { StatusBadgeVariants } from '@myk9/ui';
 import { detailEntryToText } from './alertDetailText';
+import { parseOperatorAlertPage } from './operatorPageSelectors';
 import type { AlertSeverity, OperatorAlert, OperatorAlertRow } from './operatorAlertsTypes';
 
 type BadgeVariant = NonNullable<StatusBadgeVariants['variant']>;
@@ -27,6 +28,7 @@ function normalizeDetail(value: unknown): Record<string, unknown> | null {
 
 /** Normalize a raw `operator_alerts` PostgREST row into board-ready shape. */
 export function parseOperatorAlert(row: OperatorAlertRow): OperatorAlert {
+  const page = parseOperatorAlertPage(row);
   return {
     id: row.id,
     createdAt: row.created_at,
@@ -37,6 +39,8 @@ export function parseOperatorAlert(row: OperatorAlertRow): OperatorAlert {
     dedupeKey: row.dedupe_key,
     resolvedAt: row.resolved_at,
     resolvedBy: row.resolved_by,
+    // Only an urgent row carries a page; an ordinary alert keeps its old shape.
+    ...(page ? { page } : {}),
   };
 }
 

@@ -82,6 +82,7 @@ export const AUTHENTICATED_TABLE_GRANTS: Readonly<Record<string, string>> = {
   offline_scoring: 'SELECT,INSERT,UPDATE,DELETE',
   onboarding_requests: 'SELECT,INSERT,UPDATE',
   operator_alerts: 'SELECT',
+  operator_page_tests: 'SELECT',
   organization_agreements: 'SELECT,INSERT,UPDATE,DELETE',
   paperwork_prints: 'SELECT,INSERT',
   pedigree_ancestors: 'SELECT,INSERT,UPDATE,DELETE',

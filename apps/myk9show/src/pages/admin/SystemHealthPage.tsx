@@ -57,6 +57,7 @@ import {
   VerdictChips,
 } from './SystemHealth/HealthBoardPrimitives';
 import { HealthCheckRow } from './SystemHealth/HealthCheckRow';
+import { PhoneAlertsCard } from './SystemHealth/PhoneAlertsCard';
 
 const CHECK_FILTERS: readonly CheckFilter[] = ['all', 'fail', 'warn', 'ok'];
 const CHECK_NOUN = ['check', 'checks'] as const;
@@ -309,6 +310,7 @@ export default function SystemHealthPage() {
               must not disappear behind a snapshots-query outage (money-path
               alerts are unrelated to the daily health-job pipeline). */}
           <OperatorAlertsSection />
+          <PhoneAlertsCard />
           <RefundRequestsSection />
         </div>
       </PageShell>
@@ -328,6 +330,7 @@ export default function SystemHealthPage() {
             onRetry={() => void refetch()}
           />
           <OperatorAlertsSection />
+          <PhoneAlertsCard />
           <RefundRequestsSection />
         </div>
       </PageShell>
@@ -478,6 +481,7 @@ export default function SystemHealthPage() {
 
           <aside className="flex flex-col gap-[18px]">
             <OperatorAlertsSection />
+            <PhoneAlertsCard />
             <RefundRequestsSection />
             <CoverageCard unprovableChecks={unprovableChecks} />
             <EnvironmentCard source={latest?.source ?? ''} migrationsDetail={migrationsDetail} />

@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   withdraw: vi.fn(),
   isPending: false,
   personId: 'person-1' as string | null,
+  canOperate: true,
 }));
 
 vi.mock('@/hooks/mutations/useResultSubmission', () => ({
@@ -14,6 +15,9 @@ vi.mock('@/hooks/mutations/useResultSubmission', () => ({
     mutateAsync: mocks.withdraw,
     isPending: mocks.isPending,
   }),
+}));
+vi.mock('@/hooks/useShowManageScope', () => ({
+  useShowManageScope: () => ({ status: 'resolved', canOperate: mocks.canOperate }),
 }));
 vi.mock('@/hooks/useAuthContext', () => ({
   useAuthContext: () => ({ personId: mocks.personId }),
@@ -46,6 +50,7 @@ describe('Undo a "Mark as submitted" record (MYK9-2432)', () => {
     vi.clearAllMocks();
     mocks.isPending = false;
     mocks.personId = 'person-1';
+    mocks.canOperate = true;
     mocks.withdraw.mockResolvedValue(undefined);
   });
 
@@ -62,6 +67,25 @@ describe('Undo a "Mark as submitted" record (MYK9-2432)', () => {
     ]);
 
     expect(screen.getAllByTestId('undo-submission-btn')).toHaveLength(1);
+  });
+
+  it('hides Undo from a viewer who cannot operate the show, and keeps the history readable', () => {
+    mocks.canOperate = false;
+    renderHistory([row()]);
+
+    expect(screen.queryByTestId('undo-submission-btn')).not.toBeInTheDocument();
+    expect(screen.getByTestId('history-table')).toHaveTextContent('Marked submitted');
+  });
+
+  it('says only this record stops counting, and promises nothing else', async () => {
+    const user = userEvent.setup();
+    renderHistory([row()]);
+
+    await user.click(screen.getByTestId('undo-submission-btn'));
+    const dialog = await screen.findByTestId('undo-submission-dialog');
+    expect(dialog).toHaveTextContent(/Only this AKC record from .+ stops counting as submitted\./);
+    expect(dialog).toHaveTextContent('Any other sends or records for this show stay as they are.');
+    expect(dialog).not.toHaveTextContent(/still to send/i);
   });
 
   it('will not undo without a reason, then sends the trimmed reason', async () => {

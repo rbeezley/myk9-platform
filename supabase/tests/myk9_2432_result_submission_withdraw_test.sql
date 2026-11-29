@@ -63,7 +63,22 @@ create function pg_temp.act_as(p_sub text) returns void language sql as $f$
     true);
 $f$;
 
--- 1. anon cannot execute the function.
+-- 1. anon cannot execute the function: no EXECUTE privilege, and the call is refused.
+do $$
+begin
+  if has_function_privilege('anon', 'public.withdraw_result_submission(uuid,text)', 'EXECUTE') then
+    raise exception 'FAIL anon holds EXECUTE on withdraw_result_submission';
+  end if;
+  if has_function_privilege('public', 'public.withdraw_result_submission(uuid,text)', 'EXECUTE') then
+    raise exception 'FAIL PUBLIC holds EXECUTE on withdraw_result_submission';
+  end if;
+  if not has_function_privilege('authenticated', 'public.withdraw_result_submission(uuid,text)',
+      'EXECUTE') then
+    raise exception 'FAIL authenticated lacks EXECUTE on withdraw_result_submission';
+  end if;
+  raise notice 'PASS anon and PUBLIC hold no EXECUTE; authenticated does';
+end;
+$$;
 set local role anon;
 do $$
 begin

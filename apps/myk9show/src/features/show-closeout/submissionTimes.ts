@@ -1,3 +1,4 @@
+import { getTrialRegistry } from '@/features/registries';
 import { normalizeCloseoutStatus } from './closeoutStatus';
 import {
   coveredUntil,
@@ -28,23 +29,28 @@ export function oldestNewestSentAt(submissions: Submissions | null | undefined):
 
 /**
  * When the results for one trial went in, for the Show Desk's show-map stamp: the trial's own
- * record, else one for the whole show. Both an emailed file (`sent`) and a filing recorded by hand
- * (`submitted`) count; an undone record (MYK9-2432) does not.
+ * record, else one for the whole show sent to the trial's registry (a record naming no registry, an
+ * older row, covers every registry, as on the Finish list). Both an emailed file (`sent`) and a
+ * filing recorded by hand (`submitted`) count; an undone record (MYK9-2432) does not.
  */
 export function trialResultsInAt(
   submissions: readonly {
     status?: string | null;
     trial_id?: string | null;
+    organization?: string | null;
     submitted_at?: string | null;
     withdrawn_at?: string | null;
   }[],
-  trialId: string
+  trial: NonNullable<Parameters<typeof getTrialRegistry>[0]> & { id: string }
 ): string | undefined {
+  const registryId = getTrialRegistry(trial).id;
   const inRows = submissions.filter(
     row => !isWithdrawnSubmission(row) && (row.status === 'sent' || row.status === 'submitted')
   );
-  const showWide = inRows.find(row => !row.trial_id)?.submitted_at ?? undefined;
-  return inRows.find(row => row.trial_id === trialId)?.submitted_at ?? showWide;
+  const showWide = inRows.find(
+    row => !row.trial_id && (!row.organization || row.organization.toUpperCase() === registryId)
+  )?.submitted_at;
+  return inRows.find(row => row.trial_id === trial.id)?.submitted_at ?? showWide ?? undefined;
 }
 
 /** The one sentence per state of the app-sent results file, for the list, the close step and the send step. */

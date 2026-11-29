@@ -177,7 +177,7 @@ function ShowWorkbenchShowDeskBody() {
     () =>
       associatedTrials.map(trial => ({
         ...trial,
-        resultSubmittedAt: trialResultsInAt(resultSubmissions, trial.id),
+        resultSubmittedAt: trialResultsInAt(resultSubmissions, trial),
       })),
     [associatedTrials, resultSubmissions]
   );

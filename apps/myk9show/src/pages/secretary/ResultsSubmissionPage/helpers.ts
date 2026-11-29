@@ -27,14 +27,20 @@ export function downloadXml(xml: string, filename: string): void {
 }
 
 /**
- * The newest record still standing for one organisation (the history is newest first). An undone
- * "Mark as submitted" record (MYK9-2432) is not a prior submission, so it warns of no duplicate.
+ * The newest filing still standing for one organisation (the history is newest first): an emailed
+ * file (`sent`) or one recorded by hand (`submitted`). A `pending` or `failed` row filed nothing,
+ * and an undone record (MYK9-2432) no longer counts, so neither warns of a duplicate.
  */
 export function priorRecord(
   history: readonly ResultSubmissionRow[],
   organization: string
 ): ResultSubmissionRow | undefined {
-  return history.find(row => row.organization === organization && !isWithdrawnSubmission(row));
+  return history.find(
+    row =>
+      row.organization === organization &&
+      (row.status === 'sent' || row.status === 'submitted') &&
+      !isWithdrawnSubmission(row)
+  );
 }
 
 export function statusVariant(

@@ -209,6 +209,12 @@ const REGRESSION_SPECS = [
   // guard is the second net. SEED DEPENDENCY: LIVE_REGISTRATION_SHOW_ID with an open entry window
   // (applyRegistrationClock pins the moment). Nightly rather than PR smoke on cost grounds.
   '**/registration/secretaryNewUsers.spec.ts',
+  // MYK9-2573: the class change request walk (exhibitor asks from My Entries, the secretary sees
+  // it in Class changes, Accepts, Undoes and Declines with a reason; with the show's "after
+  // entries close" switch off and entries closed, no Change class... for the exhibitor).
+  // Stateful and local-only: skips unless the target is isolated, service-role setup refuses any
+  // non-local host, and the disposable dog and entries and the show's switch are restored in afterAll.
+  '**/exhibitor/classChangeRequestWalk.spec.ts',
 ];
 
 // PR Smoke: stable specs — connectivity, secretary regression proof, the

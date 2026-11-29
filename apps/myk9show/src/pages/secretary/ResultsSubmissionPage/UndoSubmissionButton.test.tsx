@@ -1,14 +1,31 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, userEvent, waitFor, within } from '@/test/utils/testUtils';
 import type { ResultSubmissionRow } from '@/hooks/mutations/useResultSubmission';
+import { ScopeType, UserRole, type RoleScope } from '@/types/auth-types';
 import { SubmissionHistory } from './SubmissionHistory';
 
 const mocks = vi.hoisted(() => ({
   withdraw: vi.fn(),
   isPending: false,
   personId: 'person-1' as string | null,
-  canOperate: true,
+  roles: [] as string[],
+  scopes: [] as RoleScope[],
 }));
+
+/** The show's club. */
+const CLUB_B = 'club-b';
+const CLUB_A = 'club-a';
+
+function clubScope(roleId: string, clubId: string): RoleScope {
+  return {
+    userId: 'user-1',
+    roleId,
+    scopeType: ScopeType.CLUB,
+    scopeId: clubId,
+    clubId,
+    createdAt: new Date('2026-01-01T00:00:00Z'),
+  };
+}
 
 vi.mock('@/hooks/mutations/useResultSubmission', () => ({
   useWithdrawResultSubmission: () => ({
@@ -16,11 +33,16 @@ vi.mock('@/hooks/mutations/useResultSubmission', () => ({
     isPending: mocks.isPending,
   }),
 }));
+// The scope hook only names the show's club here; the decision is the auth roles and scopes.
 vi.mock('@/hooks/useShowManageScope', () => ({
-  useShowManageScope: () => ({ status: 'resolved', canOperate: mocks.canOperate }),
+  useShowManageScope: () => ({ status: 'resolved', clubId: CLUB_B }),
 }));
 vi.mock('@/hooks/useAuthContext', () => ({
-  useAuthContext: () => ({ personId: mocks.personId }),
+  useAuthContext: () => ({
+    personId: mocks.personId,
+    hasRole: (role: string) => mocks.roles.includes(role),
+    userWithRoles: { scopes: mocks.scopes },
+  }),
 }));
 
 function row(overrides: Partial<ResultSubmissionRow> = {}): ResultSubmissionRow {
@@ -50,7 +72,8 @@ describe('Undo a "Mark as submitted" record (MYK9-2432)', () => {
     vi.clearAllMocks();
     mocks.isPending = false;
     mocks.personId = 'person-1';
-    mocks.canOperate = true;
+    mocks.roles = [UserRole.SECRETARY];
+    mocks.scopes = [clubScope(UserRole.SECRETARY, CLUB_B)];
     mocks.withdraw.mockResolvedValue(undefined);
   });
 
@@ -69,8 +92,31 @@ describe('Undo a "Mark as submitted" record (MYK9-2432)', () => {
     expect(screen.getAllByTestId('undo-submission-btn')).toHaveLength(1);
   });
 
-  it('hides Undo from a viewer who cannot operate the show, and keeps the history readable', () => {
-    mocks.canOperate = false;
+  it("offers Undo to a secretary of the show's club", () => {
+    renderHistory([row()]);
+
+    expect(screen.getByTestId('undo-submission-btn')).toBeInTheDocument();
+  });
+
+  it("hides Undo from a secretary of another club who is club admin of the show's club", () => {
+    mocks.roles = [UserRole.SECRETARY, UserRole.CLUB_ADMIN];
+    mocks.scopes = [clubScope(UserRole.SECRETARY, CLUB_A), clubScope(UserRole.CLUB_ADMIN, CLUB_B)];
+    renderHistory([row()]);
+
+    expect(screen.queryByTestId('undo-submission-btn')).not.toBeInTheDocument();
+  });
+
+  it('offers Undo to a site admin', () => {
+    mocks.roles = [UserRole.SITE_ADMIN];
+    mocks.scopes = [];
+    renderHistory([row()]);
+
+    expect(screen.getByTestId('undo-submission-btn')).toBeInTheDocument();
+  });
+
+  it('hides Undo from a club admin only, and keeps the history readable', () => {
+    mocks.roles = [UserRole.CLUB_ADMIN];
+    mocks.scopes = [clubScope(UserRole.CLUB_ADMIN, CLUB_B)];
     renderHistory([row()]);
 
     expect(screen.queryByTestId('undo-submission-btn')).not.toBeInTheDocument();

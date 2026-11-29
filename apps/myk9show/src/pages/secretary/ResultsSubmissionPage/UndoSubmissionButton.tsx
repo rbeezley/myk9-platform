@@ -4,9 +4,9 @@
 // the close step and the deadline reminder all read the results as in when they are not. The
 // undo is a written decision: the reason is required, and the record stays in the history with
 // who, when and why. Only a record the secretary made by hand can be undone; an emailed file did
-// reach the registry. Offered only to a viewer who can operate the show (the show's secretary, or
-// a site admin for support); a club admin who reads the history does not see it. The server
-// checks again (`withdraw_result_submission`).
+// reach the registry. Undo follows the server's own rule (`withdraw_result_submission`, through
+// `trial_secretary_show_ids()`): a secretary of this show's club, or a site admin. A club admin who
+// reads the history, or a secretary of another club, does not see it. The server checks again.
 
 import { useId, useState } from 'react';
 import {
@@ -25,7 +25,10 @@ import {
   useWithdrawResultSubmission,
   type ResultSubmissionRow,
 } from '@/hooks/mutations/useResultSubmission';
+import { useAuthContext } from '@/hooks/useAuthContext';
 import { useShowManageScope } from '@/hooks/useShowManageScope';
+import { UserRole } from '@/types/auth-types';
+import { hasClubSecretaryGrant } from '@/utils/roleScopes';
 import { formatEntryDateTime } from '@/lib/format/dates';
 
 /** The server refuses longer (`withdraw_result_submission`). */
@@ -38,7 +41,10 @@ export function UndoSubmissionButton({
   row: ResultSubmissionRow;
   onUndone?: (() => void) | undefined;
 }) {
-  const canOperate = useShowManageScope(row.show_id).canOperate;
+  const { hasRole, userWithRoles } = useAuthContext();
+  // Only the show's club is read from the scope; the rule itself is the server's.
+  const { clubId } = useShowManageScope(row.show_id);
+  const canUndo = hasRole(UserRole.SITE_ADMIN) || hasClubSecretaryGrant(userWithRoles, clubId);
   const { mutateAsync, isPending } = useWithdrawResultSubmission(row.show_id);
   const [isOpen, setIsOpen] = useState(false);
   const [reason, setReason] = useState('');
@@ -70,7 +76,7 @@ export function UndoSubmissionButton({
     }
   }
 
-  if (!canOperate) return null;
+  if (!canUndo) return null;
 
   return (
     <AlertDialog open={isOpen} onOpenChange={handleOpenChange}>

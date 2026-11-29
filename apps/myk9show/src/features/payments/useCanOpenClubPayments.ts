@@ -1,5 +1,6 @@
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { UserRole } from '@/types/auth-types';
+import { hasClubAdminGrant } from '@/utils/roleScopes';
 import {
   computeClubPermissions,
   hasClubAdminScope,
@@ -20,7 +21,8 @@ export const CLUB_PAYMENTS_LINK_LABEL = 'Open Payments';
 export function useIsThisClubsAdmin(clubId: string | undefined): boolean {
   const { userWithRoles } = useAuthContext();
   if (!clubId || !userWithRoles) return false;
-  return hasClubAdminScope(userWithRoles.scopes, clubId);
+  // The client mirror of is_club_admin(club_id), show-pinned grants of this club included.
+  return hasClubAdminGrant(userWithRoles, { clubId });
 }
 
 /**

@@ -13,6 +13,8 @@ import * as accountModule from '../useClubStripeAccount';
 import type { ClubStripeAccount } from '../useClubStripeAccount';
 import { ScopeType, UserRole } from '@/types/auth-types';
 import type { RoleScope } from '@/types/auth-types';
+import { useClubShowPayoutFigures } from '../useClubShowPayoutFigures';
+import { payoutFigures, payoutFiguresWith } from '../clubShowPayoutFiguresFixtures';
 
 const auth = vi.hoisted(() => ({
   userWithRoles: null as null | { roles: string[]; scopes: RoleScope[] },
@@ -28,14 +30,34 @@ vi.mock('../useClubStripeAccount', async importOriginal => ({
   startConnectOnboarding: vi.fn(),
 }));
 
-// The money card is its own sub-issue (MYK9-2539); here it only has to stay on the tab.
-vi.mock('@/features/financial/components/ClubFinancialReconciliationCard', () => ({
-  ClubFinancialReconciliationCard: ({ accountState }: { accountState: string }) => (
-    <div data-testid="money-card">{accountState}</div>
-  ),
+// The real money card renders (decision 4, MYK9-2539: the site admin still reads the club's
+// money); only its two server reads are stubbed, with one show waiting on the bank account.
+vi.mock('@/features/financial/useClubFinancialReconciliation', () => ({
+  useClubFinancialReconciliation: vi.fn(() => ({
+    rows: [],
+    isLoading: false,
+    isError: false,
+    isSuccess: true,
+    refetch: vi.fn(),
+  })),
+}));
+
+vi.mock('../useClubShowPayoutFigures', () => ({
+  useClubShowPayoutFigures: vi.fn(),
 }));
 
 const mockedUseAccount = vi.mocked(accountModule.useClubStripeAccount);
+const mockedFigures = vi.mocked(useClubShowPayoutFigures);
+
+function mockFigures(rows: ReturnType<typeof payoutFigures>[]) {
+  mockedFigures.mockReturnValue({
+    data: rows,
+    isLoading: false,
+    isError: false,
+    isSuccess: true,
+    refetch: vi.fn(),
+  } as unknown as ReturnType<typeof useClubShowPayoutFigures>);
+}
 
 const clubAdminScope: RoleScope = {
   userId: 'u1',
@@ -54,6 +76,11 @@ const viewers = {
     scopes: [{ ...clubAdminScope, scopeId: 'club-2' }],
   },
   both: { roles: [UserRole.SITE_ADMIN, UserRole.CLUB_ADMIN], scopes: [clubAdminScope] },
+  // A club_admin grant pinned to one show of this club: is_club_admin(club_id) admits it.
+  bothShowPinned: {
+    roles: [UserRole.SITE_ADMIN, UserRole.CLUB_ADMIN],
+    scopes: [{ ...clubAdminScope, scopeType: ScopeType.SHOW, scopeId: 'show-9', clubId: 'club-1' }],
+  },
 };
 
 function mockAccount(data: ClubStripeAccount | null, overrides: Record<string, unknown> = {}) {
@@ -79,12 +106,14 @@ const SET_UP_BUTTON =
 beforeEach(() => {
   vi.clearAllMocks();
   auth.userWithRoles = null;
+  mockFigures([payoutFigures()]);
 });
 
 describe('ClubPaymentsCard by viewer', () => {
   it.each([
     ['club admin', viewers.clubAdmin],
     ['site admin who is also this club’s admin', viewers.both],
+    ['site admin with a show-pinned club admin grant for this club', viewers.bothShowPinned],
   ])('a %s sees the club admin’s card, buttons included', (_label, viewer) => {
     auth.userWithRoles = viewer;
     mockAccount(account({ onboarding_complete: false }));
@@ -99,7 +128,7 @@ describe('ClubPaymentsCard by viewer', () => {
     [account({ onboarding_complete: false }), 'This club has not finished bank set-up.'],
     [
       account({ onboarding_complete: true, payouts_enabled: false }),
-      'This club has finished bank set-up. Stripe is still verifying the club’s details, so payouts are not switched on yet.',
+      'This club has finished bank set-up, and payouts to its bank account are currently off.',
     ],
     [
       account({ onboarding_complete: true, payouts_enabled: true }),
@@ -115,9 +144,33 @@ describe('ClubPaymentsCard by viewer', () => {
       screen.getByText('Only this club’s admins can set up its bank account.')
     ).toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
-    expect(container).not.toHaveTextContent(/your club/i);
-    // Decision 4 (MYK9-2539): the club's money stays on the tab.
-    expect(screen.getByTestId('money-card')).toBeInTheDocument();
+    expect(container).not.toHaveTextContent(/\byour\b/i);
+    // Decision 4 (MYK9-2539): the club's money stays on the tab, about the club.
+    expect(screen.getByRole('heading', { name: 'Show reconciliation' })).toBeInTheDocument();
+    expect(screen.getByText(/paid to the club\./)).toBeInTheDocument();
+  });
+
+  it('a site admin only reads the money card’s show rows about the club', () => {
+    auth.userWithRoles = viewers.siteAdminOnly;
+    mockAccount(null);
+    mockFigures([
+      payoutFiguresWith('failed', { payout_failure_reason: 'club_account:no_account: x' }),
+    ]);
+    const { container } = render(<ClubPaymentsCard clubId="club-1" />);
+
+    expect(
+      screen.getByText("The club's bank account needs attention. See Bank account above.")
+    ).toBeInTheDocument();
+    expect(container).not.toHaveTextContent(/\byour\b/i);
+  });
+
+  it('a site admin only reads the money card’s empty state about the club', () => {
+    auth.userWithRoles = viewers.siteAdminOnly;
+    mockAccount(null);
+    mockFigures([]);
+    render(<ClubPaymentsCard clubId="club-1" />);
+
+    expect(screen.getByText(/once the club's first show collects entry fees/)).toBeInTheDocument();
   });
 
   it('a site admin who administers a different club is still status only', () => {
@@ -140,13 +193,23 @@ describe('ClubPaymentsCard by viewer', () => {
     expect(container).not.toHaveTextContent(/your club/i);
   });
 
+  it('a site admin only offline with no cached answer sees it unavailable, not "no account"', () => {
+    auth.userWithRoles = viewers.siteAdminOnly;
+    // A paused query: not loading, not failed, not answered.
+    mockAccount(null, { isLoading: false, isError: false, isSuccess: false });
+    render(<ClubPaymentsCard clubId="club-1" />);
+
+    expect(screen.getByText("Couldn't load this club's bank account status.")).toBeInTheDocument();
+    expect(screen.queryByText(/^This club/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: SET_UP_BUTTON })).not.toBeInTheDocument();
+  });
+
   it('a site admin only waiting on the account sees neither a status claim nor a button', () => {
     auth.userWithRoles = viewers.siteAdminOnly;
     mockAccount(null, { isLoading: true });
     render(<ClubPaymentsCard clubId="club-1" />);
 
     expect(screen.queryByText(/^This club/)).not.toBeInTheDocument();
-    expect(screen.queryByRole('button')).not.toBeInTheDocument();
-    expect(screen.getByTestId('money-card')).toHaveTextContent('unknown');
+    expect(screen.queryByRole('button', { name: SET_UP_BUTTON })).not.toBeInTheDocument();
   });
 });

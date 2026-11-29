@@ -102,18 +102,21 @@ export function ClubPaymentsCard({ clubId }: ClubPaymentsCardProps) {
   const inReview = !!account && account.onboarding_complete && !account.payouts_enabled;
 
   // MYK9-2542: a site admin who is not this club's admin reads where the club stands, with no
-  // set-up button (stripe-connect-onboard refuses them too). The money card is unchanged.
+  // set-up button (stripe-connect-onboard refuses them too). The money card speaks about the club.
   if (!isThisClubsAdmin) {
     return (
       <div className="space-y-6">
         <ClubBankStatusCard
           account={account}
           isLoading={accountQuery.isLoading}
-          isError={accountQuery.isError}
           isSuccess={accountQuery.isSuccess}
           onRetry={() => void accountQuery.refetch()}
         />
-        <ClubFinancialReconciliationCard clubId={clubId} accountState={accountState} />
+        <ClubFinancialReconciliationCard
+          clubId={clubId}
+          accountState={accountState}
+          viewer="observer"
+        />
       </div>
     );
   }

@@ -8,7 +8,6 @@ import type { ClubStripeAccount } from './useClubStripeAccount';
 interface ClubBankStatusCardProps {
   account: ClubStripeAccount | null | undefined;
   isLoading: boolean;
-  isError: boolean;
   isSuccess: boolean;
   onRetry: () => void;
 }
@@ -18,7 +17,9 @@ function clubBankStatusSentence(account: ClubStripeAccount | null): string {
   if (!account) return 'This club has not connected a bank account yet.';
   if (!account.onboarding_complete) return 'This club has not finished bank set-up.';
   if (!account.payouts_enabled) {
-    return 'This club has finished bank set-up. Stripe is still verifying the club’s details, so payouts are not switched on yet.';
+    // The flags say only that set-up was submitted and payouts are off, not why: Stripe may
+    // still be verifying, want more information, or have switched payouts off.
+    return 'This club has finished bank set-up, and payouts to its bank account are currently off.';
   }
   return 'This club’s bank account is connected, and payouts are switched on.';
 }
@@ -31,7 +32,6 @@ function clubBankStatusSentence(account: ClubStripeAccount | null): string {
 export function ClubBankStatusCard({
   account,
   isLoading,
-  isError,
   isSuccess,
   onRetry,
 }: ClubBankStatusCardProps) {
@@ -48,7 +48,9 @@ export function ClubBankStatusCard({
       </CardHeader>
       <CardContent className="space-y-4">
         {isLoading && <Skeleton className="h-4 w-72" />}
-        {isError && (
+        {/* Anything short of a real answer that is not loading: failed, or paused offline with no
+            cached result. Names no cause and claims nothing about the club's account. */}
+        {!isLoading && !isSuccess && (
           <Alert variant="destructive">
             <AlertCircle className="h-4 w-4" aria-hidden="true" />
             <AlertDescription className="space-y-3">

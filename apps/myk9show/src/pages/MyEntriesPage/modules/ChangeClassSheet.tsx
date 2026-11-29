@@ -6,7 +6,9 @@
  * secretary accepts. Online only: the request is awaited and never queued, and
  * offline the sheet says so rather than pretending to send.
  *
- * No fee line: a show has one entry fee and class fees are MYK9-1931.
+ * The fee difference for the chosen class reads "You owe the club $X" or "The
+ * club owes you $X" (MYK9-2571). Display only: the club settles it, the app
+ * never charges or refunds it.
  *
  * @module MyEntriesPage/modules/ChangeClassSheet
  */
@@ -44,6 +46,7 @@ import {
   minutesBeforeStart,
 } from '@/features/show-map/classChangeLateness';
 import { listChangeClassOptions } from './changeClassRow';
+import { ChangeClassFeeLine } from './ChangeClassFeeLine';
 
 export interface ChangeClassSheetProps {
   open: boolean;
@@ -178,6 +181,17 @@ export const ChangeClassSheet: React.FC<ChangeClassSheetProps> = ({
               ))}
             </RadioGroup>
           </fieldset>
+
+          {/* Mounted only while open, so each opening quotes afresh (MYK9-2571). */}
+          {open && (
+            <ChangeClassFeeLine
+              showId={showId}
+              entryId={entryId}
+              candidateClassIds={options.map(option => option.classId)}
+              targetClassId={targetClassId}
+              isOnline={isOnline}
+            />
+          )}
 
           {isLate && (
             <Alert role="status">

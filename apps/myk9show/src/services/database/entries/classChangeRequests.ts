@@ -124,3 +124,127 @@ export async function getClassNamesByIds(
   const classes = await getRequestedClassesByIds(classIds);
   return Object.fromEntries(Object.entries(classes).map(([id, facts]) => [id, facts.name]));
 }
+
+/** What the server quotes for one asked-for class (MYK9-2571); a null fee is unknown. */
+export interface ClassChangeFeeQuote {
+  fromFee: number | null;
+  toFee: number | null;
+}
+
+// The generated Database types gain this RPC at the post-push types regen; a
+// narrow client keeps the call typed until then (useMyEntryQueuePlaces).
+interface QuoteFeesRpcClient {
+  rpc(
+    functionName: 'quote_class_change_fees',
+    args: { p_entry_id: string; p_to_class_ids: string[] }
+  ): Promise<{ data: unknown; error: unknown }>;
+  rpc(
+    functionName: 'quote_class_change_fees_batch',
+    args: { p_entry_ids: string[]; p_to_class_ids: string[] }
+  ): Promise<{ data: unknown; error: unknown }>;
+}
+
+function feeOrNull(value: unknown): number | null {
+  const fee = typeof value === 'string' ? Number(value) : value;
+  return typeof fee === 'number' && Number.isFinite(fee) && fee > 0 ? fee : null;
+}
+
+/**
+ * The fee this entry would be charged in its current class and in each asked-for
+ * class, priced by the server (`quote_class_change_fees`): `private.price_entry_fee`
+ * with the tier of the entry's money root, day-of and junior included. Display
+ * only. A class missing from the result is unknown. Throws on a failed call.
+ */
+export async function quoteClassChangeFees(
+  entryId: string,
+  toClassIds: readonly string[]
+): Promise<Record<string, ClassChangeFeeQuote>> {
+  if (toClassIds.length === 0) return {};
+  const { data, error } = await (supabase as unknown as QuoteFeesRpcClient).rpc(
+    'quote_class_change_fees',
+    { p_entry_id: entryId, p_to_class_ids: [...toClassIds] }
+  );
+  if (error) throw error;
+  const quotes: Record<string, ClassChangeFeeQuote> = {};
+  for (const row of Array.isArray(data) ? data : []) {
+    const {
+      to_class_id: classId,
+      from_fee: fromFee,
+      to_fee: toFee,
+    } = (row ?? {}) as {
+      to_class_id?: unknown;
+      from_fee?: unknown;
+      to_fee?: unknown;
+    };
+    if (typeof classId === 'string') {
+      quotes[classId] = { fromFee: feeOrNull(fromFee), toFee: feeOrNull(toFee) };
+    }
+  }
+  return quotes;
+}
+
+/** One (entry, asked-for class) pair for the batch quote. */
+export interface ClassChangeFeePair {
+  entryId: string;
+  toClassId: string;
+}
+
+/** The lookup key the batch answer is keyed by. */
+export const classChangeFeePairKey = (entryId: string, toClassId: string) =>
+  `${entryId}:${toClassId}`;
+
+/** The most pairs `quote_class_change_fees_batch` takes in one call (it raises 22023 above). */
+export const CLASS_CHANGE_FEE_BATCH_LIMIT = 200;
+
+/**
+ * The server's quote for many requests (`quote_class_change_fees_batch`, the
+ * single-entry quote per pair), in calls of at most {@link CLASS_CHANGE_FEE_BATCH_LIMIT}
+ * pairs, keyed by {@link classChangeFeePairKey}. A pair missing from the result is
+ * unknown. Throws if any call fails.
+ */
+export async function quoteClassChangeFeesBatch(
+  pairs: readonly ClassChangeFeePair[]
+): Promise<Record<string, ClassChangeFeeQuote>> {
+  const quotes: Record<string, ClassChangeFeeQuote> = {};
+  for (let start = 0; start < pairs.length; start += CLASS_CHANGE_FEE_BATCH_LIMIT) {
+    Object.assign(
+      quotes,
+      await quoteOneBatch(pairs.slice(start, start + CLASS_CHANGE_FEE_BATCH_LIMIT))
+    );
+  }
+  return quotes;
+}
+
+async function quoteOneBatch(
+  pairs: readonly ClassChangeFeePair[]
+): Promise<Record<string, ClassChangeFeeQuote>> {
+  const { data, error } = await (supabase as unknown as QuoteFeesRpcClient).rpc(
+    'quote_class_change_fees_batch',
+    {
+      p_entry_ids: pairs.map(pair => pair.entryId),
+      p_to_class_ids: pairs.map(pair => pair.toClassId),
+    }
+  );
+  if (error) throw error;
+  const quotes: Record<string, ClassChangeFeeQuote> = {};
+  for (const row of Array.isArray(data) ? data : []) {
+    const {
+      entry_id: entryId,
+      to_class_id: classId,
+      from_fee: fromFee,
+      to_fee: toFee,
+    } = (row ?? {}) as {
+      entry_id?: unknown;
+      to_class_id?: unknown;
+      from_fee?: unknown;
+      to_fee?: unknown;
+    };
+    if (typeof entryId === 'string' && typeof classId === 'string') {
+      quotes[classChangeFeePairKey(entryId, classId)] = {
+        fromFee: feeOrNull(fromFee),
+        toFee: feeOrNull(toFee),
+      };
+    }
+  }
+  return quotes;
+}

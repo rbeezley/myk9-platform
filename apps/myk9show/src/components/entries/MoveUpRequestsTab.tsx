@@ -15,12 +15,7 @@ import { ListFilterBar, ListResultLine } from '@/components/list-toolkit';
 import { toast } from 'sonner';
 import { ArrowUpCircle, AlertCircle, RefreshCw } from 'lucide-react';
 import { TableSkeleton } from '@/components/common/SkeletonLoaders';
-import {
-  getPendingMoveUpRequests,
-  getClassesWithCapacity,
-  type ClassWithCapacity,
-} from '@/services/database/day-of-operations';
-import { getTrialsByShow } from '@/services/database/trials';
+import type { ClassWithCapacity } from '@/services/database/day-of-operations';
 import {
   acceptClassChangeRequestReplicated,
   approveMoveUpRequestReplicated,
@@ -29,9 +24,7 @@ import {
 import {
   classChangeReasonLabel,
   getClassChangeRequestDetails,
-  getRequestedClassesByIds,
   type ClassChangeRequestDetails,
-  type RequestedClassFacts,
 } from '@/services/database/entries/classChangeRequests';
 import { undoShowMapMoveUp } from '@/features/show-map/showMapActionMutations';
 import { getMoveUpErrorMessage } from '@/services/replication/moveUpEntryRpc';
@@ -53,77 +46,17 @@ import { MOVE_UP_COPY } from '@/hooks/entryManagementErrorCopy';
 import { ClassChangeRequestCard } from './ClassChangeRequestCard';
 import { ClassChangeDeclineDialog } from './ClassChangeDeclineDialog';
 import { MoveUpApproveDialog } from './MoveUpApproveDialog';
-
-interface MoveUpRequest {
-  id: string;
-  class_id: string | null;
-  trial_id: string | null;
-  entry_status: string | null;
-  jump_height: string | null;
-  special_requests: string | null;
-  created_at: string | null;
-  updated_at: string | null;
-  handler: string | null;
-  armband: string | null;
-  dog: {
-    id: string;
-    name: string;
-    call_name: string | null;
-  } | null;
-  class: {
-    id: string;
-    name: string;
-    class_number: string | null;
-    trial_id: string;
-  } | null;
-}
+import {
+  readListData,
+  requestFeeNote,
+  type ListData,
+  type MoveUpRequest,
+} from './classChangeListData';
+import { useClassChangeFeeQuotes } from './useClassChangeFeeQuotes';
 
 interface MoveUpRequestsTabProps {
   showId: string;
   onRefresh?: () => void;
-}
-
-/** Everything one load of the list reads, applied to state in one place. */
-interface ListData {
-  requests: MoveUpRequest[] | null;
-  classes: ClassWithCapacity[] | null;
-  trials: ReadonlyArray<Record<string, unknown>> | null;
-  /** The stored class asked for, by entry id; null when it could not be read. */
-  details: Record<string, ClassChangeRequestDetails> | null;
-  /** Name and trial of each class asked for, read apart from capacity. */
-  requestedClasses: Record<string, RequestedClassFacts>;
-}
-
-async function readListData(showId: string): Promise<ListData> {
-  const [requestsResult, classesResult, trialsResult] = await Promise.all([
-    getPendingMoveUpRequests(showId),
-    getClassesWithCapacity(showId),
-    getTrialsByShow(showId),
-  ]);
-  const requests = requestsResult.error ? null : (requestsResult.data as MoveUpRequest[]);
-
-  let details: ListData['details'] = null;
-  let requestedClasses: ListData['requestedClasses'] = {};
-  if (requests) {
-    try {
-      details = await getClassChangeRequestDetails(requests.map(request => request.id));
-      const targetIds = [
-        ...new Set(Object.values(details).flatMap(d => (d.targetClassId ? [d.targetClassId] : []))),
-      ];
-      requestedClasses = await getRequestedClassesByIds(targetIds);
-    } catch {
-      details = null;
-    }
-  }
-  return {
-    requests,
-    classes: classesResult.error ? null : classesResult.data,
-    trials: trialsResult.error
-      ? null
-      : (trialsResult.data as ReadonlyArray<Record<string, unknown>>),
-    details,
-    requestedClasses,
-  };
 }
 
 export const MoveUpRequestsTab: React.FC<MoveUpRequestsTabProps> = ({ showId, onRefresh }) => {
@@ -146,6 +79,15 @@ export const MoveUpRequestsTab: React.FC<MoveUpRequestsTabProps> = ({ showId, on
   /** The class-capacity read failed, so move-up TARGETS are unknown. */
   const [classesError, setClassesError] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+  // One batch quote for every waiting request with a class, loaded apart from the
+  // list so it never holds it up (MYK9-2571). Built from all requests, not the
+  // search-filtered view.
+  const feeQuotes = useClassChangeFeeQuotes(
+    showId,
+    Object.values(details).flatMap(d =>
+      d.targetClassId ? [{ entryId: d.entryId, toClassId: d.targetClassId }] : []
+    )
+  );
 
   // Dialog state
   const [pickerRequest, setPickerRequest] = useState<MoveUpRequest | null>(null);
@@ -206,6 +148,13 @@ export const MoveUpRequestsTab: React.FC<MoveUpRequestsTabProps> = ({ showId, on
     } finally {
       setIsLoading(false);
     }
+  };
+
+  // The Refresh buttons ask for the fee quotes again too; no card shows an amount
+  // until the new answer lands (MYK9-2571).
+  const refresh = () => {
+    void feeQuotes.refetch();
+    return loadData();
   };
 
   const afterChange = async () => {
@@ -349,7 +298,7 @@ export const MoveUpRequestsTab: React.FC<MoveUpRequestsTabProps> = ({ showId, on
             they asked for.
           </p>
         </div>
-        <Button variant="outline" size="sm" onClick={loadData}>
+        <Button variant="outline" size="sm" onClick={refresh}>
           <RefreshCw className="h-4 w-4 mr-2" />
           Refresh
         </Button>
@@ -390,7 +339,7 @@ export const MoveUpRequestsTab: React.FC<MoveUpRequestsTabProps> = ({ showId, on
             <p className="mt-1 text-sm text-muted-foreground">
               We don&rsquo;t know whether this show has any pending requests.
             </p>
-            <Button className="mt-4" onClick={loadData}>
+            <Button className="mt-4" onClick={refresh}>
               Try again
             </Button>
           </CardContent>
@@ -452,6 +401,7 @@ export const MoveUpRequestsTab: React.FC<MoveUpRequestsTabProps> = ({ showId, on
                     targetClass && !classesError
                       ? enteredNote(targetClass.accepted_count, targetClass.max_entries)
                       : null,
+                  feeNote: requestFeeNote(feeQuotes.quoteFor(request.id, stored?.targetClassId)),
                 }}
                 acceptDisabledReason={detailsError ? MOVE_UP_COPY.targetUnreadable : null}
                 isBusy={isProcessing}

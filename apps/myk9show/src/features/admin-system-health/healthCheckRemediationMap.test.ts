@@ -98,13 +98,35 @@ describe('keyed health-check remediation', () => {
     );
 
     expect(remediation.ownerLabel).toBe('Database Migrations');
-    expect(remediation.target.href).toBe('/admin/help');
+    expect(remediation.target.href).toMatch(/health-check-runbooks\.md#migrations$/);
   });
 
   it('routes the runner-level failure keys to the health runner owner', () => {
     for (const key of ['probe', 'malformed-checks']) {
       expect(getHealthCheckRemediation(check({ key })).ownerLabel).toBe('Health Runner');
     }
+  });
+
+  it.each([
+    'background_jobs',
+    'migrations',
+    'class_results_push',
+    'platform_settings_singleton',
+    'probe',
+  ])('links %s to its own section of the health check runbooks', key => {
+    const remediation = getHealthCheckRemediation(check({ key }));
+
+    expect(remediation.target).toEqual({
+      kind: 'external',
+      href: `https://github.com/rbeezley/myk9-platform/blob/main/docs/operations/health-check-runbooks.md#${key}`,
+    });
+    expect(remediation.actionLabel).toBe('Open Health Check Runbook');
+  });
+
+  it('leaves malformed-checks on admin help, not the probe runbook', () => {
+    expect(getHealthCheckRemediation(check({ key: 'malformed-checks' })).target.href).toBe(
+      '/admin/help'
+    );
   });
 
   it('falls back safely, and generically, for an unknown check key', () => {

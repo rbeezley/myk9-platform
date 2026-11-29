@@ -98,7 +98,7 @@ retired to [`archive/`](archive/) (kept for history, not maintained).
 | [plan-print-packets.md](plan-print-packets.md)                                                                   | Active    | Print packets: paperwork by trial, by judge, on paper and as PDF (MYK9-1924)              |
 | [plan-secretary-show-home.md](plan-secretary-show-home.md)                                                       | Active    | Secretary Show Home — one page for Overview, Show Day and Setup                           |
 | [plan-show-day-db-load.md](plan-show-day-db-load.md)                                                             | Active    | Show-day database load: cut per-device reads, then find the Micro ceiling                 |
-| [plan-site-admin-trouble.md](plan-site-admin-trouble.md) | Active | Site admin trouble: from alert to fixed (MYK9-2555) |
+| [plan-site-admin-trouble.md](plan-site-admin-trouble.md)                                                         | Active    | Site admin trouble: from alert to fixed (MYK9-2555)                                       |
 | [plan-list-toolkit.md](plan-list-toolkit.md)                                                                     | Active    | List Toolkit — shared search, filter and bulk actions                                     |
 | [plan-step-up-reauth.md](plan-step-up-reauth.md)                                                                 | Active    | Step-up re-authentication for refunds and role changes (MYK9-1208)                        |
 | [plan-myk9-1010-owner-address.md](plan-myk9-1010-owner-address.md)                                               | Active    | MYK9-1010 — Require the owner's address on AKC entries                                    |

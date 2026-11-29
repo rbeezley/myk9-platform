@@ -101,6 +101,7 @@ retired to [`archive/`](archive/) (kept for history, not maintained).
 | [plan-print-packets.md](plan-print-packets.md)                                                                   | Active    | Print packets: paperwork by trial, by judge, on paper and as PDF (MYK9-1924)              |
 | [plan-secretary-show-home.md](plan-secretary-show-home.md)                                                       | Active    | Secretary Show Home — one page for Overview, Show Day and Setup                           |
 | [plan-show-day-db-load.md](plan-show-day-db-load.md)                                                             | Active    | Show-day database load: cut per-device reads, then find the Micro ceiling                 |
+| [plan-replication-sync-reads.md](plan-replication-sync-reads.md)                                                 | Active    | Replication sync: fewer device reads per pass, calmer reconnect (MYK9-2578/2579/2595)     |
 | [plan-site-admin-trouble.md](plan-site-admin-trouble.md)                                                         | Active    | Site admin trouble: from alert to fixed (MYK9-2555)                                       |
 | [plan-site-admin-money.md](plan-site-admin-money.md)                                                             | Active    | Site admin money: one "Waiting for you" block at the top of Payouts (MYK9-2538)           |
 

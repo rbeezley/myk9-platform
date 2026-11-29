@@ -45,22 +45,21 @@ describe('AskQ support mode', () => {
     expect(isPaymentOrRefundQuestion('How do I time a two-area search?')).toBe(false);
   });
 
-  it("tells the guides model to hand off a question about one person's own money", () => {
+  it("does not carry a separate hand-off line for one person's own money", () => {
     const prompt = buildSupportModePrompt('base prompt', ASKQ_GUIDES);
-    expect(prompt).toContain("one person's own charge, payout or refund");
-    expect(prompt).toContain('hand off; never answer it');
+    expect(prompt).not.toContain("one person's own charge, payout or refund");
+    expect(prompt).not.toContain('hand off; never answer it');
   });
 
   it('disables live data tools in support mode because guides are bundled in the prompt', () => {
     expect(getSupportModeTools(tools)).toEqual([]);
   });
 
-  it('injects the one-person money handoff rule, without a blanket payments ban, into the server prompt', () => {
+  it('injects the general handoff rule, without a blanket payments ban, into the server prompt', () => {
     const prompt = buildSupportModePrompt('base prompt', ASKQ_GUIDES);
 
     expect(prompt).not.toContain('Never answer questions about payments');
-    expect(prompt).toContain("one person's own charge, payout or refund");
-    expect(prompt).toContain('hand off; never answer it');
+    expect(prompt).toContain('If the guide context does not answer the question');
     expect(prompt).toContain('verified user-guide context');
     expect(prompt).toContain('SUPPORT_ANSWER');
     expect(prompt).toContain('SUPPORT_HANDOFF');

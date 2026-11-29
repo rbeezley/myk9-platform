@@ -4,6 +4,14 @@
 
 Issues: MYK9-2578 (two IndexedDB transactions per downloaded row), MYK9-2579 (a scoped sync reads the whole local table), MYK9-2595 (a reconnect starts three bursts at once; split from MYK9-2581). All three were found by the performance audit of 2026-11-28 by reading the code. None was profiled on a device. Each issue says "design first", so this plan comes before any code.
 
+## Where it landed (owner decisions, 2026-11-29)
+
+The round-3 review hit the convergence stop. The owner restructured the plan section by section. The sections below keep the design as reviewed, for the record.
+
+- **B shipped.** #4611 merged at 316867bb9c and is In Review on MYK9-2579. As built: entries, classes and trials declare `localScopeIndex`. A scoped pass reads `getByShowOrThrow` / `getByTrialOrThrow`, or the new `getByIndexOrThrowIncludingOtherAccounts`, with `filterLocalRows` kept as a post-filter. Unscoped passes and the three protective whole-table scans are unchanged. Still owed: the 2,000-class timing.
+- **C was narrowed to the `refetchOnReconnect` change, then dropped.** #4610 was closed unmerged and MYK9-2595 is Canceled. Three review rounds each broke the previous rule's premise. The last broke it this way: after a cold offline boot, `'online'`-mode queries can answer from the replica and look fresh, so a stale-only rule skips them on the recovery reconnect. `refetchOnReconnect: 'always'` stays. The upload and flap-collapse parts were never built. Revisit only with numbers from the A measurement.
+- **A is measured before anything is built.** MYK9-2578 carries `needs:operator`: take the physical-phone figure described in "The latency figure needs a physical phone" first. Build A only if the stall is real.
+
 ## What exists today, and why
 
 **The per-row lookup (MYK9-2578).** `syncReplicatedTable.ts:238` awaits `table.getReplicatedRowIncludingOtherAccounts(id)` once for each remote row. The call reads the row in one transaction, then opens a **readwrite** transaction to bump `lastAccessedAt` and `accessCount` (`ReplicatedTable.ts:554-597`). The lookup reads rows that belong to other accounts on purpose. MYK9-1133 (#2963) made a show's cached rows belong to the account that synced them, and the sync loop must still see another account's **unsent** row so it can keep it. That is the `heldBackIds` path at lines 239-244. The access-stat write re-reads the current row inside its own transaction. This is the fix for finding C3 of the July 2026 replication audit: the earlier version wrote a stale copy back and reverted a score save that landed in between.
@@ -94,9 +102,9 @@ Since the owner chose to build A, the figure is evidence of the gain. It no long
 
 Three PRs, one per section. A no longer builds on B, so their order is free:
 
-1. B: scope by index.
-2. A: the primitive and its callers.
-3. C: the reconnect.
+1. B: scope by index. Shipped (#4611).
+2. A: the primitive and its callers. Waiting on the phone measurement.
+3. C: the reconnect. Dropped (#4610 closed).
 
 None needs a migration.
 

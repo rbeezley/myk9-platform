@@ -7,7 +7,12 @@ import type { ShowDeskPendingSignal } from '../showDeskPendingSignals';
 import type { SecretaryCockpitEntryRow } from './secretaryCockpitTypes';
 import type { ShowMapAction } from '../showMapActions';
 import type { ShowMapClassInput, ShowMapTree, ShowMapTrialInput } from '../showMapTypes';
-import { classEntriesForClass, hiddenEntryCount } from './cockpitClassEntries';
+import {
+  classEntriesForClass,
+  hiddenEntryCount,
+  heldEntryCount,
+  filteredEntryCount,
+} from './cockpitClassEntries';
 import { isChecklistInUse, isPrintTrackingInUse } from './checklistUsage';
 import { withReturnTo } from './cockpitRoutes';
 import type {
@@ -234,6 +239,8 @@ export function buildSecretaryCockpitSnapshot({
       entryRows: entryRowsForClass(classItem.id, tree),
       entries: classEntriesForClass(classItem.id, tree),
       entriesHidden: hiddenEntryCount(classItem.id, tree),
+      entriesHeld: heldEntryCount(classItem.id, tree),
+      entriesFiltered: filteredEntryCount(classItem.id, tree),
     };
   });
 

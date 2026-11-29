@@ -26,7 +26,8 @@ import {
   expectedStartValue,
   focusedClassSummaryParts,
 } from './focusedClassTiming';
-import { entriesUnread } from './cockpitClassEntries';
+import { entriesEmptyReason } from './cockpitClassEntries';
+import { getEntryListHref } from '@/components/entries/management/entryManagementViews';
 import { ClassEntriesTable, InRingTile } from './FocusedClassEntries';
 import {
   FOCUSED_CLASS_SCROLL_MARGIN_CLASS,
@@ -117,7 +118,13 @@ export function SecretaryCockpitFocusedClass({
         onCommand,
       }
     : undefined;
-  const unread = entriesUnread(focused.entries, sourceClass.entryCount);
+  const emptyReason = entriesEmptyReason(
+    focused.entries,
+    sourceClass.entryCount,
+    focused.entriesHeld,
+    focused.entriesFiltered
+  );
+  const unread = emptyReason === 'not-loaded';
   // The Run order menu hides itself below 2 entries, so its label does too.
   const runOrderEntryCount =
     sourceClass.runListCount ?? sourceClass.entryCount ?? focused.entryRows.length;
@@ -170,6 +177,15 @@ export function SecretaryCockpitFocusedClass({
         {...(showName && { showName })}
         hidden={focused.entriesHidden}
         unread={unread}
+        filtered={emptyReason === 'filtered' ? focused.entriesFiltered : 0}
+        held={
+          emptyReason === 'all-held'
+            ? {
+                count: focused.entriesHeld,
+                href: getEntryListHref(showId, 'registration-needed'),
+              }
+            : undefined
+        }
         // Managers only; the engine's per-entry answer, joined to the table by nodeId (MYK9-1798).
         rowMenu={rowMenu}
         // Managers only (MYK9-1872): drag a waiting dog's grip to change the run order.

@@ -83,6 +83,8 @@ const focusedClass = (id: string, name: string, overrides: Partial<FocusedClassM
       },
     ],
     entriesHidden: 0,
+    entriesHeld: 0,
+    entriesFiltered: 0,
     ...overrides,
   });
 

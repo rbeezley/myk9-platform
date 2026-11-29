@@ -8,6 +8,23 @@ import type { EntryManagementEntry } from '@/types/entry-management-types';
 
 const SEND_FAILED = 'Entry decision is saved. The email did not send yet.';
 
+/** The server refused because this page is out of date (MYK9-2506): it says what to do. */
+async function isStaleRequest(err: unknown): Promise<boolean> {
+  const context =
+    err && typeof err === 'object' && 'context' in err
+      ? (err as { context?: unknown }).context
+      : undefined;
+  if (!(context instanceof Response)) return false;
+  try {
+    const body: unknown = await context.clone().json();
+    return (
+      !!body && typeof body === 'object' && (body as { code?: unknown }).code === 'stale_request'
+    );
+  } catch {
+    return false;
+  }
+}
+
 type Decision =
   | 'accepted'
   | 'not_accepted'
@@ -109,7 +126,11 @@ export async function sendDecisionEmailsByOwner(args: {
       toast.success(`Decision email sent to ${owner.email}`);
     } catch (err) {
       logger.warn('Failed to send decision email', 'pages', {}, err as Error);
-      toast.error(SEND_FAILED);
+      toast.error(
+        (await isStaleRequest(err))
+          ? `Entry decision is saved, but no email went to ${owner.email}: this page is out of date. Reload it and send the email again.`
+          : SEND_FAILED
+      );
     }
   }
 }

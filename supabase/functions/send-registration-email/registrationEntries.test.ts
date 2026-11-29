@@ -55,7 +55,9 @@ describe('registration email entries', () => {
   it('refuses a receipt when the entries read fails or finds no live entry', () => {
     const source = readFileSync(new URL('./index.ts', import.meta.url), 'utf8');
     const after = source.slice(source.indexOf('await entriesQuery'));
-    expect(after).toMatch(/if \(entriesError\) \{\s*\/\/[^\n]*\n\s*await markFailed\(\);\s*throw new HttpError\(500/);
+    expect(after).toMatch(
+      /if \(entriesError\) \{\s*\/\/[^\n]*\n\s*await markFailed\(\);\s*throw new HttpError\(500/
+    );
     expect(after).toMatch(/if \(entries\.length === 0\) throw new HttpError\(400/);
   });
 });

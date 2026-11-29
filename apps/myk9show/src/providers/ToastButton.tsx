@@ -1,4 +1,5 @@
 import { useSyncExternalStore, type ReactNode } from 'react';
+import { TOAST_BUTTON_CLASSES } from '@/components/layout/toasterButtonClasses';
 import { isNoticeBusy, subscribeNoticeBusy } from './noticeBusy';
 
 /**
@@ -25,6 +26,7 @@ export function ToastButton({
       type="button"
       data-button
       {...(kind === 'action' ? { 'data-action': true } : { 'data-cancel': true })}
+      className={TOAST_BUTTON_CLASSES}
       disabled={busy}
       onClick={onClick}
     >

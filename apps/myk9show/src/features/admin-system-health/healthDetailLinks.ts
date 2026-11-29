@@ -15,7 +15,10 @@ const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 
 function strayShowLinks(detail: string): DetailLink[] {
   const pairs = detail.matchAll(new RegExp(`(${UUID}) "([^"]*)"`, 'gi'));
-  return [...pairs].map(([, id, name]) => ({ label: name ?? '', href: `/shows/${id}` }));
+  return [...pairs].map(([, id, name]) => ({
+    label: name?.trim() || 'Untitled show',
+    href: `/shows/${id}`,
+  }));
 }
 
 function driftedPersonLinks(detail: string): DetailLink[] {

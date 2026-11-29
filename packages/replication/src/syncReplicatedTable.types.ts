@@ -88,6 +88,14 @@ export interface SyncReplicatedTableAdapter<TRemote, TLocal extends { id: string
   getRemoteUpdatedAt?(remote: TRemote): number | null | undefined;
 
   filterLocalRows?: (rows: TLocal[], scope: SyncScope) => TLocal[];
+  /**
+   * The index that bounds `filterLocalRows` to the scope: 'show' when it keeps a
+   * show's rows, 'trial' when it keeps a trial's (MYK9-2579). The engine reads
+   * through it only for a concrete `scope.value`; an unscoped pass (empty value)
+   * and an adapter that omits this read the whole table. `filterLocalRows` still
+   * runs after the indexed read, so extra conditions (a tombstone) keep working.
+   */
+  localScopeIndex?: 'show' | 'trial';
   resolveConflict?: (local: TLocal, remote: TLocal) => TLocal;
 
   /**

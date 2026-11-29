@@ -78,6 +78,7 @@ describe('conflict choices offline past session expiry (MYK9-2337)', () => {
   let manager: MutationManager;
   let table: ClassesTable;
   let expired = false;
+  let rpc: ReturnType<typeof makeServer>['rpc'];
 
   const deviceRow = async () => (await table.getReplicatedRow('c1')) as ReplicatedRow<ClassRow>;
   const queued = async () => {
@@ -133,7 +134,8 @@ describe('conflict choices offline past session expiry (MYK9-2337)', () => {
       }
     );
     expect(outcome.conflict).toBe(true);
-    fake.rpc.mockClear();
+    rpc = fake.rpc;
+    rpc.mockClear();
 
     // The phone is now offline and the session token has expired.
     expired = true;
@@ -237,14 +239,10 @@ describe('conflict choices offline past session expiry (MYK9-2337)', () => {
       false
     );
     expect(await queued()).toEqual(before);
-
-    // A fresh prompt names the row version and values now held, and works.
-    const [fresh] = await table.getConflictedRows();
-    expect(fresh?.localVersion).toBe((await deviceRow()).version);
-    expect(fresh?.localData.classStatus).toBe('completed');
-    expect(await table.resolveReplicationConflict('c1', 'take-remote', { expected: fresh })).toBe(
-      true
-    );
+    // Nothing rebuilds the prompt: the row still holds the conflict as detected, and the next
+    // sync's own detection raises a fresh one.
+    expect((await table.getConflictedRows())[0]).toEqual(shown);
+    expect((await deviceRow()).syncStatus).toBe('conflict');
   });
 
   it('a claim for another row version is refused by clearConflict', async () => {
@@ -293,6 +291,25 @@ describe('conflict choices offline past session expiry (MYK9-2337)', () => {
       expect(await failedCount()).toBe(0);
     });
 
+    it('Try again does not requeue a failed write that Discard removed while it waited on sign-in (MYK9-2359)', async () => {
+      expired = false;
+      vi.stubGlobal('navigator', { onLine: true });
+      // The sign-in check runs between Try again's read and its write; Discard lands there.
+      const requireSame = manager['requireSameCurrentUserId'].bind(manager);
+      vi.spyOn(
+        manager as unknown as { requireSameCurrentUserId: typeof requireSame },
+        'requireSameCurrentUserId'
+      ).mockImplementationOnce(async (...args: Parameters<typeof requireSame>) => {
+        await manager.discardFailedMutation(failedId);
+        return requireSame(...args);
+      });
+
+      await manager.retryFailedMutation(failedId);
+
+      expect(await failedCount()).toBe(0);
+      expect(await queued()).toEqual([]);
+    });
+
     it('Try again needs a live session and leaves the failed write in place', async () => {
       await expect(manager.retryFailedMutation(failedId)).rejects.toThrow();
       expect(await failedCount()).toBe(1);
@@ -323,5 +340,38 @@ describe('conflict choices offline past session expiry (MYK9-2337)', () => {
     // The person can choose again, and it now succeeds.
     expect(await table.resolveReplicationConflict('c1', 'keep-local')).toBe(true);
     expect((await deviceRow()).conflict).toBeUndefined();
+  });
+
+  describe('an upload pass overlapping a choice (MYK9-2357)', () => {
+    /** Runs the choice once, right before the pass reads the row after reading the queued write. */
+    const chooseDuringUpload = async (resolution: 'keep-local' | 'take-remote') => {
+      expired = false;
+      vi.stubGlobal('navigator', { onLine: true });
+      const db = await databaseManager.getDatabase('MutationManager');
+      // The earlier refused upload left a retry wait; the pass under test must reach the row read.
+      for (const write of await queued()) {
+        await db.put(REPLICATION_STORES.PENDING_MUTATIONS, { ...write, nextRetryAt: undefined });
+      }
+      const realGet = db.get.bind(db);
+      let chosen = false;
+      vi.spyOn(db, 'get').mockImplementation((async (store: string, key: unknown) => {
+        if (store === REPLICATION_STORES.REPLICATED_TABLES && !chosen) {
+          chosen = true;
+          await table.resolveReplicationConflict('c1', resolution);
+        }
+        return realGet(store as never, key as never);
+      }) as typeof db.get);
+      await manager.uploadPendingMutations();
+    };
+
+    it('does not send a write the person discarded while the pass was reading', async () => {
+      await chooseDuringUpload('take-remote');
+      expect(rpc).not.toHaveBeenCalled();
+    });
+
+    it('does not send the pre-rebase write when the person kept their change meanwhile', async () => {
+      await chooseDuringUpload('keep-local');
+      expect(rpc).not.toHaveBeenCalled();
+    });
   });
 });

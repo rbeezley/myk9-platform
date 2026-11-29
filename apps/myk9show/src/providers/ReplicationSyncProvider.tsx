@@ -37,8 +37,8 @@ import {
 import { toast } from 'sonner';
 import { SyncFailureReason } from './SyncFailureReason';
 import { keepMyChange, keepOtherChange } from './conflictChoices';
-import { askAgainIfChanged, createConflictPromptGuard } from './conflictPromptGuard';
-import { ToastButton } from './ToastButton';
+import { createConflictPromptGuard } from './conflictPromptGuard';
+import { runNoticeAction, ToastButton } from './ToastButton';
 import {
   discardFailedWrites,
   settleFailedWriteNotice,
@@ -820,9 +820,12 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
           action: (
             <ToastButton
               kind="action"
+              noticeId={toastId}
               onClick={() =>
-                void tryAgainFailedWrites(mutationManager, ids).then(outcome =>
-                  settleFailedWriteNotice(outcome, clearToastId, toastId)
+                void runNoticeAction(toastId, () =>
+                  tryAgainFailedWrites(mutationManager, ids).then(outcome =>
+                    settleFailedWriteNotice(outcome, clearToastId, toastId)
+                  )
                 )
               }
             >
@@ -834,11 +837,14 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
           cancel: (
             <ToastButton
               kind="cancel"
+              noticeId={toastId}
               onClick={() =>
-                void discardFailedWrites(mutationManager, ids).then(outcome => {
-                  announceUnsentChanged();
-                  settleFailedWriteNotice(outcome, clearToastId, toastId);
-                })
+                void runNoticeAction(toastId, () =>
+                  discardFailedWrites(mutationManager, ids).then(outcome => {
+                    announceUnsentChanged();
+                    settleFailedWriteNotice(outcome, clearToastId, toastId);
+                  })
+                )
               }
             >
               Discard
@@ -928,20 +934,18 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
             onClick={() => {
               // A stale or doubled prompt does nothing; the newest one stands.
               if (!promptGuard.begin(conflictId, detail)) return;
-              // Drop the queued write and show the server's copy, in one write (conflictChoices.ts).
-              toast.dismiss(conflictId);
               if (!anyTable) {
+                toast.dismiss(conflictId);
                 promptGuard.end(conflictId);
                 announceConflictSettled();
                 return;
               }
+              // Drop the queued write and show the server's copy, in one write (conflictChoices.ts).
+              // The notice closes once the table has answered: a refusal (the row moved on) closes
+              // it too, and the next sync raises a fresh prompt. A failure leaves it open.
               void keepOtherChange(anyTable, detail.rowId, detail)
-                .then(applied => (applied ? undefined : askAgainIfChanged(anyTable, detail)))
-                .catch(err => {
-                  // Nothing was released: ask again rather than leave the rows different.
-                  logger.warn('Keep the other change failed', 'replication', { err });
-                  window.dispatchEvent(new CustomEvent('replication:conflict', { detail }));
-                })
+                .then(() => toast.dismiss(conflictId))
+                .catch(err => logger.warn('Keep the other change failed', 'replication', { err }))
                 .finally(() => {
                   promptGuard.end(conflictId);
                   announceConflictSettled();
@@ -957,15 +961,15 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
             onClick={() => {
               if (!promptGuard.begin(conflictId, detail)) return;
               // MYK9-1993: send the kept write now, not at the next poll (conflictChoices.ts).
-              toast.dismiss(conflictId);
               if (!anyTable) {
+                toast.dismiss(conflictId);
                 promptGuard.end(conflictId);
                 announceConflictSettled();
                 return;
               }
               // A refusal gets the queue's own "could not be sent" notice (handleSyncFailed).
               void keepMyChange(anyTable, mutationManager, detail.tableName, detail.rowId, detail)
-                .then(applied => (applied ? undefined : askAgainIfChanged(anyTable, detail)))
+                .then(() => toast.dismiss(conflictId))
                 .catch(err => logger.warn('Keep my change failed', 'replication', { err }))
                 .finally(() => {
                   promptGuard.end(conflictId);

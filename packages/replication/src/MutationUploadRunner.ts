@@ -282,8 +282,20 @@ export class MutationUploadRunner {
           continue;
         }
 
-        const queuedMutation = (await db.get(REPLICATION_STORES.PENDING_MUTATIONS, mutation.id)) as
-          PendingMutation | undefined;
+        // MYK9-2357: the queued write and its row are read in ONE readonly transaction, so a
+        // conflict choice (which rewrites both in one write) is seen whole or not at all.
+        const readTx = db.transaction(
+          [REPLICATION_STORES.PENDING_MUTATIONS, REPLICATION_STORES.REPLICATED_TABLES],
+          'readonly'
+        );
+        const [queuedRecord, replicatedRecord] = await Promise.all([
+          readTx.objectStore(REPLICATION_STORES.PENDING_MUTATIONS).get(mutation.id),
+          readTx
+            .objectStore(REPLICATION_STORES.REPLICATED_TABLES)
+            .get([mutation.tableName, String(mutation.rowId)]),
+          readTx.done,
+        ]);
+        const queuedMutation = queuedRecord as PendingMutation | undefined;
         if (!queuedMutation) {
           skipped.vanished++;
           continue;
@@ -293,10 +305,7 @@ export class MutationUploadRunner {
         // be immediately OCC-rejected (noisy retry loop) or, if OCC were somehow
         // bypassed, silently overwrite the remote value the user just accepted via
         // "Take theirs". The mutation stays in the queue until the user resolves.
-        const replicatedRow = (await db.get(REPLICATION_STORES.REPLICATED_TABLES, [
-          queuedMutation.tableName,
-          String(queuedMutation.rowId),
-        ])) as ReplicatedRow<unknown> | undefined;
+        const replicatedRow = replicatedRecord as ReplicatedRow<unknown> | undefined;
         if (replicatedRow?.syncStatus === 'conflict') {
           skipped.conflict++;
           blockedDependencyIds.add(queuedMutation.id);

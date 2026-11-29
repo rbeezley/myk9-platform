@@ -157,13 +157,7 @@ describe('ReplicatedTable conflict row helpers', () => {
       row({ id: 'entry-3', syncStatus: 'conflict', conflict: undefined }),
     ];
 
-    // The snapshot is shown at the row's current version and values (MYK9-2357).
-    const [shown] = getConflictSnapshots(rows);
-    expect(shown).toEqual({
-      ...conflict,
-      localVersion: rows[0]!.version,
-      localData: rows[0]!.data,
-    });
-    expect(getConflictSnapshots(rows)).toHaveLength(1);
+    // The prompt shows the stored snapshot as detected, never a refreshed overlay (MYK9-2357).
+    expect(getConflictSnapshots(rows)).toEqual([conflict]);
   });
 });

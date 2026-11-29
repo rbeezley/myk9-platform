@@ -1,18 +1,5 @@
-import { conflictIdentity, type ReplicationConflictSnapshot } from '@myk9/replication';
+import { conflictIdentity } from '@myk9/replication';
 import type { ConflictPrompt } from './conflictChoices';
-
-/**
- * A choice was refused because the row now holds a different conflict: put that one in front of
- * the person. A row that is no longer in conflict has nothing left to ask.
- */
-export async function askAgainIfChanged(
-  table: { getConflictedRows(): Promise<ReplicationConflictSnapshot<{ id: string }>[]> },
-  refused: ConflictPrompt & { rowId: string }
-): Promise<void> {
-  const current = (await table.getConflictedRows()).find(c => c.rowId === refused.rowId);
-  if (!current || conflictIdentity(current) === conflictIdentity(refused)) return;
-  window.dispatchEvent(new CustomEvent('replication:conflict', { detail: current }));
-}
 
 /**
  * MYK9-2357: one actionable prompt per conflicted row. The notice id already keeps one on

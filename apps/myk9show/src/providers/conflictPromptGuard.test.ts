@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
-import { askAgainIfChanged, createConflictPromptGuard } from './conflictPromptGuard';
+import { describe, expect, it } from 'vitest';
+import { createConflictPromptGuard } from './conflictPromptGuard';
 
 const KEY = 'conflict:entries:e1';
 const FIRST = { detectedAt: 100, remoteServerVersion: 5, localVersion: 2 };
@@ -32,30 +32,5 @@ describe('one actionable prompt per conflicted row (MYK9-2357)', () => {
 
     expect(guard.begin(KEY, FIRST)).toBe(true);
     expect(guard.begin('conflict:entries:e2', SECOND)).toBe(true);
-  });
-});
-
-describe('asking again after a refusal', () => {
-  it('puts the row current conflict in front of the person', async () => {
-    const dispatch = vi.spyOn(window, 'dispatchEvent');
-    const current = { ...SECOND, rowId: 'e1' };
-    const table = { getConflictedRows: vi.fn(async () => [current]) };
-
-    await askAgainIfChanged(table as never, { ...FIRST, rowId: 'e1' });
-
-    const event = dispatch.mock.calls[0]?.[0] as CustomEvent;
-    expect(event.type).toBe('replication:conflict');
-    expect(event.detail).toBe(current);
-    dispatch.mockRestore();
-  });
-
-  it('says nothing when the row is no longer in conflict', async () => {
-    const dispatch = vi.spyOn(window, 'dispatchEvent');
-    const table = { getConflictedRows: vi.fn(async () => []) };
-
-    await askAgainIfChanged(table as never, { ...FIRST, rowId: 'e1' });
-
-    expect(dispatch).not.toHaveBeenCalled();
-    dispatch.mockRestore();
   });
 });

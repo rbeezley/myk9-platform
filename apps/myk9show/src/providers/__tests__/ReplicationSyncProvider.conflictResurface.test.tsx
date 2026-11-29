@@ -632,20 +632,97 @@ describe('ReplicationSyncProvider: answering a class-status conflict (MYK9-1993)
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
-  it('a local edit made while the notice is open puts a fresh notice in front of the person (MYK9-2357)', async () => {
-    // The row moved on: the table refuses the old prompt and now reports the version it holds.
+  it('Try again and Discard are both off while either runs, and back on if it fails (MYK9-2359)', async () => {
+    let fail: (error: Error) => void = () => {};
+    vi.mocked(mutationManager.retryFailedMutation).mockReturnValueOnce(
+      new Promise<void>((_, reject) => {
+        fail = reject;
+      })
+    );
+    renderProvider();
+    render(<Toaster />);
+    await act(async () => {
+      window.dispatchEvent(
+        new CustomEvent('replication:sync-failed', {
+          detail: {
+            count: 1,
+            mutations: [
+              {
+                id: 'm5',
+                authUserId: 'u1',
+                tableName: 'classes',
+                operation: 'UPDATE',
+                rowId: 'row-1',
+                data: { status: 'in_progress' },
+                timestamp: 0,
+                retries: 3,
+                status: 'failed',
+                error: 'Network request failed',
+              },
+            ],
+            message: '1 change could not be sent.',
+          },
+        })
+      );
+    });
+
+    await click('Try again');
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Discard' })).toBeDisabled());
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeDisabled();
+    await click('Discard');
+    expect(mutationManager.discardFailedMutation).not.toHaveBeenCalled();
+
+    await act(async () => {
+      fail(new Error('no session'));
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Discard' })).toBeEnabled());
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled();
+  });
+
+  it('a choice the row refuses closes the notice and raises nothing in its place (MYK9-2357)', async () => {
+    // The row moved on under the open notice: the table refuses the old prompt.
     hoisted.resolveClassConflict.mockResolvedValueOnce(false);
     await showClassConflict();
     const shown = vi.mocked(toast.warning).mock.calls.length;
-    hoisted.conflictSpies.classes.mockResolvedValueOnce([
-      { ...makeConflictSnapshot('classes'), localVersion: 3 },
-    ]);
     await click('Keep the other change');
 
-    await waitFor(() => expect(vi.mocked(toast.warning).mock.calls.length).toBeGreaterThan(shown));
-    expect(
-      await screen.findByRole('button', { name: 'Keep the other change' })
-    ).toBeInTheDocument();
+    expect(toast.dismiss).toHaveBeenCalledWith('conflict:classes:row-1');
+    // Nothing re-reads the row or puts a refreshed prompt up; the next sync raises a fresh one.
+    expect(hoisted.conflictSpies.classes).not.toHaveBeenCalled();
+    expect(vi.mocked(toast.warning).mock.calls.length).toBe(shown);
+    expect(mutationManager.sendRowNow).not.toHaveBeenCalled();
+  });
+
+  it('the notice stays open until the chosen action succeeds, and a failed one leaves it open (MYK9-2357)', async () => {
+    let finish: (applied: boolean) => void = () => {};
+    hoisted.resolveClassConflict.mockReturnValueOnce(
+      new Promise<boolean>(resolve => {
+        finish = resolve;
+      })
+    );
+    await showClassConflict();
+    await click('Keep the other change');
+
+    expect(hoisted.resolveClassConflict).toHaveBeenCalledTimes(1);
+    expect(toast.dismiss).not.toHaveBeenCalledWith('conflict:classes:row-1');
+    expect(screen.getByRole('button', { name: 'Keep the other change' })).toBeInTheDocument();
+
+    await act(async () => {
+      finish(true);
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+    expect(toast.dismiss).toHaveBeenCalledWith('conflict:classes:row-1');
+  });
+
+  it('a choice that throws leaves the notice open to choose again (MYK9-2357)', async () => {
+    hoisted.resolveClassConflict.mockRejectedValueOnce(new Error('db'));
+    await showClassConflict();
+    await click('Keep my change');
+
+    expect(toast.dismiss).not.toHaveBeenCalledWith('conflict:classes:row-1');
+    expect(screen.getByRole('button', { name: 'Keep my change' })).toBeInTheDocument();
     expect(mutationManager.sendRowNow).not.toHaveBeenCalled();
   });
 

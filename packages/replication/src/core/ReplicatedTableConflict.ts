@@ -83,28 +83,20 @@ export function buildRemoteReplacementRow<T extends { id: string }>({
   };
 }
 
-/**
- * The conflict as the person should see it now (MYK9-2357): the stored snapshot, with the row's
- * current version and local values. A local edit made while a notice is open bumps the row but
- * leaves the stored snapshot, so a prompt built from this one names the version it showed.
- */
-export function currentConflict<T>(row: ReplicatedRow<T>): ReplicationConflictSnapshot<T> {
-  return { ...row.conflict!, localVersion: row.version, localData: row.data };
-}
-
 export function getConflictSnapshots<T>(
   rows: Array<ReplicatedRow<T>>
 ): Array<ReplicationConflictSnapshot<T>> {
-  return rows
-    .filter(row => row.syncStatus === 'conflict' && row.conflict !== undefined)
-    .map(currentConflict);
+  return rows.flatMap(row =>
+    row.syncStatus === 'conflict' && row.conflict !== undefined ? [row.conflict] : []
+  );
 }
 
 /**
  * What tells one conflict prompt from the next on the same row. A replacement snapshot may
  * arrive without `row.version` moving, but it is built at a new `detectedAt` and names the
- * server version it lost to; a local edit moves the row version (`localVersion` of
- * `currentConflict`).
+ * server version it lost to; a local edit moves the row version past the snapshot's
+ * `localVersion`. A prompt whose identity no longer matches the row is refused, never
+ * refreshed: the next sync raises a fresh one (MYK9-2357).
  */
 export function conflictIdentity(
   conflict: Pick<ReplicationConflictSnapshot, 'detectedAt' | 'remoteServerVersion' | 'localVersion'>
@@ -120,9 +112,7 @@ export interface ConflictClaim {
 
 /** The claim a resolution makes from its first read of the row. */
 export function claimFor<T>(row: ReplicatedRow<T>): ConflictClaim | undefined {
-  return row.conflict
-    ? { version: row.version, conflictId: conflictIdentity(currentConflict(row)) }
-    : undefined;
+  return row.conflict ? { version: row.version, conflictId: rowConflictIdentity(row) } : undefined;
 }
 
 /**
@@ -135,9 +125,12 @@ export function holdsConflictClaim<T>(
 ): boolean {
   if (!row || row.syncStatus !== 'conflict' || !row.conflict) return false;
   if (!claim) return true;
-  return (
-    row.version === claim.version && conflictIdentity(currentConflict(row)) === claim.conflictId
-  );
+  return row.version === claim.version && rowConflictIdentity(row) === claim.conflictId;
+}
+
+/** The identity of the conflict the row holds now, at the row's current version. */
+function rowConflictIdentity<T>(row: ReplicatedRow<T>): string {
+  return conflictIdentity({ ...row.conflict!, localVersion: row.version });
 }
 
 /** The prompt a person was shown: the conflict and the row version it named. */
@@ -151,7 +144,5 @@ export function holdsPromptedConflict<T>(
   row: ReplicatedRow<T> | null | undefined,
   prompt: ConflictPromptIdentity
 ): boolean {
-  return (
-    holdsConflictClaim(row) && conflictIdentity(currentConflict(row!)) === conflictIdentity(prompt)
-  );
+  return holdsConflictClaim(row) && rowConflictIdentity(row!) === conflictIdentity(prompt);
 }

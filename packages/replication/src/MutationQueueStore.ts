@@ -231,6 +231,13 @@ export class MutationQueueStore {
       [REPLICATION_STORES.PENDING_MUTATIONS, REPLICATION_STORES.FAILED_MUTATIONS],
       'readwrite'
     );
+    // MYK9-2359: Discard may have removed the record while the owner check ran; requeue only
+    // what is still there, decided inside this transaction.
+    const stillFailed = await tx.objectStore(REPLICATION_STORES.FAILED_MUTATIONS).get(mutationId);
+    if (!stillFailed) {
+      await tx.done;
+      return undefined;
+    }
     await Promise.all([
       tx.objectStore(REPLICATION_STORES.PENDING_MUTATIONS).put(requeued),
       tx.objectStore(REPLICATION_STORES.FAILED_MUTATIONS).delete(mutationId),

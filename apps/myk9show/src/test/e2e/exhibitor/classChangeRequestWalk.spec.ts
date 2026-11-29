@@ -119,6 +119,35 @@ const classRow = (page: Page, dogName: string, className: string) =>
 
 const waitingLine = `Change requested: ${TO_CLASS_NAME}. Waiting for the secretary.`;
 
+/**
+ * MYK9-2597: beside a long waiting line, the class name stays on one line and at least 12rem
+ * wide (or the whole row, where the row is narrower), at desktop, tablet and phone widths. The
+ * waiting line once took the whole width and left the name 0px wide, one letter per line.
+ */
+async function expectReadableClassName(page: Page, dogName: string, className: string) {
+  const name = classRow(page, dogName, className).locator('.myk9-entries-class-name');
+  for (const width of [1280, 768, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const box = await name.evaluate(el => {
+      const style = getComputedStyle(el);
+      const lineHeight = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.5;
+      const row = el.closest('.myk9-entries-class-row')?.getBoundingClientRect().width ?? 0;
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+      const rect = el.getBoundingClientRect();
+      return {
+        width: rect.width,
+        lines: Math.round(rect.height / lineHeight),
+        floor: Math.min(12 * rem, row),
+        pageOverflows: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      };
+    });
+    expect(box.lines, `${width}px: "${className}" on one line`).toBe(1);
+    expect(box.width, `${width}px: "${className}" width`).toBeGreaterThanOrEqual(box.floor - 1);
+    expect(box.pageOverflows, `${width}px: no sideways scroll`).toBe(false);
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
+}
+
 /** Reload My Entries until the row shows what the server now holds. */
 const expectAfterReload = (page: Page, check: () => Promise<void>) =>
   expect(async () => {
@@ -227,6 +256,7 @@ test.describe('Class change requests, exhibitor and secretary', () => {
     await expect(classRow(exhibitor, dogName, FROM_CLASS_NAME)).toContainText(waitingLine, {
       timeout: 30_000,
     });
+    await expectReadableClassName(exhibitor, dogName, FROM_CLASS_NAME);
     // The server holds the request; the entry has not moved.
     expect(await entryRow(admin, entry.entryId)).toMatchObject({
       class_id: FROM_CLASS_ID,

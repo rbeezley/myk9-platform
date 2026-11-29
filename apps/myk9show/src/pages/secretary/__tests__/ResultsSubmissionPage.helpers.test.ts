@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildAKCSubmissionReadiness } from '../ResultsSubmissionPage/helpers';
+import { buildAKCSubmissionReadiness, priorRecord } from '../ResultsSubmissionPage/helpers';
+import type { ResultSubmissionRow } from '@/hooks/mutations/useResultSubmission';
 import type { UnmappableAKCClass } from '@myk9/secretary';
 
 function unmappable(overrides: Partial<UnmappableAKCClass> = {}): UnmappableAKCClass {
@@ -179,5 +180,43 @@ describe('buildAKCSubmissionReadiness', () => {
         }).canSend
       ).toBe(true);
     });
+  });
+});
+
+describe('priorRecord (MYK9-2432)', () => {
+  const row = (overrides: Partial<ResultSubmissionRow>): ResultSubmissionRow => ({
+    id: 'sub',
+    show_id: 'show-1',
+    trial_id: null,
+    organization: 'AKC',
+    sport_type: 'scent_work',
+    submitted_at: '2026-11-14T18:00:00Z',
+    submitted_by: null,
+    xml_payload: null,
+    status: 'sent',
+    withdrawn_at: null,
+    withdrawn_by: null,
+    withdrawn_reason: null,
+    ...overrides,
+  });
+
+  it('counts only a standing sent or submitted record as already filed', () => {
+    const history = [
+      row({ id: 'pending', status: 'pending' }),
+      row({ id: 'failed', status: 'failed' }),
+      row({
+        id: 'undone',
+        status: 'submitted',
+        withdrawn_at: '2026-11-14T19:00:00Z',
+        withdrawn_by: 'person-1',
+        withdrawn_reason: 'Wrong show',
+      }),
+    ];
+    expect(priorRecord(history, 'AKC')).toBeUndefined();
+    expect(priorRecord([...history, row({ id: 'marked', status: 'submitted' })], 'AKC')?.id).toBe(
+      'marked'
+    );
+    expect(priorRecord([row({ id: 'emailed' })], 'AKC')?.id).toBe('emailed');
+    expect(priorRecord([row({ id: 'emailed' })], 'UKC')).toBeUndefined();
   });
 });

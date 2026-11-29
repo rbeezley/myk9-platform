@@ -9,8 +9,11 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import type { ResultSubmissionRow } from '@/hooks/mutations/useResultSubmission';
+import { isWithdrawnSubmission } from '@/features/show-closeout/submissionTimes';
+import { useAuthContext } from '@/hooks/useAuthContext';
 import { formatEntryDateTime } from '@/lib/format/dates';
 import { statusLabel, statusVariant } from './helpers';
+import { UndoSubmissionButton } from './UndoSubmissionButton';
 
 interface SubmissionHistoryProps {
   history: ResultSubmissionRow[];
@@ -26,6 +29,8 @@ interface SubmissionHistoryProps {
    */
   isUnavailable?: boolean;
   onRetry?: (() => void) | undefined;
+  /** A record was undone, so a "Recorded as submitted" banner above no longer holds. */
+  onUndone?: (() => void) | undefined;
 }
 
 export function SubmissionHistory({
@@ -33,7 +38,9 @@ export function SubmissionHistory({
   isLoading,
   isUnavailable = false,
   onRetry,
+  onUndone,
 }: SubmissionHistoryProps) {
+  const { personId } = useAuthContext();
   return (
     <div className="space-y-3">
       <h2 className="text-base font-semibold">Submission History</h2>
@@ -79,6 +86,9 @@ export function SubmissionHistory({
                 <TableHead>Sport</TableHead>
                 <TableHead>Submitted At</TableHead>
                 <TableHead>Status</TableHead>
+                <TableHead>
+                  <span className="sr-only">Actions</span>
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -90,7 +100,21 @@ export function SubmissionHistory({
                     {formatEntryDateTime(row.submitted_at) || row.submitted_at}
                   </TableCell>
                   <TableCell>
-                    <Badge variant={statusVariant(row.status)}>{statusLabel(row.status)}</Badge>
+                    {isWithdrawnSubmission(row) ? (
+                      <WithdrawnNote
+                        row={row}
+                        byYou={!!personId && row.withdrawn_by === personId}
+                      />
+                    ) : (
+                      <Badge variant={statusVariant(row.status)}>{statusLabel(row.status)}</Badge>
+                    )}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    {/* Only a record made by hand can be undone; an emailed file reached the
+                        registry (MYK9-2432). */}
+                    {row.status === 'submitted' && !isWithdrawnSubmission(row) && (
+                      <UndoSubmissionButton row={row} onUndone={onUndone} />
+                    )}
                   </TableCell>
                 </TableRow>
               ))}
@@ -98,6 +122,19 @@ export function SubmissionHistory({
           </Table>
         </div>
       )}
+    </div>
+  );
+}
+
+/** An undone record stays on view with when, who (when it was this account) and why. */
+function WithdrawnNote({ row, byYou }: { row: ResultSubmissionRow; byYou: boolean }) {
+  const when = formatEntryDateTime(row.withdrawn_at) || row.withdrawn_at;
+  return (
+    <div className="space-y-1" data-testid="withdrawn-note">
+      <Badge variant="outline">Undone</Badge>
+      <p className="text-xs text-muted-foreground">
+        {byYou ? `Undone by you on ${when}.` : `Undone on ${when}.`} Reason: {row.withdrawn_reason}
+      </p>
     </div>
   );
 }

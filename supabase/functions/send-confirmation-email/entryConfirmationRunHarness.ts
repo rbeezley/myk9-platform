@@ -70,30 +70,43 @@ let seq = 0;
 export function resetEntrySeq() {
   seq = 0;
 }
+/**
+ * MYK9-2506: the email goes to the dog's owner. In these fixtures each registration's exhibitor
+ * owns its dogs ('reg-bea' -> 'owner-bea') unless the entry's dog names another owner_id.
+ */
+function withOwner(row: StoredEntry, dog: Partial<StoredEntry>['dog']): StoredEntry {
+  if (dog && 'owner_id' in dog) return row;
+  const owner = row.registration_id ? row.registration_id.replace(/^reg-/, 'owner-') : 'owner-ada';
+  return { ...row, dog: row.dog ? { ...row.dog, owner_id: owner } : row.dog };
+}
+
 export function entry(overrides: Partial<StoredEntry> = {}): StoredEntry {
   seq++;
-  return {
-    id: `entry-${seq}`,
-    show_id: 'show-1',
-    trial_id: 'trial-1',
-    class_id: `class-${seq}`,
-    registration_id: 'reg-ada',
-    handler_id: 'person-ada',
-    dog_id: 'dog-vesper',
-    armband: '101',
-    entry_fee: 30,
-    dog: { name: 'Vesper of Ridgeway', call_name: 'Vesper', breed: 'GSP', sex: 'F' },
-    class: { name: 'Novice Interior', level: 'Novice', element: 'Interior' },
-    entry_status: 'confirmed',
-    deleted_at: null,
-    updated_at: LONG_AGO,
-    confirmation_email_sent_at: null,
-    confirmation_email_status: 'pending',
-    confirmation_email_message_id: null,
-    receipt_email_status: 'pending',
-    confirmation_claimed_until: null,
-    ...overrides,
-  };
+  return withOwner(
+    {
+      id: `entry-${seq}`,
+      show_id: 'show-1',
+      trial_id: 'trial-1',
+      class_id: `class-${seq}`,
+      registration_id: 'reg-ada',
+      handler_id: 'person-ada',
+      dog_id: 'dog-vesper',
+      armband: '101',
+      entry_fee: 30,
+      dog: { name: 'Vesper of Ridgeway', call_name: 'Vesper', breed: 'GSP', sex: 'F' },
+      class: { name: 'Novice Interior', level: 'Novice', element: 'Interior' },
+      entry_status: 'confirmed',
+      deleted_at: null,
+      updated_at: LONG_AGO,
+      confirmation_email_sent_at: null,
+      confirmation_email_status: 'pending',
+      confirmation_email_message_id: null,
+      receipt_email_status: 'pending',
+      confirmation_claimed_until: null,
+      ...overrides,
+    },
+    overrides.dog
+  );
 }
 
 /** An in-memory database with the same filters the real queries apply. No email leaves it. */
@@ -140,10 +153,9 @@ function claimable(row: StoredEntry, statuses: string[], nowIso: string): boolea
 export function makeDeps(args: {
   shows: ConfirmationShow[];
   entries: StoredEntry[];
-  /** null: the registration was found with no person. */
-  people?: Record<string, ConfirmationRecipient | null>;
-  handlers?: Record<string, ConfirmationRecipient>;
-  registrationsRead?: boolean;
+  /** The dog owners on file, by person id (MYK9-2506: the email goes to the owner). */
+  people?: Record<string, ConfirmationRecipient>;
+  ownersRead?: boolean;
   switchedOff?: string[];
   /** The candidate read's row limit (CONFIRMATION_ROW_LIMIT in production). */
   rowLimit?: number;
@@ -154,8 +166,8 @@ export function makeDeps(args: {
   /** How many sent-stamp writes after the provider accepts fail (database error). */
   markSentFails?: number;
 }) {
-  const people: Record<string, ConfirmationRecipient | null> = args.people ?? {
-    'reg-ada': { email: 'ada@example.com', firstName: 'Ada', lastName: 'Lovelace' },
+  const people: Record<string, ConfirmationRecipient> = args.people ?? {
+    'owner-ada': { email: 'ada@example.com', firstName: 'Ada', lastName: 'Lovelace' },
   };
   const sends: Array<{ to: string; subject: string; html: string; idempotencyKey: string }> = [];
   // What the provider has accepted, by Idempotency-Key: a repeat of a key is not a second delivery.
@@ -215,17 +227,13 @@ export function makeDeps(args: {
           ? registrationIds.includes(row.registration_id)
           : !!row.handler_id && handlerIds.includes(row.handler_id)
       ),
-    loadRecipients: async ({ registrationIds, handlerIds }) => ({
-      byRegistration: new Map(
-        args.registrationsRead === false
+    loadRecipients: async ({ ownerIds }) => ({
+      byOwner: new Map(
+        args.ownersRead === false
           ? []
-          : registrationIds.flatMap(id => (id in people ? [[id, people[id]!] as const] : []))
+          : ownerIds.flatMap(id => (people[id] ? [[id, people[id]!] as const] : []))
       ),
-      byHandler: new Map(
-        handlerIds.flatMap(id => (args.handlers?.[id] ? [[id, args.handlers[id]!] as const] : []))
-      ),
-      registrationsRead: args.registrationsRead !== false,
-      handlersRead: true,
+      ownersRead: args.ownersRead !== false,
     }),
     loadJudges: async classIds =>
       new Map(classIds.flatMap(id => (id === 'class-1' ? [[id, 'Dana Whitlock'] as const] : []))),

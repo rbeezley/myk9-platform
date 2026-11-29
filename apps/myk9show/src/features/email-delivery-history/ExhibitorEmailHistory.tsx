@@ -1,11 +1,11 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase-client';
 import { DeliveryHistoryRow } from './DeliveryHistoryRow';
+import { type EmailDeliveryCursor, type EmailDeliverySupabaseClient } from './api';
 import {
-  fetchShowEmailDeliveryHistory,
-  type EmailDeliveryCursor,
-  type EmailDeliverySupabaseClient,
-} from './api';
+  fetchShowEmailDeliveryHistoryForRecipients,
+  normalizeRecipientEmails,
+} from './recipientsHistory';
 import { normalizeEmailDeliveryRow } from './readModel';
 
 export interface ExhibitorEmailResend {
@@ -17,7 +17,8 @@ export interface ExhibitorEmailResend {
 
 interface ExhibitorEmailHistoryProps {
   showId: string;
-  recipientEmail: string;
+  /** The form's dog owners' addresses (MYK9-2506); one history across all of them. */
+  recipientEmails: readonly string[];
   /** Present only where the entry form already allows a resend. */
   resend?: ExhibitorEmailResend | undefined;
 }
@@ -29,17 +30,18 @@ interface ExhibitorEmailHistoryProps {
  */
 export function ExhibitorEmailHistory({
   showId,
-  recipientEmail,
+  recipientEmails,
   resend,
 }: ExhibitorEmailHistoryProps) {
-  const email = recipientEmail.trim();
+  const emails = normalizeRecipientEmails(recipientEmails);
+  const email = emails.join(' or ');
   const query = useInfiniteQuery({
-    queryKey: ['show-email-delivery-history', showId, email.toLowerCase()],
+    queryKey: ['show-email-delivery-history', showId, emails.join(',')],
     queryFn: ({ pageParam }) =>
-      fetchShowEmailDeliveryHistory({
+      fetchShowEmailDeliveryHistoryForRecipients({
         supabase: supabase as unknown as EmailDeliverySupabaseClient,
         showId,
-        recipientEmail: email,
+        recipientEmails: emails,
         cursor: pageParam,
       }),
     initialPageParam: null as EmailDeliveryCursor | null,

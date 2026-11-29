@@ -62,40 +62,55 @@ function show(overrides: Partial<ConfirmationShow> = {}): ConfirmationShow {
 }
 
 let seq = 0;
+/**
+ * MYK9-2506: the email goes to the dog's owner. In these fixtures each registration's exhibitor
+ * owns its dogs ('reg-bea' -> 'owner-bea') unless the entry's dog names another owner_id.
+ */
+function withOwner(row: StoredEntry, dog: Partial<StoredEntry>['dog']): StoredEntry {
+  if (dog && 'owner_id' in dog) return row;
+  const owner = row.registration_id ? row.registration_id.replace(/^reg-/, 'owner-') : 'owner-ada';
+  return { ...row, dog: row.dog ? { ...row.dog, owner_id: owner } : row.dog };
+}
+
 function entry(overrides: Partial<StoredEntry> = {}): StoredEntry {
   seq++;
-  return {
-    id: `entry-${seq}`,
-    show_id: 'show-1',
-    trial_id: 'trial-1',
-    class_id: `class-${seq}`,
-    registration_id: 'reg-ada',
-    handler_id: 'person-ada',
-    dog_id: 'dog-vesper',
-    armband: '101',
-    entry_fee: 30,
-    dog: { name: 'Vesper of Ridgeway', call_name: 'Vesper', breed: 'GSP', sex: 'F' },
-    class: { name: 'Novice Interior', level: 'Novice', element: 'Interior' },
-    entry_status: 'confirmed',
-    deleted_at: null,
-    updated_at: '2026-12-01T00:00:00Z',
-    reminder_email_sent_at: null,
-    reminder_email_status: 'pending',
-    ...overrides,
-  };
+  return withOwner(
+    {
+      id: `entry-${seq}`,
+      show_id: 'show-1',
+      trial_id: 'trial-1',
+      class_id: `class-${seq}`,
+      registration_id: 'reg-ada',
+      handler_id: 'person-ada',
+      dog_id: 'dog-vesper',
+      armband: '101',
+      entry_fee: 30,
+      dog: { name: 'Vesper of Ridgeway', call_name: 'Vesper', breed: 'GSP', sex: 'F' },
+      class: { name: 'Novice Interior', level: 'Novice', element: 'Interior' },
+      entry_status: 'confirmed',
+      deleted_at: null,
+      updated_at: '2026-12-01T00:00:00Z',
+      reminder_email_sent_at: null,
+      reminder_email_status: 'pending',
+      ...overrides,
+    },
+    overrides.dog
+  );
 }
 
 function makeDeps(args: {
   now?: Date;
   shows: ConfirmationShow[];
   entries: StoredEntry[];
-  people?: Record<string, ConfirmationRecipient | null>;
+  /** The dog owners on file, by person id (MYK9-2506: the reminder goes to the owner). */
+  people?: Record<string, ConfirmationRecipient>;
+  ownersRead?: boolean;
   sendResult?: () => ConfirmationSendResult;
   maxEmailsPerRun?: number;
 }) {
-  const people = args.people ?? {
-    'reg-ada': { email: 'ada@example.com', firstName: 'Ada', lastName: 'Lovelace' },
-    'reg-bo': { email: 'bo@example.com', firstName: 'Bo', lastName: 'Peep' },
+  const people: Record<string, ConfirmationRecipient> = args.people ?? {
+    'owner-ada': { email: 'ada@example.com', firstName: 'Ada', lastName: 'Lovelace' },
+    'owner-bo': { email: 'bo@example.com', firstName: 'Bo', lastName: 'Peep' },
   };
   const sends: Array<{ to: string; subject: string; html: string; idempotencyKey: string }> = [];
   const logs: ReminderLogRow[] = [];
@@ -125,13 +140,13 @@ function makeDeps(args: {
         row.reminder_email_status = 'covered';
       }
     },
-    loadRecipients: async ({ registrationIds }) => ({
-      byRegistration: new Map(
-        registrationIds.flatMap(id => (id in people ? [[id, people[id]!] as const] : []))
+    loadRecipients: async ({ ownerIds }) => ({
+      byOwner: new Map(
+        args.ownersRead === false
+          ? []
+          : ownerIds.flatMap(id => (people[id] ? [[id, people[id]!] as const] : []))
       ),
-      byHandler: new Map(),
-      registrationsRead: true,
-      handlersRead: true,
+      ownersRead: args.ownersRead !== false,
     }),
     loadJudges: async classIds =>
       new Map(classIds.flatMap(id => (id === 'class-1' ? [[id, 'Dana Whitlock'] as const] : []))),
@@ -349,7 +364,7 @@ describe('runEntryReminders (MYK9-2113)', () => {
   it('drains 150 due exhibitors across two runs, none left behind', async () => {
     const people: Record<string, ConfirmationRecipient> = {};
     const entries = Array.from({ length: 150 }, (_, i) => {
-      people[`reg-${i}`] = { email: `e${i}@example.com`, firstName: 'E', lastName: `${i}` };
+      people[`owner-${i}`] = { email: `e${i}@example.com`, firstName: 'E', lastName: `${i}` };
       return entry({ registration_id: `reg-${i}`, handler_id: `p-${i}`, dog_id: `dog-${i}` });
     });
     const { deps, sends } = makeDeps({ shows: [show()], entries, people });
@@ -376,9 +391,9 @@ describe('runEntryReminders (MYK9-2113)', () => {
 
   it('sorts a no-address group last, logs it once, and retries it behind the others', async () => {
     const people: Record<string, ConfirmationRecipient> = {
-      'reg-ada': { email: null, firstName: 'Ada', lastName: 'Lovelace' },
-      'reg-bo': { email: 'bo@example.com', firstName: 'Bo', lastName: 'Peep' },
-      'reg-cy': { email: 'cy@example.com', firstName: 'Cy', lastName: 'Young' },
+      'owner-ada': { email: null, firstName: 'Ada', lastName: 'Lovelace' },
+      'owner-bo': { email: 'bo@example.com', firstName: 'Bo', lastName: 'Peep' },
+      'owner-cy': { email: 'cy@example.com', firstName: 'Cy', lastName: 'Young' },
     };
     const entries = [
       entry({ registration_id: 'reg-ada', dog_id: 'dog-ada' }),
@@ -394,6 +409,55 @@ describe('runEntryReminders (MYK9-2113)', () => {
     for (let run = 0; run < 4; run++) await runEntryReminders(deps);
     expect(sends.map(email => email.to)).toEqual(['bo@example.com', 'cy@example.com']);
     expect(logs.filter(row => row.error_message === 'missing_recipient')).toHaveLength(1);
+  });
+
+  // MYK9-2506 (owner decision): the reminder goes to the dog's owner, never the handler or the
+  // person who filled in the form, and each owner on one form hears only about their own dog.
+  it("reminds each dog's owner, not the handler, about only their own dog", async () => {
+    const entries = [
+      entry({
+        dog: { name: 'Juno', call_name: 'Juno', breed: 'Lab', sex: 'F', owner_id: 'owner-owen' },
+      }),
+      entry({
+        dog: { name: 'Pip', call_name: 'Pip', breed: 'Mutt', sex: 'M', owner_id: 'owner-olive' },
+      }),
+    ];
+    const { deps, sends } = makeDeps({
+      shows: [show()],
+      entries,
+      people: {
+        'person-ada': { email: 'handler@example.com', firstName: 'Hal', lastName: null },
+        'owner-owen': { email: 'owen@example.com', firstName: 'Owen', lastName: null },
+        'owner-olive': { email: 'olive@example.com', firstName: 'Olive', lastName: null },
+      },
+    });
+    await runEntryReminders(deps);
+    expect(sends.map(email => email.to).sort()).toEqual(['olive@example.com', 'owen@example.com']);
+    const toOwen = sends.find(email => email.to === 'owen@example.com')!;
+    expect(toOwen.html).toContain('Juno');
+    expect(toOwen.html).not.toContain('Pip');
+  });
+
+  it('never falls back to the handler when the owner has no address', async () => {
+    const { deps, sends, logs } = makeDeps({
+      shows: [show()],
+      entries: [entry({ dog: { ...entry().dog!, owner_id: 'owner-noaddress' } })],
+      people: {
+        'person-ada': { email: 'handler@example.com', firstName: 'Hal', lastName: null },
+        'owner-noaddress': { email: null, firstName: 'Nora', lastName: null },
+      },
+    });
+    await runEntryReminders(deps);
+    expect(sends).toHaveLength(0);
+    expect(logs[0]).toMatchObject({ error_message: 'missing_recipient', recipient_email: null });
+  });
+
+  it('leaves the reminder for the next run when the owner read fails', async () => {
+    const entries = [entry()];
+    const { deps, sends } = makeDeps({ shows: [show()], entries, ownersRead: false });
+    expect(await runEntryReminders(deps)).toMatchObject({ sent: 0, skipped: 1 });
+    expect(sends).toHaveLength(0);
+    expect(entries[0]!.reminder_email_status).toBe('pending');
   });
 
   it('logs a send that keeps failing once, not on every run', async () => {
@@ -446,7 +510,7 @@ describe('runEntryReminders (MYK9-2113)', () => {
     const { deps, sends, logs } = makeDeps({
       shows: [show()],
       entries,
-      people: { 'reg-ada': { email: null, firstName: 'Ada', lastName: 'Lovelace' } },
+      people: { 'owner-ada': { email: null, firstName: 'Ada', lastName: 'Lovelace' } },
     });
     await runEntryReminders(deps);
     await runEntryReminders(deps);

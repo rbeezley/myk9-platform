@@ -125,18 +125,29 @@ handle<SendRegistrationEmailPayload>(
       throw new HttpError(403, 'Not authorized');
     }
 
-    // Fetch entries: the submission's own entries, or the whole registration for a resend
+    // Fetch entries: the submission's own entries, or the whole registration for a resend.
+    // Live entries only: a dog removed from the form is not on its receipt (MYK9-2506).
     let entriesQuery = supabase
       .from('entries')
       .select(`id, entry_fee, payment_method, payment_status, ${REGISTRATION_ENTRIES_SELECT}`)
-      .eq('registration_id', registrationId);
+      .eq('registration_id', registrationId)
+      .is('deleted_at', null);
     if (submittedIds) entriesQuery = entriesQuery.in('id', submittedIds);
-    const { data: fetchedEntries } = await entriesQuery;
+    const { data: fetchedEntries, error: entriesError } = await entriesQuery;
+    if (entriesError) {
+      // Left pending, the sweep (which picks failed entries) would never retry this receipt.
+      await markFailed();
+      throw new HttpError(500, 'Failed to read the entries for this receipt');
+    }
     let entries = fetchedEntries ?? [];
+    // A form whose dogs were all removed has nothing to confirm: never send an empty receipt.
+    if (entries.length === 0) throw new HttpError(400, 'No live entries on this registration');
     if (submittedIds && entries.length !== submittedIds.length) {
       throw new HttpError(400, 'Entries do not belong to this registration');
     }
 
+    // MYK9-2506 (recorded judgement): the owner rule covers notifications about a dog; a
+    // payment receipt goes to the payer, the form's registrant, as one receipt for the form.
     const recipientEmail = registration.person?.email;
     if (!recipientEmail) {
       const { error: logError } = await supabase.from('email_log').insert({

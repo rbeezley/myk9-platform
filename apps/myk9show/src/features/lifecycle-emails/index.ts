@@ -1,6 +1,7 @@
 export * from './api';
 export * from './batchPreparation';
 export * from './EntryDecisionEmailStatus';
+export * from './exhibitorEmailRecipient';
 export * from './LifecycleEmailPreviewDialog';
 export * from './ScheduledLifecycleEmailsPanel';
 export * from './render';

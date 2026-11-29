@@ -4,15 +4,20 @@ import {
   ExhibitorEmailHistory,
   type ExhibitorEmailResend,
 } from '@/features/email-delivery-history';
+import type { ExhibitorEmailRecipient } from '@/features/lifecycle-emails';
 import { formatRelativeTime } from '@/utils/format';
 
 interface EnrollmentCommunicationSectionProps {
   lastDecisionEmailedAt: string | undefined;
   canSendDecisionEmail: boolean;
   onEmail: () => void;
-  /** The show and exhibitor address the delivery history is read for (MYK9-2403). */
+  /** The show the delivery history is read for (MYK9-2403). */
   showId: string | undefined;
-  exhibitorEmail: string;
+  /**
+   * The form's dog owners, one per email (MYK9-2506: `groupEntriesByEmailRecipient`). Each
+   * owner's history is read for their own address.
+   */
+  recipients: ExhibitorEmailRecipient[];
   resend?: ExhibitorEmailResend | undefined;
 }
 
@@ -21,12 +26,16 @@ export function EnrollmentCommunicationSection({
   canSendDecisionEmail,
   onEmail,
   showId,
-  exhibitorEmail,
+  recipients,
   resend,
 }: EnrollmentCommunicationSectionProps) {
   // MYK9-2483: with no address on file a send cannot arrive, so offer none and say why here,
   // the one place this section explains it.
-  const hasEmail = exhibitorEmail.trim().length > 0;
+  const emails = recipients.flatMap(recipient => (recipient.email ? [recipient.email] : []));
+  const hasEmail = emails.length > 0;
+  const noAddress = recipients.flatMap((recipient, index) =>
+    recipient.email ? [] : [{ name: recipient.name, index }]
+  );
   return (
     <section
       className="border-t border-border/60 px-4 py-3"
@@ -62,9 +71,18 @@ export function EnrollmentCommunicationSection({
           another way.
         </p>
       ) : (
-        showId && (
-          <ExhibitorEmailHistory showId={showId} recipientEmail={exhibitorEmail} resend={resend} />
-        )
+        <>
+          {/* MYK9-2506: one history for the whole form, across its dog owners' addresses. */}
+          {showId && (
+            <ExhibitorEmailHistory showId={showId} recipientEmails={emails} resend={resend} />
+          )}
+          {noAddress.map(({ name, index }) => (
+            <p key={`no-address-${index}`} className="mt-3 text-sm text-muted-foreground">
+              {name ?? 'One owner'} has no email address on file, so an email cannot reach them. Let
+              them know another way.
+            </p>
+          ))}
+        </>
       )}
     </section>
   );

@@ -62,9 +62,9 @@ export interface ContrastReading {
 export const CONTRAST_OF = async (selector: string): Promise<ContrastReading | null> => {
   // Settle before measuring: a fade-in caught mid-flight is a reading of the
   // animation, not of the design. Two kinds of fade run here: CSS/WAAPI ones,
-  // which `getAnimations()` lists, and framer-motion's JS-driven ones (the
-  // router's PageTransition fades every page in from opacity 0), which only
-  // show up as a changing computed opacity. So: await every finite WAAPI
+  // which `getAnimations()` lists (the router's PageTransition fades every
+  // page in from opacity 0 this way), and JS-driven ones (framer-motion on
+  // some lazy pages), which only show up as a changing computed opacity. So: await every finite WAAPI
   // animation, then poll until the effective opacity of every match has held
   // still for several frames. Infinite animations (spinners) are skipped;
   // anything still moving at the deadline is reported so the caller can refuse

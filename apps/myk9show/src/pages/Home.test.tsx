@@ -231,6 +231,21 @@ describe('Home', () => {
     expect(read.formLoaded).toHaveBeenCalled();
   });
 
+  it('keeps the rest of the page and offers a retry when the club form fails to load', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    read.formLoaded.mockImplementation(() => {
+      throw new Error('Failed to fetch dynamically imported module');
+    });
+    const { container } = render(<Home />);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('The Add your club form did not load.');
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(container.querySelector('#get-started')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
+    read.formLoaded.mockReset();
+    consoleError.mockRestore();
+  });
+
   // The banner lists a signed-in account's entries for today, so a guest's page never loads it.
   it('loads the show-today banner for a signed-in visitor only', async () => {
     const guest = render(<Home />);

@@ -183,12 +183,13 @@
   border-top: 1px solid var(--border);
 }
 
-/* Class name · when · state. `minmax(0, 1fr)` on the name and `auto` on the
-   other two, so a long class name gives way before the trial date or the
-   check-in control does. */
+/* Class name · when · state. The name gives way first, but never below 12rem:
+   a long state line (a waiting class change and its reason, MYK9-2597) once took
+   its whole width as an `auto` track and left the name 0px wide, one letter per
+   line. The state track can now shrink to 0 and wrap instead. */
 .myk9-entries-class-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(min(12rem, 100%), 1fr) auto minmax(0, max-content);
   align-items: center;
   gap: 12px;
   min-width: 0;

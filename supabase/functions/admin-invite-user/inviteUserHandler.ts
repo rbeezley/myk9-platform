@@ -41,7 +41,6 @@ import { applyActiveRoleValidity, rolesInclude } from '../_shared/roleValidity.t
 import { STEP_UP_REQUIRED_CODE, stepUpRefusal } from '../_shared/stepUpReauth.ts';
 import { sendAdminAuthEmail, type AdminSendDeps } from '../_shared/adminAuthEmail.ts';
 import {
-  adminSendBucket,
   findRecentAdminSend,
   recordAdminSend,
   type AdminSendType,
@@ -77,6 +76,8 @@ export interface InviteUserRequest {
    * fires minutes later, from a toast) can email someone who has since signed in.
    */
   onlyIfNeverSignedIn?: boolean;
+  /** The admin chose to send again: skips the already-sent guard and nothing else. */
+  force?: boolean;
 }
 
 /** What actually happened, so the UI can tell the operator the truth. */
@@ -319,18 +320,22 @@ export async function inviteUserHandler(
       ? 'admin_signin_link'
       : 'admin_confirmation_resend';
 
-  // Already sent? Read BEFORE generateLink: minting a second link invalidates the one in her
-  // inbox. Needs a person to key on; a brand-new invite has none yet and is covered by the
-  // Idempotency-Key alone.
-  if (body.personId) {
-    const sentAt = await findRecentAdminSend(supabase, body.personId, plannedType);
+  // Double-click guard: the same person, type and recipient within the window. Read BEFORE
+  // generateLink, since minting a link replaces the one already sent. `force` (the admin chose
+  // to send again) skips it. Needs a person to key on; a brand-new invite has none yet.
+  if (body.personId && !body.force) {
+    const sentAt = await findRecentAdminSend(supabase, body.personId, plannedType, email);
     if (sentAt) return { ok: true, outcome: 'already_sent', sentAt };
 
     // A person with no linked identity whose address is ALREADY in Auth is sent a sign-in link
-    // below (the "already registered" fallback), not an invitation. Read that history now, so a
-    // repeat does not generate a second link that replaces the first.
+    // below (the "already registered" fallback), not an invitation. Guard that type too.
     if (plannedType === 'admin_invitation') {
-      const signInSentAt = await findRecentAdminSend(supabase, body.personId, 'admin_signin_link');
+      const signInSentAt = await findRecentAdminSend(
+        supabase,
+        body.personId,
+        'admin_signin_link',
+        email
+      );
       if (signInSentAt) return { ok: true, outcome: 'already_sent', sentAt: signInSentAt };
     }
   }
@@ -431,13 +436,10 @@ export async function inviteUserHandler(
     to: email,
     subject,
     html,
-    // Deterministic per (address, outcome, window) so a double-submitted create sends
-    // once, while a later deliberate re-invite still gets through. Without it,
-    // sendResendEmailWithRetry generates a random key and every replay is a fresh
-    // send. The window bucket matters: Resend replays a key for 24 hours, so a bare
-    // (address, outcome) key would turn every resend after the 10 minutes into a
-    // silent no-op that the log then records as sent.
-    idempotencyKey: `admin-invite-${outcome}-${email}-${adminSendBucket()}`,
+    // One key per minted link, reused only by this email's own delivery retries. A key shared
+    // between sends would make Resend replay the first response for a replacement link and
+    // send nothing, while the log recorded a send. Double-clicks are the guard's job above.
+    idempotencyKey: `admin-invite-${crypto.randomUUID()}`,
     emailType: sentType,
     // The auth identity now exists but no email went out. 502 so the UI can
     // tell the operator the account was created and the invite was NOT sent,

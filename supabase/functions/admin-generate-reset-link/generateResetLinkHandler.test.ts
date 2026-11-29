@@ -40,7 +40,7 @@ interface MockOptions {
   targetPerson?: { auth_user_id: string | null } | null;
   identityUser?: { id: string; email?: string | null; email_confirmed_at?: string | null } | null;
   /** The newest email_log row for this person and type, if any. */
-  lastSend?: { created_at: string; email_type: string } | null;
+  lastSend?: { created_at: string; email_type: string; recipient_email?: string } | null;
   logReadError?: unknown;
 }
 
@@ -82,6 +82,19 @@ function makeSupabase(opts: MockOptions = {}) {
     }
     if (table === 'email_log') {
       const query = chain(opts.lastSend ?? null, opts.logReadError ?? null);
+      // The history read filters on the recipient, case-insensitively, as the real query does.
+      let recipient: string | null = null;
+      query.ilike = vi.fn((_column: string, value: string) => {
+        recipient = value.toLowerCase();
+        return query;
+      });
+      query.maybeSingle = vi.fn(async () => {
+        const row = opts.lastSend ?? null;
+        const matches =
+          row &&
+          (!recipient || (row.recipient_email ?? CONFIRMED.email).toLowerCase() === recipient);
+        return { data: matches ? row : null, error: opts.logReadError ?? null };
+      });
       query.insert = insert;
       return query;
     }
@@ -319,35 +332,56 @@ describe('generateResetLinkHandler: the already-sent window', () => {
     expect(insert).not.toHaveBeenCalled();
   });
 
-  // GoTrue keeps a sign-in link and a recovery link in the same token field, so the newer
-  // one replaces the older. The newest send of EITHER type decides (MYK9-2559 review).
-  it('sends a reset when a sign-in link was sent after the last reset (it replaced the reset link)', async () => {
+  // The server never judges whether the earlier link still works: the admin can send again.
+  it('force sends inside the window and logs it; without force the same request is already_sent', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-11-29T12:00:00Z'));
     const sentAt = new Date(Date.now() - 2 * 60 * 1000).toISOString();
     const { supabase, insert } = makeSupabase({
-      lastSend: { created_at: sentAt, email_type: 'admin_signin_link' },
+      lastSend: { created_at: sentAt, email_type: 'admin_password_reset' },
+    });
+    const { deps, sendEmail } = makeDeps();
+
+    await expect(invoke(supabase, deps)).resolves.toMatchObject({ outcome: 'already_sent' });
+    expect(sendEmail).not.toHaveBeenCalled();
+
+    await expect(invoke(supabase, deps, { personId: 'person-1', force: true })).resolves.toEqual({
+      ok: true,
+      outcome: 'sent',
+      deliveredTo: 'identity@example.test',
+    });
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+    expect(insert).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not suppress a send to a different recipient address', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-29T12:00:00Z'));
+    const { supabase } = makeSupabase({
+      lastSend: {
+        created_at: new Date(Date.now() - 60 * 1000).toISOString(),
+        email_type: 'admin_password_reset',
+        recipient_email: 'old.address@example.test',
+      },
     });
     const { deps, sendEmail } = makeDeps();
 
     await expect(invoke(supabase, deps)).resolves.toMatchObject({ ok: true, outcome: 'sent' });
     expect(sendEmail).toHaveBeenCalledTimes(1);
-    expect(insert).toHaveBeenCalledTimes(1);
   });
 
-  it('reads the sign-in and reset types together, newest first', async () => {
+  it('gives each forced send its own Idempotency-Key', async () => {
     const { supabase } = makeSupabase();
-    const { deps } = makeDeps();
+    const { deps, sendEmail } = makeDeps();
 
-    await invoke(supabase, deps);
+    await invoke(supabase, deps, { personId: 'person-1', force: true });
+    await invoke(supabase, deps, { personId: 'person-1', force: true });
 
-    const logQuery = supabase.from.mock.results
-      .map(result => result.value as Record<string, { mock: { calls: unknown[][] } }>)
-      .find(query => query.in.mock.calls.length > 0);
-    expect(logQuery?.in.mock.calls).toContainEqual([
-      'email_type',
-      ['admin_signin_link', 'admin_password_reset'],
-    ]);
+    const keys = sendEmail.mock.calls.map(
+      call => (call[0].headers as Record<string, string>)['Idempotency-Key']
+    );
+    expect(keys[0]).toBeTruthy();
+    expect(keys[1]).not.toBe(keys[0]);
   });
 
   it('sends again once the window has passed', async () => {

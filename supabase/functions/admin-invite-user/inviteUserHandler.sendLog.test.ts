@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { inviteUserHandler, type InviteUserDeps } from './inviteUserHandler.ts';
 import { ADMIN_SEND_WINDOW_MS } from '../_shared/adminSendWindow.ts';
-import type { ResendEmailRequestInit } from '../_shared/resendEmail.ts';
+import { sendResendEmailWithRetry, type ResendEmailRequestInit } from '../_shared/resendEmail.ts';
 
 function chain<T>(data: T, error: unknown = null) {
   const query: Record<string, unknown> = {};
@@ -14,7 +14,7 @@ function chain<T>(data: T, error: unknown = null) {
   query.eq = vi.fn(self);
   query.is = vi.fn(self);
   query.or = vi.fn(self);
-  query.in = vi.fn(self);
+  query.ilike = vi.fn(self);
   query.order = vi.fn(self);
   query.limit = vi.fn(self);
   query.single = vi.fn(async () => ({ data, error }));
@@ -32,7 +32,7 @@ interface MockOptions {
     email_confirmed_at?: string | null;
   } | null;
   /** A send already on record for this person. */
-  lastSend?: { created_at: string; email_type: string } | null;
+  lastSend?: { created_at: string; email_type: string; recipient_email?: string } | null;
   /** The address is already in Auth, so an `invite` link is refused (the unlinked-person fallback). */
   alreadyRegistered?: boolean;
 }
@@ -53,13 +53,20 @@ function makeSupabase(opts: MockOptions = {}) {
     error: null,
   }));
   // A real little log, so consecutive requests see each other's sends.
-  const logRows: Array<{ created_at: string; email_type: string; related_id: string | null }> =
-    opts.lastSend ? [{ ...opts.lastSend, related_id: 'person-1' }] : [];
+  const logRows: Array<{
+    created_at: string;
+    email_type: string;
+    related_id: string | null;
+    recipient_email: string;
+  }> = opts.lastSend
+    ? [{ recipient_email: 'pat@example.test', ...opts.lastSend, related_id: 'person-1' }]
+    : [];
   const insert = vi.fn(async (row: Record<string, unknown>) => {
     logRows.push({
       created_at: new Date().toISOString(),
       email_type: String(row.email_type),
       related_id: (row.related_id as string | null) ?? null,
+      recipient_email: String(row.recipient_email),
     });
     return { error: null };
   });
@@ -84,19 +91,22 @@ function makeSupabase(opts: MockOptions = {}) {
     if (table === 'user_roles') return chain([{ role: { name: 'site_admin' } }]);
     if (table === 'email_log') {
       const query = chain(null);
-      let types: string[] | null = null;
-      query.in = vi.fn((_column: string, wanted: string[]) => {
-        types = wanted;
+      let type: string | null = null;
+      let recipient: string | null = null;
+      query.eq = vi.fn((column: string, value: string) => {
+        if (column === 'email_type') type = value;
         return query;
       });
-      query.eq = vi.fn((column: string, value: string) => {
-        if (column === 'email_type') types = [value];
+      // Case-insensitive match on the recipient, as the real query does.
+      query.ilike = vi.fn((_column: string, value: string) => {
+        recipient = value.toLowerCase();
         return query;
       });
       query.maybeSingle = vi.fn(async () => {
         const newestFirst = [...logRows]
           .reverse()
-          .filter(row => !types || types.includes(row.email_type))
+          .filter(row => !type || row.email_type === type)
+          .filter(row => !recipient || row.recipient_email.toLowerCase() === recipient)
           .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
         return { data: newestFirst[0] ?? null, error: null };
       });
@@ -113,7 +123,7 @@ function makeSupabase(opts: MockOptions = {}) {
   };
 }
 
-function makeDeps() {
+function makeDeps(overrides: Partial<InviteUserDeps> = {}) {
   const sendEmail = vi.fn(async (_init: ResendEmailRequestInit) => ({
     ok: true,
     status: 200,
@@ -125,6 +135,7 @@ function makeDeps() {
     siteUrl: 'https://app.test',
     fromEmail: 'myK9Show <notifications@myk9show.com>',
     sendEmail,
+    ...overrides,
   } as unknown as InviteUserDeps;
   return { deps, sendEmail };
 }
@@ -214,24 +225,52 @@ describe('inviteUserHandler: send log and copy', () => {
     );
   });
 
-  it('keeps an Idempotency-Key and changes it once the window has passed', async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-11-29T12:00:00Z'));
+  it('gives every minted link its own Idempotency-Key, so a forced send is never replayed', async () => {
     const { supabase } = makeSupabase({
       targetPerson: { auth_user_id: 'auth-t' },
       identityUser: CONFIRMED,
     });
     const { deps, sendEmail } = makeDeps();
 
-    await invoke(supabase, deps, PERSON_BODY);
-    vi.setSystemTime(new Date(Date.now() + ADMIN_SEND_WINDOW_MS + 1000));
-    await invoke(supabase, deps, PERSON_BODY);
+    await invoke(supabase, deps, { ...PERSON_BODY, force: true });
+    await invoke(supabase, deps, { ...PERSON_BODY, force: true });
 
     const keys = sendEmail.mock.calls.map(
       call => (call[0].headers as Record<string, string>)['Idempotency-Key']
     );
-    expect(keys[0]).toMatch(/^admin-invite-reinvited-pat@example\.test-/);
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).toBeTruthy();
     expect(keys[1]).not.toBe(keys[0]);
+  });
+
+  it('reuses one send key across the delivery retries of that email', async () => {
+    const { supabase } = makeSupabase({
+      targetPerson: { auth_user_id: 'auth-t' },
+      identityUser: CONFIRMED,
+    });
+    const responses = [
+      { ok: false, status: 503, text: async () => 'busy', headers: new Headers() },
+      {
+        ok: true,
+        status: 200,
+        text: async () => '',
+        json: async () => ({ id: 'resend-msg-9' }),
+        headers: new Headers(),
+      },
+    ];
+    const fetchImpl = vi.fn(async (_url: unknown, _init: unknown) => responses.shift() as never);
+    const { deps } = makeDeps({
+      sendEmail: init =>
+        sendResendEmailWithRetry(init, { fetchImpl: fetchImpl as never, sleep: async () => {} }),
+    });
+
+    await invoke(supabase, deps, PERSON_BODY);
+
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    const keyOf = (call: unknown[]) =>
+      ((call[1] as RequestInit).headers as Record<string, string>)['Idempotency-Key'];
+    expect(keyOf(fetchImpl.mock.calls[0])).toBeTruthy();
+    expect(keyOf(fetchImpl.mock.calls[1])).toBe(keyOf(fetchImpl.mock.calls[0]));
   });
 });
 
@@ -274,15 +313,43 @@ describe('inviteUserHandler: the already-sent window', () => {
     expect(sendEmail).toHaveBeenCalledTimes(1);
   });
 
-  // GoTrue keeps a sign-in link and a recovery link in one token field: the newer replaces the older.
-  it('sends a sign-in link when a password reset went out after the last sign-in link', async () => {
+  // The server never judges whether the earlier link still works: the admin can send again.
+  it('force sends inside the window, and the same request without force is already_sent', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-11-29T12:00:00Z'));
     const sentAt = new Date(Date.now() - 60 * 1000).toISOString();
+    const { supabase, insert } = makeSupabase({
+      targetPerson: { auth_user_id: 'auth-t' },
+      identityUser: CONFIRMED,
+      lastSend: { created_at: sentAt, email_type: 'admin_signin_link' },
+    });
+    const { deps, sendEmail } = makeDeps();
+
+    await expect(invoke(supabase, deps, PERSON_BODY)).resolves.toMatchObject({
+      outcome: 'already_sent',
+    });
+    expect(sendEmail).not.toHaveBeenCalled();
+
+    await expect(invoke(supabase, deps, { ...PERSON_BODY, force: true })).resolves.toMatchObject({
+      outcome: 'reinvited',
+    });
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+    expect(insert).toHaveBeenCalledWith(
+      expect.objectContaining({ email_type: 'admin_signin_link' })
+    );
+  });
+
+  it('does not suppress a send to a different recipient address', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-29T12:00:00Z'));
     const { supabase } = makeSupabase({
       targetPerson: { auth_user_id: 'auth-t' },
       identityUser: CONFIRMED,
-      lastSend: { created_at: sentAt, email_type: 'admin_password_reset' },
+      lastSend: {
+        created_at: new Date(Date.now() - 60 * 1000).toISOString(),
+        email_type: 'admin_signin_link',
+        recipient_email: 'old.address@example.test',
+      },
     });
     const { deps, sendEmail } = makeDeps();
 
@@ -292,25 +359,23 @@ describe('inviteUserHandler: the already-sent window', () => {
     expect(sendEmail).toHaveBeenCalledTimes(1);
   });
 
-  it('suppresses a repeat sign-in link even when an older reset exists', async () => {
+  it('matches the recipient case-insensitively', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-11-29T12:00:00Z'));
-    const { supabase, generateLink } = makeSupabase({
+    const { supabase } = makeSupabase({
       targetPerson: { auth_user_id: 'auth-t' },
       identityUser: CONFIRMED,
       lastSend: {
-        created_at: new Date(Date.now() - 8 * 60 * 1000).toISOString(),
-        email_type: 'admin_password_reset',
+        created_at: new Date(Date.now() - 60 * 1000).toISOString(),
+        email_type: 'admin_signin_link',
+        recipient_email: 'PAT@Example.test',
       },
     });
     const { deps } = makeDeps();
 
-    await invoke(supabase, deps, PERSON_BODY);
-    vi.setSystemTime(new Date(Date.now() + 60 * 1000));
     await expect(invoke(supabase, deps, PERSON_BODY)).resolves.toMatchObject({
       outcome: 'already_sent',
     });
-    expect(generateLink).toHaveBeenCalledTimes(1);
   });
 
   it('checks the sign-in window for an unlinked person whose address is already in Auth', async () => {

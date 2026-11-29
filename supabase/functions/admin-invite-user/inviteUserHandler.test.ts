@@ -15,7 +15,7 @@ function chain<T>(data: T, error: unknown = null) {
   query.eq = vi.fn(self);
   query.is = vi.fn(self);
   query.or = vi.fn(self);
-  query.in = vi.fn(self);
+  query.ilike = vi.fn(self);
   query.order = vi.fn(self);
   query.limit = vi.fn(self);
   query.insert = vi.fn(async () => ({ error: null }));
@@ -269,9 +269,8 @@ describe('inviteUserHandler — invitation', () => {
     expect(payload.html).toContain('token_hash=hash-abc');
     expect(payload.html).toContain('type=invite');
     expect(payload.html).not.toContain('gotrue.test');
-    expect(init.headers['Idempotency-Key']).toMatch(
-      /^admin-invite-invited-new\.secretary@example\.test-\d+$/
-    );
+    // One random key per minted link (never shared between sends).
+    expect(init.headers['Idempotency-Key']).toMatch(/^admin-invite-[0-9a-f-]{36}$/);
   });
 
   it('names the assigned roles in the email so the invite explains itself', async () => {
@@ -340,9 +339,7 @@ describe('inviteUserHandler — idempotency', () => {
     await invoke(supabase, deps);
 
     const init = sendEmail.mock.calls[0][0] as { headers: Record<string, string> };
-    expect(init.headers['Idempotency-Key']).toMatch(
-      /^admin-invite-reinvited-new\.secretary@example\.test-\d+$/
-    );
+    expect(init.headers['Idempotency-Key']).toMatch(/^admin-invite-[0-9a-f-]{36}$/);
   });
 });
 

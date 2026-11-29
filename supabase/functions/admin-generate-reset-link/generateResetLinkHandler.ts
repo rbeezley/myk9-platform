@@ -17,7 +17,6 @@ import { applyActiveRoleValidity, rolesInclude } from '../_shared/roleValidity.t
 import { STEP_UP_REQUIRED_CODE, stepUpRefusal } from '../_shared/stepUpReauth.ts';
 import { sendAdminAuthEmail, type AdminSendDeps } from '../_shared/adminAuthEmail.ts';
 import {
-  adminSendBucket,
   findRecentAdminSend,
   recordAdminSend,
   type AlreadySentResult,
@@ -27,6 +26,8 @@ import { buildAdminResetHtml, RESET_EMAIL_SUBJECT } from './resetEmail.ts';
 
 export interface GenerateResetLinkRequest {
   personId?: string;
+  /** The admin chose to send again: skips the already-sent guard and nothing else. */
+  force?: boolean;
 }
 
 export type GenerateResetLinkDeps = AdminSendDeps;
@@ -117,8 +118,11 @@ export async function generateResetLinkHandler(
   const email = identity.email;
 
   // 4. Already sent? Checked before generateLink: a second link would invalidate the first.
-  const sentAt = await findRecentAdminSend(supabase, personId, 'admin_password_reset');
-  if (sentAt) return { ok: true, outcome: 'already_sent', sentAt };
+  // A double-click guard only; `force` (the admin chose to send again) skips it.
+  if (!body.force) {
+    const sentAt = await findRecentAdminSend(supabase, personId, 'admin_password_reset', email);
+    if (sentAt) return { ok: true, outcome: 'already_sent', sentAt };
+  }
 
   // 5. Generate the recovery link and email OUR callback URL built from hashed_token (the
   // same shape admin-invite-user and send-auth-email use), not GoTrue's action_link.
@@ -143,8 +147,9 @@ export async function generateResetLinkHandler(
     to: email,
     subject: RESET_EMAIL_SUBJECT,
     html,
-    // Per time bucket: dedupes a double-submit, but a resend after the window must send.
-    idempotencyKey: `admin-reset-${personId}-${adminSendBucket()}`,
+    // One key per minted link, reused only by this email's own delivery retries. A shared key
+    // would make Resend replay the first response for a replacement link and send nothing.
+    idempotencyKey: `admin-reset-${crypto.randomUUID()}`,
     emailType: 'admin_password_reset',
     failureMessage: 'Password reset email failed to send',
   });

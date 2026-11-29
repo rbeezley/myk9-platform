@@ -250,7 +250,7 @@ test.describe('Class change requests, exhibitor and secretary', () => {
     await expect
       .poll(() => liveEntries(admin, entry.dogId), { timeout: 30_000 })
       .toEqual([expect.objectContaining({ class_id: TO_CLASS_ID })]);
-    expect((await entryRow(admin, entry.entryId)).entry_status).toBe('moved');
+    expect(await entryRow(admin, entry.entryId)).toMatchObject({ entry_status: 'moved' });
     await expectAfterReload(exhibitor, async () => {
       await expect(classRow(exhibitor, dogName, TO_CLASS_NAME)).toBeVisible({ timeout: 5_000 });
       // Accepted: the card no longer says the change is waiting.

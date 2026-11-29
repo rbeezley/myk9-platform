@@ -11,6 +11,8 @@ import type { PayoutsAccountState } from './payoutBadge';
 import { NEUTRAL_STATUS_CHIP } from '@/components/ui/statusChip';
 import { useConnectReturn, useClearConnectParam } from './useConnectReturn';
 import { ClubFinancialReconciliationCard } from '@/features/financial/components/ClubFinancialReconciliationCard';
+import { ClubBankStatusCard } from './ClubBankStatusCard';
+import { useIsThisClubsAdmin } from './useCanOpenClubPayments';
 
 // stripe-connect-onboard appends `?connect=return|refresh` to this path, so it must carry no query of
 // its own. The club rides as a path segment; ClubAdminRedirect turns it into /clubs/:id?tab=payments,
@@ -34,6 +36,7 @@ interface ClubPaymentsCardProps {
 
 export function ClubPaymentsCard({ clubId }: ClubPaymentsCardProps) {
   const [searchParams, setSearchParams] = useSearchParams();
+  const isThisClubsAdmin = useIsThisClubsAdmin(clubId);
   const accountQuery = useClubStripeAccount(clubId);
   const account = accountQuery.data;
   // `isSuccess` is the only state that means "we have a real answer". Deriving
@@ -97,6 +100,23 @@ export function ClubPaymentsCard({ clubId }: ClubPaymentsCardProps) {
   const notConnected = !account;
   const onboardingIncomplete = !!account && !account.onboarding_complete;
   const inReview = !!account && account.onboarding_complete && !account.payouts_enabled;
+
+  // MYK9-2542: a site admin who is not this club's admin reads where the club stands, with no
+  // set-up button (stripe-connect-onboard refuses them too). The money card is unchanged.
+  if (!isThisClubsAdmin) {
+    return (
+      <div className="space-y-6">
+        <ClubBankStatusCard
+          account={account}
+          isLoading={accountQuery.isLoading}
+          isError={accountQuery.isError}
+          isSuccess={accountQuery.isSuccess}
+          onRetry={() => void accountQuery.refetch()}
+        />
+        <ClubFinancialReconciliationCard clubId={clubId} accountState={accountState} />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">

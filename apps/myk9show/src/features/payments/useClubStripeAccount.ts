@@ -239,7 +239,7 @@ const CONNECT_ERROR_PATTERNS: Array<{ test: RegExp; message: string }> = [
     // 403: caller genuinely isn't a club admin for this club. This is the only
     // string the edge function emits for a real permission denial — getting
     // access is the actual fix.
-    test: /not authorized for this club/i,
+    test: /not authorized for this club|only this club.s admins can set up/i,
     message:
       "Your account isn't set up to manage this club's payments. Ask myK9Show support to give you access, then try again.",
   },

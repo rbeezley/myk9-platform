@@ -1,6 +1,6 @@
 # Plan: stop RLS calling a permission function once per row (MYK9-2577)
 
-> **Status:** Active
+> **Status:** Complete (shipped in #4557, pushed live 2026-11-28; armbands and waitlist follow-up is MYK9-2590)
 
 Design-first plan for MYK9-2577. No code until the owner picks an option below.
 

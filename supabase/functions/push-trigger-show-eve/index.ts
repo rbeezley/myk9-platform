@@ -3,6 +3,7 @@ import webpush from 'npm:web-push@3.6.7';
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.49.1';
 
 import { handle } from '../_shared/http/handler.ts';
+import { sendGuardedNotification } from '../_shared/pushSend.ts';
 import { requirePushWebhookSecret } from '../_shared/pushWebhookAuth.ts';
 import { applyActiveRoleValidity } from '../_shared/roleValidity.ts';
 import {
@@ -246,7 +247,8 @@ async function sendNudge(
   for (const sub of subscriptions.slice(0, MAX_SUBSCRIPTIONS_PER_RECIPIENT)) {
     try {
       await withTimeout(
-        webpush.sendNotification(
+        sendGuardedNotification(
+          webpush,
           {
             endpoint: (sub as { endpoint: string }).endpoint,
             keys: {

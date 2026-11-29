@@ -29,7 +29,7 @@ import {
   type PageDetail,
   type PageState,
 } from './pageOutcomes.ts';
-import { isAllowedPushEndpoint } from './pushEndpointAllowlist.ts';
+import { isAllowedPushEndpoint } from '../_shared/pushEndpointAllowlist.ts';
 import {
   SEND_BUDGET_MS,
   sendAll,

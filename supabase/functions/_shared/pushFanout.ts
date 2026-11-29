@@ -18,6 +18,7 @@
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.49.1';
 
 import { assertAudienceQuerySucceeded } from './fanoutErrors.ts';
+import { endpointHostForLog, isPushEndpointRefused, sendGuardedNotification } from './pushSend.ts';
 
 /** Chunk size for PostgREST `.in()` queries, to stay under URL length limits. */
 export const PUSH_SUBSCRIPTION_CHUNK_SIZE = 100;
@@ -156,7 +157,8 @@ export async function sendWebPushBatch(
           result.skipped++;
           continue;
         }
-        await webpush.sendNotification(
+        await sendGuardedNotification(
+          webpush,
           { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
           body,
           { timeout: PUSH_SEND_TIMEOUT_MS }
@@ -168,7 +170,14 @@ export async function sendWebPushBatch(
         if (statusCode === 410 || statusCode === 404) {
           expiredEndpoints.push(sub.endpoint);
         }
-        console.error(`${label}: push failed for ${sub.endpoint}:`, (err as Error).message);
+        if (isPushEndpointRefused(err)) {
+          console.error(`${label}: push refused: ${err.message}`);
+        } else {
+          console.error(
+            `${label}: push failed for ${endpointHostForLog(sub.endpoint)}:`,
+            (err as Error).message
+          );
+        }
       }
     }
   };

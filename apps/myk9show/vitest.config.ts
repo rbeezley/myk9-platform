@@ -106,6 +106,10 @@ export default defineConfig({
       '../../supabase/functions/_shared/fanoutCoverage.test.ts',
       '../../supabase/functions/_shared/fanoutErrors.test.ts',
       '../../supabase/functions/_shared/pushFanout.test.ts',
+      // MYK9-2602: the push-endpoint allowlist, its one send choke point, and the sender wiring.
+      '../../supabase/functions/_shared/pushEndpointAllowlist.test.ts',
+      '../../supabase/functions/_shared/pushSend.test.ts',
+      '../../supabase/functions/_shared/pushSenders.source.test.ts',
       '../../supabase/functions/revoke-self-auth-identity/*.test.ts',
       '../../supabase/functions/send-auth-email/actionUrl.test.ts',
       '../../supabase/functions/send-auth-email/template.test.ts',

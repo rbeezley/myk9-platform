@@ -2,6 +2,7 @@ import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import webpush from 'npm:web-push@3.6.7';
 
 import { handle } from '../_shared/http/handler.ts';
+import { endpointHostForLog, sendGuardedNotification } from '../_shared/pushSend.ts';
 import { MYK9SHOW_ORIGINS } from '../_shared/http/cors.ts';
 import { HttpError } from '../_shared/http/responses.ts';
 import { timingSafeEqual } from '../_shared/timingSafeEqual.ts';
@@ -77,7 +78,8 @@ handle<SendPushPayload>(
 
     for (const sub of subscriptions) {
       try {
-        await webpush.sendNotification(
+        await sendGuardedNotification(
+          webpush,
           {
             endpoint: sub.endpoint,
             keys: { p256dh: sub.p256dh, auth: sub.auth },
@@ -90,7 +92,7 @@ handle<SendPushPayload>(
         if (statusCode === 410 || statusCode === 404) {
           expiredEndpoints.push(sub.endpoint);
         }
-        errors.push(`${sub.endpoint}: ${(err as Error).message}`);
+        errors.push(`${endpointHostForLog(sub.endpoint)}: ${(err as Error).message}`);
       }
     }
 

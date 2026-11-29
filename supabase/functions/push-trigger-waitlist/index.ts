@@ -3,6 +3,7 @@ import webpush from 'npm:web-push@3.6.7';
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.49.1';
 
 import { handle } from '../_shared/http/handler.ts';
+import { isPushEndpointRefused, sendGuardedNotification } from '../_shared/pushSend.ts';
 import { HttpError } from '../_shared/http/responses.ts';
 import { requirePushWebhookSecret } from '../_shared/pushWebhookAuth.ts';
 import { sendResendEmailWithRetry } from '../_shared/resendEmail.ts';
@@ -391,7 +392,8 @@ async function deliverPush(input: {
 
     try {
       await requireCurrentClaim(input.supabase, input.eventId, input.claimToken);
-      await webpush.sendNotification(
+      await sendGuardedNotification(
+        webpush,
         {
           endpoint: subscription.endpoint,
           keys: { p256dh: subscription.p256dh, auth: subscription.auth },
@@ -401,6 +403,14 @@ async function deliverPush(input: {
       await recordPushDelivery(input.supabase, input.eventId, input.claimToken, endpointHash);
       deliveredHashes.add(endpointHash);
     } catch (error) {
+      if (isPushEndpointRefused(error)) {
+        // Not a push service we send to: no request was made and the row stays. Record it as
+        // handled so the event does not retry forever on an endpoint that will never be sent to.
+        console.error(`push-trigger-waitlist: ${error.message}`);
+        await recordPushDelivery(input.supabase, input.eventId, input.claimToken, endpointHash);
+        deliveredHashes.add(endpointHash);
+        continue;
+      }
       const statusCode = (error as { statusCode?: number }).statusCode ?? 500;
       if (statusCode === 404 || statusCode === 410) {
         await input.supabase

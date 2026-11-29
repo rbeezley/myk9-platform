@@ -63,6 +63,7 @@ export default function ShowCloseStep() {
         entries={inputs.entries}
         deskWindow={inputs.deskWindow}
         flaggedPulls={flaggedPulls}
+        paymentDue={inputs.paymentDue}
       />
       <CloseOutShowAction
         show={{ id: show.id, status: show.status }}

@@ -30,7 +30,13 @@ function entry(
     entry_status: overrides.entry_status ?? 'accepted',
     payment_status: paymentStatus,
     registration_id: form,
-    registration: { id: form, payment_status: paymentStatus },
+    // The form's payment record (`enrollments`), as `loadSecretaryEnrollmentsMap` joins it.
+    registration: {
+      id: form,
+      payment_status: paymentStatus,
+      total_amount: 3000,
+      paid_amount: paymentStatus === 'paid' ? 3000 : 0,
+    },
     submitted_at: '2026-11-01T12:00:00Z',
   });
 }
@@ -59,6 +65,16 @@ describe('MYK9-2552: entry forms that still owe money', () => {
     ];
     expect(countPaymentDueForms(entries)).toBe(3);
     expect(countPaymentDueForms([])).toBe(0);
+  });
+
+  // Codex review of 75d289b1a: offline, the enrollments read comes back empty while the entries
+  // read succeeds, so a form's payment record is missing. That is unknown, never "nothing owed".
+  it('is unknown when a form has no payment record in the read', () => {
+    const missingRecord = fromAny<SecretaryEntry, unknown>({
+      ...entry('paid-but-unread', 'form-unread', { payment_status: 'paid' }),
+      registration: null,
+    });
+    expect(countPaymentDueForms([entry('e1', 'form-1'), missingRecord])).toBe('unknown');
   });
 
   it('links to the Entries list filtered to exactly the Payment due forms of the whole show', () => {
@@ -149,6 +165,15 @@ describe('useCloseoutPaymentDue', () => {
   it('is loading before the first read', () => {
     const { result } = renderHook(() => useCloseoutPaymentDue(query({ isLoading: true })));
     expect(result.current).toEqual({ status: 'loading' });
+  });
+
+  it('is failed when the entries read succeeded but a payment record did not load', () => {
+    const missingRecord = fromAny<SecretaryEntry, unknown>({
+      ...entry('e1', 'form-1'),
+      registration: null,
+    });
+    const { result } = renderHook(() => useCloseoutPaymentDue(query({ data: [missingRecord] })));
+    expect(result.current).toEqual({ status: 'failed' });
   });
 
   it('is failed, never a count from stale rows, when the latest read did not succeed', () => {

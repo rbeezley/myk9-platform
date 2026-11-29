@@ -4,6 +4,8 @@ import { render, screen } from '@/test/utils/testUtils';
 import { NO_FLAGS } from '@/features/show-closeout/flaggedPullsTestUtils';
 import { CloseOutShowAction } from '../CloseOutShowAction';
 import { buildCloseoutReadiness } from '../showCloseOutShow';
+import { summarizeCloseoutStatus } from '../showCloseoutStatus';
+import { emptyEntryRemovalCounts } from '@/features/payments/pullReconciliation';
 
 const saveOpenLinesMock = vi.hoisted(() => vi.fn());
 
@@ -100,6 +102,32 @@ describe('MYK9-2552: closing a show while money is still due', () => {
       expect(saveOpenLinesMock).toHaveBeenCalledWith('show-1', [
         { key: 'payment-due', count: null },
       ])
+    );
+  });
+
+  // Codex review of 75d289b1a: the close step's status chip never says "Ready to close" beside a
+  // warning that money is owed, or that payments could not be checked.
+  it('keeps the close step chip from reading "Ready to close" while money is owed', () => {
+    const base = {
+      reconNeedsReview: false,
+      removals: emptyEntryRemovalCounts(),
+      refundReviewCount: 0,
+      hasEntries: true,
+      incidents: { state: 'ready', reportableCount: 0 } as const,
+    };
+    expect(summarizeCloseoutStatus({ ...base, paymentDueFormCount: 3 })).toEqual({
+      label: '3 forms owe money',
+      color: 'amber',
+    });
+    expect(summarizeCloseoutStatus({ ...base, paymentDueFormCount: 1 }).label).toBe(
+      '1 form owes money'
+    );
+    expect(summarizeCloseoutStatus({ ...base, paymentDueFormCount: null })).toEqual({
+      label: 'payments not checked',
+      color: 'amber',
+    });
+    expect(summarizeCloseoutStatus({ ...base, paymentDueFormCount: 0 }).label).toBe(
+      'Ready to close'
     );
   });
 });

@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import type { SecretaryEntry } from '@/services/database/entries';
 import { mapSecretaryEntryToEntryManagementEntry } from '@/hooks/useEntryManagementData';
 import { withEntryManagementMoneyRoots } from '@/features/financial/entryManagementMoneyRoots';
+import { formMoneyUnknown } from '@/components/entries/management/enrollmentPayment';
 import {
   getShowRegistrationQueueCounts,
   groupEntriesByShowRegistration,
@@ -12,12 +13,18 @@ import type { PaymentDueRead } from './paymentDue';
 /**
  * Entry forms the Entries list puts in its "Payment due" queue (MYK9-2552): the same mapping,
  * money roots and grouping the list builds from the same `getEntriesForShow` rows.
+ *
+ * `'unknown'` when any form's payment record is not in the read (`formMoneyUnknown`, MYK9-1968):
+ * the enrollments read comes back empty offline or on an error without failing the entries read,
+ * so a count from those rows could say "nothing owed" for money it never saw.
  */
-export function countPaymentDueForms(entries: readonly SecretaryEntry[]): number {
+export function countPaymentDueForms(entries: readonly SecretaryEntry[]): number | 'unknown' {
   const mapped = withEntryManagementMoneyRoots(
     entries.map(entry => mapSecretaryEntryToEntryManagementEntry(entry))
   );
-  return getShowRegistrationQueueCounts(groupEntriesByShowRegistration(mapped))['payment-due'];
+  const groups = groupEntriesByShowRegistration(mapped);
+  if (groups.some(formMoneyUnknown)) return 'unknown';
+  return getShowRegistrationQueueCounts(groups)['payment-due'];
 }
 
 /**
@@ -31,6 +38,7 @@ export function useCloseoutPaymentDue(query: FlaggedPullsEntriesQuery): PaymentD
   return useMemo<PaymentDueRead>(() => {
     if (isError || failureCount > 0) return { status: 'failed' };
     if (formCount === null) return { status: isLoading ? 'loading' : 'failed' };
+    if (formCount === 'unknown') return { status: 'failed' };
     return { status: 'read', formCount };
   }, [failureCount, formCount, isError, isLoading]);
 }

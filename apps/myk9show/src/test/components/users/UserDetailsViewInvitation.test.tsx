@@ -23,6 +23,11 @@ import { registeredPageActions, resetPageActions, runPageAction } from '@/test/u
 const hasPermission = vi.fn().mockReturnValue(true);
 const sendInvitation = vi.fn();
 
+// The Account block's sign-in status read is covered in UserDetailsViewSignInStatus.test.tsx.
+vi.mock('@/hooks/queries/usePersonSignInStatus', () => ({
+  usePersonSignInStatus: () => ({ status: 'loading' }),
+}));
+
 vi.mock('@/hooks/useRBAC', () => ({ useRBAC: () => ({ hasPermission }) }));
 
 vi.mock('@/hooks/useAuthContext', () => ({
@@ -137,12 +142,16 @@ describe('UserDetailsView — invitation action', () => {
     // Asserted against UserDetailsView's own `properties`, not AccountSummaryCard:
     // nothing renders that card, so a test there would pass while the page kept
     // showing a literal "Active" — the very trap MYK9-134 is about.
+    // A viewer without admin:manage keeps the one row (a site admin's rows are in
+    // UserDetailsViewSignInStatus.test.tsx).
+    hasPermission.mockReturnValue(false);
     renderView(makeUser());
 
     expect(screen.getByText('No account')).toBeInTheDocument();
   });
 
   it('shows "Can sign in" on the rendered page once an identity exists', () => {
+    hasPermission.mockReturnValue(false);
     renderView(makeUser({ user_id: 'auth-uuid' }));
 
     expect(screen.getByText('Can sign in')).toBeInTheDocument();

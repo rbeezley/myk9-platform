@@ -165,6 +165,7 @@ export const queryKeys = {
     statistics: () => ['users', 'statistics'] as const,
     dogs: (userId: string) => ['users', userId, 'dogs'] as const,
     canEdit: (userId: string) => ['users', userId, 'can-edit'] as const,
+    signInStatus: (personId: string) => ['users', personId, 'sign-in-status'] as const,
   },
 
   // Legacy aliases — still in use by useUsersDatabase / useDogsDatabase.

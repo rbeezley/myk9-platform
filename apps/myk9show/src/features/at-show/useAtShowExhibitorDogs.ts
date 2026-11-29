@@ -29,13 +29,17 @@ const MAX_PAGES = 50;
  * Changes arrive sooner through the show's change broadcast below.
  */
 const REFRESH_MS = 5 * 60_000;
-/** After a change broadcast, wait this long (one read per window) so a scoring burst is one read. */
-const SIGNAL_REFRESH_MS = 5_000;
+/**
+ * After a change broadcast, re-read at most once per window. The broadcast carries only the table,
+ * so every check-in on show day signals too: a short window would page the whole show more often
+ * than the old 30-second poll. One minute keeps check-ins and run order fresh at half that rate.
+ */
+const SIGNAL_REFRESH_MS = 60_000;
 
 export function useAtShowExhibitorDogs(showId: string | undefined): UseAtShowStaffDogsResult {
   const queryClient = useQueryClient();
-  // The secretary changing the show's entries or classes (add, move, check-in) broadcasts on the
-  // shared per-show channel; re-read this list once, throttled. Paperwork prints do not touch it.
+  // A change to the show's entries or classes (a dog added, moved, checked in) broadcasts on the
+  // shared per-show channel; re-read this list once per window. Paperwork prints do not touch it.
   useEffect(() => {
     if (!showId) return undefined;
     let timer: ReturnType<typeof setTimeout> | null = null;

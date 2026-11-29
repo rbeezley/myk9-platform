@@ -106,7 +106,7 @@ describe('useAtShowExhibitorDogs', () => {
     expect(options?.refetchOnReconnect).toBe(true);
   });
 
-  it('re-reads the show once after the secretary changes the show, not per signal', async () => {
+  it('re-reads the show at most once a minute while the show changes, not per signal', async () => {
     rpc.mockResolvedValue({ data: [], error: null });
     const { result } = renderHook(() => useAtShowExhibitorDogs('s1'), { wrapper });
     await waitFor(() => expect(result.current.isLoading).toBe(false));
@@ -122,7 +122,11 @@ describe('useAtShowExhibitorDogs', () => {
     });
     expect(rpc).toHaveBeenCalledTimes(1);
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(5_000);
+      await vi.advanceTimersByTimeAsync(59_000);
+    });
+    expect(rpc).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_000);
     });
     expect(rpc).toHaveBeenCalledTimes(2);
   });
@@ -137,7 +141,7 @@ describe('useAtShowExhibitorDogs', () => {
     const onSignal = subscribeToShowChanges.mock.calls[0][1] as (signal: { table: string }) => void;
     act(() => onSignal({ table: 'paperwork_prints' }));
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(10_000);
+      await vi.advanceTimersByTimeAsync(70_000);
     });
     expect(rpc).toHaveBeenCalledTimes(1);
     unmount();

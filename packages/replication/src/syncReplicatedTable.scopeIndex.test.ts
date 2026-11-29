@@ -125,6 +125,9 @@ function makeAdapter(
 }
 
 function wire(table: ReplicatedTable<LocalRow>) {
+  // A write's debounced listener notification reads the whole table for its subscribers
+  // (a UI read, not the sync's); keep it out of the sync's read counts.
+  vi.spyOn(table, 'notifyListeners').mockResolvedValue(undefined);
   table.setMutationManager({
     resolveCurrentUserId: async () => who.current,
     getPendingMutationsForRow: async () => [],

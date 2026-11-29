@@ -15,6 +15,8 @@ import { ClubsOfflineState } from '@/components/clubs/ClubsOfflineState';
 import { BrowseClubsSkeleton } from '@/components/common/SkeletonLoaders';
 import { logger } from '@/services/LoggingService';
 import type { Club } from '@/types/club-types';
+import { useClubReadiness } from '@/hooks/useClubReadiness';
+import { UserRole } from '@/types/auth-types';
 import { useViewPreference } from '@/hooks/useViewPreference';
 import { defaultListView } from '@/utils/defaultListView';
 import { useAuthContext } from '@/hooks/useAuthContext';
@@ -101,6 +103,8 @@ const BrowseClubsPage: React.FC<BrowseClubsPageProps> = ({ detail = null }) => {
   } = useBrowseClubsData();
 
   const filterQuery = clubsFilterQuery(filters.search);
+  // Site admin only: what each club still needs. Empty for everyone else and when offline.
+  const clubNeeds = useClubReadiness(hasRole(UserRole.SITE_ADMIN));
 
   // An empty directory has nothing to put beside a list, unless a club is already open.
   const splitOpen = detail !== null && (clubs.length > 0 || Boolean(selectedId));
@@ -189,6 +193,7 @@ const BrowseClubsPage: React.FC<BrowseClubsPageProps> = ({ detail = null }) => {
           selectedId={selectedId}
           clubShowCounts={clubShowCounts}
           filterQuery={filterQuery}
+          clubNeeds={clubNeeds}
         />
       );
     }
@@ -215,10 +220,22 @@ const BrowseClubsPage: React.FC<BrowseClubsPageProps> = ({ detail = null }) => {
 
     switch (viewMode) {
       case 'table':
-        return <ClubsListView clubs={filteredClubs} clubShowCounts={clubShowCounts} />;
+        return (
+          <ClubsListView
+            clubs={filteredClubs}
+            clubShowCounts={clubShowCounts}
+            clubNeeds={clubNeeds}
+          />
+        );
       case 'cards':
       default:
-        return <ClubsGridView clubs={filteredClubs} clubShowCounts={clubShowCounts} />;
+        return (
+          <ClubsGridView
+            clubs={filteredClubs}
+            clubShowCounts={clubShowCounts}
+            clubNeeds={clubNeeds}
+          />
+        );
     }
   };
 

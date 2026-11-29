@@ -4,8 +4,8 @@
 // Callers:
 //   - trg_notify_operator_page (AFTER INSERT of an open urgent row), by net.http_post with
 //     the push webhook secret, body { alert_id, mode: 'page' };
-//   - cron-health-check, same secret, to retry a pending/failed row or send the one
-//     reminder, body { alert_id, mode: 'page' | 'reminder' };
+//   - cron-health-check, same secret, for each row operator_pages_due() lists (a retry or
+//     the one reminder), body { alert_id, mode: 'page' | 'reminder' };
 //   - the /admin/health "Send a test alert to my phone" button, with the caller's session,
 //     body { mode: 'test' }.
 // Deployed with --no-verify-jwt: the handler authenticates each caller itself.
@@ -16,7 +16,6 @@ import webpush from 'npm:web-push@3.6.7';
 
 import { MYK9SHOW_ORIGINS } from '../_shared/http/cors.ts';
 import { handle } from '../_shared/http/handler.ts';
-import { PUSH_SEND_TIMEOUT_MS } from '../_shared/pushFanout.ts';
 import { handlePageOperator } from './pageOperator.ts';
 import { createDatabaseDeps, hashEndpoint } from './supabaseDeps.ts';
 
@@ -32,11 +31,11 @@ handle<unknown>({ auth: 'none', origins: MYK9SHOW_ORIGINS }, async ({ req, body,
     {
       ...createDatabaseDeps(supabase),
       webhookSecret: Deno.env.get('PUSH_WEBHOOK_SECRET'),
-      send: async (sub, payload) => {
+      send: async (sub, payload, { ttlSeconds, timeoutMs }) => {
         await webpush.sendNotification(
           { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
           payload,
-          { timeout: PUSH_SEND_TIMEOUT_MS }
+          { timeout: timeoutMs, TTL: ttlSeconds }
         );
       },
       hashEndpoint,

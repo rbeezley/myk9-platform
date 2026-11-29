@@ -1,23 +1,19 @@
 // The database half of PageOperatorDeps, over page-operator's service-role client
-// (MYK9-2402). Deno-free, so the tests drive it with the real supabase-js client and a
-// stubbed fetch: the recipient lookup is exercised through the worker's own client, not
-// only from SQL ("Details settled in review").
+// (MYK9-2402). The lease (claim_operator_page / finish_operator_page) and the recipients
+// are RPCs; the due rule is in SQL, not here. Deno-free, so the tests drive it with the
+// real supabase-js client and a stubbed fetch: the RPC calls are exercised through the
+// worker's own client, not only from SQL ("Details settled in review").
 
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.49.1';
 
 import { loadPushSubscriptions } from '../_shared/pushFanout.ts';
-import type { AlertPatch, PageOperatorDeps, UrgentAlert } from './pageOperator.ts';
-
-export const URGENT_ALERT_COLUMNS =
-  'id, urgent, page_kind, page_show_id, page_state, page_attempts, page_detail, paged_at, reminded_at, resolved_at';
+import type { ClaimedAlert, PageOperatorDeps, PageResultWrite } from './pageOperator.ts';
 
 type DatabaseDeps = Pick<
   PageOperatorDeps,
   | 'verifyUser'
-  | 'loadAlert'
-  | 'claimAttempt'
-  | 'claimReminder'
-  | 'saveAlert'
+  | 'claimPage'
+  | 'finishPage'
   | 'listRecipients'
   | 'listSubscriptions'
   | 'deleteSubscriptions'
@@ -30,46 +26,40 @@ function fail(what: string, error: { message: string }): never {
   throw new Error(`${what}: ${error.message}`);
 }
 
+/** finish_operator_page's arguments: an omitted field goes as NULL, which keeps the column. */
+export function finishArgs(alertId: string, leaseToken: string, write: PageResultWrite) {
+  return {
+    p_alert_id: alertId,
+    p_lease_token: leaseToken,
+    p_page_state: write.page_state ?? null,
+    p_paged_at: write.paged_at ?? null,
+    p_reminded_at: write.reminded_at ?? null,
+    p_page_detail: write.page_detail ?? null,
+  };
+}
+
 export function createDatabaseDeps(supabase: SupabaseClient): DatabaseDeps {
   return {
     verifyUser: async token => {
       const { data, error } = await supabase.auth.getUser(token);
       return error || !data?.user ? null : data.user.id;
     },
-    loadAlert: async id => {
-      const { data, error } = await supabase
-        .from('operator_alerts')
-        .select(URGENT_ALERT_COLUMNS)
-        .eq('id', id)
-        .maybeSingle();
-      if (error) fail('alert read failed', error);
-      return (data as UrgentAlert | null) ?? null;
+    claimPage: async (alertId, mode) => {
+      const { data, error } = await supabase.rpc('claim_operator_page', {
+        p_alert_id: alertId,
+        p_mode: mode,
+      });
+      if (error) fail('page claim failed', error);
+      const row = ((data ?? []) as ClaimedAlert[])[0];
+      return row && typeof row.lease_token === 'string' ? row : null;
     },
-    claimAttempt: async (id, expectedAttempts) => {
-      const { data, error } = await supabase
-        .from('operator_alerts')
-        .update({ page_attempts: expectedAttempts + 1 })
-        .eq('id', id)
-        .eq('page_attempts', expectedAttempts)
-        .is('resolved_at', null)
-        .select('id');
-      if (error) fail('attempt claim failed', error);
-      return (data ?? []).length > 0;
-    },
-    claimReminder: async (id, at) => {
-      const { data, error } = await supabase
-        .from('operator_alerts')
-        .update({ reminded_at: at })
-        .eq('id', id)
-        .is('reminded_at', null)
-        .is('resolved_at', null)
-        .select('id');
-      if (error) fail('reminder claim failed', error);
-      return (data ?? []).length > 0;
-    },
-    saveAlert: async (id, patch: AlertPatch) => {
-      const { error } = await supabase.from('operator_alerts').update(patch).eq('id', id);
-      if (error) fail('alert update failed', error);
+    finishPage: async (alertId, leaseToken, write) => {
+      const { data, error } = await supabase.rpc(
+        'finish_operator_page',
+        finishArgs(alertId, leaseToken, write)
+      );
+      if (error) fail('page result write failed', error);
+      return data === true;
     },
     listRecipients: async () => {
       const { data, error } = await supabase.rpc('operator_page_recipients');

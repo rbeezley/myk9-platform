@@ -36,7 +36,7 @@ import {
   runScaleLimitsCheck,
   type ScaleCounts,
 } from '../_shared/scaleLimitsAlert.ts';
-import { OPEN_URGENT_ALERT_COLUMNS, runOperatorPageSweep } from '../_shared/operatorPageSweep.ts';
+import { runOperatorPageSweep, type DuePage } from '../_shared/operatorPageSweep.ts';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
 const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -207,8 +207,9 @@ async function runScaleLimits(): Promise<void> {
   else console.log('Scale limits check:', outcome.status);
 }
 
-/** MYK9-2402: retry unsent pages and send the one reminder, every run. Never throws. The
- * call carries the push webhook secret, as the insert trigger's does. */
+/** MYK9-2402: retry unsent pages and send the one reminder, every run, from the due list
+ * (operator_pages_due). Never throws. The call carries the push webhook secret, as the
+ * insert trigger's does. */
 async function runOperatorPages(): Promise<void> {
   const pushWebhookSecret = Deno.env.get('PUSH_WEBHOOK_SECRET');
   if (!pushWebhookSecret) {
@@ -216,18 +217,14 @@ async function runOperatorPages(): Promise<void> {
     return;
   }
   const outcome = await runOperatorPageSweep({
-    listOpenUrgent: async () => {
-      const { data, error } = await supabase
-        .from('operator_alerts')
-        .select(OPEN_URGENT_ALERT_COLUMNS)
-        .eq('urgent', true)
-        .is('resolved_at', null)
-        .in('page_state', ['pending', 'failed', 'paged']);
-      return error ? { error: error.message } : (data ?? []);
+    listDue: async limit => {
+      const { data, error } = await supabase.rpc('operator_pages_due', { p_limit: limit });
+      return error ? { error: error.message } : ((data ?? []) as DuePage[]);
     },
-    callPageOperator: async (alertId, mode) => {
+    callPageOperator: async (alertId, mode, signal) => {
       const res = await fetch(`${supabaseUrl}/functions/v1/page-operator`, {
         method: 'POST',
+        signal,
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${pushWebhookSecret}`,
@@ -240,7 +237,7 @@ async function runOperatorPages(): Promise<void> {
     now: Date.now,
     logError: console.error,
   });
-  if (outcome.retried || outcome.reminded || outcome.failedCalls) {
+  if (outcome.retried || outcome.reminded || outcome.failedCalls || outcome.deferred) {
     console.log('Operator page sweep:', JSON.stringify(outcome));
   }
 }

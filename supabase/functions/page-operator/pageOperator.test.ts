@@ -2,11 +2,12 @@
 import { describe, expect, it } from 'vitest';
 
 import { HttpError } from '../_shared/http/responses.ts';
-import { planPageSweep } from '../../../apps/myk9show/supabase/functions/_shared/operatorPageSweep.ts';
-import { handlePageOperator, MAX_PAGE_ATTEMPTS, REMINDER_AFTER_MS } from './pageOperator.ts';
+import { handlePageOperator } from './pageOperator.ts';
 import type { PageDetail } from './pageOutcomes.ts';
 import {
+  MAX_PAGE_ATTEMPTS,
   NOW,
+  REMINDER_AFTER_MS,
   SERVER_AUTH,
   fakeDeps,
   sub,
@@ -35,40 +36,48 @@ describe('page-operator page mode', () => {
     const { result, record } = await page(w);
 
     expect(record.sends.map(s => s.endpoint)).toEqual([
-      'https://push.example/admin-a/phone',
-      'https://push.example/admin-a/tablet',
+      'https://fcm.googleapis.com/fcm/send/admin-a/phone',
+      'https://fcm.googleapis.com/fcm/send/admin-a/tablet',
     ]);
     expect(result).toEqual({
       mode: 'page',
       state: 'paged',
       attempts: 1,
       counts: { recipients: 1, devices: 2, accepted: 2, failed: 0, retryable: 0, gone: 0 },
+      written: true,
     });
     expect(w.alert).toMatchObject({
       page_state: 'paged',
       paged_at: NOW.toISOString(),
       page_attempts: 1,
+      lease_token: null,
+      lease_until: null,
     });
+    // The page expires at the push service after an hour; one device gets 5 seconds.
+    expect(record.sends.map(s => s.options)).toEqual([
+      { ttlSeconds: 3600, timeoutMs: 5000 },
+      { ttlSeconds: 3600, timeoutMs: 5000 },
+    ]);
   });
 
   it('two admins, one device accepts and one fails: paged, and the outcome per device is kept', async () => {
     const w = world({
       recipients: ['admin-a', 'admin-b'],
       subscriptions: [sub('admin-a', 'phone'), sub('admin-b', 'phone')],
-      failures: { 'https://push.example/admin-b/phone': 503 },
+      failures: { 'https://fcm.googleapis.com/fcm/send/admin-b/phone': 503 },
     });
 
     const { result } = await page(w);
 
     expect(result).toMatchObject({ state: 'paged', counts: { accepted: 1, failed: 1 } });
     expect(storedDetail(w).endpoints).toEqual({
-      'h:https://push.example/admin-a/phone': {
+      'h:https://fcm.googleapis.com/fcm/send/admin-a/phone': {
         user: 'admin-a',
         status: 'accepted',
         code: null,
         at: NOW.toISOString(),
       },
-      'h:https://push.example/admin-b/phone': {
+      'h:https://fcm.googleapis.com/fcm/send/admin-b/phone': {
         user: 'admin-b',
         status: 'retryable',
         code: 503,
@@ -96,7 +105,9 @@ describe('page-operator page mode', () => {
   });
 
   it('a push error records failed with the attempt count', async () => {
-    const w = world({ failures: { 'https://push.example/admin-a/phone': 'network' } });
+    const w = world({
+      failures: { 'https://fcm.googleapis.com/fcm/send/admin-a/phone': 'network' },
+    });
 
     const { result } = await page(w);
 
@@ -117,19 +128,19 @@ describe('page-operator page mode', () => {
         page_attempts: 2,
         page_detail: {
           endpoints: {
-            'h:https://push.example/admin-a/accepted': {
+            'h:https://fcm.googleapis.com/fcm/send/admin-a/accepted': {
               user: 'admin-a',
               status: 'accepted',
               code: null,
               at: 'earlier',
             },
-            'h:https://push.example/admin-a/flaky': {
+            'h:https://fcm.googleapis.com/fcm/send/admin-a/flaky': {
               user: 'admin-a',
               status: 'retryable',
               code: 503,
               at: 'earlier',
             },
-            'h:https://push.example/admin-a/refused': {
+            'h:https://fcm.googleapis.com/fcm/send/admin-a/refused': {
               user: 'admin-a',
               status: 'rejected',
               code: 400,
@@ -143,14 +154,14 @@ describe('page-operator page mode', () => {
     const { result, record } = await page(w);
 
     expect(record.sends.map(s => s.endpoint)).toEqual([
-      'https://push.example/admin-a/flaky',
-      'https://push.example/admin-a/new',
+      'https://fcm.googleapis.com/fcm/send/admin-a/flaky',
+      'https://fcm.googleapis.com/fcm/send/admin-a/new',
     ]);
     expect(result).toMatchObject({ state: 'paged', attempts: 3 });
   });
 
   it('a second failed attempt counts up, and the fifth is the last', async () => {
-    const failing = { 'https://push.example/admin-a/phone': 500 } as const;
+    const failing = { 'https://fcm.googleapis.com/fcm/send/admin-a/phone': 500 } as const;
     const w = world({ failures: { ...failing } });
 
     await page(w);
@@ -159,175 +170,52 @@ describe('page-operator page mode', () => {
 
     w.alert!.page_attempts = MAX_PAGE_ATTEMPTS;
     const exhausted = await page(w);
-    expect(exhausted.result).toEqual({ mode: 'page', skipped: 'attempts_used' });
+    expect(exhausted.result).toEqual({ mode: 'page', skipped: 'not_due' });
     expect(exhausted.record.sends).toEqual([]);
   });
 
-  it('skips a resolved row without claiming or sending', async () => {
+  it('skips a resolved row without leasing or sending', async () => {
     const w = world({ alert: urgentAlert({ resolved_at: '2026-11-29T11:00:00Z' }) });
 
     const { result, record } = await page(w);
 
-    expect(result).toEqual({ mode: 'page', skipped: 'resolved' });
-    expect(record.claims).toBe(0);
+    expect(result).toEqual({ mode: 'page', skipped: 'not_due' });
+    expect(w.leases).toBe(0);
     expect(record.sends).toEqual([]);
   });
 
-  it('skips a row another worker already claimed', async () => {
-    const w = world({ claimFails: true });
-
-    const { result, record } = await page(w);
-
-    expect(result).toEqual({ mode: 'page', skipped: 'claimed_elsewhere' });
-    expect(record.sends).toEqual([]);
-  });
-
-  it('does not page a row that is already paged', async () => {
+  it('does not page a row that is already paged with no device owed', async () => {
     const w = world({ alert: urgentAlert({ page_state: 'paged', paged_at: 'earlier' }) });
 
     const { result, record } = await page(w);
 
-    expect(result).toEqual({ mode: 'page', skipped: 'settled' });
+    expect(result).toEqual({ mode: 'page', skipped: 'not_due' });
     expect(record.sends).toEqual([]);
   });
 
-  it('deletes an expired subscription and calls a row whose only device expired no_device', async () => {
-    const w = world({ failures: { 'https://push.example/admin-a/phone': 410 } });
+  it('never sends to an endpoint outside the browser push services', async () => {
+    const w = world({
+      subscriptions: [
+        sub('admin-a', 'phone'),
+        sub('admin-a', 'planted', 'https://169.254.169.254/latest/meta-data'),
+      ],
+    });
 
     const { result, record } = await page(w);
 
-    expect(record.deleted).toEqual([['https://push.example/admin-a/phone']]);
-    expect(result).toMatchObject({ state: 'no_device', counts: { gone: 1, devices: 0 } });
-  });
-});
-
-/** The row as cron-health-check's sweep reads it, from the worker's own last write. */
-function sweepPlanFor(w: FakeWorld, minutesLater = 5) {
-  const a = w.alert!;
-  return planPageSweep(
-    [
-      {
-        id: a.id,
-        created_at: NOW.toISOString(),
-        page_state: a.page_state,
-        page_attempts: a.page_attempts,
-        paged_at: a.paged_at,
-        reminded_at: a.reminded_at,
-        resolved_at: a.resolved_at,
-        page_detail: a.page_detail,
-      },
-    ],
-    NOW.getTime() + minutesLater * 60_000
-  );
-}
-
-describe('page-operator per-device retries through the sweep (Codex round 1)', () => {
-  it('a mixed result stays paged, and the next sweep retries only the device that failed', async () => {
-    const w = world({
-      recipients: ['admin-a', 'admin-b'],
-      subscriptions: [sub('admin-a', 'phone'), sub('admin-b', 'phone')],
-      failures: { 'https://push.example/admin-b/phone': 503 },
-    });
-
-    const first = await page(w);
-    expect(first.result).toMatchObject({ state: 'paged', counts: { accepted: 1, retryable: 1 } });
-
-    // The sweep reads the row exactly as the worker left it.
-    expect(sweepPlanFor(w).retry).toEqual(['alert-1']);
-
-    delete w.failures['https://push.example/admin-b/phone'];
-    const second = await page(w);
-    expect(second.record.sends.map(s => s.endpoint)).toEqual([
-      'https://push.example/admin-b/phone',
+    expect(record.sends.map(s => s.endpoint)).toEqual([
+      'https://fcm.googleapis.com/fcm/send/admin-a/phone',
     ]);
-    expect(second.result).toMatchObject({
-      state: 'paged',
-      attempts: 2,
-      counts: { accepted: 2, retryable: 0 },
-    });
-    // paged_at is the first acceptance, so the reminder clock does not restart.
-    expect(w.alert?.paged_at).toBe(NOW.toISOString());
-
-    // Nothing left owed: the sweep stops retrying.
-    expect(sweepPlanFor(w).retry).toEqual([]);
+    expect(result).toMatchObject({ state: 'paged', counts: { devices: 1 } });
   });
 
-  it('a paged row with a refused (not retryable) device is not retried', async () => {
-    const w = world({
-      subscriptions: [sub('admin-a', 'phone'), sub('admin-a', 'old')],
-      failures: { 'https://push.example/admin-a/old': 400 },
-    });
+  it('deletes an expired subscription and calls a row whose only device expired no_device', async () => {
+    const w = world({ failures: { 'https://fcm.googleapis.com/fcm/send/admin-a/phone': 410 } });
 
-    await page(w);
+    const { result, record } = await page(w);
 
-    expect(sweepPlanFor(w).retry).toEqual([]);
-  });
-
-  it('stops retrying a mixed row after the fifth attempt', async () => {
-    const w = world({
-      recipients: ['admin-a', 'admin-b'],
-      subscriptions: [sub('admin-a', 'phone'), sub('admin-b', 'phone')],
-      failures: { 'https://push.example/admin-b/phone': 503 },
-    });
-
-    for (let i = 0; i < MAX_PAGE_ATTEMPTS; i += 1) await page(w);
-
-    expect(w.alert?.page_attempts).toBe(MAX_PAGE_ATTEMPTS);
-    expect(sweepPlanFor(w).retry).toEqual([]);
-    const after = await page(w);
-    expect(after.result).toEqual({ mode: 'page', skipped: 'attempts_used' });
-  });
-});
-
-describe('page-operator records an attempt that broke after its claim', () => {
-  it('a recipient lookup outage leaves a failed attempt with its error, and the sweep retries it', async () => {
-    const w = world();
-    const { deps } = fakeDeps(w);
-
-    await expect(
-      handlePageOperator(
-        { authorization: SERVER_AUTH, body: { alert_id: 'alert-1', mode: 'page' } },
-        {
-          ...deps,
-          listRecipients: async () => {
-            throw new Error('recipient lookup failed: timeout');
-          },
-        }
-      )
-    ).rejects.toThrow('recipient lookup failed');
-
-    expect(w.alert).toMatchObject({ page_state: 'failed', page_attempts: 1 });
-    expect(storedDetail(w)).toMatchObject({
-      last_error: 'recipient lookup failed: timeout',
-      last_attempt_at: NOW.toISOString(),
-    });
-    expect(sweepPlanFor(w).retry).toEqual(['alert-1']);
-  });
-
-  it('a subscription read outage on a mixed paged row keeps it paged and its devices owed', async () => {
-    const w = world({
-      recipients: ['admin-a', 'admin-b'],
-      subscriptions: [sub('admin-a', 'phone'), sub('admin-b', 'phone')],
-      failures: { 'https://push.example/admin-b/phone': 503 },
-    });
-    await page(w);
-    const { deps } = fakeDeps(w);
-
-    await expect(
-      handlePageOperator(
-        { authorization: SERVER_AUTH, body: { alert_id: 'alert-1', mode: 'page' } },
-        {
-          ...deps,
-          listSubscriptions: async () => {
-            throw new Error('subscription read failed');
-          },
-        }
-      )
-    ).rejects.toThrow('subscription read failed');
-
-    expect(w.alert).toMatchObject({ page_state: 'paged', page_attempts: 2 });
-    expect(storedDetail(w)).toMatchObject({ accepted: 1, retryable: 1 });
-    expect(sweepPlanFor(w).retry).toEqual(['alert-1']);
+    expect(record.deleted).toEqual([['https://fcm.googleapis.com/fcm/send/admin-a/phone']]);
+    expect(result).toMatchObject({ state: 'no_device', counts: { gone: 1, devices: 0 } });
   });
 });
 
@@ -392,8 +280,10 @@ describe('page-operator reminder mode', () => {
       title: 'myK9Show alert, still open',
       data: { messageId: 'operator-page-alert-1-reminder', actionUrl: '/admin/health' },
     });
-    expect(result).toMatchObject({ mode: 'reminder', counts: { accepted: 2 } });
+    expect(result).toMatchObject({ mode: 'reminder', counts: { accepted: 2 }, written: true });
+    expect(record.sends[0].options).toEqual({ ttlSeconds: 3600, timeoutMs: 5000 });
     expect(w.alert?.reminded_at).toBe(NOW.toISOString());
+    expect(w.alert?.page_attempts).toBe(1);
     expect(storedDetail(w).reminder).toMatchObject({ accepted: 2, at: NOW.toISOString() });
   });
 
@@ -402,7 +292,7 @@ describe('page-operator reminder mode', () => {
 
     const { result, record } = await page(w, 'reminder');
 
-    expect(result).toEqual({ mode: 'reminder', skipped: 'already_reminded' });
+    expect(result).toEqual({ mode: 'reminder', skipped: 'not_due' });
     expect(record.sends).toEqual([]);
   });
 
@@ -411,7 +301,7 @@ describe('page-operator reminder mode', () => {
 
     const { result, record } = await page(w, 'reminder');
 
-    expect(result).toEqual({ mode: 'reminder', skipped: 'closed' });
+    expect(result).toEqual({ mode: 'reminder', skipped: 'not_due' });
     expect(record.sends).toEqual([]);
   });
 
@@ -422,7 +312,7 @@ describe('page-operator reminder mode', () => {
 
     const { result } = await page(w, 'reminder');
 
-    expect(result).toEqual({ mode: 'reminder', skipped: 'too_soon' });
+    expect(result).toEqual({ mode: 'reminder', skipped: 'not_due' });
   });
 });
 
@@ -444,8 +334,8 @@ describe('page-operator test mode', () => {
 
     await expect(run).resolves.toEqual({ mode: 'test', outcome: 'sent', sent: 2, devices: 2 });
     expect(record.sends.map(s => s.endpoint)).toEqual([
-      'https://push.example/admin-a/phone',
-      'https://push.example/admin-a/laptop',
+      'https://fcm.googleapis.com/fcm/send/admin-a/phone',
+      'https://fcm.googleapis.com/fcm/send/admin-a/laptop',
     ]);
     expect(record.sends[0].payload).toMatchObject({
       data: { actionUrl: '/admin/health?confirmTest=test-1' },
@@ -467,10 +357,23 @@ describe('page-operator test mode', () => {
     expect(record.tests).toEqual([]);
   });
 
+  it('skips a stored endpoint outside the push services, and reports no device', async () => {
+    const w = world({
+      sessions: { 'session-a': 'admin-a' },
+      subscriptions: [sub('admin-a', 'planted', 'https://internal.example.test/hook')],
+    });
+
+    const { run, record } = await test(w);
+
+    await expect(run).resolves.toEqual({ mode: 'test', outcome: 'no_device', sent: 0, devices: 0 });
+    expect(record.sends).toEqual([]);
+    expect(record.tests).toEqual([]);
+  });
+
   it('reports sending failed when every device refused', async () => {
     const w = world({
       sessions: { 'session-a': 'admin-a' },
-      failures: { 'https://push.example/admin-a/phone': 502 },
+      failures: { 'https://fcm.googleapis.com/fcm/send/admin-a/phone': 502 },
     });
 
     const { run } = await test(w);

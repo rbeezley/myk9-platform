@@ -13,6 +13,8 @@
 --   5. operator_page_tests: anon reaches nothing; a site admin reads only their own rows;
 --      confirm_operator_page_test confirms only the caller's own test, once, and refuses
 --      a caller who is not a site admin.
+-- The delivery lease, the due list, the endpoint allowlist and the trigger's enqueue error
+-- are in myk9_2402_operator_page_lease_test.sql.
 --
 -- Posts are observed in net.http_request_queue: pg_net only enqueues there and its worker
 -- sends after COMMIT, so inside this rolled-back transaction nothing leaves the database.

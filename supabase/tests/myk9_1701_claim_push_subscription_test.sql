@@ -22,7 +22,7 @@ FROM (VALUES
 
 -- A already turned push on from the shared browser.
 INSERT INTO public.push_subscriptions (user_id, endpoint, p256dh, auth)
-VALUES ('00000000-0000-0000-0000-000000170101', 'https://push.example.test/myk9-1701', 'old-key', 'old-auth');
+VALUES ('00000000-0000-0000-0000-000000170101', 'https://fcm.googleapis.com/fcm/send/myk9-1701', 'old-key', 'old-auth');
 
 SET LOCAL ROLE authenticated;
 
@@ -40,16 +40,16 @@ BEGIN
     'sub', b_uid, 'role', 'authenticated')::text, true);
 
   PERFORM public.claim_my_push_subscription(
-    'https://push.example.test/myk9-1701', 'new-key', 'new-auth');
+    'https://fcm.googleapis.com/fcm/send/myk9-1701', 'new-key', 'new-auth');
 
   SELECT count(*) INTO n FROM public.push_subscriptions
-  WHERE endpoint = 'https://push.example.test/myk9-1701';
+  WHERE endpoint = 'https://fcm.googleapis.com/fcm/send/myk9-1701';
   IF n <> 1 THEN
     RAISE EXCEPTION 'FAIL expected exactly one row for the endpoint, got %', n;
   END IF;
 
   SELECT user_id INTO owner_id FROM public.push_subscriptions
-  WHERE endpoint = 'https://push.example.test/myk9-1701' AND p256dh = 'new-key' AND auth = 'new-auth';
+  WHERE endpoint = 'https://fcm.googleapis.com/fcm/send/myk9-1701' AND p256dh = 'new-key' AND auth = 'new-auth';
   IF owner_id IS DISTINCT FROM b_uid THEN
     RAISE EXCEPTION 'FAIL endpoint not reassigned to B (owner %)', owner_id;
   END IF;
@@ -59,7 +59,7 @@ BEGIN
   PERFORM set_config('request.jwt.claims', jsonb_build_object(
     'sub', a_uid, 'role', 'authenticated')::text, true);
   SELECT count(*) INTO n FROM public.push_subscriptions
-  WHERE endpoint = 'https://push.example.test/myk9-1701';
+  WHERE endpoint = 'https://fcm.googleapis.com/fcm/send/myk9-1701';
   IF n <> 0 THEN
     RAISE EXCEPTION 'FAIL A can still read the reassigned row';
   END IF;
@@ -70,7 +70,7 @@ BEGIN
     'sub', a_uid, 'role', 'authenticated', 'is_anonymous', true)::text, true);
   rejected := false;
   BEGIN
-    PERFORM public.claim_my_push_subscription('https://push.example.test/anon', 'k', 'a');
+    PERFORM public.claim_my_push_subscription('https://fcm.googleapis.com/fcm/send/anon', 'k', 'a');
   EXCEPTION WHEN insufficient_privilege THEN
     rejected := true;
   END;
@@ -83,7 +83,7 @@ BEGIN
   PERFORM set_config('request.jwt.claims', jsonb_build_object('role', 'authenticated')::text, true);
   rejected := false;
   BEGIN
-    PERFORM public.claim_my_push_subscription('https://push.example.test/none', 'k', 'a');
+    PERFORM public.claim_my_push_subscription('https://fcm.googleapis.com/fcm/send/none', 'k', 'a');
   EXCEPTION WHEN insufficient_privilege THEN
     rejected := true;
   END;

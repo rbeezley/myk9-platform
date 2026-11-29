@@ -1,216 +1,130 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import {
-  MAX_PAGE_ATTEMPTS,
-  PENDING_GRACE_MS,
-  REMINDER_AFTER_MS,
-  planPageSweep,
+  DUE_LIMIT,
+  SWEEP_CONCURRENCY,
   runOperatorPageSweep,
-  type OpenUrgentAlert,
+  type DuePage,
+  type PageSweepDeps,
 } from './operatorPageSweep';
 
-const NOW = Date.parse('2026-11-29T12:00:00Z');
-const ago = (ms: number) => new Date(NOW - ms).toISOString();
+const due = (count: number, mode: DuePage['mode'] = 'page'): DuePage[] =>
+  Array.from({ length: count }, (_, i) => ({ alert_id: `a${i}`, mode }));
 
-function row(overrides: Partial<OpenUrgentAlert> & { id: string }): OpenUrgentAlert {
+function deps(overrides: Partial<PageSweepDeps> = {}): PageSweepDeps {
   return {
-    created_at: ago(10 * 60_000),
-    page_state: 'pending',
-    page_attempts: 1,
-    paged_at: null,
-    reminded_at: null,
-    resolved_at: null,
+    listDue: async () => [],
+    callPageOperator: async () => ({ ok: true }),
+    now: () => 0,
+    logError: vi.fn(),
     ...overrides,
   };
 }
 
-describe('planPageSweep: retries', () => {
-  it('retries a failed row and a pending row past the trigger grace', () => {
-    const plan = planPageSweep(
-      [row({ id: 'failed', page_state: 'failed' }), row({ id: 'pending', page_state: 'pending' })],
-      NOW
-    );
-
-    expect(plan.retry).toEqual(['failed', 'pending']);
-    expect(plan.remind).toEqual([]);
-  });
-
-  it('leaves a just-inserted pending row to the insert trigger', () => {
-    const plan = planPageSweep(
-      [row({ id: 'fresh', created_at: ago(PENDING_GRACE_MS - 1_000), page_attempts: 0 })],
-      NOW
-    );
-
-    expect(plan.retry).toEqual([]);
-  });
-
-  it('stops after five attempts', () => {
-    const plan = planPageSweep(
-      [
-        row({ id: 'four', page_state: 'failed', page_attempts: MAX_PAGE_ATTEMPTS - 1 }),
-        row({ id: 'five', page_state: 'failed', page_attempts: MAX_PAGE_ATTEMPTS }),
-        row({ id: 'five-pending', page_state: 'pending', page_attempts: MAX_PAGE_ATTEMPTS }),
-      ],
-      NOW
-    );
-
-    expect(plan.retry).toEqual(['four']);
-  });
-
-  it('never retries a paged or no_device row', () => {
-    const plan = planPageSweep(
-      [
-        row({ id: 'paged', page_state: 'paged', paged_at: ago(60_000) }),
-        row({ id: 'none', page_state: 'no_device' }),
-      ],
-      NOW
-    );
-
-    expect(plan.retry).toEqual([]);
-  });
-
-  it('retries a paged row while a device is still owed a retry, within the cap', () => {
-    const owed = { endpoints: { a: { status: 'accepted' }, b: { status: 'retryable' } } };
-    const plan = planPageSweep(
-      [
-        row({ id: 'owed', page_state: 'paged', paged_at: ago(60_000), page_detail: owed }),
-        row({
-          id: 'owed-capped',
-          page_state: 'paged',
-          paged_at: ago(60_000),
-          page_attempts: MAX_PAGE_ATTEMPTS,
-          page_detail: owed,
-        }),
-        row({
-          id: 'refused-only',
-          page_state: 'paged',
-          paged_at: ago(60_000),
-          page_detail: { endpoints: { a: { status: 'accepted' }, b: { status: 'rejected' } } },
-        }),
-      ],
-      NOW
-    );
-
-    expect(plan.retry).toEqual(['owed']);
-  });
-
-  it('skips a resolved row', () => {
-    const plan = planPageSweep(
-      [row({ id: 'resolved', page_state: 'failed', resolved_at: ago(1_000) })],
-      NOW
-    );
-
-    expect(plan).toEqual({ retry: [], remind: [] });
-  });
-});
-
-describe('planPageSweep: the one reminder', () => {
-  it('fires 30 minutes after paged_at', () => {
-    const plan = planPageSweep(
-      [row({ id: 'due', page_state: 'paged', paged_at: ago(REMINDER_AFTER_MS) })],
-      NOW
-    );
-
-    expect(plan.remind).toEqual(['due']);
-  });
-
-  it('does not fire before 30 minutes', () => {
-    const plan = planPageSweep(
-      [row({ id: 'early', page_state: 'paged', paged_at: ago(REMINDER_AFTER_MS - 1_000) })],
-      NOW
-    );
-
-    expect(plan.remind).toEqual([]);
-  });
-
-  it('does not fire again once reminded_at is set', () => {
-    const plan = planPageSweep(
-      [
-        row({
-          id: 'reminded',
-          page_state: 'paged',
-          paged_at: ago(2 * REMINDER_AFTER_MS),
-          reminded_at: ago(REMINDER_AFTER_MS),
-        }),
-      ],
-      NOW
-    );
-
-    expect(plan.remind).toEqual([]);
-  });
-
-  it('does not fire on a resolved row', () => {
-    const plan = planPageSweep(
-      [
-        row({
-          id: 'resolved',
-          page_state: 'paged',
-          paged_at: ago(2 * REMINDER_AFTER_MS),
-          resolved_at: ago(1_000),
-        }),
-      ],
-      NOW
-    );
-
-    expect(plan.remind).toEqual([]);
-  });
-});
-
 describe('runOperatorPageSweep', () => {
-  it('calls page-operator once per retry in page mode and once per reminder', async () => {
-    const callPageOperator = vi.fn().mockResolvedValue({ ok: true });
+  it('asks the database for at most DUE_LIMIT due rows and calls page-operator for each', async () => {
+    const listDue = vi.fn(async () => [
+      { alert_id: 'retry-me', mode: 'page' as const },
+      { alert_id: 'remind-me', mode: 'reminder' as const },
+    ]);
+    const callPageOperator = vi.fn(async () => ({ ok: true }));
 
-    const outcome = await runOperatorPageSweep({
-      listOpenUrgent: async () => [
-        row({ id: 'a1', page_state: 'failed' }),
-        row({ id: 'a2', page_state: 'paged', paged_at: ago(REMINDER_AFTER_MS + 1) }),
-      ],
-      callPageOperator,
-      now: () => NOW,
-      logError: vi.fn(),
-    });
+    const outcome = await runOperatorPageSweep(deps({ listDue, callPageOperator }));
 
-    expect(callPageOperator).toHaveBeenCalledTimes(2);
-    expect(callPageOperator).toHaveBeenNthCalledWith(1, 'a1', 'page');
-    expect(callPageOperator).toHaveBeenNthCalledWith(2, 'a2', 'reminder');
-    expect(outcome).toEqual({ retried: 1, reminded: 1, failedCalls: 0 });
+    expect(DUE_LIMIT).toBe(50);
+    expect(listDue).toHaveBeenCalledWith(50);
+    expect(callPageOperator).toHaveBeenCalledWith('retry-me', 'page', expect.any(AbortSignal));
+    expect(callPageOperator).toHaveBeenCalledWith('remind-me', 'reminder', expect.any(AbortSignal));
+    expect(outcome).toEqual({ retried: 1, reminded: 1, failedCalls: 0, deferred: 0 });
   });
 
-  it('counts a refused call and keeps going', async () => {
+  it('keeps at most SWEEP_CONCURRENCY calls in flight', async () => {
+    let inFlight = 0;
+    let peak = 0;
+    const callPageOperator = vi.fn(async () => {
+      inFlight += 1;
+      peak = Math.max(peak, inFlight);
+      await new Promise(resolve => setTimeout(resolve, 1));
+      inFlight -= 1;
+      return { ok: true };
+    });
+
+    const outcome = await runOperatorPageSweep(
+      deps({ listDue: async () => due(12), callPageOperator })
+    );
+
+    expect(SWEEP_CONCURRENCY).toBe(5);
+    expect(peak).toBe(5);
+    expect(callPageOperator).toHaveBeenCalledTimes(12);
+    expect(outcome.retried).toBe(12);
+  });
+
+  it('starts no call after the budget and leaves the rest for the next sweep', async () => {
+    let clock = 0;
+    const callPageOperator = vi.fn(async () => {
+      clock += 41_000;
+      return { ok: true };
+    });
+
+    const outcome = await runOperatorPageSweep(
+      deps({ listDue: async () => due(8), callPageOperator, now: () => clock })
+    );
+
+    expect(callPageOperator).toHaveBeenCalledTimes(1);
+    expect(outcome).toEqual({ retried: 1, reminded: 0, failedCalls: 0, deferred: 7 });
+  });
+
+  it('aborts a call still running when the budget runs out, and counts it deferred', async () => {
+    const callPageOperator: PageSweepDeps['callPageOperator'] = async (...args) => {
+      await new Promise(resolve => args[2].addEventListener('abort', resolve));
+      throw new Error('aborted');
+    };
+
+    const outcome = await runOperatorPageSweep(
+      deps({ listDue: async () => due(1), callPageOperator, budgetMs: 5 })
+    );
+
+    expect(outcome).toEqual({ retried: 0, reminded: 0, failedCalls: 0, deferred: 1 });
+  });
+
+  it('counts a failed call and keeps going', async () => {
+    const logError = vi.fn();
     const callPageOperator = vi
-      .fn()
+      .fn<PageSweepDeps['callPageOperator']>()
       .mockResolvedValueOnce({ ok: false })
-      .mockRejectedValueOnce(new Error('network'));
-    const logError = vi.fn();
+      .mockRejectedValueOnce(new Error('network down'))
+      .mockResolvedValue({ ok: true });
 
-    const outcome = await runOperatorPageSweep({
-      listOpenUrgent: async () => [
-        row({ id: 'b1', page_state: 'failed' }),
-        row({ id: 'b2', page_state: 'failed' }),
-      ],
-      callPageOperator,
-      now: () => NOW,
-      logError,
-    });
+    const outcome = await runOperatorPageSweep(
+      deps({ listDue: async () => due(3), callPageOperator, logError })
+    );
 
-    expect(callPageOperator).toHaveBeenCalledTimes(2);
-    expect(outcome.failedCalls).toBe(2);
-    expect(logError).toHaveBeenCalledWith(expect.stringContaining('b2'));
+    expect(outcome).toEqual({ retried: 2, reminded: 0, failedCalls: 2, deferred: 0 });
+    expect(logError).toHaveBeenCalledWith(expect.stringContaining('network down'));
   });
 
-  it('never throws when the read fails, and calls nothing', async () => {
-    const callPageOperator = vi.fn();
+  it('never throws when the due list cannot be read', async () => {
     const logError = vi.fn();
+    const callPageOperator = vi.fn(async () => ({ ok: true }));
 
-    const outcome = await runOperatorPageSweep({
-      listOpenUrgent: async () => ({ error: 'permission denied' }),
-      callPageOperator,
-      now: () => NOW,
-      logError,
+    const outcome = await runOperatorPageSweep(
+      deps({
+        listDue: async () => {
+          throw new Error('rpc down');
+        },
+        callPageOperator,
+        logError,
+      })
+    );
+
+    expect(outcome).toEqual({
+      retried: 0,
+      reminded: 0,
+      failedCalls: 0,
+      deferred: 0,
+      error: 'rpc down',
     });
-
     expect(callPageOperator).not.toHaveBeenCalled();
-    expect(outcome.error).toBe('permission denied');
-    expect(logError).toHaveBeenCalledWith(expect.stringContaining('permission denied'));
+    expect(logError).toHaveBeenCalledWith(expect.stringContaining('rpc down'));
   });
 });

@@ -6,7 +6,8 @@
 // A retry sends only to endpoints that failed with a retryable error, or that the person
 // added since: never to one that already accepted, never to one the push service refused
 // for good. A `paged` row with a retryable endpoint left is still retried, for that
-// endpoint only (one device took the page; the other is still owed it). The row is
+// endpoint only (one device took the page; the other is still owed it): the due rule in
+// private.operator_page_is_due reads the same `retryable` status. The row is
 // `paged` once any device accepted, `no_device` when the recipients
 // have no live subscription, and `failed` while every attempt failed.
 
@@ -95,11 +96,6 @@ export function countOutcomes(endpoints: EndpointOutcomes, recipients: number): 
     }
   }
   return { recipients, devices: accepted + failed, accepted, failed, retryable, gone };
-}
-
-/** True when some endpoint is still owed a retry. */
-export function hasRetryableEndpoint(endpoints: EndpointOutcomes): boolean {
-  return Object.values(endpoints).some(outcome => outcome.status === 'retryable');
 }
 
 /** The row's state after an attempt, from every endpoint's latest outcome. */

@@ -165,7 +165,7 @@ export async function assertSendEmailAuthorization(args: {
   if (listed.length === 0 || entryIds.some(id => typeof id !== 'string' || !id)) {
     throw new HttpError(
       400,
-      'This page is out of date. Reload it and send the email again.',
+      'This page is out of date. Restart the app and send the email again.',
       'stale_request'
     );
   }
@@ -185,7 +185,7 @@ export async function assertSendEmailAuthorization(args: {
   if (owner.email && addressed !== owner.email.trim().toLowerCase()) {
     throw new HttpError(
       400,
-      'This page is out of date. Reload it and send the email again.',
+      'This page is out of date. Restart the app and send the email again.',
       'stale_request'
     );
   }

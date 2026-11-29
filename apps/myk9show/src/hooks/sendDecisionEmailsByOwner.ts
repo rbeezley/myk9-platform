@@ -128,7 +128,7 @@ export async function sendDecisionEmailsByOwner(args: {
       logger.warn('Failed to send decision email', 'pages', {}, err as Error);
       toast.error(
         (await isStaleRequest(err))
-          ? `Entry decision is saved, but no email went to ${owner.email}: this page is out of date. Reload it and send the email again.`
+          ? `Entry decision is saved, but no email went to ${owner.email}: this page is out of date. Restart the app and send the email again.`
           : SEND_FAILED
       );
     }

@@ -55,7 +55,7 @@ describe('sendDecisionEmailsByOwner (MYK9-2506)', () => {
     invoke.mockResolvedValue(refusal('stale_request'));
     await sendDecisionEmailsByOwner(args);
     expect(toastError).toHaveBeenCalledWith(
-      'Entry decision is saved, but no email went to olive@example.com: this page is out of date. Reload it and send the email again.'
+      'Entry decision is saved, but no email went to olive@example.com: this page is out of date. Restart the app and send the email again.'
     );
   });
 

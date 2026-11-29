@@ -134,7 +134,11 @@ handle<SendRegistrationEmailPayload>(
       .is('deleted_at', null);
     if (submittedIds) entriesQuery = entriesQuery.in('id', submittedIds);
     const { data: fetchedEntries, error: entriesError } = await entriesQuery;
-    if (entriesError) throw new HttpError(500, 'Failed to read the entries for this receipt');
+    if (entriesError) {
+      // Left pending, the sweep (which picks failed entries) would never retry this receipt.
+      await markFailed();
+      throw new HttpError(500, 'Failed to read the entries for this receipt');
+    }
     let entries = fetchedEntries ?? [];
     // A form whose dogs were all removed has nothing to confirm: never send an empty receipt.
     if (entries.length === 0) throw new HttpError(400, 'No live entries on this registration');

@@ -116,6 +116,7 @@ describe('send-email authorization helpers', () => {
         data: {
           type: 'entry_decision',
           registrationId: 'registration-1',
+          to: 'exhibitor@example.com',
           entries: [{ entryId: 'entry-1' }],
         },
       })
@@ -132,7 +133,11 @@ describe('send-email authorization helpers', () => {
     });
   });
 
-  async function authorizeWith(registration: unknown, entryIds: string[] = ['entry-1']) {
+  async function authorizeWith(
+    registration: unknown,
+    entryIds: string[] = ['entry-1'],
+    to?: string
+  ) {
     const from = vi.fn((table: string) => {
       if (table === 'enrollments') return chain(registration);
       if (table === 'user_roles')
@@ -145,6 +150,7 @@ describe('send-email authorization helpers', () => {
       data: {
         type: 'entry_decision',
         registrationId: 'registration-1',
+        ...(to !== undefined && { to }),
         entries: entryIds.map(entryId => ({ entryId })),
       },
     });
@@ -166,19 +172,38 @@ describe('send-email authorization helpers', () => {
   };
 
   it('addresses the dog owner, not the handler, when they differ (MYK9-2506)', async () => {
-    const result = await authorizeWith({
-      ...twoOwnerForm,
-      entries: [ownedBy('entry-1', 'p-owner', 'owner@example.com')],
-    });
+    const result = await authorizeWith(
+      {
+        ...twoOwnerForm,
+        entries: [ownedBy('entry-1', 'p-owner', 'owner@example.com')],
+      },
+      ['entry-1'],
+      'owner@example.com'
+    );
     expect(result).toMatchObject({ registration: { exhibitorEmail: 'owner@example.com' } });
   });
 
   it("addresses each owner's email to that owner on a two-owner form", async () => {
-    await expect(authorizeWith(twoOwnerForm, ['entry-owen'])).resolves.toMatchObject({
+    await expect(
+      authorizeWith(twoOwnerForm, ['entry-owen'], 'owen@example.com')
+    ).resolves.toMatchObject({
       registration: { exhibitorEmail: 'owen@example.com' },
     });
-    await expect(authorizeWith(twoOwnerForm, ['entry-olive'])).resolves.toMatchObject({
+    await expect(
+      authorizeWith(twoOwnerForm, ['entry-olive'], ' Olive@Example.com ')
+    ).resolves.toMatchObject({
       registration: { exhibitorEmail: 'olive@example.com' },
+    });
+  });
+
+  // The dialog was written for the owner it addressed; a changed owner or address means reload.
+  it('refuses an email whose addressed owner is no longer the live owner', async () => {
+    await expect(
+      authorizeWith(twoOwnerForm, ['entry-owen'], 'olive@example.com')
+    ).rejects.toMatchObject({ status: 400, code: 'stale_request' });
+    await expect(authorizeWith(twoOwnerForm, ['entry-owen'])).rejects.toMatchObject({
+      status: 400,
+      code: 'stale_request',
     });
   });
 

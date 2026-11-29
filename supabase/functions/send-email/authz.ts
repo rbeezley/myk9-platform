@@ -15,6 +15,8 @@ export interface SendEmailAuthData {
   type?: string;
   registrationId?: string;
   ticketId?: string;
+  /** entry_decision: the address the secretary's dialog addressed (checked, never trusted). */
+  to?: unknown;
   /** entry_decision: the entries the email lists; all must be one owner's (MYK9-2506). */
   entries?: Array<{ entryId?: unknown; [field: string]: unknown }>;
 }
@@ -176,6 +178,16 @@ export async function assertSendEmailAuthorization(args: {
   }
   if (owner.kind === 'several_owners') {
     throw new HttpError(400, "One email covers one owner's dogs", 'several_owners');
+  }
+  // The dialog addressed one owner; if the live owner (or their address) has changed since,
+  // its greeting, note and balance were written for someone else, so ask for a reload.
+  const addressed = typeof args.data.to === 'string' ? args.data.to.trim().toLowerCase() : '';
+  if (owner.email && addressed !== owner.email.trim().toLowerCase()) {
+    throw new HttpError(
+      400,
+      'This page is out of date. Reload it and send the email again.',
+      'stale_request'
+    );
   }
 
   return {

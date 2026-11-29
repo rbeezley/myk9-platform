@@ -97,3 +97,22 @@ None needs a migration.
   - A burst: one immediate pass and exactly one trailing pass. A score queued after the first pass is uploaded by the trailing pass.
   - The MYK9-365 test passes.
   - Request counts are recorded on the next load rehearsal (MYK9-126).
+
+## Review stop (Codex round 2): restructure recommendation
+
+Two Codex rounds found 8 and then 6 design gaps in A and B. Most of round 2's are in the shape that round 1's fixes introduced, which meets the convergence rule. So this plan stops here instead of taking a third patch round.
+
+The open risks from round 2, none of them designed yet:
+
+- **Entries' `presentRows()`.** It excludes `_deletedIds`. An indexed coverage view must apply the table's presentation hook, or a deleted entry's cached envelope masks a missing active one.
+- **A pass with no scope value.** The classes and trials adapters treat an empty scope as "all rows". The index may be chosen only for a concrete scope value.
+- **Adapter bookkeeping reads that write access stats.** `savedHideCounts`, `cachedTimeLimitRules` and `withUnsentEdits` on the class enrichment failure and retry paths, and the entries' `afterSuccessfulSync` deletion guards.
+- **Scans B's test must tell apart from scope reads.** `repairStuckPendingFlagsOnce` (the first sync of a page session), `staleCleanupKeepIds`, and `removeStaleEntries`, which re-reads inside its delete transaction.
+- **C's trailing pass.** It must survive a hidden tab: the scheduler's `fire()` drops a deferred request while the tab is hidden, so a score queued in a second outage would wait for another trigger.
+- **A's latency gate.** It needs a physical phone. A mobile profile on the PC still commits to PC storage. Until a phone is measured, the gate is recorded as unmeasured.
+
+**Recommendation (restructure, deferral first):**
+
+1. **Defer A and B** until a physical-phone measurement shows a score save waiting behind a warm full sync. The engine change touches six adapters and has more edge cases than its unmeasured benefit justifies before launch.
+2. **Build C narrowly.** Ship only `refetchOnReconnect: true` now: one line, with the MYK9-365 test. Leave the reconnect sync pass immediate, as it is today, which keeps the score upload and drops the flap-collapse (and with it the hidden-tab risk).
+3. Or **do nothing** on all three.

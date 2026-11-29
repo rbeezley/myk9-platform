@@ -15,6 +15,10 @@ import { HEALTH_CHECK_REMEDIATION } from './healthCheckRemediationMap';
 import { HEALTH_COVERAGE_SURFACES } from './healthCoverage';
 import { fullRouteRegistry } from '@/routes/routeRegistry';
 import type { HealthCheck } from './systemHealthTypes';
+import { buildSnapshot } from '../../../supabase/functions/_shared/systemHealthChecks';
+
+const RUNBOOK_URL =
+  'https://github.com/rbeezley/myk9-platform/blob/main/docs/operations/health-check-runbooks.md';
 
 function check(overrides: Partial<HealthCheck> & { key: string }): HealthCheck {
   return {
@@ -123,10 +127,41 @@ describe('keyed health-check remediation', () => {
     expect(remediation.actionLabel).toBe('Open Health Check Runbook');
   });
 
-  it('leaves malformed-checks on admin help, not the probe runbook', () => {
-    expect(getHealthCheckRemediation(check({ key: 'malformed-checks' })).target.href).toBe(
-      '/admin/help'
+  it('sends malformed-checks to the health runner section of the runbook', () => {
+    expect(getHealthCheckRemediation(check({ key: 'malformed-checks' })).target).toEqual({
+      kind: 'external',
+      href: `${RUNBOOK_URL}#probe`,
+    });
+  });
+
+  it('never sends an inferred operations check to admin help', () => {
+    const remediation = getHealthCheckRemediation(
+      check({ key: 'nightly_cron_x', label: 'Cron job', detail: 'scheduler stalled' })
     );
+
+    expect(remediation.target).toEqual({ kind: 'external', href: `${RUNBOOK_URL}#probe` });
+  });
+
+  it('gives every key the runner emits a real route or an approved runbook, never admin help', () => {
+    const now = Date.UTC(2026, 10, 29);
+    const emitted = new Set<string>([
+      ...buildSnapshot({}, { now }).checks.map(c => c.key),
+      ...buildSnapshot(null, { now }).checks.map(c => c.key),
+      'malformed-checks',
+    ]);
+    expect(emitted.size).toBeGreaterThanOrEqual(15);
+
+    for (const key of emitted) {
+      const { target } = getHealthCheckRemediation(check({ key }));
+      expect(target.href, key).not.toBe('/admin/help');
+      if (target.kind === 'route') {
+        expect(LIVE_ROUTES.has(target.href), `${key} -> ${target.href}`).toBe(true);
+      } else {
+        expect(target.href, key).toMatch(
+          /^https:\/\/github\.com\/rbeezley\/myk9-platform\/blob\/main\/docs\/operations\/(START-HERE\.md|health-check-runbooks\.md#(background_jobs|migrations|class_results_push|platform_settings_singleton|probe))$/
+        );
+      }
+    }
   });
 
   it('falls back safely, and generically, for an unknown check key', () => {
@@ -135,8 +170,9 @@ describe('keyed health-check remediation', () => {
     );
 
     expect(remediation.ownerLabel).toBe('Owner incomplete');
-    expect(remediation.target.href).toBe('/admin/help');
-    expect(remediation.actionLabel).toBe('Open Admin Help');
+    expect(remediation.target).toEqual({ kind: 'external', href: `${RUNBOOK_URL}#probe` });
+    expect(remediation.actionLabel).toBe('Open Health Check Runbook');
+    expect(remediation.nextStep).toContain('has no owner yet');
     expect(remediation.coverageIncomplete).toBe(false);
   });
 

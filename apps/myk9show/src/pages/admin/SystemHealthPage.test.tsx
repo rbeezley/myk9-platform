@@ -342,9 +342,9 @@ describe('SystemHealthPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Manual check/i }));
     expect(screen.getByText('Operations Runbook')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Open Admin Help/i })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /Open Health Check Runbook/i })).toHaveAttribute(
       'href',
-      '/admin/help'
+      'https://github.com/rbeezley/myk9-platform/blob/main/docs/operations/health-check-runbooks.md#probe'
     );
   });
 

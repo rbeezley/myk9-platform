@@ -96,9 +96,9 @@ export function useAtShowExhibitorDogs(showId: string | undefined): UseAtShowSta
     staleTime: REFRESH_MS,
     // Check-ins and run order change all day; keep an open page current.
     refetchInterval: REFRESH_MS,
-    // Refetch on reconnect only once the data is 5 minutes old, so a flapping connection does not
-    // re-page the whole show. This matches the app default (MYK9-2595) and is kept explicit
-    // because `networkMode: 'always'` above would otherwise default it to false.
+    // Deliberate opt-out: refetch on reconnect only once the data is 5 minutes old, so a flapping
+    // connection does not re-page the whole show. Without this line the app default would
+    // refetch this `networkMode: 'always'` query on every reconnect (MYK9-2595). Do not remove.
     refetchOnReconnect: true,
     retry: false,
   });

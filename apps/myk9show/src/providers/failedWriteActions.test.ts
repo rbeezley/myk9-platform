@@ -17,8 +17,8 @@ vi.mock('@/services/database/persistedAuthUserId', () => ({
 /** MYK9-2359: offline past sign-in expiry the notice stays honest about what each action did. */
 function makeQueue() {
   return {
-    retryFailedMutation: vi.fn(async (_id: string) => undefined),
-    discardFailedMutation: vi.fn(async (_id: string) => undefined),
+    retryFailedMutation: vi.fn<(id: string) => Promise<void>>().mockResolvedValue(undefined),
+    discardFailedMutation: vi.fn<(id: string) => Promise<void>>().mockResolvedValue(undefined),
   };
 }
 

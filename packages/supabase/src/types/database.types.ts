@@ -5180,33 +5180,90 @@ export type Database = {
           dedupe_key: string | null
           detail: Json | null
           id: string
+          page_attempts: number
+          page_detail: Json | null
+          page_kind: string | null
+          page_lease_token: string | null
+          page_lease_until: string | null
+          page_show_id: string | null
+          page_state: string | null
+          paged_at: string | null
+          reminded_at: string | null
           resolved_at: string | null
           resolved_by: string | null
           severity: string
           source: string
           title: string
+          urgent: boolean
         }
         Insert: {
           created_at?: string
           dedupe_key?: string | null
           detail?: Json | null
           id?: string
+          page_attempts?: number
+          page_detail?: Json | null
+          page_kind?: string | null
+          page_lease_token?: string | null
+          page_lease_until?: string | null
+          page_show_id?: string | null
+          page_state?: string | null
+          paged_at?: string | null
+          reminded_at?: string | null
           resolved_at?: string | null
           resolved_by?: string | null
           severity: string
           source: string
           title: string
+          urgent?: boolean
         }
         Update: {
           created_at?: string
           dedupe_key?: string | null
           detail?: Json | null
           id?: string
+          page_attempts?: number
+          page_detail?: Json | null
+          page_kind?: string | null
+          page_lease_token?: string | null
+          page_lease_until?: string | null
+          page_show_id?: string | null
+          page_state?: string | null
+          paged_at?: string | null
+          reminded_at?: string | null
           resolved_at?: string | null
           resolved_by?: string | null
           severity?: string
           source?: string
           title?: string
+          urgent?: boolean
+        }
+        Relationships: []
+      }
+      operator_page_tests: {
+        Row: {
+          accepted: number
+          confirmed_at: string | null
+          failed: number
+          id: string
+          sent_at: string
+          user_id: string
+        }
+        Insert: {
+          accepted?: number
+          confirmed_at?: string | null
+          failed?: number
+          id?: string
+          sent_at?: string
+          user_id: string
+        }
+        Update: {
+          accepted?: number
+          confirmed_at?: string | null
+          failed?: number
+          id?: string
+          sent_at?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -5783,6 +5840,7 @@ export type Database = {
           platform_fee_min_cents: number
           platform_fee_percent: number
           stripe_livemode: boolean
+          stripe_livemode_since: string | null
           updated_at: string
           updated_by: string | null
         }
@@ -5795,6 +5853,7 @@ export type Database = {
           platform_fee_min_cents?: number
           platform_fee_percent?: number
           stripe_livemode?: boolean
+          stripe_livemode_since?: string | null
           updated_at?: string
           updated_by?: string | null
         }
@@ -5807,6 +5866,7 @@ export type Database = {
           platform_fee_min_cents?: number
           platform_fee_percent?: number
           stripe_livemode?: boolean
+          stripe_livemode_since?: string | null
           updated_at?: string
           updated_by?: string | null
         }
@@ -13898,6 +13958,20 @@ export type Database = {
         Args: { p_auth: string; p_endpoint: string; p_p256dh: string }
         Returns: undefined
       }
+      claim_operator_page: {
+        Args: { p_alert_id: string; p_mode: string }
+        Returns: {
+          id: string
+          lease_token: string
+          page_attempts: number
+          page_detail: Json
+          page_kind: string
+          page_show_id: string
+          page_state: string
+          paged_at: string
+          reminded_at: string
+        }[]
+      }
       claim_registration_number_needed_job: {
         Args: {
           p_body: string
@@ -14069,6 +14143,11 @@ export type Database = {
           stripe_payment_intent_id: string
         }[]
       }
+      confirm_operator_page_test: {
+        Args: { p_test_id: string }
+        Returns: string
+      }
+      convert_manual_results_available_jobs: { Args: never; Returns: number }
       copy_club_committee_to_show: {
         Args: { p_show_id: string }
         Returns: number
@@ -14509,6 +14588,17 @@ export type Database = {
           p_delivered_to: string[]
           p_error: string
           p_outcome: string
+        }
+        Returns: boolean
+      }
+      finish_operator_page: {
+        Args: {
+          p_alert_id: string
+          p_lease_token: string
+          p_page_detail?: Json
+          p_page_state?: string
+          p_paged_at?: string
+          p_reminded_at?: string
         }
         Returns: boolean
       }
@@ -15507,6 +15597,19 @@ export type Database = {
         Returns: string
       }
       official_show_ids: { Args: never; Returns: string[] }
+      operator_page_recipients: {
+        Args: never
+        Returns: {
+          auth_user_id: string
+        }[]
+      }
+      operator_pages_due: {
+        Args: { p_limit?: number }
+        Returns: {
+          alert_id: string
+          mode: string
+        }[]
+      }
       person_can_sign_in: { Args: { p_person_id: string }; Returns: boolean }
       person_edit_allowed: {
         Args: {
@@ -15757,6 +15860,10 @@ export type Database = {
           stripe_refund_id: string
         }[]
       }
+      record_stripe_reconciliation_result: {
+        Args: { p_result: Json }
+        Returns: undefined
+      }
       record_waitlist_push_delivery: {
         Args: {
           p_claim_token: string
@@ -15911,11 +16018,21 @@ export type Database = {
           dedupe_key: string | null
           detail: Json | null
           id: string
+          page_attempts: number
+          page_detail: Json | null
+          page_kind: string | null
+          page_lease_token: string | null
+          page_lease_until: string | null
+          page_show_id: string | null
+          page_state: string | null
+          paged_at: string | null
+          reminded_at: string | null
           resolved_at: string | null
           resolved_by: string | null
           severity: string
           source: string
           title: string
+          urgent: boolean
         }
         SetofOptions: {
           from: "*"
@@ -16445,6 +16562,7 @@ export type Database = {
           stripe_payment_intent_id: string
         }[]
       }
+      stripe_reconciliation_last_result: { Args: never; Returns: Json }
       submit_club_membership_request: {
         Args: { p_club_id: string; p_requester_note?: string }
         Returns: string

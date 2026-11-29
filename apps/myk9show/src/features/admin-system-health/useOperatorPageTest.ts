@@ -19,37 +19,8 @@ export const LAST_PAGE_CONFIRMATION_QUERY_KEY = [
   'operator-page-confirmation',
 ] as const;
 
-// operator_page_tests and confirm_operator_page_test are newer than the checked-in
-// generated types (migration 20261129051700), so the client is narrowed structurally
-// here. One cast, in one place; drop it once the types regenerate after the push.
-const pageTestDb = supabase as unknown as {
-  from(table: 'operator_page_tests'): {
-    select(columns: 'confirmed_at'): {
-      not(
-        column: 'confirmed_at',
-        operator: 'is',
-        value: null
-      ): {
-        order(
-          column: 'confirmed_at',
-          options: { ascending: boolean }
-        ): {
-          limit(count: number): PromiseLike<{
-            data: Array<{ confirmed_at: string | null }> | null;
-            error: unknown;
-          }>;
-        };
-      };
-    };
-  };
-  rpc(
-    fn: 'confirm_operator_page_test',
-    args: { p_test_id: string }
-  ): PromiseLike<{ data: unknown; error: unknown }>;
-};
-
 async function fetchLastConfirmation(): Promise<string | null> {
-  const { data, error } = await pageTestDb
+  const { data, error } = await supabase
     .from('operator_page_tests')
     .select('confirmed_at')
     .not('confirmed_at', 'is', null)
@@ -101,7 +72,7 @@ export function useConfirmTestPage() {
   const queryClient = useQueryClient();
   return useMutation<void, Error, string>({
     mutationFn: async testId => {
-      const { error } = await pageTestDb.rpc('confirm_operator_page_test', {
+      const { error } = await supabase.rpc('confirm_operator_page_test', {
         p_test_id: testId,
       });
       if (error) throw error;

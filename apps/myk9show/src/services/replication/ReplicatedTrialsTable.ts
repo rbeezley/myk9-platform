@@ -342,6 +342,7 @@ export class ReplicatedTrialsTable extends ReplicatedTable<ReplicatedTrial> {
       getRemoteUpdatedAt: remote => parseUpdatedAtMs(remote.updated_at),
       filterLocalRows: (rows, scope) =>
         rows.filter(r => !r.deletedAt && (!scope.value || r.showId === scope.value)),
+      localScopeIndex: 'show',
       resolveConflict: (_local, remote) => remote,
       // Retain cleanup for legacy hard deletes (MYK9-762). The
       // fetch is filtered by show exactly as filterLocalRows is, so a full

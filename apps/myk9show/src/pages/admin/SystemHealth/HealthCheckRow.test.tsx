@@ -68,9 +68,38 @@ describe('HealthCheckRow remediation', () => {
     );
 
     expect(ownerText()).toBe('Owner incomplete');
-    expect(screen.getByRole('link', { name: /Open Admin Help/i })).toHaveAttribute(
+    expect(screen.queryByRole('link', { name: /Open Admin Help/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Open Health Check Runbook/i })).toHaveAttribute(
       'href',
-      '/admin/help'
+      'https://github.com/rbeezley/myk9-platform/blob/main/docs/operations/health-check-runbooks.md#probe'
     );
+    expect(screen.getByText(/has no owner yet/i)).toBeInTheDocument();
+  });
+
+  it('links a stray show by name to its show page', () => {
+    render(
+      <HealthCheckRow
+        check={{
+          key: 'stray_published_shows',
+          label: 'Test shows on the public listing',
+          status: 'warn',
+          detail:
+            '1 listed show looks like test data: 11111111-1111-4111-8111-111111111111 "E2E Fixture Show"',
+          checkedAt: null,
+          verification: 'proven',
+          history: [],
+          lastPassedAt: null,
+        }}
+        now={NOW}
+        isOpen
+        onToggle={() => {}}
+      />
+    );
+
+    expect(screen.getByRole('link', { name: 'E2E Fixture Show' })).toHaveAttribute(
+      'href',
+      '/shows/11111111-1111-4111-8111-111111111111'
+    );
+    expect(screen.queryByRole('link', { name: /Admin Help/i })).not.toBeInTheDocument();
   });
 });

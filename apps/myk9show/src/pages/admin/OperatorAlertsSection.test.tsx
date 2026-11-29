@@ -78,6 +78,37 @@ describe('OperatorAlertsSection', () => {
     expect(screen.getByRole('button', { name: /resolve/i })).toBeInTheDocument();
   });
 
+  // MYK9-2402: an urgent alert says what its phone page did; an ordinary one says nothing.
+  it("shows an urgent alert's phone page and leaves ordinary alerts without one", () => {
+    mockedUseOperatorAlerts.mockReturnValue(
+      queryState({
+        data: [
+          alert({
+            id: 'urgent-1',
+            title: 'Payout failed',
+            page: {
+              state: 'paged',
+              attempts: 1,
+              pagedAt: new Date(Date.now() - 3 * 60 * 1000).toISOString(),
+              remindedAt: null,
+              reminder: null,
+              accepted: 2,
+              failed: 0,
+              devices: 2,
+            },
+          }),
+          alert({ id: 'plain-1', source: 'cron-process-payouts', title: 'Something else' }),
+        ],
+      })
+    );
+
+    render(<OperatorAlertsSection />);
+
+    const lines = screen.getAllByTestId('operator-alert-page');
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toHaveTextContent('Phone alert accepted by 2 devices 3 min ago');
+  });
+
   it('calls the resolve RPC when the resolve button is clicked', async () => {
     mockedUseOperatorAlerts.mockReturnValue(queryState({ data: [alert({ id: 'alert-42' })] }));
 

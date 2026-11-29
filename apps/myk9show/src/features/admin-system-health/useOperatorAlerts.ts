@@ -8,20 +8,23 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/services/database/supabaseClient';
 import { parseOperatorAlert } from './operatorAlertsSelectors';
-import type { OperatorAlert, OperatorAlertRow } from './operatorAlertsTypes';
+import type { OperatorAlert } from './operatorAlertsTypes';
 
 export const OPERATOR_ALERTS_QUERY_KEY = ['admin', 'system-health', 'operator-alerts'] as const;
+
+const ALERT_COLUMNS =
+  'id, created_at, source, severity, title, detail, dedupe_key, resolved_at, resolved_by, urgent, page_state, page_attempts, paged_at, reminded_at, page_detail' as const;
 
 async function fetchUnresolvedOperatorAlerts(): Promise<OperatorAlert[]> {
   const { data, error } = await supabase
     .from('operator_alerts')
-    .select('id, created_at, source, severity, title, detail, dedupe_key, resolved_at, resolved_by')
+    .select(ALERT_COLUMNS)
     .is('resolved_at', null)
     .order('created_at', { ascending: false });
 
   if (error) throw error;
 
-  return (data ?? []).map(row => parseOperatorAlert(row as OperatorAlertRow));
+  return (data ?? []).map(row => parseOperatorAlert(row));
 }
 
 export function useOperatorAlerts() {

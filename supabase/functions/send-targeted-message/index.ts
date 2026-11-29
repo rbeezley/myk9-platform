@@ -2,6 +2,7 @@ import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import webpush from 'npm:web-push@3.6.7';
 
 import { handle } from '../_shared/http/handler.ts';
+import { sendGuardedNotification } from '../_shared/pushSend.ts';
 import { MYK9SHOW_ORIGINS } from '../_shared/http/cors.ts';
 import {
   buildTargetedMessageActionUrl,
@@ -83,7 +84,11 @@ const sendPasscodePushes: SendPasscodePushes = async args => {
           },
         });
         try {
-          await webpush.sendNotification({ endpoint: target.subscription.endpoint, keys }, payload);
+          await sendGuardedNotification(
+            webpush,
+            { endpoint: target.subscription.endpoint, keys },
+            payload
+          );
           sent++;
         } catch (err: any) {
           if (err.statusCode === 404 || err.statusCode === 410) {
@@ -94,7 +99,8 @@ const sendPasscodePushes: SendPasscodePushes = async args => {
           if (err.statusCode >= 500) {
             try {
               await new Promise(resolve => setTimeout(resolve, 250));
-              await webpush.sendNotification(
+              await sendGuardedNotification(
+                webpush,
                 { endpoint: target.subscription.endpoint, keys },
                 payload
               );

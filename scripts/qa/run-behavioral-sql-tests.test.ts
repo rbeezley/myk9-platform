@@ -271,6 +271,8 @@ const launchCriticalSqlTests = [
   'myk9_2170_payout_brake_test.sql',
   'myk9_2195_payout_paid_destination_test.sql',
   'myk9_2182_payout_approval_reminders_test.sql',
+  'myk9_2402_operator_page_channel_test.sql',
+  'myk9_2402_operator_page_lease_test.sql',
   'myk9_2454_club_show_payout_figures_test.sql',
   'myk9_2539_site_admin_club_reconciliation_test.sql',
   'myk9_2131_show_dates_from_trials_test.sql',
@@ -298,12 +300,14 @@ const launchCriticalSqlTests = [
   'myk9_1931_class_fee_wins_test.sql',
   'myk9_2455_heal_cart_fees_test.sql',
   'myk9_2541_stripe_fee_backfill_test.sql',
+  'myk9_2559_person_sign_in_status_test.sql',
   'myk9_1957_stripe_nightly_reconcile_test.sql',
   'myk9_2432_result_submission_withdraw_test.sql',
   'golden_replay_trial_27835_test.sql',
   'myk9_2291_club_template_asca_facts_test.sql',
   'myk9_2292_judge_affiliation_test.sql',
   'myk9_2294_set_judge_affiliation_test.sql',
+  'myk9_2604_admin_user_list_grant_expiry_test.sql',
   'schema_security_invariants_test.sql',
 ];
 

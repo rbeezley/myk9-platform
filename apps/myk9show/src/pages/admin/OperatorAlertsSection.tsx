@@ -29,6 +29,7 @@ import {
 } from '@/features/admin-system-health/useOperatorAlerts';
 import type { OperatorAlert } from '@/features/admin-system-health/operatorAlertsTypes';
 import { OperatorAlertDetail } from './OperatorAlertDetail';
+import { OperatorAlertPageLine } from './SystemHealth/OperatorAlertPageLine';
 
 const SEVERITY_LABEL: Record<OperatorAlert['severity'], string> = {
   info: 'Info',
@@ -105,6 +106,7 @@ function AlertRow({ alert, now }: { alert: OperatorAlert; now: number }) {
       <AlertIdentity alert={alert} />
       <p className="mt-1 font-medium">{alert.title}</p>
       <OperatorAlertDetail detail={alert.detail} />
+      <OperatorAlertPageLine page={alert.page} now={now} />
       <AlertActions alert={alert} now={now} />
     </div>
   );
@@ -119,6 +121,7 @@ function OccurrenceRow({ alert, now }: { alert: OperatorAlert; now: number }) {
   return (
     <div className="border-t border-border py-2.5 pl-3">
       <OperatorAlertDetail detail={alert.detail} />
+      <OperatorAlertPageLine page={alert.page} now={now} />
       <AlertActions alert={alert} now={now} />
     </div>
   );

@@ -17,8 +17,16 @@ describe('buildUnifiedSidebarConfig — Phase 1 nav pruning', () => {
       'Onboarding',
       'Roles & Permissions',
       'Payments',
+      'Deleted Items',
       'Sport Rules',
     ]);
+  });
+
+  it('puts Deleted Items in the Admin menu, linked to its page', () => {
+    const item = buildUnifiedSidebarConfig([UserRole.SITE_ADMIN])
+      .groups.find(g => g.title === 'Admin')
+      ?.items.find(i => i.title === 'Deleted Items');
+    expect(item?.href).toBe('/admin/deleted-items');
   });
 
   it('shows the waiting-clubs count on Onboarding only when it is not zero', () => {

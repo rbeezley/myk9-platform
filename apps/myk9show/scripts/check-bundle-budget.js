@@ -61,9 +61,13 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // brought initialJs and maxChunk down to the figures below. The total is unchanged, so the
 // precache ceiling stays. Ratchet down only.
 export const BUDGETS = {
-  initialJsKb: 1275, // entry + eager (modulepreload) vendor chunks
+  initialJsKb: 1030, // entry + eager (modulepreload) vendor chunks; MYK9-2584 measured 938.5 (was 1180.7) with the database client out of the landing page
   initialCssKb: 325, // stylesheets linked from index.html
-  maxChunkKb: 1360, // ceiling for any single JS chunk (today the router file)
+  maxChunkKb: 1345, // ceiling for any single JS chunk (today react-pdf, 1222.8 KB; router 1109.6 KB)
+  // The router file holds the signed-in shell every signed-in page loads. It has its own ceiling,
+  // because it is no longer the largest chunk and `maxChunkKb` alone would let 120 KB (framer-motion,
+  // MYK9-2586) come back unnoticed. About 10% above 1109.6 KB.
+  routerChunkKb: 1220,
   precacheTotalKb: 13312, // 13 MB: everything the service worker fetches on first visit
   precacheNonCodeFileKb: 1024, // any precached file that is not .js/.css (MYK9-1356)
 };
@@ -81,13 +85,16 @@ export const ENV_MISSING_MARKER = 'Missing environment variable: VITE_';
  * A "PDF chunk" is a built JS chunk containing one of these case-sensitive
  * markers. Both survive minification: `yoga` is react-pdf's layout engine
  * (identifiers such as yogaNode), `fontkit` is the instance check in pdf-lib's
- * "no `fontkit` instance was found" error. Verified on the built chunks in
+ * "no `fontkit` instance was found" error, and `jsPDF PubSub` is a string inside jsPDF
+ * itself (MYK9-2582: a ~400 KB chunk of it rode along on Reports, Show Desk and Results
+ * for weeks because nothing here looked for it; it is in exactly one built chunk). Verified on the built chunks in
  * dist/assets/scripts; a marker that stops matching shows as a guard that
  * finds no PDF chunks, which the CLI prints.
  */
 export const PDF_CHUNK_MARKERS = [
   { kind: 'react-pdf', marker: 'yoga' },
   { kind: 'pdf-lib', marker: 'fontkit' },
+  { kind: 'jspdf', marker: 'jsPDF PubSub' },
 ];
 
 /**
@@ -110,7 +117,8 @@ export const PDF_CHUNK_POLICY = {
     /^buildJudgeRecordPdf$/, // judge's record (MYK9-1924 phase 2b), dynamic from JudgeRecordPanelBody
     /^buildAfterShowPackets$/, // after-show packet (MYK9-1924 phase 2a), dynamic from AfterShowPanelBody
     /^packetFooter$/, // footer stamped on every packet page; shared by the three packet builders above
-    /^renderJudgeReviewPdf$/, // judge review page drawing, shared by buildJudgeReviewPdf and buildJudgeRecordPdf (both dynamic); jsPDF sits with pdf-lib since MYK9-2085
+    /^renderJudgeReviewPdf$/, // judge review page drawing, shared by buildJudgeReviewPdf and buildJudgeRecordPdf (both dynamic)
+    /^renderPacketPdf$/, // the app's jsPDF binding of the emergency packet renderer (MYK9-2582), dynamic
     /^pdfForm$/, // AcroForm filler: shared by officialPdfDownload and the Reports route
     /^akcScentWorkCertificationPage$/, // certification page builder, shared by Reports and the after-show packet
     /^officialPdfDownload$/, // Reports page official PDFs, dynamic
@@ -280,6 +288,7 @@ export function collectBundleStats(distDir) {
     initialJsFiles: initialJs.map(f => ({ file: f, kb: sizeKb(f) })),
     initialCssFiles: initialCss.map(f => ({ file: f, kb: sizeKb(f) })),
     largestChunk: allChunks[0] ?? { file: '(none)', kb: 0 },
+    routerChunk: allChunks.find(c => /(^|[\\/])router-[^\\/]*\.js$/.test(c.file)) ?? null,
     chunkCount: allChunks.length,
   };
 }
@@ -319,6 +328,17 @@ export function evaluateBudgets(stats, budgets = BUDGETS) {
       metric: `Largest chunk (${stats.largestChunk.file})`,
       actual: stats.largestChunk.kb,
       budget: budgets.maxChunkKb,
+    });
+  }
+  // `routerChunk` is null when a build was collected but no router file was found: fail rather than
+  // pass vacuously. Stats without the field (unit tests of other rules) skip the check.
+  if (stats.routerChunk === null) {
+    violations.push({ metric: 'Router chunk (router-*.js) not found', actual: 0, budget: 1 });
+  } else if (stats.routerChunk && stats.routerChunk.kb > budgets.routerChunkKb) {
+    violations.push({
+      metric: `Router chunk (${stats.routerChunk.file})`,
+      actual: stats.routerChunk.kb,
+      budget: budgets.routerChunkKb,
     });
   }
   violations.push(...evaluatePdfChunkImports(stats.pdfStaticImports ?? []));
@@ -370,6 +390,9 @@ function runCli() {
   console.log(`   Initial CSS:  ${stats.initialCssKb} KB / ${BUDGETS.initialCssKb} KB`);
   console.log(
     `   Largest chunk: ${stats.largestChunk.kb} KB / ${BUDGETS.maxChunkKb} KB  (${stats.largestChunk.file})`
+  );
+  console.log(
+    `   Router chunk: ${stats.routerChunk?.kb ?? '(missing)'} KB / ${BUDGETS.routerChunkKb} KB`
   );
   console.log(`   Chunk count:  ${stats.chunkCount}`);
   console.log(`   PDF chunks:   ${stats.pdfChunkFiles.join(', ') || '(none found)'}`);

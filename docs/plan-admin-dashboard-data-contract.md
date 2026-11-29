@@ -202,6 +202,13 @@ Day boundary is Eastern, matching show schedules, and the design is right that t
 
 ### Triage queue — **derive read-only, build nothing**
 
+> **Update 2026-11-28 (MYK9-2557, owner decision 3):** the list now reads **four** sources, not two:
+> failing checks, unresolved operator alerts, support tickets with status Open, and pending role
+> requests. The owner's words: **"In Needs a look"**. It is still derived: no owner field, no stored
+> severity (a show-day ticket is High, any other item Medium; both come from the source). A ticket
+> set to Waiting or Resolved, and a role request that is answered, leave the list on their own; there
+> is no Resolve button here. The table below describes the original two sources.
+
 | Field      | Verdict                                                                                                                                                                           |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Items      | **EXISTS** — failing checks + unresolved alerts. Both already parsed.                                                                                                             |

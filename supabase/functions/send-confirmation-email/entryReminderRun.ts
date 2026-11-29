@@ -8,9 +8,10 @@ import {
   groupConfirmationsByExhibitor,
   type ConfirmationEntry,
   type ConfirmationGroup,
-  type ConfirmationRecipient,
   type ConfirmationShow,
+  type OwnerRecipients,
 } from './entryConfirmations.ts';
+import { resolveOwnerRecipient } from '../_shared/exhibitorRecipient.ts';
 import type { ConfirmationSendResult } from './entryConfirmationRun.ts';
 import type { HeritageEmailData } from './heritage-email.ts';
 import {
@@ -54,12 +55,8 @@ export interface EntryReminderDeps {
   loadSentEntries(showIds: string[]): Promise<ConfirmationEntry[]>;
   /** Marks entries 'covered': accepted after her reminder for the show went, so never sent one. */
   markCovered(entryIds: string[]): Promise<void>;
-  loadRecipients(args: { registrationIds: string[]; handlerIds: string[] }): Promise<{
-    byRegistration: Map<string, ConfirmationRecipient | null>;
-    byHandler: Map<string, ConfirmationRecipient>;
-    registrationsRead: boolean;
-    handlersRead: boolean;
-  }>;
+  /** MYK9-2506: the dog owners the reminders go to, by person id. */
+  loadRecipients(args: { ownerIds: string[] }): Promise<OwnerRecipients>;
   loadJudges(classIds: string[]): Promise<Map<string, string>>;
   /** Stamps the entries still claimable and still live; returns the ids it stamped. */
   claim(entryIds: string[], nowIso: string, staleBeforeIso: string): Promise<string[]>;
@@ -118,8 +115,7 @@ export async function runEntryReminders(deps: EntryReminderDeps): Promise<EntryR
   ];
   const batchEntries = batch.flatMap(group => group.entries);
   const recipients = await deps.loadRecipients({
-    registrationIds: unique(batch.map(group => group.registrationId)),
-    handlerIds: unique(batchEntries.map(entry => entry.handler_id)),
+    ownerIds: unique(batch.map(group => group.ownerId)),
   });
   const judges = await deps.loadJudges(unique(batchEntries.map(entry => entry.class_id)));
 
@@ -129,9 +125,9 @@ export async function runEntryReminders(deps: EntryReminderDeps): Promise<EntryR
   for (const group of batch) {
     const show = showById.get(group.showId);
     if (!show) continue;
-    const resolved = resolveRecipient(group, recipients);
+    const resolved = resolveOwnerRecipient(group.ownerId, recipients);
     if (resolved === 'unknown') {
-      // A failed read is not "no registration": never fall back to the handler. Next run.
+      // A failed read is not "no owner": never guess another person. Next run.
       skipped++;
       continue;
     }
@@ -212,20 +208,4 @@ export async function runEntryReminders(deps: EntryReminderDeps): Promise<EntryR
   }
 
   return { sent, failed, skipped, deferred: groups.length - batch.length };
-}
-
-/** Her registration's person; the entry's handler only when that read succeeded and found none. */
-function resolveRecipient(
-  group: ConfirmationGroup,
-  recipients: Awaited<ReturnType<EntryReminderDeps['loadRecipients']>>
-): ConfirmationRecipient | null | 'unknown' {
-  if (group.registrationId) {
-    if (!recipients.registrationsRead) return 'unknown';
-    const person = recipients.byRegistration.get(group.registrationId);
-    if (person) return person;
-  }
-  const handlerId = group.registrationId ? group.entries[0]!.handler_id : group.handlerId;
-  if (!handlerId) return null;
-  if (!recipients.handlersRead) return 'unknown';
-  return recipients.byHandler.get(handlerId) ?? null;
 }

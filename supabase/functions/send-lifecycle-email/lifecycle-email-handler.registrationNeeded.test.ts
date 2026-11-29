@@ -78,7 +78,7 @@ describe('generic send of a registration_number_needed job', () => {
     expect(calls.filter(call => call.action === 'update' || call.action === 'insert')).toEqual([]);
   });
 
-  it('skips an automatic job too: only the drain sends it (MYK9-2124)', async () => {
+  it('refuses an automatic job: only the drain sends it (MYK9-2124, MYK9-2426)', async () => {
     const fetch = vi.fn(async () => ({ ok: true, json: async () => ({ id: 'resend-1' }) }));
     const autoJob = {
       ...readyJob,
@@ -94,17 +94,13 @@ describe('generic send of a registration_number_needed job', () => {
       resendApiKey: 'resend-key',
     });
 
-    const result = await handler({
-      body: { action: 'send', show_id: 'show-1', job_ids: ['job-auto'] },
-      user: { id: 'secretary-1' },
-      supabase: supabase as Parameters<typeof handler>[0]['supabase'],
-    });
-
-    expect(result).toMatchObject({
-      sent: 0,
-      skipped: 1,
-      results: [{ jobId: 'job-auto', status: 'skipped', reason: 'automatic' }],
-    });
+    await expect(
+      handler({
+        body: { action: 'send', show_id: 'show-1', job_ids: ['job-auto'] },
+        user: { id: 'secretary-1' },
+        supabase: supabase as Parameters<typeof handler>[0]['supabase'],
+      })
+    ).rejects.toMatchObject({ status: 409, message: 'This email now sends by itself' });
     expect(fetch).not.toHaveBeenCalled();
     expect(calls.filter(call => call.action === 'update' || call.action === 'insert')).toEqual([]);
   });

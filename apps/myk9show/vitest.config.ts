@@ -89,10 +89,13 @@ export default defineConfig({
       '../../supabase/functions/send-lifecycle-email/lifecycle-email-pullOut.test.ts',
       '../../supabase/functions/send-lifecycle-email/lifecycle-email-refundDenied.test.ts',
       '../../supabase/functions/send-lifecycle-email/lifecycle-email-showCancelled.test.ts',
+      '../../supabase/functions/send-lifecycle-email/lifecycle-email-resultsAvailable.test.ts',
       '../../supabase/functions/send-lifecycle-email/lifecycle-email-route.test.ts',
       '../../supabase/functions/send-results/authz.test.ts',
       '../../supabase/functions/send-results/testClub.test.ts',
       '../../supabase/functions/send-email/authz.test.ts',
+      '../../supabase/functions/send-email/entryDecisionEmail.test.ts',
+      '../../supabase/functions/_shared/exhibitorRecipient.test.ts',
       '../../supabase/functions/send-email/recipientResolution.test.ts',
       '../../supabase/functions/send-registration-email/*.test.ts',
       '../../supabase/functions/validate-passcode/*.test.ts',
@@ -133,6 +136,8 @@ export default defineConfig({
       'supabase/functions/cron-waitlist-expiration/*.test.ts',
       // MYK9-2541: the nightly Stripe processing-fee backfill.
       'supabase/functions/cron-stripe-fee-backfill/*.test.ts',
+      // MYK9-1957: the nightly Stripe reconciliation.
+      'supabase/functions/cron-stripe-reconcile/*.test.ts',
     ],
     exclude: [
       '**/node_modules/**',

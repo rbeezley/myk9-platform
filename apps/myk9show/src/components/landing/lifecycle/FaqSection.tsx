@@ -1,13 +1,15 @@
 import { FAQ_ITEMS, withFee } from './landingFacts';
 import { useLandingFeeLabel } from './useLandingFeeLabel';
+import { useNearViewport } from './useNearViewport';
 
 // Six questions a club board asks. Each opens in place (native <details>, so it works with no
 // script and from the keyboard): the page has a length budget on a phone
 // (landing-lifecycle.spec.ts, "page length is 8 to 14 screens"), and six open answers broke it.
 export function FaqSection() {
-  const feeLabel = useLandingFeeLabel();
+  const { ref, near } = useNearViewport<HTMLElement>();
+  const feeLabel = useLandingFeeLabel(near);
   return (
-    <section className="l-section lc-faq" id="faq" aria-labelledby="faq-title">
+    <section ref={ref} className="l-section lc-faq" id="faq" aria-labelledby="faq-title">
       <div className="l-container">
         <h2 id="faq-title" className="l-h2">
           Questions clubs ask

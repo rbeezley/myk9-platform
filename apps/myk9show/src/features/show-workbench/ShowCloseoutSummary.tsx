@@ -12,6 +12,7 @@ import {
 } from '@/features/show-closeout/flaggedPulls';
 import type { CloseoutFlaggedPulls } from '@/features/show-closeout/useCloseoutFlaggedPulls';
 import { FlaggedPullsOffDesk } from '@/features/show-closeout/FlaggedPullsOffDesk';
+import type { PaymentDueRead } from '@/features/show-closeout/paymentDue';
 import {
   listShowIncidentCloseout,
   showIncidentCloseoutQueryKey,
@@ -33,6 +34,8 @@ interface ShowCloseoutSummaryProps {
   deskWindow: DeskCollectionWindow | null;
   /** The close step's one flag read, shared with the close action and the Finish list (MYK9-2180). */
   flaggedPulls: CloseoutFlaggedPulls;
+  /** The close action's payment read (MYK9-2552), so the chip never says "Ready" beside it. */
+  paymentDue?: PaymentDueRead | undefined;
 }
 
 const STAT_LABEL_CLASS = 'text-xs font-medium uppercase text-muted-foreground';
@@ -43,6 +46,7 @@ export function ShowCloseoutSummary({
   entries,
   deskWindow,
   flaggedPulls,
+  paymentDue,
 }: ShowCloseoutSummaryProps) {
   // Cash and check money is read from the payments ledger (MYK9-677), online
   // like the incident read below; see services/database/show-payments.ts.
@@ -96,6 +100,12 @@ export function ShowCloseoutSummary({
       flaggedPulls.status === 'read'
         ? flaggedPulls.dogCount
         : flaggedPulls.status === 'failed'
+          ? null
+          : undefined,
+    paymentDueFormCount:
+      paymentDue?.status === 'read'
+        ? paymentDue.formCount
+        : paymentDue?.status === 'failed'
           ? null
           : undefined,
     hasEntries: recon.totalEntryCount > 0,

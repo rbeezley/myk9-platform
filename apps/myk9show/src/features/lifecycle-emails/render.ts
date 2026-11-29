@@ -1,5 +1,6 @@
 import type { LifecycleEmailStepType } from './types';
 import { buildMultiEntryDecisionLines } from './multiEntryDecision';
+import { formatResultsAvailableEmail } from '../../../../../supabase/functions/_shared/resultsAvailableEmail.ts';
 
 export interface LifecycleEmailShowContext {
   name: string;
@@ -178,18 +179,12 @@ export function buildLifecycleEmailDraft(input: LifecycleEmailPreviewInput): {
         ]),
       };
     case 'results_available':
-      return {
-        subject: `Results from ${showName} are ready`,
-        body: joinLines([
-          greeting,
-          '',
-          `Results from ${showName} are ready.`,
-          '',
-          input.resultsUrl ? `View your results: ${input.resultsUrl}` : null,
-          '',
-          'Please contact the show secretary with questions.',
-        ]),
-      };
+      // MYK9-2426: the same text the server sends (one formatter for both).
+      return formatResultsAvailableEmail({
+        showName,
+        recipientName: input.recipient.name,
+        resultsUrl: input.resultsUrl,
+      });
     // MYK9-2124: the server writes and sends this one itself, from the show's data at send
     // time (send-lifecycle-email, lifecycle-email-showChanged.ts); no screen drafts it.
     case 'show_changed':

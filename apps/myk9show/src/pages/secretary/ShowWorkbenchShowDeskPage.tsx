@@ -23,6 +23,7 @@ import {
 import { SelfCheckinTool } from '@/features/show-workbench/SelfCheckinTool';
 import { getTrialTimezone } from '@/features/registries';
 import { useResultSubmissions } from '@/hooks/mutations/useResultSubmission';
+import { trialResultsInAt } from '@/features/show-closeout/submissionTimes';
 import { useQuery } from '@tanstack/react-query';
 import { useShowEntriesRefreshAfterWrite } from './useShowEntriesRefreshAfterWrite';
 import {
@@ -171,21 +172,15 @@ function ShowWorkbenchShowDeskBody() {
     [associatedTrials, entriesKnown, entryTallies, trialClasses]
   );
 
-  const showMapTrials = useMemo(() => {
-    // Both an emailed submission (`sent`) and a manually-recorded one
-    // (`submitted`, filed through the org's portal) mean results are in to the
-    // org — count either as "submitted" for the show-map readiness stamp.
-    const sentSubmissions = resultSubmissions.filter(
-      row => row.status === 'sent' || row.status === 'submitted'
-    );
-    const showSubmittedAt = sentSubmissions.find(row => !row.trial_id)?.submitted_at;
-
-    return associatedTrials.map(trial => ({
-      ...trial,
-      resultSubmittedAt:
-        sentSubmissions.find(row => row.trial_id === trial.id)?.submitted_at ?? showSubmittedAt,
-    }));
-  }, [associatedTrials, resultSubmissions]);
+  // The show-map readiness stamp: sent or marked submitted, never an undone record.
+  const showMapTrials = useMemo(
+    () =>
+      associatedTrials.map(trial => ({
+        ...trial,
+        resultSubmittedAt: trialResultsInAt(resultSubmissions, trial),
+      })),
+    [associatedTrials, resultSubmissions]
+  );
 
   const effectiveJudges = useMemo(
     () =>

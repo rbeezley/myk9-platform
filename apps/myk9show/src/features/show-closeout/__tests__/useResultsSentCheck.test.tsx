@@ -71,6 +71,20 @@ describe('useResultsSentCheck', () => {
     expect(mocks.getChanges).toHaveBeenCalledWith('show-1', '2026-11-14T19:40:00.000Z');
   });
 
+  it('leaves an undone record out of the submissions every screen reads (MYK9-2432)', async () => {
+    mocks.submissions.mockReturnValue([
+      { id: 'undone', status: 'submitted', organization: 'AKC', withdrawn_at: '2026-11-14T20:00Z' },
+      { id: 'live', status: 'submitted', organization: 'UKC', withdrawn_at: null },
+    ]);
+    function SubmissionsProbe() {
+      const { submissions } = useResultsSentCheck('show-1', CLASSES);
+      const ids = (submissions as readonly { id?: string }[] | null)?.map(row => row.id).join(',');
+      return <div data-testid="ids">{ids ?? 'null'}</div>;
+    }
+    render(<SubmissionsProbe />);
+    expect(await screen.findByTestId('ids')).toHaveTextContent(/^live$/);
+  });
+
   it('shows loading, not the old map, after a queued correction syncs, until the re-read settles', async () => {
     render(<Probe classes={CLASSES} />);
     await waitFor(() => expect(screen.getByTestId('state')).toHaveTextContent('read'));

@@ -86,7 +86,7 @@ describe('the confirmation claim lease (MYK9-2088)', () => {
     expect(error).toHaveBeenCalledWith(
       'Confirmation accepted by the provider but could not be marked sent',
       expect.objectContaining({
-        group: 'show-1:registration:reg-ada',
+        group: 'show-1:registration:reg-ada:owner:owner-ada',
         idempotencyKey: sends[0]!.idempotencyKey,
         messageId: 'msg-1',
       })

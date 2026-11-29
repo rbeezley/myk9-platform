@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
@@ -77,5 +77,50 @@ describe('the Ready for show day paperwork link, with the cockpit already mounte
 
     await user.click(screen.getByRole('button', { name: 'Permissions resolved' }));
     expect(await screen.findByText('Packet for trial-1')).toBeInTheDocument();
+  });
+});
+
+// MYK9-2075 / MYK9-2575: a class on the day gives the cockpit something to focus, so its
+// normalizing effect rewrites the URL on arrival; the packet link must survive that rewrite.
+const snapshotWithClass: SecretaryCockpitSnapshot = {
+  ...snapshot,
+  classes: [
+    {
+      id: 'class-1',
+      trialId: 'trial-1',
+      name: 'Container Novice',
+      classOrder: 0,
+      lifecycle: 'not-started',
+      entryCount: 10,
+      scoredCount: 0,
+      actions: [],
+      paperwork: [],
+      entryRows: [],
+      attention: [],
+    },
+  ],
+};
+
+function LinkHarness() {
+  return (
+    <>
+      <SecretaryCockpit snapshot={snapshotWithClass} canManageShow onCommand={vi.fn()} />
+      <Link to="/shows/show-1?day=2026-07-20&packet=trial-1">Print trial 1 paperwork</Link>
+      <p data-testid="search">{useLocation().search}</p>
+    </>
+  );
+}
+
+describe('a ?day=&packet= link, through the cockpit URL normalization', () => {
+  it('opens the packet panel and keeps it open after the cockpit rewrites the URL', async () => {
+    const user = userEvent.setup();
+    render(<LinkHarness />, { initialRoute: '/shows/show-1' });
+
+    await user.click(screen.getByRole('link', { name: 'Print trial 1 paperwork' }));
+
+    expect(await screen.findByText('Packet for trial-1')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('search')).toHaveTextContent('focus='));
+    expect(screen.getByTestId('search')).toHaveTextContent('packet=trial-1');
+    expect(screen.getByText('Packet for trial-1')).toBeInTheDocument();
   });
 });

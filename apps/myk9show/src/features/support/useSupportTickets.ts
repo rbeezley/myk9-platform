@@ -23,11 +23,15 @@ export const supportTicketKeys = {
 
 export function useSupportTickets(
   status?: SupportTicketStatus,
-  options?: ListSupportTicketsOptions
+  options?: ListSupportTicketsOptions & {
+    /** Keep the read current on a page that stays open; not part of the query key. */
+    refetchIntervalMs?: number;
+  }
 ) {
   return useQuery({
     queryKey: supportTicketKeys.list(status, options),
     queryFn: () => listSupportTickets(status, options),
+    ...(options?.refetchIntervalMs ? { refetchInterval: options.refetchIntervalMs } : {}),
   });
 }
 

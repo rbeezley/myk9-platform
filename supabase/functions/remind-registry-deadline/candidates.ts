@@ -166,6 +166,8 @@ export async function loadReminderCandidates(
           .from('result_submissions')
           .select('id, show_id, organization, status, submitted_at')
           .in('show_id', ids)
+          // An undone record (MYK9-2432) is kept, but the results are not in.
+          .is('withdrawn_at', null)
           .order('id')
           .range(from, to)
       ))

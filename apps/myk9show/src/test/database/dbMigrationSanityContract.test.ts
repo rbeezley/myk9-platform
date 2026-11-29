@@ -52,9 +52,9 @@ describe('DB migration sanity contracts', () => {
     expect(switchRead).toContain(".eq('step_type', 'accepted')");
     expect(switchRead).toContain(".eq('is_enabled', false)");
 
-    // A failed recipient read is reported, never read as "no registration".
+    // A failed recipient read is reported, never read as "no owner" (MYK9-2506: the dog owner).
     const recipients = sliceBetween(source, 'loadRecipients: async', 'loadJudges: async');
-    expect(recipients).toContain('registrationsRead = false');
+    expect(recipients).toContain('ownersRead: false');
 
     const claim = sliceBetween(source, 'claim: async', 'markSent: async');
     expect(claim).toContain(".is('confirmation_email_sent_at', null)");

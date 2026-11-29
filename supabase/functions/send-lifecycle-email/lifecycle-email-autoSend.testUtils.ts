@@ -26,6 +26,7 @@ export function makeAutoSendSupabase(
     { show_id: 'show-1', step_type: 'judge_changed', is_enabled: true },
     { show_id: 'show-1', step_type: 'entry_changed', is_enabled: true },
     { show_id: 'show-1', step_type: 'show_cancelled', is_enabled: true },
+    { show_id: 'show-1', step_type: 'results_available', is_enabled: true },
   ];
   // person-1's current address, unless a test says otherwise.
   tables.people ??= [];

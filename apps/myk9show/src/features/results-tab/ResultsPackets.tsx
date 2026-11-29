@@ -6,6 +6,7 @@ import { TrialPacketPanel } from '@/features/show-map/cockpit/trialPacket/TrialP
 import { useFastShowDetails } from '@/hooks/useFastShowDetails';
 import type { SecretaryEntry } from '@/services/database/entries';
 import type { CloseoutFlaggedPulls } from '@/features/show-closeout/useCloseoutFlaggedPulls';
+import type { PaymentDueRead } from '@/features/show-closeout/paymentDue';
 import type { SyncableTrial } from '@/store/trial-store-types';
 
 import type { ResultsClassRow } from './buildResultsClassRows';
@@ -32,6 +33,7 @@ export function ResultsPackets({
   entries,
   entriesTrusted,
   flaggedPulls,
+  paymentDue,
   entriesReadable,
   timeZone,
 }: {
@@ -41,6 +43,7 @@ export function ResultsPackets({
   entries: readonly SecretaryEntry[];
   entriesTrusted: boolean;
   flaggedPulls: CloseoutFlaggedPulls;
+  paymentDue: PaymentDueRead;
   entriesReadable: boolean;
   timeZone: string;
 }) {
@@ -72,6 +75,7 @@ export function ResultsPackets({
         entries={entries}
         entriesTrusted={entriesTrusted}
         flaggedPulls={flaggedPulls}
+        paymentDue={paymentDue}
         entriesReadable={entriesReadable}
         onOpenAfterShow={trialId => setPacket({ kind: 'after-show', trialId })}
       />

@@ -89,6 +89,7 @@ export default defineConfig({
       '../../supabase/functions/send-lifecycle-email/lifecycle-email-pullOut.test.ts',
       '../../supabase/functions/send-lifecycle-email/lifecycle-email-refundDenied.test.ts',
       '../../supabase/functions/send-lifecycle-email/lifecycle-email-showCancelled.test.ts',
+      '../../supabase/functions/send-lifecycle-email/lifecycle-email-resultsAvailable.test.ts',
       '../../supabase/functions/send-lifecycle-email/lifecycle-email-route.test.ts',
       '../../supabase/functions/send-results/authz.test.ts',
       '../../supabase/functions/send-results/testClub.test.ts',

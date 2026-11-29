@@ -45,8 +45,7 @@ const STEP_LABELS: Record<LifecycleEmailStepSummary['stepType'], string> = {
 
 // The reminder batches remain deferred until a producer exists (MYK9-318; follow-up tracked
 // with the producer work in MYK9-228). Showing their controls would imply that enabling them
-// schedules work that currently cannot be created. Results available has one: the database
-// queues each exhibitor's email when the show's last class is released (MYK9-2076).
+// schedules work that currently cannot be created. Results available has one (MYK9-2076).
 const PRODUCER_BACKED_STEP_TYPES = new Set<LifecycleEmailStepSummary['stepType']>([
   'accepted',
   'waitlisted',
@@ -67,8 +66,9 @@ const SEND_ON_DEMAND_STEP_TYPES = new Set<LifecycleEmailStepSummary['stepType']>
 ]);
 
 // Sent by the server itself a few quiet minutes after the change (MYK9-2124): the toggle stays,
-// there is nothing to review.
+// there is nothing to review. Results available: five minutes after the last release (MYK9-2426).
 const AUTOMATIC_STEP_TYPES = new Set<LifecycleEmailStepSummary['stepType']>([
+  'results_available',
   'show_changed',
   'judge_changed',
   'entry_changed',

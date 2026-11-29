@@ -42,24 +42,6 @@ describe('reviewed lifecycle email batch preparation', () => {
     expect(batch.canReview).toBe(false);
   });
 
-  it('requires secretary results-ready confirmation before results review', () => {
-    const batch = prepareReviewedLifecycleEmailBatch({
-      showId: 'show-1',
-      startDate: '2026-09-15',
-      endDate: '2026-09-16',
-      timezone: 'America/Chicago',
-      stepType: 'results_available',
-      isStepEnabled: true,
-      now: new Date('2026-09-17T15:00:00Z'),
-      resultsReadyConfirmed: false,
-      recipients: [recipient],
-    });
-
-    expect(batch.isDue).toBe(true);
-    expect(batch.canReview).toBe(false);
-    expect(batch.warnings).toContain('Results need secretary confirmation before review.');
-  });
-
   it('does not prepare disabled steps for review', () => {
     const batch = prepareReviewedLifecycleEmailBatch({
       showId: 'show-1',

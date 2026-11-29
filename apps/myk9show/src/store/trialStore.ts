@@ -6,6 +6,7 @@ import {
 } from '@/services/replication';
 import { reportDebug } from '@/utils/standardizedErrorHandler';
 import { syncReplicatedShowDates } from './deriveShowDatesFromTrials';
+import { indexById, mergeById } from './mergeById';
 
 import type {
   SyncableTrial,
@@ -258,10 +259,7 @@ export const useTrialStore = create<TrialStore>()((set, get) => ({
         const currentTrials = get().trials;
 
         // Merge replicated data with existing local-only fields
-        const mergedTrials = replicatedTrials.map(replicated => {
-          const existing = currentTrials.find(t => t.id === replicated.id);
-          return mergeTrialData(replicated, existing);
-        });
+        const mergedTrials = mergeById(replicatedTrials, currentTrials, mergeTrialData);
 
         set({
           trials: mergedTrials,
@@ -308,11 +306,17 @@ export const useTrialStore = create<TrialStore>()((set, get) => ({
 
       // Group classes by trialId, merging with existing local data
       const grouped: Record<string, SyncableTrialClass[]> = {};
+      const currentByTrial = new Map<string, Map<string, SyncableTrialClass>>();
       for (const replicated of allClasses) {
         const trialId = replicated.trialId || replicated.trial_id;
         if (!trialId) continue;
 
-        const existing = currentClasses[trialId]?.find(c => c.id === replicated.id);
+        let currentById = currentByTrial.get(trialId);
+        if (!currentById) {
+          currentById = indexById(currentClasses[trialId] ?? []);
+          currentByTrial.set(trialId, currentById);
+        }
+        const existing = currentById.get(replicated.id);
         const merged = mergeTrialClassData(replicated, existing);
 
         if (!grouped[trialId]) grouped[trialId] = [];
@@ -573,10 +577,7 @@ export const useTrialStore = create<TrialStore>()((set, get) => ({
     const unsubTrials = replicatedTrialsTable.subscribe(
       trials => {
         const currentTrials = get().trials;
-        const mergedTrials = trials.map(replicated => {
-          const existing = currentTrials.find(t => t.id === replicated.id);
-          return mergeTrialData(replicated, existing);
-        });
+        const mergedTrials = mergeById(trials, currentTrials, mergeTrialData);
         set({
           trials: mergedTrials,
           trialsReadStatus: 'ready',
@@ -601,12 +602,18 @@ export const useTrialStore = create<TrialStore>()((set, get) => ({
       classes => {
         const currentClasses = get().trialClasses;
         const grouped: Record<string, SyncableTrialClass[]> = {};
+        const currentByTrial = new Map<string, Map<string, SyncableTrialClass>>();
 
         for (const replicated of classes) {
           const trialId = replicated.trialId || replicated.trial_id;
           if (!trialId) continue;
 
-          const existing = currentClasses[trialId]?.find(c => c.id === replicated.id);
+          let currentById = currentByTrial.get(trialId);
+          if (!currentById) {
+            currentById = indexById(currentClasses[trialId] ?? []);
+            currentByTrial.set(trialId, currentById);
+          }
+          const existing = currentById.get(replicated.id);
           const merged = mergeTrialClassData(replicated, existing);
 
           if (!grouped[trialId]) grouped[trialId] = [];

@@ -4,6 +4,7 @@ import {
   replicatedEntriesTable,
   type ReplicatedClass,
 } from '@/services/replication';
+import { mergeById } from './mergeById';
 import { formatDateLocal } from '@/utils/dateLocal';
 import { getLastModifiedBy } from '@/utils/authHelpers';
 import { reportDebug } from '@/utils/standardizedErrorHandler';
@@ -248,15 +249,8 @@ export const useClassStore = create<ClassStoreState>()((set, get): ClassStoreSta
         const currentClasses = get().classes;
         const currentEntries = get().entries;
 
-        const mergedClasses = replicatedClasses.map(replicated => {
-          const existing = currentClasses.find(c => c.id === replicated.id);
-          return mergeClassData(replicated, existing);
-        });
-
-        const mergedEntries = replicatedEntries.map(replicated => {
-          const existing = currentEntries.find(e => e.id === replicated.id);
-          return mergeEntryData(replicated, existing);
-        });
+        const mergedClasses = mergeById(replicatedClasses, currentClasses, mergeClassData);
+        const mergedEntries = mergeById(replicatedEntries, currentEntries, mergeEntryData);
 
         set({ classes: mergedClasses, entries: mergedEntries, isLoading: false });
         reportDebug('store', 'Loaded from replicated tables', {
@@ -431,20 +425,14 @@ export const useClassStore = create<ClassStoreState>()((set, get): ClassStoreSta
     // Subscribe to classes
     const unsubClasses = replicatedClassesTable.subscribe(classes => {
       const currentClasses = get().classes;
-      const mergedClasses = classes.map(replicated => {
-        const existing = currentClasses.find(c => c.id === replicated.id);
-        return mergeClassData(replicated, existing);
-      });
+      const mergedClasses = mergeById(classes, currentClasses, mergeClassData);
       set({ classes: mergedClasses });
     });
 
     // Subscribe to entries
     const unsubEntries = replicatedEntriesTable.subscribe(entries => {
       const currentEntries = get().entries;
-      const mergedEntries = entries.map(replicated => {
-        const existing = currentEntries.find(e => e.id === replicated.id);
-        return mergeEntryData(replicated, existing);
-      });
+      const mergedEntries = mergeById(entries, currentEntries, mergeEntryData);
       set({ entries: mergedEntries });
     });
 

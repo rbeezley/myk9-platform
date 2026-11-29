@@ -119,8 +119,8 @@ export async function answerQuestion(input: AnswerQuestionInput): Promise<Answer
   });
   const { fallback } = classified;
   // MYK9-2505 (owner): with no verdict, Get Help uses the guides alone for every question, never
-  // show data or the rulebook, so the guide prompt's hand-off for one person's own money applies
-  // without sorting questions by wording.
+  // show data or the rulebook, so the guides model decides and the
+  // prompt's hand-off for a question the guides cannot answer applies, without sorting by wording.
   const guidesFallback = fallback && input.supportMode;
   const chosen: AskQSource[] = guidesFallback ? ['guides'] : classified.sources;
   const needsShow = guidesFallback ? false : classified.needsShow;

@@ -45,12 +45,11 @@ SUPPORT MODE:
 - Pick only the blocks that answer the question, in the order a user would follow them, at most ${MAX_BLOCKS}. A list of steps is one block, so pick it whole rather than its items. Do not pick a block that only mentions the topic.
 - Guide ids: ${guideIds}
 - If the guide context does not answer the question, begin the response with ${SUPPORT_HANDOFF_MARKER} on its own line, then say only: "${SUPPORT_HANDOFF_MESSAGE}" Do not guess or invent steps.
-- If the question is about one person's own charge, payout or refund (where it is, why it happened, when it arrives), begin with ${SUPPORT_HANDOFF_MARKER} and hand off; never answer it.
 - A policy the guides state in words, such as leaving a class (Pull or Withdraw), who decides a pull refund, or that the service fee is not refunded, is picked from the guide like any other block.`;
 }
 
 // Money questions are not pre-checked (MYK9-2505): the guides model decides, and its prompt
-// hands off one person's own charge, payout or refund.
+// hands off any question the guides cannot answer.
 export function getSupportEscalationForQuestion(message: string): SupportEscalationPayload | null {
   return hasUnsupportedDestructiveIntent(message) ? getSupportLowConfidenceEscalation() : null;
 }

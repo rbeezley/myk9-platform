@@ -8,7 +8,7 @@ export function isPaymentOrRefundQuestion(message: string): boolean {
 
 // MYK9-2505 (owner decision 2026-11-28, option 1 twice): AskQ no longer sorts money questions
 // by wording. Every one reaches the guides, whose prompt forbids answering from account data and
-// hands off a question about one person's own charge, payout or refund. This keyword check stays
+// hands off what the guides cannot answer (MYK9-2589 removed the one-person line). This keyword check stays
 // for support triage (scripts/support-triage/carveOuts.ts), which only routes email to a person.
 // Do not bring a phrase list back to AskQ: three Codex rounds showed it cannot tell a policy
 // question from a dispute (#4539).

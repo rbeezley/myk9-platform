@@ -19,6 +19,8 @@ const SECTIONS: Array<readonly [string, string]> = [
 
 export function renderFieldGuideCover(ctx: CoverContext) {
   const { t, data, facts, dateRange } = ctx;
+  // MYK9-2611: AKC Ch. 3 section 15 requires the club's name on every premium.
+  const clubName = facts.clubName?.trim() ?? '';
   const showName = facts.showName || 'Premium Information';
   const monoFont = t.monoFont ?? 'IBM Plex Mono';
 
@@ -92,6 +94,18 @@ export function renderFieldGuideCover(ctx: CoverContext) {
       >
         {dateRange}
       </Text>
+      {clubName ? (
+        <Text
+          style={{
+            fontFamily: t.bodyFont,
+            fontSize: 11,
+            color: t.secondaryColor,
+            marginTop: 2,
+          }}
+        >
+          {clubName}
+        </Text>
+      ) : null}
 
       {/* Divider */}
       <View

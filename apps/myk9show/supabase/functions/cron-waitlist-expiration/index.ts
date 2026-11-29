@@ -18,7 +18,7 @@ import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import Stripe from 'npm:stripe@17.7.0';
 import * as Sentry from 'npm:@sentry/deno@10.62.0';
 import { createSentryCronClient } from '../_shared/sentryCronClient.ts';
-import { alertAdmin } from '../_shared/alertAdmin.ts';
+import { alertAdmin, resolveOperatorAlerts } from '../_shared/alertAdmin.ts';
 import { findExpiredOffers, runMonitoredWaitlistCron } from './cronOutcome.ts';
 import { runWaitlistOfferStep } from './offerStep.ts';
 import { createClient } from 'npm:@supabase/supabase-js@2.49.1';
@@ -121,6 +121,7 @@ Deno.serve(async req => {
   return runMonitoredWaitlistCron({
     client: sentryCronClient,
     alert: alertAdmin,
+    resolveAlerts: resolveOperatorAlerts,
     headers: corsHeaders,
     work: async () => {
       const results = {

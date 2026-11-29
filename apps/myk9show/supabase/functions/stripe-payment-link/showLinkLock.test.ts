@@ -15,7 +15,7 @@ interface LockRow {
 }
 
 /** In-memory show_money_locks: primary key on show_id, as the table has. */
-function fakeLockTable(options: { insertError?: DbError } = {}) {
+function fakeLockTable(options: { insertError?: DbError; deleteError?: DbError } = {}) {
   const rows = new Map<string, LockRow>();
   const client: ShowMoneyLockClient = {
     from: () => ({
@@ -47,6 +47,7 @@ function fakeLockTable(options: { insertError?: DbError } = {}) {
       delete: () => ({
         eq: (_column, showId) => ({
           eq: async (_lockColumn, lockId) => {
+            if (options.deleteError) return { error: options.deleteError };
             if (rows.get(showId as string)?.lock_id === lockId) rows.delete(showId as string);
             return { error: null };
           },
@@ -109,6 +110,19 @@ describe('withShowLinkLock', () => {
     ).rejects.toThrow('stripe down');
 
     expect(table.rows.size).toBe(0);
+  });
+
+  it('keeps the made link and logs when the lock cannot be released', async () => {
+    const table = fakeLockTable({ deleteError: { code: '08006', message: 'connection reset' } });
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const result = await withShowLinkLock(table.client, 'show-1', async () => 'cs_link');
+
+    expect(result).toEqual({ ok: true, value: 'cs_link' });
+    expect(logged).toHaveBeenCalledWith(
+      expect.stringContaining('Could not release the money lock for show show-1 (08006)')
+    );
+    logged.mockRestore();
   });
 
   it('holds the lock past the edge wall clock under the stripe-payment-link name', async () => {

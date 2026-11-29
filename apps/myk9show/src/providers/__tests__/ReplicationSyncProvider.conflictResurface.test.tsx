@@ -624,6 +624,10 @@ describe('ReplicationSyncProvider: answering a class-status conflict (MYK9-1993)
     await click('Discard');
 
     expect(await screen.findByText(/could not be discarded/)).toBeInTheDocument();
+    // Sonner removes a closed notice only after its exit animation (a 200ms timer), so wait it out.
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 500));
+    });
     expect(screen.getByRole('button', { name: 'Discard' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });

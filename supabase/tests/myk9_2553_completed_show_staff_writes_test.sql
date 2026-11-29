@@ -192,10 +192,12 @@ $$;
 reset role;
 do $$
 begin
-  if not exists (select 1 from public.entries
-                  where id = '00000000-0000-0000-0000-000002553064'
-                    and registration_id is not null) then
-    raise exception 'FAIL late entry missing or has no entry form';
+  if not exists (select 1 from public.entries e
+                   join public.enrollments en on en.id = e.registration_id
+                  where e.id = '00000000-0000-0000-0000-000002553064'
+                    and en.show_id = '00000000-0000-0000-0000-000002553011'
+                    and en.handler_id = '00000000-0000-0000-0000-000002553052') then
+    raise exception 'FAIL late entry is not on the exhibitor form for this show';
   end if;
 end;
 $$;
@@ -203,9 +205,14 @@ $$;
 -- 4a. Change an entry's class through the established path (move_up_entry, which the app
 -- calls). The SHOW is completed; the destination CLASS is not (move_up_entry refuses a
 -- completed or cancelled destination class, a class rule, not a show rule).
+select pg_temp.close_source_class();
 set local role authenticated;
 do $$
 begin
+  if (select status from public.classes where id = '00000000-0000-0000-0000-000002553031')
+     is distinct from 'completed' then
+    raise exception 'FAIL fixture: the source class is not completed before the move';
+  end if;
   perform public.move_up_entry('00000000-0000-0000-0000-000002553063',
     '00000000-0000-0000-0000-000002553032', '00000000-0000-0000-0000-000002553065');
   raise notice 'PASS secretary moves an entry to another class on a completed show';
@@ -225,6 +232,7 @@ end;
 $$;
 
 -- 4b. Change a class itself (the completed one).
+select pg_temp.close_source_class();
 set local role authenticated;
 do $$
 declare
@@ -232,6 +240,10 @@ declare
   v_name text;
   v_show text;
 begin
+  if (select status from public.classes where id = '00000000-0000-0000-0000-000002553031')
+     is distinct from 'completed' then
+    raise exception 'FAIL fixture: the source class is not completed before the class rename';
+  end if;
   update public.classes set name = 'MYK9-2553 Renamed Class'
    where id = '00000000-0000-0000-0000-000002553031';
   get diagnostics v_rows = row_count;

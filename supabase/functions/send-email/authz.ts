@@ -16,7 +16,7 @@ export interface SendEmailAuthData {
   registrationId?: string;
   ticketId?: string;
   /** entry_decision: the entries the email lists; all must be one owner's (MYK9-2506). */
-  entries?: Array<{ entryId?: unknown }>;
+  entries?: Array<{ entryId?: unknown; [field: string]: unknown }>;
 }
 
 export interface CallerRoleSource {
@@ -155,14 +155,24 @@ export async function assertSendEmailAuthorization(args: {
     throw new HttpError(403, 'Forbidden: show official role required');
   }
 
-  const entryIds = (args.data.entries ?? []).map(entry => entry?.entryId);
-  if (entryIds.length === 0 || entryIds.some(id => typeof id !== 'string' || !id)) {
+  const listed = (args.data.entries ?? []).map(entry => entry?.entryId);
+  const named = listed.filter(id => id !== undefined);
+  if (
+    named.length > 0 &&
+    (named.length < listed.length || named.some(id => typeof id !== 'string' || !id))
+  ) {
     throw new HttpError(400, 'Each listed entry needs its entryId');
   }
+  // A browser that predates entryIds names no entries: the email may then cover the whole form
+  // only when every live entry on it has one owner (else 400 several_owners below).
+  const entryIds =
+    named.length > 0
+      ? (named as string[])
+      : (registration.entries ?? []).filter(entry => !entry.deleted_at).map(entry => entry.id);
 
   // MYK9-2506: the recipient is the listed entries' one dog owner, read here, never the body's
   // `to` or the form's handler. Entries of two owners are two emails, never one.
-  const owner = resolveNamedEntriesOwner(registration.entries, entryIds as string[]);
+  const owner = resolveNamedEntriesOwner(registration.entries, entryIds);
   if (owner.kind === 'not_on_form') {
     throw new HttpError(400, 'Entries do not belong to this registration');
   }

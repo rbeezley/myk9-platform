@@ -31,8 +31,11 @@ export function EnrollmentCommunicationSection({
 }: EnrollmentCommunicationSectionProps) {
   // MYK9-2483: with no address on file a send cannot arrive, so offer none and say why here,
   // the one place this section explains it.
-  const hasEmail = recipients.some(recipient => recipient.email);
-  const severalOwners = recipients.length > 1;
+  const emails = recipients.flatMap(recipient => (recipient.email ? [recipient.email] : []));
+  const hasEmail = emails.length > 0;
+  const noAddress = recipients.flatMap((recipient, index) =>
+    recipient.email ? [] : [{ name: recipient.name, index }]
+  );
   return (
     <section
       className="border-t border-border/60 px-4 py-3"
@@ -68,28 +71,18 @@ export function EnrollmentCommunicationSection({
           another way.
         </p>
       ) : (
-        recipients.map((recipient, index) =>
-          // MYK9-2506: a form with dogs of two owners shows each owner's emails under their name.
-          recipient.email ? (
-            <div key={recipient.email}>
-              {severalOwners && (
-                <h4 className="mt-3 text-sm font-medium">{recipient.name ?? recipient.email}</h4>
-              )}
-              {showId && (
-                <ExhibitorEmailHistory
-                  showId={showId}
-                  recipientEmail={recipient.email}
-                  resend={resend}
-                />
-              )}
-            </div>
-          ) : (
+        <>
+          {/* MYK9-2506: one history for the whole form, across its dog owners' addresses. */}
+          {showId && (
+            <ExhibitorEmailHistory showId={showId} recipientEmails={emails} resend={resend} />
+          )}
+          {noAddress.map(({ name, index }) => (
             <p key={`no-address-${index}`} className="mt-3 text-sm text-muted-foreground">
-              {recipient.name ?? 'One owner'} has no email address on file, so an email cannot reach
-              them. Let them know another way.
+              {name ?? 'One owner'} has no email address on file, so an email cannot reach them. Let
+              them know another way.
             </p>
-          )
-        )
+          ))}
+        </>
       )}
     </section>
   );

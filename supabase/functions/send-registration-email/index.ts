@@ -12,9 +12,8 @@ import { createClient } from 'npm:@supabase/supabase-js@2.49.1';
 import { isReceiptSweepCaller } from './systemCaller.ts';
 import { resolveShowManager } from './managerAuthz.ts';
 import { formatUsShowDateRange } from './dateFormat.ts';
-import { buildRegistrationEmailHtml } from './registrationEmailHtml.ts';
+import { buildRegistrationEmailHtml, payAtShowMethod } from './registrationEmailHtml.ts';
 import { REGISTRATION_ENTRIES_SELECT, mapRegistrationEntries } from './registrationEntries.ts';
-import { planOwnerReceipts, type OwnerReceipt, type ReceiptEntryRow } from './ownerReceipts.ts';
 import {
   formatVenueLines,
   JUDGE_ASSIGNMENT_NAME_SELECT,
@@ -29,6 +28,7 @@ import {
   releaseClaimOnThrow,
   releaseSubmissionClaim,
   submissionIdempotencyKey,
+  summarizeSubmission,
   type EntryClaimClient,
   type EntryFailMarkClient,
 } from './submissionReceipt.ts';
@@ -71,7 +71,7 @@ handle<SendRegistrationEmailPayload>(
       user = data.user;
     }
 
-    const registrationId = body.registrationId;
+    const { registrationId } = body;
     if (!registrationId) {
       throw new HttpError(400, 'registrationId is required');
     }
@@ -125,26 +125,24 @@ handle<SendRegistrationEmailPayload>(
       throw new HttpError(403, 'Not authorized');
     }
 
-    // Fetch entries: the submission's own entries, or the whole registration for a resend
+    // Fetch entries: the submission's own entries, or the whole registration for a resend.
+    // Live entries only: a dog removed from the form is not on its receipt (MYK9-2506).
     let entriesQuery = supabase
       .from('entries')
       .select(`id, entry_fee, payment_method, payment_status, ${REGISTRATION_ENTRIES_SELECT}`)
-      .eq('registration_id', registrationId);
+      .eq('registration_id', registrationId)
+      .is('deleted_at', null);
     if (submittedIds) entriesQuery = entriesQuery.in('id', submittedIds);
     const { data: fetchedEntries } = await entriesQuery;
-    const entries = fetchedEntries ?? [];
+    let entries = fetchedEntries ?? [];
     if (submittedIds && entries.length !== submittedIds.length) {
       throw new HttpError(400, 'Entries do not belong to this registration');
     }
 
-    // MYK9-2506: the receipt goes to each dog's owner, never to the registrant checked above
-    // (who only decides who may ask). A form with two owners' dogs is one receipt per owner.
-    const plan = planOwnerReceipts({
-      entries: entries as unknown as ReceiptEntryRow[],
-      submission: !!submittedIds,
-      registration,
-    });
-    if (plan.unreachableIds.length > 0) {
+    // MYK9-2506 (recorded judgement): the owner rule covers notifications about a dog; a
+    // payment receipt goes to the payer, the form's registrant, as one receipt for the form.
+    const recipientEmail = registration.person?.email;
+    if (!recipientEmail) {
       const { error: logError } = await supabase.from('email_log').insert({
         recipient_email: null,
         email_type: 'registration_confirmation',
@@ -155,26 +153,15 @@ handle<SendRegistrationEmailPayload>(
         status_updated_at: new Date().toISOString(),
       });
       requireEmailLogWrite(logError, 'send-registration-email');
-      if (submittedIds) {
-        await markReceiptsFailedBeforeClaim(
-          supabase as unknown as EntryFailMarkClient,
-          registrationId,
-          plan.unreachableIds
-        );
-      }
-      if (plan.receipts.length === 0) throw new HttpError(400, 'No email address for the owner');
+      await markFailed();
+      throw new HttpError(400, 'No email address for registrant');
     }
-    const reachableIds = plan.receipts.flatMap(receipt => receipt.entries.map(entry => entry.id));
 
     // Checked after the caller is authorised and the entries are known to belong to this
     // registration, so the sweep can retry them once the key is configured.
     const resendApiKey = Deno.env.get('RESEND_API_KEY');
     if (!resendApiKey) {
-      await markReceiptsFailedBeforeClaim(
-        supabase as unknown as EntryFailMarkClient,
-        registrationId,
-        submittedIds ? reachableIds : null
-      );
+      await markFailed();
       throw new HttpError(503, 'Email service not configured');
     }
 
@@ -183,32 +170,32 @@ handle<SendRegistrationEmailPayload>(
     if (submittedIds) {
       claimedIds = await claimSubmissionEntries(
         supabase as unknown as EntryClaimClient,
-        reachableIds,
+        submittedIds,
         new Date().toISOString()
       );
       if (claimedIds.length === 0) return { success: true, alreadySent: true };
+      entries = entries.filter((entry: { id: string }) => claimedIds?.includes(entry.id));
     }
-    // A submission's receipts cover, and total, only the entries this call won.
-    const won = claimedIds;
-    const receipts = won
-      ? planOwnerReceipts({
-          entries: (entries as unknown as ReceiptEntryRow[]).filter(entry =>
-            won.includes(entry.id)
-          ),
-          submission: true,
-          registration,
-        }).receipts
-      : plan.receipts;
+    // False when the release itself failed (already logged): the failure response says so.
+    const releaseClaim = async (): Promise<boolean> => {
+      if (!claimedIds) return true;
+      return releaseSubmissionClaim(supabase as unknown as EntryClaimClient, claimedIds);
+    };
 
-    const show = registration.show;
-    const secretaryCc = resolveSecretaryCc(
-      show?.cc_secretary_on_exhibitor_emails,
-      show?.secretary_email
-    );
-    let clubName: string | undefined;
-    let judgeByClass: ReadonlyMap<string, string> = new Map();
-    const loadShared = async () => {
-      if (receipts.some(receipt => receipt.payAtShow === 'check') && show?.club_id) {
+    // Everything from the claim to the send releases the claim on any throw.
+    const { emailPayload, idempotencyKey } = await releaseClaimOnThrow(releaseClaim, async () => {
+      const secretaryCc = resolveSecretaryCc(
+        registration.show?.cc_secretary_on_exhibitor_emails,
+        registration.show?.secretary_email
+      );
+
+      const show = registration.show;
+      const submission = claimedIds ? summarizeSubmission(entries) : null;
+      const payAtShow = submission
+        ? submission.payAtShow
+        : payAtShowMethod(registration.payment_method, registration.payment_status);
+      let clubName: string | undefined;
+      if (payAtShow === 'check' && show?.club_id) {
         const { data: club } = await supabase
           .from('clubs')
           .select('name')
@@ -225,6 +212,7 @@ handle<SendRegistrationEmailPayload>(
             .filter((id: string | null | undefined): id is string => !!id)
         ),
       ];
+      let judgeRows: JudgeAssignmentNameRow[] = [];
       if (classIds.length > 0) {
         const { data: judgeData, error: judgeError } = await supabase
           .from('judge_assignments')
@@ -232,149 +220,121 @@ handle<SendRegistrationEmailPayload>(
           .in('class_id', classIds)
           .eq('status', 'confirmed');
         if (judgeError) console.error('Could not read class judges for the receipt');
-        judgeByClass = judgeNamesByClass((judgeData ?? []) as unknown as JudgeAssignmentNameRow[]);
+        judgeRows = (judgeData ?? []) as unknown as JudgeAssignmentNameRow[];
       }
-    };
-    await releaseClaimOnThrow(
-      () =>
-        claimedIds
-          ? releaseSubmissionClaim(supabase as unknown as EntryClaimClient, claimedIds)
-          : Promise.resolve(true),
-      loadShared
-    );
-
-    // One owner's receipt: send it, log it, and hand its claim back if it failed.
-    const sendOwnerReceipt = async (
-      receipt: OwnerReceipt<ReceiptEntryRow>
-    ): Promise<{ sent: boolean; emailLogId?: string; claimReleased: boolean }> => {
-      const ownClaim = claimedIds ? receipt.entries.map(entry => entry.id) : null;
-      // False when the release itself failed (already logged): the failure response says so.
-      const releaseClaim = async (): Promise<boolean> =>
-        ownClaim ? releaseSubmissionClaim(supabase as unknown as EntryClaimClient, ownClaim) : true;
-      const recipientEmail = receipt.to;
-
-      // Everything from the claim to the send releases the claim on any throw.
-      const { emailPayload, idempotencyKey } = await releaseClaimOnThrow(releaseClaim, async () => {
-        const html = buildRegistrationEmailHtml({
-          firstName: receipt.firstName,
-          confirmationNumber: registration.confirmation_number || null,
-          showName: show?.name || 'Dog Show',
-          showDates: formatUsShowDateRange(show?.start_date, show?.end_date),
-          showLocation: formatVenueLines(show) ?? '',
-          entries: mapRegistrationEntries(
-            receipt.entries as unknown as Parameters<typeof mapRegistrationEntries>[0],
-            judgeByClass
-          ),
-          subtotal: receipt.subtotal,
-          discount: receipt.discount,
-          total: receipt.total,
-          paymentMethod: registration.payment_method || 'Payment on file',
-          entriesUrl: myShowsUrl(Deno.env.get('SITE_URL')),
-          clubName,
-          payAtShow: receipt.payAtShow,
-        });
-
-        // Send via Resend with idempotency key
-        const emailPayload: {
-          from: string;
-          to: string;
-          subject: string;
-          html: string;
-          cc?: string[];
-        } = {
-          from: FROM_EMAIL,
-          to: recipientEmail,
-          subject: `Entry received - ${show?.name || 'myK9Show'}`,
-          html,
-        };
-
-        if (secretaryCc.length > 0) {
-          emailPayload.cc = secretaryCc;
-        }
-        const idempotencyKey = ownClaim
-          ? await submissionIdempotencyKey(registrationId, ownClaim)
-          : `${registrationId}${receipt.keySuffix}`;
-        return { emailPayload, idempotencyKey };
+      const html = buildRegistrationEmailHtml({
+        firstName: registration.person?.first_name || 'there',
+        confirmationNumber: registration.confirmation_number || null,
+        showName: show?.name || 'Dog Show',
+        showDates: formatUsShowDateRange(show?.start_date, show?.end_date),
+        showLocation: formatVenueLines(show) ?? '',
+        entries: mapRegistrationEntries(
+          entries as unknown as Parameters<typeof mapRegistrationEntries>[0],
+          judgeNamesByClass(judgeRows)
+        ),
+        subtotal: submission ? submission.totalCents : registration.total_amount || 0,
+        discount: submission ? 0 : registration.discount_amount,
+        total: submission ? submission.totalCents : registration.total_amount || 0,
+        paymentMethod: registration.payment_method || 'Payment on file',
+        entriesUrl: myShowsUrl(Deno.env.get('SITE_URL')),
+        clubName,
+        payAtShow,
       });
 
-      let response: Response;
-      try {
-        response = await sendResendEmailWithRetry({
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${resendApiKey}`,
-            'Idempotency-Key': idempotencyKey,
-          },
-          body: JSON.stringify(emailPayload),
-        });
-      } catch {
-        const claimReleased = await releaseClaim();
-        const { error: logError } = await supabase.from('email_log').insert({
-          recipient_email: recipientEmail,
-          email_type: 'registration_confirmation',
-          related_id: registrationId,
-          show_id: registration.show_id,
-          status: 'failed',
-          error_message: 'email_delivery_error',
-          status_updated_at: new Date().toISOString(),
-        });
-        requireEmailLogWrite(logError, 'send-registration-email');
-        return { sent: false, claimReleased };
+      // Send via Resend with idempotency key
+      const emailPayload: {
+        from: string;
+        to: string;
+        subject: string;
+        html: string;
+        cc?: string[];
+      } = {
+        from: FROM_EMAIL,
+        to: recipientEmail,
+        subject: `Entry received - ${show?.name || 'myK9Show'}`,
+        html,
+      };
+
+      if (secretaryCc.length > 0) {
+        emailPayload.cc = secretaryCc;
       }
+      const idempotencyKey = claimedIds
+        ? await submissionIdempotencyKey(registrationId, claimedIds)
+        : registrationId;
+      return { emailPayload, idempotencyKey };
+    });
 
-      let resendMessageId: string | undefined;
-      let sendStatus = 'sent';
-      let errorMessage: string | undefined;
-      let claimReleased = true;
-
-      if (response.ok) {
-        const result = await response.json();
-        resendMessageId = result.id;
-        console.log(`Registration email sent: ${result.id}`);
-      } else {
-        await response.text();
-        claimReleased = await releaseClaim();
-        sendStatus = 'failed';
-        errorMessage = `provider_http_${response.status}`;
-        console.error('Resend API error', { status: response.status });
-      }
-
-      // Write email_log
-      const { data: logRow, error: logError } = await supabase
-        .from('email_log')
-        .insert({
-          recipient_email: recipientEmail,
-          email_type: 'registration_confirmation',
-          related_id: registrationId,
-          show_id: registration.show_id,
-          resend_message_id: resendMessageId,
-          status: sendStatus,
-          error_message: errorMessage,
-        })
-        .select('id')
-        .single();
-
+    let response: Response;
+    try {
+      response = await sendResendEmailWithRetry({
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${resendApiKey}`,
+          'Idempotency-Key': idempotencyKey,
+        },
+        body: JSON.stringify(emailPayload),
+      });
+    } catch {
+      const claimReleased = await releaseClaim();
+      const { error: logError } = await supabase.from('email_log').insert({
+        recipient_email: recipientEmail,
+        email_type: 'registration_confirmation',
+        related_id: registrationId,
+        show_id: registration.show_id,
+        status: 'failed',
+        error_message: 'email_delivery_error',
+        status_updated_at: new Date().toISOString(),
+      });
       requireEmailLogWrite(logError, 'send-registration-email');
-      await storeEmailContent(supabase, logRow?.id, emailPayload.subject, emailPayload.html);
+      return claimReleased ? { success: false } : { success: false, claimReleased };
+    }
 
-      if (ownClaim && resendMessageId) {
-        await supabase
-          .from('entries')
-          .update({ receipt_email_message_id: resendMessageId })
-          .in('id', ownClaim);
-      }
-      return { sent: sendStatus === 'sent', emailLogId: logRow?.id, claimReleased };
-    };
+    let resendMessageId: string | undefined;
+    let sendStatus = 'sent';
+    let errorMessage: string | undefined;
+    let claimReleased = true;
 
-    const results: Array<{ sent: boolean; emailLogId?: string; claimReleased: boolean }> = [];
-    for (const receipt of receipts) results.push(await sendOwnerReceipt(receipt));
+    if (response.ok) {
+      const result = await response.json();
+      resendMessageId = result.id;
+      console.log(`Registration email sent: ${result.id}`);
+    } else {
+      await response.text();
+      claimReleased = await releaseClaim();
+      sendStatus = 'failed';
+      errorMessage = `provider_http_${response.status}`;
+      console.error('Resend API error', { status: response.status });
+    }
 
-    const claimReleased = results.every(result => result.claimReleased);
+    // Write email_log
+    const { data: logRow, error: logError } = await supabase
+      .from('email_log')
+      .insert({
+        recipient_email: recipientEmail,
+        email_type: 'registration_confirmation',
+        related_id: registrationId,
+        show_id: registration.show_id,
+        resend_message_id: resendMessageId,
+        status: sendStatus,
+        error_message: errorMessage,
+      })
+      .select('id')
+      .single();
+
+    requireEmailLogWrite(logError, 'send-registration-email');
+    await storeEmailContent(supabase, logRow?.id, emailPayload.subject, emailPayload.html);
+
+    if (claimedIds && resendMessageId) {
+      await supabase
+        .from('entries')
+        .update({ receipt_email_message_id: resendMessageId })
+        .in('id', claimedIds);
+    }
+
     return {
-      success: results.length > 0 && results.every(result => result.sent),
-      emailLogId: results[0]?.emailLogId,
-      ...(results.length > 1 ? { emailLogIds: results.map(result => result.emailLogId) } : {}),
+      success: sendStatus === 'sent',
+      emailLogId: logRow?.id,
       ...(claimReleased ? {} : { claimReleased }),
     };
   }

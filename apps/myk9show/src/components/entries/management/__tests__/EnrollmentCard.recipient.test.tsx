@@ -15,8 +15,8 @@ vi.mock('@/components/entries/EmailStatusIcon', () => ({
 }));
 
 vi.mock('@/features/email-delivery-history', () => ({
-  ExhibitorEmailHistory: ({ recipientEmail }: { recipientEmail: string }) => (
-    <div data-testid="email-history">{recipientEmail}</div>
+  ExhibitorEmailHistory: ({ recipientEmails }: { recipientEmails: string[] }) => (
+    <div data-testid="email-history">{recipientEmails.join(', ')}</div>
   ),
 }));
 
@@ -130,7 +130,7 @@ describe('EnrollmentCard exhibitor email recipient (MYK9-2506)', () => {
     expect(screen.queryByTestId('email-history')).not.toBeInTheDocument();
   });
 
-  it('names both owners and keeps their histories apart on a two-owner form', () => {
+  it('names both owners and shows one history across their addresses on a two-owner form', () => {
     render(
       <EnrollmentCard
         {...defaultProps}
@@ -152,7 +152,7 @@ describe('EnrollmentCard exhibitor email recipient (MYK9-2506)', () => {
       />
     );
     const histories = screen.getAllByTestId('email-history').map(node => node.textContent);
-    expect(histories).toEqual(['owen@test.com', 'olive@test.com']);
+    expect(histories).toEqual(['owen@test.com, olive@test.com']);
     fireEvent.click(screen.getByText('Email Exhibitor'));
     expect(
       screen.getByText('Owen Owner and Olive Other', { selector: 'strong' })

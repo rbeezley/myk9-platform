@@ -189,12 +189,79 @@ describe('send-email authorization helpers', () => {
     });
   });
 
-  it('refuses an entry that is not on the form, and a send that names none', async () => {
+  it('refuses an entry that is not on the form', async () => {
     await expect(authorizeWith(twoOwnerForm, ['entry-elsewhere'])).rejects.toMatchObject({
       status: 400,
       message: 'Entries do not belong to this registration',
     });
-    await expect(authorizeWith(twoOwnerForm, [])).rejects.toMatchObject({ status: 400 });
+  });
+
+  // A request from a browser that predates entryIds names no entries.
+  async function authorizeOldRequest(registration: unknown, entries?: Array<{ dogName: string }>) {
+    const from = vi.fn((table: string) => {
+      if (table === 'enrollments') return chain(registration);
+      if (table === 'user_roles')
+        return chain([{ club_id: 'club-1', roles: { name: 'secretary' } }]);
+      throw new Error(`unexpected table ${table}`);
+    });
+    return await assertSendEmailAuthorization({
+      supabase: { from, rpc: vi.fn() } as unknown as SendEmailSupabaseClient,
+      user: { id: 'secretary-user' },
+      data: {
+        type: 'entry_decision',
+        registrationId: 'registration-1',
+        ...(entries && { entries }),
+      },
+    });
+  }
+
+  it("accepts a request without entryIds when the form's live entries have one owner", async () => {
+    const oneOwnerForm = {
+      ...twoOwnerForm,
+      entries: [
+        ownedBy('entry-1', 'p-owen', 'owen@example.com'),
+        ownedBy('entry-2', 'p-owen', 'owen@example.com'),
+        // A removed dog of another owner does not make the form two owners'.
+        { ...ownedBy('entry-gone', 'p-olive', 'olive@example.com'), deleted_at: '2026-01-01' },
+      ],
+    };
+    await expect(authorizeOldRequest(oneOwnerForm)).resolves.toMatchObject({
+      registration: { exhibitorEmail: 'owen@example.com' },
+    });
+    await expect(authorizeOldRequest(oneOwnerForm, [{ dogName: 'Ditto' }])).resolves.toMatchObject({
+      registration: { exhibitorEmail: 'owen@example.com' },
+    });
+  });
+
+  it('refuses a request without entryIds on a form with two owners', async () => {
+    await expect(authorizeOldRequest(twoOwnerForm)).rejects.toMatchObject({
+      status: 400,
+      code: 'several_owners',
+    });
+    await expect(authorizeOldRequest(twoOwnerForm, [{ dogName: 'Ditto' }])).rejects.toMatchObject({
+      status: 400,
+      code: 'several_owners',
+    });
+  });
+
+  it('refuses a list where only some entries carry an entryId', async () => {
+    const from = vi.fn((table: string) => {
+      if (table === 'enrollments') return chain(twoOwnerForm);
+      if (table === 'user_roles')
+        return chain([{ club_id: 'club-1', roles: { name: 'secretary' } }]);
+      throw new Error(`unexpected table ${table}`);
+    });
+    await expect(
+      assertSendEmailAuthorization({
+        supabase: { from, rpc: vi.fn() } as unknown as SendEmailSupabaseClient,
+        user: { id: 'secretary-user' },
+        data: {
+          type: 'entry_decision',
+          registrationId: 'registration-1',
+          entries: [{ entryId: 'entry-owen' }, {}],
+        },
+      })
+    ).rejects.toMatchObject({ status: 400, message: 'Each listed entry needs its entryId' });
   });
 
   it('leaves the address unknown when the owner has none, even if the handler has one', async () => {

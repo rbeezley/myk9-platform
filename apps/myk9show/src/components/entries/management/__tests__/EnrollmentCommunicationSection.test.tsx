@@ -4,8 +4,8 @@ import { render } from '@/test/utils/testUtils';
 import { EnrollmentCommunicationSection } from '../EnrollmentCommunicationSection';
 
 vi.mock('@/features/email-delivery-history', () => ({
-  ExhibitorEmailHistory: ({ recipientEmail }: { recipientEmail: string }) => (
-    <p>History for {recipientEmail}</p>
+  ExhibitorEmailHistory: ({ recipientEmails }: { recipientEmails: string[] }) => (
+    <p>History for {recipientEmails.join(', ')}</p>
   ),
 }));
 
@@ -61,8 +61,8 @@ describe('EnrollmentCommunicationSection', () => {
     expect(screen.queryByText(/no email address on file/)).not.toBeInTheDocument();
   });
 
-  // MYK9-2506: a form with dogs of two owners keeps each owner's emails apart.
-  it('shows each owner their own history and says which owner has no address', () => {
+  // MYK9-2506: a form with dogs of two owners keeps one history across both owners' addresses.
+  it('shows one history for the form and says which owner has no address', () => {
     render(
       <EnrollmentCommunicationSection
         lastDecisionEmailedAt={undefined}
@@ -78,10 +78,8 @@ describe('EnrollmentCommunicationSection', () => {
     );
 
     expect(screen.getByRole('button', { name: 'Email Exhibitor' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Owen Owner' })).toBeInTheDocument();
-    expect(screen.getByText('History for owen@example.com')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Olive Other' })).toBeInTheDocument();
-    expect(screen.getByText('History for olive@example.com')).toBeInTheDocument();
+    expect(screen.getAllByText(/^History for/)).toHaveLength(1);
+    expect(screen.getByText('History for owen@example.com, olive@example.com')).toBeInTheDocument();
     expect(screen.getByText(/Nora Noaddress has no email address on file/)).toBeInTheDocument();
   });
 });

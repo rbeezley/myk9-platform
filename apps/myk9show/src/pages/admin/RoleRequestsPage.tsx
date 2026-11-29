@@ -119,6 +119,17 @@ export default function RoleRequestsPage() {
     loadRequests();
   }, [loadRequests]);
 
+  // Deep link from the dashboard's "Needs a look": open and scroll to one request.
+  const linkedRequestId = searchParams.get('request');
+  const hasLinkedRequest = requests.some(request => request.id === linkedRequestId);
+  useEffect(() => {
+    if (!linkedRequestId || !hasLinkedRequest) return;
+    setExpandedRequestId(linkedRequestId);
+    document
+      .getElementById(`role-request-${linkedRequestId}`)
+      ?.scrollIntoView?.({ block: 'center' });
+  }, [linkedRequestId, hasLinkedRequest, filter, loading]);
+
   const normalizedSearchTerm = searchTerm.trim().toLowerCase();
   const filteredRequests = useMemo(() => {
     const statusRequests =

@@ -58,6 +58,14 @@ describe('RoleRequestsPage', () => {
     ]);
   });
 
+  it('opens the request named by the ?request= deep link from the dashboard', async () => {
+    render(<RoleRequestsPage />, { initialRoute: '/admin/role-requests?request=request-1' });
+
+    const card = (await screen.findByText('Pat Morgan')).closest('article');
+    expect(card).toHaveAttribute('id', 'role-request-request-1');
+    expect(card?.querySelector('[aria-expanded="true"]')).not.toBeNull();
+  });
+
   it('lets a site admin approve a pending role request after choosing a club', async () => {
     const user = userEvent.setup();
 

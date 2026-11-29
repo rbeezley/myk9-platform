@@ -42,7 +42,7 @@ export const STAGE_1: MockShowStage = {
         {
           id: '1.7',
           text: 'On one of your chosen classes, set the Entry limit to the number of dogs that class had at the real show, and turn on Allow waitlist.',
-          shouldSee: 'the class showing its limit.',
+          shouldSee: 'the limit and the waitlist still set when you open the class again.',
         },
         {
           id: '1.8',
@@ -57,7 +57,7 @@ export const STAGE_1: MockShowStage = {
       steps: [
         {
           id: '2.1',
-          text: "Find the list of what is needed before you can publish, and work through each line. If it asks for the club's bank account or payouts, leave that to Richard.",
+          text: "Find the list of what is needed before you can publish, and work through each line. If it asks for club approval, the club's bank account or payouts, leave that to Richard. The premium line clears in 2.2.",
           shouldSee: 'each line clear as you finish it.',
         },
         {
@@ -83,7 +83,7 @@ export const STAGE_1: MockShowStage = {
       steps: [
         {
           id: '3.1',
-          text: 'With Add entry, key in the first dog from your first class. The owner and the dog are both new. Leave the email blank.',
+          text: 'With Add entry, key in the first dog from your first class. The owner and the dog are both new. Give the owner a full street address and the dog its registration number. Leave the email blank.',
           shouldSee: 'an entry form with the owner, the dog, the class and the fee.',
         },
         {
@@ -118,7 +118,7 @@ export const STAGE_1: MockShowStage = {
         },
         {
           id: '3.8',
-          text: 'Start adding an owner who is already in, by typing the same name again.',
+          text: 'Start adding an owner who is already in, by typing the name and street address of the owner from 3.1 again.',
           shouldSee: 'the app offer the person already there, not make a second one.',
         },
         {
@@ -191,7 +191,8 @@ export const STAGE_1: MockShowStage = {
         {
           id: '5.4',
           text: "As the secretary, open that owner's entry form.",
-          shouldSee: 'both dogs with their handlers, and the waitlisted entry marked as waiting.',
+          shouldSee:
+            'both dogs with their handlers. The waitlisted dog shows on the class waitlist, not on the form.',
         },
       ],
     },
@@ -206,7 +207,7 @@ export const STAGE_1: MockShowStage = {
         },
         {
           id: '6.2',
-          text: 'Withdraw one dog from the full class.',
+          text: 'Withdraw one dog from the full class, as if the dog came into season.',
           shouldSee: 'the dog marked withdrawn, and a place open in the class.',
         },
         {

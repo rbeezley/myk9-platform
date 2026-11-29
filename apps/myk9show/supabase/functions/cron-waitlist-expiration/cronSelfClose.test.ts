@@ -5,6 +5,7 @@ import {
   resolveOperatorAlertsWith,
   type AlertMatch,
   type AlertResolveStore,
+  type OpenAlertRow,
 } from '../_shared/alertResolve';
 import type { AlertRowOptions, AlertDeliveryOptions } from '../_shared/alertAdminCore';
 import { runMonitoredWaitlistCron } from './cronOutcome';
@@ -54,13 +55,20 @@ function world(seed: StoredAlert[] = []) {
       });
     }
   );
-  const resolveAlerts = vi.fn(async (source: string, match: AlertMatch, note: string) =>
-    resolveOperatorAlertsWith(store, {
-      source,
-      match,
-      note,
-      now: new Date('2026-10-21T09:30:00.000Z'),
-    })
+  const resolveAlerts = vi.fn(
+    async (
+      source: string,
+      match: AlertMatch,
+      note: string,
+      only?: (row: OpenAlertRow) => boolean
+    ) =>
+      resolveOperatorAlertsWith(store, {
+        source,
+        match,
+        note,
+        now: new Date('2026-10-21T09:30:00.000Z'),
+        ...(only ? { only } : {}),
+      })
   );
   return { rows, alert, resolveAlerts };
 }
@@ -104,7 +112,8 @@ describe('waitlist cron alert closes itself', () => {
     expect(w.resolveAlerts).toHaveBeenCalledWith(
       'cron-waitlist-expiration',
       { dedupeKeyPrefix: 'waitlist-expiration:' },
-      'Closed on its own: the next waitlist expiry run succeeded at 2026-10-20T09:15:00.000Z.'
+      'Closed on its own: the next waitlist expiry run succeeded at 2026-10-20T09:15:00.000Z.',
+      expect.any(Function)
     );
     expect(w.rows[0].resolvedAt).toBe('2026-10-21T09:30:00.000Z');
     expect(w.rows[0].detail.resolution_note).toBe(
@@ -139,6 +148,54 @@ describe('waitlist cron alert closes itself', () => {
     });
     expect(w.rows.map(r => r.resolvedAt)).toEqual([null, null, null]);
   });
+
+  it.each(['Expiry notice w-1: enqueue failed', 'Process w-1: network down'])(
+    'an unsent exhibitor notice (%s) keeps the alert open after a good run',
+    async raw => {
+      const w = world();
+      await runMonitoredWaitlistCron({
+        ...base,
+        alert: w.alert,
+        resolveAlerts: w.resolveAlerts,
+        now: () => new Date('2026-10-20T09:00:00Z'),
+        work: async () => ({ errors: [raw] }),
+      });
+      await runMonitoredWaitlistCron({
+        ...base,
+        alert: w.alert,
+        resolveAlerts: w.resolveAlerts,
+        now: () => new Date('2026-10-20T09:15:00Z'),
+        work: async () => ({ errors: [] }),
+      });
+      expect(w.rows).toHaveLength(1);
+      expect(w.rows[0].resolvedAt).toBeNull();
+      expect(w.rows[0].detail.message).toContain('needs a manual follow-up');
+      expect(w.rows[0].detail.message).toContain('w-1');
+      expect(JSON.stringify(w.rows[0].detail)).not.toContain('true');
+    }
+  );
+
+  it.each(['Fetch expired: boom', 'Offer step: statement timeout', 'Expire w-1: failed'])(
+    'a retried failure (%s) still closes after a good run',
+    async raw => {
+      const w = world();
+      await runMonitoredWaitlistCron({
+        ...base,
+        alert: w.alert,
+        resolveAlerts: w.resolveAlerts,
+        now: () => new Date('2026-10-20T09:00:00Z'),
+        work: async () => ({ errors: [raw] }),
+      });
+      await runMonitoredWaitlistCron({
+        ...base,
+        alert: w.alert,
+        resolveAlerts: w.resolveAlerts,
+        now: () => new Date('2026-10-20T09:15:00Z'),
+        work: async () => ({ errors: [] }),
+      });
+      expect(w.rows[0].resolvedAt).not.toBeNull();
+    }
+  );
 
   it('a failed run never resolves anything', async () => {
     const w = world();
@@ -189,10 +246,13 @@ describe('waitlist cron failure alert says what failed in plain words', () => {
   it.each([
     ['Fetch expired: boom', 'The waitlist expiry job failed while looking for expired offers.'],
     ['Expire o1: failed', 'The waitlist expiry job failed while expiring an offer.'],
-    ['Process o1: x', 'The waitlist expiry job failed while expiring an offer.'],
+    [
+      'Process o1: x',
+      'An exhibitor notice about an expired waitlist offer may not have been sent and needs a manual follow-up (waitlist entry o1).',
+    ],
     [
       'Expiry notice o1: enqueue failed',
-      'The waitlist expiry job failed while queueing an expiry notice.',
+      'An exhibitor notice about an expired waitlist offer was not sent and needs a manual follow-up (waitlist entry o1).',
     ],
     [
       'Mail-in notice o1: x',

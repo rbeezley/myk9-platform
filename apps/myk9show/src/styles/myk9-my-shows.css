@@ -186,10 +186,13 @@
 /* Class name · when · state. The name gives way first, but never below 12rem:
    a long state line (a waiting class change and its reason, MYK9-2597) once took
    its whole width as an `auto` track and left the name 0px wide, one letter per
-   line. The state track can now shrink to 0 and wrap instead. */
+   line. The state track can now shrink to 0 and wrap instead. The floor is also
+   capped at 35% of the row: at large text sizes (12rem = 384px at 200%) between
+   769px and about 1000px, a full 12rem name plus the date pushed the row past
+   its card and the page scrolled sideways. */
 .myk9-entries-class-row {
   display: grid;
-  grid-template-columns: minmax(min(12rem, 100%), 1fr) auto minmax(0, max-content);
+  grid-template-columns: minmax(min(12rem, 35%), 1fr) auto minmax(0, max-content);
   align-items: center;
   gap: 12px;
   min-width: 0;

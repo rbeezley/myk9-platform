@@ -109,7 +109,7 @@ export function FinalCtaSection({
           }}
         >
           {canEnterOnline ? (
-            'First-received basis until the limit is hit.'
+            'First-received basis.'
           ) : entryClosed ? (
             <LateEntryContact />
           ) : (

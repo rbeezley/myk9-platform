@@ -26,7 +26,8 @@ function makeShow(overrides: Partial<Show> = {}): Show {
   return {
     id: 'show-1',
     name: 'Spring Scent Work Trial',
-    organization: 'Bexar County Kennel Club',
+    organization: 'AKC',
+    clubName: 'Bexar County Kennel Club',
     startDate: '2026-06-12',
     endDate: '2026-06-14',
     entryOpenDate: '2026-04-15',

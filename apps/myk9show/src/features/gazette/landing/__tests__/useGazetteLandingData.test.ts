@@ -20,7 +20,8 @@ const baseShow = (overrides: Partial<Show> = {}): Show =>
   ({
     id: 'show-1',
     name: 'Spring Scent Work Trial',
-    organization: 'Bexar County Kennel Club',
+    organization: 'AKC',
+    clubName: 'Bexar County Kennel Club',
     startDate: '2026-06-12',
     endDate: '2026-06-14',
     entryOpenDate: '2026-04-15',
@@ -125,14 +126,15 @@ describe('useGazetteLandingData', () => {
     expect(beagles?.trials).toEqual(['Trial 1', 'Trial 3']);
   });
 
-  it('derives entryLimit as the max of trial maxTotalEntries', () => {
+  it("derives entryLimit from the show's total entry limit", () => {
     const trials = [
       { id: 't1', trialNumber: 1, trialDate: '2026-06-12', maxTotalEntries: 60 },
-      { id: 't2', trialNumber: 2, trialDate: '2026-06-12', maxTotalEntries: 90 },
+      { id: 't2', trialNumber: 2, trialDate: '2026-06-12' },
     ] as never[];
-    const { result } = renderHook(() => useGazetteLandingData(baseShow(), null, trials), {
-      wrapper,
-    });
+    const { result } = renderHook(
+      () => useGazetteLandingData(baseShow({ maxTotalEntries: 90 }), null, trials),
+      { wrapper }
+    );
     expect(result.current.entryLimit).toBe(90);
   });
 

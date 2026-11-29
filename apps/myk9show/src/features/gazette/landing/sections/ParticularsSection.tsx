@@ -1,3 +1,4 @@
+import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { GazetteSectionHead } from '../../components/GazetteSectionHead';
 import { formatDateInTimezone } from '../utils/dateFormat';
 import type { GazetteFee } from '../types';
@@ -8,6 +9,7 @@ interface ParticularsSectionProps {
   entryCloseDate: string | null;
   confirmationDate: string | null;
   entryLimit: number | null;
+  venueAddress?: string | null;
   fees: GazetteFee[];
   timezone: string;
   volumeRoman: string;
@@ -34,12 +36,14 @@ export function ParticularsSection({
   entryCloseDate,
   confirmationDate,
   entryLimit,
+  venueAddress = null,
   fees,
   timezone,
   volumeRoman,
 }: ParticularsSectionProps) {
   const rows: Row[] = [
     { label: 'Sanctioning', primary: licenseLanguage, sub: null },
+    venueAddress ? { label: 'Venue', primary: venueAddress } : null,
     entryOpenDate
       ? { label: 'Opens', primary: formatDateInTimezone(entryOpenDate, timezone, 'long') }
       : null,
@@ -57,13 +61,7 @@ export function ParticularsSection({
           sub: 'Running orders & armbands emailed',
         }
       : null,
-    entryLimit != null
-      ? {
-          label: 'Entry limit',
-          primary: `${entryLimit} runs · firm`,
-          sub: 'Over-entries refunded',
-        }
-      : null,
+    { label: 'Entry limit', primary: formatEntryLimit(entryLimit) },
     ...fees.map<Row>(f => ({ label: f.label, primary: f.amount })),
   ].filter((r): r is Row => r !== null);
 

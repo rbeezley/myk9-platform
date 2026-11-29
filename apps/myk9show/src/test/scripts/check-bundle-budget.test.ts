@@ -55,6 +55,30 @@ describe('check-bundle-budget — evaluateBudgets', () => {
     expect(v[0].metric).toContain('huge-abc.js');
   });
 
+  // MYK9-2586: the router file is no longer the largest chunk, so it has its own ceiling; framer-motion
+  // (about 120 KB) coming back into the shell must fail here.
+  it('flags a router chunk over its own ceiling even when it is not the largest chunk', () => {
+    const v = evaluateBudgets(
+      { ...within, routerChunk: { file: 'assets/scripts/router-Ab1.js', kb: 1230 } },
+      BUDGETS
+    );
+    expect(v).toHaveLength(1);
+    expect(v[0].metric).toContain('router-Ab1.js');
+  });
+
+  it('fails rather than passes when a collected build has no router chunk', () => {
+    const v = evaluateBudgets({ ...within, routerChunk: null }, BUDGETS);
+    expect(v.map(x => x.metric)).toContain('Router chunk (router-*.js) not found');
+  });
+
+  it('accepts a router chunk within its ceiling', () => {
+    const v = evaluateBudgets(
+      { ...within, routerChunk: { file: 'assets/scripts/router-Ab1.js', kb: 1109.6 } },
+      BUDGETS
+    );
+    expect(v).toEqual([]);
+  });
+
   it('reports every violation when multiple metrics blow the budget', () => {
     const v = evaluateBudgets(
       {
@@ -262,6 +286,7 @@ describe('check-bundle-budget — PDF renderer chunks stay off the static path',
       const write = (name: string, source: string) =>
         fs.writeFileSync(path.join(dist, 'assets/scripts', name), source);
       write('index-AbC123xy.js', 'console.log(1)');
+      write('router-Rt1.js', 'console.log(2)');
       write('react-pdf.browser-DK2aTDOG.js', 'export{a as Text};let yogaNode=1');
       write('ShowDetailsPage-hFmFCtUs.js', pageSource);
       return dist;
@@ -310,6 +335,7 @@ describe('check-bundle-budget — the build measured must be the app', () => {
       '<!doctype html><html><head><script type="module" src="/assets/scripts/index-AbC123xy.js"></script></head></html>'
     );
     fs.writeFileSync(path.join(dist, 'assets/scripts', 'index-AbC123xy.js'), entrySource);
+    fs.writeFileSync(path.join(dist, 'assets/scripts', 'router-Rt1.js'), 'console.log(2)');
     return dist;
   }
 
@@ -375,6 +401,7 @@ describe('check-bundle-budget — initial-load ceilings', () => {
   it('pins the initial-load ceilings', () => {
     expect(BUDGETS.initialJsKb).toBe(1275);
     expect(BUDGETS.maxChunkKb).toBe(1345);
+    expect(BUDGETS.routerChunkKb).toBe(1220);
   });
 });
 
@@ -455,6 +482,7 @@ describe('check-bundle-budget — collectBundleStats precache manifest', () => {
       fs.writeFileSync(path.join(distDir, rel), Buffer.alloc(kb * 1024));
     write('assets/scripts/index-A.js', 100);
     write('assets/scripts/lazy-B.js', 300);
+    write('assets/scripts/router-Rt1.js', 1);
     write('stats.html', 4500);
     write('pwa-192x192.png', 20);
     write('not-precached.pdf', 3000); // on disk but absent from the manifest

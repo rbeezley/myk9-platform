@@ -5,7 +5,8 @@ import {
   classEntriesForClass,
   countClassEntries,
   hiddenEntryCount,
-  entriesUnread,
+  heldEntryCount,
+  entriesEmptyReason,
   runQueuePreview,
   runStatusDisplay,
 } from '../cockpitClassEntries';
@@ -308,13 +309,15 @@ describe('classEntriesForClass', () => {
     ]);
   });
 
-  it('reads an empty list as unread unless the class says it has no entries', () => {
+  it('names why a list is empty: not loaded, all held, or none', () => {
     const { rows } = rowsFor([entryRow('A', {})]);
-    expect(entriesUnread([], 4)).toBe(true);
-    expect(entriesUnread([], null)).toBe(true);
-    expect(entriesUnread([], undefined)).toBe(true);
-    expect(entriesUnread([], 0)).toBe(false);
-    expect(entriesUnread(rows, 4)).toBe(false);
+    expect(entriesEmptyReason([], 4, 0)).toBe('not-loaded');
+    expect(entriesEmptyReason([], null, 0)).toBe('not-loaded');
+    expect(entriesEmptyReason([], undefined, 0)).toBe('not-loaded');
+    expect(entriesEmptyReason([], 0, 0)).toBe('none');
+    expect(entriesEmptyReason([], 6, 6)).toBe('all-held');
+    expect(entriesEmptyReason([], null, 2)).toBe('all-held');
+    expect(entriesEmptyReason(rows, 4, 2)).toBe('populated');
   });
 
   it('says how many entries a capped tree left out instead of looking complete', () => {
@@ -323,6 +326,17 @@ describe('classEntriesForClass', () => {
     expect(capped.rows).toHaveLength(3);
     expect(hiddenEntryCount('class-1', capped.tree)).toBe(2);
     expect(hiddenEntryCount('class-1', rowsFor(entries).tree)).toBe(0);
+  });
+
+  it('counts the entries held for a registration number, and only those', () => {
+    const { tree, rows } = rowsFor([
+      entryRow('H1', { awaiting_registration_number: true }),
+      entryRow('H2', { awaitingRegistrationNumber: true }),
+      entryRow('Free', {}),
+    ]);
+    expect(rows.map(row => row.dogName)).toEqual(['Free']);
+    expect(heldEntryCount('class-1', tree)).toBe(2);
+    expect(heldEntryCount('nope', tree)).toBe(0);
   });
 
   it('returns nothing for a class the tree does not hold', () => {

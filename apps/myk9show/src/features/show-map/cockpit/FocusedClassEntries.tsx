@@ -13,6 +13,7 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 
 import { cn } from '@/lib/utils';
 import { ListKeyboardSensor } from './listKeyboardSensor';
@@ -148,6 +149,7 @@ export function ClassEntriesTable({
   showName,
   hidden = 0,
   unread = false,
+  held,
   rowMenu,
   reorder,
 }: {
@@ -187,6 +189,8 @@ export function ClassEntriesTable({
   hidden?: number;
   /** The entries have not been read; an empty list then is not "no entries". */
   unread?: boolean;
+  /** Every entry is held for a registration number: said with its count and a link to them. */
+  held?: { count: number; href: string } | undefined;
 }) {
   const checkIn = useClassCheckIn(
     entries,
@@ -249,9 +253,20 @@ export function ClassEntriesTable({
           className="rounded-lg border border-dashed px-4 py-6 text-center text-sm text-muted-foreground"
           data-testid="class-entries-empty"
         >
-          {unread
-            ? 'The entries for this class have not loaded yet.'
-            : 'No entries in this class yet.'}
+          {held ? (
+            <>
+              {held.count === 1
+                ? 'The 1 entry is waiting for a registration number.'
+                : `All ${held.count} entries are waiting for a registration number.`}{' '}
+              <Link to={held.href} className="font-medium text-foreground underline">
+                Add the numbers
+              </Link>
+            </>
+          ) : unread ? (
+            'The entries for this class have not loaded yet.'
+          ) : (
+            'No entries in this class yet.'
+          )}
         </p>
         {hiddenNote}
       </>

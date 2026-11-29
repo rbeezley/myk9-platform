@@ -101,8 +101,9 @@ Whether B and C can share one PR is a Decision (it is allowed only if neither ch
 ## Deploy order
 
 1. `supabase db push` PR B (new function only; nothing reads it yet), then verify the ACL.
-2. `supabase functions deploy admin-generate-reset-link admin-invite-user --no-verify-jwt --project-ref sojmvhhwsjxmfistvzbe` (PR C). Before D lands, nothing in the app calls the changed reset function, and the invite change is additive (`action` defaults to today's behavior).
-3. Deploy myK9Show (PR D), then the post-deploy check below.
+2. Deploy myK9Show with PR C merged, **before** its functions. The new `admin-invite-user` refuses a request without `personId`, and the Create User dialog in production before PR C omits it. The app goes first: the live function already accepts `personId`, and the new `already_sent` handling in the app is inert until the function returns it.
+3. Confirm production serves the PR C commit (`build-sha.txt` on both hosts), then `bash scripts/supabase.sh functions deploy admin-generate-reset-link admin-invite-user resend-webhook --remote=sojmvhhwsjxmfistvzbe --yes --no-verify-jwt` (PR C, root tree). An admin tab opened before step 2 still holds the old dialog until it reloads; pre-launch, that is only the owner.
+4. Deploy myK9Show (PR D2), then the post-deploy check below.
 
 If D shipped before B the block would show "Needs a connection" forever, so D is not merged until B is applied.
 

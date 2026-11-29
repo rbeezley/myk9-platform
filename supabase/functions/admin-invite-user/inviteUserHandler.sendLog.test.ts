@@ -1,0 +1,224 @@
+// @vitest-environment node
+// MYK9-2559: the email_log record of each admin send, the confirmation copy, and the
+// shared "already sent" window. The wider invite behaviour is in inviteUserHandler.test.ts.
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { inviteUserHandler, type InviteUserDeps } from './inviteUserHandler.ts';
+import { ADMIN_SEND_WINDOW_MS } from '../_shared/adminSendWindow.ts';
+import type { ResendEmailRequestInit } from '../_shared/resendEmail.ts';
+
+function chain<T>(data: T, error: unknown = null) {
+  const query: Record<string, unknown> = {};
+  const self = () => query as unknown;
+  query.select = vi.fn(self);
+  query.eq = vi.fn(self);
+  query.is = vi.fn(self);
+  query.or = vi.fn(self);
+  query.order = vi.fn(self);
+  query.limit = vi.fn(self);
+  query.single = vi.fn(async () => ({ data, error }));
+  query.maybeSingle = vi.fn(async () => ({ data, error }));
+  query.then = ((resolve: (value: { data: T; error: unknown }) => unknown) =>
+    Promise.resolve({ data, error }).then(resolve)) as never;
+  return query;
+}
+
+interface MockOptions {
+  targetPerson?: { auth_user_id: string | null; email?: string | null } | null;
+  identityUser?: {
+    email: string;
+    last_sign_in_at?: string | null;
+    email_confirmed_at?: string | null;
+  } | null;
+  lastSend?: { created_at: string } | null;
+}
+
+function makeSupabase(opts: MockOptions = {}) {
+  const generateLink = vi.fn(async (_args: Record<string, unknown>) => ({
+    data: { properties: { action_link: 'https://gotrue.test/verify', hashed_token: 'hash-abc' } },
+    error: null,
+  }));
+  const getUserById = vi.fn(async () => ({
+    data: { user: opts.identityUser ?? null },
+    error: null,
+  }));
+  const insert = vi.fn(async (_row: Record<string, unknown>) => ({ error: null }));
+
+  let peopleCall = 0;
+  const from = vi.fn((table: string) => {
+    if (table === 'people') {
+      return peopleCall++ > 0 ? chain(opts.targetPerson ?? null) : chain({ id: 'caller-1' });
+    }
+    if (table === 'user_roles') return chain([{ role: { name: 'site_admin' } }]);
+    if (table === 'email_log') {
+      const query = chain(opts.lastSend ?? null);
+      query.insert = insert;
+      return query;
+    }
+    throw new Error(`unexpected table ${table}`);
+  });
+
+  return {
+    supabase: { from, auth: { admin: { generateLink, getUserById } } },
+    generateLink,
+    insert,
+  };
+}
+
+function makeDeps() {
+  const sendEmail = vi.fn(async (_init: ResendEmailRequestInit) => ({
+    ok: true,
+    status: 200,
+    text: async () => '',
+    json: async () => ({ id: 'resend-msg-9' }),
+  }));
+  const deps = {
+    resendApiKey: 'test-key',
+    siteUrl: 'https://app.test',
+    fromEmail: 'myK9Show <notifications@myk9show.com>',
+    sendEmail,
+  } as unknown as InviteUserDeps;
+  return { deps, sendEmail };
+}
+
+function reqSignedIn(ageSeconds: number): Request {
+  const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const timestamp = Math.floor(Date.now() / 1000) - ageSeconds;
+  const token = `${b64({ alg: 'HS256' })}.${b64({ sub: 'caller', amr: [{ method: 'password', timestamp }] })}.sig`;
+  return new Request('https://example.test', { headers: { Authorization: `Bearer ${token}` } });
+}
+
+function invoke(supabase: unknown, deps: InviteUserDeps, body: Record<string, unknown>) {
+  return inviteUserHandler(
+    { req: reqSignedIn(10), body, user: { id: 'auth-caller' }, supabase } as never,
+    deps
+  );
+}
+
+const PERSON_BODY = { email: 'pat@example.test', personId: 'person-1' };
+const UNCONFIRMED = { email: 'pat@example.test', email_confirmed_at: null };
+const CONFIRMED = { email: 'pat@example.test', email_confirmed_at: '2026-11-01T00:00:00Z' };
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('inviteUserHandler: send log and copy', () => {
+  it('sends the confirmation copy to an unconfirmed identity and logs admin_confirmation_resend', async () => {
+    const { supabase, insert } = makeSupabase({
+      targetPerson: { auth_user_id: 'auth-t' },
+      identityUser: UNCONFIRMED,
+    });
+    const { deps, sendEmail } = makeDeps();
+
+    await invoke(supabase, deps, PERSON_BODY);
+
+    const payload = JSON.parse(sendEmail.mock.calls[0][0].body);
+    expect(payload.subject).toBe('Confirm your email for myK9Show');
+    expect(payload.html).toContain('Confirm your email');
+    expect(payload.html).not.toContain('Accept invitation');
+    expect(payload.tags).toEqual([{ name: 'myk9_email_type', value: 'admin_confirmation_resend' }]);
+    expect(insert).toHaveBeenCalledWith({
+      recipient_email: 'pat@example.test',
+      email_type: 'admin_confirmation_resend',
+      related_id: 'person-1',
+      resend_message_id: 'resend-msg-9',
+      status: 'sent',
+    });
+  });
+
+  it('sends the sign-in link to a confirmed identity and logs admin_signin_link', async () => {
+    const { supabase, insert, generateLink } = makeSupabase({
+      targetPerson: { auth_user_id: 'auth-t' },
+      identityUser: CONFIRMED,
+    });
+    const { deps, sendEmail } = makeDeps();
+
+    await expect(invoke(supabase, deps, PERSON_BODY)).resolves.toMatchObject({
+      outcome: 'reinvited',
+    });
+
+    expect(generateLink).toHaveBeenCalledWith(expect.objectContaining({ type: 'magiclink' }));
+    const payload = JSON.parse(sendEmail.mock.calls[0][0].body);
+    expect(payload.subject).toBe("You've been invited to myK9Show");
+    expect(payload.tags).toEqual([{ name: 'myk9_email_type', value: 'admin_signin_link' }]);
+    expect(insert).toHaveBeenCalledWith(
+      expect.objectContaining({ email_type: 'admin_signin_link', related_id: 'person-1' })
+    );
+  });
+
+  it('logs a first invitation as admin_invitation against the person', async () => {
+    const { supabase, insert } = makeSupabase({
+      targetPerson: { auth_user_id: null, email: 'pat@example.test' },
+    });
+    const { deps, sendEmail } = makeDeps();
+
+    await invoke(supabase, deps, PERSON_BODY);
+
+    const payload = JSON.parse(sendEmail.mock.calls[0][0].body);
+    expect(payload.tags).toEqual([{ name: 'myk9_email_type', value: 'admin_invitation' }]);
+    expect(insert).toHaveBeenCalledWith(
+      expect.objectContaining({ email_type: 'admin_invitation', related_id: 'person-1' })
+    );
+  });
+
+  it('keeps an Idempotency-Key and changes it once the window has passed', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-29T12:00:00Z'));
+    const { supabase } = makeSupabase({
+      targetPerson: { auth_user_id: 'auth-t' },
+      identityUser: CONFIRMED,
+    });
+    const { deps, sendEmail } = makeDeps();
+
+    await invoke(supabase, deps, PERSON_BODY);
+    vi.setSystemTime(new Date(Date.now() + ADMIN_SEND_WINDOW_MS + 1000));
+    await invoke(supabase, deps, PERSON_BODY);
+
+    const keys = sendEmail.mock.calls.map(
+      call => (call[0].headers as Record<string, string>)['Idempotency-Key']
+    );
+    expect(keys[0]).toMatch(/^admin-invite-reinvited-pat@example\.test-/);
+    expect(keys[1]).not.toBe(keys[0]);
+  });
+});
+
+describe('inviteUserHandler: the already-sent window', () => {
+  it('returns already_sent inside 10 minutes and sends nothing', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-29T12:00:00Z'));
+    const sentAt = new Date(Date.now() - 3 * 60 * 1000).toISOString();
+    const { supabase, generateLink, insert } = makeSupabase({
+      targetPerson: { auth_user_id: 'auth-t' },
+      identityUser: CONFIRMED,
+      lastSend: { created_at: sentAt },
+    });
+    const { deps, sendEmail } = makeDeps();
+
+    await expect(invoke(supabase, deps, PERSON_BODY)).resolves.toEqual({
+      ok: true,
+      outcome: 'already_sent',
+      sentAt,
+    });
+    expect(sendEmail).not.toHaveBeenCalled();
+    expect(generateLink).not.toHaveBeenCalled();
+    expect(insert).not.toHaveBeenCalled();
+  });
+
+  it('sends again after 10 minutes', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-29T12:00:00Z'));
+    const sentAt = new Date(Date.now() - ADMIN_SEND_WINDOW_MS - 1000).toISOString();
+    const { supabase } = makeSupabase({
+      targetPerson: { auth_user_id: 'auth-t' },
+      identityUser: CONFIRMED,
+      lastSend: { created_at: sentAt },
+    });
+    const { deps, sendEmail } = makeDeps();
+
+    await expect(invoke(supabase, deps, PERSON_BODY)).resolves.toMatchObject({
+      outcome: 'reinvited',
+    });
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+  });
+});

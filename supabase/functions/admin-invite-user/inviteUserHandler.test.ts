@@ -15,6 +15,9 @@ function chain<T>(data: T, error: unknown = null) {
   query.eq = vi.fn(self);
   query.is = vi.fn(self);
   query.or = vi.fn(self);
+  query.order = vi.fn(self);
+  query.limit = vi.fn(self);
+  query.insert = vi.fn(async () => ({ error: null }));
   query.single = vi.fn(async () => ({ data, error }));
   query.maybeSingle = vi.fn(async () => ({ data, error }));
   query.then = ((resolve: (value: { data: T; error: unknown }) => unknown) =>
@@ -76,6 +79,8 @@ function makeSupabase(opts: MockOptions = {}) {
         opts.rbacError ?? null
       );
     }
+    // MYK9-2559: no earlier send on record, and the insert succeeds.
+    if (table === 'email_log') return chain(null);
     throw new Error(`unexpected table ${table}`);
   });
 
@@ -263,7 +268,9 @@ describe('inviteUserHandler — invitation', () => {
     expect(payload.html).toContain('token_hash=hash-abc');
     expect(payload.html).toContain('type=invite');
     expect(payload.html).not.toContain('gotrue.test');
-    expect(init.headers['Idempotency-Key']).toBe('admin-invite-invited-new.secretary@example.test');
+    expect(init.headers['Idempotency-Key']).toMatch(
+      /^admin-invite-invited-new\.secretary@example\.test-\d+$/
+    );
   });
 
   it('names the assigned roles in the email so the invite explains itself', async () => {
@@ -332,8 +339,8 @@ describe('inviteUserHandler — idempotency', () => {
     await invoke(supabase, deps);
 
     const init = sendEmail.mock.calls[0][0] as { headers: Record<string, string> };
-    expect(init.headers['Idempotency-Key']).toBe(
-      'admin-invite-reinvited-new.secretary@example.test'
+    expect(init.headers['Idempotency-Key']).toMatch(
+      /^admin-invite-reinvited-new\.secretary@example\.test-\d+$/
     );
   });
 });

@@ -32,12 +32,12 @@ Only the key functions are documented in full below. The complete current invent
 
 **`supabase/functions/` (platform-wide)**
 
-| Group              | Functions                                                                                                                                                                |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Ringside / AI      | `validate-passcode` (ringside passcode auth for `/at-show`), `ask-myk9show` (show-app AI assistant)                                                                      |
-| Email senders      | `send-email`, `send-auth-email`, `send-confirmation-email`, `send-registration-email`, `send-targeted-message`, `send-results`, `send-waitlist-invite`, `resend-webhook` |
-| Push notifications | `send-push-notification`, `push-trigger-announcement`, `push-trigger-chat-message`, `push-trigger-class-status`, `push-trigger-scoring`, `push-trigger-waitlist`         |
-| Premium / admin    | `generate-premium`, `admin-delete-user`, `admin-generate-reset-link`                                                                                                     |
+| Group              | Functions                                                                                                                                                                                                                                                                                             |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ringside / AI      | `validate-passcode` (ringside passcode auth for `/at-show`), `ask-myk9show` (show-app AI assistant)                                                                                                                                                                                                   |
+| Email senders      | `send-email`, `send-auth-email`, `send-confirmation-email`, `send-registration-email`, `send-targeted-message`, `send-results`, `send-waitlist-invite`, `resend-webhook`                                                                                                                              |
+| Push notifications | `send-push-notification`, `push-trigger-announcement`, `push-trigger-chat-message`, `push-trigger-class-status`, `push-trigger-scoring`, `push-trigger-waitlist`                                                                                                                                      |
+| Premium / admin    | `generate-premium`, `admin-delete-user`, `admin-generate-reset-link` (site admin, step-up; body `{ personId }`; emails the reset link to the person's confirmed account address and returns only `{ ok, outcome, deliveredTo }`, never a link; `already_sent` inside 10 minutes), `admin-invite-user` |
 
 **`apps/myk9show/supabase/functions/` (app-scoped)**
 

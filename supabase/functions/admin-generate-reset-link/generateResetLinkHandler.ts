@@ -4,23 +4,43 @@
 // under vitest without a live Supabase client or `Deno.serve`. The envelope
 // (CORS/JWT/body parsing — `processRequest`) is already covered by
 // ../_shared/http/__tests__/handler.test.ts; this covers the site_admin
-// gate, input validation, and the reset-link generation flow itself.
+// gate, input validation, and the reset-link flow itself.
+//
+// MYK9-2559: the function EMAILS the recovery link to the address on the person's
+// auth identity and returns no link. It used to hand the action_link back to the
+// caller, which showed a site admin a live account-takeover credential. The person
+// is named by `personId`; the address is resolved here, never read from the request.
 
 import type { HandlerCtx } from '../_shared/http/handler.ts';
 import { HttpError } from '../_shared/http/responses.ts';
 import { applyActiveRoleValidity, rolesInclude } from '../_shared/roleValidity.ts';
 import { STEP_UP_REQUIRED_CODE, stepUpRefusal } from '../_shared/stepUpReauth.ts';
+import { sendAdminAuthEmail, type AdminSendDeps } from '../_shared/adminAuthEmail.ts';
+import {
+  adminSendBucket,
+  findRecentAdminSend,
+  recordAdminSend,
+  type AlreadySentResult,
+} from '../_shared/adminSendWindow.ts';
+import { buildAuthActionUrl } from '../send-auth-email/actionUrl.ts';
+import { buildAdminResetHtml, RESET_EMAIL_SUBJECT } from './resetEmail.ts';
 
 export interface GenerateResetLinkRequest {
-  targetEmail?: string;
+  personId?: string;
 }
 
-export async function generateResetLinkHandler({
-  req,
-  body,
-  user,
-  supabase,
-}: HandlerCtx<GenerateResetLinkRequest>) {
+export type GenerateResetLinkDeps = AdminSendDeps;
+
+/** Sent, or why not. Refusals are normal results (HTTP 200), not errors. */
+export type GenerateResetLinkResult =
+  | { ok: true; outcome: 'sent'; deliveredTo: string }
+  | AlreadySentResult
+  | { ok: false; outcome: 'no_account' | 'email_unconfirmed' | 'not_found' };
+
+export async function generateResetLinkHandler(
+  { req, body, user, supabase }: HandlerCtx<GenerateResetLinkRequest>,
+  deps: GenerateResetLinkDeps
+): Promise<GenerateResetLinkResult> {
   if (!user) {
     throw new HttpError(401, 'Authentication failed');
   }
@@ -59,27 +79,85 @@ export async function generateResetLinkHandler({
   }
 
   // 2. Parse request
-  const { targetEmail } = body;
+  const { personId } = body;
 
-  if (!targetEmail) {
-    throw new HttpError(400, 'Missing required parameter: targetEmail');
+  if (!personId) {
+    throw new HttpError(400, 'Missing required parameter: personId');
   }
 
-  // 3. Generate password recovery link using admin API
+  if (!deps.resendApiKey) {
+    throw new HttpError(500, 'RESEND_API_KEY not configured');
+  }
+
+  // 3. Resolve the address from the person's auth identity. Never from the request.
+  const { data: person, error: personError } = await supabase
+    .from('people')
+    .select('auth_user_id')
+    .eq('id', personId)
+    .is('deleted_at', null)
+    .maybeSingle();
+
+  if (personError) {
+    throw new HttpError(503, 'Could not verify this account. Please try again.');
+  }
+  if (!person) return { ok: false, outcome: 'not_found' };
+  if (!person.auth_user_id) return { ok: false, outcome: 'no_account' };
+
+  const { data: authData, error: authError } = await supabase.auth.admin.getUserById(
+    person.auth_user_id
+  );
+  if (authError) {
+    throw new HttpError(503, 'Could not verify this account. Please try again.');
+  }
+  const identity = authData?.user;
+  if (!identity?.email) return { ok: false, outcome: 'no_account' };
+  // A reset link cannot confirm an email, so an unconfirmed account needs the
+  // confirmation email (admin-invite-user) first.
+  if (!identity.email_confirmed_at) return { ok: false, outcome: 'email_unconfirmed' };
+  const email = identity.email;
+
+  // 4. Already sent? Checked before generateLink: a second link would invalidate the first.
+  const sentAt = await findRecentAdminSend(supabase, personId, 'admin_password_reset');
+  if (sentAt) return { ok: true, outcome: 'already_sent', sentAt };
+
+  // 5. Generate the recovery link and email OUR callback URL built from hashed_token (the
+  // same shape admin-invite-user and send-auth-email use), not GoTrue's action_link.
+  const redirectTo = `${deps.siteUrl}/auth/callback`;
   const { data: linkData, error: linkError } = await supabase.auth.admin.generateLink({
     type: 'recovery',
-    email: targetEmail,
+    email,
+    options: { redirectTo },
   });
 
-  if (linkError || !linkData) {
+  const tokenHash = linkData?.properties?.hashed_token;
+  if (linkError || !tokenHash) {
     console.error('Failed to generate reset link:', linkError);
     throw new HttpError(500, linkError?.message ?? 'Failed to generate reset link');
   }
 
-  console.log(`Password reset link generated for ${targetEmail} by admin ${callerPerson.id}`);
+  const html = buildAdminResetHtml({
+    actionUrl: buildAuthActionUrl(deps.siteUrl, { tokenHash, actionType: 'recovery', redirectTo }),
+  });
 
-  return {
-    success: true,
-    link: linkData.properties?.action_link ?? null,
-  };
+  const messageId = await sendAdminAuthEmail(deps, {
+    to: email,
+    subject: RESET_EMAIL_SUBJECT,
+    html,
+    // Per time bucket: dedupes a double-submit, but a resend after the window must send.
+    idempotencyKey: `admin-reset-${personId}-${adminSendBucket()}`,
+    emailType: 'admin_password_reset',
+    failureMessage: 'Password reset email failed to send',
+  });
+
+  await recordAdminSend(supabase, {
+    personId,
+    emailType: 'admin_password_reset',
+    recipientEmail: email,
+    resendMessageId: messageId,
+  });
+
+  console.log(`Password reset email sent for person ${personId} by admin ${callerPerson.id}`);
+
+  // Deliberately no link and no URL: the recipient's inbox is the only place it goes.
+  return { ok: true, outcome: 'sent', deliveredTo: email };
 }

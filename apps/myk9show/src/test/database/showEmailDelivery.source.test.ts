@@ -13,6 +13,9 @@ const classifiedProductionResendWriters = {
   // The payout cron's club money emails send from this shared module (MYK9-1986).
   'apps/myk9show/supabase/functions/_shared/clubMoneyEmails.ts': 'club-finance',
   'apps/myk9show/supabase/functions/stripe-webhook/index.ts': 'show-owned',
+  // MYK9-2559: the admin reset link is emailed, never returned; both admin sends share one helper.
+  'supabase/functions/_shared/adminAuthEmail.ts': 'platform-account',
+  'supabase/functions/admin-generate-reset-link/index.ts': 'platform-account',
   'supabase/functions/admin-invite-user/index.ts': 'platform-account',
   'supabase/functions/admin-invite-user/inviteUserHandler.ts': 'platform-account',
   'supabase/functions/_shared/trialPacket/email.ts': 'show-owned',

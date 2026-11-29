@@ -133,6 +133,8 @@ export default defineConfig({
       'supabase/functions/cron-waitlist-expiration/*.test.ts',
       // MYK9-2541: the nightly Stripe processing-fee backfill.
       'supabase/functions/cron-stripe-fee-backfill/*.test.ts',
+      // MYK9-1957: the nightly Stripe reconciliation.
+      'supabase/functions/cron-stripe-reconcile/*.test.ts',
     ],
     exclude: [
       '**/node_modules/**',

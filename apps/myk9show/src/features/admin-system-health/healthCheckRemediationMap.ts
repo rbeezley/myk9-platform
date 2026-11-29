@@ -127,6 +127,13 @@ export const HEALTH_CHECK_REMEDIATION: Readonly<Record<string, HealthCheckRemedi
     nextStep:
       'The platform_settings row is missing (or unreadable), so checkout, the entry wizard and the show publish gate all fail closed. An UPDATE cannot recreate it: re-insert the single id=true row over psql with the live fee percent, flat, floor and stripe_livemode values, then find out what removed it (DELETE and TRUNCATE are refused since MYK9-781, so something disabled that guard).',
   },
+  stripe_reconciliation: {
+    ownerLabel: 'Payments',
+    actionLabel: 'Open Payouts',
+    target: routeTarget('/admin/payouts'),
+    nextStep:
+      'Amber: each difference between the app and Stripe has its own alert below (stripe-reconcile-<kind>-<id>), naming both figures; fix the record that is wrong, nothing is corrected automatically. Red: the nightly cron-stripe-reconcile run could not read Stripe, did not run in the last 26 hours, or has never run. Check the nightly-stripe-reconcile cron, its Vault secret stripe_reconcile_cron_secret and the function logs.',
+  },
   probe: HEALTH_RUNNER,
   'malformed-checks': HEALTH_RUNNER,
 };

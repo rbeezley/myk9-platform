@@ -17,13 +17,15 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Shield, AlertTriangle, Trash2, Loader2 } from 'lucide-react';
+import { Shield, AlertTriangle, Trash2, Loader2, RefreshCw } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { useSearchParams } from 'react-router-dom';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { logger } from '@/services/LoggingService';
 import { notifications } from '@/lib/notifications';
 import {
   ListResultLine,
+  ListSearchField,
   ListViewTabs,
   patchSearchParams,
   type ListView,
@@ -38,6 +40,7 @@ import {
   fetchDeletedCounts,
   isEntityType,
 } from './deletedEntityConfig';
+import { ALLOW_PERMANENT_DELETE } from './deletedItemsFlags';
 import type { EntityType, SelectedEntity } from './types';
 
 const ITEM_NOUN = ['deleted item', 'deleted items'] as const;
@@ -51,6 +54,9 @@ export function DeletedEntitiesTab() {
 
   // Counts per entity type
   const [counts, setCounts] = useState<Record<EntityType, number>>(emptyCounts);
+  // Types whose count could not be read: never totalled, never called empty.
+  const [failedTypes, setFailedTypes] = useState<EntityType[]>([]);
+  const [search, setSearch] = useState('');
   const [isLoadingCounts, setIsLoadingCounts] = useState(true);
   const [isActionLoading, setIsActionLoading] = useState(false);
   const [actionVersion, setActionVersion] = useState(0);
@@ -65,9 +71,12 @@ export function DeletedEntitiesTab() {
   const fetchCounts = useCallback(async () => {
     setIsLoadingCounts(true);
     try {
-      setCounts(await fetchDeletedCounts());
+      const result = await fetchDeletedCounts();
+      setCounts(result.counts);
+      setFailedTypes(result.failed);
     } catch (_err) {
       logger.error('Failed to fetch deleted entity counts', 'trash');
+      setFailedTypes(ENTITY_SECTIONS.map(config => config.type));
     } finally {
       setIsLoadingCounts(false);
     }
@@ -173,6 +182,9 @@ export function DeletedEntitiesTab() {
   /* ---- Derived --------------------------------------------------- */
 
   const totalDeleted = Object.values(counts).reduce((a, b) => a + b, 0);
+  // With a group unread, any total would leave it out, so none is shown.
+  const hasFailed = failedTypes.length > 0;
+  const visibleFailed = ENTITY_SECTIONS.filter(config => failedTypes.includes(config.type));
 
   // One view per entity type, with its live count. A type with nothing in the
   // trash drops out unless it is the view the URL asks for.
@@ -181,12 +193,17 @@ export function DeletedEntitiesTab() {
   const activeType: EntityType | null = isEntityType(typeParam) ? typeParam : null;
   const views = useMemo<ListView[]>(
     () => [
-      { id: 'all', label: 'All', count: totalDeleted },
+      { id: 'all', label: 'All', count: hasFailed ? null : totalDeleted },
       ...ENTITY_SECTIONS.filter(
-        config => counts[config.type] > 0 || config.type === activeType
-      ).map(config => ({ id: config.type, label: config.label, count: counts[config.type] })),
+        config =>
+          counts[config.type] > 0 || config.type === activeType || failedTypes.includes(config.type)
+      ).map(config => ({
+        id: config.type,
+        label: config.label,
+        count: failedTypes.includes(config.type) ? null : counts[config.type],
+      })),
     ],
-    [counts, totalDeleted, activeType]
+    [counts, totalDeleted, activeType, failedTypes, hasFailed]
   );
   const visibleSections = activeType
     ? ENTITY_SECTIONS.filter(config => config.type === activeType)
@@ -203,7 +220,7 @@ export function DeletedEntitiesTab() {
     );
   }
 
-  if (totalDeleted === 0) {
+  if (totalDeleted === 0 && !hasFailed) {
     return (
       <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
         <Trash2 className="h-12 w-12 mb-4 opacity-30" />
@@ -220,11 +237,34 @@ export function DeletedEntitiesTab() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Trash2 className="h-5 w-5 text-muted-foreground" />
-            Deleted Items ({totalDeleted})
+            Deleted Items{hasFailed ? '' : ` (${totalDeleted})`}
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-1">
+          {hasFailed && (
+            <Alert variant="destructive" role="alert" className="mb-3">
+              <AlertTriangle className="h-4 w-4" />
+              <AlertDescription className="flex flex-wrap items-center gap-3">
+                <span>
+                  Could not read deleted{' '}
+                  {visibleFailed.map(config => config.label.toLowerCase()).join(', ')}. The counts
+                  below leave {visibleFailed.length === 1 ? 'it' : 'them'} out.
+                </span>
+                <Button size="sm" variant="outline" onClick={() => fetchCounts()}>
+                  <RefreshCw className="h-3 w-3 mr-1" />
+                  Try again
+                </Button>
+              </AlertDescription>
+            </Alert>
+          )}
           <div className="pb-3">
+            <ListSearchField
+              alwaysOpen
+              className="mb-3"
+              value={search}
+              onChange={setSearch}
+              placeholder="Search by name, club or show"
+            />
             <ListViewTabs
               label="Filter deleted items by type"
               views={views}
@@ -233,30 +273,35 @@ export function DeletedEntitiesTab() {
                 patchSearchParams(setSearchParams, { type: id === 'all' ? null : id })
               }
             />
-            <ListResultLine
-              className="mt-2"
-              shown={activeType ? counts[activeType] : totalDeleted}
-              total={totalDeleted}
-              noun={ITEM_NOUN}
-              filtered={activeType !== null}
-              onShowAll={() => patchSearchParams(setSearchParams, { type: null })}
-            />
+            {!hasFailed && (
+              <ListResultLine
+                className="mt-2"
+                shown={activeType ? counts[activeType] : totalDeleted}
+                total={totalDeleted}
+                noun={ITEM_NOUN}
+                filtered={activeType !== null}
+                onShowAll={() => patchSearchParams(setSearchParams, { type: null })}
+              />
+            )}
           </div>
-          {visibleSections.map(config => (
-            <DeletedEntitySection
-              // The view is part of the key: a single-type view mounts its
-              // section open, an All view mounts it collapsed.
-              key={`${config.type}:${activeType ?? 'all'}`}
-              config={config}
-              count={counts[config.type]}
-              defaultOpen={activeType !== null}
-              lastActionType={lastActionType}
-              actionVersion={actionVersion}
-              isActionLoading={isActionLoading}
-              onRestore={handleShowRestore}
-              onDelete={handleShowDelete}
-            />
-          ))}
+          {visibleSections
+            .filter(config => !failedTypes.includes(config.type))
+            .map(config => (
+              <DeletedEntitySection
+                // The view is part of the key: a single-type view mounts its
+                // section open, an All view mounts it collapsed.
+                key={`${config.type}:${activeType ?? 'all'}`}
+                config={config}
+                count={counts[config.type]}
+                defaultOpen={activeType !== null}
+                lastActionType={lastActionType}
+                actionVersion={actionVersion}
+                isActionLoading={isActionLoading}
+                query={search}
+                onRestore={handleShowRestore}
+                onDelete={ALLOW_PERMANENT_DELETE ? handleShowDelete : undefined}
+              />
+            ))}
         </CardContent>
       </Card>
 
@@ -274,10 +319,14 @@ export function DeletedEntitiesTab() {
             <AlertDescription>
               <strong>Restore:</strong> Restores a soft-deleted entity back to active status. The
               entity will reappear in normal lists and can be used again.
-              <br />
-              <br />
-              <strong>Delete Forever:</strong> Permanently removes the entity from the database.
-              This action cannot be undone and all related data will be lost.
+              {ALLOW_PERMANENT_DELETE && (
+                <>
+                  <br />
+                  <br />
+                  <strong>Delete Forever:</strong> Permanently removes the entity from the database.
+                  This action cannot be undone and all related data will be lost.
+                </>
+              )}
             </AlertDescription>
           </Alert>
         </CardContent>
@@ -313,37 +362,39 @@ export function DeletedEntitiesTab() {
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Permanent Delete Confirmation Dialog */}
-      <AlertDialog
-        open={deleteTarget !== null}
-        onOpenChange={open => {
-          if (!open) setDeleteTarget(null);
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              Permanently Delete {deleteTarget ? ENTITY_LABEL[deleteTarget.type] : ''}?
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              Are you sure you want to permanently delete &quot;{deleteTarget?.name}&quot;? This
-              action cannot be undone and will remove all data associated with this{' '}
-              {deleteTarget ? ENTITY_LABEL[deleteTarget.type].toLowerCase() : 'item'} from the
-              database.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleConfirmDelete}
-              disabled={isActionLoading}
-              className="bg-destructive hover:bg-destructive/90"
-            >
-              Delete Forever
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {/* Permanent Delete Confirmation Dialog (switched off: deletedItemsFlags) */}
+      {ALLOW_PERMANENT_DELETE && (
+        <AlertDialog
+          open={deleteTarget !== null}
+          onOpenChange={open => {
+            if (!open) setDeleteTarget(null);
+          }}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>
+                Permanently Delete {deleteTarget ? ENTITY_LABEL[deleteTarget.type] : ''}?
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                Are you sure you want to permanently delete &quot;{deleteTarget?.name}&quot;? This
+                action cannot be undone and will remove all data associated with this{' '}
+                {deleteTarget ? ENTITY_LABEL[deleteTarget.type].toLowerCase() : 'item'} from the
+                database.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={handleConfirmDelete}
+                disabled={isActionLoading}
+                className="bg-destructive hover:bg-destructive/90"
+              >
+                Delete Forever
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
     </div>
   );
 }

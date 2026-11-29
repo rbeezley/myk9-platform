@@ -76,35 +76,51 @@ export const ENTITY_LABEL: Record<EntityType, string> = {
   person: 'Person',
 };
 
+/** Counts per type, plus the types whose count could not be read. A failed read is
+ *  never a zero: the caller must not total or call a failed type empty. */
+export interface DeletedCounts {
+  counts: Record<EntityType, number>;
+  failed: EntityType[];
+}
+
 /** Fetch the deleted-row count for every entity type in parallel. */
-export async function fetchDeletedCounts(): Promise<Record<EntityType, number>> {
+export async function fetchDeletedCounts(): Promise<DeletedCounts> {
   const results = await Promise.all(
     ENTITY_TYPES.map(async type => {
-      const rpc = DELETED_COUNT_RPC[type];
-      if (rpc) {
-        // RLS hides these tombstones from direct selects; count via the RPC.
-        const { data, error } = await supabase.rpc(rpc);
-        if (error) {
-          logger.warn(`Failed to fetch deleted count for ${type}`, 'trash', { error });
+      try {
+        const rpc = DELETED_COUNT_RPC[type];
+        if (rpc) {
+          // RLS hides these tombstones from direct selects; count via the RPC.
+          const { data, error } = await supabase.rpc(rpc);
+          if (error) {
+            logger.warn(`Failed to fetch deleted count for ${type}`, 'trash', { error });
+            return { type, count: 0, failed: true };
+          }
+          return { type, count: data?.length ?? 0, failed: false };
         }
-        return { type, count: data?.length ?? 0 };
-      }
-      const { count, error } = await supabase
-        .from(TABLE_FOR_TYPE[type])
-        .select('id', { count: 'exact', head: true })
-        .not('deleted_at', 'is', null);
-      if (error) {
+        const { count, error } = await supabase
+          .from(TABLE_FOR_TYPE[type])
+          .select('id', { count: 'exact', head: true })
+          .not('deleted_at', 'is', null);
+        if (error || count === null || count === undefined) {
+          logger.warn(`Failed to fetch deleted count for ${type}`, 'trash', { error });
+          return { type, count: 0, failed: true };
+        }
+        return { type, count, failed: false };
+      } catch (error) {
         logger.warn(`Failed to fetch deleted count for ${type}`, 'trash', { error });
+        return { type, count: 0, failed: true };
       }
-      return { type, count: count ?? 0 };
     })
   );
 
-  const next = emptyCounts();
-  for (const { type, count } of results) {
-    next[type] = count;
+  const counts = emptyCounts();
+  const failed: EntityType[] = [];
+  for (const result of results) {
+    counts[result.type] = result.count;
+    if (result.failed) failed.push(result.type);
   }
-  return next;
+  return { counts, failed };
 }
 
 export const ENTITY_SECTIONS: EntitySectionConfig[] = [

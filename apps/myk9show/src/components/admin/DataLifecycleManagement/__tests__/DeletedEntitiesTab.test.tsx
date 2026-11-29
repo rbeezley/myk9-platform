@@ -18,6 +18,13 @@ const { mockNot, mockFrom, mockRpc, mockHardDeleteShow, mockHardDeleteUser, mock
     return { mockNot, mockFrom, mockRpc, mockHardDeleteShow, mockHardDeleteUser, mockNotifyError };
   });
 
+const flags = vi.hoisted(() => ({ allowDelete: false }));
+vi.mock('../deletedItemsFlags', () => ({
+  get ALLOW_PERMANENT_DELETE() {
+    return flags.allowDelete;
+  },
+}));
+
 vi.mock('@/lib/notifications', () => ({
   notifications: { error: mockNotifyError, success: vi.fn(), info: vi.fn(), warning: vi.fn() },
 }));
@@ -140,6 +147,7 @@ function setAllCountsZero() {
 describe('DeletedEntitiesTab', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    flags.allowDelete = false;
     // Default: all counts resolve to 0
     mockNot.mockResolvedValue({ count: 0, error: null });
     mockRpc.mockResolvedValue({ data: [], error: null });
@@ -240,7 +248,8 @@ describe('DeletedEntitiesTab', () => {
     expect(screen.getByText(/restore "Test Name"/i)).toBeInTheDocument();
   });
 
-  it('shows delete dialog when Delete clicked', async () => {
+  it('shows delete dialog when Delete clicked (switch on)', async () => {
+    flags.allowDelete = true;
     setCountsPerTable({ shows: 1 });
 
     render(<DeletedEntitiesTab />);
@@ -289,6 +298,7 @@ describe('DeletedEntitiesTab', () => {
   ])(
     'renders the show refusal for %s instead of the generic retry advice',
     async (_label, error, expected) => {
+      flags.allowDelete = true;
       mockHardDeleteShow.mockResolvedValue({ error });
       setCountsPerTable({ shows: 1 });
 
@@ -315,6 +325,7 @@ describe('DeletedEntitiesTab', () => {
   );
 
   it('still shows the generic retry advice for an unrelated delete failure', async () => {
+    flags.allowDelete = true;
     mockHardDeleteShow.mockResolvedValue({
       error: { code: 'PGRST000', message: 'Could not connect to the database' },
     });
@@ -357,6 +368,7 @@ describe('DeletedEntitiesTab', () => {
       'This record has Stripe orders that refunds and reconciliation still reference, so it cannot be permanently deleted. Resolve or reassign those orders first.',
     ],
   ])('renders the person-delete refusal from %s', async (_label, error, expected) => {
+    flags.allowDelete = true;
     mockHardDeleteUser.mockResolvedValue({ error });
     setCountsPerTable({ people: 1 });
 
@@ -374,5 +386,51 @@ describe('DeletedEntitiesTab', () => {
       expect(mockNotifyError).toHaveBeenCalledWith(expected);
     });
     expect(mockNotifyError).not.toHaveBeenCalledWith(expect.stringContaining('Please try again'));
+  });
+
+  it('restores only with the switch off: no Delete control, dialog or explainer', async () => {
+    setCountsPerTable({ shows: 1 });
+    render(<DeletedEntitiesTab />);
+    await screen.findByTestId('section-show');
+
+    expect(screen.queryByText(/Delete Forever/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Restores a soft-deleted entity/)).toBeInTheDocument();
+  });
+
+  it('names a group whose count failed, with Try again, and shows no total', async () => {
+    mockFrom.mockImplementation(() => ({
+      select: () => ({ not: () => Promise.resolve({ count: 2, error: null }) }),
+    }));
+    mockRpc.mockImplementation((fn: string) =>
+      fn === 'get_deleted_shows'
+        ? Promise.resolve({ data: null, error: { message: 'refused' } })
+        : Promise.resolve({ data: [{ id: 'x' }], error: null })
+    );
+
+    const { user } = render(<DeletedEntitiesTab />);
+
+    expect(await screen.findByText(/Could not read deleted shows/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Deleted Items' })).toBeInTheDocument();
+    expect(screen.queryByText(/Showing all/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Trash is empty')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('section-show')).not.toBeInTheDocument();
+
+    // Try again re-reads, and a good read brings the total back.
+    setCountsPerTable({ shows: 1 });
+    await user.click(screen.getByRole('button', { name: /try again/i }));
+    await screen.findByTestId('section-show');
+    expect(screen.queryByText(/Could not read deleted/)).not.toBeInTheDocument();
+  });
+
+  it('never says Trash is empty when every count failed', async () => {
+    mockFrom.mockImplementation(() => ({
+      select: () => ({ not: () => Promise.resolve({ count: null, error: { message: 'x' } }) }),
+    }));
+    mockRpc.mockResolvedValue({ data: null, error: { message: 'x' } });
+
+    render(<DeletedEntitiesTab />);
+
+    expect(await screen.findByText(/Could not read deleted shows, trials/)).toBeInTheDocument();
+    expect(screen.queryByText('Trash is empty')).not.toBeInTheDocument();
   });
 });

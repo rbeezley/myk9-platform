@@ -5,53 +5,70 @@
 
 import { formatPlacement } from '@/components/classes/ClassResultsTable/utils';
 import type { RestoreDogResult } from '@/services/database/dogs';
+import { formatDeleter, loadRowLookups, type DeletedRowLookups } from './deletedEntityLookups';
+
+export { formatDeleter };
 import type { DeletedEntity } from './types';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row = any;
 
-export const mapShow = (row: Row): DeletedEntity => ({
-  id: row.id,
-  name: row.name || 'Unnamed Show',
-  deleted_at: row.deleted_at,
-  deleted_by_email: row.deleted_by_user?.email ?? null,
-});
+/** Who deleted a row, from the id-to-name lookup. Null when `deleted_by` was never
+ *  recorded (common for shows): the row then says nothing about who. */
+const deleterOf = (row: Row, lk?: DeletedRowLookups): string | null =>
+  (row.deleted_by ? lk?.deleters.get(row.deleted_by) : undefined) ?? null;
 
-export const mapTrial = (row: Row): DeletedEntity => ({
+/** A date-only string ("2026-10-31") as "Oct 31, 2026", without a timezone shift. */
+const formatDateOnly = (value: unknown): string | null => {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}/.test(value)) return null;
+  return new Date(`${value.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+};
+
+/** Club and show date: what tells five shows of one name apart. */
+export const mapShow = (row: Row, lk?: DeletedRowLookups): DeletedEntity => {
+  const club = row.club_id ? lk?.clubs.get(row.club_id) : undefined;
+  const date = formatDateOnly(row.start_date);
+  const context = [club, date].filter(Boolean).join(' · ');
+  return {
+    id: row.id,
+    name: row.name || 'Unnamed Show',
+    context: context || undefined,
+    deleted_at: row.deleted_at,
+    deleted_by_email: deleterOf(row, lk),
+  };
+};
+
+export const mapTrial = (row: Row, lk?: DeletedRowLookups): DeletedEntity => ({
   id: row.id,
   name: row.name || 'Unnamed Trial',
   context: row.show?.name ? `Show: ${row.show.name}` : undefined,
   deleted_at: row.deleted_at,
-  deleted_by_email: row.deleted_by_user?.email ?? null,
+  deleted_by_email: deleterOf(row, lk),
 });
 
-export const mapClass = (row: Row): DeletedEntity => ({
+export const mapClass = (row: Row, lk?: DeletedRowLookups): DeletedEntity => ({
   id: row.id,
   name: row.name || 'Unnamed Class',
   context: row.trial?.name ? `Trial: ${row.trial.name}` : undefined,
   deleted_at: row.deleted_at,
-  deleted_by_email: row.deleted_by_user?.email ?? null,
+  deleted_by_email: deleterOf(row, lk),
 });
 
-export const mapEntry = (row: Row): DeletedEntity => ({
+export const mapEntry = (row: Row, lk?: DeletedRowLookups): DeletedEntity => ({
   id: row.id,
   name: `${row.dog?.call_name ?? row.dog?.name ?? 'Unknown Dog'} → ${row.class?.name ?? 'Unknown Class'}`,
   context: row.class?.name,
   deleted_at: row.deleted_at,
-  deleted_by_email: row.deleted_by_user?.email ?? null,
+  deleted_by_email: deleterOf(row, lk),
 });
 
 const stringList = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string' && v !== '') : [];
-
-/** "Name (email)", either half alone, or null — rows deleted before
- *  `deleted_by` was stamped carry neither (MYK9-608). */
-export function formatDeleter(name: unknown, email: unknown): string | null {
-  const n = typeof name === 'string' && name.trim() ? name.trim() : null;
-  const e = typeof email === 'string' && email.trim() ? email.trim() : null;
-  if (n && e) return `${n} (${e})`;
-  return n ?? e;
-}
 
 const asAmount = (value: unknown): number | null => {
   const n = typeof value === 'string' ? Number(value) : value;
@@ -136,19 +153,19 @@ export const mapDog = (row: Row): DeletedEntity => ({
   details: describeForceDeleteAudit(row.force_delete_audit),
 });
 
-export const mapClub = (row: Row): DeletedEntity => ({
+export const mapClub = (row: Row, lk?: DeletedRowLookups): DeletedEntity => ({
   id: row.id,
   name: row.name || 'Unnamed Club',
   deleted_at: row.deleted_at,
-  deleted_by_email: row.deleted_by_user?.email ?? null,
+  deleted_by_email: deleterOf(row, lk),
 });
 
-export const mapPerson = (row: Row): DeletedEntity => ({
+export const mapPerson = (row: Row, lk?: DeletedRowLookups): DeletedEntity => ({
   id: row.id,
   name: `${row.first_name ?? ''} ${row.last_name ?? ''}`.trim() || 'Unnamed Person',
   context: row.email,
   deleted_at: row.deleted_at,
-  deleted_by_email: row.deleted_by_user?.email ?? null,
+  deleted_by_email: deleterOf(row, lk),
 });
 
 /**
@@ -187,13 +204,21 @@ export function describeRestoreClub(): string {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type QueryFn = () => Promise<{ data: any[]; error: any } | any>;
 
+/** A list read that failed. Thrown, never returned as an empty list, so the page can
+ *  say "could not load" instead of "none found". */
+export class DeletedListReadError extends Error {}
+
 /** Some query fns return { data, error }, others the raw Supabase response,
- *  which has the same shape. */
+ *  which has the same shape. Names (club, deleter) are looked up best-effort. */
 export const fetchAndMap = async (
   queryFn: QueryFn,
-  mapper: (row: Row) => DeletedEntity
+  mapper: (row: Row, lookups?: DeletedRowLookups) => DeletedEntity
 ): Promise<DeletedEntity[]> => {
   const result = await queryFn();
+  if (result?.error) {
+    throw new DeletedListReadError(result.error.message ?? 'Deleted list could not be read');
+  }
   const rows = result?.data ?? [];
-  return rows.map(mapper);
+  const lookups = await loadRowLookups(rows);
+  return rows.map((row: Row) => mapper(row, lookups));
 };

@@ -1,3 +1,4 @@
+import { formatResultsAvailableEmail } from '../_shared/resultsAvailableEmail.ts';
 import { myShowsEntriesUrl } from './lifecycle-email-shared.ts';
 
 /**
@@ -21,22 +22,14 @@ export function showHearsResults(show: {
   return RESULTS_SHOW_STATUSES.includes((show.status ?? '').toLowerCase());
 }
 
-function clean(value: string | null | undefined): string {
-  return (value ?? '').trim();
-}
-
 export function renderResultsAvailableEmail(args: {
   showId: string;
   showName: string | null;
   recipientName: string | null;
 }): { subject: string; body: string } {
-  const showName = clean(args.showName) || 'the show';
-  const firstName = clean(args.recipientName).split(/\s+/)[0] || 'there';
-  const body = [
-    `Hi ${firstName},`,
-    `Results from ${showName} are ready.`,
-    `View your results: ${myShowsEntriesUrl(args.showId)}`,
-    'Please contact the show secretary with questions.',
-  ].join('\n\n');
-  return { subject: `Results from ${showName} are ready`, body };
+  return formatResultsAvailableEmail({
+    showName: args.showName,
+    recipientName: args.recipientName,
+    resultsUrl: myShowsEntriesUrl(args.showId),
+  });
 }

@@ -46,6 +46,7 @@ import {
 } from './lifecycle-email-shared.ts';
 import {
   loadAttempts,
+  loadSentDelivery,
   loadShow,
   personHasLiveEntry,
   resolveCurrentEmail,
@@ -209,7 +210,8 @@ async function processClaimedJob(args: {
   }
   // MYK9-2426: a results job converted from the manual Review may have gone out by hand.
   if (job.step_type === 'results_available') {
-    const delivered = await findExistingDelivery(supabase, job.job_id);
+    // A failed read throws: the lease runs out and the next drain tries again.
+    const delivered = await loadSentDelivery(supabase, job.job_id);
     if (delivered) {
       await finishJob(args, { status: 'sent', emailLogId: delivered.id });
       return 'reconciled';

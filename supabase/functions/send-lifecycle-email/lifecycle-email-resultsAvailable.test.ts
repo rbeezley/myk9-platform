@@ -5,6 +5,7 @@ import { autoJob, makeAutoSendSupabase, publishedShow } from './lifecycle-email-
 import { createSendLifecycleEmailHandler } from './lifecycle-email-handler';
 import { baseTables, makeSupabase, readyJob } from './lifecycle-email-handler.testUtils';
 import { renderResultsAvailableEmail } from './lifecycle-email-resultsAvailable';
+import { buildLifecycleEmailDraft } from '../../../apps/myk9show/src/features/lifecycle-emails/render';
 
 const WITH_ENTRY = { liveEntryPeople: ['person-1'] };
 const RESULTS_KEY = 'show-lifecycle-email:show-1:results_available:person:person-1';
@@ -52,6 +53,16 @@ describe('results available email wording', () => {
     expect(email.body).toContain(
       'View your results: https://myk9show.com/exhibitor/entries?show=show-1'
     );
+  });
+
+  it('is the same text the app previews: one formatter for both', () => {
+    const preview = buildLifecycleEmailDraft({
+      stepType: 'results_available',
+      show: { name: 'Spring Scent Trial' },
+      recipient: { name: 'Jamie Handler' },
+      resultsUrl: 'https://myk9show.com/exhibitor/entries?show=show-1',
+    });
+    expect(preview).toEqual(email);
   });
 
   it("lists no one's results and carries no date, venue or dash", () => {
@@ -136,6 +147,29 @@ describe('results available drain', () => {
 });
 
 describe('results available jobs converted from the manual Review', () => {
+  it('leaves the job for the next drain, sending nothing, when delivery history cannot be read', async () => {
+    const fixture = makeAutoSendSupabase(resultsTables(), WITH_ENTRY);
+    const from = fixture.supabase.from.getMockImplementation()!;
+    fixture.supabase.from.mockImplementation((table: string) => {
+      const query = from(table);
+      if (table !== 'email_log') return query;
+      return {
+        ...query,
+        select: () => ({
+          eq: () => ({
+            in: () => ({
+              order: async () => ({ data: null, error: { message: 'read failed' } }),
+            }),
+          }),
+        }),
+      } as unknown as ReturnType<typeof from>;
+    });
+    const { fetch, promise } = drain(fixture);
+    await expect(promise).resolves.toMatchObject({ claimed: 1, errors: 1, sent: 0 });
+    expect(fetch).not.toHaveBeenCalled();
+    expect(fixture.tables.show_lifecycle_email_jobs[0].status).toBe('ready');
+  });
+
   it('sends exactly once to a recipient whose manual send failed before the cutover', async () => {
     // The cutover set the failed row back to ready, automatic, due after the old attempt.
     const fixture = makeAutoSendSupabase(

@@ -1,5 +1,9 @@
 /** The drain's reads (MYK9-2124): each throws on a failed read, so a job is never skipped on a guess. */
-import type { LifecycleEmailSupabaseClient, QueryResult } from './lifecycle-email-shared.ts';
+import type {
+  EmailLogRow,
+  LifecycleEmailSupabaseClient,
+  QueryResult,
+} from './lifecycle-email-shared.ts';
 import type { ShowChangedShow } from './lifecycle-email-showChanged.ts';
 
 const SHOW_SELECT =
@@ -83,4 +87,22 @@ export async function personHasLiveEntry(
   });
   if (error) throw new Error('Failed to check the recipient');
   return data === true;
+}
+
+/**
+ * The job's earlier sent delivery, if any (MYK9-2426). Unlike findExistingDelivery, a failed
+ * read throws: "could not read" must not pass for "never sent", or the drain sends twice.
+ */
+export async function loadSentDelivery(
+  supabase: LifecycleEmailSupabaseClient,
+  jobId: string
+): Promise<EmailLogRow | null> {
+  const { data, error } = (await supabase
+    .from('email_log')
+    .select('id, resend_message_id, status, created_at')
+    .eq('related_id', jobId)
+    .in('status', ['sent', 'delivered'])
+    .order('created_at', { ascending: false })) as QueryResult<EmailLogRow[]>;
+  if (error) throw new Error('Failed to load the delivery history');
+  return data?.[0] ?? null;
 }

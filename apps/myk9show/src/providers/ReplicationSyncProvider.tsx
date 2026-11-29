@@ -38,7 +38,8 @@ import { toast } from 'sonner';
 import { SyncFailureReason } from './SyncFailureReason';
 import { keepMyChange, keepOtherChange } from './conflictChoices';
 import { createConflictPromptGuard } from './conflictPromptGuard';
-import { runNoticeAction, ToastButton } from './ToastButton';
+import { runNoticeAction } from './noticeBusy';
+import { ToastButton } from './ToastButton';
 import {
   discardFailedWrites,
   settleFailedWriteNotice,

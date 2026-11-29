@@ -1,21 +1,45 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 const rpc = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/supabase', () => ({ supabase: { rpc } }));
 
+const subscribeToShowChanges = vi.hoisted(() => vi.fn());
+vi.mock('@/features/show-live-sync/showChangeSignal', () => ({ subscribeToShowChanges }));
+
 import { useAtShowExhibitorDogs } from './useAtShowExhibitorDogs';
 
+let client: QueryClient;
+
 function wrapper({ children }: { children: ReactNode }) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
 
 beforeEach(() => {
   rpc.mockReset();
+  subscribeToShowChanges.mockReset();
+  subscribeToShowChanges.mockReturnValue(() => {});
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  random = vi.spyOn(Math, 'random').mockReturnValue(0);
 });
+
+afterEach(() => {
+  vi.useRealTimers();
+  random.mockRestore();
+  setVisibility(undefined);
+});
+
+let random: ReturnType<typeof vi.spyOn>;
+
+function setVisibility(state: DocumentVisibilityState | undefined) {
+  if (state === undefined) {
+    Reflect.deleteProperty(document, 'visibilityState');
+    return;
+  }
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
+}
 
 describe('useAtShowExhibitorDogs', () => {
   it('calls the privacy-reviewed function with the show id and groups the rows', async () => {
@@ -81,5 +105,107 @@ describe('useAtShowExhibitorDogs', () => {
   it('does not call the function without a show', () => {
     renderHook(() => useAtShowExhibitorDogs(undefined), { wrapper });
     expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('polls the whole-show read at most once every 5 minutes', async () => {
+    rpc.mockResolvedValue({ data: [], error: null });
+    const { result } = renderHook(() => useAtShowExhibitorDogs('s1'), { wrapper });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    const options = client.getQueryCache().find({ queryKey: ['at-show', 'exhibitor-dogs', 's1'] })
+      ?.observers[0]?.options;
+    expect(options?.refetchInterval).toBe(300_000);
+    expect(options?.staleTime).toBe(300_000);
+    expect(options?.refetchOnWindowFocus).not.toBe('always');
+    expect(options?.refetchOnReconnect).toBe(true);
+  });
+
+  it('re-reads the show at most once a minute while the show changes, not per signal', async () => {
+    rpc.mockResolvedValue({ data: [], error: null });
+    const { result } = renderHook(() => useAtShowExhibitorDogs('s1'), { wrapper });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(subscribeToShowChanges).toHaveBeenCalledWith('s1', expect.any(Function));
+    expect(rpc).toHaveBeenCalledTimes(1);
+
+    vi.useFakeTimers();
+    const onSignal = subscribeToShowChanges.mock.calls[0][1] as (signal: { table: string }) => void;
+    act(() => {
+      onSignal({ table: 'entries' });
+      onSignal({ table: 'entries' });
+      onSignal({ table: 'classes' });
+    });
+    expect(rpc).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(59_000);
+    });
+    expect(rpc).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_000);
+    });
+    expect(rpc).toHaveBeenCalledTimes(2);
+  });
+
+  it('ignores paperwork print signals and unsubscribes on unmount', async () => {
+    rpc.mockResolvedValue({ data: [], error: null });
+    const unsubscribe = vi.fn();
+    subscribeToShowChanges.mockReturnValue(unsubscribe);
+    const { result, unmount } = renderHook(() => useAtShowExhibitorDogs('s1'), { wrapper });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    vi.useFakeTimers();
+    const onSignal = subscribeToShowChanges.mock.calls[0][1] as (signal: { table: string }) => void;
+    act(() => onSignal({ table: 'paperwork_prints' }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(70_000);
+    });
+    expect(rpc).toHaveBeenCalledTimes(1);
+    unmount();
+    expect(unsubscribe).toHaveBeenCalled();
+  });
+
+  it('offsets each phone by a per-device delay so phones do not read the show together', async () => {
+    random.mockReturnValue(0.5); // 10 s of the 20 s spread
+    rpc.mockResolvedValue({ data: [], error: null });
+    const { result } = renderHook(() => useAtShowExhibitorDogs('s1'), { wrapper });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    vi.useFakeTimers();
+    const onSignal = subscribeToShowChanges.mock.calls[0][1] as (signal: { table: string }) => void;
+    act(() => onSignal({ table: 'entries' }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(69_000);
+    });
+    expect(rpc).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_000);
+    });
+    expect(rpc).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not read the show while the tab is hidden, and reads once when it is shown', async () => {
+    rpc.mockResolvedValue({ data: [], error: null });
+    const { result } = renderHook(() => useAtShowExhibitorDogs('s1'), { wrapper });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    vi.useFakeTimers();
+    setVisibility('hidden');
+    const onSignal = subscribeToShowChanges.mock.calls[0][1] as (signal: { table: string }) => void;
+    act(() => onSignal({ table: 'entries' }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+    act(() => onSignal({ table: 'entries' }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+    expect(rpc).toHaveBeenCalledTimes(1);
+
+    setVisibility('visible');
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(rpc).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not subscribe without a show', () => {
+    renderHook(() => useAtShowExhibitorDogs(undefined), { wrapper });
+    expect(subscribeToShowChanges).not.toHaveBeenCalled();
   });
 });

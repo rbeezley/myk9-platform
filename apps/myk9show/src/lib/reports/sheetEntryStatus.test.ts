@@ -281,11 +281,11 @@ describe('what prints when a class has no running dog (MYK9-2387)', () => {
     ]);
   });
 
-  it('gives the scoresheet a single page with no dog rows, which says nobody is running', () => {
+  it('gives the scoresheet a single page with no dog rows, which says nobody is running', async () => {
     const model = selectPacketPages(toScoresheetModel(dataset, 'run-order'), 'score-recording');
     expect(model.pages).toHaveLength(1);
     expect(model.pages[0]?.entries).toEqual([]);
-    const bytes = getReportById('scoresheet')?.buildPdf?.(dataset, 'run-order');
+    const bytes = await getReportById('scoresheet')?.buildPdf?.(dataset, 'run-order');
     expect(bytes).toBeInstanceOf(Uint8Array);
   });
 

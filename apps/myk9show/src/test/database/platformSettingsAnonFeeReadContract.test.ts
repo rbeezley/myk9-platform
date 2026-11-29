@@ -203,16 +203,20 @@ describe('the column set the anonymous-session trade-off was judged against', ()
   // way. An anonymous session can learn whether payouts wait for approval and
   // when and by whom (a people.id, as updated_by already shows) that last
   // changed: no club, show or amount. anon's column grant stays at the fees.
+  // MYK9-1957: stripe_livemode_since, the live cutover time, re-decided the
+  // same way. It says only when the platform went live, which stripe_livemode
+  // already shows is the case; anon's column grant stays at the fees.
   const ADDED_COLUMNS = [
     'platform_fee_flat_cents',
     'platform_fee_min_cents',
     'stripe_livemode',
+    'stripe_livemode_since',
     'payouts_require_approval',
     'payouts_require_approval_changed_at',
     'payouts_require_approval_changed_by',
   ];
 
-  it('is exactly the seven columns reviewed in MYK9-229 (plus stripe_livemode and the payout brake)', () => {
+  it('is exactly the seven columns reviewed in MYK9-229 (plus stripe_livemode, its cutover time and the payout brake)', () => {
     const added = ALL_STATEMENTS.flatMap(({ statement }) => {
       if (!/^ALTER\s+TABLE\s+(?:public\.)?platform_settings\b/i.test(statement)) return [];
       return [...statement.matchAll(/ADD\s+COLUMN\s+(?:IF\s+NOT\s+EXISTS\s+)?"?([a-z_]+)"?/gi)].map(
@@ -238,6 +242,7 @@ describe('the column set the anonymous-session trade-off was judged against', ()
         'payouts_require_approval_changed_at',
         'payouts_require_approval_changed_by',
         'stripe_livemode',
+        'stripe_livemode_since',
         'updated_at',
         'updated_by',
       ].sort()

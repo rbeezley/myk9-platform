@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from '@/test/utils/testUtils';
 import Home from './Home';
@@ -12,16 +12,40 @@ const fee = vi.hoisted(() => ({
     minCents: number;
   } | null,
 }));
-vi.mock('@/hooks/queries/usePlatformFeeRates', () => ({
-  usePlatformFeeRatesQuery: () => ({ rates: fee.rates, state: fee.rates ? 'ready' : 'loading' }),
+const read = vi.hoisted(() => ({ fees: vi.fn(), formLoaded: vi.fn() }));
+vi.mock('@/hooks/queries/platformFeeRatesRead', () => ({
+  readPlatformFeeRates: () => {
+    read.fees();
+    return Promise.resolve(fee.rates);
+  },
 }));
 vi.mock('@/hooks/useAuthContext', () => ({ useAuthContext: () => ({ user: auth.user }) }));
 vi.mock('@/features/show-today/ShowTodayBanner', () => ({
   ShowTodayBanner: () => <div data-testid="show-today-banner" />,
 }));
 vi.mock('@/components/landing/lifecycle/ClubOnboarding', () => ({
-  ClubOnboarding: () => <section id="get-started" aria-label="Add your club form" />,
+  ClubOnboarding: () => {
+    read.formLoaded();
+    return <section id="get-started" aria-label="Add your club form" />;
+  },
 }));
+
+// The landing page loads the fee read and the club form when their sections near the viewport
+// (MYK9-2584). `viewport.near` is whether the observed sections are near it.
+const viewport = vi.hoisted(() => ({ near: true }));
+class FakeIntersectionObserver {
+  constructor(private callback: IntersectionObserverCallback) {}
+  observe() {
+    if (viewport.near) {
+      this.callback(
+        [{ isIntersecting: true } as IntersectionObserverEntry],
+        this as unknown as IntersectionObserver
+      );
+    }
+  }
+  unobserve() {}
+  disconnect() {}
+}
 vi.mock('@/components/landing/lifecycle/useTimelineProgress', () => ({
   useTimelineProgress: () => ({ isRevealed: () => true }),
 }));
@@ -32,6 +56,10 @@ const linkTexts = (root: Element) =>
 describe('Home', () => {
   const originalScrollIntoView = HTMLElement.prototype.scrollIntoView;
   beforeEach(() => {
+    viewport.near = true;
+    read.fees.mockClear();
+    read.formLoaded.mockClear();
+    vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver);
     HTMLElement.prototype.scrollIntoView = vi.fn();
     vi.spyOn(window, 'requestAnimationFrame').mockImplementation(cb => {
       cb(0);
@@ -42,6 +70,7 @@ describe('Home', () => {
     auth.user = null;
     fee.rates = { percent: 7, flatCents: 0, minCents: 0 };
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     HTMLElement.prototype.scrollIntoView = originalScrollIntoView;
     window.history.replaceState({}, '', '/');
   });
@@ -131,10 +160,11 @@ describe('Home', () => {
     }
   });
 
-  it('states the service fee that is charged, read live, in pricing and in the FAQ', () => {
+  it('states the service fee that is charged, read live, in pricing and in the FAQ', async () => {
     fee.rates = { percent: 9, flatCents: 0, minCents: 0 };
     render(<Home />);
     const pricing = screen.getByRole('region', { name: 'What it costs' });
+    await waitFor(() => expect(pricing).toHaveTextContent('9% service fee'));
     expect(pricing).toHaveTextContent('Exhibitors pay a 9% service fee when they enter online.');
     expect(within(pricing).getByText('9% service fee')).toBeInTheDocument();
     expect(within(pricing).getByText('Free')).toBeInTheDocument();
@@ -143,9 +173,10 @@ describe('Home', () => {
     expect(document.body.textContent).not.toMatch(/7%/);
   });
 
-  it('prints no fee figure until the live rate has been read', () => {
+  it('prints no fee figure until the live rate has been read', async () => {
     fee.rates = null;
     render(<Home />);
+    await waitFor(() => expect(read.fees).toHaveBeenCalled());
     const pricing = screen.getByRole('region', { name: 'What it costs' });
     expect(pricing).toHaveTextContent('Exhibitors pay a service fee when they enter online.');
     expect(within(pricing).getByText('A service fee')).toBeInTheDocument();
@@ -174,10 +205,45 @@ describe('Home', () => {
     expect(trust).toHaveTextContent('More than 200 clubs run their trials on mySWT and myNWT.');
   });
 
-  it('still scrolls /#get-started to the club form', () => {
+  it('still scrolls /#get-started to the club form', async () => {
+    viewport.near = false;
     window.history.replaceState({}, '', '/#get-started');
     render(<Home />);
     expect(HTMLElement.prototype.scrollIntoView).toHaveBeenCalled();
+    expect(await screen.findByLabelText('Add your club form')).toBeInTheDocument();
+  });
+
+  // MYK9-2584: the form (and with it the database client) is not fetched for a guest who only
+  // reads the page, but the #get-started target is in the page from the first render.
+  it('keeps the #get-started target in the page and holds the form back until it nears the viewport', async () => {
+    viewport.near = false;
+    const { container } = render(<Home />);
+    const target = container.querySelector('#get-started');
+    expect(target).toBeInTheDocument();
+    expect(screen.queryByLabelText('Add your club form')).toBeNull();
+    expect(read.formLoaded).not.toHaveBeenCalled();
+    expect(read.fees).not.toHaveBeenCalled();
+  });
+
+  it('loads the club form once its section is near the viewport', async () => {
+    render(<Home />);
+    expect(await screen.findByLabelText('Add your club form')).toBeInTheDocument();
+    expect(read.formLoaded).toHaveBeenCalled();
+  });
+
+  it('keeps the rest of the page and offers a retry when the club form fails to load', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    read.formLoaded.mockImplementation(() => {
+      throw new Error('Failed to fetch dynamically imported module');
+    });
+    const { container } = render(<Home />);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('The Add your club form did not load.');
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(container.querySelector('#get-started')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
+    read.formLoaded.mockReset();
+    consoleError.mockRestore();
   });
 
   // The banner lists a signed-in account's entries for today, so a guest's page never loads it.

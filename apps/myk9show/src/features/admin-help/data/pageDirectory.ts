@@ -151,8 +151,7 @@ export const pageDirectory: readonly PageEntry[] = [
   {
     path: '/admin/deleted-items',
     title: 'Deleted Items',
-    description:
-      'Restore soft-deleted records or permanently delete records that should not be recovered.',
+    description: 'Restore records that were deleted by mistake.',
     roles: [UserRole.SITE_ADMIN],
     classification: 'critical-path',
     category: 'Admin',

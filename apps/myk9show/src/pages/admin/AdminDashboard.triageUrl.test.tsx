@@ -48,6 +48,14 @@ vi.mock('@/features/admin-system-health/useOperatorAlerts', () => ({
   useOperatorAlerts: () => ({ isLoading: false, error: null, data: [] }),
 }));
 
+vi.mock('@/features/support/useSupportTickets', () => ({
+  useSupportTickets: () => ({ data: [], error: null, isLoading: false }),
+}));
+
+vi.mock('@/features/admin-overview/useAdminRoleRequests', () => ({
+  useAdminRoleRequests: () => ({ data: [], error: null, isLoading: false }),
+}));
+
 vi.mock('@/features/admin-overview/useAdminOverview', () => ({
   useAdminOverview: () => ({ data: undefined, error: null, isLoading: false }),
 }));

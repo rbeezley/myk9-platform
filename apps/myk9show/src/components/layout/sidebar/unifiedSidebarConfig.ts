@@ -37,6 +37,7 @@ import {
   Flag,
   LayoutList,
   CalendarCheck,
+  Trash2,
 } from 'lucide-react';
 import { UserRole, USER_ROLE_HIERARCHY } from '@/types/auth-types';
 import { ROLE_LABELS } from '@/services/rbac/roleUiConstants';
@@ -258,6 +259,12 @@ export function buildUnifiedSidebarConfig(
             href: '/admin/payouts',
             icon: Wallet,
             description: 'Platform fee + payout ledger',
+          },
+          {
+            title: 'Deleted Items',
+            href: '/admin/deleted-items',
+            icon: Trash2,
+            description: 'Restore records deleted by mistake',
           },
           {
             title: 'Sport Rules',

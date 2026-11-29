@@ -61,14 +61,19 @@ export function MergedSheetsPreview({
     );
     if (pages.length === 0) return null;
     const dataSet: ReportDataSet = { show, pages };
-    try {
-      return key.split('|').map(id => {
-        const report = getReportById(id);
-        return report?.buildPdf?.(dataSet, report.defaultSort ?? 'run-order') ?? null;
-      });
-    } catch {
-      return 'error' as const;
-    }
+    // A build to run, not its result: the check-in and score renderers load jsPDF on demand
+    // (MYK9-2582), so the sheets arrive asynchronously. Null means a sheet cannot be PDF-built.
+    return {
+      build: async (): Promise<Uint8Array[] | null> => {
+        const built = await Promise.all(
+          key.split('|').map(id => {
+            const report = getReportById(id);
+            return report?.buildPdf?.(dataSet, report.defaultSort ?? 'run-order') ?? null;
+          })
+        );
+        return built.some(part => part === null) ? null : (built as Uint8Array[]);
+      },
+    };
     // `attempt` is not read in the body; it forces a fresh build after Try again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, show, trialId, classId, trials, classes, entries, key, attempt]);
@@ -82,15 +87,20 @@ export function MergedSheetsPreview({
     // The inputs changed: whatever the frame holds describes obsolete sheets. Empty it first.
     if (iframe?.getAttribute('src')?.startsWith('blob:')) iframe.src = 'about:blank';
     onReadyChange?.(false);
-    if (!iframe || !parts || parts === 'error' || parts.some(part => part === null)) return;
+    if (!iframe || !parts) return;
     let url: string | null = null;
     // Set by the cleanup of this build, so an older merge resolving late is dropped.
     let superseded = false;
     // Dynamic on purpose: pdf-lib (fontkit) loads when sheets are merged, not with the show desk.
-    import('./mergeReportPdfs')
-      .then(({ mergeReportPdfs }) => mergeReportPdfs(parts as Uint8Array[]))
+    parts
+      .build()
+      .then(async sheets => {
+        if (!sheets) return null;
+        const { mergeReportPdfs } = await import('./mergeReportPdfs');
+        return mergeReportPdfs(sheets);
+      })
       .then(bytes => {
-        if (superseded) return;
+        if (superseded || !bytes) return;
         const copy = new Uint8Array(bytes.byteLength);
         copy.set(bytes);
         url = URL.createObjectURL(new Blob([copy.buffer], { type: 'application/pdf' }));
@@ -105,7 +115,7 @@ export function MergedSheetsPreview({
       if (url) URL.revokeObjectURL(url);
     };
   }, [parts, iframeRef, onReadyChange]);
-  const failed = parts === 'error' || (parts !== null && failedFor === parts);
+  const failed = parts !== null && failedFor === parts;
 
   return (
     <div className="w-full">

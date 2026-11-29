@@ -311,8 +311,10 @@ test.describe('Class change requests, exhibitor and secretary', () => {
 
     const exhibitor = await signedInPage(browser, signInAsExhibitor, '/exhibitor/entries');
     await expectAfterReload(exhibitor, async () => {
+      // The replica says "Change requested." first; the class name comes from an online read
+      // after the page loads. 5 s per reload was too short on a busy runner (MYK9-2597 run).
       await expect(classRow(exhibitor, dogName, FROM_CLASS_NAME)).toContainText(waitingLine, {
-        timeout: 5_000,
+        timeout: 20_000,
       });
     });
   });

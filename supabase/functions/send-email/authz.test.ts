@@ -98,8 +98,7 @@ describe('send-email authorization helpers', () => {
           entries: [
             {
               id: 'entry-1',
-              created_at: '2026-01-01T00:00:00Z',
-              dog: { owner: { email: 'exhibitor@example.com' } },
+              dog: { owner_id: 'p-1', owner: { id: 'p-1', email: 'exhibitor@example.com' } },
             },
           ],
         });
@@ -114,7 +113,11 @@ describe('send-email authorization helpers', () => {
       assertSendEmailAuthorization({
         supabase: { from, rpc: vi.fn() } as unknown as SendEmailSupabaseClient,
         user: { id: 'secretary-user' },
-        data: { type: 'entry_decision', registrationId: 'registration-1' },
+        data: {
+          type: 'entry_decision',
+          registrationId: 'registration-1',
+          entries: [{ entryId: 'entry-1' }],
+        },
       })
     ).resolves.toEqual({
       type: 'entry_decision',
@@ -129,7 +132,7 @@ describe('send-email authorization helpers', () => {
     });
   });
 
-  async function authorizeWith(registration: unknown) {
+  async function authorizeWith(registration: unknown, entryIds: string[] = ['entry-1']) {
     const from = vi.fn((table: string) => {
       if (table === 'enrollments') return chain(registration);
       if (table === 'user_roles')
@@ -139,26 +142,65 @@ describe('send-email authorization helpers', () => {
     return await assertSendEmailAuthorization({
       supabase: { from, rpc: vi.fn() } as unknown as SendEmailSupabaseClient,
       user: { id: 'secretary-user' },
-      data: { type: 'entry_decision', registrationId: 'registration-1' },
+      data: {
+        type: 'entry_decision',
+        registrationId: 'registration-1',
+        entries: entryIds.map(entryId => ({ entryId })),
+      },
     });
   }
 
+  const ownedBy = (id: string, ownerId: string, email: string | null) => ({
+    id,
+    dog: { owner_id: ownerId, owner: { id: ownerId, email } },
+  });
+  // MYK9-2506: Owen and Olive each own a dog on one entry form that Hannah handles.
+  const twoOwnerForm = {
+    id: 'registration-1',
+    show: { id: 'show-1', club_id: 'club-1' },
+    handler: { email: 'handler@example.com' },
+    entries: [
+      ownedBy('entry-owen', 'p-owen', 'owen@example.com'),
+      ownedBy('entry-olive', 'p-olive', 'olive@example.com'),
+    ],
+  };
+
   it('addresses the dog owner, not the handler, when they differ (MYK9-2506)', async () => {
     const result = await authorizeWith({
-      id: 'registration-1',
-      show: { id: 'show-1', club_id: 'club-1' },
-      handler: { email: 'handler@example.com' },
-      entries: [{ id: 'entry-1', dog: { owner: { email: 'owner@example.com' } } }],
+      ...twoOwnerForm,
+      entries: [ownedBy('entry-1', 'p-owner', 'owner@example.com')],
     });
     expect(result).toMatchObject({ registration: { exhibitorEmail: 'owner@example.com' } });
   });
 
+  it("addresses each owner's email to that owner on a two-owner form", async () => {
+    await expect(authorizeWith(twoOwnerForm, ['entry-owen'])).resolves.toMatchObject({
+      registration: { exhibitorEmail: 'owen@example.com' },
+    });
+    await expect(authorizeWith(twoOwnerForm, ['entry-olive'])).resolves.toMatchObject({
+      registration: { exhibitorEmail: 'olive@example.com' },
+    });
+  });
+
+  it("refuses one email listing two owners' dogs", async () => {
+    await expect(authorizeWith(twoOwnerForm, ['entry-owen', 'entry-olive'])).rejects.toMatchObject({
+      status: 400,
+      code: 'several_owners',
+    });
+  });
+
+  it('refuses an entry that is not on the form, and a send that names none', async () => {
+    await expect(authorizeWith(twoOwnerForm, ['entry-elsewhere'])).rejects.toMatchObject({
+      status: 400,
+      message: 'Entries do not belong to this registration',
+    });
+    await expect(authorizeWith(twoOwnerForm, [])).rejects.toMatchObject({ status: 400 });
+  });
+
   it('leaves the address unknown when the owner has none, even if the handler has one', async () => {
     const result = await authorizeWith({
-      id: 'registration-1',
-      show: { id: 'show-1', club_id: 'club-1' },
-      handler: { email: 'handler@example.com' },
-      entries: [{ id: 'entry-1', dog: { owner: { email: null } } }],
+      ...twoOwnerForm,
+      entries: [ownedBy('entry-1', 'p-owner', null)],
     });
     expect(result).toMatchObject({ registration: { exhibitorEmail: null } });
   });

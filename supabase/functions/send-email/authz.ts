@@ -2,7 +2,7 @@ import type { User } from 'npm:@supabase/supabase-js@2.49.1';
 
 import { HttpError } from '../_shared/http/responses.ts';
 import { applyActiveRoleValidity } from '../_shared/roleValidity.ts';
-import { resolveRegistrationOwnerEmail, type RegistrationEntryRow } from './exhibitorRecipient.ts';
+import { resolveNamedEntriesOwner, type OwnedEntry } from '../_shared/exhibitorRecipient.ts';
 import type {
   EntryDecisionRecipientSource,
   SupportNotificationRecipientSource,
@@ -15,6 +15,8 @@ export interface SendEmailAuthData {
   type?: string;
   registrationId?: string;
   ticketId?: string;
+  /** entry_decision: the entries the email lists; all must be one owner's (MYK9-2506). */
+  entries?: Array<{ entryId?: unknown }>;
 }
 
 export interface CallerRoleSource {
@@ -33,7 +35,7 @@ interface ShowScope {
 interface RegistrationRow {
   id: string;
   show?: ShowScope | ShowScope[] | null;
-  entries?: RegistrationEntryRow[] | null;
+  entries?: OwnedEntry[] | null;
 }
 
 interface SupabaseQueryResult<T = unknown> {
@@ -120,7 +122,7 @@ export async function assertSendEmailAuthorization(args: {
   const { data: registration, error: registrationError } = (await args.supabase
     .from('enrollments')
     .select(
-      'id, show:shows(id, club_id, cc_secretary_on_exhibitor_emails, secretary_email), entries(id, created_at, deleted_at, dog:dogs(owner:people!dogs_owner_id_fkey(email)))'
+      'id, show:shows(id, club_id, cc_secretary_on_exhibitor_emails, secretary_email), entries(id, deleted_at, dog:dogs(owner_id, owner:people!dogs_owner_id_fkey(id, email)))'
     )
     .eq('id', args.data.registrationId)
     .maybeSingle()) as SupabaseQueryResult<RegistrationRow>;
@@ -153,10 +155,25 @@ export async function assertSendEmailAuthorization(args: {
     throw new HttpError(403, 'Forbidden: show official role required');
   }
 
+  const entryIds = (args.data.entries ?? []).map(entry => entry?.entryId);
+  if (entryIds.length === 0 || entryIds.some(id => typeof id !== 'string' || !id)) {
+    throw new HttpError(400, 'Each listed entry needs its entryId');
+  }
+
+  // MYK9-2506: the recipient is the listed entries' one dog owner, read here, never the body's
+  // `to` or the form's handler. Entries of two owners are two emails, never one.
+  const owner = resolveNamedEntriesOwner(registration.entries, entryIds as string[]);
+  if (owner.kind === 'not_on_form') {
+    throw new HttpError(400, 'Entries do not belong to this registration');
+  }
+  if (owner.kind === 'several_owners') {
+    throw new HttpError(400, "One email covers one owner's dogs", 'several_owners');
+  }
+
   return {
     type: 'entry_decision',
     registration: {
-      exhibitorEmail: resolveRegistrationOwnerEmail(registration.entries),
+      exhibitorEmail: owner.email,
       show: {
         id: show.id,
         ccSecretaryOnExhibitorEmails: show.cc_secretary_on_exhibitor_emails ?? null,

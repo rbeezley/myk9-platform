@@ -17,7 +17,7 @@ function renderSection(exhibitorEmail: string) {
       canSendDecisionEmail
       onEmail={onEmail}
       showId="show-1"
-      exhibitorEmail={exhibitorEmail}
+      recipients={[{ name: 'Sally Owner', email: exhibitorEmail.trim() || null }]}
     />
   );
   return { onEmail };
@@ -44,7 +44,7 @@ describe('EnrollmentCommunicationSection', () => {
         canSendDecisionEmail={false}
         onEmail={vi.fn()}
         showId={undefined}
-        exhibitorEmail=""
+        recipients={[{ name: null, email: null }]}
       />
     );
 
@@ -59,5 +59,29 @@ describe('EnrollmentCommunicationSection', () => {
     expect(onEmail).toHaveBeenCalledTimes(1);
     expect(screen.getByText('History for sally@example.com')).toBeInTheDocument();
     expect(screen.queryByText(/no email address on file/)).not.toBeInTheDocument();
+  });
+
+  // MYK9-2506: a form with dogs of two owners keeps each owner's emails apart.
+  it('shows each owner their own history and says which owner has no address', () => {
+    render(
+      <EnrollmentCommunicationSection
+        lastDecisionEmailedAt={undefined}
+        canSendDecisionEmail
+        onEmail={vi.fn()}
+        showId="show-1"
+        recipients={[
+          { name: 'Owen Owner', email: 'owen@example.com' },
+          { name: 'Olive Other', email: 'olive@example.com' },
+          { name: 'Nora Noaddress', email: null },
+        ]}
+      />
+    );
+
+    expect(screen.getByRole('button', { name: 'Email Exhibitor' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Owen Owner' })).toBeInTheDocument();
+    expect(screen.getByText('History for owen@example.com')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Olive Other' })).toBeInTheDocument();
+    expect(screen.getByText('History for olive@example.com')).toBeInTheDocument();
+    expect(screen.getByText(/Nora Noaddress has no email address on file/)).toBeInTheDocument();
   });
 });

@@ -4,15 +4,20 @@ import {
   ExhibitorEmailHistory,
   type ExhibitorEmailResend,
 } from '@/features/email-delivery-history';
+import type { ExhibitorEmailRecipient } from '@/features/lifecycle-emails';
 import { formatRelativeTime } from '@/utils/format';
 
 interface EnrollmentCommunicationSectionProps {
   lastDecisionEmailedAt: string | undefined;
   canSendDecisionEmail: boolean;
   onEmail: () => void;
-  /** The show and exhibitor address the delivery history is read for (MYK9-2403). */
+  /** The show the delivery history is read for (MYK9-2403). */
   showId: string | undefined;
-  exhibitorEmail: string;
+  /**
+   * The form's dog owners, one per email (MYK9-2506: `groupEntriesByEmailRecipient`). Each
+   * owner's history is read for their own address.
+   */
+  recipients: ExhibitorEmailRecipient[];
   resend?: ExhibitorEmailResend | undefined;
 }
 
@@ -21,12 +26,13 @@ export function EnrollmentCommunicationSection({
   canSendDecisionEmail,
   onEmail,
   showId,
-  exhibitorEmail,
+  recipients,
   resend,
 }: EnrollmentCommunicationSectionProps) {
   // MYK9-2483: with no address on file a send cannot arrive, so offer none and say why here,
   // the one place this section explains it.
-  const hasEmail = exhibitorEmail.trim().length > 0;
+  const hasEmail = recipients.some(recipient => recipient.email);
+  const severalOwners = recipients.length > 1;
   return (
     <section
       className="border-t border-border/60 px-4 py-3"
@@ -62,8 +68,27 @@ export function EnrollmentCommunicationSection({
           another way.
         </p>
       ) : (
-        showId && (
-          <ExhibitorEmailHistory showId={showId} recipientEmail={exhibitorEmail} resend={resend} />
+        recipients.map((recipient, index) =>
+          // MYK9-2506: a form with dogs of two owners shows each owner's emails under their name.
+          recipient.email ? (
+            <div key={recipient.email}>
+              {severalOwners && (
+                <h4 className="mt-3 text-sm font-medium">{recipient.name ?? recipient.email}</h4>
+              )}
+              {showId && (
+                <ExhibitorEmailHistory
+                  showId={showId}
+                  recipientEmail={recipient.email}
+                  resend={resend}
+                />
+              )}
+            </div>
+          ) : (
+            <p key={`no-address-${index}`} className="mt-3 text-sm text-muted-foreground">
+              {recipient.name ?? 'One owner'} has no email address on file, so an email cannot reach
+              them. Let them know another way.
+            </p>
+          )
         )
       )}
     </section>

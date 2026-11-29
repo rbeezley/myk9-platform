@@ -62,7 +62,7 @@ const FROM_EMAIL = 'myK9Show <notifications@myk9show.com>';
 const SHOW_SELECT =
   'id, name, status, start_date, end_date, location, venue_name, address, city, state, zip_code, latitude, longitude, organization, confirmation_message, style, brand_color, experience_is_published, experience_published_style, experience_published_content, trials(id, name, trial_number, display_order, date, timezone, registry_id, planned_start_time, deleted_at)';
 const ENTRY_SELECT =
-  'id, show_id, trial_id, class_id, registration_id, handler_id, dog_id, armband, entry_fee, confirmation_email_status, dog:dogs(name, call_name, breed, sex), class:classes(name, level, element)';
+  'id, show_id, trial_id, class_id, registration_id, handler_id, dog_id, armband, entry_fee, confirmation_email_status, dog:dogs(name, call_name, breed, sex, owner_id), class:classes(name, level, element)';
 
 /** Asks send-registration-email to re-send a failed receipt, as the sweep caller (same secret). */
 async function resendReceipt(
@@ -198,43 +198,24 @@ function confirmationDeps(supabase: ServiceClient, resendApiKey: string): EntryC
       }
       return rows;
     },
-    loadRecipients: async ({ registrationIds, handlerIds }) => {
-      const byRegistration = new Map<string, ConfirmationRecipient | null>();
-      const byHandler = new Map<string, ConfirmationRecipient>();
-      let registrationsRead = true;
-      let handlersRead = true;
-      if (registrationIds.length > 0) {
-        const { data, error } = await supabase
-          .from('enrollments')
-          .select('id, person:people(first_name, last_name, email)')
-          .in('id', registrationIds);
-        if (error) {
-          // Never "no registration": the run leaves these groups unsent for the next run.
-          console.error('Could not read registration recipients', { message: error.message });
-          registrationsRead = false;
-        }
-        for (const row of (data ?? []) as unknown as Array<{
-          id: string;
-          person: PersonRow | null;
-        }>) {
-          byRegistration.set(row.id, toRecipient(row.person));
-        }
+    // MYK9-2506: the dog owners, by person id; the email never goes to the form's registrant.
+    loadRecipients: async ({ ownerIds }) => {
+      const byOwner = new Map<string, ConfirmationRecipient>();
+      if (ownerIds.length === 0) return { byOwner, ownersRead: true };
+      const { data, error } = await supabase
+        .from('people')
+        .select('id, first_name, last_name, email')
+        .in('id', ownerIds);
+      if (error) {
+        // Never "no owner": the run leaves these groups unsent for the next run.
+        console.error('Could not read owner recipients', { message: error.message });
+        return { byOwner, ownersRead: false };
       }
-      if (handlerIds.length > 0) {
-        const { data, error } = await supabase
-          .from('people')
-          .select('id, first_name, last_name, email')
-          .in('id', handlerIds);
-        if (error) {
-          console.error('Could not read handler recipients', { message: error.message });
-          handlersRead = false;
-        }
-        for (const row of (data ?? []) as Array<PersonRow & { id: string }>) {
-          const recipient = toRecipient(row);
-          if (recipient) byHandler.set(row.id, recipient);
-        }
+      for (const row of (data ?? []) as Array<PersonRow & { id: string }>) {
+        const recipient = toRecipient(row);
+        if (recipient) byOwner.set(row.id, recipient);
       }
-      return { byRegistration, byHandler, registrationsRead, handlersRead };
+      return { byOwner, ownersRead: true };
     },
     loadJudges: async classIds => {
       if (classIds.length === 0) return new Map();

@@ -129,4 +129,34 @@ describe('EnrollmentCard exhibitor email recipient (MYK9-2506)', () => {
     expect(screen.queryByText('Email Exhibitor')).not.toBeInTheDocument();
     expect(screen.queryByTestId('email-history')).not.toBeInTheDocument();
   });
+
+  it('names both owners and keeps their histories apart on a two-owner form', () => {
+    render(
+      <EnrollmentCard
+        {...defaultProps}
+        group={makeGroup({
+          handlerName: 'Hannah Handler',
+          entries: [
+            makeEntry({ ownerId: 'p-owen', ownerName: 'Owen Owner', ownerEmail: 'owen@test.com' }),
+            makeEntry({
+              id: 'entry-2',
+              dogId: 'dog-2',
+              dogName: 'Pepper',
+              ownerId: 'p-olive',
+              ownerName: 'Olive Other',
+              ownerEmail: 'olive@test.com',
+            }),
+          ],
+        })}
+        onSendDecisionEmail={vi.fn().mockResolvedValue(undefined)}
+      />
+    );
+    const histories = screen.getAllByTestId('email-history').map(node => node.textContent);
+    expect(histories).toEqual(['owen@test.com', 'olive@test.com']);
+    fireEvent.click(screen.getByText('Email Exhibitor'));
+    expect(
+      screen.getByText('Owen Owner and Olive Other', { selector: 'strong' })
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Each owner gets their own email/)).toBeInTheDocument();
+  });
 });

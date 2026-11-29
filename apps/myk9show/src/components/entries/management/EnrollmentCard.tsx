@@ -37,7 +37,8 @@ import { EnrollmentEmailDialog } from './EnrollmentEmailDialog';
 import { EnrollmentLedgerConfirmDialog } from './EnrollmentLedgerConfirmDialog';
 import { formatConfirmationNumberLabel } from '@/features/registration/confirmationNumberDisplay';
 import { EnrollmentCommunicationSection } from './EnrollmentCommunicationSection';
-import { exhibitorEmailRecipient, latestDecisionEmailedAt } from '@/features/lifecycle-emails';
+import { groupEntriesByEmailRecipient, latestDecisionEmailedAt } from '@/features/lifecycle-emails';
+import { joinNames } from '@/features/lifecycle-emails/multiEntryDecision';
 
 export const EnrollmentCard: React.FC<EnrollmentCardProps> = ({
   group,
@@ -98,7 +99,10 @@ export const EnrollmentCard: React.FC<EnrollmentCardProps> = ({
     email,
   } = dialogControls ?? ownControls;
   // The form belongs to the exhibitor; a handler is named on each entry line instead.
-  const emailRecipient = exhibitorEmailRecipient(group.entries[0]);
+  // MYK9-2506: one email per dog owner on the form, each about only their own dogs.
+  const emailRecipients = groupEntriesByEmailRecipient(group.entries);
+  const reachable = emailRecipients.filter(recipient => recipient.email);
+  const reachableNames = reachable.flatMap(recipient => (recipient.name ? [recipient.name] : []));
   const exhibitorLabel = group.exhibitorName ?? group.entries[0]?.ownerName ?? 'Unknown exhibitor';
   const dogGroups = useMemo(() => groupEnrollmentEntriesByDog(group.entries), [group.entries]);
   // Partial payment is a fact about the MONEY, not about the headline label: a
@@ -379,7 +383,7 @@ export const EnrollmentCard: React.FC<EnrollmentCardProps> = ({
         canSendDecisionEmail={Boolean(onSendDecisionEmail && enrollmentId)}
         onEmail={email.openDialog}
         showId={group.entries[0]?.showId}
-        exhibitorEmail={emailRecipient.email ?? ''}
+        recipients={emailRecipients}
         resend={
           onResendEmail && group.entries[0]?.registrationId
             ? {
@@ -436,7 +440,8 @@ export const EnrollmentCard: React.FC<EnrollmentCardProps> = ({
           if (!email.isSending) email.setOpen(open);
         }}
         isSending={email.isSending}
-        ownerName={emailRecipient.name ?? undefined}
+        ownerName={joinNames(reachableNames) || undefined}
+        oneEmailEach={reachable.length > 1}
         message={email.message}
         onMessageChange={email.setMessage}
         onCancel={() => email.setOpen(false)}

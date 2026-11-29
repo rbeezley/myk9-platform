@@ -1,5 +1,6 @@
+// MYK9-2506: the dog's owner is who the receipt goes to.
 export const REGISTRATION_ENTRIES_SELECT =
-  'armband, class_id, dog:dogs(call_name), class:classes(name)' as const;
+  'armband, class_id, dog:dogs(call_name, owner_id, owner:people!dogs_owner_id_fkey(id, first_name, email)), class:classes(name)' as const;
 
 interface RegistrationEntryRow {
   armband: string | null;

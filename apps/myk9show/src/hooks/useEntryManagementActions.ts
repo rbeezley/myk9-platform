@@ -1,5 +1,4 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
-import { exhibitorEmailRecipient } from '@/features/lifecycle-emails';
 import { toast } from 'sonner';
 import { logger } from '@/services/LoggingService';
 import { friendlyDbError } from '@/utils/friendlyDbError';
@@ -20,6 +19,7 @@ import { getEligibleForBulkStatusChange } from '@/components/entries/management/
 import { useBulkDispatch } from '@/hooks/useBulkDispatch';
 import { useEntryStatusUndo } from '@/hooks/useEntryStatusUndo';
 import { createBulkDecisionSnapshot } from './bulkDecisionSnapshot';
+import { sendDecisionEmailsByOwner } from './sendDecisionEmailsByOwner';
 import { dayOfDogLabel, entryStatusChangedMessage } from '@/features/show-map/dayOfMessages';
 import { showUndoToast, STATUS_UNDO_WINDOW_MS } from '@/lib/undoToast';
 import { CLOSED_STATUSES } from '@/components/entries/management/bulkActionEligibility';
@@ -30,8 +30,6 @@ import {
   compErrorMessage,
 } from './entryManagementErrorCopy';
 
-import { supabase } from '@/services/database/supabaseClient';
-import { resolveSecretaryCc } from '@/services/notifications/ccSecretary';
 import { buildExportRow, type ExportEntry } from '@/utils/entryExportUtils';
 import { changeSecretaryEntryStatus } from '@/services/secretary/entry-workflow';
 import type {
@@ -598,79 +596,18 @@ export function useEntryManagementActions({
     [setEntries]
   );
 
-  const statusToDecision = (
-    s: EntryStatus
-  ):
-    | 'accepted'
-    | 'not_accepted'
-    | 'waitlisted'
-    | 'withdrawn'
-    | 'scratched'
-    | 'missing_info'
-    | 'pending' => {
-    if (s === EntryStatus.ACCEPTED) return 'accepted';
-    if (s === EntryStatus.REJECTED) return 'not_accepted';
-    if (s === EntryStatus.CANCELLED) return 'withdrawn';
-    if (s === EntryStatus.SCRATCHED) return 'scratched';
-    if (s === EntryStatus.WAITLIST) return 'waitlisted';
-    if (s === EntryStatus.MISSING_INFO) return 'missing_info';
-    return 'pending';
-  };
-
   const handleSendDecisionEmail = useCallback(
     async (registrationId: string, message?: string, amountDue?: number) => {
       const registrationEntries = entries.filter(e => e.registrationId === registrationId);
       if (registrationEntries.length === 0) return;
-
-      const first = registrationEntries[0];
-      const recipient = exhibitorEmailRecipient(first);
-      if (!recipient.email) {
-        toast.error('No email address on file for this exhibitor.');
-        return;
-      }
-
-      try {
-        // EntryManagementShow is a slim type without secretary fields; fetch them separately.
-        // TODO: widen EntryManagementShow + getSecretaryShows to include these fields and remove this query.
-        let cc: string[] | undefined;
-        if (selectedShowId) {
-          const { data: showRow } = await supabase
-            .from('shows')
-            .select('secretary_email, cc_secretary_on_exhibitor_emails')
-            .eq('id', selectedShowId)
-            .maybeSingle();
-          const resolved = resolveSecretaryCc(
-            showRow?.cc_secretary_on_exhibitor_emails,
-            showRow?.secretary_email
-          );
-          if (resolved.length > 0) cc = resolved;
-        }
-
-        const { error } = await supabase.functions.invoke('send-email', {
-          body: {
-            type: 'entry_decision',
-            to: recipient.email,
-            exhibitorName: recipient.name ?? '',
-            showName: selectedShow?.name ?? 'the show',
-            showDate: selectedShow?.start_date ?? '',
-            registrationId,
-            ...(message ? { message } : {}),
-            ...(amountDue !== undefined ? { amountDue } : {}),
-            ...(cc ? { cc } : {}),
-            entries: registrationEntries.map(e => ({
-              dogName: e.dogName,
-              className: e.classes?.[0]?.name ?? 'Unknown Class',
-              status: statusToDecision(e.entryStatus),
-              armbandNumber: e.armbandNumber,
-            })),
-          },
-        });
-        if (error) throw error;
-        toast.success(`Decision email sent to ${recipient.email}`);
-      } catch (err) {
-        logger.warn('Failed to send decision email', 'pages', {}, err as Error);
-        toast.error('Entry decision is saved. The email did not send yet.');
-      }
+      await sendDecisionEmailsByOwner({
+        registrationId,
+        registrationEntries,
+        showId: selectedShowId,
+        show: selectedShow,
+        message,
+        amountDue,
+      });
     },
     [entries, selectedShow, selectedShowId]
   );

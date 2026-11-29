@@ -32,6 +32,8 @@ interface EntryDecisionData extends WithCc {
   message?: string;
   amountDue?: number;
   entries: Array<{
+    /** MYK9-2506: the server sends to these entries' one owner. */
+    entryId: string;
     dogName: string;
     className: string;
     status: 'accepted' | 'not_accepted' | 'waitlisted' | 'withdrawn' | 'missing_info' | 'pending';

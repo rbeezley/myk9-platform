@@ -13,10 +13,11 @@ import {
   groupConfirmationsByExhibitor,
   showTakesConfirmations,
   type ConfirmationEntry,
-  type ConfirmationRecipient,
   type ConfirmationScope,
   type ConfirmationShow,
+  type OwnerRecipients,
 } from './entryConfirmations.ts';
+import { resolveOwnerRecipient } from '../_shared/exhibitorRecipient.ts';
 import type { HeritageEmailData } from './heritage-email.ts';
 
 /** One email_log row; related_id is the first entry the email covers. */
@@ -61,11 +62,6 @@ export interface EntryConfirmationDeps {
     nowIso: string;
   }): Promise<ConfirmationEntry[]>;
   /**
-   * byRegistration: a registration that was read maps to its person, or to null when it has
-   * none; a registration not found is absent. `registrationsRead` / `handlersRead` are false
-   * when that read failed, which is never taken to mean "not found".
-   */
-  /**
    * Every eligible entry (same filters as loadCandidates, no row limit) of the chosen
    * exhibitors: by registration, and by handler for entries with no registration. The candidate
    * read is limited and ordered across exhibitors, so it can hold only part of one exhibitor's
@@ -79,12 +75,8 @@ export interface EntryConfirmationDeps {
     quietSince: string;
     nowIso: string;
   }): Promise<ConfirmationEntry[]>;
-  loadRecipients(args: { registrationIds: string[]; handlerIds: string[] }): Promise<{
-    byRegistration: Map<string, ConfirmationRecipient | null>;
-    byHandler: Map<string, ConfirmationRecipient>;
-    registrationsRead: boolean;
-    handlersRead: boolean;
-  }>;
+  /** MYK9-2506: the dog owners the emails go to, by person id. */
+  loadRecipients(args: { ownerIds: string[] }): Promise<OwnerRecipients>;
   loadJudges(classIds: string[]): Promise<Map<string, string>>;
   loadConfirmationNumbers(registrationIds: string[]): Promise<Map<string, string>>;
   /**
@@ -204,8 +196,7 @@ export async function runEntryConfirmations(
   });
   const batchEntries = batch.flatMap(group => group.entries);
   const recipients = await deps.loadRecipients({
-    registrationIds: unique(batch.map(group => group.registrationId)),
-    handlerIds: unique(batchEntries.map(entry => entry.handler_id)),
+    ownerIds: unique(batch.map(group => group.ownerId)),
   });
   const judges = await deps.loadJudges(unique(batchEntries.map(entry => entry.class_id)));
   const numbers = await deps.loadConfirmationNumbers(
@@ -219,10 +210,10 @@ export async function runEntryConfirmations(
     const show = showById.get(group.showId);
     if (!show) continue;
     const anchor = group.entries[0]!;
-    const resolved = resolveRecipient(group.registrationId, anchor.handler_id, recipients);
+    const resolved = resolveOwnerRecipient(group.ownerId, recipients);
     if (resolved === 'unknown') {
-      // A failed read is not "no registration": sending to the handler instead could give one
-      // person's confirmation to another. Left unclaimed and unsent for the next run.
+      // A failed read is not "no owner": never guess another person. Left unclaimed and unsent
+      // for the next run.
       skipped++;
       continue;
     }
@@ -323,26 +314,6 @@ export async function runEntryConfirmations(
     skipped: skipped + chosen.length - batch.length,
     deferred: groups.length - chosen.length,
   };
-}
-
-/**
- * Who gets the group's email. Her registration's person when the registration was read; the
- * entry's handler only when the registration read succeeded and found no person (or the group
- * has no registration). 'unknown' when a read this depends on failed.
- */
-function resolveRecipient(
-  registrationId: string | null,
-  handlerId: string | null,
-  recipients: Awaited<ReturnType<EntryConfirmationDeps['loadRecipients']>>
-): ConfirmationRecipient | null | 'unknown' {
-  if (registrationId) {
-    if (!recipients.registrationsRead) return 'unknown';
-    const person = recipients.byRegistration.get(registrationId);
-    if (person) return person;
-  }
-  if (!handlerId) return null;
-  if (!recipients.handlersRead) return 'unknown';
-  return recipients.byHandler.get(handlerId) ?? null;
 }
 
 const STAMP_ATTEMPTS = 3;

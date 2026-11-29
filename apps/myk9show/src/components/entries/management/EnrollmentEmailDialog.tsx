@@ -16,6 +16,8 @@ interface EnrollmentEmailDialogProps {
   onOpenChange: (open: boolean) => void;
   isSending: boolean;
   ownerName: string | undefined;
+  /** MYK9-2506: the form has dogs of more than one owner; each gets their own email. */
+  oneEmailEach?: boolean;
   message: string;
   onMessageChange: (value: string) => void;
   onCancel: () => void;
@@ -32,6 +34,7 @@ export const EnrollmentEmailDialog: React.FC<EnrollmentEmailDialogProps> = ({
   onOpenChange,
   isSending,
   ownerName,
+  oneEmailEach = false,
   message,
   onMessageChange,
   onCancel,
@@ -45,6 +48,7 @@ export const EnrollmentEmailDialog: React.FC<EnrollmentEmailDialogProps> = ({
       <div className="space-y-3 py-2">
         <p className="text-sm text-muted-foreground">
           Sending entry decisions to <strong>{ownerName ?? 'exhibitor'}</strong>.
+          {oneEmailEach && ' Each owner gets their own email about their own dogs.'}
         </p>
         <div className="space-y-1.5">
           <Label htmlFor="email-message">

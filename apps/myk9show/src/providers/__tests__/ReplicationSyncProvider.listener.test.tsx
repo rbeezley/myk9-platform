@@ -58,9 +58,12 @@ import { toast } from 'sonner';
 type ToastOptions = {
   id?: string;
   duration?: number;
-  action?: { label: string; onClick: () => void };
-  cancel?: { label: string; onClick: () => void };
+  action?: { label: string; onClick: (event: { preventDefault: () => void }) => void };
+  cancel?: { label: string; onClick: (event: { preventDefault: () => void }) => void };
 };
+
+/** What sonner hands an action button's click handler. */
+const clickEvent = () => ({ preventDefault: vi.fn() });
 
 function renderProvider() {
   const queryClient = new QueryClient({
@@ -210,7 +213,7 @@ describe('ReplicationSyncProvider — replication:sync-failed listener', () => {
     expect((retryableCall?.[1] as ToastOptions).action?.label).toBe('Try again');
 
     act(() => {
-      (retryableCall?.[1] as ToastOptions).action?.onClick();
+      (retryableCall?.[1] as ToastOptions).action?.onClick(clickEvent());
     });
     expect(retryFailedMutationMock).toHaveBeenCalledWith('show-mut-1');
     expect(retryFailedMutationMock).not.toHaveBeenCalledWith('score-mut-1');
@@ -272,7 +275,7 @@ describe('ReplicationSyncProvider — replication:sync-failed listener', () => {
     expect(toast.dismiss).toHaveBeenCalledWith('sync-failed:mut-1');
   });
 
-  it('Retry re-queues the failed mutations and dismisses the toast', () => {
+  it('Retry re-queues the failed mutations and dismisses the toast once they are queued', async () => {
     renderProvider();
 
     act(() => {
@@ -280,12 +283,15 @@ describe('ReplicationSyncProvider — replication:sync-failed listener', () => {
     });
 
     const options = vi.mocked(toast.error).mock.calls[0]?.[1] as ToastOptions;
+    const event = clickEvent();
     act(() => {
-      options.action!.onClick();
+      options.action!.onClick(event);
     });
 
+    // The notice stays until the action has worked (MYK9-2359).
+    expect(event.preventDefault).toHaveBeenCalled();
     expect(retryFailedMutationMock).toHaveBeenCalledWith('mut-1');
-    expect(toast.dismiss).toHaveBeenCalledWith('sync-failed:mut-1');
+    await vi.waitFor(() => expect(toast.dismiss).toHaveBeenCalledWith('sync-failed:mut-1'));
   });
 
   it('Discard tells the header at once, not at the next poll', async () => {
@@ -299,14 +305,14 @@ describe('ReplicationSyncProvider — replication:sync-failed listener', () => {
 
     const options = vi.mocked(toast.error).mock.calls[0]?.[1] as ToastOptions;
     act(() => {
-      options.cancel!.onClick();
+      options.cancel!.onClick(clickEvent());
     });
 
     await vi.waitFor(() => expect(heard).toHaveBeenCalledTimes(1));
     window.removeEventListener('replication:unsent-changed', heard);
   });
 
-  it('Discard removes the failed mutations and dismisses the toast', () => {
+  it('Discard removes the failed mutations and dismisses the toast once they are gone', async () => {
     renderProvider();
 
     act(() => {
@@ -315,12 +321,33 @@ describe('ReplicationSyncProvider — replication:sync-failed listener', () => {
 
     const options = vi.mocked(toast.error).mock.calls[0]?.[1] as ToastOptions;
     act(() => {
-      options.cancel!.onClick();
+      options.cancel!.onClick(clickEvent());
     });
 
     expect(discardFailedMutationMock).toHaveBeenCalledWith('mut-1');
     expect(retryFailedMutationMock).not.toHaveBeenCalled();
-    expect(toast.dismiss).toHaveBeenCalledWith('sync-failed:mut-1');
+    await vi.waitFor(() => expect(toast.dismiss).toHaveBeenCalledWith('sync-failed:mut-1'));
+  });
+
+  it('a Discard that fails keeps the notice open (MYK9-2359)', async () => {
+    discardFailedMutationMock.mockRejectedValueOnce(new Error('db'));
+    renderProvider();
+
+    act(() => {
+      dispatchSyncFailed();
+    });
+
+    const options = vi.mocked(toast.error).mock.calls[0]?.[1] as ToastOptions;
+    act(() => {
+      options.cancel!.onClick(clickEvent());
+    });
+
+    await vi.waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('could not be discarded'), {
+        id: 'sync-failed:mut-1:why',
+      })
+    );
+    expect(toast.dismiss).not.toHaveBeenCalledWith('sync-failed:mut-1');
   });
 
   it('removes the listener on unmount so late events do not toast', () => {

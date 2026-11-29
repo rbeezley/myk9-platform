@@ -64,6 +64,16 @@ const facts = (over: Record<string, unknown> = {}) => ({
     retry_job: { scheduled: true, active: true, last_success_at: iso(0), last_status: 'succeeded' },
   },
   platform_settings_singleton: { count: 1 },
+  stripe_reconciliation: {
+    scheduled_at: iso(48 * HOUR),
+    finished_at: iso(HOUR),
+    result: {
+      status: 'ok',
+      mode: 'test',
+      counts: { charges: 0, refunds: 0, transfers: 0, disputes: 0 },
+      differences: 0,
+    },
+  },
   ...over,
 });
 
@@ -105,6 +115,7 @@ describe('buildSnapshot — contract shape', () => {
       'stray_published_shows',
       'class_results_push',
       'platform_settings_singleton',
+      'stripe_reconciliation',
     ]);
     for (const c of snap.checks) {
       expect(typeof c.checked_at).toBe('string');

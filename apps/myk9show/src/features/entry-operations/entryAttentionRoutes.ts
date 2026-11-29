@@ -61,6 +61,16 @@ export function getClassPaymentDueHref(input: {
   });
 }
 
+/** The whole show's entry forms with payment due: the class link's filter, with no class. */
+export function getShowPaymentDueHref(showId: string): string {
+  return getEntryManagementHref({
+    showId,
+    attention: 'accepted',
+    payment: 'pending',
+    mode: 'review',
+  });
+}
+
 export function getClassDayOfHref(input: {
   showId: string;
   trialId?: string | null;

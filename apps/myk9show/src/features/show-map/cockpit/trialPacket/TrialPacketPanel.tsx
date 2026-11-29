@@ -24,7 +24,7 @@ import { JudgeRecordPanelBody } from './JudgeRecordPanelBody';
 import { JudgeReviewPanelBody } from './JudgeReviewPanelBody';
 import type { ReviewEntryInfo } from './judgeReview';
 import { collateTrialPacket } from './collateTrialPacket';
-import { formatCoverDate } from './judgeCoverSheet';
+import { formatCoverDate } from './judgeCoverDate';
 import { SavedCopySection } from './SavedCopySection';
 import { useShowStore } from '@/store/showStore';
 import { recordTrialPacketPrint, type TrialPacketPrintRecords } from './recordTrialPacketPrint';

@@ -33,6 +33,7 @@ import type { ResultsStatusFilterId } from '@/features/results-tab/resultsNextAc
 import { coveredUntil, newestSubmissionAt } from './submissionTimes';
 import { buildCloseConcerns, flaggedPullsLine, type CloseConcern } from './closeConcerns';
 import type { FlaggedPullsRead } from './flaggedPulls';
+import { paymentDueLine, type PaymentDueRead } from './paymentDue';
 import { isCancelledStatus, needsCascade, normalizeCloseoutStatus } from './closeoutStatus';
 
 const SUBMITTED_STATUSES = new Set(['sent', 'submitted']);
@@ -100,6 +101,8 @@ export interface WhatIsLeftInput {
   flaggedPulls?:
     | (Pick<FlaggedPullsRead, 'status'> & { dogCount?: number; deskResolvable?: boolean })
     | undefined;
+  /** Entry forms with payment due, from `useCloseoutPaymentDue` (MYK9-2552). `undefined` = no line. */
+  paymentDue?: PaymentDueRead | undefined;
 }
 
 /**
@@ -124,6 +127,7 @@ export type WhatIsLeftLineKey =
   | 'judge-sign-off'
   | 'results-submission'
   | 'refund-review'
+  | 'payment-due'
   | 'flagged-pulls'
   | 'incidents';
 
@@ -434,6 +438,8 @@ export function calculateWhatIsLeft(input: WhatIsLeftInput): WhatIsLeft {
       ? 'Saved refund decisions could not be loaded, so the refunds still to decide are unknown.'
       : `${refundCount} paid ${refundCount === 1 ? 'entry' : 'entries'} (${describeEntryRemovals(reconciliation.refundReviewRemovals)}) ${refundCount === 1 ? 'needs' : 'need'} refund review.`,
   });
+  const paymentLine = paymentDueLine(input.paymentDue);
+  if (paymentLine) lines.push(paymentLine);
   // MYK9-2145 / MYK9-2180: unconfirmed check-in pull flags, from the caller's shared read.
   const flaggedLine = flaggedPullsLine(input.flaggedPulls);
   if (flaggedLine) lines.push(flaggedLine);

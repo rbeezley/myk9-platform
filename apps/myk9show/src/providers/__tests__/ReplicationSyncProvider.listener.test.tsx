@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { ReactElement } from 'react';
-import { act, render } from '@testing-library/react';
+import { act, render } from '@/test/utils/testUtils';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { NetworkStatusTestProvider } from '@/test/utils/NetworkStatusTestProvider';
 

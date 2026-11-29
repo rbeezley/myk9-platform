@@ -20,37 +20,49 @@ Issues: MYK9-2578 (two IndexedDB transactions per downloaded row), MYK9-2579 (a 
 
 **A. One read of the scope's existing rows per sync, readonly, with no access-stat writes (MYK9-2578).**
 
-- Before the loop, read the scope's rows, including other accounts' rows, in one readonly transaction (B gives the scope read), and build `Map<id, ReplicatedRow>`.
-- The loop looks `existing` up in the map. Ids the scope read did not cover (an adapter whose scope cannot be indexed) fall back to one batched readonly `get` per page of ids.
-- A sync is not a user reading a row, so it bumps no access stats.
+- Before the loop, read the scope's stored rows (envelopes, all accounts) through B's engine reader in one readonly transaction, and build `Map<id, ReplicatedRow>`.
+- **A map miss is not proof of a new row.** A row can move scope, for example a class that changed trials: its cached row sits under the old trial's index key while the remote row arrives in the new trial's fetch. Treating it as new would bypass dirty-row reconciliation and foreign-owner bookkeeping, and `batchSet` skipping the write would not tell the caller the download is incomplete. Every remote id the map does not hold is therefore resolved by primary key, in one batched readonly `get` per page of ids, whichever index built the map.
+- A sync is not a user reading a row, so it bumps no access stats. This covers every bookkeeping read the pass makes, not only the loop:
+  - `anyRowNotOwnedBy` (the taken-over check after `batchSet`). It keeps running **after** the write, and becomes one readonly read.
+  - The class and trial tombstone checks.
 
-This read is earlier than today's per-row read. It does not create a new race, it widens a window that already exists:
+  Otherwise a second account opening a fully cached show would still pay two transactions per row.
+
+This read is earlier than today's per-row read. It widens a window that already exists; it does not add a new one:
 
 - Today the per-row read also happens before `batchSet`.
 - `batchSet` re-reads each row inside its own readwrite transaction and skips a row that is dirty (`ReplicatedTableBatch.ts:88-96`) or that holds a newer server version (`shouldKeepNewerRowInTx`).
 - A score saved after the pre-read is therefore still protected at the write.
 - The dirty-row branch (`reconcileDirtyRemoteRow`, `mergeDirtyRow`) keeps its own transactions, unchanged.
 
+**Which syncs pay today.** A cold first open does not: `getReplicatedRowIncludingOtherAccounts` returns on a miss before it opens the access-stat write. The 3,000-transaction case is a **warm** replica: the 24-hour self-heal, a partial replica, or a second account taking over a cached show.
+
 **Ordinary reads (`get()`) are left alone in this change.** Their access-stat write is the C3-fixed path, it has a test, and it is one write per user read, not per synced row. Batching or sampling those writes would change eviction behaviour, so it is a separate question, and this plan does not raise it.
 
-**B. Scope reads by index, once per pass (MYK9-2579).**
+**B. Scope reads by index, once per pass where safe (MYK9-2579).**
 
-- An adapter may declare `localScopeIndex: 'show' | 'trial'`. When it does, `getLocalRowsForScope` and `getAllRowsForScope` read through `getBy*WithStatus`, with the same throw-on-failed-read contract as today (MYK9-774).
-- `filterLocalRows` stays only for adapters whose scope no index answers.
-- The pass reads the scope once at line 132, with other accounts' rows included, and derives the own-account view in memory.
-- Lines 191 and 325 reuse that read.
-- Lines 364 and 457 **must re-read**, because they run after the pass's own writes. They read through the index.
+- **A new engine-only reader.** `getBy*WithStatus` cannot serve the engine. It applies `visibleRows()` and `presentRows()` and returns `row.data`, which drops `ownerAuthUserId`, `isDirty` and the version fields that the emptiness proof and A's map need. B adds an engine-only reader, `readScopeEnvelopesOrThrow(index, value)`, that returns stored envelopes for every account and throws on a failed read (MYK9-774). The engine applies visibility and the own-account filter to its data view itself.
+- An adapter may declare `localScopeIndex: 'show' | 'trial'`. When it does, `getLocalRowsForScope` and `getAllRowsForScope` read through that reader.
+- **The adapter's remaining predicate still applies after the indexed read.** `ReplicatedTrialsTable` filters on `showId` **and** `!deletedAt`. The show index also returns a retained tombstone, which the server count excludes; without the predicate that would mask a missing active trial or force a full sync every pass. `filterLocalRows` therefore stays as a post-filter on indexed adapters, and it is the whole read only for adapters no index answers.
+- Which call sites reuse the line-132 read and which re-read:
+  - **Line 191 reuses it.** `cleanServerVersions` only needs the scope's ids at fetch time.
+  - **Line 325 re-reads (P1).** The emptiness proof must see rows another sync cached during the count and fetch. Otherwise a zero-row response over a scope another pass just filled skips `verifyScopeEmpty`, and `runStaleCleanup` can delete those rows (they were written before `fetchStartedAt`). This re-read goes through the index too.
+  - **Lines 364 and 457 re-read**, because they run after the pass's own writes. They read through the index.
+- **The cleanup scan is exempt, and is named as such.** On a full sync, `staleCleanupKeepIds` reads the whole table (`getAllWithStatus` / `getAllWithStatusOwnedBy`) to protect rows outside the scope. That protection is the point of the read, so B leaves it alone and says so in the test. A scope-bounded delete that keeps the protection is a separate design, filed only if the measurement shows that scan matters.
 
 **C. Reconnect (MYK9-2595): stale queries only, and collapse flaps, without delaying the score upload.**
 
 - `refetchOnReconnect: true` refetches only stale queries. Check MYK9-365 (a cold offline boot pauses queries instead of erroring them): it uses `onlineManager`, not this flag. A test pins both behaviours.
-- The reconnect sync pass stays **immediate on the first reconnect**, because it carries the score upload. Repeat reconnects within `UNTARGETED_PASS_MIN_GAP_MS` (15 s) of the last pass collapse into one deferred pass, via the scheduler's existing `requestDeferred`.
+- The reconnect sync pass stays **immediate on the first reconnect**, because it carries the score upload. Repeat reconnects within `UNTARGETED_PASS_MIN_GAP_MS` (15 s) of the last pass collapse into **one trailing deferred pass**, via the scheduler's existing `requestDeferred`. A repeat is never dropped: a score queued during a later outage must ride the trailing pass.
 - This differs from the issue's suggestion ("send the reconnect pass through the scheduler's minimum gap"). Applied to every reconnect, that would hold a judge's queued scores back by up to 15 s after signal returns.
 - The RBAC refresh on `online` stays. It is one request, and MYK9-200 depends on it.
 
 ## The do-nothing, delete or link options, weighed
 
-- **Do nothing.** No device was profiled. Venues are not flooded with requests today, and Phase 3 of `docs/plan-show-day-db-load.md` already shipped the cadence work. The risk this plan targets is a score save waiting behind about 3,000 serial transactions during a full sync of a 1,500-entry show. Today that happens on first open, on the 24-hour self-heal and on a partial replica. It is plausible on a low-end phone at a show and cheap to measure. **Recommendation:** measure first. Build the benchmark in A's first criterion (transaction count plus commit latency of a `set(..., isDirty)` during a 1,500-row sync, in fake-indexeddb or in a browser). Ship A only if the latency is visible, more than about 250 ms.
+- **Do nothing.** No device was profiled. Venues are not flooded with requests today, and Phase 3 of `docs/plan-show-day-db-load.md` already shipped the cadence work. The risk this plan targets is a score save waiting behind about 3,000 serial transactions during a warm full sync of a 1,500-entry show: the 24-hour self-heal, a partial replica or an account takeover. It is plausible on a low-end phone at a show and cheap to measure. **Recommendation:** measure first.
+  - fake-indexeddb is enough for the **transaction count**. It does not model phone storage latency, so it does not decide the ship question.
+  - The **latency gate** is measured on a representative phone (the Windows PC's Antigravity walk, or a real Android device), cold and warm, with a 1,500-row replica: the commit time of a `set(..., isDirty)` during the sync.
+  - Ship A only if the warm figure is visible, more than about 250 ms.
 - **Delete.** Removing eviction would drop the access-stat writes entirely. The issue marks that out of scope, and quota pressure on phones is real (MYK9-1356).
 - **B** is low-risk and needs no measurement to justify it. Classes sync once per trial, so a 10-trial show reads the whole classes table 20 or more times per pass.
 - **C** is a one-line flag change plus a leading-edge throttle.
@@ -67,6 +79,21 @@ None needs a migration.
 
 ## Testing
 
-- **A:** a test counts the IndexedDB transactions a sync of N rows opens (fake-indexeddb with a spy on `db.transaction`) and pins that the count does not grow by 2 per row. The C3 race test passes unchanged. The foreign-unsent-row test still holds the row back. Run `verify:offline` (score a dog offline during a full sync, reload, reconnect) on the Windows PC.
-- **B:** a test with a spy on `getAllOrThrow(undefined)` asserts that no unscoped read happens for entries, classes or trials. The MYK9-774 failed-read test still throws. A test pins that other accounts' rows are still included in the emptiness proof. Record the time of a scoped classes pass before and after, with 2,000 classes on the device.
-- **C:** a test that goes offline and back online asserts no refetch of a fresh query and one sync pass per flap burst, with the first pass immediate. The MYK9-365 test passes. Request counts are recorded on the next load rehearsal (MYK9-126).
+- **A:**
+  - fake-indexeddb with a spy on `db.transaction`: a warm sync of N rows opens a count of transactions that does not grow by 2 per row. Same-account sync and a second-account takeover of a cached scope are both measured.
+  - A row that moved scope (a class whose trial changed) is still found by primary key and reconciled.
+  - The C3 race test passes unchanged, and the foreign-unsent-row test still holds the row back.
+  - Device latency, cold and warm, is recorded on MYK9-2578.
+  - `verify:offline` (score a dog offline during a full sync, reload, reconnect) runs on the Windows PC.
+- **B:**
+  - The underlying index and store reads are instrumented (not only `getAllOrThrow(undefined)`) to assert that a scoped incremental sync of entries, classes or trials makes no unscoped read. The full-sync cleanup scan is asserted as the one named exemption.
+  - The MYK9-774 failed-read test still throws.
+  - Other accounts' rows are still included in the emptiness proof.
+  - A cache fill between the initial read and an empty server response is not deleted (P1).
+  - Coverage holds with a retained trial tombstone.
+  - The time of a scoped classes pass is recorded before and after, with 2,000 classes on the device.
+- **C:**
+  - One reconnect: no refetch of a fresh query, and one immediate pass.
+  - A burst: one immediate pass and exactly one trailing pass. A score queued after the first pass is uploaded by the trailing pass.
+  - The MYK9-365 test passes.
+  - Request counts are recorded on the next load rehearsal (MYK9-126).

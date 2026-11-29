@@ -27,7 +27,9 @@ function renderPage() {
 }
 
 describe('PageTransition', () => {
-  beforeEach(() => setReducedMotion(false));
+  beforeEach(() => {
+    setReducedMotion(false);
+  });
 
   it('wraps the page in the CSS fade and slide-up by default', () => {
     renderPage();

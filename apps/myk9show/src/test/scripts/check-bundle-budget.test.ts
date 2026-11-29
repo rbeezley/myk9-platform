@@ -374,7 +374,7 @@ describe('check-bundle-budget — initial-load ceilings', () => {
   // has to raise these on purpose, here, where a reviewer sees it.
   it('pins the initial-load ceilings', () => {
     expect(BUDGETS.initialJsKb).toBe(1275);
-    expect(BUDGETS.maxChunkKb).toBe(1360);
+    expect(BUDGETS.maxChunkKb).toBe(1345);
   });
 });
 

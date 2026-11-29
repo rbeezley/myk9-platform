@@ -943,6 +943,7 @@ export class ReplicatedClassesTable extends ReplicatedTable<ReplicatedClass> {
       getRemoteUpdatedAt: remote => parseUpdatedAtMs(remote.updated_at),
       filterLocalRows: (rows, scope) =>
         scope.value ? rows.filter(r => r.trialId === scope.value) : rows,
+      localScopeIndex: 'trial',
       resolveConflict: (local, remote) => this.resolveConflict(local, remote),
       // MYK9-2346: hard-deleted classes must leave the replica on a full sync. The engine
       // keeps dirty rows and rows with pending writes, and skips cleanup after a fetch short

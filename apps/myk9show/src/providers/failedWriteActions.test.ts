@@ -1,11 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { toast } from 'sonner';
-import { markServerUnreachable, resetServerReachabilityForTests } from '@/lib/serverReachability';
 import {
   discardFailedWrites,
   settleFailedWriteNotice,
   tryAgainFailedWrites,
-  TRY_AGAIN_NEEDS_SESSION_MESSAGE,
 } from './failedWriteActions';
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
@@ -29,7 +27,6 @@ function refusing(fn: (id: string) => Promise<void>, refused: string[]) {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.clearAllMocks();
-  resetServerReachabilityForTests();
 });
 
 describe('failed write notice offline past expiry', () => {
@@ -46,40 +43,47 @@ describe('failed write notice offline past expiry', () => {
     expect(close).toHaveBeenCalledTimes(1);
   });
 
-  // retryFailedMutation is what asks supabase for the session, and offline that waits out a
-  // token refresh with backoff, so a known-offline app never calls it.
-  async function expectAnsweredAtOnce() {
+  it('Try again with the device offline answers at once, without a session lookup', async () => {
+    vi.stubGlobal('navigator', { onLine: false });
     const queue = makeQueue();
     const close = vi.fn();
 
     const outcome = await tryAgainFailedWrites(queue, ['m1']);
     settleFailedWriteNotice(outcome, close, 'sync-failed:m1');
 
+    // retryFailedMutation is what asks supabase for the session, and offline that waits out a
+    // token refresh with backoff, so a known-offline app never calls it.
     expect(queue.retryFailedMutation).not.toHaveBeenCalled();
     expect(outcome).toEqual({
       ok: false,
-      message: TRY_AGAIN_NEEDS_SESSION_MESSAGE,
+      message: "You're offline. Try again when you're back online.",
       remainingIds: ['m1'],
       resolvedIds: [],
     });
     expect(close).not.toHaveBeenCalled();
-    expect(toast.error).toHaveBeenCalledWith(TRY_AGAIN_NEEDS_SESSION_MESSAGE, {
+    expect(toast.error).toHaveBeenCalledWith("You're offline. Try again when you're back online.", {
       id: 'sync-failed:m1:why',
     });
-  }
-
-  it('Try again with the device offline answers at once, without a session lookup', async () => {
-    vi.stubGlobal('navigator', { onLine: false });
-    await expectAnsweredAtOnce();
   });
 
-  it('Try again with the device online but the server unreachable answers at once too', async () => {
+  it('Try again online with a failed sign-in still says to check the sign-in', async () => {
     vi.stubGlobal('navigator', { onLine: true });
-    markServerUnreachable();
-    await expectAnsweredAtOnce();
+    const queue = makeQueue();
+    queue.retryFailedMutation.mockRejectedValue(new Error('no live session'));
+
+    const outcome = await tryAgainFailedWrites(queue, ['m1']);
+
+    expect(queue.retryFailedMutation).toHaveBeenCalledWith('m1');
+    expect(outcome).toEqual({
+      ok: false,
+      message:
+        'This change could not be sent again. Check your sign-in and connection, then try again.',
+      remainingIds: ['m1'],
+      resolvedIds: [],
+    });
   });
 
-  it('Try again online and reachable asks the queue', async () => {
+  it('Try again online asks the queue', async () => {
     vi.stubGlobal('navigator', { onLine: true });
     const queue = makeQueue();
 

@@ -1,6 +1,5 @@
 import type { MutationManager } from '@myk9/replication';
 import { toast } from 'sonner';
-import { isServerReachable } from '@/lib/serverReachability';
 
 /**
  * MYK9-2359: the two answers to the "could not be sent" notice. The notice closes only when the
@@ -15,8 +14,7 @@ type FailedWriteQueue = Pick<MutationManager, 'retryFailedMutation' | 'discardFa
 export type FailedWriteOutcome =
   { ok: true } | { ok: false; message: string; remainingIds: string[]; resolvedIds: string[] };
 
-export const TRY_AGAIN_NEEDS_SESSION_MESSAGE =
-  'Try again needs a live sign-in. Reconnect to the internet and sign in again, then try again. You can still discard this change now.';
+export const TRY_AGAIN_OFFLINE_MESSAGE = "You're offline. Try again when you're back online.";
 export const DISCARD_FAILED_MESSAGE =
   'This change could not be discarded. Restart the app and try again.';
 
@@ -65,10 +63,10 @@ export async function tryAgainFailedWrites(
 ): Promise<FailedWriteOutcome> {
   // A known-offline app never asks for the live session: offline, that lookup retries a token
   // refresh with backoff and holds both buttons for tens of seconds. Say so at once instead.
-  if (isOffline() || !isServerReachable()) {
+  if (isOffline()) {
     return {
       ok: false,
-      message: TRY_AGAIN_NEEDS_SESSION_MESSAGE,
+      message: TRY_AGAIN_OFFLINE_MESSAGE,
       remainingIds: ids,
       resolvedIds: [],
     };

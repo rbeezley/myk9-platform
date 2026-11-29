@@ -138,11 +138,6 @@ function subscribe(listener: () => void) {
 
 const getSnapshot = () => reachable;
 
-/** The same flag as `useServerReachable`, for code that runs outside a component. */
-export function isServerReachable(): boolean {
-  return reachable;
-}
-
 export function useServerReachable(): boolean {
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }

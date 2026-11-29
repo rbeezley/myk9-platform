@@ -1,5 +1,6 @@
 // Type mapping utilities for Show entity between Zustand and Supabase
 import { mapFields } from './mapperUtils';
+import { REPLICATED_SHOW_ROW_FIELDS } from './replicatedShowRowFields';
 import type { Show, ShowInput } from '@/types/show-types';
 import { readExperienceSnapshot } from '@/features/experience/experienceSnapshot';
 import type { DbShow, DbShowInsert, DbShowUpdate } from '@/types/database-mappings';
@@ -646,51 +647,7 @@ export const mapReplicatedShowToDbRow = (
   }
 ): Record<string, unknown> => {
   const row: Record<string, unknown> = {
-    ...mapFields(show as unknown as Record<string, unknown>, {
-      id: 'id',
-      name: 'name',
-      organization: 'organization',
-      start_date: 'startDate',
-      end_date: 'endDate',
-      location: 'location',
-      venue_name: 'venueName',
-      address: 'address',
-      city: 'city',
-      state: 'state',
-      zip_code: 'zipCode',
-      status: 'status',
-      entry_open_date: 'entryOpenDate',
-      entry_close_date: 'entryCloseDate',
-      pre_entry_fee: 'preEntryFee',
-      day_of_show_fee: 'dayOfShowFee',
-      junior_handler_fee: 'juniorHandlerFee',
-      club_id: 'clubId',
-      max_entries_per_dog: 'maxEntriesPerDog',
-      max_total_entries: 'maxTotalEntries',
-      allow_non_owner_handlers: 'allowsNonOwnerHandlers',
-      is_nationals: 'isNationals',
-      accept_check_payments: 'acceptCheckPayments',
-      accept_cash_payments: 'acceptCashPayments',
-      online_entries_enabled: 'onlineEntriesEnabled',
-      uses_device_scoring: 'usesDeviceScoring',
-      uses_paper_packet: 'usesPaperPacket',
-      uses_volunteers: 'usesVolunteers',
-      publishes_own_premium: 'publishesOwnPremium',
-      asca_sanction_status: 'ascaSanctionStatus',
-      scents_by_level: 'scentsByLevel',
-      spectators_policy: 'spectatorsPolicy',
-      photographer_contact: 'photographerContact',
-      logo_url: 'logoUrl',
-      cover_image_url: 'coverImageUrl',
-      accent_color: 'accentColor',
-      // MYK9-2114: the Edit show form reads the note from this row; without it the form reopens empty.
-      confirmation_message: 'confirmationMessage',
-      style: 'style',
-      experience_is_published: 'experienceIsPublished',
-      experience_published_at: 'experiencePublishedAt',
-      experience_published_style: 'experiencePublishedStyle',
-      experience_published_content: 'experiencePublishedContent',
-    }),
+    ...mapFields(show as unknown as Record<string, unknown>, REPLICATED_SHOW_ROW_FIELDS),
     deleted_at: null,
   };
 

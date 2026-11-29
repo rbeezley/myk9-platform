@@ -55,7 +55,7 @@ function makePremium(org: Org, style: PremiumStyle, open: string, close: string)
       awardsDescription: null,
       additionalNotes: null,
     },
-    narratives: {},
+    narratives: { showHours: 'Doors at 8.', trialInformation: 'Novice.' },
   };
 }
 

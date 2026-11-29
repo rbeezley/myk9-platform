@@ -192,7 +192,12 @@ export function EntryFormChecklist({
                   item={item}
                   inline
                   actions={
-                    door.kind === 'add' ? (
+                    door.kind === 'unavailable' ? (
+                      <p className="max-w-56 text-sm text-muted-foreground">
+                        This show&apos;s trial is not loaded on this device. Restart the app to add
+                        the number.
+                      </p>
+                    ) : door.kind === 'add' ? (
                       <Button
                         size="sm"
                         variant="outline"

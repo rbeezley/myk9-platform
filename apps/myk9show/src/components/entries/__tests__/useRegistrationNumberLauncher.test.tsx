@@ -4,10 +4,12 @@
  * dog has no registration for the registry, Edit when it has one with a blank number.
  */
 import { describe, expect, it, vi } from 'vitest';
+import { notifications } from '@/lib/notifications';
 import { render, screen } from '@/test/utils/testUtils';
 import type { Dog } from '@/types/dog-types';
 import { useRegistrationNumberLauncher } from '../useRegistrationNumberLauncher';
 
+vi.mock('@/lib/notifications', () => ({ notifications: { info: vi.fn(), success: vi.fn() } }));
 vi.mock('@/hooks/queries/useRegistrationsDatabase', () => ({
   useDogRegistrationManagement: () => ({
     createRegistration: vi.fn(),
@@ -42,6 +44,32 @@ describe('useRegistrationNumberLauncher', () => {
     await user.click(screen.getByRole('button', { name: 'Add number' }));
 
     expect(await screen.findByLabelText(/registration number/i)).toHaveValue('');
+  });
+
+  it('starts the Add form on the held trial’s registry, so the number lands on the right one', async () => {
+    const { user } = render(<Harness dog={noRegistration} registryId="UKC" />);
+
+    await user.click(screen.getByRole('button', { name: 'Add number' }));
+
+    const input = await screen.findByLabelText(/registration number/i);
+    expect(input).toBeEnabled();
+    expect(screen.getByText(/UKC \(United Kennel Club\)/)).toBeInTheDocument();
+  });
+
+  it('opens nothing and says so when a number is already saved on this device', async () => {
+    const saved = {
+      id: 'dog-3',
+      callName: 'Juni',
+      registrations: [{ id: 'reg-akc', organization: 'AKC', registrationNumber: 'SR123' }],
+    } as unknown as Dog;
+    const { user } = render(<Harness dog={saved} registryId="AKC" />);
+
+    await user.click(screen.getByRole('button', { name: 'Add number' }));
+
+    expect(notifications.info).toHaveBeenCalledWith(
+      expect.stringContaining('already has a AKC number')
+    );
+    expect(screen.queryByLabelText(/registration number/i)).toBeNull();
   });
 
   it('opens Edit, not Add, when the dog has a registration with a blank number', async () => {

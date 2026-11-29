@@ -102,4 +102,12 @@ describe('EntryFormChecklist registration number item', () => {
     );
     expect(screen.queryByText(/entry's menu/i)).not.toBeInTheDocument();
   });
+
+  it('says the trial is not loaded, with no button, when the entry has no list row to open', () => {
+    renderChecklist(() => ({ kind: 'unavailable' }));
+
+    expect(screen.getByText(/trial is not loaded on this device/i)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /add registration number/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /add registration number/i })).toBeNull();
+  });
 });

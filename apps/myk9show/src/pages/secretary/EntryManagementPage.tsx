@@ -197,6 +197,7 @@ const EntryManagementPage: React.FC = () => {
   const registrationNumber = useRegistrationNumberLauncher();
   const registrationNumberDoor = buildRegistrationNumberDoor({
     rows: registrationNeeded.rows,
+    ready: registrationNeeded.isReady,
     requestNumber: registrationNumber.requestNumber,
   });
   // Pull / Withdraw on a held entry is the registration's own entry form (one concern,

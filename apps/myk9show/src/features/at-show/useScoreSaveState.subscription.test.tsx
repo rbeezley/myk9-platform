@@ -4,7 +4,7 @@
  * the backoff timer keeps re-checking an unconfirmed score regardless.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { replicatedEntriesTable } from '@/services/replication/ReplicatedEntriesTable';
 import type { ReplicatedEntry } from '@/services/replication/ReplicatedEntriesTable.mapper';
@@ -49,6 +49,10 @@ describe('useScoreSaveState subscription (MYK9-2593)', () => {
     vi.mocked(replicatedEntriesTable.getEntryById).mockResolvedValue(mine);
     vi.mocked(replicatedEntriesTable.getScoreUploadState).mockResolvedValue('pending');
     vi.mocked(replicatedEntriesTable.readScoreFromServer).mockResolvedValue(null);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   async function mount() {

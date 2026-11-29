@@ -251,6 +251,10 @@ describe('useBulkAccountActions', () => {
       undefined
     );
     expect(toast.error).not.toHaveBeenCalled();
+    // Bulk never forces a send.
+    for (const [arg] of invokeAdminInvite.mock.calls) {
+      expect(arg).not.toHaveProperty('force');
+    }
   });
 
   it('reports an invitee the server says no longer exists as skipped, not failed', async () => {

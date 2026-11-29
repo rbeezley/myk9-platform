@@ -138,10 +138,42 @@ describe('useSendUserInvitation', () => {
     act(() => result.current.sendInvitation(ARGS));
 
     await waitFor(() =>
-      expect(notifications.info).toHaveBeenCalledWith('Already sent 2 minutes ago.')
+      expect(notifications.info).toHaveBeenCalledWith(
+        'Already sent 2 minutes ago. Sending again replaces that link.',
+        { action: { label: 'Send again', onClick: expect.any(Function) } }
+      )
     );
     expect(notifications.success).not.toHaveBeenCalled();
     expect(notifications.error).not.toHaveBeenCalled();
+    // The first call did not force.
+    expect(mockSupabase.functions.invoke.mock.calls[0][1].body).not.toHaveProperty('force');
+  });
+
+  it('"Send again" repeats the call with force: true', async () => {
+    mockSupabase.functions.invoke.mockResolvedValueOnce({
+      data: { ok: true, outcome: 'already_sent', sentAt: new Date().toISOString() },
+      error: null,
+    });
+    mockSupabase.functions.invoke.mockResolvedValue({
+      data: { outcome: 'reinvited', deliveredTo: 'pat@example.test' },
+      error: null,
+    });
+    const { result } = renderHook(() => useSendUserInvitation(), { wrapper });
+
+    act(() => result.current.sendInvitation(ARGS));
+    await waitFor(() => expect(notifications.info).toHaveBeenCalled());
+    const options = vi.mocked(notifications.info).mock.calls[0][1] as {
+      action: { onClick: () => void };
+    };
+
+    act(() => options.action.onClick());
+
+    await waitFor(() =>
+      expect(mockSupabase.functions.invoke).toHaveBeenLastCalledWith('admin-invite-user', {
+        body: expect.objectContaining({ personId: 'p1', force: true }),
+      })
+    );
+    await waitFor(() => expect(notifications.success).toHaveBeenCalled());
   });
 
   it.each([

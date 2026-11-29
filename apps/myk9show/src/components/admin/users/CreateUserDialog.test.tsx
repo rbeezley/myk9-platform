@@ -24,7 +24,7 @@ import { useCreateUserMutation } from '@/hooks/queries/useUsersQuery';
 import { rbacService } from '@/services/rbac/RBACService';
 
 vi.mock('sonner', () => ({
-  toast: { success: vi.fn(), error: vi.fn() },
+  toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
 }));
 
 vi.mock('@/hooks/queries/useUsersQuery', () => ({
@@ -214,6 +214,25 @@ describe('CreateUserDialog — never reports what did not happen', () => {
     fireEvent.click(inviteToggle());
 
     expect(screen.getByText(/contact record only/i)).toBeInTheDocument();
+  });
+
+  it('shows an already-sent result as a notice, never as "sent" (MYK9-2559)', async () => {
+    mockSupabase.functions.invoke.mockResolvedValue({
+      data: {
+        ok: true,
+        outcome: 'already_sent',
+        sentAt: new Date(Date.now() - 2 * 60 * 1000).toISOString(),
+      },
+      error: null,
+    });
+
+    renderDialog();
+    fillRequired();
+    submit();
+
+    await waitFor(() => expect(toast.info).toHaveBeenCalledWith('Already sent 2 minutes ago.'));
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
   });
 
   it('never reports "sent" when the function says nothing was sent', async () => {

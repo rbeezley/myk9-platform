@@ -38,6 +38,11 @@ export interface SendInvitationArgs {
    * keeps re-inviting by design.
    */
   onlyIfNeverSignedIn?: boolean | undefined;
+  /**
+   * The admin chose "Send again" after an already-sent notice: the server skips its
+   * double-click guard (and nothing else). Bulk never sets this.
+   */
+  force?: boolean | undefined;
 }
 
 export interface InviteResponse {
@@ -59,6 +64,7 @@ export async function invokeAdminInvite({
   firstName,
   roleNames,
   onlyIfNeverSignedIn,
+  force,
 }: SendInvitationArgs): Promise<{ data: InviteResponse | null }> {
   if (!email) {
     throw new Error('NO_EMAIL');
@@ -73,6 +79,7 @@ export async function invokeAdminInvite({
       // function resolves the identity from this instead. MYK9-134.
       personId,
       ...(onlyIfNeverSignedIn ? { onlyIfNeverSignedIn: true } : {}),
+      ...(force ? { force: true } : {}),
     },
   });
   if (error) throw (await isEdgeStepUpRefusal(error)) ? stepUpRefusalError() : error;
@@ -89,11 +96,17 @@ export function useSendUserInvitation() {
 
   const mutation = useMutation({
     mutationFn: invokeAdminInvite,
-    onSuccess: ({ data }) => {
-      // Sent moments ago: the earlier email still works, so this is a notice, not a failure.
+    onSuccess: ({ data }, variables) => {
+      // Sent moments ago: a notice, not a failure. The server cannot tell whether that link still
+      // works, so the admin decides: "Send again" repeats the call with force and replaces it.
       const alreadySent = inviteAlreadySentMessage(data);
       if (alreadySent) {
-        notifications.info(alreadySent);
+        notifications.info(`${alreadySent} Sending again replaces that link.`, {
+          action: {
+            label: 'Send again',
+            onClick: () => sendInvitation({ ...variables, force: true }),
+          },
+        });
         return;
       }
       // A 200 can still mean nothing was sent (person gone / already signed in).

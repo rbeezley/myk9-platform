@@ -121,7 +121,8 @@ export function SecretaryCockpitFocusedClass({
   const emptyReason = entriesEmptyReason(
     focused.entries,
     sourceClass.entryCount,
-    focused.entriesHeld
+    focused.entriesHeld,
+    focused.entriesFiltered
   );
   const unread = emptyReason === 'not-loaded';
   // The Run order menu hides itself below 2 entries, so its label does too.
@@ -176,6 +177,7 @@ export function SecretaryCockpitFocusedClass({
         {...(showName && { showName })}
         hidden={focused.entriesHidden}
         unread={unread}
+        filtered={emptyReason === 'filtered' ? focused.entriesFiltered : 0}
         held={
           emptyReason === 'all-held'
             ? {

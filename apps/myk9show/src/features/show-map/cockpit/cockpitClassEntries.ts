@@ -11,6 +11,7 @@ import { NEXT_UP_PREVIEW_LIMIT } from '@/features/at-show/atShowNextUpPreview';
 import { resultStatusLabel } from '@/components/common/resultStatusLabel';
 import {
   isAccountedFor,
+  isOnClassRunList,
   isAwaitingApproval,
   isExpectedEntry,
   isNonRunningEntry,
@@ -317,22 +318,42 @@ export function runStatusDisplay(entry: SecretaryCockpitClassEntry): {
 }
 
 /** Why a class's run list is empty (`populated` when it is not). */
-export type ClassEntriesEmptyReason = 'populated' | 'not-loaded' | 'all-held' | 'none';
+export type ClassEntriesEmptyReason = 'populated' | 'not-loaded' | 'all-held' | 'filtered' | 'none';
 
 /**
  * Why the entries table has no rows, worked out once so the table and the In ring tile agree
  * (MYK9-2592). Held entries (awaiting a registration number) are counted in `entryCount` but left
  * off the run list, so an empty list with held entries is `all-held`, never "not loaded".
- * `not-loaded` is only an empty list whose class says it has entries, none of them held.
+ * `filtered` is a class that counts none, whose rows the tree still holds but off the run list
+ * (moved out, not accepted). `not-loaded` is only an empty list whose class says it has entries,
+ * none of them held.
  */
 export function entriesEmptyReason(
   entries: readonly SecretaryCockpitClassEntry[],
   entryCount: number | null | undefined,
-  heldCount: number
+  heldCount: number,
+  filteredCount = 0
 ): ClassEntriesEmptyReason {
   if (entries.length > 0) return 'populated';
   if (heldCount > 0) return 'all-held';
-  return entryCount === 0 ? 'none' : 'not-loaded';
+  if (entryCount === 0) return filteredCount > 0 ? 'filtered' : 'none';
+  return 'not-loaded';
+}
+
+/**
+ * How many entry rows the tree holds for the class that are off its run list (moved out, not
+ * accepted): in the tree, but neither listed nor counted (MYK9-2592). Held entries are on the run
+ * list, so they are never counted here.
+ */
+export function filteredEntryCount(classId: string, tree: ShowMapTree): number {
+  const childIds = tree.childIdsByParentId[getShowMapNodeId('class', classId)] ?? [];
+  let filtered = 0;
+  for (const childId of childIds) {
+    const display = tree.nodesById[childId]?.entryDisplay;
+    if (!display || display.deletedAt != null) continue;
+    if (!isOnClassRunList(accountingFields(display))) filtered += 1;
+  }
+  return filtered;
 }
 
 /**

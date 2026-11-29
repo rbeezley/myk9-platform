@@ -139,6 +139,8 @@ export interface SecretaryCockpitClass {
   entriesHidden?: number | undefined;
   /** Entries held for a registration number: counted in the class's entries, off the run list. */
   entriesHeld?: number | undefined;
+  /** Entry rows off the run list (moved out, not accepted): in the tree, never counted. */
+  entriesFiltered?: number | undefined;
   trialId: string;
   name: string;
   /** Registry element/level/section (MYK9-825) — the label is composed from these, not `name` alone. */
@@ -272,6 +274,7 @@ export interface FocusedClassModel extends Omit<ScheduledClassModel, 'filterFact
   entries: readonly SecretaryCockpitClassEntry[];
   entriesHidden: number;
   entriesHeld: number;
+  entriesFiltered: number;
   actualStart: EvidenceValue<string>;
   actualFinish: EvidenceValue<string>;
   paperwork: readonly (SecretaryCockpitPaperwork & { evidence: EvidenceKind })[];

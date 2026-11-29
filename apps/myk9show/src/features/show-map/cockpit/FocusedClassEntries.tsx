@@ -150,6 +150,7 @@ export function ClassEntriesTable({
   hidden = 0,
   unread = false,
   held,
+  filtered = 0,
   rowMenu,
   reorder,
 }: {
@@ -191,6 +192,8 @@ export function ClassEntriesTable({
   unread?: boolean;
   /** Every entry is held for a registration number: said with its count and a link to them. */
   held?: { count: number; href: string } | undefined;
+  /** The class counts none, but this many rows were moved out or not accepted. */
+  filtered?: number;
 }) {
   const checkIn = useClassCheckIn(
     entries,
@@ -262,6 +265,8 @@ export function ClassEntriesTable({
                 Add the numbers
               </Link>
             </>
+          ) : filtered > 0 ? (
+            `No entries on the run list. ${filtered} ${filtered === 1 ? 'entry was' : 'entries were'} moved out or not accepted.`
           ) : unread ? (
             'The entries for this class have not loaded yet.'
           ) : (

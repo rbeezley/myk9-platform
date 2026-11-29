@@ -216,6 +216,20 @@ describe('the focused class entries table (MYK9-1782)', () => {
     expect(screen.getByTestId('in-ring-tile')).toBeInTheDocument();
   });
 
+  it('explains a class whose only entries were moved out or not accepted', () => {
+    render(
+      <SecretaryCockpit
+        snapshot={withClass({ entries: [], entryCount: 0, entriesFiltered: 2 })}
+        canManageShow
+        onCommand={vi.fn()}
+      />,
+      { initialRoute: '/shows/show-1' }
+    );
+    expect(screen.getByTestId('class-entries-empty')).toHaveTextContent(
+      'No entries on the run list. 2 entries were moved out or not accepted.'
+    );
+  });
+
   it('says one held entry in the singular', () => {
     render(
       <SecretaryCockpit

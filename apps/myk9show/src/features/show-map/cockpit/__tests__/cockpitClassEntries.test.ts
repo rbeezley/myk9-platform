@@ -6,6 +6,7 @@ import {
   countClassEntries,
   hiddenEntryCount,
   heldEntryCount,
+  filteredEntryCount,
   entriesEmptyReason,
   runQueuePreview,
   runStatusDisplay,
@@ -318,6 +319,8 @@ describe('classEntriesForClass', () => {
     expect(entriesEmptyReason([], 6, 6)).toBe('all-held');
     expect(entriesEmptyReason([], null, 2)).toBe('all-held');
     expect(entriesEmptyReason(rows, 4, 2)).toBe('populated');
+    expect(entriesEmptyReason([], 0, 0, 2)).toBe('filtered');
+    expect(entriesEmptyReason([], 3, 0, 2)).toBe('not-loaded');
   });
 
   it('says how many entries a capped tree left out instead of looking complete', () => {
@@ -337,6 +340,18 @@ describe('classEntriesForClass', () => {
     expect(rows.map(row => row.dogName)).toEqual(['Free']);
     expect(heldEntryCount('class-1', tree)).toBe(2);
     expect(heldEntryCount('nope', tree)).toBe(0);
+  });
+
+  it.each(['moved', 'not_accepted'])('counts a %s entry as filtered, not held', status => {
+    const { tree, rows } = rowsFor([entryRow('Gone', { entry_status: status })]);
+    expect(rows).toEqual([]);
+    expect(filteredEntryCount('class-1', tree)).toBe(1);
+    expect(heldEntryCount('class-1', tree)).toBe(0);
+  });
+
+  it('counts no filtered entries for a genuinely empty class', () => {
+    const { tree } = rowsFor([]);
+    expect(filteredEntryCount('class-1', tree)).toBe(0);
   });
 
   it('returns nothing for a class the tree does not hold', () => {

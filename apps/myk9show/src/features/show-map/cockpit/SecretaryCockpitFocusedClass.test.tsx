@@ -69,6 +69,7 @@ const focused: FocusedClassModel = {
   entries: [],
   entriesHidden: 0,
   entriesHeld: 0,
+  entriesFiltered: 0,
 };
 
 /** A report outside the seven steps: its rows (record, undo, history) live under Other paperwork. */

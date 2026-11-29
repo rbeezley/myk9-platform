@@ -3,6 +3,7 @@ import webpush from 'npm:web-push@3.6.7';
 
 import { assertAudienceQuerySucceeded } from '../_shared/fanoutErrors.ts';
 import { handle } from '../_shared/http/handler.ts';
+import { sendGuardedNotification } from '../_shared/pushSend.ts';
 import { HttpError } from '../_shared/http/responses.ts';
 import { requirePushWebhookSecret } from '../_shared/pushWebhookAuth.ts';
 
@@ -141,7 +142,8 @@ handle<WebhookPayload>(
       allSubscriptions.map(async sub => {
         try {
           if (!sub.p256dh || !sub.auth) return;
-          await webpush.sendNotification(
+          await sendGuardedNotification(
+            webpush,
             { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
             pushPayload
           );

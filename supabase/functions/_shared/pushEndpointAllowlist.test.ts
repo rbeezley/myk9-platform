@@ -23,6 +23,17 @@ describe('isAllowedPushEndpoint', () => {
     { label: 'a bare wildcard parent', endpoint: 'https://push.services.mozilla.com/abc' },
     { label: 'userinfo before an allowed host', endpoint: 'https://user@fcm.googleapis.com/abc' },
     { label: 'an allowed host as userinfo', endpoint: 'https://fcm.googleapis.com@evil.test/abc' },
+    { label: 'a port', endpoint: 'https://fcm.googleapis.com:8443/fcm/send/abc' },
+    {
+      label: 'a look-alike with the allowed host as a prefix',
+      endpoint: 'https://fcm.googleapis.com.evil.com/abc',
+    },
+    {
+      label: 'a look-alike with a homoglyph (IDN)',
+      endpoint: 'https://fcm.googleapis.com/abc'.replace('o', '\u043e'),
+    },
+    { label: 'plain http on an allowed host', endpoint: 'http://web.push.apple.com/abc' },
+    { label: 'an allowed host with a trailing dot', endpoint: 'https://fcm.googleapis.com./abc' },
     { label: 'not a URL', endpoint: 'fcm.googleapis.com/abc' },
     { label: 'empty', endpoint: '' },
   ])('refuses $label', ({ endpoint }) => {

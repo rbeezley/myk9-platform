@@ -4,6 +4,7 @@ import webpush from 'npm:web-push@3.6.7';
 import { assertAudienceQuerySucceeded } from '../_shared/fanoutErrors.ts';
 import type { EntryAudienceRow, RolePersonRow } from '../_shared/entryAudience.ts';
 import { handle } from '../_shared/http/handler.ts';
+import { endpointHostForLog, sendGuardedNotification } from '../_shared/pushSend.ts';
 import { HttpError } from '../_shared/http/responses.ts';
 import { PUSH_SUBSCRIPTION_CHUNK_SIZE as CHUNK_SIZE } from '../_shared/pushFanout.ts';
 import { requirePushWebhookSecret } from '../_shared/pushWebhookAuth.ts';
@@ -182,7 +183,8 @@ handle<WebhookPayload>(
     await Promise.allSettled(
       dedupedSubscriptions.map(async sub => {
         try {
-          await webpush.sendNotification(
+          await sendGuardedNotification(
+            webpush,
             { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
             pushPayload
           );
@@ -192,7 +194,10 @@ handle<WebhookPayload>(
           if (statusCode === 410 || statusCode === 404) {
             expiredEndpoints.push(sub.endpoint);
           }
-          console.error(`Push failed for ${sub.endpoint}:`, (err as Error).message);
+          console.error(
+            `Push failed for ${endpointHostForLog(sub.endpoint)}:`,
+            (err as Error).message
+          );
         }
       })
     );

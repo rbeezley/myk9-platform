@@ -16,6 +16,7 @@ import webpush from 'npm:web-push@3.6.7';
 
 import { MYK9SHOW_ORIGINS } from '../_shared/http/cors.ts';
 import { handle } from '../_shared/http/handler.ts';
+import { sendGuardedNotification } from '../_shared/pushSend.ts';
 import { handlePageOperator } from './pageOperator.ts';
 import { createDatabaseDeps, hashEndpoint } from './supabaseDeps.ts';
 
@@ -32,7 +33,8 @@ handle<unknown>({ auth: 'none', origins: MYK9SHOW_ORIGINS }, async ({ req, body,
       ...createDatabaseDeps(supabase),
       webhookSecret: Deno.env.get('PUSH_WEBHOOK_SECRET'),
       send: async (sub, payload, { ttlSeconds, timeoutMs }) => {
-        await webpush.sendNotification(
+        await sendGuardedNotification(
+          webpush,
           { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
           payload,
           { timeout: timeoutMs, TTL: ttlSeconds }

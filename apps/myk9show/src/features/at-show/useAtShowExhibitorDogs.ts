@@ -1,6 +1,7 @@
-import { useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useEffect, useMemo } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
+import { subscribeToShowChanges } from '@/features/show-live-sync/showChangeSignal';
 import { buildExhibitorDogs, type ShowDogLimitedRow } from './exhibitorDogIndex';
 import type { UseAtShowStaffDogsResult } from './useAtShowStaffDogs';
 
@@ -23,10 +24,33 @@ type LimitedViewRpc = (
 const PAGE_SIZE = 1000;
 /** A runaway guard: 50 pages is 50,000 class entries, far past any show. */
 const MAX_PAGES = 50;
-/** No realtime channel reaches an exhibitor's replica for other people's dogs, so poll. */
-const REFRESH_MS = 30_000;
+/**
+ * Backstop poll (MYK9-2594): every read pages the whole show's dogs, so the safety net is slow.
+ * Changes arrive sooner through the show's change broadcast below.
+ */
+const REFRESH_MS = 5 * 60_000;
+/** After a change broadcast, wait this long (one read per window) so a scoring burst is one read. */
+const SIGNAL_REFRESH_MS = 5_000;
 
 export function useAtShowExhibitorDogs(showId: string | undefined): UseAtShowStaffDogsResult {
+  const queryClient = useQueryClient();
+  // The secretary changing the show's entries or classes (add, move, check-in) broadcasts on the
+  // shared per-show channel; re-read this list once, throttled. Paperwork prints do not touch it.
+  useEffect(() => {
+    if (!showId) return undefined;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const unsubscribe = subscribeToShowChanges(showId, signal => {
+      if (signal.table === 'paperwork_prints' || timer) return;
+      timer = setTimeout(() => {
+        timer = null;
+        void queryClient.invalidateQueries({ queryKey: ['at-show', 'exhibitor-dogs', showId] });
+      }, SIGNAL_REFRESH_MS);
+    });
+    return () => {
+      if (timer) clearTimeout(timer);
+      unsubscribe();
+    };
+  }, [queryClient, showId]);
   const query = useQuery({
     queryKey: ['at-show', 'exhibitor-dogs', showId],
     queryFn: async () => {
@@ -51,6 +75,9 @@ export function useAtShowExhibitorDogs(showId: string | undefined): UseAtShowSta
     staleTime: REFRESH_MS,
     // Check-ins and run order change all day; keep an open page current.
     refetchInterval: REFRESH_MS,
+    // The app default is 'always', which ignores staleTime: a flapping connection would re-page
+    // the whole show every time. `true` refetches on reconnect only once the data is 5 minutes old.
+    refetchOnReconnect: true,
     retry: false,
   });
   const dogs = useMemo(() => (query.data ? buildExhibitorDogs(query.data) : []), [query.data]);

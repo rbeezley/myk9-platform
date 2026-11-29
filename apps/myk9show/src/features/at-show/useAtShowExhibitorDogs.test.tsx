@@ -1,20 +1,31 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 const rpc = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/supabase', () => ({ supabase: { rpc } }));
 
+const subscribeToShowChanges = vi.hoisted(() => vi.fn());
+vi.mock('@/features/show-live-sync/showChangeSignal', () => ({ subscribeToShowChanges }));
+
 import { useAtShowExhibitorDogs } from './useAtShowExhibitorDogs';
 
+let client: QueryClient;
+
 function wrapper({ children }: { children: ReactNode }) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
 
 beforeEach(() => {
   rpc.mockReset();
+  subscribeToShowChanges.mockReset();
+  subscribeToShowChanges.mockReturnValue(() => {});
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe('useAtShowExhibitorDogs', () => {
@@ -81,5 +92,60 @@ describe('useAtShowExhibitorDogs', () => {
   it('does not call the function without a show', () => {
     renderHook(() => useAtShowExhibitorDogs(undefined), { wrapper });
     expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('polls the whole-show read at most once every 5 minutes', async () => {
+    rpc.mockResolvedValue({ data: [], error: null });
+    const { result } = renderHook(() => useAtShowExhibitorDogs('s1'), { wrapper });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    const options = client.getQueryCache().find({ queryKey: ['at-show', 'exhibitor-dogs', 's1'] })
+      ?.observers[0]?.options;
+    expect(options?.refetchInterval).toBe(300_000);
+    expect(options?.staleTime).toBe(300_000);
+    expect(options?.refetchOnWindowFocus).not.toBe('always');
+    expect(options?.refetchOnReconnect).toBe(true);
+  });
+
+  it('re-reads the show once after the secretary changes the show, not per signal', async () => {
+    rpc.mockResolvedValue({ data: [], error: null });
+    const { result } = renderHook(() => useAtShowExhibitorDogs('s1'), { wrapper });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(subscribeToShowChanges).toHaveBeenCalledWith('s1', expect.any(Function));
+    expect(rpc).toHaveBeenCalledTimes(1);
+
+    vi.useFakeTimers();
+    const onSignal = subscribeToShowChanges.mock.calls[0][1] as (signal: { table: string }) => void;
+    act(() => {
+      onSignal({ table: 'entries' });
+      onSignal({ table: 'entries' });
+      onSignal({ table: 'classes' });
+    });
+    expect(rpc).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5_000);
+    });
+    expect(rpc).toHaveBeenCalledTimes(2);
+  });
+
+  it('ignores paperwork print signals and unsubscribes on unmount', async () => {
+    rpc.mockResolvedValue({ data: [], error: null });
+    const unsubscribe = vi.fn();
+    subscribeToShowChanges.mockReturnValue(unsubscribe);
+    const { result, unmount } = renderHook(() => useAtShowExhibitorDogs('s1'), { wrapper });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    vi.useFakeTimers();
+    const onSignal = subscribeToShowChanges.mock.calls[0][1] as (signal: { table: string }) => void;
+    act(() => onSignal({ table: 'paperwork_prints' }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_000);
+    });
+    expect(rpc).toHaveBeenCalledTimes(1);
+    unmount();
+    expect(unsubscribe).toHaveBeenCalled();
+  });
+
+  it('does not subscribe without a show', () => {
+    renderHook(() => useAtShowExhibitorDogs(undefined), { wrapper });
+    expect(subscribeToShowChanges).not.toHaveBeenCalled();
   });
 });

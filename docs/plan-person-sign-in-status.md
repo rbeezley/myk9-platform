@@ -1,0 +1,138 @@
+# Person page shows why she can't sign in (MYK9-2559)
+
+> **Status:** Active
+
+Linear: MYK9-2559. Owner decision 5, 2026-11-28, "Show why". This plan goes up as a docs PR before any code because the work touches sign-in and permissions (`docs/agents/issue-tracker.md`, the "Design first, or a fix to sign-in, permissions..." row). No code has been written.
+
+## Goal
+
+A site admin opens a person and answers "why can't she sign in" in three screens (dashboard, person page, Actions menu) with no trip to Supabase.
+
+The Account block shows, for a person with an account: email confirmed (with the date) or not confirmed; last sign-in; suspended or not. For a person with no account it says so. The Actions menu offers what fits the state:
+
+| State                    | Menu                                        |
+| ------------------------ | ------------------------------------------- |
+| No account               | Send Invitation                             |
+| Account, unconfirmed     | Resend confirmation                         |
+| Account, confirmed       | Send Sign-In Link, Send password reset      |
+| Suspended (any of above) | as above, plus Reinstate account (existing) |
+
+Non-goals: changing an email from the app (the existing "unavailable" explanation stays), a sign-in history or failed-attempt log, viewing the app as that user.
+
+## What exists today (verified)
+
+- **`get_admin_user_list(show_deleted boolean)`**. Latest body: `supabase/migrations/20261104174100_myk9_1561_admin_user_list_stable_order.sql:11-90` (SECURITY DEFINER, `SET search_path = public, auth`, site_admin check at lines 51-63, joins `auth.users` at line 88, returns `last_sign_in_at` at line 25/86 but no confirmation date). `20261128041700_myk9_2515_admin_user_list_stable.sql:36` only altered it to STABLE. Its return type is fixed, so adding a column means DROP and CREATE, which changes the ACL; the plan does not touch it (see Design 1).
+- **Person page**. `apps/myk9show/src/components/users/UserDetails/UserDetailsView.tsx`:
+  - 110-111: `hasSignInAccount = Boolean(person.user_id)`, `canInvite = hasPermission('admin:manage')`.
+  - 141-156: the one invitation item, labelled `Send Sign-In Link` or `Send Invitation`, calling `useSendUserInvitation`.
+  - 331-362: the Account block. "Sign-In Access" is a single string: `Suspended`, `Can sign in` or `No account`. It cannot say unconfirmed, and it has no last sign-in.
+- **`admin-invite-user`**, in the root tree `supabase/functions/admin-invite-user/` (not `apps/myk9show/supabase/functions/`, which holds the Stripe and cron functions).
+  - Auth: `handle({ auth: 'jwt', origins: MYK9SHOW_ORIGINS })` (`index.ts:21`); `assertSiteAdmin` (`inviteUserHandler.ts:107-137`); step-up re-auth, a sign-in within five minutes, at `inviteUserHandler.ts:257-259` (MYK9-1393, built on MYK9-1208).
+  - Delivery: `generateLink` then Resend, not GoTrue's mailer, because GoTrue caps sends (header comment, lines 25-32). The link is built from the token hash and emailed; the function returns only `{ ok, outcome, deliveredTo }` and deliberately never the link (`inviteUserHandler.ts:406-409`).
+  - It already re-invites an existing identity by magic link (`outcome === 'reinvited'`, lines 326-345, 370), which is "Send Sign-In Link". It resolves the address server-side from the auth identity, not from the request.
+  - Idempotency key `admin-invite-${outcome}-${email}` (line 385) dedupes Resend within its window only; it records nothing we can read.
+- **`admin-generate-reset-link`**, root tree `supabase/functions/admin-generate-reset-link/`.
+  - Auth: `auth: 'jwt'` (`index.ts:11`); site_admin check (`generateResetLinkHandler.ts:28-52`); step-up re-auth at lines 54-59 (MYK9-1208).
+  - **It does not send an email.** It calls `auth.admin.generateLink({ type: 'recovery' })` and **returns the link to the caller** (`generateResetLinkHandler.ts:81-84`: `link: linkData.properties?.action_link`). No client in `apps/` calls it today (grep of `apps/` finds only test config); docs list it in `docs/architecture/API.md:40`. As written it would show the site admin a live account-takeover link, which the decision forbids. It must change, not just be wired up.
+- **Where a send is recorded today.** `email_log` (`supabase/migrations/061_email_log_and_confirmation_message.sql:5-15`): `recipient_email`, `email_type`, `related_id uuid`, `resend_message_id`, `status`, `created_at`. RLS on, service-role insert policy (084), `resend-webhook` updates status by message id. `push-trigger-support-message/index.ts:181` already writes a non-show `email_type`. `admin-invite-user` writes nothing to it. The `select` policy is scoped to show registrations and platform admin, so a person-scoped read needs its own path (Design 4).
+- **Resending a confirmation.** Supabase offers `auth.admin.generateLink({ type: 'signup' })`, but that needs a password and creates a user, so it is the wrong tool for an existing unconfirmed user. The two that fit: (a) `generateLink({ type: 'magiclink', email })`, which for an unconfirmed user returns a link that confirms the email on use, delivered by our own Resend path exactly as `admin-invite-user` already does for re-invites; (b) `auth.resend({ type: 'signup' })`, which goes through GoTrue's mailer and its send cap (the reason `admin-invite-user` avoids it). Recommended: (a). To be confirmed on a throwaway fixture account before merge, because I have not run it.
+
+## Duplication question (CLAUDE.md)
+
+"Does this duplicate an existing page?" No. The person page already owns the Account block and the Actions menu (`UserDetailsView.tsx`), and `/admin/users` already lists status. This plan adds no page, sheet or dialog: it makes the existing Account block truthful and re-labels and extends the one existing menu item. Resend confirmation and Send Sign-In Link are the same existing `admin-invite-user` path with a different label. The one new server surface is a read, because the confirmed date is not reachable any other way. The dashboard row stays a link to the person page.
+
+## Do nothing, or delete
+
+- **Do nothing.** The block keeps saying "Can sign in" for an unconfirmed account, which is the lie that sends the site admin to Supabase. Rejected: it is the problem.
+- **Delete the reset-link function** instead of reworking it. It has no caller and returns a credential to the browser. If the owner declines "Send password reset", this is the right outcome: delete the function and its docs row (Decision 3).
+
+## Design
+
+### 1. The admin-only read: a new RPC, `get_person_sign_in_status(p_person_id uuid)`
+
+A new function, not a change to `get_admin_user_list`. Reasons: the list is paged in 1000-row ranges and its confirmed date would ride along for every row; its return type is fixed, so a new column forces DROP and CREATE, re-opening its ACL and the B2 search_path invariant that MYK9-2515 took care to keep. One person, one call, on the person page only.
+
+- `LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''`, fully qualified names.
+- Body: `auth.uid()` null raises; look the caller up in `public.people` (`auth_user_id = auth.uid()`, `deleted_at IS NULL`), then require an active `site_admin` in `public.user_roles` joined to `public.roles`, the same gate as `get_admin_user_list` (1561 lines 36-63). Anything else raises `Unauthorized: requires site_admin role`. Not `is_platform_admin()`, because the issue says site admin only and a different predicate would be a second rule.
+- Returns one row: `has_account boolean`, `email_confirmed_at timestamptz`, `last_sign_in_at timestamptz`, `account_status text` (from `people.status`). `has_account` is `people.auth_user_id IS NOT NULL`, and the `auth.users` row is joined by that id, never by email. Unknown or deleted person returns no row.
+- Never selects `auth.users.encrypted_password`, tokens, or `raw_*_meta_data`.
+- ACL in the same migration, explicit:
+  ```sql
+  REVOKE ALL ON FUNCTION public.get_person_sign_in_status(uuid) FROM PUBLIC, anon;
+  GRANT EXECUTE ON FUNCTION public.get_person_sign_in_status(uuid) TO authenticated;
+  ```
+  `authenticated` is granted and the body enforces site_admin, matching `get_admin_user_list`; `anon` is revoked by name because default privileges here grant anon everything.
+- Client: called through the RPC from the person page. This is an online-only admin utility (an RPC), so a direct call is allowed; it is not replicated and the block shows "Checking sign-in status" offline and then "Needs a connection" rather than a guess (offline-first rule: unresolved is its own state, not "no account").
+- The migration ends with a DO block that asserts `proacl` has no `anon` or PUBLIC entry and `prosecdef`, and it is added to the schema-security invariants list if that test enumerates SECURITY DEFINER functions.
+
+### 2. Recording sends and the "already sent" rule
+
+Reuse `email_log`, no new table. Each admin send inserts one row (service role, from the function): `email_type` in `admin_signin_link`, `admin_confirmation_resend`, `admin_password_reset`, `admin_invitation`; `related_id` = `people.id`; `recipient_email`; `resend_message_id`; `status`. Before sending, the function reads the newest row for the same person and type; if it is younger than the window, it returns `{ ok: true, outcome: 'already_sent', sentAt }` and sends nothing. The UI says "Already sent 2 minutes ago". The existing `admin-invite-user` Idempotency-Key stays as the second line of defense.
+
+- Window: 10 minutes, one constant in `_shared`. A resend after the window works; a site admin who truly needs another can wait.
+- The `email_log_select` policy does not expose these rows to anyone it should not (it is show-registration scoped and platform-admin). The function reads with the service role, so no policy change is needed. If a later screen wants to list sends, that is a separate read.
+- Does the `resend-webhook` handler tolerate these types? It matches on `myk9_email_type` tags and retries when a log row is missing (README line 28), so each send sets that tag and inserts the row before sending; checked in the function test.
+
+### 3. Function changes
+
+- **`admin-invite-user`**: add an `action` input (`invite` default, `signin_link`, `resend_confirmation`) or keep the label difference client-side. Recommended: keep one function and one code path, because the re-invite magic link already confirms an unconfirmed email on use; the only server addition is the `email_log` write and the "already sent" check. Subject and body copy for the confirmation case read "Confirm your email" (no em dashes).
+- **`admin-generate-reset-link`**: change so it **emails the link to the address on the auth identity** (via the same Resend helper) and **returns no link**, only `{ ok, outcome, deliveredTo }`. The address is resolved server-side from the person's auth identity, not accepted from the request, so `targetEmail` is replaced by `personId`. Site admin and step-up checks stay. This changes a response shape no client reads, so no client breaks. Rename is not needed (the function still generates a reset link; it just does not hand it back).
+- Both functions stay in the root `supabase/functions/` tree and are deployed with `supabase functions deploy <name> --no-verify-jwt --project-ref sojmvhhwsjxmfistvzbe`. The `_shared` import means both redeploy when `_shared` changes.
+
+### 4. Client
+
+- New hook `usePersonSignInStatus(personId)` (React Query over the RPC), used only for site admins (`hasPermission('admin:manage')`); other roles never call it, and the Account block keeps today's rows for them.
+- Account block (`UserDetailsView.tsx:331`): replace the single "Sign-In Access" row with "Account" (No account / Email confirmed on `<date>` / Email not confirmed), "Last sign-in" (date or "Never"), and the existing suspended wording. The `// INTENT:` comment at 336-339 (report whether this person can actually sign in) is kept and honored: the new rows are a stricter version of the same intent.
+- Actions menu (`UserDetailsView.tsx:141-156`): the one invitation item becomes a small helper keyed on the state table above, in a sibling file to keep `UserDetailsView.tsx` under the 500-line ratchet. "Send password reset" shows only when confirmed. An "already sent" result shows as a notice, not an error.
+- Changing a signed-in person's email: untouched.
+- File sizes: any new logic goes into `useSignInActions.ts` and a pure `signInActionState.ts`, so the view only gains the wiring.
+
+## PR split
+
+Money-free, but a migration and function changes each get their own PR (migrations never batch). In order:
+
+1. **PR A (this plan)**: docs only.
+2. **PR B, migration**: `get_person_sign_in_status` plus the SQL test. Own PR, `needs:operator` (`supabase db push` needs its own confirmation).
+3. **PR C, functions**: `admin-generate-reset-link` (email, no link returned, personId) and `admin-invite-user` (`email_log` write, already-sent rule, confirmation copy) with their handler tests. Own PR; deploy is a separate confirmed step. No migration inside.
+4. **PR D, app**: the hook, the Account block, the Actions menu, tests. Depends on B and C being deployed first.
+
+Whether B and C can share one PR is a Decision (it is allowed only if neither changes money; the rule is "a migration never joins a batch", so the recommendation is two PRs).
+
+## Deploy order
+
+1. `supabase db push` PR B (new function only; nothing reads it yet), then verify the ACL.
+2. `supabase functions deploy admin-generate-reset-link admin-invite-user` (PR C). Before D lands, nothing in the app calls the changed reset function, and the invite change is additive (`action` defaults to today's behavior).
+3. Deploy myK9Show (PR D), then the post-deploy check below.
+
+If D shipped before B the block would show "Needs a connection" forever, so D is not merged until B is applied.
+
+## Grants and ACL verification
+
+Verified against the applied database, never the migration text: `SELECT proacl, prosecdef, provolatile, proconfig FROM pg_proc WHERE oid = 'public.get_person_sign_in_status(uuid)'::regprocedure` must show `authenticated` and `postgres`/`service_role` only, no `anon`, no `=X` PUBLIC entry, `prosecdef = true`, `search_path=""`. Also prove behavior with `has_function_privilege('anon', ..., 'EXECUTE')` false. No table is created, so there are no table or column grants to add; `email_log` keeps its existing ACL and policies, and the function writes with the service role only.
+
+## Testing phase
+
+Assertion first throughout: write the expected value or call, run it red, then build.
+
+- **SQL, `supabase/tests/myk9_2559_person_sign_in_status_test.sql`** (behavioral SQL runs only in CI, so registering it is not the same as running it; the PR states that): a site admin gets `email_confirmed_at`, `last_sign_in_at` and `has_account`; a secretary, a club admin, an exhibitor, and anon each get the Unauthorized error (anon fails on EXECUTE); a person with no account returns `has_account = false` and null dates; a deleted person returns no row; the function never returns a password hash column (result column list asserted). A `proacl` assertion mirrors the ACL section.
+- **Function tests (vitest, next to each handler)**:
+  - reset link: a non-site-admin gets 403, a site admin without a recent sign-in gets the step-up refusal, a site admin gets `{ ok, deliveredTo }` and **the response contains no `link` key and no URL** (assert the response JSON has no `action_link` substring), the email is sent to the identity address and not a request-supplied one, and an `email_log` row is written with the right `email_type` and `related_id`;
+  - second call inside the window returns `already_sent` and the send mock is not called; after the window it sends again;
+  - invite/resend: unconfirmed identity gets the confirmation copy; confirmed gets the sign-in link; both log.
+- **Unit tests (custom render, `src/test/utils/testUtils.tsx`)**: the four Account block states (no account, unconfirmed, confirmed, suspended) with the date text asserted, and each state's menu (exact item labels; "Send password reset" absent when unconfirmed; "Resend confirmation" absent when confirmed; non-site-admin sees no confirmed date row and does not call the RPC). Update `UserDetailsViewInvitation.test.tsx`, which asserts the current labels. Pure `signInActionState` table test.
+- **Guards**: `pnpm vitest run src/test/ci`, `pnpm vitest related` on every changed source file, `typecheck:app`, `typecheck:tests`, `lint:changed`, `pnpm qa:em-dash-ratchet`, `pnpm qa:code-quality-ratchet`.
+- **Post-deploy check, on a throwaway fixture account** (never a real person, never shared demo accounts): create an unconfirmed user and a confirmed user; as a site admin confirm the block shows each state, send each action once, confirm the email arrives at the fixture inbox, click twice and confirm the second says already sent, and confirm the site admin's browser network panel for the reset call contains no link. Then delete the fixture.
+
+## Open decisions for the owner
+
+| #   | Question                                              | Recommendation                                                                                                              |
+| --- | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| 1   | New RPC vs a new column on `get_admin_user_list`      | New single-person RPC (Design 1): no page-wide exposure, no ACL re-open.                                                    |
+| 2   | How to resend a confirmation                          | Our own Resend email with a magic link from `generateLink` (not GoTrue's mailer), to be proven on the fixture before merge. |
+| 3   | Keep "Send password reset" at all                     | Yes, but only if the function emails and returns no link. If not wanted, delete the function (no caller today).             |
+| 4   | Reset function takes `personId`, not `targetEmail`    | Yes: the server picks the address, so a site admin cannot send a reset link to an address of their choosing.                |
+| 5   | Where sends are recorded                              | Existing `email_log`, new `email_type` values; no new table.                                                                |
+| 6   | "Already sent" window                                 | 10 minutes.                                                                                                                 |
+| 7   | Step-up re-auth on resend confirmation / sign-in link | Yes, same as invite today (MYK9-1393). Resend confirmation is the same function, so it inherits it.                         |
+| 8   | One PR or two for the migration and functions         | Two (B and C): a migration never batches.                                                                                   |
+| 9   | Non-site-admin viewers                                | See today's rows only; no confirmed date, no new menu items (the date is admin-only by decision).                           |

@@ -209,11 +209,13 @@ const REGRESSION_SPECS = [
   // guard is the second net. SEED DEPENDENCY: LIVE_REGISTRATION_SHOW_ID with an open entry window
   // (applyRegistrationClock pins the moment). Nightly rather than PR smoke on cost grounds.
   '**/registration/secretaryNewUsers.spec.ts',
-  // MYK9-2573: the class change request walk (exhibitor asks from My Entries, the secretary sees
-  // it in Class changes, Accepts, Undoes and Declines with a reason; with the show's "after
-  // entries close" switch off and entries closed, no Change class... for the exhibitor).
-  // Stateful and local-only: skips unless the target is isolated, service-role setup refuses any
-  // non-local host, and the disposable dog and entries and the show's switch are restored in afterAll.
+  // MYK9-2573: the class change request walk, as three tests that each own a disposable dog:
+  // (A) the exhibitor asks, the secretary sees from/to/trial/reason and Accepts, the card follows;
+  // (B) Accept then an immediate Undo returns the request to waiting; (C) a Decline keeps its
+  // reason, and with entries closed the show's "after entries close" switch alone removes
+  // "Change class...". Stateful and local-only: skips unless the target is isolated and the
+  // project is chromium, and the dogs, entries and the show's close date and switch are restored
+  // in afterAll.
   '**/exhibitor/classChangeRequestWalk.spec.ts',
 ];
 

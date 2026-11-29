@@ -117,6 +117,13 @@ describe('Show Desk context routes', () => {
     );
   });
 
+  it('MYK9-2075: keeps an open trial packet through a cockpit URL rewrite, and adds none', () => {
+    expect(writeCockpitUrlState(new URLSearchParams('packet=trial-1'), context).get('packet')).toBe(
+      'trial-1'
+    );
+    expect(writeCockpitUrlState(new URLSearchParams(), context).has('packet')).toBe(false);
+  });
+
   it('MYK9-825/826: preserves the People-at-show roster view through a cockpit URL rewrite', () => {
     // The roster's own `view=needs-check-in` (renamed from `rosterFilter` by
     // MYK9-812) rides in a param distinct from this cockpit's own `filter`.

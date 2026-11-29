@@ -10,6 +10,7 @@ import { judgeSignOffWording } from '@/features/show-map/judgeSignOff';
 import { getResultsStepHref, getFinishLineHref } from '@/features/results-tab/resultsTabRoutes';
 import { writeCockpitScope } from '@/components/entries/management/entryManagementCockpitParams';
 import { getCheckInDeskHref } from '@/components/entries/management/checkInDesk/checkInDeskRoutes';
+import { getShowPaymentDueHref } from '@/features/entry-operations/entryAttentionRoutes';
 import { refundFinishItem } from './refundFinishItem';
 import { SENT_FILE_TEXT } from './submissionTimes';
 import type { WhatIsLeft, WhatIsLeftLine } from './whatIsLeft';
@@ -76,6 +77,17 @@ function itemFor(
     case 'refund-review':
       // MYK9-2427: the refunds still to decide, before the club's payout.
       return refundFinishItem(showId, line);
+    case 'payment-due':
+      // MYK9-2552: listed while a form owes money, linked to the Entries list's Payment due queue,
+      // which counts the same forms. A read that did not succeed says so; none owed is not listed.
+      if (line.open === false) return null;
+      return {
+        key: line.key,
+        state: line.open === null ? 'unknown' : 'open',
+        opensClassList: false,
+        href: line.open === null ? null : getShowPaymentDueHref(showId),
+        label: line.label,
+      };
     case 'unreleased':
       if (line.open === null) return null;
       return {

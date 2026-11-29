@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ClubOnboarding } from './ClubOnboarding';
+import { DeferredClubOnboarding } from './DeferredClubOnboarding';
 import { ADD_YOUR_CLUB, CREATE_ACCOUNT, FIND_A_SHOW } from './landingCtas';
 import type { Audience } from './lifecycleStories';
 
@@ -40,7 +40,7 @@ export function LandingClose({ audience = 'club' }: { audience?: Audience }) {
           </div>
         </div>
       </section>
-      <ClubOnboarding />
+      <DeferredClubOnboarding />
     </>
   );
 }

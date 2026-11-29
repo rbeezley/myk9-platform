@@ -121,6 +121,31 @@ describe('check-bundle-budget — PDF renderer chunks stay off the static path',
     source: 'throw "no `fontkit` instance was found"',
   };
 
+  it('finds a jsPDF chunk by its marker and fails a page chunk that statically imports it (MYK9-2582)', () => {
+    const jspdf = {
+      file: 'assets/scripts/reportReadinessCopy-BETgnjdX.js',
+      source: 'throw new Error("jsPDF PubSub: bad topic")',
+    };
+    const edges = findPdfStaticImports([
+      jspdf,
+      {
+        file: 'assets/scripts/ReportsPage-B9-PL9mC.js',
+        source: `import{a}from"./reportReadinessCopy-BETgnjdX.js";`,
+      },
+      {
+        file: 'assets/scripts/renderPacketPdf-C7P0r3b5.js',
+        source: `import{a}from"./reportReadinessCopy-BETgnjdX.js";`,
+      },
+    ]);
+    expect(edges.map(edge => [edge.importer, edge.kind])).toEqual([
+      ['assets/scripts/ReportsPage-B9-PL9mC.js', 'jspdf'],
+      ['assets/scripts/renderPacketPdf-C7P0r3b5.js', 'jspdf'],
+    ]);
+    expect(evaluatePdfChunkImports(edges, PDF_CHUNK_POLICY).map(v => v.file)).toEqual([
+      'assets/scripts/ReportsPage-B9-PL9mC.js',
+    ]);
+  });
+
   it('derives the chunk name from the emitted file name, hash dashes included', () => {
     expect(chunkName('assets/scripts/ShowDetailsPage-hFmFCtUs.js')).toBe('ShowDetailsPage');
     expect(chunkName('assets/scripts/HeadlineEntryBlankDocument--WK-WbDU.js')).toBe(
@@ -373,7 +398,7 @@ describe('check-bundle-budget — initial-load ceilings', () => {
   // MYK9-2140 moved the signed-in app out of the startup file. A change that puts it back
   // has to raise these on purpose, here, where a reviewer sees it.
   it('pins the initial-load ceilings', () => {
-    expect(BUDGETS.initialJsKb).toBe(1275);
+    expect(BUDGETS.initialJsKb).toBe(1030);
     expect(BUDGETS.maxChunkKb).toBe(1360);
   });
 });

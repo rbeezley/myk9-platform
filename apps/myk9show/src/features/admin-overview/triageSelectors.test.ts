@@ -8,6 +8,8 @@ import {
 } from './triageSelectors';
 import type { HealthCheck } from '@/features/admin-system-health/systemHealthTypes';
 import type { OperatorAlert } from '@/features/admin-system-health/operatorAlertsTypes';
+import type { SupportTicket } from '@/features/support/supportTickets';
+import type { RoleRequest } from '@/services/database/role-requests';
 
 const NOW = Date.parse('2026-08-01T12:00:00.000Z');
 const hoursAgo = (h: number) => new Date(NOW - h * 3600_000).toISOString();
@@ -245,6 +247,124 @@ describe('summarizeAlertDetail', () => {
   it('leaves comparison prose alone; only tag-shaped text is stripped', () => {
     expect(summarizeAlertDetail({ message: 'cpu < 80 and mem > 90' })).toBe(
       'cpu < 80 and mem > 90'
+    );
+  });
+});
+
+const ticket = (over: Partial<SupportTicket> = {}): SupportTicket => ({
+  id: 't1',
+  ownerId: 'u1',
+  ownerName: 'Pat Exhibitor',
+  subject: 'Cannot see my entries',
+  status: 'open',
+  isShowDayPriority: false,
+  diagnostics: {} as SupportTicket['diagnostics'],
+  showId: null,
+  createdAt: hoursAgo(3),
+  updatedAt: hoursAgo(3),
+  ...over,
+});
+
+const roleRequest = (over: Partial<RoleRequest> = {}): RoleRequest => ({
+  id: 'r1',
+  authUserId: 'u2',
+  personId: 'p2',
+  requestedRole: 'secretary',
+  requestedScope: 'club',
+  clubId: null,
+  clubName: 'Lone Star Club',
+  showId: null,
+  status: 'pending',
+  requesterNote: null,
+  reviewerNote: null,
+  reviewedBy: null,
+  reviewerName: null,
+  reviewerEmail: null,
+  reviewedAt: null,
+  createdAt: hoursAgo(4),
+  updatedAt: hoursAgo(4),
+  requesterName: 'Sam Secretary',
+  requesterEmail: 'sam@example.com',
+  ...over,
+});
+
+// MYK9-2557, owner decision 3 (2026-11-28): "In Needs a look".
+describe('deriveTriage - tickets and role requests', () => {
+  it('an open ticket is one item that opens the support inbox on that ticket', () => {
+    const items = deriveTriage([], [], NOW, { tickets: [ticket({ id: 'abc 1' })] });
+    expect(items).toHaveLength(1);
+    expect(items[0].id).toBe('ticket:abc 1');
+    expect(items[0].action.target.href).toBe('/admin/support?ticketId=abc%201');
+  });
+
+  it('a waiting or resolved ticket leaves the list', () => {
+    const items = deriveTriage([], [], NOW, {
+      tickets: [
+        ticket({ id: 'open' }),
+        ticket({ id: 'waiting', status: 'waiting' }),
+        ticket({ id: 'done', status: 'resolved' }),
+      ],
+    });
+    expect(items.map(i => i.id)).toEqual(['ticket:open']);
+  });
+
+  it('a show-day ticket is labelled and sorts above every other ticket', () => {
+    const items = deriveTriage([], [], NOW, {
+      tickets: [
+        ticket({ id: 'old', createdAt: hoursAgo(48) }),
+        ticket({ id: 'showday', isShowDayPriority: true, createdAt: hoursAgo(1) }),
+      ],
+    });
+    expect(items.map(i => i.id)).toEqual(['ticket:showday', 'ticket:old']);
+    expect(items[0].title).toMatch(/^Show day: /);
+    expect(items[1].title).not.toMatch(/show day/i);
+  });
+
+  it('a pending role request is one item that opens role requests on that request', () => {
+    const items = deriveTriage([], [], NOW, { roleRequests: [roleRequest()] });
+    expect(items).toHaveLength(1);
+    expect(items[0].id).toBe('role-request:r1');
+    expect(items[0].action.target.href).toBe('/admin/role-requests?request=r1');
+  });
+
+  it('an answered role request leaves the list', () => {
+    const items = deriveTriage([], [], NOW, {
+      roleRequests: [
+        roleRequest({ id: 'a', status: 'approved' }),
+        roleRequest({ id: 'd', status: 'denied' }),
+      ],
+    });
+    expect(items).toEqual([]);
+  });
+
+  it('owns no owner and no stored severity', () => {
+    const [item] = deriveTriage([], [], NOW, { tickets: [ticket()] });
+    expect(item).not.toHaveProperty('owner');
+    expect(['High', 'Medium']).toContain(item.severity);
+  });
+
+  it('an unreadable tickets or role requests query is a row, not silence', () => {
+    const items = deriveTriage([], [], NOW, {
+      ticketsUnavailable: true,
+      roleRequestsUnavailable: true,
+    });
+    expect(items.map(i => i.id).sort()).toEqual([
+      'source:role-requests-unavailable',
+      'source:tickets-unavailable',
+    ]);
+  });
+
+  it('counts agree: the requests view, filter and total include these items', () => {
+    const items = deriveTriage([check()], [alert()], NOW, {
+      tickets: [ticket(), ticket({ id: 't2', status: 'waiting' })],
+      roleRequests: [roleRequest()],
+    });
+    const summary = summarizeTriage(items);
+    expect(summary.requests).toBe(2);
+    expect(summary.total).toBe(4);
+    expect(filterTriage(items, 'requests')).toHaveLength(summary.requests);
+    expect(summary.money + summary.service + summary.deadline + summary.requests).toBe(
+      summary.total
     );
   });
 });

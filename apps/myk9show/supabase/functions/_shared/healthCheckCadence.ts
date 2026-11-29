@@ -34,6 +34,9 @@ export const HEALTH_CHECK_INTERVAL_MS = {
   // MYK9-781. One primary-key count; checkout and the entry wizard fail
   // closed the moment the row is gone, so every run reads it.
   platform_settings_singleton: 5 * 60 * 1000,
+  // MYK9-1957. One single-row RPC read of the nightly Stripe check's stored
+  // result; every run, so each snapshot carries it.
+  stripe_reconciliation: 5 * 60 * 1000,
 } as const;
 
 /** Expected source-job windows used to judge whether a scheduled job is late.
@@ -59,6 +62,7 @@ export const CONTINUOUS_HEALTH_CHECK_KEYS: readonly HealthCheckKey[] = [
   'sign_in_email_drift',
   'class_results_push',
   'platform_settings_singleton',
+  'stripe_reconciliation',
 ];
 
 export function isHealthCheckKey(value: string): value is HealthCheckKey {

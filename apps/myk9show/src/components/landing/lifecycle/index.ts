@@ -7,4 +7,3 @@ export { PricingSection } from './PricingSection';
 export { FaqSection } from './FaqSection';
 export { LandingClose } from './LandingClose';
 export { LandingFooter } from './LandingFooter';
-export { ClubOnboarding } from './ClubOnboarding';

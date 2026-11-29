@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen, waitFor, fireEvent } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
@@ -7,19 +8,50 @@ import { DeletedEntitiesTab } from '../DeletedEntitiesTab';
 /*  Mocks                                                              */
 /* ------------------------------------------------------------------ */
 
-const { mockNot, mockFrom, mockRpc, mockHardDeleteShow, mockHardDeleteUser, mockNotifyError } =
-  vi.hoisted(() => {
-    const mockNot = vi.fn();
-    const mockFrom = vi.fn().mockReturnValue({ select: () => ({ not: mockNot }) });
-    const mockRpc = vi.fn();
-    const mockHardDeleteShow = vi.fn().mockResolvedValue({ error: null });
-    const mockHardDeleteUser = vi.fn().mockResolvedValue({ error: null });
-    const mockNotifyError = vi.fn();
-    return { mockNot, mockFrom, mockRpc, mockHardDeleteShow, mockHardDeleteUser, mockNotifyError };
-  });
+const {
+  mockNot,
+  mockFrom,
+  mockRpc,
+  mockHardDeleteShow,
+  mockHardDeleteUser,
+  mockNotifyError,
+  mockNotifySuccess,
+  mockRestoreShow,
+} = vi.hoisted(() => {
+  const mockNot = vi.fn();
+  const mockFrom = vi.fn().mockReturnValue({ select: () => ({ not: mockNot }) });
+  const mockRpc = vi.fn();
+  const mockHardDeleteShow = vi.fn().mockResolvedValue({ error: null });
+  const mockHardDeleteUser = vi.fn().mockResolvedValue({ error: null });
+  const mockNotifyError = vi.fn();
+  const mockNotifySuccess = vi.fn();
+  const mockRestoreShow = vi.fn().mockResolvedValue({ error: null });
+  return {
+    mockNot,
+    mockFrom,
+    mockRpc,
+    mockHardDeleteShow,
+    mockHardDeleteUser,
+    mockNotifyError,
+    mockNotifySuccess,
+    mockRestoreShow,
+  };
+});
+
+const flags = vi.hoisted(() => ({ allowDelete: false }));
+vi.mock('../deletedItemsFlags', () => ({
+  get ALLOW_PERMANENT_DELETE() {
+    return flags.allowDelete;
+  },
+}));
 
 vi.mock('@/lib/notifications', () => ({
-  notifications: { error: mockNotifyError, success: vi.fn(), info: vi.fn(), warning: vi.fn() },
+  notifications: {
+    error: mockNotifyError,
+    success: mockNotifySuccess,
+    info: vi.fn(),
+    warning: vi.fn(),
+  },
 }));
 
 vi.mock('@/services/database/supabaseClient', () => ({
@@ -44,7 +76,7 @@ vi.mock('@/services/LoggingService', () => ({
 
 vi.mock('@/services/database/shows', () => ({
   getDeletedShows: vi.fn().mockResolvedValue({ data: [], error: null }),
-  restoreShow: vi.fn().mockResolvedValue({ error: null }),
+  restoreShow: mockRestoreShow,
   hardDeleteShow: mockHardDeleteShow,
 }));
 
@@ -86,24 +118,35 @@ vi.mock('../DeletedEntitySection', () => ({
   DeletedEntitySection: ({
     config,
     count,
+    query,
+    onVisibleCount,
     onRestore,
     onDelete,
   }: {
     config: { type: string; label: string };
     count: number;
+    query?: string;
+    onVisibleCount?: (type: string, count: number | null) => void;
     onRestore: (id: string, name: string, type: string) => void;
     onDelete: (id: string, name: string, type: string) => void;
-  }) => (
-    <div data-testid={`section-${config.type}`} data-count={count}>
-      <span>{config.label}</span>
-      <button onClick={() => onRestore('test-id', 'Test Name', config.type)}>
-        Restore {config.label}
-      </button>
-      <button onClick={() => onDelete('test-id', 'Test Name', config.type)}>
-        Delete {config.label}
-      </button>
-    </div>
-  ),
+  }) => {
+    // Stand-in for the real section: while searching, it reports that nothing matches.
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    useEffect(() => {
+      onVisibleCount?.(config.type, query ? 0 : null);
+    }, [onVisibleCount, config.type, query]);
+    return (
+      <div data-testid={`section-${config.type}`} data-count={count}>
+        <span>{config.label}</span>
+        <button onClick={() => onRestore('test-id', 'Test Name', config.type)}>
+          Restore {config.label}
+        </button>
+        <button onClick={() => onDelete('test-id', 'Test Name', config.type)}>
+          Delete {config.label}
+        </button>
+      </div>
+    );
+  },
 }));
 
 /* ------------------------------------------------------------------ */
@@ -140,10 +183,12 @@ function setAllCountsZero() {
 describe('DeletedEntitiesTab', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    flags.allowDelete = false;
     // Default: all counts resolve to 0
     mockNot.mockResolvedValue({ count: 0, error: null });
     mockRpc.mockResolvedValue({ data: [], error: null });
     mockHardDeleteShow.mockResolvedValue({ error: null });
+    mockRestoreShow.mockResolvedValue({ error: null });
   });
 
   it('shows loading state initially', () => {
@@ -240,7 +285,8 @@ describe('DeletedEntitiesTab', () => {
     expect(screen.getByText(/restore "Test Name"/i)).toBeInTheDocument();
   });
 
-  it('shows delete dialog when Delete clicked', async () => {
+  it('shows delete dialog when Delete clicked (switch on)', async () => {
+    flags.allowDelete = true;
     setCountsPerTable({ shows: 1 });
 
     render(<DeletedEntitiesTab />);
@@ -289,6 +335,7 @@ describe('DeletedEntitiesTab', () => {
   ])(
     'renders the show refusal for %s instead of the generic retry advice',
     async (_label, error, expected) => {
+      flags.allowDelete = true;
       mockHardDeleteShow.mockResolvedValue({ error });
       setCountsPerTable({ shows: 1 });
 
@@ -315,6 +362,7 @@ describe('DeletedEntitiesTab', () => {
   );
 
   it('still shows the generic retry advice for an unrelated delete failure', async () => {
+    flags.allowDelete = true;
     mockHardDeleteShow.mockResolvedValue({
       error: { code: 'PGRST000', message: 'Could not connect to the database' },
     });
@@ -357,6 +405,7 @@ describe('DeletedEntitiesTab', () => {
       'This record has Stripe orders that refunds and reconciliation still reference, so it cannot be permanently deleted. Resolve or reassign those orders first.',
     ],
   ])('renders the person-delete refusal from %s', async (_label, error, expected) => {
+    flags.allowDelete = true;
     mockHardDeleteUser.mockResolvedValue({ error });
     setCountsPerTable({ people: 1 });
 
@@ -374,5 +423,94 @@ describe('DeletedEntitiesTab', () => {
       expect(mockNotifyError).toHaveBeenCalledWith(expected);
     });
     expect(mockNotifyError).not.toHaveBeenCalledWith(expect.stringContaining('Please try again'));
+  });
+
+  it('restores only with the switch off: no Delete control, dialog or explainer', async () => {
+    setCountsPerTable({ shows: 1 });
+    render(<DeletedEntitiesTab />);
+    await screen.findByTestId('section-show');
+
+    expect(screen.queryByText(/Delete Forever/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Restores a soft-deleted entity/)).toBeInTheDocument();
+  });
+
+  it('names a group whose count failed, with Try again, and shows no total', async () => {
+    mockFrom.mockImplementation(() => ({
+      select: () => ({ not: () => Promise.resolve({ count: 2, error: null }) }),
+    }));
+    mockRpc.mockImplementation((fn: string) =>
+      fn === 'get_deleted_shows'
+        ? Promise.resolve({ data: null, error: { message: 'refused' } })
+        : Promise.resolve({ data: [{ id: 'x' }], error: null })
+    );
+
+    const { user } = render(<DeletedEntitiesTab />);
+
+    expect(await screen.findByText(/Could not read deleted shows/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Deleted Items' })).toBeInTheDocument();
+    expect(screen.queryByText(/Showing all/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Trash is empty')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('section-show')).not.toBeInTheDocument();
+
+    // Try again re-reads, and a good read brings the total back.
+    setCountsPerTable({ shows: 1 });
+    await user.click(screen.getByRole('button', { name: /try again/i }));
+    await screen.findByTestId('section-show');
+    expect(screen.queryByText(/Could not read deleted/)).not.toBeInTheDocument();
+  });
+
+  it('never says Trash is empty when every count failed', async () => {
+    mockFrom.mockImplementation(() => ({
+      select: () => ({ not: () => Promise.resolve({ count: null, error: { message: 'x' } }) }),
+    }));
+    mockRpc.mockResolvedValue({ data: null, error: { message: 'x' } });
+
+    render(<DeletedEntitiesTab />);
+
+    expect(await screen.findByText(/Could not read deleted shows, trials/)).toBeInTheDocument();
+    expect(screen.queryByText('Trash is empty')).not.toBeInTheDocument();
+  });
+
+  it('says nothing matches when a search hides every section', async () => {
+    setCountsPerTable({ shows: 3, dogs: 2 });
+    const { user } = render(<DeletedEntitiesTab />);
+    await screen.findByTestId('section-show');
+
+    await user.type(screen.getByPlaceholderText('Search by name, club or show'), 'zzz');
+
+    expect(await screen.findByText(/No deleted items match/)).toBeInTheDocument();
+    expect(screen.getByText('Showing 0 of 5 deleted items.')).toBeInTheDocument();
+    expect(screen.queryByText('Showing all 5 deleted items.')).not.toBeInTheDocument();
+  });
+
+  it('shows a failed restore as an error, never as a success', async () => {
+    mockRestoreShow.mockResolvedValue({ error: { code: 'XX000', message: 'boom' } });
+    setCountsPerTable({ shows: 1 });
+    render(<DeletedEntitiesTab />);
+    await screen.findByTestId('section-show');
+
+    fireEvent.click(screen.getByText('Restore Shows'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Restore' }));
+
+    await waitFor(() => {
+      expect(mockNotifyError).toHaveBeenCalledWith("Couldn't restore Show. Please try again.");
+    });
+    expect(mockNotifySuccess).not.toHaveBeenCalled();
+  });
+
+  it('gives the refusal reason, not "try again", when a parent is still deleted (MK013)', async () => {
+    const reason =
+      'This trial cannot be restored while its show is deleted. Restore the show first.';
+    mockRestoreShow.mockResolvedValue({ error: { code: 'MK013', message: reason } });
+    setCountsPerTable({ shows: 1 });
+    render(<DeletedEntitiesTab />);
+    await screen.findByTestId('section-show');
+
+    fireEvent.click(screen.getByText('Restore Shows'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Restore' }));
+
+    await waitFor(() => expect(mockNotifyError).toHaveBeenCalledWith(reason));
+    expect(mockNotifyError).not.toHaveBeenCalledWith(expect.stringContaining('try again'));
+    expect(mockNotifySuccess).not.toHaveBeenCalled();
   });
 });

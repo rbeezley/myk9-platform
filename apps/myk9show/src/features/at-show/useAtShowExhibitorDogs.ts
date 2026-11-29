@@ -1,6 +1,7 @@
-import { useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useEffect, useMemo } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
+import { subscribeToShowChanges } from '@/features/show-live-sync/showChangeSignal';
 import { buildExhibitorDogs, type ShowDogLimitedRow } from './exhibitorDogIndex';
 import type { UseAtShowStaffDogsResult } from './useAtShowStaffDogs';
 
@@ -23,10 +24,54 @@ type LimitedViewRpc = (
 const PAGE_SIZE = 1000;
 /** A runaway guard: 50 pages is 50,000 class entries, far past any show. */
 const MAX_PAGES = 50;
-/** No realtime channel reaches an exhibitor's replica for other people's dogs, so poll. */
-const REFRESH_MS = 30_000;
+/**
+ * Backstop poll (MYK9-2594): every read pages the whole show's dogs, so the safety net is slow.
+ * Changes arrive sooner through the show's change broadcast below.
+ */
+const REFRESH_MS = 5 * 60_000;
+/**
+ * After a change broadcast, re-read at most once per window. The broadcast carries only the table,
+ * so every check-in on show day signals too: a short window would page the whole show more often
+ * than the old 30-second poll. One minute keeps check-ins and run order fresh at half that rate.
+ */
+const SIGNAL_REFRESH_MS = 60_000;
+/** Up to this much more per device, drawn once per mount, so phones do not read in lockstep. */
+const SIGNAL_JITTER_MS = 20_000;
 
 export function useAtShowExhibitorDogs(showId: string | undefined): UseAtShowStaffDogsResult {
+  const queryClient = useQueryClient();
+  // A change to the show's entries or classes (a dog added, moved, checked in) broadcasts on the
+  // shared per-show channel; re-read this list once per window. Paperwork prints do not touch it.
+  useEffect(() => {
+    if (!showId) return undefined;
+    const queryKey = ['at-show', 'exhibitor-dogs', showId];
+    // Every phone hears the same broadcast at once; a per-device offset keeps their whole-show
+    // reads from landing together (the showNudgeGate convention, wider because each read is big).
+    const delay = SIGNAL_REFRESH_MS + Math.floor(Math.random() * SIGNAL_JITTER_MS);
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let staleWhileHidden = false;
+    const unsubscribe = subscribeToShowChanges(showId, signal => {
+      if (signal.table === 'paperwork_prints' || timer) return;
+      timer = setTimeout(() => {
+        timer = null;
+        // A hidden tab only marks the list stale; it re-reads once when the exhibitor comes back.
+        const hidden = document.visibilityState === 'hidden';
+        staleWhileHidden ||= hidden;
+        void queryClient.invalidateQueries({ queryKey, refetchType: hidden ? 'none' : 'active' });
+      }, delay);
+    });
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible' || !staleWhileHidden) return;
+      staleWhileHidden = false;
+      void queryClient.invalidateQueries({ queryKey });
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      if (timer) clearTimeout(timer);
+      unsubscribe();
+    };
+  }, [queryClient, showId]);
   const query = useQuery({
     queryKey: ['at-show', 'exhibitor-dogs', showId],
     queryFn: async () => {
@@ -51,6 +96,9 @@ export function useAtShowExhibitorDogs(showId: string | undefined): UseAtShowSta
     staleTime: REFRESH_MS,
     // Check-ins and run order change all day; keep an open page current.
     refetchInterval: REFRESH_MS,
+    // The app default is 'always', which ignores staleTime: a flapping connection would re-page
+    // the whole show every time. `true` refetches on reconnect only once the data is 5 minutes old.
+    refetchOnReconnect: true,
     retry: false,
   });
   const dogs = useMemo(() => (query.data ? buildExhibitorDogs(query.data) : []), [query.data]);

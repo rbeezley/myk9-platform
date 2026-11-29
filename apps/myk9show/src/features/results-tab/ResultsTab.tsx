@@ -87,6 +87,7 @@ export default function ResultsTab({ showStatsLink }: { showStatsLink?: ReactNod
     retry,
     refreshFailed,
     flaggedPulls,
+    paymentDue,
     entriesReadable,
   } = useResultsTabData(showId);
   // The default status is derived live from the rows the view would list and never written to the
@@ -398,6 +399,7 @@ export default function ResultsTab({ showStatsLink }: { showStatsLink?: ReactNod
         entries={entries}
         entriesTrusted={!refreshFailed}
         flaggedPulls={flaggedPulls}
+        paymentDue={paymentDue}
         entriesReadable={entriesReadable}
         timeZone={timeZone}
       />

@@ -98,6 +98,10 @@ describe('mapConnectOnboardingError', () => {
     expect(mapConnectOnboardingError('Not authorized for this club')).toMatch(
       /ask myK9Show support to give you access/i
     );
+    // MYK9-2542: the function's refusal of anyone who is not this club's admin.
+    expect(
+      mapConnectOnboardingError('Only this club’s admins can set up its bank account.')
+    ).toMatch(/ask myK9Show support to give you access/i);
   });
 
   it('maps an RBAC RPC failure (500) to a retry/support message, NOT ask-an-admin', () => {

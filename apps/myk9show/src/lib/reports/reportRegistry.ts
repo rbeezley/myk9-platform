@@ -1,6 +1,5 @@
 import type { RegistryId } from '@/features/registries';
-import type { ReportDefinition, ReportProps } from '@/lib/reports/types';
-import { renderEmergencyTrialPacketPdf } from '@/features/emergency-trial-packet/renderPacketPdf';
+import type { ReportDataSet, ReportDefinition, ReportProps } from '@/lib/reports/types';
 import { toScoresheetModel, selectPacketPages } from '@/lib/reports/toScoresheetModel';
 import { ResultsSheet } from '@/components/reports/ResultsSheet';
 import { ShowFlyerReport } from '@/components/reports/ShowFlyerReport';
@@ -28,6 +27,22 @@ import { AscaHighInTrialReport } from '@/components/reports/AscaHighInTrialRepor
 import { UKCSetupCheatSheetReport } from '@/components/reports/UKCSetupCheatSheetReport';
 import { AKCSetupCheatSheetReport } from '@/components/reports/AKCSetupCheatSheetReport';
 import type React from 'react';
+
+/**
+ * Dynamic on purpose (MYK9-2582): the renderer pulls in jsPDF, about 400 KB, which every page that
+ * imports this registry would otherwise download and parse before anyone presses Print.
+ */
+async function renderPacketPages(
+  dataset: ReportDataSet,
+  sortOrder: string,
+  kind: 'check-in' | 'score-recording'
+): Promise<Uint8Array> {
+  const { renderEmergencyTrialPacketPdf } =
+    await import('@/features/emergency-trial-packet/renderPacketPdf');
+  return renderEmergencyTrialPacketPdf(
+    selectPacketPages(toScoresheetModel(dataset, sortOrder), kind)
+  );
+}
 
 const PlaceholderReport: React.FC<ReportProps> = () => null;
 
@@ -58,10 +73,7 @@ export const reportRegistry: ReportDefinition[] = [
     // deleted in Task 7 (was dead code — unreferenced outside its own test).
     component: PlaceholderReport,
     enabled: true,
-    buildPdf: (dataset, sortOrder) =>
-      renderEmergencyTrialPacketPdf(
-        selectPacketPages(toScoresheetModel(dataset, sortOrder), 'check-in')
-      ),
+    buildPdf: (dataset, sortOrder) => renderPacketPages(dataset, sortOrder, 'check-in'),
   },
   {
     id: 'scoresheet',
@@ -76,10 +88,7 @@ export const reportRegistry: ReportDefinition[] = [
     // deleted in Task 7.
     component: PlaceholderReport,
     enabled: true,
-    buildPdf: (dataset, sortOrder) =>
-      renderEmergencyTrialPacketPdf(
-        selectPacketPages(toScoresheetModel(dataset, sortOrder), 'score-recording')
-      ),
+    buildPdf: (dataset, sortOrder) => renderPacketPages(dataset, sortOrder, 'score-recording'),
   },
   {
     id: 'results-sheet',

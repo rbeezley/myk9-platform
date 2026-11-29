@@ -61,7 +61,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // brought initialJs and maxChunk down to the figures below. The total is unchanged, so the
 // precache ceiling stays. Ratchet down only.
 export const BUDGETS = {
-  initialJsKb: 1275, // entry + eager (modulepreload) vendor chunks
+  initialJsKb: 1030, // entry + eager (modulepreload) vendor chunks; MYK9-2584 measured 938.5 (was 1180.7) with the database client out of the landing page
   initialCssKb: 325, // stylesheets linked from index.html
   maxChunkKb: 1360, // ceiling for any single JS chunk (today the router file)
   precacheTotalKb: 13312, // 13 MB: everything the service worker fetches on first visit
@@ -81,13 +81,16 @@ export const ENV_MISSING_MARKER = 'Missing environment variable: VITE_';
  * A "PDF chunk" is a built JS chunk containing one of these case-sensitive
  * markers. Both survive minification: `yoga` is react-pdf's layout engine
  * (identifiers such as yogaNode), `fontkit` is the instance check in pdf-lib's
- * "no `fontkit` instance was found" error. Verified on the built chunks in
+ * "no `fontkit` instance was found" error, and `jsPDF PubSub` is a string inside jsPDF
+ * itself (MYK9-2582: a ~400 KB chunk of it rode along on Reports, Show Desk and Results
+ * for weeks because nothing here looked for it; it is in exactly one built chunk). Verified on the built chunks in
  * dist/assets/scripts; a marker that stops matching shows as a guard that
  * finds no PDF chunks, which the CLI prints.
  */
 export const PDF_CHUNK_MARKERS = [
   { kind: 'react-pdf', marker: 'yoga' },
   { kind: 'pdf-lib', marker: 'fontkit' },
+  { kind: 'jspdf', marker: 'jsPDF PubSub' },
 ];
 
 /**
@@ -110,7 +113,8 @@ export const PDF_CHUNK_POLICY = {
     /^buildJudgeRecordPdf$/, // judge's record (MYK9-1924 phase 2b), dynamic from JudgeRecordPanelBody
     /^buildAfterShowPackets$/, // after-show packet (MYK9-1924 phase 2a), dynamic from AfterShowPanelBody
     /^packetFooter$/, // footer stamped on every packet page; shared by the three packet builders above
-    /^renderJudgeReviewPdf$/, // judge review page drawing, shared by buildJudgeReviewPdf and buildJudgeRecordPdf (both dynamic); jsPDF sits with pdf-lib since MYK9-2085
+    /^renderJudgeReviewPdf$/, // judge review page drawing, shared by buildJudgeReviewPdf and buildJudgeRecordPdf (both dynamic)
+    /^renderPacketPdf$/, // the app's jsPDF binding of the emergency packet renderer (MYK9-2582), dynamic
     /^pdfForm$/, // AcroForm filler: shared by officialPdfDownload and the Reports route
     /^akcScentWorkCertificationPage$/, // certification page builder, shared by Reports and the after-show packet
     /^officialPdfDownload$/, // Reports page official PDFs, dynamic

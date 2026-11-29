@@ -101,7 +101,7 @@ Whether B and C can share one PR is a Decision (it is allowed only if neither ch
 ## Deploy order
 
 1. `supabase db push` PR B (new function only; nothing reads it yet), then verify the ACL.
-2. `supabase functions deploy admin-generate-reset-link admin-invite-user` (PR C). Before D lands, nothing in the app calls the changed reset function, and the invite change is additive (`action` defaults to today's behavior).
+2. `supabase functions deploy admin-generate-reset-link admin-invite-user --no-verify-jwt --project-ref sojmvhhwsjxmfistvzbe` (PR C). Before D lands, nothing in the app calls the changed reset function, and the invite change is additive (`action` defaults to today's behavior).
 3. Deploy myK9Show (PR D), then the post-deploy check below.
 
 If D shipped before B the block would show "Needs a connection" forever, so D is not merged until B is applied.

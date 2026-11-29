@@ -61,11 +61,7 @@ export function ParticularsSection({
           sub: 'Running orders & armbands emailed',
         }
       : null,
-    {
-      label: 'Entry limit',
-      primary: formatEntryLimit(entryLimit),
-      ...(entryLimit != null ? { sub: 'Over-entries refunded' } : {}),
-    },
+    { label: 'Entry limit', primary: formatEntryLimit(entryLimit) },
     ...fees.map<Row>(f => ({ label: f.label, primary: f.amount })),
   ].filter((r): r is Row => r !== null);
 

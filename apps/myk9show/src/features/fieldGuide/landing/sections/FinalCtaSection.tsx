@@ -1,3 +1,4 @@
+import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { usePendingEntryCopy } from '@/features/_shared/landing/PendingEntryCopyContext';
 import { SeeClassesLink } from '@/features/_shared/SeeClassesLink';
 import { FieldGuideDarkBand } from '../../components/FieldGuideDarkBand';
@@ -120,7 +121,7 @@ export function FinalCtaSection({
                 pending.sub
               )
             ) : entryLimit != null ? (
-              `${entryLimit} runs · first-received basis until the limit is hit.`
+              `${formatEntryLimit(entryLimit)} · first-received basis.`
             ) : (
               // MYK9-2041: no refund promise here. The club's own policy prints in
               // WithdrawalPolicySection, the one place the page states it.

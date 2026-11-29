@@ -41,8 +41,9 @@ function makeShow(overrides: Partial<Show> = {}): Show {
     clubName: CLUB,
     location: ADDRESS,
     maxTotalEntries: 40,
-    entryOpenDate: '2026-06-01',
-    entryCloseDate: '2026-07-20',
+    // Open now, so the call to action and roster copy render too.
+    entryOpenDate: new Date(Date.now() - 864e5).toISOString().slice(0, 10),
+    entryCloseDate: new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10),
     startDate: '2026-08-01',
     endDate: '2026-08-02',
     ...overrides,
@@ -77,7 +78,8 @@ describe.each(STYLES)('%s public page facts (MYK9-2610)', (_style, Page) => {
   it('shows the venue the show holds and never says the venue is to be announced', () => {
     const text = pageText(Page, makeShow());
     expect(text).toContain(ADDRESS.toLowerCase());
-    expect(text).not.toMatch(/venue to be announced/i);
+    // `textContent` joins sibling cells without a space, so the label and value run together.
+    expect(text).not.toMatch(/venue\s*to be announced/);
   });
 
   it('states the show-level entry limit and never says there is none', () => {
@@ -88,9 +90,13 @@ describe.each(STYLES)('%s public page facts (MYK9-2610)', (_style, Page) => {
       premiumEntryLimitText({ org: 'UKC', show: { maxTotalEntries: 40 } })?.toLowerCase()
     ).toContain('40 entries');
     expect(text).not.toContain('no entry limit');
+    // The limit counts entries everywhere, never runs, and no copy promises a refund over it.
+    expect(text).not.toMatch(/\d+ runs|runs claimed|runs received|over-entries/);
   });
 
-  it('says there is no entry limit when the show has none', () => {
-    expect(pageText(Page, makeShow({ maxTotalEntries: undefined }))).toContain('no entry limit');
+  it('says there is no entry limit when the show has none, and cites no limit elsewhere', () => {
+    const text = pageText(Page, makeShow({ maxTotalEntries: undefined }));
+    expect(text).toContain('no entry limit');
+    expect(text).not.toMatch(/until the limit|published limit|limit is firm|over-entries/);
   });
 });

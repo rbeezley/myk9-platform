@@ -135,8 +135,9 @@ export function FinalCta({
             {canEnterOnline ? (
               <>
                 {data.entryLimit ? `Entry limit: ${formatEntryLimit(data.entryLimit)}. ` : ''}
-                Entries are accepted through myK9Show until the closing date or the published limit
-                is reached.
+                {data.entryLimit
+                  ? 'Entries are accepted through myK9Show until the closing date or the entry limit is reached.'
+                  : 'Entries are accepted through myK9Show until the closing date.'}
               </>
             ) : entryClosed ? (
               <LateEntryContact />

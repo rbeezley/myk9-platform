@@ -85,7 +85,7 @@ export function HeroBlock({
     : null;
 
   const subtitleParts: string[] = [];
-  subtitleParts.push(formatEntryLimit(entryLimit));
+  if (entryLimit != null) subtitleParts.push(formatEntryLimit(entryLimit));
   if (venueName) subtitleParts.push(`Hosted at ${venueName}`);
   const subtitle = subtitleParts.length > 0 ? subtitleParts.join(' · ') : showSubtitle;
 

@@ -93,7 +93,7 @@ export function RosterSection({
               textTransform: 'uppercase',
             }}
           >
-            {pct == null ? 'RUN COUNT UNAVAILABLE' : `RUNS CLAIMED · ${pct}%`}
+            {pct == null ? 'ENTRY COUNT UNAVAILABLE' : `ENTRIES CLAIMED · ${pct}%`}
           </span>
         </div>
         <div>

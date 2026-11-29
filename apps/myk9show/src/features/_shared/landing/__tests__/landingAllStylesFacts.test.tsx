@@ -4,6 +4,7 @@
  * the REAL pages through the style registry; only the officers and committee reads are stubbed.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { waitFor } from '@testing-library/react';
 import type { ComponentType } from 'react';
 import { render } from '@/test/utils/testUtils';
 import { mockViewportWidth } from '@/test/utils/mockViewportWidth';
@@ -18,6 +19,11 @@ vi.mock('@/services/database/club-memberships/officers', () => ({
 }));
 vi.mock('@/services/database/club-memberships/committee', () => ({
   fetchShowCommittee: vi.fn().mockResolvedValue([]),
+}));
+
+vi.mock('@/services/database/_shared/entryCounts', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/services/database/_shared/entryCounts')>()),
+  fetchPublicEntryCountsByShow: vi.fn().mockResolvedValue(new Map([['class-1', { total: 5 }]])),
 }));
 
 interface PageProps {
@@ -41,6 +47,7 @@ function makeShow(overrides: Partial<Show> = {}): Show {
     clubName: CLUB,
     location: ADDRESS,
     maxTotalEntries: 40,
+    trials: [{ id: 'trial-1', classes: [{ id: 'class-1' }] }],
     // Open now, so the call to action and roster copy render too.
     entryOpenDate: new Date(Date.now() - 864e5).toISOString().slice(0, 10),
     entryCloseDate: new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10),
@@ -98,5 +105,18 @@ describe.each(STYLES)('%s public page facts (MYK9-2610)', (_style, Page) => {
     const text = pageText(Page, makeShow({ maxTotalEntries: undefined }));
     expect(text).toContain('no entry limit');
     expect(text).not.toMatch(/until the limit|published limit|limit is firm|over-entries/);
+  });
+
+  it('labels a populated roster in entries, not runs', async () => {
+    const { container } = render(<Page show={makeShow()} trial={trial} allTrials={[trial]} />);
+    // Wait for the seeded count to land: some styles say "unavailable" until it does.
+    await waitFor(() =>
+      expect((container.textContent ?? '').toLowerCase()).not.toMatch(/count unavailable/)
+    );
+    const text = (container.textContent ?? '').toLowerCase();
+    expect(text).not.toMatch(/\d+ runs|runs claimed|runs received|run count/);
+    if (['fieldGuide', 'heritage', 'magazine'].includes(_style)) {
+      expect(text).toContain('entries claimed');
+    }
   });
 });

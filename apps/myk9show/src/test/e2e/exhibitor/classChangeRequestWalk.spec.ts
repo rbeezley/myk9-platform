@@ -94,6 +94,12 @@ test.describe('Class change request: exhibitor asks, secretary accepts, undoes, 
     !isIsolatedTarget(),
     'Stateful: writes an entry and the show switches. Runs only against the isolated local target.'
   );
+  // One runner: the disposable dog and the show's switches are shared state, so a second
+  // browser project would race the first (as other stateful specs, `browserName` skips).
+  test.skip(
+    ({ browserName }) => browserName !== 'chromium',
+    'Stateful shared fixture: runs on the chromium project only.'
+  );
   test.describe.configure({ mode: 'serial' });
   // Two signed-in roles and a replicated sync each: well past the 30 s default.
   test.setTimeout(240_000);
@@ -151,6 +157,17 @@ test.describe('Class change request: exhibitor asks, secretary accepts, undoes, 
     const dogName = entry.callName;
     const changeButton = (page: Page) =>
       page.getByRole('button', { name: `Change class: ${dogName} out of ${FROM_CLASS_NAME}` });
+    // This disposable dog's card: the nearest ancestor of its name that holds a class row.
+    const dogCard = (page: Page) =>
+      page
+        .getByText(dogName, { exact: true })
+        .locator('xpath=ancestor::*[.//button[starts-with(@aria-label, "Requirements for")]][1]');
+    // My Entries follows the server on a reload; retry the reload until the row shows it.
+    const expectDogCard = (page: Page, check: () => Promise<void>) =>
+      expect(async () => {
+        await page.reload();
+        await check();
+      }).toPass({ timeout: 90_000, intervals: [2_000] });
 
     const exhibitor = await signedInPage(browser, signInAsExhibitor, '/exhibitor/entries');
     const secretary = await signedInPage(
@@ -167,7 +184,9 @@ test.describe('Class change request: exhibitor asks, secretary accepts, undoes, 
       await sheet.getByRole('radio', { name: REASON_LABEL }).click();
       await sheet.getByRole('button', { name: /^Send/ }).click();
       await expect(
-        exhibitor.getByText(`Change requested: ${TO_CLASS_NAME}. Waiting for the secretary.`)
+        dogCard(exhibitor).getByText(
+          `Change requested: ${TO_CLASS_NAME}. Waiting for the secretary.`
+        )
       ).toBeVisible({ timeout: 30_000 });
 
       // The server holds the request; the entry has not moved.
@@ -207,6 +226,11 @@ test.describe('Class change request: exhibitor asks, secretary accepts, undoes, 
         .poll(() => liveEntries(admin, entry.dogId), { timeout: 30_000 })
         .toEqual([expect.objectContaining({ class_id: TO_CLASS_ID })]);
       expect((await entryRow(admin, entry.entryId)).entry_status).toBe('moved');
+      // The exhibitor's own row for this dog follows: now in the class asked for.
+      await expectDogCard(exhibitor, async () => {
+        await expect(dogCard(exhibitor)).toContainText(TO_CLASS_NAME, { timeout: 5_000 });
+        await expect(dogCard(exhibitor).getByText('Change requested')).toHaveCount(0);
+      });
 
       await secretary.getByRole('button', { name: 'Undo' }).click();
       // Owner decision (MYK9-2122): Undo puts the request back to waiting, not a plain entry.
@@ -216,6 +240,14 @@ test.describe('Class change request: exhibitor asks, secretary accepts, undoes, 
       expect(await entryRow(admin, entry.entryId)).toMatchObject({
         entry_status: 'move-up-requested',
         class_change_target_class_id: TO_CLASS_ID,
+      });
+      // ...and the exhibitor's row is back in the first class, waiting again.
+      await expectDogCard(exhibitor, async () => {
+        const card = dogCard(exhibitor);
+        await expect(card).toContainText(FROM_CLASS_NAME, { timeout: 5_000 });
+        await expect(
+          card.getByText(`Change requested: ${TO_CLASS_NAME}. Waiting for the secretary.`)
+        ).toBeVisible({ timeout: 5_000 });
       });
     });
 
@@ -238,27 +270,41 @@ test.describe('Class change request: exhibitor asks, secretary accepts, undoes, 
         });
 
       await exhibitor.reload();
-      await expect(exhibitor.getByText(`Class change declined: ${DECLINE_REASON}`)).toBeVisible({
+      await expect(
+        dogCard(exhibitor).getByText(`Class change declined: ${DECLINE_REASON}`)
+      ).toBeVisible({
         timeout: 60_000,
       });
     });
 
-    await test.step('switch 1 off after close: no Change class... for the exhibitor', async () => {
-      // Positive control first: with the switch on, a declined entry may ask again.
-      await expect(changeButton(exhibitor)).toBeVisible();
-
+    await test.step('switch 1 alone decides: closed entries, then the switch off', async () => {
+      // Entries closed with the switch ON: the declined row may still ask.
       const yesterday = new Date(Date.now() - 36 * 3_600_000).toISOString();
       await must(
-        'close entries with the switch off',
+        'close entries, switch on',
         admin
           .from('shows')
-          .update({ entry_close_date: yesterday, allow_class_changes_after_close: false })
+          .update({ entry_close_date: yesterday, allow_class_changes_after_close: true })
           .eq('id', SHOW_ID)
           .select('id')
           .single()
       );
       await exhibitor.reload();
-      await expect(exhibitor.getByText(dogName).first()).toBeVisible({ timeout: 60_000 });
+      await expect(dogCard(exhibitor)).toBeVisible({ timeout: 60_000 });
+      await expect(changeButton(exhibitor)).toBeVisible();
+
+      // Now ONLY the switch changes: the same row stays, without the button.
+      await must(
+        'turn the switch off',
+        admin
+          .from('shows')
+          .update({ allow_class_changes_after_close: false })
+          .eq('id', SHOW_ID)
+          .select('id')
+          .single()
+      );
+      await exhibitor.reload();
+      await expect(dogCard(exhibitor)).toBeVisible({ timeout: 60_000 });
       await expect(changeButton(exhibitor)).toHaveCount(0);
     });
   });

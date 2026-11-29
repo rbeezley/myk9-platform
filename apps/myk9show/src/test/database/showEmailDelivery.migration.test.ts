@@ -138,7 +138,7 @@ describe('MYK9-2403 recipient filter migration contract', () => {
   });
 
   describe('MYK9-1977 judge_record in the delivery history', () => {
-    it('allowlists judge_record in the label, the type list and the show gate, and restates no grants', () => {
+    it('allowlists judge_record in the label, the type list and the show gate, and restates the authenticated-only grant', () => {
       expect(judgeRecordMigration).toContain("WHEN 'judge_record' THEN 'judge_record'");
       expect(judgeRecordMigration).toContain(
         "'registry_deadline_reminder',\n        'judge_record'\n"
@@ -147,7 +147,11 @@ describe('MYK9-2403 recipient filter migration contract', () => {
       expect(judgeRecordMigration).toContain(
         'CREATE OR REPLACE FUNCTION public.get_show_email_delivery_history'
       );
-      expect(judgeRecordMigration).not.toMatch(/\bGRANT\b/);
+      expect(judgeRecordMigration).toContain(`REVOKE ALL ON FUNCTION ${sig}\n  FROM PUBLIC, anon;`);
+      expect(judgeRecordMigration).toContain(
+        `GRANT EXECUTE ON FUNCTION ${sig}\n  TO authenticated;`
+      );
+      expect(judgeRecordMigration).not.toMatch(/GRANT[^;]*\bTO\s+(anon|PUBLIC)\b/);
     });
   });
 });

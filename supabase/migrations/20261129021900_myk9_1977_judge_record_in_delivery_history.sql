@@ -5,8 +5,8 @@
 -- send-judge-record function writes email_log.show_id itself (and a derived related_id that
 -- joins to nothing), so the show equality already scopes the row and the gate is `true`, like
 -- show_message. Signature, STABLE, SECURITY DEFINER, search_path and the recipient filter are
--- unchanged. CREATE OR REPLACE keeps the existing ACL (authenticated only, no anon/PUBLIC), so
--- no grants are restated. No email body or signed link is stored: the row only has to appear.
+-- unchanged. The grant decision is unchanged (authenticated only, no anon/PUBLIC) and is
+-- restated at the end for the grant contract. No email body or signed link is stored: the row only has to appear.
 BEGIN;
 
 CREATE OR REPLACE FUNCTION public.get_show_email_delivery_history(

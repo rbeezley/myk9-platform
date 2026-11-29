@@ -13658,6 +13658,15 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      admin_club_readiness: {
+        Args: never
+        Returns: {
+          blockers: string[]
+          club_id: string
+          has_published_or_draft_show: boolean
+          request_status: string
+        }[]
+      }
       admin_grant_entitlement: {
         Args: {
           p_ends_at: string

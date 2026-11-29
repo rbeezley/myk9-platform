@@ -8,9 +8,12 @@ import {
 
 /** MYK9-1993: what each answer to the conflict notice does, and in what order. */
 
-function makeFakes(resolved = true) {
+const PROMPT = { detectedAt: 100, remoteServerVersion: 5, localVersion: 2 };
+
+function makeFakes(resolved = true, holds = true) {
   const calls: string[] = [];
   const table = {
+    holdsConflict: vi.fn(async () => holds),
     resolveReplicationConflict: vi.fn(async (_id: string, choice: string) => {
       calls.push(`resolve ${choice}`);
       return resolved;
@@ -77,5 +80,38 @@ describe('Keep the other change', () => {
 
     await expect(keepOtherChange(table, queue, 'classes', 'c1')).rejects.toThrow('signed out');
     expect(table.resolveReplicationConflict).not.toHaveBeenCalled();
+  });
+});
+
+describe('a stale prompt (MYK9-2357)', () => {
+  it('Keep the other change is refused before any queued write is discarded', async () => {
+    const { table, queue } = makeFakes(true, false);
+
+    expect(await keepOtherChange(table, queue, 'classes', 'c1', PROMPT)).toBe(false);
+
+    expect(table.holdsConflict).toHaveBeenCalledWith('c1', PROMPT);
+    expect(queue.discardPendingMutationsForRow).not.toHaveBeenCalled();
+    expect(table.resolveReplicationConflict).not.toHaveBeenCalled();
+  });
+
+  it('Keep the other change names the prompt when it resolves', async () => {
+    const { table, queue } = makeFakes();
+
+    expect(await keepOtherChange(table, queue, 'classes', 'c1', PROMPT)).toBe(true);
+
+    expect(table.resolveReplicationConflict).toHaveBeenCalledWith('c1', 'take-remote', {
+      expected: PROMPT,
+    });
+  });
+
+  it('Keep my change sends nothing when the table refuses the prompt', async () => {
+    const { table, queue } = makeFakes(false);
+
+    expect(await keepMyChange(table, queue, 'classes', 'c1', PROMPT)).toBe(false);
+
+    expect(table.resolveReplicationConflict).toHaveBeenCalledWith('c1', 'keep-local', {
+      expected: PROMPT,
+    });
+    expect(queue.sendRowNow).not.toHaveBeenCalled();
   });
 });

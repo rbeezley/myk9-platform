@@ -105,6 +105,7 @@ vi.mock('@/services/replication/ReplicatedClassesTable', () => ({
     sync: vi.fn().mockResolvedValue({ success: true, rowsAffected: 0 }),
     getConflictedRows: hoisted.conflictSpies.classes,
     resolveReplicationConflict: hoisted.resolveClassConflict,
+    holdsConflict: vi.fn().mockResolvedValue(true),
   },
 }));
 vi.mock('@/services/replication/ReplicatedEntriesTable', () => ({
@@ -201,6 +202,7 @@ vi.mock(import('@myk9/replication'), async importOriginal => {
       discardPendingMutationsForRow = vi.fn().mockResolvedValue(undefined);
       sendRowNow = vi.fn().mockResolvedValue([]);
       discardFailedMutation = vi.fn().mockResolvedValue(undefined);
+      retryFailedMutation = vi.fn().mockResolvedValue(undefined);
     } as unknown as typeof actual.MutationManager,
   };
 });
@@ -492,7 +494,10 @@ describe('ReplicationSyncProvider: answering a class-status conflict (MYK9-1993)
     await showClassConflict();
     await click('Keep my change');
 
-    expect(hoisted.resolveClassConflict).toHaveBeenCalledWith('row-1', 'keep-local');
+    // The choice names the conflict the notice showed (MYK9-2357).
+    expect(hoisted.resolveClassConflict).toHaveBeenCalledWith('row-1', 'keep-local', {
+      expected: expect.objectContaining({ detectedAt: 0, remoteServerVersion: 7, localVersion: 2 }),
+    });
     await waitFor(() =>
       expect(mutationManager.sendRowNow).toHaveBeenCalledWith('classes', 'row-1')
     );
@@ -538,6 +543,46 @@ describe('ReplicationSyncProvider: answering a class-status conflict (MYK9-1993)
     expect(mutationManager.discardFailedMutation).toHaveBeenCalledWith('m1');
   });
 
+  it('Try again that fails offline keeps the notice open and says why; Discard then closes it (MYK9-2359)', async () => {
+    vi.stubGlobal('navigator', { ...navigator, onLine: false });
+    const failed: PendingMutation = {
+      id: 'm9',
+      authUserId: 'u1',
+      tableName: 'classes',
+      operation: 'UPDATE',
+      rowId: 'row-1',
+      data: { status: 'in_progress' },
+      timestamp: 0,
+      retries: 3,
+      status: 'failed',
+      error: 'Network request failed',
+    };
+    vi.mocked(mutationManager.retryFailedMutation).mockRejectedValue(new Error('no session'));
+    renderProvider();
+    render(<Toaster />);
+    await act(async () => {
+      window.dispatchEvent(
+        new CustomEvent('replication:sync-failed', {
+          detail: { count: 1, mutations: [failed], message: '1 change could not be sent.' },
+        })
+      );
+    });
+
+    await click('Try again');
+
+    expect(mutationManager.retryFailedMutation).toHaveBeenCalledWith('m9');
+    expect(await screen.findByText(/needs a live sign-in/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Discard' })).toBeInTheDocument();
+
+    await click('Discard');
+
+    expect(mutationManager.discardFailedMutation).toHaveBeenCalledWith('m9');
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Discard' })).not.toBeInTheDocument()
+    );
+    vi.unstubAllGlobals();
+  });
+
   it('Keep the other change drops the queued write before showing the server copy', async () => {
     const order: string[] = [];
     vi.mocked(mutationManager.discardPendingMutationsForRow).mockImplementation(async () => {
@@ -552,5 +597,34 @@ describe('ReplicationSyncProvider: answering a class-status conflict (MYK9-1993)
 
     await waitFor(() => expect(order).toEqual(['discard', 'take-remote']));
     expect(mutationManager.sendRowNow).not.toHaveBeenCalled();
+  });
+
+  it('two prompts for one row: only the newest acts, and the older one is refused (MYK9-2357)', async () => {
+    await showClassConflict();
+    await act(async () => {
+      window.dispatchEvent(
+        new CustomEvent('replication:conflict', {
+          detail: { ...makeConflictSnapshot('classes'), detectedAt: 50, remoteServerVersion: 8 },
+        })
+      );
+    });
+    const [older, newer] = vi.mocked(toast.warning).mock.calls;
+    const clickAction = async (options: unknown) => {
+      const cancel = (options as { cancel?: { onClick: (e: unknown) => void } }).cancel;
+      await act(async () => {
+        cancel?.onClick({});
+        await new Promise(resolve => setTimeout(resolve, 0));
+      });
+    };
+
+    await clickAction(older?.[1]);
+    expect(hoisted.resolveClassConflict).not.toHaveBeenCalled();
+    expect(mutationManager.sendRowNow).not.toHaveBeenCalled();
+
+    await clickAction(newer?.[1]);
+    expect(hoisted.resolveClassConflict).toHaveBeenCalledTimes(1);
+    expect(hoisted.resolveClassConflict).toHaveBeenCalledWith('row-1', 'keep-local', {
+      expected: expect.objectContaining({ detectedAt: 50, remoteServerVersion: 8 }),
+    });
   });
 });

@@ -170,6 +170,74 @@ describe('conflict choices offline past session expiry (MYK9-2337)', () => {
     expect(row.syncStatus).not.toBe('conflict');
   });
 
+  it('Keep my change is refused, leaving the conflict, when an edit lands before the release (MYK9-2357)', async () => {
+    // The judge saves another edit to the same entry while the choice is being resolved.
+    vi.spyOn(manager, 'reconcilePendingMutationsForRow').mockImplementationOnce(async () => {
+      await table.setStatus('c1', 'completed');
+    });
+
+    expect(await table.resolveReplicationConflict('c1', 'keep-local')).toBe(false);
+
+    const row = await deviceRow();
+    expect(row.data.classStatus).toBe('completed');
+    expect(row.conflict).toBeDefined();
+  });
+
+  it('Keep my change is refused when the row version moved before the choice is read', async () => {
+    const claim = { version: (await deviceRow()).version, conflictId: 'x' };
+    expect(await table.clearConflict('c1', 5, { claim })).toBe(false);
+    expect((await deviceRow()).syncStatus).toBe('conflict');
+  });
+
+  it('a replacement snapshot with the same row version is a different conflict (MYK9-2357)', async () => {
+    const first = (await deviceRow()).conflict!;
+    const replacement = { ...first, detectedAt: first.detectedAt + 1, remoteServerVersion: 6 };
+    expect(await table.markConflict('c1', replacement, 6)).toBe(true);
+    expect((await deviceRow()).version).toBe(first.localVersion);
+
+    // The prompt built from the first snapshot is stale: refused, nothing released.
+    expect(await table.holdsConflict('c1', first)).toBe(false);
+    expect(await table.resolveReplicationConflict('c1', 'keep-local', { expected: first })).toBe(
+      false
+    );
+    expect(await table.resolveReplicationConflict('c1', 'take-remote', { expected: first })).toBe(
+      false
+    );
+    expect((await deviceRow()).syncStatus).toBe('conflict');
+    expect(await queued()).toHaveLength(1);
+
+    // The prompt for the replacement still works.
+    expect(await table.holdsConflict('c1', replacement)).toBe(true);
+    expect(
+      await table.resolveReplicationConflict('c1', 'take-remote', { expected: replacement })
+    ).toBe(true);
+  });
+
+  describe('a failed write offline past expiry (MYK9-2359)', () => {
+    let failedId: string;
+
+    beforeEach(async () => {
+      const db = await databaseManager.getDatabase('test');
+      const [write] = await queued();
+      failedId = write!.id;
+      await db.delete(REPLICATION_STORES.PENDING_MUTATIONS, failedId);
+      await db.put(REPLICATION_STORES.FAILED_MUTATIONS, { ...write!, status: 'failed' });
+    });
+
+    const failedCount = async () => (await manager.getFailedMutations()).length;
+
+    it('Discard removes the failed write through the queue-owner guard', async () => {
+      await manager.discardFailedMutation(failedId);
+      expect(await failedCount()).toBe(0);
+    });
+
+    it('Try again needs a live session and leaves the failed write in place', async () => {
+      await expect(manager.retryFailedMutation(failedId)).rejects.toThrow();
+      expect(await failedCount()).toBe(1);
+      expect(await queued()).toEqual([]);
+    });
+  });
+
   it('queue reads answer offline from the persisted account', async () => {
     expect(await manager.getPendingMutationsForRow(table.getTableName(), 'c1')).toHaveLength(1);
     expect(await manager.getFailedMutations()).toEqual([]);

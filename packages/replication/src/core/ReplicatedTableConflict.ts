@@ -90,3 +90,48 @@ export function getConflictSnapshots<T>(
     .filter(row => row.syncStatus === 'conflict' && row.conflict !== undefined)
     .map(row => row.conflict!);
 }
+
+/**
+ * What tells one conflict snapshot from the next on the same row (MYK9-2357). A replacement
+ * snapshot may arrive without `row.version` moving, but it is built at a new `detectedAt`
+ * and names the server version it lost to.
+ */
+export function conflictIdentity(
+  conflict: Pick<ReplicationConflictSnapshot, 'detectedAt' | 'remoteServerVersion' | 'localVersion'>
+): string {
+  return `${conflict.detectedAt}:${conflict.remoteServerVersion}:${conflict.localVersion}`;
+}
+
+/** The row version and conflict a resolution (or a prompt) was read against. */
+export interface ConflictClaim {
+  version: number;
+  conflictId: string;
+}
+
+/** The claim a resolution makes from its first read of the row. */
+export function claimFor<T>(row: ReplicatedRow<T>): ConflictClaim | undefined {
+  return row.conflict
+    ? { version: row.version, conflictId: conflictIdentity(row.conflict) }
+    : undefined;
+}
+
+/**
+ * True only while the row is still in conflict and, when a claim is given, still holds the very
+ * conflict, at the very version, the claim names.
+ */
+export function holdsConflictClaim<T>(
+  row: ReplicatedRow<T> | null | undefined,
+  claim?: ConflictClaim
+): boolean {
+  if (!row || row.syncStatus !== 'conflict' || !row.conflict) return false;
+  if (!claim) return true;
+  return row.version === claim.version && conflictIdentity(row.conflict) === claim.conflictId;
+}
+
+/** Whether the row still holds the conflict a prompt was built from (version not compared). */
+export function holdsPromptedConflict<T>(
+  row: ReplicatedRow<T> | null | undefined,
+  prompt: Pick<ReplicationConflictSnapshot, 'detectedAt' | 'remoteServerVersion' | 'localVersion'>
+): boolean {
+  return holdsConflictClaim(row) && conflictIdentity(row!.conflict!) === conflictIdentity(prompt);
+}

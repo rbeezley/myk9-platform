@@ -49,6 +49,10 @@ import {
   applyConflictSnapshot,
   buildRemoteReplacementRow,
   clearConflictSnapshot,
+  claimFor,
+  holdsConflictClaim,
+  holdsPromptedConflict,
+  type ConflictClaim,
   getConflictSnapshots,
 } from './ReplicatedTableConflict';
 import {
@@ -939,8 +943,10 @@ export abstract class ReplicatedTable<T extends { id: string }> {
       mergedData?: T;
       newBaseData?: T;
       rebuildUpdatePayload?: (local: T) => Record<string, unknown>;
+      /** MYK9-2357: release only the conflict and version this choice was read against. */
+      claim?: ConflictClaim;
     }
-  ): Promise<void> {
+  ): Promise<boolean> {
     const db = await this.init();
     const normalizedId = String(id);
     const key = [this.tableName, normalizedId];
@@ -964,7 +970,10 @@ export abstract class ReplicatedTable<T extends { id: string }> {
     const planned = build(
       (await db.get(REPLICATION_STORES.REPLICATED_TABLES, key)) as ReplicatedRow<T> | undefined
     );
-    if (!planned) return;
+    if (!planned) return false;
+    if (options?.claim && !holdsConflictClaim(await this.getReplicatedRow(id), options.claim)) {
+      return false;
+    }
 
     // MYK9-2337: sort the queued change out FIRST. If this throws, the stored row still
     // holds syncStatus 'conflict' and row.conflict, so the person can choose again.
@@ -976,19 +985,32 @@ export abstract class ReplicatedTable<T extends { id: string }> {
     }
 
     const tx = db.transaction(REPLICATION_STORES.REPLICATED_TABLES, 'readwrite');
-    const nextRow = build((await tx.store.get(key)) as ReplicatedRow<T> | undefined);
+    const current = (await tx.store.get(key)) as ReplicatedRow<T> | undefined;
+    const nextRow = holdsConflictClaim(current, options?.claim) ? build(current) : undefined;
     if (nextRow) await tx.store.put(nextRow);
     await tx.done;
+    if (!nextRow) return false;
 
     this.notifyListeners();
+    return true;
   }
 
-  async replaceFromRemote(id: string, remoteData: T, remoteServerVersion?: number): Promise<void> {
+  /** Returns false, writing nothing, when `claim` names a conflict the row no longer holds. */
+  async replaceFromRemote(
+    id: string,
+    remoteData: T,
+    remoteServerVersion?: number,
+    claim?: ConflictClaim
+  ): Promise<boolean> {
     const db = await this.init();
     const normalizedId = String(id);
     const tx = db.transaction(REPLICATION_STORES.REPLICATED_TABLES, 'readwrite');
     const existingRow = (await tx.store.get([this.tableName, normalizedId])) as
       ReplicatedRow<T> | undefined;
+    if (claim && !holdsConflictClaim(existingRow, claim)) {
+      await tx.done;
+      return false;
+    }
 
     const row = buildRemoteReplacementRow({
       tableName: this.tableName,
@@ -1001,6 +1023,7 @@ export abstract class ReplicatedTable<T extends { id: string }> {
     await tx.store.put(row);
     await tx.done;
     this.notifyListeners();
+    return true;
   }
 
   /**
@@ -1274,6 +1297,17 @@ export abstract class ReplicatedTable<T extends { id: string }> {
     return getConflictSnapshots(rows);
   }
 
+  /** MYK9-2357: whether the row still holds the conflict a prompt was built from. */
+  async holdsConflict(
+    id: string,
+    expected: Pick<
+      ReplicationConflictSnapshot,
+      'detectedAt' | 'remoteServerVersion' | 'localVersion'
+    >
+  ): Promise<boolean> {
+    return holdsPromptedConflict(await this.getReplicatedRow(id), expected);
+  }
+
   /**
    * Resolve a persisted conflict in one call, reading all required params from
    * the stored conflict snapshot so callers only need the rowId + choice.
@@ -1292,11 +1326,21 @@ export abstract class ReplicatedTable<T extends { id: string }> {
   async resolveReplicationConflict(
     id: string,
     resolution: ReplicationConflictResolution,
-    options?: { rebuildUpdatePayload?: (local: T) => Record<string, unknown> }
+    options?: {
+      rebuildUpdatePayload?: (local: T) => Record<string, unknown>;
+      /** MYK9-2357: the conflict the prompt showed; refused when the row now holds another. */
+      expected?: Pick<
+        ReplicationConflictSnapshot,
+        'detectedAt' | 'remoteServerVersion' | 'localVersion'
+      >;
+    }
   ): Promise<boolean> {
     const row = await this.getReplicatedRow(id);
     const snapshot = row?.conflict;
-    if (!snapshot) return false;
+    if (!row || !snapshot) return false;
+    if (options?.expected && !holdsPromptedConflict(row, options.expected)) return false;
+    // The row version and the conflict, from this first read, travel to the release.
+    const claim = claimFor(row);
 
     if (resolution === 'keep-local') {
       const merged = this.mergeServerFields(snapshot.baseData, row.data, snapshot.remoteData);
@@ -1309,17 +1353,17 @@ export abstract class ReplicatedTable<T extends { id: string }> {
         )[field];
       }
       if (serverWon.length > 0) {
+        if (!holdsConflictClaim(await this.getReplicatedRow(id), claim)) return false;
         await this.mutationManager?.dropQueuedFieldsForRow?.(this.tableName, id, serverWon);
       }
-      await this.clearConflict(id, snapshot.remoteServerVersion, {
+      return this.clearConflict(id, snapshot.remoteServerVersion, {
         mergedData: merged,
         newBaseData: snapshot.remoteData,
         rebuildUpdatePayload: options?.rebuildUpdatePayload,
+        claim,
       });
-    } else {
-      await this.replaceFromRemote(id, snapshot.remoteData, snapshot.remoteServerVersion);
     }
-    return true;
+    return this.replaceFromRemote(id, snapshot.remoteData, snapshot.remoteServerVersion, claim);
   }
 
   /**

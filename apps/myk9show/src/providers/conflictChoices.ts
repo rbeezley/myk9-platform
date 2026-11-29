@@ -11,11 +11,24 @@
  * conflict. In the other order an upload pass in between would send the old value and
  * overwrite the change the person just chose.
  */
-import type { MutationManager, ReplicatedTable } from '@myk9/replication';
+import type {
+  MutationManager,
+  ReplicatedTable,
+  ReplicationConflictSnapshot,
+} from '@myk9/replication';
+
+/**
+ * MYK9-2357: the conflict a prompt was built from. A choice made on an older prompt, after the
+ * row holds a different conflict, is refused (false) before anything is discarded or released.
+ */
+export type ConflictPrompt = Pick<
+  ReplicationConflictSnapshot,
+  'detectedAt' | 'remoteServerVersion' | 'localVersion'
+>;
 
 export type ConflictChoiceTable = Pick<
   ReplicatedTable<{ id: string }>,
-  'resolveReplicationConflict'
+  'resolveReplicationConflict' | 'holdsConflict'
 >;
 export type ConflictChoiceQueue = Pick<
   MutationManager,
@@ -26,18 +39,28 @@ export async function keepMyChange(
   table: ConflictChoiceTable,
   queue: ConflictChoiceQueue,
   tableName: string,
-  rowId: string
-): Promise<void> {
-  if (!(await table.resolveReplicationConflict(rowId, 'keep-local'))) return;
+  rowId: string,
+  prompt?: ConflictPrompt
+): Promise<boolean> {
+  const resolved = prompt
+    ? await table.resolveReplicationConflict(rowId, 'keep-local', { expected: prompt })
+    : await table.resolveReplicationConflict(rowId, 'keep-local');
+  if (!resolved) return false;
   await queue.sendRowNow(tableName, rowId);
+  return true;
 }
 
 export async function keepOtherChange(
   table: ConflictChoiceTable,
   queue: ConflictChoiceQueue,
   tableName: string,
-  rowId: string
-): Promise<void> {
+  rowId: string,
+  prompt?: ConflictPrompt
+): Promise<boolean> {
+  // A stale prompt is refused BEFORE any queued write is discarded.
+  if (prompt && !(await table.holdsConflict(rowId, prompt))) return false;
   await queue.discardPendingMutationsForRow(tableName, rowId);
-  await table.resolveReplicationConflict(rowId, 'take-remote');
+  return prompt
+    ? table.resolveReplicationConflict(rowId, 'take-remote', { expected: prompt })
+    : table.resolveReplicationConflict(rowId, 'take-remote');
 }

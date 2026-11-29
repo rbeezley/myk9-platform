@@ -37,6 +37,12 @@ import {
 import { toast } from 'sonner';
 import { SyncFailureReason } from './SyncFailureReason';
 import { keepMyChange, keepOtherChange } from './conflictChoices';
+import { askAgainIfChanged, createConflictPromptGuard } from './conflictPromptGuard';
+import {
+  discardFailedWrites,
+  settleFailedWriteNotice,
+  tryAgainFailedWrites,
+} from './failedWriteActions';
 import { announceUnsentChanged } from '@/hooks/useUnsentWork';
 import { CONFLICT_SETTLED_EVENT } from '@/features/replication-conflicts/conflictEvents';
 import { showConflictSurfacingEnabled } from '@/features/show-presence/conflictSurfacingFlag';
@@ -812,18 +818,22 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
             label: isPermanentScoreAuthorizationFailure
               ? 'Try again after access is fixed'
               : 'Try again',
-            onClick: () => {
-              void Promise.allSettled(ids.map(id => mutationManager.retryFailedMutation(id)));
-              clearToastId();
+            // MYK9-2359: the notice closes only after the action worked; a failure keeps it open.
+            onClick: event => {
+              event.preventDefault();
+              void tryAgainFailedWrites(mutationManager, ids).then(outcome =>
+                settleFailedWriteNotice(outcome, clearToastId, toastId)
+              );
             },
           },
           cancel: {
             label: 'Discard',
-            onClick: () => {
-              void Promise.allSettled(
-                ids.map(id => mutationManager.discardFailedMutation(id))
-              ).then(announceUnsentChanged);
-              clearToastId();
+            onClick: event => {
+              event.preventDefault();
+              void discardFailedWrites(mutationManager, ids).then(outcome => {
+                announceUnsentChanged();
+                settleFailedWriteNotice(outcome, clearToastId, toastId);
+              });
             },
           },
         });
@@ -865,9 +875,12 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
   // Upholds the §2.5 hard guarantee — no silent data loss on any replicated table.
   // The toast ID deduplicates re-fires from repeated sync cycles on the same row.
   useEffect(() => {
+    // MYK9-2357: only the newest prompt for a row may act, one choice at a time.
+    const promptGuard = createConflictPromptGuard();
     const handleConflict = (event: Event) => {
       const detail = (event as CustomEvent<ReplicationConflictEventDetail>).detail;
       const conflictId = `conflict:${detail.tableName}:${detail.rowId}`;
+      promptGuard.register(conflictId, detail);
 
       logger.warn('Replication conflict detected', 'replication', {
         tableName: detail.tableName,
@@ -902,34 +915,47 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
         action: {
           label: copy.takeRemoteLabel,
           onClick: () => {
+            // A stale or doubled prompt does nothing; the newest one stands.
+            if (!promptGuard.begin(conflictId, detail)) return;
             // Drop the queued write, then show the server's copy (conflictChoices.ts).
             toast.dismiss(conflictId);
             if (!anyTable) {
+              promptGuard.end(conflictId);
               announceConflictSettled();
               return;
             }
-            void keepOtherChange(anyTable, mutationManager, detail.tableName, detail.rowId)
+            void keepOtherChange(anyTable, mutationManager, detail.tableName, detail.rowId, detail)
+              .then(applied => (applied ? undefined : askAgainIfChanged(anyTable, detail)))
               .catch(err => {
                 // Nothing was released: ask again rather than leave the rows different.
                 logger.warn('Keep the other change failed', 'replication', { err });
                 window.dispatchEvent(new CustomEvent('replication:conflict', { detail }));
               })
-              .finally(announceConflictSettled);
+              .finally(() => {
+                promptGuard.end(conflictId);
+                announceConflictSettled();
+              });
           },
         },
         cancel: {
           label: copy.keepLocalLabel,
           onClick: () => {
+            if (!promptGuard.begin(conflictId, detail)) return;
             // MYK9-1993: send the kept write now, not at the next poll (conflictChoices.ts).
             toast.dismiss(conflictId);
             if (!anyTable) {
+              promptGuard.end(conflictId);
               announceConflictSettled();
               return;
             }
             // A refusal gets the queue's own "could not be sent" notice (handleSyncFailed).
-            void keepMyChange(anyTable, mutationManager, detail.tableName, detail.rowId)
+            void keepMyChange(anyTable, mutationManager, detail.tableName, detail.rowId, detail)
+              .then(applied => (applied ? undefined : askAgainIfChanged(anyTable, detail)))
               .catch(err => logger.warn('Keep my change failed', 'replication', { err }))
-              .finally(announceConflictSettled);
+              .finally(() => {
+                promptGuard.end(conflictId);
+                announceConflictSettled();
+              });
           },
         },
       });

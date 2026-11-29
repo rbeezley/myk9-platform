@@ -63,12 +63,13 @@ pr="$(jq -r --arg sha "$sha" --arg repo "$repo" '
       and .base.ref == "main"
       and .head.repo != null
       and .head.repo.full_name == $repo
-      and (.head.sha | test("^[0-9a-f]{40}$")))
-  | "\(.number) \(.head.sha)"' <<<"$pulls")" ||
+      and (.head.sha | test("^[0-9a-f]{40}$"))
+      and ((.head.ref // "") | length > 0))
+  | "\(.number) \(.head.sha) \(.head.ref)"' <<<"$pulls")" ||
   answer false "pull request for $sha could not be read"
 [[ -n "$pr" ]] ||
   answer false "the pull request is not a merged same-repository PR into main whose merge commit is $sha"
-read -r pr_number head_sha <<<"$pr"
+read -r pr_number head_sha head_ref <<<"$pr"
 
 # b2. Migrations always rerun: the migration version guard reads the live
 # database, so a PR run's old answer cannot stand in for it. A truncated file
@@ -90,13 +91,17 @@ read -r file_count migration_count <<<"$file_info"
 # c. The LATEST CI run of the PR head, and only that one. An older green run
 # must never stand in for a newer one that failed, was cancelled or is still
 # running: the newest run is the one that tested the PR's final code.
+# A run is tied to the PR by its head branch and repository, never by its
+# `pull_requests` list: GitHub empties that list once the PR is merged, which
+# is always the case by the time this runs (MYK9-2588, first live merge #4556).
 runs="$(gh api "repos/$repo/actions/runs?event=pull_request&head_sha=$head_sha&per_page=20")" ||
   answer false "GitHub query for PR #$pr_number CI runs failed"
-latest="$(jq -r --arg head "$head_sha" --arg pr "$pr_number" '
+latest="$(jq -r --arg head "$head_sha" --arg ref "$head_ref" --arg repo "$repo" '
   [.workflow_runs[]?
     | select(.path == ".github/workflows/ci.yml"
         and .head_sha == $head
-        and any(.pull_requests[]?; .number == ($pr | tonumber)))]
+        and .head_branch == $ref
+        and .head_repository.full_name? == $repo)]
   | sort_by([(.run_number // 0), (.created_at // ""), .id]) | reverse
   | .[0] // empty
   | "\(.id) \(.status) \(.conclusion // "none")"' <<<"$runs")" ||

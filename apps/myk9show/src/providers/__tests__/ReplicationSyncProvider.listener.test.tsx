@@ -331,6 +331,44 @@ describe('ReplicationSyncProvider — replication:sync-failed listener', () => {
     await vi.waitFor(() => expect(toast.dismiss).toHaveBeenCalledWith('sync-failed:mut-1'));
   });
 
+  it('Try again and Discard are both off while either runs, and back on if it fails (MYK9-2359)', async () => {
+    let failRetry: (err: Error) => void = () => {};
+    retryFailedMutationMock.mockImplementationOnce(
+      () =>
+        new Promise<void>((_resolve, reject) => {
+          failRetry = reject;
+        })
+    );
+    renderProvider();
+    act(() => {
+      dispatchSyncFailed();
+    });
+    const options = vi.mocked(toast.error).mock.calls[0]?.[1] as ToastOptions;
+    const notice = render(
+      <>
+        {options.action}
+        {options.cancel}
+      </>
+    );
+    const tryAgain = notice.getByRole('button', { name: 'Try again' }) as HTMLButtonElement;
+    const discard = notice.getByRole('button', { name: 'Discard' }) as HTMLButtonElement;
+    expect(tryAgain.disabled).toBe(false);
+    expect(discard.disabled).toBe(false);
+
+    act(() => {
+      tryAgain.click();
+    });
+    expect(tryAgain.disabled).toBe(true);
+    expect(discard.disabled).toBe(true);
+
+    await act(async () => {
+      failRetry(new Error('offline'));
+    });
+    await vi.waitFor(() => expect(tryAgain.disabled).toBe(false));
+    expect(discard.disabled).toBe(false);
+    expect(toast.dismiss).not.toHaveBeenCalledWith('sync-failed:mut-1');
+  });
+
   it('a Discard that fails keeps the notice open (MYK9-2359)', async () => {
     discardFailedMutationMock.mockRejectedValueOnce(new Error('db'));
     renderProvider();

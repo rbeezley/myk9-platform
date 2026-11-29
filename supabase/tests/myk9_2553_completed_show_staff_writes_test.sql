@@ -105,8 +105,6 @@ select set_config('request.jwt.claims',
 do $$
 declare
   v_rows int;
-  v_result text;
-  v_time numeric;
 begin
   if (select status from public.classes where id = '00000000-0000-0000-0000-000002553031')
      is distinct from 'completed' then
@@ -119,15 +117,23 @@ begin
   if v_rows <> 1 then
     raise exception 'FAIL secretary score correction on a completed show changed % rows', v_rows;
   end if;
+  raise notice 'PASS secretary corrects a score in a completed class of a completed show';
+end;
+$$;
+reset role;
+-- Read back as the table owner: the authenticated role has column-level SELECT only.
+do $$
+declare
+  v_result text;
+  v_time numeric;
+begin
   select result_status, search_time_seconds into v_result, v_time
     from public.entries where id = '00000000-0000-0000-0000-000002553061';
   if v_result is distinct from 'qualified' or v_time is distinct from 45 then
     raise exception 'FAIL score correction not persisted: % / %', v_result, v_time;
   end if;
-  raise notice 'PASS secretary corrects a score in a completed class of a completed show';
 end;
 $$;
-reset role;
 
 -- 2. Edit an entry.
 select pg_temp.close_source_class();
@@ -135,7 +141,6 @@ set local role authenticated;
 do $$
 declare
   v_rows int;
-  v_handler text;
 begin
   if (select status from public.classes where id = '00000000-0000-0000-0000-000002553031')
      is distinct from 'completed' then
@@ -144,16 +149,21 @@ begin
   update public.entries set handler = 'MYK9-2553 Edited Handler'
    where id = '00000000-0000-0000-0000-000002553062';
   get diagnostics v_rows = row_count;
-  select handler into v_handler
-    from public.entries where id = '00000000-0000-0000-0000-000002553062';
-  if v_rows <> 1 or v_handler is distinct from 'MYK9-2553 Edited Handler' then
-    raise exception 'FAIL secretary entry edit on a completed show: % rows, handler %',
-      v_rows, v_handler;
+  if v_rows <> 1 then
+    raise exception 'FAIL secretary entry edit on a completed show changed % rows', v_rows;
   end if;
   raise notice 'PASS secretary edits an entry on a completed show';
 end;
 $$;
 reset role;
+do $$
+begin
+  if (select handler from public.entries where id = '00000000-0000-0000-0000-000002553062')
+     is distinct from 'MYK9-2553 Edited Handler' then
+    raise exception 'FAIL entry edit not persisted';
+  end if;
+end;
+$$;
 
 -- 3. Add a late entry (the replicated desk INSERT) for an exhibitor's dog: the entry form
 -- trigger must find or create the exhibitor's form on the completed show.
@@ -162,7 +172,6 @@ set local role authenticated;
 do $$
 declare
   v_rows int;
-  v_form uuid;
 begin
   if (select status from public.classes where id = '00000000-0000-0000-0000-000002553031')
      is distinct from 'completed' then
@@ -174,40 +183,46 @@ begin
     '00000000-0000-0000-0000-000002553031', '00000000-0000-0000-0000-000002553011',
     '00000000-0000-0000-0000-000002553021', 'confirmed', 'pending', 25, true);
   get diagnostics v_rows = row_count;
-  select registration_id into v_form
-    from public.entries where id = '00000000-0000-0000-0000-000002553064';
-  if v_rows <> 1 or v_form is null then
-    raise exception 'FAIL secretary late entry on a completed show: % rows, form %', v_rows, v_form;
+  if v_rows <> 1 then
+    raise exception 'FAIL secretary late entry on a completed show inserted % rows', v_rows;
   end if;
-  raise notice 'PASS secretary adds a late entry on a completed show and it gets a form';
+  raise notice 'PASS secretary adds a late entry on a completed show';
 end;
 $$;
 reset role;
+do $$
+begin
+  if not exists (select 1 from public.entries
+                  where id = '00000000-0000-0000-0000-000002553064'
+                    and registration_id is not null) then
+    raise exception 'FAIL late entry missing or has no entry form';
+  end if;
+end;
+$$;
 
 -- 4a. Change an entry's class through the established path (move_up_entry, which the app
 -- calls). The SHOW is completed; the destination CLASS is not (move_up_entry refuses a
 -- completed or cancelled destination class, a class rule, not a show rule).
 set local role authenticated;
 do $$
-declare
-  v_source text;
-  v_dest_count int;
 begin
   perform public.move_up_entry('00000000-0000-0000-0000-000002553063',
     '00000000-0000-0000-0000-000002553032', '00000000-0000-0000-0000-000002553065');
-  select entry_status into v_source
-    from public.entries where id = '00000000-0000-0000-0000-000002553063';
-  select count(*) into v_dest_count from public.entries
-   where id = '00000000-0000-0000-0000-000002553065'
-     and class_id = '00000000-0000-0000-0000-000002553032';
-  if v_source is distinct from 'moved' or v_dest_count <> 1 then
-    raise exception 'FAIL secretary class change on a completed show: source %, destination rows %',
-      v_source, v_dest_count;
-  end if;
   raise notice 'PASS secretary moves an entry to another class on a completed show';
 end;
 $$;
 reset role;
+do $$
+begin
+  if (select entry_status from public.entries where id = '00000000-0000-0000-0000-000002553063')
+       is distinct from 'moved'
+     or not exists (select 1 from public.entries
+                     where id = '00000000-0000-0000-0000-000002553065'
+                       and class_id = '00000000-0000-0000-0000-000002553032') then
+    raise exception 'FAIL class change: source not moved or destination entry missing';
+  end if;
+end;
+$$;
 
 -- 4b. Change a class itself (the completed one).
 set local role authenticated;

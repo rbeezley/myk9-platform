@@ -32,7 +32,10 @@ export function resultsRowToLeftClass(row: ResultsClassRow): WhatIsLeftClass {
 export function calculateResultsRowsLeft(
   rows: readonly ResultsClassRow[],
   trials: readonly WhatIsLeftTrial[] = [],
-  sent: Pick<WhatIsLeftInput, 'submissions' | 'scoreChanges' | 'handlerClashes' | 'flaggedPulls'> &
+  sent: Pick<
+    WhatIsLeftInput,
+    'submissions' | 'scoreChanges' | 'handlerClashes' | 'flaggedPulls' | 'paymentDue'
+  > &
     Partial<Pick<WhatIsLeftInput, 'entries'>> & {
       /** False = the entries read is stale or failed: the refund line reads unknown, whatever it holds. */
       entriesReadable?: boolean | undefined;
@@ -49,6 +52,7 @@ export function calculateResultsRowsLeft(
     scoreChanges: sent.scoreChanges,
     handlerClashes: sent.handlerClashes,
     flaggedPulls: sent.flaggedPulls,
+    paymentDue: sent.paymentDue,
   });
   if (sent.entriesReadable !== false) return left;
   return {

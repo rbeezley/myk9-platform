@@ -73,6 +73,7 @@ export default function ShowCloseStep() {
         submissions={inputs.submissions}
         scoreChanges={inputs.scoreChanges}
         flaggedPulls={flaggedPulls}
+        paymentDue={inputs.paymentDue}
       />
     </div>
   );

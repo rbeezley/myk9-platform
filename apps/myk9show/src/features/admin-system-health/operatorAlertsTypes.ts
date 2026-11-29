@@ -53,7 +53,7 @@ export interface OperatorAlertRow {
   dedupe_key: string | null;
   resolved_at: string | null;
   resolved_by: string | null;
-  /** MYK9-2402 page columns. Optional: the generated types predate them. */
+  /** MYK9-2402 page columns. */
   urgent?: boolean | null;
   page_state?: string | null;
   page_attempts?: number | null;

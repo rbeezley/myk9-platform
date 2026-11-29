@@ -54,16 +54,22 @@ interface ReadRecord {
   store: string;
   index: string | null;
   mode: string;
+  /** The key the read was bounded by (first argument), if any. */
+  key?: unknown;
 }
 
 let reads: ReadRecord[] = [];
 const originals: Array<() => void> = [];
 
 function recordReads() {
-  const wrap = (proto: object, method: string, describe: (self: never) => ReadRecord) => {
+  const wrap = (
+    proto: object,
+    method: string,
+    describe: (self: never, args: unknown[]) => ReadRecord
+  ) => {
     const original = (proto as Record<string, (...a: unknown[]) => unknown>)[method]!;
     (proto as Record<string, unknown>)[method] = function (this: never, ...args: unknown[]) {
-      reads.push(describe(this));
+      reads.push(describe(this, args));
       return original.apply(this, args);
     };
     originals.push(() => {
@@ -71,10 +77,11 @@ function recordReads() {
     });
   };
   for (const method of ['getAll', 'getAllKeys', 'openCursor', 'openKeyCursor']) {
-    wrap(IDBIndex.prototype, method, (self: IDBIndex) => ({
+    wrap(IDBIndex.prototype, method, (self: IDBIndex, args) => ({
       store: self.objectStore.name,
       index: self.name,
       mode: self.objectStore.transaction.mode,
+      key: args[0],
     }));
   }
   for (const method of ['getAll', 'getAllKeys', 'openCursor']) {
@@ -159,25 +166,19 @@ describe('scoped sync reads through the scope index (MYK9-2579)', () => {
   ];
 
   it.each([
-    ['show', 'tableName_showId', 'show-1'],
-    ['trial', 'tableName_trialId', 'trial-1'],
+    ['show', 'tableName_showId', 'show-1', 'show-2'],
+    ['trial', 'tableName_trialId', 'trial-1', 'trial-2'],
   ] as const)(
     'a steady-state %s-scoped sync makes no whole-table read, only index reads',
-    async (kind, indexName, value) => {
+    async (kind, indexName, value, other) => {
       const table = new PlainTable(newName());
       wire(table);
       const adapter = makeAdapter(kind, () => world);
       const scope = { value };
       await syncReplicatedTable(table, adapter, scope, { forceFullSync: true });
-      // A row of another scope is on the device and must stay out of the scope reads.
-      expect(
-        (await table.getAllOrThrow()).some(r => r.showId === 'show-2' || r.trialId === 'trial-2')
-      ).toBe(false);
-      await syncReplicatedTable(
-        table,
-        makeAdapter(kind, () => world),
-        { value: 'other' }
-      );
+      // The second scope is cached too, so an unbounded index read would return its rows.
+      await syncReplicatedTable(table, adapter, { value: other }, { forceFullSync: true });
+      expect((await table.getAllOrThrow()).length).toBe(4);
 
       reads = [];
       recordReads();
@@ -187,6 +188,12 @@ describe('scoped sync reads through the scope index (MYK9-2579)', () => {
       expect(reads.filter(wholeTable)).toEqual([]);
       expect(scopeReads(indexName).length).toBeGreaterThan(0);
       expect(scopeReads(indexName).every(r => r.mode === 'readonly')).toBe(true);
+      // Each indexed read is bounded to exactly this scope, not filtered after an unbounded read.
+      for (const read of scopeReads(indexName)) {
+        const range = read.key as IDBKeyRange;
+        expect(range.lower).toEqual([table.getTableName(), value]);
+        expect(range.upper).toEqual([table.getTableName(), value]);
+      }
     }
   );
 
@@ -206,7 +213,9 @@ describe('scoped sync reads through the scope index (MYK9-2579)', () => {
     wire(fresh);
     reads = [];
     await syncReplicatedTable(fresh, adapter, { value: 'show-1' });
-    expect(reads.filter(wholeTable)).toEqual([
+    expect(
+      reads.filter(wholeTable).map(({ store, index, mode }) => ({ store, index, mode }))
+    ).toEqual([
       { store: REPLICATION_STORES.REPLICATED_TABLES, index: 'tableName', mode: 'readonly' },
     ]);
   });
@@ -278,8 +287,7 @@ describe('scoped sync reads through the scope index (MYK9-2579)', () => {
         undefined,
         'user-a'
       );
-      who.current = 'user-b';
-      await table.batchSet([local('e-foreign', 'show-1', 't')], undefined, 'user-a');
+      await table.batchSet([local('e-foreign', 'show-1', 't')], undefined, 'user-b');
       table.hidden.add('e-guarded');
       const adapter = makeAdapter('show', () => []);
 
@@ -287,10 +295,9 @@ describe('scoped sync reads through the scope index (MYK9-2579)', () => {
       const whole = await view(table, adapter, false);
 
       expect(indexed).toEqual(whole);
-      expect(indexed.all).toContain('e-foreign');
-      expect(indexed.all).not.toContain('e-guarded');
-      expect(indexed.all).not.toContain('e-tomb');
-      expect(indexed.local).not.toContain('e-foreign');
+      // Guarded hidden by presentRows, tombstone dropped by filterLocalRows, foreign not mine.
+      expect(indexed.local).toEqual(['e-live']);
+      expect(indexed.all).toEqual(['e-foreign', 'e-live']);
     });
   });
 

@@ -2,9 +2,10 @@ import { Component, Suspense, type ReactNode } from 'react';
 import { lazyWithRetry } from '@/utils/lazyWithRetry';
 import { useNearViewport } from './useNearViewport';
 
-// The form brings in the database client (about 220 KB), which a guest who only reads the page
-// should never download (MYK9-2584). It loads when the section is near the viewport, or at once
-// when the address carries #get-started.
+// The form brings in the database client (about 220 KB), which must stay off the landing page's
+// startup path (MYK9-2584): the page paints without it, and the full app's idle preload
+// (RootRouter, MYK9-2140) fetches it later anyway. The form loads when its section is near the
+// viewport, or at once when the address carries #get-started.
 const ClubOnboarding = lazyWithRetry(() =>
   import('./ClubOnboarding').then(module => ({ default: module.ClubOnboarding }))
 );

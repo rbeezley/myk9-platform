@@ -3,7 +3,8 @@ import { platformFeeRatesQueryOptions } from '@/hooks/queries/platformFeeRatesQu
 import { formatPlatformFeeLabel } from '@/store/cartStore.helpers';
 
 // The read (and with it the database client) is fetched on demand, not with the landing page's
-// startup file (MYK9-2584): a guest who never scrolls to the fee never downloads it.
+// startup file (MYK9-2584), so the page paints without the client. The full app's idle preload
+// fetches the same chunk later, so this costs no extra download.
 const readLandingFeeRates = () =>
   import('@/hooks/queries/platformFeeRatesRead').then(module => module.readPlatformFeeRates());
 

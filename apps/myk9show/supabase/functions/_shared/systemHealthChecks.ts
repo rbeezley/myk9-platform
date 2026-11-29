@@ -30,6 +30,7 @@ import {
 import { platformSettingsSingletonCheck } from './platformSettingsChecks.ts';
 import { publicSchemaCreateAclCheck } from './publicSchemaAclChecks.ts';
 import { strayPublishedShowsCheck } from './strayShowChecks.ts';
+import { stripeReconciliationCheck } from './stripeReconciliationCheck.ts';
 
 export type HealthStatus = 'ok' | 'warn' | 'fail';
 
@@ -114,6 +115,8 @@ export interface RawProbeFacts {
   /** Row count of public.platform_settings as the runner read it (MYK9-781):
    * `{ count }` or `{ error }`. Every run. */
   platform_settings_singleton?: unknown;
+  /** stripe_reconciliation_last_result() as the runner read it (MYK9-1957). Every run. */
+  stripe_reconciliation?: unknown;
 }
 
 export interface BuildSnapshotOptions {
@@ -737,6 +740,7 @@ export function buildSnapshot(facts: unknown, opts: BuildSnapshotOptions): Healt
     strayPublishedShowsCheck(f.stray_published_shows, probedAt),
     classResultsPushCheck(f.class_results_push, probedAt),
     platformSettingsSingletonCheck(f.platform_settings_singleton, probedAt),
+    stripeReconciliationCheck(f.stripe_reconciliation, probedAt, opts.now),
   ];
 
   const previousByKey = new Map((opts.previousChecks ?? []).map(check => [check.key, check]));

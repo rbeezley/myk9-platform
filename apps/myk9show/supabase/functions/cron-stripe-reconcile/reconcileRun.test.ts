@@ -1,0 +1,196 @@
+// @vitest-environment node
+import { describe, expect, it, vi } from 'vitest';
+import { runAlertAdmin } from '../_shared/alertAdminCore';
+import { runReconcile, type ReconcileAlert, type ReconcileDeps } from './reconcileRun';
+import { createStripeReader, type Page, type ReconcileStripeClient } from './stripeReader';
+import type { OrderRow, PayoutRow } from './reconcileTypes';
+
+const NOW = new Date('2026-11-29T03:30:00Z');
+const created = Math.floor(Date.parse('2026-11-27T12:00:00Z') / 1000);
+
+const intent = (id: string, amount = 5000) => ({
+  id,
+  created,
+  livemode: false,
+  status: 'succeeded',
+  amount_received: amount,
+  metadata: { type: 'entry' },
+});
+
+const order = (pi: string, amountCents = 5000): OrderRow => ({
+  id: `order-${pi}`,
+  paymentIntentId: pi,
+  amountCents,
+  status: 'succeeded',
+  createdAt: '2026-11-27T12:00:00Z',
+});
+
+function empty<T>(): Promise<Page<T>> {
+  return Promise.resolve({ data: [], has_more: false });
+}
+
+/** Stripe with two pages of charges, nothing else, and an optional failure. */
+function stripeClient(opts: { failRefunds?: boolean } = {}): ReconcileStripeClient {
+  const pages: Record<string, Page<ReturnType<typeof intent>>> = {
+    first: { data: [intent('pi_1'), intent('pi_2')], has_more: true },
+    pi_2: { data: [intent('pi_3', 7000)], has_more: false },
+  };
+  return {
+    paymentIntents: {
+      list: async p => pages[p.starting_after ?? 'first'] ?? { data: [], has_more: false },
+      retrieve: vi.fn(),
+    },
+    refunds: {
+      list: async () => {
+        if (opts.failRefunds) throw new Error('Stripe API is unavailable');
+        return { data: [], has_more: false };
+      },
+      retrieve: vi.fn(),
+    },
+    transfers: { list: () => empty(), retrieve: vi.fn() },
+    disputes: { list: () => empty() },
+  };
+}
+
+/** The app as the store reads it; saveResult is the only write the store has. */
+function store(orders: OrderRow[], payouts: PayoutRow[] = []) {
+  const saved: Record<string, unknown>[] = [];
+  const s: ReconcileDeps['store'] = {
+    readSettings: async () => ({ livemode: false, livemodeSince: null }),
+    readStatus: async () =>
+      saved.length
+        ? { scheduledAt: null, finishedAt: null, result: saved[saved.length - 1] ?? null }
+        : null,
+    saveResult: async result => {
+      saved.push(result);
+    },
+    ordersTouchedSince: async () => orders,
+    ordersByIntent: async ids => orders.filter(o => [...ids].includes(o.paymentIntentId ?? '')),
+    refundRequestsByIntent: async () => [],
+    ledgerTouchedSince: async () => [],
+    ledgerByRefund: async () => [],
+    attemptsTouchedOrPending: async () => [],
+    attemptsByRefund: async () => [],
+    payoutsTouchedSince: async () => payouts,
+    payoutsCompletedSince: async () => [],
+    payoutsByTransfer: async () => [],
+    alertedDisputeIds: async () => [],
+  };
+  return { store: s, saved };
+}
+
+const quiet = { log: vi.fn(), error: vi.fn() };
+
+function deps(
+  over: Partial<ReconcileDeps> & Pick<ReconcileDeps, 'store' | 'alert'>
+): ReconcileDeps {
+  return {
+    stripe: createStripeReader(stripeClient(), false),
+    mode: 'test',
+    now: NOW,
+    logger: quiet,
+    ...over,
+  };
+}
+
+describe('runReconcile', () => {
+  it('compares charges across two Stripe pages and stores an ok result with the counts', async () => {
+    const { store: s, saved } = store([order('pi_1'), order('pi_2'), order('pi_3', 7000)]);
+    const alert = vi.fn<ReconcileAlert>();
+    const result = await runReconcile(deps({ store: s, alert }));
+    expect(alert).not.toHaveBeenCalled();
+    expect(result).toMatchObject({
+      status: 'ok',
+      mode: 'test',
+      counts: { charges: 3, refunds: 0, transfers: 0, disputes: 0 },
+      differences: 0,
+    });
+    expect(saved).toEqual([result]);
+  });
+
+  it('raises one alert per difference, keyed stripe-reconcile-<kind>-<id>, and stores warn', async () => {
+    const { store: s, saved } = store([order('pi_1'), order('pi_2')]); // pi_3 has no order
+    const alert = vi.fn<ReconcileAlert>();
+    const result = await runReconcile(deps({ store: s, alert }));
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect(alert).toHaveBeenCalledWith(
+      "Stripe check: a charge does not match the app's records",
+      expect.stringContaining('$70.00'),
+      expect.objectContaining({
+        source: 'cron-stripe-reconcile',
+        dedupeKey: 'stripe-reconcile-charge-pi_3',
+        skipEmailOnDuplicate: true,
+      })
+    );
+    expect(result).toMatchObject({
+      status: 'warn',
+      differences: 1,
+      difference_keys: ['stripe-reconcile-charge-pi_3'],
+    });
+    expect(saved).toHaveLength(1);
+  });
+
+  it('a Stripe read failure records fail, raises no difference alerts and keeps pending refund ids', async () => {
+    const { store: s, saved } = store([order('pi_1')]);
+    saved.push({ status: 'ok', unresolved_refund_ids: ['re_pending'] });
+    const alert = vi.fn<ReconcileAlert>();
+    const result = await runReconcile(
+      deps({
+        store: s,
+        alert,
+        stripe: createStripeReader(stripeClient({ failRefunds: true }), false),
+      })
+    );
+    expect(result).toMatchObject({
+      status: 'fail',
+      error: 'Stripe API is unavailable',
+      unresolved_refund_ids: ['re_pending'],
+      differences: 0,
+    });
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect(alert).toHaveBeenCalledWith(
+      'Stripe check could not finish',
+      expect.any(String),
+      expect.objectContaining({ dedupeKey: 'stripe-reconcile-run-2026-11-29' })
+    );
+    expect(saved[saved.length - 1]).toEqual(result);
+  });
+
+  it('records fail when the key mode and platform_settings disagree, before reading Stripe', async () => {
+    const { store: s } = store([]);
+    const list = vi.fn();
+    const client = { ...stripeClient(), paymentIntents: { list, retrieve: vi.fn() } };
+    const result = await runReconcile(
+      deps({
+        store: { ...s, readSettings: async () => ({ livemode: true, livemodeSince: null }) },
+        alert: vi.fn<ReconcileAlert>(),
+        stripe: createStripeReader(client, false),
+      })
+    );
+    expect(result.status).toBe('fail');
+    expect(result.error).toContain('test mode');
+    expect(list).not.toHaveBeenCalled();
+  });
+
+  it('two runs with the same difference leave one alert row and send one email', async () => {
+    const { store: s } = store([order('pi_1'), order('pi_2')]);
+    const openKeys = new Set<string>();
+    const sendEmail = vi.fn(async () => ({ sent: true }));
+    // alertAdmin's real orchestration over the partial unique index on open (source, dedupe_key).
+    const alert: ReconcileAlert = (subject, _html, options) =>
+      runAlertAdmin(subject, {
+        insert: async () => {
+          const key = `${options.source}|${options.dedupeKey}`;
+          if (openKeys.has(key)) return { error: { code: '23505', message: 'duplicate' } };
+          openKeys.add(key);
+          return { error: null };
+        },
+        sendEmail,
+        skipEmailOnDuplicate: options.skipEmailOnDuplicate,
+      });
+    await runReconcile(deps({ store: s, alert }));
+    await runReconcile(deps({ store: s, alert, now: new Date('2026-11-30T03:30:00Z') }));
+    expect([...openKeys]).toEqual(['cron-stripe-reconcile|stripe-reconcile-charge-pi_3']);
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+  });
+});

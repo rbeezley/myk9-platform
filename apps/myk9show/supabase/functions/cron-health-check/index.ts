@@ -218,6 +218,7 @@ async function runHealthSnapshot(
     publishedShows,
     { data: classResultsPush, error: classResultsPushError },
     platformSettingsRows,
+    { data: stripeReconciliation, error: stripeReconciliationError },
   ] = await Promise.all([
     supabase.rpc('system_health_probe', {
       p_include_expensive: mode === 'full',
@@ -233,6 +234,8 @@ async function runHealthSnapshot(
     readPlatformSettingsRowCount(() =>
       supabase.from('platform_settings').select('id', { count: 'exact', head: true })
     ),
+    // MYK9-1957: the nightly Stripe check's stored result. One row, every run.
+    supabase.rpc('stripe_reconciliation_last_result'),
   ]);
 
   const source = runToken ? `${DEFAULT_SOURCE}:manual:${runToken}` : DEFAULT_SOURCE;
@@ -273,6 +276,9 @@ async function runHealthSnapshot(
         ? { error: classResultsPushError.message }
         : classResultsPush,
       platform_settings_singleton: platformSettingsRows,
+      stripe_reconciliation: stripeReconciliationError
+        ? { error: stripeReconciliationError.message }
+        : stripeReconciliation,
     },
     {
       now: Date.now(),

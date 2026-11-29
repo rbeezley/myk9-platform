@@ -93,6 +93,8 @@ export default defineConfig({
       '../../supabase/functions/send-results/authz.test.ts',
       '../../supabase/functions/send-results/testClub.test.ts',
       '../../supabase/functions/send-email/authz.test.ts',
+      '../../supabase/functions/send-email/entryDecisionEmail.test.ts',
+      '../../supabase/functions/_shared/exhibitorRecipient.test.ts',
       '../../supabase/functions/send-email/recipientResolution.test.ts',
       '../../supabase/functions/send-registration-email/*.test.ts',
       '../../supabase/functions/validate-passcode/*.test.ts',

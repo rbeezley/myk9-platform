@@ -7,6 +7,7 @@ import { decisionEmailContext, sortDecidedEntries, type DecisionStepType } from 
 import { buildLifecycleEmailDraft } from './render';
 import { joinNames } from './multiEntryDecision';
 import { saveDecisionEmailJob } from './saveDecisionEmailJob';
+import { exhibitorEmailRecipient } from './exhibitorEmailRecipient';
 
 const EMAIL_NAME: Record<DecisionStepType, { lower: string; title: string }> = {
   accepted: { lower: 'acceptance', title: 'Acceptance' },
@@ -120,14 +121,15 @@ export function useSendDecisionEmail({
       const [entry] = entries;
       if (!entry) return;
       const { lower: emailName, title: emailTitle } = EMAIL_NAME[stepType];
-      const ownerName = entry.ownerName?.trim();
+      const recipient = exhibitorEmailRecipient(entry);
+      const ownerName = recipient.name ?? undefined;
       const who = ownerName || 'the exhibitor';
       // She may have switched shows inside the Undo window: every notice names the dog, and the
       // show and the way back to it when that show is no longer the one on screen. Asked when
       // each notice is shown, since the send below takes time and she may move again.
       const where = () => whichEntry(entries, decidedOnShowName, entry.showId);
 
-      if (!entry.ownerEmail?.trim()) {
+      if (!recipient.email) {
         toast.info(
           `${ownerName || 'The exhibitor'} has no email on file, so no ${emailName} email was sent${where().about}.`,
           UNTIL_CLOSED

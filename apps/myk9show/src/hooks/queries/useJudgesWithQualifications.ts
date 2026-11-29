@@ -9,8 +9,9 @@ import { mapDatabaseToUser } from '@/services/mappers/userMappers';
 
 /**
  * 'always': refetch on every window focus (the Edit Show reason below). 'when-stale': refetch
- * on focus or reconnect only once staleTime has passed, for a show-day screen whose tablet
- * switches apps and drops venue Wi-Fi all day.
+ * on focus only once staleTime has passed, for a show-day screen whose tablet switches apps all
+ * day. Both modes refetch on reconnect only once stale: that is the app default since
+ * MYK9-2595, and 'when-stale' pins it explicitly.
  */
 export type JudgeListRefresh = 'always' | 'when-stale';
 

@@ -11,14 +11,21 @@ vi.mock('@/services/database/judges', () => ({
 }));
 
 function observerOptions(refresh?: JudgeListRefresh) {
-  // The app's own client, so its defaults (refetchOnReconnect: true since MYK9-2595) are the real ones.
+  // The app's own client, so its defaults (stale-only reconnect since MYK9-2595) are the real ones.
   const queryClient = createAppQueryClient();
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   );
   renderHook(() => useJudgesWithQualifications(true, refresh), { wrapper });
   const query = queryClient.getQueryCache().find({ queryKey: ['judges', 'withQualifications'] });
-  return query?.observers[0]?.options;
+  const options = query?.observers[0]?.options;
+  if (!query || !options) return options;
+  // The app default is a rule over the query (MYK9-2595); resolve it as TanStack does.
+  const reconnect = options.refetchOnReconnect;
+  return {
+    ...options,
+    refetchOnReconnect: typeof reconnect === 'function' ? reconnect(query) : reconnect,
+  };
 }
 
 describe('useJudgesWithQualifications refresh mode (MYK9-1323)', () => {

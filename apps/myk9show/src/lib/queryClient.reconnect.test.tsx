@@ -33,9 +33,49 @@ describe('app query client on reconnect', () => {
     vi.restoreAllMocks();
   });
 
-  it('defaults to refetching stale queries only', () => {
-    const queries = createAppQueryClient().getDefaultOptions().queries ?? {};
-    expect(queries.refetchOnReconnect).toBe(true);
+  // A query that runs offline (`networkMode: 'always'`) answers from the device
+  // while there is no signal, so that answer is provisional and fresh-looking.
+  // It must recheck the server on every reconnect, as it did under 'always'
+  // (review of #4610: the ringside front door kept "couldn't confirm").
+  it('still refetches an offline-capable query with fresh data', async () => {
+    const client = createAppQueryClient();
+    const queryFn = vi.fn().mockResolvedValue({ entered: false });
+    function Screen() {
+      useQuery({ queryKey: ['answered-offline'], queryFn, networkMode: 'always' });
+      return null;
+    }
+    render(
+      <QueryClientProvider client={client}>
+        <Screen />
+      </QueryClientProvider>
+    );
+    await waitFor(() => expect(queryFn).toHaveBeenCalledTimes(1));
+
+    reconnect();
+
+    await waitFor(() => expect(queryFn).toHaveBeenCalledTimes(2));
+    client.clear();
+  });
+
+  it('lets a query that runs offline opt out explicitly', async () => {
+    const client = createAppQueryClient();
+    const queryFn = vi.fn().mockResolvedValue('data');
+    function Screen() {
+      useQuery({ queryKey: ['opt-out'], queryFn, networkMode: 'always', refetchOnReconnect: true });
+      return null;
+    }
+    render(
+      <QueryClientProvider client={client}>
+        <Screen />
+      </QueryClientProvider>
+    );
+    await waitFor(() => expect(queryFn).toHaveBeenCalledTimes(1));
+
+    reconnect();
+    await settle();
+
+    expect(queryFn).toHaveBeenCalledTimes(1);
+    client.clear();
   });
 
   it('does not refetch a query whose data is still fresh', async () => {

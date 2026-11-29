@@ -45,6 +45,12 @@ function world(seed: StoredAlert[] = []) {
   };
   const alert = vi.fn(
     async (subject: string, _html: string, options: AlertRowOptions & AlertDeliveryOptions) => {
+      // The (source, dedupe_key) partial unique index: an open twin keeps its row.
+      const twin = rows.find(
+        r =>
+          r.source === options.source && r.dedupeKey === options.dedupeKey && r.resolvedAt === null
+      );
+      if (twin) return;
       rows.push({
         id: `alert-${rows.length + 1}`,
         source: options.source ?? 'unspecified',
@@ -149,31 +155,135 @@ describe('waitlist cron alert closes itself', () => {
     expect(w.rows.map(r => r.resolvedAt)).toEqual([null, null, null]);
   });
 
-  it.each(['Expiry notice w-1: enqueue failed', 'Process w-1: network down'])(
-    'an unsent exhibitor notice (%s) keeps the alert open after a good run',
-    async raw => {
+  describe('an exhibitor notice that was not sent', () => {
+    const at = (time: string) => ({ now: () => new Date(`2026-10-20T${time}Z`) });
+    const failing = (w: ReturnType<typeof world>, time: string, errors: string[]) =>
+      runMonitoredWaitlistCron({
+        ...base,
+        alert: w.alert,
+        resolveAlerts: w.resolveAlerts,
+        ...at(time),
+        work: async () => ({ errors }),
+      });
+    const missed = (w: ReturnType<typeof world>) =>
+      w.rows.filter(r => r.title === 'Waitlist expiry notice not sent');
+
+    it('raises one alert per entry with the right certainty', async () => {
       const w = world();
-      await runMonitoredWaitlistCron({
-        ...base,
-        alert: w.alert,
-        resolveAlerts: w.resolveAlerts,
-        now: () => new Date('2026-10-20T09:00:00Z'),
-        work: async () => ({ errors: [raw] }),
+      await failing(w, '09:00:00', [
+        'Expiry notice w-1: enqueue failed',
+        'Process w-2: network down',
+        'Expiry notice w-3: enqueue failed',
+        'Offer step: x',
+      ]);
+      expect(missed(w).map(r => [r.source, r.dedupeKey, r.detail])).toEqual([
+        [
+          'cron-waitlist-expiration',
+          'waitlist-notice-missed:w-1',
+          {
+            message:
+              'The expiry notice for waitlist entry w-1 was not sent. Tell the exhibitor yourself, then resolve this alert.',
+          },
+        ],
+        [
+          'cron-waitlist-expiration',
+          'waitlist-notice-missed:w-2',
+          {
+            message:
+              'The expiry notice for waitlist entry w-2 may not have been sent. Check with the exhibitor, then resolve this alert.',
+          },
+        ],
+        [
+          'cron-waitlist-expiration',
+          'waitlist-notice-missed:w-3',
+          {
+            message:
+              'The expiry notice for waitlist entry w-3 was not sent. Tell the exhibitor yourself, then resolve this alert.',
+          },
+        ],
+      ]);
+      const run = w.rows.find(r => r.title === 'Waitlist expiration cron failed');
+      expect(run?.detail).toEqual({
+        message:
+          'The waitlist expiry job failed while offering open spots. 3 exhibitor notices need follow-up; see the separate alerts.',
       });
-      await runMonitoredWaitlistCron({
-        ...base,
-        alert: w.alert,
-        resolveAlerts: w.resolveAlerts,
-        now: () => new Date('2026-10-20T09:15:00Z'),
-        work: async () => ({ errors: [] }),
+      expect(JSON.stringify(w.rows)).not.toContain('true');
+    });
+
+    it('a good run closes the run alert and leaves every missed-notice alert open', async () => {
+      const w = world();
+      await failing(w, '09:00:00', [
+        'Expiry notice w-1: enqueue failed',
+        'Process w-2: network down',
+        'Expiry notice w-3: enqueue failed',
+      ]);
+      await failing(w, '09:15:00', []);
+      expect(missed(w).map(r => r.resolvedAt)).toEqual([null, null, null]);
+      expect(w.rows.find(r => r.title === 'Waitlist expiration cron failed')?.resolvedAt).not.toBe(
+        null
+      );
+    });
+
+    it('a retry in the same window that fails a new entry adds that entry alert', async () => {
+      const w = world();
+      await failing(w, '09:00:00', ['Expiry notice w-1: enqueue failed']);
+      await failing(w, '09:05:00', [
+        'Expiry notice w-1: enqueue failed',
+        'Expiry notice w-4: enqueue failed',
+      ]);
+      expect(missed(w).map(r => r.dedupeKey)).toEqual([
+        'waitlist-notice-missed:w-1',
+        'waitlist-notice-missed:w-4',
+      ]);
+    });
+
+    it('confirmed wins when one entry has both kinds of error', async () => {
+      const w = world();
+      await failing(w, '09:00:00', ['Process w-1: x', 'Expiry notice w-1: enqueue failed']);
+      expect(missed(w)).toHaveLength(1);
+      expect(missed(w)[0].detail.message).toContain('was not sent');
+    });
+
+    it('a failure raising one alert does not stop the others or fail the run', async () => {
+      const w = world();
+      w.alert.mockImplementationOnce(async () => {}); // the run alert
+      w.alert.mockImplementationOnce(async () => {
+        throw new Error('insert down');
       });
-      expect(w.rows).toHaveLength(1);
-      expect(w.rows[0].resolvedAt).toBeNull();
-      expect(w.rows[0].detail.message).toContain('needs a manual follow-up');
-      expect(w.rows[0].detail.message).toContain('w-1');
-      expect(JSON.stringify(w.rows[0].detail)).not.toContain('true');
-    }
-  );
+      const response = await failing(w, '09:00:00', [
+        'Expiry notice w-1: enqueue failed',
+        'Expiry notice w-2: enqueue failed',
+      ]);
+      expect(response.status).toBe(500);
+      expect(missed(w).map(r => r.dedupeKey)).toEqual(['waitlist-notice-missed:w-2']);
+    });
+  });
+
+  it('closes a legacy run alert only when it holds no unsent-notice error', async () => {
+    const legacy = (id: string, errors: string[]) =>
+      other({
+        id,
+        source: 'cron-waitlist-expiration',
+        dedupeKey: `waitlist-expiration:${id}`,
+        detail: { errors },
+      });
+    const w = world([
+      legacy('notice', ['Offer step: x', 'Expiry notice x: enqueue failed']),
+      legacy('process', ['Process x: boom']),
+      legacy('offer', ['Offer step: canceling statement due to statement timeout']),
+    ]);
+    await runMonitoredWaitlistCron({
+      ...base,
+      alert: w.alert,
+      resolveAlerts: w.resolveAlerts,
+      work: async () => ({ errors: [] }),
+    });
+    expect(w.rows.map(r => [r.id, r.resolvedAt === null])).toEqual([
+      ['notice', true],
+      ['process', true],
+      ['offer', false],
+    ]);
+  });
 
   it.each(['Fetch expired: boom', 'Offer step: statement timeout', 'Expire w-1: failed'])(
     'a retried failure (%s) still closes after a good run',
@@ -248,11 +358,11 @@ describe('waitlist cron failure alert says what failed in plain words', () => {
     ['Expire o1: failed', 'The waitlist expiry job failed while expiring an offer.'],
     [
       'Process o1: x',
-      'An exhibitor notice about an expired waitlist offer may not have been sent and needs a manual follow-up (waitlist entry o1).',
+      'The waitlist expiry job failed. 1 exhibitor notice needs follow-up; see the separate alert.',
     ],
     [
       'Expiry notice o1: enqueue failed',
-      'An exhibitor notice about an expired waitlist offer was not sent and needs a manual follow-up (waitlist entry o1).',
+      'The waitlist expiry job failed. 1 exhibitor notice needs follow-up; see the separate alert.',
     ],
     [
       'Mail-in notice o1: x',

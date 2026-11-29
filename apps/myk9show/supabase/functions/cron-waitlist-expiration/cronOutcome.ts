@@ -7,10 +7,12 @@ import {
   type CronCheckInClient,
 } from '../_shared/sentryCronCheckIn.ts';
 import {
-  FOLLOW_UP_KEY,
-  FOLLOW_UP_TEXT,
+  legacyAlertHoldsMissedNotice,
+  MISSED_NOTICE_KEY_PREFIX,
+  MISSED_NOTICE_TITLE,
+  missedNoticeSentence,
+  missedNotices,
   plainWaitlistFailure,
-  unretriedEntries,
 } from './cronFailureCopy.ts';
 
 const MONITOR_SLUG = 'cron-waitlist-expiration';
@@ -103,8 +105,9 @@ export async function runMonitoredWaitlistCron<T extends CronResults>(args: {
         MONITOR_SLUG,
         { dedupeKeyPrefix: DEDUPE_PREFIX },
         `Closed on its own: the next waitlist expiry run succeeded at ${now().toISOString()}.`,
-        // An alert that names an unsent exhibitor notice stays for a person.
-        row => row.detail?.[FOLLOW_UP_KEY] === undefined
+        // Older run alerts kept the raw errors: one naming an unsent exhibitor
+        // notice stays for a person. New ones never hold that fact (see below).
+        row => !legacyAlertHoldsMissedNotice(row.detail)
       );
     } catch (resolveError) {
       logger.warn('Waitlist cron alert resolve failed:', resolveError);
@@ -123,16 +126,33 @@ export async function runMonitoredWaitlistCron<T extends CronResults>(args: {
     const windowStart = new Date(Math.floor(startedAt.getTime() / CRON_WINDOW_MS) * CRON_WINDOW_MS);
     try {
       const message = plainWaitlistFailure(errors);
-      const followUp = unretriedEntries(errors).length > 0;
       await args.alert('Waitlist expiration cron failed', `<p>${message}</p>`, {
         source: MONITOR_SLUG,
         severity: 'error',
         dedupeKey: `${DEDUPE_PREFIX}${windowStart.toISOString()}`,
         skipEmailOnDuplicate: true,
-        detail: followUp ? { message, [FOLLOW_UP_KEY]: FOLLOW_UP_TEXT } : { message },
+        detail: { message },
       });
     } catch (alertError) {
       logger.warn('Waitlist cron alert failed:', alertError);
+    }
+    // One alert per entry whose exhibitor may not have been told. The key never
+    // matches DEDUPE_PREFIX, so a good run cannot close it. A repeat for the same
+    // entry hits the open row's unique index and keeps it (alertAdmin treats that
+    // as a benign dedupe); once a person resolves it, a new failure alerts again.
+    for (const notice of missedNotices(errors)) {
+      const text = missedNoticeSentence(notice);
+      try {
+        await args.alert(MISSED_NOTICE_TITLE, `<p>${text}</p>`, {
+          source: MONITOR_SLUG,
+          severity: 'error',
+          dedupeKey: `${MISSED_NOTICE_KEY_PREFIX}${notice.entryId}`,
+          skipEmailOnDuplicate: true,
+          detail: { message: text },
+        });
+      } catch (alertError) {
+        logger.warn('Waitlist missed-notice alert failed:', alertError);
+      }
     }
     const body =
       error instanceof CronWorkFailure

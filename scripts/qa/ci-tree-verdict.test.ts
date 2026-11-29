@@ -84,7 +84,7 @@ function pr(overrides: Record<string, unknown> = {}) {
     merged_at: '2026-11-28T10:00:00Z',
     merge_commit_sha: SHA,
     base: { ref: 'main' },
-    head: { sha: HEAD, repo: { full_name: REPO } },
+    head: { sha: HEAD, ref: 'claude/feature', repo: { full_name: REPO } },
     ...overrides,
   };
 }
@@ -98,7 +98,10 @@ function ciRun(id: number, overrides: Record<string, unknown> = {}) {
     id,
     path: '.github/workflows/ci.yml',
     head_sha: HEAD,
-    pull_requests: [{ number: 42 }],
+    head_branch: 'claude/feature',
+    head_repository: { full_name: REPO },
+    // GitHub empties this once the PR merges; the verdict never reads it.
+    pull_requests: [],
     status: 'completed',
     conclusion: 'success',
     created_at: `2026-11-28T09:0${id % 10}:00Z`,
@@ -205,16 +208,28 @@ describe('ci-tree-verdict.sh: may a main push run skip its jobs?', () => {
     expect(outputWith({ pulls: { body: [pr(), pr({ number: 43 })] } })).toBe(FALSE);
   });
 
-  it('says false when the only run belongs to another PR number (same head SHA)', () => {
-    const other = runsBody([ciRun(RUN, { pull_requests: [{ number: 99 }] })]);
-    expect(outputWith({ runs: { body: other } })).toBe(FALSE);
+  it('says true although the merged run lists no pull requests (as GitHub reports it after the merge)', () => {
+    expect(outputWith({ runs: { body: runsBody([ciRun(RUN, { pull_requests: [] })]) } })).toBe(
+      TRUE
+    );
+    expect(
+      outputWith({ runs: { body: runsBody([ciRun(RUN, { pull_requests: undefined })]) } })
+    ).toBe(TRUE);
   });
 
-  it('says false when the run lists no pull requests', () => {
-    const none = runsBody([ciRun(RUN, { pull_requests: [] })]);
-    expect(outputWith({ runs: { body: none } })).toBe(FALSE);
-    const absent = runsBody([ciRun(RUN, { pull_requests: undefined })]);
-    expect(outputWith({ runs: { body: absent } })).toBe(FALSE);
+  it.each([
+    ['another head branch', { head_branch: 'claude/other' }],
+    ['no head branch', { head_branch: undefined }],
+    ['a fork head repository', { head_repository: { full_name: 'someone/fork' } }],
+    ['no head repository', { head_repository: null }],
+  ])('says false when the only run has %s (same head SHA)', (_label, over) => {
+    expect(outputWith({ runs: { body: runsBody([ciRun(RUN, over)]) } })).toBe(FALSE);
+  });
+
+  it('says false when the PR has no head ref', () => {
+    expect(
+      outputWith({ pulls: { body: [pr({ head: { sha: HEAD, repo: { full_name: REPO } } })] } })
+    ).toBe(FALSE);
   });
 
   it('says false when the commit touches supabase/migrations (the guard reads live state)', () => {

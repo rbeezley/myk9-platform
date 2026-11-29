@@ -47,8 +47,17 @@ export async function sendGuardedNotification(
   payload: string,
   options?: Record<string, unknown>
 ): Promise<unknown> {
-  if (!isAllowedPushEndpoint(subscription.endpoint)) {
-    throw new PushEndpointRefusedError(endpointHostForLog(subscription.endpoint));
+  // Send the canonical href that passed the check, never the stored string: web-push
+  // derives the request host with legacy url.parse, which can read an odd authority
+  // differently from WHATWG URL.
+  let canonical: string;
+  try {
+    canonical = new URL(subscription.endpoint).href;
+  } catch {
+    throw new PushEndpointRefusedError('unparseable');
   }
-  return webpush.sendNotification(subscription, payload, options);
+  if (!isAllowedPushEndpoint(canonical)) {
+    throw new PushEndpointRefusedError(endpointHostForLog(canonical));
+  }
+  return webpush.sendNotification({ ...subscription, endpoint: canonical }, payload, options);
 }

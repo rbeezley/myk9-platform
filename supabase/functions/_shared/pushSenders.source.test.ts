@@ -14,6 +14,8 @@ const ROOTS = [
   resolve(__dirname, '../../../apps/myk9show/supabase/functions'),
 ];
 
+const filesPerRoot = new Map<string, number>();
+
 function sources(): [string, string][] {
   const out: [string, string][] = [];
   const walk = (root: string, dir: string) => {
@@ -22,6 +24,7 @@ function sources(): [string, string][] {
       if (entry === 'node_modules') continue;
       if (statSync(full).isDirectory()) walk(root, full);
       else if (entry.endsWith('.ts') && !/\.test\.ts$/.test(entry)) {
+        filesPerRoot.set(root, (filesPerRoot.get(root) ?? 0) + 1);
         out.push([full.slice(root.length + 1).replaceAll('\\', '/'), readFileSync(full, 'utf8')]);
       }
     }
@@ -47,7 +50,10 @@ describe('server-side push senders', () => {
   it('walks both trees (known-answer)', () => {
     const names = all.map(([name]) => name);
     expect(names).toContain('_shared/pushSend.ts');
-    expect(names.length).toBeGreaterThan(100);
+    expect(ROOTS).toHaveLength(2);
+    for (const root of ROOTS) {
+      expect(filesPerRoot.get(root) ?? 0, `${root} contributed no files`).toBeGreaterThan(0);
+    }
   });
 
   it.each(SENDERS)('%s sends through the allowlist guard', name => {

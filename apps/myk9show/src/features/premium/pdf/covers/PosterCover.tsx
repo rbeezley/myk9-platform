@@ -285,7 +285,7 @@ function composeClosing(entryCloseDate: string | null, org: string | null): Clos
   return {
     date: formatPremiumDate(entryCloseDate),
     // MYK9-2611: AKC asks for the closing time; the stored close is a whole day, closing at the end of it.
-    detail: formatClosingTime(entryCloseDate) ?? (org === 'AKC' ? ENTRY_WINDOW_TIME.closes : null),
+    detail: org === 'AKC' ? ENTRY_WINDOW_TIME.closes : formatClosingTime(entryCloseDate),
   };
 }
 

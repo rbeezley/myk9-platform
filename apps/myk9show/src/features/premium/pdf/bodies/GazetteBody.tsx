@@ -142,7 +142,12 @@ export function GazetteBody({ data, tokens }: Props) {
                     color: tokens.secondaryColor,
                   }}
                 >
-                  {trial.date ? `${trial.name} · ${trial.date}` : trial.name}
+                  {[
+                    trial.date ? `${trial.name} · ${trial.date}` : trial.name,
+                    trial.eventNumber ? `Event ${trial.eventNumber}` : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
                 </Text>
                 {trial.classLabels.length > 0 && (
                   <Text style={denseStyle}>{trial.classLabels.join(' · ')}</Text>

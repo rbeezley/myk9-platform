@@ -17,7 +17,7 @@ export const STAGE_2: MockShowStage = {
         },
         {
           id: '8.2',
-          text: 'At the Show Desk, check in the dogs for your first class.',
+          text: 'At the check-in desk, check in the dogs for your first class.',
           shouldSee: 'each dog marked as checked in.',
         },
         {
@@ -28,7 +28,7 @@ export const STAGE_2: MockShowStage = {
         {
           id: '8.4',
           text: 'Add one late entry at the desk, paid in cash.',
-          shouldSee: 'the dog join the class, at the day-of-show fee.',
+          shouldSee: 'the dog join the class, at the day-of-show fee if entries have closed.',
         },
         {
           id: '8.5',
@@ -80,7 +80,7 @@ export const STAGE_2: MockShowStage = {
         {
           id: '10.1',
           text: 'Switch your second class to paper scoring.',
-          shouldSee: 'the class marked as scored on paper.',
+          shouldSee: 'Scores on paper chosen when you open the class again.',
         },
         {
           id: '10.2',

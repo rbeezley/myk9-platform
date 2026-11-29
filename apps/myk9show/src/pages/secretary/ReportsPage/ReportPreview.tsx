@@ -108,6 +108,8 @@ export function ReportPreview({
   }, [report, show, isLoading, isError, trialId, classId, trials, classes, entries]);
 
   const pdfResult = useBuiltReportPdf(pdfDataSet, report, sortOrder, pdfRetryKey);
+  // The renderer (and jsPDF) loads on demand, so a new selection has no bytes for a moment.
+  const isBuildingPdf = Boolean(report?.buildPdf && pdfDataSet && !pdfResult);
 
   // Renders the built PDF into the same iframe the markup path uses. Revokes
   // the previous object URL on every change and on unmount so a re-render
@@ -456,6 +458,11 @@ export function ReportPreview({
       {isRefreshing && (
         <p role="status" aria-live="polite" className="p-2 text-sm text-muted-foreground">
           Updating the report with the latest changes…
+        </p>
+      )}
+      {!isRefreshing && isBuildingPdf && (
+        <p role="status" aria-live="polite" className="p-2 text-sm text-muted-foreground">
+          Building the sheet…
         </p>
       )}
       <div className="min-w-[8.5in]">

@@ -354,6 +354,36 @@ describe('ReportPreview', () => {
       await userEvent.click(retry);
       expect(buildPdf).toHaveBeenCalledTimes(2);
     });
+
+    it('says the sheet is building while the renderer loads, then shows it (MYK9-2582)', async () => {
+      let finish: (bytes: Uint8Array) => void = () => undefined;
+      getReportById('check-in-sheet')!.buildPdf = vi.fn(
+        () => new Promise<Uint8Array>(resolve => (finish = resolve))
+      );
+
+      render(
+        <ReportPreview
+          reportType="check-in-sheet"
+          show={show}
+          trials={trials}
+          classes={classes}
+          entries={[entries[0]!]}
+          trialId="trial-1"
+          classId="class-1"
+          dogId="all"
+          sortOrder="run-order"
+          isLoading={false}
+          isError={false}
+          dataState="ready"
+        />
+      );
+
+      expect(await screen.findByText('Building the sheet…')).toBeInTheDocument();
+      finish(new Uint8Array([1]));
+      const iframe = screen.getByTitle('Report Preview') as HTMLIFrameElement;
+      await waitFor(() => expect(iframe.src).toMatch(/^blob:/));
+      expect(screen.queryByText('Building the sheet…')).not.toBeInTheDocument();
+    });
   });
 
   it('omits the retry button when no onRetry handler is provided', () => {

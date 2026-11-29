@@ -34,11 +34,11 @@ Move the step onto the automatic queue that MYK9-2124 built (`docs/plan-automati
 
 The consolidation rule favours automatic: it reuses the one queue and the one sender, adds no page, and removes a Review flow. The owner's standing preference is automatic over choices for low-tech users.
 
-## Owner questions
+## Owner decisions
 
-1. **Automatic, or keep the secretary's Send?** Recommend automatic, five quiet minutes after the last release, with the per-show switch kept.
-2. **A release undone inside the quiet minutes: send anyway, or wait?** Recommend send anyway. Results were released once, and the link shows whatever is released now. A re-check would add a branch that can block the email forever under the any-row rule.
-3. **Close MYK9-2426 as a duplicate of MYK9-2076 if you choose the secretary's Send?** Recommend yes; then only the Finish the show link is left, as a small separate issue if you want it.
+1. **Automatic** (owner, 2026-11-27, option (a): "send automatically as plan PR #4447 proposes"; narrowed 2026-11-28: the email goes out automatically 5 minutes after a show's last class is released, on the MYK9-2124 queue, with no per-show step toggle or secretary click needed to send it). 2076's trigger and the one-per-exhibitor unique index stay. The existing per-show switch is kept only as an off switch; it is on by default, so nothing has to be turned on.
+2. **A release undone inside the quiet minutes:** send anyway (the recommendation, taken in the 2026-11-28 overnight run; the owner did not answer this one separately). The link shows whatever is released now.
+3. **Not a duplicate** of MYK9-2076 (owner, 2026-11-28: "keep open, narrowed").
 
 ## Testing phase
 

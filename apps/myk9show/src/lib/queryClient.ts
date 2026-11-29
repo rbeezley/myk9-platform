@@ -97,11 +97,13 @@ export const createAppQueryClient = () =>
         refetchOnWindowFocus: false,
         // Stale or missing data only (MYK9-2595): 'always' re-sent every mounted
         // read on each venue Wi-Fi flap. A read that failed offline holds no data,
-        // so it still counts as stale and recovers (MYK9-365). The exception is a
-        // query that runs offline (`networkMode: 'always'`): it answered from the
-        // device while there was no signal, so its fresh-looking data is
+        // so it still counts as stale and recovers (MYK9-365). Stale-only applies
+        // to `networkMode: 'online'` alone, the one mode that cannot run offline.
+        // Every other mode ('always', 'offlineFirst', any future one) may have
+        // answered from the device with no signal, so its fresh-looking data is
         // provisional and it rechecks on every reconnect, as before.
-        refetchOnReconnect: query => (query.options.networkMode === 'always' ? 'always' : true),
+        refetchOnReconnect: query =>
+          (query.options.networkMode ?? 'online') === 'online' ? true : 'always',
         refetchOnMount: true, // Reduced frequency for performance
 
         // Enhanced request deduplication for mobile

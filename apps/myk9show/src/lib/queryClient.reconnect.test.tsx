@@ -33,7 +33,7 @@ describe('app query client on reconnect', () => {
     vi.restoreAllMocks();
   });
 
-  // A query that runs offline (`networkMode: 'always'`) answers from the device
+  // A query that can run offline (`networkMode: 'always'`) answers from the device
   // while there is no signal, so that answer is provisional and fresh-looking.
   // It must recheck the server on every reconnect, as it did under 'always'
   // (review of #4610: the ringside front door kept "couldn't confirm").
@@ -42,6 +42,28 @@ describe('app query client on reconnect', () => {
     const queryFn = vi.fn().mockResolvedValue({ entered: false });
     function Screen() {
       useQuery({ queryKey: ['answered-offline'], queryFn, networkMode: 'always' });
+      return null;
+    }
+    render(
+      <QueryClientProvider client={client}>
+        <Screen />
+      </QueryClientProvider>
+    );
+    await waitFor(() => expect(queryFn).toHaveBeenCalledTimes(1));
+
+    reconnect();
+
+    await waitFor(() => expect(queryFn).toHaveBeenCalledTimes(2));
+    client.clear();
+  });
+
+  // Second review of #4610: 'offlineFirst' reads (show entries, dogs) also
+  // answer from the device offline. The rule names the one mode that cannot.
+  it('still refetches an offlineFirst query with fresh data', async () => {
+    const client = createAppQueryClient();
+    const queryFn = vi.fn().mockResolvedValue(['entry']);
+    function Screen() {
+      useQuery({ queryKey: ['offline-first'], queryFn, networkMode: 'offlineFirst' });
       return null;
     }
     render(

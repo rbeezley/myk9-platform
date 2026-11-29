@@ -57,8 +57,8 @@ import { logger } from '@/services/LoggingService';
  * works — that option does resolve correctly per query. Replaying the transition
  * is preferred because it delegates the whole policy to TanStack rather than
  * restating it: each observer applies its own `refetchOnReconnect`, including
- * this app's default rule (MYK9-2595: stale-only, except a `networkMode: 'always'`
- * query, which refetches on every reconnect), and any future option in that family
+ * this app's default rule (MYK9-2595: stale-only for `networkMode: 'online'`; any
+ * mode that can answer offline refetches on every reconnect), and any future option in that family
  * is honoured without changing this hook.
  *
  * The toggle is momentary and synchronous, so no query is ever left sitting in

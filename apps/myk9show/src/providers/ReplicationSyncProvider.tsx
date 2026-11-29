@@ -35,9 +35,8 @@ import {
   type UploadCompleteEventDetail,
 } from '@myk9/replication';
 import { toast } from 'sonner';
-import { SyncFailureReason } from './SyncFailureReason';
 import { keepMyChange, keepOtherChange } from './conflictChoices';
-import { announceUnsentChanged } from '@/hooks/useUnsentWork';
+import { showFailedWriteNotice } from './failedWriteNotice';
 import { CONFLICT_SETTLED_EVENT } from '@/features/replication-conflicts/conflictEvents';
 import { showConflictSurfacingEnabled } from '@/features/show-presence/conflictSurfacingFlag';
 import { features } from '@/config/features';
@@ -67,8 +66,6 @@ import {
   revokeRingsidePasscodeAccess,
 } from '@/features/at-show/ringsidePasscodeRevocation';
 import {
-  formatSyncFailureReason,
-  formatSyncFailureToast,
   formatDownloadFailureToast,
   hasPermanentScoreAuthorizationFailure,
   splitPermanentScoreAuthorizationFailures,
@@ -757,6 +754,15 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
   // Failed mutations are kept in the failed_mutations IDB store until the
   // user explicitly retries or discards them — never auto-deleted.
   useEffect(() => {
+    const trackFailedSyncToast = (toastId: string) => {
+      if (!failedSyncToastIdsRef.current.includes(toastId)) {
+        failedSyncToastIdsRef.current.push(toastId);
+      }
+    };
+    const clearFailedSyncToast = (toastId: string) => {
+      failedSyncToastIdsRef.current = failedSyncToastIdsRef.current.filter(id => id !== toastId);
+      toast.dismiss(toastId);
+    };
     const handleSyncFailed = (event: Event) => {
       const detail = (event as CustomEvent<SyncFailedEventDetail>).detail;
       logger.error('Replication sync failed', 'replication', {
@@ -787,45 +793,17 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
           : `sync-failed:${
               isPermanentScoreAuthorizationFailure ? 'authorization' : 'other'
             }:unknown`;
-        if (!failedSyncToastIdsRef.current.includes(toastId)) {
-          failedSyncToastIdsRef.current.push(toastId);
-        }
+        trackFailedSyncToast(toastId);
         while (failedSyncToastIdsRef.current.length > 3) {
           const oldest = failedSyncToastIdsRef.current.shift();
           if (oldest) toast.dismiss(oldest);
         }
-        const clearToastId = () => {
-          failedSyncToastIdsRef.current = failedSyncToastIdsRef.current.filter(
-            id => id !== toastId
-          );
-          toast.dismiss(toastId);
-        };
-        const reason = formatSyncFailureReason(failureDetail);
-        toast.error(formatSyncFailureToast(failureDetail), {
-          id: toastId,
-          ...(reason && { description: <SyncFailureReason reason={reason} /> }),
-          // INTENT: Failure toasts persist until the user makes an explicit
-          // choice. The underlying mutations survive in IDB either way, so a
-          // dismissed-by-reload toast re-surfaces on the next sign-in.
-          duration: Infinity,
-          action: {
-            label: isPermanentScoreAuthorizationFailure
-              ? 'Try again after access is fixed'
-              : 'Try again',
-            onClick: () => {
-              void Promise.allSettled(ids.map(id => mutationManager.retryFailedMutation(id)));
-              clearToastId();
-            },
-          },
-          cancel: {
-            label: 'Discard',
-            onClick: () => {
-              void Promise.allSettled(
-                ids.map(id => mutationManager.discardFailedMutation(id))
-              ).then(announceUnsentChanged);
-              clearToastId();
-            },
-          },
+        showFailedWriteNotice({
+          detail: failureDetail,
+          toastId,
+          queue: mutationManager,
+          clearToastId: clearFailedSyncToast,
+          trackToastId: trackFailedSyncToast,
         });
       }
     };

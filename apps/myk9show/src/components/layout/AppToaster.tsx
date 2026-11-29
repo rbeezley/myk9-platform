@@ -20,6 +20,7 @@ import { useLocation, useNavigationType } from 'react-router-dom';
 import { Toaster, toast, useSonner } from 'sonner';
 import { useActionBarStore, selectReservedBottom } from '@/store/actionBarStore';
 import { TOAST_GAP_PX } from './toastGeometry';
+import { TOAST_BUTTON_CLASSES } from './toasterButtonClasses';
 
 /**
  * A toast raised within this window of a navigation is treated as feedback
@@ -115,8 +116,8 @@ export function AppToaster() {
         classNames: {
           toast: '!flex-wrap !gap-y-2',
           content: '!basis-[calc(100%-2rem)]',
-          actionButton: '!h-11 !px-4 !text-sm',
-          cancelButton: '!h-11 !px-4 !text-sm',
+          actionButton: TOAST_BUTTON_CLASSES,
+          cancelButton: TOAST_BUTTON_CLASSES,
         },
       }}
     />

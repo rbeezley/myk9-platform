@@ -170,6 +170,50 @@ describe('conflict choices offline past session expiry (MYK9-2337)', () => {
     expect(row.syncStatus).not.toBe('conflict');
   });
 
+  describe('a failed write offline past expiry (MYK9-2359)', () => {
+    let failedId: string;
+
+    beforeEach(async () => {
+      const db = await databaseManager.getDatabase('test');
+      const [write] = await queued();
+      failedId = write!.id;
+      await db.delete(REPLICATION_STORES.PENDING_MUTATIONS, failedId);
+      await db.put(REPLICATION_STORES.FAILED_MUTATIONS, { ...write!, status: 'failed' });
+    });
+
+    const failedCount = async () => (await manager.getFailedMutations()).length;
+
+    it('Discard removes the failed write through the queue-owner guard', async () => {
+      await manager.discardFailedMutation(failedId);
+      expect(await failedCount()).toBe(0);
+    });
+
+    it('Try again does not requeue a failed write that Discard removed while it waited on sign-in (MYK9-2359)', async () => {
+      expired = false;
+      vi.stubGlobal('navigator', { onLine: true });
+      // The sign-in check runs between Try again's read and its write; Discard lands there.
+      const requireSame = manager['requireSameCurrentUserId'].bind(manager);
+      vi.spyOn(
+        manager as unknown as { requireSameCurrentUserId: typeof requireSame },
+        'requireSameCurrentUserId'
+      ).mockImplementationOnce(async (...args: Parameters<typeof requireSame>) => {
+        await manager.discardFailedMutation(failedId);
+        return requireSame(...args);
+      });
+
+      await manager.retryFailedMutation(failedId);
+
+      expect(await failedCount()).toBe(0);
+      expect(await queued()).toEqual([]);
+    });
+
+    it('Try again needs a live session and leaves the failed write in place', async () => {
+      await expect(manager.retryFailedMutation(failedId)).rejects.toThrow();
+      expect(await failedCount()).toBe(1);
+      expect(await queued()).toEqual([]);
+    });
+  });
+
   it('queue reads answer offline from the persisted account', async () => {
     expect(await manager.getPendingMutationsForRow(table.getTableName(), 'c1')).toHaveLength(1);
     expect(await manager.getFailedMutations()).toEqual([]);

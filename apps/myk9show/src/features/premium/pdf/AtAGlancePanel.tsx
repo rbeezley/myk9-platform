@@ -3,7 +3,7 @@ import type { GeneratedPremium } from '../../../types/premium-types';
 import { compareLevelsByProgression } from './bodies/classOrder';
 import type { RegistryId } from '@/features/registries';
 import type { StyleTokens } from './pdfStyles';
-import { formatEntryWindowDate, formatPremiumDate } from './pdfStyles';
+import { formatPremiumDate } from './pdfStyles';
 
 interface Props {
   data: GeneratedPremium;
@@ -145,7 +145,7 @@ function buildRows(data: GeneratedPremium): Row[] {
   if (data.show.entryCloseDate) {
     rows.push({
       label: 'Entries Close',
-      value: formatEntryWindowDate(data.show.entryCloseDate, 'closes', data.org),
+      value: formatPremiumDate(data.show.entryCloseDate),
     });
   }
 

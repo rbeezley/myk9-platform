@@ -25,7 +25,7 @@ import {
 } from '@/features/registries';
 import { resolveEffectiveWithdrawalTerms } from '@/features/payments/effectiveWithdrawalTerms';
 import { buildWithdrawalDisclosure } from '@/features/payments/withdrawalPolicyText';
-import { formatPremiumDate, formatEntryWindowDate } from './premiumEntryWindow';
+import { formatLongDate } from '@/lib/format/dates';
 import type { GeneratedPremium, PremiumSupplemental } from '@/types/premium-types';
 import { makeClassComparator } from './pdf/bodies/classOrder';
 import { premiumRecordingFeeText } from './premiumRecordingFeeStatement';
@@ -203,12 +203,9 @@ export const PREMIUM_FACT_CATALOG: readonly PremiumFactDefinition[] = [
 
 // ─── Formatting every style shares ──────────────────────────────────────────────────────
 
-export {
-  formatPremiumDate,
-  formatEntryWindowDate,
-  entryWindowTime,
-  ENTRY_WINDOW_TIME,
-} from './premiumEntryWindow';
+export function formatPremiumDate(d: string): string {
+  return formatLongDate(d) || d;
+}
 
 // Format common US phone shapes; pass through anything else unchanged so we
 // don't mangle international numbers or pre-formatted input.
@@ -447,12 +444,8 @@ export function buildPremiumFacts(
     withdrawalPolicy: buildWithdrawalPolicyFact(show.withdrawal),
     scoutingStatement: buildScoutingStatementFact(registry),
     entry: {
-      opens: show.entryOpenDate
-        ? formatEntryWindowDate(show.entryOpenDate, 'opens', data.org)
-        : null,
-      closes: show.entryCloseDate
-        ? formatEntryWindowDate(show.entryCloseDate, 'closes', data.org)
-        : null,
+      opens: show.entryOpenDate ? formatPremiumDate(show.entryOpenDate) : null,
+      closes: show.entryCloseDate ? formatPremiumDate(show.entryCloseDate) : null,
     },
     secretary: {
       name: secretary.name,

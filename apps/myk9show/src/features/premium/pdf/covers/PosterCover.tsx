@@ -1,5 +1,5 @@
 import { Page, Text, View } from '@react-pdf/renderer';
-import { entryWindowTime, formatPremiumDate } from '../pdfStyles';
+import { formatPremiumDate } from '../pdfStyles';
 import type { CoverContext } from './coverContext';
 import { PdfFooter } from '../PdfFooter';
 
@@ -22,7 +22,7 @@ export function renderPosterCover(ctx: CoverContext) {
   const { t, data, facts, dateRange, club, venue, org } = ctx;
   const headlineLines = composeHeadlineLines(facts.showName, facts.startDate);
   const meta = composeMetaStrip(ctx);
-  const closing = composeClosing(data.show.entryCloseDate, org);
+  const closing = composeClosing(data.show.entryCloseDate);
 
   return (
     <Page size="LETTER" style={{ backgroundColor: t.surfaceColor, padding: 0 }}>
@@ -131,8 +131,7 @@ export function renderPosterCover(ctx: CoverContext) {
         </View>
 
         {/* Closing call-out card — hidden entirely when no closing date is
-            available (don't show "TBD"), and the time line is omitted for
-            registries that print the date alone. */}
+            available (don't show "TBD"). */}
         {closing.date ? (
           <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
             <View
@@ -166,18 +165,6 @@ export function renderPosterCover(ctx: CoverContext) {
               >
                 {closing.date}
               </Text>
-              {closing.detail ? (
-                <Text
-                  style={{
-                    fontFamily: 'IBM Plex Mono',
-                    fontSize: 8,
-                    color: t.surfaceColor,
-                    marginTop: 4,
-                  }}
-                >
-                  {closing.detail}
-                </Text>
-              ) : null}
             </View>
           </View>
         ) : null}
@@ -277,14 +264,10 @@ function readLicense(ctx: CoverContext): string | null {
 
 interface ClosingDisplay {
   date: string | null;
-  detail: string | null;
 }
 
-export function composeClosing(entryCloseDate: string | null, org: string | null): ClosingDisplay {
-  if (!entryCloseDate) return { date: null, detail: null };
-  return {
-    date: formatPremiumDate(entryCloseDate),
-    // MYK9-2611: the one entry-window rule; never a time read from the stored value.
-    detail: entryWindowTime('closes', org),
-  };
+// Entry open and close TIMES are not printed on any premium until MYK9-2613 is decided: the show
+// form asks for them but does not store them, and the stored value is a calendar day, never a time.
+export function composeClosing(entryCloseDate: string | null): ClosingDisplay {
+  return { date: entryCloseDate ? formatPremiumDate(entryCloseDate) : null };
 }

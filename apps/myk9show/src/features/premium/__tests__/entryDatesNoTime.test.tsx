@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { render } from '@testing-library/react';
+import { render } from '@/test/utils/testUtils';
 import { AKCPremiumTemplate } from '../pdf/AKCPremiumTemplate';
 import { UKCPremiumTemplate } from '../pdf/UKCPremiumTemplate';
 import { ASCAPremiumTemplate } from '../pdf/ASCAPremiumTemplate';
@@ -63,8 +63,8 @@ const cases = ALL_STYLES.flatMap(style =>
   ORGS.flatMap(org => DB_SHAPES.map(shape => [style, org, shape] as const))
 );
 
-describe('Entry window times with database-shaped timestamps (MYK9-2611)', () => {
-  it.each(cases)('style=%s org=%s prints one closing time', (style, org, shape) => {
+describe('Entry dates carry no time, with database-shaped timestamps (MYK9-2611)', () => {
+  it.each(cases)('style=%s org=%s prints the entry dates alone', (style, org, shape) => {
     const Template = {
       AKC: AKCPremiumTemplate,
       UKC: UKCPremiumTemplate,
@@ -73,19 +73,14 @@ describe('Entry window times with database-shaped timestamps (MYK9-2611)', () =>
     const view = render(
       <Template premium={makePremium(org, style, shape.open, shape.close)} inkSaver={false} />
     );
-    const text = view.getByTestId('pdf-document').textContent?.replace(/\s+/g, '') ?? '';
-    const lower = text.toLowerCase();
-    // No registry prints a time derived from the stored midnight as a closing time.
-    expect(lower).not.toMatch(/may15,2026,?12:00am/);
-    expect(lower).not.toMatch(/closes?:?12:00am/);
-    const closingTimes = new Set(
-      [...lower.matchAll(/may15,2026,?(\d{1,2}:\d{2}[ap]m)/g)].map(m => m[1])
-    );
-    if (org === 'AKC') {
-      expect([...closingTimes]).toEqual(['11:59pm']);
-      expect(lower).toMatch(/april1,2026,?12:00am/);
-    } else {
-      expect(closingTimes.size).toBe(0);
-    }
+    const lower = (view.getByTestId('pdf-document').textContent ?? '')
+      .replace(/\s+/g, '')
+      .toLowerCase();
+    // Both dates print, and no clock time sits beside either one (MYK9-2613 decides entry times).
+    expect(lower).toContain('april1,2026');
+    expect(lower).toContain('may15,2026');
+    expect(lower).not.toMatch(/(april1,2026|may15,2026),?\d{1,2}:\d{2}[ap]m/);
+    expect(lower).not.toContain('12:00am');
+    expect(lower).not.toContain('11:59pm');
   });
 });

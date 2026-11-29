@@ -4,9 +4,11 @@
 -- is_active and expires_at on auth.uid().
 --
 -- Body copied from the live definition (20261104174100 + STABLE from
--- 20261128041700); the ONLY change is the site_admin gate. Signature, return
--- type, STABLE, SECURITY DEFINER and search_path are unchanged, and the ACL is
--- restated so it stays as is.
+-- 20261128041700). Changes: (1) the site_admin gate; (2) the roster's role
+-- aggregation skips expired grants, matching is_site_admin(); (3) search_path
+-- is now '' (SA-027 "convert when next edited") with every reference
+-- qualified. Signature, return type, STABLE and SECURITY DEFINER are unchanged,
+-- and the ACL is restated so it stays as is.
 --
 -- Audit (latest definition of every SECURITY DEFINER function in
 -- supabase/migrations that inlines a 'site_admin' role name without
@@ -33,7 +35,7 @@ RETURNS TABLE (
 LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
-SET search_path = public, auth
+SET search_path = ''
 AS $$
 DECLARE
   caller_id UUID;
@@ -48,7 +50,7 @@ BEGIN
 
   -- Find the caller's person record
   SELECT p.id INTO caller_person_id
-  FROM people p
+  FROM public.people p
   WHERE p.auth_user_id = caller_id;
 
   IF caller_person_id IS NULL THEN
@@ -74,9 +76,11 @@ BEGIN
     p.status,
     COALESCE(
       (SELECT array_agg(rl.name ORDER BY rl.name)
-       FROM user_roles ur
-       JOIN roles rl ON rl.id = ur.role_id
-       WHERE ur.user_id = p.id AND ur.is_active = TRUE),
+       FROM public.user_roles ur
+       JOIN public.roles rl ON rl.id = ur.role_id
+       WHERE ur.user_id = p.id
+         AND ur.is_active = TRUE
+         AND (ur.expires_at IS NULL OR ur.expires_at > pg_catalog.now())),
       '{}'::TEXT[]
     ) AS roles,
     p.profile_image,
@@ -85,7 +89,7 @@ BEGIN
     p.created_at,
     p.updated_at,
     au.last_sign_in_at
-  FROM people p
+  FROM public.people p
   LEFT JOIN auth.users au ON au.id = p.auth_user_id
   WHERE (show_deleted OR p.deleted_at IS NULL)
   ORDER BY p.last_name, p.first_name, p.id;
@@ -102,6 +106,10 @@ DECLARE
 BEGIN
   IF (SELECT provolatile FROM pg_catalog.pg_proc WHERE oid = v_fn) <> 's' THEN
     RAISE EXCEPTION 'MYK9-2604: get_admin_user_list is not STABLE';
+  END IF;
+  IF (SELECT proconfig FROM pg_catalog.pg_proc WHERE oid = v_fn)
+     IS DISTINCT FROM ARRAY['search_path=""']::text[] THEN
+    RAISE EXCEPTION 'MYK9-2604: get_admin_user_list search_path is not empty';
   END IF;
   IF NOT (SELECT prosecdef FROM pg_catalog.pg_proc WHERE oid = v_fn) THEN
     RAISE EXCEPTION 'MYK9-2604: get_admin_user_list is not SECURITY DEFINER';

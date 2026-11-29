@@ -18,6 +18,15 @@ SELECT '00000000-0000-0000-0000-000000002604', id, true, NULL,
        '00000000-0000-0000-0000-000000002614'
 FROM public.roles WHERE name = 'site_admin';
 
+-- The plain person holds an expired judge grant and an unexpired exhibitor one.
+INSERT INTO public.user_roles (user_id, role_id, is_active, expires_at)
+SELECT '00000000-0000-0000-0000-000000002606', id, true, clock_timestamp() - interval '1 day'
+FROM public.roles WHERE name = 'judge';
+
+INSERT INTO public.user_roles (user_id, role_id, is_active, expires_at)
+SELECT '00000000-0000-0000-0000-000000002606', id, true, clock_timestamp() + interval '1 day'
+FROM public.roles WHERE name = 'exhibitor';
+
 INSERT INTO public.user_roles (user_id, role_id, is_active, expires_at, auth_user_id)
 SELECT '00000000-0000-0000-0000-000000002605', id, true,
        clock_timestamp() - interval '1 day',
@@ -44,6 +53,21 @@ BEGIN
     RAISE EXCEPTION 'FAIL active site admin saw % of 3 fixture people', v_count;
   END IF;
   RAISE NOTICE 'PASS active site admin lists people';
+END;
+$$;
+
+-- The roster hides an expired role and keeps an unexpired one.
+DO $$
+DECLARE
+  v_roles text[];
+BEGIN
+  SELECT l.roles INTO v_roles
+  FROM public.get_admin_user_list(false) l
+  WHERE l.id = '00000000-0000-0000-0000-000000002606';
+  IF v_roles IS DISTINCT FROM ARRAY['exhibitor']::text[] THEN
+    RAISE EXCEPTION 'FAIL roster roles for person with expired judge grant: %', v_roles;
+  END IF;
+  RAISE NOTICE 'PASS expired role is not listed on the roster';
 END;
 $$;
 

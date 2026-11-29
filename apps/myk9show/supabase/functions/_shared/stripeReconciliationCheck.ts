@@ -8,7 +8,8 @@
  *
  *   ok    counts compared, no differences
  *   warn  differences found (each has its own operator alert), or the first run is not due
- *   fail  Stripe could not be read; the result is more than 26 hours old; or no result
+ *   fail  Stripe could not be read; an alert for a difference was not saved; the result
+ *         is more than 26 hours old; or no result
  *         exists once the first run is due (the schedule's first 03:30 UTC plus 26 hours)
  *
  * Deno-free and side-effect free, like its systemHealthChecks.ts siblings.
@@ -122,6 +123,17 @@ export function stripeReconciliationCheck(
   if (result.status === 'fail') {
     const reason = typeof result.error === 'string' ? `: ${result.error}` : '';
     return { ...base, status: 'fail', detail: `Stripe could not be read${reason}${when}` };
+  }
+
+  // The differences were found but their alerts were not saved: nobody would hear of them.
+  const notSaved = count(result.alerts_not_saved) ?? 0;
+  if (notSaved > 0) {
+    return {
+      ...base,
+      status: 'fail',
+      detail: `${plural(notSaved, 'alert')} for differences could not be saved; check the function logs${when}`,
+      delta_value: notSaved,
+    };
   }
 
   const compared = countsLine(result.counts);

@@ -10,7 +10,8 @@
 --      yet, has RLS on and forced, and no privilege for anon, authenticated or service_role;
 --   3. record_stripe_reconciliation_result refuses a non-object or an unknown status, stores
 --      a result with finished_at, and a second call replaces it (still one row);
---      stripe_reconciliation_last_result reads it back;
+--      stripe_reconciliation_last_result reads it back; a result with unknown pending
+--      refund ids (null or absent) keeps the stored ones, and [] replaces them;
 --   4. both RPCs are service_role only (proacl);
 --   5. nightly-stripe-reconcile runs at 03:30 UTC, posts to cron-stripe-reconcile and reads
 --      its secrets from Vault.
@@ -166,6 +167,30 @@ BEGIN
                  (v_after ->> 'finished_at')::timestamptz = now(),
                  (SELECT count(*) FROM private.stripe_reconciliation_status)),
           'status=warn pending=re_1 finished_now=t rows=1');
+END;
+$$;
+
+DO $$
+DECLARE v_null jsonb; v_absent jsonb; v_empty jsonb;
+BEGIN
+  SET LOCAL ROLE service_role;
+  PERFORM public.record_stripe_reconciliation_result(
+    '{"status": "fail", "error": "previous result unreadable", "unresolved_refund_ids": null}'::jsonb);
+  v_null := public.stripe_reconciliation_last_result();
+  PERFORM public.record_stripe_reconciliation_result('{"status": "fail"}'::jsonb);
+  v_absent := public.stripe_reconciliation_last_result();
+  PERFORM public.record_stripe_reconciliation_result(
+    '{"status": "ok", "unresolved_refund_ids": []}'::jsonb);
+  v_empty := public.stripe_reconciliation_last_result();
+  RESET ROLE;
+
+  INSERT INTO t1957_expect
+  VALUES ('3d unknown pending refund ids (null or absent) keep the stored ones; [] replaces them',
+          format('null=%s/%s absent=%s empty=%s',
+                 v_null #>> '{result,status}', v_null #> '{result,unresolved_refund_ids}',
+                 v_absent #> '{result,unresolved_refund_ids}',
+                 v_empty #> '{result,unresolved_refund_ids}'),
+          'null=fail/["re_1"] absent=["re_1"] empty=[]');
 END;
 $$;
 

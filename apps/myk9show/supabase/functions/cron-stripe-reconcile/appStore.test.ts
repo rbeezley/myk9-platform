@@ -99,7 +99,7 @@ describe('createAppStore inside a whole run', () => {
         },
       ],
     });
-    const alert = vi.fn<ReconcileAlert>();
+    const alert = vi.fn<ReconcileAlert>(async () => ({ insertOutcome: 'inserted' as const }));
     const result = await runReconcile({
       stripe: createStripeReader(stripe(), false),
       mode: 'test',

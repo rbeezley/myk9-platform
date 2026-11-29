@@ -18,7 +18,9 @@
 --      and the last run's result. RLS on, no client or service_role privilege; the two
 --      service_role RPCs below are its only readers and writers.
 --   3. record_stripe_reconciliation_result(jsonb) and stripe_reconciliation_last_result():
---      the job stores its result; the job and cron-health-check read it back.
+--      the job stores its result; the job and cron-health-check read it back. A result
+--      whose unresolved_refund_ids is null keeps the stored ids (a run that could not read
+--      the previous result must not drop a pending refund).
 --   4. the 03:30 UTC schedule, with its secrets read from Vault.
 --
 -- Required Vault secret names (the first two already exist for nightly-show-payouts):
@@ -136,10 +138,25 @@ BEGIN
     RAISE EXCEPTION 'p_result.status must be ok, warn or fail' USING ERRCODE = '22023';
   END IF;
 
+  -- A run that could not read the previous result sends unresolved_refund_ids as null (or
+  -- not at all): keep the stored ids, so a pending refund is still re-read next night.
   INSERT INTO private.stripe_reconciliation_status (singleton, result, finished_at)
   VALUES (true, p_result, now())
   ON CONFLICT (singleton) DO UPDATE
-    SET result = EXCLUDED.result,
+    SET result = CASE
+                   WHEN jsonb_typeof(EXCLUDED.result -> 'unresolved_refund_ids') = 'array'
+                     THEN EXCLUDED.result
+                   ELSE EXCLUDED.result || jsonb_build_object(
+                          'unresolved_refund_ids',
+                          CASE
+                            WHEN jsonb_typeof(
+                                   private.stripe_reconciliation_status.result
+                                     -> 'unresolved_refund_ids') = 'array'
+                              THEN private.stripe_reconciliation_status.result
+                                     -> 'unresolved_refund_ids'
+                            ELSE '[]'::jsonb
+                          END)
+                 END,
         finished_at = EXCLUDED.finished_at;
 END;
 $$;

@@ -20,7 +20,7 @@ import { createSentryCronClient } from '../_shared/sentryCronClient.ts';
 import { stripeKeyMode } from '../_shared/stripeMode.ts';
 import { createAppStore } from './appStore.ts';
 import { MONITOR_SLUG, runReconcile } from './reconcileRun.ts';
-import { createStripeReader, type ReconcileStripeClient } from './stripeReader.ts';
+import { createStripeReader } from './stripeReader.ts';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
 const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -65,9 +65,8 @@ Deno.serve(async req => {
 
   const run = () =>
     runReconcile({
-      stripe: stripe
-        ? createStripeReader(stripe as unknown as ReconcileStripeClient, mode === 'live')
-        : null,
+      // No cast: deno check proves the SDK client satisfies ReconcileStripeClient.
+      stripe: stripe ? createStripeReader(stripe, mode === 'live') : null,
       mode,
       store: createAppStore(supabase),
       alert: (subject, html, options) => alertAdmin(subject, html, options),

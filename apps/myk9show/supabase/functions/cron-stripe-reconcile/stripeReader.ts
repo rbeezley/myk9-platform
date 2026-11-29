@@ -19,10 +19,14 @@ export const MAX_PAGES = 50;
 interface StripeObject {
   id: string;
   created: number;
+}
+
+/** Objects that say which mode they belong to. A Refund does not (stripe@17.7.0). */
+interface ModedObject extends StripeObject {
   livemode: boolean;
 }
 
-export interface RawIntent extends StripeObject {
+export interface RawIntent extends ModedObject {
   status: string;
   amount_received: number;
   metadata?: Record<string, string> | null;
@@ -34,14 +38,14 @@ export interface RawRefund extends StripeObject {
   payment_intent: string | RawIntent | null;
 }
 
-export interface RawTransfer extends StripeObject {
+export interface RawTransfer extends ModedObject {
   amount: number;
   amount_reversed: number;
   transfer_group: string | null;
   destination: string | { id: string } | null;
 }
 
-export interface RawDispute extends StripeObject {
+export interface RawDispute extends ModedObject {
   amount: number;
   payment_intent: string | { id: string } | null;
 }
@@ -142,10 +146,25 @@ export function isMissing(error: unknown): boolean {
   return e?.code === 'resource_missing' || e?.statusCode === 404;
 }
 
-function checkMode<T extends StripeObject>(object: T, livemode: boolean): T {
-  if (object.livemode !== livemode) {
+/** The mode an object reports, or null when it reports none. */
+export type ModeOf<T> = (object: T) => boolean | null;
+
+export const ownMode: ModeOf<ModedObject> = object => object.livemode;
+
+/**
+ * A Refund carries no livemode, so its mode is its expanded PaymentIntent's. Every refund
+ * read here expands it; one with no PaymentIntent (or an unexpanded id) reports none.
+ */
+export const refundMode: ModeOf<RawRefund> = refund =>
+  typeof refund.payment_intent === 'object' && refund.payment_intent !== null
+    ? refund.payment_intent.livemode
+    : null;
+
+function checkMode<T extends StripeObject>(object: T, livemode: boolean, modeOf: ModeOf<T>): T {
+  const mode = modeOf(object);
+  if (mode !== null && mode !== livemode) {
     throw new StripeModeError(
-      `Stripe returned ${object.id} in ${object.livemode ? 'live' : 'test'} mode to a ${livemode ? 'live' : 'test'} key`
+      `Stripe returned ${object.id} in ${mode ? 'live' : 'test'} mode to a ${livemode ? 'live' : 'test'} key`
     );
   }
   return object;
@@ -156,6 +175,7 @@ export async function listAll<T extends StripeObject>(
   list: (params: ListParams) => Promise<Page<T>>,
   sinceSeconds: number,
   livemode: boolean,
+  modeOf: ModeOf<T>,
   expand?: string[]
 ): Promise<T[]> {
   const all: T[] = [];
@@ -167,7 +187,7 @@ export async function listAll<T extends StripeObject>(
       ...(after ? { starting_after: after } : {}),
       ...(expand ? { expand } : {}),
     });
-    for (const object of result.data) all.push(checkMode(object, livemode));
+    for (const object of result.data) all.push(checkMode(object, livemode, modeOf));
     const last = result.data[result.data.length - 1];
     if (!result.has_more || !last) return all;
     after = last.id;
@@ -179,13 +199,14 @@ export async function listAll<T extends StripeObject>(
 export async function retrieveEach<T extends StripeObject>(
   ids: Iterable<string>,
   retrieve: (id: string) => Promise<T>,
-  livemode: boolean
+  livemode: boolean,
+  modeOf: ModeOf<T>
 ): Promise<{ found: T[]; missing: string[] }> {
   const found: T[] = [];
   const missing: string[] = [];
   for (const id of [...new Set(ids)].sort()) {
     try {
-      found.push(checkMode(await retrieve(id), livemode));
+      found.push(checkMode(await retrieve(id), livemode, modeOf));
     } catch (error) {
       if (!isMissing(error)) throw error;
       missing.push(id);
@@ -198,29 +219,37 @@ export function createStripeReader(stripe: ReconcileStripeClient, livemode: bool
   const refundExpand = ['payment_intent'];
   return {
     listCharges: async (since: number) =>
-      (await listAll(p => stripe.paymentIntents.list(p), since, livemode)).map(toCharge),
+      (await listAll(p => stripe.paymentIntents.list(p), since, livemode, ownMode)).map(toCharge),
     listRefunds: async (since: number) =>
-      (await listAll(p => stripe.refunds.list(p), since, livemode, ['data.payment_intent'])).map(
-        toRefund
-      ),
+      (
+        await listAll(p => stripe.refunds.list(p), since, livemode, refundMode, [
+          'data.payment_intent',
+        ])
+      ).map(toRefund),
     listTransfers: async (since: number) =>
-      (await listAll(p => stripe.transfers.list(p), since, livemode)).map(toTransfer),
+      (await listAll(p => stripe.transfers.list(p), since, livemode, ownMode)).map(toTransfer),
     listDisputes: async (since: number) =>
-      (await listAll(p => stripe.disputes.list(p), since, livemode)).map(toDispute),
+      (await listAll(p => stripe.disputes.list(p), since, livemode, ownMode)).map(toDispute),
     charges: async (ids: Iterable<string>) => {
-      const r = await retrieveEach(ids, id => stripe.paymentIntents.retrieve(id), livemode);
+      const r = await retrieveEach(
+        ids,
+        id => stripe.paymentIntents.retrieve(id),
+        livemode,
+        ownMode
+      );
       return { found: r.found.map(toCharge), missing: r.missing };
     },
     refunds: async (ids: Iterable<string>) => {
       const r = await retrieveEach(
         ids,
         id => stripe.refunds.retrieve(id, { expand: refundExpand }),
-        livemode
+        livemode,
+        refundMode
       );
       return { found: r.found.map(toRefund), missing: r.missing };
     },
     transfers: async (ids: Iterable<string>) => {
-      const r = await retrieveEach(ids, id => stripe.transfers.retrieve(id), livemode);
+      const r = await retrieveEach(ids, id => stripe.transfers.retrieve(id), livemode, ownMode);
       return { found: r.found.map(toTransfer), missing: r.missing };
     },
   };

@@ -59,6 +59,19 @@ describe('stripeReconciliationCheck', () => {
     expect(check.detail).toContain('Stripe could not be read: Stripe API is unavailable');
   });
 
+  it('fail when an alert for a difference was not saved', () => {
+    const check = stripeReconciliationCheck(
+      stored(
+        { ...okResult, status: 'warn', differences: 3, alerts_not_saved: 2 },
+        '2026-11-29T03:31:00Z'
+      ),
+      CHECKED,
+      NOW
+    );
+    expect(check.status).toBe('fail');
+    expect(check.detail).toContain('2 alerts for differences could not be saved');
+  });
+
   it('fail when the result is more than 26 hours old', () => {
     const check = stripeReconciliationCheck(stored(okResult, '2026-11-28T06:59:00Z'), CHECKED, NOW);
     expect(check.status).toBe('fail');

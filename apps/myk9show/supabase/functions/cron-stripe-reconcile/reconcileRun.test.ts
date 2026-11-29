@@ -96,7 +96,7 @@ function deps(
 describe('runReconcile', () => {
   it('compares charges across two Stripe pages and stores an ok result with the counts', async () => {
     const { store: s, saved } = store([order('pi_1'), order('pi_2'), order('pi_3', 7000)]);
-    const alert = vi.fn<ReconcileAlert>();
+    const alert = vi.fn<ReconcileAlert>(async () => ({ insertOutcome: 'inserted' as const }));
     const result = await runReconcile(deps({ store: s, alert }));
     expect(alert).not.toHaveBeenCalled();
     expect(result).toMatchObject({
@@ -110,7 +110,7 @@ describe('runReconcile', () => {
 
   it('raises one alert per difference, keyed stripe-reconcile-<kind>-<id>, and stores warn', async () => {
     const { store: s, saved } = store([order('pi_1'), order('pi_2')]); // pi_3 has no order
-    const alert = vi.fn<ReconcileAlert>();
+    const alert = vi.fn<ReconcileAlert>(async () => ({ insertOutcome: 'inserted' as const }));
     const result = await runReconcile(deps({ store: s, alert }));
     expect(alert).toHaveBeenCalledTimes(1);
     expect(alert).toHaveBeenCalledWith(
@@ -133,7 +133,7 @@ describe('runReconcile', () => {
   it('a Stripe read failure records fail, raises no difference alerts and keeps pending refund ids', async () => {
     const { store: s, saved } = store([order('pi_1')]);
     saved.push({ status: 'ok', unresolved_refund_ids: ['re_pending'] });
-    const alert = vi.fn<ReconcileAlert>();
+    const alert = vi.fn<ReconcileAlert>(async () => ({ insertOutcome: 'inserted' as const }));
     const result = await runReconcile(
       deps({
         store: s,
@@ -163,13 +163,46 @@ describe('runReconcile', () => {
     const result = await runReconcile(
       deps({
         store: { ...s, readSettings: async () => ({ livemode: true, livemodeSince: null }) },
-        alert: vi.fn<ReconcileAlert>(),
+        alert: vi.fn<ReconcileAlert>(async () => ({ insertOutcome: 'inserted' as const })),
         stripe: createStripeReader(client, false),
       })
     );
     expect(result.status).toBe('fail');
     expect(result.error).toContain('test mode');
     expect(list).not.toHaveBeenCalled();
+  });
+
+  it('counts an alert whose row was not saved, and a dedupe hit as saved', async () => {
+    const { store: s } = store([order('pi_1')]); // pi_2 and pi_3 have no order
+    const alert = vi
+      .fn<ReconcileAlert>()
+      .mockResolvedValueOnce({ insertOutcome: 'deduped' })
+      .mockResolvedValueOnce({ insertOutcome: 'insert_failed' });
+    const result = await runReconcile(deps({ store: s, alert }));
+    expect(alert).toHaveBeenCalledTimes(2);
+    expect(result).toMatchObject({ status: 'warn', differences: 2, alerts_not_saved: 1 });
+  });
+
+  it('when the previous result cannot be read, the fail result leaves the stored refund ids alone', async () => {
+    const { store: s, saved } = store([order('pi_1')]);
+    const result = await runReconcile(
+      deps({
+        store: {
+          ...s,
+          readStatus: async () => {
+            throw new Error('stripe_reconciliation_last_result: timeout');
+          },
+        },
+        alert: vi.fn<ReconcileAlert>(async () => ({ insertOutcome: 'inserted' as const })),
+      })
+    );
+    expect(result).toMatchObject({
+      status: 'fail',
+      error: 'stripe_reconciliation_last_result: timeout',
+      unresolved_refund_ids: null,
+    });
+    // null, not []: record_stripe_reconciliation_result keeps the stored ids for null.
+    expect(saved[saved.length - 1]?.unresolved_refund_ids).toBeNull();
   });
 
   it('two runs with the same difference leave one alert row and send one email', async () => {

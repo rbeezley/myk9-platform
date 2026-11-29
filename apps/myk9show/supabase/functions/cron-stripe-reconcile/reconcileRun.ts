@@ -4,6 +4,7 @@
 // Money-safety: this run reads Stripe and the money tables. It writes only its own result
 // (record_stripe_reconciliation_result) and one operator alert per difference. It creates no
 // refund, transfer or payout and corrects nothing: a person reads the alert and decides.
+import type { InsertOutcome } from '../_shared/alertAdminCore.ts';
 import { compareLedgers } from './compare.ts';
 import { differenceAlert, runFailureAlert } from './reconcileAlerts.ts';
 import type { AppStore } from './appStore.ts';
@@ -29,7 +30,13 @@ export interface ReconcileResult extends Record<string, unknown> {
   counts: ReconcileCounts;
   differences: number;
   difference_keys: string[];
-  unresolved_refund_ids: string[];
+  /**
+   * Refund ids to re-read next night. Null when this run could not read the previous
+   * result: record_stripe_reconciliation_result then keeps the stored ids.
+   */
+  unresolved_refund_ids: string[] | null;
+  /** Alerts this run raised whose operator_alerts row was not saved (a dedupe hit is saved). */
+  alerts_not_saved: number;
   error: string | null;
 }
 
@@ -43,7 +50,7 @@ export type ReconcileAlert = (
     skipEmailOnDuplicate: true;
     detail: Record<string, unknown>;
   }
-) => Promise<unknown>;
+) => Promise<{ insertOutcome: InsertOutcome }>;
 
 export interface ReconcileDeps {
   /** Null when STRIPE_SECRET_KEY is missing or not a live or test key. */
@@ -171,18 +178,41 @@ async function gather(
   };
 }
 
+/**
+ * Raise one alert. True when its operator_alerts row is saved: inserted, or a dedupe hit
+ * on the open row from an earlier night. alertAdmin never throws; it reports a failed
+ * insert as insertOutcome 'insert_failed'.
+ */
+async function raise(
+  alert: ReconcileAlert,
+  logger: Pick<Console, 'error'>,
+  ...args: Parameters<ReconcileAlert>
+): Promise<boolean> {
+  try {
+    const { insertOutcome } = await alert(...args);
+    if (insertOutcome !== 'insert_failed') return true;
+    logger.error('Stripe reconciliation alert not saved:', args[2].dedupeKey);
+  } catch (error) {
+    logger.error('Stripe reconciliation alert threw:', args[2].dedupeKey, message(error));
+  }
+  return false;
+}
+
 /** Run one night and store its result. Never throws; a failure is a `fail` result. */
 export async function runReconcile(deps: ReconcileDeps): Promise<ReconcileResult> {
   const logger = deps.logger ?? console;
   const nowMs = deps.now.getTime();
   const windowStart = new Date(nowMs - WINDOW_DAYS * DAY_MS).toISOString();
   let carried: string[] = [];
+  let statusRead = false;
+  let alertsNotSaved = 0;
   let cutoverAt: string | null = null;
   let result: ReconcileResult;
 
   try {
     const status = await deps.store.readStatus();
     carried = carriedRefundIds(status?.result);
+    statusRead = true;
     if (!deps.stripe || deps.mode === 'unknown') {
       throw new Error('STRIPE_SECRET_KEY is missing or is neither a live nor a test key');
     }
@@ -205,13 +235,14 @@ export async function runReconcile(deps: ReconcileDeps): Promise<ReconcileResult
 
     for (const difference of outcome.differences) {
       const { subject, html, dedupeKey, detail } = differenceAlert(difference, deps.mode);
-      await deps.alert(subject, html, {
+      const saved = await raise(deps.alert, logger, subject, html, {
         source: ALERT_SOURCE,
         severity: 'error',
         dedupeKey,
         skipEmailOnDuplicate: true,
         detail,
       });
+      if (!saved) alertsNotSaved++;
     }
     result = {
       status: outcome.differences.length > 0 ? 'warn' : 'ok',
@@ -225,6 +256,7 @@ export async function runReconcile(deps: ReconcileDeps): Promise<ReconcileResult
         .slice(0, MAX_KEYS_IN_RESULT)
         .map(d => `stripe-reconcile-${d.kind}-${d.id}`),
       unresolved_refund_ids: outcome.unresolvedRefundIds,
+      alerts_not_saved: alertsNotSaved,
       error: null,
     };
   } catch (error) {
@@ -239,22 +271,22 @@ export async function runReconcile(deps: ReconcileDeps): Promise<ReconcileResult
       counts: { charges: 0, refunds: 0, transfers: 0, disputes: 0 },
       differences: 0,
       difference_keys: [],
-      // Kept, so a night that could not read Stripe does not drop a pending refund.
-      unresolved_refund_ids: carried,
+      // Kept, so a night that could not read Stripe does not drop a pending refund. When
+      // the previous result itself could not be read, null tells the RPC to keep what it
+      // has stored rather than overwrite it with nothing.
+      unresolved_refund_ids: statusRead ? carried : null,
+      alerts_not_saved: 0,
       error: reason,
     };
     const { subject, html, dedupeKey } = runFailureAlert(reason, deps.now);
-    try {
-      await deps.alert(subject, html, {
-        source: ALERT_SOURCE,
-        severity: 'error',
-        dedupeKey,
-        skipEmailOnDuplicate: true,
-        detail: { error: reason, mode: deps.mode },
-      });
-    } catch (alertError) {
-      logger.error('Stripe reconciliation failure alert failed:', message(alertError));
-    }
+    const saved = await raise(deps.alert, logger, subject, html, {
+      source: ALERT_SOURCE,
+      severity: 'error',
+      dedupeKey,
+      skipEmailOnDuplicate: true,
+      detail: { error: reason, mode: deps.mode },
+    });
+    result.alerts_not_saved = saved ? 0 : 1;
   }
 
   try {

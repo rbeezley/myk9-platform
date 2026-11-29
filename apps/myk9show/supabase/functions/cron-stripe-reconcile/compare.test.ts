@@ -235,6 +235,38 @@ describe('compareLedgers: one test per difference kind', () => {
     ).toEqual(['transfer:tr_p1:destination_differs']);
   });
 
+  it('a payout row with no recorded destination is unchecked, never a silent match', () => {
+    const [d] = compareLedgers(
+      world({
+        transfers: [transfer('tr_p1')],
+        payouts: [payout('p1', { paidStripeAccountId: null })],
+      })
+    ).differences;
+    expect(d).toMatchObject({
+      kind: 'transfer',
+      id: 'tr_p1',
+      problem: 'destination_unchecked',
+      stripe: { ref: 'tr_p1', state: 'acct_club' },
+      app: { ref: 'show_payouts p1', state: null },
+    });
+  });
+
+  it('a no-order stand-in whose amount differs from the charge', () => {
+    const [d] = compareLedgers(
+      world({
+        charges: [charge('pi_1')],
+        refundRequests: [request('pi_1', 'abandoned_cart', { amountCents: 4000 })],
+      })
+    ).differences;
+    expect(d).toMatchObject({
+      kind: 'charge',
+      id: 'pi_1',
+      problem: 'amount_differs',
+      stripe: { ref: 'pi_1', amountCents: 5000 },
+      app: { ref: 'refund_requests req-pi_1', amountCents: 4000 },
+    });
+  });
+
   it('a dispute with no alert means the webhook missed it', () => {
     const dispute = {
       id: 'dp_1',
@@ -265,6 +297,20 @@ describe('compareLedgers: the exclusions read clean', () => {
         problems(world({ charges: [charge('pi_1')], refundRequests: [request('pi_1', kind)] }))
       ).toEqual([]);
     }
+  });
+
+  it('a completed payout of $0 with no transfer (a fully refunded show), but not one carrying a transfer', () => {
+    expect(
+      problems(world({ payouts: [payout('zero', { amountCents: 0, stripeTransferId: null })] }))
+    ).toEqual([]);
+    expect(
+      problems(
+        world({
+          payouts: [payout('zero', { amountCents: 0, stripeTransferId: 'tr_zero' })],
+          transfers: [transfer('tr_zero', { amountCents: 500 })],
+        })
+      )
+    ).toEqual(['transfer:tr_zero:amount_differs']);
   });
 
   it('a refund that settled only a refund_request_attempts row', () => {

@@ -12,6 +12,7 @@ import type {
   ReconcileInput,
   ReconcileOutcome,
   RefundAttemptRow,
+  RefundRequestRow,
   StripeTransferFact,
 } from './reconcileTypes.ts';
 
@@ -50,9 +51,11 @@ function compareCharges(input: ReconcileInput, mode: Mode, out: Difference[]): n
   const orders = new Map(
     input.orders.filter(o => o.paymentIntentId).map(o => [o.paymentIntentId as string, o])
   );
-  const standIns = new Set(
-    input.refundRequests.filter(approvedRefundHasNoOrder).map(r => r.paymentIntentId)
-  );
+  // The no-order requests standing in for each charge's order, with what they hold.
+  const standIns = new Map<string, RefundRequestRow[]>();
+  for (const r of input.refundRequests.filter(approvedRefundHasNoOrder)) {
+    standIns.set(r.paymentIntentId, [...(standIns.get(r.paymentIntentId) ?? []), r]);
+  }
   const ids = [...new Set([...charges.keys(), ...orders.keys()])].sort();
   let compared = 0;
 
@@ -65,7 +68,24 @@ function compareCharges(input: ReconcileInput, mode: Mode, out: Difference[]): n
       compared++;
       // A no-order refund request stands in for the order ONLY when the queue says the
       // charge has no order by design. A partly fulfilled cart's request does not.
-      if (standIns.has(id)) continue;
+      const standIn = standIns.get(id);
+      if (standIn) {
+        // The stand-in holds the whole charge for a person to refund: its amount must be
+        // what Stripe took.
+        const held = standIn.reduce((sum, r) => sum + r.amountCents, 0);
+        if (held !== charge.amountCents) {
+          const refs = standIn.map(r => r.id).join(', ');
+          out.push({
+            kind: 'charge',
+            id,
+            problem: 'amount_differs',
+            summary: `Stripe charge ${id} took ${usd(charge.amountCents)}; refund request ${refs} holds ${usd(held)}.`,
+            stripe: { ref: id, amountCents: charge.amountCents, state: charge.status },
+            app: { ref: `refund_requests ${refs}`, amountCents: held, state: null },
+          });
+        }
+        continue;
+      }
       out.push({
         kind: 'charge',
         id,
@@ -230,9 +250,13 @@ function compareRefunds(
   return compared;
 }
 
-/** Payouts that have, or should have, a transfer. */
+/**
+ * Payouts that have, or should have, a transfer. A completed $0 payout (processShow
+ * completes a fully refunded show at zero without sending) needs none; any row that
+ * carries a transfer id is still checked.
+ */
 export function payoutIsEligible(p: PayoutRow): boolean {
-  return p.status === 'completed' || p.stripeTransferId !== null;
+  return p.stripeTransferId !== null || (p.status === 'completed' && p.amountCents > 0);
 }
 
 function comparePayout(t: StripeTransferFact, p: PayoutRow, out: Difference[]) {
@@ -259,6 +283,17 @@ function comparePayout(t: StripeTransferFact, p: PayoutRow, out: Difference[]) {
       summary: `Stripe transfer ${t.id} went to ${t.destination ?? 'no account'}; payout ${p.id} records ${p.paidStripeAccountId}.`,
       stripe: stripeSide,
       app: { ...appSide, state: p.paidStripeAccountId },
+    });
+  } else if (p.paidStripeAccountId === null && p.status !== 'failed') {
+    // The row never recorded where the money went (paid_destination_checked false), so
+    // the destination cannot be called a match.
+    out.push({
+      kind: 'transfer',
+      id: t.id,
+      problem: 'destination_unchecked',
+      summary: `Stripe transfer ${t.id} went to ${t.destination ?? 'no account'}; payout ${p.id} records no destination, so it was never checked.`,
+      stripe: stripeSide,
+      app: { ...appSide, state: null },
     });
   }
 }

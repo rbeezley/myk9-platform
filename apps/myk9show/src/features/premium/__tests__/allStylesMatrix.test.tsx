@@ -51,6 +51,15 @@ function makePremium(org: Org, style: PremiumStyle): GeneratedPremium {
         judges: [{ name: 'Alice Judge', classes: ['Container'] }],
         classes: [{ element: 'Container', level: 'Novice', section: 'A' }],
       },
+      {
+        name: 'Sunday Trial 2',
+        date: '2026-06-02',
+        startTime: '9:00 AM',
+        eventNumber: `${org}-2026-002`,
+        type: 'Scent Work',
+        judges: [{ name: 'Bob Judge', classes: ['Interior'] }],
+        classes: [{ element: 'Interior', level: 'Novice', section: 'A' }],
+      },
     ],
     supplemental: {
       vetClinic: { name: 'Animal ER', address: '789 Vet Blvd', phone: '918-999-0000' },
@@ -111,6 +120,7 @@ describe('All-styles render matrix (8 styles × 3 orgs × 2 ink-saver states)', 
         const lower = text?.toLowerCase() ?? '';
         expect(lower).toContain('testclub');
         expect(lower).toContain('akc-2026-001');
+        expect(lower).toContain('akc-2026-002');
         expect(lower).toMatch(/april1,2026,?12:00am/);
         expect(lower).toMatch(/may15,2026,?11:59pm/);
       }

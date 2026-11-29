@@ -10,24 +10,30 @@ vi.mock('@react-pdf/renderer', () => ({
 }));
 
 // Import after mocks so @react-pdf side effects in the module graph are stubbed.
-import { formatClosingTime } from '../PosterCover';
+import { composeClosing } from '../PosterCover';
 
-describe('formatClosingTime', () => {
-  it('returns null for null input', () => {
-    expect(formatClosingTime(null)).toBeNull();
+describe('composeClosing', () => {
+  it('has nothing to show without a closing date', () => {
+    expect(composeClosing(null, 'AKC')).toEqual({ date: null, detail: null });
   });
 
-  it('returns null for an unparsable date string', () => {
-    expect(formatClosingTime('not-a-date')).toBeNull();
+  it('prints the end-of-day entry window time for AKC, whatever the stored shape', () => {
+    for (const stored of [
+      '2026-05-15',
+      '2026-05-15T00:00:00+00:00',
+      '2026-05-15T00:00:00Z',
+      '2026-05-15T17:00:00Z',
+    ]) {
+      expect(composeClosing(stored, 'AKC')).toEqual({ date: 'May 15, 2026', detail: '11:59 PM' });
+    }
   });
 
-  it('returns a formatted time for a valid ISO datetime', () => {
-    // 17:00 UTC → "5:00 PM" rendered in UTC.
-    expect(formatClosingTime('2026-06-13T17:00:00Z')).toBe('5:00 PM');
-  });
-
-  it('returns null for a date-only string (no time component)', () => {
-    // '2026-06-13' has no time — don't fabricate one.
-    expect(formatClosingTime('2026-06-13')).toBeNull();
+  it('prints the date alone for other registries, never a time read from the stored value', () => {
+    for (const org of ['UKC', 'ASCA']) {
+      expect(composeClosing('2026-05-15T00:00:00+00:00', org)).toEqual({
+        date: 'May 15, 2026',
+        detail: null,
+      });
+    }
   });
 });

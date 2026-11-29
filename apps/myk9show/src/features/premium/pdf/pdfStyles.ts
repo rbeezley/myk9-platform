@@ -132,6 +132,7 @@ export {
   formatPremiumDate,
   formatEntryWindowDate,
   ENTRY_WINDOW_TIME,
+  entryWindowTime,
   formatPhone,
   buildMonogram,
 } from '../premiumFacts';

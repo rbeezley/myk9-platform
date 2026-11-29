@@ -1,5 +1,5 @@
 import { Page, Text, View } from '@react-pdf/renderer';
-import { ENTRY_WINDOW_TIME, formatPremiumDate } from '../pdfStyles';
+import { entryWindowTime, formatPremiumDate } from '../pdfStyles';
 import type { CoverContext } from './coverContext';
 import { PdfFooter } from '../PdfFooter';
 
@@ -131,8 +131,8 @@ export function renderPosterCover(ctx: CoverContext) {
         </View>
 
         {/* Closing call-out card — hidden entirely when no closing date is
-            available (don't show "TBD"), and the time line is omitted when
-            the source has no time component. */}
+            available (don't show "TBD"), and the time line is omitted for
+            registries that print the date alone. */}
         {closing.date ? (
           <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
             <View
@@ -280,36 +280,11 @@ interface ClosingDisplay {
   detail: string | null;
 }
 
-function composeClosing(entryCloseDate: string | null, org: string | null): ClosingDisplay {
+export function composeClosing(entryCloseDate: string | null, org: string | null): ClosingDisplay {
   if (!entryCloseDate) return { date: null, detail: null };
   return {
     date: formatPremiumDate(entryCloseDate),
-    // MYK9-2611: AKC asks for the closing time; the stored close is a whole day, closing at the end of it.
-    detail: formatClosingTime(entryCloseDate) ?? (org === 'AKC' ? ENTRY_WINDOW_TIME.closes : null),
+    // MYK9-2611: the one entry-window rule; never a time read from the stored value.
+    detail: entryWindowTime('closes', org),
   };
-}
-
-/**
- * Extract a friendly closing time from `entryCloseDate`. Returns null when
- * the source is missing, unparsable, or carries no time component (e.g., a
- * date-only column like `'2026-06-13'`). Renders in UTC to match
- * `formatPremiumDate`'s convention so date-only columns don't roll backward in
- * negative-offset timezones.
- *
- * Exported for tests.
- */
-export function formatClosingTime(entryCloseDate: string | null | undefined): string | null {
-  if (!entryCloseDate) return null;
-  // A date-only string like '2026-06-13' has no real time component — JS
-  // parses it as midnight UTC, which would render as "12:00 AM". That's a
-  // fabricated time, so suppress it.
-  if (!/[T ]\d{2}:\d{2}/.test(entryCloseDate)) return null;
-  const date = new Date(entryCloseDate);
-  if (Number.isNaN(date.getTime())) return null;
-  return date.toLocaleTimeString('en-US', {
-    timeZone: 'UTC',
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true,
-  });
 }

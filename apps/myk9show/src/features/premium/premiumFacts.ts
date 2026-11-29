@@ -25,7 +25,7 @@ import {
 } from '@/features/registries';
 import { resolveEffectiveWithdrawalTerms } from '@/features/payments/effectiveWithdrawalTerms';
 import { buildWithdrawalDisclosure } from '@/features/payments/withdrawalPolicyText';
-import { formatLongDate } from '@/lib/format/dates';
+import { formatPremiumDate, formatEntryWindowDate } from './premiumEntryWindow';
 import type { GeneratedPremium, PremiumSupplemental } from '@/types/premium-types';
 import { makeClassComparator } from './pdf/bodies/classOrder';
 import { premiumRecordingFeeText } from './premiumRecordingFeeStatement';
@@ -203,28 +203,12 @@ export const PREMIUM_FACT_CATALOG: readonly PremiumFactDefinition[] = [
 
 // ─── Formatting every style shares ──────────────────────────────────────────────────────
 
-export function formatPremiumDate(d: string): string {
-  return formatLongDate(d) || d;
-}
-
-/**
- * MYK9-2611: AKC asks for the date AND time entries open and close (Ch. 3 section 15).
- * `shows.entry_open_date` and `entry_close_date` hold a calendar day (midnight UTC), never a
- * clock time, and the server enforces them as whole days in the show's own timezone: entries
- * are open from the start of the open day and close at the end of the close day. So the time
- * printed is that rule, as wall-clock time at the show, never a time converted from the
- * stored midnight. Other registries print the date alone.
- */
-export const ENTRY_WINDOW_TIME = { opens: '12:00 AM', closes: '11:59 PM' } as const;
-
-export function formatEntryWindowDate(
-  value: string,
-  boundary: keyof typeof ENTRY_WINDOW_TIME,
-  org: GeneratedPremium['org'] | null | undefined
-): string {
-  const date = formatPremiumDate(value);
-  return org === 'AKC' ? `${date}, ${ENTRY_WINDOW_TIME[boundary]}` : date;
-}
+export {
+  formatPremiumDate,
+  formatEntryWindowDate,
+  entryWindowTime,
+  ENTRY_WINDOW_TIME,
+} from './premiumEntryWindow';
 
 // Format common US phone shapes; pass through anything else unchanged so we
 // don't mangle international numbers or pre-formatted input.

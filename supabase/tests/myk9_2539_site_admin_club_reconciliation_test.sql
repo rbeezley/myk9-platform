@@ -109,6 +109,10 @@ BEGIN
          AND replace(replace(substr(cfg, length('search_path=') + 1), '"', ''), '''', '') = '') <> 1 THEN
     RAISE EXCEPTION 'FAIL the authorizer search_path is %', v_config;
   END IF;
+  IF has_function_privilege('anon', 'public._financial_reconciliation_authorize(text, uuid, uuid)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public._financial_reconciliation_authorize(text, uuid, uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'FAIL a client role can execute the authorizer directly';
+  END IF;
   RAISE NOTICE 'PASS MYK9-2539 the authorizer stays STABLE with search_path pinned';
 END;
 $$;

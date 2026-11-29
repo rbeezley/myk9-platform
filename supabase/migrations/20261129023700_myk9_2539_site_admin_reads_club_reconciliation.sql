@@ -16,8 +16,9 @@
 -- financial_reconciliation_payouts. Nothing that approves, holds, refunds or pays out calls it,
 -- so who can move money does not change.
 --
--- CREATE OR REPLACE keeps the function's ACL (REVOKE ALL FROM PUBLIC in 20260717130000; it is
--- internal to the definer callers and granted to no client role), so no GRANT is restated.
+-- Grants: the function is internal to its SECURITY DEFINER callers. 20260717130000 revoked only
+-- PUBLIC, so default privileges left anon and authenticated with EXECUTE; the end of this file
+-- revokes both and keeps service_role.
 --
 -- Behavioural test: supabase/tests/myk9_2539_site_admin_club_reconciliation_test.sql.
 
@@ -65,3 +66,11 @@ BEGIN
   END IF;
 END;
 $$;
+
+-- Grant decision (migrationGrantDecisionContract): internal to its SECURITY DEFINER callers,
+-- which run as the owner, so no client role executes it directly. The live ACL had anon and
+-- authenticated EXECUTE from default privileges; this closes that.
+REVOKE ALL ON FUNCTION public._financial_reconciliation_authorize(text, uuid, uuid)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public._financial_reconciliation_authorize(text, uuid, uuid)
+  TO service_role;

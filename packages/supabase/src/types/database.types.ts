@@ -15608,6 +15608,23 @@ export type Database = {
           stripe_payment_intent_id: string
         }[]
       }
+      quote_class_change_fees: {
+        Args: { p_entry_id: string; p_to_class_ids: string[] }
+        Returns: {
+          from_fee: number
+          to_class_id: string
+          to_fee: number
+        }[]
+      }
+      quote_class_change_fees_batch: {
+        Args: { p_entry_ids: string[]; p_to_class_ids: string[] }
+        Returns: {
+          entry_id: string
+          from_fee: number
+          to_class_id: string
+          to_fee: number
+        }[]
+      }
       recalculate_class_placements: {
         Args: { p_class_ids: string[]; p_is_nationals?: boolean }
         Returns: undefined
@@ -15676,6 +15693,13 @@ export type Database = {
           p_user_agent?: string
         }
         Returns: undefined
+      }
+      record_order_processing_fee: {
+        Args: { p_fee_cents: number; p_note: string; p_order_id: string }
+        Returns: {
+          alerts_resolved: number
+          fee_written: boolean
+        }[]
       }
       record_order_refund_cents: {
         Args: {
@@ -15885,6 +15909,10 @@ export type Database = {
           outcome: string
           request_status: string
         }[]
+      }
+      resolve_settled_processing_fee_alerts: {
+        Args: { p_note: string }
+        Returns: number
       }
       restore_class: {
         Args: { p_class_id: string }
@@ -16382,6 +16410,15 @@ export type Database = {
       stamp_show_refund_entries: {
         Args: { p_entry_ids: string[]; p_notes: string }
         Returns: number
+      }
+      stripe_fee_backfill_candidates: {
+        Args: { p_limit: number; p_since: string }
+        Returns: {
+          created_at: string
+          order_id: string
+          stripe_checkout_session_id: string
+          stripe_payment_intent_id: string
+        }[]
       }
       submit_club_membership_request: {
         Args: { p_club_id: string; p_requester_note?: string }

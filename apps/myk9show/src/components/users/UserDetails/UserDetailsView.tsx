@@ -349,8 +349,6 @@ const UserDetailsView: React.FC<UserDetailsViewProps> = ({ person }) => {
           // literal 'Active' for everyone, including contact records with no
           // auth identity at all — the same "the UI says it worked" failure as
           // MYK9-131. `user_id` is the mapped people.auth_user_id. MYK9-134.
-          // Site admins get the server's answer (account, email confirmed, last
-          // sign-in); everyone else keeps the one row. See signInStatusRows.
           ...signInStatusRows({
             isSiteAdmin: canInvite,
             suspended: accountStatus === 'suspended',

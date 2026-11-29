@@ -40,7 +40,7 @@ function accountValue(query: Exclude<SignInStatusQuery, null>): string {
     case 'unavailable':
       return 'Needs a connection';
     case 'missing':
-      return 'Not on the server yet';
+      return 'Not saved to myK9Show yet';
     case 'ready': {
       const { row } = query;
       if (!row.has_account) return 'No account';

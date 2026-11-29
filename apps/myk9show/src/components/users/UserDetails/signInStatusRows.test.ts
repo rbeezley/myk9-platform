@@ -72,7 +72,7 @@ describe('signInStatusRows', () => {
 
   it('does not guess when the server has no row for this person', () => {
     expect(admin({ status: 'missing' })).toEqual([
-      { label: 'Account', value: 'Not on the server yet' },
+      { label: 'Account', value: 'Not saved to myK9Show yet' },
     ]);
   });
 

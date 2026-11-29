@@ -137,8 +137,8 @@ describe('ShowEditBasicInfoTab status dropdown (MYK9-579)', () => {
   });
 });
 
-// MYK9-979: Upcoming, In Progress and Completed are public statuses too, so
-// a draft-opened panel offering them was a way round the publish gate.
+// MYK9-979: public statuses are not reachable from a draft-opened panel (a way round the
+// publish gate). MYK9-2537: Upcoming and In Progress are no longer offered at all.
 describe('ShowEditBasicInfoTab status dropdown — public statuses (MYK9-979)', () => {
   it('offers no public status on a show that opened as a draft', async () => {
     const { user } = renderTab('draft');
@@ -151,21 +151,42 @@ describe('ShowEditBasicInfoTab status dropdown — public statuses (MYK9-979)', 
     expect(screen.getByRole('option', { name: /^cancelled/i })).toBeInTheDocument();
   });
 
-  it('positive control: a show that opened public can move between public statuses', async () => {
-    const { user } = renderTab('upcoming');
+  it('offers no way to set Upcoming or In Progress on a published show (MYK9-2537)', async () => {
+    const { user } = renderTab('published');
     await user.click(statusCombobox());
 
-    expect(await screen.findByRole('option', { name: /^in progress/i })).toBeInTheDocument();
+    expect(await screen.findByRole('option', { name: /^published/i })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /^draft/i })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /^upcoming/i })).toBeNull();
+    expect(screen.queryByRole('option', { name: /^in progress/i })).toBeNull();
     expect(
       screen.queryByText(/publish from the status badge on the show page/i)
     ).not.toBeInTheDocument();
   });
 
+  it.each([
+    ['upcoming', /^upcoming/i, /^in progress/i],
+    ['in_progress', /^in progress/i, /^upcoming/i],
+  ])(
+    'a show already %s still reads that status and can choose Published (MYK9-2537)',
+    async (status, own, other) => {
+      const { user } = renderTab(status);
+      const field = statusCombobox();
+      expect(field).toHaveTextContent(own);
+      await user.click(field);
+
+      expect(await screen.findByRole('option', { name: /^published/i })).toBeInTheDocument();
+      expect(screen.getByRole('option', { name: own })).toBeInTheDocument();
+      expect(screen.queryByRole('option', { name: other })).toBeNull();
+      expect(screen.queryByRole('option', { name: /^completed/i })).toBeNull();
+    }
+  );
+
   it('never offers Completed on a show that is not closed: the Close step is the only door (MYK9-1945)', async () => {
-    const { user } = renderTab('upcoming');
+    const { user } = renderTab('published');
     await user.click(statusCombobox());
 
-    await screen.findByRole('option', { name: /^in progress/i });
+    await screen.findByRole('option', { name: /^published/i });
     expect(screen.queryByRole('option', { name: /^completed/i })).toBeNull();
   });
 
@@ -184,7 +205,7 @@ describe('ShowEditBasicInfoTab status dropdown — public statuses (MYK9-979)', 
   });
 
   it('leaves the status open on a show that is not closed (MYK9-2430)', () => {
-    renderTab('upcoming');
+    renderTab('published');
     expect(statusCombobox()).toBeEnabled();
     expect(screen.queryByText(/Reopen show/i)).not.toBeInTheDocument();
   });

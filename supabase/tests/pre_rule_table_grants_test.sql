@@ -441,7 +441,8 @@ BEGIN
     ('entries','check_in_status_before_pull'),
     ('entries','check_in_pulled_by'),
     ('platform_settings','updated_by'), ('platform_settings','updated_at'),
-    ('platform_settings','id'), ('platform_settings','stripe_livemode')
+    ('platform_settings','id'), ('platform_settings','stripe_livemode'),
+    ('platform_settings','stripe_livemode_since')
   ) AS t(tbl, col)
   WHERE EXISTS (
       SELECT 1 FROM pg_attribute a

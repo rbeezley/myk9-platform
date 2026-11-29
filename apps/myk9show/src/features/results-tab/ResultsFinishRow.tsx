@@ -8,6 +8,7 @@ import { readHandlerClashes } from '@/features/show-closeout/handlerClash';
 import { buildFinishList } from '@/features/show-closeout/finishList';
 import type { CloseoutFlaggedPulls } from '@/features/show-closeout/useCloseoutFlaggedPulls';
 import { FlaggedPullsOffDesk } from '@/features/show-closeout/FlaggedPullsOffDesk';
+import type { PaymentDueRead } from '@/features/show-closeout/paymentDue';
 import { FINISH_LIST_ANCHOR } from '@/features/show-map/cockpit/cockpitRoutes';
 import type { SecretaryEntry } from '@/services/database/entries';
 import { Button } from '@/components/ui/button';
@@ -31,6 +32,8 @@ interface ResultsFinishRowProps {
    * (MYK9-2180).
    */
   flaggedPulls: CloseoutFlaggedPulls;
+  /** Entry forms with payment due, from the same entries read (MYK9-2552). Absent: not listed. */
+  paymentDue?: PaymentDueRead;
   /** False = the entries read failed or is stale: the refund line reads unknown (MYK9-2427). */
   entriesReadable?: boolean;
   /** Opens the after-show packet for a trial (MYK9-1924 phase 2a); absent = no packet button. */
@@ -50,6 +53,7 @@ export function ResultsFinishRow({
   entries,
   entriesTrusted,
   flaggedPulls,
+  paymentDue,
   entriesReadable,
   onOpenAfterShow,
 }: ResultsFinishRowProps) {
@@ -66,13 +70,14 @@ export function ResultsFinishRow({
           ...sent,
           handlerClashes: entriesTrusted ? readHandlerClashes(entries) : undefined,
           flaggedPulls,
+          paymentDue,
           entries,
           // The entries read's own state (not the tab's other reads): a stale snapshot cannot say
           // a refund was decided or that none is waiting, so the line reads unknown.
           entriesReadable,
         })
       ),
-    [entries, entriesTrusted, flaggedPulls, entriesReadable, rows, sent, showId, trials]
+    [entries, entriesTrusted, flaggedPulls, paymentDue, entriesReadable, rows, sent, showId, trials]
   );
   const ref = useRef<HTMLElement>(null);
   const { hash } = useLocation();

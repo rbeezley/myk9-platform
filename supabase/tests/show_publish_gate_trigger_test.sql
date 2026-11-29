@@ -729,6 +729,9 @@ SELECT set_config('request.jwt.claim.sub', '', true);
 -- 9c. Flip the platform back to TEST mode and retry as the same authenticated
 --     secretary against the now-matching club-3 account -> success. Proves
 --     the RLS-scoped UPDATE (not just a superuser one) can actually publish.
+--     MYK9-1957 made the live switch one-way; this fixture's revert is inside
+--     its own rolled-back transaction, so it uses the SQL-session escape.
+SET LOCAL myk9.allow_stripe_livemode_revert = 'on';
 SET LOCAL ROLE service_role;
 UPDATE public.platform_settings SET stripe_livemode = false WHERE id = true;
 RESET ROLE;

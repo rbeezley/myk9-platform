@@ -61,7 +61,10 @@ export function RoleRequestCard({
   const isBusy = busyId === request.id;
 
   return (
-    <article className="rounded-xl border border-border bg-card p-6">
+    <article
+      id={`role-request-${request.id}`}
+      className="rounded-xl border border-border bg-card p-6"
+    >
       <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">

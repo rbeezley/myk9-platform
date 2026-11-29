@@ -91,6 +91,13 @@ export const HEALTH_COVERAGE_SURFACES: readonly HealthCoverageSurface[] = [
     checkKey: 'platform_settings_singleton',
   },
   {
+    label: 'Nightly Stripe check',
+    verificationLevel: 'full',
+    detail:
+      "charges, refunds, payout transfers and disputes are compared with the app's records each night; a missed run is checked",
+    checkKey: 'stripe_reconciliation',
+  },
+  {
     label: 'Sign-in email failures',
     verificationLevel: 'full',
     detail: 'delivery failures raise alerts',

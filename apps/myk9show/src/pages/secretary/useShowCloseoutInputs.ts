@@ -4,6 +4,7 @@ import { useFastShowDetails } from '@/hooks/useFastShowDetails';
 import { useSecretaryShowEntriesQuery } from '@/hooks/queries/useEntriesDatabase';
 import { useResultsSentCheck } from '@/features/show-closeout/useResultsSentCheck';
 import { useCloseoutFlaggedPulls } from '@/features/show-closeout/useCloseoutFlaggedPulls';
+import { useCloseoutPaymentDue } from '@/features/show-closeout/useCloseoutPaymentDue';
 import {
   listShowIncidentCloseout,
   showIncidentCloseoutQueryKey,
@@ -53,6 +54,8 @@ export function useShowCloseoutInputs(showId: string | undefined) {
   // MYK9-2180: the close step's one flag read (card, close action and its confirmation), derived
   // from this same entries query, as the Results tab's Finish list derives its own.
   const flaggedPulls = useCloseoutFlaggedPulls(entriesQuery);
+  // MYK9-2552: entry forms with payment due, from the same read as the Finish list's.
+  const paymentDue = useCloseoutPaymentDue(entriesQuery);
   const incidentsQuery = useQuery({
     queryKey: showIncidentCloseoutQueryKey(showId ?? ''),
     queryFn: () => listShowIncidentCloseout(showId ?? ''),
@@ -127,5 +130,6 @@ export function useShowCloseoutInputs(showId: string | undefined) {
     scoreChanges,
     deskWindow,
     flaggedPulls,
+    paymentDue,
   };
 }

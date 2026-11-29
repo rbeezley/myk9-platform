@@ -26,6 +26,7 @@ import { getCockpitReportHref } from '@/features/show-map/cockpit/cockpitRoutes'
 import { useShowClassPaperwork } from '@/features/show-map/cockpit/useShowClassPaperwork';
 import { getShowDeskEntriesAvailability } from '@/pages/secretary/showDeskEntryAvailability';
 import { useCloseoutFlaggedPulls } from '@/features/show-closeout/useCloseoutFlaggedPulls';
+import { useCloseoutPaymentDue } from '@/features/show-closeout/useCloseoutPaymentDue';
 import { useShowDeskScheduleRead } from '@/pages/secretary/useShowDeskScheduleRead';
 import { showIsNationals } from '@/features/registries/akcNationals';
 import { buildResultsClassRows, type ResultsClassRow } from './buildResultsClassRows';
@@ -62,6 +63,8 @@ export function useResultsTabData(showId: string) {
   // MYK9-2180: the Finish list's pull flags, from this same read (the close step derives its own
   // the same way), so no second observer re-reads the entries.
   const flaggedPulls = useCloseoutFlaggedPulls(entriesQuery);
+  // MYK9-2552: entry forms with payment due, from the same read.
+  const paymentDue = useCloseoutPaymentDue(entriesQuery);
   const returnTo = `${location.pathname}${location.search}`;
 
   const showTrials = useMemo(
@@ -212,6 +215,8 @@ export function useResultsTabData(showId: string) {
     entries,
     /** Unconfirmed check-in pull flags for the Finish list (MYK9-2180). */
     flaggedPulls,
+    /** Entry forms with payment due, for the Finish list (MYK9-2552). */
+    paymentDue,
     /** The entries read's own state: false while it failed or is stale (MYK9-2427). */
     entriesReadable: flaggedPulls.status === 'read',
     /** The show's first day, which the leaderboard counts competition days from. */

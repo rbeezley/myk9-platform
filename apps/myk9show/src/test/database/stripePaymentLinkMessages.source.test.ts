@@ -16,6 +16,8 @@ const source = [
   '../../../supabase/functions/_shared/withdrawalPolicyDisclosureText.ts',
   // MYK9-2193: the club account refusals live in the gate both card functions share.
   '../../../supabase/functions/_shared/clubPayoutsGate.ts',
+  // MYK9-2451: the money-lock refusal.
+  '../../../supabase/functions/stripe-payment-link/showLinkLock.ts',
 ]
   .map(path => readFileSync(resolve(__dirname, path), 'utf8'))
   .join('\n');

@@ -17,6 +17,9 @@ export const PAYMENT_LINK_SERVER_MESSAGES: Record<string, string> = {
     'This entry was withdrawn or scratched, or is no longer active, so no link was made.',
   'A payment for one of these entries just completed — refresh to see it before requesting again.':
     'A payment for this entry just went through. Close this and check the entry before you ask for payment again.',
+  // MYK9-2451: another link request, a refund or the payout run holds the show's money lock.
+  'Another payment task for this show is running. Try again in a moment.':
+    'Someone else is working on payments for this show right now, so no link was made. No one was charged. Wait a moment and try again.',
   // MYK9-1976: the payment page never cuts the refund policy, so a policy too long for it
   // refuses the link. The server's sentence already tells the secretary what to change.
   [WITHDRAWAL_DISCLOSURE_TOO_LONG_MESSAGE]: WITHDRAWAL_DISCLOSURE_TOO_LONG_MESSAGE,

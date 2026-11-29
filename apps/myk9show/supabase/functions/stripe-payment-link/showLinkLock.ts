@@ -12,12 +12,18 @@
 
 import { acquireShowMoneyLock, type ShowMoneyLockClient } from '../_shared/showMoneyLock.ts';
 
+// The holder may be another link request, a refund or the payout run, so the
+// sentence names none of them.
 export const PAYMENT_LINK_IN_PROGRESS_MESSAGE =
-  'Another payment link for this show is being made. Try again in a moment.';
+  'Another payment task for this show is running. Try again in a moment.';
 export const PAYMENT_LINK_LOCK_FAILED_MESSAGE =
   'Could not start the payment link. Please try again.';
-/** Covers a few Stripe round trips; a crashed holder frees the show after this. */
-export const PAYMENT_LINK_LOCK_TTL_MS = 2 * 60 * 1000;
+/**
+ * Longer than an edge function can run (400 s wall clock), so the lock never
+ * expires under a live holder and lets a second request in mid-flight. A crashed
+ * holder frees the show after this.
+ */
+export const PAYMENT_LINK_LOCK_TTL_MS = 7 * 60 * 1000;
 
 export interface ShowLinkLockRefusal {
   status: 409 | 500;

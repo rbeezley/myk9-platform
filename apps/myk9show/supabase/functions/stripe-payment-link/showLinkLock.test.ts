@@ -111,7 +111,7 @@ describe('withShowLinkLock', () => {
     expect(table.rows.size).toBe(0);
   });
 
-  it('holds the lock for two minutes under the stripe-payment-link name', async () => {
+  it('holds the lock past the edge wall clock under the stripe-payment-link name', async () => {
     const table = fakeLockTable();
     const before = Date.now();
 
@@ -122,7 +122,8 @@ describe('withShowLinkLock', () => {
       expect(ttl).toBeGreaterThanOrEqual(PAYMENT_LINK_LOCK_TTL_MS - 1000);
       expect(ttl).toBeLessThanOrEqual(PAYMENT_LINK_LOCK_TTL_MS + 1000);
     });
-    expect(PAYMENT_LINK_LOCK_TTL_MS).toBe(2 * 60 * 1000);
+    // Supabase edge functions stop at 400 s; a shorter TTL could be stolen mid-flight.
+    expect(PAYMENT_LINK_LOCK_TTL_MS).toBeGreaterThan(400 * 1000);
   });
 
   it('does not lock other shows', async () => {

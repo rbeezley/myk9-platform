@@ -396,7 +396,7 @@ describe('stripe-payment-link one link per show at a time (MYK9-2451)', () => {
 
     expect(res.status).toBe(409);
     expect(await res.json()).toEqual({
-      error: 'Another payment link for this show is being made. Try again in a moment.',
+      error: 'Another payment task for this show is running. Try again in a moment.',
     });
     expect(h.sessionsRetrieve).not.toHaveBeenCalled();
     expect(h.sessionsCreate).not.toHaveBeenCalled();

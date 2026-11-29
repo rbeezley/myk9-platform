@@ -23,6 +23,7 @@ function chain<T>(data: T, error: unknown = null) {
   query.eq = vi.fn(self);
   query.is = vi.fn(self);
   query.or = vi.fn(self);
+  query.in = vi.fn(self);
   query.order = vi.fn(self);
   query.limit = vi.fn(self);
   query.single = vi.fn(async () => ({ data, error }));
@@ -39,7 +40,7 @@ interface MockOptions {
   targetPerson?: { auth_user_id: string | null } | null;
   identityUser?: { id: string; email?: string | null; email_confirmed_at?: string | null } | null;
   /** The newest email_log row for this person and type, if any. */
-  lastSend?: { created_at: string } | null;
+  lastSend?: { created_at: string; email_type: string } | null;
   logReadError?: unknown;
 }
 
@@ -303,7 +304,9 @@ describe('generateResetLinkHandler: the already-sent window', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-11-29T12:00:00Z'));
     const sentAt = new Date(Date.now() - 2 * 60 * 1000).toISOString();
-    const { supabase, generateLink, insert } = makeSupabase({ lastSend: { created_at: sentAt } });
+    const { supabase, generateLink, insert } = makeSupabase({
+      lastSend: { created_at: sentAt, email_type: 'admin_password_reset' },
+    });
     const { deps, sendEmail } = makeDeps();
 
     await expect(invoke(supabase, deps)).resolves.toEqual({
@@ -316,11 +319,44 @@ describe('generateResetLinkHandler: the already-sent window', () => {
     expect(insert).not.toHaveBeenCalled();
   });
 
+  // GoTrue keeps a sign-in link and a recovery link in the same token field, so the newer
+  // one replaces the older. The newest send of EITHER type decides (MYK9-2559 review).
+  it('sends a reset when a sign-in link was sent after the last reset (it replaced the reset link)', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-29T12:00:00Z'));
+    const sentAt = new Date(Date.now() - 2 * 60 * 1000).toISOString();
+    const { supabase, insert } = makeSupabase({
+      lastSend: { created_at: sentAt, email_type: 'admin_signin_link' },
+    });
+    const { deps, sendEmail } = makeDeps();
+
+    await expect(invoke(supabase, deps)).resolves.toMatchObject({ ok: true, outcome: 'sent' });
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+    expect(insert).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads the sign-in and reset types together, newest first', async () => {
+    const { supabase } = makeSupabase();
+    const { deps } = makeDeps();
+
+    await invoke(supabase, deps);
+
+    const logQuery = supabase.from.mock.results
+      .map(result => result.value as Record<string, { mock: { calls: unknown[][] } }>)
+      .find(query => query.in.mock.calls.length > 0);
+    expect(logQuery?.in.mock.calls).toContainEqual([
+      'email_type',
+      ['admin_signin_link', 'admin_password_reset'],
+    ]);
+  });
+
   it('sends again once the window has passed', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-11-29T12:00:00Z'));
     const sentAt = new Date(Date.now() - ADMIN_SEND_WINDOW_MS - 1000).toISOString();
-    const { supabase } = makeSupabase({ lastSend: { created_at: sentAt } });
+    const { supabase } = makeSupabase({
+      lastSend: { created_at: sentAt, email_type: 'admin_password_reset' },
+    });
     const { deps, sendEmail } = makeDeps();
 
     await expect(invoke(supabase, deps)).resolves.toMatchObject({ ok: true, outcome: 'sent' });

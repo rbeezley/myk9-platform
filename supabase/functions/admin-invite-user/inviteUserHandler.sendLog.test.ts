@@ -14,6 +14,7 @@ function chain<T>(data: T, error: unknown = null) {
   query.eq = vi.fn(self);
   query.is = vi.fn(self);
   query.or = vi.fn(self);
+  query.in = vi.fn(self);
   query.order = vi.fn(self);
   query.limit = vi.fn(self);
   query.single = vi.fn(async () => ({ data, error }));
@@ -30,28 +31,75 @@ interface MockOptions {
     last_sign_in_at?: string | null;
     email_confirmed_at?: string | null;
   } | null;
-  lastSend?: { created_at: string } | null;
+  /** A send already on record for this person. */
+  lastSend?: { created_at: string; email_type: string } | null;
+  /** The address is already in Auth, so an `invite` link is refused (the unlinked-person fallback). */
+  alreadyRegistered?: boolean;
 }
 
 function makeSupabase(opts: MockOptions = {}) {
-  const generateLink = vi.fn(async (_args: Record<string, unknown>) => ({
-    data: { properties: { action_link: 'https://gotrue.test/verify', hashed_token: 'hash-abc' } },
-    error: null,
-  }));
+  const generateLink = vi.fn(async (args: Record<string, unknown>) =>
+    opts.alreadyRegistered && args.type === 'invite'
+      ? { data: null, error: { code: 'email_exists', message: 'already registered' } }
+      : {
+          data: {
+            properties: { action_link: 'https://gotrue.test/verify', hashed_token: 'hash-abc' },
+          },
+          error: null,
+        }
+  );
   const getUserById = vi.fn(async () => ({
     data: { user: opts.identityUser ?? null },
     error: null,
   }));
-  const insert = vi.fn(async (_row: Record<string, unknown>) => ({ error: null }));
+  // A real little log, so consecutive requests see each other's sends.
+  const logRows: Array<{ created_at: string; email_type: string; related_id: string | null }> =
+    opts.lastSend ? [{ ...opts.lastSend, related_id: 'person-1' }] : [];
+  const insert = vi.fn(async (row: Record<string, unknown>) => {
+    logRows.push({
+      created_at: new Date().toISOString(),
+      email_type: String(row.email_type),
+      related_id: (row.related_id as string | null) ?? null,
+    });
+    return { error: null };
+  });
 
-  let peopleCall = 0;
   const from = vi.fn((table: string) => {
     if (table === 'people') {
-      return peopleCall++ > 0 ? chain(opts.targetPerson ?? null) : chain({ id: 'caller-1' });
+      // The caller is read by auth_user_id; the target person by id.
+      const query = chain(null);
+      let column = '';
+      query.eq = vi.fn((name: string) => {
+        column = name;
+        return query;
+      });
+      const resolve = async () => ({
+        data: column === 'auth_user_id' ? { id: 'caller-1' } : (opts.targetPerson ?? null),
+        error: null,
+      });
+      query.single = vi.fn(resolve);
+      query.maybeSingle = vi.fn(resolve);
+      return query;
     }
     if (table === 'user_roles') return chain([{ role: { name: 'site_admin' } }]);
     if (table === 'email_log') {
-      const query = chain(opts.lastSend ?? null);
+      const query = chain(null);
+      let types: string[] | null = null;
+      query.in = vi.fn((_column: string, wanted: string[]) => {
+        types = wanted;
+        return query;
+      });
+      query.eq = vi.fn((column: string, value: string) => {
+        if (column === 'email_type') types = [value];
+        return query;
+      });
+      query.maybeSingle = vi.fn(async () => {
+        const newestFirst = [...logRows]
+          .reverse()
+          .filter(row => !types || types.includes(row.email_type))
+          .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+        return { data: newestFirst[0] ?? null, error: null };
+      });
       query.insert = insert;
       return query;
     }
@@ -140,7 +188,11 @@ describe('inviteUserHandler: send log and copy', () => {
 
     expect(generateLink).toHaveBeenCalledWith(expect.objectContaining({ type: 'magiclink' }));
     const payload = JSON.parse(sendEmail.mock.calls[0][0].body);
-    expect(payload.subject).toBe("You've been invited to myK9Show");
+    expect(payload.subject).toBe('Your sign-in link for myK9Show');
+    expect(payload.html).toContain('Sign in');
+    expect(payload.html).not.toContain('Accept invitation');
+    expect(payload.html).not.toContain('choose your password');
+    expect(payload.html).not.toContain('invited');
     expect(payload.tags).toEqual([{ name: 'myk9_email_type', value: 'admin_signin_link' }]);
     expect(insert).toHaveBeenCalledWith(
       expect.objectContaining({ email_type: 'admin_signin_link', related_id: 'person-1' })
@@ -191,7 +243,7 @@ describe('inviteUserHandler: the already-sent window', () => {
     const { supabase, generateLink, insert } = makeSupabase({
       targetPerson: { auth_user_id: 'auth-t' },
       identityUser: CONFIRMED,
-      lastSend: { created_at: sentAt },
+      lastSend: { created_at: sentAt, email_type: 'admin_signin_link' },
     });
     const { deps, sendEmail } = makeDeps();
 
@@ -212,7 +264,7 @@ describe('inviteUserHandler: the already-sent window', () => {
     const { supabase } = makeSupabase({
       targetPerson: { auth_user_id: 'auth-t' },
       identityUser: CONFIRMED,
-      lastSend: { created_at: sentAt },
+      lastSend: { created_at: sentAt, email_type: 'admin_signin_link' },
     });
     const { deps, sendEmail } = makeDeps();
 
@@ -220,5 +272,70 @@ describe('inviteUserHandler: the already-sent window', () => {
       outcome: 'reinvited',
     });
     expect(sendEmail).toHaveBeenCalledTimes(1);
+  });
+
+  // GoTrue keeps a sign-in link and a recovery link in one token field: the newer replaces the older.
+  it('sends a sign-in link when a password reset went out after the last sign-in link', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-29T12:00:00Z'));
+    const sentAt = new Date(Date.now() - 60 * 1000).toISOString();
+    const { supabase } = makeSupabase({
+      targetPerson: { auth_user_id: 'auth-t' },
+      identityUser: CONFIRMED,
+      lastSend: { created_at: sentAt, email_type: 'admin_password_reset' },
+    });
+    const { deps, sendEmail } = makeDeps();
+
+    await expect(invoke(supabase, deps, PERSON_BODY)).resolves.toMatchObject({
+      outcome: 'reinvited',
+    });
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it('suppresses a repeat sign-in link even when an older reset exists', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-29T12:00:00Z'));
+    const { supabase, generateLink } = makeSupabase({
+      targetPerson: { auth_user_id: 'auth-t' },
+      identityUser: CONFIRMED,
+      lastSend: {
+        created_at: new Date(Date.now() - 8 * 60 * 1000).toISOString(),
+        email_type: 'admin_password_reset',
+      },
+    });
+    const { deps } = makeDeps();
+
+    await invoke(supabase, deps, PERSON_BODY);
+    vi.setSystemTime(new Date(Date.now() + 60 * 1000));
+    await expect(invoke(supabase, deps, PERSON_BODY)).resolves.toMatchObject({
+      outcome: 'already_sent',
+    });
+    expect(generateLink).toHaveBeenCalledTimes(1);
+  });
+
+  it('checks the sign-in window for an unlinked person whose address is already in Auth', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-29T12:00:00Z'));
+    const { supabase, generateLink, insert } = makeSupabase({
+      targetPerson: { auth_user_id: null, email: 'pat@example.test' },
+      alreadyRegistered: true,
+    });
+    const { deps, sendEmail } = makeDeps();
+
+    await expect(invoke(supabase, deps, PERSON_BODY)).resolves.toMatchObject({
+      outcome: 'reinvited',
+    });
+    const linkCallsAfterFirst = generateLink.mock.calls.length;
+    vi.setSystemTime(new Date(Date.now() + 60 * 1000));
+
+    await expect(invoke(supabase, deps, PERSON_BODY)).resolves.toMatchObject({
+      outcome: 'already_sent',
+    });
+    expect(generateLink).toHaveBeenCalledTimes(linkCallsAfterFirst);
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+    expect(insert).toHaveBeenCalledTimes(1);
+    expect(insert).toHaveBeenCalledWith(
+      expect.objectContaining({ email_type: 'admin_signin_link', related_id: 'person-1' })
+    );
   });
 });

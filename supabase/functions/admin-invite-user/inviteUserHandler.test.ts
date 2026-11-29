@@ -15,6 +15,7 @@ function chain<T>(data: T, error: unknown = null) {
   query.eq = vi.fn(self);
   query.is = vi.fn(self);
   query.or = vi.fn(self);
+  query.in = vi.fn(self);
   query.order = vi.fn(self);
   query.limit = vi.fn(self);
   query.insert = vi.fn(async () => ({ error: null }));

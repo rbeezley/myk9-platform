@@ -27,9 +27,26 @@ export interface AlreadySentResult {
 }
 
 /**
- * The `created_at` of the newest email_log row for this person and type when it is
- * inside the window, else null. FAILS CLOSED: a read error aborts the send, because
- * treating it as "nothing sent yet" is how a person gets the same email twice.
+ * Types whose links live in the SAME GoTrue token field, so the newest one replaces the
+ * older. A sign-in (magic) link and a recovery link share the recovery token; an
+ * invitation and a confirmation resend share the confirmation token (the second is
+ * inferred from GoTrue's behaviour, not verified here). A repeat is only "already sent"
+ * when the newest send in the family is the SAME type: a newer send of the other type
+ * replaced the old link, so sending again is correct.
+ */
+const TOKEN_FAMILIES: ReadonlyArray<readonly AdminSendType[]> = [
+  ['admin_signin_link', 'admin_password_reset'],
+  ['admin_invitation', 'admin_confirmation_resend'],
+];
+
+function tokenFamily(emailType: AdminSendType): readonly AdminSendType[] {
+  return TOKEN_FAMILIES.find(family => family.includes(emailType)) ?? [emailType];
+}
+
+/**
+ * The `created_at` of the newest email_log row in this type's token family when that row
+ * is of this type and inside the window, else null. FAILS CLOSED: a read error aborts the
+ * send, because treating it as "nothing sent yet" is how a person gets the same email twice.
  */
 export async function findRecentAdminSend(
   supabase: SupabaseClient,
@@ -39,9 +56,9 @@ export async function findRecentAdminSend(
 ): Promise<string | null> {
   const { data, error } = await supabase
     .from('email_log')
-    .select('created_at')
+    .select('created_at, email_type')
     .eq('related_id', personId)
-    .eq('email_type', emailType)
+    .in('email_type', [...tokenFamily(emailType)])
     .order('created_at', { ascending: false })
     .limit(1)
     .maybeSingle();
@@ -51,11 +68,11 @@ export async function findRecentAdminSend(
     throw new HttpError(503, 'Could not check recent sends. Please try again.');
   }
 
-  const createdAt = (data as { created_at?: string } | null)?.created_at;
-  if (!createdAt) return null;
-  const sentMs = Date.parse(createdAt);
+  const newest = data as { created_at?: string; email_type?: string } | null;
+  if (!newest?.created_at || newest.email_type !== emailType) return null;
+  const sentMs = Date.parse(newest.created_at);
   if (Number.isNaN(sentMs)) return null;
-  return now - sentMs < ADMIN_SEND_WINDOW_MS ? createdAt : null;
+  return now - sentMs < ADMIN_SEND_WINDOW_MS ? newest.created_at : null;
 }
 
 /**

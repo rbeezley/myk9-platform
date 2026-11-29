@@ -51,7 +51,9 @@ import { buildAuthActionUrl } from '../send-auth-email/actionUrl.ts';
 import {
   buildAdminConfirmHtml,
   buildAdminInviteHtml,
+  buildAdminSignInHtml,
   CONFIRM_EMAIL_SUBJECT,
+  SIGNIN_EMAIL_SUBJECT,
 } from './inviteEmail.ts';
 
 export interface InviteUserRequest {
@@ -323,6 +325,14 @@ export async function inviteUserHandler(
   if (body.personId) {
     const sentAt = await findRecentAdminSend(supabase, body.personId, plannedType);
     if (sentAt) return { ok: true, outcome: 'already_sent', sentAt };
+
+    // A person with no linked identity whose address is ALREADY in Auth is sent a sign-in link
+    // below (the "already registered" fallback), not an invitation. Read that history now, so a
+    // repeat does not generate a second link that replaces the first.
+    if (plannedType === 'admin_invitation') {
+      const signInSentAt = await findRecentAdminSend(supabase, body.personId, 'admin_signin_link');
+      if (signInSentAt) return { ok: true, outcome: 'already_sent', sentAt: signInSentAt };
+    }
   }
 
   // Only allow same-origin destinations; a caller-supplied absolute URL would
@@ -392,25 +402,34 @@ export async function inviteUserHandler(
     redirectTo,
   });
 
-  const isConfirmationCopy = plannedType === 'admin_confirmation_resend';
-  const html = isConfirmationCopy
-    ? buildAdminConfirmHtml({ firstName: body.firstName ?? '', actionUrl: actionLink })
-    : buildAdminInviteHtml({
-        firstName: body.firstName ?? '',
-        actionUrl: actionLink,
-        inviterName: '',
-        roleLabels: body.roleLabels ?? [],
-      });
-
   // An invite that turned out to be "already registered" was sent as a sign-in link.
   const sentType: AdminSendType =
     plannedType === 'admin_invitation' && outcome === 'reinvited'
       ? 'admin_signin_link'
       : plannedType;
 
+  // Subject, body and button follow the type actually sent, fallback included.
+  const copyFirstName = body.firstName ?? '';
+  let subject = "You've been invited to myK9Show";
+  let html: string;
+  if (sentType === 'admin_confirmation_resend') {
+    subject = CONFIRM_EMAIL_SUBJECT;
+    html = buildAdminConfirmHtml({ firstName: copyFirstName, actionUrl: actionLink });
+  } else if (sentType === 'admin_signin_link') {
+    subject = SIGNIN_EMAIL_SUBJECT;
+    html = buildAdminSignInHtml({ firstName: copyFirstName, actionUrl: actionLink });
+  } else {
+    html = buildAdminInviteHtml({
+      firstName: copyFirstName,
+      actionUrl: actionLink,
+      inviterName: '',
+      roleLabels: body.roleLabels ?? [],
+    });
+  }
+
   const messageId = await sendAdminAuthEmail(deps, {
     to: email,
-    subject: isConfirmationCopy ? CONFIRM_EMAIL_SUBJECT : "You've been invited to myK9Show",
+    subject,
     html,
     // Deterministic per (address, outcome, window) so a double-submitted create sends
     // once, while a later deliberate re-invite still gets through. Without it,

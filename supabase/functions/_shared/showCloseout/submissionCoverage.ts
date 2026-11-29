@@ -11,6 +11,16 @@ export interface CoverageRow {
   organization?: string | null | undefined;
   /** `result_submissions.submitted_at`: when the file went. */
   submitted_at?: string | null | undefined;
+  /** `result_submissions.withdrawn_at`: set = the record was undone (MYK9-2432). */
+  withdrawn_at?: string | null | undefined;
+}
+
+/**
+ * An undone record (MYK9-2432): kept with who, when and why, but the results are NOT in. Every
+ * reader of "results are in" skips it. The one definition, shared by the app and the reminder.
+ */
+export function isWithdrawnSubmission(row: { withdrawn_at?: string | null | undefined }): boolean {
+  return row.withdrawn_at != null;
 }
 
 /** Registries whose results file the app emails itself, so only these can go stale. */
@@ -44,7 +54,7 @@ export function newestSubmissionAt(
 ): number | null {
   let newest: number | null = null;
   for (const row of submissions ?? []) {
-    if (normalizeStatus(row.status) !== status) continue;
+    if (isWithdrawnSubmission(row) || normalizeStatus(row.status) !== status) continue;
     if (row.organization && row.organization.toUpperCase() !== registryId.toUpperCase()) continue;
     const at = row.submitted_at ? Date.parse(row.submitted_at) : Number.NaN;
     if (!Number.isNaN(at) && (newest === null || at > newest)) newest = at;

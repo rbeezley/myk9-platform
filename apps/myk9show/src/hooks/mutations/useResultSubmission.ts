@@ -37,6 +37,14 @@ export interface ResultSubmissionRow {
   submitted_by: string | null;
   xml_payload: string | null;
   status: ResultSubmissionStatus;
+  /**
+   * Set when a "Mark as submitted" record was undone (MYK9-2432), with who (`people.id`) and why.
+   * The row stays in the history, but the results are NOT in: every readiness reader skips it
+   * through `isWithdrawnSubmission`.
+   */
+  withdrawn_at: string | null;
+  withdrawn_by: string | null;
+  withdrawn_reason: string | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -73,6 +81,51 @@ export function useResultSubmission(showId?: string) {
     onSuccess: () => {
       if (showId) {
         queryClient.invalidateQueries({ queryKey: resultSubmissionKeys.byShow(showId) });
+      }
+    },
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Mutation — undo a "Mark as submitted" record, keeping it with a reason
+// ---------------------------------------------------------------------------
+
+export interface WithdrawSubmissionInput {
+  submissionId: string;
+  reason: string;
+}
+
+/** SQLSTATEs `withdraw_result_submission` raises with a plain-language message. */
+const WITHDRAW_REFUSAL_CODES = new Set(['42501', '22023', '55000']);
+
+async function withdrawSubmission(input: WithdrawSubmissionInput): Promise<void> {
+  // Online-only RPC: the server checks the caller may record submissions for the show, refuses a
+  // blank reason, and records who and when (`withdraw_result_submission`).
+  const { error } = await supabase.rpc('withdraw_result_submission', {
+    p_submission_id: input.submissionId,
+    p_reason: input.reason,
+  });
+  if (error) {
+    // The function's own refusals are written for the secretary; anything else (offline, a
+    // timeout) is not, so it gets a plain sentence instead.
+    throw new Error(
+      WITHDRAW_REFUSAL_CODES.has(error.code ?? '')
+        ? error.message
+        : 'Check your connection and try again.'
+    );
+  }
+}
+
+export function useWithdrawResultSubmission(showId?: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: withdrawSubmission,
+    // Offline, a paused mutation would leave the dialog on "Undoing..." forever; fail fast so the
+    // dialog can say the record could not be undone.
+    networkMode: 'always',
+    onSuccess: () => {
+      if (showId) {
+        void queryClient.invalidateQueries({ queryKey: resultSubmissionKeys.byShow(showId) });
       }
     },
   });

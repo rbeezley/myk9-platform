@@ -30,7 +30,7 @@ import type { ShowIncidentSummary } from '@/features/show-workbench/showIncident
 import type { ResultsClassPhase } from '@/features/results-tab/resultsNextAction';
 import { matchesResultsStatusFilter } from '@/features/results-tab/resultsNextAction';
 import type { ResultsStatusFilterId } from '@/features/results-tab/resultsNextAction';
-import { coveredUntil, newestSubmissionAt } from './submissionTimes';
+import { coveredUntil, isWithdrawnSubmission, newestSubmissionAt } from './submissionTimes';
 import { buildCloseConcerns, flaggedPullsLine, type CloseConcern } from './closeConcerns';
 import type { FlaggedPullsRead } from './flaggedPulls';
 import { paymentDueLine, type PaymentDueRead } from './paymentDue';
@@ -85,6 +85,8 @@ export interface WhatIsLeftInput {
         organization?: string | null | undefined;
         /** `result_submissions.submitted_at`: when the file went. */
         submitted_at?: string | null | undefined;
+        /** Set = the record was undone (MYK9-2432): the results are not in. */
+        withdrawn_at?: string | null | undefined;
       }[]
     | null;
   /** What the score history says since the results file went. `undefined` = this caller does not look. */
@@ -270,8 +272,9 @@ export function calculateWhatIsLeft(input: WhatIsLeftInput): WhatIsLeft {
   // Only the pull/refund figures matter to close-out, and they do not depend on when an entry
   // was taken, so no desk window is needed here.
   const reconciliation = summarizeShowDayReconciliation([...input.entries], null);
-  const submittedRows = input.submissions?.filter(row =>
-    SUBMITTED_STATUSES.has(normalizeCloseoutStatus(row.status))
+  const submittedRows = input.submissions?.filter(
+    row =>
+      !isWithdrawnSubmission(row) && SUBMITTED_STATUSES.has(normalizeCloseoutStatus(row.status))
   );
   const hasSubmittedResults = submittedRows?.some(() => true);
   // A submission names the registry it went to; one that names none (an older row) covers every

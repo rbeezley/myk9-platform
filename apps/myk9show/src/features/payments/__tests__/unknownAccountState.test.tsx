@@ -23,6 +23,13 @@ import * as accountModule from '../useClubStripeAccount';
 import type { ClubStripeAccount } from '../useClubStripeAccount';
 import { useClubFinancialReconciliation } from '@/features/financial/useClubFinancialReconciliation';
 
+// MYK9-2542: this suite is the club admin's tab; ClubPaymentsCard.viewers.test.tsx covers the
+// site admin who is not this club's admin.
+vi.mock('../useCanOpenClubPayments', async importOriginal => ({
+  ...(await importOriginal<typeof import('../useCanOpenClubPayments')>()),
+  useIsThisClubsAdmin: () => true,
+}));
+
 vi.mock('../useClubStripeAccount', async importOriginal => {
   const original = await importOriginal<typeof accountModule>();
   return {

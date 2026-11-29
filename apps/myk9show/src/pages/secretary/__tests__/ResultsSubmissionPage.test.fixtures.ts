@@ -10,6 +10,9 @@ export type SubmissionHistoryRow = {
   submitted_by: string | null;
   xml_payload: string | null;
   status: 'pending' | 'sent' | 'submitted' | 'failed';
+  withdrawn_at?: string | null;
+  withdrawn_by?: string | null;
+  withdrawn_reason?: string | null;
 };
 
 export function makeHistoryRow(

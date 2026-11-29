@@ -92,6 +92,7 @@ export function buildCloseConcerns(input: {
     ...(submissionConcern ? [{ kind: 'no-submission' as const, text: submissionConcern }] : []),
     ...(sentFileConcern ? [{ kind: 'sent-file' as const, text: sentFileConcern }] : []),
     ...concernOf('refund-review'),
+    ...concernOf('payment-due'),
     ...concernOf('flagged-pulls'),
     ...concernOf('incidents'),
   ];

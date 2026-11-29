@@ -40,6 +40,19 @@ function sameScoredRun(local: ReplicatedEntry, remote: ReplicatedEntry): boolean
   );
 }
 
+/** What a score save or server echo changes on this entry's row (MYK9-2593). */
+function scoreFingerprint(row: ReplicatedEntry): string {
+  return JSON.stringify([
+    row.updated_at ?? null,
+    row._syncStatus ?? null,
+    row.scoringCompletedAt ?? row.scoring_completed_at ?? null,
+    row.resultStatus ?? row.result_status ?? null,
+    row.searchTimeSeconds ?? row.search_time_seconds ?? null,
+    row.totalFaults ?? row.total_faults ?? null,
+    ...SCORE_DETAIL_KEYS.map(key => row[key] ?? null),
+  ]);
+}
+
 interface ScoreSaveSnapshot {
   entryId: string | undefined;
   state: ScoreSaveState;
@@ -129,7 +142,21 @@ export function useScoreSaveState(entryId: string | undefined): {
       if (document.visibilityState === 'visible') restart();
     };
 
-    const unsubscribe = replicatedEntriesTable.subscribe(() => void check());
+    // Only this entry's row triggers a re-check: another ring's sync write must
+    // not cost a server read here. The first row seen is the baseline (the
+    // initial check below already reads it); a changed row drops the cached
+    // `local` so the re-check compares against the fresh row.
+    let lastSeen: string | undefined;
+    const unsubscribe = replicatedEntriesTable.subscribe(rows => {
+      const row = rows.find(candidate => candidate.id === entryId);
+      if (!row) return;
+      const next = scoreFingerprint(row);
+      const previous = lastSeen;
+      lastSeen = next;
+      if (previous === undefined || previous === next) return;
+      local = null;
+      void check();
+    });
     window.addEventListener('online', restart);
     document.addEventListener('visibilitychange', onVisible);
     schedule();

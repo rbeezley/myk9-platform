@@ -122,7 +122,7 @@ describe('ScheduledLifecycleEmailsPanel', () => {
     expect(screen.getAllByRole('switch')).toHaveLength(3);
   });
 
-  it('offers Review for Results available when the database has queued exhibitors', async () => {
+  it('sends Results available by itself: its switch stays, with no Review (MYK9-2426)', async () => {
     mockFetchSummary.mockResolvedValue({
       steps: [
         {
@@ -142,10 +142,21 @@ describe('ScheduledLifecycleEmailsPanel', () => {
 
     expect(await screen.findByText('Results available')).toBeInTheDocument();
     expect(screen.getByText('2 ready')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Review' }));
+    expect(screen.queryByRole('button', { name: 'Review' })).not.toBeInTheDocument();
+    expect(mockFetchJobs).not.toHaveBeenCalled();
 
-    expect(mockFetchJobs).toHaveBeenCalledWith(
-      expect.objectContaining({ showId: 'show-1', stepType: 'results_available' })
+    // The switch is the off switch: on by default, and turning it off reaches the step.
+    const toggle = screen.getByRole('switch', { name: 'Results available enabled' });
+    expect(toggle).toBeChecked();
+    await user.click(toggle);
+    await waitFor(() =>
+      expect(mockUpdateStep).toHaveBeenCalledWith(
+        expect.objectContaining({
+          showId: 'show-1',
+          stepType: 'results_available',
+          isEnabled: false,
+        })
+      )
     );
   });
 

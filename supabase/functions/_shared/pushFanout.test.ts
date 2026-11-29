@@ -15,7 +15,7 @@ import {
 
 const sub = (userId: string, device: string): PushSubscriptionRow => ({
   user_id: userId,
-  endpoint: `https://push.example/${userId}/${device}`,
+  endpoint: `https://fcm.googleapis.com/fcm/send/${userId}/${device}`,
   p256dh: 'p256dh',
   auth: 'auth',
 });
@@ -107,19 +107,49 @@ describe('sendWebPushBatch', () => {
 
     expect(webpush.sendNotification).toHaveBeenCalledTimes(3);
     expect(webpush.sendNotification).toHaveBeenCalledWith(
-      { endpoint: 'https://push.example/u1/pwa', keys: { p256dh: 'p256dh', auth: 'auth' } },
+      {
+        endpoint: 'https://fcm.googleapis.com/fcm/send/u1/pwa',
+        keys: { p256dh: 'p256dh', auth: 'auth' },
+      },
       '{"x":1}',
       { timeout: PUSH_SEND_TIMEOUT_MS }
     );
     expect(result).toEqual({ sent: 3, failed: 0, expired: 0, skipped: 0, truncated: 0 });
   });
 
+  it('makes no request to a non-push host, counts it failed, keeps the row and logs the host only', async () => {
+    const { client, deletes } = fakeSupabase();
+    const webpush = { sendNotification: vi.fn().mockResolvedValue({}) };
+    const refused = {
+      ...sub('u1', 'evil'),
+      endpoint: 'https://internal.evil.test/hook?token=sekret',
+    };
+    const subs = [refused, sub('u2', 'ok')];
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(console, 'log').mockImplementation(() => undefined);
+
+    const result = await sendWebPushBatch(webpush, client, subs, 'p', { label: 't' });
+
+    expect(webpush.sendNotification).toHaveBeenCalledTimes(1);
+    expect(webpush.sendNotification).toHaveBeenCalledWith(
+      expect.objectContaining({ endpoint: 'https://fcm.googleapis.com/fcm/send/u2/ok' }),
+      'p',
+      { timeout: PUSH_SEND_TIMEOUT_MS }
+    );
+    expect(result).toEqual({ sent: 1, failed: 1, expired: 0, skipped: 0, truncated: 0 });
+    expect(isTruncatedPushBatch(result, subs.length)).toBe(false);
+    expect(deletes).toEqual([]);
+    const logged = JSON.stringify(errorLog.mock.calls);
+    expect(logged).toContain('internal.evil.test');
+    expect(logged).not.toContain('sekret');
+  });
+
   it('deletes 404/410 endpoints in one query and keeps transient failures', async () => {
     const { client, deletes } = fakeSupabase();
     const errors: Record<string, number> = {
-      'https://push.example/u1/gone': 410,
-      'https://push.example/u2/missing': 404,
-      'https://push.example/u3/flaky': 500,
+      'https://fcm.googleapis.com/fcm/send/u1/gone': 410,
+      'https://fcm.googleapis.com/fcm/send/u2/missing': 404,
+      'https://fcm.googleapis.com/fcm/send/u3/flaky': 500,
     };
     const webpush = {
       sendNotification: vi.fn(async (s: { endpoint: string }) => {
@@ -135,8 +165,8 @@ describe('sendWebPushBatch', () => {
 
     expect(deletes).toHaveLength(1);
     expect([...deletes[0]].sort()).toEqual([
-      'https://push.example/u1/gone',
-      'https://push.example/u2/missing',
+      'https://fcm.googleapis.com/fcm/send/u1/gone',
+      'https://fcm.googleapis.com/fcm/send/u2/missing',
     ]);
     expect(result).toEqual({ sent: 1, failed: 3, expired: 2, skipped: 0, truncated: 0 });
   });

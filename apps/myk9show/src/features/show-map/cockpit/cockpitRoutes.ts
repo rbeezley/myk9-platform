@@ -63,6 +63,12 @@ export function writeCockpitUrlState(
   const requestedToolId = previous.get('tool')?.trim();
   if (requestedToolId) params.set('tool', requestedToolId);
 
+  // MYK9-2075: an open trial packet (`?packet=<trialId>`) rides along like `tool`, so the
+  // cockpit's own focus/anchor normalization cannot close a panel a link just opened. The
+  // panel's close handler deletes it itself.
+  const requestedPacket = previous.get('packet')?.trim();
+  if (requestedPacket) params.set('packet', requestedPacket);
+
   // MYK9-825/826, renamed `rosterFilter` -> `view` by MYK9-812: the
   // People-at-show roster's own view (`usePeopleRosterUrlState`, e.g.
   // `needs-check-in`) rides in a param distinct from this state's own

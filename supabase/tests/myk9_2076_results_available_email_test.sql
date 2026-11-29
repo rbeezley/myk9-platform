@@ -10,6 +10,14 @@
 --   E. the per-show switch: switched off, the last release queues nothing
 --   F. the trigger function is not callable by an API role
 --
+-- MYK9-2426 (the email sends by itself):
+--   B. the queued jobs are automatic (auto_send) and due five quiet minutes ahead
+--   J. cutover: a manual `ready` row and a manual `failed` row become automatic and
+--      `ready`, due at least five minutes after the conversion ran; a `sent` row is
+--      untouched
+--   K. a secretary on an older panel can neither skip nor edit an automatic job ("This
+--      email now sends by itself"), and can still skip a manual one
+--
 -- Fixtures roll back.
 
 begin;
@@ -87,6 +95,16 @@ begin
   select * into v_job from public.show_lifecycle_email_jobs
    where show_id = '00000000-0000-0000-0000-000002076302'
      and recipient_person_id = '00000000-0000-0000-0000-000002076321';
+  if not v_job.auto_send
+     or v_job.due_at < now() + interval '4 minutes 59 seconds'
+     or v_job.due_at > now() + interval '5 minutes 1 second' then
+    raise exception 'FAIL B the job is not automatic and five minutes out: auto_send %, due_at %, now %',
+      v_job.auto_send, v_job.due_at, now();
+  end if;
+  if exists (select 1 from public.show_lifecycle_email_jobs
+              where show_id = '00000000-0000-0000-0000-000002076302' and not auto_send) then
+    raise exception 'FAIL B a results job was queued for manual review';
+  end if;
   if v_job.status <> 'ready' or v_job.recipient_email <> 'ada@example.test'
      or v_job.subject <> 'Results from MYK9-2076 Show are ready'
      or position('https://myk9show.com/exhibitor/entries?showId=00000000-0000-0000-0000-000002076302' in v_job.body) = 0 then
@@ -270,6 +288,137 @@ begin
       pg_temp.job_count('00000000-0000-0000-0000-000002076402');
   end if;
   raise notice 'PASS I the owner and a different handler each get one job';
+end $$;
+
+-- J: the cutover converts manual rows the old producer queued (run here through the same
+-- function the migration ran).
+insert into public.shows (id, name, organization, start_date, end_date, club_id, status) values
+  ('00000000-0000-0000-0000-000002076502', 'MYK9-2426 Cutover Show', 'AKC', current_date, current_date,
+   '00000000-0000-0000-0000-000002076301', 'draft');
+insert into public.people (id, first_name, last_name, email) values
+  ('00000000-0000-0000-0000-000002076511', 'Kim', 'Ready', 'kim@example.test'),
+  ('00000000-0000-0000-0000-000002076512', 'Lou', 'Failed', 'lou@example.test'),
+  ('00000000-0000-0000-0000-000002076513', 'Mo', 'Sent', 'mo@example.test');
+insert into public.show_lifecycle_email_jobs
+  (id, show_id, step_id, step_type, status, recipient_scope, recipient_person_id, recipient_email,
+   idempotency_key, due_at, auto_send, sent_at)
+select v.id::uuid, '00000000-0000-0000-0000-000002076502', s.id, 'results_available', v.status,
+       'show_recipient', v.person::uuid, v.email, 'myk9-2426-' || v.status, v.due_at, false,
+       case when v.status = 'sent' then now() - interval '1 hour' end
+  from public.show_lifecycle_email_steps s
+ cross join (values
+   ('00000000-0000-0000-0000-000002076521', 'ready', '00000000-0000-0000-0000-000002076511', 'kim@example.test', now() - interval '1 hour'),
+   ('00000000-0000-0000-0000-000002076522', 'failed', '00000000-0000-0000-0000-000002076512', 'lou@example.test', now() + interval '1 hour'),
+   ('00000000-0000-0000-0000-000002076523', 'sent', '00000000-0000-0000-0000-000002076513', 'mo@example.test', now() - interval '2 hours')
+ ) as v(id, status, person, email, due_at)
+ where s.show_id = '00000000-0000-0000-0000-000002076502' and s.step_type = 'results_available';
+
+do $$
+declare
+  v_converted integer;
+  v_ready record;
+  v_failed record;
+  v_sent record;
+begin
+  v_converted := public.convert_manual_results_available_jobs();
+  select * into v_ready from public.show_lifecycle_email_jobs where id = '00000000-0000-0000-0000-000002076521';
+  select * into v_failed from public.show_lifecycle_email_jobs where id = '00000000-0000-0000-0000-000002076522';
+  select * into v_sent from public.show_lifecycle_email_jobs where id = '00000000-0000-0000-0000-000002076523';
+  if v_converted < 2 then
+    raise exception 'FAIL J the conversion reported % rows (expected at least the 2 fixtures)', v_converted;
+  end if;
+  if not v_ready.auto_send or v_ready.status <> 'ready' or v_ready.due_at < now() + interval '5 minutes' then
+    raise exception 'FAIL J the manual ready row was not made automatic with five quiet minutes: %', row_to_json(v_ready);
+  end if;
+  if not v_failed.auto_send or v_failed.status <> 'ready' or v_failed.due_at <> now() + interval '1 hour' then
+    raise exception 'FAIL J the manual failed row was not brought back ready and automatic (due_at kept): %', row_to_json(v_failed);
+  end if;
+  if v_sent.auto_send or v_sent.status <> 'sent' or v_sent.due_at <> now() - interval '2 hours' then
+    raise exception 'FAIL J a sent row was changed: %', row_to_json(v_sent);
+  end if;
+  if exists (select 1 from public.show_lifecycle_email_jobs
+              where step_type = 'results_available' and status in ('ready', 'failed') and not auto_send) then
+    raise exception 'FAIL J a manual ready or failed results row survived the conversion';
+  end if;
+  if has_function_privilege('anon', 'public.convert_manual_results_available_jobs()', 'EXECUTE')
+     or has_function_privilege('authenticated', 'public.convert_manual_results_available_jobs()', 'EXECUTE')
+     or has_function_privilege('service_role', 'public.convert_manual_results_available_jobs()', 'EXECUTE') then
+    raise exception 'FAIL J an API role can execute convert_manual_results_available_jobs';
+  end if;
+  raise notice 'PASS J the cutover converts manual ready and failed rows and leaves sent ones';
+end $$;
+
+-- K: an older panel cannot skip or edit an automatic job; a manual job still skips.
+insert into public.roles (name, description, is_system)
+values ('secretary', 'MYK9-2426 fixture', true)
+on conflict (name) do nothing;
+insert into public.people (id, first_name, last_name, email) values
+  ('00000000-0000-0000-0000-000002076611', 'Nan', 'Secretary', 'nan@example.test');
+insert into auth.users (
+  id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
+  created_at, updated_at, raw_app_meta_data, raw_user_meta_data,
+  is_super_admin, is_sso_user, is_anonymous
+)
+values ('00000000-0000-0000-0000-000002076601', '00000000-0000-0000-0000-000000000000', 'authenticated',
+        'authenticated', 'nan@example.test', '', now(), now(), now(), '{}', '{}', false, false, false);
+insert into public.user_roles (user_id, role_id, club_id, is_active, auth_user_id)
+select '00000000-0000-0000-0000-000002076611', role.id, '00000000-0000-0000-0000-000002076301', true,
+       '00000000-0000-0000-0000-000002076601'
+  from public.roles as role where role.name = 'secretary';
+insert into public.show_lifecycle_email_jobs
+  (id, show_id, step_id, step_type, status, recipient_scope, recipient_email, idempotency_key, due_at)
+select '00000000-0000-0000-0000-000002076621', '00000000-0000-0000-0000-000002076502', s.id, 'accepted',
+       'ready', 'show_recipient', 'kim@example.test', 'myk9-2426-manual-accepted', now()
+  from public.show_lifecycle_email_steps s
+ where s.show_id = '00000000-0000-0000-0000-000002076502' and s.step_type = 'accepted';
+
+do $$
+declare
+  v_job record;
+  n integer;
+begin
+  set local role authenticated;
+  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000002076601', true);
+  perform set_config('request.jwt.claims',
+    jsonb_build_object('sub', '00000000-0000-0000-0000-000002076601', 'role', 'authenticated')::text, true);
+
+  -- Positive control: the secretary reaches the show's jobs and may skip a manual one.
+  update public.show_lifecycle_email_jobs set status = 'skipped', skipped_at = now()
+   where id = '00000000-0000-0000-0000-000002076621' and status in ('ready', 'failed');
+  get diagnostics n = row_count;
+  if n <> 1 then
+    raise exception 'FAIL K the secretary could not skip a manual job (% rows)', n;
+  end if;
+
+  begin
+    update public.show_lifecycle_email_jobs set status = 'skipped', skipped_at = now()
+     where id = '00000000-0000-0000-0000-000002076521' and status in ('ready', 'failed');
+    raise exception 'FAIL K the secretary skipped an automatic job';
+  exception when raise_exception then
+    if sqlerrm <> 'This email now sends by itself' then raise; end if;
+  end;
+  begin
+    update public.show_lifecycle_email_jobs set subject = 'edited', body = 'edited'
+     where id = '00000000-0000-0000-0000-000002076521' and status in ('ready', 'failed');
+    raise exception 'FAIL K the secretary edited an automatic job';
+  exception when raise_exception then
+    if sqlerrm <> 'This email now sends by itself' then raise; end if;
+  end;
+  reset role;
+
+  select * into v_job from public.show_lifecycle_email_jobs where id = '00000000-0000-0000-0000-000002076521';
+  if v_job.status <> 'ready' or v_job.skipped_at is not null or v_job.subject is not null then
+    raise exception 'FAIL K the automatic job changed: %', row_to_json(v_job);
+  end if;
+
+  -- The server still records the outcome.
+  update public.show_lifecycle_email_jobs set status = 'sent', sent_at = now()
+   where id = '00000000-0000-0000-0000-000002076521';
+  get diagnostics n = row_count;
+  if n <> 1 then
+    raise exception 'FAIL K the server could not mark the automatic job sent';
+  end if;
+  raise notice 'PASS K an automatic job is the server''s alone';
 end $$;
 
 rollback;

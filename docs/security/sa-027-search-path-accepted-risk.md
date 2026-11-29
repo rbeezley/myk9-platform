@@ -16,7 +16,7 @@ converts each body to `SET search_path = ''` with fully qualified references.
 | `assert_active_waitlist_offer_payment_link()`           | Accepted dependency; convert when next edited                                                                               |
 | `check_class_availability(uuid)`                        | Accepted dependency; convert when next edited                                                                               |
 | `check_login_rate_limit(text)`                          | Accepted dependency; convert when next edited                                                                               |
-| `get_admin_user_list(boolean)`                          | Accepted dependency; convert when next edited                                                                               |
+| `get_admin_user_list(boolean)`                          | **Converted** to `SET search_path = ''` by `20261129081900_myk9_2604_admin_reads_respect_grant_expiry.sql` (2026-11-29)     |
 | `get_my_onboarding_requests()`                          | Accepted dependency; convert when next edited                                                                               |
 | `handle_entry_scoring_state_change()`                   | Accepted dependency; convert when next edited                                                                               |
 | `hard_delete_show(uuid)`                                | **Converted** to `SET search_path = ''` by `20261029034700_myk9_1472_hard_delete_show_money_guards.sql` (2026-10-29)        |

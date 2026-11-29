@@ -101,6 +101,46 @@ describe('loadReminderCandidates', () => {
     expect(candidates.map(candidate => candidate.showId)).toEqual(['s1']);
   });
 
+  it('reads an undone "Mark as submitted" record as not sent (MYK9-2432)', async () => {
+    const shows = [{ id: 's1', name: 'Undone', status: 'completed' }];
+    const { client } = fakeSupabase({
+      trials: [
+        {
+          id: 's1-t',
+          show_id: 's1',
+          date: '2026-11-17',
+          timezone: null,
+          registry_id: 'AKC',
+          trial_type: 'Scent Work',
+          status: 'completed',
+        },
+      ],
+      shows,
+      result_submissions: [
+        {
+          id: 'r1',
+          show_id: 's1',
+          organization: 'AKC',
+          status: 'submitted',
+          submitted_at: '2026-11-18T12:00:00Z',
+          withdrawn_at: '2026-11-18T13:00:00Z',
+        },
+        {
+          id: 'r2',
+          show_id: 's1',
+          organization: 'UKC',
+          status: 'submitted',
+          submitted_at: '2026-11-18T12:00:00Z',
+          withdrawn_at: null,
+        },
+      ],
+    });
+    const candidates = await loadReminderCandidates(client, NOW);
+    expect(candidates[0]?.submissions).toEqual([
+      { organization: 'UKC', status: 'submitted', submittedAt: '2026-11-18T12:00:00Z' },
+    ]);
+  });
+
   it('reads the score history only for a show with an app-sent AKC file, tied to its trial', async () => {
     const shows = [
       { id: 's1', name: 'Sent', status: 'completed' },

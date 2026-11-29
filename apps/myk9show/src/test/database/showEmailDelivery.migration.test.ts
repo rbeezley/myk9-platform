@@ -14,6 +14,13 @@ const recipientFilterMigration = readFileSync(
   ),
   'utf8'
 );
+const judgeRecordMigration = readFileSync(
+  resolve(
+    repoRoot,
+    'supabase/migrations/20261129021900_myk9_1977_judge_record_in_delivery_history.sql'
+  ),
+  'utf8'
+);
 const behavioralSql = readFileSync(
   resolve(repoRoot, 'supabase/tests/show_email_delivery_history_test.sql'),
   'utf8'
@@ -128,5 +135,23 @@ describe('MYK9-2403 recipient filter migration contract', () => {
     expect(behavioralSql).toContain(
       "get_show_email_delivery_history(uuid,integer,timestamptz,uuid,text)'"
     );
+  });
+
+  describe('MYK9-1977 judge_record in the delivery history', () => {
+    it('allowlists judge_record in the label, the type list and the show gate, and restates the authenticated-only grant', () => {
+      expect(judgeRecordMigration).toContain("WHEN 'judge_record' THEN 'judge_record'");
+      expect(judgeRecordMigration).toContain(
+        "'registry_deadline_reminder',\n        'judge_record'\n"
+      );
+      expect(judgeRecordMigration).toContain("WHEN 'judge_record' THEN true");
+      expect(judgeRecordMigration).toContain(
+        'CREATE OR REPLACE FUNCTION public.get_show_email_delivery_history'
+      );
+      expect(judgeRecordMigration).toContain(`REVOKE ALL ON FUNCTION ${sig}\n  FROM PUBLIC, anon;`);
+      expect(judgeRecordMigration).toContain(
+        `GRANT EXECUTE ON FUNCTION ${sig}\n  TO authenticated;`
+      );
+      expect(judgeRecordMigration).not.toMatch(/GRANT[^;]*\bTO\s+(anon|PUBLIC)\b/);
+    });
   });
 });

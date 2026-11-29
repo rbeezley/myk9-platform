@@ -104,7 +104,7 @@ $$;
 -- B2. Every SECURITY DEFINER function uses search_path = '' or ends in pg_temp
 --     (so pg_temp is never implicitly searched ahead of public/pg_catalog).
 --
---     The 14 legacy functions below predate this contract (MYK9-2341 tracks
+--     The 13 legacy functions below predate this contract (MYK9-2341 tracks
 --     cleanup; request_new_club was fixed there and left the list). Each is
 --     pinned by full signature and must still exist and still violate: remove
 --     an entry as soon as its function is updated; never add new entries.
@@ -120,7 +120,6 @@ BEGIN
     ('public.check_class_availability(uuid)'),
     ('public.check_login_rate_limit(text)'),
     ('public.create_support_ticket(uuid,text,jsonb,uuid,boolean,text)'),
-    ('public.get_admin_user_list(boolean)'),
     ('public.get_my_onboarding_requests()'),
     ('public.promote_waitlist_entry_internal(uuid,integer)'),
     ('public.record_entry_status_history()'),

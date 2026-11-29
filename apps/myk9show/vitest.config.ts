@@ -59,6 +59,8 @@ export default defineConfig({
       // hand-maintained, and a new colocated test that nobody remembers to
       // register runs green locally and never runs in CI.
       '../../supabase/functions/push-trigger-run-proximity/*.test.ts',
+      // MYK9-2402: the operator page worker (page, retry, reminder, test).
+      '../../supabase/functions/page-operator/*.test.ts',
       '../../supabase/functions/calendar-feed/*.test.ts',
       '../../supabase/functions/_shared/sms/*.test.ts',
       '../../supabase/functions/sms-opt-in/*.test.ts',
@@ -89,10 +91,13 @@ export default defineConfig({
       '../../supabase/functions/send-lifecycle-email/lifecycle-email-pullOut.test.ts',
       '../../supabase/functions/send-lifecycle-email/lifecycle-email-refundDenied.test.ts',
       '../../supabase/functions/send-lifecycle-email/lifecycle-email-showCancelled.test.ts',
+      '../../supabase/functions/send-lifecycle-email/lifecycle-email-resultsAvailable.test.ts',
       '../../supabase/functions/send-lifecycle-email/lifecycle-email-route.test.ts',
       '../../supabase/functions/send-results/authz.test.ts',
       '../../supabase/functions/send-results/testClub.test.ts',
       '../../supabase/functions/send-email/authz.test.ts',
+      '../../supabase/functions/send-email/entryDecisionEmail.test.ts',
+      '../../supabase/functions/_shared/exhibitorRecipient.test.ts',
       '../../supabase/functions/send-email/recipientResolution.test.ts',
       '../../supabase/functions/send-registration-email/*.test.ts',
       '../../supabase/functions/validate-passcode/*.test.ts',
@@ -101,6 +106,10 @@ export default defineConfig({
       '../../supabase/functions/_shared/fanoutCoverage.test.ts',
       '../../supabase/functions/_shared/fanoutErrors.test.ts',
       '../../supabase/functions/_shared/pushFanout.test.ts',
+      // MYK9-2602: the push-endpoint allowlist, its one send choke point, and the sender wiring.
+      '../../supabase/functions/_shared/pushEndpointAllowlist.test.ts',
+      '../../supabase/functions/_shared/pushSend.test.ts',
+      '../../supabase/functions/_shared/pushSenders.source.test.ts',
       '../../supabase/functions/revoke-self-auth-identity/*.test.ts',
       '../../supabase/functions/send-auth-email/actionUrl.test.ts',
       '../../supabase/functions/send-auth-email/template.test.ts',
@@ -133,6 +142,8 @@ export default defineConfig({
       'supabase/functions/cron-waitlist-expiration/*.test.ts',
       // MYK9-2541: the nightly Stripe processing-fee backfill.
       'supabase/functions/cron-stripe-fee-backfill/*.test.ts',
+      // MYK9-1957: the nightly Stripe reconciliation.
+      'supabase/functions/cron-stripe-reconcile/*.test.ts',
     ],
     exclude: [
       '**/node_modules/**',

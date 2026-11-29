@@ -22,6 +22,9 @@ import {
   type SendLifecycleEmailPayload,
 } from './lifecycle-email-shared.ts';
 
+/** MYK9-2426: the answer to a manual send of an automatic job (the same words as the database's skip guard). */
+export const AUTOMATIC_EMAIL_REFUSAL = 'This email now sends by itself';
+
 export type {
   LifecycleEmailSupabaseClient,
   SendLifecycleEmailDeps,
@@ -102,6 +105,13 @@ export function createSendLifecycleEmailHandler(deps: SendLifecycleEmailDeps) {
       };
     }
 
+    // MYK9-2426: a panel still running an older bundle may send an automatic job by hand
+    // (Results available moved onto the automatic queue). Refuse the whole request so it
+    // changes nothing; only the drain sends these, under its lease, rendered at send time.
+    if (jobs.some(job => job.auto_send)) {
+      throw new HttpError(409, AUTOMATIC_EMAIL_REFUSAL);
+    }
+
     if (!deps.resendApiKey) throw new HttpError(503, 'Email service not configured');
 
     // MYK9-1974: read every decision job's entries now, before anything is sent. A read
@@ -114,12 +124,6 @@ export function createSendLifecycleEmailHandler(deps: SendLifecycleEmailDeps) {
       // whose claim mints the one attempt that may send it and record its outcome.
       if (job.step_type === 'registration_number_needed') {
         results.push({ jobId: job.id, status: 'skipped' as const, reason: 'send_on_demand' });
-        continue;
-      }
-      // MYK9-2124: an automatic job is sent only by the drain, which holds its lease and
-      // renders it at send time; a hand-built send would race it with an empty body.
-      if (job.auto_send) {
-        results.push({ jobId: job.id, status: 'skipped' as const, reason: 'automatic' });
         continue;
       }
       // The entry's decision changed since this email was saved: it would announce a decision

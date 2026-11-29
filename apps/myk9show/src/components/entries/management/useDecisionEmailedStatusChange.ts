@@ -1,5 +1,6 @@
 import { toast } from 'sonner';
 import type { useEntryDecisionLifecycleEmails } from '@/features/lifecycle-emails';
+import { groupEntriesByEmailRecipient } from '@/features/lifecycle-emails/exhibitorEmailRecipient';
 import type { DecisionStepType } from '@/features/lifecycle-emails/decisionEmail';
 import { EntryStatus } from '@/types/show-registration-types';
 import type {
@@ -48,20 +49,24 @@ function decisionStepType(status: EntryStatus): DecisionStepType | null {
   return null;
 }
 
-/** One group per entry form (registration); an entry with no registration has no email. */
 /**
  * One email per entry form AND owner: a secretary's Add entry can put dogs with different
  * owners on one form, and the email goes to the dog's owner, so each owner hears only about
- * their own dogs, classes and fees.
+ * their own dogs, classes and fees (the owner rule: `groupEntriesByEmailRecipient`). An entry
+ * with no registration has no email.
  */
 export function groupByRegistration(entries: EntryManagementEntry[]): EntryManagementEntry[][] {
-  const groups = new Map<string, EntryManagementEntry[]>();
+  const byRegistration = new Map<string, EntryManagementEntry[]>();
   for (const entry of entries) {
     if (!entry.registrationId) continue;
-    const key = `${entry.registrationId}|${(entry.ownerEmail ?? '').trim().toLowerCase()}`;
-    groups.set(key, [...(groups.get(key) ?? []), entry]);
+    byRegistration.set(entry.registrationId, [
+      ...(byRegistration.get(entry.registrationId) ?? []),
+      entry,
+    ]);
   }
-  return [...groups.values()];
+  return [...byRegistration.values()].flatMap(form =>
+    groupEntriesByEmailRecipient(form).map(group => group.entries)
+  );
 }
 
 /**

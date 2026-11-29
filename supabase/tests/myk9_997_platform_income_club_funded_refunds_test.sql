@@ -36,14 +36,16 @@ VALUES ('site_admin', 'MYK9-997 fixture', true),
 ON CONFLICT (name) DO NOTHING;
 
 INSERT INTO auth.users (
-  id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
+  id, instance_id, aud, role, email, encrypted_password, email_confirmed_at, last_sign_in_at,
   created_at, updated_at, raw_app_meta_data, raw_user_meta_data,
   is_super_admin, is_sso_user, is_anonymous
 )
 VALUES
+  -- last_sign_in_at: club scope authorizes through private.can_administer_club (MYK9-2539),
+  -- which requires an account that has signed in, as every real caller has.
   ('00000000-0000-0000-0000-000000997100', '00000000-0000-0000-0000-000000000000',
    'authenticated', 'authenticated', 'myk9997-admin@example.test', '', now(), now(), now(),
-   '{}', '{}', false, false, false);
+   now(), '{}', '{}', false, false, false);
 
 -- No auth_user_id here: is_site_admin() reads user_roles.auth_user_id, and the
 -- auth.users insert above may already have linked a people row of its own.

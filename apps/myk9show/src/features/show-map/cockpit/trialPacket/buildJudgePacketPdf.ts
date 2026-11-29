@@ -11,17 +11,19 @@ import { PACKET_REPORT_IDS } from './packetReports';
 /** One class's sheets: the very output the single-class print builds for that class. */
 export function buildClassSheetParts(
   judgeClass: TrialPacketJudge['classes'][number]
-): Uint8Array[] {
-  return PACKET_REPORT_IDS.map(reportId => {
-    const report = getReportById(reportId);
-    const bytes = report?.buildPdf?.(judgeClass.dataSet, report.defaultSort ?? 'run-order');
-    if (!bytes) throw new Error(`${reportId} cannot be built as a PDF`);
-    return bytes;
-  });
+): Promise<Uint8Array[]> {
+  return Promise.all(
+    PACKET_REPORT_IDS.map(async reportId => {
+      const report = getReportById(reportId);
+      const bytes = await report?.buildPdf?.(judgeClass.dataSet, report.defaultSort ?? 'run-order');
+      if (!bytes) throw new Error(`${reportId} cannot be built as a PDF`);
+      return bytes;
+    })
+  );
 }
 
 /** The cover sheet, then each class's sheets, as one PDF with the packet footer on every page. */
-export function buildJudgePacketPdf(
+export async function buildJudgePacketPdf(
   packet: CollatedTrialPacket,
   judge: TrialPacketJudge,
   showName: string,
@@ -33,7 +35,7 @@ export function buildJudgePacketPdf(
     packet,
     judge,
     showName,
-    classParts: judge.classes.flatMap(buildClassSheetParts),
+    classParts: (await Promise.all(judge.classes.map(buildClassSheetParts))).flat(),
     printedAt,
     timeZone: getTrialTimezone(packet.trial),
   });

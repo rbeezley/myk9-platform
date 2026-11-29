@@ -139,7 +139,7 @@ describe('money functions refuse before doing anything when the re-auth is stale
     },
     {
       fn: 'stripe-connect-onboard',
-      after: "{ error: 'Not authorized for this club' }",
+      after: 'if (!authorization.ok) {',
       before: [
         ".from('club_stripe_accounts')",
         'stripe.accounts.create(',

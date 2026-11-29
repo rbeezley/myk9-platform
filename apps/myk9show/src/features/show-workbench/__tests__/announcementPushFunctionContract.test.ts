@@ -51,7 +51,7 @@ describe('push-trigger-announcement function contract', () => {
     expect(userRolesIndex).toBeGreaterThan(callIndex);
     expect(userRolesIndex - callIndex).toBeLessThan(200);
     expect(source.indexOf('beforeBody: requirePushWebhookSecret')).toBeLessThan(
-      source.indexOf('webpush.sendNotification')
+      source.indexOf('sendGuardedNotification(')
     );
   });
 

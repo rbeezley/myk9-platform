@@ -31,6 +31,8 @@ import {
 import type { ScoreChangeRead } from '@/features/show-closeout/whatIsLeft';
 import type { CloseConcern } from '@/features/show-closeout/closeConcerns';
 import type { CloseoutFlaggedPulls } from '@/features/show-closeout/useCloseoutFlaggedPulls';
+import type { PaymentDueRead } from '@/features/show-closeout/paymentDue';
+import { getShowPaymentDueHref } from '@/features/entry-operations/entryAttentionRoutes';
 import { saveClosedOpenLines } from '@/services/database/showCloseNotes';
 import { ReopenShowAction } from './ReopenShowAction';
 import { canCloseShowStatus } from './reopenShow';
@@ -48,6 +50,8 @@ interface CloseOutShowActionProps {
   scoreChanges?: ScoreChangeRead | undefined;
   /** The close step's one flag read, shared with the summary card and the Finish list (MYK9-2180). */
   flaggedPulls: CloseoutFlaggedPulls;
+  /** Entry forms with payment due, from the same entries read (MYK9-2552). Absent: not listed. */
+  paymentDue?: PaymentDueRead | undefined;
 }
 
 /**
@@ -59,21 +63,31 @@ function ConcernItem({
   concern,
   showId,
   deskLink,
+  paymentDueLink,
 }: {
   concern: CloseConcern;
   showId: string;
   /** The Check-in desk can resolve at least one flag (MYK9-2180); else the text names the list. */
   deskLink: boolean;
+  /** Payments were read, so the forms that owe money can be listed (MYK9-2552). */
+  paymentDueLink: boolean;
 }) {
-  if (concern.kind !== 'flagged-pulls' || !deskLink) return <li>{concern.text}</li>;
+  // MYK9-2552: forms that owe money link to the Entries list's Payment due queue, which lists them.
+  const link =
+    concern.kind === 'flagged-pulls' && deskLink
+      ? { to: getCheckInDeskHref({ showId }), text: 'Open the Check-in desk' }
+      : concern.kind === 'payment-due' && paymentDueLink
+        ? { to: getShowPaymentDueHref(showId), text: 'Open payment due' }
+        : null;
+  if (!link) return <li>{concern.text}</li>;
   return (
     <li>
       {concern.text}{' '}
       <Link
-        to={getCheckInDeskHref({ showId })}
+        to={link.to}
         className="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-4"
       >
-        Open the Check-in desk
+        {link.text}
       </Link>
     </li>
   );
@@ -88,6 +102,7 @@ export function CloseOutShowAction({
   submissions,
   scoreChanges,
   flaggedPulls,
+  paymentDue,
 }: CloseOutShowActionProps) {
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
@@ -103,8 +118,9 @@ export function CloseOutShowAction({
         submissions,
         scoreChanges,
         flaggedPulls,
+        paymentDue,
       }),
-    [classes, entries, flaggedPulls, incidents, scoreChanges, submissions, trials]
+    [classes, entries, flaggedPulls, incidents, paymentDue, scoreChanges, submissions, trials]
   );
   const targets = useMemo(
     () => selectCloseoutCascadeTargets({ show, trials, classes }),
@@ -112,6 +128,7 @@ export function CloseOutShowAction({
   );
   const showClosed = isShowClosedOut(show.status);
   const deskLink = flaggedPulls.status === 'read' && flaggedPulls.deskResolvable;
+  const paymentDueLink = paymentDue?.status === 'read';
 
   async function closeOutShow() {
     setIsClosing(true);
@@ -241,6 +258,7 @@ export function CloseOutShowAction({
                       concern={concern}
                       showId={show.id}
                       deskLink={deskLink}
+                      paymentDueLink={paymentDueLink}
                     />
                   ))}
                 </ul>
@@ -270,6 +288,7 @@ export function CloseOutShowAction({
                 concern={concern}
                 showId={show.id}
                 deskLink={deskLink}
+                paymentDueLink={paymentDueLink}
               />
             ))}
           </ul>

@@ -2,6 +2,8 @@ export interface BundleStats {
   initialJsKb: number;
   initialCssKb: number;
   largestChunk: { file: string; kb: number };
+  /** The router file (signed-in shell); null when a collected build has none. */
+  routerChunk?: { file: string; kb: number } | null;
   initialJsFiles?: Array<{ file: string; kb: number }>;
   initialCssFiles?: Array<{ file: string; kb: number }>;
   chunkCount?: number;
@@ -30,6 +32,7 @@ export interface BundleBudgets {
   initialJsKb: number;
   initialCssKb: number;
   maxChunkKb: number;
+  routerChunkKb: number;
   precacheTotalKb: number;
   precacheNonCodeFileKb: number;
 }

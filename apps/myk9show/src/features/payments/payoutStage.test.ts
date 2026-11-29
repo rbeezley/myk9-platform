@@ -254,6 +254,49 @@ describe('resolvePayoutStage: every show row answers "when do we get paid?"', ()
   });
 });
 
+// MYK9-2542: a site admin reading a club they do not administer is never addressed as the club.
+describe('resolvePayoutStage for an observer (site admin, not this club’s admin)', () => {
+  const observer = (overrides: Partial<PayoutStageInput>) =>
+    stage({ viewer: 'observer', ...overrides }).text;
+
+  it.each([
+    [
+      'sent',
+      { figures: payout('completed', null, '2026-12-14T15:00:00Z') },
+      "Sent December 14. Usually in the club's account the next business day.",
+    ],
+    [
+      'delayed',
+      { figures: payout('pending'), now: AFTER_DUE_DATE },
+      'This payout is taking longer than usual.',
+    ],
+    [
+      'failed-platform',
+      { figures: payout('failed', 'insufficient_balance') },
+      'This payout could not be sent. The club does not need to do anything. Paid by December 16.',
+    ],
+    [
+      'failed-club',
+      { figures: payout('failed', 'club_account:no_account: x') },
+      "The club's bank account needs attention. See Bank account above.",
+    ],
+    [
+      'bank-not-connected',
+      { accountState: 'not-enabled' as const, figures: payout('pending') },
+      "Waiting for the club's bank account. See Bank account above.",
+    ],
+  ])('%s speaks about the club', (_kind, overrides, text) => {
+    expect(observer(overrides)).toBe(text);
+    expect(text).not.toMatch(/\byour?\b|\bwe\b/i);
+  });
+
+  it('the club viewer is the default', () => {
+    expect(stage({ figures: payout('failed', 'club_account:no_account: x') }).text).toBe(
+      'Your bank account needs attention. See Bank account above.'
+    );
+  });
+});
+
 describe('the club-failure marker mirrors the payout run', () => {
   it('equals CLUB_FAILURE_REASON_PREFIX in _shared/payoutFailureOwner.ts', () => {
     const server = readFileSync(

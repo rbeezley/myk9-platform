@@ -6,8 +6,10 @@
 -- financial_reconciliation_payouts at club scope refused one, because the shared authorizer
 -- required is_club_admin(p_club_id). The card then said it could not load.
 --
--- This changes ONLY the club branch of the authorizer: is_club_admin(p_club_id) OR
--- is_site_admin(). Signature, STABLE, search_path, the platform and show branches and every
+-- This changes ONLY the club branch of the authorizer, from is_club_admin(p_club_id) to
+-- private.can_administer_club(p_club_id): it admits a site admin, and it requires a club-wide
+-- grant (user_roles.show_id IS NULL) and a live account, where is_club_admin accepted a
+-- club_admin grant scoped to one show. Signature, STABLE, search_path, the platform and show branches and every
 -- error text are restated byte-for-byte from the live body (20260717130000, the only migration
 -- that defines it). Its callers are all STABLE SECURITY DEFINER reads:
 -- financial_reconciliation_summary, financial_reconciliation_orders and
@@ -40,9 +42,11 @@ BEGIN
       RAISE EXCEPTION 'club financial scope requires a club id'
         USING ERRCODE = '22004';
     END IF;
-    -- MYK9-2539: the same rule club_show_payout_figures uses for reads: the club's admin or
-    -- a site admin. Read-only; approvals and payouts authorize separately.
-    IF NOT ((SELECT public.is_club_admin(p_club_id)) OR (SELECT public.is_site_admin())) THEN
+    -- MYK9-2539: the same rule club_show_payout_figures uses for reads
+    -- (private.can_administer_club): a site admin, or a club-wide club_admin grant on this
+    -- club, from an account that can sign in. A club_admin grant scoped to one show no longer
+    -- opens the whole club's money. Read-only; approvals and payouts authorize separately.
+    IF NOT (SELECT private.can_administer_club(p_club_id)) THEN
       RAISE EXCEPTION 'Not authorized for this club financial scope'
         USING ERRCODE = '42501';
     END IF;

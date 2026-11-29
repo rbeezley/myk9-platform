@@ -6,8 +6,9 @@
 --      financial_reconciliation_payouts at club scope and gets the club's rows, the same rows
 --      the club's own admin gets;
 --   2. the club's admin still reads both;
---   3. a plain account, another club's admin and a caller with no identity are refused with
---      42501 by both, never handed an empty set;
+--   3. a plain account, another club's admin, a club_admin grant scoped to one show of this
+--      club, and a caller with no identity are refused with 42501 by both, never handed an
+--      empty set;
 --   4. club scope without a club id still raises 22004, even for a site admin;
 --   5. the authorizer stays STABLE with search_path pinned to '' (read-only).
 --
@@ -32,6 +33,7 @@ INSERT INTO public.people (id, first_name, last_name, email)
 VALUES
   ('00000000-0000-0000-0000-000002539051', 'Club', 'Admin', 'myk9-2539-admin@example.test'),
   ('00000000-0000-0000-0000-000002539052', 'Other', 'ClubAdmin', 'myk9-2539-other@example.test'),
+  ('00000000-0000-0000-0000-000002539053', 'Show', 'ClubAdmin', 'myk9-2539-showscoped@example.test'),
   ('00000000-0000-0000-0000-000002539054', 'Plain', 'Account', 'myk9-2539-plain@example.test'),
   ('00000000-0000-0000-0000-000002539055', 'Site', 'Admin', 'myk9-2539-site@example.test');
 
@@ -45,6 +47,7 @@ SELECT v.id::uuid, '00000000-0000-0000-0000-000000000000', 'authenticated', 'aut
 FROM (VALUES
   ('00000000-0000-0000-0000-000002539151', 'myk9-2539-admin@example.test'),
   ('00000000-0000-0000-0000-000002539152', 'myk9-2539-other@example.test'),
+  ('00000000-0000-0000-0000-000002539153', 'myk9-2539-showscoped@example.test'),
   ('00000000-0000-0000-0000-000002539154', 'myk9-2539-plain@example.test'),
   ('00000000-0000-0000-0000-000002539155', 'myk9-2539-site@example.test')
 ) AS v(id, email);
@@ -60,6 +63,12 @@ FROM public.roles r,
      '00000000-0000-0000-0000-000002539152')
   ) AS v(person, club, auth)
 WHERE r.name = 'club_admin';
+
+-- 053 holds club_admin on this club scoped to one show: not a club-wide grant.
+INSERT INTO public.user_roles (user_id, role_id, club_id, show_id, is_active, auth_user_id)
+SELECT '00000000-0000-0000-0000-000002539053', r.id, '00000000-0000-0000-0000-000002539001',
+       '00000000-0000-0000-0000-000002539011', true, '00000000-0000-0000-0000-000002539153'
+FROM public.roles r WHERE r.name = 'club_admin';
 
 INSERT INTO public.user_roles (user_id, role_id, is_active, auth_user_id)
 SELECT '00000000-0000-0000-0000-000002539055', r.id, true, '00000000-0000-0000-0000-000002539155'
@@ -143,6 +152,7 @@ BEGIN
   FOREACH who IN ARRAY ARRAY[
     '00000000-0000-0000-0000-000002539154', -- a plain account
     '00000000-0000-0000-0000-000002539152', -- the other club's admin
+    '00000000-0000-0000-0000-000002539153', -- club_admin on this club, scoped to one show
     ''                                      -- no identity at all
   ] LOOP
     PERFORM set_config('request.jwt.claim.sub', who, true);
@@ -159,7 +169,7 @@ BEGIN
       NULL;
     END;
   END LOOP;
-  RAISE NOTICE 'PASS MYK9-2539 a plain account, another club''s admin and no identity are refused with 42501';
+  RAISE NOTICE 'PASS MYK9-2539 a plain account, another club''s admin, a show-scoped club admin and no identity are refused with 42501';
 END;
 $$;
 

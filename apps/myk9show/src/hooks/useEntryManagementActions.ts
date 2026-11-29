@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
+import { exhibitorEmailRecipient } from '@/features/lifecycle-emails';
 import { toast } from 'sonner';
 import { logger } from '@/services/LoggingService';
 import { friendlyDbError } from '@/utils/friendlyDbError';
@@ -622,7 +623,8 @@ export function useEntryManagementActions({
       if (registrationEntries.length === 0) return;
 
       const first = registrationEntries[0];
-      if (!first.ownerEmail) {
+      const recipient = exhibitorEmailRecipient(first);
+      if (!recipient.email) {
         toast.error('No email address on file for this exhibitor.');
         return;
       }
@@ -647,8 +649,8 @@ export function useEntryManagementActions({
         const { error } = await supabase.functions.invoke('send-email', {
           body: {
             type: 'entry_decision',
-            to: first.ownerEmail,
-            exhibitorName: first.ownerName,
+            to: recipient.email,
+            exhibitorName: recipient.name ?? '',
             showName: selectedShow?.name ?? 'the show',
             showDate: selectedShow?.start_date ?? '',
             registrationId,
@@ -664,7 +666,7 @@ export function useEntryManagementActions({
           },
         });
         if (error) throw error;
-        toast.success(`Decision email sent to ${first.ownerEmail}`);
+        toast.success(`Decision email sent to ${recipient.email}`);
       } catch (err) {
         logger.warn('Failed to send decision email', 'pages', {}, err as Error);
         toast.error('Entry decision is saved. The email did not send yet.');

@@ -2,6 +2,7 @@ import type { User } from 'npm:@supabase/supabase-js@2.49.1';
 
 import { HttpError } from '../_shared/http/responses.ts';
 import { applyActiveRoleValidity } from '../_shared/roleValidity.ts';
+import { resolveRegistrationOwnerEmail, type RegistrationEntryRow } from './exhibitorRecipient.ts';
 import type {
   EntryDecisionRecipientSource,
   SupportNotificationRecipientSource,
@@ -29,14 +30,10 @@ interface ShowScope {
   secretary_email?: string | null;
 }
 
-interface HandlerScope {
-  email: string | null;
-}
-
 interface RegistrationRow {
   id: string;
   show?: ShowScope | ShowScope[] | null;
-  handler?: HandlerScope | HandlerScope[] | null;
+  entries?: RegistrationEntryRow[] | null;
 }
 
 interface SupabaseQueryResult<T = unknown> {
@@ -67,11 +64,6 @@ export function callerRoleAuthorizesEmailShow(role: CallerRoleSource, show: Show
 function normalizeJoinedShow(show: RegistrationRow['show']): ShowScope | null {
   if (Array.isArray(show)) return show[0] ?? null;
   return show ?? null;
-}
-
-function normalizeJoinedHandlerEmail(handler: RegistrationRow['handler']): string | null {
-  const row = Array.isArray(handler) ? (handler[0] ?? null) : (handler ?? null);
-  return row?.email ?? null;
 }
 
 /**
@@ -128,7 +120,7 @@ export async function assertSendEmailAuthorization(args: {
   const { data: registration, error: registrationError } = (await args.supabase
     .from('enrollments')
     .select(
-      'id, show:shows(id, club_id, cc_secretary_on_exhibitor_emails, secretary_email), handler:people!handler_id(email)'
+      'id, show:shows(id, club_id, cc_secretary_on_exhibitor_emails, secretary_email), entries(id, created_at, deleted_at, dog:dogs(owner:people!dogs_owner_id_fkey(email)))'
     )
     .eq('id', args.data.registrationId)
     .maybeSingle()) as SupabaseQueryResult<RegistrationRow>;
@@ -164,7 +156,7 @@ export async function assertSendEmailAuthorization(args: {
   return {
     type: 'entry_decision',
     registration: {
-      exhibitorEmail: normalizeJoinedHandlerEmail(registration.handler),
+      exhibitorEmail: resolveRegistrationOwnerEmail(registration.entries),
       show: {
         id: show.id,
         ccSecretaryOnExhibitorEmails: show.cc_secretary_on_exhibitor_emails ?? null,

@@ -84,7 +84,7 @@ describe('send-email authorization helpers', () => {
     ).rejects.toThrow('Forbidden: show official role required');
   });
 
-  it('allows a secretary of the show to send, resolving the exhibitor email from the registration', async () => {
+  it('allows a secretary of the show to send, resolving the exhibitor email from the dog owner', async () => {
     const from = vi.fn((table: string) => {
       if (table === 'enrollments') {
         return chain({
@@ -95,7 +95,13 @@ describe('send-email authorization helpers', () => {
             cc_secretary_on_exhibitor_emails: true,
             secretary_email: 'sec@example.com',
           },
-          handler: { email: 'exhibitor@example.com' },
+          entries: [
+            {
+              id: 'entry-1',
+              created_at: '2026-01-01T00:00:00Z',
+              dog: { owner: { email: 'exhibitor@example.com' } },
+            },
+          ],
         });
       }
       if (table === 'user_roles') {
@@ -121,6 +127,40 @@ describe('send-email authorization helpers', () => {
         },
       },
     });
+  });
+
+  async function authorizeWith(registration: unknown) {
+    const from = vi.fn((table: string) => {
+      if (table === 'enrollments') return chain(registration);
+      if (table === 'user_roles')
+        return chain([{ club_id: 'club-1', roles: { name: 'secretary' } }]);
+      throw new Error(`unexpected table ${table}`);
+    });
+    return await assertSendEmailAuthorization({
+      supabase: { from, rpc: vi.fn() } as unknown as SendEmailSupabaseClient,
+      user: { id: 'secretary-user' },
+      data: { type: 'entry_decision', registrationId: 'registration-1' },
+    });
+  }
+
+  it('addresses the dog owner, not the handler, when they differ (MYK9-2506)', async () => {
+    const result = await authorizeWith({
+      id: 'registration-1',
+      show: { id: 'show-1', club_id: 'club-1' },
+      handler: { email: 'handler@example.com' },
+      entries: [{ id: 'entry-1', dog: { owner: { email: 'owner@example.com' } } }],
+    });
+    expect(result).toMatchObject({ registration: { exhibitorEmail: 'owner@example.com' } });
+  });
+
+  it('leaves the address unknown when the owner has none, even if the handler has one', async () => {
+    const result = await authorizeWith({
+      id: 'registration-1',
+      show: { id: 'show-1', club_id: 'club-1' },
+      handler: { email: 'handler@example.com' },
+      entries: [{ id: 'entry-1', dog: { owner: { email: null } } }],
+    });
+    expect(result).toMatchObject({ registration: { exhibitorEmail: null } });
   });
 
   it('resolves the support_notification recipient to the ticket owner email, ignoring the caller', async () => {

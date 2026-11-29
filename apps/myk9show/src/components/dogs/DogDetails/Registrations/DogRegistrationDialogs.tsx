@@ -47,6 +47,8 @@ interface DogRegistrationDialogsProps {
    * slide-out. Delete stays here: a destructive confirm is a dialog by design.
    */
   managePanelOpen?: boolean;
+  /** Starts the Add form on this registry (the held entry's trial). */
+  addRegistryId?: string | null | undefined;
 }
 
 export default function DogRegistrationDialogs({
@@ -56,6 +58,7 @@ export default function DogRegistrationDialogs({
   autoOpenEditRegistration = null,
   onEditRequestConsumed,
   managePanelOpen = false,
+  addRegistryId,
 }: DogRegistrationDialogsProps) {
   const { createRegistration, updateRegistration, deleteRegistration } =
     useDogRegistrationManagement(dog?.id || '');
@@ -149,6 +152,7 @@ export default function DogRegistrationDialogs({
         onClose={() => setIsAddOpen(false)}
         onSave={handleAdd}
         dogName={dog?.callName}
+        defaultRegistryId={addRegistryId}
       />
       <EditRegistrationPanel
         open={isEditOpen && !managePanelOpen}

@@ -11,7 +11,7 @@ vi.mock('@/services/database/judges', () => ({
 }));
 
 function observerOptions(refresh?: JudgeListRefresh) {
-  // The app's own client, so its defaults (refetchOnReconnect: 'always') are the real ones.
+  // The app's own client, so its defaults (refetchOnReconnect: true since MYK9-2595) are the real ones.
   const queryClient = createAppQueryClient();
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
@@ -26,7 +26,9 @@ describe('useJudgesWithQualifications refresh mode (MYK9-1323)', () => {
     const options = observerOptions();
     await waitFor(() => expect(options).toBeDefined());
     expect(options?.refetchOnWindowFocus).toBe('always');
-    expect(options?.refetchOnReconnect).toBe('always');
+    // Focus is what MYK9-1323 needs (a judge edited in another tab). Reconnect
+    // follows the app default, stale-only since MYK9-2595.
+    expect(options?.refetchOnReconnect).toBe(true);
   });
 
   it("'when-stale' refetches on focus and on reconnect only once stale", async () => {

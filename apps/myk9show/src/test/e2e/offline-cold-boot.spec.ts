@@ -332,7 +332,7 @@ test.describe('offline cold boot', () => {
     expect(interceptedCount()).toBeGreaterThan(0);
   });
   // MYK9-365. The recovery half. `lib/queryClient.ts` sets
-  // `refetchOnReconnect: 'always'`, and that option is dead: TanStack drives it
+  // `refetchOnReconnect: true`, and that option alone does nothing here: TanStack drives it
   // from `onlineManager`, which starts `#online = true` and only changes on a
   // window online/offline EVENT. A page that BOOTS offline never gets one, so
   // when signal returns `setOnline(true)` finds `true` already there, no

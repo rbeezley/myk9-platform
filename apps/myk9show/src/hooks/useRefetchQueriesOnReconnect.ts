@@ -7,8 +7,8 @@ import { logger } from '@/services/LoggingService';
  *
  * ## Why this exists rather than `refetchOnReconnect`
  *
- * `lib/queryClient.ts` already sets `refetchOnReconnect: 'always'`. That option
- * is dead code today. TanStack drives it from `onlineManager`, which initialises
+ * `lib/queryClient.ts` already sets `refetchOnReconnect: true`. On its own, that option
+ * does nothing after a cold offline boot. TanStack drives it from `onlineManager`, which initialises
  * `#online = true` unconditionally and only ever changes on a window
  * `online`/`offline` EVENT — it never reads `navigator.onLine`. So:
  *
@@ -57,8 +57,8 @@ import { logger } from '@/services/LoggingService';
  * works — that option does resolve correctly per query. Replaying the transition
  * is preferred because it delegates the whole policy to TanStack rather than
  * restating it: each observer applies its own `refetchOnReconnect`, including
- * the `'always'` vs `true`-and-stale distinction this app's default relies on,
- * and any future option in that family is honoured without changing this hook.
+ * the `true`-and-stale rule this app's default uses (MYK9-2595), and any future
+ * option in that family is honoured without changing this hook.
  *
  * The toggle is momentary and synchronous, so no query is ever left sitting in
  * the paused state that `networkMode: 'online'` produces while offline. That is

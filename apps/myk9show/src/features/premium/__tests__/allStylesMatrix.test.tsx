@@ -104,6 +104,16 @@ describe('All-styles render matrix (8 styles × 3 orgs × 2 ink-saver states)', 
       const scouting = AKC_PREMIUM_SCOUTING_STATEMENT.replace(/\s+/g, '');
       if (org === 'AKC') expect(text).toContain(scouting);
       else expect(text).not.toContain(scouting);
+      // MYK9-2611: AKC Ch. 3 §15 asks for the club's name and each event number, and for the
+      // date AND time entries open and close. Every style must print them (a style may arrange
+      // the facts, not drop one).
+      if (org === 'AKC') {
+        const lower = text?.toLowerCase() ?? '';
+        expect(lower).toContain('testclub');
+        expect(lower).toContain('akc-2026-001');
+        expect(lower).toMatch(/april1,2026,?12:00am/);
+        expect(lower).toMatch(/may15,2026,?11:59pm/);
+      }
       // MYK9-2225: ASCA's §1.5 statements print on ASCA premiums only, in every style.
       const ascaStatement = ASCA_PREMIUM_REQUIRED_STATEMENT.text.replace(/\s+/g, '');
       if (org === 'ASCA') expect(text).toContain(ascaStatement);

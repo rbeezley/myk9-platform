@@ -1,5 +1,5 @@
 import { Page, Text, View } from '@react-pdf/renderer';
-import { formatPremiumDate } from '../pdfStyles';
+import { ENTRY_WINDOW_TIME, formatPremiumDate } from '../pdfStyles';
 import type { CoverContext } from './coverContext';
 import { PdfFooter } from '../PdfFooter';
 
@@ -22,7 +22,7 @@ export function renderPosterCover(ctx: CoverContext) {
   const { t, data, facts, dateRange, club, venue, org } = ctx;
   const headlineLines = composeHeadlineLines(facts.showName, facts.startDate);
   const meta = composeMetaStrip(ctx);
-  const closing = composeClosing(data.show.entryCloseDate);
+  const closing = composeClosing(data.show.entryCloseDate, org);
 
   return (
     <Page size="LETTER" style={{ backgroundColor: t.surfaceColor, padding: 0 }}>
@@ -280,11 +280,12 @@ interface ClosingDisplay {
   detail: string | null;
 }
 
-function composeClosing(entryCloseDate: string | null): ClosingDisplay {
+function composeClosing(entryCloseDate: string | null, org: string | null): ClosingDisplay {
   if (!entryCloseDate) return { date: null, detail: null };
   return {
     date: formatPremiumDate(entryCloseDate),
-    detail: formatClosingTime(entryCloseDate),
+    // MYK9-2611: AKC asks for the closing time; the stored close is a whole day, closing at the end of it.
+    detail: formatClosingTime(entryCloseDate) ?? (org === 'AKC' ? ENTRY_WINDOW_TIME.closes : null),
   };
 }
 

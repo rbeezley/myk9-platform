@@ -128,4 +128,10 @@ export function buildStyles(style: PremiumStyle, opts?: BuildStylesOptions) {
 }
 
 // Shared formatting lives with the list of facts; re-exported so style files keep one import.
-export { formatPremiumDate, formatPhone, buildMonogram } from '../premiumFacts';
+export {
+  formatPremiumDate,
+  formatEntryWindowDate,
+  ENTRY_WINDOW_TIME,
+  formatPhone,
+  buildMonogram,
+} from '../premiumFacts';

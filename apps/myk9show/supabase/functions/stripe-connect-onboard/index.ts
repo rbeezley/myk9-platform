@@ -5,6 +5,7 @@ import { requireStripeLivemode } from '../_shared/stripeMode.ts';
 import { stepUpRefusal } from '../_shared/stepUpReauth.ts';
 import { classifyOnboardError } from './classifyOnboardError.ts';
 import { findOrCreateClubStripeAccount } from './clubStripeAccount.ts';
+import { decideOnboardAuthorization } from './onboardAuthorization.ts';
 import { parseOnboardRequest } from './onboardRequest.ts';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
@@ -98,22 +99,21 @@ Deno.serve(async req => {
     }
     const { club_id, return_path } = parsedBody.value;
 
-    // Verify the caller is a club admin for this club (or site admin) using
-    // the canonical SQL predicates, evaluated AS THE CALLER so auth.uid()
-    // resolves to them. This avoids re-implementing RBAC against user_roles,
-    // whose column shape has two generations in this schema (migrations 009 vs 163).
+    // Verify the caller is a club admin for this club using the canonical SQL
+    // predicate, evaluated AS THE CALLER so auth.uid() resolves to them. This
+    // avoids re-implementing RBAC against user_roles, whose column shape has two
+    // generations in this schema (migrations 009 vs 163). A site admin who is not
+    // this club's admin is refused (MYK9-2542): bank set-up stays with club admins.
     const userClient = createClient(supabaseUrl, supabaseAnonKey, {
       global: { headers: { Authorization: authHeader } },
     });
-    const [{ data: isClubAdmin, error: clubAdminError }, { data: isSiteAdmin }] = await Promise.all(
-      [userClient.rpc('is_club_admin', { check_club_id: club_id }), userClient.rpc('is_site_admin')]
-    );
-    if (clubAdminError) {
-      console.error('Authorization check failed:', clubAdminError);
-      return corsResponse(corsHeaders, { error: 'Authorization check failed' }, 500);
-    }
-    if (isClubAdmin !== true && isSiteAdmin !== true) {
-      return corsResponse(corsHeaders, { error: 'Not authorized for this club' }, 403);
+    const { data: isClubAdmin, error: clubAdminError } = await userClient.rpc('is_club_admin', {
+      check_club_id: club_id,
+    });
+    if (clubAdminError) console.error('Authorization check failed:', clubAdminError);
+    const authorization = decideOnboardAuthorization(isClubAdmin, clubAdminError);
+    if (!authorization.ok) {
+      return corsResponse(corsHeaders, { error: authorization.error }, authorization.status);
     }
 
     // MYK9-1393: whoever completes this link sets the bank account every one of the club's

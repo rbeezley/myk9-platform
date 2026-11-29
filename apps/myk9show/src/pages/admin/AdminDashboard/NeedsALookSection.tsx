@@ -7,8 +7,9 @@ import { RemediationLink } from '@/features/admin-system-health/RemediationLink'
  * showed 12, 10 and 3 for the same queue, which is the failure this section is
  * shaped to prevent.
  *
- * There is no owner column and no assignment control, on purpose — see
- * triageSelectors. Do not add one without a backend concept behind it.
+ * There is no owner column, no assignment control and no Resolve button, on
+ * purpose — see triageSelectors. Tickets and role requests are resolved on their
+ * own pages. Do not add one without a backend concept behind it.
  */
 import { cn } from '@/lib/utils';
 import { ListResultLine, ListViewTabs, type ListView } from '@/components/list-toolkit';
@@ -51,6 +52,7 @@ export function NeedsALookSection({
     { id: 'money', label: 'Money', count: summary.money },
     { id: 'service', label: 'Service', count: summary.service },
     { id: 'deadline', label: 'Deadlines', count: summary.deadline },
+    { id: 'requests', label: 'Requests', count: summary.requests },
   ];
 
   if (summary.total === 0) {
@@ -59,8 +61,9 @@ export function NeedsALookSection({
         <Eyebrow as="h2">Needs a look</Eyebrow>
         <p className="mt-2 text-xs text-foreground">Nothing is waiting on you.</p>
         <p className="mt-1 text-xs text-muted-foreground">
-          No checks are failing and no alerts are unresolved. This list fills itself from those two
-          places. It is not a to-do list you can add to.
+          No checks are failing, no alerts are unresolved, no support tickets are open and no role
+          requests are pending. This list fills itself from those places. It is not a to-do list you
+          can add to.
         </p>
       </BoardCard>
     );

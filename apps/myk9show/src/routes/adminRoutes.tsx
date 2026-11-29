@@ -15,9 +15,9 @@ import { createEnhancedLazy, RouteLazyPresets } from '@/utils/enhancedLazyLoadin
 
 // Enhanced lazy loading with intelligent preloading and performance monitoring
 
-// High priority: Core admin pages (preload on idle)
+// No admin page preloads on idle (MYK9-2583): every visitor loads this module, and only site admins can open these pages.
 const AdminDashboard = createEnhancedLazy(() => import('@/pages/admin/AdminDashboard'), {
-  ...RouteLazyPresets.highPriority,
+  ...RouteLazyPresets.lowPriority,
   displayName: 'AdminDashboard',
 });
 
@@ -37,10 +37,10 @@ const TemplateManagementPage = createEnhancedLazy(
   { ...RouteLazyPresets.mediumPriority, displayName: 'TemplateManagementPage' }
 );
 
-// Permission Management Pages (high priority for admin security)
+// Permission Management Pages
 const PermissionManagementPage = createEnhancedLazy(
   () => import('@/pages/admin/permissions/PermissionManagementPage'),
-  { ...RouteLazyPresets.critical, displayName: 'PermissionManagementPage' }
+  { ...RouteLazyPresets.lowPriority, displayName: 'PermissionManagementPage' }
 );
 
 const RoleEditPage = createEnhancedLazy(() => import('@/pages/admin/permissions/RoleEditPage'), {
@@ -94,12 +94,12 @@ const RBACTestPage = createEnhancedLazy(
 
 // User Management Page - Enhanced lazy loading
 const UserManagementPage = createEnhancedLazy(() => import('@/pages/admin/UserManagementPage'), {
-  ...RouteLazyPresets.highPriority,
+  ...RouteLazyPresets.lowPriority,
   displayName: 'UserManagementPage',
 });
 
 const RoleRequestsPage = createEnhancedLazy(() => import('@/pages/admin/RoleRequestsPage'), {
-  ...RouteLazyPresets.highPriority,
+  ...RouteLazyPresets.lowPriority,
   displayName: 'RoleRequestsPage',
 });
 

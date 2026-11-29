@@ -63,9 +63,16 @@ export type PayoutStageFigures = Pick<
   'owedCents' | 'payout' | 'paid' | 'fullyRefunded' | 'showEndDate'
 >;
 
+/**
+ * Who reads the line (MYK9-2542): the club's own admin, or a site admin looking at a club they
+ * do not administer, who is never addressed as the club. Defaults to the club.
+ */
+export type PayoutViewer = 'club' | 'observer';
+
 export interface PayoutStageInput {
   figures: PayoutStageFigures;
   accountState: PayoutsAccountState;
+  viewer?: PayoutViewer;
   /**
    * The show's last day and timezone from the replicated shows read, or null when that read
    * does not have the show (not yet synced, or soft-deleted, which the figures RPC keeps).
@@ -79,6 +86,33 @@ export interface PayoutStageInput {
 const UNKNOWN_SHOW_DEADLINE = "Paid within five business days of the show's last day.";
 const DELAYED = "Your payout is taking longer than usual. We'll be in touch by email.";
 const PLATFORM_FAILURE = "We couldn't send this. We're on it, and you don't need to do anything.";
+
+/** The sentences that speak to the club, in the words each viewer reads. */
+const VIEWER_COPY: Record<
+  PayoutViewer,
+  {
+    delayed: string;
+    platformFailure: string;
+    inAccount: string;
+    bankAttention: string;
+    bankWaiting: string;
+  }
+> = {
+  club: {
+    delayed: DELAYED,
+    platformFailure: PLATFORM_FAILURE,
+    inAccount: 'Usually in your account the next business day.',
+    bankAttention: 'Your bank account needs attention. See Bank account above.',
+    bankWaiting: "Waiting for your club's bank account. See Bank account above.",
+  },
+  observer: {
+    delayed: 'This payout is taking longer than usual.',
+    platformFailure: 'This payout could not be sent. The club does not need to do anything.',
+    inAccount: "Usually in the club's account the next business day.",
+    bankAttention: "The club's bank account needs attention. See Bank account above.",
+    bankWaiting: "Waiting for the club's bank account. See Bank account above.",
+  },
+};
 
 function isClubFailure(reason: string | null): boolean {
   return !!reason && reason.startsWith(`${CLUB_FAILURE_REASON_PREFIX}:`);
@@ -110,9 +144,11 @@ function stageOf(kind: PayoutStageKind, text: string): PayoutStage {
 export function resolvePayoutStage({
   figures,
   accountState,
+  viewer = 'club',
   schedule,
   now,
 }: PayoutStageInput): PayoutStage {
+  const copy = VIEWER_COPY[viewer];
   const timeZone = schedule?.timeZone ?? getTrialTimezone(undefined);
   // The replicated schedule first: a reschedule updates it at once, while the cached figures
   // keep the old date until they refetch. The server's end date only when the schedule has no
@@ -133,7 +169,7 @@ export function resolvePayoutStage({
     const sent = label ? `Sent ${label}.` : 'Sent.';
     return {
       kind: 'sent',
-      text: `${sent} Usually in your account the next business day.`,
+      text: `${sent} ${copy.inAccount}`,
       ...(completedAt && label ? { sentOn: { dateTime: completedAt, label } } : {}),
     };
   }
@@ -155,15 +191,12 @@ export function resolvePayoutStage({
   // 4. The club's to fix. The row names no control of its own: the Bank account card above
   // owns every bank action (owner decision A, 2026-11-26).
   if (status === 'failed' && isClubFailure(payout?.failureReason ?? null)) {
-    return stageOf('failed-club', 'Your bank account needs attention. See Bank account above.');
+    return stageOf('failed-club', copy.bankAttention);
   }
 
   // 5. Everything else.
   if ((status === null || status === 'pending') && accountState === 'not-enabled') {
-    return stageOf(
-      'bank-not-connected',
-      "Waiting for your club's bank account. See Bank account above."
-    );
+    return stageOf('bank-not-connected', copy.bankWaiting);
   }
 
   const known = [null, 'pending', 'awaiting_approval', 'approved', 'held', 'processing', 'failed'];
@@ -172,7 +205,7 @@ export function resolvePayoutStage({
     return stageOf('unknown', "We can't show where this payout is right now.");
   }
 
-  if (timeline?.pastDue) return stageOf('delayed', DELAYED);
+  if (timeline?.pastDue) return stageOf('delayed', copy.delayed);
 
   switch (status) {
     case 'awaiting_approval':
@@ -185,7 +218,7 @@ export function resolvePayoutStage({
     case 'failed':
       return stageOf(
         'failed-platform',
-        timeline ? `${PLATFORM_FAILURE} ${deadline(timeline)}` : PLATFORM_FAILURE
+        timeline ? `${copy.platformFailure} ${deadline(timeline)}` : copy.platformFailure
       );
     default:
       if (!timeline) return stageOf('before-due', UNKNOWN_SHOW_DEADLINE);

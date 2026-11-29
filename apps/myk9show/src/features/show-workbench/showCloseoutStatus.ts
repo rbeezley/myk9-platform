@@ -21,6 +21,11 @@ export interface CloseoutStatusInput {
    * flags could not be checked (MYK9-2180); `undefined` = not read yet.
    */
   flaggedPullDogCount?: number | null | undefined;
+  /**
+   * Entry forms that still owe money (MYK9-2552). `null` = payments could not be checked;
+   * `undefined` = not read yet, or the caller does not look.
+   */
+  paymentDueFormCount?: number | null | undefined;
   hasEntries: boolean;
   incidents: IncidentState;
 }
@@ -40,6 +45,13 @@ export function summarizeCloseoutStatus(input: CloseoutStatusInput): CloseoutSta
     segments.push('pull flags not checked');
   } else if ((input.flaggedPullDogCount ?? 0) > 0) {
     segments.push(`${input.flaggedPullDogCount} flagged pulled`);
+  }
+  if (input.paymentDueFormCount === null) {
+    segments.push('payments not checked');
+  } else if ((input.paymentDueFormCount ?? 0) > 0) {
+    segments.push(
+      `${input.paymentDueFormCount} ${input.paymentDueFormCount === 1 ? 'form owes' : 'forms owe'} money`
+    );
   }
   if (input.incidents.state === 'ready' && input.incidents.reportableCount > 0) {
     segments.push(`${input.incidents.reportableCount} reportable`);

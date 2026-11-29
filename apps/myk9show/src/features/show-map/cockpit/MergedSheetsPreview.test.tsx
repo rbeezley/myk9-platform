@@ -7,7 +7,10 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/reports/reportRegistry', () => ({
-  getReportById: () => ({ defaultSort: 'run-order', buildPdf: () => new Uint8Array([1]) }),
+  getReportById: () => ({
+    defaultSort: 'run-order',
+    buildPdf: () => Promise.resolve(new Uint8Array([1])),
+  }),
 }));
 vi.mock('@/pages/secretary/ReportsPage/reportPreviewPages', () => ({
   buildPages: () => [{}],

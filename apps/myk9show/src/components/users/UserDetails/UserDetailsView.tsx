@@ -37,6 +37,8 @@ import UserDetailsDialogs from './UserDetailsDialogs';
 import AccountStatusDialog from '@/components/users/AccountStatusDialog';
 import type { AccountStatus } from '@/components/users/AccountStatusDialog';
 import { useSendUserInvitation } from './useSendUserInvitation';
+import { signInStatusRows } from './signInStatusRows';
+import { usePersonSignInStatus } from '@/hooks/queries/usePersonSignInStatus';
 import { usePageEditAction } from '@/features/actions/pageEditTarget';
 import '@/styles/myk9-user-details.css';
 import '@/styles/myk9-show-details.css';
@@ -109,6 +111,7 @@ const UserDetailsView: React.FC<UserDetailsViewProps> = ({ person }) => {
   const { sendInvitation, isSending } = useSendUserInvitation();
   const hasSignInAccount = Boolean(person.user_id);
   const canInvite = hasPermission('admin:manage');
+  const signInStatus = usePersonSignInStatus(person.id, canInvite && !isRemoved);
 
   const [isPhotoModalOpen, setIsPhotoModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -346,15 +349,14 @@ const UserDetailsView: React.FC<UserDetailsViewProps> = ({ person }) => {
           // literal 'Active' for everyone, including contact records with no
           // auth identity at all — the same "the UI says it worked" failure as
           // MYK9-131. `user_id` is the mapped people.auth_user_id. MYK9-134.
-          {
-            label: 'Sign-In Access',
-            value:
-              accountStatus === 'suspended'
-                ? 'Suspended'
-                : person.user_id
-                  ? 'Can sign in'
-                  : 'No account',
-          },
+          // Site admins get the server's answer (account, email confirmed, last
+          // sign-in); everyone else keeps the one row. See signInStatusRows.
+          ...signInStatusRows({
+            isSiteAdmin: canInvite,
+            suspended: accountStatus === 'suspended',
+            hasUserId: Boolean(person.user_id),
+            query: signInStatus,
+          }),
           {
             label: 'Roles',
             value: person.roles?.length ? person.roles.join(', ') : null,
@@ -364,7 +366,7 @@ const UserDetailsView: React.FC<UserDetailsViewProps> = ({ person }) => {
     ];
 
     return sections;
-  }, [accountStatus, person, formData]);
+  }, [accountStatus, person, formData, canInvite, signInStatus]);
 
   const centerContent = (
     <div className="space-y-6">

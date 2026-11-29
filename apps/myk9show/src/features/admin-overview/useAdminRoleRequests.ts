@@ -13,6 +13,9 @@ export function useAdminRoleRequests() {
   return useQuery({
     queryKey: adminRoleRequestsKey,
     queryFn: getAllRoleRequests,
+    // Always refetch on mount: an approve or deny on the Role Requests page must not
+    // leave an answered request in Needs a look.
+    staleTime: 0,
     // The app refetches nothing on window focus; match the dashboard's 60 s.
     refetchInterval: 60_000,
   });

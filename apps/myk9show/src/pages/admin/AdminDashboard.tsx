@@ -233,10 +233,13 @@ export default function AdminDashboard() {
           </div>
         </header>
 
-        {/* Wait for BOTH sources: rendering on health alone let the queue
+        {/* Wait for ALL four sources: rendering on health alone let the queue
             announce "nothing is waiting on you" while alerts were still
             in flight. */}
-        {health.isLoading || alerts.isLoading ? (
+        {health.isLoading ||
+        alerts.isLoading ||
+        ticketsQuery.isLoading ||
+        roleRequestsQuery.isLoading ? (
           <BoardSkeleton rows={4} />
         ) : (
           <div className="flex flex-col gap-[18px]">

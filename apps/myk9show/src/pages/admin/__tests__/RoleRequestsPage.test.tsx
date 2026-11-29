@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { QueryClient } from '@tanstack/react-query';
 import { screen, waitFor } from '@testing-library/react';
 import { useLocation } from 'react-router-dom';
 import { render, userEvent } from '@/test/utils/testUtils';
@@ -64,6 +65,30 @@ describe('RoleRequestsPage', () => {
     const card = (await screen.findByText('Pat Morgan')).closest('article');
     expect(card).toHaveAttribute('id', 'role-request-request-1');
     expect(card?.querySelector('[aria-expanded="true"]')).not.toBeNull();
+  });
+
+  it('deep link expands once: a card the admin collapsed stays collapsed after a reload', async () => {
+    const user = userEvent.setup();
+    render(<RoleRequestsPage />, { initialRoute: '/admin/role-requests?request=request-1' });
+
+    await screen.findByRole('button', { name: /hide details/i });
+    await user.click(screen.getByRole('button', { name: /hide details/i }));
+    await user.click(screen.getByRole('button', { name: /refresh/i }));
+    await waitFor(() => expect(getAllRoleRequests).toHaveBeenCalledTimes(2));
+    expect(await screen.findByRole('button', { name: /view details/i })).toBeInTheDocument();
+  });
+
+  it('refreshes the dashboard role request read after an approve', async () => {
+    const user = userEvent.setup();
+    const queryClient = new QueryClient();
+    const spy = vi.spyOn(queryClient, 'invalidateQueries');
+    render(<RoleRequestsPage />, { initialRoute: '/admin/role-requests', queryClient });
+
+    await screen.findByText('Pat Morgan');
+    await user.selectOptions(screen.getByRole('combobox', { name: /club/i }), 'club-1');
+    await user.click(screen.getByRole('button', { name: 'Approve' }));
+
+    await waitFor(() => expect(spy).toHaveBeenCalledWith({ queryKey: ['admin', 'role-requests'] }));
   });
 
   it('lets a site admin approve a pending role request after choosing a club', async () => {

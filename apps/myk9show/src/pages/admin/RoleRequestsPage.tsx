@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { adminRoleRequestsKey } from '@/features/admin-overview/useAdminRoleRequests';
 import { RefreshCw, ShieldCheck } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -101,6 +103,7 @@ export default function RoleRequestsPage() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<'approve' | 'deny' | null>(null);
   const { data: clubs = [] } = useClubsQuery();
+  const queryClient = useQueryClient();
 
   const loadRequests = useCallback(async () => {
     try {
@@ -122,13 +125,18 @@ export default function RoleRequestsPage() {
   // Deep link from the dashboard's "Needs a look": open and scroll to one request.
   const linkedRequestId = searchParams.get('request');
   const hasLinkedRequest = requests.some(request => request.id === linkedRequestId);
+  const handledLinkRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!linkedRequestId || !hasLinkedRequest) return;
+    if (!linkedRequestId || !hasLinkedRequest || loading) return;
+    // One-shot per link: a later filter change or reload must not re-expand a card
+    // the admin collapsed or scroll the page again.
+    if (handledLinkRef.current === linkedRequestId) return;
+    const target = document.getElementById(`role-request-${linkedRequestId}`);
+    if (!target) return;
+    handledLinkRef.current = linkedRequestId;
     setExpandedRequestId(linkedRequestId);
-    document
-      .getElementById(`role-request-${linkedRequestId}`)
-      ?.scrollIntoView?.({ block: 'center' });
-  }, [linkedRequestId, hasLinkedRequest, filter, loading]);
+    target.scrollIntoView?.({ block: 'center' });
+  }, [linkedRequestId, hasLinkedRequest, loading, filter]);
 
   const normalizedSearchTerm = searchTerm.trim().toLowerCase();
   const filteredRequests = useMemo(() => {
@@ -247,6 +255,7 @@ export default function RoleRequestsPage() {
         reviewerNote: notes[request.id]?.trim() || null,
       });
       notifications.success('Role request approved');
+      void queryClient.invalidateQueries({ queryKey: adminRoleRequestsKey });
       await loadRequests();
     } catch (err) {
       logger.error(
@@ -282,6 +291,7 @@ export default function RoleRequestsPage() {
         reviewerNote,
       });
       notifications.success('Role request denied');
+      void queryClient.invalidateQueries({ queryKey: adminRoleRequestsKey });
       await loadRequests();
     } catch (err) {
       logger.error('Failed to deny role request', 'admin', { requestId: request.id }, err as Error);

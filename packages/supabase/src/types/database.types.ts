@@ -15017,6 +15017,15 @@ export type Database = {
           scored_show_count: number
         }[]
       }
+      get_person_sign_in_status: {
+        Args: { p_person_id: string }
+        Returns: {
+          account_status: string
+          email_confirmed_at: string
+          has_account: boolean
+          last_sign_in_at: string
+        }[]
+      }
       get_secretary_live_entry_count: {
         Args: { p_show_id: string }
         Returns: number

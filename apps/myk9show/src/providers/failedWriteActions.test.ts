@@ -9,17 +9,31 @@ import {
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
 
+const { sessionExpiredMock } = vi.hoisted(() => ({ sessionExpiredMock: vi.fn(() => true) }));
+vi.mock('@/services/database/persistedAuthUserId', () => ({
+  isPersistedAuthSessionExpired: sessionExpiredMock,
+}));
+
 /** MYK9-2359: offline past sign-in expiry the notice stays honest about what each action did. */
 function makeQueue() {
   return {
-    retryFailedMutation: vi.fn(async () => undefined),
-    discardFailedMutation: vi.fn(async () => undefined),
+    retryFailedMutation: vi.fn(async (_id: string) => undefined),
+    discardFailedMutation: vi.fn(async (_id: string) => undefined),
   };
+}
+
+/** The queue refuses the given ids and accepts the rest. */
+function refusing(fn: (id: string) => Promise<void>, refused: string[]) {
+  return vi.fn(async (id: string) => {
+    if (refused.includes(id)) throw new Error('refused');
+    return fn(id);
+  });
 }
 
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.clearAllMocks();
+  sessionExpiredMock.mockReturnValue(true);
 });
 
 describe('failed write notice offline past expiry', () => {
@@ -36,20 +50,38 @@ describe('failed write notice offline past expiry', () => {
     expect(close).toHaveBeenCalledTimes(1);
   });
 
-  it('Try again offline says it needs a live sign-in and keeps the notice open', async () => {
+  it('Try again offline with an expired sign-in answers at once, without a session lookup', async () => {
     vi.stubGlobal('navigator', { onLine: false });
+    sessionExpiredMock.mockReturnValue(true);
     const queue = makeQueue();
-    queue.retryFailedMutation.mockRejectedValue(new Error('no session'));
     const close = vi.fn();
 
     const outcome = await tryAgainFailedWrites(queue, ['m1']);
     settleFailedWriteNotice(outcome, close, 'sync-failed:m1');
 
-    expect(outcome).toEqual({ ok: false, message: TRY_AGAIN_NEEDS_SESSION_MESSAGE });
+    // retryFailedMutation is what asks supabase for the session (and waits out a refresh).
+    expect(queue.retryFailedMutation).not.toHaveBeenCalled();
+    expect(outcome).toEqual({
+      ok: false,
+      message: TRY_AGAIN_NEEDS_SESSION_MESSAGE,
+      remainingIds: ['m1'],
+      resolvedIds: [],
+    });
     expect(close).not.toHaveBeenCalled();
     expect(toast.error).toHaveBeenCalledWith(TRY_AGAIN_NEEDS_SESSION_MESSAGE, {
       id: 'sync-failed:m1:why',
     });
+  });
+
+  it('Try again offline with a still-valid sign-in requeues locally', async () => {
+    vi.stubGlobal('navigator', { onLine: false });
+    sessionExpiredMock.mockReturnValue(false);
+    const queue = makeQueue();
+
+    const outcome = await tryAgainFailedWrites(queue, ['m1']);
+
+    expect(queue.retryFailedMutation).toHaveBeenCalledWith('m1');
+    expect(outcome).toEqual({ ok: true });
   });
 
   it('a Discard that fails keeps the notice open', async () => {
@@ -71,5 +103,48 @@ describe('failed write notice offline past expiry', () => {
 
     expect(queue.retryFailedMutation).toHaveBeenCalledWith('m1');
     expect(close).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('failed write notice that groups several writes', () => {
+  it('a partial Try again narrows the notice to the writes still failed', async () => {
+    const queue = makeQueue();
+    queue.retryFailedMutation = refusing(async () => undefined, ['m2', 'm3']);
+    const close = vi.fn();
+    const narrow = vi.fn();
+
+    const outcome = await tryAgainFailedWrites(queue, ['m1', 'm2', 'm3']);
+    settleFailedWriteNotice(outcome, close, 'sync-failed:m1', narrow);
+
+    expect(narrow).toHaveBeenCalledWith(['m2', 'm3']);
+    expect(close).not.toHaveBeenCalled();
+  });
+
+  it('a partial Discard narrows the notice to the writes still failed', async () => {
+    const queue = makeQueue();
+    queue.discardFailedMutation = refusing(async () => undefined, ['m3']);
+    const close = vi.fn();
+    const narrow = vi.fn();
+
+    const outcome = await discardFailedWrites(queue, ['m1', 'm2', 'm3']);
+    settleFailedWriteNotice(outcome, close, 'sync-failed:m1', narrow);
+
+    expect(narrow).toHaveBeenCalledWith(['m3']);
+    expect(close).not.toHaveBeenCalled();
+  });
+
+  it('when nothing worked the notice is left as it is', async () => {
+    const queue = makeQueue();
+    queue.discardFailedMutation = refusing(async () => undefined, ['m1', 'm2']);
+    const narrow = vi.fn();
+
+    settleFailedWriteNotice(
+      await discardFailedWrites(queue, ['m1', 'm2']),
+      vi.fn(),
+      'sync-failed:m1',
+      narrow
+    );
+
+    expect(narrow).not.toHaveBeenCalled();
   });
 });

@@ -331,6 +331,84 @@ describe('ReplicationSyncProvider — replication:sync-failed listener', () => {
     await vi.waitFor(() => expect(toast.dismiss).toHaveBeenCalledWith('sync-failed:mut-1'));
   });
 
+  describe('a notice that groups three writes (MYK9-2359)', () => {
+    function dispatchThreeFailed() {
+      window.dispatchEvent(
+        new CustomEvent('replication:sync-failed', {
+          detail: {
+            count: 3,
+            mutations: ['mut-1', 'mut-2', 'mut-3'].map(id => ({
+              id,
+              tableName: 'shows',
+              operation: 'INSERT',
+              error: 'network timeout',
+            })),
+            message: '',
+          },
+        })
+      );
+    }
+
+    /** The notice as last shown under the group's toast id. */
+    function lastNotice() {
+      const call = vi
+        .mocked(toast.error)
+        .mock.calls.filter(([, options]) => (options as ToastOptions)?.id === 'sync-failed:mut-1')
+        .at(-1);
+      return { title: call?.[0], options: call?.[1] as ToastOptions };
+    }
+
+    it('after one Try again works, the notice counts and discards only the other two', async () => {
+      retryFailedMutationMock
+        .mockResolvedValueOnce(undefined)
+        .mockRejectedValueOnce(new Error('offline'))
+        .mockRejectedValueOnce(new Error('offline'));
+      renderProvider();
+      act(() => {
+        dispatchThreeFailed();
+      });
+      expect(lastNotice().title).toMatch(/3 changes/);
+
+      await act(async () => {
+        lastNotice().options.action!.props.onClick();
+      });
+      await vi.waitFor(() => expect(lastNotice().title).toMatch(/2 changes/));
+      expect(toast.dismiss).not.toHaveBeenCalledWith('sync-failed:mut-1');
+
+      await act(async () => {
+        lastNotice().options.cancel!.props.onClick();
+      });
+      await vi.waitFor(() => expect(discardFailedMutationMock).toHaveBeenCalledTimes(2));
+      expect(discardFailedMutationMock).toHaveBeenCalledWith('mut-2');
+      expect(discardFailedMutationMock).toHaveBeenCalledWith('mut-3');
+      expect(discardFailedMutationMock).not.toHaveBeenCalledWith('mut-1');
+    });
+
+    it('after one Discard works, a later Try again acts on only the other two', async () => {
+      discardFailedMutationMock
+        .mockRejectedValueOnce(new Error('db'))
+        .mockResolvedValueOnce(undefined)
+        .mockRejectedValueOnce(new Error('db'));
+      renderProvider();
+      act(() => {
+        dispatchThreeFailed();
+      });
+
+      await act(async () => {
+        lastNotice().options.cancel!.props.onClick();
+      });
+      await vi.waitFor(() => expect(lastNotice().title).toMatch(/2 changes/));
+
+      await act(async () => {
+        lastNotice().options.action!.props.onClick();
+      });
+      await vi.waitFor(() => expect(retryFailedMutationMock).toHaveBeenCalledTimes(2));
+      expect(retryFailedMutationMock).toHaveBeenCalledWith('mut-1');
+      expect(retryFailedMutationMock).toHaveBeenCalledWith('mut-3');
+      expect(retryFailedMutationMock).not.toHaveBeenCalledWith('mut-2');
+    });
+  });
+
   it('Try again and Discard are both off while either runs, and back on if it fails (MYK9-2359)', async () => {
     let failRetry: (err: Error) => void = () => {};
     retryFailedMutationMock.mockImplementationOnce(

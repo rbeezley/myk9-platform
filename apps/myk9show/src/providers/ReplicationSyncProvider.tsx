@@ -35,16 +35,8 @@ import {
   type UploadCompleteEventDetail,
 } from '@myk9/replication';
 import { toast } from 'sonner';
-import { SyncFailureReason } from './SyncFailureReason';
 import { keepMyChange, keepOtherChange } from './conflictChoices';
-import { runNoticeAction } from './noticeBusy';
-import { ToastButton } from './ToastButton';
-import {
-  discardFailedWrites,
-  settleFailedWriteNotice,
-  tryAgainFailedWrites,
-} from './failedWriteActions';
-import { announceUnsentChanged } from '@/hooks/useUnsentWork';
+import { showFailedWriteNotice } from './failedWriteNotice';
 import { CONFLICT_SETTLED_EVENT } from '@/features/replication-conflicts/conflictEvents';
 import { showConflictSurfacingEnabled } from '@/features/show-presence/conflictSurfacingFlag';
 import { features } from '@/config/features';
@@ -74,8 +66,6 @@ import {
   revokeRingsidePasscodeAccess,
 } from '@/features/at-show/ringsidePasscodeRevocation';
 import {
-  formatSyncFailureReason,
-  formatSyncFailureToast,
   formatDownloadFailureToast,
   hasPermanentScoreAuthorizationFailure,
   splitPermanentScoreAuthorizationFailures,
@@ -807,49 +797,11 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
           );
           toast.dismiss(toastId);
         };
-        const reason = formatSyncFailureReason(failureDetail);
-        toast.error(formatSyncFailureToast(failureDetail), {
-          id: toastId,
-          ...(reason && { description: <SyncFailureReason reason={reason} /> }),
-          // INTENT: Failure toasts persist until the user makes an explicit
-          // choice. The underlying mutations survive in IDB either way, so a
-          // dismissed-by-reload toast re-surfaces on the next sign-in.
-          duration: Infinity,
-          // MYK9-2359: the notice closes only after the action worked; a failure keeps it open,
-          // which sonner's own `cancel` button cannot do, so both buttons are ours.
-          action: (
-            <ToastButton
-              kind="action"
-              noticeId={toastId}
-              onClick={() =>
-                void runNoticeAction(toastId, () =>
-                  tryAgainFailedWrites(mutationManager, ids).then(outcome =>
-                    settleFailedWriteNotice(outcome, clearToastId, toastId)
-                  )
-                )
-              }
-            >
-              {isPermanentScoreAuthorizationFailure
-                ? 'Try again after access is fixed'
-                : 'Try again'}
-            </ToastButton>
-          ),
-          cancel: (
-            <ToastButton
-              kind="cancel"
-              noticeId={toastId}
-              onClick={() =>
-                void runNoticeAction(toastId, () =>
-                  discardFailedWrites(mutationManager, ids).then(outcome => {
-                    announceUnsentChanged();
-                    settleFailedWriteNotice(outcome, clearToastId, toastId);
-                  })
-                )
-              }
-            >
-              Discard
-            </ToastButton>
-          ),
+        showFailedWriteNotice({
+          detail: failureDetail,
+          toastId,
+          queue: mutationManager,
+          clearToastId,
         });
       }
     };

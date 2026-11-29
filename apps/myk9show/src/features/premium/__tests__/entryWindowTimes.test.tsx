@@ -35,7 +35,7 @@ function makePremium(org: Org, style: PremiumStyle, open: string, close: string)
     },
     club: { name: 'Test Club', logoUrl: null },
     secretary: { name: 'Jane Smith', email: null, phone: null, mailingAddress: null },
-    officials: {},
+    officials: { chairman: null },
     trials: [
       {
         name: 'Saturday Trial 1',
@@ -56,7 +56,7 @@ function makePremium(org: Org, style: PremiumStyle, open: string, close: string)
       additionalNotes: null,
     },
     narratives: {},
-  } as GeneratedPremium;
+  };
 }
 
 const cases = ALL_STYLES.flatMap(style =>

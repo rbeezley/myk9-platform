@@ -120,6 +120,30 @@ describe('send-results address derivation', () => {
 });
 
 describe('assertSendResultsAuthorization', () => {
+  it('reads and returns the show club is_demo flag for the test-club refusal', async () => {
+    const showQuery = chain({
+      id: 'show-1',
+      club_id: 'club-1',
+      secretary_email: null,
+      clubs: { is_demo: true },
+    });
+    const from = vi.fn((table: string) => {
+      if (table === 'shows') return showQuery;
+      if (table === 'user_roles')
+        return chain([{ club_id: 'club-1', roles: { name: 'secretary' } }]);
+      return chain({ email: null });
+    });
+
+    const result = await assertSendResultsAuthorization({
+      supabase: { from } as unknown as SendResultsSupabaseClient,
+      user: { id: 'sec-user' },
+      showId: 'show-1',
+    });
+
+    expect(showQuery.select).toHaveBeenCalledWith(expect.stringContaining('clubs(is_demo)'));
+    expect(result.show.clubs).toEqual({ is_demo: true });
+  });
+
   it('denies a non-official caller before Resend can be invoked', async () => {
     const from = makeFrom({
       show: { id: 'show-1', club_id: 'club-1', secretary_email: 'sec@club.org' },

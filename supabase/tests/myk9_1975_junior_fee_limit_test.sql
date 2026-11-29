@@ -356,9 +356,13 @@ select pg_temp.expect('checkout still prices the legacy show at its regular fee'
      from private.price_entry_fee('00000000-0000-0000-0000-000001975104',
                                   '00000000-0000-0000-0000-000001975341', false, false)),
   '10.00');
+-- MYK9-2571 moved the body into private.price_entry_fee_core; price_entry_fee
+-- keeps its guard and prices through the core.
 select pg_temp.expect('price_entry_fee still caps the junior fee with LEAST',
-  (select (pg_get_functiondef('private.price_entry_fee(uuid, uuid, boolean, boolean)'::regprocedure)
-           like '%LEAST(v_junior_fee, v_normal)%')::text),
+  (select (pg_get_functiondef('private.price_entry_fee_core(uuid, uuid, boolean, boolean)'::regprocedure)
+           like '%LEAST(v_junior_fee, v_normal)%'
+           and pg_get_functiondef('private.price_entry_fee(uuid, uuid, boolean, boolean)'::regprocedure)
+           like '%private.price_entry_fee_core(%')::text),
   'true');
 
 rollback;

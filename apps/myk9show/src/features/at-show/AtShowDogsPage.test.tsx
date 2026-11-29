@@ -377,6 +377,28 @@ describe('AtShowDogPage', () => {
     expect(screen.getByText(/some dogs or classes may be missing/)).toBeInTheDocument();
   });
 
+  it('offers one Try again on a partial replica, and it retries (MYK9-2507)', () => {
+    mocks.isComplete = false;
+    mocks.dogs = [dog({ key: 'd1', dogName: 'Zip', entries: [classEntry('e1', 'checked-in')] })];
+    renderRoutes('/at-show/s1/dogs');
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(mocks.retry).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows one Try again, not two, when the partial and the stale-read notices both render', () => {
+    mocks.isComplete = false;
+    mocks.loadFailed = true;
+    mocks.dogs = [dog({ key: 'd1', dogName: 'Zip', entries: [classEntry('e1', 'checked-in')] })];
+    const { unmount } = renderRoutes('/at-show/s1/dogs');
+    expect(screen.getByText(/some dogs or classes may be missing/)).toBeInTheDocument();
+    expect(screen.getByText(/may be out of date/)).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Try again' })).toHaveLength(1);
+    unmount();
+    renderRoutes('/at-show/s1/dogs/d1');
+    expect(screen.getByText(/some dogs or classes may be missing/)).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Try again' })).toHaveLength(1);
+  });
+
   it('shows a moved entry as Moved with no status badge', () => {
     mocks.dogs = [
       dog({

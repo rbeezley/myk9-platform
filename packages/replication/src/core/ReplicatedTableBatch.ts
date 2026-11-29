@@ -18,7 +18,8 @@ import type { IDBPDatabase } from 'idb';
 import type { ReplicatedRow } from '../types';
 import type { Logger } from '../dependencies';
 import { REPLICATION_STORES } from './DatabaseManager';
-import { downloadLeavesRowAsIs, shouldKeepNewerRow } from './downloadRowGuards';
+import { downloadLeavesRowAsIs } from './downloadRowGuards';
+import { BATCH_WRITE_STORES, shouldKeepNewerRowInTx } from './foreignRowQueue';
 import { MAX_CHUNK_SIZE } from '../constants';
 import { withQuotaEviction } from '../quota-eviction';
 import { deleteRowsIfClean, type DeleteRowsIfCleanResult } from './deleteRowsIfClean';
@@ -80,15 +81,16 @@ export class ReplicatedTableBatchManager<T extends { id: string }> {
     versionsAtFetch?: ReadonlyMap<string, number>
   ): Promise<void> {
     const db = await this.getDb();
-    const tx = db.transaction(REPLICATION_STORES.REPLICATED_TABLES, 'readwrite');
+    const tx = db.transaction(BATCH_WRITE_STORES, 'readwrite');
     let changedRows = 0;
 
     for (const item of items) {
       const normalizedId = String(item.id);
 
       // Guard: skip if existing row is locally-dirty (pending local mutation).
-      const existingRow = (await tx.store.get([this.tableName, normalizedId])) as
-        ReplicatedRow<T> | undefined;
+      const existingRow = (await tx
+        .objectStore(REPLICATION_STORES.REPLICATED_TABLES)
+        .get([this.tableName, normalizedId])) as ReplicatedRow<T> | undefined;
       if (existingRow?.isDirty) {
         this.logger.log(
           `[${this.tableName}] Skipped server push for row ${normalizedId} — local mutation pending`
@@ -111,7 +113,9 @@ export class ReplicatedTableBatchManager<T extends { id: string }> {
       // applying it would roll the acknowledged write back. Same transaction
       // as the put, so it is atomic against the ack.
       if (
-        shouldKeepNewerRow(
+        await shouldKeepNewerRowInTx(
+          tx,
+          this.tableName,
           existingRow,
           serverVersions?.get(normalizedId),
           ownerAuthUserId,
@@ -144,7 +148,7 @@ export class ReplicatedTableBatchManager<T extends { id: string }> {
         ...(owner !== undefined && { ownerAuthUserId: owner }),
       };
 
-      await tx.store.put(row);
+      await tx.objectStore(REPLICATION_STORES.REPLICATED_TABLES).put(row);
     }
 
     await tx.done;
@@ -260,14 +264,15 @@ export class ReplicatedTableBatchManager<T extends { id: string }> {
       for (let i = 0; i < totalRows; i += chunkSize) {
         const chunk = items.slice(i, i + chunkSize);
         const db = await this.getDb();
-        const tx = db.transaction(REPLICATION_STORES.REPLICATED_TABLES, 'readwrite');
+        const tx = db.transaction(BATCH_WRITE_STORES, 'readwrite');
 
         for (const item of chunk) {
           const normalizedId = String(item.id);
 
           // Guard: skip if existing row is locally-dirty (pending local mutation).
-          const existingRow = (await tx.store.get([this.tableName, normalizedId])) as
-            ReplicatedRow<T> | undefined;
+          const existingRow = (await tx
+            .objectStore(REPLICATION_STORES.REPLICATED_TABLES)
+            .get([this.tableName, normalizedId])) as ReplicatedRow<T> | undefined;
           if (existingRow?.isDirty) {
             this.logger.log(
               `[${this.tableName}] Skipped server push for row ${normalizedId} — local mutation pending`
@@ -277,7 +282,15 @@ export class ReplicatedTableBatchManager<T extends { id: string }> {
 
           if (!this.acceptsRemoteRow(normalizedId)) continue;
 
-          if (shouldKeepNewerRow(existingRow, serverVersions?.get(normalizedId), ownerAuthUserId)) {
+          if (
+            await shouldKeepNewerRowInTx(
+              tx,
+              this.tableName,
+              existingRow,
+              serverVersions?.get(normalizedId),
+              ownerAuthUserId
+            )
+          ) {
             continue;
           }
 
@@ -305,7 +318,7 @@ export class ReplicatedTableBatchManager<T extends { id: string }> {
             ...(owner !== undefined && { ownerAuthUserId: owner }),
           };
 
-          await tx.store.put(row);
+          await tx.objectStore(REPLICATION_STORES.REPLICATED_TABLES).put(row);
         }
 
         await tx.done;

@@ -241,6 +241,10 @@ export interface MyEntry {
   refundedAt?: Date | undefined;
   confirmationNumber?: string | undefined;
   entryCloseDate?: Date | undefined;
+  /** shows.allow_class_changes_after_close; absent reads as allowed (the server still decides). */
+  allowClassChangesAfterClose?: boolean | undefined;
+  /** shows.allow_same_day_move_ups; absent reads as allowed (the server still decides). */
+  allowSameDayMoveUps?: boolean | undefined;
   submittedAt: Date;
   lastUpdated: Date;
 }

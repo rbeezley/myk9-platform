@@ -486,7 +486,7 @@ export const checkClubNameExists = async (name: string, excludeId?: string) => {
 /**
  * How many shows this club has that have not finished yet.
  *
- * Used by the Show Access tab to warn before a club revokes its last appointed
+ * Used by the Members list to warn about a club's last appointed
  * secretary. The number only has to be good enough to justify a warning, so it counts
  * anything ending today or later.
  *

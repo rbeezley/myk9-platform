@@ -73,6 +73,22 @@ describe('scope stamp races (MYK9-1148)', () => {
   const signInAs = (id: string | null) => {
     who.current = id;
   };
+  // Unsent work on r1: a clean foreign row would yield to the server (MYK9-2507).
+  const queueUnsentForR1 = async (authUserId: string) => {
+    const { databaseManager, REPLICATION_STORES } = await import('./core/DatabaseManager');
+    const db = await databaseManager.getDatabase(table.getTableName());
+    await db.put(REPLICATION_STORES.PENDING_MUTATIONS, {
+      id: `m-${authUserId}`,
+      tableName: table.getTableName(),
+      rowId: 'r1',
+      authUserId,
+      operation: 'UPDATE',
+      data: {},
+      timestamp: 1,
+      retries: 0,
+      status: 'pending',
+    });
+  };
 
   beforeEach(async () => {
     // These tests sync one table repeatedly and rely on each pass counting (MYK9-1301).
@@ -244,6 +260,7 @@ describe('scope stamp races (MYK9-1148)', () => {
     it('positive control: a sync that wrote nothing leaves a newer stamp alone', async () => {
       signInAs('user-b');
       await sync(adapter(() => [row('r1', 1)]));
+      await queueUnsentForR1('user-b');
       signInAs('user-a');
       await settle();
       // A downloads r1 at an older version: the write is skipped, nothing is A's.
@@ -338,6 +355,7 @@ describe('scope stamp races (MYK9-1148)', () => {
         });
       await sync(serverAdapter());
       expect(await stampOf()).toBe('user-a');
+      await queueUnsentForR1('user-a');
 
       // B's download carries an older version of r1 (A holds version 10): refused,
       // so A's stamp stands, but B's later cursor must not become A's.
@@ -369,6 +387,7 @@ describe('scope stamp races (MYK9-1148)', () => {
       };
       await syncReplicatedTable(table, serverAdapter(), {});
       expect((await table.getSyncMetadata())?.syncedByAuthUserId).toBe('user-a');
+      await queueUnsentForR1('user-a');
 
       // B's download carries an older version of r1 (A holds version 10): refused,
       // so A's stamp stands, but B's later cursor must not become A's.
@@ -416,9 +435,10 @@ describe('scope stamp races (MYK9-1148)', () => {
 
   describe('a downloaded row another account still owns', () => {
     it('is not a whole download: the account that could not take the row is not stamped', async () => {
-      // A holds r1 at server version 10 (clean). B's download carries version 9,
-      // so the write is skipped as older and A still owns the row B cannot read.
+      // A holds r1 at server version 10 with unsent work. B's download carries
+      // version 9, so the write is skipped as older and A still owns the row B cannot read.
       await sync(adapter(() => [row('r1', 10)]));
+      await queueUnsentForR1('user-a');
       expect((await table.getReplicatedRowIncludingOtherAccounts('r1'))?.ownerAuthUserId).toBe(
         'user-a'
       );

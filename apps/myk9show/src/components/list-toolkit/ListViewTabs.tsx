@@ -28,6 +28,8 @@ interface ListViewTabsProps {
   activeId: string | null;
   onSelect: (id: string) => void;
   label: string;
+  /** The select is shown but cannot be changed. */
+  disabled?: boolean;
   /** Narrow-pane layout: the select shrinks so it can share a row with the search. */
   compact?: boolean;
   className?: string;
@@ -57,6 +59,7 @@ export function ListViewTabs({
   activeId,
   onSelect,
   label,
+  disabled = false,
   compact = false,
   className,
 }: ListViewTabsProps) {
@@ -77,7 +80,7 @@ export function ListViewTabs({
       >
         View:
       </span>
-      <Select value={activeId ?? CUSTOM_ID} onValueChange={handleChange}>
+      <Select value={activeId ?? CUSTOM_ID} onValueChange={handleChange} disabled={disabled}>
         <SelectTrigger
           aria-label={`View: ${label}`}
           className={cn(

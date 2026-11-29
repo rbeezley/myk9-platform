@@ -9208,6 +9208,7 @@ export type Database = {
           address: string | null
           allow_class_changes_after_close: boolean
           allow_non_owner_handlers: boolean | null
+          allow_same_day_move_ups: boolean
           allow_waitlist: boolean
           asca_sanction_status: string | null
           brand_color: string
@@ -9292,6 +9293,7 @@ export type Database = {
           address?: string | null
           allow_class_changes_after_close?: boolean
           allow_non_owner_handlers?: boolean | null
+          allow_same_day_move_ups?: boolean
           allow_waitlist?: boolean
           asca_sanction_status?: string | null
           brand_color?: string
@@ -9376,6 +9378,7 @@ export type Database = {
           address?: string | null
           allow_class_changes_after_close?: boolean
           allow_non_owner_handlers?: boolean | null
+          allow_same_day_move_ups?: boolean
           allow_waitlist?: boolean
           asca_sanction_status?: string | null
           brand_color?: string
@@ -14731,6 +14734,7 @@ export type Database = {
           address: string | null
           allow_class_changes_after_close: boolean
           allow_non_owner_handlers: boolean | null
+          allow_same_day_move_ups: boolean
           allow_waitlist: boolean
           asca_sanction_status: string | null
           brand_color: string
@@ -15245,6 +15249,19 @@ export type Database = {
         Args: { role_name: string; scope_club_id?: string }
         Returns: boolean
       }
+      heal_cart_fees: {
+        Args: {
+          p_cart_id: string
+          p_expected_updated_at: string
+          p_lease_id: string
+          p_lines: Json
+          p_observed_session_id: string
+          p_platform_fee_cents: number
+          p_subtotal_cents: number
+          p_total_cents: number
+        }
+        Returns: string
+      }
       held_spot_count: {
         Args: { p_class_ids: string[]; p_exclude_auth_user_id?: string }
         Returns: number
@@ -15269,10 +15286,6 @@ export type Database = {
       hold_show_payout: {
         Args: { p_payout_id: string; p_reason: string }
         Returns: string
-      }
-      insert_club_access_request_from_signup: {
-        Args: { p_auth_user_id: string; p_metadata: Json; p_person_id: string }
-        Returns: undefined
       }
       insert_show_passcodes: {
         Args: { p_show_id: string }
@@ -15595,6 +15608,23 @@ export type Database = {
           stripe_payment_intent_id: string
         }[]
       }
+      quote_class_change_fees: {
+        Args: { p_entry_id: string; p_to_class_ids: string[] }
+        Returns: {
+          from_fee: number
+          to_class_id: string
+          to_fee: number
+        }[]
+      }
+      quote_class_change_fees_batch: {
+        Args: { p_entry_ids: string[]; p_to_class_ids: string[] }
+        Returns: {
+          entry_id: string
+          from_fee: number
+          to_class_id: string
+          to_fee: number
+        }[]
+      }
       recalculate_class_placements: {
         Args: { p_class_ids: string[]; p_is_nationals?: boolean }
         Returns: undefined
@@ -15663,6 +15693,13 @@ export type Database = {
           p_user_agent?: string
         }
         Returns: undefined
+      }
+      record_order_processing_fee: {
+        Args: { p_fee_cents: number; p_note: string; p_order_id: string }
+        Returns: {
+          alerts_resolved: number
+          fee_written: boolean
+        }[]
       }
       record_order_refund_cents: {
         Args: {
@@ -15873,6 +15910,10 @@ export type Database = {
           request_status: string
         }[]
       }
+      resolve_settled_processing_fee_alerts: {
+        Args: { p_note: string }
+        Returns: number
+      }
       restore_class: {
         Args: { p_class_id: string }
         Returns: {
@@ -16001,6 +16042,7 @@ export type Database = {
           address: string | null
           allow_class_changes_after_close: boolean
           allow_non_owner_handlers: boolean | null
+          allow_same_day_move_ups: boolean
           allow_waitlist: boolean
           asca_sanction_status: string | null
           brand_color: string
@@ -16117,6 +16159,7 @@ export type Database = {
         Args: {
           p_club_name?: string
           p_decision: string
+          p_delete_club?: boolean
           p_existing_club_id?: string
           p_request_id: string
           p_review_note?: string
@@ -16368,24 +16411,15 @@ export type Database = {
         Args: { p_entry_ids: string[]; p_notes: string }
         Returns: number
       }
-      submit_club_access_request:
-        | {
-            Args: {
-              p_request_note?: string
-              p_requested_club_name: string
-              p_requested_club_website?: string
-            }
-            Returns: string
-          }
-        | {
-            Args: {
-              p_club_numbers: Json
-              p_request_note: string
-              p_requested_club_name: string
-              p_requested_club_website: string
-            }
-            Returns: string
-          }
+      stripe_fee_backfill_candidates: {
+        Args: { p_limit: number; p_since: string }
+        Returns: {
+          created_at: string
+          order_id: string
+          stripe_checkout_session_id: string
+          stripe_payment_intent_id: string
+        }[]
+      }
       submit_club_membership_request: {
         Args: { p_club_id: string; p_requester_note?: string }
         Returns: string

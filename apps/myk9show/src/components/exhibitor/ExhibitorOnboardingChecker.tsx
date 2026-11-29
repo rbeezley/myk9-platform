@@ -15,7 +15,7 @@
  *   - the current route is not exempt (auth, legal, and the show-day/payment
  *     routes in `@/utils/sensitiveRoutes`), and
  *   - there is no profile row, or it has no onboarding_completed_at, and
- *   - she has no saved home page club-form draft waiting for her return (MYK9-2046).
+ *   - she is not on the Add your club address (`/?onboarding=true`).
  */
 
 import React, { useEffect } from 'react';

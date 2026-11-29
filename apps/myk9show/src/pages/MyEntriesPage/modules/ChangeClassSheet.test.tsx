@@ -6,11 +6,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { render } from '@/test/utils/testUtils';
+import { createTestQueryClient, render } from '@/test/utils/testUtils';
 import { ChangeClassSheet } from './ChangeClassSheet';
 
 const mocks = vi.hoisted(() => ({
   requestClassChange: vi.fn(),
+  quote: vi.fn(),
   isOnline: vi.fn(),
   classes: [] as unknown[],
 }));
@@ -18,6 +19,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/services/database/entries/classChangeRequests', async importActual => ({
   ...(await importActual<typeof import('@/services/database/entries/classChangeRequests')>()),
   requestClassChange: mocks.requestClassChange,
+  quoteClassChangeFees: mocks.quote,
 }));
 vi.mock('@/hooks/guestServerRead', () => ({ useQueryOnlineStatus: () => mocks.isOnline() }));
 vi.mock('@/hooks/useClassAvailability', () => ({
@@ -43,10 +45,10 @@ function availability(overrides: Record<string, unknown>) {
 const onSent = vi.fn();
 const onOpenChange = vi.fn();
 
-function renderSheet() {
-  render(
+function sheet(open: boolean, allowSameDayMoveUps?: boolean) {
+  return (
     <ChangeClassSheet
-      open
+      open={open}
       onOpenChange={onOpenChange}
       entryId="entry-scout-novice"
       showId="show-1"
@@ -54,15 +56,21 @@ function renderSheet() {
       className="Container Novice A"
       currentClassId="class-novice-a"
       dogClassIds={new Set(['class-novice-a', 'class-interior'])}
+      allowSameDayMoveUps={allowSameDayMoveUps}
       onSent={onSent}
     />
   );
+}
+
+function renderSheet(allowSameDayMoveUps?: boolean) {
+  return render(sheet(true, allowSameDayMoveUps));
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.isOnline.mockReturnValue(true);
   mocks.requestClassChange.mockResolvedValue({ error: null });
+  mocks.quote.mockResolvedValue({});
   mocks.classes = [
     availability({ classId: 'class-novice-a', className: 'Container Novice A' }),
     availability({ classId: 'class-interior', className: 'Interior Novice A' }),
@@ -89,6 +97,54 @@ describe('ChangeClassSheet', () => {
       'aria-disabled',
       'true'
     );
+  });
+
+  describe('same-day move-ups switch (shows.allow_same_day_move_ups)', () => {
+    beforeEach(() => {
+      mocks.classes = [
+        availability({
+          classId: 'class-novice-a',
+          className: 'Container Novice A',
+          trialId: 't1',
+          trialDate: '2026-03-07',
+        }),
+        availability({
+          classId: 'class-same-trial',
+          className: 'Container Advanced',
+          trialId: 't1',
+          trialDate: '2026-03-07',
+        }),
+        availability({
+          classId: 'class-other-trial-same-day',
+          className: 'Container Excellent',
+          trialId: 't2',
+          trialName: 'Trial 3',
+          trialDate: '2026-03-07',
+        }),
+        availability({
+          classId: 'class-other-day',
+          className: 'Container Master',
+          trialId: 't3',
+          trialName: 'Trial 4',
+          trialDate: '2026-03-08',
+        }),
+      ];
+    });
+
+    it('omits classes in another trial on the same day when the switch is off', () => {
+      renderSheet(false);
+      expect(screen.queryByText(/Container Excellent/)).not.toBeInTheDocument();
+      expect(screen.getByText(/Container Advanced/)).toBeInTheDocument();
+      expect(screen.getByText(/Container Master/)).toBeInTheDocument();
+    });
+
+    it.each([
+      ['on', true],
+      ['unknown', undefined],
+    ])('lists them when the switch is %s', (_label, value) => {
+      renderSheet(value);
+      expect(screen.getByText(/Container Excellent/)).toBeInTheDocument();
+    });
   });
 
   it('offers the three reasons in plain words', () => {
@@ -124,6 +180,10 @@ describe('ChangeClassSheet', () => {
     [
       'class_changes_not_allowed',
       'This show does not take class change requests after entries close. Ask the secretary.',
+    ],
+    [
+      'same_day_move_ups_not_allowed',
+      'This show does not take requests to move to another trial on the same day. Ask the secretary.',
     ],
     [
       'request_already_open',
@@ -172,6 +232,108 @@ describe('ChangeClassSheet', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Send request' })).toBeDisabled();
     expect(mocks.requestClassChange).not.toHaveBeenCalled();
+  });
+
+  describe('the fee difference (MYK9-2571)', () => {
+    // What the server quotes for this entry, day-of and junior already applied.
+    beforeEach(() => {
+      mocks.quote.mockResolvedValue({
+        'class-adv': { fromFee: 30, toFee: 45 },
+        'class-full': { fromFee: 30, toFee: 25 },
+        'class-same': { fromFee: 30, toFee: 30 },
+        'class-unpriced': { fromFee: 30, toFee: null },
+      });
+      mocks.classes = [
+        availability({ classId: 'class-novice-a', className: 'Container Novice A' }),
+        availability({ classId: 'class-adv', className: 'Container Advanced' }),
+        availability({ classId: 'class-full', className: 'Container Excellent' }),
+        availability({ classId: 'class-same', className: 'Buried Novice A' }),
+        availability({ classId: 'class-unpriced', className: 'Exterior Novice A' }),
+        availability({ classId: 'class-unquoted', className: 'Handler Discrimination' }),
+      ];
+    });
+
+    it('asks the server once for every class the entry could move to', async () => {
+      renderSheet();
+      await waitFor(() => expect(mocks.quote).toHaveBeenCalledTimes(1));
+      const [entryId, classIds] = mocks.quote.mock.calls[0] as [string, string[]];
+      expect(entryId).toBe('entry-scout-novice');
+      expect([...classIds].sort()).toEqual([
+        'class-adv',
+        'class-full',
+        'class-same',
+        'class-unpriced',
+        'class-unquoted',
+      ]);
+    });
+
+    it.each([
+      ['a dearer class', /Container Advanced/, 'You owe the club $15.00'],
+      ['a cheaper class', /Container Excellent/, 'The club owes you $5.00'],
+    ])('names the difference for %s', async (_label, option, sentence) => {
+      const user = userEvent.setup();
+      renderSheet();
+      await user.click(screen.getByRole('radio', { name: option }));
+      expect(await screen.findByTestId('class-change-fee-difference')).toHaveTextContent(sentence);
+    });
+
+    it.each([
+      ['the same fee', /Buried Novice A/],
+      ['an unpriced class', /Exterior Novice A/],
+      ['a class the quote left out', /Handler Discrimination/],
+    ])('says nothing for %s', async (_label, option) => {
+      const user = userEvent.setup();
+      renderSheet();
+      await waitFor(() => expect(mocks.quote).toHaveBeenCalled());
+      await user.click(screen.getByRole('radio', { name: option }));
+      expect(screen.queryByTestId('class-change-fee-difference')).not.toBeInTheDocument();
+      expect(screen.queryByText(/\$0/)).not.toBeInTheDocument();
+    });
+
+    it('says nothing when the quote fails', async () => {
+      mocks.quote.mockRejectedValue(new Error('network'));
+      const user = userEvent.setup();
+      renderSheet();
+      await waitFor(() => expect(mocks.quote).toHaveBeenCalled());
+      await user.click(screen.getByRole('radio', { name: /Container Advanced/ }));
+      expect(screen.queryByTestId('class-change-fee-difference')).not.toBeInTheDocument();
+    });
+
+    it('asks again on every opening, and never shows the old amount first', async () => {
+      let resolveSecond: (value: unknown) => void = () => undefined;
+      mocks.quote
+        .mockResolvedValueOnce({ 'class-adv': { fromFee: 30, toFee: 45 } })
+        .mockReturnValueOnce(
+          new Promise(resolve => {
+            resolveSecond = resolve;
+          })
+        );
+      const user = userEvent.setup();
+      // One client across both openings, as in the app, so a cached quote could show.
+      const view = render(sheet(true), { queryClient: createTestQueryClient() });
+      await user.click(screen.getByRole('radio', { name: /Container Advanced/ }));
+      expect(await screen.findByTestId('class-change-fee-difference')).toHaveTextContent(
+        'You owe the club $15.00'
+      );
+
+      view.rerender(sheet(false));
+      view.rerender(sheet(true));
+      await waitFor(() => expect(mocks.quote).toHaveBeenCalledTimes(2));
+      expect(screen.queryByTestId('class-change-fee-difference')).not.toBeInTheDocument();
+
+      resolveSecond({ 'class-adv': { fromFee: 30, toFee: 35 } });
+      expect(await screen.findByTestId('class-change-fee-difference')).toHaveTextContent(
+        'You owe the club $5.00'
+      );
+      expect(screen.queryByText('You owe the club $15.00')).not.toBeInTheDocument();
+    });
+
+    it('does not ask offline', () => {
+      mocks.isOnline.mockReturnValue(false);
+      renderSheet();
+      expect(mocks.quote).not.toHaveBeenCalled();
+      expect(screen.queryByTestId('class-change-fee-difference')).not.toBeInTheDocument();
+    });
   });
 
   describe('the late warning (MYK9-2122)', () => {

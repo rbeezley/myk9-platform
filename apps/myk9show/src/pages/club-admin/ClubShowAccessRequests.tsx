@@ -1,17 +1,16 @@
 /**
  * Pending show-access requests — the club-admin side of MYK9-571.
  *
- * Extracted from ClubShowAccessTab.tsx to keep that file under the 500-line
- * ceiling. Lists pending club-scoped secretary requests for this club and
+ * Lists pending club-scoped secretary requests for this club and
  * lets the club admin Approve (grant_club_secretary, via
  * approve_club_role_request) or Deny (deny_club_role_request) them.
  *
- * Also renders pending MEMBERSHIP requests on the Members tab (MYK9-685),
- * with its own copy; approving one adds the person to the roster only.
+ * Also renders pending MEMBERSHIP requests (MYK9-685) with its own copy; approving one adds the
+ * person to the roster only. Both lists sit in the requests card above the Members list (MYK9-2364).
  *
  * INTENT: a request is an ask, never a grant. Approve here calls the same
  * grant_club_secretary path — and gets the same permission_audit_log row —
- * as appointing someone directly from this tab's "Appoint show secretary" button.
+ * as appointing someone directly from the Add menu's "Appoint show secretary".
  */
 import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -49,7 +48,7 @@ export interface PendingClubRequestsCopy {
 }
 
 const SHOW_ACCESS_COPY: PendingClubRequestsCopy = {
-  heading: 'Pending requests',
+  heading: 'Show secretary requests',
   unavailableMessage: "We couldn't load pending show-access requests.",
   denyDescription:
     'They will not be appointed as a secretary from this request. They can still be appointed directly at any time, and — unless you appoint them — cannot resubmit this exact request again.',

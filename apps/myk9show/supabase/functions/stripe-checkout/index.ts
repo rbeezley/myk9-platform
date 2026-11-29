@@ -37,7 +37,7 @@ import {
   type OwnerAddressGateLine,
 } from '../_shared/cartOwnerAddressGate.ts';
 import { checkoutLeasedCart } from '../_shared/leasedCheckoutCart.ts';
-import { hasBlockingSubscription } from '../_shared/existingSubscriptionGuard.ts';
+import { openSubscriptionCheckout } from './subscriptionSessionExpiry.ts';
 import { formatStatementDescriptorSuffix } from '../_shared/statementDescriptor.ts';
 import {
   cartHasBlockedClass,
@@ -60,12 +60,13 @@ import {
   describeRefusedLines,
   endCartCheckout,
   epochToIso,
+  healCartFees,
   holdCartSpots,
   linkCartCheckout,
   type CartLease,
 } from '../_shared/cartSpotHold.ts';
 import { CHECKOUT_FAILED_MESSAGE, parseCheckoutBody } from './checkoutRequest.ts';
-import { FEES_HEAL_FAILED_MESSAGE, FEES_HEALED_MESSAGE, healDriftedCart } from './cartFeeHeal.ts';
+import { feeHealResponse, healDriftedCart } from './cartFeeHeal.ts';
 import { forgetStaleStripeCustomer } from './staleStripeCustomer.ts';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
@@ -816,36 +817,22 @@ async function checkoutUnderLease(
             cart.stripe_checkout_session_id ?? null,
             stripe.checkout.sessions
           ),
-        writeLineFee: (itemId, cents) =>
-          supabase
-            .from('entry_cart_items')
-            .update({ entry_fee_cents: cents })
-            .eq('id', itemId)
-            .select('id'),
-        writeCartTotals: () =>
-          supabase
-            .from('entry_carts')
-            .update({
-              subtotal_cents: healedSubtotal,
-              platform_fee_cents: healedFeeCents,
-              total_cents: healedSubtotal + healedFeeCents,
-              // Sever any prior session — it priced the unhealed items.
-              stripe_checkout_session_id: null,
-            })
-            .eq('id', cart_id)
-            // Never heal a cart the webhook just claimed (paid mid-checkout).
-            .eq('status', 'active')
-            .select('id'),
+        // MYK9-2455: one transaction, refused unless this request still holds
+        // the lease and the cart (active, same stamp, same page) is the one read.
+        applyHeal: lines =>
+          healCartFees(supabase, lease, {
+            expectedUpdatedAt: cart.updated_at,
+            observedSessionId: cart.stripe_checkout_session_id ?? null,
+            lines,
+            subtotalCents: healedSubtotal,
+            platformFeeCents: healedFeeCents,
+            totalCents: healedSubtotal + healedFeeCents,
+          }),
         logError: console.error,
       }
     );
-    if (heal.kind === 'blocked') {
-      return corsResponse(corsHeaders, { error: heal.error }, heal.status);
-    }
-    if (heal.kind === 'heal_failed') {
-      return corsResponse(corsHeaders, { error: FEES_HEAL_FAILED_MESSAGE }, 500);
-    }
-    return corsResponse(corsHeaders, { error: FEES_HEALED_MESSAGE }, 409);
+    const healResponse = feeHealResponse(heal);
+    return corsResponse(corsHeaders, healResponse.body, healResponse.status);
   }
 
   // Build line items for Stripe. The amount is the AUTHORITATIVE price (the drift
@@ -1123,31 +1110,26 @@ async function handleSubscriptionCheckout(
     return corsResponse(corsHeaders, { error: 'Invalid price_id' }, 400);
   }
 
-  // Pre-flight: reject if the customer already has an active, trialing or
-  // past_due subscription (MYK9-2444). Without this guard, multi-tab or
-  // direct-call scenarios create duplicate Stripe subscriptions;
-  // syncSubscriptionFromStripe's limit:1 query may then sync the wrong one.
-  if (await hasBlockingSubscription(stripe, customerId)) {
-    return corsResponse(
-      corsHeaders,
-      {
-        error: 'You already have a subscription. Visit your account settings to manage it.',
-      },
-      400
-    );
+  // Refuse a customer with a blocking subscription (MYK9-2444), and expire
+  // their other open subscription sessions first so only one can be paid
+  // (MYK9-2449). A failed expire refuses; it never opens a second session.
+  const result = await openSubscriptionCheckout(stripe, customerId, () =>
+    stripe.checkout.sessions.create({
+      customer: customerId,
+      line_items: [{ price: price_id, quantity: 1 }],
+      mode: 'subscription',
+      success_url: successUrl,
+      cancel_url: cancelUrl,
+      metadata: { type: 'subscription' },
+    })
+  );
+
+  if (result.kind === 'refused') {
+    console.error(`Refused subscription checkout for ${customerId}: ${result.diagnostic}`);
+    return corsResponse(corsHeaders, { error: result.error }, result.status);
   }
 
-  const session = await stripe.checkout.sessions.create({
-    customer: customerId,
-    line_items: [{ price: price_id, quantity: 1 }],
-    mode: 'subscription',
-    success_url: successUrl,
-    cancel_url: cancelUrl,
-    metadata: {
-      type: 'subscription',
-    },
-  });
-
-  console.log(`Created subscription checkout session ${session.id}`);
+  const { session, expiredSessionIds } = result;
+  console.log(`Created subscription checkout session ${session.id}`, { expiredSessionIds });
   return corsResponse(corsHeaders, { sessionId: session.id, url: session.url });
 }

@@ -49,6 +49,8 @@ export function rowToShow(row: ShowRow): ReplicatedShow {
     acceptCashPayments: row.accept_cash_payments ?? undefined,
     onlineEntriesEnabled: row.online_entries_enabled ?? undefined,
     allowsWaitlist: row.allow_waitlist ?? undefined,
+    allowsClassChangesAfterClose: row.allow_class_changes_after_close ?? undefined,
+    allowsSameDayMoveUps: row.allow_same_day_move_ups ?? undefined,
     ...showUsesFromRow(row),
     ...showCloseRecordFromRow(row),
     ...showAscaFactsFromRow(row),

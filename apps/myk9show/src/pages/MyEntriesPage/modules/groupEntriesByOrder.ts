@@ -95,6 +95,8 @@ interface OrderAccum {
   paymentStatus: MyEntry['paymentStatus'];
   paymentMethod: string | null;
   entryCloseDate?: Date | undefined;
+  allowClassChangesAfterClose?: boolean | undefined;
+  allowSameDayMoveUps?: boolean | undefined;
   submittedAt: Date;
   lastUpdated: Date;
   /** Sum of the rows' refunds, or null while no row carries one. */
@@ -169,6 +171,8 @@ export function groupEntriesByOrder(rawEntries: MyEntry[], now: Date = new Date(
         paymentStatus: row.paymentStatus,
         paymentMethod: row.paymentMethod ?? null,
         entryCloseDate: row.entryCloseDate,
+        allowClassChangesAfterClose: row.allowClassChangesAfterClose,
+        allowSameDayMoveUps: row.allowSameDayMoveUps,
         submittedAt: row.submittedAt,
         lastUpdated: row.lastUpdated,
         refundAmount: null,
@@ -277,6 +281,8 @@ export function groupEntriesByOrder(rawEntries: MyEntry[], now: Date = new Date(
       ...(order.refundedAt ? { refundedAt: order.refundedAt } : {}),
       confirmationNumber: order.confirmationNumber,
       entryCloseDate: order.entryCloseDate,
+      allowClassChangesAfterClose: order.allowClassChangesAfterClose,
+      allowSameDayMoveUps: order.allowSameDayMoveUps,
       submittedAt: order.submittedAt,
       lastUpdated: order.lastUpdated,
     };

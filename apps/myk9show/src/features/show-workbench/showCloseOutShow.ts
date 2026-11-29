@@ -37,6 +37,8 @@ export interface ResultSubmissionSummary {
   trial_id?: string | null | undefined;
   organization?: string | null | undefined;
   submitted_at?: string | null | undefined;
+  /** Set = the record was undone (MYK9-2432): the results are not in. */
+  withdrawn_at?: string | null | undefined;
 }
 
 export interface CloseoutReadinessInput {

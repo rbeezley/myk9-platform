@@ -4,6 +4,7 @@
 // sibling module to keep index.tsx under the 500-line ceiling.
 
 import type { ResultSubmissionRow } from '@/hooks/mutations/useResultSubmission';
+import { isWithdrawnSubmission } from '@/features/show-closeout/submissionTimes';
 import type { UnmappableAKCClass } from '@myk9/secretary';
 
 export function buildFilename(showName: string): string {
@@ -23,6 +24,17 @@ export function downloadXml(xml: string, filename: string): void {
   a.download = filename;
   a.click();
   URL.revokeObjectURL(url);
+}
+
+/**
+ * The newest record still standing for one organisation (the history is newest first). An undone
+ * "Mark as submitted" record (MYK9-2432) is not a prior submission, so it warns of no duplicate.
+ */
+export function priorRecord(
+  history: readonly ResultSubmissionRow[],
+  organization: string
+): ResultSubmissionRow | undefined {
+  return history.find(row => row.organization === organization && !isWithdrawnSubmission(row));
 }
 
 export function statusVariant(

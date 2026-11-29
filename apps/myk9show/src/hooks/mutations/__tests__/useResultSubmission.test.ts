@@ -2,7 +2,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useResultSubmission, useResultSubmissions } from '../useResultSubmission';
+import {
+  useResultSubmission,
+  useResultSubmissions,
+  useWithdrawResultSubmission,
+} from '../useResultSubmission';
 
 // ---------------------------------------------------------------------------
 // Supabase mock
@@ -14,9 +18,10 @@ const mockInsert = vi.hoisted(() => vi.fn());
 const mockEq = vi.hoisted(() => vi.fn());
 const mockOrder = vi.hoisted(() => vi.fn());
 const mockFrom = vi.hoisted(() => vi.fn());
+const mockRpc = vi.hoisted(() => vi.fn());
 
 vi.mock('@/services/database/supabaseClient', () => ({
-  supabase: { from: mockFrom },
+  supabase: { from: mockFrom, rpc: mockRpc },
 }));
 
 function makeWrapper() {
@@ -163,5 +168,53 @@ describe('useResultSubmissions', () => {
 
     expect(result.current.fetchStatus).toBe('idle');
     expect(mockFrom).not.toHaveBeenCalled();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// useWithdrawResultSubmission (MYK9-2432)
+// ---------------------------------------------------------------------------
+
+describe('useWithdrawResultSubmission', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('calls the withdraw RPC with the record and the reason', async () => {
+    mockRpc.mockResolvedValue({ data: null, error: null });
+    const { result } = renderHook(() => useWithdrawResultSubmission('show-1'), {
+      wrapper: makeWrapper(),
+    });
+
+    await act(async () => {
+      await result.current.mutateAsync({ submissionId: 'sub-1', reason: 'Wrong show' });
+    });
+
+    expect(mockRpc).toHaveBeenCalledWith('withdraw_result_submission', {
+      p_submission_id: 'sub-1',
+      p_reason: 'Wrong show',
+    });
+  });
+
+  it("passes the server's own refusal through, and words anything else plainly", async () => {
+    const { result } = renderHook(() => useWithdrawResultSubmission('show-1'), {
+      wrapper: makeWrapper(),
+    });
+
+    mockRpc.mockResolvedValueOnce({
+      data: null,
+      error: { code: '55000', message: 'This submission record was already undone.' },
+    });
+    await expect(
+      result.current.mutateAsync({ submissionId: 'sub-1', reason: 'Wrong show' })
+    ).rejects.toThrow('This submission record was already undone.');
+
+    mockRpc.mockResolvedValueOnce({
+      data: null,
+      error: { code: '', message: 'TypeError: Failed to fetch' },
+    });
+    await expect(
+      result.current.mutateAsync({ submissionId: 'sub-1', reason: 'Wrong show' })
+    ).rejects.toThrow('Check your connection and try again.');
   });
 });

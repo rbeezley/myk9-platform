@@ -15,9 +15,12 @@ const read = (changes: Record<string, string>): ScoreChangeRead => ({
 
 function leftFor(
   scoreChanges: ScoreChangeRead | undefined,
-  submissions: { status: string; organization: string; submitted_at: string }[] = [
-    { status: 'sent', organization: 'AKC', submitted_at: SENT_AT },
-  ]
+  submissions: {
+    status: string;
+    organization: string;
+    submitted_at: string;
+    withdrawn_at?: string;
+  }[] = [{ status: 'sent', organization: 'AKC', submitted_at: SENT_AT }]
 ) {
   return calculateWhatIsLeft({
     classes: [
@@ -50,6 +53,22 @@ describe('the results file line after a score changes', () => {
     const item = listFor(read({ c1: BEFORE }));
     expect(item).toMatchObject({ state: 'done', label: 'Results file sent to AKC', href: null });
     expect(item?.note).toBeUndefined();
+  });
+
+  it('an undone filing newer than the change does not cover it (MYK9-2432)', () => {
+    const records = [
+      { status: 'sent', organization: 'AKC', submitted_at: SENT_AT },
+      {
+        status: 'submitted',
+        organization: 'AKC',
+        submitted_at: '2026-11-14T21:00:00Z',
+        withdrawn_at: '2026-11-14T21:30:00Z',
+      },
+    ];
+    expect(listFor(read({ c2: AFTER }), records)).toMatchObject({
+      state: 'open',
+      label: SENT_FILE_TEXT.changed,
+    });
   });
 
   it('a resend newer than the change clears it, and the first record stays', () => {

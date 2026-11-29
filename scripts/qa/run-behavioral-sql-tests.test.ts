@@ -295,6 +295,7 @@ const launchCriticalSqlTests = [
   'myk9_1931_class_fee_wins_test.sql',
   'myk9_2455_heal_cart_fees_test.sql',
   'myk9_2541_stripe_fee_backfill_test.sql',
+  'myk9_2432_result_submission_withdraw_test.sql',
   'golden_replay_trial_27835_test.sql',
   'myk9_2291_club_template_asca_facts_test.sql',
   'myk9_2292_judge_affiliation_test.sql',

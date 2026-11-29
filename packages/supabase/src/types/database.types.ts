@@ -6355,6 +6355,9 @@ export type Database = {
           submitted_at: string
           submitted_by: string | null
           trial_id: string | null
+          withdrawn_at: string | null
+          withdrawn_by: string | null
+          withdrawn_reason: string | null
           xml_payload: string | null
         }
         Insert: {
@@ -6366,6 +6369,9 @@ export type Database = {
           submitted_at?: string
           submitted_by?: string | null
           trial_id?: string | null
+          withdrawn_at?: string | null
+          withdrawn_by?: string | null
+          withdrawn_reason?: string | null
           xml_payload?: string | null
         }
         Update: {
@@ -6377,6 +6383,9 @@ export type Database = {
           submitted_at?: string
           submitted_by?: string | null
           trial_id?: string | null
+          withdrawn_at?: string | null
+          withdrawn_by?: string | null
+          withdrawn_reason?: string | null
           xml_payload?: string | null
         }
         Relationships: [
@@ -6484,6 +6493,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "view_stats_summary"
             referencedColumns: ["trial_id"]
+          },
+          {
+            foreignKeyName: "result_submissions_withdrawn_by_fkey"
+            columns: ["withdrawn_by"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -16607,6 +16623,10 @@ export type Database = {
           p_reason?: string
         }
         Returns: number
+      }
+      withdraw_result_submission: {
+        Args: { p_reason: string; p_submission_id: string }
+        Returns: undefined
       }
       withdraw_waitlist_offer_internal: {
         Args: { p_actor_auth_user_id: string; p_waitlist_entry_id: string }

@@ -69,6 +69,31 @@ describe('planPageSweep: retries', () => {
     expect(plan.retry).toEqual([]);
   });
 
+  it('retries a paged row while a device is still owed a retry, within the cap', () => {
+    const owed = { endpoints: { a: { status: 'accepted' }, b: { status: 'retryable' } } };
+    const plan = planPageSweep(
+      [
+        row({ id: 'owed', page_state: 'paged', paged_at: ago(60_000), page_detail: owed }),
+        row({
+          id: 'owed-capped',
+          page_state: 'paged',
+          paged_at: ago(60_000),
+          page_attempts: MAX_PAGE_ATTEMPTS,
+          page_detail: owed,
+        }),
+        row({
+          id: 'refused-only',
+          page_state: 'paged',
+          paged_at: ago(60_000),
+          page_detail: { endpoints: { a: { status: 'accepted' }, b: { status: 'rejected' } } },
+        }),
+      ],
+      NOW
+    );
+
+    expect(plan.retry).toEqual(['owed']);
+  });
+
   it('skips a resolved row', () => {
     const plan = planPageSweep(
       [row({ id: 'resolved', page_state: 'failed', resolved_at: ago(1_000) })],

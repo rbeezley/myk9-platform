@@ -43,6 +43,7 @@ import {
   type CheckFilter,
 } from '@/features/admin-system-health/checkHistorySelectors';
 import { useOperatorAlerts } from '@/features/admin-system-health/useOperatorAlerts';
+import { useConfirmTestFromLink } from '@/features/admin-system-health/useOperatorPageTest';
 import { summarizeAlerts } from '@/features/admin-system-health/operatorAlertsSelectors';
 import { cn } from '@/lib/utils';
 import { useListUrlParams } from '@/hooks/useListUrlParams';
@@ -277,6 +278,8 @@ export default function SystemHealthPage() {
   // verdict must not claim an alert count it does not have.
   const { data: alertData, error: alertError } = useOperatorAlerts();
   const runHealthCheck = useRunSystemHealthCheck();
+  // Above the layout branches: a cold open from a test alert's link keeps its result.
+  const testConfirmation = useConfirmTestFromLink();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const clock = window.setInterval(() => setNow(Date.now()), 60_000);
@@ -310,7 +313,7 @@ export default function SystemHealthPage() {
               must not disappear behind a snapshots-query outage (money-path
               alerts are unrelated to the daily health-job pipeline). */}
           <OperatorAlertsSection />
-          <PhoneAlertsCard />
+          <PhoneAlertsCard now={now} confirmation={testConfirmation} />
           <RefundRequestsSection />
         </div>
       </PageShell>
@@ -330,7 +333,7 @@ export default function SystemHealthPage() {
             onRetry={() => void refetch()}
           />
           <OperatorAlertsSection />
-          <PhoneAlertsCard />
+          <PhoneAlertsCard now={now} confirmation={testConfirmation} />
           <RefundRequestsSection />
         </div>
       </PageShell>
@@ -481,7 +484,7 @@ export default function SystemHealthPage() {
 
           <aside className="flex flex-col gap-[18px]">
             <OperatorAlertsSection />
-            <PhoneAlertsCard />
+            <PhoneAlertsCard now={now} confirmation={testConfirmation} />
             <RefundRequestsSection />
             <CoverageCard unprovableChecks={unprovableChecks} />
             <EnvironmentCard source={latest?.source ?? ''} migrationsDetail={migrationsDetail} />

@@ -1,7 +1,16 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { render, screen, waitFor } from '@/test/utils/testUtils';
 import { createChainableQuery, mockSupabase } from '@/test/mocks/supabase';
+import { useConfirmTestFromLink } from '@/features/admin-system-health/useOperatorPageTest';
 import { PhoneAlertsCard } from './PhoneAlertsCard';
+
+const NOW = Date.parse('2026-11-29T17:05:00Z');
+
+/** The card the way SystemHealthPage mounts it: confirmation handled by the page. */
+function Board({ now = NOW }: { now?: number }) {
+  const confirmation = useConfirmTestFromLink();
+  return <PhoneAlertsCard now={now} confirmation={confirmation} />;
+}
 
 /** What operator_page_tests answers for "Last confirmed": the caller's confirmations. */
 let confirmations: Array<{ confirmed_at: string }> = [];
@@ -29,7 +38,7 @@ describe('PhoneAlertsCard: the test button', () => {
       data: { mode: 'test', outcome: 'sent', sent: 2, devices: 2 },
       error: null,
     });
-    const { user } = render(<PhoneAlertsCard />, { initialRoute: '/admin/health' });
+    const { user } = render(<Board />, { initialRoute: '/admin/health' });
 
     await user.click(screen.getByRole('button', { name: 'Send a test alert to my phone' }));
 
@@ -44,7 +53,7 @@ describe('PhoneAlertsCard: the test button', () => {
       data: { mode: 'test', outcome: 'no_device', sent: 0, devices: 0 },
       error: null,
     });
-    const { user } = render(<PhoneAlertsCard />, { initialRoute: '/admin/health' });
+    const { user } = render(<Board />, { initialRoute: '/admin/health' });
 
     await user.click(screen.getByRole('button', { name: 'Send a test alert to my phone' }));
 
@@ -62,7 +71,7 @@ describe('PhoneAlertsCard: the test button', () => {
       data: { mode: 'test', outcome: 'failed', sent: 0, devices: 1 },
       error: null,
     });
-    const { user } = render(<PhoneAlertsCard />, { initialRoute: '/admin/health' });
+    const { user } = render(<Board />, { initialRoute: '/admin/health' });
 
     await user.click(screen.getByRole('button', { name: 'Send a test alert to my phone' }));
 
@@ -74,7 +83,7 @@ describe('PhoneAlertsCard: the test button', () => {
       data: null,
       error: new Error('Edge Function returned a non-2xx status code'),
     });
-    const { user } = render(<PhoneAlertsCard />, { initialRoute: '/admin/health' });
+    const { user } = render(<Board />, { initialRoute: '/admin/health' });
 
     await user.click(screen.getByRole('button', { name: 'Send a test alert to my phone' }));
 
@@ -86,7 +95,7 @@ describe('PhoneAlertsCard: the test button', () => {
       data: { mode: 'test', outcome: 'sent', sent: 1, devices: 1 },
       error: null,
     });
-    const { user } = render(<PhoneAlertsCard />, { initialRoute: '/admin/health' });
+    const { user } = render(<Board />, { initialRoute: '/admin/health' });
     expect(await screen.findByTestId('page-last-confirmed')).toHaveTextContent(
       'Last confirmed on a device: never'
     );
@@ -103,7 +112,7 @@ describe('PhoneAlertsCard: the test button', () => {
 
 describe('PhoneAlertsCard: opening the test alert link', () => {
   it('records the confirmation once and then shows when', async () => {
-    render(<PhoneAlertsCard />, { initialRoute: '/admin/health?confirmTest=test-7' });
+    render(<Board />, { initialRoute: '/admin/health?confirmTest=test-7' });
 
     expect(await screen.findByText('Confirmed: this device gets alerts.')).toBeInTheDocument();
     expect(mockSupabase.rpc).toHaveBeenCalledTimes(1);
@@ -112,13 +121,13 @@ describe('PhoneAlertsCard: opening the test alert link', () => {
     });
     await waitFor(() =>
       expect(screen.getByTestId('page-last-confirmed')).toHaveTextContent(
-        'Last confirmed on a device: Nov 29, 12:00 PM'
+        'Last confirmed on a device: Nov 29, 12:00 PM (5 min ago)'
       )
     );
   });
 
   it('without the link, records nothing', async () => {
-    render(<PhoneAlertsCard />, { initialRoute: '/admin/health' });
+    render(<Board />, { initialRoute: '/admin/health' });
 
     expect(await screen.findByTestId('page-last-confirmed')).toHaveTextContent(
       'Last confirmed on a device: never'
@@ -131,7 +140,7 @@ describe('PhoneAlertsCard: opening the test alert link', () => {
       createChainableQuery({ data: null, error: { message: 'Test alert not found' } })
     );
 
-    render(<PhoneAlertsCard />, { initialRoute: '/admin/health?confirmTest=someone-elses' });
+    render(<Board />, { initialRoute: '/admin/health?confirmTest=someone-elses' });
 
     expect(
       await screen.findByText('This test alert could not be confirmed. Send a new one.')
@@ -139,5 +148,17 @@ describe('PhoneAlertsCard: opening the test alert link', () => {
     expect(screen.getByTestId('page-last-confirmed')).toHaveTextContent(
       'Last confirmed on a device: never'
     );
+  });
+});
+
+describe('PhoneAlertsCard: polling and the board clock', () => {
+  it('ages the last confirmation by the board clock it is given', async () => {
+    confirmations = [{ confirmed_at: '2026-11-29T17:00:00Z' }];
+    const { rerender } = render(<Board />, { initialRoute: '/admin/health' });
+
+    expect(await screen.findByTestId('page-last-confirmed')).toHaveTextContent('(5 min ago)');
+
+    rerender(<Board now={NOW + 60 * 60_000} />);
+    expect(screen.getByTestId('page-last-confirmed')).toHaveTextContent('(1 hr ago)');
   });
 });

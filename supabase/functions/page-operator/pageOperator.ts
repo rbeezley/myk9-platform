@@ -2,7 +2,8 @@
 // client and web-push into PageOperatorDeps, and the tests pass fakes.
 //
 // Three modes:
-//   page      the insert trigger, or cron-health-check retrying a pending/failed row.
+//   page      the insert trigger, or cron-health-check retrying a pending/failed row, or a
+//             paged row with a device still owed a retry.
 //   reminder  cron-health-check, once, 30 minutes after paged_at.
 //   test      a site admin's "Send a test alert to my phone": the caller's devices only.
 // page and reminder authenticate with the push webhook secret (the trigger reads it from
@@ -15,6 +16,7 @@ import {
   classifyPushError,
   countOutcomes,
   decidePageState,
+  hasRetryableEndpoint,
   readEndpointOutcomes,
   shouldSendTo,
   type EndpointOutcome,
@@ -142,7 +144,10 @@ async function runPage(deps: PageOperatorDeps, alertId: string): Promise<PageOpe
   if (!alert) throw new HttpError(404, 'Alert not found');
   if (!alert.urgent) return { mode: 'page', skipped: 'not_urgent' };
   if (alert.resolved_at) return { mode: 'page', skipped: 'resolved' };
-  if (alert.page_state === 'paged' || alert.page_state === 'no_device') {
+  const previous = readEndpointOutcomes(alert.page_detail);
+  // A paged row is done only when no device is still owed a retry.
+  const wasPaged = alert.page_state === 'paged';
+  if (alert.page_state === 'no_device' || (wasPaged && !hasRetryableEndpoint(previous))) {
     return { mode: 'page', skipped: 'settled' };
   }
   if (alert.page_attempts >= MAX_PAGE_ATTEMPTS) return { mode: 'page', skipped: 'attempts_used' };
@@ -152,12 +157,32 @@ async function runPage(deps: PageOperatorDeps, alertId: string): Promise<PageOpe
   const attempts = alert.page_attempts + 1;
   const at = deps.now().toISOString();
 
+  try {
+    return await sendPage(deps, alert, previous, { attempts, at, wasPaged });
+  } catch (err) {
+    // The attempt is already counted; record that it broke, so the board and the next
+    // sweep see a failed attempt rather than a row that looks like it is still sending.
+    await recordBrokenAttempt(deps, alert, previous, at, wasPaged, err);
+    throw err;
+  }
+}
+
+async function sendPage(
+  deps: PageOperatorDeps,
+  alert: UrgentAlert,
+  previous: EndpointOutcomes,
+  ctx: { attempts: number; at: string; wasPaged: boolean }
+): Promise<PageOperatorResult> {
+  const { attempts, at, wasPaged } = ctx;
   const recipients = await deps.listRecipients();
   const subscriptions = recipients.length ? await deps.listSubscriptions(recipients) : [];
-  const previous = readEndpointOutcomes(alert.page_detail);
 
   const keyed = await keyAll(deps, subscriptions);
-  const toSend = keyed.filter(({ key }) => shouldSendTo(previous[key]));
+  // A paged row retries only the devices that failed with a retryable error: the page
+  // already reached someone, so a device added since is not paged late.
+  const toSend = keyed.filter(({ key }) =>
+    wasPaged ? previous[key]?.status === 'retryable' : shouldSendTo(previous[key])
+  );
   const showName = alert.page_show_id ? await deps.showName(alert.page_show_id) : null;
   const payload = buildPagePayload({
     mode: 'page',
@@ -194,6 +219,36 @@ async function runPage(deps: PageOperatorDeps, alertId: string): Promise<PageOpe
     `page-operator: alert ${alert.id} attempt ${attempts} -> ${state} (accepted ${counts.accepted}, failed ${counts.failed}, gone ${counts.gone})`
   );
   return { mode: 'page', state, attempts, counts };
+}
+
+async function recordBrokenAttempt(
+  deps: PageOperatorDeps,
+  alert: UrgentAlert,
+  previous: EndpointOutcomes,
+  at: string,
+  wasPaged: boolean,
+  err: unknown
+): Promise<void> {
+  const detail: PageDetail = {
+    ...countOutcomes(previous, count(alert.page_detail, 'recipients')),
+    endpoints: previous,
+    last_attempt_at: at,
+    last_error: err instanceof Error ? err.message : String(err),
+    ...(readReminder(alert.page_detail) ?? {}),
+  };
+  try {
+    await deps.saveAlert(alert.id, {
+      page_state: wasPaged ? 'paged' : 'failed',
+      page_detail: detail,
+    });
+  } catch (saveErr) {
+    console.error(`page-operator: could not record the broken attempt on ${alert.id}`, saveErr);
+  }
+}
+
+function count(detail: unknown, key: string): number {
+  const value = (detail as Record<string, unknown> | null)?.[key];
+  return typeof value === 'number' && value >= 0 ? value : 0;
 }
 
 function readReminder(detail: unknown): { reminder: PageDetail['reminder'] } | null {

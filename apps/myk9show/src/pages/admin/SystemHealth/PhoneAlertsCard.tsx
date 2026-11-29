@@ -6,36 +6,17 @@
 // alert's link (?confirmTest=<id>), never from the send count: a push service accepting
 // the message proves nothing about the phone. Do not replace it with the send result.
 
-import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BellRing, LoaderCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { useListUrlParams } from '@/hooks/useListUrlParams';
 import { formatCheckedAgo } from '@/features/admin-system-health/systemHealthSelectors';
 import { testPageMessage } from '@/features/admin-system-health/operatorPageSelectors';
 import {
-  useConfirmTestPage,
   useLastPageConfirmation,
   useSendTestPage,
+  type TestConfirmationState,
 } from '@/features/admin-system-health/useOperatorPageTest';
 import { BoardCard, Eyebrow } from './HealthBoardPrimitives';
-
-/** Records the confirmation once when the page opens from a test alert's link. */
-function useConfirmFromLink() {
-  const { searchParams, patch } = useListUrlParams();
-  const testId = searchParams.get('confirmTest');
-  const confirm = useConfirmTestPage();
-  const handled = useRef<string | null>(null);
-
-  useEffect(() => {
-    if (!testId || handled.current === testId) return;
-    handled.current = testId;
-    confirm.mutate(testId);
-    patch({ confirmTest: null });
-  }, [testId, confirm, patch]);
-
-  return confirm;
-}
 
 function LastConfirmed({ now }: { now: number }) {
   const { data, isLoading, error } = useLastPageConfirmation();
@@ -60,10 +41,19 @@ function LastConfirmed({ now }: { now: number }) {
   );
 }
 
-export function PhoneAlertsCard() {
-  const confirm = useConfirmFromLink();
+/**
+ * `confirmation` comes from the page (useConfirmTestFromLink), not from this card, so it
+ * survives the board moving between its loading, error and loaded layouts. `now` is the
+ * board's ticking clock.
+ */
+export function PhoneAlertsCard({
+  now,
+  confirmation,
+}: {
+  now: number;
+  confirmation: TestConfirmationState;
+}) {
   const send = useSendTestPage();
-  const [now] = useState(() => Date.now());
 
   const result = send.data;
   const outcomeText = send.error ? 'Sending failed' : result ? testPageMessage(result) : null;
@@ -82,12 +72,12 @@ export function PhoneAlertsCard() {
         phone.
       </p>
 
-      {confirm.isSuccess && (
+      {confirmation === 'confirmed' && (
         <p role="status" className="mt-2 text-sm font-medium text-success">
           Confirmed: this device gets alerts.
         </p>
       )}
-      {confirm.isError && (
+      {confirmation === 'refused' && (
         <p role="alert" className="mt-2 text-sm font-medium text-destructive">
           This test alert could not be confirmed. Send a new one.
         </p>

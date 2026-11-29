@@ -7,7 +7,9 @@
  * The confirmation is the only source of "Last confirmed": a push service accepting the
  * test proves nothing about the phone, so the send count never stands in for it.
  */
+import { useEffect, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useListUrlParams } from '@/hooks/useListUrlParams';
 import { supabase } from '@/services/database/supabaseClient';
 import type { TestPageResult } from './operatorPageSelectors';
 
@@ -63,6 +65,9 @@ export function useLastPageConfirmation() {
     queryKey: LAST_PAGE_CONFIRMATION_QUERY_KEY,
     queryFn: fetchLastConfirmation,
     staleTime: 30_000,
+    // Polls like the other health queries, so a board open on a desktop picks up the
+    // confirmation made by opening the test alert on a phone.
+    refetchInterval: 60_000,
   });
 }
 
@@ -105,4 +110,33 @@ export function useConfirmTestPage() {
       void queryClient.invalidateQueries({ queryKey: LAST_PAGE_CONFIRMATION_QUERY_KEY });
     },
   });
+}
+
+/** What opening a test alert's link did, for the card to report. */
+export type TestConfirmationState = 'idle' | 'pending' | 'confirmed' | 'refused';
+
+/**
+ * Records the confirmation once when /admin/health opens from a test alert's link
+ * (?confirmTest=<id>), then drops the parameter. Called by the page itself, above its
+ * loading, error and loaded layouts: the card remounts as the board moves between them,
+ * and a cold open must still show the result (a refused one included).
+ */
+export function useConfirmTestFromLink(): TestConfirmationState {
+  const { searchParams, patch } = useListUrlParams();
+  const testId = searchParams.get('confirmTest');
+  const confirm = useConfirmTestPage();
+  const handled = useRef<string | null>(null);
+  const { mutate } = confirm;
+
+  useEffect(() => {
+    if (!testId || handled.current === testId) return;
+    handled.current = testId;
+    mutate(testId);
+    patch({ confirmTest: null });
+  }, [testId, mutate, patch]);
+
+  if (confirm.isPending) return 'pending';
+  if (confirm.isSuccess) return 'confirmed';
+  if (confirm.isError) return 'refused';
+  return 'idle';
 }

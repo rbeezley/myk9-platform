@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { HttpError } from '../_shared/http/responses.ts';
+import { planPageSweep } from '../../../apps/myk9show/supabase/functions/_shared/operatorPageSweep.ts';
 import { handlePageOperator, MAX_PAGE_ATTEMPTS, REMINDER_AFTER_MS } from './pageOperator.ts';
 import type { PageDetail } from './pageOutcomes.ts';
 import {
@@ -41,7 +42,7 @@ describe('page-operator page mode', () => {
       mode: 'page',
       state: 'paged',
       attempts: 1,
-      counts: { recipients: 1, devices: 2, accepted: 2, failed: 0, gone: 0 },
+      counts: { recipients: 1, devices: 2, accepted: 2, failed: 0, retryable: 0, gone: 0 },
     });
     expect(w.alert).toMatchObject({
       page_state: 'paged',
@@ -197,6 +198,136 @@ describe('page-operator page mode', () => {
 
     expect(record.deleted).toEqual([['https://push.example/admin-a/phone']]);
     expect(result).toMatchObject({ state: 'no_device', counts: { gone: 1, devices: 0 } });
+  });
+});
+
+/** The row as cron-health-check's sweep reads it, from the worker's own last write. */
+function sweepPlanFor(w: FakeWorld, minutesLater = 5) {
+  const a = w.alert!;
+  return planPageSweep(
+    [
+      {
+        id: a.id,
+        created_at: NOW.toISOString(),
+        page_state: a.page_state,
+        page_attempts: a.page_attempts,
+        paged_at: a.paged_at,
+        reminded_at: a.reminded_at,
+        resolved_at: a.resolved_at,
+        page_detail: a.page_detail,
+      },
+    ],
+    NOW.getTime() + minutesLater * 60_000
+  );
+}
+
+describe('page-operator per-device retries through the sweep (Codex round 1)', () => {
+  it('a mixed result stays paged, and the next sweep retries only the device that failed', async () => {
+    const w = world({
+      recipients: ['admin-a', 'admin-b'],
+      subscriptions: [sub('admin-a', 'phone'), sub('admin-b', 'phone')],
+      failures: { 'https://push.example/admin-b/phone': 503 },
+    });
+
+    const first = await page(w);
+    expect(first.result).toMatchObject({ state: 'paged', counts: { accepted: 1, retryable: 1 } });
+
+    // The sweep reads the row exactly as the worker left it.
+    expect(sweepPlanFor(w).retry).toEqual(['alert-1']);
+
+    delete w.failures['https://push.example/admin-b/phone'];
+    const second = await page(w);
+    expect(second.record.sends.map(s => s.endpoint)).toEqual([
+      'https://push.example/admin-b/phone',
+    ]);
+    expect(second.result).toMatchObject({
+      state: 'paged',
+      attempts: 2,
+      counts: { accepted: 2, retryable: 0 },
+    });
+    // paged_at is the first acceptance, so the reminder clock does not restart.
+    expect(w.alert?.paged_at).toBe(NOW.toISOString());
+
+    // Nothing left owed: the sweep stops retrying.
+    expect(sweepPlanFor(w).retry).toEqual([]);
+  });
+
+  it('a paged row with a refused (not retryable) device is not retried', async () => {
+    const w = world({
+      subscriptions: [sub('admin-a', 'phone'), sub('admin-a', 'old')],
+      failures: { 'https://push.example/admin-a/old': 400 },
+    });
+
+    await page(w);
+
+    expect(sweepPlanFor(w).retry).toEqual([]);
+  });
+
+  it('stops retrying a mixed row after the fifth attempt', async () => {
+    const w = world({
+      recipients: ['admin-a', 'admin-b'],
+      subscriptions: [sub('admin-a', 'phone'), sub('admin-b', 'phone')],
+      failures: { 'https://push.example/admin-b/phone': 503 },
+    });
+
+    for (let i = 0; i < MAX_PAGE_ATTEMPTS; i += 1) await page(w);
+
+    expect(w.alert?.page_attempts).toBe(MAX_PAGE_ATTEMPTS);
+    expect(sweepPlanFor(w).retry).toEqual([]);
+    const after = await page(w);
+    expect(after.result).toEqual({ mode: 'page', skipped: 'attempts_used' });
+  });
+});
+
+describe('page-operator records an attempt that broke after its claim', () => {
+  it('a recipient lookup outage leaves a failed attempt with its error, and the sweep retries it', async () => {
+    const w = world();
+    const { deps } = fakeDeps(w);
+
+    await expect(
+      handlePageOperator(
+        { authorization: SERVER_AUTH, body: { alert_id: 'alert-1', mode: 'page' } },
+        {
+          ...deps,
+          listRecipients: async () => {
+            throw new Error('recipient lookup failed: timeout');
+          },
+        }
+      )
+    ).rejects.toThrow('recipient lookup failed');
+
+    expect(w.alert).toMatchObject({ page_state: 'failed', page_attempts: 1 });
+    expect(storedDetail(w)).toMatchObject({
+      last_error: 'recipient lookup failed: timeout',
+      last_attempt_at: NOW.toISOString(),
+    });
+    expect(sweepPlanFor(w).retry).toEqual(['alert-1']);
+  });
+
+  it('a subscription read outage on a mixed paged row keeps it paged and its devices owed', async () => {
+    const w = world({
+      recipients: ['admin-a', 'admin-b'],
+      subscriptions: [sub('admin-a', 'phone'), sub('admin-b', 'phone')],
+      failures: { 'https://push.example/admin-b/phone': 503 },
+    });
+    await page(w);
+    const { deps } = fakeDeps(w);
+
+    await expect(
+      handlePageOperator(
+        { authorization: SERVER_AUTH, body: { alert_id: 'alert-1', mode: 'page' } },
+        {
+          ...deps,
+          listSubscriptions: async () => {
+            throw new Error('subscription read failed');
+          },
+        }
+      )
+    ).rejects.toThrow('subscription read failed');
+
+    expect(w.alert).toMatchObject({ page_state: 'paged', page_attempts: 2 });
+    expect(storedDetail(w)).toMatchObject({ accepted: 1, retryable: 1 });
+    expect(sweepPlanFor(w).retry).toEqual(['alert-1']);
   });
 });
 

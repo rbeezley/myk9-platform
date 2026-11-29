@@ -5,7 +5,9 @@
 // hash of the endpoint (the URL is a capability; it never lands in a row an admin reads).
 // A retry sends only to endpoints that failed with a retryable error, or that the person
 // added since: never to one that already accepted, never to one the push service refused
-// for good. The row is `paged` once any device accepted, `no_device` when the recipients
+// for good. A `paged` row with a retryable endpoint left is still retried, for that
+// endpoint only (one device took the page; the other is still owed it). The row is
+// `paged` once any device accepted, `no_device` when the recipients
 // have no live subscription, and `failed` while every attempt failed.
 
 export type EndpointStatus = 'accepted' | 'retryable' | 'rejected' | 'gone';
@@ -26,7 +28,10 @@ export interface PageCounts {
   recipients: number;
   devices: number;
   accepted: number;
+  /** Every live endpoint that did not accept: retryable and rejected. */
   failed: number;
+  /** The part of `failed` a later attempt will send to again. */
+  retryable: number;
   gone: number;
 }
 
@@ -37,6 +42,8 @@ export interface ReminderDetail extends PageCounts {
 export interface PageDetail extends PageCounts {
   endpoints: EndpointOutcomes;
   last_attempt_at: string;
+  /** Set when the last attempt broke before it could send (a lookup outage). */
+  last_error?: string;
   reminder?: ReminderDetail;
 }
 
@@ -77,13 +84,22 @@ export function shouldSendTo(previous: EndpointOutcome | undefined): boolean {
 export function countOutcomes(endpoints: EndpointOutcomes, recipients: number): PageCounts {
   let accepted = 0;
   let failed = 0;
+  let retryable = 0;
   let gone = 0;
   for (const outcome of Object.values(endpoints)) {
     if (outcome.status === 'accepted') accepted += 1;
     else if (outcome.status === 'gone') gone += 1;
-    else failed += 1;
+    else {
+      failed += 1;
+      if (outcome.status === 'retryable') retryable += 1;
+    }
   }
-  return { recipients, devices: accepted + failed, accepted, failed, gone };
+  return { recipients, devices: accepted + failed, accepted, failed, retryable, gone };
+}
+
+/** True when some endpoint is still owed a retry. */
+export function hasRetryableEndpoint(endpoints: EndpointOutcomes): boolean {
+  return Object.values(endpoints).some(outcome => outcome.status === 'retryable');
 }
 
 /** The row's state after an attempt, from every endpoint's latest outcome. */

@@ -31,6 +31,7 @@ function page(overrides: Partial<OperatorAlertPage> = {}): OperatorAlertPage {
     attempts: 1,
     pagedAt: '2026-11-29T11:55:00Z',
     remindedAt: null,
+    reminder: null,
     accepted: 2,
     failed: 0,
     devices: 2,
@@ -56,6 +57,7 @@ describe('parseOperatorAlertPage', () => {
       attempts: 2,
       pagedAt: '2026-11-29T11:55:00Z',
       remindedAt: null,
+      reminder: null,
       accepted: 1,
       failed: 1,
       devices: 2,
@@ -82,13 +84,70 @@ describe('pageStatusLine', () => {
     });
   });
 
-  it('names a partial delivery and the reminder', () => {
+  it('names a partial delivery and a reminder a device accepted', () => {
     expect(
       pageStatusLine(
-        page({ accepted: 1, failed: 1, devices: 2, remindedAt: '2026-11-29T11:58:00Z' }),
+        page({
+          accepted: 1,
+          failed: 1,
+          devices: 2,
+          remindedAt: '2026-11-29T11:58:00Z',
+          reminder: { at: '2026-11-29T11:58:00Z', accepted: 1 },
+        }),
         NOW
       ).text
     ).toBe('Phone alert accepted by 1 of 2 devices 5 min ago. Reminder sent 2 min ago');
+  });
+
+  it('never calls a reminder sent from the claim alone', () => {
+    // Claimed just now, no result yet: still going out.
+    expect(pageStatusLine(page({ remindedAt: '2026-11-29T11:59:30Z' }), NOW)).toEqual({
+      text: 'Phone alert accepted by 2 devices 5 min ago. Sending the reminder',
+      tone: 'ok',
+    });
+    // Claimed long ago and no result was ever recorded: the send did not finish.
+    expect(pageStatusLine(page({ remindedAt: '2026-11-29T11:40:00Z' }), NOW)).toEqual({
+      text: 'Phone alert accepted by 2 devices 5 min ago. Reminder could not be sent',
+      tone: 'warn',
+    });
+    // Recorded, but no device took it.
+    expect(
+      pageStatusLine(
+        page({
+          remindedAt: '2026-11-29T11:58:00Z',
+          reminder: { at: '2026-11-29T11:58:00Z', accepted: 0 },
+        }),
+        NOW
+      ).text
+    ).toBe('Phone alert accepted by 2 devices 5 min ago. Reminder could not be sent');
+  });
+
+  it('reads the recorded reminder out of page_detail', () => {
+    expect(
+      parseOperatorAlertPage(
+        row({
+          urgent: true,
+          page_state: 'paged',
+          reminded_at: '2026-11-29T11:58:00Z',
+          page_detail: { reminder: { at: '2026-11-29T11:58:01Z', accepted: 0, failed: 1 } },
+        })
+      )?.reminder
+    ).toEqual({ at: '2026-11-29T11:58:01Z', accepted: 0 });
+  });
+
+  it('calls a pending row out of tries failed, not sending', () => {
+    expect(
+      pageStatusLine(page({ state: 'pending', accepted: 0, attempts: MAX_PAGE_ATTEMPTS }), NOW)
+    ).toEqual({ text: 'Phone alert could not be sent after 5 tries', tone: 'fail' });
+    expect(pageStatusLine(page({ state: 'pending', accepted: 0, attempts: 1 }), NOW).text).toBe(
+      'Phone alert: sending'
+    );
+  });
+
+  it('says an attempt that broke before any device was tried is not sent yet', () => {
+    expect(
+      pageStatusLine(page({ state: 'failed', accepted: 0, failed: 0, attempts: 1 }), NOW).text
+    ).toBe('Phone alert not sent yet, trying again (try 1 of 5)');
   });
 
   it('says no device is set up', () => {

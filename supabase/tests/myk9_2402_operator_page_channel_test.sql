@@ -198,9 +198,12 @@ BEGIN
 
   -- 3. Recipients, as page-operator calls them.
   SET LOCAL ROLE service_role;
-  SELECT array_agg(r.auth_user_id) INTO v_recipients FROM public.operator_page_recipients() r;
+  -- coalesce: array_agg over no rows is NULL, and NOT (x = ANY (NULL)) is unknown, which
+  -- would let an empty result pass. IS NOT TRUE fails on false and on unknown alike.
+  SELECT coalesce(array_agg(r.auth_user_id), ARRAY[]::uuid[]) INTO v_recipients
+    FROM public.operator_page_recipients() r;
   RESET ROLE;
-  IF NOT ('00000000-0000-0000-0000-00000024021a'::uuid = ANY (v_recipients)) THEN
+  IF ('00000000-0000-0000-0000-00000024021a'::uuid = ANY (v_recipients)) IS NOT TRUE THEN
     RAISE EXCEPTION 'FAIL MYK9-2402: a site admin with an account is not a recipient (%)', v_recipients;
   END IF;
   IF '00000000-0000-0000-0000-00000024021c'::uuid = ANY (v_recipients)

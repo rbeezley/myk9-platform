@@ -4,6 +4,9 @@
 // Every five minutes, over open urgent operator_alerts rows:
 //   - retry: a row still `pending` or `failed` goes back to page-operator, until it has
 //     had MAX_PAGE_ATTEMPTS attempts. A push outage delays the page instead of losing it.
+//     So does a `paged` row whose page_detail still holds a retryable endpoint: one device
+//     took the page and another is still owed it (retries are per device). page-operator
+//     then sends to that endpoint only, never to one that accepted.
 //     A `pending` row younger than PENDING_GRACE_MS is left to the insert trigger's own
 //     call, so the trigger and the sweep do not page the same row twice.
 //   - remind: one reminder when a `paged` row is still open REMINDER_AFTER_MS after
@@ -19,7 +22,7 @@ export const PENDING_GRACE_MS = 2 * 60_000;
 
 /** The columns the sweep reads, for open urgent rows only. */
 export const OPEN_URGENT_ALERT_COLUMNS =
-  'id, created_at, page_state, page_attempts, paged_at, reminded_at, resolved_at';
+  'id, created_at, page_state, page_attempts, paged_at, reminded_at, resolved_at, page_detail';
 
 export interface OpenUrgentAlert {
   id: string;
@@ -29,6 +32,16 @@ export interface OpenUrgentAlert {
   paged_at: string | null;
   reminded_at: string | null;
   resolved_at: string | null;
+  page_detail?: unknown;
+}
+
+/** True when page-operator's page_detail records an endpoint still owed a retry. */
+export function hasRetryableEndpoint(detail: unknown): boolean {
+  const endpoints = (detail as { endpoints?: unknown } | null)?.endpoints;
+  if (!endpoints || typeof endpoints !== 'object' || Array.isArray(endpoints)) return false;
+  return Object.values(endpoints as Record<string, unknown>).some(
+    outcome => (outcome as { status?: unknown } | null)?.status === 'retryable'
+  );
 }
 
 export interface PageSweepPlan {
@@ -42,15 +55,16 @@ export function planPageSweep(rows: readonly OpenUrgentAlert[], now: number): Pa
   for (const row of rows) {
     if (row.resolved_at) continue;
     const attempts = row.page_attempts ?? 0;
-    if (row.page_state === 'failed' && attempts < MAX_PAGE_ATTEMPTS) {
-      retry.push(row.id);
-    } else if (
-      row.page_state === 'pending' &&
-      attempts < MAX_PAGE_ATTEMPTS &&
-      now - Date.parse(row.created_at) >= PENDING_GRACE_MS
+    const attemptsLeft = attempts < MAX_PAGE_ATTEMPTS;
+    if (
+      attemptsLeft &&
+      (row.page_state === 'failed' ||
+        (row.page_state === 'pending' && now - Date.parse(row.created_at) >= PENDING_GRACE_MS) ||
+        (row.page_state === 'paged' && hasRetryableEndpoint(row.page_detail)))
     ) {
       retry.push(row.id);
-    } else if (
+    }
+    if (
       row.page_state === 'paged' &&
       row.paged_at &&
       !row.reminded_at &&

@@ -91,6 +91,7 @@ describe('OperatorAlertsSection', () => {
               attempts: 1,
               pagedAt: new Date(Date.now() - 3 * 60 * 1000).toISOString(),
               remindedAt: null,
+              reminder: null,
               accepted: 2,
               failed: 0,
               devices: 2,

@@ -22,11 +22,24 @@ beforeEach(() => {
   subscribeToShowChanges.mockReset();
   subscribeToShowChanges.mockReturnValue(() => {});
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  random = vi.spyOn(Math, 'random').mockReturnValue(0);
 });
 
 afterEach(() => {
   vi.useRealTimers();
+  random.mockRestore();
+  setVisibility(undefined);
 });
+
+let random: ReturnType<typeof vi.spyOn>;
+
+function setVisibility(state: DocumentVisibilityState | undefined) {
+  if (state === undefined) {
+    Reflect.deleteProperty(document, 'visibilityState');
+    return;
+  }
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
+}
 
 describe('useAtShowExhibitorDogs', () => {
   it('calls the privacy-reviewed function with the show id and groups the rows', async () => {
@@ -146,6 +159,49 @@ describe('useAtShowExhibitorDogs', () => {
     expect(rpc).toHaveBeenCalledTimes(1);
     unmount();
     expect(unsubscribe).toHaveBeenCalled();
+  });
+
+  it('offsets each phone by a per-device delay so phones do not read the show together', async () => {
+    random.mockReturnValue(0.5); // 10 s of the 20 s spread
+    rpc.mockResolvedValue({ data: [], error: null });
+    const { result } = renderHook(() => useAtShowExhibitorDogs('s1'), { wrapper });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    vi.useFakeTimers();
+    const onSignal = subscribeToShowChanges.mock.calls[0][1] as (signal: { table: string }) => void;
+    act(() => onSignal({ table: 'entries' }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(69_000);
+    });
+    expect(rpc).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_000);
+    });
+    expect(rpc).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not read the show while the tab is hidden, and reads once when it is shown', async () => {
+    rpc.mockResolvedValue({ data: [], error: null });
+    const { result } = renderHook(() => useAtShowExhibitorDogs('s1'), { wrapper });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    vi.useFakeTimers();
+    setVisibility('hidden');
+    const onSignal = subscribeToShowChanges.mock.calls[0][1] as (signal: { table: string }) => void;
+    act(() => onSignal({ table: 'entries' }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+    act(() => onSignal({ table: 'entries' }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+    expect(rpc).toHaveBeenCalledTimes(1);
+
+    setVisibility('visible');
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(rpc).toHaveBeenCalledTimes(2);
   });
 
   it('does not subscribe without a show', () => {

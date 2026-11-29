@@ -35,6 +35,8 @@ const REFRESH_MS = 5 * 60_000;
  * than the old 30-second poll. One minute keeps check-ins and run order fresh at half that rate.
  */
 const SIGNAL_REFRESH_MS = 60_000;
+/** Up to this much more per device, drawn once per mount, so phones do not read in lockstep. */
+const SIGNAL_JITTER_MS = 20_000;
 
 export function useAtShowExhibitorDogs(showId: string | undefined): UseAtShowStaffDogsResult {
   const queryClient = useQueryClient();
@@ -42,15 +44,30 @@ export function useAtShowExhibitorDogs(showId: string | undefined): UseAtShowSta
   // shared per-show channel; re-read this list once per window. Paperwork prints do not touch it.
   useEffect(() => {
     if (!showId) return undefined;
+    const queryKey = ['at-show', 'exhibitor-dogs', showId];
+    // Every phone hears the same broadcast at once; a per-device offset keeps their whole-show
+    // reads from landing together (the showNudgeGate convention, wider because each read is big).
+    const delay = SIGNAL_REFRESH_MS + Math.floor(Math.random() * SIGNAL_JITTER_MS);
     let timer: ReturnType<typeof setTimeout> | null = null;
+    let staleWhileHidden = false;
     const unsubscribe = subscribeToShowChanges(showId, signal => {
       if (signal.table === 'paperwork_prints' || timer) return;
       timer = setTimeout(() => {
         timer = null;
-        void queryClient.invalidateQueries({ queryKey: ['at-show', 'exhibitor-dogs', showId] });
-      }, SIGNAL_REFRESH_MS);
+        // A hidden tab only marks the list stale; it re-reads once when the exhibitor comes back.
+        const hidden = document.visibilityState === 'hidden';
+        staleWhileHidden ||= hidden;
+        void queryClient.invalidateQueries({ queryKey, refetchType: hidden ? 'none' : 'active' });
+      }, delay);
     });
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible' || !staleWhileHidden) return;
+      staleWhileHidden = false;
+      void queryClient.invalidateQueries({ queryKey });
+    };
+    document.addEventListener('visibilitychange', onVisible);
     return () => {
+      document.removeEventListener('visibilitychange', onVisible);
       if (timer) clearTimeout(timer);
       unsubscribe();
     };

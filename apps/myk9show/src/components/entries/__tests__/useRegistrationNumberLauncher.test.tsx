@@ -9,7 +9,7 @@ import { render, screen } from '@/test/utils/testUtils';
 import type { Dog } from '@/types/dog-types';
 import { useRegistrationNumberLauncher } from '../useRegistrationNumberLauncher';
 
-vi.mock('@/lib/notifications', () => ({ notifications: { info: vi.fn(), success: vi.fn() } }));
+vi.mock('@/lib/notifications', () => ({ notifications: { warning: vi.fn(), success: vi.fn() } }));
 vi.mock('@/hooks/queries/useRegistrationsDatabase', () => ({
   useDogRegistrationManagement: () => ({
     createRegistration: vi.fn(),
@@ -56,7 +56,16 @@ describe('useRegistrationNumberLauncher', () => {
     expect(screen.getByText(/UKC \(United Kennel Club\)/)).toBeInTheDocument();
   });
 
-  it('opens nothing and says so when a number is already saved on this device', async () => {
+  it('opens Edit, not Add, when the dog has a registration with a blank number', async () => {
+    const { user } = render(<Harness dog={blankAkc} registryId="AKC" />);
+
+    await user.click(screen.getByRole('button', { name: 'Add number' }));
+
+    expect(await screen.findByLabelText(/registration number/i)).toHaveValue('');
+    expect(screen.getByRole('button', { name: /^(save|update)/i })).toBeInTheDocument();
+  });
+
+  it('opens Edit, showing the number, when the registration already has one', async () => {
     const saved = {
       id: 'dog-3',
       callName: 'Juni',
@@ -66,19 +75,24 @@ describe('useRegistrationNumberLauncher', () => {
 
     await user.click(screen.getByRole('button', { name: 'Add number' }));
 
-    expect(notifications.info).toHaveBeenCalledWith(
-      expect.stringContaining('already has a AKC number')
-    );
-    expect(screen.queryByLabelText(/registration number/i)).toBeNull();
+    expect(await screen.findByLabelText(/registration number/i)).toHaveValue('SR123');
+    expect(notifications.warning).not.toHaveBeenCalled();
   });
 
-  it('opens Edit, not Add, when the dog has a registration with a blank number', async () => {
-    const { user } = render(<Harness dog={blankAkc} registryId="AKC" />);
+  it('opens nothing and says the registrations have not fully loaded after a partial read', async () => {
+    const partial = {
+      id: 'dog-4',
+      callName: 'Mox',
+      registrations: [],
+      registrationsReadComplete: false,
+    } as unknown as Dog;
+    const { user } = render(<Harness dog={partial} registryId="AKC" />);
 
     await user.click(screen.getByRole('button', { name: 'Add number' }));
 
-    const input = await screen.findByLabelText(/registration number/i);
-    expect(input).toHaveValue('');
-    expect(screen.getByRole('button', { name: /^(save|update)/i })).toBeInTheDocument();
+    expect(notifications.warning).toHaveBeenCalledWith(
+      "Mox's registrations have not fully loaded on this device. Reconnect and try again."
+    );
+    expect(screen.queryByLabelText(/registration number/i)).toBeNull();
   });
 });

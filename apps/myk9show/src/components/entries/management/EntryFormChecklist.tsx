@@ -194,8 +194,8 @@ export function EntryFormChecklist({
                   actions={
                     door.kind === 'unavailable' ? (
                       <p className="max-w-56 text-sm text-muted-foreground">
-                        This show&apos;s trial is not loaded on this device. Restart the app to add
-                        the number.
+                        This show&apos;s trial is not loaded on this device. Reconnect so the show
+                        can load, then try again.
                       </p>
                     ) : door.kind === 'add' ? (
                       <Button

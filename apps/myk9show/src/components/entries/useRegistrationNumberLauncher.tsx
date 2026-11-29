@@ -27,15 +27,15 @@ export function useRegistrationNumberLauncher(): {
   const [openRequested, setOpenRequested] = useState(false);
   const [editRequested, setEditRequested] = useState<Registration | null>(null);
 
-  // A registration that exists with a blank number is completed by editing it; Add would insert
-  // a second one for the registry, which the database refuses. One that already has a number is
-  // a number saved on this device that the held flag has not caught up with (offline): say so
-  // rather than queue a duplicate insert.
+  // Open what this device has. A registration for the registry opens in Edit, blank or not (Add
+  // would insert a second one the database refuses, and Edit shows a number that is already
+  // there). With none, Add opens on the trial's registry, but only when the dog's registrations
+  // were fully read: a partial read cannot say there is none. Nothing here states sync state.
   const requestNumber = (dog: Dog, registryId: string) => {
     const existing = registryRegistration(dog, registryId);
-    if (existing && toDogRegistrationLike(existing).registration_number?.trim()) {
-      notifications.info(
-        `${dog.callName} already has a ${registryId} number saved. The hold clears once it is sent.`
+    if (!existing && dog.registrationsReadComplete === false) {
+      notifications.warning(
+        `${dog.callName}'s registrations have not fully loaded on this device. Reconnect and try again.`
       );
       return;
     }

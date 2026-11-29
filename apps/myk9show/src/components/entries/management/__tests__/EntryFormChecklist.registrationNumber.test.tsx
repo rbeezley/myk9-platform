@@ -106,7 +106,9 @@ describe('EntryFormChecklist registration number item', () => {
   it('says the trial is not loaded, with no button, when the entry has no list row to open', () => {
     renderChecklist(() => ({ kind: 'unavailable' }));
 
-    expect(screen.getByText(/trial is not loaded on this device/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/trial is not loaded on this device. Reconnect so the show can load/i)
+    ).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /add registration number/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /add registration number/i })).toBeNull();
   });

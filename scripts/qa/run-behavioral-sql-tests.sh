@@ -309,6 +309,7 @@ TEST_FILES=(
   "$TEST_DIR/myk9_1957_stripe_nightly_reconcile_test.sql"
   "$TEST_DIR/myk9_2432_result_submission_withdraw_test.sql"
   "$TEST_DIR/golden_replay_trial_27835_test.sql"
+  "$TEST_DIR/myk9_2604_admin_user_list_grant_expiry_test.sql"
   "$TEST_DIR/schema_security_invariants_test.sql"
 )
 

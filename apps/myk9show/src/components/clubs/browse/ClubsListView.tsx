@@ -6,10 +6,14 @@ import { DataTable } from '@/components/ui/data-table';
 import { getClubInitials } from '@/components/clubs/ClubDetails/utils';
 import { getClubLocation, getClubTypeLabel } from './clubsExport';
 import type { Club } from '@/types/club-types';
+import { ClubNeedsLines } from './ClubNeedsLines';
+import type { ClubNeed } from './clubNeeds';
 
 interface ClubsListViewProps {
   clubs: Club[];
   clubShowCounts: Map<string, number>;
+  /** Site admin only: what each club still needs (MYK9-2514). */
+  clubNeeds?: Map<string, ClubNeed[]>;
 }
 
 interface ClubTableRow extends Club {
@@ -19,7 +23,11 @@ interface ClubTableRow extends Club {
   location: string;
 }
 
-export const ClubsListView: React.FC<ClubsListViewProps> = ({ clubs, clubShowCounts }) => {
+export const ClubsListView: React.FC<ClubsListViewProps> = ({
+  clubs,
+  clubShowCounts,
+  clubNeeds,
+}) => {
   const navigate = useNavigate();
 
   const rows = React.useMemo<ClubTableRow[]>(
@@ -57,8 +65,12 @@ export const ClubsListView: React.FC<ClubsListViewProps> = ({ clubs, clubShowCou
               )}
               <div className="min-w-0">
                 <div className="truncate font-medium">{club.name}</div>
-                {club.description && (
-                  <div className="truncate text-xs text-muted-foreground">{club.description}</div>
+                {clubNeeds?.get(club.id)?.length ? (
+                  <ClubNeedsLines needs={clubNeeds.get(club.id)} />
+                ) : (
+                  club.description && (
+                    <div className="truncate text-xs text-muted-foreground">{club.description}</div>
+                  )
                 )}
               </div>
             </div>
@@ -104,7 +116,7 @@ export const ClubsListView: React.FC<ClubsListViewProps> = ({ clubs, clubShowCou
         cell: ({ row }) => <span>{row.original.upcomingShowCount}</span>,
       },
     ],
-    []
+    [clubNeeds]
   );
 
   return (

@@ -10,11 +10,13 @@ const ADMIN_PAGES = [
 
 describe('admin routes idle preload', () => {
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
-    vi.doUnmock('@/pages/admin/AdminDashboard');
+    for (const page of ADMIN_PAGES) vi.doUnmock(page);
   });
 
   it('requests no admin page chunk when the route module loads and the browser goes idle', async () => {
+    vi.useFakeTimers();
     vi.resetModules();
     const requested: string[] = [];
     for (const page of ADMIN_PAGES) {
@@ -23,13 +25,13 @@ describe('admin routes idle preload', () => {
         return { default: () => null };
       });
     }
-    // Run every idle callback and timer right away, so a scheduled preload would show up.
+    // Run idle callbacks right away, so a scheduled preload would show up.
     vi.stubGlobal('requestIdleCallback', (cb: () => void) => {
       cb();
       return 0;
     });
     await import('./adminRoutes');
-    await new Promise(resolve => setTimeout(resolve, 2100));
+    await vi.advanceTimersByTimeAsync(2100);
     expect(requested).toEqual([]);
   });
 });

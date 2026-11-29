@@ -16,6 +16,7 @@ import type { EnrollmentCardProps } from './EnrollmentCard.types';
 import type { ShowRegistrationGroup } from './showRegistrationProjection';
 import { getRegistrationReviewLabel } from './reviewStateLabels';
 import { EntryFormChecklist } from './EntryFormChecklist';
+import type { RegistrationNumberDoor } from './registrationNumberDoor';
 import { EntryFormFooter } from './EntryFormFooter';
 import { EntryFormHeaderMenu } from './EntryFormHeaderMenu';
 import { buildFormChecklist, entryDogKey } from './formChecklist';
@@ -35,6 +36,8 @@ interface EntryFocusedRegistrationProps extends Omit<EnrollmentCardProps, 'group
   focusHeadingOnMount?: boolean;
   /** Re-reads the page's entries after a check-in, handed the ids whose writes were stored. */
   onRefreshEntries?: EntriesRefresh | undefined;
+  /** Where the checklist's "Add number" goes for a held entry (MYK9-2591). */
+  registrationNumberDoor?: ((entry: EntryManagementEntry) => RegistrationNumberDoor) | undefined;
 }
 
 const reviewLabel = getRegistrationReviewLabel;
@@ -45,6 +48,7 @@ export function EntryFocusedRegistration({
   onBulkStatusChange,
   focusHeadingOnMount = false,
   onRefreshEntries,
+  registrationNumberDoor,
   ...enrollmentCardProps
 }: EntryFocusedRegistrationProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -176,7 +180,7 @@ export function EntryFocusedRegistration({
           checklist={checklist}
           onBulkStatusChange={onBulkStatusChange}
           onOpenArmbandDialog={enrollmentCardProps.onOpenArmbandDialog}
-          onOpenEditEntry={enrollmentCardProps.onOpenEditEntry}
+          registrationNumberDoor={registrationNumberDoor}
           onCheckInAll={entryIds => void checkIn.checkIn(registration.exhibitorName, entryIds)}
           checkInBusy={checkIn.busyIds.size > 0}
           checkInUnknown={checkIn.scheduleFailed}

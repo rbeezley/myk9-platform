@@ -48,6 +48,8 @@ import { ShowDeskReturnLink } from '@/features/show-map/cockpit/ShowDeskReturnLi
 import { EntryManagementUnresolvedShow } from './EntryManagementUnresolvedShow';
 import { EntryManagementExceptionPanes } from './EntryManagementExceptionPanes';
 import { useRegistrationNeededEntries } from '@/hooks/useRegistrationNeededEntries';
+import { useRegistrationNumberLauncher } from '@/components/entries/useRegistrationNumberLauncher';
+import { buildRegistrationNumberDoor } from '@/components/entries/management/registrationNumberDoor';
 import { registerCommandMenuContext } from '@/features/command-menu/commandMenuContextStore';
 import { useManagementRefreshAfterWrite } from '@/hooks/storedManagementEntries';
 
@@ -190,6 +192,13 @@ const EntryManagementPage: React.FC = () => {
     useMoveUpRequestsCount(selectedShowId || null);
   // MYK9-1162: derived from the loaded entries, so the count and the pane agree.
   const registrationNeeded = useRegistrationNeededEntries(selectedShowId, entries);
+  // MYK9-2591: the entry form checklist's "Add number" opens the same Add registration panel the
+  // Registration number needed list does; a dog that is not loaded gets a link to that list.
+  const registrationNumber = useRegistrationNumberLauncher();
+  const registrationNumberDoor = buildRegistrationNumberDoor({
+    rows: registrationNeeded.rows,
+    requestNumber: registrationNumber.requestNumber,
+  });
   // Pull / Withdraw on a held entry is the registration's own entry form (one concern,
   // one page): focus it in the All view rather than re-implement those actions here.
   const openEntryForm = (entry: EntryManagementEntry) => {
@@ -476,6 +485,7 @@ const EntryManagementPage: React.FC = () => {
                     sendDecisionEmailsUnasked={showSendsDecisionEmailsUnasked(selectedShowRecord)}
                     onCheckInStatusChange={handleCheckInStatusChange}
                     onOpenEditEntry={openEditEntry}
+                    registrationNumberDoor={registrationNumberDoor}
                     onOpenArmbandDialog={entry =>
                       setArmbandDialog({
                         open: true,
@@ -508,6 +518,7 @@ const EntryManagementPage: React.FC = () => {
                   />
                 </EntryPullProvider>
               </TrialSecretaryAccessProvider>
+              {registrationNumber.dialogs}
             </div>
           )}
         </>

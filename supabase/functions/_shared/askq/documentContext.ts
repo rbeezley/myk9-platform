@@ -1,3 +1,4 @@
+import { renderTaggedGuide } from './guideBlocks.ts';
 import type { AskQRulebookScope } from './types.ts';
 
 export interface AskQGuideAsset {
@@ -21,6 +22,8 @@ export interface BuildDocumentContextInput {
   rulebooks?: AskQRulebookAsset[];
   /** Leave out the rulebook section entirely, for a source that must not see rulebook text. */
   omitRulebookSection?: boolean;
+  /** Tag every guide block with its `[<guide id>#<n>]` id, for the support-mode block picks. */
+  tagGuideBlocks?: boolean;
 }
 
 export interface AskQRulebookScopeOption {
@@ -62,7 +65,7 @@ export function buildDocumentContext(input: BuildDocumentContextInput): string {
   const rulebooks = input.rulebooks ?? (input.rulebook ? [input.rulebook] : []);
   const sections = [
     `<verified_user_guides>
-${input.guides.map(formatGuide).join('\n\n')}
+${input.guides.map(guide => formatGuide(guide, input.tagGuideBlocks)).join('\n\n')}
 </verified_user_guides>`,
   ];
 
@@ -121,9 +124,9 @@ export function normalizeSportCode(
   return normalized;
 }
 
-function formatGuide(guide: AskQGuideAsset): string {
+function formatGuide(guide: AskQGuideAsset, tagBlocks = false): string {
   return `<guide id="${guide.id}" title="${escapeAttribute(guide.title)}" audience="${escapeAttribute(guide.audience)}">
-${guide.content}
+${tagBlocks ? renderTaggedGuide(guide) : guide.content}
 </guide>`;
 }
 

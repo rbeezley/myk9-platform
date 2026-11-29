@@ -6,7 +6,9 @@
  * secretary accepts. Online only: the request is awaited and never queued, and
  * offline the sheet says so rather than pretending to send.
  *
- * No fee line: a show has one entry fee and class fees are MYK9-1931.
+ * The fee difference for the chosen class reads "You owe the club $X" or "The
+ * club owes you $X" (MYK9-2571). Display only: the club settles it, the app
+ * never charges or refunds it.
  *
  * @module MyEntriesPage/modules/ChangeClassSheet
  */
@@ -44,6 +46,7 @@ import {
   minutesBeforeStart,
 } from '@/features/show-map/classChangeLateness';
 import { listChangeClassOptions } from './changeClassRow';
+import { ChangeClassFeeLine } from './ChangeClassFeeLine';
 
 export interface ChangeClassSheetProps {
   open: boolean;
@@ -56,6 +59,8 @@ export interface ChangeClassSheetProps {
   currentClassId: string | undefined;
   /** Every class this dog is already entered in at the show. */
   dogClassIds: ReadonlySet<string>;
+  /** `shows.allow_same_day_move_ups`; false hides other trials on the same day. */
+  allowSameDayMoveUps?: boolean | undefined;
   /** Re-read the entries once the server has the request. */
   onSent: () => void | Promise<void>;
 }
@@ -69,6 +74,7 @@ export const ChangeClassSheet: React.FC<ChangeClassSheetProps> = ({
   className,
   currentClassId,
   dogClassIds,
+  allowSameDayMoveUps,
   onSent,
 }) => {
   const isOnline = useQueryOnlineStatus();
@@ -82,6 +88,7 @@ export const ChangeClassSheet: React.FC<ChangeClassSheetProps> = ({
     classes: availability.classes,
     currentClassId,
     dogClassIds,
+    allowSameDayMoveUps,
   });
   const chosen = options.find(option => option.classId === targetClassId);
   // Asked inside the deadline still sends; the club is told it may not be accepted.
@@ -174,6 +181,17 @@ export const ChangeClassSheet: React.FC<ChangeClassSheetProps> = ({
               ))}
             </RadioGroup>
           </fieldset>
+
+          {/* Mounted only while open, so each opening quotes afresh (MYK9-2571). */}
+          {open && (
+            <ChangeClassFeeLine
+              showId={showId}
+              entryId={entryId}
+              candidateClassIds={options.map(option => option.classId)}
+              targetClassId={targetClassId}
+              isOnline={isOnline}
+            />
+          )}
 
           {isLate && (
             <Alert role="status">

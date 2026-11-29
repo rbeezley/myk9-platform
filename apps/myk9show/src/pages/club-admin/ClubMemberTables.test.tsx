@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { render, screen } from '@/test/utils/testUtils';
-import { MembersTable, OfficersTable } from './ClubMemberTables';
+import { MembersTable } from './ClubMemberTables';
 import { TYPE_BADGE_CLASSES, STATUS_BADGE_CLASSES } from './ClubMemberDialogs';
 import type { ClubMember, ClubOfficer } from '@/types/club-membership-types';
+import { memberRow, noopRoleActions } from './__tests__/clubPersonRowFixtures';
 
 const baseMember: ClubMember = {
   id: 'm1',
@@ -32,8 +33,8 @@ describe('MembersTable', () => {
   it('renders a member row with name and email', () => {
     render(
       <MembersTable
-        members={[baseMember]}
-        showManagerIds={new Set()}
+        rows={[memberRow(baseMember)]}
+        roleActions={noopRoleActions}
         searchQuery=""
         onAddMember={noop}
         onChangeType={noop}
@@ -49,8 +50,8 @@ describe('MembersTable', () => {
   it('shows the Show secretary badge when the member has show access', () => {
     render(
       <MembersTable
-        members={[baseMember]}
-        showManagerIds={new Set(['p1'])}
+        rows={[memberRow(baseMember, { isShowSecretary: true })]}
+        roleActions={noopRoleActions}
         searchQuery=""
         onAddMember={noop}
         onChangeType={noop}
@@ -65,8 +66,8 @@ describe('MembersTable', () => {
   it('renders the empty state with an Add Member CTA when there are no members', () => {
     render(
       <MembersTable
-        members={[]}
-        showManagerIds={new Set()}
+        rows={[]}
+        roleActions={noopRoleActions}
         searchQuery=""
         onAddMember={noop}
         onChangeType={noop}
@@ -82,8 +83,8 @@ describe('MembersTable', () => {
   it('renders the search-empty state without the Add Member CTA', () => {
     render(
       <MembersTable
-        members={[]}
-        showManagerIds={new Set()}
+        rows={[]}
+        roleActions={noopRoleActions}
         searchQuery="zzz"
         onAddMember={noop}
         onChangeType={noop}
@@ -99,8 +100,8 @@ describe('MembersTable', () => {
   it('uses a plain ASCII hyphen (no em dash) for a missing email', () => {
     render(
       <MembersTable
-        members={[{ ...baseMember, personEmail: undefined }]}
-        showManagerIds={new Set()}
+        rows={[memberRow({ ...baseMember, personEmail: undefined })]}
+        roleActions={noopRoleActions}
         searchQuery=""
         onAddMember={noop}
         onChangeType={noop}
@@ -115,28 +116,53 @@ describe('MembersTable', () => {
   });
 });
 
-describe('OfficersTable', () => {
-  it('renders an officer row and a 44px-floor accessible remove button', () => {
-    const onRemoveOfficer = vi.fn();
+describe('MembersTable officer rows (the old Officers table, MYK9-2364)', () => {
+  const typedOfficerRow = {
+    ...memberRow(baseMember),
+    key: 'officer:o1',
+    personId: null,
+    member: null,
+    name: 'Grace Hopper',
+    email: null,
+    officerTitles: [baseOfficer],
+  };
+
+  it('renders an officer as a name with a title badge and a 44px-floor action button', () => {
     render(
-      <OfficersTable
-        officers={[baseOfficer]}
-        onAssignOfficer={noop}
-        onRemoveOfficer={onRemoveOfficer}
+      <MembersTable
+        rows={[typedOfficerRow]}
+        roleActions={noopRoleActions}
+        searchQuery=""
+        onAddMember={noop}
+        onChangeType={noop}
+        onChangeStatus={noop}
+        onRemove={noop}
+        onToggleShowAccess={noop}
       />
     );
     expect(screen.getByText('Grace Hopper')).toBeInTheDocument();
-    const removeBtn = screen.getByRole('button', {
-      name: /remove grace hopper from president/i,
-    });
-    expect(removeBtn.className).toContain('h-11');
-    expect(removeBtn.className).toContain('w-11');
+    expect(screen.getByText('President')).toBeInTheDocument();
+    expect(screen.getByText('Not a club member')).toBeInTheDocument();
+    const actions = screen.getByRole('button', { name: 'Actions for Grace Hopper' });
+    expect(actions.className).toContain('h-11');
+    expect(actions.className).toContain('w-11');
   });
 
-  it('renders the officers empty state with an Assign Officer CTA', () => {
-    render(<OfficersTable officers={[]} onAssignOfficer={noop} onRemoveOfficer={noop} />);
-    expect(screen.getByText('No Officers Assigned')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /assign officer/i })).toBeInTheDocument();
+  it('shows a title badge a person holds next to the Show secretary badge', () => {
+    render(
+      <MembersTable
+        rows={[memberRow(baseMember, { isShowSecretary: true, officerTitles: [baseOfficer] })]}
+        roleActions={noopRoleActions}
+        searchQuery=""
+        onAddMember={noop}
+        onChangeType={noop}
+        onChangeStatus={noop}
+        onRemove={noop}
+        onToggleShowAccess={noop}
+      />
+    );
+    expect(screen.getByText('Show secretary')).toBeInTheDocument();
+    expect(screen.getByText('President')).toBeInTheDocument();
   });
 });
 
@@ -158,7 +184,10 @@ describe('membership badge tokens', () => {
     // had already been fixed - so it passed vacuously while two inline badges
     // in this very file still inherited hover:bg-primary/80.
     const source = readFileSync(resolve(__dirname, 'ClubMemberTables.tsx'), 'utf8');
-    const inlineBadges = source.match(/<Badge className="[^"]*"/g) ?? [];
+    const inlineBadges =
+      source.match(
+        /<Badge\s+(?:key=\{[^}]*\}\s+)?(?:title=\{[^}]*\}\s+)?className=(?:"[^"]*"|\{`[^`]*`\})/g
+      ) ?? [];
     expect(inlineBadges.length).toBeGreaterThan(0);
     inlineBadges.forEach(tag => {
       expect(tag).toMatch(/hover:bg-/);

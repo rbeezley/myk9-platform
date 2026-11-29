@@ -333,11 +333,14 @@ describe('CI wiring for the merge queue', () => {
     expect(mirrorWorkflow).toMatch(/^ {2}merge_group:\n {4}types: \[checks_requested\]$/m);
   });
 
-  it('runs Queue verdict only on main pushes, and only once the queue is switched on', () => {
-    // Without the variable the job is skipped, so no main push waits for a
-    // runner to run it while no queue exists (Codex round 8, #4219).
-    expect(jobs().get('queue-verdict')).toMatch(
-      /^ {4}if: github\.event_name == 'push' && vars\.MERGE_QUEUE_ENABLED == 'true'$/m
+  it('runs Queue verdict on every main push, with the queue step alone gated on the variable', () => {
+    // MYK9-2588: the tree step needs no queue, so the job is no longer
+    // var-gated; only the merge-queue step waits for MERGE_QUEUE_ENABLED.
+    const header = jobs().get('queue-verdict') ?? '';
+    expect(header).toMatch(/^ {4}if: github\.event_name == 'push'$/m);
+    expect(header).not.toContain('MERGE_QUEUE_ENABLED');
+    expect(ci).toMatch(
+      /id: queue\n {8}continue-on-error: true\n {8}if: vars\.MERGE_QUEUE_ENABLED == 'true'\n[\s\S]*?ci-queue-verdict\.sh/
     );
   });
 

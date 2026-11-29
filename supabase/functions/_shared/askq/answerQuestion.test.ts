@@ -5,12 +5,16 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   answerQuestion,
   escalationMarkers,
+  guideRefusalMarkers,
+  refusalMarkers,
   guideSourcesForEvent,
   routeMarkers,
   type AnswerQuestionInput,
   type AnsweredQuestion,
 } from './answerQuestion.ts';
 import { ASKQ_GUIDES, ASKQ_RULEBOOKS } from './documentAssets.ts';
+import { blockIdFor, pickReply } from './guideBlockTestHelpers.ts';
+import { getGuideBlocks } from './guideBlocks.ts';
 import { CLASSIFIER_SYSTEM_PROMPT, type AskQSource } from './sourceClassifier.ts';
 import { NEEDS_SHOW_SENTENCE, NO_GUIDE_ANSWER_SENTENCE, SHOW_DATA_LABEL } from './sourceJoin.ts';
 import { TOOLS } from './toolDefinitions.ts';
@@ -21,8 +25,10 @@ const SERVICE_FEE =
   'The service fee you paid at checkout is not refunded, including when the show is cancelled.';
 const LATE_ENTRY =
   'Same flow as entering for someone else. The row is greyed, with the reason, when no class has room.';
-const GUIDE_REPLY = `SUPPORT_ANSWER\nSUPPORT_QUOTE [exhibitor-guide]: "${ENTRY_FEE_ONLY} ${SERVICE_FEE}"`;
-const LATE_ENTRY_REPLY = `SUPPORT_ANSWER\nSUPPORT_QUOTE [secretary-guide]: "${LATE_ENTRY}"`;
+const FEE_BLOCK = blockIdFor('exhibitor-guide', ENTRY_FEE_ONLY);
+const GUIDE_REPLY = pickReply(FEE_BLOCK);
+const fabricatedReply = pickReply('exhibitor-guide#99999');
+const LATE_ENTRY_REPLY = pickReply(blockIdFor('secretary-guide', LATE_ENTRY));
 const RULE_REPLY = 'Using AKC Scent Work rules:\nA dog in season may be withdrawn.';
 
 const akcRulebook = ASKQ_RULEBOOKS.find(rulebook => rulebook.id === 'akc-scent-work')!;
@@ -137,7 +143,7 @@ describe('golden questions, no mode sent', () => {
     expect(clean.recorded.showData).toEqual([]);
     expect(clean.recorded.rulebook).toEqual([]);
     expect(answered.sources).toEqual(['guides']);
-    expect(answered.text).toMatch(/^From the .*Exhibitor.*:\n“/);
+    expect(answered.text).toMatch(/^From the .*Exhibitor.*:\n\n/);
     expect(answered.text).toContain(ENTRY_FEE_ONLY);
     expect(answered.text).not.toContain('Extra prose');
     expect(answered.guideSources.map(source => source.id)).toEqual(['exhibitor-guide']);
@@ -277,16 +283,12 @@ describe('no prompt tells the user to switch modes or tabs (criterion 3)', () =>
 
 describe('guide claims fail closed (criterion 4)', () => {
   const proseThenAnswer = `Great question! Here is what I know: leave the class any time.\n${GUIDE_REPLY}`;
-  const fabricated = `SUPPORT_ANSWER\nSUPPORT_QUOTE [exhibitor-guide]: "You may withdraw until midnight the day before the show for a full refund."`;
-  const tooMany = [
-    'SUPPORT_ANSWER',
-    ...Array(4).fill(`SUPPORT_QUOTE [exhibitor-guide]: "${ENTRY_FEE_ONLY} ${SERVICE_FEE}"`),
-  ].join('\n');
+  const fabricated = fabricatedReply;
 
   it.each([
     ['introductory prose before the marker', proseThenAnswer],
-    ['a quote that is not in the guide', fabricated],
-    ['too many quotes', tooMany],
+    ['a block id that is not in any guide', fabricated],
+    ['a block id of the secretary guide, for an exhibitor', LATE_ENTRY_REPLY],
     ['a plain unmarked answer', 'You can leave a class from your entry and get a full refund.'],
     ['a handoff', 'SUPPORT_HANDOFF\nI need to get a person to help with that.'],
     ['an empty reply', ''],
@@ -304,8 +306,10 @@ describe('guide claims fail closed (criterion 4)', () => {
       showData: 'Withdrawn: 2.',
     });
     const answered = await run(model).promise;
-    expect(answered.text).toBe(`${SHOW_DATA_LABEL}\nWithdrawn: 2.\n\n${NO_GUIDE_ANSWER_SENTENCE}`);
+    // MYK9-2473: the refused guide half is left out, never printed as a refusal beside an answer.
+    expect(answered.text).toBe('Withdrawn: 2.');
     expect(answered.text).not.toContain('Great question');
+    expect(answered.guideRefusal).toEqual({ cause: 'handoff' });
   });
 
   it('escalates only when guides was the sole source on a supportMode request', async () => {
@@ -313,7 +317,7 @@ describe('guide claims fail closed (criterion 4)', () => {
       supportMode: true,
     }).promise;
     expect(sole.escalation?.escalate).toBe(true);
-    expect(sole.escalationCause).toBe('quote_rejected');
+    expect(sole.escalationCause).toBe('handoff');
 
     const plain = await run(stubModel({ verdict: ['guides'], guides: fabricated })).promise;
     expect(plain.escalation).toBeNull();
@@ -324,11 +328,54 @@ describe('guide claims fail closed (criterion 4)', () => {
       { supportMode: true }
     ).promise;
     expect(shared.escalation).toBeNull();
-    expect(shared.text).toBe(`${NO_GUIDE_ANSWER_SENTENCE}\n\n${RULE_REPLY}`);
+    // MYK9-2473: "could not find a verified guide answer" is never shown with an answer under it.
+    expect(shared.text).toBe(RULE_REPLY);
+    expect(shared.text).not.toContain(NO_GUIDE_ANSWER_SENTENCE);
+  });
+
+  it('records why the guides refused on a mixed route, where nothing escalates (MYK9-2473)', async () => {
+    const shared = await run(
+      stubModel({ verdict: ['guides', 'rulebook'], guides: fabricated, rulebook: RULE_REPLY }),
+      { supportMode: true }
+    ).promise;
+    expect(shared.escalation).toBeNull();
+    expect(shared.guideRefusal?.cause).toBe('handoff');
+    expect(guideRefusalMarkers(shared.guideRefusal)).toEqual(['support_handoff']);
+    // What index.ts logs: the refusal alone here, and the escalation when it is the whole reply.
+    // The unknown id is logged beside the handoff.
+    expect(refusalMarkers(shared)).toEqual(['support_handoff', 'support_block_unknown']);
+    const sole = await run(stubModel({ verdict: ['guides'], guides: fabricated }), {
+      supportMode: true,
+    }).promise;
+    expect(refusalMarkers(sole)).toEqual([
+      'support_escalation',
+      'support_handoff',
+      'support_block_unknown',
+    ]);
+    expect(refusalMarkers(sole)[0]).toBe('support_escalation');
+    expect(guideRefusalMarkers(null)).toEqual([]);
+    expect(guideRefusalMarkers({ cause: 'handoff' })).toEqual(['support_handoff']);
+  });
+
+  // Codex review of #4464: neither of these is an answer, so the guide refusal stays in the reply.
+  it('keeps the guide refusal beside a needs-a-show notice or a rulebook question', async () => {
+    const noShow = await run(stubModel({ verdict: ['show_data', 'guides'], guides: fabricated }), {
+      userContext: noShowContext,
+      showRulebooks: [],
+    }).promise;
+    expect(noShow.text).toBe(`${NEEDS_SHOW_SENTENCE}\n\n${NO_GUIDE_ANSWER_SENTENCE}`);
+
+    const whichRulebook = await run(
+      stubModel({ verdict: ['guides', 'rulebook'], guides: fabricated }),
+      { userContext: noShowContext, showRulebooks: [] }
+    ).promise;
+    expect(whichRulebook.text.startsWith(`${NO_GUIDE_ANSWER_SENTENCE}\n\nWhich rulebook`)).toBe(
+      true
+    );
   });
 });
 
-describe('money pre-check runs only on guides-only routes (supportMode)', () => {
+describe('pre-check runs only on guides-only routes (supportMode)', () => {
   it('answers a show-data question that uses money words', async () => {
     const model = stubModel({ verdict: ['show_data'], showData: 'Paid entries: 12.' });
     const answered = await run(model, {
@@ -359,19 +406,21 @@ describe('money pre-check runs only on guides-only routes (supportMode)', () => 
     expect(answered.escalation).toBeNull();
   });
 
-  it('still escalates a guide refund question without calling the guides model', async () => {
-    const model = stubModel({ verdict: ['guides'], guides: GUIDE_REPLY });
+  // MYK9-2505 (owner, option 1): a refund request reaches the guides model, which hands it off.
+  it('lets the guides model decide a refund request, and its hand-off escalates', async () => {
+    const model = stubModel({ verdict: ['guides'], guides: 'SUPPORT_HANDOFF' });
     const answered = await run(model, {
-      message: 'Can I get a refund for my entry?',
+      message: 'Please refund my entry.',
       supportMode: true,
     }).promise;
-    expect(answered.escalation).toMatchObject({ escalate: true, reason: 'payment_or_refund' });
-    expect(model.recorded.guides).toHaveLength(0);
+    expect(model.recorded.guides).toHaveLength(1);
+    expect(answered.escalation).toMatchObject({ escalate: true });
+    expect(answered.escalationCause).toBe('handoff');
   });
 
   it('does not pre-check outside supportMode', async () => {
     const model = stubModel({ verdict: ['guides'], guides: GUIDE_REPLY });
-    const answered = await run(model, { message: 'Can I get a refund for my entry?' }).promise;
+    const answered = await run(model, { message: 'Please refund my entry.' }).promise;
     expect(answered.escalation).toBeNull();
     expect(model.recorded.guides).toHaveLength(1);
   });
@@ -407,47 +456,44 @@ describe('money pre-check runs only on guides-only routes (supportMode)', () => 
     expect(runTool).not.toHaveBeenCalled();
   });
 
-  describe('classifier failure still pre-checks money questions', () => {
-    const refund = 'Can I get a refund for my entry?';
+  // MYK9-2505 (owner, option 1): a support-mode classifier failure answers from the guides alone,
+  // for every question, so no wording decides whether show data or the rulebook is read.
+  describe('a classifier failure in support mode uses the guides alone', () => {
+    it.each(['Please refund my entry.', 'When will I get my money back?', 'Where is my deposit?'])(
+      'reads no show data or rulebook when the classifier throws: %s',
+      async message => {
+        const model = stubModel({ verdict: ['guides'], showData: 'x', rulebook: RULE_REPLY });
+        const call: ModelCall = async (messages, tools, system, max) => {
+          if (system === CLASSIFIER_SYSTEM_PROMPT) throw new Error('outage');
+          return model.call(messages, tools, system, max);
+        };
+        const { promise, runTool } = run(model, { call, message, supportMode: true });
+        const answered = await promise;
+        expect(answered.sources).toEqual(['guides']);
+        expect(model.recorded.guides).toHaveLength(1);
+        expect(model.recorded.showData).toHaveLength(0);
+        expect(model.recorded.rulebook).toHaveLength(0);
+        expect(runTool).not.toHaveBeenCalled();
+        expect(answered.escalation).toMatchObject({ escalate: true });
+      }
+    );
 
-    it('escalates when the classifier throws, calling no show-data or rulebook model', async () => {
-      const model = stubModel({ verdict: ['guides'], showData: 'x', rulebook: RULE_REPLY });
-      const call: ModelCall = async (messages, tools, system, max) => {
-        if (system === CLASSIFIER_SYSTEM_PROMPT) throw new Error('outage');
-        return model.call(messages, tools, system, max);
-      };
-      const { promise, runTool } = run(model, { call, message: refund, supportMode: true });
-      const answered = await promise;
-      expect(answered.escalation).toMatchObject({ escalate: true, reason: 'payment_or_refund' });
-      expect(model.recorded.showData).toHaveLength(0);
-      expect(model.recorded.rulebook).toHaveLength(0);
-      expect(model.recorded.guides).toHaveLength(0);
-      expect(runTool).not.toHaveBeenCalled();
-    });
-
-    it('escalates when the classifier returns garbage', async () => {
-      const model = stubModel({ verdict: 'I am not JSON', showData: 'x', rulebook: RULE_REPLY });
-      const { promise, runTool } = run(model, { message: refund, supportMode: true });
-      const answered = await promise;
-      expect(answered.escalation).toMatchObject({ escalate: true, reason: 'payment_or_refund' });
-      expect(model.recorded.showData).toHaveLength(0);
-      expect(model.recorded.rulebook).toHaveLength(0);
-      expect(runTool).not.toHaveBeenCalled();
-    });
-
-    it('still answers an ordinary question on a classifier failure', async () => {
-      const model = stubModel({ verdict: 'garbage', showData: 'Running now: 2.' });
-      const answered = await run(model, {
-        message: 'What is running now?',
+    it('answers an ordinary question from the guides when the classifier returns garbage', async () => {
+      const model = stubModel({ verdict: 'garbage', guides: GUIDE_REPLY, showData: 'x' });
+      const { promise, runTool } = run(model, {
+        message: 'How do I time a two-area search?',
         supportMode: true,
-      }).promise;
-      expect(answered.escalation).toBeNull();
+      });
+      const answered = await promise;
+      expect(answered.sources).toEqual(['guides']);
+      expect(model.recorded.showData).toHaveLength(0);
+      expect(runTool).not.toHaveBeenCalled();
     });
   });
 
   it('logs the pre-check under its own marker, apart from a guide refusal', async () => {
     const pre = await run(stubModel({ verdict: ['guides'] }), {
-      message: 'Can I get a refund for my entry?',
+      message: 'How do I delete my dog profile?',
       supportMode: true,
     }).promise;
     expect(escalationMarkers(pre.escalationCause)).toEqual([
@@ -463,10 +509,38 @@ describe('money pre-check runs only on guides-only routes (supportMode)', () => 
       'support_escalation',
       'support_handoff',
     ]);
-    expect(escalationMarkers('quote_rejected')).toEqual([
-      'support_escalation',
-      'support_quote_rejected',
-    ]);
+    expect(escalationMarkers('handoff')).toEqual(['support_escalation', 'support_handoff']);
+  });
+});
+
+describe('picks the parser dropped or cut are logged (MYK9-2574)', () => {
+  it('logs support_block_unknown beside an answer that still printed', async () => {
+    const model = stubModel({
+      verdict: ['guides'],
+      guides: pickReply(FEE_BLOCK, 'exhibitor-guide#99999'),
+    });
+    const answered = await run(model, { supportMode: true }).promise;
+    expect(answered.escalation).toBeNull();
+    expect(answered.text).toContain(ENTRY_FEE_ONLY);
+    expect(refusalMarkers(answered)).toEqual(['support_block_unknown']);
+  });
+
+  it('logs support_block_truncated when more than 6 blocks were picked', async () => {
+    const quickstart = ASKQ_GUIDES.find(g => g.id === 'judge-steward-quickstart')!;
+    const ids = getGuideBlocks(quickstart)
+      .slice(0, 7)
+      .map(b => b.id);
+    const answered = await run(stubModel({ verdict: ['guides'], guides: pickReply(...ids) }), {
+      supportMode: true,
+    }).promise;
+    expect(answered.guideSources).toHaveLength(6);
+    expect(refusalMarkers(answered)).toEqual(['support_block_truncated']);
+  });
+
+  it('never asks the model a second time', async () => {
+    const model = stubModel({ verdict: ['guides'], guides: fabricatedReply });
+    await run(model, { supportMode: true }).promise;
+    expect(model.recorded.guides).toHaveLength(1);
   });
 });
 

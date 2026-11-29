@@ -36,3 +36,94 @@ describe('CI concurrency', () => {
     );
   });
 });
+
+/**
+ * MYK9-2588: a `main` push run skips its jobs when a PR run passed on the same
+ * tree. The PR run records the tree; the push run's Queue verdict job reads
+ * it. A recorder on a push run, or a verdict job still gated on the merge
+ * queue variable, would silently turn the whole mechanism off (or worse, make
+ * a push run vouch for other commits).
+ */
+describe('CI tested-tree wiring', () => {
+  const jobBlock = (id: string): string =>
+    ci.match(new RegExp(`^  ${id}:\\n((?:    .*\\n|\\s*\\n)+)`, 'm'))?.[0] ?? '';
+
+  it('records the tested tree on pull_request runs only, as the last step of Smoke scope', () => {
+    const scope = jobBlock('smoke-scope');
+    expect(scope).toContain('name: Record the tested tree');
+    const step = scope.slice(scope.indexOf('      - name: Record the tested tree'));
+    expect(step).toContain("if: github.event_name == 'pull_request'");
+    expect(step).toContain("::notice title=ci-tested-tree::tree=$(git rev-parse 'HEAD^{tree}')");
+    expect(step).toContain('smoke_run=${SMOKE_RUN} smoke_reason=${SMOKE_REASON}');
+    // last step: nothing after it in the job
+    expect(step.match(/^ {6}- /gm)).toHaveLength(1);
+    expect(ci.match(/title=ci-tested-tree/g)).toHaveLength(1);
+  });
+
+  it('runs Queue verdict on every main push, without the merge queue variable', () => {
+    const verdict = jobBlock('queue-verdict');
+    expect(verdict).toMatch(/^ {4}if: github\.event_name == 'push'$/m);
+    expect(verdict).toMatch(/^ {4}permissions:\n(?: {6}\w+: read\n)+/m);
+    for (const scope of ['actions', 'checks', 'contents', 'pull-requests']) {
+      expect(verdict).toContain(`${scope}: read`);
+    }
+  });
+
+  it('runs the tree step unless the queue step already answered true', () => {
+    const verdict = jobBlock('queue-verdict');
+    expect(verdict).toContain('bash scripts/qa/ci-tree-verdict.sh');
+    expect(verdict).toContain("if: steps.queue.outputs.tested != 'true'");
+    expect(verdict).toContain("if: vars.MERGE_QUEUE_ENABLED == 'true'");
+    expect(verdict).toContain('"$QUEUE_TESTED" == "true" || "$TREE_TESTED" == "true"');
+    expect(verdict).toContain('tested: ${{ steps.final.outputs.tested }}');
+    expect(verdict).toMatch(
+      /sparse-checkout: \|\n\s+scripts\/qa\/ci-queue-verdict\.sh\n\s+scripts\/qa\/ci-tree-verdict\.sh/
+    );
+  });
+
+  it('lets a failed checkout fall through to tested=false instead of failing the job', () => {
+    const verdict = jobBlock('queue-verdict');
+    expect(verdict).toMatch(/- uses: actions\/checkout@v7\n {8}continue-on-error: true\n/);
+  });
+
+  it('gives the tree step no smoke switch: a switched-off smoke job never counts', () => {
+    expect(jobBlock('queue-verdict')).not.toContain('SMOKE_CI_ENABLED');
+  });
+
+  it('lets a crashing verdict step fall through to tested=false instead of failing the job', () => {
+    const verdict = jobBlock('queue-verdict');
+    for (const id of ['queue', 'tree']) {
+      expect(verdict, id).toMatch(new RegExp(`id: ${id}\\n {8}continue-on-error: true\\n`));
+    }
+  });
+
+  const script = readFileSync(resolve(import.meta.dirname, 'ci-tree-verdict.sh'), 'utf8');
+
+  it('keeps the only smoke-skip reason the script accepts equal to the one smoke-scope writes', () => {
+    const accepted = script.match(/^smoke_ok_reason="(.*)"$/m)?.[1];
+    expect(accepted).toBeTruthy();
+    const written = [
+      ...jobBlock('smoke-scope').matchAll(/echo "reason=(.*?)" >>"\$GITHUB_OUTPUT"/g),
+    ].map(m => m[1]);
+    // The one "run=false" reason that is not an explicit label override.
+    expect(written).toContain(accepted);
+    expect(written).toContain('skipped by skip-smoke label');
+    expect(accepted).not.toBe('skipped by skip-smoke label');
+  });
+
+  it('only hard-codes job names that exist in ci.yml', () => {
+    const names = [...ci.matchAll(/^ {4}name: (.*)$/gm)].map(m => m[1]);
+    for (const name of [
+      'Queue verdict',
+      'Smoke scope',
+      'Quality Checks',
+      'Test',
+      'Build',
+      'A11y smoke',
+      'E2E PR Smoke',
+    ]) {
+      expect(names, name).toContain(name);
+      expect(script, name).toContain(`"${name}"`);
+    }
+  });
+});

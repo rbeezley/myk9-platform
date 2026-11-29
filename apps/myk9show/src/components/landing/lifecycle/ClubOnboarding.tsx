@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import {
@@ -7,12 +7,8 @@ import {
   TooManyClubRequestsError,
   requestNewClub,
 } from '@/services/database/club-access-requests.request';
-import {
-  clearClubOnboardingDraft,
-  readClubOnboardingDraft,
-  saveClubOnboardingDraft,
-} from './clubOnboardingDraft';
-import { buildClubOnboardingNote } from './clubOnboardingNote';
+import { useExhibitorProfile } from '@/hooks/useExhibitorProfile';
+import { accountContactName, buildClubOnboardingNote } from './clubOnboardingNote';
 import { scopesHoldClubRole } from './clubRoleLoaded';
 import { logger } from '@/services/LoggingService';
 import {
@@ -26,7 +22,11 @@ import {
   type ClubRegistryNumberInputs,
 } from '@/utils/clubRegistryNumbers';
 import { FieldError, fieldErrorControlProps, useSubmitFieldErrors } from '@/components/forms';
-import { buildSignInPathForRedirect } from '@/pages/SignInPage.helpers';
+import {
+  buildSignInPathForRedirect,
+  buildSignUpPathForRedirect,
+  isSignedIn,
+} from '@/pages/SignInPage.helpers';
 import { addYourClubPath, returnPathWithClub, safeReturnPath } from './landingCtas';
 
 // Club-onboarding form for the marketing homepage. Restyled onto the editorial
@@ -37,11 +37,14 @@ import { addYourClubPath, returnPathWithClub, safeReturnPath } from './landingCt
 // MYK9-2046: submitting creates the club at once, waiting for myK9Show
 // approval, and makes the signed-in requester its club admin and secretary
 // (request_new_club, one transaction). Nothing is public until the owner
-// approves. A visitor who is not signed in is sent to sign in first and comes
-// back to the form with what she typed.
+// approves. MYK9-2547: the form is for a signed-in visitor only. A visitor who is
+// not signed in is asked to sign in or create her account first (the sign-in
+// return path brings her back here, also from the confirmation email), so the
+// form never holds anything across a sign-up and her contact details come from
+// her account.
 
 export function ClubOnboarding() {
-  const { user, refreshPermissions, userWithRoles } = useAuthContext();
+  const { user, loading: authLoading, refreshPermissions, userWithRoles } = useAuthContext();
   const navigate = useNavigate();
   // The show wizard sends its own address here so a new host club leads back to the draft.
   const [searchParams] = useSearchParams();
@@ -49,12 +52,9 @@ export function ClubOnboarding() {
 
   // Form state
   const [clubName, setClubName] = useState('');
-  const [organization, setOrganization] = useState('');
   const [clubNumbers, setClubNumbers] = useState<ClubRegistryNumberInputs>(
     EMPTY_CLUB_REGISTRY_NUMBER_INPUTS
   );
-  const [contactName, setContactName] = useState('');
-  const [contactEmail, setContactEmail] = useState('');
   const [contactPhone, setContactPhone] = useState('');
   const [firstShowDate, setFirstShowDate] = useState('');
   const [message, setMessage] = useState('');
@@ -68,14 +68,13 @@ export function ClubOnboarding() {
 
   // MYK9-2214: the new club's role counts as loaded only when the auth context itself holds it
   // (the dashboard reads that, not a separate server read). Until then she stays here with a
-  // plain line; the moment it arrives the draft goes and she is sent to the dashboard.
+  // plain line; the moment it arrives she is sent to the dashboard.
   const rolesLoaded = Boolean(
     createdClubId && scopesHoldClubRole(userWithRoles?.scopes, createdClubId)
   );
   const rolesPending = Boolean(createdClubId) && !rolesLoaded;
   useEffect(() => {
     if (!createdClubId || !rolesLoaded) return;
-    clearClubOnboardingDraft();
     // Not when the wizard sent her here (returnTo leads back).
     if (!returnTo) navigate(`/secretary/dashboard?clubId=${encodeURIComponent(createdClubId)}`);
   }, [createdClubId, rolesLoaded, returnTo, navigate]);
@@ -85,64 +84,25 @@ export function ClubOnboarding() {
   const firstClubNumberId = `onb-${CLUB_REGISTRY_ORGS[0].toLowerCase()}-number`;
   const errors: Record<string, string> = {};
   if (!clubName.trim()) errors['onb-club-name'] = 'Enter the club name.';
-  if (!organization) errors['onb-organization'] = 'Choose an organization.';
   if (!hasClubRegistryNumber(clubNumbers)) errors[firstClubNumberId] = CLUB_NUMBER_REQUIRED_MESSAGE;
-  if (!contactName.trim()) errors['onb-contact-name'] = 'Enter your name.';
-  if (!contactEmail.trim()) errors['onb-contact-email'] = 'Enter your email address.';
-  else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail)) {
-    errors['onb-contact-email'] = 'Enter a valid email address.';
-  }
   const { shown, fail } = useSubmitFieldErrors(errors);
   const clubNumberError = shown[firstClubNumberId];
 
-  // Bring back what a signed-out visitor typed before she was sent to sign in.
-  const restored = useRef(false);
-  useEffect(() => {
-    if (restored.current) return;
-    restored.current = true;
-    const draft = readClubOnboardingDraft();
-    if (!draft) return;
-    setClubName(draft.clubName);
-    setOrganization(draft.organization);
-    setClubNumbers(draft.clubNumbers);
-    setContactName(draft.contactName);
-    setContactEmail(draft.contactEmail);
-    setContactPhone(draft.contactPhone);
-    setFirstShowDate(draft.firstShowDate);
-    setMessage(draft.message);
-  }, []);
-
-  // Pre-fill from the auth session, only into fields still empty (never over
-  // what the visitor typed or a restored draft).
-  const prefilled = useRef(false);
-  useEffect(() => {
-    if (user && !prefilled.current) {
-      prefilled.current = true;
-      const meta = user.user_metadata;
-      const firstName = (meta?.firstName as string) ?? (meta?.first_name as string) ?? '';
-      const lastName = (meta?.lastName as string) ?? (meta?.last_name as string) ?? '';
-      const fullName = [firstName, lastName].filter(Boolean).join(' ');
-      if (fullName) setContactName(current => current || fullName);
-      if (user.email) setContactEmail(current => current || (user.email ?? ''));
-    }
-  }, [user]);
+  // Contact name and email come from her account, never from typed fields.
+  const { profile } = useExhibitorProfile();
+  const contactEmail = user?.email ?? '';
+  const contactName = accountContactName({
+    profilePerson: profile?.person,
+    metadata: user?.user_metadata,
+    email: contactEmail,
+  });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (fail()) return;
 
-    if (!user) {
-      saveClubOnboardingDraft({
-        clubName,
-        organization,
-        clubNumbers,
-        contactName,
-        contactEmail,
-        contactPhone,
-        firstShowDate,
-        message,
-      });
-      navigate(buildSignInPathForRedirect(addYourClubPath(returnTo)));
+    if (!isSignedIn(user, authLoading)) {
+      setError('Sign in again to add your club.');
       return;
     }
 
@@ -155,7 +115,7 @@ export function ClubOnboarding() {
         clubName: clubName.trim(),
         clubNumbers: normalizeClubRegistryNumbers(clubNumbers),
         note: buildClubOnboardingNote({
-          organization,
+          clubNumbers: normalizeClubRegistryNumbers(clubNumbers),
           contactName,
           contactEmail,
           contactPhone,
@@ -164,8 +124,8 @@ export function ClubOnboarding() {
         }),
       });
       // She now holds club admin and secretary, which exempts her from the first-run
-      // profile step. Ask for the new roles; the draft (the other exemption) stays until the
-      // auth context actually holds the club (effect above). A failed refresh leaves her here.
+      // profile step. Ask for the new roles; she stays on this form's address (exempt too)
+      // until the auth context actually holds the club (effect above). A failed refresh leaves her here.
       try {
         await refreshPermissions();
       } catch (refreshError) {
@@ -209,10 +169,54 @@ export function ClubOnboarding() {
     }
   };
 
+  // A club already on myK9Show is joined, not added: shown before sign-in too, so she can pick
+  // the right path first.
+  const existingClubNote = (
+    <p className="l-fineprint">
+      Is your club already on myK9Show? Ask its admin to add you, or{' '}
+      <Link to="/request-access" className="l-btn-text inline-flex min-h-11 items-center">
+        find your club
+      </Link>
+      .
+    </p>
+  );
+
   // --- Card body: the form, or the confirmation once the club exists ---
   let card: React.ReactNode;
 
-  if (createdClubId) {
+  if (!createdClubId && !isSignedIn(user, authLoading)) {
+    // The form is for a signed-in visitor: say why, then send her to sign in or sign up, which
+    // brings her back to this form (also from the confirmation email, in a new tab).
+    const comeBack = addYourClubPath(returnTo);
+    card = authLoading ? (
+      <div className="l-onboard-card" role="status">
+        <p>Checking your sign-in...</p>
+      </div>
+    ) : (
+      <div className="l-onboard-card" data-testid="club-sign-in-gate">
+        <p className="l-success-title">Sign in or create your account to add your club.</p>
+        <p>
+          Adding a club makes you its admin and secretary, so it needs an account. You will come
+          straight back to the form.
+        </p>
+        <div className="l-submit-row">
+          <Link
+            to={buildSignInPathForRedirect(comeBack)}
+            className="l-btn l-btn-primary l-btn-lg inline-flex min-h-11 items-center"
+          >
+            Sign in
+          </Link>
+          <Link
+            to={buildSignUpPathForRedirect(comeBack)}
+            className="l-btn l-btn-ghost l-btn-lg inline-flex min-h-11 items-center"
+          >
+            Create account
+          </Link>
+        </div>
+        {existingClubNote}
+      </div>
+    );
+  } else if (createdClubId) {
     card = (
       <div className="l-onboard-card" role="status" aria-live="polite">
         <p className="l-success-title">Your club is waiting for myK9Show approval.</p>
@@ -291,28 +295,6 @@ export function ClubOnboarding() {
             )}
           </div>
 
-          <div>
-            <label className="l-lbl" htmlFor="onb-organization">
-              Organization
-            </label>
-            <select
-              id="onb-organization"
-              className="l-pill-input"
-              value={organization}
-              onChange={e => setOrganization(e.target.value)}
-              required
-              {...fieldErrorControlProps('onb-organization', shown['onb-organization'])}
-            >
-              <option value="">Select organization…</option>
-              {CLUB_REGISTRY_ORGS.map(org => (
-                <option key={org} value={org}>
-                  {org}
-                </option>
-              ))}
-            </select>
-            <FieldError field="onb-organization" message={shown['onb-organization']} />
-          </div>
-
           <fieldset className="l-field-stack">
             <legend className="l-lbl">Club numbers</legend>
             <p id="onb-club-numbers-help" className="l-fineprint">
@@ -343,43 +325,6 @@ export function ClubOnboarding() {
               </div>
             ))}
           </fieldset>
-
-          <div className="l-onboard-row">
-            <div>
-              <label className="l-lbl" htmlFor="onb-contact-name">
-                Contact name
-              </label>
-              <input
-                id="onb-contact-name"
-                className="l-pill-input"
-                type="text"
-                value={contactName}
-                onChange={e => setContactName(e.target.value)}
-                placeholder="Your full name"
-                autoComplete="name"
-                required
-                {...fieldErrorControlProps('onb-contact-name', shown['onb-contact-name'])}
-              />
-              <FieldError field="onb-contact-name" message={shown['onb-contact-name']} />
-            </div>
-            <div>
-              <label className="l-lbl" htmlFor="onb-contact-email">
-                Contact email
-              </label>
-              <input
-                id="onb-contact-email"
-                className="l-pill-input"
-                type="email"
-                value={contactEmail}
-                onChange={e => setContactEmail(e.target.value)}
-                placeholder="you@example.com"
-                autoComplete="email"
-                required
-                {...fieldErrorControlProps('onb-contact-email', shown['onb-contact-email'])}
-              />
-              <FieldError field="onb-contact-email" message={shown['onb-contact-email']} />
-            </div>
-          </div>
 
           <div className="l-onboard-row">
             <div>
@@ -433,21 +378,14 @@ export function ClubOnboarding() {
             className="l-btn l-btn-primary l-btn-lg min-h-11"
             disabled={submitting}
           >
-            {submitting ? 'Adding your club…' : user ? 'Add my club' : 'Sign in to add my club'}
+            {submitting ? 'Adding your club…' : 'Add my club'}
           </button>
         </div>
         <p className="l-fineprint">
-          {user
-            ? 'Your club is created right away. We review every new club before anything goes public.'
-            : 'You will sign in or create a free account first, then come straight back to this form.'}
+          Your club is created right away, under {contactEmail}. We review every new club before
+          anything goes public.
         </p>
-        <p className="l-fineprint">
-          Is your club already on myK9Show? Ask its admin to add you, or{' '}
-          <Link to="/request-access" className="l-btn-text inline-flex min-h-11 items-center">
-            find your club
-          </Link>
-          .
-        </p>
+        {existingClubNote}
       </form>
     );
   }

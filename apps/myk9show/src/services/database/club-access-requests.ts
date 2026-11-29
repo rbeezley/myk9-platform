@@ -75,12 +75,29 @@ export async function getPendingClubAccessRequests(): Promise<ClubAccessRequest[
   return ((data ?? []) as unknown as ClubAccessRequestDbRow[]).map(mapClubAccessRequest);
 }
 
+/**
+ * MYK9-2528: the clubs whose access request was declined. A declined club that was not
+ * deleted stays unauthorized, so Onboarding leaves it out of the waiting list by this set.
+ */
+export async function getDeclinedRequestClubIds(): Promise<string[]> {
+  const { data, error } = await supabase
+    .from('club_access_requests')
+    .select('created_club_id')
+    .eq('status', 'denied')
+    .not('created_club_id', 'is', null);
+
+  if (error) throw error;
+  return (data ?? []).flatMap(row => (row.created_club_id ? [row.created_club_id] : []));
+}
+
 export interface ReviewClubAccessRequestInput {
   requestId: string;
   decision: 'approved' | 'denied';
   existingClubId?: string | null;
   clubName?: string | null;
   reviewNote?: string | null;
+  /** MYK9-2513: with a decline, also delete the club the request created (refused while it has shows). */
+  deleteClub?: boolean;
 }
 
 export async function reviewClubAccessRequest(
@@ -92,6 +109,8 @@ export async function reviewClubAccessRequest(
     p_existing_club_id: input.existingClubId ?? null,
     p_club_name: input.clubName ?? null,
     p_review_note: input.reviewNote ?? null,
+    // Sent only when asked for, so every other call is the one the server already knew.
+    ...(input.deleteClub ? { p_delete_club: true } : {}),
   });
 
   if (error) throw error;

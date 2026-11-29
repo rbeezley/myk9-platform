@@ -123,8 +123,21 @@ export function useAtShowStaffDogs(showId: string | undefined): UseAtShowStaffDo
     isLoading: entriesQuery.isLoading || classList.isLoading || isHydrationPending,
     isComplete: hydration !== 'not-arrived',
     loadFailed: entriesQuery.isError || classList.error != null,
+    // The one Try again: re-read the local replica at once (a local read failure must not wait
+    // on the network), then the forced full sync (it also finishes a partial replica,
+    // MYK9-2507), then re-read what it stored. Offline the sync throws and the cached rows stay.
     onRetry: () => {
       void entriesQuery.refetch();
+      if (showId) {
+        void (async () => {
+          try {
+            await syncAtShowData(showId, { forceFullSync: true });
+          } catch {
+            /* offline: keep the cached rows */
+          }
+          await entriesQuery.refetch();
+        })();
+      }
       classList.refresh();
     },
   };

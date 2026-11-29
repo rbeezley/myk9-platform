@@ -10,6 +10,8 @@ vi.mock('../supabaseClient', () => ({ supabase: { rpc: mocks.rpc, from: vi.fn() 
 import {
   cancelClassChange,
   classChangeReasonLabel,
+  quoteClassChangeFees,
+  quoteClassChangeFeesBatch,
   requestClassChange,
 } from './classChangeRequests';
 import {
@@ -75,5 +77,104 @@ describe('copy', () => {
     const message = classChangeErrorMessage(null, CLASS_CHANGE_TAKE_BACK_FALLBACK_MESSAGE);
     expect(message).toMatch(/take that request back/);
     expect(message).not.toMatch(/send/);
+  });
+});
+
+describe('quoteClassChangeFees (MYK9-2571)', () => {
+  it('calls the quote with the entry and the classes asked about', async () => {
+    mocks.rpc.mockResolvedValue({ data: [], error: null });
+    await quoteClassChangeFees('entry-1', ['class-2', 'class-3']);
+    expect(mocks.rpc).toHaveBeenCalledWith('quote_class_change_fees', {
+      p_entry_id: 'entry-1',
+      p_to_class_ids: ['class-2', 'class-3'],
+    });
+  });
+
+  it('reads each row, and an unpriced or 0 fee as unknown', async () => {
+    mocks.rpc.mockResolvedValue({
+      data: [
+        { to_class_id: 'class-2', from_fee: 30, to_fee: '45.00' },
+        { to_class_id: 'class-3', from_fee: 30, to_fee: null },
+        { to_class_id: 'class-4', from_fee: 0, to_fee: 25 },
+      ],
+      error: null,
+    });
+    expect(await quoteClassChangeFees('entry-1', ['class-2', 'class-3', 'class-4'])).toEqual({
+      'class-2': { fromFee: 30, toFee: 45 },
+      'class-3': { fromFee: 30, toFee: null },
+      'class-4': { fromFee: null, toFee: 25 },
+    });
+  });
+
+  it('throws on a failed quote, and asks nothing for no classes', async () => {
+    mocks.rpc.mockResolvedValue({ data: null, error: { code: '42501' } });
+    await expect(quoteClassChangeFees('entry-1', ['class-2'])).rejects.toEqual({ code: '42501' });
+    mocks.rpc.mockClear();
+    expect(await quoteClassChangeFees('entry-1', [])).toEqual({});
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe('quoteClassChangeFeesBatch (MYK9-2571)', () => {
+  const PAIRS = [
+    { entryId: 'entry-1', toClassId: 'class-2' },
+    { entryId: 'entry-2', toClassId: 'class-3' },
+  ];
+
+  it('asks once, with the entries and classes as parallel arrays', async () => {
+    mocks.rpc.mockResolvedValue({ data: [], error: null });
+    await quoteClassChangeFeesBatch(PAIRS);
+    expect(mocks.rpc).toHaveBeenCalledTimes(1);
+    expect(mocks.rpc).toHaveBeenCalledWith('quote_class_change_fees_batch', {
+      p_entry_ids: ['entry-1', 'entry-2'],
+      p_to_class_ids: ['class-2', 'class-3'],
+    });
+  });
+
+  it('keys each row by entry and class, and reads an unpriced or 0 fee as unknown', async () => {
+    mocks.rpc.mockResolvedValue({
+      data: [
+        { entry_id: 'entry-1', to_class_id: 'class-2', from_fee: 30, to_fee: '45.00' },
+        { entry_id: 'entry-2', to_class_id: 'class-3', from_fee: 0, to_fee: null },
+      ],
+      error: null,
+    });
+    expect(await quoteClassChangeFeesBatch(PAIRS)).toEqual({
+      'entry-1:class-2': { fromFee: 30, toFee: 45 },
+      'entry-2:class-3': { fromFee: null, toFee: null },
+    });
+  });
+
+  it('splits more than 200 pairs into calls of at most 200 and keeps every answer', async () => {
+    const many = Array.from({ length: 201 }, (_, i) => ({
+      entryId: `entry-${i}`,
+      toClassId: `class-${i}`,
+    }));
+    mocks.rpc.mockImplementation(
+      async (_name: string, args: { p_entry_ids: string[]; p_to_class_ids: string[] }) => ({
+        data: args.p_entry_ids.map((entryId, i) => ({
+          entry_id: entryId,
+          to_class_id: args.p_to_class_ids[i],
+          from_fee: 25,
+          to_fee: 40,
+        })),
+        error: null,
+      })
+    );
+    const quotes = await quoteClassChangeFeesBatch(many);
+    expect(mocks.rpc).toHaveBeenCalledTimes(2);
+    expect(mocks.rpc.mock.calls[0][1].p_entry_ids).toHaveLength(200);
+    expect(mocks.rpc.mock.calls[1][1].p_entry_ids).toEqual(['entry-200']);
+    expect(quotes['entry-0:class-0']).toEqual({ fromFee: 25, toFee: 40 });
+    expect(quotes['entry-200:class-200']).toEqual({ fromFee: 25, toFee: 40 });
+    expect(Object.keys(quotes)).toHaveLength(201);
+  });
+
+  it('throws on a failed quote, and asks nothing for no pairs', async () => {
+    mocks.rpc.mockResolvedValue({ data: null, error: { code: '22023' } });
+    await expect(quoteClassChangeFeesBatch(PAIRS)).rejects.toEqual({ code: '22023' });
+    mocks.rpc.mockClear();
+    expect(await quoteClassChangeFeesBatch([])).toEqual({});
+    expect(mocks.rpc).not.toHaveBeenCalled();
   });
 });

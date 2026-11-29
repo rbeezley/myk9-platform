@@ -95,7 +95,7 @@ Include this boundary clearly near the front of the guide. Clubs get confused wh
 **Rough steps (qa-draft):**
 
 1. In the sidebar, open **My Club**, then **Members**.
-2. Open the **Show secretaries** tab, click **Appoint show secretary**, search by name or email, and select the person.
+2. Click **Add**, then **Appoint show secretary**, search by name or email, and select the person.
 3. Click **Appoint**.
 
 **Screenshots:** Members tab with the Show secretary badge.
@@ -190,8 +190,8 @@ This section maps to KB articles, not app steps. Each item is a standalone KB ar
 **Rough steps (qa-draft):**
 
 1. From the Club Admin sidebar, open **Members**.
-2. Existing club members are listed with their role (Club Admin / Secretary).
-3. To add a member: click **Add Member** → search for their account by email → assign a role → Save.
+2. Everyone with a part in the club is listed once, with role badges (Admin, Show secretary, officer titles). **View** filters by role; **Status** filters by membership status.
+3. To add a member: click **Add** → **Add member** → search for their account → choose a type → Add Member. The same menu adds an admin by email, appoints a show secretary and adds an officer by name.
 4. To remove a member: open the member row → **Remove** → confirm.
 
 **Screenshots:** Members list; add member dialog.

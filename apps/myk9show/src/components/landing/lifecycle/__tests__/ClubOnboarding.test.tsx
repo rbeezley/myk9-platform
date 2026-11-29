@@ -3,12 +3,12 @@ import { fireEvent, render, screen, waitFor, within } from '@/test/utils/testUti
 import { ClubOnboarding } from '../ClubOnboarding';
 import { UserRole } from '@/types/auth-types';
 import { BANNED_COPY } from '../lifecycleStories';
-import { readClubOnboardingDraft, saveClubOnboardingDraft } from '../clubOnboardingDraft';
 
 const mockSubmit = vi.fn();
 const mockRefreshPermissions = vi.hoisted(() => vi.fn());
 const mockNavigate = vi.hoisted(() => vi.fn());
 const auth = vi.hoisted(() => ({
+  loading: false,
   userWithRoles: undefined as undefined | { scopes: unknown[] },
   refreshPermissions: (...args: unknown[]) => mockRefreshPermissions(...args),
   user: null as null | {
@@ -22,6 +22,15 @@ const signedInUser = {
   email: 'club@example.com',
   user_metadata: { firstName: 'Pat', lastName: 'Morgan' },
 };
+
+const mockProfile = vi.hoisted(() => ({
+  person: undefined as undefined | { first_name: string; last_name: string },
+}));
+vi.mock('@/hooks/useExhibitorProfile', () => ({
+  useExhibitorProfile: () => ({
+    profile: mockProfile.person ? { person: mockProfile.person } : null,
+  }),
+}));
 
 vi.mock('@/hooks/useAuthContext', () => ({
   useAuthContext: () => auth,
@@ -52,27 +61,11 @@ function fillRequiredFields() {
   fireEvent.change(screen.getByLabelText(/club name/i), {
     target: { value: 'Tri-State Kennel Club' },
   });
-  fireEvent.change(screen.getByLabelText(/organization/i), { target: { value: 'AKC' } });
-  fireEvent.change(screen.getByLabelText(/contact name/i), { target: { value: 'Pat Morgan' } });
-  fireEvent.change(screen.getByLabelText(/contact email/i), {
-    target: { value: 'club@example.com' },
-  });
 }
 
 function submitForm() {
   fireEvent.submit(screen.getByRole('button', { name: /add my club/i }).closest('form')!);
 }
-
-const fullDraft = {
-  clubName: 'Tri-State Kennel Club',
-  organization: 'AKC',
-  clubNumbers: { AKC: '', UKC: '', ASCA: '' },
-  contactName: 'Pat Morgan',
-  contactEmail: 'club@example.com',
-  contactPhone: '',
-  firstShowDate: '',
-  message: '',
-};
 
 // What the auth provider holds once the refresh has applied the new club's role.
 const grantClubRole = () => {
@@ -87,9 +80,12 @@ describe('ClubOnboarding', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     sessionStorage.clear();
+    localStorage.clear();
     mockRefreshPermissions.mockImplementation(async () => grantClubRole());
     auth.userWithRoles = undefined;
     auth.user = signedInUser;
+    auth.loading = false;
+    mockProfile.person = undefined;
   });
 
   it('creates the club and points her at it, waiting for approval', async () => {
@@ -109,7 +105,7 @@ describe('ClubOnboarding', () => {
       expect.objectContaining({
         clubName: 'Tri-State Kennel Club',
         clubNumbers: { AKC: '123' },
-        note: expect.stringContaining('Organization: AKC'),
+        note: expect.stringMatching(/Registries: AKC #123\nContact: Pat Morgan <club@example.com>/),
       })
     );
   });
@@ -128,7 +124,6 @@ describe('ClubOnboarding', () => {
       expect(mockNavigate).toHaveBeenCalledWith('/secretary/dashboard?clubId=club-9')
     );
     expect(screen.queryByTestId('club-roles-pending')).not.toBeInTheDocument();
-    expect(readClubOnboardingDraft()).toBeNull();
   });
 
   it.each([
@@ -144,10 +139,9 @@ describe('ClubOnboarding', () => {
         mockRefreshPermissions.mockRejectedValue(new Error('offline'));
       },
     ],
-  ])('keeps her here, with her draft, when %s', async (_name, arrange) => {
+  ])('keeps her here when %s', async (_name, arrange) => {
     arrange();
     mockSubmit.mockResolvedValue(created);
-    saveClubOnboardingDraft(fullDraft);
     render(<ClubOnboarding />, { initialRoute: '/' });
     fillRequiredFields();
     fireEvent.change(screen.getByLabelText('AKC club number'), { target: { value: '123' } });
@@ -157,14 +151,12 @@ describe('ClubOnboarding', () => {
       "Your club was created. We couldn't load it yet; open your dashboard in a moment."
     );
     expect(mockNavigate).not.toHaveBeenCalled();
-    expect(readClubOnboardingDraft()).not.toBeNull();
   });
 
   it('retries the roles refresh from the recovery button and navigates only once the auth context holds the club role', async () => {
     mockRefreshPermissions.mockResolvedValue(undefined);
     mockSubmit.mockResolvedValue(created);
-    saveClubOnboardingDraft(fullDraft);
-    render(<ClubOnboarding />, { initialRoute: '/' });
+    render(<ClubOnboarding />, { initialRoute: '/?onboarding=true' });
     fillRequiredFields();
     fireEvent.change(screen.getByLabelText('AKC club number'), { target: { value: '123' } });
     submitForm();
@@ -175,7 +167,6 @@ describe('ClubOnboarding', () => {
     await waitFor(() => expect(mockRefreshPermissions).toHaveBeenCalledTimes(2));
     await screen.findByTestId('club-roles-pending');
     expect(mockNavigate).not.toHaveBeenCalled();
-    expect(readClubOnboardingDraft()).not.toBeNull();
 
     mockRefreshPermissions.mockImplementation(async () => grantClubRole());
     fireEvent.click(screen.getByRole('button', { name: /get your first show published/i }));
@@ -183,7 +174,6 @@ describe('ClubOnboarding', () => {
       expect(mockNavigate).toHaveBeenCalledWith('/secretary/dashboard?clubId=club-9')
     );
     expect(mockRefreshPermissions).toHaveBeenCalledTimes(3);
-    expect(readClubOnboardingDraft()).toBeNull();
   });
 
   it('does not navigate away when she came from the wizard', async () => {
@@ -229,52 +219,6 @@ describe('ClubOnboarding', () => {
     expect(screen.queryByRole('link', { name: /back to your show/i })).not.toBeInTheDocument();
   });
 
-  it('keeps the return target through the sign-in redirect', () => {
-    auth.user = null;
-    render(<ClubOnboarding />, { initialRoute: '/?onboarding=true&returnTo=%2Fwizard%3Fx%3D1' });
-    fillRequiredFields();
-    fireEvent.change(screen.getByLabelText('AKC club number'), { target: { value: '123' } });
-    fireEvent.submit(
-      screen.getByRole('button', { name: /sign in to add my club/i }).closest('form')!
-    );
-
-    const redirectTo = new URL(String(mockNavigate.mock.calls[0][0]), 'http://x').searchParams.get(
-      'redirectTo'
-    );
-    expect(redirectTo).toBe('/?onboarding=true&returnTo=%2Fwizard%3Fx%3D1#get-started');
-  });
-
-  it('loads her new roles before the saved draft is cleared, then shows success', async () => {
-    const order: string[] = [];
-    saveClubOnboardingDraft(fullDraft);
-    mockSubmit.mockResolvedValue(created);
-    mockRefreshPermissions.mockImplementation(async () => {
-      order.push(
-        readClubOnboardingDraft() ? 'refresh (draft still saved)' : 'refresh (draft gone)'
-      );
-      grantClubRole();
-    });
-    render(<ClubOnboarding />, { initialRoute: '/' });
-    fireEvent.change(screen.getByLabelText('AKC club number'), { target: { value: '123' } });
-    submitForm();
-
-    expect(await screen.findByText(/waiting for myK9Show approval/i)).toBeInTheDocument();
-    expect(order).toEqual(['refresh (draft still saved)']);
-    await waitFor(() => expect(readClubOnboardingDraft()).toBeNull());
-  });
-
-  it('still shows success and keeps the draft when the roles refresh fails', async () => {
-    saveClubOnboardingDraft(fullDraft);
-    mockSubmit.mockResolvedValue(created);
-    mockRefreshPermissions.mockRejectedValue(new Error('offline'));
-    render(<ClubOnboarding />, { initialRoute: '/' });
-    fireEvent.change(screen.getByLabelText('AKC club number'), { target: { value: '123' } });
-    submitForm();
-
-    expect(await screen.findByText(/waiting for myK9Show approval/i)).toBeInTheDocument();
-    expect(readClubOnboardingDraft()).not.toBeNull();
-  });
-
   it('refuses a taken club name in plain words with a way to reach us', async () => {
     const { ClubNameTakenError } = await import('@/services/database/club-access-requests.request');
     mockSubmit.mockRejectedValue(new ClubNameTakenError());
@@ -309,34 +253,84 @@ describe('ClubOnboarding', () => {
     expect(screen.queryByText(/try again/i)).not.toBeInTheDocument();
   });
 
-  it('says how to join a club already on myK9Show and offers only AKC, UKC and ASCA', () => {
+  it('says how to join a club already on myK9Show ', () => {
     render(<ClubOnboarding />, { initialRoute: '/' });
     expect(screen.getByText(/already on myK9Show\? Ask its admin to add you/i)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /find your club/i })).toHaveAttribute(
       'href',
       '/request-access'
     );
-    const options = within(screen.getByLabelText(/organization/i)).getAllByRole('option');
-    expect(options.map(o => o.textContent)).toEqual(['Select organization…', 'AKC', 'UKC', 'ASCA']);
   });
 
-  it('sends a signed-out visitor to sign in and keeps what she typed', () => {
-    auth.user = null;
-    const first = render(<ClubOnboarding />, { initialRoute: '/' });
-    fillRequiredFields();
-    fireEvent.change(screen.getByLabelText('UKC club number'), { target: { value: 'U-9' } });
-    fireEvent.submit(
-      screen.getByRole('button', { name: /sign in to add my club/i }).closest('form')!
-    );
-
-    expect(mockSubmit).not.toHaveBeenCalled();
-    expect(mockNavigate).toHaveBeenCalledTimes(1);
-    expect(String(mockNavigate.mock.calls[0][0])).toContain('/sign-in');
-
-    first.unmount();
+  it("uses the account profile's name for a Google or Apple account with no sign-up name", async () => {
+    mockSubmit.mockResolvedValue(created);
+    Object.assign(auth, { user: { id: 'user-2', email: 'g@example.com', user_metadata: {} } });
+    mockProfile.person = { first_name: 'Gale', last_name: 'Ortiz' };
     render(<ClubOnboarding />, { initialRoute: '/' });
-    expect(screen.getByLabelText(/club name/i)).toHaveValue('Tri-State Kennel Club');
-    expect(screen.getByLabelText('UKC club number')).toHaveValue('U-9');
+    fireEvent.change(screen.getByLabelText(/club name/i), { target: { value: 'Tri-State' } });
+    fireEvent.change(screen.getByLabelText('AKC club number'), { target: { value: '1' } });
+    submitForm();
+
+    await waitFor(() => expect(mockSubmit).toHaveBeenCalledTimes(1));
+    expect(mockSubmit.mock.calls[0]![0].note).toContain('Contact: Gale Ortiz <g@example.com>');
+  });
+
+  describe('signed out (MYK9-2547)', () => {
+    it('shows no form, says why, and sends her to sign in or sign up, then back to the form', () => {
+      auth.user = null;
+      render(<ClubOnboarding />, { initialRoute: '/?onboarding=true&returnTo=%2Fwizard%3Fx%3D1' });
+
+      expect(screen.getByText('Sign in or create your account to add your club.')).toBeVisible();
+      expect(screen.queryByLabelText(/club name/i)).not.toBeInTheDocument();
+      const back = '/?onboarding=true&returnTo=%2Fwizard%3Fx%3D1#get-started';
+      expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute(
+        'href',
+        `/sign-in?redirectTo=${encodeURIComponent(back)}`
+      );
+      expect(screen.getByRole('link', { name: 'Create account' })).toHaveAttribute(
+        'href',
+        `/sign-up?returnTo=${encodeURIComponent(back)}`
+      );
+    });
+
+    it('waits while sign-in is still loading instead of flashing the prompt', () => {
+      auth.user = null;
+      auth.loading = true;
+      render(<ClubOnboarding />, { initialRoute: '/' });
+      expect(screen.queryByTestId('club-sign-in-gate')).not.toBeInTheDocument();
+      expect(screen.queryByLabelText(/club name/i)).not.toBeInTheDocument();
+    });
+
+    it('shows the existing-club link before sign-in', () => {
+      Object.assign(auth, { user: { ...signedInUser, is_anonymous: true } });
+      render(<ClubOnboarding />, { initialRoute: '/' });
+      const gate = screen.getByTestId('club-sign-in-gate');
+      expect(within(gate).getByRole('link', { name: /find your club/i })).toHaveAttribute(
+        'href',
+        '/request-access'
+      );
+    });
+
+    it('treats an anonymous passcode session as signed out', () => {
+      Object.assign(auth, { user: { ...signedInUser, is_anonymous: true } });
+      render(<ClubOnboarding />, { initialRoute: '/' });
+      expect(screen.getByTestId('club-sign-in-gate')).toBeInTheDocument();
+    });
+  });
+
+  it('takes the contact from her account: no organization or contact fields, no phone needed', async () => {
+    mockSubmit.mockResolvedValue(created);
+    render(<ClubOnboarding />, { initialRoute: '/' });
+    expect(screen.queryByLabelText(/organization/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/contact name/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/contact email/i)).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/club name/i), { target: { value: 'Tri-State' } });
+    fireEvent.change(screen.getByLabelText('ASCA club number'), { target: { value: 'A-1' } });
+    submitForm();
+
+    await waitFor(() => expect(mockSubmit).toHaveBeenCalledTimes(1));
+    const note = mockSubmit.mock.calls[0]![0].note as string;
+    expect(note).toBe('Registries: ASCA #A-1\nContact: Pat Morgan <club@example.com>');
   });
 
   it('keeps a failed submission in the bottom line', async () => {

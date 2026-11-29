@@ -1,7 +1,7 @@
 import type { AskQGuideAsset, AskQRulebookAsset } from './documentContext.ts';
 import { buildGuidesPrompt, buildRulebookPrompt, buildShowDataPrompt } from './sourcePrompts.ts';
 import { parseSupportAnswer, type SupportEscalationPayload } from './supportMode.ts';
-import type { SupportQuoteRefusal, VerifiedGuideQuote } from './supportQuoteEvidence.ts';
+import type { SupportBlockNote, SupportQuoteRefusal, VerifiedGuideQuote } from './supportBlocks.ts';
 import { TOOLS } from './toolDefinitions.ts';
 import type { ClaudeContentBlock, ClaudeMessage, ModelCall, UserContext } from './types.ts';
 
@@ -21,14 +21,16 @@ function firstText(reply: { content: Array<{ type: string; text?: string }> }): 
 }
 
 export interface GuidesAnswer {
-  /** Verified-quote text, or null when the answer was refused. Never raw model text. */
+  /** The printed guide blocks, or null when the answer was refused. Never raw model text. */
   text: string | null;
   guideSources: VerifiedGuideQuote[];
   escalation: SupportEscalationPayload | null;
   escalationCause: SupportQuoteRefusal | null;
+  /** Picks dropped or cut, for the log: set on a handoff too. */
+  blockNotes: SupportBlockNote[];
 }
 
-/** Guides only, no tools. Whatever the model wrote is shown only if its quotes verify. */
+/** Guides only, no tools. The server prints the blocks the model picked; its own words never show. */
 export async function answerFromGuides(
   input: AnswererBase & { hasStaffRole: boolean; allGuides: AskQGuideAsset[] }
 ): Promise<GuidesAnswer> {
@@ -41,6 +43,7 @@ export async function answerFromGuides(
       guideSources: [],
       escalation: parsed.escalation,
       escalationCause: parsed.escalationCause,
+      blockNotes: parsed.blockNotes,
     };
   }
   return {
@@ -48,6 +51,7 @@ export async function answerFromGuides(
     guideSources: parsed.guideSources,
     escalation: null,
     escalationCause: null,
+    blockNotes: parsed.blockNotes,
   };
 }
 

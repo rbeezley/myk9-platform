@@ -16,7 +16,6 @@
 
 import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { ResultsPublicPrompt } from '@/components/preferences/ResultsPublicPrompt';
 import { ResultBadge } from '@/components/common/ResultBadge';
 import { getStatusDescriptor } from '@/components/status/statusIconGrammar';
 import {
@@ -31,7 +30,7 @@ import { ClassRequirementsDialog } from '@/features/at-show/slots/RequirementsDi
 import { formatStartTime } from '@/components/schedule/schedule-timeline.utils';
 import { runQueueStateNote } from '@myk9/ringside/run-queue';
 import { canLeaveClass } from './leaveClassRow';
-import { canChangeClass } from './changeClassRow';
+import { canChangeClass, classChangesClosedByShow } from './changeClassRow';
 import { ClassChangeRowControls } from './ClassChangeRowControls';
 import type { ClassRowKind } from './myShowDogState';
 import { CLASS_ROW_TEXT, classRowDisplay } from './classRowStatusText';
@@ -103,8 +102,6 @@ export interface MyShowClassRowProps {
    */
   showId: string;
   seenResultReleaseKeys: Set<string>;
-  /** This row is the page's one place to ask the results-public question (MYK9-1944). */
-  showResultsPrompt?: boolean | undefined;
   onCheckInClass: (cls: MyShowClass) => void;
   onOpenCheckIn: (order: MyEntry, cls: MyShowClass) => void;
   /**
@@ -132,7 +129,6 @@ export const MyShowClassRow: React.FC<MyShowClassRowProps> = ({
   showTrialNumber,
   showId,
   seenResultReleaseKeys,
-  showResultsPrompt = false,
   onCheckInClass,
   onOpenCheckIn,
   onLeaveClass,
@@ -176,6 +172,7 @@ export const MyShowClassRow: React.FC<MyShowClassRowProps> = ({
     unresolved: Boolean(cls.unresolved),
     hasShowId: showId !== '',
     entryStatus: cls.entryStatus,
+    closedByShowSwitch: classChangesClosedByShow(order, checkInContext.now),
   });
   // The same discriminator the row already shows. Two trials of one show can
   // run a class with the SAME display name, which is why RemoveFromClassDialog
@@ -283,6 +280,7 @@ export const MyShowClassRow: React.FC<MyShowClassRowProps> = ({
           dogName={dogName}
           showId={showId}
           dogClassIds={dogClassIds}
+          allowSameDayMoveUps={order?.allowSameDayMoveUps}
           canChange={canChange}
           onChanged={onClassChanged}
         />
@@ -402,19 +400,6 @@ export const MyShowClassRow: React.FC<MyShowClassRowProps> = ({
           >
             Result card
           </Button>
-        )}
-        {showResultsPrompt && showId !== '' && (
-          <ResultsPublicPrompt
-            showId={showId}
-            dogName={dogName}
-            className={cls.name}
-            placement={cls.finalPlacement}
-            handlerName={cls.handler}
-            handlerId={cls.handlerId}
-            ownerId={cls.dogOwnerId}
-            coOwnerId={cls.dogCoOwnerId}
-            isReleased={Boolean(cls.resultsReleasedAt)}
-          />
         )}
       </>
     );

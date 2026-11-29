@@ -16,7 +16,7 @@ import '@/test/utils/pageRenderWait';
 import { expectMenuBeforeUp } from '@/test/utils/ringsideHeaderAssertions';
 import { Routes, Route } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@/test/utils/testUtils';
+import { render, screen, fireEvent, waitFor, within } from '@/test/utils/testUtils';
 import { ReplicationSyncTestProvider } from '@/test/utils/ReplicationSyncTestProvider';
 import type { ReplicationSyncContextValue } from '@/context/ReplicationSyncContext';
 import { AtShowEntryListPage } from './AtShowEntryListPage';
@@ -459,6 +459,27 @@ describe('AtShowEntryListPage (Phase 1a shim)', () => {
     expect(await screen.findByText(/hasn't finished getting this show's data/)).toBeInTheDocument();
     expect(screen.getByText('Rex')).toBeInTheDocument();
     expect(screen.queryByText('Entries are not on this device')).not.toBeInTheDocument();
+    structureState.onDevice = true;
+  });
+
+  it('the partial notice offers one Try again that runs the forced full sync (MYK9-2507)', async () => {
+    renderPage();
+    expect(await screen.findByText('Rex')).toBeInTheDocument();
+    structureState.onDevice = false;
+    await createAtShowDataDependencies().forceSyncEntriesAndClasses('show-1');
+    const notice = (await screen.findByText(/hasn't finished getting this show's data/)).closest(
+      '[role="status"]'
+    ) as HTMLElement;
+    vi.mocked(replicatedEntriesTable.sync).mockClear();
+
+    fireEvent.click(within(notice).getByRole('button', { name: 'Try again' }));
+
+    await waitFor(() =>
+      expect(replicatedEntriesTable.sync).toHaveBeenCalledWith(
+        'show-1',
+        expect.objectContaining({ forceFullSync: true })
+      )
+    );
     structureState.onDevice = true;
   });
 

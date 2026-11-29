@@ -12,6 +12,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { formatEntryDateTime } from '@/lib/format/dates';
+import { ArmbandBadge } from '@/components/common/ArmbandBadge';
+import { armbandAccessibleName } from '@/utils/armbandUtils';
 
 export interface ClassChangeRequestView {
   id: string;
@@ -34,6 +36,11 @@ export interface ClassChangeRequestView {
   lateNote: string | null;
   /** "4 of 12 entered" for the class asked for; null when its count is unknown. */
   enteredNote: string | null;
+  /**
+   * "Exhibitor owes the club $5.00" / "The club owes the exhibitor $5.00"; null when
+   * the fees match or either is unknown (MYK9-2571). Display only: the club settles it.
+   */
+  feeNote?: string | null | undefined;
 }
 
 interface ClassChangeRequestCardProps {
@@ -65,7 +72,9 @@ export const ClassChangeRequestCard: React.FC<ClassChangeRequestCardProps> = ({
               {request.registeredName && (
                 <span className="text-muted-foreground">({request.registeredName})</span>
               )}
-              {request.armband && <Badge variant="outline">#{request.armband}</Badge>}
+              {armbandAccessibleName(request.armband) && (
+                <ArmbandBadge armband={request.armband} srLabel className="h-6 min-w-6 text-xs" />
+              )}
             </div>
             <div className="text-sm text-muted-foreground">
               Handler: {request.handler || 'Not specified'}
@@ -87,7 +96,7 @@ export const ClassChangeRequestCard: React.FC<ClassChangeRequestCardProps> = ({
               <span className="italic text-muted-foreground">Chosen at accept</span>
             )}
             {/* The requested class's trial and count sit next to its name, not the current trial. */}
-            {(request.requestedTrialLabel || request.enteredNote) && (
+            {(request.requestedTrialLabel || request.enteredNote || request.feeNote) && (
               <span
                 className="text-sm text-muted-foreground"
                 data-testid="class-change-target-facts"
@@ -95,6 +104,7 @@ export const ClassChangeRequestCard: React.FC<ClassChangeRequestCardProps> = ({
                 {[
                   request.requestedTrialLabel && `in ${request.requestedTrialLabel}`,
                   request.enteredNote,
+                  request.feeNote,
                 ]
                   .filter(Boolean)
                   .join(' · ')}

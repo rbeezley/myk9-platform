@@ -13,6 +13,7 @@
  * @module MyEntriesPage/modules/dayCheckIn
  */
 
+import { getEntryWindowTimezone } from '@/utils/entryWindowDate';
 import { isClassCheckInEligible } from './entryNextAction';
 import {
   indexOrdersById,
@@ -91,6 +92,31 @@ export function isEntryCloseDayPast(
   if (trialTimezone) return calendarDayInZone(now, trialTimezone) > closeDay;
 
   return calendarDayInZone(now, LAST_ZONE_TO_ROLL_OVER) > closeDay;
+}
+
+/**
+ * Is this order's entry-close day behind `now`? The one order-level reading of
+ * `isEntryCloseDayPast`: the zone comes from the trials of the classes the order
+ * holds (`getEntryWindowTimezone`, the same primary trial the submission guard
+ * picks), and stays UNDEFINED before any trial replicates, so the unknown-zone
+ * fallback above applies. `myEntryCardState` and the Change class switch both read it.
+ */
+export function isOrderEntryClosePast(
+  order: Pick<MyEntry, 'entryCloseDate' | 'classes'>,
+  now: Date
+): boolean {
+  const knownTrialZones = order.classes
+    .filter(cls => Boolean(cls.trialTimezone))
+    .map(cls => ({
+      id: cls.trialNumber ?? null,
+      date: cls.trialDate ? calendarDayOf(cls.trialDate) : null,
+      timezone: cls.trialTimezone ?? null,
+    }));
+  return isEntryCloseDayPast(
+    order.entryCloseDate,
+    knownTrialZones.length > 0 ? getEntryWindowTimezone(knownTrialZones) : undefined,
+    now
+  );
 }
 
 /** Is the trial's calendar day still ahead of `now` in the trial's timezone? */

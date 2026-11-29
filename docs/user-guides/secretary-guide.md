@@ -51,7 +51,7 @@ The **Actions** button in the top bar changes with the page you are on. On **Sho
 
 **Your club is not on myK9Show yet?** On the myK9Show home page choose **Add your club**, sign in or create a free account (sign-up asks for no role), and fill in the form. Then choose **Add my club**. The club exists right away and you are its **Club Admin** and its **Show secretary**, so you can build a show and open the club's Payments tab the same day. The screen reads "Your club is waiting for myK9Show approval." Nothing is public until myK9Show approves the club, usually within a day. You are emailed when you ask and again when the club is approved or not.
 
-**Your club is already on myK9Show?** Do not ask for it again. Ask its club admin to appoint you as a **Show secretary**: under **My Club → Members**, the **Show secretaries** tab has **Appoint show secretary**, and a member's row menu has **Appoint show secretary**. Being a club member alone does not let you run the club's shows.
+**Your club is already on myK9Show?** Do not ask for it again. Ask its club admin to appoint you as a **Show secretary**: under **My Club → Members**, the **Add** menu has **Appoint show secretary**, and a person's row menu has **Appoint show secretary** too. Being a club member alone does not let you run the club's shows.
 
 Your home page then shows **Get (your club's name)'s first show published**, a card that lists what is left and goes away after the club publishes its first show. Its button reads **Create your first show**, then **Continue your draft show** once a draft exists.
 
@@ -106,7 +106,7 @@ On the show page, open the **status pill** under the show's name and choose **Pu
 
 **If you are not a club admin.** You cannot connect the bank yourself. While the payouts line waits on a club admin, it says so, and it can name them and offer **Email them the link**. It opens an email draft addressed to them, with the link to the club's Payments tab in its body, for you to send. The admin follows that link; the button does not open the Payments tab for you. When the line reads "Stripe is reviewing your club's bank account.", there is nothing to send: wait for Stripe. If your treasurer is not an admin yet, a club admin adds them (see the [Club Admin Guide](https://help.myk9show.com/guides/club-admin-guide)).
 
-**The premium list.** On the wizard's **Review** step, before the show is saved, the premium line has no link: there is no show to publish a premium for yet. Choose **Add Show**, then publish the premium from the saved show's **About** tab. Once the show is saved, next to the status, a line in amber reads "premium list not yet published" until you publish one. Choose it and you land on **About**, on the **Premium List** card. **Generate & publish premium** builds the premium list from the show's details and publishes it. If your club shares its own premium list, switch on **We publish our own premium list** (card 3) and that reminder goes away. For a show that uses a public landing page, the same card then offers **Publish landing page**, and the line reads "landing page not yet published" until you do.
+**The premium list.** On the wizard's **Review** step, before the show is saved, the premium line has no link: there is no show to publish a premium for yet. Choose **Add Show**, then publish the premium from the saved show's **About** tab. Once the show is saved, next to the status, a line in amber reads "premium list not yet published" until you publish one. Choose it and you land on **About**, on the **Premium List** card. **Generate & publish premium** builds the premium list from the show's details and publishes it. If your club shares its own premium list, switch on **We publish our own premium list** (card 3) and that reminder goes away. For a show that uses a public landing page, the same card then offers **Publish landing page**, and the line reads "landing page not yet published" until you do. If you add a trial or change the times after the premium is published, open **Edit show**, then **Premium**: under **Show Hours** and **Trial Information**, **Use the show's current details** rebuilds that one section from the show as saved (save any change to the show's name or location first). It appears only when the text differs and you are online, and your other edits stay as they are.
 
 ## 3 · Edit a show, or reassign a judge
 
@@ -302,6 +302,10 @@ Payment status shows on every exhibitor's form in **Entry Forms**; **Filter → 
 >
 > **An entry that just says "Paid" means the channel was never recorded** — not that it came through Stripe. Older entries taken before the app captured a method read this way, so don't count a plain "Paid" as an online payment when you reconcile against your payout.
 
+> **Paid in Full: Online** records no money. A cash or check payment recorded on that form afterwards is counted with only the money the form already holds (earlier cash, check or card payments), as if the online payment had not happened. If that does not cover what the form owes, the form reads **Payment Due**. If it does, the form reads paid by cash or check.
+>
+> If the exhibitor did pay online, open the form's payment menu (**Change**, beside the payment status) and choose **Paid in Full: Online…** again. The cash or check you recorded stays recorded on the form. If it was recorded by mistake, or you need to hand the money back, email [support@myk9show.com](mailto:support@myk9show.com) before you change anything else on the form.
+
 ---
 
 # Getting ready for show day
@@ -417,6 +421,8 @@ For one class, **Show Desk → click the class** lists its entries in the panel 
 **Show Desk → Actions → Self check-in** lets exhibitors check themselves in, by show, trial or class.
 
 **Show Desk → Actions → Message exhibitors** opens the Message Center for this show, to write to its exhibitors.
+
+**Show Desk → Actions → Email delivery** opens this show's delivery list: the receipts and other emails sent to its exhibitors, each with its delivery status. Look here when an exhibitor says a receipt never came. The same list is linked at the bottom of **About**.
 
 ## 19 · Change a dog's class
 

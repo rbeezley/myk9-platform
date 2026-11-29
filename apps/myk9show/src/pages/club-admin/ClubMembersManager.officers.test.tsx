@@ -1,6 +1,7 @@
 /**
- * MYK9-2045: the Officers section says the list is printed and grants nothing, and reads the
- * Secretary position as "Club secretary".
+ * MYK9-2045 / MYK9-2364: officers in the one list. The role line says titles print and grant
+ * nothing, the Secretary position reads "Club secretary", a typed-name officer is a row, and the
+ * header Add menu's "Add officer by name" is the way to list someone with no account.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import userEvent from '@testing-library/user-event';
@@ -19,6 +20,7 @@ vi.mock('@/lib/notifications', () => ({
 vi.mock('@/hooks/useAuthContext', () => ({
   useAuthContext: () => ({
     getUserRoles: () => ['club_admin'],
+    hasRole: () => false,
     userWithRoles: {
       scopes: [{ scopeType: 'club', roleId: 'club_admin', scopeId: 'club-1' }],
     },
@@ -65,6 +67,9 @@ vi.mock('@/services/database/club-memberships', () => ({
   removeClubOfficer: vi.fn(),
   getClubShowManagers: vi.fn(() => Promise.resolve([])),
   setClubShowManagerAccess: vi.fn(),
+  getClubAdmins: vi.fn(() => Promise.resolve([])),
+  addClubAdminByEmail: vi.fn(),
+  removeClubAdmin: vi.fn(),
 }));
 
 vi.mock('@/services/database/club-memberships/committee', () => ({
@@ -87,46 +92,48 @@ vi.mock('@/services/rbac/RBACService', () => ({
   },
 }));
 
-describe('ClubMembersManager Officers section', () => {
+async function openAddOfficerByName(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await screen.findByRole('button', { name: 'Add' }));
+  await user.click(await screen.findByRole('menuitem', { name: 'Add officer by name' }));
+}
+
+describe('ClubMembersManager officers in the one list', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it('says what the list is for and that it grants nothing, and names a typed officer', async () => {
-    const user = userEvent.setup();
+  it('says officer titles print and change nothing else, and lists a typed officer as a row', async () => {
     render(<ClubMembersManager clubId="club-1" clubName="Heartland Club" />);
 
-    await user.click(await screen.findByRole('tab', { name: /officers/i }));
-
-    expect(
-      await screen.findByText(
-        "Printed in your premium list. Doesn't change what anyone can do in myK9Show."
-      )
-    ).toBeInTheDocument();
     expect(await screen.findByText('Sam Typed')).toBeInTheDocument();
     expect(screen.getByText('Club secretary')).toBeInTheDocument();
+    expect(
+      screen.getByText(/Officer titles print in your premium list and change nothing else/)
+    ).toBeInTheDocument();
   });
 
-  it('shows the Event Committee under the Officers list on the same tab (MYK9-2064)', async () => {
-    const user = userEvent.setup();
+  it('shows the Event Committee as its own card under the list (MYK9-2064)', async () => {
     render(<ClubMembersManager clubId="club-1" clubName="Heartland Club" />);
 
-    await user.click(await screen.findByRole('tab', { name: /officers/i }));
-
-    expect(await screen.findByRole('heading', { name: 'Event Committee' })).toBeInTheDocument();
+    const heading = await screen.findByRole('heading', { name: 'Event Committee' });
     expect(screen.getByRole('button', { name: 'Add committee member' })).toBeInTheDocument();
+    const list = screen.getByText('Sam Typed');
+    expect(list.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Its own card: not inside the card that holds the people list.
+    const cardOf = (element: HTMLElement) => element.closest('[class*="rounded-2xl"]');
+    expect(cardOf(heading)).not.toBeNull();
+    expect(cardOf(heading)).not.toBe(cardOf(list));
   });
 
-  it('saves a typed name with no account and the chosen position', async () => {
+  it('Add officer by name saves a typed name with no account and the chosen position', async () => {
     const user = userEvent.setup();
     addClubOfficer.mockResolvedValue({});
     render(<ClubMembersManager clubId="club-1" clubName="Heartland Club" />);
 
-    await user.click(await screen.findByRole('tab', { name: /officers/i }));
-    await user.click(await screen.findByRole('button', { name: 'Assign Officer' }));
+    await openAddOfficerByName(user);
     await user.type(screen.getByLabelText('Not on myK9Show? Type their name'), '  Pat Typed ');
     await user.selectOptions(screen.getByLabelText('Position'), 'treasurer');
-    await user.click(screen.getAllByRole('button', { name: 'Assign Officer' }).at(-1)!);
+    await user.click(screen.getByRole('button', { name: 'Assign Officer' }));
 
     expect(addClubOfficer).toHaveBeenCalledWith({
       clubId: 'club-1',
@@ -140,11 +147,10 @@ describe('ClubMembersManager Officers section', () => {
     addClubOfficer.mockRejectedValue({ code: '23505', message: 'duplicate key value' });
     render(<ClubMembersManager clubId="club-1" clubName="Heartland Club" />);
 
-    await user.click(await screen.findByRole('tab', { name: /officers/i }));
-    await user.click(await screen.findByRole('button', { name: 'Assign Officer' }));
+    await openAddOfficerByName(user);
     await user.type(screen.getByLabelText('Not on myK9Show? Type their name'), 'Sam Typed');
     await user.selectOptions(screen.getByLabelText('Position'), 'secretary');
-    await user.click(screen.getAllByRole('button', { name: 'Assign Officer' }).at(-1)!);
+    await user.click(screen.getByRole('button', { name: 'Assign Officer' }));
 
     await vi.waitFor(() =>
       expect(notifyError).toHaveBeenCalledWith(

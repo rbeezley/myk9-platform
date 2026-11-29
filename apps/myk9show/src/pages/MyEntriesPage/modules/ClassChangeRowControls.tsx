@@ -39,6 +39,8 @@ export interface ClassChangeRowControlsProps {
   showId: string;
   /** Every class this dog is already entered in at the show. */
   dogClassIds: ReadonlySet<string>;
+  /** `shows.allow_same_day_move_ups`, handed to the sheet. */
+  allowSameDayMoveUps?: boolean | undefined;
   /** The row may offer "Change class…" (`canChangeClass`). */
   canChange: boolean;
   onChanged?: (() => void | Promise<void>) | undefined;
@@ -49,6 +51,7 @@ export const ClassChangeRowControls: React.FC<ClassChangeRowControlsProps> = ({
   dogName,
   showId,
   dogClassIds,
+  allowSameDayMoveUps,
   canChange,
   onChanged,
 }) => {
@@ -159,6 +162,7 @@ export const ClassChangeRowControls: React.FC<ClassChangeRowControlsProps> = ({
             className={cls.name}
             currentClassId={cls.classId}
             dogClassIds={dogClassIds}
+            allowSameDayMoveUps={allowSameDayMoveUps}
             onSent={async () => {
               setLocal('sent');
               await onChanged?.();

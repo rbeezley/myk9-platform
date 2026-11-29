@@ -7,6 +7,19 @@ export const ADD_YOUR_CLUB = { label: 'Add your club', href: '#get-started' } as
 // the app. `onboarding=true` keeps a signed-in visitor on the landing instead of the dashboard.
 export const ADD_YOUR_CLUB_PATH = '/?onboarding=true#get-started';
 
+/** True on the home page opened for its club form (`/?onboarding=true`), with or without a `returnTo`. */
+export function isAddYourClubLocation(location: { pathname: string; search: string }): boolean {
+  return (
+    location.pathname === '/' && new URLSearchParams(location.search).get('onboarding') === 'true'
+  );
+}
+
+/** True when a same-origin return target (`/?onboarding=true#get-started`) is the club form. */
+export function isAddYourClubTarget(target: string): boolean {
+  const url = new URL(target, 'http://local.invalid');
+  return isAddYourClubLocation({ pathname: url.pathname, search: url.search });
+}
+
 /** A same-origin app path (`/x?y`), or null for anything else (`//host`, a scheme, relative). */
 export function safeReturnPath(value: string | null | undefined): string | null {
   if (!value?.startsWith('/') || value.startsWith('//')) return null;
@@ -20,7 +33,8 @@ export function safeReturnPath(value: string | null | undefined): string | null 
 export function addYourClubPath(returnTo?: string | null): string {
   const safe = safeReturnPath(returnTo);
   if (!safe) return ADD_YOUR_CLUB_PATH;
-  return `/?${new URLSearchParams({ onboarding: 'true', returnTo: safe }).toString()}#get-started`;
+  const params = new URLSearchParams({ onboarding: 'true', returnTo: safe });
+  return `/?${params.toString()}#get-started`;
 }
 
 /**

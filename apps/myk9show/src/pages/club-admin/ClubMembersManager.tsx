@@ -1,34 +1,37 @@
 /**
- * Club members manager: the club admin's roster, officers and show-access tools, rendered as the
- * Members tab of the club page for the admin of THAT club (MYK9-1293, one concern one page).
- * Everyone else keeps the read-only MembersTab.
+ * Club members manager: the club admin's one list of everyone with a role in the club (members,
+ * admins, show secretaries, officers), with its Add menu, requests card and Event Committee card,
+ * rendered as the Members tab of the club page for the admin of THAT club (MYK9-1293, one concern
+ * one page; MYK9-2364, one list). Everyone else keeps the read-only MembersTab.
  */
 
-import React from 'react';
+import React, { useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { TabsContent } from '@/components/ui/tabs';
-import { PrimaryTabs } from '@/components/common/PrimaryTabs';
 import { TableSkeleton } from '@/components/common/SkeletonLoaders';
-import {
-  ListFilterBar,
-  ListResultLine,
-  ListViewTabs,
-  patchSearchParams,
-} from '@/components/list-toolkit';
-import { Plus, Shield, AlertTriangle } from 'lucide-react';
+import { ListFilterBar, ListResultLine, ListViewTabs } from '@/components/list-toolkit';
+import { AlertTriangle } from 'lucide-react';
 import { AddMemberDialog, AssignOfficerDialog } from './ClubMemberDialogs';
-import { ClubShowAccessRequests } from './ClubShowAccessRequests';
-import { MembersTable, OfficersTable } from './ClubMemberTables';
-import { ClubAdminsTab } from './ClubAdminsTab';
-import { ClubShowAccessTab, AppointSecretaryDialog } from './ClubShowAccessTab';
+import { ClubRequestsCard } from './ClubRequestsCard';
+import { ClubRoleNotices } from './ClubRoleNotices';
+import { ClubAddMenu } from './ClubAddMenu';
+import { AddAdminDialog } from './AddAdminDialog';
+import { MembersTable } from './ClubMemberTables';
+import { ClubAdminDialogs } from './ClubAdminDialogs';
+import { useClubPeopleList } from './useClubPeopleList';
+import type { RoleActions } from './MemberActionMenu';
+import { AppointSecretaryDialog } from './AppointSecretaryDialog';
 import { ClubRemovalDialogs } from './ClubRemovalDialogs';
 import { ClubCommitteeSection } from '@/components/committee/ClubCommitteeSection';
 import { useClubMembersManager } from './useClubMembersManager';
-import type { MemberStatusFilter } from './clubMemberListViews';
 
-const MEMBER_NOUN = ['member', 'members'] as const;
+const MEMBER_NOUN = ['person', 'people'] as const;
+
+const ROLE_EXPLAINER =
+  "Admins manage the club: members, payments and branding. Show secretaries create and run the club's shows. Officer titles print in your premium list and change nothing else.";
+
+const ROLES_UNAVAILABLE_LINE = "Roles couldn't load right now, so everyone is shown";
 
 interface ClubMembersManagerProps {
   clubId: string;
@@ -38,13 +41,8 @@ interface ClubMembersManagerProps {
 export const ClubMembersManager: React.FC<ClubMembersManagerProps> = ({ clubId, clubName }) => {
   const {
     people,
-    selectedTab,
-    setSelectedTab,
     searchQuery,
     setSearchQuery,
-    memberStatus,
-    setMemberStatus,
-    setSearchParams,
     showAddMember,
     setShowAddMember,
     showAssignOfficer,
@@ -60,16 +58,11 @@ export const ClubMembersManager: React.FC<ClubMembersManagerProps> = ({ clubId, 
     officers,
     showManagers,
     showManagerIds,
-    sortedOfficers,
-    memberViews,
-    filteredMembers,
-    hasActiveMemberFilters,
     addMemberMutation,
     addOfficerMutation,
     toggleShowAccessMutation,
     membershipRequests,
-    clubMembersTabs,
-    roleRequestsTabProps,
+    roleRequestsProps,
     handleChangeType,
     handleChangeStatus,
     handleRemoveMember,
@@ -83,6 +76,25 @@ export const ClubMembersManager: React.FC<ClubMembersManagerProps> = ({ clubId, 
     showAccessUnavailable,
     retryRoster,
   } = useClubMembersManager(clubId);
+
+  // MYK9-2364: one merged list. A source that failed to load is passed as null so its badges read
+  // as unknown, never as absent.
+  const list = useClubPeopleList({
+    clubId,
+    members,
+    officers: officersUnavailable ? null : officers,
+    showManagers: showAccessUnavailable ? null : showManagers,
+    searchQuery,
+  });
+  const [titleFor, setTitleFor] = useState<{ personId: string; name: string } | null>(null);
+  const roleActions: RoleActions = {
+    onMakeAdmin: list.makeAdmin,
+    onRemoveAdmin: list.removeAdmin,
+    onSetOfficerTitle: row => {
+      if (row.personId) setTitleFor({ personId: row.personId, name: row.name });
+    },
+    onRemoveOfficer: handleRemoveOfficer,
+  };
 
   // Loading state
   if (rosterLoading) {
@@ -138,139 +150,120 @@ export const ClubMembersManager: React.FC<ClubMembersManagerProps> = ({ clubId, 
                 : `${officers.length} officer${officers.length !== 1 ? 's' : ''}`}
             </Badge>
           </div>
-          <Button onClick={() => setShowAddMember(true)}>
-            <Plus className="h-4 w-4 mr-2" />
-            Add Member
-          </Button>
+          <ClubAddMenu
+            onAddMember={() => setShowAddMember(true)}
+            onAddAdmin={list.addAdminForm.show}
+            onAppointSecretary={() => setShowAppointSecretary(true)}
+            onAddOfficer={() => setShowAssignOfficer(true)}
+            adminOffline={list.adminsOffline}
+            secretariesUnknown={showAccessUnavailable}
+          />
         </div>
 
+        {/* Pending requests stay their own card above the list (MYK9-2364). */}
+        <ClubRequestsCard membership={membershipRequests.listProps} secretary={roleRequestsProps} />
+
+        <Card className="border border-border rounded-2xl shadow-sm ">
+          <CardContent className="space-y-4 p-6">
+            <p className="text-sm text-muted-foreground">{ROLE_EXPLAINER}</p>
+            <ClubRoleNotices
+              showAccessUnavailable={showAccessUnavailable}
+              onRetryShowAccess={() => void showManagersQuery.refetch()}
+              officersUnavailable={officersUnavailable}
+              onRetryOfficers={() => void officersQuery.refetch()}
+              adminsUnavailable={list.adminsUnavailable}
+              adminsOffline={list.adminsOffline}
+              onRetryAdmins={list.retryAdmins}
+              secretaryCount={showManagerIds.size}
+              upcomingShowCount={upcomingShowsQuery.data ?? 0}
+            />
+
+            {/* Views, search and result line: the list toolkit (docs/plan-list-toolkit.md,
+                MYK9-797). No bulk bar: no bulk action was drafted for club members. */}
+            <ListViewTabs
+              label="Member views"
+              views={list.views}
+              activeId={list.view}
+              onSelect={list.selectView}
+              disabled={!list.complete}
+            />
+            {/* Until every role source loads, search and Status are not offered: everyone
+                is shown. Their values stay in the URL and apply once roles load. */}
+            {list.complete && (
+              <ListFilterBar
+                searchValue={searchQuery}
+                onSearchChange={setSearchQuery}
+                searchPlaceholder="Search people by name or email..."
+                fields={[list.statusField]}
+              />
+            )}
+            {list.complete ? (
+              <ListResultLine
+                shown={list.filteredRows.length}
+                total={list.rows.length}
+                noun={MEMBER_NOUN}
+                filtered={list.hasActiveFilters}
+                // The empty table offers its own Show all button: one button, one place.
+                showAllInEmptyState={list.filteredRows.length === 0}
+                // One URL update: separate setters would each clone the same snapshot.
+                onShowAll={list.showAll}
+              />
+            ) : (
+              <p role="status" className="text-sm text-muted-foreground">
+                {ROLES_UNAVAILABLE_LINE}
+              </p>
+            )}
+
+            <MembersTable
+              rows={list.filteredRows}
+              roleActions={roleActions}
+              searchQuery={searchQuery}
+              filtered={list.hasActiveFilters}
+              rolesUnavailable={!list.complete}
+              onShowAll={list.showAll}
+              onAddMember={() => setShowAddMember(true)}
+              onChangeType={handleChangeType}
+              onChangeStatus={handleChangeStatus}
+              onRemove={handleRemoveMember}
+              onToggleShowAccess={handleToggleShowAccess}
+            />
+          </CardContent>
+        </Card>
+
+        {/* MYK9-2064: the Event Committee the premium prints, its own card under the list. */}
         <Card className="border border-border rounded-2xl shadow-sm ">
           <CardContent className="p-6">
-            <PrimaryTabs
-              tabs={clubMembersTabs}
-              value={selectedTab}
-              onValueChange={setSelectedTab}
-              ariaLabel="Member management"
-            >
-              {/* Members Tab */}
-              <TabsContent value="members" className="mt-6 space-y-4">
-                {showAccessUnavailable && (
-                  <p
-                    role="status"
-                    className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning"
-                  >
-                    We couldn&apos;t check show access just now, so that column may be incomplete.
-                    Everything else on this roster is current.
-                  </p>
-                )}
-                <ClubShowAccessRequests {...membershipRequests.listProps} />
-
-                {/* Views, search and result line — the list toolkit
-                    (docs/plan-list-toolkit.md, MYK9-797). No bulk bar: no
-                    bulk action was drafted for club members. */}
-                <ListViewTabs
-                  label="Member views"
-                  views={memberViews}
-                  activeId={memberStatus}
-                  onSelect={id => setMemberStatus(id as MemberStatusFilter)}
-                />
-                <ListFilterBar
-                  searchValue={searchQuery}
-                  onSearchChange={setSearchQuery}
-                  searchPlaceholder="Search members by name or email..."
-                  fields={[]}
-                />
-                <ListResultLine
-                  shown={filteredMembers.length}
-                  total={members.length}
-                  noun={MEMBER_NOUN}
-                  filtered={hasActiveMemberFilters}
-                  // One URL update: two setters would each clone the same snapshot.
-                  onShowAll={() => patchSearchParams(setSearchParams, { status: null, q: null })}
-                />
-
-                {/* Members Table */}
-                <MembersTable
-                  members={filteredMembers}
-                  showManagerIds={showManagerIds}
-                  searchQuery={searchQuery}
-                  onAddMember={() => setShowAddMember(true)}
-                  onChangeType={handleChangeType}
-                  onChangeStatus={handleChangeStatus}
-                  onRemove={handleRemoveMember}
-                  onToggleShowAccess={handleToggleShowAccess}
-                />
-              </TabsContent>
-
-              {/* Officers Tab */}
-              <TabsContent value="officers" className="mt-6 space-y-4">
-                {officersUnavailable && (
-                  <p
-                    role="status"
-                    className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning"
-                  >
-                    We couldn&apos;t load the officers list. This isn&apos;t the same as the club
-                    having none.{' '}
-                    <button
-                      type="button"
-                      onClick={() => void officersQuery.refetch()}
-                      className="underline underline-offset-2"
-                    >
-                      Try again
-                    </button>
-                  </p>
-                )}
-                <div className="flex items-center justify-between gap-3">
-                  <p className="text-sm text-muted-foreground">
-                    Printed in your premium list. Doesn&apos;t change what anyone can do in
-                    myK9Show.
-                  </p>
-                  <Button onClick={() => setShowAssignOfficer(true)}>
-                    <Shield className="h-4 w-4 mr-2" />
-                    Assign Officer
-                  </Button>
-                </div>
-
-                {/* Suppressed entirely on failure - its empty state says "No
-                    Officers Assigned", which would confirm as fact the thing
-                    the notice above says we could not check. */}
-                {!officersUnavailable && (
-                  <OfficersTable
-                    officers={sortedOfficers}
-                    onAssignOfficer={() => setShowAssignOfficer(true)}
-                    onRemoveOfficer={handleRemoveOfficer}
-                  />
-                )}
-
-                {/* MYK9-2064: the Event Committee the premium prints, below the Officers. */}
-                <ClubCommitteeSection clubId={clubId} people={people} />
-              </TabsContent>
-
-              {/* Show Access Tab */}
-              <TabsContent value="show-access" className="mt-6 space-y-4">
-                <ClubShowAccessTab
-                  managers={showManagers}
-                  unavailable={showAccessUnavailable}
-                  onRetry={() => void showManagersQuery.refetch()}
-                  onAppoint={() => setShowAppointSecretary(true)}
-                  onRevoke={(personId, personName) =>
-                    handleToggleShowAccess(personId, false, personName)
-                  }
-                  upcomingShowCount={upcomingShowsQuery.data ?? 0}
-                  {...roleRequestsTabProps}
-                />
-              </TabsContent>
-
-              {/* Admins Tab (MYK9-2209) */}
-              <TabsContent value="admins" className="mt-6 space-y-4">
-                <ClubAdminsTab clubId={clubId} clubName={clubName} />
-              </TabsContent>
-            </PrimaryTabs>
+            <ClubCommitteeSection clubId={clubId} people={people} />
           </CardContent>
         </Card>
       </div>
 
       <ClubRemovalDialogs {...removalDialogs} />
+
+      <ClubAdminDialogs clubName={clubName} {...list.adminDialogProps} />
+
+      <AddAdminDialog
+        // A new key per open starts the form from the kept address without an effect.
+        key={list.addAdminForm.open ? `open-${list.addAdminForm.initialEmail}` : 'closed'}
+        open={list.addAdminForm.open}
+        onClose={list.addAdminForm.close}
+        onSubmit={list.addAdminForm.submit}
+        initialEmail={list.addAdminForm.initialEmail}
+      />
+
+      <AssignOfficerDialog
+        // A new key per person (and on close) starts the dialog fresh without an effect.
+        key={titleFor?.personId ?? 'closed'}
+        open={titleFor !== null}
+        onClose={() => setTitleFor(null)}
+        onSave={(target, position) =>
+          addOfficerMutation.mutate({ ...target, position }, { onSuccess: () => setTitleFor(null) })
+        }
+        members={members}
+        people={people}
+        isSaving={addOfficerMutation.isPending}
+        fixedPerson={titleFor}
+      />
 
       <AddMemberDialog
         open={showAddMember}
@@ -284,6 +277,8 @@ export const ClubMembersManager: React.FC<ClubMembersManagerProps> = ({ clubId, 
       />
 
       <AppointSecretaryDialog
+        // Remounts per open, so a successful appoint (closed by the parent) leaves no selection.
+        key={showAppointSecretary ? 'open' : 'closed'}
         open={showAppointSecretary}
         onClose={() => setShowAppointSecretary(false)}
         onAppoint={handleAppointSecretary}

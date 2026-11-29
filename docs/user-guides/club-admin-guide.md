@@ -116,13 +116,13 @@ If your club needs any of those done, ask your secretary — or grant secretary 
 
 ## Section 3 — Appoint a Show Secretary
 
-Show access is managed from the **Members** tab of your club's page, on its **Show secretaries** tab and in each member's action menu, not from the show itself. This is how you give **someone else** the operational role — you do not grant it to yourself. Your own club admin role already covers your club's shows (see [Section 2](#section-2--your-clubs-shows)).
+Show access is managed from the **Members** tab of your club's page, from the **Add** menu and each person's action menu, not from the show itself. This is how you give **someone else** the operational role — you do not grant it to yourself. Your own club admin role already covers your club's shows (see [Section 2](#section-2--your-clubs-shows)).
 
 When you appoint someone to show access, they can manage any of your club's shows, and they get the three things your own role does not carry: entering on an exhibitor's behalf (mail-in, phone, walk-up) and late entries, entering results from paper scoresheets, and volunteer scheduling. Everything else — entries, run order, show-day operations, results, and registry submission — they share with you.
 
 **The person does not need to be a club member.** Appointment is the grant, and club membership is not checked, so you can appoint a hired or professional secretary who is not on your roster. A member whose membership lapses, is suspended, or is resigned keeps show access until you revoke it.
 
-**To appoint anyone with a myK9Show account:** open **My Club** → **Members**, go to the **Show secretaries** tab, click **Appoint show secretary**, search for the person by name or email, select them, and click **Appoint**. A person who is not on your member list shows a **Not a club member** badge. That is only a note: you can still appoint them.
+**To appoint anyone with a myK9Show account:** open **My Club** → **Members**, click **Add**, choose **Appoint show secretary**, search for the person by name or email, select them, and click **Appoint**. A person who is not on your member list shows a **Not a club member** badge. That is only a note: you can still appoint them.
 
 **To appoint someone already on your member list:**
 
@@ -131,13 +131,13 @@ When you appoint someone to show access, they can manage any of your club's show
 3. Click **⋮** (the action menu) next to their name.
 4. Under **Show secretary**, click **Appoint show secretary**.
 
-![Members tab — members with the Show secretary badge on those who can run shows](../screenshots/C-03.png)
+![Members tab — people with the Show secretary badge on those who can run shows](../screenshots/C-03.png)
 
-The member's row now shows a **Show secretary** badge (key icon) indicating active show access. They can sign in and immediately access show management for all of your club's shows.
+The person's row now shows a **Show secretary** badge (key icon) indicating active show access. To see only your secretaries, open the **View** list above the table and choose **Show secretaries**; people who are not club members are listed there too. They can sign in and immediately access show management for all of your club's shows.
 
-**When someone asks for access:** an exhibitor can ask your club for secretary access from **Request additional access**. Every active club admin of your club receives an email with their name, email address, and reason. The request also appears on the **Show secretaries** tab under **Pending requests**, which shows a count badge while requests are waiting. Click **Approve** to appoint them, or **Deny** to decline, optionally with a reason. The requester is emailed either way, and your reason is included in the email. They also see the decision, and your reason, when they return to **Request additional access**.
+**When someone asks for access:** an exhibitor can ask your club for secretary access from **Request additional access**. Every active club admin of your club receives an email with their name, email address, and reason. The request also appears in the card above the Members list under **Show secretary requests**, which shows a count while requests are waiting. Click **Approve** to appoint them, or **Deny** to decline, optionally with a reason. The requester is emailed either way, and your reason is included in the email. They also see the decision, and your reason, when they return to **Request additional access**.
 
-**To revoke access:** open the same **⋮** menu and click **Revoke show secretary**, or use **Revoke** on the **Show secretaries** tab. The person loses management access immediately. If they are a club member, they stay one.
+**To revoke access:** open the same **⋮** menu and click **Revoke show secretary**, and confirm. The person loses management access immediately. If they are a club member, they stay one.
 
 > **Note:** Show access is club-wide — anyone you appoint can manage all of your club's shows, not just one. There is no show-by-show secretary access: naming someone as an official on one show is paperwork only and grants nothing. Judges are assigned to shows or classes separately and do not need to be club members.
 
@@ -145,7 +145,7 @@ The member's row now shows a **Show secretary** badge (key icon) indicating acti
 
 ## Section 4 — Connect Your Bank Account to Receive Payouts
 
-Before your club can receive entry fee revenue, a treasurer needs to complete Stripe's onboarding. This takes about 10 minutes and only needs to be done once per club. The bank step needs a club admin. If your treasurer is not one yet, add them first (see [Section 7](#section-7--club-members), **Admins tab**), then point them to this section: the steps below are theirs.
+Before your club can receive entry fee revenue, a treasurer needs to complete Stripe's onboarding. This takes about 10 minutes and only needs to be done once per club. The bank step needs a club admin. If your treasurer is not one yet, add them first (see [Section 7](#section-7--club-members), **Add → Add admin by email**), then point them to this section: the steps below are theirs.
 
 **Have this ready before you start:**
 
@@ -168,7 +168,7 @@ Before your club can receive entry fee revenue, a treasurer needs to complete St
 
 **A secretary who is not a club admin cannot connect the bank.** On the show's **Before you can publish** list, the payouts line can name the club's admins and offer **Email them the link**. That opens an email draft addressed to the admins, which the secretary sends. The Payments link is in the email's body: follow it from the email. Watch for that email, and for the line to clear once payouts are enabled.
 
-Once onboarding is complete, the Payments tab shows a **Payouts enabled** badge. Your club will receive a deposit automatically after each show closes — you do not need to request it.
+Once onboarding is complete, the Payments tab shows a **Payouts enabled** badge. Your club's entry fees are sent to its bank account within five business days of each show's last day. You do not need to request it.
 
 _Onboarding incomplete?_ If you close the browser mid-way, return to **Payments** and click **Finish setting up** to pick up where you left off. If the setup link expired, click **Continue to Stripe**.
 
@@ -180,11 +180,11 @@ For the full step-by-step treasurer walkthrough with screenshots, see [Club Trea
 
 ## Section 5 — Payout Timing and History
 
-After your show's end date, myK9Show automatically initiates a deposit to your club's linked bank account. The Payments tab shows each show's payout.
+Entry fees are sent to your club's bank account within five business days of each show's last day. You do not need to request it. The Payments tab shows each show's payout as a sentence that says when.
 
 **When does the deposit arrive?**
 
-About three days after the show's end date. During the launch period myK9Show checks each payout before it is sent, so the payout can go a little later than that. While a payout is awaiting that release, the Payments tab shows it as **Payout scheduled, waiting for release** (a club whose bank setup is not finished sees **Waiting for account** instead). Once it is sent, your bank typically posts it the following business day. Weekends and bank holidays may add one day.
+Within five business days (Monday to Friday) of your show's last day. During the launch period myK9Show checks each payout before it is sent. Once it is sent, your bank usually posts it the next business day.
 
 **What is the deposit amount?**
 
@@ -197,22 +197,26 @@ About three days after the show's end date. During the launch period myK9Show ch
 **Viewing past payouts:**
 
 1. In the sidebar, open **My Club**, then **Payments**.
-2. The **Show reconciliation** card lists each show with its net amount, the transfer amount, the date, and a status.
+2. The **Show reconciliation** card lists each show with three figures and a sentence that says when the club is paid. **Collected** is the online entry fees, **Refunded** is what went back to exhibitors, and **Paid** is what was sent to your club's bank account. The figures match the deposit: in the example above the show reads Collected $1,280.00, Refunded $32.00, Paid $1,248.00. Until the payout is sent, the last figure reads **To transfer**, and while it is on its way it reads **Being sent**. A show with nothing to send shows no paid figure. A sent payout also shows its Stripe transfer id, which you can copy if you contact us about it.
 
 ![C-05: Payments tab — Payouts enabled, with the Show reconciliation card listing a show's transfer and Paid status](../screenshots/C-05.png)
 
-| Status                                    | Meaning                                                                  |
-| ----------------------------------------- | ------------------------------------------------------------------------ |
-| **Paid**                                  | Deposit sent; should appear in your bank within one business day         |
-| **Sending**                               | Transfer is in progress                                                  |
-| **Scheduled**                             | Your account is ready and the transfer has not gone out yet              |
-| **Payout scheduled, waiting for release** | myK9Show is checking the payout before it is sent. Nothing for you to do |
-| **Waiting for account**                   | Stripe onboarding is not yet complete                                    |
-| **Retrying**                              | A transfer attempt failed; it will be retried automatically              |
-| **Needs attention**                       | A transfer failed and will not retry on its own                          |
-| **Earlier attempt**                       | An older transfer for the same show; a later attempt replaced it         |
+What each show can say, for a show whose last day is December 9:
 
-A show whose net amount is still being worked out reads **Net pending**.
+| The show reads                                                                              | What it means                                                                                                                                                                                                                                                                  |
+| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Paid within five business days of December 9.                                               | The show has not ended yet                                                                                                                                                                                                                                                     |
+| Paid by December 16.                                                                        | The show is over and the payout has not been sent yet                                                                                                                                                                                                                          |
+| Being checked by myK9Show. Paid by December 16.                                             | myK9Show is checking the payout before it is sent. Nothing for you to do                                                                                                                                                                                                       |
+| Being sent now. Paid by December 16.                                                        | The transfer is in progress                                                                                                                                                                                                                                                    |
+| Sent December 12. Usually in your account the next business day.                            | The deposit has left; look for it on your bank statement                                                                                                                                                                                                                       |
+| We couldn't send this. We're on it, and you don't need to do anything. Paid by December 16. | A transfer attempt failed for a reason on our side. myK9Show tries again each night and is alerted                                                                                                                                                                             |
+| Your bank account needs attention. See Bank account above.                                  | Stripe could not pay into your club's bank account. Check the **Bank account** card at the top of the page, and update the account with Stripe at express.stripe.com (see Section 6). myK9Show tries again each night, and the payout keeps failing until the account is fixed |
+| Waiting for your club's bank account. See Bank account above.                               | Your bank setup is not finished. Connect it from the **Bank account** card at the top of the page                                                                                                                                                                              |
+| Your payout is taking longer than usual. We'll be in touch by email.                        | The five business days have passed and the payout has not been sent. We will email your club                                                                                                                                                                                   |
+| Nothing to send. Every entry fee for this show was refunded.                                | Every online entry fee for the show went back to the exhibitors, so there is no payout. This holds even if an earlier attempt failed                                                                                                                                           |
+| Nothing to send. This show has no online entry fees to pay out.                             | No entry fees for the show were paid online, so there is no payout                                                                                                                                                                                                             |
+| Payout figures not available yet.                                                           | Stripe has a charge on record for the show, but myK9Show has no payout figures for it. The row shows no amounts and no payout date rather than guess. Contact us if it does not fill in                                                                                        |
 
 **Need itemized records?** Open the show, go to the **Entry Forms** tab, and export from there — you do not need to ask the secretary. The **Reports** tab also carries the Financial Report, which sits under the **Anytime** heading because it is as useful while entries are open as it is at reconciliation.
 
@@ -224,7 +228,7 @@ A show whose net amount is still being worked out reads **Net pending**.
 Yes. Stripe requires identity verification for all account representatives before enabling payouts. They usually start with the last 4 digits, and may ask for more if they cannot verify the person that way. This is a legal requirement, not a myK9Show policy.
 
 **"When will we get paid?"**
-About three days after your show's end date, once myK9Show has checked the payout. Your bank typically posts it the following business day after it is sent. See [Section 5](#section-5--payout-timing-and-history).
+Within five business days of your show's last day. Your bank usually posts it the next business day after it is sent. See [Section 5](#section-5--payout-timing-and-history).
 
 **"Stripe says our account is under review. What do we do?"**
 Wait 1–2 business days. Stripe reviews new accounts before enabling payouts. If it takes longer, contact Stripe directly at the email address they provided during onboarding.
@@ -242,22 +246,22 @@ Two things: Stripe's card processing, which myK9Show neither sets nor receives, 
 
 ## Section 7 — Club Members
 
-The **Members** tab lists your club's member roster. Each member has a **Type** (Full Member, Associate, Junior or Honorary) and a **Status** (Active, Lapsed, Suspended or Resigned). Use it to add members, change their type or status, and give or take away show access.
+The **Members** tab is one list of everyone with a part in your club: members, admins, show secretaries and officers. Each person who is a member has a **Type** (Full Member, Associate, Junior or Honorary) and a **Status** (Active, Lapsed, Suspended or Resigned). Use it to add members, change their type or status, and give or take away admin access, show access and officer titles. A person who holds a role shows a badge beside their name (**Admin**, **Show secretary**, or an officer title such as **President**). A person with a role who is not a club member shows **Not a club member** and has no membership options in their menu.
 
-> **Note:** This is not a general membership roster. It lists only people who have been added to your club in myK9Show. Membership alone does not let anyone set up or run shows; that is appointing a **Show secretary** (Section 3).
+> **Note:** This is not a general membership roster. It lists only people who have been added to your club in myK9Show, plus anyone you have made an admin, secretary or officer. Membership alone does not let anyone set up or run shows; that is appointing a **Show secretary** (Section 3).
 
 **View current members:**
 
 1. In the sidebar, open **My Club**, then **Members**. Your club's page opens on its **Members** tab.
-2. The **Members** view lists each person with their type and status. Switch between **All**, **Active**, **Lapsed**, **Suspended** and **Resigned**, or search by name or email.
+2. The list shows each person with their type and status. Use **View** to switch between **All**, **Admins**, **Show secretaries** and **Officers**, use the **Status** filter for **Active**, **Lapsed**, **Suspended** or **Resigned**, or search by name or email.
 
-![Club Members tab — the Members, Officers, Show secretaries and Admins sub-tabs above Membership requests](../screenshots/C-06.png)
+![Club Members tab — one list with role badges, the View and Status filters, and the Add menu](../screenshots/C-06.png)
 
-**Membership requests:** exhibitors can ask to join your club from **Request additional access**. Every active club admin of your club receives an email about each request. Waiting requests appear at the top of the **Members** view under **Membership requests**, and the tab shows a count badge. **Approve** adds the person to the member list as an active member, without show access. **Deny** declines, with an optional reason. The requester is emailed either way, and your reason is included. A denied person cannot send the same request again, but you can still add them yourself at any time.
+**Membership requests:** exhibitors can ask to join your club from **Request additional access**. Every active club admin of your club receives an email about each request. Waiting requests appear in a card above the list under **Membership requests**, with a count. **Approve** adds the person to the member list as an active member, without show access. **Deny** declines, with an optional reason. The requester is emailed either way, and your reason is included. A denied person cannot send the same request again, but you can still add them yourself at any time.
 
 **Add a member:**
 
-1. On the Members tab, click **Add Member**.
+1. On the Members tab, click **Add**, then **Add member**.
 2. Search for the person by name or email and select them.
 3. Choose a **Membership Type**.
 4. Click **Add Member** — they are on the roster immediately.
@@ -272,19 +276,19 @@ If the person does not appear in the search, they may not have a myK9Show accoun
 2. Choose **Change Type** or **Change Status** and pick the new value, or choose **Remove Member**.
 3. For **Remove Member**, confirm with **Remove member**. They are off the roster immediately.
 
-**Admins tab:**
+**Admins:**
 
-Use the **Admins** tab to give another person club admin access, for example your treasurer. Club admins can edit the club, manage members, appoint secretaries and open Payments.
+Give another person club admin access, for example your treasurer. Club admins can edit the club, manage members, appoint secretaries and open Payments.
 
-1. On the Members page, open the **Admins** tab.
-2. Under **Add an admin**, type the email on their myK9Show account and click **Add admin**.
+1. On the Members page, click **Add**, then **Add admin by email**. For someone already in the list, open their **⋮** menu and choose **Make admin** instead.
+2. Type the email on their myK9Show account and click **Add admin**.
 3. Confirm "Add (their email) as an admin of (your club)?" with **Add admin**. They become an admin at once.
 
-The person needs a myK9Show account first. To take access away, click **Remove admin** beside their name and confirm. A club always keeps at least one admin, so the last one cannot be removed. Changing admins may ask you to type your password again.
+The person needs a myK9Show account first. To take access away, open their **⋮** menu, choose **Remove admin** and confirm. To see only your admins, choose **Admins** in the **View** list. A club always keeps at least one admin, so the last one cannot be removed. Changing admins may ask you to type your password again.
 
-**Officers tab:**
+**Officers:**
 
-The **Officers** tab tracks the club's formal officers. Click **Assign Officer**, choose the person and a **Position** (President, Vice President, Secretary, Treasurer or Board Member). This is for your club's internal reference. It does not change what anyone can do in the app.
+Officer titles are the club's formal positions. Open a person's **⋮** menu and choose **Set officer title**, then pick a **Position** (President, Vice President, Secretary, Treasurer or Board Member). To list someone who has no myK9Show account, click **Add**, then **Add officer by name**, and type their name. Titles print in your premium list and change nothing else: they do not change what anyone can do in the app. To take a title away, open the person's **⋮** menu and choose **Remove** followed by the title. A person can hold more than one title. **Event Committee** is its own card under the list.
 
 ---
 
@@ -300,12 +304,12 @@ The **Officers** tab tracks the club's formal officers. Click **Assign Officer**
 
 All shots to be captured and added to `docs/training/screenshot-shot-list.md`. Status as of 2026-10-28 (stale = the app no longer looks like the caption; recapture before `verified`):
 
-| Shot ID | Section | Description                                                 | Status                                            |
-| ------- | ------- | ----------------------------------------------------------- | ------------------------------------------------- |
-| C-01    | § 1     | Club Settings form — all fields visible                     | captured 2026-10-28 (MYK9-1462)                   |
-| C-02    | § 2     | Club Admin → Shows list                                     | ready                                             |
-| C-03    | § 3     | Members page — member row with Show secretary badge         | captured 2026-10-28 (MYK9-1462)                   |
-| C-04    | § 4     | Payments page — pre-onboarding "Connect bank account" state | stale: shows the old payment-account button label |
-| C-05    | § 5     | Payments page — payout history table                        | captured 2026-10-28 (MYK9-1462)                   |
-| C-06    | § 7     | Club Members page — members list                            | captured 2026-10-28 (MYK9-1462)                   |
-| C-07    | § 7     | Add Member dialog                                           | ready                                             |
+| Shot ID | Section | Description                                                 | Status                                                               |
+| ------- | ------- | ----------------------------------------------------------- | -------------------------------------------------------------------- |
+| C-01    | § 1     | Club Settings form — all fields visible                     | captured 2026-10-28 (MYK9-1462)                                      |
+| C-02    | § 2     | Club Admin → Shows list                                     | ready                                                                |
+| C-03    | § 3     | Members page — member row with Show secretary badge         | captured 2026-10-28 (MYK9-1462)                                      |
+| C-04    | § 4     | Payments page — pre-onboarding "Connect bank account" state | stale: shows the old payment-account button label                    |
+| C-05    | § 5     | Payments page — payout history table                        | stale: shows the old Paid badge, not the payout sentence (MYK9-1985) |
+| C-06    | § 7     | Club Members page — members list                            | captured 2026-10-28 (MYK9-1462)                                      |
+| C-07    | § 7     | Add Member dialog                                           | ready                                                                |

@@ -1,5 +1,5 @@
 /**
- * The club's Event Committee (MYK9-2064), under the Officers list. AKC Ch. 3 §15 asks for at
+ * The club's Event Committee (MYK9-2064), its own card under the Members list. AKC Ch. 3 §15 asks for at
  * least five names including the Chair. Every show uses this list unless its secretary changes
  * the committee for that one show (Edit show > Personnel).
  */

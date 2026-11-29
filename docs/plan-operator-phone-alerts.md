@@ -88,12 +88,12 @@ Recommendation: build steps 1, 2 and 4 first, as one PR with one migration. Step
   - show-day tickets get a row with its own lifecycle;
   - phone confirmation is separate from push acceptance.
 
-## Owner questions
+## Owner decisions (2026-11-28, on MYK9-2402: "All four recommendations accepted")
 
-1. **Who gets the push?** Every site admin (today, just you), or only you? Recommend every site admin, the same as support messages.
-2. **Reminder after 30 minutes, once?** Recommend yes.
-3. **Which signals?** Recommend scoring conflicts, a stuck score, a short download, and show-day support tickets. Sign-in stays a Sentry follow-up.
-4. **Set up the Sentry backstop rule as well?** Recommend yes. You do it in Sentry; it is a five-minute settings change.
+1. **Who gets the push:** every site admin, the same as support messages.
+2. **Reminder:** one reminder after 30 minutes if still unresolved, then none.
+3. **Signals:** scoring conflicts during an in-progress show, a stuck score, a short download, and show-day support tickets. Sign-in stays a Sentry follow-up.
+4. **Sentry backstop rule:** yes. The owner sets it up in Sentry himself; it is filed separately as MYK9-2544 (`needs:operator`), not part of these PRs.
 
 ## Testing phase
 

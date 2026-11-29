@@ -71,6 +71,7 @@ const FOCUSED: FocusedClassModel = {
   entryRows: ENTRY_ROWS,
   entries: [],
   entriesHidden: 0,
+  entriesHeld: 0,
 };
 
 const SOURCE_CLASS = {

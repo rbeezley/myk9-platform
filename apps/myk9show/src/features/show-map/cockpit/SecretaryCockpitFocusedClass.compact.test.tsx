@@ -54,6 +54,7 @@ const focused: FocusedClassModel = {
   entryRows: [],
   entries: [],
   entriesHidden: 0,
+  entriesHeld: 0,
 };
 
 const sourceClass: SecretaryCockpitClass = {

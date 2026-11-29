@@ -26,6 +26,8 @@ interface DeletedEntitySectionProps {
   isActionLoading: boolean;
   /** Search text from the page; narrows this section's rows by name, club or show. */
   query?: string;
+  /** Rows this section shows for the current search; null while unloaded or unreadable. */
+  onVisibleCount?: ((type: EntityType, count: number | null) => void) | undefined;
   onRestore: (entityId: string, entityName: string, entityType: EntityType) => void;
   /** Only used while permanent delete is switched on (deletedItemsFlags). */
   onDelete?: ((entityId: string, entityName: string, entityType: EntityType) => void) | undefined;
@@ -39,6 +41,7 @@ export function DeletedEntitySection({
   actionVersion,
   isActionLoading,
   query = '',
+  onVisibleCount,
   onRestore,
   onDelete,
 }: DeletedEntitySectionProps) {
@@ -94,6 +97,11 @@ export function DeletedEntitySection({
 
   const visibleItems = searching ? items.filter(item => matchesDeletedSearch(item, query)) : items;
   const open = isOpen || searching;
+  const reportedCount = hasFetched && !loadFailed ? visibleItems.length : null;
+
+  useEffect(() => {
+    onVisibleCount?.(config.type, reportedCount);
+  }, [onVisibleCount, config.type, reportedCount]);
 
   if (count === 0 && !open) return null;
   // A search hides the sections with no match, but never one that could not be read.

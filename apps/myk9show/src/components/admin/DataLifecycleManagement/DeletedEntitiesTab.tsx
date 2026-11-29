@@ -40,6 +40,7 @@ import {
   fetchDeletedCounts,
   isEntityType,
 } from './deletedEntityConfig';
+import { restoreFailureMessage } from './deletedRestoreMessage';
 import { ALLOW_PERMANENT_DELETE } from './deletedItemsFlags';
 import type { EntityType, SelectedEntity } from './types';
 
@@ -57,6 +58,11 @@ export function DeletedEntitiesTab() {
   // Types whose count could not be read: never totalled, never called empty.
   const [failedTypes, setFailedTypes] = useState<EntityType[]>([]);
   const [search, setSearch] = useState('');
+  // Rows each section shows for the current search (absent until it has loaded).
+  const [matchCounts, setMatchCounts] = useState<Partial<Record<EntityType, number | null>>>({});
+  const handleVisibleCount = useCallback((type: EntityType, count: number | null) => {
+    setMatchCounts(prev => (prev[type] === count ? prev : { ...prev, [type]: count }));
+  }, []);
   const [isLoadingCounts, setIsLoadingCounts] = useState(true);
   const [isActionLoading, setIsActionLoading] = useState(false);
   const [actionVersion, setActionVersion] = useState(0);
@@ -115,7 +121,7 @@ export function DeletedEntitiesTab() {
           { error?: unknown } | undefined;
         if (result?.error) {
           logger.error('Failed to restore entity', 'trash', { target: restoreTarget });
-          notifications.error(`Couldn't restore ${label}. Please try again.`);
+          notifications.error(restoreFailureMessage(label, result.error));
           return;
         }
         logger.info('Entity restored', 'trash', { type: restoreTarget.type, id: restoreTarget.id });
@@ -208,6 +214,14 @@ export function DeletedEntitiesTab() {
   const visibleSections = activeType
     ? ENTITY_SECTIONS.filter(config => config.type === activeType)
     : ENTITY_SECTIONS;
+  // With a search, "showing" must count matches, and only once every readable section has loaded.
+  const searching = search.trim() !== '';
+  const readableSections = visibleSections.filter(config => !failedTypes.includes(config.type));
+  const searchSettled = readableSections.every(
+    config => typeof matchCounts[config.type] === 'number'
+  );
+  const matchTotal = readableSections.reduce((n, config) => n + (matchCounts[config.type] ?? 0), 0);
+  const noMatches = searching && readableSections.length > 0 && searchSettled && matchTotal === 0;
 
   /* ---- Render ---------------------------------------------------- */
 
@@ -273,15 +287,23 @@ export function DeletedEntitiesTab() {
                 patchSearchParams(setSearchParams, { type: id === 'all' ? null : id })
               }
             />
-            {!hasFailed && (
+            {!hasFailed && (!searching || searchSettled) && (
               <ListResultLine
                 className="mt-2"
-                shown={activeType ? counts[activeType] : totalDeleted}
+                shown={searching ? matchTotal : activeType ? counts[activeType] : totalDeleted}
                 total={totalDeleted}
                 noun={ITEM_NOUN}
-                filtered={activeType !== null}
-                onShowAll={() => patchSearchParams(setSearchParams, { type: null })}
+                filtered={searching || activeType !== null}
+                onShowAll={() => {
+                  setSearch('');
+                  patchSearchParams(setSearchParams, { type: null });
+                }}
               />
+            )}
+            {noMatches && (
+              <p className="mt-3 text-sm text-muted-foreground">
+                No deleted items match &ldquo;{search.trim()}&rdquo;.
+              </p>
             )}
           </div>
           {visibleSections
@@ -298,6 +320,7 @@ export function DeletedEntitiesTab() {
                 actionVersion={actionVersion}
                 isActionLoading={isActionLoading}
                 query={search}
+                onVisibleCount={handleVisibleCount}
                 onRestore={handleShowRestore}
                 onDelete={ALLOW_PERMANENT_DELETE ? handleShowDelete : undefined}
               />

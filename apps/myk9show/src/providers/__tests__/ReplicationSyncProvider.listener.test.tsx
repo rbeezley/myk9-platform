@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import type { ReactElement } from 'react';
 import { act, render } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { NetworkStatusTestProvider } from '@/test/utils/NetworkStatusTestProvider';
@@ -58,12 +59,10 @@ import { toast } from 'sonner';
 type ToastOptions = {
   id?: string;
   duration?: number;
-  action?: { label: string; onClick: (event: { preventDefault: () => void }) => void };
-  cancel?: { label: string; onClick: (event: { preventDefault: () => void }) => void };
+  // The notice's buttons are elements the provider owns (ToastButton), so it decides when to close.
+  action?: ReactElement<{ onClick: () => void; children: string }>;
+  cancel?: ReactElement<{ onClick: () => void; children: string }>;
 };
-
-/** What sonner hands an action button's click handler. */
-const clickEvent = () => ({ preventDefault: vi.fn() });
 
 function renderProvider() {
   const queryClient = new QueryClient({
@@ -127,8 +126,12 @@ describe('ReplicationSyncProvider — replication:sync-failed listener', () => {
           props: { reason: "You don't have permission to change this show." },
         }),
         duration: Infinity,
-        action: expect.objectContaining({ label: 'Try again' }),
-        cancel: expect.objectContaining({ label: 'Discard' }),
+        action: expect.objectContaining({
+          props: expect.objectContaining({ children: 'Try again' }),
+        }),
+        cancel: expect.objectContaining({
+          props: expect.objectContaining({ children: 'Discard' }),
+        }),
       })
     );
   });
@@ -207,13 +210,13 @@ describe('ReplicationSyncProvider — replication:sync-failed listener', () => {
     const retryableCall = calls.find(([message]) =>
       String(message).startsWith("We couldn't update this show")
     );
-    expect((authorizationCall?.[1] as ToastOptions).action?.label).toBe(
+    expect((authorizationCall?.[1] as ToastOptions).action?.props.children).toBe(
       'Try again after access is fixed'
     );
-    expect((retryableCall?.[1] as ToastOptions).action?.label).toBe('Try again');
+    expect((retryableCall?.[1] as ToastOptions).action?.props.children).toBe('Try again');
 
     act(() => {
-      (retryableCall?.[1] as ToastOptions).action?.onClick(clickEvent());
+      (retryableCall?.[1] as ToastOptions).action?.props.onClick();
     });
     expect(retryFailedMutationMock).toHaveBeenCalledWith('show-mut-1');
     expect(retryFailedMutationMock).not.toHaveBeenCalledWith('score-mut-1');
@@ -283,13 +286,12 @@ describe('ReplicationSyncProvider — replication:sync-failed listener', () => {
     });
 
     const options = vi.mocked(toast.error).mock.calls[0]?.[1] as ToastOptions;
-    const event = clickEvent();
     act(() => {
-      options.action!.onClick(event);
+      options.action!.props.onClick();
     });
 
     // The notice stays until the action has worked (MYK9-2359).
-    expect(event.preventDefault).toHaveBeenCalled();
+    expect(toast.dismiss).not.toHaveBeenCalled();
     expect(retryFailedMutationMock).toHaveBeenCalledWith('mut-1');
     await vi.waitFor(() => expect(toast.dismiss).toHaveBeenCalledWith('sync-failed:mut-1'));
   });
@@ -305,7 +307,7 @@ describe('ReplicationSyncProvider — replication:sync-failed listener', () => {
 
     const options = vi.mocked(toast.error).mock.calls[0]?.[1] as ToastOptions;
     act(() => {
-      options.cancel!.onClick(clickEvent());
+      options.cancel!.props.onClick();
     });
 
     await vi.waitFor(() => expect(heard).toHaveBeenCalledTimes(1));
@@ -321,7 +323,7 @@ describe('ReplicationSyncProvider — replication:sync-failed listener', () => {
 
     const options = vi.mocked(toast.error).mock.calls[0]?.[1] as ToastOptions;
     act(() => {
-      options.cancel!.onClick(clickEvent());
+      options.cancel!.props.onClick();
     });
 
     expect(discardFailedMutationMock).toHaveBeenCalledWith('mut-1');
@@ -339,7 +341,7 @@ describe('ReplicationSyncProvider — replication:sync-failed listener', () => {
 
     const options = vi.mocked(toast.error).mock.calls[0]?.[1] as ToastOptions;
     act(() => {
-      options.cancel!.onClick(clickEvent());
+      options.cancel!.props.onClick();
     });
 
     await vi.waitFor(() =>

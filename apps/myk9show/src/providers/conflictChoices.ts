@@ -7,33 +7,23 @@
  * queue's own "could not be sent" notice says why and offers Try again and Discard; Discard
  * puts the row back to the server's copy on the tables that revert on discard.
  *
- * Keep the other change: the queued write is dropped BEFORE the row is released from the
- * conflict. In the other order an upload pass in between would send the old value and
- * overwrite the change the person just chose.
+ * Keep the other change: the queued write is dropped in the SAME write that releases the row
+ * from the conflict (MYK9-2357). In any other order an upload pass in between would send the old
+ * value and overwrite the change the person just chose, or a refused choice would already have
+ * lost the write.
+ *
+ * Either choice names the prompt the person saw. It is refused (false), touching nothing, when
+ * the row now holds a different conflict or a newer local edit than that prompt showed.
  */
-import type {
-  MutationManager,
-  ReplicatedTable,
-  ReplicationConflictSnapshot,
-} from '@myk9/replication';
+import type { ConflictPromptIdentity, MutationManager, ReplicatedTable } from '@myk9/replication';
 
-/**
- * MYK9-2357: the conflict a prompt was built from. A choice made on an older prompt, after the
- * row holds a different conflict, is refused (false) before anything is discarded or released.
- */
-export type ConflictPrompt = Pick<
-  ReplicationConflictSnapshot,
-  'detectedAt' | 'remoteServerVersion' | 'localVersion'
->;
+export type ConflictPrompt = ConflictPromptIdentity;
 
 export type ConflictChoiceTable = Pick<
   ReplicatedTable<{ id: string }>,
-  'resolveReplicationConflict' | 'holdsConflict'
+  'resolveReplicationConflict'
 >;
-export type ConflictChoiceQueue = Pick<
-  MutationManager,
-  'sendRowNow' | 'discardPendingMutationsForRow'
->;
+export type ConflictChoiceQueue = Pick<MutationManager, 'sendRowNow'>;
 
 export async function keepMyChange(
   table: ConflictChoiceTable,
@@ -52,14 +42,9 @@ export async function keepMyChange(
 
 export async function keepOtherChange(
   table: ConflictChoiceTable,
-  queue: ConflictChoiceQueue,
-  tableName: string,
   rowId: string,
   prompt?: ConflictPrompt
 ): Promise<boolean> {
-  // A stale prompt is refused BEFORE any queued write is discarded.
-  if (prompt && !(await table.holdsConflict(rowId, prompt))) return false;
-  await queue.discardPendingMutationsForRow(tableName, rowId);
   return prompt
     ? table.resolveReplicationConflict(rowId, 'take-remote', { expected: prompt })
     : table.resolveReplicationConflict(rowId, 'take-remote');

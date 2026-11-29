@@ -133,6 +133,7 @@ export {
 export { ReplicatedTableBatchManager } from './core/ReplicatedTableBatch';
 export { ReplicatedTable } from './core/ReplicatedTable';
 export { conflictIdentity } from './core/ReplicatedTableConflict';
+export type { ConflictPromptIdentity } from './core/ReplicatedTableConflict';
 export {
   ShowScopedColdInsertError,
   composeRetrySetOptions,

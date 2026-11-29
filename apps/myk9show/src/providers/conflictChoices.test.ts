@@ -10,10 +10,9 @@ import {
 
 const PROMPT = { detectedAt: 100, remoteServerVersion: 5, localVersion: 2 };
 
-function makeFakes(resolved = true, holds = true) {
+function makeFakes(resolved = true) {
   const calls: string[] = [];
   const table = {
-    holdsConflict: vi.fn(async () => holds),
     resolveReplicationConflict: vi.fn(async (_id: string, choice: string) => {
       calls.push(`resolve ${choice}`);
       return resolved;
@@ -23,9 +22,6 @@ function makeFakes(resolved = true, holds = true) {
     sendRowNow: vi.fn(async () => {
       calls.push('send');
       return [];
-    }),
-    discardPendingMutationsForRow: vi.fn(async () => {
-      calls.push('discard queued');
     }),
   } as unknown as ConflictChoiceQueue;
   return { table, queue, calls };
@@ -39,7 +35,6 @@ describe('Keep my change', () => {
 
     expect(queue.sendRowNow).toHaveBeenCalledWith('classes', 'c1');
     expect(calls).toEqual(['resolve keep-local', 'send']);
-    expect(queue.discardPendingMutationsForRow).not.toHaveBeenCalled();
   });
 
   it('sends nothing when the conflict was already resolved somewhere else', async () => {
@@ -64,40 +59,27 @@ describe('Keep my change failing (MYK9-2337)', () => {
 });
 
 describe('Keep the other change', () => {
-  it('drops the queued write before the row leaves the conflict', async () => {
-    const { table, queue, calls } = makeFakes();
+  it('asks the table for one resolution, which drops the queued write with the release', async () => {
+    const { table, calls } = makeFakes();
 
-    await keepOtherChange(table, queue, 'classes', 'c1');
+    expect(await keepOtherChange(table, 'c1')).toBe(true);
 
-    expect(queue.discardPendingMutationsForRow).toHaveBeenCalledWith('classes', 'c1');
-    expect(calls).toEqual(['discard queued', 'resolve take-remote']);
-    expect(queue.sendRowNow).not.toHaveBeenCalled();
+    expect(calls).toEqual(['resolve take-remote']);
   });
 
-  it('keeps the conflict open when the queued write could not be dropped', async () => {
-    const { table, queue } = makeFakes();
-    vi.mocked(queue.discardPendingMutationsForRow).mockRejectedValueOnce(new Error('signed out'));
+  it('rejects, so the choice can be asked again, when the write could not be made', async () => {
+    const { table } = makeFakes();
+    vi.mocked(table.resolveReplicationConflict).mockRejectedValueOnce(new Error('signed out'));
 
-    await expect(keepOtherChange(table, queue, 'classes', 'c1')).rejects.toThrow('signed out');
-    expect(table.resolveReplicationConflict).not.toHaveBeenCalled();
+    await expect(keepOtherChange(table, 'c1')).rejects.toThrow('signed out');
   });
 });
 
-describe('a stale prompt (MYK9-2357)', () => {
-  it('Keep the other change is refused before any queued write is discarded', async () => {
-    const { table, queue } = makeFakes(true, false);
+describe('a prompt (MYK9-2357)', () => {
+  it('Keep the other change names the prompt, and reports a refusal', async () => {
+    const { table } = makeFakes(false);
 
-    expect(await keepOtherChange(table, queue, 'classes', 'c1', PROMPT)).toBe(false);
-
-    expect(table.holdsConflict).toHaveBeenCalledWith('c1', PROMPT);
-    expect(queue.discardPendingMutationsForRow).not.toHaveBeenCalled();
-    expect(table.resolveReplicationConflict).not.toHaveBeenCalled();
-  });
-
-  it('Keep the other change names the prompt when it resolves', async () => {
-    const { table, queue } = makeFakes();
-
-    expect(await keepOtherChange(table, queue, 'classes', 'c1', PROMPT)).toBe(true);
+    expect(await keepOtherChange(table, 'c1', PROMPT)).toBe(false);
 
     expect(table.resolveReplicationConflict).toHaveBeenCalledWith('c1', 'take-remote', {
       expected: PROMPT,

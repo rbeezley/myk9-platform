@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import type { ReactElement } from 'react';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { AuthChangeEvent, Session, Subscription } from '@supabase/supabase-js';
@@ -105,7 +106,6 @@ vi.mock('@/services/replication/ReplicatedClassesTable', () => ({
     sync: vi.fn().mockResolvedValue({ success: true, rowsAffected: 0 }),
     getConflictedRows: hoisted.conflictSpies.classes,
     resolveReplicationConflict: hoisted.resolveClassConflict,
-    holdsConflict: vi.fn().mockResolvedValue(true),
   },
 }));
 vi.mock('@/services/replication/ReplicatedEntriesTable', () => ({
@@ -439,10 +439,7 @@ describe('ReplicationSyncProvider: the conflict notice (MYK9-1995)', () => {
       });
       const options = vi.mocked(toast.warning).mock.calls.at(-1)?.[1];
       await act(async () => {
-        const cancel = options?.cancel;
-        if (cancel && typeof cancel === 'object' && 'onClick' in cancel) {
-          cancel.onClick({} as never);
-        }
+        (options?.cancel as ReactElement<{ onClick: () => void }>).props.onClick();
       });
       await act(async () => {
         await new Promise(resolve => setTimeout(resolve, 0));
@@ -583,19 +580,68 @@ describe('ReplicationSyncProvider: answering a class-status conflict (MYK9-1993)
     vi.unstubAllGlobals();
   });
 
-  it('Keep the other change drops the queued write before showing the server copy', async () => {
-    const order: string[] = [];
-    vi.mocked(mutationManager.discardPendingMutationsForRow).mockImplementation(async () => {
-      order.push('discard');
-    });
-    hoisted.resolveClassConflict.mockImplementation(async (_id: string, choice: string) => {
-      order.push(choice);
-      return true;
-    });
+  it('Keep the other change asks for one resolution naming the notice, and sends nothing', async () => {
     await showClassConflict();
     await click('Keep the other change');
 
-    await waitFor(() => expect(order).toEqual(['discard', 'take-remote']));
+    // The queued write is dropped inside that one write (MYK9-2357), not by a call before it.
+    expect(hoisted.resolveClassConflict).toHaveBeenCalledWith('row-1', 'take-remote', {
+      expected: expect.objectContaining({ detectedAt: 0, remoteServerVersion: 7, localVersion: 2 }),
+    });
+    expect(mutationManager.discardPendingMutationsForRow).not.toHaveBeenCalled();
+    expect(mutationManager.sendRowNow).not.toHaveBeenCalled();
+  });
+
+  it('a Discard that fails keeps both buttons on the real notice (MYK9-2359)', async () => {
+    vi.mocked(mutationManager.discardFailedMutation).mockRejectedValue(new Error('db'));
+    renderProvider();
+    render(<Toaster />);
+    await act(async () => {
+      window.dispatchEvent(
+        new CustomEvent('replication:sync-failed', {
+          detail: {
+            count: 1,
+            mutations: [
+              {
+                id: 'm7',
+                authUserId: 'u1',
+                tableName: 'classes',
+                operation: 'UPDATE',
+                rowId: 'row-1',
+                data: { status: 'in_progress' },
+                timestamp: 0,
+                retries: 3,
+                status: 'failed',
+                error: 'Network request failed',
+              },
+            ],
+            message: '1 change could not be sent.',
+          },
+        })
+      );
+    });
+
+    await click('Discard');
+
+    expect(await screen.findByText(/could not be discarded/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Discard' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  });
+
+  it('a local edit made while the notice is open puts a fresh notice in front of the person (MYK9-2357)', async () => {
+    // The row moved on: the table refuses the old prompt and now reports the version it holds.
+    hoisted.resolveClassConflict.mockResolvedValueOnce(false);
+    await showClassConflict();
+    const shown = vi.mocked(toast.warning).mock.calls.length;
+    hoisted.conflictSpies.classes.mockResolvedValueOnce([
+      { ...makeConflictSnapshot('classes'), localVersion: 3 },
+    ]);
+    await click('Keep the other change');
+
+    await waitFor(() => expect(vi.mocked(toast.warning).mock.calls.length).toBeGreaterThan(shown));
+    expect(
+      await screen.findByRole('button', { name: 'Keep the other change' })
+    ).toBeInTheDocument();
     expect(mutationManager.sendRowNow).not.toHaveBeenCalled();
   });
 
@@ -610,9 +656,9 @@ describe('ReplicationSyncProvider: answering a class-status conflict (MYK9-1993)
     });
     const [older, newer] = vi.mocked(toast.warning).mock.calls;
     const clickAction = async (options: unknown) => {
-      const cancel = (options as { cancel?: { onClick: (e: unknown) => void } }).cancel;
+      const cancel = (options as { cancel: ReactElement<{ onClick: () => void }> }).cancel;
       await act(async () => {
-        cancel?.onClick({});
+        cancel.props.onClick();
         await new Promise(resolve => setTimeout(resolve, 0));
       });
     };
@@ -620,6 +666,8 @@ describe('ReplicationSyncProvider: answering a class-status conflict (MYK9-1993)
     await clickAction(older?.[1]);
     expect(hoisted.resolveClassConflict).not.toHaveBeenCalled();
     expect(mutationManager.sendRowNow).not.toHaveBeenCalled();
+    // The superseded click leaves the current notice on screen.
+    expect(toast.dismiss).not.toHaveBeenCalledWith('conflict:classes:row-1');
 
     await clickAction(newer?.[1]);
     expect(hoisted.resolveClassConflict).toHaveBeenCalledTimes(1);

@@ -157,6 +157,13 @@ describe('ReplicatedTable conflict row helpers', () => {
       row({ id: 'entry-3', syncStatus: 'conflict', conflict: undefined }),
     ];
 
-    expect(getConflictSnapshots(rows)).toEqual([conflict]);
+    // The snapshot is shown at the row's current version and values (MYK9-2357).
+    const [shown] = getConflictSnapshots(rows);
+    expect(shown).toEqual({
+      ...conflict,
+      localVersion: rows[0]!.version,
+      localData: rows[0]!.data,
+    });
+    expect(getConflictSnapshots(rows)).toHaveLength(1);
   });
 });

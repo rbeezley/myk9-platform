@@ -85,6 +85,11 @@ interface SeededConflict {
   localValue: string;
   remoteValue: string;
   baseValue: string;
+  /**
+   * One timestamp for the seeded snapshot and the dispatched event: a choice is refused when the
+   * notice and the stored conflict name different snapshots (MYK9-2357).
+   */
+  detectedAt: number;
 }
 
 /**
@@ -116,7 +121,7 @@ async function seedConflictRow(page: Page, conflict: SeededConflict): Promise<bo
             baseVersion: 1,
             localVersion: 2,
             remoteServerVersion: 7,
-            detectedAt: Date.now(),
+            detectedAt: c.detectedAt,
           };
           const row = {
             tableName,
@@ -236,7 +241,7 @@ async function dispatchConflict(page: Page, conflict: SeededConflict): Promise<v
             baseVersion: 1,
             localVersion: 2,
             remoteServerVersion: 7,
-            detectedAt: Date.now(),
+            detectedAt: c.detectedAt,
           },
         })
       );
@@ -283,6 +288,7 @@ test.describe('Show conflict surfacing — toast + both resolution branches pers
         localValue: 'checked-in',
         remoteValue: 'absent',
         baseValue: 'no-status',
+        detectedAt: Date.now(),
       };
 
       await expect

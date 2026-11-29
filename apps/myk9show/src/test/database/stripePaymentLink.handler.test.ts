@@ -39,6 +39,10 @@ const h = vi.hoisted(() => ({
   /** Every `.update(...)` the function sent, and what each one answers. */
   updates: [] as Array<{ table: string; values: unknown }>,
   updateResult: { data: null, error: null } as Result,
+  /** MYK9-2451: another holder has the show's money lock (and it has not expired). */
+  lockHeld: false,
+  lockInserts: [] as unknown[],
+  lockReleases: 0,
   handler: null as null | ((req: Request) => Promise<Response>),
 }));
 
@@ -51,16 +55,31 @@ function queryBuilder(table: string) {
   }
   builder.update = (values: unknown) => {
     h.updates.push({ table, values });
-    const updateBuilder: Record<string, unknown> = { eq: () => updateBuilder };
+    const updateBuilder: Record<string, unknown> = {};
+    for (const method of ['eq', 'lt', 'select']) updateBuilder[method] = () => updateBuilder;
     updateBuilder.then = (resolve: (r: Result) => unknown, reject: (e: unknown) => unknown) =>
       Promise.resolve(h.updateResult).then(resolve, reject);
     return updateBuilder;
   };
   builder.maybeSingle = async () => result();
   builder.single = async () => result();
-  builder.insert = async (row: unknown) => {
+  builder.insert = (row: unknown) => {
+    // MYK9-2451: the show money lock is its own table; a held lock answers 23505.
+    if (table === 'show_money_locks') {
+      h.lockInserts.push(row);
+      const error = h.lockHeld ? { code: '23505', message: 'duplicate key' } : null;
+      return { select: () => ({ single: async () => ({ error }) }) };
+    }
     h.inserts.push({ table, row });
-    return { error: null };
+    return Promise.resolve({ error: null });
+  };
+  builder.lt = () => builder;
+  builder.delete = () => {
+    h.lockReleases += 1;
+    const deleteBuilder: Record<string, unknown> = { eq: () => deleteBuilder };
+    deleteBuilder.then = (resolve: (r: Result) => unknown, reject: (e: unknown) => unknown) =>
+      Promise.resolve({ data: null, error: null }).then(resolve, reject);
+    return deleteBuilder;
   };
   builder.then = (resolve: (r: Result) => unknown, reject: (e: unknown) => unknown) =>
     Promise.resolve(result()).then(resolve, reject);
@@ -137,6 +156,9 @@ beforeEach(() => {
   h.updates.length = 0;
   h.updateResult = { data: null, error: null };
   h.tableResults.clear();
+  h.lockHeld = false;
+  h.lockInserts.length = 0;
+  h.lockReleases = 0;
 
   h.getUser.mockImplementation(async (token: string) =>
     token === SECRETARY_TOKEN
@@ -353,6 +375,56 @@ describe('stripe-payment-link closing a prior link (MYK9-2448)', () => {
     expect(h.sessionsExpire).toHaveBeenCalledWith('cs_prior');
     expect(h.sessionsCreate).not.toHaveBeenCalled();
     expect(h.inserts).toEqual([]);
+  });
+});
+
+describe('stripe-payment-link one link per show at a time (MYK9-2451)', () => {
+  it('takes the show money lock before making the link and releases it after', async () => {
+    const res = await run(post({ Authorization: `Bearer ${SECRETARY_TOKEN}` }));
+
+    expect(res.status).toBe(200);
+    expect(h.lockInserts).toEqual([
+      expect.objectContaining({ show_id: SHOW_ID, holder: 'stripe-payment-link' }),
+    ]);
+    expect(h.lockReleases).toBe(1);
+  });
+
+  it('refuses with 409 and makes no link while another request holds the lock', async () => {
+    h.lockHeld = true;
+
+    const res = await run(post({ Authorization: `Bearer ${SECRETARY_TOKEN}` }));
+
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({
+      error: 'Another payment task for this show is running. Try again in a moment.',
+    });
+    expect(h.sessionsRetrieve).not.toHaveBeenCalled();
+    expect(h.sessionsCreate).not.toHaveBeenCalled();
+    expect(h.inserts).toEqual([]);
+    expect(h.lockReleases).toBe(0);
+  });
+
+  it('releases the lock when a prior link refuses the request', async () => {
+    h.tableResults.set('entry_payment_links', () => ({
+      data: [{ id: 'link-prior', stripe_checkout_session_id: 'cs_prior' }],
+      error: null,
+    }));
+    h.sessionsRetrieve.mockResolvedValue({ status: 'complete', payment_status: 'paid' });
+
+    const res = await run(post({ Authorization: `Bearer ${SECRETARY_TOKEN}` }));
+
+    expect(res.status).toBe(409);
+    expect(h.sessionsCreate).not.toHaveBeenCalled();
+    expect(h.lockReleases).toBe(1);
+  });
+
+  it('releases the lock when Stripe throws while making the link', async () => {
+    h.sessionsCreate.mockRejectedValue(new Error('stripe down'));
+
+    const res = await run(post({ Authorization: `Bearer ${SECRETARY_TOKEN}` }));
+
+    expect(res.status).toBe(500);
+    expect(h.lockReleases).toBe(1);
   });
 });
 

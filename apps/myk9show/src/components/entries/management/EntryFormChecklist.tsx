@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { EntryStatus } from '@/types/show-registration-types';
@@ -6,12 +7,17 @@ import type { EntryManagementEntry } from '@/types/entry-management-types';
 import type { FormChecklist, FormChecklistItem } from './formChecklist';
 import { EntryFormPaymentMoreOptions } from './EntryFormPaymentMoreOptions';
 import { STATUS_COMMAND_LABELS } from './reviewStateLabels';
+import { registrationNumberListHref, type RegistrationNumberDoor } from './registrationNumberDoor';
 
 interface EntryFormChecklistProps {
   checklist: FormChecklist;
   onBulkStatusChange: (entryIds: string[], status: EntryStatus) => void;
   onOpenArmbandDialog: (entry: EntryManagementEntry) => void;
-  onOpenEditEntry?: ((entry: EntryManagementEntry) => void) | undefined;
+  /**
+   * Where "Add number" goes for a held entry (MYK9-2591). Omitted, or when the dog is not loaded,
+   * it is a link to the Registration number needed list. Never the Change handler sheet.
+   */
+  registrationNumberDoor?: ((entry: EntryManagementEntry) => RegistrationNumberDoor) | undefined;
   /** "Check in all" on a show day; omitted, a check-in item renders without its button. */
   onCheckInAll?: ((entryIds: string[]) => void) | undefined;
   /** True while any of the form's check-in writes is in flight. */
@@ -61,7 +67,7 @@ export function EntryFormChecklist({
   checklist,
   onBulkStatusChange,
   onOpenArmbandDialog,
-  onOpenEditEntry,
+  registrationNumberDoor,
   onCheckInAll,
   checkInBusy = false,
   checkInUnknown = false,
@@ -174,31 +180,48 @@ export function EntryFormChecklist({
                   }
                 />
               );
-            case 'registration-number':
+            case 'registration-number': {
+              const door = registrationNumberDoor?.(item.entry) ?? {
+                kind: 'link' as const,
+                href: registrationNumberListHref(item.entry.showId),
+              };
+              const label = `Add registration number for ${item.entry.dogName}`;
               return (
                 <ItemCard
                   key={item.id}
-                  item={
-                    onOpenEditEntry
-                      ? item
-                      : { ...item, detail: "Add it from the entry's menu below." }
-                  }
+                  item={item}
                   inline
                   actions={
-                    onOpenEditEntry ? (
+                    door.kind === 'unavailable' ? (
+                      <p className="max-w-56 text-sm text-muted-foreground">
+                        This show&apos;s trial is not loaded on this device. Reconnect so the show
+                        can load, then try again.
+                      </p>
+                    ) : door.kind === 'add' ? (
                       <Button
                         size="sm"
                         variant="outline"
                         className="min-h-11"
-                        aria-label={`Add registration number for ${item.entry.dogName}`}
-                        onClick={() => onOpenEditEntry(item.entry)}
+                        aria-label={label}
+                        onClick={door.open}
                       >
                         Add number
                       </Button>
-                    ) : null
+                    ) : (
+                      <Button
+                        asChild
+                        size="sm"
+                        variant="outline"
+                        className="min-h-11"
+                        aria-label={label}
+                      >
+                        <Link to={door.href}>Add number</Link>
+                      </Button>
+                    )
                   }
                 />
               );
+            }
             case 'check-in':
               return (
                 <ItemCard

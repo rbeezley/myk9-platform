@@ -1,3 +1,4 @@
+import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { BannerSectionHead } from '../../components/BannerSectionHead';
 import { useRevealOnScroll } from '@/features/_shared/hooks/useRevealOnScroll';
 import { BANNER_BODY_FAMILY, BANNER_DISPLAY_FAMILY } from '../../fonts';
@@ -48,7 +49,7 @@ export function ParticularsSection({
     { label: 'Confirmation', value: fmt(confirmationDate) },
     {
       label: 'Entry limit',
-      value: entryLimit != null ? `${entryLimit} runs · firm` : null,
+      value: formatEntryLimit(entryLimit),
     },
   ].filter(r => r.value);
 

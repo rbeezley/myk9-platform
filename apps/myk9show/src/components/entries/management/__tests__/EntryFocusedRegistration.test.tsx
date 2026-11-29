@@ -319,6 +319,7 @@ describe('EntryFocusedRegistration', () => {
     it('lists review, payment, armband and registration number, each with its buttons', async () => {
       const props = baseProps();
       const onOpenEditEntry = vi.fn();
+      const openRegistration = vi.fn();
       const registration = groupEntriesByShowRegistration([
         entry('entry-1', 'Poppy', 'Alice Martin', 'dog-1'),
         {
@@ -332,6 +333,7 @@ describe('EntryFocusedRegistration', () => {
           {...props}
           registration={enrolled(registration)}
           onOpenEditEntry={onOpenEditEntry}
+          registrationNumberDoor={() => ({ kind: 'add', open: openRegistration })}
         />
       );
 
@@ -353,7 +355,9 @@ describe('EntryFocusedRegistration', () => {
         expect.objectContaining({ id: 'entry-2' })
       );
       await user.click(within(list).getByRole('button', { name: /add registration number/i }));
-      expect(onOpenEditEntry).toHaveBeenCalledWith(expect.objectContaining({ id: 'entry-2' }));
+      // MYK9-2591: the registration panel, never the Change handler sheet.
+      expect(openRegistration).toHaveBeenCalledTimes(1);
+      expect(onOpenEditEntry).not.toHaveBeenCalled();
     });
 
     it('collapses to one All set line with the Done summary when nothing is open', () => {

@@ -1,3 +1,4 @@
+import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { usePendingEntryCopy } from '@/features/_shared/landing/PendingEntryCopyContext';
 import type { HeritageLandingData } from '@/features/heritage/landing/types';
 import { useCountdown } from '@/features/_shared/hooks/useCountdown';
@@ -133,9 +134,10 @@ export function FinalCta({
           <p className="hd-final-sub">
             {canEnterOnline ? (
               <>
-                {data.entryLimit ? `${data.entryLimit} available runs. ` : ''}
-                Entries are accepted through myK9Show until the closing date or the published limit
-                is reached.
+                {data.entryLimit ? `Entry limit: ${formatEntryLimit(data.entryLimit)}. ` : ''}
+                {data.entryLimit
+                  ? 'Entries are accepted through myK9Show until the closing date or the entry limit is reached.'
+                  : 'Entries are accepted through myK9Show until the closing date.'}
               </>
             ) : entryClosed ? (
               <LateEntryContact />

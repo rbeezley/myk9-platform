@@ -113,6 +113,7 @@ export function BannerLandingPage({
         entryLimit={data.entryLimit}
         venueName={data.venueName}
         venueCity={data.venueCity}
+        venueAddress={data.venueAddress}
         timezone={data.timezone}
         classesHref={classesHref}
         canEnterOnline={canEnterOnline}

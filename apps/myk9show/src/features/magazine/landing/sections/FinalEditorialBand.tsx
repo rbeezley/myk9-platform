@@ -109,7 +109,7 @@ export function FinalEditorialBand({
                 lineHeight: 1.5,
               }}
             >
-              First-received basis until the limit is hit.
+              First-received basis.
             </p>
 
             {/* MYK9-633: the button here duplicated the header nav's

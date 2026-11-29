@@ -1,3 +1,4 @@
+import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { HeritageSectionFolio } from '../../components/HeritageSectionFolio';
 import { HeritageHeading } from '../../components/HeritageHeading';
 import { HeritageOrnamentRule } from '../../components/HeritageOrnamentRule';
@@ -66,7 +67,7 @@ export function ParticularsSection({
           value: formatDateInTimezone(confirmationDate, timezone, 'long'),
         }
       : null,
-    entryLimit != null ? { label: 'Entry limit', value: String(entryLimit) } : null,
+    { label: 'Entry limit', value: formatEntryLimit(entryLimit) },
   ].filter((r): r is { label: string; value: string } => r !== null);
 
   return (

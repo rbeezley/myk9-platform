@@ -10,15 +10,13 @@
  * own Add registration panel, or the entry form's Pull / Withdraw. Nothing here
  * withdraws or pulls an entry on its own.
  */
-import React, { useState } from 'react';
+import React from 'react';
 import { AlertCircle, FileWarning } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { TableSkeleton } from '@/components/common/SkeletonLoaders';
-import DogRegistrationDialogs from '@/components/dogs/DogDetails/Registrations/DogRegistrationDialogs';
-import { registrationMatchesOrganization, toDogRegistrationLike } from '@/features/dogs/identity';
-import type { Dog, Registration } from '@/types/dog-types';
+import { useRegistrationNumberLauncher } from './useRegistrationNumberLauncher';
 import type { EntryManagementEntry } from '@/types/entry-management-types';
 import type { RegistrationNeededRow } from './management/registrationNeeded';
 
@@ -53,14 +51,6 @@ function classLine(entry: EntryManagementEntry): string {
   return [trial, entryClass.name].filter(Boolean).join(' · ');
 }
 
-/** The dog's registration for this registry that has no number yet, if it has one. */
-function blankNumberRegistration(dog: Dog, registryId: string): Registration | undefined {
-  return dog.registrations?.find(registration => {
-    const row = toDogRegistrationLike(registration);
-    return registrationMatchesOrganization(row, registryId) && !row.registration_number?.trim();
-  });
-}
-
 export const RegistrationNeededTab: React.FC<RegistrationNeededTabProps> = ({
   rows,
   loading,
@@ -70,18 +60,7 @@ export const RegistrationNeededTab: React.FC<RegistrationNeededTabProps> = ({
   onEmailExhibitor,
   hasEmailed,
 }) => {
-  const [addFor, setAddFor] = useState<Dog | null>(null);
-  const [openRequested, setOpenRequested] = useState(false);
-  const [editRequested, setEditRequested] = useState<Registration | null>(null);
-
-  // A registration that exists with a blank number is completed by editing it;
-  // Add would insert a second one for the registry, which the database refuses.
-  const requestNumber = (dog: Dog, registryId: string) => {
-    setAddFor(dog);
-    const blank = blankNumberRegistration(dog, registryId);
-    if (blank) setEditRequested(blank);
-    else setOpenRequested(true);
-  };
+  const { requestNumber, dialogs } = useRegistrationNumberLauncher();
 
   return (
     <div className="space-y-4">
@@ -190,15 +169,7 @@ export const RegistrationNeededTab: React.FC<RegistrationNeededTabProps> = ({
         </ul>
       )}
 
-      {/* The dog's own Add registration panel, hosted once. Opening is driven by
-          `autoOpenAddDialog`, which fires after the host's per-dog reset effect. */}
-      <DogRegistrationDialogs
-        dog={addFor ?? undefined}
-        autoOpenAddDialog={openRequested}
-        onAddRequestConsumed={() => setOpenRequested(false)}
-        autoOpenEditRegistration={editRequested}
-        onEditRequestConsumed={() => setEditRequested(null)}
-      />
+      {dialogs}
     </div>
   );
 };

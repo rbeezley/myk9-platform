@@ -6,7 +6,9 @@ import { buildLandingData } from '../landingData';
 const show = {
   id: 'show-259',
   name: 'Autumn Nosework Classic',
-  organization: 'Prairie Dog Club',
+  organization: 'AKC',
+  clubName: 'Prairie Dog Club',
+  maxTotalEntries: 75,
   location: '100 Trial Way',
   startDate: '2026-10-10',
   endDate: '2026-10-11',
@@ -39,7 +41,6 @@ const trials = [
     trialNumber: 'Trial 2',
     trialDate: '2026-10-11',
     judge: 'Alex Judge',
-    maxTotalEntries: 75,
     registryId: 'AKC',
   },
   {
@@ -49,7 +50,6 @@ const trials = [
     trialNumber: 'Trial 1',
     trialDate: '2026-10-10',
     judge: 'Alex Judge',
-    maxTotalEntries: 50,
     registryId: 'AKC',
     confirmationDate: '2026-09-25',
   },

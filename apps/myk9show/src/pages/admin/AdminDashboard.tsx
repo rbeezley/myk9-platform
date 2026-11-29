@@ -25,7 +25,7 @@ import { useListUrlParams } from '@/hooks/useListUrlParams';
 import { useMemo } from 'react';
 import { useNow } from '@/hooks/useNow';
 import { Link } from 'react-router-dom';
-import { Settings, Users } from 'lucide-react';
+import { LifeBuoy, Settings, Users } from 'lucide-react';
 import { TodayCounts } from './AdminDashboard/TodayCounts';
 import { useWaitingClubs } from './useWaitingClubs';
 import { Button } from '@/components/ui/button';
@@ -39,6 +39,8 @@ import {
   formatCheckedAgo,
 } from '@/features/admin-system-health/systemHealthSelectors';
 import { summarizeChecks, statusLabel } from '@/features/admin-system-health/checkHistorySelectors';
+import { useSupportTickets } from '@/features/support/useSupportTickets';
+import { useAdminRoleRequests } from '@/features/admin-overview/useAdminRoleRequests';
 import { useAdminOverview } from '@/features/admin-overview/useAdminOverview';
 import { useSentryDashboardMetrics } from '@/features/admin-overview/useSentryDashboardMetrics';
 import { getSentryMetricTileState } from '@/features/admin-overview/sentryDashboardMetrics';
@@ -102,7 +104,13 @@ function StatTile({
   );
 }
 
-const TRIAGE_FILTERS: readonly (TriageCategory | 'all')[] = ['all', 'money', 'service', 'deadline'];
+const TRIAGE_FILTERS: readonly (TriageCategory | 'all')[] = [
+  'all',
+  'money',
+  'service',
+  'deadline',
+  'requests',
+];
 
 export default function AdminDashboard() {
   const { firstName } = useAuthContext();
@@ -118,6 +126,12 @@ export default function AdminDashboard() {
   const health = useSystemHealthSnapshots();
   const alerts = useOperatorAlerts();
   const overview = useAdminOverview(now);
+  // Same query key as the Support inbox, so opening a ticket from here reuses this read.
+  const ticketsQuery = useSupportTickets(undefined, {
+    resolveOwners: true,
+    refetchIntervalMs: 60_000,
+  });
+  const roleRequestsQuery = useAdminRoleRequests();
   // Same 60 s as the overview counts: the app refetches nothing on window focus.
   const clubsWaiting = useWaitingClubs({ refetchIntervalMs: 60_000 });
   const sentry = useSentryDashboardMetrics();
@@ -134,11 +148,20 @@ export default function AdminDashboard() {
   const healthUnavailable = Boolean(health.error);
   const alertsUnavailable = Boolean(alerts.error);
 
+  const ticketsUnavailable = Boolean(ticketsQuery.error);
+  const roleRequestsUnavailable = Boolean(roleRequestsQuery.error);
+  const tickets = ticketsQuery.data;
+  const roleRequests = roleRequestsQuery.data;
+
   const triage = useMemo(
     () =>
       deriveTriage(checks, openAlerts, now, {
         healthUnavailable,
         alertsUnavailable,
+        ticketsUnavailable,
+        roleRequestsUnavailable,
+        ...(tickets ? { tickets } : {}),
+        ...(roleRequests ? { roleRequests } : {}),
         healthMissing: !healthUnavailable && effective.isEmpty,
         healthStale: !healthUnavailable && effective.isStale,
         lastRunAt: latest?.createdAt ?? null,
@@ -149,6 +172,10 @@ export default function AdminDashboard() {
       now,
       healthUnavailable,
       alertsUnavailable,
+      ticketsUnavailable,
+      roleRequestsUnavailable,
+      tickets,
+      roleRequests,
       effective.isEmpty,
       effective.isStale,
       latest?.createdAt,
@@ -191,6 +218,12 @@ export default function AdminDashboard() {
                 Manage users
               </Link>
             </Button>
+            <Button variant="outline" asChild>
+              <Link to="/admin/support?status=waiting">
+                <LifeBuoy className="mr-2 h-4 w-4" />
+                Waiting tickets
+              </Link>
+            </Button>
             <Button asChild>
               <Link to="/admin/permissions">
                 <Settings className="mr-2 h-4 w-4" />
@@ -200,10 +233,13 @@ export default function AdminDashboard() {
           </div>
         </header>
 
-        {/* Wait for BOTH sources: rendering on health alone let the queue
+        {/* Wait for ALL four sources: rendering on health alone let the queue
             announce "nothing is waiting on you" while alerts were still
             in flight. */}
-        {health.isLoading || alerts.isLoading ? (
+        {health.isLoading ||
+        alerts.isLoading ||
+        ticketsQuery.isLoading ||
+        roleRequestsQuery.isLoading ? (
           <BoardSkeleton rows={4} />
         ) : (
           <div className="flex flex-col gap-[18px]">

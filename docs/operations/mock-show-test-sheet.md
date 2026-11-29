@@ -50,26 +50,26 @@ On your own, at your own pace, over a few days.
 - 1.4 Give every class its judge from the past show. Where the app asks for a judge's email, use your own. _You should see_ each class showing its judge's name.
 - 1.5 Set the entry fees, and the dates entries open and close. Open them today. _You should see_ fees that match the past premium.
 - 1.6 Set the starting armband number you would normally use. _You should see_ the same number when you open the show again.
-- 1.7 On one of your chosen classes, set the Entry limit to the number of dogs that class had at the real show, and turn on Allow waitlist. _You should see_ the class showing its limit.
+- 1.7 On one of your chosen classes, set the Entry limit to the number of dogs that class had at the real show, and turn on Allow waitlist. _You should see_ the limit and the waitlist still set when you open the class again.
 - 1.8 Read the whole show against the past premium. _You should see_ every class, judge, date and fee matching.
 
 ### Task 2. Publish it and open entries
 
-- 2.1 Find the list of what is needed before you can publish, and work through each line. If it asks for the club's bank account or payouts, leave that to Richard. _You should see_ each line clear as you finish it.
+- 2.1 Find the list of what is needed before you can publish, and work through each line. If it asks for club approval, the club's bank account or payouts, leave that to Richard. The premium line clears in 2.2. _You should see_ each line clear as you finish it.
 - 2.2 Create the premium and read it through. _You should see_ the right club, dates, judges, classes and fees.
 - 2.3 Publish the show. _You should see_ the show marked as published and taking entries.
 - 2.4 Open the show's own link in a private browser window, where you are not signed in. A practice show is kept off the public list of shows, so use its link. _You should see_ what a stranger would: dates, classes, fees and how to enter.
 
 ### Task 3. Key in the mail-in entries
 
-- 3.1 With Add entry, key in the first dog from your first class. The owner and the dog are both new. Leave the email blank. _You should see_ an entry form with the owner, the dog, the class and the fee.
+- 3.1 With Add entry, key in the first dog from your first class. The owner and the dog are both new. Give the owner a full street address and the dog its registration number. Leave the email blank. _You should see_ an entry form with the owner, the dog, the class and the fee.
 - 3.2 Key in every other dog in your chosen classes, at least 10 dogs in all. _You should see_ the same number of dogs in each class as at the real show.
 - 3.3 Make sure one owner has two dogs entered. _You should see_ both dogs on that owner's one form.
 - 3.4 Make sure one dog is entered in classes in both trials. _You should see_ the fee for each trial added up on the form.
 - 3.5 Make sure one dog is handled by someone who is not its owner. _You should see_ the owner and the handler both named.
 - 3.6 Record one form as paid by check, with the check number, and one as paid in cash. _You should see_ how each was paid, and nothing still due.
 - 3.7 Leave one form unpaid. _You should see_ the amount still due on that form.
-- 3.8 Start adding an owner who is already in, by typing the same name again. _You should see_ the app offer the person already there, not make a second one.
+- 3.8 Start adding an owner who is already in, by typing the name and street address of the owner from 3.1 again. _You should see_ the app offer the person already there, not make a second one.
 - 3.9 Add up the fees for three forms yourself, from the premium. _You should see_ the same totals on the forms.
 
 ### Task 4. Enter online as an exhibitor
@@ -87,12 +87,12 @@ On your own, at your own pace, over a few days.
 - 5.1 As the exhibitor, add a second dog and enter both dogs in one class. _You should see_ the app ask who will handle the second dog.
 - 5.2 Pay with the test card. _You should see_ both entries shown as paid.
 - 5.3 Still as the exhibitor, enter one dog in the class you put a limit on. It is already full. _You should see_ the app say the class is full and put the dog on the waitlist.
-- 5.4 As the secretary, open that owner's entry form. _You should see_ both dogs with their handlers, and the waitlisted entry marked as waiting.
+- 5.4 As the secretary, open that owner's entry form. _You should see_ both dogs with their handlers. The waitlisted dog shows on the class waitlist, not on the form.
 
 ### Task 6. Change something
 
 - 6.1 Move one mail-in dog up to another class. _You should see_ the dog in the new class and gone from the old one.
-- 6.2 Withdraw one dog from the full class. _You should see_ the dog marked withdrawn, and a place open in the class.
+- 6.2 Withdraw one dog from the full class, as if the dog came into season. _You should see_ the dog marked withdrawn, and a place open in the class.
 - 6.3 Give the open place to the waitlisted dog. As the exhibitor, take the place and pay with the test card. _You should see_ the dog in the class, paid, with an armband number.
 - 6.4 Withdraw one of the exhibitor's paid online entries and decide its refund. _You should see_ the refund on the form, and the exhibitor's own page saying withdrawn and refunded.
 - 6.5 Change the judge on one class the online exhibitor is entered in. _You should see_ an email in the second inbox naming the new judge.
@@ -115,9 +115,9 @@ About two hours. You at the desk and your helper as the judge. Richard watches o
 ### Task 8. Score one class at Ringside on a phone
 
 - 8.1 On the laptop, turn Wi-Fi off. Open the entry forms and the Show Desk. Then turn Wi-Fi back on. Zoom will drop while it is off, so tell Richard first. _You should see_ everything open without the internet, with owners' names showing.
-- 8.2 At the Show Desk, check in the dogs for your first class. _You should see_ each dog marked as checked in.
+- 8.2 At the check-in desk, check in the dogs for your first class. _You should see_ each dog marked as checked in.
 - 8.3 Mark one dog absent, and pull one dog as if it scratched at check-in. _You should see_ both listed as not running.
-- 8.4 Add one late entry at the desk, paid in cash. _You should see_ the dog join the class, at the day-of-show fee.
+- 8.4 Add one late entry at the desk, paid in cash. Write down the fee it asks for. _You should see_ the dog join the class, at the day-of-show fee if entries have closed or it is show day.
 - 8.5 Your helper opens Ringside on the phone and types in the judge's access code. _You should see_ that judge's classes and no one else's.
 - 8.6 Your helper scores the first half of the class from the real scoresheets: time, faults, qualified or not. Include one dog that did not qualify, with its reason. _You should see_ each dog marked as scored on the phone, and the same on the laptop.
 - 8.7 Your helper switches the phone to airplane mode and scores two more dogs. _You should see_ the scores kept on the phone and shown as not sent yet.
@@ -131,7 +131,7 @@ About two hours. You at the desk and your helper as the judge. Richard watches o
 
 ### Task 10. Score one class on paper
 
-- 10.1 Switch your second class to paper scoring. _You should see_ the class marked as scored on paper.
+- 10.1 Switch your second class to paper scoring. _You should see_ Scores on paper chosen when you open the class again.
 - 10.2 Your helper copies the real scores onto the scoresheets you printed.
 - 10.3 You key those results in from the paper. _You should see_ each dog scored and the class shown as finished.
 

@@ -11,6 +11,7 @@ import type {
 } from './pageOperator.ts';
 import type { SendOptions } from './sendPool.ts';
 import type { PageState } from './pageOutcomes.ts';
+import { timingSafeEqual } from '../_shared/timingSafeEqual.ts';
 
 export const SECRET = 'push-webhook-secret';
 export const SERVER_AUTH = `Bearer ${SECRET}`;
@@ -137,7 +138,12 @@ export function fakeDeps(world: FakeWorld): { deps: PageOperatorDeps; record: Fa
     },
     finishPage: async (id, token, write) => {
       const alert = world.alert;
-      if (!alert || alert.id !== id || alert.lease_token !== token) {
+      if (
+        !alert ||
+        alert.id !== id ||
+        !alert.lease_token ||
+        !timingSafeEqual(alert.lease_token, token)
+      ) {
         record.lostWrites += 1;
         return false;
       }

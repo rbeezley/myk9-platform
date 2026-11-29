@@ -127,7 +127,9 @@ describe('waitlist cron outcomes', () => {
         source: 'cron-waitlist-expiration',
         dedupeKey: 'waitlist-expiration:2026-09-02T12:00:00.000Z',
         skipEmailOnDuplicate: true,
-        detail: { errors: ['Fetch expired: database unavailable'] },
+        detail: {
+          message: 'The waitlist expiry job failed while looking for expired offers.',
+        },
       })
     );
   });

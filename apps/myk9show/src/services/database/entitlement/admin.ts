@@ -9,6 +9,7 @@
 //   any other verb/role, so a non-admin caller gets an empty result set
 //   (RLS denies read) rather than an error.
 
+import { chunk, ID_CHUNK_SIZE } from '@/utils/chunkIds';
 import { supabase } from '../supabaseClient';
 import type { AdminGrantHistoryRow, AdminGrantParams } from './types';
 
@@ -86,17 +87,21 @@ export async function fetchGrantActorNames(personIds: string[]): Promise<Record<
   const ids = [...new Set(personIds)];
   if (ids.length === 0) return {};
 
-  const { data, error } = await supabase
-    .from('people')
-    .select('id, first_name, last_name')
-    .in('id', ids);
-
-  if (error) {
-    throw new Error(`fetchGrantActorNames: ${error.message}`);
-  }
+  const batches = await Promise.all(
+    chunk(ids, ID_CHUNK_SIZE).map(async batch => {
+      const { data, error } = await supabase
+        .from('people')
+        .select('id, first_name, last_name')
+        .in('id', batch);
+      if (error) {
+        throw new Error(`fetchGrantActorNames: ${error.message}`);
+      }
+      return data ?? [];
+    })
+  );
 
   const names: Record<string, string> = {};
-  for (const person of data ?? []) {
+  for (const person of batches.flat()) {
     const name = [person.first_name, person.last_name].filter(Boolean).join(' ').trim();
     if (name) names[person.id] = name;
   }

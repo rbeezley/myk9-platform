@@ -14,6 +14,7 @@ import type { DataTableColumnMeta } from '@/components/ui/data-table';
 import { rbacService } from '@/services/rbac/RBACService';
 import type { AuditLogEntry } from '@/types/rbac-types';
 import { formatDistanceToNow } from 'date-fns';
+import { escapeCsvRow } from '@/utils/csvEscape';
 import { CopyableId } from './CopyableId';
 import {
   classifyAuditAction,
@@ -223,9 +224,9 @@ const PermissionAuditPage: React.FC = () => {
         'Target ID',
         'Details',
       ].join(','),
-      ...filteredLogs.map(log => {
+      ...visibleLogs.map(log => {
         const details = getAuditDetails(log);
-        return [
+        return escapeCsvRow([
           log.created_at ? new Date(log.created_at).toISOString() : '',
           log.action ?? '',
           log.actor_name ?? log.user_id ?? 'System',
@@ -234,9 +235,7 @@ const PermissionAuditPage: React.FC = () => {
           log.target_type ?? '',
           log.target_id ?? '',
           details ? JSON.stringify(details) : '',
-        ]
-          .map(v => `"${String(v).replace(/"/g, '""')}"`)
-          .join(',');
+        ]);
       }),
     ];
     const blob = new Blob([csvRows.join('\n')], { type: 'text/csv' });
@@ -398,7 +397,7 @@ const PermissionAuditPage: React.FC = () => {
               <Button
                 variant="outline"
                 className="h-11"
-                disabled={filteredLogs.length === 0}
+                disabled={visibleLogs.length === 0}
                 onClick={handleExport}
               >
                 <Download className="mr-2 h-4 w-4" />

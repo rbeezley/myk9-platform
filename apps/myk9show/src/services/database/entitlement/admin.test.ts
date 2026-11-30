@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createChainableQuery, mockSupabase, resetMockSupabase } from '@/test/mocks/supabase';
-import { fetchGrantHistory, grantEntitlement, revokeEntitlement } from './admin';
+import {
+  fetchGrantActorNames,
+  fetchGrantHistory,
+  grantEntitlement,
+  revokeEntitlement,
+} from './admin';
 import type { AdminGrantHistoryRow } from './types';
 
 describe('grantEntitlement', () => {
@@ -138,5 +143,29 @@ describe('fetchGrantHistory', () => {
     const rows = await fetchGrantHistory('person-1');
 
     expect(rows).toEqual([]);
+  });
+});
+
+describe('fetchGrantActorNames', () => {
+  beforeEach(() => {
+    resetMockSupabase();
+    vi.clearAllMocks();
+  });
+
+  it('reads names in batches of at most 100 ids and merges them', async () => {
+    const ids = Array.from({ length: 250 }, (_, i) => `person-${i}`);
+    const inSpy = vi.fn().mockImplementation((_column: string, batch: string[]) =>
+      Promise.resolve({
+        data: batch.map(id => ({ id, first_name: 'N', last_name: id })),
+        error: null,
+      })
+    );
+    mockSupabase.from.mockReturnValue({ select: vi.fn().mockReturnValue({ in: inSpy }) });
+
+    const names = await fetchGrantActorNames(ids);
+
+    expect(inSpy.mock.calls.map(call => (call[1] as string[]).length)).toEqual([100, 100, 50]);
+    expect(Object.keys(names)).toHaveLength(250);
+    expect(names['person-249']).toBe('N person-249');
   });
 });

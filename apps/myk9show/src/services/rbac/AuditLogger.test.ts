@@ -363,5 +363,40 @@ describe('AuditLogger.getAuditLogs — target-type filter', () => {
 
       expect(entry.target_name).toBeUndefined();
     });
+
+    it('reads people and clubs in batches of at most 100 ids', async () => {
+      const rows = Array.from({ length: 250 }, (_, i) => ({
+        ...clubRow,
+        id: `audit-${i}`,
+        user_id: `actor-${i}`,
+        target_id: `club-${i}`,
+      }));
+      const peopleIn = vi.fn().mockResolvedValue({ data: [], error: null });
+      const clubsIn = vi.fn().mockImplementation((_column: string, batch: string[]) =>
+        Promise.resolve({
+          data: batch.map(id => ({ id, name: `Club ${id}` })),
+          error: null,
+        })
+      );
+      mockSupabase.from.mockImplementation((table: string) => {
+        if (table === 'permission_audit_log') {
+          return {
+            select: vi.fn().mockReturnValue({
+              order: vi.fn().mockReturnValue({
+                limit: vi.fn().mockResolvedValue({ data: rows, error: null }),
+              }),
+            }),
+          };
+        }
+        const inSpy = table === 'people' ? peopleIn : clubsIn;
+        return { select: vi.fn().mockReturnValue({ in: inSpy }) };
+      });
+
+      const entries = await new AuditLogger().getAuditLogs({ limit: 1000 });
+
+      expect(peopleIn.mock.calls.map(call => (call[1] as string[]).length)).toEqual([100, 100, 50]);
+      expect(clubsIn.mock.calls.map(call => (call[1] as string[]).length)).toEqual([100, 100, 50]);
+      expect(entries[249].target_name).toBe('Club club-249');
+    });
   });
 });

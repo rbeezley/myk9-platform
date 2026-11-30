@@ -149,4 +149,36 @@ describe('buildSupportInvestigationModel', () => {
       expect.arrayContaining([expect.objectContaining({ href: '/admin/health' })])
     );
   });
+
+  it('opens the owner on user access when the diagnostics name someone else', () => {
+    const model = buildSupportInvestigationModel(
+      ticket({ ownerName: 'Jane Exhibitor', ownerPersonId: 'person-9' })
+    );
+
+    expect(model.actions).toContainEqual(
+      expect.objectContaining({
+        id: 'user-roles',
+        label: 'Open user access for Jane Exhibitor',
+        href: '/admin/users?userId=person-9',
+      })
+    );
+    expect(model.nextChecks).toContainEqual(
+      expect.objectContaining({
+        id: 'permissions-users',
+        href: '/admin/users?userId=person-9',
+      })
+    );
+  });
+
+  it('never names the owner on a link that opens the diagnostics user', () => {
+    const model = buildSupportInvestigationModel(ticket({ ownerName: 'Jane Exhibitor' }));
+
+    expect(model.actions).toContainEqual(
+      expect.objectContaining({
+        id: 'user-roles',
+        label: 'Open user access',
+        href: '/admin/users?userId=db-1',
+      })
+    );
+  });
 });

@@ -9,6 +9,7 @@
 import { supabase } from '@/lib/supabase';
 import type { Json } from '@myk9/supabase';
 import { ActionType, AuditLogEntry, AuditLogFilter } from '@/types/rbac-types';
+import { chunk, ID_CHUNK_SIZE } from '@/utils/chunkIds';
 import { logger } from '@/services/LoggingService';
 import { targetClubId, targetPersonId, withTargetRole } from './auditTargets';
 import { formatPersonLabel, formatPersonName, type PersonLabelRow } from './personLabels';
@@ -20,9 +21,15 @@ async function readClubNames(entries: AuditLogEntry[]): Promise<Map<string, stri
   const names = new Map<string, string>();
   if (clubIds.length === 0) return names;
   try {
-    const { data, error } = await supabase.from('clubs').select('id, name').in('id', clubIds);
-    if (error) throw error;
-    for (const club of (data ?? []) as { id: string; name: string | null }[]) {
+    // Batched: every id rides in the URL, and the list can hold 1,000 events.
+    const batches = await Promise.all(
+      chunk(clubIds, ID_CHUNK_SIZE).map(async batch => {
+        const { data, error } = await supabase.from('clubs').select('id, name').in('id', batch);
+        if (error) throw error;
+        return (data ?? []) as { id: string; name: string | null }[];
+      })
+    );
+    for (const club of batches.flat()) {
       if (club.name?.trim()) names.set(club.id, club.name.trim());
     }
   } catch (error) {
@@ -43,12 +50,17 @@ async function readPeople(entries: AuditLogEntry[]): Promise<Map<string, PersonL
   const people = new Map<string, PersonLabelRow>();
   if (personIds.length === 0) return people;
   try {
-    const { data, error } = await supabase
-      .from('people')
-      .select('id, first_name, last_name, email')
-      .in('id', personIds);
-    if (error) throw error;
-    for (const person of (data ?? []) as PersonLabelRow[]) people.set(person.id, person);
+    const batches = await Promise.all(
+      chunk(personIds, ID_CHUNK_SIZE).map(async batch => {
+        const { data, error } = await supabase
+          .from('people')
+          .select('id, first_name, last_name, email')
+          .in('id', batch);
+        if (error) throw error;
+        return (data ?? []) as PersonLabelRow[];
+      })
+    );
+    for (const person of batches.flat()) people.set(person.id, person);
   } catch (error) {
     logger.warn('Failed to enrich RBAC audit people', 'rbac', { personIds }, error as Error);
   }

@@ -44,6 +44,17 @@ vi.mock('@/services/rbac/RBACService', () => {
           target_id: 'user-role-id-3',
           target_name: 'Casey Morgan, Club Admin',
         },
+        {
+          ...baseRow,
+          id: 'log-formula',
+          action: 'role_assigned',
+          created_at: new Date(Date.now() - 9500000).toISOString(),
+          user_id: 'actor-id-4',
+          actor_name: '+Pat Formula',
+          target_type: 'club',
+          target_id: 'club-id-4',
+          target_name: '=HYPERLINK("http://x.test")',
+        },
       ]),
       clearAllCache: vi.fn(),
       clearUserCache: vi.fn(),
@@ -127,5 +138,40 @@ describe('PermissionAuditPage names', () => {
     expect(await readBlob(blob)).toContain(
       '"Casey Morgan, Club Admin","user_role","user-role-id-3"'
     );
+  });
+
+  async function exportCsv(search?: string): Promise<string> {
+    const user = userEvent.setup();
+    let blob: Blob | undefined;
+    URL.createObjectURL = vi.fn((value: Blob | MediaSource) => {
+      blob = value as Blob;
+      return 'blob:audit';
+    });
+    URL.revokeObjectURL = vi.fn();
+    render(<PermissionAuditPage />);
+    await screen.findByText('Casey Morgan, Club Admin');
+    if (search) {
+      fireEvent.change(screen.getByPlaceholderText('Search audit logs'), {
+        target: { value: search },
+      });
+      await screen.findByText('user-role-id-3');
+    }
+    await user.click(screen.getByRole('button', { name: /Export/ }));
+    return readBlob(blob);
+  }
+
+  it('keeps a formula-looking name from being evaluated in a spreadsheet', async () => {
+    const csv = await exportCsv();
+
+    expect(csv).toContain('"\t=HYPERLINK(""http://x.test"")"');
+    expect(csv).toContain('"\t+Pat Formula"');
+  });
+
+  it('exports only the rows the search leaves in the table', async () => {
+    const csv = await exportCsv('Casey Morgan');
+
+    expect(csv).toContain('Casey Morgan, Club Admin');
+    expect(csv).not.toContain('Sam Secretary');
+    expect(csv).not.toContain('Pat Formula');
   });
 });

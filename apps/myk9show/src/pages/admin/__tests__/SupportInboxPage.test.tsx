@@ -131,7 +131,7 @@ describe('SupportInboxPage', () => {
     );
     expect(
       screen.getByRole('link', { name: /Open user access for Jane Exhibitor/i })
-    ).toHaveAttribute('href', '/admin/users?userId=owner-1');
+    ).toHaveAttribute('href', '/admin/users?userId=person-9');
   });
 
   it('underlines the sender link without hovering so it reads as a link', () => {

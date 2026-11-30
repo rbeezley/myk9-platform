@@ -137,19 +137,28 @@ export function buildSupportInvestigationModel(ticket: SupportTicket): SupportIn
     addUnique(nextChecks, { id: 'health', label: 'Check system health', href: '/admin/health' });
   }
 
-  if (hasAccessClue(ticket) || userId) {
+  // Diagnostics are client-supplied, so the name and the destination must come
+  // from the same verified person: the ticket owner's people.id (the roster deep
+  // link takes a people.id or an auth id). Without a person record, fall back to
+  // the diagnostics user and do not name the owner on it.
+  const accessUserId = ticket.ownerPersonId ?? userId;
+  const ownerName = ticket.ownerPersonId ? ticket.ownerName : undefined;
+  if (hasAccessClue(ticket) || accessUserId) {
+    const accessHref = accessUserId
+      ? `/admin/users?userId=${encodeId(accessUserId)}`
+      : '/admin/users';
     addUnique(actions, {
       id: 'user-roles',
-      label: ticket.ownerName ? `Open user access for ${ticket.ownerName}` : 'Open user access',
-      description: ticket.ownerName
+      label: ownerName ? `Open user access for ${ownerName}` : 'Open user access',
+      description: ownerName
         ? 'Review user-role assignments.'
-        : (userId ?? 'Review user-role assignments.'),
-      href: userId ? `/admin/users?userId=${encodeId(userId)}` : '/admin/users',
+        : (accessUserId ?? 'Review user-role assignments.'),
+      href: accessHref,
     });
     addUnique(nextChecks, {
       id: 'permissions-users',
       label: 'Review user roles',
-      href: userId ? `/admin/users?userId=${encodeId(userId)}` : '/admin/users',
+      href: accessHref,
     });
   }
 

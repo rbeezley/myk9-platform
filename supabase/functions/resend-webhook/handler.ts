@@ -162,7 +162,6 @@ function isTrackedAuthEvent(event: ResendEmailEvent): boolean {
 const ADMIN_SEND_TYPES: ReadonlySet<string> = new Set([
   'admin_invitation',
   'admin_signin_link',
-  'admin_confirmation_resend',
   'admin_password_reset',
 ]);
 

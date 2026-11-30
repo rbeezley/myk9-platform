@@ -295,18 +295,35 @@ describe('generateResetLinkHandler: the reset email', () => {
     expect(sendEmail).not.toHaveBeenCalled();
   });
 
-  it('refuses an unconfirmed account, sending nothing', async () => {
-    const { supabase, generateLink } = makeSupabase({
+  // She signed up and never confirmed: the recovery link confirms her email, then she sets a password.
+  it('sends the reset to an unconfirmed account and logs it', async () => {
+    const { supabase, generateLink, insert } = makeSupabase({
       identityUser: { id: 'auth-target', email: 'identity@example.test', email_confirmed_at: null },
     });
     const { deps, sendEmail } = makeDeps();
 
     await expect(invoke(supabase, deps)).resolves.toEqual({
-      ok: false,
-      outcome: 'email_unconfirmed',
+      ok: true,
+      outcome: 'sent',
+      deliveredTo: 'identity@example.test',
     });
-    expect(generateLink).not.toHaveBeenCalled();
-    expect(sendEmail).not.toHaveBeenCalled();
+    expect(generateLink).toHaveBeenCalledWith(expect.objectContaining({ type: 'recovery' }));
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+    expect(insert).toHaveBeenCalledWith(
+      expect.objectContaining({ email_type: 'admin_password_reset', related_id: 'person-1' })
+    );
+  });
+
+  it('promises no link lifetime in the email', async () => {
+    const { supabase } = makeSupabase();
+    const { deps, sendEmail } = makeDeps();
+
+    await invoke(supabase, deps);
+
+    const { html } = JSON.parse(sendEmail.mock.calls[0][0].body);
+    expect(html).not.toMatch(/24[- ]hours?/);
+    expect(html).not.toContain('expires');
+    expect(html).toContain('This link works once.');
   });
 
   it('reports a deleted or unknown person as not_found', async () => {

@@ -17,8 +17,7 @@ import { HttpError } from './http/responses.ts';
 /** The one place the window lives. */
 export const ADMIN_SEND_WINDOW_MS = 10 * 60 * 1000;
 
-export type AdminSendType =
-  'admin_invitation' | 'admin_signin_link' | 'admin_confirmation_resend' | 'admin_password_reset';
+export type AdminSendType = 'admin_invitation' | 'admin_signin_link' | 'admin_password_reset';
 
 type SupabaseClient = HandlerCtx<unknown>['supabase'];
 

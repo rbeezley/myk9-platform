@@ -47,13 +47,7 @@ import {
   type AlreadySentResult,
 } from '../_shared/adminSendWindow.ts';
 import { buildAuthActionUrl } from '../send-auth-email/actionUrl.ts';
-import {
-  buildAdminConfirmHtml,
-  buildAdminInviteHtml,
-  buildAdminSignInHtml,
-  CONFIRM_EMAIL_SUBJECT,
-  SIGNIN_EMAIL_SUBJECT,
-} from './inviteEmail.ts';
+import { buildAdminInviteHtml, buildAdminSignInHtml, SIGNIN_EMAIL_SUBJECT } from './inviteEmail.ts';
 
 export interface InviteUserRequest {
   email?: string;
@@ -94,6 +88,18 @@ export interface InviteSkippedResult {
   ok: true;
   outcome: 'skipped';
   reason: 'already_signed_in';
+}
+
+/**
+ * Nothing was sent: this person signed up herself and never confirmed her email (or the
+ * record cannot say otherwise). A magic link would sign her in once and wipe the password she
+ * chose (Supabase Auth recoverVerify clears an unconfirmed password), so the admin sends a
+ * password reset instead, which confirms her email and lets her set a new password. A normal
+ * result (HTTP 200), like `not_found`, so every caller can say so plainly.
+ */
+export interface InviteUsePasswordResetResult {
+  ok: false;
+  outcome: 'use_password_reset';
 }
 
 export interface InviteUserResult {
@@ -203,7 +209,14 @@ type IdentityLookup =
   // at dispatch can be stale by the time its call runs.
   | { status: 'none'; email: string | null }
   | { status: 'not_found' }
-  | { status: 'found'; email: string; hasSignedIn: boolean; emailConfirmed: boolean }
+  | {
+      status: 'found';
+      email: string;
+      hasSignedIn: boolean;
+      emailConfirmed: boolean;
+      /** An admin invited this identity (GoTrue sets `invited_at` only on an invitation). */
+      wasInvited: boolean;
+    }
   | { status: 'error' };
 
 async function resolveIdentityEmail(
@@ -238,6 +251,7 @@ async function resolveIdentityEmail(
     email: authUser.user.email,
     hasSignedIn: !!authUser.user.last_sign_in_at,
     emailConfirmed: !!authUser.user.email_confirmed_at,
+    wasInvited: !!authUser.user.invited_at,
   };
 }
 
@@ -252,7 +266,13 @@ function isAlreadyRegistered(error: { message?: string; code?: string } | null):
 export async function inviteUserHandler(
   { req, body, user, supabase }: HandlerCtx<InviteUserRequest>,
   deps: InviteUserDeps
-): Promise<InviteUserResult | InviteSkippedResult | InviteNotFoundResult | AlreadySentResult> {
+): Promise<
+  | InviteUserResult
+  | InviteSkippedResult
+  | InviteNotFoundResult
+  | InviteUsePasswordResetResult
+  | AlreadySentResult
+> {
   if (!user) {
     throw new HttpError(401, 'Authentication failed');
   }
@@ -311,6 +331,15 @@ export async function inviteUserHandler(
     return { ok: true, outcome: 'skipped', reason: 'already_signed_in' };
   }
 
+  // An unconfirmed identity is either an invitation nobody accepted (she has no password of
+  // her own, so inviting again loses nothing) or a self-signup (she chose a password, and a
+  // magic link would clear it). Only `invited_at` tells them apart; when it is absent, or
+  // anything else is unclear, send nothing and point to the password reset.
+  if (lookup.status === 'found' && !lookup.emailConfirmed && !lookup.wasInvited) {
+    return { ok: false, outcome: 'use_password_reset' };
+  }
+  const pendingInvitation = lookup.status === 'found' && !lookup.emailConfirmed;
+
   const identityEmail = lookup.status === 'found' ? lookup.email : null;
   // With a personId the SERVER is authoritative for the address: the identity's
   // email if linked, else the person row's current contact email. The request's
@@ -321,15 +350,11 @@ export async function inviteUserHandler(
   }
   const email = identityEmail ?? rowEmail ?? requestedEmail;
 
-  // MYK9-2559: which email this is, decided from the live identity. An existing identity whose
-  // email was never confirmed gets the "Confirm your email" copy; the link is the same magic
-  // link, which confirms the address when it is used.
-  const emailConfirmed = lookup.status === 'found' ? lookup.emailConfirmed : true;
-  const plannedType: AdminSendType = !identityEmail
-    ? 'admin_invitation'
-    : emailConfirmed
-      ? 'admin_signin_link'
-      : 'admin_confirmation_resend';
+  // MYK9-2559: which email this is, decided from the live identity. An invitation nobody
+  // accepted is sent again as an invitation (same copy, same type), so a rerun inside the
+  // window finds the first send. A confirmed identity gets a sign-in link.
+  const plannedType: AdminSendType =
+    !identityEmail || pendingInvitation ? 'admin_invitation' : 'admin_signin_link';
 
   // Double-click guard: the same person, type and recipient within the window. Read BEFORE
   // generateLink, since minting a link replaces the one already sent. `force` (the admin chose
@@ -369,12 +394,11 @@ export async function inviteUserHandler(
   // would throw away.
   const redirectTo = resolveInviteRedirect(deps.siteUrl, isSameOriginPath ? requestedPath : '');
 
-  // A resolved identity email is proof the person already has an account, so go
-  // straight to a sign-in link rather than attempting an invite that is
-  // guaranteed to come back "already registered".
-  let outcome: InviteOutcome = identityEmail ? 'reinvited' : 'invited';
+  // A confirmed identity gets a sign-in link straight away rather than an invite that is
+  // guaranteed to come back "already registered". A pending invitation is invited again.
+  let outcome: InviteOutcome = identityEmail && !pendingInvitation ? 'reinvited' : 'invited';
   let { data: linkData, error: linkError } = await supabase.auth.admin.generateLink({
-    type: identityEmail ? 'magiclink' : 'invite',
+    type: identityEmail && !pendingInvitation ? 'magiclink' : 'invite',
     email,
     options: { redirectTo },
   });
@@ -428,10 +452,7 @@ export async function inviteUserHandler(
   const copyFirstName = body.firstName ?? '';
   let subject = "You've been invited to myK9Show";
   let html: string;
-  if (sentType === 'admin_confirmation_resend') {
-    subject = CONFIRM_EMAIL_SUBJECT;
-    html = buildAdminConfirmHtml({ firstName: copyFirstName, actionUrl: actionLink });
-  } else if (sentType === 'admin_signin_link') {
+  if (sentType === 'admin_signin_link') {
     subject = SIGNIN_EMAIL_SUBJECT;
     html = buildAdminSignInHtml({ firstName: copyFirstName, actionUrl: actionLink });
   } else {

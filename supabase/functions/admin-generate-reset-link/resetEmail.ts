@@ -25,7 +25,7 @@ export function buildAdminResetHtml({ actionUrl }: { actionUrl: string }): strin
       <div style="text-align:center;margin:32px 0;">
         <a href="${safeUrl}" style="background-color:${brand};color:#fff;padding:12px 32px;border-radius:6px;font-weight:600;text-decoration:none;display:inline-block;">Choose a new password</a>
       </div>
-      <p style="color:#6b7280;font-size:14px;">This link is single-use and expires in 24 hours. If you did not expect this email, you can ignore it and your password stays the same.</p>
+      <p style="color:#6b7280;font-size:14px;">This link works once. If it no longer works, ask your myK9Show administrator to send a new one. If you did not expect this email, you can ignore it and your password stays the same.</p>
     </div>
     <div style="background-color:#f9fafb;padding:16px 24px;border-top:1px solid #e5e7eb;text-align:center;">
       <p style="color:#9ca3af;font-size:12px;margin:0;">&copy; ${new Date().getFullYear()} myK9Show</p>

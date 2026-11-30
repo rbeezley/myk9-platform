@@ -33,7 +33,13 @@ interface MockOptions {
   /** A failed target-person lookup (as opposed to a missing row). */
   targetError?: unknown;
   /** auth.admin.getUserById result for that person's identity. */
-  identityUser?: { user: { email: string; last_sign_in_at?: string | null } | null } | null;
+  identityUser?: {
+    user: {
+      email: string;
+      last_sign_in_at?: string | null;
+      email_confirmed_at?: string | null;
+    } | null;
+  } | null;
   rbacRoles?: Array<{ role: { name: string } | null }> | null;
   rbacError?: unknown;
   /** Queued generateLink results, consumed in call order. */
@@ -133,6 +139,8 @@ function invoke(
 ) {
   return inviteUserHandler({ req, body, user, supabase } as never, deps);
 }
+
+const CONFIRMED_AT = '2026-09-01T00:00:00Z';
 
 describe('inviteUserHandler — authorization', () => {
   it('rejects an unauthenticated caller with 401', async () => {
@@ -548,7 +556,9 @@ describe('inviteUserHandler — identity vs contact email (MYK9-134)', () => {
     // IS NULL) — it falls to INSERT and dies on people_email_unique.
     const { supabase, generateLink } = makeSupabase({
       targetPerson: { auth_user_id: 'auth-1' },
-      identityUser: { user: { email: 'old.address@example.test' } },
+      identityUser: {
+        user: { email: 'old.address@example.test', email_confirmed_at: CONFIRMED_AT },
+      },
       linkResults: [{ data: MAGIC_LINK, error: null }],
     });
     const { deps } = makeDeps();
@@ -567,7 +577,7 @@ describe('inviteUserHandler — identity vs contact email (MYK9-134)', () => {
   it('does not attempt an invite for someone who already has an identity', async () => {
     const { supabase, generateLink } = makeSupabase({
       targetPerson: { auth_user_id: 'auth-1' },
-      identityUser: { user: { email: 'pat@example.test' } },
+      identityUser: { user: { email: 'pat@example.test', email_confirmed_at: CONFIRMED_AT } },
       linkResults: [{ data: MAGIC_LINK, error: null }],
     });
     const { deps } = makeDeps();
@@ -605,7 +615,9 @@ describe('inviteUserHandler — truthful delivery address + fail-closed lookup',
     // the person record when it went to the drifted auth address.
     const { supabase } = makeSupabase({
       targetPerson: { auth_user_id: 'auth-1' },
-      identityUser: { user: { email: 'old.address@example.test' } },
+      identityUser: {
+        user: { email: 'old.address@example.test', email_confirmed_at: CONFIRMED_AT },
+      },
       linkResults: [{ data: MAGIC_LINK, error: null }],
     });
     const { deps } = makeDeps();
@@ -662,7 +674,11 @@ describe('inviteUserHandler — onlyIfNeverSignedIn (bulk)', () => {
     const { supabase, generateLink } = makeSupabase({
       targetPerson: { auth_user_id: 'auth-1' },
       identityUser: {
-        user: { email: 'pat@example.test', last_sign_in_at: '2026-09-30T00:00:00Z' },
+        user: {
+          email: 'pat@example.test',
+          last_sign_in_at: '2026-09-30T00:00:00Z',
+          email_confirmed_at: CONFIRMED_AT,
+        },
       },
     });
     const { deps, sendEmail } = makeDeps();
@@ -677,7 +693,13 @@ describe('inviteUserHandler — onlyIfNeverSignedIn (bulk)', () => {
   it('sends when the account exists but has never signed in', async () => {
     const { supabase } = makeSupabase({
       targetPerson: { auth_user_id: 'auth-1' },
-      identityUser: { user: { email: 'pat@example.test', last_sign_in_at: null } },
+      identityUser: {
+        user: {
+          email: 'pat@example.test',
+          last_sign_in_at: null,
+          email_confirmed_at: CONFIRMED_AT,
+        },
+      },
       linkResults: [{ data: MAGIC_LINK, error: null }],
     });
     const { deps, sendEmail } = makeDeps();
@@ -704,7 +726,11 @@ describe('inviteUserHandler — onlyIfNeverSignedIn (bulk)', () => {
     const { supabase } = makeSupabase({
       targetPerson: { auth_user_id: 'auth-1' },
       identityUser: {
-        user: { email: 'pat@example.test', last_sign_in_at: '2026-09-30T00:00:00Z' },
+        user: {
+          email: 'pat@example.test',
+          last_sign_in_at: '2026-09-30T00:00:00Z',
+          email_confirmed_at: CONFIRMED_AT,
+        },
       },
       linkResults: [{ data: MAGIC_LINK, error: null }],
     });

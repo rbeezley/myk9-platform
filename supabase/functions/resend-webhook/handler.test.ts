@@ -164,39 +164,37 @@ describe('handleResendEmailEvent', () => {
     ).rejects.toThrow('Email log not found for tracked registry reminder message email-1');
   });
 
-  describe.each([
-    'admin_invitation',
-    'admin_signin_link',
-    'admin_confirmation_resend',
-    'admin_password_reset',
-  ])('admin sign-in send type %s (MYK9-2559)', adminType => {
-    it('updates its log row on a delivered event, with no auth alert', async () => {
-      const deps = dependencies({ ...authLog, email_type: adminType });
+  describe.each(['admin_invitation', 'admin_signin_link', 'admin_password_reset'])(
+    'admin sign-in send type %s (MYK9-2559)',
+    adminType => {
+      it('updates its log row on a delivered event, with no auth alert', async () => {
+        const deps = dependencies({ ...authLog, email_type: adminType });
 
-      await handleResendEmailEvent(
-        event('email.delivered', { tags: { myk9_email_type: adminType } }),
-        deps
-      );
-
-      expect(deps.updateEmailLog).toHaveBeenCalledWith('email-1', {
-        status: 'delivered',
-        status_updated_at: '2026-07-26T20:00:00.000Z',
-        error_message: undefined,
-      });
-      expect(deps.persistAuthFailureAlert).not.toHaveBeenCalled();
-    });
-
-    it('retries an event that arrives before its log row, instead of dropping it', async () => {
-      const deps = dependencies(null);
-
-      await expect(
-        handleResendEmailEvent(
+        await handleResendEmailEvent(
           event('email.delivered', { tags: { myk9_email_type: adminType } }),
           deps
-        )
-      ).rejects.toThrow('Email log not found for tracked admin sign-in message email-1');
-    });
-  });
+        );
+
+        expect(deps.updateEmailLog).toHaveBeenCalledWith('email-1', {
+          status: 'delivered',
+          status_updated_at: '2026-07-26T20:00:00.000Z',
+          error_message: undefined,
+        });
+        expect(deps.persistAuthFailureAlert).not.toHaveBeenCalled();
+      });
+
+      it('retries an event that arrives before its log row, instead of dropping it', async () => {
+        const deps = dependencies(null);
+
+        await expect(
+          handleResendEmailEvent(
+            event('email.delivered', { tags: { myk9_email_type: adminType } }),
+            deps
+          )
+        ).rejects.toThrow('Email log not found for tracked admin sign-in message email-1');
+      });
+    }
+  );
 
   it('acknowledges untracked email events that have no email log', async () => {
     const deps = dependencies(null);

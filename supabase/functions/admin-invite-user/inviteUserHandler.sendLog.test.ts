@@ -30,6 +30,7 @@ interface MockOptions {
     email: string;
     last_sign_in_at?: string | null;
     email_confirmed_at?: string | null;
+    invited_at?: string | null;
   } | null;
   /** A send already on record for this person. */
   lastSend?: {
@@ -40,21 +41,37 @@ interface MockOptions {
   } | null;
   /** The address is already in Auth, so an `invite` link is refused (the unlinked-person fallback). */
   alreadyRegistered?: boolean;
+  /**
+   * The first `invite` link really creates the identity and links the person to it, as
+   * GoTrue and handle_new_user do: the identity state changes between consecutive calls.
+   */
+  inviteCreatesIdentity?: boolean;
 }
 
 function makeSupabase(opts: MockOptions = {}) {
-  const generateLink = vi.fn(async (args: Record<string, unknown>) =>
-    opts.alreadyRegistered && args.type === 'invite'
-      ? { data: null, error: { code: 'email_exists', message: 'already registered' } }
-      : {
-          data: {
-            properties: { action_link: 'https://gotrue.test/verify', hashed_token: 'hash-abc' },
-          },
-          error: null,
-        }
-  );
+  let targetPerson = opts.targetPerson ?? null;
+  let identityUser = opts.identityUser ?? null;
+  const generateLink = vi.fn(async (args: Record<string, unknown>) => {
+    if (opts.alreadyRegistered && args.type === 'invite') {
+      return { data: null, error: { code: 'email_exists', message: 'already registered' } };
+    }
+    if (opts.inviteCreatesIdentity && args.type === 'invite' && !identityUser) {
+      identityUser = {
+        email: String(args.email),
+        email_confirmed_at: null,
+        invited_at: new Date().toISOString(),
+      };
+      targetPerson = { auth_user_id: 'auth-new' };
+    }
+    return {
+      data: {
+        properties: { action_link: 'https://gotrue.test/verify', hashed_token: 'hash-abc' },
+      },
+      error: null,
+    };
+  });
   const getUserById = vi.fn(async () => ({
-    data: { user: opts.identityUser ?? null },
+    data: { user: identityUser },
     error: null,
   }));
   // A real little log, so consecutive requests see each other's sends.
@@ -86,7 +103,7 @@ function makeSupabase(opts: MockOptions = {}) {
         return query;
       });
       const resolve = async () => ({
-        data: column === 'auth_user_id' ? { id: 'caller-1' } : (opts.targetPerson ?? null),
+        data: column === 'auth_user_id' ? { id: 'caller-1' } : targetPerson,
         error: null,
       });
       query.single = vi.fn(resolve);
@@ -163,7 +180,14 @@ function invoke(supabase: unknown, deps: InviteUserDeps, body: Record<string, un
 }
 
 const PERSON_BODY = { email: 'pat@example.test', personId: 'person-1' };
-const UNCONFIRMED = { email: 'pat@example.test', email_confirmed_at: null };
+// An invitation nobody accepted: GoTrue set invited_at and she has no password of her own.
+const INVITED_NEVER_ACCEPTED = {
+  email: 'pat@example.test',
+  email_confirmed_at: null,
+  invited_at: '2026-11-20T00:00:00Z',
+};
+// Signed up herself and never confirmed: she chose a password, and no invited_at is set.
+const SELF_SIGNUP_UNCONFIRMED = { email: 'pat@example.test', email_confirmed_at: null };
 const CONFIRMED = { email: 'pat@example.test', email_confirmed_at: '2026-11-01T00:00:00Z' };
 
 afterEach(() => {
@@ -187,27 +211,84 @@ describe('inviteUserHandler: a person is required', () => {
 });
 
 describe('inviteUserHandler: send log and copy', () => {
-  it('sends the confirmation copy to an unconfirmed identity and logs admin_confirmation_resend', async () => {
-    const { supabase, insert } = makeSupabase({
+  it('sends an invitation again to an invited identity that never accepted, logged as admin_invitation', async () => {
+    const { supabase, insert, generateLink } = makeSupabase({
       targetPerson: { auth_user_id: 'auth-t' },
-      identityUser: UNCONFIRMED,
+      identityUser: INVITED_NEVER_ACCEPTED,
     });
     const { deps, sendEmail } = makeDeps();
 
-    await invoke(supabase, deps, PERSON_BODY);
+    await expect(invoke(supabase, deps, PERSON_BODY)).resolves.toMatchObject({
+      outcome: 'invited',
+    });
 
+    expect(generateLink).toHaveBeenCalledWith(expect.objectContaining({ type: 'invite' }));
     const payload = JSON.parse(sendEmail.mock.calls[0][0].body);
-    expect(payload.subject).toBe('Confirm your email for myK9Show');
-    expect(payload.html).toContain('Confirm your email');
-    expect(payload.html).not.toContain('Accept invitation');
-    expect(payload.tags).toEqual([{ name: 'myk9_email_type', value: 'admin_confirmation_resend' }]);
+    expect(payload.subject).toBe("You've been invited to myK9Show");
+    expect(payload.html).toContain('Accept invitation');
+    expect(payload.html).not.toContain('Confirm your email');
+    expect(payload.tags).toEqual([{ name: 'myk9_email_type', value: 'admin_invitation' }]);
     expect(insert).toHaveBeenCalledWith({
       recipient_email: 'pat@example.test',
-      email_type: 'admin_confirmation_resend',
+      email_type: 'admin_invitation',
       related_id: 'person-1',
       resend_message_id: 'resend-msg-9',
       status: 'sent',
     });
+  });
+
+  it('promises no link lifetime in any invitation or sign-in email', async () => {
+    for (const identityUser of [INVITED_NEVER_ACCEPTED, CONFIRMED]) {
+      const { supabase } = makeSupabase({
+        targetPerson: { auth_user_id: 'auth-t' },
+        identityUser,
+      });
+      const { deps, sendEmail } = makeDeps();
+
+      await invoke(supabase, deps, PERSON_BODY);
+
+      const { html } = JSON.parse(sendEmail.mock.calls[0][0].body);
+      expect(html).not.toMatch(/24[- ]hours?/);
+      expect(html).not.toContain('expires');
+      expect(html).toContain('works once.');
+    }
+  });
+
+  it('sends nothing to an unconfirmed self-signup and says to use the password reset', async () => {
+    const { supabase, insert, generateLink } = makeSupabase({
+      targetPerson: { auth_user_id: 'auth-t' },
+      identityUser: SELF_SIGNUP_UNCONFIRMED,
+    });
+    const { deps, sendEmail } = makeDeps();
+
+    await expect(invoke(supabase, deps, PERSON_BODY)).resolves.toEqual({
+      ok: false,
+      outcome: 'use_password_reset',
+    });
+    // force does not override it: the send would wipe her password.
+    await expect(invoke(supabase, deps, { ...PERSON_BODY, force: true })).resolves.toEqual({
+      ok: false,
+      outcome: 'use_password_reset',
+    });
+
+    expect(generateLink).not.toHaveBeenCalled();
+    expect(sendEmail).not.toHaveBeenCalled();
+    expect(insert).not.toHaveBeenCalled();
+  });
+
+  it('refuses the same way in a bulk run', async () => {
+    const { supabase, generateLink, insert } = makeSupabase({
+      targetPerson: { auth_user_id: 'auth-t' },
+      identityUser: SELF_SIGNUP_UNCONFIRMED,
+    });
+    const { deps, sendEmail } = makeDeps();
+
+    await expect(
+      invoke(supabase, deps, { ...PERSON_BODY, onlyIfNeverSignedIn: true })
+    ).resolves.toEqual({ ok: false, outcome: 'use_password_reset' });
+    expect(generateLink).not.toHaveBeenCalled();
+    expect(sendEmail).not.toHaveBeenCalled();
+    expect(insert).not.toHaveBeenCalled();
   });
 
   it('sends the sign-in link to a confirmed identity and logs admin_signin_link', async () => {
@@ -299,6 +380,39 @@ describe('inviteUserHandler: send log and copy', () => {
 });
 
 describe('inviteUserHandler: the already-sent window', () => {
+  // Round 6 P2: the first run links the identity, so the second run sees an invited identity,
+  // not a person with none. Both runs must read the same send type.
+  it('a second invite call after the first linked the identity returns already_sent', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-29T12:00:00Z'));
+    const { supabase, generateLink, insert } = makeSupabase({
+      targetPerson: { auth_user_id: null, email: 'pat@example.test' },
+      inviteCreatesIdentity: true,
+    });
+    const { deps, sendEmail } = makeDeps();
+
+    await expect(invoke(supabase, deps, PERSON_BODY)).resolves.toMatchObject({
+      outcome: 'invited',
+    });
+    const linksAfterFirst = generateLink.mock.calls.length;
+    vi.setSystemTime(new Date(Date.now() + 60 * 1000));
+
+    await expect(invoke(supabase, deps, PERSON_BODY)).resolves.toMatchObject({
+      ok: true,
+      outcome: 'already_sent',
+    });
+    expect(generateLink).toHaveBeenCalledTimes(linksAfterFirst);
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+    expect(insert).toHaveBeenCalledTimes(1);
+
+    // After the window the invitation goes out again.
+    vi.setSystemTime(new Date(Date.now() + ADMIN_SEND_WINDOW_MS));
+    await expect(invoke(supabase, deps, PERSON_BODY)).resolves.toMatchObject({
+      outcome: 'invited',
+    });
+    expect(sendEmail).toHaveBeenCalledTimes(2);
+  });
+
   it('returns already_sent inside 10 minutes and sends nothing', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-11-29T12:00:00Z'));

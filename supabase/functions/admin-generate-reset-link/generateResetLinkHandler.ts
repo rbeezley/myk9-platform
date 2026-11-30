@@ -36,7 +36,7 @@ export type GenerateResetLinkDeps = AdminSendDeps;
 export type GenerateResetLinkResult =
   | { ok: true; outcome: 'sent'; deliveredTo: string }
   | AlreadySentResult
-  | { ok: false; outcome: 'no_account' | 'email_unconfirmed' | 'not_found' };
+  | { ok: false; outcome: 'no_account' | 'not_found' };
 
 export async function generateResetLinkHandler(
   { req, body, user, supabase }: HandlerCtx<GenerateResetLinkRequest>,
@@ -112,9 +112,9 @@ export async function generateResetLinkHandler(
   }
   const identity = authData?.user;
   if (!identity?.email) return { ok: false, outcome: 'no_account' };
-  // A reset link cannot confirm an email, so an unconfirmed account needs the
-  // confirmation email (admin-invite-user) first.
-  if (!identity.email_confirmed_at) return { ok: false, outcome: 'email_unconfirmed' };
+  // An unconfirmed account is allowed: following a recovery link confirms the email (Supabase
+  // Auth recoverVerify), after which she sets a password. For someone who signed up herself
+  // and never confirmed, this is the one send, because a magic link would wipe her password.
   const email = identity.email;
 
   // 4. Already sent? Checked before generateLink: a second link would invalidate the first.

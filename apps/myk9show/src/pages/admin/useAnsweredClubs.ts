@@ -11,6 +11,8 @@ export interface AnsweredClubs {
   isPending: boolean;
   isOffline: boolean;
   isError: boolean;
+  /** True while the answered read is in flight, a refresh included. */
+  isRefreshing: boolean;
   refresh: () => Promise<void>;
 }
 
@@ -30,6 +32,7 @@ export function useAnsweredClubs(enabled: boolean): AnsweredClubs {
     isPending: enabled && query.isPending,
     isOffline: enabled && query.isPending && query.fetchStatus === 'paused',
     isError: query.isError,
+    isRefreshing: query.isFetching,
     refresh: async () => {
       await refetch();
     },

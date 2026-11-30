@@ -41,7 +41,49 @@ describe('getAnsweredClubAccessRequests', () => {
       ascending: false,
       nullsFirst: false,
     });
-    expect(mocks.select.mock.calls[0]?.[0]).toContain('club_access_requests_reviewed_by_fkey');
+    const columns = mocks.select.mock.calls[0]?.[0];
+    expect(columns).toContain('requester:people!club_access_requests_requester_person_id_fkey(');
+    expect(columns).toContain('reviewer:people!club_access_requests_reviewed_by_fkey(');
+  });
+
+  it('falls back to plain words for a requester with no name or email', async () => {
+    mocks.order.mockResolvedValue({
+      data: [{ ...baseRow, requester: { first_name: null, last_name: null, email: null } }],
+      error: null,
+    });
+
+    const [request] = await getAnsweredClubAccessRequests();
+
+    expect(request?.requesterName).toBe('Unknown requester');
+    expect(request?.requesterEmail).toBe('No email on file');
+  });
+
+  it('falls back the same way when the requester is gone', async () => {
+    mocks.order.mockResolvedValue({ data: [{ ...baseRow, requester: null }], error: null });
+
+    const [request] = await getAnsweredClubAccessRequests();
+
+    expect(request?.requesterName).toBe('Unknown requester');
+    expect(request?.requesterEmail).toBe('No email on file');
+  });
+
+  it('reads an embed that arrives as an array', async () => {
+    mocks.order.mockResolvedValue({
+      data: [
+        {
+          ...baseRow,
+          requester: [{ first_name: 'Ada', last_name: 'Fox', email: 'ada@example.com' }],
+          reviewer: [{ first_name: 'Lou', last_name: 'Reed', email: null }],
+        },
+      ],
+      error: null,
+    });
+
+    const [request] = await getAnsweredClubAccessRequests();
+
+    expect(request?.requesterName).toBe('Ada Fox');
+    expect(request?.requesterEmail).toBe('ada@example.com');
+    expect(request?.reviewerName).toBe('Lou Reed');
   });
 
   it('maps an approved row with the reviewer and note', async () => {

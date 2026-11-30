@@ -3,7 +3,11 @@ import { Inbox, RefreshCw } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
-import { PrimaryTabs, type PrimaryTabDef } from '@/components/common/PrimaryTabs';
+import {
+  PrimaryTabs,
+  PrimaryTabsContent,
+  type PrimaryTabDef,
+} from '@/components/common/PrimaryTabs';
 import { clubQueryKeys } from '@/hooks/queries/useClubsDatabase';
 import { refreshClubAuthorization } from '@/features/clubs/refreshClubAuthorization';
 import { notifications } from '@/lib/notifications';
@@ -18,6 +22,7 @@ import { deviceHasUnsavedWork, stillSavingError } from '@/features/delete/delete
 import { AnsweredClubsList } from './AnsweredClubsList';
 import { WaitingClubCard, type WaitingClubChoices } from './WaitingClubCard';
 import { clubReviewErrorMessage } from './clubReviewErrors';
+import { useAnsweredClubs } from './useAnsweredClubs';
 import { useWaitingClubs } from './useWaitingClubs';
 import type { WaitingClubRow } from './waitingClubRows';
 
@@ -61,6 +66,12 @@ export function ClubsWaitingSection() {
   } = useWaitingClubs({
     creator,
   });
+
+  // The answered read runs only while Answered is on screen.
+  const answered = useAnsweredClubs(view === 'answered');
+  const showingAnswered = view === 'answered';
+  const refreshing = showingAnswered ? answered.isRefreshing : isRefreshing;
+  const refreshVisible = showingAnswered ? answered.refresh : refresh;
 
   const handleApprove = useCallback(
     async (row: WaitingClubRow, choices: WaitingClubChoices): Promise<boolean> => {
@@ -160,13 +171,14 @@ export function ClubsWaitingSection() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h2 id="clubs-waiting-heading" className="text-xl font-semibold">
-            Clubs waiting for approval
+            {showingAnswered ? 'Answered club requests' : 'Clubs waiting for approval'}
           </h2>
           <p className="mt-1 max-w-3xl text-base text-muted-foreground">
-            A club can build shows but cannot publish until you approve it. Approving gives the club
-            its access, closes any request and tells the person who asked.
+            {showingAnswered
+              ? 'Requests you have already approved or declined. Nothing here can be changed.'
+              : 'A club can build shows but cannot publish until you approve it. Approving gives the club its access, closes any request and tells the person who asked.'}
           </p>
-          {creator && (
+          {creator && !showingAnswered && (
             <p className="mt-2 text-base text-muted-foreground">
               Showing the clubs from one notification.{' '}
               <Link to="/admin/onboarding" className="font-medium text-primary underline">
@@ -179,70 +191,68 @@ export function ClubsWaitingSection() {
           type="button"
           variant="ghost"
           className="min-h-11 gap-2"
-          onClick={() => void refresh()}
-          disabled={isRefreshing}
-          aria-busy={isRefreshing}
+          onClick={() => void refreshVisible()}
+          disabled={refreshing}
+          aria-busy={refreshing}
         >
-          <RefreshCw
-            className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`}
-            aria-hidden="true"
-          />
+          <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
           Refresh
         </Button>
       </div>
 
-      <PrimaryTabs
-        tabs={VIEWS}
-        value={view}
-        onValueChange={setView}
-        ariaLabel="Club requests view"
-      />
-
-      {view === 'answered' ? (
-        <AnsweredClubsList />
-      ) : isError ? (
-        <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 p-4">
-          <p className="text-base">
-            We couldn&apos;t load the clubs waiting for approval, so we can&apos;t tell which ones
-            need it.
-          </p>
-          <Button
-            type="button"
-            variant="outline"
-            className="mt-3 min-h-11"
-            onClick={() => void refresh()}
-          >
-            Try again
-          </Button>
-        </div>
-      ) : isOffline ? (
-        <p role="status" className="text-base text-muted-foreground">
-          You are offline. Connect to the internet to see the clubs waiting for approval.
-        </p>
-      ) : isPending ? (
-        <p role="status" className="text-base text-muted-foreground">
-          Loading clubs…
-        </p>
-      ) : rows.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-border bg-card px-6 py-8 text-center">
-          <Inbox className="mx-auto mb-3 h-8 w-8 text-muted-foreground" aria-hidden="true" />
-          <p className="text-base font-medium">No clubs are waiting for approval.</p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            New clubs will appear here after someone sets one up.
-          </p>
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {rows.map(row => (
-            <WaitingClubCard
-              key={row.key}
-              row={row}
-              onApprove={handleApprove}
-              onDecline={handleDecline}
-            />
-          ))}
-        </div>
-      )}
+      <PrimaryTabs tabs={VIEWS} value={view} onValueChange={setView} ariaLabel="Club requests view">
+        <PrimaryTabsContent value="waiting">
+          {isError ? (
+            <div
+              role="alert"
+              className="rounded-lg border border-destructive/30 bg-destructive/10 p-4"
+            >
+              <p className="text-base">
+                We couldn&apos;t load the clubs waiting for approval, so we can&apos;t tell which
+                ones need it.
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                className="mt-3 min-h-11"
+                onClick={() => void refresh()}
+              >
+                Try again
+              </Button>
+            </div>
+          ) : isOffline ? (
+            <p role="status" className="text-base text-muted-foreground">
+              You are offline. Connect to the internet to see the clubs waiting for approval.
+            </p>
+          ) : isPending ? (
+            <p role="status" className="text-base text-muted-foreground">
+              Loading clubs…
+            </p>
+          ) : rows.length === 0 ? (
+            <div className="rounded-lg border border-dashed border-border bg-card px-6 py-8 text-center">
+              <Inbox className="mx-auto mb-3 h-8 w-8 text-muted-foreground" aria-hidden="true" />
+              <p className="text-base font-medium">No clubs are waiting for approval.</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                New clubs will appear here after someone sets one up.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {rows.map(row => (
+                <WaitingClubCard
+                  key={row.key}
+                  row={row}
+                  onApprove={handleApprove}
+                  onDecline={handleDecline}
+                />
+              ))}
+            </div>
+          )}
+        </PrimaryTabsContent>
+        <PrimaryTabsContent value="answered">
+          <AnsweredClubsList {...answered} />
+        </PrimaryTabsContent>
+      </PrimaryTabs>
     </section>
   );
 }

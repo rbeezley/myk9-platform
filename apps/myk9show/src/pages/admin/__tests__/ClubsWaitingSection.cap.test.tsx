@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@/services/database/club-access-requests', () => ({
+  getAnsweredClubAccessRequests: vi.fn().mockResolvedValue([]),
   getPendingClubAccessRequests: mocks.getPendingRequests,
   getDeclinedRequestClubIds: vi.fn().mockResolvedValue([]),
   reviewClubAccessRequest: vi.fn(),

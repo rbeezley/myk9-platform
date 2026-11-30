@@ -6,6 +6,7 @@
  * delete affordances here — that is the duplication this table exists to end.
  * See docs/plan-permissions-overview-roles-console.md.
  */
+import { features } from '@/config/features';
 import { useListUrlParams } from '@/hooks/useListUrlParams';
 import React, { useMemo } from 'react';
 import { Link } from 'react-router-dom';
@@ -104,9 +105,11 @@ export const RolesOverviewTable: React.FC<RolesOverviewTableProps> = ({
           <p className="mt-1 text-muted-foreground">
             Roles decide what each person can do. Start with one.
           </p>
-          <Button asChild variant="outline" className="mt-4 h-11">
-            <Link to="/admin/permissions/roles/new">Create the first role</Link>
-          </Button>
+          {features.roleEditing && (
+            <Button asChild variant="outline" className="mt-4 h-11">
+              <Link to="/admin/permissions/roles/new">Create the first role</Link>
+            </Button>
+          )}
         </div>
       ) : visibleRoles.length === 0 ? (
         <div className="p-10 text-center">

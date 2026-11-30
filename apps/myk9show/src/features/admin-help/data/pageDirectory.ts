@@ -66,12 +66,7 @@ export const pageDirectory: readonly PageEntry[] = [
     classification: 'critical-path',
     category: 'Admin',
     status: 'working',
-    linksTo: [
-      '/admin/permissions/roles/new',
-      '/admin/permissions/roles/:roleId',
-      '/admin/permissions/audit',
-      '/admin/users',
-    ],
+    linksTo: ['/admin/permissions/roles/:roleId', '/admin/permissions/audit', '/admin/users'],
   },
   {
     path: '/admin/permissions/roles',
@@ -87,19 +82,20 @@ export const pageDirectory: readonly PageEntry[] = [
   },
   {
     path: '/admin/permissions/roles/new',
-    title: 'Create Role',
-    description: 'Define a new custom role with a permission set.',
+    title: 'Create Role (switched off)',
+    description:
+      'Switched off for launch (features.roleEditing). A typed address lands on Roles & Permissions. The page is kept in the code.',
     roles: [UserRole.SITE_ADMIN],
     classification: 'park',
     category: 'Admin',
-    status: 'working',
-    linksTo: ['/admin/permissions/roles'],
+    status: 'stub',
+    linksTo: [],
   },
   {
     path: '/admin/permissions/roles/:roleId',
-    title: 'Edit Role',
+    title: 'Role (read-only)',
     description:
-      "Modify a role's display name and assigned permissions, clone it as a starting point for a new role, or delete it — the only place in the app either capability exists.",
+      'Shows what a role is allowed to do, read-only for launch (features.roleEditing). The editor, Clone and Delete are kept in the code behind the switch.',
     roles: [UserRole.SITE_ADMIN],
     classification: 'park',
     category: 'Admin',
@@ -108,13 +104,14 @@ export const pageDirectory: readonly PageEntry[] = [
   },
   {
     path: '/admin/permissions/roles/:roleId/clone',
-    title: 'Clone Role',
-    description: 'Duplicate an existing role as a starting point for a new one.',
+    title: 'Clone Role (switched off)',
+    description:
+      'Switched off for launch (features.roleEditing). A typed address lands on Roles & Permissions. The page is kept in the code.',
     roles: [UserRole.SITE_ADMIN],
     classification: 'park',
     category: 'Admin',
-    status: 'working',
-    linksTo: ['/admin/permissions/roles'],
+    status: 'stub',
+    linksTo: [],
   },
   {
     path: '/admin/permissions/audit',

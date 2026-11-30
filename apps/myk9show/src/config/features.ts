@@ -118,6 +118,14 @@ export const features = {
   // full sync. KILL SWITCH: false = always read the view, the pre-MYK9-1369
   // behaviour.
   replicationEntriesChangedSince: true,
+
+  // Role editing (MYK9-2564, docs/plan-site-admin-roles-console.md, owner decision 1:
+  // "Read-only for launch"). KILL SWITCH - OFF. The role page shows the permission list
+  // read-only: no Save, Reset, Grant All, Revoke All, Clone or Delete, the Overview has no
+  // "New role", and /admin/permissions/roles/new and /roles/:roleId/clone redirect to the
+  // Overview. Nothing is deleted: the editor, CreateRolePage and CloneRolePage stay in the
+  // code, and the server role RPCs are untouched. Flip to true to turn all of it back on.
+  roleEditing: false,
 } as const;
 
 export type Features = typeof features;

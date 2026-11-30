@@ -232,15 +232,22 @@ test.describe('Refund approval (MYK9-2538)', () => {
 
     const approve = row.getByRole('button', { name: 'Approve refund' });
     await expect(approve).toBeVisible();
+    // The person never scrolls. The page's own hash landing places the block under the header
+    // (a few dozen pixels), and Approve is whole inside the viewport at landing and again
+    // right before it is clicked, after the page has settled.
     const viewport = page.viewportSize();
-    const box = await approve.boundingBox();
     expect(viewport).not.toBeNull();
-    expect(box).not.toBeNull();
-    expect(box!.y, 'Approve starts inside the viewport').toBeGreaterThanOrEqual(0);
-    expect(box!.y + box!.height, 'Approve ends inside the viewport').toBeLessThanOrEqual(
-      viewport!.height
-    );
-    expect(await page.evaluate(() => window.scrollY), 'the hash landing did not scroll').toBe(0);
+    const expectInViewport = async (when: string) => {
+      const box = await approve.boundingBox();
+      expect(box, `${when}: Approve has a box`).not.toBeNull();
+      expect(box!.y, `${when}: Approve starts inside the viewport`).toBeGreaterThanOrEqual(0);
+      expect(box!.y + box!.height, `${when}: Approve ends inside the viewport`).toBeLessThanOrEqual(
+        viewport!.height
+      );
+    };
+    await expectInViewport('at landing');
+    expect(await page.evaluate(() => window.scrollY), 'only the header offset').toBeLessThan(100);
+    await expectInViewport('before click 2');
 
     // Click 2 opens the confirmation. Nothing has been sent.
     await click(approve);

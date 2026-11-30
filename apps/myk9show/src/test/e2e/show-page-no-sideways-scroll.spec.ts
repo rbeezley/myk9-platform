@@ -23,9 +23,10 @@ test('exhibitor show page has no horizontal scroll at 390px (MYK9-1192)', async 
   await expect(page.getByRole('heading').first()).toBeVisible({ timeout: 30_000 });
   await page.waitForLoadState('networkidle').catch(() => undefined);
   await page.waitForTimeout(1500);
-  // Positive control: without a rendered schedule row the width check proves nothing.
+  // Positive control: without a rendered schedule row the width check proves nothing. A row is a
+  // link whose accessible name is the class first and the armband last ("... — Armband 2001").
   await expect(page.getByRole('heading', { name: 'Where to be & when' })).toBeVisible();
-  await expect(page.getByLabel(/^Armband /).first()).toBeVisible();
+  await expect(page.getByRole('link', { name: /Armband \d+$/ }).first()).toBeVisible();
 
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),

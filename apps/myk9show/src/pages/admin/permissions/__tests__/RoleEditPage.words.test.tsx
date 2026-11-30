@@ -121,4 +121,22 @@ describe('RoleEditPage: honest words and right numbers (MYK9-2564 PR 2)', () => 
     expect(within(row).getByText('8')).toBeInTheDocument();
     expect(screen.queryByText(/Last Modified/i)).not.toBeInTheDocument();
   });
+
+  it('the Summary of an empty role gives the club or show sentence and no coverage figure', async () => {
+    mockService({ role: { ...baseRole, name: 'steward' }, overviewMembers: 0, granted: [] });
+    const { user } = await renderPage();
+    await user.click(await screen.findByRole('tab', { name: /summary/i }));
+    expect(await screen.findByText('Permission Summary')).toBeInTheDocument();
+    expect(screen.getAllByText(/named on a club or a show/i).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Coverage:/)).not.toBeInTheDocument();
+    expect(screen.queryByText('0%')).not.toBeInTheDocument();
+  });
+
+  it('the Summary of a role with permissions still shows Coverage', async () => {
+    mockService({ role: baseRole, overviewMembers: 3, granted: ['p1'] });
+    const { user } = await renderPage();
+    await user.click(await screen.findByRole('tab', { name: /summary/i }));
+    const row = (await screen.findByText(/Coverage:/)).parentElement as HTMLElement;
+    expect(within(row).getByText('50%')).toBeInTheDocument();
+  });
 });

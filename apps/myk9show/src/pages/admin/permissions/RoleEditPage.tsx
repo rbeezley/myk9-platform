@@ -408,6 +408,7 @@ const RoleEditPage: React.FC = () => {
             grantedCount={grantedPermissionIds.length}
             hasUnsavedChanges={hasUnsavedChanges}
             memberCount={memberCount}
+            showChanges={features.roleEditing}
           />
         </TabsContent>
       </PrimaryTabs>

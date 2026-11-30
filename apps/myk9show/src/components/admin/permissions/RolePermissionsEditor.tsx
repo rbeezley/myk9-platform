@@ -26,6 +26,7 @@ import {
   getPermissionResource as getResource,
   getPermissionAction as getAction,
   getPermissionDisplayName as getDisplayName,
+  NO_PERMISSIONS_NOTICE,
 } from './permissionDisplay';
 import { getRoleDisplayName } from './rolesOverview';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
@@ -182,10 +183,7 @@ export const RolePermissionsEditor: React.FC<RolePermissionsEditorProps> = ({
               <Shield className="h-5 w-5" />
               Permissions for {getRoleDisplayName(role)}
             </CardTitle>
-            <CardDescription>
-              Nothing is ticked for this role. Its access comes from being named on a club or a
-              show.
-            </CardDescription>
+            <CardDescription>{NO_PERMISSIONS_NOTICE}</CardDescription>
           </CardHeader>
         </Card>
       )}
@@ -199,10 +197,12 @@ export const RolePermissionsEditor: React.FC<RolePermissionsEditorProps> = ({
                 <Shield className="h-5 w-5" />
                 Permissions for {getRoleDisplayName(role)}
               </CardTitle>
-              <CardDescription>
-                Grant or revoke permissions for this role. Permissions with inheritance are
-                automatically granted.
-              </CardDescription>
+              {!readOnly && (
+                <CardDescription>
+                  Grant or revoke permissions for this role. Permissions with inheritance are
+                  automatically granted.
+                </CardDescription>
+              )}
             </CardHeader>
             <CardContent>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

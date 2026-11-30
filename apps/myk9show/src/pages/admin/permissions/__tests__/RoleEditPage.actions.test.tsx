@@ -130,6 +130,17 @@ describe('RoleEditPage — saving permissions', () => {
     }));
   });
 
+  it('says grant or revoke and keeps Recent Changes on the Summary while editing is on', async () => {
+    const { default: RoleEditPage } = await import('../RoleEditPage');
+    const { user } = render(<RoleEditPage />);
+    expect(
+      await screen.findByText(/Grant or revoke permissions for this role/)
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: /summary/i }));
+    expect(await screen.findByText('Recent Changes')).toBeInTheDocument();
+    expect(screen.getByText('All changes saved')).toBeInTheDocument();
+  });
+
   it('sends the full set of permission codes to updateRole', async () => {
     const { default: RoleEditPage } = await import('../RoleEditPage');
     const { user } = render(<RoleEditPage />);
@@ -211,6 +222,18 @@ describe('RoleEditPage — read-only (roleEditing off)', () => {
       before
     );
     expect(screen.queryByText(/unsaved changes/i)).not.toBeInTheDocument();
+  });
+
+  it('does not offer to grant or revoke, and the Summary has no Recent Changes', async () => {
+    const { default: RoleEditPage } = await import('../RoleEditPage');
+    const { user } = render(<RoleEditPage />);
+    await screen.findAllByRole('checkbox');
+    expect(screen.queryByText(/Grant or revoke/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: /summary/i }));
+    expect(await screen.findByText('Permission Summary')).toBeInTheDocument();
+    expect(screen.queryByText('Recent Changes')).not.toBeInTheDocument();
+    expect(screen.queryByText(/All changes saved/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Coverage:/)).toBeInTheDocument();
   });
 
   it('makes the permission grid read-only too', async () => {

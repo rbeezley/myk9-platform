@@ -101,3 +101,21 @@ export function accountTargets(
 export function selectedEmails(selected: SelectedUser[]): string[] {
   return [...new Set(selected.map(item => item.user.email?.trim() ?? '').filter(Boolean))];
 }
+
+/** The reason a bulk invitation reports for an unconfirmed self-signup (the server sent nothing). */
+export const NEEDS_PASSWORD_RESET_REASON = 'need a password reset, not invited';
+
+const NAMED_LIMIT = 5;
+
+/** "Needs a password reset: A, B and 3 more. Open each record and use Send password reset." */
+export function needsPasswordResetMessage(names: string[]): string {
+  const shown = names.slice(0, NAMED_LIMIT);
+  const more = names.length - shown.length;
+  const list =
+    more > 0
+      ? `${shown.join(', ')} and ${more} more`
+      : shown.length > 1
+        ? `${shown.slice(0, -1).join(', ')} and ${shown[shown.length - 1]}`
+        : shown.join('');
+  return `Needs a password reset: ${list}. Open their record and use Send password reset in the Actions menu.`;
+}

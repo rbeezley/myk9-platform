@@ -368,3 +368,86 @@ describe('deriveTriage - tickets and role requests', () => {
     );
   });
 });
+
+// MYK9-2538 PR 2a: an alert opens the thing it is about.
+describe('deriveTriage alert targets', () => {
+  const refundAlert = (over: Partial<OperatorAlert> = {}) =>
+    alert({
+      id: 'refund-alert',
+      source: 'stripe-webhook',
+      title: 'Refund awaiting approval',
+      detail: { refund_request_id: 'rr-1' },
+      dedupeKey: 'refund-request-rr-1',
+      ...over,
+    });
+  const targetOf = (items: ReturnType<typeof deriveTriage>, id: string) =>
+    items.find(i => i.id === id)?.action.target.href;
+
+  it('opens the Waiting for you block for a refund alert, listed once', () => {
+    const items = deriveTriage([], [refundAlert()], NOW, {
+      openRefundIds: { ids: new Set(['rr-1']), readAt: NOW },
+    });
+    expect(items.filter(i => i.id === 'alert:refund-alert')).toHaveLength(1);
+    expect(targetOf(items, 'alert:refund-alert')).toBe('/admin/payouts#waiting-for-you');
+  });
+
+  it('opens the block for a refund alert while the queue is unread', () => {
+    const items = deriveTriage([], [refundAlert()], NOW);
+    expect(targetOf(items, 'alert:refund-alert')).toBe('/admin/payouts#waiting-for-you');
+  });
+
+  it('keeps the System health target for a refund alert whose request is gone', () => {
+    const items = deriveTriage([], [refundAlert()], NOW, {
+      openRefundIds: { ids: new Set<string>(), readAt: NOW },
+    });
+    expect(targetOf(items, 'alert:refund-alert')).toBe('/admin/health');
+  });
+
+  it('opens the block for a payout approval reminder', () => {
+    const items = deriveTriage(
+      [],
+      [
+        alert({
+          id: 'reminder',
+          source: 'cron-process-payouts',
+          title: 'Payout waiting for your approval: Spring Show',
+          dedupeKey: 'payout-awaiting-approval-p1',
+        }),
+      ],
+      NOW
+    );
+    expect(targetOf(items, 'alert:reminder')).toBe('/admin/payouts#waiting-for-you');
+  });
+
+  it("opens the club's Payments tab for a payouts-off alert, from detail or from the key", () => {
+    const items = deriveTriage(
+      [],
+      [
+        alert({
+          id: 'off-new',
+          source: 'stripe-webhook',
+          title: 'Stripe turned off payouts for Club A',
+          dedupeKey: 'payouts-turned-off-club-1-evt_1',
+          detail: { lifecycle: 'live', live_subject: { kind: 'club_payments', club_id: 'club-1' } },
+        }),
+        alert({
+          id: 'off-old',
+          source: 'stripe-webhook',
+          title: 'Stripe turned off payouts for Club B',
+          dedupeKey: 'payouts-turned-off-2f9a-44-evt_9',
+          detail: { stripe_account_id: 'acct_1' },
+        }),
+      ],
+      NOW
+    );
+    expect(targetOf(items, 'alert:off-new')).toBe('/clubs/club-1?tab=payments');
+    expect(targetOf(items, 'alert:off-old')).toBe('/clubs/2f9a-44?tab=payments');
+  });
+
+  it('leaves every other alert on System health', () => {
+    const items = deriveTriage([], [alert()], NOW, {
+      openRefundIds: { ids: new Set(['rr-1']), readAt: NOW },
+    });
+    expect(targetOf(items, 'alert:a1')).toBe('/admin/health');
+  });
+});

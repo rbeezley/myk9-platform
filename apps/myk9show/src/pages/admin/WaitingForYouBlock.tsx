@@ -24,11 +24,14 @@ import {
   refundQueueKnownEmpty,
   refundQueueState,
 } from '@/features/admin-system-health/refundRequestNames';
+import {
+  WAITING_FOR_YOU_HREF,
+  WAITING_FOR_YOU_ID,
+} from '@/features/admin-system-health/waitingForYouLink';
 import { PayoutApprovalSection } from './PayoutApprovalSection';
 import { RefundRequestsSection } from './RefundRequestsSection';
 
-export const WAITING_FOR_YOU_ID = 'waiting-for-you';
-export const WAITING_FOR_YOU_HREF = `/admin/payouts#${WAITING_FOR_YOU_ID}`;
+export { WAITING_FOR_YOU_HREF, WAITING_FOR_YOU_ID };
 export const NOTHING_WAITING = 'Nothing is waiting for your approval.';
 
 export interface WaitingLedgerState {

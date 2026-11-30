@@ -281,4 +281,36 @@ describe('verdict', () => {
       expect(verdictExplanation(s(), false, false)).toBe('All 6 checks passed on the last run.');
     });
   });
+
+  describe('open refund requests', () => {
+    it('withholds the all-clear while a refund waits for approval', () => {
+      expect(verdictHeadline(s(), false, false, { unresolved: 0, needingReview: 0 }, 1)).toBe(
+        'Nothing is failing, but 1 refund request is open'
+      );
+      expect(verdictHeadline(s(), false, false, { unresolved: 0, needingReview: 0 }, 3)).toBe(
+        'Nothing is failing, but 3 refund requests are open'
+      );
+      expect(
+        verdictExplanation(s(), false, false, { unresolved: 0, needingReview: 0 }, 1)
+      ).toContain('1 refund request is open.');
+    });
+
+    it('is still the all-clear with no refunds and no alerts', () => {
+      expect(verdictHeadline(s(), false, false, { unresolved: 0, needingReview: 0 }, 0)).toBe(
+        "Everything's running"
+      );
+    });
+
+    it('does not claim a refund count it does not have', () => {
+      expect(verdictHeadline(s(), false, false, { unresolved: 0, needingReview: 0 }, null)).toBe(
+        "Everything's running"
+      );
+    });
+
+    it('an alert still outranks the refund line in the headline', () => {
+      expect(verdictHeadline(s(), false, false, { unresolved: 1, needingReview: 1 }, 2)).toBe(
+        'Nothing is failing, but 1 alert needs review'
+      );
+    });
+  });
 });

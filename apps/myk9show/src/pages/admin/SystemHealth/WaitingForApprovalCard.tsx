@@ -15,7 +15,7 @@ import { ArrowRight } from 'lucide-react';
 import { useOnlineStatus } from '@/lib/networkUtils';
 import { useRefundRequests } from '@/features/admin-system-health/useRefundRequests';
 import { refundQueueState } from '@/features/admin-system-health/refundRequestNames';
-import { WAITING_FOR_YOU_HREF } from '../WaitingForYouBlock';
+import { WAITING_FOR_YOU_HREF } from '@/features/admin-system-health/waitingForYouLink';
 import { BoardCard, Eyebrow } from './HealthBoardPrimitives';
 
 /**

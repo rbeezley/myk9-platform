@@ -25,6 +25,7 @@ import {
  * Side-effect free and `now`-injected, like the health selectors.
  */
 import { detailEntryToText } from '@/features/admin-system-health/alertDetailText';
+import { alertOpener, type OpenRefundIds } from '@/features/admin-system-health/alertDestination';
 import { getHealthCheckRemediation } from '@/features/admin-system-health/systemHealthSelectors';
 import type { HealthCheck } from '@/features/admin-system-health/systemHealthTypes';
 import type { OperatorAlert } from '@/features/admin-system-health/operatorAlertsTypes';
@@ -121,6 +122,13 @@ export interface TriageSources {
   roleRequests?: RoleRequest[];
   /** The role requests query failed: the request set is unknown, not empty. */
   roleRequestsUnavailable?: boolean;
+  /**
+   * Ids of the refund requests still waiting in the open queue; absent when the
+   * queue was not read. A refund alert opens the Waiting for you block unless
+   * its request is known to be gone, in which case it is a stale record and
+   * keeps the System health target, where it can be resolved.
+   */
+  openRefundIds?: OpenRefundIds;
 }
 
 const ROLE_REQUEST_ROLE_LABEL: Record<RoleRequest['requestedRole'], string> = {
@@ -203,6 +211,7 @@ export function deriveTriage(
 
   for (const alert of alerts) {
     if (alert.resolvedAt) continue;
+    const opener = alertOpener(alert, sources.openRefundIds ?? null);
     items.push({
       id: `alert:${alert.id}`,
       severity: ALERT_SEVERITY[alert.severity] ?? 'Medium',
@@ -210,7 +219,7 @@ export function deriveTriage(
       title: alert.title,
       detail: summarizeAlertDetail(alert.detail),
       openedAt: alert.createdAt,
-      action: { label: 'Open system health', target: routeTarget('/admin/health') },
+      action: opener ?? { label: 'Open system health', target: routeTarget('/admin/health') },
     });
   }
 

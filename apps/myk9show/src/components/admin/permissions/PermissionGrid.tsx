@@ -216,7 +216,9 @@ export const PermissionGrid: React.FC<PermissionGridProps> = ({
         <CardContent className="p-4">
           <div
             className="grid gap-4"
-            style={{ gridTemplateColumns: `300px repeat(${roles.length}, 1fr)` }}
+            style={{
+              gridTemplateColumns: `minmax(0, 300px) repeat(${roles.length}, minmax(4.5rem, 1fr))`,
+            }}
           >
             <div className="font-medium text-sm text-muted-foreground">Permission / Role</div>
             {roles.map(role => {
@@ -272,13 +274,15 @@ export const PermissionGrid: React.FC<PermissionGridProps> = ({
                           <div
                             key={permission.id}
                             className="grid gap-4 items-center py-2 border-b border-border/50 last:border-b-0"
-                            style={{ gridTemplateColumns: `300px repeat(${roles.length}, 1fr)` }}
+                            style={{
+                              gridTemplateColumns: `minmax(0, 300px) repeat(${roles.length}, minmax(4.5rem, 1fr))`,
+                            }}
                           >
                             <div className="pr-4">
                               <div className="font-medium text-sm">
                                 {getDisplayName(permission)}
                               </div>
-                              <code className="text-xs bg-muted px-1 py-0.5 rounded">
+                              <code className="text-xs bg-muted px-1 py-0.5 rounded [overflow-wrap:anywhere]">
                                 {permission.name}
                               </code>
                               {permission.description && (

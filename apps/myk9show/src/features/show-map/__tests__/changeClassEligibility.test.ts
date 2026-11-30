@@ -64,13 +64,16 @@ describe('getChangeClassBlock', () => {
 describe('getChangeClassBlock on a closed show', () => {
   const accepted = { entryStatus: 'confirmed', isShowClosed: true } as const;
 
-  it('says to reopen the show for a finished class and a cancelled class', () => {
+  it('says to reopen the show for a finished class', () => {
     expect(CHANGE_CLASS_REOPEN_REASON).toBe('Reopen the show to change a class.');
     expect(getChangeClassBlock({ ...accepted, classStatusKind: 'complete' })).toBe(
-      'Reopen the show to change a class.'
+      CHANGE_CLASS_REOPEN_REASON
     );
+  });
+
+  it('keeps "cancelled" for a cancelled class, which reopening would not restore', () => {
     expect(getChangeClassBlock({ ...accepted, classStatusKind: 'muted' })).toBe(
-      'Reopen the show to change a class.'
+      'Its class was cancelled.'
     );
   });
 

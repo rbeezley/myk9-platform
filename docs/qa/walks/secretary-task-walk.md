@@ -204,7 +204,7 @@ Follow Output above. In the report `docs/audits/YYYY-MM-DD-secretary-task-walk-c
 - A canary candidate line for each finding that holds, per Output.
 - A one-line verdict for acceptance criterion 2 of MYK9-2554: the run finished a two-trial show from the last score to closed following only the list (yes, or the step it could not).
 
-Then comment on MYK9-2554 with the verdict, the report path and the Phase 0 rows, and link the report from MYK9-1945. A control missing on the closed show (step 9), or a list line that disagrees with the screen it links to, is filed per Output; The walk file corrections this run found go in this section, in the same commit as the report.
+Then comment on MYK9-2554 with the verdict, the report path and the Phase 0 rows, and link the report from MYK9-1945. A control missing on the closed show (step 9), or a list line that disagrees with the screen it links to, is filed per Output. The walk file corrections this run found go in this section, in the same commit as the report.
 
 ## Open issues to re-verify
 

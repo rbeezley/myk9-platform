@@ -10,40 +10,64 @@ import { supabase } from '@/lib/supabase';
 import type { Json } from '@myk9/supabase';
 import { ActionType, AuditLogEntry, AuditLogFilter } from '@/types/rbac-types';
 import { logger } from '@/services/LoggingService';
+import { targetClubId, targetPersonId, withTargetRole } from './auditTargets';
 import { formatPersonLabel, formatPersonName, type PersonLabelRow } from './personLabels';
 
-async function enrichAuditPeople(entries: AuditLogEntry[]): Promise<AuditLogEntry[]> {
+async function readClubNames(entries: AuditLogEntry[]): Promise<Map<string, string>> {
+  const clubIds = Array.from(
+    new Set(entries.map(targetClubId).filter((id): id is string => Boolean(id)))
+  );
+  const names = new Map<string, string>();
+  if (clubIds.length === 0) return names;
+  try {
+    const { data, error } = await supabase.from('clubs').select('id, name').in('id', clubIds);
+    if (error) throw error;
+    for (const club of (data ?? []) as { id: string; name: string | null }[]) {
+      if (club.name?.trim()) names.set(club.id, club.name.trim());
+    }
+  } catch (error) {
+    // Names are a convenience: the list still renders with ids.
+    logger.warn('Failed to enrich RBAC audit clubs', 'rbac', { clubIds }, error as Error);
+  }
+  return names;
+}
+
+async function readPeople(entries: AuditLogEntry[]): Promise<Map<string, PersonLabelRow>> {
   const personIds = Array.from(
     new Set(
       entries
-        .flatMap(entry => [entry.user_id, entry.target_type === 'user' ? entry.target_id : null])
+        .flatMap(entry => [entry.user_id, targetPersonId(entry)])
         .filter((id): id is string => Boolean(id))
     )
   );
-
-  if (personIds.length === 0) return entries;
-
-  const { data, error } = await supabase
-    .from('people')
-    .select('id, first_name, last_name, email')
-    .in('id', personIds);
-
-  if (error) {
-    logger.warn('Failed to enrich RBAC audit people', 'rbac', { personIds }, error);
-    return entries;
+  const people = new Map<string, PersonLabelRow>();
+  if (personIds.length === 0) return people;
+  try {
+    const { data, error } = await supabase
+      .from('people')
+      .select('id, first_name, last_name, email')
+      .in('id', personIds);
+    if (error) throw error;
+    for (const person of (data ?? []) as PersonLabelRow[]) people.set(person.id, person);
+  } catch (error) {
+    logger.warn('Failed to enrich RBAC audit people', 'rbac', { personIds }, error as Error);
   }
+  return people;
+}
 
-  const people = new Map(
-    ((data ?? []) as PersonLabelRow[]).map(person => [person.id, person] as const)
-  );
+async function enrichAuditPeople(entries: AuditLogEntry[]): Promise<AuditLogEntry[]> {
+  const [people, clubNames] = await Promise.all([readPeople(entries), readClubNames(entries)]);
 
   return entries.map(entry => {
     const actor = entry.user_id ? people.get(entry.user_id) : undefined;
-    const target =
-      entry.target_type === 'user' && entry.target_id ? people.get(entry.target_id) : undefined;
+    const personId = targetPersonId(entry);
+    const target = personId ? people.get(personId) : undefined;
     const targetDisplay = formatPersonLabel(target);
     const actorName = formatPersonName(actor);
-    const targetName = formatPersonName(target);
+    const personName = formatPersonName(target);
+    const clubId = targetClubId(entry);
+    const clubName = clubId ? clubNames.get(clubId) : undefined;
+    const targetName = personName ? withTargetRole(entry, personName) : clubName;
     return {
       ...entry,
       ...(actor?.email ? { actor_email: actor.email } : {}),

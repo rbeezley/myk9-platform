@@ -134,6 +134,13 @@ describe('SupportInboxPage', () => {
     ).toHaveAttribute('href', '/admin/users?userId=owner-1');
   });
 
+  it('underlines the sender link without hovering so it reads as a link', () => {
+    hookState.tickets = [makeTicket({ ownerName: 'Jane Exhibitor', ownerPersonId: 'person-9' })];
+    render(<SupportInboxPage />, { initialRoute: '/admin/support?status=all&ticketId=ticket-1' });
+
+    expect(screen.getByRole('link', { name: 'Jane Exhibitor' })).toHaveClass('underline');
+  });
+
   it('keeps the sender as plain text when she has no person record', () => {
     hookState.tickets = [makeTicket({ ownerName: 'Jane Exhibitor' })];
     render(<SupportInboxPage />, { initialRoute: '/admin/support?status=all&ticketId=ticket-1' });

@@ -1,6 +1,7 @@
 import { render, screen } from '@/test/utils/testUtils';
 import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
+import { fireEvent } from '@testing-library/react';
 
 vi.mock('@/services/rbac/RBACService', () => {
   const baseRow = {
@@ -32,6 +33,17 @@ vi.mock('@/services/rbac/RBACService', () => {
           target_type: 'role',
           target_id: 'role-id-2',
         },
+        {
+          ...baseRow,
+          id: 'log-user-role',
+          action: 'club_admin_reactivated',
+          created_at: new Date(Date.now() - 9000000).toISOString(),
+          user_id: 'actor-id-3',
+          actor_name: 'Riley Reviewer',
+          target_type: 'user_role',
+          target_id: 'user-role-id-3',
+          target_name: 'Casey Morgan, Club Admin',
+        },
       ]),
       clearAllCache: vi.fn(),
       clearUserCache: vi.fn(),
@@ -40,6 +52,16 @@ vi.mock('@/services/rbac/RBACService', () => {
 });
 
 const { default: PermissionAuditPage } = await import('../PermissionAuditPage');
+
+function readBlob(blob: Blob | undefined): Promise<string> {
+  return new Promise((resolve, reject) => {
+    if (!blob) return reject(new Error('no export blob'));
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsText(blob);
+  });
+}
 
 describe('PermissionAuditPage names', () => {
   it('shows actor and target names with the ids still present', async () => {
@@ -68,5 +90,42 @@ describe('PermissionAuditPage names', () => {
     await user.click(copyActor!);
 
     expect(writeText).toHaveBeenCalledWith('actor-id-1');
+  });
+
+  it('shows the person and role on a role row with its id still copyable', async () => {
+    render(<PermissionAuditPage />);
+
+    expect(await screen.findByText('Casey Morgan, Club Admin')).toBeInTheDocument();
+    expect(screen.getByText('user-role-id-3')).toBeInTheDocument();
+  });
+
+  it('finds a row by its target name in search', async () => {
+    render(<PermissionAuditPage />);
+    await screen.findByText('Casey Morgan, Club Admin');
+
+    fireEvent.change(screen.getByPlaceholderText('Search audit logs'), {
+      target: { value: 'Casey Morgan' },
+    });
+
+    expect(await screen.findByText('user-role-id-3')).toBeInTheDocument();
+    expect(screen.queryByText('role-id-2')).not.toBeInTheDocument();
+  });
+
+  it('puts the target name in the CSV export', async () => {
+    const user = userEvent.setup();
+    let blob: Blob | undefined;
+    URL.createObjectURL = vi.fn((value: Blob | MediaSource) => {
+      blob = value as Blob;
+      return 'blob:audit';
+    });
+    URL.revokeObjectURL = vi.fn();
+    render(<PermissionAuditPage />);
+    await screen.findByText('Casey Morgan, Club Admin');
+
+    await user.click(screen.getByRole('button', { name: /Export/ }));
+
+    expect(await readBlob(blob)).toContain(
+      '"Casey Morgan, Club Admin","user_role","user-role-id-3"'
+    );
   });
 });

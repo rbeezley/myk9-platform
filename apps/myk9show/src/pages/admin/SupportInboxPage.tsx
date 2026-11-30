@@ -260,7 +260,7 @@ function TicketOwner({ ticket }: { ticket: SupportTicket }) {
   return (
     <Link
       to={`/people/${encodeURIComponent(ticket.ownerPersonId)}`}
-      className="font-medium text-foreground underline-offset-2 hover:underline"
+      className="font-medium text-foreground underline underline-offset-2"
     >
       {label}
     </Link>

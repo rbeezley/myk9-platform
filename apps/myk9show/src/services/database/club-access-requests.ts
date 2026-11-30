@@ -94,6 +94,77 @@ export async function getPendingClubAccessRequests(): Promise<ClubAccessRequest[
   return ((data ?? []) as unknown as ClubAccessRequestDbRow[]).map(mapClubAccessRequest);
 }
 
+/** MYK9-2530: a request that has been answered, with who answered it. Read-only. */
+export interface AnsweredClubAccessRequest {
+  id: string;
+  requesterName: string;
+  requesterEmail: string;
+  requestedClubName: string;
+  status: 'approved' | 'denied';
+  createdAt: string;
+  reviewedAt: string | null;
+  /** Plain fallback when the reviewer's person row was deleted. */
+  reviewerName: string;
+  reviewNote: string | null;
+}
+
+interface PersonEmbed {
+  first_name: string | null;
+  last_name: string | null;
+  email: string | null;
+}
+
+interface AnsweredRequestDbRow {
+  id: string;
+  requested_club_name: string;
+  status: string;
+  created_at: string;
+  reviewed_at: string | null;
+  review_note: string | null;
+  requester: PersonEmbed | PersonEmbed[] | null;
+  reviewer: PersonEmbed | PersonEmbed[] | null;
+}
+
+function oneOf<T>(value: T | T[] | null): T | null {
+  return (Array.isArray(value) ? value[0] : value) ?? null;
+}
+
+function mapAnsweredRequest(row: AnsweredRequestDbRow): AnsweredClubAccessRequest {
+  const requester = oneOf(row.requester);
+  const reviewer = oneOf(row.reviewer);
+  return {
+    id: row.id,
+    requesterName:
+      [requester?.first_name, requester?.last_name].filter(Boolean).join(' ') ||
+      'Unknown requester',
+    requesterEmail: requester?.email ?? 'No email on file',
+    requestedClubName: row.requested_club_name,
+    status: row.status === 'approved' ? 'approved' : 'denied',
+    createdAt: row.created_at,
+    reviewedAt: row.reviewed_at,
+    reviewerName:
+      [reviewer?.first_name, reviewer?.last_name].filter(Boolean).join(' ') || 'Unknown reviewer',
+    reviewNote: row.review_note?.trim() ? row.review_note : null,
+  };
+}
+
+/**
+ * MYK9-2530: requests a site admin has already answered (approved or denied), newest answer
+ * first. Online-only, read on demand when the Answered view is opened.
+ */
+export async function getAnsweredClubAccessRequests(): Promise<AnsweredClubAccessRequest[]> {
+  const { data, error } = await supabase
+    .from('club_access_requests')
+    .select(
+      'id,requested_club_name,status,created_at,reviewed_at,review_note, requester:people!club_access_requests_requester_person_id_fkey(first_name,last_name,email), reviewer:people!club_access_requests_reviewed_by_fkey(first_name,last_name,email)'
+    )
+    .in('status', ['approved', 'denied'])
+    .order('reviewed_at', { ascending: false, nullsFirst: false });
+
+  if (error) throw error;
+  return ((data ?? []) as unknown as AnsweredRequestDbRow[]).map(mapAnsweredRequest);
+}
+
 /**
  * MYK9-2528: the clubs whose access request was declined. A declined club that was not
  * deleted stays unauthorized, so Onboarding leaves it out of the waiting list by this set.

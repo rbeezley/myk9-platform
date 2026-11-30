@@ -1,8 +1,9 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { Inbox, RefreshCw } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
+import { PrimaryTabs, type PrimaryTabDef } from '@/components/common/PrimaryTabs';
 import { clubQueryKeys } from '@/hooks/queries/useClubsDatabase';
 import { refreshClubAuthorization } from '@/features/clubs/refreshClubAuthorization';
 import { notifications } from '@/lib/notifications';
@@ -14,6 +15,7 @@ import { deleteErrorMessage } from '@/features/delete/deleteErrors';
 import { reconcileLocalDeletion } from '@/features/delete/deleteLocalState';
 import { invalidateAfterDelete } from '@/features/delete/deleteRecords';
 import { deviceHasUnsavedWork, stillSavingError } from '@/features/delete/deleteUnsyncedWork';
+import { AnsweredClubsList } from './AnsweredClubsList';
 import { WaitingClubCard, type WaitingClubChoices } from './WaitingClubCard';
 import { clubReviewErrorMessage } from './clubReviewErrors';
 import { useWaitingClubs } from './useWaitingClubs';
@@ -34,12 +36,18 @@ import type { WaitingClubRow } from './waitingClubRows';
  * refetches on every visit. MYK9-1395: a folded notice links here with `?creator=<auth uid>`
  * and the list narrows to that creator's clubs on the server.
  */
+const VIEWS: PrimaryTabDef[] = [
+  { id: 'waiting', label: 'Waiting' },
+  { id: 'answered', label: 'Answered' },
+];
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function ClubsWaitingSection() {
   const [searchParams] = useSearchParams();
   const requestedCreator = searchParams.get('creator');
   const creator = requestedCreator && UUID.test(requestedCreator) ? requestedCreator : undefined;
+  const [view, setView] = useState('waiting');
   const queryClient = useQueryClient();
   const ensureClubsReady = useClubStore(s => s.ensureClubsReady);
 
@@ -183,7 +191,16 @@ export function ClubsWaitingSection() {
         </Button>
       </div>
 
-      {isError ? (
+      <PrimaryTabs
+        tabs={VIEWS}
+        value={view}
+        onValueChange={setView}
+        ariaLabel="Club requests view"
+      />
+
+      {view === 'answered' ? (
+        <AnsweredClubsList />
+      ) : isError ? (
         <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 p-4">
           <p className="text-base">
             We couldn&apos;t load the clubs waiting for approval, so we can&apos;t tell which ones

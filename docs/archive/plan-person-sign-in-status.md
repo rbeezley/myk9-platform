@@ -1,6 +1,6 @@
 # Person page shows why she can't sign in (MYK9-2559)
 
-> **Status:** Active
+> **Status:** Complete
 
 Linear: MYK9-2559. Owner decision 5, 2026-11-28, "Show why". This plan goes up as a docs PR before any code because the work touches sign-in and permissions (`docs/agents/issue-tracker.md`, the "Design first, or a fix to sign-in, permissions..." row). No code has been written.
 

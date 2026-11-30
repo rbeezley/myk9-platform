@@ -115,6 +115,40 @@ describe('SupportInboxPage', () => {
     expect(screen.getByText('Next checks')).toBeInTheDocument();
   });
 
+  it('links the sender to her person record and names her on the access action', () => {
+    hookState.tickets = [
+      makeTicket({
+        ownerName: 'Jane Exhibitor',
+        ownerPersonId: 'person-9',
+        ownerEmail: 'j@x.test',
+      }),
+    ];
+    render(<SupportInboxPage />, { initialRoute: '/admin/support?status=all&ticketId=ticket-1' });
+
+    expect(screen.getByRole('link', { name: 'Jane Exhibitor' })).toHaveAttribute(
+      'href',
+      '/people/person-9'
+    );
+    expect(
+      screen.getByRole('link', { name: /Open user access for Jane Exhibitor/i })
+    ).toHaveAttribute('href', '/admin/users?userId=person-9');
+  });
+
+  it('underlines the sender link without hovering so it reads as a link', () => {
+    hookState.tickets = [makeTicket({ ownerName: 'Jane Exhibitor', ownerPersonId: 'person-9' })];
+    render(<SupportInboxPage />, { initialRoute: '/admin/support?status=all&ticketId=ticket-1' });
+
+    expect(screen.getByRole('link', { name: 'Jane Exhibitor' })).toHaveClass('underline');
+  });
+
+  it('keeps the sender as plain text when she has no person record', () => {
+    hookState.tickets = [makeTicket({ ownerName: 'Jane Exhibitor' })];
+    render(<SupportInboxPage />, { initialRoute: '/admin/support?status=all&ticketId=ticket-1' });
+
+    expect(screen.getByText(/Owner Jane Exhibitor/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Jane Exhibitor' })).not.toBeInTheDocument();
+  });
+
   it('gives every detail action the 44px floor and triage text the 14px floor (MYK9-1534, MYK9-1535)', () => {
     hookState.tickets = [makeTicket({ isShowDayPriority: true })];
     render(<SupportInboxPage />, { initialRoute: '/admin/support?status=all&ticketId=ticket-1' });

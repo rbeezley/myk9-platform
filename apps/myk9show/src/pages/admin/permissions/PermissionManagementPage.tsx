@@ -6,6 +6,7 @@
 
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { features } from '@/config/features';
 import { useUrlTab } from '@/hooks/useUrlTab';
 import { Button } from '@/components/ui/button';
 import { TabsContent } from '@/components/ui/tabs';
@@ -70,12 +71,14 @@ const PermissionManagementPage: React.FC = () => {
                       Assign roles in User Management
                     </Link>
                   </Button>
-                  <Button asChild className="h-11 w-full sm:w-auto">
-                    <Link to="/admin/permissions/roles/new">
-                      <Plus className="mr-2 h-4 w-4" />
-                      New role
-                    </Link>
-                  </Button>
+                  {features.roleEditing && (
+                    <Button asChild className="h-11 w-full sm:w-auto">
+                      <Link to="/admin/permissions/roles/new">
+                        <Plus className="mr-2 h-4 w-4" />
+                        New role
+                      </Link>
+                    </Button>
+                  )}
                 </div>
               </div>
 

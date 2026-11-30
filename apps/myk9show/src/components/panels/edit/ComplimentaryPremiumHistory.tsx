@@ -26,15 +26,16 @@ const formatDate = (value: string) => new Date(value).toLocaleDateString();
 const formatDateTime = (value: string) => new Date(value).toLocaleString();
 
 /**
- * Actor person ids are shown raw and labelled. There is no cheap admin
- * people-by-id lookup to reuse here (`getUserById` pulls dogs and judge
- * qualifications per call), and per the audit requirement an unresolved actor
- * must still be displayed rather than omitted.
+ * Shows the actor's name when it resolved; otherwise the raw id (never blank),
+ * and "unknown actor" only when the row records no actor at all.
  */
-const formatActor = (personId: string | null) => personId ?? 'unknown actor';
+const formatActor = (personId: string | null, names: Record<string, string>) =>
+  personId ? (names[personId] ?? personId) : 'unknown actor';
 
 interface ComplimentaryPremiumHistoryProps {
   rows: AdminGrantHistoryRow[];
+  /** people.id to display name, for the grant and revoke actors. */
+  actorNames?: Record<string, string>;
   isLoading: boolean;
   onRevoke: (row: AdminGrantHistoryRow) => void;
   revokeDisabled: boolean;
@@ -42,6 +43,7 @@ interface ComplimentaryPremiumHistoryProps {
 
 export const ComplimentaryPremiumHistory: React.FC<ComplimentaryPremiumHistoryProps> = ({
   rows,
+  actorNames = {},
   isLoading,
   onRevoke,
   revokeDisabled,
@@ -83,12 +85,12 @@ export const ComplimentaryPremiumHistory: React.FC<ComplimentaryPremiumHistoryPr
               </p>
               <p className="text-sm">{row.reason}</p>
               <p className="text-xs text-muted-foreground">
-                Granted by {formatActor(row.granted_by_person_id)} on{' '}
+                Granted by {formatActor(row.granted_by_person_id, actorNames)} on{' '}
                 {formatDateTime(row.created_at)}
               </p>
               {row.revoked_at && (
                 <p className="text-xs text-muted-foreground">
-                  Revoked by {formatActor(row.revoked_by_person_id)} on{' '}
+                  Revoked by {formatActor(row.revoked_by_person_id, actorNames)} on{' '}
                   {formatDateTime(row.revoked_at)}
                   {row.revoke_reason ? `: ${row.revoke_reason}` : ''}
                 </p>

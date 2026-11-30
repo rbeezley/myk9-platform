@@ -1,6 +1,8 @@
 import { render, screen } from '@/test/utils/testUtils';
 import { vi } from 'vitest';
 
+vi.mock('@/config/features', () => ({ features: { roleEditing: false } }));
+
 vi.mock('@/components/admin/permissions/RoleAssignmentsPanel', () => ({
   RoleAssignmentsPanel: () => <div data-testid="role-assignments-panel">Assignments</div>,
 }));
@@ -71,10 +73,7 @@ describe('PermissionManagementPage — assignments tab', () => {
       'href',
       '/admin/users'
     );
-    expect(screen.getByRole('link', { name: /new role/i })).toHaveAttribute(
-      'href',
-      '/admin/permissions/roles/new'
-    );
+    expect(screen.queryByRole('link', { name: /new role/i })).not.toBeInTheDocument();
   });
 
   it('uses the visible assignment action label as its accessible name', async () => {

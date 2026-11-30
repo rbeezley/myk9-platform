@@ -27,6 +27,7 @@ import {
   Grid3X3,
   ClipboardList,
 } from 'lucide-react';
+import { features } from '@/config/features';
 import { rbacService } from '@/services/rbac/RBACService';
 import { Role, Permission, RolePermission } from '@/types/rbac-types';
 import { RolePermissionsEditor } from '@/components/admin/permissions/RolePermissionsEditor';
@@ -212,22 +213,28 @@ const RoleEditPage: React.FC = () => {
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          {hasUnsavedChanges && (
-            <Button variant="outline" onClick={() => setShowResetDialog(true)} disabled={isSaving}>
-              <RotateCcw className="h-4 w-4 mr-2" />
-              Reset
-            </Button>
-          )}
-          <Button onClick={handleSaveChanges} disabled={!hasUnsavedChanges || isSaving}>
-            {isSaving ? (
-              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-            ) : (
-              <Save className="h-4 w-4 mr-2" />
+        {features.roleEditing && (
+          <div className="flex items-center gap-2">
+            {hasUnsavedChanges && (
+              <Button
+                variant="outline"
+                onClick={() => setShowResetDialog(true)}
+                disabled={isSaving}
+              >
+                <RotateCcw className="h-4 w-4 mr-2" />
+                Reset
+              </Button>
             )}
-            Save Changes
-          </Button>
-        </div>
+            <Button onClick={handleSaveChanges} disabled={!hasUnsavedChanges || isSaving}>
+              {isSaving ? (
+                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+              ) : (
+                <Save className="h-4 w-4 mr-2" />
+              )}
+              Save Changes
+            </Button>
+          </div>
+        )}
       </div>
 
       {/* Unsaved changes warning */}
@@ -285,11 +292,13 @@ const RoleEditPage: React.FC = () => {
       </Card>
 
       {/* Role Actions */}
-      <RoleActionsCard
-        role={role}
-        roleId={roleId!}
-        onDeleted={() => navigate('/admin/permissions')}
-      />
+      {features.roleEditing && (
+        <RoleActionsCard
+          role={role}
+          roleId={roleId!}
+          onDeleted={() => navigate('/admin/permissions')}
+        />
+      )}
 
       {/* Permission Management Tabs */}
       <PrimaryTabs
@@ -304,6 +313,7 @@ const RoleEditPage: React.FC = () => {
             permissions={permissions}
             grantedPermissionIds={grantedPermissionIds}
             onPermissionChange={handlePermissionChange}
+            readOnly={!features.roleEditing}
           />
         </TabsContent>
 
@@ -313,6 +323,7 @@ const RoleEditPage: React.FC = () => {
             permissions={permissions}
             rolePermissions={rolePermissions}
             onPermissionChange={handlePermissionChange}
+            readOnly={!features.roleEditing}
           />
         </TabsContent>
 

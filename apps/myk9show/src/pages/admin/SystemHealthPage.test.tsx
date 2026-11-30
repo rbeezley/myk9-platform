@@ -105,6 +105,13 @@ describe('SystemHealthPage', () => {
     mockedRunHealthCheck.mockReset();
     mockedOperatorAlertsHook.mockReset();
     mockedResolveOperatorAlertHook.mockReset();
+    // The page, the alert list and the count card all read the refund queue.
+    vi.mocked(useRefundRequests).mockReset();
+    vi.mocked(useRefundRequests).mockReturnValue({
+      data: [],
+      isLoading: false,
+      error: null,
+    } as unknown as ReturnType<typeof useRefundRequests>);
     mockedOperatorAlertsHook.mockReturnValue({
       data: [],
       isLoading: false,
@@ -271,7 +278,7 @@ describe('SystemHealthPage', () => {
   });
 
   it('shows the waiting count as a link to the block once the board loads', () => {
-    vi.mocked(useRefundRequests).mockReturnValueOnce({
+    vi.mocked(useRefundRequests).mockReturnValue({
       data: [{ id: 'rr-1' }],
       error: null,
     } as unknown as ReturnType<typeof useRefundRequests>);
@@ -284,7 +291,7 @@ describe('SystemHealthPage', () => {
   });
 
   it('counts an approval Stripe has not confirmed as open, never as "with Stripe"', () => {
-    vi.mocked(useRefundRequests).mockReturnValueOnce({
+    vi.mocked(useRefundRequests).mockReturnValue({
       data: [
         { id: 'rr-1', status: 'pending' },
         { id: 'rr-2', status: 'awaiting_stripe' },
@@ -301,7 +308,7 @@ describe('SystemHealthPage', () => {
   });
 
   it('never says 0 waiting when the refund read failed', () => {
-    vi.mocked(useRefundRequests).mockReturnValueOnce({
+    vi.mocked(useRefundRequests).mockReturnValue({
       data: undefined,
       error: new Error('denied'),
     } as unknown as ReturnType<typeof useRefundRequests>);
@@ -521,6 +528,52 @@ describe('SystemHealthPage', () => {
       expect(screen.getByText('Nothing is failing, but 2 alerts need review')).toBeInTheDocument();
       expect(screen.queryByText("Everything's running")).not.toBeInTheDocument();
       expect(screen.getByText(/2 operator alerts are unresolved/)).toBeInTheDocument();
+    });
+
+    // MYK9-2538: a waiting refund is one item, not two. Its alert is not listed
+    // and not counted; the "open refund requests" count stands for it.
+    it('does not list or count an alert for a refund that is waiting', () => {
+      const latest = allPassingSnapshot();
+      mockedHook.mockReturnValue(hookState({ data: { latest, history: [latest] } }));
+      vi.mocked(useRefundRequests).mockReturnValue({
+        data: [{ id: 'rr-1' }],
+        error: null,
+      } as unknown as ReturnType<typeof useRefundRequests>);
+      mockedOperatorAlertsHook.mockReturnValue({
+        data: [
+          {
+            id: 'alert-refund',
+            createdAt: new Date(Date.now() - 60_000).toISOString(),
+            source: 'stripe-webhook',
+            severity: 'error',
+            title: 'Refund awaiting approval',
+            detail: { refund_request_id: 'rr-1' },
+            dedupeKey: 'refund-request-rr-1',
+            resolvedAt: null,
+            resolvedBy: null,
+          },
+          {
+            id: 'alert-other',
+            createdAt: new Date(Date.now() - 60_000).toISOString(),
+            source: 'resend-webhook',
+            severity: 'error',
+            title: 'Password reset email bounced',
+            detail: null,
+            dedupeKey: null,
+            resolvedAt: null,
+            resolvedBy: null,
+          },
+        ],
+        isLoading: false,
+        error: null,
+      } as unknown as ReturnType<typeof useOperatorAlerts>);
+
+      render(<SystemHealthPage />);
+
+      expect(screen.queryByText('Refund awaiting approval')).not.toBeInTheDocument();
+      expect(screen.getByText('Password reset email bounced')).toBeInTheDocument();
+      expect(screen.getByText('Nothing is failing, but 1 alert needs review')).toBeInTheDocument();
+      expectWaitingCountLink('1 open refund request');
     });
 
     it('drops the green verdict stripe with the all-clear it would contradict', () => {

@@ -2,6 +2,7 @@ import { render, screen, waitFor } from '@/test/utils/testUtils';
 import { vi } from 'vitest';
 
 const navigateMock = vi.fn();
+const flags = { roleEditing: true };
 
 vi.mock('react-router-dom', async () => {
   const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom');
@@ -34,6 +35,10 @@ const systemRole = {
   is_system: true,
 };
 
+function mockFeatures() {
+  vi.doMock('@/config/features', () => ({ features: flags }));
+}
+
 function mockRbacService(role: typeof customRole) {
   vi.doMock('@/services/rbac/RBACService', () => ({
     rbacService: {
@@ -49,6 +54,8 @@ function mockRbacService(role: typeof customRole) {
 describe('RoleEditPage — role actions', () => {
   beforeEach(() => {
     vi.resetModules();
+    flags.roleEditing = true;
+    mockFeatures();
     navigateMock.mockClear();
     deleteRoleMock.mockClear();
     deleteRoleMock.mockResolvedValue(true);
@@ -106,6 +113,8 @@ describe('RoleEditPage — saving permissions', () => {
 
   beforeEach(() => {
     vi.resetModules();
+    flags.roleEditing = true;
+    mockFeatures();
     updateRoleMock.mockClear();
     const view = permission('p1', 'show:view');
     vi.doMock('@/services/rbac/RBACService', () => ({
@@ -135,5 +144,80 @@ describe('RoleEditPage — saving permissions', () => {
         permissions: ['show:view', 'show:manage'],
       })
     );
+  });
+});
+
+// MYK9-2564: with features.roleEditing off the role page only shows the list.
+describe('RoleEditPage — read-only (roleEditing off)', () => {
+  const permission = (id: string, code: string) => ({
+    id,
+    code,
+    name: code,
+    description: null,
+    category: 'show',
+    created_at: null,
+  });
+
+  beforeEach(() => {
+    vi.resetModules();
+    flags.roleEditing = false;
+    mockFeatures();
+    const view = permission('p1', 'show:view');
+    vi.doMock('@/services/rbac/RBACService', () => ({
+      rbacService: {
+        getRole: vi.fn().mockResolvedValue(customRole),
+        getAllPermissions: vi.fn().mockResolvedValue([view, permission('p2', 'show:manage')]),
+        getRolePermissions: vi.fn().mockResolvedValue([{ permission_id: 'p1', permission: view }]),
+        updateRole: vi.fn(),
+        deleteRole: deleteRoleMock,
+      },
+    }));
+  });
+
+  afterEach(() => {
+    flags.roleEditing = true;
+  });
+
+  it('has no control that edits the role, and no checkbox that can change', async () => {
+    const { default: RoleEditPage } = await import('../RoleEditPage');
+    const { user } = render(<RoleEditPage />);
+
+    // The permission rows have rendered, so the absences below are not a loading state.
+    const boxes = await screen.findAllByRole('checkbox');
+    expect(boxes.length).toBeGreaterThan(0);
+    for (const box of boxes) expect(box).toHaveAttribute('aria-disabled', 'true');
+    // Each disabled checkbox still announces its permission and whether it is granted.
+    for (const box of boxes) expect(box).toHaveAccessibleName(/\S/);
+    expect(boxes.map(box => box.getAttribute('aria-checked')).sort()).toEqual(['false', 'true']);
+
+    for (const name of [
+      /save changes/i,
+      /reset/i,
+      /grant all/i,
+      /revoke all/i,
+      /clone role/i,
+      /delete role/i,
+    ]) {
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+      expect(screen.queryByRole('link', { name })).not.toBeInTheDocument();
+    }
+
+    const before = boxes.map(box => box.getAttribute('aria-checked'));
+    for (const box of boxes) await user.click(box);
+    expect(screen.getAllByRole('checkbox').map(box => box.getAttribute('aria-checked'))).toEqual(
+      before
+    );
+    expect(screen.queryByText(/unsaved changes/i)).not.toBeInTheDocument();
+  });
+
+  it('makes the permission grid read-only too', async () => {
+    const { default: RoleEditPage } = await import('../RoleEditPage');
+    const { user } = render(<RoleEditPage />);
+    await screen.findAllByRole('checkbox');
+    await user.click(screen.getByRole('tab', { name: /permission grid/i }));
+    expect(await screen.findByText(/show permissions/i)).toBeInTheDocument();
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
+    expect(screen.getByText('Ring Steward: Granted')).toBeInTheDocument();
+    expect(screen.getByText('Ring Steward: Not granted')).toBeInTheDocument();
   });
 });

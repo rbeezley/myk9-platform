@@ -80,6 +80,12 @@ export async function handleResendEmailEvent(
     if (isTrackedAuthEvent(event)) {
       throw new Error(`Email log not found for tracked auth message ${event.data.email_id}`);
     }
+    if (isTrackedAdminSendEvent(event)) {
+      // admin-invite-user and admin-generate-reset-link log right after the send returns.
+      throw new Error(
+        `Email log not found for tracked admin sign-in message ${event.data.email_id}`
+      );
+    }
     if (isTrackedReminderEvent(event)) {
       // The sender logs right after the send returns; an event can beat that insert. Retry.
       throw new Error(
@@ -151,6 +157,16 @@ function isDeliveryFailureStatus(value: EmailStatus): value is DeliveryFailureSt
 
 function isTrackedAuthEvent(event: ResendEmailEvent): boolean {
   return isAuthEmailType(event.data.tags?.myk9_email_type ?? '');
+}
+
+const ADMIN_SEND_TYPES: ReadonlySet<string> = new Set([
+  'admin_invitation',
+  'admin_signin_link',
+  'admin_password_reset',
+]);
+
+function isTrackedAdminSendEvent(event: ResendEmailEvent): boolean {
+  return ADMIN_SEND_TYPES.has(event.data.tags?.myk9_email_type ?? '');
 }
 
 function isTrackedReminderEvent(event: ResendEmailEvent): boolean {

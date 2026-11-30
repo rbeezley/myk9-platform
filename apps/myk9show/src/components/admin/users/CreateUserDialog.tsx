@@ -32,7 +32,10 @@ import { ensureCreatedUserRole } from './ensureCreatedUserRole';
 
 import { User } from '@/types/user-types';
 import { getRoleLabel } from './UserTable/types';
-import { inviteNotSentMessage } from '@/components/users/UserDetails/inviteOutcome';
+import {
+  inviteAlreadySentMessage,
+  inviteNotSentMessage,
+} from '@/components/users/UserDetails/inviteOutcome';
 import { useCreateUserMutation } from '@/hooks/queries/useUsersQuery';
 import { useFormValidation } from '@/hooks/useFormValidation';
 import {
@@ -105,6 +108,9 @@ export const CreateUserDialog: React.FC<CreateUserDialogProps> = ({
         zip_code: validatedData.zipCode || null,
         country: validatedData.country || null,
       });
+      // The invitation is recorded against this person, so a created row without an id is a
+      // failed creation: take the same path as any other, and never invite.
+      if (!newUser?.id) throw new Error('Created user has no id');
     } catch (error) {
       logger.error('Failed to create user:', 'admin', {}, error as Error);
       // people.email carries a case-insensitive partial unique index, so a
@@ -160,13 +166,18 @@ export const CreateUserDialog: React.FC<CreateUserDialogProps> = ({
           email: validatedData.email,
           firstName: validatedData.firstName,
           roleLabels: grantedRoles,
+          // The person just created, so the send is logged and checked against them.
+          personId: newUser.id,
         },
       });
       if (error) throw error;
       const notSent = inviteNotSentMessage(data);
       if (notSent) throw new Error(notSent);
+      const alreadySent = inviteAlreadySentMessage(data);
 
-      if (failedRoles.length) {
+      if (alreadySent) {
+        toast.info(alreadySent);
+      } else if (failedRoles.length) {
         reportGrantFailures('Invitation sent with only the assigned roles.');
       } else if (data?.outcome === 'reinvited') {
         toast.success(`${validatedData.email} already had an account — sent them a sign-in link.`);

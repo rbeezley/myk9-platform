@@ -26,10 +26,11 @@ test-clubs:
   - 4b3f145d-b7d0-4983-9367-6dc29d92eb03
   - fbd2d6a4-9279-4238-8bbb-d0b22fec47f3
   - e396937c-25e4-41a4-96a5-5a724e62c837
+  - bb03a8c8-3736-41e2-9e44-50468caef0bc
 ```
 
 - `status:` is `ACTIVE` (pre-approvals apply) or `OFF` (ask for everything, as the shared rules say).
-- `test-clubs:` lists every `public.clubs` id, soft-deleted ones included, that the owner has confirmed is a test club. These were captured on 2026-10-29: Darboshea Tervuren Club, Heartland Scent Work Club, Prairie Trail Dog Sports Club, WALK TEST club, Tulsa Agility Club (the Oct 10 test show), American Bloodhound Club, and five soft-deleted test or disposable clubs. Added 2026-11-01 at the owner's request: MYK9-639 TEST 20261101 and MYK9-1393 TEST 20261101, synthetic fixtures Codex created for the MYK9-639 and MYK9-1393 Stripe Connect test-mode rehearsals. Added 2026-11-16 at the owner's request: myK9 Test Club 2046, created by the MYK9-2046 request-a-club browser walk and marked `is_demo`. Added 2026-11-26 at the owner's request: Throw Away Club, a test club created that afternoon (MYK9-2468).
+- `test-clubs:` lists every `public.clubs` id, soft-deleted ones included, that the owner has confirmed is a test club. These were captured on 2026-10-29: Darboshea Tervuren Club, Heartland Scent Work Club, Prairie Trail Dog Sports Club, WALK TEST club, Tulsa Agility Club (the Oct 10 test show), American Bloodhound Club, and five soft-deleted test or disposable clubs. Added 2026-11-01 at the owner's request: MYK9-639 TEST 20261101 and MYK9-1393 TEST 20261101, synthetic fixtures Codex created for the MYK9-639 and MYK9-1393 Stripe Connect test-mode rehearsals. Added 2026-11-16 at the owner's request: myK9 Test Club 2046, created by the MYK9-2046 request-a-club browser walk and marked `is_demo`. Added 2026-11-26 at the owner's request: Throw Away Club, a test club created that afternoon (MYK9-2468). Added 2026-11-30 at the owner's request: Walkthrough Practice Club, created by the owner for the MYK9-2638 production walk of the mock-show script.
 - A club that is not on the list stops every pre-approved action. If it is another test club, a person adds its id here in a PR. If it is a real club, launch (below).
 - Anyone who creates a club on the live database for a test says so on the issue before submitting, and in the same sitting either opens the PR that lists its id or has the row deleted for good. Soft-deleting it does not clear the stop (MYK9-2626).
 

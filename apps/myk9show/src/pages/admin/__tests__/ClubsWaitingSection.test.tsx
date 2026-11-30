@@ -24,7 +24,12 @@ vi.mock('@/hooks/queries/useClubsDatabase', () => ({
   },
 }));
 vi.mock('@/hooks/queries/useClubRegistryNumbers', () => ({
-  useClubRegistryNumbers: () => ({ data: { AKC: '777' }, isError: false, isPending: false }),
+  // Like TanStack Query v5: with no club id the query is disabled, and a disabled query
+  // with no data reports pending.
+  useClubRegistryNumbers: (clubId?: string) =>
+    clubId
+      ? { data: { AKC: '777' }, isError: false, isPending: false }
+      : { data: undefined, isError: false, isPending: true },
 }));
 vi.mock('@/services/database/club-access-requests', () => ({
   getPendingClubAccessRequests: mocks.requests,
@@ -123,6 +128,8 @@ describe('ClubsWaitingSection', () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Approve / })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Open the club' })).not.toBeInTheDocument();
+    expect(screen.getByText('No club number on file')).toBeInTheDocument();
+    expect(screen.queryByText('Loading club numbers…')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Decline Heartland Dog Club' }));
     expect(await screen.findByText('Decline Heartland Dog Club?')).toBeInTheDocument();
     expect(screen.queryByText('Also delete this club')).not.toBeInTheDocument();
@@ -135,6 +142,17 @@ describe('ClubsWaitingSection', () => {
     render(<ClubsWaitingSection />, { initialRoute: '/admin/onboarding' });
 
     expect(await screen.findByText('Club numbers: AKC #9999')).toBeInTheDocument();
+    expect(screen.queryByText('Club numbers: AKC #4521')).not.toBeInTheDocument();
+  });
+
+  it('says no number on file when the club has none, never loading, though the request had one', async () => {
+    mocks.requests.mockResolvedValue([
+      { ...request, createdClub: { deletedAt: null, numbers: {} } },
+    ]);
+    render(<ClubsWaitingSection />, { initialRoute: '/admin/onboarding' });
+
+    expect(await screen.findByText('No club number on file')).toBeInTheDocument();
+    expect(screen.queryByText('Loading club numbers…')).not.toBeInTheDocument();
     expect(screen.queryByText('Club numbers: AKC #4521')).not.toBeInTheDocument();
   });
 

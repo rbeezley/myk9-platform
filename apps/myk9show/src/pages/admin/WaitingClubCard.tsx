@@ -66,7 +66,7 @@ export function WaitingClubCard({ row, onApprove, onDecline }: WaitingClubCardPr
         <p className="mt-1 text-sm text-muted-foreground">Club numbers: {numbersLabel}</p>
       ) : numbersQuery.isError ? (
         <p className="mt-1 text-sm text-muted-foreground">Club numbers could not be loaded</p>
-      ) : numbersQuery.isPending && row.clubId ? (
+      ) : row.clubNumbers === undefined && row.clubId && numbersQuery.isPending ? (
         <p className="mt-1 text-sm text-muted-foreground">Loading club numbers…</p>
       ) : (
         <p className="mt-1 text-sm text-muted-foreground">No club number on file</p>

@@ -34,6 +34,9 @@ interface DeclineClubDialogProps {
  * shows cannot be deleted (the server refuses with MK011), so the box is off and says why,
  * with a link to the club's shows; the decline itself still goes ahead.
  *
+ * A club that was already deleted (MYK9-2551) arrives with a null club id: there is nothing
+ * left to delete, so the dialog shows no box and the decline never deletes.
+ *
  * The shows count is read from the shows the app already holds, not a new server call.
  */
 export function DeclineClubDialog({ clubId, ...props }: DeclineClubDialogProps) {

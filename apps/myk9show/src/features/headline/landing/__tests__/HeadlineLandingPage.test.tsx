@@ -281,8 +281,23 @@ describe('HeadlineLandingPage', () => {
     render(<HeadlineLandingPage show={null} trial={null} allTrials={[]} />);
 
     expect(screen.getByText('21')).toBeTruthy();
-    expect(screen.getAllByText('Limit not posted yet').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Limit not posted yet')).toBeNull();
+    // The roster and the "Limits at a glance" table make the same statement (MYK9-2612).
+    const roster = document.getElementById('roster') as HTMLElement;
+    expect(within(roster).getAllByText('No entry limit')).toHaveLength(2);
     expect(screen.queryByText('/TBD')).toBeNull();
+    expect(screen.queryByText('0% full')).toBeNull();
+  });
+
+  it('says the same thing as the limit line for a limit of 0', () => {
+    landingDataState.entryCount = 3;
+    landingDataState.entryLimit = 0;
+
+    render(<HeadlineLandingPage show={null} trial={null} allTrials={[]} />);
+
+    expect(screen.queryByText('Limit not posted yet')).toBeNull();
+    const roster = document.getElementById('roster') as HTMLElement;
+    expect(within(roster).getAllByText('0 entries')).toHaveLength(2);
     expect(screen.queryByText('0% full')).toBeNull();
   });
 });

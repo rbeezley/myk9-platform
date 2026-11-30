@@ -30,7 +30,12 @@ import { rbacService } from '@/services/rbac/RBACService';
 import { Role, Permission, RolePermission } from '@/types/rbac-types';
 import { RolePermissionsEditor } from '@/components/admin/permissions/RolePermissionsEditor';
 import { PermissionGrid } from '@/components/admin/permissions/PermissionGrid';
-import { NO_PERMISSIONS_NOTICE } from '@/components/admin/permissions/permissionDisplay';
+import {
+  NO_PERMISSIONS_NOTICE,
+  getPermissionAction,
+  getPermissionDisplayName,
+  getPermissionResource,
+} from '@/components/admin/permissions/permissionDisplay';
 import { RoleSummaryTab } from '@/components/admin/permissions/RoleSummaryTab';
 import { getRoleDisplayName } from '@/components/admin/permissions/rolesOverview';
 import { RoleActionsCard } from '@/components/admin/permissions/RoleActionsCard';
@@ -383,7 +388,9 @@ const RoleEditPage: React.FC = () => {
                               className="flex items-center gap-2 p-2 bg-blue-50 rounded"
                             >
                               <Shield className="h-3 w-3 text-blue-600" />
-                              <span className="text-sm">{permission.display_name}</span>
+                              <span className="text-sm">
+                                {getPermissionDisplayName(permission)}
+                              </span>
                             </div>
                           );
                         })}
@@ -395,7 +402,7 @@ const RoleEditPage: React.FC = () => {
                       <div className="space-y-1 max-h-64 overflow-y-auto">
                         {grantedPermissionIds
                           .map(permId => permissions.find(p => p.id === permId))
-                          .filter(p => p?.action === 'manage')
+                          .filter(p => p && getPermissionAction(p) === 'manage')
                           .map(permission => {
                             if (!permission) return null;
                             const baseActions = ['create', 'read', 'update', 'delete'];
@@ -406,7 +413,7 @@ const RoleEditPage: React.FC = () => {
                               >
                                 <TreePine className="h-3 w-3 text-gray-600" />
                                 <span className="text-sm">
-                                  {permission.resource}:{action}
+                                  {getPermissionResource(permission)}:{action}
                                 </span>
                                 <Badge variant="outline" className="text-xs">
                                   implied

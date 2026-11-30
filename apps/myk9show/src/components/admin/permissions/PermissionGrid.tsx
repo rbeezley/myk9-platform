@@ -71,7 +71,10 @@ export const PermissionGrid: React.FC<PermissionGridProps> = ({
         searchTerm === '' ||
         permission.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
         getDisplayName(permission).toLowerCase().includes(searchTerm.toLowerCase()) ||
-        getResource(permission).toLowerCase().includes(searchTerm.toLowerCase());
+        getResource(permission).toLowerCase().includes(searchTerm.toLowerCase()) ||
+        formatResourceName(getResource(permission))
+          .toLowerCase()
+          .includes(searchTerm.toLowerCase());
 
       const matchesResource =
         resourceFilter === 'all' || getResource(permission) === resourceFilter;
@@ -193,7 +196,7 @@ export const PermissionGrid: React.FC<PermissionGridProps> = ({
                 <SelectItem value="all">All Resources</SelectItem>
                 {resources.map(resource => (
                   <SelectItem key={resource} value={resource}>
-                    {resource.charAt(0).toUpperCase() + resource.slice(1)}
+                    <span className="capitalize">{formatResourceName(resource)}</span>
                   </SelectItem>
                 ))}
               </SelectContent>

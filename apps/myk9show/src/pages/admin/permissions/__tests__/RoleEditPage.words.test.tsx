@@ -186,4 +186,38 @@ describe('RoleEditPage: honest words and right numbers (MYK9-2564 PR 2)', () => 
     expect(await screen.findByText(/show permissions/i)).toBeInTheDocument();
     expect(screen.getAllByRole('checkbox').length).toBeGreaterThan(0);
   });
+
+  it('the Inheritance tab names every direct grant and lists what a manage grant implies', async () => {
+    mockService({
+      role: baseRole,
+      overviewMembers: 1,
+      granted: ['p1', 'p2'],
+      permissions: [
+        permission('p1', 'show:manage', 'show'),
+        permission('p2', 'entry:read', 'entry'),
+      ],
+    });
+    const { user } = await renderPage();
+    await user.click(await screen.findByRole('tab', { name: /inheritance/i }));
+    const direct = (await screen.findByText('Direct Permissions')).parentElement as HTMLElement;
+    expect(within(direct).getByText('show:manage')).toBeInTheDocument();
+    expect(within(direct).getByText('entry:read')).toBeInTheDocument();
+    const implied = screen.getByText('Implied Permissions').parentElement as HTMLElement;
+    for (const action of ['create', 'read', 'update', 'delete']) {
+      expect(within(implied).getByText(`show:${action}`)).toBeInTheDocument();
+    }
+  });
+
+  it('typing "check in" keeps the Check In group in the editor and in the grid', async () => {
+    mockService({ role: baseRole, overviewMembers: 1, granted: ['p1'] });
+    const { user } = await renderPage();
+    await user.type(await screen.findByPlaceholderText(/search permissions/i), 'check in');
+    expect(await screen.findByText(/check in permissions/i)).toBeInTheDocument();
+    expect(screen.queryByText(/^show permissions$/i)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: /permission grid/i }));
+    await user.type(await screen.findByPlaceholderText(/search permissions/i), 'check in');
+    expect(await screen.findByText(/check in permissions/i)).toBeInTheDocument();
+    expect(screen.queryByText(/^show permissions$/i)).not.toBeInTheDocument();
+  });
 });

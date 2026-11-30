@@ -60,7 +60,8 @@ export const RolePermissionsEditor: React.FC<RolePermissionsEditorProps> = ({
         permission.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
         getDisplayName(permission).toLowerCase().includes(searchTerm.toLowerCase()) ||
         permission.description?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        getResource(permission).toLowerCase().includes(searchTerm.toLowerCase())
+        getResource(permission).toLowerCase().includes(searchTerm.toLowerCase()) ||
+        formatResourceName(getResource(permission)).toLowerCase().includes(searchTerm.toLowerCase())
     );
 
     const grouped = filtered.reduce(

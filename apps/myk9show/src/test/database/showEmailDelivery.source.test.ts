@@ -16,8 +16,9 @@ const classifiedProductionResendWriters = {
   // MYK9-2559: the admin reset link is emailed, never returned; both admin sends share one helper.
   'supabase/functions/_shared/adminAuthEmail.ts': 'platform-account',
   'supabase/functions/admin-generate-reset-link/index.ts': 'platform-account',
+  // The handler sends through _shared/adminAuthEmail.ts and no longer names the Resend
+  // sender itself, so it is not a writer here; the "remains platform-scoped" rows still read it.
   'supabase/functions/admin-invite-user/index.ts': 'platform-account',
-  'supabase/functions/admin-invite-user/inviteUserHandler.ts': 'platform-account',
   'supabase/functions/_shared/trialPacket/email.ts': 'show-owned',
   'supabase/functions/push-trigger-support-message/index.ts': 'platform-support',
   'supabase/functions/push-trigger-waitlist/index.ts': 'show-owned',

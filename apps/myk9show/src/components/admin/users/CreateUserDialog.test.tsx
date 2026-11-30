@@ -24,7 +24,7 @@ import { useCreateUserMutation } from '@/hooks/queries/useUsersQuery';
 import { rbacService } from '@/services/rbac/RBACService';
 
 vi.mock('sonner', () => ({
-  toast: { success: vi.fn(), error: vi.fn() },
+  toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
 }));
 
 vi.mock('@/hooks/queries/useUsersQuery', () => ({
@@ -106,6 +106,8 @@ describe('CreateUserDialog — the invitation actually happens', () => {
           email: 'new.secretary@example.test',
           firstName: 'Pat',
           roleLabels: ['exhibitor'],
+          // The created person, so the send is recorded and checked against them (MYK9-2559).
+          personId: 'person-1',
         },
       });
     });
@@ -212,6 +214,37 @@ describe('CreateUserDialog — never reports what did not happen', () => {
     fireEvent.click(inviteToggle());
 
     expect(screen.getByText(/contact record only/i)).toBeInTheDocument();
+  });
+
+  it('does not invite, and shows the creation failure, when the created person has no id', async () => {
+    mutateAsync.mockResolvedValue({ first_name: 'Pat' });
+
+    renderDialog();
+    fillRequired();
+    submit();
+
+    expect(await screen.findByText('Failed to create user. Please try again.')).toBeInTheDocument();
+    expect(mockSupabase.functions.invoke).not.toHaveBeenCalled();
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it('shows an already-sent result as a notice, never as "sent" (MYK9-2559)', async () => {
+    mockSupabase.functions.invoke.mockResolvedValue({
+      data: {
+        ok: true,
+        outcome: 'already_sent',
+        sentAt: new Date(Date.now() - 2 * 60 * 1000).toISOString(),
+      },
+      error: null,
+    });
+
+    renderDialog();
+    fillRequired();
+    submit();
+
+    await waitFor(() => expect(toast.info).toHaveBeenCalledWith('Already sent 2 minutes ago.'));
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
   });
 
   it('never reports "sent" when the function says nothing was sent', async () => {
@@ -338,7 +371,12 @@ describe('CreateUserDialog — role grant failures', () => {
     );
     if (sendInvite) {
       expect(mockSupabase.functions.invoke).toHaveBeenCalledWith('admin-invite-user', {
-        body: { email: 'new.secretary@example.test', firstName: 'Pat', roleLabels: ['exhibitor'] },
+        body: {
+          email: 'new.secretary@example.test',
+          firstName: 'Pat',
+          roleLabels: ['exhibitor'],
+          personId: 'person-1',
+        },
       });
     } else {
       expect(mockSupabase.functions.invoke).not.toHaveBeenCalled();
@@ -363,7 +401,12 @@ describe('CreateUserDialog — role checklist', () => {
     submit();
     await waitFor(() => expect(onUserCreated).toHaveBeenCalled());
     expect(mockSupabase.functions.invoke).toHaveBeenCalledWith('admin-invite-user', {
-      body: { email: 'new.secretary@example.test', firstName: 'Pat', roleLabels: [] },
+      body: {
+        email: 'new.secretary@example.test',
+        firstName: 'Pat',
+        roleLabels: [],
+        personId: 'person-1',
+      },
     });
     expect(toast.success).not.toHaveBeenCalled();
     expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/could not assign.*Exhibitor/i));
@@ -418,7 +461,12 @@ describe('CreateUserDialog — ambiguous role-service result', () => {
     submit();
     await waitFor(() => expect(onUserCreated).toHaveBeenCalled());
     expect(mockSupabase.functions.invoke).toHaveBeenCalledWith('admin-invite-user', {
-      body: { email: 'new.secretary@example.test', firstName: 'Pat', roleLabels: [] },
+      body: {
+        email: 'new.secretary@example.test',
+        firstName: 'Pat',
+        roleLabels: [],
+        personId: 'person-1',
+      },
     });
     expect(toast.success).not.toHaveBeenCalled();
     expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/could not assign.*Exhibitor/i));
@@ -455,7 +503,12 @@ describe('CreateUserDialog — ambiguous role-service result', () => {
     expect(query.is).toHaveBeenCalledWith('club_id', null);
     expect(query.is).toHaveBeenCalledWith('show_id', null);
     expect(mockSupabase.functions.invoke).toHaveBeenCalledWith('admin-invite-user', {
-      body: { email: 'new.secretary@example.test', firstName: 'Pat', roleLabels: ['exhibitor'] },
+      body: {
+        email: 'new.secretary@example.test',
+        firstName: 'Pat',
+        roleLabels: ['exhibitor'],
+        personId: 'person-1',
+      },
     });
     expect(toast.error).not.toHaveBeenCalled();
   });

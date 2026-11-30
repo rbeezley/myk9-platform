@@ -36,12 +36,18 @@
 // same extract-for-testability split).
 
 import type { HandlerCtx } from '../_shared/http/handler.ts';
-import type { ResendEmailRequestInit } from '../_shared/resendEmail.ts';
 import { HttpError } from '../_shared/http/responses.ts';
 import { applyActiveRoleValidity, rolesInclude } from '../_shared/roleValidity.ts';
 import { STEP_UP_REQUIRED_CODE, stepUpRefusal } from '../_shared/stepUpReauth.ts';
+import { sendAdminAuthEmail, type AdminSendDeps } from '../_shared/adminAuthEmail.ts';
+import {
+  findRecentAdminSend,
+  recordAdminSend,
+  type AdminSendType,
+  type AlreadySentResult,
+} from '../_shared/adminSendWindow.ts';
 import { buildAuthActionUrl } from '../send-auth-email/actionUrl.ts';
-import { buildAdminInviteHtml } from './inviteEmail.ts';
+import { buildAdminInviteHtml, buildAdminSignInHtml, SIGNIN_EMAIL_SUBJECT } from './inviteEmail.ts';
 
 export interface InviteUserRequest {
   email?: string;
@@ -64,6 +70,8 @@ export interface InviteUserRequest {
    * fires minutes later, from a toast) can email someone who has since signed in.
    */
   onlyIfNeverSignedIn?: boolean;
+  /** The admin chose to send again: skips the already-sent guard and nothing else. */
+  force?: boolean;
 }
 
 /** What actually happened, so the UI can tell the operator the truth. */
@@ -82,6 +90,18 @@ export interface InviteSkippedResult {
   reason: 'already_signed_in';
 }
 
+/**
+ * Nothing was sent: this person signed up herself and never confirmed her email (or the
+ * record cannot say otherwise). A magic link would sign her in once and wipe the password she
+ * chose (Supabase Auth recoverVerify clears an unconfirmed password), so the admin sends a
+ * password reset instead, which confirms her email and lets her set a new password. A normal
+ * result (HTTP 200), like `not_found`, so every caller can say so plainly.
+ */
+export interface InviteUsePasswordResetResult {
+  ok: false;
+  outcome: 'use_password_reset';
+}
+
 export interface InviteUserResult {
   ok: true;
   outcome: InviteOutcome;
@@ -94,13 +114,7 @@ export interface InviteUserResult {
   deliveredTo: string;
 }
 
-export interface InviteUserDeps {
-  resendApiKey: string | undefined;
-  siteUrl: string;
-  fromEmail: string;
-  /** Injected so tests never touch the network. Satisfied by sendResendEmailWithRetry. */
-  sendEmail: (init: ResendEmailRequestInit) => Promise<Response>;
-}
+export type InviteUserDeps = AdminSendDeps;
 
 /**
  * Only a site admin may mint an identity. Same gate as admin-generate-reset-link
@@ -195,7 +209,14 @@ type IdentityLookup =
   // at dispatch can be stale by the time its call runs.
   | { status: 'none'; email: string | null }
   | { status: 'not_found' }
-  | { status: 'found'; email: string; hasSignedIn: boolean }
+  | {
+      status: 'found';
+      email: string;
+      hasSignedIn: boolean;
+      emailConfirmed: boolean;
+      /** An admin invited this identity (GoTrue sets `invited_at` only on an invitation). */
+      wasInvited: boolean;
+    }
   | { status: 'error' };
 
 async function resolveIdentityEmail(
@@ -229,6 +250,8 @@ async function resolveIdentityEmail(
     status: 'found',
     email: authUser.user.email,
     hasSignedIn: !!authUser.user.last_sign_in_at,
+    emailConfirmed: !!authUser.user.email_confirmed_at,
+    wasInvited: !!authUser.user.invited_at,
   };
 }
 
@@ -243,9 +266,26 @@ function isAlreadyRegistered(error: { message?: string; code?: string } | null):
 export async function inviteUserHandler(
   { req, body, user, supabase }: HandlerCtx<InviteUserRequest>,
   deps: InviteUserDeps
-): Promise<InviteUserResult | InviteSkippedResult | InviteNotFoundResult> {
+): Promise<
+  | InviteUserResult
+  | InviteSkippedResult
+  | InviteNotFoundResult
+  | InviteUsePasswordResetResult
+  | AlreadySentResult
+> {
   if (!user) {
     throw new HttpError(401, 'Authentication failed');
+  }
+
+  // MYK9-2559: every send is recorded against a person and guarded per person, so a request
+  // without one is refused up front, before any lookup, link or email. Every app caller
+  // creates or opens the person first.
+  if (!body.personId) {
+    throw new HttpError(
+      400,
+      'Choose the person to invite. Create or open their record first.',
+      'person_required'
+    );
   }
 
   await assertSiteAdmin(supabase, user.id);
@@ -291,6 +331,15 @@ export async function inviteUserHandler(
     return { ok: true, outcome: 'skipped', reason: 'already_signed_in' };
   }
 
+  // An unconfirmed identity is either an invitation nobody accepted (she has no password of
+  // her own, so inviting again loses nothing) or a self-signup (she chose a password, and a
+  // magic link would clear it). Only `invited_at` tells them apart; when it is absent, or
+  // anything else is unclear, send nothing and point to the password reset.
+  if (lookup.status === 'found' && !lookup.emailConfirmed && !lookup.wasInvited) {
+    return { ok: false, outcome: 'use_password_reset' };
+  }
+  const pendingInvitation = lookup.status === 'found' && !lookup.emailConfirmed;
+
   const identityEmail = lookup.status === 'found' ? lookup.email : null;
   // With a personId the SERVER is authoritative for the address: the identity's
   // email if linked, else the person row's current contact email. The request's
@@ -300,6 +349,32 @@ export async function inviteUserHandler(
     throw new HttpError(400, 'This person has no email address');
   }
   const email = identityEmail ?? rowEmail ?? requestedEmail;
+
+  // MYK9-2559: which email this is, decided from the live identity. An invitation nobody
+  // accepted is sent again as an invitation (same copy, same type), so a rerun inside the
+  // window finds the first send. A confirmed identity gets a sign-in link.
+  const plannedType: AdminSendType =
+    !identityEmail || pendingInvitation ? 'admin_invitation' : 'admin_signin_link';
+
+  // Double-click guard: the same person, type and recipient within the window. Read BEFORE
+  // generateLink, since minting a link replaces the one already sent. `force` (the admin chose
+  // to send again) skips it. Needs a person to key on; a brand-new invite has none yet.
+  if (body.personId && !body.force) {
+    const sentAt = await findRecentAdminSend(supabase, body.personId, plannedType, email);
+    if (sentAt) return { ok: true, outcome: 'already_sent', sentAt };
+
+    // A person with no linked identity whose address is ALREADY in Auth is sent a sign-in link
+    // below (the "already registered" fallback), not an invitation. Guard that type too.
+    if (plannedType === 'admin_invitation') {
+      const signInSentAt = await findRecentAdminSend(
+        supabase,
+        body.personId,
+        'admin_signin_link',
+        email
+      );
+      if (signInSentAt) return { ok: true, outcome: 'already_sent', sentAt: signInSentAt };
+    }
+  }
 
   // Only allow same-origin destinations; a caller-supplied absolute URL would
   // make this an open redirect that leaks a single-use credential. `//host` is
@@ -319,12 +394,11 @@ export async function inviteUserHandler(
   // would throw away.
   const redirectTo = resolveInviteRedirect(deps.siteUrl, isSameOriginPath ? requestedPath : '');
 
-  // A resolved identity email is proof the person already has an account, so go
-  // straight to a sign-in link rather than attempting an invite that is
-  // guaranteed to come back "already registered".
-  let outcome: InviteOutcome = identityEmail ? 'reinvited' : 'invited';
+  // A confirmed identity gets a sign-in link straight away rather than an invite that is
+  // guaranteed to come back "already registered". A pending invitation is invited again.
+  let outcome: InviteOutcome = identityEmail && !pendingInvitation ? 'reinvited' : 'invited';
   let { data: linkData, error: linkError } = await supabase.auth.admin.generateLink({
-    type: identityEmail ? 'magiclink' : 'invite',
+    type: identityEmail && !pendingInvitation ? 'magiclink' : 'invite',
     email,
     options: { redirectTo },
   });
@@ -368,40 +442,49 @@ export async function inviteUserHandler(
     redirectTo,
   });
 
-  const html = buildAdminInviteHtml({
-    firstName: body.firstName ?? '',
-    actionUrl: actionLink,
-    inviterName: '',
-    roleLabels: body.roleLabels ?? [],
-  });
+  // An invite that turned out to be "already registered" was sent as a sign-in link.
+  const sentType: AdminSendType =
+    plannedType === 'admin_invitation' && outcome === 'reinvited'
+      ? 'admin_signin_link'
+      : plannedType;
 
-  const response = await deps.sendEmail({
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${deps.resendApiKey}`,
-      // Deterministic per (address, outcome) so a double-submitted create sends
-      // once, while a later deliberate re-invite still gets through on its own
-      // key. Without this, sendResendEmailWithRetry generates a random key and
-      // every replay is a fresh send.
-      'Idempotency-Key': `admin-invite-${outcome}-${email}`,
-    },
-    body: JSON.stringify({
-      from: deps.fromEmail,
-      to: email,
-      subject: "You've been invited to myK9Show",
-      html,
-    }),
-  });
+  // Subject, body and button follow the type actually sent, fallback included.
+  const copyFirstName = body.firstName ?? '';
+  let subject = "You've been invited to myK9Show";
+  let html: string;
+  if (sentType === 'admin_signin_link') {
+    subject = SIGNIN_EMAIL_SUBJECT;
+    html = buildAdminSignInHtml({ firstName: copyFirstName, actionUrl: actionLink });
+  } else {
+    html = buildAdminInviteHtml({
+      firstName: copyFirstName,
+      actionUrl: actionLink,
+      inviterName: '',
+      roleLabels: body.roleLabels ?? [],
+    });
+  }
 
-  if (!response.ok) {
-    const detail = await response.text();
-    console.error('resend send failed', response.status, detail);
+  const messageId = await sendAdminAuthEmail(deps, {
+    to: email,
+    subject,
+    html,
+    // One key per minted link, reused only by this email's own delivery retries. A key shared
+    // between sends would make Resend replay the first response for a replacement link and
+    // send nothing, while the log recorded a send. Double-clicks are the guard's job above.
+    idempotencyKey: `admin-invite-${crypto.randomUUID()}`,
+    emailType: sentType,
     // The auth identity now exists but no email went out. 502 so the UI can
     // tell the operator the account was created and the invite was NOT sent,
     // rather than silently implying delivery.
-    throw new HttpError(502, 'Invitation email failed to send');
-  }
+    failureMessage: 'Invitation email failed to send',
+  });
+
+  await recordAdminSend(supabase, {
+    personId: body.personId ?? null,
+    emailType: sentType,
+    recipientEmail: email,
+    resendMessageId: messageId,
+  });
 
   // Deliberately does NOT return the action link (unlike admin-generate-reset-link):
   // an invitation link is a single-use credential for an identity nobody has

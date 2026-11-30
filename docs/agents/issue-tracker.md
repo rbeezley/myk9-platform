@@ -228,6 +228,26 @@ triage and again in the close-out comment, one line:
   triage, before the fix exists, the third field reads `planned: <change>`.
 - A new `LESSONS` line is not the verifier change.
 
+## Routing a finding
+
+This is the one place that says where a finding goes. A finding is routed, never dropped. Take
+the first row that fits, whether the finding came from a review, a walk, an audit or the work
+itself.
+
+| #   | The finding is…                                                                                                                                                            | Route                                                                                                                                                                                                                                                                                                       |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | One the review gate requires fixed: a P1/P2 on the branch's own change ([`ship-pr`](../../.claude/skills/ship-pr/SKILL.md) Findings)                                       | Fixed before merge. No row below defers it. The docs-only two-round budget in `ship-pr` is the only exception                                                                                                                                                                                               |
+| 2   | A pre-existing defect: in code the branch did not touch (`[pre-existing P<n>]`)                                                                                            | Not fixed in this PR. Recorded before merge, by rows 4 to 6                                                                                                                                                                                                                                                 |
+| 3   | Small, and in code the PR already touches                                                                                                                                  | Fixed in this PR, and not also filed                                                                                                                                                                                                                                                                        |
+| 4   | Matched by an **open** issue (search with `includeArchived: true` first), including a root-cause issue such as MYK9-2628                                                   | A comment on that issue naming where it was seen. Not a new issue, so one defect is counted once                                                                                                                                                                                                            |
+| 5   | Matched by a **closed** issue                                                                                                                                              | Reproduce it on current `main`. Not reproduced: already resolved, one line on the PR. Reproduced: a recurrence. Reopen the issue when its own fix regressed; otherwise file a new issue with a `related` link to the old one, and treat it as escaped ([Escaped bugs](#escaped-bugs--fix-the-verifier-too)) |
+| 6   | Unmatched, and a real user could plausibly hit it before launch and it causes real harm (wrong or lost data, money, blocked show-day work, a privacy or security exposure) | A new issue, with a priority                                                                                                                                                                                                                                                                                |
+| 7   | Anything else                                                                                                                                                              | One line on the PR                                                                                                                                                                                                                                                                                          |
+
+Findings left over at a round cap or convergence override go to the next section. Audit skills
+keep their own approval steps before writing to Linear (`quality-finding-lifecycle`); this table
+decides the route, not who approves it.
+
 ## Deferred review findings — triage at filing
 
 A convergence override, round cap or docs-only budget files the leftover review findings as a

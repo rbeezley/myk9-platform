@@ -45,6 +45,8 @@ import {
 import { useOperatorAlerts } from '@/features/admin-system-health/useOperatorAlerts';
 import { useConfirmTestFromLink } from '@/features/admin-system-health/useOperatorPageTest';
 import { summarizeAlerts } from '@/features/admin-system-health/operatorAlertsSelectors';
+import { withoutCountedRefundAlerts } from '@/features/admin-system-health/alertDestination';
+import { useOpenRefundIds } from '@/features/admin-system-health/useOpenRefundIds';
 import { cn } from '@/lib/utils';
 import { useListUrlParams } from '@/hooks/useListUrlParams';
 import { ListResultLine, ListViewTabs, type ListView } from '@/components/list-toolkit';
@@ -277,6 +279,7 @@ export default function SystemHealthPage() {
   // issuing a second fetch. `null` while the query has not answered: the
   // verdict must not claim an alert count it does not have.
   const { data: alertData, error: alertError } = useOperatorAlerts();
+  const openRefundIds = useOpenRefundIds();
   const runHealthCheck = useRunSystemHealthCheck();
   // Above the layout branches: a cold open from a test alert's link keeps its result.
   const testConfirmation = useConfirmTestFromLink();
@@ -346,7 +349,11 @@ export default function SystemHealthPage() {
   // successful data through a FAILED background refetch, so reading data alone
   // would let a cached empty list keep asserting an all-clear while the alerts
   // card two columns away says it couldn't load. Unknown must read as unknown.
-  const alertSummary = alertData && !alertError ? summarizeAlerts(alertData) : null;
+  // Counts what the list shows: a waiting refund's alert is not listed (the refund count is).
+  const alertSummary =
+    alertData && !alertError
+      ? summarizeAlerts(withoutCountedRefundAlerts(alertData, openRefundIds))
+      : null;
   const headline = verdictHeadline(summary, effective.isStale, effective.isEmpty, alertSummary);
   const explanation = verdictExplanation(
     summary,

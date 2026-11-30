@@ -26,6 +26,9 @@ vi.mock('@/features/admin-system-health/useSystemHealthSnapshots', () => ({
     },
   }),
 }));
+vi.mock('@/features/admin-system-health/useOpenRefundIds', () => ({
+  useOpenRefundIds: () => null,
+}));
 vi.mock('@/features/admin-system-health/useOperatorAlerts', () => ({
   useOperatorAlerts: () => ({ isLoading: false, error: null, data: [] }),
 }));

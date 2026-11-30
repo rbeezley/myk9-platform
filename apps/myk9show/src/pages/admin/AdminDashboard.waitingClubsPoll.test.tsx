@@ -10,6 +10,9 @@ vi.mock('@/hooks/useAuthContext', () => ({
 vi.mock('@/features/admin-system-health/useSystemHealthSnapshots', () => ({
   useSystemHealthSnapshots: () => ({ isLoading: false, error: null, data: undefined }),
 }));
+vi.mock('@/features/admin-system-health/useOpenRefundIds', () => ({
+  useOpenRefundIds: () => null,
+}));
 vi.mock('@/features/admin-system-health/useOperatorAlerts', () => ({
   useOperatorAlerts: () => ({ isLoading: false, error: null, data: [] }),
 }));

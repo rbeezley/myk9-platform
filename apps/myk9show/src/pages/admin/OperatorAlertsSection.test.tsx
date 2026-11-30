@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 import { render, screen, waitFor } from '@/test/utils/testUtils';
 import { OperatorAlertsSection } from './OperatorAlertsSection';
 import type { OperatorAlert } from '@/features/admin-system-health/operatorAlertsTypes';
+import { useRefundRequests } from '@/features/admin-system-health/useRefundRequests';
 import {
   useOperatorAlerts,
   useResolveOperatorAlert,
@@ -14,10 +15,15 @@ vi.mock('@/features/admin-system-health/useOperatorAlerts', () => ({
   OPERATOR_ALERTS_QUERY_KEY: ['admin', 'system-health', 'operator-alerts'],
 }));
 
+vi.mock('@/features/admin-system-health/useRefundRequests', () => ({
+  useRefundRequests: vi.fn(),
+}));
+
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const mockedUseOperatorAlerts = vi.mocked(useOperatorAlerts);
 const mockedUseResolveOperatorAlert = vi.mocked(useResolveOperatorAlert);
+const mockedUseRefundRequests = vi.mocked(useRefundRequests);
 const mockedToastError = vi.mocked(toast.error);
 
 type QueryResult = ReturnType<typeof useOperatorAlerts>;
@@ -50,6 +56,22 @@ function alert(overrides: Partial<OperatorAlert> = {}): OperatorAlert {
   };
 }
 
+function mockRefundQueue(ids: string[] | 'unread' | 'error') {
+  mockedUseRefundRequests.mockReturnValue({
+    data: ids === 'unread' || ids === 'error' ? undefined : ids.map(id => ({ id })),
+    error: ids === 'error' ? new Error('denied') : null,
+  } as unknown as ReturnType<typeof useRefundRequests>);
+}
+
+const refundAlert = (over: Partial<OperatorAlert> = {}) =>
+  alert({
+    id: 'alert-refund',
+    title: 'Refund awaiting approval',
+    detail: { refund_request_id: 'rr-1' },
+    dedupeKey: 'refund-request-rr-1',
+    ...over,
+  });
+
 describe('OperatorAlertsSection', () => {
   const mutateAsync = vi.fn().mockResolvedValue(undefined);
 
@@ -57,6 +79,7 @@ describe('OperatorAlertsSection', () => {
     mockedUseOperatorAlerts.mockReset();
     mockedUseResolveOperatorAlert.mockReset();
     mutateAsync.mockClear();
+    mockRefundQueue([]);
     mockedToastError.mockClear();
     mockedUseResolveOperatorAlert.mockReturnValue({
       mutateAsync,
@@ -304,6 +327,108 @@ describe('OperatorAlertsSection', () => {
       expect(screen.getByText('Cart overflow charge auto-refunded')).toBeInTheDocument();
       expect(screen.getByText('Paid cart had overflow lines')).toBeInTheDocument();
       expect(screen.getAllByRole('button', { name: /show 2 occurrences/i })).toHaveLength(2);
+    });
+  });
+  // MYK9-2538: an alert about something still live opens it instead of Resolve.
+  describe('live alerts', () => {
+    it('shows an open button and no Resolve for a payout waiting for approval', () => {
+      mockedUseOperatorAlerts.mockReturnValue(
+        queryState({
+          data: [
+            alert({
+              source: 'cron-process-payouts',
+              title: 'Payout waiting for your approval: Spring Show',
+              dedupeKey: 'payout-awaiting-approval-p1',
+            }),
+          ],
+        })
+      );
+
+      render(<OperatorAlertsSection />);
+
+      expect(screen.queryByRole('button', { name: /^resolve$/i })).not.toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Open Waiting for you' })).toHaveAttribute(
+        'href',
+        '/admin/payouts#waiting-for-you'
+      );
+    });
+
+    it('opens the club Payments tab for a live payouts-off alert', () => {
+      mockedUseOperatorAlerts.mockReturnValue(
+        queryState({
+          data: [
+            alert({
+              title: 'Stripe turned off payouts for Club A',
+              dedupeKey: 'payouts-turned-off-club-1-evt_1',
+              detail: {
+                lifecycle: 'live',
+                live_subject: { kind: 'club_payments', club_id: 'club-1' },
+              },
+            }),
+          ],
+        })
+      );
+
+      render(<OperatorAlertsSection />);
+
+      expect(screen.queryByRole('button', { name: /^resolve$/i })).not.toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Open club payments' })).toHaveAttribute(
+        'href',
+        '/clubs/club-1?tab=payments'
+      );
+    });
+
+    it('keeps Resolve on a one-off alert', () => {
+      mockedUseOperatorAlerts.mockReturnValue(queryState({ data: [alert()] }));
+
+      render(<OperatorAlertsSection />);
+
+      expect(screen.getByRole('button', { name: /^resolve$/i })).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: /^open/i })).not.toBeInTheDocument();
+    });
+
+    it('keeps Resolve on a live alert that has nothing to open', () => {
+      mockedUseOperatorAlerts.mockReturnValue(
+        queryState({ data: [alert({ detail: { lifecycle: 'live' } })] })
+      );
+
+      render(<OperatorAlertsSection />);
+
+      expect(screen.getByRole('button', { name: /^resolve$/i })).toBeInTheDocument();
+    });
+
+    it('keeps Resolve on a refund alert whose request is gone from the queue', () => {
+      mockRefundQueue(['rr-other']);
+      mockedUseOperatorAlerts.mockReturnValue(queryState({ data: [refundAlert()] }));
+
+      render(<OperatorAlertsSection />);
+
+      expect(screen.getByText('Refund awaiting approval')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^resolve$/i })).toBeInTheDocument();
+    });
+
+    it.each(['unread', 'error'] as const)(
+      'offers no Resolve on a refund alert while the queue is %s',
+      state => {
+        mockRefundQueue(state);
+        mockedUseOperatorAlerts.mockReturnValue(queryState({ data: [refundAlert()] }));
+
+        render(<OperatorAlertsSection />);
+
+        expect(screen.getByText('Refund awaiting approval')).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /^resolve$/i })).not.toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'Open Waiting for you' })).toBeInTheDocument();
+      }
+    );
+
+    it('does not list a refund alert whose request is waiting in the queue', () => {
+      mockRefundQueue(['rr-1']);
+      mockedUseOperatorAlerts.mockReturnValue(queryState({ data: [refundAlert(), alert()] }));
+
+      render(<OperatorAlertsSection />);
+
+      expect(screen.queryByText('Refund awaiting approval')).not.toBeInTheDocument();
+      expect(screen.getAllByRole('button', { name: /^resolve$/i })).toHaveLength(1);
     });
   });
 });

@@ -44,6 +44,7 @@ import { useAdminRoleRequests } from '@/features/admin-overview/useAdminRoleRequ
 import { useAdminOverview } from '@/features/admin-overview/useAdminOverview';
 import { useSentryDashboardMetrics } from '@/features/admin-overview/useSentryDashboardMetrics';
 import { getSentryMetricTileState } from '@/features/admin-overview/sentryDashboardMetrics';
+import { useOpenRefundIds } from '@/features/admin-system-health/useOpenRefundIds';
 import { deriveTriage, type TriageCategory } from '@/features/admin-overview/triageSelectors';
 import { BoardCard, BoardSkeleton, Eyebrow, StatusDot } from './SystemHealth/HealthBoardPrimitives';
 import { NeedsALookSection } from './AdminDashboard/NeedsALookSection';
@@ -125,6 +126,8 @@ export default function AdminDashboard() {
 
   const health = useSystemHealthSnapshots();
   const alerts = useOperatorAlerts();
+  // Same query as the Waiting for you block: no second read.
+  const openRefundIds = useOpenRefundIds();
   const overview = useAdminOverview(now);
   // Same query key as the Support inbox, so opening a ticket from here reuses this read.
   const ticketsQuery = useSupportTickets(undefined, {
@@ -160,6 +163,7 @@ export default function AdminDashboard() {
         alertsUnavailable,
         ticketsUnavailable,
         roleRequestsUnavailable,
+        openRefundIds,
         ...(tickets ? { tickets } : {}),
         ...(roleRequests ? { roleRequests } : {}),
         healthMissing: !healthUnavailable && effective.isEmpty,
@@ -174,6 +178,7 @@ export default function AdminDashboard() {
       alertsUnavailable,
       ticketsUnavailable,
       roleRequestsUnavailable,
+      openRefundIds,
       tickets,
       roleRequests,
       effective.isEmpty,

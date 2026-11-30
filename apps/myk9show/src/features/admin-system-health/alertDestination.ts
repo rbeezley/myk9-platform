@@ -11,7 +11,7 @@
  * person reads it and presses Resolve.
  */
 import { routeTarget, type RemediationTarget } from './remediationTarget';
-import { WAITING_FOR_YOU_HREF } from '@/pages/admin/WaitingForYouBlock';
+import { WAITING_FOR_YOU_HREF } from './waitingForYouLink';
 import type { OperatorAlert } from './operatorAlertsTypes';
 
 const REFUND_KEY_PREFIX = 'refund-request-';

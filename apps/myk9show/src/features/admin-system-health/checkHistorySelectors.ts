@@ -186,7 +186,7 @@ export function verdictHeadline(
   // A waiting refund's alert is left out of the alert list (the refund count
   // stands for it), so the count must hold the all-clear back here instead.
   if (openRefunds && openRefunds > 0) {
-    return `Nothing is failing, but ${refundsWaiting(openRefunds)} waiting for your approval`;
+    return `Nothing is failing, but ${openRefundRequests(openRefunds)}`;
   }
   if (summary.unverified > 0) return 'Nothing is failing, but not everything is proven';
   // `null` means the alerts query has not answered — deliberately distinct from
@@ -211,8 +211,12 @@ function alertClause(alerts?: AlertSummary | null): string {
   return ` ${n} operator alert${n === 1 ? ' is' : 's are'} unresolved — see Unresolved alerts.`;
 }
 
-function refundsWaiting(n: number): string {
-  return `${n} refund${n === 1 ? ' is' : 's are'}`;
+/**
+ * "Open", like the count card beside it, not "waiting for your approval": the
+ * queue also holds requests already approved that Stripe has not confirmed.
+ */
+function openRefundRequests(n: number): string {
+  return `${n} refund request${n === 1 ? ' is' : 's are'} open`;
 }
 
 export function verdictExplanation(
@@ -222,10 +226,7 @@ export function verdictExplanation(
   alerts?: AlertSummary | null,
   openRefunds?: number | null
 ) {
-  const refunds =
-    openRefunds && openRefunds > 0
-      ? ` ${refundsWaiting(openRefunds)} waiting for your approval.`
-      : '';
+  const refunds = openRefunds && openRefunds > 0 ? ` ${openRefundRequests(openRefunds)}.` : '';
   return `${checksExplanation(summary, isStale, isEmpty)}${alertClause(alerts)}${refunds}`;
 }
 

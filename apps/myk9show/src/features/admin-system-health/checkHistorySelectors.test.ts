@@ -285,14 +285,14 @@ describe('verdict', () => {
   describe('open refund requests', () => {
     it('withholds the all-clear while a refund waits for approval', () => {
       expect(verdictHeadline(s(), false, false, { unresolved: 0, needingReview: 0 }, 1)).toBe(
-        'Nothing is failing, but 1 refund is waiting for your approval'
+        'Nothing is failing, but 1 refund request is open'
       );
       expect(verdictHeadline(s(), false, false, { unresolved: 0, needingReview: 0 }, 3)).toBe(
-        'Nothing is failing, but 3 refunds are waiting for your approval'
+        'Nothing is failing, but 3 refund requests are open'
       );
       expect(
         verdictExplanation(s(), false, false, { unresolved: 0, needingReview: 0 }, 1)
-      ).toContain('1 refund is waiting for your approval.');
+      ).toContain('1 refund request is open.');
     });
 
     it('is still the all-clear with no refunds and no alerts', () => {

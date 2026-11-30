@@ -84,7 +84,7 @@ describe('the verdict with a waiting refund', () => {
 
   it('a known open refund withholds the all-clear though its alert is not listed', () => {
     expect(headlineFor(queue(['rr-1'], AFTER))).toBe(
-      'Nothing is failing, but 1 refund is waiting for your approval'
+      'Nothing is failing, but 1 refund request is open'
     );
   });
 

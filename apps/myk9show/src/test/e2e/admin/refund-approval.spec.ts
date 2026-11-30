@@ -11,7 +11,12 @@ import { signInAsAdmin, TEST_USERS } from '../helpers/testUsers';
  * intercepted so no Stripe call can happen. Nothing is written to any database.
  *
  * Refunds are never automatic: every test here proves no approval request
- * leaves the browser until a person confirms it.
+ * leaves the browser until a person confirms it, and that no database write and no
+ * other edge function call happens on the way.
+ *
+ * The fixture refund is a cart_overflow request owed in full (full_make_whole), a
+ * pairing the server writes. The payment-link kind (entry_payment_link, whose
+ * exhibitor names come from the link's entries) is not exercised here.
  */
 
 const REFUND_ID = '0e2e0000-0000-4000-8000-000000000001';
@@ -23,6 +28,30 @@ const CLUB_NAME = 'Refund Fixture Kennel Club';
 const EXHIBITOR_NAME = 'Pat Fixture';
 const ALERT_TITLE = 'Refund waiting for approval (fixture)';
 const REFUND_AMOUNT = '$50.00';
+// refundReasonText('full_make_whole') in refundRequestNames.ts. The row shows no kind label
+// beyond the plain "Refund" badge.
+const REASON_TEXT =
+  'None of the entries paid for could be accepted, so what they cost is owed back.';
+// An RPC is a POST, so each read-only RPC the app calls on these two screens is named here
+// (the app's sign-in and permission loads, and the two financial reads). Any other RPC counts
+// as a write.
+const READ_RPCS = [
+  'financial_reconciliation_summary',
+  'financial_reconciliation_payouts',
+  'get_account_today_entries',
+  'get_effective_permissions',
+  'get_own_entitlement_context',
+  'get_shows_class_hide_counts',
+  'get_shows_judges',
+  'get_user_permissions',
+  'get_user_roles',
+].map(name => `/rest/v1/rpc/${name}`);
+// The only insert the pages make on their own: the app's page-view analytics, which touches
+// no money or queue table.
+const EXPECTED_INSERTS = ['POST /rest/v1/analytics_events'];
+// Edge functions the pages call by themselves, by exact name; everything else is recorded.
+const PASS_THROUGH_FUNCTIONS = ['sentry-dashboard-metrics'];
+const FIXTURE_TABLES = ['/refund_requests', '/operator_alerts', '/entries', '/show_payouts'];
 
 function jsonResponse(body: unknown) {
   return {
@@ -44,6 +73,10 @@ interface Fixture {
   calls: ApprovalCall[];
   /** The POSTs the fixture function answered with a success. */
   approved: ApprovalCall[];
+  /** `METHOD pathname` of every REST request that is not a read. Always empty here. */
+  writes: string[];
+  /** `METHOD function-name` of every edge-function call (preflights excluded). */
+  functionCalls: string[];
 }
 
 const CORS = {
@@ -60,12 +93,23 @@ const CORS = {
  * different (fresh) token. Its success body is the real shape (refundApproval.ts).
  */
 async function installFixture(page: Page): Promise<Fixture> {
-  const fixture: Fixture = { calls: [], approved: [] };
+  const fixture: Fixture = { calls: [], approved: [], writes: [], functionCalls: [] };
   let queueOpen = true;
   let refusedToken: string | null = null;
 
   await page.route('**/rest/v1/**', async route => {
+    const method = route.request().method();
     const pathname = new URL(route.request().url()).pathname;
+    const isRead = method === 'GET' || method === 'HEAD';
+    const isReadRpc = READ_RPCS.includes(pathname);
+    if (!isRead && !isReadRpc && !EXPECTED_INSERTS.includes(`${method} ${pathname}`)) {
+      fixture.writes.push(`${method} ${pathname}`);
+      // A write to a fixture table must never look like it worked.
+      if (FIXTURE_TABLES.some(table => pathname.endsWith(table))) {
+        await route.fulfill({ status: 500, contentType: 'application/json', body: '{}' });
+        return;
+      }
+    }
     if (pathname.endsWith('/refund_requests')) {
       await route.fulfill(
         jsonResponse(
@@ -73,7 +117,7 @@ async function installFixture(page: Page): Promise<Fixture> {
             ? [
                 {
                   id: REFUND_ID,
-                  kind: 'unfulfilled_charge',
+                  kind: 'cart_overflow',
                   status: 'pending',
                   amount_cents: 5000,
                   reason: 'full_make_whole',
@@ -142,10 +186,28 @@ async function installFixture(page: Page): Promise<Fixture> {
     await route.continue();
   });
 
-  await page.route('**/functions/v1/stripe-approve-refund', async route => {
+  // Every edge function the pages call is recorded; only the approve function is answered,
+  // and an unknown one fails loudly.
+  await page.route('**/functions/v1/**', async route => {
     const request = route.request();
+    const name = new URL(request.url()).pathname.split('/').pop();
+    // The dashboard loads its service metrics on its own; it is read-only and moves no money.
+    if (name && PASS_THROUGH_FUNCTIONS.includes(name)) {
+      await route.continue();
+      return;
+    }
     if (request.method() === 'OPTIONS') {
       await route.fulfill({ status: 204, headers: CORS });
+      return;
+    }
+    fixture.functionCalls.push(`${request.method()} ${name}`);
+    if (name !== 'stripe-approve-refund') {
+      await route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        headers: CORS,
+        body: JSON.stringify({ error: 'not part of this fixture' }),
+      });
       return;
     }
     const bearer = request.headers()['authorization']?.replace(/^Bearer\s+/i, '') ?? null;
@@ -156,6 +218,10 @@ async function installFixture(page: Page): Promise<Fixture> {
       bearer,
     };
     fixture.calls.push(call);
+    // The real function checks the token's `amr` timestamp (a password sign-in within 300
+    // seconds, _shared/stepUpReauth.ts). This stands in for that with "a different bearer
+    // than the refused one". The path where a just-signed-in admin is not asked for the
+    // password is not covered here.
     refusedToken ??= bearer;
     if (bearer === refusedToken) {
       await route.fulfill({
@@ -188,6 +254,22 @@ function recordScreens(page: Page): Set<string> {
   return screens;
 }
 
+/** Fails unless the whole of `target` is inside the viewport, with no scrolling. */
+async function expectInViewport(page: Page, target: Locator, label: string) {
+  const viewport = page.viewportSize();
+  if (!viewport) throw new Error('The page has no viewport size');
+  const box = await target.boundingBox();
+  if (!box) throw new Error(`${label}: no bounding box`);
+  expect(box.y, `${label} starts inside the viewport`).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height, `${label} ends inside the viewport`).toBeLessThanOrEqual(
+    viewport.height
+  );
+  expect(box.x, `${label} starts inside the viewport width`).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width, `${label} ends inside the viewport width`).toBeLessThanOrEqual(
+    viewport.width
+  );
+}
+
 async function openDashboardWithFixture(page: Page) {
   await page.setViewportSize({ width: 1440, height: 900 });
   const fixture = await installFixture(page);
@@ -209,11 +291,13 @@ test.describe('Refund approval (MYK9-2538)', () => {
     };
 
     // Screen 1, click 1: the dashboard's money item opens the block directly.
-    const item = page.getByText(ALERT_TITLE).first();
-    await expect(item).toBeVisible();
-    const itemRow = item.locator('xpath=ancestor::div[.//a or .//button][1]');
-    const opener = itemRow.getByRole('link', { name: 'Open Waiting for you' });
+    const needsALook = page
+      .locator('section')
+      .filter({ has: page.getByRole('heading', { name: 'Needs a look' }) });
+    await expect(needsALook.getByText(ALERT_TITLE)).toBeVisible();
+    const opener = needsALook.getByRole('link', { name: 'Open Waiting for you' });
     await expect(opener).toHaveAttribute('href', '/admin/payouts#waiting-for-you');
+    await expectInViewport(page, opener, 'The dashboard opener');
     await click(opener);
 
     // Screen 2: the block is in view with no scroll, and the row says who, what and why.
@@ -226,7 +310,7 @@ test.describe('Refund approval (MYK9-2538)', () => {
     await expect(row).toContainText(CLUB_NAME);
     await expect(row).toContainText(REFUND_AMOUNT);
     await expect(row).toContainText(EXHIBITOR_NAME);
-    await expect(row).toContainText('None of the entries paid for could be accepted');
+    await expect(row).toContainText(REASON_TEXT);
     await expect(row).not.toContainText('full_make_whole');
     await expect(row).not.toContainText('kind:');
 
@@ -235,25 +319,17 @@ test.describe('Refund approval (MYK9-2538)', () => {
     // The person never scrolls. The page's own hash landing places the block under the header
     // (a few dozen pixels), and Approve is whole inside the viewport at landing and again
     // right before it is clicked, after the page has settled.
-    const viewport = page.viewportSize();
-    expect(viewport).not.toBeNull();
-    const expectInViewport = async (when: string) => {
-      const box = await approve.boundingBox();
-      expect(box, `${when}: Approve has a box`).not.toBeNull();
-      expect(box!.y, `${when}: Approve starts inside the viewport`).toBeGreaterThanOrEqual(0);
-      expect(box!.y + box!.height, `${when}: Approve ends inside the viewport`).toBeLessThanOrEqual(
-        viewport!.height
-      );
-    };
-    await expectInViewport('at landing');
+    await expectInViewport(page, approve, 'Approve at landing');
     expect(await page.evaluate(() => window.scrollY), 'only the header offset').toBeLessThan(100);
-    await expectInViewport('before click 2');
+    await expectInViewport(page, approve, 'Approve before click 2');
 
     // Click 2 opens the confirmation. Nothing has been sent.
     await click(approve);
     const dialog = page.getByRole('alertdialog');
     await expect(dialog.getByRole('heading', { name: `Refund ${REFUND_AMOUNT}?` })).toBeVisible();
     expect(fixture.calls, 'nothing is sent before the confirm click').toHaveLength(0);
+    expect(fixture.functionCalls, 'no edge function is called before the confirm').toEqual([]);
+    expect(fixture.writes, 'no write before the confirm click').toEqual([]);
 
     // Click 3 confirms. The server asks for the password; still nothing approved.
     await click(dialog.getByRole('button', { name: `Refund ${REFUND_AMOUNT}` }));
@@ -262,7 +338,8 @@ test.describe('Refund approval (MYK9-2538)', () => {
     expect(fixture.calls, 'one request, refused for want of a recent sign-in').toHaveLength(1);
     expect(fixture.approved, 'no refund approved before the password').toHaveLength(0);
 
-    // The password is the admin's own, from the e2e fixture config; Enter, not a fourth click.
+    // The password is the admin's own, from the e2e fixture config. The target counts the
+    // password as one step: entered and submitted with Enter, not a fourth click.
     await stepUp.getByLabel('Password').fill(TEST_USERS.SITE_ADMIN.password);
     await page.keyboard.press('Enter');
 
@@ -277,6 +354,11 @@ test.describe('Refund approval (MYK9-2538)', () => {
       fixture.calls[0]?.bearer
     );
 
+    expect(fixture.functionCalls, 'only the approve function, refused then replayed').toEqual([
+      'POST stripe-approve-refund',
+      'POST stripe-approve-refund',
+    ]);
+    expect(fixture.writes, 'approving writes nothing from the browser').toEqual([]);
     expect(clicks).toBe(3);
     expect([...screens].sort()).toEqual(['/admin/dashboard', '/admin/payouts']);
   });
@@ -294,5 +376,7 @@ test.describe('Refund approval (MYK9-2538)', () => {
     await expect(dialog).toBeHidden();
     await expect(row).toBeVisible();
     expect(fixture.calls, 'a cancelled confirmation sends no request').toHaveLength(0);
+    expect(fixture.functionCalls, 'no edge function is called at all').toEqual([]);
+    expect(fixture.writes, 'no write').toEqual([]);
   });
 });

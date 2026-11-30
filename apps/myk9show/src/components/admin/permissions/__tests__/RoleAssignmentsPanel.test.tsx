@@ -138,6 +138,7 @@ vi.mock('@/services/LoggingService', () => ({
 }));
 
 const { RoleAssignmentsPanel } = await import('../RoleAssignmentsPanel');
+const { rbacService } = await import('@/services/rbac/RBACService');
 
 describe('RoleAssignmentsPanel', () => {
   it('renders the assignments table with User, Role, and Status columns', async () => {
@@ -248,7 +249,33 @@ describe('RoleAssignmentsPanel', () => {
     expect(screen.getByText(/^Showing all \d+ assignments\.$/)).toBeInTheDocument();
   });
 
+  it('offers no actions menu on an Inactive row, and no Revoke Role anywhere for it', async () => {
+    const { user } = render(<RoleAssignmentsPanel />);
+    await screen.findByRole('table');
+
+    // ur-2 (bob) is Inactive: no menu trigger at all, so no empty or disabled menu.
+    expect(screen.queryByRole('button', { name: 'Actions for bob@example.com' })).toBeNull();
+
+    // Every Active row keeps its trigger, and opening it still offers Revoke Role.
+    expect(screen.getAllByRole('button', { name: /actions for/i })).toHaveLength(4);
+    await user.click(screen.getByRole('button', { name: 'Actions for alice@example.com' }));
+    expect(await screen.findAllByRole('menuitem', { name: 'Revoke Role' })).toHaveLength(1);
+  });
+
+  it('keeps the actions cell the same width on an Inactive row', async () => {
+    render(<RoleAssignmentsPanel />);
+    const table = await screen.findByRole('table');
+    const bobRow = within(table).getByText('bob@example.com').closest('tr');
+    const aliceRow = within(table).getByText('alice@example.com').closest('tr');
+    expect(bobRow).not.toBeNull();
+    expect(aliceRow).not.toBeNull();
+    expect(bobRow!.querySelectorAll('td')).toHaveLength(aliceRow!.querySelectorAll('td').length);
+    expect(bobRow!.querySelector('td:last-child [aria-hidden="true"].w-11')).not.toBeNull();
+  });
+
   it('repeats user, role, and exact club scope in the revoke confirmation', async () => {
+    const [, bob] = await rbacService.getAllUserRoles();
+    vi.mocked(rbacService.getAllUserRoles).mockResolvedValueOnce([{ ...bob, is_active: true }]);
     const { user } = render(<RoleAssignmentsPanel />);
     await screen.findByRole('table');
 

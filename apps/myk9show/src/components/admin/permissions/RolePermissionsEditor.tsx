@@ -34,6 +34,8 @@ export interface RolePermissionsEditorProps {
   permissions: Permission[];
   grantedPermissionIds: string[];
   onPermissionChange: (permissionId: string, granted: boolean) => void;
+  /** True while features.roleEditing is off: every checkbox is disabled, no Grant All / Revoke All. */
+  readOnly?: boolean;
 }
 
 export const RolePermissionsEditor: React.FC<RolePermissionsEditorProps> = ({
@@ -41,6 +43,7 @@ export const RolePermissionsEditor: React.FC<RolePermissionsEditorProps> = ({
   permissions,
   grantedPermissionIds,
   onPermissionChange,
+  readOnly = false,
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [expandedResources, setExpandedResources] = useState<Set<string>>(
@@ -263,26 +266,28 @@ export const RolePermissionsEditor: React.FC<RolePermissionsEditorProps> = ({
                           >
                             {stats.percentage}%
                           </Badge>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={e => {
-                              e.stopPropagation();
-                              handleSelectAllResource(resource, !allGranted);
-                            }}
-                          >
-                            {allGranted ? (
-                              <>
-                                <Square className="h-3 w-3 mr-1" />
-                                Revoke All
-                              </>
-                            ) : (
-                              <>
-                                <CheckSquare className="h-3 w-3 mr-1" />
-                                Grant All
-                              </>
-                            )}
-                          </Button>
+                          {!readOnly && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={e => {
+                                e.stopPropagation();
+                                handleSelectAllResource(resource, !allGranted);
+                              }}
+                            >
+                              {allGranted ? (
+                                <>
+                                  <Square className="h-3 w-3 mr-1" />
+                                  Revoke All
+                                </>
+                              ) : (
+                                <>
+                                  <CheckSquare className="h-3 w-3 mr-1" />
+                                  Grant All
+                                </>
+                              )}
+                            </Button>
+                          )}
                         </div>
                       </div>
                     </CardHeader>
@@ -308,7 +313,7 @@ export const RolePermissionsEditor: React.FC<RolePermissionsEditorProps> = ({
                               <div className="flex items-start gap-3">
                                 <Checkbox
                                   checked={isGranted}
-                                  disabled={isInherited}
+                                  disabled={isInherited || readOnly}
                                   onCheckedChange={checked =>
                                     onPermissionChange(permission.id, !!checked)
                                   }

@@ -3,6 +3,7 @@ import {
   buildCheckHistories,
   filterChecks,
   statusLabel,
+  summarizeCheckFraction,
   summarizeChecks,
   verdictExplanation,
   verdictHeadline,
@@ -224,10 +225,10 @@ describe('verdict', () => {
 
     it('an error-severity alert blocks the all-clear headline', () => {
       expect(verdictHeadline(s(), false, false, a(8, 8))).toBe(
-        'Nothing is failing, but 8 alerts need review'
+        'Nothing is failing, but 8 error alerts need review'
       );
       expect(verdictHeadline(s(), false, false, a(1, 1))).toBe(
-        'Nothing is failing, but 1 alert needs review'
+        'Nothing is failing, but 1 error alert needs review'
       );
     });
 
@@ -252,6 +253,19 @@ describe('verdict', () => {
       expect(verdictExplanation(s(), false, false, a(1, 1))).toContain(
         '1 operator alert is unresolved'
       );
+    });
+
+    it('says why the count is lower when alerts were left out for an open refund request', () => {
+      expect(verdictExplanation(s(), false, false, a(2, 0), null, 1)).toContain(
+        '2 operator alerts are unresolved, not counting 1 shown as an open refund request.'
+      );
+      expect(verdictExplanation(s(), false, false, a(1, 0), null, 2)).toContain(
+        '1 operator alert is unresolved, not counting 2 shown as open refund requests.'
+      );
+      expect(verdictExplanation(s(), false, false, a(2, 0), null, 0)).toContain(
+        '2 operator alerts are unresolved'
+      );
+      expect(verdictExplanation(s(), false, false, a(2, 0), null, 0)).not.toContain('not counting');
     });
 
     it('says nothing about alerts when the count is zero or unknown', () => {
@@ -309,8 +323,49 @@ describe('verdict', () => {
 
     it('an alert still outranks the refund line in the headline', () => {
       expect(verdictHeadline(s(), false, false, { unresolved: 1, needingReview: 1 }, 2)).toBe(
-        'Nothing is failing, but 1 alert needs review'
+        'Nothing is failing, but 1 error alert needs review'
       );
     });
+  });
+});
+
+describe('summarizeCheckFraction', () => {
+  it('leaves an unverifiable check out of both sides and counts it separately', () => {
+    expect(
+      summarizeCheckFraction([
+        { status: 'ok', verification: 'proven' },
+        { status: 'ok', verification: 'proven' },
+        { status: 'warn', verification: 'unprovable' },
+      ])
+    ).toEqual({ passing: 2, total: 2, cannotVerify: 1 });
+  });
+
+  it('shows no shortfall when only the unverifiable check is amber', () => {
+    const { passing, total } = summarizeCheckFraction([
+      ...Array.from({ length: 11 }, () => ({
+        status: 'ok' as const,
+        verification: 'proven' as const,
+      })),
+      { status: 'warn', verification: 'unprovable' },
+    ]);
+    expect(`${passing}/${total}`).toBe('11/11');
+  });
+
+  it('keeps a failing unverifiable check in the fraction', () => {
+    expect(
+      summarizeCheckFraction([
+        { status: 'ok', verification: 'proven' },
+        { status: 'fail', verification: 'unprovable' },
+      ])
+    ).toEqual({ passing: 1, total: 2, cannotVerify: 0 });
+  });
+
+  it('still counts a proven amber check against the total', () => {
+    expect(
+      summarizeCheckFraction([
+        { status: 'ok', verification: 'proven' },
+        { status: 'warn', verification: 'proven' },
+      ])
+    ).toEqual({ passing: 1, total: 2, cannotVerify: 0 });
   });
 });

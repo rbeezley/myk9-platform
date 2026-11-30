@@ -138,3 +138,13 @@ export function withoutCountedRefundAlerts(
 ): OperatorAlert[] {
   return alerts.filter(alert => !isRefundAlertCountedElsewhere(alert, openRefundIds));
 }
+
+/** How many unresolved alerts `withoutCountedRefundAlerts` leaves out of System health's count. */
+export function countedRefundAlertCount(
+  alerts: OperatorAlert[],
+  openRefundIds: OpenRefundIds
+): number {
+  return alerts.filter(
+    alert => !alert.resolvedAt && isRefundAlertCountedElsewhere(alert, openRefundIds)
+  ).length;
+}

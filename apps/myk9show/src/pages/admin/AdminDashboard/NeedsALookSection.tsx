@@ -85,6 +85,10 @@ export function NeedsALookSection({
           onSelect={id => onFilterChange(id as TriageCategory | 'all')}
         />
       </div>
+      <p className="-mt-1 text-xs text-muted-foreground">
+        Failing or unverified checks, unresolved alerts, open support tickets and pending role
+        requests. Open alerts above counts only the alerts.
+      </p>
 
       <div className="divide-y divide-border overflow-hidden rounded-[15px] border border-border">
         {visible.map(item => (

@@ -89,6 +89,6 @@ describe('the verdict with a waiting refund', () => {
   });
 
   it('an unknown queue lists the alert, which withholds the all-clear itself', () => {
-    expect(headlineFor(null)).toBe('Nothing is failing, but 1 alert needs review');
+    expect(headlineFor(null)).toBe('Nothing is failing, but 1 error alert needs review');
   });
 });

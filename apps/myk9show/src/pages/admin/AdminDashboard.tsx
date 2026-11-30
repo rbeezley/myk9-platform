@@ -38,7 +38,11 @@ import {
   deriveEffectiveStatus,
   formatCheckedAgo,
 } from '@/features/admin-system-health/systemHealthSelectors';
-import { summarizeChecks, statusLabel } from '@/features/admin-system-health/checkHistorySelectors';
+import {
+  summarizeCheckFraction,
+  statusLabel,
+} from '@/features/admin-system-health/checkHistorySelectors';
+import { unresolvedAlerts } from '@/features/admin-system-health/operatorAlertsSelectors';
 import { useSupportTickets } from '@/features/support/useSupportTickets';
 import { useAdminRoleRequests } from '@/features/admin-overview/useAdminRoleRequests';
 import { useAdminOverview } from '@/features/admin-overview/useAdminOverview';
@@ -105,6 +109,12 @@ function StatTile({
   );
 }
 
+/** What the fraction leaves out, in words: it is not a shortfall. */
+function cannotVerifyNote(n: number): string {
+  if (n === 0) return '';
+  return `; ${n} ${n === 1 ? 'check cannot' : 'checks cannot'} be verified from here`;
+}
+
 const TRIAGE_FILTERS: readonly (TriageCategory | 'all')[] = [
   'all',
   'money',
@@ -140,9 +150,9 @@ export default function AdminDashboard() {
   const sentry = useSentryDashboardMetrics();
   const latest = health.data?.latest ?? null;
   const checks = useMemo(() => latest?.checks ?? [], [latest]);
-  const summary = useMemo(() => summarizeChecks(checks), [checks]);
+  const checkFraction = useMemo(() => summarizeCheckFraction(checks), [checks]);
   const effective = deriveEffectiveStatus(latest, now);
-  const openAlerts = useMemo(() => alerts.data ?? [], [alerts.data]);
+  const openAlerts = useMemo(() => unresolvedAlerts(alerts.data ?? []), [alerts.data]);
 
   // A failed source is UNKNOWN, not empty. `?? []` above is a rendering
   // convenience; without these flags the queue would iterate the empty array and
@@ -192,7 +202,9 @@ export default function AdminDashboard() {
   // context line; the raw query message is not something an operator can act on.
   const countsError = overview.error != null;
   const checksLabel =
-    effective.isEmpty || effective.isStale ? '—' : `${summary.passing}/${summary.total}`;
+    effective.isEmpty || effective.isStale || checkFraction.total === 0
+      ? '—'
+      : `${checkFraction.passing}/${checkFraction.total}`;
   const errorRateTile = getSentryMetricTileState(
     sentry.data?.errorRate,
     'Error rate',
@@ -260,7 +272,7 @@ export default function AdminDashboard() {
                       ? 'no run recorded'
                       : effective.isStale
                         ? 'last run is stale'
-                        : `checked ${formatCheckedAgo(latest?.createdAt ?? null, now)}`
+                        : `checked ${formatCheckedAgo(latest?.createdAt ?? null, now)}${cannotVerifyNote(checkFraction.cannotVerify)}`
                 }
                 href="/admin/health"
               />
@@ -273,7 +285,7 @@ export default function AdminDashboard() {
                     ? "couldn't read alerts; will retry"
                     : openAlerts.length === 0
                       ? 'nothing unresolved'
-                      : 'awaiting a human'
+                      : 'all open alerts, warnings included'
                 }
                 href="/admin/health"
               />

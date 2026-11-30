@@ -45,7 +45,10 @@ import {
 import { useOperatorAlerts } from '@/features/admin-system-health/useOperatorAlerts';
 import { useConfirmTestFromLink } from '@/features/admin-system-health/useOperatorPageTest';
 import { summarizeAlerts } from '@/features/admin-system-health/operatorAlertsSelectors';
-import { withoutCountedRefundAlerts } from '@/features/admin-system-health/alertDestination';
+import {
+  countedRefundAlertCount,
+  withoutCountedRefundAlerts,
+} from '@/features/admin-system-health/alertDestination';
 import { useOpenRefundIds } from '@/features/admin-system-health/useOpenRefundIds';
 import { cn } from '@/lib/utils';
 import { useListUrlParams } from '@/hooks/useListUrlParams';
@@ -354,6 +357,8 @@ export default function SystemHealthPage() {
     alertData && !alertError
       ? summarizeAlerts(withoutCountedRefundAlerts(alertData, openRefundIds))
       : null;
+  const leftOutAlerts =
+    alertData && !alertError ? countedRefundAlertCount(alertData, openRefundIds) : 0;
   // Known only when the queue was read; unknown leaves the alerts to speak for it.
   const openRefundCount = openRefundIds ? openRefundIds.ids.size : null;
   const headline = verdictHeadline(
@@ -368,7 +373,8 @@ export default function SystemHealthPage() {
     effective.isStale,
     effective.isEmpty,
     alertSummary,
-    openRefundCount
+    openRefundCount,
+    leftOutAlerts
   );
   const unprovableChecks = checks
     .filter(c => c.verification === 'unprovable')

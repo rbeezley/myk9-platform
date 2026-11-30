@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { detailEntryToText } from '@/features/admin-system-health/alertDetailText';
+import { technicalDetailEntryText } from '@/features/admin-system-health/alertDetailText';
 import { formatAlertDetail } from '@/features/admin-system-health/operatorAlertsSelectors';
 import type { OperatorAlert } from '@/features/admin-system-health/operatorAlertsTypes';
 
@@ -9,7 +9,7 @@ export function OperatorAlertDetail({ detail }: Pick<OperatorAlert, 'detail'>) {
   const panelId = useId();
   const summary = formatAlertDetail(detail);
   const fullText = Object.entries(detail ?? {})
-    .map(([key, value]) => detailEntryToText(key, value, { full: true }))
+    .map(([key, value]) => technicalDetailEntryText(key, value))
     .filter(Boolean)
     .join(', ');
 

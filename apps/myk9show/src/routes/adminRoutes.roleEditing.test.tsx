@@ -1,4 +1,5 @@
 /** MYK9-2564: role editing, New, Clone and the debug page are switched off in the route table. */
+import React from 'react';
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
@@ -24,6 +25,17 @@ const { AdminRoutes } = await import('./adminRoutes');
 function Overview() {
   const location = useLocation();
   return <div data-testid="overview">{location.pathname}</div>;
+}
+
+function routePaths(node: React.ReactNode): string[] {
+  const paths: string[] = [];
+  const walk = (child: React.ReactNode) => {
+    if (!React.isValidElement<{ path?: string; children?: React.ReactNode }>(child)) return;
+    if (child.props.path) paths.push(child.props.path);
+    React.Children.forEach(child.props.children, walk);
+  };
+  React.Children.forEach(node, walk);
+  return paths;
 }
 
 function renderAt(path: string) {
@@ -62,10 +74,14 @@ describe('admin routes - role editing switch', () => {
   });
 
   it('does not mount /admin/rbac-test when import.meta.env.DEV is false', async () => {
+    // The module-level lazy constant reads DEV at import time, so import a fresh copy.
     vi.stubEnv('DEV', false);
-    renderAt('/admin/rbac-test');
-    expect(await screen.findByText('Not found')).toBeInTheDocument();
-    expect(screen.queryByText('RBAC test page')).not.toBeInTheDocument();
+    vi.resetModules();
+    const fresh = await import('./adminRoutes');
+    // A fresh module graph has its own react-router copy, so read the route table
+    // as data instead of rendering it with this file's router.
+    expect(routePaths(fresh.AdminRoutes())).toContain('/admin/permissions');
+    expect(routePaths(fresh.AdminRoutes())).not.toContain('/admin/rbac-test');
   });
 
   it('mounts /admin/rbac-test in a development build', async () => {

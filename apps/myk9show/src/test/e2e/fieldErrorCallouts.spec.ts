@@ -179,6 +179,9 @@ for (const vp of VIEWPORTS) {
     });
 
     test(`Create Role: no permission selected @ ${vp.label}`, async ({ page }, testInfo) => {
+      // MYK9-2564: /admin/permissions/roles/new redirects to the Overview while
+      // features.roleEditing is false. Remove this skip when that switch is turned on.
+      test.skip(true, 'MYK9-2564: Create Role is switched off (features.roleEditing is false).');
       const ledger = await installGuard(page);
       await signInAsAdmin(page, '/admin/permissions/roles/new');
       await page.getByLabel(/^Display Name/).fill('E2E Geometry Probe');

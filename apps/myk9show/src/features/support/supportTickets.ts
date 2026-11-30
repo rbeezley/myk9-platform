@@ -20,6 +20,8 @@ export type SupportTicketStatus = 'open' | 'waiting' | 'resolved';
 export interface SupportTicket {
   id: string;
   ownerId: string;
+  /** people.id of the owner (resolved by auth_user_id); absent when she has no person record. */
+  ownerPersonId?: string | undefined;
   ownerName?: string | undefined;
   ownerEmail?: string | undefined;
   subject: string;
@@ -130,15 +132,16 @@ export async function listSupportTickets(
 
   const { data: people, error: peopleError } = await client
     .from('people')
-    .select('auth_user_id, first_name, last_name, email')
+    .select('id, auth_user_id, first_name, last_name, email')
     .in('auth_user_id', ownerIds);
   if (peopleError) return tickets;
 
-  const owners = new Map<string, { name: string; email: string }>();
+  const owners = new Map<string, { personId: string; name: string; email: string }>();
   for (const person of people ?? []) {
     const firstName = typeof person.first_name === 'string' ? person.first_name.trim() : '';
     const lastName = typeof person.last_name === 'string' ? person.last_name.trim() : '';
     owners.set(String(person.auth_user_id), {
+      personId: typeof person.id === 'string' ? person.id : '',
       name: [firstName, lastName].filter(Boolean).join(' '),
       email: typeof person.email === 'string' ? person.email.trim() : '',
     });
@@ -149,6 +152,7 @@ export async function listSupportTickets(
     if (!owner) return ticket;
     return {
       ...ticket,
+      ...(owner.personId ? { ownerPersonId: owner.personId } : {}),
       ...(owner.name ? { ownerName: owner.name } : {}),
       ...(owner.email ? { ownerEmail: owner.email } : {}),
     };

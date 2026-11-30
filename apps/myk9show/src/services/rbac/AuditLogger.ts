@@ -9,42 +9,82 @@
 import { supabase } from '@/lib/supabase';
 import type { Json } from '@myk9/supabase';
 import { ActionType, AuditLogEntry, AuditLogFilter } from '@/types/rbac-types';
+import { chunk, ID_CHUNK_SIZE } from '@/utils/chunkIds';
 import { logger } from '@/services/LoggingService';
-import { formatPersonLabel, type PersonLabelRow } from './personLabels';
+import { targetClubId, targetPersonId, withTargetRole } from './auditTargets';
+import { formatPersonLabel, formatPersonName, type PersonLabelRow } from './personLabels';
 
-async function enrichAuditPeople(entries: AuditLogEntry[]): Promise<AuditLogEntry[]> {
+async function readClubNames(entries: AuditLogEntry[]): Promise<Map<string, string>> {
+  const clubIds = Array.from(
+    new Set(entries.map(targetClubId).filter((id): id is string => Boolean(id)))
+  );
+  const names = new Map<string, string>();
+  if (clubIds.length === 0) return names;
+  try {
+    // Batched: every id rides in the URL, and the list can hold 1,000 events.
+    const batches = await Promise.all(
+      chunk(clubIds, ID_CHUNK_SIZE).map(async batch => {
+        const { data, error } = await supabase.from('clubs').select('id, name').in('id', batch);
+        if (error) throw error;
+        return (data ?? []) as { id: string; name: string | null }[];
+      })
+    );
+    for (const club of batches.flat()) {
+      if (club.name?.trim()) names.set(club.id, club.name.trim());
+    }
+  } catch (error) {
+    // Names are a convenience: the list still renders with ids.
+    logger.warn('Failed to enrich RBAC audit clubs', 'rbac', { clubIds }, error as Error);
+  }
+  return names;
+}
+
+async function readPeople(entries: AuditLogEntry[]): Promise<Map<string, PersonLabelRow>> {
   const personIds = Array.from(
     new Set(
       entries
-        .flatMap(entry => [entry.user_id, entry.target_type === 'user' ? entry.target_id : null])
+        .flatMap(entry => [entry.user_id, targetPersonId(entry)])
         .filter((id): id is string => Boolean(id))
     )
   );
-
-  if (personIds.length === 0) return entries;
-
-  const { data, error } = await supabase
-    .from('people')
-    .select('id, first_name, last_name, email')
-    .in('id', personIds);
-
-  if (error) {
-    logger.warn('Failed to enrich RBAC audit people', 'rbac', { personIds }, error);
-    return entries;
+  const people = new Map<string, PersonLabelRow>();
+  if (personIds.length === 0) return people;
+  try {
+    const batches = await Promise.all(
+      chunk(personIds, ID_CHUNK_SIZE).map(async batch => {
+        const { data, error } = await supabase
+          .from('people')
+          .select('id, first_name, last_name, email')
+          .in('id', batch);
+        if (error) throw error;
+        return (data ?? []) as PersonLabelRow[];
+      })
+    );
+    for (const person of batches.flat()) people.set(person.id, person);
+  } catch (error) {
+    logger.warn('Failed to enrich RBAC audit people', 'rbac', { personIds }, error as Error);
   }
+  return people;
+}
 
-  const people = new Map(
-    ((data ?? []) as PersonLabelRow[]).map(person => [person.id, person] as const)
-  );
+async function enrichAuditPeople(entries: AuditLogEntry[]): Promise<AuditLogEntry[]> {
+  const [people, clubNames] = await Promise.all([readPeople(entries), readClubNames(entries)]);
 
   return entries.map(entry => {
     const actor = entry.user_id ? people.get(entry.user_id) : undefined;
-    const target =
-      entry.target_type === 'user' && entry.target_id ? people.get(entry.target_id) : undefined;
+    const personId = targetPersonId(entry);
+    const target = personId ? people.get(personId) : undefined;
     const targetDisplay = formatPersonLabel(target);
+    const actorName = formatPersonName(actor);
+    const personName = formatPersonName(target);
+    const clubId = targetClubId(entry);
+    const clubName = clubId ? clubNames.get(clubId) : undefined;
+    const targetName = personName ? withTargetRole(entry, personName) : clubName;
     return {
       ...entry,
       ...(actor?.email ? { actor_email: actor.email } : {}),
+      ...(actorName ? { actor_name: actorName } : {}),
+      ...(targetName ? { target_name: targetName } : {}),
       ...(targetDisplay ? { target_display: targetDisplay } : {}),
     };
   });

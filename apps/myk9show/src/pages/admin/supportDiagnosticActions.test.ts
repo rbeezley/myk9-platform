@@ -46,7 +46,7 @@ describe('buildSupportInvestigationModel', () => {
         expect.objectContaining({ id: 'entry-management', href: '/shows/show-1/entries' }),
         expect.objectContaining({
           id: 'user-roles',
-          href: '/admin/users?userId=db-1',
+          href: '/admin/users?userId=owner-1',
         }),
       ])
     );
@@ -54,7 +54,7 @@ describe('buildSupportInvestigationModel', () => {
       expect.arrayContaining([
         expect.objectContaining({
           id: 'permissions-users',
-          href: '/admin/users?userId=db-1',
+          href: '/admin/users?userId=owner-1',
         }),
       ])
     );
@@ -147,6 +147,41 @@ describe('buildSupportInvestigationModel', () => {
     expect(model.actions.some(action => action.id === 'reported-route')).toBe(false);
     expect(model.nextChecks).toEqual(
       expect.arrayContaining([expect.objectContaining({ href: '/admin/health' })])
+    );
+  });
+
+  it('opens the owner on user access when the diagnostics name someone else', () => {
+    const model = buildSupportInvestigationModel(
+      ticket({ ownerName: 'Jane Exhibitor', ownerPersonId: 'person-9' })
+    );
+
+    expect(model.actions).toContainEqual(
+      expect.objectContaining({
+        id: 'user-roles',
+        label: 'Open user access for Jane Exhibitor',
+        href: '/admin/users?userId=person-9',
+      })
+    );
+    expect(model.nextChecks).toContainEqual(
+      expect.objectContaining({
+        id: 'permissions-users',
+        href: '/admin/users?userId=person-9',
+      })
+    );
+  });
+
+  it('opens the sender by auth id, never the diagnostics user, when she has no person record', () => {
+    const model = buildSupportInvestigationModel(ticket({ ownerName: 'Jane Exhibitor' }));
+
+    expect(model.actions).toContainEqual(
+      expect.objectContaining({
+        id: 'user-roles',
+        label: 'Open user access for Jane Exhibitor',
+        href: '/admin/users?userId=owner-1',
+      })
+    );
+    expect(model.nextChecks).toContainEqual(
+      expect.objectContaining({ id: 'permissions-users', href: '/admin/users?userId=owner-1' })
     );
   });
 });

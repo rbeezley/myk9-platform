@@ -240,5 +240,163 @@ describe('AuditLogger.getAuditLogs — target-type filter', () => {
 
     expect(entry.actor_email).toBe('alex@example.com');
     expect(entry.target_display).toBe('Sam Secretary (sam@example.com)');
+    expect(entry.actor_name).toBe('Alex Admin');
+    expect(entry.target_name).toBe('Sam Secretary');
+  });
+
+  describe('target names for role and club rows', () => {
+    const baseRow = {
+      action: 'club_authorized',
+      user_id: 'actor-person',
+      old_value: null,
+      ip_address: null,
+      user_agent: null,
+      created_at: '2026-08-20T12:00:00.000Z',
+    };
+    const roleRow = {
+      ...baseRow,
+      id: 'audit-role',
+      action: 'club_admin_reactivated',
+      target_type: 'user_role',
+      target_id: 'user-role-1',
+      new_value: { person_id: 'target-person', club_id: 'club-1', role: 'club_admin' },
+    };
+    const clubRow = {
+      ...baseRow,
+      id: 'audit-club',
+      target_type: 'club',
+      target_id: 'club-1',
+      new_value: { club_id: 'club-1', authorized: true },
+    };
+
+    function mockTables(
+      rows: unknown[],
+      people: unknown[],
+      clubs: { data: unknown[] | null; error: unknown }
+    ) {
+      mockSupabase.from.mockImplementation((table: string) => {
+        if (table === 'permission_audit_log') {
+          return {
+            select: vi.fn().mockReturnValue({
+              order: vi.fn().mockReturnValue({
+                limit: vi.fn().mockResolvedValue({ data: rows, error: null }),
+              }),
+            }),
+          };
+        }
+        if (table === 'people') {
+          return {
+            select: vi.fn().mockReturnValue({
+              in: vi.fn().mockResolvedValue({ data: people, error: null }),
+            }),
+          };
+        }
+        if (table === 'clubs') {
+          return {
+            select: vi.fn().mockReturnValue({ in: vi.fn().mockResolvedValue(clubs) }),
+          };
+        }
+        throw new Error(`Unexpected table: ${table}`);
+      });
+    }
+
+    const casey = {
+      id: 'target-person',
+      first_name: 'Casey',
+      last_name: 'Morgan',
+      email: 'casey@example.com',
+    };
+
+    it('names the person and role on a user_role row, keeping target_id as the id', async () => {
+      mockTables([roleRow], [casey], { data: [], error: null });
+      const [entry] = await new AuditLogger().getAuditLogs({ limit: 200 });
+
+      expect(entry.target_name).toBe('Casey Morgan, Club Admin');
+      expect(entry.target_id).toBe('user-role-1');
+    });
+
+    it('names the person without a role when the details carry none', async () => {
+      mockTables([{ ...roleRow, new_value: { person_id: 'target-person' } }], [casey], {
+        data: [],
+        error: null,
+      });
+      const [entry] = await new AuditLogger().getAuditLogs({ limit: 200 });
+
+      expect(entry.target_name).toBe('Casey Morgan');
+    });
+
+    it('names the club on a club row', async () => {
+      mockTables([clubRow], [], { data: [{ id: 'club-1', name: 'Pine Ridge K9' }], error: null });
+      const [entry] = await new AuditLogger().getAuditLogs({ limit: 200 });
+
+      expect(entry.target_name).toBe('Pine Ridge K9');
+      expect(entry.target_id).toBe('club-1');
+    });
+
+    it('leaves no name when the person or club is unknown', async () => {
+      mockTables([roleRow, clubRow], [], { data: [], error: null });
+      const [role, club] = await new AuditLogger().getAuditLogs({ limit: 200 });
+
+      expect(role.target_name).toBeUndefined();
+      expect(club.target_name).toBeUndefined();
+    });
+
+    it('keeps the list when the clubs read fails', async () => {
+      mockTables([roleRow, clubRow], [casey], { data: null, error: { message: 'boom' } });
+      const [role, club] = await new AuditLogger().getAuditLogs({ limit: 200 });
+
+      expect(role.target_name).toBe('Casey Morgan, Club Admin');
+      expect(club.target_name).toBeUndefined();
+      expect(club.id).toBe('audit-club');
+    });
+
+    it('does not name club_access_request rows', async () => {
+      const request = {
+        ...baseRow,
+        id: 'audit-req',
+        target_type: 'club_access_request',
+        target_id: 'req-1',
+        new_value: { requester_person_id: 'target-person' },
+      };
+      mockTables([request], [casey], { data: [], error: null });
+      const [entry] = await new AuditLogger().getAuditLogs({ limit: 200 });
+
+      expect(entry.target_name).toBeUndefined();
+    });
+
+    it('reads people and clubs in batches of at most 100 ids', async () => {
+      const rows = Array.from({ length: 250 }, (_, i) => ({
+        ...clubRow,
+        id: `audit-${i}`,
+        user_id: `actor-${i}`,
+        target_id: `club-${i}`,
+      }));
+      const peopleIn = vi.fn().mockResolvedValue({ data: [], error: null });
+      const clubsIn = vi.fn().mockImplementation((_column: string, batch: string[]) =>
+        Promise.resolve({
+          data: batch.map(id => ({ id, name: `Club ${id}` })),
+          error: null,
+        })
+      );
+      mockSupabase.from.mockImplementation((table: string) => {
+        if (table === 'permission_audit_log') {
+          return {
+            select: vi.fn().mockReturnValue({
+              order: vi.fn().mockReturnValue({
+                limit: vi.fn().mockResolvedValue({ data: rows, error: null }),
+              }),
+            }),
+          };
+        }
+        const inSpy = table === 'people' ? peopleIn : clubsIn;
+        return { select: vi.fn().mockReturnValue({ in: inSpy }) };
+      });
+
+      const entries = await new AuditLogger().getAuditLogs({ limit: 1000 });
+
+      expect(peopleIn.mock.calls.map(call => (call[1] as string[]).length)).toEqual([100, 100, 50]);
+      expect(clubsIn.mock.calls.map(call => (call[1] as string[]).length)).toEqual([100, 100, 50]);
+      expect(entries[249].target_name).toBe('Club club-249');
+    });
   });
 });

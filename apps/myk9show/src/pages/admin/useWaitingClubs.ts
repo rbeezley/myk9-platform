@@ -16,6 +16,8 @@ export interface WaitingClubs {
   /** The number of rows, or undefined until the list has loaded (never a guess of 0). */
   count: number | undefined;
   isPending: boolean;
+  /** MYK9-2551: nothing is cached and the reads are paused for want of a connection. */
+  isOffline: boolean;
   isError: boolean;
   isFetching: boolean;
   refresh: () => Promise<void>;
@@ -86,12 +88,18 @@ export function useWaitingClubs({
 
   const isPending =
     enabled && (clubsQuery.isPending || requestsQuery.isPending || declinedQuery.isPending);
+  const isOffline =
+    isPending &&
+    [clubsQuery, requestsQuery, declinedQuery].some(
+      query => query.isPending && query.fetchStatus === 'paused'
+    );
   const isError = clubsQuery.isError || requestsQuery.isError || declinedQuery.isError;
 
   return {
     rows,
     count: enabled && !isPending && !isError ? rows.length : undefined,
     isPending,
+    isOffline,
     isError,
     isFetching: clubsQuery.isFetching || requestsQuery.isFetching || declinedQuery.isFetching,
     refresh,

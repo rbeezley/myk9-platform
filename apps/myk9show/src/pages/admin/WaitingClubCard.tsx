@@ -30,12 +30,12 @@ export function WaitingClubCard({ row, onApprove, onDecline }: WaitingClubCardPr
   const [busy, setBusy] = useState<'approve' | 'decline' | null>(null);
   const [note, setNote] = useState('');
   const [declining, setDeclining] = useState(false);
-  const requestNumbers = formatClubRegistryNumbers(request?.clubNumbers);
-  // A club made by hand has no request to carry its numbers; read them from the club.
+  // The row model already chose the numbers (the club's own record wins over the request's
+  // copy). A club made by hand has no request, so the card reads them from the club.
   const numbersQuery = useClubRegistryNumbers(
-    requestNumbers ? undefined : (row.clubId ?? undefined)
+    row.clubNumbers === undefined ? (row.clubId ?? undefined) : undefined
   );
-  const numbersLabel = requestNumbers || formatClubRegistryNumbers(numbersQuery.data);
+  const numbersLabel = formatClubRegistryNumbers(row.clubNumbers ?? numbersQuery.data);
   const websiteLink = getSafeWebsiteLink(request?.requestedClubWebsite);
 
   const run = async (kind: 'approve' | 'decline', deleteClub = false, declineNote?: string) => {
@@ -91,7 +91,12 @@ export function WaitingClubCard({ row, onApprove, onDecline }: WaitingClubCardPr
       {request?.requestNote && (
         <p className="mt-3 max-w-3xl text-sm leading-relaxed">{request.requestNote}</p>
       )}
-      {row.clubId && (
+      {row.clubDeleted && (
+        <p className="mt-2 text-sm font-medium" data-testid="waiting-club-deleted">
+          This club was deleted, so the request can only be declined.
+        </p>
+      )}
+      {row.clubId && !row.clubDeleted && (
         <Link
           to={`/clubs/${row.clubId}`}
           className="mt-2 inline-flex min-h-11 items-center text-sm text-primary underline-offset-4 hover:underline"
@@ -111,17 +116,19 @@ export function WaitingClubCard({ row, onApprove, onDecline }: WaitingClubCardPr
         </label>
       )}
       <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-        <Button
-          type="button"
-          className="min-h-11"
-          onClick={() => void run('approve')}
-          disabled={busy !== null}
-          loading={busy === 'approve'}
-          aria-label={`Approve ${row.name}`}
-        >
-          <CheckCircle2 className="mr-2 h-4 w-4" aria-hidden="true" />
-          Approve
-        </Button>
+        {!row.clubDeleted && (
+          <Button
+            type="button"
+            className="min-h-11"
+            onClick={() => void run('approve')}
+            disabled={busy !== null}
+            loading={busy === 'approve'}
+            aria-label={`Approve ${row.name}`}
+          >
+            <CheckCircle2 className="mr-2 h-4 w-4" aria-hidden="true" />
+            Approve
+          </Button>
+        )}
         {request && (
           <Button
             type="button"
@@ -141,7 +148,8 @@ export function WaitingClubCard({ row, onApprove, onDecline }: WaitingClubCardPr
           open={declining}
           onOpenChange={setDeclining}
           clubName={row.name}
-          clubId={row.clubId}
+          // A deleted club has nothing left to delete: no box, never ticked.
+          clubId={row.clubDeleted ? null : row.clubId}
           initialNote={note}
           busy={busy === 'decline'}
           onConfirm={(deleteClub, reason) => void run('decline', deleteClub, reason)}

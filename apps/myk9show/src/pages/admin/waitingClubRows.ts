@@ -1,4 +1,5 @@
 import type { ClubAccessRequest } from '@/services/database/club-access-requests';
+import type { ClubRegistryNumbers } from '@/utils/clubRegistryNumbers';
 
 /** The slice of a club the waiting list needs. */
 export interface WaitingClub {
@@ -18,6 +19,19 @@ export interface WaitingClubRow {
   name: string;
   request: ClubAccessRequest | null;
   createdAt: string | null;
+  /** MYK9-2551: the club was soft-deleted before its request was reviewed; only Decline is left. */
+  clubDeleted: boolean;
+  /**
+   * The numbers to print. The club's own record wins over the request's copy. Undefined for a
+   * club with no request, whose numbers the card reads from the club.
+   */
+  clubNumbers: ClubRegistryNumbers | undefined;
+}
+
+/** The club's current numbers win; a legacy request with no club falls back to its own copy. */
+function numbersFor(request: ClubAccessRequest | null): ClubRegistryNumbers | undefined {
+  if (!request) return undefined;
+  return request.createdClub ? request.createdClub.numbers : request.clubNumbers;
 }
 
 const NO_DECLINED_CLUBS: ReadonlySet<string> = new Set();
@@ -57,6 +71,8 @@ export function buildWaitingClubRows(
       name: club.name,
       request,
       createdAt: request?.createdAt ?? club.createdAt ?? null,
+      clubDeleted: false,
+      clubNumbers: numbersFor(request),
     };
   });
 
@@ -71,6 +87,8 @@ export function buildWaitingClubRows(
         name: request.requestedClubName,
         request,
         createdAt: request.createdAt,
+        clubDeleted: Boolean(request.createdClub?.deletedAt),
+        clubNumbers: numbersFor(request),
       });
     }
   }

@@ -6,6 +6,7 @@ import {
   alertsReadState,
   countMoneyAlerts,
   deriveTiesOut,
+  openRefundIdsOf,
   uncheckedSentence,
   type TiesOutSource,
   type TiesOutSources,
@@ -33,6 +34,7 @@ function sources(overrides: Partial<TiesOutSources> = {}): TiesOutSources {
     reconciliation: { attentionCount: 0, missingFeeOrderCount: 0 },
     refundQueue: emptyQueue,
     alerts: [],
+    openRefundIds: null,
     ...overrides,
   };
 }
@@ -59,7 +61,7 @@ describe('deriveTiesOut', () => {
       open: [
         { source: 'reconciliation', text: '2 reconciliation items need attention.' },
         { source: 'fees', text: '3 orders are still missing a Stripe processing fee.' },
-        { source: 'refunds', text: '1 refund is waiting in the refund queue.' },
+        { source: 'refunds', text: '1 refund request is open.' },
         { source: 'alerts', text: '1 money alert is still open.' },
       ],
       unchecked: [],
@@ -146,5 +148,97 @@ describe('uncheckedSentence', () => {
     expect(uncheckedSentence(['the refund queue', 'money alerts'])).toBe(
       'Could not check the refund queue and money alerts, so this is not an all-clear.'
     );
+  });
+});
+
+describe('a waiting refund is one item, not two', () => {
+  const refundAlert = alert({
+    id: 'ra1',
+    source: 'stripe-webhook',
+    title: 'Refund awaiting approval',
+    dedupeKey: 'refund-request-rr-1',
+    createdAt: '2026-11-27T10:00:00Z',
+  });
+  const readAt = Date.parse('2026-11-27T11:00:00Z');
+  const waiting: RefundQueueState = {
+    kind: 'ready',
+    requests: [{ id: 'rr-1' } as RefundRequest],
+    stale: null,
+  };
+
+  it('lists the refund line and no money-alert line when the alert is the refund itself', () => {
+    const verdict = deriveTiesOut(
+      sources({
+        refundQueue: waiting,
+        alerts: [refundAlert],
+        openRefundIds: openRefundIdsOf(waiting, readAt),
+      })
+    );
+    expect(verdict).toEqual({
+      kind: 'not-clear',
+      open: [{ source: 'refunds', text: '1 refund request is open.' }],
+      unchecked: [],
+    });
+  });
+
+  it('still counts an unrelated money alert beside the waiting refund', () => {
+    const verdict = deriveTiesOut(
+      sources({
+        refundQueue: waiting,
+        alerts: [refundAlert, alert({ id: 'other' })],
+        openRefundIds: openRefundIdsOf(waiting, readAt),
+      })
+    );
+    expect(verdict).toEqual({
+      kind: 'not-clear',
+      open: [
+        { source: 'refunds', text: '1 refund request is open.' },
+        { source: 'alerts', text: '1 money alert is still open.' },
+      ],
+      unchecked: [],
+    });
+  });
+
+  it('counts the alert and names the queue as unchecked when the queue is unknown', () => {
+    const offlineQueue: RefundQueueState = { kind: 'offline' };
+    const verdict = deriveTiesOut(
+      sources({
+        refundQueue: offlineQueue,
+        alerts: [refundAlert],
+        openRefundIds: openRefundIdsOf(offlineQueue, 0),
+      })
+    );
+    expect(verdict).toEqual({
+      kind: 'not-clear',
+      open: [{ source: 'alerts', text: '1 money alert is still open.' }],
+      unchecked: ['the refund queue'],
+    });
+  });
+
+  it('counts a refund alert whose request is gone from a fresh queue', () => {
+    const verdict = deriveTiesOut(
+      sources({
+        refundQueue: emptyQueue,
+        alerts: [refundAlert],
+        openRefundIds: openRefundIdsOf(emptyQueue, readAt),
+      })
+    );
+    expect(verdict).toEqual({
+      kind: 'not-clear',
+      open: [{ source: 'alerts', text: '1 money alert is still open.' }],
+      unchecked: [],
+    });
+  });
+
+  it('says N refund requests are open for several', () => {
+    const two: RefundQueueState = {
+      kind: 'ready',
+      requests: [{ id: 'a' } as RefundRequest, { id: 'b' } as RefundRequest],
+      stale: null,
+    };
+    const verdict = deriveTiesOut(sources({ refundQueue: two }));
+    expect(verdict.kind === 'not-clear' && verdict.open).toEqual([
+      { source: 'refunds', text: '2 refund requests are open.' },
+    ]);
   });
 });

@@ -15,6 +15,7 @@ import { usePlatformFinancialOverview } from './usePlatformFinancialOverview';
 import {
   alertsReadState,
   deriveTiesOut,
+  openRefundIdsOf,
   uncheckedSentence,
   type TiesOutVerdict,
 } from './platformTiesOut';
@@ -260,6 +261,7 @@ export function PlatformIncomeCard() {
   }
 
   const reconciliationRead = fetchStatus !== 'paused' && online;
+  const refundQueue = refundQueueState(refundQuery, online);
   const verdict = deriveTiesOut({
     reconciliation: reconciliationRead
       ? {
@@ -267,8 +269,9 @@ export function PlatformIncomeCard() {
           missingFeeOrderCount: data.summary.platformIncome.netPlatformIncome.pendingOrderCount,
         }
       : null,
-    refundQueue: refundQueueState(refundQuery, online),
+    refundQueue,
     alerts: alertsReadState(alertsQuery, online),
+    openRefundIds: openRefundIdsOf(refundQueue, refundQuery.dataUpdatedAt),
   });
 
   return (

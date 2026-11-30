@@ -316,7 +316,7 @@ describe('PlatformIncomeCard', () => {
       refundState.data = [{ id: 'r1' } as RefundRequest];
       render(<PlatformIncomeCard />);
       expect(screen.queryByText(ALL_CLEAR)).not.toBeInTheDocument();
-      expect(screen.getByText('1 refund is waiting in the refund queue.')).toBeInTheDocument();
+      expect(screen.getByText('1 refund request is open.')).toBeInTheDocument();
     });
 
     it('withholds it and names an open money alert', () => {

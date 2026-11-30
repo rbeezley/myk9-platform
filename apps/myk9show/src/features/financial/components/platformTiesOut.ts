@@ -6,6 +6,10 @@
 // cached rows shown while offline) is not an empty source: it withholds the
 // all-clear and is named as unchecked. Pure, so every combination is tested
 // without a database.
+import {
+  withoutCountedRefundAlerts,
+  type OpenRefundIds,
+} from '@/features/admin-system-health/alertDestination';
 import { categorize } from '@/features/admin-overview/triageSelectors';
 import {
   refundQueueKnownEmpty,
@@ -20,6 +24,12 @@ export interface TiesOutSources {
   refundQueue: RefundQueueState;
   /** Unresolved operator alerts, or null when that read is not trustworthy. */
   alerts: OperatorAlert[] | null;
+  /**
+   * The open refund request ids and when the queue was read, from
+   * `openRefundIdsOf`. A refund alert whose request is in here is the refund
+   * line already, so it is not also a money alert. Null: queue unknown.
+   */
+  openRefundIds: OpenRefundIds;
 }
 
 export type TiesOutSource = 'reconciliation' | 'refunds' | 'alerts' | 'fees';
@@ -44,6 +54,16 @@ export function alertsReadState(
     return null;
   }
   return query.data;
+}
+
+/**
+ * The open queue as ids plus read time, with the same rule as `useOpenRefundIds`:
+ * a queue that is not ready or not fresh is unknown (null), and hides nothing.
+ * `readAt` is React Query's `dataUpdatedAt`.
+ */
+export function openRefundIdsOf(queue: RefundQueueState, readAt: number): OpenRefundIds {
+  if (queue.kind !== 'ready' || queue.stale !== null) return null;
+  return { ids: new Set(queue.requests.map(request => request.id)), readAt };
 }
 
 /** Unresolved alerts the dashboard files under money, from the same text it reads. */
@@ -72,6 +92,7 @@ export function deriveTiesOut({
   reconciliation,
   refundQueue,
   alerts,
+  openRefundIds,
 }: TiesOutSources): TiesOutVerdict {
   const open: TiesOutOpenLine[] = [];
   const unchecked: string[] = [];
@@ -98,14 +119,14 @@ export function deriveTiesOut({
   } else if (!refundQueueKnownEmpty(refundQueue)) {
     open.push({
       source: 'refunds',
-      text: `${plural(refundQueue.requests.length, 'refund is', 'refunds are')} waiting in the refund queue.`,
+      text: `${plural(refundQueue.requests.length, 'refund request is', 'refund requests are')} open.`,
     });
   }
 
   if (!alerts) {
     unchecked.push('money alerts');
   } else {
-    const moneyAlerts = countMoneyAlerts(alerts);
+    const moneyAlerts = countMoneyAlerts(withoutCountedRefundAlerts(alerts, openRefundIds));
     if (moneyAlerts > 0) {
       open.push({
         source: 'alerts',

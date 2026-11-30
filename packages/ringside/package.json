@@ -24,7 +24,7 @@
     "src"
   ],
   "scripts": {
-    "build": "tsup && pnpm run build:css",
+    "build": "tsup",
     "build:css": "node -e \"require('fs').mkdirSync('./dist/styles',{recursive:true})\" && postcss src/styles/index.css -o dist/styles/index.css",
     "dev": "tsup --watch",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",

@@ -8,6 +8,8 @@
 --      unconfirmed account (null date), a person with no account
 --      (has_account false, null dates), and gets no row for a deleted or unknown
 --      person. The person is found through people.auth_user_id, not people.id.
+--      The invited_at column (20261130054300) is null for a self-signup and for a
+--      person with no account, and set for an invited identity.
 --   2. A club admin, a secretary, a plain user and a site admin whose grant
 --      has expired are refused (42501); anon is
 --      refused.
@@ -39,7 +41,7 @@ BEGIN
   SELECT array_agg(a ORDER BY a) INTO v_cols
     FROM pg_proc p, unnest(p.proargnames) a
    WHERE p.oid = v_fn AND a <> 'p_person_id';
-  IF v_cols IS DISTINCT FROM ARRAY['account_status','email_confirmed_at','has_account','last_sign_in_at'] THEN
+  IF v_cols IS DISTINCT FROM ARRAY['account_status','email_confirmed_at','has_account','invited_at','last_sign_in_at'] THEN
     RAISE EXCEPTION 'FAIL 0 unexpected result columns %', v_cols;
   END IF;
   RAISE NOTICE 'PASS 0 definer, stable, pinned, open to authenticated only, no credential columns';
@@ -54,7 +56,8 @@ INSERT INTO public.people (id, first_name, last_name, email, status) VALUES
   ('00000000-0000-0000-0000-000002559015', 'MYK9-2559', 'Unconfirmed', 'myk9-2559-unconfirmed@example.test', 'active'),
   ('00000000-0000-0000-0000-000002559016', 'MYK9-2559', 'NoAccount', 'myk9-2559-noaccount@example.test', 'active'),
   ('00000000-0000-0000-0000-000002559017', 'MYK9-2559', 'Deleted', 'myk9-2559-deleted@example.test', 'active'),
-  ('00000000-0000-0000-0000-000002559018', 'MYK9-2559', 'ExpiredAdmin', 'myk9-2559-expiredadmin@example.test', 'active');
+  ('00000000-0000-0000-0000-000002559018', 'MYK9-2559', 'ExpiredAdmin', 'myk9-2559-expiredadmin@example.test', 'active'),
+  ('00000000-0000-0000-0000-000002559019', 'MYK9-2559', 'Invited', 'myk9-2559-invited@example.test', 'active');
 
 INSERT INTO auth.users (
   id, instance_id, aud, role, email, encrypted_password, email_confirmed_at, last_sign_in_at,
@@ -75,7 +78,19 @@ VALUES
   ('00000000-0000-0000-0000-000002559026', '00000000-0000-0000-0000-000000000000',
    'authenticated', 'authenticated', 'myk9-2559-expiredadmin@example.test', '', now(), now(), now(), now(), '{}', '{}', false, false, false);
 
+-- An identity an admin invited and nobody accepted: invited_at set, never confirmed.
+INSERT INTO auth.users (
+  id, instance_id, aud, role, email, encrypted_password, email_confirmed_at, last_sign_in_at,
+  invited_at, created_at, updated_at, raw_app_meta_data, raw_user_meta_data,
+  is_super_admin, is_sso_user, is_anonymous
+)
+VALUES
+  ('00000000-0000-0000-0000-000002559027', '00000000-0000-0000-0000-000000000000',
+   'authenticated', 'authenticated', 'myk9-2559-invited@example.test', '', NULL, NULL,
+   '2026-11-28 09:00:00+00', now(), now(), '{}', '{}', false, false, false);
+
 UPDATE public.people SET auth_user_id = CASE id
+  WHEN '00000000-0000-0000-0000-000002559019' THEN '00000000-0000-0000-0000-000002559027'::uuid
   WHEN '00000000-0000-0000-0000-000002559011' THEN '00000000-0000-0000-0000-000002559021'::uuid
   WHEN '00000000-0000-0000-0000-000002559012' THEN '00000000-0000-0000-0000-000002559022'::uuid
   WHEN '00000000-0000-0000-0000-000002559013' THEN '00000000-0000-0000-0000-000002559023'::uuid
@@ -85,7 +100,8 @@ UPDATE public.people SET auth_user_id = CASE id
 END
 WHERE id IN ('00000000-0000-0000-0000-000002559011', '00000000-0000-0000-0000-000002559012',
              '00000000-0000-0000-0000-000002559013', '00000000-0000-0000-0000-000002559014',
-             '00000000-0000-0000-0000-000002559015', '00000000-0000-0000-0000-000002559018');
+             '00000000-0000-0000-0000-000002559015', '00000000-0000-0000-0000-000002559018',
+             '00000000-0000-0000-0000-000002559019');
 
 UPDATE public.people SET deleted_at = now() WHERE id = '00000000-0000-0000-0000-000002559017';
 
@@ -135,10 +151,20 @@ BEGIN
   IF r.has_account IS NOT TRUE OR r.email_confirmed_at IS NOT NULL OR r.last_sign_in_at IS NOT NULL THEN
     RAISE EXCEPTION 'FAIL 1 unconfirmed account: % % %', r.has_account, r.email_confirmed_at, r.last_sign_in_at;
   END IF;
+  -- A self-signup was never invited.
+  IF r.invited_at IS NOT NULL THEN
+    RAISE EXCEPTION 'FAIL 1 self-signup has invited_at %', r.invited_at;
+  END IF;
+
+  SELECT * INTO r FROM public.get_person_sign_in_status('00000000-0000-0000-0000-000002559019');
+  IF r.has_account IS NOT TRUE OR r.email_confirmed_at IS NOT NULL
+     OR r.invited_at IS DISTINCT FROM '2026-11-28 09:00:00+00'::timestamptz THEN
+    RAISE EXCEPTION 'FAIL 1 invited account: % % %', r.has_account, r.email_confirmed_at, r.invited_at;
+  END IF;
 
   SELECT * INTO r FROM public.get_person_sign_in_status('00000000-0000-0000-0000-000002559016');
   IF r.has_account IS NOT FALSE OR r.email_confirmed_at IS NOT NULL OR r.last_sign_in_at IS NOT NULL
-     OR r.account_status IS DISTINCT FROM 'active' THEN
+     OR r.invited_at IS NOT NULL OR r.account_status IS DISTINCT FROM 'active' THEN
     RAISE EXCEPTION 'FAIL 1 no account: % % % %', r.has_account, r.email_confirmed_at, r.last_sign_in_at, r.account_status;
   END IF;
 

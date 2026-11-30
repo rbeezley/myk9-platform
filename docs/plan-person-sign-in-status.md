@@ -10,12 +10,13 @@ A site admin opens a person and answers "why can't she sign in" in three screens
 
 The Account block shows, for a person with an account: email confirmed (with the date) or not confirmed; last sign-in; suspended or not. For a person with no account it says so. The Actions menu offers what fits the state:
 
-| State                    | Menu                                        |
-| ------------------------ | ------------------------------------------- |
-| No account               | Send Invitation                             |
-| Account, unconfirmed     | Send password reset                         |
-| Account, confirmed       | Send Sign-In Link, Send password reset      |
-| Suspended (any of above) | as above, plus Reinstate account (existing) |
+| State                               | Menu                                        |
+| ----------------------------------- | ------------------------------------------- |
+| No account                          | Send Invitation                             |
+| Account, unconfirmed                | Send password reset                         |
+| Account, invited and never accepted | Send Invitation                             |
+| Account, confirmed                  | Send Sign-In Link, Send password reset      |
+| Suspended (any of above)            | as above, plus Reinstate account (existing) |
 
 Owner decision, 2026-11-29 (after Codex found that a magic link wipes an unconfirmed self-signup's password): "Yes" to "Drop Resend confirmation and use Send password reset for unconfirmed accounts". There is no "Resend confirmation" send type. Following a recovery link confirms the email and lets her set a password, so the one send for an unconfirmed account is the password reset. The one exception is someone an admin invited who never accepted: she has no password of her own, so the invitation is simply sent again, as an invitation.
 
@@ -56,7 +57,7 @@ A new function, not a change to `get_admin_user_list`. Reasons: the list is page
 
 - `LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''`, fully qualified names.
 - Body: `auth.uid()` null raises; look the caller up in `public.people` (`auth_user_id = auth.uid()`, `deleted_at IS NULL`), then require an active `site_admin` in `public.user_roles` joined to `public.roles`, the same gate as `get_admin_user_list` (1561 lines 36-63). Anything else raises `Unauthorized: requires site_admin role`. Not `is_platform_admin()`, because the issue says site admin only and a different predicate would be a second rule.
-- Returns one row: `has_account boolean`, `email_confirmed_at timestamptz`, `last_sign_in_at timestamptz`, `account_status text` (from `people.status`). `has_account` is `people.auth_user_id IS NOT NULL`, and the `auth.users` row is joined by that id, never by email. Unknown or deleted person returns no row.
+- Returns one row: `has_account boolean`, `email_confirmed_at timestamptz`, `last_sign_in_at timestamptz`, `account_status text` (from `people.status`), `invited_at timestamptz` (from `auth.users.invited_at`, added by PR B2 in `20261130054300`). `invited_at` set with `email_confirmed_at` null is an invitation nobody accepted; `email_confirmed_at` null with no `invited_at` is a self-signup. `admin-invite-user` already uses that rule, so the page and the function share one rule and the menu can offer Send Invitation, not a password reset, to someone who never had a password. `has_account` is `people.auth_user_id IS NOT NULL`, and the `auth.users` row is joined by that id, never by email. Unknown or deleted person returns no row.
 - Never selects `auth.users.encrypted_password`, tokens, or `raw_*_meta_data`.
 - ACL in the same migration, explicit:
   ```sql

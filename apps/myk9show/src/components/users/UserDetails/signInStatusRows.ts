@@ -11,6 +11,8 @@ export interface PersonSignInStatusRow {
   has_account: boolean;
   email_confirmed_at: string | null;
   last_sign_in_at: string | null;
+  /** Set when an admin invited the identity; null for a self-signup or no account. */
+  invited_at: string | null;
 }
 
 export type SignInStatusQuery =

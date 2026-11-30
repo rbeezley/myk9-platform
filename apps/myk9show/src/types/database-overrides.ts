@@ -248,14 +248,16 @@ type ShowClassJudgeDayAvailability = WithReturnFields<
 /**
  * `get_person_sign_in_status(p_person_id uuid)` (MYK9-2559,
  * `20261129074700`): the `LEFT JOIN auth.users` yields NULL `email_confirmed_at`
- * for an unconfirmed account and for a person with no account, and NULL
- * `last_sign_in_at` for an account that never signed in.
+ * for an unconfirmed account and for a person with no account, NULL
+ * `last_sign_in_at` for an account that never signed in, and NULL `invited_at`
+ * for a self-signup and for a person with no account (`20261130054300`).
  */
 type PersonSignInStatus = WithReturnFields<
   GeneratedFunctions['get_person_sign_in_status'],
   {
     email_confirmed_at: string | null;
     last_sign_in_at: string | null;
+    invited_at: string | null;
   }
 >;
 

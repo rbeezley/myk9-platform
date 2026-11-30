@@ -352,7 +352,7 @@ function Roster({
                   ? 'Count unavailable'
                   : hasLimit && pct != null
                     ? `${pct}% full`
-                    : 'Limit not posted yet'}
+                    : formatEntryLimit(data.entryLimit)}
               </span>
             </div>
           </div>

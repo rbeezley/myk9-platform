@@ -1,4 +1,9 @@
-import { CheckCircle, Clock, AlertTriangle } from 'lucide-react';
+import { CheckCircle, Clock, AlertTriangle, MailMinus } from 'lucide-react';
+import {
+  describeEmailFailureReason,
+  isMissingRecipient,
+  NO_EMAIL_ADDRESS_TEXT,
+} from './emailFailureReason';
 
 interface EmailStatusIconProps {
   status: string | undefined;
@@ -14,6 +19,11 @@ export function EmailStatusIcon({
   resendDisabled,
 }: EmailStatusIconProps) {
   if (!status) return null;
+
+  // No address is normal for a mail-in entry: nothing failed and nothing can be resent.
+  const noAddress = status === 'failed' && isMissingRecipient(errorMessage);
+  const reason = describeEmailFailureReason(errorMessage);
+  const reasonSuffix = reason ? `: ${reason}` : '';
 
   /**
    * Delivery status used to be carried by icon colour plus a `title`, and
@@ -42,16 +52,25 @@ export function EmailStatusIcon({
         );
       case 'bounced':
         return (
-          <span title={`Email bounced${errorMessage ? `: ${errorMessage}` : ''}`}>
+          <span title={`Email bounced${reasonSuffix}`}>
             <AlertTriangle className="h-4 w-4 text-destructive" aria-hidden />
-            <span className="sr-only">Email bounced{errorMessage ? `: ${errorMessage}` : ''}</span>
+            <span className="sr-only">Email bounced{reasonSuffix}</span>
           </span>
         );
       case 'failed':
+        if (noAddress) {
+          // text-muted-foreground (#6b6358 light / #9a9184 dark) is the AA-checked muted token.
+          return (
+            <span title={NO_EMAIL_ADDRESS_TEXT}>
+              <MailMinus className="h-4 w-4 text-muted-foreground" aria-hidden />
+              <span className="sr-only">{NO_EMAIL_ADDRESS_TEXT}</span>
+            </span>
+          );
+        }
         return (
-          <span title={`Email failed${errorMessage ? `: ${errorMessage}` : ''}`}>
+          <span title={`Email failed${reasonSuffix}`}>
             <AlertTriangle className="h-4 w-4 text-destructive" aria-hidden />
-            <span className="sr-only">Email failed{errorMessage ? `: ${errorMessage}` : ''}</span>
+            <span className="sr-only">Email failed{reasonSuffix}</span>
           </span>
         );
       case 'complained':
@@ -71,7 +90,7 @@ export function EmailStatusIcon({
   return (
     <span className="inline-flex items-center gap-1">
       {iconElement}
-      {onResend && (status === 'bounced' || status === 'failed') && (
+      {onResend && (status === 'bounced' || status === 'failed') && !noAddress && (
         <button
           type="button"
           onClick={onResend}

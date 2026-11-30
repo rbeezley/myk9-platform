@@ -23,6 +23,11 @@ export const SHOW_ADMIN_COPY = {
     "We couldn't add this judge. Search the judge list for them before you try again.",
 } as const;
 
+/** A closed show is reopened from its Results tab; the bulk bar leaves it as it is (MYK9-2526). */
+export function closedShowsSkipped(count: number): string {
+  return `${count} closed ${count === 1 ? 'show was' : 'shows were'} left as ${count === 1 ? 'it is' : 'they are'}. Reopen a closed show with Reopen show on its Results tab first.`;
+}
+
 /** Some, not all, of the selected shows were refused. */
 export function bulkStatusPartialFailed(failedCount: number, total: number): string {
   return `We couldn't change ${failedCount} of ${total} shows.`;

@@ -66,7 +66,7 @@ vi.mock('@/lib/notifications', () => ({
   },
 }));
 
-function makeShow(id: string, name: string): EnhancedShow {
+function makeShow(id: string, name: string, status = 'draft'): EnhancedShow {
   return {
     id,
     name,
@@ -74,7 +74,7 @@ function makeShow(id: string, name: string): EnhancedShow {
     startDate: '2026-07-01',
     endDate: '2026-07-02',
     location: 'Fairgrounds',
-    status: 'draft',
+    status,
   } as EnhancedShow;
 }
 
@@ -170,6 +170,48 @@ describe('ShowBulkActionsBar', () => {
       expect(updateShow).toHaveBeenCalledWith('show-2', { status: 'cancelled' });
     });
     expect(onBulkComplete).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips a closed show in a mixed selection and says so (MYK9-2526)', async () => {
+    const user = userEvent.setup();
+    render(
+      <ShowBulkActionsBar
+        selectedShows={[
+          makeShow('show-1', 'Summer Classic'),
+          makeShow('show-2', 'Old', 'completed'),
+        ]}
+        onClearSelection={onClearSelection}
+        onBulkComplete={onBulkComplete}
+      />
+    );
+
+    await user.click(within(bulkBar()).getByRole('button', { name: /mark cancelled/i }));
+    const dlg = await screen.findByRole('dialog');
+    expect(dlg).toHaveTextContent('1 closed show was left as it is.');
+    await user.click(within(dlg).getByRole('button', { name: /mark cancelled/i }));
+
+    await waitFor(() => expect(updateShow).toHaveBeenCalledWith('show-1', { status: 'cancelled' }));
+    expect(updateShow).not.toHaveBeenCalledWith('show-2', expect.anything());
+    expect(updateShow).toHaveBeenCalledTimes(1);
+    expect(notifications.info).toHaveBeenCalledWith(expect.stringContaining('Reopen show'));
+    expect(onBulkComplete).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens no confirm when every selected show is closed (MYK9-2526)', async () => {
+    const user = userEvent.setup();
+    render(
+      <ShowBulkActionsBar
+        selectedShows={[makeShow('show-2', 'Old', 'completed')]}
+        onClearSelection={onClearSelection}
+        onBulkComplete={onBulkComplete}
+      />
+    );
+
+    await user.click(within(bulkBar()).getByRole('button', { name: /mark cancelled/i }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(notifications.info).toHaveBeenCalledWith(expect.stringContaining('Reopen show'));
+    expect(updateShow).not.toHaveBeenCalled();
   });
 
   it('offers no way to mark shows completed: only the Close step does (MYK9-1945)', () => {

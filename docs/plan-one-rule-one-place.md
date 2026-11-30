@@ -2,7 +2,7 @@
 
 > **Status:** Active
 
-Linear: not filed yet. Drafted 2026-11-30 after the owner asked whether "each issue we fix spawns three new ones" points to a foundational architecture problem. No code has been written.
+Linear: MYK9-2628 (parent). Phases: 0 MYK9-2629, 1a MYK9-2630, 1b MYK9-2631, 3a MYK9-2632, 3b MYK9-2633, 3c MYK9-2634, 2 MYK9-2635, 4 MYK9-2636. Drafted 2026-11-30 after the owner asked whether "each issue we fix spawns three new ones" points to a foundational architecture problem. No code has been written.
 
 ## Why
 

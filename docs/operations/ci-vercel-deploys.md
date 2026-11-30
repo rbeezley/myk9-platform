@@ -17,7 +17,12 @@ Production moves only when someone runs
    `commit_sha` input, which must also have a green `main` CI run).
 2. It runs `vercel pull` / `vercel build` in Actions and uploads the output with
    `vercel deploy --prebuilt --prod`: one Vercel deployment, no Vercel build
-   minutes.
+   minutes. The upload runs through `scripts/qa/vercel-deploy-prebuilt.sh`
+   with the CLI's `--debug` on. If an attempt fails (the CLI has hung about five
+   minutes and died with `fetch failed`), the run log shows the last 200 lines, each cut to 500 characters,
+   of that attempt's debug output, the step waits 30 seconds and tries once
+   more without rebuilding, and a second failure fails the step (MYK9-2605). Only a non-zero exit is retried: if the CLI exits 0 without printing one deployment URL, the step fails at once, because a deployment may exist (re-running the job is safe).
+   A successful run prints no debug output.
 3. It fails unless the deployment is READY, owns `myk9show.com`, and the domain
    serves the same `index-*.js` as `myk9-platform-myk9show.vercel.app`.
 

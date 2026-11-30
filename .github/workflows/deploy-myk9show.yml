@@ -118,7 +118,7 @@ jobs:
         run: |
           set -euo pipefail
           git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
-          for script in deploy-live-guard.sh verify-production.sh vercel-env-placeholder-guard.ts; do
+          for script in deploy-live-guard.sh verify-production.sh vercel-deploy-prebuilt.sh vercel-env-placeholder-guard.ts; do
             git show "FETCH_HEAD:scripts/qa/$script" >"$RUNNER_TEMP/$script"
           done
 
@@ -194,14 +194,15 @@ jobs:
           fi
           bash "$RUNNER_TEMP/deploy-live-guard.sh"
 
+      # MYK9-2605: the CLI sometimes finishes the upload, hangs five minutes and
+      # dies with "fetch failed". The script runs it with --debug, prints the
+      # debug tail of a failed attempt, retries once without rebuilding, and
+      # writes the url output only for a single https URL. Loaded from THIS
+      # workflow's revision by "Load this workflow's deploy guards".
       - name: Deploy the prebuilt output
         id: deploy
         if: steps.live.outputs.action == 'deploy'
-        run: |
-          set -euo pipefail
-          url="$(pnpm dlx "$VERCEL_CLI" deploy --prebuilt --prod --yes --token="$VERCEL_TOKEN")"
-          echo "url=$url" >>"$GITHUB_OUTPUT"
-          echo "Deployed: $url"
+        run: bash "$RUNNER_TEMP/vercel-deploy-prebuilt.sh"
 
       # MYK9-546: fail the run unless the deployment just published is READY,
       # belongs to this project and owns myk9show.com (the per-deployment URL

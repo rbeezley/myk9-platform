@@ -12,25 +12,23 @@
  */
 
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Wallet, Percent, AlertTriangle } from 'lucide-react';
+import { Wallet, Percent } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Skeleton } from '@/components/ui/skeleton';
 import { usePlatformFeeRatesQuery } from '@/hooks/queries/usePlatformFeeRates';
 import { formatPlatformFeeLabel, type PlatformFeeRates } from '@/store/cartStore.helpers';
 import { useUpdatePlatformFee } from '@/features/payments/useUpdatePlatformFee';
 import { usePlatformPayoutLedger } from '@/features/payments/usePlatformPayoutLedger';
-import type { LedgerRow } from '@/features/payments/payoutLedger';
 import { PlatformIncomeCard } from '@/features/financial/components/PlatformIncomeCard';
 import { usePlatformFinancialOverview } from '@/features/financial/components/usePlatformFinancialOverview';
 import type { OverviewChargeActivity } from './payoutLedgerEmptyState';
 import { PayoutBrakeCard } from './PayoutBrakeCard';
-import { LedgerError, LedgerSummary, LedgerTable, showLabel } from './PayoutLedgerTable';
+import { LedgerError, LedgerSummary, LedgerTable } from './PayoutLedgerTable';
+import { RefundDecisionAdvisory } from './RefundDecisionAdvisory';
 import { WaitingForYouBlock } from './WaitingForYouBlock';
 
 const MIN_PLATFORM_FEE_PERCENT = 0;
@@ -343,49 +341,6 @@ function PlatformFeeCard() {
         )}
       </CardContent>
     </Card>
-  );
-}
-
-function RefundDecisionAdvisory({ rows }: { rows: LedgerRow[] }) {
-  const unresolvedRows = rows.filter(row => row.unresolvedRefundDecisionCount > 0);
-  if (unresolvedRows.length === 0) return null;
-
-  const total = unresolvedRows.reduce((sum, row) => sum + row.unresolvedRefundDecisionCount, 0);
-
-  return (
-    <Alert className="border-warning/30 bg-warning/10">
-      <AlertTriangle className="h-4 w-4 !text-warning" aria-hidden="true" />
-      <AlertDescription className="space-y-2">
-        <p>
-          {total} pulled {total === 1 ? 'entry' : 'entries'} with unresolved refund decisions.
-          Resolve before payout or record the decision outside myK9.
-        </p>
-        <div className="flex flex-wrap gap-x-4 gap-y-2">
-          {unresolvedRows.map(row =>
-            row.showUnavailable ? (
-              /* No link for a show we could not read. Entry Management resolves
-                 the URL's show through the same reads that failed here, so the
-                 page would load with nothing selected — an affordance that
-                 cannot work is worse than none, because the operator spends the
-                 trip before learning that. */
-              <span key={row.showId} className="font-medium">
-                {showLabel(row)} ({row.unresolvedRefundDecisionCount})
-                <span className="text-muted-foreground"> — show record unavailable</span>
-              </span>
-            ) : (
-              <Link
-                key={row.showId}
-                className="font-medium text-primary underline underline-offset-4"
-                to={`/shows/${encodeURIComponent(row.showId)}/entries?tab=exceptions&exception=pulls`}
-                aria-label={`Review pulled entries for ${showLabel(row)}`}
-              >
-                {showLabel(row)} ({row.unresolvedRefundDecisionCount})
-              </Link>
-            )
-          )}
-        </div>
-      </AlertDescription>
-    </Alert>
   );
 }
 

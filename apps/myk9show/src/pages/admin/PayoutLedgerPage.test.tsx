@@ -322,6 +322,49 @@ describe('PayoutLedgerPage', () => {
     );
   });
 
+  it('names the show and the club and says the refund decision waits on the club', () => {
+    ledgerState.data = [{ ...row, unresolvedRefundDecisionCount: 2 }];
+
+    render(<PayoutLedgerPage />);
+
+    const line = screen.getByTestId('refund-decision-show');
+    expect(line).toHaveTextContent(
+      'Spring Trial, Club One: 2 pulled entries waiting on the club. Review pulled entries'
+    );
+    expect(screen.getByText(/these are waiting on the club/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Resolve before payout/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/outside myK9/i)).not.toBeInTheDocument();
+  });
+
+  it("links each ledger row's show name to that show", () => {
+    render(<PayoutLedgerPage />);
+
+    const table = screen.getByRole('table', { name: /payout ledger by show/i });
+    const [ledgerRow] = within(table).getAllByTestId('payout-ledger-row');
+    expect(within(ledgerRow).getByRole('link', { name: 'Spring Trial' })).toHaveAttribute(
+      'href',
+      '/shows/s1'
+    );
+  });
+
+  it('keeps plain text for a ledger row whose show is gone', () => {
+    ledgerState.data = [
+      {
+        ...row,
+        showId: 'deadbeef-0000-4000-8000-000000000000',
+        showName: null,
+        showUnavailable: true,
+      },
+    ];
+
+    render(<PayoutLedgerPage />);
+
+    const table = screen.getByRole('table', { name: /payout ledger by show/i });
+    const [ledgerRow] = within(table).getAllByTestId('payout-ledger-row');
+    expect(within(ledgerRow).getByText(/Show unavailable \(deadbeef\)/)).toBeInTheDocument();
+    expect(within(ledgerRow).queryByRole('link')).not.toBeInTheDocument();
+  });
+
   it('omits the refund advisory when every pulled entry is resolved', () => {
     ledgerState.data = [{ ...row, unresolvedRefundDecisionCount: 0 }];
 

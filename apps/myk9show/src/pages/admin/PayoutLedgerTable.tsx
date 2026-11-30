@@ -4,6 +4,7 @@
  */
 
 import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -229,8 +230,22 @@ function PayoutLedgerRow({ row, today }: { row: LedgerRow; today: string }) {
       <LedgerCell showId={row.showId} column="club" className="font-medium text-foreground">
         {row.clubName ?? <span className="text-muted-foreground">Unknown club</span>}
       </LedgerCell>
-      <LedgerCell showId={row.showId} column="show" className="font-medium text-foreground">
-        {showLabel(row)}
+      <LedgerCell
+        showId={row.showId}
+        column="show"
+        className="font-medium text-foreground break-words"
+      >
+        {/* A show we could not read keeps plain text: its page would open empty. */}
+        {row.showUnavailable ? (
+          showLabel(row)
+        ) : (
+          <Link
+            className="text-primary underline underline-offset-4"
+            to={`/shows/${encodeURIComponent(row.showId)}`}
+          >
+            {showLabel(row)}
+          </Link>
+        )}
       </LedgerCell>
       <LedgerCell showId={row.showId} column="collected" className="tabular-nums md:text-right">
         {formatCents(row.onlineCollectedCents)}

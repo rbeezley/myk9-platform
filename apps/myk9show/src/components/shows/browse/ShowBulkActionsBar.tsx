@@ -26,7 +26,11 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { FloatingBulkBar, BulkBarButton } from '@/components/list-toolkit';
 import type { EnhancedShow } from '@/hooks/useBrowseShowsData';
 import { SHOW_STATUS_VALUES, getStatusDescriptor } from '@/components/status';
-import { SHOW_ADMIN_COPY, bulkStatusPartialFailed } from '@/components/shows/showAdminErrorCopy';
+import {
+  SHOW_ADMIN_COPY,
+  bulkStatusPartialFailed,
+  closedShowsSkipped,
+} from '@/components/shows/showAdminErrorCopy';
 
 // Must stay in sync with the shows_status_check CHECK constraint
 // (migration 072): draft | published | upcoming | in_progress | completed | cancelled.
@@ -70,31 +74,52 @@ export const ShowBulkActionsBar: React.FC<ShowBulkActionsBarProps> = ({
     setError(null);
   };
 
+  // MYK9-2430: a closed show leaves Completed only through Reopen show, which reopens its trials
+  // and classes. A bulk status write would strand them completed, so closed shows are skipped.
+  const closedShows = selectedShows.filter(show => show.status === 'completed');
+  const openShows = selectedShows.filter(show => show.status !== 'completed');
+
+  const openStatusDialog = () => {
+    if (openShows.length === 0) {
+      notifications.info(closedShowsSkipped(closedShows.length));
+      return;
+    }
+    setPendingStatus('cancelled');
+    setCurrentDialog('status');
+  };
+
   const handleBulkStatusChange = async () => {
+    if (openShows.length === 0) {
+      // The selection turned all-closed while the dialog was open: nothing to write.
+      closeDialog();
+      notifications.info(closedShowsSkipped(closedShows.length));
+      return;
+    }
     setIsProcessing(true);
     setError(null);
 
     try {
       logger.debug('Bulk show status change', 'shows', {
         action: pendingStatus,
-        showIds: selectedShows.map(s => s.id),
+        showIds: openShows.map(s => s.id),
       });
 
       const results = await Promise.all(
-        selectedShows.map(show => updateShow(show.id, { status: pendingStatus }))
+        openShows.map(show => updateShow(show.id, { status: pendingStatus }))
       );
       const failedCount = results.filter(result => result.error).length;
-      if (failedCount === selectedShows.length) {
+      if (failedCount === openShows.length) {
         setError(SHOW_ADMIN_COPY.bulkStatusAllFailed);
         return;
       }
       if (failedCount > 0) {
         // Partial failure: refresh + clear selection so the succeeded subset
         // reflects immediately and a retry can't re-hit already-updated shows.
-        notifications.error(bulkStatusPartialFailed(failedCount, selectedShows.length), {
+        notifications.error(bulkStatusPartialFailed(failedCount, openShows.length), {
           description:
             'The other shows were updated. Select the ones that did not change and try again.',
         });
+        if (closedShows.length > 0) notifications.info(closedShowsSkipped(closedShows.length));
         closeDialog();
         onBulkComplete();
         return;
@@ -102,9 +127,10 @@ export const ShowBulkActionsBar: React.FC<ShowBulkActionsBarProps> = ({
 
       logger.info('Bulk status change complete', 'shows', {
         status: pendingStatus,
-        count: selectedShows.length,
+        count: openShows.length,
       });
 
+      if (closedShows.length > 0) notifications.info(closedShowsSkipped(closedShows.length));
       closeDialog();
       onBulkComplete();
     } catch {
@@ -157,10 +183,7 @@ export const ShowBulkActionsBar: React.FC<ShowBulkActionsBarProps> = ({
         busy={isProcessing}
       >
         <BulkBarButton
-          onClick={() => {
-            setPendingStatus('cancelled');
-            setCurrentDialog('status');
-          }}
+          onClick={openStatusDialog}
           icon={<XCircle className="h-4 w-4" aria-hidden="true" />}
         >
           Mark cancelled
@@ -186,8 +209,8 @@ export const ShowBulkActionsBar: React.FC<ShowBulkActionsBarProps> = ({
           <DialogHeader>
             <DialogTitle>Change Show Status</DialogTitle>
             <DialogDescription>
-              {statusOption?.label} for {selectedShows.length} selected show
-              {selectedShows.length !== 1 ? 's' : ''}?
+              {statusOption?.label} for {openShows.length} show
+              {openShows.length !== 1 ? 's' : ''}?
             </DialogDescription>
           </DialogHeader>
 
@@ -199,8 +222,16 @@ export const ShowBulkActionsBar: React.FC<ShowBulkActionsBarProps> = ({
               </Alert>
             )}
 
+            {closedShows.length > 0 && (
+              <Alert>
+                <AlertDescription>
+                  {closedShowsSkipped(closedShows.length, 'will')}
+                </AlertDescription>
+              </Alert>
+            )}
+
             <div className="max-h-40 overflow-y-auto space-y-1">
-              {selectedShows.map(show => (
+              {openShows.map(show => (
                 <div key={show.id} className="text-sm p-2 bg-muted rounded">
                   {show.name}, currently{' '}
                   <span className="font-medium">{showStatusLabel(show.status)}</span>

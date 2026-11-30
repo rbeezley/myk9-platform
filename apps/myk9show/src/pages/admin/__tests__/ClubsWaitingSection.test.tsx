@@ -24,7 +24,12 @@ vi.mock('@/hooks/queries/useClubsDatabase', () => ({
   },
 }));
 vi.mock('@/hooks/queries/useClubRegistryNumbers', () => ({
-  useClubRegistryNumbers: () => ({ data: { AKC: '777' }, isError: false, isPending: false }),
+  // Like TanStack Query v5: with no club id the query is disabled, and a disabled query
+  // with no data reports pending.
+  useClubRegistryNumbers: (clubId?: string) =>
+    clubId
+      ? { data: { AKC: '777' }, isError: false, isPending: false }
+      : { data: undefined, isError: false, isPending: true },
 }));
 vi.mock('@/services/database/club-access-requests', () => ({
   getPendingClubAccessRequests: mocks.requests,
@@ -84,6 +89,71 @@ describe('ClubsWaitingSection', () => {
     expect(screen.getAllByText('Heartland Dog Club')).toHaveLength(1);
     expect(screen.getByText(/Liz Beezley · liz@example.com/)).toBeInTheDocument();
     expect(screen.getByText('Club numbers: AKC #4521')).toBeInTheDocument();
+  });
+
+  it('says to reconnect, not "Loading clubs", when offline with nothing cached', async () => {
+    mocks.clubs.mockReturnValue({
+      data: undefined,
+      isPending: true,
+      isError: false,
+      isFetching: false,
+      fetchStatus: 'paused',
+      refetch,
+    });
+    render(<ClubsWaitingSection />, { initialRoute: '/admin/onboarding' });
+
+    expect(
+      await screen.findByText(
+        'You are offline. Connect to the internet to see the clubs waiting for approval.'
+      )
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Loading clubs…')).not.toBeInTheDocument();
+  });
+
+  it('offers only Decline for a club that was deleted, with the reason', async () => {
+    mocks.clubs.mockReturnValue({
+      data: [],
+      isPending: false,
+      isError: false,
+      isFetching: false,
+      refetch,
+    });
+    mocks.requests.mockResolvedValue([
+      { ...request, createdClub: { deletedAt: '2026-11-01T00:00:00Z', numbers: {} } },
+    ]);
+    const { user } = render(<ClubsWaitingSection />, { initialRoute: '/admin/onboarding' });
+
+    expect(
+      await screen.findByText('This club was deleted, so the request can only be declined.')
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Approve / })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Open the club' })).not.toBeInTheDocument();
+    expect(screen.getByText('Club numbers: AKC #4521')).toBeInTheDocument();
+    expect(screen.queryByText('Loading club numbers…')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Decline Heartland Dog Club' }));
+    expect(await screen.findByText('Decline Heartland Dog Club?')).toBeInTheDocument();
+    expect(screen.queryByText('Also delete this club')).not.toBeInTheDocument();
+  });
+
+  it("prints the club's current number, not the request's old copy", async () => {
+    mocks.requests.mockResolvedValue([
+      { ...request, createdClub: { deletedAt: null, numbers: { AKC: '9999' } } },
+    ]);
+    render(<ClubsWaitingSection />, { initialRoute: '/admin/onboarding' });
+
+    expect(await screen.findByText('Club numbers: AKC #9999')).toBeInTheDocument();
+    expect(screen.queryByText('Club numbers: AKC #4521')).not.toBeInTheDocument();
+  });
+
+  it('says no number on file when the club has none, never loading, though the request had one', async () => {
+    mocks.requests.mockResolvedValue([
+      { ...request, createdClub: { deletedAt: null, numbers: {} } },
+    ]);
+    render(<ClubsWaitingSection />, { initialRoute: '/admin/onboarding' });
+
+    expect(await screen.findByText('No club number on file')).toBeInTheDocument();
+    expect(screen.queryByText('Loading club numbers…')).not.toBeInTheDocument();
+    expect(screen.queryByText('Club numbers: AKC #4521')).not.toBeInTheDocument();
   });
 
   it('says nothing is waiting when a creator-filtered list is empty, never that all were approved', async () => {

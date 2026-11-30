@@ -21,6 +21,8 @@ export interface ClubAccessRequest {
   createdClubId: string | null;
   createdAt: string;
   reviewNote: string | null;
+  /** MYK9-2551: the club as it is now, read with the request. Absent when no club was created. */
+  createdClub?: { deletedAt: string | null; numbers: ClubRegistryNumbers } | null;
 }
 
 interface ClubAccessRequestDbRow {
@@ -35,6 +37,10 @@ interface ClubAccessRequestDbRow {
   created_club_id?: string | null;
   created_at: string;
   review_note: string | null;
+  created_club?: {
+    deleted_at: string | null;
+    club_registry_numbers: { organization: string; number: string | null }[] | null;
+  } | null;
   requester:
     | { first_name: string | null; last_name: string | null; email: string | null }
     | { first_name: string | null; last_name: string | null; email: string | null }[]
@@ -59,6 +65,19 @@ function mapClubAccessRequest(row: ClubAccessRequestDbRow): ClubAccessRequest {
     createdClubId: row.created_club_id ?? null,
     createdAt: row.created_at,
     reviewNote: row.review_note,
+    createdClub: row.created_club
+      ? {
+          deletedAt: row.created_club.deleted_at,
+          numbers: normalizeClubRegistryNumbers(
+            Object.fromEntries(
+              (row.created_club.club_registry_numbers ?? []).map(entry => [
+                entry.organization,
+                entry.number,
+              ])
+            )
+          ),
+        }
+      : null,
   };
 }
 
@@ -66,7 +85,7 @@ export async function getPendingClubAccessRequests(): Promise<ClubAccessRequest[
   const { data, error } = await supabase
     .from('club_access_requests')
     .select(
-      '*, requester:people!club_access_requests_requester_person_id_fkey(first_name,last_name,email)'
+      '*, requester:people!club_access_requests_requester_person_id_fkey(first_name,last_name,email), created_club:clubs!club_access_requests_created_club_id_fkey(deleted_at,club_registry_numbers(organization,number))'
     )
     .eq('status', 'pending')
     .order('created_at', { ascending: false });

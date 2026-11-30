@@ -23,6 +23,16 @@ export const SHOW_ADMIN_COPY = {
     "We couldn't add this judge. Search the judge list for them before you try again.",
 } as const;
 
+/**
+ * A closed show is reopened from its Results tab; the bulk bar leaves it as it is (MYK9-2526).
+ * `will` is for the confirm dialog, before anything has happened; `was` is for the toast after.
+ */
+export function closedShowsSkipped(count: number, tense: 'will' | 'was' = 'was'): string {
+  const one = count === 1;
+  const verb = tense === 'will' ? 'will be' : one ? 'was' : 'were';
+  return `${count} closed ${one ? 'show' : 'shows'} ${verb} left as ${one ? 'it is' : 'they are'}. Reopen a closed show with Reopen show on its Results tab first.`;
+}
+
 /** Some, not all, of the selected shows were refused. */
 export function bulkStatusPartialFailed(failedCount: number, total: number): string {
   return `We couldn't change ${failedCount} of ${total} shows.`;

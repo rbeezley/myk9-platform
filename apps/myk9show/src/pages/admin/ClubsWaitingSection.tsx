@@ -46,6 +46,7 @@ export function ClubsWaitingSection() {
   const {
     rows,
     isPending,
+    isOffline,
     isError,
     isFetching: isRefreshing,
     refresh,
@@ -197,6 +198,10 @@ export function ClubsWaitingSection() {
             Try again
           </Button>
         </div>
+      ) : isOffline ? (
+        <p role="status" className="text-base text-muted-foreground">
+          You are offline. Connect to the internet to see the clubs waiting for approval.
+        </p>
       ) : isPending ? (
         <p role="status" className="text-base text-muted-foreground">
           Loading clubs…

@@ -47,7 +47,7 @@ export function LedgerSummary({ rows }: { rows: LedgerRow[] }) {
           {formatCents(outstandingCents)}
         </dd>
         <dd className="mt-2 text-sm text-muted-foreground">
-          Online fees collected but not yet paid out, across every show — including shows with no
+          Online fees collected but not yet paid out, across every show, including shows with no
           payout record yet.
         </dd>
       </div>

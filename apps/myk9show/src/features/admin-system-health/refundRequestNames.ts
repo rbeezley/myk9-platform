@@ -132,12 +132,21 @@ export type RefundQueueState =
   | { kind: 'error' }
   | { kind: 'ready'; requests: RefundRequest[]; stale: 'offline' | 'error' | null };
 
-export function refundQueueState(query: {
-  data: RefundRequest[] | undefined;
-  error: unknown;
-  fetchStatus?: string;
-}): RefundQueueState {
-  const paused = query.fetchStatus === 'paused';
+export function refundQueueState(
+  query: {
+    data: RefundRequest[] | undefined;
+    error: unknown;
+    fetchStatus?: string;
+  },
+  /**
+   * The device's connectivity. A read that finished before the connection
+   * dropped stays `idle`, not `paused`, until the next fetch is tried, so
+   * offline cached rows are a last check as soon as connectivity drops
+   * (Codex review on #4625).
+   */
+  online = true
+): RefundQueueState {
+  const paused = query.fetchStatus === 'paused' || !online;
   if (query.data === undefined) {
     if (paused) return { kind: 'offline' };
     if (query.error) return { kind: 'error' };

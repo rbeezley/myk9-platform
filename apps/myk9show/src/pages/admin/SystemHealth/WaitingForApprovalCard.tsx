@@ -12,30 +12,29 @@
  */
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
+import { useOnlineStatus } from '@/lib/networkUtils';
 import { useRefundRequests } from '@/features/admin-system-health/useRefundRequests';
 import { refundQueueState } from '@/features/admin-system-health/refundRequestNames';
 import { WAITING_FOR_YOU_HREF } from '../WaitingForYouBlock';
 import { BoardCard, Eyebrow } from './HealthBoardPrimitives';
 
 /**
- * Splits what needs the admin (pending, or failed: approve again or resolve)
- * from what is already approved and with Stripe (awaiting_stripe, whose only
- * action is Check status), so an approval in flight never reads as another
- * approval owed (Codex review on #4625).
+ * Counts every OPEN refund request: pending, failed, and approved but not yet
+ * confirmed by Stripe. Not split by state, because an approval left open by an
+ * ambiguous Stripe answer may not exist at Stripe and needs Check status; the
+ * block says per row what each one needs (Codex review on #4625).
  */
 function countLine(state: ReturnType<typeof refundQueueState>): string {
-  if (state.kind === 'loading') return 'Checking refunds waiting for you';
+  if (state.kind === 'loading') return 'Checking open refund requests';
   if (state.kind === 'offline') return 'Can\u2019t check refunds while offline';
-  if (state.kind === 'error') return 'Couldn\u2019t check refunds waiting for you';
-  const withStripe = state.requests.filter(r => r.status === 'awaiting_stripe').length;
-  const needYou = state.requests.length - withStripe;
-  let line = `${needYou} ${needYou === 1 ? 'refund' : 'refunds'} waiting for you`;
-  if (withStripe > 0) line += `, ${withStripe} approved and with Stripe`;
-  return state.stale ? `${line}, at the last check` : line;
+  if (state.kind === 'error') return 'Couldn\u2019t check open refund requests';
+  const n = state.requests.length;
+  const line = `${n} open refund ${n === 1 ? 'request' : 'requests'}`;
+  return state.stale ? `${line} at the last check` : line;
 }
 
 export function WaitingForApprovalCard() {
-  const state = refundQueueState(useRefundRequests());
+  const state = refundQueueState(useRefundRequests(), useOnlineStatus());
   return (
     <BoardCard>
       <Eyebrow>Waiting for you</Eyebrow>

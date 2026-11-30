@@ -248,7 +248,7 @@ describe('SystemHealthPage', () => {
 
     expect(screen.getByText(/system health didn.t load/i)).toBeInTheDocument();
     expect(screen.getByText('Unresolved alerts')).toBeInTheDocument();
-    expectWaitingCountLink('0 refunds waiting for you');
+    expectWaitingCountLink('0 open refund requests');
   });
 
   it('renders a loading state while fetching', () => {
@@ -267,7 +267,7 @@ describe('SystemHealthPage', () => {
     render(<SystemHealthPage />);
 
     expect(screen.getByText('Unresolved alerts')).toBeInTheDocument();
-    expectWaitingCountLink('0 refunds waiting for you');
+    expectWaitingCountLink('0 open refund requests');
   });
 
   it('shows the waiting count as a link to the block once the board loads', () => {
@@ -280,10 +280,10 @@ describe('SystemHealthPage', () => {
 
     render(<SystemHealthPage />);
 
-    expectWaitingCountLink('1 refund waiting for you');
+    expectWaitingCountLink('1 open refund request');
   });
 
-  it('does not count an approval Stripe is still processing as one waiting for you', () => {
+  it('counts an approval Stripe has not confirmed as open, never as "with Stripe"', () => {
     vi.mocked(useRefundRequests).mockReturnValueOnce({
       data: [
         { id: 'rr-1', status: 'pending' },
@@ -296,7 +296,8 @@ describe('SystemHealthPage', () => {
 
     render(<SystemHealthPage />);
 
-    expectWaitingCountLink('1 refund waiting for you, 1 approved and with Stripe');
+    expectWaitingCountLink('2 open refund requests');
+    expect(screen.queryByText(/with Stripe/)).not.toBeInTheDocument();
   });
 
   it('never says 0 waiting when the refund read failed', () => {
@@ -309,7 +310,7 @@ describe('SystemHealthPage', () => {
 
     render(<SystemHealthPage />);
 
-    expectWaitingCountLink(/Couldn.t check refunds waiting for you/);
+    expectWaitingCountLink(/Couldn.t check open refund requests/);
     expect(screen.queryByText(/0 refunds/)).not.toBeInTheDocument();
   });
 

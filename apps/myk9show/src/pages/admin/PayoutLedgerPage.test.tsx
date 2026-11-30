@@ -109,6 +109,8 @@ vi.mock('@/features/admin-system-health/useRefundRequests', () => ({
   useApproveRefundRequest: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useResolveRefundRequest: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
+const online = vi.hoisted(() => ({ value: true }));
+vi.mock('@/lib/networkUtils', () => ({ useOnlineStatus: () => online.value }));
 vi.mock('@/features/admin-system-health/useRefundRequestNames', () => ({
   useRefundRequestNames: () => ({
     data: {
@@ -1070,6 +1072,7 @@ const waitingPayoutRow: LedgerRow = {
 
 describe('PayoutLedgerPage: the "Waiting for you" block (MYK9-2538)', () => {
   beforeEach(() => {
+    online.value = true;
     ledgerState.fetchStatus = 'idle';
     ledgerState.data = [row];
     ledgerState.isLoading = false;
@@ -1099,7 +1102,7 @@ describe('PayoutLedgerPage: the "Waiting for you" block (MYK9-2538)', () => {
     render(<PayoutLedgerPage />);
     const refund = within(block()).getByTestId('waiting-refund');
     expect(refund).toHaveTextContent('Club One, Spring Trial');
-    expect(refund).toHaveTextContent('$35.00 back to the card that paid');
+    expect(refund).toHaveTextContent('$35.00 back to the original payment method');
     expect(refund).toHaveTextContent('Exhibitor: Jane Smith');
     expect(within(block()).getByTestId('payout-approval-section-stub')).toBeInTheDocument();
     expect(within(block()).queryByText(/Nothing is waiting/)).not.toBeInTheDocument();
@@ -1150,6 +1153,19 @@ describe('PayoutLedgerPage: the "Waiting for you" block (MYK9-2538)', () => {
     ).toBeInTheDocument();
     expect(within(block()).getByTestId('payout-approval-section-stub')).toBeInTheDocument();
     ledgerState.fetchStatus = 'idle';
+  });
+
+  it('withholds the all-clear as soon as connectivity drops, while both reads are still idle', () => {
+    online.value = false;
+    render(<PayoutLedgerPage />);
+    expect(screen.queryByText(/Nothing is waiting/)).not.toBeInTheDocument();
+    expect(
+      within(block()).getByText(/No payout was waiting at the last check/)
+    ).toBeInTheDocument();
+    expect(
+      within(block()).getByText(/No refund was waiting at the last check/)
+    ).toBeInTheDocument();
+    online.value = true;
   });
 
   it('scrolls to the block when opened at #waiting-for-you', () => {

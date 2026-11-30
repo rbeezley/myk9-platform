@@ -32,6 +32,7 @@ import {
   useApproveRefundRequest,
   useRefundRequests,
 } from '@/features/admin-system-health/useRefundRequests';
+import { useOnlineStatus } from '@/lib/networkUtils';
 import { useRefundRequestNames } from '@/features/admin-system-health/useRefundRequestNames';
 import {
   approvalSuccessMessage,
@@ -76,15 +77,20 @@ function RefundRequestRow({ request, names }: { request: RefundRequest; names: R
           payment link for another exhibitor, and Stripe refunds the one card
           that paid (Codex review on #4625). */}
       <p className="text-sm">
-        <span className="font-semibold tabular-nums">{amount}</span> back to the card that paid
+        <span className="font-semibold tabular-nums">{amount}</span> back to the original payment
+        method
       </p>
       <p className="text-sm">
         <span className="text-muted-foreground">{names.exhibitorLabel}: </span>
         {names.exhibitor}
       </p>
       <p className="text-sm">{refundReasonText(request)}</p>
+      {/* awaiting_stripe includes an approval whose Stripe call answered
+          ambiguously, so the refund may not exist: never "with Stripe". */}
       {request.status === 'awaiting_stripe' && (
-        <p className="text-sm text-muted-foreground">Submitted to Stripe, not finished yet.</p>
+        <p className="text-sm text-muted-foreground">
+          Approved. Stripe has not confirmed the refund yet; use Check status.
+        </p>
       )}
       {failure && (
         <p className="break-words text-sm text-destructive [overflow-wrap:anywhere]">
@@ -115,8 +121,9 @@ function RefundRequestRow({ request, names }: { request: RefundRequest; names: R
               <AlertDialogHeader>
                 <AlertDialogTitle>Refund {amount}?</AlertDialogTitle>
                 <AlertDialogDescription>
-                  Stripe returns {amount} to the card that paid {request.paymentIntentId}. The money
-                  comes from the platform balance and cannot be taken back.
+                  Stripe returns {amount} to the original payment method of{' '}
+                  {request.paymentIntentId}. The money comes from the platform balance and cannot be
+                  taken back.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
@@ -140,7 +147,7 @@ function RefundRequestRow({ request, names }: { request: RefundRequest; names: R
  */
 export function RefundRequestsSection() {
   const query = useRefundRequests();
-  const state = refundQueueState(query);
+  const state = refundQueueState(query, useOnlineStatus());
   const requests = state.kind === 'ready' ? state.requests : undefined;
   const { data: names } = useRefundRequestNames(requests);
 

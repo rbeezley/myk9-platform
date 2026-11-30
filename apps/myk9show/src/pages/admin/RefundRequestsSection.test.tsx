@@ -19,6 +19,8 @@ import {
   KNOWN_REFUND_REASONS,
   SHOW_GONE,
   SHOW_UNREADABLE,
+  refundQueueKnownEmpty,
+  refundQueueState,
   refundReasonText,
   type RefundNameLookup,
 } from '@/features/admin-system-health/refundRequestNames';
@@ -113,7 +115,7 @@ describe('RefundRequestsSection', () => {
     render(<RefundRequestsSection />);
     const row = screen.getByTestId('waiting-refund');
     expect(row).toHaveTextContent('Club One, Spring Trial');
-    expect(row).toHaveTextContent('$42.50 back to the card that paid');
+    expect(row).toHaveTextContent('$42.50 back to the original payment method');
     expect(row).toHaveTextContent('Exhibitor: Jane Smith');
     expect(row).toHaveTextContent('Paid after the cart was abandoned, so no entries were made.');
     expect(row).not.toHaveTextContent('cart_abandoned');
@@ -286,7 +288,10 @@ describe('RefundRequestsSection', () => {
   it('labels a request waiting on Stripe as submitted, with Check status', () => {
     withData([request({ status: 'awaiting_stripe' })]);
     render(<RefundRequestsSection />);
-    expect(screen.getByText('Submitted to Stripe, not finished yet.')).toBeInTheDocument();
+    expect(
+      screen.getByText('Approved. Stripe has not confirmed the refund yet; use Check status.')
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/with Stripe/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Check status' })).toBeInTheDocument();
   });
 });
@@ -390,6 +395,16 @@ describe('refundReasonText', () => {
     expect(refundReasonText({ reason: 'some_new_code', kind: 'unfulfilled_charge' })).toBe(
       'Paid checkout that created no entries.'
     );
+  });
+});
+
+describe('refundQueueState', () => {
+  it('treats an idle cached read as a last check once the device is offline', () => {
+    const idle = { data: [], error: null, fetchStatus: 'idle' };
+    expect(refundQueueKnownEmpty(refundQueueState(idle, true))).toBe(true);
+    const offline = refundQueueState(idle, false);
+    expect(offline).toEqual({ kind: 'ready', requests: [], stale: 'offline' });
+    expect(refundQueueKnownEmpty(offline)).toBe(false);
   });
 });
 

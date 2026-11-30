@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { LedgerRow } from '@/features/payments/payoutLedger';
 import { payoutsInApprovalQueue } from '@/features/payments/payoutApproval';
+import { useOnlineStatus } from '@/lib/networkUtils';
 import { useRefundRequests } from '@/features/admin-system-health/useRefundRequests';
 import {
   refundQueueKnownEmpty,
@@ -84,6 +85,10 @@ function PayoutPart({ ledger }: { ledger: WaitingLedgerState }) {
 
 export function WaitingForYouBlock({ ledger }: { ledger: WaitingLedgerState }) {
   const refundQuery = useRefundRequests();
+  // Connectivity, not only fetchStatus: a finished read stays idle after the
+  // connection drops, until the next fetch is tried (Codex review on #4625).
+  const online = useOnlineStatus();
+  const ledgerView = online ? ledger : { ...ledger, fetchStatus: 'paused' };
   const ref = useRef<HTMLElement>(null);
   const { hash } = useLocation();
 
@@ -95,10 +100,11 @@ export function WaitingForYouBlock({ ledger }: { ledger: WaitingLedgerState }) {
   const payoutsKnownEmpty =
     !ledger.isLoading &&
     !ledger.isError &&
-    ledger.fetchStatus !== 'paused' &&
+    ledgerView.fetchStatus !== 'paused' &&
     ledger.rows !== undefined &&
     payoutsInApprovalQueue(ledger.rows).length === 0;
-  const allClear = payoutsKnownEmpty && refundQueueKnownEmpty(refundQueueState(refundQuery));
+  const allClear =
+    payoutsKnownEmpty && refundQueueKnownEmpty(refundQueueState(refundQuery, online));
 
   return (
     <section
@@ -120,7 +126,7 @@ export function WaitingForYouBlock({ ledger }: { ledger: WaitingLedgerState }) {
           ) : (
             <>
               <RefundRequestsSection />
-              <PayoutPart ledger={ledger} />
+              <PayoutPart ledger={ledgerView} />
             </>
           )}
         </CardContent>

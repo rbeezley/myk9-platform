@@ -97,6 +97,18 @@ describe('EmailStatusIcon', () => {
         <EmailStatusIcon status="bounced" errorMessage="provider_http_500" />
       );
       expect(container.textContent).not.toContain('provider_http_500');
+      expect(screen.getByTitle('Email bounced: the email service refused it')).toBeInTheDocument();
+    });
+
+    it.each([
+      ['email_not_configured', 'email sending is not set up'],
+      ['recipient_unresolved', 'no recipient could be found'],
+      ['recipient_unavailable', 'no recipient could be found'],
+      ['provider_http_422', 'the email service refused it'],
+    ])('says %s in plain words', (code, words) => {
+      const { container } = render(<EmailStatusIcon status="failed" errorMessage={code} />);
+      expect(screen.getByTitle(`Email failed: ${words}`)).toBeInTheDocument();
+      expect(container.textContent).not.toContain(code);
     });
   });
 });

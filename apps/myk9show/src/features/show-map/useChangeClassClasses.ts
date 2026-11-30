@@ -4,7 +4,12 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getTrialRegistry } from '@/features/registries';
 import { queryKeys } from '@/lib/queryClient';
 
-import { replicatedClassesTable, replicatedTrialsTable } from '@/services/replication';
+import { isShowClosedOut } from '@/features/show-workbench/showCloseOutShow';
+import {
+  replicatedClassesTable,
+  replicatedShowsTable,
+  replicatedTrialsTable,
+} from '@/services/replication';
 import type { BuildShowMapTreeInput } from './showMapTypes';
 
 type ChangeClassClass = BuildShowMapTreeInput['classes'][number];
@@ -60,4 +65,20 @@ export function useChangeClassClasses(showId: string): ChangeClassClass[] | unde
     },
   });
   return data;
+}
+
+/**
+ * Whether the show is closed, from the replicated show row, for the entry form's Change class
+ * reason (MYK9-2606). Same predicate the close-out and Reopen show controls use. Unknown (not yet
+ * read, or no row) reads as not closed, so the original reasons still show.
+ */
+export function useIsShowClosed(showId: string): boolean {
+  const { data } = useQuery({
+    queryKey: [...queryKeys.show(showId), 'closed-out'],
+    enabled: Boolean(showId),
+    staleTime: 0,
+    networkMode: 'always',
+    queryFn: async () => isShowClosedOut((await replicatedShowsTable.get(showId))?.status),
+  });
+  return data ?? false;
 }

@@ -16,6 +16,12 @@ import type { ShowMapStatusKind } from './showMapTypes';
  * 30 minutes before judging starts; ASCA 1.5.15: silent on timing) are deliberately not enforced,
  * the same way the 30-minute deadline never was (owner, 2026-11-27: all registries); AKC and UKC
  * get a one-line note instead (`getChangeClassNote`).
+ *
+ * On a CLOSED show, class change goes through Reopen show (owner, 2026-11-29, MYK9-2606): close
+ * finishes every class and the server moves an entry only into an open class, so the finished-class
+ * reason gives way to `CHANGE_CLASS_REOPEN_REASON`. A cancelled class keeps its own reason, because
+ * Reopen show restores it as cancelled. The entry-level reasons still come first, because
+ * reopening cures none of them.
  */
 export interface ChangeClassFacts {
   /** Raw `entries.entry_status`. */
@@ -24,6 +30,8 @@ export interface ChangeClassFacts {
   runStatusKind?: ShowMapStatusKind | undefined;
   /** `classifyClassStatus(class.status)?.kind`; absent reads as not started. Only complete and muted block. */
   classStatusKind?: ShowMapStatusKind | undefined;
+  /** The show is closed (`isShowClosedOut(show.status)`); absent reads as not closed. */
+  isShowClosed?: boolean | undefined;
 }
 
 const NOT_RUN_OR_ATTENTION: ReadonlySet<ShowMapStatusKind | undefined> = new Set([
@@ -34,12 +42,14 @@ const NOT_RUN_OR_ATTENTION: ReadonlySet<ShowMapStatusKind | undefined> = new Set
 
 /** Shown beside Change class when there is no connection; both desks say it in these words. */
 export const CHANGE_CLASS_OFFLINE_REASON = 'Changing a class needs a connection.';
+/** Shown beside Change class on a closed show, where the class is finished (a cancelled class keeps its own reason). */
+export const CHANGE_CLASS_REOPEN_REASON = 'Reopen the show to change a class.';
 /** Shown beside Change handler when there is no connection (the handler save is online-only). */
 export const CHANGE_HANDLER_OFFLINE_REASON = 'Changing a handler needs a connection.';
 
 /** Why this entry cannot change class, in words for the secretary; null when it can. */
 export function getChangeClassBlock(facts: ChangeClassFacts): string | null {
-  const { entryStatus, runStatusKind, classStatusKind } = facts;
+  const { entryStatus, runStatusKind, classStatusKind, isShowClosed } = facts;
   if (!NOT_RUN_OR_ATTENTION.has(runStatusKind)) {
     if (runStatusKind === 'complete') return 'This entry has already run.';
     if (runStatusKind === 'active') return 'This entry is in the ring.';
@@ -52,7 +62,9 @@ export function getChangeClassBlock(facts: ChangeClassFacts): string | null {
   if (!isOnClassRunList({ entryStatus: entryStatus ?? undefined }))
     return 'This entry is withdrawn or scratched.';
   // A started class (active) still takes the change; only a finished or cancelled one cannot.
-  if (classStatusKind === 'complete') return 'Its class is finished.';
+  if (classStatusKind === 'complete') {
+    return isShowClosed ? CHANGE_CLASS_REOPEN_REASON : 'Its class is finished.';
+  }
   if (classStatusKind === 'muted') return 'Its class was cancelled.';
   return null;
 }

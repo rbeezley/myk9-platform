@@ -14,6 +14,7 @@ import { EntryListCard } from '../EntryListCard';
 
 vi.mock('@/features/show-map/useChangeClassClasses', () => ({
   useChangeClassClasses: () => [{ id: 'class-1', status: 'not_started' }],
+  useIsShowClosed: () => false,
 }));
 
 const entry: EntryManagementEntry = {

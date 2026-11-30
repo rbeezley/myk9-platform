@@ -1,6 +1,7 @@
-// Refunds awaiting approval, on the /admin/health board beside the unresolved
-// alerts that announce them (MYK9-876). Extends the existing money-path
-// surface rather than adding an admin page.
+// Refunds awaiting approval, in the "Waiting for you" block at the top of
+// /admin/payouts (MYK9-2538, owner decision 2026-11-27: "On Payouts, at the
+// top"). Moved from /admin/health, where it sat beside the alerts that announce
+// it (MYK9-876); System health keeps a count that links here.
 //
 // INTENT: refunds are never automatic. A person reads what is owed and why,
 // then makes one explicit, confirmed approval per refund; there is no bulk
@@ -8,8 +9,8 @@
 // A charge honored another way is retired with "Resolve without refund"
 // (note required), never left pending for someone to approve later.
 
-import { useState, type ReactNode } from 'react';
-import { AlertTriangle, CheckCircle2, WifiOff } from 'lucide-react';
+import { useState } from 'react';
+import { AlertTriangle, WifiOff } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   AlertDialog,
@@ -23,25 +24,31 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/common/SkeletonLoaders';
-import { BoardCard, Eyebrow } from './SystemHealth/HealthBoardPrimitives';
 import { ResolveWithoutRefundButton } from './ResolveWithoutRefundButton';
 import {
   useApproveRefundRequest,
   useRefundRequests,
 } from '@/features/admin-system-health/useRefundRequests';
+import { useRefundRequestNames } from '@/features/admin-system-health/useRefundRequestNames';
 import {
   approvalSuccessMessage,
   approveActionLabel,
   canResolveWithoutRefund,
   failedRowCopy,
   formatRefundAmount,
-  refundKindLabel,
   type RefundRequest,
 } from '@/features/admin-system-health/refundRequestsPresentation';
+import {
+  refundQueueState,
+  refundReasonText,
+  resolveRefundRowNames,
+  type RefundRowNames,
+} from '@/features/admin-system-health/refundRequestNames';
 
-function RefundRequestRow({ request }: { request: RefundRequest }) {
+function RefundRequestRow({ request, names }: { request: RefundRequest; names: RefundRowNames }) {
   const { mutateAsync, isPending } = useApproveRefundRequest(request.status);
   const [isOpen, setIsOpen] = useState(false);
   const amount = formatRefundAmount(request.amountCents);
@@ -58,21 +65,29 @@ function RefundRequestRow({ request }: { request: RefundRequest }) {
   }
 
   return (
-    <div className="border-b border-border py-3 last:border-b-0">
-      <div className="flex items-start justify-between gap-2">
-        <p className="min-w-0 font-medium">{refundKindLabel(request.kind)}</p>
-        <span className="shrink-0 font-mono text-sm tabular-nums">{amount}</span>
+    <li className="space-y-2 rounded-xl border border-border p-4" data-testid="waiting-refund">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="min-w-0 font-medium">
+          {names.club}, {names.show}
+        </p>
+        <Badge variant="outline">Refund</Badge>
       </div>
-      <p className="mt-0.5 break-words text-sm text-muted-foreground [overflow-wrap:anywhere]">
-        Payment {request.paymentIntentId} · reason {request.reason}
-        {request.status === 'awaiting_stripe' && ' · submitted to Stripe, not finished yet'}
+      <p className="text-sm">
+        <span className="font-semibold tabular-nums">{amount}</span> to {names.exhibitor}
       </p>
+      <p className="text-sm">{refundReasonText(request)}</p>
+      {request.status === 'awaiting_stripe' && (
+        <p className="text-sm text-muted-foreground">Submitted to Stripe, not finished yet.</p>
+      )}
       {failure && (
-        <p className="mt-0.5 break-words text-sm text-destructive [overflow-wrap:anywhere]">
+        <p className="break-words text-sm text-destructive [overflow-wrap:anywhere]">
           {failure.message}
         </p>
       )}
-      <div className="mt-2 flex flex-wrap justify-end gap-2">
+      <p className="break-words text-xs text-muted-foreground [overflow-wrap:anywhere]">
+        Stripe payment <span className="font-mono">{request.paymentIntentId}</span>
+      </p>
+      <div className="flex flex-wrap gap-2">
         {canResolveWithoutRefund(request.status) && (
           <ResolveWithoutRefundButton
             requestId={request.id}
@@ -85,7 +100,7 @@ function RefundRequestRow({ request }: { request: RefundRequest }) {
         {!resolveIsPrimary && (
           <AlertDialog open={isOpen} onOpenChange={setIsOpen}>
             <AlertDialogTrigger asChild>
-              <Button variant="outline" disabled={isPending}>
+              <Button variant="outline" className="min-h-11" disabled={isPending}>
                 {approveActionLabel(request.status)}
               </Button>
             </AlertDialogTrigger>
@@ -107,77 +122,74 @@ function RefundRequestRow({ request }: { request: RefundRequest }) {
           </AlertDialog>
         )}
       </div>
-    </div>
+    </li>
   );
 }
 
+/**
+ * The refund part of the "Waiting for you" block. A queue read and found empty
+ * renders nothing: the block owns the one "Nothing is waiting" line, and says it
+ * only when the payouts are known empty too. Every other state is said aloud.
+ */
 export function RefundRequestsSection() {
-  const { data, error, fetchStatus, refetch } = useRefundRequests();
-  // `data === undefined` means the queue was NEVER read, which is not the same
-  // as reading it and finding it empty. A first read that is paused for want of
-  // a network has isLoading false (isLoading = isPending && isFetching), no
-  // error and no data, so it must not fall through to "No refunds waiting"
-  // (MYK9-991). Only a successful empty response may claim the queue is empty.
-  const isPaused = fetchStatus === 'paused';
+  const query = useRefundRequests();
+  const state = refundQueueState(query);
+  const requests = state.kind === 'ready' ? state.requests : undefined;
+  const { data: names } = useRefundRequestNames(requests);
 
-  let body: ReactNode;
-  if (data === undefined) {
-    if (isPaused) {
-      body = (
-        <p role="status" className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
-          <WifiOff className="h-4 w-4" aria-hidden="true" />
-          Can&rsquo;t check refunds while offline. The queue will load when you&rsquo;re back
-          online.
-        </p>
-      );
-    } else if (error) {
-      body = (
-        <Alert variant="destructive" className="bg-destructive/10">
-          <AlertTriangle className="h-5 w-5" aria-hidden="true" />
-          <AlertTitle>Couldn&rsquo;t load refunds</AlertTitle>
-          <AlertDescription>
-            <p>The refund queue read failed. Confirm you have site-admin access and try again.</p>
-            <Button variant="outline" className="mt-2" onClick={() => void refetch()}>
-              Try again
-            </Button>
-          </AlertDescription>
-        </Alert>
-      );
-    } else {
-      // Fetching, or pending before the first fetch has started.
-      body = (
-        <div role="status" aria-label="Loading refunds awaiting approval">
-          <Skeleton className="h-12 rounded-md" />
-        </div>
-      );
-    }
-  } else {
-    body = (
-      <>
-        {(isPaused || error) && (
-          <p role="status" className="flex items-center gap-2 pb-2 text-sm text-muted-foreground">
-            <WifiOff className="h-4 w-4" aria-hidden="true" />
-            {isPaused
-              ? 'Offline. Showing the last queue we loaded; it may be out of date.'
-              : 'Couldn\u2019t refresh. Showing the last queue we loaded; it may be out of date.'}
-          </p>
-        )}
-        {data.length > 0 ? (
-          data.map(request => <RefundRequestRow key={request.id} request={request} />)
-        ) : (
-          <p className="flex items-center gap-2 py-6 text-center text-sm text-muted-foreground">
-            <CheckCircle2 className="h-4 w-4 text-success" aria-hidden="true" />
-            No refunds waiting.
-          </p>
-        )}
-      </>
+  if (state.kind === 'offline') {
+    return (
+      <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+        <WifiOff className="h-4 w-4" aria-hidden="true" />
+        Can&rsquo;t check refunds while offline. The queue will load when you&rsquo;re back online.
+      </p>
     );
   }
+  if (state.kind === 'error') {
+    return (
+      <Alert variant="destructive" className="bg-destructive/10">
+        <AlertTriangle className="h-5 w-5" aria-hidden="true" />
+        <AlertTitle>Couldn&rsquo;t load refunds</AlertTitle>
+        <AlertDescription>
+          <p>The refund queue read failed. Confirm you have site-admin access and try again.</p>
+          <Button variant="outline" className="mt-2" onClick={() => void query.refetch()}>
+            Try again
+          </Button>
+        </AlertDescription>
+      </Alert>
+    );
+  }
+  if (state.kind === 'loading') {
+    return (
+      <div role="status" aria-label="Loading refunds awaiting approval">
+        <Skeleton className="h-12 rounded-md" />
+      </div>
+    );
+  }
+  if (state.requests.length === 0 && state.stale === null) return null;
 
   return (
-    <BoardCard>
-      <Eyebrow>Refunds awaiting approval</Eyebrow>
-      <div className="mt-2">{body}</div>
-    </BoardCard>
+    <div className="space-y-3">
+      {state.stale && (
+        <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+          <WifiOff className="h-4 w-4" aria-hidden="true" />
+          {state.stale === 'offline' ? 'Offline.' : 'Couldn\u2019t refresh refunds.'}{' '}
+          {state.requests.length > 0
+            ? 'Showing the last queue we loaded; it may be out of date.'
+            : 'No refund was waiting at the last check; that may be out of date.'}
+        </p>
+      )}
+      {state.requests.length > 0 && (
+        <ul className="space-y-3" aria-label="Refunds waiting for approval">
+          {state.requests.map(request => (
+            <RefundRequestRow
+              key={request.id}
+              request={request}
+              names={resolveRefundRowNames(request, names)}
+            />
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

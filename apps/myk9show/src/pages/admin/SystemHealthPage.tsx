@@ -49,7 +49,6 @@ import { cn } from '@/lib/utils';
 import { useListUrlParams } from '@/hooks/useListUrlParams';
 import { ListResultLine, ListViewTabs, type ListView } from '@/components/list-toolkit';
 import { OperatorAlertsSection } from './OperatorAlertsSection';
-import { RefundRequestsSection } from './RefundRequestsSection';
 import {
   BoardCard,
   BoardError,
@@ -59,6 +58,7 @@ import {
 } from './SystemHealth/HealthBoardPrimitives';
 import { HealthCheckRow } from './SystemHealth/HealthCheckRow';
 import { PhoneAlertsCard } from './SystemHealth/PhoneAlertsCard';
+import { WaitingForApprovalCard } from './SystemHealth/WaitingForApprovalCard';
 
 const CHECK_FILTERS: readonly CheckFilter[] = ['all', 'fail', 'warn', 'ok'];
 const CHECK_NOUN = ['check', 'checks'] as const;
@@ -314,7 +314,7 @@ export default function SystemHealthPage() {
               alerts are unrelated to the daily health-job pipeline). */}
           <OperatorAlertsSection />
           <PhoneAlertsCard now={now} confirmation={testConfirmation} />
-          <RefundRequestsSection />
+          <WaitingForApprovalCard />
         </div>
       </PageShell>
     );
@@ -334,7 +334,7 @@ export default function SystemHealthPage() {
           />
           <OperatorAlertsSection />
           <PhoneAlertsCard now={now} confirmation={testConfirmation} />
-          <RefundRequestsSection />
+          <WaitingForApprovalCard />
         </div>
       </PageShell>
     );
@@ -485,7 +485,7 @@ export default function SystemHealthPage() {
           <aside className="flex flex-col gap-[18px]">
             <OperatorAlertsSection />
             <PhoneAlertsCard now={now} confirmation={testConfirmation} />
-            <RefundRequestsSection />
+            <WaitingForApprovalCard />
             <CoverageCard unprovableChecks={unprovableChecks} />
             <EnvironmentCard source={latest?.source ?? ''} migrationsDetail={migrationsDetail} />
           </aside>

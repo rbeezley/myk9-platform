@@ -26,6 +26,10 @@ export interface RefundRequest {
   paymentIntentId: string;
   checkoutSessionId: string;
   createdAt: string;
+  /** What the request names, for the row's show, club and exhibitor. Each can be null or gone. */
+  showId: string | null;
+  cartId: string | null;
+  paymentLinkId: string | null;
 }
 
 export interface RefundRequestRow {
@@ -38,6 +42,9 @@ export interface RefundRequestRow {
   stripe_checkout_session_id: string;
   created_at: string;
   last_failure: string | null;
+  show_id: string | null;
+  cart_id: string | null;
+  entry_payment_link_id: string | null;
 }
 
 export function parseRefundRequest(row: RefundRequestRow): RefundRequest {
@@ -51,6 +58,9 @@ export function parseRefundRequest(row: RefundRequestRow): RefundRequest {
     paymentIntentId: row.stripe_payment_intent_id,
     checkoutSessionId: row.stripe_checkout_session_id,
     createdAt: row.created_at,
+    showId: row.show_id ?? null,
+    cartId: row.cart_id ?? null,
+    paymentLinkId: row.entry_payment_link_id ?? null,
   };
 }
 

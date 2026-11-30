@@ -88,10 +88,13 @@ const JudgeAnalyticsPage = createEnhancedLazy(() => import('@/pages/admin/JudgeA
   displayName: 'JudgeAnalyticsPage',
 });
 
-const RBACTestPage = createEnhancedLazy(
-  () => import('@/pages/admin/RBACTestPage').then(m => ({ default: m.RBACTestPage })),
-  { ...RouteLazyPresets.lowPriority, displayName: 'RBACTestPage' }
-);
+// RBACTestPage - only available in development builds (MYK9-2564), like LoadTestDashboard
+const RBACTestPage = import.meta.env.DEV
+  ? createEnhancedLazy(
+      () => import('@/pages/admin/RBACTestPage').then(m => ({ default: m.RBACTestPage })),
+      { ...RouteLazyPresets.lowPriority, displayName: 'RBACTestPage' }
+    )
+  : null;
 
 // User Management Page - Enhanced lazy loading
 const UserManagementPage = createEnhancedLazy(() => import('@/pages/admin/UserManagementPage'), {
@@ -330,7 +333,7 @@ export const AdminRoutes = () => (
     />
 
     {/* RBAC test/debug page - only available in development */}
-    {import.meta.env.DEV && (
+    {import.meta.env.DEV && RBACTestPage && (
       <Route
         path="/admin/rbac-test"
         element={adminGuard(

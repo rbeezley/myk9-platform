@@ -32,6 +32,7 @@ vi.mock('@/hooks/queries/useClubRegistryNumbers', () => ({
       : { data: undefined, isError: false, isPending: true },
 }));
 vi.mock('@/services/database/club-access-requests', () => ({
+  getAnsweredClubAccessRequests: vi.fn().mockResolvedValue([]),
   getPendingClubAccessRequests: mocks.requests,
   getDeclinedRequestClubIds: vi.fn().mockResolvedValue([]),
   reviewClubAccessRequest: mocks.review,

@@ -196,9 +196,9 @@ jobs:
 
       # MYK9-2605: the CLI sometimes finishes the upload, hangs five minutes and
       # dies with "fetch failed". The script runs it with --debug, prints the
-      # debug tail of a failed attempt, retries once without rebuilding, and
-      # writes the url output only for a single https URL. Loaded from THIS
-      # workflow's revision by "Load this workflow's deploy guards".
+      # debug tail of a failed attempt, retries once without rebuilding only when
+      # the failure printed no deployment URL, and writes the url output only
+      # for a single https URL. Loaded from THIS workflow's revision by "Load this workflow's deploy guards".
       - name: Deploy the prebuilt output
         id: deploy
         if: steps.live.outputs.action == 'deploy'

@@ -143,7 +143,10 @@ describe('vercel-deploy-prebuilt.sh', { timeout: 30_000 }, () => {
     expect(r.stdout).toContain('second attempt debug');
     expect(r.stderr).toContain('Both vercel deploy attempts failed');
     expect(r.stderr).toContain('state of production is not known');
-    expect(r.stderr).toContain('Re-running the job is safe');
+    expect(r.stderr).toContain('https://myk9show.com/build-sha.txt');
+    expect(r.stderr).toContain('without rebuild_live');
+    expect(r.stderr).toContain('repeats its inputs');
+    expect(r.stderr).not.toContain('is safe');
     expect(r.stderr).not.toContain('was not updated');
     expect(r.stdout).not.toContain('Deployed:');
   });
@@ -157,10 +160,12 @@ describe('vercel-deploy-prebuilt.sh', { timeout: 30_000 }, () => {
     expect(r.calls).toHaveLength(1);
     expect(r.output).toBe('');
     expect(r.stdout).toContain('stdout line one');
-    expect(r.stderr).toContain('reported success but printed no single deployment URL');
+    expect(r.stderr).toContain('did not finish with exactly one deployment URL');
     expect(r.stderr).toContain('a deployment may exist');
     expect(r.stderr).toContain('did not retry');
-    expect(r.stderr).toContain('Re-running the job is safe');
+    expect(r.stderr).toContain('https://myk9show.com/build-sha.txt');
+    expect(r.stderr).toContain('without rebuild_live');
+    expect(r.stderr).not.toContain('is safe');
   });
 
   it('does not retry an exit 0 with no URL on the second attempt either', () => {
@@ -230,12 +235,30 @@ describe('vercel-deploy-prebuilt.sh', { timeout: 30_000 }, () => {
     expect(close).toBeGreaterThan(injected);
   });
 
-  it('never accepts a URL when the CLI exits non-zero', () => {
+  it('does not retry a non-zero exit that printed a deployment URL: it exists', () => {
     const r = run([
-      { exit: 1, stdout: URL_OK },
+      { exit: 1, stdout: `${URL_OK}\n`, stderr: DEBUG_1 },
+      { exit: 0, stdout: URL_OK },
+    ]);
+    expect(r.status).toBe(1);
+    expect(r.calls).toHaveLength(1);
+    expect(r.output).toBe('');
+    expect(r.stdout).toContain(URL_OK);
+    expect(r.stdout).toContain('Error: fetch failed');
+    expect(r.stderr).toContain('a deployment may exist');
+    expect(r.stderr).toContain('did not retry');
+    expect(r.stderr).not.toContain('Both vercel deploy attempts failed');
+  });
+
+  it('does not publish again when attempt 2 fails after printing a URL', () => {
+    const r = run([
+      { exit: 1, stderr: DEBUG_1 },
       { exit: 1, stdout: URL_OK },
     ]);
     expect(r.status).toBe(1);
+    expect(r.calls).toHaveLength(2);
     expect(r.output).toBe('');
+    expect(r.stderr).toContain('did not retry');
+    expect(r.stderr).not.toContain('Both vercel deploy attempts failed');
   });
 });

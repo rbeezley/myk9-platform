@@ -21,7 +21,7 @@ Production moves only when someone runs
    with the CLI's `--debug` on. If an attempt fails (the CLI has hung about five
    minutes and died with `fetch failed`), the run log shows the last 200 lines, each cut to 500 characters,
    of that attempt's debug output, the step waits 30 seconds and tries once
-   more without rebuilding, and a second failure fails the step (MYK9-2605). Only a non-zero exit is retried: if the CLI exits 0 without printing one deployment URL, the step fails at once, because a deployment may exist (re-running the job is safe).
+   more without rebuilding, and a second failure fails the step (MYK9-2605). Only a failure that printed no deployment URL is retried, because a URL on stdout means a deployment exists: a non-zero exit with a URL, or an exit 0 without exactly one URL, fails the step at once with no second publish. After a failed step, check what production serves (`https://myk9show.com/build-sha.txt`) before running again, and start a fresh **Deploy myK9Show** run without `rebuild_live`, which skips the publish when production already serves the commit. Re-running the failed run repeats its inputs, so a run dispatched with `rebuild_live` would publish again.
    A successful run prints no debug output.
 3. It fails unless the deployment is READY, owns `myk9show.com`, and the domain
    serves the same `index-*.js` as `myk9-platform-myk9show.vercel.app`.

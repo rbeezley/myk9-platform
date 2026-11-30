@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Publishes the prebuilt output to Vercel production, with one retry (MYK9-2605).
+# Publishes the prebuilt output to Vercel production, with a narrow retry (MYK9-2605).
 #
 # On 2026-11-29 and 2026-11-30 the deploy step failed 8 of 11 times: the CLI
 # finished uploading, then hung almost exactly five minutes and died with
@@ -11,11 +11,17 @@
 # file and printed (the last 200 lines, each cut to 500 characters) only when the attempt fails: this repository
 # and its Actions logs are public, so a successful run prints no debug output.
 #
-# An attempt succeeds on exit 0 AND exactly one distinct stdout line that is
-# `https://<host>` (other lines are ignored). Only a NON-ZERO exit is retried,
-# once, after VERCEL_DEPLOY_RETRY_WAIT_SECONDS (default 30). An exit 0 without
-# a usable URL is NOT retried: the CLI believes it deployed, so a second attempt
-# could publish a second deployment; the step fails at once instead.
+# One rule decides each attempt. A deployment URL on stdout is the CLI's own
+# statement that a deployment exists, so:
+#   success       exit 0 AND exactly one distinct stdout line `https://<host>`
+#                 (other lines are ignored)
+#   retryable     a NON-ZERO exit AND no stdout line that looks like a URL (the
+#                 failure on record: the hang came before the CLI printed any).
+#                 Attempt 1 only: wait VERCEL_DEPLOY_RETRY_WAIT_SECONDS (default
+#                 30) and run attempt 2. A retryable attempt 2 fails the step.
+#   not retryable everything else (exit 0 without exactly one URL, or a
+#                 non-zero exit that printed a URL). The step fails at once:
+#                 a second attempt could publish a second deployment.
 # CLI output is printed inside GitHub's stop-commands pair so a line starting
 # with `::` in it is inert.
 #
@@ -23,7 +29,7 @@
 #   VERCEL_TOKEN  required, never printed by this script
 #
 # On success appends url=<url> to $GITHUB_OUTPUT (when set) and prints
-# "Deployed: <url>". Exits 1 when both attempts fail.
+# "Deployed: <url>". Exits 1 when the step fails.
 set -euo pipefail
 
 cli="${VERCEL_CLI:?VERCEL_CLI is required}"
@@ -43,24 +49,22 @@ print_inert() {
   echo "::$token::"
 }
 
-# One attempt. Returns 0 and sets deployed_url on success, 1 on a non-zero exit
-# (retryable), 2 on exit 0 without one usable URL (never retried). Called from
-# a `case`/`if` context so a failing command cannot end the script under errexit.
+# One attempt. Returns 0 and sets deployed_url on success, 1 when retryable
+# (non-zero exit, no URL line on stdout), 2 when not retryable. The caller uses
+# `|| rc=$?`, so a failing command cannot end the script under errexit.
 attempt() {
-  local n="$1" out rc=0 err_file out_file urls
+  local n="$1" rc=0 err_file out_file urls
   err_file="$work_dir/vercel-deploy-attempt-$n.err"
   out_file="$work_dir/vercel-deploy-attempt-$n.out"
   pnpm dlx "$cli" deploy --prebuilt --prod --yes --debug --token="$VERCEL_TOKEN" >"$out_file" 2>"$err_file" || rc=$?
-  if [[ $rc -eq 0 ]]; then
-    urls="$(tr -d '\r' <"$out_file" | { grep -E '^https://[A-Za-z0-9.-]+$' || true; } | sort -u)"
-    if [[ -n "$urls" && "$urls" != *$'\n'* ]]; then
-      deployed_url="$urls"
-      return 0
-    fi
+  urls="$(tr -d '\r' <"$out_file" | { grep -E '^https://[A-Za-z0-9.-]+$' || true; } | sort -u)"
+  if [[ $rc -eq 0 && -n "$urls" && "$urls" != *$'\n'* ]]; then
+    deployed_url="$urls"
+    return 0
   fi
   echo "::group::vercel deploy attempt $n failed (exit status $rc)"
-  if [[ $rc -eq 0 ]]; then
-    echo "The CLI exited 0 but did not print exactly one deployment URL on stdout."
+  if [[ $rc -eq 0 || -n "$urls" ]]; then
+    echo "The CLI did not finish with exactly one deployment URL and exit status 0."
     echo "First 20 lines of the CLI's stdout for attempt $n:"
     head -n 20 "$out_file" | print_inert
   fi
@@ -68,12 +72,12 @@ attempt() {
   tail -n 200 "$err_file" | print_inert
   echo "End of debug output for attempt $n."
   echo "::endgroup::"
-  if [[ $rc -eq 0 ]]; then return 2; fi
+  if [[ $rc -eq 0 || -n "$urls" ]]; then return 2; fi
   return 1
 }
 
 no_url_exit() {
-  echo "The CLI reported success but printed no single deployment URL, so a deployment may exist. This step did not retry. Re-running the job is safe: the rollback guard skips the publish when production already serves the commit." >&2
+  echo "The CLI did not finish with exactly one deployment URL and exit status 0, so a deployment may exist. This step did not retry. Check what production serves (https://myk9show.com/build-sha.txt) before running again, and start a fresh Deploy myK9Show run without rebuild_live, which skips the publish when production already serves the commit; re-running this run repeats its inputs." >&2
   exit 1
 }
 
@@ -87,7 +91,7 @@ if [[ $rc -eq 1 ]]; then
   attempt 2 || rc=$?
   if [[ $rc -eq 2 ]]; then no_url_exit; fi
   if [[ $rc -eq 1 ]]; then
-    echo "Both vercel deploy attempts failed, and the state of production is not known from this step. Re-running the job is safe: the rollback guard skips the publish when production already serves the commit." >&2
+    echo "Both vercel deploy attempts failed, and the state of production is not known from this step. Check what production serves (https://myk9show.com/build-sha.txt) before running again, and start a fresh Deploy myK9Show run without rebuild_live, which skips the publish when production already serves the commit; re-running this run repeats its inputs." >&2
     exit 1
   fi
 fi

@@ -6,6 +6,7 @@ import {
   summarizeAlertDetail,
   summarizeTriage,
 } from './triageSelectors';
+import { formatAlertDetail } from '@/features/admin-system-health/operatorAlertsSelectors';
 import type { HealthCheck } from '@/features/admin-system-health/systemHealthTypes';
 import type { OperatorAlert } from '@/features/admin-system-health/operatorAlertsTypes';
 import type { SupportTicket } from '@/features/support/supportTickets';
@@ -204,40 +205,41 @@ describe('summarizeTriage', () => {
 });
 
 describe('summarizeAlertDetail', () => {
-  it('renders scalar context, capped at three facts', () => {
-    expect(
-      summarizeAlertDetail({ show: 'Heartland', amount: 4180, kind: 'refund', extra: 'dropped' })
-    ).toBe('show: Heartland · amount: 4180 · kind: refund');
+  it('reads the live refund alert in plain words, with no field names', () => {
+    const text = summarizeAlertDetail({
+      amount_cents: 3500,
+      checkout_session_id: 'cs_1',
+      html: '<p>$35.00 USD is owed on <code>pi_1</code></p>',
+      kind: 'entry_payment_link',
+      payment_intent_id: 'pi_1',
+      refund_request_id: 'rr-1',
+    });
+    expect(text).toBe('Payment-link entries that could not be honored · $35.00 is owed back');
+    for (const raw of ['kind:', 'amount_cents', 'entry_payment_link', 'full_make_whole', 'pi_1']) {
+      expect(text).not.toContain(raw);
+    }
   });
 
-  // Nested values used to be skipped, which reported "no detail" for an alert
-  // that had detail. They now render as compact JSON, matching the health
-  // board (#1689) — the length cap keeps the line bounded.
-  it('renders nested objects as compact JSON rather than dropping them', () => {
-    expect(summarizeAlertDetail({ show: 'Heartland', meta: { a: 1 } })).toBe(
-      'show: Heartland · meta: {"a":1}'
+  it('prints no raw field name for an unknown key', () => {
+    expect(summarizeAlertDetail({ show: 'Heartland', meta: { a: 1 }, brand_new: 'x' })).toBe(
+      'No further detail recorded.'
     );
   });
 
   it('says so plainly when there is nothing to show', () => {
     expect(summarizeAlertDetail(null)).toBe('No further detail recorded.');
     expect(summarizeAlertDetail({ blank: '' })).toBe('No further detail recorded.');
+    expect(summarizeAlertDetail({ payment_intent_id: 'pi_1' })).toBe('No further detail recorded.');
   });
 
   // Production operator_alerts store rendered markup under an `html` key; the
   // queue must show the sentence, never the serialization.
-  it('shows markup-valued keys as their text, without the key prefix', () => {
+  it('shows markup-valued keys as their text when nothing else says anything', () => {
     expect(
       summarizeAlertDetail({
         html: '<p>Cart <code>04dae7f1</code> was PAID but has no entries.</p>',
       })
     ).toBe('Cart 04dae7f1 was PAID but has no entries.');
-  });
-
-  it('strips tags and collapses whitespace inside prefixed values too', () => {
-    expect(summarizeAlertDetail({ reason: 'Refund <b>failed</b>\n twice', amount: 20 })).toBe(
-      'reason: Refund failed twice · amount: 20'
-    );
   });
 
   it('falls back when a markup value strips to nothing', () => {
@@ -248,6 +250,16 @@ describe('summarizeAlertDetail', () => {
     expect(summarizeAlertDetail({ message: 'cpu < 80 and mem > 90' })).toBe(
       'cpu < 80 and mem > 90'
     );
+  });
+
+  it('is the same text System health shows for the same alert', () => {
+    const detail = {
+      kind: 'cart_overflow',
+      amount_cents: 1250,
+      reason: 'no_cart',
+      html: '<p>x</p>',
+    };
+    expect(summarizeAlertDetail(detail)).toBe(formatAlertDetail(detail));
   });
 });
 

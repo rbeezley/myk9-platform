@@ -24,7 +24,8 @@ import {
  *
  * Side-effect free and `now`-injected, like the health selectors.
  */
-import { detailEntryToText } from '@/features/admin-system-health/alertDetailText';
+import { describeAlertDetail } from '@/features/admin-system-health/alertDetailText';
+import { unresolvedAlerts } from '@/features/admin-system-health/operatorAlertsSelectors';
 import { alertOpener, type OpenRefundIds } from '@/features/admin-system-health/alertDestination';
 import { getHealthCheckRemediation } from '@/features/admin-system-health/systemHealthSelectors';
 import type { HealthCheck } from '@/features/admin-system-health/systemHealthTypes';
@@ -78,18 +79,10 @@ const ALERT_SEVERITY: Record<OperatorAlert['severity'], TriageSeverity> = {
   info: 'Low',
 };
 
-/** Alert `detail` is arbitrary JSON. Render the most useful single line we can
- * without pretending to a schema it does not have. */
+/** Alert `detail` is arbitrary JSON. It reads in plain words, through the same
+ * mapping System health uses (`describeAlertDetail`); this keeps no wording of its own. */
 export function summarizeAlertDetail(detail: Record<string, unknown> | null): string {
-  if (!detail) return 'No further detail recorded.';
-  const parts: string[] = [];
-  for (const [key, value] of Object.entries(detail)) {
-    const text = detailEntryToText(key, value);
-    if (!text) continue;
-    parts.push(text);
-    if (parts.length === 3) break;
-  }
-  return parts.length > 0 ? parts.join(' · ') : 'No further detail recorded.';
+  return describeAlertDetail(detail) || 'No further detail recorded.';
 }
 
 function ageMs(openedAt: string | null, now: number): number {
@@ -209,8 +202,7 @@ export function deriveTriage(
     });
   }
 
-  for (const alert of alerts) {
-    if (alert.resolvedAt) continue;
+  for (const alert of unresolvedAlerts(alerts)) {
     const opener = alertOpener(alert, sources.openRefundIds ?? null);
     items.push({
       id: `alert:${alert.id}`,

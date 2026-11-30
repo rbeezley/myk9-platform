@@ -40,7 +40,7 @@ const VERDICTS = [
   },
   {
     id: 'alert-aware',
-    headline: 'Nothing is failing, but 1 alert needs review',
+    headline: 'Nothing is failing, but 1 error alert needs review',
     checks: [ok('migrations'), ok('edge-fns')],
     alertsFail: false,
     alerts: [alert('error')],

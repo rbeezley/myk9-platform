@@ -97,7 +97,9 @@ describe('OperatorAlertsSection', () => {
     expect(
       screen.getByText('Unmatched refund for payment intent pi_123 — no order found')
     ).toBeInTheDocument();
-    expect(screen.getByText(/paymentIntentId: pi_123/)).toBeInTheDocument();
+    // Unknown keys and ids are not printed as field names; the raw text is behind Technical details.
+    expect(screen.queryByText(/paymentIntentId/)).not.toBeInTheDocument();
+    expect(screen.getByText('No further detail recorded.')).toBeInTheDocument();
     expect(screen.getByText(/min ago/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /resolve/i })).toBeInTheDocument();
   });

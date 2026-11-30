@@ -5,7 +5,7 @@
  * falls back to 'error', the loudest state), never crash the board.
  */
 import type { StatusBadgeVariants } from '@myk9/ui';
-import { detailEntryToText } from './alertDetailText';
+import { describeAlertDetail } from './alertDetailText';
 import { parseOperatorAlertPage } from './operatorPageSelectors';
 import type { AlertSeverity, OperatorAlert, OperatorAlertRow } from './operatorAlertsTypes';
 
@@ -56,17 +56,19 @@ export function severityToBadgeVariant(severity: AlertSeverity): BadgeVariant {
   }
 }
 
-/** Compact "key: value, key: value" rendering of an alert's structured detail.
- * Value formatting (markup stripping, object JSON, the length cap) lives in
+/** An alert's detail in plain words ("" when it says nothing). The wording lives in
  * `alertDetailText` so this board and the admin dashboard read alerts alike. */
 export function formatAlertDetail(detail: Record<string, unknown> | null): string {
-  if (!detail) return '';
-  const parts: string[] = [];
-  for (const [key, value] of Object.entries(detail)) {
-    const text = detailEntryToText(key, value);
-    if (text) parts.push(text);
-  }
-  return parts.join(', ');
+  return describeAlertDetail(detail);
+}
+
+/**
+ * The one definition of "unresolved alert". Every alert count (the dashboard's
+ * Open alerts, Needs a look, System health's verdict) starts from this list, so
+ * a resolved row can never be counted by one surface and not another.
+ */
+export function unresolvedAlerts(alerts: OperatorAlert[]): OperatorAlert[] {
+  return alerts.filter(alert => !alert.resolvedAt);
 }
 
 /**
@@ -82,11 +84,12 @@ export interface AlertSummary {
 
 /** Fold the unresolved-alerts list into the counts the verdict needs. */
 export function summarizeAlerts(alerts: OperatorAlert[]): AlertSummary {
+  const open = unresolvedAlerts(alerts);
   let needingReview = 0;
-  for (const alert of alerts) {
+  for (const alert of open) {
     if (alert.severity === 'error') needingReview += 1;
   }
-  return { unresolved: alerts.length, needingReview };
+  return { unresolved: open.length, needingReview };
 }
 
 /**

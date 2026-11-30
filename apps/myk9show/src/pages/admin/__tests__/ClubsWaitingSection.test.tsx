@@ -128,7 +128,7 @@ describe('ClubsWaitingSection', () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Approve / })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Open the club' })).not.toBeInTheDocument();
-    expect(screen.getByText('No club number on file')).toBeInTheDocument();
+    expect(screen.getByText('Club numbers: AKC #4521')).toBeInTheDocument();
     expect(screen.queryByText('Loading club numbers…')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Decline Heartland Dog Club' }));
     expect(await screen.findByText('Decline Heartland Dog Club?')).toBeInTheDocument();

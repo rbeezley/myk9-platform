@@ -97,6 +97,7 @@ describe('buildWaitingClubRows', () => {
     );
     expect(rows.map(row => row.name)).toEqual(['Asked again']);
   });
+
   it('marks a request whose club was deleted, so only a decline is left', () => {
     const rows = buildWaitingClubRows(
       [],
@@ -130,6 +131,48 @@ describe('buildWaitingClubRows', () => {
       ]
     );
     expect(rows[0]?.clubNumbers).toEqual({ AKC: '4999' });
+  });
+
+  it("shows the request's numbers for a deleted club whose record holds none", () => {
+    const rows = buildWaitingClubRows(
+      [],
+      [
+        request({
+          createdClubId: 'club-1',
+          clubNumbers: { AKC: '4521' },
+          createdClub: { deletedAt: '2026-11-01T00:00:00Z', numbers: {} },
+        }),
+      ]
+    );
+    expect(rows[0]?.clubNumbers).toEqual({ AKC: '4521' });
+  });
+
+  it("keeps the club's numbers for a deleted club whose record still holds them", () => {
+    const rows = buildWaitingClubRows(
+      [],
+      [
+        request({
+          createdClubId: 'club-1',
+          clubNumbers: { AKC: '4521' },
+          createdClub: { deletedAt: '2026-11-01T00:00:00Z', numbers: { AKC: '4999' } },
+        }),
+      ]
+    );
+    expect(rows[0]?.clubNumbers).toEqual({ AKC: '4999' });
+  });
+
+  it('keeps an empty record for a live club, though the request has numbers', () => {
+    const rows = buildWaitingClubRows(
+      [{ id: 'club-1', name: 'A' }],
+      [
+        request({
+          createdClubId: 'club-1',
+          clubNumbers: { AKC: '4521' },
+          createdClub: { deletedAt: null, numbers: {} },
+        }),
+      ]
+    );
+    expect(rows[0]?.clubNumbers).toEqual({});
   });
 
   it("falls back to the request's numbers when no club was created, and leaves a hand-made club to the card", () => {

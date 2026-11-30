@@ -28,10 +28,18 @@ export interface WaitingClubRow {
   clubNumbers: ClubRegistryNumbers | undefined;
 }
 
-/** The club's current numbers win; a legacy request with no club falls back to its own copy. */
+/**
+ * The club's current numbers win, even when its record holds none. The one exception is a
+ * deleted club (the same fact as `clubDeleted`) with an empty record: its numbers went with
+ * it, and the request's copy is the only identifier left for the decline. A legacy request
+ * with no club also falls back to its own copy.
+ */
 function numbersFor(request: ClubAccessRequest | null): ClubRegistryNumbers | undefined {
   if (!request) return undefined;
-  return request.createdClub ? request.createdClub.numbers : request.clubNumbers;
+  const club = request.createdClub;
+  if (!club) return request.clubNumbers;
+  const deleted = Boolean(club.deletedAt);
+  return deleted && Object.keys(club.numbers).length === 0 ? request.clubNumbers : club.numbers;
 }
 
 const NO_DECLINED_CLUBS: ReadonlySet<string> = new Set();

@@ -25,7 +25,10 @@ export interface RefundNameLookup {
 export interface RefundRowNames {
   show: string;
   club: string;
+  /** Who the entries were for. Not who paid: Stripe refunds the card that paid. */
   exhibitor: string;
+  /** 'Exhibitors' when a payment link covered entries for more than one. */
+  exhibitorLabel: 'Exhibitor' | 'Exhibitors';
 }
 
 export const SHOW_GONE = 'Show no longer on record';
@@ -64,8 +67,23 @@ export function resolveRefundRowNames(
   request: RefundRequest,
   lookup: RefundNameLookup | undefined
 ): RefundRowNames {
-  if (!lookup) return { show: NAMES_LOADING, club: NAMES_LOADING, exhibitor: NAMES_LOADING };
-  return { ...showAndClub(request, lookup.shows), exhibitor: exhibitor(request, lookup) };
+  if (!lookup) {
+    return {
+      show: NAMES_LOADING,
+      club: NAMES_LOADING,
+      exhibitor: NAMES_LOADING,
+      exhibitorLabel: 'Exhibitor',
+    };
+  }
+  const linkNames =
+    request.kind === 'entry_payment_link' && request.paymentLinkId
+      ? lookup.links?.get(request.paymentLinkId)
+      : undefined;
+  return {
+    ...showAndClub(request, lookup.shows),
+    exhibitor: exhibitor(request, lookup),
+    exhibitorLabel: (linkNames?.length ?? 0) > 1 ? 'Exhibitors' : 'Exhibitor',
+  };
 }
 
 /**

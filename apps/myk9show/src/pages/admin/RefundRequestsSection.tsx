@@ -72,8 +72,15 @@ function RefundRequestRow({ request, names }: { request: RefundRequest; names: R
         </p>
         <Badge variant="outline">Refund</Badge>
       </div>
+      {/* The entries' exhibitor is not evidence of who paid: someone can pay a
+          payment link for another exhibitor, and Stripe refunds the one card
+          that paid (Codex review on #4625). */}
       <p className="text-sm">
-        <span className="font-semibold tabular-nums">{amount}</span> to {names.exhibitor}
+        <span className="font-semibold tabular-nums">{amount}</span> back to the card that paid
+      </p>
+      <p className="text-sm">
+        <span className="text-muted-foreground">{names.exhibitorLabel}: </span>
+        {names.exhibitor}
       </p>
       <p className="text-sm">{refundReasonText(request)}</p>
       {request.status === 'awaiting_stripe' && (

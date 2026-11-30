@@ -390,7 +390,7 @@ function RefundDecisionAdvisory({ rows }: { rows: LedgerRow[] }) {
 }
 
 export default function PayoutLedgerPage() {
-  const { data: ledger, isLoading, isError, refetch } = usePlatformPayoutLedger();
+  const { data: ledger, isLoading, isError, fetchStatus, refetch } = usePlatformPayoutLedger();
   const rows = ledger?.rows;
 
   /* Same query key as PlatformIncomeCard above, so this shares that card's
@@ -438,7 +438,9 @@ export default function PayoutLedgerPage() {
       {/* First on the page (owner decision, 2026-11-27): every refund and payout
           waiting for a yes. Outside the ledger's states, like the brake: a
           failed ledger read says so inside the block and never hides refunds. */}
-      <WaitingForYouBlock ledger={{ rows, isLoading, isError, onRetry: () => void refetch() }} />
+      <WaitingForYouBlock
+        ledger={{ rows, isLoading, isError, fetchStatus, onRetry: () => void refetch() }}
+      />
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold">Platform income</h2>

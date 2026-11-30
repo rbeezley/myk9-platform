@@ -17,13 +17,21 @@ import { refundQueueState } from '@/features/admin-system-health/refundRequestNa
 import { WAITING_FOR_YOU_HREF } from '../WaitingForYouBlock';
 import { BoardCard, Eyebrow } from './HealthBoardPrimitives';
 
+/**
+ * Splits what needs the admin (pending, or failed: approve again or resolve)
+ * from what is already approved and with Stripe (awaiting_stripe, whose only
+ * action is Check status), so an approval in flight never reads as another
+ * approval owed (Codex review on #4625).
+ */
 function countLine(state: ReturnType<typeof refundQueueState>): string {
-  if (state.kind === 'loading') return 'Checking refunds waiting for your approval';
-  if (state.kind === 'offline') return 'Can’t check refunds while offline';
-  if (state.kind === 'error') return 'Couldn’t check refunds waiting for your approval';
-  const n = state.requests.length;
-  const line = `${n} ${n === 1 ? 'refund' : 'refunds'} waiting for your approval`;
-  return state.stale ? `${line} at the last check` : line;
+  if (state.kind === 'loading') return 'Checking refunds waiting for you';
+  if (state.kind === 'offline') return 'Can\u2019t check refunds while offline';
+  if (state.kind === 'error') return 'Couldn\u2019t check refunds waiting for you';
+  const withStripe = state.requests.filter(r => r.status === 'awaiting_stripe').length;
+  const needYou = state.requests.length - withStripe;
+  let line = `${needYou} ${needYou === 1 ? 'refund' : 'refunds'} waiting for you`;
+  if (withStripe > 0) line += `, ${withStripe} approved and with Stripe`;
+  return state.stale ? `${line}, at the last check` : line;
 }
 
 export function WaitingForApprovalCard() {

@@ -12,7 +12,7 @@
  */
 import { useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
-import { AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, WifiOff } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -35,6 +35,8 @@ export interface WaitingLedgerState {
   rows: LedgerRow[] | undefined;
   isLoading: boolean;
   isError: boolean;
+  /** 'paused': a refetch that could not run (offline); cached rows are a last check, not now. */
+  fetchStatus?: string;
   onRetry: () => void;
 }
 
@@ -61,6 +63,22 @@ function PayoutPart({ ledger }: { ledger: WaitingLedgerState }) {
       </div>
     );
   }
+  if (ledger.fetchStatus === 'paused') {
+    // Offline over a cached ledger: the rows are a last check, not now. Say so,
+    // and never let an empty cached queue read as "nothing is waiting".
+    const waiting = payoutsInApprovalQueue(ledger.rows).length > 0;
+    return (
+      <div className="space-y-3">
+        <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+          <WifiOff className="h-4 w-4 shrink-0" aria-hidden="true" />
+          {waiting
+            ? 'Offline. Showing the payouts from the last check; they may be out of date.'
+            : 'Offline. No payout was waiting at the last check; that may be out of date.'}
+        </p>
+        {waiting && <PayoutApprovalSection rows={ledger.rows} />}
+      </div>
+    );
+  }
   return <PayoutApprovalSection rows={ledger.rows} />;
 }
 
@@ -77,6 +95,7 @@ export function WaitingForYouBlock({ ledger }: { ledger: WaitingLedgerState }) {
   const payoutsKnownEmpty =
     !ledger.isLoading &&
     !ledger.isError &&
+    ledger.fetchStatus !== 'paused' &&
     ledger.rows !== undefined &&
     payoutsInApprovalQueue(ledger.rows).length === 0;
   const allClear = payoutsKnownEmpty && refundQueueKnownEmpty(refundQueueState(refundQuery));

@@ -28,10 +28,12 @@ const ledgerState: {
   data: LedgerRow[] | undefined;
   isLoading: boolean;
   isError: boolean;
+  fetchStatus: 'idle' | 'paused';
 } = {
   data: [],
   isLoading: false,
   isError: false,
+  fetchStatus: 'idle',
 };
 vi.mock('@/features/payments/usePlatformPayoutLedger', () => ({
   usePlatformPayoutLedger: () => ({
@@ -40,6 +42,7 @@ vi.mock('@/features/payments/usePlatformPayoutLedger', () => ({
     data: ledgerState.data === undefined ? undefined : { rows: ledgerState.data, payouts: [] },
     isLoading: ledgerState.isLoading,
     isError: ledgerState.isError,
+    fetchStatus: ledgerState.fetchStatus,
     refetch: refetchLedger,
   }),
 }));
@@ -151,6 +154,7 @@ describe('PayoutLedgerPage', () => {
     ledgerState.data = [row];
     ledgerState.isLoading = false;
     ledgerState.isError = false;
+    ledgerState.fetchStatus = 'idle';
     feeState.rates = { percent: 7, flatCents: 0, minCents: 0 };
     feeState.state = 'ready';
     overviewState.collectedCents = 0;
@@ -1066,6 +1070,7 @@ const waitingPayoutRow: LedgerRow = {
 
 describe('PayoutLedgerPage: the "Waiting for you" block (MYK9-2538)', () => {
   beforeEach(() => {
+    ledgerState.fetchStatus = 'idle';
     ledgerState.data = [row];
     ledgerState.isLoading = false;
     ledgerState.isError = false;
@@ -1094,7 +1099,8 @@ describe('PayoutLedgerPage: the "Waiting for you" block (MYK9-2538)', () => {
     render(<PayoutLedgerPage />);
     const refund = within(block()).getByTestId('waiting-refund');
     expect(refund).toHaveTextContent('Club One, Spring Trial');
-    expect(refund).toHaveTextContent('$35.00 to Jane Smith');
+    expect(refund).toHaveTextContent('$35.00 back to the card that paid');
+    expect(refund).toHaveTextContent('Exhibitor: Jane Smith');
     expect(within(block()).getByTestId('payout-approval-section-stub')).toBeInTheDocument();
     expect(within(block()).queryByText(/Nothing is waiting/)).not.toBeInTheDocument();
   });
@@ -1123,6 +1129,27 @@ describe('PayoutLedgerPage: the "Waiting for you" block (MYK9-2538)', () => {
     ledgerState.isError = true;
     render(<PayoutLedgerPage />);
     expect(screen.queryByText(/Nothing is waiting/)).not.toBeInTheDocument();
+  });
+
+  it('withholds the all-clear while a ledger refresh is paused offline', () => {
+    ledgerState.fetchStatus = 'paused';
+    render(<PayoutLedgerPage />);
+    expect(screen.queryByText(/Nothing is waiting/)).not.toBeInTheDocument();
+    expect(
+      within(block()).getByText(/No payout was waiting at the last check/)
+    ).toBeInTheDocument();
+    ledgerState.fetchStatus = 'idle';
+  });
+
+  it('keeps cached waiting payouts on screen, marked as the last check, while paused', () => {
+    ledgerState.fetchStatus = 'paused';
+    ledgerState.data = [waitingPayoutRow];
+    render(<PayoutLedgerPage />);
+    expect(
+      within(block()).getByText(/Showing the payouts from the last check/)
+    ).toBeInTheDocument();
+    expect(within(block()).getByTestId('payout-approval-section-stub')).toBeInTheDocument();
+    ledgerState.fetchStatus = 'idle';
   });
 
   it('scrolls to the block when opened at #waiting-for-you', () => {

@@ -3,18 +3,22 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { RefundRequest } from './refundRequestsPresentation';
 
-const { tables, client } = vi.hoisted(() => {
+const { tables, client, inCalls } = vi.hoisted(() => {
   const tables = {} as Record<string, { data: unknown[] | null; error: unknown }>;
+  const inCalls: { table: string; ids: string[] }[] = [];
   const client = {
     from: (table: string) => {
       const chain = {
         select: () => chain,
-        in: () => Promise.resolve(tables[table] ?? { data: [], error: null }),
+        in: (...args: [column: string, ids: string[]]) => {
+          inCalls.push({ table, ids: args[1] });
+          return Promise.resolve(tables[table] ?? { data: [], error: null });
+        },
       };
       return chain;
     },
   };
-  return { tables, client };
+  return { tables, client, inCalls };
 });
 
 // The show read goes through the payout ledger's loader, which imports the
@@ -45,6 +49,7 @@ function request(overrides: Partial<RefundRequest>): RefundRequest {
 describe('fetchRefundRequestNames', () => {
   beforeEach(() => {
     for (const key of Object.keys(tables)) delete tables[key];
+    inCalls.length = 0;
     tables.shows = {
       data: [{ id: 'show-1', name: 'Spring Trial', club: { name: 'Club One' } }],
       error: null,
@@ -101,5 +106,19 @@ describe('fetchRefundRequestNames', () => {
     ]);
     expect(lookup.shows?.has('show-gone')).toBe(false);
     expect(lookup.links?.has('link-gone')).toBe(false);
+  });
+
+  it('reads a long backlog in batches, entries included, never one oversized id list', async () => {
+    const entryIds = Array.from({ length: 250 }, (_, i) => `e${i}`);
+    tables.entry_payment_links = { data: [{ id: 'link-1', entry_ids: entryIds }], error: null };
+    tables.entries = { data: [], error: null };
+    const requests = Array.from({ length: 150 }, (_, i) =>
+      request({ id: `rr-${i}`, cartId: `cart-${i}` })
+    );
+    requests.push(request({ id: 'rr-link', kind: 'entry_payment_link', paymentLinkId: 'link-1' }));
+    await fetchRefundRequestNames(requests);
+    const sizes = (table: string) => inCalls.filter(c => c.table === table).map(c => c.ids.length);
+    expect(sizes('entry_carts')).toEqual([100, 50]);
+    expect(sizes('entries')).toEqual([100, 100, 50]);
   });
 });

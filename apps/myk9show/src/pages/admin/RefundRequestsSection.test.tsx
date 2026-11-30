@@ -113,7 +113,8 @@ describe('RefundRequestsSection', () => {
     render(<RefundRequestsSection />);
     const row = screen.getByTestId('waiting-refund');
     expect(row).toHaveTextContent('Club One, Spring Trial');
-    expect(row).toHaveTextContent('$42.50 to Jane Smith');
+    expect(row).toHaveTextContent('$42.50 back to the card that paid');
+    expect(row).toHaveTextContent('Exhibitor: Jane Smith');
     expect(row).toHaveTextContent('Paid after the cart was abandoned, so no entries were made.');
     expect(row).not.toHaveTextContent('cart_abandoned');
     // The Stripe id stays only as a small secondary reference.
@@ -131,11 +132,20 @@ describe('RefundRequestsSection', () => {
     ]);
     render(<RefundRequestsSection />);
     const row = screen.getByTestId('waiting-refund');
-    expect(row).toHaveTextContent('$42.50 to Pat Lee');
+    expect(row).toHaveTextContent('Exhibitor: Pat Lee');
+    // Who the entries were for is never presented as who gets the money.
+    expect(row).not.toHaveTextContent('to Pat Lee');
     expect(row).not.toHaveTextContent('full_make_whole');
     expect(row).toHaveTextContent(
       'None of the entries paid for could be accepted, so what they cost is owed back.'
     );
+  });
+
+  it('labels a payment link covering several exhibitors as Exhibitors', () => {
+    names.current = lookup({ links: new Map([['link-1', ['Pat Lee', 'Sam Ng']]]) });
+    withData([request({ kind: 'entry_payment_link', cartId: null, paymentLinkId: 'link-1' })]);
+    render(<RefundRequestsSection />);
+    expect(screen.getByTestId('waiting-refund')).toHaveTextContent('Exhibitors: Pat Lee, Sam Ng');
   });
 
   it('says plainly when the show, link or cart is gone, and still offers Approve', () => {
@@ -153,11 +163,11 @@ describe('RefundRequestsSection', () => {
     render(<RefundRequestsSection />);
     const rows = screen.getAllByTestId('waiting-refund');
     expect(rows[0]).toHaveTextContent(`${CLUB_GONE}, ${SHOW_GONE}`);
-    expect(rows[0]).toHaveTextContent(`to ${EXHIBITOR_GONE}`);
+    expect(rows[0]).toHaveTextContent(`Exhibitor: ${EXHIBITOR_GONE}`);
     expect(rows[1]).toHaveTextContent(SHOW_GONE);
-    expect(rows[1]).toHaveTextContent(`to ${EXHIBITOR_GONE}`);
+    expect(rows[1]).toHaveTextContent(`Exhibitor: ${EXHIBITOR_GONE}`);
     expect(rows[2]).toHaveTextContent('Club One, Spring Trial');
-    expect(rows[2]).toHaveTextContent(`to ${EXHIBITOR_GONE}`);
+    expect(rows[2]).toHaveTextContent(`Exhibitor: ${EXHIBITOR_GONE}`);
     for (const row of rows) {
       expect(row).not.toHaveTextContent(/undefined|null/);
       expect(within(row).getByRole('button', { name: 'Approve refund' })).toBeInTheDocument();

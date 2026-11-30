@@ -12,6 +12,7 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/services/database/supabaseClient';
 import { loadShowsByIds } from '@/features/payments/usePlatformPayoutLedger';
 import { personName } from '@/hooks/entryDisplayNames';
+import { chunk, ID_CHUNK_SIZE } from '@/utils/chunkIds';
 import type { RefundNameLookup } from './refundRequestNames';
 import type { RefundRequest } from './refundRequestsPresentation';
 
@@ -35,6 +36,26 @@ function unique(values: (string | null)[]): string[] {
   return [...new Set(values.filter((v): v is string => !!v))].sort();
 }
 
+/**
+ * Every row of `table` whose id is in `ids`, read in batches so a long backlog
+ * never builds an oversized URL or hits the response cap (Codex review on
+ * #4625). Any batch failing fails the part: a partial read would make names
+ * that exist look gone.
+ */
+async function readByIds<T>(
+  table: 'entry_carts' | 'entry_payment_links' | 'entries',
+  select: string,
+  ids: string[]
+): Promise<T[] | null> {
+  const rows: T[] = [];
+  for (const batch of chunk(ids, ID_CHUNK_SIZE)) {
+    const { data, error } = await supabase.from(table).select(select).in('id', batch);
+    if (error) return null;
+    rows.push(...((data ?? []) as unknown as T[]));
+  }
+  return rows;
+}
+
 async function readShows(ids: string[]): Promise<RefundNameLookup['shows']> {
   if (ids.length === 0) return new Map();
   try {
@@ -47,19 +68,13 @@ async function readShows(ids: string[]): Promise<RefundNameLookup['shows']> {
 
 async function readCarts(ids: string[]): Promise<RefundNameLookup['carts']> {
   if (ids.length === 0) return new Map();
-  const { data, error } = await supabase
-    .from('entry_carts')
-    .select(
-      'id, exhibitor:exhibitor_profiles(person:people!exhibitor_profiles_person_id_fkey(first_name, last_name))'
-    )
-    .in('id', ids);
-  if (error) return null;
-  return new Map(
-    ((data ?? []) as unknown as CartNameRow[]).map(row => [
-      row.id,
-      personName(row.exhibitor?.person),
-    ])
+  const rows = await readByIds<CartNameRow>(
+    'entry_carts',
+    'id, exhibitor:exhibitor_profiles(person:people!exhibitor_profiles_person_id_fkey(first_name, last_name))',
+    ids
   );
+  if (!rows) return null;
+  return new Map(rows.map(row => [row.id, personName(row.exhibitor?.person)]));
 }
 
 /**
@@ -69,21 +84,22 @@ async function readCarts(ids: string[]): Promise<RefundNameLookup['carts']> {
  */
 async function readLinks(ids: string[]): Promise<RefundNameLookup['links']> {
   if (ids.length === 0) return new Map();
-  const links = await supabase.from('entry_payment_links').select('id, entry_ids').in('id', ids);
-  if (links.error) return null;
-  const linkRows = (links.data ?? []) as { id: string; entry_ids: string[] | null }[];
+  const linkRows = await readByIds<{ id: string; entry_ids: string[] | null }>(
+    'entry_payment_links',
+    'id, entry_ids',
+    ids
+  );
+  if (!linkRows) return null;
   const entryIds = unique(linkRows.flatMap(link => link.entry_ids ?? []));
-  const names = new Map<string, string | null>();
-  if (entryIds.length > 0) {
-    const entries = await supabase
-      .from('entries')
-      .select('id, handler, dog:dogs(owner:people!dogs_owner_id_fkey(first_name, last_name))')
-      .in('id', entryIds);
-    if (entries.error) return null;
-    for (const entry of (entries.data ?? []) as unknown as EntryNameRow[]) {
-      names.set(entry.id, personName(entry.dog?.owner) || entry.handler?.trim() || null);
-    }
-  }
+  const entries = await readByIds<EntryNameRow>(
+    'entries',
+    'id, handler, dog:dogs(owner:people!dogs_owner_id_fkey(first_name, last_name))',
+    entryIds
+  );
+  if (!entries) return null;
+  const names = new Map<string, string | null>(
+    entries.map(entry => [entry.id, personName(entry.dog?.owner) || entry.handler?.trim() || null])
+  );
   return new Map(
     linkRows.map(link => [link.id, unique((link.entry_ids ?? []).map(id => names.get(id) ?? null))])
   );

@@ -56,8 +56,9 @@ function alert(overrides: Partial<OperatorAlert> = {}): OperatorAlert {
   };
 }
 
-function mockRefundQueue(ids: string[] | 'unread' | 'error') {
+function mockRefundQueue(ids: string[] | 'unread' | 'error', dataUpdatedAt = Date.now()) {
   mockedUseRefundRequests.mockReturnValue({
+    dataUpdatedAt,
     data: ids === 'unread' || ids === 'error' ? undefined : ids.map(id => ({ id })),
     error: ids === 'error' ? new Error('denied') : null,
   } as unknown as ReturnType<typeof useRefundRequests>);
@@ -405,6 +406,17 @@ describe('OperatorAlertsSection', () => {
 
       expect(screen.getByText('Refund awaiting approval')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /^resolve$/i })).toBeInTheDocument();
+    });
+
+    it('offers no Resolve on a refund alert newer than the last queue read', () => {
+      mockRefundQueue(['rr-other'], Date.now() - 60 * 60 * 1000);
+      mockedUseOperatorAlerts.mockReturnValue(queryState({ data: [refundAlert()] }));
+
+      render(<OperatorAlertsSection />);
+
+      expect(screen.getByText('Refund awaiting approval')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^resolve$/i })).not.toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Open Waiting for you' })).toBeInTheDocument();
     });
 
     it.each(['unread', 'error'] as const)(

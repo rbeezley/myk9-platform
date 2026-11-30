@@ -20,7 +20,12 @@ import type { OperatorAlert } from '@/features/admin-system-health/operatorAlert
 /** A source the card read, or did not. `null` means it could not be checked. */
 export interface TiesOutSources {
   /** Reconciliation figures (attention items and missing fees come from one read). */
-  reconciliation: { attentionCount: number; missingFeeOrderCount: number } | null;
+  reconciliation: {
+    attentionCount: number;
+    missingFeeOrderCount: number;
+    /** False when the scan stopped early (`detailTruncated`): the counts are a minimum. */
+    complete: boolean;
+  } | null;
   refundQueue: RefundQueueState;
   /** Unresolved operator alerts, or null when that read is not trustworthy. */
   alerts: OperatorAlert[] | null;
@@ -32,7 +37,7 @@ export interface TiesOutSources {
   openRefundIds: OpenRefundIds;
 }
 
-export type TiesOutSource = 'reconciliation' | 'refunds' | 'alerts' | 'fees';
+export type TiesOutSource = 'reconciliation' | 'scan' | 'refunds' | 'alerts' | 'fees';
 
 export interface TiesOutOpenLine {
   source: TiesOutSource;
@@ -100,6 +105,12 @@ export function deriveTiesOut({
   if (!reconciliation) {
     unchecked.push('the reconciliation figures');
   } else {
+    if (!reconciliation.complete) {
+      open.push({
+        source: 'scan',
+        text: 'The reconciliation scan was partial, so this is not an all-clear.',
+      });
+    }
     if (reconciliation.attentionCount > 0) {
       open.push({
         source: 'reconciliation',

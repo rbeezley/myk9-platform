@@ -119,6 +119,8 @@ function PlatformFigures({ income }: { income: PlatformIncomeSummary }) {
   );
 }
 
+const LAST_READ_NOTE = 'These reconciliation figures are from the last successful read.';
+
 function TruncationNote() {
   return (
     <p className="text-xs text-muted-foreground">
@@ -129,10 +131,16 @@ function TruncationNote() {
 }
 
 /** What else is open (beside the attention badges) and what could not be read. */
-function TiesOutLines({ verdict }: { verdict: TiesOutVerdict }) {
+function TiesOutLines({
+  verdict,
+  includeUnchecked = true,
+}: {
+  verdict: TiesOutVerdict;
+  includeUnchecked?: boolean;
+}) {
   if (verdict.kind === 'all-clear') return null;
   const lines = verdict.open.filter(line => line.source !== 'reconciliation');
-  const unchecked = uncheckedSentence(verdict.unchecked);
+  const unchecked = includeUnchecked ? uncheckedSentence(verdict.unchecked) : null;
   if (lines.length === 0 && !unchecked) return null;
   return (
     <ul className="space-y-1 text-sm" data-testid="ties-out-lines">
@@ -150,10 +158,13 @@ function AttentionSection({
   attention,
   detailTruncated,
   verdict,
+  figuresRead,
 }: {
   attention: PlatformAttentionSummary;
   detailTruncated: boolean;
   verdict: TiesOutVerdict;
+  /** False when the attention figures are cached rows shown while offline or paused. */
+  figuresRead: boolean;
 }) {
   if (attention.totalCount === 0) {
     // "Everything ties out" is a claim about money, so it shows only
@@ -176,7 +187,11 @@ function AttentionSection({
         <CardContent className="py-6 flex items-start gap-3">
           <CircleAlert aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-warning" />
           <div className="space-y-2">
-            <p className="text-sm text-muted-foreground">No reconciliation attention items.</p>
+            {!figuresRead ? (
+              <p className="text-sm text-muted-foreground">{LAST_READ_NOTE}</p>
+            ) : !detailTruncated ? (
+              <p className="text-sm text-muted-foreground">No reconciliation attention items.</p>
+            ) : null}
             <TiesOutLines verdict={verdict} />
             {detailTruncated ? <TruncationNote /> : null}
           </div>
@@ -214,6 +229,7 @@ function AttentionSection({
             </Badge>
           ))}
         </div>
+        {!figuresRead ? <p className="text-sm text-muted-foreground">{LAST_READ_NOTE}</p> : null}
         <TiesOutLines verdict={verdict} />
         {detailTruncated ? <TruncationNote /> : null}
       </CardContent>
@@ -247,32 +263,45 @@ export function PlatformIncomeCard() {
   const refundQuery = useRefundRequests();
   const alertsQuery = useOperatorAlerts();
 
+  // Computed before the loading and error returns: the refund queue and the
+  // alerts are read independently, so a failed or slow reconciliation read must
+  // not hide what they already know.
+  const figuresRead = !!data && !isError && fetchStatus !== 'paused' && online;
+  const refundQueue = refundQueueState(refundQuery, online);
+  const verdict = deriveTiesOut({
+    reconciliation:
+      figuresRead && data
+        ? {
+            attentionCount: data.attention.totalCount,
+            missingFeeOrderCount: data.summary.platformIncome.netPlatformIncome.pendingOrderCount,
+            complete: !data.detailTruncated,
+          }
+        : null,
+    refundQueue,
+    alerts: alertsReadState(alertsQuery, online),
+    openRefundIds: openRefundIdsOf(refundQueue, refundQuery.dataUpdatedAt),
+  });
+
   if (isLoading) {
     return (
-      <div className="space-y-4" role="status" aria-label="Loading platform income">
-        <Skeleton className="h-28 w-full" />
-        <Skeleton className="h-24 w-full" />
+      <div className="space-y-4">
+        <div className="space-y-4" role="status" aria-label="Loading platform income">
+          <Skeleton className="h-28 w-full" />
+          <Skeleton className="h-24 w-full" />
+        </div>
+        <TiesOutLines verdict={verdict} includeUnchecked={false} />
       </div>
     );
   }
 
   if (isError || !data) {
-    return <PlatformIncomeError onRetry={() => void refetch()} />;
+    return (
+      <div className="space-y-4">
+        <PlatformIncomeError onRetry={() => void refetch()} />
+        <TiesOutLines verdict={verdict} />
+      </div>
+    );
   }
-
-  const reconciliationRead = fetchStatus !== 'paused' && online;
-  const refundQueue = refundQueueState(refundQuery, online);
-  const verdict = deriveTiesOut({
-    reconciliation: reconciliationRead
-      ? {
-          attentionCount: data.attention.totalCount,
-          missingFeeOrderCount: data.summary.platformIncome.netPlatformIncome.pendingOrderCount,
-        }
-      : null,
-    refundQueue,
-    alerts: alertsReadState(alertsQuery, online),
-    openRefundIds: openRefundIdsOf(refundQueue, refundQuery.dataUpdatedAt),
-  });
 
   return (
     <div className="space-y-4">
@@ -281,6 +310,7 @@ export function PlatformIncomeCard() {
         attention={data.attention}
         detailTruncated={data.detailTruncated}
         verdict={verdict}
+        figuresRead={figuresRead}
       />
     </div>
   );

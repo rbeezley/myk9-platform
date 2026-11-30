@@ -31,7 +31,7 @@ const emptyQueue: RefundQueueState = { kind: 'ready', requests: [], stale: null 
 
 function sources(overrides: Partial<TiesOutSources> = {}): TiesOutSources {
   return {
-    reconciliation: { attentionCount: 0, missingFeeOrderCount: 0 },
+    reconciliation: { attentionCount: 0, missingFeeOrderCount: 0, complete: true },
     refundQueue: emptyQueue,
     alerts: [],
     openRefundIds: null,
@@ -47,7 +47,7 @@ describe('deriveTiesOut', () => {
   it('names each open source in its own line and withholds the all-clear', () => {
     const verdict = deriveTiesOut(
       sources({
-        reconciliation: { attentionCount: 2, missingFeeOrderCount: 3 },
+        reconciliation: { attentionCount: 2, missingFeeOrderCount: 3, complete: true },
         refundQueue: {
           kind: 'ready',
           requests: [{ id: 'r1' } as RefundRequest],
@@ -69,8 +69,11 @@ describe('deriveTiesOut', () => {
   });
 
   it.each([
-    ['reconciliation', { reconciliation: { attentionCount: 1, missingFeeOrderCount: 0 } }],
-    ['fees', { reconciliation: { attentionCount: 0, missingFeeOrderCount: 1 } }],
+    [
+      'reconciliation',
+      { reconciliation: { attentionCount: 1, missingFeeOrderCount: 0, complete: true } },
+    ],
+    ['fees', { reconciliation: { attentionCount: 0, missingFeeOrderCount: 1, complete: true } }],
     [
       'refunds',
       {
@@ -113,6 +116,23 @@ describe('deriveTiesOut', () => {
       expect(verdict).toEqual({ kind: 'not-clear', open: [], unchecked: [name] });
     }
   );
+
+  it('a partial scan with everything else empty is not an all-clear and says so', () => {
+    expect(
+      deriveTiesOut(
+        sources({ reconciliation: { attentionCount: 0, missingFeeOrderCount: 0, complete: false } })
+      )
+    ).toEqual({
+      kind: 'not-clear',
+      open: [
+        {
+          source: 'scan',
+          text: 'The reconciliation scan was partial, so this is not an all-clear.',
+        },
+      ],
+      unchecked: [],
+    });
+  });
 
   it('counts only unresolved alerts the dashboard files under money', () => {
     expect(

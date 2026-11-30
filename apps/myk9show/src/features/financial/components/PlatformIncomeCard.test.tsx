@@ -383,6 +383,54 @@ describe('PlatformIncomeCard', () => {
       ).toBeInTheDocument();
     });
 
+    it('a truncated scan with everything else empty is not an all-clear and says it was partial', () => {
+      overviewState.data = overview({ detailTruncated: true });
+      render(<PlatformIncomeCard />);
+      expect(screen.queryByText(ALL_CLEAR)).not.toBeInTheDocument();
+      expect(screen.queryByText(/No reconciliation attention items/)).not.toBeInTheDocument();
+      expect(
+        screen.getByText('The reconciliation scan was partial, so this is not an all-clear.')
+      ).toBeInTheDocument();
+    });
+
+    it('offline with a cached zero count does not claim zero, and says it is a last read', () => {
+      overviewState.data = overview();
+      online.value = false;
+      render(<PlatformIncomeCard />);
+      expect(screen.queryByText(/No reconciliation attention items/)).not.toBeInTheDocument();
+      expect(
+        screen.getByText('These reconciliation figures are from the last successful read.')
+      ).toBeInTheDocument();
+    });
+
+    it('a reconciliation error still shows an open money alert beside the error card', () => {
+      overviewState.isError = true;
+      alertsState.data = [moneyAlert];
+      render(<PlatformIncomeCard />);
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Could not load platform financial reconciliation.'
+      );
+      expect(screen.getByText('1 money alert is still open.')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /try again/i })).toBeInTheDocument();
+    });
+
+    it('a reconciliation error with nothing else open shows the error card and no all-clear', () => {
+      overviewState.isError = true;
+      render(<PlatformIncomeCard />);
+      expect(screen.getByRole('alert')).toBeInTheDocument();
+      expect(screen.queryByText(ALL_CLEAR)).not.toBeInTheDocument();
+      expect(screen.queryByText(/No reconciliation attention items/)).not.toBeInTheDocument();
+    });
+
+    it('while loading, shows what the other sources know and never an all-clear', () => {
+      overviewState.isLoading = true;
+      alertsState.data = [moneyAlert];
+      render(<PlatformIncomeCard />);
+      expect(screen.getByRole('status')).toBeInTheDocument();
+      expect(screen.getByText('1 money alert is still open.')).toBeInTheDocument();
+      expect(screen.queryByText(ALL_CLEAR)).not.toBeInTheDocument();
+    });
+
     it('never says it from cached data while offline', () => {
       overviewState.data = overview();
       online.value = false;

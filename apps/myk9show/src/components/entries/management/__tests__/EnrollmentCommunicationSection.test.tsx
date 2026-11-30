@@ -82,4 +82,63 @@ describe('EnrollmentCommunicationSection', () => {
     expect(screen.getByText('History for owen@example.com, olive@example.com')).toBeInTheDocument();
     expect(screen.getByText(/Nora Noaddress has no email address on file/)).toBeInTheDocument();
   });
+
+  // MYK9-2599: one Resend for the form, whatever the history shows.
+  it('offers one Resend confirmation for the form with its registration id', async () => {
+    const onResend = vi.fn();
+    const { user } = render(
+      <EnrollmentCommunicationSection
+        lastDecisionEmailedAt={undefined}
+        canSendDecisionEmail
+        onEmail={vi.fn()}
+        showId="show-1"
+        recipients={[{ name: 'Sally Owner', email: 'sally@example.com' }]}
+        resend={{ registrationId: 'reg-1', onResend, disabled: false }}
+      />
+    );
+
+    const buttons = screen.getAllByRole('button', { name: 'Resend confirmation' });
+    expect(buttons).toHaveLength(1);
+    await user.click(buttons[0] as HTMLElement);
+    expect(onResend).toHaveBeenCalledWith('reg-1');
+  });
+
+  it('offers no Resend without a resend prop or without an address', () => {
+    const { unmount } = render(
+      <EnrollmentCommunicationSection
+        lastDecisionEmailedAt={undefined}
+        canSendDecisionEmail
+        onEmail={vi.fn()}
+        showId="show-1"
+        recipients={[{ name: 'Sally Owner', email: 'sally@example.com' }]}
+      />
+    );
+    expect(screen.queryByRole('button', { name: 'Resend confirmation' })).not.toBeInTheDocument();
+    unmount();
+    render(
+      <EnrollmentCommunicationSection
+        lastDecisionEmailedAt={undefined}
+        canSendDecisionEmail
+        onEmail={vi.fn()}
+        showId="show-1"
+        recipients={[{ name: 'Sally Owner', email: null }]}
+        resend={{ registrationId: 'reg-1', onResend: vi.fn(), disabled: false }}
+      />
+    );
+    expect(screen.queryByRole('button', { name: 'Resend confirmation' })).not.toBeInTheDocument();
+  });
+
+  it('disables the Resend while one is in flight', () => {
+    render(
+      <EnrollmentCommunicationSection
+        lastDecisionEmailedAt={undefined}
+        canSendDecisionEmail
+        onEmail={vi.fn()}
+        showId={undefined}
+        recipients={[{ name: 'Sally Owner', email: 'sally@example.com' }]}
+        resend={{ registrationId: 'reg-1', onResend: vi.fn(), disabled: true }}
+      />
+    );
+    expect(screen.getByRole('button', { name: 'Resend confirmation' })).toBeDisabled();
+  });
 });

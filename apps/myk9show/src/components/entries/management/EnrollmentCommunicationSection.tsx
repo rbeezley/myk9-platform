@@ -74,7 +74,22 @@ export function EnrollmentCommunicationSection({
         <>
           {/* MYK9-2506: one history for the whole form, across its dog owners' addresses. */}
           {showId && (
-            <ExhibitorEmailHistory showId={showId} recipientEmails={emails} resend={resend} />
+            <ExhibitorEmailHistory
+              showId={showId}
+              recipientEmails={emails}
+              registrationId={resend?.registrationId}
+            />
+          )}
+          {/* MYK9-2599: one resend for the form, in every state of the history, never per row. */}
+          {resend && (
+            <button
+              type="button"
+              className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-4 hover:underline disabled:opacity-50"
+              disabled={resend.disabled}
+              onClick={() => resend.onResend(resend.registrationId)}
+            >
+              Resend confirmation
+            </button>
           )}
           {noAddress.map(({ name, index }) => (
             <p key={`no-address-${index}`} className="mt-3 text-sm text-muted-foreground">

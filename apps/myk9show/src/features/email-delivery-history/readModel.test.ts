@@ -30,7 +30,7 @@ describe('email delivery history read model', () => {
       show_id: 'show-1',
       source_kind: 'heritage_confirmation',
       lifecycle_step_type: null,
-      related_id: null,
+      related_id: 'reg-9',
       recipient_name: null,
       recipient_email: null,
       attempted_at: '2026-08-17T10:00:00Z',
@@ -39,6 +39,7 @@ describe('email delivery history read model', () => {
       failure_summary: null,
     });
 
+    expect(row.relatedId).toBe('reg-9');
     expect(row.recipient).toBe('Details unavailable');
     expect(row.relevantAt).toBe('2026-08-17T10:02:00Z');
   });

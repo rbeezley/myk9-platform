@@ -384,6 +384,7 @@ export const EnrollmentCard: React.FC<EnrollmentCardProps> = ({
         onEmail={email.openDialog}
         showId={group.entries[0]?.showId}
         recipients={emailRecipients}
+        registrationId={group.entries[0]?.registrationId}
         resend={
           onResendEmail && group.entries[0]?.registrationId
             ? {

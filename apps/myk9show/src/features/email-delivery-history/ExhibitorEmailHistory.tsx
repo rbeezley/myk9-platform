@@ -20,8 +20,9 @@ interface ExhibitorEmailHistoryProps {
   /** The form's dog owners' addresses (MYK9-2506); one history across all of them. */
   recipientEmails: readonly string[];
   /**
-   * MYK9-2599: the form's registration. A receipt is listed only when it is this form's (its
-   * related id), so another form's receipt never shows here.
+   * MYK9-2599: the form's registration. A receipt is hidden only when it has a related id that
+   * differs from this one (another form's receipt). A receipt with no related id cannot be tied
+   * to any form, so it stays listed.
    */
   registrationId?: string | undefined;
 }
@@ -63,6 +64,7 @@ export function ExhibitorEmailHistory({
     row =>
       !registrationId ||
       row.sourceKind !== 'registration_confirmation' ||
+      !row.relatedId ||
       row.relatedId === registrationId
   );
 

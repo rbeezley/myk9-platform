@@ -135,6 +135,23 @@ describe('ExhibitorEmailHistory (MYK9-2403)', () => {
     expect(screen.queryByRole('button', { name: 'Resend confirmation' })).not.toBeInTheDocument();
   });
 
+  it('still lists a receipt with no related id on a card that has a registration id', async () => {
+    mockFetch.mockResolvedValue({
+      rows: [{ ...bounced, id: 'log-null', related_id: null }, delivered],
+      nextCursor: null,
+    });
+    render(
+      <ExhibitorEmailHistory
+        showId="show-1"
+        recipientEmails={['jamie@example.com']}
+        registrationId="reg-1"
+      />
+    );
+
+    await screen.findByText('Waitlist notification');
+    expect(screen.getAllByText('Receipt')).toHaveLength(1);
+  });
+
   it('names the address on each row only when the history covers several', async () => {
     mockFetch.mockImplementation(async (args: never) =>
       (args as { recipientEmail: string }).recipientEmail === 'jamie@example.com'

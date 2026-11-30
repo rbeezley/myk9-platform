@@ -6,6 +6,7 @@ const confirmedRow = {
   email_confirmed_at: '2026-11-20T15:00:00Z',
   last_sign_in_at: '2026-11-25T15:00:00Z',
   account_status: 'active',
+  invited_at: null,
 };
 
 describe('signInStatusRows', () => {
@@ -27,12 +28,12 @@ describe('signInStatusRows', () => {
   it.each([
     [
       'no account',
-      { has_account: false, email_confirmed_at: null, last_sign_in_at: null },
+      { has_account: false, email_confirmed_at: null, last_sign_in_at: null, invited_at: null },
       [{ label: 'Account', value: 'No account' }],
     ],
     [
       'unconfirmed, never signed in',
-      { has_account: true, email_confirmed_at: null, last_sign_in_at: null },
+      { has_account: true, email_confirmed_at: null, last_sign_in_at: null, invited_at: null },
       [
         { label: 'Account', value: 'Email not confirmed' },
         { label: 'Last sign-in', value: 'Never' },

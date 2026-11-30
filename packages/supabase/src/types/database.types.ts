@@ -15129,6 +15129,7 @@ export type Database = {
           account_status: string
           email_confirmed_at: string
           has_account: boolean
+          invited_at: string
           last_sign_in_at: string
         }[]
       }

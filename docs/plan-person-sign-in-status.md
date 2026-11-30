@@ -10,12 +10,13 @@ A site admin opens a person and answers "why can't she sign in" in three screens
 
 The Account block shows, for a person with an account: email confirmed (with the date) or not confirmed; last sign-in; suspended or not. For a person with no account it says so. The Actions menu offers what fits the state:
 
-| State                    | Menu                                        |
-| ------------------------ | ------------------------------------------- |
-| No account               | Send Invitation                             |
-| Account, unconfirmed     | Send password reset                         |
-| Account, confirmed       | Send Sign-In Link, Send password reset      |
-| Suspended (any of above) | as above, plus Reinstate account (existing) |
+| State                               | Menu                                        |
+| ----------------------------------- | ------------------------------------------- |
+| No account                          | Send Invitation                             |
+| Account, unconfirmed                | Send password reset                         |
+| Account, invited and never accepted | Send Invitation                             |
+| Account, confirmed                  | Send Sign-In Link, Send password reset      |
+| Suspended (any of above)            | as above, plus Reinstate account (existing) |
 
 Owner decision, 2026-11-29 (after Codex found that a magic link wipes an unconfirmed self-signup's password): "Yes" to "Drop Resend confirmation and use Send password reset for unconfirmed accounts". There is no "Resend confirmation" send type. Following a recovery link confirms the email and lets her set a password, so the one send for an unconfirmed account is the password reset. The one exception is someone an admin invited who never accepted: she has no password of her own, so the invitation is simply sent again, as an invitation.
 
@@ -56,7 +57,7 @@ A new function, not a change to `get_admin_user_list`. Reasons: the list is page
 
 - `LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''`, fully qualified names.
 - Body: `auth.uid()` null raises; look the caller up in `public.people` (`auth_user_id = auth.uid()`, `deleted_at IS NULL`), then require an active `site_admin` in `public.user_roles` joined to `public.roles`, the same gate as `get_admin_user_list` (1561 lines 36-63). Anything else raises `Unauthorized: requires site_admin role`. Not `is_platform_admin()`, because the issue says site admin only and a different predicate would be a second rule.
-- Returns one row: `has_account boolean`, `email_confirmed_at timestamptz`, `last_sign_in_at timestamptz`, `account_status text` (from `people.status`). `has_account` is `people.auth_user_id IS NOT NULL`, and the `auth.users` row is joined by that id, never by email. Unknown or deleted person returns no row.
+- Returns one row: `has_account boolean`, `email_confirmed_at timestamptz`, `last_sign_in_at timestamptz`, `account_status text` (from `people.status`), `invited_at timestamptz` (from `auth.users.invited_at`, added by PR B2 in `20261130054300`). `invited_at` set with `email_confirmed_at` null is an invitation nobody accepted; `email_confirmed_at` null with no `invited_at` is a self-signup. `admin-invite-user` already uses that rule, so the page and the function share one rule and the menu can offer Send Invitation, not a password reset, to someone who never had a password. `has_account` is `people.auth_user_id IS NOT NULL`, and the `auth.users` row is joined by that id, never by email. Unknown or deleted person returns no row.
 - Never selects `auth.users.encrypted_password`, tokens, or `raw_*_meta_data`.
 - ACL in the same migration, explicit:
   ```sql
@@ -85,7 +86,7 @@ Reuse `email_log`, no new table. Each admin send inserts one row (service role, 
 
 - New hook `usePersonSignInStatus(personId)` (React Query over the RPC), used only for site admins (`hasPermission('admin:manage')`); other roles never call it, and the Account block keeps today's rows for them.
 - Account block (`UserDetailsView.tsx:331`): replace the single "Sign-In Access" row with "Account" (No account / Email confirmed on `<date>` / Email not confirmed), "Last sign-in" (date or "Never"), and the existing suspended wording. The `// INTENT:` comment at 336-339 (report whether this person can actually sign in) is kept and honored: the new rows are a stricter version of the same intent.
-- Actions menu (`UserDetailsView.tsx:141-156`): the one invitation item becomes a small helper keyed on the state table above, in a sibling file to keep `UserDetailsView.tsx` under the 500-line ratchet. "Send password reset" shows only when confirmed. An "already sent" result shows as a notice, not an error.
+- Actions menu (`UserDetailsView.tsx:141-156`): the one invitation item becomes a small helper keyed on the state table above, in a sibling file to keep `UserDetailsView.tsx` under the 500-line ratchet. Each state offers exactly the items in the state table: "Send password reset" for a confirmed account and for a self-signup that never confirmed, "Send Invitation" for no account and for an identity that was invited and never accepted (`invited_at` set, `email_confirmed_at` null). A read with no `invited_at` value (the read before PR B2 is applied) counts as not invited, so the menu falls back to "Send password reset", which works for both. An "already sent" result shows as a notice, not an error.
 - Changing a signed-in person's email: untouched.
 - File sizes: any new logic goes into `useSignInActions.ts` and a pure `signInActionState.ts`, so the view only gains the wiring.
 
@@ -96,7 +97,8 @@ Money-free, but a migration and function changes each get their own PR (migratio
 1. **PR A (this plan)**: docs only.
 2. **PR B, migration**: `get_person_sign_in_status` plus the SQL test. Own PR, `needs:operator` (`supabase db push` needs its own confirmation).
 3. **PR C, functions**: `admin-generate-reset-link` (email, no link returned, personId) and `admin-invite-user` (`email_log` write, already-sent rule, confirmation copy) with their handler tests. Own PR; deploy is a separate confirmed step. No migration inside.
-4. **PR D, app**: the hook, the Account block, the Actions menu, tests. Depends on B and C being deployed first.
+4. **PR D, app**, shipped as two. **D1**: the hook and the Account block (depends on B being applied). **D2**: the Actions menu and its tests (depends on C being deployed, and reads `invited_at` from B2).
+5. **PR B2, migration** (added 2026-11-30): `get_person_sign_in_status` also returns `invited_at`, so the menu can tell an invitation nobody accepted from a self-signup. The result type changes, so the function is dropped and re-created with its ACL stated again. Own PR, `needs:operator` (its own `supabase db push`).
 
 Whether B and C can share one PR is a Decision (it is allowed only if neither changes money; the rule is "a migration never joins a batch", so the recommendation is two PRs).
 
@@ -105,7 +107,8 @@ Whether B and C can share one PR is a Decision (it is allowed only if neither ch
 1. `supabase db push` PR B (new function only; nothing reads it yet), then verify the ACL.
 2. Deploy myK9Show with PR C merged, **before** its functions. The new `admin-invite-user` refuses a request without `personId`, and the Create User dialog in production before PR C omits it. The app goes first: the live function already accepts `personId`, and the new `already_sent` handling in the app is inert until the function returns it.
 3. Confirm production serves the PR C commit (`build-sha.txt` on both hosts), then `bash scripts/supabase.sh functions deploy admin-generate-reset-link admin-invite-user resend-webhook --remote=sojmvhhwsjxmfistvzbe --yes --no-verify-jwt` (PR C, root tree). An admin tab opened before step 2 still holds the old dialog until it reloads; pre-launch, that is only the owner.
-4. Deploy myK9Show (PR D2), then the post-deploy check below.
+4. `supabase db push` PR B2 (drops and re-creates `get_person_sign_in_status` with `invited_at`), then verify the ACL again as in the section below: a re-created function starts from default privileges.
+5. Deploy myK9Show (PR D2), then the post-deploy check below. D2 must not be deployed before step 3: its "Send password reset" for an unconfirmed account needs the new `admin-generate-reset-link`. If D2 is deployed before step 4, the menu offers "Send password reset" where "Send Invitation" would fit, which still works.
 
 If D shipped before B the block would show "Needs a connection" forever, so D is not merged until B is applied.
 
@@ -117,13 +120,13 @@ Verified against the applied database, never the migration text: `SELECT proacl,
 
 Assertion first throughout: write the expected value or call, run it red, then build.
 
-- **SQL, `supabase/tests/myk9_2559_person_sign_in_status_test.sql`** (behavioral SQL runs only in CI, so registering it is not the same as running it; the PR states that): a site admin gets `email_confirmed_at`, `last_sign_in_at` and `has_account`; a secretary, a club admin, an exhibitor, and anon each get the Unauthorized error (anon fails on EXECUTE); a person with no account returns `has_account = false` and null dates; a deleted person returns no row; the function never returns a password hash column (result column list asserted). A `proacl` assertion mirrors the ACL section.
+- **SQL, `supabase/tests/myk9_2559_person_sign_in_status_test.sql`** (behavioral SQL runs only in CI, so registering it is not the same as running it; the PR states that): a site admin gets `email_confirmed_at`, `last_sign_in_at` and `has_account`; a secretary, a club admin, an exhibitor, and anon each get the Unauthorized error (anon fails on EXECUTE); a person with no account returns `has_account = false` and null dates; a deleted person returns no row; the function never returns a password hash column (result column list asserted); with PR B2, `invited_at` is null for a self-signup and for a person with no account, and set for an invited identity. A `proacl` assertion mirrors the ACL section.
 - **Function tests (vitest, next to each handler)**:
   - reset link: a non-site-admin gets 403, a site admin without a recent sign-in gets the step-up refusal, a site admin gets `{ ok, deliveredTo }` and **the response contains no `link` key and no URL** (assert the response JSON has no `action_link` substring), the email is sent to the identity address and not a request-supplied one, and an `email_log` row is written with the right `email_type` and `related_id`;
   - second call inside the window returns `already_sent` and the send mock is not called; after the window it sends again;
   - invite: an invited-never-accepted identity gets the invitation again, logged as `admin_invitation`; two sequential calls where the first linked the identity return `already_sent` on the second; an unconfirmed self-signup sends nothing, generates no link, writes no log row and returns `use_password_reset`; confirmed gets the sign-in link and logs it; no template promises a lifetime;
   - reset: an unconfirmed account gets the reset.
-- **Unit tests (custom render, `src/test/utils/testUtils.tsx`)**: the four Account block states (no account, unconfirmed, confirmed, suspended) with the date text asserted, and each state's menu (exact item labels; "Send password reset" present when unconfirmed and when confirmed; non-site-admin sees no confirmed date row and does not call the RPC). Update `UserDetailsViewInvitation.test.tsx`, which asserts the current labels. Pure `signInActionState` table test.
+- **Unit tests (custom render, `src/test/utils/testUtils.tsx`)**: the four Account block states (no account, unconfirmed, confirmed, suspended) with the date text asserted, and each state's menu (exact item labels; "Send password reset" present when unconfirmed and when confirmed; "Send Invitation" and no password reset for an identity that was invited and never accepted; a row with no `invited_at` value treated as not invited; non-site-admin sees no confirmed date row and does not call the RPC). Update `UserDetailsViewInvitation.test.tsx`, which asserts the current labels. Pure `signInActionState` table test.
 - **Guards**: `pnpm vitest run src/test/ci`, `pnpm vitest related` on every changed source file, `typecheck:app`, `typecheck:tests`, `lint:changed`, `pnpm qa:em-dash-ratchet`, `pnpm qa:code-quality-ratchet`.
 - **Post-deploy check, on throwaway fixture accounts** (never a real person, never shared demo accounts; delete them afterwards):
   - (a) a password reset on an unconfirmed self-signup account arrives; following it confirms the email and she sets a password; a NEXT sign-in with that password works;

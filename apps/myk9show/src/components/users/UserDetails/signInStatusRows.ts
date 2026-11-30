@@ -11,6 +11,11 @@ export interface PersonSignInStatusRow {
   has_account: boolean;
   email_confirmed_at: string | null;
   last_sign_in_at: string | null;
+  /**
+   * Set when an admin invited the identity; null for a self-signup or no account. Absent
+   * until migration 20261130054300 is applied, so read it as `invited_at != null`.
+   */
+  invited_at?: string | null;
 }
 
 export type SignInStatusQuery =

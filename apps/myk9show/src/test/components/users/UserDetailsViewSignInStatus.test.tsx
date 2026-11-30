@@ -75,6 +75,7 @@ describe('UserDetailsView Account block for a site admin (MYK9-2559)', () => {
         email_confirmed_at: '2026-11-20T15:00:00Z',
         last_sign_in_at: null,
         account_status: 'active',
+        invited_at: null,
       })
     );
     renderView(makeUser({ user_id: 'auth-uuid' }));
@@ -93,6 +94,7 @@ describe('UserDetailsView Account block for a site admin (MYK9-2559)', () => {
         email_confirmed_at: null,
         last_sign_in_at: '2026-11-25T15:00:00Z',
         account_status: 'active',
+        invited_at: null,
       })
     );
     renderView(makeUser({ user_id: 'auth-uuid' }));
@@ -108,6 +110,7 @@ describe('UserDetailsView Account block for a site admin (MYK9-2559)', () => {
         email_confirmed_at: null,
         last_sign_in_at: null,
         account_status: 'active',
+        invited_at: null,
       })
     );
     renderView(makeUser());
@@ -123,6 +126,7 @@ describe('UserDetailsView Account block for a site admin (MYK9-2559)', () => {
         email_confirmed_at: '2026-11-20T15:00:00Z',
         last_sign_in_at: '2026-11-25T15:00:00Z',
         account_status: 'suspended',
+        invited_at: null,
       })
     );
     renderView(makeUser({ user_id: 'auth-uuid', status: 'suspended' }));

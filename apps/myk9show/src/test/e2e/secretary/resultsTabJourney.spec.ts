@@ -241,16 +241,23 @@ test.describe('Results tab: scored -> verified -> released -> printed -> initial
       // step, but only on that exact refusal text, at most three taps in all. Anything else
       // (another error, no answer) is not retried: the wait times out, as it always did, so a
       // release that really failed is never hidden.
+      // A retry is annotated (release-retry), so how often it happens can be counted across runs.
       const released = page.getByText('Results released').first();
       const refusal = page.getByText(STALE_RESULTS_REFUSAL).first();
       for (let attempt = 1; ; attempt += 1) {
         await releaseButton.click();
         await expect(released.or(refusal).first()).toBeVisible({ timeout: 20_000 });
         if (await released.isVisible()) break;
+        test.info().annotations.push({
+          type: 'release-retry',
+          description: `tap ${attempt} refused with MK015 (stale results)`,
+        });
         if (attempt === 3) {
           throw new Error(`Release was still refused on the third tap: "${STALE_RESULTS_REFUSAL}"`);
         }
-        // Let the refusal toast go, so the next tap's own answer is the one read.
+        // Let the refusal toast go, so the next tap's own answer is the one read. A pointer left
+        // over the toast stack pauses its timers (MYK9-1215), so park it away first.
+        await page.mouse.move(0, 0);
         await expect(refusal).toBeHidden({ timeout: 15_000 });
         await expect(releaseButton).toBeEnabled({ timeout: 20_000 });
       }

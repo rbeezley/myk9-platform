@@ -26,6 +26,7 @@ const REFUND_ID = '0e2e0000-0000-4000-8000-000000000001';
 const SHOW_ID = '0e2e0000-0000-4000-8000-000000000002';
 const CART_ID = '0e2e0000-0000-4000-8000-000000000003';
 const ALERT_ID = '0e2e0000-0000-4000-8000-000000000004';
+const SNAPSHOT_ID = '0e2e0000-0000-4000-8000-000000000006';
 const SHOW_NAME = 'Refund Fixture Trial';
 const CLUB_NAME = 'Refund Fixture Kennel Club';
 const EXHIBITOR_NAME = 'Pat Fixture';
@@ -33,6 +34,7 @@ const ALERT_TITLE = 'Refund waiting for approval (fixture)';
 const REFUND_AMOUNT = '$50.00';
 // refundReasonText('full_make_whole') in refundRequestNames.ts. The row shows no kind label
 // beyond the plain "Refund" badge.
+const APPROVE_BODY = { refund_request_id: REFUND_ID };
 const REASON_TEXT =
   'None of the entries paid for could be accepted, so what they cost is owed back.';
 // An RPC is a POST, so each read-only RPC the app calls on these two screens is named here
@@ -64,16 +66,14 @@ function jsonResponse(body: unknown) {
   };
 }
 
-/** Never holds a token: a failed assertion prints these objects. */
-interface ApprovalCall {
-  refundRequestId: string | undefined;
-}
+/** The exact body of a POST to stripe-approve-refund. Never holds a token. */
+type ApprovalBody = Record<string, unknown> | null;
 
 interface Fixture {
-  /** Every POST that reached stripe-approve-refund, in order. */
-  calls: ApprovalCall[];
-  /** The POSTs the fixture function answered with a success. */
-  approved: ApprovalCall[];
+  /** The body of every POST that reached stripe-approve-refund, in order. */
+  calls: ApprovalBody[];
+  /** The bodies the fixture function answered with a success. */
+  approved: ApprovalBody[];
   /** `METHOD pathname` of every REST request that is not a read. Always empty here. */
   writes: string[];
   /** `METHOD function-name` of every edge-function call (preflights excluded). */
@@ -178,6 +178,32 @@ async function installFixture(page: Page): Promise<Fixture> {
       );
       return;
     }
+    if (pathname.endsWith('/system_health_snapshots')) {
+      // One fresh, passing run: no failing-check item, and not "no run recorded".
+      const now = new Date().toISOString();
+      await route.fulfill(
+        jsonResponse([
+          {
+            id: SNAPSHOT_ID,
+            created_at: now,
+            source: 'cron-health-check',
+            overall_status: 'ok',
+            run_duration_ms: 35,
+            checks: [
+              {
+                key: 'fixture_check',
+                label: 'Fixture check',
+                status: 'ok',
+                detail: 'Passing.',
+                checked_at: now,
+                verification: 'proven',
+              },
+            ],
+          },
+        ])
+      );
+      return;
+    }
     if (pathname.endsWith('/shows')) {
       await route.fulfill(
         jsonResponse([
@@ -201,6 +227,8 @@ async function installFixture(page: Page): Promise<Fixture> {
       return;
     }
     if (
+      pathname.endsWith('/support_tickets') ||
+      pathname.endsWith('/role_requests') ||
       pathname.endsWith('/entries') ||
       pathname.endsWith('/show_payouts') ||
       pathname.endsWith('/rpc/financial_reconciliation_payouts')
@@ -236,10 +264,7 @@ async function installFixture(page: Page): Promise<Fixture> {
       return;
     }
     const bearer = request.headers()['authorization']?.replace(/^Bearer\s+/i, '') ?? null;
-    const call: ApprovalCall = {
-      refundRequestId: (request.postDataJSON() as { refund_request_id?: string } | null)
-        ?.refund_request_id,
-    };
+    const call = request.postDataJSON() as ApprovalBody;
     fixture.calls.push(call);
     // The real function checks the token's `amr` timestamp (a password sign-in within 300
     // seconds, _shared/stepUpReauth.ts). This stands in for that: the first call is refused,
@@ -253,6 +278,17 @@ async function installFixture(page: Page): Promise<Fixture> {
         contentType: 'application/json',
         headers: CORS,
         body: JSON.stringify({ error: 'step_up_required' }),
+      });
+      return;
+    }
+    // What the Approve button sends (useApproveRefundRequest): the request id and no action.
+    // Resolve without refund sends an `action`, and must never be answered as an approval.
+    if (JSON.stringify(call) !== JSON.stringify(APPROVE_BODY)) {
+      await route.fulfill({
+        status: 400,
+        contentType: 'application/json',
+        headers: CORS,
+        body: JSON.stringify({ error: 'unknown action' }),
       });
       return;
     }
@@ -320,6 +356,8 @@ test.describe('Refund approval (MYK9-2538)', () => {
       .locator('section')
       .filter({ has: page.getByRole('heading', { name: 'Needs a look' }) });
     await expect(needsALook.getByText(ALERT_TITLE)).toBeVisible();
+    // The refund is the only item: health, tickets and role requests are fixtures too.
+    await expect(needsALook.getByText(/\b1 open item\b/)).toBeVisible();
     const opener = needsALook.getByRole('link', { name: 'Open Waiting for you' });
     await expect(opener).toHaveAttribute('href', '/admin/payouts#waiting-for-you');
     await expectInViewport(page, opener, 'The dashboard opener');
@@ -378,9 +416,11 @@ test.describe('Refund approval (MYK9-2538)', () => {
     await expect(block.getByText('Nothing is waiting for your approval.')).toBeVisible();
 
     expect(fixture.approved, 'exactly one approval went out').toHaveLength(1);
-    expect(fixture.approved[0]?.refundRequestId).toBe(REFUND_ID);
-    expect(fixture.calls, 'the refusal and its replay, both for this refund').toHaveLength(2);
-    expect(fixture.calls.map(call => call.refundRequestId)).toEqual([REFUND_ID, REFUND_ID]);
+    expect(fixture.approved, 'the approval is the approve payload').toEqual([APPROVE_BODY]);
+    expect(fixture.calls, 'the refusal and its replay both ask to approve this refund').toEqual([
+      APPROVE_BODY,
+      APPROVE_BODY,
+    ]);
     expect(fixture.replayUsedStepUpToken, 'the replay carries the password sign-in token').toBe(
       true
     );

@@ -217,18 +217,18 @@ const RoleEditPage: React.FC = () => {
   return (
     <div className="container mx-auto p-6 max-w-7xl space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
+      <div className="flex items-center justify-between gap-4">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
           <Button variant="ghost" size="sm" asChild>
             <Link to="/admin/permissions/roles">
               <ArrowLeft className="h-4 w-4 mr-2" />
               Back to Roles
             </Link>
           </Button>
-          <div>
+          <div className="min-w-0">
             <h1 className="text-3xl font-bold tracking-tight flex items-center gap-3">
-              <Shield className="h-8 w-8 text-primary" />
-              {roleTitle}
+              <Shield className="h-8 w-8 shrink-0 text-primary" />
+              <span className="min-w-0 [overflow-wrap:anywhere]">{roleTitle}</span>
             </h1>
             <p className="text-muted-foreground mt-1">Permissions for the {roleTitle} role</p>
           </div>

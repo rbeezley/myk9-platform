@@ -158,9 +158,9 @@ describe('getReplicatedSecretaryEntriesForShow enrichment reads', () => {
 
 describe('toSecretaryEntry owner when the dog row is not on the device (MYK9-2617)', () => {
   const OWNER = { id: 'owner-1', first_name: 'Olive', last_name: 'Owner', email: null };
-  const relations = (people: Array<typeof OWNER>) =>
+  const relations = (people: Array<typeof OWNER>, dogs: Array<[string, unknown]> = []) =>
     ({
-      dogsMap: new Map(),
+      dogsMap: new Map(dogs),
       classesMap: new Map(),
       armbandsByEntryId: new Map(),
       armbandsByDogId: new Map(),
@@ -195,6 +195,13 @@ describe('toSecretaryEntry owner when the dog row is not on the device (MYK9-261
     const mapped = toSecretaryEntry(entry({}), relations([]));
     expect(entryOwnerName(mapped)).toBe(OWNER_NAME_NOT_ON_DEVICE);
     expect(entryOwnerName(toSecretaryEntry(entry({}), relations([OWNER])))).toBe('Olive Owner');
+  });
+
+  it('names the owner from the entry when the dog row is on the device without an owner id', () => {
+    const dog = { id: 'dog-1', name: 'Rex', callName: 'Rex', breed: 'Lab' };
+    const mapped = toSecretaryEntry(entry({}), relations([OWNER], [['dog-1', dog]]));
+    expect(mapped.dog?.owner?.id).toBe('owner-1');
+    expect(entryOwnerName(mapped)).toBe('Olive Owner');
   });
 
   it('still shows the typed handler for a mail-in dog with no owner record', () => {

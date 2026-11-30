@@ -60,9 +60,8 @@ describe('PermissionAuditPage names', () => {
   });
 
   it('copies an id to the clipboard', async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
     render(<PermissionAuditPage />);
 
     const [copyActor] = await screen.findAllByRole('button', { name: 'Copy actor id' });

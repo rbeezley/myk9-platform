@@ -19,8 +19,12 @@ interface ExhibitorEmailHistoryProps {
   showId: string;
   /** The form's dog owners' addresses (MYK9-2506); one history across all of them. */
   recipientEmails: readonly string[];
-  /** Present only where the entry form already allows a resend. */
-  resend?: ExhibitorEmailResend | undefined;
+  /**
+   * MYK9-2599: the form's registration. A receipt is hidden only when it has a related id that
+   * differs from this one (another form's receipt). A receipt with no related id cannot be tied
+   * to any form, so it stays listed.
+   */
+  registrationId?: string | undefined;
 }
 
 /**
@@ -31,7 +35,7 @@ interface ExhibitorEmailHistoryProps {
 export function ExhibitorEmailHistory({
   showId,
   recipientEmails,
-  resend,
+  registrationId,
 }: ExhibitorEmailHistoryProps) {
   const emails = normalizeRecipientEmails(recipientEmails);
   const email = emails.join(' or ');
@@ -54,7 +58,15 @@ export function ExhibitorEmailHistory({
   // MYK9-2483: the caller says why there is no address, in its one place; nothing to read here.
   if (email.length === 0) return null;
 
-  const rows = query.data?.pages.flatMap(page => page.rows.map(normalizeEmailDeliveryRow)) ?? [];
+  const rows = (
+    query.data?.pages.flatMap(page => page.rows.map(normalizeEmailDeliveryRow)) ?? []
+  ).filter(
+    row =>
+      !registrationId ||
+      row.sourceKind !== 'registration_confirmation' ||
+      !row.relatedId ||
+      row.relatedId === registrationId
+  );
 
   if (query.isPending) {
     const offline = query.fetchStatus === 'paused' || !isOnline();
@@ -86,6 +98,20 @@ export function ExhibitorEmailHistory({
     );
   }
 
+  const showMore = query.hasNextPage ? (
+    <button
+      type="button"
+      className="mt-3 min-h-11 rounded-md border px-3 text-sm font-medium hover:bg-muted"
+      onClick={() => void query.fetchNextPage()}
+      disabled={query.isFetchingNextPage}
+    >
+      {query.isFetchingNextPage ? 'Loading…' : 'Show more'}
+    </button>
+  ) : null;
+
+  // The server may still have this form's emails on a later page: never say "none" before then.
+  if (rows.length === 0 && query.hasNextPage) return showMore;
+
   if (rows.length === 0) {
     return (
       <p className="mt-3 text-sm text-muted-foreground">
@@ -102,31 +128,11 @@ export function ExhibitorEmailHistory({
             key={row.id}
             row={row}
             forExhibitor
-            actions={
-              resend && row.sourceKind === 'registration_confirmation' ? (
-                <button
-                  type="button"
-                  className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-4 hover:underline disabled:opacity-50"
-                  disabled={resend.disabled}
-                  onClick={() => resend.onResend(resend.registrationId)}
-                >
-                  Resend confirmation
-                </button>
-              ) : undefined
-            }
+            showRecipient={emails.length > 1}
           />
         ))}
       </div>
-      {query.hasNextPage ? (
-        <button
-          type="button"
-          className="mt-3 min-h-11 rounded-md border px-3 text-sm font-medium hover:bg-muted"
-          onClick={() => void query.fetchNextPage()}
-          disabled={query.isFetchingNextPage}
-        >
-          {query.isFetchingNextPage ? 'Loading…' : 'Show more'}
-        </button>
-      ) : null}
+      {showMore}
     </>
   );
 }

@@ -4,8 +4,17 @@ import { render } from '@/test/utils/testUtils';
 import { EnrollmentCommunicationSection } from '../EnrollmentCommunicationSection';
 
 vi.mock('@/features/email-delivery-history', () => ({
-  ExhibitorEmailHistory: ({ recipientEmails }: { recipientEmails: string[] }) => (
-    <p>History for {recipientEmails.join(', ')}</p>
+  ExhibitorEmailHistory: ({
+    recipientEmails,
+    registrationId,
+  }: {
+    recipientEmails: string[];
+    registrationId?: string;
+  }) => (
+    <p>
+      History for {recipientEmails.join(', ')}
+      {registrationId ? ` filtered to ${registrationId}` : ''}
+    </p>
   ),
 }));
 
@@ -81,5 +90,81 @@ describe('EnrollmentCommunicationSection', () => {
     expect(screen.getAllByText(/^History for/)).toHaveLength(1);
     expect(screen.getByText('History for owen@example.com, olive@example.com')).toBeInTheDocument();
     expect(screen.getByText(/Nora Noaddress has no email address on file/)).toBeInTheDocument();
+  });
+
+  // MYK9-2599: one Resend for the form, whatever the history shows.
+  it('offers one Resend confirmation for the form with its registration id', async () => {
+    const onResend = vi.fn();
+    const { user } = render(
+      <EnrollmentCommunicationSection
+        lastDecisionEmailedAt={undefined}
+        canSendDecisionEmail
+        onEmail={vi.fn()}
+        showId="show-1"
+        recipients={[{ name: 'Sally Owner', email: 'sally@example.com' }]}
+        resend={{ registrationId: 'reg-1', onResend, disabled: false }}
+      />
+    );
+
+    const buttons = screen.getAllByRole('button', { name: 'Resend confirmation' });
+    expect(buttons).toHaveLength(1);
+    await user.click(buttons[0] as HTMLElement);
+    expect(onResend).toHaveBeenCalledWith('reg-1');
+  });
+
+  it('offers no Resend without a resend prop or without an address', () => {
+    const { unmount } = render(
+      <EnrollmentCommunicationSection
+        lastDecisionEmailedAt={undefined}
+        canSendDecisionEmail
+        onEmail={vi.fn()}
+        showId="show-1"
+        recipients={[{ name: 'Sally Owner', email: 'sally@example.com' }]}
+      />
+    );
+    expect(screen.queryByRole('button', { name: 'Resend confirmation' })).not.toBeInTheDocument();
+    unmount();
+    render(
+      <EnrollmentCommunicationSection
+        lastDecisionEmailedAt={undefined}
+        canSendDecisionEmail
+        onEmail={vi.fn()}
+        showId="show-1"
+        recipients={[{ name: 'Sally Owner', email: null }]}
+        resend={{ registrationId: 'reg-1', onResend: vi.fn(), disabled: false }}
+      />
+    );
+    expect(screen.queryByRole('button', { name: 'Resend confirmation' })).not.toBeInTheDocument();
+  });
+
+  it('disables the Resend while one is in flight', () => {
+    render(
+      <EnrollmentCommunicationSection
+        lastDecisionEmailedAt={undefined}
+        canSendDecisionEmail
+        onEmail={vi.fn()}
+        showId={undefined}
+        recipients={[{ name: 'Sally Owner', email: 'sally@example.com' }]}
+        resend={{ registrationId: 'reg-1', onResend: vi.fn(), disabled: true }}
+      />
+    );
+    expect(screen.getByRole('button', { name: 'Resend confirmation' })).toBeDisabled();
+  });
+
+  // MYK9-2599: the receipt filter needs the form's id even on a card with no resend handler.
+  it('hands the form registration id to the history without a resend prop', () => {
+    render(
+      <EnrollmentCommunicationSection
+        lastDecisionEmailedAt={undefined}
+        canSendDecisionEmail
+        onEmail={vi.fn()}
+        showId="show-1"
+        recipients={[{ name: 'Sally Owner', email: 'sally@example.com' }]}
+        registrationId="reg-1"
+      />
+    );
+
+    expect(screen.getByText('History for sally@example.com filtered to reg-1')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Resend confirmation' })).not.toBeInTheDocument();
   });
 });

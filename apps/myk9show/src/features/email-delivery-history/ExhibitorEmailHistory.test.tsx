@@ -112,33 +112,106 @@ describe('ExhibitorEmailHistory (MYK9-2403)', () => {
     expect(mockFetchContent).toHaveBeenCalledWith(expect.objectContaining({ emailLogId: 'log-2' }));
   });
 
-  it('offers a resend only on a confirmation, and only when the form allows it', async () => {
-    mockFetch.mockResolvedValue({ rows: [bounced, delivered], nextCursor: null });
-    const onResend = vi.fn();
-    const { user, rerender } = render(
+  it("lists this form's receipt and not another form's", async () => {
+    mockFetch.mockResolvedValue({
+      rows: [
+        { ...bounced, id: 'log-own', related_id: 'reg-1' },
+        { ...bounced, id: 'log-other', related_id: 'reg-2', attempted_at: '2026-11-21T12:00:00Z' },
+        delivered,
+      ],
+      nextCursor: null,
+    });
+    render(
       <ExhibitorEmailHistory
         showId="show-1"
         recipientEmails={['jamie@example.com']}
-        resend={{ registrationId: 'reg-1', onResend, disabled: false }}
+        registrationId="reg-1"
       />
     );
 
-    const buttons = await screen.findAllByRole('button', { name: 'Resend confirmation' });
-    expect(buttons).toHaveLength(1);
-    await user.click(buttons[0] as HTMLElement);
-    expect(onResend).toHaveBeenCalledWith('reg-1');
-
-    rerender(
-      <ExhibitorEmailHistory
-        showId="show-1"
-        recipientEmails={['jamie@example.com']}
-        resend={{ registrationId: 'reg-1', onResend, disabled: true }}
-      />
-    );
-    expect(await screen.findByRole('button', { name: 'Resend confirmation' })).toBeDisabled();
-
-    rerender(<ExhibitorEmailHistory showId="show-1" recipientEmails={['jamie@example.com']} />);
+    await screen.findByText('Waitlist notification');
+    expect(screen.getAllByText('Receipt')).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'View email' })).toHaveLength(2);
     expect(screen.queryByRole('button', { name: 'Resend confirmation' })).not.toBeInTheDocument();
+  });
+
+  it('still lists a receipt with no related id on a card that has a registration id', async () => {
+    mockFetch.mockResolvedValue({
+      rows: [{ ...bounced, id: 'log-null', related_id: null }, delivered],
+      nextCursor: null,
+    });
+    render(
+      <ExhibitorEmailHistory
+        showId="show-1"
+        recipientEmails={['jamie@example.com']}
+        registrationId="reg-1"
+      />
+    );
+
+    await screen.findByText('Waitlist notification');
+    expect(screen.getAllByText('Receipt')).toHaveLength(1);
+  });
+
+  it('names the address on each row only when the history covers several', async () => {
+    mockFetch.mockImplementation(async (args: never) =>
+      (args as { recipientEmail: string }).recipientEmail === 'jamie@example.com'
+        ? { rows: [delivered], nextCursor: null }
+        : { rows: [{ ...bounced, recipient_email: 'olive@example.com' }], nextCursor: null }
+    );
+    const { unmount } = render(
+      <ExhibitorEmailHistory
+        showId="show-1"
+        recipientEmails={['jamie@example.com', 'olive@example.com']}
+      />
+    );
+    await screen.findByText('Waitlist notification');
+    expect(screen.getByText(/jamie@example\.com/)).toBeInTheDocument();
+    expect(screen.getByText(/olive@example\.com/)).toBeInTheDocument();
+    unmount();
+
+    mockFetch.mockReset();
+    mockFetch.mockResolvedValue({ rows: [delivered], nextCursor: null });
+    render(<ExhibitorEmailHistory showId="show-1" recipientEmails={['jamie@example.com']} />);
+    await screen.findByText('Waitlist notification');
+    expect(screen.queryByText(/jamie@example\.com/)).not.toBeInTheDocument();
+  });
+
+  it('offers "Show more", never "No emails sent", when filtering empties a page with more behind it', async () => {
+    mockFetch.mockResolvedValueOnce({
+      rows: [{ ...bounced, related_id: 'reg-2' }],
+      nextCursor: { createdAt: '2026-11-20T12:00:00Z', id: 'log-1' },
+    });
+    mockFetch.mockResolvedValueOnce({
+      rows: [{ ...bounced, id: 'log-own', related_id: 'reg-1' }],
+      nextCursor: null,
+    });
+    const { user } = render(
+      <ExhibitorEmailHistory
+        showId="show-1"
+        recipientEmails={['jamie@example.com']}
+        registrationId="reg-1"
+      />
+    );
+
+    const more = await screen.findByRole('button', { name: 'Show more' });
+    expect(screen.queryByText(/No emails sent/)).not.toBeInTheDocument();
+    await user.click(more);
+    expect(await screen.findByText('Receipt')).toBeInTheDocument();
+  });
+
+  it('says none when filtering empties the only page', async () => {
+    mockFetch.mockResolvedValue({
+      rows: [{ ...bounced, related_id: 'reg-2' }],
+      nextCursor: null,
+    });
+    render(
+      <ExhibitorEmailHistory
+        showId="show-1"
+        recipientEmails={['jamie@example.com']}
+        registrationId="reg-1"
+      />
+    );
+    expect(await screen.findByText(/No emails sent to jamie@example.com/)).toBeInTheDocument();
   });
 
   it('says there are none only when the server answered with none', async () => {

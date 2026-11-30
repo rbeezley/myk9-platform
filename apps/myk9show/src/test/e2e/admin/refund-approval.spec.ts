@@ -8,7 +8,10 @@ import { signInAsAdmin, TEST_USERS } from '../helpers/testUsers';
  * scroll. The real site-admin sign-in, route guard, step-up dialog and auth server
  * run for real. Only the data is a fixture: one waiting refund request, the
  * names it points at, and the stripe-approve-refund edge function, which is
- * intercepted so no Stripe call can happen. Nothing is written to any database.
+ * intercepted so no Stripe call can happen. No write reaches the backend through the
+ * data API: the page-view analytics insert is answered locally and any other non-read is
+ * recorded and answered with a 500. What still reaches the stack: the auth sign-in and
+ * the password step-up, reads, the named read RPCs, and the pass-through metrics function.
  *
  * Refunds are never automatic: every test here proves no approval request
  * leaves the browser until a person confirms it, and that no database write and no
@@ -51,7 +54,6 @@ const READ_RPCS = [
 const EXPECTED_INSERTS = ['POST /rest/v1/analytics_events'];
 // Edge functions the pages call by themselves, by exact name; everything else is recorded.
 const PASS_THROUGH_FUNCTIONS = ['sentry-dashboard-metrics'];
-const FIXTURE_TABLES = ['/refund_requests', '/operator_alerts', '/entries', '/show_payouts'];
 
 function jsonResponse(body: unknown) {
   return {
@@ -62,10 +64,9 @@ function jsonResponse(body: unknown) {
   };
 }
 
+/** Never holds a token: a failed assertion prints these objects. */
 interface ApprovalCall {
-  method: string;
   refundRequestId: string | undefined;
-  bearer: string | null;
 }
 
 interface Fixture {
@@ -77,6 +78,8 @@ interface Fixture {
   writes: string[];
   /** `METHOD function-name` of every edge-function call (preflights excluded). */
   functionCalls: string[];
+  /** The approval went out under the token the password step-up signed in with. */
+  replayUsedStepUpToken: boolean;
 }
 
 const CORS = {
@@ -93,22 +96,44 @@ const CORS = {
  * different (fresh) token. Its success body is the real shape (refundApproval.ts).
  */
 async function installFixture(page: Page): Promise<Fixture> {
-  const fixture: Fixture = { calls: [], approved: [], writes: [], functionCalls: [] };
+  const fixture: Fixture = {
+    calls: [],
+    approved: [],
+    writes: [],
+    functionCalls: [],
+    replayUsedStepUpToken: false,
+  };
   let queueOpen = true;
   let refusedToken: string | null = null;
+  // The access token of the password sign-in that answers the refusal. Private to this function.
+  let stepUpToken: Promise<string | null> | null = null;
+
+  // The step-up confirms with supabase.auth.signInWithPassword (stepUpAuth.ts), which is
+  // POST /auth/v1/token?grant_type=password. Only one that follows the first refusal counts.
+  page.on('response', response => {
+    const url = response.url();
+    if (refusedToken === null || !url.includes('/auth/v1/token?grant_type=password')) return;
+    stepUpToken = response
+      .json()
+      .then((body: { access_token?: string }) => body.access_token ?? null)
+      .catch(() => null);
+  });
 
   await page.route('**/rest/v1/**', async route => {
     const method = route.request().method();
     const pathname = new URL(route.request().url()).pathname;
     const isRead = method === 'GET' || method === 'HEAD';
     const isReadRpc = READ_RPCS.includes(pathname);
-    if (!isRead && !isReadRpc && !EXPECTED_INSERTS.includes(`${method} ${pathname}`)) {
-      fixture.writes.push(`${method} ${pathname}`);
-      // A write to a fixture table must never look like it worked.
-      if (FIXTURE_TABLES.some(table => pathname.endsWith(table))) {
-        await route.fulfill({ status: 500, contentType: 'application/json', body: '{}' });
+    if (!isRead && !isReadRpc) {
+      // Never forwarded. The page-view insert is answered as done; anything else is recorded
+      // and fails.
+      if (EXPECTED_INSERTS.includes(`${method} ${pathname}`)) {
+        await route.fulfill({ status: 201, body: '' });
         return;
       }
+      fixture.writes.push(`${method} ${pathname}`);
+      await route.fulfill({ status: 500, contentType: 'application/json', body: '{}' });
+      return;
     }
     if (pathname.endsWith('/refund_requests')) {
       await route.fulfill(
@@ -212,18 +237,17 @@ async function installFixture(page: Page): Promise<Fixture> {
     }
     const bearer = request.headers()['authorization']?.replace(/^Bearer\s+/i, '') ?? null;
     const call: ApprovalCall = {
-      method: request.method(),
       refundRequestId: (request.postDataJSON() as { refund_request_id?: string } | null)
         ?.refund_request_id,
-      bearer,
     };
     fixture.calls.push(call);
     // The real function checks the token's `amr` timestamp (a password sign-in within 300
-    // seconds, _shared/stepUpReauth.ts). This stands in for that with "a different bearer
-    // than the refused one". The path where a just-signed-in admin is not asked for the
-    // password is not covered here.
+    // seconds, _shared/stepUpReauth.ts). This stands in for that: the first call is refused,
+    // and the replay is approved only under the token the step-up's password sign-in returned.
+    // The path where a just-signed-in admin is not asked for the password is not covered here.
     refusedToken ??= bearer;
-    if (bearer === refusedToken) {
+    const signedInToken = stepUpToken ? await stepUpToken : null;
+    if (!bearer || !signedInToken || bearer !== signedInToken) {
       await route.fulfill({
         status: 403,
         contentType: 'application/json',
@@ -233,6 +257,7 @@ async function installFixture(page: Page): Promise<Fixture> {
       return;
     }
     fixture.approved.push(call);
+    fixture.replayUsedStepUpToken = true;
     queueOpen = false;
     await route.fulfill({
       status: 200,
@@ -331,8 +356,11 @@ test.describe('Refund approval (MYK9-2538)', () => {
     expect(fixture.functionCalls, 'no edge function is called before the confirm').toEqual([]);
     expect(fixture.writes, 'no write before the confirm click').toEqual([]);
 
+    const confirm = dialog.getByRole('button', { name: `Refund ${REFUND_AMOUNT}` });
+    await expectInViewport(page, confirm, 'The confirm button');
+
     // Click 3 confirms. The server asks for the password; still nothing approved.
-    await click(dialog.getByRole('button', { name: `Refund ${REFUND_AMOUNT}` }));
+    await click(confirm);
     const stepUp = page.getByRole('dialog', { name: 'Confirm your password to continue' });
     await expect(stepUp).toBeVisible();
     expect(fixture.calls, 'one request, refused for want of a recent sign-in').toHaveLength(1);
@@ -340,7 +368,10 @@ test.describe('Refund approval (MYK9-2538)', () => {
 
     // The password is the admin's own, from the e2e fixture config. The target counts the
     // password as one step: entered and submitted with Enter, not a fourth click.
-    await stepUp.getByLabel('Password').fill(TEST_USERS.SITE_ADMIN.password);
+    const passwordInput = stepUp.getByLabel('Password');
+    await expectInViewport(page, passwordInput, 'The password input');
+    await expectInViewport(page, stepUp.getByRole('button', { name: 'Confirm' }), 'The submit');
+    await passwordInput.fill(TEST_USERS.SITE_ADMIN.password);
     await page.keyboard.press('Enter');
 
     await expect(page.getByText(`Refunded ${REFUND_AMOUNT} to the payer's card.`)).toBeVisible();
@@ -350,8 +381,8 @@ test.describe('Refund approval (MYK9-2538)', () => {
     expect(fixture.approved[0]?.refundRequestId).toBe(REFUND_ID);
     expect(fixture.calls, 'the refusal and its replay, both for this refund').toHaveLength(2);
     expect(fixture.calls.map(call => call.refundRequestId)).toEqual([REFUND_ID, REFUND_ID]);
-    expect(fixture.calls[1]?.bearer, 'the replay carries the re-authenticated token').not.toBe(
-      fixture.calls[0]?.bearer
+    expect(fixture.replayUsedStepUpToken, 'the replay carries the password sign-in token').toBe(
+      true
     );
 
     expect(fixture.functionCalls, 'only the approve function, refused then replayed').toEqual([

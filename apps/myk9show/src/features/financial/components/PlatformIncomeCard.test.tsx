@@ -1,21 +1,46 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 import type { PlatformFinancialOverview } from './usePlatformFinancialOverview';
+import type { OperatorAlert } from '@/features/admin-system-health/operatorAlertsTypes';
+import type { RefundRequest } from '@/features/admin-system-health/refundRequestsPresentation';
 
 const overviewState: {
   data: PlatformFinancialOverview | undefined;
   isLoading: boolean;
   isError: boolean;
+  fetchStatus: string;
 } = {
   data: undefined,
   isLoading: false,
   isError: false,
+  fetchStatus: 'idle',
 };
 const refetchOverview = vi.fn();
 
 vi.mock('./usePlatformFinancialOverview', () => ({
   usePlatformFinancialOverview: () => ({ ...overviewState, refetch: refetchOverview }),
 }));
+
+// The two site-admin reads the all-clear needs, plus connectivity. Each starts
+// read and empty, so the existing cases below still see the all-clear.
+const refundState: { data: RefundRequest[] | undefined; error: unknown; fetchStatus: string } = {
+  data: [],
+  error: null,
+  fetchStatus: 'idle',
+};
+const alertsState: { data: OperatorAlert[] | undefined; error: unknown; fetchStatus: string } = {
+  data: [],
+  error: null,
+  fetchStatus: 'idle',
+};
+const online = { value: true };
+vi.mock('@/features/admin-system-health/useRefundRequests', () => ({
+  useRefundRequests: () => refundState,
+}));
+vi.mock('@/features/admin-system-health/useOperatorAlerts', () => ({
+  useOperatorAlerts: () => alertsState,
+}));
+vi.mock('@/lib/networkUtils', () => ({ useOnlineStatus: () => online.value }));
 
 import { PlatformIncomeCard } from './PlatformIncomeCard';
 
@@ -76,6 +101,14 @@ describe('PlatformIncomeCard', () => {
     overviewState.data = undefined;
     overviewState.isLoading = false;
     overviewState.isError = false;
+    overviewState.fetchStatus = 'idle';
+    refundState.data = [];
+    refundState.error = null;
+    refundState.fetchStatus = 'idle';
+    alertsState.data = [];
+    alertsState.error = null;
+    alertsState.fetchStatus = 'idle';
+    online.value = true;
   });
 
   it('shows a loading skeleton while the summary is in flight', () => {
@@ -257,5 +290,109 @@ describe('PlatformIncomeCard', () => {
     overviewState.data = overview({ detailTruncated: true });
     render(<PlatformIncomeCard />);
     expect(screen.getByText(/Showing a partial scan/i)).toBeInTheDocument();
+  });
+  describe('"Everything ties out" needs proof from every source (MYK9-2538)', () => {
+    const ALL_CLEAR = /Everything ties out/;
+    const moneyAlert: OperatorAlert = {
+      id: 'a1',
+      createdAt: '2026-11-27T10:00:00Z',
+      source: 'stripe-webhook',
+      severity: 'error',
+      title: 'Payout transfer failed',
+      detail: null,
+      dedupeKey: null,
+      resolvedAt: null,
+      resolvedBy: null,
+    };
+
+    it('says everything ties out when all four sources were read and are empty', () => {
+      overviewState.data = overview();
+      render(<PlatformIncomeCard />);
+      expect(screen.getByText(ALL_CLEAR)).toBeInTheDocument();
+    });
+
+    it('withholds it and names a waiting refund', () => {
+      overviewState.data = overview();
+      refundState.data = [{ id: 'r1' } as RefundRequest];
+      render(<PlatformIncomeCard />);
+      expect(screen.queryByText(ALL_CLEAR)).not.toBeInTheDocument();
+      expect(screen.getByText('1 refund is waiting in the refund queue.')).toBeInTheDocument();
+    });
+
+    it('withholds it and names an open money alert', () => {
+      overviewState.data = overview();
+      alertsState.data = [moneyAlert];
+      render(<PlatformIncomeCard />);
+      expect(screen.queryByText(ALL_CLEAR)).not.toBeInTheDocument();
+      expect(screen.getByText('1 money alert is still open.')).toBeInTheDocument();
+    });
+
+    it('withholds it and names orders still missing a processing fee', () => {
+      overviewState.data = overview({
+        summary: {
+          ...overview().summary,
+          platformIncome: {
+            ...overview().summary.platformIncome,
+            netPlatformIncome: {
+              availableCents: 8500,
+              pendingResidualCents: 1200,
+              pendingOrderCount: 2,
+            },
+          },
+        },
+      });
+      render(<PlatformIncomeCard />);
+      expect(screen.queryByText(ALL_CLEAR)).not.toBeInTheDocument();
+      expect(
+        screen.getByText('2 orders are still missing a Stripe processing fee.')
+      ).toBeInTheDocument();
+    });
+
+    it('lists the other open sources beside the reconciliation badges', () => {
+      overviewState.data = overview({
+        attention: { failedTransferCount: 1, missingPlatformFeeSnapshotCount: 0, totalCount: 1 },
+      });
+      alertsState.data = [moneyAlert];
+      render(<PlatformIncomeCard />);
+      expect(screen.getByText('Failed transfers: 1')).toBeInTheDocument();
+      expect(screen.getByText('1 money alert is still open.')).toBeInTheDocument();
+    });
+
+    it.each([
+      [
+        'the refund queue failed',
+        () => ((refundState.data = undefined), (refundState.error = new Error('x'))),
+      ],
+      [
+        'the refund queue is loading',
+        () => ((refundState.data = undefined), (refundState.fetchStatus = 'fetching')),
+      ],
+      [
+        'the alerts read failed',
+        () => ((alertsState.data = undefined), (alertsState.error = new Error('x'))),
+      ],
+      ['the alerts read is paused', () => (alertsState.fetchStatus = 'paused')],
+      ['the reconciliation read is paused', () => (overviewState.fetchStatus = 'paused')],
+    ])('says it could not check when %s', (_label, arrange) => {
+      overviewState.data = overview();
+      arrange();
+      render(<PlatformIncomeCard />);
+      expect(screen.queryByText(ALL_CLEAR)).not.toBeInTheDocument();
+      expect(
+        screen.getByText(/^Could not check .*, so this is not an all-clear\.$/)
+      ).toBeInTheDocument();
+    });
+
+    it('never says it from cached data while offline', () => {
+      overviewState.data = overview();
+      online.value = false;
+      render(<PlatformIncomeCard />);
+      expect(screen.queryByText(ALL_CLEAR)).not.toBeInTheDocument();
+      expect(
+        screen.getByText(
+          'Could not check the reconciliation figures, the refund queue and money alerts, so this is not an all-clear.'
+        )
+      ).toBeInTheDocument();
+    });
   });
 });

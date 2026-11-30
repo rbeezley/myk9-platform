@@ -4,7 +4,7 @@
 // liability are never confused (design.md decision 2 + risk "users confuse gross
 // fees with net income"). Calm oversight per docs/INTENT.md's site-admin feeling:
 // normal pending/self-healing states never render red — see platformAttention.ts.
-import { AlertTriangle, ChevronDown, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, ChevronDown, CircleAlert, ShieldCheck } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -12,7 +12,17 @@ import { Skeleton } from '@/components/ui/skeleton';
 import type { PlatformIncomeSummary } from '@/features/financial';
 import type { PlatformAttentionSummary } from './platformAttention';
 import { usePlatformFinancialOverview } from './usePlatformFinancialOverview';
+import {
+  alertsReadState,
+  deriveTiesOut,
+  uncheckedSentence,
+  type TiesOutVerdict,
+} from './platformTiesOut';
 import { formatCents } from '@/lib/format/cents';
+import { useOnlineStatus } from '@/lib/networkUtils';
+import { useRefundRequests } from '@/features/admin-system-health/useRefundRequests';
+import { useOperatorAlerts } from '@/features/admin-system-health/useOperatorAlerts';
+import { refundQueueState } from '@/features/admin-system-health/refundRequestNames';
 
 interface FigureProps {
   label: string;
@@ -117,20 +127,56 @@ function TruncationNote() {
   );
 }
 
+/** What else is open (beside the attention badges) and what could not be read. */
+function TiesOutLines({ verdict }: { verdict: TiesOutVerdict }) {
+  if (verdict.kind === 'all-clear') return null;
+  const lines = verdict.open.filter(line => line.source !== 'reconciliation');
+  const unchecked = uncheckedSentence(verdict.unchecked);
+  if (lines.length === 0 && !unchecked) return null;
+  return (
+    <ul className="space-y-1 text-sm" data-testid="ties-out-lines">
+      {lines.map(line => (
+        <li key={line.source} className="text-foreground">
+          {line.text}
+        </li>
+      ))}
+      {unchecked ? <li className="text-muted-foreground">{unchecked}</li> : null}
+    </ul>
+  );
+}
+
 function AttentionSection({
   attention,
   detailTruncated,
+  verdict,
 }: {
   attention: PlatformAttentionSummary;
   detailTruncated: boolean;
+  verdict: TiesOutVerdict;
 }) {
   if (attention.totalCount === 0) {
+    // "Everything ties out" is a claim about money, so it shows only
+    // when every source behind it was read and is empty (MYK9-2538 PR 3).
+    if (verdict.kind === 'all-clear') {
+      return (
+        <Card>
+          <CardContent className="py-6 flex items-center gap-3 text-muted-foreground">
+            <ShieldCheck className="h-5 w-5 text-success" />
+            <div>
+              <p className="text-sm">No reconciliation attention items. Everything ties out.</p>
+              {detailTruncated ? <TruncationNote /> : null}
+            </div>
+          </CardContent>
+        </Card>
+      );
+    }
     return (
       <Card>
-        <CardContent className="py-6 flex items-center gap-3 text-muted-foreground">
-          <ShieldCheck className="h-5 w-5 text-success" />
-          <div>
-            <p className="text-sm">No reconciliation attention items. Everything ties out.</p>
+        <CardContent className="py-6 flex items-start gap-3">
+          <CircleAlert aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-warning" />
+          <div className="space-y-2">
+            <p className="text-sm text-muted-foreground">No reconciliation attention items.</p>
+            <TiesOutLines verdict={verdict} />
             {detailTruncated ? <TruncationNote /> : null}
           </div>
         </CardContent>
@@ -167,6 +213,7 @@ function AttentionSection({
             </Badge>
           ))}
         </div>
+        <TiesOutLines verdict={verdict} />
         {detailTruncated ? <TruncationNote /> : null}
       </CardContent>
     </Card>
@@ -192,7 +239,12 @@ function PlatformIncomeError({ onRetry }: { onRetry: () => void }) {
 }
 
 export function PlatformIncomeCard() {
-  const { data, isLoading, isError, refetch } = usePlatformFinancialOverview();
+  const { data, isLoading, isError, fetchStatus, refetch } = usePlatformFinancialOverview();
+  // Site-admin reads. This card renders only on /admin/payouts; the refund
+  // queue shares the "Waiting for you" block's query key, so no second fetch.
+  const online = useOnlineStatus();
+  const refundQuery = useRefundRequests();
+  const alertsQuery = useOperatorAlerts();
 
   if (isLoading) {
     return (
@@ -207,10 +259,26 @@ export function PlatformIncomeCard() {
     return <PlatformIncomeError onRetry={() => void refetch()} />;
   }
 
+  const reconciliationRead = fetchStatus !== 'paused' && online;
+  const verdict = deriveTiesOut({
+    reconciliation: reconciliationRead
+      ? {
+          attentionCount: data.attention.totalCount,
+          missingFeeOrderCount: data.summary.platformIncome.netPlatformIncome.pendingOrderCount,
+        }
+      : null,
+    refundQueue: refundQueueState(refundQuery, online),
+    alerts: alertsReadState(alertsQuery, online),
+  });
+
   return (
     <div className="space-y-4">
       <PlatformFigures income={data.summary.platformIncome} />
-      <AttentionSection attention={data.attention} detailTruncated={data.detailTruncated} />
+      <AttentionSection
+        attention={data.attention}
+        detailTruncated={data.detailTruncated}
+        verdict={verdict}
+      />
     </div>
   );
 }

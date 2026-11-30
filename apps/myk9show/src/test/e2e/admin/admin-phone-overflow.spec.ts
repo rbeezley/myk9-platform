@@ -73,11 +73,22 @@ test.describe('Admin Help and Permissions fit a phone', () => {
       .click();
     await expect(page).toHaveURL(/\/admin\/permissions\/roles\/[^/?]+/);
 
-    for (const tab of ['editor', 'grid', 'inheritance', 'summary']) {
-      await page.goto(page.url().split('?')[0] + `?tab=${tab}`);
+    // The loading skeleton is narrow and has no aria-busy, so each tab is
+    // measured only once the role's own heading and that tab are on screen.
+    const tabs = [
+      { id: 'editor', label: /^Permission(s| Editor)$/ },
+      { id: 'grid', label: /^Permission Grid$/ },
+      { id: 'inheritance', label: /^Inheritance$/ },
+      { id: 'summary', label: /^Summary$/ },
+    ];
+    const rolePath = page.url().split('?')[0];
+    for (const tab of tabs) {
+      await page.goto(`${rolePath}?tab=${tab.id}`);
       await page.waitForLoadState('networkidle');
-      await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
-      await expectNoHorizontalOverflow(page, `role page ${tab} tab at 400px`);
+      await expect(page.getByRole('heading', { level: 1, name: /Secretary/ })).toBeVisible();
+      await expect(page.getByRole('tab', { name: tab.label, selected: true })).toBeVisible();
+      await expect(page.getByRole('tabpanel')).toBeVisible();
+      await expectNoHorizontalOverflow(page, `role page ${tab.id} tab at 400px`);
     }
   });
 });

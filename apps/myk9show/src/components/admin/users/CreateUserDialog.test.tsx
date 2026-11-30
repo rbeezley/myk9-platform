@@ -247,6 +247,24 @@ describe('CreateUserDialog — never reports what did not happen', () => {
     expect(toast.error).not.toHaveBeenCalled();
   });
 
+  it('names Send password reset for an unconfirmed self-signup, never "Resend access" (MYK9-2620)', async () => {
+    mockSupabase.functions.invoke.mockResolvedValue({
+      data: { ok: false, outcome: 'use_password_reset' },
+      error: null,
+    });
+
+    renderDialog();
+    fillRequired();
+    submit();
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    const message = vi.mocked(toast.error).mock.calls[0][0] as string;
+    expect(message).toContain('has not confirmed their email');
+    expect(message).toContain('Open their record and use Send password reset in the Actions menu');
+    expect(message).not.toMatch(/resend access/i);
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
   it('never reports "sent" when the function says nothing was sent', async () => {
     mockSupabase.functions.invoke.mockResolvedValue({
       data: { ok: true, outcome: 'not_found' },
@@ -426,7 +444,7 @@ describe('CreateUserDialog — recovery', () => {
     await waitFor(() => expect(onUserCreated).toHaveBeenCalledWith(CREATED_USER));
     expect(toast.error).toHaveBeenCalledWith(
       expect.stringMatching(
-        /could not assign.*Exhibitor.*invitation could not be sent.*Resend access.*Manage Roles/i
+        /could not assign.*Exhibitor.*invitation could not be sent.*Send Invitation.*Manage Roles/i
       )
     );
     expect(toast.success).not.toHaveBeenCalled();

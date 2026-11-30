@@ -118,7 +118,7 @@ export const CreateUserDialog: React.FC<CreateUserDialogProps> = ({
       const isDuplicate = /duplicate key|already exists|23505/i.test(String(error));
       setGeneralError(
         isDuplicate
-          ? 'Someone with that email address already exists. Open their record to change roles or resend access.'
+          ? 'Someone with that email address already exists. Open their record to change roles or send an invitation from the Actions menu.'
           : 'Failed to create user. Please try again.'
       );
       return;
@@ -160,6 +160,7 @@ export const CreateUserDialog: React.FC<CreateUserDialogProps> = ({
     }
 
     setInviting(true);
+    let refusal: string | null = null;
     try {
       const { data, error } = await supabase.functions.invoke('admin-invite-user', {
         body: {
@@ -171,8 +172,8 @@ export const CreateUserDialog: React.FC<CreateUserDialogProps> = ({
         },
       });
       if (error) throw error;
-      const notSent = inviteNotSentMessage(data);
-      if (notSent) throw new Error(notSent);
+      refusal = inviteNotSentMessage(data, 'dialog');
+      if (refusal) throw new Error(refusal);
       const alreadySent = inviteAlreadySentMessage(data);
 
       if (alreadySent) {
@@ -193,15 +194,11 @@ export const CreateUserDialog: React.FC<CreateUserDialogProps> = ({
       );
       // The person row exists; only delivery failed. Report both halves rather
       // than a bare failure, so the operator knows not to re-create them.
-      if (failedRoles.length) {
-        reportGrantFailures(
-          'The invitation could not be sent. Use Resend access from their record.'
-        );
-      } else {
-        toast.error(
-          `${validatedData.email} was added, but the invitation could not be sent. Use Resend access from their record.`
-        );
-      }
+      const unsent =
+        refusal ??
+        'The invitation could not be sent. Use Send Invitation in the Actions menu on their record.';
+      if (failedRoles.length) reportGrantFailures(unsent);
+      else toast.error(`${validatedData.email} was added. ${unsent}`);
     } finally {
       setInviting(false);
     }

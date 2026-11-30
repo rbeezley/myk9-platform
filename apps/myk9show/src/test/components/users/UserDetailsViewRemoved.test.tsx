@@ -16,6 +16,13 @@ import { registeredPageActions } from '@/test/utils/pageActions';
 const hasPermission = vi.fn(() => true);
 const restoreUser = vi.fn(async () => ({ data: {}, error: null as unknown }));
 
+vi.mock('@/hooks/queries/usePersonSignInStatus', () => ({
+  usePersonSignInStatus: () => ({
+    status: 'ready',
+    row: { has_account: false, email_confirmed_at: null, last_sign_in_at: null },
+  }),
+}));
+
 vi.mock('@/hooks/useRBAC', () => ({ useRBAC: () => ({ hasPermission }) }));
 
 vi.mock('@/hooks/useAuthContext', () => ({

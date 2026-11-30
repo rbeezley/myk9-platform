@@ -18,15 +18,26 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import UserDetailsView from '@/components/users/UserDetails/UserDetailsView';
 import type { User } from '@/types/dog-types';
 import { UserRole } from '@/types/auth-types';
+import { mockSupabase } from '@/test/mocks/supabase';
 import { registeredPageActions, resetPageActions, runPageAction } from '@/test/utils/pageActions';
 
 const hasPermission = vi.fn().mockReturnValue(true);
 const sendInvitation = vi.fn();
 
 // The Account block's sign-in status read is covered in UserDetailsViewSignInStatus.test.tsx.
+const signInQuery = vi.hoisted(() => ({ current: { status: 'loading' } as unknown }));
+const statusHook = vi.hoisted(() => vi.fn());
 vi.mock('@/hooks/queries/usePersonSignInStatus', () => ({
-  usePersonSignInStatus: () => ({ status: 'loading' }),
+  usePersonSignInStatus: (...args: unknown[]) => {
+    statusHook(...args);
+    return signInQuery.current;
+  },
 }));
+
+const readyRead = (row: Record<string, unknown>) => ({
+  status: 'ready',
+  row: { has_account: true, email_confirmed_at: null, last_sign_in_at: null, ...row },
+});
 
 vi.mock('@/hooks/useRBAC', () => ({ useRBAC: () => ({ hasPermission }) }));
 
@@ -107,26 +118,92 @@ function renderView(user: User) {
 beforeEach(() => {
   vi.clearAllMocks();
   hasPermission.mockReturnValue(true);
+  signInQuery.current = { status: 'loading' };
   resetPageActions();
 });
 
-describe('UserDetailsView — invitation action', () => {
-  it('offers "Send Invitation" for a person with no auth identity', async () => {
+const SIGN_IN_ITEMS = ['Send Invitation', 'Send Sign-In Link', 'Send password reset'];
+const signInItems = () => registeredPageActions().filter(label => SIGN_IN_ITEMS.includes(label));
+
+describe('UserDetailsView — sign-in actions fit her state (MYK9-2559)', () => {
+  it.each([
+    ['no account', { has_account: false }, ['Send Invitation']],
+    [
+      'a confirmed account',
+      { email_confirmed_at: '2026-11-01T00:00:00Z' },
+      ['Send Sign-In Link', 'Send password reset'],
+    ],
+    ['invited and not yet accepted', { invited_at: '2026-11-20T00:00:00Z' }, ['Send Invitation']],
+    ['a self-signup, invited_at null', { invited_at: null }, ['Send password reset']],
+    ['a self-signup, invited_at absent', {}, ['Send password reset']],
+  ])('offers exactly the right items for %s', (_label, row, labels) => {
+    signInQuery.current = readyRead(row);
     renderView(makeUser());
 
-    expect(registeredPageActions()).toContain('Send Invitation');
+    expect(signInItems()).toEqual(labels);
   });
 
-  it('offers "Send Sign-In Link" once the person already has an account', async () => {
-    // Wording matters: the operator should not be told a new invitation is
-    // being created for someone who already has an identity.
+  it('keys on the read, not on person.user_id', () => {
+    // A mapped user_id says nothing about whether she confirmed.
+    signInQuery.current = readyRead({});
     renderView(makeUser({ user_id: 'auth-uuid' }));
 
-    expect(registeredPageActions()).toContain('Send Sign-In Link');
-    expect(registeredPageActions()).not.toContain('Send Invitation');
+    expect(signInItems()).toEqual(['Send password reset']);
+  });
+
+  it.each([{ status: 'loading' }, { status: 'unavailable' }, { status: 'missing' }])(
+    'offers no sign-in item while the read is $status',
+    query => {
+      signInQuery.current = query;
+      renderView(makeUser({ user_id: 'auth-uuid' }));
+
+      expect(signInItems()).toEqual([]);
+      // Positive control: the page registered, just without the sign-in item.
+      expect(registeredPageActions()).toContain('Change Photo');
+    }
+  );
+
+  it('offers the same items to a suspended person', () => {
+    signInQuery.current = readyRead({ email_confirmed_at: '2026-11-01T00:00:00Z' });
+    renderView(makeUser({ status: 'suspended' } as Partial<User>));
+
+    expect(signInItems()).toEqual(['Send Sign-In Link', 'Send password reset']);
+    expect(registeredPageActions()).toContain('Reinstate account');
+  });
+
+  it('calls Send password reset with the person id, through the real function call', async () => {
+    mockSupabase.functions.invoke.mockResolvedValue({
+      data: { ok: true, outcome: 'sent', deliveredTo: 'pat@auth.example.test' },
+      error: null,
+    });
+    signInQuery.current = readyRead({});
+    renderView(makeUser());
+
+    runPageAction('Send password reset');
+
+    await waitFor(() =>
+      expect(mockSupabase.functions.invoke).toHaveBeenCalledWith('admin-generate-reset-link', {
+        body: { personId: 'user-123' },
+      })
+    );
+    expect(sendInvitation).not.toHaveBeenCalled();
+  });
+
+  it('Send Sign-In Link still uses the invitation path', async () => {
+    signInQuery.current = readyRead({ email_confirmed_at: '2026-11-01T00:00:00Z' });
+    renderView(makeUser());
+
+    runPageAction('Send Sign-In Link');
+
+    await waitFor(() =>
+      expect(sendInvitation).toHaveBeenCalledWith(
+        expect.objectContaining({ personId: 'user-123', email: 'pat@example.test' })
+      )
+    );
   });
 
   it('sends the invitation with the saved email when chosen', async () => {
+    signInQuery.current = readyRead({ has_account: false });
     renderView(makeUser());
 
     runPageAction('Send Invitation');
@@ -163,13 +240,16 @@ describe('UserDetailsView — invitation action', () => {
     expect(screen.queryByText('Active')).not.toBeInTheDocument();
   });
 
-  it('hides the action from a caller without admin:manage', async () => {
+  it('hides every sign-in item from a caller without admin:manage and never calls the read', async () => {
     hasPermission.mockReturnValue(false);
+    signInQuery.current = null;
     renderView(makeUser());
 
-    expect(registeredPageActions()).not.toContain('Send Invitation');
-    expect(registeredPageActions()).not.toContain('Send Sign-In Link');
-    // Positive control: the page did register, just without the gated item.
+    expect(signInItems()).toEqual([]);
+    // The read is asked for only on behalf of a site admin.
+    expect(statusHook).toHaveBeenCalledWith('user-123', false);
+    expect(mockSupabase.functions.invoke).not.toHaveBeenCalled();
+    // Positive control: the page did register, just without the gated items.
     expect(registeredPageActions()).toContain('Change Photo');
   });
 });

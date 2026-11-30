@@ -36,7 +36,7 @@ import JudgeAvailabilityCard from './JudgeAvailabilityCard';
 import UserDetailsDialogs from './UserDetailsDialogs';
 import AccountStatusDialog from '@/components/users/AccountStatusDialog';
 import type { AccountStatus } from '@/components/users/AccountStatusDialog';
-import { useSendUserInvitation } from './useSendUserInvitation';
+import { useSignInActions } from './useSignInActions';
 import { signInStatusRows } from './signInStatusRows';
 import { usePersonSignInStatus } from '@/hooks/queries/usePersonSignInStatus';
 import { usePageEditAction } from '@/features/actions/pageEditTarget';
@@ -105,13 +105,18 @@ const UserDetailsView: React.FC<UserDetailsViewProps> = ({ person }) => {
     }
   }, [accountStatus, fullName, person.id, updateUserMutation]);
 
-  // MYK9-134: giving an existing person sign-in access. `user_id` is the mapped
-  // people.auth_user_id — absent means this record is a contact only and nobody
-  // can log in as them.
-  const { sendInvitation, isSending } = useSendUserInvitation();
-  const hasSignInAccount = Boolean(person.user_id);
+  // MYK9-134 / MYK9-2559: which sign-in sends fit her state, keyed on the site-admin read
+  // (never `person.user_id`), so an unresolved read offers none.
   const canInvite = hasPermission('admin:manage');
   const signInStatus = usePersonSignInStatus(person.id, canInvite && !isRemoved);
+  const signInActions = useSignInActions({
+    personId: person.id,
+    email: person.email,
+    firstName,
+    roleNames: (person.roles ?? []).map(String),
+    isSiteAdmin: canInvite,
+    query: signInStatus,
+  });
 
   const [isPhotoModalOpen, setIsPhotoModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -141,23 +146,7 @@ const UserDetailsView: React.FC<UserDetailsViewProps> = ({ person }) => {
                 },
               ]
             : []),
-          ...(canInvite
-            ? [
-                {
-                  id: 'send-invitation',
-                  label: hasSignInAccount ? 'Send Sign-In Link' : 'Send Invitation',
-                  icon: 'send' as const,
-                  disabledReason: isSending ? 'Sending…' : undefined,
-                  run: () =>
-                    sendInvitation({
-                      personId: person.id,
-                      email: person.email,
-                      firstName,
-                      roleNames: (person.roles ?? []).map(String),
-                    }),
-                },
-              ]
-            : []),
+          ...signInActions,
           ...(canManageStatus
             ? [
                 {

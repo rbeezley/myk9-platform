@@ -177,11 +177,11 @@ describe('useSendUserInvitation', () => {
   });
 
   it.each([
-    ['not_found', 'This person no longer exists — no invitation was sent.'],
-    ['skipped', 'This person has already signed in — no invitation was sent.'],
+    ['not_found', 'This person no longer exists. No invitation was sent.'],
+    ['skipped', 'This person has already signed in. No invitation was sent.'],
     [
       'use_password_reset',
-      'This person has not confirmed their email, so no invitation was sent. Send a password reset instead: it confirms their email and lets them set a password.',
+      'This person has not confirmed their email, so no invitation was sent. Use Send password reset in the Actions menu: it confirms their email and lets them set a password.',
     ],
   ])('reports a %s outcome as an error, never as "sent"', async (outcome, message) => {
     // The function answers 200 for these, so `error` is null; only the outcome

@@ -253,12 +253,15 @@ describe('CreateUserDialog — never reports what did not happen', () => {
       error: null,
     });
 
-    renderDialog();
+    const { onUserCreated } = renderDialog();
     fillRequired();
     submit();
 
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
     const message = vi.mocked(toast.error).mock.calls[0][0] as string;
+    // The person row exists; only the send was refused.
+    expect(onUserCreated).toHaveBeenCalledWith(CREATED_USER);
+    expect(message).not.toContain('was added');
     expect(message).toContain('has not confirmed their email');
     expect(message).toContain('Open their record and use Send password reset in the Actions menu');
     expect(message).not.toMatch(/resend access/i);
@@ -290,7 +293,9 @@ describe('CreateUserDialog — never reports what did not happen', () => {
     submit();
 
     await waitFor(() => {
-      expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/could not be sent/i));
+      expect(toast.error).toHaveBeenCalledWith(
+        expect.stringMatching(/^.+ was added\. The invitation could not be sent/i)
+      );
     });
     expect(toast.success).not.toHaveBeenCalled();
   });

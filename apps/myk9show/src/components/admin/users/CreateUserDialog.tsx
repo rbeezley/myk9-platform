@@ -118,7 +118,7 @@ export const CreateUserDialog: React.FC<CreateUserDialogProps> = ({
       const isDuplicate = /duplicate key|already exists|23505/i.test(String(error));
       setGeneralError(
         isDuplicate
-          ? 'Someone with that email address already exists. Open their record to change roles or send an invitation from the Actions menu.'
+          ? 'Someone with that email address already exists. Open their record to change roles, or use its Actions menu to send what fits their account.'
           : 'Failed to create user. Please try again.'
       );
       return;
@@ -192,13 +192,13 @@ export const CreateUserDialog: React.FC<CreateUserDialogProps> = ({
         { email: validatedData.email },
         err as Error
       );
-      // The person row exists; only delivery failed. Report both halves rather
-      // than a bare failure, so the operator knows not to re-create them.
-      const unsent =
-        refusal ??
+      // The person row exists; only delivery failed. The function's own refusal already says
+      // what to do, so it stands alone; the generic case names the person so the operator
+      // knows not to re-create them.
+      const generic =
         'The invitation could not be sent. Use Send Invitation in the Actions menu on their record.';
-      if (failedRoles.length) reportGrantFailures(unsent);
-      else toast.error(`${validatedData.email} was added. ${unsent}`);
+      if (failedRoles.length) reportGrantFailures(refusal ?? generic);
+      else toast.error(refusal ?? `${validatedData.email} was added. ${generic}`);
     } finally {
       setInviting(false);
     }

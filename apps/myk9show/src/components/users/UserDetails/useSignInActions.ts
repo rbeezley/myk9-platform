@@ -59,11 +59,17 @@ export function useSendPasswordReset() {
         queryClient.invalidateQueries({ queryKey: queryKeys.users.signInStatus(personId) });
         return;
       }
-      // Name only the address the function reports; no fallback to the contact email, which
-      // can differ from the sign-in account's.
-      notifications.success(
-        data?.deliveredTo ? `Password reset sent to ${data.deliveredTo}.` : 'Password reset sent.'
-      );
+      // Success only on the function's own "sent"; a null body or an outcome this app does not
+      // know is not evidence that an email went out.
+      if (data?.outcome === 'sent') {
+        // Name only the address the function reports; no fallback to the contact email, which
+        // can differ from the sign-in account's.
+        notifications.success(
+          data.deliveredTo ? `Password reset sent to ${data.deliveredTo}.` : 'Password reset sent.'
+        );
+      } else {
+        notifications.error('No password reset was sent. Please try again.');
+      }
       queryClient.invalidateQueries({ queryKey: queryKeys.users.signInStatus(personId) });
     },
     onError: (error: Error, personId) => {

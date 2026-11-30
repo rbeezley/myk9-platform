@@ -3,7 +3,7 @@
  * and reports what the function actually did. The link is emailed; nothing here ever sees it.
  */
 import React from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
@@ -31,6 +31,10 @@ beforeEach(() => {
     data: { ok: true, outcome: 'sent', deliveredTo: 'pat@auth.example.test' },
     error: null,
   });
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 describe('useSendPasswordReset', () => {
@@ -99,6 +103,25 @@ describe('useSendPasswordReset', () => {
 
     await waitFor(() => expect(notifications.error).toHaveBeenCalledWith(message));
     expect(notifications.success).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['an unknown outcome', { ok: true, outcome: 'mystery' }],
+    ['an empty body', null],
+  ])('never announces success for %s, and refreshes the sign-in status', async (_label, data) => {
+    mockSupabase.functions.invoke.mockResolvedValue({ data, error: null });
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    const { result } = renderHook(() => useSendPasswordReset(), { wrapper });
+
+    act(() => result.current.sendPasswordReset('p1'));
+
+    await waitFor(() =>
+      expect(notifications.error).toHaveBeenCalledWith(
+        'No password reset was sent. Please try again.'
+      )
+    );
+    expect(notifications.success).not.toHaveBeenCalled();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.users.signInStatus('p1') });
   });
 
   it('names the password confirmation when the step-up prompt was cancelled', async () => {

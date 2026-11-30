@@ -152,7 +152,8 @@ export function useBulkAccountActions({
     const needReset = (outcome.declined ?? [])
       .filter(d => d.reason === NEEDS_PASSWORD_RESET_REASON)
       .map(d => nameOf(d.item, usersById));
-    if (needReset.length > 0) toast.info(needsPasswordResetMessage(needReset));
+    if (needReset.length > 0)
+      toast.info(needsPasswordResetMessage(needReset), { duration: 10_000 });
     setConfirming(null);
     onClearSelection();
   };

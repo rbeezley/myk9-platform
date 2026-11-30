@@ -302,7 +302,8 @@ describe('useBulkAccountActions', () => {
     });
 
     expect(toast.info).toHaveBeenCalledWith(
-      'Needs a password reset: a Test, b Test, c Test, d Test, e Test and 2 more. Open their record and use Send password reset in the Actions menu.'
+      'Needs a password reset: a Test, b Test, c Test, d Test, e Test and 2 more. Open their record and use Send password reset in the Actions menu.',
+      { duration: 10_000 }
     );
   });
 

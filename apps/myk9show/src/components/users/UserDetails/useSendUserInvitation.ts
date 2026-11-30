@@ -46,7 +46,8 @@ export interface SendInvitationArgs {
 }
 
 export interface InviteResponse {
-  outcome?: 'invited' | 'reinvited' | 'skipped' | 'not_found' | 'already_sent';
+  outcome?:
+    'invited' | 'reinvited' | 'skipped' | 'not_found' | 'already_sent' | 'use_password_reset';
   reason?: 'already_signed_in';
   /** With outcome 'already_sent': when the email that is still good went out (ISO time). */
   sentAt?: string;

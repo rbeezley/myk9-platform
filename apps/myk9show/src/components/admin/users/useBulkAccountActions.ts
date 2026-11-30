@@ -87,6 +87,11 @@ export function useBulkAccountActions({
       if (data?.outcome === 'skipped') {
         throw new BulkItemSkippedError('already signed in — not re-invited');
       }
+      // She signed up herself and never confirmed: a link would wipe her password, so nothing
+      // was sent. Counted on its own so the admin knows she needs a password reset.
+      if (data?.outcome === 'use_password_reset') {
+        throw new BulkItemSkippedError('need a password reset, not invited');
+      }
       // The same email went out moments ago and still works: nothing new was sent.
       if (data?.outcome === 'already_sent') {
         throw new BulkItemSkippedError('already sent recently, not sent again');

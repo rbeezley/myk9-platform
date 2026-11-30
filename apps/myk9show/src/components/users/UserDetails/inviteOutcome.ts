@@ -26,6 +26,8 @@ export function inviteNotSentMessage(data: InviteResponse | null | undefined): s
       return 'This person no longer exists — no invitation was sent.';
     case 'skipped':
       return 'This person has already signed in — no invitation was sent.';
+    case 'use_password_reset':
+      return 'This person has not confirmed their email, so no invitation was sent. Send a password reset instead: it confirms their email and lets them set a password.';
     default:
       return null;
   }

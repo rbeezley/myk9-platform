@@ -257,6 +257,33 @@ describe('useBulkAccountActions', () => {
     }
   });
 
+  it('counts an unconfirmed self-signup separately as needing a password reset, never as sent', async () => {
+    invokeAdminInvite.mockImplementation(async ({ personId }: { personId: string }) => ({
+      data:
+        personId === 'a'
+          ? { ok: false, outcome: 'use_password_reset' }
+          : { ok: true, outcome: 'invited' },
+    }));
+    const roster = rosterOf(user('a'), user('b'));
+    const { result } = renderHook(() =>
+      useBulkAccountActions({
+        selectedIds: ['a', 'b'],
+        usersById: roster,
+        onClearSelection: vi.fn(),
+      })
+    );
+
+    await act(async () => {
+      await result.current.run('invite');
+    });
+
+    expect(toast.success).toHaveBeenCalledWith(
+      'Updated 1 — 1 need a password reset, not invited',
+      undefined
+    );
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
   it('reports an invitee the server says no longer exists as skipped, not failed', async () => {
     invokeAdminInvite.mockResolvedValue({ data: { ok: true, outcome: 'not_found' } });
     const roster = rosterOf(user('a'));

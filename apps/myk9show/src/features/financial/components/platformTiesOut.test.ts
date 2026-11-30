@@ -7,6 +7,7 @@ import {
   countMoneyAlerts,
   deriveTiesOut,
   uncheckedSentence,
+  type TiesOutSource,
   type TiesOutSources,
 } from './platformTiesOut';
 
@@ -79,12 +80,15 @@ describe('deriveTiesOut', () => {
       },
     ],
     ['alerts', { alerts: [alert()] }],
-  ] as const)('one open %s source alone withholds the all-clear', (source, override) => {
-    const verdict = deriveTiesOut(sources(override));
-    expect(verdict.kind).toBe('not-clear');
-    if (verdict.kind !== 'not-clear') return;
-    expect(verdict.open.map(line => line.source)).toEqual([source]);
-  });
+  ] as Array<[TiesOutSource, Partial<TiesOutSources>]>)(
+    'one open %s source alone withholds the all-clear',
+    (source, override) => {
+      const verdict = deriveTiesOut(sources(override));
+      expect(verdict.kind).toBe('not-clear');
+      if (verdict.kind !== 'not-clear') return;
+      expect(verdict.open.map(line => line.source)).toEqual([source]);
+    }
+  );
 
   it.each([
     ['the reconciliation figures', { reconciliation: null }],
@@ -100,10 +104,13 @@ describe('deriveTiesOut', () => {
       { refundQueue: { kind: 'ready', requests: [], stale: 'error' } as RefundQueueState },
     ],
     ['money alerts', { alerts: null }],
-  ] as const)('an unread source (%s) withholds the all-clear and is named', (name, override) => {
-    const verdict = deriveTiesOut(sources(override));
-    expect(verdict).toEqual({ kind: 'not-clear', open: [], unchecked: [name] });
-  });
+  ] as Array<[string, Partial<TiesOutSources>]>)(
+    'an unread source (%s) withholds the all-clear and is named',
+    (name, override) => {
+      const verdict = deriveTiesOut(sources(override));
+      expect(verdict).toEqual({ kind: 'not-clear', open: [], unchecked: [name] });
+    }
+  );
 
   it('counts only unresolved alerts the dashboard files under money', () => {
     expect(

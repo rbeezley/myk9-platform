@@ -46,7 +46,7 @@ describe('buildSupportInvestigationModel', () => {
         expect.objectContaining({ id: 'entry-management', href: '/shows/show-1/entries' }),
         expect.objectContaining({
           id: 'user-roles',
-          href: '/admin/users?userId=db-1',
+          href: '/admin/users?userId=owner-1',
         }),
       ])
     );
@@ -54,7 +54,7 @@ describe('buildSupportInvestigationModel', () => {
       expect.arrayContaining([
         expect.objectContaining({
           id: 'permissions-users',
-          href: '/admin/users?userId=db-1',
+          href: '/admin/users?userId=owner-1',
         }),
       ])
     );
@@ -170,15 +170,18 @@ describe('buildSupportInvestigationModel', () => {
     );
   });
 
-  it('never names the owner on a link that opens the diagnostics user', () => {
+  it('opens the sender by auth id, never the diagnostics user, when she has no person record', () => {
     const model = buildSupportInvestigationModel(ticket({ ownerName: 'Jane Exhibitor' }));
 
     expect(model.actions).toContainEqual(
       expect.objectContaining({
         id: 'user-roles',
-        label: 'Open user access',
-        href: '/admin/users?userId=db-1',
+        label: 'Open user access for Jane Exhibitor',
+        href: '/admin/users?userId=owner-1',
       })
+    );
+    expect(model.nextChecks).toContainEqual(
+      expect.objectContaining({ id: 'permissions-users', href: '/admin/users?userId=owner-1' })
     );
   });
 });

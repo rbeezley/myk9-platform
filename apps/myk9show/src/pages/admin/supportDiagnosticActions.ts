@@ -87,7 +87,9 @@ export function buildSupportInvestigationModel(ticket: SupportTicket): SupportIn
   const showId = diagnostics.context.showId ?? ticket.showId;
   const trialId = diagnostics.context.trialId;
   const entryId = diagnostics.context.entryId;
-  const userId = diagnostics.user.databaseUserId ?? diagnostics.user.authUserId;
+  const hasDiagnosticsUser = Boolean(
+    diagnostics.user.databaseUserId ?? diagnostics.user.authUserId
+  );
 
   if (isSafeInternalRoute(diagnostics.route) && !isRetiredRoute(diagnostics.route)) {
     addUnique(actions, {
@@ -137,22 +139,16 @@ export function buildSupportInvestigationModel(ticket: SupportTicket): SupportIn
     addUnique(nextChecks, { id: 'health', label: 'Check system health', href: '/admin/health' });
   }
 
-  // Diagnostics are client-supplied, so the name and the destination must come
-  // from the same verified person: the ticket owner's people.id (the roster deep
-  // link takes a people.id or an auth id). Without a person record, fall back to
-  // the diagnostics user and do not name the owner on it.
-  const accessUserId = ticket.ownerPersonId ?? userId;
-  const ownerName = ticket.ownerPersonId ? ticket.ownerName : undefined;
-  if (hasAccessClue(ticket) || accessUserId) {
-    const accessHref = accessUserId
-      ? `/admin/users?userId=${encodeId(accessUserId)}`
-      : '/admin/users';
+  // The subject of both access links is always the ticket's sender. Diagnostics
+  // are client-supplied, so no id from them feeds a link to a person's account
+  // (they only decide whether the access links are worth showing). The roster
+  // deep link takes a people.id or the verified auth id.
+  if (hasAccessClue(ticket) || hasDiagnosticsUser) {
+    const accessHref = `/admin/users?userId=${encodeId(ticket.ownerPersonId ?? ticket.ownerId)}`;
     addUnique(actions, {
       id: 'user-roles',
-      label: ownerName ? `Open user access for ${ownerName}` : 'Open user access',
-      description: ownerName
-        ? 'Review user-role assignments.'
-        : (accessUserId ?? 'Review user-role assignments.'),
+      label: ticket.ownerName ? `Open user access for ${ticket.ownerName}` : 'Open user access',
+      description: 'Review user-role assignments.',
       href: accessHref,
     });
     addUnique(nextChecks, {

@@ -186,6 +186,9 @@ describe('RoleEditPage — read-only (roleEditing off)', () => {
     const boxes = await screen.findAllByRole('checkbox');
     expect(boxes.length).toBeGreaterThan(0);
     for (const box of boxes) expect(box).toHaveAttribute('aria-disabled', 'true');
+    // Each disabled checkbox still announces its permission and whether it is granted.
+    for (const box of boxes) expect(box).toHaveAccessibleName(/\S/);
+    expect(boxes.map(box => box.getAttribute('aria-checked')).sort()).toEqual(['false', 'true']);
 
     for (const name of [
       /save changes/i,
@@ -214,5 +217,7 @@ describe('RoleEditPage — read-only (roleEditing off)', () => {
     await user.click(screen.getByRole('tab', { name: /permission grid/i }));
     expect(await screen.findByText(/show permissions/i)).toBeInTheDocument();
     expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
+    expect(screen.getByText('Ring Steward: Granted')).toBeInTheDocument();
+    expect(screen.getByText('Ring Steward: Not granted')).toBeInTheDocument();
   });
 });

@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { installSharedStagingWriteGuard } from './helpers/sharedStagingWriteGuard';
+import { features } from '../../config/features';
 import { expectNoHorizontalOverflow } from './helpers/horizontalOverflow';
 import { signInAsAdmin, signInAsExhibitor, signInAsSecretary } from './helpers/testUsers';
 
@@ -180,8 +181,11 @@ for (const vp of VIEWPORTS) {
 
     test(`Create Role: no permission selected @ ${vp.label}`, async ({ page }, testInfo) => {
       // MYK9-2564: /admin/permissions/roles/new redirects to the Overview while
-      // features.roleEditing is false. Remove this skip when that switch is turned on.
-      test.skip(true, 'MYK9-2564: Create Role is switched off (features.roleEditing is false).');
+      // features.roleEditing is false; the test runs again when the switch is turned on.
+      test.skip(
+        !features.roleEditing,
+        'MYK9-2564: Create Role is switched off (features.roleEditing is false).'
+      );
       const ledger = await installGuard(page);
       await signInAsAdmin(page, '/admin/permissions/roles/new');
       await page.getByLabel(/^Display Name/).fill('E2E Geometry Probe');

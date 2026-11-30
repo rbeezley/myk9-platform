@@ -1,13 +1,14 @@
 /** MYK9-2564: role editing, New, Clone and the debug page are switched off in the route table. */
 import React from 'react';
 import { afterEach, describe, it, expect, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
+import { render, screen, waitFor } from '@/test/utils/testUtils';
+import { Routes, Route, useLocation } from 'react-router-dom';
 
 const flags = vi.hoisted(() => ({ roleEditing: false }));
 
 vi.mock('@/config/features', () => ({ features: flags }));
-vi.mock('@/context/AuthContext', () => ({
+vi.mock('@/context/AuthContext', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/context/AuthContext')>()),
   ProtectedRoute: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 vi.mock('@/pages/admin/permissions/CreateRolePage', () => ({
@@ -40,13 +41,12 @@ function routePaths(node: React.ReactNode): string[] {
 
 function renderAt(path: string) {
   return render(
-    <MemoryRouter initialEntries={[path]}>
-      <Routes>
-        <Route path="/admin/permissions" element={<Overview />} />
-        {AdminRoutes()}
-        <Route path="*" element={<div>Not found</div>} />
-      </Routes>
-    </MemoryRouter>
+    <Routes>
+      <Route path="/admin/permissions" element={<Overview />} />
+      {AdminRoutes()}
+      <Route path="*" element={<div>Not found</div>} />
+    </Routes>,
+    { initialRoute: path }
   );
 }
 

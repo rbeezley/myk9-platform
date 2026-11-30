@@ -314,6 +314,7 @@ export const RolePermissionsEditor: React.FC<RolePermissionsEditorProps> = ({
                                 <Checkbox
                                   checked={isGranted}
                                   disabled={isInherited || readOnly}
+                                  aria-label={getDisplayName(permission)}
                                   onCheckedChange={checked =>
                                     onPermissionChange(permission.id, !!checked)
                                   }

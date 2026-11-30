@@ -294,10 +294,14 @@ export const PermissionGrid: React.FC<PermissionGridProps> = ({
                                       }`}
                                     >
                                       {hasPermissionGranted ? (
-                                        <Check className="h-4 w-4" />
+                                        <Check className="h-4 w-4" aria-hidden="true" />
                                       ) : (
-                                        <Minus className="h-4 w-4" />
+                                        <Minus className="h-4 w-4" aria-hidden="true" />
                                       )}
+                                      <span className="sr-only">
+                                        {role.display_name}:{' '}
+                                        {hasPermissionGranted ? 'Granted' : 'Not granted'}
+                                      </span>
                                     </div>
                                   ) : (
                                     <Checkbox

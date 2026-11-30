@@ -89,6 +89,12 @@ export const ShowBulkActionsBar: React.FC<ShowBulkActionsBarProps> = ({
   };
 
   const handleBulkStatusChange = async () => {
+    if (openShows.length === 0) {
+      // The selection turned all-closed while the dialog was open: nothing to write.
+      closeDialog();
+      notifications.info(closedShowsSkipped(closedShows.length));
+      return;
+    }
     setIsProcessing(true);
     setError(null);
 
@@ -113,6 +119,7 @@ export const ShowBulkActionsBar: React.FC<ShowBulkActionsBarProps> = ({
           description:
             'The other shows were updated. Select the ones that did not change and try again.',
         });
+        if (closedShows.length > 0) notifications.info(closedShowsSkipped(closedShows.length));
         closeDialog();
         onBulkComplete();
         return;
@@ -202,7 +209,7 @@ export const ShowBulkActionsBar: React.FC<ShowBulkActionsBarProps> = ({
           <DialogHeader>
             <DialogTitle>Change Show Status</DialogTitle>
             <DialogDescription>
-              {statusOption?.label} for {openShows.length} selected show
+              {statusOption?.label} for {openShows.length} show
               {openShows.length !== 1 ? 's' : ''}?
             </DialogDescription>
           </DialogHeader>
@@ -217,7 +224,9 @@ export const ShowBulkActionsBar: React.FC<ShowBulkActionsBarProps> = ({
 
             {closedShows.length > 0 && (
               <Alert>
-                <AlertDescription>{closedShowsSkipped(closedShows.length)}</AlertDescription>
+                <AlertDescription>
+                  {closedShowsSkipped(closedShows.length, 'will')}
+                </AlertDescription>
               </Alert>
             )}
 

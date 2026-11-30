@@ -172,46 +172,118 @@ describe('ShowBulkActionsBar', () => {
     expect(onBulkComplete).toHaveBeenCalledTimes(1);
   });
 
-  it('skips a closed show in a mixed selection and says so (MYK9-2526)', async () => {
-    const user = userEvent.setup();
-    render(
+  const REOPEN = 'Reopen a closed show with Reopen show on its Results tab first.';
+
+  function renderSelection(selectedShows: EnhancedShow[]) {
+    return render(
       <ShowBulkActionsBar
-        selectedShows={[
-          makeShow('show-1', 'Summer Classic'),
-          makeShow('show-2', 'Old', 'completed'),
-        ]}
+        selectedShows={selectedShows}
         onClearSelection={onClearSelection}
         onBulkComplete={onBulkComplete}
       />
     );
+  }
+
+  it('skips a closed show in a mixed selection and says so (MYK9-2526)', async () => {
+    const user = userEvent.setup();
+    renderSelection([makeShow('show-1', 'Summer Classic'), makeShow('show-2', 'Old', 'completed')]);
 
     await user.click(within(bulkBar()).getByRole('button', { name: /mark cancelled/i }));
     const dlg = await screen.findByRole('dialog');
-    expect(dlg).toHaveTextContent('1 closed show was left as it is.');
+    expect(dlg).toHaveTextContent('Mark Cancelled for 1 show?');
+    expect(dlg).toHaveTextContent(`1 closed show will be left as it is. ${REOPEN}`);
     await user.click(within(dlg).getByRole('button', { name: /mark cancelled/i }));
 
     await waitFor(() => expect(updateShow).toHaveBeenCalledWith('show-1', { status: 'cancelled' }));
     expect(updateShow).not.toHaveBeenCalledWith('show-2', expect.anything());
     expect(updateShow).toHaveBeenCalledTimes(1);
-    expect(notifications.info).toHaveBeenCalledWith(expect.stringContaining('Reopen show'));
+    expect(notifications.info).toHaveBeenCalledWith(`1 closed show was left as it is. ${REOPEN}`);
+    expect(onBulkComplete).toHaveBeenCalledTimes(1);
+  });
+
+  it('words several closed shows in the plural, future in the dialog and past in the toast', async () => {
+    const user = userEvent.setup();
+    renderSelection([
+      makeShow('show-1', 'A'),
+      makeShow('show-2', 'B'),
+      makeShow('show-3', 'C'),
+      makeShow('show-4', 'Old 1', 'completed'),
+      makeShow('show-5', 'Old 2', 'completed'),
+    ]);
+
+    await user.click(within(bulkBar()).getByRole('button', { name: /mark cancelled/i }));
+    const dlg = await screen.findByRole('dialog');
+    expect(dlg).toHaveTextContent('Mark Cancelled for 3 shows?');
+    expect(dlg).toHaveTextContent(`2 closed shows will be left as they are. ${REOPEN}`);
+    await user.click(within(dlg).getByRole('button', { name: /mark cancelled/i }));
+
+    await waitFor(() =>
+      expect(notifications.info).toHaveBeenCalledWith(
+        `2 closed shows were left as they are. ${REOPEN}`
+      )
+    );
+  });
+
+  it('tells her about both a partial failure and the skipped closed show', async () => {
+    vi.mocked(updateShow).mockImplementation(
+      async id =>
+        (id === 'show-2'
+          ? { data: null, error: new Error('RLS rejected') }
+          : { data: {}, error: null }) as Awaited<ReturnType<typeof updateShow>>
+    );
+    const user = userEvent.setup();
+    renderSelection([
+      makeShow('show-1', 'A'),
+      makeShow('show-2', 'B'),
+      makeShow('show-3', 'Old', 'completed'),
+    ]);
+
+    await user.click(within(bulkBar()).getByRole('button', { name: /mark cancelled/i }));
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: /mark cancelled/i })
+    );
+
+    await waitFor(() =>
+      expect(notifications.error).toHaveBeenCalledWith(
+        "We couldn't change 1 of 2 shows.",
+        expect.objectContaining({ description: expect.stringContaining('The other shows') })
+      )
+    );
+    expect(notifications.info).toHaveBeenCalledWith(`1 closed show was left as it is. ${REOPEN}`);
+    expect(updateShow).not.toHaveBeenCalledWith('show-3', expect.anything());
     expect(onBulkComplete).toHaveBeenCalledTimes(1);
   });
 
   it('opens no confirm when every selected show is closed (MYK9-2526)', async () => {
     const user = userEvent.setup();
-    render(
-      <ShowBulkActionsBar
-        selectedShows={[makeShow('show-2', 'Old', 'completed')]}
-        onClearSelection={onClearSelection}
-        onBulkComplete={onBulkComplete}
-      />
-    );
+    renderSelection([makeShow('show-2', 'Old', 'completed')]);
 
     await user.click(within(bulkBar()).getByRole('button', { name: /mark cancelled/i }));
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(notifications.info).toHaveBeenCalledWith(expect.stringContaining('Reopen show'));
+    expect(notifications.info).toHaveBeenCalledWith(`1 closed show was left as it is. ${REOPEN}`);
     expect(updateShow).not.toHaveBeenCalled();
+  });
+
+  it('closes the dialog with the closed-show note, not an error, if the selection turns all-closed', async () => {
+    const user = userEvent.setup();
+    const view = renderSelection([makeShow('show-1', 'A')]);
+
+    await user.click(within(bulkBar()).getByRole('button', { name: /mark cancelled/i }));
+    const dlg = await screen.findByRole('dialog');
+    view.rerender(
+      <ShowBulkActionsBar
+        selectedShows={[makeShow('show-1', 'A', 'completed')]}
+        onClearSelection={onClearSelection}
+        onBulkComplete={onBulkComplete}
+      />
+    );
+    await user.click(within(dlg).getByRole('button', { name: /mark cancelled/i }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(updateShow).not.toHaveBeenCalled();
+    expect(notifications.info).toHaveBeenCalledWith(`1 closed show was left as it is. ${REOPEN}`);
+    expect(screen.queryByText(/couldn't change/i)).not.toBeInTheDocument();
   });
 
   it('offers no way to mark shows completed: only the Close step does (MYK9-1945)', () => {

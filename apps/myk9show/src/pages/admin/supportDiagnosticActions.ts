@@ -140,8 +140,10 @@ export function buildSupportInvestigationModel(ticket: SupportTicket): SupportIn
   if (hasAccessClue(ticket) || userId) {
     addUnique(actions, {
       id: 'user-roles',
-      label: 'Open user access',
-      description: userId ?? 'Review user-role assignments.',
+      label: ticket.ownerName ? `Open user access for ${ticket.ownerName}` : 'Open user access',
+      description: ticket.ownerName
+        ? 'Review user-role assignments.'
+        : (userId ?? 'Review user-role assignments.'),
       href: userId ? `/admin/users?userId=${encodeId(userId)}` : '/admin/users',
     });
     addUnique(nextChecks, {

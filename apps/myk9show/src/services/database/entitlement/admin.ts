@@ -75,3 +75,30 @@ export async function fetchGrantHistory(personId: string): Promise<AdminGrantHis
   // Generated row type widens grant_type to plain string; narrow to the domain type.
   return (data ?? []) as AdminGrantHistoryRow[];
 }
+
+/**
+ * Display names for the people who granted or revoked a grant (`people.id`,
+ * the key `granted_by_person_id` / `revoked_by_person_id` hold). Site-admin
+ * only, online-only. An id with no readable name is simply absent from the
+ * result so the caller keeps showing the id.
+ */
+export async function fetchGrantActorNames(personIds: string[]): Promise<Record<string, string>> {
+  const ids = [...new Set(personIds)];
+  if (ids.length === 0) return {};
+
+  const { data, error } = await supabase
+    .from('people')
+    .select('id, first_name, last_name')
+    .in('id', ids);
+
+  if (error) {
+    throw new Error(`fetchGrantActorNames: ${error.message}`);
+  }
+
+  const names: Record<string, string> = {};
+  for (const person of data ?? []) {
+    const name = [person.first_name, person.last_name].filter(Boolean).join(' ').trim();
+    if (name) names[person.id] = name;
+  }
+  return names;
+}

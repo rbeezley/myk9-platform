@@ -12,8 +12,9 @@ import { DataTable, filterByListSearch, type ColumnDef } from '@/components/ui/d
 import { ListFilterBar, ListResultLine, type ListFilterField } from '@/components/list-toolkit';
 import type { DataTableColumnMeta } from '@/components/ui/data-table';
 import { rbacService } from '@/services/rbac/RBACService';
-import type { PermissionAuditLog } from '@/types/rbac-types';
+import type { AuditLogEntry } from '@/types/rbac-types';
 import { formatDistanceToNow } from 'date-fns';
+import { CopyableId } from './CopyableId';
 import {
   classifyAuditAction,
   getAuditActionTone,
@@ -48,11 +49,11 @@ function getActionBadgeVariant(actionType: string) {
   return 'secondary';
 }
 
-function getAuditDetails(log: PermissionAuditLog): Record<string, unknown> | null {
+function getAuditDetails(log: AuditLogEntry): Record<string, unknown> | null {
   return log.new_value ?? log.old_value;
 }
 
-const columns: ColumnDef<PermissionAuditLog, unknown>[] = [
+const columns: ColumnDef<AuditLogEntry, unknown>[] = [
   {
     accessorKey: 'action',
     header: 'Action',
@@ -66,34 +67,37 @@ const columns: ColumnDef<PermissionAuditLog, unknown>[] = [
     ),
   },
   {
-    accessorKey: 'user_id',
+    id: 'actor',
     header: 'Actor',
+    accessorFn: row => `${row.actor_name ?? ''} ${row.actor_email ?? ''} ${row.user_id ?? ''}`,
     cell: ({ row }) => (
       <div>
-        <div className="font-medium">{row.original.user_id ? 'User' : 'System'}</div>
-        {row.original.user_id && (
-          <div
-            className="max-w-40 truncate font-mono text-sm text-muted-foreground"
-            title={row.original.user_id}
-          >
-            {row.original.user_id}
-          </div>
-        )}
+        <div className="font-medium">
+          {row.original.user_id ? (row.original.actor_name ?? 'User') : 'System'}
+        </div>
+        {row.original.user_id && <CopyableId id={row.original.user_id} label="actor" />}
       </div>
     ),
   },
   {
     id: 'target',
     header: 'Target',
-    accessorFn: row => `${row.target_type ?? ''} ${row.target_id ?? ''}`,
+    accessorFn: row => `${row.target_type ?? ''} ${row.target_name ?? ''} ${row.target_id ?? ''}`,
     meta: { responsiveHide: 'md' } satisfies DataTableColumnMeta,
     cell: ({ row }) => (
       <div className="space-y-1">
         {row.original.target_id && row.original.target_type && (
-          <div className="text-sm">
-            {row.original.target_type}:{' '}
-            <span className="font-mono text-sm font-medium">{row.original.target_id}</span>
-          </div>
+          <>
+            <div className="text-sm">
+              {row.original.target_type}
+              {row.original.target_name && (
+                <>
+                  : <span className="font-medium">{row.original.target_name}</span>
+                </>
+              )}
+            </div>
+            <CopyableId id={row.original.target_id} label="target" />
+          </>
         )}
       </div>
     ),
@@ -160,7 +164,7 @@ const PermissionAuditPage: React.FC = () => {
   const { searchParams, patch, readOneOf } = useListUrlParams();
   const searchTerm = searchParams.get('audit_q') ?? '';
   const setSearchTerm = (value: string) => patch({ audit_q: value || null });
-  const [auditLogs, setAuditLogs] = useState<PermissionAuditLog[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const actionFilter = searchParams.get('audit_action') ?? 'all';
@@ -209,13 +213,24 @@ const PermissionAuditPage: React.FC = () => {
 
   const handleExport = () => {
     const csvRows = [
-      ['Date', 'Action', 'Actor', 'Target Type', 'Target ID', 'Details'].join(','),
+      [
+        'Date',
+        'Action',
+        'Actor',
+        'Actor ID',
+        'Target Name',
+        'Target Type',
+        'Target ID',
+        'Details',
+      ].join(','),
       ...filteredLogs.map(log => {
         const details = getAuditDetails(log);
         return [
           log.created_at ? new Date(log.created_at).toISOString() : '',
           log.action ?? '',
-          log.user_id ?? 'System',
+          log.actor_name ?? log.user_id ?? 'System',
+          log.user_id ?? '',
+          log.target_name ?? '',
           log.target_type ?? '',
           log.target_id ?? '',
           details ? JSON.stringify(details) : '',

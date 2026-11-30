@@ -201,7 +201,7 @@ export default function SupportInboxPage() {
                       )}
                     </div>
                     <p className="mt-1 text-sm text-muted-foreground">
-                      Owner {selectedTicket.ownerName ?? selectedTicket.ownerId.slice(0, 8)}
+                      Owner <TicketOwner ticket={selectedTicket} />
                       {selectedTicket.ownerEmail && ` · ${selectedTicket.ownerEmail}`} · Updated{' '}
                       {formatShortDate(selectedTicket.updatedAt)}
                     </p>
@@ -252,6 +252,19 @@ export default function SupportInboxPage() {
 function getTicketQueryErrorMessage(error: unknown): string {
   if (error instanceof Error && error.message.trim()) return error.message.trim();
   return "We couldn't load support tickets. Ticket availability is unknown.";
+}
+
+function TicketOwner({ ticket }: { ticket: SupportTicket }) {
+  const label = ticket.ownerName ?? ticket.ownerId.slice(0, 8);
+  if (!ticket.ownerPersonId) return <>{label}</>;
+  return (
+    <Link
+      to={`/people/${encodeURIComponent(ticket.ownerPersonId)}`}
+      className="font-medium text-foreground underline-offset-2 hover:underline"
+    >
+      {label}
+    </Link>
+  );
 }
 
 function StatusBadge({ status }: { status: SupportTicketStatus }) {

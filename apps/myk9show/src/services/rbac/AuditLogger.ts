@@ -10,7 +10,7 @@ import { supabase } from '@/lib/supabase';
 import type { Json } from '@myk9/supabase';
 import { ActionType, AuditLogEntry, AuditLogFilter } from '@/types/rbac-types';
 import { logger } from '@/services/LoggingService';
-import { formatPersonLabel, type PersonLabelRow } from './personLabels';
+import { formatPersonLabel, formatPersonName, type PersonLabelRow } from './personLabels';
 
 async function enrichAuditPeople(entries: AuditLogEntry[]): Promise<AuditLogEntry[]> {
   const personIds = Array.from(
@@ -42,9 +42,13 @@ async function enrichAuditPeople(entries: AuditLogEntry[]): Promise<AuditLogEntr
     const target =
       entry.target_type === 'user' && entry.target_id ? people.get(entry.target_id) : undefined;
     const targetDisplay = formatPersonLabel(target);
+    const actorName = formatPersonName(actor);
+    const targetName = formatPersonName(target);
     return {
       ...entry,
       ...(actor?.email ? { actor_email: actor.email } : {}),
+      ...(actorName ? { actor_name: actorName } : {}),
+      ...(targetName ? { target_name: targetName } : {}),
       ...(targetDisplay ? { target_display: targetDisplay } : {}),
     };
   });

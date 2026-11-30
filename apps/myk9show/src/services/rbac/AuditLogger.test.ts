@@ -240,5 +240,7 @@ describe('AuditLogger.getAuditLogs — target-type filter', () => {
 
     expect(entry.actor_email).toBe('alex@example.com');
     expect(entry.target_display).toBe('Sam Secretary (sam@example.com)');
+    expect(entry.actor_name).toBe('Alex Admin');
+    expect(entry.target_name).toBe('Sam Secretary');
   });
 });

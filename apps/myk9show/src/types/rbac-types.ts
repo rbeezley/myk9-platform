@@ -222,6 +222,8 @@ export interface AuditLogFilter {
 export interface AuditLogEntry extends PermissionAuditLog {
   // Enriched fields (not in DB, added by app)
   actor_email?: string;
+  actor_name?: string;
+  target_name?: string;
   target_display?: string;
 }
 

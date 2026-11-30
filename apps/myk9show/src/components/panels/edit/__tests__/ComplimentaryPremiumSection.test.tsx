@@ -11,11 +11,13 @@ import { entitlementQueryKey } from '@/features/entitlement/useEntitlement';
 const grantEntitlementMock = vi.fn();
 const revokeEntitlementMock = vi.fn();
 const fetchGrantHistoryMock = vi.fn();
+const fetchGrantActorNamesMock = vi.fn();
 
 vi.mock('@/services/database/entitlement/admin', () => ({
   grantEntitlement: (...args: unknown[]) => grantEntitlementMock(...args),
   revokeEntitlement: (...args: unknown[]) => revokeEntitlementMock(...args),
   fetchGrantHistory: (...args: unknown[]) => fetchGrantHistoryMock(...args),
+  fetchGrantActorNames: (...args: unknown[]) => fetchGrantActorNamesMock(...args),
 }));
 
 vi.mock('@/lib/notifications', () => ({
@@ -71,6 +73,26 @@ describe('ComplimentaryPremiumSection', () => {
     revokeEntitlementMock.mockReset();
     fetchGrantHistoryMock.mockReset();
     fetchGrantHistoryMock.mockResolvedValue([]);
+    fetchGrantActorNamesMock.mockReset();
+    fetchGrantActorNamesMock.mockResolvedValue({});
+  });
+
+  it('shows the granting and revoking admins by name, and the id when no name resolves', async () => {
+    fetchGrantHistoryMock.mockResolvedValue([
+      {
+        ...activeGrant,
+        revoked_at: new Date(Date.now() - 3600000).toISOString(),
+        revoked_by_person_id: 'admin-2',
+        revoke_reason: 'Done',
+      },
+    ]);
+    fetchGrantActorNamesMock.mockResolvedValue({ 'admin-1': 'Alex Admin' });
+    renderSection();
+
+    expect(await screen.findByText(/granted by Alex Admin on /i)).toBeInTheDocument();
+    expect(screen.queryByText(/granted by admin-1/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/revoked by admin-2 on /i)).toBeInTheDocument();
+    expect(fetchGrantActorNamesMock).toHaveBeenCalledWith(['admin-1', 'admin-2']);
   });
 
   it('renders the grant form without a client-side eligibility pre-check', async () => {

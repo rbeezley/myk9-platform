@@ -8,8 +8,9 @@
  *
  * Keys it knows by name become phrases; every other key is humanized by
  * `alertDetailGeneric` ("Refunded amount: $12.50"), never printed as a raw
- * field name. Identifiers (payment intents, sessions, cart and refund ids, and
- * any id token inside prose) are never in the sentence. The raw field-by-field
+ * field name. A key that is an identifier (payment intent, session, cart and
+ * refund ids) is never printed. Prose the server wrote is shown as written,
+ * ids inside it included. The raw field-by-field
  * text still exists, behind the "Technical details" button, as
  * `technicalDetailEntryText`.
  *
@@ -24,7 +25,7 @@
  *   job:        job_name
  */
 import { humanizeRemainingDetail } from './alertDetailGeneric';
-import { formatMoney, plainSentence, proseOf, cap, toPlainText } from './alertDetailPlain';
+import { formatMoney, proseOf, cap, toPlainText } from './alertDetailPlain';
 import { refundKindLabel } from './refundRequestsPresentation';
 import { KNOWN_REFUND_REASONS, refundReasonText } from './refundRequestNames';
 
@@ -61,14 +62,13 @@ function htmlSentence(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const text = toPlainText(value);
   if (!text) return null;
-  // Matched with its ids in place, then worded without them.
   const mismatch = text.match(
     /^Show [\da-f-]{36} was reconciled to existing transfer tr_\w+ for (\$[\d,]+\.\d{2}), but today's recompute from entries says (\$[\d,]+\.\d{2}) is owed\./i
   );
   if (mismatch) {
     return `Existing payout: ${mismatch[1]}. Recalculated amount owed: ${mismatch[2]}. Review this payout before resolving.`;
   }
-  const sentence = plainSentence(value);
+  const sentence = toPlainText(value);
   return sentence ? cap(sentence) : null;
 }
 
@@ -146,6 +146,11 @@ const COUNTED_KEYS = [
 ];
 const EMAIL_KEYS = ['email_action_type', 'email_type', 'failure_category', 'delivery_status'];
 
+/** A prose key said something: nested objects would only repeat its figures. */
+function hasProse(detail: Detail): boolean {
+  return proseParts(detail).length > 0;
+}
+
 /** The keys the named phrases above already said; everything else is humanized. */
 function handledKeys(detail: Detail): Set<string> {
   const handled = new Set<string>([...ALWAYS_HANDLED, ...COUNTED_KEYS]);
@@ -180,7 +185,7 @@ export function describeAlertDetail(detail: Detail | null): string {
   parts.push(...countedParts(detail), ...emailParts(detail), ...proseParts(detail));
   const job = words(detail.job_name);
   if (job) parts.push(`Scheduled job: ${job}`);
-  parts.push(...humanizeRemainingDetail(detail, handledKeys(detail)));
+  parts.push(...humanizeRemainingDetail(detail, handledKeys(detail), hasProse(detail)));
   if (parts.length === 0) {
     const fallback = htmlSentence(detail.html);
     if (fallback) parts.push(fallback);

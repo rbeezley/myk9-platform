@@ -172,7 +172,7 @@ describe('formatAlertDetail', () => {
   it('uses the html sentence only when nothing else said anything, without markup', () => {
     expect(
       formatAlertDetail({ html: '<p>Auto-refund <code>re_3U5z1FAIej</code> issued.</p>' })
-    ).toBe('Auto-refund issued.');
+    ).toBe('Auto-refund re_3U5z1FAIej issued.');
   });
 
   it('truncates a long message with an ellipsis', () => {

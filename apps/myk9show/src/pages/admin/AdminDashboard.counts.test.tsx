@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@/test/utils/testUtils';
+import { render, screen, within } from '@/test/utils/testUtils';
 import AdminDashboard from './AdminDashboard';
 
 const nowIso = new Date(Date.now() - 60_000).toISOString();
@@ -31,6 +31,13 @@ const liveRefundAlert = {
   dedupeKey: 'refund-request-rr-1',
   resolvedAt: null,
   resolvedBy: null,
+};
+const otherAlert = {
+  ...liveRefundAlert,
+  id: 'a3',
+  title: 'Password reset email bounced',
+  detail: { failure_category: 'hard_bounce' },
+  dedupeKey: 'other-3',
 };
 const resolvedAlert = { ...liveRefundAlert, id: 'a2', resolvedAt: nowIso, dedupeKey: 'other' };
 
@@ -64,7 +71,7 @@ vi.mock('@/features/admin-system-health/useSystemHealthSnapshots', () => ({
 const openRefundIds = vi.hoisted(() => ({
   value: null as { ids: ReadonlySet<string>; readAt: number } | null,
 }));
-const checkState = vi.hoisted(() => ({ allUnprovable: false }));
+const checkState = vi.hoisted(() => ({ allUnprovable: false, extraAlert: false }));
 vi.mock('@/features/admin-system-health/useOpenRefundIds', () => ({
   useOpenRefundIds: () => openRefundIds.value,
 }));
@@ -72,7 +79,9 @@ vi.mock('@/features/admin-system-health/useOperatorAlerts', () => ({
   useOperatorAlerts: () => ({
     isLoading: false,
     error: null,
-    data: [liveRefundAlert, resolvedAlert],
+    data: checkState.extraAlert
+      ? [liveRefundAlert, resolvedAlert, otherAlert]
+      : [liveRefundAlert, resolvedAlert],
   }),
 }));
 vi.mock('@/features/admin-overview/useAdminOverview', () => ({
@@ -95,6 +104,7 @@ describe('AdminDashboard counts and alert wording (MYK9-2538 PR 2b)', () => {
   beforeEach(() => {
     openRefundIds.value = null;
     checkState.allUnprovable = false;
+    checkState.extraAlert = false;
   });
 
   it('prints a dash, not 0/0, when every check is unprovable, and keeps the note', () => {
@@ -111,6 +121,16 @@ describe('AdminDashboard counts and alert wording (MYK9-2538 PR 2b)', () => {
     expect(
       screen.getAllByText('Payment-link entries that could not be honored · Amount: $35.00')
     ).toHaveLength(1);
+  });
+
+  it('counts the refund alert in Open alerts even though System health leaves it out', () => {
+    checkState.extraAlert = true;
+    openRefundIds.value = { ids: new Set(['rr-1']), readAt: Date.now() };
+    render(<AdminDashboard />);
+    // System health would list one alert here (the refund alert is the open refund request).
+    const tile = screen.getByText('Open alerts').closest('a');
+    expect(tile).not.toBeNull();
+    expect(within(tile as HTMLElement).getByText('2')).toBeInTheDocument();
   });
 
   it('leaves a check that cannot be verified out of Checks passing and says so', () => {

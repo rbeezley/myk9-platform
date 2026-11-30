@@ -35,39 +35,14 @@ export function toPlainText(value: unknown): string {
 
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const STRIPE_ID = '(?:pi|ch|tr|re|acct|evt|cs|po|py|in|sub|cus)_[A-Za-z0-9]{2,}';
-const ID_TOKEN = `(?:${UUID}|${STRIPE_ID})`;
-const ID_TOKEN_G = new RegExp(`\\b${ID_TOKEN}\\b`, 'gi');
-const ID_ONLY = new RegExp(`^${ID_TOKEN}$`, 'i');
-/** A prefix that is also an everyday word needs a digit or capital to count as an id. */
-const AMBIGUOUS_ID = /^(?:in|re|sub|po|py)_[a-z]+$/;
-
-function isIdToken(token: string): boolean {
-  return !AMBIGUOUS_ID.test(token);
-}
-
-/** The value is nothing but one identifier (a UUID or a Stripe-style id). */
-export function isIdValue(value: string): boolean {
-  const trimmed = value.trim();
-  return ID_ONLY.test(trimmed) && isIdToken(trimmed);
-}
+const ID_ONLY = new RegExp(`^(?:${UUID}|${STRIPE_ID})$`, 'i');
 
 /**
- * Remove identifiers from text, together with a parenthesis or `<code>`
- * element the id was the only content of ("(show <code>uuid</code>)"), and tidy
- * what is left behind. Amounts and names are never touched.
+ * The value is nothing but one identifier. Only a key/value pair uses this (the
+ * pair is left out); an id inside a sentence the server wrote is never removed.
  */
-export function stripIds(text: string): string {
-  const realId = (match: string) => {
-    const token = match.match(new RegExp(ID_TOKEN, 'i'))?.[0];
-    return token !== undefined && isIdToken(token);
-  };
-  const wrapped = new RegExp(
-    `\\(\\s*(?:[a-z]+\\s+)?(?:<code>\\s*)?${ID_TOKEN}(?:\\s*</code>)?\\s*\\)|<code>\\s*${ID_TOKEN}\\s*</code>`,
-    'gi'
-  );
-  return text
-    .replace(wrapped, match => (realId(match) ? '' : match))
-    .replace(ID_TOKEN_G, match => (isIdToken(match) ? '' : match));
+export function isIdValue(value: string): boolean {
+  return ID_ONLY.test(value.trim());
 }
 
 /** Cut at a word boundary with an ellipsis once the text passes the cap. */
@@ -79,18 +54,10 @@ export function cap(text: string): string {
   return `${cut.replace(/[\s,;:]+$/, '')}…`;
 }
 
-/** Markup and identifiers out, spacing tidied; "" when nothing readable is left. */
-export function plainSentence(value: string): string {
-  return toPlainText(stripIds(value))
-    .replace(/\s+([.,;:!?])/g, '$1')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
 /** A string value as capped plain text without identifiers, or null. */
 export function proseOf(value: unknown): string | null {
   if (typeof value !== 'string') return null;
-  const text = plainSentence(value);
+  const text = toPlainText(value);
   return text ? cap(text) : null;
 }
 

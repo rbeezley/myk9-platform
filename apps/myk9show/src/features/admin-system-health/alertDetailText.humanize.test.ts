@@ -94,17 +94,19 @@ describe('generic alert detail wording', () => {
   });
 });
 
-describe('identifiers in prose', () => {
-  const summary = `Stripe charge ch_3Abc123XyZ took $42.50 but order ${UUID} records $40.00. Stripe transfer tr_1Qq77Zz went to acct_1Aa22Bb for $10.00.`;
+describe('prose the server wrote', () => {
+  const stripe = { ref: 'x', amountCents: 4250, state: 'succeeded' };
+  const app = { ref: 'order', amountCents: 4000, state: null };
+  // The three real shapes from cron-stripe-reconcile/compare.ts.
+  const shapes = [
+    `Stripe charge ch_3Abc123XyZ took $42.50; order ${UUID} records $40.00.`,
+    'Stripe transfer tr_1Qq77Zz went to acct_1Aa22Bb; payout dededede-0000-0000-0000-000000000011 records acct_1Cc33Dd.',
+    'Stripe charge ch_3Abc123XyZ took $35.00; refund request rr-1 holds $30.00.',
+  ];
 
-  it('removes uuids and Stripe ids, keeps every dollar figure, and does not cut before them', () => {
-    const text = formatAlertDetail({ summary });
-    for (const token of [UUID, 'ch_3Abc123XyZ', 'tr_1Qq77Zz', 'acct_1Aa22Bb']) {
-      expect(text).not.toContain(token);
-    }
-    for (const figure of ['$42.50', '$40.00', '$10.00']) expect(text).toContain(figure);
-    expect(text).not.toContain('…');
-    expect(text).not.toMatch(/ {2}| [.,]/);
+  it.each(shapes)('shows %s word for word, ids included, with no stripe/app pairs', summary => {
+    expect(formatAlertDetail({ summary, stripe, app })).toBe(summary);
+    expect(summarizeAlertDetail({ summary, stripe, app })).toBe(summary);
   });
 
   it('cuts a very long sentence at a word boundary with an ellipsis', () => {
@@ -113,17 +115,26 @@ describe('identifiers in prose', () => {
     expect(text.length).toBeLessThanOrEqual(241);
   });
 
-  it('drops a code-wrapped uuid in the html fallback with no empty parentheses or double space', () => {
-    const text = formatAlertDetail({
-      html: `<p>Payout for the show (show <code>${UUID}</code>) is held.</p><p>Check <code>${UUID}</code> now.</p>`,
-    });
-    expect(text).toBe('Payout for the show is held. Check now.');
+  it('shows a payout html alert as text, without tags', () => {
+    expect(
+      formatAlertDetail({ html: `<p>Payout for show <code>${UUID}</code> is held.</p>` })
+    ).toBe(`Payout for show ${UUID} is held.`);
   });
 
-  it('keeps an everyday word that happens to start like an id prefix', () => {
-    expect(formatAlertDetail({ message: 'job in_progress for 3 minutes' })).toBe(
-      'job in_progress for 3 minutes'
+  it('shows an email value whole even when it starts like a Stripe prefix', () => {
+    expect(formatAlertDetail({ recipient_email: 'acct_dept@club.org' })).toBe(
+      'Sent to acct_dept@club.org'
     );
+  });
+
+  it('leaves a row of only id keys and id values empty', () => {
+    expect(summarizeAlertDetail({ refund_request_id: UUID, note: 'pi_3Abc123' })).toBe(
+      'No further detail recorded.'
+    );
+  });
+
+  it('keeps nested pairs on a row with no prose', () => {
+    expect(formatAlertDetail({ counts: { shows: 80 } })).toBe('Counts: shows 80');
   });
 });
 
@@ -135,6 +146,11 @@ describe('amounts', () => {
     expect(formatAlertDetail({ kind: 'entry_payment_link', amount_cents: 0 })).not.toContain(
       'owed back'
     );
+  });
+
+  it('formats a string amount under a cents key as dollars', () => {
+    expect(formatAlertDetail({ amount_cents: '3500' })).toBe('Amount: $35.00');
+    expect(formatAlertDetail({ refundedAmountCents: '-250' })).toBe('Refunded amount: -$2.50');
   });
 
   it('puts the minus before the dollar sign', () => {

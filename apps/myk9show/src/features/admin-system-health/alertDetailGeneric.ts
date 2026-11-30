@@ -7,7 +7,7 @@
  * One level of nested object is shown as its pairs; deeper nesting, arrays of
  * objects and anything unprintable is left to the "Technical details" panel.
  */
-import { cap, formatMoney, isIdValue, plainSentence } from './alertDetailPlain';
+import { cap, formatMoney, isIdValue, toPlainText } from './alertDetailPlain';
 
 type Detail = Record<string, unknown>;
 
@@ -54,13 +54,14 @@ function scalarText(key: string, value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const trimmed = value.trim();
   if (!trimmed || isIdValue(trimmed)) return null;
+  if (isCentsKey(key) && /^-?\d+$/.test(trimmed)) return formatMoney(Number(trimmed));
   if (CODE_VALUE.test(trimmed)) return trimmed.replace(/[_-]+/g, ' ');
-  const text = plainSentence(trimmed);
+  const text = toPlainText(trimmed);
   return text ? cap(text) : null;
 }
 
 /** The value as words, or null when it is an id, empty or unprintable here. */
-function valueText(key: string, value: unknown): string | null {
+function valueText(key: string, value: unknown, skipNested: boolean): string | null {
   if (Array.isArray(value)) {
     const items = value
       .map(item => scalarText(key, item))
@@ -69,6 +70,7 @@ function valueText(key: string, value: unknown): string | null {
     return allPrintable ? cap(items.join(', ')) : null;
   }
   if (value !== null && typeof value === 'object') {
+    if (skipNested) return null;
     const pairs = Object.entries(value as Detail)
       .filter(([k]) => !isIdKey(k) && !isInternalKey(k))
       .map(([k, v]) => {
@@ -82,18 +84,27 @@ function valueText(key: string, value: unknown): string | null {
 }
 
 /** "Refunded amount: $12.50" for one key, or null when it has nothing to say. */
-export function humanizeDetailEntry(key: string, value: unknown): string | null {
+export function humanizeDetailEntry(
+  key: string,
+  value: unknown,
+  skipNested = false
+): string | null {
   if (isIdKey(key) || isInternalKey(key)) return null;
-  const text = valueText(key, value);
+  const text = valueText(key, value, skipNested);
   return text === null ? null : `${sentenceCase(words(key))}: ${text}`;
 }
 
 /** Every entry whose key is not in `handled`, humanized, in the object's own order. */
-export function humanizeRemainingDetail(detail: Detail, handled: ReadonlySet<string>): string[] {
+/** `skipNested`: a row with prose leaves out nested objects, which repeat the prose's figures. */
+export function humanizeRemainingDetail(
+  detail: Detail,
+  handled: ReadonlySet<string>,
+  skipNested = false
+): string[] {
   const parts: string[] = [];
   for (const [key, value] of Object.entries(detail)) {
     if (handled.has(key)) continue;
-    const part = humanizeDetailEntry(key, value);
+    const part = humanizeDetailEntry(key, value, skipNested);
     if (part) parts.push(part);
   }
   return parts;

@@ -202,7 +202,7 @@ export default function AdminDashboard() {
   // context line; the raw query message is not something an operator can act on.
   const countsError = overview.error != null;
   const checksLabel =
-    effective.isEmpty || effective.isStale
+    effective.isEmpty || effective.isStale || checkFraction.total === 0
       ? '—'
       : `${checkFraction.passing}/${checkFraction.total}`;
   const errorRateTile = getSentryMetricTileState(
@@ -285,7 +285,7 @@ export default function AdminDashboard() {
                     ? "couldn't read alerts; will retry"
                     : openAlerts.length === 0
                       ? 'nothing unresolved'
-                      : 'unresolved, every severity'
+                      : 'all open alerts, warnings included'
                 }
                 href="/admin/health"
               />

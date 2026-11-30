@@ -97,9 +97,11 @@ describe('OperatorAlertsSection', () => {
     expect(
       screen.getByText('Unmatched refund for payment intent pi_123 — no order found')
     ).toBeInTheDocument();
-    // Unknown keys and ids are not printed as field names; the raw text is behind Technical details.
-    expect(screen.queryByText(/paymentIntentId/)).not.toBeInTheDocument();
-    expect(screen.getByText('No further detail recorded.')).toBeInTheDocument();
+    // Ids and field names are not printed; the amount is, in words. Raw text is behind Technical details.
+    expect(
+      screen.queryByText(/paymentIntentId|refundedAmountCents|ch_456/)
+    ).not.toBeInTheDocument();
+    expect(screen.getByText('Refunded amount: $50.00')).toBeInTheDocument();
     expect(screen.getByText(/min ago/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /resolve/i })).toBeInTheDocument();
   });
@@ -183,7 +185,7 @@ describe('OperatorAlertsSection', () => {
   });
 
   it('retains full unknown diagnostics inside a repeated occurrence as plain text', async () => {
-    const html = `<p>${'Diagnostic '.repeat(20)}<code>last_identifier</code></p><img src=x onerror=alert(1)>`;
+    const html = `<p>${'Diagnostic '.repeat(30)}<code>last_identifier</code></p><img src=x onerror=alert(1)>`;
     mockedUseOperatorAlerts.mockReturnValue(
       queryState({ data: [alert({ id: 'a', detail: { html } }), alert({ id: 'b', detail: null })] })
     );
@@ -443,6 +445,18 @@ describe('OperatorAlertsSection', () => {
 
       expect(screen.queryByText('Refund awaiting approval')).not.toBeInTheDocument();
       expect(screen.getAllByRole('button', { name: /^resolve$/i })).toHaveLength(1);
+      expect(screen.getByTestId('alerts-count-line')).toHaveTextContent(
+        '1 operator alert is unresolved, not counting 1 shown as an open refund request.'
+      );
+    });
+
+    it('has no count line when no alert was left out', () => {
+      mockRefundQueue(['rr-other']);
+      mockedUseOperatorAlerts.mockReturnValue(queryState({ data: [refundAlert(), alert()] }));
+
+      render(<OperatorAlertsSection />);
+
+      expect(screen.queryByTestId('alerts-count-line')).not.toBeInTheDocument();
     });
   });
 });

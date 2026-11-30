@@ -578,6 +578,13 @@ describe('SystemHealthPage', () => {
         screen.getByText('Nothing is failing, but 1 error alert needs review')
       ).toBeInTheDocument();
       expectWaitingCountLink('1 open refund request');
+      // The dashboard's Open alerts counts both; this page says why it shows one fewer.
+      expect(screen.getByTestId('health-verdict-explanation')).toHaveTextContent(
+        '1 operator alert is unresolved, not counting 1 shown as an open refund request.'
+      );
+      expect(screen.getByTestId('alerts-count-line')).toHaveTextContent(
+        '1 operator alert is unresolved, not counting 1 shown as an open refund request.'
+      );
     });
 
     it('drops the green verdict stripe with the all-clear it would contradict', () => {

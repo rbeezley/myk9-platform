@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@/test/utils/testUtils';
 import AdminDashboard from './AdminDashboard';
 
@@ -46,18 +46,27 @@ vi.mock('@/features/admin-system-health/useSystemHealthSnapshots', () => ({
         source: 'daily-health-check',
         overallStatus: 'warn',
         runDurationMs: 100,
-        checks: [
-          check('background_jobs'),
-          check('payout_ledger'),
-          check('payout_cron', { status: 'warn', verification: 'unprovable' }),
-        ],
+        checks: checkState.allUnprovable
+          ? [
+              check('payout_cron', { status: 'warn', verification: 'unprovable' }),
+              check('background_jobs', { status: 'warn', verification: 'unprovable' }),
+            ]
+          : [
+              check('background_jobs'),
+              check('payout_ledger'),
+              check('payout_cron', { status: 'warn', verification: 'unprovable' }),
+            ],
       },
       history: [],
     },
   }),
 }));
+const openRefundIds = vi.hoisted(() => ({
+  value: null as { ids: ReadonlySet<string>; readAt: number } | null,
+}));
+const checkState = vi.hoisted(() => ({ allUnprovable: false }));
 vi.mock('@/features/admin-system-health/useOpenRefundIds', () => ({
-  useOpenRefundIds: () => null,
+  useOpenRefundIds: () => openRefundIds.value,
 }));
 vi.mock('@/features/admin-system-health/useOperatorAlerts', () => ({
   useOperatorAlerts: () => ({
@@ -83,6 +92,27 @@ vi.mock('./useWaitingClubs', () => ({
 }));
 
 describe('AdminDashboard counts and alert wording (MYK9-2538 PR 2b)', () => {
+  beforeEach(() => {
+    openRefundIds.value = null;
+    checkState.allUnprovable = false;
+  });
+
+  it('prints a dash, not 0/0, when every check is unprovable, and keeps the note', () => {
+    checkState.allUnprovable = true;
+    render(<AdminDashboard />);
+    expect(screen.queryByText('0/0')).not.toBeInTheDocument();
+    expect(screen.getByText(/2 checks cannot be verified from here/)).toBeInTheDocument();
+  });
+
+  it('still counts and words a refund alert whose request is open in the queue', () => {
+    openRefundIds.value = { ids: new Set(['rr-1']), readAt: Date.now() };
+    render(<AdminDashboard />);
+    expect(screen.getByText('all open alerts, warnings included')).toBeInTheDocument();
+    expect(
+      screen.getAllByText('Payment-link entries that could not be honored · Amount: $35.00')
+    ).toHaveLength(1);
+  });
+
   it('leaves a check that cannot be verified out of Checks passing and says so', () => {
     render(<AdminDashboard />);
     // payout_cron is unprovable and the other two pass: 2/2, not 2/3.
@@ -93,17 +123,15 @@ describe('AdminDashboard counts and alert wording (MYK9-2538 PR 2b)', () => {
 
   it('counts only unresolved alerts and says what Open alerts counts', () => {
     render(<AdminDashboard />);
-    expect(screen.getByText('unresolved, every severity')).toBeInTheDocument();
+    expect(screen.getByText('all open alerts, warnings included')).toBeInTheDocument();
     expect(
-      screen.getAllByText('Payment-link entries that could not be honored · $35.00 is owed back')
+      screen.getAllByText('Payment-link entries that could not be honored · Amount: $35.00')
     ).toHaveLength(1);
   });
 
   it('reads the alert in plain words in Needs a look', () => {
     render(<AdminDashboard />);
-    const row = screen.getByText(
-      'Payment-link entries that could not be honored · $35.00 is owed back'
-    );
+    const row = screen.getByText('Payment-link entries that could not be honored · Amount: $35.00');
     expect(row).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/kind:|amount_cents|entry_payment_link/);
   });

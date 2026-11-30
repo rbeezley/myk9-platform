@@ -84,7 +84,7 @@ describe('formatAlertDetail', () => {
 
   it('says what happened in plain words, with dollars from cents', () => {
     expect(formatAlertDetail(liveRefundDetail)).toBe(
-      'Payment-link entries that could not be honored · $35.00 is owed back'
+      'Payment-link entries that could not be honored · Amount: $35.00'
     );
   });
 
@@ -112,13 +112,17 @@ describe('formatAlertDetail', () => {
       reason: 'no_cart',
     });
     expect(text).toBe(
-      'Paid cart lines the classes could not take · $12.50 is owed back · Paid, but the cart was not on record, so no entries were made.'
+      'Paid cart lines the classes could not take · Amount: $12.50 · Paid, but the cart was not on record, so no entries were made.'
     );
   });
 
-  it('prints nothing for an unknown reason, kind or key rather than its raw name', () => {
-    expect(formatAlertDetail({ reason: 'brand_new_reason', kind: 'brand_new_kind' })).toBe('');
-    expect(formatAlertDetail({ somethingNew: 'abc', other_key: 4 })).toBe('');
+  it('words an unknown reason, kind or key instead of printing its raw name', () => {
+    expect(formatAlertDetail({ reason: 'brand_new_reason', kind: 'brand_new_kind' })).toBe(
+      'Reason: brand new reason · Kind: brand new kind'
+    );
+    expect(formatAlertDetail({ somethingNew: 'abc', other_key: 4 })).toBe(
+      'Something new: abc · Other key: 4'
+    );
   });
 
   it('shows only ids-free facts and never an id-only line', () => {
@@ -168,11 +172,11 @@ describe('formatAlertDetail', () => {
   it('uses the html sentence only when nothing else said anything, without markup', () => {
     expect(
       formatAlertDetail({ html: '<p>Auto-refund <code>re_3U5z1FAIej</code> issued.</p>' })
-    ).toBe('Auto-refund re_3U5z1FAIej issued.');
+    ).toBe('Auto-refund issued.');
   });
 
   it('truncates a long message with an ellipsis', () => {
-    expect(formatAlertDetail({ message: 'x'.repeat(150) })).toBe(`${'x'.repeat(120)}…`);
+    expect(formatAlertDetail({ message: 'x'.repeat(300) })).toBe(`${'x'.repeat(240)}…`);
   });
 
   it('leaves comparison prose alone; only tag-shaped text is stripped', () => {

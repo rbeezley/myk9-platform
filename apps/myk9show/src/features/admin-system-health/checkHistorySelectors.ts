@@ -238,10 +238,25 @@ export function verdictHeadline(
  * is `null` — an unanswered alerts query (loading or failed) must produce no
  * claim at all rather than a number the board cannot back.
  */
-function alertClause(alerts?: AlertSummary | null): string {
+function alertClause(alerts?: AlertSummary | null, leftOut = 0): string {
   const n = alerts?.unresolved ?? 0;
   if (n === 0) return '';
+  if (leftOut > 0) return ` ${unresolvedNotCounting(n, leftOut)}. See Unresolved alerts.`;
   return ` ${n} operator alert${n === 1 ? ' is' : 's are'} unresolved — see Unresolved alerts.`;
+}
+
+/**
+ * Says why this board's alert count can be lower than the dashboard's Open
+ * alerts: an alert about a waiting refund request is counted as that request.
+ * `n` may be zero; `leftOut` is how many unresolved alerts were left out.
+ */
+export function unresolvedNotCounting(n: number, leftOut: number): string {
+  const head =
+    n === 0
+      ? 'No operator alerts are unresolved'
+      : `${n} operator alert${n === 1 ? ' is' : 's are'} unresolved`;
+  const shown = `${leftOut} shown as ${leftOut === 1 ? 'an open refund request' : 'open refund requests'}`;
+  return `${head}, not counting ${shown}`;
 }
 
 /**
@@ -257,10 +272,12 @@ export function verdictExplanation(
   isStale: boolean,
   isEmpty: boolean,
   alerts?: AlertSummary | null,
-  openRefunds?: number | null
+  openRefunds?: number | null,
+  /** Unresolved alerts left out of `alerts` because an open refund request stands for them. */
+  leftOutAlerts = 0
 ) {
   const refunds = openRefunds && openRefunds > 0 ? ` ${openRefundRequests(openRefunds)}.` : '';
-  return `${checksExplanation(summary, isStale, isEmpty)}${alertClause(alerts)}${refunds}`;
+  return `${checksExplanation(summary, isStale, isEmpty)}${alertClause(alerts, leftOutAlerts)}${refunds}`;
 }
 
 /** The checks half — unchanged by the alerts fold. */

@@ -26,9 +26,11 @@ import { cn } from '@/lib/utils';
 import {
   alertOpener,
   isLiveAlert,
+  countedRefundAlertCount,
   withoutCountedRefundAlerts,
   type OpenRefundIds,
 } from '@/features/admin-system-health/alertDestination';
+import { unresolvedNotCounting } from '@/features/admin-system-health/checkHistorySelectors';
 import { useOpenRefundIds } from '@/features/admin-system-health/useOpenRefundIds';
 import { RemediationLink } from '@/features/admin-system-health/RemediationLink';
 import {
@@ -249,11 +251,24 @@ export function OperatorAlertsSection() {
     () => groupOperatorAlerts(withoutCountedRefundAlerts(data ?? [], openRefundIds)),
     [data, openRefundIds]
   );
+  const leftOut = useMemo(
+    () => countedRefundAlertCount(data ?? [], openRefundIds),
+    [data, openRefundIds]
+  );
+  const listedCount = useMemo(
+    () => groups.reduce((total, group) => total + group.alerts.length, 0),
+    [groups]
+  );
   const visibleGroups = showAll ? groups : groups.slice(0, VISIBLE_GROUPS_CAP);
 
   return (
     <BoardCard>
       <Eyebrow>Unresolved alerts</Eyebrow>
+      {!isLoading && !error && leftOut > 0 && (
+        <p className="mt-1 text-xs text-muted-foreground" data-testid="alerts-count-line">
+          {unresolvedNotCounting(listedCount, leftOut)}.
+        </p>
+      )}
       <div className="mt-2">
         {isLoading ? (
           <div role="status" aria-label="Loading unresolved alerts" className="space-y-2">

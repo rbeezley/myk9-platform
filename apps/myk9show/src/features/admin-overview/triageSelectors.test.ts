@@ -214,15 +214,15 @@ describe('summarizeAlertDetail', () => {
       payment_intent_id: 'pi_1',
       refund_request_id: 'rr-1',
     });
-    expect(text).toBe('Payment-link entries that could not be honored · $35.00 is owed back');
+    expect(text).toBe('Payment-link entries that could not be honored · Amount: $35.00');
     for (const raw of ['kind:', 'amount_cents', 'entry_payment_link', 'full_make_whole', 'pi_1']) {
       expect(text).not.toContain(raw);
     }
   });
 
-  it('prints no raw field name for an unknown key', () => {
+  it('words an unknown key instead of printing its raw name', () => {
     expect(summarizeAlertDetail({ show: 'Heartland', meta: { a: 1 }, brand_new: 'x' })).toBe(
-      'No further detail recorded.'
+      'Show: Heartland · Meta: a 1 · Brand new: x'
     );
   });
 

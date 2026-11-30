@@ -255,6 +255,19 @@ describe('verdict', () => {
       );
     });
 
+    it('says why the count is lower when alerts were left out for an open refund request', () => {
+      expect(verdictExplanation(s(), false, false, a(2, 0), null, 1)).toContain(
+        '2 operator alerts are unresolved, not counting 1 shown as an open refund request.'
+      );
+      expect(verdictExplanation(s(), false, false, a(1, 0), null, 2)).toContain(
+        '1 operator alert is unresolved, not counting 2 shown as open refund requests.'
+      );
+      expect(verdictExplanation(s(), false, false, a(2, 0), null, 0)).toContain(
+        '2 operator alerts are unresolved'
+      );
+      expect(verdictExplanation(s(), false, false, a(2, 0), null, 0)).not.toContain('not counting');
+    });
+
     it('says nothing about alerts when the count is zero or unknown', () => {
       expect(verdictExplanation(s(), false, false, a(0, 0))).not.toContain('operator alert');
       // null = the alerts query is loading or failed. The board must not invent

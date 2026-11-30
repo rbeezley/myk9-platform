@@ -121,10 +121,15 @@ function replicatedClassNumber(cls: ReplicatedClass): string | null {
   return stringFrom(record.classNumber ?? record.class_number);
 }
 
+/**
+ * A dog built from the entry's own columns when the device has no row for it. It still exists
+ * when the entry has no dog name or breed but does have an owner id, so `toSecretaryEntry` can
+ * attach that owner to it (MYK9-2617). The owner id itself is read from the entry there.
+ */
 function fallbackDogFromEntry(entry: ReplicatedEntry, dogId: string): SecretaryDog | null {
   const callName = entry.dogCallName ?? entry.dog_call_name ?? null;
   const breed = entry.dogBreed ?? entry.dog_breed ?? null;
-  if (!callName && !breed) return null;
+  if (!callName && !breed && !entry.dogOwnerId) return null;
 
   return {
     id: dogId,
@@ -253,7 +258,7 @@ export function toSecretaryEntry(
   const handlerId = entry.handlerId ?? null;
   const dog = dogId ? (dogsMap.get(dogId) ?? fallbackDogFromEntry(entry, dogId)) : null;
   const cls = classId ? (classesMap.get(classId) ?? null) : null;
-  const ownerId = dog?.ownerId ?? null;
+  const ownerId = dog?.ownerId ?? entry.dogOwnerId ?? null;
   const owner = ownerId ? (peopleMap.get(ownerId) ?? null) : null;
   const handler = handlerId ? (peopleMap.get(handlerId) ?? null) : null;
   const enrollment = entry.registrationId

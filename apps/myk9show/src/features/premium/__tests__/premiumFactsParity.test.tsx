@@ -348,7 +348,8 @@ describe("premium PDF prints the show's Event Committee (MYK9-2064)", () => {
 const PUBLISHED_SHOW: Show = fromAny<Show, unknown>({
   id: 'show-1',
   name: 'Spring Scent Trial',
-  organization: 'Test Club',
+  organization: 'AKC',
+  clubName: 'Test Club',
   location: '123 Main St, Tulsa, OK 74101',
   startDate: '2026-06-01',
   endDate: '2026-06-02',

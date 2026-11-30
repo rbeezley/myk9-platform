@@ -94,7 +94,7 @@ export function RosterSection({
             color: 'var(--gz-brown)',
           }}
         >
-          {entryLimit ? 'runs claimed at this hour' : 'runs received'}
+          {entryLimit ? 'entries claimed at this hour' : 'entries received'}
         </div>
         {pct != null && (
           <div

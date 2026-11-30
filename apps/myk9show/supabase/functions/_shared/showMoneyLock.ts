@@ -1,7 +1,10 @@
+// The terminal calls are PromiseLike, not Promise: supabase-js answers with
+// awaitable PostgREST builders that have no catch/finally, so a Promise type
+// refuses the real client under `deno check` (MYK9-2451).
 export interface ShowMoneyLockClient {
   from(table: 'show_money_locks'): {
     insert(values: Record<string, unknown>): {
-      select(columns: string): { single(): Promise<{ error: DbError | null }> };
+      select(columns: string): { single(): PromiseLike<{ error: DbError | null }> };
     };
     update(values: Record<string, unknown>): {
       eq(
@@ -12,7 +15,7 @@ export interface ShowMoneyLockClient {
           column: string,
           value: unknown
         ): {
-          select(columns: string): Promise<{ data: unknown[] | null; error: DbError | null }>;
+          select(columns: string): PromiseLike<{ data: unknown[] | null; error: DbError | null }>;
         };
       };
     };
@@ -21,7 +24,7 @@ export interface ShowMoneyLockClient {
         column: string,
         value: unknown
       ): {
-        eq(column: string, value: unknown): Promise<{ error: DbError | null }>;
+        eq(column: string, value: unknown): PromiseLike<{ error: DbError | null }>;
       };
     };
   };
@@ -94,7 +97,18 @@ function buildLock(
     ok: true,
     lockId,
     release: async () => {
-      await supabase.from('show_money_locks').delete().eq('show_id', showId).eq('lock_id', lockId);
+      // A failed delete leaves the show locked until expires_at. The caller's money work
+      // already happened, so this logs and never throws over its outcome.
+      const { error } = await supabase
+        .from('show_money_locks')
+        .delete()
+        .eq('show_id', showId)
+        .eq('lock_id', lockId);
+      if (error) {
+        console.error(
+          `Could not release the money lock for show ${showId} (${error.code ?? 'no code'}): ${error.message}`
+        );
+      }
     },
   };
 }

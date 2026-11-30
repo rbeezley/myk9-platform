@@ -345,7 +345,7 @@ function Roster({
               {hasLimit && <span className="of">/{data.entryLimit}</span>}
             </div>
             <div className="lbl">
-              Runs claimed
+              Entries claimed
               <br />
               <span className="accent">
                 {data.entryCount == null

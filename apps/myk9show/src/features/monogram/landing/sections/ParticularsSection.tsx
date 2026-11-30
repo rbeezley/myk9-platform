@@ -1,3 +1,4 @@
+import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { MonogramSectionHead } from '../../components/MonogramSectionHead';
 import { useRevealOnScroll } from '@/features/_shared/hooks/useRevealOnScroll';
 import { MONOGRAM_BODY_FAMILY, MONOGRAM_DISPLAY_FAMILY } from '../../fonts';
@@ -69,12 +70,7 @@ export function ParticularsSection({
     },
     {
       label: 'Entry limit',
-      value:
-        entryLimit != null ? (
-          <>
-            {entryLimit} runs<span style={ITALIC_BRONZE}> · firm</span>
-          </>
-        ) : null,
+      value: formatEntryLimit(entryLimit),
     },
     ...fees.map(fee => ({
       label: fee.label,

@@ -128,7 +128,7 @@ export function RosterSection({ entryCount, entryLimit, pastShow }: RosterSectio
               margin: 0,
             }}
           >
-            First-received basis. Limit is firm; over-entries refunded.
+            First-received basis.
           </p>
         </div>
       </div>

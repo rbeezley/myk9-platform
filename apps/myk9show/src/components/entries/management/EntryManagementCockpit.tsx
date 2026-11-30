@@ -2,6 +2,7 @@ import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { EnrollmentLedgerControls } from '@/hooks/useEnrollmentLedgerActions';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import type { RegistrationNumberDoor } from './registrationNumberDoor';
 import { cn } from '@/lib/utils';
 import { useElementWidth } from '@/hooks/useElementWidth';
 import { useEmailStatus } from '@/hooks/useEmailStatus';
@@ -77,6 +78,8 @@ interface EntryManagementCockpitProps {
     status: CheckInStatus
   ) => void;
   onOpenEditEntry?: (entry: EntryManagementEntry) => void;
+  /** Where the entry form checklist's "Add number" goes for a held entry (MYK9-2591). */
+  registrationNumberDoor?: (entry: EntryManagementEntry) => RegistrationNumberDoor;
   onOpenArmbandDialog: (entry: EntryManagementEntry) => void;
   onOpenCompDialog: (entry: EntryManagementEntry) => void;
   onUncompEntry: (entryId: string) => void;
@@ -113,6 +116,7 @@ export function EntryManagementCockpit({
   sendDecisionEmailsUnasked = false,
   onCheckInStatusChange,
   onOpenEditEntry,
+  registrationNumberDoor,
   onOpenArmbandDialog,
   onOpenCompDialog,
   onUncompEntry,
@@ -358,6 +362,7 @@ export function EntryManagementCockpit({
               onRefreshEntries={onRefreshEntries ?? onRefresh}
               onCheckInStatusChange={onCheckInStatusChange}
               onOpenEditEntry={onOpenEditEntry}
+              registrationNumberDoor={registrationNumberDoor}
               onOpenArmbandDialog={onOpenArmbandDialog}
               onCompEntry={entryId => {
                 const entry = cockpit.focusedGroup?.entries.find(item => item.id === entryId);

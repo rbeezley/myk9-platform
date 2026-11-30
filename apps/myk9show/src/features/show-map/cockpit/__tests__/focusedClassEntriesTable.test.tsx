@@ -197,6 +197,66 @@ describe('the focused class entries table (MYK9-1782)', () => {
     );
   });
 
+  it('says a class whose entries are all held is waiting for registration numbers, not unloaded', () => {
+    render(
+      <SecretaryCockpit
+        snapshot={withClass({ entries: [], entryCount: 6, entriesHeld: 6 })}
+        canManageShow
+        onCommand={vi.fn()}
+      />,
+      { initialRoute: '/shows/show-1' }
+    );
+    const empty = screen.getByTestId('class-entries-empty');
+    expect(empty).toHaveTextContent('All 6 entries are waiting for a registration number.');
+    expect(empty).not.toHaveTextContent('have not loaded');
+    expect(screen.getByRole('link', { name: 'Add the numbers' })).toHaveAttribute(
+      'href',
+      '/shows/show-1/entries?tab=exceptions&exception=registration-needed'
+    );
+    expect(screen.getByTestId('in-ring-tile')).toBeInTheDocument();
+  });
+
+  it('explains a class whose only entries were moved out or not accepted', () => {
+    render(
+      <SecretaryCockpit
+        snapshot={withClass({ entries: [], entryCount: 0, entriesFiltered: 2 })}
+        canManageShow
+        onCommand={vi.fn()}
+      />,
+      { initialRoute: '/shows/show-1' }
+    );
+    expect(screen.getByTestId('class-entries-empty')).toHaveTextContent(
+      'No entries on the run list. 2 entries were moved out or not accepted.'
+    );
+  });
+
+  it('says one held entry in the singular', () => {
+    render(
+      <SecretaryCockpit
+        snapshot={withClass({ entries: [], entryCount: 1, entriesHeld: 1 })}
+        canManageShow
+        onCommand={vi.fn()}
+      />,
+      { initialRoute: '/shows/show-1' }
+    );
+    expect(screen.getByTestId('class-entries-empty')).toHaveTextContent(
+      'The 1 entry is waiting for a registration number.'
+    );
+  });
+
+  it('still shows the table when some entries run and some are held', () => {
+    render(
+      <SecretaryCockpit
+        snapshot={withClass({ entries, entryCount: 6, entriesHeld: 2 })}
+        canManageShow
+        onCommand={vi.fn()}
+      />,
+      { initialRoute: '/shows/show-1' }
+    );
+    expect(screen.queryByTestId('class-entries-empty')).not.toBeInTheDocument();
+    expect(screen.getAllByTestId('class-entry-row').length).toBeGreaterThan(0);
+  });
+
   it('says a class with no entries has none, and still names the ones left out', () => {
     render(
       <SecretaryCockpit

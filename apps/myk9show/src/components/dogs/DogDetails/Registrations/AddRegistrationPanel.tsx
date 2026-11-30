@@ -4,7 +4,7 @@ import type { EditPanelVariant } from '@/components/panels/edit/EditPanelWrapper
 import { addedMessage } from '@/components/panels/edit/panelSaveErrors';
 import { useEditPanel } from '@/components/panels/edit/useEditPanel';
 import {
-  INITIAL_REGISTRATION_DATA,
+  initialRegistrationData,
   registrationFormSchema,
   type RegistrationFormData,
 } from '@/components/dogs/registrationForm';
@@ -24,6 +24,8 @@ interface AddRegistrationPanelProps {
    * already announces itself (the entry wizard's) passes false.
    */
   announceSaved?: boolean;
+  /** Starts the form on this registry's organization (the trial's, for a held entry). */
+  defaultRegistryId?: string | null | undefined;
 }
 
 // This panel is hosted for the life of the page (MYK9-518), so it no longer
@@ -39,13 +41,19 @@ interface AddRegistrationPanelProps {
 // EditPanelWrapper's form state survives above it. Seeding from `open` made
 // a remounted instance start at `wasOpen = true`, so the edge never fired and
 // the reset never ran — on the exact path it exists for.
-function ResetOnOpen({ open }: { open: boolean }) {
+function ResetOnOpen({
+  open,
+  defaultRegistryId,
+}: {
+  open: boolean;
+  defaultRegistryId?: string | null | undefined;
+}) {
   const { form } = useEditPanel<RegistrationFormData>();
   const wasOpen = useRef(false);
   useEffect(() => {
-    if (!wasOpen.current && open) form?.reset(INITIAL_REGISTRATION_DATA);
+    if (!wasOpen.current && open) form?.reset(initialRegistrationData(defaultRegistryId));
     wasOpen.current = open;
-  }, [open, form]);
+  }, [open, form, defaultRegistryId]);
   return null;
 }
 
@@ -58,6 +66,7 @@ export function AddRegistrationPanel({
   variant,
   closeRequestRef,
   announceSaved = true,
+  defaultRegistryId,
 }: AddRegistrationPanelProps) {
   return (
     <EditPanelWrapper
@@ -65,7 +74,7 @@ export function AddRegistrationPanel({
       onClose={onClose}
       title="Add Registration"
       subtitle={dogName ? `Add a new registration for ${dogName}` : 'Add a new registration record'}
-      initialData={INITIAL_REGISTRATION_DATA}
+      initialData={initialRegistrationData(defaultRegistryId)}
       onSave={onSave}
       schema={registrationFormSchema}
       size="lg"
@@ -77,7 +86,7 @@ export function AddRegistrationPanel({
       showUnsavedWarning={true}
       forceHasChanges={true}
     >
-      <ResetOnOpen open={open} />
+      <ResetOnOpen open={open} defaultRegistryId={defaultRegistryId} />
       <RegistrationPanelFields />
     </EditPanelWrapper>
   );

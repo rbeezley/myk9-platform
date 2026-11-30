@@ -40,6 +40,8 @@ export default defineConfig({
       'supabase/functions/stripe-connect-onboard/*.test.ts',
       // MYK9-2447: checkout's fee-drift healer, stale-customer cleanup and body parsing.
       'supabase/functions/stripe-checkout/*.test.ts',
+      // MYK9-2451: one payment link per show at a time, under the show money lock.
+      'supabase/functions/stripe-payment-link/*.test.ts',
       // Same, but for the askq tool layer, which lives in the repo-root
       // `supabase/` (not under apps/myk9show). Scoped to askq/ only — sibling
       // `_shared/http` modules use Deno-only `npm:` imports vitest can't load.

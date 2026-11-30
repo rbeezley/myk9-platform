@@ -16,6 +16,7 @@ import {
   type PremiumOfficerFact,
   type PremiumRegistryStatementFact,
 } from '@/features/premium/premiumFacts';
+import { normalizeEntryLimit } from '@/features/premium/premiumEntryLimit';
 import { hasShowHappened } from './showResults';
 
 /**
@@ -346,11 +347,9 @@ export function buildLandingData(
     })
   );
 
-  const entryLimit = allTrials.reduce<number | null>((maximum, trial) => {
-    const value = trial.maxTotalEntries ?? null;
-    if (value == null) return maximum;
-    return maximum == null ? value : Math.max(maximum, value);
-  }, null);
+  // The show's own total limit, the same value the premium PDF prints (a trial's own limit has
+  // no screen that sets it, MYK9-2229).
+  const entryLimit = normalizeEntryLimit(show?.maxTotalEntries);
 
   const fees: LandingFee[] = [];
   if (show?.preEntryFee) fees.push({ label: 'First entry', amount: formatFee(show.preEntryFee) });
@@ -359,7 +358,7 @@ export function buildLandingData(
   }
 
   return {
-    clubName: show?.organization ?? '',
+    clubName: show?.clubName?.trim() ?? '',
     showName: show?.name ?? '',
     showSubtitle: `${registry.licenseLanguage} · ${allTrials.length} Trial${allTrials.length === 1 ? '' : 's'}`,
     welcomeText: null,

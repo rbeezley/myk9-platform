@@ -6,7 +6,8 @@ describe('formatEntryLimit', () => {
     expect(formatEntryLimit(null)).toBe('No entry limit');
   });
 
-  it('names the run limit when one is set', () => {
-    expect(formatEntryLimit(360)).toBe('360 runs');
+  it('names the entry limit when one is set', () => {
+    expect(formatEntryLimit(360)).toBe('360 entries');
+    expect(formatEntryLimit(1)).toBe('1 entry');
   });
 });

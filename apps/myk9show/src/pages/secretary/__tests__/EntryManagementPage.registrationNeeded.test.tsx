@@ -134,8 +134,13 @@ vi.mock('@/hooks/useEntryManagementTrialScope', () => ({
   }),
   useEntryManagementTrialScope: () => ({ trials: [], isLoadingTrials: false, trialsLoaded: false }),
 }));
+// The host is the dog's real Add registration panel; these tests pin which dog it is asked for.
 vi.mock('@/components/dogs/DogDetails/Registrations/DogRegistrationDialogs', () => ({
-  default: () => null,
+  default: ({ dog, autoOpenAddDialog }: { dog?: Dog; autoOpenAddDialog?: boolean }) => (
+    <output data-testid="add-host">
+      {dog ? `${dog.id}:${String(autoOpenAddDialog)}` : 'none'}
+    </output>
+  ),
 }));
 vi.mock('../WaitlistManagementPage/index', () => ({ default: () => null }));
 vi.mock('@/components/entries/MoveUpRequestsTab', () => ({ MoveUpRequestsTab: () => null }));
@@ -250,5 +255,30 @@ describe('EntryManagementPage registration number needed (MYK9-1162)', () => {
     expect(await screen.findByText("Couldn't load this show's entries")).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
     expect(screen.queryByRole('status', { name: /Loading entries awaiting/ })).toBeNull();
+  });
+
+  // MYK9-2591: the entry form checklist's "Add number" opens the same panel as the list.
+  it('Add number on the entry form opens the dog’s registration panel, not the handler sheet', async () => {
+    const { user } = render(page(), {
+      initialRoute: '/shows/show-1/entries?queue=all&registration=registration-e1',
+    });
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Add registration number for Scout' })
+    );
+
+    await waitFor(() => expect(screen.getByTestId('add-host')).toHaveTextContent('d1:true'));
+    expect(screen.queryByRole('dialog', { name: /handler/i })).toBeNull();
+  });
+
+  it('Add number links to the list when the dog is not on this device', async () => {
+    state.dogs = [];
+    render(page(), {
+      initialRoute: '/shows/show-1/entries?queue=all&registration=registration-e1',
+    });
+
+    expect(
+      await screen.findByRole('link', { name: 'Add registration number for Scout' })
+    ).toHaveAttribute('href', '/shows/show-1/entries?tab=exceptions&exception=registration-needed');
   });
 });

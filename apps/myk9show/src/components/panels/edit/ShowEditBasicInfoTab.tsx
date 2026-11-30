@@ -62,6 +62,7 @@ export const ShowEditBasicInfoTab: React.FC<ShowEditBasicInfoTabProps> = ({
   const initialIsPublic = isPublicShowStatus(initialStatus);
   // MYK9-2430: a closed show leaves Completed only through Reopen show, which reopens its
   // trials and classes and records why. Changing the status here would strand them completed.
+  const initialIsLegacyPublic = initialStatus === 'upcoming' || initialStatus === 'in_progress';
   const closedShow = initialStatus === 'completed';
   // MYK9-1387: only a loaded, explicitly unauthorized club changes the hint.
   const clubAuthQuery = useClubAuthorization(data.clubId || undefined);
@@ -166,7 +167,7 @@ export const ShowEditBasicInfoTab: React.FC<ShowEditBasicInfoTabProps> = ({
                       their mind can still pick Published back without
                       abandoning the panel. A show that opened as a draft can
                       never be published from here. */}
-                  {initialStatus === 'published' && (
+                  {(initialStatus === 'published' || initialIsLegacyPublic) && (
                     <SelectItem value="published">
                       <div>
                         <div className="font-medium">Published</div>
@@ -176,30 +177,30 @@ export const ShowEditBasicInfoTab: React.FC<ShowEditBasicInfoTabProps> = ({
                       </div>
                     </SelectItem>
                   )}
-                  {/* MYK9-979: Upcoming, In Progress and Completed are public
-                      too (shows_anon_select), so a show that opened as a draft
-                      cannot reach them from here either -- that was a way
-                      round the publish gate. Offered only once the show is
-                      already public; the status pill publishes it first. */}
-                  {initialIsPublic && (
-                    <>
-                      <SelectItem value="upcoming">
-                        <div>
-                          <div className="font-medium">Upcoming</div>
-                          <div className="text-xs text-muted-foreground">
-                            Entries closed, show is coming up
-                          </div>
+                  {/* MYK9-2537: Upcoming and In Progress are not offered. Only a published show
+                      can be closed from the Results tab, so choosing either left a live show
+                      with no way to finish. A row that already holds one (none exist today) is
+                      listed so the field reads right, and it can pick Published above; it is
+                      already public, so that is not a way round the MYK9-979 publish gate. */}
+                  {initialStatus === 'upcoming' && (
+                    <SelectItem value="upcoming">
+                      <div>
+                        <div className="font-medium">Upcoming</div>
+                        <div className="text-xs text-muted-foreground">
+                          Pick Published to close the show later
                         </div>
-                      </SelectItem>
-                      <SelectItem value="in_progress">
-                        <div>
-                          <div className="font-medium">In Progress</div>
-                          <div className="text-xs text-muted-foreground">
-                            Show is actively running
-                          </div>
+                      </div>
+                    </SelectItem>
+                  )}
+                  {initialStatus === 'in_progress' && (
+                    <SelectItem value="in_progress">
+                      <div>
+                        <div className="font-medium">In Progress</div>
+                        <div className="text-xs text-muted-foreground">
+                          Pick Published to close the show later
                         </div>
-                      </SelectItem>
-                    </>
+                      </div>
+                    </SelectItem>
                   )}
                   {/* MYK9-1945: a show reaches Completed only through the Close step on the
                       Results tab. Listed here only so a show that is already closed still reads

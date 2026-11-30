@@ -48,7 +48,7 @@ function CapacityMeter({ count, limit }: { count: number | null; limit: number |
         className="text-sm italic"
         style={{ color: 'var(--hl-quill)', fontFamily: "'EB Garamond', Georgia, serif" }}
       >
-        {count == null ? 'entry count unavailable' : 'runs claimed at this hour'}
+        {count == null ? 'entry count unavailable' : 'entries claimed at this hour'}
       </p>
       {pct != null && (
         <div

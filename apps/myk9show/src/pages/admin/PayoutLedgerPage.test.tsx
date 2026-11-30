@@ -3,6 +3,7 @@ import { render } from '@/test/utils/testUtils';
 import type { LedgerRow } from '@/features/payments/payoutLedger';
 import type { PlatformFeeRateState } from '@/hooks/queries/usePlatformFeeRates';
 import type { PlatformFeeRates } from '@/store/cartStore.helpers';
+import type { RefundRequest } from '@/features/admin-system-health/refundRequestsPresentation';
 
 const mutate = vi.fn();
 const refetchLedger = vi.fn();
@@ -93,6 +94,27 @@ vi.mock('@/features/financial/components/PlatformIncomeCard', () => ({
 vi.mock('./PayoutApprovalSection', () => ({
   PayoutApprovalSection: () => <div data-testid="payout-approval-section-stub" />,
 }));
+
+// MYK9-2538: the refund queue in the "Waiting for you" block. Mutable so a test
+// can drive an empty, listed or failed read.
+const refundState: { data: RefundRequest[] | undefined; error: unknown } = {
+  data: [],
+  error: null,
+};
+vi.mock('@/features/admin-system-health/useRefundRequests', () => ({
+  useRefundRequests: () => ({ ...refundState, refetch: vi.fn() }),
+  useApproveRefundRequest: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useResolveRefundRequest: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}));
+vi.mock('@/features/admin-system-health/useRefundRequestNames', () => ({
+  useRefundRequestNames: () => ({
+    data: {
+      shows: new Map([['s1', { name: 'Spring Trial', clubName: 'Club One' }]]),
+      carts: new Map([['cart-1', 'Jane Smith']]),
+      links: new Map(),
+    },
+  }),
+}));
 vi.mock('./PayoutBrakeCard', () => ({
   PayoutBrakeCard: ({ payouts }: { payouts: unknown[] | undefined }) => (
     <div data-testid="payout-brake-card-stub">
@@ -136,6 +158,8 @@ describe('PayoutLedgerPage', () => {
     overviewState.makeWholeRefundedCents = 0;
     overviewState.isLoading = false;
     overviewState.isError = false;
+    refundState.data = [];
+    refundState.error = null;
   });
 
   // MYK9-2171 review: the brake reads platform_settings, not the ledger, and
@@ -227,7 +251,10 @@ describe('PayoutLedgerPage', () => {
     expect(screen.getByText(/Could not load the payout ledger/i)).toBeInTheDocument();
     // The error must not masquerade as "no payments / zero owed".
     expect(screen.queryByText(/No online payments yet/i)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /try again/i }));
+    const ledgerCard = screen
+      .getByText('Could not load the payout ledger.')
+      .closest('[role="alert"]');
+    fireEvent.click(within(ledgerCard as HTMLElement).getByRole('button', { name: /try again/i }));
     expect(refetchLedger).toHaveBeenCalledTimes(1);
     ledgerState.isError = false;
   });
@@ -1003,5 +1030,123 @@ describe('PayoutLedgerPage — the flat component and the floor are editable', (
     expect(screen.getByRole('spinbutton', { name: /flat amount per checkout/i })).toHaveValue(null);
     expect(screen.getByRole('spinbutton', { name: /minimum fee/i })).toHaveValue(null);
     expect(screen.getByRole('spinbutton', { name: /flat amount per checkout/i })).toBeDisabled();
+  });
+});
+
+const waitingRefund: RefundRequest = {
+  id: 'rr-1',
+  kind: 'abandoned_cart',
+  status: 'pending',
+  amountCents: 3500,
+  reason: 'cart_abandoned',
+  paymentIntentId: 'pi_1',
+  checkoutSessionId: 'cs_1',
+  createdAt: '2026-11-27T00:00:00Z',
+  lastFailure: null,
+  showId: 's1',
+  cartId: 'cart-1',
+  paymentLinkId: null,
+};
+
+const waitingPayoutRow: LedgerRow = {
+  ...row,
+  payoutStatus: 'awaiting_approval',
+  stripeTransferId: null,
+  payout: {
+    id: 'payout-1',
+    amountCents: 5000,
+    approvedAt: null,
+    approvedAmountCents: null,
+    approvedStripeAccountId: null,
+    holdReason: null,
+    approvalResetReason: null,
+    destination: { stripeAccountId: 'acct_1', payoutsEnabled: true },
+  },
+};
+
+describe('PayoutLedgerPage: the "Waiting for you" block (MYK9-2538)', () => {
+  beforeEach(() => {
+    ledgerState.data = [row];
+    ledgerState.isLoading = false;
+    ledgerState.isError = false;
+    refundState.data = [];
+    refundState.error = null;
+  });
+
+  const block = () => screen.getByRole('region', { name: 'Waiting for you' });
+
+  it('opens with the block, above platform income, at the anchor links target', () => {
+    render(<PayoutLedgerPage />);
+    const headings = screen.getAllByRole('heading').map(heading => heading.textContent);
+    expect(headings.indexOf('Waiting for you')).toBeLessThan(headings.indexOf('Platform income'));
+    expect(block()).toHaveAttribute('id', 'waiting-for-you');
+  });
+
+  it('says so in one line when nothing is waiting', () => {
+    render(<PayoutLedgerPage />);
+    expect(within(block()).getByText('Nothing is waiting for your approval.')).toBeInTheDocument();
+    expect(screen.queryByTestId('payout-approval-section-stub')).not.toBeInTheDocument();
+  });
+
+  it('lists refunds and payouts together under the one heading', () => {
+    ledgerState.data = [waitingPayoutRow];
+    refundState.data = [waitingRefund];
+    render(<PayoutLedgerPage />);
+    const refund = within(block()).getByTestId('waiting-refund');
+    expect(refund).toHaveTextContent('Club One, Spring Trial');
+    expect(refund).toHaveTextContent('$35.00 to Jane Smith');
+    expect(within(block()).getByTestId('payout-approval-section-stub')).toBeInTheDocument();
+    expect(within(block()).queryByText(/Nothing is waiting/)).not.toBeInTheDocument();
+  });
+
+  it('a failed refund read shows an error in the block, never "Nothing is waiting"', () => {
+    refundState.data = undefined;
+    refundState.error = new Error('denied');
+    render(<PayoutLedgerPage />);
+    expect(within(block()).getByText(/Couldn.t load refunds/)).toBeInTheDocument();
+    expect(screen.queryByText(/Nothing is waiting/)).not.toBeInTheDocument();
+  });
+
+  it('a failed ledger read keeps the block and its refunds, and says payouts were not read', () => {
+    ledgerState.data = undefined;
+    ledgerState.isError = true;
+    refundState.data = [waitingRefund];
+    render(<PayoutLedgerPage />);
+    expect(within(block()).getByTestId('waiting-refund')).toBeInTheDocument();
+    expect(
+      within(block()).getByText(/Couldn.t read the payouts waiting for approval/)
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Nothing is waiting/)).not.toBeInTheDocument();
+  });
+
+  it('never calls an unread ledger clear, even with cached rows after a failed refetch', () => {
+    ledgerState.isError = true;
+    render(<PayoutLedgerPage />);
+    expect(screen.queryByText(/Nothing is waiting/)).not.toBeInTheDocument();
+  });
+
+  it('scrolls to the block when opened at #waiting-for-you', () => {
+    const scrollIntoView = vi.fn();
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scrollIntoView;
+    try {
+      render(<PayoutLedgerPage />, { initialRoute: '/admin/payouts#waiting-for-you' });
+      expect(scrollIntoView).toHaveBeenCalledTimes(1);
+      expect(scrollIntoView.mock.contexts[0]).toBe(block());
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+  });
+
+  it('does not scroll when opened without the anchor', () => {
+    const scrollIntoView = vi.fn();
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scrollIntoView;
+    try {
+      render(<PayoutLedgerPage />, { initialRoute: '/admin/payouts' });
+      expect(scrollIntoView).not.toHaveBeenCalled();
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
   });
 });

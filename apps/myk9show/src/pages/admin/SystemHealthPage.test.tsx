@@ -13,6 +13,7 @@ import {
   useOperatorAlerts,
   useResolveOperatorAlert,
 } from '@/features/admin-system-health/useOperatorAlerts';
+import { useRefundRequests } from '@/features/admin-system-health/useRefundRequests';
 
 vi.mock('@/features/admin-system-health/useSystemHealthSnapshots', () => ({
   useSystemHealthSnapshots: vi.fn(),
@@ -30,11 +31,20 @@ vi.mock('@/features/admin-system-health/useOperatorAlerts', () => ({
   OPERATOR_ALERTS_QUERY_KEY: ['admin', 'system-health', 'operator-alerts'],
 }));
 
-// Refunds awaiting approval (MYK9-876): same isolation as the alerts section.
+// The refund queue (MYK9-876). Since MYK9-2538 this page shows only its count,
+// as a link to the "Waiting for you" block on /admin/payouts.
 vi.mock('@/features/admin-system-health/useRefundRequests', () => ({
   useRefundRequests: vi.fn(() => ({ data: [], isLoading: false, error: null })),
   useApproveRefundRequest: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
 }));
+
+/** The count line, a link to the block; never the refund section itself. */
+function expectWaitingCountLink(text: RegExp | string) {
+  const link = screen.getByRole('link', { name: text });
+  expect(link).toHaveAttribute('href', '/admin/payouts#waiting-for-you');
+  expect(screen.queryByText('Refunds awaiting approval')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Approve refund/ })).not.toBeInTheDocument();
+}
 
 const mockedHook = vi.mocked(useSystemHealthSnapshots);
 const mockedRunHealthCheck = vi.mocked(useRunSystemHealthCheck);
@@ -238,7 +248,7 @@ describe('SystemHealthPage', () => {
 
     expect(screen.getByText(/system health didn.t load/i)).toBeInTheDocument();
     expect(screen.getByText('Unresolved alerts')).toBeInTheDocument();
-    expect(screen.getByText('Refunds awaiting approval')).toBeInTheDocument();
+    expectWaitingCountLink('0 refunds waiting for your approval');
   });
 
   it('renders a loading state while fetching', () => {
@@ -257,7 +267,34 @@ describe('SystemHealthPage', () => {
     render(<SystemHealthPage />);
 
     expect(screen.getByText('Unresolved alerts')).toBeInTheDocument();
-    expect(screen.getByText('Refunds awaiting approval')).toBeInTheDocument();
+    expectWaitingCountLink('0 refunds waiting for your approval');
+  });
+
+  it('shows the waiting count as a link to the block once the board loads', () => {
+    vi.mocked(useRefundRequests).mockReturnValueOnce({
+      data: [{ id: 'rr-1' }],
+      error: null,
+    } as unknown as ReturnType<typeof useRefundRequests>);
+    const latest = freshSnapshot();
+    mockedHook.mockReturnValue(hookState({ data: { latest, history: [latest] } }));
+
+    render(<SystemHealthPage />);
+
+    expectWaitingCountLink('1 refund waiting for your approval');
+  });
+
+  it('never says 0 waiting when the refund read failed', () => {
+    vi.mocked(useRefundRequests).mockReturnValueOnce({
+      data: undefined,
+      error: new Error('denied'),
+    } as unknown as ReturnType<typeof useRefundRequests>);
+    const latest = freshSnapshot();
+    mockedHook.mockReturnValue(hookState({ data: { latest, history: [latest] } }));
+
+    render(<SystemHealthPage />);
+
+    expectWaitingCountLink(/Couldn.t check refunds waiting for your approval/);
+    expect(screen.queryByText(/0 refunds/)).not.toBeInTheDocument();
   });
 
   it('renders a per-check history strip, oldest run first', () => {

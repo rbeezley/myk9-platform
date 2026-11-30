@@ -12,6 +12,16 @@ import {
   resolutionErrorMessage,
   type RefundRequest,
 } from '@/features/admin-system-health/refundRequestsPresentation';
+import {
+  CLUB_GONE,
+  EXHIBITOR_GONE,
+  EXHIBITOR_UNREADABLE,
+  KNOWN_REFUND_REASONS,
+  SHOW_GONE,
+  SHOW_UNREADABLE,
+  refundReasonText,
+  type RefundNameLookup,
+} from '@/features/admin-system-health/refundRequestNames';
 
 vi.mock('@/features/admin-system-health/useRefundRequests', () => ({
   useRefundRequests: vi.fn(),
@@ -19,6 +29,11 @@ vi.mock('@/features/admin-system-health/useRefundRequests', () => ({
   useResolveRefundRequest: vi.fn(),
 }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+// MYK9-2538: the names lookup, driven per test. `undefined` = still reading.
+const names = vi.hoisted(() => ({ current: undefined as RefundNameLookup | undefined }));
+vi.mock('@/features/admin-system-health/useRefundRequestNames', () => ({
+  useRefundRequestNames: () => ({ data: names.current }),
+}));
 
 const mockedQuery = vi.mocked(useRefundRequests);
 const mockedApprove = vi.mocked(useApproveRefundRequest);
@@ -35,6 +50,18 @@ function request(overrides: Partial<RefundRequest> = {}): RefundRequest {
     checkoutSessionId: 'cs_123',
     createdAt: new Date().toISOString(),
     lastFailure: null,
+    showId: 'show-1',
+    cartId: 'cart-1',
+    paymentLinkId: null,
+    ...overrides,
+  };
+}
+
+function lookup(overrides: Partial<RefundNameLookup> = {}): RefundNameLookup {
+  return {
+    shows: new Map([['show-1', { name: 'Spring Trial', clubName: 'Club One' }]]),
+    carts: new Map([['cart-1', 'Jane Smith']]),
+    links: new Map([['link-1', ['Pat Lee']]]),
     ...overrides,
   };
 }
@@ -50,6 +77,7 @@ describe('RefundRequestsSection', () => {
   const resolveAsync = vi.fn();
 
   beforeEach(() => {
+    names.current = lookup();
     mutateAsync.mockReset();
     resolveAsync.mockReset();
     mockedResolve.mockReturnValue({
@@ -63,10 +91,96 @@ describe('RefundRequestsSection', () => {
     >);
   });
 
-  it('says so when nothing is waiting', () => {
+  it('renders nothing for a queue read and found empty: the block owns the one empty line', () => {
     withData([]);
+    const { container } = render(<RefundRequestsSection />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('shows an honest error, never an empty queue, when the refund read fails', () => {
+    mockedQuery.mockReturnValue({
+      data: undefined,
+      error: new Error('denied'),
+      refetch: vi.fn(),
+    } as unknown as ReturnType<typeof useRefundRequests>);
     render(<RefundRequestsSection />);
-    expect(screen.getByText('No refunds waiting.')).toBeInTheDocument();
+    expect(screen.getByText(/Couldn.t load refunds/)).toBeInTheDocument();
+    expect(screen.queryByText(/Nothing is waiting/)).not.toBeInTheDocument();
+  });
+
+  it('names the club, show, exhibitor and amount of a cart refund, with the reason in plain words', () => {
+    withData([request()]);
+    render(<RefundRequestsSection />);
+    const row = screen.getByTestId('waiting-refund');
+    expect(row).toHaveTextContent('Club One, Spring Trial');
+    expect(row).toHaveTextContent('$42.50 to Jane Smith');
+    expect(row).toHaveTextContent('Paid after the cart was abandoned, so no entries were made.');
+    expect(row).not.toHaveTextContent('cart_abandoned');
+    // The Stripe id stays only as a small secondary reference.
+    expect(within(row).getByText('pi_123')).toHaveClass('font-mono');
+  });
+
+  it('names the exhibitor of a payment-link refund from its entries', () => {
+    withData([
+      request({
+        kind: 'entry_payment_link',
+        reason: 'full_make_whole',
+        cartId: null,
+        paymentLinkId: 'link-1',
+      }),
+    ]);
+    render(<RefundRequestsSection />);
+    const row = screen.getByTestId('waiting-refund');
+    expect(row).toHaveTextContent('$42.50 to Pat Lee');
+    expect(row).not.toHaveTextContent('full_make_whole');
+    expect(row).toHaveTextContent(
+      'None of the entries paid for could be accepted, so what they cost is owed back.'
+    );
+  });
+
+  it('says plainly when the show, link or cart is gone, and still offers Approve', () => {
+    withData([
+      request({ id: 'a', showId: null, cartId: null }),
+      request({
+        id: 'b',
+        kind: 'entry_payment_link',
+        showId: 'show-deleted',
+        cartId: null,
+        paymentLinkId: 'link-deleted',
+      }),
+      request({ id: 'c', cartId: 'cart-deleted' }),
+    ]);
+    render(<RefundRequestsSection />);
+    const rows = screen.getAllByTestId('waiting-refund');
+    expect(rows[0]).toHaveTextContent(`${CLUB_GONE}, ${SHOW_GONE}`);
+    expect(rows[0]).toHaveTextContent(`to ${EXHIBITOR_GONE}`);
+    expect(rows[1]).toHaveTextContent(SHOW_GONE);
+    expect(rows[1]).toHaveTextContent(`to ${EXHIBITOR_GONE}`);
+    expect(rows[2]).toHaveTextContent('Club One, Spring Trial');
+    expect(rows[2]).toHaveTextContent(`to ${EXHIBITOR_GONE}`);
+    for (const row of rows) {
+      expect(row).not.toHaveTextContent(/undefined|null/);
+      expect(within(row).getByRole('button', { name: 'Approve refund' })).toBeInTheDocument();
+    }
+  });
+
+  it('says a failed name lookup could not be read, and keeps the row and its Approve', () => {
+    names.current = lookup({ shows: null, carts: null });
+    withData([request()]);
+    render(<RefundRequestsSection />);
+    const row = screen.getByTestId('waiting-refund');
+    expect(row).toHaveTextContent(SHOW_UNREADABLE);
+    expect(row).toHaveTextContent(EXHIBITOR_UNREADABLE);
+    expect(within(row).getByRole('button', { name: 'Approve refund' })).toBeInTheDocument();
+  });
+
+  it('lists the row with Approve while the names are still being read', () => {
+    names.current = undefined;
+    withData([request()]);
+    render(<RefundRequestsSection />);
+    const row = screen.getByTestId('waiting-refund');
+    expect(row).toHaveTextContent('Looking up names');
+    expect(within(row).getByRole('button', { name: 'Approve refund' })).toBeInTheDocument();
   });
 
   it('approves ONE refund only after the confirmation, never on the first click', async () => {
@@ -75,7 +189,7 @@ describe('RefundRequestsSection', () => {
     const user = userEvent.setup();
     render(<RefundRequestsSection />);
 
-    expect(screen.getByText('Paid after the cart was abandoned')).toBeInTheDocument();
+    expect(screen.getByText(/Paid after the cart was abandoned/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Approve refund' }));
     expect(mutateAsync).not.toHaveBeenCalled();
 
@@ -162,7 +276,7 @@ describe('RefundRequestsSection', () => {
   it('labels a request waiting on Stripe as submitted, with Check status', () => {
     withData([request({ status: 'awaiting_stripe' })]);
     render(<RefundRequestsSection />);
-    expect(screen.getByText(/submitted to Stripe, not finished yet/)).toBeInTheDocument();
+    expect(screen.getByText('Submitted to Stripe, not finished yet.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Check status' })).toBeInTheDocument();
   });
 });
@@ -172,6 +286,7 @@ describe('Resolve without refund (Codex round 6, #2689)', () => {
   const resolveAsync = vi.fn();
 
   beforeEach(() => {
+    names.current = lookup();
     approveAsync.mockReset();
     resolveAsync.mockReset();
     vi.mocked(toast.success).mockClear();
@@ -252,6 +367,19 @@ describe('Resolve without refund (Codex round 6, #2689)', () => {
     render(<RefundRequestsSection />);
     expect(screen.getAllByRole('button', { name: 'Resolve without refund' })).toHaveLength(2);
     expect(screen.getByRole('button', { name: 'Check status' })).toBeInTheDocument();
+  });
+});
+
+describe('refundReasonText', () => {
+  it('gives every reason the server writes plain words, and an unknown one no raw code', () => {
+    for (const reason of KNOWN_REFUND_REASONS) {
+      const text = refundReasonText({ reason, kind: 'abandoned_cart' });
+      expect(text).not.toContain(reason);
+      expect(text).toMatch(/\.$/);
+    }
+    expect(refundReasonText({ reason: 'some_new_code', kind: 'unfulfilled_charge' })).toBe(
+      'Paid checkout that created no entries.'
+    );
   });
 });
 

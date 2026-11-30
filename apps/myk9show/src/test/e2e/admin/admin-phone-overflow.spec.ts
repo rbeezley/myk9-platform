@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { signInAsAdmin } from '../helpers/testUsers';
+import { expectNoHorizontalOverflow } from '../helpers/horizontalOverflow';
 
 /**
  * MYK9-960: /admin/help and every /admin/permissions tab scrolled sideways at
@@ -55,6 +56,26 @@ test.describe('Admin Help and Permissions fit a phone', () => {
           .soft(widths.scroll, `${route.name} at ${viewport.width}px`)
           .toBeLessThanOrEqual(widths.inner);
       }
+    }
+  });
+  // MYK9-2564: the role page scrolled sideways by 235px at 400px (a 300px
+  // permission column). Read-only: it only opens the page and its tabs.
+  test('role page never scrolls sideways at 400px on any tab', async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 400, height: 900 });
+    await signInAsAdmin(page, '/admin/permissions');
+    await expect(page.getByText(/Roles & Permissions/).first()).toBeVisible();
+    await page
+      .getByRole('link', { name: /^Secretary/ })
+      .first()
+      .click();
+    await expect(page).toHaveURL(/\/admin\/permissions\/roles\/[^/?]+/);
+
+    for (const tab of ['editor', 'grid', 'inheritance', 'summary']) {
+      await page.goto(page.url().split('?')[0] + `?tab=${tab}`);
+      await page.waitForLoadState('networkidle');
+      await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+      await expectNoHorizontalOverflow(page, `role page ${tab} tab at 400px`);
     }
   });
 });

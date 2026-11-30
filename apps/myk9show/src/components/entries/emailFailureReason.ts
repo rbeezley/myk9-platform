@@ -13,7 +13,7 @@ const KNOWN_REASONS: Record<string, string> = {
 };
 
 export function isMissingRecipient(reason: string | undefined): boolean {
-  return reason === NO_EMAIL_ADDRESS_CODE;
+  return reason?.trim() === NO_EMAIL_ADDRESS_CODE;
 }
 
 /**

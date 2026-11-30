@@ -20,7 +20,8 @@ export function EmailStatusIcon({
 }: EmailStatusIconProps) {
   if (!status) return null;
 
-  // No address is normal for a mail-in entry: nothing failed and nothing can be resent.
+  // No address is normal for a mail-in entry: nothing failed. Resend stays, because this row is
+  // the newest until another send is tried, so it is the way to send once an address is added.
   const noAddress = status === 'failed' && isMissingRecipient(errorMessage);
   const reason = describeEmailFailureReason(errorMessage);
   const reasonSuffix = reason ? `: ${reason}` : '';
@@ -90,7 +91,7 @@ export function EmailStatusIcon({
   return (
     <span className="inline-flex items-center gap-1">
       {iconElement}
-      {onResend && (status === 'bounced' || status === 'failed') && !noAddress && (
+      {onResend && (status === 'bounced' || status === 'failed') && (
         <button
           type="button"
           onClick={onResend}

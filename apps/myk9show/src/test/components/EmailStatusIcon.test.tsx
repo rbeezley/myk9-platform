@@ -31,10 +31,9 @@ describe('EmailStatusIcon', () => {
   });
 
   describe('no address on file', () => {
-    it('shows a quiet neutral mark, not a failure, and offers no Resend', () => {
-      const onResend = vi.fn();
+    it('shows a quiet neutral mark, not a failure', () => {
       const { container } = render(
-        <EmailStatusIcon status="failed" errorMessage="missing_recipient" onResend={onResend} />
+        <EmailStatusIcon status="failed" errorMessage="missing_recipient" onResend={vi.fn()} />
       );
       expect(screen.getByTitle('No email address on file')).toBeInTheDocument();
       expect(screen.getByText('No email address on file')).toHaveClass('sr-only');
@@ -42,7 +41,25 @@ describe('EmailStatusIcon', () => {
       expect(container.querySelector('.text-destructive')).toBeNull();
       expect(container.querySelector('.text-warning')).toBeNull();
       expect(container.querySelector('.text-muted-foreground')).not.toBeNull();
-      expect(screen.queryByRole('button', { name: 'Resend' })).toBeNull();
+    });
+
+    // The no-address row stays the newest one until another send is tried, so Resend is the
+    // only way to send the confirmation once the secretary adds an address.
+    it('keeps Resend, so a confirmation can go out once an address is added', async () => {
+      const onResend = vi.fn();
+      render(
+        <EmailStatusIcon status="failed" errorMessage="missing_recipient" onResend={onResend} />
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'Resend' }));
+      expect(onResend).toHaveBeenCalledTimes(1);
+    });
+
+    it('reads the reason the same way with stray whitespace around it', () => {
+      const { container } = render(
+        <EmailStatusIcon status="failed" errorMessage={' missing_recipient\n'} />
+      );
+      expect(screen.getByTitle('No email address on file')).toBeInTheDocument();
+      expect(container.querySelector('.text-destructive')).toBeNull();
     });
   });
 

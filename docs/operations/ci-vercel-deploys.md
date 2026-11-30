@@ -18,6 +18,10 @@ Production moves only when someone runs
 2. It runs `vercel pull` / `vercel build` in Actions and uploads the output with
    `vercel deploy --prebuilt --prod`: one Vercel deployment, no Vercel build
    minutes.
+   The upload runs through `scripts/qa/vercel-deploy-prebuilt.sh` with the
+   CLI's `--debug` on. When it fails, the run log shows the first 20 lines of the
+   CLI's stdout and the last 200 lines of its debug output, each line cut to 500
+   characters. A successful run prints no debug output (MYK9-2605).
 3. It fails unless the deployment is READY, owns `myk9show.com`, and the domain
    serves the same `index-*.js` as `myk9-platform-myk9show.vercel.app`.
 

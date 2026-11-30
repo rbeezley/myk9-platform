@@ -23,7 +23,7 @@ async function fetchOpenRefundRequests(): Promise<RefundRequest[]> {
   const { data, error } = await supabase
     .from('refund_requests')
     .select(
-      'id, kind, status, amount_cents, reason, stripe_payment_intent_id, stripe_checkout_session_id, created_at, last_failure'
+      'id, kind, status, amount_cents, reason, stripe_payment_intent_id, stripe_checkout_session_id, created_at, last_failure, show_id, cart_id, entry_payment_link_id'
     )
     // Refunded and resolved-without-refund requests leave the queue.
     .not('status', 'in', '(refunded,resolved_without_refund)')

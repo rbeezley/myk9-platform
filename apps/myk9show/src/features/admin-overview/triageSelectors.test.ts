@@ -384,7 +384,9 @@ describe('deriveTriage alert targets', () => {
     items.find(i => i.id === id)?.action.target.href;
 
   it('opens the Waiting for you block for a refund alert, listed once', () => {
-    const items = deriveTriage([], [refundAlert()], NOW, { openRefundIds: new Set(['rr-1']) });
+    const items = deriveTriage([], [refundAlert()], NOW, {
+      openRefundIds: { ids: new Set(['rr-1']), readAt: NOW },
+    });
     expect(items.filter(i => i.id === 'alert:refund-alert')).toHaveLength(1);
     expect(targetOf(items, 'alert:refund-alert')).toBe('/admin/payouts#waiting-for-you');
   });
@@ -395,7 +397,9 @@ describe('deriveTriage alert targets', () => {
   });
 
   it('keeps the System health target for a refund alert whose request is gone', () => {
-    const items = deriveTriage([], [refundAlert()], NOW, { openRefundIds: new Set() });
+    const items = deriveTriage([], [refundAlert()], NOW, {
+      openRefundIds: { ids: new Set<string>(), readAt: NOW },
+    });
     expect(targetOf(items, 'alert:refund-alert')).toBe('/admin/health');
   });
 
@@ -441,7 +445,9 @@ describe('deriveTriage alert targets', () => {
   });
 
   it('leaves every other alert on System health', () => {
-    const items = deriveTriage([], [alert()], NOW, { openRefundIds: new Set(['rr-1']) });
+    const items = deriveTriage([], [alert()], NOW, {
+      openRefundIds: { ids: new Set(['rr-1']), readAt: NOW },
+    });
     expect(targetOf(items, 'alert:a1')).toBe('/admin/health');
   });
 });

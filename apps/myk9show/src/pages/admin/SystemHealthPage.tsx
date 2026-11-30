@@ -354,12 +354,21 @@ export default function SystemHealthPage() {
     alertData && !alertError
       ? summarizeAlerts(withoutCountedRefundAlerts(alertData, openRefundIds))
       : null;
-  const headline = verdictHeadline(summary, effective.isStale, effective.isEmpty, alertSummary);
+  // Known only when the queue was read; unknown leaves the alerts to speak for it.
+  const openRefundCount = openRefundIds ? openRefundIds.ids.size : null;
+  const headline = verdictHeadline(
+    summary,
+    effective.isStale,
+    effective.isEmpty,
+    alertSummary,
+    openRefundCount
+  );
   const explanation = verdictExplanation(
     summary,
     effective.isStale,
     effective.isEmpty,
-    alertSummary
+    alertSummary,
+    openRefundCount
   );
   const unprovableChecks = checks
     .filter(c => c.verification === 'unprovable')
@@ -382,7 +391,8 @@ export default function SystemHealthPage() {
       ? 'border-l-destructive'
       : effective.status === 'warn' ||
           alertSummary === null ||
-          (alertSummary?.needingReview ?? 0) > 0
+          (alertSummary?.needingReview ?? 0) > 0 ||
+          (openRefundCount ?? 0) > 0
         ? 'border-l-warning'
         : 'border-l-success';
 

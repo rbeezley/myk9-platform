@@ -22,8 +22,14 @@ const PAYOUT_REMINDER_KEY_PREFIX = 'payout-awaiting-approval-';
 const PAYOUTS_OFF_SOURCE = 'stripe-webhook';
 const PAYOUTS_OFF_KEY = /^payouts-turned-off-(.+?)-evt_/;
 
-/** The ids of the refund requests still in the open queue; null when the queue was not read. */
-export type OpenRefundIds = ReadonlySet<string> | null;
+/**
+ * The ids of the refund requests in the open queue and when that queue was read
+ * (ms, React Query's `dataUpdatedAt`); null when the queue is unknown (never
+ * read, offline, or stale after a failed refetch). The read time matters: an
+ * alert created after the last read can be about a request the queue has not
+ * seen yet, so its absence from `ids` proves nothing.
+ */
+export type OpenRefundIds = { ids: ReadonlySet<string>; readAt: number } | null;
 
 export interface AlertOpener {
   label: string;
@@ -63,6 +69,13 @@ export function payoutsOffClubIdOf(alert: OperatorAlert): string | null {
   return alert.dedupeKey?.match(PAYOUTS_OFF_KEY)?.[1] ?? null;
 }
 
+/** The queue was read after this alert was written and does not hold its request. */
+function isRefundKnownGone(alert: OperatorAlert, refundId: string, open: OpenRefundIds): boolean {
+  if (open === null || open.ids.has(refundId)) return false;
+  // An unparseable createdAt compares false: unknown, so live.
+  return Date.parse(alert.createdAt) <= open.readAt;
+}
+
 /**
  * The thing this alert is about, or null for an alert that has no thing to
  * open (it keeps the target it has today). `openRefundIds` is only read for a
@@ -75,7 +88,7 @@ export function alertOpener(
 ): AlertOpener | null {
   const refundId = refundRequestIdOf(alert);
   if (refundId) {
-    if (openRefundIds && !openRefundIds.has(refundId)) return null;
+    if (isRefundKnownGone(alert, refundId, openRefundIds)) return null;
     return { label: 'Open Waiting for you', target: routeTarget(WAITING_FOR_YOU_HREF) };
   }
   if (isPayoutReminderAlert(alert)) {
@@ -93,16 +106,17 @@ export function alertOpener(
 
 /**
  * Live or one-off. A refund alert is live while its request is in the open
- * queue, and while the queue could not be read (`openRefundIds` null): offering
- * Resolve on an alert about money we cannot see is the wrong default. One whose
- * request is known to be gone is a stale record and keeps Resolve.
+ * queue, and while the queue is unknown (`openRefundIds` null) or has not been read since the
+ * alert was written: offering Resolve on an alert about money we cannot see is
+ * the wrong default. One whose request is known to be gone is a stale record
+ * and keeps Resolve. The refund branch decides first so a refund alert marked
+ * `lifecycle: 'live'` still agrees with `alertOpener`.
  */
 export function isLiveAlert(alert: OperatorAlert, openRefundIds: OpenRefundIds): boolean {
-  if (alert.detail?.lifecycle === 'live') return true;
-  if (isPayoutReminderAlert(alert)) return true;
   const refundId = refundRequestIdOf(alert);
-  if (refundId) return openRefundIds === null || openRefundIds.has(refundId);
-  return false;
+  if (refundId) return !isRefundKnownGone(alert, refundId, openRefundIds);
+  if (alert.detail?.lifecycle === 'live') return true;
+  return isPayoutReminderAlert(alert);
 }
 
 /**
@@ -115,7 +129,7 @@ export function isRefundAlertCountedElsewhere(
   openRefundIds: OpenRefundIds
 ): boolean {
   const refundId = refundRequestIdOf(alert);
-  return refundId !== null && openRefundIds !== null && openRefundIds.has(refundId);
+  return refundId !== null && openRefundIds !== null && openRefundIds.ids.has(refundId);
 }
 
 export function withoutCountedRefundAlerts(

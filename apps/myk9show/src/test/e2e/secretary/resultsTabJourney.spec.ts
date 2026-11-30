@@ -37,6 +37,8 @@ import { signInAsSecretary } from '../helpers/testUsers';
 
 const CLASS_NAME = 'Container Novice A';
 const FIXTURE_TIME_ZONE = 'America/Chicago';
+// The words the app shows for the server's MK015 refusal (src/utils/errorMessages.ts).
+const STALE_RESULTS_REFUSAL = 'The scores changed since you ticked them. Check them again.';
 const PHONE = { width: 375, height: 812 } as const;
 // Every row the fixture function mints starts with this id prefix (MYK9-731).
 const FIXTURE_ID_FLOOR = 'dededede-0000-0000-0731-000000000000';
@@ -232,8 +234,26 @@ test.describe('Results tab: scored -> verified -> released -> printed -> initial
       // No per-dog ticks: one tap saves the check and releases.
       await expect(detail.getByRole('checkbox')).toHaveCount(0);
       await expect(releaseButton).toBeEnabled({ timeout: 20_000 });
-      await releaseButton.click();
-      await expect(page.getByText('Results released').first()).toBeVisible({ timeout: 20_000 });
+      // MYK9-2536: Release saves the check first, and the server refuses it (MK015) when this
+      // device's copy of the results is behind the server's, for instance after the entry-results
+      // sync was cut off by step 3's page loads. That guard is deliberate: the app says so, pulls
+      // the entries again and leaves Release enabled, and the secretary taps again. So does this
+      // step, but only on that exact refusal text, at most three taps in all. Anything else
+      // (another error, no answer) is not retried: the wait times out, as it always did, so a
+      // release that really failed is never hidden.
+      const released = page.getByText('Results released').first();
+      const refusal = page.getByText(STALE_RESULTS_REFUSAL).first();
+      for (let attempt = 1; ; attempt += 1) {
+        await releaseButton.click();
+        await expect(released.or(refusal).first()).toBeVisible({ timeout: 20_000 });
+        if (await released.isVisible()) break;
+        if (attempt === 3) {
+          throw new Error(`Release was still refused on the third tap: "${STALE_RESULTS_REFUSAL}"`);
+        }
+        // Let the refusal toast go, so the next tap's own answer is the one read.
+        await expect(refusal).toBeHidden({ timeout: 15_000 });
+        await expect(releaseButton).toBeEnabled({ timeout: 20_000 });
+      }
       await expect(detail.getByText('Print the results sheet and result labels')).toBeVisible({
         timeout: 20_000,
       });

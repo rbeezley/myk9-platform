@@ -58,7 +58,9 @@ test.describe('Admin Help and Permissions fit a phone', () => {
       }
     }
   });
-  // MYK9-2564: the role page scrolled sideways by 235px at 400px (a 300px
+
+  // MYK9-2564: the role page scrolled sideways at 400px on every tab (a header
+  // title that did not wrap) and further on the Grid tab (a fixed 300px
   // permission column). Read-only: it only opens the page and its tabs.
   test('role page never scrolls sideways at 400px on any tab', async ({ page }) => {
     test.setTimeout(120_000);

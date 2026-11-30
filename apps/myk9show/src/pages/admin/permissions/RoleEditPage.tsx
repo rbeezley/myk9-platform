@@ -25,10 +25,12 @@ import {
   ClipboardList,
 } from 'lucide-react';
 import { features } from '@/config/features';
+import { logger } from '@/services/LoggingService';
 import { rbacService } from '@/services/rbac/RBACService';
 import { Role, Permission, RolePermission } from '@/types/rbac-types';
 import { RolePermissionsEditor } from '@/components/admin/permissions/RolePermissionsEditor';
 import { PermissionGrid } from '@/components/admin/permissions/PermissionGrid';
+import { NO_PERMISSIONS_NOTICE } from '@/components/admin/permissions/permissionDisplay';
 import { RoleSummaryTab } from '@/components/admin/permissions/RoleSummaryTab';
 import { getRoleDisplayName } from '@/components/admin/permissions/rolesOverview';
 import { RoleActionsCard } from '@/components/admin/permissions/RoleActionsCard';
@@ -46,8 +48,12 @@ import {
 
 const ROLE_TAB_IDS = ['editor', 'grid', 'inheritance', 'summary'] as const;
 
-const ROLE_TAB_DEFS: PrimaryTabDef[] = [
-  { id: 'editor', label: 'Permission Editor', icon: Settings },
+const roleTabDefs = (): PrimaryTabDef[] => [
+  {
+    id: 'editor',
+    label: features.roleEditing ? 'Permission Editor' : 'Permissions',
+    icon: Settings,
+  },
   { id: 'grid', label: 'Permission Grid', icon: Grid3X3 },
   { id: 'inheritance', label: 'Inheritance', icon: TreePine },
   { id: 'summary', label: 'Summary', icon: ClipboardList },
@@ -81,7 +87,11 @@ const RoleEditPage: React.FC = () => {
         rbacService.getRole(roleId),
         rbacService.getAllPermissions(),
         rbacService.getRolePermissions(roleId),
-        rbacService.getAllRoles().catch(() => null),
+        rbacService.getAllRoles().catch(failure => {
+          // The member count falls back to a dash; a failed load must still leave a trace.
+          logger.warn('Could not load role member counts', 'admin', { roleId }, failure as Error);
+          return null;
+        }),
       ]);
 
       setRole(roleData);
@@ -107,6 +117,9 @@ const RoleEditPage: React.FC = () => {
       loadRoleData();
     }
   }, [roleId, loadRoleData]);
+
+  // Read-only with nothing ticked: say where the access comes from instead of blank columns.
+  const noPermissionsToShow = !features.roleEditing && rolePermissions.length === 0;
 
   const handlePermissionChange = (permissionId: string, granted: boolean) => {
     setHasUnsavedChanges(true);
@@ -304,7 +317,7 @@ const RoleEditPage: React.FC = () => {
 
       {/* Permission Management Tabs */}
       <PrimaryTabs
-        tabs={ROLE_TAB_DEFS}
+        tabs={roleTabDefs()}
         value={activeTab}
         onValueChange={setTab}
         className="space-y-4"
@@ -320,13 +333,17 @@ const RoleEditPage: React.FC = () => {
         </TabsContent>
 
         <TabsContent value="grid" className="space-y-4">
-          <PermissionGrid
-            roles={[role]}
-            permissions={permissions}
-            rolePermissions={rolePermissions}
-            onPermissionChange={handlePermissionChange}
-            readOnly={!features.roleEditing}
-          />
+          {noPermissionsToShow ? (
+            <p className="text-sm text-muted-foreground">{NO_PERMISSIONS_NOTICE}</p>
+          ) : (
+            <PermissionGrid
+              roles={[role]}
+              permissions={permissions}
+              rolePermissions={rolePermissions}
+              onPermissionChange={handlePermissionChange}
+              readOnly={!features.roleEditing}
+            />
+          )}
         </TabsContent>
 
         <TabsContent value="inheritance" className="space-y-4">
@@ -350,53 +367,57 @@ const RoleEditPage: React.FC = () => {
                   </AlertDescription>
                 </Alert>
 
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                  <div className="space-y-2">
-                    <h4 className="font-medium">Direct Permissions</h4>
-                    <div className="space-y-1 max-h-64 overflow-y-auto">
-                      {grantedPermissionIds.map(permId => {
-                        const permission = permissions.find(p => p.id === permId);
-                        if (!permission) return null;
-                        return (
-                          <div
-                            key={permId}
-                            className="flex items-center gap-2 p-2 bg-blue-50 rounded"
-                          >
-                            <Shield className="h-3 w-3 text-blue-600" />
-                            <span className="text-sm">{permission.display_name}</span>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <div className="space-y-2">
-                    <h4 className="font-medium">Implied Permissions</h4>
-                    <div className="space-y-1 max-h-64 overflow-y-auto">
-                      {grantedPermissionIds
-                        .map(permId => permissions.find(p => p.id === permId))
-                        .filter(p => p?.action === 'manage')
-                        .map(permission => {
+                {noPermissionsToShow ? (
+                  <p className="text-sm text-muted-foreground">{NO_PERMISSIONS_NOTICE}</p>
+                ) : (
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div className="space-y-2">
+                      <h4 className="font-medium">Direct Permissions</h4>
+                      <div className="space-y-1 max-h-64 overflow-y-auto">
+                        {grantedPermissionIds.map(permId => {
+                          const permission = permissions.find(p => p.id === permId);
                           if (!permission) return null;
-                          const baseActions = ['create', 'read', 'update', 'delete'];
-                          return baseActions.map(action => (
+                          return (
                             <div
-                              key={`${permission.id}-${action}`}
-                              className="flex items-center gap-2 p-2 bg-gray-50 rounded"
+                              key={permId}
+                              className="flex items-center gap-2 p-2 bg-blue-50 rounded"
                             >
-                              <TreePine className="h-3 w-3 text-gray-600" />
-                              <span className="text-sm">
-                                {permission.resource}:{action}
-                              </span>
-                              <Badge variant="outline" className="text-xs">
-                                implied
-                              </Badge>
+                              <Shield className="h-3 w-3 text-blue-600" />
+                              <span className="text-sm">{permission.display_name}</span>
                             </div>
-                          ));
+                          );
                         })}
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <h4 className="font-medium">Implied Permissions</h4>
+                      <div className="space-y-1 max-h-64 overflow-y-auto">
+                        {grantedPermissionIds
+                          .map(permId => permissions.find(p => p.id === permId))
+                          .filter(p => p?.action === 'manage')
+                          .map(permission => {
+                            if (!permission) return null;
+                            const baseActions = ['create', 'read', 'update', 'delete'];
+                            return baseActions.map(action => (
+                              <div
+                                key={`${permission.id}-${action}`}
+                                className="flex items-center gap-2 p-2 bg-gray-50 rounded"
+                              >
+                                <TreePine className="h-3 w-3 text-gray-600" />
+                                <span className="text-sm">
+                                  {permission.resource}:{action}
+                                </span>
+                                <Badge variant="outline" className="text-xs">
+                                  implied
+                                </Badge>
+                              </div>
+                            ));
+                          })}
+                      </div>
                     </div>
                   </div>
-                </div>
+                )}
               </div>
             </CardContent>
           </Card>

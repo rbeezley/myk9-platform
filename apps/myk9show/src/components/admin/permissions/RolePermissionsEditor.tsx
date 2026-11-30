@@ -27,6 +27,7 @@ import {
   getPermissionAction as getAction,
   getPermissionDisplayName as getDisplayName,
   NO_PERMISSIONS_NOTICE,
+  formatResourceName,
 } from './permissionDisplay';
 import { getRoleDisplayName } from './rolesOverview';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
@@ -277,7 +278,7 @@ export const RolePermissionsEditor: React.FC<RolePermissionsEditorProps> = ({
                               )}
                               <div>
                                 <CardTitle className="text-lg capitalize">
-                                  {resource.replace(/_/g, ' ')} Permissions
+                                  {formatResourceName(resource)} Permissions
                                 </CardTitle>
                                 <CardDescription>
                                   {stats.granted} of {stats.total} permissions granted (

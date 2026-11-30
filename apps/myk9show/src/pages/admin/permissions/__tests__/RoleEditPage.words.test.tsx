@@ -31,12 +31,13 @@ function mockService(opts: {
   overviewMembers: number;
   granted: string[];
   permissions?: ReturnType<typeof permission>[];
+  editing?: boolean;
 }) {
   const perms = opts.permissions ?? [
     permission('p1', 'check_in:read', 'check_in'),
     permission('p2', 'show:read', 'show'),
   ];
-  vi.doMock('@/config/features', () => ({ features: { roleEditing: false } }));
+  vi.doMock('@/config/features', () => ({ features: { roleEditing: opts.editing ?? false } }));
   vi.doMock('@/services/rbac/RBACService', () => ({
     rbacService: {
       getRole: vi.fn().mockResolvedValue(opts.role),
@@ -138,5 +139,51 @@ describe('RoleEditPage: honest words and right numbers (MYK9-2564 PR 2)', () => 
     await user.click(await screen.findByRole('tab', { name: /summary/i }));
     const row = (await screen.findByText(/Coverage:/)).parentElement as HTMLElement;
     expect(within(row).getByText('50%')).toBeInTheDocument();
+  });
+
+  const underscored = [permission('p1', 'role_assignment:read', 'role_assignment')];
+
+  it('the Grid tab names a role with an empty display name and spaces an underscored group', async () => {
+    mockService({
+      role: { ...baseRole, name: 'ring_steward', display_name: '  ' },
+      overviewMembers: 1,
+      granted: ['p1'],
+      permissions: underscored,
+    });
+    const { user } = await renderPage();
+    await user.click(await screen.findByRole('tab', { name: /permission grid/i }));
+    await user.click(await screen.findByText(/role assignment permissions/i));
+    expect(await screen.findByText('Ring Steward: Granted')).toBeInTheDocument();
+    expect(screen.getAllByText('Ring Steward').length).toBeGreaterThan(0);
+    expect(screen.queryByText(/role_assignment permissions/i)).not.toBeInTheDocument();
+  });
+
+  it('the Editor tab spaces an underscored group', async () => {
+    mockService({ role: baseRole, overviewMembers: 1, granted: ['p1'], permissions: underscored });
+    await renderPage();
+    expect(await screen.findByText(/role assignment permissions/i)).toBeInTheDocument();
+  });
+
+  it('read-only empty role shows the notice on Grid and Inheritance, no 0%, and a Permissions tab', async () => {
+    mockService({ role: baseRole, overviewMembers: 0, granted: [] });
+    const { user } = await renderPage();
+    expect(await screen.findByRole('tab', { name: 'Permissions' })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Permission Editor' })).not.toBeInTheDocument();
+    for (const tab of [/permission grid/i, /inheritance/i]) {
+      await user.click(screen.getByRole('tab', { name: tab }));
+      expect(await screen.findAllByText(/named on a club or a show/i)).not.toHaveLength(0);
+      expect(screen.queryByText('0%')).not.toBeInTheDocument();
+    }
+    expect(screen.queryByText('Direct Permissions')).not.toBeInTheDocument();
+  });
+
+  it('with editing on, an empty role still gets the editor, the grid and the Permission Editor tab', async () => {
+    mockService({ role: baseRole, overviewMembers: 0, granted: [], editing: true });
+    const { user } = await renderPage();
+    expect(await screen.findByRole('tab', { name: 'Permission Editor' })).toBeInTheDocument();
+    expect(await screen.findByText(/Grant or revoke permissions/)).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: /permission grid/i }));
+    expect(await screen.findByText(/show permissions/i)).toBeInTheDocument();
+    expect(screen.getAllByRole('checkbox').length).toBeGreaterThan(0);
   });
 });

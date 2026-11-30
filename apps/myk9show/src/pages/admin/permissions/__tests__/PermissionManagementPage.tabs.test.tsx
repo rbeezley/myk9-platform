@@ -52,6 +52,12 @@ vi.mock('../PermissionAuditPage', () => ({ default: () => <div>Audit Content</di
 const { default: PermissionManagementPage } = await import('../PermissionManagementPage');
 
 describe('PermissionManagementPage tab consolidation', () => {
+  it('does not promise that opening a role lets you change what it can do', () => {
+    render(<PermissionManagementPage />, { initialRoute: '/admin/permissions' });
+    expect(screen.queryByText(/change what it can do/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/Open one to see what it holds/i)).toBeInTheDocument();
+  });
+
   it('sizes its single header and actions from the available admin content width', () => {
     const { container } = render(<PermissionManagementPage />, {
       initialRoute: '/admin/permissions',

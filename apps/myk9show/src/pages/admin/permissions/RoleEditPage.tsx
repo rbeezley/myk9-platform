@@ -19,10 +19,7 @@ import {
   Save,
   RotateCcw,
   AlertTriangle,
-  CheckCircle,
   Settings,
-  Users,
-  History,
   TreePine,
   Grid3X3,
   ClipboardList,
@@ -32,6 +29,8 @@ import { rbacService } from '@/services/rbac/RBACService';
 import { Role, Permission, RolePermission } from '@/types/rbac-types';
 import { RolePermissionsEditor } from '@/components/admin/permissions/RolePermissionsEditor';
 import { PermissionGrid } from '@/components/admin/permissions/PermissionGrid';
+import { RoleSummaryTab } from '@/components/admin/permissions/RoleSummaryTab';
+import { getRoleDisplayName } from '@/components/admin/permissions/rolesOverview';
 import { RoleActionsCard } from '@/components/admin/permissions/RoleActionsCard';
 import { FormSkeleton } from '@/components/common/SkeletonLoaders';
 import {
@@ -60,6 +59,7 @@ const RoleEditPage: React.FC = () => {
   const [activeTab, setTab] = useUrlTab(ROLE_TAB_IDS, 'editor');
 
   const [role, setRole] = useState<Role | null>(null);
+  const [memberCount, setMemberCount] = useState<number | null>(null);
   const [permissions, setPermissions] = useState<Permission[]>([]);
   const [rolePermissions, setRolePermissions] = useState<RolePermission[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -76,13 +76,16 @@ const RoleEditPage: React.FC = () => {
       setError(null);
 
       // Load role details and permissions in parallel
-      const [roleData, allPermissions, rolePerms] = await Promise.all([
+      // Members come from the same query the Overview's Members column uses, so the two agree.
+      const [roleData, allPermissions, rolePerms, allRoles] = await Promise.all([
         rbacService.getRole(roleId),
         rbacService.getAllPermissions(),
         rbacService.getRolePermissions(roleId),
+        rbacService.getAllRoles().catch(() => null),
       ]);
 
       setRole(roleData);
+      setMemberCount(allRoles?.find(r => r.id === roleId)?.user_count ?? null);
       setPermissions(allPermissions);
       // Transform the data to match RolePermission format
       const transformedRolePerms: RolePermission[] = rolePerms.map((rp, index) => ({
@@ -191,6 +194,7 @@ const RoleEditPage: React.FC = () => {
   }
 
   const grantedPermissionIds = rolePermissions.map(rp => rp.permission_id);
+  const roleTitle = getRoleDisplayName(role);
 
   return (
     <div className="container mx-auto p-6 max-w-7xl space-y-6">
@@ -206,11 +210,9 @@ const RoleEditPage: React.FC = () => {
           <div>
             <h1 className="text-3xl font-bold tracking-tight flex items-center gap-3">
               <Shield className="h-8 w-8 text-primary" />
-              {role.display_name || role.name}
+              {roleTitle}
             </h1>
-            <p className="text-muted-foreground mt-1">
-              Manage permissions for the {role.display_name || role.name} role
-            </p>
+            <p className="text-muted-foreground mt-1">Permissions for the {roleTitle} role</p>
           </div>
         </div>
         {features.roleEditing && (
@@ -271,7 +273,7 @@ const RoleEditPage: React.FC = () => {
             </div>
             <div>
               <label className="text-sm font-medium text-muted-foreground">Display Name</label>
-              <p className="text-sm p-2 mt-1">{role.display_name || role.name}</p>
+              <p className="text-sm p-2 mt-1">{roleTitle}</p>
             </div>
             <div>
               <label className="text-sm font-medium text-muted-foreground">Type</label>
@@ -401,74 +403,12 @@ const RoleEditPage: React.FC = () => {
         </TabsContent>
 
         <TabsContent value="summary" className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">Permission Summary</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-2">
-                  <div className="flex justify-between">
-                    <span className="text-sm">Total Permissions:</span>
-                    <Badge variant="outline">{permissions.length}</Badge>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-sm">Granted:</span>
-                    <Badge variant="outline">{grantedPermissionIds.length}</Badge>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-sm">Coverage:</span>
-                    <Badge variant="outline">
-                      {Math.round((grantedPermissionIds.length / permissions.length) * 100)}%
-                    </Badge>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">Recent Changes</CardTitle>
-              </CardHeader>
-              <CardContent>
-                {hasUnsavedChanges ? (
-                  <div className="text-center py-4">
-                    <AlertTriangle className="h-8 w-8 text-yellow-500 mx-auto mb-2" />
-                    <p className="text-sm text-muted-foreground">
-                      {hasUnsavedChanges ? 'You have unsaved changes' : 'No pending changes'}
-                    </p>
-                  </div>
-                ) : (
-                  <div className="text-center py-4">
-                    <CheckCircle className="h-8 w-8 text-green-500 mx-auto mb-2" />
-                    <p className="text-sm text-muted-foreground">All changes saved</p>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">Role Usage</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-2">
-                  <div className="flex items-center gap-2">
-                    <Users className="h-4 w-4 text-muted-foreground" />
-                    <span className="text-sm">Assigned Users:</span>
-                    <Badge variant="outline">{role.user_count || 0}</Badge>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <History className="h-4 w-4 text-muted-foreground" />
-                    <span className="text-sm">Last Modified:</span>
-                  </div>
-                  <p className="text-xs text-muted-foreground ml-6">
-                    {new Date(role.created_at || '').toLocaleString()}
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
+          <RoleSummaryTab
+            totalPermissions={permissions.length}
+            grantedCount={grantedPermissionIds.length}
+            hasUnsavedChanges={hasUnsavedChanges}
+            memberCount={memberCount}
+          />
         </TabsContent>
       </PrimaryTabs>
 

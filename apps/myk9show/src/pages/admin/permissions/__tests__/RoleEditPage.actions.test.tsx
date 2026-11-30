@@ -43,6 +43,7 @@ function mockRbacService(role: typeof customRole) {
   vi.doMock('@/services/rbac/RBACService', () => ({
     rbacService: {
       getRole: vi.fn().mockResolvedValue(role),
+      getAllRoles: vi.fn().mockResolvedValue([role]),
       getAllPermissions: vi.fn().mockResolvedValue([]),
       getRolePermissions: vi.fn().mockResolvedValue([]),
       updateRole: vi.fn().mockResolvedValue(role),
@@ -120,6 +121,7 @@ describe('RoleEditPage — saving permissions', () => {
     vi.doMock('@/services/rbac/RBACService', () => ({
       rbacService: {
         getRole: vi.fn().mockResolvedValue(customRole),
+        getAllRoles: vi.fn().mockResolvedValue([customRole]),
         getAllPermissions: vi.fn().mockResolvedValue([view, permission('p2', 'show:manage')]),
         getRolePermissions: vi.fn().mockResolvedValue([{ permission_id: 'p1', permission: view }]),
         updateRole: updateRoleMock,
@@ -166,6 +168,7 @@ describe('RoleEditPage — read-only (roleEditing off)', () => {
     vi.doMock('@/services/rbac/RBACService', () => ({
       rbacService: {
         getRole: vi.fn().mockResolvedValue(customRole),
+        getAllRoles: vi.fn().mockResolvedValue([customRole]),
         getAllPermissions: vi.fn().mockResolvedValue([view, permission('p2', 'show:manage')]),
         getRolePermissions: vi.fn().mockResolvedValue([{ permission_id: 'p1', permission: view }]),
         updateRole: vi.fn(),

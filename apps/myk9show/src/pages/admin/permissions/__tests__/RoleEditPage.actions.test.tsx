@@ -43,6 +43,7 @@ function mockRbacService(role: typeof customRole) {
   vi.doMock('@/services/rbac/RBACService', () => ({
     rbacService: {
       getRole: vi.fn().mockResolvedValue(role),
+      getAllRoles: vi.fn().mockResolvedValue([role]),
       getAllPermissions: vi.fn().mockResolvedValue([]),
       getRolePermissions: vi.fn().mockResolvedValue([]),
       updateRole: vi.fn().mockResolvedValue(role),
@@ -120,12 +121,24 @@ describe('RoleEditPage — saving permissions', () => {
     vi.doMock('@/services/rbac/RBACService', () => ({
       rbacService: {
         getRole: vi.fn().mockResolvedValue(customRole),
+        getAllRoles: vi.fn().mockResolvedValue([customRole]),
         getAllPermissions: vi.fn().mockResolvedValue([view, permission('p2', 'show:manage')]),
         getRolePermissions: vi.fn().mockResolvedValue([{ permission_id: 'p1', permission: view }]),
         updateRole: updateRoleMock,
         deleteRole: deleteRoleMock,
       },
     }));
+  });
+
+  it('says grant or revoke and keeps Recent Changes on the Summary while editing is on', async () => {
+    const { default: RoleEditPage } = await import('../RoleEditPage');
+    const { user } = render(<RoleEditPage />);
+    expect(
+      await screen.findByText(/Grant or revoke permissions for this role/)
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: /summary/i }));
+    expect(await screen.findByText('Recent Changes')).toBeInTheDocument();
+    expect(screen.getByText('All changes saved')).toBeInTheDocument();
   });
 
   it('sends the full set of permission codes to updateRole', async () => {
@@ -166,6 +179,7 @@ describe('RoleEditPage — read-only (roleEditing off)', () => {
     vi.doMock('@/services/rbac/RBACService', () => ({
       rbacService: {
         getRole: vi.fn().mockResolvedValue(customRole),
+        getAllRoles: vi.fn().mockResolvedValue([customRole]),
         getAllPermissions: vi.fn().mockResolvedValue([view, permission('p2', 'show:manage')]),
         getRolePermissions: vi.fn().mockResolvedValue([{ permission_id: 'p1', permission: view }]),
         updateRole: vi.fn(),
@@ -208,6 +222,18 @@ describe('RoleEditPage — read-only (roleEditing off)', () => {
       before
     );
     expect(screen.queryByText(/unsaved changes/i)).not.toBeInTheDocument();
+  });
+
+  it('does not offer to grant or revoke, and the Summary has no Recent Changes', async () => {
+    const { default: RoleEditPage } = await import('../RoleEditPage');
+    const { user } = render(<RoleEditPage />);
+    await screen.findAllByRole('checkbox');
+    expect(screen.queryByText(/Grant or revoke/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: /summary/i }));
+    expect(await screen.findByText('Permission Summary')).toBeInTheDocument();
+    expect(screen.queryByText('Recent Changes')).not.toBeInTheDocument();
+    expect(screen.queryByText(/All changes saved/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Coverage:/)).toBeInTheDocument();
   });
 
   it('makes the permission grid read-only too', async () => {

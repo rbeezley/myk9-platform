@@ -61,7 +61,7 @@ const PermissionManagementPage: React.FC = () => {
                     Roles &amp; Permissions
                   </h1>
                   <p className="mt-2 max-w-2xl text-muted-foreground">
-                    Every role in the system — open one to change what it can do.
+                    Every role in the system. Open one to see what it holds.
                   </p>
                 </div>
                 <div className="manager-page-actions">

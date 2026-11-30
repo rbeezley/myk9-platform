@@ -28,7 +28,8 @@ export function buildLastChangedMap(entries: AuditLogEntry[]): Map<string, strin
 }
 
 export function getRoleDisplayName(role: Role): string {
-  if (role.display_name) return role.display_name;
+  const named = role.display_name?.trim();
+  if (named) return named;
   return role.name.replace(/[_-]+/g, ' ').replace(/\b\w/g, letter => letter.toUpperCase());
 }
 

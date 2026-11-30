@@ -25,7 +25,9 @@ import {
   getPermissionResource as getResource,
   getPermissionAction as getAction,
   getPermissionDisplayName as getDisplayName,
+  formatResourceName,
 } from './permissionDisplay';
+import { getRoleDisplayName } from './rolesOverview';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import {
   Select,
@@ -69,7 +71,10 @@ export const PermissionGrid: React.FC<PermissionGridProps> = ({
         searchTerm === '' ||
         permission.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
         getDisplayName(permission).toLowerCase().includes(searchTerm.toLowerCase()) ||
-        getResource(permission).toLowerCase().includes(searchTerm.toLowerCase());
+        getResource(permission).toLowerCase().includes(searchTerm.toLowerCase()) ||
+        formatResourceName(getResource(permission))
+          .toLowerCase()
+          .includes(searchTerm.toLowerCase());
 
       const matchesResource =
         resourceFilter === 'all' || getResource(permission) === resourceFilter;
@@ -191,7 +196,7 @@ export const PermissionGrid: React.FC<PermissionGridProps> = ({
                 <SelectItem value="all">All Resources</SelectItem>
                 {resources.map(resource => (
                   <SelectItem key={resource} value={resource}>
-                    {resource.charAt(0).toUpperCase() + resource.slice(1)}
+                    <span className="capitalize">{formatResourceName(resource)}</span>
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -218,7 +223,7 @@ export const PermissionGrid: React.FC<PermissionGridProps> = ({
               const stats = getRoleStats(role.id);
               return (
                 <div key={role.id} className="text-center">
-                  <div className="font-medium text-sm mb-1">{role.display_name}</div>
+                  <div className="font-medium text-sm mb-1">{getRoleDisplayName(role)}</div>
                   <Badge variant="outline" className="text-xs">
                     {stats.granted}/{stats.total}
                   </Badge>
@@ -252,7 +257,9 @@ export const PermissionGrid: React.FC<PermissionGridProps> = ({
                         ) : (
                           <ChevronRight className="h-4 w-4 text-muted-foreground" />
                         )}
-                        <CardTitle className="text-lg capitalize">{resource} Permissions</CardTitle>
+                        <CardTitle className="text-lg capitalize">
+                          {formatResourceName(resource)} Permissions
+                        </CardTitle>
                         <Badge variant="outline">{resourcePermissions.length} permissions</Badge>
                       </div>
                     </CardHeader>
@@ -299,7 +306,7 @@ export const PermissionGrid: React.FC<PermissionGridProps> = ({
                                         <Minus className="h-4 w-4" aria-hidden="true" />
                                       )}
                                       <span className="sr-only">
-                                        {role.display_name}:{' '}
+                                        {getRoleDisplayName(role)}:{' '}
                                         {hasPermissionGranted ? 'Granted' : 'Not granted'}
                                       </span>
                                     </div>

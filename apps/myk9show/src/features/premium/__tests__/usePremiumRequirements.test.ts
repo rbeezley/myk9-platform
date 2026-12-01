@@ -146,3 +146,21 @@ describe('requirementFactsFromShow venue (MYK9-2245)', () => {
     expect(venueOf({})).toBe('Hall');
   });
 });
+
+describe('fees on a show that takes no day-of entries (MYK9-2644)', () => {
+  const feesOf = (over: Partial<Show>) =>
+    requirementFactsFromShow({
+      show: { ...show, ...over } as Show,
+      trials,
+      classes,
+      judges: [],
+      secretaryName: null,
+      chairName: null,
+      committee: [],
+    }).fees.hasAny;
+
+  it('does not count a stored day-of fee the switch ignores', () => {
+    expect(feesOf({ preEntryFee: '', dayOfShowFee: '35', acceptsDayOfEntries: false })).toBe(false);
+    expect(feesOf({ preEntryFee: '', dayOfShowFee: '35', acceptsDayOfEntries: true })).toBe(true);
+  });
+});

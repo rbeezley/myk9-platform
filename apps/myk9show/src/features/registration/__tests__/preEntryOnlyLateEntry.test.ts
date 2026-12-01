@@ -34,6 +34,14 @@ describe('isPreEntryOnlyLateEntry (MYK9-2644)', () => {
   });
 });
 
+describe('the confirmation follows the same rule as pricing (MYK9-2644)', () => {
+  it('asks on show day when the show has no close date, as pricing treats it as day-of', () => {
+    const noClose = { acceptsDayOfEntries: false, startDate: '2026-09-17T00:00:00+00:00' };
+    expect(isPreEntryOnlyLateEntry(noClose, 'UTC', new Date('2026-09-17T12:00:00Z'))).toBe(true);
+    expect(isPreEntryOnlyLateEntry(noClose, 'UTC', new Date('2026-09-16T12:00:00Z'))).toBe(false);
+  });
+});
+
 describe('a late entry on a show that takes no day-of entries is priced as a pre-entry (MYK9-2644)', () => {
   // The fixture's close date is long past, so the shared date rule says day-of at any real clock.
   it('quotes the pre-entry fee after close, where the same show with the switch on quotes day-of', () => {

@@ -39,16 +39,19 @@ export function StandardBody({ data, org, inkSaver = false }: Props) {
           <Text style={s.pullQuoteValue}>${f.fees.preEntry ?? '—'}</Text>
           <Text style={s.pullQuoteLabel}>Pre-Entry Fee</Text>
         </View>
-        <View style={s.pullQuoteCell}>
-          {f.fees.preEntryOnly ? (
-            <Text style={s.pullQuoteValue}>{f.fees.preEntryOnly}</Text>
-          ) : (
-            <>
-              <Text style={s.pullQuoteValue}>${f.fees.dayOf ?? '—'}</Text>
+        {f.fees.preEntryOnly ? (
+          <View style={s.pullQuoteCell}>
+            <Text style={s.pullQuoteValue}>None</Text>
+            <Text style={s.pullQuoteLabel}>{f.fees.preEntryOnly}</Text>
+          </View>
+        ) : (
+          f.fees.dayOf !== null && (
+            <View style={s.pullQuoteCell}>
+              <Text style={s.pullQuoteValue}>${f.fees.dayOf}</Text>
               <Text style={s.pullQuoteLabel}>Day-Of Fee</Text>
-            </>
-          )}
-        </View>
+            </View>
+          )
+        )}
         <View style={s.pullQuoteCell}>
           <Text style={s.pullQuoteValue}>{f.fees.paymentMethods.join(' · ') || '—'}</Text>
           <Text style={s.pullQuoteLabel}>Accepted Payment</Text>

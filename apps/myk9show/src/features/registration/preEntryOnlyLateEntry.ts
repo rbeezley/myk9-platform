@@ -6,7 +6,7 @@
  * the wizard's Next gate and the Payment step both read it.
  */
 
-import { currentCalendarDate, utcCalendarDate } from '@/features/_shared/isDayOfShowEntry';
+import { isDayOfShowEntry } from '@/features/_shared/isDayOfShowEntry';
 
 export const PRE_ENTRY_ONLY_LATE_ENTRY_NOTICE =
   'This show takes no day-of entries. Entries have closed, so this entry is recorded and priced as a pre-entry.';
@@ -18,12 +18,22 @@ export const PRE_ENTRY_ONLY_LATE_ENTRY_REQUIRED =
 
 export function isPreEntryOnlyLateEntry(
   show:
-    | { acceptsDayOfEntries?: boolean | undefined; entryCloseDate?: string | null | undefined }
+    | {
+        acceptsDayOfEntries?: boolean | undefined;
+        startDate?: string | null | undefined;
+        entryCloseDate?: string | null | undefined;
+      }
     | undefined,
   timeZone?: string | null | undefined,
   now: Date = new Date()
 ): boolean {
   if (!show || show.acceptsDayOfEntries !== false) return false;
-  const closeDay = utcCalendarDate(show.entryCloseDate);
-  return closeDay !== undefined && currentCalendarDate(now, timeZone) > closeDay;
+  // The same rule pricing uses, with the switch ignored: the entries this switch turns into
+  // pre-entries are exactly the ones `isDayOfShowEntry` would have called day-of.
+  return isDayOfShowEntry({
+    startDate: show.startDate,
+    entryCloseDate: show.entryCloseDate,
+    timeZone,
+    now,
+  });
 }

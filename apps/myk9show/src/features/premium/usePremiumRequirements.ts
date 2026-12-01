@@ -7,6 +7,7 @@ import {
   type RegistryId,
 } from '@/features/registries';
 import { useClubPremiumTemplates } from '@/hooks/queries/usePremiumTemplates';
+import { dayOfFeeStatement } from '@/features/_shared/dayOfFeeStatement';
 import type { ClubPremiumTemplate } from '@/types/premium-types';
 import { useShowOfficials } from '@/hooks/queries/useShowOfficials';
 import { fetchShowCommittee, getCommittee } from '@/services/database/club-memberships/committee';
@@ -111,7 +112,9 @@ export function requirementFactsFromShow(input: PremiumRequirementInputs): Premi
     clubName: show.clubName?.trim() || null,
     venue: show.location?.trim() ?? '',
     startDate: show.startDate ?? '',
-    fees: { hasAny: positive(show.preEntryFee) || positive(show.dayOfShowFee) },
+    fees: {
+      hasAny: positive(show.preEntryFee) || dayOfFeeStatement(show).kind === 'fee',
+    },
     entry: {
       opens: show.entryOpenDate?.trim() || null,
       closes: show.entryCloseDate?.trim() || null,

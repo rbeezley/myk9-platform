@@ -1,3 +1,4 @@
+import { dayOfFeeStatement } from '../../../_shared/dayOfFeeStatement';
 import type { GeneratedPremium } from '../../../../types/premium-types';
 
 /**
@@ -11,7 +12,9 @@ import type { GeneratedPremium } from '../../../../types/premium-types';
  */
 export function isPosterMinimumDataMet(data: GeneratedPremium): boolean {
   const hasJudges = data.trials?.some(t => t.judges?.length > 0) ?? false;
-  const hasFees = !!data.show?.preEntryFee || !!data.show?.dayOfFee;
+  const hasFees =
+    !!data.show?.preEntryFee ||
+    dayOfFeeStatement({ ...data.show, dayOfShowFee: data.show?.dayOfFee }).kind === 'fee';
   const hasTrials = (data.trials?.length ?? 0) > 0;
   return hasJudges && hasFees && hasTrials;
 }

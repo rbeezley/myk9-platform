@@ -164,6 +164,9 @@ describe('day-of entries switch in every style (MYK9-2644)', () => {
       expect(text).not.toContain(PRE_ENTRY_ONLY);
       expect(text.toLowerCase()).not.toMatch(/day-?of(fee)?:?\$/);
       expect(text).not.toContain('$0');
+      // No empty Day-Of Fee cell either (the Standard body once printed "$—").
+      expect(text).not.toContain('$—');
+      expect(text.toLowerCase()).not.toContain('day-offee');
     }
   );
 

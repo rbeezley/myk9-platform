@@ -74,7 +74,7 @@ describe('waitlist Offer on a closed show (MYK9-2622)', () => {
   it('is disabled with the reopen reason', () => {
     const offer = renderTable(true);
     expect(offer).toBeDisabled();
-    expect(offer).toHaveAttribute('title', 'Reopen the show to accept entries.');
+    expect(screen.getAllByText('Reopen the show to accept entries.').length).toBeGreaterThan(0);
   });
 
   it('is enabled on an open show', () => {

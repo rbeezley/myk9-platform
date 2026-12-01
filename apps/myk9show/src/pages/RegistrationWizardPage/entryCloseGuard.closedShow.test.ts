@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { getEntryCloseAvailability, getEntrySubmitBlocker } from './entryCloseGuard';
 
-const base = { isLateEntryMode: false, workflowMode: 'secretary' as const };
+const base = { isLateEntryMode: false, workflowMode: 'secretary_new' as const };
 
 describe('wizard on a closed show (MYK9-2622)', () => {
   it('holds a staff entry on a completed show with the late-entry reason', () => {

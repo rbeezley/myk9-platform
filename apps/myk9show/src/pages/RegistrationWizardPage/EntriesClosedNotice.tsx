@@ -26,7 +26,9 @@ export function EntriesClosedNotice({
         <h3 className="text-2xl font-semibold text-foreground">{reason}</h3>
         <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
           <Button asChild className="min-h-[44px]">
-            <Link to={closedShowHref}>Back to the show</Link>
+            <Link to={closedShowHref} target="_blank" rel="noopener noreferrer">
+              Back to the show
+            </Link>
           </Button>
           <Button variant="outline" className="min-h-[44px]" onClick={onExit}>
             {exitLabel}

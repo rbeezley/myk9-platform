@@ -6,7 +6,9 @@ import { getEntryCloseAvailability, type EntryCloseAvailability } from './entryC
 
 export interface EntryCloseAvailabilityInput {
   showId: string;
-  show: Pick<StoreShow, 'startDate' | 'entryOpenDate' | 'entryCloseDate' | 'status'> | undefined;
+  show: Pick<StoreShow, 'startDate' | 'entryOpenDate' | 'entryCloseDate'> & {
+        status?: StoreShow['status'] | undefined;
+      } | undefined;
   isLateEntryMode: boolean;
   workflowMode: WorkflowMode;
 }

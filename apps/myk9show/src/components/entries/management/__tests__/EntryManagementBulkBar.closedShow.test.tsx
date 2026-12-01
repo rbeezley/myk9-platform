@@ -46,12 +46,12 @@ describe('bulk Accept on a closed show (MYK9-2622)', () => {
   it('is disabled with the reopen reason', () => {
     const accept = renderBar(true);
     expect(accept).toBeDisabled();
-    expect(accept).toHaveAttribute('title', 'Reopen the show to accept entries.');
+    expect(screen.getByText('Reopen the show to accept entries.')).toBeVisible();
   });
 
   it('is enabled on an open show', () => {
     const accept = renderBar(false);
     expect(accept).toBeEnabled();
-    expect(accept).not.toHaveAttribute('title');
+    expect(screen.queryByText('Reopen the show to accept entries.')).not.toBeInTheDocument();
   });
 });

@@ -107,7 +107,15 @@ describe('waitlist notification dispatch contracts', () => {
     );
     expect(migration).toContain("existing.event_type = 'reminder'");
     // MYK9-2608: the expiry notice is queued by the sweep, which the cron calls each run.
-    expect(cron).toContain('queueMissedExpiryNotices');
+    // Every run, quiet ones included: the call sits after the expiry loop (whose last line is the
+    // `Process` catch), before the offer step, with no condition between them.
+    const sweepCall = cron.indexOf('= await queueMissedExpiryNotices(');
+    const loopEnd = cron.indexOf('results.errors.push(`Process ${offer.id}');
+    const offerStep = cron.indexOf('await runWaitlistOfferStep(supabase, results)');
+    expect(loopEnd).toBeGreaterThan(0);
+    expect(sweepCall).toBeGreaterThan(loopEnd);
+    expect(sweepCall).toBeLessThan(offerStep);
+    expect(cron.slice(loopEnd, sweepCall)).not.toMatch(/\bif\s*\(/);
     expect(readFileSync(expirySweepPath, 'utf8')).toContain("eventType: 'expired'");
     expect(migration).toContain("waitlist.joined_via IS DISTINCT FROM 'mail_in'");
     expect(migration).toContain("entry.payment_status IS DISTINCT FROM 'paid'");

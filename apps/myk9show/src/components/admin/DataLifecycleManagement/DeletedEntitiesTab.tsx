@@ -4,7 +4,7 @@
  * and manages its own restore / hard-delete confirmation dialogs.
  */
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
@@ -73,17 +73,24 @@ export function DeletedEntitiesTab() {
 
   /* ---- Fetch counts for all 7 entity types in parallel ----------- */
 
-  const fetchCounts = useCallback(async () => {
-    setIsLoadingCounts(true);
+  // Only the newest count read applies: the re-read after an action can overlap the first
+  // load or another action's re-read, and an older answer must not land last.
+  const latestCountRequest = useRef(0);
+  // `quiet`: a re-read after an action keeps the page on screen (no full-page spinner).
+  const fetchCounts = useCallback(async (quiet = false) => {
+    const request = ++latestCountRequest.current;
+    if (!quiet) setIsLoadingCounts(true);
     try {
       const result = await fetchDeletedCounts();
+      if (request !== latestCountRequest.current) return;
       setCounts(result.counts);
       setFailedTypes(result.failed);
     } catch (_err) {
+      if (request !== latestCountRequest.current) return;
       logger.error('Failed to fetch deleted entity counts', 'trash');
       setFailedTypes(ENTITY_SECTIONS.map(config => config.type));
     } finally {
-      setIsLoadingCounts(false);
+      if (request === latestCountRequest.current) setIsLoadingCounts(false);
     }
   }, []);
 
@@ -134,12 +141,7 @@ export function DeletedEntitiesTab() {
         }));
         setActionVersion(v => v + 1);
         // Other groups may have changed too (children come back with a parent).
-        void fetchDeletedCounts()
-          .then(result => {
-            setCounts(result.counts);
-            setFailedTypes(result.failed);
-          })
-          .catch(() => undefined);
+        void fetchCounts(true);
       }
     } catch (_err) {
       logger.error('Failed to restore entity', 'trash', { target: restoreTarget });
@@ -148,7 +150,7 @@ export function DeletedEntitiesTab() {
       setRestoreTarget(null);
       setIsActionLoading(false);
     }
-  }, [restoreTarget, user?.id]);
+  }, [restoreTarget, user?.id, fetchCounts]);
 
   const handleConfirmDelete = useCallback(async () => {
     if (!deleteTarget) return;
@@ -179,6 +181,8 @@ export function DeletedEntitiesTab() {
           [deleteTarget.type]: Math.max(0, prev[deleteTarget.type] - 1),
         }));
         setActionVersion(v => v + 1);
+        // A permanent delete can take children with it, so every group's count is re-read.
+        void fetchCounts(true);
       }
     } catch (_err) {
       logger.error('Failed to permanently delete entity', 'trash', { target: deleteTarget });
@@ -187,7 +191,7 @@ export function DeletedEntitiesTab() {
       setDeleteTarget(null);
       setIsActionLoading(false);
     }
-  }, [deleteTarget]);
+  }, [deleteTarget, fetchCounts]);
 
   /* ---- Derived --------------------------------------------------- */
 

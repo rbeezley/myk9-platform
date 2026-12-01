@@ -3,7 +3,7 @@
  * Lazily loads full records on first expand.
  */
 
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
@@ -52,19 +52,26 @@ export function DeletedEntitySection({
   const Icon = config.icon;
   const { fetchDeleted } = config;
 
+  // Only the newest read applies: a refetch after an action can overlap an earlier read
+  // (a search's first load, Try again, a second quick action), and the older answer
+  // must not land last and bring back a row that was just restored.
+  const latestRequest = useRef(0);
   const loadItems = useCallback(async () => {
+    const request = ++latestRequest.current;
     setIsLoading(true);
     try {
       const data = await fetchDeleted();
+      if (request !== latestRequest.current) return;
       setItems(data);
       setLoadFailed(false);
       setHasFetched(true);
     } catch (error) {
+      if (request !== latestRequest.current) return;
       // Not "none found": the read failed, and the page says so with Try again.
       logger.warn(`Failed to load deleted ${config.type} list`, 'trash', { error });
       setLoadFailed(true);
     } finally {
-      setIsLoading(false);
+      if (request === latestRequest.current) setIsLoading(false);
     }
   }, [fetchDeleted, config.type]);
 
@@ -88,7 +95,8 @@ export function DeletedEntitySection({
   // Re-fetch every loaded section after a restore or delete: a restore can bring back
   // children too, and a row's club/show/class context can change with its parent.
   useEffect(() => {
-    if (actionVersion > 0 && hasFetched) {
+    // A section still on its first read is refetched too, so that read cannot land last.
+    if (actionVersion > 0 && (hasFetched || latestRequest.current > 0)) {
       loadItems();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

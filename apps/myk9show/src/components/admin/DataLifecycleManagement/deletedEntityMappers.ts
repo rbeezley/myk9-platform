@@ -84,7 +84,11 @@ export const mapEntry = (row: Row, lk?: DeletedRowLookups): DeletedEntity => {
   return {
     id: row.id,
     name: `${row.dog?.call_name ?? row.dog?.name ?? 'Unknown Dog'} → ${className}`,
-    context: placeContext(lk, { trialId: row.trial_id, showId: row.show_id }),
+    // An entry with no trial or show id still finds its place through its class.
+    context: placeContext(lk, {
+      trialId: row.trial_id ?? lk?.classes.get(row.class_id)?.parentId,
+      showId: row.show_id,
+    }),
     deleted_at: row.deleted_at,
     deleted_by_email: deleterOf(row, lk),
   };

@@ -98,4 +98,50 @@ describe('Deleted Items refresh after a restore', () => {
     await waitFor(() => expect(mockRestoreClass).toHaveBeenCalledWith('class-1', 'admin-1'));
     await waitFor(() => expect(mockGetDeletedEntries).toHaveBeenCalledTimes(2));
   });
+
+  it('re-reads every count after a restore, with the page kept on screen', async () => {
+    const countReads = () => mockRpc.mock.calls.filter(([fn]) => fn === 'get_deleted_dogs').length;
+    const { user } = render(<DeletedEntitiesTab />, { initialRoute: '/admin/deleted-items' });
+    await user.type(await screen.findByPlaceholderText(/search by name, club or show/i), 'Buried');
+    await screen.findByText('Buried Master');
+    const afterLoad = countReads();
+
+    await user.click(screen.getByRole('button', { name: /^restore$/i }));
+    await screen.findByText('Restore Class?');
+    await user.click(screen.getAllByRole('button', { name: /^restore$/i }).at(-1)!);
+
+    await waitFor(() => expect(countReads()).toBeGreaterThan(afterLoad));
+    expect(screen.queryByText('Loading trash...')).not.toBeInTheDocument();
+    expect(screen.getByPlaceholderText(/search by name, club or show/i)).toBeInTheDocument();
+  });
+
+  it('an older list read that lands last does not bring back a restored row', async () => {
+    let releaseFirst: (value: unknown) => void = () => undefined;
+    mockGetDeletedEntries
+      .mockImplementationOnce(() => new Promise(resolve => (releaseFirst = resolve)))
+      .mockResolvedValue({ data: [], error: null });
+    const { user } = render(<DeletedEntitiesTab />, { initialRoute: '/admin/deleted-items' });
+    await user.type(await screen.findByPlaceholderText(/search by name, club or show/i), 'Buried');
+    await screen.findByText('Buried Master');
+
+    // The entries group is still on its first read when the restore lands.
+    await user.click(screen.getByRole('button', { name: /^restore$/i }));
+    await screen.findByText('Restore Class?');
+    await user.click(screen.getAllByRole('button', { name: /^restore$/i }).at(-1)!);
+    await waitFor(() => expect(mockGetDeletedEntries).toHaveBeenCalledTimes(2));
+
+    releaseFirst({
+      data: [
+        {
+          id: 'e-1',
+          class_id: 'class-1',
+          class: { name: 'Buried Master' },
+          dog: { call_name: 'Cooper' },
+          deleted_at: '2026-11-02',
+        },
+      ],
+      error: null,
+    });
+    await waitFor(() => expect(screen.queryByText(/Cooper/)).not.toBeInTheDocument());
+  });
 });

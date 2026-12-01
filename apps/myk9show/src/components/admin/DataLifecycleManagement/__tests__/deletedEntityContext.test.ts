@@ -98,6 +98,29 @@ describe('deleted class and entry rows say where they came from', () => {
     expect(rows[0]?.context).toBe('Club: Front Range Scent · Show: Winter Open · Trial: Sunday');
   });
 
+  it('finds the place through the class when an entry has no trial or show id', async () => {
+    seed();
+    const rows = await fetchAndMap(
+      async () => ({
+        data: [
+          {
+            id: 'e-2',
+            class_id: 'class-9',
+            trial_id: null,
+            show_id: null,
+            class: null,
+            dog: { call_name: 'Scout' },
+            deleted_at: '2026-11-02',
+            deleted_by: null,
+          },
+        ],
+        error: null,
+      }),
+      mapEntry
+    );
+    expect(rows[0]?.context).toBe('Club: Front Range Scent · Show: Winter Open · Trial: Sunday');
+  });
+
   it('finds classes and entries by show or club name', async () => {
     seed();
     const classes = await fetchAndMap(

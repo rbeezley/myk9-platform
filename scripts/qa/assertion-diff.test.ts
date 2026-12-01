@@ -50,6 +50,19 @@ describe('parseFileDiff', () => {
     ]);
   });
 
+  it('reports a matcher changed on a continuation line, and an added .only', () => {
+    const changes = parseFileDiff(
+      'a.test.ts',
+      diff(
+        "@@ -9,1 +9,1 @@\n-    .toEqual(1);\n+    .toEqual(2);\n@@ -20,0 +21,1 @@\n+it.only('c', () => {});\n"
+      )
+    );
+    expect(changes.map(c => [c.kind, c.line, c.text])).toEqual([
+      ['removed', 9, '.toEqual(1);'],
+      ['skip', 21, "it.only('c', () => {});"],
+    ]);
+  });
+
   it('reports added skips', () => {
     const changes = parseFileDiff(
       'a.test.ts',
@@ -169,6 +182,16 @@ describe('collectAssertionChanges (real git, path with a space)', () => {
       [file, 3, 'expect(b).toBe(2);'],
     ]);
     expect(changes[0]!.added).toEqual(['expect(a).toMatchObject({ k: 1 });']);
+  });
+
+  it('fires on a deleted test file', () => {
+    const { repo, base, file } = fixtureRepo();
+    git(repo, 'rm', '-q', file);
+    git(repo, 'commit', '-q', '-m', 'delete');
+    expect(collectAssertionChanges(base, repo).map(c => [c.file, c.line])).toEqual([
+      [file, 2],
+      [file, 3],
+    ]);
   });
 
   it('fires on an added skip', () => {

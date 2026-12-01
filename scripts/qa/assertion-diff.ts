@@ -26,8 +26,11 @@ const MAX_ENTRIES = 60;
 const MAX_ADDED_SHOWN = 4;
 
 const TEST_FILE_PATTERN = /\.(test|spec)\.[cm]?[jt]sx?$/;
-const ASSERTION_PATTERN = /\bexpect\s*\(|\bassert\b|\bassert[A-Z_]\w*\s*\(/;
-const SKIP_PATTERN = /\.(skip|todo|fixme)\b|\b(xit|xdescribe|xtest)\s*\(/;
+// A matcher on its own continuation line (`.toEqual(...)` after a wrapped `expect(x)`) counts too.
+const ASSERTION_PATTERN =
+  /\bexpect\s*\(|\bassert\b|\bassert[A-Z_]\w*\s*\(|^\.(?:not\.|resolves\.|rejects\.)*to[A-Z]\w*\s*\(/;
+// `.only` silently skips every sibling test, so it is a skip too.
+const SKIP_PATTERN = /\.(skip|todo|fixme|only)\b|\b(xit|xdescribe|xtest)\s*\(/;
 const HUNK_PATTERN = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/;
 
 export function isTestFile(file: string): boolean {
@@ -118,7 +121,8 @@ export function collectAssertionChanges(base: string, cwd?: string): AssertionCh
     '--name-only',
     '-z',
     '--no-renames',
-    '--diff-filter=M',
+    // M and D: a deleted test file takes every assertion it held with it.
+    '--diff-filter=MD',
     `${base}...HEAD`,
   ])
     .split('\0')

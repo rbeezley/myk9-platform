@@ -8,6 +8,25 @@ const baseProps = {
   onPaymentMethodChange: vi.fn(),
 };
 
+describe('PaymentMethodSelector — check payee (MYK9-2673 batch)', () => {
+  it('names the hosting club on the check option and its instructions', () => {
+    render(
+      <PaymentMethodSelector
+        {...baseProps}
+        paymentMethod="check"
+        hostingClubName="Prairie Dog Club"
+        acceptedMethods={{ check: true, cash: false }}
+      />
+    );
+    expect(screen.getByText('Bring check made payable to Prairie Dog Club')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Please bring your check made payable to Prairie Dog Club on the day of the show.'
+      )
+    ).toBeInTheDocument();
+  });
+});
+
 describe('PaymentMethodSelector — acceptedMethods filtering', () => {
   it('shows check card when acceptedMethods.check is true', () => {
     render(<PaymentMethodSelector {...baseProps} acceptedMethods={{ check: true, cash: false }} />);

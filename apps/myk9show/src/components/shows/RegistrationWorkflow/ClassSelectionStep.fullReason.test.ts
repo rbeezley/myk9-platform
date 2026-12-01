@@ -70,7 +70,7 @@ describe('buildFullChipReason (MYK9-515)', () => {
   it('offers the waitlist when the class takes one', () => {
     const waitlisted = { ...SATURDAY_FULL, allowsWaitlist: true };
     expect(buildFullChipReason({ classId: 'sat-advanced', availability: [waitlisted] })).toBe(
-      "The judge's Saturday is full — you can join the waitlist."
+      "The judge's Saturday is full. You can join the waitlist."
     );
   });
 

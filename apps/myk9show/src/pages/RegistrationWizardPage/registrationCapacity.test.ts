@@ -85,6 +85,8 @@ describe('getRegistrationCapacityState', () => {
     expect(state.waitlistClassIds).toEqual(new Set(['waitlist']));
     expect(state.blockedClassIds).toEqual(new Set(['entered']));
     expect(state.unknownClassIds).toEqual(new Set());
+    // MYK9-2673: an open class is selected too, so this is a mixed cart.
+    expect(state.waitlistOnly).toBe(false);
   });
 
   it('keeps recovered selections unresolved until their class data returns', () => {
@@ -151,5 +153,39 @@ describe('getRegistrationCapacityState', () => {
 
     expect(state.blockedClassIds).toEqual(new Set());
     expect(state.unknownClassIds).toEqual(new Set());
+  });
+
+  it('marks a selection whose every class is a waitlist request as waitlist-only (MYK9-2673)', () => {
+    const fullWaitlist = {
+      classId: 'waitlist',
+      className: 'Full Waitlist',
+      element: null,
+      level: 'Open',
+      section: null,
+      status: 'upcoming',
+      hasStarted: false,
+      trialId: 'trial-1',
+      trialName: 'Trial',
+      trialDate: '2026-09-01',
+      entryLimit: 1,
+      currentEntries: 1,
+      spotsAvailable: 0,
+      waitlistCount: 0,
+      isFull: true,
+      hasWaitlist: false,
+      allowsWaitlist: true,
+      judgeId: null,
+      judgeDayFull: false,
+      judgeDayAvailable: 0,
+    };
+    const state = getRegistrationCapacityState(
+      [{ dogId: 'dog-1', trialId: 'trial-1', selectedClasses: [{ classId: 'waitlist' }] }],
+      [fullWaitlist],
+      new Set(['dog-1'])
+    );
+    expect(state.waitlistOnly).toBe(true);
+
+    const empty = getRegistrationCapacityState([], [fullWaitlist], new Set(['dog-1']));
+    expect(empty.waitlistOnly).toBe(false);
   });
 });

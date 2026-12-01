@@ -790,6 +790,9 @@ export function useRegistrationWizardState() {
     refetchClassAvailability,
     waitlistClassIds: registrationCapacity.waitlistClassIds,
     blockedClassIds: registrationCapacity.blockedClassIds,
+    // MYK9-2673: the exhibitor's own entry only; staff keep their recording choices.
+    waitlistOnly:
+      capacityReady && registrationCapacity.waitlistOnly && currentWorkflowMode === 'exhibitor',
     entryCloseAvailability,
     entryWindowTimezone,
     entryWindowTimezoneReady,

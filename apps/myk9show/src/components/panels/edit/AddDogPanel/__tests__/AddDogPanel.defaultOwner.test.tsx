@@ -68,4 +68,16 @@ describe('AddDogPanel default owner (MYK9-2647)', { timeout: JOURNEY_TIMEOUT_MS 
     expect(screen.getByPlaceholderText(/Search owner/)).toBeInTheDocument();
     expect(screen.queryByText('Carter, Ann')).toBeNull();
   });
+
+  it('leaving an empty Call Name shows the inline error but not the footer banner, so Change opens on the first click (MYK9-2664)', async () => {
+    const { user } = renderPanel('ann');
+    await openEssential(user);
+    expect(screen.getByLabelText(/Call Name/i)).toHaveFocus();
+
+    await user.click(screen.getByRole('button', { name: 'Change owner' }));
+
+    expect(screen.getByText('Please enter a call name')).toBeInTheDocument();
+    expect(screen.queryByText(/Please fix the following errors/)).toBeNull();
+    expect(screen.getByPlaceholderText(/Search owner/)).toBeInTheDocument();
+  });
 });

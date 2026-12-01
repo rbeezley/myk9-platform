@@ -28,6 +28,8 @@ export interface FormValidation<T> {
   isSubmitting: boolean;
   isValid: boolean;
   reset: (data?: T) => void;
+  /** True once Save was attempted. Gates the footer error summary; inline errors show on touch. */
+  submitted?: boolean;
   hasChanges: boolean;
 }
 
@@ -193,5 +195,6 @@ export function useFormValidation<T extends Record<string, unknown>>(
     isValid,
     reset,
     hasChanges,
+    submitted,
   };
 }

@@ -32,59 +32,56 @@ const diff = (hunks: string) => `--- a/x.test.ts\n+++ b/x.test.ts\n${hunks}`;
 
 describe('parseFileDiff', () => {
   it('reports a removed expect line beside the line added in its place', () => {
-    const changes = parseFileDiff(
+    const groups = parseFileDiff(
       'a.test.ts',
       diff(
         '@@ -10,1 +10,1 @@ describe\n-    expect(result).toEqual({ a: 1 });\n+    expect(result).toMatchObject({ a: 1 });\n'
       )
     );
-    expect(changes).toEqual([
+    expect(groups).toEqual([
       {
         file: 'a.test.ts',
-        line: 10,
-        kind: 'removed',
-        text: 'expect(result).toEqual({ a: 1 });',
+        removed: [{ line: 10, text: 'expect(result).toEqual({ a: 1 });' }],
         added: ['expect(result).toMatchObject({ a: 1 });'],
       },
     ]);
   });
 
   it('reports a bare deletion and a weakened matcher', () => {
-    const changes = parseFileDiff(
+    const groups = parseFileDiff(
       'a.test.ts',
       diff('@@ -4,2 +3,0 @@\n-  expect(x).toBe(3);\n-  assert.equal(y, 2);\n')
     );
-    expect(changes.map(c => [c.line, c.text])).toEqual([
+    expect(groups).toHaveLength(1);
+    expect(groups[0]!.removed.map(r => [r.line, r.text])).toEqual([
       [4, 'expect(x).toBe(3);'],
       [5, 'assert.equal(y, 2);'],
     ]);
+    expect(groups[0]!.added).toEqual([]);
   });
 
-  it('reports a matcher changed on a continuation line, and an added .only', () => {
-    const changes = parseFileDiff(
+  it('groups by hunk: several removals share one copy of the hunk added lines', () => {
+    const groups = parseFileDiff(
       'a.test.ts',
       diff(
-        "@@ -9,1 +9,1 @@\n-    .toEqual(1);\n+    .toEqual(2);\n@@ -20,0 +21,1 @@\n+it.only('c', () => {});\n"
+        '@@ -3,2 +3,1 @@\n-  expect(a).toBe(1);\n-  expect(b).toBe(2);\n+  expect(a).toBeTruthy();\n@@ -9,1 +8,1 @@\n-    .toEqual(1);\n+    .toEqual(2);\n'
       )
     );
-    expect(changes.map(c => [c.kind, c.line, c.text])).toEqual([
-      ['removed', 9, '.toEqual(1);'],
-      ['skip', 21, "it.only('c', () => {});"],
+    expect(groups.map(g => [g.removed.map(r => r.line), g.added])).toEqual([
+      [[3, 4], ['expect(a).toBeTruthy();']],
+      [[9], ['.toEqual(2);']],
     ]);
   });
 
-  it('reports added skips', () => {
-    const changes = parseFileDiff(
-      'a.test.ts',
-      diff(
-        "@@ -7,1 +7,1 @@\n-it('works', () => {\n+it.skip('works', () => {\n@@ -20,0 +21,2 @@\n+xit('a', () => {});\n+describe.todo('b');\n"
+  it('does not report skips or .only', () => {
+    expect(
+      parseFileDiff(
+        'a.test.ts',
+        diff(
+          "@@ -7,1 +7,1 @@\n-it('works', () => {\n+it.skip('works', () => {\n@@ -20,0 +21,1 @@\n+it.only('c', () => {});\n"
+        )
       )
-    );
-    expect(changes.map(c => [c.kind, c.line, c.text])).toEqual([
-      ['skip', 7, "it.skip('works', () => {"],
-      ['skip', 21, "xit('a', () => {});"],
-      ['skip', 22, "describe.todo('b');"],
-    ]);
+    ).toEqual([]);
   });
 
   it('is silent when the diff only adds tests', () => {
@@ -108,13 +105,13 @@ describe('parseFileDiff', () => {
   });
 
   it('matches moves one for one: two removals need two identical adds', () => {
-    const changes = parseFileDiff(
+    const groups = parseFileDiff(
       'a.test.ts',
       diff(
         '@@ -5,2 +4,0 @@\n-  expect(a).toBe(1);\n-  expect(a).toBe(1);\n@@ -20,0 +18,1 @@\n+  expect(a).toBe(1);\n'
       )
     );
-    expect(changes).toHaveLength(1);
+    expect(groups.flatMap(g => g.removed)).toHaveLength(1);
   });
 
   it('ignores removed non-assertion lines and does not read file headers as lines', () => {
@@ -128,16 +125,37 @@ describe('parseFileDiff', () => {
 });
 
 describe('formatReport / formatPromptSection', () => {
-  const changes = parseFileDiff(
+  const groups = parseFileDiff(
     'dir with space/a.test.ts',
     diff('@@ -10,1 +10,1 @@\n-  expect(x).toBe(3);\n+  expect(x).toBeTruthy();\n')
   );
 
   it('prints the file, line and removed text under one heading', () => {
-    const report = formatReport(changes);
+    const report = formatReport(groups);
     expect(report).toContain(REPORT_HEADING);
     expect(report).toContain('- dir with space/a.test.ts:10 removed: expect(x).toBe(3);');
     expect(report).toContain('added in the same hunk: expect(x).toBeTruthy();');
+  });
+
+  it('says removed or changed, never skipped', () => {
+    expect(REPORT_HEADING).toBe('Assertions removed or changed');
+    expect(formatPromptSection('/r/x.md')).toContain('removed or changed in existing tests');
+    expect(formatPromptSection('/r/x.md')).not.toContain('skipped');
+  });
+
+  it('prints a hunk added lines once, after all of its removals', () => {
+    const grouped = parseFileDiff(
+      'a.test.ts',
+      diff(
+        '@@ -3,2 +3,1 @@\n-  expect(a).toBe(1);\n-  expect(b).toBe(2);\n+  expect(a).toBeTruthy();\n'
+      )
+    );
+    expect(formatReport(grouped).split('\n')).toEqual([
+      `${REPORT_HEADING} (information for the reviewer; never fails the gate):`,
+      '- a.test.ts:3 removed: expect(a).toBe(1);',
+      '- a.test.ts:4 removed: expect(b).toBe(2);',
+      '    added in the same hunk: expect(a).toBeTruthy();',
+    ]);
   });
 
   it('prints nothing when there is nothing to report', () => {
@@ -148,9 +166,7 @@ describe('formatReport / formatPromptSection', () => {
   it('keeps every entry and every added line in the report, and bounds only the preview', () => {
     const many = Array.from({ length: PREVIEW_MAX_ENTRIES + 5 }, (_, i) => ({
       file: 'a.test.ts',
-      line: i + 1,
-      kind: 'removed' as const,
-      text: `expect(v${i}).toBe(${i});`,
+      removed: [{ line: i + 1, text: `expect(v${i}).toBe(${i});` }],
       added: ['one', 'two', 'three', 'four', 'five', 'six'],
     }));
     const full = formatReport(many);
@@ -174,36 +190,16 @@ describe('formatReport / formatPromptSection', () => {
   });
 });
 
-describe('assertion and skip patterns', () => {
+describe('assertion patterns', () => {
   const removed = (line: string) =>
-    parseFileDiff('a.test.ts', diff(`@@ -3,1 +3,0 @@\n-${line}\n`)).map(c => c.text);
-  const added = (line: string) =>
-    parseFileDiff('a.test.ts', diff(`@@ -3,0 +3,1 @@\n+${line}\n`)).map(c => [c.kind, c.text]);
+    parseFileDiff('a.test.ts', diff(`@@ -3,1 +3,0 @@\n-${line}\n`)).flatMap(g =>
+      g.removed.map(r => r.text)
+    );
 
   it.each(['await expect.poll(() => x).toBe(1);', 'expect.soft(a).toBe(2);'])(
     'counts a removed %s',
     line => {
       expect(removed(line)).toEqual([line]);
-    }
-  );
-
-  it.each([
-    "it.skipIf(isCI)('a', () => {});",
-    "test.skipIf(x)('a', () => {});",
-    "describe.skipIf(x)('a', () => {});",
-    "it.runIf(x)('a', () => {});",
-    "test.describe.skip('a', () => {});",
-    "describe.only('a', () => {});",
-    "it.skip.each([1])('a', () => {});",
-    "xtest('a', () => {});",
-  ])('counts an added %s', line => {
-    expect(added(line)).toEqual([['skip', line]]);
-  });
-
-  it.each(['expect(prefs.skip).toBe(3);', 'const skipped = list.skip;', 'edit.skip(1);'])(
-    'does not count an added %s as a skip',
-    line => {
-      expect(added(line)).toEqual([]);
     }
   );
 });
@@ -213,9 +209,16 @@ describe('parseNameStatus', () => {
     const out =
       'M\0a b/x.test.ts\0D\0y.test.ts\0R087\0old dir/o.test.ts\0new dir/n.test.ts\0M\0z.ts\0';
     expect(parseNameStatus(out)).toEqual([
-      { oldPath: 'a b/x.test.ts', newPath: 'a b/x.test.ts' },
-      { oldPath: 'y.test.ts', newPath: 'y.test.ts' },
-      { oldPath: 'old dir/o.test.ts', newPath: 'new dir/n.test.ts' },
+      { oldPath: 'a b/x.test.ts', newPath: 'a b/x.test.ts', deleted: false },
+      { oldPath: 'y.test.ts', newPath: 'y.test.ts', deleted: true },
+      { oldPath: 'old dir/o.test.ts', newPath: 'new dir/n.test.ts', deleted: false },
+    ]);
+  });
+
+  it('treats a test renamed to a non-test name as a deletion, and ignores non-test to test', () => {
+    const out = 'R090\0a b/x.test.ts\0a b/x.fixture.ts\0R100\0a b/helper.ts\0a b/helper.test.ts\0';
+    expect(parseNameStatus(out)).toEqual([
+      { oldPath: 'a b/x.test.ts', newPath: 'a b/x.fixture.ts', deleted: true },
     ]);
   });
 });
@@ -250,32 +253,39 @@ describe('collectAssertionChanges (real git, path with a space)', () => {
     const { repo, base, file } = fixtureRepo();
     writeFileSync(join(repo, file), "it('a', () => {\n  expect(a).toMatchObject({ k: 1 });\n});\n");
     git(repo, 'commit', '-q', '-am', 'weaken');
-    const changes = collectAssertionChanges(base, repo);
-    expect(changes.map(c => [c.file, c.line, c.text])).toEqual([
-      [file, 2, 'expect(a).toEqual({ k: 1 });'],
-      [file, 3, 'expect(b).toBe(2);'],
+    const groups = collectAssertionChanges(base, repo);
+    expect(groups).toEqual([
+      {
+        file,
+        removed: [
+          { line: 2, text: 'expect(a).toEqual({ k: 1 });' },
+          { line: 3, text: 'expect(b).toBe(2);' },
+        ],
+        added: ['expect(a).toMatchObject({ k: 1 });'],
+      },
     ]);
-    expect(changes[0]!.added).toEqual(['expect(a).toMatchObject({ k: 1 });']);
   });
 
   it('fires on a deleted test file', () => {
     const { repo, base, file } = fixtureRepo();
     git(repo, 'rm', '-q', file);
     git(repo, 'commit', '-q', '-m', 'delete');
-    expect(collectAssertionChanges(base, repo).map(c => [c.file, c.line])).toEqual([
+    expect(
+      collectAssertionChanges(base, repo).flatMap(g => g.removed.map(r => [g.file, r.line]))
+    ).toEqual([
       [file, 2],
       [file, 3],
     ]);
   });
 
-  it('fires on an added skip', () => {
+  it('does not fire on an added skip', () => {
     const { repo, base, file } = fixtureRepo();
     writeFileSync(
       join(repo, file),
       "it.skip('a', () => {\n  expect(a).toEqual({ k: 1 });\n  expect(b).toBe(2);\n});\n"
     );
     git(repo, 'commit', '-q', '-am', 'skip');
-    expect(collectAssertionChanges(base, repo).map(c => [c.kind, c.line])).toEqual([['skip', 1]]);
+    expect(collectAssertionChanges(base, repo)).toEqual([]);
   });
 
   it('is silent for added tests, a new test file, a moved assertion and non-test edits', () => {
@@ -301,7 +311,7 @@ describe('collectAssertionChanges renames (real git)', () => {
     expect(collectAssertionChanges(base, repo)).toEqual([]);
   });
 
-  it('reports only the edits of a rename: a weakened assertion and a skip at the destination', () => {
+  it('reports only the edits of a rename: a weakened assertion at the destination', () => {
     const { repo, file } = fixtureRepo();
     mkdirSync(join(repo, 'moved dir'));
     const dest = 'moved dir/renamed.test.ts';
@@ -313,16 +323,50 @@ describe('collectAssertionChanges renames (real git)', () => {
     git(repo, 'mv', file, dest);
     writeFileSync(
       join(repo, dest),
-      filler +
-        "it.skipIf(false)('a', () => {\n  expect(a).toBeTruthy();\n  expect(b).toBe(2);\n});\n"
+      filler + "it('a', () => {\n  expect(a).toBeTruthy();\n  expect(b).toBe(2);\n});\n"
     );
     git(repo, 'add', '-A');
     git(repo, 'commit', '-q', '-m', 'rename and edit');
-    const changes = collectAssertionChanges(grown, repo);
-    expect(changes.map(c => [c.file, c.kind, c.text])).toEqual([
-      [dest, 'removed', 'expect(a).toEqual({ k: 1 });'],
-      [dest, 'skip', "it.skipIf(false)('a', () => {"],
+    const groups = collectAssertionChanges(grown, repo);
+    expect(groups.map(g => [g.file, g.removed.map(r => r.text)])).toEqual([
+      [dest, ['expect(a).toEqual({ k: 1 });']],
     ]);
+  });
+
+  it('reports a pure rename to a non-test name as a deletion of every assertion', () => {
+    const { repo, base, file } = fixtureRepo();
+    git(repo, 'mv', file, 'my app/x.fixture.ts');
+    git(repo, 'commit', '-q', '-m', 'rename out');
+    expect(
+      collectAssertionChanges(base, repo).flatMap(g => g.removed.map(r => [g.file, r.text]))
+    ).toEqual([
+      [file, 'expect(a).toEqual({ k: 1 });'],
+      [file, 'expect(b).toBe(2);'],
+    ]);
+  });
+
+  it('reports a rename to a non-test name with edits as a deletion of the old assertions', () => {
+    const { repo, base, file } = fixtureRepo();
+    git(repo, 'mv', file, 'my app/x.fixture.ts');
+    writeFileSync(
+      join(repo, 'my app/x.fixture.ts'),
+      "it('a', () => {\n  expect(a).toEqual({ k: 1 });\n  expect(b).toBe(2);\n  expect(c).toBe(3);\n});\n"
+    );
+    git(repo, 'add', '-A');
+    git(repo, 'commit', '-q', '-m', 'rename out and edit');
+    expect(
+      collectAssertionChanges(base, repo).flatMap(g => g.removed.map(r => [g.file, r.text]))
+    ).toEqual([
+      [file, 'expect(a).toEqual({ k: 1 });'],
+      [file, 'expect(b).toBe(2);'],
+    ]);
+  });
+
+  it('ignores a non-test file renamed into a test name', () => {
+    const { repo, base } = fixtureRepo();
+    git(repo, 'mv', 'my app/y.ts', 'my app/y.test.ts');
+    git(repo, 'commit', '-q', '-m', 'rename in');
+    expect(collectAssertionChanges(base, repo)).toEqual([]);
   });
 });
 

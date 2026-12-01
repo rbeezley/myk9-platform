@@ -131,7 +131,7 @@ if [ "$POST" = 1 ] && PR="$("$GH" pr view --json number -q .number 2>/dev/null)"
   fi
 fi
 
-# MYK9-2657: assertions the branch removed, changed or skipped in existing tests.
+# MYK9-2657: assertions the branch removed or changed in existing tests.
 # The report holds test source the diff author controls, so it goes to a file and
 # only a fixed sentence naming that file reaches the instructions. Information
 # only (never a verdict input); a failure to compute it adds nothing.

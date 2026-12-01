@@ -226,4 +226,26 @@ describe('pages from newPage() and .or() alternatives', () => {
       flagged(`await next.or(page.getByRole('button', { name: 'Save' })).first().click();`)
     ).toBe(0);
   });
+
+  it('treats a union as page-wide for later selectors unless every branch is scoped', () => {
+    const dialog = "const dialog = page.getByRole('dialog');\n";
+    expect(
+      flagged(
+        `${dialog}await dialog.or(page.locator('main')).getByRole('button', { name: 'Delete' }).first().click();`
+      )
+    ).toBe(1);
+    expect(
+      flagged(
+        `${dialog}await dialog.or(page.getByRole('alertdialog')).getByRole('button', { name: 'Delete' }).first().click();`
+      )
+    ).toBe(0);
+  });
+
+  it('judges a nested union inside a scoped receiver', () => {
+    expect(
+      flagged(
+        `await next.or(other.or(page.getByRole('button', { name: 'Delete' }))).first().click();`
+      )
+    ).toBe(1);
+  });
 });

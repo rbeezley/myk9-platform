@@ -265,22 +265,31 @@ function isScope(seg: Segment, consts: Consts): boolean {
   return false;
 }
 
+/** True when the chain carries a scope anywhere (its base or any segment). */
+function chainScoped(chain: Chain, consts: Consts): boolean {
+  return chain.scopedBase || chain.segments.some(seg => isScope(seg, consts));
+}
+
 /**
  * True when the chain reaches a destructive match before any scope. Each `.or(x)` alternative
- * is its own chain from its own base, so it is judged on its own scope, not the receiver's.
+ * is its own chain from its own base, judged on its own scope (nested unions included), and a
+ * union stays scoped for the selectors after it only when every branch is scoped:
+ * `dialog.or(page.locator('main')).getByRole('button', { name: 'Delete' })` is page-wide.
  */
 function chainFlagged(chain: Chain, clicked: boolean, bind: Bindings): boolean {
   const { consts } = bind;
   let scoped = chain.scopedBase;
   for (const seg of chain.segments) {
+    if (seg.method === 'or' && seg.args[0]) {
+      const alt = flatten(seg.args[0], bind);
+      if (chainFlagged(alt, clicked, bind)) return true;
+      scoped = scoped && chainScoped(alt, consts);
+      continue;
+    }
     if (isScope(seg, consts)) scoped = true;
     // A segment that is itself the destructive match counts only scope seen before it
     // or inside its own selector; handled by checking isScope first.
     if (isDestructive(seg, clicked, consts) && !scoped) return true;
-    if (seg.method === 'or' && seg.args[0]) {
-      const alt = flatten(seg.args[0], bind);
-      if (!alt.scopedBase && chainFlagged(alt, clicked, bind)) return true;
-    }
   }
   return false;
 }
@@ -289,7 +298,6 @@ function chainFlagged(chain: Chain, clicked: boolean, bind: Bindings): boolean {
 export function scanSource(path: string, source: string): Finding[] {
   const sf = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
   const bind = collectBindings(sf);
-  const { consts } = bind;
   const findings: Finding[] = [];
   const visit = (node: ts.Node) => {
     if (

@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { chunkRefs, run, type FetchLike, type ProbeDeps } from './deploy-probe';
+import { chunkRefs, run, variants, type FetchLike, type ProbeDeps } from './deploy-probe';
 
 const ORIGIN = 'https://probe.test';
 const BUNDLE = join(__dirname, 'fixtures/deploy-probe');
@@ -78,10 +78,11 @@ describe('deploy-probe base-tree refusal', () => {
     expect(res.code).toBe(2);
   });
 
-  it('exits 2 on a missing --string or an unknown flag', async () => {
+  it('exits 2 on a missing --string, an unknown flag or a multi-line phrase', async () => {
     const repo = fixtureRepo({ [COPY_PATH]: 'x\n' });
     expect((await probe(repo, [])).code).toBe(2);
     expect((await probe(repo, ['--string', 'p', '--nope'])).code).toBe(2);
+    expect((await probe(repo, ['--string', 'a\nb'])).code).toBe(2);
   });
 });
 
@@ -144,6 +145,27 @@ describe('deploy-probe bundle crawl (recorded bundle, offline)', () => {
     expect(res.code).toBe(3);
   });
 
+  it('exits 3, never "absent", when a chunk body fails mid-read', async () => {
+    const flaky: FetchLike = async url => {
+      const res = await recordedFetch(url);
+      if (!url.endsWith('Page-LAZY55.js')) return res;
+      return { ok: true, status: 200, text: () => Promise.reject(new TypeError('terminated')) };
+    };
+    const res = await probe(repo(), ['--string', 'nope', '--base', 'HEAD', '--url', ORIGIN], flaky);
+    expect(res.code).toBe(3);
+    expect(res.out).not.toContain('absent');
+  });
+
+  it('exits 3, never "absent", when a chunk answers non-2xx', async () => {
+    const gap: FetchLike = async url =>
+      url.endsWith('Page-LAZY55.js')
+        ? { ok: false, status: 500, text: async () => '' }
+        : recordedFetch(url);
+    const res = await probe(repo(), ['--string', 'nope', '--base', 'HEAD', '--url', ORIGIN], gap);
+    expect(res.code).toBe(3);
+    expect(res.out).toContain('incomplete');
+  });
+
   it('exits 3, never "absent", when index.html references no chunk it can read', async () => {
     const bare: FetchLike = async () => ({
       ok: true,
@@ -159,6 +181,13 @@ describe('deploy-probe bundle crawl (recorded bundle, offline)', () => {
   });
 });
 
+describe('variants', () => {
+  it('also searches the \\uXXXX form a minifier emits for non-ASCII', () => {
+    expect(variants('Don’t')).toContain('Don\\u2019t');
+    expect(variants('plain')).toEqual(['plain']);
+  });
+});
+
 describe('chunkRefs', () => {
   it('follows the nested production layout (assets/scripts/<name>-<hash>.js)', () => {
     const text =
@@ -166,6 +195,13 @@ describe('chunkRefs', () => {
     expect(chunkRefs(text, `${ORIGIN}/index.html`, ORIGIN).sort()).toEqual([
       `${ORIGIN}/assets/scripts/index-mcJzETkL.js`,
       `${ORIGIN}/assets/scripts/router-DQfzJG7m.js`,
+    ]);
+  });
+
+  it('never reads x.json or x.js.map as a chunk, and resolves ../ against the parent', () => {
+    const text = '"assets/data/x.json";"./a.json";"assets/m.js.map";import("../up.js")';
+    expect(chunkRefs(text, `${ORIGIN}/assets/scripts/entry.js`, ORIGIN)).toEqual([
+      `${ORIGIN}/assets/up.js`,
     ]);
   });
 

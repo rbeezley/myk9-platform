@@ -66,21 +66,32 @@ export function chunkRefs(text: string, from: string, origin: string): string[] 
     }
   };
   // Absolute URLs are judged whole (an off-origin one must not leak in as a bare assets/ path).
-  const bare = text.replace(/https?:\/\/[^\s"'`)]+?\.js/g, abs => {
+  // `(?![\w.-])` ends a ref at `.js`, so `x.json` or `x.js.map` is never read as `x.js`.
+  const bare = text.replace(/https?:\/\/[^\s"'`)]+?\.js(?![\w.-])/g, abs => {
     add(abs, from);
     return '';
   });
   // Production nests chunks (`assets/scripts/index-<hash>.js`), so allow subdirectories.
-  for (const m of bare.matchAll(/(?:\/)?assets\/(?:[\w.-]+\/)*[\w.-]+\.js/g)) {
+  for (const m of bare.matchAll(/(?:\/)?assets\/(?:[\w.-]+\/)*[\w.-]+\.js(?![\w.-])/g)) {
     add(m[0].replace(/^\/?/, '/'), origin + '/');
   }
-  for (const m of bare.matchAll(/\.\/[\w.-]+\.js/g)) add(m[0], from);
+  // `./x.js` and `../x.js`, whole: matching only `./x.js` inside `../x.js` reads a sibling.
+  for (const m of bare.matchAll(/(?<![\w.])\.{1,2}\/(?:[\w.-]+\/)*[\w.-]+\.js(?![\w.-])/g)) {
+    add(m[0], from);
+  }
   return [...found];
 }
 
-function variants(phrase: string): string[] {
+/** The phrase as a bundle may hold it: raw, JSON-escaped, and with non-ASCII as `\uXXXX`. */
+export function variants(phrase: string): string[] {
   const escaped = JSON.stringify(phrase).slice(1, -1);
-  return escaped === phrase ? [phrase] : [phrase, escaped];
+  const ascii = [...escaped]
+    .map(c => {
+      const code = c.charCodeAt(0);
+      return code > 127 && c.length === 1 ? `\\u${code.toString(16).padStart(4, '0')}` : c;
+    })
+    .join('');
+  return [...new Set([phrase, escaped, ascii])];
 }
 
 export interface CrawlResult {
@@ -98,9 +109,11 @@ export async function crawl(
 ): Promise<CrawlResult> {
   const needles = variants(phrase);
   const hit = (text: string) => needles.some(n => text.includes(n));
+  // Every network step, the body read included, fails as a NetworkError (exit 3), never "absent".
   const get = async (url: string) => {
     try {
-      return await fetchFn(url);
+      const res = await fetchFn(url);
+      return { ok: res.ok, status: res.status, text: res.ok ? await res.text() : '' };
     } catch (e) {
       throw new NetworkError(`${url}: ${(e as Error).message}`);
     }
@@ -108,7 +121,7 @@ export async function crawl(
   const indexUrl = `${origin}/index.html`;
   const index = await get(indexUrl);
   if (!index.ok) throw new NetworkError(`${indexUrl}: HTTP ${index.status}`);
-  const indexText = await index.text();
+  const indexText = index.text;
   if (hit(indexText)) return { foundIn: indexUrl, visited: 1, skipped: [], capped: false };
 
   const queue = chunkRefs(indexText, indexUrl, origin);
@@ -130,7 +143,7 @@ export async function crawl(
       skipped.push(`${url} (HTTP ${res.status})`);
       continue;
     }
-    const text = await res.text();
+    const text = res.text;
     if (hit(text)) return { foundIn: url, visited, skipped, capped };
     for (const next of chunkRefs(text, url, origin)) {
       if (!seen.has(next)) {
@@ -173,6 +186,8 @@ function parseArgs(argv: string[]): Args | string {
     }
   }
   if (!args.phrase) return '--string "<phrase>" is required';
+  // git grep reads a multi-line pattern as one pattern per line, so the refusal would misjudge it.
+  if (/[\r\n]/.test(args.phrase)) return '--string must be one line';
   return args;
 }
 
@@ -223,11 +238,10 @@ export async function run(argv: string[], deps: ProbeDeps): Promise<number> {
     deps.out(`absent (build-sha.txt: ${sha}; ${result.visited} files read)`);
     return 1;
   } catch (e) {
-    if (e instanceof NetworkError) {
-      deps.err(`deploy-probe: network error: ${e.message}`);
-      return 3;
-    }
-    throw e;
+    // Any failure mid-crawl means the graph was not read: 3, never 1 ("absent").
+    const kind = e instanceof NetworkError ? 'network error' : 'error';
+    deps.err(`deploy-probe: ${kind}: ${(e as Error).message}`);
+    return 3;
   }
 }
 
@@ -237,5 +251,11 @@ if (process.argv[1] && /deploy-probe\.ts$/.test(process.argv[1])) {
     cwd: process.cwd(),
     out: line => console.log(line),
     err: line => console.error(line),
-  }).then(code => process.exit(code));
+  }).then(
+    code => process.exit(code),
+    (e: unknown) => {
+      console.error(`deploy-probe: error: ${(e as Error).message}`);
+      process.exit(3);
+    }
+  );
 }

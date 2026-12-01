@@ -23,7 +23,9 @@ import {
   pendingFromPlaces,
   resolveRecipients,
   shouldAlertOnTransition,
+  watcherDogIdsByAuthUser,
   type ProximityEntryRow,
+  type WatchableEntryRow,
   type WatcherRow,
 } from './runProximity.ts';
 import {
@@ -102,33 +104,17 @@ handle<WebhookPayload>(
     }
 
     // Accounts attached to each dog, and the dog's display name.
-    const dogIdsByAuthUser = new Map<string, Set<string>>();
+    const dogIdsByAuthUser = watcherDogIdsByAuthUser(
+      entryRows as unknown as WatchableEntryRow[],
+      pending
+    );
     const dogNameByDogId = new Map<string, string>();
     const entryById = new Map<string, { dogId: string; armband: number | null }>();
 
     for (const raw of entryRows) {
-      const entry = raw as unknown as ProximityEntryRow & {
-        dog?: {
-          call_name?: string | null;
-          owner?: { auth_user_id?: string | null } | null;
-          co_owner?: { auth_user_id?: string | null } | null;
-        } | null;
-        handler?: { auth_user_id?: string | null } | null;
-      };
-
+      const entry = raw as unknown as WatchableEntryRow;
       entryById.set(entry.id, { dogId: entry.dog_id, armband: entry.armband });
       if (entry.dog?.call_name) dogNameByDogId.set(entry.dog_id, entry.dog.call_name);
-
-      for (const authUserId of [
-        entry.dog?.owner?.auth_user_id,
-        entry.dog?.co_owner?.auth_user_id,
-        entry.handler?.auth_user_id,
-      ]) {
-        if (!authUserId) continue;
-        const dogIds = dogIdsByAuthUser.get(authUserId) ?? new Set<string>();
-        dogIds.add(entry.dog_id);
-        dogIdsByAuthUser.set(authUserId, dogIds);
-      }
     }
 
     // Favorites are keyed by (user, show, armband) — the at-show mirror that

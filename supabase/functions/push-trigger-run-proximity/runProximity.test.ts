@@ -3,6 +3,8 @@ import {
   buildProximityPayload,
   pendingFromPlaces,
   resolveRecipients,
+  watcherDogIdsByAuthUser,
+  type WatchableEntryRow,
   type ProximityEntryRow,
   type WatcherRow,
 } from './runProximity';
@@ -183,5 +185,39 @@ describe('buildProximityPayload', () => {
       armband: null,
       ringNumber: null,
     });
+  });
+});
+
+describe('watcherDogIdsByAuthUser (MYK9-2519 review)', () => {
+  it('maps only the handler of the entry that holds a place, not the handler of a withdrawn entry for the same dog', () => {
+    const rows: WatchableEntryRow[] = [
+      { id: 'old', dog_id: 'dog-1', armband: 5, handler: { auth_user_id: 'former-handler' } },
+      { id: 'new', dog_id: 'dog-1', armband: 6, handler: { auth_user_id: 'current-handler' } },
+    ];
+    const pending = pendingFromPlaces(rows, [{ entry_id: 'new', place: 1 }]);
+
+    const map = watcherDogIdsByAuthUser(rows, pending);
+
+    expect([...map.keys()]).toEqual(['current-handler']);
+    expect(
+      resolveRecipients(
+        pending,
+        [...map].map(([authUserId, dogIds]) => watcher({ authUserId, dogIds }))
+      ).map(r => r.authUserId)
+    ).toEqual(['current-handler']);
+  });
+
+  it('collects owner, co-owner and handler of a placed entry', () => {
+    const rows: WatchableEntryRow[] = [
+      {
+        id: 'e1',
+        dog_id: 'dog-1',
+        armband: 1,
+        dog: { owner: { auth_user_id: 'o' }, co_owner: { auth_user_id: 'c' } },
+        handler: { auth_user_id: 'h' },
+      },
+    ];
+    const pending = pendingFromPlaces(rows, [{ entry_id: 'e1', place: 1 }]);
+    expect([...watcherDogIdsByAuthUser(rows, pending).keys()].sort()).toEqual(['c', 'h', 'o']);
   });
 });

@@ -132,6 +132,44 @@ export interface WatcherRow {
   leadDogs: number;
 }
 
+/** An entry row as the queue read returns it, with the accounts attached to the dog. */
+export type WatchableEntryRow = ProximityEntryRow & {
+  dog?: {
+    call_name?: string | null;
+    owner?: { auth_user_id?: string | null } | null;
+    co_owner?: { auth_user_id?: string | null } | null;
+  } | null;
+  handler?: { auth_user_id?: string | null } | null;
+};
+
+/**
+ * The dogs each account owns, co-owns or handles, counting only entries that hold a place in
+ * line. The read also returns withdrawn and scratched rows, and a dog can be re-entered in the
+ * same class with a new handler: matching by dog id from every row would send the former
+ * handler the new entry's alert (MYK9-2519 review).
+ */
+export function watcherDogIdsByAuthUser(
+  entryRows: readonly WatchableEntryRow[],
+  pending: readonly PendingEntry[]
+): Map<string, Set<string>> {
+  const placed = new Set(pending.map(entry => entry.entryId));
+  const dogIdsByAuthUser = new Map<string, Set<string>>();
+  for (const entry of entryRows) {
+    if (!placed.has(entry.id)) continue;
+    for (const authUserId of [
+      entry.dog?.owner?.auth_user_id,
+      entry.dog?.co_owner?.auth_user_id,
+      entry.handler?.auth_user_id,
+    ]) {
+      if (!authUserId) continue;
+      const dogIds = dogIdsByAuthUser.get(authUserId) ?? new Set<string>();
+      dogIds.add(entry.dog_id);
+      dogIdsByAuthUser.set(authUserId, dogIds);
+    }
+  }
+  return dogIdsByAuthUser;
+}
+
 /**
  * Resolve who to push, honouring each watcher's OWN lead-dogs threshold — the
  * client monitor applied one global value because it only ever ran for one

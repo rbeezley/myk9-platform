@@ -46,6 +46,12 @@ describe('brandedEmail (MYK9-2652)', () => {
     expect(html).toContain('Replies are handled in myK9Show.</p>');
   });
 
+  it('prints the copyright in the readable muted grey, not the 2.4:1 light grey', () => {
+    const html = brandedEmail({ body: '<p>x</p>' });
+    expect(html).toMatch(/<p style="color: #6b7280; font-size: 12px; margin: 0;">&copy;/);
+    expect(html).not.toContain('#9ca3af');
+  });
+
   it('paints buttons, callouts and notes in terracotta', () => {
     expect(brandedEmailButton('https://myk9show.com/x', 'Open')).toContain(
       `<a href="https://myk9show.com/x" style="background-color: ${EMAIL_BRAND_COLOR};`

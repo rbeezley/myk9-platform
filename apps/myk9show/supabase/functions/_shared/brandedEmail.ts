@@ -64,7 +64,7 @@ export function brandedEmail({ title, body, footerNote }: BrandedEmailOptions): 
     </div>
     <div style="background-color: #f9fafb; padding: 16px 24px; border-top: 1px solid #e5e7eb; text-align: center;">
       ${note}
-      <p style="color: #9ca3af; font-size: 12px; margin: 0;">&copy; ${new Date().getFullYear()} myK9Show. All rights reserved.</p>
+      <p style="color: ${MUTED}; font-size: 12px; margin: 0;">&copy; ${new Date().getFullYear()} myK9Show. All rights reserved.</p>
     </div>
   </div>
 </body>

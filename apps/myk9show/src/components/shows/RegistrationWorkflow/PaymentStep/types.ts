@@ -138,6 +138,11 @@ export interface SecretaryPaymentManagementProps {
   paymentMethod: PaymentMethod | '';
   /** The Payment Method list's own handler: one way to record a payment. */
   onPaymentMethodChange: (method: PaymentMethod) => void;
+  /**
+   * MYK9-2520: may this person record money taken at the desk? The server refuses
+   * "Paid by cash or check" from anyone else, so the shortcut is not offered.
+   */
+  allowDeskPayment?: boolean | undefined;
 }
 
 /** Shared payment messaging for the wizard's Stripe handoff. */

@@ -20,6 +20,7 @@ const TITLE_ID = 'secretary-desk-payment-title';
 export const SecretaryPaymentManagement: React.FC<SecretaryPaymentManagementProps> = ({
   paymentMethod,
   onPaymentMethodChange,
+  allowDeskPayment = false,
 }) => {
   const isFree = paymentMethod === 'waived';
   const isPaidAtDesk = paymentMethod === 'secretary_paid';
@@ -38,21 +39,23 @@ export const SecretaryPaymentManagement: React.FC<SecretaryPaymentManagementProp
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <PermissionGuard
-              permission={REGISTRATION_PERMISSIONS.MARK_PAYMENT}
-              showFallback={false}
-            >
-              <Button
-                type="button"
-                variant={isPaidAtDesk ? 'default' : 'outline'}
-                aria-pressed={isPaidAtDesk}
-                onClick={() => onPaymentMethodChange('secretary_paid')}
-                className="justify-start"
+            {allowDeskPayment && (
+              <PermissionGuard
+                permission={REGISTRATION_PERMISSIONS.MARK_PAYMENT}
+                showFallback={false}
               >
-                <Check className="h-4 w-4 mr-2" aria-hidden />
-                Paid by cash or check
-              </Button>
-            </PermissionGuard>
+                <Button
+                  type="button"
+                  variant={isPaidAtDesk ? 'default' : 'outline'}
+                  aria-pressed={isPaidAtDesk}
+                  onClick={() => onPaymentMethodChange('secretary_paid')}
+                  className="justify-start"
+                >
+                  <Check className="h-4 w-4 mr-2" aria-hidden />
+                  Paid by cash or check
+                </Button>
+              </PermissionGuard>
+            )}
             <PermissionGuard
               permission={REGISTRATION_PERMISSIONS.OVERRIDE_FEES}
               showFallback={false}
@@ -70,7 +73,7 @@ export const SecretaryPaymentManagement: React.FC<SecretaryPaymentManagementProp
             </PermissionGuard>
           </div>
 
-          {isPaidAtDesk && (
+          {isPaidAtDesk && allowDeskPayment && (
             <PermissionGuard
               permission={REGISTRATION_PERMISSIONS.MARK_PAYMENT}
               showFallback={false}

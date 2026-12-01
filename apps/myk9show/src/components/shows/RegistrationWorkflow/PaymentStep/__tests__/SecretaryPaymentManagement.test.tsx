@@ -44,13 +44,17 @@ vi.mock('@/components/rbac/PermissionGuard', () => ({
 const onPaymentMethodChange = vi.fn();
 const onPaymentDetailsChange = vi.fn();
 
-function renderStep(paymentMethod: PaymentMethod | '' = 'check', canUseDeskPaymentActions = true) {
+function renderStep(
+  paymentMethod: PaymentMethod | '' = 'check',
+  canUseDeskPaymentActions = true,
+  canRecordDeskPayment = canUseDeskPaymentActions
+) {
   return render(
     <PaymentStep
       paymentResolution={makePaymentResolution({
         paymentMethod,
         canUseDeskPaymentActions,
-        canRecordDeskPayment: canUseDeskPaymentActions,
+        canRecordDeskPayment,
       })}
       selectedDogs={['dog-1']}
       paymentMethod={paymentMethod}
@@ -163,4 +167,16 @@ describe('SecretaryPaymentManagement (MYK9-1822)', () => {
     expect(reported).toMatchObject({ receivedMethod: 'cash' });
     expect(() => assertReceivedMethodChosen('secretary_paid', reported, 35)).not.toThrow();
   });
+});
+
+// MYK9-2520: a club admin of this show's club keeps the card and "Make free", but may not
+// record money, so the server would refuse "Paid by cash or check". It is not offered.
+it('does not offer "Paid by cash or check" to someone who may not record money', () => {
+  renderStep('secretary_paid', true, false);
+  const card = within(deskCard());
+  expect(card.getByRole('button', { name: /Make free/ })).toBeInTheDocument();
+  expect(card.queryByRole('button', { name: /Paid by cash or check/ })).not.toBeInTheDocument();
+  expect(
+    card.queryByText('Now choose cash or check under Payment Method.')
+  ).not.toBeInTheDocument();
 });

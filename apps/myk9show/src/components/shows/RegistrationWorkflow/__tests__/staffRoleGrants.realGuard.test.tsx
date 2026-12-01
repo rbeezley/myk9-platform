@@ -174,7 +174,11 @@ describe('staff roles keep the mail-in payment and status controls (MYK9-2440)',
   it('the secretary-paid hint needs the mark_payment code, not just override_fees', () => {
     rbac.grants = ['registration:override_fees'];
     render(
-      <SecretaryPaymentManagement paymentMethod="secretary_paid" onPaymentMethodChange={vi.fn()} />
+      <SecretaryPaymentManagement
+        paymentMethod="secretary_paid"
+        onPaymentMethodChange={vi.fn()}
+        allowDeskPayment
+      />
     );
     expect(screen.queryByText(/Now choose cash or check/)).not.toBeInTheDocument();
   });
@@ -182,14 +186,24 @@ describe('staff roles keep the mail-in payment and status controls (MYK9-2440)',
   it('the desk card gives each shortcut only to the code that guards it (MYK9-2520)', () => {
     rbac.grants = ['registration:mark_payment'];
     const paidOnly = render(
-      <SecretaryPaymentManagement paymentMethod="" onPaymentMethodChange={vi.fn()} />
+      <SecretaryPaymentManagement
+        paymentMethod=""
+        onPaymentMethodChange={vi.fn()}
+        allowDeskPayment
+      />
     );
     expect(screen.getByRole('button', { name: /Paid by cash or check/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Make free/ })).not.toBeInTheDocument();
     paidOnly.unmount();
 
     rbac.grants = ['registration:override_fees'];
-    render(<SecretaryPaymentManagement paymentMethod="" onPaymentMethodChange={vi.fn()} />);
+    render(
+      <SecretaryPaymentManagement
+        paymentMethod=""
+        onPaymentMethodChange={vi.fn()}
+        allowDeskPayment
+      />
+    );
     expect(screen.getByRole('button', { name: /Make free/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Paid by cash or check/ })).not.toBeInTheDocument();
   });

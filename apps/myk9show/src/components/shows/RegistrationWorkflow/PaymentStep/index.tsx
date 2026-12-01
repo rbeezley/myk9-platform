@@ -251,6 +251,7 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
         <SecretaryPaymentManagement
           paymentMethod={effectivePaymentMethod}
           onPaymentMethodChange={handlePaymentMethodSelect}
+          allowDeskPayment={canRecordDeskPayment}
         />
       )}
 

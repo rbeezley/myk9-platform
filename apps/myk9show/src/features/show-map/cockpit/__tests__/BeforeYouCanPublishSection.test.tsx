@@ -158,6 +158,32 @@ describe('BeforeYouCanPublishSection (MYK9-2643)', () => {
     expect(await screen.findByText(/Before you publish, AKC still needs:/)).toBeInTheDocument();
   });
 
+  it('inside the window leaves the unpublished premium to the premium line, not the blocker list', async () => {
+    harness.blockers = {
+      state: 'ready',
+      blockers: [
+        { key: 'premium_not_published', waitingOn: 'secretary', eta: null },
+        { key: 'entry_dates_missing', waitingOn: 'secretary', eta: null },
+      ],
+    };
+    render(
+      <ReadyForShowDaySection
+        show={{ ...show, status: 'draft' }}
+        trials={[trial('AKC')]}
+        classes={classes}
+        judges={fromAny<never, unknown>(judges)}
+        now={new Date('2026-10-15T16:00:00Z')}
+        entryBreakdownByClassId={new Map([['c1', { entered: 4, pending: 0 }]])}
+        paperwork={{ available: true, byClassId: new Map() }}
+        printTrackingInUse={false}
+      />
+    );
+    const list = await screen.findByTestId('publish-blockers');
+    const hrefs = Array.from(list.querySelectorAll('a')).map(a => a.getAttribute('href'));
+    expect(hrefs).not.toContain('/shows/show-1/about#setup-publish-premium');
+    expect(hrefs.length).toBe(1);
+  });
+
   it('inside the window lists the missing facts while the publish read has not answered', async () => {
     harness.publishInfoData = undefined;
     render(

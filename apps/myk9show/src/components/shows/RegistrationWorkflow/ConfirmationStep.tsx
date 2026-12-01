@@ -37,6 +37,7 @@ import {
 import type { ReceiptData } from './ConfirmationStep.helpers';
 import type { ConfirmationStepProps, DogClassDetails } from './ConfirmationStep.types';
 import { ConfirmationEntryDetails } from './ConfirmationEntryDetails';
+import { useCanUseDeskPaymentActions } from './PaymentStep/useCanUseDeskPaymentActions';
 import { RegistrationManagementPanel } from './RegistrationManagementPanel';
 import { sendRegistrationConfirmationEmail } from './sendRegistrationConfirmationEmail';
 import { formatConfirmationNumberLabel } from '@/features/registration/confirmationNumberDisplay';
@@ -77,6 +78,7 @@ export const ConfirmationStep: React.FC<ConfirmationStepProps> = ({
   const { classes = [] } = useClassStoreCompat();
 
   const show = shows.find(s => s.id === showId);
+  const canManageThisShow = useCanUseDeskPaymentActions(show?.clubId);
   const receiptClassSelections = filterClassSelectionsToCreatedOutcomes(
     classSelections,
     entryOutcomes
@@ -389,6 +391,7 @@ export const ConfirmationStep: React.FC<ConfirmationStepProps> = ({
 
       {/* Secretary Management Tools */}
       <RegistrationManagementPanel
+        allowManage={canManageThisShow}
         registrationNumber={registrationNumber}
         selectedDogs={receiptSelectedDogs}
         classSelectionsCount={classSelectionsCount}

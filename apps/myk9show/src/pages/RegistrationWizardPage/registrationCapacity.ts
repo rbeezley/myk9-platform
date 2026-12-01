@@ -5,6 +5,11 @@ export interface RegistrationCapacityState {
   waitlistClassIds: Set<string>;
   blockedClassIds: Set<string>;
   unknownClassIds: Set<string>;
+  /**
+   * MYK9-2673: every selected class is a waitlist request, so nothing is due
+   * and the Payment step must not say "pay".
+   */
+  waitlistOnly: boolean;
 }
 
 /**
@@ -39,5 +44,8 @@ export function getRegistrationCapacityState(
     [...selectedClassIds].filter(classId => !knownClassIds.has(classId))
   );
 
-  return { waitlistClassIds, blockedClassIds, unknownClassIds };
+  const waitlistOnly =
+    selectedClassIds.size > 0 && [...selectedClassIds].every(id => waitlistClassIds.has(id));
+
+  return { waitlistClassIds, blockedClassIds, unknownClassIds, waitlistOnly };
 }

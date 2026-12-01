@@ -162,7 +162,7 @@ export function buildFullChipReason(input: FullReasonInput): string | null {
   if (!target || !target.isFull) return null;
 
   const opening = whatIsFull(target, availability);
-  const waitlist = target.allowsWaitlist ? ' — you can join the waitlist.' : '.';
+  const waitlist = target.allowsWaitlist ? '. You can join the waitlist.' : '.';
 
   const alternative = openAlternative(target, availability);
   if (alternative) return `${opening}${waitlist} ${describeAlternative(alternative)}`;

@@ -99,6 +99,7 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
     waitlistClassIds,
     noEntryFeeClassIds,
     blockedClassIds,
+    waitlistOnly,
     armbandAssignments,
     entryOutcomes,
     createdEntryOutcomes,
@@ -190,7 +191,7 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
         onNext={handleNext}
         nextLabel={
           currentStepId === 'payment'
-            ? getPaymentSubmitLabel(registrationData.paymentMethod, payAmountDueCents)
+            ? getPaymentSubmitLabel(registrationData.paymentMethod, payAmountDueCents, waitlistOnly)
             : 'Next'
         }
         backLabel={currentStep === 0 ? 'Cancel' : 'Back'}
@@ -214,6 +215,7 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
         capacityUnavailable={capacityUnavailable}
         feeTier={entryWindowTimezoneState}
         waitlistClassIds={waitlistClassIds}
+        waitlistOnly={waitlistOnly}
         noEntryFeeClassIds={noEntryFeeClassIds}
         staffWorkflow={isStaff}
         {...(isPaymentStep

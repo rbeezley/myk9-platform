@@ -39,3 +39,25 @@ describe('getPaymentSubmitLabel with the amount due (MYK9-1964)', () => {
     }
   );
 });
+
+describe('getPaymentSubmitLabel for a waitlist-only selection (MYK9-2673)', () => {
+  it.each([
+    ['credit_card', 0],
+    ['credit_card', null],
+    ['check', null],
+    ['cash', null],
+  ] satisfies Array<[PaymentMethod, number | null]>)(
+    'says "Join waitlist", never pay, for %s',
+    (method, amount) => {
+      expect(getPaymentSubmitLabel(method, amount, true)).toBe('Join waitlist');
+    }
+  );
+
+  it('says "Join waitlist" with no method chosen', () => {
+    expect(getPaymentSubmitLabel(undefined, null, true)).toBe('Join waitlist');
+  });
+
+  it('leaves a mixed cart naming the payable amount', () => {
+    expect(getPaymentSubmitLabel('credit_card', 3210, false)).toBe('Pay $32.10');
+  });
+});

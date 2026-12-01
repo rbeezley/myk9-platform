@@ -222,6 +222,7 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
       ) : (
         <PaymentMethodSelector
           paymentMethod={effectivePaymentMethod}
+          hostingClubName={show?.clubName}
           onPaymentMethodChange={handlePaymentMethodSelect}
           onPaymentDetailsChange={onPaymentDetailsChange}
           getInitialDetails={getPaymentDetails}

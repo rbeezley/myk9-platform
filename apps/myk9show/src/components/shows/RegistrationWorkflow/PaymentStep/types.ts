@@ -93,6 +93,8 @@ export interface FeeCalculationResult {
 /** Props for the PaymentMethodSelector sub-component. */
 export interface PaymentMethodSelectorProps {
   paymentMethod: PaymentMethod | '';
+  /** The show's hosting club, named as the check payee when known. */
+  hostingClubName?: string | undefined;
   onPaymentMethodChange: (method: PaymentMethod) => void;
   /** Fired whenever any payment-detail field changes (check number, date, reference, notes). */
   onPaymentDetailsChange?: ((details: PaymentDetails) => void) | undefined;

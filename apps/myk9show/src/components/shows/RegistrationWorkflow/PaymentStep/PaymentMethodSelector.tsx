@@ -18,6 +18,7 @@ import { PaymentOptionCard } from './PaymentOptionCard';
 
 export const PaymentMethodSelector: React.FC<PaymentMethodSelectorProps> = ({
   paymentMethod,
+  hostingClubName,
   onPaymentMethodChange,
   onPaymentDetailsChange,
   acceptedMethods,
@@ -42,6 +43,7 @@ export const PaymentMethodSelector: React.FC<PaymentMethodSelectorProps> = ({
   } = usePaymentDetailsFields(getInitialDetails, onPaymentDetailsChange);
 
   const showCheck = acceptedMethods?.check ?? true;
+  const checkPayee = hostingClubName?.trim() || 'the hosting club';
   const showCash = acceptedMethods?.cash ?? true;
 
   const handleCheckNumberChange = (value: string) => update({ checkNumber: value });
@@ -104,7 +106,7 @@ export const PaymentMethodSelector: React.FC<PaymentMethodSelectorProps> = ({
                 selected={paymentMethod === 'check'}
                 icon={FileText}
                 title="Check (pay at show)"
-                description="Bring check made payable to hosting club"
+                description={`Bring check made payable to ${checkPayee}`}
                 onSelect={handleSelect}
               />
             )}
@@ -113,7 +115,7 @@ export const PaymentMethodSelector: React.FC<PaymentMethodSelectorProps> = ({
               <div className="ml-4 space-y-3 border-l-2 border-primary/20 pl-4">
                 <Alert>
                   <AlertDescription>
-                    Please bring your check made payable to the hosting club on the day of the show.
+                    Please bring your check made payable to {checkPayee} on the day of the show.
                   </AlertDescription>
                 </Alert>
                 <div>

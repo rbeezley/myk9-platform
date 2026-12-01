@@ -16,11 +16,16 @@ import type { PaymentMethod } from '@/types/show-registration-types';
  * the label names it ("Pay $32.10"), the same figure the step's total shows.
  * `amountDueCents` is that total; null or zero (not yet known, nothing to pay)
  * keeps the plain card label.
+ *
+ * MYK9-2673: when every selected class is a waitlist request nothing is
+ * charged, whatever method is preselected, so the label says what happens.
  */
 export function getPaymentSubmitLabel(
   paymentMethod: PaymentMethod | undefined,
-  amountDueCents: number | null = null
+  amountDueCents: number | null = null,
+  waitlistOnly = false
 ): string {
+  if (waitlistOnly) return 'Join waitlist';
   switch (paymentMethod) {
     case 'credit_card':
       return amountDueCents !== null && amountDueCents > 0

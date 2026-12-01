@@ -193,7 +193,7 @@ describe('paper check mutations (online only)', () => {
 
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith(
-        'The scores changed since you ticked them. Check them again.'
+        'These results were just updated. Look them over, then release again.'
       )
     );
   });

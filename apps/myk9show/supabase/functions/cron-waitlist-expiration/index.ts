@@ -176,11 +176,7 @@ Deno.serve(async req => {
 
       // Queue the exhibitor's expiry notice for every offer that has none, the ones
       // expired above and any an earlier run could not queue (MYK9-2608).
-      const queuedExpiryNotices = await queueMissedExpiryNotices(
-        supabase,
-        Date.now(),
-        results.errors
-      );
+      const queuedExpiryNotices = await queueMissedExpiryNotices(supabase, results.errors);
 
       // Offer every free spot, including the ones the expiries above just freed
       // (no skipped tick), and spots opened by withdrawals or pulls.

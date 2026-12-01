@@ -2,77 +2,48 @@
 import { describe, expect, it } from 'vitest';
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.49.1';
 import { dispatchQueuedWaitlistEvents } from '../_shared/waitlistNotificationDispatch';
-import { needsExpiryNotice, queueMissedExpiryNotices } from './expiryNoticeSweep';
+import { queueMissedExpiryNotices } from './expiryNoticeSweep';
 
-interface Entry {
-  id: string;
-  status: string;
-  offered_at: string | null;
-  offer_expires_at: string;
-  joined_via: string | null;
-}
 interface EventRow {
   id: string;
   waitlist_entry_id: string;
-  offer_cycle_at: string;
   event_type: string;
 }
 
-const NOW = Date.parse('2026-12-01T12:00:00Z');
-const entry = (id: string, over: Partial<Entry> = {}): Entry => ({
-  id,
-  status: 'expired',
-  offered_at: '2026-11-30T08:00:00+00:00',
-  offer_expires_at: '2026-11-30T20:00:00+00:00',
-  joined_via: 'online',
-  ...over,
-});
-
-// An in-memory waitlist_entries + waitlist_notification_events that answers the
-// sweep's query (status, offered_at, offer_expires_at filters, embedded events)
-// and the idempotent enqueue RPC the way the live database does.
-function world(entries: Entry[], events: EventRow[] = [], failEnqueue: Set<string> = new Set()) {
-  const rpcCalls: Array<{ id: string; type: string }> = [];
+// An in-memory stand-in for the two RPCs the sweep uses. The list RPC returns
+// the entries with no 'expired' event yet (what the SQL function does; its own
+// behavior is covered by supabase/tests/myk9_2608_missing_expiry_notice_test.sql),
+// and the enqueue RPC is idempotent like the live one.
+function world(
+  entryIds: string[],
+  events: EventRow[] = [],
+  failEnqueue: Set<string> = new Set(),
+  listError: string | null = null
+) {
+  const rpcCalls: Array<[string, unknown]> = [];
   const supabase = {
-    from: () => {
-      const filters: Array<(e: Entry) => boolean> = [];
-      const chain = {
-        select: () => chain,
-        eq: (col: keyof Entry, value: string) => (filters.push(e => e[col] === value), chain),
-        not: (col: keyof Entry) => (filters.push(e => e[col] !== null), chain),
-        gte: (col: keyof Entry, value: string) => (filters.push(e => `${e[col]}` >= value), chain),
-        order: () => chain,
-        range: async (from: number, to: number) => ({
-          data: entries
-            .filter(e => filters.every(f => f(e)))
-            .slice(from, to + 1)
-            .map(e => ({
-              ...e,
-              waitlist_notification_events: events.filter(ev => ev.waitlist_entry_id === e.id),
-            })),
+    rpc: async (fn: string, args: Record<string, unknown>) => {
+      rpcCalls.push([fn, args]);
+      if (fn === 'list_waitlist_entries_missing_expiry_notice') {
+        if (listError) return { data: null, error: { message: listError } };
+        return {
+          data: entryIds.filter(
+            id => !events.some(e => e.waitlist_entry_id === id && e.event_type === 'expired')
+          ),
           error: null,
-        }),
-      };
-      return chain;
-    },
-    rpc: async (fn: string, args: { p_waitlist_entry_id: string; p_event_type: string }) => {
+        };
+      }
       expect(fn).toBe('enqueue_waitlist_notification_event');
-      const id = args.p_waitlist_entry_id;
-      rpcCalls.push({ id, type: args.p_event_type });
+      const id = args.p_waitlist_entry_id as string;
       if (failEnqueue.has(id)) return { data: null, error: { message: 'connection reset' } };
-      const row = entries.find(e => e.id === id)!;
       let event = events.find(
-        ev =>
-          ev.waitlist_entry_id === id &&
-          ev.offer_cycle_at === row.offered_at &&
-          ev.event_type === args.p_event_type
+        e => e.waitlist_entry_id === id && e.event_type === args.p_event_type
       );
       if (!event) {
         event = {
           id: `event-${events.length + 1}`,
           waitlist_entry_id: id,
-          offer_cycle_at: row.offered_at!,
-          event_type: args.p_event_type,
+          event_type: args.p_event_type as string,
         };
         events.push(event);
       }
@@ -84,24 +55,30 @@ function world(entries: Entry[], events: EventRow[] = [], failEnqueue: Set<strin
 
 describe('expiry notice sweep (MYK9-2608)', () => {
   it('a notice that failed to queue on one run is queued on the next, and the exhibitor is told', async () => {
-    const w = world([entry('w1'), entry('w2')], [], new Set(['w1']));
-
+    const events: EventRow[] = [];
     const firstErrors: string[] = [];
-    const first = await queueMissedExpiryNotices(w.supabase, NOW, firstErrors);
+    const first = await queueMissedExpiryNotices(
+      world(['w1', 'w2'], events, new Set(['w1'])).supabase,
+      firstErrors
+    );
     expect(firstErrors).toEqual(['Expiry notice w1: enqueue failed']);
     expect(first.map(e => e.waitlist_entry_id)).toEqual(['w2']);
 
     const secondErrors: string[] = [];
-    const failing = new Set<string>();
-    const fixed = world([entry('w1'), entry('w2')], w.events.slice(), failing);
-    const second = await queueMissedExpiryNotices(fixed.supabase, NOW, secondErrors);
+    const next = world(['w1', 'w2'], events);
+    const second = await queueMissedExpiryNotices(next.supabase, secondErrors);
     expect(secondErrors).toEqual([]);
     expect(second).toEqual([
       { event_id: expect.any(String), waitlist_entry_id: 'w1', event_type: 'expired' },
     ]);
-    expect(fixed.rpcCalls).toEqual([{ id: 'w1', type: 'expired' }]);
+    expect(next.rpcCalls).toEqual([
+      ['list_waitlist_entries_missing_expiry_notice', { p_limit: 500 }],
+      [
+        'enqueue_waitlist_notification_event',
+        { p_waitlist_entry_id: 'w1', p_event_type: 'expired' },
+      ],
+    ]);
 
-    // The queued event reaches the dispatcher, which tells the exhibitor.
     const calls: Array<{ url: string; body: unknown }> = [];
     const realFetch = globalThis.fetch;
     globalThis.fetch = (async (url: string, init: RequestInit) => {
@@ -126,80 +103,19 @@ describe('expiry notice sweep (MYK9-2608)', () => {
     ]);
   });
 
-  it('an offer already notified for its current cycle is not queued again', async () => {
-    const w = world(
-      [entry('w1')],
-      [
-        {
-          id: 'e1',
-          waitlist_entry_id: 'w1',
-          offer_cycle_at: '2026-11-30T08:00:00Z',
-          event_type: 'expired',
-        },
-      ]
-    );
+  it('an offer already notified is not queued again', async () => {
+    const w = world(['w1'], [{ id: 'e1', waitlist_entry_id: 'w1', event_type: 'expired' }]);
     const errors: string[] = [];
-    expect(await queueMissedExpiryNotices(w.supabase, NOW, errors)).toEqual([]);
-    expect(w.rpcCalls).toEqual([]);
+    expect(await queueMissedExpiryNotices(w.supabase, errors)).toEqual([]);
+    expect(w.rpcCalls.map(([fn]) => fn)).toEqual(['list_waitlist_entries_missing_expiry_notice']);
     expect(errors).toEqual([]);
   });
 
-  it('skips mail-in offers, offers outside the lookback and entries that are not expired', async () => {
-    const w = world([
-      entry('mail', { joined_via: 'mail_in' }),
-      entry('old', { offer_expires_at: '2026-11-20T20:00:00+00:00' }),
-      entry('reoffered', { status: 'offered' }),
-    ]);
-    expect(await queueMissedExpiryNotices(w.supabase, NOW, [])).toEqual([]);
-    expect(w.rpcCalls).toEqual([]);
-  });
-
-  it('a re-offered entry is judged on its new cycle, not the old cycle notice', async () => {
-    const oldCycleNotice: EventRow = {
-      id: 'e1',
-      waitlist_entry_id: 'w1',
-      offer_cycle_at: '2026-11-25T08:00:00+00:00',
-      event_type: 'expired',
-    };
-    const expiredAgain = entry('w1');
-    const w = world([expiredAgain], [oldCycleNotice]);
-    const queued = await queueMissedExpiryNotices(w.supabase, NOW, []);
-    expect(queued.map(e => e.waitlist_entry_id)).toEqual(['w1']);
-    expect(w.events.map(e => e.offer_cycle_at)).toEqual([
-      '2026-11-25T08:00:00+00:00',
-      '2026-11-30T08:00:00+00:00',
-    ]);
-  });
-
-  it('a notice event of another type does not count as the expiry notice', () => {
-    expect(
-      needsExpiryNotice({
-        id: 'w1',
-        offered_at: '2026-11-30T08:00:00+00:00',
-        joined_via: 'online',
-        waitlist_notification_events: [
-          { offer_cycle_at: '2026-11-30T08:00:00+00:00', event_type: 'offered' },
-        ],
-      })
-    ).toBe(true);
-  });
-
   it('a read error is reported once and nothing is queued', async () => {
-    const supabase = {
-      from: () => {
-        const chain = {
-          select: () => chain,
-          eq: () => chain,
-          not: () => chain,
-          gte: () => chain,
-          order: () => chain,
-          range: async () => ({ data: null, error: { message: 'statement timeout' } }),
-        };
-        return chain;
-      },
-    } as unknown as SupabaseClient;
+    const w = world(['w1'], [], new Set(), 'statement timeout');
     const errors: string[] = [];
-    expect(await queueMissedExpiryNotices(supabase, NOW, errors)).toEqual([]);
+    expect(await queueMissedExpiryNotices(w.supabase, errors)).toEqual([]);
     expect(errors).toEqual(['Fetch expiry notices: statement timeout']);
+    expect(w.rpcCalls).toHaveLength(1);
   });
 });

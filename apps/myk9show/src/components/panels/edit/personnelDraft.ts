@@ -35,13 +35,23 @@ export interface PersonnelDraft {
   picks: Partial<Record<PersonnelRole, PersonnelPick>>;
   /** Address text for the official the field shows (the pick, else the saved holder). */
   addresses: Partial<Record<AddressRole, string>>;
+  /**
+   * The person the field showed when its address was typed. Save names this person, so the
+   * server refuses (P0002) when someone else replaced the official in the meantime.
+   */
+  addressHolders: Partial<Record<AddressRole, string>>;
   /** null: the committee is as the server has it. */
   committee: CommitteeDraft | null;
 }
 
 export type PersonnelErrors = Partial<Record<PersonnelField, string>>;
 
-export const EMPTY_PERSONNEL_DRAFT: PersonnelDraft = { picks: {}, addresses: {}, committee: null };
+export const EMPTY_PERSONNEL_DRAFT: PersonnelDraft = {
+  picks: {},
+  addresses: {},
+  addressHolders: {},
+  committee: null,
+};
 
 export const NEW_MEMBER_PREFIX = 'new:';
 export const CLUB_MEMBER_PREFIX = 'club:';

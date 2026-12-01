@@ -26,8 +26,11 @@ export interface PersonnelDraftApi {
   dirty: boolean;
   /** `pick` null puts the role back to what the server has. Replacing an official drops that role's address draft. */
   setPick: (role: PersonnelRole, pick: PersonnelPick | null) => void;
-  /** `text` null puts the address back to what the server has. */
-  setAddress: (role: AddressRole, text: string | null) => void;
+  /**
+   * `text` null puts the address back to what the server has. `holderId` is the person the field
+   * shows (the saved holder); Save names that person so a replaced official is not overwritten.
+   */
+  setAddress: (role: AddressRole, text: string | null, holderId?: string) => void;
   setCommittee: (committee: CommitteeDraft | null) => void;
   /** Writes the draft. Resolves true when every part saved. */
   save: () => Promise<boolean>;
@@ -62,8 +65,12 @@ export function usePersonnelDraftState(showId: string): PersonnelDraftApi {
         delete picks[role];
         if (pick) picks[role] = pick;
         const addresses = { ...prev.addresses };
-        if (role !== 'steward') delete addresses[role];
-        return { ...prev, picks, addresses };
+        const addressHolders = { ...prev.addressHolders };
+        if (role !== 'steward') {
+          delete addresses[role];
+          delete addressHolders[role];
+        }
+        return { ...prev, picks, addresses, addressHolders };
       });
       clearError(role);
       if (role !== 'steward')
@@ -73,12 +80,19 @@ export function usePersonnelDraftState(showId: string): PersonnelDraftApi {
   );
 
   const setAddress = useCallback(
-    (role: AddressRole, text: string | null) => {
+    (role: AddressRole, text: string | null, holderId?: string) => {
       setDraft(prev => {
         const addresses = { ...prev.addresses };
+        const addressHolders = { ...prev.addressHolders };
         delete addresses[role];
-        if (text !== null) addresses[role] = text;
-        return { ...prev, addresses };
+        delete addressHolders[role];
+        if (text !== null) {
+          addresses[role] = text;
+          // Kept from the first keystroke: a pick has its own person, so only a saved holder counts.
+          const holder = holderId ?? prev.addressHolders[role];
+          if (holder) addressHolders[role] = holder;
+        }
+        return { ...prev, addresses, addressHolders };
       });
       clearError(role === 'chairman' ? 'chairmanAddress' : 'secretaryAddress');
     },

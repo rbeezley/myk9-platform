@@ -150,7 +150,9 @@ export function ShowOfficialsEditor({ showId }: ShowOfficialsEditorProps) {
         roleLabel={ROLE_LABELS[role]}
         value={draft.addresses[role] ?? saved}
         error={errors[role === 'chairman' ? 'chairmanAddress' : 'secretaryAddress']}
-        onChange={text => setAddress(role, text === saved ? null : text)}
+        onChange={text =>
+          setAddress(role, text === saved ? null : text, pick ? undefined : server?.personId)
+        }
       />
     );
   };

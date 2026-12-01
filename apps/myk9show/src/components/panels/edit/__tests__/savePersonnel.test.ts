@@ -257,6 +257,29 @@ describe('savePersonnel', () => {
       );
     });
 
+    it('names the official the field showed, so a replaced official is refused, not overwritten', async () => {
+      // Typed while c1 was shown; another manager has since made c2 the Chair.
+      h.officials.chairmen = [holder('c2', 'Dana', 'Reyes')];
+      h.rpc.mockImplementation(async (_name: string, args: { p_person_id: string }) =>
+        args.p_person_id === 'c2' ? { error: null } : { error: { code: 'P0002', message: 'gone' } }
+      );
+      const result = await savePersonnel(
+        SHOW,
+        draftOf({ addresses: { chairman: 'PO Box 9' }, addressHolders: { chairman: 'c1' } })
+      );
+      expect(h.rpc).toHaveBeenCalledWith('set_show_official_mailing_address', {
+        p_show_id: SHOW,
+        p_role_name: 'chairman',
+        p_person_id: 'c1',
+        p_address: 'PO Box 9',
+      });
+      expect(result.errors.chairmanAddress).toBe(
+        'This official was changed by someone else. Refresh this page to see who it is now.'
+      );
+      expect(result.remaining.addresses.chairman).toBe('PO Box 9');
+      expect(result.remaining.addressHolders.chairman).toBe('c1');
+    });
+
     it('says to reconnect when offline', async () => {
       h.officials.chairmen = [holder('c1', 'Caleb', 'Morgan')];
       vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
@@ -340,6 +363,101 @@ describe('savePersonnel', () => {
       expect(h.copyClubCommitteeToShow).not.toHaveBeenCalled();
       expect(result.errors.committee).toContain('already has its own committee');
       expect(result.remaining.committee).toEqual(committee);
+    });
+
+    describe('retry after a partial failure', () => {
+      let nextId = 0;
+      let failOn: string | null = null;
+      beforeEach(() => {
+        nextId = 0;
+        failOn = null;
+        h.addCommitteeMember.mockImplementation(async (_scope: unknown, target: unknown) => {
+          nextId += 1;
+          const name = (target as { displayName: string }).displayName;
+          if (name === failOn) throw new Error('network');
+          h.rows.push(row(`row-${nextId}`, name, h.rows.length));
+        });
+      });
+      const added = (name: string) =>
+        h.addCommitteeMember.mock.calls.filter(c => c[1].displayName === name);
+      const member = (n: number, name: string) => ({
+        id: `new:${n}`,
+        name,
+        target: { displayName: name },
+      });
+
+      it("adds each new member exactly once to the show's own list", async () => {
+        h.rows = [row('a', 'Olive', 0)];
+        const committee = {
+          kind: 'own' as const,
+          copiedFromClub: false,
+          members: [
+            { id: 'a', name: 'Olive' },
+            member(1, 'Ann'),
+            member(2, 'Bob'),
+            member(3, 'Cy'),
+          ],
+        };
+        failOn = 'Cy';
+
+        const first = await savePersonnel(SHOW, draftOf({ committee }));
+        expect(first.errors.committee).toMatch(/couldn.t save the committee/i);
+        expect(first.remaining.committee).toEqual({
+          kind: 'own',
+          copiedFromClub: false,
+          members: [
+            { id: 'a', name: 'Olive' },
+            { id: 'row-1', name: 'Ann' },
+            { id: 'row-2', name: 'Bob' },
+            member(3, 'Cy'),
+          ],
+        });
+
+        failOn = null;
+        const second = await savePersonnel(SHOW, draftOf({ committee: first.remaining.committee }));
+        expect(second.errors).toEqual({});
+        expect(added('Ann')).toHaveLength(1);
+        expect(added('Bob')).toHaveLength(1);
+        expect(added('Cy')).toHaveLength(2);
+        expect(h.rows.map(r => r.name)).toEqual(['Olive', 'Ann', 'Bob', 'Cy']);
+      });
+
+      it('finishes a copied-from-club list on retry instead of refusing it', async () => {
+        h.copyClubCommitteeToShow.mockImplementation(async () => {
+          h.rows = [row('r0', 'Pat Chair', 0), row('r1', 'Sam Typed', 1)];
+        });
+        const committee = {
+          kind: 'own' as const,
+          copiedFromClub: true,
+          members: [
+            { id: 'club:0', name: 'Pat Chair' },
+            { id: 'club:1', name: 'Sam Typed' },
+            member(1, 'Ann'),
+            member(2, 'Bob'),
+          ],
+        };
+        failOn = 'Bob';
+
+        const first = await savePersonnel(SHOW, draftOf({ committee }));
+        expect(first.remaining.committee).toEqual({
+          kind: 'own',
+          copiedFromClub: false,
+          members: [
+            { id: 'r0', name: 'Pat Chair' },
+            { id: 'r1', name: 'Sam Typed' },
+            { id: 'row-1', name: 'Ann' },
+            member(2, 'Bob'),
+          ],
+        });
+
+        failOn = null;
+        const second = await savePersonnel(SHOW, draftOf({ committee: first.remaining.committee }));
+        expect(second.errors).toEqual({});
+        expect(h.copyClubCommitteeToShow).toHaveBeenCalledTimes(1);
+        expect(added('Ann')).toHaveLength(1);
+        expect(added('Bob')).toHaveLength(2);
+        expect(h.rows.map(r => r.name)).toEqual(['Pat Chair', 'Sam Typed', 'Ann', 'Bob']);
+      });
     });
 
     it('keeps the draft and says so when a write fails', async () => {

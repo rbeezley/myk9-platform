@@ -138,8 +138,16 @@ async function saveMailingAddress(
   }
 }
 
-/** Brings the show's own committee rows to the draft's list: removes, reorders, then adds. */
-async function saveCommittee(showId: string, draft: CommitteeDraft): Promise<void> {
+/**
+ * Brings the show's own committee rows to the draft's list: removes, reorders, then adds.
+ * Resumable: `onProgress` gets the draft as it stands after each step that wrote, so a Save that
+ * fails midway keeps a draft that a retry can finish without redoing (and so duplicating) it.
+ */
+async function saveCommittee(
+  showId: string,
+  draft: CommitteeDraft,
+  onProgress: (next: CommitteeDraft) => void
+): Promise<void> {
   const scope = SCOPE(showId);
   let rows = await getCommittee(scope);
   if (draft.kind === 'club') {
@@ -158,6 +166,8 @@ async function saveCommittee(showId: string, draft: CommitteeDraft): Promise<voi
       const row = rows[Number(member.id.slice(CLUB_MEMBER_PREFIX.length))];
       return row ? [{ ...member, id: row.id }] : [];
     });
+    // The copy is written: a retry must not copy again (it would find the rows and refuse).
+    onProgress({ kind: 'own', members, copiedFromClub: false });
   }
 
   const keep = new Set(members.map(member => member.id));
@@ -170,10 +180,18 @@ async function saveCommittee(showId: string, draft: CommitteeDraft): Promise<voi
     return row && row.sortOrder !== position ? [{ id: row.id, sortOrder: position }] : [];
   });
   if (moves.length > 0) await setCommitteeSortOrders(scope, moves);
+
+  // addCommitteeMember returns no id, so each add is followed by a read to learn the new row's id.
+  // The same person may be on the list twice, so the new row is the one id not seen before.
+  const known = new Set(rows.map(row => row.id));
   for (const [position, member] of members.entries()) {
-    if (member.target && !byId.has(member.id)) {
-      await addCommitteeMember(scope, member.target, position);
-    }
+    if (!member.target || byId.has(member.id)) continue;
+    await addCommitteeMember(scope, member.target, position);
+    const added = (await getCommittee(scope)).find(row => !known.has(row.id));
+    if (!added) continue;
+    known.add(added.id);
+    members = members.map(m => (m === member ? { id: added.id, name: member.name } : m));
+    onProgress({ kind: 'own', members, copiedFromClub: false });
   }
 }
 
@@ -181,19 +199,34 @@ export async function savePersonnel(
   showId: string,
   draft: PersonnelDraft
 ): Promise<SavePersonnelResult> {
-  const remaining: PersonnelDraft = { picks: {}, addresses: {}, committee: null };
+  const remaining: PersonnelDraft = {
+    picks: {},
+    addresses: {},
+    addressHolders: {},
+    committee: null,
+  };
   const errors: PersonnelErrors = {};
   let wroteOfficials = false;
   let wroteCommittee = false;
 
-  // The holders the addresses belong to: a pick, else whoever the server lists right now.
+  // The holders the addresses belong to: a pick, else the official the field showed when the
+  // address was typed (so the server refuses if someone replaced them since), else whoever the
+  // server lists right now.
   const holderOf: Partial<Record<AddressRole, string>> = {};
-  const needsHolders = Object.keys(draft.addresses).some(role => !draft.picks[role as AddressRole]);
+  const needsHolders = Object.keys(draft.addresses).some(
+    role => !draft.picks[role as AddressRole] && !draft.addressHolders[role as AddressRole]
+  );
   const current = needsHolders ? await fetchShowOfficials(showId).catch(() => null) : null;
   const chairHolder = current?.chairmen[0]?.personId;
   const secretaryHolder = current?.secretaries[0]?.personId;
   if (chairHolder) holderOf.chairman = chairHolder;
   if (secretaryHolder) holderOf.secretary = secretaryHolder;
+
+  const keepAddress = (role: AddressRole, text: string) => {
+    remaining.addresses[role] = text;
+    const holder = draft.addressHolders[role];
+    if (holder) remaining.addressHolders[role] = holder;
+  };
 
   const failedPicks = new Set<PersonnelRole>();
   for (const role of ['chairman', 'secretary', 'steward'] as const) {
@@ -216,35 +249,39 @@ export async function savePersonnel(
     const pick = draft.picks[role];
     if (pick && failedPicks.has(role)) {
       errors[field] = `Not saved: the ${ROLE_LABEL[role]} change did not save.`;
-      remaining.addresses[role] = text;
+      keepAddress(role, text);
       continue;
     }
-    const personId = pick?.personId ?? holderOf[role];
+    const personId = pick?.personId ?? draft.addressHolders[role] ?? holderOf[role];
     if (!personId) {
       errors[field] = deviceIsOffline()
         ? 'You are offline. Reconnect to save this address.'
         : `Could not save the ${ROLE_LABEL[role]} mailing address. Refresh this page and try again.`;
-      remaining.addresses[role] = text;
+      keepAddress(role, text);
       continue;
     }
     const message = await saveMailingAddress(showId, role, personId, text);
     wroteOfficials = true;
     if (message) {
       errors[field] = message;
-      remaining.addresses[role] = text;
+      keepAddress(role, text);
     }
   }
 
   if (draft.committee) {
+    // What a failed Save keeps: the draft with every step that did write already recorded.
+    let progress: CommitteeDraft = draft.committee;
     try {
-      await saveCommittee(showId, draft.committee);
+      await saveCommittee(showId, draft.committee, next => {
+        progress = next;
+      });
       wroteCommittee = true;
     } catch (err) {
       logger.warn('Failed to save show committee', 'officials-editor', {
         error: errorMessage(err),
       });
       wroteCommittee = true;
-      remaining.committee = draft.committee;
+      remaining.committee = progress;
       errors.committee = deviceIsOffline()
         ? OFFLINE_SAVE_MESSAGE
         : errorMessage(err) === SHOW_HAS_OWN_COMMITTEE

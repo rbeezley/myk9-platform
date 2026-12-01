@@ -3,10 +3,7 @@ import type { User } from 'npm:@supabase/supabase-js@2.49.1';
 import { HttpError } from '../_shared/http/responses.ts';
 import { applyActiveRoleValidity } from '../_shared/roleValidity.ts';
 import { resolveNamedEntriesOwner, type OwnedEntry } from '../_shared/exhibitorRecipient.ts';
-import type {
-  EntryDecisionRecipientSource,
-  SupportNotificationRecipientSource,
-} from './recipientResolution.ts';
+import type { EntryDecisionRecipientSource } from './recipientResolution.ts';
 
 export const SEND_EMAIL_CALLER_ROLE_SELECT =
   'id, club_id, show_id, auth_user_id, is_active, roles!inner(name)';
@@ -14,7 +11,6 @@ export const SEND_EMAIL_CALLER_ROLE_SELECT =
 export interface SendEmailAuthData {
   type?: string;
   registrationId?: string;
-  ticketId?: string;
   /** entry_decision: the address the secretary's dialog addressed (checked, never trusted). */
   to?: unknown;
   /** entry_decision: the entries the email lists; all must be one owner's (MYK9-2506). */
@@ -71,10 +67,9 @@ function normalizeJoinedShow(show: RegistrationRow['show']): ShowScope | null {
 }
 
 /**
- * Both supported message types require a resource-derived recipient (SA-018/SA-019).
+ * The supported message type requires a resource-derived recipient (SA-018/SA-019).
  */
-export type SendEmailAuthorizationResult =
-  SupportNotificationRecipientSource | EntryDecisionRecipientSource;
+export type SendEmailAuthorizationResult = EntryDecisionRecipientSource;
 
 export async function assertSendEmailRateLimit(args: {
   supabase: SendEmailSupabaseClient;
@@ -107,10 +102,6 @@ export async function assertSendEmailAuthorization(args: {
 }): Promise<SendEmailAuthorizationResult> {
   if (!args.user) {
     throw new HttpError(401, 'Unauthorized');
-  }
-
-  if (args.data.type === 'support_notification') {
-    return await assertSupportNotificationAuthorization(args);
   }
 
   if (args.data.type !== 'entry_decision') {
@@ -201,71 +192,4 @@ export async function assertSendEmailAuthorization(args: {
       },
     },
   };
-}
-
-async function assertSupportNotificationAuthorization(args: {
-  supabase: SendEmailSupabaseClient;
-  user: User | { id: string } | undefined;
-  data: SendEmailAuthData;
-}): Promise<SupportNotificationRecipientSource> {
-  if (!args.data.ticketId) {
-    throw new HttpError(400, 'ticketId is required');
-  }
-
-  const { data: ticket, error: ticketError } = (await args.supabase
-    .from('support_tickets')
-    .select('id, owner_id')
-    .eq('id', args.data.ticketId)
-    .maybeSingle()) as SupabaseQueryResult<{ id: string; owner_id: string }>;
-
-  if (ticketError) {
-    throw new HttpError(500, 'Failed to verify support email authorization');
-  }
-  if (!ticket) {
-    throw new HttpError(404, 'Support ticket not found');
-  }
-
-  if (ticket.owner_id !== args.user?.id) {
-    const { data: callerRoles, error: callerRolesError } = await applyActiveRoleValidity(
-      args.supabase
-        .from('user_roles')
-        .select(SEND_EMAIL_CALLER_ROLE_SELECT)
-        .eq('auth_user_id', args.user?.id)
-    );
-
-    if (callerRolesError) {
-      throw new HttpError(500, 'Failed to verify support email authorization');
-    }
-
-    const isSiteAdmin = ((callerRoles ?? []) as CallerRoleSource[]).some(
-      role => role.roles?.name === 'site_admin'
-    );
-    if (!isSiteAdmin) {
-      throw new HttpError(403, 'Forbidden: support ticket access required');
-    }
-  }
-
-  const ownerEmail = await resolveTicketOwnerEmail(args.supabase, ticket.owner_id);
-
-  return { type: 'support_notification', ticket: { ownerEmail } };
-}
-
-/** The ticket's `owner_id` is an `auth.users.id`; resolve it to an email via
- * the `people` row linked by `auth_user_id`, matching the pattern used by
- * `push-trigger-support-message`'s `getOwnerRecipient`. */
-async function resolveTicketOwnerEmail(
-  supabase: SendEmailSupabaseClient,
-  ownerId: string
-): Promise<string | null> {
-  const { data: owner, error } = (await supabase
-    .from('people')
-    .select('email')
-    .eq('auth_user_id', ownerId)
-    .maybeSingle()) as SupabaseQueryResult<{ email: string | null }>;
-
-  if (error) {
-    throw new HttpError(500, 'Failed to resolve support ticket recipient');
-  }
-
-  return owner?.email ?? null;
 }

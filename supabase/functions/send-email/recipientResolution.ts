@@ -6,11 +6,6 @@
 // `to`/`cc` has no field in these input types, so it is structurally
 // impossible for a third-party address to leak through this function.
 
-export interface SupportNotificationRecipientSource {
-  type: 'support_notification';
-  ticket: { ownerEmail: string | null };
-}
-
 export interface EntryDecisionRecipientSource {
   type: 'entry_decision';
   registration: {
@@ -27,8 +22,7 @@ export interface EntryDecisionRecipientSource {
 }
 
 /** Resolved-resource input for the message types with a derived recipient. */
-export type DerivedRecipientSource =
-  SupportNotificationRecipientSource | EntryDecisionRecipientSource;
+export type DerivedRecipientSource = EntryDecisionRecipientSource;
 
 export interface ResolvedEmailRecipient {
   to: string;
@@ -52,7 +46,7 @@ function resolveSecretaryCc(
 
 /**
  * Resolve the recipient (and any server-derived cc) for a `send-email` message
- * type whose recipient is a specific known party (the ticket owner, the
+ * type whose recipient is a specific known party (the
  * registration exhibitor).
  *
  * Returns `null` when the resource's recipient email cannot be resolved so the
@@ -62,11 +56,6 @@ function resolveSecretaryCc(
 export function resolveDerivedRecipient(
   source: DerivedRecipientSource
 ): ResolvedEmailRecipient | null {
-  if (source.type === 'support_notification') {
-    const trimmed = source.ticket.ownerEmail?.trim();
-    return trimmed ? { to: trimmed } : null;
-  }
-
   const trimmed = source.registration.exhibitorEmail?.trim();
   if (!trimmed) return null;
 

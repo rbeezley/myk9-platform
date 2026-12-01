@@ -169,6 +169,7 @@ async function sendSupportEmails(args: {
         html: supportEmailHtml({
           name: recipient.name,
           senderName: args.senderName,
+          subject: args.subject,
           preview: truncate(args.body, 240),
           url,
         }),

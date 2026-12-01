@@ -75,7 +75,10 @@ describe('dogFormSchema — dog identity fields', () => {
   });
 
   it('still refuses a future date of birth', () => {
-    const edited = { ...dogToFormData(unregisteredDog), dateOfBirth: '2999-01-01' };
+    const edited = {
+      ...dogToFormData(unregisteredDog),
+      dateOfBirth: `${new Date().getFullYear() + 1}-06-15`,
+    };
     expect(dogFormSchema.safeParse(edited).success).toBe(false);
   });
 

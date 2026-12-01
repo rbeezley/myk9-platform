@@ -140,7 +140,7 @@ describe('the header Add menu', () => {
 
     await chooseFromAddMenu(user, 'Add member');
     await user.type(await screen.findByLabelText('Person'), 'Kath');
-    await user.click(await screen.findByText('Katherine Johnson'));
+    await user.click(await screen.findByText('Johnson, Katherine'));
     await user.click(screen.getByRole('button', { name: 'Add Member' }));
 
     await waitFor(() =>

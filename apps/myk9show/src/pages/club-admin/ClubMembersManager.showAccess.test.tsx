@@ -275,7 +275,7 @@ describe('ClubMembersManager show secretaries in the one list', () => {
     await user.click(await screen.findByRole('button', { name: 'Add' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Appoint show secretary' }));
     await user.type(screen.getByLabelText('Person'), 'Kath');
-    await user.click(await screen.findByText('Katherine Johnson'));
+    await user.click(await screen.findByText('Johnson, Katherine'));
     await user.click(screen.getByRole('button', { name: /^appoint$/i }));
     await waitFor(() => expect(setClubShowManagerAccess).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(screen.queryByLabelText('Person')).not.toBeInTheDocument());
@@ -295,7 +295,7 @@ describe('ClubMembersManager show secretaries in the one list', () => {
     expect(await screen.findByText(/Club membership is not required/i)).toBeInTheDocument();
 
     await user.type(screen.getByLabelText('Person'), 'Kath');
-    await user.click(await screen.findByText('Katherine Johnson'));
+    await user.click(await screen.findByText('Johnson, Katherine'));
     await user.click(screen.getByRole('button', { name: /^appoint$/i }));
 
     await waitFor(() => {

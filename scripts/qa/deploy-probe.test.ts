@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { chunkRefs, run, variants, type FetchLike, type ProbeDeps } from './deploy-probe';
+import { chunkRefs, isPlainPhrase, run, type FetchLike, type ProbeDeps } from './deploy-probe';
 
 const ORIGIN = 'https://probe.test';
 const BUNDLE = join(__dirname, 'fixtures/deploy-probe');
@@ -163,13 +163,13 @@ describe('deploy-probe bundle crawl (recorded bundle, offline)', () => {
     expect(res.out).not.toContain('absent');
   });
 
-  it('reads a classic <script src> outside assets/, query string kept', async () => {
+  it('reads a classic <script src> outside assets/, as a path (query dropped)', async () => {
     const seen: string[] = [];
     const spy: FetchLike = async url => (seen.push(url), recordedFetch(url));
     const phrase = 'Fixture-only theme-init phrase';
     const res = await probe(repo(), ['--string', phrase, '--base', 'HEAD', '--url', ORIGIN], spy);
     expect(res.code).toBe(0);
-    expect(seen).toContain(`${ORIGIN}/theme-init.js?v=1`);
+    expect(seen.filter(u => u.includes('theme-init'))).toEqual([`${ORIGIN}/theme-init.js`]);
   });
 
   it('exits 3, never "absent", when a missing chunk is answered with the HTML fallback', async () => {
@@ -221,20 +221,35 @@ describe('deploy-probe bundle crawl (recorded bundle, offline)', () => {
   });
 });
 
-describe('variants', () => {
-  it('also searches the \\uXXXX form a minifier emits for non-ASCII', () => {
-    expect(variants('Don’t')).toContain('Don\\u2019t');
-    expect(variants('plain')).toEqual(['plain']);
+describe('isPlainPhrase', () => {
+  it('accepts plain ASCII words and punctuation that minifiers never escape', () => {
+    expect(isPlainPhrase('How fees work')).toBe(true);
+    expect(isPlainPhrase('a (b) [c]: d, e.')).toBe(true);
   });
 
-  it("also searches the single-quoted form the minifier emits (couldn\\'t)", () => {
-    expect(variants("We couldn't start that message.")).toContain(
-      "We couldn\\'t start that message."
-    );
+  it.each(["We couldn't start", 'say "hi"', 'a`b', 'a\\b', 'Don’t', 'a\nb', 'tab\there'])(
+    'refuses %j, whose bundled bytes can differ from the source',
+    phrase => {
+      expect(isPlainPhrase(phrase)).toBe(false);
+    }
+  );
+
+  it('exits 2 before any fetch for a phrase with a quote', async () => {
+    const repo = fixtureRepo({ [COPY_PATH]: 'x\n' });
+    const res = await probe(repo, ['--string', "couldn't", '--base', 'HEAD', '--url', ORIGIN]);
+    expect(res.code).toBe(2);
+    expect(res.err).toContain('plain ASCII');
   });
 });
 
 describe('chunkRefs', () => {
+  it('queues a script src with a query string once, as its path', () => {
+    const text = '<script type="module" src="/assets/scripts/main.js?v=2"></script>';
+    expect(chunkRefs(text, `${ORIGIN}/index.html`, ORIGIN)).toEqual([
+      `${ORIGIN}/assets/scripts/main.js`,
+    ]);
+  });
+
   it('follows the nested production layout (assets/scripts/<name>-<hash>.js)', () => {
     const text =
       '<script type="module" src="/assets/scripts/index-mcJzETkL.js"></script>["assets/scripts/router-DQfzJG7m.js"]';

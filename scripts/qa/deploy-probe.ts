@@ -57,18 +57,18 @@ export function baseTreeMatches(
 /** Same-origin JS chunk URLs referenced by `text`, resolved against `from`. */
 export function chunkRefs(text: string, from: string, origin: string): string[] {
   const found = new Set<string>();
-  const add = (ref: string, baseUrl: string, keepQuery = false) => {
+  // Every ref is a path: a query string (`?v=1`) is dropped, so one file is one queue entry.
+  const add = (ref: string, baseUrl: string) => {
     try {
       const url = new URL(ref, baseUrl);
-      if (url.origin === origin)
-        found.add(url.origin + url.pathname + (keepQuery ? url.search : ''));
+      if (url.origin === origin) found.add(url.origin + url.pathname);
     } catch {
       // not a URL; ignore
     }
   };
   // Classic `<script src>` files outside assets/ (`/theme-init.js?v=1`) load before React too.
-  for (const m of text.matchAll(/<script\b[^>]*\ssrc=["']([^"']+)["']/gi)) {
-    if (m[1] && /\.js(?:\?|$)/.test(m[1])) add(m[1], from, true);
+  for (const m of text.matchAll(/<script\b[^>]*\ssrc=["']([^"'?]+\.js)(?:\?[^"']*)?["']/gi)) {
+    if (m[1]) add(m[1], from);
   }
   // Absolute URLs are judged whole (an off-origin one must not leak in as a bare assets/ path).
   // `(?![\w.-])` ends a ref at `.js`, so `x.json` or `x.js.map` is never read as `x.js`.
@@ -88,20 +88,14 @@ export function chunkRefs(text: string, from: string, origin: string): string[] 
 }
 
 /**
- * The phrase as a bundle may hold it: raw, JSON-escaped, with non-ASCII as `\uXXXX`, and each
- * of those inside a single-quoted literal (`couldn\'t`), the form the production minifier emits.
+ * Plain printable ASCII with no quote, backtick or backslash: the bytes are the same in the
+ * source tree and in any minified string literal, so the base check and the live search
+ * look for exactly the same thing. Anything else would need escape variants (owner, MYK9-2661).
  */
-export function variants(phrase: string): string[] {
-  const escaped = JSON.stringify(phrase).slice(1, -1);
-  const ascii = [...escaped]
-    .map(c => {
-      const code = c.charCodeAt(0);
-      return code > 127 && c.length === 1 ? `\\u${code.toString(16).padStart(4, '0')}` : c;
-    })
-    .join('');
-  const forms = [phrase, escaped, ascii];
-  return [...new Set([...forms, ...forms.map(f => f.replace(/'/g, "\\'"))])];
-}
+export const PLAIN_PHRASE = /^[\x20-\x7e]+$/;
+const ESCAPED_IN_BUNDLES = /["'`\\]/;
+export const isPlainPhrase = (phrase: string): boolean =>
+  PLAIN_PHRASE.test(phrase) && !ESCAPED_IN_BUNDLES.test(phrase);
 
 /** A host's catch-all rewrite answers a missing chunk with index.html: that chunk was not read. */
 const isHtml = (text: string): boolean => /^\s*<(?:!doctype|html)\b/i.test(text);
@@ -119,8 +113,7 @@ export async function crawl(
   fetchFn: FetchLike,
   cap = CHUNK_CAP
 ): Promise<CrawlResult> {
-  const needles = variants(phrase);
-  const hit = (text: string) => needles.some(n => text.includes(n));
+  const hit = (text: string) => text.includes(phrase);
   // Every network step, the body read included, fails as a NetworkError (exit 3), never "absent".
   const get = async (url: string) => {
     try {
@@ -200,8 +193,9 @@ function parseArgs(argv: string[]): Args | string {
     }
   }
   if (!args.phrase) return '--string "<phrase>" is required';
-  // git grep reads a multi-line pattern as one pattern per line, so the refusal would misjudge it.
-  if (/[\r\n]/.test(args.phrase)) return '--string must be one line';
+  // One line of plain ASCII (git grep would also split a multi-line phrase into OR-patterns).
+  if (!isPlainPhrase(args.phrase))
+    return '--string must be plain ASCII words from the diff, with no quotes or backslashes';
   return args;
 }
 

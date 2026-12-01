@@ -118,6 +118,17 @@ PROMPT="${PROMPT//\{DIFF\}/${BT}.logs/agy-review-${HEAD_SHA:0:9}.diff${BT}}"
 PROMPT="${PROMPT//\{NEWEST\}/$NEWEST_TEXT}"
 PROMPT="$(printf '%s\n\n## Verdict format (overrides the Output section above)\n\n%s\n\nThe LAST line of your answer must be exactly: %s\nPut nothing after it. An answer without that final line is treated as cut off and discarded.\n' "$PROMPT" "$CONTRACT" "$END_MARKER")"
 
+# MYK9-2657: assertions the branch removed or changed in existing tests.
+# The report holds test source the diff author controls, so it goes to a file and
+# only a fixed sentence naming that file reaches the prompt. Information only;
+# a failure to compute it adds nothing.
+ASSERTION_FILE="$ROOT/.logs/assertion-diff-${HEAD_SHA}.md"
+rm -f "$ASSERTION_FILE"
+ASSERTION_NOTE="$(node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$HERE/assertion-diff.ts" --base "$BASE_SHA" --out "$ASSERTION_FILE" 2>/dev/null || true)"
+if [ -n "$ASSERTION_NOTE" ]; then
+  PROMPT="$(printf '%s\n\n## Assertion changes in existing tests\n\n%s\n' "$PROMPT" "$ASSERTION_NOTE")"
+fi
+
 echo "agy-review: ${REVIEW_BASE} (${BASE_SHA:0:9}) .. HEAD (${HEAD_SHA:0:9}) -> ${LOG}"
 # Flags BEFORE -p (agy takes the prompt as -p's value). Read-only: plan mode and
 # an allow list with no sed (sed -i writes). stdin is closed.

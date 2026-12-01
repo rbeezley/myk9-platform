@@ -48,7 +48,9 @@ function canUse(roles: UserRole[], scopes: Scope[], clubId: string | undefined) 
 }
 
 describe('useCanUseDeskPaymentActions (MYK9-2520)', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
 
   it('a secretary scoped to club B is refused on a club A show', () => {
     expect(canUse([UserRole.SECRETARY], [clubScope(UserRole.SECRETARY, CLUB_B)], CLUB_A)).toBe(

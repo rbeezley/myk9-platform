@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { QueryClient } from '@tanstack/react-query';
 
 const maybeSingleMock = vi.hoisted(() => vi.fn());
 const officialsResultMock = vi.hoisted(() => vi.fn());
@@ -28,11 +27,12 @@ import { premiumFactsFingerprint } from './premiumFactsFingerprint';
 import { fetchPublishInfo } from './usePublishInfo';
 
 /**
- * MYK9-2645: Show Desk reads publish-info every minute all show day. The facts behind the
- * fingerprint verdict (an edge function and two more reads) are only fetched when the timestamp
- * rule says stale, and once per distinct (fingerprint, show row time, official change).
+ * MYK9-2645: the facts behind the fingerprint verdict (an edge function and two more reads) are
+ * fetched only when the timestamp rule says stale, and fresh on every such read: most printed
+ * facts (fees, classes, judges) never touch the shows row, so a remembered verdict could not
+ * tell it had gone out of date.
  */
-describe('fetchPublishInfo facts verdict cost', () => {
+describe('fetchPublishInfo facts verdict', () => {
   const PUBLISHED = '2026-11-30T02:46:45.000Z';
   const row = (fingerprint: string | null, updatedAt: string) => ({
     published_premium_path: 'show-b/artifact-1.pdf',
@@ -43,11 +43,9 @@ describe('fetchPublishInfo facts verdict cost', () => {
     published_premium_fingerprint: fingerprint,
   });
   let stored: string;
-  let queryClient: QueryClient;
 
   beforeEach(async () => {
     stored = await premiumFactsFingerprint(generatedPremium());
-    queryClient = new QueryClient();
     maybeSingleMock.mockReset();
     fetchPremiumFactsMock.mockReset().mockResolvedValue(generatedPremium());
     officialsResultMock.mockReset().mockResolvedValue({ data: [], error: null });
@@ -59,65 +57,34 @@ describe('fetchPublishInfo facts verdict cost', () => {
       error: null,
     });
 
-    const info = await fetchPublishInfo('show-b', queryClient);
+    const info = await fetchPublishInfo('show-b');
 
     expect(fetchPremiumFactsMock).not.toHaveBeenCalled();
     expect(info.factsChanged).toBeNull();
   });
 
-  it('fetches the facts once for two reads with an unchanged key', async () => {
+  it('sees a fee edit made after the show was published, with the show row unchanged', async () => {
     maybeSingleMock.mockResolvedValue({
       data: row(stored, '2026-11-30T02:48:00.000Z'),
       error: null,
     });
+    expect((await fetchPublishInfo('show-b')).factsChanged).toBe(false);
 
-    const first = await fetchPublishInfo('show-b', queryClient);
-    const second = await fetchPublishInfo('show-b', queryClient);
+    const edited = generatedPremium();
+    edited.show.preEntryFee = 35;
+    fetchPremiumFactsMock.mockResolvedValue(edited);
 
-    expect(first.factsChanged).toBe(false);
-    expect(second.factsChanged).toBe(false);
-    expect(fetchPremiumFactsMock).toHaveBeenCalledTimes(1);
+    expect((await fetchPublishInfo('show-b')).factsChanged).toBe(true);
   });
 
-  it('fetches again after a write to the show row changes updated_at', async () => {
-    maybeSingleMock.mockResolvedValueOnce({
-      data: row(stored, '2026-11-30T02:48:00.000Z'),
-      error: null,
-    });
-    await fetchPublishInfo('show-b', queryClient);
-    maybeSingleMock.mockResolvedValueOnce({
-      data: row(stored, '2026-11-30T03:10:00.000Z'),
-      error: null,
-    });
-    await fetchPublishInfo('show-b', queryClient);
-
-    expect(fetchPremiumFactsMock).toHaveBeenCalledTimes(2);
-  });
-
-  it('fetches again after a new official assignment', async () => {
-    maybeSingleMock.mockResolvedValue({
-      data: row(stored, '2026-11-30T02:48:00.000Z'),
-      error: null,
-    });
-    await fetchPublishInfo('show-b', queryClient);
-    officialsResultMock.mockResolvedValue({
-      data: [{ created_at: '2026-11-30T03:20:00.000Z' }],
-      error: null,
-    });
-    await fetchPublishInfo('show-b', queryClient);
-
-    expect(fetchPremiumFactsMock).toHaveBeenCalledTimes(2);
-  });
-
-  it('does not keep a verdict from a failed facts read', async () => {
+  it('reports unknown when the facts cannot be read, then recovers', async () => {
     maybeSingleMock.mockResolvedValue({
       data: row(stored, '2026-11-30T02:48:00.000Z'),
       error: null,
     });
     fetchPremiumFactsMock.mockRejectedValueOnce(new Error('offline'));
 
-    expect((await fetchPublishInfo('show-b', queryClient)).factsChanged).toBeNull();
-    expect((await fetchPublishInfo('show-b', queryClient)).factsChanged).toBe(false);
-    expect(fetchPremiumFactsMock).toHaveBeenCalledTimes(2);
+    expect((await fetchPublishInfo('show-b')).factsChanged).toBeNull();
+    expect((await fetchPublishInfo('show-b')).factsChanged).toBe(false);
   });
 });

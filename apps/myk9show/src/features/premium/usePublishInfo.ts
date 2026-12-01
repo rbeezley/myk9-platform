@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/services/database/supabaseClient';
 import { classifyPremiumPublishState } from '@/features/show-workbench/premiumPublishState';
 
@@ -95,6 +95,11 @@ const PUBLISH_COLUMN_SETS = [
  * MYK9-2645: does what the premium prints differ from what it was published from? Null when the
  * answer is unknown, so the caller keeps the timestamp rule rather than silently going quiet:
  * the current facts could not be read (offline, or the facts function failed).
+ *
+ * Not cached across refetches on purpose: fees, classes, judges, officers and the committee are
+ * not written to the shows row, so no cheap key tells a remembered verdict that it went out of
+ * date (PR #4660 review). The read runs at most once a minute per visible tab, and only while
+ * the timestamp rule already says stale.
  */
 async function readFactsChanged(
   showId: string,
@@ -113,45 +118,7 @@ async function readFactsChanged(
   }
 }
 
-/**
- * The verdict, remembered per (show, stored fingerprint, show row time, newest official change).
- * This read runs every minute on Show Desk all show day, and the facts behind the verdict cost
- * an edge function call plus the officers and committee reads. Any write to the show or its
- * officials changes the key and forces one recompute; the React Query cache is emptied on an
- * account change. A failed read (null) is not kept: the next refetch tries again.
- */
-async function factsChangedFor(
-  queryClient: QueryClient | undefined,
-  showId: string,
-  publishedFingerprint: string,
-  updatedAt: string | null,
-  newestOfficialChange: string | null
-): Promise<boolean | null> {
-  if (!queryClient) return readFactsChanged(showId, publishedFingerprint);
-  const queryKey = [
-    ...publishInfoQueryKey(showId),
-    'facts-verdict',
-    publishedFingerprint,
-    updatedAt,
-    newestOfficialChange,
-  ];
-  const verdict = await queryClient.fetchQuery({
-    queryKey,
-    queryFn: async () => (await readFactsChanged(showId, publishedFingerprint)) ?? 'unknown',
-    staleTime: Infinity,
-    gcTime: Infinity,
-  });
-  if (verdict === 'unknown') {
-    queryClient.removeQueries({ queryKey });
-    return null;
-  }
-  return verdict;
-}
-
-export async function fetchPublishInfo(
-  showId: string,
-  queryClient?: QueryClient
-): Promise<PublishInfo> {
+export async function fetchPublishInfo(showId: string): Promise<PublishInfo> {
   // Direct query bypasses the IndexedDB-replicated show row, which doesn't
   // include the post-189 premium-publish columns. Read-only and cheap.
   let data: unknown = null;
@@ -198,13 +165,7 @@ export async function fetchPublishInfo(
     }) === 'published-stale';
   const factsChanged =
     hasPublishedPremium && publishedFingerprint && timestampSaysStale
-      ? await factsChangedFor(
-          queryClient,
-          showId,
-          publishedFingerprint,
-          showUpdatedAt,
-          newestOfficialChange
-        )
+      ? await readFactsChanged(showId, publishedFingerprint)
       : null;
   return {
     publishedLocator: legacyPublishedUrl,
@@ -249,10 +210,9 @@ export async function openPublishedPremium(showId: string): Promise<boolean> {
 }
 
 export function usePublishInfo(showId: string | undefined, canManageShow: boolean) {
-  const queryClient = useQueryClient();
   return useQuery({
     queryKey: publishInfoQueryKey(showId ?? ''),
-    queryFn: () => fetchPublishInfo(showId!, queryClient),
+    queryFn: () => fetchPublishInfo(showId!),
     enabled: !!showId && canManageShow,
     // A disabled observer can still expose cached data for its key. Mask the
     // result until the show-management scope is resolved so a transition from

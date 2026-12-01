@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mockUseQuery = vi.fn();
 
 vi.mock('@tanstack/react-query', () => ({
-  useQueryClient: () => undefined,
   useQuery: (options: unknown) => {
     mockUseQuery(options);
     return { data: undefined };

@@ -12,6 +12,7 @@ import {
 import { createShowRegistration } from '@/services/database/show-registrations';
 import {
   assertMayRecordDeskPayment,
+  deskPaymentRecordsMoney,
   assertReceivedMethodChosen,
   secretaryReceivedMethod,
 } from './secretaryReceivedPayment';
@@ -94,8 +95,8 @@ export interface SubmitShowRegistrationParams {
   canAssignArmbands?: boolean | undefined;
   /**
    * MYK9-2656: whether the caller may record money on this show (the wizard's
-   * `canRecordDeskPayment`). `false` refuses a held paid-at-desk method before
-   * any write; omitted leaves the decision to the server.
+   * `canRecordDeskPayment`). Fails closed: a fee-bearing desk payment needs a
+   * resolved `true`; `false` or omitted refuses it before any write.
    */
   canRecordDeskPayment?: boolean | undefined;
   isActive?: (() => boolean) | undefined;
@@ -167,8 +168,7 @@ export async function submitShowRegistration({
   if (!useFormMoney) {
     // MYK9-2656: before the registration submit and the enrollment, so a refusal writes nothing.
     assertMayRecordDeskPayment(
-      paymentMethod,
-      paymentDetails,
+      deskPaymentRecordsMoney(paymentMethod, paymentDetails),
       entryInputs.map(entry => entry.registrationData.entryFee ?? 0),
       canRecordDeskPayment
     );

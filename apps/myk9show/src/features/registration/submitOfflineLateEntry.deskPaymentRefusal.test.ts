@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { PaymentStatus } from '@/types/show-registration-types';
 import { submitOfflineLateEntry } from './submitOfflineLateEntry';
 import {
   DESK_PAYMENT_NOT_ALLOWED_MESSAGE,
@@ -98,6 +99,28 @@ describe('submitOfflineLateEntry refuses a held desk payment from a caller who m
       expect(entrySubmitErrorMessage(failure, 'organizerSubmit')).toBe(
         DESK_PAYMENT_RIGHT_UNRESOLVED_MESSAGE
       );
+    }
+  );
+
+  // A resumed draft can carry a "paid by" status on a plain cash or check method; the entry
+  // would be saved as paid, so the right is needed exactly as for a paid-at-desk method.
+  it.each([
+    [false, DESK_PAYMENT_NOT_ALLOWED_MESSAGE],
+    [undefined, DESK_PAYMENT_RIGHT_UNRESOLVED_MESSAGE],
+  ] as const)(
+    'a restored paid status with canRecordDeskPayment %s: nothing is written',
+    async (can, message) => {
+      const failure = await submitOfflineLateEntry({
+        ...base,
+        canRecordDeskPayment: can,
+        paymentMethod: 'cash',
+        paymentStatus: PaymentStatus.PAID_BY_CASH,
+        paymentDetails: {},
+      }).catch((error: unknown) => error);
+
+      expect(createEntryMock).not.toHaveBeenCalled();
+      expect(getShowByIdMock).not.toHaveBeenCalled();
+      expect(entrySubmitErrorMessage(failure, 'organizerSubmit')).toBe(message);
     }
   );
 

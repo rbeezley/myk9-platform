@@ -40,26 +40,38 @@ export function assertReceivedMethodChosen(
 }
 
 /**
- * MYK9-2656: refused BEFORE anything is written when the caller may not record money. Mirrors
- * the server's own refusal (submit_show_entries, MYK9-2520): a payment record would be sent
- * (a received cash or check), or a paid-at-desk method carries a fee above zero on any entry.
- * The held method is never cleared or rewritten; the server stays the backstop.
+ * MYK9-2656: whether this submit records money at the desk, as the server reads it
+ * (submit_show_entries, MYK9-2520): a paid-at-desk method, or a received cash or check sent
+ * as a payment record. The offline late entry asks a wider question (any status it will save
+ * as paid), so it passes its own answer to the guard below.
+ */
+export function deskPaymentRecordsMoney(
+  paymentMethod: PaymentMethod | undefined,
+  paymentDetails: PaymentDetails | undefined
+): boolean {
+  return (
+    paymentMethod === 'secretary_paid' ||
+    paymentMethod === 'group_payment' ||
+    secretaryReceivedMethod(paymentMethod, paymentDetails) !== null
+  );
+}
+
+/**
+ * MYK9-2656: refused BEFORE anything is written when a submit that records money (a fee above
+ * zero on any entry) comes from a caller who may not record it. The held method or status is
+ * never cleared or rewritten; the server stays the backstop online.
  *
  * Fails closed (owner, 2026-12-01): `undefined` means the club or the caller's roles are not
  * resolved yet, and an offline late entry is never checked by the server before it is saved
  * as paid, so only a resolved `true` lets a fee be recorded at the desk.
  */
 export function assertMayRecordDeskPayment(
-  paymentMethod: PaymentMethod | undefined,
-  paymentDetails: PaymentDetails | undefined,
+  recordsMoney: boolean,
   entryFees: readonly number[],
   canRecordDeskPayment: boolean | undefined
 ): void {
-  if (canRecordDeskPayment === true) return;
-  const anyFee = entryFees.some(fee => fee > 0);
-  const paysAtDesk = paymentMethod === 'secretary_paid' || paymentMethod === 'group_payment';
-  const sendsPayment = anyFee && secretaryReceivedMethod(paymentMethod, paymentDetails) !== null;
-  if (!sendsPayment && !(paysAtDesk && anyFee)) return;
+  if (canRecordDeskPayment === true || !recordsMoney) return;
+  if (!entryFees.some(fee => fee > 0)) return;
   throw new PlainEntryError(
     canRecordDeskPayment === false
       ? DESK_PAYMENT_NOT_ALLOWED_MESSAGE

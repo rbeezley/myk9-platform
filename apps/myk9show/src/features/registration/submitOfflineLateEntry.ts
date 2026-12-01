@@ -59,7 +59,7 @@ export interface SubmitOfflineLateEntryParams {
   paymentStatus?: PaymentStatus | undefined;
   paymentDetails?: PaymentDetails | undefined;
   showFeeInfo: ShowFeeInfo;
-  /** MYK9-2656: `false` refuses a held paid-at-desk method before any local write. */
+  /** MYK9-2656: only a resolved `true` lets a fee-bearing entry be saved as paid (fails closed). */
   canRecordDeskPayment?: boolean | undefined;
 }
 
@@ -191,16 +191,17 @@ export async function submitOfflineLateEntry({
       sum + selection.selectedClasses.reduce((acc, cls) => acc + feeFor(cls.classId), 0),
     0
   );
-  // MYK9-2656: refused before any local write when the caller may not record money.
+  // MYK9-2656: refused before any local write when the caller may not record money. Nothing
+  // checks an offline entry before it is saved, so the question is the status it will be
+  // saved with: a method paid at the desk, or a restored "paid by cash/check/online" status.
+  const entryPaymentStatus = paymentStatusFor(paymentMethod, paymentStatus);
   assertMayRecordDeskPayment(
-    paymentMethod,
-    paymentDetails,
+    entryPaymentStatus === 'paid',
     classSelections.flatMap(selection => selection.selectedClasses.map(cls => feeFor(cls.classId))),
     canRecordDeskPayment
   );
   assertReceivedMethodChosen(paymentMethod, paymentDetails, feeTotal);
   const receivedMethod = secretaryReceivedMethod(paymentMethod, paymentDetails);
-  const entryPaymentStatus = paymentStatusFor(paymentMethod, paymentStatus);
   const paymentReceivedOn = lateEntryPaymentReceivedOn(
     entryPaymentStatus,
     paymentDetails,

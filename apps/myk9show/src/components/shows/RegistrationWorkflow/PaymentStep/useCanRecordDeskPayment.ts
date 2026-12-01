@@ -19,8 +19,8 @@ export function useCanRecordDeskPayment(clubId: string | undefined): boolean {
 /**
  * MYK9-2656: the same answer for a submit guard, where an unresolved identity is its own state.
  * `undefined` while the show's club or the caller's roles are not known yet (a cold offline
- * boot), so the submit leaves the decision to the server instead of refusing a real secretary;
- * a boolean only once both are known.
+ * boot), and the submit then refuses a fee-bearing desk payment in plain words until it is
+ * known (fails closed, owner 2026-12-01); a boolean only once both are known.
  */
 export function useDeskPaymentRecordRight(clubId: string | undefined): boolean | undefined {
   const { userWithRoles } = useAuthContext();

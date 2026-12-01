@@ -66,6 +66,13 @@ describe('deploy-probe base-tree refusal', () => {
     expect(miss.err).not.toContain('REFUSED');
   });
 
+  it('checks the whole base tree, not only apps/ and packages/', async () => {
+    const repo = fixtureRepo({ 'supabase/functions/x/index.ts': `const m = "${OLD_PHRASE}";\n` });
+    const res = await probe(repo, ['--string', OLD_PHRASE, '--base', 'HEAD', '--url', ORIGIN]);
+    expect(res.code).toBe(2);
+    expect(res.err).toContain('supabase/functions/x/index.ts');
+  });
+
   it('does not refuse a phrase absent from the base, and probes the bundle', async () => {
     const repo = fixtureRepo({ [COPY_PATH]: 'export const copy = "something else";\n' });
     const res = await probe(repo, ['--string', LAZY_PHRASE, '--base', 'HEAD', '--url', ORIGIN]);
@@ -93,7 +100,7 @@ describe('deploy-probe bundle crawl (recorded bundle, offline)', () => {
     const res = await probe(repo(), ['--string', LAZY_PHRASE, '--base', 'HEAD', '--url', ORIGIN]);
     expect(res.code).toBe(0);
     expect(res.out).toContain('present in https://probe.test/assets/scripts/Page-LAZY55.js');
-    expect(res.out).toContain('fixture0123456789abcdef0123456789abcdef01');
+    expect(res.out).toContain('abcdef0123456789abcdef0123456789abcdef01');
   });
 
   it('reports absent (exit 1) for a phrase nowhere in the graph', async () => {
@@ -107,7 +114,7 @@ describe('deploy-probe bundle crawl (recorded bundle, offline)', () => {
     ]);
     expect(res.code).toBe(1);
     expect(res.out).toContain('absent');
-    expect(res.out).toContain('fixture0123456789abcdef0123456789abcdef01');
+    expect(res.out).toContain('abcdef0123456789abcdef0123456789abcdef01');
   });
 
   it('reports incomplete (exit 3), never absent, when the crawl is cut off before the lazy chunk', async () => {
@@ -156,6 +163,39 @@ describe('deploy-probe bundle crawl (recorded bundle, offline)', () => {
     expect(res.out).not.toContain('absent');
   });
 
+  it('reads a classic <script src> outside assets/, query string kept', async () => {
+    const seen: string[] = [];
+    const spy: FetchLike = async url => (seen.push(url), recordedFetch(url));
+    const phrase = 'Fixture-only theme-init phrase';
+    const res = await probe(repo(), ['--string', phrase, '--base', 'HEAD', '--url', ORIGIN], spy);
+    expect(res.code).toBe(0);
+    expect(seen).toContain(`${ORIGIN}/theme-init.js?v=1`);
+  });
+
+  it('exits 3, never "absent", when a missing chunk is answered with the HTML fallback', async () => {
+    const spa: FetchLike = async url =>
+      url.endsWith('Page-LAZY55.js') ? recordedFetch(`${ORIGIN}/index.html`) : recordedFetch(url);
+    const res = await probe(repo(), ['--string', 'nope', '--base', 'HEAD', '--url', ORIGIN], spa);
+    expect(res.code).toBe(3);
+    expect(res.err).toContain('HTML fallback');
+  });
+
+  it('exits 3 with no verdict when build-sha.txt is missing or not a SHA', async () => {
+    for (const body of [null, '<!doctype html><html></html>']) {
+      const noStamp: FetchLike = async url =>
+        url.endsWith('build-sha.txt')
+          ? { ok: body !== null, status: body === null ? 404 : 200, text: async () => body ?? '' }
+          : recordedFetch(url);
+      const res = await probe(
+        repo(),
+        ['--string', LAZY_PHRASE, '--base', 'HEAD', '--url', ORIGIN],
+        noStamp
+      );
+      expect(res.code).toBe(3);
+      expect(res.out).toBe('');
+    }
+  });
+
   it('exits 3, never "absent", when a chunk answers non-2xx', async () => {
     const gap: FetchLike = async url =>
       url.endsWith('Page-LAZY55.js')
@@ -185,6 +225,12 @@ describe('variants', () => {
   it('also searches the \\uXXXX form a minifier emits for non-ASCII', () => {
     expect(variants('Don’t')).toContain('Don\\u2019t');
     expect(variants('plain')).toEqual(['plain']);
+  });
+
+  it("also searches the single-quoted form the minifier emits (couldn\\'t)", () => {
+    expect(variants("We couldn't start that message.")).toContain(
+      "We couldn\\'t start that message."
+    );
   });
 });
 

@@ -15,7 +15,7 @@ import { spawnSync } from 'node:child_process';
 
 export const DEFAULT_ORIGIN = 'https://myk9show.com';
 export const DEFAULT_BASE = 'origin/main~1';
-export const DEFAULT_PATHSPECS = ['apps', 'packages'];
+export const DEFAULT_PATHSPECS: string[] = [];
 export const CHUNK_CAP = 3000;
 
 export type FetchLike = (
@@ -57,14 +57,19 @@ export function baseTreeMatches(
 /** Same-origin JS chunk URLs referenced by `text`, resolved against `from`. */
 export function chunkRefs(text: string, from: string, origin: string): string[] {
   const found = new Set<string>();
-  const add = (ref: string, baseUrl: string) => {
+  const add = (ref: string, baseUrl: string, keepQuery = false) => {
     try {
       const url = new URL(ref, baseUrl);
-      if (url.origin === origin) found.add(url.origin + url.pathname);
+      if (url.origin === origin)
+        found.add(url.origin + url.pathname + (keepQuery ? url.search : ''));
     } catch {
       // not a URL; ignore
     }
   };
+  // Classic `<script src>` files outside assets/ (`/theme-init.js?v=1`) load before React too.
+  for (const m of text.matchAll(/<script\b[^>]*\ssrc=["']([^"']+)["']/gi)) {
+    if (m[1] && /\.js(?:\?|$)/.test(m[1])) add(m[1], from, true);
+  }
   // Absolute URLs are judged whole (an off-origin one must not leak in as a bare assets/ path).
   // `(?![\w.-])` ends a ref at `.js`, so `x.json` or `x.js.map` is never read as `x.js`.
   const bare = text.replace(/https?:\/\/[^\s"'`)]+?\.js(?![\w.-])/g, abs => {
@@ -82,7 +87,10 @@ export function chunkRefs(text: string, from: string, origin: string): string[] 
   return [...found];
 }
 
-/** The phrase as a bundle may hold it: raw, JSON-escaped, and with non-ASCII as `\uXXXX`. */
+/**
+ * The phrase as a bundle may hold it: raw, JSON-escaped, with non-ASCII as `\uXXXX`, and each
+ * of those inside a single-quoted literal (`couldn\'t`), the form the production minifier emits.
+ */
 export function variants(phrase: string): string[] {
   const escaped = JSON.stringify(phrase).slice(1, -1);
   const ascii = [...escaped]
@@ -91,8 +99,12 @@ export function variants(phrase: string): string[] {
       return code > 127 && c.length === 1 ? `\\u${code.toString(16).padStart(4, '0')}` : c;
     })
     .join('');
-  return [...new Set([phrase, escaped, ascii])];
+  const forms = [phrase, escaped, ascii];
+  return [...new Set([...forms, ...forms.map(f => f.replace(/'/g, "\\'"))])];
 }
+
+/** A host's catch-all rewrite answers a missing chunk with index.html: that chunk was not read. */
+const isHtml = (text: string): boolean => /^\s*<(?:!doctype|html)\b/i.test(text);
 
 export interface CrawlResult {
   foundIn: string | null;
@@ -139,8 +151,8 @@ export async function crawl(
     const url = queue.shift() as string;
     const res = await get(url);
     visited += 1;
-    if (!res.ok) {
-      skipped.push(`${url} (HTTP ${res.status})`);
+    if (!res.ok || isHtml(res.text)) {
+      skipped.push(`${url} (${res.ok ? 'HTML fallback, not a script' : `HTTP ${res.status}`})`);
       continue;
     }
     const text = res.text;
@@ -155,12 +167,14 @@ export async function crawl(
   return { foundIn: null, visited, skipped, capped };
 }
 
-async function readBuildSha(origin: string, fetchFn: FetchLike): Promise<string> {
+/** The deployed commit SHA, or null when the stamp is missing or is not a SHA (an HTML fallback). */
+async function readBuildSha(origin: string, fetchFn: FetchLike): Promise<string | null> {
   try {
     const res = await fetchFn(`${origin}/build-sha.txt`);
-    return res.ok ? (await res.text()).trim() || 'unknown' : 'unknown';
+    const sha = res.ok ? (await res.text()).trim() : '';
+    return /^[0-9a-f]{7,40}$/i.test(sha) ? sha : null;
   } catch {
-    return 'unknown';
+    return null;
   }
 }
 
@@ -222,6 +236,11 @@ export async function run(argv: string[], deps: ProbeDeps): Promise<number> {
     for (const s of result.skipped) deps.err(`deploy-probe: skipped ${s}`);
     if (result.capped)
       deps.err(`deploy-probe: stopped at the ${deps.chunkCap ?? CHUNK_CAP} chunk cap`);
+    // A verdict without the build it describes is not evidence: no valid stamp, no verdict.
+    if (!sha) {
+      deps.err(`deploy-probe: ${parsed.origin}/build-sha.txt is missing or not a commit SHA`);
+      return 3;
+    }
     if (result.foundIn) {
       deps.out(
         `present in ${result.foundIn} (build-sha.txt: ${sha}; ${result.visited} files read)`

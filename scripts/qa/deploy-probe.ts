@@ -8,14 +8,15 @@
  * 2. Otherwise crawls the live chunk graph from index.html (entry chunk plus lazily
  *    imported chunks) and reports `present in <chunk>` or `absent`, with the build-sha.txt read.
  *
- * Exit codes: 0 present, 1 absent, 2 refused or usage error, 3 network error.
+ * Exit codes: 0 present, 1 absent (whole graph read), 2 refused or usage error, 3 network error
+ *   or an incomplete crawl (chunk cap reached, or a chunk could not be read).
  */
 import { spawnSync } from 'node:child_process';
 
 export const DEFAULT_ORIGIN = 'https://myk9show.com';
 export const DEFAULT_BASE = 'origin/main~1';
 export const DEFAULT_PATHSPECS = ['apps', 'packages'];
-export const CHUNK_CAP = 500;
+export const CHUNK_CAP = 3000;
 
 export type FetchLike = (
   url: string
@@ -69,7 +70,8 @@ export function chunkRefs(text: string, from: string, origin: string): string[] 
     add(abs, from);
     return '';
   });
-  for (const m of bare.matchAll(/(?:\/)?assets\/[\w.-]+\.js/g)) {
+  // Production nests chunks (`assets/scripts/index-<hash>.js`), so allow subdirectories.
+  for (const m of bare.matchAll(/(?:\/)?assets\/(?:[\w.-]+\/)*[\w.-]+\.js/g)) {
     add(m[0].replace(/^\/?/, '/'), origin + '/');
   }
   for (const m of bare.matchAll(/\.\/[\w.-]+\.js/g)) add(m[0], from);
@@ -110,6 +112,8 @@ export async function crawl(
   if (hit(indexText)) return { foundIn: indexUrl, visited: 1, skipped: [], capped: false };
 
   const queue = chunkRefs(indexText, indexUrl, origin);
+  // No chunk found means the crawler cannot read this bundle's layout: that is not "absent".
+  if (queue.length === 0) throw new NetworkError(`${indexUrl}: no script chunks referenced`);
   const seen = new Set(queue);
   const skipped: string[] = [];
   let visited = 1;
@@ -208,6 +212,13 @@ export async function run(argv: string[], deps: ProbeDeps): Promise<number> {
         `present in ${result.foundIn} (build-sha.txt: ${sha}; ${result.visited} files read)`
       );
       return 0;
+    }
+    // "absent" needs the whole graph read: a capped crawl or a skipped chunk may hide the phrase.
+    if (result.capped || result.skipped.length) {
+      deps.out(
+        `incomplete: not found in ${result.visited} files read, but the crawl did not finish (build-sha.txt: ${sha})`
+      );
+      return 3;
     }
     deps.out(`absent (build-sha.txt: ${sha}; ${result.visited} files read)`);
     return 1;

@@ -91,7 +91,7 @@ describe('deploy-probe bundle crawl (recorded bundle, offline)', () => {
   it('finds a phrase that lives only in a lazy page chunk and reports build-sha.txt', async () => {
     const res = await probe(repo(), ['--string', LAZY_PHRASE, '--base', 'HEAD', '--url', ORIGIN]);
     expect(res.code).toBe(0);
-    expect(res.out).toContain('present in https://probe.test/assets/Page-LAZY55.js');
+    expect(res.out).toContain('present in https://probe.test/assets/scripts/Page-LAZY55.js');
     expect(res.out).toContain('fixture0123456789abcdef0123456789abcdef01');
   });
 
@@ -109,7 +109,7 @@ describe('deploy-probe bundle crawl (recorded bundle, offline)', () => {
     expect(res.out).toContain('fixture0123456789abcdef0123456789abcdef01');
   });
 
-  it('does not find the lazy phrase when the crawl is cut off before the lazy chunk', async () => {
+  it('reports incomplete (exit 3), never absent, when the crawl is cut off before the lazy chunk', async () => {
     const out: string[] = [];
     const deps: ProbeDeps = {
       fetch: recordedFetch,
@@ -119,7 +119,7 @@ describe('deploy-probe bundle crawl (recorded bundle, offline)', () => {
       chunkCap: 1,
     };
     const code = await run(['--string', LAZY_PHRASE, '--base', 'HEAD', '--url', ORIGIN], deps);
-    expect(code).toBe(1);
+    expect(code).toBe(3);
   });
 
   it('exits 3 when index.html cannot be fetched', async () => {
@@ -143,9 +143,32 @@ describe('deploy-probe bundle crawl (recorded bundle, offline)', () => {
     );
     expect(res.code).toBe(3);
   });
+
+  it('exits 3, never "absent", when index.html references no chunk it can read', async () => {
+    const bare: FetchLike = async () => ({
+      ok: true,
+      status: 200,
+      text: async () => '<html><body>no scripts</body></html>',
+    });
+    const res = await probe(
+      repo(),
+      ['--string', LAZY_PHRASE, '--base', 'HEAD', '--url', ORIGIN],
+      bare
+    );
+    expect(res.code).toBe(3);
+  });
 });
 
 describe('chunkRefs', () => {
+  it('follows the nested production layout (assets/scripts/<name>-<hash>.js)', () => {
+    const text =
+      '<script type="module" src="/assets/scripts/index-mcJzETkL.js"></script>["assets/scripts/router-DQfzJG7m.js"]';
+    expect(chunkRefs(text, `${ORIGIN}/index.html`, ORIGIN).sort()).toEqual([
+      `${ORIGIN}/assets/scripts/index-mcJzETkL.js`,
+      `${ORIGIN}/assets/scripts/router-DQfzJG7m.js`,
+    ]);
+  });
+
   it('resolves absolute, mapDeps and relative references, same origin only', () => {
     const text =
       'import("./A-1.js");["assets/B-2.js"];"/assets/C-3.js";"https://evil.test/assets/D-4.js"';

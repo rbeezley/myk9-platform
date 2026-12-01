@@ -907,6 +907,16 @@ export abstract class ReplicatedTable<T extends { id: string }> {
     conflict: ReplicationConflictSnapshot<T>,
     remoteServerVersion?: number
   ): Promise<boolean> {
+    return (await this.markConflictSnapshot(id, conflict, remoteServerVersion)) !== null;
+  }
+
+  /** As markConflict, returning the snapshot as stored (its `detectedAt` may have moved
+   *  forward, MYK9-2357) or null when nothing was marked. */
+  async markConflictSnapshot(
+    id: string,
+    conflict: ReplicationConflictSnapshot<T>,
+    remoteServerVersion?: number
+  ): Promise<ReplicationConflictSnapshot<T> | null> {
     const db = await this.init();
     const normalizedId = String(id);
     const tx = db.transaction(REPLICATION_STORES.REPLICATED_TABLES, 'readwrite');
@@ -916,14 +926,14 @@ export abstract class ReplicatedTable<T extends { id: string }> {
     const conflictedRow = applyConflictSnapshot(existingRow, conflict, remoteServerVersion);
     if (!conflictedRow) {
       await tx.done;
-      return false;
+      return null;
     }
 
     await tx.store.put(conflictedRow);
     await tx.done;
 
     this.notifyListeners();
-    return true;
+    return conflictedRow.conflict ?? null;
   }
 
   /** Resolve a conflict by keeping the local edit.
@@ -972,6 +982,14 @@ export abstract class ReplicatedTable<T extends { id: string }> {
       (await db.get(REPLICATION_STORES.REPLICATED_TABLES, key)) as ReplicatedRow<T> | undefined
     );
     if (!planned) return;
+
+    // MYK9-2357: the queue rewrite below cannot be undone, so the guard is enforced against a
+    // fresh read right before it. A save that landed since the first read keeps its payload.
+    if (options?.guard) {
+      const fresh = (await db.get(REPLICATION_STORES.REPLICATED_TABLES, key)) as
+        ReplicatedRow<T> | undefined;
+      if (!isConflictGuardCurrent(fresh, options.guard)) throw new ConflictChangedError();
+    }
 
     // MYK9-2337: sort the queued change out FIRST. If this throws, the stored row still
     // holds syncStatus 'conflict' and row.conflict, so the person can choose again.

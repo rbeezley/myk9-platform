@@ -424,10 +424,18 @@ export class MutationManager {
    * otherwise the old local value re-uploads on the next sync cycle and silently
    * overwrites the remote version the user just accepted.
    */
-  async discardPendingMutationsForRow(tableName: string, rowId: string): Promise<void> {
+  async discardPendingMutationsForRow(
+    tableName: string,
+    rowId: string,
+    options?: { throughRowRevision?: number }
+  ): Promise<void> {
     const authUserId = await this.requireQueueOwnerUserId();
-    await this.queueStore.discardPendingMutationsForRow(tableName, rowId, authUserId, () =>
-      this.requireSameQueueOwnerUserId(authUserId)
+    await this.queueStore.discardPendingMutationsForRow(
+      tableName,
+      rowId,
+      authUserId,
+      () => this.requireSameQueueOwnerUserId(authUserId),
+      options?.throughRowRevision
     );
   }
 

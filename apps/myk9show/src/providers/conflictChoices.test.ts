@@ -68,7 +68,9 @@ describe('Keep the other change', () => {
 
     await keepOtherChange(table, queue, 'classes', 'c1');
 
-    expect(queue.discardPendingMutationsForRow).toHaveBeenCalledWith('classes', 'c1');
+    expect(queue.discardPendingMutationsForRow).toHaveBeenCalledWith('classes', 'c1', {
+      throughRowRevision: 3,
+    });
     expect(calls).toEqual(['discard queued', 'resolve take-remote']);
     expect(table.resolveReplicationConflict).toHaveBeenCalledWith('c1', 'take-remote', {
       expected: { version: 3, detectedAt: 10 },
@@ -101,7 +103,21 @@ describe('Two prompts for one row (MYK9-2357)', () => {
 
     await keepOtherChange(table, queue, 'classes', 'c1', 10);
 
-    expect(queue.discardPendingMutationsForRow).toHaveBeenCalledWith('classes', 'c1');
+    expect(queue.discardPendingMutationsForRow).toHaveBeenCalledWith('classes', 'c1', {
+      throughRowRevision: 3,
+    });
+  });
+
+  it('only drops writes the row had when the token was read, so a later save keeps its write', async () => {
+    const { table, queue } = makeFakes();
+
+    await keepOtherChange(table, queue, 'classes', 'c1', 10);
+
+    expect(queue.discardPendingMutationsForRow).toHaveBeenCalledWith(
+      'classes',
+      'c1',
+      expect.objectContaining({ throughRowRevision: 3 })
+    );
   });
 
   it('does nothing for a second prompt once the row was already resolved', async () => {

@@ -255,12 +255,23 @@ export class MutationQueueStore {
     tableName: string,
     rowId: string,
     authUserId: string,
-    confirmOwner: () => Promise<void>
+    confirmOwner: () => Promise<void>,
+    throughRowRevision?: number
   ): Promise<number> {
     const db = await databaseManager.getDatabase('MutationManager');
     const all = await db.getAll(REPLICATION_STORES.PENDING_MUTATIONS);
     const toDelete = all
-      .filter(m => m.tableName === tableName && m.rowId === rowId && m.authUserId === authUserId)
+      .filter(
+        m =>
+          m.tableName === tableName &&
+          m.rowId === rowId &&
+          m.authUserId === authUserId &&
+          // MYK9-2357: a write that gave the row a later revision than the caller saw is newer
+          // than the choice being made, so it is never dropped by it.
+          (throughRowRevision === undefined ||
+            m.rowRevision === undefined ||
+            m.rowRevision <= throughRowRevision)
+      )
       .map(m => m.id);
 
     if (toDelete.length === 0) return 0;

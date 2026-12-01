@@ -859,12 +859,19 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
 
       // MYK9-2357: the row changed while the person was choosing. Nothing was released, so
       // draw the prompt again from the conflict the row holds now.
-      const askAgain = async () => {
+      const askAgain = () => {
         toast.info(CONFLICT_CHANGED_NOTICE);
-        const current = (await anyTable?.getConflictedRows())?.find(c => c.rowId === detail.rowId);
-        if (current) {
-          window.dispatchEvent(new CustomEvent('replication:conflict', { detail: current }));
-        }
+        void (async () => {
+          const current = (await anyTable?.getConflictedRows())?.find(
+            c => c.rowId === detail.rowId
+          );
+          if (current) {
+            window.dispatchEvent(new CustomEvent('replication:conflict', { detail: current }));
+          }
+        })().catch(askErr =>
+          // Left held; the next resurface asks again.
+          logger.warn('Could not ask the conflict again', 'replication', { askErr })
+        );
       };
 
       // MYK9-2010: a dog's conflict names the dog and shows both scores on the notice and buttons.
@@ -903,17 +910,17 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
               detail.tableName,
               detail.rowId,
               detail.detectedAt
-            )
-              .catch(err => {
-                // Nothing was released: ask again rather than leave the rows different.
-                logger.warn('Keep the other change failed', 'replication', { err });
-                if (isConflictChanged(err)) {
-                  void askAgain();
-                  return;
-                }
-                window.dispatchEvent(new CustomEvent('replication:conflict', { detail }));
-              })
-              .finally(announceConflictSettled);
+            ).then(announceConflictSettled, err => {
+              // Nothing was released: ask again rather than leave the rows different.
+              logger.warn('Keep the other change failed', 'replication', { err });
+              if (isConflictChanged(err)) {
+                // Not settled: the conflict is still held, so nothing is announced.
+                askAgain();
+                return;
+              }
+              window.dispatchEvent(new CustomEvent('replication:conflict', { detail }));
+              announceConflictSettled();
+            });
           },
         },
         cancel: {
@@ -932,12 +939,11 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
               detail.tableName,
               detail.rowId,
               detail.detectedAt
-            )
-              .catch(err => {
-                logger.warn('Keep my change failed', 'replication', { err });
-                if (isConflictChanged(err)) void askAgain();
-              })
-              .finally(announceConflictSettled);
+            ).then(announceConflictSettled, err => {
+              logger.warn('Keep my change failed', 'replication', { err });
+              if (isConflictChanged(err)) askAgain();
+              else announceConflictSettled();
+            });
           },
         },
       });

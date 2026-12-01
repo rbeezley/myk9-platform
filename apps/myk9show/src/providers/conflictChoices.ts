@@ -66,6 +66,10 @@ export async function keepOtherChange(
   if (promptDetectedAt !== undefined && promptDetectedAt !== token.detectedAt) {
     throw conflictChanged();
   }
-  await queue.discardPendingMutationsForRow(tableName, rowId);
+  // Only writes the row had when the token was read: a save landing after it keeps its queued
+  // write, and the resolve below is refused because the row version moved.
+  await queue.discardPendingMutationsForRow(tableName, rowId, {
+    throughRowRevision: token.version,
+  });
   await table.resolveReplicationConflict(rowId, 'take-remote', { expected: token });
 }

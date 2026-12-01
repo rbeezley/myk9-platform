@@ -7,7 +7,7 @@
  * Changes (see savePersonnel), and Cancel leaves the committee as it was.
  */
 
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { fetchShowCommittee } from '@/services/database/club-memberships/committee';
@@ -42,6 +42,7 @@ export function ShowCommitteeEditor({
 }: ShowCommitteeEditorProps) {
   const own = useCommittee({ kind: 'show', showId });
   const newMemberCounter = useRef(0);
+  const [duplicateNote, setDuplicateNote] = useState<string | null>(null);
 
   // What the premium prints today: this show's own list, else the club's.
   const effective = useQuery({
@@ -98,6 +99,23 @@ export function ShowCommitteeEditor({
             .filter(person => person.id === target.personId)
             .map(person => `${person.firstName} ${person.lastName}`.trim())[0] ?? 'New member')
         : target.displayName.trim();
+    // The database holds one row per person and per typed name on a show's committee, so a
+    // second one would only fail at Save Changes with no hint which name clashed (PR #4662).
+    const key = name.trim().toLowerCase();
+    const serverPersonOf = new Map(own.members.map(member => [member.id, member.personId]));
+    const already = list.some(
+      member =>
+        member.name.trim().toLowerCase() === key ||
+        ('personId' in target &&
+          ((member.target && 'personId' in member.target
+            ? member.target.personId
+            : serverPersonOf.get(member.id)) ?? null) === target.personId)
+    );
+    if (already) {
+      setDuplicateNote(`${name} is already on this show's committee.`);
+      return;
+    }
+    setDuplicateNote(null);
     newMemberCounter.current += 1;
     const member = { id: `${NEW_MEMBER_PREFIX}${newMemberCounter.current}`, name, target };
     commitList([...list, member]);
@@ -212,6 +230,11 @@ export function ShowCommitteeEditor({
             emptyText="Add names here to give this show its own committee."
           />
         </>
+      )}
+      {duplicateNote && (
+        <p role="status" className="text-sm text-warning">
+          {duplicateNote}
+        </p>
       )}
       {error && (
         <p role="alert" className="text-sm text-destructive">

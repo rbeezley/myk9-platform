@@ -89,7 +89,8 @@ export function usePersonnelDraftState(showId: string): PersonnelDraftApi {
         if (text !== null) {
           addresses[role] = text;
           // Kept from the first keystroke: a pick has its own person, so only a saved holder counts.
-          const holder = holderId ?? prev.addressHolders[role];
+          // A later keystroke after the officials refetched to someone else must not move it.
+          const holder = prev.addressHolders[role] ?? holderId;
           if (holder) addressHolders[role] = holder;
         }
         return { ...prev, addresses, addressHolders };

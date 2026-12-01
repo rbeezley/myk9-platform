@@ -163,6 +163,22 @@ describe('ShowCommitteeEditor (MYK9-2064, MYK9-2642)', () => {
     expectNothingWritten();
   });
 
+  it('refuses a name already on the list instead of failing at Save', async () => {
+    const user = userEvent.setup();
+    backend.own = [{ id: 's-1', personId: null, name: 'Olive', sortOrder: 0 }];
+    render(<Editor />);
+
+    await user.click(await screen.findByRole('button', { name: 'Add committee member' }));
+    await user.type(await screen.findByLabelText(/type their name/i), ' olive ');
+    await user.click(screen.getByRole('button', { name: 'Add member' }));
+
+    expect(
+      await screen.findByText("olive is already on this show's committee.")
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('draft')).toHaveTextContent('none');
+    expectNothingWritten();
+  });
+
   it('says the club lists none only for a real empty list, and offers adding instead of copying', async () => {
     render(<Editor />);
 

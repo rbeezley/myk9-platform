@@ -156,7 +156,13 @@ predicate; callers compare instants, never local strings):
   buttons: `features/{headline,heritage,gazette,fieldGuide,poster,magazine,monogram,banner}/landing/`
   (the page plus its hero and final call-to-action sections). `ShowPublicLanding.tsx` uses
   `isCountdownTargetClosed` for its Enter gate and its payment note, and
-  `features/_shared/landing/landingData.ts` prints the times; both go through the helper.
+  `features/_shared/landing/landingData.ts` supplies the dates; both go through the helper.
+  The eight style families format those dates in their own hero, particulars, schedule and final
+  call-to-action components, so `landingData.ts` also supplies shared formatted window labels
+  (opening and closing, with time) and every renderer prints those instead of formatting a raw
+  date. `features/_shared/landing/pendingEntryCopy.ts` compares calendar days, so at 7:59 AM on an
+  8:00 AM opening day it drops the known opening and returns undated copy; it compares the opening
+  instant instead.
 - Registration wizard: `pages/RegistrationWizardPage/entryCloseGuard.ts`
   (`getEntryOpenSubmitBlocker`, `getEntryCloseSubmitBlocker`, `getEntryCloseAvailability`) and
   `useEntryCloseAvailability.ts` gate opening and closing on their own through
@@ -168,8 +174,13 @@ predicate; callers compare instants, never local strings):
   `myEntryCardState.ts` (`isPastEntryDeadline`). `services/database/entries/search.ts`
   `canModifyEntry` has two read paths, the replicated one (`isEntryCloseDayPast`) and
   `postgrestCanModifyEntry`; both use the moment, and the PostgREST select gains the times. The
-  order's `entryCloseDate` source (`MyEntry`) carries the close time as well. The zone keeps
-  coming from the trials of the order's classes.
+  order's `entryCloseDate` source (`MyEntry`) carries the close time as well. The zone is the
+  show's entry-window zone (its first trial's, as the server resolves it), not the trials of the
+  order's classes: an exhibitor entered only in a later trial must get the same answer the RPC
+  gives. The same show-level day, time and zone feed `derivePullTiming` (below), where
+  `useEntryManagementData` passes the entry's own trial zone today, and both projections in
+  `services/database/shows/reads.ts` (`getSecretaryShows`) select the times. The public landing
+  reads the show's window, not a trial close date, wherever the two differ.
 - Pull timing: `features/payments/pullReconciliation.ts` `derivePullTiming` labels a pull
   `before_close` when the show-local pull day is on or before the close day, so an evening pull
   after a 5:00 PM close is labelled `before_close` and `getSuggestedPullRefundDecision` suggests
@@ -210,8 +221,12 @@ predicate; callers compare instants, never local strings):
   `entry_open_time` and `entry_close_time`, or the edit is dropped on the server while the
   optimistic local row still shows it.
 - Wizard create and edit: `buildCreateShowPayload.ts` sends `entry_open_time` /
-  `entry_close_time` (`HH:MM` from the picked `Date`) beside the dates, and
-  `saveShowAtomicOnline.ts` carries them into the saved `Show` and the local seed. The wizard's
+  `entry_close_time` beside the dates. The day and the clock text are carried as typed, never
+  derived from a converted `Date`: a 5:00 PM pick in Los Angeles during daylight time is midnight
+  UTC the next day, and `utils/date-format.ts` `toLocalDateOnly` on that ISO value would store the
+  wrong day. `components/ui/date-range-picker.tsx` (`applyTime`) also normalizes a nonexistent
+  2:30 AM to 3:30 AM before the writer sees it, so the picker hands the writer the picked calendar
+  day and the `HH:MM` text separately, through create and edit. The payload builder and `saveShowAtomicOnline.ts` carry them into the saved `Show` and the local seed. The wizard's
   edit mode (`ShowCreationWizard/buildEditModeDraft.ts`, `showCreationWizardTransformers.ts`)
   reduces entry values to days today; it reads the times back and keeps them, and its save goes
   through the same `showUpdateFields` and `toSupabaseRow` path.
@@ -283,6 +298,13 @@ behaves exactly as today.
 4. **Premium**: `premiumFacts.ts`, `premiumPublishSchema.ts`, `PosterCover`, `AtAGlancePanel`
    and `generate-premium` (with the zone field). After merge: deploy `generate-premium` (owner confirms), next Deploy
    myK9Show run.
+   Rollout for already-published premiums: adding columns with defaults does not advance a
+   show's `updated_at`, and `features/premium/usePublishInfo.ts` checks the facts fingerprint
+   only when the timestamps already say stale, so a published show keeps its date-only PDF with
+   republish disabled. This PR makes the new time and zone fields part of the facts fingerprint
+   (so every published premium reads as stale and republish is offered), and lists the published
+   shows affected (a SQL query in the PR body) so they can be republished. Verify an existing
+   download as well as a newly generated one.
 5. **Writers**: wizard create (`buildCreateShowPayload`, `saveShowAtomicOnline`) and edit mode,
    Edit Show, `showUpdateFields` and the `ReplicatedShowsTable` write path, publish validation
    (`entryWindowPublishError`, `showCreationWizardValidation`). Last, so no time is stored before every reader honors it. After merge:
@@ -292,7 +314,10 @@ behaves exactly as today.
 ## 8. Testing
 
 - SQL behavioural tests (new `supabase/tests/entry_window_times_test.sql`, beside
-  `submit_entries_day_of_show_flag_test.sql`; these run only in CI):
+  `submit_entries_day_of_show_flag_test.sql`; these run only in CI). A new file does not run until
+  it is listed in `scripts/qa/run-behavioral-sql-tests.sh` and its registry test
+  `scripts/qa/run-behavioral-sql-tests.test.ts`; PR 1 registers it, and the PR is not done until
+  the CI log shows the file ran:
   - Open and close: a show opening at 8:00 in America/Chicago refuses an exhibitor entry at 7:59
     and accepts one at 8:00 local; a 23:59 close accepts at 23:59:30 and refuses at 00:00 next
     day; a 17:00 close refuses an exhibitor at 17:01; a show in America/Los_Angeles checked at a
@@ -314,7 +339,10 @@ behaves exactly as today.
     publish, and refuses an `UPDATE` that changes only `entry_close_time` of an already-published
     show to before its opening on the same day (the stored window is valid, so only `NEW` shows the
     error); a `BEFORE INSERT` with close before open is refused though no row exists.
-  - PR 6 releases the reserve on the show's local day, not UTC's.
+  - PR 6 releases the reserve on the show's local day, not UTC's. It also updates the release-date
+    matrix and the self-service release assertion in `myk9_1005_manager_judge_day_capacity_test.sql`,
+    which expect release on UTC `CURRENT_DATE`; their expectations derive from the fixture's zone,
+    so the suite passes when CI runs after UTC midnight but before show-local midnight.
 - Unit tests (clock injected; every gate checked at 4:59 PM and 5:01 PM for a 5:00 PM close):
   - The shared helper, including both DST instants above; `getEntryStatus` at each boundary
     minute; `isDayOfShowEntry` unchanged under D1 (b) for an evening after the closing moment;
@@ -341,12 +369,19 @@ behaves exactly as today.
     assert the pay-by line and Pay action are gone without waiting for the 15 minute tick.
   - The cart gate at the same two minutes; the `stripe-checkout` gate and `instantInTimeZone` with
     a Deno test.
+  - Writers, from the picker through persistence: a 5:00 PM close picked in America/Los_Angeles
+    during daylight time stores that calendar day and `17:00`, not the next day; a 2:30 AM pick on
+    a spring-forward day stores `02:30` as typed (the server resolves it, section 2), not 3:30.
   - Writers: `buildCreateShowPayload` sending the times; `entryWindowPublishError` and
     `showCreationWizardValidation` accepting open-before-close on one day and refusing the
     reverse; `showUpdateFields` and `replicatedShowRowFields` covering both columns.
   - Edit paths, offline-first: for Edit Show and for the wizard's edit mode, change only the
-    closing time to 5:00 PM and assert the queued mutation payload from `toSupabaseRow` has
-    `entry_close_time: '17:00'` and the unchanged `entry_open_time`; then clear the local replica,
+    closing time to 5:00 PM and assert the queued mutation payload has `entry_close_time: '17:00'`
+    and omits `entry_open_time`: `ReplicatedShowsTable.updateShow` narrows the payload through
+    `services/replication/showUpdatePayload.ts` (`narrowShowUpdatePayload`) so an offline edit
+    cannot replay stale values over another secretary's change. Then update the opening time on the
+    server separately, replay the queued close-only edit, and assert both values survive; then
+    clear the local replica,
     run a fresh sync from a server row holding those values, and assert the reopened form shows
     5:00 PM, so an optimistic local value cannot mask a dropped column.
 - Premium: `allStylesMatrix.test.tsx` and `premiumFacts` tests assert the date, time and zone text
@@ -356,9 +391,15 @@ behaves exactly as today.
   `premiumPublishSchema`, and renders the PDF, asserting the closing time and "Central" appear in
   the `PosterCover` closing block and in `AtAGlancePanel`; dropping the times or the zone from
   the schema fails it.
-- One browser walk: create a show with entries opening tomorrow at 8:00 AM and closing at 5:00 PM,
-  publish it, confirm the public page, entry status and premium show both times, then confirm
-  Enter appears and disappears at the moments (clock injected in the browser).
+- One browser walk with two non-default times (8:00 AM is the wizard default, so it would not
+  catch a writer that ignores the opening): create a show with entries opening tomorrow at 9:15 AM
+  and closing at 5:00 PM, publish it, reopen the saved show and confirm both times read back, then
+  confirm the public page text in the show's style, entry status and premium show 9:15 AM and
+  5:00 PM, and that Enter appears at 9:15 AM and disappears at 5:01 PM (clock injected in the
+  browser).
+- Landing text: per style family, render the landing at 4:59 PM and assert the visible opening and
+  closing text (with times), not only Enter visibility; `pendingEntryCopy` at 7:59 AM on a 9:15 AM
+  opening day returns the dated opening copy.
 
 ## 9. Decisions for the owner
 

@@ -191,3 +191,29 @@ describe('usePaymentMethodResolution canRecordDeskPayment', () => {
     expect(result.canRecordDeskPayment).toBe(false);
   });
 });
+
+describe('usePaymentMethodResolution canRecordDeskPayment, mixed roles', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  // The server checks office-manager authority on THIS show and has_role('secretary')
+  // with no club, so this person is accepted there and must be offered the choices here.
+  it("is offered to a club admin of the show's club who is a secretary at another club", () => {
+    const result = setup({
+      roles: [UserRole.CLUB_ADMIN, UserRole.SECRETARY],
+      scopes: [scope(UserRole.CLUB_ADMIN, CLUB_B), scope(UserRole.SECRETARY, CLUB_A)],
+    });
+    expect(result.canRecordDeskPayment).toBe(true);
+    // Junior fee eligibility keeps its own club-scoped rule.
+    expect(result.canChargeJuniorFee).toBe(false);
+  });
+
+  it("is not offered to a secretary of another club who has no grant at the show's club", () => {
+    const result = setup({
+      roles: [UserRole.CLUB_ADMIN, UserRole.SECRETARY],
+      scopes: [scope(UserRole.CLUB_ADMIN, CLUB_A), scope(UserRole.SECRETARY, CLUB_A)],
+    });
+    expect(result.canRecordDeskPayment).toBe(false);
+  });
+});

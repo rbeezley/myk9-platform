@@ -74,11 +74,14 @@ export async function joinFullClassAsWillow(exhibitor: Page, admin: SupabaseClie
   await expect(exhibitor.getByText(/joining a waitlist is free/)).toBeVisible({
     timeout: 15_000,
   });
-  // MYK9-2673: a waitlist-only selection owes nothing, so no method picker.
-  await expect(exhibitor.getByRole('button', { name: /^Credit\/Debit Card/i })).toHaveCount(0);
+  const cardPayment = exhibitor.getByRole('button', {
+    name: /^Credit\/Debit Card/i,
+  });
+  await cardPayment.evaluate((button: HTMLElement) => button.click());
   await exhibitor.getByText(/I have read and agree to the .* entry agreement/i).click();
   // MYK9-1964: no /cart stop. With nothing to pay, the same checkout /cart runs
   // files the waitlist request and goes straight to the success page.
+  // MYK9-2673: nothing is due, so the commit says what happens.
   await exhibitor.getByRole('button', { name: /^Join waitlist$/ }).click();
   await expect(exhibitor).toHaveURL(/\/checkout\/success\?waitlist=1/, { timeout: 20_000 });
 

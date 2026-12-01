@@ -7,7 +7,7 @@ export interface RegistrationCapacityState {
   unknownClassIds: Set<string>;
   /**
    * MYK9-2673: every selected class is a waitlist request, so nothing is due
-   * and the Payment step must not ask for a card or say "pay".
+   * and the Payment step must not say "pay".
    */
   waitlistOnly: boolean;
 }

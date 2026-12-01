@@ -20,6 +20,7 @@ import * as Sentry from 'npm:@sentry/deno@10.62.0';
 import { createSentryCronClient } from '../_shared/sentryCronClient.ts';
 import { alertAdmin, resolveOperatorAlerts } from '../_shared/alertAdmin.ts';
 import { findExpiredOffers, runMonitoredWaitlistCron } from './cronOutcome.ts';
+import { queueMissedExpiryNotices } from './expiryNoticeSweep.ts';
 import { runWaitlistOfferStep } from './offerStep.ts';
 import { createClient } from 'npm:@supabase/supabase-js@2.49.1';
 import {
@@ -29,10 +30,8 @@ import {
 } from '../_shared/waitlistExpiration.ts';
 import {
   dispatchQueuedWaitlistEvents,
-  enqueueWaitlistEvent,
   processHalfwayReminders,
   retryWaitlistNotificationEvents,
-  type QueuedWaitlistEvent,
 } from '../_shared/waitlistNotificationDispatch.ts';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
@@ -135,7 +134,6 @@ Deno.serve(async req => {
         errors: [] as string[],
         notificationErrors: [] as string[],
       };
-      const queuedExpiryNotices: QueuedWaitlistEvent[] = [];
 
       // Step 1: Find and expire offers past their deadline
       const expiredOffers = await findExpiredOffers(
@@ -169,19 +167,16 @@ Deno.serve(async req => {
           }
 
           results.expiredOffers++;
-          const notice = await enqueueWaitlistEvent({
-            supabase,
-            waitlistEntryId: offer.id,
-            eventType: 'expired',
-          });
-          if (notice) queuedExpiryNotices.push(notice);
-          else results.errors.push(`Expiry notice ${offer.id}: enqueue failed`);
           console.log(`Expired offer ${offer.id} for class ${offer.class_id}`);
         } catch (err) {
           const errorMessage = err instanceof Error ? err.message : 'Unknown error';
           results.errors.push(`Process ${offer.id}: ${errorMessage}`);
         }
       }
+
+      // Queue the exhibitor's expiry notice for every offer that has none, the ones
+      // expired above and any an earlier run could not queue (MYK9-2608).
+      const queuedExpiryNotices = await queueMissedExpiryNotices(supabase, results.errors);
 
       // Offer every free spot, including the ones the expiries above just freed
       // (no skipped tick), and spots opened by withdrawals or pulls.

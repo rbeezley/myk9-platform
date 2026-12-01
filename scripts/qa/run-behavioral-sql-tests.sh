@@ -288,6 +288,7 @@ TEST_FILES=(
   "$TEST_DIR/myk9_2249_refund_denied_email_test.sql"
   "$TEST_DIR/myk9_2120_class_time_limit_set_at_test.sql"
   "$TEST_DIR/myk9_2378_no_duplicate_classes_in_trial_test.sql"
+  "$TEST_DIR/myk9_2608_missing_expiry_notice_test.sql"
   "$TEST_DIR/myk9_1310_approval_authorizes_club_test.sql"
   "$TEST_DIR/myk9_1315_club_awaiting_authorization_notice_test.sql"
   "$TEST_DIR/myk9_1395_club_awaiting_authorization_rate_limit_test.sql"

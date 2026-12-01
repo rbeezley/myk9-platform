@@ -13,7 +13,9 @@ const FCM = 'https://fcm.googleapis.com/fcm/send/x';
 function setup(subscriptions: unknown[]) {
   const calls: Array<{ url: string; method: string }> = [];
   const answer = (url: string): unknown => {
-    if (url.includes('/rest/v1/rpc/operator_page_recipients')) return [{ auth_user_id: 'admin-a' }];
+    // Two site admins, as on the live project: the test alert must read only the caller's rows.
+    if (url.includes('/rest/v1/rpc/operator_page_recipients'))
+      return [{ auth_user_id: 'admin-a' }, { auth_user_id: 'admin-b' }];
     if (url.includes('/auth/v1/user')) return { id: 'admin-a' };
     if (url.includes('/rest/v1/push_subscriptions')) return subscriptions;
     if (url.includes('/rest/v1/operator_page_tests')) return { id: 't1' };
@@ -58,7 +60,9 @@ describe('test alert through the real read path', () => {
     await expect(run()).resolves.toMatchObject({ mode: 'test', outcome: 'sent', sent: 1 });
 
     const read = calls.find(c => c.url.includes('/rest/v1/push_subscriptions'));
-    expect(decodeURIComponent(read?.url ?? '')).toContain('user_id=in.(admin-a)');
+    const readUrl = decodeURIComponent(read?.url ?? '');
+    expect(readUrl).toContain('user_id=in.(admin-a)');
+    expect(readUrl).not.toContain('admin-b');
     expect(send).toHaveBeenCalledWith(
       expect.objectContaining({ endpoint: FCM }),
       expect.any(String),

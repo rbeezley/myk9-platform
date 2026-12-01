@@ -394,7 +394,7 @@ export function EditPanelWrapper<T extends Record<string, unknown> = Record<stri
   // the same toast clearance without each caller remembering the hook.
   const footer = (
     <EditPanelFooter
-      errors={errors}
+      errors={useSchemaPath && !form.submitted ? [] : errors}
       onDelete={onDelete}
       onOpenDelete={() => setDeleteOpen(true)}
       controlsBlocked={controlsBlocked}

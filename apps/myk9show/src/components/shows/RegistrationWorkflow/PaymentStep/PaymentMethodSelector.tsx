@@ -166,7 +166,7 @@ export const PaymentMethodSelector: React.FC<PaymentMethodSelectorProps> = ({
               </PermissionGuard>
             )}
 
-            {paymentMethod === 'secretary_paid' && (
+            {allowDeskPayment && paymentMethod === 'secretary_paid' && (
               <div className="ml-4 space-y-3 border-l-2 border-primary/20 pl-4">
                 <Alert>
                   <AlertDescription>
@@ -256,7 +256,7 @@ export const PaymentMethodSelector: React.FC<PaymentMethodSelectorProps> = ({
               </PermissionGuard>
             )}
 
-            {paymentMethod === 'group_payment' && (
+            {allowDeskPayment && paymentMethod === 'group_payment' && (
               <div className="ml-4 space-y-3 border-l-2 border-primary/20 pl-4">
                 <Alert>
                   <AlertDescription>

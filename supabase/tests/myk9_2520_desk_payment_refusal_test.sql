@@ -7,9 +7,12 @@
 --      desk_payment_not_allowed; no entry, no form change and no submission record is left;
 --   2. the same for group_payment, and for cash with p_payment (the staff flow's
 --      "Cash received");
---   3. a secretary of THIS show's club submitting secretary_paid is recorded as before: the
+--   3. a club admin of THIS show's club without the secretary role, an office manager of the
+--      show, is refused the same way for secretary_paid: the rule is the record-money right,
+--      not the office-manager one, and the form is unchanged;
+--   4. a secretary of THIS show's club submitting secretary_paid is recorded as before: the
 --      entry is 'paid' and the form's paid_amount grows by the fee;
---   4. an exhibitor's own 'check' (not paid yet) is not refused: the entry is pending and the
+--   5. an exhibitor's own 'check' (not paid yet) is not refused: the entry is pending and the
 --      form owes, with no money recorded.
 --
 -- Run with psql -X -v ON_ERROR_STOP=1 against a migrated database; fixtures roll back.
@@ -24,6 +27,9 @@ ALTER TABLE public.shows ALTER COLUMN online_entries_enabled SET DEFAULT true;
 -- Schema-only databases carry no seeded roles; match entries_insert_show_scope_test.sql.
 INSERT INTO public.roles (id, name, description, is_system)
 VALUES ('00000000-0000-0000-0000-000000002a81', 'secretary', 'MYK9-2520 fixture', true)
+ON CONFLICT (name) DO NOTHING;
+INSERT INTO public.roles (id, name, description, is_system)
+VALUES ('00000000-0000-0000-0000-000000002a82', 'club_admin', 'MYK9-2520 fixture', true)
 ON CONFLICT (name) DO NOTHING;
 
 -- Club A runs the show; club B is another club.
@@ -59,7 +65,8 @@ VALUES
   ('00000000-0000-0000-0000-000000002ae1', 'MYK9-2520', 'Exhibitor', 'myk9-2520-exhibitor@example.test'),
   ('00000000-0000-0000-0000-000000002ae2', 'MYK9-2520', 'MailIn', 'myk9-2520-mailin@example.test'),
   ('00000000-0000-0000-0000-000000002aa5', 'MYK9-2520', 'SecretaryA', 'myk9-2520-secretary-a@example.test'),
-  ('00000000-0000-0000-0000-000000002ab5', 'MYK9-2520', 'SecretaryB', 'myk9-2520-secretary-b@example.test');
+  ('00000000-0000-0000-0000-000000002ab5', 'MYK9-2520', 'SecretaryB', 'myk9-2520-secretary-b@example.test'),
+  ('00000000-0000-0000-0000-000000002ac9', 'MYK9-2520', 'AdminA', 'myk9-2520-admin-a@example.test');
 
 INSERT INTO auth.users (
   id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -75,6 +82,9 @@ VALUES
    '{}', '{}', false, false, false),
   ('00000000-0000-0000-0000-000000002bb5', '00000000-0000-0000-0000-000000000000',
    'authenticated', 'authenticated', 'myk9-2520-secretary-b@example.test', '', now(), now(), now(),
+   '{}', '{}', false, false, false),
+  ('00000000-0000-0000-0000-000000002bc9', '00000000-0000-0000-0000-000000000000',
+   'authenticated', 'authenticated', 'myk9-2520-admin-a@example.test', '', now(), now(), now(),
    '{}', '{}', false, false, false);
 
 UPDATE public.people
@@ -82,7 +92,8 @@ SET auth_user_id = fixture.auth_id
 FROM (VALUES
   ('00000000-0000-0000-0000-000000002ae1'::uuid, '00000000-0000-0000-0000-000000002be1'::uuid),
   ('00000000-0000-0000-0000-000000002aa5'::uuid, '00000000-0000-0000-0000-000000002ba5'::uuid),
-  ('00000000-0000-0000-0000-000000002ab5'::uuid, '00000000-0000-0000-0000-000000002bb5'::uuid)
+  ('00000000-0000-0000-0000-000000002ab5'::uuid, '00000000-0000-0000-0000-000000002bb5'::uuid),
+  ('00000000-0000-0000-0000-000000002ac9'::uuid, '00000000-0000-0000-0000-000000002bc9'::uuid)
 ) AS fixture(person_id, auth_id)
 WHERE public.people.id = fixture.person_id;
 
@@ -96,6 +107,13 @@ FROM public.roles,
         '00000000-0000-0000-0000-000000002bb5'::uuid)
      ) AS fixture(person_id, club_id, auth_id)
 WHERE roles.name = 'secretary';
+
+-- The club admin of club A, with no secretary role.
+INSERT INTO public.user_roles (user_id, role_id, club_id, is_active, auth_user_id)
+SELECT '00000000-0000-0000-0000-000000002ac9', roles.id,
+       '00000000-0000-0000-0000-000000002a10', true, '00000000-0000-0000-0000-000000002bc9'
+FROM public.roles
+WHERE roles.name = 'club_admin';
 
 INSERT INTO public.dogs (id, name, call_name, breed, status, owner_id)
 VALUES
@@ -228,7 +246,58 @@ BEGIN
 END;
 $$;
 
--- 3. The secretary of club A records secretary_paid as before.
+-- 3. A club admin of club A (no secretary role) is an office manager of this show, yet is
+-- refused: the rule is the record-money right, not ownership or the office-manager one.
+SET LOCAL ROLE authenticated;
+DO $$
+DECLARE
+  v_state text;
+  v_message text;
+  v_hint text;
+BEGIN
+  PERFORM set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000002bc9', true);
+  PERFORM set_config('request.jwt.claims',
+    jsonb_build_object('sub', '00000000-0000-0000-0000-000000002bc9',
+                       'role', 'authenticated')::text, true);
+  IF NOT public.is_show_office_manager('00000000-0000-0000-0000-000000002a11') THEN
+    RAISE EXCEPTION 'FAIL setup: the club admin is not an office manager of the show';
+  END IF;
+  BEGIN
+    PERFORM public.submit_show_entries(
+      '00000000-0000-0000-0000-000000002a11', '00000000-0000-0000-0000-000000002af2',
+      jsonb_build_array(jsonb_build_object(
+        'dog_id', '00000000-0000-0000-0000-000000002ad2',
+        'class_id', '00000000-0000-0000-0000-000000002a31',
+        'handler_name', 'MYK9-2520 MailIn', 'client_fee_cents', 3000)),
+      '00000000-0000-0000-0000-000000002ac6', 'secretary_paid');
+  EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_message = MESSAGE_TEXT,
+                            v_hint = PG_EXCEPTION_HINT;
+  END;
+  INSERT INTO t2520_refusals VALUES ('club admin', v_state, v_message, v_hint);
+END;
+$$;
+
+RESET ROLE;
+DO $$
+DECLARE
+  v_row record := (SELECT r FROM t2520_refusals r WHERE label = 'club admin');
+  v_form text := pg_temp.form2520('00000000-0000-0000-0000-000000002af2');
+BEGIN
+  IF v_row.sqlstate IS DISTINCT FROM '42501'
+     OR v_row.message IS DISTINCT FROM 'You can''t record a payment for this club''s show.'
+     OR v_row.hint IS DISTINCT FROM 'desk_payment_not_allowed' THEN
+    RAISE EXCEPTION 'FAIL club admin without the secretary role: got state %, message [%], hint [%]',
+      v_row.sqlstate, v_row.message, v_row.hint;
+  END IF;
+  IF v_form IS DISTINCT FROM 'paid=0.00 status=pending method=online entries=none ledger=0' THEN
+    RAISE EXCEPTION 'FAIL the club admin''s refusal changed the form: %', v_form;
+  END IF;
+  RAISE NOTICE 'PASS a club admin without the secretary role is refused secretary_paid';
+END;
+$$;
+
+-- 4. The secretary of club A records secretary_paid as before.
 SET LOCAL ROLE authenticated;
 DO $$
 DECLARE
@@ -263,7 +332,7 @@ BEGIN
 END;
 $$;
 
--- 4. The exhibitor's own check, not paid yet: not refused, the form owes.
+-- 5. The exhibitor's own check, not paid yet: not refused, the form owes.
 SET LOCAL ROLE authenticated;
 DO $$
 DECLARE

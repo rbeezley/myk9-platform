@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, type MutableRefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, type MutableRefObject } from 'react';
 import { toast } from 'sonner';
 import type { EntryStatus } from '@/types/show-registration-types';
 import type { EntryManagementEntry } from '@/types/entry-management-types';
@@ -52,7 +52,9 @@ export function useEntryStatusUndo({
 }: UseEntryStatusUndoProps): UseEntryStatusUndoResult {
   // A ref, not a dependency: an Undo toast created before the close still reads the live flag.
   const isShowClosedRef = useRef(isShowClosed);
-  isShowClosedRef.current = isShowClosed;
+  useEffect(() => {
+    isShowClosedRef.current = isShowClosed;
+  }, [isShowClosed]);
 
   const adapters = useMemo<StatusUndoAdapters>(
     () => ({

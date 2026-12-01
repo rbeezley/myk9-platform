@@ -12,7 +12,9 @@ vi.mock('@/services/database/entries/statusUndo', async importOriginal => ({
 }));
 
 describe('status undo on a closed show (MYK9-2622)', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
 
   const setup = (isShowClosed: boolean) =>
     renderHook(() =>

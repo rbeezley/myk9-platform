@@ -117,6 +117,14 @@ describe('friendlySaveError', () => {
     expect(description).not.toContain('Try again');
   });
 
+  it('shows the duplicate-class refusal as written, not as the generic unique-violation copy (MYK9-2378)', () => {
+    const { description } = friendlySaveError(
+      pg('23505', 'Interior Advanced is already in this trial.')
+    );
+    expect(description).toContain('Interior Advanced is already in this trial.');
+    expect(description).not.toContain('one like it already exists');
+  });
+
   it('keeps the permission copy for platform 42501 boilerplate, without "Try again"', () => {
     const { description } = friendlySaveError(pg('42501', 'permission denied for table people'));
     expect(description).toContain("You don't have permission");

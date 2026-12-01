@@ -30,6 +30,7 @@ function makeParams(
       startDate: '2026-05-01',
     },
     submissionSource: 'organizer',
+    canRecordDeskPayment: true,
     deps: {
       submitRegistration: vi.fn().mockResolvedValue(undefined),
       createShowRegistration: vi.fn().mockResolvedValue({

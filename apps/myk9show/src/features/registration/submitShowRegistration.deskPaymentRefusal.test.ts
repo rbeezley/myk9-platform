@@ -3,7 +3,11 @@ import {
   submitShowRegistration,
   type SubmitShowRegistrationParams,
 } from './submitShowRegistration';
-import { DESK_PAYMENT_NOT_ALLOWED_MESSAGE, entrySubmitErrorMessage } from './entrySubmitErrorCopy';
+import {
+  DESK_PAYMENT_NOT_ALLOWED_MESSAGE,
+  DESK_PAYMENT_RIGHT_UNRESOLVED_MESSAGE,
+  entrySubmitErrorMessage,
+} from './entrySubmitErrorCopy';
 
 // MYK9-2656: a held paid-at-desk method from a resumed draft meets a caller who may not record
 // money. The wizard path with no existing form must refuse before any write.
@@ -64,8 +68,8 @@ describe('submitShowRegistration refuses a held desk payment from a caller who m
     }
   );
 
-  it.each([true, undefined])('does not refuse when canRecordDeskPayment is %s', async can => {
-    const { params, createShowRegistration } = makeParams({ canRecordDeskPayment: can });
+  it('does not refuse a caller who may record money', async () => {
+    const { params, createShowRegistration } = makeParams({ canRecordDeskPayment: true });
     params.deps.submitShowEntries = vi
       .fn()
       .mockResolvedValue({ entries: [], outcomes: [], registrationId: 'db-reg-1' });
@@ -73,6 +77,21 @@ describe('submitShowRegistration refuses a held desk payment from a caller who m
     await submitShowRegistration(params);
 
     expect(createShowRegistration).toHaveBeenCalledTimes(1);
+  });
+
+  // Fails closed (owner, 2026-12-01): an unresolved right is refused before the enrollment.
+  it('refuses while the right is unresolved: no enrollment, plain words', async () => {
+    const { params, createShowRegistration, submitShowEntries } = makeParams({
+      canRecordDeskPayment: undefined,
+    });
+
+    const failure = await submitShowRegistration(params).catch((error: unknown) => error);
+
+    expect(createShowRegistration).not.toHaveBeenCalled();
+    expect(submitShowEntries).not.toHaveBeenCalled();
+    expect(entrySubmitErrorMessage(failure, 'organizerSubmit')).toBe(
+      DESK_PAYMENT_RIGHT_UNRESOLVED_MESSAGE
+    );
   });
 
   it('does not refuse a plain check with no payment record to send', async () => {

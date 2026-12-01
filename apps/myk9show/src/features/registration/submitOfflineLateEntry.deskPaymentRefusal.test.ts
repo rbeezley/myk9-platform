@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { submitOfflineLateEntry } from './submitOfflineLateEntry';
 import {
   DESK_PAYMENT_NOT_ALLOWED_MESSAGE,
+  DESK_PAYMENT_RIGHT_UNRESOLVED_MESSAGE,
   PlainEntryError,
   entrySubmitErrorMessage,
 } from './entrySubmitErrorCopy';
@@ -64,16 +65,51 @@ describe('submitOfflineLateEntry refuses a held desk payment from a caller who m
     );
   });
 
-  it.each([true, undefined])('canRecordDeskPayment %s proceeds past the check', async can => {
+  it('a caller who may record money proceeds past the check', async () => {
     const failure = await submitOfflineLateEntry({
       ...base,
-      canRecordDeskPayment: can,
+      canRecordDeskPayment: true,
       paymentMethod: 'group_payment',
       paymentDetails: {},
     }).catch((error: unknown) => error);
 
     expect(failure).toBe(PAST_THE_CHECK);
     expect(getShowByIdMock).toHaveBeenCalledTimes(1);
+  });
+
+  // Fails closed (owner, 2026-12-01): nothing checks an offline late entry before it is saved
+  // as paid, so an unresolved right is refused, not left to the server.
+  it.each([
+    ['group_payment', {}],
+    ['secretary_paid', { receivedMethod: 'check' as const }],
+  ] as const)(
+    '%s with the right still unresolved: nothing is written, plain words',
+    async (paymentMethod, paymentDetails) => {
+      const failure = await submitOfflineLateEntry({
+        ...base,
+        canRecordDeskPayment: undefined,
+        paymentMethod,
+        paymentDetails,
+      }).catch((error: unknown) => error);
+
+      expect(failure).toBeInstanceOf(PlainEntryError);
+      expect(createEntryMock).not.toHaveBeenCalled();
+      expect(getShowByIdMock).not.toHaveBeenCalled();
+      expect(entrySubmitErrorMessage(failure, 'organizerSubmit')).toBe(
+        DESK_PAYMENT_RIGHT_UNRESOLVED_MESSAGE
+      );
+    }
+  );
+
+  it('an unresolved right does not block a method that records no money', async () => {
+    const failure = await submitOfflineLateEntry({
+      ...base,
+      canRecordDeskPayment: undefined,
+      paymentMethod: 'check',
+      paymentDetails: {},
+    }).catch((error: unknown) => error);
+
+    expect(failure).toBe(PAST_THE_CHECK);
   });
 
   it('a $0 desk entry from a caller who may not record money proceeds', async () => {

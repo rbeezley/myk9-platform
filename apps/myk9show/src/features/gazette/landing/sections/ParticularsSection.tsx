@@ -1,3 +1,4 @@
+import { ServiceFeeLineInline } from '@/features/_shared/landing/ServiceFeeLineInline';
 import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { GazetteSectionHead } from '../../components/GazetteSectionHead';
 import { formatDateInTimezone } from '../utils/dateFormat';
@@ -135,6 +136,7 @@ export function ParticularsSection({
           </div>
         ))}
       </dl>
+      <ServiceFeeLineInline />
     </section>
   );
 }

@@ -3,6 +3,7 @@ import { render } from '@/test/utils/testUtils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useCountdown } from '@/features/_shared/hooks/useCountdown';
 import { usePendingEntryCopy } from '@/features/_shared/landing/PendingEntryCopyContext';
+import { ServiceFeeLineInline } from '@/features/_shared/landing/ServiceFeeLineInline';
 import { ShowPublicLanding } from '../ShowPublicLanding';
 import type { Show } from '@/types/show-types';
 
@@ -19,8 +20,8 @@ vi.mock('@/lib/supabase', async importOriginal => {
   };
 });
 vi.mock('@/features/payments/ServiceFeeNote', () => ({
-  useServiceFeeLabel: () => '7%',
-  ServiceFeeNote: () => <span>Plus a 7% service fee when you pay online.</span>,
+  useServiceFeeApplies: () => true,
+  ServiceFeeLine: () => <span>A service fee applies when you pay online.</span>,
 }));
 vi.mock('@/features/heritage/landing/HeritageLandingPage', () => ({
   HeritageLandingPage: ({
@@ -41,6 +42,7 @@ vi.mock('@/features/heritage/landing/HeritageLandingPage', () => ({
         {!closed && !entryPendingReason && <button type="button">Enter</button>}
         <span data-testid="reason">{entryPendingReason ?? 'enter-open'}</span>
         <span data-testid="copy">{copy.sentence}</span>
+        <ServiceFeeLineInline />
       </div>
     );
   },
@@ -137,14 +139,14 @@ describe('ShowPublicLanding card entries (MYK9-2192)', () => {
     rpc.mockResolvedValue({ data: [], error: null });
     renderLanding(openShow(true));
     await screen.findByText('enter-open');
-    expect(screen.getByText(/service fee when you pay online/)).toBeInTheDocument();
+    expect(screen.getByText(/service fee applies when you pay online/)).toBeInTheDocument();
   });
 
   it('hides the online service fee note while card payments are paused', async () => {
     rpc.mockResolvedValue({ data: ['show-1'], error: null });
     renderLanding(openShow(true));
     await screen.findByText('Card payments are paused. Pay by check.');
-    expect(screen.queryByText(/service fee when you pay online/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/service fee applies when you pay online/)).not.toBeInTheDocument();
   });
 
   describe('a timed close (12:00 UTC)', () => {

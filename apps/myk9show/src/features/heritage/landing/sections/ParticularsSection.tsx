@@ -1,3 +1,4 @@
+import { ServiceFeeLineInline } from '@/features/_shared/landing/ServiceFeeLineInline';
 import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { HeritageSectionFolio } from '../../components/HeritageSectionFolio';
 import { HeritageHeading } from '../../components/HeritageHeading';
@@ -125,6 +126,7 @@ export function ParticularsSection({
             </div>
           </div>
         )}
+        <ServiceFeeLineInline />
       </div>
     </section>
   );

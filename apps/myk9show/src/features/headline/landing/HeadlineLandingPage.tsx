@@ -12,6 +12,7 @@ import { formatJourneyDate } from '@/features/heritage/landing/utils/dateFormat'
 import { useCountdown } from '@/features/heritage/hooks/useCountdown';
 import { SeeClassesLink } from '@/features/_shared/SeeClassesLink';
 import { publicClassesHref } from '@/features/_shared/publicClassesHref';
+import { ServiceFeeLineInline } from '@/features/_shared/landing/ServiceFeeLineInline';
 import { OfferedClassesSection } from '@/features/_shared/landing/OfferedClassesSection';
 import { WithdrawalPolicySection } from '@/features/_shared/landing/WithdrawalPolicySection';
 import { RecordingFeeSection } from '@/features/_shared/landing/RecordingFeeSection';
@@ -315,6 +316,7 @@ function Particulars({ data }: { data: HeritageLandingData }) {
           </div>
         </>
       )}
+      <ServiceFeeLineInline />
     </section>
   );
 }
@@ -477,13 +479,11 @@ export function HeadlineLandingPage({
         <ScheduleAndPlan data={data} />
         <Officers data={data} />
         <OfferedClassesSection show={show} className="hd-section" />
-
         <FinalCta data={data} canEnterOnline={canEnterOnline} entryClosed={entryClosed} />
       </main>
       <Footer data={data} />
 
-      {/* MYK9-633: last child, after the footer — see StickyEntryCtaBar's
-          doc comment for why placement matters. */}
+      {/* MYK9-633: last child, after the footer (see StickyEntryCtaBar). */}
       <StickyEntryCtaBar
         entryWizardUrl={data.entryWizardUrl}
         canShowEntryCta={canEnterOnline}

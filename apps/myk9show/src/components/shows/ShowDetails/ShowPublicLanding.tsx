@@ -10,7 +10,8 @@ import { PREMIUM_STYLE_LABELS } from '@/types/premium-types';
 import { Button } from '@/components/ui/button';
 import { ShowStyleSaveError } from '@/features/premium/showStylePersistence';
 import { StaleShowNotice } from './StaleShowNotice';
-import { ServiceFeeNote, useServiceFeeLabel } from '@/features/payments/ServiceFeeNote';
+import { useServiceFeeApplies } from '@/features/payments/ServiceFeeNote';
+import { ServiceFeeLineContext } from '@/features/_shared/landing/serviceFeeLineContext';
 import { acceptsOnlineEntries } from '@/features/payments/onlineEntryGate';
 import {
   cardEntriesLanding,
@@ -103,7 +104,7 @@ export function ShowPublicLanding({
   const showResults = buildShowResults(show, resultClasses ?? offeredClasses);
   // Unknown (a stale cached row) is never online-capable: no Enter CTA until known.
   const onlineEntriesOpen = acceptsOnlineEntries(show);
-  const showServiceFee = useServiceFeeLabel(show) !== null;
+  const showServiceFee = useServiceFeeApplies(show);
   // MYK9-2192: the server's answer on card entries (anon-readable), so this page and the
   // checkout refusal cannot disagree. Enter waits for it; it never reads loading as open.
   // Asked whenever every other input of the styled landing's Enter decision
@@ -115,7 +116,7 @@ export function ShowPublicLanding({
     entryPendingReason === undefined && onlineEntriesOpen && hasEntryClassInventory !== false
   );
   const cardLanding = cardEntriesLanding(cardState, show);
-  // An online fee beside "card payments are paused" contradicts it; say the fee only while card is not paused.
+  // An online fee beside "card payments are paused" contradicts it; the landing's fee line shows only while card is not paused.
   const showServiceFeeNote = showServiceFee && cardState !== 'paused';
   const trialTimezone = getTrialTimezone(landingTrials[0] ?? null);
   // The pay-by-check line only while entries are open. Read at render, with no timer of its
@@ -269,19 +270,6 @@ export function ShowPublicLanding({
       )}
       {showResults && <ShowResultsSection released={showResults.released} />}
       {refreshFailed && onRetry && <StaleShowNotice onRetry={onRetry} />}
-      {/* MYK9-1963: the card service fee is said before the wizard, not first
-          met on its third step. Every landing style prints its own fee rows,
-          so the one line lives here, above all of them, and only where an
-          exhibitor could still enter online and the live rate is read. */}
-      {showServiceFeeNote && (
-        <div
-          className="border-b border-border bg-muted px-4 py-3 text-sm text-foreground sm:px-6"
-          role="note"
-          aria-label="Service fee"
-        >
-          <ServiceFeeNote show={show} />
-        </div>
-      )}
       {cardNote && (
         <div
           className="border-b border-border bg-muted px-4 py-3 text-sm text-foreground sm:px-6"
@@ -293,15 +281,17 @@ export function ShowPublicLanding({
       )}
       <LateEntryContactContext.Provider value={lateEntryContact}>
         <ShowHasHappenedContext.Provider value={hasShowHappened(previewShow)}>
-          <PendingEntryCopyProvider value={pendingCopy}>
-            <StyledLanding
-              show={previewShow}
-              trial={landingTrials[0] ?? null}
-              allTrials={landingTrials}
-              hasEntryClassInventory={hasEntryClassInventory}
-              entryPendingReason={effectivePendingReason}
-            />
-          </PendingEntryCopyProvider>
+          <ServiceFeeLineContext.Provider value={showServiceFeeNote}>
+            <PendingEntryCopyProvider value={pendingCopy}>
+              <StyledLanding
+                show={previewShow}
+                trial={landingTrials[0] ?? null}
+                allTrials={landingTrials}
+                hasEntryClassInventory={hasEntryClassInventory}
+                entryPendingReason={effectivePendingReason}
+              />
+            </PendingEntryCopyProvider>
+          </ServiceFeeLineContext.Provider>
         </ShowHasHappenedContext.Provider>
       </LateEntryContactContext.Provider>
     </>

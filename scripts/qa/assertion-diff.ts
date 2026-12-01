@@ -125,7 +125,7 @@ interface TestFileChange {
 export function parseNameStatus(output: string): TestFileChange[] {
   const tokens = output.split('\0');
   const files: TestFileChange[] = [];
-  for (let i = 0; i < tokens.length; ) {
+  for (let i = 0; i < tokens.length;) {
     const status = tokens[i++] ?? '';
     if (!status) continue;
     if (status.startsWith('R')) {

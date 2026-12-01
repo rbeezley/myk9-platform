@@ -6,7 +6,7 @@ import { getEntryCloseAvailability, type EntryCloseAvailability } from './entryC
 
 export interface EntryCloseAvailabilityInput {
   showId: string;
-  show: Pick<StoreShow, 'startDate' | 'entryOpenDate' | 'entryCloseDate'> | undefined;
+  show: Pick<StoreShow, 'startDate' | 'entryOpenDate' | 'entryCloseDate' | 'status'> | undefined;
   isLateEntryMode: boolean;
   workflowMode: WorkflowMode;
 }
@@ -35,6 +35,7 @@ export function useEntryCloseAvailability({
   const startDate = show?.startDate;
   const entryOpenDate = show?.entryOpenDate;
   const entryCloseDate = show?.entryCloseDate;
+  const showStatus = show?.status;
 
   return useMemo(
     () =>
@@ -44,9 +45,19 @@ export function useEntryCloseAvailability({
         entryOpenDate,
         entryCloseDate,
         entryWindowTimezone: timeZone,
+        showStatus,
         isLateEntryMode,
         workflowMode,
       }),
-    [showId, startDate, entryOpenDate, entryCloseDate, timeZone, isLateEntryMode, workflowMode]
+    [
+      showId,
+      startDate,
+      entryOpenDate,
+      entryCloseDate,
+      timeZone,
+      showStatus,
+      isLateEntryMode,
+      workflowMode,
+    ]
   );
 }

@@ -95,20 +95,28 @@ export function useEntryStatusUndo({
       priorById: Map<string, EntryStatus>,
       producedStatus: EntryStatus
     ) => {
-      let blockReason: string | null = null;
+      const reasons = new Set<string>();
+      let refused = 0;
       const items = succeeded.reduce<BulkStatusUndoItem[]>((acc, entry) => {
         const priorStatus = priorById.get(entry.id);
         if (priorStatus === undefined) return acc;
         const block = getClosedShowStatusBlock(isShowClosedRef.current, priorStatus);
-        if (block) blockReason = block;
-        else acc.push({ entryId: entry.id, priorStatus });
+        if (block) {
+          refused++;
+          reasons.add(block);
+        } else acc.push({ entryId: entry.id, priorStatus });
         return acc;
       }, []);
-      if (blockReason) toast.error(`${blockReason} Not undone.`);
-      if (items.length === 0) return;
+      // One toast with the count; both reasons when both kinds were refused (MYK9-2622).
+      const refusedNote = `${refused} not undone: ${[...reasons].join(' ')}`;
+      if (items.length === 0) {
+        if (refused > 0) toast.error(refusedNote);
+        return;
+      }
       const result = await executeBulkStatusUndo(items, producedStatus, adapters);
       const { kind, message } = buildBulkStatusUndoToastMessage(result);
-      toast[kind](message);
+      if (refused > 0) toast.error(`${message}. ${refusedNote}`);
+      else toast[kind](message);
     },
     [adapters]
   );

@@ -9,6 +9,7 @@ import {
   scratchShowMapEntry,
   undoShowMapScratch,
 } from '@/features/show-map/showMapActionMutations';
+import { assertShowOpenForRestore } from '@/features/show-map/closedShowEntryRead';
 import { dayOfDogLabel, entryStatusChangedMessage } from '@/features/show-map/dayOfMessages';
 import { buildStatusUndoToastMessage } from '@/services/database/entries/statusUndo';
 import { getEntryStatusHistory } from '@/services/database/entries/statusHistory';
@@ -118,6 +119,8 @@ export function useDeskPull(
     if (!entry) return;
     setIsWorking(true);
     try {
+      // Put back re-expects the dog: a closed show refuses it (MYK9-2622).
+      await assertShowOpenForRestore(entry.showId, EntryStatus.ACCEPTED);
       const before = statusBeforeLatestPull(await getEntryStatusHistory(row.entryId));
       if (before !== ACCEPTED_DB_STATUS) {
         setPending(null);

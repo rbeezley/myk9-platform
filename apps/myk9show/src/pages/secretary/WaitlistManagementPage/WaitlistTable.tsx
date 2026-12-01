@@ -96,13 +96,15 @@ function buildColumns(
             <Button
               variant="outline"
               disabled={offline || closedBlock !== null}
-              title={closedBlock ?? undefined}
               aria-label={`Offer spot to ${waitlistDogName(row.original)}`}
               onClick={() => onOfferSpot(row.original)}
             >
               <ArrowUpCircle className="h-4 w-4 mr-1" />
               Offer
             </Button>
+          )}
+          {hasAvailableSpots && row.original.id !== recommended?.id && closedBlock !== null && (
+            <span className="text-xs text-muted-foreground">{closedBlock}</span>
           )}
           <Button variant="destructive" disabled={offline} onClick={() => onRemove(row.original)}>
             <Trash2 className="h-4 w-4 mr-1" />

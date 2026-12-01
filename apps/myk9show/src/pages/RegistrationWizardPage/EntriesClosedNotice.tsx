@@ -5,6 +5,8 @@ interface EntriesClosedNoticeProps {
   notYetOpen: boolean;
   reason: string | null | undefined;
   recoveryHref: string;
+  /** Set when staff are held because the show is closed out (MYK9-2622): link back to the show. */
+  closedShowHref?: string | undefined;
   exitLabel: string;
   onExit: () => void;
 }
@@ -14,9 +16,25 @@ export function EntriesClosedNotice({
   notYetOpen,
   reason,
   recoveryHref,
+  closedShowHref,
   exitLabel,
   onExit,
 }: EntriesClosedNoticeProps) {
+  if (closedShowHref) {
+    return (
+      <div className="mx-auto max-w-2xl rounded-xl border border-border bg-muted/30 p-6 text-center">
+        <h3 className="text-2xl font-semibold text-foreground">{reason}</h3>
+        <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
+          <Button asChild className="min-h-[44px]">
+            <Link to={closedShowHref}>Back to the show</Link>
+          </Button>
+          <Button variant="outline" className="min-h-[44px]" onClick={onExit}>
+            {exitLabel}
+          </Button>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="mx-auto max-w-2xl rounded-xl border border-border bg-muted/30 p-6 text-center">
       <p className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">

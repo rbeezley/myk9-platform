@@ -261,6 +261,7 @@ const EntryManagementPage: React.FC = () => {
   );
 
   useEntryManagementHeaderActions({
+    isShowClosed,
     showId: selectedShowId || undefined,
     canManage: manageScope.status === 'resolved' && manageScope.canManage,
     counts: {

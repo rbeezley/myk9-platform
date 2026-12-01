@@ -93,11 +93,15 @@ export function EntryManagementBulkBar({
           <BulkBarButton
             onClick={acceptAction.onSelect}
             disabled={busy || Boolean(acceptAction.disabled)}
-            title={acceptAction.description}
             icon={<CheckCircle2 className="h-4 w-4" aria-hidden="true" />}
           >
             {acceptAction.label}
           </BulkBarButton>
+        )}
+        {acceptAction?.description && (
+          <span className="self-center text-xs text-muted-foreground">
+            {acceptAction.description}
+          </span>
         )}
         {rejectAction && (
           <BulkBarButton

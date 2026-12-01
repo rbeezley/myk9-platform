@@ -167,18 +167,28 @@ const SECRETARY_PATH = `/shows/${SHOW_ID}/entries?tab=exceptions&exception=move-
 
 /**
  * The card is on the secretary's list once the page has read it. A secretary's fresh browser has
- * never synced this show's 518 entries, and the list reads them from the device with only a short
- * wait for that first sync (`refreshShowEntriesForRead`, 3 s): on a busy CI runner the first read
- * is the "Couldn't load class changes" card (MYK9-2573 runs 46500754341 and 46345449731 both
- * ended on it). The person's answer there is "Try again", so the walk presses it, then asserts the
- * card with the same strength as before.
+ * never synced this show's entries, and the list waits only briefly for that first sync
+ * (`refreshShowEntriesForRead`, 3 s). Runs 46500754341 and 46345449731 both ended on the
+ * "Couldn't load class changes" card, most likely from that deadline on a busy runner. The person's
+ * answer there is "Try again", so the walk presses it, at most twice: a list that needs more than
+ * that is broken for a real secretary too, and the walk fails. The product gap (the tab does not
+ * read again by itself once the sync lands) is MYK9-2668; when it ships the cap drops to 0.
  */
-const expectRequestCard = (page: Page, dogName: string) =>
-  expect(async () => {
+const MAX_TRY_AGAIN_PRESSES = 2;
+const TOO_MANY_PRESSES = 'pressed "Try again" more often than a person would';
+
+async function expectRequestCard(page: Page, dogName: string) {
+  let presses = 0;
+  await expect(async () => {
     const tryAgain = page.getByRole('button', { name: 'Try again' });
-    if (await tryAgain.isVisible()) await tryAgain.click();
+    if (await tryAgain.isVisible()) {
+      presses += 1;
+      expect(presses, TOO_MANY_PRESSES).toBeLessThanOrEqual(MAX_TRY_AGAIN_PRESSES);
+      await tryAgain.click();
+    }
     await expect(requestCard(page, dogName)).toBeVisible({ timeout: 5_000 });
   }).toPass({ timeout: 60_000, intervals: [1_000] });
+}
 
 async function signedInPage(
   browser: Browser,

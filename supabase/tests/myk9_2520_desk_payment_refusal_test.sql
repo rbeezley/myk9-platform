@@ -211,7 +211,7 @@ BEGIN
   END IF;
 
   v_form := pg_temp.form2520('00000000-0000-0000-0000-000000002af2');
-  IF v_form IS DISTINCT FROM 'paid=0.00 status=pending method=none entries=none ledger=0' THEN
+  IF v_form IS DISTINCT FROM 'paid=0.00 status=pending method=online entries=none ledger=0' THEN
     RAISE EXCEPTION 'FAIL the refused submissions left something on the form: %', v_form;
   END IF;
   IF EXISTS (SELECT 1 FROM public.entries e

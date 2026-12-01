@@ -71,9 +71,14 @@ export const SecretaryPaymentManagement: React.FC<SecretaryPaymentManagementProp
           </div>
 
           {isPaidAtDesk && (
-            <p className="text-sm text-muted-foreground">
-              Now choose cash or check under Payment Method.
-            </p>
+            <PermissionGuard
+              permission={REGISTRATION_PERMISSIONS.MARK_PAYMENT}
+              showFallback={false}
+            >
+              <p className="text-sm text-muted-foreground">
+                Now choose cash or check under Payment Method.
+              </p>
+            </PermissionGuard>
           )}
           {isFree && <p className="text-sm text-muted-foreground">This is a free entry.</p>}
 

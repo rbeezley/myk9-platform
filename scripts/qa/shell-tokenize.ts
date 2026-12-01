@@ -44,6 +44,14 @@ function readDoubleQuoted(s: string, from: number): { text: string; end: number 
 const OPERATORS = ['&&', '||', ';;', ';', '|', '&', '\n', '(', ')', '`'];
 
 /**
+ * The fd prefix of a redirection, or ''. Only an unquoted single digit counts: zsh reads
+ * `sleep 60>/dev/null` as `sleep 60`, and `sleep "5">out` keeps its quoted 5 as a word.
+ */
+function fdPrefix(word: string, inWord: boolean, quoted: boolean): string {
+  return inWord && !quoted && /^[0-9]$/.test(word) ? word : '';
+}
+
+/**
  * Split a shell command into words and control operators, honouring single
  * quotes, double quotes and backslash escapes, and collect its heredocs.
  * Heredoc bodies are skipped from the tokens: a file or commit message written
@@ -141,7 +149,7 @@ export function scan(command: string): Scan {
     // prefix: zsh reads `sleep 60>/dev/null` as `sleep 60`, and a guard should see the 60.
     const redirect = /^(&>>?|>>|>&|<&|<>|[<>])/.exec(command.slice(i, i + 3))?.[0];
     if (redirect) {
-      const fd = inWord && !wordQuoted && /^[0-9]$/.test(word) ? word : '';
+      const fd = fdPrefix(word, inWord, wordQuoted);
       if (!fd) flush();
       word = '';
       inWord = false;

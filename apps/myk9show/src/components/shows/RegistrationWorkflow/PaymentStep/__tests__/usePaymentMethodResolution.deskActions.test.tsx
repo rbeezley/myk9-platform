@@ -150,3 +150,44 @@ describe('usePaymentMethodResolution canUseDeskPaymentActions', () => {
     expect(setup({ roles: [UserRole.EXHIBITOR], scopes: [] }).canUseDeskPaymentActions).toBe(false);
   });
 });
+
+/**
+ * MYK9-2520: recording money (the paid-at-desk choices) mirrors the server's
+ * private.can_record_show_payment: a site admin, or a secretary of this show's club. A
+ * club admin keeps the other desk actions but is refused a recorded payment there, so it
+ * is not offered here.
+ */
+describe('usePaymentMethodResolution canRecordDeskPayment', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("is offered to a secretary appointed at the show's club", () => {
+    const result = setup({
+      roles: [UserRole.SECRETARY],
+      scopes: [scope(UserRole.SECRETARY, CLUB_B)],
+    });
+    expect(result.canRecordDeskPayment).toBe(true);
+  });
+
+  it('is offered to a site admin', () => {
+    expect(setup({ roles: [UserRole.SITE_ADMIN], scopes: [] }).canRecordDeskPayment).toBe(true);
+  });
+
+  it("is not offered to a club admin of the show's club without the secretary role", () => {
+    const result = setup({
+      roles: [UserRole.CLUB_ADMIN],
+      scopes: [scope(UserRole.CLUB_ADMIN, CLUB_B)],
+    });
+    expect(result.canUseDeskPaymentActions).toBe(true);
+    expect(result.canRecordDeskPayment).toBe(false);
+  });
+
+  it('is not offered to a secretary of another club', () => {
+    const result = setup({
+      roles: [UserRole.SECRETARY],
+      scopes: [scope(UserRole.SECRETARY, CLUB_A)],
+    });
+    expect(result.canRecordDeskPayment).toBe(false);
+  });
+});

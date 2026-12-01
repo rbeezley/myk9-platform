@@ -56,6 +56,12 @@ export interface PaymentMethodResolution {
    */
   canUseDeskPaymentActions: boolean;
   /**
+   * MYK9-2520: may this person record money taken at the desk (Paid with the entry,
+   * group payment)? Mirrors the server's `private.can_record_show_payment`: a site admin,
+   * or a secretary of this show's club. Narrower than `canUseDeskPaymentActions`.
+   */
+  canRecordDeskPayment: boolean;
+  /**
    * MYK9-1931: a selected class has no entry fee set (no show fee, no fee of its own), so
    * it cannot be bought online. Card checkout is withdrawn, with that as the reason.
    */
@@ -81,6 +87,13 @@ export function usePaymentMethodResolution(
 
   const show = showId ? shows.find(s => s.id === showId) : undefined;
   const canUseDeskPaymentActions = useCanUseDeskPaymentActions(show?.clubId);
+  // MYK9-2520: who may RECORD money on this show, mirroring the server's
+  // private.can_record_show_payment (site admin, or a secretary of this club). A club
+  // admin without the secretary role is refused there, so the paid-at-desk choices are
+  // not offered to them here.
+  const canRecordDeskPayment =
+    isSiteAdmin ||
+    (isSecretary && hasScopedClubRole(userWithRoles, UserRole.SECRETARY, show?.clubId));
   const clubStripeAccountQuery = useClubStripePaymentReadiness(show?.clubId);
   // Zero is never a price (MYK9-1931): checkout refuses a $0 line, so card is not offered.
   const cardCheckoutAvailable =
@@ -111,9 +124,8 @@ export function usePaymentMethodResolution(
     // Scoped like every other club-staff gate (utils/roleScopes): a global
     // secretary role says nothing about THIS show's club. Denied while the club
     // is unknown.
-    canChargeJuniorFee:
-      isSiteAdmin ||
-      (isSecretary && hasScopedClubRole(userWithRoles, UserRole.SECRETARY, show?.clubId)),
+    canChargeJuniorFee: canRecordDeskPayment,
+    canRecordDeskPayment,
     canUseDeskPaymentActions,
     show,
     cardCheckoutUnavailableReason: isOnBehalf

@@ -47,7 +47,11 @@ const onPaymentDetailsChange = vi.fn();
 function renderStep(paymentMethod: PaymentMethod | '' = 'check', canUseDeskPaymentActions = true) {
   return render(
     <PaymentStep
-      paymentResolution={makePaymentResolution({ paymentMethod, canUseDeskPaymentActions })}
+      paymentResolution={makePaymentResolution({
+        paymentMethod,
+        canUseDeskPaymentActions,
+        canRecordDeskPayment: canUseDeskPaymentActions,
+      })}
       selectedDogs={['dog-1']}
       paymentMethod={paymentMethod}
       onPaymentMethodChange={onPaymentMethodChange}

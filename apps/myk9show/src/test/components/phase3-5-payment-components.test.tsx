@@ -239,6 +239,7 @@ describe('Phase 3.5: Payment Component Tests', () => {
           paymentResolution={makePaymentResolution({
             paymentMethod: 'credit_card',
             canUseDeskPaymentActions: true,
+            canRecordDeskPayment: true,
           })}
           {...defaultProps}
         />

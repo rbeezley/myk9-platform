@@ -80,6 +80,9 @@ function renderStaffChoices(canUseDeskPaymentActions = true) {
         cardCheckoutAvailable: false,
         isOnBehalf: true,
         canUseDeskPaymentActions,
+        // Which role may record money is the hook's job (usePaymentMethodResolution.deskActions);
+        // this test is about the permission codes behind each control.
+        canRecordDeskPayment: canUseDeskPaymentActions,
       })}
       selectedDogs={['dog-1']}
       paymentMethod=""

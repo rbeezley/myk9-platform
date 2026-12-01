@@ -486,6 +486,7 @@ function ShowWorkbenchShowDeskBody() {
           entryBreakdownByClassId={entryBreakdownByClassId}
           onRefreshEntries={refreshAfterWrite}
           putBackEntries={putBackEntries}
+          judges={effectiveJudges}
         />
       </Suspense>
     </TrialSecretaryAccessProvider>

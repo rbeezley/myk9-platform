@@ -16,6 +16,10 @@ const cronPath = resolve(
   root,
   'apps/myk9show/supabase/functions/cron-waitlist-expiration/index.ts'
 );
+const expirySweepPath = resolve(
+  root,
+  'apps/myk9show/supabase/functions/cron-waitlist-expiration/expiryNoticeSweep.ts'
+);
 const cronDispatchPath = resolve(
   root,
   'apps/myk9show/supabase/functions/_shared/waitlistNotificationDispatch.ts'
@@ -102,7 +106,9 @@ describe('waitlist notification dispatch contracts', () => {
       cron.indexOf('const expiryDelivery')
     );
     expect(migration).toContain("existing.event_type = 'reminder'");
-    expect(cron).toContain("eventType: 'expired'");
+    // MYK9-2608: the expiry notice is queued by the sweep, which the cron calls each run.
+    expect(cron).toContain('queueMissedExpiryNotices');
+    expect(readFileSync(expirySweepPath, 'utf8')).toContain("eventType: 'expired'");
     expect(migration).toContain("waitlist.joined_via IS DISTINCT FROM 'mail_in'");
     expect(migration).toContain("entry.payment_status IS DISTINCT FROM 'paid'");
     expect(cron).not.toContain('sendOfferNotification');

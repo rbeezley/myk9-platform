@@ -78,6 +78,7 @@ export function derivePremiumPublish({
       publishedPremiumUrl: publishedLocator,
       publishedPremiumAt: publishedAt,
       updatedAt: info?.updatedAt,
+      factsChanged: info?.factsChanged,
     }) === 'published-stale';
   const landingUnpublished = showStaleBadge && info?.experienceIsPublished === false;
   const needsRepublish = stale || landingUnpublished;

@@ -9331,6 +9331,7 @@ export type Database = {
           premium_publish_version: number
           published_premium_at: string | null
           published_premium_path: string | null
+          published_premium_fingerprint: string | null
           published_premium_url: string | null
           published_premium_version: number | null
           publishes_own_premium: boolean
@@ -9416,6 +9417,7 @@ export type Database = {
           premium_publish_version?: number
           published_premium_at?: string | null
           published_premium_path?: string | null
+          published_premium_fingerprint?: string | null
           published_premium_url?: string | null
           published_premium_version?: number | null
           publishes_own_premium?: boolean
@@ -9501,6 +9503,7 @@ export type Database = {
           premium_publish_version?: number
           published_premium_at?: string | null
           published_premium_path?: string | null
+          published_premium_fingerprint?: string | null
           published_premium_url?: string | null
           published_premium_version?: number | null
           publishes_own_premium?: boolean
@@ -14896,6 +14899,7 @@ export type Database = {
           premium_publish_version: number
           published_premium_at: string | null
           published_premium_path: string | null
+          published_premium_fingerprint: string | null
           published_premium_url: string | null
           published_premium_version: number | null
           publishes_own_premium: boolean
@@ -15658,6 +15662,7 @@ export type Database = {
         Args: {
           p_experience_content: Json
           p_experience_style: string
+          p_premium_fingerprint?: string
           p_public_url: string
           p_publish_version: number
           p_show_id: string
@@ -16241,6 +16246,7 @@ export type Database = {
           premium_publish_version: number
           published_premium_at: string | null
           published_premium_path: string | null
+          published_premium_fingerprint: string | null
           published_premium_url: string | null
           published_premium_version: number | null
           publishes_own_premium: boolean

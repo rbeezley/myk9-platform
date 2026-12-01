@@ -354,6 +354,45 @@ describe('PremiumDownloadCard', () => {
     expect(screen.getByRole('button', { name: /download pdf/i })).toBeInTheDocument();
   });
 
+  it('MYK9-2645: a show-row write after publishing, with no printed fact changed, is not stale', async () => {
+    const queryClient = createPlaceholderQueryClient();
+    queryClient.setQueryData(publishInfoQueryKey('show-a'), {
+      publishedLocator: 'show-a/artifact-1.pdf',
+      hasPublishedPremium: true,
+      publishedAt: '2026-11-30T02:46:45.000Z',
+      updatedAt: '2026-11-30T02:48:00.000Z',
+      factsChanged: false,
+      experienceIsPublished: true,
+    });
+
+    renderCard(true, 'show-a', true, queryClient);
+
+    expect(await screen.findByRole('button', { name: /download pdf/i })).toBeInTheDocument();
+    expect(
+      screen.queryByText(/the published premium is older than your latest changes/i)
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /republish premium/i })).not.toBeInTheDocument();
+  });
+
+  it('MYK9-2645: a changed printed fact is stale even when the show row is older', async () => {
+    const queryClient = createPlaceholderQueryClient();
+    queryClient.setQueryData(publishInfoQueryKey('show-a'), {
+      publishedLocator: 'show-a/artifact-1.pdf',
+      hasPublishedPremium: true,
+      publishedAt: '2026-11-30T02:46:45.000Z',
+      updatedAt: '2026-11-30T02:40:00.000Z',
+      factsChanged: true,
+      experienceIsPublished: true,
+    });
+
+    renderCard(true, 'show-a', true, queryClient);
+
+    expect(await screen.findByRole('button', { name: /republish premium/i })).toBeInTheDocument();
+    expect(
+      screen.getByText(/the published premium is older than your latest changes/i)
+    ).toBeInTheDocument();
+  });
+
   it('refreshes the published timestamp and clears the stale warning after republishing', async () => {
     maybeSingleMock
       .mockResolvedValueOnce({

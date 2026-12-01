@@ -103,6 +103,7 @@ describe('publishExperience', () => {
       p_public_url: `${(import.meta.env.VITE_SUPABASE_URL || 'https://sojmvhhwsjxmfistvzbe.supabase.co').replace(/\/$/, '')}/storage/v1/object/public/premium-published/show-1/artifact-1.pdf`,
       p_publish_version: 1,
       p_experience_style: 'heritage',
+      p_premium_fingerprint: expect.stringMatching(/^[0-9a-f]{64}$/),
       p_experience_content: expect.objectContaining({
         style: 'heritage',
         outputs: {
@@ -111,6 +112,15 @@ describe('publishExperience', () => {
         },
       }),
     });
+  });
+
+  it('stores no fingerprint for an authored draft, which may print edited facts', async () => {
+    await publishExperience({ showId: 'show-1', attempt: { ...attempt, mode: 'draft' } });
+
+    expect(mocks.rpc).toHaveBeenCalledWith(
+      'publish_premium_artifact',
+      expect.objectContaining({ p_premium_fingerprint: null })
+    );
   });
 
   it('retains staged bytes when the atomic commit fails so the identical attempt can retry', async () => {

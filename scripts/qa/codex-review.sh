@@ -131,10 +131,13 @@ if [ "$POST" = 1 ] && PR="$("$GH" pr view --json number -q .number 2>/dev/null)"
   fi
 fi
 
-# MYK9-2657: assertions the branch removed, changed or skipped in existing tests,
-# with the ask to say whether each behaviour change was intended. Information
+# MYK9-2657: assertions the branch removed, changed or skipped in existing tests.
+# The report holds test source the diff author controls, so it goes to a file and
+# only a fixed sentence naming that file reaches the instructions. Information
 # only (never a verdict input); a failure to compute it adds nothing.
-ASSERTION_NOTE="$(node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$HERE/assertion-diff.ts" --base "$BASE_SHA" --prompt-toml 2>/dev/null || true)"
+ASSERTION_FILE="$(git rev-parse --show-toplevel)/.logs/assertion-diff-${HEAD_SHA}.md"
+rm -f "$ASSERTION_FILE"
+ASSERTION_NOTE="$(node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$HERE/assertion-diff.ts" --base "$BASE_SHA" --out "$ASSERTION_FILE" 2>/dev/null || true)"
 if [ -n "$ASSERTION_NOTE" ]; then
   REVIEW_INSTRUCTIONS="${REVIEW_INSTRUCTIONS} ${ASSERTION_NOTE}"
 fi

@@ -4,10 +4,6 @@ import { handle } from '../_shared/http/handler.ts';
 import { MYK9SHOW_ORIGINS } from '../_shared/http/cors.ts';
 import { HttpError } from '../_shared/http/responses.ts';
 import { assertSendEmailAuthorization, assertSendEmailRateLimit } from './authz.ts';
-import {
-  generateSupportNotificationEmail,
-  type SupportNotificationData,
-} from './supportNotificationEmail.ts';
 import { resolveDerivedRecipient } from './recipientResolution.ts';
 import { generateEntryDecisionEmail, type EntryDecisionData } from './entryDecisionEmail.ts';
 import { sendResendEmailWithRetry } from '../_shared/resendEmail.ts';
@@ -17,7 +13,7 @@ import { storeEmailContent } from '../_shared/emailLogContent.ts';
 // Email sender configuration
 const FROM_EMAIL = 'myK9Show <notifications@myk9show.com>';
 
-type EmailData = EntryDecisionData | SupportNotificationData;
+type EmailData = EntryDecisionData;
 
 handle<EmailData>(
   { auth: 'jwt', origins: MYK9SHOW_ORIGINS },
@@ -49,11 +45,6 @@ handle<EmailData>(
       case 'entry_decision':
         subject = `Entry Decisions - ${data.showName}`;
         html = generateEntryDecisionEmail(data);
-        break;
-
-      case 'support_notification':
-        subject = `Support update: ${data.ticketSubject}`;
-        html = generateSupportNotificationEmail(data);
         break;
 
       default:
@@ -156,9 +147,6 @@ handle<EmailData>(
     };
     if ('registrationId' in data && data.registrationId) {
       logRow.related_id = data.registrationId;
-    }
-    if ('ticketId' in data && data.ticketId) {
-      logRow.related_id = data.ticketId;
     }
     if (data.type === 'entry_decision' && authzResult?.type === 'entry_decision') {
       logRow.show_id = authzResult.registration.show.id;

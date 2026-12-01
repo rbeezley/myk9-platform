@@ -8,13 +8,14 @@ import { brandedEmail, brandedEmailButton, brandedEmailCallout } from '../_share
 export function supportEmailHtml(input: {
   name: string;
   senderName: string;
+  subject: string;
   preview: string;
   url: string;
 }): string {
   return brandedEmail({
     title: 'Support update',
     body: `<p>Hi ${escapeHtml(input.name)},</p>
-      <p>${escapeHtml(input.senderName)} added a reply:</p>
+      <p>${escapeHtml(input.senderName)} replied to <strong>${escapeHtml(input.subject)}</strong>:</p>
       ${brandedEmailCallout(escapeHtml(input.preview))}
       ${brandedEmailButton(escapeHtml(input.url), 'Open ticket')}`,
     footerNote: 'Replies are handled in myK9Show.',

@@ -9,15 +9,6 @@ const showCc = (ccSecretaryOnExhibitorEmails: boolean | null, secretaryEmail: st
 });
 
 describe('resolveDerivedRecipient', () => {
-  it('resolves support_notification to the ticket owner email', () => {
-    expect(
-      resolveDerivedRecipient({
-        type: 'support_notification',
-        ticket: { ownerEmail: 'owner@example.com' },
-      })
-    ).toEqual({ to: 'owner@example.com' });
-  });
-
   it('resolves entry_decision to the exhibitor email + server-derived secretary cc', () => {
     expect(
       resolveDerivedRecipient({
@@ -70,13 +61,6 @@ describe('resolveDerivedRecipient', () => {
     // A caller-supplied `to`/`cc` cannot be threaded through this function:
     // the source types below are the only accepted shape, and neither carries
     // a `to` or body `cc` field. Recipient and cc always come from the resource.
-    const supportResult = resolveDerivedRecipient({
-      type: 'support_notification',
-      ticket: { ownerEmail: 'owner@example.com' },
-    });
-    expect(supportResult).toEqual({ to: 'owner@example.com' });
-    expect(supportResult?.to).not.toEqual('attacker@example.com');
-
     const entryResult = resolveDerivedRecipient({
       type: 'entry_decision',
       registration: {
@@ -87,12 +71,6 @@ describe('resolveDerivedRecipient', () => {
     expect(entryResult?.to).toEqual('exhibitor@example.com');
     expect(entryResult?.cc).toEqual(['sec@example.com']);
     expect(entryResult?.cc).not.toContain('attacker@example.com');
-  });
-
-  it('fails closed (returns null) when the ticket owner email is unresolved', () => {
-    expect(
-      resolveDerivedRecipient({ type: 'support_notification', ticket: { ownerEmail: null } })
-    ).toBeNull();
   });
 
   it('fails closed (returns null) when the registration exhibitor email is unresolved', () => {
@@ -109,7 +87,10 @@ describe('resolveDerivedRecipient', () => {
 
   it('fails closed (returns null) when the resolved email is blank/whitespace', () => {
     expect(
-      resolveDerivedRecipient({ type: 'support_notification', ticket: { ownerEmail: '   ' } })
+      resolveDerivedRecipient({
+        type: 'entry_decision',
+        registration: { exhibitorEmail: '   ', show: showCc(true, 'sec@example.com') },
+      })
     ).toBeNull();
   });
 });

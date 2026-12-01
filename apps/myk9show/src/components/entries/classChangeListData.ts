@@ -17,6 +17,9 @@ import {
   type ClassChangeRequestDetails,
   type RequestedClassFacts,
 } from '@/services/database/entries/classChangeRequests';
+import { onlineManager } from '@tanstack/react-query';
+import { hasShowEntriesSynced } from '@/services/replication/entriesShowSyncState';
+import { replicatedEntriesTable } from '@/services/replication/ReplicatedEntriesTable';
 import {
   classChangeFeeDifference,
   secretaryFeeDifferenceText,
@@ -87,6 +90,24 @@ export async function readListData(showId: string): Promise<ListData> {
     details,
     requestedClasses,
   };
+}
+
+/**
+ * A never-synced show's first read can lose the 3 s race against its own sync
+ * and fail as "not loaded yet" (MYK9-2668). That is still loading, not a failure:
+ * `sync` joins the sync already running for the show, so wait for it and read
+ * once more. Anything else (offline, a failed sync, a failed second read) keeps
+ * the error. One wait and one re-read, never a loop.
+ */
+export async function readListDataWhenSynced(showId: string): Promise<ListData> {
+  const first = await readListData(showId);
+  if (first.requests !== null) return first;
+  if (!onlineManager.isOnline() || (await hasShowEntriesSynced(showId))) return first;
+  const synced = await replicatedEntriesTable.sync(showId).then(
+    result => result.success === true,
+    () => false
+  );
+  return synced ? readListData(showId) : first;
 }
 
 /**

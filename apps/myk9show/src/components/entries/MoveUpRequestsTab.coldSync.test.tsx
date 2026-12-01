@@ -1,0 +1,112 @@
+/**
+ * MYK9-2668: a never-synced device's first read can lose the 3 s race against the
+ * show's own sync. That is "still loading", not an error: the tab waits for the
+ * sync and reads again by itself. A real failure keeps the error card.
+ */
+import { onlineManager } from '@tanstack/react-query';
+import { screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { render } from '@/test/utils/testUtils';
+import { MoveUpRequestsTab } from './MoveUpRequestsTab';
+
+const REQUEST = {
+  id: 'req-1',
+  class_id: 'class-1',
+  trial_id: 'trial-1',
+  entry_status: 'move-up-requested',
+  jump_height: null,
+  special_requests: null,
+  created_at: '2026-01-01T00:00:00Z',
+  updated_at: '2026-01-01T00:00:00Z',
+  handler: 'Alice',
+  armband: '1',
+  dog: { id: 'dog-1', name: 'Fido', call_name: 'Fido' },
+  class: { id: 'class-1', name: 'Novice A', class_number: '1', trial_id: 'trial-1' },
+};
+const NOT_LOADED = { name: 'DatabaseError', message: 'not finished loading' };
+
+const mocks = vi.hoisted(() => ({
+  pending: vi.fn(),
+  synced: vi.fn(),
+  sync: vi.fn(),
+  details: vi.fn(),
+}));
+
+vi.mock('@/services/database/day-of-operations', () => ({
+  getPendingMoveUpRequests: mocks.pending,
+  getClassesWithCapacity: vi.fn().mockResolvedValue({ data: [], error: null }),
+}));
+vi.mock('@/services/database/trials', () => ({
+  getTrialsByShow: vi.fn().mockResolvedValue({ data: [], error: null }),
+}));
+vi.mock('@/services/database/entries/classChangeRequests', async importActual => ({
+  ...(await importActual<typeof import('@/services/database/entries/classChangeRequests')>()),
+  getClassChangeRequestDetails: mocks.details,
+  getRequestedClassesByIds: vi.fn().mockResolvedValue({}),
+}));
+vi.mock('@/services/replication/entriesShowSyncState', () => ({
+  hasShowEntriesSynced: mocks.synced,
+}));
+vi.mock('@/services/replication/ReplicatedEntriesTable', () => ({
+  replicatedEntriesTable: { sync: mocks.sync },
+}));
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  onlineManager.setOnline(true);
+  mocks.synced.mockResolvedValue(false);
+  mocks.details.mockResolvedValue({
+    'req-1': { entryId: 'req-1', targetClassId: null, reason: null, requestedAt: null },
+  });
+});
+
+afterEach(() => {
+  onlineManager.setOnline(true);
+});
+
+describe('MoveUpRequestsTab on a device that has never synced the show', () => {
+  it('keeps loading while the show syncs, then reads again by itself', async () => {
+    mocks.pending
+      .mockResolvedValueOnce({ data: [], error: NOT_LOADED })
+      .mockResolvedValue({ data: [REQUEST], error: null });
+    mocks.sync.mockResolvedValue({ success: true });
+
+    render(<MoveUpRequestsTab showId="show-1" />);
+
+    expect(await screen.findByTestId('class-change-line')).toHaveTextContent('Novice A');
+    expect(mocks.sync).toHaveBeenCalledWith('show-1');
+    expect(mocks.pending).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText(/Couldn.t load class changes/)).not.toBeInTheDocument();
+  });
+
+  it('shows the error card with Try again when the sync itself fails', async () => {
+    mocks.pending.mockResolvedValue({ data: [], error: NOT_LOADED });
+    mocks.sync.mockResolvedValue({ success: false });
+
+    render(<MoveUpRequestsTab showId="show-1" />);
+
+    expect(await screen.findByText(/Couldn.t load class changes/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(mocks.pending).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the error card when the device is offline, without waiting on a sync', async () => {
+    onlineManager.setOnline(false);
+    mocks.pending.mockResolvedValue({ data: [], error: NOT_LOADED });
+
+    render(<MoveUpRequestsTab showId="show-1" />);
+
+    expect(await screen.findByText(/Couldn.t load class changes/)).toBeInTheDocument();
+    expect(mocks.sync).not.toHaveBeenCalled();
+  });
+
+  it('shows the error card when the show already synced and the read still fails', async () => {
+    mocks.synced.mockResolvedValue(true);
+    mocks.pending.mockResolvedValue({ data: [], error: { name: 'DatabaseError', message: 'x' } });
+
+    render(<MoveUpRequestsTab showId="show-1" />);
+
+    expect(await screen.findByText(/Couldn.t load class changes/)).toBeInTheDocument();
+    expect(mocks.sync).not.toHaveBeenCalled();
+  });
+});

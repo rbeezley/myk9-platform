@@ -169,12 +169,12 @@ const SECRETARY_PATH = `/shows/${SHOW_ID}/entries?tab=exceptions&exception=move-
  * The card is on the secretary's list once the page has read it. A secretary's fresh browser has
  * never synced this show's entries, and the list waits only briefly for that first sync
  * (`refreshShowEntriesForRead`, 3 s). Runs 46500754341 and 46345449731 both ended on the
- * "Couldn't load class changes" card, most likely from that deadline on a busy runner. The person's
- * answer there is "Try again", so the walk presses it, at most twice: a list that needs more than
- * that is broken for a real secretary too, and the walk fails. The product gap (the tab does not
- * read again by itself once the sync lands) is MYK9-2668; when it ships the cap drops to 0.
+ * "Couldn't load class changes" card from that deadline on a busy runner. Since MYK9-2668 the tab
+ * treats that first read as still loading and reads again by itself once the sync lands, so a
+ * person never needs "Try again" here. The walk still presses it if it ever shows, but allows
+ * 0 presses: the card appearing at all fails the walk, which proves the tab recovers on its own.
  */
-const MAX_TRY_AGAIN_PRESSES = 2;
+const MAX_TRY_AGAIN_PRESSES = 0;
 const TOO_MANY_PRESSES = 'pressed "Try again" more often than a person would';
 
 async function expectRequestCard(page: Page, dogName: string) {

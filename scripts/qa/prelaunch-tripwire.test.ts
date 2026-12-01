@@ -4,8 +4,10 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
+  addedMigrationVersions,
   type Approvals,
   evaluateTripwire,
+  migrationHoldMessage,
   parseApprovals,
   runCommand,
   runTripwire,
@@ -229,6 +231,8 @@ describe('runTripwire migration check (MYK9-1527)', () => {
       if (name === 'git' && args[0] === 'fetch') return '';
       if (name === 'git' && args[0] === 'show') return block('ACTIVE');
       if (name === 'git' && args[0] === 'ls-tree') return MAIN_FILES;
+      if (name === 'git' && args[0] === 'branch') return 'claude/x\n';
+      if (name === 'git' && args[0] === 'diff') return '';
       const sql = args[args.length - 1] ?? '';
       if (sql.includes('schema_migrations')) {
         if (applied instanceof Error) throw applied;
@@ -270,5 +274,142 @@ describe('runCommand', () => {
     const started = Date.now();
     expect(() => runCommand('sleep', ['5'], process.env, 200)).toThrow();
     expect(Date.now() - started).toBeLessThan(3000);
+  });
+});
+
+describe('addedMigrationVersions (MYK9-2662)', () => {
+  it('returns the 14-digit versions of added migration files, spaces in the name included', () => {
+    expect(
+      addedMigrationVersions([
+        'supabase/migrations/20261201174500_add thing.sql',
+        'supabase/migrations/20261130054300_a.sql',
+        'supabase/migrations/20261130054300_a.sql',
+      ])
+    ).toEqual(['20261130054300', '20261201174500']);
+  });
+
+  it.each([
+    ['a pre-2026 NNN_ file', 'supabase/migrations/195_old.sql'],
+    ['a non-sql file', 'supabase/migrations/20261201174500_a.md'],
+    ['a file outside supabase/migrations', 'docs/20261201174500_a.sql'],
+    ['a nested directory', 'supabase/migrations/sub dir/20261201174500_a.sql'],
+    ['a test under supabase/tests', 'supabase/tests/20261201174500_a.sql'],
+  ])('ignores %s', (_label, file) => {
+    expect(addedMigrationVersions([file])).toEqual([]);
+  });
+});
+
+describe('runTripwire --merge migration hold (MYK9-2662)', () => {
+  const dirs: string[] = [];
+  afterEach(() => {
+    for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  });
+  const ADDED = 'supabase/migrations/20261201174500_add thing.sql';
+
+  interface World {
+    branch?: string;
+    diff?: string[];
+    prRows?: string[];
+    ghFails?: boolean;
+  }
+
+  function run(argv: string[], world: World = {}) {
+    // The checkout path holds a space, like this repo's own.
+    const dir = mkdtempSync(join(tmpdir(), 'tripwire sp '));
+    dirs.push(dir);
+    const approvalsPath = join(dir, 'standing-approvals.md');
+    writeFileSync(approvalsPath, block('ACTIVE'));
+    const calls: string[][] = [];
+    const command = (name: string, args: string[]): string => {
+      calls.push([name, ...args]);
+      if (name === 'git' && args[0] === 'fetch') return '';
+      if (name === 'git' && args[0] === 'show') return block('ACTIVE');
+      if (name === 'git' && args[0] === 'branch') return `${world.branch ?? 'claude/x'}\n`;
+      if (name === 'git' && args[0] === 'diff') return (world.diff ?? []).join('\0') + '\0';
+      if (name === 'gh') {
+        if (world.ghFails) throw new Error('gh: HTTP 404');
+        return (world.prRows ?? []).join('\n') + '\n';
+      }
+      const sql = args[args.length - 1] ?? '';
+      if (sql.includes('platform_settings')) return 'f\n';
+      if (sql.includes('public.clubs')) return `${CLUB_A}\n${CLUB_B}\n`;
+      throw new Error(`unexpected command ${name} ${args.join(' ')}`);
+    };
+    const result = runTripwire({ approvalsPath, argv, env: { PGPASSWORD: 'secret' }, command });
+    return { result, calls };
+  }
+
+  it('exits 4 with the message when the branch adds a migration', () => {
+    const { result } = run(['--merge'], { diff: [ADDED] });
+    expect(result).toEqual({
+      code: 4,
+      reason: expect.stringContaining(migrationHoldMessage(['20261201174500'])),
+    });
+    expect(result.reason).toContain(
+      'this merge adds migration 20261201174500: every pre-approved Deploy myK9Show waits on supabase db push until it is applied'
+    );
+  });
+
+  it('exits 0 and still prints the message under --accept-migration-hold', () => {
+    const { result } = run(['--merge', '--accept-migration-hold'], { diff: [ADDED] });
+    expect(result.code).toBe(0);
+    expect(result.reason).toContain(migrationHoldMessage(['20261201174500']));
+  });
+
+  it('is unchanged when the branch adds no migration', () => {
+    expect(run(['--merge'], { diff: [] }).result).toEqual({
+      code: 0,
+      reason: 'standing approvals apply',
+    });
+    expect(run(['--merge', '--accept-migration-hold'], { diff: [] }).result.code).toBe(0);
+  });
+
+  it('reads the PR added files with --pr, one page at a time, and keeps only status added', () => {
+    const rows = [`added ${ADDED}`, 'modified supabase/migrations/20261001000000_old.sql'];
+    const { result, calls } = run(['--merge', '--pr', '4701'], { branch: 'main', prRows: rows });
+    expect(result.code).toBe(4);
+    const gh = calls.filter(c => c[0] === 'gh');
+    expect(gh[0]?.[2]).toBe('repos/rbeezley/myk9-platform/pulls/4701/files?per_page=100&page=1');
+    expect(gh[0]).not.toContain('--paginate');
+    expect(calls.some(c => c[0] === 'git' && c[1] === 'diff')).toBe(false);
+  });
+
+  it('does not hold a PR whose migration files are only modified or removed', () => {
+    const rows = ['modified supabase/migrations/20261001000000_old.sql', 'added src/a.ts'];
+    expect(run(['--merge', '--pr', '4701'], { branch: 'main', prRows: rows }).result.code).toBe(0);
+  });
+
+  it('pages on until a short page', () => {
+    const full = Array.from({ length: 100 }, (_, i) => `added docs/f${i}.md`);
+    const { result, calls } = run(['--merge', '--pr', '9'], { prRows: full });
+    expect(result.code).toBe(0);
+    expect(calls.filter(c => c[0] === 'gh').length).toBe(30);
+  });
+
+  it('warns on main without --pr instead of failing', () => {
+    const { result, calls } = run(['--merge'], { branch: 'main' });
+    expect(result.code).toBe(0);
+    expect(result.reason).toContain('pass --pr <n>');
+    expect(calls.some(c => c[0] === 'git' && c[1] === 'diff')).toBe(false);
+  });
+
+  it('cannot decide when the PR files cannot be read', () => {
+    expect(run(['--merge', '--pr', '4701'], { ghFails: true }).result.code).toBe(2);
+  });
+
+  it.each([
+    [['--pr', '4701']],
+    [['--accept-migration-hold']],
+    [['--merge', '--pr']],
+    [['--merge', '--pr', 'abc']],
+    [['--merge', '--bogus']],
+  ])('rejects bad arguments %j', argv => {
+    expect(run(argv).result.code).toBe(2);
+  });
+
+  it('leaves the plain deploy tripwire alone: no migration lookup for the change', () => {
+    const { result, calls } = run([], { diff: [ADDED] });
+    expect(calls.some(c => c[0] === 'gh' || (c[0] === 'git' && c[1] === 'diff'))).toBe(false);
+    expect(result.code).not.toBe(4);
   });
 });

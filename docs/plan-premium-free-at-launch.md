@@ -54,7 +54,7 @@ The setting is the only switch. The server reads it to allow writes. The app rea
 
 ### Server (one migration, then a one-row migration)
 
-1. Add `premium_included boolean not null default false` to `platform_settings`. Grant `anon` read on that one column, the same way the fee columns are granted (`20260823160000_platform_settings_anon_fee_read.sql`), because the public pricing address needs it.
+1. Add `premium_included boolean not null default false` to `platform_settings`. Grant `anon` read on that one column, the same way the fee columns are granted (`20260823160000_platform_settings_anon_fee_read.sql`), because the public pricing address needs it. **[REVIEW]** The runtime anon-grant monitor allows exactly the three fee columns today, so the same PR adds `premium_included` to the allowlist in `anonGrantChecks.ts`, with its fixtures and tests, and updates `platformSettingsAnonFeeReadContract.test.ts`, which pins both the anon-readable columns and the table's shape. Without this, every health run after Phase 1 reports the intended grant as unexpected and CI goes red.
 2. Move today's body of `has_effective_premium_access` (paid subscription or active grant) into a new function, `has_paid_or_granted_premium`. No client role may execute it.
 3. `has_effective_premium_access` keeps its name, its signature and its caller rule (own person or site admin, otherwise false). Its answer becomes: the switch is on, or `has_paid_or_granted_premium`.
 4. `reserve_askq_query` calls `has_paid_or_granted_premium`. With the switch on, everyone gets the standard daily limit, and a paid or granted account would still get the higher one. More AskQ questions is then the natural thing for a later paid tier to sell.
@@ -63,6 +63,7 @@ The setting is the only switch. The server reads it to allow writes. The app rea
 **[ADDED] Details the migrations must hold to.**
 
 - Each migration runs in one transaction, so a failure leaves nothing half-applied.
+- **[REVIEW] Writing the switch.** `guard_platform_settings_write` admits only a site admin's session, and a migration has none, so a plain `UPDATE` is refused even as `postgres`. The one-row migration uses the existing pattern from `20261129033100_myk9_1957_stripe_nightly_reconcile.sql`: `SET LOCAL ROLE service_role;` before the update and `RESET ROLE;` after it. SQL tests that set the switch at the top of their transaction do the same, and reset the role before they test what an ordinary user may do.
 - A missing settings row or an empty value reads as **off**. The helper never errors, because row-level policies call it.
 - Both functions stay `STABLE`, `SECURITY DEFINER` and `search_path = ''`, as today. End with `NOTIFY pgrst, 'reload schema'`.
 - The second migration refuses to run if any paid subscription is active (`exhibitor_profiles` with a paid tier and a future expiry). It raises an error and changes nothing. That turns "no paid subscriber when the switch goes on" from a checklist step into a guard. The linked database has none today. A database seeded with a paid test account would be blocked until that account is cleared, which is the intended behaviour.
@@ -153,7 +154,13 @@ Money work with a migration: its own branch and PRs, never batched with other wo
 
 Done when: with the switch off, the existing SQL suite passes unchanged. With the switch on inside a test transaction, a plain account can write to all ten tables.
 
-After merge: `supabase db push` and `supabase functions deploy stripe-checkout`. Both need the owner's confirmation. Production behaves exactly as before.
+After merge: `supabase db push`, then deploy the checkout function. Both need the owner's confirmation. **[REVIEW]** The function's source is under `apps/myk9show/supabase/functions`, not the root, and every function here deploys without JWT verification (it checks auth itself). From the worktree root:
+
+```bash
+bash scripts/supabase.sh functions deploy stripe-checkout --workdir apps/myk9show --remote=sojmvhhwsjxmfistvzbe --yes --no-verify-jwt
+```
+
+Then, before going on, send one authenticated entry-checkout request in the authorized test environment and confirm it still opens a session: this function also takes every entry payment. Production otherwise behaves exactly as before.
 
 ### Phase 2: the app follows the switch (PR 2)
 
@@ -164,6 +171,13 @@ After merge: `supabase db push` and `supabase functions deploy stripe-checkout`.
 - `CONTEXT.md`: one glossary line for the exhibitor Premium tier and the switch, beside the existing note that "Premium" also means the printable prospectus.
 - `openspec/specs/exhibitor-dog-management/spec.md`: the "Upgrade teaser navigates to pricing" requirement applies while the switch is off. Add the included-mode requirement beside it.
 - The one-row migration that turns the switch **on**.
+- **[REVIEW] Cutover order, because a Checkout tab opened before the switch can still be paid after it.** Completing a hosted Stripe session does not call `handleSubscriptionCheckout` again, and the profile guard sees no subscription until the webhook lands. So, in this order, recorded on MYK9-2598:
+  1. Phase 1's refusal is deployed, so no new subscription session can open.
+  2. List every open Checkout Session with `mode=subscription` and expire each one (`checkout.sessions.expire`). Sessions with `mode=payment` are entry payments and are left alone.
+  3. Reconcile Stripe's active subscriptions against `exhibitor_profiles`. Any active subscription is settled by a person first; a refund needs their approval, as always.
+  4. Only then push the one-row migration. Its guard still refuses if a paid subscription is recorded.
+  
+  `docs/entitlement-operations.md` carries the same four steps as the checklist for turning the switch on in any environment.
 
 Done when: the unit suite passes shuffled, and the browser walk passes against a database with the switch on.
 
@@ -211,7 +225,9 @@ Write the assertion first and watch it fail before touching the implementation, 
 - `AskQPanel`: no upgrade link while on; the limit shown is the server's.
 - Whole app suite once with `pnpm vitest run --sequence.shuffle`. The remembered value is state outside the module, so run the whole suite shuffled six times.
 
-**Browser specs (Playwright).** Seven specs under `apps/myk9show/src/test/e2e/` expect the paid lock or open the Pricing page: `slice3b-entitlement-transition-evidence`, `slice2-dog-workspace-evidence`, `slice5-cross-surface-reconciliation`, `slice5-journey-matrix`, `slice5-a11y-keyboard`, `slice5-runtime-cleanliness` and `a11y-smoke`. The switch is one row for the whole database, so a spec cannot hold it off while other specs run against the same database. Rewrite the affected steps to assert included mode. Paid mode keeps its unit and SQL coverage, and its browser walk becomes step 3 of "Turning Premium back on later". Not checked: whether any of these specs runs against a database of its own.
+**Browser specs (Playwright).** Seven specs under `apps/myk9show/src/test/e2e/` expect the paid lock or open the Pricing page: `slice3b-entitlement-transition-evidence`, `slice2-dog-workspace-evidence`, `slice5-cross-surface-reconciliation`, `slice5-journey-matrix`, `slice5-a11y-keyboard`, `slice5-runtime-cleanliness` and `a11y-smoke`. The switch is one row for the whole database, so a spec cannot hold it off while other specs run against the same database. Rewrite the affected steps to assert included mode. Not checked: whether any of these specs runs against a database of its own.
+
+**[REVIEW] A paid-mode walk that stays runnable.** Before rewriting those steps, add one spec, `premiumPaidModeWalk.spec.ts`, that runs only against the isolated local database (the native-stack job that already runs the nightly regression) and sets the switch **off** there, through the same `service_role` pattern. It checks: a free account sees the locks and the read-only notice; the Subscribe button opens a test-mode checkout; an account with an active grant (and one marked paid) can add and edit. It runs nightly, so paid mode keeps browser coverage the whole time the switch is on, and it is the walk named in step 3 of "Turning Premium back on later".
 
 **Browser walk (`verify:browser`), phone and desktop, as a plain exhibitor with no subscription and no grant.**
 
@@ -233,6 +249,9 @@ Write the assertion first and watch it fail before touching the implementation, 
 
 **Checkout (`verify:checkout`), in the authorized test environment.** A subscription checkout request is refused with the switch on.
 
+- **[REVIEW] Cutover with a session already open.** In test mode, open a subscription Checkout Session, run cutover steps 1 to 3, and confirm the session is expired and can no longer be paid, while an entry-payment session opened at the same time still completes.
+- **[REVIEW] Entry checkout after the function deploy:** an authenticated entry-checkout request opens a session.
+
 **Review.** The review tier will be `independent`: the other harness reviews each PR at its head.
 
 ## Risks
@@ -243,7 +262,7 @@ Write the assertion first and watch it fail before touching the implementation, 
 - **Charging later.** Re-locking free features makes existing records read-only for people who do not pay. That is the cost of this decision, already accepted.
 - **[ADDED] The switch changes while someone is editing.** Turning it off mid-edit means their save is refused. They see the form's existing save-failed message, and the read-only notice appears within five minutes. This only happens on a deliberate change by the owner, so no extra handling is planned.
 - **[ADDED] Speed.** The helper gains one read of a one-row table. The policies call it inside a sub-select, so it runs once per statement, not once per row. The app adds one small request per session, refreshed every five minutes. No index or cache is needed.
-- **[ADDED] Paid mode loses its browser coverage.** After this change, paid mode is covered by unit and SQL tests only. That is accepted while the switch is on, and the paid-mode browser walk is required before it is turned off.
+- **[ADDED] Paid mode's browser coverage.** **[REVIEW]** Kept: `premiumPaidModeWalk.spec.ts` runs nightly against the isolated database with the switch off, so the walk required before turning the switch off already exists and is green.
 
 ## [ADDED] Validation Profile
 

@@ -1,4 +1,5 @@
 import type { GeneratedPremium } from '../../../../types/premium-types';
+import { printableDayOfFee } from '@/features/_shared/dayOfFee';
 
 /**
  * Returns true when the show has enough data for the Poster's compressed
@@ -11,7 +12,7 @@ import type { GeneratedPremium } from '../../../../types/premium-types';
  */
 export function isPosterMinimumDataMet(data: GeneratedPremium): boolean {
   const hasJudges = data.trials?.some(t => t.judges?.length > 0) ?? false;
-  const hasFees = !!data.show?.preEntryFee || !!data.show?.dayOfFee;
+  const hasFees = !!data.show?.preEntryFee || printableDayOfFee(data.show?.dayOfFee) !== null;
   const hasTrials = (data.trials?.length ?? 0) > 0;
   return hasJudges && hasFees && hasTrials;
 }

@@ -115,7 +115,11 @@ describe('waitlist notification dispatch contracts', () => {
     expect(loopEnd).toBeGreaterThan(0);
     expect(sweepCall).toBeGreaterThan(loopEnd);
     expect(sweepCall).toBeLessThan(offerStep);
-    expect(cron.slice(loopEnd, sweepCall)).not.toMatch(/\bif\s*\(/);
+    const between = cron.slice(loopEnd, sweepCall);
+    expect(between).not.toMatch(/\bif\s*\(/);
+    // Both the `catch` and the `for` close before the call, so it is outside the loop.
+    const depth = (s: string) => (s.match(/\{/g) ?? []).length - (s.match(/\}/g) ?? []).length;
+    expect(depth(between)).toBeLessThanOrEqual(-2);
     expect(readFileSync(expirySweepPath, 'utf8')).toContain("eventType: 'expired'");
     expect(migration).toContain("waitlist.joined_via IS DISTINCT FROM 'mail_in'");
     expect(migration).toContain("entry.payment_status IS DISTINCT FROM 'paid'");

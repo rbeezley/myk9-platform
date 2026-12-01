@@ -15,6 +15,10 @@ export type FailedWriteOutcome =
   { ok: true } | { ok: false; message: string; remainingIds: string[]; resolvedIds: string[] };
 
 export const TRY_AGAIN_OFFLINE_MESSAGE = "You're offline. Try again when you're back online.";
+export const TRY_AGAIN_UNREACHABLE_MESSAGE =
+  "Can't reach myK9Show right now. Try again in a moment.";
+/** How long Try again waits for the sign-in lookup and send before it answers "can't reach". */
+export const TRY_AGAIN_TIMEOUT_MS = 6000;
 export const DISCARD_FAILED_MESSAGE =
   'This change could not be discarded. Restart the app and try again.';
 
@@ -71,11 +75,35 @@ export async function tryAgainFailedWrites(
       resolvedIds: [],
     };
   }
-  return perId(
-    ids,
-    id => queue.retryFailedMutation(id),
-    'This change could not be sent again. Check your sign-in and connection, then try again.'
-  );
+  // Online with no uplink (a hotspot with no signal), the session lookup retries a token refresh
+  // for tens of seconds. Bound this action, not the SDK: whichever answers first wins, and the
+  // lookup may keep going harmlessly in the background. Nothing is cached, so a later Try again
+  // simply tries again.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timedOut = new Promise<FailedWriteOutcome>(resolve => {
+    timer = setTimeout(
+      () =>
+        resolve({
+          ok: false,
+          message: TRY_AGAIN_UNREACHABLE_MESSAGE,
+          remainingIds: ids,
+          resolvedIds: [],
+        }),
+      TRY_AGAIN_TIMEOUT_MS
+    );
+  });
+  try {
+    return await Promise.race([
+      perId(
+        ids,
+        id => queue.retryFailedMutation(id),
+        'This change could not be sent again. Check your sign-in and connection, then try again.'
+      ),
+      timedOut,
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export async function discardFailedWrites(

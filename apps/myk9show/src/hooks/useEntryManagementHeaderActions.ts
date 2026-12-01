@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { getClosedShowEntryBlock } from '@/features/show-map/closedShowEntryBlock';
 import { useQuery } from '@tanstack/react-query';
 import { getClassesWithCapacity } from '@/services/database/day-of-operations';
 import {
@@ -22,6 +23,8 @@ interface UseEntryManagementHeaderActionsOptions {
   counts: Omit<EntryListCounts, 'waitlist'>;
   /** Set when the viewer manages the show but is not its trial secretary. */
   secretaryOnlyReason: string | undefined;
+  /** The show is closed (MYK9-2622): a late entry would re-expect a dog, so it says to reopen first. */
+  isShowClosed?: boolean | undefined;
   /**
    * Changes whenever the page's entries do (a pull, a reject, a new entry), so the capacity
    * answer behind Add late entry is re-read instead of kept for the life of the page.
@@ -54,6 +57,7 @@ export function useEntryManagementHeaderActions({
   canManage,
   counts,
   secretaryOnlyReason,
+  isShowClosed,
   entriesVersion,
   exportEnabled,
   onExport,
@@ -70,6 +74,7 @@ export function useEntryManagementHeaderActions({
   // The role reason outranks the capacity one.
   const lateEntryReason =
     secretaryOnlyReason ??
+    getClosedShowEntryBlock(isShowClosed, 'add') ??
     (capacity.isError
       ? 'Class availability is unavailable'
       : capacity.data === false

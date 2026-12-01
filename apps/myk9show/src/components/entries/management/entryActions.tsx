@@ -18,6 +18,10 @@ import { isStripeRefundable } from './refundEligibility';
 import { isCompable } from './compEligibility';
 import { getEligibleForBulkAction } from './bulkActionEligibility';
 import { STATUS_COMMAND_LABELS } from './reviewStateLabels';
+import {
+  getClosedShowEntryBlock,
+  getClosedShowStatusBlock,
+} from '@/features/show-map/closedShowEntryBlock';
 
 /** Handlers an EntityAction<EntryManagementEntry, ...> definition may call. Every
  * handler is optional — a page wires up only the callbacks it supports, and
@@ -40,6 +44,8 @@ export interface EntryActionHandlers {
     onFullSuccess?: () => void
   ) => BulkActionResult | Promise<BulkActionResult>;
   onClear?: () => void;
+  /** The show is closed (MYK9-2622): Accept and "Back to pending" are refused with a reason. */
+  isShowClosed?: boolean | undefined;
 }
 
 /** Entry actions that can be offered directly from the status badge. */
@@ -103,14 +109,19 @@ export const entryActions: ReadonlyArray<EntryActionDefinition> = [
     statusTarget: EntryStatus.ACCEPTED,
     applicableWhen: (entry, handlers) =>
       Boolean(handlers.onStatusChange) && entry.entryStatus !== EntryStatus.ACCEPTED,
+    blockedReason: (_entry, handlers) =>
+      getClosedShowStatusBlock(handlers.isShowClosed, EntryStatus.ACCEPTED),
     run: (entry, handlers) => handlers.onStatusChange?.(entry.id, EntryStatus.ACCEPTED),
     bulk: {
-      applicableWhen: entry => getEligibleForBulkAction([entry], 'approve').length === 1,
+      applicableWhen: (entry, handlers) =>
+        !handlers.isShowClosed && getEligibleForBulkAction([entry], 'approve').length === 1,
       label: (eligibleCount, selectedCount) =>
         eligibleCount > 0
           ? `Accept ${eligibleCount} of ${selectedCount} ${selectedCount === 1 ? 'entry' : 'entries'}`
           : 'Accept selected',
-      unavailableReason: 'No selected entries can be accepted',
+      unavailableReason: handlers =>
+        getClosedShowEntryBlock(handlers.isShowClosed, 'accept') ??
+        'No selected entries can be accepted',
       run: (eligible, handlers) =>
         runBulkAndClear(handlers, onFullSuccess =>
           handlers.onBulkStatusChange?.(
@@ -138,6 +149,8 @@ export const entryActions: ReadonlyArray<EntryActionDefinition> = [
     statusTarget: EntryStatus.PENDING,
     applicableWhen: (entry, handlers) =>
       Boolean(handlers.onStatusChange) && entry.entryStatus !== EntryStatus.PENDING,
+    blockedReason: (_entry, handlers) =>
+      getClosedShowStatusBlock(handlers.isShowClosed, EntryStatus.PENDING),
     run: (entry, handlers) => handlers.onStatusChange?.(entry.id, EntryStatus.PENDING),
   },
   {

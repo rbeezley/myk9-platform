@@ -199,6 +199,7 @@ export function createWizardHandlers(state: RegistrationWizardState) {
             startDate: currentShow.startDate,
             entryOpenDate: currentShow.entryOpenDate,
             entryCloseDate: currentShow.entryCloseDate,
+            status: currentShow.status,
             // From the trial store, NOT `currentShow.trials` — the show store
             // never populates that array, so it was always the
             // America/New_York fallback and the offline desk path wrote the

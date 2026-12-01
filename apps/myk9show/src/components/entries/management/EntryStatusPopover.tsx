@@ -11,6 +11,8 @@ import { getStatusActionHelp } from './entryVerbHelp';
 import { SENT_WHEN_ONLINE } from '@/lib/offlineCopy';
 import { isPullBlockedByResult, pullBlockedByResultNote } from './checkInDesk/deskEditable';
 import { usePullAwareStatusChange } from './entryPull';
+import { getClosedShowStatusBlock } from '@/features/show-map/closedShowEntryBlock';
+import { useIsShowClosedForEntries } from './ClosedShowEntryContext';
 import { REVERT_CANCELLED, useScoredRevertGuard } from './useScoredRevertGuard';
 
 interface EntryStatusPopoverProps {
@@ -33,6 +35,7 @@ export function EntryStatusPopover({
   additionalContent,
 }: EntryStatusPopoverProps) {
   const [open, setOpen] = useState(false);
+  const isShowClosed = useIsShowClosedForEntries();
   const helpIdPrefix = useId();
   const [pendingActionId, setPendingActionId] = useState<string | null>(null);
   const [failedAction, setFailedAction] = useState<EntryStatusActionDefinition | null>(null);
@@ -110,29 +113,33 @@ export function EntryStatusPopover({
           {actions.map(action => {
             const help = getStatusActionHelp(action.id);
             const helpId = `${helpIdPrefix}-${action.id}`;
+            // A closed show refuses Accept and Back to pending (MYK9-2622): the reason replaces the help.
+            const blockedReason = getClosedShowStatusBlock(isShowClosed, action.statusTarget);
+            const shownHelp = blockedReason ?? help;
             return (
               <button
                 key={action.id}
                 type="button"
                 role="menuitem"
-                aria-labelledby={help ? `${helpId}-label` : undefined}
-                aria-describedby={help ? helpId : undefined}
+                aria-labelledby={shownHelp ? `${helpId}-label` : undefined}
+                aria-describedby={shownHelp ? helpId : undefined}
+                disabled={blockedReason !== null}
                 className={cn(
-                  'flex min-h-11 w-full gap-2 rounded-md px-2 text-left text-sm hover:bg-accent focus-visible:bg-accent focus-visible:outline-none',
-                  help ? 'items-start py-1.5' : 'items-center'
+                  'flex min-h-11 w-full gap-2 rounded-md px-2 text-left text-sm hover:bg-accent focus-visible:bg-accent focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-transparent',
+                  shownHelp ? 'items-start py-1.5' : 'items-center'
                 )}
                 onClick={() => void runAction(action)}
               >
-                <span className={help ? 'mt-0.5' : undefined}>
+                <span className={shownHelp ? 'mt-0.5' : undefined}>
                   <StatusIcon family="entry" status={action.statusTarget} size="sm" decorative />
                 </span>
                 <span className="flex min-w-0 flex-col">
-                  <span id={help ? `${helpId}-label` : undefined}>
+                  <span id={shownHelp ? `${helpId}-label` : undefined}>
                     {typeof action.label === 'function' ? action.label(entry) : action.label}
                   </span>
-                  {help && (
+                  {shownHelp && (
                     <span id={helpId} className="text-xs text-muted-foreground">
-                      {help}
+                      {shownHelp}
                     </span>
                   )}
                 </span>

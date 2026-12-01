@@ -7,7 +7,12 @@ type BulkStatusChange = NonNullable<EntryActionHandlers['onBulkStatusChange']>;
 export function getEntryBulkActions(
   selectedEntries: EntryManagementEntry[],
   onBulkStatusChange: BulkStatusChange,
-  onClear: () => void
+  onClear: () => void,
+  isShowClosed = false
 ): RowAction[] {
-  return toBulkActions(selectedEntries, { onBulkStatusChange, onClear }, entryActions);
+  return toBulkActions(
+    selectedEntries,
+    { onBulkStatusChange, onClear, isShowClosed },
+    entryActions
+  );
 }

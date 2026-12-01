@@ -23,6 +23,7 @@ import { EntryStatus } from '@/types/show-registration-types';
 import { canPullEntry } from '@/components/entries/management/checkInDesk/deskEditable';
 import { getEntryStatusStateLabel } from '@/components/entries/management/reviewStateLabels';
 import { ShowDayRefusal } from './showDayErrorCopy';
+import { assertShowOpenForRestore } from './closedShowEntryRead';
 import { getTrialRegistry } from '@/features/registries';
 
 export interface ShowMapMoveUpInput {
@@ -179,6 +180,8 @@ export async function undoShowMapScratch(input: ShowMapScratchUndoInput): Promis
   const current = await replicatedEntriesTable.getEntryById(input.entryId);
   const currentStatus = current?.entryStatus ?? current?.entry_status ?? current?.status ?? null;
   if (currentStatus !== 'scratched') throw new PullSupersededError(input.entryId);
+  // A closed show cannot take a dog back (MYK9-2622); the Entries Undo has the same rule.
+  await assertShowOpenForRestore(current?.showId, input.previousEntryStatus, ' Not undone.');
 
   const restoredCheckInStatus = (input.previousCheckInStatus ?? 'no-status') as CheckInStatus;
   await replicatedEntriesTable.updateEntry(input.entryId, {

@@ -6,6 +6,10 @@ import { SHOW_SHELL_CHILD_SEGMENTS } from '@/routes/showManagementSections';
 import { getAddClassesHref } from '@/pages/secretary/ShowCreationWizard/addClassesHref';
 import { getAddTrialsHref } from '@/pages/secretary/ShowCreationWizard/addTrialsHref';
 import { TRIAL_SECRETARY_ONLY_REASON } from './trialSecretaryAccess';
+import {
+  getClosedShowEntryBlock,
+  isShowClosedForEntries,
+} from '@/features/show-map/closedShowEntryBlock';
 import { buildSelectClassesAction } from './selectClassesAction';
 import { buildShowToolActions, type ShowToolItem } from './showToolActions';
 import { buildCreateActions, type CreateViewer } from './createActions';
@@ -315,7 +319,13 @@ function buildShowActions(
     href: buildSecretaryRegistrationPath(showId),
     group: 'show',
     icon: 'add-entry',
-    ...(viewer.canOperateShow ? {} : { disabledReason: TRIAL_SECRETARY_ONLY_REASON }),
+    // A closed show refuses a late add until it is reopened (MYK9-2622); the permission reason leads.
+    ...(() => {
+      const disabledReason = viewer.canOperateShow
+        ? getClosedShowEntryBlock(isShowClosedForEntries(viewer.showStatus), 'add')
+        : TRIAL_SECRETARY_ONLY_REASON;
+      return disabledReason ? { disabledReason } : {};
+    })(),
   };
 
   // Group order (docs/archive/plan-crud-standard.md): Edit, then Add, then the rest,

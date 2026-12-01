@@ -7,6 +7,8 @@ import type { EntryManagementEntry } from '@/types/entry-management-types';
 import type { BirthDateDoor, FormChecklist, FormChecklistItem } from './formChecklist';
 import { EntryFormPaymentMoreOptions } from './EntryFormPaymentMoreOptions';
 import { STATUS_COMMAND_LABELS } from './reviewStateLabels';
+import { getClosedShowEntryBlock } from '@/features/show-map/closedShowEntryBlock';
+import { useIsShowClosedForEntries } from './ClosedShowEntryContext';
 import { registrationNumberListHref, type RegistrationNumberDoor } from './registrationNumberDoor';
 
 interface EntryFormChecklistProps {
@@ -77,6 +79,7 @@ export function EntryFormChecklist({
   payment,
 }: EntryFormChecklistProps) {
   const { items, done } = checklist;
+  const acceptBlock = getClosedShowEntryBlock(useIsShowClosedForEntries(), 'accept');
 
   if (items.length === 0 && checkInUnknown) return null;
 
@@ -116,10 +119,16 @@ export function EntryFormChecklist({
                       <Button
                         size="sm"
                         className="min-h-11"
+                        disabled={acceptBlock !== null}
                         onClick={() => onBulkStatusChange(item.entryIds, EntryStatus.ACCEPTED)}
                       >
                         {STATUS_COMMAND_LABELS[EntryStatus.ACCEPTED]}
                       </Button>
+                      {acceptBlock !== null && (
+                        <span className="self-center text-sm text-muted-foreground">
+                          {acceptBlock}
+                        </span>
+                      )}
                       <Button
                         size="sm"
                         variant="outline"

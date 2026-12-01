@@ -74,6 +74,8 @@ export interface PaymentStepShowFeeInfo {
   startDate: string;
   entryOpenDate?: string | undefined;
   entryCloseDate?: string | undefined;
+  /** The show's status, so a closed-out show refuses a staff entry at submit (MYK9-2622). */
+  status?: string | undefined;
   entryWindowTimezone?: string | undefined;
   juniorHandlerFee?: string | undefined;
 }
@@ -203,6 +205,7 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
       entryOpenDate: ctx.showFeeInfo.entryOpenDate,
       entryCloseDate: ctx.showFeeInfo.entryCloseDate,
       entryWindowTimezone: ctx.showFeeInfo.entryWindowTimezone,
+      showStatus: ctx.showFeeInfo.status,
       isLateEntryMode: ctx.isLateEntryMode,
       workflowMode: ctx.currentWorkflowMode,
     });

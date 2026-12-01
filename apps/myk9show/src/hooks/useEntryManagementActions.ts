@@ -54,6 +54,8 @@ interface UseEntryManagementActionsProps {
   selectedShow: { name?: string | null; start_date?: string | null } | null;
   setError: (error: string | null) => void;
   user: { id?: string; email?: string } | null;
+  /** The show is closed (MYK9-2622): an undo that would put a dog back is refused. */
+  isShowClosed?: boolean | undefined;
 }
 
 interface UseEntryManagementActionsReturn {
@@ -123,6 +125,7 @@ export function useEntryManagementActions({
   selectedShow,
   setError,
   user,
+  isShowClosed,
 }: UseEntryManagementActionsProps): UseEntryManagementActionsReturn {
   const [isProcessing, setIsProcessing] = useState(false);
   const entriesRef = useRef(entries);
@@ -144,6 +147,7 @@ export function useEntryManagementActions({
     entriesRef,
     setEntries,
     userId: user?.id,
+    isShowClosed,
   });
 
   const bulkStatusDispatch = useBulkDispatch<EntryManagementEntry>({

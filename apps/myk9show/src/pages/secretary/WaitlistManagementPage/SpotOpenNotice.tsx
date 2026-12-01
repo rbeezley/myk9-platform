@@ -1,5 +1,7 @@
 import { ArrowUpCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { getClosedShowEntryBlock } from '@/features/show-map/closedShowEntryBlock';
+import { useIsShowClosedForEntries } from '@/components/entries/management/ClosedShowEntryContext';
 import type { ClassSpotState } from '@/features/waiting-for-you';
 import { formatMonthDay } from '@/lib/format/dates';
 import { waitlistDogName } from './spotEntry';
@@ -30,6 +32,7 @@ export function SpotOpenNotice({
   offline,
   onOffer,
 }: SpotOpenNoticeProps) {
+  const closedBlock = getClosedShowEntryBlock(useIsShowClosedForEntries(), 'accept');
   const held = spot.openOffers.length;
   const offered = `${held} offered, waiting for payment`;
 
@@ -66,10 +69,15 @@ export function SpotOpenNotice({
     >
       <p>{text}</p>
       {showMain && (
-        <Button disabled={offline} onClick={() => onOffer(nextEntry)}>
-          <ArrowUpCircle className="h-4 w-4 mr-1" />
-          Offer spot to {waitlistDogName(nextEntry)}
-        </Button>
+        <>
+          <Button disabled={offline || closedBlock !== null} onClick={() => onOffer(nextEntry)}>
+            <ArrowUpCircle className="h-4 w-4 mr-1" />
+            Offer spot to {waitlistDogName(nextEntry)}
+          </Button>
+          {closedBlock !== null && (
+            <p className="w-full text-xs text-muted-foreground">{closedBlock}</p>
+          )}
+        </>
       )}
     </div>
   );

@@ -61,10 +61,11 @@ export function getChangeClassBlock(facts: ChangeClassFacts): string | null {
   if (isPendingEntryStatus(entryStatus)) return 'Accept this entry first.';
   if (!isOnClassRunList({ entryStatus: entryStatus ?? undefined }))
     return 'This entry is withdrawn or scratched.';
+  // A closed show says so whatever its class reads: an Accept that slipped in under the close
+  // re-derives the class to `upcoming` (MYK9-2622), so the show, not the class, is the reason.
+  if (isShowClosed && classStatusKind !== 'muted') return CHANGE_CLASS_REOPEN_REASON;
   // A started class (active) still takes the change; only a finished or cancelled one cannot.
-  if (classStatusKind === 'complete') {
-    return isShowClosed ? CHANGE_CLASS_REOPEN_REASON : 'Its class is finished.';
-  }
+  if (classStatusKind === 'complete') return 'Its class is finished.';
   if (classStatusKind === 'muted') return 'Its class was cancelled.';
   return null;
 }

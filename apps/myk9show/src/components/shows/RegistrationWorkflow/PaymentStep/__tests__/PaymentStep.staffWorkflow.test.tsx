@@ -46,6 +46,7 @@ function renderStaffStep(paymentMethod: PaymentMethod | '', details: PaymentDeta
         cardCheckoutAvailable: false,
         isOnBehalf: true,
         canUseDeskPaymentActions: true,
+        canRecordDeskPayment: true,
       })}
       selectedDogs={['dog-1']}
       paymentMethod={paymentMethod}

@@ -13,8 +13,9 @@
 
 import { useShowStore } from '@/store/showStore';
 import { useAuthContext } from '@/hooks/useAuthContext';
-import { hasScopedClubRole, hasClubAdminGrant } from '@/utils/roleScopes';
+import { hasScopedClubRole } from '@/utils/roleScopes';
 import { UserRole } from '@/types/auth-types';
+import { useCanUseDeskPaymentActions } from './useCanUseDeskPaymentActions';
 import { useRegistrationPermissions } from '@/hooks/useRegistrationPermissions';
 import { useClubStripePaymentReadiness } from '@/features/payments/useClubStripeAccount';
 import type { Show } from '@/types/show-types';
@@ -55,6 +56,12 @@ export interface PaymentMethodResolution {
    */
   canUseDeskPaymentActions: boolean;
   /**
+   * MYK9-2520: may this person record money taken at the desk (Paid with the entry,
+   * group payment)? Mirrors the server's `private.can_record_show_payment`: a site admin,
+   * or a secretary of this show's club. Narrower than `canUseDeskPaymentActions`.
+   */
+  canRecordDeskPayment: boolean;
+  /**
    * MYK9-1931: a selected class has no entry fee set (no show fee, no fee of its own), so
    * it cannot be bought online. Card checkout is withdrawn, with that as the reason.
    */
@@ -79,6 +86,13 @@ export function usePaymentMethodResolution(
   const isOnBehalf = isSecretary || isClubAdmin || isSiteAdmin;
 
   const show = showId ? shows.find(s => s.id === showId) : undefined;
+  const canUseDeskPaymentActions = useCanUseDeskPaymentActions(show?.clubId);
+  // MYK9-2520: who may RECORD money on this show. The same predicate as the server's
+  // private.can_record_show_payment: a site admin, or an official of THIS show
+  // (is_show_office_manager, which canUseDeskPaymentActions mirrors) who holds the
+  // secretary role anywhere (has_role('secretary') takes no club). A club admin without
+  // the secretary role is refused there, so the paid-at-desk choices are not offered here.
+  const canRecordDeskPayment = isSiteAdmin || (isSecretary && canUseDeskPaymentActions);
   const clubStripeAccountQuery = useClubStripePaymentReadiness(show?.clubId);
   // Zero is never a price (MYK9-1931): checkout refuses a $0 line, so card is not offered.
   const cardCheckoutAvailable =
@@ -109,13 +123,14 @@ export function usePaymentMethodResolution(
     // Scoped like every other club-staff gate (utils/roleScopes): a global
     // secretary role says nothing about THIS show's club. Denied while the club
     // is unknown.
+    // Scoped like every other club-staff gate (utils/roleScopes): a global
+    // secretary role says nothing about THIS show's club. Denied while the club
+    // is unknown.
     canChargeJuniorFee:
       isSiteAdmin ||
       (isSecretary && hasScopedClubRole(userWithRoles, UserRole.SECRETARY, show?.clubId)),
-    canUseDeskPaymentActions:
-      isSiteAdmin ||
-      (isSecretary && hasScopedClubRole(userWithRoles, UserRole.SECRETARY, show?.clubId)) ||
-      (isClubAdmin && hasClubAdminGrant(userWithRoles, { clubId: show?.clubId, shows })),
+    canRecordDeskPayment,
+    canUseDeskPaymentActions,
     show,
     cardCheckoutUnavailableReason: isOnBehalf
       ? undefined

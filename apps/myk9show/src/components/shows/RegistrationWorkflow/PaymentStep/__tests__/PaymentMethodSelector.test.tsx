@@ -129,6 +129,7 @@ describe('PaymentMethodSelector — secretary payment received as (MYK9-677)', (
     render(
       <PaymentMethodSelector
         paymentMethod="secretary_paid"
+        allowDeskPayment
         onPaymentMethodChange={vi.fn()}
         onPaymentDetailsChange={onPaymentDetailsChange}
       />
@@ -154,6 +155,7 @@ describe('PaymentMethodSelector — secretary payment received as (MYK9-677)', (
     render(
       <PaymentMethodSelector
         paymentMethod="secretary_paid"
+        allowDeskPayment
         onPaymentMethodChange={vi.fn()}
         onPaymentDetailsChange={onPaymentDetailsChange}
       />
@@ -169,5 +171,41 @@ describe('PaymentMethodSelector — secretary payment received as (MYK9-677)', (
     fireEvent.click(screen.getByRole('button', { name: 'Cash' }));
     expect(screen.queryByLabelText('Check number')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Receipt #')).toHaveValue('4417');
+  });
+});
+
+describe('PaymentMethodSelector — desk payment details follow allowDeskPayment', () => {
+  it('does not show the "Received as" group for a held secretary_paid when desk payment is not allowed', () => {
+    render(
+      <PaymentMethodSelector
+        {...baseProps}
+        paymentMethod="secretary_paid"
+        allowDeskPayment={false}
+      />
+    );
+    expect(screen.queryByText('Received as')).not.toBeInTheDocument();
+  });
+
+  it('shows the "Received as" group for secretary_paid when desk payment is allowed', () => {
+    render(
+      <PaymentMethodSelector {...baseProps} paymentMethod="secretary_paid" allowDeskPayment />
+    );
+    expect(screen.getByText('Received as')).toBeInTheDocument();
+  });
+
+  it('does not show the group reference for a held group_payment when desk payment is not allowed', () => {
+    render(
+      <PaymentMethodSelector
+        {...baseProps}
+        paymentMethod="group_payment"
+        allowDeskPayment={false}
+      />
+    );
+    expect(screen.queryByLabelText('Group/Organization Reference')).not.toBeInTheDocument();
+  });
+
+  it('shows the group reference for group_payment when desk payment is allowed', () => {
+    render(<PaymentMethodSelector {...baseProps} paymentMethod="group_payment" allowDeskPayment />);
+    expect(screen.getByLabelText('Group/Organization Reference')).toBeInTheDocument();
   });
 });

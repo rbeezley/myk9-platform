@@ -42,7 +42,13 @@ describe('ShowStatusLine (MYK9-1282)', () => {
   it('is ONE line: the status, then the unpublished premium, with no separate chip', () => {
     const onOpen = vi.fn();
     const { container } = render(
-      <ShowStatusLine show={show} canManageShow showPublishing onOpenPublishing={onOpen} />
+      <ShowStatusLine
+        show={show}
+        canManageShow
+        showPublishing
+        onOpenPublishing={onOpen}
+        onSeeBlockers={vi.fn()}
+      />
     );
 
     expect(container.textContent).toBe('Published·premium list not yet published');
@@ -58,18 +64,36 @@ describe('ShowStatusLine (MYK9-1282)', () => {
   it('is just the status once the premium is published, off the Overview, or for non-managers', () => {
     control.value = { infoState: 'ready', hasPublishedPremium: true, landingUnpublished: false };
     const { container, rerender } = render(
-      <ShowStatusLine show={show} canManageShow showPublishing onOpenPublishing={vi.fn()} />
+      <ShowStatusLine
+        show={show}
+        canManageShow
+        showPublishing
+        onOpenPublishing={vi.fn()}
+        onSeeBlockers={vi.fn()}
+      />
     );
     expect(container.textContent).toBe('Published');
 
     control.value = { infoState: 'ready', hasPublishedPremium: false, landingUnpublished: false };
     rerender(
-      <ShowStatusLine show={show} canManageShow showPublishing={false} onOpenPublishing={vi.fn()} />
+      <ShowStatusLine
+        show={show}
+        canManageShow
+        showPublishing={false}
+        onOpenPublishing={vi.fn()}
+        onSeeBlockers={vi.fn()}
+      />
     );
     expect(container.textContent).toBe('Published');
 
     rerender(
-      <ShowStatusLine show={show} canManageShow={false} showPublishing onOpenPublishing={vi.fn()} />
+      <ShowStatusLine
+        show={show}
+        canManageShow={false}
+        showPublishing
+        onOpenPublishing={vi.fn()}
+        onSeeBlockers={vi.fn()}
+      />
     );
     expect(container.textContent).toBe('Published');
   });

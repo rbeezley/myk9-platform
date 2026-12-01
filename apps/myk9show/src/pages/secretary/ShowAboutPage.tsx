@@ -4,9 +4,6 @@ import { Mail } from 'lucide-react';
 import { PremiumDownloadCard } from '@/features/premium/PremiumDownloadCard';
 import { OwnPremiumCard } from '@/features/premium/OwnPremiumCard';
 import { LandingPageCard } from '@/features/premium/LandingPageCard';
-import { ShowPublishBlockers } from '@/features/publishing/ShowPublishBlockers';
-import { PremiumRequirementsNotice } from '@/features/premium/PremiumRequirementsNotice';
-import { usePremiumRequirements } from '@/features/premium/usePremiumRequirements';
 import {
   publishAnchorFromHash,
   SETUP_PUBLISH_ANCHOR,
@@ -37,20 +34,11 @@ import { useShowManagementOutlet } from '@/components/shows/ShowDetails/showMana
  * land here and scroll to the right card. The trade-off: off About there is no publish shortcut.
  */
 export default function ShowAboutPage() {
-  const { show, canManageShow, judges, managerEntryCount, trials, classes } =
-    useShowManagementOutlet();
+  const { show, canManageShow, judges, managerEntryCount } = useShowManagementOutlet();
   const { hash, key } = useLocation();
   const anchor = publishAnchorFromHash(hash);
   const liveShow = useShowWithLiveUses(show);
   const { publishesOwnPremium } = resolveShowUses(liveShow);
-  // MYK9-2053: a club that publishes its own premium has no generated one to check.
-  const requirements = usePremiumRequirements(
-    show,
-    trials,
-    classes,
-    judges,
-    canManageShow && !publishesOwnPremium
-  );
 
   // A router link to `#anchor` is a pushState, not fragment navigation, so the browser never
   // scrolls on its own. Keyed on the navigation (`key`) so a repeat click scrolls again.
@@ -66,14 +54,20 @@ export default function ShowAboutPage() {
         // `scroll-mt-20` only: `target:` styles never fire on a router `<Link>` (MYK9-630 round 5).
         className="grid scroll-mt-20 grid-cols-1 gap-3 rounded-md sm:grid-cols-2"
       >
-        {canManageShow && (
-          <div className="sm:col-span-2 empty:hidden">
-            <ShowPublishBlockers showId={show.id} clubId={show.clubId} status={show.status} />
-          </div>
+        {canManageShow && show.status === 'draft' && (
+          // MYK9-2643: the "what is still needed" lists live in ONE place, Show Desk. Only a
+          // pointer stays here, and only while the show is still a draft.
+          <p className="sm:col-span-2 text-sm text-muted-foreground">
+            Anything still needed before you publish is listed on{' '}
+            <Link
+              to={`/shows/${show.id}`}
+              className="inline-flex min-h-11 items-center font-medium text-primary underline-offset-2 hover:underline"
+            >
+              Show Desk
+            </Link>
+            .
+          </p>
         )}
-        <div className="sm:col-span-2 empty:hidden">
-          <PremiumRequirementsNotice items={requirements.items} registry={requirements.registry} />
-        </div>
         {publishesOwnPremium ? (
           <OwnPremiumCard
             showId={show.id}

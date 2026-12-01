@@ -1,7 +1,6 @@
 import React from 'react';
 import { ShowStatusPill } from '@/components/shows/ShowStatusPill';
 import { SHOW_STATUS_CONTROL_ANCHOR } from '@/features/show-workbench/publishReadiness';
-import { SETUP_PUBLISH_ANCHOR } from '@/features/show-workbench/setupReadinessSignals';
 import { PublishAttentionChip } from './PublishAttentionChip';
 import type { Show } from '@/types/show-types';
 
@@ -16,14 +15,16 @@ export const ShowStatusLine: React.FC<{
   canManageShow: boolean;
   showPublishing: boolean;
   onOpenPublishing: (anchor: string) => void;
-}> = ({ show, canManageShow, showPublishing, onOpenPublishing }) => (
+  /** MYK9-2643: what blocks publishing is listed on Show Desk, not About. */
+  onSeeBlockers: () => void;
+}> = ({ show, canManageShow, showPublishing, onOpenPublishing, onSeeBlockers }) => (
   <span id={SHOW_STATUS_CONTROL_ANCHOR} className="inline-flex scroll-mt-20 items-center gap-x-1.5">
     <ShowStatusPill
       plain
       showId={show.id}
       status={show.status}
       clubId={show.clubId}
-      onSeeBlockers={() => onOpenPublishing(SETUP_PUBLISH_ANCHOR)}
+      onSeeBlockers={onSeeBlockers}
     />
     {showPublishing && (
       <PublishAttentionChip

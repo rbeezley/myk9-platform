@@ -9,8 +9,7 @@ interface PremiumRequirementsNoticeProps {
 }
 
 /**
- * MYK9-2053: what the registry requires that is still empty, above the Generate & publish
- * control. It warns and never blocks: the publish button stays as it is. Nothing here when
+ * MYK9-2053: what the registry requires that is still empty, listed on Show Desk (MYK9-2643). It warns and never blocks: the publish button stays as it is. Nothing here when
  * nothing is missing, so a complete show shows the secretary nothing to filter past.
  */
 export function PremiumRequirementsNotice({ items, registry }: PremiumRequirementsNoticeProps) {

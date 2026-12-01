@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { AlertTriangle, CheckCircle2, CircleHelp } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
@@ -7,10 +7,13 @@ import { isInOfflinePromptWindow } from '@/features/offline-readiness/offlinePro
 import { useOfflineReadiness } from '@/features/offline-readiness/useOfflineReadiness';
 import { usePublishInfo } from '@/features/premium/usePublishInfo';
 import { usePremiumRequirements } from '@/features/premium/usePremiumRequirements';
+import { PremiumRequirementsNotice } from '@/features/premium/PremiumRequirementsNotice';
+import { ShowPublishBlockers } from '@/features/publishing/ShowPublishBlockers';
 import { resolveShowUses } from '@/features/show-workbench/showUses';
 import type { ClassEntryBreakdown } from '@/features/entry-operations/classEntryBreakdown';
 import type { ShowMapClassInput, ShowMapTrialInput } from '../showMapTypes';
 import { useShowWithLiveUses } from '@/features/show-workbench/useShowWithLiveUses';
+import type { ShowJudgeAssignment } from '@/types/judge-types';
 import type { Show } from '@/types/show-types';
 
 import {
@@ -34,6 +37,8 @@ interface ReadyForShowDaySectionProps {
   };
   /** From the cockpit snapshot (MYK9-1620). */
   printTrackingInUse: boolean;
+  /** The show's judge roster, so judge requirements are listed here; absent leaves them unchecked. */
+  judges?: ReadonlyArray<ShowJudgeAssignment> | undefined;
 }
 
 const ICON_CLASS = 'mt-0.5 h-5 w-5 shrink-0';
@@ -48,7 +53,7 @@ function LineIcon({ status }: { status: ReadyLine['status'] }) {
   return <CircleHelp className={`${ICON_CLASS} text-muted-foreground`} aria-hidden="true" />;
 }
 
-function LineRow({ line }: { line: ReadyLine }) {
+function LineRow({ line, children }: { line: ReadyLine; children?: ReactNode }) {
   const text = (
     <>
       <span className="font-medium">{line.label}</span>
@@ -76,6 +81,9 @@ function LineRow({ line }: { line: ReadyLine }) {
         ) : (
           text
         )}
+        {/* Any status but pass: an unchecked premium line (offline, first load) still lists the
+            missing facts, which come from the show itself, not from the publish read. */}
+        {line.status !== 'pass' && children ? <div className="mt-1">{children}</div> : null}
       </div>
     </li>
   );
@@ -88,20 +96,21 @@ function ReadyForShowDayContent({
   entryBreakdownByClassId,
   paperwork,
   printTrackingInUse,
+  judges,
   offlinePromptOpen,
 }: Omit<ReadyForShowDaySectionProps, 'now'> & { offlinePromptOpen: boolean }) {
   const show = useShowWithLiveUses(routeShow);
   const publishInfo = usePublishInfo(show.id, true);
-  // MYK9-2053: the About page's premium list, counted. Show Desk holds no judge roster (its class
-  // rows only name each class's judge), so judges are left to the About page and to the
-  // judges-missing readiness line rather than miscounted here.
-  const premiumMissingFacts = usePremiumRequirements(
+  // MYK9-2643: the registry's missing premium facts, counted for the line and listed under it
+  // with each Fix it (they used to sit in boxes on the About tab).
+  const premiumRequirements = usePremiumRequirements(
     show,
     trials,
     classes,
-    null,
+    judges ?? null,
     !resolveShowUses(show).publishesOwnPremium
-  ).items.length;
+  );
+  const premiumMissingFacts = premiumRequirements.items.length;
   const { readiness } = useOfflineReadiness(show.id);
 
   const result = useMemo(() => {
@@ -168,14 +177,23 @@ function ReadyForShowDayContent({
   return (
     <section
       aria-labelledby="ready-for-show-day-title"
-      className="space-y-3 rounded-xl border bg-card px-4 py-4"
+      className="scroll-mt-20 space-y-3 rounded-xl border bg-card px-4 py-4"
     >
       <h2 id="ready-for-show-day-title" className="text-sm font-semibold">
         Ready for show day
       </h2>
       <ul className="space-y-3">
         {result.lines.map(line => (
-          <LineRow key={line.id} line={line} />
+          <LineRow key={line.id} line={line}>
+            {line.id === 'premium' ? (
+              <PremiumRequirementsNotice
+                items={premiumRequirements.items}
+                registry={premiumRequirements.registry}
+              />
+            ) : line.id === 'visible' ? (
+              <ShowPublishBlockers showId={show.id} clubId={show.clubId} status={show.status} />
+            ) : null}
+          </LineRow>
         ))}
       </ul>
       <ShowUsesSuggestionNote show={show} />

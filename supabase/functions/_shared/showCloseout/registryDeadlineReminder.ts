@@ -9,6 +9,7 @@
  * for "is this line still open", which is the Finish list's rule: a file sent before a score
  * changed reads as open again (`submissionCoverage.ts`).
  */
+import { brandedEmail, brandedEmailButton } from '../brandedEmail.ts';
 import {
   RESULTS_DEADLINE_RULES,
   calendarDayInZone,
@@ -262,17 +263,14 @@ export function buildRegistryDeadlineHtml(input: {
       `Due to ${reminder.registryId} by ${reminder.deadline}`
   );
   const url = escapeHtml(input.finishUrl);
-  return `<!doctype html>
-<html lang="en">
-  <body style="font-family:Arial,sans-serif;color:#172033;line-height:1.5">
-    <h1 style="font-size:22px">${showName}: ${escapeHtml(reminder.registryId)} paperwork is still open</h1>
-    <p><strong>${dueText}.</strong> That is ${whenText(reminder)}.</p>
+  return brandedEmail({
+    title: `${showName}: ${escapeHtml(reminder.registryId)} paperwork is still open`,
+    body: `<p><strong>${dueText}.</strong> That is ${whenText(reminder)}.</p>
     <p>Still open on your Finish the show list:</p>
     <ul>
       <li>${escapeHtml(reminder.openLine)}</li>
     </ul>
-    <p><a href="${url}" style="display:inline-block;background:#1d4ed8;color:#ffffff;padding:10px 16px;border-radius:6px;text-decoration:none">Open the Finish the show list</a></p>
-    <p style="color:#475569;font-size:13px">This is the only reminder for this deadline. It is sent once, and only while this line is still open. If you have already done it, mark it on the list and you will not hear from us again.</p>
-  </body>
-</html>`;
+    ${brandedEmailButton(url, 'Open the Finish the show list')}
+    <p style="color:#475569;font-size:14px">This is the only reminder for this deadline. It is sent once, and only while this line is still open. If you have already done it, mark it on the list and you will not hear from us again.</p>`,
+  });
 }

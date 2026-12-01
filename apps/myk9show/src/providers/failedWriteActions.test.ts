@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { isNoticeBusy, runNoticeAction } from './noticeBusy';
 import { toast } from 'sonner';
 import {
+  TRY_AGAIN_TIMEOUT_MS,
+  TRY_AGAIN_UNREACHABLE_MESSAGE,
   discardFailedWrites,
   settleFailedWriteNotice,
   tryAgainFailedWrites,
@@ -25,6 +28,7 @@ function refusing(fn: (id: string) => Promise<void>, refused: string[]) {
 }
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.clearAllMocks();
 });
@@ -155,5 +159,93 @@ describe('failed write notice that groups several writes', () => {
     );
 
     expect(narrow).not.toHaveBeenCalled();
+  });
+});
+
+describe('Try again online with no uplink (MYK9-2609)', () => {
+  const neverResolves = () => new Promise<void>(() => undefined);
+
+  it('answers within the bound and frees both buttons while the lookup is still pending', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('navigator', { onLine: true });
+    const queue = makeQueue();
+    queue.retryFailedMutation.mockImplementation(neverResolves);
+    const close = vi.fn();
+
+    const run = runNoticeAction('sync-failed:m1', () =>
+      tryAgainFailedWrites(queue, ['m1']).then(outcome =>
+        settleFailedWriteNotice(outcome, close, 'sync-failed:m1')
+      )
+    );
+    expect(isNoticeBusy('sync-failed:m1')).toBe(true);
+
+    await vi.advanceTimersByTimeAsync(TRY_AGAIN_TIMEOUT_MS);
+    await run;
+
+    expect(isNoticeBusy('sync-failed:m1')).toBe(false);
+    expect(close).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledWith(TRY_AGAIN_UNREACHABLE_MESSAGE, {
+      id: 'sync-failed:m1:why',
+    });
+    expect(TRY_AGAIN_UNREACHABLE_MESSAGE).not.toContain('\u2014');
+    expect(TRY_AGAIN_TIMEOUT_MS).toBeLessThanOrEqual(10000);
+  });
+
+  it('discardFailedWrites does not wait on a pending Try again (the notice still runs one action at a time)', async () => {
+    vi.stubGlobal('navigator', { onLine: true });
+    const queue = makeQueue();
+    queue.retryFailedMutation.mockImplementation(neverResolves);
+
+    void tryAgainFailedWrites(queue, ['m1']);
+    const outcome = await discardFailedWrites(queue, ['m1']);
+
+    expect(outcome).toEqual({ ok: true });
+    expect(queue.discardFailedMutation).toHaveBeenCalledWith('m1');
+  });
+
+  it('leaves no pending timer and no stuck flag (the action holds no component state to unmount)', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('navigator', { onLine: true });
+    const queue = makeQueue();
+    queue.retryFailedMutation.mockImplementation(neverResolves);
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    // The notice lives in the global toaster, so "navigating away" is the page unmounting while
+    // the action is pending; the action holds no component state and must still settle.
+    const run = runNoticeAction('sync-failed:m9', async () => {
+      await tryAgainFailedWrites(queue, ['m9']);
+    });
+    await vi.advanceTimersByTimeAsync(TRY_AGAIN_TIMEOUT_MS);
+    await run;
+
+    expect(isNoticeBusy('sync-failed:m9')).toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(errorSpy).not.toHaveBeenCalled();
+    errorSpy.mockRestore();
+  });
+
+  it('a later Try again works once the connection returns, with no reload', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('navigator', { onLine: true });
+    const queue = makeQueue();
+    queue.retryFailedMutation.mockImplementationOnce(neverResolves);
+
+    const first = tryAgainFailedWrites(queue, ['m1']);
+    await vi.advanceTimersByTimeAsync(TRY_AGAIN_TIMEOUT_MS);
+    expect((await first).ok).toBe(false);
+
+    const second = await tryAgainFailedWrites(queue, ['m1']);
+
+    expect(second).toEqual({ ok: true });
+    expect(queue.retryFailedMutation).toHaveBeenCalledTimes(2);
+  });
+
+  it('a Try again that answers in time clears its timer', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('navigator', { onLine: true });
+
+    await tryAgainFailedWrites(makeQueue(), ['m1']);
+
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

@@ -112,7 +112,7 @@ export const PINNED_SCRIPTS: readonly PinnedScript[] = [
     pkgDir: '.',
     script: 'qa:review-tier:test',
     command:
-      'vitest run scripts/qa/review-tier.test.ts scripts/qa/review-tier-exemptions.test.ts scripts/qa/optional-review-inputs.test.ts',
+      'vitest run scripts/qa/review-tier.test.ts scripts/qa/assertion-diff.test.ts scripts/qa/review-tier-exemptions.test.ts scripts/qa/optional-review-inputs.test.ts',
   },
   {
     pkgDir: '.',
@@ -199,6 +199,11 @@ export const PINNED_SCRIPTS: readonly PinnedScript[] = [
   },
   {
     pkgDir: '.',
+    script: 'qa:shell-shape-guard:test',
+    command: 'vitest run scripts/qa/shell-shape-guard.test.ts',
+  },
+  {
+    pkgDir: '.',
     script: 'qa:prelaunch-tripwire:test',
     command:
       'vitest run scripts/qa/prelaunch-tripwire.test.ts scripts/qa/deploy-migration-guard.test.ts scripts/qa/vercel-env-placeholder-guard.test.ts',
@@ -212,6 +217,11 @@ export const PINNED_SCRIPTS: readonly PinnedScript[] = [
     pkgDir: '.',
     script: 'qa:merge-queue:test',
     command: 'vitest run scripts/qa/merge-queue.test.ts',
+  },
+  {
+    pkgDir: '.',
+    script: 'qa:deploy-probe:test',
+    command: 'vitest run scripts/qa/deploy-probe.test.ts',
   },
   {
     pkgDir: '.',

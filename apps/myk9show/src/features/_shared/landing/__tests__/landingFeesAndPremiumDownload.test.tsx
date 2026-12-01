@@ -69,6 +69,18 @@ describe.each(STYLES)('%s landing fees and premium download (MYK9-2041)', (_styl
     expect(text).toMatch(/\$\s*47(\.00)?/);
   });
 
+  it.each([0, '0', '0.00', ''])(
+    'prints no day-of fee when it is %j, never "$0.00" (MYK9-2644)',
+    dayOfShowFee => {
+      const show = { ...baseShow, dayOfShowFee } as unknown as Show;
+      const { container } = render(<Page show={show} trial={trial} allTrials={[trial]} />);
+      const text = container.textContent ?? '';
+      expect(text).toMatch(/\$\s*32(\.00)?/);
+      expect(text).not.toMatch(/day-of entry/i);
+      expect(text).not.toMatch(/\$\s*0(\.00)?(?!\d)/);
+    }
+  );
+
   it('prints exactly one quiet service-fee line, naming no percentage, when allowed (MYK9-2646)', () => {
     const { container } = render(
       <ServiceFeeLineContext.Provider value>

@@ -108,7 +108,6 @@ describe('DeletedEntitySection', () => {
     const config = createMockConfig();
     const { container } = render(
       <DeletedEntitySection
-        lastActionType={null}
         actionVersion={0}
         config={config}
         count={0}
@@ -124,7 +123,6 @@ describe('DeletedEntitySection', () => {
     const config = createMockConfig();
     render(
       <DeletedEntitySection
-        lastActionType={null}
         actionVersion={0}
         config={config}
         count={3}
@@ -142,7 +140,6 @@ describe('DeletedEntitySection', () => {
     const config = createMockConfig();
     render(
       <DeletedEntitySection
-        lastActionType={null}
         actionVersion={0}
         config={config}
         count={2}
@@ -164,7 +161,6 @@ describe('DeletedEntitySection', () => {
     const config = createMockConfig();
     render(
       <DeletedEntitySection
-        lastActionType={null}
         actionVersion={0}
         config={config}
         count={2}
@@ -187,7 +183,6 @@ describe('DeletedEntitySection', () => {
     const config = createMockConfig();
     render(
       <DeletedEntitySection
-        lastActionType={null}
         actionVersion={0}
         config={config}
         count={2}
@@ -209,7 +204,6 @@ describe('DeletedEntitySection', () => {
     const config = createMockConfig();
     render(
       <DeletedEntitySection
-        lastActionType={null}
         actionVersion={0}
         config={config}
         count={2}
@@ -232,7 +226,6 @@ describe('DeletedEntitySection', () => {
     const onRestore = vi.fn();
     render(
       <DeletedEntitySection
-        lastActionType={null}
         actionVersion={0}
         config={config}
         count={2}
@@ -261,7 +254,6 @@ describe('DeletedEntitySection', () => {
     const onDelete = vi.fn();
     render(
       <DeletedEntitySection
-        lastActionType={null}
         actionVersion={0}
         config={config}
         count={2}
@@ -289,7 +281,6 @@ describe('DeletedEntitySection', () => {
     const config = createMockConfig();
     render(
       <DeletedEntitySection
-        lastActionType={null}
         actionVersion={0}
         config={config}
         count={2}
@@ -320,7 +311,6 @@ describe('DeletedEntitySection', () => {
   it('has no Delete control with the switch off, even when a handler is passed', async () => {
     render(
       <DeletedEntitySection
-        lastActionType={null}
         actionVersion={0}
         config={createMockConfig()}
         count={2}
@@ -343,7 +333,6 @@ describe('DeletedEntitySection', () => {
       .mockResolvedValueOnce(mockItems);
     render(
       <DeletedEntitySection
-        lastActionType={null}
         actionVersion={0}
         config={config}
         count={2}
@@ -381,7 +370,6 @@ describe('DeletedEntitySection', () => {
     ]);
     render(
       <DeletedEntitySection
-        lastActionType={null}
         actionVersion={0}
         config={config}
         count={2}
@@ -406,7 +394,6 @@ describe('DeletedEntitySection', () => {
     ]);
     render(
       <DeletedEntitySection
-        lastActionType={null}
         actionVersion={0}
         config={config}
         count={2}

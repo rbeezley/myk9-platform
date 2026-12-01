@@ -51,21 +51,48 @@ export const mapTrial = (row: Row, lk?: DeletedRowLookups): DeletedEntity => ({
   deleted_by_email: deleterOf(row, lk),
 });
 
+/** "Club: A · Show: B · Trial: C", whatever of it could be found. The ids walk up the
+ *  parents (trial to show to club), so a deleted parent still names its place. */
+const placeContext = (
+  lk: DeletedRowLookups | undefined,
+  ids: { trialId?: unknown; showId?: unknown }
+): string | undefined => {
+  const trial = typeof ids.trialId === 'string' ? lk?.trials.get(ids.trialId) : undefined;
+  const showId = typeof ids.showId === 'string' ? ids.showId : trial?.parentId;
+  const show = showId ? lk?.shows.get(showId) : undefined;
+  const club = show?.parentId ? lk?.clubs.get(show.parentId) : undefined;
+  const parts = [
+    club && `Club: ${club}`,
+    show && `Show: ${show.name}`,
+    trial && `Trial: ${trial.name}`,
+  ].filter(Boolean);
+  return parts.length > 0 ? parts.join(' · ') : undefined;
+};
+
 export const mapClass = (row: Row, lk?: DeletedRowLookups): DeletedEntity => ({
   id: row.id,
   name: row.name || 'Unnamed Class',
-  context: row.trial?.name ? `Trial: ${row.trial.name}` : undefined,
+  context:
+    placeContext(lk, { trialId: row.trial_id }) ??
+    (row.trial?.name ? `Trial: ${row.trial.name}` : undefined),
   deleted_at: row.deleted_at,
   deleted_by_email: deleterOf(row, lk),
 });
 
-export const mapEntry = (row: Row, lk?: DeletedRowLookups): DeletedEntity => ({
-  id: row.id,
-  name: `${row.dog?.call_name ?? row.dog?.name ?? 'Unknown Dog'} → ${row.class?.name ?? 'Unknown Class'}`,
-  context: row.class?.name,
-  deleted_at: row.deleted_at,
-  deleted_by_email: deleterOf(row, lk),
-});
+export const mapEntry = (row: Row, lk?: DeletedRowLookups): DeletedEntity => {
+  const className = row.class?.name ?? lk?.classes.get(row.class_id)?.name ?? 'Unknown Class';
+  return {
+    id: row.id,
+    name: `${row.dog?.call_name ?? row.dog?.name ?? 'Unknown Dog'} → ${className}`,
+    // An entry with no trial or show id still finds its place through its class.
+    context: placeContext(lk, {
+      trialId: row.trial_id ?? lk?.classes.get(row.class_id)?.parentId,
+      showId: row.show_id,
+    }),
+    deleted_at: row.deleted_at,
+    deleted_by_email: deleterOf(row, lk),
+  };
+};
 
 const stringList = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string' && v !== '') : [];

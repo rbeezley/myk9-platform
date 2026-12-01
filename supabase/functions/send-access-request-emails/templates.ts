@@ -2,6 +2,7 @@
 // people who may not revisit the site on their own: every message says what
 // happened, whether they need to do anything, and where to go.
 
+import { brandedEmail, brandedEmailButton, brandedEmailCallout } from '../_shared/brandedEmail.ts';
 import { reviewerAudience, type AccessRequestRecord, type Person } from './records.ts';
 
 export interface EmailMessage {
@@ -24,32 +25,16 @@ function paragraph(text: string): string {
 }
 
 function quote(label: string, text: string): string {
-  return `<div style="border-left: 4px solid #2563eb; background: #eff6ff; padding: 12px 16px; margin: 0 0 16px;">
-    <p style="margin: 0 0 4px; font-weight: 600; font-size: 14px;">${escapeHtml(label)}</p>
-    <p style="margin: 0; font-size: 16px; line-height: 24px; white-space: pre-line;">${escapeHtml(text)}</p>
-  </div>`;
+  return brandedEmailCallout(`<p style="margin: 0 0 4px; font-weight: 600; font-size: 14px;">${escapeHtml(label)}</p>
+    <p style="margin: 0; font-size: 16px; line-height: 24px; white-space: pre-line;">${escapeHtml(text)}</p>`);
 }
 
 function layout(heading: string, body: string, action: { label: string; url: string }): string {
-  return `<!DOCTYPE html>
-<html>
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
-<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; color: #1f2937; background: #f3f4f6; margin: 0; padding: 24px 16px;">
-  <div style="max-width: 560px; margin: 0 auto; background: #ffffff; border-radius: 8px; overflow: hidden;">
-    <div style="background: #1f2937; padding: 20px 24px;">
-      <p style="margin: 0; color: #ffffff; font-size: 20px; font-weight: 700;">myK9Show</p>
-    </div>
-    <div style="padding: 24px;">
-      <h1 style="margin: 0 0 16px; font-size: 22px;">${escapeHtml(heading)}</h1>
-      ${body}
-      <p style="margin: 24px 0 0;"><a href="${escapeHtml(action.url)}" style="display: inline-block; background: #2563eb; color: #ffffff; padding: 12px 20px; border-radius: 6px; text-decoration: none; font-size: 16px;">${escapeHtml(action.label)}</a></p>
-    </div>
-    <div style="background: #f9fafb; padding: 16px 24px; border-top: 1px solid #e5e7eb;">
-      <p style="margin: 0; color: #6b7280; font-size: 13px;">This email was sent by myK9Show because of an access request on your account.</p>
-    </div>
-  </div>
-</body>
-</html>`;
+  return brandedEmail({
+    title: escapeHtml(heading),
+    body: `${body}${brandedEmailButton(escapeHtml(action.url), escapeHtml(action.label))}`,
+    footerNote: 'This email was sent by myK9Show because of an access request on your account.',
+  });
 }
 
 /** What was asked for, in words a requester would use. */

@@ -55,6 +55,8 @@ export default defineConfig({
       '../../supabase/functions/_shared/stepUpReauthParity.test.ts',
       // MYK9-1999: the judge and street address helper, and its parity with the app-tree copy.
       '../../supabase/functions/_shared/exhibitorEmailDetails.test.ts',
+      '../../supabase/functions/_shared/brandedEmail.test.ts',
+      '../../supabase/functions/_shared/entryReceiptBody.test.ts',
       '../../supabase/functions/push-trigger-scoring/*.test.ts',
       '../../supabase/functions/push-trigger-waitlist/waitlistNotification.test.ts',
       // Whole directory rather than a named file: this allowlist is
@@ -97,6 +99,7 @@ export default defineConfig({
       '../../supabase/functions/send-lifecycle-email/lifecycle-email-route.test.ts',
       '../../supabase/functions/send-results/authz.test.ts',
       '../../supabase/functions/send-results/testClub.test.ts',
+      '../../supabase/functions/push-trigger-support-message/supportEmail.test.ts',
       '../../supabase/functions/send-email/authz.test.ts',
       '../../supabase/functions/send-email/entryDecisionEmail.test.ts',
       '../../supabase/functions/_shared/exhibitorRecipient.test.ts',

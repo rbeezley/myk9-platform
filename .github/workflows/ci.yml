@@ -383,10 +383,12 @@ jobs:
           pnpm qa:worktree-liveness:test
           pnpm qa:primary-checkout:test
           pnpm qa:no-ci-polling:test
+          pnpm qa:shell-shape-guard:test
           pnpm qa:prelaunch-tripwire:test
           pnpm qa:ci-concurrency:test
           pnpm qa:merge-queue:test
           pnpm qa:deploy-picker:test
+          pnpm qa:deploy-probe:test
           pnpm qa:shared-rules:test
           pnpm qa:shared-rules
 

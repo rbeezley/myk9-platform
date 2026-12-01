@@ -175,6 +175,7 @@ describe('submitOfflineLateEntry', () => {
 
     const result = await submitOfflineLateEntry({
       showId: 'show-1',
+      canRecordDeskPayment: true,
       paymentMethod: 'cash',
       paymentDetails: {
         paymentNotes: 'Paid at desk',
@@ -274,6 +275,7 @@ describe('submitOfflineLateEntry', () => {
   it('records ordinary show-desk provenance without a false capacity override', async () => {
     await submitOfflineLateEntry({
       showId: 'show-1',
+      canRecordDeskPayment: true,
       paymentMethod: 'cash',
       showFeeInfo: {
         preEntryFee: '25',
@@ -316,6 +318,7 @@ describe('submitOfflineLateEntry', () => {
     await expect(
       submitOfflineLateEntry({
         showId: 'show-1',
+        canRecordDeskPayment: true,
         paymentMethod: 'cash',
         showFeeInfo: { preEntryFee: '25', dayOfShowFee: '35', startDate: '2026-07-01' },
         classes: [{ id: 'class-1' }],
@@ -336,6 +339,7 @@ describe('submitOfflineLateEntry', () => {
 
     await submitOfflineLateEntry({
       showId: 'show-1',
+      canRecordDeskPayment: true,
       paymentMethod: 'cash',
       showFeeInfo: {
         preEntryFee: '25',
@@ -378,6 +382,7 @@ describe('submitOfflineLateEntry', () => {
   ] as const)('maps %s payments to %s replicated payment status', async (paymentMethod, status) => {
     await submitOfflineLateEntry({
       showId: 'show-1',
+      canRecordDeskPayment: true,
       paymentMethod,
       showFeeInfo: {
         preEntryFee: '25',
@@ -404,6 +409,7 @@ describe('submitOfflineLateEntry', () => {
   it('marks check and cash entries paid when the secretary used a paid status action', async () => {
     await submitOfflineLateEntry({
       showId: 'show-1',
+      canRecordDeskPayment: true,
       paymentMethod: 'check',
       paymentStatus: PaymentStatus.PAID_BY_CHECK,
       showFeeInfo: {
@@ -430,6 +436,7 @@ describe('submitOfflineLateEntry', () => {
 
   describe('Secretary Payment (Already Received) at the desk (MYK9-677)', () => {
     const base = {
+      canRecordDeskPayment: true,
       showId: 'show-1',
       paymentMethod: 'secretary_paid' as const,
       showFeeInfo: { preEntryFee: '25', dayOfShowFee: '35', startDate: '2026-07-01' },
@@ -487,6 +494,7 @@ describe('submitOfflineLateEntry', () => {
 
     const result = await submitOfflineLateEntry({
       showId: 'show-1',
+      canRecordDeskPayment: true,
       paymentMethod: 'secretary_paid',
       paymentDetails: { receivedMethod: 'cash' },
       showFeeInfo: {
@@ -525,6 +533,7 @@ describe('submitOfflineLateEntry', () => {
     try {
       await submitOfflineLateEntry({
         showId: 'show-1',
+        canRecordDeskPayment: true,
         paymentMethod: 'check',
         showFeeInfo: {
           preEntryFee: '30',
@@ -559,6 +568,7 @@ describe('submitOfflineLateEntry', () => {
     try {
       await submitOfflineLateEntry({
         showId: 'show-1',
+        canRecordDeskPayment: true,
         paymentMethod: 'check',
         showFeeInfo: {
           preEntryFee: '30',
@@ -589,6 +599,7 @@ describe('submitOfflineLateEntry', () => {
     try {
       await submitOfflineLateEntry({
         showId: 'show-1',
+        canRecordDeskPayment: true,
         paymentMethod: 'cash',
         paymentStatus: PaymentStatus.PAID_BY_CASH,
         paymentDetails: { paymentDate: '' },
@@ -623,6 +634,7 @@ describe('submitOfflineLateEntry', () => {
     // money was still due would place it on a day it was not received.
     await submitOfflineLateEntry({
       showId: 'show-1',
+      canRecordDeskPayment: true,
       paymentMethod: 'check',
       paymentDetails: { paymentDate: '2026-06-30' },
       showFeeInfo: { preEntryFee: '25', dayOfShowFee: '35', startDate: '2026-07-01' },
@@ -646,6 +658,7 @@ describe('submitOfflineLateEntry', () => {
   it('keeps the typed received date for an entry paid at submission', async () => {
     await submitOfflineLateEntry({
       showId: 'show-1',
+      canRecordDeskPayment: true,
       paymentMethod: 'check',
       paymentStatus: PaymentStatus.PAID_BY_CHECK,
       paymentDetails: { paymentDate: '2026-06-30' },
@@ -666,6 +679,7 @@ describe('submitOfflineLateEntry', () => {
   it('leaves the received date empty for a desk entry whose payment is still due', async () => {
     await submitOfflineLateEntry({
       showId: 'show-1',
+      canRecordDeskPayment: true,
       paymentMethod: 'check',
       showFeeInfo: { preEntryFee: '25', dayOfShowFee: '35', startDate: '2026-07-01' },
       classes: [{ id: 'class-1' }],
@@ -687,6 +701,7 @@ describe('submitOfflineLateEntry', () => {
     const submitOne = () =>
       submitOfflineLateEntry({
         showId: 'show-1',
+        canRecordDeskPayment: true,
         classSelections: [
           { dogId: 'dog-1', trialId: 'trial-1', selectedClasses: [{ classId: 'class-1' }] },
         ],

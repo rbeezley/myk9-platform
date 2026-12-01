@@ -215,6 +215,7 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
           acceptedMethods={acceptedMethods}
           juniorFee={canChargeJuniorFee ? parseJuniorHandlerFee(show) : null}
           allowFreeEntry={canUseDeskPaymentActions}
+          allowDeskPayment={canUseDeskPaymentActions}
           formHeldCents={formHeldCents}
         />
       ) : (
@@ -228,6 +229,7 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
           cardCheckoutUnavailableReason={cardCheckoutUnavailableReason}
           juniorFee={canChargeJuniorFee ? parseJuniorHandlerFee(show) : null}
           allowFreeEntry={canUseDeskPaymentActions}
+          allowDeskPayment={canUseDeskPaymentActions}
         />
       )}
 

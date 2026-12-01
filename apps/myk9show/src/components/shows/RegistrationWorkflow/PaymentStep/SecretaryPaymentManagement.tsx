@@ -3,6 +3,7 @@ import { Check, Gift, Receipt } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { PermissionGuard } from '@/components/rbac/PermissionGuard';
+import { REGISTRATION_PERMISSIONS } from '@/hooks/useRegistrationPermissions';
 import type { SecretaryPaymentManagementProps } from './types';
 
 const TITLE_ID = 'secretary-desk-payment-title';
@@ -24,7 +25,10 @@ export const SecretaryPaymentManagement: React.FC<SecretaryPaymentManagementProp
   const isPaidAtDesk = paymentMethod === 'secretary_paid';
 
   return (
-    <PermissionGuard permission="registration:override_fees" showFallback={false}>
+    <PermissionGuard
+      requireAny={[REGISTRATION_PERMISSIONS.MARK_PAYMENT, REGISTRATION_PERMISSIONS.OVERRIDE_FEES]}
+      showFallback={false}
+    >
       <Card role="region" aria-labelledby={TITLE_ID}>
         <CardHeader>
           <CardTitle id={TITLE_ID} className="text-base flex items-center gap-2">
@@ -34,26 +38,36 @@ export const SecretaryPaymentManagement: React.FC<SecretaryPaymentManagementProp
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Button
-              type="button"
-              variant={isPaidAtDesk ? 'default' : 'outline'}
-              aria-pressed={isPaidAtDesk}
-              onClick={() => onPaymentMethodChange('secretary_paid')}
-              className="justify-start"
+            <PermissionGuard
+              permission={REGISTRATION_PERMISSIONS.MARK_PAYMENT}
+              showFallback={false}
             >
-              <Check className="h-4 w-4 mr-2" aria-hidden />
-              Paid by cash or check
-            </Button>
-            <Button
-              type="button"
-              variant={isFree ? 'default' : 'outline'}
-              aria-pressed={isFree}
-              onClick={() => onPaymentMethodChange('waived')}
-              className="justify-start"
+              <Button
+                type="button"
+                variant={isPaidAtDesk ? 'default' : 'outline'}
+                aria-pressed={isPaidAtDesk}
+                onClick={() => onPaymentMethodChange('secretary_paid')}
+                className="justify-start"
+              >
+                <Check className="h-4 w-4 mr-2" aria-hidden />
+                Paid by cash or check
+              </Button>
+            </PermissionGuard>
+            <PermissionGuard
+              permission={REGISTRATION_PERMISSIONS.OVERRIDE_FEES}
+              showFallback={false}
             >
-              <Gift className="h-4 w-4 mr-2" aria-hidden />
-              Make free
-            </Button>
+              <Button
+                type="button"
+                variant={isFree ? 'default' : 'outline'}
+                aria-pressed={isFree}
+                onClick={() => onPaymentMethodChange('waived')}
+                className="justify-start"
+              >
+                <Gift className="h-4 w-4 mr-2" aria-hidden />
+                Make free
+              </Button>
+            </PermissionGuard>
           </div>
 
           {isPaidAtDesk && (

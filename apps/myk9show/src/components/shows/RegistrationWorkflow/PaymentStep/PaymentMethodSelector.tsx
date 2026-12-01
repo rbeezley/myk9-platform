@@ -25,6 +25,7 @@ export const PaymentMethodSelector: React.FC<PaymentMethodSelectorProps> = ({
   cardCheckoutUnavailableReason,
   juniorFee = null,
   allowFreeEntry = false,
+  allowDeskPayment = false,
   getInitialDetails,
 }) => {
   const {
@@ -148,20 +149,22 @@ export const PaymentMethodSelector: React.FC<PaymentMethodSelectorProps> = ({
               </div>
             )}
 
-            <PermissionGuard
-              permission={REGISTRATION_PERMISSIONS.MARK_PAYMENT}
-              showFallback={false}
-              roles={[UserRole.SECRETARY, UserRole.CLUB_ADMIN, UserRole.SITE_ADMIN]}
-            >
-              <PaymentOptionCard
-                value="secretary_paid"
-                selected={paymentMethod === 'secretary_paid'}
-                icon={Receipt}
-                title="Secretary Payment (Already Received)"
-                description="Payment received outside of online system"
-                onSelect={handleSelect}
-              />
-            </PermissionGuard>
+            {allowDeskPayment && (
+              <PermissionGuard
+                permission={REGISTRATION_PERMISSIONS.MARK_PAYMENT}
+                showFallback={false}
+                roles={[UserRole.SECRETARY, UserRole.CLUB_ADMIN, UserRole.SITE_ADMIN]}
+              >
+                <PaymentOptionCard
+                  value="secretary_paid"
+                  selected={paymentMethod === 'secretary_paid'}
+                  icon={Receipt}
+                  title="Secretary Payment (Already Received)"
+                  description="Payment received outside of online system"
+                  onSelect={handleSelect}
+                />
+              </PermissionGuard>
+            )}
 
             {paymentMethod === 'secretary_paid' && (
               <div className="ml-4 space-y-3 border-l-2 border-primary/20 pl-4">
@@ -236,20 +239,22 @@ export const PaymentMethodSelector: React.FC<PaymentMethodSelectorProps> = ({
               </div>
             )}
 
-            <PermissionGuard
-              permission={REGISTRATION_PERMISSIONS.MARK_PAYMENT}
-              showFallback={false}
-              roles={[UserRole.SECRETARY, UserRole.CLUB_ADMIN, UserRole.SITE_ADMIN]}
-            >
-              <PaymentOptionCard
-                value="group_payment"
-                selected={paymentMethod === 'group_payment'}
-                icon={Users}
-                title="Group/Club Payment"
-                description="Payment handled by club or group organizer"
-                onSelect={handleSelect}
-              />
-            </PermissionGuard>
+            {allowDeskPayment && (
+              <PermissionGuard
+                permission={REGISTRATION_PERMISSIONS.MARK_PAYMENT}
+                showFallback={false}
+                roles={[UserRole.SECRETARY, UserRole.CLUB_ADMIN, UserRole.SITE_ADMIN]}
+              >
+                <PaymentOptionCard
+                  value="group_payment"
+                  selected={paymentMethod === 'group_payment'}
+                  icon={Users}
+                  title="Group/Club Payment"
+                  description="Payment handled by club or group organizer"
+                  onSelect={handleSelect}
+                />
+              </PermissionGuard>
+            )}
 
             {paymentMethod === 'group_payment' && (
               <div className="ml-4 space-y-3 border-l-2 border-primary/20 pl-4">

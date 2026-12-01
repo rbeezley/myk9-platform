@@ -125,6 +125,11 @@ export interface PaymentMethodSelectorProps {
    * only from them). Defaults to false, so a caller that forgets it hides the option.
    */
   allowFreeEntry?: boolean | undefined;
+  /**
+   * MYK9-2520: offer the paid-at-desk choices only to officials of THIS show's club
+   * (a code held at another club records nothing here). Defaults to false.
+   */
+  allowDeskPayment?: boolean | undefined;
 }
 
 /** Props for the SecretaryPaymentManagement sub-component. */

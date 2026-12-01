@@ -17,6 +17,7 @@ import React from 'react';
 import { render, screen } from '@/test/utils/testUtils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { makePaymentResolution } from '@/test/utils/paymentResolution';
+import { SecretaryPaymentManagement } from '../PaymentStep/SecretaryPaymentManagement';
 import { PaymentStep } from '../PaymentStep';
 import { PaymentMethodSelector } from '../PaymentStep/PaymentMethodSelector';
 import { RegistrationManagementPanel } from '../RegistrationManagementPanel';
@@ -49,11 +50,12 @@ const LIVE_REGISTRATION_GRANTS: Record<string, string[]> = {
   exhibitor: [],
 };
 
-const rbac = vi.hoisted(() => ({ role: 'secretary' }));
+const rbac = vi.hoisted(() => ({ role: 'secretary', grants: null as string[] | null }));
 
 vi.mock('@/hooks/useRBAC', () => ({
   useRBAC: () => ({
-    hasPermission: (code: string) => (LIVE_REGISTRATION_GRANTS[rbac.role] ?? []).includes(code),
+    hasPermission: (code: string) =>
+      (rbac.grants ?? LIVE_REGISTRATION_GRANTS[rbac.role] ?? []).includes(code),
     userRoles: [{ is_active: true, expires_at: null, role: { name: rbac.role } }],
     isLoading: false,
   }),
@@ -69,7 +71,7 @@ vi.mock('@/hooks/useEntryWindowTimezone', () => ({
   }),
 }));
 
-function renderStaffChoices() {
+function renderStaffChoices(canUseDeskPaymentActions = true) {
   return render(
     <PaymentStep
       staffWorkflow
@@ -77,7 +79,7 @@ function renderStaffChoices() {
         paymentMethod: '',
         cardCheckoutAvailable: false,
         isOnBehalf: true,
-        canUseDeskPaymentActions: true,
+        canUseDeskPaymentActions,
       })}
       selectedDogs={['dog-1']}
       paymentMethod=""
@@ -88,9 +90,10 @@ function renderStaffChoices() {
   );
 }
 
-function renderStatusPanel() {
+function renderStatusPanel(allowManage = true) {
   return render(
     <RegistrationManagementPanel
+      allowManage={allowManage}
       registrationNumber="R-1"
       selectedDogs={['dog-1']}
       classSelectionsCount={1}
@@ -108,6 +111,7 @@ const STAFF = ['secretary', 'club_admin', 'site_admin'];
 describe('staff roles keep the mail-in payment and status controls (MYK9-2440)', () => {
   beforeEach(() => {
     rbac.role = 'secretary';
+    rbac.grants = null;
   });
 
   it.each(STAFF)('%s sees Check received, Cash received and Paid by a club or group', role => {
@@ -125,6 +129,7 @@ describe('staff roles keep the mail-in payment and status controls (MYK9-2440)',
         paymentMethod=""
         onPaymentMethodChange={vi.fn()}
         acceptedMethods={{ check: true, cash: true }}
+        allowDeskPayment
       />
     );
     expect(screen.getByText('Secretary Payment (Already Received)')).toBeInTheDocument();
@@ -135,6 +140,47 @@ describe('staff roles keep the mail-in payment and status controls (MYK9-2440)',
     rbac.role = role;
     renderStatusPanel();
     expect(screen.getByText('Registration Management')).toBeInTheDocument();
+  });
+
+  it.each(STAFF)('%s holding the codes at ANOTHER club sees none of the paid choices', role => {
+    rbac.role = role;
+    const choices = renderStaffChoices(false);
+    expect(screen.queryByRole('button', { name: /^Check received/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Cash received/ })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /^Paid by a club or group/ })
+    ).not.toBeInTheDocument();
+    choices.unmount();
+
+    const selector = render(
+      <PaymentMethodSelector
+        paymentMethod=""
+        onPaymentMethodChange={vi.fn()}
+        acceptedMethods={{ check: true, cash: true }}
+        allowDeskPayment={false}
+      />
+    );
+    expect(screen.queryByText('Secretary Payment (Already Received)')).not.toBeInTheDocument();
+    expect(screen.queryByText('Group/Club Payment')).not.toBeInTheDocument();
+    selector.unmount();
+
+    renderStatusPanel(false);
+    expect(screen.queryByText('Registration Management')).not.toBeInTheDocument();
+  });
+
+  it('the desk card gives each shortcut only to the code that guards it (MYK9-2520)', () => {
+    rbac.grants = ['registration:mark_payment'];
+    const paidOnly = render(
+      <SecretaryPaymentManagement paymentMethod="" onPaymentMethodChange={vi.fn()} />
+    );
+    expect(screen.getByRole('button', { name: /Paid by cash or check/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Make free/ })).not.toBeInTheDocument();
+    paidOnly.unmount();
+
+    rbac.grants = ['registration:override_fees'];
+    render(<SecretaryPaymentManagement paymentMethod="" onPaymentMethodChange={vi.fn()} />);
+    expect(screen.getByRole('button', { name: /Make free/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Paid by cash or check/ })).not.toBeInTheDocument();
   });
 
   it('an exhibitor with no registration grants sees none of them', () => {

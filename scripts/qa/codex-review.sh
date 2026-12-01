@@ -131,6 +131,14 @@ if [ "$POST" = 1 ] && PR="$("$GH" pr view --json number -q .number 2>/dev/null)"
   fi
 fi
 
+# MYK9-2657: assertions the branch removed, changed or skipped in existing tests,
+# with the ask to say whether each behaviour change was intended. Information
+# only (never a verdict input); a failure to compute it adds nothing.
+ASSERTION_NOTE="$(node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$HERE/assertion-diff.ts" --base "$BASE_SHA" --prompt-toml 2>/dev/null || true)"
+if [ -n "$ASSERTION_NOTE" ]; then
+  REVIEW_INSTRUCTIONS="${REVIEW_INSTRUCTIONS} ${ASSERTION_NOTE}"
+fi
+
 echo "codex-review: ${REVIEW_BASE} (${BASE_SHA:0:9}) .. HEAD (${HEAD_SHA:0:9}) -> ${LOG} (model ${MODEL:-config default})"
 "$CODEX" review --base "$REVIEW_BASE" ${MODEL_ARGS[@]+"${MODEL_ARGS[@]}"} -c "developer_instructions=\"${REVIEW_INSTRUCTIONS}\"" < /dev/null > "$LOG" 2>&1
 CLI_EXIT=$?

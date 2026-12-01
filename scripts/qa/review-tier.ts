@@ -246,6 +246,7 @@ export function meetsFloor(supplied: Tier, floor: Tier): boolean {
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { collectAssertionChanges, formatReport } from './assertion-diff.ts';
 import { exemptBaselineFilesViaGit } from './review-tier-exemptions.ts';
 
 /** Files changed against a base ref, for the CLI. */
@@ -356,4 +357,11 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   console.log(`reason: ${reason}`);
   if (exempt.size > 0) console.log(`exempt from guardrail floor: ${[...exempt].join(', ')}`);
   console.log(optional ? `review: optional (${optional})` : 'review: required');
+  // MYK9-2657: information for the reviewer only; never changes the tier or the exit code.
+  try {
+    const report = formatReport(collectAssertionChanges(base));
+    if (report) console.log(`\n${report}`);
+  } catch {
+    console.log('\nassertion-diff: could not read the test diff (not a gate input)');
+  }
 }

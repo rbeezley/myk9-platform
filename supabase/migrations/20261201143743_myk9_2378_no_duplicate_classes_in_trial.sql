@@ -1,11 +1,14 @@
 -- MYK9-2378: a trial may not hold two live classes with the same element, level and
 -- section. Reports -> Class showed two indistinguishable "Interior Advanced" rows.
 --
--- A trigger, not a unique index: the live database already holds one duplicate group
--- with entries on every row (an old test show, MYK9-2569 removes it), which a unique
--- index could not be created over without rewriting data. The trigger refuses only a
--- write that would CREATE a duplicate (insert, a change to the identity columns, or an
--- undelete), so pre-existing pairs stay editable until they are cleaned up.
+-- A trigger, not a unique index: on 2026-12-01 the live database held two duplicate
+-- groups, both with entries on every row (Heartland Trial 1, fixed below, and the
+-- three Container Novice classes of the test show "MYK9-879 TEST20261101 A AKC",
+-- which MYK9-2569 removes). A unique index could not be created over them without
+-- rewriting data. The trigger refuses only a write that would CREATE a duplicate
+-- (insert, a change to the identity columns, or an undelete), so pre-existing pairs
+-- stay editable until they are cleaned up. Known edge, accepted: restoring or cloning
+-- a show that already holds a duplicate pair is refused; only that test show does.
 --
 -- SECURITY DEFINER because the duplicate check must see every class in the trial, and
 -- the writer's RLS view may not. It reads only public.classes and reveals nothing but
@@ -70,9 +73,13 @@ CREATE TRIGGER trg_classes_reject_duplicate_in_trial
 
 -- Heartland Trial 1 carried two Interior Advanced classes (the seed's old MYK9-489
 -- collision fixture; the seed already makes ...0040 Buried Excellent, MYK9-2390). Make
--- the live row match. A no-op if the row is gone or was already changed.
+-- the live row match the seed, including its setup (3 hides, 1 area, 4 minutes), so
+-- the class does not run Buried Excellent on Interior Advanced's settings. This is demo
+-- data; its two scored dogs keep their results. A no-op if the row is gone or changed.
 UPDATE public.classes
-SET name = 'Buried Excellent', element = 'Buried', level = 'Excellent', section = NULL
+SET name = 'Buried Excellent', description = 'Buried Excellent', element = 'Buried',
+    level = 'Excellent', section = NULL,
+    time_limit_seconds = 240, num_hides = 3, num_areas = 1
 WHERE id = 'dec1a55e-0000-0000-0000-000000000040'
   AND trial_id = 'dededede-0000-0000-0000-000000000021'
   AND deleted_at IS NULL

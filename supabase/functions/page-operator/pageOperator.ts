@@ -97,6 +97,8 @@ export type PageOperatorResult =
 interface Audience {
   recipients: string[];
   keyed: KeyedSubscription[];
+  /** Subscriptions found for the recipients, before the endpoint allowlist. */
+  found: number;
   showName: string | null;
 }
 
@@ -118,7 +120,7 @@ async function resolveAudience(
     allowed.map(async sub => ({ sub, key: await deps.hashEndpoint(sub.endpoint) }))
   );
   const showName = alert?.page_show_id ? await deps.showName(alert.page_show_id) : null;
-  return { recipients, keyed, showName };
+  return { recipients, keyed, found: subscriptions.length, showName };
 }
 
 function readMode(body: unknown): { mode: string | undefined; alertId: string | undefined } {
@@ -287,8 +289,12 @@ async function runTest(deps: PageOperatorDeps, token: string): Promise<PageOpera
   const recipients = await deps.listRecipients();
   if (!recipients.includes(userId)) throw new HttpError(403, 'Only a site admin can send this');
 
-  const { keyed } = await resolveAudience(deps, null, [userId]);
-  if (keyed.length === 0) return { mode: 'test', outcome: 'no_device', sent: 0, devices: 0 };
+  const { keyed, found } = await resolveAudience(deps, null, [userId]);
+  if (keyed.length === 0) {
+    // Tells "no subscription row for this account" (0, 0) from "rows the allowlist dropped".
+    deps.log?.(`page-operator: test found no device (subscriptions=${found}, allowed=0)`);
+    return { mode: 'test', outcome: 'no_device', sent: 0, devices: 0 };
+  }
   const testId = await deps.insertTest(userId);
   const started = deps.now();
   const payload = buildPagePayload({ mode: 'test', id: testId, kind: 'test' });

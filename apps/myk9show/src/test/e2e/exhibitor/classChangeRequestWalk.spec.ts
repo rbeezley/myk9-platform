@@ -165,6 +165,21 @@ const requestCard = (page: Page, dogName: string) =>
 
 const SECRETARY_PATH = `/shows/${SHOW_ID}/entries?tab=exceptions&exception=move-ups`;
 
+/**
+ * The card is on the secretary's list once the page has read it. A secretary's fresh browser has
+ * never synced this show's 518 entries, and the list reads them from the device with only a short
+ * wait for that first sync (`refreshShowEntriesForRead`, 3 s): on a busy CI runner the first read
+ * is the "Couldn't load class changes" card (MYK9-2573 runs 46500754341 and 46345449731 both
+ * ended on it). The person's answer there is "Try again", so the walk presses it, then asserts the
+ * card with the same strength as before.
+ */
+const expectRequestCard = (page: Page, dogName: string) =>
+  expect(async () => {
+    const tryAgain = page.getByRole('button', { name: 'Try again' });
+    if (await tryAgain.isVisible()) await tryAgain.click();
+    await expect(requestCard(page, dogName)).toBeVisible({ timeout: 5_000 });
+  }).toPass({ timeout: 60_000, intervals: [1_000] });
+
 async function signedInPage(
   browser: Browser,
   signIn: (page: Page, returnTo: string) => Promise<unknown>,
@@ -267,7 +282,7 @@ test.describe('Class change requests, exhibitor and secretary', () => {
 
     const secretary = await signedInPage(browser, signInAsSecretary, SECRETARY_PATH);
     const request = requestCard(secretary, dogName);
-    await expect(request).toBeVisible({ timeout: 60_000 });
+    await expectRequestCard(secretary, dogName);
     await expect(request.getByTestId('class-change-line')).toContainText(FROM_CLASS_NAME);
     await expect(request.getByTestId('class-change-line')).toContainText(TO_CLASS_NAME);
     await expect(request.getByTestId('class-change-target-facts')).toContainText(/^in .*Trial 2/);
@@ -295,7 +310,7 @@ test.describe('Class change requests, exhibitor and secretary', () => {
 
     const secretary = await signedInPage(browser, signInAsSecretary, SECRETARY_PATH);
     const request = requestCard(secretary, dogName);
-    await expect(request).toBeVisible({ timeout: 60_000 });
+    await expectRequestCard(secretary, dogName);
     await request.getByRole('button', { name: 'Accept' }).click();
     // The Undo toast lasts 8 s: click it at once, with no browser work in between.
     await secretary.getByRole('button', { name: 'Undo' }).click();
@@ -328,7 +343,7 @@ test.describe('Class change requests, exhibitor and secretary', () => {
 
     const secretary = await signedInPage(browser, signInAsSecretary, SECRETARY_PATH);
     const request = requestCard(secretary, dogName);
-    await expect(request).toBeVisible({ timeout: 60_000 });
+    await expectRequestCard(secretary, dogName);
     await request.getByRole('button', { name: 'Decline' }).click();
     const dialog = secretary.getByRole('dialog', { name: 'Decline class change' });
     await dialog.getByLabel('Reason (optional)').fill(DECLINE_REASON);

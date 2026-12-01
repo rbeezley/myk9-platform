@@ -41,7 +41,7 @@ describe('ShowAboutPage requirement lists (MYK9-2643)', () => {
     expect(screen.queryByRole('region', { name: 'Premium list requirements' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Show Desk checklist' })).toHaveAttribute(
       'href',
-      '/shows/show-1'
+      '/shows/show-1#before-you-can-publish'
     );
   });
 });

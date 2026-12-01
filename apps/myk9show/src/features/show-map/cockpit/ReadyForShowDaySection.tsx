@@ -23,6 +23,7 @@ import {
   type ReadyLine,
 } from './readyForShowDay';
 import type { SecretaryCockpitPaperwork } from './secretaryCockpitTypes';
+import { PUBLISH_LISTS_ANCHOR, useScrollToPublishLists } from './publishListsAnchor';
 import { ShowUsesSuggestionNote } from './ShowUsesSuggestionNote';
 
 interface ReadyForShowDaySectionProps {
@@ -110,6 +111,7 @@ function ReadyForShowDayContent({
   );
   const premiumMissingFacts = premiumRequirements.items.length;
   const { readiness } = useOfflineReadiness(show.id);
+  useScrollToPublishLists();
 
   const result = useMemo(() => {
     // Only a resolved, online read counts: a paused query keeps stale `data`, and a disabled or
@@ -173,8 +175,9 @@ function ReadyForShowDayContent({
 
   return (
     <section
+      id={PUBLISH_LISTS_ANCHOR}
       aria-labelledby="ready-for-show-day-title"
-      className="space-y-3 rounded-xl border bg-card px-4 py-4"
+      className="scroll-mt-20 space-y-3 rounded-xl border bg-card px-4 py-4"
     >
       <h2 id="ready-for-show-day-title" className="text-sm font-semibold">
         Ready for show day

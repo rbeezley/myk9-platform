@@ -4,6 +4,7 @@ import { useLocation } from 'react-router-dom';
 import { SecretaryCockpit } from './cockpit/SecretaryCockpit';
 import { buildSecretaryCockpitSnapshot } from './cockpit/buildSecretaryCockpitSnapshot';
 import { ReadyForShowDaySection } from './cockpit/ReadyForShowDaySection';
+import { BeforeYouCanPublishSection } from './cockpit/BeforeYouCanPublishSection';
 import { useShowClassPaperwork } from './cockpit/useShowClassPaperwork';
 import { ShowDeskToolPanel, type ShowDeskToolSection } from './ShowDeskToolsSheet';
 import { ShowMapMessageHandlerDialog } from './ShowMapMessageHandlerDialog';
@@ -211,6 +212,15 @@ export default function ShowDeskPanel({
           Show-day work has not started. Entries are on the Entry Forms tab, and show setup is here
           on Show Desk.
         </div>
+      )}
+      {canManageShow && (
+        <BeforeYouCanPublishSection
+          show={show}
+          trials={trials}
+          classes={classes}
+          now={effectiveScopeNow}
+          judges={judges}
+        />
       )}
       {canManageShow && (
         <ReadyForShowDaySection

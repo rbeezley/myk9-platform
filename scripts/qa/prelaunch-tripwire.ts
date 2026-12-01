@@ -289,7 +289,8 @@ function addedFiles(pr: string | null, command: Command): string[] | null {
         'diff',
         '--name-only',
         '-z',
-        '--diff-filter=A',
+        // A, C and R: a migration copied or renamed to a new version is new to the database too.
+        '--diff-filter=ACR',
         'origin/main...HEAD',
         '--',
         'supabase/migrations',
@@ -298,6 +299,8 @@ function addedFiles(pr: string | null, command: Command): string[] | null {
     }
     const files: string[] = [];
     // One page at a time: the agent proxy rejects `gh api --paginate`.
+    // GitHub lists at most 3000 files (30 pages); a 30th full page may be truncated, so it is
+    // "cannot decide" (null), never a pass.
     for (let page = 1; page <= 30; page++) {
       const rows = command('gh', [
         'api',
@@ -307,11 +310,15 @@ function addedFiles(pr: string | null, command: Command): string[] | null {
       ])
         .split('\n')
         .filter(Boolean);
-      // Keep only added files; a short page is the last one.
-      for (const row of rows) if (row.startsWith('added ')) files.push(row.slice('added '.length));
-      if (rows.length < 100) break;
+      // Keep files new to the tree: added, or copied/renamed to a new name (a re-timestamped
+      // migration is a new version to the database). A short page is the last one.
+      for (const row of rows) {
+        const match = /^(added|copied|renamed) (.+)$/.exec(row);
+        if (match) files.push(match[2]);
+      }
+      if (rows.length < 100) return files;
     }
-    return files;
+    return null;
   } catch {
     return null;
   }

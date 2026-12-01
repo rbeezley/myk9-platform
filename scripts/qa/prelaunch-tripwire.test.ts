@@ -379,10 +379,19 @@ describe('runTripwire --merge migration hold (MYK9-2662)', () => {
     expect(run(['--merge', '--pr', '4701'], { branch: 'main', prRows: rows }).result.code).toBe(0);
   });
 
-  it('pages on until a short page', () => {
+  it('holds a PR that renames or copies a migration to a new version', () => {
+    for (const status of ['renamed', 'copied']) {
+      const rows = [`${status} supabase/migrations/20261201174500_retimed.sql`];
+      expect(run(['--merge', '--pr', '4701'], { branch: 'main', prRows: rows }).result.code).toBe(
+        4
+      );
+    }
+  });
+
+  it('cannot decide when all 30 pages come back full (the list may be truncated)', () => {
     const full = Array.from({ length: 100 }, (_, i) => `added docs/f${i}.md`);
     const { result, calls } = run(['--merge', '--pr', '9'], { prRows: full });
-    expect(result.code).toBe(0);
+    expect(result.code).toBe(2);
     expect(calls.filter(c => c[0] === 'gh').length).toBe(30);
   });
 

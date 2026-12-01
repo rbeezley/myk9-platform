@@ -1,8 +1,9 @@
-import { useCallback, useMemo, type MutableRefObject } from 'react';
+import { useCallback, useMemo, useRef, type MutableRefObject } from 'react';
 import { toast } from 'sonner';
 import type { EntryStatus } from '@/types/show-registration-types';
 import type { EntryManagementEntry } from '@/types/entry-management-types';
 import type { CheckInStatus } from '@myk9/core';
+import { getClosedShowStatusBlock } from '@/features/show-map/closedShowEntryBlock';
 import { changeSecretaryEntryStatus } from '@/services/secretary/entry-workflow';
 import {
   executeStatusUndo,
@@ -18,6 +19,8 @@ interface UseEntryStatusUndoProps {
   entriesRef: MutableRefObject<EntryManagementEntry[]>;
   setEntries: React.Dispatch<React.SetStateAction<EntryManagementEntry[]>>;
   userId?: string | undefined;
+  /** The show is closed (MYK9-2622): an undo that puts a dog back to expected is refused with the reason. */
+  isShowClosed?: boolean | undefined;
 }
 
 interface UseEntryStatusUndoResult {
@@ -45,7 +48,12 @@ export function useEntryStatusUndo({
   entriesRef,
   setEntries,
   userId,
+  isShowClosed,
 }: UseEntryStatusUndoProps): UseEntryStatusUndoResult {
+  // A ref, not a dependency: an Undo toast created before the close still reads the live flag.
+  const isShowClosedRef = useRef(isShowClosed);
+  isShowClosedRef.current = isShowClosed;
+
   const adapters = useMemo<StatusUndoAdapters>(
     () => ({
       getCurrentEntry: entryId => entriesRef.current.find(e => e.id === entryId),
@@ -64,6 +72,11 @@ export function useEntryStatusUndo({
       producedStatus: EntryStatus,
       priorCheckInStatus?: CheckInStatus
     ) => {
+      const block = getClosedShowStatusBlock(isShowClosedRef.current, priorStatus);
+      if (block) {
+        toast.error(`${block} Not undone.`);
+        return;
+      }
       const outcome = await executeStatusUndo(
         { entryId, priorStatus, producedStatus, priorCheckInStatus },
         adapters
@@ -80,11 +93,16 @@ export function useEntryStatusUndo({
       priorById: Map<string, EntryStatus>,
       producedStatus: EntryStatus
     ) => {
+      let blockReason: string | null = null;
       const items = succeeded.reduce<BulkStatusUndoItem[]>((acc, entry) => {
         const priorStatus = priorById.get(entry.id);
-        if (priorStatus !== undefined) acc.push({ entryId: entry.id, priorStatus });
+        if (priorStatus === undefined) return acc;
+        const block = getClosedShowStatusBlock(isShowClosedRef.current, priorStatus);
+        if (block) blockReason = block;
+        else acc.push({ entryId: entry.id, priorStatus });
         return acc;
       }, []);
+      if (blockReason) toast.error(`${blockReason} Not undone.`);
       if (items.length === 0) return;
       const result = await executeBulkStatusUndo(items, producedStatus, adapters);
       const { kind, message } = buildBulkStatusUndoToastMessage(result);

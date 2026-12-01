@@ -173,6 +173,10 @@ const EntryManagementPage: React.FC = () => {
   const selectedShowRecord = useShowStore(state =>
     state.shows.find(show => show.id === selectedShowId)
   );
+  // One closed flag for every entry control below, the exception panes included (MYK9-2622).
+  // Not loaded yet reads as open: an offline cold boot may never load it, and blocking Accept on an
+  // open show would be the worse mistake.
+  const isShowClosed = isShowClosedForEntries(selectedShowRecord?.status);
   const showTimeZone = useMemo(() => getEntryWindowTimezone(trials), [trials]);
   const paymentLedger = useEnrollmentLedgerActions({ setEntries, showTimeZone });
 
@@ -246,6 +250,7 @@ const EntryManagementPage: React.FC = () => {
     selectedShow,
     setError,
     user,
+    isShowClosed,
   });
 
   // Count plus newest update: a pull or reject touches updated_at, so capacity is re-read.
@@ -342,11 +347,12 @@ const EntryManagementPage: React.FC = () => {
   }
 
   return (
-    <div className="manager-content-container container mx-auto space-y-4 p-4 sm:p-6">
-      <ShowDeskReturnLink showId={selectedShowId || urlShowId} />
-      <div className="sr-only">
-        <h1>Entry Forms</h1>
-        {/*
+    <ClosedShowEntryProvider isShowClosed={isShowClosed}>
+      <div className="manager-content-container container mx-auto space-y-4 p-4 sm:p-6">
+        <ShowDeskReturnLink showId={selectedShowId || urlShowId} />
+        <div className="sr-only">
+          <h1>Entry Forms</h1>
+          {/*
             Name the show. Every accept, reject, refund and exhibitor email on
             this page is scoped to one show, and the secretary can arrive here
             from a bare `/secretary/entries` link that resolves the show from
@@ -355,10 +361,12 @@ const EntryManagementPage: React.FC = () => {
             show must not be described as a named one. The pinned show header
             above names it on screen, so this line is read aloud, not drawn.
           */}
-        <p>{selectedShow?.name ?? 'Manage entries, payments, and exhibitor email for one show'}</p>
-      </div>
+          <p>
+            {selectedShow?.name ?? 'Manage entries, payments, and exhibitor email for one show'}
+          </p>
+        </div>
 
-      {/*
+        {/*
         Action Error Alert
 
         Surfaces failures from `useEntryManagementActions` (export
@@ -369,70 +377,72 @@ const EntryManagementPage: React.FC = () => {
         retry the action, not reload entries. Load failures use the
         in-tab error card instead (see `loadError` below).
       */}
-      {error && (
-        <Alert variant="destructive">
-          <AlertCircle className="h-4 w-4" />
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
+        {error && (
+          <Alert variant="destructive">
+            <AlertCircle className="h-4 w-4" />
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
 
-      {/*
+        {/*
         No show to manage. Rendered ABOVE the tabs, not inside one: without a
         show neither tab means anything, and scoping this to Registrations left
         the Exceptions tab showing three filter buttons over empty space -- the
         same blank surface this replaced, one tab across.
       */}
-      {!selectedShowId && (
-        <EntryManagementUnresolvedShow
-          secretaryOnlyReason={secretaryOnlyReason}
-          didResolveShow={didResolveShow}
-          showError={showError}
-          onRetry={retryShowResolution}
-          retryDisabled={isLoadingShows}
-        />
-      )}
+        {!selectedShowId && (
+          <EntryManagementUnresolvedShow
+            secretaryOnlyReason={secretaryOnlyReason}
+            didResolveShow={didResolveShow}
+            showError={showError}
+            onRetry={retryShowResolution}
+            retryDisabled={isLoadingShows}
+          />
+        )}
 
-      {/* MYK9-1594: Search and Filter are the whole toolbar. The exception lists (Pulls,
+        {/* MYK9-1594: Search and Filter are the whole toolbar. The exception lists (Pulls,
           Move-ups, Registration number needed, Waitlist), Export CSV and Add late
           entry are rows of the header Actions menu (`useEntryManagementHeaderActions`). A list
           swaps this toolbar for its own title and a way back. */}
-      {selectedShowId && cockpitUrl.state.tab === 'exceptions' && (
-        <EntryListViewHeader exception={cockpitUrl.state.exception} />
-      )}
-      {selectedShowId && cockpitUrl.state.tab === 'registrations' && missedClassId && (
-        <CarriedClassNotice name={trialClassScope.classNameById.get(missedClassId) ?? undefined} />
-      )}
-      {selectedShowId && cockpitUrl.state.tab === 'registrations' && (
-        <EntryManagementViewToolbar
-          cockpit={cockpit}
-          trials={trials}
-          trialsLoaded={trialsLoaded}
-          classes={trialClassScope}
-          onClearAll={handleClearEntryFilters}
-          result={
-            canValidateFocus
-              ? { shown: cockpit.page.total, total: cockpit.queueTotals.registrationCount }
-              : null
-          }
-        />
-      )}
+        {selectedShowId && cockpitUrl.state.tab === 'exceptions' && (
+          <EntryListViewHeader exception={cockpitUrl.state.exception} />
+        )}
+        {selectedShowId && cockpitUrl.state.tab === 'registrations' && missedClassId && (
+          <CarriedClassNotice
+            name={trialClassScope.classNameById.get(missedClassId) ?? undefined}
+          />
+        )}
+        {selectedShowId && cockpitUrl.state.tab === 'registrations' && (
+          <EntryManagementViewToolbar
+            cockpit={cockpit}
+            trials={trials}
+            trialsLoaded={trialsLoaded}
+            classes={trialClassScope}
+            onClearAll={handleClearEntryFilters}
+            result={
+              canValidateFocus
+                ? { shown: cockpit.page.total, total: cockpit.queueTotals.registrationCount }
+                : null
+            }
+          />
+        )}
 
-      {selectedShowId && cockpitUrl.state.tab === 'registrations' && (
-        <>
-          {/*
+        {selectedShowId && cockpitUrl.state.tab === 'registrations' && (
+          <>
+            {/*
             Loading State — a table-shaped skeleton (not a bare spinner) so the
             pending UI previews the entries table's layout. Motion-language
             policy: page/section loads use Skeleton; animate-spin is reserved for
             inline button/pending states. Error + empty states below stay
             distinct (never a skeleton that shimmers forever).
           */}
-          {isLoading && (
-            <div role="status" aria-label="Loading entries" className="py-4">
-              <TableSkeleton rows={8} columns={5} />
-            </div>
-          )}
+            {isLoading && (
+              <div role="status" aria-label="Loading entries" className="py-4">
+                <TableSkeleton rows={8} columns={5} />
+              </div>
+            )}
 
-          {/*
+            {/*
             Load Error State
 
             Replaces the misleading zero-entry main content when
@@ -449,34 +459,31 @@ const EntryManagementPage: React.FC = () => {
             successfully-loaded entries table. See the action-error
             Alert at the top of the page for that surface.
           */}
-          {loadError && !isLoading && (
-            <Card>
-              <CardContent className="py-12 text-center">
-                <AlertCircle className="h-12 w-12 text-destructive mx-auto mb-4" />
-                <h2 className="mb-2 text-lg font-medium">Couldn't load entries</h2>
-                <Alert variant="destructive" className="text-left mb-4 max-w-md mx-auto">
-                  <AlertDescription>{loadError}</AlertDescription>
-                </Alert>
-                <Button onClick={() => loadEntries(selectedShowId)} disabled={isLoading}>
-                  Try again
-                </Button>
-              </CardContent>
-            </Card>
-          )}
+            {loadError && !isLoading && (
+              <Card>
+                <CardContent className="py-12 text-center">
+                  <AlertCircle className="h-12 w-12 text-destructive mx-auto mb-4" />
+                  <h2 className="mb-2 text-lg font-medium">Couldn't load entries</h2>
+                  <Alert variant="destructive" className="text-left mb-4 max-w-md mx-auto">
+                    <AlertDescription>{loadError}</AlertDescription>
+                  </Alert>
+                  <Button onClick={() => loadEntries(selectedShowId)} disabled={isLoading}>
+                    Try again
+                  </Button>
+                </CardContent>
+              </Card>
+            )}
 
-          {/*
+            {/*
             Main Content — only when loading finished AND no LOAD error. The
             `!loadError` gate keeps the page usable when an action error fires
             (which populates `error` separately) — action errors show as an
             inline Alert at the top while the entries table remains
             interactive.
           */}
-          {!isLoading && !loadError && (
-            <div className="mt-6">
-              {/* The form's "Add entry for <exhibitor>" greys with the same reason as the header. */}
-              <ClosedShowEntryProvider
-                isShowClosed={isShowClosedForEntries(selectedShowRecord?.status)}
-              >
+            {!isLoading && !loadError && (
+              <div className="mt-6">
+                {/* The form's "Add entry for <exhibitor>" greys with the same reason as the header. */}
                 <TrialSecretaryAccessProvider reason={secretaryOnlyReason}>
                   <EntryPullProvider entries={entries} onRefreshEntries={refreshAfterWrite}>
                     <EntryManagementCockpit
@@ -528,47 +535,59 @@ const EntryManagementPage: React.FC = () => {
                     />
                   </EntryPullProvider>
                 </TrialSecretaryAccessProvider>
-              </ClosedShowEntryProvider>
-              {registrationNumber.dialogs}
-              {birthDate.dialogs}
-            </div>
-          )}
-        </>
-      )}
+                {registrationNumber.dialogs}
+                {birthDate.dialogs}
+              </div>
+            )}
+          </>
+        )}
 
-      {selectedShowId && cockpitUrl.state.tab === 'exceptions' && (
-        <EntryManagementExceptionPanes
-          showId={selectedShowId}
-          {...(selectedShow?.name ? { showName: selectedShow.name } : {})}
-          exception={cockpitUrl.state.exception}
-          pulledEntries={pulledEntries}
-          entries={entries}
-          entriesUnknown={Boolean(loadError)}
-          entriesLoading={isLoading}
-          registrationNeeded={registrationNeeded}
-          onRefreshEntries={refreshAfterWrite}
-          onMoveUpsChanged={() => {
-            loadEntries(selectedShowId);
-            refetchMoveUpRequestsCount();
-          }}
-          onOpenEntry={openEntryForm}
+        {selectedShowId && cockpitUrl.state.tab === 'exceptions' && (
+          <EntryManagementExceptionPanes
+            showId={selectedShowId}
+            {...(selectedShow?.name ? { showName: selectedShow.name } : {})}
+            exception={cockpitUrl.state.exception}
+            pulledEntries={pulledEntries}
+            entries={entries}
+            entriesUnknown={Boolean(loadError)}
+            entriesLoading={isLoading}
+            registrationNeeded={registrationNeeded}
+            onRefreshEntries={refreshAfterWrite}
+            onMoveUpsChanged={() => {
+              loadEntries(selectedShowId);
+              refetchMoveUpRequestsCount();
+            }}
+            onOpenEntry={openEntryForm}
+          />
+        )}
+
+        {/* Armband Assignment Dialog */}
+        <ArmbandDialog
+          dialogState={armbandDialog}
+          setDialogState={setArmbandDialog}
+          onAssign={handleAssignArmband}
+          onNextArmband={handleNextArmband}
+          isProcessing={isProcessing}
         />
-      )}
 
-      {/* Armband Assignment Dialog */}
-      <ArmbandDialog
-        dialogState={armbandDialog}
-        setDialogState={setArmbandDialog}
-        onAssign={handleAssignArmband}
-        onNextArmband={handleNextArmband}
-        isProcessing={isProcessing}
-      />
-
-      {/* Comp Entry Dialog */}
-      <CompEntryDialog
-        open={compDialog.open}
-        onOpenChange={open => {
-          if (!open)
+        {/* Comp Entry Dialog */}
+        <CompEntryDialog
+          open={compDialog.open}
+          onOpenChange={open => {
+            if (!open)
+              setCompDialog({
+                open: false,
+                entryId: '',
+                entryNumber: '',
+                dogName: '',
+                className: '',
+              });
+          }}
+          entryNumber={compDialog.entryNumber}
+          dogName={compDialog.dogName}
+          className={compDialog.className}
+          onConfirm={reason => {
+            handleCompEntry(compDialog.entryId, reason);
             setCompDialog({
               open: false,
               entryId: '',
@@ -576,30 +595,24 @@ const EntryManagementPage: React.FC = () => {
               dogName: '',
               className: '',
             });
-        }}
-        entryNumber={compDialog.entryNumber}
-        dogName={compDialog.dogName}
-        className={compDialog.className}
-        onConfirm={reason => {
-          handleCompEntry(compDialog.entryId, reason);
-          setCompDialog({ open: false, entryId: '', entryNumber: '', dogName: '', className: '' });
-        }}
-        isProcessing={isProcessing}
-      />
-      {editEntry && (
-        <EntryEditDialog
-          open={true}
-          onOpenChange={open => {
-            if (!open) setEditEntry(null);
           }}
-          entry={editEntry}
-          onUpdate={() => loadEntries(selectedShowId)}
-          ignoreModificationDeadline
-          asShowManager
-          allowLeaveClass={false}
+          isProcessing={isProcessing}
         />
-      )}
-    </div>
+        {editEntry && (
+          <EntryEditDialog
+            open={true}
+            onOpenChange={open => {
+              if (!open) setEditEntry(null);
+            }}
+            entry={editEntry}
+            onUpdate={() => loadEntries(selectedShowId)}
+            ignoreModificationDeadline
+            asShowManager
+            allowLeaveClass={false}
+          />
+        )}
+      </div>
+    </ClosedShowEntryProvider>
   );
 };
 

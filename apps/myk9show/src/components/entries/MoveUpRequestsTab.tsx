@@ -43,6 +43,8 @@ import {
 } from '@/features/show-map/classChangeLateness';
 import { requestTrialLabels, trialFactsById, type TrialFacts } from './classChangeTrialLabels';
 import { MOVE_UP_COPY } from '@/hooks/entryManagementErrorCopy';
+import { getClosedShowEntryBlock } from '@/features/show-map/closedShowEntryBlock';
+import { useIsShowClosedForEntries } from './management/ClosedShowEntryContext';
 import { ClassChangeRequestCard } from './ClassChangeRequestCard';
 import { ClassChangeDeclineDialog } from './ClassChangeDeclineDialog';
 import { MoveUpApproveDialog } from './MoveUpApproveDialog';
@@ -60,6 +62,7 @@ interface MoveUpRequestsTabProps {
 }
 
 export const MoveUpRequestsTab: React.FC<MoveUpRequestsTabProps> = ({ showId, onRefresh }) => {
+  const isShowClosed = useIsShowClosedForEntries();
   const [requests, setRequests] = useState<MoveUpRequest[]>([]);
   const [classes, setClasses] = useState<ClassWithCapacity[]>([]);
   /** trial id to its day and number, so a request says which trial each class is in. */
@@ -403,7 +406,11 @@ export const MoveUpRequestsTab: React.FC<MoveUpRequestsTabProps> = ({ showId, on
                       : null,
                   feeNote: requestFeeNote(feeQuotes.quoteFor(request.id, stored?.targetClassId)),
                 }}
-                acceptDisabledReason={detailsError ? MOVE_UP_COPY.targetUnreadable : null}
+                acceptDisabledReason={
+                  detailsError
+                    ? MOVE_UP_COPY.targetUnreadable
+                    : getClosedShowEntryBlock(isShowClosed, 'classChange')
+                }
                 isBusy={isProcessing}
                 onAccept={() => onAcceptClick(request)}
                 onDecline={() => {

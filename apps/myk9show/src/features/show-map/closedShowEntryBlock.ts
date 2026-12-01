@@ -10,16 +10,19 @@ import { isShowClosedOut } from '@/features/show-workbench/showCloseOutShow';
  * none of them adds an expected dog, and a judge's offline scores may arrive after the close.
  * Same closed predicate as the close-out and Reopen show controls (`isShowClosedOut`).
  */
-export type ClosedShowEntryWrite = 'accept' | 'add' | 'status';
+export type ClosedShowEntryWrite = 'accept' | 'add' | 'status' | 'classChange';
 
 export const CLOSED_SHOW_ACCEPT_REASON = 'Reopen the show to accept entries.';
 export const CLOSED_SHOW_ADD_ENTRY_REASON = 'Reopen the show to add a late entry.';
 export const CLOSED_SHOW_STATUS_REASON = "Reopen the show to change an entry's status.";
 
+export const CLOSED_SHOW_CLASS_CHANGE_REASON = 'Reopen the show to approve a class change.';
+
 const REASONS: Record<ClosedShowEntryWrite, string> = {
   accept: CLOSED_SHOW_ACCEPT_REASON,
   add: CLOSED_SHOW_ADD_ENTRY_REASON,
   status: CLOSED_SHOW_STATUS_REASON,
+  classChange: CLOSED_SHOW_CLASS_CHANGE_REASON,
 };
 
 /** Whether the show is closed, from its status; unknown reads as open. */

@@ -1,5 +1,4 @@
 import { ServiceFeeLineInline } from '@/features/_shared/landing/ServiceFeeLineInline';
-import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { MonogramSectionHead } from '../../components/MonogramSectionHead';
 import { useRevealOnScroll } from '@/features/_shared/hooks/useRevealOnScroll';
 import { MONOGRAM_BODY_FAMILY, MONOGRAM_DISPLAY_FAMILY } from '../../fonts';
@@ -12,7 +11,7 @@ interface ParticularsSectionProps {
   entryOpenDate: string | null;
   entryCloseDate: string | null;
   confirmationDate: string | null;
-  entryLimit: number | null;
+  entryLimitText: string;
   fees: MonogramFee[];
   trialsCount: number;
   timezone: string;
@@ -36,7 +35,7 @@ export function ParticularsSection({
   entryOpenDate,
   entryCloseDate,
   confirmationDate,
-  entryLimit,
+  entryLimitText,
   fees,
   trialsCount,
   timezone,
@@ -71,7 +70,7 @@ export function ParticularsSection({
     },
     {
       label: 'Entry limit',
-      value: formatEntryLimit(entryLimit),
+      value: entryLimitText,
     },
     ...fees.map(fee => ({
       label: fee.label,

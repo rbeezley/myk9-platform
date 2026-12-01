@@ -15,6 +15,7 @@ describe('FieldGuide Enter CTA gating', () => {
       entryWizardUrl: ENTRY_URL,
       classesHref: null,
       entryLimit: 360,
+      entryLimitText: '360 entries',
     };
 
     it('labels its section navigation with descriptive link names', () => {
@@ -62,6 +63,7 @@ describe('FieldGuide Enter CTA gating', () => {
       entryCloseDate: '2026-06-10',
       timezone: 'America/New_York',
       entryLimit: 360,
+      entryLimitText: '360 entries',
     };
 
     // MYK9-633: FinalCtaSection no longer renders its own "Submit Entry"

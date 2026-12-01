@@ -96,7 +96,7 @@ export function MonogramLandingPage({
           trialStartDate={data.trialStartDate}
           trialEndDate={data.trialEndDate}
           entryCloseDate={data.entryCloseDate}
-          entryLimit={data.entryLimit}
+          entryLimitText={data.entryLimitText}
           venueName={data.venueName}
           venueCity={data.venueCity}
           venueAddress={data.venueAddress}
@@ -116,7 +116,7 @@ export function MonogramLandingPage({
           entryOpenDate={data.entryOpenDate}
           entryCloseDate={data.entryCloseDate}
           confirmationDate={data.confirmationDate}
-          entryLimit={data.entryLimit}
+          entryLimitText={data.entryLimitText}
           fees={data.fees}
           trialsCount={data.trials.length}
           timezone={data.timezone}

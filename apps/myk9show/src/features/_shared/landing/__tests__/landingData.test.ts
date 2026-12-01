@@ -56,6 +56,24 @@ const trials = [
 ] as unknown as Trial[];
 
 describe('buildLandingData', () => {
+  it('states the entry limit once, the words every style prints (MYK9-2666)', () => {
+    expect(buildLandingData(show, trials[1], trials, 12).entryLimitText).toBe('75 entries');
+    expect(
+      buildLandingData({ ...show, maxTotalEntries: undefined }, trials[1], trials, 12)
+        .entryLimitText
+    ).toBe('No entry limit');
+  });
+
+  it('holds the venue as the trimmed location, and none for a blank one (MYK9-2666)', () => {
+    expect(
+      buildLandingData({ ...show, location: '  100 Trial Way ' }, trials[1], trials, 12)
+        .venueAddress
+    ).toBe('100 Trial Way');
+    expect(
+      buildLandingData({ ...show, location: '   ' }, trials[1], trials, 12).venueAddress
+    ).toBeNull();
+  });
+
   it('derives the shared factual contract once for every landing style', () => {
     const data = buildLandingData(show, trials[1], trials, 12);
 

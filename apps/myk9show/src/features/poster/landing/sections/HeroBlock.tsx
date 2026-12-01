@@ -1,4 +1,3 @@
-import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { type CSSProperties } from 'react';
 import { PosterInkBlot } from '../../components/PosterInkBlot';
 import { PosterRotatingSquare } from '../../components/PosterRotatingSquare';
@@ -19,6 +18,7 @@ interface HeroBlockProps {
   trialStartDate: string | null;
   entryCloseDate: string | null;
   entryLimit: number | null;
+  entryLimitText: string;
   venueName: string | null;
   timezone: string;
   /** AKC license number, e.g. "2026—2841". Falls back to license language. */
@@ -64,6 +64,7 @@ export function HeroBlock({
   trialStartDate,
   entryCloseDate,
   entryLimit,
+  entryLimitText,
   venueName,
   timezone,
   licenseLabel,
@@ -85,7 +86,7 @@ export function HeroBlock({
     : null;
 
   const subtitleParts: string[] = [];
-  if (entryLimit != null) subtitleParts.push(formatEntryLimit(entryLimit));
+  if (entryLimit != null) subtitleParts.push(entryLimitText);
   if (venueName) subtitleParts.push(`Hosted at ${venueName}`);
   const subtitle = subtitleParts.length > 0 ? subtitleParts.join(' · ') : showSubtitle;
 

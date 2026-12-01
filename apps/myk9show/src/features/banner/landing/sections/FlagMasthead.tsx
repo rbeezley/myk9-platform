@@ -1,5 +1,4 @@
 import { usePendingEntryCopy } from '@/features/_shared/landing/PendingEntryCopyContext';
-import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { TO_BE_ANNOUNCED_LABEL } from '@/lib/format/fallbackLabels';
 import { SeeClassesLink } from '@/features/_shared/SeeClassesLink';
 import { BannerFlagBar } from '../../components/BannerFlagBar';
@@ -17,7 +16,7 @@ interface FlagMastheadProps {
   trialStartDate: string | null;
   trialEndDate: string | null;
   entryCloseDate: string | null;
-  entryLimit: number | null;
+  entryLimitText: string;
   venueName: string | null;
   venueCity: string | null;
   venueAddress?: string | null;
@@ -40,7 +39,7 @@ export function FlagMasthead({
   trialStartDate,
   trialEndDate,
   entryCloseDate,
-  entryLimit,
+  entryLimitText,
   venueName,
   venueCity,
   venueAddress = null,
@@ -156,7 +155,7 @@ export function FlagMasthead({
         {[
           { label: 'Dates', value: dateRangeLabel || '—' },
           { label: 'Closes', value: closesLabel || TO_BE_ANNOUNCED_LABEL },
-          { label: 'Capacity', value: formatEntryLimit(entryLimit) },
+          { label: 'Capacity', value: entryLimitText },
           { label: 'Venue', value: venueLabel || TO_BE_ANNOUNCED_LABEL },
         ].map((cell, i, arr) => (
           <div

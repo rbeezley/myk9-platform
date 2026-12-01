@@ -1,4 +1,3 @@
-import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { usePendingEntryCopy } from '@/features/_shared/landing/PendingEntryCopyContext';
 import { FieldGuideDarkBand } from '../../components/FieldGuideDarkBand';
 import { fieldGuideColors } from '../../tokens';
@@ -8,7 +7,7 @@ interface TopStripProps {
   licenseLanguage: string;
   entryWizardUrl: string;
   /** Optional roster cap to display in the strip — e.g. "360-RUN LIMIT". */
-  entryLimit: number | null;
+  entryLimitText: string;
   /** When false, the show has no classes assigned — gate the Enter CTA. */
   canEnterOnline?: boolean;
   entryClosed?: boolean;
@@ -33,7 +32,7 @@ export function TopStrip({
   showCode,
   licenseLanguage,
   entryWizardUrl,
-  entryLimit,
+  entryLimitText,
   canEnterOnline = true,
   entryClosed = false,
 }: TopStripProps) {
@@ -57,7 +56,7 @@ export function TopStrip({
       <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
         <strong style={{ color: fieldGuideColors.orange, fontWeight: 600 }}>{showCode}</strong>
         <span>{licenseLanguage}</span>
-        <span>{formatEntryLimit(entryLimit).toUpperCase()}</span>
+        <span>{entryLimitText.toUpperCase()}</span>
       </div>
       <nav aria-label="Show sections" style={{ display: 'flex', gap: 16 }}>
         {SECTION_ANCHORS.map(anchor => (

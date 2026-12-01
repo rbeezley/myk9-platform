@@ -1,6 +1,5 @@
 /** Assembles Field Guide presentation metadata around the canonical landing facts. */
 
-import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { TO_BE_ANNOUNCED_LABEL } from '@/lib/format/fallbackLabels';
 import { useMemo } from 'react';
 import type { Trial } from '@/components/trials/types/trial.types';
@@ -63,7 +62,7 @@ export function useFieldGuideLandingData(
           ? formatDateInTimezone(shared.confirmationDate, shared.timezone, 'monthDay')
           : TO_BE_ANNOUNCED_LABEL,
       },
-      { label: 'CAP', value: formatEntryLimit(shared.entryLimit).toUpperCase() },
+      { label: 'CAP', value: shared.entryLimitText.toUpperCase() },
     ];
     const fees = shared.fees.map(fee => ({
       ...fee,

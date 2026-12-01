@@ -120,7 +120,7 @@ export function MagazineLandingPage({
           trialStartDate={data.trialStartDate}
           trialEndDate={data.trialEndDate}
           entryCloseDate={data.entryCloseDate}
-          entryLimit={data.entryLimit}
+          entryLimitText={data.entryLimitText}
           licenseLanguage={data.licenseLanguage}
           timezone={data.timezone}
         />
@@ -139,7 +139,7 @@ export function MagazineLandingPage({
           entryOpenDate={data.entryOpenDate}
           entryCloseDate={data.entryCloseDate}
           confirmationDate={data.confirmationDate}
-          entryLimit={data.entryLimit}
+          entryLimitText={data.entryLimitText}
           fees={data.fees}
           timezone={data.timezone}
         />

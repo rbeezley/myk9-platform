@@ -71,6 +71,7 @@ function landingData(brandColors: BannerBrandColors): BannerLandingData {
     ],
     entryCount: 12,
     entryLimit: 40,
+    entryLimitText: '40 entries',
     fees: [],
     accommodations: [{ name: 'Dog Friendly Inn', address: '1 Main St' }],
     vetClinic: null,

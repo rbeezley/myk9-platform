@@ -1,4 +1,3 @@
-import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { formatEditorialDateRange, formatShortDate } from '../utils/dateFormat';
 // formatShortDate retained for the "Closes" cell which needs the full
 // "Jun 3, 2026" form rather than a bare range.
@@ -7,7 +6,7 @@ interface IssueStripProps {
   trialStartDate: string | null;
   trialEndDate: string | null;
   entryCloseDate: string | null;
-  entryLimit: number | null;
+  entryLimitText: string;
   licenseLanguage: string;
   timezone: string;
 }
@@ -25,7 +24,7 @@ export function IssueStrip({
   trialStartDate,
   trialEndDate,
   entryCloseDate,
-  entryLimit,
+  entryLimitText,
   licenseLanguage,
   timezone,
 }: IssueStripProps) {
@@ -38,7 +37,7 @@ export function IssueStrip({
     closeValue ? { label: 'Closes', value: closeValue } : null,
     {
       label: 'Capacity',
-      value: formatEntryLimit(entryLimit),
+      value: entryLimitText,
     },
     licenseLanguage ? { label: 'License', value: licenseLanguage } : null,
   ];

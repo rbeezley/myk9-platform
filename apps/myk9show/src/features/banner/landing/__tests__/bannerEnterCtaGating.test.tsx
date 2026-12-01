@@ -19,6 +19,7 @@ const mastheadProps = {
   trialEndDate: '2026-07-02',
   entryCloseDate: '2026-06-20',
   entryLimit: 100,
+  entryLimitText: '100 entries',
   venueName: 'Riverbend Fairgrounds',
   venueCity: 'Springfield',
   timezone: 'America/New_York',
@@ -29,6 +30,7 @@ const stickyNavProps = {
   entryWizardUrl: '/shows/abc/register',
   entryCount: 42,
   entryLimit: 100,
+  entryLimitText: '100 entries',
 };
 
 const finalBandProps = {

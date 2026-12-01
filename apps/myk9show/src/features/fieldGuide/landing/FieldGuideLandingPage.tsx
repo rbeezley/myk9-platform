@@ -89,7 +89,7 @@ export function FieldGuideLandingPage({
         showCode={data.showCode}
         licenseLanguage={data.licenseLanguage}
         entryWizardUrl={data.entryWizardUrl}
-        entryLimit={data.entryLimit}
+        entryLimitText={data.entryLimitText}
         canEnterOnline={canEnterOnline}
         entryClosed={entryClosed}
       />
@@ -120,7 +120,7 @@ export function FieldGuideLandingPage({
           entryOpenDate={data.entryOpenDate}
           entryCloseDate={data.entryCloseDate}
           confirmationDate={data.confirmationDate}
-          entryLimit={data.entryLimit}
+          entryLimitText={data.entryLimitText}
           fees={data.fees}
           trialsCount={data.trials.length}
           timezone={data.timezone}
@@ -171,6 +171,7 @@ export function FieldGuideLandingPage({
         entryCloseDate={data.entryCloseDate}
         timezone={data.timezone}
         entryLimit={data.entryLimit}
+        entryLimitText={data.entryLimitText}
         canEnterOnline={canEnterOnline}
         entryClosed={entryClosed}
       />

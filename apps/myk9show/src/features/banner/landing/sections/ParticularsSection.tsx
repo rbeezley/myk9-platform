@@ -1,5 +1,4 @@
 import { ServiceFeeLineInline } from '@/features/_shared/landing/ServiceFeeLineInline';
-import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { BannerSectionHead } from '../../components/BannerSectionHead';
 import { useRevealOnScroll } from '@/features/_shared/hooks/useRevealOnScroll';
 import { BANNER_BODY_FAMILY, BANNER_DISPLAY_FAMILY } from '../../fonts';
@@ -12,7 +11,7 @@ interface ParticularsSectionProps {
   entryOpenDate: string | null;
   entryCloseDate: string | null;
   confirmationDate: string | null;
-  entryLimit: number | null;
+  entryLimitText: string;
   fees: BannerFee[];
   trialsCount: number;
   timezone: string;
@@ -32,7 +31,7 @@ export function ParticularsSection({
   entryOpenDate,
   entryCloseDate,
   confirmationDate,
-  entryLimit,
+  entryLimitText,
   fees,
   trialsCount,
   timezone,
@@ -50,7 +49,7 @@ export function ParticularsSection({
     { label: 'Confirmation', value: fmt(confirmationDate) },
     {
       label: 'Entry limit',
-      value: formatEntryLimit(entryLimit),
+      value: entryLimitText,
     },
   ].filter(r => r.value);
 

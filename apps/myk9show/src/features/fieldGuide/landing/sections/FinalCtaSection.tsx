@@ -1,4 +1,3 @@
-import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { usePendingEntryCopy } from '@/features/_shared/landing/PendingEntryCopyContext';
 import { SeeClassesLink } from '@/features/_shared/SeeClassesLink';
 import { FieldGuideDarkBand } from '../../components/FieldGuideDarkBand';
@@ -18,6 +17,7 @@ interface FinalCtaSectionProps {
   entryCloseDate: string | null;
   timezone: string;
   entryLimit: number | null;
+  entryLimitText: string;
   /** When false, the show has no classes assigned — gate the Enter CTA. */
   canEnterOnline?: boolean;
   entryClosed?: boolean;
@@ -35,6 +35,7 @@ export function FinalCtaSection({
   entryCloseDate,
   timezone,
   entryLimit,
+  entryLimitText,
   canEnterOnline = true,
   entryClosed = false,
 }: FinalCtaSectionProps) {
@@ -121,7 +122,7 @@ export function FinalCtaSection({
                 pending.sub
               )
             ) : entryLimit != null ? (
-              `${formatEntryLimit(entryLimit)} · first-received basis.`
+              `${entryLimitText} · first-received basis.`
             ) : (
               // MYK9-2041: no refund promise here. The club's own policy prints in
               // WithdrawalPolicySection, the one place the page states it.

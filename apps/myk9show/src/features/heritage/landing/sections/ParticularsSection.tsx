@@ -1,5 +1,4 @@
 import { ServiceFeeLineInline } from '@/features/_shared/landing/ServiceFeeLineInline';
-import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { HeritageSectionFolio } from '../../components/HeritageSectionFolio';
 import { HeritageHeading } from '../../components/HeritageHeading';
 import { HeritageOrnamentRule } from '../../components/HeritageOrnamentRule';
@@ -12,7 +11,7 @@ interface ParticularsSectionProps {
   entryOpenDate: string | null;
   entryCloseDate: string | null;
   confirmationDate: string | null;
-  entryLimit: number | null;
+  entryLimitText: string;
   fees: HeritageFee[];
   timezone: string;
 }
@@ -48,7 +47,7 @@ export function ParticularsSection({
   entryOpenDate,
   entryCloseDate,
   confirmationDate,
-  entryLimit,
+  entryLimitText,
   fees,
   timezone,
 }: ParticularsSectionProps) {
@@ -68,7 +67,7 @@ export function ParticularsSection({
           value: formatDateInTimezone(confirmationDate, timezone, 'long'),
         }
       : null,
-    { label: 'Entry limit', value: formatEntryLimit(entryLimit) },
+    { label: 'Entry limit', value: entryLimitText },
   ].filter((r): r is { label: string; value: string } => r !== null);
 
   return (

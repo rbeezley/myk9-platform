@@ -47,6 +47,7 @@ const data: MonogramLandingData = {
   judges: [],
   entryCount: 0,
   entryLimit: null,
+  entryLimitText: 'No entry limit',
   fees: [],
   accommodations: [],
   vetClinic: null,

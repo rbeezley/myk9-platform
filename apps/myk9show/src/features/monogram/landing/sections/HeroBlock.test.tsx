@@ -18,6 +18,7 @@ const baseProps = {
   trialEndDate: '2026-08-03',
   entryCloseDate: '2026-06-30',
   entryLimit: null,
+  entryLimitText: 'No entry limit',
   timezone: 'America/Chicago',
   entryWizardUrl: '/shows/show-1/register',
   classesHref: null,

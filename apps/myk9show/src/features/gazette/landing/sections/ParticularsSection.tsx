@@ -1,5 +1,4 @@
 import { ServiceFeeLineInline } from '@/features/_shared/landing/ServiceFeeLineInline';
-import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { GazetteSectionHead } from '../../components/GazetteSectionHead';
 import { formatDateInTimezone } from '../utils/dateFormat';
 import type { GazetteFee } from '../types';
@@ -9,7 +8,7 @@ interface ParticularsSectionProps {
   entryOpenDate: string | null;
   entryCloseDate: string | null;
   confirmationDate: string | null;
-  entryLimit: number | null;
+  entryLimitText: string;
   venueAddress?: string | null;
   fees: GazetteFee[];
   timezone: string;
@@ -36,7 +35,7 @@ export function ParticularsSection({
   entryOpenDate,
   entryCloseDate,
   confirmationDate,
-  entryLimit,
+  entryLimitText,
   venueAddress = null,
   fees,
   timezone,
@@ -62,7 +61,7 @@ export function ParticularsSection({
           sub: 'Running orders & armbands emailed',
         }
       : null,
-    { label: 'Entry limit', primary: formatEntryLimit(entryLimit) },
+    { label: 'Entry limit', primary: entryLimitText },
     ...fees.map<Row>(f => ({ label: f.label, primary: f.amount })),
   ].filter((r): r is Row => r !== null);
 

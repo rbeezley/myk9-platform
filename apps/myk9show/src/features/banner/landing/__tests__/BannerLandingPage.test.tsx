@@ -45,6 +45,7 @@ const baseData: BannerLandingData = {
   judges: [],
   entryCount: 12,
   entryLimit: null,
+  entryLimitText: 'No entry limit',
   fees: [],
   accommodations: [],
   vetClinic: null,

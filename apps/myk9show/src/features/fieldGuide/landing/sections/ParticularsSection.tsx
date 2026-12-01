@@ -1,5 +1,4 @@
 import { ServiceFeeLineInline } from '@/features/_shared/landing/ServiceFeeLineInline';
-import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { useRevealOnScroll } from '@/features/_shared/hooks/useRevealOnScroll';
 import { FieldGuideChip } from '../../components/FieldGuideChip';
 import { FieldGuideSectionHead } from '../../components/FieldGuideSectionHead';
@@ -18,7 +17,7 @@ interface ParticularsSectionProps {
   entryOpenDate: string | null;
   entryCloseDate: string | null;
   confirmationDate: string | null;
-  entryLimit: number | null;
+  entryLimitText: string;
   fees: FieldGuideFee[];
   trialsCount: number;
   timezone: string;
@@ -34,7 +33,7 @@ export function ParticularsSection({
   entryOpenDate,
   entryCloseDate,
   confirmationDate,
-  entryLimit,
+  entryLimitText,
   fees,
   trialsCount,
   timezone,
@@ -51,11 +50,7 @@ export function ParticularsSection({
     },
     {
       label: 'ENTRY LIMIT',
-      value: (
-        <FieldGuideChip variant="orange">
-          {formatEntryLimit(entryLimit).toUpperCase()}
-        </FieldGuideChip>
-      ),
+      value: <FieldGuideChip variant="orange">{entryLimitText.toUpperCase()}</FieldGuideChip>,
     },
     {
       label: 'OPEN — CLOSE',

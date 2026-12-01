@@ -10,6 +10,7 @@ const commonProps = {
   entryCloseDate: '2026-06-01',
   confirmationDate: '2026-06-05',
   entryLimit: 360,
+  entryLimitText: '360 entries',
   trialsCount: 2,
   timezone: 'America/Chicago',
 };

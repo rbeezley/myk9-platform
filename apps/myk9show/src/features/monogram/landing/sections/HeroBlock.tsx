@@ -1,5 +1,4 @@
 import { usePendingEntryCopy } from '@/features/_shared/landing/PendingEntryCopyContext';
-import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { TO_BE_ANNOUNCED_LABEL } from '@/lib/format/fallbackLabels';
 import { MonogramEmboss } from '../../components/MonogramEmboss';
 import { MonogramHeading } from '../../components/MonogramHeading';
@@ -21,7 +20,7 @@ interface HeroBlockProps {
   trialStartDate: string | null;
   trialEndDate: string | null;
   entryCloseDate: string | null;
-  entryLimit: number | null;
+  entryLimitText: string;
   venueName: string | null;
   venueCity: string | null;
   /** Full street address fallback — shown when no structured venue name/city
@@ -69,7 +68,7 @@ export function HeroBlock({
   trialStartDate,
   trialEndDate,
   entryCloseDate,
-  entryLimit,
+  entryLimitText,
   venueName,
   venueCity,
   venueAddress = null,
@@ -203,7 +202,7 @@ export function HeroBlock({
           </div>
           <div className="mg-hero__meta-cell" style={metaCellStyle}>
             <span style={SMALLCAPS_MUTE}>Limit</span>
-            <span style={META_VALUE}>{formatEntryLimit(entryLimit)}</span>
+            <span style={META_VALUE}>{entryLimitText}</span>
           </div>
           <div className="mg-hero__meta-cell" style={metaCellStyleLast}>
             <span style={SMALLCAPS_MUTE}>Venue</span>

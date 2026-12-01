@@ -166,6 +166,7 @@ describe('Field Guide closing section (MYK9-2041)', () => {
         entryCloseDate="2099-06-10"
         timezone="America/New_York"
         entryLimit={null}
+        entryLimitText="No entry limit"
         canEnterOnline
       />
     );

@@ -18,6 +18,7 @@ import {
   type PremiumRegistryStatementFact,
 } from '@/features/premium/premiumFacts';
 import { normalizeEntryLimit } from '@/features/premium/premiumEntryLimit';
+import { formatEntryLimit } from './entryLimit';
 import { hasShowHappened } from './showResults';
 
 /**
@@ -109,6 +110,11 @@ export interface LandingData<
   judgesState?: LandingJudgesState;
   entryCount: number | null;
   entryLimit: number | null;
+  /**
+   * MYK9-2666: the one entry-limit statement every style prints ("40 entries" or "No entry
+   * limit"), built from the same `shows.max_total_entries` the premium PDF prints.
+   */
+  entryLimitText: string;
   fees: TFee[];
   accommodations: TAccommodation[];
   vetClinic: { name: string; address: string; phone: string } | null;
@@ -352,6 +358,10 @@ export function buildLandingData(
   // no screen that sets it, MYK9-2229).
   const entryLimit = normalizeEntryLimit(show?.maxTotalEntries);
 
+  // MYK9-2666: the venue every style prints. A blank location is no venue, so a style falls to
+  // "To be announced" only when the show holds none.
+  const venueAddress = show?.location?.trim() || null;
+
   const fees: LandingFee[] = [];
   if (show?.preEntryFee) fees.push({ label: 'First entry', amount: formatFee(show.preEntryFee) });
   const dayOfFee = printableDayOfFee(show?.dayOfShowFee);
@@ -370,13 +380,14 @@ export function buildLandingData(
     trialEndDate,
     timezone,
     venueName: null,
-    venueAddress: show?.location ?? null,
+    venueAddress,
     venueCity: null,
     trials,
     judges,
     judgesState,
     entryCount,
     entryLimit,
+    entryLimitText: formatEntryLimit(entryLimit),
     fees,
     accommodations: supplemental.accommodations.map(canonicalizeAccommodationUrl),
     vetClinic: supplemental.vetClinic,

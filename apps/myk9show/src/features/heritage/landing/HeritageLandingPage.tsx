@@ -118,7 +118,7 @@ export function HeritageLandingPage({
           entryOpenDate={data.entryOpenDate}
           entryCloseDate={data.entryCloseDate}
           confirmationDate={data.confirmationDate}
-          entryLimit={data.entryLimit}
+          entryLimitText={data.entryLimitText}
           fees={data.fees}
           timezone={data.timezone}
         />

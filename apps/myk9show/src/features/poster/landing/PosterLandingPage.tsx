@@ -143,6 +143,7 @@ export function PosterLandingPage({
         trialStartDate={data.trialStartDate}
         entryCloseDate={data.entryCloseDate}
         entryLimit={data.entryLimit}
+        entryLimitText={data.entryLimitText}
         venueName={data.venueName}
         timezone={data.timezone}
         licenseLabel={licenseLabel}
@@ -155,7 +156,7 @@ export function PosterLandingPage({
           entryOpenDate={data.entryOpenDate}
           entryCloseDate={data.entryCloseDate}
           confirmationDate={data.confirmationDate}
-          entryLimit={data.entryLimit}
+          entryLimitText={data.entryLimitText}
           fees={data.fees}
           trialsCount={data.trials.length}
           timezone={data.timezone}

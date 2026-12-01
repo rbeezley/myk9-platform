@@ -1,5 +1,4 @@
 import { ServiceFeeLineInline } from '@/features/_shared/landing/ServiceFeeLineInline';
-import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { type ReactNode } from 'react';
 import { PosterSectionHead } from '../../components/PosterSectionHead';
 import { useRevealOnScroll } from '@/features/_shared/hooks/useRevealOnScroll';
@@ -13,7 +12,7 @@ interface ParticularsSectionProps {
   entryOpenDate: string | null;
   entryCloseDate: string | null;
   confirmationDate: string | null;
-  entryLimit: number | null;
+  entryLimitText: string;
   fees: PosterFee[];
   trialsCount: number;
   timezone: string;
@@ -37,7 +36,7 @@ export function ParticularsSection({
   entryOpenDate,
   entryCloseDate,
   confirmationDate,
-  entryLimit,
+  entryLimitText,
   fees,
   trialsCount,
   timezone,
@@ -81,7 +80,7 @@ export function ParticularsSection({
         <span
           style={{ background: posterColors.red, color: posterColors.cream, padding: '2px 6px' }}
         >
-          {formatEntryLimit(entryLimit).toUpperCase()}
+          {entryLimitText.toUpperCase()}
         </span>
       ),
       emphasizeRed: true,

@@ -95,11 +95,11 @@ VALUES ('00000000-0000-0000-0000-000000980201', '00000000-0000-0000-0000-0000009
 
 -- Classes 01..14. status_source 'manual' so the derivation trigger cannot
 -- rewrite the fixture status. 14 is full (max_entries 1) with a wait list.
-INSERT INTO public.classes (id, trial_id, name, element, level, status, status_source, entry_fee,
+INSERT INTO public.classes (id, trial_id, name, element, level, section, status, status_source, entry_fee,
                             max_entries, allow_waitlist)
 SELECT ('00000000-0000-0000-0000-0000009803' || lpad(n::text, 2, '0'))::uuid,
        '00000000-0000-0000-0000-000000980201', 'MYK9-980 Class ' || n,
-       'Container', 'Novice B', 'upcoming', 'manual', 30,
+       'Container', 'Novice B', 'S' || n, 'upcoming', 'manual', 30,
        CASE WHEN n = 14 THEN 1 END, n = 14
 FROM generate_series(1, 14) AS n;
 

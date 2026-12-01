@@ -105,6 +105,16 @@ describe('retained persisted classes (add-classes mode)', () => {
     ).toEqual([]);
   });
 
+  it('never writes a class the trial already stores under the same element, level and section (MYK9-2378)', () => {
+    const trials = [persistedTrial([validNew, validNew])];
+
+    expect(
+      writtenClasses(trials, [
+        { trialId: TRIAL_ID, element: 'Interior', level: 'Novice', section: 'A' },
+      ])
+    ).toEqual([]);
+  });
+
   it('does not re-create a legacy row under its canonical triple', () => {
     const legacyNoviceA = {
       templateId: '',

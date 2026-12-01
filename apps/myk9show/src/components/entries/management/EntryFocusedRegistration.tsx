@@ -18,6 +18,8 @@ import { getRegistrationReviewLabel } from './reviewStateLabels';
 import { EntryFormChecklist } from './EntryFormChecklist';
 import type { RegistrationNumberDoor } from './registrationNumberDoor';
 import { EntryFormFooter } from './EntryFormFooter';
+import { getClosedShowEntryBlock } from '@/features/show-map/closedShowEntryBlock';
+import { useIsShowClosedForEntries } from './ClosedShowEntryContext';
 import { EntryFormHeaderMenu } from './EntryFormHeaderMenu';
 import { buildFormChecklist, entryDogKey, type BirthDateDoor } from './formChecklist';
 import { EntryFormCheckInProvider, useEntryFormCheckIn } from './useEntryFormCheckIn';
@@ -88,6 +90,7 @@ export function EntryFocusedRegistration({
   // Another class or dog for someone already entered (MYK9-1594). The exhibitor is the dogs'
   // owner, who is also whose enrollment the new entries join.
   const secretaryOnlyReason = useTrialSecretaryOnlyReason();
+  const closedShowAddReason = getClosedShowEntryBlock(useIsShowClosedForEntries(), 'add');
   const firstEntry = registration.entries[0];
   const exhibitorId = firstEntry?.ownerId ?? firstEntry?.handlerId ?? null;
   // Only a form with an enrollment row: new entries join that enrollment (one per person per
@@ -101,7 +104,8 @@ export function EntryFocusedRegistration({
             exhibitorId,
             registration.groupKey
           ),
-          disabledReason: secretaryOnlyReason,
+          // A late add re-expects a dog on a closed show (MYK9-2622); the permission reason leads.
+          disabledReason: secretaryOnlyReason ?? closedShowAddReason ?? undefined,
         }
       : undefined;
 

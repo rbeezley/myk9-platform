@@ -26,6 +26,8 @@ export interface EntityAction<TItem, THandlers> {
   applicableWhen: (item: TItem, handlers: THandlers) => boolean;
   /** Whether an applicable action should render disabled in the row menu (e.g. missing handler, external lock). */
   disabledWhen?: (item: TItem, handlers: THandlers) => boolean;
+  /** A plain reason this action is refused for the item; non-null renders it disabled with the reason as its description. */
+  blockedReason?: (item: TItem, handlers: THandlers) => string | null;
   /** Row-menu handler for a single item. */
   run: (item: TItem, handlers: THandlers) => void;
   /** Present when this action is also offered in the bulk-selection menu. */
@@ -35,7 +37,7 @@ export interface EntityAction<TItem, THandlers> {
     /** Bulk-menu label, given the count of eligible-of-selected items. */
     label: (eligibleCount: number, selectedCount: number) => string;
     /** Muted description shown when no selected items are eligible. */
-    unavailableReason?: string;
+    unavailableReason?: string | ((handlers: THandlers) => string);
     run: (eligibleItems: TItem[], handlers: THandlers) => void | Promise<void>;
   };
 }
@@ -53,7 +55,13 @@ export function toRowActions<TItem, THandlers>(
     sectionLabel: action.sectionLabel,
     variant: action.variant,
     hidden: !action.applicableWhen(item, handlers),
-    disabled: action.disabledWhen ? action.disabledWhen(item, handlers) : undefined,
+    disabled:
+      action.blockedReason?.(item, handlers) != null
+        ? true
+        : action.disabledWhen
+          ? action.disabledWhen(item, handlers)
+          : undefined,
+    description: action.blockedReason?.(item, handlers) ?? undefined,
     onSelect: () => action.run(item, handlers),
   }));
 }
@@ -88,7 +96,12 @@ export function toBulkActions<TItem, THandlers>(
         icon: action.icon,
         variant: action.variant,
         disabled: eligibleCount === 0,
-        description: eligibleCount === 0 ? action.bulk.unavailableReason : undefined,
+        description:
+          eligibleCount === 0
+            ? typeof action.bulk.unavailableReason === 'function'
+              ? action.bulk.unavailableReason(handlers)
+              : action.bulk.unavailableReason
+            : undefined,
         onSelect: () => {
           void action.bulk.run(eligible, handlers);
         },

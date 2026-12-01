@@ -9,6 +9,8 @@ import { auditService } from '@/services/AuditService';
 import { useShowManageScope } from '@/hooks/useShowManageScope';
 import { trialSecretaryOnlyReason } from '@/features/actions/trialSecretaryAccess';
 import { TrialSecretaryAccessProvider } from '@/features/actions/TrialSecretaryAccessContext';
+import { ClosedShowEntryProvider } from '@/components/entries/management/ClosedShowEntryContext';
+import { isShowClosedForEntries } from '@/features/show-map/closedShowEntryBlock';
 import { AuditAction } from '@/types/audit-types';
 import { AlertCircle } from 'lucide-react';
 import { TableSkeleton } from '@/components/common/SkeletonLoaders';
@@ -472,57 +474,61 @@ const EntryManagementPage: React.FC = () => {
           {!isLoading && !loadError && (
             <div className="mt-6">
               {/* The form's "Add entry for <exhibitor>" greys with the same reason as the header. */}
-              <TrialSecretaryAccessProvider reason={secretaryOnlyReason}>
-                <EntryPullProvider entries={entries} onRefreshEntries={refreshAfterWrite}>
-                  <EntryManagementCockpit
-                    entries={entries}
-                    cockpit={cockpit}
-                    showHasNoRegistrations={registrationGroups.length === 0}
-                    trialScopePending={trialScopePending}
-                    trialClassesUnknown={trialClassesUnknown}
-                    onRetryTrialClasses={() => void refetchTrialClasses()}
-                    showId={selectedShowId}
-                    {...(selectedShow?.name ? { showName: selectedShow.name } : {})}
-                    busy={isProcessing}
-                    lastEmailedMap={lastEmailedMap}
-                    onStatusChange={handleStatusChange}
-                    sendDecisionEmailsUnasked={showSendsDecisionEmailsUnasked(selectedShowRecord)}
-                    onCheckInStatusChange={handleCheckInStatusChange}
-                    onOpenEditEntry={openEditEntry}
-                    registrationNumberDoor={registrationNumberDoor}
-                    birthDateDoor={birthDate.door}
-                    onOpenArmbandDialog={entry =>
-                      setArmbandDialog({
-                        open: true,
-                        entry,
-                        value: entry.armbandNumber || '',
-                      })
-                    }
-                    onOpenCompDialog={entry =>
-                      setCompDialog({
-                        open: true,
-                        entryId: entry.id,
-                        entryNumber: entry.entryNumber,
-                        dogName: entry.dogName,
-                        className: entry.classes[0]?.name ?? '',
-                      })
-                    }
-                    onUncompEntry={handleUncompEntry}
-                    onEntryRemoved={handleEntryRemoved}
-                    onBulkStatusChange={handleEnrollmentBulkStatusChange}
-                    paymentLedger={paymentLedger}
-                    onSendDecisionEmail={async (registrationId, message, amountDue) => {
-                      await handleSendDecisionEmail(registrationId, message, amountDue);
-                      const registrationIds = [
-                        ...new Set(entries.map(entry => entry.registrationId).filter(Boolean)),
-                      ];
-                      refreshEmailLog(registrationIds);
-                    }}
-                    onRefresh={() => loadEntries(selectedShowId)}
-                    onRefreshEntries={refreshAfterWrite}
-                  />
-                </EntryPullProvider>
-              </TrialSecretaryAccessProvider>
+              <ClosedShowEntryProvider
+                isShowClosed={isShowClosedForEntries(selectedShowRecord?.status)}
+              >
+                <TrialSecretaryAccessProvider reason={secretaryOnlyReason}>
+                  <EntryPullProvider entries={entries} onRefreshEntries={refreshAfterWrite}>
+                    <EntryManagementCockpit
+                      entries={entries}
+                      cockpit={cockpit}
+                      showHasNoRegistrations={registrationGroups.length === 0}
+                      trialScopePending={trialScopePending}
+                      trialClassesUnknown={trialClassesUnknown}
+                      onRetryTrialClasses={() => void refetchTrialClasses()}
+                      showId={selectedShowId}
+                      {...(selectedShow?.name ? { showName: selectedShow.name } : {})}
+                      busy={isProcessing}
+                      lastEmailedMap={lastEmailedMap}
+                      onStatusChange={handleStatusChange}
+                      sendDecisionEmailsUnasked={showSendsDecisionEmailsUnasked(selectedShowRecord)}
+                      onCheckInStatusChange={handleCheckInStatusChange}
+                      onOpenEditEntry={openEditEntry}
+                      registrationNumberDoor={registrationNumberDoor}
+                      birthDateDoor={birthDate.door}
+                      onOpenArmbandDialog={entry =>
+                        setArmbandDialog({
+                          open: true,
+                          entry,
+                          value: entry.armbandNumber || '',
+                        })
+                      }
+                      onOpenCompDialog={entry =>
+                        setCompDialog({
+                          open: true,
+                          entryId: entry.id,
+                          entryNumber: entry.entryNumber,
+                          dogName: entry.dogName,
+                          className: entry.classes[0]?.name ?? '',
+                        })
+                      }
+                      onUncompEntry={handleUncompEntry}
+                      onEntryRemoved={handleEntryRemoved}
+                      onBulkStatusChange={handleEnrollmentBulkStatusChange}
+                      paymentLedger={paymentLedger}
+                      onSendDecisionEmail={async (registrationId, message, amountDue) => {
+                        await handleSendDecisionEmail(registrationId, message, amountDue);
+                        const registrationIds = [
+                          ...new Set(entries.map(entry => entry.registrationId).filter(Boolean)),
+                        ];
+                        refreshEmailLog(registrationIds);
+                      }}
+                      onRefresh={() => loadEntries(selectedShowId)}
+                      onRefreshEntries={refreshAfterWrite}
+                    />
+                  </EntryPullProvider>
+                </TrialSecretaryAccessProvider>
+              </ClosedShowEntryProvider>
               {registrationNumber.dialogs}
               {birthDate.dialogs}
             </div>

@@ -363,38 +363,15 @@ export interface EffectivePaymentMethodInput {
    */
   cardCheckoutAvailable: boolean;
   /**
-   * MYK9-2520: what the person may record at the desk on THIS show. Omitted means
-   * unrestricted (callers that never see a desk method). When given, a desk-only
-   * method the grants do not cover is not in force (see `isDeskMethodAllowed`).
+   * MYK9-2520: whether the person may use the paid-at-desk choices for THIS show.
+   * When false, a desk-only method left selected (the secretary default, or a
+   * choice made before the show's club was known) is not in force. Defaults to true.
    */
-  deskGrants?: DeskGrants;
+  canUseDeskPaymentActions?: boolean;
 }
 
-/** What a person may record at the desk of the show being entered (MYK9-2520). */
-export interface DeskGrants {
-  /** An official of THIS show's club, or a site admin (a global role says nothing about this show). */
-  onThisShow: boolean;
-  /** Holds registration:mark_payment (the code PermissionGuard checks for paid-at-desk). */
-  canMarkPayment: boolean;
-  /** Holds registration:override_fees (the code PermissionGuard checks for a free entry). */
-  canOverrideFees: boolean;
-}
-
-/**
- * THE one rule for desk-only methods. `secretary_paid` (check or cash received, which the
- * wizard stores as secretary_paid with a received method) and `group_payment` need the
- * paid-at-desk code; `waived` needs the free-entry code; both only on the person's own
- * show. A "Not paid yet" `check` or `cash` is the exhibitor's own promise, not a desk
- * method, and stays allowed. A method the person may not choose must not stay selected,
- * or the Next gate and submit would carry what the screen hides.
- */
-export function isDeskMethodAllowed(method: PaymentMethod | '', grants: DeskGrants): boolean {
-  if (method === 'secretary_paid' || method === 'group_payment') {
-    return grants.onThisShow && grants.canMarkPayment;
-  }
-  if (method === 'waived') return grants.onThisShow && grants.canOverrideFees;
-  return true;
-}
+/** Methods only an official of the show's club may record (MYK9-2520). */
+const DESK_ONLY_METHODS: readonly PaymentMethod[] = ['secretary_paid', 'group_payment', 'waived'];
 
 /**
  * The payment method that is actually in force.
@@ -406,17 +383,18 @@ export function isDeskMethodAllowed(method: PaymentMethod | '', grants: DeskGran
  * while the controls below showed Check — two answers to "how am I paying?" on
  * the screen where the money is quoted (Codex #2210 round 5 P2).
  *
- * A desk-only method the person may not use resolves to unset. Otherwise only
- * `credit_card` is ever rewritten: every other method is either already payable
- * at the show or staff-recorded.
+ * Only `credit_card` is ever rewritten: every other method is either already
+ * payable at the show or staff-recorded.
  */
 export function getEffectivePaymentMethod({
   paymentMethod,
   acceptedMethods,
   cardCheckoutAvailable,
-  deskGrants,
+  canUseDeskPaymentActions = true,
 }: EffectivePaymentMethodInput): PaymentMethod | '' {
-  if (deskGrants && !isDeskMethodAllowed(paymentMethod, deskGrants)) return '';
+  if (!canUseDeskPaymentActions && paymentMethod && DESK_ONLY_METHODS.includes(paymentMethod)) {
+    return '';
+  }
   if (cardCheckoutAvailable || paymentMethod !== 'credit_card') return paymentMethod;
   if (acceptedMethods.check) return 'check';
   if (acceptedMethods.cash) return 'cash';

@@ -141,7 +141,7 @@ vi.mock('@/features/payments/useClubStripeAccount', async () => ({
 }));
 
 vi.mock('@/hooks/useAuthContext', () => ({
-  useAuthContext: () => ({ user: { id: 'user-1' }, hasPermission: () => false }),
+  useAuthContext: () => ({ user: { id: 'user-1' } }),
 }));
 
 vi.mock('@/hooks/useRegistrationPermissions', () => ({

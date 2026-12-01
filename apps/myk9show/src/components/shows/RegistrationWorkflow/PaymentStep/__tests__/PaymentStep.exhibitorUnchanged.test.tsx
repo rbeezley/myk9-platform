@@ -81,8 +81,6 @@ describe("the exhibitor's own Payment step is unchanged (MYK9-2020)", () => {
       cardCheckoutAvailable: false,
       isOnBehalf: true,
       canUseDeskPaymentActions: true,
-      canMarkPayment: true,
-      canOverrideFees: true,
     });
     expect(container.innerHTML).toMatchSnapshot();
   });
@@ -93,8 +91,6 @@ describe("the exhibitor's own Payment step is unchanged (MYK9-2020)", () => {
       cardCheckoutAvailable: false,
       isOnBehalf: true,
       canUseDeskPaymentActions: true,
-      canMarkPayment: true,
-      canOverrideFees: true,
     });
     expect(container.innerHTML).toMatchSnapshot();
   });

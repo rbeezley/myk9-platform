@@ -28,13 +28,9 @@ export function makePaymentResolution(
       paymentMethod,
       acceptedMethods,
       cardCheckoutAvailable,
-      // One default for the fixture and the value it returns: no desk grants. A test of
-      // a desk method opts in explicitly, so it never asserts a combination production clears.
-      deskGrants: {
-        onThisShow: rest.canUseDeskPaymentActions ?? false,
-        canMarkPayment: rest.canMarkPayment ?? false,
-        canOverrideFees: rest.canOverrideFees ?? false,
-      },
+      // Only an explicit false puts a desk-only method out of force; the neutral
+      // default above is not a statement about the person.
+      canUseDeskPaymentActions: rest.canUseDeskPaymentActions ?? true,
     }),
     acceptedMethods,
     cardCheckoutAvailable,
@@ -43,8 +39,6 @@ export function makePaymentResolution(
     isOnBehalf: false,
     canChargeJuniorFee: false,
     canUseDeskPaymentActions: false,
-    canMarkPayment: false,
-    canOverrideFees: false,
     noEntryFeeSet: false,
     show: undefined,
     ...rest,

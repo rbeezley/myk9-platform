@@ -168,60 +168,29 @@ describe('staff roles keep the mail-in payment and status controls (MYK9-2440)',
     expect(screen.queryByText('Registration Management')).not.toBeInTheDocument();
   });
 
-  // The wizard's selection clears (and submit sees nothing) when the person may not use it.
-  function renderHolding(
-    heldMethod: 'secretary_paid' | 'waived',
-    grants: { canMarkPayment: boolean; canOverrideFees: boolean },
-    onThisShow = true
-  ) {
+  it('a wrong-club staffer does not keep the secretary_paid default selected (MYK9-2520)', () => {
     const onPaymentMethodClear = vi.fn();
     render(
       <PaymentStep
         staffWorkflow
         paymentResolution={makePaymentResolution({
-          paymentMethod: heldMethod,
+          paymentMethod: 'secretary_paid',
           cardCheckoutAvailable: false,
           isOnBehalf: true,
-          canUseDeskPaymentActions: onThisShow,
-          ...grants,
+          canUseDeskPaymentActions: false,
         })}
         selectedDogs={['dog-1']}
-        paymentMethod={heldMethod}
+        paymentMethod="secretary_paid"
         onPaymentMethodChange={vi.fn()}
         onPaymentMethodClear={onPaymentMethodClear}
         onPaymentDetailsChange={vi.fn()}
         getPaymentDetails={() => ({})}
       />
     );
-    return onPaymentMethodClear;
-  }
-
-  it('a wrong-club staffer does not keep the secretary_paid default selected (MYK9-2520)', () => {
-    const clear = renderHolding(
-      'secretary_paid',
-      { canMarkPayment: true, canOverrideFees: true },
-      false
-    );
-    expect(clear).toHaveBeenCalled();
+    expect(onPaymentMethodClear).toHaveBeenCalled();
     expect(
       screen.queryByText('Choose whether a check or cash came with this entry.')
     ).not.toBeInTheDocument();
-  });
-
-  it('override_fees without mark_payment does not keep secretary_paid selected', () => {
-    const clear = renderHolding('secretary_paid', { canMarkPayment: false, canOverrideFees: true });
-    expect(clear).toHaveBeenCalled();
-  });
-
-  it('mark_payment without override_fees does not keep waived selected', () => {
-    const clear = renderHolding('waived', { canMarkPayment: true, canOverrideFees: false });
-    expect(clear).toHaveBeenCalled();
-  });
-
-  it('the matching grant keeps its method', () => {
-    expect(
-      renderHolding('secretary_paid', { canMarkPayment: true, canOverrideFees: false })
-    ).not.toHaveBeenCalled();
   });
 
   it('the secretary-paid hint needs the mark_payment code, not just override_fees', () => {

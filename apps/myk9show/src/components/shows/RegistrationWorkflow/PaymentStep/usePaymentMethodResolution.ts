@@ -14,9 +14,8 @@
 import { useShowStore } from '@/store/showStore';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { hasScopedClubRole } from '@/utils/roleScopes';
-import { PERMISSIONS, UserRole } from '@/types/auth-types';
+import { UserRole } from '@/types/auth-types';
 import { useCanUseDeskPaymentActions } from './useCanUseDeskPaymentActions';
-import { useRBAC } from '@/hooks/useRBAC';
 import { useRegistrationPermissions } from '@/hooks/useRegistrationPermissions';
 import { useClubStripePaymentReadiness } from '@/features/payments/useClubStripeAccount';
 import type { Show } from '@/types/show-types';
@@ -56,10 +55,6 @@ export interface PaymentMethodResolution {
    * (`is_show_secretary` and `is_trial_secretary` require show_id IS NULL).
    */
   canUseDeskPaymentActions: boolean;
-  /** MYK9-2520: holds registration:mark_payment (the code PermissionGuard checks). */
-  canMarkPayment: boolean;
-  /** MYK9-2520: holds registration:override_fees (the code PermissionGuard checks). */
-  canOverrideFees: boolean;
   /**
    * MYK9-1931: a selected class has no entry fee set (no show fee, no fee of its own), so
    * it cannot be bought online. Card checkout is withdrawn, with that as the reason.
@@ -86,11 +81,6 @@ export function usePaymentMethodResolution(
 
   const show = showId ? shows.find(s => s.id === showId) : undefined;
   const canUseDeskPaymentActions = useCanUseDeskPaymentActions(show?.clubId);
-  // The same check PermissionGuard makes (useRBAC), so what the screen hides is never kept
-  // selected. Denied while RBAC is still loading, like the guard.
-  const { hasPermission, isLoading: rbacLoading } = useRBAC();
-  const canMarkPayment = !rbacLoading && hasPermission(PERMISSIONS.REGISTRATION_MARK_PAYMENT);
-  const canOverrideFees = !rbacLoading && hasPermission(PERMISSIONS.REGISTRATION_OVERRIDE_FEES);
   const clubStripeAccountQuery = useClubStripePaymentReadiness(show?.clubId);
   // Zero is never a price (MYK9-1931): checkout refuses a $0 line, so card is not offered.
   const cardCheckoutAvailable =
@@ -112,11 +102,7 @@ export function usePaymentMethodResolution(
       paymentMethod,
       acceptedMethods,
       cardCheckoutAvailable,
-      deskGrants: {
-        onThisShow: canUseDeskPaymentActions,
-        canMarkPayment,
-        canOverrideFees,
-      },
+      canUseDeskPaymentActions,
     }),
     acceptedMethods,
     cardCheckoutAvailable,
@@ -130,8 +116,6 @@ export function usePaymentMethodResolution(
       isSiteAdmin ||
       (isSecretary && hasScopedClubRole(userWithRoles, UserRole.SECRETARY, show?.clubId)),
     canUseDeskPaymentActions,
-    canMarkPayment,
-    canOverrideFees,
     show,
     cardCheckoutUnavailableReason: isOnBehalf
       ? undefined

@@ -336,11 +336,7 @@ describe('Phase 3.5: Payment Component Tests', () => {
 
       render(
         <PaymentStep
-          paymentResolution={makePaymentResolution({
-            paymentMethod: 'secretary_paid',
-            canUseDeskPaymentActions: true,
-            canMarkPayment: true,
-          })}
+          paymentResolution={makePaymentResolution({ paymentMethod: 'secretary_paid' })}
           selectedDogs={['1']}
           paymentMethod="secretary_paid"
           onPaymentMethodChange={vi.fn()}
@@ -363,11 +359,7 @@ describe('Phase 3.5: Payment Component Tests', () => {
 
       render(
         <PaymentStep
-          paymentResolution={makePaymentResolution({
-            paymentMethod: 'group_payment',
-            canUseDeskPaymentActions: true,
-            canMarkPayment: true,
-          })}
+          paymentResolution={makePaymentResolution({ paymentMethod: 'group_payment' })}
           selectedDogs={['1']}
           paymentMethod="group_payment"
           onPaymentMethodChange={vi.fn()}

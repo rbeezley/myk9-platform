@@ -2,30 +2,27 @@
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.49.1';
 import { describe, expect, it } from 'vitest';
 
-import {
-  DEFAULT_CLASS_NAME,
-  EXCLUDED_QUEUE_STATUSES,
-  fetchQueueAndClassName,
-  isPaperClass,
-} from './proximityQueue.ts';
+import { DEFAULT_CLASS_NAME, fetchQueueAndClassName, isPaperClass } from './proximityQueue.ts';
+import { pendingFromPlaces } from './runProximity.ts';
 
 type Result = { data: unknown; error: { message: string } | null };
 
 /**
  * A fake whose reads resolve only when the test says so, recording the order
- * each table was queried in.
+ * each table or function was queried in.
  */
 function deferredSupabase() {
   const issued: string[] = [];
+  const rpcArgs: unknown[] = [];
   const resolvers = new Map<string, (result: Result) => void>();
 
-  function query(table: string) {
-    const pending = new Promise<Result>(resolve => resolvers.set(table, resolve));
+  function query(name: string) {
+    const pending = new Promise<Result>(resolve => resolvers.set(name, resolve));
     const builder: Record<string, unknown> = {
       then: (onFulfilled: (value: Result) => unknown, onRejected?: (reason: unknown) => unknown) =>
         pending.then(onFulfilled, onRejected),
     };
-    for (const method of ['select', 'eq', 'is', 'or', 'single']) {
+    for (const method of ['select', 'eq', 'is', 'single']) {
       builder[method] = () => builder;
     }
     return builder;
@@ -36,25 +33,39 @@ function deferredSupabase() {
       issued.push(table);
       return query(table);
     },
+    rpc(fn: string, args: unknown) {
+      issued.push(fn);
+      rpcArgs.push(args);
+      return query(fn);
+    },
   };
-  return { client: client as unknown as SupabaseClient, issued, resolvers };
+  return { client: client as unknown as SupabaseClient, issued, resolvers, rpcArgs };
 }
 
+const PLACES_FN = 'entry_queue_places_for_classes';
+
 describe('fetchQueueAndClassName', () => {
-  it('issues the entries and class-name reads before either resolves', async () => {
-    const { client, issued, resolvers } = deferredSupabase();
+  it('issues the entries, places and class-name reads before any resolves', async () => {
+    const { client, issued, resolvers, rpcArgs } = deferredSupabase();
 
     const pending = fetchQueueAndClassName(client, 'class-1');
 
-    // Neither read has resolved yet, yet both have been sent.
-    expect(issued).toEqual(['entries', 'classes']);
+    // None has resolved yet, yet all three have been sent.
+    expect(issued).toEqual(['entries', PLACES_FN, 'classes']);
+    expect(rpcArgs).toEqual([{ p_class_ids: ['class-1'] }]);
 
     resolvers.get('classes')?.({ data: { name: 'Novice Interior' }, error: null });
     resolvers.get('entries')?.({ data: [{ id: 'e1' }], error: null });
+    resolvers.get(PLACES_FN)?.({
+      data: [{ entry_id: 'e1', place: 1, claim_state: 'live' }],
+      error: null,
+    });
 
     expect(await pending).toEqual({
       entryRows: [{ id: 'e1' }],
       entriesError: null,
+      places: [{ entry_id: 'e1', place: 1, claim_state: 'live' }],
+      placesError: null,
       className: 'Novice Interior',
       onPaper: false,
     });
@@ -66,13 +77,30 @@ describe('fetchQueueAndClassName', () => {
     const pending = fetchQueueAndClassName(client, 'class-1');
     resolvers.get('classes')?.({ data: null, error: { message: 'no rows' } });
     resolvers.get('entries')?.({ data: null, error: { message: 'down' } });
+    resolvers.get(PLACES_FN)?.({ data: [], error: null });
 
     expect(await pending).toEqual({
       entryRows: null,
       entriesError: { message: 'down' },
+      places: [],
+      placesError: null,
       className: DEFAULT_CLASS_NAME,
       onPaper: false,
     });
+  });
+
+  it('surfaces a places error with no places, so nothing can be sent (MYK9-2519)', async () => {
+    const { client, resolvers } = deferredSupabase();
+
+    const pending = fetchQueueAndClassName(client, 'class-1');
+    resolvers.get('classes')?.({ data: { name: 'Novice' }, error: null });
+    resolvers.get('entries')?.({ data: [{ id: 'e1' }], error: null });
+    resolvers.get(PLACES_FN)?.({ data: null, error: { message: 'rpc down' } });
+
+    const result = await pending;
+    expect(result.placesError).toEqual({ message: 'rpc down' });
+    expect(result.places).toEqual([]);
+    expect(pendingFromPlaces([{ id: 'e1', dog_id: 'd1', armband: 1 }], result.places)).toEqual([]);
   });
 
   it('says a class is on paper by its own flag, else the show switch (MYK9-1970)', () => {
@@ -87,66 +115,5 @@ describe('fetchQueueAndClassName', () => {
       isPaperClass({ scores_on_paper: null, trial: { show: { uses_device_scoring: true } } })
     ).toBe(false);
     expect(isPaperClass(null)).toBe(false);
-  });
-});
-
-describe('queue exclusions (MYK9-2412)', () => {
-  // The two NOT IN lists of entry_queue_places_for_classes
-  // (20261127183100_myk9_2391_pending_not_in_line.sql), which the place on screen comes from.
-  const SERVER_EXCLUDED = [
-    'withdrawn',
-    'scratched',
-    'absent',
-    'moved',
-    'not_accepted',
-    'submitted',
-    'pending',
-    'draft',
-    'no-status',
-    'pending-payment',
-    'paid',
-    'promotion-expired',
-  ];
-
-  it('excludes exactly the statuses the server leaves out of the line', () => {
-    expect([...EXCLUDED_QUEUE_STATUSES].sort()).toEqual([...SERVER_EXCLUDED].sort());
-  });
-
-  it('leaves Pending, moved and not-accepted dogs out, and keeps a dog with no status', async () => {
-    const filters: string[] = [];
-    const rows = [
-      { id: 'a', entry_status: 'confirmed' },
-      { id: 'pending-dog', entry_status: 'submitted' },
-      { id: 'default-dog', entry_status: 'no-status' },
-      { id: 'moved-dog', entry_status: 'moved' },
-      { id: 'not-accepted-dog', entry_status: 'not_accepted' },
-      { id: 'null-dog', entry_status: null },
-      { id: 'b', entry_status: 'checked-in' },
-    ];
-    const builder: Record<string, unknown> = {};
-    for (const method of ['select', 'eq', 'is', 'single']) builder[method] = () => builder;
-    builder.or = (filter: string) => {
-      filters.push(filter);
-      return builder;
-    };
-    // Apply the recorded filter as PostgREST would: a NULL status, or one outside the list.
-    builder.then = (onFulfilled: (value: Result) => unknown) => {
-      const listed = /entry_status\.not\.in\.\((.*)\)$/.exec(filters[0] ?? '')?.[1] ?? '';
-      const excluded = listed.split(',').map(value => value.replace(/^"|"$/g, ''));
-      const kept = rows.filter(
-        row => row.entry_status === null || !excluded.includes(row.entry_status)
-      );
-      return Promise.resolve({ data: kept, error: null }).then(onFulfilled);
-    };
-    const client = { from: () => builder } as unknown as SupabaseClient;
-
-    const result = await fetchQueueAndClassName(client, 'class-1');
-
-    expect(filters[0]).toMatch(/^entry_status\.is\.null,entry_status\.not\.in\.\(/);
-    expect((result.entryRows as { id: string }[]).map(row => row.id)).toEqual([
-      'a',
-      'null-dog',
-      'b',
-    ]);
   });
 });

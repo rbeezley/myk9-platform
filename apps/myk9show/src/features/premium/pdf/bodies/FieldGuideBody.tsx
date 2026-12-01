@@ -225,7 +225,8 @@ export function FieldGuideBody({ data, tokens }: Props) {
             <View style={rowStyle}>
               <Text style={labelStyle}>Fees</Text>
               <Text style={valueStyle}>
-                Pre-entry ${f.fees.preEntry ?? '—'} · Day-of ${f.fees.dayOf ?? '—'}
+                Pre-entry ${f.fees.preEntry ?? '—'}
+                {f.fees.dayOf !== null ? ` · Day-of $${f.fees.dayOf}` : ''}
               </Text>
             </View>
           )}

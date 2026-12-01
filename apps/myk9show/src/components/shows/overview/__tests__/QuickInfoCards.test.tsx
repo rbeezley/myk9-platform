@@ -130,3 +130,15 @@ describe('QuickInfoCards — service fee line', () => {
     expect(screen.queryByText(/service fee/i)).not.toBeInTheDocument();
   });
 });
+
+describe('QuickInfoCards — day-of fee (MYK9-2644)', () => {
+  it('prints the day-of fee when it is above 0', () => {
+    render(<QuickInfoCards show={baseShow as Show} />);
+    expect(screen.getByText(/Day of show: \$20\.00/)).toBeInTheDocument();
+  });
+
+  it.each(['$0.00', '0', ''])('prints no day-of line, never "$0.00", for %j', dayOfShowFee => {
+    render(<QuickInfoCards show={{ ...baseShow, dayOfShowFee } as Show} />);
+    expect(screen.queryByText(/Day of show/)).not.toBeInTheDocument();
+  });
+});

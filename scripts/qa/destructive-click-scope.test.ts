@@ -241,6 +241,19 @@ describe('pages from newPage() and .or() alternatives', () => {
     ).toBe(0);
   });
 
+  it('carries a nested union’s final scope, through a const', () => {
+    const fallback = "const fallback = page.getByRole('dialog').or(page.locator('main'));\n";
+    expect(
+      flagged(
+        `${fallback}await row.or(fallback).getByRole('button', { name: 'Delete' }).first().click();`
+      )
+    ).toBe(1);
+    const safe = "const safe = page.getByRole('dialog').or(page.getByRole('alertdialog'));\n";
+    expect(
+      flagged(`${safe}await row.or(safe).getByRole('button', { name: 'Delete' }).first().click();`)
+    ).toBe(0);
+  });
+
   it('judges a nested union inside a scoped receiver', () => {
     expect(
       flagged(

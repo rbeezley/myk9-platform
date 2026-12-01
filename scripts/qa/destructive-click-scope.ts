@@ -265,34 +265,38 @@ function isScope(seg: Segment, consts: Consts): boolean {
   return false;
 }
 
-/** True when the chain carries a scope anywhere (its base or any segment). */
-function chainScoped(chain: Chain, consts: Consts): boolean {
-  return chain.scopedBase || chain.segments.some(seg => isScope(seg, consts));
-}
-
 /**
- * True when the chain reaches a destructive match before any scope. Each `.or(x)` alternative
- * is its own chain from its own base, judged on its own scope (nested unions included), and a
- * union stays scoped for the selectors after it only when every branch is scoped:
- * `dialog.or(page.locator('main')).getByRole('button', { name: 'Delete' })` is page-wide.
+ * Walks a chain left to right. `flagged`: it reaches a destructive match before any scope.
+ * `scoped`: the scope at its END, which is what a later selector inherits. Each `.or(x)`
+ * alternative is walked the same way from its own base, so nested unions (inline or through
+ * a const) are judged by their own final scope, and a union stays scoped only when every
+ * branch ends scoped: `dialog.or(page.locator('main')).getByRole('button', { name: 'Delete' })`
+ * is page-wide.
  */
-function chainFlagged(chain: Chain, clicked: boolean, bind: Bindings): boolean {
+function walkChain(
+  chain: Chain,
+  clicked: boolean,
+  bind: Bindings
+): { flagged: boolean; scoped: boolean } {
   const { consts } = bind;
   let scoped = chain.scopedBase;
   for (const seg of chain.segments) {
     if (seg.method === 'or' && seg.args[0]) {
-      const alt = flatten(seg.args[0], bind);
-      if (chainFlagged(alt, clicked, bind)) return true;
-      scoped = scoped && chainScoped(alt, consts);
+      const alt = walkChain(flatten(seg.args[0], bind), clicked, bind);
+      if (alt.flagged) return { flagged: true, scoped };
+      scoped = scoped && alt.scoped;
       continue;
     }
     if (isScope(seg, consts)) scoped = true;
     // A segment that is itself the destructive match counts only scope seen before it
     // or inside its own selector; handled by checking isScope first.
-    if (isDestructive(seg, clicked, consts) && !scoped) return true;
+    if (isDestructive(seg, clicked, consts) && !scoped) return { flagged: true, scoped };
   }
-  return false;
+  return { flagged: false, scoped };
 }
+
+const chainFlagged = (chain: Chain, clicked: boolean, bind: Bindings): boolean =>
+  walkChain(chain, clicked, bind).flagged;
 
 /** Findings for one source file. `path` is only used to label results. */
 export function scanSource(path: string, source: string): Finding[] {

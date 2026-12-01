@@ -87,8 +87,11 @@ export function usePaymentMethodResolution(
   const show = showId ? shows.find(s => s.id === showId) : undefined;
   const canUseDeskPaymentActions = useCanUseDeskPaymentActions(show?.clubId);
   // The same check PermissionGuard makes (useRBAC), so what the screen hides is never kept
-  // selected. Denied while RBAC is still loading, like the guard.
+  // selected. "Not yet known" (RBAC loading, or the show's club not resolved) is not
+  // "denied": a desk method held then (a rehydrated draft already marked paid at the
+  // desk) is left alone, because nothing would restore it once the grants arrive.
   const { hasPermission, isLoading: rbacLoading } = useRBAC();
+  const deskGrantsKnown = !rbacLoading && !!show?.clubId;
   const canMarkPayment = !rbacLoading && hasPermission(PERMISSIONS.REGISTRATION_MARK_PAYMENT);
   const canOverrideFees = !rbacLoading && hasPermission(PERMISSIONS.REGISTRATION_OVERRIDE_FEES);
   const clubStripeAccountQuery = useClubStripePaymentReadiness(show?.clubId);
@@ -112,11 +115,9 @@ export function usePaymentMethodResolution(
       paymentMethod,
       acceptedMethods,
       cardCheckoutAvailable,
-      deskGrants: {
-        onThisShow: canUseDeskPaymentActions,
-        canMarkPayment,
-        canOverrideFees,
-      },
+      ...(deskGrantsKnown
+        ? { deskGrants: { onThisShow: canUseDeskPaymentActions, canMarkPayment, canOverrideFees } }
+        : {}),
     }),
     acceptedMethods,
     cardCheckoutAvailable,

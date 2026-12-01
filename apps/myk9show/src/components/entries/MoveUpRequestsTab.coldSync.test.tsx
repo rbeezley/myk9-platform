@@ -7,6 +7,7 @@ import { onlineManager } from '@tanstack/react-query';
 import { screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from '@/test/utils/testUtils';
+import { COLD_SYNC_WAIT_MS } from './classChangeListData';
 import { MoveUpRequestsTab } from './MoveUpRequestsTab';
 
 const REQUEST = {
@@ -88,6 +89,26 @@ describe('MoveUpRequestsTab on a device that has never synced the show', () => {
     expect(await screen.findByText(/Couldn.t load class changes/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
     expect(mocks.pending).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives up on a stalled sync after COLD_SYNC_WAIT_MS and shows the error card', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      mocks.pending.mockResolvedValue({ data: [], error: NOT_LOADED });
+      mocks.sync.mockReturnValue(new Promise(() => {}));
+
+      render(<MoveUpRequestsTab showId="show-1" />);
+      await vi.waitFor(() => expect(mocks.sync).toHaveBeenCalledWith('show-1'));
+      expect(screen.queryByText(/Couldn.t load class changes/)).not.toBeInTheDocument();
+
+      await vi.advanceTimersByTimeAsync(COLD_SYNC_WAIT_MS);
+
+      expect(await screen.findByText(/Couldn.t load class changes/)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+      expect(mocks.pending).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('shows the error card when the device is offline, without waiting on a sync', async () => {

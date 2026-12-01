@@ -15,6 +15,15 @@
  * is followed to its initializer, so `const rows = page.getByRole(...)` does not
  * hide an unscoped chain.
  *
+ * This is a heuristic lint for the two incident shapes, not a proof. Known misses (accepted,
+ * MYK9-2659 owner decision 2026-12-01; each is a false negative, never a false alarm):
+ *  - A bare `row`/`listitem`/`tr`/`li` counts as scope though it matches every row, not the target.
+ *  - Aliases resolve by name across the whole file, not lexical scope (a repeated `const btn` hides both).
+ *  - An options object held in a const or spread (`{ ...opts }`) loses its `name`.
+ *  - `const c = page.getByText('Confirm').first(); await c.click()` is not seen as a click.
+ *  - The allowlist is keyed on file:line, so a changed target on an exempt line stays exempt.
+ *  - Pages reached any way but a same-file `newPage()` const or a `page`-like name are unscoped-blind.
+ *
  * Run: `pnpm qa:destructive-click-scope`.
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -143,6 +152,15 @@ function collectBindings(sf: ts.SourceFile): Bindings {
   return { consts, pageParams };
 }
 
+function isNewPageCall(node: ts.Expression): boolean {
+  const expr = unwrap(node);
+  return (
+    ts.isCallExpression(expr) &&
+    ts.isPropertyAccessExpression(expr.expression) &&
+    expr.expression.name.text === 'newPage'
+  );
+}
+
 function flatten(node: ts.Expression, bind: Bindings, depth = 0): Chain {
   const { consts, pageParams } = bind;
   const expr = unwrap(node);
@@ -163,6 +181,8 @@ function flatten(node: ts.Expression, bind: Bindings, depth = 0): Chain {
   if (ts.isIdentifier(expr)) {
     const init = consts.get(expr.text);
     if (init && init.kind !== ts.SyntaxKind.NullKeyword && depth < 4) {
+      // `const p2 = await context.newPage()` is a page, not a scope to inherit from `context`.
+      if (isNewPageCall(init)) return { segments: [], scopedBase: false };
       return flatten(init, bind, depth + 1);
     }
     const pageLike = pageParams.has(expr.text) || PAGE_LIKE_BASE.test(expr.text);
@@ -245,6 +265,26 @@ function isScope(seg: Segment, consts: Consts): boolean {
   return false;
 }
 
+/**
+ * True when the chain reaches a destructive match before any scope. Each `.or(x)` alternative
+ * is its own chain from its own base, so it is judged on its own scope, not the receiver's.
+ */
+function chainFlagged(chain: Chain, clicked: boolean, bind: Bindings): boolean {
+  const { consts } = bind;
+  let scoped = chain.scopedBase;
+  for (const seg of chain.segments) {
+    if (isScope(seg, consts)) scoped = true;
+    // A segment that is itself the destructive match counts only scope seen before it
+    // or inside its own selector; handled by checking isScope first.
+    if (isDestructive(seg, clicked, consts) && !scoped) return true;
+    if (seg.method === 'or' && seg.args[0]) {
+      const alt = flatten(seg.args[0], bind);
+      if (!alt.scopedBase && chainFlagged(alt, clicked, bind)) return true;
+    }
+  }
+  return false;
+}
+
 /** Findings for one source file. `path` is only used to label results. */
 export function scanSource(path: string, source: string): Finding[] {
   const sf = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
@@ -260,23 +300,9 @@ export function scanSource(path: string, source: string): Finding[] {
       const chain = flatten(node.expression.expression, bind);
       const outer = node.parent;
       const clicked = ts.isPropertyAccessExpression(outer) && CLICK_METHODS.has(outer.name.text);
-      if (!chain.scopedBase) {
-        let scoped = false;
-        let flagged = false;
-        for (const seg of chain.segments) {
-          if (isScope(seg, consts)) scoped = true;
-          // A segment that is itself the destructive match counts only scope seen before it
-          // or inside its own selector; handled by checking isScope first.
-          if (isDestructive(seg, clicked, consts) && !scoped) flagged = true;
-        }
-        if (flagged) {
-          const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf));
-          findings.push({
-            file: path,
-            line: line + 1,
-            text: node.getText(sf).replace(/\s+/g, ' '),
-          });
-        }
+      if (chainFlagged(chain, clicked, bind)) {
+        const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf));
+        findings.push({ file: path, line: line + 1, text: node.getText(sf).replace(/\s+/g, ' ') });
       }
     }
     ts.forEachChild(node, visit);

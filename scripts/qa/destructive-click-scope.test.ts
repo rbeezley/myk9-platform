@@ -183,3 +183,47 @@ describe('real repository', () => {
     expect(renderVerdict(verdict)).toBe('');
   });
 });
+
+describe('pages from newPage() and .or() alternatives', () => {
+  const walk = (body: string) =>
+    `const context = await browser.newContext();\nconst p2 = await context.newPage();\n${body}`;
+
+  it('flags an unscoped destructive locator on a newPage() page', () => {
+    expect(flagged(walk(`await p2.getByRole('button', { name: /revoke/i }).last().click();`))).toBe(
+      1
+    );
+  });
+
+  it('does not flag a scoped locator on a newPage() page', () => {
+    expect(
+      flagged(
+        walk(
+          `await p2.getByRole('dialog').getByRole('button', { name: /revoke/i }).last().click();`
+        )
+      )
+    ).toBe(0);
+  });
+
+  it('still treats a non-page context chain as scoped', () => {
+    expect(
+      flagged(`const c = ctx;\nawait c.getByRole('button', { name: /revoke/i }).last().click();`)
+    ).toBe(0);
+  });
+
+  it('flags a page-wide destructive alternative inside .or()', () => {
+    expect(
+      flagged(`await next.or(page.getByRole('button', { name: 'Delete' })).first().click();`)
+    ).toBe(1);
+  });
+
+  it('does not flag .or() alternatives that are each scoped or harmless', () => {
+    expect(
+      flagged(
+        `await next.or(page.getByRole('dialog').getByRole('button', { name: 'Delete' })).first().click();`
+      )
+    ).toBe(0);
+    expect(
+      flagged(`await next.or(page.getByRole('button', { name: 'Save' })).first().click();`)
+    ).toBe(0);
+  });
+});

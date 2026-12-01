@@ -997,7 +997,12 @@ export abstract class ReplicatedTable<T extends { id: string }> {
     if (newServerVersion !== undefined) {
       const rebuiltData =
         options?.rebuildUpdatePayload?.(planned.data) ?? this.rebuildUpdatePayload(planned.data);
-      await this.reconcileQueuedMutations(normalizedId, newServerVersion, rebuiltData);
+      await this.reconcileQueuedMutations(
+        normalizedId,
+        newServerVersion,
+        rebuiltData,
+        options?.guard?.version
+      );
     }
 
     const tx = db.transaction(REPLICATION_STORES.REPLICATED_TABLES, 'readwrite');
@@ -1108,10 +1113,23 @@ export abstract class ReplicatedTable<T extends { id: string }> {
   private async reconcileQueuedMutations(
     rowId: string,
     serverVersion: number,
-    rebuiltData: Record<string, unknown> | undefined
+    rebuiltData: Record<string, unknown> | undefined,
+    throughRowRevision?: number
   ): Promise<void> {
     if (!this.mutationManager) return;
     const legacyOmittedKeysServerWins = this.getLegacyOmittedKeysServerWins();
+    if (throughRowRevision !== undefined) {
+      // MYK9-2357: only writes the guarded read saw are rewritten.
+      await this.mutationManager.reconcilePendingMutationsForRow(
+        this.tableName,
+        rowId,
+        serverVersion,
+        rebuiltData,
+        legacyOmittedKeysServerWins,
+        { throughRowRevision }
+      );
+      return;
+    }
     // Only pass the fifth argument when the adapter names keys (call-shape pins).
     await (legacyOmittedKeysServerWins
       ? this.mutationManager.reconcilePendingMutationsForRow(

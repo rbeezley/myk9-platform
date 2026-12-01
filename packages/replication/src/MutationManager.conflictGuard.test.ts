@@ -143,6 +143,21 @@ describe('a save landing while a conflict choice is released (MYK9-2357)', () =>
     expect(after?.data).toMatchObject({ status: 'absent-newer' });
   });
 
+  it('a save landing after the check and before the rewrite is never rewritten', async () => {
+    const realReconcile = manager.reconcilePendingMutationsForRow.bind(manager);
+    vi.spyOn(manager, 'reconcilePendingMutationsForRow').mockImplementation(async (...args) => {
+      await table.setStatus('d1', 'absent-newer');
+      return realReconcile(...args);
+    });
+
+    await expect(table.resolveReplicationConflict('d1', 'keep-local')).rejects.toMatchObject({
+      name: 'ConflictChangedError',
+    });
+
+    expect((await queued()).at(-1)?.data).toMatchObject({ status: 'absent-newer' });
+    expect((await table.getReplicatedRow('d1'))?.syncStatus).toBe('conflict');
+  });
+
   it('Keep the other change: a save after the token read keeps its queued write', async () => {
     const token = (await table.getConflictToken('d1'))!;
     await table.setStatus('d1', 'newer-save');

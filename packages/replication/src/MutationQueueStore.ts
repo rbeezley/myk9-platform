@@ -7,6 +7,7 @@ import { requeueFailedMutation } from './mutation-requeue';
 import { requeueIfStillFailed } from './mutation-retry-commit';
 import {
   isMutationEmpty,
+  isWithinRowRevision,
   rebaseQueuedMutation,
   rewriteQueuedMutations,
   stripQueuedFields,
@@ -266,11 +267,7 @@ export class MutationQueueStore {
           m.tableName === tableName &&
           m.rowId === rowId &&
           m.authUserId === authUserId &&
-          // MYK9-2357: a write that gave the row a later revision than the caller saw is newer
-          // than the choice being made, so it is never dropped by it.
-          (throughRowRevision === undefined ||
-            m.rowRevision === undefined ||
-            m.rowRevision <= throughRowRevision)
+          isWithinRowRevision(m, throughRowRevision)
       )
       .map(m => m.id);
 
@@ -322,7 +319,8 @@ export class MutationQueueStore {
     authUserId: string,
     rebuiltData?: Record<string, unknown>,
     legacyOmittedKeysServerWins: readonly string[] = [],
-    confirmOwner?: () => Promise<void>
+    confirmOwner?: () => Promise<void>,
+    throughRowRevision?: number
   ): Promise<number> {
     const db = await databaseManager.getDatabase('MutationManager');
     const all = await db.getAll(REPLICATION_STORES.PENDING_MUTATIONS);
@@ -331,7 +329,8 @@ export class MutationQueueStore {
         m.tableName === tableName &&
         m.rowId === rowId &&
         m.operation === 'UPDATE' &&
-        m.authUserId === authUserId
+        m.authUserId === authUserId &&
+        isWithinRowRevision(m, throughRowRevision)
     );
     if (candidates.length === 0) return 0;
 

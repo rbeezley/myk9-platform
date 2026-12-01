@@ -121,3 +121,16 @@ export function rebaseQueuedMutation(
   }
   return { ...mutation, serverVersion, explicitDataKeys, data };
 }
+
+/** MYK9-2357: a write that gave the row a later revision than a choice's read is newer than
+ *  that choice, so the choice never drops or rewrites it. No limit, or no stamp: in scope. */
+export function isWithinRowRevision(
+  mutation: PendingMutation,
+  throughRowRevision: number | undefined
+): boolean {
+  return (
+    throughRowRevision === undefined ||
+    mutation.rowRevision === undefined ||
+    mutation.rowRevision <= throughRowRevision
+  );
+}

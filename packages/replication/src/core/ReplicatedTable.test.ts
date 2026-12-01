@@ -532,7 +532,8 @@ describe('ReplicatedTable', () => {
           status: 'checked-in',
           final_placement: 2,
         },
-        ['status']
+        ['status'],
+        { throughRowRevision: row!.version }
       );
     });
 

@@ -494,7 +494,8 @@ export class MutationManager {
     rowId: string,
     newServerVersion: number,
     rebuiltData?: Record<string, unknown>,
-    legacyOmittedKeysServerWins?: readonly string[]
+    legacyOmittedKeysServerWins?: readonly string[],
+    options?: { throughRowRevision?: number }
   ): Promise<void> {
     const authUserId = await this.requireQueueOwnerUserId();
     await this.queueStore.reconcilePendingMutationsForRow(
@@ -504,7 +505,8 @@ export class MutationManager {
       authUserId,
       rebuiltData,
       legacyOmittedKeysServerWins,
-      () => this.requireSameQueueOwnerUserId(authUserId)
+      () => this.requireSameQueueOwnerUserId(authUserId),
+      options?.throughRowRevision
     );
   }
 

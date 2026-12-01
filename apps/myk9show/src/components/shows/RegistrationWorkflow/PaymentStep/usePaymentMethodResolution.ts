@@ -16,6 +16,7 @@ import { useAuthContext } from '@/hooks/useAuthContext';
 import { hasScopedClubRole } from '@/utils/roleScopes';
 import { UserRole } from '@/types/auth-types';
 import { useCanUseDeskPaymentActions } from './useCanUseDeskPaymentActions';
+import { useCanRecordDeskPayment } from './useCanRecordDeskPayment';
 import { useRegistrationPermissions } from '@/hooks/useRegistrationPermissions';
 import { useClubStripePaymentReadiness } from '@/features/payments/useClubStripeAccount';
 import type { Show } from '@/types/show-types';
@@ -87,12 +88,8 @@ export function usePaymentMethodResolution(
 
   const show = showId ? shows.find(s => s.id === showId) : undefined;
   const canUseDeskPaymentActions = useCanUseDeskPaymentActions(show?.clubId);
-  // MYK9-2520: who may RECORD money on this show. The same predicate as the server's
-  // private.can_record_show_payment: a site admin, or an official of THIS show
-  // (is_show_office_manager, which canUseDeskPaymentActions mirrors) who holds the
-  // secretary role anywhere (has_role('secretary') takes no club). A club admin without
-  // the secretary role is refused there, so the paid-at-desk choices are not offered here.
-  const canRecordDeskPayment = isSiteAdmin || (isSecretary && canUseDeskPaymentActions);
+  // MYK9-2520: who may RECORD money on this show (see the hook for the server predicate).
+  const canRecordDeskPayment = useCanRecordDeskPayment(show?.clubId);
   const clubStripeAccountQuery = useClubStripePaymentReadiness(show?.clubId);
   // Zero is never a price (MYK9-1931): checkout refuses a $0 line, so card is not offered.
   const cardCheckoutAvailable =

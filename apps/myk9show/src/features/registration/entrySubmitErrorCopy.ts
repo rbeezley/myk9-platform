@@ -54,6 +54,16 @@ const CLASS_CLOSED_REFUSAL = /^This class (was cancelled|has already started|has
 export const DESK_PAYMENT_NOT_ALLOWED_CODE = 'desk_payment_not_allowed';
 
 /**
+ * MYK9-2656: the sentence the server uses for the refusal above, said by the client
+ * before any write when a held desk payment method meets a caller who may not record money.
+ */
+export const DESK_PAYMENT_NOT_ALLOWED_MESSAGE = "You can't record a payment for this club's show.";
+
+/** MYK9-2656: the same refusal while this device cannot yet confirm who may record money. */
+export const DESK_PAYMENT_RIGHT_UNRESOLVED_MESSAGE =
+  "We can't confirm yet that you may record a payment for this show. Wait a moment and try again, or try again once you're back online.";
+
+/**
  * The offline late entry's device-read sentences. They are thrown through the
  * shared `rowsOrThrow` (whose error name a server fallback keys on), so they are
  * known by our own constant rather than by class.

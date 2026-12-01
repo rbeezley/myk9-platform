@@ -24,6 +24,7 @@ export function makeContextAndOrder(overrides: Partial<SubmitPaymentStepContext>
     handlerAssignments: {},
     classes: [],
     canAssignArmbands: false,
+    canRecordDeskPayment: true,
     showFeeInfo: {
       preEntryFee: '25',
       startDate: '2026-08-01',

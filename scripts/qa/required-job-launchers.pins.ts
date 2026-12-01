@@ -112,7 +112,7 @@ export const PINNED_SCRIPTS: readonly PinnedScript[] = [
     pkgDir: '.',
     script: 'qa:review-tier:test',
     command:
-      'vitest run scripts/qa/review-tier.test.ts scripts/qa/review-tier-exemptions.test.ts scripts/qa/optional-review-inputs.test.ts',
+      'vitest run scripts/qa/review-tier.test.ts scripts/qa/assertion-diff.test.ts scripts/qa/review-tier-exemptions.test.ts scripts/qa/optional-review-inputs.test.ts',
   },
   {
     pkgDir: '.',
@@ -186,6 +186,11 @@ export const PINNED_SCRIPTS: readonly PinnedScript[] = [
     pkgDir: '.',
     script: 'qa:no-ci-polling:test',
     command: 'vitest run scripts/qa/no-ci-polling.test.ts',
+  },
+  {
+    pkgDir: '.',
+    script: 'qa:shell-shape-guard:test',
+    command: 'vitest run scripts/qa/shell-shape-guard.test.ts',
   },
   {
     pkgDir: '.',

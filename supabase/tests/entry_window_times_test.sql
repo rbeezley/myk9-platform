@@ -587,7 +587,7 @@ BEGIN
     END IF;
     -- The write itself: persisted on success, untouched on refusal.
     IF (SELECT e.jump_height FROM public.entries e WHERE e.id = pg_temp.uid(8, c.n))
-       IS DISTINCT FROM CASE WHEN v_jump = 'ok' THEN '12"' ELSE '8"' END THEN
+       IS DISTINCT FROM (CASE WHEN v_jump = 'ok' THEN '12"' ELSE '8"' END) THEN
       RAISE EXCEPTION 'FAIL 4 case % (%) jump height: stored value does not match the outcome %', c.n, c.label, v_jump;
     END IF;
 
@@ -604,7 +604,7 @@ BEGIN
     END IF;
     -- The request is recorded on success, and the entry is left alone on refusal.
     IF (SELECT e.entry_status FROM public.entries e WHERE e.id = pg_temp.uid(9, c.n))
-       IS DISTINCT FROM CASE WHEN v_class = 'ok' THEN 'move-up-requested' ELSE 'confirmed' END THEN
+       IS DISTINCT FROM (CASE WHEN v_class = 'ok' THEN 'move-up-requested' ELSE 'confirmed' END) THEN
       RAISE EXCEPTION 'FAIL 4 case % (%) class change: entry status does not match the outcome %', c.n, c.label, v_class;
     END IF;
   END LOOP;

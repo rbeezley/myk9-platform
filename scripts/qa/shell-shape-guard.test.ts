@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
+import { tokenize } from './shell-tokenize.ts';
 import { evaluateCommand, evaluateHook, readTargets, type Rule } from './shell-shape-guard.ts';
 
 /**
@@ -13,37 +14,11 @@ import { evaluateCommand, evaluateHook, readTargets, type Rule } from './shell-s
 const REPO = '/Users/richardbeezley/AI Projects/myk9-platform';
 const SHOW = `${REPO}/apps/myk9show`;
 
-const TSC: Rule = 'tsc-solution-tsconfig';
 const HEREDOC: Rule = 'heredoc-backslashes';
 const ZSH: Rule = 'zsh-tied-variable';
 
-/** [command, rule, cwd the hook reports] */
-const REFUSE: Array<[string, Rule, string?]> = [
-  // MYK9-2660
-  ['cd apps/myk9show && tsc --noEmit -p tsconfig.json', TSC, REPO],
-  ['pnpm exec tsc -p apps/myk9show/tsconfig.json', TSC, REPO],
-  ['tsc --noEmit -p tsconfig.json', TSC, SHOW],
-  ['tsc --noEmit --project tsconfig.json', TSC, SHOW],
-  ['tsc --noEmit --project=tsconfig.json', TSC, SHOW],
-  ['tsc -p apps/myk9show', TSC, REPO],
-  ['tsc -p apps/myk9show/', TSC, REPO],
-  ['npx tsc --noEmit -p apps/myk9show/tsconfig.json', TSC, REPO],
-  ['pnpm tsc -p apps/myk9show/tsconfig.json', TSC, REPO],
-  ['cd "apps/myk9show" && ./node_modules/.bin/tsc -p tsconfig.json', TSC, REPO],
-  [`cd "${SHOW}" && tsc --noEmit -p tsconfig.json`, TSC, '/tmp'],
-  [`tsc --noEmit -p "${SHOW}/tsconfig.json"`, TSC, '/tmp'],
-  [`cd "${REPO}" && cd apps/myk9show && pnpm exec tsc --noEmit -p ./tsconfig.json`, TSC, '/'],
-  ['pnpm --filter @myk9/show exec tsc --noEmit -p tsconfig.json', TSC, REPO],
-  ['pnpm -C apps/myk9show exec tsc -p tsconfig.json', TSC, REPO],
-  ['tsc --noEmit', TSC, SHOW],
-  ['FOO=1 tsc -p tsconfig.json', TSC, SHOW],
-  // Review round 1: pnpm spellings, nearest tsconfig, subshell scope
-  ['pnpm --dir=apps/myk9show exec tsc --noEmit', TSC, REPO],
-  ['pnpm --filter ./apps/myk9show exec tsc --noEmit', TSC, REPO],
-  ['pnpm --filter=./apps/myk9show exec tsc --noEmit', TSC, REPO],
-  ['tsc --noEmit', TSC, `${SHOW}/src`],
-  ['(cd ../.. && pwd); tsc --noEmit', TSC, SHOW],
-  [`(cd /tmp); (cd ..); cd "apps/myk9show" && tsc --noEmit -p tsconfig.json`, TSC, REPO],
+/** [command, rule] */
+const REFUSE: Array<[string, Rule]> = [
   // MYK9-2663: heredoc to an interpreter, body holds a backslash
   ["node <<'EOF'\nconst re = /\\d+/;\nEOF", HEREDOC],
   ["python3 - <<'EOF'\nprint(re.sub(r'\\d', '', s))\nEOF", HEREDOC],
@@ -73,46 +48,33 @@ const REFUSE: Array<[string, Rule, string?]> = [
   ['read -p path', ZSH],
   ['read -r wtdir <<< "$line"\nread -r path', ZSH],
   ['read -r path<<<"$line"', ZSH],
+  // Glued redirections end the word: the variable is judged, not `path<paths.txt`
+  ['read -r path<paths.txt', ZSH],
+  ['read -r path </dev/null', ZSH],
+  ['while read -r path; do echo; done<paths.txt', ZSH],
+  ['read -r path>out.log', ZSH],
+  ['read -r path 2>&1', ZSH],
+  ['read -r path&>out.log', ZSH],
+  ['read -r path>>out.log', ZSH],
   ['for path in a b c; do echo $path; done', ZSH],
   ['for cdpath in a b; do echo; done', ZSH],
   [`cd "${REPO}" && for path in $(ls); do echo $path; done`, ZSH],
   ['select path in a b; do break; done', ZSH],
 ];
 
-const ALLOW: Array<[string, string?]> = [
-  // MYK9-2660
-  ['tsc -p tsconfig.app.json', SHOW],
-  ['tsc --noEmit -p tsconfig.app.json', SHOW],
-  ['tsc --build', SHOW],
-  ['tsc -b', SHOW],
-  ['tsc --build tsconfig.json', SHOW],
-  ['tsc --noEmit -p scripts/backup/tsconfig.json', REPO],
-  ['cd scripts/backup && tsc --noEmit -p tsconfig.json', REPO],
-  ['pnpm exec tsc -p tsconfig.json', REPO],
-  ['tsc --noEmit -p tsconfig.json', REPO],
-  ['pnpm exec tsc -p apps/myk9show/tsconfig.app.json', REPO],
-  ['cd apps/myk9show && tsc --noEmit -p tsconfig.node.json', REPO],
-  ['tsc --noEmit src/a.ts', SHOW],
-  ['tsc --version', SHOW],
-  ['pnpm typecheck', REPO],
-  ['pnpm --filter @myk9/show typecheck:app', REPO],
-  ['pnpm --filter @myk9/show exec tsc --noEmit -p tsconfig.app.json', REPO],
-  ['cd apps/myk9show && pnpm typecheck', REPO],
-  ['tsc -p apps/myk9show-extras/tsconfig.json', REPO],
-  [`cd "${REPO}" && echo "tsc -p apps/myk9show/tsconfig.json"`, SHOW],
-  [`grep -rn 'tsc -p tsconfig.json' "${SHOW}/src"`, SHOW],
-  [`git commit -m "docs: never tsc -p tsconfig.json"`, SHOW],
-  [`cd "${SHOW}" && cd ../.. && tsc --noEmit -p tsconfig.json`, REPO],
-  // Review round 1
-  ['(cd apps/myk9show && pnpm typecheck); tsc --noEmit -p tsconfig.json', REPO],
-  ['(cd apps/myk9show); tsc --noEmit -p tsconfig.json', REPO],
-  ['pnpm --dir=apps/myk9show exec tsc --noEmit -p tsconfig.app.json', REPO],
-  ['pnpm --filter ./apps/myk9show exec tsc --noEmit -p tsconfig.app.json', REPO],
-  ['pnpm --filter ./scripts/backup exec tsc --noEmit', REPO],
-  ['read -r wtdir <<< "$line"\nread -r other', undefined],
+const ALLOW: Array<[string]> = [
+  ['read -r wtdir <<< "$line"\nread -r other'],
   ['for Path in a b; do echo; done'],
   ['read -r Path'],
   ['read -t 5 wtdir'],
+  ['read -r wtdir<f'],
+  ['read -r wtdir<paths.txt'],
+  ['read -r wtdir 2>&1'],
+  ['read -r wtdir&>out.log'],
+  ['read -r wtdir>>out.log'],
+  ['echo path>out.log'],
+  ['echo "read -r path<f"'],
+  ['echo "a<b" path'],
   // MYK9-2663
   ["cat > file.txt <<'EOF'\nregex \\d+ and C:\\path\nEOF"],
   ["cat <<'EOF' > f.ts\nconst re = /\\d+/;\nEOF"],
@@ -140,14 +102,30 @@ const ALLOW: Array<[string, string?]> = [
 ];
 
 describe('evaluateCommand refuses', () => {
-  it.each(REFUSE)('%s', (command, rule, cwd) => {
-    expect(evaluateCommand(command, cwd)).toEqual({ deny: true, rule });
+  it.each(REFUSE)('%s', (command, rule) => {
+    expect(evaluateCommand(command)).toEqual({ deny: true, rule });
   });
 });
 
 describe('evaluateCommand allows', () => {
-  it.each(ALLOW)('%s', (command, cwd) => {
-    expect(evaluateCommand(command, cwd)).toEqual({ deny: false });
+  it.each(ALLOW)('%s', command => {
+    expect(evaluateCommand(command)).toEqual({ deny: false });
+  });
+});
+
+describe('tokenize redirections', () => {
+  const words = (c: string) => tokenize(c).map(t => t.text);
+  it('splits an unquoted redirection from the word before it', () => {
+    expect(words('read -r path<paths.txt')).toEqual(['read', '-r', 'path', '<', 'paths.txt']);
+    expect(words('cmd arg>out.log')).toEqual(['cmd', 'arg', '>', 'out.log']);
+    expect(words('cmd 2>&1')).toEqual(['cmd', '2>&', '1']);
+    expect(words('cmd&>out.log')).toEqual(['cmd', '&>', 'out.log']);
+    expect(words('cmd>>out.log')).toEqual(['cmd', '>>', 'out.log']);
+  });
+  it('keeps a quoted or escaped < or > inside its word', () => {
+    expect(words('echo "a<b"')).toEqual(['echo', 'a<b']);
+    expect(words("echo 'a>b'")).toEqual(['echo', 'a>b']);
+    expect(words('echo a\\>b')).toEqual(['echo', 'a>b']);
   });
 });
 
@@ -181,12 +159,6 @@ describe('evaluateHook', () => {
       expect(evaluateHook(payload)).toEqual({ deny: false });
     }
   );
-
-  it('resolves a relative project against the payload cwd, a path with a space included', () => {
-    const base = { tool_name: 'Bash', tool_input: { command: 'tsc --noEmit -p tsconfig.json' } };
-    expect(evaluateHook({ ...base, cwd: SHOW })).toEqual({ deny: true, rule: TSC });
-    expect(evaluateHook({ ...base, cwd: REPO })).toEqual({ deny: false });
-  });
 });
 
 describe('the hook as Claude Code and Codex run it (exit 2 blocks, stderr is the reason)', () => {
@@ -199,21 +171,8 @@ describe('the hook as Claude Code and Codex run it (exit 2 blocks, stderr is the
     );
   const runPayload = (payload: unknown) => run(JSON.stringify(payload));
 
-  it('exits 2 with a reason naming the command to run instead', () => {
-    const r = runPayload({
-      tool_name: 'Bash',
-      cwd: SHOW,
-      tool_input: { command: 'tsc --noEmit -p tsconfig.json' },
-    });
-    expect(r.status).toBe(2);
-    expect(r.stdout).toBe('');
-    expect(r.stderr).toContain('pnpm typecheck');
-    expect(r.stderr).toContain('typecheck:app');
-    expect(r.stderr).toContain('rule: tsc-solution-tsconfig');
-  });
-
   it('blocks a Codex payload, which carries no tool_name', () => {
-    const r = runPayload({ cwd: SHOW, tool_input: { command: 'tsc --noEmit' } });
+    const r = runPayload({ cwd: SHOW, tool_input: { command: 'read -r path' } });
     expect(r.status).toBe(2);
   });
 

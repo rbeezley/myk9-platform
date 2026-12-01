@@ -12,13 +12,20 @@
  *   1  one of those is false (the reason names which): do not run the action
  *   2  it could not decide (no PGPASSWORD, a failed or timed-out command, a
  *      missing or malformed approvals block): do not run the action either
+ *   4  `--merge` only (MYK9-2662): everything else passed, but the change being
+ *      merged adds a migration, so every pre-approved Deploy myK9Show waits on
+ *      `supabase db push`. Under standing approvals: hold with `needs:operator`,
+ *      do not merge. An attended session passes `--accept-migration-hold` to get
+ *      exit 0 (the message is still printed). The change is `--pr <n>`'s added
+ *      files, or, without it, `origin/main...HEAD`; merges run from `main`, where
+ *      that diff is empty, so `--merge` there without `--pr` exits 2 (cannot decide).
  *
  * A fourth check, MYK9-1527, runs by default: every 14-digit migration version
  * in origin/main's supabase/migrations/ must be in
  * supabase_migrations.schema_migrations. `supabase db push` is never
  * pre-approved, so a frontend shipped past an unapplied migration reads columns
  * the database lacks. `--merge` skips it, because a merge may legitimately
- * precede its push; a deploy may not. The strict mode is the default so a
+ * precede its push; a deploy may not (exit 4 above says so out loud). The strict mode is the default so a
  * forgotten flag fails safe.
  *
  * The approvals file is read fresh on every run, so flipping the switch takes
@@ -45,12 +52,15 @@ export interface TripwireFacts {
 }
 
 export interface TripwireResult {
-  code: 0 | 1 | 2;
+  code: 0 | 1 | 2 | 4;
   reason: string;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MIGRATION_FILE = /(?:^|\/)(\d{14})_[^/]*\.sql$/;
+/** A migration file added at the top of supabase/migrations/; the name may hold spaces. */
+const ADDED_MIGRATION = /^supabase\/migrations\/(\d{14})_[^/]*\.sql$/;
+const REPO = 'rbeezley/myk9-platform';
 const BLOCK = /```standing-approvals\n([\s\S]*?)```/g;
 
 /** The one `standing-approvals` fenced block, or null when it is missing, duplicated or malformed. */
@@ -88,6 +98,46 @@ export function unappliedMigrations(fileNames: string[], applied: string[]): str
     if (version && !have.has(version)) missing.add(version);
   }
   return [...missing].sort();
+}
+
+/** 14-digit versions of the migration files among `addedFiles` (repo-relative paths), sorted, deduplicated. */
+export function addedMigrationVersions(addedFiles: string[]): string[] {
+  const versions = new Set<string>();
+  for (const file of addedFiles) {
+    const version = ADDED_MIGRATION.exec(file)?.[1];
+    if (version) versions.add(version);
+  }
+  return [...versions].sort();
+}
+
+/** The line `--merge` prints when the change adds migrations. */
+export function migrationHoldMessage(versions: string[]): string {
+  return `this merge adds migration ${versions.join(', ')}: every pre-approved Deploy myK9Show waits on supabase db push until it is applied`;
+}
+
+export interface TripwireArgs {
+  merge: boolean;
+  pr: string | null;
+  acceptMigrationHold: boolean;
+}
+
+/** `--merge [--pr <n>] [--accept-migration-hold]`, or an error string. The two extras need `--merge`. */
+export function parseArgs(argv: string[]): TripwireArgs | string {
+  const args: TripwireArgs = { merge: false, pr: null, acceptMigrationHold: false };
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--merge') args.merge = true;
+    else if (arg === '--accept-migration-hold') args.acceptMigrationHold = true;
+    else if (arg === '--pr') {
+      const value = argv[++i];
+      if (!value || !/^\d+$/.test(value)) return '--pr needs a pull request number';
+      args.pr = value;
+    } else
+      return `unknown arguments: ${argv.join(' ')} (it takes only --merge, --pr <n> and --accept-migration-hold)`;
+  }
+  if ((args.pr !== null || args.acceptMigrationHold) && !args.merge)
+    return '--pr and --accept-migration-hold only apply with --merge';
+  return args;
 }
 
 export function evaluateTripwire(
@@ -157,12 +207,9 @@ function combine(local: Approvals | null, main: Approvals | null): Approvals | n
 
 /** Read everything fresh and evaluate. Never throws: a failure is a code-2 result. */
 export function runTripwire(options: RunOptions): TripwireResult {
-  const isMerge = options.argv.length === 1 && options.argv[0] === '--merge';
-  if (options.argv.length && !isMerge)
-    return {
-      code: 2,
-      reason: `unknown arguments: ${options.argv.join(' ')} (it takes only --merge)`,
-    };
+  const parsed = parseArgs(options.argv);
+  if (typeof parsed === 'string') return { code: 2, reason: parsed };
+  const isMerge = parsed.merge;
   const checkMigrations = !isMerge;
   const read = (load: () => string): Approvals | null => {
     try {
@@ -228,7 +275,90 @@ export function runTripwire(options: RunOptions): TripwireResult {
       unapplied = null;
     }
   }
-  return evaluateTripwire(approvals, { livemode, clubIds, unappliedMigrations: unapplied });
+  const result = evaluateTripwire(approvals, { livemode, clubIds, unappliedMigrations: unapplied });
+  return isMerge && result.code === 0
+    ? applyMigrationHold(result, parsed, options.command)
+    : result;
+}
+
+/** Files the change being merged adds under supabase/migrations/, or null when they cannot be read. */
+function addedFiles(pr: string | null, command: Command): string[] | null {
+  try {
+    if (pr === null) {
+      const diff = command('git', [
+        'diff',
+        '--name-only',
+        '-z',
+        // A, C and R: a migration copied or renamed to a new version is new to the database too.
+        '--diff-filter=ACR',
+        'origin/main...HEAD',
+        '--',
+        'supabase/migrations',
+      ]);
+      return diff.split('\0').filter(Boolean);
+    }
+    const files: string[] = [];
+    // One page at a time: the agent proxy rejects `gh api --paginate`.
+    // GitHub lists at most 3000 files (30 pages); a 30th full page may be truncated, so it is
+    // "cannot decide" (null), never a pass.
+    for (let page = 1; page <= 30; page++) {
+      const rows = command('gh', [
+        'api',
+        `repos/${REPO}/pulls/${pr}/files?per_page=100&page=${page}`,
+        '--jq',
+        '.[] | .status + " " + .filename',
+      ])
+        .split('\n')
+        .filter(Boolean);
+      // Keep files new to the tree: added, or copied/renamed to a new name (a re-timestamped
+      // migration is a new version to the database). A short page is the last one.
+      for (const row of rows) {
+        const name = /^(?:added|copied|renamed) (.+)$/.exec(row)?.[1];
+        if (name) files.push(name);
+      }
+      if (rows.length < 100) return files;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/** Exit 4 (or a loud exit 0 under --accept-migration-hold) when a `--merge` adds a migration. */
+function applyMigrationHold(
+  result: TripwireResult,
+  args: TripwireArgs,
+  command: Command
+): TripwireResult {
+  if (args.pr === null) {
+    let branch: string;
+    try {
+      branch = command('git', ['branch', '--show-current']).trim();
+    } catch {
+      return { code: 2, reason: 'could not tell which branch this checkout is on' };
+    }
+    // Merges run from main, where the branch diff is empty: without --pr this cannot see the
+    // PR's migrations, so it cannot decide (fail closed, never a blind pass).
+    if (branch === 'main')
+      return {
+        code: 2,
+        reason: "on main, so the PR's migrations are invisible here: pass --pr <n> to check them",
+      };
+  }
+  const files = addedFiles(args.pr, command);
+  if (files === null)
+    return {
+      code: 2,
+      reason: 'could not read the files this merge adds, so migrations are unchecked',
+    };
+  const versions = addedMigrationVersions(files);
+  if (!versions.length) return result;
+  const message = migrationHoldMessage(versions);
+  if (args.acceptMigrationHold) return { code: 0, reason: `${result.reason}; ${message}` };
+  return {
+    code: 4,
+    reason: `${message}. Under standing approvals hold with needs:operator and do not merge; an attended session may pass --accept-migration-hold`,
+  };
 }
 
 /** Long enough for a slow fetch or pooler connection; a stall becomes an exit-2 result, not a hang. */

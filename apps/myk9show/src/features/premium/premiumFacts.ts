@@ -11,6 +11,7 @@
  * import this module and must not pull the PDF runtime into the entry chunk.
  */
 import { stripPlaceholderNarrative } from './premiumNarratives';
+import { printableDayOfFee } from '@/features/_shared/dayOfFee';
 import { buildMonogram } from './premiumMonogram';
 import { formatPremiumClassLabel } from './premiumClassLabel';
 import {
@@ -345,6 +346,7 @@ export interface PremiumFacts {
   startDate: string;
   fees: {
     preEntry: number | null;
+    /** The day-of fee when above 0; null prints no day-of line. */
     dayOf: number | null;
     hasAny: boolean;
     /** "Checks", "Cash" in that order, only those the show accepts. */
@@ -408,6 +410,8 @@ export function buildPremiumFacts(
     show.endDate && show.endDate !== show.startDate
       ? `${formatPremiumDate(show.startDate)} – ${formatPremiumDate(show.endDate)}`
       : formatPremiumDate(show.startDate);
+  // null when blank or 0, so no style prints "Day-of: $0" (MYK9-2644).
+  const dayOfFee = printableDayOfFee(show.dayOfFee);
 
   return {
     org: data.org,
@@ -421,8 +425,8 @@ export function buildPremiumFacts(
     startDate: show.startDate,
     fees: {
       preEntry: show.preEntryFee,
-      dayOf: show.dayOfFee,
-      hasAny: (show.preEntryFee ?? 0) > 0 || (show.dayOfFee ?? 0) > 0,
+      dayOf: dayOfFee,
+      hasAny: (show.preEntryFee ?? 0) > 0 || dayOfFee !== null,
       paymentMethods: [
         // Every show takes online entries (MYK9-2163: the server never lets one be off), so
         // card is always listed. Same name the entry form and receipts use for card

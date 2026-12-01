@@ -16,6 +16,10 @@ const cronPath = resolve(
   root,
   'apps/myk9show/supabase/functions/cron-waitlist-expiration/index.ts'
 );
+const expirySweepPath = resolve(
+  root,
+  'apps/myk9show/supabase/functions/cron-waitlist-expiration/expiryNoticeSweep.ts'
+);
 const cronDispatchPath = resolve(
   root,
   'apps/myk9show/supabase/functions/_shared/waitlistNotificationDispatch.ts'
@@ -102,7 +106,21 @@ describe('waitlist notification dispatch contracts', () => {
       cron.indexOf('const expiryDelivery')
     );
     expect(migration).toContain("existing.event_type = 'reminder'");
-    expect(cron).toContain("eventType: 'expired'");
+    // MYK9-2608: the expiry notice is queued by the sweep, which the cron calls each run.
+    // Every run, quiet ones included: the call sits after the expiry loop (whose last line is the
+    // `Process` catch), before the offer step, with no condition between them.
+    const sweepCall = cron.indexOf('= await queueMissedExpiryNotices(');
+    const loopEnd = cron.indexOf('results.errors.push(`Process ${offer.id}');
+    const offerStep = cron.indexOf('await runWaitlistOfferStep(supabase, results)');
+    expect(loopEnd).toBeGreaterThan(0);
+    expect(sweepCall).toBeGreaterThan(loopEnd);
+    expect(sweepCall).toBeLessThan(offerStep);
+    const between = cron.slice(loopEnd, sweepCall);
+    expect(between).not.toMatch(/\bif\s*\(/);
+    // Both the `catch` and the `for` close before the call, so it is outside the loop.
+    const depth = (s: string) => (s.match(/\{/g) ?? []).length - (s.match(/\}/g) ?? []).length;
+    expect(depth(between)).toBeLessThanOrEqual(-2);
+    expect(readFileSync(expirySweepPath, 'utf8')).toContain("eventType: 'expired'");
     expect(migration).toContain("waitlist.joined_via IS DISTINCT FROM 'mail_in'");
     expect(migration).toContain("entry.payment_status IS DISTINCT FROM 'paid'");
     expect(cron).not.toContain('sendOfferNotification');

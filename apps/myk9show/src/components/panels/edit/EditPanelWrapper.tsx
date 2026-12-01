@@ -133,9 +133,6 @@ export function EditPanelWrapper<T extends Record<string, unknown> = Record<stri
   const hasChanges = useSchemaPath ? form.hasChanges : legacyHasChanges;
   const isValid = useSchemaPath ? form.isValid : legacyIsValid;
   const errors = useSchemaPath ? Object.values(form.errors) : legacyErrors;
-  // The footer summary adds height at the bottom of the panel, so it waits for a Save attempt:
-  // appearing on the blur of an untouched field it shifted the page under a click (MYK9-2664).
-  const footerErrors = useSchemaPath && !form.submitted ? [] : errors;
 
   // Legacy: Track changes and validate
   useEffect(() => {
@@ -397,7 +394,7 @@ export function EditPanelWrapper<T extends Record<string, unknown> = Record<stri
   // the same toast clearance without each caller remembering the hook.
   const footer = (
     <EditPanelFooter
-      errors={footerErrors}
+      errors={useSchemaPath && !form.submitted ? [] : errors}
       onDelete={onDelete}
       onOpenDelete={() => setDeleteOpen(true)}
       controlsBlocked={controlsBlocked}

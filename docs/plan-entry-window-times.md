@@ -47,8 +47,13 @@ The moment is the wall-clock time on that day in the show's timezone (the first 
 never compared as local wall time: `opens_at = (open_day + open_time) AT TIME ZONE tz` and
 `closes_at = (close_day + close_time) AT TIME ZONE tz + interval '1 minute'` (so "closes at
 11:59 PM" accepts through 11:59:59). Not yet open is `now() < opens_at`; closed is
-`now() >= closes_at`. One SQL function, `private.show_entry_window(show_id)`, returns both
-instants, and every SQL reader calls it. Resolving at read time means a later change to a
+`now() >= closes_at`. One SQL function returns both instants, and every SQL reader calls it. It
+takes the four fields (`entry_open_date`, `entry_open_time`, `entry_close_date`,
+`entry_close_time`) plus the show id, and the id is used only to resolve the trial timezone
+(`private.show_time_zone`, `20260925181937_myk9_677_show_payments_ledger.sql`). Readers of a
+stored row pass that row's fields. The publish gate passes `NEW`, because on `BEFORE UPDATE` a
+lookup by id still sees the old, valid window (a close moved before the opening would pass), and
+on `BEFORE INSERT` there is no stored row at all. Resolving at read time means a later change to a
 trial's timezone moves the moment with it, which a stored instant would not.
 
 DST: every reader resolves the local time to an instant first and compares instants, never
@@ -101,6 +106,13 @@ Server (one migration, PR 1):
   through the start-date branch, as now). Only if the owner picks D1 option (a) does the first
   branch become "after the closing moment". Rebuild from the latest definition at the time of
   writing.
+- `request_own_entry_class_change` (latest: `20261128043700_myk9_2425_same_day_move_ups_switch.sql`,
+  its closed test at the `entry_close_date` comparison) and `update_own_entry_jump_height`
+  (latest: `20261002151829_myk9_939_jump_height_ownership_fail_closed.sql`): both compare the
+  show-local day with the close day. They read `private.show_entry_window` instead, so after a
+  5:00 PM close an exhibitor can no longer change jump height or ask for a class change when the
+  club disabled post-close requests (`allow_class_changes_after_close`). Rebuild each from its
+  latest definition at the time of writing.
 - `create_show_with_children`: read `entry_open_time` / `entry_close_time` from `p_show`.
 - `private.show_publish_blockers_for`: `entry_dates_out_of_order` compares the moments, so a
   same-day window with open before close passes.
@@ -150,10 +162,40 @@ predicate; callers compare instants, never local strings):
   `useEntryCloseAvailability.ts` gate opening and closing on their own through
   `utils/entryWindowDate.ts` `currentEntryWindowDate`; both move to the helper, so the wizard is
   unavailable before the opening moment and from the closing moment.
+- Entry changes: `pages/MyEntriesPage/modules/dayCheckIn.ts` (`isEntryCloseDayPast`,
+  `isOrderEntryClosePast`) reads the closing moment, and its two callers follow:
+  `changeClassRow.ts` `classChangesClosedByShow` (the "Change class" offer) and
+  `myEntryCardState.ts` (`isPastEntryDeadline`). `services/database/entries/search.ts`
+  `canModifyEntry` has two read paths, the replicated one (`isEntryCloseDayPast`) and
+  `postgrestCanModifyEntry`; both use the moment, and the PostgREST select gains the times. The
+  order's `entryCloseDate` source (`MyEntry`) carries the close time as well. The zone keeps
+  coming from the trials of the order's classes.
+- Pull timing: `features/payments/pullReconciliation.ts` `derivePullTiming` labels a pull
+  `before_close` when the show-local pull day is on or before the close day, so an evening pull
+  after a 5:00 PM close is labelled `before_close` and `getSuggestedPullRefundDecision` suggests
+  a refund. It takes the closing instant and labels by instant (`pulledAt < closes_at`), and its
+  caller `hooks/useEntryManagementData.ts` passes the time. This changes only the suggestion. A
+  refund is still never automatic: a person approves it in the dialog, as now, and this plan
+  does not touch that path.
+- Refresh when the boundary passes. Comparing instants is not enough if nothing re-renders at the
+  boundary. `pages/RegistrationWizardPage/useEntryCloseAvailability.ts` memoizes
+  `getEntryCloseAvailability` on its inputs with no clock, so a wizard left open before the
+  opening stays blocked after it. It reads the shared `hooks/useNow.ts` and arms a timeout for
+  `msUntilEntryDayBoundary` (the opening and the closing moment), so it re-evaluates exactly at
+  the boundary. `pages/exhibitor/AmountDueSection.tsx` uses `useNow(15 * 60 * 1000)`; it adds the
+  same boundary timeout, so "pay by" disappears at the closing moment, not up to 15 minutes
+  later. The landing pages already tick through `useEntryOpenBoundaryTick`. Any new gate that
+  renders Enter or Pay uses the same boundary tick.
 - Pay-by copy: `features/payments/entryCloseDeadline.ts` (`formatEntryCloseDeadline`,
   `formatShowWithEntryCloseDeadline`, rendered by `pages/exhibitor/AmountDueSection.tsx`) says
   "pay by" with the closing time and stops once the closing moment passes, instead of at
-  midnight.
+  midnight. The time must reach the formatter: `services/database/entries/userEntriesSelect.ts`
+  selects only `entry_close_date` today, and `features/payments/entryBalanceSummary.ts` reduces
+  the show to `entryCloseDay` (`toEntryCloseDay(show?.entry_close_date)`), so a 5:00 PM show and
+  an 11:59 PM show are indistinguishable on Amount Due. Add `entry_close_time` to the select, the
+  show shape at `entry_close_date?:` in `entryBalanceSummary.ts`, the per-entry and per-show
+  balance types (`entryCloseDay` gains an `entryCloseTime` beside it, merged the same way as
+  `existing.entryCloseDay`), and the formatter input.
 - Edit Show (`components/panels/edit/ShowEditBasicInfoTab.tsx`, `ShowEditForm.tsx`,
   `ShowEditPanel.helpers.ts`, `ShowEditPanel.types.ts`): drop `dateOnly` for the entry period,
   read both times back and save them. The MYK9-2565 bug class (a saved field reopening at its
@@ -178,11 +220,18 @@ predicate; callers compare instants, never local strings):
   `ShowCreationWizard/showCreationWizardValidation.ts` (today `toDatePart` on each date) compare
   moments, matching `show_publish_blockers_for`: a same-day window with open before close passes,
   the reverse is refused with the same message the server gives.
+- Premium zone: `supabase/functions/generate-premium/index.ts` selects `trials(... )` but not
+  `trials.timezone`, and the result's `show` has no zone. Add `timezone` to the trials select,
+  resolve the entry-window zone with the same rule the server uses (the first trial's, then the
+  `America/New_York` default; `_shared/showTimeZone.ts`), and return it as
+  `show.entryWindowTimeZone`, beside `entryOpenTime` and `entryCloseTime`. Carry it through
+  `types/premium-types.ts` `GeneratedPremium` and `premiumPublishSchema.ts`, which strips
+  undeclared fields. Without it the PDF cannot tell a Central deadline from an Eastern one.
 - Premium: `features/premium/premiumFacts.ts` builds `entry.opens` / `entry.closes` with the time
   and zone ("Monday, December 5, 2026, 8:00 AM Eastern"), so the style bodies change from one
   place. Midnight follows section 2: printed for every show, never suppressed. Three more places
   carry or format the dates on their own: `features/premium/premiumPublishSchema.ts` strips
-  undeclared `show` fields, so it declares both times; `features/premium/pdf/covers/PosterCover.tsx`
+  undeclared `show` fields, so it declares both times and the zone; `features/premium/pdf/covers/PosterCover.tsx`
   (`composeClosing(data.show.entryCloseDate)`) and `features/premium/pdf/AtAGlancePanel.tsx`
   format the raw close date, so they read the facts instead.
 
@@ -222,15 +271,17 @@ behaves exactly as today.
 
 1. **Migration** (alone, never batched): columns, grants, defaults, `show_entry_window`,
    `submit_show_entries`, `create_show_with_children`, `show_publish_blockers_for`, the publish
-   gate trigger and function. After merge: `supabase db push` (owner confirms), then verify
+   gate trigger and function, `request_own_entry_class_change` and `update_own_entry_jump_height`.
+   After merge: `supabase db push` (owner confirms), then verify
    grants on the applied database.
 2. **`stripe-checkout` gate.** After merge: deploy the function (owner confirms).
 3. **Client readers**: shared helper, `getEntryStatus`, entry boundary tick, `useCountdown` and
    all eight styled landing pages, `ShowPublicLanding` (Enter gate and payment note), the
-   registration wizard guards, `entryCloseDeadline`, cart gate, and `isDayOfShowEntry` only if
-   D1 is (a). After merge: next Deploy myK9Show run.
+   registration wizard guards, `entryCloseDeadline` with its balance query and mapper, the boundary refresh, entry-change
+   gates (`dayCheckIn`, `canModifyEntry`), `derivePullTiming`, cart gate, and `isDayOfShowEntry`
+   only if D1 is (a). After merge: next Deploy myK9Show run.
 4. **Premium**: `premiumFacts.ts`, `premiumPublishSchema.ts`, `PosterCover`, `AtAGlancePanel`
-   and `generate-premium`. After merge: deploy `generate-premium` (owner confirms), next Deploy
+   and `generate-premium` (with the zone field). After merge: deploy `generate-premium` (owner confirms), next Deploy
    myK9Show run.
 5. **Writers**: wizard create (`buildCreateShowPayload`, `saveShowAtomicOnline`) and edit mode,
    Edit Show, `showUpdateFields` and the `ReplicatedShowsTable` write path, publish validation
@@ -256,9 +307,13 @@ behaves exactly as today.
     start-date fallback); and an official's entry at 17:01 on the close day of a 17:00 close,
     before the start date: pre-entry fee and flag false under D1 (b), day-of fee and flag true
     under D1 (a). A backfilled show (00:00 / 23:59) otherwise behaves exactly as today.
-  - Publish gate: accepts a same-day window with open before close, refuses the reverse at
+  - Entry changes at 5:00 and 5:01 PM for a 5:00 PM close (club setting off): `update_own_entry_jump_height`
+    and `request_own_entry_class_change` both succeed at 17:00:30 and are refused at 17:01:00;
+    with `allow_class_changes_after_close` on, the class change still succeeds at 17:01.
+  - Publish gate, proposed row: accepts a same-day window with open before close, refuses the reverse at
     publish, and refuses an `UPDATE` that changes only `entry_close_time` of an already-published
-    show to before its opening on the same day.
+    show to before its opening on the same day (the stored window is valid, so only `NEW` shows the
+    error); a `BEFORE INSERT` with close before open is refused though no row exists.
   - PR 6 releases the reserve on the show's local day, not UTC's.
 - Unit tests (clock injected; every gate checked at 4:59 PM and 5:01 PM for a 5:00 PM close):
   - The shared helper, including both DST instants above; `getEntryStatus` at each boundary
@@ -268,11 +323,22 @@ behaves exactly as today.
     and `ShowPublicLanding`, and assert the Enter link is present at 4:59 PM and gone at 5:01 PM
     (the rendered control, not the hook's return value); `ShowPublicLanding`'s payment note at the
     same two minutes.
-  - Registration wizard availability: `getEntryCloseAvailability` and `getEntrySubmitBlocker`
+  - Registration wizard availability: `getEntryCloseAvailability` and `getEntryCloseSubmitBlocker`
     report closed at 5:01 PM and open at 4:59 PM, and not-yet-open one minute before an 8:00 AM
     opening; the wizard page renders its closed state at 5:01 PM.
   - Payment copy: `formatEntryCloseDeadline` prints "pay by December 19 at 5:00 PM" at 4:59 PM and
     no pay-by line at 5:01 PM, as rendered in `AmountDueSection`.
+  - Entry changes: `isOrderEntryClosePast`, `classChangesClosedByShow` and both `canModifyEntry`
+    read paths (replicated and PostgREST) at 4:59 and 5:01 PM; `derivePullTiming` labels a 6:00 PM
+    pull after a 5:00 PM close `after_close`, and `getSuggestedPullRefundDecision` suggests
+    `denied`, while a 4:00 PM pull stays `before_close` (suggestion only, the refund stays human).
+  - Balance query: from a raw entry row with `shows.entry_close_date` and `entry_close_time`
+    `17:00`, run the mapper in `entryBalanceSummary.ts` and render `AmountDueSection`, asserting
+    "pay by December 19 at 5:00 PM", not the 11:59 PM text; a row with `23:59` prints 11:59 PM.
+  - Refresh without remount, fake timers: mount `useEntryCloseAvailability` one minute before an
+    8:00 AM opening, advance the clock across 8:00, and assert it flips to open with no
+    remount; mount `AmountDueSection` at 4:50 PM for a 5:00 PM close, advance to 5:01 PM, and
+    assert the pay-by line and Pay action are gone without waiting for the 15 minute tick.
   - The cart gate at the same two minutes; the `stripe-checkout` gate and `instantInTimeZone` with
     a Deno test.
   - Writers: `buildCreateShowPayload` sending the times; `entryWindowPublishError` and
@@ -285,10 +351,11 @@ behaves exactly as today.
     5:00 PM, so an optimistic local value cannot mask a dropped column.
 - Premium: `allStylesMatrix.test.tsx` and `premiumFacts` tests assert the date, time and zone text
   in every style, including a chosen 12:00 AM opening and a backfilled show (12:00 AM / 11:59
-  PM). One test takes a raw `generate-premium` response with both times, parses it through
-  `premiumPublishSchema`, and renders the PDF, asserting the closing time appears in the
-  `PosterCover` closing block and in `AtAGlancePanel`; dropping either field from the schema
-  fails it.
+  PM). One test takes a raw `generate-premium` response with both times and a
+  Central-time zone, parses it through
+  `premiumPublishSchema`, and renders the PDF, asserting the closing time and "Central" appear in
+  the `PosterCover` closing block and in `AtAGlancePanel`; dropping the times or the zone from
+  the schema fails it.
 - One browser walk: create a show with entries opening tomorrow at 8:00 AM and closing at 5:00 PM,
   publish it, confirm the public page, entry status and premium show both times, then confirm
   Enter appears and disappears at the moments (clock injected in the browser).
@@ -297,10 +364,12 @@ behaves exactly as today.
 
 D1. Day-of fee and registry flag between the closing moment and midnight. Today day-of starts the
 day after the close day (or on the start date, whichever comes first). With a 5:00 PM close, only
-officials can add entries between 5:00 PM and midnight; the question is which fee and flag those
-entries get. Exhibitors are unaffected either way, since they are refused from 5:00 PM.
+officials can add entries between 5:01 PM and midnight; the question is which fee and flag those
+entries get. Exhibitors are unaffected either way: a displayed 5:00 PM close accepts them through 5:00:59 PM
+and refuses them from 5:01 PM (section 2), so the decision takes effect at 5:01 PM.
 
-- (a) Day-of starts at the closing moment. One boundary for everything, but it changes pricing
+- (a) Day-of starts at the closing moment (5:01 PM for a displayed 5:00 PM close, the same
+  instant exhibitors are first refused). One boundary for everything, but it changes pricing
   and the registry flag for those evening entries, and `isDayOfShowEntry` and
   `submit_show_entries` change together.
 - (b) Day-of keeps today's calendar-day rule exactly; the closing time only stops exhibitor

@@ -4,6 +4,7 @@ import type { Show } from '@/types/show-types';
 import type { Trial } from '@/components/trials/types/trial.types';
 import { publicClassesHref } from '@/features/_shared/publicClassesHref';
 import { OfferedClassesSection } from '@/features/_shared/landing/OfferedClassesSection';
+import { ServiceFeeLineSection } from '@/features/_shared/landing/ServiceFeeLineSection';
 import { WithdrawalPolicySection } from '@/features/_shared/landing/WithdrawalPolicySection';
 import { RecordingFeeSection } from '@/features/_shared/landing/RecordingFeeSection';
 import { ScoutingStatementSection } from '@/features/_shared/landing/ScoutingStatementSection';
@@ -125,6 +126,7 @@ export function GazetteLandingPage({
           timezone={data.timezone}
           volumeRoman={data.volumeRoman}
         />
+        <ServiceFeeLineSection className="mx-auto max-w-[1100px] px-6 py-4 md:px-12" />
         <WithdrawalPolicySection
           showId={show?.id}
           className="mx-auto max-w-[1100px] border-b px-6 py-12 md:px-12 md:py-14"

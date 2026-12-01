@@ -98,11 +98,8 @@ describe('QuickInfoCards — service fee line', () => {
 
   it('says the service fee, with a link to how fees work, when online entries are on', () => {
     render(<QuickInfoCards show={openShow} />);
-    expect(screen.getByText(/Plus a 7% service fee when you pay online\./)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'How our fees work' })).toHaveAttribute(
-      'href',
-      '/fees'
-    );
+    expect(screen.getByText(/A service fee applies when you pay online\./)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'How fees work' })).toHaveAttribute('href', '/fees');
   });
 
   it('says nothing about a fee while how the show takes entries is not known yet', () => {

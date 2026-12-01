@@ -13,6 +13,7 @@ import type { Show } from '@/types/show-types';
 import type { Trial } from '@/components/trials/types/trial.types';
 import { STYLED_LANDING_BY_STYLE } from '@/features/_shared/styledLandingRegistry';
 import { PREMIUM_DOWNLOAD_LABEL } from '@/features/_shared/landing/PremiumDownloadSection';
+import { ServiceFeeLineContext } from '@/features/_shared/landing/serviceFeeLineContext';
 import { FinalCtaSection } from '@/features/fieldGuide/landing/sections/FinalCtaSection';
 import type { PremiumStyle } from '@/types/premium-types';
 
@@ -66,6 +67,25 @@ describe.each(STYLES)('%s landing fees and premium download (MYK9-2041)', (_styl
     const text = container.textContent ?? '';
     expect(text).toMatch(/\$\s*32(\.00)?/);
     expect(text).toMatch(/\$\s*47(\.00)?/);
+  });
+
+  it('prints exactly one quiet service-fee line, naming no percentage, when allowed (MYK9-2646)', () => {
+    const { container } = render(
+      <ServiceFeeLineContext.Provider value>
+        <Page show={baseShow} trial={trial} allTrials={[trial]} />
+      </ServiceFeeLineContext.Provider>
+    );
+    expect(screen.getAllByTestId('landing-service-fee')).toHaveLength(1);
+    expect(screen.getByTestId('landing-service-fee')).toHaveTextContent(
+      'A service fee applies when you pay online. How fees work'
+    );
+    expect(screen.getByRole('link', { name: 'How fees work' })).toHaveAttribute('href', '/fees');
+    expect(container.textContent ?? '').not.toMatch(/\d\s*%\s*service fee/i);
+  });
+
+  it('prints no service-fee line unless the page allows it (MYK9-2646)', () => {
+    render(<Page show={baseShow} trial={trial} allTrials={[trial]} />);
+    expect(screen.queryByTestId('landing-service-fee')).toBeNull();
   });
 
   it('makes no refund promise of its own (the club writes its policy, MYK9-1976)', () => {

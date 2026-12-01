@@ -132,30 +132,29 @@ describe('ShowPublicLanding — Enter CTA gate (MYK9-979)', () => {
   });
 });
 
-// MYK9-1963: the service fee is said once on the public page, for a show that takes
-// online entries, before the exhibitor reaches the wizard's third step.
-describe('ShowPublicLanding — service fee line (MYK9-1963)', () => {
+// MYK9-2646: the public page carries no fee banner and exactly one quiet fee line, naming no
+// percentage; the exact amount is shown only where money changes hands (checkout, receipt).
+describe('ShowPublicLanding — service fee line (MYK9-2646)', () => {
   beforeEach(() => {
     feeQuery.state = 'ready';
   });
 
-  it('says the fee, linking how fees work, when online entries are on', () => {
+  it('prints exactly one quiet line and no banner, with no percentage', () => {
     mockViewport(false);
     renderLanding(true);
 
-    const note = screen.getByRole('note', { name: /service fee/i });
-    expect(note).toHaveTextContent('Plus a 7% service fee when you pay online.');
-    expect(screen.getByRole('link', { name: 'How our fees work' })).toHaveAttribute(
-      'href',
-      '/fees'
-    );
+    expect(screen.getAllByText(/A service fee applies when you pay online\./)).toHaveLength(1);
+    expect(screen.queryByText(/7%/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/How our fees work/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('note', { name: /service fee/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'How fees work' })).toHaveAttribute('href', '/fees');
   });
 
   it('says nothing about a fee while the switch is unknown', () => {
     mockViewport(false);
     renderLanding(undefined);
 
-    expect(screen.queryByRole('note', { name: /service fee/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/service fee applies/i)).not.toBeInTheDocument();
   });
 
   it.each(['loading', 'unavailable'] as const)(
@@ -165,7 +164,7 @@ describe('ShowPublicLanding — service fee line (MYK9-1963)', () => {
       mockViewport(false);
       renderLanding(true);
 
-      expect(screen.queryByRole('note', { name: /service fee/i })).not.toBeInTheDocument();
+      expect(screen.queryByText(/service fee applies/i)).not.toBeInTheDocument();
     }
   );
 
@@ -173,6 +172,6 @@ describe('ShowPublicLanding — service fee line (MYK9-1963)', () => {
     mockViewport(false);
     renderLanding(true, { entryOpenDate: isoDay(-30), entryCloseDate: isoDay(-5) });
 
-    expect(screen.queryByRole('note', { name: /service fee/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/service fee applies/i)).not.toBeInTheDocument();
   });
 });

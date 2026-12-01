@@ -4,6 +4,7 @@ import type { Show } from '@/types/show-types';
 import type { Trial } from '@/components/trials/types/trial.types';
 import { publicClassesHref } from '@/features/_shared/publicClassesHref';
 import { OfferedClassesSection } from '@/features/_shared/landing/OfferedClassesSection';
+import { ServiceFeeLineSection } from '@/features/_shared/landing/ServiceFeeLineSection';
 import { WithdrawalPolicySection } from '@/features/_shared/landing/WithdrawalPolicySection';
 import { RecordingFeeSection } from '@/features/_shared/landing/RecordingFeeSection';
 import { ScoutingStatementSection } from '@/features/_shared/landing/ScoutingStatementSection';
@@ -143,6 +144,7 @@ export function MagazineLandingPage({
           fees={data.fees}
           timezone={data.timezone}
         />
+        <ServiceFeeLineSection className="mz-section mx-auto w-full max-w-[1280px] px-6 py-4 md:px-16" />
         <WithdrawalPolicySection
           showId={show?.id}
           className="mz-section mx-auto w-full max-w-[1280px] px-6 py-16 md:px-16 md:py-24"

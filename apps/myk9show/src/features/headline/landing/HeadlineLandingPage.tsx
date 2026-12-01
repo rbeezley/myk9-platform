@@ -13,6 +13,7 @@ import { useCountdown } from '@/features/heritage/hooks/useCountdown';
 import { SeeClassesLink } from '@/features/_shared/SeeClassesLink';
 import { publicClassesHref } from '@/features/_shared/publicClassesHref';
 import { OfferedClassesSection } from '@/features/_shared/landing/OfferedClassesSection';
+import { ServiceFeeLineSection } from '@/features/_shared/landing/ServiceFeeLineSection';
 import { WithdrawalPolicySection } from '@/features/_shared/landing/WithdrawalPolicySection';
 import { RecordingFeeSection } from '@/features/_shared/landing/RecordingFeeSection';
 import { ScoutingStatementSection } from '@/features/_shared/landing/ScoutingStatementSection';
@@ -469,6 +470,7 @@ export function HeadlineLandingPage({
         />
         <Judges data={data} />
         <Particulars data={data} />
+        <ServiceFeeLineSection className="hd-section" />
         <WithdrawalPolicySection showId={show?.id} className="hd-section" />
         <RecordingFeeSection statement={data.recordingFee} className="hd-section" />
         <ScoutingStatementSection statement={data.scoutingStatement} className="hd-section" />
@@ -477,13 +479,11 @@ export function HeadlineLandingPage({
         <ScheduleAndPlan data={data} />
         <Officers data={data} />
         <OfferedClassesSection show={show} className="hd-section" />
-
         <FinalCta data={data} canEnterOnline={canEnterOnline} entryClosed={entryClosed} />
       </main>
       <Footer data={data} />
 
-      {/* MYK9-633: last child, after the footer — see StickyEntryCtaBar's
-          doc comment for why placement matters. */}
+      {/* MYK9-633: last child, after the footer (see StickyEntryCtaBar). */}
       <StickyEntryCtaBar
         entryWizardUrl={data.entryWizardUrl}
         canShowEntryCta={canEnterOnline}

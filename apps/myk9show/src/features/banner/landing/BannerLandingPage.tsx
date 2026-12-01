@@ -4,6 +4,7 @@ import type { Show } from '@/types/show-types';
 import type { Trial } from '@/components/trials/types/trial.types';
 import { publicClassesHref } from '@/features/_shared/publicClassesHref';
 import { OfferedClassesSection } from '@/features/_shared/landing/OfferedClassesSection';
+import { ServiceFeeLineSection } from '@/features/_shared/landing/ServiceFeeLineSection';
 import { WithdrawalPolicySection } from '@/features/_shared/landing/WithdrawalPolicySection';
 import { RecordingFeeSection } from '@/features/_shared/landing/RecordingFeeSection';
 import { ScoutingStatementSection } from '@/features/_shared/landing/ScoutingStatementSection';
@@ -146,6 +147,7 @@ export function BannerLandingPage({
           flag={brandColors.flag}
           flagText={brandColors.flagText}
         />
+        <ServiceFeeLineSection className="bn-section" />
         <WithdrawalPolicySection
           showId={show?.id}
           className="bn-section"

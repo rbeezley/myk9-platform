@@ -1,12 +1,12 @@
 /**
- * The service fee, said once and early (MYK9-1963 phase 1): one line beside the
- * entry fee on the show page, before the exhibitor starts the wizard.
+ * The service fee, said once and quietly (MYK9-1963, MYK9-2646): one line beside the
+ * entry fee on a browsing page, before the exhibitor starts the wizard. It names no
+ * percentage; the exact amount appears only where money changes hands (checkout, receipt).
+ * One component, so the wording lives in one place for the show page and every landing style.
  *
- * The rate is never typed here. It is the live `platform_settings` read the
- * wizard's Payment step prices its breakdown with, so the show page and the
- * Payment step cannot quote different fees. The line appears only when that
- * read is `ready`: while it loads, offline, or after a failed read there is no
- * live rate, and the cart's fallback default quoted as fact would be wrong.
+ * The line appears only when the live `platform_settings` read is `ready` and the rate is
+ * above zero: while it loads, offline, or after a failed read we do not know whether a fee
+ * applies, and a club on a no-fee rate has nothing to disclose.
  *
  * It also appears only where an exhibitor could still enter online: the show
  * takes online entries (the fee is a card-payment fee) and its entry window is
@@ -35,28 +35,28 @@ function exhibitorCouldEnterOnline(show: Show): boolean {
 }
 
 /**
- * The note's label ("7%"), or null when the line must not show: the show offers
- * no online entry to attach a fee to, or the live rates are not read, or the
- * rate is zero (a club on a no-fee rate has nothing to disclose; "Plus a 0%
- * service fee" would only raise the question).
+ * True when the line may show: the show offers online entry to attach a fee to, the live
+ * rates are read, and the rate is above zero.
  */
-export function useServiceFeeLabel(show: Show): string | null {
+export function useServiceFeeApplies(show: Show): boolean {
   const { rates, state } = usePlatformFeeRatesQuery();
-  if (state !== 'ready' || !rates || !exhibitorCouldEnterOnline(show)) return null;
-  const label = formatPlatformFeeLabel(rates);
-  return label === '0%' ? null : label;
+  if (state !== 'ready' || !rates || !exhibitorCouldEnterOnline(show)) return false;
+  return formatPlatformFeeLabel(rates) !== '0%';
 }
 
-export function ServiceFeeNote({ show, className }: ServiceFeeNoteProps) {
-  const label = useServiceFeeLabel(show);
-  if (label === null) return null;
-
+/** The quiet line itself, with no gating: callers decide whether a fee applies. */
+export function ServiceFeeLine({ className }: { className?: string }) {
   return (
     <span className={className}>
-      Plus a {label} service fee when you pay online.{' '}
+      A service fee applies when you pay online.{' '}
       <Link to="/fees" className="underline underline-offset-2">
-        How our fees work
+        How fees work
       </Link>
     </span>
   );
+}
+
+export function ServiceFeeNote({ show, className }: ServiceFeeNoteProps) {
+  if (!useServiceFeeApplies(show)) return null;
+  return <ServiceFeeLine {...(className ? { className } : {})} />;
 }

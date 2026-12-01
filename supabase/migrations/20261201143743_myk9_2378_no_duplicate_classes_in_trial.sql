@@ -11,8 +11,10 @@
 -- a show that already holds a duplicate pair is refused; only that test show does.
 --
 -- SECURITY DEFINER because the duplicate check must see every class in the trial, and
--- the writer's RLS view may not. It reads only public.classes and reveals nothing but
--- the refusal; EXECUTE is revoked from every API role (a trigger needs no EXECUTE).
+-- the writer's RLS view may not. It is an AFTER trigger so the insert/update RLS check has
+-- already admitted the write: a caller RLS would refuse never reaches the lookup, so the
+-- refusal cannot be used to probe whether a class exists in a trial they cannot write to.
+-- EXECUTE is revoked from every API role (a trigger needs no EXECUTE).
 -- Comparison ignores case and surrounding spaces, and treats NULL and '' section alike,
 -- the way the wizard's semanticKey does. Classes with no element (custom disciplines
 -- named only by their title) are not checked.
@@ -67,7 +69,7 @@ REVOKE ALL ON FUNCTION private.classes_reject_duplicate_in_trial() FROM PUBLIC, 
 
 DROP TRIGGER IF EXISTS trg_classes_reject_duplicate_in_trial ON public.classes;
 CREATE TRIGGER trg_classes_reject_duplicate_in_trial
-  BEFORE INSERT OR UPDATE OF trial_id, element, level, section, deleted_at ON public.classes
+  AFTER INSERT OR UPDATE OF trial_id, element, level, section, deleted_at ON public.classes
   FOR EACH ROW
   EXECUTE FUNCTION private.classes_reject_duplicate_in_trial();
 
@@ -92,7 +94,9 @@ WHERE id = 'dec1a55e-0000-0000-0000-000000000040'
     WHERE o.trial_id = 'dededede-0000-0000-0000-000000000021'
       AND o.id <> 'dec1a55e-0000-0000-0000-000000000040'
       AND o.deleted_at IS NULL
-      AND o.element = 'Buried' AND o.level = 'Excellent' AND o.section IS NULL
+      AND lower(btrim(o.element)) = 'buried'
+      AND lower(btrim(coalesce(o.level, ''))) = 'excellent'
+      AND btrim(coalesce(o.section, '')) = ''
   );
 
 COMMIT;

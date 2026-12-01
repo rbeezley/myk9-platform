@@ -65,10 +65,10 @@ values
 
 -- 01..08 on the tier show; 21 on the no-tier show. status_source 'manual' so the
 -- derivation trigger cannot rewrite the fixture status.
-insert into public.classes (id, trial_id, name, element, level, status, status_source, entry_fee)
+insert into public.classes (id, trial_id, name, element, level, section, status, status_source, entry_fee)
 select ('00000000-0000-0000-0000-0000008793' || lpad(n::text, 2, '0'))::uuid,
        '00000000-0000-0000-0000-000000879201', 'MYK9-879 Class ' || n,
-       'Container', 'Novice', 'upcoming', 'manual', 30
+       'Container', 'Novice', 'S' || n, 'upcoming', 'manual', 30
 from generate_series(1, 8) as n;
 insert into public.classes (id, trial_id, name, element, level, status, status_source, entry_fee)
 values ('00000000-0000-0000-0000-000000879321', '00000000-0000-0000-0000-000000879202',

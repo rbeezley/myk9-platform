@@ -76,10 +76,10 @@ VALUES
   ('00000000-0000-0000-0000-000000878a22', '00000000-0000-0000-0000-000000878a12',
    'MYK9-878 Trial 2', (now() AT TIME ZONE 'UTC')::date + 30, 'AKC', 'Scent Work', 'UTC');
 
-INSERT INTO public.classes (id, trial_id, name, element, level, status, status_source, entry_fee)
+INSERT INTO public.classes (id, trial_id, name, element, level, section, status, status_source, entry_fee)
 SELECT ('00000000-0000-0000-0000-0000008783' || lpad(n::text, 2, '0'))::uuid,
        '00000000-0000-0000-0000-000000878a21', 'MYK9-878 Class ' || n,
-       'Container', 'Novice', 'upcoming', 'manual', 30
+       'Container', 'Novice', 'S' || n, 'upcoming', 'manual', 30
 FROM generate_series(1, 6) AS n;
 INSERT INTO public.classes (id, trial_id, name, element, level, status, status_source, entry_fee)
 VALUES ('00000000-0000-0000-0000-000000878331', '00000000-0000-0000-0000-000000878a22',

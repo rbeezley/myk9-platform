@@ -11,6 +11,7 @@ import { fetchPublicEntryCountsByShow } from '@/services/database/_shared/entryC
 import type { Show } from '@/types/show-types';
 import { useShowOfficials } from '@/hooks/queries/useShowOfficials';
 import { pickLateEntryContact } from './lateEntryContactContext';
+import { useReplicatedClubName } from './useReplicatedClubName';
 import { buildLandingData, type LandingData, type LandingJudgesState } from './landingData';
 
 export function useLandingShowData(
@@ -96,20 +97,14 @@ export function useLandingShowData(
   });
   const committee = committeeQuery.data;
 
-  return useMemo(
-    () =>
-      buildLandingData(
-        show,
-        currentTrial,
-        allTrials,
-        entryCount,
-        judgeAssignments,
-        judgesState,
-        secretary,
-        clubOfficers,
-        committee
-      ),
-    [
+  // MYK9-2612: a show held without its club's name takes it from the clubs replica.
+  const replicaClubName = useReplicatedClubName(
+    show?.clubId,
+    isAuthenticatedUser && !authLoading && !show?.clubName?.trim()
+  );
+
+  return useMemo(() => {
+    const data = buildLandingData(
       show,
       currentTrial,
       allTrials,
@@ -118,7 +113,19 @@ export function useLandingShowData(
       judgesState,
       secretary,
       clubOfficers,
-      committee,
-    ]
-  );
+      committee
+    );
+    return data.clubName || !replicaClubName ? data : { ...data, clubName: replicaClubName };
+  }, [
+    replicaClubName,
+    show,
+    currentTrial,
+    allTrials,
+    entryCount,
+    judgeAssignments,
+    judgesState,
+    secretary,
+    clubOfficers,
+    committee,
+  ]);
 }

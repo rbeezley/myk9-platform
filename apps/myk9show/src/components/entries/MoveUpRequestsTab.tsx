@@ -49,7 +49,7 @@ import { ClassChangeRequestCard } from './ClassChangeRequestCard';
 import { ClassChangeDeclineDialog } from './ClassChangeDeclineDialog';
 import { MoveUpApproveDialog } from './MoveUpApproveDialog';
 import {
-  readListData,
+  readListDataWhenSynced,
   requestFeeNote,
   type ListData,
   type MoveUpRequest,
@@ -128,7 +128,7 @@ export const MoveUpRequestsTab: React.FC<MoveUpRequestsTabProps> = ({ showId, on
       setIsLoading(true);
       setError(null);
       try {
-        apply(await readListData(showId));
+        apply(await readListDataWhenSynced(showId));
       } catch (_err) {
         setError(MOVE_UP_COPY.loadFailed);
       } finally {
@@ -145,7 +145,7 @@ export const MoveUpRequestsTab: React.FC<MoveUpRequestsTabProps> = ({ showId, on
     setIsLoading(true);
     setError(null);
     try {
-      apply(await readListData(showId));
+      apply(await readListDataWhenSynced(showId));
     } catch (_err) {
       setError(MOVE_UP_COPY.loadFailed);
     } finally {

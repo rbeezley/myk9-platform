@@ -17,6 +17,9 @@ import {
   type ClassChangeRequestDetails,
   type RequestedClassFacts,
 } from '@/services/database/entries/classChangeRequests';
+import { onlineManager } from '@tanstack/react-query';
+import { hasShowEntriesSynced } from '@/services/replication/entriesShowSyncState';
+import { replicatedEntriesTable } from '@/services/replication/ReplicatedEntriesTable';
 import {
   classChangeFeeDifference,
   secretaryFeeDifferenceText,
@@ -87,6 +90,40 @@ export async function readListData(showId: string): Promise<ListData> {
     details,
     requestedClasses,
   };
+}
+
+/**
+ * How long the tab keeps its spinner up waiting for a cold show's sync before it
+ * shows the error card. `onlineManager` trusts the browser's online flag, which
+ * stays true on stalled venue wifi, so the wait needs its own end.
+ */
+export const COLD_SYNC_WAIT_MS = 30_000;
+
+/**
+ * A never-synced show's first read can lose the 3 s race against its own sync
+ * (MYK9-2668). That is still loading, not a failure: when a first read fails
+ * while the show has not synced on this device and the browser is online,
+ * `sync` joins the sync already running for the show, so wait for it (at most
+ * COLD_SYNC_WAIT_MS) and read once more. Offline, an already-synced show, a
+ * failed or slow sync, and a failed second read all keep the error card with
+ * Try again. One wait and one re-read, never a loop.
+ */
+export async function readListDataWhenSynced(showId: string): Promise<ListData> {
+  const first = await readListData(showId);
+  if (first.requests !== null) return first;
+  if (!onlineManager.isOnline() || (await hasShowEntriesSynced(showId))) return first;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<false>(resolve => {
+    timer = setTimeout(() => resolve(false), COLD_SYNC_WAIT_MS);
+  });
+  const synced = await Promise.race([
+    replicatedEntriesTable.sync(showId).then(
+      result => result.success === true,
+      () => false
+    ),
+    deadline,
+  ]).finally(() => clearTimeout(timer));
+  return synced ? readListData(showId) : first;
 }
 
 /**

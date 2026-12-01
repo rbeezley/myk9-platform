@@ -84,6 +84,31 @@ describe('PaymentStep — wait-list is free copy (MYK9-1013)', () => {
     expect(document.body.textContent).not.toMatch(/never charged(?! just for joining)/i);
   });
 
+  it('hides the payment-method picker when every selected class is a waitlist request (MYK9-2673)', () => {
+    render(
+      <PaymentStepHarness
+        {...baseProps}
+        paymentMethod="credit_card"
+        waitlistClassIds={new Set(['class-1'])}
+        waitlistOnly
+      />
+    );
+    expect(screen.getByText(/joining a waitlist is free/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Credit\/Debit Card/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/select a payment method/i)).not.toBeInTheDocument();
+  });
+
+  it('keeps the picker for a mixed cart with a waitlist request', () => {
+    render(
+      <PaymentStepHarness
+        {...baseProps}
+        paymentMethod="credit_card"
+        waitlistClassIds={new Set(['class-1'])}
+      />
+    );
+    expect(screen.getByRole('button', { name: /Credit\/Debit Card/i })).toBeInTheDocument();
+  });
+
   it('shows nothing about wait lists when no selected class is a wait-list request', () => {
     render(<PaymentStepHarness {...baseProps} />);
     expect(screen.queryByText(/joining a waitlist is free/i)).not.toBeInTheDocument();

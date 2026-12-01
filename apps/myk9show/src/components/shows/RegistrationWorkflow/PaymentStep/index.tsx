@@ -37,6 +37,7 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
   onRetryAvailability,
   waitlistClassIds = new Set(),
   blockedClassIds = new Set(),
+  waitlistOnly = false,
   paymentResolution,
   juniorDeclaration,
 }) => {
@@ -115,7 +116,9 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
         <p className="text-sm text-muted-foreground mt-1">
           {staffWorkflow
             ? 'Record how the exhibitor paid, or that they will pay at the show.'
-            : 'Review your fees and select a payment method.'}
+            : waitlistOnly
+              ? 'Nothing is due today. Review your waitlist request.'
+              : 'Review your fees and select a payment method.'}
         </p>
       </div>
 
@@ -219,9 +222,10 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
           allowDeskPayment={canRecordDeskPayment}
           formHeldCents={formHeldCents}
         />
-      ) : (
+      ) : waitlistOnly ? null : (
         <PaymentMethodSelector
           paymentMethod={effectivePaymentMethod}
+          hostingClubName={show?.clubName}
           onPaymentMethodChange={handlePaymentMethodSelect}
           onPaymentDetailsChange={onPaymentDetailsChange}
           getInitialDetails={getPaymentDetails}

@@ -51,6 +51,12 @@ export interface PaymentStepProps {
   /** Selected classes that are full and cannot accept a wait-list request. */
   blockedClassIds?: ReadonlySet<string> | undefined;
   /**
+   * MYK9-2673: every selected class is a waitlist request, so nothing is due.
+   * The exhibitor's method picker is hidden; the preselected method is still
+   * written back, and the submit charges nothing.
+   */
+  waitlistOnly?: boolean | undefined;
+  /**
    * MYK9-879: the exhibitor's per-dog junior-handler declarations, owned by the
    * page so the entries panel prices the same set. Omitted = no control.
    */
@@ -93,6 +99,8 @@ export interface FeeCalculationResult {
 /** Props for the PaymentMethodSelector sub-component. */
 export interface PaymentMethodSelectorProps {
   paymentMethod: PaymentMethod | '';
+  /** The show's hosting club, named as the check payee when known. */
+  hostingClubName?: string | undefined;
   onPaymentMethodChange: (method: PaymentMethod) => void;
   /** Fired whenever any payment-detail field changes (check number, date, reference, notes). */
   onPaymentDetailsChange?: ((details: PaymentDetails) => void) | undefined;

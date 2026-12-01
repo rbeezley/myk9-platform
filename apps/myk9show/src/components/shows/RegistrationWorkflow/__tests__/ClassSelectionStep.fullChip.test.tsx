@@ -50,7 +50,7 @@ describe('ElementCard — full chip reason (MYK9-515)', () => {
   });
 
   it('shows the reason alongside the waitlist badge, which says nothing about why', () => {
-    const waitlistReason = "The judge's Saturday is full — you can join the waitlist.";
+    const waitlistReason = "The judge's Saturday is full. You can join the waitlist.";
     renderCard([
       {
         ...baseLevel,

@@ -225,6 +225,8 @@ describe('EntriesPanel before payment', () => {
     expect(aside().getAllByText('No classes yet')).toHaveLength(2);
     expect(aside().getByText('0 classes')).toBeInTheDocument();
     expect(aside().getByText('$0.00')).toBeInTheDocument();
+    // MYK9-2673: nothing is charged on $0, so no service fee is promised.
+    expect(aside().queryByText(/service fee/i)).not.toBeInTheDocument();
   });
 
   it('shows the total once per rendering, not twice', () => {

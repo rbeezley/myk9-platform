@@ -99,7 +99,9 @@ export const EntriesPanelTotals: React.FC<EntriesPanelTotalsProps> = ({
       </div>
 
       {!payment ? (
-        !staffWorkflow && (
+        // MYK9-2673: no service fee is charged on $0 (a waitlist-only selection).
+        !staffWorkflow &&
+        !(capacityReady && entryFeeCents === 0) && (
           <p className="text-xs text-muted-foreground">Plus a service fee, shown at payment.</p>
         )
       ) : (

@@ -76,6 +76,8 @@ interface WorkflowStepContentProps {
   onRetryAvailability?: (() => void) | undefined;
   waitlistClassIds?: ReadonlySet<string> | undefined;
   blockedClassIds?: ReadonlySet<string> | undefined;
+  /** MYK9-2673: every selected class is a waitlist request; nothing is due. */
+  waitlistOnly?: boolean | undefined;
   /** Armband assignments from the RPC call */
   armbandAssignments?: ArmbandAssignment[];
   entryOutcomes?: EntrySubmissionOutcome[] | undefined;
@@ -125,6 +127,7 @@ export function WorkflowStepContent({
   onRetryAvailability,
   waitlistClassIds = new Set(),
   blockedClassIds = new Set(),
+  waitlistOnly = false,
   armbandAssignments,
   entryOutcomes,
   createdEntryOutcomes,
@@ -415,6 +418,7 @@ export function WorkflowStepContent({
             onRetryAvailability={onRetryAvailability}
             waitlistClassIds={waitlistClassIds}
             blockedClassIds={blockedClassIds}
+            waitlistOnly={waitlistOnly}
           />
         </PaymentErrorBoundary>
       )}

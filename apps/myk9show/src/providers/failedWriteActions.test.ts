@@ -191,7 +191,7 @@ describe('Try again online with no uplink (MYK9-2609)', () => {
     expect(TRY_AGAIN_TIMEOUT_MS).toBeLessThanOrEqual(10000);
   });
 
-  it('Discard is independent of a pending Try again', async () => {
+  it('discardFailedWrites does not wait on a pending Try again (the notice still runs one action at a time)', async () => {
     vi.stubGlobal('navigator', { onLine: true });
     const queue = makeQueue();
     queue.retryFailedMutation.mockImplementation(neverResolves);
@@ -203,7 +203,7 @@ describe('Try again online with no uplink (MYK9-2609)', () => {
     expect(queue.discardFailedMutation).toHaveBeenCalledWith('m1');
   });
 
-  it('leaves no pending timer and no stuck flag when the person navigates away', async () => {
+  it('leaves no pending timer and no stuck flag (the action holds no component state to unmount)', async () => {
     vi.useFakeTimers();
     vi.stubGlobal('navigator', { onLine: true });
     const queue = makeQueue();

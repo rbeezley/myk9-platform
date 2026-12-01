@@ -395,9 +395,9 @@ describe('runTripwire --merge migration hold (MYK9-2662)', () => {
     expect(calls.filter(c => c[0] === 'gh').length).toBe(30);
   });
 
-  it('warns on main without --pr instead of failing', () => {
+  it('cannot decide on main without --pr (it cannot see the PR)', () => {
     const { result, calls } = run(['--merge'], { branch: 'main' });
-    expect(result.code).toBe(0);
+    expect(result.code).toBe(2);
     expect(result.reason).toContain('pass --pr <n>');
     expect(calls.some(c => c[0] === 'git' && c[1] === 'diff')).toBe(false);
   });

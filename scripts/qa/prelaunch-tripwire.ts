@@ -18,7 +18,7 @@
  *      do not merge. An attended session passes `--accept-migration-hold` to get
  *      exit 0 (the message is still printed). The change is `--pr <n>`'s added
  *      files, or, without it, `origin/main...HEAD`; merges run from `main`, where
- *      that diff is empty, so `--merge` there without `--pr` warns that it is blind.
+ *      that diff is empty, so `--merge` there without `--pr` exits 2 (cannot decide).
  *
  * A fourth check, MYK9-1527, runs by default: every 14-digit migration version
  * in origin/main's supabase/migrations/ must be in
@@ -313,8 +313,8 @@ function addedFiles(pr: string | null, command: Command): string[] | null {
       // Keep files new to the tree: added, or copied/renamed to a new name (a re-timestamped
       // migration is a new version to the database). A short page is the last one.
       for (const row of rows) {
-        const match = /^(added|copied|renamed) (.+)$/.exec(row);
-        if (match) files.push(match[2]);
+        const name = /^(?:added|copied|renamed) (.+)$/.exec(row)?.[1];
+        if (name) files.push(name);
       }
       if (rows.length < 100) return files;
     }
@@ -337,10 +337,12 @@ function applyMigrationHold(
     } catch {
       return { code: 2, reason: 'could not tell which branch this checkout is on' };
     }
+    // Merges run from main, where the branch diff is empty: without --pr this cannot see the
+    // PR's migrations, so it cannot decide (fail closed, never a blind pass).
     if (branch === 'main')
       return {
-        ...result,
-        reason: `${result.reason}; WARNING: on main, so the PR's migrations are invisible here: pass --pr <n> to check them`,
+        code: 2,
+        reason: "on main, so the PR's migrations are invisible here: pass --pr <n> to check them",
       };
   }
   const files = addedFiles(args.pr, command);

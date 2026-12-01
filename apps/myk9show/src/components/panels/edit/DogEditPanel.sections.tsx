@@ -253,7 +253,7 @@ export const BasicInfoTab: React.FC<BasicInfoTabProps> = ({
             </Select>
           </FormField>
 
-          <FormField label="Date of Birth" fieldId="dateOfBirth" required error={dobError}>
+          <FormField label="Date of Birth" fieldId="dateOfBirth" error={dobError}>
             <Input
               id="dateOfBirth"
               type="date"

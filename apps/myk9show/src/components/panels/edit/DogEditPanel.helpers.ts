@@ -12,8 +12,8 @@ export const dogFormSchema = z.object({
   gender: z.string().min(1, 'Please select a sex'),
   dateOfBirth: z
     .string()
-    .min(1, 'Please enter a date of birth')
-    .refine(val => !isFutureDob(val), 'Date of birth cannot be in the future'),
+    // MYK9-2648: optional. A missing one is a checklist warning on the entry, never a refusal.
+    .refine(val => !val || !isFutureDob(val), 'Date of birth cannot be in the future'),
   color: z.string(),
   weight: z.string(),
   height: z.string(),

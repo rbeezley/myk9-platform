@@ -196,7 +196,6 @@ export const BasicInfoTab: React.FC<BasicInfoTabProps> = ({
           <FormField
             label="Date of Birth"
             fieldId="dateOfBirth"
-            required
             error={form.getError('dateOfBirth')}
           >
             <Input

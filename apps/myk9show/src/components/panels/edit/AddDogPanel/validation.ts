@@ -104,8 +104,9 @@ export const addDogSchema = z.object({
     .refine(v => v !== '', 'Please select a sex'),
   dateOfBirth: z
     .string()
-    .min(1, 'Please enter a date of birth')
+    // MYK9-2648: optional. A missing one is a checklist warning on the entry, never a refusal.
     .superRefine((val, ctx) => {
+      if (!val) return;
       const d = parseStrictDob(val);
       if (!d) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Please enter a valid date' });
@@ -179,7 +180,6 @@ export const isTabValid = (tab: string, formData: DogFormData): boolean => {
       return !!(
         formData.callName?.trim() &&
         formData.gender &&
-        formData.dateOfBirth &&
         formData.ownerId
       );
     case 'registration':

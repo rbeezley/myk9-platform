@@ -131,6 +131,11 @@ describe('addDogSchema', () => {
     expect(result.success).toBe(false);
   });
 
+  // MYK9-2648: a date of birth is optional; a missing one is a checklist warning, never a refusal.
+  it('accepts a dog with no date of birth', () => {
+    expect(addDogSchema.safeParse(validFormData({ dateOfBirth: '' })).success).toBe(true);
+  });
+
   it('rejects future date of birth', () => {
     const result = addDogSchema.safeParse(validFormData({ dateOfBirth: '2030-01-01' }));
     expect(result.success).toBe(false);
@@ -277,7 +282,18 @@ describe('addDogSchema', () => {
 });
 
 describe('isTabValid', () => {
-  it('basic tab requires callName, gender, dateOfBirth, ownerId', () => {
+  it('basic tab no longer needs a dateOfBirth (MYK9-2648)', () => {
+    const data = {
+      ...createInitialFormData(),
+      callName: 'Rex',
+      gender: 'Male' as const,
+      dateOfBirth: '',
+      ownerId: 'p-1',
+    };
+    expect(isTabValid('basic', data)).toBe(true);
+  });
+
+  it('basic tab requires callName, gender, ownerId', () => {
     const data = {
       ...createInitialFormData(),
       callName: 'Rex',

@@ -19,7 +19,7 @@ import { EntryFormChecklist } from './EntryFormChecklist';
 import type { RegistrationNumberDoor } from './registrationNumberDoor';
 import { EntryFormFooter } from './EntryFormFooter';
 import { EntryFormHeaderMenu } from './EntryFormHeaderMenu';
-import { buildFormChecklist, entryDogKey } from './formChecklist';
+import { buildFormChecklist, entryDogKey, type BirthDateDoor } from './formChecklist';
 import { EntryFormCheckInProvider, useEntryFormCheckIn } from './useEntryFormCheckIn';
 import { useEnrollmentDialogControls } from './useEnrollmentDialogControls';
 import type { EntriesRefresh } from '@/components/entries/management/checkInDesk/entriesRefresh';
@@ -38,6 +38,8 @@ interface EntryFocusedRegistrationProps extends Omit<EnrollmentCardProps, 'group
   onRefreshEntries?: EntriesRefresh | undefined;
   /** Where the checklist's "Add number" goes for a held entry (MYK9-2591). */
   registrationNumberDoor?: ((entry: EntryManagementEntry) => RegistrationNumberDoor) | undefined;
+  /** Where the checklist's "no date of birth" warning opens the dog's edit (MYK9-2648). */
+  birthDateDoor?: BirthDateDoor | undefined;
 }
 
 const reviewLabel = getRegistrationReviewLabel;
@@ -49,6 +51,7 @@ export function EntryFocusedRegistration({
   focusHeadingOnMount = false,
   onRefreshEntries,
   registrationNumberDoor,
+  birthDateDoor,
   ...enrollmentCardProps
 }: EntryFocusedRegistrationProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -69,7 +72,12 @@ export function EntryFocusedRegistration({
   const registration = loadedRegistration;
   const [noteFocusRequest, setNoteFocusRequest] = useState(0);
   const controls = useEnrollmentDialogControls(registration, enrollmentCardProps.paymentLedger);
-  const checklist = buildFormChecklist(registration, controls, checkIn.eligibleIds);
+  const checklist = buildFormChecklist(
+    registration,
+    controls,
+    checkIn.eligibleIds,
+    birthDateDoor?.missing
+  );
   // The checklist owns "Assign armband" for each dog it lists (MYK9-1672); the entry cards below
   // keep only "Change armband". A dog the checklist does not list keeps the card's Assign.
   const checklistArmbandDogs = new Set(
@@ -181,6 +189,7 @@ export function EntryFocusedRegistration({
           onBulkStatusChange={onBulkStatusChange}
           onOpenArmbandDialog={enrollmentCardProps.onOpenArmbandDialog}
           registrationNumberDoor={registrationNumberDoor}
+          birthDateDoor={birthDateDoor}
           onCheckInAll={entryIds => void checkIn.checkIn(registration.exhibitorName, entryIds)}
           checkInBusy={checkIn.busyIds.size > 0}
           checkInUnknown={checkIn.scheduleFailed}

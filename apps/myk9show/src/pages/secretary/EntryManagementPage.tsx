@@ -49,6 +49,7 @@ import { EntryManagementUnresolvedShow } from './EntryManagementUnresolvedShow';
 import { EntryManagementExceptionPanes } from './EntryManagementExceptionPanes';
 import { useRegistrationNeededEntries } from '@/hooks/useRegistrationNeededEntries';
 import { useRegistrationNumberLauncher } from '@/components/entries/useRegistrationNumberLauncher';
+import { useDogBirthDateDoor } from '@/components/entries/useDogBirthDateDoor';
 import { buildRegistrationNumberDoor } from '@/components/entries/management/registrationNumberDoor';
 import { registerCommandMenuContext } from '@/features/command-menu/commandMenuContextStore';
 import { useManagementRefreshAfterWrite } from '@/hooks/storedManagementEntries';
@@ -200,6 +201,8 @@ const EntryManagementPage: React.FC = () => {
     ready: registrationNeeded.isReady,
     requestNumber: registrationNumber.requestNumber,
   });
+  // MYK9-2648: the checklist's "no date of birth" warning opens the dog's own Edit panel.
+  const birthDate = useDogBirthDateDoor();
   // Pull / Withdraw on a held entry is the registration's own entry form (one concern,
   // one page): focus it in the All view rather than re-implement those actions here.
   const openEntryForm = (entry: EntryManagementEntry) => {
@@ -487,6 +490,7 @@ const EntryManagementPage: React.FC = () => {
                     onCheckInStatusChange={handleCheckInStatusChange}
                     onOpenEditEntry={openEditEntry}
                     registrationNumberDoor={registrationNumberDoor}
+                    birthDateDoor={birthDate.door}
                     onOpenArmbandDialog={entry =>
                       setArmbandDialog({
                         open: true,
@@ -520,6 +524,7 @@ const EntryManagementPage: React.FC = () => {
                 </EntryPullProvider>
               </TrialSecretaryAccessProvider>
               {registrationNumber.dialogs}
+              {birthDate.dialogs}
             </div>
           )}
         </>

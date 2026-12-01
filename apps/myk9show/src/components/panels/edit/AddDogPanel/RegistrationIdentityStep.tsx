@@ -137,15 +137,14 @@ export const RegistrationIdentityStep: React.FC<RegistrationIdentityStepProps> =
     else void findDog();
     return true;
   };
-  const advanceLatest = useRef(advance);
-  advanceLatest.current = advance;
+  // Re-registered after every render so the footer always runs this render's phase and fields.
   useEffect(() => {
     if (!advanceRef) return;
-    advanceRef.current = () => advanceLatest.current();
+    advanceRef.current = advance;
     return () => {
       advanceRef.current = null;
     };
-  }, [advanceRef]);
+  });
 
   return (
     <div className="space-y-4">

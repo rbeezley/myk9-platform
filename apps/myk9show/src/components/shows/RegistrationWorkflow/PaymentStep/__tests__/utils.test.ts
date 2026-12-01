@@ -12,9 +12,11 @@ import {
   getShowEntryFee,
   calculateTotalFees,
   getEffectivePaymentMethod,
+  isDeskMethodAllowed,
+  type DeskGrants,
   type ShowFeeInfo,
 } from '../utils';
-import type { ClassSelectionData } from '@/types/show-registration-types';
+import type { ClassSelectionData, PaymentMethod } from '@/types/show-registration-types';
 
 describe('getShowEntryFee — zero-fee handling', () => {
   it('returns 0 (not $25) when classEntryFee is explicitly 0 and no show info', () => {
@@ -260,33 +262,24 @@ describe('getEffectivePaymentMethod', () => {
     }
   });
 
-  it('puts a desk-only method out of force when desk payment is not allowed (MYK9-2520)', () => {
-    for (const method of ['secretary_paid', 'group_payment', 'waived'] as const) {
-      expect(
-        getEffectivePaymentMethod({
-          paymentMethod: method,
-          acceptedMethods: both,
-          cardCheckoutAvailable: false,
-          canUseDeskPaymentActions: false,
-        })
-      ).toBe('');
-      expect(
-        getEffectivePaymentMethod({
-          paymentMethod: method,
-          acceptedMethods: both,
-          cardCheckoutAvailable: false,
-          canUseDeskPaymentActions: true,
-        })
-      ).toBe(method);
-    }
-    expect(
+  it('puts a desk-only method out of force unless the grants cover it (MYK9-2520)', () => {
+    const resolve = (paymentMethod: PaymentMethod, deskGrants: DeskGrants) =>
       getEffectivePaymentMethod({
-        paymentMethod: 'check',
+        paymentMethod,
         acceptedMethods: both,
         cardCheckoutAvailable: false,
-        canUseDeskPaymentActions: false,
-      })
-    ).toBe('check');
+        deskGrants,
+      });
+    const none = { onThisShow: false, canMarkPayment: false, canOverrideFees: false };
+    for (const method of ['secretary_paid', 'group_payment', 'waived'] as const) {
+      expect(resolve(method, none)).toBe('');
+    }
+    const all = { onThisShow: true, canMarkPayment: true, canOverrideFees: true };
+    for (const method of ['secretary_paid', 'group_payment', 'waived'] as const) {
+      expect(resolve(method, all)).toBe(method);
+    }
+    expect(resolve('check', none)).toBe('check');
+    expect(resolve('cash', none)).toBe('cash');
   });
 
   it('leaves an unset method unset', () => {
@@ -374,5 +367,39 @@ describe('getShowEntryFee — the show zone decides the tier (MYK9-642 round 1, 
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-11-07T05:30:00Z'));
     expect(getShowEntryFee({ ...HEARTLAND, entryWindowTimezone: 'America/New_York' })).toBe(35);
+  });
+});
+
+describe('isDeskMethodAllowed (MYK9-2520)', () => {
+  const grants = (over: Partial<DeskGrants>): DeskGrants => ({
+    onThisShow: true,
+    canMarkPayment: false,
+    canOverrideFees: false,
+    ...over,
+  });
+
+  it('paid-at-desk and group payment need mark_payment on this show', () => {
+    for (const method of ['secretary_paid', 'group_payment'] as const) {
+      expect(isDeskMethodAllowed(method, grants({ canMarkPayment: true }))).toBe(true);
+      expect(isDeskMethodAllowed(method, grants({ canOverrideFees: true }))).toBe(false);
+      expect(isDeskMethodAllowed(method, grants({ canMarkPayment: true, onThisShow: false }))).toBe(
+        false
+      );
+    }
+  });
+
+  it('a free entry needs override_fees on this show', () => {
+    expect(isDeskMethodAllowed('waived', grants({ canOverrideFees: true }))).toBe(true);
+    expect(isDeskMethodAllowed('waived', grants({ canMarkPayment: true }))).toBe(false);
+    expect(
+      isDeskMethodAllowed('waived', grants({ canOverrideFees: true, onThisShow: false }))
+    ).toBe(false);
+  });
+
+  it('every other method, and an unset one, is allowed to anyone', () => {
+    const none = grants({ onThisShow: false });
+    for (const method of ['credit_card', 'check', 'cash', 'form_money', ''] as const) {
+      expect(isDeskMethodAllowed(method, none)).toBe(true);
+    }
   });
 });

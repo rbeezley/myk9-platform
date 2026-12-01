@@ -29,7 +29,11 @@ vi.mock('@/services/LoggingService', () => ({
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 vi.mock('@/hooks/useAuthContext', () => ({
-  useAuthContext: () => ({ user: { id: 'user-1' }, userWithRoles: null }),
+  useAuthContext: () => ({
+    user: { id: 'user-1' },
+    userWithRoles: null,
+    hasPermission: () => false,
+  }),
 }));
 vi.mock('@/hooks/useRegistrationPermissions', () => ({
   useRegistrationPermissions: () => ({

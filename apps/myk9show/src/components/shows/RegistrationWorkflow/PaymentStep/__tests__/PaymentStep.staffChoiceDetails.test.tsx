@@ -51,6 +51,8 @@ function StaffStep() {
         cardCheckoutAvailable: false,
         isOnBehalf: true,
         canUseDeskPaymentActions: true,
+        canMarkPayment: true,
+        canOverrideFees: true,
       })}
       selectedDogs={['dog-1']}
       paymentMethod={method}

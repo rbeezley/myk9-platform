@@ -16,6 +16,9 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/hooks/useAuthContext', () => ({ useAuthContext: mocks.useAuthContext }));
 vi.mock('@/store/showStore', () => ({ useShowStore: mocks.useShowStore }));
+vi.mock('@/hooks/useRBAC', () => ({
+  useRBAC: () => ({ hasPermission: () => true, isLoading: false }),
+}));
 vi.mock('@/hooks/useRegistrationPermissions', () => ({
   useRegistrationPermissions: mocks.useRegistrationPermissions,
 }));

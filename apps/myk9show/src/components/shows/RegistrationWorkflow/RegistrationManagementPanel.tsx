@@ -38,6 +38,8 @@ interface RegistrationManagementPanelProps {
   onSendEmail?: (() => void) | undefined;
   onStatusChange?: ((dogId: string, status: EntryStatus) => void) | undefined;
   onArmbandAssign?: ((dogId: string, armband: string) => void) | undefined;
+  /** MYK9-2520: shown only to officials of this show's club. Defaults to false. */
+  allowManage?: boolean | undefined;
 }
 
 export const RegistrationManagementPanel: React.FC<RegistrationManagementPanelProps> = ({
@@ -48,6 +50,7 @@ export const RegistrationManagementPanel: React.FC<RegistrationManagementPanelPr
   entryStatus,
   paymentStatus,
   paymentMethod,
+  allowManage = false,
   armbandAssignments,
   onDownloadReceipt,
   onSendEmail,
@@ -61,6 +64,8 @@ export const RegistrationManagementPanel: React.FC<RegistrationManagementPanelPr
   const getArmbandForDog = (dogId: string) => {
     return armbandAssignments.find(a => a.dogId === dogId);
   };
+
+  if (!allowManage) return null;
 
   return (
     <PermissionGuard permission="registration:manage_status" showFallback={false}>

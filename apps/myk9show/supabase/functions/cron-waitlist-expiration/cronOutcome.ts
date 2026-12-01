@@ -1,19 +1,12 @@
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.49.1';
 import type { ExpiredWaitlistOffer } from '../_shared/waitlistExpiration.ts';
 import type { AlertRowOptions, AlertDeliveryOptions } from '../_shared/alertAdminCore.ts';
-import type { AlertMatch, OpenAlertRow } from '../_shared/alertResolve.ts';
+import type { AlertMatch } from '../_shared/alertResolve.ts';
 import {
   runWithBestEffortCronCheckIn,
   type CronCheckInClient,
 } from '../_shared/sentryCronCheckIn.ts';
-import {
-  legacyAlertHoldsMissedNotice,
-  MISSED_NOTICE_KEY_PREFIX,
-  MISSED_NOTICE_TITLE,
-  missedNoticeSentence,
-  missedNotices,
-  plainWaitlistFailure,
-} from './cronFailureCopy.ts';
+import { plainWaitlistFailure } from './cronFailureCopy.ts';
 
 const MONITOR_SLUG = 'cron-waitlist-expiration';
 // Every failure alert of this job carries this key prefix; the alert's source is
@@ -73,12 +66,7 @@ export async function runMonitoredWaitlistCron<T extends CronResults>(args: {
     options: AlertRowOptions & AlertDeliveryOptions
   ) => Promise<unknown>;
   /** Closes this job's open failure alerts once a run succeeds. Never throws in production. */
-  resolveAlerts?: (
-    source: string,
-    match: AlertMatch,
-    note: string,
-    only?: (row: OpenAlertRow) => boolean
-  ) => Promise<number>;
+  resolveAlerts?: (source: string, match: AlertMatch, note: string) => Promise<number>;
   headers?: Record<string, string>;
   now?: () => Date;
   logger?: Pick<Console, 'warn' | 'error'>;
@@ -104,10 +92,7 @@ export async function runMonitoredWaitlistCron<T extends CronResults>(args: {
       await args.resolveAlerts?.(
         MONITOR_SLUG,
         { dedupeKeyPrefix: DEDUPE_PREFIX },
-        `Closed on its own: the next waitlist expiry run succeeded at ${now().toISOString()}.`,
-        // Older run alerts kept the raw errors: one naming an unsent exhibitor
-        // notice stays for a person. New ones never hold that fact (see below).
-        row => !legacyAlertHoldsMissedNotice(row.detail)
+        `Closed on its own: the next waitlist expiry run succeeded at ${now().toISOString()}.`
       );
     } catch (resolveError) {
       logger.warn('Waitlist cron alert resolve failed:', resolveError);
@@ -135,24 +120,6 @@ export async function runMonitoredWaitlistCron<T extends CronResults>(args: {
       });
     } catch (alertError) {
       logger.warn('Waitlist cron alert failed:', alertError);
-    }
-    // One alert per entry whose exhibitor may not have been told. The key never
-    // matches DEDUPE_PREFIX, so a good run cannot close it. A repeat for the same
-    // entry hits the open row's unique index and keeps it (alertAdmin treats that
-    // as a benign dedupe); once a person resolves it, a new failure alerts again.
-    for (const notice of missedNotices(errors)) {
-      const text = missedNoticeSentence(notice);
-      try {
-        await args.alert(MISSED_NOTICE_TITLE, `<p>${text}</p>`, {
-          source: MONITOR_SLUG,
-          severity: 'error',
-          dedupeKey: `${MISSED_NOTICE_KEY_PREFIX}${notice.entryId}`,
-          skipEmailOnDuplicate: true,
-          detail: { message: text },
-        });
-      } catch (alertError) {
-        logger.warn('Waitlist missed-notice alert failed:', alertError);
-      }
     }
     const body =
       error instanceof CronWorkFailure

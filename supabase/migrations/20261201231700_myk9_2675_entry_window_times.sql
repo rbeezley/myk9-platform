@@ -11,7 +11,7 @@
 --      opens_at  = (open day  + open time)  AT TIME ZONE <show zone>
 --      closes_at = (close day + close time) AT TIME ZONE <show zone> + 1 minute
 --    so a displayed 5:00 PM close accepts through 17:00:59 and refuses from 17:01:00. Not yet open
---    is now() < opens_at; closed is now() >= closes_at. The zone is private.show_time_zone(id)
+--    is now() < opens_at; closed is now() >= closes_at. The zone is the first trial's, from the indexed public.timezone_names snapshot (MYK9-1460)
 --    (the first trial's zone, validated, else America/New_York); the id resolves the zone and
 --    nothing else, so a caller passes the PROPOSED row's date and time fields. DST is whatever
 --    Postgres applies to timestamp AT TIME ZONE (PostgreSQL docs, Appendix B.1): a repeated
@@ -63,11 +63,18 @@ CREATE OR REPLACE FUNCTION private.show_entry_window(
   p_close_date timestamptz,
   p_close_time time
 )
-RETURNS TABLE (opens_at timestamptz, closes_at timestamptz)
+RETURNS TABLE (opens_at timestamptz, closes_at timestamptz, tz text)
 LANGUAGE sql
 STABLE
+SECURITY DEFINER
 SET search_path = ''
 AS $$
+  -- The zone is resolved ONCE, from the indexed public.timezone_names snapshot
+  -- (MYK9-1460), never the pg_catalog zone view (a ~60 ms catalog scan): the
+  -- first trial's zone if the snapshot knows it, else America/New_York, the same
+  -- rule as private.show_time_zone and submit_show_entries. SECURITY DEFINER so the
+  -- forced-RLS snapshot is readable whoever calls. The zone is returned as tz so a
+  -- caller that needs it too does not look it up again.
   -- A NULL date gives a NULL instant (no window on that side), as the old guards
   -- did. A NULL time takes the whole-day default. The dates are midnight UTC of
   -- the intended day, read in UTC (20260925023700); the zone applies to the TIME.
@@ -79,12 +86,23 @@ AS $$
     CASE WHEN p_close_date IS NULL THEN NULL::timestamptz
          ELSE ((((p_close_date AT TIME ZONE 'UTC')::date + COALESCE(p_close_time, TIME '23:59'))
                 AT TIME ZONE z.tz) + INTERVAL '1 minute')
-    END
-  FROM (SELECT private.show_time_zone(p_show_id) AS tz) z;
+    END,
+    z.tz
+  FROM (
+    SELECT COALESCE(
+      (SELECT n.name
+         FROM public.timezone_names n
+        WHERE n.name = (SELECT t.timezone
+                          FROM public.trials t
+                         WHERE t.show_id = p_show_id
+                         ORDER BY t.date NULLS LAST, t.id
+                         LIMIT 1)),
+      'America/New_York') AS tz
+  ) z;
 $$;
 
 COMMENT ON FUNCTION private.show_entry_window(uuid, timestamptz, time, timestamptz, time) IS
-  'MYK9-2675: the opening and closing instants of an entry window. Takes the PROPOSED row''s entry_open_date, entry_open_time, entry_close_date, entry_close_time plus the show id, which only resolves the timezone (private.show_time_zone: first trial''s zone, else America/New_York). opens_at = (open day + time) in the zone; closes_at = (close day + time) in the zone + 1 minute, so a displayed 17:00 close accepts through 17:00:59. Open is not now() < opens_at; closed is now() >= closes_at. DST follows timestamp AT TIME ZONE: a repeated time takes the later (standard) offset, a nonexistent one the earlier (standard) offset. Called only by SECURITY DEFINER functions and the publish blocker list.';
+  'MYK9-2675: the opening and closing instants of an entry window. Takes the PROPOSED row''s entry_open_date, entry_open_time, entry_close_date, entry_close_time plus the show id, which only resolves the timezone (the first trial''s zone from the public.timezone_names snapshot, else America/New_York). opens_at = (open day + time) in the zone; closes_at = (close day + time) in the zone + 1 minute, so a displayed 17:00 close accepts through 17:00:59. Open is not now() < opens_at; closed is now() >= closes_at. DST follows timestamp AT TIME ZONE: a repeated time takes the later (standard) offset, a nonexistent one the earlier (standard) offset. Called only by SECURITY DEFINER functions and the publish blocker list.';
 
 REVOKE ALL ON FUNCTION private.show_entry_window(uuid, timestamptz, time, timestamptz, time) FROM PUBLIC;
 REVOKE ALL ON FUNCTION private.show_entry_window(uuid, timestamptz, time, timestamptz, time) FROM anon;
@@ -1609,7 +1627,7 @@ BEGIN
   -- Same definition of "finished" as withdraw_own_entry (MYK9-778).
   SELECT coalesce(
            s.status = 'completed'
-           OR (now() AT TIME ZONE private.show_time_zone(s.id))::date
+           OR (now() AT TIME ZONE w.tz)::date
               > (coalesce(s.end_date, s.start_date) AT TIME ZONE 'UTC')::date,
            false),
          -- MYK9-2675: entries are closed once now() has reached the closing moment

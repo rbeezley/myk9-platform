@@ -25,9 +25,10 @@
 --      day), the fall-back 1:30 AM close (07:31 UTC, after the SECOND 1:30), the spring-forward
 --      2:30 AM close (08:31 UTC), the whole-day defaults (next local midnight), a show with no
 --      trial (America/New_York), NULL dates and NULL times.
---   2. submit_show_entries as an exhibitor: opens at the opening minute and not a minute before;
---      accepts through the closing minute and refuses the minute after; in Chicago and in Los
---      Angeles; and a backfilled (00:00 / 23:59) show behaves as the whole-day rule did.
+--   2. submit_show_entries as an exhibitor (live cases in Phoenix and Honolulu, zones with no DST,
+--      so a repeated fall-back hour cannot misplace a relative minute): opens at the opening minute and not a minute before;
+--      accepts through the closing minute and refuses the minute after; in Phoenix and in
+--      Honolulu; and a backfilled (00:00 / 23:59) show behaves as the whole-day rule did.
 --   3. Fee and stored day-of flag, asserted together (owner decision D1 (b), 2026-12-01: day-of
 --      keeps today's calendar-day rule exactly): a show closing on its first trial day, a show
 --      with no close date, an OFFICIAL's entry after the closing moment on the close day (pre-entry
@@ -54,15 +55,16 @@ CREATE FUNCTION pg_temp.uid(kind int, n int) RETURNS uuid LANGUAGE sql IMMUTABLE
   SELECT ('00000000-0000-0000-0000-00002675' || lpad(kind::text, 2, '0') || lpad(n::text, 2, '0'))::uuid
 $$;
 
--- Run one statement and say how it ended: 'ok', or 'SQLSTATE|message|hint'.
+-- Run one SELECT and say how it ended: 'ok|<the value it returned>', or 'SQLSTATE|message|hint'.
 CREATE FUNCTION pg_temp.attempt(p_sql text) RETURNS text LANGUAGE plpgsql AS $$
 DECLARE
   v_state text;
   v_message text;
   v_hint text;
+  v_out text;
 BEGIN
-  EXECUTE p_sql;
-  RETURN 'ok';
+  EXECUTE p_sql INTO v_out;
+  RETURN 'ok|' || coalesce(v_out, '');
 EXCEPTION WHEN OTHERS THEN
   GET STACKED DIAGNOSTICS v_state = RETURNED_SQLSTATE, v_message = MESSAGE_TEXT, v_hint = PG_EXCEPTION_HINT;
   RETURN v_state || '|' || v_message || '|' || coalesce(v_hint, '');
@@ -125,14 +127,14 @@ CREATE FUNCTION pg_temp.minute_cases()
 RETURNS TABLE (n int, label text, tz text, open_off int, close_off int, expect text)
 LANGUAGE sql IMMUTABLE AS $$
   SELECT * FROM (VALUES
-    (1, 'Chicago: opens this minute',               'America/Chicago',     0,  120, 'ok'),
-    (2, 'Chicago: opens next minute (one short)',   'America/Chicago',     1,  120, 'not_opened'),
-    (3, 'Chicago: closing minute still accepts',    'America/Chicago',  -120,    0, 'ok'),
-    (4, 'Chicago: minute after the close refuses',  'America/Chicago',  -120,   -1, 'closed'),
-    (5, 'Los Angeles: opens this minute',           'America/Los_Angeles', 0,  120, 'ok'),
-    (6, 'Los Angeles: opens next minute',           'America/Los_Angeles', 1,  120, 'not_opened'),
-    (7, 'Los Angeles: closing minute still accepts','America/Los_Angeles', -120, 0, 'ok'),
-    (8, 'Los Angeles: minute after the close',      'America/Los_Angeles', -120, -1, 'closed')
+    (1, 'Phoenix: opens this minute',               'America/Phoenix',     0,  120, 'ok'),
+    (2, 'Phoenix: opens next minute (one short)',   'America/Phoenix',     1,  120, 'not_opened'),
+    (3, 'Phoenix: closing minute still accepts',    'America/Phoenix',  -120,    0, 'ok'),
+    (4, 'Phoenix: minute after the close refuses',  'America/Phoenix',  -120,   -1, 'closed'),
+    (5, 'Honolulu: opens this minute',           'Pacific/Honolulu', 0,  120, 'ok'),
+    (6, 'Honolulu: opens next minute',           'Pacific/Honolulu', 1,  120, 'not_opened'),
+    (7, 'Honolulu: closing minute still accepts','Pacific/Honolulu', -120, 0, 'ok'),
+    (8, 'Honolulu: minute after the close',      'Pacific/Honolulu', -120, -1, 'closed')
   ) AS v(n, label, tz, open_off, close_off, expect)
 $$;
 
@@ -364,7 +366,7 @@ BEGIN
   -- 23 is past its closing MOMENT on the close day (a zone where it is not just after midnight,
   -- so "00:00 on today" is surely behind us), 24 closed yesterday, 25 is an ordinary open show.
   SELECT z INTO v_tz
-    FROM unnest(ARRAY['America/Chicago', 'America/Los_Angeles', 'America/New_York']) AS z
+    FROM unnest(ARRAY['America/Phoenix', 'Pacific/Honolulu', 'Asia/Kolkata']) AS z
    WHERE (now() AT TIME ZONE z)::time >= TIME '00:05'
    ORDER BY z LIMIT 1;
   v_today_tz := (now() AT TIME ZONE v_tz)::date;
@@ -377,14 +379,14 @@ BEGIN
   -- 4: entry changes (each with its two entries). 31 closing minute, club setting off; 32 minute
   -- after the close, setting off; 33 minute after, setting on; 34 and 35 whole-day shows
   -- (closes today / closed yesterday), setting off.
-  base := date_trunc('minute', now() AT TIME ZONE 'America/Chicago');
+  base := date_trunc('minute', now() AT TIME ZONE 'America/Phoenix');
   cl := base;
-  PERFORM pg_temp.mk_show(31, 'America/Chicago', (base - interval '2 hours')::date, (base - interval '2 hours')::time,
+  PERFORM pg_temp.mk_show(31, 'America/Phoenix', (base - interval '2 hours')::date, (base - interval '2 hours')::time,
                           cl::date, cl::time, v_today + 30, false, true);
   cl := base - interval '1 minute';
-  PERFORM pg_temp.mk_show(32, 'America/Chicago', (base - interval '2 hours')::date, (base - interval '2 hours')::time,
+  PERFORM pg_temp.mk_show(32, 'America/Phoenix', (base - interval '2 hours')::date, (base - interval '2 hours')::time,
                           cl::date, cl::time, v_today + 30, false, true);
-  PERFORM pg_temp.mk_show(33, 'America/Chicago', (base - interval '2 hours')::date, (base - interval '2 hours')::time,
+  PERFORM pg_temp.mk_show(33, 'America/Phoenix', (base - interval '2 hours')::date, (base - interval '2 hours')::time,
                           cl::date, cl::time, v_today + 30, true, true);
   PERFORM pg_temp.mk_show(34, 'America/Chicago', v_today - 10, NULL, v_today, NULL, v_today + 30, false, true);
   PERFORM pg_temp.mk_show(35, 'America/Chicago', v_today - 10, NULL, v_today - 1, NULL, v_today + 30, false, true);
@@ -441,7 +443,7 @@ BEGIN
         'handler_name', 'MYK9-2675 Exhibitor', 'client_fee_cents', 3000))::text,
       pg_temp.uid(7, c.n)));
     v_got := CASE
-      WHEN v_outcome = 'ok' THEN 'ok'
+      WHEN v_outcome LIKE 'ok|%' THEN 'ok'
       WHEN v_outcome LIKE '42501|entry period has not opened%' THEN 'not_opened'
       WHEN v_outcome LIKE '42501|entry period has closed%' THEN 'closed'
       ELSE v_outcome
@@ -449,9 +451,32 @@ BEGIN
     IF v_got IS DISTINCT FROM c.expect THEN
       RAISE EXCEPTION 'FAIL 2 case % (%): expected %, got %', c.n, c.label, c.expect, v_got;
     END IF;
+
+    -- An accepted case must have CREATED the entry: one entry in the returned result, and a
+    -- persisted row for this dog and class. A refused case must have written nothing.
+    IF v_got = 'ok' THEN
+      IF jsonb_array_length(substr(v_outcome, 4)::jsonb->'entries') <> 1 THEN
+        RAISE EXCEPTION 'FAIL 2 case % (%): accepted but returned no created entry: %', c.n, c.label, v_outcome;
+      END IF;
+      IF NOT EXISTS (
+        SELECT 1 FROM public.entries e
+         WHERE e.id = (substr(v_outcome, 4)::jsonb->'entries'->0->>'entry_id')::uuid
+           AND e.show_id = pg_temp.uid(1, c.n)
+           AND e.class_id = pg_temp.uid(3, c.n)
+           AND e.dog_id = pg_temp.uid(93, 1)
+           AND e.deleted_at IS NULL
+      ) THEN
+        RAISE EXCEPTION 'FAIL 2 case % (%): accepted but no entries row exists for the dog and class', c.n, c.label;
+      END IF;
+    ELSIF EXISTS (
+      SELECT 1 FROM public.entries e
+       WHERE e.class_id = pg_temp.uid(3, c.n) AND e.dog_id = pg_temp.uid(93, 1)
+    ) THEN
+      RAISE EXCEPTION 'FAIL 2 case % (%): refused but an entry was written', c.n, c.label;
+    END IF;
   END LOOP;
 
-  RAISE NOTICE 'PASS 2 exhibitor entry: the opening and closing minute, Chicago and Los Angeles, whole-day shows unchanged';
+  RAISE NOTICE 'PASS 2 exhibitor entry: the opening and closing minute, Phoenix and Honolulu, whole-day shows unchanged';
 END;
 $$;
 
@@ -553,24 +578,34 @@ BEGIN
     v_jump := pg_temp.attempt(format(
       'SELECT public.update_own_entry_jump_height(%L, ''12"'', NULL)', pg_temp.uid(8, c.n)));
     v_jump := CASE
-      WHEN v_jump = 'ok' THEN 'ok'
+      WHEN v_jump LIKE 'ok|%' THEN 'ok'
       WHEN v_jump LIKE '42501|Entries have closed for this show%' THEN 'closed'
       ELSE v_jump
     END;
     IF v_jump IS DISTINCT FROM c.want_jump THEN
       RAISE EXCEPTION 'FAIL 4 case % (%) jump height: expected %, got %', c.n, c.label, c.want_jump, v_jump;
     END IF;
+    -- The write itself: persisted on success, untouched on refusal.
+    IF (SELECT e.jump_height FROM public.entries e WHERE e.id = pg_temp.uid(8, c.n))
+       IS DISTINCT FROM CASE WHEN v_jump = 'ok' THEN '12"' ELSE '8"' END THEN
+      RAISE EXCEPTION 'FAIL 4 case % (%) jump height: stored value does not match the outcome %', c.n, c.label, v_jump;
+    END IF;
 
     v_class := pg_temp.attempt(format(
       'SELECT public.request_own_entry_class_change(%L, %L, ''wrong_level'')',
       pg_temp.uid(9, c.n), pg_temp.uid(4, c.n)));
     v_class := CASE
-      WHEN v_class = 'ok' THEN 'ok'
+      WHEN v_class LIKE 'ok|%' THEN 'ok'
       WHEN v_class LIKE '22023|%|class_changes_not_allowed' THEN 'class_changes_not_allowed'
       ELSE v_class
     END;
     IF v_class IS DISTINCT FROM c.want_class THEN
       RAISE EXCEPTION 'FAIL 4 case % (%) class change: expected %, got %', c.n, c.label, c.want_class, v_class;
+    END IF;
+    -- The request is recorded on success, and the entry is left alone on refusal.
+    IF (SELECT e.entry_status FROM public.entries e WHERE e.id = pg_temp.uid(9, c.n))
+       IS DISTINCT FROM CASE WHEN v_class = 'ok' THEN 'move-up-requested' ELSE 'confirmed' END THEN
+      RAISE EXCEPTION 'FAIL 4 case % (%) class change: entry status does not match the outcome %', c.n, c.label, v_class;
     END IF;
   END LOOP;
   RAISE NOTICE 'PASS 4 entry changes follow the closing moment; the club setting still gates a class change after it';

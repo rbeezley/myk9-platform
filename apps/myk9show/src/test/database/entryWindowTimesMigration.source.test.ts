@@ -47,7 +47,7 @@ describe('entry window times migration (MYK9-2675)', () => {
 
   it('resolves the window in the show zone and adds the closing minute', () => {
     const fn = functionSql(sql, 'private.show_entry_window(');
-    expect(fn).toContain('private.show_time_zone(p_show_id)');
+    expect(fn).toContain('FROM public.timezone_names n');
     expect(fn).toContain("INTERVAL '1 minute'");
     expect(fn).toContain('AT TIME ZONE z.tz');
     expect(sql).toContain(
@@ -62,6 +62,26 @@ describe('entry window times migration (MYK9-2675)', () => {
     'public.request_own_entry_class_change(',
   ])('reads the window function in %s', header => {
     expect(functionSql(sql, header)).toContain('private.show_entry_window(');
+  });
+
+  // MYK9-1460: the zone comes from the indexed snapshot; the catalog view is a ~60 ms scan.
+  it.each([
+    'private.show_entry_window(',
+    'private.show_publish_blockers_for(',
+    'public.submit_show_entries(',
+    'public.update_own_entry_jump_height(',
+    'public.request_own_entry_class_change(',
+  ])('%s never scans pg_timezone_names', header => {
+    const fn = functionSql(sql, header);
+    expect(fn).not.toContain('pg_timezone_names');
+    expect(fn).not.toContain('show_time_zone(');
+  });
+
+  it('resolves the zone from the public.timezone_names snapshot, once', () => {
+    const fn = functionSql(sql, 'private.show_entry_window(');
+    expect(fn).toContain('FROM public.timezone_names n');
+    expect(fn.match(/FROM public\.timezone_names/g)).toHaveLength(1);
+    expect(fn).toContain('SECURITY DEFINER');
   });
 
   it('judges the publish blocker on the proposed row, never a lookup by id', () => {

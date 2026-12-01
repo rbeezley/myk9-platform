@@ -32,20 +32,33 @@ export interface BrandedEmailOptions {
   body: string;
   /** One short line above the copyright, e.g. why the reader got this email. */
   footerNote?: string;
+  /**
+   * The inbox preview line (MYK9-2654): hidden text first in the body, so Gmail shows it
+   * beside the subject instead of the wordmark. Pre-escaped; omit and nothing is added.
+   */
+  preview?: string;
 }
 
-export function brandedEmail({ title, body, footerNote }: BrandedEmailOptions): string {
+/** Hidden preheader plus padding, so the client does not pull the wordmark into the preview. */
+function preheaderHtml(preview: string): string {
+  const pad = '&#847;&zwnj;&nbsp;'.repeat(90);
+  return `<div style="display: none; max-height: 0; overflow: hidden; mso-hide: all; font-size: 1px; line-height: 1px; color: #f3f4f6; opacity: 0;">${preview}${pad}</div>
+  `;
+}
+
+export function brandedEmail({ title, body, footerNote, preview }: BrandedEmailOptions): string {
   const heading = title
     ? `<h1 style="font-size: 24px; line-height: 1.3; margin: 0 0 16px; color: ${INK};">${title}</h1>`
     : '';
   const note = footerNote
     ? `<p style="color: ${MUTED}; font-size: 14px; margin: 0 0 8px;">${footerNote}</p>`
     : '';
+  const preheader = preview ? preheaderHtml(preview) : '';
   return `<!DOCTYPE html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
 <body style="font-family: ${FONT}; margin: 0; padding: 0; background-color: #f3f4f6; color: ${INK}; line-height: 1.6;">
-  <div style="max-width: 600px; margin: 20px auto; background: #fff; border-radius: 8px; overflow: hidden;">
+  ${preheader}<div style="max-width: 600px; margin: 20px auto; background: #fff; border-radius: 8px; overflow: hidden;">
     <div style="background-color: ${EMAIL_BRAND_COLOR}; padding: 16px 24px;">
       <table role="presentation" border="0" cellpadding="0" cellspacing="0">
         <tr>

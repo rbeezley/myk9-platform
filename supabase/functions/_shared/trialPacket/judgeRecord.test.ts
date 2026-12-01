@@ -178,3 +178,20 @@ describe('judge record file', () => {
     expect(html).not.toContain('—');
   });
 });
+
+describe('judge record email preview (MYK9-2654)', () => {
+  const preheader = (html: string) =>
+    html.match(/<body[^>]*>\s*<div style="display: none[^"]*">(.*?)&#847;/s)?.[1];
+
+  it('says the record is ready and when the link stops', () => {
+    const html = buildJudgeRecordEmailHtml({
+      showName: 'Heartland <b>Scent</b>',
+      day: 'Sat <1>',
+      signedUrl: 'https://storage.example/signed',
+      expiresAt: '2027-01-06T12:00:00.000Z',
+    });
+    expect(preheader(html)).toBe(
+      'Your record for Sat &lt;1&gt; is ready. The link works until January 6, 2027.'
+    );
+  });
+});

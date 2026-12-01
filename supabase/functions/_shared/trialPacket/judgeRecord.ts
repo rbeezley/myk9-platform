@@ -199,6 +199,7 @@ export function buildJudgeRecordEmailHtml(input: {
   const expires = escapeHtml(formatExpiryDate(input.expiresAt));
   return brandedEmail({
     title: `Your judge's record for ${showName}`,
+    preview: `Your record for ${day} is ready. The link works until ${expires}.`,
     body: `<p>This is your record for ${day}: a cover sheet, your classes and the scores as they stand.</p>
     ${brandedEmailButton(signedUrl, "Open your judge's record")}
     <p><strong>Save the file.</strong> The link stops working on ${expires}. Keep the saved file for one year.</p>

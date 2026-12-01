@@ -90,3 +90,15 @@ describe('renderStripeEntryConfirmationEmail', () => {
     expect(renderStripeEntryConfirmationEmail(base)).not.toContain('—');
   });
 });
+
+describe('renderStripeEntryConfirmationEmail preview (MYK9-2654)', () => {
+  const preheader = (html: string) =>
+    html.match(/<body[^>]*>\s*<div style="display: none[^"]*">(.*?)&#847;/s)?.[1];
+
+  it('previews the show and confirmation number, escaped', () => {
+    const html = renderStripeEntryConfirmationEmail({ ...base, showName: 'Fall <Trial>' });
+    expect(preheader(html)).toBe(
+      'We received your entry for Fall &lt;Trial&gt;. Confirmation CONF-1234.'
+    );
+  });
+});

@@ -2,6 +2,8 @@ import React, { useCallback, useMemo, useRef, useState } from 'react';
 import type { z } from 'zod';
 import { EditPanelWrapper } from './EditPanelWrapper';
 import { PanelSaveHandledError, savedMessage } from './panelSaveErrors';
+import { PersonnelDraftProvider, usePersonnelDraftState } from './usePersonnelDraft';
+import { notifications } from '@/lib/notifications';
 import { usePremiumPublishPrompt } from './usePremiumPublishPrompt';
 import type { ShowEditPanelProps, ShowEditFormData, ShowEditSaveData } from './ShowEditPanel.types';
 import { showToFormData, changedShowSaveData, hasShowChanges } from './ShowEditPanel.helpers';
@@ -88,21 +90,23 @@ const ShowEditPanelSession: React.FC<ShowEditPanelProps> = ({
   // from it, so a switch another device flipped since is never written back.
   const [openedFormData] = useState(() => showToFormData(initialShowData));
 
-  // Handle save. MYK9-579 round 5: publishing now happens ONLY through the
-  // status pill (ShowStatusPill.tsx), which already runs the Stripe-payouts
-  // gate and surfaces enforce_show_publish_gate()'s DB-side refusal. The
-  // Basic Info tab's Status dropdown never offers "Published" for a
-  // non-published show (ShowEditBasicInfoTab.tsx), so this panel's save path
-  // cannot itself trigger a draft->published transition and needs no gate of
-  // its own.
-  const handleSave = useCallback(
+  // MYK9-2642: the Personnel tab's draft (officials, mailing addresses, committee).
+  const personnel = usePersonnelDraftState(showId);
+  const { save: savePersonnelDraft, dirty: personnelDirty } = personnel;
+  // What the last successful show save wrote, so a retry after a Personnel failure does not
+  // send the show's own fields (or ask the premium question) a second time.
+  const savedShowDataRef = useRef(openedFormData);
+
+  const saveShow = useCallback(
     async (formData: ShowEditFormData) => {
-      // Nothing changed: nothing to save; the panel just closes.
-      if (!hasShowChanges(openedFormData, formData)) return;
+      const baseline = savedShowDataRef.current;
+      // Nothing changed: nothing to save.
+      if (!hasShowChanges(baseline, formData)) return;
       if (!onSave) return;
-      const changes = changedShowSaveData(openedFormData, formData);
+      const changes = changedShowSaveData(baseline, formData);
       if (formData.publishExperience || !premiumEditedRef.current || !changes.generatedPremium) {
         await onSave(changes);
+        savedShowDataRef.current = formData;
         return;
       }
       const choice = await askPremiumChoice();
@@ -110,6 +114,7 @@ const ShowEditPanelSession: React.FC<ShowEditPanelProps> = ({
       if (choice === 'cancel') throw new PanelSaveHandledError();
       if (choice === 'publish') {
         await onSave({ ...changes, publishExperience: true });
+        savedShowDataRef.current = formData;
         return;
       }
       const restOfShow: ShowEditSaveData = { ...changes };
@@ -119,11 +124,37 @@ const ShowEditPanelSession: React.FC<ShowEditPanelProps> = ({
       // edit must not run a save just for that: it would reconcile judges another staff member
       // changed while this panel was open.
       const judgesChanged =
-        JSON.stringify(formData.assignedJudges) !== JSON.stringify(openedFormData.assignedJudges);
+        JSON.stringify(formData.assignedJudges) !== JSON.stringify(baseline.assignedJudges);
       const otherChanges = Object.keys(restOfShow).some(key => key !== 'assignedJudges');
       if (otherChanges || judgesChanged) await onSave(restOfShow);
+      savedShowDataRef.current = formData;
     },
-    [onSave, openedFormData, askPremiumChoice]
+    [onSave, askPremiumChoice]
+  );
+
+  // Handle save. MYK9-579 round 5: publishing now happens ONLY through the
+  // status pill (ShowStatusPill.tsx), which already runs the Stripe-payouts
+  // gate and surfaces enforce_show_publish_gate()'s DB-side refusal. The
+  // Basic Info tab's Status dropdown never offers "Published" for a
+  // non-published show (ShowEditBasicInfoTab.tsx), so this panel's save path
+  // cannot itself trigger a draft->published transition and needs no gate of
+  // its own.
+  // MYK9-2642: the show's own fields save first, then Personnel with the same RPCs its controls
+  // used to call on change. A Personnel failure keeps the panel open on that tab, each failure
+  // on its own field.
+  const handleSave = useCallback(
+    async (formData: ShowEditFormData) => {
+      await saveShow(formData);
+      if (!personnelDirty) return;
+      const allSaved = await savePersonnelDraft();
+      if (allSaved) return;
+      setActiveTab('personnel');
+      notifications.error(
+        'Some officials or committee changes were not saved. See the Personnel tab.'
+      );
+      throw new PanelSaveHandledError();
+    },
+    [saveShow, personnelDirty, savePersonnelDraft, setActiveTab]
   );
 
   // MYK9-2433: a public show cannot clear an entry date; refuse before the local write.
@@ -135,44 +166,48 @@ const ShowEditPanelSession: React.FC<ShowEditPanelProps> = ({
   // MYK9-2236: above the panel, so premium edits outlive the body and tab unmounts.
   return (
     <PremiumDraftCacheProvider>
-      <EditPanelWrapper<ShowEditFormData>
-        open={open}
-        onClose={onClose}
-        title="Edit Show"
-        subtitle={`Editing details for ${showName}`}
-        size="xl"
-        initialData={initialFormData}
-        onSave={handleSave}
-        schema={schema}
-        enableAutoSave={enableAutoSave}
-        saveLabel="Save Changes"
-        cancelLabel="Cancel"
-        onDelete={deleteOption}
-        successMessage={data => savedMessage(data.name || showName)}
-        onValidationFail={handleValidationFail}
-        {...(premiumPending ? { saveBlockedReason: PREMIUM_PENDING_REASON } : {})}
-      >
-        {/* Advisory heads-up if another staff member already has this show open. */}
-        <EditingBadge entityType="show" entityId={showId} className="mb-3" />
-        <ShowEditForm
-          activeTab={activeTab}
-          onTabChange={setActiveTab}
-          initialStatus={initialShowData?.status}
-          savedOrganization={initialShowData?.organization}
-          savedFormData={initialFormData}
-          // Close this sheet first, then open the trial's Edit Trial on the same page.
-          onEditTrial={
-            onEditTrial
-              ? trialId => {
-                  onClose();
-                  onEditTrial(trialId);
-                }
-              : undefined
-          }
-          onPremiumPendingChange={setPremiumPending}
-          onPremiumEditedChange={onPremiumEditedChange}
-        />
-      </EditPanelWrapper>
+      <PersonnelDraftProvider value={personnel}>
+        <EditPanelWrapper<ShowEditFormData>
+          open={open}
+          onClose={onClose}
+          title="Edit Show"
+          subtitle={`Editing details for ${showName}`}
+          size="xl"
+          initialData={initialFormData}
+          onSave={handleSave}
+          schema={schema}
+          enableAutoSave={enableAutoSave}
+          saveLabel="Save Changes"
+          cancelLabel="Cancel"
+          onDelete={deleteOption}
+          forceHasChanges={personnelDirty}
+          hasUntrackedInput={personnelDirty}
+          successMessage={data => savedMessage(data.name || showName)}
+          onValidationFail={handleValidationFail}
+          {...(premiumPending ? { saveBlockedReason: PREMIUM_PENDING_REASON } : {})}
+        >
+          {/* Advisory heads-up if another staff member already has this show open. */}
+          <EditingBadge entityType="show" entityId={showId} className="mb-3" />
+          <ShowEditForm
+            activeTab={activeTab}
+            onTabChange={setActiveTab}
+            initialStatus={initialShowData?.status}
+            savedOrganization={initialShowData?.organization}
+            savedFormData={initialFormData}
+            // Close this sheet first, then open the trial's Edit Trial on the same page.
+            onEditTrial={
+              onEditTrial
+                ? trialId => {
+                    onClose();
+                    onEditTrial(trialId);
+                  }
+                : undefined
+            }
+            onPremiumPendingChange={setPremiumPending}
+            onPremiumEditedChange={onPremiumEditedChange}
+          />
+        </EditPanelWrapper>
+      </PersonnelDraftProvider>
       {premiumPromptDialog}
     </PremiumDraftCacheProvider>
   );

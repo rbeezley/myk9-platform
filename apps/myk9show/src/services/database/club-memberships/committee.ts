@@ -111,6 +111,21 @@ export async function moveCommitteeMember(
   if (failed?.error) throw failed.error;
 }
 
+/** Writes explicit positions for the given rows (the draft's final order); equal values are skipped by the caller. */
+export async function setCommitteeSortOrders(
+  scope: CommitteeScope,
+  positions: ReadonlyArray<{ id: string; sortOrder: number }>
+): Promise<void> {
+  const { table } = scopeTarget(scope);
+  const results = await Promise.all(
+    positions.map(({ id, sortOrder }) =>
+      supabase.from(table).update({ sort_order: sortOrder }).eq('id', id)
+    )
+  );
+  const failed = results.find(r => r.error);
+  if (failed?.error) throw failed.error;
+}
+
 /**
  * "Change for this show": copies the club's list into the show's own rows on the server, in one
  * locked insert (copy_club_committee_to_show). Linked members keep their person, typed names keep

@@ -1,53 +1,47 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Check, Loader2 } from 'lucide-react';
 import { ShowCommitteeEditor } from '@/components/committee/ShowCommitteeEditor';
 import { OfficialPicker } from '@/components/shows/wizard/steps/OfficialPicker';
 import { fetchShowOfficials, useShowOfficials } from '@/hooks/queries/useShowOfficials';
 import { useUserStore } from '@/store/userStore';
-import { supabase } from '@/services/database/supabaseClient';
 import {
-  OfficialAlreadyHoldsRoleError,
   useCreateOfficialPerson,
   type NewOfficialPerson,
 } from '@/components/shows/wizard/steps/useCreateOfficialPerson';
 import { UserRole } from '@/types/auth-types';
-import { notifications } from '@/lib/notifications';
 import { OfficialMailingAddressField } from './OfficialMailingAddressField';
-import { replaceShowOfficial } from './replaceShowOfficial';
-import { logger } from '@/services/LoggingService';
+import { usePersonnelDraft } from './usePersonnelDraft';
+import type { AddressRole, PersonnelRole } from './personnelDraft';
 import { queryKeys } from '@/lib/queryClient';
-import { publishInfoQueryKey } from '@/features/premium/usePublishInfo';
 
 interface ShowOfficialsEditorProps {
   showId: string;
 }
 
-/** What the last pick for one role did, shown under that role's picker (MYK9-2470). */
-interface PickOutcome {
-  saved: boolean;
-  text: string;
-}
-
-const ROLE_LABELS: Partial<Record<UserRole, string>> = {
-  [UserRole.CHAIRMAN]: 'Chair',
-  [UserRole.SECRETARY]: 'Secretary',
-  [UserRole.STEWARD]: 'Steward',
+const ROLE_LABELS: Record<PersonnelRole, string> = {
+  chairman: 'Chair',
+  secretary: 'Secretary',
+  steward: 'Steward',
 };
 
 /**
- * The line under a picker. A pick saves at once and the panel's Save Changes stays disabled, so
- * without this the change looked unsaved: the answer has to be where she was looking.
+ * The line under a picker: a pending pick says it waits for Save Changes (MYK9-2642), and a
+ * failed one says why, where she was looking (MYK9-2470).
  */
-function PickOutcomeNote({ outcome }: { outcome: PickOutcome | undefined }) {
-  if (!outcome) return null;
+function PickNote({ pending, error }: { pending: string | undefined; error: string | undefined }) {
+  if (error) {
+    return (
+      <p role="alert" className="mt-1 text-xs text-destructive">
+        {error}
+      </p>
+    );
+  }
+  if (!pending) return null;
   return (
-    <p
-      role="status"
-      className={`mt-1 flex items-start gap-1 text-xs ${outcome.saved ? 'text-success' : 'text-destructive'}`}
-    >
-      {outcome.saved && <Check className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />}
-      <span>{outcome.text}</span>
+    <p role="status" className="mt-1 flex items-start gap-1 text-xs text-muted-foreground">
+      <Check className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
+      <span>{pending}</span>
     </p>
   );
 }
@@ -56,98 +50,45 @@ export function ShowOfficialsEditor({ showId }: ShowOfficialsEditorProps) {
   const queryClient = useQueryClient();
   const { data: officials, isLoading } = useShowOfficials(showId);
   const { people, loadPeople, loadUsers } = useUserStore();
-  const [pendingRole, setPendingRole] = useState<string | null>(null);
-  const [outcomes, setOutcomes] = useState<Partial<Record<UserRole, PickOutcome>>>({});
+  const { draft, errors, setPick, setAddress, setCommittee } = usePersonnelDraft();
   // "Add new" selects a person the moment she is created, before `people` has her: keep the
-  // name she typed so the saved note can still say who it is.
+  // name she typed so the pending note can still say who it is.
   const createdNames = useRef(new Map<string, string>());
   // MYK9-2493: the wizard's "Add new", so the required phone is saved and an email already on
-  // file reuses that person.
+  // file reuses that person. Creating the person is not an assignment: it happens at once.
   const createOfficialPerson = useCreateOfficialPerson();
 
   useEffect(() => {
     if (people.length === 0) loadPeople();
   }, [people.length, loadPeople]);
 
-  const handleAssign = async (role: UserRole, personId: string) => {
-    const singleHolderRole =
-      role === UserRole.CHAIRMAN ? 'chairman' : role === UserRole.SECRETARY ? 'secretary' : null;
-    const roleLabel = ROLE_LABELS[role] ?? 'official';
-    // MYK9-2471: the Chair and Secretary print on the premium, so its publish info (the stale
-    // notice) is refetched with the officials.
-    const invalidate = () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['shows', showId, 'officials'] }),
-        queryClient.invalidateQueries({ queryKey: publishInfoQueryKey(showId) }),
-      ]);
+  const serverHolder = {
+    chairman: officials?.chairmen[0],
+    secretary: officials?.secretaries[0],
+    steward: officials?.stewards[0],
+  };
+
+  // MYK9-2642: a pick is a draft until Save Changes; picking the person the server already has
+  // puts the role back to unchanged.
+  const handleSelect = (role: PersonnelRole, personId: string) => {
+    if (serverHolder[role]?.personId === personId && officials) {
+      const onlyHolder =
+        (role === 'chairman'
+          ? officials.chairmen
+          : role === 'secretary'
+            ? officials.secretaries
+            : officials.stewards
+        ).length === 1;
+      if (onlyHolder) {
+        setPick(role, null);
+        return;
+      }
+    }
     const picked = people.find(person => person.id === personId);
-    const pickedName = picked
+    const name = picked
       ? `${picked.firstName} ${picked.lastName}`.trim()
       : (createdNames.current.get(personId) ?? 'The new person');
-    const report = (outcome: PickOutcome) => setOutcomes(prev => ({ ...prev, [role]: outcome }));
-    // Says who holds the role now, on the toast and under the picker she just used (MYK9-2470).
-    const reportSaved = () => {
-      const text = `${pickedName} is now ${roleLabel}.`;
-      notifications.success(text);
-      report({ saved: true, text: `Saved. ${text}` });
-    };
-
-    setPendingRole(role);
-    setOutcomes(prev => ({ ...prev, [role]: undefined }));
-    try {
-      if (!singleHolderRole) {
-        // Stewards keep grant-only behavior: a steward row also grants ring access.
-        const { error } = await supabase.rpc('grant_show_official', {
-          p_person_id: personId,
-          p_role_name: role,
-          p_show_id: showId,
-        });
-        if (error) throw error;
-        await invalidate();
-        reportSaved();
-        return;
-      }
-
-      try {
-        const { stillListed, revokeError } = await replaceShowOfficial({
-          showId,
-          role: singleHolderRole,
-          personId,
-        });
-        if (stillListed.length === 0) {
-          reportSaved();
-          return;
-        }
-        const names = stillListed.map(h => `${h.firstName} ${h.lastName}`.trim()).join(', ');
-        logger.warn('Failed to revoke previous official', 'officials-editor', {
-          error: revokeError,
-        });
-        const partial = `${pickedName} is now ${roleLabel}, but ${names} ${stillListed.length === 1 ? 'is' : 'are'} still listed. Try again.`;
-        notifications.error(partial);
-        report({ saved: false, text: partial });
-      } finally {
-        // Refetch on every outcome so a half-finished replace shows the true state.
-        await invalidate();
-      }
-    } catch (err) {
-      if (err instanceof OfficialAlreadyHoldsRoleError) {
-        const otherLabel = role === UserRole.CHAIRMAN ? 'Secretary' : 'Chair';
-        const text = `${err.personName} is already the ${otherLabel}. Pick a different person for ${roleLabel}.`;
-        notifications.error(text);
-        report({ saved: false, text });
-        return;
-      }
-      // A PostgrestError is a plain object, not an Error: read its message too.
-      const message =
-        err && typeof err === 'object' && 'message' in err
-          ? String((err as { message: unknown }).message)
-          : String(err);
-      logger.warn('Failed to grant official role', 'officials-editor', { error: message });
-      notifications.error(`Failed to assign role: ${message}`);
-      report({ saved: false, text: `${roleLabel} was not changed. Try again.` });
-    } finally {
-      setPendingRole(null);
-    }
+    setPick(role, { personId, name });
   };
 
   const handleCreatePerson = async (
@@ -162,6 +103,8 @@ export function ShowOfficialsEditor({ showId }: ShowOfficialsEditorProps) {
       const fresh = await fetchShowOfficials(showId);
       queryClient.setQueryData(queryKeys.showOfficials(showId), fresh);
       excludePersonIds = fresh[otherRole].map(holder => holder.personId);
+      const otherPick = draft.picks[otherRole === 'secretaries' ? 'secretary' : 'chairman'];
+      if (otherPick) excludePersonIds = [...excludePersonIds, otherPick.personId];
     }
     const id = await createOfficialPerson(data, { excludePersonIds });
     createdNames.current.set(id, `${data.firstName} ${data.lastName}`.trim());
@@ -177,20 +120,51 @@ export function ShowOfficialsEditor({ showId }: ShowOfficialsEditorProps) {
     );
   }
 
-  const currentChairman = officials?.chairmen[0]?.personId;
-  const currentSecretary = officials?.secretaries[0]?.personId;
-  const currentSteward = officials?.stewards[0]?.personId;
-  const chairman = officials?.chairmen[0];
-  const secretary = officials?.secretaries[0];
-  // Every holder of the other role is excluded, not only the first (Chair and Secretary differ).
-  const allChairmen = (officials?.chairmen ?? []).map(o => o.personId);
-  const allSecretaries = (officials?.secretaries ?? []).map(o => o.personId);
+  const selected = (role: PersonnelRole) =>
+    draft.picks[role]?.personId ?? serverHolder[role]?.personId;
+  const pendingText = (role: PersonnelRole) => {
+    const pick = draft.picks[role];
+    return pick ? `${pick.name} will be ${ROLE_LABELS[role]} when you save.` : undefined;
+  };
+  // The people already holding the other role: a pick for it replaces the server's holders.
+  const holdersOf = (role: 'chairman' | 'secretary') => {
+    const pick = draft.picks[role];
+    if (pick) return [pick.personId];
+    return (
+      (role === 'chairman' ? officials?.chairmen : officials?.secretaries)?.map(o => o.personId) ??
+      []
+    );
+  };
+
+  const addressField = (role: AddressRole) => {
+    const pick = draft.picks[role];
+    const server = serverHolder[role];
+    const personId = pick?.personId ?? server?.personId;
+    if (!personId) return null;
+    // A replaced official starts a new, empty field: the address is the person's on this show.
+    const saved = pick ? '' : (server?.mailingAddress ?? '');
+    return (
+      <OfficialMailingAddressField
+        key={`${role}-${personId}`}
+        role={role}
+        roleLabel={ROLE_LABELS[role]}
+        value={draft.addresses[role] ?? saved}
+        error={errors[role === 'chairman' ? 'chairmanAddress' : 'secretaryAddress']}
+        onChange={text =>
+          setAddress(role, text === saved ? null : text, pick ? undefined : server?.personId)
+        }
+      />
+    );
+  };
+
+  const chairAddress = addressField('chairman');
+  const secretaryAddress = addressField('secretary');
 
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
-        Assignments save automatically the moment you pick a person — you don&apos;t need to click
-        Save Changes for officials. Picking a new Chair or Secretary replaces the current one.
+        Changes to officials and the committee are saved when you press Save Changes. Picking a new
+        Chair or Secretary replaces the current one.
       </p>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -198,79 +172,60 @@ export function ShowOfficialsEditor({ showId }: ShowOfficialsEditorProps) {
           <OfficialPicker
             label="Chair"
             required
-            selectedPersonId={currentChairman}
+            selectedPersonId={selected('chairman')}
             people={people}
             suggestedRoles={[UserRole.CHAIRMAN, UserRole.CLUB_ADMIN]}
-            excludePersonIds={allSecretaries}
+            excludePersonIds={holdersOf('secretary')}
             excludedRoleLabel="Secretary"
             onOpen={() => void loadUsers()}
-            onSelect={id => handleAssign(UserRole.CHAIRMAN, id)}
+            onSelect={id => handleSelect('chairman', id)}
             onCreatePerson={(data, options) => handleCreatePerson(data, options, 'secretaries')}
           />
-          <PickOutcomeNote outcome={outcomes[UserRole.CHAIRMAN]} />
+          <PickNote pending={pendingText('chairman')} error={errors.chairman} />
         </div>
         <div>
           <OfficialPicker
             label="Secretary"
             required
-            selectedPersonId={currentSecretary}
+            selectedPersonId={selected('secretary')}
             people={people}
             suggestedRoles={[UserRole.SECRETARY]}
-            excludePersonIds={allChairmen}
+            excludePersonIds={holdersOf('chairman')}
             excludedRoleLabel="Chair"
             onOpen={() => void loadUsers()}
-            onSelect={id => handleAssign(UserRole.SECRETARY, id)}
+            onSelect={id => handleSelect('secretary', id)}
             onCreatePerson={(data, options) => handleCreatePerson(data, options, 'chairmen')}
           />
-          <PickOutcomeNote outcome={outcomes[UserRole.SECRETARY]} />
+          <PickNote pending={pendingText('secretary')} error={errors.secretary} />
         </div>
         <div>
           <OfficialPicker
             label="Steward"
-            selectedPersonId={currentSteward}
+            selectedPersonId={selected('steward')}
             people={people}
             suggestedRoles={[UserRole.STEWARD]}
             onOpen={() => void loadUsers()}
-            onSelect={id => handleAssign(UserRole.STEWARD, id)}
+            onSelect={id => handleSelect('steward', id)}
             onCreatePerson={handleCreatePerson}
           />
-          <PickOutcomeNote outcome={outcomes[UserRole.STEWARD]} />
+          <PickNote pending={pendingText('steward')} error={errors.steward} />
         </div>
       </div>
 
-      {(chairman || secretary) && (
+      {(chairAddress || secretaryAddress) && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {chairman && (
-            <OfficialMailingAddressField
-              key={`chairman-${chairman.personId}`}
-              showId={showId}
-              personId={chairman.personId}
-              role="chairman"
-              roleLabel="Chair"
-              savedAddress={chairman.mailingAddress ?? null}
-            />
-          )}
-          {secretary && (
-            <OfficialMailingAddressField
-              key={`secretary-${secretary.personId}`}
-              showId={showId}
-              personId={secretary.personId}
-              role="secretary"
-              roleLabel="Secretary"
-              savedAddress={secretary.mailingAddress ?? null}
-            />
-          )}
+          {chairAddress}
+          {secretaryAddress}
         </div>
       )}
 
-      <ShowCommitteeEditor showId={showId} people={people} />
-
-      {pendingRole && (
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Loader2 className="h-3 w-3 animate-spin" />
-          Saving {pendingRole}…
-        </div>
-      )}
+      <ShowCommitteeEditor
+        showId={showId}
+        people={people}
+        draft={draft.committee}
+        onDraftChange={setCommittee}
+        error={errors.committee}
+      />
     </div>
   );
 }

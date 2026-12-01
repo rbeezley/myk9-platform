@@ -10,7 +10,11 @@ import {
   type EntrySubmissionSource,
 } from '@/services/database/entries';
 import { createShowRegistration } from '@/services/database/show-registrations';
-import { assertReceivedMethodChosen, secretaryReceivedMethod } from './secretaryReceivedPayment';
+import {
+  assertMayRecordDeskPayment,
+  assertReceivedMethodChosen,
+  secretaryReceivedMethod,
+} from './secretaryReceivedPayment';
 import { paymentDetailsForMethod } from './paymentDetailsForMethod';
 import type {
   ClassSelectionData,
@@ -88,6 +92,12 @@ export interface SubmitShowRegistrationParams {
    * self-entry fires a guaranteed 400. Defaults to true for staff callers.
    */
   canAssignArmbands?: boolean | undefined;
+  /**
+   * MYK9-2656: whether the caller may record money on this show (the wizard's
+   * `canRecordDeskPayment`). `false` refuses a held paid-at-desk method before
+   * any write; omitted leaves the decision to the server.
+   */
+  canRecordDeskPayment?: boolean | undefined;
   isActive?: (() => boolean) | undefined;
   deps: Pick<SubmitShowRegistrationDeps, 'submitRegistration'> &
     Partial<SubmitShowRegistrationDeps>;
@@ -116,6 +126,7 @@ export async function submitShowRegistration({
   showFeeInfo,
   submissionSource,
   canAssignArmbands = true,
+  canRecordDeskPayment,
   isActive,
   deps,
 }: SubmitShowRegistrationParams): Promise<SubmitShowRegistrationResult> {
@@ -153,7 +164,11 @@ export async function submitShowRegistration({
   // MYK9-677: money a secretary says was already received is recorded as cash
   // or check (entries, enrollment and ledger alike), so it must name one
   // before anything is written.
-  if (!useFormMoney) assertReceivedMethodChosen(paymentMethod, paymentDetails, feeTotal);
+  if (!useFormMoney) {
+    // MYK9-2656: before the registration submit and the enrollment, so a refusal writes nothing.
+    assertMayRecordDeskPayment(paymentMethod, feeTotal, canRecordDeskPayment);
+    assertReceivedMethodChosen(paymentMethod, paymentDetails, feeTotal);
+  }
   const receivedMethod =
     feeTotal > 0 && !useFormMoney ? secretaryReceivedMethod(paymentMethod, paymentDetails) : null;
   const submitMethod: PaymentMethod | null = useFormMoney

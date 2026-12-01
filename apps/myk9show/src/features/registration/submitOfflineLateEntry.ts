@@ -31,7 +31,11 @@ import type { EntrySubmissionOutcome } from '@/services/database/entries';
 import { loadOfflineCapacityOverrides } from './offlineCapacityOverride';
 import { SHOW_ENTRIES_UNREADABLE } from './offlineLateEntryCopy';
 import { loadProvisionalHolds } from './provisionalHold';
-import { assertReceivedMethodChosen, secretaryReceivedMethod } from './secretaryReceivedPayment';
+import {
+  assertMayRecordDeskPayment,
+  assertReceivedMethodChosen,
+  secretaryReceivedMethod,
+} from './secretaryReceivedPayment';
 
 /**
  * MYK9-878: a direct insert carries the secretary's "charge junior handler fee"
@@ -55,6 +59,8 @@ export interface SubmitOfflineLateEntryParams {
   paymentStatus?: PaymentStatus | undefined;
   paymentDetails?: PaymentDetails | undefined;
   showFeeInfo: ShowFeeInfo;
+  /** MYK9-2656: `false` refuses a held paid-at-desk method before any local write. */
+  canRecordDeskPayment?: boolean | undefined;
 }
 
 export interface SubmitOfflineLateEntryResult {
@@ -142,6 +148,7 @@ export async function submitOfflineLateEntry({
   paymentStatus,
   paymentDetails,
   showFeeInfo,
+  canRecordDeskPayment,
 }: SubmitOfflineLateEntryParams): Promise<SubmitOfflineLateEntryResult> {
   if (!paymentMethod) {
     throw new Error('Payment method is required to save a late entry');
@@ -179,15 +186,14 @@ export async function submitOfflineLateEntry({
   // MYK9-677: money received at the desk names cash or check, refused before
   // any row is written. The entry then carries that method, which is what the
   // server's ledger trigger reads when this entry syncs.
-  assertReceivedMethodChosen(
-    paymentMethod,
-    paymentDetails,
-    classSelections.reduce(
-      (sum, selection) =>
-        sum + selection.selectedClasses.reduce((acc, cls) => acc + feeFor(cls.classId), 0),
-      0
-    )
+  const feeTotal = classSelections.reduce(
+    (sum, selection) =>
+      sum + selection.selectedClasses.reduce((acc, cls) => acc + feeFor(cls.classId), 0),
+    0
   );
+  // MYK9-2656: refused before any local write when the caller may not record money.
+  assertMayRecordDeskPayment(paymentMethod, feeTotal, canRecordDeskPayment);
+  assertReceivedMethodChosen(paymentMethod, paymentDetails, feeTotal);
   const receivedMethod = secretaryReceivedMethod(paymentMethod, paymentDetails);
   const entryPaymentStatus = paymentStatusFor(paymentMethod, paymentStatus);
   const paymentReceivedOn = lateEntryPaymentReceivedOn(

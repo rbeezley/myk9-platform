@@ -1,6 +1,6 @@
 import type { LedgerMethod } from '@/features/payments/showPaymentLedger';
 import type { PaymentDetails, PaymentMethod } from '@/types/show-registration-types';
-import { PlainEntryError } from './entrySubmitErrorCopy';
+import { DESK_PAYMENT_NOT_ALLOWED_MESSAGE, PlainEntryError } from './entrySubmitErrorCopy';
 
 export const RECEIVED_METHOD_REQUIRED_MESSAGE =
   'Choose whether the payment was received as cash or check.';
@@ -32,5 +32,26 @@ export function assertReceivedMethodChosen(
     !secretaryReceivedMethod(paymentMethod, paymentDetails)
   ) {
     throw new PlainEntryError(RECEIVED_METHOD_REQUIRED_MESSAGE);
+  }
+}
+
+/**
+ * MYK9-2656: a paid-at-desk method held from a resumed draft is refused BEFORE
+ * anything is written when the caller may not record money (the same predicate
+ * the wizard hides those choices with). The held method is never cleared or
+ * rewritten; the server's own refusal stays as the backstop. `undefined` means
+ * the caller did not say, so only the server decides.
+ */
+export function assertMayRecordDeskPayment(
+  paymentMethod: PaymentMethod | undefined,
+  totalDollars: number,
+  canRecordDeskPayment: boolean | undefined
+): void {
+  if (
+    canRecordDeskPayment === false &&
+    totalDollars > 0 &&
+    (paymentMethod === 'secretary_paid' || paymentMethod === 'group_payment')
+  ) {
+    throw new PlainEntryError(DESK_PAYMENT_NOT_ALLOWED_MESSAGE);
   }
 }

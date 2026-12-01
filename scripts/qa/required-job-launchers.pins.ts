@@ -189,6 +189,16 @@ export const PINNED_SCRIPTS: readonly PinnedScript[] = [
   },
   {
     pkgDir: '.',
+    script: 'qa:destructive-click-scope',
+    command: 'tsx scripts/qa/destructive-click-scope.ts',
+  },
+  {
+    pkgDir: '.',
+    script: 'qa:destructive-click-scope:test',
+    command: 'vitest run scripts/qa/destructive-click-scope.test.ts',
+  },
+  {
+    pkgDir: '.',
     script: 'qa:shell-shape-guard:test',
     command: 'vitest run scripts/qa/shell-shape-guard.test.ts',
   },

@@ -235,7 +235,9 @@ A vitest **`Test timed out in Nms`** names the `it()` — line `72:3`, the openi
 
 ## confirm-click-destructive
 
-**Guard:** human-only: which row owns a click is a per-test judgment
+**Guard:** `scripts/qa/destructive-click-scope.ts`
+
+The check (`pnpm qa:destructive-click-scope`, run in CI's Review gate contract step) flags an unscoped `.first()`/`.last()`/`.nth()` on a destructive locator. Whether a confirm step exists at all is still a per-test judgment.
 
 **The confirm click is a destructive click too, and it is the one that gets missed.** Anchoring the _first_ click to its row and then reaching for the confirmation page-wide is not half-safe, it is unsafe: `getByRole('button', {name: /revoke|delete|confirm/i}).last()` matches ANOTHER ROW's control when no dialog opened, and fires a second destruction on a target you never chose. Compounding it, **never assume a confirm step exists** — assert the dialog appeared before looking inside it; if it did not, the first click already did the work. Both halves fired together on 2026-08-31: Revoke on the Show Access tab has no confirmation (MYK9-284), so the page-wide fallback destroyed the canonical CI secretary's own appointment. Proof it was mine and not an app bug: `ClubShowAccessTab.tsx:265` calls `onRevoke(manager.personId, …)`, single-keyed, and `permission_audit_log` held two `club_secretary_revoked` rows 1.8s apart. Scope every confirm to the dialog (`page.locator('[role="dialog"]').getByRole(...)`), and record the count you expect after a destructive click, then assert it — one revoke means exactly one fewer appointment.
 

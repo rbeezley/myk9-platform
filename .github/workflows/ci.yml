@@ -362,6 +362,8 @@ jobs:
           pnpm qa:phone-walk:test
           pnpm qa:typecheck-scripts:test
           pnpm qa:deferred-reviews:test
+          pnpm qa:destructive-click-scope:test
+          pnpm qa:destructive-click-scope
 
       # Executable forms of two CLAUDE.md lessons: the review wrappers (exit 0
       # is not a verdict; always --base) plus post-review-gate.sh, the only

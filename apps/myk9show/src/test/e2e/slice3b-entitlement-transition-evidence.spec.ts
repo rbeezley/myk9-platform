@@ -212,8 +212,8 @@ test.describe('Slice 3B: free -> complimentary -> revoked transition', () => {
     await history.getByRole('button', { name: 'Revoke' }).first().click();
     await page.locator('#revoke-reason').fill(REVOKE_REASON);
     await page
+      .getByRole('alertdialog')
       .getByRole('button', { name: /^Revoke grant$|^Revoke$/ })
-      .last()
       .click();
 
     await expect(history.getByText('revoked', { exact: true }).first()).toBeVisible({

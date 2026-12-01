@@ -176,7 +176,7 @@ Then, before going on, send one authenticated entry-checkout request in the auth
   2. List every open Checkout Session with `mode=subscription` and expire each one (`checkout.sessions.expire`). Sessions with `mode=payment` are entry payments and are left alone.
   3. Reconcile Stripe's active subscriptions against `exhibitor_profiles`. Any active subscription is settled by a person first; a refund needs their approval, as always.
   4. Only then push the one-row migration. Its guard still refuses if a paid subscription is recorded.
-  
+
   `docs/entitlement-operations.md` carries the same four steps as the checklist for turning the switch on in any environment.
 
 Done when: the unit suite passes shuffled, and the browser walk passes against a database with the switch on.

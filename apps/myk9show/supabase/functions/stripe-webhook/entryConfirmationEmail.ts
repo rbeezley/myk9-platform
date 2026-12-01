@@ -1,5 +1,5 @@
-import { brandedEmail, brandedEmailButton } from '../_shared/brandedEmail.ts';
-import { judgeLine, RECEIPT_ARMBAND_NOTE } from '../_shared/exhibitorEmailDetails.ts';
+import { brandedEmail } from '../_shared/brandedEmail.ts';
+import { buildEntryReceiptBody } from '../_shared/entryReceiptBody.ts';
 
 export interface StripeEntryConfirmationEmailData {
   exhibitorName: string;
@@ -28,56 +28,28 @@ export interface StripeEntryConfirmationEmailData {
 }
 
 export function renderStripeEntryConfirmationEmail(data: StripeEntryConfirmationEmailData): string {
-  const entryRows = data.entries
-    .map(
-      entry => `<tr>
-        <td style="padding:12px;border-bottom:1px solid #e5e7eb">
-          <strong>${escapeHtml(entry.dogName)}</strong><br>
-          <span style="color:#6b7280;font-size:14px">${escapeHtml(entry.className)}${entry.classLevel ? `, ${escapeHtml(entry.classLevel)}` : ''}</span><br>
-          <span style="color:#6b7280;font-size:14px">${escapeHtml(judgeLine(entry.judgeName))}</span>
-        </td>
-        <td style="padding:12px;border-bottom:1px solid #e5e7eb;text-align:right">${formatCurrency(entry.entryFee)}</td>
-      </tr>`
-    )
-    .join('');
-
-  const confirmationBlock = data.confirmationNumber
-    ? `<div style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;padding:16px;text-align:center;margin-bottom:20px">
-          <p style="margin:0;color:#6b7280;font-size:14px">Confirmation number</p>
-          <p style="margin:4px 0 0;font-size:20px;font-weight:600;color:#1a1a1e;font-family:monospace;letter-spacing:1px">${escapeHtml(data.confirmationNumber)}</p>
-        </div>`
-    : '';
-  const refundPendingRow =
-    data.refundPendingCents && data.refundPendingCents > 0
-      ? `<p style="margin:4px 0">Entries the show could not accept: <strong>${formatCurrency(data.refundPendingCents)}</strong> (refund under review)</p>`
-      : '';
-
   return brandedEmail({
     title: 'Entry received',
-    body: `${confirmationBlock}
-        <p>Hi ${escapeHtml(data.exhibitorName)}, we have your paid entries for <strong>${escapeHtml(data.showName)}</strong>.</p>
-        <p style="color:#6b7280">${escapeHtml(data.showDate)}${data.showLocation ? `<br>${escapeHtml(data.showLocation).replace(/\n/g, '<br>')}` : ''}</p>
-        <table style="width:100%;border-collapse:collapse">${entryRows}</table>
-        <div style="margin-top:20px;border-top:1px solid #e5e7eb;padding-top:16px">
-          <p style="margin:4px 0">Subtotal: <strong>${formatCurrency(data.subtotal)}</strong></p>
-          <p style="margin:4px 0">Service fee: <strong>${formatCurrency(data.serviceFee)}</strong></p>
-          ${refundPendingRow}
-          <p style="margin:8px 0;font-size:18px">Total charged: <strong>${formatCurrency(data.total)}</strong></p>
-        </div>
-        <p style="margin-top:20px;color:#6b7280;font-size:14px">${RECEIPT_ARMBAND_NOTE}</p>
-        ${brandedEmailButton(escapeHtml(data.entriesUrl), 'See your entries in My Shows')}`,
+    body: buildEntryReceiptBody({
+      firstName: data.exhibitorName,
+      confirmationNumber: data.confirmationNumber ?? null,
+      showName: data.showName,
+      showDates: data.showDate,
+      showLocation: data.showLocation,
+      entries: data.entries.map(entry => ({
+        dogName: entry.dogName,
+        className: entry.className,
+        classLevel: entry.classLevel,
+        judgeName: entry.judgeName,
+        entryFeeCents: entry.entryFee,
+      })),
+      paid: true,
+      subtotalCents: data.subtotal,
+      serviceFeeCents: data.serviceFee,
+      refundPendingCents: data.refundPendingCents,
+      totalCents: data.total,
+      totalLabel: 'Total charged',
+      entriesUrl: data.entriesUrl,
+    }),
   });
-}
-
-function formatCurrency(cents: number): string {
-  return `$${(cents / 100).toFixed(2)}`;
-}
-
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
 }

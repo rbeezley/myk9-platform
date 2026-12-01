@@ -56,6 +56,7 @@ export default defineConfig({
       // MYK9-1999: the judge and street address helper, and its parity with the app-tree copy.
       '../../supabase/functions/_shared/exhibitorEmailDetails.test.ts',
       '../../supabase/functions/_shared/brandedEmail.test.ts',
+      '../../supabase/functions/_shared/entryReceiptBody.test.ts',
       '../../supabase/functions/push-trigger-scoring/*.test.ts',
       '../../supabase/functions/push-trigger-waitlist/waitlistNotification.test.ts',
       // Whole directory rather than a named file: this allowlist is

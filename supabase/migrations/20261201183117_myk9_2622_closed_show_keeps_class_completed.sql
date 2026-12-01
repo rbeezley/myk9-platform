@@ -14,7 +14,9 @@
 -- write would add an error path for a secretary tidying up after close.
 --
 -- "Closed" is shows.status in ('completed', 'complete'), the same set the app reads
--- (closeoutStatus.ts, isShowClosedOut). Only a COMPLETED class is held: an open class
+-- (closeoutStatus.ts, isShowClosedOut). The class side is the exact 'completed':
+-- classes_status_check (138) allows only upcoming, setup, in_progress, completed,
+-- cancelled, so 'complete' cannot occur there. Only a COMPLETED class is held: an open class
 -- on a closed show derives as before, and while a show is open nothing changes.
 --
 -- Both functions are copied from their latest definitions
@@ -100,18 +102,9 @@ BEGIN
   FROM public.classes
   WHERE id = p_class_id;
 
-  -- MYK9-2622: a completed class on a closed show keeps its status. Only the
-  -- count follows the entries; Reopen show is what reopens a class.
-  IF public.class_is_completed_on_closed_show(p_class_id) THEN
-    UPDATE public.classes
-    SET scored_count = v_scored_count
-    WHERE id = p_class_id
-      AND scored_count IS DISTINCT FROM v_scored_count;
-
-    RETURN;
-  END IF;
-
-  IF v_status_source = 'manual' THEN
+  -- MYK9-2622: a completed class on a closed show takes the manual branch: its
+  -- status stays, and Reopen show is what reopens it.
+  IF v_status_source = 'manual' OR public.class_is_completed_on_closed_show(p_class_id) THEN
     UPDATE public.classes
     SET scored_count = v_scored_count
     WHERE id = p_class_id

@@ -1,0 +1,158 @@
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { chunkRefs, run, type FetchLike, type ProbeDeps } from './deploy-probe';
+
+const ORIGIN = 'https://probe.test';
+const BUNDLE = join(__dirname, 'fixtures/deploy-probe');
+const COPY_PATH = 'apps/myk9show/src/components/dogs/common/deleteDogDialogCopy.ts';
+const OLD_PHRASE = 'restored by an administrator from Admin';
+const LAZY_PHRASE = 'Fixture-only phrase: probe me in the lazy page chunk';
+
+const roots: string[] = [];
+afterEach(() => {
+  roots.splice(0).forEach(root => rmSync(root, { recursive: true, force: true }));
+});
+
+/** Serves the recorded bundle from disk; an unknown path is a 404. */
+const recordedFetch: FetchLike = async url => {
+  const rel = new URL(url).pathname.replace(/^\//, '');
+  const file = join(BUNDLE, rel);
+  if (!existsSync(file)) return { ok: false, status: 404, text: async () => '' };
+  return { ok: true, status: 200, text: async () => readFileSync(file, 'utf8') };
+};
+
+function git(cwd: string, ...args: string[]) {
+  execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.test', ...args], { cwd });
+}
+
+/** A repo whose path contains a space (this repo's own path does). */
+function fixtureRepo(files: Record<string, string>) {
+  const root = mkdtempSync(join(tmpdir(), 'deploy probe '));
+  roots.push(root);
+  git(root, 'init', '-q');
+  for (const [path, body] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), body);
+  }
+  git(root, 'add', '-A');
+  git(root, 'commit', '-q', '-m', 'base');
+  return root;
+}
+
+function probe(cwd: string, argv: string[], fetchFn: FetchLike = recordedFetch) {
+  const out: string[] = [];
+  const err: string[] = [];
+  const deps: ProbeDeps = { fetch: fetchFn, cwd, out: l => out.push(l), err: l => err.push(l) };
+  return run(argv, deps).then(code => ({ code, out: out.join('\n'), err: err.join('\n') }));
+}
+
+describe('deploy-probe base-tree refusal', () => {
+  it('exits 2 naming the file when the phrase already exists in the base (MYK9-283 shape)', async () => {
+    const repo = fixtureRepo({ [COPY_PATH]: `export const copy = "${OLD_PHRASE}";\n` });
+    const res = await probe(repo, ['--string', OLD_PHRASE, '--base', 'HEAD', '--url', ORIGIN]);
+    expect(res.code).toBe(2);
+    expect(res.err).toContain('deleteDogDialogCopy.ts');
+    expect(res.out).toBe('');
+  });
+
+  it('treats the phrase as a fixed string, not a regex', async () => {
+    const repo = fixtureRepo({ [COPY_PATH]: 'a (b) [c] a.b\n' });
+    const res = await probe(repo, ['--string', 'a (b) [c]', '--base', 'HEAD', '--url', ORIGIN]);
+    expect(res.code).toBe(2);
+    const miss = await probe(repo, ['--string', 'a.*b', '--base', 'HEAD', '--url', ORIGIN]);
+    expect(miss.err).not.toContain('REFUSED');
+  });
+
+  it('does not refuse a phrase absent from the base, and probes the bundle', async () => {
+    const repo = fixtureRepo({ [COPY_PATH]: 'export const copy = "something else";\n' });
+    const res = await probe(repo, ['--string', LAZY_PHRASE, '--base', 'HEAD', '--url', ORIGIN]);
+    expect(res.code).toBe(0);
+  });
+
+  it('exits 2 when the base cannot be resolved', async () => {
+    const repo = fixtureRepo({ [COPY_PATH]: 'x\n' });
+    const res = await probe(repo, ['--string', 'p', '--base', 'no-such-rev', '--url', ORIGIN]);
+    expect(res.code).toBe(2);
+  });
+
+  it('exits 2 on a missing --string or an unknown flag', async () => {
+    const repo = fixtureRepo({ [COPY_PATH]: 'x\n' });
+    expect((await probe(repo, [])).code).toBe(2);
+    expect((await probe(repo, ['--string', 'p', '--nope'])).code).toBe(2);
+  });
+});
+
+describe('deploy-probe bundle crawl (recorded bundle, offline)', () => {
+  const repo = () => fixtureRepo({ [COPY_PATH]: 'x\n' });
+
+  it('finds a phrase that lives only in a lazy page chunk and reports build-sha.txt', async () => {
+    const res = await probe(repo(), ['--string', LAZY_PHRASE, '--base', 'HEAD', '--url', ORIGIN]);
+    expect(res.code).toBe(0);
+    expect(res.out).toContain('present in https://probe.test/assets/Page-LAZY55.js');
+    expect(res.out).toContain('fixture0123456789abcdef0123456789abcdef01');
+  });
+
+  it('reports absent (exit 1) for a phrase nowhere in the graph', async () => {
+    const res = await probe(repo(), [
+      '--string',
+      'never shipped phrase',
+      '--base',
+      'HEAD',
+      '--url',
+      ORIGIN,
+    ]);
+    expect(res.code).toBe(1);
+    expect(res.out).toContain('absent');
+    expect(res.out).toContain('fixture0123456789abcdef0123456789abcdef01');
+  });
+
+  it('does not find the lazy phrase when the crawl is cut off before the lazy chunk', async () => {
+    const out: string[] = [];
+    const deps: ProbeDeps = {
+      fetch: recordedFetch,
+      cwd: repo(),
+      out: l => out.push(l),
+      err: () => {},
+      chunkCap: 1,
+    };
+    const code = await run(['--string', LAZY_PHRASE, '--base', 'HEAD', '--url', ORIGIN], deps);
+    expect(code).toBe(1);
+  });
+
+  it('exits 3 when index.html cannot be fetched', async () => {
+    const failing: FetchLike = async () => {
+      throw new Error('ECONNRESET');
+    };
+    const res = await probe(
+      repo(),
+      ['--string', LAZY_PHRASE, '--base', 'HEAD', '--url', ORIGIN],
+      failing
+    );
+    expect(res.code).toBe(3);
+  });
+
+  it('exits 3 when index.html answers non-2xx', async () => {
+    const down: FetchLike = async () => ({ ok: false, status: 503, text: async () => '' });
+    const res = await probe(
+      repo(),
+      ['--string', LAZY_PHRASE, '--base', 'HEAD', '--url', ORIGIN],
+      down
+    );
+    expect(res.code).toBe(3);
+  });
+});
+
+describe('chunkRefs', () => {
+  it('resolves absolute, mapDeps and relative references, same origin only', () => {
+    const text =
+      'import("./A-1.js");["assets/B-2.js"];"/assets/C-3.js";"https://evil.test/assets/D-4.js"';
+    expect(chunkRefs(text, `${ORIGIN}/assets/entry.js`, ORIGIN).sort()).toEqual([
+      `${ORIGIN}/assets/A-1.js`,
+      `${ORIGIN}/assets/B-2.js`,
+      `${ORIGIN}/assets/C-3.js`,
+    ]);
+  });
+});

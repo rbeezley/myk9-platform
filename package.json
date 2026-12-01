@@ -102,6 +102,8 @@
     "qa:prelaunch-tripwire:test": "vitest run scripts/qa/prelaunch-tripwire.test.ts scripts/qa/deploy-migration-guard.test.ts scripts/qa/vercel-env-placeholder-guard.test.ts",
     "qa:ci-concurrency:test": "vitest run scripts/qa/ci-concurrency.test.ts scripts/qa/ci-tree-verdict.test.ts",
     "qa:merge-queue:test": "vitest run scripts/qa/merge-queue.test.ts",
+    "qa:deploy-probe": "tsx scripts/qa/deploy-probe.ts",
+    "qa:deploy-probe:test": "vitest run scripts/qa/deploy-probe.test.ts",
     "qa:deploy-picker:test": "vitest run scripts/qa/pick-deploy-commit.test.ts scripts/qa/deploy-live-guard.test.ts scripts/qa/verify-production.test.ts scripts/qa/vercel-deploy-prebuilt.test.ts",
     "qa:shared-rules": "node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/qa/sync-shared-rules.ts",
     "qa:shared-rules:write": "node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/qa/sync-shared-rules.ts --write",

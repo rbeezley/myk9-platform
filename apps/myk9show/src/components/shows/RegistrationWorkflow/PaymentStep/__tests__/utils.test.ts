@@ -260,35 +260,6 @@ describe('getEffectivePaymentMethod', () => {
     }
   });
 
-  it('puts a desk-only method out of force when desk payment is not allowed (MYK9-2520)', () => {
-    for (const method of ['secretary_paid', 'group_payment', 'waived'] as const) {
-      expect(
-        getEffectivePaymentMethod({
-          paymentMethod: method,
-          acceptedMethods: both,
-          cardCheckoutAvailable: false,
-          canUseDeskPaymentActions: false,
-        })
-      ).toBe('');
-      expect(
-        getEffectivePaymentMethod({
-          paymentMethod: method,
-          acceptedMethods: both,
-          cardCheckoutAvailable: false,
-          canUseDeskPaymentActions: true,
-        })
-      ).toBe(method);
-    }
-    expect(
-      getEffectivePaymentMethod({
-        paymentMethod: 'check',
-        acceptedMethods: both,
-        cardCheckoutAvailable: false,
-        canUseDeskPaymentActions: false,
-      })
-    ).toBe('check');
-  });
-
   it('leaves an unset method unset', () => {
     expect(
       getEffectivePaymentMethod({

@@ -168,31 +168,6 @@ describe('staff roles keep the mail-in payment and status controls (MYK9-2440)',
     expect(screen.queryByText('Registration Management')).not.toBeInTheDocument();
   });
 
-  it('a wrong-club staffer does not keep the secretary_paid default selected (MYK9-2520)', () => {
-    const onPaymentMethodClear = vi.fn();
-    render(
-      <PaymentStep
-        staffWorkflow
-        paymentResolution={makePaymentResolution({
-          paymentMethod: 'secretary_paid',
-          cardCheckoutAvailable: false,
-          isOnBehalf: true,
-          canUseDeskPaymentActions: false,
-        })}
-        selectedDogs={['dog-1']}
-        paymentMethod="secretary_paid"
-        onPaymentMethodChange={vi.fn()}
-        onPaymentMethodClear={onPaymentMethodClear}
-        onPaymentDetailsChange={vi.fn()}
-        getPaymentDetails={() => ({})}
-      />
-    );
-    expect(onPaymentMethodClear).toHaveBeenCalled();
-    expect(
-      screen.queryByText('Choose whether a check or cash came with this entry.')
-    ).not.toBeInTheDocument();
-  });
-
   it('the secretary-paid hint needs the mark_payment code, not just override_fees', () => {
     rbac.grants = ['registration:override_fees'];
     render(

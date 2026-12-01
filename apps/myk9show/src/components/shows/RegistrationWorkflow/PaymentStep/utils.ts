@@ -362,16 +362,7 @@ export interface EffectivePaymentMethodInput {
    * for on-behalf organizers, whose cart stripe-checkout would 403.
    */
   cardCheckoutAvailable: boolean;
-  /**
-   * MYK9-2520: whether the person may use the paid-at-desk choices for THIS show.
-   * When false, a desk-only method left selected (the secretary default, or a
-   * choice made before the show's club was known) is not in force. Defaults to true.
-   */
-  canUseDeskPaymentActions?: boolean;
 }
-
-/** Methods only an official of the show's club may record (MYK9-2520). */
-const DESK_ONLY_METHODS: readonly PaymentMethod[] = ['secretary_paid', 'group_payment', 'waived'];
 
 /**
  * The payment method that is actually in force.
@@ -390,11 +381,7 @@ export function getEffectivePaymentMethod({
   paymentMethod,
   acceptedMethods,
   cardCheckoutAvailable,
-  canUseDeskPaymentActions = true,
 }: EffectivePaymentMethodInput): PaymentMethod | '' {
-  if (!canUseDeskPaymentActions && paymentMethod && DESK_ONLY_METHODS.includes(paymentMethod)) {
-    return '';
-  }
   if (cardCheckoutAvailable || paymentMethod !== 'credit_card') return paymentMethod;
   if (acceptedMethods.check) return 'check';
   if (acceptedMethods.cash) return 'cash';

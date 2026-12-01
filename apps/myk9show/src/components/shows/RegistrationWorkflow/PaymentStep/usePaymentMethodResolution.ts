@@ -102,7 +102,6 @@ export function usePaymentMethodResolution(
       paymentMethod,
       acceptedMethods,
       cardCheckoutAvailable,
-      canUseDeskPaymentActions,
     }),
     acceptedMethods,
     cardCheckoutAvailable,

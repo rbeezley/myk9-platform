@@ -28,9 +28,6 @@ export function makePaymentResolution(
       paymentMethod,
       acceptedMethods,
       cardCheckoutAvailable,
-      // Only an explicit false puts a desk-only method out of force; the neutral
-      // default above is not a statement about the person.
-      canUseDeskPaymentActions: rest.canUseDeskPaymentActions ?? true,
     }),
     acceptedMethods,
     cardCheckoutAvailable,

@@ -2,6 +2,8 @@ import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { EnrollmentLedgerControls } from '@/hooks/useEnrollmentLedgerActions';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import type { RegistrationNumberDoor } from './registrationNumberDoor';
+import type { BirthDateDoor } from './formChecklist';
 import { cn } from '@/lib/utils';
 import { useElementWidth } from '@/hooks/useElementWidth';
 import { useEmailStatus } from '@/hooks/useEmailStatus';
@@ -77,6 +79,10 @@ interface EntryManagementCockpitProps {
     status: CheckInStatus
   ) => void;
   onOpenEditEntry?: (entry: EntryManagementEntry) => void;
+  /** Where the entry form checklist's "Add number" goes for a held entry (MYK9-2591). */
+  registrationNumberDoor?: (entry: EntryManagementEntry) => RegistrationNumberDoor;
+  /** Where the entry form checklist's "no date of birth" warning opens the dog's edit (MYK9-2648). */
+  birthDateDoor?: BirthDateDoor;
   onOpenArmbandDialog: (entry: EntryManagementEntry) => void;
   onOpenCompDialog: (entry: EntryManagementEntry) => void;
   onUncompEntry: (entryId: string) => void;
@@ -113,6 +119,8 @@ export function EntryManagementCockpit({
   sendDecisionEmailsUnasked = false,
   onCheckInStatusChange,
   onOpenEditEntry,
+  registrationNumberDoor,
+  birthDateDoor,
   onOpenArmbandDialog,
   onOpenCompDialog,
   onUncompEntry,
@@ -358,6 +366,8 @@ export function EntryManagementCockpit({
               onRefreshEntries={onRefreshEntries ?? onRefresh}
               onCheckInStatusChange={onCheckInStatusChange}
               onOpenEditEntry={onOpenEditEntry}
+              registrationNumberDoor={registrationNumberDoor}
+              birthDateDoor={birthDateDoor}
               onOpenArmbandDialog={onOpenArmbandDialog}
               onCompEntry={entryId => {
                 const entry = cockpit.focusedGroup?.entries.find(item => item.id === entryId);

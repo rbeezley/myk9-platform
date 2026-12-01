@@ -35,6 +35,7 @@ import type { ClubShowPayoutFigures } from '@/features/payments/clubShowPayoutFi
 import type { ClubShowReconciliationRow } from '../clubShowReconciliation';
 import type { PayoutsAccountState } from '@/features/payments/payoutBadge';
 import { resolvePayoutStage } from '@/features/payments/payoutStage';
+import type { PayoutViewer } from '@/features/payments/payoutStage';
 import { useClubShowPayoutFigures } from '@/features/payments/useClubShowPayoutFigures';
 import {
   useShowPayoutSchedules,
@@ -132,11 +133,13 @@ function unionOfShows(
 function ShowRow({
   show,
   accountState,
+  viewer,
   schedule,
   now,
 }: {
   show: CardShow;
   accountState: PayoutsAccountState;
+  viewer: PayoutViewer;
   schedule: ShowPayoutSchedule | null;
   now: Date;
 }) {
@@ -165,7 +168,9 @@ function ShowRow({
         <ChargeVerificationBadge state={reconciled?.chargeVerification ?? 'NoStripeCharges'} />
       </div>
       {figures && (
-        <PayoutStageLine stage={resolvePayoutStage({ figures, accountState, schedule, now })} />
+        <PayoutStageLine
+          stage={resolvePayoutStage({ figures, accountState, viewer, schedule, now })}
+        />
       )}
       {transferId && (
         <div className="flex flex-wrap items-center gap-1">
@@ -188,12 +193,16 @@ interface ClubFinancialReconciliationCardProps {
    * every pending payout "Waiting for account" against data never read.
    */
   accountState: PayoutsAccountState;
+  /** MYK9-2542: a site admin who is not this club's admin is never addressed as the club. */
+  viewer?: PayoutViewer;
 }
 
 export function ClubFinancialReconciliationCard({
   clubId,
   accountState,
+  viewer = 'club',
 }: ClubFinancialReconciliationCardProps) {
+  const theClub = viewer === 'club' ? 'your club' : 'the club';
   const figuresQuery = useClubShowPayoutFigures(clubId);
   const reconciliation = useClubFinancialReconciliation(clubId, accountState);
   const schedules = useShowPayoutSchedules(clubId);
@@ -222,7 +231,7 @@ export function ClubFinancialReconciliationCard({
         </div>
         <CardDescription>
           What each show collected, refunded and paid, how much of it Stripe can account for, and
-          when each show&apos;s entry fees are paid to your club.
+          when each show&apos;s entry fees are paid to {theClub}.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -266,7 +275,8 @@ export function ClubFinancialReconciliationCard({
                   sentence exists to prevent. */}
               <p>
                 We can&apos;t load this reconciliation right now. That&apos;s a problem displaying
-                the figures, not a sign that anything happened to your payouts.
+                the figures, not a sign that anything happened to{' '}
+                {viewer === 'club' ? 'your payouts' : 'the club’s payouts'}.
               </p>
               {/* A real control rather than a link inside the sentence: `variant="link"`
                   is `text-primary`, which measures 4.40:1 under heather+dark and
@@ -280,7 +290,7 @@ export function ClubFinancialReconciliationCard({
 
         {!isLoading && isAnswered && shows.length === 0 && (
           <p className="text-sm text-muted-foreground">
-            No shows to reconcile yet. This fills in once your club&apos;s first show collects entry
+            No shows to reconcile yet. This fills in once {theClub}&apos;s first show collects entry
             fees.
           </p>
         )}
@@ -292,6 +302,7 @@ export function ClubFinancialReconciliationCard({
                 key={show.showId}
                 show={show}
                 accountState={accountState}
+                viewer={viewer}
                 schedule={schedules.get(show.showId) ?? null}
                 now={now}
               />

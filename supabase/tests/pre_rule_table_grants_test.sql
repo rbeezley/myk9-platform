@@ -104,6 +104,7 @@ BEGIN
     ('offline_scoring','SELECT,INSERT,UPDATE,DELETE','','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'),
     ('onboarding_requests','SELECT,INSERT,UPDATE','','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'),
     ('operator_alerts','SELECT','','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'),
+    ('operator_page_tests','SELECT','','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'),
     ('organization_agreements','SELECT,INSERT,UPDATE,DELETE','','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'),
     ('paperwork_prints','SELECT,INSERT','','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'),
     ('pedigree_ancestors','SELECT,INSERT,UPDATE,DELETE','','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'),
@@ -259,7 +260,7 @@ BEGIN
       'judge_assignments','judge_availability','judge_certifications','judge_qualifications',
       'login_attempts','manual_results','medications','nationals_advancement',
       'nationals_rankings','nationals_scores','notification_preferences','notification_queue',
-      'notifications','ofa_screenings','offline_scoring','onboarding_requests','operator_alerts',
+      'notifications','ofa_screenings','offline_scoring','onboarding_requests','operator_alerts','operator_page_tests',
       'organization_agreements','paperwork_prints','pedigree_ancestors','people','people_private',
       'performance_metrics','permission_audit_log','permissions','platform_settings',
       'platform_waitlist','premium_generation_attempts','premium_generations',
@@ -440,7 +441,8 @@ BEGIN
     ('entries','check_in_status_before_pull'),
     ('entries','check_in_pulled_by'),
     ('platform_settings','updated_by'), ('platform_settings','updated_at'),
-    ('platform_settings','id'), ('platform_settings','stripe_livemode')
+    ('platform_settings','id'), ('platform_settings','stripe_livemode'),
+    ('platform_settings','stripe_livemode_since')
   ) AS t(tbl, col)
   WHERE EXISTS (
       SELECT 1 FROM pg_attribute a

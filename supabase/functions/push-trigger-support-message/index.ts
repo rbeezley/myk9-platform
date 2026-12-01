@@ -7,6 +7,7 @@ import { requirePushWebhookSecret } from '../_shared/pushWebhookAuth.ts';
 import { sendResendEmailWithRetry } from '../_shared/resendEmail.ts';
 
 import { getOwnerRecipient, getSiteAdminRecipients, type Recipient } from './recipients.ts';
+import { supportEmailHtml } from './supportEmail.ts';
 
 interface SupportMessageRecord {
   id: string;
@@ -188,40 +189,6 @@ async function sendSupportEmails(args: {
   return sent;
 }
 
-function supportEmailHtml(input: {
-  name: string;
-  senderName: string;
-  preview: string;
-  url: string;
-}): string {
-  return `<!DOCTYPE html>
-<html>
-<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color: #1f2937; background: #f3f4f6; margin: 0; padding: 24px;">
-  <div style="max-width: 560px; margin: 0 auto; background: #ffffff; border-radius: 8px; overflow: hidden;">
-    <div style="padding: 24px; border-bottom: 1px solid #e5e7eb;">
-      <h1 style="font-size: 20px; margin: 0;">Support update</h1>
-    </div>
-    <div style="padding: 24px;">
-      <p>Hi ${escapeHtml(input.name)},</p>
-      <p>${escapeHtml(input.senderName)} added a reply:</p>
-      <blockquote style="border-left: 4px solid #2563eb; margin: 16px 0; padding: 8px 0 8px 16px; color: #4b5563;">${escapeHtml(input.preview)}</blockquote>
-      <p><a href="${escapeHtml(input.url)}" style="display: inline-block; background: #2563eb; color: #ffffff; padding: 10px 16px; border-radius: 6px; text-decoration: none;">Open ticket</a></p>
-      <p style="font-size: 13px; color: #6b7280;">Replies are handled in myK9Show.</p>
-    </div>
-  </div>
-</body>
-</html>`;
-}
-
 function truncate(value: string, maxLength: number): string {
   return value.length > maxLength ? `${value.slice(0, maxLength - 3)}...` : value;
-}
-
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
 }

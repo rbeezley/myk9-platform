@@ -1,3 +1,5 @@
+import { ServiceFeeLineInline } from '@/features/_shared/landing/ServiceFeeLineInline';
+import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { MagazineHeading } from '../../components/MagazineHeading';
 import { MagazineSectionFolio } from '../../components/MagazineSectionFolio';
 import { useRevealOnScroll } from '../../hooks/useRevealOnScroll';
@@ -54,9 +56,7 @@ function buildRows(props: ParticularsSectionProps): ParticularsRow[] {
       primary: formatDateInTimezone(props.confirmationDate, props.timezone, 'long'),
     });
   }
-  if (props.entryLimit != null) {
-    rows.push({ label: 'Entry limit', primary: String(props.entryLimit), secondary: 'runs total' });
-  }
+  rows.push({ label: 'Entry limit', primary: formatEntryLimit(props.entryLimit) });
   for (const fee of props.fees) {
     rows.push({ label: fee.label, primary: fee.amount });
   }
@@ -97,6 +97,7 @@ export function ParticularsSection(props: ParticularsSectionProps) {
           ))}
         </dl>
       </div>
+      <ServiceFeeLineInline />
     </section>
   );
 }

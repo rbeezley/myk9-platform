@@ -227,6 +227,13 @@ describe('ExhibitorOnboardingChecker', () => {
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 
+  it('keeps a first-time account on Find your club after sign-in (MYK9-2568)', () => {
+    mockPathname = '/request-access';
+    setupMocks({ roles: [UserRole.EXHIBITOR], onboardingCompleted: false });
+    renderChecker();
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
   it('does not exempt a look-alike path', () => {
     mockPathname = '/cartoons';
     setupMocks({ roles: [UserRole.EXHIBITOR], onboardingCompleted: false });

@@ -24,11 +24,22 @@ import {
 } from '@/features/admin-system-health/operatorAlertsSelectors';
 import { cn } from '@/lib/utils';
 import {
+  alertOpener,
+  isLiveAlert,
+  countedRefundAlertCount,
+  withoutCountedRefundAlerts,
+  type OpenRefundIds,
+} from '@/features/admin-system-health/alertDestination';
+import { unresolvedNotCounting } from '@/features/admin-system-health/checkHistorySelectors';
+import { useOpenRefundIds } from '@/features/admin-system-health/useOpenRefundIds';
+import { RemediationLink } from '@/features/admin-system-health/RemediationLink';
+import {
   useOperatorAlerts,
   useResolveOperatorAlert,
 } from '@/features/admin-system-health/useOperatorAlerts';
 import type { OperatorAlert } from '@/features/admin-system-health/operatorAlertsTypes';
 import { OperatorAlertDetail } from './OperatorAlertDetail';
+import { OperatorAlertPageLine } from './SystemHealth/OperatorAlertPageLine';
 
 const SEVERITY_LABEL: Record<OperatorAlert['severity'], string> = {
   info: 'Info',
@@ -69,18 +80,39 @@ function useResolve(alert: OperatorAlert) {
  * a viewport-keyed horizontal layout left the title a ~120px column wrapping
  * one word per line. The narrow column is the only column that matters here.
  */
-function AlertActions({ alert, now }: { alert: OperatorAlert; now: number }) {
+function AlertActions({
+  alert,
+  now,
+  openRefundIds,
+}: {
+  alert: OperatorAlert;
+  now: number;
+  openRefundIds: OpenRefundIds;
+}) {
   const { handleResolve, disabled } = useResolve(alert);
+  // MYK9-2538: an alert about something still live has no Resolve. It opens the
+  // thing and leaves the list when the thing is settled. A live alert with
+  // nothing to open keeps Resolve, so it can never be stuck on the list.
+  const opener = isLiveAlert(alert, openRefundIds) ? alertOpener(alert, openRefundIds) : null;
   return (
     <div className="mt-2 flex items-center justify-between gap-3">
       <span className="text-xs text-muted-foreground">
         {formatCheckedAgo(alert.createdAt, now)}
       </span>
-      {/* Default size (40px), not sm (32px): resolving a money-path alert is
-          a real action and gets at least the sanctioned touch floor. */}
-      <Button variant="outline" onClick={handleResolve} disabled={disabled}>
-        Resolve
-      </Button>
+      {opener ? (
+        <RemediationLink
+          target={opener.target}
+          className="inline-flex min-h-10 shrink-0 items-center rounded-[9px] border border-border px-3 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {opener.label}
+        </RemediationLink>
+      ) : (
+        /* Default size (40px), not sm (32px): resolving a money-path alert is
+           a real action and gets at least the sanctioned touch floor. */
+        <Button variant="outline" onClick={handleResolve} disabled={disabled}>
+          Resolve
+        </Button>
+      )}
     </div>
   );
 }
@@ -99,13 +131,22 @@ function AlertIdentity({ alert }: { alert: OperatorAlert }) {
 }
 
 /** A type that occurred once: no occurrence count or grouping expander. */
-function AlertRow({ alert, now }: { alert: OperatorAlert; now: number }) {
+function AlertRow({
+  alert,
+  now,
+  openRefundIds,
+}: {
+  alert: OperatorAlert;
+  now: number;
+  openRefundIds: OpenRefundIds;
+}) {
   return (
     <div className="border-b border-border py-3 last:border-b-0">
       <AlertIdentity alert={alert} />
       <p className="mt-1 font-medium">{alert.title}</p>
       <OperatorAlertDetail detail={alert.detail} />
-      <AlertActions alert={alert} now={now} />
+      <OperatorAlertPageLine page={alert.page} now={now} />
+      <AlertActions alert={alert} now={now} openRefundIds={openRefundIds} />
     </div>
   );
 }
@@ -115,11 +156,20 @@ function AlertRow({ alert, now }: { alert: OperatorAlert; now: number }) {
  * group header already carries it - so the detail, which holds the refund or
  * session id, is what distinguishes this row from its siblings.
  */
-function OccurrenceRow({ alert, now }: { alert: OperatorAlert; now: number }) {
+function OccurrenceRow({
+  alert,
+  now,
+  openRefundIds,
+}: {
+  alert: OperatorAlert;
+  now: number;
+  openRefundIds: OpenRefundIds;
+}) {
   return (
     <div className="border-t border-border py-2.5 pl-3">
       <OperatorAlertDetail detail={alert.detail} />
-      <AlertActions alert={alert} now={now} />
+      <OperatorAlertPageLine page={alert.page} now={now} />
+      <AlertActions alert={alert} now={now} openRefundIds={openRefundIds} />
     </div>
   );
 }
@@ -130,7 +180,15 @@ function OccurrenceRow({ alert, now }: { alert: OperatorAlert; now: number }) {
  * the section's INTENT is that resolving stays a single, explicit action, and
  * one click must never acknowledge four financial events at once.
  */
-function AlertGroupRow({ group, now }: { group: AlertGroup; now: number }) {
+function AlertGroupRow({
+  group,
+  now,
+  openRefundIds,
+}: {
+  group: AlertGroup;
+  now: number;
+  openRefundIds: OpenRefundIds;
+}) {
   const [isOpen, setIsOpen] = useState(false);
   const count = group.alerts.length;
   const panelId = `alert-group-${group.key.replace(/[^a-zA-Z0-9]+/g, '-')}`;
@@ -168,7 +226,7 @@ function AlertGroupRow({ group, now }: { group: AlertGroup; now: number }) {
       {isOpen && (
         <div id={panelId} className="mt-1">
           {group.alerts.map(alert => (
-            <OccurrenceRow key={alert.id} alert={alert} now={now} />
+            <OccurrenceRow key={alert.id} alert={alert} now={now} openRefundIds={openRefundIds} />
           ))}
         </div>
       )}
@@ -186,12 +244,31 @@ export function OperatorAlertsSection() {
     return () => window.clearInterval(clock);
   }, []);
   const [showAll, setShowAll] = useState(false);
-  const groups = useMemo(() => groupOperatorAlerts(data ?? []), [data]);
+  // A waiting refund is one item, not two: the "open refund requests" count
+  // stands for it, so its alert is not listed here too (MYK9-2538).
+  const openRefundIds = useOpenRefundIds();
+  const groups = useMemo(
+    () => groupOperatorAlerts(withoutCountedRefundAlerts(data ?? [], openRefundIds)),
+    [data, openRefundIds]
+  );
+  const leftOut = useMemo(
+    () => countedRefundAlertCount(data ?? [], openRefundIds),
+    [data, openRefundIds]
+  );
+  const listedCount = useMemo(
+    () => groups.reduce((total, group) => total + group.alerts.length, 0),
+    [groups]
+  );
   const visibleGroups = showAll ? groups : groups.slice(0, VISIBLE_GROUPS_CAP);
 
   return (
     <BoardCard>
       <Eyebrow>Unresolved alerts</Eyebrow>
+      {!isLoading && !error && leftOut > 0 && (
+        <p className="mt-1 text-xs text-muted-foreground" data-testid="alerts-count-line">
+          {unresolvedNotCounting(listedCount, leftOut)}.
+        </p>
+      )}
       <div className="mt-2">
         {isLoading ? (
           <div role="status" aria-label="Loading unresolved alerts" className="space-y-2">
@@ -210,9 +287,19 @@ export function OperatorAlertsSection() {
           <div>
             {visibleGroups.map(group =>
               group.alerts.length === 1 ? (
-                <AlertRow key={group.key} alert={group.alerts[0]} now={now} />
+                <AlertRow
+                  key={group.key}
+                  alert={group.alerts[0]}
+                  now={now}
+                  openRefundIds={openRefundIds}
+                />
               ) : (
-                <AlertGroupRow key={group.key} group={group} now={now} />
+                <AlertGroupRow
+                  key={group.key}
+                  group={group}
+                  now={now}
+                  openRefundIds={openRefundIds}
+                />
               )
             )}
             {groups.length > VISIBLE_GROUPS_CAP && (

@@ -226,6 +226,101 @@ describe('useBulkAccountActions', () => {
     expect(toast.success).not.toHaveBeenCalled();
   });
 
+  it('counts an already-sent invitation as skipped, not as a success (MYK9-2559)', async () => {
+    invokeAdminInvite.mockImplementation(async ({ personId }: { personId: string }) => ({
+      data:
+        personId === 'a'
+          ? { ok: true, outcome: 'already_sent', sentAt: new Date().toISOString() }
+          : { ok: true, outcome: 'invited' },
+    }));
+    const roster = rosterOf(user('a'), user('b'));
+    const { result } = renderHook(() =>
+      useBulkAccountActions({
+        selectedIds: ['a', 'b'],
+        usersById: roster,
+        onClearSelection: vi.fn(),
+      })
+    );
+
+    await act(async () => {
+      await result.current.run('invite');
+    });
+
+    expect(toast.success).toHaveBeenCalledWith(
+      'Updated 1 — 1 already sent recently, not sent again',
+      undefined
+    );
+    expect(toast.error).not.toHaveBeenCalled();
+    // Bulk never forces a send.
+    for (const [arg] of invokeAdminInvite.mock.calls) {
+      expect(arg).not.toHaveProperty('force');
+    }
+  });
+
+  it('counts an unconfirmed self-signup separately as needing a password reset, never as sent', async () => {
+    invokeAdminInvite.mockImplementation(async ({ personId }: { personId: string }) => ({
+      data:
+        personId === 'a'
+          ? { ok: false, outcome: 'use_password_reset' }
+          : { ok: true, outcome: 'invited' },
+    }));
+    const roster = rosterOf(user('a'), user('b'));
+    const { result } = renderHook(() =>
+      useBulkAccountActions({
+        selectedIds: ['a', 'b'],
+        usersById: roster,
+        onClearSelection: vi.fn(),
+      })
+    );
+
+    await act(async () => {
+      await result.current.run('invite');
+    });
+
+    expect(toast.success).toHaveBeenCalledWith(
+      'Updated 1 — 1 need a password reset, not invited',
+      undefined
+    );
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('names the people who need a password reset, with a cap (MYK9-2620)', async () => {
+    invokeAdminInvite.mockImplementation(async ({ personId }: { personId: string }) => ({
+      data:
+        personId === 'z'
+          ? { ok: true, outcome: 'invited' }
+          : { ok: false, outcome: 'use_password_reset' },
+    }));
+    const ids = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'z'];
+    const roster = rosterOf(...ids.map(id => user(id)));
+    const { result } = renderHook(() =>
+      useBulkAccountActions({ selectedIds: ids, usersById: roster, onClearSelection: vi.fn() })
+    );
+
+    await act(async () => {
+      await result.current.run('invite');
+    });
+
+    expect(toast.info).toHaveBeenCalledWith(
+      'Needs a password reset: a Test, b Test, c Test, d Test, e Test and 2 more. Open their record and use Send password reset in the Actions menu.',
+      { duration: 10_000 }
+    );
+  });
+
+  it('does not announce anyone for a password reset when nobody needs one', async () => {
+    invokeAdminInvite.mockResolvedValue({ data: { ok: true, outcome: 'invited' } });
+    const roster = rosterOf(user('a'));
+    const { result } = renderHook(() =>
+      useBulkAccountActions({ selectedIds: ['a'], usersById: roster, onClearSelection: vi.fn() })
+    );
+
+    await act(async () => {
+      await result.current.run('invite');
+    });
+
+    expect(toast.info).not.toHaveBeenCalled();
+  });
+
   it('reports an invitee the server says no longer exists as skipped, not failed', async () => {
     invokeAdminInvite.mockResolvedValue({ data: { ok: true, outcome: 'not_found' } });
     const roster = rosterOf(user('a'));

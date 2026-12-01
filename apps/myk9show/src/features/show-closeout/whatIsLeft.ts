@@ -30,9 +30,10 @@ import type { ShowIncidentSummary } from '@/features/show-workbench/showIncident
 import type { ResultsClassPhase } from '@/features/results-tab/resultsNextAction';
 import { matchesResultsStatusFilter } from '@/features/results-tab/resultsNextAction';
 import type { ResultsStatusFilterId } from '@/features/results-tab/resultsNextAction';
-import { coveredUntil, newestSubmissionAt } from './submissionTimes';
+import { coveredUntil, isWithdrawnSubmission, newestSubmissionAt } from './submissionTimes';
 import { buildCloseConcerns, flaggedPullsLine, type CloseConcern } from './closeConcerns';
 import type { FlaggedPullsRead } from './flaggedPulls';
+import { paymentDueLine, type PaymentDueRead } from './paymentDue';
 import { isCancelledStatus, needsCascade, normalizeCloseoutStatus } from './closeoutStatus';
 
 const SUBMITTED_STATUSES = new Set(['sent', 'submitted']);
@@ -84,6 +85,8 @@ export interface WhatIsLeftInput {
         organization?: string | null | undefined;
         /** `result_submissions.submitted_at`: when the file went. */
         submitted_at?: string | null | undefined;
+        /** Set = the record was undone (MYK9-2432): the results are not in. */
+        withdrawn_at?: string | null | undefined;
       }[]
     | null;
   /** What the score history says since the results file went. `undefined` = this caller does not look. */
@@ -100,6 +103,8 @@ export interface WhatIsLeftInput {
   flaggedPulls?:
     | (Pick<FlaggedPullsRead, 'status'> & { dogCount?: number; deskResolvable?: boolean })
     | undefined;
+  /** Entry forms with payment due, from `useCloseoutPaymentDue` (MYK9-2552). `undefined` = no line. */
+  paymentDue?: PaymentDueRead | undefined;
 }
 
 /**
@@ -124,6 +129,7 @@ export type WhatIsLeftLineKey =
   | 'judge-sign-off'
   | 'results-submission'
   | 'refund-review'
+  | 'payment-due'
   | 'flagged-pulls'
   | 'incidents';
 
@@ -266,8 +272,9 @@ export function calculateWhatIsLeft(input: WhatIsLeftInput): WhatIsLeft {
   // Only the pull/refund figures matter to close-out, and they do not depend on when an entry
   // was taken, so no desk window is needed here.
   const reconciliation = summarizeShowDayReconciliation([...input.entries], null);
-  const submittedRows = input.submissions?.filter(row =>
-    SUBMITTED_STATUSES.has(normalizeCloseoutStatus(row.status))
+  const submittedRows = input.submissions?.filter(
+    row =>
+      !isWithdrawnSubmission(row) && SUBMITTED_STATUSES.has(normalizeCloseoutStatus(row.status))
   );
   const hasSubmittedResults = submittedRows?.some(() => true);
   // A submission names the registry it went to; one that names none (an older row) covers every
@@ -434,6 +441,8 @@ export function calculateWhatIsLeft(input: WhatIsLeftInput): WhatIsLeft {
       ? 'Saved refund decisions could not be loaded, so the refunds still to decide are unknown.'
       : `${refundCount} paid ${refundCount === 1 ? 'entry' : 'entries'} (${describeEntryRemovals(reconciliation.refundReviewRemovals)}) ${refundCount === 1 ? 'needs' : 'need'} refund review.`,
   });
+  const paymentLine = paymentDueLine(input.paymentDue);
+  if (paymentLine) lines.push(paymentLine);
   // MYK9-2145 / MYK9-2180: unconfirmed check-in pull flags, from the caller's shared read.
   const flaggedLine = flaggedPullsLine(input.flaggedPulls);
   if (flaggedLine) lines.push(flaggedLine);

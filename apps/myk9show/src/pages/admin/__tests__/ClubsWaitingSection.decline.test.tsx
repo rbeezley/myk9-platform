@@ -40,6 +40,7 @@ vi.mock('@/hooks/queries/useShowsDatabase', () => ({
   useShowsByClubQuery: () => mocks.shows(),
 }));
 vi.mock('@/services/database/club-access-requests', () => ({
+  getAnsweredClubAccessRequests: vi.fn().mockResolvedValue([]),
   getPendingClubAccessRequests: vi.fn().mockResolvedValue([
     {
       id: 'req-1',

@@ -82,6 +82,9 @@ export async function disposableClass(
     id: classId,
     name: `${element} Novice A`,
     element,
+    // MYK9-2378: a trial refuses a second class with the same element, level and section, and
+    // this copy shares the seed class's trial. A section of its own keeps every call distinct.
+    section: `D${classId}`,
     status: 'upcoming',
     status_source: 'derived',
     is_scoring_finalized: false,

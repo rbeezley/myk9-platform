@@ -112,7 +112,7 @@ export const PINNED_SCRIPTS: readonly PinnedScript[] = [
     pkgDir: '.',
     script: 'qa:review-tier:test',
     command:
-      'vitest run scripts/qa/review-tier.test.ts scripts/qa/review-tier-exemptions.test.ts scripts/qa/optional-review-inputs.test.ts',
+      'vitest run scripts/qa/review-tier.test.ts scripts/qa/assertion-diff.test.ts scripts/qa/review-tier-exemptions.test.ts scripts/qa/optional-review-inputs.test.ts',
   },
   {
     pkgDir: '.',
@@ -189,6 +189,11 @@ export const PINNED_SCRIPTS: readonly PinnedScript[] = [
   },
   {
     pkgDir: '.',
+    script: 'qa:shell-shape-guard:test',
+    command: 'vitest run scripts/qa/shell-shape-guard.test.ts',
+  },
+  {
+    pkgDir: '.',
     script: 'qa:prelaunch-tripwire:test',
     command:
       'vitest run scripts/qa/prelaunch-tripwire.test.ts scripts/qa/deploy-migration-guard.test.ts scripts/qa/vercel-env-placeholder-guard.test.ts',
@@ -207,7 +212,7 @@ export const PINNED_SCRIPTS: readonly PinnedScript[] = [
     pkgDir: '.',
     script: 'qa:deploy-picker:test',
     command:
-      'vitest run scripts/qa/pick-deploy-commit.test.ts scripts/qa/deploy-live-guard.test.ts scripts/qa/verify-production.test.ts',
+      'vitest run scripts/qa/pick-deploy-commit.test.ts scripts/qa/deploy-live-guard.test.ts scripts/qa/verify-production.test.ts scripts/qa/vercel-deploy-prebuilt.test.ts',
   },
   {
     pkgDir: '.',

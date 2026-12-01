@@ -99,7 +99,8 @@ export const ukcRegistry: Registry = {
     'scent-work': ukcNosework,
   },
   dogFields: {
-    required: ['registeredName', 'callName', 'breed', 'sex', 'dateOfBirth', 'registrationNumber'],
+    required: ['registeredName', 'callName', 'breed', 'sex', 'registrationNumber'],
+    wanted: ['dateOfBirth'],
     optional: ['variety', 'sire', 'dam', 'breeder', 'placeOfBirth'],
   },
 };

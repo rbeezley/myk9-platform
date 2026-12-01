@@ -52,6 +52,13 @@ vi.mock('lucide-react', () => ({
 
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
+const flags = vi.hoisted(() => ({ allowDelete: false }));
+vi.mock('../deletedItemsFlags', () => ({
+  get ALLOW_PERMANENT_DELETE() {
+    return flags.allowDelete;
+  },
+}));
+
 const { DeletedEntitySection } = await import('../DeletedEntitySection');
 
 // --- Test Helpers ---
@@ -94,13 +101,13 @@ function createMockConfig(overrides?: Partial<EntitySectionConfig>): EntitySecti
 describe('DeletedEntitySection', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    flags.allowDelete = false;
   });
 
   it('does not render when count is 0', () => {
     const config = createMockConfig();
     const { container } = render(
       <DeletedEntitySection
-        lastActionType={null}
         actionVersion={0}
         config={config}
         count={0}
@@ -116,7 +123,6 @@ describe('DeletedEntitySection', () => {
     const config = createMockConfig();
     render(
       <DeletedEntitySection
-        lastActionType={null}
         actionVersion={0}
         config={config}
         count={3}
@@ -134,7 +140,6 @@ describe('DeletedEntitySection', () => {
     const config = createMockConfig();
     render(
       <DeletedEntitySection
-        lastActionType={null}
         actionVersion={0}
         config={config}
         count={2}
@@ -156,7 +161,6 @@ describe('DeletedEntitySection', () => {
     const config = createMockConfig();
     render(
       <DeletedEntitySection
-        lastActionType={null}
         actionVersion={0}
         config={config}
         count={2}
@@ -179,7 +183,6 @@ describe('DeletedEntitySection', () => {
     const config = createMockConfig();
     render(
       <DeletedEntitySection
-        lastActionType={null}
         actionVersion={0}
         config={config}
         count={2}
@@ -201,7 +204,6 @@ describe('DeletedEntitySection', () => {
     const config = createMockConfig();
     render(
       <DeletedEntitySection
-        lastActionType={null}
         actionVersion={0}
         config={config}
         count={2}
@@ -224,7 +226,6 @@ describe('DeletedEntitySection', () => {
     const onRestore = vi.fn();
     render(
       <DeletedEntitySection
-        lastActionType={null}
         actionVersion={0}
         config={config}
         count={2}
@@ -247,12 +248,12 @@ describe('DeletedEntitySection', () => {
     expect(onRestore).toHaveBeenCalledWith('1', 'Test Show', 'show');
   });
 
-  it('calls onDelete with correct args', async () => {
+  it('calls onDelete with correct args when permanent delete is switched on', async () => {
+    flags.allowDelete = true;
     const config = createMockConfig();
     const onDelete = vi.fn();
     render(
       <DeletedEntitySection
-        lastActionType={null}
         actionVersion={0}
         config={config}
         count={2}
@@ -276,10 +277,10 @@ describe('DeletedEntitySection', () => {
   });
 
   it('disables buttons when isActionLoading', async () => {
+    flags.allowDelete = true;
     const config = createMockConfig();
     render(
       <DeletedEntitySection
-        lastActionType={null}
         actionVersion={0}
         config={config}
         count={2}
@@ -305,5 +306,104 @@ describe('DeletedEntitySection', () => {
     for (const btn of deleteButtons) {
       expect(btn).toBeDisabled();
     }
+  });
+
+  it('has no Delete control with the switch off, even when a handler is passed', async () => {
+    render(
+      <DeletedEntitySection
+        actionVersion={0}
+        config={createMockConfig()}
+        count={2}
+        isActionLoading={false}
+        onRestore={vi.fn()}
+        onDelete={vi.fn()}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: /shows/i }));
+    await waitFor(() => expect(screen.getByText('Test Show')).toBeInTheDocument());
+
+    expect(screen.queryByRole('button', { name: /delete/i })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /restore/i }).length).toBeGreaterThan(0);
+  });
+
+  it('says the list could not be loaded, with Try again, not "none found"', async () => {
+    const config = createMockConfig();
+    (config.fetchDeleted as ReturnType<typeof vi.fn>)
+      .mockRejectedValueOnce(new Error('boom'))
+      .mockResolvedValueOnce(mockItems);
+    render(
+      <DeletedEntitySection
+        actionVersion={0}
+        config={config}
+        count={2}
+        isActionLoading={false}
+        onRestore={vi.fn()}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: /shows/i }));
+
+    expect(await screen.findByText('Could not load deleted shows.')).toBeInTheDocument();
+    expect(screen.queryByText(/no deleted shows found/i)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /try again/i }));
+    expect(await screen.findByText('Test Show')).toBeInTheDocument();
+    expect(screen.queryByText('Could not load deleted shows.')).not.toBeInTheDocument();
+  });
+
+  it('shows the club and who deleted a row, and nothing about who when unrecorded', async () => {
+    const config = createMockConfig();
+    (config.fetchDeleted as ReturnType<typeof vi.fn>).mockResolvedValue([
+      {
+        id: 'a',
+        name: 'Spring Trial',
+        context: 'Rocky Mountain K9 · Oct 31, 2026',
+        deleted_at: new Date().toISOString(),
+        deleted_by_email: 'Pat Admin (pat@example.com)',
+      },
+      {
+        id: 'b',
+        name: 'Spring Trial',
+        context: 'Front Range Scent · Nov 7, 2026',
+        deleted_at: new Date().toISOString(),
+        deleted_by_email: null,
+      },
+    ]);
+    render(
+      <DeletedEntitySection
+        actionVersion={0}
+        config={config}
+        count={2}
+        isActionLoading={false}
+        onRestore={vi.fn()}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: /shows/i }));
+
+    expect(await screen.findByText('Rocky Mountain K9 · Oct 31, 2026')).toBeInTheDocument();
+    expect(screen.getByText('Front Range Scent · Nov 7, 2026')).toBeInTheDocument();
+    expect(screen.getByText('Pat Admin (pat@example.com)')).toBeInTheDocument();
+    expect(screen.queryByText(/unknown/i, { selector: 'span' })).toBeNull();
+    expect(screen.getAllByText('by')).toHaveLength(1);
+  });
+
+  it('narrows rows by name, club or show text', async () => {
+    const config = createMockConfig();
+    (config.fetchDeleted as ReturnType<typeof vi.fn>).mockResolvedValue([
+      { id: 'a', name: 'Spring Trial', context: 'Rocky Mountain K9', deleted_at: null },
+      { id: 'b', name: 'Spring Trial', context: 'Front Range Scent', deleted_at: null },
+    ]);
+    render(
+      <DeletedEntitySection
+        actionVersion={0}
+        config={config}
+        count={2}
+        isActionLoading={false}
+        query="front range"
+        onRestore={vi.fn()}
+      />
+    );
+
+    expect(await screen.findByText('Front Range Scent')).toBeInTheDocument();
+    expect(screen.queryByText('Rocky Mountain K9')).not.toBeInTheDocument();
   });
 });

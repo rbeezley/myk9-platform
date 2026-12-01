@@ -1,3 +1,5 @@
+import { ServiceFeeLineInline } from '@/features/_shared/landing/ServiceFeeLineInline';
+import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { useRevealOnScroll } from '@/features/_shared/hooks/useRevealOnScroll';
 import { FieldGuideChip } from '../../components/FieldGuideChip';
 import { FieldGuideSectionHead } from '../../components/FieldGuideSectionHead';
@@ -49,10 +51,11 @@ export function ParticularsSection({
     },
     {
       label: 'ENTRY LIMIT',
-      value:
-        entryLimit != null ? (
-          <FieldGuideChip variant="orange">{`${entryLimit} RUNS · FIRM`}</FieldGuideChip>
-        ) : null,
+      value: (
+        <FieldGuideChip variant="orange">
+          {formatEntryLimit(entryLimit).toUpperCase()}
+        </FieldGuideChip>
+      ),
     },
     {
       label: 'OPEN — CLOSE',
@@ -92,6 +95,7 @@ export function ParticularsSection({
           ))}
         </FieldGuideTable>
       </div>
+      <ServiceFeeLineInline />
     </section>
   );
 }

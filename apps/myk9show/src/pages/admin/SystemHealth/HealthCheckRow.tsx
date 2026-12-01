@@ -1,4 +1,6 @@
 import { RemediationLink } from '@/features/admin-system-health/RemediationLink';
+import { getDetailLinks } from '@/features/admin-system-health/healthDetailLinks';
+import { routeTarget } from '@/features/admin-system-health/remediationTarget';
 /**
  * One check row, collapsed or expanded.
  *
@@ -44,6 +46,7 @@ export function HealthCheckRow({
   onToggle: () => void;
 }) {
   const remediation = getHealthCheckRemediation(check);
+  const detailLinks = getDetailLinks(check.key, check.detail);
   const panelId = `health-check-${check.key}`;
 
   // A check the runner flagged as unprovable AND one whose detail says its own
@@ -123,6 +126,21 @@ export function HealthCheckRow({
           <pre className="overflow-x-auto whitespace-pre-wrap rounded-[9px] bg-muted px-3 py-2.5 font-mono text-xs leading-[1.7] text-foreground">
             {check.detail || 'The runner recorded no evidence for this check.'}
           </pre>
+
+          {detailLinks.length > 0 && (
+            <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+              {detailLinks.map(link => (
+                <li key={link.href}>
+                  <RemediationLink
+                    target={routeTarget(link.href)}
+                    className="inline-flex min-h-10 items-center text-foreground underline underline-offset-2"
+                  >
+                    {link.label}
+                  </RemediationLink>
+                </li>
+              ))}
+            </ul>
+          )}
 
           <dl className="mt-3 flex flex-wrap gap-x-8 gap-y-2 text-xs">
             <div>

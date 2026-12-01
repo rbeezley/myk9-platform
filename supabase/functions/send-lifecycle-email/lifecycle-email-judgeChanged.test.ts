@@ -354,10 +354,10 @@ describe('judge changed email: vacancy, wording, link', () => {
       ''
     );
     expect(html).toContain(
-      '(<a href="https://myk9show.com/x" style="color:#1d4ed8;">https://myk9show.com/x</a>).'
+      '(<a href="https://myk9show.com/x" style="color: #a8472d;">https://myk9show.com/x</a>).'
     );
     expect(html).toContain(
-      '<a href="https://myk9show.com/y?a=1" style="color:#1d4ed8;">https://myk9show.com/y?a=1</a>,'
+      '<a href="https://myk9show.com/y?a=1" style="color: #a8472d;">https://myk9show.com/y?a=1</a>,'
     );
     expect(html).toContain('>https://myk9show.com/z</a>!');
   });

@@ -4,6 +4,7 @@
 // sibling module to keep index.tsx under the 500-line ceiling.
 
 import type { ResultSubmissionRow } from '@/hooks/mutations/useResultSubmission';
+import { isWithdrawnSubmission } from '@/features/show-closeout/submissionTimes';
 import type { UnmappableAKCClass } from '@myk9/secretary';
 
 export function buildFilename(showName: string): string {
@@ -23,6 +24,23 @@ export function downloadXml(xml: string, filename: string): void {
   a.download = filename;
   a.click();
   URL.revokeObjectURL(url);
+}
+
+/**
+ * The newest filing still standing for one organisation (the history is newest first): an emailed
+ * file (`sent`) or one recorded by hand (`submitted`). A `pending` or `failed` row filed nothing,
+ * and an undone record (MYK9-2432) no longer counts, so neither warns of a duplicate.
+ */
+export function priorRecord(
+  history: readonly ResultSubmissionRow[],
+  organization: string
+): ResultSubmissionRow | undefined {
+  return history.find(
+    row =>
+      row.organization === organization &&
+      (row.status === 'sent' || row.status === 'submitted') &&
+      !isWithdrawnSubmission(row)
+  );
 }
 
 export function statusVariant(

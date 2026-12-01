@@ -6,10 +6,15 @@ import {
  * "Needs a look" — the admin dashboard's triage queue.
  *
  * INTENT: this is DERIVED, read-only, and owns no storage. It is assembled from
- * two things that already exist — failing/unverified health checks and
- * unresolved operator alerts — because the alternative is a ticketing system,
- * and this platform has exactly one administrator
- * (docs/plan-admin-dashboard-data-contract.md § Triage queue).
+ * four things that already exist: failing/unverified health checks, unresolved
+ * operator alerts, support tickets with status Open, and pending role requests.
+ * The widening from two sources to four is owner decision 3 (2026-11-28, MYK9-2557,
+ * "In Needs a look"); it does not change the rule that the list is derived. The
+ * alternative is a ticketing system, and this platform has exactly one
+ * administrator (docs/plan-admin-dashboard-data-contract.md § Triage queue).
+ * A ticket or request that leaves its open state leaves this list on its own;
+ * there is no Resolve button here, resolution happens on the Support and Role
+ * Requests pages.
  *
  * There is deliberately NO owner field and NO stored severity. Both were in the
  * design; both are backend concepts that do not exist yet, and inventing them
@@ -19,10 +24,14 @@ import {
  *
  * Side-effect free and `now`-injected, like the health selectors.
  */
-import { detailEntryToText } from '@/features/admin-system-health/alertDetailText';
+import { describeAlertDetail } from '@/features/admin-system-health/alertDetailText';
+import { unresolvedAlerts } from '@/features/admin-system-health/operatorAlertsSelectors';
+import { alertOpener, type OpenRefundIds } from '@/features/admin-system-health/alertDestination';
 import { getHealthCheckRemediation } from '@/features/admin-system-health/systemHealthSelectors';
 import type { HealthCheck } from '@/features/admin-system-health/systemHealthTypes';
 import type { OperatorAlert } from '@/features/admin-system-health/operatorAlertsTypes';
+import type { SupportTicket } from '@/features/support/supportTickets';
+import type { RoleRequest } from '@/services/database/role-requests';
 
 /** Ordered worst-first; the index is the sort key. */
 export const SEVERITIES = ['Critical', 'High', 'Medium', 'Low'] as const;
@@ -33,7 +42,7 @@ export type TriageSeverity = (typeof SEVERITIES)[number];
  * triaging at 7am is asking "is money stuck, is service degraded, is a deadline
  * passing" — not "was this pg_cron or PostgREST".
  */
-export type TriageCategory = 'money' | 'service' | 'deadline';
+export type TriageCategory = 'money' | 'service' | 'deadline' | 'requests';
 
 export interface TriageItem {
   id: string;
@@ -70,18 +79,10 @@ const ALERT_SEVERITY: Record<OperatorAlert['severity'], TriageSeverity> = {
   info: 'Low',
 };
 
-/** Alert `detail` is arbitrary JSON. Render the most useful single line we can
- * without pretending to a schema it does not have. */
+/** Alert `detail` is arbitrary JSON. It reads in plain words, through the same
+ * mapping System health uses (`describeAlertDetail`); this keeps no wording of its own. */
 export function summarizeAlertDetail(detail: Record<string, unknown> | null): string {
-  if (!detail) return 'No further detail recorded.';
-  const parts: string[] = [];
-  for (const [key, value] of Object.entries(detail)) {
-    const text = detailEntryToText(key, value);
-    if (!text) continue;
-    parts.push(text);
-    if (parts.length === 3) break;
-  }
-  return parts.length > 0 ? parts.join(' · ') : 'No further detail recorded.';
+  return describeAlertDetail(detail) || 'No further detail recorded.';
 }
 
 function ageMs(openedAt: string | null, now: number): number {
@@ -106,7 +107,27 @@ export interface TriageSources {
   alertsUnavailable?: boolean;
   /** Newest snapshot time, for the age column on a staleness row. */
   lastRunAt?: string | null;
+  /** Support tickets; only those with status `open` earn a row. */
+  tickets?: SupportTicket[];
+  /** The tickets query failed: the ticket set is unknown, not empty. */
+  ticketsUnavailable?: boolean;
+  /** Role requests; only those still `pending` earn a row. */
+  roleRequests?: RoleRequest[];
+  /** The role requests query failed: the request set is unknown, not empty. */
+  roleRequestsUnavailable?: boolean;
+  /**
+   * Ids of the refund requests still waiting in the open queue; absent when the
+   * queue was not read. A refund alert opens the Waiting for you block unless
+   * its request is known to be gone, in which case it is a stale record and
+   * keeps the System health target, where it can be resolved.
+   */
+  openRefundIds?: OpenRefundIds;
 }
+
+const ROLE_REQUEST_ROLE_LABEL: Record<RoleRequest['requestedRole'], string> = {
+  club_admin: 'club admin',
+  secretary: 'show secretary',
+};
 
 export function deriveTriage(
   checks: HealthCheck[],
@@ -181,8 +202,8 @@ export function deriveTriage(
     });
   }
 
-  for (const alert of alerts) {
-    if (alert.resolvedAt) continue;
+  for (const alert of unresolvedAlerts(alerts)) {
+    const opener = alertOpener(alert, sources.openRefundIds ?? null);
     items.push({
       id: `alert:${alert.id}`,
       severity: ALERT_SEVERITY[alert.severity] ?? 'Medium',
@@ -190,7 +211,69 @@ export function deriveTriage(
       title: alert.title,
       detail: summarizeAlertDetail(alert.detail),
       openedAt: alert.createdAt,
-      action: { label: 'Open system health', target: routeTarget('/admin/health') },
+      action: opener ?? { label: 'Open system health', target: routeTarget('/admin/health') },
+    });
+  }
+
+  if (sources.ticketsUnavailable) {
+    items.push({
+      id: 'source:tickets-unavailable',
+      severity: 'High',
+      category: 'requests',
+      title: 'Support tickets could not be read',
+      detail: 'The tickets query failed. An empty list here would be a guess, not a fact.',
+      openedAt: null,
+      action: { label: 'Open support', target: routeTarget('/admin/support') },
+    });
+  }
+
+  if (sources.roleRequestsUnavailable) {
+    items.push({
+      id: 'source:role-requests-unavailable',
+      severity: 'High',
+      category: 'requests',
+      title: 'Role requests could not be read',
+      detail: 'The role requests query failed. An empty list here would be a guess, not a fact.',
+      openedAt: null,
+      action: { label: 'Open role requests', target: routeTarget('/admin/role-requests') },
+    });
+  }
+
+  // Severity is only what the ticket says about itself: show-day or not. Show-day
+  // is High and an ordinary ticket Medium, so the severity sort puts every
+  // show-day ticket above every other ticket.
+  for (const ticket of sources.tickets ?? []) {
+    if (ticket.status !== 'open') continue;
+    const showDay = ticket.isShowDayPriority;
+    const owner = ticket.ownerName || ticket.ownerEmail;
+    items.push({
+      id: `ticket:${ticket.id}`,
+      severity: showDay ? 'High' : 'Medium',
+      category: 'requests',
+      title: showDay ? `Show day: ${ticket.subject}` : ticket.subject,
+      detail: owner ? `Support ticket from ${owner}` : 'Support ticket',
+      openedAt: ticket.createdAt,
+      action: {
+        label: 'Open ticket',
+        target: routeTarget(`/admin/support?ticketId=${encodeURIComponent(ticket.id)}`),
+      },
+    });
+  }
+
+  for (const request of sources.roleRequests ?? []) {
+    if (request.status !== 'pending') continue;
+    const role = ROLE_REQUEST_ROLE_LABEL[request.requestedRole] ?? request.requestedRole;
+    items.push({
+      id: `role-request:${request.id}`,
+      severity: 'Medium',
+      category: 'requests',
+      title: `${request.requesterName} asked for ${role} access`,
+      detail: request.clubName ? `Role request for ${request.clubName}` : 'Role request',
+      openedAt: request.createdAt,
+      action: {
+        label: 'Review request',
+        target: routeTarget(`/admin/role-requests?request=${encodeURIComponent(request.id)}`),
+      },
     });
   }
 
@@ -205,6 +288,7 @@ export interface TriageSummary {
   money: number;
   service: number;
   deadline: number;
+  requests: number;
   total: number;
 }
 
@@ -216,6 +300,7 @@ export function summarizeTriage(items: TriageItem[]): TriageSummary {
     money: items.filter(i => i.category === 'money').length,
     service: items.filter(i => i.category === 'service').length,
     deadline: items.filter(i => i.category === 'deadline').length,
+    requests: items.filter(i => i.category === 'requests').length,
     total: items.length,
   };
 }

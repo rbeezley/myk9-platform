@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { signInAsAdmin } from '../helpers/testUsers';
+import { expectNoHorizontalOverflow } from '../helpers/horizontalOverflow';
 
 /**
  * MYK9-960: /admin/help and every /admin/permissions tab scrolled sideways at
@@ -55,6 +56,39 @@ test.describe('Admin Help and Permissions fit a phone', () => {
           .soft(widths.scroll, `${route.name} at ${viewport.width}px`)
           .toBeLessThanOrEqual(widths.inner);
       }
+    }
+  });
+
+  // MYK9-2564: the role page scrolled sideways at 400px on every tab (a header
+  // title that did not wrap) and further on the Grid tab (a fixed 300px
+  // permission column). Read-only: it only opens the page and its tabs.
+  test('role page never scrolls sideways at 400px on any tab', async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 400, height: 900 });
+    await signInAsAdmin(page, '/admin/permissions');
+    await expect(page.getByText(/Roles & Permissions/).first()).toBeVisible();
+    await page
+      .getByRole('link', { name: /^Secretary/ })
+      .first()
+      .click();
+    await expect(page).toHaveURL(/\/admin\/permissions\/roles\/[^/?]+/);
+
+    // The loading skeleton is narrow and has no aria-busy, so each tab is
+    // measured only once the role's own heading and that tab are on screen.
+    const tabs = [
+      { id: 'editor', label: /^Permission(s| Editor)$/ },
+      { id: 'grid', label: /^Permission Grid$/ },
+      { id: 'inheritance', label: /^Inheritance$/ },
+      { id: 'summary', label: /^Summary$/ },
+    ];
+    const rolePath = page.url().split('?')[0];
+    for (const tab of tabs) {
+      await page.goto(`${rolePath}?tab=${tab.id}`);
+      await page.waitForLoadState('networkidle');
+      await expect(page.getByRole('heading', { level: 1, name: /Secretary/ })).toBeVisible();
+      await expect(page.getByRole('tab', { name: tab.label, selected: true })).toBeVisible();
+      await expect(page.getByRole('tabpanel')).toBeVisible();
+      await expectNoHorizontalOverflow(page, `role page ${tab.id} tab at 400px`);
     }
   });
 });

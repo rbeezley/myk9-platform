@@ -20,6 +20,7 @@ interface FlagMastheadProps {
   entryLimit: number | null;
   venueName: string | null;
   venueCity: string | null;
+  venueAddress?: string | null;
   timezone: string;
   classesHref: string | null;
   canEnterOnline?: boolean;
@@ -42,6 +43,7 @@ export function FlagMasthead({
   entryLimit,
   venueName,
   venueCity,
+  venueAddress = null,
   timezone,
   classesHref,
   canEnterOnline = true,
@@ -52,7 +54,7 @@ export function FlagMasthead({
   const closesLabel = entryCloseDate
     ? formatDateInTimezone(entryCloseDate, timezone, 'monthDay')
     : null;
-  const venueLabel = [venueName, venueCity].filter(Boolean).join(', ') || null;
+  const venueLabel = [venueName, venueCity].filter(Boolean).join(', ') || venueAddress || null;
 
   return (
     <BannerFlagBar variant="masthead" color={brandColors.flag} textColor={brandColors.textOnFlag}>

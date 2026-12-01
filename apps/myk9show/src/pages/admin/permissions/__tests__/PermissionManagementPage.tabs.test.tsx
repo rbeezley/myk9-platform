@@ -2,6 +2,9 @@ import { describe, it, expect, vi } from 'vitest';
 import { within } from '@testing-library/react';
 import { render, screen } from '@/test/utils/testUtils';
 
+const flags = vi.hoisted(() => ({ roleEditing: false }));
+vi.mock('@/config/features', () => ({ features: flags }));
+
 vi.mock('@/hooks/useRBAC', () => ({
   useRBAC: () => ({
     userRoles: [],
@@ -49,6 +52,12 @@ vi.mock('../PermissionAuditPage', () => ({ default: () => <div>Audit Content</di
 const { default: PermissionManagementPage } = await import('../PermissionManagementPage');
 
 describe('PermissionManagementPage tab consolidation', () => {
+  it('does not promise that opening a role lets you change what it can do', () => {
+    render(<PermissionManagementPage />, { initialRoute: '/admin/permissions' });
+    expect(screen.queryByText(/change what it can do/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/Open one to see what it holds/i)).toBeInTheDocument();
+  });
+
   it('sizes its single header and actions from the available admin content width', () => {
     const { container } = render(<PermissionManagementPage />, {
       initialRoute: '/admin/permissions',
@@ -62,7 +71,20 @@ describe('PermissionManagementPage tab consolidation', () => {
     const assignLink = screen.getByRole('link', { name: 'Assign roles in User Management' });
     expect(assignLink.parentElement).toHaveClass('manager-page-actions');
     expect(container.querySelectorAll('h1')).toHaveLength(1);
-    expect(screen.getAllByRole('link', { name: 'New role' })).toHaveLength(1);
+    expect(screen.queryByRole('link', { name: 'New role' })).not.toBeInTheDocument();
+  });
+
+  it('offers New role only while role editing is switched on', () => {
+    flags.roleEditing = true;
+    try {
+      render(<PermissionManagementPage />, { initialRoute: '/admin/permissions' });
+      expect(screen.getByRole('link', { name: 'New role' })).toHaveAttribute(
+        'href',
+        '/admin/permissions/roles/new'
+      );
+    } finally {
+      flags.roleEditing = false;
+    }
   });
 
   it('shows Overview, Permissions, and Permission Audit tabs', () => {
@@ -101,11 +123,8 @@ describe('PermissionManagementPage tab consolidation', () => {
   it('keeps the overview focused on the two places where access is managed', () => {
     render(<PermissionManagementPage />, { initialRoute: '/admin/permissions' });
     // The explainer section is gone; the roles table is now the console itself,
-    // and these two actions remain the only way out of the overview.
-    expect(screen.getByRole('link', { name: 'New role' })).toHaveAttribute(
-      'href',
-      '/admin/permissions/roles/new'
-    );
+    // and Assign roles is the only action while role editing is switched off.
+    expect(screen.queryByRole('link', { name: 'New role' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Assign roles in User Management' })).toHaveAttribute(
       'href',
       '/admin/users'

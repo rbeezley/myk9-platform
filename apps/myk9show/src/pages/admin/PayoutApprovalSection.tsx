@@ -1,5 +1,7 @@
 /**
- * MYK9-2171: the payouts waiting behind the payout brake, on the payout ledger.
+ * MYK9-2171: the payouts waiting behind the payout brake. Since MYK9-2538 they
+ * are the payout part of the "Waiting for you" block (WaitingForYouBlock.tsx),
+ * which owns the heading and the one "Nothing is waiting" line.
  *
  * Each shows the figures it came from. Approve binds the amount and Stripe
  * account shown (the server refuses if either changed since); the amount is a
@@ -9,7 +11,6 @@
  */
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import type { LedgerRow } from '@/features/payments/payoutLedger';
@@ -192,34 +193,25 @@ export function PayoutApprovalSection({ rows }: { rows: LedgerRow[] }) {
   };
 
   return (
-    <div className="space-y-4">
-      <Card>
-        <CardHeader>
-          <h3 className="text-lg font-semibold">Payouts waiting for approval</h3>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {!online && queue.length > 0 && (
-            <p className="text-sm text-warning" role="status">
-              {OFFLINE_PAYOUT_NOTE}
-            </p>
-          )}
-          {queue.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No payout is waiting for approval.</p>
-          ) : (
-            <ul className="space-y-3" aria-label="Payouts waiting for approval">
-              {queue.map(row => (
-                <WaitingPayout
-                  key={row.showId}
-                  row={row}
-                  busy={!online || approve.isPending || hold.isPending}
-                  onApprove={() => setApproving(row)}
-                  onHold={() => setHolding(row)}
-                />
-              ))}
-            </ul>
-          )}
-        </CardContent>
-      </Card>
+    <div className="space-y-3">
+      {!online && queue.length > 0 && (
+        <p className="text-sm text-warning" role="status">
+          {OFFLINE_PAYOUT_NOTE}
+        </p>
+      )}
+      {queue.length > 0 && (
+        <ul className="space-y-3" aria-label="Payouts waiting for approval">
+          {queue.map(row => (
+            <WaitingPayout
+              key={row.showId}
+              row={row}
+              busy={!online || approve.isPending || hold.isPending}
+              onApprove={() => setApproving(row)}
+              onHold={() => setHolding(row)}
+            />
+          ))}
+        </ul>
+      )}
       <ConfirmDialog
         open={approving !== null}
         onOpenChange={open => !open && setApproving(null)}

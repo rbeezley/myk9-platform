@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { type MutableRefObject } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -29,6 +29,8 @@ interface RegistrationTabProps {
   /** Show managers only: skip the lookup and add the dog with no registration. */
   onSkip?: (() => void) | undefined;
   defaultRegistryId?: string | null | undefined;
+  /** Lets the dialog footer's Next run the identity step's action (MYK9-2649). */
+  advanceRef?: MutableRefObject<(() => boolean) | null> | undefined;
   /** Inline: no card chrome of its own (see `tabCardClasses`). */
   flat?: boolean | undefined;
 }
@@ -49,6 +51,7 @@ export const RegistrationTab: React.FC<RegistrationTabProps> = ({
   onRegistrationSaved,
   onSkip,
   defaultRegistryId,
+  advanceRef,
   flat = false,
 }) => {
   const { form } = useEditPanel<DogFormData>();
@@ -81,6 +84,7 @@ export const RegistrationTab: React.FC<RegistrationTabProps> = ({
             onRegistrationSaved={onRegistrationSaved}
             onSkip={onSkip}
             defaultRegistryId={defaultRegistryId}
+            advanceRef={advanceRef}
           />
         ) : (
           <div className="space-y-4">

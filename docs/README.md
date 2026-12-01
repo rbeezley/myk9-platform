@@ -62,6 +62,7 @@ retired to [`archive/`](archive/) (kept for history, not maintained).
 | [launch-milestone-qa-checklist.md](launch-milestone-qa-checklist.md)                                             | Reference | Launch-Milestone QA Checklist                                                             |
 | [launch/go-live-2026-07-11.md](launch/go-live-2026-07-11.md)                                                     | Active    | Go-Live Gate Review — 2026-07-11                                                          |
 | [launch/go-live-2026-07-26.md](launch/go-live-2026-07-26.md)                                                     | Active    | Go-Live Gate Review — 2026-07-26 (delta: CI/advisor drift + owner gates)                  |
+| [plan-site-admin-roles-console.md](plan-site-admin-roles-console.md)                                             | Active    | Roles & Permissions: read-only for launch (MYK9-2564)                                     |
 | [plan-admin-users-ux-fixes-2026-08-18.md](plan-admin-users-ux-fixes-2026-08-18.md)                               | Active    | Admin Users UX Fixes                                                                      |
 | [plan-ai-natural-language-access.md](plan-ai-natural-language-access.md)                                         | Active    | AI Natural-Language Access Plan                                                           |
 | [plan-card-money-received.md](plan-card-money-received.md)                                                       | Active    | Card money counts as received on an entry form (MYK9-1637)                                |
@@ -85,9 +86,11 @@ retired to [`archive/`](archive/) (kept for history, not maintained).
 | [plan-myk9-1508-ringside-acceptance.md](plan-myk9-1508-ringside-acceptance.md)                                   | Active    | Ringside menu acceptance repair (MYK9-1508)                                               |
 | [plan-reload-own-write.md](plan-reload-own-write.md)                                                             | Active    | A reload right after a score is sent: recognise the judge's own write (MYK9-2371)         |
 | [plan-ringside-phone-layout.md](plan-ringside-phone-layout.md)                                                   | Active    | Ringside phone layout: one top bar, the list first (MYK9-1697)                            |
+| [plan-results-available-email.md](plan-results-available-email.md)                                               | Active    | Results available email: send it by itself (MYK9-2426)                                    |
 | [plan-show-closeout.md](plan-show-closeout.md)                                                                   | Active    | Closing out a show: one "Finish the show" list (MYK9-1945)                                |
 | [plan-myk9-1327-atomic-judge-pick.md](plan-myk9-1327-atomic-judge-pick.md)                                       | Active    | Atomic class-judge pick (MYK9-1327, Option C)                                             |
 | [plan-offline-scale.md](plan-offline-scale.md)                                                                   | Active    | Offline and scale: page and alert now, scope later (MYK9-2252, MYK9-2253)                 |
+| [plan-one-rule-one-place.md](plan-one-rule-one-place.md)                                                         | Active    | One rule, one place: four rules that keep coming back as bugs (MYK9-2628)                 |
 | [plan-people-directory-on-devices.md](plan-people-directory-on-devices.md)                                       | Active    | People directory on devices: page it, keep sign-out as built, scope later (MYK9-2253)     |
 | [plan-one-home-per-class.md](plan-one-home-per-class.md)                                                         | Active    | One home for a class: Show Desk for the secretary, Ringside for the exhibitor (MYK9-1942) |
 | [plan-one-show-page.md](plan-one-show-page.md)                                                                   | Active    | One show page for the exhibitor and the secretary (MYK9-2485)                             |
@@ -99,103 +102,109 @@ retired to [`archive/`](archive/) (kept for history, not maintained).
 | [plan-print-packets.md](plan-print-packets.md)                                                                   | Active    | Print packets: paperwork by trial, by judge, on paper and as PDF (MYK9-1924)              |
 | [plan-secretary-show-home.md](plan-secretary-show-home.md)                                                       | Active    | Secretary Show Home — one page for Overview, Show Day and Setup                           |
 | [plan-show-day-db-load.md](plan-show-day-db-load.md)                                                             | Active    | Show-day database load: cut per-device reads, then find the Micro ceiling                 |
-| [plan-list-toolkit.md](plan-list-toolkit.md)                                                                     | Active    | List Toolkit — shared search, filter and bulk actions                                     |
-| [plan-step-up-reauth.md](plan-step-up-reauth.md)                                                                 | Active    | Step-up re-authentication for refunds and role changes (MYK9-1208)                        |
-| [plan-myk9-1010-owner-address.md](plan-myk9-1010-owner-address.md)                                               | Active    | MYK9-1010 — Require the owner's address on AKC entries                                    |
-| [plan-myk9-110-recovery-rehearsal-2026-09-07.md](plan-myk9-110-recovery-rehearsal-2026-09-07.md)                 | Active    | MYK9-110 cross-project recovery rehearsal — execution plan                                |
-| [plan-myk9-110-backup-activation.md](plan-myk9-110-backup-activation.md)                                         | Active    | MYK9-110 independent backup activation                                                    |
-| [plan-docs-site.md](plan-docs-site.md)                                                                           | Active    | Plan: myK9Show Guides — public docs site                                                  |
-| [plan-exhibitor-elderly-ux-remediation.md](plan-exhibitor-elderly-ux-remediation.md)                             | Active    | Exhibitor Elderly UX Remediation Plan                                                     |
-| [plan-exhibitor-onboarding-remediation.md](plan-exhibitor-onboarding-remediation.md)                             | Active    | Exhibitor Onboarding Remediation Plan                                                     |
-| [plan-exhibitor-show-actions.md](plan-exhibitor-show-actions.md)                                                 | Active    | Exhibitor Show Actions — inventory and one actions surface (MYK9-631)                     |
-| [plan-fix-nightly-review-2026-07-20.md](plan-fix-nightly-review-2026-07-20.md)                                   | Active    | Plan: Fix nightly review findings                                                         |
-| [plan-backlog-batches-2026-09-24.md](plan-backlog-batches-2026-09-24.md)                                         | Active    | Linear backlog in batches 2026-09-24 — overnight, 38 issues into 12 PRs                   |
-| [plan-backlog-batches-2026-10-30.md](plan-backlog-batches-2026-10-30.md)                                         | Active    | Linear Todo in batches 2026-10-30 — 38 issues into 18 PRs, two lanes, a review sweep      |
-| [plan-hermetic-e2e-fixtures.md](plan-hermetic-e2e-fixtures.md)                                                   | Active    | Hermetic E2E fixtures for the PR-smoke UI specs                                           |
-| [plan-linear-todo-2026-09-05.md](plan-linear-todo-2026-09-05.md)                                                 | Active    | Current Linear Todo implementation plan — 2026-09-05                                      |
-| [plan-myk9-110-recovery-rehearsal-2026-09-07.md](plan-myk9-110-recovery-rehearsal-2026-09-07.md)                 | Complete  | MYK9-110 — cross-project recovery rehearsal                                               |
-| [plan-myk9-17-role-journey-visual-qa.md](plan-myk9-17-role-journey-visual-qa.md)                                 | Active    | Plan: MYK9-17 Role-Journey Visual QA Matrix                                               |
-| [plan-myk9-366.md](plan-myk9-366.md)                                                                             | Active    | MYK9-366 — Career show calendar dates                                                     |
-| [plan-myk9-369.md](plan-myk9-369.md)                                                                             | Active    | MYK9-369 — registration dog picker search                                                 |
-| [plan-myk9-65-class-entry-count-consistency.md](plan-myk9-65-class-entry-count-consistency.md)                   | Active    | MYK9-65: Class Entry Count Consistency                                                    |
-| [plan-sidebar-account-footer.md](plan-sidebar-account-footer.md)                                                 | Active    | Sidebar Account Footer Plan                                                               |
-| [plan-sidebar-browse-pane.md](plan-sidebar-browse-pane.md)                                                       | Active    | Sidebar: labeled icon rail and one browse pane (Shows/Dogs/People/Clubs)                  |
-| [plan-wave2-cross-role-seam-recovery.md](plan-wave2-cross-role-seam-recovery.md)                                 | Active    | Wave 2 Cross-Role Seam Recovery Implementation Plan                                       |
-| [plan-workflow-speedup.md](plan-workflow-speedup.md)                                                             | Active    | Workflow speed-up: fewer cycles, earlier finds, lighter instructions                      |
-| [plan-secretary-walk-remediation.md](plan-secretary-walk-remediation.md)                                         | Active    | Secretary task-walk findings — remediation + task-card guide                              |
-| [plan-secretary-access-request.md](plan-secretary-access-request.md)                                             | Active    | Additional access request flow                                                            |
-| [plan-secretary-crud-consolidation.md](plan-secretary-crud-consolidation.md)                                     | Active    | Secretary CRUD consolidation — one way to do each thing                                   |
-| [plan-secretary-show-actions.md](plan-secretary-show-actions.md)                                                 | Active    | Secretary Show Actions — inventory and collapse plan (MYK9-630)                           |
-| [plan-results-tab-redesign.md](plan-results-tab-redesign.md)                                                     | Active    | Results Tab Redesign — everything after a class is scored                                 |
-| [plan-ringside-entry-list-redesign.md](plan-ringside-entry-list-redesign.md)                                     | Active    | Ringside entry list redesign (option G)                                                   |
-| [plan-f29b-operational-actions-home.md](plan-f29b-operational-actions-home.md)                                   | Active    | F29b — move-up and run order have no reachable surface                                    |
-| [plan-ai-support-triage.md](plan-ai-support-triage.md)                                                           | Active    | AI Support Triage — external scheduled agent (design spec)                                |
-| [plan-ai-support-triage-implementation.md](plan-ai-support-triage-implementation.md)                             | Active    | AI Support Triage — implementation plan (9 tasks)                                         |
-| [plan-stripe-golive-enforcement.md](plan-stripe-golive-enforcement.md)                                           | Active    | Stripe Go-Live Enforcement — capacity gate + waitlist Phases 7/8                          |
-| [plan-stripe-nightly-reconciliation.md](plan-stripe-nightly-reconciliation.md)                                   | Active    | Nightly check of the app's money records against Stripe (MYK9-1957)                       |
-| [plan-trial-packet-automation.md](plan-trial-packet-automation.md)                                               | Active    | Trial Packet Automation — per-day unit, Deno renderer, cron (MYK9-228)                    |
-| [superpowers/plans/2026-08-23-unified-scoresheet.md](superpowers/plans/2026-08-23-unified-scoresheet.md)         | Active    | Unified check-in sheet + scoresheet — one jsPDF renderer for Reports + packet             |
-| [superpowers/plans/2026-09-14-review-gate-tiers.md](superpowers/plans/2026-09-14-review-gate-tiers.md)           | Active    | Risk-scaled review gate tiers — floor calculator, tiered evidence, owner override         |
-| [MYK9-694](superpowers/plans/2026-09-20-myk9-694-premium-publish-recovery.md)                                    | Active    | Private, committed premium publication                                                    |
-| [plan-test-account-migration.md](plan-test-account-migration.md)                                                 | Active    | Test Account Migration — test.myk9.com → myk9t.com, prune junk auth users                 |
-| [navigation-ia.md](navigation-ia.md)                                                                             | Reference | Navigation & IA Sketch — Fall 2026                                                        |
-| [plan-active-docs-triage-2026-06-14.md](plan-active-docs-triage-2026-06-14.md)                                   | Active    | Active-Docs Triage — 2026-06-14                                                           |
-| [plan-anon-grant-rls-tightening.md](plan-anon-grant-rls-tightening.md)                                           | Active    | MYK9-93 — Anon grant & RLS tightening (launch gate)                                       |
-| [plan-architecture-deepening.md](plan-architecture-deepening.md)                                                 | Active    | Architecture Deepening Plan                                                               |
-| [plan-ia-admin-person-detail.md](plan-ia-admin-person-detail.md)                                                 | Active    | Admin Person Detail + Soft-Delete Lifecycle Consolidation (4 phases)                      |
-| [plan-ia-exhibitor-surface.md](plan-ia-exhibitor-surface.md)                                                     | Active    | Exhibitor Surface IA Remediation (4 phases; Phase A shipped, B–D open)                    |
-| [plan-asca-level-c-classes.md](plan-asca-level-c-classes.md)                                                     | Active    | ASCA Level C — seed continuation classes into the wizard template                         |
-| [plan-askq-revival.md](plan-askq-revival.md)                                                                     | Active    | AskQ Revival & Simplification (select-then-bundle)                                        |
-| [plan-data-access-module-drift.md](plan-data-access-module-drift.md)                                             | Active    | Data Access Module Drift Plan                                                             |
-| [plan-entries-read-consolidation.md](plan-entries-read-consolidation.md)                                         | Active    | Entry-Read Module Consolidation (findings from Plan 004 spike)                            |
-| [plan-show-details-step-extraction/README.md](plan-show-details-step-extraction/README.md)                       | Active    | Show Details Step Extraction (ShowDetailsStep.tsx hotspot follow-up)                      |
-| [plan-security-remediation-2026-08-01.md](plan-security-remediation-2026-08-01.md)                               | Active    | Security Findings Remediation — 2026-08-01 (ordered exploitability work)                  |
-| [plan-entry-draw-lottery.md](plan-entry-draw-lottery.md)                                                         | Active    | Entry Draw / Lottery — random-draw intake (depends on payment plan)                       |
-| [plan-entry-payment-request.md](plan-entry-payment-request.md)                                                   | Active    | Entry Payment, Waitlist & Capacity (links, pay-to-claim, judge-day)                       |
-| [plan-exhibitor-early-checkin.md](plan-exhibitor-early-checkin.md)                                               | Active    | Exhibitor early check-in — toggle gate (P1 done) + /at-show fix (P2)                      |
-| [plan-google-apple-integrations.md](plan-google-apple-integrations.md)                                           | Active    | Google & Apple integration roadmap — launch set + wallet fast-follow (v3)                 |
-| [plan-label-print-calibration.md](plan-label-print-calibration.md)                                               | Active    | Label print calibration — offsets, shared panel, alignment test sheet                     |
-| [plan-landing-hero-lcp-prerender.md](plan-landing-hero-lcp-prerender.md)                                         | Active    | Landing-page mobile LCP — prerender + hydrate the hero                                    |
-| [plan-launch-execution-lanes.md](plan-launch-execution-lanes.md)                                                 | Active    | Plan: Fall Launch — Execution Lanes (canonical to-do)                                     |
-| [plan-linear-backlog-batches.md](plan-linear-backlog-batches.md)                                                 | Active    | Linear Backlog Batch Plan — Todo + Backlog triage into parallel lanes                     |
-| [plan-myk9-64-secretary-show-desk-simplification.md](plan-myk9-64-secretary-show-desk-simplification.md)         | Active    | MYK9-64 — Secretary Show Desk simplification (dedupe routes, affordances)                 |
-| [plan-myk9-80-podium-completion-celebration.md](plan-myk9-80-podium-completion-celebration.md)                   | Active    | MYK9-80 — At-show podium + class completion celebration                                   |
-| [plan-myk9-84-authz-dead-letter.md](plan-myk9-84-authz-dead-letter.md)                                           | Active    | MYK9-84 — Permanent Authorization Dead-Letter Messaging                                   |
-| [plan-myk9-100-entry-status-kind.md](plan-myk9-100-entry-status-kind.md)                                         | Active    | MYK9-100 — Preserve entry status kind for honest exhibitor badges                         |
-| [plan-myk9-508-reentry.md](plan-myk9-508-reentry.md)                                                             | Active    | MYK9-508 — Resume an unfinished show entry                                                |
-| [plan-myk9-698-bootstrap-structural.md](plan-myk9-698-bootstrap-structural.md)                                   | Active    | MYK9-698 — Worktree bootstrap hardening                                                   |
-| [plan-myk9-180-show-email-delivery-history.md](plan-myk9-180-show-email-delivery-history.md)                     | Active    | MYK9-180 — Show email delivery history in Communication History                           |
-| [plan-myk9-269-279-batch.md](plan-myk9-269-279-batch.md)                                                         | Active    | MYK9-269–279 — Accessibility, E2E typecheck, and route cleanup (MYK9-277 deferred)        |
-| [plan-p3-bug-and-dead-code-batch.md](plan-p3-bug-and-dead-code-batch.md)                                         | Active    | P3 reliability defects and dead-code batch remediation                                    |
-| [plan-operator-docs-portal.md](plan-operator-docs-portal.md)                                                     | Deferred  | Gated Operator Docs Portal — searchable runbooks (deferred 2026-06-27)                    |
-| [plan-phase4-seam-render-only.md](plan-phase4-seam-render-only.md)                                               | Active    | Plan: Phase 4 seam render-only read strategy                                              |
-| [plan-pull-management-split.md](plan-pull-management-split.md)                                                   | Active    | Pull Management — separate show-day pull state from refund accounting                     |
-| [plan-public-results-release-gate.md](plan-public-results-release-gate.md)                                       | Active    | Plan: Server-side gate for public/anon scored results                                     |
-| [plan-quick-wins.md](plan-quick-wins.md)                                                                         | Active    | Quick Wins Batch Plan                                                                     |
-| [plan-2026-09-07-quick-wins.md](plan-2026-09-07-quick-wins.md)                                                   | Active    | Quick-wins remediation — MYK9-437, MYK9-439, MYK9-436, MYK9-438, MYK9-435                 |
-| [plan-replication-insert-idempotency.md](plan-replication-insert-idempotency.md)                                 | Active    | Replication INSERT retry idempotency — investigation verdict (B)                          |
-| [plan-restore-ui-remediation.md](plan-restore-ui-remediation.md)                                                 | Active    | Plan: Fix the Deleted Entities (restore) UI                                               |
-| [plan-result-reveal-share-card.md](plan-result-reveal-share-card.md)                                             | Active    | Plan: Result Reveal + Share Card                                                          |
-| [plan-supabase-disk-io-remediation.md](plan-supabase-disk-io-remediation.md)                                     | Active    | Supabase Disk IO write amplification remediation plan                                     |
-| [plan-site-admin-mcp-v1.md](plan-site-admin-mcp-v1.md)                                                           | Active    | Site Admin MCP V1 Implementation Plan                                                     |
-| [plan-site-admin-new-club.md](plan-site-admin-new-club.md)                                                       | Active    | Site admin: one way to approve a new club (MYK9-2512, MYK9-2513)                          |
-| [plan-soft-delete-person-rpc.md](plan-soft-delete-person-rpc.md)                                                 | Active    | Plan: Fix person soft-delete (RLS WITH-CHECK block)                                       |
-| [plan-template-authoring-removal.md](plan-template-authoring-removal.md)                                         | Active    | Template Authoring Removal — keep the data model, delete the editor                       |
-| [security-audit-2026-07/README.md](security-audit-2026-07/README.md)                                             | Active    | Security Audit Remediation — July 2026 (17 findings; 0 P0/P1; 6 plans)                    |
-| [plan-ux-journey-audit.md](plan-ux-journey-audit.md)                                                             | Active    | Plan: UX Journey Audit — Exhibitor & Secretary                                            |
-| [plan-ringside-occ-admission-control.md](plan-ringside-occ-admission-control.md)                                 | Active    | Ringside OCC admission control — MYK9-115 conflict-storm breaker                          |
-| [plan-weekly-findings-remediation-2026-07-31.md](plan-weekly-findings-remediation-2026-07-31.md)                 | Active    | Weekly Findings Remediation — 2026-07-31 (3 P0 / 5 P1; phased opsx roadmap)               |
-| [plan-admin-dashboard-data-contract.md](plan-admin-dashboard-data-contract.md)                                   | Active    | Admin dashboard/health redesign — resolved data sources per element                       |
-| [plan-ux-journey-phase6.md](plan-ux-journey-phase6.md)                                                           | Active    | Plan: UX Journey Audit — Phase 6 (Remediation Verification)                               |
-| [plan-wave1-exhibitor-entry-payment-trust.md](plan-wave1-exhibitor-entry-payment-trust.md)                       | Active    | Wave 1 Exhibitor Entry And Payment Trust Implementation Plan                              |
-| [plan-workflow-process-consolidation.md](plan-workflow-process-consolidation.md)                                 | Active    | Workflow & process consolidation — PLAYBOOK.md, CLAUDE.md slim, skills audit              |
-| [plan-wave3a-at-show-phone-polish.md](plan-wave3a-at-show-phone-polish.md)                                       | Active    | Wave 3A At-Show Phone Polish Plan                                                         |
-| [plan-wave3b-results-my-shows-clarity.md](plan-wave3b-results-my-shows-clarity.md)                               | Active    | Wave 3B Results and My Shows Clarity Plan                                                 |
-| [playbook-impeccable-page-improvements.md](playbook-impeccable-page-improvements.md)                             | Reference | Impeccable Page-Improvement Playbook                                                      |
-| [reference/impeccable-sweep-log.md](reference/impeccable-sweep-log.md)                                           | Reference | Impeccable sweep log — which page was last swept, when, and by which PR                   |
-| [reference/ui-vocabulary.md](reference/ui-vocabulary.md)                                                         | Reference | UI vocabulary — Add + <noun>, one word per action across every role                       |
-| [quality-scorecard-iso-25010.md](quality-scorecard-iso-25010.md)                                                 | Active    | Quality Scorecard — ISO/IEC 25010:2023 self-assessment (2026-08-23)                       |
-| [rulebooks/README.md](rulebooks/README.md)                                                                       | Reference | Sport & Registry Rulebooks — source reference library                                     |
+| [plan-replication-sync-reads.md](plan-replication-sync-reads.md)                                                 | Active    | Replication sync: fewer device reads per pass, calmer reconnect (MYK9-2578/2579/2595)     |
+| [plan-site-admin-trouble.md](plan-site-admin-trouble.md)                                                         | Active    | Site admin trouble: from alert to fixed (MYK9-2555)                                       |
+| [plan-site-admin-money.md](plan-site-admin-money.md)                                                             | Active    | Site admin money: one "Waiting for you" block at the top of Payouts (MYK9-2538)           |
+
+> > > > > > > origin/main
+> > > > > > > | [plan-list-toolkit.md](plan-list-toolkit.md) | Active | List Toolkit — shared search, filter and bulk actions |
+> > > > > > > | [plan-step-up-reauth.md](plan-step-up-reauth.md) | Active | Step-up re-authentication for refunds and role changes (MYK9-1208) |
+> > > > > > > | [plan-myk9-1010-owner-address.md](plan-myk9-1010-owner-address.md) | Active | MYK9-1010 — Require the owner's address on AKC entries |
+> > > > > > > | [plan-myk9-110-recovery-rehearsal-2026-09-07.md](plan-myk9-110-recovery-rehearsal-2026-09-07.md) | Active | MYK9-110 cross-project recovery rehearsal — execution plan |
+> > > > > > > | [plan-myk9-110-backup-activation.md](plan-myk9-110-backup-activation.md) | Active | MYK9-110 independent backup activation |
+> > > > > > > | [plan-docs-site.md](plan-docs-site.md) | Active | Plan: myK9Show Guides — public docs site |
+> > > > > > > | [plan-exhibitor-elderly-ux-remediation.md](plan-exhibitor-elderly-ux-remediation.md) | Active | Exhibitor Elderly UX Remediation Plan |
+> > > > > > > | [plan-exhibitor-onboarding-remediation.md](plan-exhibitor-onboarding-remediation.md) | Active | Exhibitor Onboarding Remediation Plan |
+> > > > > > > | [plan-exhibitor-show-actions.md](plan-exhibitor-show-actions.md) | Active | Exhibitor Show Actions — inventory and one actions surface (MYK9-631) |
+> > > > > > > | [plan-fix-nightly-review-2026-07-20.md](plan-fix-nightly-review-2026-07-20.md) | Active | Plan: Fix nightly review findings |
+> > > > > > > | [plan-backlog-batches-2026-09-24.md](plan-backlog-batches-2026-09-24.md) | Active | Linear backlog in batches 2026-09-24 — overnight, 38 issues into 12 PRs |
+> > > > > > > | [plan-backlog-batches-2026-10-30.md](plan-backlog-batches-2026-10-30.md) | Active | Linear Todo in batches 2026-10-30 — 38 issues into 18 PRs, two lanes, a review sweep |
+> > > > > > > | [plan-hermetic-e2e-fixtures.md](plan-hermetic-e2e-fixtures.md) | Active | Hermetic E2E fixtures for the PR-smoke UI specs |
+> > > > > > > | [plan-linear-todo-2026-09-05.md](plan-linear-todo-2026-09-05.md) | Active | Current Linear Todo implementation plan — 2026-09-05 |
+> > > > > > > | [plan-myk9-110-recovery-rehearsal-2026-09-07.md](plan-myk9-110-recovery-rehearsal-2026-09-07.md) | Complete | MYK9-110 — cross-project recovery rehearsal |
+> > > > > > > | [plan-myk9-17-role-journey-visual-qa.md](plan-myk9-17-role-journey-visual-qa.md) | Active | Plan: MYK9-17 Role-Journey Visual QA Matrix |
+> > > > > > > | [plan-myk9-366.md](plan-myk9-366.md) | Active | MYK9-366 — Career show calendar dates |
+> > > > > > > | [plan-myk9-369.md](plan-myk9-369.md) | Active | MYK9-369 — registration dog picker search |
+> > > > > > > | [plan-myk9-65-class-entry-count-consistency.md](plan-myk9-65-class-entry-count-consistency.md) | Active | MYK9-65: Class Entry Count Consistency |
+> > > > > > > | [plan-sidebar-account-footer.md](plan-sidebar-account-footer.md) | Active | Sidebar Account Footer Plan |
+> > > > > > > | [plan-sidebar-browse-pane.md](plan-sidebar-browse-pane.md) | Active | Sidebar: labeled icon rail and one browse pane (Shows/Dogs/People/Clubs) |
+> > > > > > > | [plan-wave2-cross-role-seam-recovery.md](plan-wave2-cross-role-seam-recovery.md) | Active | Wave 2 Cross-Role Seam Recovery Implementation Plan |
+> > > > > > > | [plan-workflow-speedup.md](plan-workflow-speedup.md) | Active | Workflow speed-up: fewer cycles, earlier finds, lighter instructions |
+> > > > > > > | [plan-secretary-walk-remediation.md](plan-secretary-walk-remediation.md) | Active | Secretary task-walk findings — remediation + task-card guide |
+> > > > > > > | [plan-secretary-access-request.md](plan-secretary-access-request.md) | Active | Additional access request flow |
+> > > > > > > | [plan-secretary-crud-consolidation.md](plan-secretary-crud-consolidation.md) | Active | Secretary CRUD consolidation — one way to do each thing |
+> > > > > > > | [plan-secretary-show-actions.md](plan-secretary-show-actions.md) | Active | Secretary Show Actions — inventory and collapse plan (MYK9-630) |
+> > > > > > > | [plan-results-tab-redesign.md](plan-results-tab-redesign.md) | Active | Results Tab Redesign — everything after a class is scored |
+> > > > > > > | [plan-operator-phone-alerts.md](plan-operator-phone-alerts.md) | Active | Operator phone alerts on a show weekend (MYK9-2402) |
+> > > > > > > | [plan-ringside-entry-list-redesign.md](plan-ringside-entry-list-redesign.md) | Active | Ringside entry list redesign (option G) |
+> > > > > > > | [plan-f29b-operational-actions-home.md](plan-f29b-operational-actions-home.md) | Active | F29b — move-up and run order have no reachable surface |
+> > > > > > > | [plan-ai-support-triage.md](plan-ai-support-triage.md) | Active | AI Support Triage — external scheduled agent (design spec) |
+> > > > > > > | [plan-ai-support-triage-implementation.md](plan-ai-support-triage-implementation.md) | Active | AI Support Triage — implementation plan (9 tasks) |
+> > > > > > > | [plan-stripe-golive-enforcement.md](plan-stripe-golive-enforcement.md) | Active | Stripe Go-Live Enforcement — capacity gate + waitlist Phases 7/8 |
+> > > > > > > | [plan-stripe-nightly-reconciliation.md](plan-stripe-nightly-reconciliation.md) | Active | Nightly check of the app's money records against Stripe (MYK9-1957) |
+> > > > > > > | [plan-trial-packet-automation.md](plan-trial-packet-automation.md) | Active | Trial Packet Automation — per-day unit, Deno renderer, cron (MYK9-228) |
+> > > > > > > | [superpowers/plans/2026-08-23-unified-scoresheet.md](superpowers/plans/2026-08-23-unified-scoresheet.md) | Active | Unified check-in sheet + scoresheet — one jsPDF renderer for Reports + packet |
+> > > > > > > | [superpowers/plans/2026-09-14-review-gate-tiers.md](superpowers/plans/2026-09-14-review-gate-tiers.md) | Active | Risk-scaled review gate tiers — floor calculator, tiered evidence, owner override |
+> > > > > > > | [MYK9-694](superpowers/plans/2026-09-20-myk9-694-premium-publish-recovery.md) | Active | Private, committed premium publication |
+> > > > > > > | [plan-test-account-migration.md](plan-test-account-migration.md) | Active | Test Account Migration — test.myk9.com → myk9t.com, prune junk auth users |
+> > > > > > > | [navigation-ia.md](navigation-ia.md) | Reference | Navigation & IA Sketch — Fall 2026 |
+> > > > > > > | [plan-active-docs-triage-2026-06-14.md](plan-active-docs-triage-2026-06-14.md) | Active | Active-Docs Triage — 2026-06-14 |
+> > > > > > > | [plan-anon-grant-rls-tightening.md](plan-anon-grant-rls-tightening.md) | Active | MYK9-93 — Anon grant & RLS tightening (launch gate) |
+> > > > > > > | [plan-architecture-deepening.md](plan-architecture-deepening.md) | Active | Architecture Deepening Plan |
+> > > > > > > | [plan-ia-admin-person-detail.md](plan-ia-admin-person-detail.md) | Active | Admin Person Detail + Soft-Delete Lifecycle Consolidation (4 phases) |
+> > > > > > > | [plan-ia-exhibitor-surface.md](plan-ia-exhibitor-surface.md) | Active | Exhibitor Surface IA Remediation (4 phases; Phase A shipped, B–D open) |
+> > > > > > > | [plan-asca-level-c-classes.md](plan-asca-level-c-classes.md) | Active | ASCA Level C — seed continuation classes into the wizard template |
+> > > > > > > | [plan-askq-revival.md](plan-askq-revival.md) | Active | AskQ Revival & Simplification (select-then-bundle) |
+> > > > > > > | [plan-data-access-module-drift.md](plan-data-access-module-drift.md) | Active | Data Access Module Drift Plan |
+> > > > > > > | [plan-entries-read-consolidation.md](plan-entries-read-consolidation.md) | Active | Entry-Read Module Consolidation (findings from Plan 004 spike) |
+> > > > > > > | [plan-show-details-step-extraction/README.md](plan-show-details-step-extraction/README.md) | Active | Show Details Step Extraction (ShowDetailsStep.tsx hotspot follow-up) |
+> > > > > > > | [plan-security-remediation-2026-08-01.md](plan-security-remediation-2026-08-01.md) | Active | Security Findings Remediation — 2026-08-01 (ordered exploitability work) |
+> > > > > > > | [plan-entry-draw-lottery.md](plan-entry-draw-lottery.md) | Active | Entry Draw / Lottery — random-draw intake (depends on payment plan) |
+> > > > > > > | [plan-entry-payment-request.md](plan-entry-payment-request.md) | Active | Entry Payment, Waitlist & Capacity (links, pay-to-claim, judge-day) |
+> > > > > > > | [plan-exhibitor-early-checkin.md](plan-exhibitor-early-checkin.md) | Active | Exhibitor early check-in — toggle gate (P1 done) + /at-show fix (P2) |
+> > > > > > > | [plan-google-apple-integrations.md](plan-google-apple-integrations.md) | Active | Google & Apple integration roadmap — launch set + wallet fast-follow (v3) |
+> > > > > > > | [plan-label-print-calibration.md](plan-label-print-calibration.md) | Active | Label print calibration — offsets, shared panel, alignment test sheet |
+> > > > > > > | [plan-landing-hero-lcp-prerender.md](plan-landing-hero-lcp-prerender.md) | Active | Landing-page mobile LCP — prerender + hydrate the hero |
+> > > > > > > | [plan-launch-execution-lanes.md](plan-launch-execution-lanes.md) | Active | Plan: Fall Launch — Execution Lanes (canonical to-do) |
+> > > > > > > | [plan-linear-backlog-batches.md](plan-linear-backlog-batches.md) | Active | Linear Backlog Batch Plan — Todo + Backlog triage into parallel lanes |
+> > > > > > > | [plan-myk9-64-secretary-show-desk-simplification.md](plan-myk9-64-secretary-show-desk-simplification.md) | Active | MYK9-64 — Secretary Show Desk simplification (dedupe routes, affordances) |
+> > > > > > > | [plan-myk9-80-podium-completion-celebration.md](plan-myk9-80-podium-completion-celebration.md) | Active | MYK9-80 — At-show podium + class completion celebration |
+> > > > > > > | [plan-myk9-84-authz-dead-letter.md](plan-myk9-84-authz-dead-letter.md) | Active | MYK9-84 — Permanent Authorization Dead-Letter Messaging |
+> > > > > > > | [plan-myk9-100-entry-status-kind.md](plan-myk9-100-entry-status-kind.md) | Active | MYK9-100 — Preserve entry status kind for honest exhibitor badges |
+> > > > > > > | [plan-myk9-508-reentry.md](plan-myk9-508-reentry.md) | Active | MYK9-508 — Resume an unfinished show entry |
+> > > > > > > | [plan-myk9-698-bootstrap-structural.md](plan-myk9-698-bootstrap-structural.md) | Active | MYK9-698 — Worktree bootstrap hardening |
+> > > > > > > | [plan-myk9-180-show-email-delivery-history.md](plan-myk9-180-show-email-delivery-history.md) | Active | MYK9-180 — Show email delivery history in Communication History |
+> > > > > > > | [plan-myk9-269-279-batch.md](plan-myk9-269-279-batch.md) | Active | MYK9-269–279 — Accessibility, E2E typecheck, and route cleanup (MYK9-277 deferred) |
+> > > > > > > | [plan-p3-bug-and-dead-code-batch.md](plan-p3-bug-and-dead-code-batch.md) | Active | P3 reliability defects and dead-code batch remediation |
+> > > > > > > | [plan-operator-docs-portal.md](plan-operator-docs-portal.md) | Deferred | Gated Operator Docs Portal — searchable runbooks (deferred 2026-06-27) |
+> > > > > > > | [plan-phase4-seam-render-only.md](plan-phase4-seam-render-only.md) | Active | Plan: Phase 4 seam render-only read strategy |
+> > > > > > > | [plan-pull-management-split.md](plan-pull-management-split.md) | Active | Pull Management — separate show-day pull state from refund accounting |
+> > > > > > > | [plan-public-results-release-gate.md](plan-public-results-release-gate.md) | Active | Plan: Server-side gate for public/anon scored results |
+> > > > > > > | [plan-quick-wins.md](plan-quick-wins.md) | Active | Quick Wins Batch Plan |
+> > > > > > > | [plan-2026-09-07-quick-wins.md](plan-2026-09-07-quick-wins.md) | Active | Quick-wins remediation — MYK9-437, MYK9-439, MYK9-436, MYK9-438, MYK9-435 |
+> > > > > > > | [plan-replication-insert-idempotency.md](plan-replication-insert-idempotency.md) | Active | Replication INSERT retry idempotency — investigation verdict (B) |
+> > > > > > > | [plan-restore-ui-remediation.md](plan-restore-ui-remediation.md) | Active | Plan: Fix the Deleted Entities (restore) UI |
+> > > > > > > | [plan-result-reveal-share-card.md](plan-result-reveal-share-card.md) | Active | Plan: Result Reveal + Share Card |
+> > > > > > > | [plan-supabase-disk-io-remediation.md](plan-supabase-disk-io-remediation.md) | Active | Supabase Disk IO write amplification remediation plan |
+> > > > > > > | [plan-site-admin-mcp-v1.md](plan-site-admin-mcp-v1.md) | Active | Site Admin MCP V1 Implementation Plan |
+> > > > > > > | [plan-site-admin-new-club.md](plan-site-admin-new-club.md) | Active | Site admin: one way to approve a new club (MYK9-2512, MYK9-2513) |
+> > > > > > > | [plan-soft-delete-person-rpc.md](plan-soft-delete-person-rpc.md) | Active | Plan: Fix person soft-delete (RLS WITH-CHECK block) |
+> > > > > > > | [plan-template-authoring-removal.md](plan-template-authoring-removal.md) | Active | Template Authoring Removal — keep the data model, delete the editor |
+> > > > > > > | [security-audit-2026-07/README.md](security-audit-2026-07/README.md) | Active | Security Audit Remediation — July 2026 (17 findings; 0 P0/P1; 6 plans) |
+> > > > > > > | [plan-ux-journey-audit.md](plan-ux-journey-audit.md) | Active | Plan: UX Journey Audit — Exhibitor & Secretary |
+> > > > > > > | [plan-ringside-occ-admission-control.md](plan-ringside-occ-admission-control.md) | Active | Ringside OCC admission control — MYK9-115 conflict-storm breaker |
+> > > > > > > | [plan-weekly-findings-remediation-2026-07-31.md](plan-weekly-findings-remediation-2026-07-31.md) | Active | Weekly Findings Remediation — 2026-07-31 (3 P0 / 5 P1; phased opsx roadmap) |
+> > > > > > > | [plan-admin-dashboard-data-contract.md](plan-admin-dashboard-data-contract.md) | Active | Admin dashboard/health redesign — resolved data sources per element |
+> > > > > > > | [plan-ux-journey-phase6.md](plan-ux-journey-phase6.md) | Active | Plan: UX Journey Audit — Phase 6 (Remediation Verification) |
+> > > > > > > | [plan-wave1-exhibitor-entry-payment-trust.md](plan-wave1-exhibitor-entry-payment-trust.md) | Active | Wave 1 Exhibitor Entry And Payment Trust Implementation Plan |
+> > > > > > > | [plan-workflow-process-consolidation.md](plan-workflow-process-consolidation.md) | Active | Workflow & process consolidation — PLAYBOOK.md, CLAUDE.md slim, skills audit |
+> > > > > > > | [plan-wave3a-at-show-phone-polish.md](plan-wave3a-at-show-phone-polish.md) | Active | Wave 3A At-Show Phone Polish Plan |
+> > > > > > > | [plan-wave3b-results-my-shows-clarity.md](plan-wave3b-results-my-shows-clarity.md) | Active | Wave 3B Results and My Shows Clarity Plan |
+> > > > > > > | [playbook-impeccable-page-improvements.md](playbook-impeccable-page-improvements.md) | Reference | Impeccable Page-Improvement Playbook |
+> > > > > > > | [reference/impeccable-sweep-log.md](reference/impeccable-sweep-log.md) | Reference | Impeccable sweep log — which page was last swept, when, and by which PR |
+> > > > > > > | [reference/ui-vocabulary.md](reference/ui-vocabulary.md) | Reference | UI vocabulary — Add + <noun>, one word per action across every role |
+> > > > > > > | [quality-scorecard-iso-25010.md](quality-scorecard-iso-25010.md) | Active | Quality Scorecard — ISO/IEC 25010:2023 self-assessment (2026-08-23) |
+> > > > > > > | [rulebooks/README.md](rulebooks/README.md) | Reference | Sport & Registry Rulebooks — source reference library |
 
 ### plans/ — feature & phase plans
 

@@ -196,35 +196,43 @@ function makeColumns(
       header: '',
       enableSorting: false,
       enableHiding: false,
-      cell: ({ row }) => (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild nativeButton>
-            <Button
-              variant="ghost"
-              className="h-11 w-11 p-0"
-              aria-label={`Actions for ${getUserLabel(row.original).label}`}
-            >
-              <MoreHorizontal className="h-4 w-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem
-              className="text-destructive focus:text-destructive"
-              onClick={() =>
-                onRevoke(
-                  row.original.id,
-                  getUserLabel(row.original).label,
-                  getRoleLabel(row.original).label,
-                  getScopeLabel(row.original)
-                )
-              }
-            >
-              <Trash2 className="h-4 w-4 mr-2" />
-              Revoke Role
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      ),
+      cell: ({ row }) => {
+        // Revoke is the menu's only item, and an already-inactive grant has
+        // nothing left to revoke, so show no menu at all. The spacer keeps the
+        // cell the same width as the button.
+        if (!row.original.is_active) {
+          return <div className="h-11 w-11" aria-hidden="true" />;
+        }
+        return (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild nativeButton>
+              <Button
+                variant="ghost"
+                className="h-11 w-11 p-0"
+                aria-label={`Actions for ${getUserLabel(row.original).label}`}
+              >
+                <MoreHorizontal className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem
+                className="text-destructive focus:text-destructive"
+                onClick={() =>
+                  onRevoke(
+                    row.original.id,
+                    getUserLabel(row.original).label,
+                    getRoleLabel(row.original).label,
+                    getScopeLabel(row.original)
+                  )
+                }
+              >
+                <Trash2 className="h-4 w-4 mr-2" />
+                Revoke Role
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        );
+      },
     },
   ];
 }

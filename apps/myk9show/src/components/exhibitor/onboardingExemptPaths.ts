@@ -10,6 +10,10 @@ const ONBOARDING_EXEMPT_PATHS = [
   '/auth/callback',
   '/terms',
   '/privacy',
+  // MYK9-2568: "Find your club" is where a first-time account lands after signing in
+  // from the club CTA. Onboarding would replace it with a role page, and the profile
+  // steps are not needed to ask a club for access.
+  '/request-access',
 ];
 
 /**

@@ -28,6 +28,7 @@
 
 import { useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { useBulkDispatch } from '@/hooks/useBulkDispatch';
 import { BulkItemSkippedError } from '@/hooks/bulkDispatch';
@@ -35,7 +36,13 @@ import { useUpdateUserMutation, type AdminUser } from '@/hooks/queries/useUsersQ
 import { restoreUser } from '@/services/database/users';
 import { queryKeys } from '@/lib/queryClient';
 import { invokeAdminInvite } from '@/components/users/UserDetails/useSendUserInvitation';
-import { accountTargets, nameOf, type AccountAction } from './bulkAccountTargets';
+import {
+  accountTargets,
+  nameOf,
+  needsPasswordResetMessage,
+  NEEDS_PASSWORD_RESET_REASON,
+  type AccountAction,
+} from './bulkAccountTargets';
 
 export type { AccountAction as BulkAccountAction } from './bulkAccountTargets';
 
@@ -87,6 +94,15 @@ export function useBulkAccountActions({
       if (data?.outcome === 'skipped') {
         throw new BulkItemSkippedError('already signed in — not re-invited');
       }
+      // She signed up herself and never confirmed: a link would wipe her password, so nothing
+      // was sent. Counted on its own so the admin knows she needs a password reset.
+      if (data?.outcome === 'use_password_reset') {
+        throw new BulkItemSkippedError(NEEDS_PASSWORD_RESET_REASON);
+      }
+      // The same email went out moments ago and still works: nothing new was sent.
+      if (data?.outcome === 'already_sent') {
+        throw new BulkItemSkippedError('already sent recently, not sent again');
+      }
       // The server read the person row itself (never the email captured at
       // dispatch) and it no longer exists: nothing was sent.
       if (data?.outcome === 'not_found') {
@@ -132,6 +148,12 @@ export function useBulkAccountActions({
     const outcome = await dispatch.run(targets[action], refreshing(workers[action]));
     // null = a batch is already in flight; nothing ran, so change nothing.
     if (outcome === null) return;
+    // The summary only counts them; say who, because each needs the admin to act.
+    const needReset = (outcome.declined ?? [])
+      .filter(d => d.reason === NEEDS_PASSWORD_RESET_REASON)
+      .map(d => nameOf(d.item, usersById));
+    if (needReset.length > 0)
+      toast.info(needsPasswordResetMessage(needReset), { duration: 10_000 });
     setConfirming(null);
     onClearSelection();
   };

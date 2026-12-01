@@ -367,6 +367,11 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
             notYetOpen={entryCloseAvailability.unavailableReason === 'not_yet_open'}
             reason={entryCloseAvailability.reason}
             recoveryHref={entryCloseAvailability.recoveryHref}
+            closedShowHref={
+              entryCloseAvailability.unavailableReason === 'show_closed' && showId
+                ? `/shows/${showId}`
+                : undefined
+            }
             exitLabel={exitTarget.label}
             onExit={handleExit}
           />

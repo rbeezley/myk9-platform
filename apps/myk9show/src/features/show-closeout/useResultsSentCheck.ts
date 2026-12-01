@@ -5,7 +5,7 @@ import { classHasUnsyncedScores } from '@/features/results-tab/useClassUnsyncedS
 import { useResultSubmissions } from '@/hooks/mutations/useResultSubmission';
 import { getFileScoreChangesSince } from '@/services/database/entries/scoreAudit';
 import { replicatedEntriesTable } from '@/services/replication';
-import { oldestNewestSentAt } from './submissionTimes';
+import { isWithdrawnSubmission, oldestNewestSentAt } from './submissionTimes';
 import type { ScoreChangeRead, WhatIsLeftInput } from './whatIsLeft';
 
 /** A burst of replica notices (one per entry written) is one re-read. */
@@ -38,7 +38,12 @@ export function useResultsSentCheck(
 ): Pick<WhatIsLeftInput, 'submissions' | 'scoreChanges'> {
   const queryClient = useQueryClient();
   const submissionsQuery = useResultSubmissions(showId);
-  const submissions = submissionsQuery.data ?? null;
+  // An undone record (MYK9-2432) stays in the history but says nothing about what was sent.
+  const submissionsData = submissionsQuery.data;
+  const submissions = useMemo(
+    () => submissionsData?.filter(row => !isWithdrawnSubmission(row)) ?? null,
+    [submissionsData]
+  );
   const since = useMemo(() => oldestNewestSentAt(submissions), [submissions]);
   const classKey = useMemo(() => (classes ?? []).map(cls => cls.id).join(','), [classes]);
   const ready = classes !== null;

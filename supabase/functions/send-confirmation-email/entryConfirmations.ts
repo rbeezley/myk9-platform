@@ -26,6 +26,7 @@
 // change, so an Accept the secretary undoes (or keeps editing) is not emailed.
 
 import { formatVenueLines, myShowsUrl } from '../_shared/exhibitorEmailDetails.ts';
+import { entryOwnerId } from '../_shared/exhibitorRecipient.ts';
 import type { HeritageEmailData, RunRow } from './heritage-email.ts';
 import { registryEmailLanguage, type RegistryEmailLanguage } from './registryLanguage.ts';
 import { buildTrialLabelMap } from './trialLabel.ts';
@@ -111,6 +112,8 @@ export interface ConfirmationEntry {
     call_name: string | null;
     breed: string | null;
     sex: string | null;
+    /** MYK9-2506: the email goes to this person, the dog's owner. */
+    owner_id?: string | null;
   } | null;
   class: { name: string | null; level: string | null; element: string | null } | null;
 }
@@ -127,7 +130,18 @@ export interface ConfirmationGroup {
   showId: string;
   registrationId: string | null;
   handlerId: string | null;
+  /** MYK9-2506: the dog owner the email goes to; null when the dog has none on file. */
+  ownerId: string | null;
   entries: ConfirmationEntry[];
+}
+
+/**
+ * Who a batch run read as recipients: the dog owners, by person id. `ownersRead` is false when
+ * that read failed, which is never taken to mean "no owner".
+ */
+export interface OwnerRecipients {
+  byOwner: Map<string, ConfirmationRecipient>;
+  ownersRead: boolean;
 }
 
 export type ConfirmationScope = 'new' | 'all';
@@ -174,7 +188,11 @@ export function showRegistry(show: ConfirmationShow): RegistryEmailLanguage {
   return registryEmailLanguage(show.trials.find(trial => trial.registry_id)?.registry_id ?? null);
 }
 
-/** One group per exhibitor per show: her registration, else the entry's handler. */
+/**
+ * One group per exhibitor per show: her registration, else the entry's handler, split by dog
+ * owner (MYK9-2506). The email goes to the dog's owner, so a form with two owners' dogs is two
+ * emails, each about only that owner's dogs.
+ */
 export function groupConfirmationsByExhibitor(entries: ConfirmationEntry[]): ConfirmationGroup[] {
   const groups = new Map<string, ConfirmationGroup>();
   for (const entry of entries) {
@@ -183,7 +201,8 @@ export function groupConfirmationsByExhibitor(entries: ConfirmationEntry[]): Con
       : entry.handler_id
         ? `handler:${entry.handler_id}`
         : `entry:${entry.id}`;
-    const key = `${entry.show_id}:${who}`;
+    const ownerId = entryOwnerId(entry);
+    const key = `${entry.show_id}:${who}:owner:${ownerId ?? 'none'}`;
     const group = groups.get(key);
     if (group) group.entries.push(entry);
     else
@@ -192,6 +211,7 @@ export function groupConfirmationsByExhibitor(entries: ConfirmationEntry[]): Con
         showId: entry.show_id,
         registrationId: entry.registration_id,
         handlerId: entry.registration_id ? null : entry.handler_id,
+        ownerId,
         entries: [entry],
       });
   }

@@ -1,12 +1,17 @@
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.49.1';
 import type { ExpiredWaitlistOffer } from '../_shared/waitlistExpiration.ts';
 import type { AlertRowOptions, AlertDeliveryOptions } from '../_shared/alertAdminCore.ts';
+import type { AlertMatch } from '../_shared/alertResolve.ts';
 import {
   runWithBestEffortCronCheckIn,
   type CronCheckInClient,
 } from '../_shared/sentryCronCheckIn.ts';
+import { plainWaitlistFailure } from './cronFailureCopy.ts';
 
 const MONITOR_SLUG = 'cron-waitlist-expiration';
+// Every failure alert of this job carries this key prefix; the alert's source is
+// the job itself, so a success closes only this job's alerts (MYK9-2607).
+const DEDUPE_PREFIX = 'waitlist-expiration:';
 const CRON_WINDOW_MS = 15 * 60 * 1_000;
 
 interface ExpiredOfferRow extends ExpiredWaitlistOffer {
@@ -59,7 +64,9 @@ export async function runMonitoredWaitlistCron<T extends CronResults>(args: {
     subject: string,
     html: string,
     options: AlertRowOptions & AlertDeliveryOptions
-  ) => Promise<void>;
+  ) => Promise<unknown>;
+  /** Closes this job's open failure alerts once a run succeeds. Never throws in production. */
+  resolveAlerts?: (source: string, match: AlertMatch, note: string) => Promise<number>;
   headers?: Record<string, string>;
   now?: () => Date;
   logger?: Pick<Console, 'warn' | 'error'>;
@@ -81,6 +88,15 @@ export async function runMonitoredWaitlistCron<T extends CronResults>(args: {
       },
       { logger }
     );
+    try {
+      await args.resolveAlerts?.(
+        MONITOR_SLUG,
+        { dedupeKeyPrefix: DEDUPE_PREFIX },
+        `Closed on its own: the next waitlist expiry run succeeded at ${now().toISOString()}.`
+      );
+    } catch (resolveError) {
+      logger.warn('Waitlist cron alert resolve failed:', resolveError);
+    }
     return new Response(
       JSON.stringify({ success: true, timestamp: now().toISOString(), results }),
       {
@@ -94,17 +110,14 @@ export async function runMonitoredWaitlistCron<T extends CronResults>(args: {
     logger.error('Waitlist cron failed:', errors);
     const windowStart = new Date(Math.floor(startedAt.getTime() / CRON_WINDOW_MS) * CRON_WINDOW_MS);
     try {
-      await args.alert(
-        'Waitlist expiration cron failed',
-        '<p>Waitlist state work failed. Review the operator alert details and cron logs.</p>',
-        {
-          source: MONITOR_SLUG,
-          severity: 'error',
-          dedupeKey: `waitlist-expiration:${windowStart.toISOString()}`,
-          skipEmailOnDuplicate: true,
-          detail: { errors },
-        }
-      );
+      const message = plainWaitlistFailure(errors);
+      await args.alert('Waitlist expiration cron failed', `<p>${message}</p>`, {
+        source: MONITOR_SLUG,
+        severity: 'error',
+        dedupeKey: `${DEDUPE_PREFIX}${windowStart.toISOString()}`,
+        skipEmailOnDuplicate: true,
+        detail: { message },
+      });
     } catch (alertError) {
       logger.warn('Waitlist cron alert failed:', alertError);
     }

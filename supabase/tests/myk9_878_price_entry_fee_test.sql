@@ -76,10 +76,10 @@ values
 
 -- 01..16 on the AKC trial (every (dog, class) pair is used at most once),
 -- 21 on the ASCA trial, 31 on the no-junior-fee trial.
-insert into public.classes (id, trial_id, name, element, level, status, status_source, entry_fee)
+insert into public.classes (id, trial_id, name, element, level, section, status, status_source, entry_fee)
 select ('00000000-0000-0000-0000-0000008783' || lpad(n::text, 2, '0'))::uuid,
        '00000000-0000-0000-0000-000000878201', 'MYK9-878 Class ' || n,
-       'Container', 'Novice', 'upcoming', 'manual', 30
+       'Container', 'Novice', 'S' || n, 'upcoming', 'manual', 30
 from generate_series(1, 16) as n;
 insert into public.classes (id, trial_id, name, element, level, status, status_source, entry_fee)
 values

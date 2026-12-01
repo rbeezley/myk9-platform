@@ -25,15 +25,42 @@ export interface InsertResultLike {
   storedResolved?: boolean;
 }
 
+/** The `operator_alerts.page_kind` allowlist (MYK9-2402). The migration's CHECK and
+ * page-operator's PAGE_KINDS hold the same list; page-operator's test pins all three. */
+export const OPERATOR_PAGE_KINDS = [
+  'dispute',
+  'payout_failed',
+  'money_mismatch',
+  'ringside_conflicts',
+  'score_stuck',
+  'short_download',
+  'support_ticket',
+  'test',
+] as const;
+
+export type OperatorPageKind = (typeof OPERATOR_PAGE_KINDS)[number];
+
+/** Page every site admin's devices for this alert (MYK9-2402). The row carries it;
+ * page-operator delivers it from the insert trigger, so alertAdmin sends no push. */
+export type AlertPageOptions =
+  | { urgent?: false; pageKind?: never; pageShowId?: never }
+  | {
+      urgent: true;
+      /** What the lock screen says. Never the subject or html: those can hold payment detail. */
+      pageKind: OperatorPageKind;
+      /** A show the caller verified; its name is the only other lock-screen text. */
+      pageShowId?: string | null;
+    };
+
 /** Options accepted by `buildAlertRow` — a structural subset of
  * `AlertAdminOptions` in alertAdmin.ts (kept separate so this Deno-free file
  * has no dependency on the Deno glue module). */
-export interface AlertRowOptions {
+export type AlertRowOptions = {
   severity?: 'info' | 'warn' | 'error';
   source?: string;
   dedupeKey?: string;
   detail?: Record<string, unknown>;
-}
+} & AlertPageOptions;
 
 export interface AlertRow {
   source: string;
@@ -41,6 +68,11 @@ export interface AlertRow {
   title: string;
   detail: Record<string, unknown> | null;
   dedupe_key: string | null;
+  /** Present only on an urgent row: a non-urgent insert keeps the table defaults. */
+  urgent?: true;
+  page_kind?: OperatorPageKind;
+  page_show_id?: string | null;
+  page_state?: 'pending';
 }
 
 /** Build the `operator_alerts` insert payload. Most existing call sites pass
@@ -51,12 +83,22 @@ export interface AlertRow {
  * context. An explicit `opts.detail` always wins verbatim — it is never
  * merged with `html`. */
 export function buildAlertRow(subject: string, html: string, opts: AlertRowOptions = {}): AlertRow {
-  return {
+  const row: AlertRow = {
     source: opts.source ?? 'unspecified',
     severity: opts.severity ?? 'error',
     title: subject,
     detail: opts.detail ?? { html },
     dedupe_key: opts.dedupeKey ?? null,
+  };
+  if (opts.urgent !== true) return row;
+  // Columns only. The AFTER INSERT trigger posts the stored row to page-operator, so a
+  // dedupe hit (no row stored) never pages and this module never pushes.
+  return {
+    ...row,
+    urgent: true,
+    page_kind: opts.pageKind,
+    page_show_id: opts.pageShowId ?? null,
+    page_state: 'pending',
   };
 }
 

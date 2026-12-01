@@ -325,7 +325,8 @@ BEGIN
       jsonb_build_object('method', 'cash'));
     RAISE EXCEPTION 'FAIL an exhibitor recorded a received payment';
   EXCEPTION WHEN insufficient_privilege THEN
-    IF SQLERRM NOT LIKE 'not authorized to record payments%' THEN
+    -- MYK9-2520: refused before anything else is read, in plain words.
+    IF SQLERRM <> 'You can''t record a payment for this club''s show.' THEN
       RAISE;
     END IF;
     RAISE NOTICE 'PASS an exhibitor cannot pass a payment';

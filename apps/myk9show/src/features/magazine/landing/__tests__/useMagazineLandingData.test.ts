@@ -82,7 +82,8 @@ describe('useMagazineLandingData', () => {
     const show = {
       id: 'show-1',
       name: 'Spring Scent Work',
-      organization: 'Bexar County Kennel Club',
+      organization: 'AKC',
+      clubName: 'Bexar County Kennel Club',
       startDate: '2026-06-12',
       endDate: '2026-06-14',
       preEntryFee: 25,

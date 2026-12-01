@@ -5,6 +5,7 @@ import {
 } from '@/features/entry-operations/attentionClassification';
 import { PaymentStatus } from '@/types/show-registration-types';
 import type { EntryManagementEntry } from '@/types/entry-management-types';
+import { MIN_ENTRY_AGE_MONTHS } from '@/hooks/useEntryEligibility';
 import { AMOUNT_NOT_AVAILABLE } from './enrollmentPayment';
 import { entryAttentionReasons, type ShowRegistrationGroup } from './showRegistrationProjection';
 
@@ -28,8 +29,22 @@ export type FormChecklistItem =
       detail: string;
       entry: EntryManagementEntry;
     }
+  /** MYK9-2648: a warning only. Never blocks submitting, paying, the run order, check-in or scoring. */
+  | {
+      kind: 'date-of-birth';
+      id: string;
+      title: string;
+      detail: string;
+      entry: EntryManagementEntry;
+    }
   /** Show day only (MYK9-1691): runs the Check-in desk would check in, in one tap. */
   | { kind: 'check-in'; id: string; title: string; detail: string; entryIds: string[] };
+
+/** The dogs with no date of birth on this device, and how to open one dog's edit (MYK9-2648). */
+export interface BirthDateDoor {
+  missing: ReadonlySet<string>;
+  open: (dogId: string) => void;
+}
 
 export interface FormChecklist {
   items: FormChecklistItem[];
@@ -87,7 +102,9 @@ export function buildFormChecklist(
   /** `amountUnknown`: the payment record is not loaded, so no figure is quoted (MYK9-1968). */
   money: { paidDollars: number; remainingDollars: number; amountUnknown?: boolean | undefined },
   /** Entries eligible for check-in right now (`eligibleCheckInEntryIds`); empty off a show day. */
-  eligibleCheckInIds: ReadonlySet<string> = new Set()
+  eligibleCheckInIds: ReadonlySet<string> = new Set(),
+  /** Ids of the dogs the roster holds without a date of birth; empty while it is unknown. */
+  dogIdsWithoutBirthDate: ReadonlySet<string> = new Set()
 ): FormChecklist {
   const { entries } = registration;
   const withReason = (reason: 'pending_review' | 'missing_information' | 'payment_due') =>
@@ -199,6 +216,19 @@ export function buildFormChecklist(
       id: `registration-number-${entry.dogId || entry.id}`,
       title: `${entry.dogName} needs a registration number`,
       detail: '',
+      entry,
+    });
+  }
+
+  for (const entry of onePerDog(
+    entries,
+    e => live(e) && Boolean(e.dogId) && dogIdsWithoutBirthDate.has(e.dogId)
+  )) {
+    items.push({
+      kind: 'date-of-birth',
+      id: `date-of-birth-${entry.dogId}`,
+      title: `${entry.dogName} has no date of birth`,
+      detail: `The registry asks for it, and it is needed to check the ${MIN_ENTRY_AGE_MONTHS}-month minimum age.`,
       entry,
     });
   }

@@ -74,6 +74,8 @@ export interface PaymentStepShowFeeInfo {
   startDate: string;
   entryOpenDate?: string | undefined;
   entryCloseDate?: string | undefined;
+  /** The show's status, so a closed-out show refuses a staff entry at submit (MYK9-2622). */
+  status?: string | undefined;
   entryWindowTimezone?: string | undefined;
   juniorHandlerFee?: string | undefined;
 }
@@ -96,6 +98,8 @@ export interface SubmitPaymentStepContext {
   handlerAssignments: Record<string, HandlerInfo>;
   classes: SubmitShowRegistrationParams['classes'];
   canAssignArmbands: boolean;
+  /** MYK9-2656: whether the caller may record money; `false` refuses a held desk method. */
+  canRecordDeskPayment: boolean | undefined;
   showFeeInfo: PaymentStepShowFeeInfo;
   /** MYK9-879: dogs whose handler the exhibitor declared a junior (card checkout). */
   juniorHandlerDogIds: ReadonlySet<string>;
@@ -203,6 +207,7 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
       entryOpenDate: ctx.showFeeInfo.entryOpenDate,
       entryCloseDate: ctx.showFeeInfo.entryCloseDate,
       entryWindowTimezone: ctx.showFeeInfo.entryWindowTimezone,
+      showStatus: ctx.showFeeInfo.status,
       isLateEntryMode: ctx.isLateEntryMode,
       workflowMode: ctx.currentWorkflowMode,
     });
@@ -267,6 +272,7 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
         paymentStatus: ctx.paymentStatus,
         paymentDetails: ctx.paymentDetails,
         showFeeInfo: ctx.showFeeInfo,
+        canRecordDeskPayment: ctx.canRecordDeskPayment,
       });
 
       if (offlineResult.armbandAssignments.length > 0) {
@@ -304,6 +310,7 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
       handlerAssignments: ctx.handlerAssignments,
       classes: ctx.classes,
       canAssignArmbands: ctx.canAssignArmbands,
+      canRecordDeskPayment: ctx.canRecordDeskPayment,
       showFeeInfo: ctx.showFeeInfo,
       submissionSource: ctx.currentWorkflowMode === 'exhibitor' ? 'self_service' : 'organizer',
       isActive: () => ctx.isMounted(),

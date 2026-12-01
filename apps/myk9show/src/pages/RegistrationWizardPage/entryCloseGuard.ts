@@ -1,6 +1,10 @@
 import type { WorkflowMode } from '@/components/shows/RegistrationWorkflow/RegistrationWorkflow.types';
 import { currentEntryWindowDate } from '@/utils/entryWindowDate';
 import { parseLocalDateString } from '@/utils/dateLocal';
+import {
+  getClosedShowEntryBlock,
+  isShowClosedForEntries,
+} from '@/features/show-map/closedShowEntryBlock';
 
 export { getEntryWindowTimezone, type EntryWindowTrial } from '@/utils/entryWindowDate';
 
@@ -12,12 +16,14 @@ export interface EntryCloseSubmitGuardContext {
   entryWindowTimezone?: string | undefined;
   isLateEntryMode: boolean;
   workflowMode: WorkflowMode;
+  /** The show's status (MYK9-2622): an organizer cannot add an entry to a closed show. */
+  showStatus?: string | null | undefined;
 }
 
 export interface EntryCloseAvailability {
   canEnter: boolean;
   /** Which window boundary blocks entry, for boundary-specific UI copy. */
-  unavailableReason: 'not_yet_open' | 'closed' | null;
+  unavailableReason: 'not_yet_open' | 'closed' | 'show_closed' | null;
   reason: string | null;
   recoveryHref: string;
 }
@@ -99,22 +105,42 @@ export function getEntryOpenSubmitBlocker({
 }
 
 /**
- * Full submission gate: entries must have opened AND not yet closed. Returns the
- * first blocking reason (open before close) or null when submission is allowed.
+ * A show CLOSED out through Results refuses a staff entry until it is reopened (MYK9-2622): a
+ * new confirmed entry would re-expect a dog in a finished class. The exhibitor path has its own
+ * entry window, so only the organizer workflows are held here.
+ */
+export function getClosedShowSubmitBlocker({
+  showStatus,
+  workflowMode,
+}: EntryCloseSubmitGuardContext): string | null {
+  if (workflowMode === 'exhibitor') return null;
+  return getClosedShowEntryBlock(isShowClosedForEntries(showStatus), 'add');
+}
+
+/**
+ * Full submission gate: entries must have opened AND not yet closed, and a closed-out show takes
+ * no staff entry. Returns the first blocking reason or null when submission is allowed.
  */
 export function getEntrySubmitBlocker(context: EntryCloseSubmitGuardContext): string | null {
-  return getEntryOpenSubmitBlocker(context) ?? getEntryCloseSubmitBlocker(context);
+  return (
+    getEntryOpenSubmitBlocker(context) ??
+    getEntryCloseSubmitBlocker(context) ??
+    getClosedShowSubmitBlocker(context)
+  );
 }
 
 export function getEntryCloseAvailability(
   context: EntryCloseSubmitGuardContext & { showId: string }
 ): EntryCloseAvailability {
   const openReason = getEntryOpenSubmitBlocker(context);
-  const reason = openReason ?? getEntryCloseSubmitBlocker(context);
+  const closeReason = getEntryCloseSubmitBlocker(context);
+  const closedShowReason = getClosedShowSubmitBlocker(context);
+  const reason = openReason ?? closeReason ?? closedShowReason;
 
   return {
     canEnter: reason === null,
-    unavailableReason: reason === null ? null : openReason ? 'not_yet_open' : 'closed',
+    unavailableReason:
+      reason === null ? null : openReason ? 'not_yet_open' : closeReason ? 'closed' : 'show_closed',
     reason,
     recoveryHref: `/messages/${context.showId}`,
   };

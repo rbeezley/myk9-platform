@@ -63,6 +63,8 @@ snippets in [`macros.md`](../support/macros.md).
 | "I can't access X" (access/permission report)   | [`admin-support-runbook.md`](admin-support-runbook.md) — diagnose without impersonation                                                                             |
 | Show-day, secretary stuck right now             | [show-day-triage-outline.md](../support/show-day-triage-outline.md) + `incident-triage` skill                                                                       |
 
+Health check fixes: [`health-check-runbooks.md`](health-check-runbooks.md) has one section for each System health check that is fixed outside the app (`background_jobs`, `migrations`, `class_results_push`, `platform_settings_singleton`, `probe`).
+
 In-app operator surfaces: `/admin/support` (ticket inbox), `/admin/health` (system board),
 `/admin/payouts` (payout reconciliation).
 

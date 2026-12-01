@@ -59,6 +59,7 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
     isOnBehalf,
     canChargeJuniorFee,
     canUseDeskPaymentActions,
+    canRecordDeskPayment,
     show,
   } = paymentResolution;
 
@@ -215,6 +216,7 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
           acceptedMethods={acceptedMethods}
           juniorFee={canChargeJuniorFee ? parseJuniorHandlerFee(show) : null}
           allowFreeEntry={canUseDeskPaymentActions}
+          allowDeskPayment={canRecordDeskPayment}
           formHeldCents={formHeldCents}
         />
       ) : (
@@ -228,6 +230,7 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
           cardCheckoutUnavailableReason={cardCheckoutUnavailableReason}
           juniorFee={canChargeJuniorFee ? parseJuniorHandlerFee(show) : null}
           allowFreeEntry={canUseDeskPaymentActions}
+          allowDeskPayment={canRecordDeskPayment}
         />
       )}
 
@@ -248,6 +251,7 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
         <SecretaryPaymentManagement
           paymentMethod={effectivePaymentMethod}
           onPaymentMethodChange={handlePaymentMethodSelect}
+          allowDeskPayment={canRecordDeskPayment}
         />
       )}
 

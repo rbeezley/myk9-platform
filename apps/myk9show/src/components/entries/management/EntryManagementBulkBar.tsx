@@ -29,6 +29,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { FloatingBulkBar, BulkBarButton } from '@/components/list-toolkit';
 import { getEntryBulkActions } from './entryBulkActions';
+import { useIsShowClosedForEntries } from './ClosedShowEntryContext';
 import { getUniqueResendTargets } from './entryBulkResendTargets';
 import type { BulkActionResult, EntryManagementEntry } from '@/types/entry-management-types';
 import type { EntryStatus } from '@/types/show-registration-types';
@@ -63,13 +64,19 @@ export function EntryManagementBulkBar({
   onExportSelected,
 }: EntryManagementBulkBarProps) {
   const [resendConfirmOpen, setResendConfirmOpen] = useState(false);
+  const isShowClosed = useIsShowClosedForEntries();
 
   if (registrations === 0) return null;
 
   // Fresh every render off the live `selectedEntries` prop — never memoized
   // across a selection change, so a click always dispatches against what is
   // selected NOW.
-  const statusActions = getEntryBulkActions(selectedEntries, onBulkStatusChange, onClear);
+  const statusActions = getEntryBulkActions(
+    selectedEntries,
+    onBulkStatusChange,
+    onClear,
+    isShowClosed
+  );
   const acceptAction = statusActions.find(action => action.id === 'accept');
   const rejectAction = statusActions.find(action => action.id === 'reject');
   const resendTargets = getUniqueResendTargets(selectedEntries, isResendDisabled);
@@ -90,6 +97,11 @@ export function EntryManagementBulkBar({
           >
             {acceptAction.label}
           </BulkBarButton>
+        )}
+        {acceptAction?.description && (
+          <span className="self-center text-xs text-muted-foreground">
+            {acceptAction.description}
+          </span>
         )}
         {rejectAction && (
           <BulkBarButton

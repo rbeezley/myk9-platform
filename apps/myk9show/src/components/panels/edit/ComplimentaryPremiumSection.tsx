@@ -20,6 +20,7 @@ import {
   grantEntitlement,
   revokeEntitlement,
   fetchGrantHistory,
+  fetchGrantActorNames,
 } from '@/services/database/entitlement/admin';
 import type { AdminGrantHistoryRow } from '@/services/database/entitlement/types';
 import { ENTITLEMENT_QUERY_KEY } from '@/features/entitlement/useEntitlement';
@@ -66,6 +67,16 @@ export const ComplimentaryPremiumSection: React.FC<ComplimentaryPremiumSectionPr
   const historyQuery = useQuery({
     queryKey: grantHistoryQueryKey(personId),
     queryFn: () => fetchGrantHistory(personId),
+  });
+
+  const actorIds = (historyQuery.data ?? []).flatMap(row =>
+    [row.granted_by_person_id, row.revoked_by_person_id].filter((id): id is string => Boolean(id))
+  );
+  // A failed name lookup leaves the ids showing; it never blocks the history.
+  const actorNamesQuery = useQuery({
+    queryKey: ['entitlement', 'grantActorNames', [...new Set(actorIds)].sort()],
+    queryFn: () => fetchGrantActorNames(actorIds),
+    enabled: actorIds.length > 0,
   });
 
   const invalidateEntitlementQueries = () => {
@@ -261,6 +272,7 @@ export const ComplimentaryPremiumSection: React.FC<ComplimentaryPremiumSectionPr
           ) : (
             <ComplimentaryPremiumHistory
               rows={historyQuery.data ?? []}
+              actorNames={actorNamesQuery.data ?? {}}
               isLoading={historyQuery.isLoading}
               onRevoke={row => {
                 setRevokeTarget(row);

@@ -37,6 +37,8 @@ export interface ResultSubmissionSummary {
   trial_id?: string | null | undefined;
   organization?: string | null | undefined;
   submitted_at?: string | null | undefined;
+  /** Set = the record was undone (MYK9-2432): the results are not in. */
+  withdrawn_at?: string | null | undefined;
 }
 
 export interface CloseoutReadinessInput {
@@ -52,6 +54,8 @@ export interface CloseoutReadinessInput {
   scoreChanges?: ScoreChangeRead | undefined;
   /** Unconfirmed pull flags, from `useCloseoutFlaggedPulls` (MYK9-2180). Absent: not listed. */
   flaggedPulls?: WhatIsLeftInput['flaggedPulls'];
+  /** Entry forms with payment due, from `useCloseoutPaymentDue` (MYK9-2552). Absent: not listed. */
+  paymentDue?: WhatIsLeftInput['paymentDue'];
 }
 
 export interface CloseoutReadiness {
@@ -91,6 +95,7 @@ export function buildCloseoutReadiness(input: CloseoutReadinessInput): CloseoutR
     submissions: input.submissions,
     scoreChanges: input.scoreChanges,
     flaggedPulls: input.flaggedPulls,
+    paymentDue: input.paymentDue,
   });
   return {
     concerns: [...left.concerns],

@@ -16,9 +16,12 @@ import type { EnrollmentCardProps } from './EnrollmentCard.types';
 import type { ShowRegistrationGroup } from './showRegistrationProjection';
 import { getRegistrationReviewLabel } from './reviewStateLabels';
 import { EntryFormChecklist } from './EntryFormChecklist';
+import type { RegistrationNumberDoor } from './registrationNumberDoor';
 import { EntryFormFooter } from './EntryFormFooter';
+import { getClosedShowEntryBlock } from '@/features/show-map/closedShowEntryBlock';
+import { useIsShowClosedForEntries } from './ClosedShowEntryContext';
 import { EntryFormHeaderMenu } from './EntryFormHeaderMenu';
-import { buildFormChecklist, entryDogKey } from './formChecklist';
+import { buildFormChecklist, entryDogKey, type BirthDateDoor } from './formChecklist';
 import { EntryFormCheckInProvider, useEntryFormCheckIn } from './useEntryFormCheckIn';
 import { useEnrollmentDialogControls } from './useEnrollmentDialogControls';
 import type { EntriesRefresh } from '@/components/entries/management/checkInDesk/entriesRefresh';
@@ -35,6 +38,10 @@ interface EntryFocusedRegistrationProps extends Omit<EnrollmentCardProps, 'group
   focusHeadingOnMount?: boolean;
   /** Re-reads the page's entries after a check-in, handed the ids whose writes were stored. */
   onRefreshEntries?: EntriesRefresh | undefined;
+  /** Where the checklist's "Add number" goes for a held entry (MYK9-2591). */
+  registrationNumberDoor?: ((entry: EntryManagementEntry) => RegistrationNumberDoor) | undefined;
+  /** Where the checklist's "no date of birth" warning opens the dog's edit (MYK9-2648). */
+  birthDateDoor?: BirthDateDoor | undefined;
 }
 
 const reviewLabel = getRegistrationReviewLabel;
@@ -45,6 +52,8 @@ export function EntryFocusedRegistration({
   onBulkStatusChange,
   focusHeadingOnMount = false,
   onRefreshEntries,
+  registrationNumberDoor,
+  birthDateDoor,
   ...enrollmentCardProps
 }: EntryFocusedRegistrationProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -65,7 +74,12 @@ export function EntryFocusedRegistration({
   const registration = loadedRegistration;
   const [noteFocusRequest, setNoteFocusRequest] = useState(0);
   const controls = useEnrollmentDialogControls(registration, enrollmentCardProps.paymentLedger);
-  const checklist = buildFormChecklist(registration, controls, checkIn.eligibleIds);
+  const checklist = buildFormChecklist(
+    registration,
+    controls,
+    checkIn.eligibleIds,
+    birthDateDoor?.missing
+  );
   // The checklist owns "Assign armband" for each dog it lists (MYK9-1672); the entry cards below
   // keep only "Change armband". A dog the checklist does not list keeps the card's Assign.
   const checklistArmbandDogs = new Set(
@@ -76,6 +90,7 @@ export function EntryFocusedRegistration({
   // Another class or dog for someone already entered (MYK9-1594). The exhibitor is the dogs'
   // owner, who is also whose enrollment the new entries join.
   const secretaryOnlyReason = useTrialSecretaryOnlyReason();
+  const closedShowAddReason = getClosedShowEntryBlock(useIsShowClosedForEntries(), 'add');
   const firstEntry = registration.entries[0];
   const exhibitorId = firstEntry?.ownerId ?? firstEntry?.handlerId ?? null;
   // Only a form with an enrollment row: new entries join that enrollment (one per person per
@@ -89,7 +104,8 @@ export function EntryFocusedRegistration({
             exhibitorId,
             registration.groupKey
           ),
-          disabledReason: secretaryOnlyReason,
+          // A late add re-expects a dog on a closed show (MYK9-2622); the permission reason leads.
+          disabledReason: secretaryOnlyReason ?? closedShowAddReason ?? undefined,
         }
       : undefined;
 
@@ -176,7 +192,8 @@ export function EntryFocusedRegistration({
           checklist={checklist}
           onBulkStatusChange={onBulkStatusChange}
           onOpenArmbandDialog={enrollmentCardProps.onOpenArmbandDialog}
-          onOpenEditEntry={enrollmentCardProps.onOpenEditEntry}
+          registrationNumberDoor={registrationNumberDoor}
+          birthDateDoor={birthDateDoor}
           onCheckInAll={entryIds => void checkIn.checkIn(registration.exhibitorName, entryIds)}
           checkInBusy={checkIn.busyIds.size > 0}
           checkInUnknown={checkIn.scheduleFailed}

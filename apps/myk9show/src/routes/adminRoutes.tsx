@@ -10,14 +10,15 @@ import { Route, Navigate } from 'react-router-dom';
 import { ProtectedRoute } from '@/context/AuthContext';
 import { PageTransition } from '@/components/common/PageTransition';
 import { UserRole } from '@/types/auth-types';
+import { features } from '@/config/features';
 import { SuspenseWrapper } from './utils/SuspenseWrapper';
 import { createEnhancedLazy, RouteLazyPresets } from '@/utils/enhancedLazyLoading';
 
 // Enhanced lazy loading with intelligent preloading and performance monitoring
 
-// High priority: Core admin pages (preload on idle)
+// No admin page preloads on idle (MYK9-2583): every visitor loads this module, and only site admins can open these pages.
 const AdminDashboard = createEnhancedLazy(() => import('@/pages/admin/AdminDashboard'), {
-  ...RouteLazyPresets.highPriority,
+  ...RouteLazyPresets.lowPriority,
   displayName: 'AdminDashboard',
 });
 
@@ -37,10 +38,10 @@ const TemplateManagementPage = createEnhancedLazy(
   { ...RouteLazyPresets.mediumPriority, displayName: 'TemplateManagementPage' }
 );
 
-// Permission Management Pages (high priority for admin security)
+// Permission Management Pages
 const PermissionManagementPage = createEnhancedLazy(
   () => import('@/pages/admin/permissions/PermissionManagementPage'),
-  { ...RouteLazyPresets.critical, displayName: 'PermissionManagementPage' }
+  { ...RouteLazyPresets.lowPriority, displayName: 'PermissionManagementPage' }
 );
 
 const RoleEditPage = createEnhancedLazy(() => import('@/pages/admin/permissions/RoleEditPage'), {
@@ -87,19 +88,22 @@ const JudgeAnalyticsPage = createEnhancedLazy(() => import('@/pages/admin/JudgeA
   displayName: 'JudgeAnalyticsPage',
 });
 
-const RBACTestPage = createEnhancedLazy(
-  () => import('@/pages/admin/RBACTestPage').then(m => ({ default: m.RBACTestPage })),
-  { ...RouteLazyPresets.lowPriority, displayName: 'RBACTestPage' }
-);
+// RBACTestPage - only available in development builds (MYK9-2564), like LoadTestDashboard
+const RBACTestPage = import.meta.env.DEV
+  ? createEnhancedLazy(
+      () => import('@/pages/admin/RBACTestPage').then(m => ({ default: m.RBACTestPage })),
+      { ...RouteLazyPresets.lowPriority, displayName: 'RBACTestPage' }
+    )
+  : null;
 
 // User Management Page - Enhanced lazy loading
 const UserManagementPage = createEnhancedLazy(() => import('@/pages/admin/UserManagementPage'), {
-  ...RouteLazyPresets.highPriority,
+  ...RouteLazyPresets.lowPriority,
   displayName: 'UserManagementPage',
 });
 
 const RoleRequestsPage = createEnhancedLazy(() => import('@/pages/admin/RoleRequestsPage'), {
-  ...RouteLazyPresets.highPriority,
+  ...RouteLazyPresets.lowPriority,
   displayName: 'RoleRequestsPage',
 });
 
@@ -236,14 +240,20 @@ export const AdminRoutes = () => (
       path="/admin/permissions/roles"
       element={adminGuard(<Navigate to="/admin/permissions" replace />)}
     />
+    {/* New and Clone are switched off with features.roleEditing (MYK9-2564): the pages stay
+        in the code, a typed address lands on the Overview. */}
     <Route
       path="/admin/permissions/roles/new"
       element={adminGuard(
-        <SuspenseWrapper>
-          <PageTransition>
-            <CreateRolePage />
-          </PageTransition>
-        </SuspenseWrapper>
+        features.roleEditing ? (
+          <SuspenseWrapper>
+            <PageTransition>
+              <CreateRolePage />
+            </PageTransition>
+          </SuspenseWrapper>
+        ) : (
+          <Navigate to="/admin/permissions" replace />
+        )
       )}
     />
     <Route
@@ -259,11 +269,15 @@ export const AdminRoutes = () => (
     <Route
       path="/admin/permissions/roles/:roleId/clone"
       element={adminGuard(
-        <SuspenseWrapper>
-          <PageTransition>
-            <CloneRolePage />
-          </PageTransition>
-        </SuspenseWrapper>
+        features.roleEditing ? (
+          <SuspenseWrapper>
+            <PageTransition>
+              <CloneRolePage />
+            </PageTransition>
+          </SuspenseWrapper>
+        ) : (
+          <Navigate to="/admin/permissions" replace />
+        )
       )}
     />
     {/* Retired 2026-08: role granting consolidated onto /admin/users. The URL
@@ -318,17 +332,19 @@ export const AdminRoutes = () => (
       )}
     />
 
-    {/* RBAC test/debug page — linked from PermissionManagementPage */}
-    <Route
-      path="/admin/rbac-test"
-      element={adminGuard(
-        <SuspenseWrapper>
-          <PageTransition>
-            <RBACTestPage />
-          </PageTransition>
-        </SuspenseWrapper>
-      )}
-    />
+    {/* RBAC test/debug page - only available in development */}
+    {import.meta.env.DEV && RBACTestPage && (
+      <Route
+        path="/admin/rbac-test"
+        element={adminGuard(
+          <SuspenseWrapper>
+            <PageTransition>
+              <RBACTestPage />
+            </PageTransition>
+          </SuspenseWrapper>
+        )}
+      />
+    )}
 
     {/* Help / Page Directory */}
     <Route

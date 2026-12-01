@@ -15,7 +15,7 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { KeyRound, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { User } from '@/types/user-types';
-import { filterPeoplePicker } from './peoplePickerFilter';
+import { filterPeoplePicker, formatPersonLastFirst } from './peoplePickerFilter';
 
 interface AppointDialogProps {
   open: boolean;
@@ -108,9 +108,7 @@ export const AppointSecretaryDialog: React.FC<AppointDialogProps> = ({
                         : 'hover:bg-card text-foreground'
                     )}
                   >
-                    <span className="font-medium">
-                      {person.firstName} {person.lastName}
-                    </span>
+                    <span className="font-medium">{formatPersonLastFirst(person)}</span>
                     {person.email && (
                       <span className="text-muted-foreground ml-2">{person.email}</span>
                     )}

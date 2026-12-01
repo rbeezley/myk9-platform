@@ -55,7 +55,7 @@ On your own, at your own pace, over a few days.
 
 ### Task 2. Publish it and open entries
 
-- 2.1 Find the list of what is needed before you can publish, and work through each line. If it asks for club approval, the club's bank account or payouts, leave that to Richard. The premium line clears in 2.2. _You should see_ each line clear as you finish it.
+- 2.1 On Show Desk, find what is still needed before you can publish (in the box near the top, or in the Ready for show day checklist in the last week before the show). Most items have a Fix it. Work through each one. If it asks for club approval, the club's bank account or payouts, leave that to Richard. The premium line clears in 2.2. _You should see_ each line clear as you finish it.
 - 2.2 Create the premium and read it through. _You should see_ the right club, dates, judges, classes and fees.
 - 2.3 Publish the show. _You should see_ the show marked as published and taking entries.
 - 2.4 Open the show's own link in a private browser window, where you are not signed in. A practice show is kept off the public list of shows, so use its link. _You should see_ what a stranger would: dates, classes, fees and how to enter.

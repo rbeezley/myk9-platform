@@ -13,6 +13,7 @@ import {
   useOperatorAlerts,
   useResolveOperatorAlert,
 } from '@/features/admin-system-health/useOperatorAlerts';
+import { useRefundRequests } from '@/features/admin-system-health/useRefundRequests';
 
 vi.mock('@/features/admin-system-health/useSystemHealthSnapshots', () => ({
   useSystemHealthSnapshots: vi.fn(),
@@ -30,11 +31,20 @@ vi.mock('@/features/admin-system-health/useOperatorAlerts', () => ({
   OPERATOR_ALERTS_QUERY_KEY: ['admin', 'system-health', 'operator-alerts'],
 }));
 
-// Refunds awaiting approval (MYK9-876): same isolation as the alerts section.
+// The refund queue (MYK9-876). Since MYK9-2538 this page shows only its count,
+// as a link to the "Waiting for you" block on /admin/payouts.
 vi.mock('@/features/admin-system-health/useRefundRequests', () => ({
   useRefundRequests: vi.fn(() => ({ data: [], isLoading: false, error: null })),
   useApproveRefundRequest: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
 }));
+
+/** The count line, a link to the block; never the refund section itself. */
+function expectWaitingCountLink(text: RegExp | string) {
+  const link = screen.getByRole('link', { name: text });
+  expect(link).toHaveAttribute('href', '/admin/payouts#waiting-for-you');
+  expect(screen.queryByText('Refunds awaiting approval')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Approve refund/ })).not.toBeInTheDocument();
+}
 
 const mockedHook = vi.mocked(useSystemHealthSnapshots);
 const mockedRunHealthCheck = vi.mocked(useRunSystemHealthCheck);
@@ -95,6 +105,13 @@ describe('SystemHealthPage', () => {
     mockedRunHealthCheck.mockReset();
     mockedOperatorAlertsHook.mockReset();
     mockedResolveOperatorAlertHook.mockReset();
+    // The page, the alert list and the count card all read the refund queue.
+    vi.mocked(useRefundRequests).mockReset();
+    vi.mocked(useRefundRequests).mockReturnValue({
+      data: [],
+      isLoading: false,
+      error: null,
+    } as unknown as ReturnType<typeof useRefundRequests>);
     mockedOperatorAlertsHook.mockReturnValue({
       data: [],
       isLoading: false,
@@ -238,7 +255,7 @@ describe('SystemHealthPage', () => {
 
     expect(screen.getByText(/system health didn.t load/i)).toBeInTheDocument();
     expect(screen.getByText('Unresolved alerts')).toBeInTheDocument();
-    expect(screen.getByText('Refunds awaiting approval')).toBeInTheDocument();
+    expectWaitingCountLink('0 open refund requests');
   });
 
   it('renders a loading state while fetching', () => {
@@ -257,7 +274,51 @@ describe('SystemHealthPage', () => {
     render(<SystemHealthPage />);
 
     expect(screen.getByText('Unresolved alerts')).toBeInTheDocument();
-    expect(screen.getByText('Refunds awaiting approval')).toBeInTheDocument();
+    expectWaitingCountLink('0 open refund requests');
+  });
+
+  it('shows the waiting count as a link to the block once the board loads', () => {
+    vi.mocked(useRefundRequests).mockReturnValue({
+      data: [{ id: 'rr-1' }],
+      error: null,
+    } as unknown as ReturnType<typeof useRefundRequests>);
+    const latest = freshSnapshot();
+    mockedHook.mockReturnValue(hookState({ data: { latest, history: [latest] } }));
+
+    render(<SystemHealthPage />);
+
+    expectWaitingCountLink('1 open refund request');
+  });
+
+  it('counts an approval Stripe has not confirmed as open, never as "with Stripe"', () => {
+    vi.mocked(useRefundRequests).mockReturnValue({
+      data: [
+        { id: 'rr-1', status: 'pending' },
+        { id: 'rr-2', status: 'awaiting_stripe' },
+      ],
+      error: null,
+    } as unknown as ReturnType<typeof useRefundRequests>);
+    const latest = freshSnapshot();
+    mockedHook.mockReturnValue(hookState({ data: { latest, history: [latest] } }));
+
+    render(<SystemHealthPage />);
+
+    expectWaitingCountLink('2 open refund requests');
+    expect(screen.queryByText(/with Stripe/)).not.toBeInTheDocument();
+  });
+
+  it('never says 0 waiting when the refund read failed', () => {
+    vi.mocked(useRefundRequests).mockReturnValue({
+      data: undefined,
+      error: new Error('denied'),
+    } as unknown as ReturnType<typeof useRefundRequests>);
+    const latest = freshSnapshot();
+    mockedHook.mockReturnValue(hookState({ data: { latest, history: [latest] } }));
+
+    render(<SystemHealthPage />);
+
+    expectWaitingCountLink(/Couldn.t check open refund requests/);
+    expect(screen.queryByText(/0 refunds/)).not.toBeInTheDocument();
   });
 
   it('renders a per-check history strip, oldest run first', () => {
@@ -342,9 +403,9 @@ describe('SystemHealthPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Manual check/i }));
     expect(screen.getByText('Operations Runbook')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Open Admin Help/i })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /Open Health Check Runbook/i })).toHaveAttribute(
       'href',
-      '/admin/help'
+      'https://github.com/rbeezley/myk9-platform/blob/main/docs/operations/health-check-runbooks.md#probe'
     );
   });
 
@@ -381,7 +442,7 @@ describe('SystemHealthPage', () => {
       screen.getByText(/Sync backlog — waiting changes stay on each device; no central check/i)
     ).toBeInTheDocument();
     expect(screen.getByText(/Site uptime — no outside availability check/i)).toBeInTheDocument();
-    expect(screen.getByText(/3 of 16 surfaces unmonitored/i)).toBeInTheDocument();
+    expect(screen.getByText(/3 of 17 surfaces unmonitored/i)).toBeInTheDocument();
   });
 
   it('uses neutral coverage wording for non-payout unverified checks', () => {
@@ -429,7 +490,7 @@ describe('SystemHealthPage', () => {
         /Public access grants — this run did not collect enough evidence to confirm success/i
       )
     ).toBeInTheDocument();
-    expect(screen.getByText(/3 of 16 surfaces unmonitored/i)).toBeInTheDocument();
+    expect(screen.getByText(/3 of 17 surfaces unmonitored/i)).toBeInTheDocument();
   });
   // The board carried two status systems that never referenced each other:
   // "Everything's running" rendered beside ten unresolved Error alerts.
@@ -464,9 +525,66 @@ describe('SystemHealthPage', () => {
 
       render(<SystemHealthPage />);
 
-      expect(screen.getByText('Nothing is failing, but 2 alerts need review')).toBeInTheDocument();
+      expect(
+        screen.getByText('Nothing is failing, but 2 error alerts need review')
+      ).toBeInTheDocument();
       expect(screen.queryByText("Everything's running")).not.toBeInTheDocument();
       expect(screen.getByText(/2 operator alerts are unresolved/)).toBeInTheDocument();
+    });
+
+    // MYK9-2538: a waiting refund is one item, not two. Its alert is not listed
+    // and not counted; the "open refund requests" count stands for it.
+    it('does not list or count an alert for a refund that is waiting', () => {
+      const latest = allPassingSnapshot();
+      mockedHook.mockReturnValue(hookState({ data: { latest, history: [latest] } }));
+      vi.mocked(useRefundRequests).mockReturnValue({
+        data: [{ id: 'rr-1' }],
+        error: null,
+      } as unknown as ReturnType<typeof useRefundRequests>);
+      mockedOperatorAlertsHook.mockReturnValue({
+        data: [
+          {
+            id: 'alert-refund',
+            createdAt: new Date(Date.now() - 60_000).toISOString(),
+            source: 'stripe-webhook',
+            severity: 'error',
+            title: 'Refund awaiting approval',
+            detail: { refund_request_id: 'rr-1' },
+            dedupeKey: 'refund-request-rr-1',
+            resolvedAt: null,
+            resolvedBy: null,
+          },
+          {
+            id: 'alert-other',
+            createdAt: new Date(Date.now() - 60_000).toISOString(),
+            source: 'resend-webhook',
+            severity: 'error',
+            title: 'Password reset email bounced',
+            detail: null,
+            dedupeKey: null,
+            resolvedAt: null,
+            resolvedBy: null,
+          },
+        ],
+        isLoading: false,
+        error: null,
+      } as unknown as ReturnType<typeof useOperatorAlerts>);
+
+      render(<SystemHealthPage />);
+
+      expect(screen.queryByText('Refund awaiting approval')).not.toBeInTheDocument();
+      expect(screen.getByText('Password reset email bounced')).toBeInTheDocument();
+      expect(
+        screen.getByText('Nothing is failing, but 1 error alert needs review')
+      ).toBeInTheDocument();
+      expectWaitingCountLink('1 open refund request');
+      // The dashboard's Open alerts counts both; this page says why it shows one fewer.
+      expect(screen.getByTestId('health-verdict-explanation')).toHaveTextContent(
+        '1 operator alert is unresolved, not counting 1 shown as an open refund request.'
+      );
+      expect(screen.getByTestId('alerts-count-line')).toHaveTextContent(
+        '1 operator alert is unresolved, not counting 1 shown as an open refund request.'
+      );
     });
 
     it('drops the green verdict stripe with the all-clear it would contradict', () => {

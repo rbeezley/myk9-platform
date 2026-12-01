@@ -405,12 +405,13 @@ export class MutationManager {
   }
 
   /**
-   * Permanently discard a failed mutation after user review.
+   * Permanently discard a failed mutation after user review. Local work only, so it
+   * resolves through the queue owner and holds offline past sign-in expiry (MYK9-2359).
    */
   async discardFailedMutation(mutationId: string): Promise<void> {
-    const authUserId = await this.requireCurrentUserId();
+    const authUserId = await this.requireQueueOwnerUserId();
     const discarded = await this.queueStore.discardFailedMutation(mutationId, authUserId, () =>
-      this.requireSameCurrentUserId(authUserId)
+      this.requireSameQueueOwnerUserId(authUserId)
     );
     if (!discarded) return;
     this.logger.log(`[MutationManager] Discarded failed mutation ${mutationId}`);

@@ -18,6 +18,7 @@ import {
 } from '../_shared/withdrawalPolicy.ts';
 import { INACTIVE_ENTRY_STATUSES } from '../_shared/entryPaymentReconcile.ts';
 import { markPriorLinkExpired, PRIOR_LINK_NOT_CLOSED_MESSAGE } from './priorLinkExpiry.ts';
+import { withShowLinkLock } from './showLinkLock.ts';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
 const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -406,77 +407,101 @@ Deno.serve(async req => {
       return corsResponse(corsHeaders, { error: withdrawalPolicyTooLong }, 400);
     }
 
-    // Re-request safety: expire any prior OPEN links covering these entries so
-    // two live links can't both be paid (full handling in Task 3.5 Step 2).
-    const { data: priorLinks, error: priorLinksError } = await supabase
-      .from('entry_payment_links')
-      .select('id, stripe_checkout_session_id')
-      .eq('status', 'open')
-      .overlaps('entry_ids', entry_ids);
-    if (priorLinksError) {
-      console.error('Could not load existing payment links:', priorLinksError);
-      return corsResponse(
-        corsHeaders,
-        { error: 'Could not check an existing payment link. Please try again.' },
-        503
-      );
-    }
-    for (const prior of priorLinks ?? []) {
-      // A prior link that was JUST paid (webhook not yet processed) still reads
-      // 'open'. Inspect first: only payment_status='paid' blocks re-request.
-      // A completed-but-unpaid async session should be closed locally so the
-      // secretary can issue a fresh card-only link.
-      let priorStatus: string | null = null;
-      let priorPaymentStatus: string | null = null;
-      try {
-        const priorSession = await stripe.checkout.sessions.retrieve(
-          prior.stripe_checkout_session_id
-        );
-        priorStatus = priorSession.status ?? null;
-        priorPaymentStatus = priorSession.payment_status ?? null;
-      } catch (err) {
-        console.log(`Could not inspect prior session ${prior.stripe_checkout_session_id}:`, err);
+    // MYK9-2451: from the prior-link read to the new row, hold the show's money
+    // lock, so two requests at once cannot each read "no open link" and make one.
+    const linked = await withShowLinkLock(supabase, show.id, async (): Promise<Response> => {
+      // Re-request safety: expire any prior OPEN links covering these entries so
+      // two live links can't both be paid (full handling in Task 3.5 Step 2).
+      const { data: priorLinks, error: priorLinksError } = await supabase
+        .from('entry_payment_links')
+        .select('id, stripe_checkout_session_id')
+        .eq('status', 'open')
+        .overlaps('entry_ids', entry_ids);
+      if (priorLinksError) {
+        console.error('Could not load existing payment links:', priorLinksError);
         return corsResponse(
           corsHeaders,
-          { error: 'Could not verify an existing payment link. Please try again.' },
+          { error: 'Could not check an existing payment link. Please try again.' },
           503
         );
       }
-      const justCompleted =
-        'A payment for one of these entries just completed — refresh to see it before requesting again.';
-      if (priorPaymentStatus === 'paid') {
-        return corsResponse(corsHeaders, { error: justCompleted }, 409);
-      }
-      if (priorStatus && priorStatus !== 'open') {
-        if (!(await markPriorLinkExpired(supabase, prior.id, nowIso))) {
-          return corsResponse(corsHeaders, { error: PRIOR_LINK_NOT_CLOSED_MESSAGE }, 500);
-        }
-        continue;
-      }
-      if (priorStatus !== 'open') {
-        return corsResponse(
-          corsHeaders,
-          { error: 'Could not verify an existing payment link. Please try again.' },
-          503
-        );
-      }
-      try {
-        await stripe.checkout.sessions.expire(prior.stripe_checkout_session_id);
-      } catch (err) {
-        // expire() can fail because the session was paid in the gap between our
-        // retrieve and now. Re-check payment_status: if paid, abort and let the
-        // webhook reconcile the real payment; if it completed unpaid, close the
-        // app-side link so this re-request can proceed.
-        let recheckStatus: string | null = null;
-        let recheckPaymentStatus: string | null = null;
+      for (const prior of priorLinks ?? []) {
+        // A prior link that was JUST paid (webhook not yet processed) still reads
+        // 'open'. Inspect first: only payment_status='paid' blocks re-request.
+        // A completed-but-unpaid async session should be closed locally so the
+        // secretary can issue a fresh card-only link.
+        let priorStatus: string | null = null;
+        let priorPaymentStatus: string | null = null;
         try {
-          const recheck = await stripe.checkout.sessions.retrieve(prior.stripe_checkout_session_id);
-          recheckStatus = recheck.status ?? null;
-          recheckPaymentStatus = recheck.payment_status ?? null;
-        } catch (recheckError) {
+          const priorSession = await stripe.checkout.sessions.retrieve(
+            prior.stripe_checkout_session_id
+          );
+          priorStatus = priorSession.status ?? null;
+          priorPaymentStatus = priorSession.payment_status ?? null;
+        } catch (err) {
+          console.log(`Could not inspect prior session ${prior.stripe_checkout_session_id}:`, err);
+          return corsResponse(
+            corsHeaders,
+            { error: 'Could not verify an existing payment link. Please try again.' },
+            503
+          );
+        }
+        const justCompleted =
+          'A payment for one of these entries just completed — refresh to see it before requesting again.';
+        if (priorPaymentStatus === 'paid') {
+          return corsResponse(corsHeaders, { error: justCompleted }, 409);
+        }
+        if (priorStatus && priorStatus !== 'open') {
+          if (!(await markPriorLinkExpired(supabase, prior.id, nowIso))) {
+            return corsResponse(corsHeaders, { error: PRIOR_LINK_NOT_CLOSED_MESSAGE }, 500);
+          }
+          continue;
+        }
+        if (priorStatus !== 'open') {
+          return corsResponse(
+            corsHeaders,
+            { error: 'Could not verify an existing payment link. Please try again.' },
+            503
+          );
+        }
+        try {
+          await stripe.checkout.sessions.expire(prior.stripe_checkout_session_id);
+        } catch (err) {
+          // expire() can fail because the session was paid in the gap between our
+          // retrieve and now. Re-check payment_status: if paid, abort and let the
+          // webhook reconcile the real payment; if it completed unpaid, close the
+          // app-side link so this re-request can proceed.
+          let recheckStatus: string | null = null;
+          let recheckPaymentStatus: string | null = null;
+          try {
+            const recheck = await stripe.checkout.sessions.retrieve(
+              prior.stripe_checkout_session_id
+            );
+            recheckStatus = recheck.status ?? null;
+            recheckPaymentStatus = recheck.payment_status ?? null;
+          } catch (recheckError) {
+            console.log(
+              `Could not recheck prior session ${prior.stripe_checkout_session_id}:`,
+              recheckError
+            );
+            return corsResponse(
+              corsHeaders,
+              { error: 'Could not safely replace an existing payment link. Please try again.' },
+              503
+            );
+          }
+          if (recheckPaymentStatus === 'paid') {
+            return corsResponse(corsHeaders, { error: justCompleted }, 409);
+          }
+          if (recheckStatus && recheckStatus !== 'open') {
+            if (!(await markPriorLinkExpired(supabase, prior.id, nowIso))) {
+              return corsResponse(corsHeaders, { error: PRIOR_LINK_NOT_CLOSED_MESSAGE }, 500);
+            }
+            continue;
+          }
           console.log(
-            `Could not recheck prior session ${prior.stripe_checkout_session_id}:`,
-            recheckError
+            `Could not expire prior session ${prior.stripe_checkout_session_id} — refusing replacement:`,
+            err
           );
           return corsResponse(
             corsHeaders,
@@ -484,82 +509,68 @@ Deno.serve(async req => {
             503
           );
         }
-        if (recheckPaymentStatus === 'paid') {
-          return corsResponse(corsHeaders, { error: justCompleted }, 409);
+        // Only NOW that Stripe has confirmed the session is expired is it safe to
+        // mark the link expired — the webhook will never see a paid-but-expired row.
+        if (!(await markPriorLinkExpired(supabase, prior.id, nowIso))) {
+          return corsResponse(corsHeaders, { error: PRIOR_LINK_NOT_CLOSED_MESSAGE }, 500);
         }
-        if (recheckStatus && recheckStatus !== 'open') {
-          if (!(await markPriorLinkExpired(supabase, prior.id, nowIso))) {
-            return corsResponse(corsHeaders, { error: PRIOR_LINK_NOT_CLOSED_MESSAGE }, 500);
-          }
-          continue;
+      }
+
+      const sessionParams = buildEntryPaymentLinkSession({
+        entries: linkEntries,
+        platformFeeRates,
+        successUrl: success_url,
+        cancelUrl: cancel_url,
+        expiresAtEpoch: Math.floor(Date.now() / 1000) + LINK_LIFETIME_SECONDS,
+        ...(withdrawalPolicyText ? { withdrawalPolicyText } : {}),
+      });
+
+      const session = await stripe.checkout.sessions.create(
+        sessionParams as unknown as Stripe.Checkout.SessionCreateParams
+      );
+
+      const amountCents = linkEntries.reduce((s, e) => s + e.authoritativeFeeCents, 0);
+      const { error: insertError } = await supabase.from('entry_payment_links').insert({
+        show_id: show.id,
+        entry_ids,
+        stripe_checkout_session_id: session.id,
+        status: 'open',
+        amount_cents: amountCents,
+        created_by: userId,
+      });
+      if (insertError) {
+        // Without the persisted row the webhook can still reconcile from session
+        // metadata, but re-request expiry + status visibility break. Expire the
+        // orphaned session and fail rather than hand out an untracked link.
+        console.error('Failed to persist entry_payment_links row — expiring session:', insertError);
+        try {
+          await stripe.checkout.sessions.expire(session.id);
+        } catch (expireErr) {
+          console.error(`CRITICAL: could not expire orphaned session ${session.id}:`, expireErr);
         }
-        console.log(
-          `Could not expire prior session ${prior.stripe_checkout_session_id} — refusing replacement:`,
-          err
-        );
-        return corsResponse(
-          corsHeaders,
-          { error: 'Could not safely replace an existing payment link. Please try again.' },
-          503
-        );
+        return corsResponse(corsHeaders, { error: PAYMENT_LINK_NOT_CREATED_MESSAGE }, 500);
       }
-      // Only NOW that Stripe has confirmed the session is expired is it safe to
-      // mark the link expired — the webhook will never see a paid-but-expired row.
-      if (!(await markPriorLinkExpired(supabase, prior.id, nowIso))) {
-        return corsResponse(corsHeaders, { error: PRIOR_LINK_NOT_CLOSED_MESSAGE }, 500);
-      }
+
+      console.log(
+        `Created entry payment link ${session.id} for ${entry_ids.length} entr${
+          entry_ids.length === 1 ? 'y' : 'ies'
+        } (show ${show.id}) by ${userId}`
+      );
+      // Return the exact breakdown so the dialog can disclose entry fee + platform
+      // fee = total (fee-on-top) without re-deriving fee math on the client.
+      const platformFeeCents = calculatePlatformFeeCents(amountCents, platformFeeRates);
+      return corsResponse(corsHeaders, {
+        url: session.url,
+        session_id: session.id,
+        subtotal_cents: amountCents,
+        platform_fee_cents: platformFeeCents,
+        total_cents: amountCents + platformFeeCents,
+      });
+    });
+    if (!linked.ok) {
+      return corsResponse(corsHeaders, { error: linked.refusal.error }, linked.refusal.status);
     }
-
-    const sessionParams = buildEntryPaymentLinkSession({
-      entries: linkEntries,
-      platformFeeRates,
-      successUrl: success_url,
-      cancelUrl: cancel_url,
-      expiresAtEpoch: Math.floor(Date.now() / 1000) + LINK_LIFETIME_SECONDS,
-      ...(withdrawalPolicyText ? { withdrawalPolicyText } : {}),
-    });
-
-    const session = await stripe.checkout.sessions.create(
-      sessionParams as unknown as Stripe.Checkout.SessionCreateParams
-    );
-
-    const amountCents = linkEntries.reduce((s, e) => s + e.authoritativeFeeCents, 0);
-    const { error: insertError } = await supabase.from('entry_payment_links').insert({
-      show_id: show.id,
-      entry_ids,
-      stripe_checkout_session_id: session.id,
-      status: 'open',
-      amount_cents: amountCents,
-      created_by: userId,
-    });
-    if (insertError) {
-      // Without the persisted row the webhook can still reconcile from session
-      // metadata, but re-request expiry + status visibility break. Expire the
-      // orphaned session and fail rather than hand out an untracked link.
-      console.error('Failed to persist entry_payment_links row — expiring session:', insertError);
-      try {
-        await stripe.checkout.sessions.expire(session.id);
-      } catch (expireErr) {
-        console.error(`CRITICAL: could not expire orphaned session ${session.id}:`, expireErr);
-      }
-      return corsResponse(corsHeaders, { error: PAYMENT_LINK_NOT_CREATED_MESSAGE }, 500);
-    }
-
-    console.log(
-      `Created entry payment link ${session.id} for ${entry_ids.length} entr${
-        entry_ids.length === 1 ? 'y' : 'ies'
-      } (show ${show.id}) by ${userId}`
-    );
-    // Return the exact breakdown so the dialog can disclose entry fee + platform
-    // fee = total (fee-on-top) without re-deriving fee math on the client.
-    const platformFeeCents = calculatePlatformFeeCents(amountCents, platformFeeRates);
-    return corsResponse(corsHeaders, {
-      url: session.url,
-      session_id: session.id,
-      subtotal_cents: amountCents,
-      platform_fee_cents: platformFeeCents,
-      total_cents: amountCents + platformFeeCents,
-    });
+    return linked.value;
   } catch (error: unknown) {
     // MP-20 (as stripe-refund-entry): log the detail (Stripe SDK messages embed
     // session ids and internal phrasing) but return a generic body to the caller.

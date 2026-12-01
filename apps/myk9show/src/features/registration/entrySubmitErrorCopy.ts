@@ -46,6 +46,24 @@ export const ENTRY_SUBMIT_FAILED: Record<EntrySubmitPath, string> = {
 const CLASS_CLOSED_REFUSAL = /^This class (was cancelled|has already started|has finished),/;
 
 /**
+ * MYK9-2520: `submit_show_entries` refuses money the desk says it already has
+ * (secretary_paid, group_payment, cash or check received) from someone who may
+ * not record money on the show, as a sentence under this HINT. Its sibling,
+ * `submitShowEntries`, moves the HINT onto the error's code.
+ */
+export const DESK_PAYMENT_NOT_ALLOWED_CODE = 'desk_payment_not_allowed';
+
+/**
+ * MYK9-2656: the sentence the server uses for the refusal above, said by the client
+ * before any write when a held desk payment method meets a caller who may not record money.
+ */
+export const DESK_PAYMENT_NOT_ALLOWED_MESSAGE = "You can't record a payment for this club's show.";
+
+/** MYK9-2656: the same refusal while this device cannot yet confirm who may record money. */
+export const DESK_PAYMENT_RIGHT_UNRESOLVED_MESSAGE =
+  "We can't confirm yet that you may record a payment for this show. Wait a moment and try again, or try again once you're back online.";
+
+/**
  * The offline late entry's device-read sentences. They are thrown through the
  * shared `rowsOrThrow` (whose error name a server fallback keys on), so they are
  * known by our own constant rather than by class.
@@ -65,7 +83,9 @@ function serverWordedMessage(error: unknown): string | null {
   if (typeof error !== 'object' || error === null) return null;
   const { code, message } = error as { code?: unknown; message?: unknown };
   if (typeof message !== 'string' || !message) return null;
-  if (code === OWNER_ADDRESS_REQUIRED_CODE) return message;
+  if (code === OWNER_ADDRESS_REQUIRED_CODE || code === DESK_PAYMENT_NOT_ALLOWED_CODE) {
+    return message;
+  }
   if (code === '42501' && CLASS_CLOSED_REFUSAL.test(message)) return message;
   return null;
 }

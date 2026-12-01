@@ -1410,6 +1410,22 @@ export abstract class ReplicatedTable<T extends { id: string }> {
     return this.rowsOrThrow(await this.getByShowWithStatus(showId));
   }
 
+  /**
+   * A show's or trial's rows through its index whoever owns them, or throw. The
+   * indexed sibling of getAllOrThrowIncludingOtherAccounts, for the sync
+   * engine's coverage views (MYK9-2579); presentRows still applies.
+   */
+  async getByIndexOrThrowIncludingOtherAccounts(
+    index: 'show' | 'trial',
+    value: string
+  ): Promise<T[]> {
+    const result =
+      index === 'show'
+        ? await this.queryManager.getByShowWithStatus(value)
+        : await this.queryManager.getByTrialWithStatus(value);
+    return this.rowsOrThrow(this.presentResult(result));
+  }
+
   /** One class's rows through the class index, or throw as getByShowOrThrow does (MYK9-1366). */
   async getByClassOrThrow(classId: string): Promise<T[]> {
     return this.rowsOrThrow(await this.getByClassWithStatus(classId));

@@ -246,6 +246,22 @@ type ShowClassJudgeDayAvailability = WithReturnFields<
 >;
 
 /**
+ * `get_person_sign_in_status(p_person_id uuid)` (MYK9-2559,
+ * `20261129074700`): the `LEFT JOIN auth.users` yields NULL `email_confirmed_at`
+ * for an unconfirmed account and for a person with no account, NULL
+ * `last_sign_in_at` for an account that never signed in, and NULL `invited_at`
+ * for a self-signup and for a person with no account (`20261130054300`).
+ */
+type PersonSignInStatus = WithReturnFields<
+  GeneratedFunctions['get_person_sign_in_status'],
+  {
+    email_confirmed_at: string | null;
+    last_sign_in_at: string | null;
+    invited_at: string | null;
+  }
+>;
+
+/**
  * `get_club_officials` (MYK9-860, `20260928034700`) needs a correction to the
  * generated return type. SQL folds `trial_secretary` into 'secretary' and returns
  * NULL for a person with no name.
@@ -310,6 +326,7 @@ export type Database = Omit<GeneratedDatabase, 'public'> & {
       | 'get_show_class_availability'
       | 'get_show_class_judge_day_availability'
       | 'get_club_officials'
+      | 'get_person_sign_in_status'
       | 'get_secretary_live_entry_count'
       | 'get_show_entry_counts'
       | 'count_live_waitlist_entries'
@@ -324,6 +341,7 @@ export type Database = Omit<GeneratedDatabase, 'public'> & {
       move_up_entry: MoveUpEntry;
       update_show_style: UpdateShowStyle;
       get_club_officials: GetClubOfficials;
+      get_person_sign_in_status: PersonSignInStatus;
       get_secretary_live_entry_count: GetSecretaryLiveEntryCount;
       get_show_entry_counts: GetShowEntryCounts;
       count_live_waitlist_entries: CountLiveWaitlistEntries;

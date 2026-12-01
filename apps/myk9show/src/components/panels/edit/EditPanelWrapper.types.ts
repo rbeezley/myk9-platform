@@ -38,6 +38,11 @@ export interface EditPanelSteps {
   locate: (field: string) => FieldLocation<string> | undefined;
   /** Runs once the current tab's required fields pass; return false to stay on the tab. */
   beforeNext?: (tab: string, data: unknown) => boolean;
+  /**
+   * Runs first when Next is pressed. Return true when the tab did the step's own work (a lookup,
+   * a save) and will move the walk on itself: Next then neither validates nor advances.
+   */
+  interceptNext?: (tab: string) => boolean;
 }
 
 export interface EditPanelWrapperProps<T = Record<string, unknown>> {

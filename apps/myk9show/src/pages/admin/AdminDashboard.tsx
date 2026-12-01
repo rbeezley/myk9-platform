@@ -25,7 +25,7 @@ import { useListUrlParams } from '@/hooks/useListUrlParams';
 import { useMemo } from 'react';
 import { useNow } from '@/hooks/useNow';
 import { Link } from 'react-router-dom';
-import { Settings, Users } from 'lucide-react';
+import { LifeBuoy, Settings, Users } from 'lucide-react';
 import { TodayCounts } from './AdminDashboard/TodayCounts';
 import { useWaitingClubs } from './useWaitingClubs';
 import { Button } from '@/components/ui/button';
@@ -38,10 +38,17 @@ import {
   deriveEffectiveStatus,
   formatCheckedAgo,
 } from '@/features/admin-system-health/systemHealthSelectors';
-import { summarizeChecks, statusLabel } from '@/features/admin-system-health/checkHistorySelectors';
+import {
+  summarizeCheckFraction,
+  statusLabel,
+} from '@/features/admin-system-health/checkHistorySelectors';
+import { unresolvedAlerts } from '@/features/admin-system-health/operatorAlertsSelectors';
+import { useSupportTickets } from '@/features/support/useSupportTickets';
+import { useAdminRoleRequests } from '@/features/admin-overview/useAdminRoleRequests';
 import { useAdminOverview } from '@/features/admin-overview/useAdminOverview';
 import { useSentryDashboardMetrics } from '@/features/admin-overview/useSentryDashboardMetrics';
 import { getSentryMetricTileState } from '@/features/admin-overview/sentryDashboardMetrics';
+import { useOpenRefundIds } from '@/features/admin-system-health/useOpenRefundIds';
 import { deriveTriage, type TriageCategory } from '@/features/admin-overview/triageSelectors';
 import { BoardCard, BoardSkeleton, Eyebrow, StatusDot } from './SystemHealth/HealthBoardPrimitives';
 import { NeedsALookSection } from './AdminDashboard/NeedsALookSection';
@@ -102,7 +109,19 @@ function StatTile({
   );
 }
 
-const TRIAGE_FILTERS: readonly (TriageCategory | 'all')[] = ['all', 'money', 'service', 'deadline'];
+/** What the fraction leaves out, in words: it is not a shortfall. */
+function cannotVerifyNote(n: number): string {
+  if (n === 0) return '';
+  return `; ${n} ${n === 1 ? 'check cannot' : 'checks cannot'} be verified from here`;
+}
+
+const TRIAGE_FILTERS: readonly (TriageCategory | 'all')[] = [
+  'all',
+  'money',
+  'service',
+  'deadline',
+  'requests',
+];
 
 export default function AdminDashboard() {
   const { firstName } = useAuthContext();
@@ -117,15 +136,23 @@ export default function AdminDashboard() {
 
   const health = useSystemHealthSnapshots();
   const alerts = useOperatorAlerts();
+  // Same query as the Waiting for you block: no second read.
+  const openRefundIds = useOpenRefundIds();
   const overview = useAdminOverview(now);
+  // Same query key as the Support inbox, so opening a ticket from here reuses this read.
+  const ticketsQuery = useSupportTickets(undefined, {
+    resolveOwners: true,
+    refetchIntervalMs: 60_000,
+  });
+  const roleRequestsQuery = useAdminRoleRequests();
   // Same 60 s as the overview counts: the app refetches nothing on window focus.
   const clubsWaiting = useWaitingClubs({ refetchIntervalMs: 60_000 });
   const sentry = useSentryDashboardMetrics();
   const latest = health.data?.latest ?? null;
   const checks = useMemo(() => latest?.checks ?? [], [latest]);
-  const summary = useMemo(() => summarizeChecks(checks), [checks]);
+  const checkFraction = useMemo(() => summarizeCheckFraction(checks), [checks]);
   const effective = deriveEffectiveStatus(latest, now);
-  const openAlerts = useMemo(() => alerts.data ?? [], [alerts.data]);
+  const openAlerts = useMemo(() => unresolvedAlerts(alerts.data ?? []), [alerts.data]);
 
   // A failed source is UNKNOWN, not empty. `?? []` above is a rendering
   // convenience; without these flags the queue would iterate the empty array and
@@ -134,11 +161,21 @@ export default function AdminDashboard() {
   const healthUnavailable = Boolean(health.error);
   const alertsUnavailable = Boolean(alerts.error);
 
+  const ticketsUnavailable = Boolean(ticketsQuery.error);
+  const roleRequestsUnavailable = Boolean(roleRequestsQuery.error);
+  const tickets = ticketsQuery.data;
+  const roleRequests = roleRequestsQuery.data;
+
   const triage = useMemo(
     () =>
       deriveTriage(checks, openAlerts, now, {
         healthUnavailable,
         alertsUnavailable,
+        ticketsUnavailable,
+        roleRequestsUnavailable,
+        openRefundIds,
+        ...(tickets ? { tickets } : {}),
+        ...(roleRequests ? { roleRequests } : {}),
         healthMissing: !healthUnavailable && effective.isEmpty,
         healthStale: !healthUnavailable && effective.isStale,
         lastRunAt: latest?.createdAt ?? null,
@@ -149,6 +186,11 @@ export default function AdminDashboard() {
       now,
       healthUnavailable,
       alertsUnavailable,
+      ticketsUnavailable,
+      roleRequestsUnavailable,
+      openRefundIds,
+      tickets,
+      roleRequests,
       effective.isEmpty,
       effective.isStale,
       latest?.createdAt,
@@ -160,7 +202,9 @@ export default function AdminDashboard() {
   // context line; the raw query message is not something an operator can act on.
   const countsError = overview.error != null;
   const checksLabel =
-    effective.isEmpty || effective.isStale ? '—' : `${summary.passing}/${summary.total}`;
+    effective.isEmpty || effective.isStale || checkFraction.total === 0
+      ? '—'
+      : `${checkFraction.passing}/${checkFraction.total}`;
   const errorRateTile = getSentryMetricTileState(
     sentry.data?.errorRate,
     'Error rate',
@@ -191,6 +235,12 @@ export default function AdminDashboard() {
                 Manage users
               </Link>
             </Button>
+            <Button variant="outline" asChild>
+              <Link to="/admin/support?status=waiting">
+                <LifeBuoy className="mr-2 h-4 w-4" />
+                Waiting tickets
+              </Link>
+            </Button>
             <Button asChild>
               <Link to="/admin/permissions">
                 <Settings className="mr-2 h-4 w-4" />
@@ -200,10 +250,13 @@ export default function AdminDashboard() {
           </div>
         </header>
 
-        {/* Wait for BOTH sources: rendering on health alone let the queue
+        {/* Wait for ALL four sources: rendering on health alone let the queue
             announce "nothing is waiting on you" while alerts were still
             in flight. */}
-        {health.isLoading || alerts.isLoading ? (
+        {health.isLoading ||
+        alerts.isLoading ||
+        ticketsQuery.isLoading ||
+        roleRequestsQuery.isLoading ? (
           <BoardSkeleton rows={4} />
         ) : (
           <div className="flex flex-col gap-[18px]">
@@ -219,7 +272,7 @@ export default function AdminDashboard() {
                       ? 'no run recorded'
                       : effective.isStale
                         ? 'last run is stale'
-                        : `checked ${formatCheckedAgo(latest?.createdAt ?? null, now)}`
+                        : `checked ${formatCheckedAgo(latest?.createdAt ?? null, now)}${cannotVerifyNote(checkFraction.cannotVerify)}`
                 }
                 href="/admin/health"
               />
@@ -232,7 +285,7 @@ export default function AdminDashboard() {
                     ? "couldn't read alerts; will retry"
                     : openAlerts.length === 0
                       ? 'nothing unresolved'
-                      : 'awaiting a human'
+                      : 'all open alerts, warnings included'
                 }
                 href="/admin/health"
               />

@@ -46,7 +46,7 @@ describe('instructsManualRefund (known answers)', () => {
   it.each([
     'Do NOT refund it from the Stripe dashboard: a dashboard refund carries no request.',
     'The runbook\'s "Never refund from the Stripe dashboard" section covers this.',
-    'Approve it under Refunds awaiting approval on /admin/health.',
+    'Approve it under Waiting for you on Payouts (/admin/payouts#waiting-for-you).',
     'Check the payment in Stripe, then use Resolve without refund.',
     'Check the refund in Stripe before approving again.',
   ])('allows: %s', text => {
@@ -73,7 +73,7 @@ describe('REFUND_ALERT_BUILDERS', () => {
     (_name, build) => {
       const { title, html } = build();
       expect(instructsManualRefund(`${title}. ${html}`)).toBe(false);
-      expect(html).toMatch(/Refunds awaiting approval|queue_payment_link_refund/);
+      expect(html).toMatch(/Waiting for you|queue_payment_link_refund/);
     }
   );
 });
@@ -118,7 +118,7 @@ describe('paidAmountMismatchChargeAlert for a price snapshot (MYK9-2036)', () =>
     expect(html).toContain('cart line ci-1 is stored at 4000 cents but was sold at 2500');
     expect(html).not.toContain("the show's fees changed");
     expect(instructsManualRefund(`${title}. ${html}`)).toBe(false);
-    expect(html).toMatch(/Refunds awaiting approval/);
+    expect(html).toMatch(/Waiting for you/);
   });
 });
 

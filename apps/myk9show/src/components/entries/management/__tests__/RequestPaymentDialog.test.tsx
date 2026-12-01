@@ -115,6 +115,26 @@ describe('RequestPaymentDialog', () => {
     expect(screen.queryByLabelText(/payment link/i)).not.toBeInTheDocument();
   });
 
+  it('MYK9-2451: tells the secretary to wait when another payment task holds the show', async () => {
+    mockedInvoke.mockResolvedValue({
+      data: null,
+      error: {
+        message: 'non-2xx',
+        context: {
+          json: async () => ({
+            error: 'Another payment task for this show is running. Try again in a moment.',
+          }),
+        },
+      } as unknown as Error,
+    });
+    renderDialog();
+    await userEvent.click(screen.getByRole('button', { name: /generate link/i }));
+    expect(
+      await screen.findByText(/someone else is working on payments for this show right now/i)
+    ).toBeInTheDocument();
+    expect(screen.queryByText(LINK_FAILED)).toBeNull();
+  });
+
   // MYK9-1824: the function's catch-all returns Stripe's own text; it never reaches the screen.
   it('MYK9-1976: shows the over-long refund policy refusal in the server’s words', async () => {
     const tooLong =

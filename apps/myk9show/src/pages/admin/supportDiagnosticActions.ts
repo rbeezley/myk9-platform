@@ -87,7 +87,9 @@ export function buildSupportInvestigationModel(ticket: SupportTicket): SupportIn
   const showId = diagnostics.context.showId ?? ticket.showId;
   const trialId = diagnostics.context.trialId;
   const entryId = diagnostics.context.entryId;
-  const userId = diagnostics.user.databaseUserId ?? diagnostics.user.authUserId;
+  const hasDiagnosticsUser = Boolean(
+    diagnostics.user.databaseUserId ?? diagnostics.user.authUserId
+  );
 
   if (isSafeInternalRoute(diagnostics.route) && !isRetiredRoute(diagnostics.route)) {
     addUnique(actions, {
@@ -137,17 +139,22 @@ export function buildSupportInvestigationModel(ticket: SupportTicket): SupportIn
     addUnique(nextChecks, { id: 'health', label: 'Check system health', href: '/admin/health' });
   }
 
-  if (hasAccessClue(ticket) || userId) {
+  // The subject of both access links is always the ticket's sender. Diagnostics
+  // are client-supplied, so no id from them feeds a link to a person's account
+  // (they only decide whether the access links are worth showing). The roster
+  // deep link takes a people.id or the verified auth id.
+  if (hasAccessClue(ticket) || hasDiagnosticsUser) {
+    const accessHref = `/admin/users?userId=${encodeId(ticket.ownerPersonId ?? ticket.ownerId)}`;
     addUnique(actions, {
       id: 'user-roles',
-      label: 'Open user access',
-      description: userId ?? 'Review user-role assignments.',
-      href: userId ? `/admin/users?userId=${encodeId(userId)}` : '/admin/users',
+      label: ticket.ownerName ? `Open user access for ${ticket.ownerName}` : 'Open user access',
+      description: 'Review user-role assignments.',
+      href: accessHref,
     });
     addUnique(nextChecks, {
       id: 'permissions-users',
       label: 'Review user roles',
-      href: userId ? `/admin/users?userId=${encodeId(userId)}` : '/admin/users',
+      href: accessHref,
     });
   }
 

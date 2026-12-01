@@ -51,11 +51,6 @@ const META_VALUE: React.CSSProperties = {
   letterSpacing: '-0.01em',
 };
 
-const META_EM: React.CSSProperties = {
-  fontStyle: 'italic',
-  color: monogramColors.bronze,
-};
-
 /**
  * Hero block — the visual centerpiece of the Monogram landing.
  *
@@ -208,15 +203,7 @@ export function HeroBlock({
           </div>
           <div className="mg-hero__meta-cell" style={metaCellStyle}>
             <span style={SMALLCAPS_MUTE}>Limit</span>
-            <span style={META_VALUE}>
-              {entryLimit != null ? (
-                <>
-                  {entryLimit} <span style={META_EM}>runs</span>
-                </>
-              ) : (
-                <span style={META_EM}>{formatEntryLimit(null)}</span>
-              )}
-            </span>
+            <span style={META_VALUE}>{formatEntryLimit(entryLimit)}</span>
           </div>
           <div className="mg-hero__meta-cell" style={metaCellStyleLast}>
             <span style={SMALLCAPS_MUTE}>Venue</span>

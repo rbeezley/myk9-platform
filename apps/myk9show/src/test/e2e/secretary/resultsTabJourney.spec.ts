@@ -214,6 +214,13 @@ test.describe('Results tab: scored -> verified -> released -> printed -> initial
       // detail asks for it to be marked complete; completing it by hand from the stale row
       // collides with the server's own completion ("This record was changed elsewhere"), which
       // leaves the class row unsynced. So wait for the sync; each load re-reads the show's classes.
+      //
+      // MYK9-2536: it also waits for the entry results. Leaving Overview mid-sync left this
+      // device's results behind the server's, and Release, which sends a fingerprint of the
+      // results on screen, was refused (MK015). The placements are the server's own
+      // (calculated once the class is fully scored) and part of that fingerprint, so a Place
+      // column filled for both dogs means the device holds the server's results; a load that
+      // did not get them is retried by reloading.
       await expect(async () => {
         await page.goto(
           `/shows/${encodeURIComponent(showId)}?focus=${encodeURIComponent(classId)}`,
@@ -224,7 +231,14 @@ test.describe('Results tab: scored -> verified -> released -> printed -> initial
         await page.getByRole('link', { name: 'Continue on Results' }).click({ timeout: 10_000 });
         await expect(page).toHaveURL(new RegExp(`/results\\?.*classId=${classId}`));
         await expect(releaseButton).toBeVisible({ timeout: 10_000 });
-      }).toPass({ timeout: 90_000 });
+        for (const dog of ['Willow', 'Cooper']) {
+          const place = detail.getByRole('row').filter({ hasText: dog }).getByRole('cell').first();
+          await expect(
+            place,
+            `MYK9-2536: ${dog} has no placement on this device yet, so its results are behind the server's`
+          ).toHaveText(/^\d/, { timeout: 30_000 });
+        }
+      }).toPass({ timeout: 120_000 });
     });
 
     await test.step('4. release the results with one tap (the check is saved first)', async () => {

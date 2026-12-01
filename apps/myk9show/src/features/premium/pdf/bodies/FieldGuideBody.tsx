@@ -186,6 +186,7 @@ export function FieldGuideBody({ data, tokens }: Props) {
             <View key={i} style={{ marginBottom: 6 }}>
               <Text style={{ ...bodyStyle, fontWeight: 700, marginBottom: 2 }}>
                 {trial.name} — {trial.date}
+                {trial.eventNumber ? ` · Event ${trial.eventNumber}` : ''}
               </Text>
               {trial.classLabels.length > 0 && (
                 <Text style={bodyStyle}>{trial.classLabels.join(' · ')}</Text>
@@ -224,7 +225,8 @@ export function FieldGuideBody({ data, tokens }: Props) {
             <View style={rowStyle}>
               <Text style={labelStyle}>Fees</Text>
               <Text style={valueStyle}>
-                Pre-entry ${f.fees.preEntry ?? '—'} · Day-of ${f.fees.dayOf ?? '—'}
+                Pre-entry ${f.fees.preEntry ?? '—'}
+                {f.fees.dayOf !== null ? ` · Day-of $${f.fees.dayOf}` : ''}
               </Text>
             </View>
           )}

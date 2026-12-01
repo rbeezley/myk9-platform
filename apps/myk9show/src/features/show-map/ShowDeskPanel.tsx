@@ -4,6 +4,7 @@ import { useLocation } from 'react-router-dom';
 import { SecretaryCockpit } from './cockpit/SecretaryCockpit';
 import { buildSecretaryCockpitSnapshot } from './cockpit/buildSecretaryCockpitSnapshot';
 import { ReadyForShowDaySection } from './cockpit/ReadyForShowDaySection';
+import { BeforeYouCanPublishSection } from './cockpit/BeforeYouCanPublishSection';
 import { useShowClassPaperwork } from './cockpit/useShowClassPaperwork';
 import { ShowDeskToolPanel, type ShowDeskToolSection } from './ShowDeskToolsSheet';
 import { ShowMapMessageHandlerDialog } from './ShowMapMessageHandlerDialog';
@@ -19,6 +20,7 @@ import { resolveShowMapActionExecution } from './showMapActionExecution';
 import { useShowMapWorkbenchState } from './useShowMapWorkbenchState';
 import type { BuildShowMapTreeInput } from './showMapTypes';
 import type { ClassEntryBreakdown } from '@/features/entry-operations/classEntryBreakdown';
+import type { ShowJudgeAssignment } from '@/types/judge-types';
 import type { EntryManagementEntry } from '@/types/entry-management-types';
 import type { EntriesRefresh } from '@/components/entries/management/checkInDesk/entriesRefresh';
 
@@ -32,6 +34,8 @@ interface ShowDeskPanelProps extends BuildShowMapTreeInput {
   onRefreshEntries?: EntriesRefresh | undefined;
   /** The stored entries by id, so a real Pull can be put back from the class table (MYK9-2038). */
   putBackEntries?: ReadonlyMap<string, EntryManagementEntry> | undefined;
+  /** The show's judge roster, for the Ready for show day premium requirements (MYK9-2643). */
+  judges?: ReadonlyArray<ShowJudgeAssignment> | undefined;
 }
 
 // INTENT: This is the secretary's live operations cockpit. It projects the
@@ -49,6 +53,7 @@ export default function ShowDeskPanel({
   entryBreakdownByClassId,
   onRefreshEntries,
   putBackEntries,
+  judges,
 }: ShowDeskPanelProps) {
   const location = useLocation();
   const state = useShowMapWorkbenchState({
@@ -209,6 +214,15 @@ export default function ShowDeskPanel({
         </div>
       )}
       {canManageShow && (
+        <BeforeYouCanPublishSection
+          show={show}
+          trials={trials}
+          classes={classes}
+          now={effectiveScopeNow}
+          judges={judges}
+        />
+      )}
+      {canManageShow && (
         <ReadyForShowDaySection
           show={show}
           trials={trials}
@@ -217,6 +231,7 @@ export default function ShowDeskPanel({
           entryBreakdownByClassId={entryBreakdownByClassId}
           paperwork={{ byClassId: paperworkByClassId, available: paperworkAvailable }}
           printTrackingInUse={snapshot.printTrackingInUse}
+          judges={judges}
         />
       )}
       <SecretaryCockpit

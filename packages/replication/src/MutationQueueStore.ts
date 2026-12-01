@@ -4,6 +4,7 @@ import type { Logger } from './dependencies';
 import { removeOrphanedLocalOnlyRow } from './mutation-row-sync';
 import { DiscardRevertRegistry } from './mutation-discard-revert';
 import { requeueFailedMutation } from './mutation-requeue';
+import { requeueIfStillFailed } from './mutation-retry-commit';
 import {
   isMutationEmpty,
   rebaseQueuedMutation,
@@ -227,15 +228,7 @@ export class MutationQueueStore {
     const requeued = requeueFailedMutation(failed);
 
     await confirmOwner();
-    const tx = db.transaction(
-      [REPLICATION_STORES.PENDING_MUTATIONS, REPLICATION_STORES.FAILED_MUTATIONS],
-      'readwrite'
-    );
-    await Promise.all([
-      tx.objectStore(REPLICATION_STORES.PENDING_MUTATIONS).put(requeued),
-      tx.objectStore(REPLICATION_STORES.FAILED_MUTATIONS).delete(mutationId),
-      tx.done,
-    ]);
+    if (!(await requeueIfStillFailed(db, mutationId, requeued))) return undefined;
     this.logger.log(
       `[MutationManager] Re-queued failed mutation ${mutationId} (${failed.tableName}/${failed.rowId})`
     );

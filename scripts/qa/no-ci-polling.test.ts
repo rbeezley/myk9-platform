@@ -25,8 +25,12 @@ const REFUSE: Array<[string, string]> = [
   ['echo $(sleep 60)', 'sleep'],
   ['sleep 60 >/dev/null 2>&1', 'sleep'],
   ['sleep 30 &>/dev/null', 'sleep'],
+  ['sleep 60>/dev/null', 'sleep'],
+  ['sleep "60">/dev/null', 'sleep'],
+  ['sleep 5 "5">out', 'sleep'],
   ['for i in 1 2 3; do gh pr checks 1; sleep 5; done', 'sleep-in-loop'],
   ['cat <<EOF > f\nhello\nEOF\nsleep 60', 'sleep'],
+  ['read -r x <<< "$line"\nsleep 60', 'sleep'],
   ['for i in 1 2; do echo $i; done; while true; do sleep 2; done', 'sleep-in-loop'],
   ['FOO=1 command sleep 30', 'sleep'],
   ['timeout 600 sleep 300', 'sleep'],
@@ -43,6 +47,7 @@ const REFUSE: Array<[string, string]> = [
 ];
 
 const ALLOW: string[] = [
+  'sleep 5 5>out',
   'gh pr checks 123',
   'gh run view 456 --log-failed',
   'bash scripts/qa/watch-pr-checks.sh 3383',

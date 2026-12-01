@@ -213,16 +213,9 @@ describe('runEntryConfirmations (MYK9-1999)', () => {
     expect(entries[0]!.confirmation_email_status).toBe('failed');
   });
 
-  it('never falls back to the handler when the registration read fails (Codex P1)', async () => {
+  it('never guesses a recipient when the owner read fails (Codex P1)', async () => {
     const entries = [entry()];
-    const { deps, sends, logs } = makeDeps({
-      shows: [show()],
-      entries,
-      registrationsRead: false,
-      handlers: {
-        'person-ada': { email: 'handler@example.com', firstName: 'Hal', lastName: null },
-      },
-    });
+    const { deps, sends, logs } = makeDeps({ shows: [show()], entries, ownersRead: false });
     expect(await runEntryConfirmations(deps, 'new')).toEqual({
       sent: 0,
       failed: 0,
@@ -238,31 +231,68 @@ describe('runEntryConfirmations (MYK9-1999)', () => {
     });
   });
 
-  it('falls back to the handler only when the read found no registration person', async () => {
-    const handlers = {
-      'person-ada': { email: 'handler@example.com', firstName: 'Hal', lastName: null },
-    };
-    const noPerson = makeDeps({
-      shows: [show()],
-      entries: [entry()],
-      people: { 'reg-ada': null },
-      handlers,
-    });
-    await runEntryConfirmations(noPerson.deps, 'new');
-    expect(noPerson.sends.map(email => email.to)).toEqual(['handler@example.com']);
+  // MYK9-2506 (owner decision): the confirmation goes to the dog's owner, never the handler or
+  // the person who filled in the form.
+  const handlerAndRegistrant = {
+    'person-ada': { email: 'handler@example.com', firstName: 'Hal', lastName: null },
+  };
 
-    // A registration person with no email address is that person's missing address, not a
-    // reason to email someone else.
-    const noEmail = makeDeps({
+  it("sends to the dog's owner, not the handler, when they differ", async () => {
+    const { deps, sends } = makeDeps({
       shows: [show()],
-      entries: [entry()],
-      people: { 'reg-ada': { email: null, firstName: 'Ada', lastName: null } },
-      handlers,
+      entries: [entry({ dog: { ...entry().dog!, owner_id: 'owner-owen' } })],
+      people: {
+        ...handlerAndRegistrant,
+        'owner-owen': { email: 'owen@example.com', firstName: 'Owen', lastName: null },
+      },
     });
-    await runEntryConfirmations(noEmail.deps, 'new');
-    expect(noEmail.sends).toHaveLength(0);
-    expect(noEmail.logs[0]).toMatchObject({ error_message: 'missing_recipient' });
-    expect(noEmail.logs[0]).not.toHaveProperty('content');
+    await runEntryConfirmations(deps, 'new');
+    expect(sends.map(email => email.to)).toEqual(['owen@example.com']);
+    expect(sends[0]!.html).toContain('Owen');
+  });
+
+  it('sends each owner on one form an email about only their own dog', async () => {
+    resetEntrySeq();
+    const owens = entry({
+      dog: { name: 'Juno', call_name: 'Juno', breed: 'Lab', sex: 'F', owner_id: 'owner-owen' },
+    });
+    const olives = entry({
+      dog: { name: 'Pip', call_name: 'Pip', breed: 'Mutt', sex: 'M', owner_id: 'owner-olive' },
+    });
+    const { deps, sends } = makeDeps({
+      shows: [show()],
+      entries: [owens, olives],
+      people: {
+        ...handlerAndRegistrant,
+        'owner-owen': { email: 'owen@example.com', firstName: 'Owen', lastName: null },
+        'owner-olive': { email: 'olive@example.com', firstName: 'Olive', lastName: null },
+      },
+    });
+    await runEntryConfirmations(deps, 'new');
+    const toOwen = sends.find(email => email.to === 'owen@example.com');
+    const toOlive = sends.find(email => email.to === 'olive@example.com');
+    expect(sends).toHaveLength(2);
+    expect(toOwen!.html).toContain('Juno');
+    expect(toOwen!.html).not.toContain('Pip');
+    expect(toOlive!.html).toContain('Pip');
+    expect(toOlive!.html).not.toContain('Juno');
+  });
+
+  it('never falls back to the handler when the owner has no address, or no owner is on file', async () => {
+    for (const ownerId of ['owner-noaddress', null]) {
+      const { deps, sends, logs } = makeDeps({
+        shows: [show()],
+        entries: [entry({ dog: { ...entry().dog!, owner_id: ownerId } })],
+        people: {
+          ...handlerAndRegistrant,
+          'owner-noaddress': { email: null, firstName: 'Nora', lastName: null },
+        },
+      });
+      await runEntryConfirmations(deps, 'new');
+      expect(sends).toHaveLength(0);
+      expect(logs[0]).toMatchObject({ error_message: 'missing_recipient', recipient_email: null });
+      expect(logs[0]).not.toHaveProperty('content');
+    }
   });
 
   it('emails nobody on a show whose acceptance email is switched off, and leaves its entries unclaimed (Codex P2)', async () => {
@@ -279,10 +309,10 @@ describe('runEntryConfirmations (MYK9-1999)', () => {
 
   it('rotates daily retries so permanent failures cannot starve the rest (Codex P2)', async () => {
     // 60 exhibitors with no address, older than one whose send merely failed once.
-    const people: Record<string, ConfirmationRecipient | null> = {};
+    const people: Record<string, ConfirmationRecipient> = {};
     const entries: StoredEntry[] = [];
     for (let i = 0; i < 60; i++) {
-      people[`reg-${i}`] = { email: null, firstName: `No${i}`, lastName: null };
+      people[`owner-${i}`] = { email: null, firstName: `No${i}`, lastName: null };
       entries.push(
         entry({
           registration_id: `reg-${i}`,
@@ -291,7 +321,7 @@ describe('runEntryConfirmations (MYK9-1999)', () => {
         })
       );
     }
-    people['reg-late'] = { email: 'late@example.com', firstName: 'Late', lastName: null };
+    people['owner-late'] = { email: 'late@example.com', firstName: 'Late', lastName: null };
     const late = entry({
       registration_id: 'reg-late',
       confirmation_email_status: 'failed',
@@ -330,8 +360,8 @@ describe('runEntryConfirmations (MYK9-1999)', () => {
       entries,
       rowLimit: 3, // reads ada1, bea1, bea2: Ada is cut in two
       people: {
-        'reg-ada': { email: 'ada@example.com', firstName: 'Ada', lastName: null },
-        'reg-bea': { email: 'bea@example.com', firstName: 'Bea', lastName: null },
+        'owner-ada': { email: 'ada@example.com', firstName: 'Ada', lastName: null },
+        'owner-bea': { email: 'bea@example.com', firstName: 'Bea', lastName: null },
       },
     });
 
@@ -353,8 +383,8 @@ describe('runEntryConfirmations (MYK9-1999)', () => {
       shows: [show()],
       entries,
       people: {
-        'reg-ada': { email: 'ada@example.com', firstName: 'Ada', lastName: null },
-        'reg-bea': { email: 'bea@example.com', firstName: 'Bea', lastName: null },
+        'owner-ada': { email: 'ada@example.com', firstName: 'Ada', lastName: null },
+        'owner-bea': { email: 'bea@example.com', firstName: 'Bea', lastName: null },
       },
     });
     await runEntryConfirmations(deps, 'new');

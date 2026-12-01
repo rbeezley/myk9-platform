@@ -98,11 +98,8 @@ describe('QuickInfoCards — service fee line', () => {
 
   it('says the service fee, with a link to how fees work, when online entries are on', () => {
     render(<QuickInfoCards show={openShow} />);
-    expect(screen.getByText(/Plus a 7% service fee when you pay online\./)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'How our fees work' })).toHaveAttribute(
-      'href',
-      '/fees'
-    );
+    expect(screen.getByText(/A service fee applies when you pay online\./)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'How fees work' })).toHaveAttribute('href', '/fees');
   });
 
   it('says nothing about a fee while how the show takes entries is not known yet', () => {
@@ -131,5 +128,17 @@ describe('QuickInfoCards — service fee line', () => {
   it('says nothing about a fee in the secretary view of the show', () => {
     render(<QuickInfoCards show={openShow} canManageShow entryCount={3} />);
     expect(screen.queryByText(/service fee/i)).not.toBeInTheDocument();
+  });
+});
+
+describe('QuickInfoCards — day-of fee (MYK9-2644)', () => {
+  it('prints the day-of fee when it is above 0', () => {
+    render(<QuickInfoCards show={baseShow as Show} />);
+    expect(screen.getByText(/Day of show: \$20\.00/)).toBeInTheDocument();
+  });
+
+  it.each(['$0.00', '0', ''])('prints no day-of line, never "$0.00", for %j', dayOfShowFee => {
+    render(<QuickInfoCards show={{ ...baseShow, dayOfShowFee } as Show} />);
+    expect(screen.queryByText(/Day of show/)).not.toBeInTheDocument();
   });
 });

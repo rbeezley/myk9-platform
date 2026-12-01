@@ -1,4 +1,4 @@
-import { renderHook } from '@testing-library/react';
+import { renderHook, waitFor } from '@testing-library/react';
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
@@ -28,6 +28,42 @@ const show = {
   name: 'Truthful Counts Trial',
   organization: 'Prairie Dog Club',
 } as Show;
+
+vi.mock('@/services/replication/ReplicatedClubsTable', () => ({
+  replicatedClubsTable: {
+    getClubById: vi.fn(async (id: string) =>
+      id === 'club-1' ? { id, name: 'Prairie Dog Club' } : null
+    ),
+    subscribe: vi.fn(() => () => undefined),
+  },
+}));
+
+describe('useLandingShowData club name', () => {
+  const wrapper = ({ children }: { children: React.ReactNode }) =>
+    React.createElement(QueryClientProvider, { client: new QueryClient() }, children);
+
+  it('reads the club name from the clubs replica when the show carries none', async () => {
+    queryState.current = { data: [], isError: false };
+    const held = { ...show, clubId: 'club-1', clubName: '' } as Show;
+    const { result } = renderHook(() => useLandingShowData(held, null, []), { wrapper });
+    await waitFor(() => expect(result.current.clubName).toBe('Prairie Dog Club'));
+  });
+
+  it('keeps the show own club name and leaves a club the replica lacks empty', async () => {
+    queryState.current = { data: [], isError: false };
+    const named = { ...show, clubId: 'club-1', clubName: 'Joined Club' } as Show;
+    const { result: namedResult } = renderHook(() => useLandingShowData(named, null, []), {
+      wrapper,
+    });
+    expect(namedResult.current.clubName).toBe('Joined Club');
+
+    const unknown = { ...show, clubId: 'club-9', clubName: '' } as Show;
+    const { result: unknownResult } = renderHook(() => useLandingShowData(unknown, null, []), {
+      wrapper,
+    });
+    await waitFor(() => expect(unknownResult.current.clubName).toBe(''));
+  });
+});
 
 describe('useLandingShowData entry-read state', () => {
   const wrapper = ({ children }: { children: React.ReactNode }) =>

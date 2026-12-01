@@ -206,8 +206,6 @@ Style: Banner
 Entry Information
 $—
 Pre-Entry Fee
-$—
-Day-Of Fee
 Credit/Debit Card
 Accepted Payment
 Entry Method
@@ -322,6 +320,7 @@ Style: Field Guide
 AT-A-TRIAL REFERENCE
 Spring Scent Trial
 June 1, 2026 – June 2, 2026
+Test Club
 CONTENTS
 §00
 OVERVIEW
@@ -371,7 +370,7 @@ Alice Judge
 Vehicle Master
 §03
 Classes
-Saturday Trial 1 — June 1, 2026
+Saturday Trial 1 — June 1, 2026 · Event AKC-2026-001
 Container Novice A · Container Excellent · Interior Advanced
 Sunday Trial 2 — June 2, 2026
 Vehicle Master
@@ -422,6 +421,7 @@ Style: Field Guide
 AT-A-TRIAL REFERENCE
 Spring Scent Trial
 June 1, 2026 – June 2, 2026
+Test Club
 CONTENTS
 §00
 OVERVIEW
@@ -471,7 +471,7 @@ Alice Judge
 Vehicle Master
 §03
 Classes
-Saturday Trial 1 — June 1, 2026
+Saturday Trial 1 — June 1, 2026 · Event UKC-2026-001
 Container Novice A · Container Excellent · Interior Advanced
 Sunday Trial 2 — June 2, 2026
 Vehicle Master
@@ -561,6 +561,7 @@ Style: Field Guide
 AT-A-TRIAL REFERENCE
 Spring Scent Trial
 June 1, 2026 – June 2, 2026
+Test Club
 CONTENTS
 §00
 OVERVIEW
@@ -610,7 +611,7 @@ Alice Judge
 Vehicle Master
 §03
 Classes
-Saturday Trial 1 — June 1, 2026
+Saturday Trial 1 — June 1, 2026 · Event AKC-2026-001
 Container Novice A · Container Excellent · Interior Advanced
 Sunday Trial 2 — June 2, 2026
 Vehicle Master
@@ -694,7 +695,7 @@ Carl Judge
 Alice Judge
 Vehicle Master
 Classes
-Saturday Trial 1 · June 1, 2026
+Saturday Trial 1 · June 1, 2026 · Event AKC-2026-001
 Container Novice A · Container Excellent · Interior Advanced
 Sunday Trial 2 · June 2, 2026
 Vehicle Master
@@ -777,7 +778,7 @@ Carl Judge
 Alice Judge
 Vehicle Master
 Classes
-Saturday Trial 1 · June 1, 2026
+Saturday Trial 1 · June 1, 2026 · Event UKC-2026-001
 Container Novice A · Container Excellent · Interior Advanced
 Sunday Trial 2 · June 2, 2026
 Vehicle Master
@@ -878,7 +879,7 @@ Carl Judge
 Alice Judge
 Vehicle Master
 Classes
-Saturday Trial 1 · June 1, 2026
+Saturday Trial 1 · June 1, 2026 · Event AKC-2026-001
 Container Novice A · Container Excellent · Interior Advanced
 Sunday Trial 2 · June 2, 2026
 Vehicle Master
@@ -1123,8 +1124,6 @@ Style: Headline
 Entry Information
 $—
 Pre-Entry Fee
-$—
-Day-Of Fee
 Credit/Debit Card
 Accepted Payment
 Entry Method
@@ -1457,8 +1456,6 @@ Style: Heritage
 Entry Information
 $—
 Pre-Entry Fee
-$—
-Day-Of Fee
 Credit/Debit Card
 Accepted Payment
 Entry Method
@@ -1796,8 +1793,6 @@ Style: Magazine
 Entry Information
 $—
 Pre-Entry Fee
-$—
-Day-Of Fee
 Credit/Debit Card
 Accepted Payment
 Entry Method
@@ -2112,8 +2107,6 @@ Style: Monogram
 Entry Information
 $—
 Pre-Entry Fee
-$—
-Day-Of Fee
 Credit/Debit Card
 Accepted Payment
 Entry Method
@@ -2366,8 +2359,6 @@ Style: Poster
 Entry Information
 $—
 Pre-Entry Fee
-$—
-Day-Of Fee
 Credit/Debit Card
 Accepted Payment
 Entry Method
@@ -2458,7 +2449,7 @@ May 15
 Capacity
 No entry limit
 Venue
-To be announced
+123 Main St, Tulsa, OK 74101
 Welcome
 Details
 Judges
@@ -2476,6 +2467,8 @@ Entries open
 Apr 1, 2026
 Entries close
 May 15, 2030
+Entry limit
+No entry limit
 First entry
 $20.00
 per dog, per trial
@@ -2516,6 +2509,7 @@ Test Club"
 exports[`premium public page facts parity (8 styles) > fieldGuide prints the same facts for a published show 1`] = `
 "TC.2026.SS
 An A.K.C. Licensed Trial
+NO ENTRY LIMIT
 §01
 §02
 §03
@@ -2545,6 +2539,8 @@ SANCTIONING
 An A.K.C. Licensed Trial
 FORMAT
 1 trial
+ENTRY LIMIT
+NO ENTRY LIMIT
 OPEN — CLOSE
 2026-04-01 → 2030-05-15
 FIRST ENTRY
@@ -2619,10 +2615,14 @@ in particular
 All the facts an entrant requires, set out in the customary manner.
 Sanctioning
 An A.K.C. Licensed Trial
+Venue
+123 Main St, Tulsa, OK 74101
 Opens
 Wednesday, April 1, 2026
 Closes
 Wednesday, May 15, 2030
+Entry limit
+No entry limit
 First entry
 $20.00
 Day-of entry
@@ -2635,7 +2635,7 @@ VOL. LXXIX
 As reported
 Roster open
 —
-runs received
+entries received
 Apr 1
 Entries open
 May 15
@@ -2680,7 +2680,7 @@ Container
 Novice A
 Notice · Entries close Wednesday, May 15, 2030
 cordially invited
-First-received basis until the limit is hit.
+First-received basis.
 See classes first
 Test Club
 The Gazette
@@ -2809,7 +2809,7 @@ Container
 Novice A
 Closing May 15, 2030
 on the entry list.
-Entries are accepted through myK9Show until the closing date or the published limit is reached.
+Entries are accepted through myK9Show until the closing date.
 Online entry
 Spring Scent Trial
 Test Club
@@ -2857,6 +2857,8 @@ Opens
 Wednesday, April 1, 2026
 Closes
 Wednesday, May 15, 2030
+Entry limit
+No entry limit
 Of the Fees
 $20.00
 First entry
@@ -2954,6 +2956,8 @@ Opens
 Wednesday, April 1, 2026
 Closes
 Wednesday, May 15, 2030
+Entry limit
+No entry limit
 First entry
 $20.00
 Day-of entry
@@ -3008,7 +3012,7 @@ Container
 Novice A
 Closing Wednesday, May 15, 2030
 cordially invited
-First-received basis until the limit is hit.
+First-received basis.
 See classes first
 Test Club
 A member club of the American Kennel Club
@@ -3046,6 +3050,8 @@ Entries open
 Apr 1, 2026
 Entries close
 May 15, 2030
+Entry limit
+No entry limit
 First entry
 $20.00
 Day-of entry
@@ -3106,6 +3112,8 @@ ENTRIES OPEN
 Apr 1, 2026
 ENTRIES CLOSE
 MAY 15
+ENTRY LIMIT
+NO ENTRY LIMIT
 FIRST ENTRY
 per dog, per trial
 DAY-OF ENTRY
@@ -3116,7 +3124,7 @@ It is not appropriate to scout the trial location prior to the trial date. Many 
 slowly.
 —
 ENTRY COUNT UNAVAILABLE
-First-received basis. Limit is firm; over-entries refunded.
+First-received basis.
 № 06 / ON THE DAY
 trial day.
 Hospitality
@@ -3142,7 +3150,7 @@ Novice A
 № 09 / ENTER · CLOSES MAY 15
 dog.
 Today.
-First-received until the limit is hit.
+First-received basis.
 See classes first
 .
 A MEMBER CLUB OF THE AMERICAN KENNEL CLUB · 123 MAIN ST, TULSA, OK 74101

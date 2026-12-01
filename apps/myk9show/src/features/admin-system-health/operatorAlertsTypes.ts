@@ -21,6 +21,25 @@ export interface OperatorAlert {
   dedupeKey: string | null;
   resolvedAt: string | null;
   resolvedBy: string | null;
+  /** The phone page for an urgent row (MYK9-2402); absent when the row is not urgent. */
+  page?: OperatorAlertPage | null;
+}
+
+/** page_state, as page-operator writes it. */
+export type OperatorPageState = 'pending' | 'paged' | 'no_device' | 'failed';
+
+/** What the board says about an urgent alert's page. Counts come from page_detail. */
+export interface OperatorAlertPage {
+  state: OperatorPageState;
+  attempts: number;
+  pagedAt: string | null;
+  /** When the reminder was claimed. Not proof it went out: see `reminder`. */
+  remindedAt: string | null;
+  /** The reminder's recorded result (page_detail.reminder), or null when none was recorded. */
+  reminder: { at: string | null; accepted: number } | null;
+  accepted: number;
+  failed: number;
+  devices: number;
 }
 
 /** Raw row shape as returned by PostgREST for `operator_alerts`. */
@@ -34,4 +53,11 @@ export interface OperatorAlertRow {
   dedupe_key: string | null;
   resolved_at: string | null;
   resolved_by: string | null;
+  /** MYK9-2402 page columns. */
+  urgent?: boolean | null;
+  page_state?: string | null;
+  page_attempts?: number | null;
+  paged_at?: string | null;
+  reminded_at?: string | null;
+  page_detail?: unknown;
 }

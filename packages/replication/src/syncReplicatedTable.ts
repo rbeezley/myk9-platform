@@ -9,6 +9,7 @@ import { ABORTED_SYNC_MESSAGE, abortableWait } from './abortable';
 import { abortReason } from './mutation-utils';
 import { countCoveredRows, countServerBackedRows, getCoveredRemoteIds } from './replicaCoverage';
 import { WatermarkTracker, computeSince, planWatermark } from './syncWatermark';
+import { scopeReaders } from './syncScopeReads';
 import { checkShortReplica, recountRemoteRows, shortReplicaMessage } from './shortReplicaCheck';
 export { countServerBackedRows };
 import { overReplicaWatched, runStaleCleanup } from './syncStaleCleanup';
@@ -59,20 +60,7 @@ export async function syncReplicatedTable<TRemote, TLocal extends { id: string }
     ...(uploadError ? { uploadError } : {}),
   });
 
-  const getLocalRowsForScope = async (): Promise<TLocal[]> => {
-    // MYK9-774: getAllOrThrow, not getAll: a failed device read answered as []
-    // would record an empty scope as synced. A throw fails this sync instead.
-    const rows = await table.getAllOrThrow(adapter.filterLocalRows ? undefined : scope.value);
-    return adapter.filterLocalRows ? adapter.filterLocalRows(rows, scope) : rows;
-  };
-
-  /** Every row of the scope whoever owns it: only for the emptiness proof. */
-  const getAllRowsForScope = async (): Promise<TLocal[]> => {
-    const rows = await table.getAllOrThrowIncludingOtherAccounts(
-      adapter.filterLocalRows ? undefined : scope.value
-    );
-    return adapter.filterLocalRows ? adapter.filterLocalRows(rows, scope) : rows;
-  };
+  const { getLocalRowsForScope, getAllRowsForScope } = scopeReaders(table, adapter, scope);
 
   const signal = options.signal;
   const cache = new SyncCacheWriter(table, signal);
@@ -129,6 +117,12 @@ export async function syncReplicatedTable<TRemote, TLocal extends { id: string }
       }
     }
 
+    // MYK9-2579: one local read per scope, reused by line-of-sight callers that only
+    // need the scope's ids at fetch time (the table-wide version read below, when no
+    // account owns rows). Re-read on purpose, each through the scope index: the
+    // emptiness proof (a concurrent sync may have filled the scope during the
+    // fetch), stale cleanup, the post-write short-replica check and the over-replica
+    // re-check (all run after this pass's own writes).
     const localRows = await getLocalRowsForScope();
 
     // Periodic self-heal. The server-authoritative watermark below removes the
@@ -187,7 +181,8 @@ export async function syncReplicatedTable<TRemote, TLocal extends { id: string }
     // MYK9-1633: how a full sync's write tells a restore from a race; MYK9-2507: foreign rows too.
     const versionsAtFetch = forceFullSync
       ? await table.cleanServerVersions(
-          // Only an account-owned table can hold rows localRows leaves out (another account's).
+          // Only an account-owned table can hold rows localRows leaves out (another account's);
+          // it needs the all-accounts view, never localRows (a foreign row must yield, MYK9-2507).
           (accountOwned ? await getAllRowsForScope() : localRows).map(r => r.id)
         )
       : undefined;

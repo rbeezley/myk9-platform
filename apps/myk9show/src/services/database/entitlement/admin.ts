@@ -9,6 +9,7 @@
 //   any other verb/role, so a non-admin caller gets an empty result set
 //   (RLS denies read) rather than an error.
 
+import { chunk, ID_CHUNK_SIZE } from '@/utils/chunkIds';
 import { supabase } from '../supabaseClient';
 import type { AdminGrantHistoryRow, AdminGrantParams } from './types';
 
@@ -74,4 +75,35 @@ export async function fetchGrantHistory(personId: string): Promise<AdminGrantHis
 
   // Generated row type widens grant_type to plain string; narrow to the domain type.
   return (data ?? []) as AdminGrantHistoryRow[];
+}
+
+/**
+ * Display names for the people who granted or revoked a grant (`people.id`,
+ * the key `granted_by_person_id` / `revoked_by_person_id` hold). Site-admin
+ * only, online-only. An id with no readable name is simply absent from the
+ * result so the caller keeps showing the id.
+ */
+export async function fetchGrantActorNames(personIds: string[]): Promise<Record<string, string>> {
+  const ids = [...new Set(personIds)];
+  if (ids.length === 0) return {};
+
+  const batches = await Promise.all(
+    chunk(ids, ID_CHUNK_SIZE).map(async batch => {
+      const { data, error } = await supabase
+        .from('people')
+        .select('id, first_name, last_name')
+        .in('id', batch);
+      if (error) {
+        throw new Error(`fetchGrantActorNames: ${error.message}`);
+      }
+      return data ?? [];
+    })
+  );
+
+  const names: Record<string, string> = {};
+  for (const person of batches.flat()) {
+    const name = [person.first_name, person.last_name].filter(Boolean).join(' ').trim();
+    if (name) names[person.id] = name;
+  }
+  return names;
 }

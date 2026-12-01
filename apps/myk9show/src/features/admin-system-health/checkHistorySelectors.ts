@@ -138,6 +138,39 @@ export function summarizeChecks(checks: Pick<HealthCheck, 'status'>[]): CheckSum
   return summary;
 }
 
+/** The dashboard's "Checks passing" fraction, and the checks it leaves out. */
+export interface CheckFraction {
+  passing: number;
+  /** Checks that could be judged: every check except an unprovable one that is not failing. */
+  total: number;
+  /** Checks the runner cannot verify from where it runs, and so cannot say passed or failed. */
+  cannotVerify: number;
+}
+
+/**
+ * "Checks passing N/M". A check the runner cannot verify (`unprovable`) can
+ * never read better than Unverified, so counting it against the total would
+ * show a standing shortfall with nothing failing (payout_cron, MYK9-2538). It
+ * is left out of both sides and reported on its own. An unprovable check that
+ * IS failing stays in the fraction: leaving a failure out would be the false
+ * green this board exists to prevent. System health's tabs keep using
+ * `summarizeChecks`, which counts every check.
+ */
+export function summarizeCheckFraction(
+  checks: Pick<HealthCheck, 'status' | 'verification'>[]
+): CheckFraction {
+  const fraction: CheckFraction = { passing: 0, total: 0, cannotVerify: 0 };
+  for (const check of checks) {
+    if (check.verification === 'unprovable' && check.status !== 'fail') {
+      fraction.cannotVerify += 1;
+      continue;
+    }
+    fraction.total += 1;
+    if (check.status === 'ok') fraction.passing += 1;
+  }
+  return fraction;
+}
+
 /** Apply a filter tab. `warn` is the amber bucket, so it catches `unknown` too. */
 export function filterChecks<T extends Pick<HealthCheck, 'status'>>(
   checks: T[],
@@ -163,7 +196,8 @@ export function verdictHeadline(
   summary: CheckSummary,
   isStale: boolean,
   isEmpty: boolean,
-  alerts?: AlertSummary | null
+  alerts?: AlertSummary | null,
+  openRefunds?: number | null
 ): string {
   if (isEmpty) return 'No health run has ever been recorded';
   if (isStale) return 'These results are too old to answer “is it broken now?”';
@@ -180,7 +214,12 @@ export function verdictHeadline(
   // the exact failure this board exists to prevent.
   const needingReview = alerts?.needingReview ?? 0;
   if (needingReview > 0) {
-    return `Nothing is failing, but ${needingReview} alert${needingReview === 1 ? ' needs' : 's need'} review`;
+    return `Nothing is failing, but ${needingReview} error alert${needingReview === 1 ? ' needs' : 's need'} review`;
+  }
+  // A waiting refund's alert is left out of the alert list (the refund count
+  // stands for it), so the count must hold the all-clear back here instead.
+  if (openRefunds && openRefunds > 0) {
+    return `Nothing is failing, but ${openRefundRequests(openRefunds)}`;
   }
   if (summary.unverified > 0) return 'Nothing is failing, but not everything is proven';
   // `null` means the alerts query has not answered — deliberately distinct from
@@ -199,19 +238,46 @@ export function verdictHeadline(
  * is `null` — an unanswered alerts query (loading or failed) must produce no
  * claim at all rather than a number the board cannot back.
  */
-function alertClause(alerts?: AlertSummary | null): string {
+function alertClause(alerts?: AlertSummary | null, leftOut = 0): string {
   const n = alerts?.unresolved ?? 0;
   if (n === 0) return '';
+  if (leftOut > 0) return ` ${unresolvedNotCounting(n, leftOut)}. See Unresolved alerts.`;
   return ` ${n} operator alert${n === 1 ? ' is' : 's are'} unresolved — see Unresolved alerts.`;
+}
+
+/**
+ * Says why this board's alert count can be lower than the dashboard's Open
+ * alerts: an alert about a waiting refund request is counted as that request.
+ * `n` may be zero; `leftOut` is how many unresolved alerts were left out.
+ */
+export function unresolvedNotCounting(n: number, leftOut: number): string {
+  const head =
+    n === 0
+      ? 'No operator alerts are unresolved'
+      : `${n} operator alert${n === 1 ? ' is' : 's are'} unresolved`;
+  const shown = `${leftOut} shown as ${leftOut === 1 ? 'an open refund request' : 'open refund requests'}`;
+  return `${head}, not counting ${shown}`;
+}
+
+/**
+ * "Open", like the count card beside it, not "waiting for your approval": the
+ * queue also holds requests already approved that Stripe has not confirmed.
+ */
+function openRefundRequests(n: number): string {
+  return `${n} refund request${n === 1 ? ' is' : 's are'} open`;
 }
 
 export function verdictExplanation(
   summary: CheckSummary,
   isStale: boolean,
   isEmpty: boolean,
-  alerts?: AlertSummary | null
+  alerts?: AlertSummary | null,
+  openRefunds?: number | null,
+  /** Unresolved alerts left out of `alerts` because an open refund request stands for them. */
+  leftOutAlerts = 0
 ) {
-  return `${checksExplanation(summary, isStale, isEmpty)}${alertClause(alerts)}`;
+  const refunds = openRefunds && openRefunds > 0 ? ` ${openRefundRequests(openRefunds)}.` : '';
+  return `${checksExplanation(summary, isStale, isEmpty)}${alertClause(alerts, leftOutAlerts)}${refunds}`;
 }
 
 /** The checks half — unchanged by the alerts fold. */

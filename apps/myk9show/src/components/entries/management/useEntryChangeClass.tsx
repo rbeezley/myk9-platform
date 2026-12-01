@@ -18,7 +18,7 @@ import { ShowMapMoveUpDialog } from '@/features/show-map/ShowMapMoveUpDialog';
 import type { ShowMapAction } from '@/features/show-map/showMapActions';
 import { classifyClassStatus, classifyEntryRunStatus } from '@/features/show-map/showMapStatus';
 import type { ShowMapEntryInput, ShowMapNode } from '@/features/show-map/showMapTypes';
-import { useChangeClassClasses } from '@/features/show-map/useChangeClassClasses';
+import { useChangeClassClasses, useIsShowClosed } from '@/features/show-map/useChangeClassClasses';
 import { useMoveUpTargets } from '@/features/show-map/useMoveUpTargets';
 import { useShowMapActionExecutor } from '@/features/show-map/useShowMapActionExecutor';
 import type { EntryManagementEntry } from '@/types/entry-management-types';
@@ -75,6 +75,7 @@ export function useEntryChangeClass(
 ) {
   const isOnline = useIsOnline();
   const classes = useChangeClassClasses(showId);
+  const isShowClosed = useIsShowClosed(showId);
   const executor = useShowMapActionExecutor({
     showId,
     onEntriesChanged,
@@ -126,6 +127,7 @@ export function useEntryChangeClass(
           entryStatus: entry.rawEntryStatus,
           runStatusKind: classifyEntryRunStatus(toRunStatusInput(entry))?.kind,
           classStatusKind: classifyClassStatus(cls.status)?.kind,
+          isShowClosed,
         });
     const reason = block ?? (isOnline ? null : CHANGE_CLASS_OFFLINE_REASON);
     // An enabled item carries the rulebook-deadline note in the slot a disabled one uses for its reason.

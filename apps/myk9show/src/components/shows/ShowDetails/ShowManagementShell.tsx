@@ -282,6 +282,7 @@ function AuthorizedShowManagementShell({
                 canManageShow={canManageShow}
                 showPublishing={isShowDesk}
                 onOpenPublishing={openPublishing}
+                onSeeBlockers={() => navigate(canonicalShowHref, { replace: true })}
               />
             }
           />

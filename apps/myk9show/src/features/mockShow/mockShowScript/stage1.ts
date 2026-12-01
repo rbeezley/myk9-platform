@@ -57,7 +57,7 @@ export const STAGE_1: MockShowStage = {
       steps: [
         {
           id: '2.1',
-          text: "Find the list of what is needed before you can publish, and work through each line. If it asks for club approval, the club's bank account or payouts, leave that to Richard. The premium line clears in 2.2.",
+          text: "On Show Desk, find what is still needed before you can publish (in the box near the top, or in the Ready for show day checklist in the last week before the show). Most items have a Fix it. Work through each one. If it asks for club approval, the club's bank account or payouts, leave that to Richard. The premium line clears in 2.2.",
           shouldSee: 'each line clear as you finish it.',
         },
         {

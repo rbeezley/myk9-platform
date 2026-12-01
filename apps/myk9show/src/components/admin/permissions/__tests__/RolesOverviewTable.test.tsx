@@ -1,9 +1,16 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { within } from '@testing-library/react';
 import { render, screen } from '@/test/utils/testUtils';
 import { UrlProbe, readUrlParams } from '@/test/utils/UrlProbe';
 import type { Role } from '@/types/rbac-types';
 import { RolesOverviewTable } from '../RolesOverviewTable';
+
+const flags = vi.hoisted(() => ({ roleEditing: false }));
+vi.mock('@/config/features', () => ({ features: flags }));
+
+afterEach(() => {
+  flags.roleEditing = false;
+});
 
 const roles: Role[] = [
   {
@@ -114,10 +121,16 @@ describe('RolesOverviewTable', () => {
 
   // Zero roles and zero *matching* roles are different states with different
   // exits — a search-clear button is nonsense when there is no search.
-  it('shows an empty-system state with no search and a link to create the first role', () => {
+  it('shows an empty-system state with no search and no create link while role editing is off', () => {
     renderTable({ roles: [] });
     expect(screen.getByText(/no roles defined yet/i)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /clear search/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /create the first role/i })).not.toBeInTheDocument();
+  });
+
+  it('links to create the first role when role editing is on', () => {
+    flags.roleEditing = true;
+    renderTable({ roles: [] });
     expect(screen.getByRole('link', { name: /create the first role/i })).toHaveAttribute(
       'href',
       '/admin/permissions/roles/new'

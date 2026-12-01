@@ -62,7 +62,7 @@ function CapacityCounter({ count, limit }: { count: number | null; limit: number
           color: 'var(--mz-quill)',
         }}
       >
-        {count == null ? 'entry count unavailable' : 'runs claimed at this hour'}
+        {count == null ? 'entry count unavailable' : 'entries claimed at this hour'}
       </div>
 
       {pct != null && (

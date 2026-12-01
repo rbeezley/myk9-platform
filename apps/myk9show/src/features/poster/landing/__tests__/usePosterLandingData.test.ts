@@ -57,7 +57,8 @@ function makeShow(overrides: Partial<Show> = {}): Show {
   return {
     id: 'show-1',
     name: 'Spring Scent Work',
-    organization: 'Bexar County Kennel Club',
+    organization: 'AKC',
+    clubName: 'Bexar County Kennel Club',
     startDate: '2026-06-12',
     endDate: '2026-06-14',
     entryOpenDate: '2026-04-15',
@@ -171,17 +172,18 @@ describe('usePosterLandingData', () => {
     expect(result.current.fees).toEqual([]);
   });
 
-  it('derives entryLimit as the max maxTotalEntries across all trials', () => {
+  it("derives entryLimit from the show's total entry limit", () => {
     const trials = [
       makeTrial({ id: 't1', trialNumber: 1, maxTotalEntries: 120 }),
-      makeTrial({ id: 't2', trialNumber: 2, maxTotalEntries: 360 }),
-      makeTrial({ id: 't3', trialNumber: 3, maxTotalEntries: null }),
+      makeTrial({ id: 't2', trialNumber: 2, maxTotalEntries: null }),
     ];
-    const { result } = renderHook(() => usePosterLandingData(makeShow(), null, trials));
+    const { result } = renderHook(() =>
+      usePosterLandingData(makeShow({ maxTotalEntries: 360 }), null, trials)
+    );
     expect(result.current.entryLimit).toBe(360);
   });
 
-  it('returns null entryLimit when no trial carries a cap', () => {
+  it('returns null entryLimit when the show has no limit', () => {
     const trials = [
       makeTrial({ id: 't1', trialNumber: 1, maxTotalEntries: null }),
       makeTrial({ id: 't2', trialNumber: 2, maxTotalEntries: null }),

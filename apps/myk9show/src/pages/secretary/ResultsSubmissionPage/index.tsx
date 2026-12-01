@@ -37,7 +37,7 @@ import {
 } from '@myk9/secretary';
 import { useAKCSubmissionData } from '@/hooks/queries/useAKCSubmissionData';
 import { useResultSubmission, useResultSubmissions } from '@/hooks/mutations/useResultSubmission';
-import { buildFilename, buildAKCSubmissionReadiness, downloadXml } from './helpers';
+import { buildFilename, buildAKCSubmissionReadiness, downloadXml, priorRecord } from './helpers';
 import { TestClubNotice } from './TestClubNotice';
 import { TEST_CLUB_NOT_SENT_MESSAGE, isTestClubRefusal } from './testClubRefusal';
 import { useShowClubIsTest } from './useShowClubIsTest';
@@ -242,9 +242,9 @@ export default function ResultsSubmissionPage() {
    * and the old `= []` default rendered that as "No submissions recorded".
    */
   const historyUnavailable = historyData === undefined && !historyLoading;
-  /** A prior send/record for the organisation currently selected. */
+  /** A prior send/record for the organisation currently selected. An undone one does not count. */
   const priorSubmission = activeSubmissionOption
-    ? history.find(row => row.organization === activeSubmissionOption.organization)
+    ? priorRecord(history, activeSubmissionOption.organization)
     : undefined;
 
   const handleDownload = () => {
@@ -508,10 +508,10 @@ export default function ResultsSubmissionPage() {
                 </AlertDialogTitle>
                 <AlertDialogDescription>
                   {/* The same guard as the Send dialog. This path writes a row
-                      to the ledger the closeout gate reads, and there is no
-                      delete or undo for it anywhere in the UI -- so a second
-                      click makes a second permanent record. Fixing the send
-                      dialog and not this one would have left the duplicate one
+                      to the ledger the closeout gate reads, so a second click
+                      makes a second record (each one undone on its own from
+                      Submission History, MYK9-2432). Fixing the send dialog
+                      and not this one would have left the duplicate one
                       button across. */}
                   {priorSubmission && (
                     <span className="mb-2 block font-medium text-warning">
@@ -529,7 +529,9 @@ export default function ResultsSubmissionPage() {
                   This records that you already submitted these results to{' '}
                   {activeSubmissionOption?.organization} through their portal or another method.{' '}
                   <span className="font-medium">It does not email anything.</span>{' '}
-                  <span className="font-medium">This record cannot be undone from here.</span>
+                  <span className="font-medium">
+                    You can undo it from Submission History below.
+                  </span>
                   {isAKCScentWork && submittableAKCEntries.length > 0 && (
                     <> {submittableAKCEntries.length} entries will be logged with this record.</>
                   )}
@@ -847,6 +849,7 @@ export default function ResultsSubmissionPage() {
         isLoading={historyLoading}
         isUnavailable={historyUnavailable}
         onRetry={() => void refetchHistory()}
+        onUndone={() => setMarkSuccess(false)}
       />
     </div>
   );

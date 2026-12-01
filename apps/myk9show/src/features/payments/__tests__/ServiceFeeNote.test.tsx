@@ -44,7 +44,7 @@ describe('ServiceFeeNote', () => {
     rates.current = { percent: 9, flatCents: 0, minCents: 0 };
   });
 
-  it("names the show page's rate, never a typed one, and matches the Payment step's rate", () => {
+  it('names no percentage, and links /fees like the Payment step breakdown does', () => {
     rates.current = { percent: 9, flatCents: 0, minCents: 0 };
     render(
       <>
@@ -53,13 +53,11 @@ describe('ServiceFeeNote', () => {
       </>
     );
 
-    expect(screen.getByText(/Plus a 9% service fee when you pay online\./)).toBeInTheDocument();
-    // The Payment step's breakdown line quotes the same percent for the same rates.
+    expect(screen.getByText(/A service fee applies when you pay online\./)).toBeInTheDocument();
+    expect(screen.getByText(/A service fee applies/)).not.toHaveTextContent('%');
+    // The exact figure is for where money changes hands: the Payment step's breakdown.
     expect(screen.getByText('Service fee (9%)')).toBeInTheDocument();
-    // The show page's line links the same /fees page the Payment step's breakdown does.
-    for (const link of screen.getAllByRole('link', { name: 'How our fees work' })) {
-      expect(link).toHaveAttribute('href', '/fees');
-    }
+    expect(screen.getByRole('link', { name: 'How fees work' })).toHaveAttribute('href', '/fees');
   });
 
   it('says nothing for a rate of zero', () => {
@@ -79,11 +77,11 @@ describe('ServiceFeeNote', () => {
     }
   );
 
-  it('shows the live rate once the rates are ready', () => {
+  it('shows the line once the rates are ready', () => {
     rates.current = { percent: 4, flatCents: 0, minCents: 0 };
     render(<ServiceFeeNote show={openShow} />);
 
-    expect(screen.getByText(/Plus a 4% service fee when you pay online\./)).toBeInTheDocument();
+    expect(screen.getByText(/A service fee applies when you pay online\./)).toBeInTheDocument();
   });
 
   it('says it for a show whose entries have not opened yet', () => {

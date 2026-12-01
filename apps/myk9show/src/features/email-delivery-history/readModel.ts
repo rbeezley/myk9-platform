@@ -19,6 +19,8 @@ export interface EmailDeliveryHistoryRow {
   id: string;
   showId: string;
   sourceKind: string;
+  /** The record the email is about; a receipt's is its registration. */
+  relatedId: string | null;
   typeLabel: string;
   recipient: string;
   attemptedAt: string;
@@ -35,6 +37,7 @@ export function normalizeEmailDeliveryRow(row: EmailDeliveryRpcRow): EmailDelive
     id: row.id,
     showId: row.show_id,
     sourceKind: row.source_kind,
+    relatedId: row.related_id,
     typeLabel: getEmailTypeLabel(row.source_kind, row.lifecycle_step_type),
     recipient: formatRecipient(row.recipient_name, row.recipient_email),
     attemptedAt: row.attempted_at,
@@ -174,6 +177,9 @@ function getEmailTypeLabel(sourceKind: string, lifecycleStepType: string | null)
       return 'Show message';
     case 'registry_deadline_reminder':
       return 'Results deadline reminder';
+    // MYK9-1977: the secretary emailed a judge their record for a trial day.
+    case 'judge_record':
+      return "Judge's record";
     default:
       return 'Email';
   }

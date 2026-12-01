@@ -40,8 +40,7 @@ describeIfShellcheck('shellcheck-sc2318.sh', () => {
     expect(r.status).toBe(0);
   });
 
-  it('passes over every tracked script on the current tree', () => {
-    const r = spawnSync('bash', [script], { encoding: 'utf8' });
-    expect(r.status, r.stdout + r.stderr).toBe(0);
-  });
+  // No whole-tree case here (MYK9-2625). Quality Checks runs `pnpm qa:shellcheck`
+  // right after this file, and that step has no per-test time limit. A vitest copy
+  // of the same scan ran under the default 5s and failed on a loaded runner.
 });

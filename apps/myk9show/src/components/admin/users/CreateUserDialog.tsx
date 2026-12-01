@@ -32,7 +32,10 @@ import { ensureCreatedUserRole } from './ensureCreatedUserRole';
 
 import { User } from '@/types/user-types';
 import { getRoleLabel } from './UserTable/types';
-import { inviteNotSentMessage } from '@/components/users/UserDetails/inviteOutcome';
+import {
+  inviteAlreadySentMessage,
+  inviteNotSentMessage,
+} from '@/components/users/UserDetails/inviteOutcome';
 import { useCreateUserMutation } from '@/hooks/queries/useUsersQuery';
 import { useFormValidation } from '@/hooks/useFormValidation';
 import {
@@ -105,6 +108,9 @@ export const CreateUserDialog: React.FC<CreateUserDialogProps> = ({
         zip_code: validatedData.zipCode || null,
         country: validatedData.country || null,
       });
+      // The invitation is recorded against this person, so a created row without an id is a
+      // failed creation: take the same path as any other, and never invite.
+      if (!newUser?.id) throw new Error('Created user has no id');
     } catch (error) {
       logger.error('Failed to create user:', 'admin', {}, error as Error);
       // people.email carries a case-insensitive partial unique index, so a
@@ -112,7 +118,7 @@ export const CreateUserDialog: React.FC<CreateUserDialogProps> = ({
       const isDuplicate = /duplicate key|already exists|23505/i.test(String(error));
       setGeneralError(
         isDuplicate
-          ? 'Someone with that email address already exists. Open their record to change roles or resend access.'
+          ? 'Someone with that email address already exists. Open their record to change roles, or use its Actions menu to send what fits their account.'
           : 'Failed to create user. Please try again.'
       );
       return;
@@ -154,19 +160,25 @@ export const CreateUserDialog: React.FC<CreateUserDialogProps> = ({
     }
 
     setInviting(true);
+    let refusal: string | null = null;
     try {
       const { data, error } = await supabase.functions.invoke('admin-invite-user', {
         body: {
           email: validatedData.email,
           firstName: validatedData.firstName,
           roleLabels: grantedRoles,
+          // The person just created, so the send is logged and checked against them.
+          personId: newUser.id,
         },
       });
       if (error) throw error;
-      const notSent = inviteNotSentMessage(data);
-      if (notSent) throw new Error(notSent);
+      refusal = inviteNotSentMessage(data, 'dialog');
+      if (refusal) throw new Error(refusal);
+      const alreadySent = inviteAlreadySentMessage(data);
 
-      if (failedRoles.length) {
+      if (alreadySent) {
+        toast.info(alreadySent);
+      } else if (failedRoles.length) {
         reportGrantFailures('Invitation sent with only the assigned roles.');
       } else if (data?.outcome === 'reinvited') {
         toast.success(`${validatedData.email} already had an account — sent them a sign-in link.`);
@@ -180,17 +192,13 @@ export const CreateUserDialog: React.FC<CreateUserDialogProps> = ({
         { email: validatedData.email },
         err as Error
       );
-      // The person row exists; only delivery failed. Report both halves rather
-      // than a bare failure, so the operator knows not to re-create them.
-      if (failedRoles.length) {
-        reportGrantFailures(
-          'The invitation could not be sent. Use Resend access from their record.'
-        );
-      } else {
-        toast.error(
-          `${validatedData.email} was added, but the invitation could not be sent. Use Resend access from their record.`
-        );
-      }
+      // The person row exists; only delivery failed. The function's own refusal already says
+      // what to do, so it stands alone; the generic case names the person so the operator
+      // knows not to re-create them.
+      const generic =
+        'The invitation could not be sent. Use Send Invitation in the Actions menu on their record.';
+      if (failedRoles.length) reportGrantFailures(refusal ?? generic);
+      else toast.error(refusal ?? `${validatedData.email} was added. ${generic}`);
     } finally {
       setInviting(false);
     }

@@ -63,6 +63,7 @@ export default function ShowCloseStep() {
         entries={inputs.entries}
         deskWindow={inputs.deskWindow}
         flaggedPulls={flaggedPulls}
+        paymentDue={inputs.paymentDue}
       />
       <CloseOutShowAction
         show={{ id: show.id, status: show.status }}
@@ -73,6 +74,7 @@ export default function ShowCloseStep() {
         submissions={inputs.submissions}
         scoreChanges={inputs.scoreChanges}
         flaggedPulls={flaggedPulls}
+        paymentDue={inputs.paymentDue}
       />
     </div>
   );

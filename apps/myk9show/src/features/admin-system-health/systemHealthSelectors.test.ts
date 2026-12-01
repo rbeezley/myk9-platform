@@ -262,7 +262,10 @@ describe('getHealthCheckRemediation', () => {
 
     expect(remediation).toMatchObject({
       ownerLabel: 'Owner incomplete',
-      target: { kind: 'route', href: '/admin/help' },
+      target: {
+        kind: 'external',
+        href: 'https://github.com/rbeezley/myk9-platform/blob/main/docs/operations/health-check-runbooks.md#probe',
+      },
     });
   });
 

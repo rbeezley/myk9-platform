@@ -18,3 +18,10 @@ export const getPermissionAction = (p: Permission): string =>
 
 /** Human-readable label for a permission. */
 export const getPermissionDisplayName = (p: Permission): string => p.display_name || p.name;
+
+/** A resource key as people read it, e.g. `"role assignment"` from `"role_assignment"`. */
+export const formatResourceName = (resource: string): string => resource.replace(/_/g, ' ');
+
+/** Shown in place of an empty list when a role has no permission ticked. */
+export const NO_PERMISSIONS_NOTICE =
+  'Nothing is ticked for this role. Its access comes from being named on a club or a show.';

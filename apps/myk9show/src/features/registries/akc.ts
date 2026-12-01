@@ -123,7 +123,8 @@ export const akcRegistry: Registry = {
     'scent-work': akcScentWork,
   },
   dogFields: {
-    required: ['registeredName', 'callName', 'breed', 'sex', 'dateOfBirth', 'registrationNumber'],
+    required: ['registeredName', 'callName', 'breed', 'sex', 'registrationNumber'],
+    wanted: ['dateOfBirth'],
     optional: ['variety', 'sire', 'dam', 'breeder', 'placeOfBirth'],
   },
 };

@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import { AlertTriangle, CheckCircle2, Clock3, HelpCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ViewEmailButton } from './EmailContentDialog';
@@ -16,11 +15,14 @@ interface DeliveryHistoryRowProps {
    * the page the secretary is on, and a failed email says what to do about it.
    */
   forExhibitor?: boolean;
-  /** Extra actions beside "View email", such as a resend where one is already allowed. */
-  actions?: ReactNode;
+  /**
+   * The history covers several addresses (MYK9-2599), so each row names where it went. With
+   * one address it is stated once above the list and the row stays quiet about it.
+   */
+  showRecipient?: boolean;
 }
 
-export function DeliveryHistoryRow({ row, forExhibitor, actions }: DeliveryHistoryRowProps) {
+export function DeliveryHistoryRow({ row, forExhibitor, showRecipient }: DeliveryHistoryRowProps) {
   const presentation = getEmailDeliveryStatusPresentation(row.status);
   const needsAttention = ['bounced', 'failed', 'complained'].includes(row.status);
 
@@ -35,7 +37,9 @@ export function DeliveryHistoryRow({ row, forExhibitor, actions }: DeliveryHisto
               {formatAttemptTime(row.relevantAt)}
             </time>
           </div>
-          {forExhibitor ? null : <p className="mt-1 break-words text-sm">{row.recipient}</p>}
+          {forExhibitor && !showRecipient ? null : (
+            <p className="mt-1 break-words text-sm">{row.recipient}</p>
+          )}
           <p className="mt-1 text-sm font-medium">{row.statusLabel}</p>
           {needsAttention ? (
             <p className="mt-1 text-sm text-muted-foreground">
@@ -54,7 +58,6 @@ export function DeliveryHistoryRow({ row, forExhibitor, actions }: DeliveryHisto
           ) : null}
           <div className="flex flex-wrap items-center gap-x-4">
             <ViewEmailButton emailLogId={row.id} label={row.typeLabel} />
-            {actions}
           </div>
         </div>
       </div>

@@ -2,6 +2,7 @@ import type { User } from 'npm:@supabase/supabase-js@2.49.1';
 
 import { HttpError } from '../_shared/http/responses.ts';
 import { applyActiveRoleValidity } from '../_shared/roleValidity.ts';
+import { resolveNamedEntriesOwner, type OwnedEntry } from '../_shared/exhibitorRecipient.ts';
 import type {
   EntryDecisionRecipientSource,
   SupportNotificationRecipientSource,
@@ -14,6 +15,10 @@ export interface SendEmailAuthData {
   type?: string;
   registrationId?: string;
   ticketId?: string;
+  /** entry_decision: the address the secretary's dialog addressed (checked, never trusted). */
+  to?: unknown;
+  /** entry_decision: the entries the email lists; all must be one owner's (MYK9-2506). */
+  entries?: Array<{ entryId?: unknown; [field: string]: unknown }>;
 }
 
 export interface CallerRoleSource {
@@ -29,14 +34,10 @@ interface ShowScope {
   secretary_email?: string | null;
 }
 
-interface HandlerScope {
-  email: string | null;
-}
-
 interface RegistrationRow {
   id: string;
   show?: ShowScope | ShowScope[] | null;
-  handler?: HandlerScope | HandlerScope[] | null;
+  entries?: OwnedEntry[] | null;
 }
 
 interface SupabaseQueryResult<T = unknown> {
@@ -67,11 +68,6 @@ export function callerRoleAuthorizesEmailShow(role: CallerRoleSource, show: Show
 function normalizeJoinedShow(show: RegistrationRow['show']): ShowScope | null {
   if (Array.isArray(show)) return show[0] ?? null;
   return show ?? null;
-}
-
-function normalizeJoinedHandlerEmail(handler: RegistrationRow['handler']): string | null {
-  const row = Array.isArray(handler) ? (handler[0] ?? null) : (handler ?? null);
-  return row?.email ?? null;
 }
 
 /**
@@ -128,7 +124,7 @@ export async function assertSendEmailAuthorization(args: {
   const { data: registration, error: registrationError } = (await args.supabase
     .from('enrollments')
     .select(
-      'id, show:shows(id, club_id, cc_secretary_on_exhibitor_emails, secretary_email), handler:people!handler_id(email)'
+      'id, show:shows(id, club_id, cc_secretary_on_exhibitor_emails, secretary_email), entries(id, deleted_at, dog:dogs(owner_id, owner:people!dogs_owner_id_fkey(id, email)))'
     )
     .eq('id', args.data.registrationId)
     .maybeSingle()) as SupabaseQueryResult<RegistrationRow>;
@@ -161,10 +157,43 @@ export async function assertSendEmailAuthorization(args: {
     throw new HttpError(403, 'Forbidden: show official role required');
   }
 
+  // MYK9-2506: every listed entry names its entryId, and the list is not empty. A request
+  // without ids comes from a tab opened before this change; its body may describe entries the
+  // form no longer has, so it is refused and the secretary reloads.
+  const listed = args.data.entries ?? [];
+  const entryIds = listed.map(entry => entry?.entryId);
+  if (listed.length === 0 || entryIds.some(id => typeof id !== 'string' || !id)) {
+    throw new HttpError(
+      400,
+      'This page is out of date. Restart the app and send the email again.',
+      'stale_request'
+    );
+  }
+
+  // MYK9-2506: the recipient is the listed entries' one dog owner, read here, never the body's
+  // `to` or the form's handler. Entries of two owners are two emails, never one.
+  const owner = resolveNamedEntriesOwner(registration.entries, entryIds as string[]);
+  if (owner.kind === 'not_on_form') {
+    throw new HttpError(400, 'Entries do not belong to this registration');
+  }
+  if (owner.kind === 'several_owners') {
+    throw new HttpError(400, "One email covers one owner's dogs", 'several_owners');
+  }
+  // The dialog addressed one owner; if the live owner (or their address) has changed since,
+  // its greeting, note and balance were written for someone else, so ask for a reload.
+  const addressed = typeof args.data.to === 'string' ? args.data.to.trim().toLowerCase() : '';
+  if (owner.email && addressed !== owner.email.trim().toLowerCase()) {
+    throw new HttpError(
+      400,
+      'This page is out of date. Restart the app and send the email again.',
+      'stale_request'
+    );
+  }
+
   return {
     type: 'entry_decision',
     registration: {
-      exhibitorEmail: normalizeJoinedHandlerEmail(registration.handler),
+      exhibitorEmail: owner.email,
       show: {
         id: show.id,
         ccSecretaryOnExhibitorEmails: show.cc_secretary_on_exhibitor_emails ?? null,

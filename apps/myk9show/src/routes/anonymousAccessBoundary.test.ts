@@ -53,6 +53,11 @@ describe('anonymous access boundary', () => {
     );
   });
 
+  it('sends a ringside passcode session from Find your club to sign-in (MYK9-2568)', () => {
+    // A passcode session has no person row, so the membership request would fail.
+    expect(routeBlock('/request-access')).toContain('<ProtectedRoute accountOnly>');
+  });
+
   it('keeps every documented anonymous route represented in the route tree', () => {
     for (const { path } of ANONYMOUS_PUBLIC_ROUTE_POLICY) {
       expect(routeBlock(path), `missing route block for ${path}`).not.toBe('');

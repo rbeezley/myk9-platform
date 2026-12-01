@@ -1,3 +1,5 @@
+// @vitest-environment node
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 import { REGISTRATION_ENTRIES_SELECT, mapRegistrationEntries } from './registrationEntries';
@@ -36,5 +38,26 @@ describe('registration email entries', () => {
     ).toEqual([
       { dogName: 'Cooper', className: 'Novice', armband: undefined, judgeName: 'Dana Whitlock' },
     ]);
+  });
+
+  // MYK9-2506: a dog removed from the form is not on its receipt, so its owner is not emailed.
+  it('reads only live entries for the receipt', () => {
+    const source = readFileSync(new URL('./index.ts', import.meta.url), 'utf8');
+    const read = source.slice(
+      source.indexOf(".from('entries')"),
+      source.indexOf('await entriesQuery')
+    );
+    expect(read).toContain(".eq('registration_id', registrationId)");
+    expect(read).toContain(".is('deleted_at', null)");
+  });
+
+  // A failed read or a form with no live dogs never sends an empty receipt as a success.
+  it('refuses a receipt when the entries read fails or finds no live entry', () => {
+    const source = readFileSync(new URL('./index.ts', import.meta.url), 'utf8');
+    const after = source.slice(source.indexOf('await entriesQuery'));
+    expect(after).toMatch(
+      /if \(entriesError\) \{\s*\/\/[^\n]*\n\s*await markFailed\(\);\s*throw new HttpError\(500/
+    );
+    expect(after).toMatch(/if \(entries\.length === 0\) throw new HttpError\(400/);
   });
 });

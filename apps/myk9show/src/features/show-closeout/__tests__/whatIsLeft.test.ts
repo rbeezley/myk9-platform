@@ -273,6 +273,19 @@ describe('calculateWhatIsLeft: a show with more than one registry', () => {
     expect(line(left, 'ukc-paperwork-packet')?.open).toBe(true);
   });
 
+  it('reads an undone "Mark as submitted" record as not sent (MYK9-2432)', () => {
+    const undone = {
+      status: 'submitted',
+      organization: 'AKC',
+      submitted_at: '2026-11-14T18:00:00Z',
+      withdrawn_at: '2026-11-14T19:00:00Z',
+    };
+    const left = calc([], { trials, submissions: [undone] });
+
+    expect(line(left, 'akc-results-file')?.open).toBe(true);
+    expect(left.concerns).toContain('No result submission has been recorded for this show.');
+  });
+
   it('lets a submission that names no registry cover them all', () => {
     const left = calc([], { trials, submissions: [{ status: 'submitted' }] });
 

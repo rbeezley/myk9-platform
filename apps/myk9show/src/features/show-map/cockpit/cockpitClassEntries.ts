@@ -316,15 +316,74 @@ export function runStatusDisplay(entry: SecretaryCockpitClassEntry): {
   }
 }
 
+/** Why a class's run list is empty (`populated` when it is not). */
+export type ClassEntriesEmptyReason = 'populated' | 'not-loaded' | 'all-held' | 'filtered' | 'none';
+
 /**
- * True while the class's entries have not been read: no rows, and the class does not say it has
- * none. The In ring tile and the table then say so, never "No entries" for a class that has dogs.
+ * Why the entries table has no rows, worked out once so the table and the In ring tile agree
+ * (MYK9-2592). Held entries (awaiting a registration number) are counted in `entryCount` but left
+ * off the run list, so an empty list with held entries is `all-held`, never "not loaded".
+ * `filtered` is a class that counts none, whose rows the tree still holds but off the run list
+ * (moved out, not accepted). `not-loaded` is only an empty list whose class says it has entries,
+ * none of them held.
  */
-export function entriesUnread(
+export function entriesEmptyReason(
   entries: readonly SecretaryCockpitClassEntry[],
-  entryCount: number | null | undefined
-): boolean {
-  return entries.length === 0 && entryCount !== 0;
+  entryCount: number | null | undefined,
+  heldCount: number,
+  filteredCount = 0
+): ClassEntriesEmptyReason {
+  if (entries.length > 0) return 'populated';
+  if (heldCount > 0) return 'all-held';
+  if (entryCount === 0) return filteredCount > 0 ? 'filtered' : 'none';
+  return 'not-loaded';
+}
+
+/**
+ * How many entry rows the tree holds for the class that the table leaves out (moved out, not
+ * accepted): in the tree, but neither listed nor counted (MYK9-2592). Held entries are counted
+ * by `heldEntryCount`, never here.
+ */
+export function filteredEntryCount(classId: string, tree: ShowMapTree): number {
+  const childIds = tree.childIdsByParentId[getShowMapNodeId('class', classId)] ?? [];
+  let filtered = 0;
+  for (const childId of childIds) {
+    const display = tree.nodesById[childId]?.entryDisplay;
+    if (!display || display.deletedAt != null) continue;
+    const entryStatus = display.entryStatus?.trim().toLowerCase();
+    // The table's own rule: a held row is also unlisted, but it is counted as held, not here.
+    if (isListed(accountingFields(display), entryStatus, display.awaitingRegistrationNumber))
+      continue;
+    if (
+      !isHeldEntry({
+        ...accountingFields(display),
+        awaitingRegistrationNumber: display.awaitingRegistrationNumber,
+      })
+    )
+      filtered += 1;
+  }
+  return filtered;
+}
+
+/**
+ * How many of the class's entries are held for a registration number (not on the run list). Read
+ * from the same tree and the same rule (`isListed`) that decides what the table lists.
+ */
+export function heldEntryCount(classId: string, tree: ShowMapTree): number {
+  const childIds = tree.childIdsByParentId[getShowMapNodeId('class', classId)] ?? [];
+  let held = 0;
+  for (const childId of childIds) {
+    const display = tree.nodesById[childId]?.entryDisplay;
+    if (!display || display.deletedAt != null) continue;
+    if (
+      isHeldEntry({
+        ...accountingFields(display),
+        awaitingRegistrationNumber: display.awaitingRegistrationNumber,
+      })
+    )
+      held += 1;
+  }
+  return held;
 }
 
 /**

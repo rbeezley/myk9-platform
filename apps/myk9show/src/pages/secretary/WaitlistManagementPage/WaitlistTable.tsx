@@ -5,6 +5,8 @@
 import { useCallback, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { getClosedShowEntryBlock } from '@/features/show-map/closedShowEntryBlock';
+import { useIsShowClosedForEntries } from '@/components/entries/management/ClosedShowEntryContext';
 import { Clock, Dog, ArrowUpCircle, Trash2 } from 'lucide-react';
 import { DataTable, type ColumnDef } from '@/components/ui/data-table';
 import type { WaitlistEntry, ClassWithWaitlistCount, ActionDialogState } from './types';
@@ -38,7 +40,8 @@ function buildColumns(
   offline: boolean,
   spot: ClassSpotState | undefined,
   recommended: WaitlistEntry | null,
-  settingKnown: boolean
+  settingKnown: boolean,
+  closedBlock: string | null
 ): ColumnDef<WaitlistEntry, unknown>[] {
   // Offer only where a spot is open: both the class's limit and the judge's day have room.
   const hasAvailableSpots = spot?.reason === 'open' && settingKnown;
@@ -92,13 +95,16 @@ function buildColumns(
           {hasAvailableSpots && row.original.id !== recommended?.id && (
             <Button
               variant="outline"
-              disabled={offline}
+              disabled={offline || closedBlock !== null}
               aria-label={`Offer spot to ${waitlistDogName(row.original)}`}
               onClick={() => onOfferSpot(row.original)}
             >
               <ArrowUpCircle className="h-4 w-4 mr-1" />
               Offer
             </Button>
+          )}
+          {hasAvailableSpots && row.original.id !== recommended?.id && closedBlock !== null && (
+            <span className="text-xs text-muted-foreground">{closedBlock}</span>
           )}
           <Button variant="destructive" disabled={offline} onClick={() => onRemove(row.original)}>
             <Trash2 className="h-4 w-4 mr-1" />
@@ -129,6 +135,8 @@ export function WaitlistTable({
   nextEntry = null,
   onSetActionDialog,
 }: WaitlistTableProps) {
+  // A promoted waitlist dog is a re-expected dog: a closed show refuses it (MYK9-2622).
+  const closedBlock = getClosedShowEntryBlock(useIsShowClosedForEntries(), 'accept');
   const handleOfferSpot = useCallback(
     (entry: WaitlistEntry) => {
       onSetActionDialog({ open: true, action: 'offer', entry });
@@ -148,8 +156,16 @@ export function WaitlistTable({
   const recommended = spot?.reason === 'open' && autoOffer === false ? nextEntry : null;
   const columns = useMemo(
     () =>
-      buildColumns(handleOfferSpot, handleRemove, offline, spot, recommended, autoOffer !== null),
-    [handleOfferSpot, handleRemove, offline, spot, recommended, autoOffer]
+      buildColumns(
+        handleOfferSpot,
+        handleRemove,
+        offline,
+        spot,
+        recommended,
+        autoOffer !== null,
+        closedBlock
+      ),
+    [handleOfferSpot, handleRemove, offline, spot, recommended, autoOffer, closedBlock]
   );
 
   return (

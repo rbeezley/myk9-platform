@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { render } from '@testing-library/react';
+import { render } from '@/test/utils/testUtils';
 import { AKCPremiumTemplate } from '../pdf/AKCPremiumTemplate';
 import { UKCPremiumTemplate } from '../pdf/UKCPremiumTemplate';
 import { ASCAPremiumTemplate } from '../pdf/ASCAPremiumTemplate';
@@ -50,6 +50,15 @@ function makePremium(org: Org, style: PremiumStyle): GeneratedPremium {
         type: 'Scent Work',
         judges: [{ name: 'Alice Judge', classes: ['Container'] }],
         classes: [{ element: 'Container', level: 'Novice', section: 'A' }],
+      },
+      {
+        name: 'Sunday Trial 2',
+        date: '2026-06-02',
+        startTime: '9:00 AM',
+        eventNumber: `${org}-2026-002`,
+        type: 'Scent Work',
+        judges: [{ name: 'Bob Judge', classes: ['Interior'] }],
+        classes: [{ element: 'Interior', level: 'Novice', section: 'A' }],
       },
     ],
     supplemental: {
@@ -104,10 +113,42 @@ describe('All-styles render matrix (8 styles × 3 orgs × 2 ink-saver states)', 
       const scouting = AKC_PREMIUM_SCOUTING_STATEMENT.replace(/\s+/g, '');
       if (org === 'AKC') expect(text).toContain(scouting);
       else expect(text).not.toContain(scouting);
+      // MYK9-2611: AKC Ch. 3 §15 asks for the club's name and each event number.
+      // Every style must print them (a style may arrange the facts, not drop one).
+      if (org === 'AKC') {
+        const lower = text?.toLowerCase() ?? '';
+        expect(lower).toContain('testclub');
+        expect(lower).toContain('akc-2026-001');
+        expect(lower).toContain('akc-2026-002');
+      }
       // MYK9-2225: ASCA's §1.5 statements print on ASCA premiums only, in every style.
       const ascaStatement = ASCA_PREMIUM_REQUIRED_STATEMENT.text.replace(/\s+/g, '');
       if (org === 'ASCA') expect(text).toContain(ascaStatement);
       else expect(text).not.toContain(ascaStatement);
     }
   );
+});
+
+// MYK9-2644: a blank or 0 day-of fee means "no separate day-of tier", never "free", so no
+// style prints a day-of fee for it ("Day-of: $0" read as "day-of entries are free").
+const NO_DAY_OF_FEE_CASES = ALL_STYLES.flatMap(style =>
+  ([0, null] as const).map(dayOfFee => [style, dayOfFee] as const)
+);
+
+describe('No day-of fee prints no day-of line (MYK9-2644)', () => {
+  it.each(NO_DAY_OF_FEE_CASES)('style=%s dayOfFee=%s', (style, dayOfFee) => {
+    const premium = makePremium('AKC', style);
+    premium.show = { ...premium.show, dayOfFee };
+    const text = renderTemplate('AKC', premium, false).getByTestId('pdf-document').textContent;
+    expect(text?.toLowerCase()).not.toMatch(/day-of/);
+    // The pre-entry fee still prints.
+    expect(text).toMatch(/\$\s*20/);
+  });
+
+  it.each(ALL_STYLES)('style=%s still prints a day-of fee above 0', style => {
+    const text = renderTemplate('AKC', makePremium('AKC', style), false).getByTestId(
+      'pdf-document'
+    ).textContent;
+    expect(text).toMatch(/\$\s*25/);
+  });
 });

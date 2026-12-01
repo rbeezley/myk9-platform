@@ -29,9 +29,8 @@ import type { EmailDeliveryHistoryPage } from '@/features/email-delivery-history
 import { useVolunteers } from '@/hooks/queries/volunteerQueries';
 import { usePublishedExperienceContent } from '@/features/experience/usePublishedExperienceContent';
 
-const { mockFetchHistory, reducedMotion } = vi.hoisted(() => ({
+const { mockFetchHistory } = vi.hoisted(() => ({
   mockFetchHistory: vi.fn<(args: { showId: string }) => Promise<EmailDeliveryHistoryPage>>(),
-  reducedMotion: { value: false },
 }));
 
 vi.mock('@/features/lifecycle-emails/api', async importOriginal => {
@@ -42,11 +41,6 @@ vi.mock('@/features/lifecycle-emails/api', async importOriginal => {
 vi.mock('@/features/email-delivery-history/api', async importOriginal => {
   const actual = await importOriginal<typeof import('@/features/email-delivery-history/api')>();
   return { ...actual, fetchShowEmailDeliveryHistory: mockFetchHistory };
-});
-
-vi.mock('framer-motion', async importOriginal => {
-  const actual = await importOriginal<typeof import('framer-motion')>();
-  return { ...actual, useReducedMotion: () => reducedMotion.value };
 });
 
 const mockFetchSummary = vi.mocked(fetchShowLifecycleEmailSummary);
@@ -82,7 +76,6 @@ function summaryWithAcceptedEnabled(isEnabled: boolean): LifecycleEmailScheduled
 }
 
 beforeEach(() => {
-  reducedMotion.value = false;
   mockFetchSummary.mockReset();
   mockFetchHistory.mockReset();
 });
@@ -210,7 +203,16 @@ describe('/shows/:id under reduced motion (MYK9-709, the MYK9-648 case one level
   }
 
   it("the same page instance never shows A's published content under B", async () => {
-    reducedMotion.value = true;
+    // Reduced motion: PageTransition renders children unwrapped, so the page does not remount.
+    vi.mocked(window.matchMedia).mockImplementation(
+      query =>
+        ({
+          matches: query.includes('prefers-reduced-motion'),
+          media: query,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+        }) as unknown as MediaQueryList
+    );
     const showBRead = deferred<{ data: Record<string, unknown> | null; error: null }>();
     const reads: string[] = [];
     mockSupabase.from.mockImplementation((table: string) => {

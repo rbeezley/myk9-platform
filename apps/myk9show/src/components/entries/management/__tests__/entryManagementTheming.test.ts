@@ -55,7 +55,7 @@ describe('Entry Management theming (watchlist 1)', () => {
     expect(source).not.toMatch(RAW_STATUS_PALETTE);
     // Every branch that renders an icon also renders an sr-only label, so the
     // state survives when colour and `title` both go unread.
-    const iconBranches = source.match(/<(?:CheckCircle|Clock|AlertTriangle)\b/g) ?? [];
+    const iconBranches = source.match(/<(?:CheckCircle|Clock|AlertTriangle|MailMinus)\b/g) ?? [];
     const srOnlyLabels = source.match(/className="sr-only"/g) ?? [];
     expect(iconBranches.length).toBeGreaterThan(0);
     expect(srOnlyLabels).toHaveLength(iconBranches.length);
@@ -63,7 +63,7 @@ describe('Entry Management theming (watchlist 1)', () => {
 
   it('every status icon is hidden from assistive tech, since the text carries it', () => {
     const source = read('components/entries/EmailStatusIcon.tsx');
-    const icons = source.match(/<(?:CheckCircle|Clock|AlertTriangle)\b[^>]*>/g) ?? [];
+    const icons = source.match(/<(?:CheckCircle|Clock|AlertTriangle|MailMinus)\b[^>]*>/g) ?? [];
 
     expect(icons.length).toBeGreaterThan(0);
     for (const icon of icons) {

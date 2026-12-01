@@ -6,6 +6,7 @@ import { DogEditContext } from '../DogEditPanel';
 import { BasicInfoTab, OwnerSelectionField } from '../DogEditPanel.sections';
 import type { DogFormData } from '../DogEditPanel.types';
 import type { User as PersonType } from '@/types/user-types';
+import { useUserStore } from '@/store/userStore';
 
 // Mock supabase client
 vi.mock('@/services/database/supabaseClient', () => ({
@@ -90,21 +91,15 @@ describe('OwnerSelectionField', () => {
     expect(container.querySelector('#ownerId')).toBeNull();
   });
 
-  it('renders and shows people when isAdmin=true (covers SECRETARY, CLUB_ADMIN, SITE_ADMIN)', async () => {
-    const fromImpl = vi.fn().mockReturnValue({
-      select: vi.fn().mockReturnThis(),
-      order: vi.fn().mockReturnThis(),
-      limit: vi.fn().mockResolvedValue({
-        data: [
-          { id: 'p1', first_name: 'Alice', last_name: 'Smith', email: 'alice@example.com' },
-          { id: 'p2', first_name: 'Bob', last_name: 'Jones', email: 'bob@example.com' },
-        ],
-        error: null,
-      }),
+  it('renders a type-to-search owner picker for staff, over the people on the device', async () => {
+    useUserStore.setState({
+      people: [
+        { id: 'p1', firstName: 'Alice', lastName: 'Smith', email: 'alice@example.com' },
+        { id: 'p2', firstName: 'Bob', lastName: 'Jones', email: 'bob@example.com' },
+      ] as PersonType[],
+      isLoading: false,
     });
-    (supabase.from as ReturnType<typeof vi.fn>).mockImplementation(fromImpl);
-
-    render(
+    const { user } = render(
       <DogEditContext.Provider value={{ isAdmin: true, people: [] }}>
         <EditPanelWrapper
           open={true}
@@ -119,12 +114,10 @@ describe('OwnerSelectionField', () => {
       </DogEditContext.Provider>
     );
 
-    await waitFor(() => {
-      expect(screen.getByRole('option', { name: /Alice Smith/ })).toBeInTheDocument();
-      expect(screen.getByRole('option', { name: /Bob Jones/ })).toBeInTheDocument();
-    });
+    await user.type(screen.getByRole('combobox'), 'smith');
 
-    expect(fromImpl).toHaveBeenCalledWith('people');
+    expect(await screen.findByRole('option', { name: /Smith, Alice/ })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /Jones, Bob/ })).toBeNull();
   });
 
   it('hint text does not say "admin only"', async () => {
@@ -180,9 +173,8 @@ describe('OwnerSelectionField', () => {
     expect(
       await screen.findByText('Only the owner can change who owns this dog.')
     ).toBeInTheDocument();
-    expect(screen.getByText('Alice Smith')).toBeInTheDocument();
+    expect(screen.getByText('Smith, Alice')).toBeInTheDocument();
     expect(screen.queryByRole('combobox')).toBeNull();
-    expect(fromImpl).not.toHaveBeenCalledWith('people');
   });
 });
 

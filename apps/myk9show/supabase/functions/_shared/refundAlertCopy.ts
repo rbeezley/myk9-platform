@@ -15,11 +15,14 @@ export interface AlertCopy {
   html: string;
 }
 
+/** Where a queued refund is approved: the one place the alert copy names. */
+export const REFUND_APPROVAL_PLACE_HTML =
+  '<strong>Waiting for you</strong> on Payouts (/admin/payouts#waiting-for-you)';
+
 const DO_NOT_REFUND_IN_DASHBOARD =
   'Do NOT refund it from the Stripe dashboard: a dashboard refund carries no request, so an approval could refund the same money again.';
 
-const QUEUE_IT_BY_HAND =
-  'Once the amount is known, queue it with <code>queue_payment_link_refund</code> (service role: session, payment intent, amount, reason) so it appears under <strong>Refunds awaiting approval</strong> on /admin/health, then approve it there.';
+const QUEUE_IT_BY_HAND = `Once the amount is known, queue it with <code>queue_payment_link_refund</code> (service role: session, payment intent, amount, reason) so it appears under ${REFUND_APPROVAL_PLACE_HTML}, then approve it there.`;
 
 export function dollars(cents: number): string {
   return (cents / 100).toFixed(2);
@@ -63,7 +66,7 @@ export function queueUnconfirmedAlert(input: {
      <pre>${input.message}</pre>
      <p>The webhook answered with an error, so Stripe will redeliver the event and the
      idempotent queue write runs again. ${DO_NOT_REFUND_IN_DASHBOARD} If this persists,
-     check the <strong>Refunds awaiting approval</strong> card on /admin/health for this
+     check ${REFUND_APPROVAL_PLACE_HTML} for this
      session before doing anything else.</p>`,
   };
 }
@@ -85,8 +88,7 @@ export function abandonedCartMissingInputsAlert(input: {
 // MYK9-964: a cart_overflow request is added to a checkout whose latch already
 // closed by calling complete_cart_fulfillment again. It keeps the order it
 // finds and inserts the request, idempotent on (session, kind).
-const QUEUE_CART_OVERFLOW_BY_HAND =
-  'Once the amount is known, queue it with <code>complete_cart_fulfillment</code> (service role: the session, its existing <code>stripe_orders</code> row as <code>to_jsonb(o)</code>, the amount, reason <code>partial_no_service_lines</code>) so it appears under <strong>Refunds awaiting approval</strong> on /admin/health, then approve it there.';
+const QUEUE_CART_OVERFLOW_BY_HAND = `Once the amount is known, queue it with <code>complete_cart_fulfillment</code> (service role: the session, its existing <code>stripe_orders</code> row as <code>to_jsonb(o)</code>, the amount, reason <code>partial_no_service_lines</code>) so it appears under ${REFUND_APPROVAL_PLACE_HTML}, then approve it there.`;
 
 /** Unserved cart lines whose refundable amount could not be derived: nothing was queued. */
 export function overflowNeedsManualAmountAlert(input: {
@@ -145,11 +147,9 @@ export function paymentLinkNeedsManualAmountAlert(input: {
 // unfulfilled_charge request for the full charge. The builders below are the
 // summary of its awaiting-approval alert (ensureRefundRequestAlert), one per
 // reason; the missing-inputs one is raised when nothing could be queued.
-const QUEUE_UNFULFILLED_BY_HAND =
-  'Once the payment intent and amount are known, queue it with <code>queue_unfulfilled_charge_refund</code> (service role: session, payment intent, the full amount charged, reason) so it appears under <strong>Refunds awaiting approval</strong> on /admin/health, then approve it there.';
+const QUEUE_UNFULFILLED_BY_HAND = `Once the payment intent and amount are known, queue it with <code>queue_unfulfilled_charge_refund</code> (service role: session, payment intent, the full amount charged, reason) so it appears under ${REFUND_APPROVAL_PLACE_HTML}, then approve it there.`;
 
-const QUEUED_IN_FULL =
-  'No entries were created, so the full amount charged, service fee included, is queued under <strong>Refunds awaiting approval</strong> on /admin/health.';
+const QUEUED_IN_FULL = `No entries were created, so the full amount charged, service fee included, is queued under ${REFUND_APPROVAL_PLACE_HTML}.`;
 
 /** The cart row is gone (reason no_cart). */
 export function noCartChargeAlert(input: { sessionId: string; cartId: string }): AlertCopy {

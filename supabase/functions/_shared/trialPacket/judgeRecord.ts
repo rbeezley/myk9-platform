@@ -1,3 +1,4 @@
+import { brandedEmail, brandedEmailButton } from '../brandedEmail.ts';
 import { isUuidShaped, isValidTrialDate } from './delivery.ts';
 
 /**
@@ -196,15 +197,12 @@ export function buildJudgeRecordEmailHtml(input: {
   const day = escapeHtml(input.day);
   const signedUrl = escapeHtml(input.signedUrl);
   const expires = escapeHtml(formatExpiryDate(input.expiresAt));
-  return `<!doctype html>
-<html lang="en">
-  <body style="font-family:Arial,sans-serif;color:#172033;line-height:1.5">
-    <h1 style="font-size:22px">Your judge's record for ${showName}</h1>
-    <p>This is your record for ${day}: a cover sheet, your classes and the scores as they stand.</p>
-    <p><a href="${signedUrl}" style="display:inline-block;background:#172033;color:#fff;padding:12px 18px;text-decoration:none">Open your judge's record</a></p>
+  return brandedEmail({
+    title: `Your judge's record for ${showName}`,
+    body: `<p>This is your record for ${day}: a cover sheet, your classes and the scores as they stand.</p>
+    ${brandedEmailButton(signedUrl, "Open your judge's record")}
     <p><strong>Save the file.</strong> The link stops working on ${expires}. Keep the saved file for one year.</p>
     <p>This is a convenience copy. The signed paper is the official record.</p>
-    <p>Please do not forward the link. If it stops working, ask the secretary to send it again.</p>
-  </body>
-</html>`;
+    <p>Please do not forward the link. If it stops working, ask the secretary to send it again.</p>`,
+  });
 }

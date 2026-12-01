@@ -43,12 +43,17 @@ import {
   type CheckFilter,
 } from '@/features/admin-system-health/checkHistorySelectors';
 import { useOperatorAlerts } from '@/features/admin-system-health/useOperatorAlerts';
+import { useConfirmTestFromLink } from '@/features/admin-system-health/useOperatorPageTest';
 import { summarizeAlerts } from '@/features/admin-system-health/operatorAlertsSelectors';
+import {
+  countedRefundAlertCount,
+  withoutCountedRefundAlerts,
+} from '@/features/admin-system-health/alertDestination';
+import { useOpenRefundIds } from '@/features/admin-system-health/useOpenRefundIds';
 import { cn } from '@/lib/utils';
 import { useListUrlParams } from '@/hooks/useListUrlParams';
 import { ListResultLine, ListViewTabs, type ListView } from '@/components/list-toolkit';
 import { OperatorAlertsSection } from './OperatorAlertsSection';
-import { RefundRequestsSection } from './RefundRequestsSection';
 import {
   BoardCard,
   BoardError,
@@ -57,6 +62,8 @@ import {
   VerdictChips,
 } from './SystemHealth/HealthBoardPrimitives';
 import { HealthCheckRow } from './SystemHealth/HealthCheckRow';
+import { PhoneAlertsCard } from './SystemHealth/PhoneAlertsCard';
+import { WaitingForApprovalCard } from './SystemHealth/WaitingForApprovalCard';
 
 const CHECK_FILTERS: readonly CheckFilter[] = ['all', 'fail', 'warn', 'ok'];
 const CHECK_NOUN = ['check', 'checks'] as const;
@@ -275,7 +282,10 @@ export default function SystemHealthPage() {
   // issuing a second fetch. `null` while the query has not answered: the
   // verdict must not claim an alert count it does not have.
   const { data: alertData, error: alertError } = useOperatorAlerts();
+  const openRefundIds = useOpenRefundIds();
   const runHealthCheck = useRunSystemHealthCheck();
+  // Above the layout branches: a cold open from a test alert's link keeps its result.
+  const testConfirmation = useConfirmTestFromLink();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const clock = window.setInterval(() => setNow(Date.now()), 60_000);
@@ -309,7 +319,8 @@ export default function SystemHealthPage() {
               must not disappear behind a snapshots-query outage (money-path
               alerts are unrelated to the daily health-job pipeline). */}
           <OperatorAlertsSection />
-          <RefundRequestsSection />
+          <PhoneAlertsCard now={now} confirmation={testConfirmation} />
+          <WaitingForApprovalCard />
         </div>
       </PageShell>
     );
@@ -328,7 +339,8 @@ export default function SystemHealthPage() {
             onRetry={() => void refetch()}
           />
           <OperatorAlertsSection />
-          <RefundRequestsSection />
+          <PhoneAlertsCard now={now} confirmation={testConfirmation} />
+          <WaitingForApprovalCard />
         </div>
       </PageShell>
     );
@@ -340,13 +352,29 @@ export default function SystemHealthPage() {
   // successful data through a FAILED background refetch, so reading data alone
   // would let a cached empty list keep asserting an all-clear while the alerts
   // card two columns away says it couldn't load. Unknown must read as unknown.
-  const alertSummary = alertData && !alertError ? summarizeAlerts(alertData) : null;
-  const headline = verdictHeadline(summary, effective.isStale, effective.isEmpty, alertSummary);
+  // Counts what the list shows: a waiting refund's alert is not listed (the refund count is).
+  const alertSummary =
+    alertData && !alertError
+      ? summarizeAlerts(withoutCountedRefundAlerts(alertData, openRefundIds))
+      : null;
+  const leftOutAlerts =
+    alertData && !alertError ? countedRefundAlertCount(alertData, openRefundIds) : 0;
+  // Known only when the queue was read; unknown leaves the alerts to speak for it.
+  const openRefundCount = openRefundIds ? openRefundIds.ids.size : null;
+  const headline = verdictHeadline(
+    summary,
+    effective.isStale,
+    effective.isEmpty,
+    alertSummary,
+    openRefundCount
+  );
   const explanation = verdictExplanation(
     summary,
     effective.isStale,
     effective.isEmpty,
-    alertSummary
+    alertSummary,
+    openRefundCount,
+    leftOutAlerts
   );
   const unprovableChecks = checks
     .filter(c => c.verification === 'unprovable')
@@ -369,7 +397,8 @@ export default function SystemHealthPage() {
       ? 'border-l-destructive'
       : effective.status === 'warn' ||
           alertSummary === null ||
-          (alertSummary?.needingReview ?? 0) > 0
+          (alertSummary?.needingReview ?? 0) > 0 ||
+          (openRefundCount ?? 0) > 0
         ? 'border-l-warning'
         : 'border-l-success';
 
@@ -478,7 +507,8 @@ export default function SystemHealthPage() {
 
           <aside className="flex flex-col gap-[18px]">
             <OperatorAlertsSection />
-            <RefundRequestsSection />
+            <PhoneAlertsCard now={now} confirmation={testConfirmation} />
+            <WaitingForApprovalCard />
             <CoverageCard unprovableChecks={unprovableChecks} />
             <EnvironmentCard source={latest?.source ?? ''} migrationsDetail={migrationsDetail} />
           </aside>

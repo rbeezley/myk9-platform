@@ -395,7 +395,7 @@ export const PublicRoutes = () => (
     <Route
       path="/request-access"
       element={
-        <ProtectedRoute>
+        <ProtectedRoute accountOnly>
           <SuspenseWrapper>
             <PageTransition>
               <RequestAccessPage />

@@ -91,6 +91,7 @@ vi.mock('@/hooks/mutations/useResultSubmission', () => ({
     isLoading: mockHistoryData.isLoading,
     dataUpdatedAt: mockHistoryData.updatedAt,
   }),
+  useWithdrawResultSubmission: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 
 const mockScoreChanges = vi.hoisted(() => vi.fn(async () => new Map<string, string>()));
@@ -832,6 +833,25 @@ describe('ResultsSubmissionPage', () => {
       // It records, it does not email.
       expect(mockInvoke).not.toHaveBeenCalled();
       expect(screen.getByTestId('mark-success')).toBeInTheDocument();
+    });
+
+    it('says a record can be undone, and an undone one is no prior record (MYK9-2432)', async () => {
+      mockAKCData.data = oneEntry;
+      mockHistoryData.rows = [
+        makeHistoryRow({
+          status: 'submitted',
+          withdrawn_at: '2026-05-11T12:00:00Z',
+          withdrawn_by: 'person-1',
+          withdrawn_reason: 'Wrong show',
+        }),
+      ];
+      renderPage();
+
+      fireEvent.click(await screen.findByTestId('mark-submitted-btn'));
+      const dialog = await screen.findByTestId('mark-confirm-dialog');
+      expect(dialog).toHaveTextContent('You can undo it from Submission History below.');
+      expect(dialog).not.toHaveTextContent(/already recorded/i);
+      expect(dialog).not.toHaveTextContent(/cannot be undone/i);
     });
 
     it('does not show success when recording the manual submission fails', async () => {

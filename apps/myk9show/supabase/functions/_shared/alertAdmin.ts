@@ -26,6 +26,7 @@ import {
   type RunAlertAdminResult,
   type InsertResultLike,
   type AlertDeliveryOptions,
+  type AlertPageOptions,
 } from './alertAdminCore.ts';
 import {
   dedupeKeyPrefixPattern,
@@ -37,7 +38,7 @@ import { sendResendEmailWithRetry } from './resendEmail.ts';
 
 export type AlertSeverity = 'info' | 'warn' | 'error';
 
-export interface AlertAdminOptions extends AlertDeliveryOptions {
+interface AlertAdminBaseOptions extends AlertDeliveryOptions {
   /** Row severity; defaults to 'error' (the pre-existing helper had no
    * severity concept — every prior call site was effectively an error). */
   severity?: AlertSeverity;
@@ -53,6 +54,10 @@ export interface AlertAdminOptions extends AlertDeliveryOptions {
   /** Subject prefix; defaults to the payments one every older caller relied on. */
   subjectPrefix?: string;
 }
+
+/** `urgent: true` with a `pageKind` (and optionally a verified `pageShowId`) marks the row
+ * for paging (MYK9-2402). It only sets columns: the database trigger does the paging. */
+export type AlertAdminOptions = AlertAdminBaseOptions & AlertPageOptions;
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL');
 const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');

@@ -25,6 +25,7 @@ import {
   type RefundQueueDeps,
   type SettlingRefund,
 } from './refundRequests.ts';
+import { REFUND_APPROVAL_PLACE_HTML } from './refundAlertCopy.ts';
 import { resolveRefundLedgerAction, type RefundLedgerAction } from './refundLifecycle.ts';
 import { listAllIntentRefunds } from './refundPaging.ts';
 
@@ -292,7 +293,7 @@ async function afterSettle(
        <code>${row.request_id}</code> ended <code>${reason}</code>.</p>
        <p>${
          reopened
-           ? 'The customer was NOT paid. The request is back under <strong>Refunds awaiting approval</strong> on /admin/health; approving it again issues a new refund.'
+           ? `The customer was NOT paid. The request is back under ${REFUND_APPROVAL_PLACE_HTML}; approving it again issues a new refund.`
            : `The request reads <code>${row.request_status}</code> from its other attempts.`
        }</p>`,
       {

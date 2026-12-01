@@ -1,3 +1,5 @@
+import { ServiceFeeLineInline } from '@/features/_shared/landing/ServiceFeeLineInline';
+import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { type ReactNode } from 'react';
 import { PosterSectionHead } from '../../components/PosterSectionHead';
 import { useRevealOnScroll } from '@/features/_shared/hooks/useRevealOnScroll';
@@ -75,14 +77,13 @@ export function ParticularsSection({
     },
     {
       label: 'Entry limit',
-      value:
-        entryLimit != null ? (
-          <span
-            style={{ background: posterColors.red, color: posterColors.cream, padding: '2px 6px' }}
-          >
-            {entryLimit} RUNS · FIRM
-          </span>
-        ) : null,
+      value: (
+        <span
+          style={{ background: posterColors.red, color: posterColors.cream, padding: '2px 6px' }}
+        >
+          {formatEntryLimit(entryLimit).toUpperCase()}
+        </span>
+      ),
       emphasizeRed: true,
     },
     // MYK9-2041: the same pre-entry and day-of fees every other style prints.
@@ -184,6 +185,7 @@ export function ParticularsSection({
           </table>
         </div>
       </div>
+      <ServiceFeeLineInline />
     </section>
   );
 }

@@ -13,6 +13,7 @@ import type { Show } from '@/types/show-types';
 import type { Trial } from '@/components/trials/types/trial.types';
 import { STYLED_LANDING_BY_STYLE } from '@/features/_shared/styledLandingRegistry';
 import { PREMIUM_DOWNLOAD_LABEL } from '@/features/_shared/landing/PremiumDownloadSection';
+import { ServiceFeeLineContext } from '@/features/_shared/landing/serviceFeeLineContext';
 import { FinalCtaSection } from '@/features/fieldGuide/landing/sections/FinalCtaSection';
 import type { PremiumStyle } from '@/types/premium-types';
 
@@ -66,6 +67,41 @@ describe.each(STYLES)('%s landing fees and premium download (MYK9-2041)', (_styl
     const text = container.textContent ?? '';
     expect(text).toMatch(/\$\s*32(\.00)?/);
     expect(text).toMatch(/\$\s*47(\.00)?/);
+  });
+
+  it.each([0, '0', '0.00', ''])(
+    'prints no day-of fee when it is %j, never "$0.00" (MYK9-2644)',
+    dayOfShowFee => {
+      const show = { ...baseShow, dayOfShowFee } as unknown as Show;
+      const { container } = render(<Page show={show} trial={trial} allTrials={[trial]} />);
+      const text = container.textContent ?? '';
+      expect(text).toMatch(/\$\s*32(\.00)?/);
+      expect(text).not.toMatch(/day-of entry/i);
+      expect(text).not.toMatch(/\$\s*0(\.00)?(?!\d)/);
+    }
+  );
+
+  it('prints exactly one quiet service-fee line, naming no percentage, when allowed (MYK9-2646)', () => {
+    const { container } = render(
+      <ServiceFeeLineContext.Provider value>
+        <Page show={baseShow} trial={trial} allTrials={[trial]} />
+      </ServiceFeeLineContext.Provider>
+    );
+    expect(screen.getAllByTestId('landing-service-fee')).toHaveLength(1);
+    expect(screen.getByTestId('landing-service-fee')).toHaveTextContent(
+      'A service fee applies when you pay online. How fees work'
+    );
+    expect(screen.getByRole('link', { name: 'How fees work' })).toHaveAttribute('href', '/fees');
+    // Placed in the section that prints the fee rows, not a section of its own.
+    expect(screen.getByTestId('landing-service-fee').closest('section')?.textContent).toMatch(
+      /\$\s*32(\.00)?/
+    );
+    expect(container.textContent ?? '').not.toMatch(/\d\s*%\s*service fee/i);
+  });
+
+  it('prints no service-fee line unless the page allows it (MYK9-2646)', () => {
+    render(<Page show={baseShow} trial={trial} allTrials={[trial]} />);
+    expect(screen.queryByTestId('landing-service-fee')).toBeNull();
   });
 
   it('makes no refund promise of its own (the club writes its policy, MYK9-1976)', () => {

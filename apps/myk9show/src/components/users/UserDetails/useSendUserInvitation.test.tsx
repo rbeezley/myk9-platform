@@ -11,7 +11,7 @@ import { mockSupabase } from '@/test/mocks/supabase';
 import { notifications } from '@/lib/notifications';
 
 vi.mock('@/lib/notifications', () => ({
-  notifications: { success: vi.fn(), error: vi.fn() },
+  notifications: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
 }));
 
 function wrapper({ children }: { children: React.ReactNode }) {
@@ -127,9 +127,62 @@ describe('useSendUserInvitation', () => {
     );
   });
 
+  it('shows an already-sent result as a notice with the time, never as "sent" (MYK9-2559)', async () => {
+    const sentAt = new Date(Date.now() - 2 * 60 * 1000).toISOString();
+    mockSupabase.functions.invoke.mockResolvedValue({
+      data: { ok: true, outcome: 'already_sent', sentAt },
+      error: null,
+    });
+    const { result } = renderHook(() => useSendUserInvitation(), { wrapper });
+
+    act(() => result.current.sendInvitation(ARGS));
+
+    await waitFor(() =>
+      expect(notifications.info).toHaveBeenCalledWith(
+        'Already sent 2 minutes ago. Sending again replaces that link.',
+        { action: { label: 'Send again', onClick: expect.any(Function) } }
+      )
+    );
+    expect(notifications.success).not.toHaveBeenCalled();
+    expect(notifications.error).not.toHaveBeenCalled();
+    // The first call did not force.
+    expect(mockSupabase.functions.invoke.mock.calls[0][1].body).not.toHaveProperty('force');
+  });
+
+  it('"Send again" repeats the call with force: true', async () => {
+    mockSupabase.functions.invoke.mockResolvedValueOnce({
+      data: { ok: true, outcome: 'already_sent', sentAt: new Date().toISOString() },
+      error: null,
+    });
+    mockSupabase.functions.invoke.mockResolvedValue({
+      data: { outcome: 'reinvited', deliveredTo: 'pat@example.test' },
+      error: null,
+    });
+    const { result } = renderHook(() => useSendUserInvitation(), { wrapper });
+
+    act(() => result.current.sendInvitation(ARGS));
+    await waitFor(() => expect(notifications.info).toHaveBeenCalled());
+    const options = vi.mocked(notifications.info).mock.calls[0][1] as {
+      action: { onClick: () => void };
+    };
+
+    act(() => options.action.onClick());
+
+    await waitFor(() =>
+      expect(mockSupabase.functions.invoke).toHaveBeenLastCalledWith('admin-invite-user', {
+        body: expect.objectContaining({ personId: 'p1', force: true }),
+      })
+    );
+    await waitFor(() => expect(notifications.success).toHaveBeenCalled());
+  });
+
   it.each([
-    ['not_found', 'This person no longer exists — no invitation was sent.'],
-    ['skipped', 'This person has already signed in — no invitation was sent.'],
+    ['not_found', 'This person no longer exists. No invitation was sent.'],
+    ['skipped', 'This person has already signed in. No invitation was sent.'],
+    [
+      'use_password_reset',
+      'This person has not confirmed their email, so no invitation was sent. Use Send password reset in the Actions menu: it confirms their email and lets them set a password.',
+    ],
   ])('reports a %s outcome as an error, never as "sent"', async (outcome, message) => {
     // The function answers 200 for these, so `error` is null; only the outcome
     // says nothing was sent.

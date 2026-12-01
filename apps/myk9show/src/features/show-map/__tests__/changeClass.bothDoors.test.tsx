@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   moveUpShowMapEntry: vi.fn(),
   isOnline: vi.fn(() => true),
   showEntries: [] as unknown[],
+  showStatus: 'published',
 }));
 
 // The Requirements row reads the class replica; these tests do not exercise it.
@@ -58,6 +59,9 @@ vi.mock('@/services/replication', () => ({
     getClassesByTrial: vi.fn(async (trialId: string) =>
       rawClasses.filter(cls => cls.trialId === trialId)
     ),
+  },
+  replicatedShowsTable: {
+    get: vi.fn(async () => ({ id: 'show-1', status: mocks.showStatus })),
   },
   replicatedTrialsTable: {
     getTrialsByShow: vi.fn(async () => [
@@ -230,6 +234,7 @@ const EXPECTED_SUBMIT = {
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.isOnline.mockReturnValue(true);
+  mocks.showStatus = 'published';
   mocks.showEntries = [showEntryRow];
   rawClasses = [rawClass('novice-a', 'Novice', 'A'), rawClass('advanced', 'Advanced', '')];
   mocks.getClassesWithCapacity.mockImplementation(async () => ({
@@ -337,6 +342,28 @@ describe('entry form Change class eligibility (MYK9-1614)', () => {
     const item = await openMenu(makeFormEntry());
     await waitFor(() => expect(item).toHaveAttribute('data-disabled'));
     expect(item).toHaveTextContent('Its class is finished.');
+  });
+
+  it('MYK9-2606: on a closed show, a finished class says to reopen the show', async () => {
+    mocks.showStatus = 'completed';
+    rawClasses = [
+      rawClass('novice-a', 'Novice', 'A', 'Completed'),
+      rawClass('advanced', 'Advanced', ''),
+    ];
+    const item = await openMenu(makeFormEntry());
+    await waitFor(() => expect(item).toHaveTextContent('Reopen the show to change a class.'));
+    expect(item).toHaveAttribute('data-disabled');
+    expect(item).not.toHaveTextContent('Its class is finished.');
+  });
+
+  it('MYK9-2606: on a closed show, an entry that already ran still says so', async () => {
+    mocks.showStatus = 'completed';
+    rawClasses = [
+      rawClass('novice-a', 'Novice', 'A', 'Completed'),
+      rawClass('advanced', 'Advanced', ''),
+    ];
+    const item = await openMenu(makeFormEntry({ isScored: true }));
+    await waitFor(() => expect(item).toHaveTextContent('This entry has already run.'));
   });
 
   it('the offline reason still wins on a started class', async () => {

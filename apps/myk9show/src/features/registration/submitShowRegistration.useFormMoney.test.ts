@@ -32,6 +32,7 @@ function makeParams(
     classes: [{ id: 'class-1' }],
     showFeeInfo: { preEntryFee: '30', dayOfShowFee: '35', startDate: '2026-05-01' },
     submissionSource: 'organizer',
+    canRecordDeskPayment: true,
     deps: {
       submitRegistration: vi.fn().mockResolvedValue(undefined),
       createShowRegistration: vi.fn().mockResolvedValue({

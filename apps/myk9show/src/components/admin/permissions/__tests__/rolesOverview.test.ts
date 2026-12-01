@@ -120,6 +120,12 @@ describe('getRoleDisplayName', () => {
     expect(getRoleDisplayName(makeRole({ display_name: 'Show Secretary' }))).toBe('Show Secretary');
   });
 
+  it('treats a whitespace-only display_name as absent', () => {
+    expect(getRoleDisplayName(makeRole({ name: 'club_admin', display_name: '  ' }))).toBe(
+      'Club Admin'
+    );
+  });
+
   it('humanizes the raw name when display_name is absent', () => {
     expect(getRoleDisplayName(makeRole({ name: 'club_admin' }))).toBe('Club Admin');
   });

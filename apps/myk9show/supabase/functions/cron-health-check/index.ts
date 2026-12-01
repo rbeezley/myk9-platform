@@ -36,6 +36,7 @@ import {
   runScaleLimitsCheck,
   type ScaleCounts,
 } from '../_shared/scaleLimitsAlert.ts';
+import { runOperatorPageSweep, type DuePage } from '../_shared/operatorPageSweep.ts';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
 const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -206,6 +207,43 @@ async function runScaleLimits(): Promise<void> {
   else console.log('Scale limits check:', outcome.status);
 }
 
+/** MYK9-2402: retry unsent pages and send the one reminder, every run, from the due list
+ * (operator_pages_due). Never throws. The call carries the push webhook secret, as the
+ * insert trigger's does. */
+async function runOperatorPages(): Promise<void> {
+  const pushWebhookSecret = Deno.env.get('PUSH_WEBHOOK_SECRET');
+  if (!pushWebhookSecret) {
+    console.error('Operator page sweep skipped: PUSH_WEBHOOK_SECRET is not set');
+    return;
+  }
+  const outcome = await runOperatorPageSweep({
+    listDue: async (limit, signal) => {
+      const { data, error } = await supabase
+        .rpc('operator_pages_due', { p_limit: limit })
+        .abortSignal(signal);
+      return error ? { error: error.message } : ((data ?? []) as DuePage[]);
+    },
+    callPageOperator: async (alertId, mode, signal) => {
+      const res = await fetch(`${supabaseUrl}/functions/v1/page-operator`, {
+        method: 'POST',
+        signal,
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${pushWebhookSecret}`,
+        },
+        body: JSON.stringify({ alert_id: alertId, mode }),
+      });
+      await res.body?.cancel();
+      return { ok: res.ok };
+    },
+    now: Date.now,
+    logError: console.error,
+  });
+  if (outcome.retried || outcome.reminded || outcome.failedCalls || outcome.deferred) {
+    console.log('Operator page sweep:', JSON.stringify(outcome));
+  }
+}
+
 async function runHealthSnapshot(
   mode: HealthCheckRunMode,
   runToken: string | null
@@ -218,6 +256,7 @@ async function runHealthSnapshot(
     publishedShows,
     { data: classResultsPush, error: classResultsPushError },
     platformSettingsRows,
+    { data: stripeReconciliation, error: stripeReconciliationError },
   ] = await Promise.all([
     supabase.rpc('system_health_probe', {
       p_include_expensive: mode === 'full',
@@ -233,6 +272,8 @@ async function runHealthSnapshot(
     readPlatformSettingsRowCount(() =>
       supabase.from('platform_settings').select('id', { count: 'exact', head: true })
     ),
+    // MYK9-1957: the nightly Stripe check's stored result. One row, every run.
+    supabase.rpc('stripe_reconciliation_last_result'),
   ]);
 
   const source = runToken ? `${DEFAULT_SOURCE}:manual:${runToken}` : DEFAULT_SOURCE;
@@ -273,6 +314,9 @@ async function runHealthSnapshot(
         ? { error: classResultsPushError.message }
         : classResultsPush,
       platform_settings_singleton: platformSettingsRows,
+      stripe_reconciliation: stripeReconciliationError
+        ? { error: stripeReconciliationError.message }
+        : stripeReconciliation,
     },
     {
       now: Date.now(),
@@ -316,9 +360,13 @@ Deno.serve(async req => {
     // resolveHealthCheckRun. Continuous runs keep their own monitor so a total
     // continuous outage still pages within minutes.
     const { mode, runToken, monitorSlug } = resolveHealthCheckRun(req.headers);
-    return await runWithBestEffortCronCheckIn(sentryCronClient, monitorSlug, () =>
-      runHealthSnapshot(mode, runToken)
-    );
+    return await runWithBestEffortCronCheckIn(sentryCronClient, monitorSlug, async () => {
+      try {
+        return await runHealthSnapshot(mode, runToken);
+      } finally {
+        await runOperatorPages();
+      }
+    });
   } catch (err) {
     // Last-resort: even the insert failed. Log loudly; the board's staleness
     // rule will surface the missing run within ~26h.

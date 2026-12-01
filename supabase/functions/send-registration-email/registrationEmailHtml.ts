@@ -4,6 +4,7 @@
 // to exhibitors goes in the full confirmation, which send-confirmation-email sends once the
 // entry is accepted.
 
+import { brandedEmail, brandedEmailButton } from '../_shared/brandedEmail.ts';
 import { judgeLine, RECEIPT_ARMBAND_NOTE } from '../_shared/exhibitorEmailDetails.ts';
 
 /** What a check or cash entry still owes, in plain words. null for any other payment. */
@@ -65,8 +66,6 @@ export function buildRegistrationEmailHtml(data: {
   /** True while a check or cash entry is still unpaid: the email says to pay at the show. */
   payAtShow?: 'check' | 'cash' | undefined;
 }): string {
-  const brandColor = '#2563eb';
-
   const entriesHtml = data.entries
     .map(
       e =>
@@ -83,9 +82,9 @@ export function buildRegistrationEmailHtml(data: {
 
   const confirmationSection = data.confirmationNumber
     ? `
-      <div style="background-color: #ecfdf5; border-radius: 6px; padding: 16px; text-align: center; margin-bottom: 24px;">
+      <div style="background-color: #f9fafb; border: 1px solid #e5e7eb; border-radius: 6px; padding: 16px; text-align: center; margin-bottom: 24px;">
         <p style="margin: 0; color: #6b7280; font-size: 14px;">Confirmation Number</p>
-        <p style="margin: 4px 0 0; font-size: 20px; font-weight: 600; color: #059669; font-family: monospace;">${escapeHtml(data.confirmationNumber)}</p>
+        <p style="margin: 4px 0 0; font-size: 20px; font-weight: 600; color: #1a1a1e; font-family: monospace; letter-spacing: 1px;">${escapeHtml(data.confirmationNumber)}</p>
       </div>
 `
     : '';
@@ -101,19 +100,9 @@ export function buildRegistrationEmailHtml(data: {
 
   const paymentLine = payAtShowLine(data.payAtShow, data.clubName) ?? data.paymentMethod;
 
-  return `
-<!DOCTYPE html>
-<html>
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
-<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; margin: 0; padding: 0; background-color: #f3f4f6;">
-  <div style="max-width: 600px; margin: 20px auto; background: #fff; border-radius: 8px; overflow: hidden;">
-    <div style="background-color: ${brandColor}; padding: 16px 24px;">
-      <p style="color: #fff; font-size: 20px; font-weight: 600; margin: 0;">myK9Show</p>
-    </div>
-    <div style="padding: 32px 24px;">
-      <h1 style="font-size: 24px; margin: 0 0 16px; color: #1a1a1e;">Entry received</h1>
-
-${confirmationSection}
+  return brandedEmail({
+    title: 'Entry received',
+    body: `${confirmationSection}
       <p style="color: #1a1a1e; font-size: 16px;">Hi ${escapeHtml(data.firstName)}, we have your entry for ${escapeHtml(data.showName)}.</p>
 
       <div style="background-color: #f9fafb; border-radius: 6px; padding: 16px; margin-bottom: 16px;">
@@ -136,17 +125,11 @@ ${confirmationSection}
         <td style="font-weight: 600; font-size: 18px;">Total</td>
         <td style="font-weight: 600; font-size: 18px; text-align: right;">${formatCurrency(data.total)}</td>
       </tr></table>
-      <p style="color: #6b7280; font-size: 13px; margin-top: 4px;">${escapeHtml(paymentLine)}</p>
+      <p style="color: #6b7280; font-size: 14px; margin-top: 4px;">${escapeHtml(paymentLine)}</p>
       ${data.entries.some(e => !e.armband) ? `<p style="color: #6b7280; font-size: 14px;">${RECEIPT_ARMBAND_NOTE}</p>` : ''}
-      <p style="margin: 20px 0 0;"><a href="${escapeHtml(data.entriesUrl)}" style="display: inline-block; background-color: ${brandColor}; color: #fff; padding: 10px 18px; border-radius: 6px; text-decoration: none;">See your entries in My Shows</a></p>
+      ${brandedEmailButton(escapeHtml(data.entriesUrl), 'See your entries in My Shows')}
 
       <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 24px 0 16px;">
-      <p style="color: #6b7280; font-size: 14px;">Questions? Contact the show secretary.</p>
-    </div>
-    <div style="background-color: #f9fafb; padding: 16px 24px; border-top: 1px solid #e5e7eb; text-align: center;">
-      <p style="color: #9ca3af; font-size: 12px; margin: 0;">&copy; ${new Date().getFullYear()} myK9Show. All rights reserved.</p>
-    </div>
-  </div>
-</body>
-</html>`;
+      <p style="color: #6b7280; font-size: 14px;">Questions? Contact the show secretary.</p>`,
+  });
 }

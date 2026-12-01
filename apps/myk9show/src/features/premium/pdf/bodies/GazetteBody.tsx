@@ -143,6 +143,7 @@ export function GazetteBody({ data, tokens }: Props) {
                   }}
                 >
                   {trial.date ? `${trial.name} · ${trial.date}` : trial.name}
+                  {trial.eventNumber ? ` · Event ${trial.eventNumber}` : ''}
                 </Text>
                 {trial.classLabels.length > 0 && (
                   <Text style={denseStyle}>{trial.classLabels.join(' · ')}</Text>
@@ -160,7 +161,7 @@ export function GazetteBody({ data, tokens }: Props) {
               <Text style={headerTextStyle}>Fees</Text>
             </View>
             <Text style={bodyTextStyle}>Pre-entry: ${f.fees.preEntry ?? '—'}</Text>
-            <Text style={bodyTextStyle}>Day-of: ${f.fees.dayOf ?? '—'}</Text>
+            {f.fees.dayOf !== null && <Text style={bodyTextStyle}>Day-of: ${f.fees.dayOf}</Text>}
             <Text style={bodyTextStyle}>
               {f.fees.paymentMethods.join(' · ') || 'Payment to be announced'}
             </Text>

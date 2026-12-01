@@ -103,6 +103,7 @@ describe('support tickets', () => {
     const peopleQuery = makeQuery({
       data: [
         {
+          id: 'person-1',
           auth_user_id: 'owner-1',
           first_name: 'Jane',
           last_name: 'Exhibitor',
@@ -119,10 +120,12 @@ describe('support tickets', () => {
 
     expect(peopleQuery.in).toHaveBeenCalledWith('auth_user_id', ['owner-1', 'owner-unresolved']);
     expect(tickets[0]).toMatchObject({
+      ownerPersonId: 'person-1',
       ownerName: 'Jane Exhibitor',
       ownerEmail: 'jane@example.com',
     });
     expect(tickets[1]).not.toHaveProperty('ownerName');
+    expect(tickets[1]).not.toHaveProperty('ownerPersonId');
     expect(tickets[1]).not.toHaveProperty('ownerEmail');
   });
 

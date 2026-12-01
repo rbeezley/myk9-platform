@@ -30,7 +30,7 @@ describe('email delivery history read model', () => {
       show_id: 'show-1',
       source_kind: 'heritage_confirmation',
       lifecycle_step_type: null,
-      related_id: null,
+      related_id: 'reg-9',
       recipient_name: null,
       recipient_email: null,
       attempted_at: '2026-08-17T10:00:00Z',
@@ -39,6 +39,7 @@ describe('email delivery history read model', () => {
       failure_summary: null,
     });
 
+    expect(row.relatedId).toBe('reg-9');
     expect(row.recipient).toBe('Details unavailable');
     expect(row.relevantAt).toBe('2026-08-17T10:02:00Z');
   });
@@ -76,6 +77,24 @@ describe('email delivery history read model', () => {
     });
     expect(row.typeLabel).toBe('Results deadline reminder');
     expect(row.recoveryHref).toBe('/shows/show-1/results#finish-the-show');
+  });
+
+  it('labels the judge record send (MYK9-1977)', () => {
+    const row = normalizeEmailDeliveryRow({
+      id: 'attempt-judge',
+      show_id: 'show-1',
+      source_kind: 'judge_record',
+      lifecycle_step_type: null,
+      related_id: 'derived-id',
+      recipient_name: null,
+      recipient_email: 'judge@example.com',
+      attempted_at: '2026-11-28T12:00:00Z',
+      status_updated_at: null,
+      delivery_status: 'sent',
+      failure_summary: null,
+    });
+    expect(row.typeLabel).toBe("Judge's record");
+    expect(row.recipient).toBe('judge@example.com');
   });
 
   it.each([

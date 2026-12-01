@@ -13,4 +13,7 @@ export default defineConfig({
   external: ['react', 'react-dom'],
   treeshake: true,
   splitting: false,
+  // `clean: true` wipes dist/ on every build, including each `tsup --watch`
+  // rebuild, so the stylesheet is regenerated after every successful build.
+  onSuccess: 'pnpm run build:css',
 });

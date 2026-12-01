@@ -4,6 +4,7 @@ import { entryActions, type EntryActionHandlers } from './entryActions';
 import { isPullBlockedByResult, pullBlockedByResultNote } from './checkInDesk/deskEditable';
 import { usePullAwareStatusChange } from './entryPull';
 import { useScoredRevertGuard } from './useScoredRevertGuard';
+import { useIsShowClosedForEntries } from './ClosedShowEntryContext';
 
 export interface EntryRowActionMenuProps extends Omit<
   EntryActionHandlers,
@@ -22,9 +23,12 @@ export function EntryRowActionMenu({ entry, ...handlers }: EntryRowActionMenuPro
     { isScored: entry.isScored, resultStatus: entry.resultStatus },
     pullAwareStatusChange
   );
-  const guardedHandlers: EntryActionHandlers = handlers.onStatusChange
-    ? { ...handlers, onStatusChange: guardedOnStatusChange }
-    : handlers;
+  const isShowClosed = useIsShowClosedForEntries();
+  const guardedHandlers: EntryActionHandlers = {
+    ...handlers,
+    isShowClosed,
+    ...(handlers.onStatusChange && { onStatusChange: guardedOnStatusChange }),
+  };
   // A dog with a result is not pulled (MYK9-1990): the Pull row stays, disabled, and says why.
   const actions = toRowActions(entry, guardedHandlers, entryActions).map(action =>
     action.id === 'pull' && handlers.onStatusChange && isPullBlockedByResult(entry)

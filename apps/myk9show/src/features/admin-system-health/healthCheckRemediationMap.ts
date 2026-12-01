@@ -20,6 +20,7 @@
 import {
   routeTarget,
   externalTarget,
+  runbookSectionTarget,
   DATABASE_ACCESS_RUNBOOK,
   type RemediationTarget,
 } from './remediationTarget';
@@ -31,6 +32,9 @@ export interface HealthCheckRemediationRoute {
   target: RemediationTarget;
   nextStep: string;
 }
+
+/** Checks fixed outside the app link to their section of docs/operations/health-check-runbooks.md. */
+const RUNBOOK_ACTION_LABEL = 'Open Health Check Runbook';
 
 const PAYOUT_LEDGER: HealthCheckRemediationRoute = {
   ownerLabel: 'Payout Ledger',
@@ -58,8 +62,8 @@ const DATABASE_ACCESS_CONTRACT: HealthCheckRemediationRoute = {
 
 const HEALTH_RUNNER: HealthCheckRemediationRoute = {
   ownerLabel: 'Health Runner',
-  actionLabel: 'Open Admin Help',
-  target: routeTarget('/admin/help'),
+  actionLabel: RUNBOOK_ACTION_LABEL,
+  target: runbookSectionTarget('probe'),
   nextStep:
     'The health runner itself could not report — check that cron-health-check is deployed and that system_health_probe() still returns facts before trusting any other row.',
 };
@@ -78,15 +82,15 @@ export const HEALTH_CHECK_REMEDIATION: Readonly<Record<string, HealthCheckRemedi
   },
   background_jobs: {
     ownerLabel: 'Scheduled Jobs',
-    actionLabel: 'Open Admin Help',
-    target: routeTarget('/admin/help'),
+    actionLabel: RUNBOOK_ACTION_LABEL,
+    target: runbookSectionTarget('background_jobs'),
     nextStep:
       'Scheduled web requests are dispatched but their results are not read back — confirm the job ran from its own runbook before treating this as green.',
   },
   migrations: {
     ownerLabel: 'Database Migrations',
-    actionLabel: 'Open Admin Help',
-    target: routeTarget('/admin/help'),
+    actionLabel: RUNBOOK_ACTION_LABEL,
+    target: runbookSectionTarget('migrations'),
     nextStep:
       'Compare the newest applied migration version with supabase/migrations on main, then push the missing migration — a merge is not a deploy.',
   },
@@ -108,24 +112,31 @@ export const HEALTH_CHECK_REMEDIATION: Readonly<Record<string, HealthCheckRemedi
   public_schema_create_acl: DATABASE_ACCESS_CONTRACT,
   stray_published_shows: {
     ownerLabel: 'Show Listings',
-    actionLabel: 'Open Admin Help',
-    target: routeTarget('/admin/help'),
+    actionLabel: 'Open Public Show Listing',
+    target: routeTarget('/shows'),
     nextStep:
       'A published show outside the demo seed carries a test-style name (E2E, MYK9-n, Load n, Fixture). Confirm with its club it is not real, then unpublish or delete it so it leaves the public listing.',
   },
   class_results_push: {
     ownerLabel: 'Push Notifications',
-    actionLabel: 'Open Admin Help',
-    target: routeTarget('/admin/help'),
+    actionLabel: RUNBOOK_ACTION_LABEL,
+    target: runbookSectionTarget('class_results_push'),
     nextStep:
       "A class's Results Posted push failed or is still pending after 20 minutes, or the class-results-push-retry cron has stopped. Check that cron first (it retries, prunes and queues missed classes), then last_error and the push-trigger-scoring logs for the named classes; once fixed, set a failed row back to pending with attempts 0 so the retry sends it.",
   },
   platform_settings_singleton: {
     ownerLabel: 'Platform Settings',
-    actionLabel: 'Open Admin Help',
-    target: routeTarget('/admin/help'),
+    actionLabel: RUNBOOK_ACTION_LABEL,
+    target: runbookSectionTarget('platform_settings_singleton'),
     nextStep:
       'The platform_settings row is missing (or unreadable), so checkout, the entry wizard and the show publish gate all fail closed. An UPDATE cannot recreate it: re-insert the single id=true row over psql with the live fee percent, flat, floor and stripe_livemode values, then find out what removed it (DELETE and TRUNCATE are refused since MYK9-781, so something disabled that guard).',
+  },
+  stripe_reconciliation: {
+    ownerLabel: 'Payments',
+    actionLabel: 'Open Payouts',
+    target: routeTarget('/admin/payouts'),
+    nextStep:
+      'Amber: each difference between the app and Stripe has its own alert below (stripe-reconcile-<kind>-<id>), naming both figures; fix the record that is wrong, nothing is corrected automatically. Red: the nightly cron-stripe-reconcile run could not read Stripe, did not run in the last 26 hours, or has never run. Check the nightly-stripe-reconcile cron, its Vault secret stripe_reconcile_cron_secret and the function logs.',
   },
   probe: HEALTH_RUNNER,
   'malformed-checks': HEALTH_RUNNER,
@@ -152,10 +163,10 @@ export const PAYOUT_CRON_DISPATCH_ONLY: HealthCheckRemediationRoute = {
  */
 export const UNKNOWN_HEALTH_CHECK_REMEDIATION: HealthCheckRemediationRoute = {
   ownerLabel: 'Owner incomplete',
-  actionLabel: 'Open Admin Help',
-  target: routeTarget('/admin/help'),
+  actionLabel: RUNBOOK_ACTION_LABEL,
+  target: runbookSectionTarget('probe'),
   nextStep:
-    'This check key is not mapped to an owner; use admin help or the operations runbook to triage, then add it to the remediation map.',
+    'This check has no owner yet. Use the health check runbook to triage it, then add the check to the remediation map.',
 };
 
 /**
@@ -212,9 +223,9 @@ const INFERRED_ROUTES: readonly { pattern: RegExp; route: HealthCheckRemediation
     pattern: /migration|deploy|cron|scheduler|background|edge|manual|job/,
     route: {
       ownerLabel: 'Operations Runbook',
-      actionLabel: 'Open Admin Help',
-      target: routeTarget('/admin/help'),
-      nextStep: 'Use the operations runbook or admin help to assign the manual recovery owner.',
+      actionLabel: RUNBOOK_ACTION_LABEL,
+      target: runbookSectionTarget('probe'),
+      nextStep: 'Use the health check runbook to assign the manual recovery owner.',
     },
   },
 ];

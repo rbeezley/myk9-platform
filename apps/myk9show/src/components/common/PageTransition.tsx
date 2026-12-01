@@ -1,100 +1,52 @@
 /**
- * Page transition wrapper components.
+ * Page transition wrapper.
  *
- * Wraps page content with a subtle fade + slide-up entrance animation.
- * Respects `prefers-reduced-motion` — when enabled the content renders
- * instantly without any animation.
+ * Wraps page content with a subtle fade + slide-up entrance animation, done in
+ * CSS (tailwindcss-animate) so the signed-in shell carries no animation library.
+ * Respects `prefers-reduced-motion`: when enabled the content renders
+ * instantly, without a wrapper and without animation.
  *
  * // INTENT: Animations are purposeful state-change indicators, never
  * // decorative. Keep durations short (200-300ms) so the UI feels
  * // responsive rather than sluggish. See docs/INTENT.md §3 "Calm Over Clever".
  */
 
-import { type ReactNode } from 'react';
-import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
+import { type ReactNode, useSyncExternalStore } from 'react';
 import { useLocation } from 'react-router-dom';
 
 interface PageTransitionProps {
   children: ReactNode;
 }
 
-/** Default page entrance: fade + subtle slide-up */
+const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
+
+function subscribeReducedMotion(onChange: () => void) {
+  if (typeof window === 'undefined' || !window.matchMedia) return () => undefined;
+  const query = window.matchMedia(REDUCED_MOTION_QUERY);
+  query.addEventListener?.('change', onChange);
+  return () => query.removeEventListener?.('change', onChange);
+}
+
+function getReducedMotion() {
+  if (typeof window === 'undefined' || !window.matchMedia) return false;
+  return window.matchMedia(REDUCED_MOTION_QUERY).matches;
+}
+
+/** Default page entrance: fade + subtle slide-up, replayed on each path change. */
 export function PageTransition({ children }: PageTransitionProps) {
   const location = useLocation();
-  const reduced = useReducedMotion();
+  const reduced = useSyncExternalStore(subscribeReducedMotion, getReducedMotion, () => false);
 
   if (reduced) {
     return <>{children}</>;
   }
 
   return (
-    <motion.div
+    <div
       key={location.pathname}
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{
-        duration: 0.3,
-        ease: 'easeOut',
-        opacity: { duration: 0.25 },
-        y: { duration: 0.3 },
-      }}
-      className="w-full"
+      className="w-full animate-in fade-in slide-in-from-bottom-2 duration-300 ease-out"
     >
       {children}
-    </motion.div>
-  );
-}
-
-/** Simple fade (no vertical shift) */
-export function FadeTransition({ children }: PageTransitionProps) {
-  const location = useLocation();
-  const reduced = useReducedMotion();
-
-  if (reduced) {
-    return <>{children}</>;
-  }
-
-  return (
-    <AnimatePresence mode="wait">
-      <motion.div
-        key={location.pathname}
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: 0.2 }}
-        className="w-full"
-      >
-        {children}
-      </motion.div>
-    </AnimatePresence>
-  );
-}
-
-/** Slide transition (left/right) */
-export function SlideTransition({ children }: PageTransitionProps) {
-  const location = useLocation();
-  const reduced = useReducedMotion();
-
-  if (reduced) {
-    return <>{children}</>;
-  }
-
-  return (
-    <AnimatePresence mode="wait">
-      <motion.div
-        key={location.pathname}
-        initial={{ x: 300, opacity: 0 }}
-        animate={{ x: 0, opacity: 1 }}
-        exit={{ x: -300, opacity: 0 }}
-        transition={{
-          type: 'spring',
-          stiffness: 260,
-          damping: 20,
-        }}
-        className="w-full"
-      >
-        {children}
-      </motion.div>
-    </AnimatePresence>
+    </div>
   );
 }

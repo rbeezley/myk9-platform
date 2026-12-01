@@ -42,6 +42,26 @@ export function getRegistrationShownInRow(
   return forShow.resolved ? forShow.used : (dog.registrations?.[0] ?? null);
 }
 
+/**
+ * The owner Add Dog should start with when it opens from the entry form (MYK9-2647): the one
+ * owner of every dog already selected. Mixed owners, no dogs selected, or a selected dog whose
+ * owner is not known on this device give '', never a guess.
+ */
+export function defaultOwnerForSelection(
+  selectedDogIds: readonly string[],
+  knownDogs: readonly Pick<Dog, 'id' | 'ownerId'>[]
+): string {
+  if (selectedDogIds.length === 0) return '';
+  const ownerById = new Map(knownDogs.map(dog => [dog.id, dog.ownerId]));
+  const owners = new Set<string>();
+  for (const id of selectedDogIds) {
+    const owner = ownerById.get(id);
+    if (!owner) return '';
+    owners.add(owner);
+  }
+  return owners.size === 1 ? [...owners][0]! : '';
+}
+
 export function addDogSelection(
   selectedDogIds: string[],
   dogId: string,

@@ -58,4 +58,26 @@ describe('classifyPremiumPublishState', () => {
       })
     ).toBe('published-stale');
   });
+
+  describe('factsChanged (MYK9-2645)', () => {
+    const base = { publishedPremiumUrl: URL, publishedPremiumAt: PUBLISHED };
+
+    it('is current when nothing printed changed, however late the show row was written', () => {
+      expect(
+        classifyPremiumPublishState({ ...base, updatedAt: at(3_600_000), factsChanged: false })
+      ).toBe('published-current');
+    });
+
+    it('is stale when a printed fact changed, even with an old show row time', () => {
+      expect(
+        classifyPremiumPublishState({ ...base, updatedAt: at(-60_000), factsChanged: true })
+      ).toBe('published-stale');
+    });
+
+    it('falls back to the timestamp when the answer is unknown', () => {
+      expect(
+        classifyPremiumPublishState({ ...base, updatedAt: at(3_600_000), factsChanged: null })
+      ).toBe('published-stale');
+    });
+  });
 });

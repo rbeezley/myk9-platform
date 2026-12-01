@@ -1,3 +1,4 @@
+import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { type CSSProperties } from 'react';
 import { PosterInkBlot } from '../../components/PosterInkBlot';
 import { PosterRotatingSquare } from '../../components/PosterRotatingSquare';
@@ -84,7 +85,7 @@ export function HeroBlock({
     : null;
 
   const subtitleParts: string[] = [];
-  if (entryLimit != null) subtitleParts.push(`${entryLimit} runs`);
+  if (entryLimit != null) subtitleParts.push(formatEntryLimit(entryLimit));
   if (venueName) subtitleParts.push(`Hosted at ${venueName}`);
   const subtitle = subtitleParts.length > 0 ? subtitleParts.join(' · ') : showSubtitle;
 

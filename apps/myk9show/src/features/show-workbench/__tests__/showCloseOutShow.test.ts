@@ -64,6 +64,17 @@ describe('showCloseOutShow helpers', () => {
     ).toMatchObject({ hasConcerns: false, concerns: [] });
   });
 
+  it('does not count an undone "Mark as submitted" record as closeout evidence (MYK9-2432)', () => {
+    expect(
+      buildCloseoutReadiness({
+        classes: [],
+        entries: [],
+        incidents: { reportableCount: 0, urgentCount: 0 },
+        submissions: [{ status: 'submitted', withdrawn_at: '2026-11-14T19:00:00Z' }],
+      }).concerns
+    ).toEqual(['No result submission has been recorded for this show.']);
+  });
+
   // Codex review of #2681: holding the close until both reads succeed stranded
   // an offline secretary; reading them as empty hid open incidents. Unread is
   // listed as its own concern, and the close stays available.

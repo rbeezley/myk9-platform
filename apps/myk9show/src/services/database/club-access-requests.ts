@@ -21,6 +21,8 @@ export interface ClubAccessRequest {
   createdClubId: string | null;
   createdAt: string;
   reviewNote: string | null;
+  /** MYK9-2551: the club as it is now, read with the request. Absent when no club was created. */
+  createdClub?: { deletedAt: string | null; numbers: ClubRegistryNumbers } | null;
 }
 
 interface ClubAccessRequestDbRow {
@@ -35,6 +37,10 @@ interface ClubAccessRequestDbRow {
   created_club_id?: string | null;
   created_at: string;
   review_note: string | null;
+  created_club?: {
+    deleted_at: string | null;
+    club_registry_numbers: { organization: string; number: string | null }[] | null;
+  } | null;
   requester:
     | { first_name: string | null; last_name: string | null; email: string | null }
     | { first_name: string | null; last_name: string | null; email: string | null }[]
@@ -59,6 +65,19 @@ function mapClubAccessRequest(row: ClubAccessRequestDbRow): ClubAccessRequest {
     createdClubId: row.created_club_id ?? null,
     createdAt: row.created_at,
     reviewNote: row.review_note,
+    createdClub: row.created_club
+      ? {
+          deletedAt: row.created_club.deleted_at,
+          numbers: normalizeClubRegistryNumbers(
+            Object.fromEntries(
+              (row.created_club.club_registry_numbers ?? []).map(entry => [
+                entry.organization,
+                entry.number,
+              ])
+            )
+          ),
+        }
+      : null,
   };
 }
 
@@ -66,13 +85,84 @@ export async function getPendingClubAccessRequests(): Promise<ClubAccessRequest[
   const { data, error } = await supabase
     .from('club_access_requests')
     .select(
-      '*, requester:people!club_access_requests_requester_person_id_fkey(first_name,last_name,email)'
+      '*, requester:people!club_access_requests_requester_person_id_fkey(first_name,last_name,email), created_club:clubs!club_access_requests_created_club_id_fkey(deleted_at,club_registry_numbers(organization,number))'
     )
     .eq('status', 'pending')
     .order('created_at', { ascending: false });
 
   if (error) throw error;
   return ((data ?? []) as unknown as ClubAccessRequestDbRow[]).map(mapClubAccessRequest);
+}
+
+/** MYK9-2530: a request that has been answered, with who answered it. Read-only. */
+export interface AnsweredClubAccessRequest {
+  id: string;
+  requesterName: string;
+  requesterEmail: string;
+  requestedClubName: string;
+  status: 'approved' | 'denied';
+  createdAt: string;
+  reviewedAt: string | null;
+  /** Plain fallback when the reviewer's person row was deleted. */
+  reviewerName: string;
+  reviewNote: string | null;
+}
+
+interface PersonEmbed {
+  first_name: string | null;
+  last_name: string | null;
+  email: string | null;
+}
+
+interface AnsweredRequestDbRow {
+  id: string;
+  requested_club_name: string;
+  status: string;
+  created_at: string;
+  reviewed_at: string | null;
+  review_note: string | null;
+  requester: PersonEmbed | PersonEmbed[] | null;
+  reviewer: PersonEmbed | PersonEmbed[] | null;
+}
+
+function oneOf<T>(value: T | T[] | null): T | null {
+  return (Array.isArray(value) ? value[0] : value) ?? null;
+}
+
+function mapAnsweredRequest(row: AnsweredRequestDbRow): AnsweredClubAccessRequest {
+  const requester = oneOf(row.requester);
+  const reviewer = oneOf(row.reviewer);
+  return {
+    id: row.id,
+    requesterName:
+      [requester?.first_name, requester?.last_name].filter(Boolean).join(' ') ||
+      'Unknown requester',
+    requesterEmail: requester?.email ?? 'No email on file',
+    requestedClubName: row.requested_club_name,
+    status: row.status === 'approved' ? 'approved' : 'denied',
+    createdAt: row.created_at,
+    reviewedAt: row.reviewed_at,
+    reviewerName:
+      [reviewer?.first_name, reviewer?.last_name].filter(Boolean).join(' ') || 'Unknown reviewer',
+    reviewNote: row.review_note?.trim() ? row.review_note : null,
+  };
+}
+
+/**
+ * MYK9-2530: requests a site admin has already answered (approved or denied), newest answer
+ * first. Online-only, read on demand when the Answered view is opened.
+ */
+export async function getAnsweredClubAccessRequests(): Promise<AnsweredClubAccessRequest[]> {
+  const { data, error } = await supabase
+    .from('club_access_requests')
+    .select(
+      'id,requested_club_name,status,created_at,reviewed_at,review_note, requester:people!club_access_requests_requester_person_id_fkey(first_name,last_name,email), reviewer:people!club_access_requests_reviewed_by_fkey(first_name,last_name,email)'
+    )
+    .in('status', ['approved', 'denied'])
+    .order('reviewed_at', { ascending: false, nullsFirst: false });
+
+  if (error) throw error;
+  return ((data ?? []) as unknown as AnsweredRequestDbRow[]).map(mapAnsweredRequest);
 }
 
 /**

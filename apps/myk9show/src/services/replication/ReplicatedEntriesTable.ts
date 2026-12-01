@@ -551,6 +551,7 @@ export class ReplicatedEntriesTable extends ReplicatedTable<ReplicatedEntry> {
       getRemoteUpdatedAt: remote => parseUpdatedAtMs(remote.updated_at),
       filterLocalRows: (rows, scope) =>
         scope.value ? rows.filter(row => row.showId === scope.value) : rows,
+      localScopeIndex: 'show',
       // A successful full show download is authoritative about missing rows;
       // the result view can hide secretary-deleted entries entirely. Scope the
       // cleanup above so entries cached for other shows survive this pass.

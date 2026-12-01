@@ -67,6 +67,21 @@ describe('dogFormSchema — dog identity fields', () => {
     expect(dogFormSchema.safeParse(edited).success).toBe(true);
   });
 
+  // MYK9-2648: optional. A blank one saves as blank (never 1970), a future one is still refused.
+  it('saves with no date of birth, and keeps it blank on the way out', () => {
+    const edited = { ...dogToFormData(unregisteredDog), dateOfBirth: '' };
+    expect(dogFormSchema.safeParse(edited).success).toBe(true);
+    expect(formDataToDog(edited)).toMatchObject({ dateOfBirth: '', birthDate: '' });
+  });
+
+  it('still refuses a future date of birth', () => {
+    const edited = {
+      ...dogToFormData(unregisteredDog),
+      dateOfBirth: `${new Date().getFullYear() + 1}-06-15`,
+    };
+    expect(dogFormSchema.safeParse(edited).success).toBe(false);
+  });
+
   it('does not validate registered-name data on the base dog form', () => {
     const formData = dogToFormData({
       ...unregisteredDog,

@@ -73,6 +73,7 @@ const launchCriticalSqlTests = [
   'myk9_1886_show_club_admin_one_rule_test.sql',
   'enrollments_select_club_scope_test.sql',
   'myk9_1601_entry_form_notes_test.sql',
+  'myk9_2622_closed_show_keeps_class_completed_test.sql',
   'myk9_1634_enrollment_total_derived_test.sql',
   'myk9_1634_submission_status_test.sql',
   'myk9_1637_card_money_received_test.sql',

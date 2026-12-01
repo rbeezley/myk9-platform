@@ -79,7 +79,7 @@ describe('offered copy (MYK9-1013)', () => {
   it('tells the exhibitor the deadline and that they pay only if they claim it', () => {
     const content = build('2026-07-15T18:00:00.000Z');
     expect(content.body).toBe(
-      'A spot opened for Scout in Novice Interior at Summer Scent Trial. Claim it by paying before Jul 15, 2026, 12:00 PM. You pay for this spot only if you claim it.'
+      'A spot opened for Scout in Novice Interior at Summer Scent Trial. Claim it by paying before Jul 15, 2026, 12:00 PM MDT. You pay for this spot only if you claim it.'
     );
     expect(content.emailHtml).toContain('You pay for this spot only if you claim it.');
   });
@@ -108,7 +108,7 @@ describe('deadline timezone fallback', () => {
   it.each([[null], [''], ['America/Nowhere-1']])(
     'falls back to America/New_York for %j',
     timezone => {
-      expect(deadlineFor(timezone)).toContain('Jul 15, 2026, 2:00 PM');
+      expect(deadlineFor(timezone)).toContain('Jul 15, 2026, 2:00 PM EDT');
     }
   );
 });
@@ -262,7 +262,7 @@ describe('offered preview (MYK9-2654)', () => {
 
   it('names the dog, class and deadline, escaped', () => {
     expect(preheader(build('offered').emailHtml)).toBe(
-      'A spot opened for Scout &lt;3 in Novice Interior. Claim it by Jul 15, 2026, 12:00 PM.'
+      'A spot opened for Scout &lt;3 in Novice Interior. Claim it by Jul 15, 2026, 12:00 PM MDT.'
     );
   });
 

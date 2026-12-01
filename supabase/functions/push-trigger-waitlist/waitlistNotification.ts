@@ -80,11 +80,7 @@ export function buildWaitlistNotificationContent(input: {
   const actionUrl = `${input.appOrigin.replace(/\/$/, '')}/exhibitor/entries?waitlistOffer=${encodeURIComponent(input.waitlistEntryId)}`;
   const copy = eventCopy(input.eventType);
   const deadline = input.expiresAt
-    ? new Date(input.expiresAt).toLocaleString('en-US', {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-        timeZone: normalizeTimeZone(input.timezone),
-      })
+    ? formatDeadline(new Date(input.expiresAt), normalizeTimeZone(input.timezone))
     : null;
   const deadlineHtml =
     input.eventType !== 'expired' && input.eventType !== 'withdrawn' && deadline
@@ -118,6 +114,18 @@ ${brandedEmailButton(escapeHtml(actionUrl), escapeHtml(copy.actionLabel))}
 <p style="color:#6b7280;font-size:14px">You can always return to My Entries to check the current status.</p>`,
     }),
   };
+}
+
+/**
+ * "Jul 15, 2026, 12:00 PM CDT": the show's local time, named, so an exhibitor in
+ * another zone does not read the cutoff as their own time.
+ */
+function formatDeadline(at: Date, timeZone: string): string {
+  const local = at.toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone });
+  const zone = new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'short' })
+    .formatToParts(at)
+    .find(part => part.type === 'timeZoneName')?.value;
+  return zone ? `${local} ${zone}` : local;
 }
 
 /**

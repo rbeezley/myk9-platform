@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -168,6 +168,13 @@ describe('evaluateHook', () => {
     });
   });
 
+  it('judges a payload with no tool_name, as Codex sends it', () => {
+    expect(evaluateHook({ tool_input: { command: 'read -r path' } })).toEqual({
+      deny: true,
+      rule: ZSH,
+    });
+  });
+
   it.each([{}, { tool_name: 'Bash' }, { tool_name: 'Bash', tool_input: { command: 42 } }])(
     'allows a payload with no command string: %o',
     payload => {
@@ -182,44 +189,57 @@ describe('evaluateHook', () => {
   });
 });
 
-describe('the hook as Claude Code runs it', () => {
+describe('the hook as Claude Code and Codex run it (exit 2 blocks, stderr is the reason)', () => {
   const script = join(import.meta.dirname, 'shell-shape-guard.ts');
-  const run = (payload: unknown): string =>
-    execFileSync(
+  const run = (stdin: string) =>
+    spawnSync(
       'node',
       ['--experimental-strip-types', '--disable-warning=MODULE_TYPELESS_PACKAGE_JSON', script],
-      { input: JSON.stringify(payload), encoding: 'utf8' }
+      { input: stdin, encoding: 'utf8' }
     );
+  const runPayload = (payload: unknown) => run(JSON.stringify(payload));
 
-  it('prints a PreToolUse deny decision naming the command to run instead', () => {
-    const out = JSON.parse(
-      run({
-        tool_name: 'Bash',
-        cwd: SHOW,
-        tool_input: { command: 'tsc --noEmit -p tsconfig.json' },
-      })
-    );
-    expect(out.hookSpecificOutput).toMatchObject({
-      hookEventName: 'PreToolUse',
-      permissionDecision: 'deny',
+  it('exits 2 with a reason naming the command to run instead', () => {
+    const r = runPayload({
+      tool_name: 'Bash',
+      cwd: SHOW,
+      tool_input: { command: 'tsc --noEmit -p tsconfig.json' },
     });
-    expect(out.hookSpecificOutput.permissionDecisionReason).toContain('pnpm typecheck');
-    expect(out.hookSpecificOutput.permissionDecisionReason).toContain('typecheck:app');
+    expect(r.status).toBe(2);
+    expect(r.stdout).toBe('');
+    expect(r.stderr).toContain('pnpm typecheck');
+    expect(r.stderr).toContain('typecheck:app');
+    expect(r.stderr).toContain('rule: tsc-solution-tsconfig');
+  });
+
+  it('blocks a Codex payload, which carries no tool_name', () => {
+    const r = runPayload({ cwd: SHOW, tool_input: { command: 'tsc --noEmit' } });
+    expect(r.status).toBe(2);
   });
 
   it('tells the agent to use the Edit or Write tool for a backslash heredoc', () => {
-    const out = JSON.parse(
-      run({ tool_name: 'Bash', tool_input: { command: "node <<'EOF'\n/\\d/\nEOF" } })
-    );
-    expect(out.hookSpecificOutput.permissionDecisionReason).toContain('Edit or Write tool');
+    const r = runPayload({
+      tool_name: 'Bash',
+      tool_input: { command: "node <<'EOF'\n/\\d/\nEOF" },
+    });
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('Edit or Write tool');
   });
 
   it('tells the agent to rename the variable for a tied zsh name', () => {
-    const out = JSON.parse(run({ tool_name: 'Bash', tool_input: { command: 'read -r path' } }));
-    expect(out.hookSpecificOutput.permissionDecisionReason).toContain('Rename the variable');
+    const r = runPayload({ tool_name: 'Bash', tool_input: { command: 'read -r path' } });
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('Rename the variable');
   });
 
-  it('prints nothing for an allowed command', () => {
-    expect(run({ tool_name: 'Bash', tool_input: { command: 'read -r wtdir' } })).toBe('');
+  it('exits 0 with no output for an allowed command', () => {
+    const r = runPayload({ tool_name: 'Bash', tool_input: { command: 'read -r wtdir' } });
+    expect(r.status).toBe(0);
+    expect(r.stdout).toBe('');
+    expect(r.stderr).toBe('');
+  });
+
+  it.each(['', 'not json', '[1,', 'null'])('fails open on bad stdin: %j', stdin => {
+    expect(run(stdin).status).toBe(0);
   });
 });

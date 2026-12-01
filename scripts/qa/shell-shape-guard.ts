@@ -19,8 +19,8 @@
  * Judged like no-ci-polling.ts: the simple commands of the command line itself,
  * nothing nested (`bash -c '...'`, `$(...)` inside double quotes, `xargs`, `ssh`
  * are accepted misses). A heredoc piped elsewhere (`cat <<EOF | node`) feeds the
- * first command, not node, so it is allowed. Fails OPEN: if this script cannot
- * run, Claude Code treats the non-zero, non-2 exit as a non-blocking error.
+ * first command, not node, so it is allowed. Fails OPEN: bad stdin or any
+ * error exits 0; a deny is exit 2 with the reason on stderr, the contract both Claude Code and Codex use.
  *
  * Tokenizing is quote-aware (shell-tokenize.ts): this repo lives under
  * "AI Projects", and a guard that splits on whitespace misreads every path in it
@@ -233,25 +233,27 @@ export interface HookInput {
 }
 
 export function evaluateHook(input: HookInput): Verdict {
-  if (input.tool_name !== 'Bash') return { deny: false };
+  // Codex sends no tool_name; the hook matcher already scopes both harnesses to Bash.
+  if (input.tool_name !== undefined && input.tool_name !== 'Bash') return { deny: false };
   const command = input.tool_input?.command;
   if (typeof command !== 'string') return { deny: false };
   return evaluateCommand(command, typeof input.cwd === 'string' ? input.cwd : '/');
 }
 
+/**
+ * Claude Code and Codex both treat exit 2 as a block and show stderr as the reason. Any
+ * other failure (bad stdin, a bug here) fails open with exit 0.
+ */
 function main(): number {
-  const input = JSON.parse(readFileSync(0, 'utf8')) as HookInput;
-  const verdict = evaluateHook(input);
-  if (verdict.deny && verdict.rule) {
-    process.stdout.write(
-      JSON.stringify({
-        hookSpecificOutput: {
-          hookEventName: 'PreToolUse',
-          permissionDecision: 'deny',
-          permissionDecisionReason: `${REASONS[verdict.rule]} (rule: ${verdict.rule})`,
-        },
-      })
-    );
+  try {
+    const input = JSON.parse(readFileSync(0, 'utf8')) as HookInput | null;
+    const verdict = evaluateHook(input ?? {});
+    if (verdict.deny && verdict.rule) {
+      process.stderr.write(`${REASONS[verdict.rule]} (rule: ${verdict.rule})\n`);
+      return 2;
+    }
+  } catch {
+    // fail open
   }
   return 0;
 }

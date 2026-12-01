@@ -66,7 +66,6 @@ export function DeletedEntitiesTab() {
   const [isLoadingCounts, setIsLoadingCounts] = useState(true);
   const [isActionLoading, setIsActionLoading] = useState(false);
   const [actionVersion, setActionVersion] = useState(0);
-  const [lastActionType, setLastActionType] = useState<EntityType | null>(null);
 
   // Confirmation dialog state
   const [restoreTarget, setRestoreTarget] = useState<SelectedEntity | null>(null);
@@ -133,8 +132,14 @@ export function DeletedEntitiesTab() {
           ...prev,
           [restoreTarget.type]: Math.max(0, prev[restoreTarget.type] - 1),
         }));
-        setLastActionType(restoreTarget.type);
         setActionVersion(v => v + 1);
+        // Other groups may have changed too (children come back with a parent).
+        void fetchDeletedCounts()
+          .then(result => {
+            setCounts(result.counts);
+            setFailedTypes(result.failed);
+          })
+          .catch(() => undefined);
       }
     } catch (_err) {
       logger.error('Failed to restore entity', 'trash', { target: restoreTarget });
@@ -173,7 +178,6 @@ export function DeletedEntitiesTab() {
           ...prev,
           [deleteTarget.type]: Math.max(0, prev[deleteTarget.type] - 1),
         }));
-        setLastActionType(deleteTarget.type);
         setActionVersion(v => v + 1);
       }
     } catch (_err) {
@@ -316,7 +320,6 @@ export function DeletedEntitiesTab() {
                 config={config}
                 count={counts[config.type]}
                 defaultOpen={activeType !== null}
-                lastActionType={lastActionType}
                 actionVersion={actionVersion}
                 isActionLoading={isActionLoading}
                 query={search}

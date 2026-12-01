@@ -21,7 +21,6 @@ interface DeletedEntitySectionProps {
   count: number;
   /** Mount expanded (and load the records), as the single-type view does. */
   defaultOpen?: boolean;
-  lastActionType: EntityType | null;
   actionVersion: number;
   isActionLoading: boolean;
   /** Search text from the page; narrows this section's rows by name, club or show. */
@@ -37,7 +36,6 @@ export function DeletedEntitySection({
   config,
   count,
   defaultOpen = false,
-  lastActionType,
   actionVersion,
   isActionLoading,
   query = '',
@@ -87,9 +85,10 @@ export function DeletedEntitySection({
     if ((defaultOpen || searching) && !hasFetched && !loadFailed) loadItems();
   }, [defaultOpen, searching, hasFetched, loadFailed, loadItems]);
 
-  // Re-fetch items only when this section's entity type was affected
+  // Re-fetch every loaded section after a restore or delete: a restore can bring back
+  // children too, and a row's club/show/class context can change with its parent.
   useEffect(() => {
-    if (actionVersion > 0 && hasFetched && lastActionType === config.type) {
+    if (actionVersion > 0 && hasFetched) {
       loadItems();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

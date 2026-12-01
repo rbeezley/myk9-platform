@@ -1,21 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildProximityPayload,
-  pendingByRunOrder,
+  pendingFromPlaces,
   resolveRecipients,
+  watcherDogIdsByAuthUser,
+  type WatchableEntryRow,
   type ProximityEntryRow,
   type WatcherRow,
 } from './runProximity';
 
 function row(overrides: Partial<ProximityEntryRow> & { id: string }): ProximityEntryRow {
-  return {
-    dog_id: `dog-${overrides.id}`,
-    armband: null,
-    run_order: null,
-    is_scored: false,
-    check_in_status: 'checked-in',
-    ...overrides,
-  };
+  return { dog_id: `dog-${overrides.id}`, armband: null, ...overrides };
 }
 
 function watcher(overrides: Partial<WatcherRow> & { authUserId: string }): WatcherRow {
@@ -27,77 +22,58 @@ function watcher(overrides: Partial<WatcherRow> & { authUserId: string }): Watch
   };
 }
 
-describe('pendingByRunOrder', () => {
-  it('orders by run_order and reports dogs-ahead from zero', () => {
-    const pending = pendingByRunOrder([
-      row({ id: 'c', run_order: 3 }),
-      row({ id: 'a', run_order: 1 }),
-      row({ id: 'b', run_order: 2 }),
-    ]);
+describe('pendingFromPlaces', () => {
+  it('reports dogsAhead as the server place minus one (MYK9-2519)', () => {
+    const pending = pendingFromPlaces(
+      [row({ id: 'a' }), row({ id: 'b' }), row({ id: 'c' })],
+      [
+        { entry_id: 'a', place: 1 },
+        { entry_id: 'b', place: 2 },
+        { entry_id: 'c', place: 5 },
+      ]
+    );
 
     expect(pending.map(p => [p.entryId, p.dogsAhead])).toEqual([
       ['a', 0],
       ['b', 1],
-      ['c', 2],
+      ['c', 4],
     ]);
   });
 
-  it('falls back to armband when run_order is null or zero', () => {
-    const pending = pendingByRunOrder([
-      row({ id: 'high', run_order: null, armband: 50 }),
-      row({ id: 'low', run_order: 0, armband: 10 }),
+  it('leaves out an entry the server returned no place for, such as a dog with no run order', () => {
+    const entries = [row({ id: 'no-order' }), row({ id: 'second' }), row({ id: 'first' })];
+    // The server counts the no-order dog in the numbers but returns no row for it.
+    const pending = pendingFromPlaces(entries, [
+      { entry_id: 'first', place: 1 },
+      { entry_id: 'second', place: 3 },
     ]);
 
-    expect(pending.map(p => p.entryId)).toEqual(['low', 'high']);
-  });
-
-  it('skips a dog staff marked completed without a score (MYK9-996)', () => {
-    const pending = pendingByRunOrder([
-      row({ id: 'ran', run_order: 2, check_in_status: 'completed', is_scored: false }),
-      row({ id: 'a', run_order: 9 }),
-      row({ id: 'b', run_order: 31 }),
-    ]);
     expect(pending.map(p => [p.entryId, p.dogsAhead])).toEqual([
-      ['a', 0],
-      ['b', 1],
+      ['second', 2],
+      ['first', 0],
     ]);
   });
 
-  it('EXCLUDES the in-ring dog so the next dog reads "You\'re next" (INTENT)', () => {
-    const pending = pendingByRunOrder([
-      row({ id: 'running', run_order: 1, check_in_status: 'in-ring' }),
-      row({ id: 'next', run_order: 2 }),
-    ]);
-
-    expect(pending).toHaveLength(1);
-    expect(pending[0]).toMatchObject({ entryId: 'next', dogsAhead: 0 });
-  });
-
-  it('excludes scored and pulled entries from the queue', () => {
-    const pending = pendingByRunOrder([
-      row({ id: 'done', run_order: 1, is_scored: true }),
-      row({ id: 'pulled', run_order: 2, check_in_status: 'pulled' }),
-      row({ id: 'waiting', run_order: 3 }),
-    ]);
-
-    expect(pending.map(p => p.entryId)).toEqual(['waiting']);
-    expect(pending[0].dogsAhead).toBe(0);
-  });
-
-  it('does not mutate the caller array', () => {
-    const entries = [row({ id: 'b', run_order: 2 }), row({ id: 'a', run_order: 1 })];
-    pendingByRunOrder(entries);
-    expect(entries.map(e => e.id)).toEqual(['b', 'a']);
+  it('returns nothing when the server returned no places', () => {
+    expect(pendingFromPlaces([row({ id: 'a' })], [])).toEqual([]);
   });
 });
 
 describe('resolveRecipients', () => {
-  const pending = pendingByRunOrder([
-    row({ id: 'e1', dog_id: 'dog-1', run_order: 1, armband: 11 }),
-    row({ id: 'e2', dog_id: 'dog-2', run_order: 2, armband: 22 }),
-    row({ id: 'e3', dog_id: 'dog-3', run_order: 3, armband: 33 }),
-    row({ id: 'e4', dog_id: 'dog-4', run_order: 4, armband: 44 }),
-  ]);
+  const pending = pendingFromPlaces(
+    [
+      row({ id: 'e1', dog_id: 'dog-1', armband: 11 }),
+      row({ id: 'e2', dog_id: 'dog-2', armband: 22 }),
+      row({ id: 'e3', dog_id: 'dog-3', armband: 33 }),
+      row({ id: 'e4', dog_id: 'dog-4', armband: 44 }),
+    ],
+    [
+      { entry_id: 'e1', place: 1 },
+      { entry_id: 'e2', place: 2 },
+      { entry_id: 'e3', place: 3 },
+      { entry_id: 'e4', place: 4 },
+    ]
+  );
 
   it('notifies an owner within their own lead-dogs threshold', () => {
     const result = resolveRecipients(pending, [
@@ -135,6 +111,31 @@ describe('resolveRecipients', () => {
     ]);
 
     expect(result).toEqual([{ authUserId: 'both', entryId: 'e1', dogsAhead: 0 }]);
+  });
+
+  it('sends no place-based alert to a watched dog with no run order among ordered dogs', () => {
+    const withUnplaced = pendingFromPlaces(
+      [
+        row({ id: 'e1', dog_id: 'dog-1' }),
+        row({ id: 'e2', dog_id: 'dog-2' }),
+        row({ id: 'no-order', dog_id: 'dog-x' }),
+      ],
+      [
+        { entry_id: 'e1', place: 1 },
+        { entry_id: 'e2', place: 3 },
+      ]
+    );
+
+    expect(
+      resolveRecipients(withUnplaced, [
+        watcher({ authUserId: 'u1', dogIds: new Set(['dog-x']), leadDogs: 5 }),
+      ])
+    ).toEqual([]);
+    expect(
+      resolveRecipients(withUnplaced, [
+        watcher({ authUserId: 'u2', dogIds: new Set(['dog-2']), leadDogs: 5 }),
+      ])
+    ).toEqual([{ authUserId: 'u2', entryId: 'e2', dogsAhead: 2 }]);
   });
 
   it('returns nothing for an unwatched queue', () => {
@@ -184,5 +185,39 @@ describe('buildProximityPayload', () => {
       armband: null,
       ringNumber: null,
     });
+  });
+});
+
+describe('watcherDogIdsByAuthUser (MYK9-2519 review)', () => {
+  it('maps only the handler of the entry that holds a place, not the handler of a withdrawn entry for the same dog', () => {
+    const rows: WatchableEntryRow[] = [
+      { id: 'old', dog_id: 'dog-1', armband: 5, handler: { auth_user_id: 'former-handler' } },
+      { id: 'new', dog_id: 'dog-1', armband: 6, handler: { auth_user_id: 'current-handler' } },
+    ];
+    const pending = pendingFromPlaces(rows, [{ entry_id: 'new', place: 1 }]);
+
+    const map = watcherDogIdsByAuthUser(rows, pending);
+
+    expect([...map.keys()]).toEqual(['current-handler']);
+    expect(
+      resolveRecipients(
+        pending,
+        [...map].map(([authUserId, dogIds]) => watcher({ authUserId, dogIds }))
+      ).map(r => r.authUserId)
+    ).toEqual(['current-handler']);
+  });
+
+  it('collects owner, co-owner and handler of a placed entry', () => {
+    const rows: WatchableEntryRow[] = [
+      {
+        id: 'e1',
+        dog_id: 'dog-1',
+        armband: 1,
+        dog: { owner: { auth_user_id: 'o' }, co_owner: { auth_user_id: 'c' } },
+        handler: { auth_user_id: 'h' },
+      },
+    ];
+    const pending = pendingFromPlaces(rows, [{ entry_id: 'e1', place: 1 }]);
+    expect([...watcherDogIdsByAuthUser(rows, pending).keys()].sort()).toEqual(['c', 'h', 'o']);
   });
 });

@@ -1,35 +1,38 @@
 /**
- * runProximity — server-side mirror of the shared run-queue rules so a push
- * sent while the PWA is closed states the SAME number the entry-list pill shows
- * when it reopens.
+ * runProximity: who gets a run-proximity alert, and the words it carries.
  *
- * The canonical rules live in packages/ringside/src/pages/EntryList/runQueue.ts
- * and are re-derived here because Deno edge functions cannot import from
- * workspace packages. Keep the two in sync — the invariants are:
+ * The place-in-line RULE is not here. It lives in SQL, in
+ * `public.entry_queue_places_for_classes(p_class_ids)` (MYK9-1578, MYK9-1969,
+ * MYK9-2391), the one function behind Ringside's `get_my_entry_queue_places`.
+ * This file only turns the places that function returns into recipients, so the
+ * push says the SAME number the entry-list pill shows (MYK9-2519). It does not
+ * filter, order or count the queue: an entry the function returns no row for
+ * (in the ring, scored, pulled, withdrawn, Pending, or with no run order) has no
+ * place and gets no place-based alert.
  *
- *   INTENT (user decision 2026-06-11): the in-ring dog is NOT part of the
- *   waiting queue, so "You're next" (dogsAhead 0) shows while a dog is still
- *   running. Scored and pulled entries are out of the queue entirely.
- *   Ordering is `run_order || armband` — a falsy run_order falls back to the
- *   armband, matching compareByRunOrder's `(a.exhibitorOrder || a.armband)` —
- *   and ties break by armband, then id, as compareByRunOrder does (MYK9-995;
- *   pinned by runProximity.tieParity.test.ts against the real comparator).
+ * INTENT (user decision 2026-06-11): the in-ring dog is NOT part of the waiting
+ * queue, so "You're next" (dogsAhead 0) shows while a dog is still running. The
+ * SQL function enforces it; `dogsAhead` is `place - 1`.
  */
 
+/** The columns this function needs from an entry row to name and match a watcher. */
 export interface ProximityEntryRow {
   id: string;
   dog_id: string;
   armband: number | null;
-  run_order: number | null;
-  is_scored: boolean | null;
-  check_in_status: string | null;
+}
+
+/** One row of `entry_queue_places_for_classes`. `place` is 1-based. */
+export interface QueuePlaceRow {
+  entry_id: string;
+  place: number;
 }
 
 export interface PendingEntry {
   entryId: string;
   dogId: string;
   armband: number | null;
-  /** Index in the waiting queue: 0 = next to run. */
+  /** The server's place minus one: 0 = next to run. */
   dogsAhead: number;
 }
 
@@ -49,69 +52,28 @@ export function shouldAlertOnTransition(
   return record.check_in_status === 'in-ring' && oldRecord.check_in_status !== 'in-ring';
 }
 
-export function isInRing(entry: ProximityEntryRow): boolean {
-  return entry.check_in_status === 'in-ring';
-}
-
 /**
- * Check-in statuses that mean "still to run" (an allowlist, MYK9-992/996, like
- * the canonical `isInQueue`): a null status counts, anything unlisted does not.
- * This row carries the check-in axis only, so lifecycle values never appear.
+ * The entries that have a place in line, each with the dogs-ahead count the
+ * server's place implies (`place - 1`). An entry with no returned place is left
+ * out, so it can never be a recipient.
  */
-const WAITING_CHECK_IN: ReadonlySet<string> = new Set([
-  'no-status',
-  'checked-in',
-  'at-gate',
-  'come-to-gate',
-  'conflict',
-  'in-ring',
-]);
-
-/** Still due to run: unscored with a "still to run" check-in status. */
-export function isInQueue(entry: ProximityEntryRow): boolean {
-  if (entry.is_scored) return false;
-  return entry.check_in_status == null || WAITING_CHECK_IN.has(entry.check_in_status);
-}
-
-/**
- * The armband as a number, parsed like the ringside adapter (`parseInt`, else
- * 0). `entries.armband` is TEXT, so the live select hands this a string
- * whatever the row type says.
- */
-function armbandKey(entry: ProximityEntryRow): number {
-  const parsed = Number.parseInt(String(entry.armband ?? ''), 10);
-  return Number.isNaN(parsed) ? 0 : parsed;
-}
-
-/**
- * Mirrors `compareByRunOrder`: `run_order || armband` (0 and null both fall
- * through), then armband, then id on a tie (MYK9-995). Run order is not unique
- * per class, and without the tie-break the push could name a different next
- * dog than the screen and the server's place in line.
- */
-function compareRunOrder(a: ProximityEntryRow, b: ProximityEntryRow): number {
-  const byKey = (a.run_order || armbandKey(a)) - (b.run_order || armbandKey(b));
-  if (byKey !== 0) return byKey;
-  const byArmband = armbandKey(a) - armbandKey(b);
-  if (byArmband !== 0) return byArmband;
-  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
-}
-
-/**
- * Every entry still waiting to run, in run order, each with its dogs-ahead
- * count. In-ring, scored and pulled entries are excluded. Does not mutate.
- */
-export function pendingByRunOrder(entries: readonly ProximityEntryRow[]): PendingEntry[] {
-  return entries
-    .filter(entry => isInQueue(entry) && !isInRing(entry))
-    .slice()
-    .sort(compareRunOrder)
-    .map((entry, index) => ({
+export function pendingFromPlaces(
+  entries: readonly ProximityEntryRow[],
+  places: readonly QueuePlaceRow[]
+): PendingEntry[] {
+  const placeByEntryId = new Map(places.map(row => [row.entry_id, row.place]));
+  const pending: PendingEntry[] = [];
+  for (const entry of entries) {
+    const place = placeByEntryId.get(entry.id);
+    if (place === undefined) continue;
+    pending.push({
       entryId: entry.id,
       dogId: entry.dog_id,
       armband: entry.armband,
-      dogsAhead: index,
-    }));
+      dogsAhead: place - 1,
+    });
+  }
+  return pending;
 }
 
 /**
@@ -170,6 +132,44 @@ export interface WatcherRow {
   leadDogs: number;
 }
 
+/** An entry row as the queue read returns it, with the accounts attached to the dog. */
+export type WatchableEntryRow = ProximityEntryRow & {
+  dog?: {
+    call_name?: string | null;
+    owner?: { auth_user_id?: string | null } | null;
+    co_owner?: { auth_user_id?: string | null } | null;
+  } | null;
+  handler?: { auth_user_id?: string | null } | null;
+};
+
+/**
+ * The dogs each account owns, co-owns or handles, counting only entries that hold a place in
+ * line. The read also returns withdrawn and scratched rows, and a dog can be re-entered in the
+ * same class with a new handler: matching by dog id from every row would send the former
+ * handler the new entry's alert (MYK9-2519 review).
+ */
+export function watcherDogIdsByAuthUser(
+  entryRows: readonly WatchableEntryRow[],
+  pending: readonly PendingEntry[]
+): Map<string, Set<string>> {
+  const placed = new Set(pending.map(entry => entry.entryId));
+  const dogIdsByAuthUser = new Map<string, Set<string>>();
+  for (const entry of entryRows) {
+    if (!placed.has(entry.id)) continue;
+    for (const authUserId of [
+      entry.dog?.owner?.auth_user_id,
+      entry.dog?.co_owner?.auth_user_id,
+      entry.handler?.auth_user_id,
+    ]) {
+      if (!authUserId) continue;
+      const dogIds = dogIdsByAuthUser.get(authUserId) ?? new Set<string>();
+      dogIds.add(entry.dog_id);
+      dogIdsByAuthUser.set(authUserId, dogIds);
+    }
+  }
+  return dogIdsByAuthUser;
+}
+
 /**
  * Resolve who to push, honouring each watcher's OWN lead-dogs threshold — the
  * client monitor applied one global value because it only ever ran for one
@@ -187,7 +187,7 @@ export function resolveRecipients(
   for (const watcher of watchers) {
     const seen = new Set<string>();
     for (const entry of pending) {
-      if (entry.dogsAhead >= watcher.leadDogs) break; // pending is ordered
+      if (entry.dogsAhead >= watcher.leadDogs) continue;
       if (seen.has(entry.entryId)) continue;
 
       const watched =

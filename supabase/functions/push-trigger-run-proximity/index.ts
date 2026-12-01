@@ -20,10 +20,12 @@ import { requirePushWebhookSecret } from '../_shared/pushWebhookAuth.ts';
 import type { SmsProvider } from '../_shared/sms/smsProvider.ts';
 import { createTwilioSmsProvider, readTwilioConfig } from '../_shared/sms/twilioSmsProvider.ts';
 import {
-  pendingByRunOrder,
+  pendingFromPlaces,
   resolveRecipients,
   shouldAlertOnTransition,
+  watcherDogIdsByAuthUser,
   type ProximityEntryRow,
+  type WatchableEntryRow,
   type WatcherRow,
 } from './runProximity.ts';
 import {
@@ -74,10 +76,8 @@ handle<WebhookPayload>(
     // The class-name read needs only classId, so it runs alongside the queue
     // read. The reads below stay sequential: favorites need the queue's
     // armbands, and preferences need the candidate user ids.
-    const { entryRows, entriesError, className, onPaper } = await fetchQueueAndClassName(
-      supabase,
-      classId
-    );
+    const { entryRows, entriesError, places, placesError, className, onPaper } =
+      await fetchQueueAndClassName(supabase, classId);
 
     // MYK9-1970: a class scored on paper has no countdown to announce. No push and no SMS.
     if (onPaper) {
@@ -88,43 +88,33 @@ handle<WebhookPayload>(
       console.error('push-trigger-run-proximity: class queue query failed', entriesError.message);
       throw new HttpError(500, 'Queue resolution failed');
     }
+    // A wrong "N dogs away" is worse than no alert: with no places there is nothing to send,
+    // and nothing is re-derived locally (MYK9-2519).
+    if (placesError) {
+      console.error('push-trigger-run-proximity: place-in-line query failed', placesError.message);
+      throw new HttpError(500, 'Queue places resolution failed');
+    }
     if (!entryRows || entryRows.length === 0) {
       return { status: 'no_entries' };
     }
 
-    const pending = pendingByRunOrder(entryRows as unknown as ProximityEntryRow[]);
+    const pending = pendingFromPlaces(entryRows as unknown as ProximityEntryRow[], places);
     if (pending.length === 0) {
       return { status: 'queue_empty' };
     }
 
     // Accounts attached to each dog, and the dog's display name.
-    const dogIdsByAuthUser = new Map<string, Set<string>>();
+    const dogIdsByAuthUser = watcherDogIdsByAuthUser(
+      entryRows as unknown as WatchableEntryRow[],
+      pending
+    );
     const dogNameByDogId = new Map<string, string>();
     const entryById = new Map<string, { dogId: string; armband: number | null }>();
 
     for (const raw of entryRows) {
-      const entry = raw as unknown as ProximityEntryRow & {
-        dog?: {
-          call_name?: string | null;
-          owner?: { auth_user_id?: string | null } | null;
-          co_owner?: { auth_user_id?: string | null } | null;
-        } | null;
-        handler?: { auth_user_id?: string | null } | null;
-      };
-
+      const entry = raw as unknown as WatchableEntryRow;
       entryById.set(entry.id, { dogId: entry.dog_id, armband: entry.armband });
       if (entry.dog?.call_name) dogNameByDogId.set(entry.dog_id, entry.dog.call_name);
-
-      for (const authUserId of [
-        entry.dog?.owner?.auth_user_id,
-        entry.dog?.co_owner?.auth_user_id,
-        entry.handler?.auth_user_id,
-      ]) {
-        if (!authUserId) continue;
-        const dogIds = dogIdsByAuthUser.get(authUserId) ?? new Set<string>();
-        dogIds.add(entry.dog_id);
-        dogIdsByAuthUser.set(authUserId, dogIds);
-      }
     }
 
     // Favorites are keyed by (user, show, armband) — the at-show mirror that

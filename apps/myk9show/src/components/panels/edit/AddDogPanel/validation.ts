@@ -177,11 +177,7 @@ export const addDogSchemaRequiringRegistration = addDogSchema.extend({
 export const isTabValid = (tab: string, formData: DogFormData): boolean => {
   switch (tab) {
     case 'basic':
-      return !!(
-        formData.callName?.trim() &&
-        formData.gender &&
-        formData.ownerId
-      );
+      return !!(formData.callName?.trim() && formData.gender && formData.ownerId);
     case 'registration':
       if (formData.registrations.length === 0) return true;
       return formData.registrations.every(

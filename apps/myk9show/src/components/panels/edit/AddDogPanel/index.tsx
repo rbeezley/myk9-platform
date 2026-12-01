@@ -98,6 +98,7 @@ const AddDogPanelSession: React.FC<AddDogPanelProps> = ({
   onDogCreated,
   userRole = UserRole.EXHIBITOR,
   currentUserPersonId,
+  defaultOwnerId,
   showPhoto = false,
   offlineFirst = false,
   offlineDependsOn,
@@ -147,9 +148,9 @@ const AddDogPanelSession: React.FC<AddDogPanelProps> = ({
   const initialFormData = useMemo<DogFormData>(
     () => ({
       ...createInitialFormData(),
-      ownerId: currentUserPersonId || '',
+      ownerId: currentUserPersonId || defaultOwnerId || '',
     }),
-    [currentUserPersonId]
+    [currentUserPersonId, defaultOwnerId]
   );
 
   // Handle save: map DogFormData -> DogInput and persist
@@ -383,6 +384,7 @@ const AddDogPanelSession: React.FC<AddDogPanelProps> = ({
         showStartDate={showStartDate}
         defaultRegistryId={defaultRegistryId}
         currentUserPersonId={currentUserPersonId}
+        defaultOwnerId={defaultOwnerId}
         saveError={localSaveError ?? saveError}
         duplicateCandidate={duplicateCandidate}
         registrationMatch={registrationMatch}

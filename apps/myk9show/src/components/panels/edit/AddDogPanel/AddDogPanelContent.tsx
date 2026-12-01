@@ -28,6 +28,8 @@ interface AddDogPanelContentProps {
   onActiveTabChange: (tab: TabValue) => void;
   userRole: UserRole;
   currentUserPersonId?: string | undefined;
+  /** The owner the form starts with when there is no contextual person (MYK9-2647). */
+  defaultOwnerId?: string | undefined;
   showStartDate?: string | undefined;
   defaultRegistryId?: string | null | undefined;
   saveError: string | null;
@@ -64,6 +66,7 @@ export const AddDogPanelContent: React.FC<AddDogPanelContentProps> = ({
   onActiveTabChange,
   userRole,
   currentUserPersonId,
+  defaultOwnerId,
   showStartDate,
   defaultRegistryId,
   saveError,
@@ -130,7 +133,7 @@ export const AddDogPanelContent: React.FC<AddDogPanelContentProps> = ({
     if (open && form) {
       form.reset({
         ...createInitialFormData(),
-        ownerId: currentUserPersonId || '',
+        ownerId: currentUserPersonId || defaultOwnerId || '',
       });
     }
   }

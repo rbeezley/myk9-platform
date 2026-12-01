@@ -38,6 +38,12 @@ export interface AddDogPanelProps {
    */
   defaultRegistryId?: string | null | undefined;
   /**
+   * The owner to start with when the panel opens from a form that already has one in play (the
+   * entry form's selected dogs, MYK9-2647). A suggestion only: the secretary can change it, and
+   * a contextual `currentUserPersonId` wins over it.
+   */
+  defaultOwnerId?: string | undefined;
+  /**
    * `inline` only (MYK9-1081): filled with this form's close request. While the
    * registration sub-mode shows it leaves the sub-mode; otherwise it is the
    * dog form's own Cancel (discard prompt when dirty).

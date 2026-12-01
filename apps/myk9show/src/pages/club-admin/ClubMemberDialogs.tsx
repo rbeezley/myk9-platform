@@ -22,7 +22,7 @@ import {
   type OfficerPosition,
   type OfficerTarget,
 } from '@/types/club-membership-types';
-import { filterPeoplePicker } from './peoplePickerFilter';
+import { filterPeoplePicker, formatPersonLastFirst } from './peoplePickerFilter';
 
 // --- Badge color constants ---
 
@@ -156,9 +156,7 @@ export const AddMemberDialog: React.FC<AddMemberDialogProps> = ({
                         : 'hover:bg-card text-foreground'
                     }`}
                   >
-                    <span className="font-medium">
-                      {person.firstName} {person.lastName}
-                    </span>
+                    <span className="font-medium">{formatPersonLastFirst(person)}</span>
                     {person.email && (
                       <span className="text-muted-foreground ml-2">{person.email}</span>
                     )}
@@ -317,9 +315,7 @@ export const AssignOfficerDialog: React.FC<AssignOfficerDialogProps> = ({
                               : 'hover:bg-card text-foreground'
                           }`}
                         >
-                          <span className="font-medium">
-                            {person.firstName} {person.lastName}
-                          </span>
+                          <span className="font-medium">{formatPersonLastFirst(person)}</span>
                           {isMember && (
                             <Badge className="ml-2 text-xs bg-primary/10 text-primary border-primary/20">
                               Member

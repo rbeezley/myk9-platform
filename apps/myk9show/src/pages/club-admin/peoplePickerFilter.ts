@@ -15,13 +15,37 @@
 
 export const PEOPLE_PICKER_MIN_SEARCH_LENGTH = 2;
 export const PEOPLE_PICKER_RESULT_CAP = 20;
-export const PEOPLE_PICKER_PROMPT = 'Type a name or email to find someone.';
+export const PEOPLE_PICKER_PROMPT = 'Type a name, email or phone to find someone.';
 export const PEOPLE_PICKER_NO_MATCHES = 'No people found';
 
 export interface PeoplePickerCandidate {
   firstName: string;
   lastName: string;
   email?: string | undefined;
+  phone?: string | undefined;
+}
+
+const digitsOf = (value: string) => value.replace(/\D/g, '');
+
+/** "Carter, Ann": the order the lists sort in, so a person is easy to find by last name. */
+export function formatPersonLastFirst(person: { firstName: string; lastName: string }): string {
+  const first = person.firstName.trim();
+  const last = person.lastName.trim();
+  return first && last ? `${last}, ${first}` : last || first;
+}
+
+const compareText = (a: string, b: string) =>
+  a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true });
+
+/** Last name, then first name, ignoring case ("marye boyce" sorts with B). */
+export function comparePeopleLastFirst(
+  a: { firstName: string; lastName: string },
+  b: { firstName: string; lastName: string }
+): number {
+  return (
+    compareText(a.lastName.trim(), b.lastName.trim()) ||
+    compareText(a.firstName.trim(), b.firstName.trim())
+  );
 }
 
 export interface PeoplePickerResult<T> {
@@ -43,11 +67,18 @@ export function filterPeoplePicker<T extends PeoplePickerCandidate>(
     return { people: [], hint: PEOPLE_PICKER_PROMPT };
   }
 
-  const matches = candidates.filter(
-    p =>
-      `${p.firstName} ${p.lastName}`.toLowerCase().includes(query) ||
-      p.email?.toLowerCase().includes(query)
-  );
+  // A phone matches on its digits, so "555-0142" finds "(555) 0142", but only from three digits
+  // on: two typed digits would match half the directory.
+  const queryDigits = digitsOf(query);
+  const matches = candidates
+    .filter(
+      p =>
+        `${p.firstName} ${p.lastName}`.toLowerCase().includes(query) ||
+        `${p.lastName}, ${p.firstName}`.toLowerCase().includes(query) ||
+        p.email?.toLowerCase().includes(query) ||
+        (queryDigits.length >= 3 && digitsOf(p.phone ?? '').includes(queryDigits))
+    )
+    .sort(comparePeopleLastFirst);
   if (matches.length === 0) return { people: [], hint: PEOPLE_PICKER_NO_MATCHES };
 
   const hint =

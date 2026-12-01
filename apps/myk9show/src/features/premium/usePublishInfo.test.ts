@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mockUseQuery = vi.fn();
 
 vi.mock('@tanstack/react-query', () => ({
+  useQueryClient: () => undefined,
   useQuery: (options: unknown) => {
     mockUseQuery(options);
     return { data: undefined };
@@ -41,6 +42,11 @@ vi.mock('@/services/database/supabaseClient', () => ({
   },
 }));
 
+const fetchPremiumFactsMock = vi.hoisted(() => vi.fn());
+vi.mock('./fetchPremium', () => ({ fetchPremiumFacts: fetchPremiumFactsMock }));
+
+import { generatedPremium } from './__tests__/fixtures/generatedPremium';
+import { premiumFactsFingerprint } from './premiumFactsFingerprint';
 import { classifyPremiumPublishState } from '@/features/show-workbench/premiumPublishState';
 import { fetchPublishInfo, usePublishInfo } from './usePublishInfo';
 
@@ -54,6 +60,7 @@ describe('usePublishInfo', () => {
     officialsResultMock.mockResolvedValue({ data: [], error: null });
     officialsFromMock.mockClear();
     invokeMock.mockReset();
+    fetchPremiumFactsMock.mockReset();
     invokeMock.mockResolvedValue({ data: { url: 'https://signed.test/current.pdf' }, error: null });
   });
 
@@ -127,6 +134,96 @@ describe('usePublishInfo', () => {
     });
   });
 
+  describe('MYK9-2645 fingerprint', () => {
+    // The show was published at 02:46:45; publishing the show (status only) bumped updated_at to
+    // 02:48:00, and an official was assigned earlier than that.
+    const row = (fingerprint: string | null) => ({
+      published_premium_path: 'show-b/artifact-1.pdf',
+      published_premium_url: null,
+      published_premium_at: '2026-11-30T02:46:45.000Z',
+      updated_at: '2026-11-30T02:48:00.000Z',
+      experience_is_published: true,
+      published_premium_fingerprint: fingerprint,
+    });
+    const stateOf = (info: Awaited<ReturnType<typeof fetchPublishInfo>>) =>
+      classifyPremiumPublishState({
+        publishedPremiumUrl: info.publishedPath,
+        publishedPremiumAt: info.publishedAt,
+        updatedAt: info.updatedAt,
+        factsChanged: info.factsChanged,
+      });
+
+    it('stays current when only the show row was written after the publish', async () => {
+      const stored = await premiumFactsFingerprint(generatedPremium());
+      maybeSingleMock.mockResolvedValue({ data: row(stored), error: null });
+      fetchPremiumFactsMock.mockResolvedValue(generatedPremium());
+
+      const info = await fetchPublishInfo('show-b');
+
+      expect(info.factsChanged).toBe(false);
+      expect(stateOf(info)).toBe('published-current');
+    });
+
+    it('goes stale when a printed fact changed after the publish', async () => {
+      const stored = await premiumFactsFingerprint(generatedPremium());
+      const changed = generatedPremium();
+      changed.show.preEntryFee = 40;
+      maybeSingleMock.mockResolvedValue({ data: row(stored), error: null });
+      fetchPremiumFactsMock.mockResolvedValue(changed);
+
+      const info = await fetchPublishInfo('show-b');
+
+      expect(info.factsChanged).toBe(true);
+      expect(stateOf(info)).toBe('published-stale');
+    });
+
+    it('keeps the timestamp rule when no fingerprint was stored', async () => {
+      maybeSingleMock.mockResolvedValue({ data: row(null), error: null });
+
+      const info = await fetchPublishInfo('show-b');
+
+      expect(fetchPremiumFactsMock).not.toHaveBeenCalled();
+      expect(info.factsChanged).toBeNull();
+      expect(info.updatedAt).toBe('2026-11-30T02:48:00.000Z');
+      expect(stateOf(info)).toBe('published-stale');
+    });
+
+    it('keeps the timestamp rule when the current facts cannot be read', async () => {
+      const stored = await premiumFactsFingerprint(generatedPremium());
+      maybeSingleMock.mockResolvedValue({ data: row(stored), error: null });
+      fetchPremiumFactsMock.mockRejectedValue(new Error('offline'));
+      officialsResultMock.mockResolvedValue({
+        data: [{ created_at: '2026-11-30T03:00:00.000Z' }],
+        error: null,
+      });
+
+      const info = await fetchPublishInfo('show-b');
+
+      expect(info.factsChanged).toBeNull();
+      expect(info.updatedAt).toBe('2026-11-30T03:00:00.000Z');
+    });
+
+    it('reads the shape without the fingerprint column before the migration is pushed', async () => {
+      maybeSingleMock
+        .mockResolvedValueOnce({
+          data: null,
+          error: {
+            code: '42703',
+            message: 'column shows.published_premium_fingerprint does not exist',
+          },
+        })
+        .mockResolvedValueOnce({ data: row(null), error: null });
+
+      await expect(fetchPublishInfo('show-b')).resolves.toMatchObject({
+        versionedSchemaAvailable: true,
+        factsChanged: null,
+      });
+      expect(selectMock.mock.calls.map(([columns]) => columns)[1]).toBe(
+        'published_premium_path, published_premium_url, published_premium_at, updated_at, experience_is_published'
+      );
+    });
+  });
+
   it('recognizes retained flat legacy publication without signing it during metadata read', async () => {
     maybeSingleMock.mockResolvedValue({
       data: {
@@ -179,7 +276,7 @@ describe('usePublishInfo', () => {
       });
       expect(invokeMock).not.toHaveBeenCalled();
       expect(selectMock.mock.calls.map(([columns]) => columns)).toEqual([
-        'published_premium_path, published_premium_url, published_premium_at, updated_at, experience_is_published',
+        'published_premium_path, published_premium_fingerprint, published_premium_url, published_premium_at, updated_at, experience_is_published',
         'published_premium_url, published_premium_at, updated_at, experience_is_published',
       ]);
     }

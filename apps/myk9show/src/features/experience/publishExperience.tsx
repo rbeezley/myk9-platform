@@ -2,6 +2,7 @@ import { publishPremium } from '@/features/premium/publishPremium';
 import type { PremiumPublishAttempt } from '@/features/premium/premiumPublishIntent';
 import { supabase } from '@/services/database/supabaseClient';
 import { classifyPremiumPublishError } from '@/features/premium/premiumPublishErrors';
+import { premiumFactsFingerprint } from '@/features/premium/premiumFactsFingerprint';
 import { buildExperienceSnapshot } from './experienceSnapshot';
 
 export async function publishExperience({
@@ -28,6 +29,12 @@ export async function publishExperience({
     premiumUrl,
   });
 
+  // MYK9-2645: only a premium built straight from the show's facts can be compared with them
+  // later. An authored draft may print edited facts, so it stores none and the card keeps the
+  // timestamp rule for it.
+  const premiumFingerprint =
+    attempt.mode === 'generated' ? await premiumFactsFingerprint(premium) : null;
+
   const { data, error } = await (supabase as unknown as PremiumPublishRpcClient).rpc(
     'publish_premium_artifact',
     {
@@ -37,6 +44,7 @@ export async function publishExperience({
       p_publish_version: attempt.publishVersion,
       p_experience_style: premium.style,
       p_experience_content: snapshot,
+      p_premium_fingerprint: premiumFingerprint,
     }
   );
 

@@ -11,6 +11,11 @@ const pushFunction = readFileSync(
   resolve(repoRoot, 'supabase/functions/push-trigger-support-message/index.ts'),
   'utf8'
 );
+// MYK9-2652 moved the email HTML into supportEmail.ts.
+const pushEmail = readFileSync(
+  resolve(repoRoot, 'supabase/functions/push-trigger-support-message/supportEmail.ts'),
+  'utf8'
+);
 // MYK9-726 moved the recipient queries (and the disambiguated user_roles
 // embed) into recipients.ts.
 const pushRecipients = readFileSync(
@@ -63,8 +68,10 @@ describe('support notifications contract', () => {
   it('sends support notification email with in-app links and no reply-to path', () => {
     expect(pushFunction).toContain("email_type: 'support_notification'");
     expect(pushFunction).toContain('related_id: args.ticketId');
-    expect(pushFunction).toContain('Open ticket');
+    expect(pushFunction).toContain("import { supportEmailHtml } from './supportEmail.ts'");
+    expect(pushEmail).toContain('Open ticket');
     expect(pushFunction).not.toMatch(/reply[-_]?to/i);
+    expect(pushEmail).not.toMatch(/reply[-_]?to/i);
 
     expect(supportNotificationEmail).toContain("type: 'support_notification'");
     expect(sendEmailFunction).toContain('generateSupportNotificationEmail(data)');

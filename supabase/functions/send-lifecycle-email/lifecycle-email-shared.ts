@@ -1,3 +1,8 @@
+import {
+  BRANDED_EMAIL_LINK_STYLE,
+  brandedEmail,
+  brandedEmailCallout,
+} from '../_shared/brandedEmail.ts';
 import { HttpError } from '../_shared/http/responses.ts';
 import { sendResendEmailWithRetry } from '../_shared/resendEmail.ts';
 import { requireEmailLogWrite } from '../_shared/emailLog.ts';
@@ -268,9 +273,11 @@ export async function insertAttempt(
 
 export function renderHtmlEmail(subject: string, body: string, secretaryNote: string): string {
   const note = secretaryNote
-    ? `<div style="background:#eff6ff;border-left:4px solid #3b82f6;border-radius:6px;padding:16px;margin-top:16px;"><p style="margin:0 0 4px;font-weight:600;color:#1e40af;">From the show secretary</p>${paragraphs(secretaryNote)}</div>`
+    ? brandedEmailCallout(
+        `<p style="margin:0 0 4px;font-weight:600;">From the show secretary</p>${paragraphs(secretaryNote)}`
+      )
     : '';
-  return `<!DOCTYPE html><html><body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#1f2937;background:#f3f4f6;margin:0;padding:20px;"><div style="max-width:600px;margin:0 auto;background:#fff;border-radius:8px;overflow:hidden;"><div style="background:#1f2937;padding:20px 24px;"><p style="margin:0;color:#fff;font-size:20px;font-weight:700;">myK9Show</p></div><div style="padding:28px 24px;"><h1 style="margin:0 0 16px;font-size:22px;">${escapeHtml(subject)}</h1>${paragraphs(body)}${note}</div></div></body></html>`;
+  return brandedEmail({ title: escapeHtml(subject), body: `${paragraphs(body)}${note}` });
 }
 
 function paragraphs(value: string): string {
@@ -290,7 +297,7 @@ function linkify(escaped: string): string {
   return escaped.replace(/https:\/\/myk9show\.com\/[^\s<]*/g, match => {
     // Sentence punctuation (and the &amp; of an escaped ampersand is kept) is not part of the link.
     const url = match.replace(/(?:[).,;:!?]|&(?:quot|#039);)+$/, '');
-    return `<a href="${url}" style="color:#1d4ed8;">${url}</a>${match.slice(url.length)}`;
+    return `<a href="${url}" style="${BRANDED_EMAIL_LINK_STYLE}">${url}</a>${match.slice(url.length)}`;
   });
 }
 

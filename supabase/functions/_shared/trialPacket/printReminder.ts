@@ -1,3 +1,5 @@
+import { brandedEmail } from '../brandedEmail.ts';
+
 /**
  * "Saturday's packet is ready — print it and put it in the trial box."
  *
@@ -150,17 +152,14 @@ export function buildPrintReminderEmailHtml(input: {
     input.kind === 'morning-of'
       ? `<strong>${trialDate} is today.</strong> This is the last chance to print before the trial starts.`
       : `The packet for <strong>${trialDate}</strong> is ready and was emailed to the show team.`;
-  return `<!doctype html>
-<html lang="en">
-  <body style="font-family:Arial,sans-serif;color:#172033;line-height:1.5">
-    <h1 style="font-size:22px">${showName} — the packet is not printed yet</h1>
-    <div style="border:2px solid #991b1b;background:#fef2f2;padding:16px;margin:18px 0">
+  return brandedEmail({
+    title: `${showName} — the packet is not printed yet`,
+    body: `<div style="border:2px solid #991b1b;background:#fef2f2;padding:16px;margin:18px 0">
       <strong style="font-size:18px;color:#7f1d1d">PRINT IT AND PUT IT IN THE TRIAL BOX.</strong>
       <p style="margin-bottom:0">A PDF in email is not the emergency fallback. The printed packet is. If the laptop will not boot on the morning of ${trialDate}, paper in the box is what runs the trial.</p>
     </div>
     <p>${urgency}</p>
     <p>We are sending this because <strong>nobody has confirmed printing it</strong>. Open the packet email, print it, then use <strong>Mark printed</strong> in myK9 — that is what stops these reminders.</p>
-    <p style="color:#475569;font-size:13px">This is about paper, not files. We can generate and email a packet automatically; putting it in the box is the one step we cannot do for you.</p>
-  </body>
-</html>`;
+    <p style="color:#475569;font-size:14px">This is about paper, not files. We can generate and email a packet automatically; putting it in the box is the one step we cannot do for you.</p>`,
+  });
 }

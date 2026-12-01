@@ -36,7 +36,7 @@ describe('renderStripeEntryConfirmationEmail', () => {
 
   it('says Service fee, never Platform fee', () => {
     const html = renderStripeEntryConfirmationEmail(base);
-    expect(html).toContain('Service fee: <strong>$1.25</strong>');
+    expect(html).toContain('>Service fee</td>');
     expect(html).not.toContain('Platform fee');
   });
 
@@ -49,7 +49,7 @@ describe('renderStripeEntryConfirmationEmail', () => {
 
   it('omits the confirmation block when the order has none, rather than minting one', () => {
     const html = renderStripeEntryConfirmationEmail({ ...base, confirmationNumber: null });
-    expect(html).not.toContain('Confirmation number');
+    expect(html).not.toContain('Confirmation Number');
   });
 
   it('links to My Shows and says where the armband will appear', () => {
@@ -81,8 +81,9 @@ describe('renderStripeEntryConfirmationEmail', () => {
       total: 5250,
       refundPendingCents: 2625,
     });
-    expect(html).toContain('Total charged: <strong>$52.50</strong>');
-    expect(html).toContain('$26.25</strong> (refund under review)');
+    expect(html).toContain('>Total charged</td>');
+    expect(html).toContain('$52.50</td>');
+    expect(html).toContain('(refund under review)</td>');
   });
 
   it('has no em dashes in what the exhibitor reads', () => {

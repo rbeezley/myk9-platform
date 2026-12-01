@@ -32,6 +32,10 @@ class DogsTable extends ReplicatedTable<DogRow> {
   protected resolveConflict(_local: DogRow, remote: DogRow): DogRow {
     return remote;
   }
+  /** Public so a test can watch the table's reads. */
+  override async init() {
+    return super.init();
+  }
   protected override rebuildUpdatePayload(row: DogRow): Record<string, unknown> {
     return { status: row.status };
   }

@@ -48,17 +48,11 @@ cannot originate unbounded email volume.
 
 The system SHALL determine the recipient (and any cc) of a `send-email` message
 from the referenced resource, not from caller-supplied body fields, for message
-types whose recipient is a specific known party. For `support_notification` the
-recipient SHALL be the referenced support ticket's owner. For `entry_decision`
+types whose recipient is a specific known party. For `entry_decision`
 the recipient SHALL be the referenced registration's exhibitor/person email. The
-function SHALL ignore body-supplied `to` and `cc` for these types.
-
-#### Scenario: support_notification recipient is the ticket owner, not the body
-
-- **WHEN** a caller invokes `send-email` with `type: 'support_notification'`, a
-  valid `ticketId`, and a body `to` set to an unrelated third-party address
-- **THEN** the email is sent to the ticket owner's email address and NOT to the
-  body-supplied `to`
+function SHALL ignore body-supplied `to` and `cc` for these types. (Support-reply
+emails are sent only by `push-trigger-support-message`, never by `send-email`;
+MYK9-2655.)
 
 #### Scenario: entry_decision recipient is the registration exhibitor, not the body
 
@@ -70,21 +64,21 @@ function SHALL ignore body-supplied `to` and `cc` for these types.
 
 #### Scenario: Body cc is ignored for derived-recipient types
 
-- **WHEN** a caller supplies a `cc` array in the body for a
-  `support_notification` or `entry_decision` call
+- **WHEN** a caller supplies a `cc` array in the body for an
+  `entry_decision` call
 - **THEN** the function does not forward the caller-supplied `cc` to the email
   provider
 
 ### Requirement: Only supported email types are accepted
 
-The endpoint SHALL accept only `entry_decision` and `support_notification`, subject to existing resource authorization and server-derived recipient rules. Unsupported types SHALL receive HTTP 400 without sending email.
+The endpoint SHALL accept only `entry_decision`, subject to existing resource authorization and server-derived recipient rules. Unsupported types SHALL receive HTTP 400 without sending email.
 
 #### Scenario: Retired type is submitted
 
-- **WHEN** an authenticated caller requests `entry_confirmation`, `payment_receipt`, `welcome`, or `waitlist_offer`
+- **WHEN** an authenticated caller requests `entry_confirmation`, `payment_receipt`, `welcome`, `waitlist_offer` or `support_notification`
 - **THEN** the request is rejected with HTTP 400 before recipient lookup or email delivery
 
 #### Scenario: Supported type is authorized
 
-- **WHEN** an authorized caller submits either supported type
+- **WHEN** an authorized caller submits `entry_decision`
 - **THEN** the existing content, resource-based recipient, and rate-limit behavior are preserved

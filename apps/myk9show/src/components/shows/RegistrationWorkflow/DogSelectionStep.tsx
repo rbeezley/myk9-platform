@@ -327,8 +327,10 @@ export const DogSelectionStep: React.FC<DogSelectionStepProps> = ({
                               ` "${getDogDistinctRegisteredName(dog)}"`}
                           </Label>
                           <p className="text-sm text-muted-foreground mt-1">
-                            {getDogBreedLabel(dog)} • {dog.gender || 'Unknown'} • Born{' '}
-                            {formatDateMMDDYYYY(dog.dateOfBirth)}
+                            {getDogBreedLabel(dog)} • {dog.gender || 'Unknown'}
+                            {dog.dateOfBirth
+                              ? ` • Born ${formatDateMMDDYYYY(dog.dateOfBirth)}`
+                              : ''}
                           </p>
                         </div>
 

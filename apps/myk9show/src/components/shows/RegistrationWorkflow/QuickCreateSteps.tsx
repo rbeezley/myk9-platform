@@ -283,12 +283,14 @@ export const QuickCreateSteps: React.FC<QuickCreateStepsProps> = ({
                           Registered Name: {getDogDistinctRegisteredName(dog)}
                         </p>
                       )}
-                      <p className="text-sm text-muted-foreground">
-                        Born: {dog.dateOfBirth}
-                        {formatDogAge({ dateOfBirth: dog.dateOfBirth })
-                          ? ` (${formatDogAge({ dateOfBirth: dog.dateOfBirth })})`
-                          : ''}
-                      </p>
+                      {dog.dateOfBirth && (
+                        <p className="text-sm text-muted-foreground">
+                          Born: {dog.dateOfBirth}
+                          {formatDogAge({ dateOfBirth: dog.dateOfBirth })
+                            ? ` (${formatDogAge({ dateOfBirth: dog.dateOfBirth })})`
+                            : ''}
+                        </p>
+                      )}
                       {dog.registrations && dog.registrations.length > 0 && (
                         <p className="text-sm text-muted-foreground">
                           Registration: {dog.registrations[0].organization} -{' '}

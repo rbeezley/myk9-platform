@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 import { DeletedEntitiesTab } from '../DeletedEntitiesTab';
 
@@ -142,6 +142,8 @@ describe('Deleted Items refresh after a restore', () => {
       ],
       error: null,
     });
-    await waitFor(() => expect(screen.queryByText(/Cooper/)).not.toBeInTheDocument());
+    // Let the late read and its name lookups settle before looking.
+    await act(() => new Promise(resolve => setTimeout(resolve, 50)));
+    expect(screen.queryByText(/Cooper/)).not.toBeInTheDocument();
   });
 });

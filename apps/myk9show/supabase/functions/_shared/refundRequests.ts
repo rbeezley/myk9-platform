@@ -20,6 +20,7 @@ import {
   dollars,
   queueMissingInputsAlert,
   queueUnconfirmedAlert,
+  REFUND_APPROVAL_PLACE_HTML,
 } from './refundAlertCopy.ts';
 
 export const APPROVED_REFUND_METADATA_TYPE = 'approved_refund_request';
@@ -56,7 +57,7 @@ const SOURCE = 'stripe-webhook';
 export const RESOLVE_INSTEAD_HTML =
   'If you fulfill the entries by hand instead, press <strong>Resolve without refund</strong> on the same row (a note is required). Until you do, the refund can still be approved.';
 
-const APPROVE_WHERE = `Approve it under <strong>Refunds awaiting approval</strong> on /admin/health. Do not refund it from the Stripe dashboard: the approval records it. ${RESOLVE_INSTEAD_HTML}`;
+const APPROVE_WHERE = `Approve it under ${REFUND_APPROVAL_PLACE_HTML}. Do not refund it from the Stripe dashboard: the approval records it. ${RESOLVE_INSTEAD_HTML}`;
 
 function firstRow<T>(data: unknown): T | null {
   const row = Array.isArray(data) ? data[0] : data;

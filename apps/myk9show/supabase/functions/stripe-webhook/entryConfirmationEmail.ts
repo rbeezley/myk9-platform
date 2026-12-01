@@ -1,3 +1,4 @@
+import { brandedEmail, brandedEmailButton } from '../_shared/brandedEmail.ts';
 import { judgeLine, RECEIPT_ARMBAND_NOTE } from '../_shared/exhibitorEmailDetails.ts';
 
 export interface StripeEntryConfirmationEmailData {
@@ -41,9 +42,9 @@ export function renderStripeEntryConfirmationEmail(data: StripeEntryConfirmation
     .join('');
 
   const confirmationBlock = data.confirmationNumber
-    ? `<div style="background:#ecfdf5;border-radius:6px;padding:16px;text-align:center;margin-bottom:20px">
+    ? `<div style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;padding:16px;text-align:center;margin-bottom:20px">
           <p style="margin:0;color:#6b7280;font-size:14px">Confirmation number</p>
-          <p style="margin:4px 0 0;font-size:20px;font-weight:600;color:#059669;font-family:monospace">${escapeHtml(data.confirmationNumber)}</p>
+          <p style="margin:4px 0 0;font-size:20px;font-weight:600;color:#1a1a1e;font-family:monospace;letter-spacing:1px">${escapeHtml(data.confirmationNumber)}</p>
         </div>`
     : '';
   const refundPendingRow =
@@ -51,15 +52,9 @@ export function renderStripeEntryConfirmationEmail(data: StripeEntryConfirmation
       ? `<p style="margin:4px 0">Entries the show could not accept: <strong>${formatCurrency(data.refundPendingCents)}</strong> (refund under review)</p>`
       : '';
 
-  return `<!doctype html>
-<html>
-  <body style="margin:0;background:#f3f4f6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#1f2937">
-    <div style="max-width:600px;margin:20px auto;background:#fff;border-radius:8px;overflow:hidden">
-      <div style="background:#2563eb;padding:24px;text-align:center">
-        <h1 style="margin:0;color:#fff;font-size:24px">Entry received</h1>
-      </div>
-      <div style="padding:28px 24px">
-        ${confirmationBlock}
+  return brandedEmail({
+    title: 'Entry received',
+    body: `${confirmationBlock}
         <p>Hi ${escapeHtml(data.exhibitorName)}, we have your paid entries for <strong>${escapeHtml(data.showName)}</strong>.</p>
         <p style="color:#6b7280">${escapeHtml(data.showDate)}${data.showLocation ? `<br>${escapeHtml(data.showLocation).replace(/\n/g, '<br>')}` : ''}</p>
         <table style="width:100%;border-collapse:collapse">${entryRows}</table>
@@ -70,11 +65,8 @@ export function renderStripeEntryConfirmationEmail(data: StripeEntryConfirmation
           <p style="margin:8px 0;font-size:18px">Total charged: <strong>${formatCurrency(data.total)}</strong></p>
         </div>
         <p style="margin-top:20px;color:#6b7280;font-size:14px">${RECEIPT_ARMBAND_NOTE}</p>
-        <p style="margin:20px 0 0"><a href="${escapeHtml(data.entriesUrl)}" style="display:inline-block;background:#2563eb;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none">See your entries in My Shows</a></p>
-      </div>
-    </div>
-  </body>
-</html>`;
+        ${brandedEmailButton(escapeHtml(data.entriesUrl), 'See your entries in My Shows')}`,
+  });
 }
 
 function formatCurrency(cents: number): string {

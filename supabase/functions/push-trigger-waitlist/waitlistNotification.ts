@@ -1,3 +1,5 @@
+import { brandedEmail, brandedEmailButton } from '../_shared/brandedEmail.ts';
+
 // 'withdrawn': the club took the offer back (MYK9-1001).
 export type WaitlistNotificationEventType = 'offered' | 'reminder' | 'expired' | 'withdrawn';
 
@@ -100,16 +102,14 @@ export function buildWaitlistNotificationContent(input: {
     body,
     actionLabel: copy.actionLabel,
     actionUrl,
-    emailHtml: `<!doctype html>
-<html><body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#1f2937;background:#f3f4f6;margin:0;padding:24px">
-<main style="max-width:600px;margin:auto;background:#fff;border-radius:8px;padding:28px">
-<h1 style="font-size:24px;margin:0 0 20px">${escapeHtml(copy.title)}</h1>
-<p>Hi ${escapeHtml(input.recipientName || 'there')},</p>
+    emailHtml: brandedEmail({
+      title: escapeHtml(copy.title),
+      body: `<p>Hi ${escapeHtml(input.recipientName || 'there')},</p>
 <p>${escapeHtml(body)}</p>
 ${deadlineHtml}
-<p style="margin:28px 0"><a href="${escapeHtml(actionUrl)}" style="display:inline-block;background:#2563eb;color:#fff;padding:14px 22px;border-radius:6px;text-decoration:none;font-weight:600">${escapeHtml(copy.actionLabel)}</a></p>
-<p style="color:#6b7280;font-size:14px">You can always return to My Entries to check the current status.</p>
-</main></body></html>`,
+${brandedEmailButton(escapeHtml(actionUrl), escapeHtml(copy.actionLabel))}
+<p style="color:#6b7280;font-size:14px">You can always return to My Entries to check the current status.</p>`,
+    }),
   };
 }
 

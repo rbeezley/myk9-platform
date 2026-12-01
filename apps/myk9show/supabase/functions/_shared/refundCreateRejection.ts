@@ -13,6 +13,7 @@
 // attempt stays pending; Check status re-lists the intent and retries on the
 // same key, which is safe.
 
+import { REFUND_APPROVAL_PLACE_HTML } from './refundAlertCopy.ts';
 import type { RefundQueueDeps } from './refundRequests.ts';
 
 /** Stripe create errors that can never succeed for this charge. */
@@ -80,7 +81,7 @@ export async function failRejectedAttempt(
      <p>${
        alreadyRefunded
          ? 'The money already went back to the payer at Stripe, outside this queue. Check the payment in Stripe; if it is confirmed, press <strong>Resolve without refund</strong> on the request (a note is required). Approving again will be refused the same way.'
-         : 'Nothing was refunded. The attempt is marked failed and the request is back under <strong>Refunds awaiting approval</strong>: approve it again (a new attempt), or press <strong>Resolve without refund</strong> if it was honored another way.'
+         : `Nothing was refunded. The attempt is marked failed and the request is back under ${REFUND_APPROVAL_PLACE_HTML}: approve it again (a new attempt), or press <strong>Resolve without refund</strong> if it was honored another way.`
      }</p>`,
     {
       source,

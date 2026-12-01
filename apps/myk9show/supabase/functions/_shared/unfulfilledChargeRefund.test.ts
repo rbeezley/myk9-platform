@@ -116,7 +116,7 @@ describe('queueUnfulfilledChargeRefund (MYK9-963)', () => {
       expect(alerts[0].title).toBe(copy.title);
       expect(alerts[0].dedupeKey).toBe('refund-request-rr-963');
       expect(alerts[0].html).toContain('32.10 USD');
-      expect(alerts[0].html).toContain('Refunds awaiting approval');
+      expect(alerts[0].html).toContain('Waiting for you');
       expect(instructsManualRefund(`${alerts[0].title}. ${alerts[0].html}`)).toBe(false);
     }
   );

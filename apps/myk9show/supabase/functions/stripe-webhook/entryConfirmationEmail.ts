@@ -1,5 +1,5 @@
 import { brandedEmail } from '../_shared/brandedEmail.ts';
-import { buildEntryReceiptBody } from '../_shared/entryReceiptBody.ts';
+import { buildEntryReceiptBody, buildEntryReceiptPreview } from '../_shared/entryReceiptBody.ts';
 
 export interface StripeEntryConfirmationEmailData {
   exhibitorName: string;
@@ -30,6 +30,10 @@ export interface StripeEntryConfirmationEmailData {
 export function renderStripeEntryConfirmationEmail(data: StripeEntryConfirmationEmailData): string {
   return brandedEmail({
     title: 'Entry received',
+    preview: buildEntryReceiptPreview({
+      showName: data.showName,
+      confirmationNumber: data.confirmationNumber ?? null,
+    }),
     body: buildEntryReceiptBody({
       firstName: data.exhibitorName,
       confirmationNumber: data.confirmationNumber ?? null,

@@ -79,3 +79,22 @@ describe('brandedEmail (MYK9-2652)', () => {
     );
   });
 });
+
+describe('brandedEmail preview (MYK9-2654)', () => {
+  it('puts a hidden, padded preheader first in the body', () => {
+    const html = brandedEmail({ body: '<p>x</p>', preview: 'Juniper is accepted.' });
+    const first = html.match(/<body[^>]*>\s*(<div[^>]*>)(.*?)<\/div>/s);
+
+    expect(first?.[1]).toContain('display: none');
+    expect(first?.[1]).toContain('mso-hide: all');
+    expect(first?.[2]?.startsWith('Juniper is accepted.&#847;&zwnj;&nbsp;')).toBe(true);
+    expect(html.indexOf('Juniper is accepted.')).toBeLessThan(html.indexOf('>myK9Show</p>'));
+  });
+
+  it('adds nothing when there is no preview', () => {
+    const html = brandedEmail({ body: '<p>x</p>' });
+    expect(html).not.toContain('display: none');
+    expect(html).not.toContain('&#847;');
+    expect(brandedEmail({ body: '<p>x</p>', preview: '' })).toBe(html);
+  });
+});

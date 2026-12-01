@@ -197,6 +197,9 @@ export function buildTrialPacketEmailHtml(input: {
     title: `${showName} emergency trial packet${
       input.trialDate ? ` — ${escapeHtml(input.trialDate)}` : ''
     }`,
+    preview: `Print the emergency packet for ${showName}${
+      input.trialDate ? ` (${escapeHtml(input.trialDate)})` : ''
+    } and keep it in the trial box.`,
     body: `<div style="border:2px solid #991b1b;background:#fef2f2;padding:16px;margin:18px 0">
       <strong style="font-size:18px;color:#7f1d1d">PRINT IT AND PUT IT IN THE TRIAL BOX.</strong>
       <p style="margin-bottom:0">A PDF in email is not the final emergency fallback. The printed packet is.</p>

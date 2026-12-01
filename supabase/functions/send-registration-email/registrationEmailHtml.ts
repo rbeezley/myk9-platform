@@ -7,7 +7,7 @@
 // MYK9-2653: the layout is the shared receipt body, the same one the card receipt uses.
 
 import { brandedEmail } from '../_shared/brandedEmail.ts';
-import { buildEntryReceiptBody } from '../_shared/entryReceiptBody.ts';
+import { buildEntryReceiptBody, buildEntryReceiptPreview } from '../_shared/entryReceiptBody.ts';
 
 /** What a check or cash entry still owes, in plain words. null for any other payment. */
 export function payAtShowLine(
@@ -58,6 +58,7 @@ export function buildRegistrationEmailHtml(data: {
 }): string {
   return brandedEmail({
     title: 'Entry received',
+    preview: buildEntryReceiptPreview(data),
     body: buildEntryReceiptBody({
       firstName: data.firstName,
       confirmationNumber: data.confirmationNumber,

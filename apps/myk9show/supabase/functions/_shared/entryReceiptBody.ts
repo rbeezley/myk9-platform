@@ -55,6 +55,17 @@ export interface EntryReceiptBodyData {
   entriesUrl: string;
 }
 
+/** The inbox preview line for the receipt (MYK9-2654). Escaped; both callers pass it to brandedEmail. */
+export function buildEntryReceiptPreview(data: {
+  showName: string;
+  confirmationNumber: string | null;
+}): string {
+  const confirmation = data.confirmationNumber
+    ? ` Confirmation ${escapeHtml(data.confirmationNumber)}.`
+    : '';
+  return `We received your entry for ${escapeHtml(data.showName)}.${confirmation}`;
+}
+
 function formatCurrency(cents: number): string {
   return `$${(cents / 100).toFixed(2)}`;
 }

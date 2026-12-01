@@ -380,3 +380,20 @@ describe('judge changed email: vacancy, wording, link', () => {
     expect(body).not.toContain('<a ');
   });
 });
+
+describe('renderHtmlEmail preview (MYK9-2654)', () => {
+  const preheader = (html: string) =>
+    html.match(/<body[^>]*>\s*<div style="display: none[^"]*">(.*?)&#847;/s)?.[1];
+
+  it('previews the first paragraph of the message, escaped and trimmed to one line', () => {
+    const html = renderHtmlEmail('S', 'The judge for <Novice> changed.\n\nSecond paragraph.', '');
+    expect(preheader(html)).toBe('The judge for &lt;Novice&gt; changed.');
+
+    const greeted = renderHtmlEmail('S', 'Hi Jamie,\n\nThe judge changed.', '');
+    expect(preheader(greeted)).toBe('The judge changed.');
+
+    const long = renderHtmlEmail('S', 'word '.repeat(60), '');
+    expect(preheader(long)?.length).toBeLessThanOrEqual(112);
+    expect(preheader(long)?.endsWith('…')).toBe(true);
+  });
+});

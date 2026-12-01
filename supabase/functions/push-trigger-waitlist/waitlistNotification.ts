@@ -104,6 +104,13 @@ export function buildWaitlistNotificationContent(input: {
     actionUrl,
     emailHtml: brandedEmail({
       title: escapeHtml(copy.title),
+      ...(input.eventType === 'offered'
+        ? {
+            preview: escapeHtml(
+              `A spot opened for ${input.dogName} in ${entryClass}.${deadline ? ` Claim it by ${deadline}.` : ''}`
+            ),
+          }
+        : {}),
       body: `<p>Hi ${escapeHtml(input.recipientName || 'there')},</p>
 <p>${escapeHtml(body)}</p>
 ${deadlineHtml}

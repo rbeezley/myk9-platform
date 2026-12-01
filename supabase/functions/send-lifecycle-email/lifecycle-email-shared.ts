@@ -277,7 +277,27 @@ export function renderHtmlEmail(subject: string, body: string, secretaryNote: st
         `<p style="margin:0 0 4px;font-weight:600;">From the show secretary</p>${paragraphs(secretaryNote)}`
       )
     : '';
-  return brandedEmail({ title: escapeHtml(subject), body: `${paragraphs(body)}${note}` });
+  return brandedEmail({
+    title: escapeHtml(subject),
+    preview: previewLine(body),
+    body: `${paragraphs(body)}${note}`,
+  });
+}
+
+/** A paragraph that is only a greeting, e.g. "Hi Jamie," or "Hi there,". */
+const GREETING = /^(hi|hello|dear)\b[^.!?]*,$/i;
+
+/**
+ * The first real paragraph of the message (skipping the "Hi Jamie," greeting every
+ * lifecycle email opens with) as one line of at most 110 characters, escaped.
+ */
+function previewLine(body: string): string {
+  const first =
+    body
+      .split(/\n{2,}/)
+      .map(p => p.replace(/\s+/g, ' ').trim())
+      .find(p => p && !GREETING.test(p)) ?? '';
+  return escapeHtml(first.length > 110 ? `${first.slice(0, 109).trimEnd()}…` : first);
 }
 
 function paragraphs(value: string): string {

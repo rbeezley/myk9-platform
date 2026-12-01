@@ -70,6 +70,7 @@ export function generateEntryDecisionEmail(data: EntryDecisionData): string {
 
   return brandedEmail({
     title: 'Your entry decision',
+    preview: entryDecisionPreview(data, statusStyles),
     body: `<p style="margin: 0 0 8px;">Hi ${escapeHtml(data.exhibitorName)},</p>
         <p style="margin: 0 0 24px;">Here is the decision for your entries at <strong>${escapeHtml(data.showName)}</strong>${data.showDate ? ` on ${escapeHtml(data.showDate)}` : ''}.</p>
         <table style="width: 100%; border-collapse: collapse; margin-bottom: 24px;">
@@ -98,6 +99,26 @@ export function generateEntryDecisionEmail(data: EntryDecisionData): string {
         ${hasMissingInfo ? `<p style="color: #78350f; font-size: 14px; margin-top: 8px;">One or more entries require additional information — please see the secretary's message above.</p>` : ''}`,
     footerNote: 'This email was sent by myK9Show',
   });
+}
+
+/**
+ * The inbox preview line (MYK9-2654): one entry names its dog and class; several are
+ * counted by decision. Escaped.
+ */
+function entryDecisionPreview(
+  data: EntryDecisionData,
+  styles: Record<string, { label: string }>
+): string {
+  const label = (status: string) => (styles[status] ?? styles.pending).label.toLowerCase();
+  const [only] = data.entries;
+  if (data.entries.length === 1 && only) {
+    const verb = only.status === 'missing_info' ? 'needs more info' : `is ${label(only.status)}`;
+    return escapeHtml(`${only.dogName} ${verb} for ${only.className}.`);
+  }
+  const counts = new Map<string, number>();
+  for (const e of data.entries) counts.set(e.status, (counts.get(e.status) ?? 0) + 1);
+  const summary = [...counts].map(([status, n]) => `${n} ${label(status)}`).join(', ');
+  return escapeHtml(`Your entry decision for ${data.showName}: ${summary}.`);
 }
 
 /**

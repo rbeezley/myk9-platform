@@ -120,3 +120,20 @@ describe('buildRegistrationEmailHtml confirmation number', () => {
     expect(html).not.toContain('Confirmation Number');
   });
 });
+
+describe('buildRegistrationEmailHtml preview (MYK9-2654)', () => {
+  const preheader = (html: string) =>
+    html.match(/<body[^>]*>\s*<div style="display: none[^"]*">(.*?)&#847;/s)?.[1];
+
+  it('previews the show and confirmation number, escaped', () => {
+    const html = buildRegistrationEmailHtml({ ...base, showName: 'Fall <Trial>' });
+    expect(preheader(html)).toBe(
+      'We received your entry for Fall &lt;Trial&gt;. Confirmation CONF-1234.'
+    );
+  });
+
+  it('leaves the confirmation out when there is none', () => {
+    const html = buildRegistrationEmailHtml({ ...base, confirmationNumber: null });
+    expect(preheader(html)).toBe('We received your entry for ' + base.showName + '.');
+  });
+});

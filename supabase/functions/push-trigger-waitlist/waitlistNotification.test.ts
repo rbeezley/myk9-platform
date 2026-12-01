@@ -242,3 +242,31 @@ describe('redactWaitlistDeliveryError', () => {
     expect(redactWaitlistDeliveryError({ channel: 'push', statusCode: 410 })).toBe('push_http_410');
   });
 });
+
+describe('offered preview (MYK9-2654)', () => {
+  const preheader = (html: string) =>
+    html.match(/<body[^>]*>\s*<div style="display: none[^"]*">(.*?)&#847;/s)?.[1];
+
+  const build = (eventType: 'offered' | 'reminder') =>
+    buildWaitlistNotificationContent({
+      eventType,
+      waitlistEntryId: payload.waitlist_entry_id,
+      recipientName: 'Taylor',
+      dogName: 'Scout <3',
+      className: 'Novice Interior',
+      showName: 'Summer Scent Trial',
+      expiresAt: '2026-07-15T18:00:00.000Z',
+      timezone: 'America/Denver',
+      appOrigin: 'https://myk9show.com',
+    });
+
+  it('names the dog, class and deadline, escaped', () => {
+    expect(preheader(build('offered').emailHtml)).toBe(
+      'A spot opened for Scout &lt;3 in Novice Interior. Claim it by Jul 15, 2026, 12:00 PM.'
+    );
+  });
+
+  it('only the offered event carries a preview', () => {
+    expect(preheader(build('reminder').emailHtml)).toBeUndefined();
+  });
+});

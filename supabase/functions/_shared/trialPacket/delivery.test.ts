@@ -215,3 +215,27 @@ describe('trial packet delivery rules', () => {
     expect(isValidTrialDate('../../etc/passwd')).toBe(false);
   });
 });
+
+describe('trial packet email preview (MYK9-2654)', () => {
+  const preheader = (html: string) =>
+    html.match(/<body[^>]*>\s*<div style="display: none[^"]*">(.*?)&#847;/s)?.[1];
+
+  const input = {
+    showName: '<Prairie & Fall>',
+    generatedAt: '2026-08-20T22:00:00.000Z',
+    signedUrl: 'https://storage.example/packet?token=abc',
+    expiresAt: '2026-10-19T22:00:00.000Z',
+  };
+
+  it('tells the reader to print it, escaped', () => {
+    expect(preheader(buildTrialPacketEmailHtml(input))).toBe(
+      'Print the emergency packet for &lt;Prairie &amp; Fall&gt; and keep it in the trial box.'
+    );
+  });
+
+  it('names the trial day when there is one', () => {
+    expect(preheader(buildTrialPacketEmailHtml({ ...input, trialDate: 'Sat <1>' }))).toBe(
+      'Print the emergency packet for &lt;Prairie &amp; Fall&gt; (Sat &lt;1&gt;) and keep it in the trial box.'
+    );
+  });
+});

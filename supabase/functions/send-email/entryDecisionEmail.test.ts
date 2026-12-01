@@ -28,3 +28,30 @@ describe('generateEntryDecisionEmail status labels', () => {
     expect(badge(generateEntryDecisionEmail(data(status)))).toBe(label);
   });
 });
+
+describe('generateEntryDecisionEmail preview (MYK9-2654)', () => {
+  const preheader = (html: string) =>
+    html.match(/<body[^>]*>\s*<div style="display: none[^"]*">(.*?)&#847;/s)?.[1];
+
+  it('names the dog and class for one entry', () => {
+    expect(preheader(generateEntryDecisionEmail(data('accepted')))).toBe(
+      'Ditto is accepted for Novice A.'
+    );
+  });
+
+  it('counts the decisions for several entries and escapes the show name', () => {
+    const base = data('accepted');
+    const [first] = base.entries;
+    const html = generateEntryDecisionEmail({
+      ...base,
+      showName: 'Fall <Trial>',
+      entries: [
+        ...base.entries,
+        { ...first!, entryId: 'entry-2', dogName: 'Bee', status: 'waitlisted' },
+      ],
+    });
+    expect(preheader(html)).toBe(
+      'Your entry decision for Fall &lt;Trial&gt;: 1 accepted, 1 waitlisted.'
+    );
+  });
+});

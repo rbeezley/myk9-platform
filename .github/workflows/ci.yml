@@ -386,6 +386,7 @@ jobs:
           pnpm qa:ci-concurrency:test
           pnpm qa:merge-queue:test
           pnpm qa:deploy-picker:test
+          pnpm qa:deploy-probe:test
           pnpm qa:shared-rules:test
           pnpm qa:shared-rules
 

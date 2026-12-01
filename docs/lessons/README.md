@@ -241,7 +241,9 @@ A vitest **`Test timed out in Nms`** names the `it()` — line `72:3`, the openi
 
 ## deploy-probe-unique-string
 
-**Guard:** human-only: choosing a probe string is a judgment
+**Guard:** `scripts/qa/deploy-probe.ts`
+
+`pnpm qa:deploy-probe --string "<phrase>"` refuses a phrase already in the base tree and crawls the chunk graph; choosing the phrase stays a judgment.
 
 **A "is my fix deployed?" probe must match a string that exists ONLY in that change.** Grepping the deployed bundle for a phrase the change _touches_ proves nothing if the phrase predates it, and it fails in the direction that wastes the most time: it reports the fix as missing (or present) on evidence about some other code entirely. On 2026-08-31 I probed for `"restored by an administrator from Admin"`, which also lives in `apps/myk9show/src/components/dogs/common/deleteDogDialogCopy.ts:51` and was already present at `0f974754e~1` — I concluded MYK9-283 was "still reproducing" on a build that did not contain it, and retracted a diagnosis that had been correct. Pick a phrase introduced by the diff and confirm it is absent from `origin/main~1` before trusting either answer, and remember the bundle is split: crawl the chunk graph from `index.html`, since a lazily-loaded page chunk will not appear in the entry chunk. A deploy TIMESTAMP is not a substitute — see the `get_edge_function` rule above for the same principle on the functions side.
 

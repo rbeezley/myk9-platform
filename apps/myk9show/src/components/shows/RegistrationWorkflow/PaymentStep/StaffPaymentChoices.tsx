@@ -95,6 +95,7 @@ type StaffPaymentChoicesProps = Pick<
   | 'acceptedMethods'
   | 'juniorFee'
   | 'allowFreeEntry'
+  | 'allowDeskPayment'
 > & {
   /** MYK9-2149: money a confirmed read says the exhibitor's form already holds, or null. */
   formHeldCents?: number | null | undefined;
@@ -130,6 +131,7 @@ export const StaffPaymentChoices: React.FC<StaffPaymentChoicesProps> = ({
   acceptedMethods,
   juniorFee = null,
   allowFreeEntry = false,
+  allowDeskPayment = false,
   formHeldCents = null,
 }) => {
   const { fields, update } = usePaymentDetailsFields(getInitialDetails, onPaymentDetailsChange);
@@ -233,57 +235,59 @@ export const StaffPaymentChoices: React.FC<StaffPaymentChoicesProps> = ({
             )}
           </ChoiceGroup>
         )}
-        <PermissionGuard
-          permission={REGISTRATION_PERMISSIONS.MARK_PAYMENT}
-          roles={STAFF_ROLES}
-          showFallback={false}
-        >
-          <ChoiceGroup id="staff-payment-paid" title="Paid with the entry">
-            {paymentMethod === 'secretary_paid' && !fields.receivedMethod && (
-              <p role="status" className="text-sm text-muted-foreground">
-                Choose whether a check or cash came with this entry.
-              </p>
-            )}
-            {card(
-              'check_received',
-              FileCheck,
-              'Check received',
-              'A check came with the entry form.',
-              PAID_BADGE
-            )}
-            {isSelected('check_received') &&
-              receivedDetails('check_received', 'Check number', '1234')}
-            {card(
-              'cash_received',
-              Banknote,
-              'Cash received',
-              'Cash came with the entry form.',
-              PAID_BADGE
-            )}
-            {isSelected('cash_received') &&
-              receivedDetails('cash_received', 'Receipt #', 'Receipt #123')}
-            {card(
-              'group_payment',
-              Users,
-              'Paid by a club or group',
-              'A club or group organizer paid for this entry.',
-              PAID_BADGE
-            )}
-            {isSelected('group_payment') && (
-              <ChoiceDetails>
-                <div>
-                  <Label htmlFor="group-reference">Club or group reference</Label>
-                  <Input
-                    id="group-reference"
-                    value={fields.groupReference}
-                    onChange={e => update({ groupReference: e.target.value })}
-                    placeholder="Club payment batch #123"
-                  />
-                </div>
-              </ChoiceDetails>
-            )}
-          </ChoiceGroup>
-        </PermissionGuard>
+        {allowDeskPayment && (
+          <PermissionGuard
+            permission={REGISTRATION_PERMISSIONS.MARK_PAYMENT}
+            roles={STAFF_ROLES}
+            showFallback={false}
+          >
+            <ChoiceGroup id="staff-payment-paid" title="Paid with the entry">
+              {paymentMethod === 'secretary_paid' && !fields.receivedMethod && (
+                <p role="status" className="text-sm text-muted-foreground">
+                  Choose whether a check or cash came with this entry.
+                </p>
+              )}
+              {card(
+                'check_received',
+                FileCheck,
+                'Check received',
+                'A check came with the entry form.',
+                PAID_BADGE
+              )}
+              {isSelected('check_received') &&
+                receivedDetails('check_received', 'Check number', '1234')}
+              {card(
+                'cash_received',
+                Banknote,
+                'Cash received',
+                'Cash came with the entry form.',
+                PAID_BADGE
+              )}
+              {isSelected('cash_received') &&
+                receivedDetails('cash_received', 'Receipt #', 'Receipt #123')}
+              {card(
+                'group_payment',
+                Users,
+                'Paid by a club or group',
+                'A club or group organizer paid for this entry.',
+                PAID_BADGE
+              )}
+              {isSelected('group_payment') && (
+                <ChoiceDetails>
+                  <div>
+                    <Label htmlFor="group-reference">Club or group reference</Label>
+                    <Input
+                      id="group-reference"
+                      value={fields.groupReference}
+                      onChange={e => update({ groupReference: e.target.value })}
+                      placeholder="Club payment batch #123"
+                    />
+                  </div>
+                </ChoiceDetails>
+              )}
+            </ChoiceGroup>
+          </PermissionGuard>
+        )}
 
         {(showCheck || showCash) && (
           <ChoiceGroup id="staff-payment-unpaid" title="Not paid yet">

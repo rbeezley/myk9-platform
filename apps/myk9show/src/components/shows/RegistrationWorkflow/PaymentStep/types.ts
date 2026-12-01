@@ -125,6 +125,11 @@ export interface PaymentMethodSelectorProps {
    * only from them). Defaults to false, so a caller that forgets it hides the option.
    */
   allowFreeEntry?: boolean | undefined;
+  /**
+   * MYK9-2520: offer the paid-at-desk choices only to officials of THIS show's club
+   * (a code held at another club records nothing here). Defaults to false.
+   */
+  allowDeskPayment?: boolean | undefined;
 }
 
 /** Props for the SecretaryPaymentManagement sub-component. */
@@ -133,6 +138,11 @@ export interface SecretaryPaymentManagementProps {
   paymentMethod: PaymentMethod | '';
   /** The Payment Method list's own handler: one way to record a payment. */
   onPaymentMethodChange: (method: PaymentMethod) => void;
+  /**
+   * MYK9-2520: may this person record money taken at the desk? The server refuses
+   * "Paid by cash or check" from anyone else, so the shortcut is not offered.
+   */
+  allowDeskPayment?: boolean | undefined;
 }
 
 /** Shared payment messaging for the wizard's Stripe handoff. */

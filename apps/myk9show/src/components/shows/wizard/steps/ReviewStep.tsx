@@ -16,6 +16,7 @@ import { useClubStore } from '@/store/clubStore';
 import { useResolvePersonName } from '@/hooks/useResolvePersonName';
 import { format } from 'date-fns';
 import { formatFee } from '@/utils/format';
+import { printableDayOfFee } from '@/features/_shared/dayOfFee';
 import { formatTrialTypeLabel } from '@/types/template.types';
 import { countLabel } from '@/utils/pluralize';
 import type { WizardTrialView } from '@/utils/wizardTrialNames';
@@ -59,6 +60,7 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
 }) => {
   const { show, trials, judgeDetails, markStepCompleted, setCurrentStep, allowedSteps } =
     useWizardStore();
+  const dayOfFee = printableDayOfFee(show.dayOfShowFee);
   // Edit modes can lock steps (add-classes: no Show Details / Trials). Their edit links and
   // the notices that only link to them are not offered, rather than rendered as dead buttons.
   const canEditDetails = scope === 'full' && isWizardStepAllowed(allowedSteps, 0);
@@ -324,7 +326,10 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
 
                 <div>
                   <div className="text-sm text-muted-foreground">Day-of-Show Fee</div>
-                  <div className="text-foreground font-medium">{formatFee(show.dayOfShowFee)}</div>
+                  <div className="text-foreground font-medium">
+                    {/* A blank or 0 day-of fee follows the pre-entry fee; never "$0.00" (MYK9-2644). */}
+                    {dayOfFee === null ? 'None (pre-entry fee applies)' : formatFee(dayOfFee)}
+                  </div>
                 </div>
 
                 <ReviewJuniorHandlerFee show={show} />

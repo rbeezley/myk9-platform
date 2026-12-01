@@ -55,11 +55,14 @@ export function scan(command: string): Scan {
   const pending: Array<{ record: Heredoc; stripTabs: boolean }> = [];
   let word = '';
   let inWord = false;
+  // A word with any quoted or escaped part is never an fd prefix (`sleep "60">/dev/null`).
+  let wordQuoted = false;
   let i = 0;
   const flush = () => {
     if (inWord) tokens.push({ text: word, op: false });
     word = '';
     inWord = false;
+    wordQuoted = false;
   };
   const skipHeredocBodies = () => {
     for (const { record, stripTabs } of pending) {
@@ -83,6 +86,7 @@ export function scan(command: string): Scan {
       const stop = end === -1 ? command.length : end;
       word += command.slice(i + 1, stop);
       inWord = true;
+      wordQuoted = true;
       i = stop + 1;
       continue;
     }
@@ -90,11 +94,15 @@ export function scan(command: string): Scan {
       const quoted = readDoubleQuoted(command, i + 1);
       word += quoted.text;
       inWord = true;
+      wordQuoted = true;
       i = quoted.end + 1;
       continue;
     }
     if (ch === '\\' && i + 1 < command.length) {
-      if (command[i + 1] !== '\n') word += command[i + 1];
+      if (command[i + 1] !== '\n') {
+        word += command[i + 1];
+        wordQuoted = true;
+      }
       inWord = inWord || command[i + 1] !== '\n';
       i += 2;
       continue;
@@ -129,13 +137,15 @@ export function scan(command: string): Scan {
     }
     // Unquoted redirections (`>out`, `2>&1`, `&>f`, `>>f`, `<f`) end the word before them, so
     // `read -r path<paths.txt` judges `path` and the target is its own word. `2>&1` and
-    // `&>file` are redirections, not the `&` operator. A bare digit word is the fd prefix.
+    // `&>file` are redirections, not the `&` operator. Only an unquoted single digit is an fd
+    // prefix: zsh reads `sleep 60>/dev/null` as `sleep 60`, and a guard should see the 60.
     const redirect = /^(&>>?|>>|>&|<&|<>|[<>])/.exec(command.slice(i, i + 3))?.[0];
     if (redirect) {
-      const fd = inWord && /^[0-9]+$/.test(word) ? word : '';
+      const fd = inWord && !wordQuoted && /^[0-9]$/.test(word) ? word : '';
       if (!fd) flush();
       word = '';
       inWord = false;
+      wordQuoted = false;
       tokens.push({ text: fd + redirect, op: false });
       i += redirect.length;
       continue;

@@ -25,6 +25,8 @@ const REFUSE: Array<[string, string]> = [
   ['echo $(sleep 60)', 'sleep'],
   ['sleep 60 >/dev/null 2>&1', 'sleep'],
   ['sleep 30 &>/dev/null', 'sleep'],
+  ['sleep 60>/dev/null', 'sleep'],
+  ['sleep "60">/dev/null', 'sleep'],
   ['for i in 1 2 3; do gh pr checks 1; sleep 5; done', 'sleep-in-loop'],
   ['cat <<EOF > f\nhello\nEOF\nsleep 60', 'sleep'],
   ['read -r x <<< "$line"\nsleep 60', 'sleep'],

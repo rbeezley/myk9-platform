@@ -237,9 +237,9 @@ describe('enforce_show_publish_gate migration text', () => {
     );
   });
 
-  it('fires on INSERT and on UPDATE OF status, either entry date or the online switch (MYK9-716, MYK9-979)', () => {
+  it('fires on INSERT and on UPDATE OF status, either entry date or time, or the online switch (MYK9-716, MYK9-979, MYK9-2675)', () => {
     expect(triggerSql()).toMatch(
-      /BEFORE INSERT OR UPDATE OF status, entry_open_date, entry_close_date, online_entries_enabled ON public\.shows/
+      /BEFORE INSERT OR UPDATE OF status, entry_open_date, entry_open_time, entry_close_date, entry_close_time, online_entries_enabled ON public\.shows/
     );
   });
 

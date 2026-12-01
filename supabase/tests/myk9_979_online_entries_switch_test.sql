@@ -85,7 +85,7 @@ BEGIN
     CROSS JOIN LATERAL unnest(t.tgattr::int2[]) AS col(attnum)
     JOIN pg_attribute a ON a.attrelid = t.tgrelid AND a.attnum = col.attnum
    WHERE t.tgrelid = 'public.shows'::regclass AND t.tgname = 'trg_enforce_show_publish_gate';
-  IF v_columns IS DISTINCT FROM 'entry_close_date,entry_open_date,online_entries_enabled,status' THEN
+  IF v_columns IS DISTINCT FROM 'entry_close_date,entry_close_time,entry_open_date,entry_open_time,online_entries_enabled,status' THEN
     RAISE EXCEPTION 'FAIL wiring: trg_enforce_show_publish_gate fires on UPDATE OF %', v_columns;
   END IF;
 

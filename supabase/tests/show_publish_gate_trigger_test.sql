@@ -102,8 +102,8 @@ BEGIN
   -- its window after publishing (the function ignores unchanged dates).
   -- MYK9-979: and online_entries_enabled, so turning online entries on for a
   -- public show re-checks Stripe readiness.
-  IF v_columns IS DISTINCT FROM 'entry_close_date,entry_open_date,online_entries_enabled,status' THEN
-    RAISE EXCEPTION 'FAIL wiring: expected UPDATE OF status, entry_open_date, entry_close_date, online_entries_enabled, found %', v_columns;
+  IF v_columns IS DISTINCT FROM 'entry_close_date,entry_close_time,entry_open_date,entry_open_time,online_entries_enabled,status' THEN
+    RAISE EXCEPTION 'FAIL wiring: expected UPDATE OF status, entry_open_date, entry_open_time, entry_close_date, entry_close_time, online_entries_enabled, found %', v_columns;
   END IF;
   IF NOT v_has_insert THEN
     RAISE EXCEPTION 'FAIL wiring: expected the trigger to also fire on INSERT (create_show_with_children and createShow() both let the caller set status)';
@@ -111,7 +111,7 @@ BEGIN
   IF NOT v_has_update THEN
     RAISE EXCEPTION 'FAIL wiring: expected the trigger to fire on UPDATE';
   END IF;
-  RAISE NOTICE 'PASS wiring: BEFORE INSERT OR UPDATE OF status, entry_open_date, entry_close_date, online_entries_enabled on public.shows';
+  RAISE NOTICE 'PASS wiring: BEFORE INSERT OR UPDATE OF status, entry_open_date, entry_open_time, entry_close_date, entry_close_time, online_entries_enabled on public.shows';
 END;
 $$;
 

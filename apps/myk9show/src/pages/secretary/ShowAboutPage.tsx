@@ -54,9 +54,9 @@ export default function ShowAboutPage() {
         // `scroll-mt-20` only: `target:` styles never fire on a router `<Link>` (MYK9-630 round 5).
         className="grid scroll-mt-20 grid-cols-1 gap-3 rounded-md sm:grid-cols-2"
       >
-        {canManageShow && (
-          // MYK9-2643: the "what is still needed" lists live in ONE place, Show Desk's Ready for
-          // show day checklist. Only a pointer stays here.
+        {canManageShow && show.status === 'draft' && (
+          // MYK9-2643: the "what is still needed" lists live in ONE place, Show Desk. Only a
+          // pointer stays here, and only while the show is still a draft.
           <p className="sm:col-span-2 text-sm text-muted-foreground">
             Anything still needed before you publish is listed on{' '}
             <Link

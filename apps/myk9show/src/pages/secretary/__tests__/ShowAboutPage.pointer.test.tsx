@@ -4,11 +4,16 @@ import { render } from '@/test/utils/testUtils';
 import type { Show } from '@/types/show-types';
 import ShowAboutPage from '../ShowAboutPage';
 
-const harness = vi.hoisted(() => ({ canManageShow: true }));
+const harness = vi.hoisted(() => ({ canManageShow: true, status: 'draft' }));
 
 vi.mock('@/components/shows/ShowDetails/showManagementOutlet', () => ({
   useShowManagementOutlet: () => ({
-    show: { id: 'show-1', name: 'Heartland', clubId: 'club-1', status: 'draft' } as unknown as Show,
+    show: {
+      id: 'show-1',
+      name: 'Heartland',
+      clubId: 'club-1',
+      status: harness.status,
+    } as unknown as Show,
     canManageShow: harness.canManageShow,
     judges: [],
     managerEntryCount: 0,
@@ -42,5 +47,12 @@ describe('ShowAboutPage requirement lists (MYK9-2643)', () => {
       'href',
       '/shows/show-1'
     );
+  });
+
+  it('drops the pointer once the show is past draft', () => {
+    harness.status = 'published';
+    render(<ShowAboutPage />);
+    expect(screen.queryByRole('link', { name: 'Show Desk' })).toBeNull();
+    harness.status = 'draft';
   });
 });

@@ -43,7 +43,7 @@ interface ShowStatusPillProps {
   /** Publishing requires the club's Stripe payouts. Omitting this does NOT
    * skip the gate — publish fails closed without a club. */
   clubId?: string;
-  /** MYK9-2198: opens the "Before you can publish" list (the About tab) when something blocks. */
+  /** MYK9-2198: opens the "Before you can publish" list (on Show Desk, MYK9-2643) when something blocks. */
   onSeeBlockers?: () => void;
   /** Render the status as plain text in a sentence (the header's status line, MYK9-1282) instead
    * of a coloured pill. The status-change menu is the same either way. */

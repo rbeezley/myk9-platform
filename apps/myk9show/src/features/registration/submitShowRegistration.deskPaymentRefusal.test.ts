@@ -64,8 +64,8 @@ describe('submitShowRegistration refuses a held desk payment from a caller who m
     }
   );
 
-  it('does not refuse a caller who may record money', async () => {
-    const { params, createShowRegistration } = makeParams({ canRecordDeskPayment: true });
+  it.each([true, undefined])('does not refuse when canRecordDeskPayment is %s', async can => {
+    const { params, createShowRegistration } = makeParams({ canRecordDeskPayment: can });
     params.deps.submitShowEntries = vi
       .fn()
       .mockResolvedValue({ entries: [], outcomes: [], registrationId: 'db-reg-1' });
@@ -75,8 +75,24 @@ describe('submitShowRegistration refuses a held desk payment from a caller who m
     expect(createShowRegistration).toHaveBeenCalledTimes(1);
   });
 
-  it('does not refuse a method that is not paid at the desk', async () => {
-    const { params, createShowRegistration } = makeParams({ paymentMethod: 'check' });
+  it('does not refuse a plain check with no payment record to send', async () => {
+    const { params, createShowRegistration } = makeParams({
+      paymentMethod: 'check',
+      paymentDetails: { receivedMethod: 'cash' },
+    });
+    params.deps.submitShowEntries = vi
+      .fn()
+      .mockResolvedValue({ entries: [], outcomes: [], registrationId: 'db-reg-1' });
+
+    await submitShowRegistration(params);
+
+    expect(createShowRegistration).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not refuse a $0 desk submission', async () => {
+    const { params, createShowRegistration } = makeParams({
+      showFeeInfo: { preEntryFee: '0', dayOfShowFee: '0', startDate: '2026-05-01' },
+    });
     params.deps.submitShowEntries = vi
       .fn()
       .mockResolvedValue({ entries: [], outcomes: [], registrationId: 'db-reg-1' });

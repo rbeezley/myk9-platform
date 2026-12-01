@@ -166,7 +166,12 @@ export async function submitShowRegistration({
   // before anything is written.
   if (!useFormMoney) {
     // MYK9-2656: before the registration submit and the enrollment, so a refusal writes nothing.
-    assertMayRecordDeskPayment(paymentMethod, feeTotal, canRecordDeskPayment);
+    assertMayRecordDeskPayment(
+      paymentMethod,
+      paymentDetails,
+      entryInputs.map(entry => entry.registrationData.entryFee ?? 0),
+      canRecordDeskPayment
+    );
     assertReceivedMethodChosen(paymentMethod, paymentDetails, feeTotal);
   }
   const receivedMethod =

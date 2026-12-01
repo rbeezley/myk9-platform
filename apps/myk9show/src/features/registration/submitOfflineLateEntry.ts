@@ -192,7 +192,12 @@ export async function submitOfflineLateEntry({
     0
   );
   // MYK9-2656: refused before any local write when the caller may not record money.
-  assertMayRecordDeskPayment(paymentMethod, feeTotal, canRecordDeskPayment);
+  assertMayRecordDeskPayment(
+    paymentMethod,
+    paymentDetails,
+    classSelections.flatMap(selection => selection.selectedClasses.map(cls => feeFor(cls.classId))),
+    canRecordDeskPayment
+  );
   assertReceivedMethodChosen(paymentMethod, paymentDetails, feeTotal);
   const receivedMethod = secretaryReceivedMethod(paymentMethod, paymentDetails);
   const entryPaymentStatus = paymentStatusFor(paymentMethod, paymentStatus);

@@ -1,3 +1,4 @@
+import { useAuthContext } from '@/hooks/useAuthContext';
 import { useRegistrationPermissions } from '@/hooks/useRegistrationPermissions';
 import { useCanUseDeskPaymentActions } from './useCanUseDeskPaymentActions';
 
@@ -13,4 +14,17 @@ export function useCanRecordDeskPayment(clubId: string | undefined): boolean {
   const { isSecretary, isSiteAdmin } = useRegistrationPermissions();
   const canUseDeskPaymentActions = useCanUseDeskPaymentActions(clubId);
   return isSiteAdmin || (isSecretary && canUseDeskPaymentActions);
+}
+
+/**
+ * MYK9-2656: the same answer for a submit guard, where an unresolved identity is its own state.
+ * `undefined` while the show's club or the caller's roles are not known yet (a cold offline
+ * boot), so the submit leaves the decision to the server instead of refusing a real secretary;
+ * a boolean only once both are known.
+ */
+export function useDeskPaymentRecordRight(clubId: string | undefined): boolean | undefined {
+  const { userWithRoles } = useAuthContext();
+  const canRecord = useCanRecordDeskPayment(clubId);
+  if (!clubId || !userWithRoles) return undefined;
+  return canRecord;
 }

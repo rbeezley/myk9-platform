@@ -99,7 +99,7 @@ export interface SubmitPaymentStepContext {
   classes: SubmitShowRegistrationParams['classes'];
   canAssignArmbands: boolean;
   /** MYK9-2656: whether the caller may record money; `false` refuses a held desk method. */
-  canRecordDeskPayment: boolean;
+  canRecordDeskPayment: boolean | undefined;
   showFeeInfo: PaymentStepShowFeeInfo;
   /** MYK9-879: dogs whose handler the exhibitor declared a junior (card checkout). */
   juniorHandlerDogIds: ReadonlySet<string>;

@@ -36,22 +36,23 @@ export function assertReceivedMethodChosen(
 }
 
 /**
- * MYK9-2656: a paid-at-desk method held from a resumed draft is refused BEFORE
- * anything is written when the caller may not record money (the same predicate
- * the wizard hides those choices with). The held method is never cleared or
- * rewritten; the server's own refusal stays as the backstop. `undefined` means
- * the caller did not say, so only the server decides.
+ * MYK9-2656: refused BEFORE anything is written when the caller may not record money. Mirrors
+ * the server's own refusal (submit_show_entries, MYK9-2520): a payment record would be sent
+ * (a received cash or check), or a paid-at-desk method carries a fee above zero on any entry.
+ * The held method is never cleared or rewritten; the server stays the backstop. `undefined`
+ * means the caller could not tell (club or roles unresolved), so only the server decides.
  */
 export function assertMayRecordDeskPayment(
   paymentMethod: PaymentMethod | undefined,
-  totalDollars: number,
+  paymentDetails: PaymentDetails | undefined,
+  entryFees: readonly number[],
   canRecordDeskPayment: boolean | undefined
 ): void {
-  if (
-    canRecordDeskPayment === false &&
-    totalDollars > 0 &&
-    (paymentMethod === 'secretary_paid' || paymentMethod === 'group_payment')
-  ) {
+  if (canRecordDeskPayment !== false) return;
+  const anyFee = entryFees.some(fee => fee > 0);
+  const paysAtDesk = paymentMethod === 'secretary_paid' || paymentMethod === 'group_payment';
+  const sendsPayment = anyFee && secretaryReceivedMethod(paymentMethod, paymentDetails) !== null;
+  if (sendsPayment || (paysAtDesk && anyFee)) {
     throw new PlainEntryError(DESK_PAYMENT_NOT_ALLOWED_MESSAGE);
   }
 }

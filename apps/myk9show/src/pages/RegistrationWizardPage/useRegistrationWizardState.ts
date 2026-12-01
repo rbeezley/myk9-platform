@@ -58,7 +58,7 @@ import {
 } from '@/features/registration/selectedDogsOwner';
 import { useClearFormMoneyOnOwnerChange } from './useClearFormMoneyOnOwnerChange';
 import { useDeskFormHeldCents } from '@/components/shows/RegistrationWorkflow/PaymentStep/useDeskFormHeldCents';
-import { useCanRecordDeskPayment } from '@/components/shows/RegistrationWorkflow/PaymentStep/useCanRecordDeskPayment';
+import { useDeskPaymentRecordRight } from '@/components/shows/RegistrationWorkflow/PaymentStep/useCanRecordDeskPayment';
 import type { DeskFormOutcome } from '@/features/registration/deskFormDue';
 import { resolveWizardTitles } from './wizardTitles';
 import { isShowDeskLateEntryMode, resolveRegistrationExit } from '../RegistrationWizardPage.routes';
@@ -196,8 +196,8 @@ export function useRegistrationWizardState() {
   const addItem = useCartStore(state => state.addItem);
   const abandonCart = useCartStore(state => state.abandonCart);
   const currentShow = useMemo(() => shows.find(s => s.id === showId), [shows, showId]);
-  // MYK9-2656: a held paid-at-desk method is refused at submit when this is false.
-  const canRecordDeskPayment = useCanRecordDeskPayment(currentShow?.clubId);
+  // MYK9-2656: a held paid-at-desk method is refused at submit when this is false (undefined: unresolved).
+  const canRecordDeskPayment = useDeskPaymentRecordRight(currentShow?.clubId);
   // The show store carries no trials (`StoreShow`, MYK9-676); the zone comes
   // from the trial store (MYK9-642 J-F1).
   // `isReady` is the second half (L-F1): mid-hydration the hook still answers,

@@ -2,10 +2,10 @@ import type { ArmbandAssignment } from '@/components/shows/RegistrationWorkflow/
 import {
   getShowEntryFee,
   parseJuniorHandlerFee,
-  showDayOfShowContext,
+  showTakesDayOfEntryNow,
   type ShowFeeInfo,
 } from '@/components/shows/RegistrationWorkflow/PaymentStep/utils';
-import { currentCalendarDate, isDayOfShowEntry } from '@/features/_shared/isDayOfShowEntry';
+import { currentCalendarDate } from '@/features/_shared/isDayOfShowEntry';
 import { getTrialTimezone } from '@/features/registries';
 import {
   replicatedArmbandsTable,
@@ -160,7 +160,7 @@ export async function submitOfflineLateEntry({
   // sibling wizard path recorded the opposite fact about the same entry.
   // Evaluated once so every entry in one submission lands in the same bucket
   // even if the clock crosses midnight mid-loop.
-  const entryIsDayOfShow = isDayOfShowEntry(showDayOfShowContext(showFeeInfo));
+  const entryIsDayOfShow = showTakesDayOfEntryNow(showFeeInfo);
   const classesById = new Map(classes.map(cls => [cls.id, cls]));
   // MYK9-878: only where the show has a junior tier, and never on a waived entry.
   const chargeJuniorFee =

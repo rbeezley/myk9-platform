@@ -36,6 +36,8 @@ export interface ReplicatedShow extends ShowCloseRecord, ShowAscaFacts {
   isNationals?: boolean | undefined;
   acceptCheckPayments?: boolean | undefined;
   acceptCashPayments?: boolean | undefined;
+  /** shows.accepts_day_of_entries (MYK9-2644): false = pre-entry only. Absent reads as on. */
+  acceptsDayOfEntries?: boolean | undefined;
   onlineEntriesEnabled?: boolean | undefined;
   /** MYK9-1685 "This show uses…" switches (shows.uses_* / publishes_own_premium). */
   usesDeviceScoring?: boolean | undefined;

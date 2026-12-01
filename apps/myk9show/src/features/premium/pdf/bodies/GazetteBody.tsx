@@ -161,7 +161,11 @@ export function GazetteBody({ data, tokens }: Props) {
               <Text style={headerTextStyle}>Fees</Text>
             </View>
             <Text style={bodyTextStyle}>Pre-entry: ${f.fees.preEntry ?? '—'}</Text>
-            <Text style={bodyTextStyle}>Day-of: ${f.fees.dayOf ?? '—'}</Text>
+            {f.fees.preEntryOnly ? (
+              <Text style={bodyTextStyle}>{f.fees.preEntryOnly}</Text>
+            ) : (
+              f.fees.dayOf !== null && <Text style={bodyTextStyle}>Day-of: ${f.fees.dayOf}</Text>
+            )}
             <Text style={bodyTextStyle}>
               {f.fees.paymentMethods.join(' · ') || 'Payment to be announced'}
             </Text>

@@ -36,6 +36,8 @@ const generatedPremiumSchema = z.object({
     entryCloseDate: nullableText,
     preEntryFee: nullableAmount,
     dayOfFee: nullableAmount,
+    // MYK9-2644: optional so an older premium parses; without it zod would strip the switch.
+    acceptsDayOfEntries: z.boolean().nullable().optional(),
     acceptChecks: z.boolean(),
     acceptCash: z.boolean(),
     // MYK9-2220: optional so older premiums parse; without it zod would strip the limit.

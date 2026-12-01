@@ -93,6 +93,7 @@ export function replicatedToShow(replicated: ReplicatedShow): Show {
     stats: [], // Local-only: calculated
     acceptCheckPayments: replicated.acceptCheckPayments,
     acceptCashPayments: replicated.acceptCashPayments,
+    acceptsDayOfEntries: replicated.acceptsDayOfEntries,
     onlineEntriesEnabled: replicated.onlineEntriesEnabled,
     allowsWaitlist: replicated.allowsWaitlist,
     usesDeviceScoring: replicated.usesDeviceScoring,
@@ -227,6 +228,8 @@ export interface ShowInput extends ShowAscaFacts {
   confirmationMessage?: string | undefined;
   acceptCheckPayments?: boolean | undefined;
   acceptCashPayments?: boolean | undefined;
+  /** shows.accepts_day_of_entries (MYK9-2644); absent reads as on. */
+  acceptsDayOfEntries?: boolean | undefined;
   onlineEntriesEnabled?: boolean | undefined;
   /** MYK9-1685 "This show uses…" switches. */
   usesDeviceScoring?: boolean | undefined;

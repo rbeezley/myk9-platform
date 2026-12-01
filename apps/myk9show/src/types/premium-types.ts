@@ -107,6 +107,8 @@ export interface GeneratedPremium {
     entryCloseDate: string | null;
     preEntryFee: number | null;
     dayOfFee: number | null;
+    /** MYK9-2644: shows.accepts_day_of_entries; false prints "Pre-entry only". Absent reads as on. */
+    acceptsDayOfEntries?: boolean | null;
     acceptChecks: boolean;
     acceptCash: boolean;
     /** MYK9-2220: shows.max_total_entries; null or absent means no limit (UKC premiums print it). */

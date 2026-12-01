@@ -290,6 +290,7 @@ function buildLocalPremiumDraft(
       entryCloseDate: data.entryCloseDate || null,
       preEntryFee: currencyToNumber(data.preEntryFee),
       dayOfFee: currencyToNumber(data.dayOfShowFee),
+      acceptsDayOfEntries: data.acceptsDayOfEntries ?? true,
       acceptChecks: Boolean(data.acceptCheckPayments),
       acceptCash: Boolean(data.acceptCashPayments),
       maxTotalEntries: normalizeEntryLimit(data.maxTotalEntries),

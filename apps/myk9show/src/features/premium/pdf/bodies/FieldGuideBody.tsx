@@ -59,6 +59,7 @@ export function FieldGuideBody({ data, tokens }: Props) {
     f.entry.closes ||
     f.fees.preEntry ||
     f.fees.dayOf ||
+    f.fees.preEntryOnly ||
     f.recordingFee ||
     f.entryLimit ||
     f.classChanges ||
@@ -221,11 +222,16 @@ export function FieldGuideBody({ data, tokens }: Props) {
               <Text style={valueStyle}>{f.entry.closes}</Text>
             </View>
           )}
-          {(f.fees.preEntry || f.fees.dayOf) && (
+          {(f.fees.preEntry || f.fees.dayOf || f.fees.preEntryOnly) && (
             <View style={rowStyle}>
               <Text style={labelStyle}>Fees</Text>
               <Text style={valueStyle}>
-                Pre-entry ${f.fees.preEntry ?? '—'} · Day-of ${f.fees.dayOf ?? '—'}
+                Pre-entry ${f.fees.preEntry ?? '—'}
+                {f.fees.preEntryOnly
+                  ? ` · ${f.fees.preEntryOnly}`
+                  : f.fees.dayOf !== null
+                    ? ` · Day-of $${f.fees.dayOf}`
+                    : ''}
               </Text>
             </View>
           )}

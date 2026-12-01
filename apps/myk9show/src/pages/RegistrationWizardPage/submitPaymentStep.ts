@@ -71,6 +71,7 @@ export interface PaymentStepCartDeps {
 export interface PaymentStepShowFeeInfo {
   preEntryFee: string;
   dayOfShowFee?: string | undefined;
+  acceptsDayOfEntries?: boolean | undefined;
   startDate: string;
   entryOpenDate?: string | undefined;
   entryCloseDate?: string | undefined;

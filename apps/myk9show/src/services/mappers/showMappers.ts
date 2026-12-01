@@ -78,6 +78,8 @@ export const mapShowInputToUpdate = (input: Partial<ShowInput>): DbShowUpdate =>
   if (input.preEntryFee !== undefined) update.pre_entry_fee = parseFloat(input.preEntryFee) || null;
   if (input.dayOfShowFee !== undefined)
     update.day_of_show_fee = input.dayOfShowFee ? parseFloat(input.dayOfShowFee) : null;
+  if (input.acceptsDayOfEntries !== undefined)
+    update.accepts_day_of_entries = input.acceptsDayOfEntries;
   if (input.juniorHandlerFee !== undefined)
     update.junior_handler_fee = input.juniorHandlerFee ? parseFloat(input.juniorHandlerFee) : null;
   if (input.clubId !== undefined) update.club_id = input.clubId;
@@ -335,6 +337,7 @@ export const mapDatabaseToShow = (
     // wizard set both flags on the row.
     acceptCheckPayments: dbShow.accept_check_payments ?? undefined,
     acceptCashPayments: dbShow.accept_cash_payments ?? undefined,
+    acceptsDayOfEntries: dbShow.accepts_day_of_entries ?? undefined,
     onlineEntriesEnabled: dbShow.online_entries_enabled ?? undefined,
     ...showUsesFromRow(dbShow),
     ...showAscaFactsFromRow(dbShow),

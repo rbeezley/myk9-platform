@@ -239,6 +239,7 @@ TEST_FILES=(
   "$TEST_DIR/myk9_1929_class_change_request_test.sql"
   "$TEST_DIR/myk9_2122_undo_class_change_keeps_request_test.sql"
   "$TEST_DIR/myk9_2571_quote_class_change_fees_test.sql"
+  "$TEST_DIR/myk9_2644_accepts_day_of_entries_test.sql"
   "$TEST_DIR/myk9_2349_reverse_move_up_area5_element_guard_test.sql"
   "$TEST_DIR/myk9_778_no_owner_withdraw_after_show_completed_test.sql"
   "$TEST_DIR/myk9_2553_completed_show_staff_writes_test.sql"

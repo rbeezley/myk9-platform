@@ -10,6 +10,7 @@
  * Deliberately free of `@react-pdf/renderer` and font side effects: the public landing pages
  * import this module and must not pull the PDF runtime into the entry chunk.
  */
+import { dayOfFeeStatement } from '@/features/_shared/dayOfFeeStatement';
 import { stripPlaceholderNarrative } from './premiumNarratives';
 import { buildMonogram } from './premiumMonogram';
 import { formatPremiumClassLabel } from './premiumClassLabel';
@@ -345,7 +346,10 @@ export interface PremiumFacts {
   startDate: string;
   fees: {
     preEntry: number | null;
+    /** Null when there is no day-of fee to print (blank, 0, or a pre-entry-only show). */
     dayOf: number | null;
+    /** MYK9-2644: "Pre-entry only. No day-of-show entries.", printed in place of a day-of fee. */
+    preEntryOnly: string | null;
     hasAny: boolean;
     /** "Checks", "Cash" in that order, only those the show accepts. */
     paymentMethods: string[];
@@ -404,6 +408,7 @@ export function buildPremiumFacts(
   const comparator = makeClassComparator(registry);
   const { show, club, secretary, officials, narratives } = data;
   const supplemental = pickSupplementalFacts(data.supplemental);
+  const dayOf = dayOfFeeStatement({ ...show, dayOfShowFee: show.dayOfFee });
   const dateRange =
     show.endDate && show.endDate !== show.startDate
       ? `${formatPremiumDate(show.startDate)} – ${formatPremiumDate(show.endDate)}`
@@ -421,8 +426,9 @@ export function buildPremiumFacts(
     startDate: show.startDate,
     fees: {
       preEntry: show.preEntryFee,
-      dayOf: show.dayOfFee,
-      hasAny: (show.preEntryFee ?? 0) > 0 || (show.dayOfFee ?? 0) > 0,
+      dayOf: dayOf.kind === 'fee' ? dayOf.amount : null,
+      preEntryOnly: dayOf.kind === 'pre-entry-only' ? dayOf.text : null,
+      hasAny: (show.preEntryFee ?? 0) > 0 || dayOf.kind === 'fee',
       paymentMethods: [
         // Every show takes online entries (MYK9-2163: the server never lets one be off), so
         // card is always listed. Same name the entry form and receipts use for card

@@ -104,6 +104,8 @@ interface WorkflowStepContentProps {
   agreedToEntryAgreement?: boolean | undefined;
   /** Callback when the entry agreement checkbox is toggled on the payment step. */
   onAgreementChange?: ((agreed: boolean) => void) | undefined;
+  preEntryOnlyConfirmed?: boolean | undefined;
+  onPreEntryOnlyConfirmChange?: ((confirmed: boolean) => void) | undefined;
   juniorDeclaration?: JuniorHandlerDeclaration | undefined;
 }
 
@@ -142,6 +144,8 @@ export function WorkflowStepContent({
   offlineFirstCreate = false,
   agreedToEntryAgreement,
   onAgreementChange,
+  preEntryOnlyConfirmed,
+  onPreEntryOnlyConfirmChange,
   juniorDeclaration,
 }: WorkflowStepContentProps) {
   const hasDogSelectionStep = currentWorkflowConfig.steps.includes('dog-selection');
@@ -405,6 +409,8 @@ export function WorkflowStepContent({
             registrationId={registrationId}
             agreedToEntryAgreement={agreedToEntryAgreement}
             onAgreementChange={onAgreementChange}
+            preEntryOnlyConfirmed={preEntryOnlyConfirmed}
+            onPreEntryOnlyConfirmChange={onPreEntryOnlyConfirmChange}
             preTickAgreement={currentWorkflowMode !== 'exhibitor'}
             staffWorkflow={currentWorkflowMode !== 'exhibitor'}
             formHeldCents={desk?.formHeldCents ?? null}

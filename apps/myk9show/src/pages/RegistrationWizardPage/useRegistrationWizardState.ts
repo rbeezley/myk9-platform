@@ -69,6 +69,7 @@ import { useEntryWindowTimezone } from '@/hooks/useEntryWindowTimezone';
 import { useClassAvailability } from '@/hooks/useClassAvailability';
 import { useOrganizationAgreement } from '@/hooks/queries/useOrganizationAgreement';
 import { getRegistrationCapacityState } from './registrationCapacity';
+import { isPreEntryOnlyLateEntry } from '@/features/registration/preEntryOnlyLateEntry';
 
 const EMPTY_CLASS_IDS: ReadonlySet<string> = new Set();
 
@@ -337,6 +338,7 @@ export function useRegistrationWizardState() {
   const [deskFormOutcome, setDeskFormOutcome] = useState<DeskFormOutcome | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [agreedToEntryAgreement, setAgreedToEntryAgreement] = useState(false);
+  const [preEntryOnlyConfirmed, setPreEntryOnlyConfirmed] = useState(false);
   const submittingRef = useRef(false);
   const mountedRef = useRef(true);
   const hasAutoSelectedDogs = useRef(false);
@@ -445,6 +447,7 @@ export function useRegistrationWizardState() {
             {
               preEntryFee: currentShow.preEntryFee ?? '',
               dayOfShowFee: currentShow.dayOfShowFee,
+              acceptsDayOfEntries: currentShow.acceptsDayOfEntries,
               startDate: currentShow.startDate,
               entryCloseDate: currentShow.entryCloseDate,
               entryWindowTimezone,
@@ -565,6 +568,7 @@ export function useRegistrationWizardState() {
           ? {
               preEntryFee: currentShow.preEntryFee || '0',
               dayOfShowFee: currentShow.dayOfShowFee,
+              acceptsDayOfEntries: currentShow.acceptsDayOfEntries,
               juniorHandlerFee: currentShow.juniorHandlerFee,
               startDate: currentShow.startDate,
               // The running total on screen must be the tier the submission
@@ -653,6 +657,10 @@ export function useRegistrationWizardState() {
     agreementUnavailable,
     agreementLoadingNow,
     agreedToEntryAgreement,
+    preEntryOnlyUnconfirmed:
+      currentWorkflowMode !== 'exhibitor' &&
+      !preEntryOnlyConfirmed &&
+      isPreEntryOnlyLateEntry(currentShow, entryWindowTimezone),
     capacityReady,
     entryWindowTimezoneReady,
     entryWindowTimezoneUnavailable,
@@ -750,6 +758,8 @@ export function useRegistrationWizardState() {
     setIsSubmitting,
     agreedToEntryAgreement,
     setAgreedToEntryAgreement,
+    preEntryOnlyConfirmed,
+    setPreEntryOnlyConfirmed,
     submittingRef,
     mountedRef,
     hasAutoSelectedDogs,

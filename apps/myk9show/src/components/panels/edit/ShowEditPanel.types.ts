@@ -54,6 +54,8 @@ export interface ShowEditFormData extends Record<string, unknown> {
   entryCloseDate: string;
   preEntryFee: string;
   dayOfShowFee: string;
+  /** shows.accepts_day_of_entries (MYK9-2644): off hides the Day-of fee and prints "Pre-entry only". */
+  acceptsDayOfEntries?: boolean;
   juniorHandlerFee?: string;
   assignedJudges: ShowJudgeAssignment[];
   // Additional optional fields

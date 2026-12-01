@@ -128,3 +128,54 @@ describe('All-styles render matrix (8 styles × 3 orgs × 2 ink-saver states)', 
     }
   );
 });
+
+// MYK9-2644: a show that takes no day-of entries says so in every style, in place of a day-of fee.
+// The text is read whitespace-stripped because a style may split a line across Text nodes.
+const squash = (value: string) => value.replace(/\s+/g, '');
+const PRE_ENTRY_ONLY = squash('Pre-entry only. No day-of-show entries.');
+
+describe('day-of entries switch in every style (MYK9-2644)', () => {
+  const styleOrg = ALL_STYLES.flatMap(style => ORGS.map(org => [style, org] as const));
+
+  it.each(styleOrg)(
+    'style=%s org=%s: switch off prints "Pre-entry only", no day-of fee',
+    (style, org) => {
+      const premium = makePremium(org, style);
+      premium.show.acceptsDayOfEntries = false;
+      const text = squash(
+        renderTemplate(org, premium, false).getByTestId('pdf-document').textContent ?? ''
+      );
+      expect(text).toContain(PRE_ENTRY_ONLY);
+      // The stored day-of fee (25) must not print while the switch is off; the pre-entry fee (20) does.
+      expect(text).not.toContain('$25');
+      expect(text).toContain('$20');
+    }
+  );
+
+  it.each(styleOrg)(
+    'style=%s org=%s: switch on with a $0 day-of fee prints no "Day-of: $0"',
+    (style, org) => {
+      const premium = makePremium(org, style);
+      premium.show.acceptsDayOfEntries = true;
+      premium.show.dayOfFee = 0;
+      const text = squash(
+        renderTemplate(org, premium, false).getByTestId('pdf-document').textContent ?? ''
+      );
+      expect(text).not.toContain(PRE_ENTRY_ONLY);
+      expect(text.toLowerCase()).not.toMatch(/day-?of(fee)?:?\$/);
+      expect(text).not.toContain('$0');
+    }
+  );
+
+  it.each(styleOrg)(
+    'style=%s org=%s: switch on with a day-of fee still prints it',
+    (style, org) => {
+      const premium = makePremium(org, style);
+      const text = squash(
+        renderTemplate(org, premium, false).getByTestId('pdf-document').textContent ?? ''
+      );
+      expect(text).toContain('$25');
+      expect(text).not.toContain(PRE_ENTRY_ONLY);
+    }
+  );
+});

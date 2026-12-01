@@ -30,6 +30,8 @@ type NonPayableClassIds = ReadonlySet<string>;
 export interface ShowFeeInfo {
   preEntryFee: string;
   dayOfShowFee?: string | undefined;
+  /** `shows.accepts_day_of_entries` (MYK9-2644). false = every entry is a pre-entry. */
+  acceptsDayOfEntries?: boolean | undefined;
   startDate: string;
   /** `shows.entry_close_date`. The pre-entry deadline; absent on older callers. */
   entryCloseDate?: string | undefined;
@@ -59,6 +61,17 @@ export function canDeclareJuniorHandler(
   show: (Pick<ShowFeeInfo, 'juniorHandlerFee'> & { organization?: string | undefined }) | undefined
 ): boolean {
   return show?.organization !== 'ASCA' && parseJuniorHandlerFee(show) !== null;
+}
+
+/**
+ * Is an entry made now a day-of-show entry for THIS show? The shared date rule
+ * (`isDayOfShowEntry`) unless the show takes no day-of entries (MYK9-2644), in which
+ * case every entry, including a late mail-in keyed at the desk after close, is a
+ * pre-entry. `submit_show_entries` restates this; change one, change the other.
+ */
+export function showTakesDayOfEntryNow(show: ShowFeeInfo): boolean {
+  if (show.acceptsDayOfEntries === false) return false;
+  return isDayOfShowEntry(showDayOfShowContext(show));
 }
 
 /** Adapt the wizard's fee inputs to the shared day-of-show rule. */
@@ -123,7 +136,7 @@ function getNormalEntryFee(
     // mail-in taken after entries closed was charged the day-of fee and then
     // certified to the registry as a pre-entry. Both judgements now come from
     // `isDayOfShowEntry`, which the server restates in `submit_show_entries`.
-    const dayOfShow = isDayOfShow ?? isDayOfShowEntry(showDayOfShowContext(show));
+    const dayOfShow = isDayOfShow ?? showTakesDayOfEntryNow(show);
     const dayFee = show.dayOfShowFee ? parseFloat(show.dayOfShowFee.replace(/[$,]/g, '')) : NaN;
     // Zero means "no day-of tier", NOT "free". Leaving Day-of-Show Fee blank in
     // the creation wizard persists "0.00" rather than NULL, so there is nothing

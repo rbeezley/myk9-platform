@@ -9,6 +9,7 @@ import { TabsContent } from '@/components/ui/tabs';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { PaymentMethodsCheckboxGroup } from '@/components/common/PaymentMethodsCheckboxGroup';
 import { DollarSign } from 'lucide-react';
@@ -16,6 +17,7 @@ import { FormField } from '@/components/common/FormField';
 import type { FormValidation } from '@/hooks/useFormValidation';
 import type { ShowEditFormData } from './ShowEditPanel.types';
 import { ownFeeClassesNote } from './classEntryFeeCopy';
+import { PRE_ENTRY_ONLY_STATEMENT } from '@/features/_shared/dayOfFeeStatement';
 import { isAkcNationalsEnabled } from '@/features/registries/akcNationals';
 import { useShowClassOwnFees } from '@/components/classes/useShowClassOwnFees';
 
@@ -36,6 +38,8 @@ export const ShowEditFeesTab: React.FC<ShowEditFeesTabProps> = ({
   const maxEntriesPerDogError = form?.getError('maxEntriesPerDog');
   const maxTotalEntriesError = form?.getError('maxTotalEntries');
   const ownFeeCount = useShowClassOwnFees(data.id)?.size;
+  // MYK9-2644: absent reads as on, the column default.
+  const takesDayOfEntries = data.acceptsDayOfEntries !== false;
 
   const handleFeeChange = (field: keyof ShowEditFormData) => (value: number) => {
     form?.setValue(field, String(value));
@@ -67,16 +71,18 @@ export const ShowEditFeesTab: React.FC<ShowEditFeesTabProps> = ({
               />
             </FormField>
 
-            <FormField label="Day-of-Show Fee" fieldId="dayOfShowFee" error={dayOfShowFeeError}>
-              <CurrencyInput
-                id="dayOfShowFee"
-                value={data.dayOfShowFee}
-                onChange={handleFeeChange('dayOfShowFee')}
-                placeholder="0.00"
-                className={dayOfShowFeeError ? 'border-destructive' : ''}
-                {...form?.getFieldProps('dayOfShowFee')}
-              />
-            </FormField>
+            {takesDayOfEntries && (
+              <FormField label="Day-of-Show Fee" fieldId="dayOfShowFee" error={dayOfShowFeeError}>
+                <CurrencyInput
+                  id="dayOfShowFee"
+                  value={data.dayOfShowFee}
+                  onChange={handleFeeChange('dayOfShowFee')}
+                  placeholder="0.00"
+                  className={dayOfShowFeeError ? 'border-destructive' : ''}
+                  {...form?.getFieldProps('dayOfShowFee')}
+                />
+              </FormField>
+            )}
 
             {data.organization !== 'ASCA' && (
               <FormField
@@ -94,6 +100,25 @@ export const ShowEditFeesTab: React.FC<ShowEditFeesTabProps> = ({
                 />
               </FormField>
             )}
+          </div>
+
+          <div className="flex items-center justify-between gap-4 max-w-md">
+            <div className="min-w-0 space-y-0.5">
+              <Label htmlFor="acceptsDayOfEntries" className="text-sm font-medium">
+                We take day-of-show entries
+              </Label>
+              <p id="acceptsDayOfEntries-description" className="text-xs text-muted-foreground">
+                {takesDayOfEntries
+                  ? 'Turn this off if your club takes pre-entries only. Your premium and show page will say so.'
+                  : PRE_ENTRY_ONLY_STATEMENT}
+              </p>
+            </div>
+            <Switch
+              id="acceptsDayOfEntries"
+              aria-describedby="acceptsDayOfEntries-description"
+              checked={takesDayOfEntries}
+              onCheckedChange={handleCheckboxChange('acceptsDayOfEntries')}
+            />
           </div>
 
           <p className="text-sm text-muted-foreground">

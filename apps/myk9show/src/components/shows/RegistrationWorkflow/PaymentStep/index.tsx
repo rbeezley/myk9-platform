@@ -11,6 +11,9 @@ import { JuniorHandlerDeclarationControl } from './JuniorHandlerDeclaration';
 import { SecretaryPaymentManagement } from './SecretaryPaymentManagement';
 import { StaffPaymentChoices } from './StaffPaymentChoices';
 import { EntryAgreementSection } from './EntryAgreementSection';
+import { PRE_ENTRY_ONLY_STATEMENT } from '@/features/_shared/dayOfFeeStatement';
+import { PreEntryOnlyConfirm } from './PreEntryOnlyConfirm';
+import { isPreEntryOnlyLateEntry } from '@/features/registration/preEntryOnlyLateEntry';
 import type { PaymentStepProps } from './types';
 import { formHoldsBannerLabel } from '@/features/registration/deskFormDue';
 
@@ -27,6 +30,8 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
   getPaymentDetails,
   onAgreementChange,
   agreedToEntryAgreement = false,
+  preEntryOnlyConfirmed = false,
+  onPreEntryOnlyConfirmChange,
   preTickAgreement = false,
   staffWorkflow = false,
   formHeldCents = null,
@@ -44,8 +49,11 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
   // Resolved here, from the same hook the wizard's Next gate and the class step
   // use, rather than threaded down as a prop: one rule, one reader, no chance of
   // this step and the gate disagreeing about whether the zone is known.
-  const { isReady: entryWindowTimezoneReady, isUnavailable: entryWindowTimezoneUnavailable } =
-    useEntryWindowTimezone(showId);
+  const {
+    timeZone: entryWindowTimezone,
+    isReady: entryWindowTimezoneReady,
+    isUnavailable: entryWindowTimezoneUnavailable,
+  } = useEntryWindowTimezone(showId);
 
   // Resolved by the PAGE and handed down, so the entries panel and these
   // controls can never disagree about how the entry is being paid for. The
@@ -116,6 +124,9 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
             ? 'Record how the exhibitor paid, or that they will pay at the show.'
             : 'Review your fees and select a payment method.'}
         </p>
+        {show?.acceptsDayOfEntries === false && (
+          <p className="text-sm text-muted-foreground mt-1">{PRE_ENTRY_ONLY_STATEMENT}</p>
+        )}
       </div>
 
       {!entryWindowTimezoneReady && (
@@ -202,6 +213,16 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
           <AlertDescription>{formHoldsBannerLabel(formHeldCents)}</AlertDescription>
         </Alert>
       )}
+
+      {staffWorkflow &&
+        onPreEntryOnlyConfirmChange &&
+        entryWindowTimezoneReady &&
+        isPreEntryOnlyLateEntry(show, entryWindowTimezone) && (
+          <PreEntryOnlyConfirm
+            confirmed={preEntryOnlyConfirmed}
+            onConfirmedChange={onPreEntryOnlyConfirmChange}
+          />
+        )}
 
       {/* MYK9-2020: a secretary keying in someone's entry gets one set of
           choices in her words (paid / not paid yet / free); the exhibitor's own

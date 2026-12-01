@@ -88,6 +88,7 @@ export const SHOW_UPDATE_FIELDS: Record<ShowUpdateKey, ShowUpdateField> = {
   },
   acceptCheckPayments: copy,
   acceptCashPayments: copy,
+  acceptsDayOfEntries: copy,
   isNationals: copy,
   // MYK9-1685 "This show uses..." switches.
   usesDeviceScoring: copy,

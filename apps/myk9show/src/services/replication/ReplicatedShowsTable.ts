@@ -114,6 +114,10 @@ export class ReplicatedShowsTable extends ReplicatedTable<ReplicatedShow> {
       is_nationals: show.isNationals ?? null,
       accept_check_payments: show.acceptCheckPayments ?? null,
       accept_cash_payments: show.acceptCashPayments ?? null,
+      // NOT NULL column: never send null; omitted, the row keeps its value (MYK9-2644).
+      ...(show.acceptsDayOfEntries !== undefined
+        ? { accepts_day_of_entries: show.acceptsDayOfEntries }
+        : {}),
       // NOT NULL column: never send null; omitted, the row keeps its value.
       ...(show.onlineEntriesEnabled !== undefined
         ? { online_entries_enabled: show.onlineEntriesEnabled }

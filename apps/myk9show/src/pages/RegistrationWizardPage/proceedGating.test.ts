@@ -14,6 +14,7 @@ function ctx(overrides: Partial<ProceedGatingContext>): ProceedGatingContext {
     hasPaymentMethod: true,
     needsAgreement: false,
     agreedToEntryAgreement: false,
+    preEntryOnlyUnconfirmed: false,
     capacityReady: true,
     entryWindowTimezoneReady: true,
     entryWindowTimezoneUnavailable: false,

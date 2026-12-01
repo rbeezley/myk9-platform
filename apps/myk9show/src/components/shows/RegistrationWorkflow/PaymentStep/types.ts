@@ -19,6 +19,9 @@ export interface PaymentStepProps {
   onAgreementChange?: ((agreed: boolean) => void) | undefined;
   /** Current state of the entry agreement checkbox. */
   agreedToEntryAgreement?: boolean | undefined;
+  /** MYK9-2644: the desk confirmed a closed no-day-of show records this entry as a pre-entry. */
+  preEntryOnlyConfirmed?: boolean | undefined;
+  onPreEntryOnlyConfirmChange?: ((confirmed: boolean) => void) | undefined;
   /** Staff workflow: the agreement arrives ticked (see EntryAgreementSectionProps.preTick). */
   preTickAgreement?: boolean | undefined;
   /**

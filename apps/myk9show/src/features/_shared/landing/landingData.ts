@@ -5,6 +5,11 @@ import { getTrialRegistry, getTrialTimezone } from '@/features/registries';
 import type { ConfirmedJudgeAssignment } from '@/services/database/_shared/judgeNamesByClass';
 import type { Show } from '@/types/show-types';
 import { formatFee } from '@/utils/format';
+import {
+  dayOfFeeStatement,
+  NO_DAY_OF_ENTRIES,
+  PRE_ENTRY_ONLY_HEADLINE,
+} from '@/features/_shared/dayOfFeeStatement';
 import { formatJudgeResidence } from '@/utils/formatJudgeResidence';
 import { formatWeekdayMonthDay } from '@/lib/format/dates';
 import { canonicalizeWebsiteUrl } from '@/lib/websiteUrl';
@@ -353,8 +358,15 @@ export function buildLandingData(
 
   const fees: LandingFee[] = [];
   if (show?.preEntryFee) fees.push({ label: 'First entry', amount: formatFee(show.preEntryFee) });
-  if (show?.dayOfShowFee) {
-    fees.push({ label: 'Day-of entry', amount: formatFee(show.dayOfShowFee) });
+  // MYK9-2644: the day-of fee, or "Pre-entry only", or nothing (a 0 fee is no tier, not "$0").
+  const dayOf = dayOfFeeStatement({
+    acceptsDayOfEntries: show?.acceptsDayOfEntries,
+    dayOfShowFee: show?.dayOfShowFee,
+  });
+  if (dayOf.kind === 'fee') {
+    fees.push({ label: 'Day-of entry', amount: formatFee(dayOf.amount) });
+  } else if (dayOf.kind === 'pre-entry-only') {
+    fees.push({ label: PRE_ENTRY_ONLY_HEADLINE, amount: NO_DAY_OF_ENTRIES });
   }
 
   return {

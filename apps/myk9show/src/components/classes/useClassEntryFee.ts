@@ -6,6 +6,7 @@ export interface ClassFeeShow {
   id: string;
   preEntryFee: string;
   dayOfShowFee?: string | undefined;
+  acceptsDayOfEntries?: boolean | undefined;
   startDate: string;
   entryCloseDate?: string | undefined;
 }
@@ -34,6 +35,7 @@ export function useClassEntryFee(
     {
       preEntryFee: parentShow.preEntryFee,
       dayOfShowFee: parentShow.dayOfShowFee,
+      acceptsDayOfEntries: parentShow.acceptsDayOfEntries,
       startDate: parentShow.startDate,
       entryCloseDate: parentShow.entryCloseDate,
       entryWindowTimezone: timeZone,

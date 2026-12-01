@@ -40,8 +40,14 @@ export function StandardBody({ data, org, inkSaver = false }: Props) {
           <Text style={s.pullQuoteLabel}>Pre-Entry Fee</Text>
         </View>
         <View style={s.pullQuoteCell}>
-          <Text style={s.pullQuoteValue}>${f.fees.dayOf ?? '—'}</Text>
-          <Text style={s.pullQuoteLabel}>Day-Of Fee</Text>
+          {f.fees.preEntryOnly ? (
+            <Text style={s.pullQuoteValue}>{f.fees.preEntryOnly}</Text>
+          ) : (
+            <>
+              <Text style={s.pullQuoteValue}>${f.fees.dayOf ?? '—'}</Text>
+              <Text style={s.pullQuoteLabel}>Day-Of Fee</Text>
+            </>
+          )}
         </View>
         <View style={s.pullQuoteCell}>
           <Text style={s.pullQuoteValue}>{f.fees.paymentMethods.join(' · ') || '—'}</Text>

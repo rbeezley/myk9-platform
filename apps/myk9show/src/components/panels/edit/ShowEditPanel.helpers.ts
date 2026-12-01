@@ -46,6 +46,8 @@ export const showToFormData = (show: Partial<Show>): ShowEditFormData => {
     entryCloseDate: show.entryCloseDate || '',
     preEntryFee: show.preEntryFee || '',
     dayOfShowFee: show.dayOfShowFee || '',
+    // MYK9-2644: absent reads as on, the column default.
+    acceptsDayOfEntries: show.acceptsDayOfEntries ?? true,
     ...(show.juniorHandlerFee !== undefined ? { juniorHandlerFee: show.juniorHandlerFee } : {}),
     assignedJudges: show.assignedJudges || [],
     startingArmbandNumber: show.startingArmbandNumber ?? 100,
@@ -111,6 +113,7 @@ export const formDataToShow = (formData: ShowEditFormData): Partial<Show> => ({
   entryCloseDate: formData.entryCloseDate,
   preEntryFee: formData.preEntryFee,
   dayOfShowFee: formData.dayOfShowFee,
+  acceptsDayOfEntries: formData.acceptsDayOfEntries,
   // ASCA has no junior tier: clear a stale rate, but write nothing when there is none.
   ...(formData.organization === 'ASCA'
     ? formData.juniorHandlerFee

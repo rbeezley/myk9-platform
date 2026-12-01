@@ -86,7 +86,7 @@ handle<GeneratePremiumPayload>(
       .select(
         `
         id, name, organization, start_date, end_date, location, venue_name, city, state, ${SHOW_STYLE_COLUMN},
-        entry_open_date, entry_close_date, pre_entry_fee, day_of_show_fee,
+        entry_open_date, entry_close_date, pre_entry_fee, day_of_show_fee, accepts_day_of_entries,
         accept_check_payments, accept_cash_payments, max_total_entries, club_id, experience_published_content,
         allow_waitlist, allow_class_changes_after_close,
         asca_sanction_status, scents_by_level, spectators_policy, photographer_contact,
@@ -255,6 +255,8 @@ handle<GeneratePremiumPayload>(
         entryCloseDate: show.entry_close_date,
         preEntryFee: show.pre_entry_fee,
         dayOfFee: show.day_of_show_fee,
+        // MYK9-2644: false prints "Pre-entry only" in place of a day-of fee.
+        acceptsDayOfEntries: show.accepts_day_of_entries ?? true,
         acceptChecks: show.accept_check_payments,
         acceptCash: show.accept_cash_payments,
         // MYK9-2220: the total entry limit a UKC premium states.

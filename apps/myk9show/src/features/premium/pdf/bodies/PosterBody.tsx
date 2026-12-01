@@ -100,8 +100,13 @@ export function PosterBody({ data, tokens }: Props) {
           Online entries via myK9Show
         </Text>
         <Text style={bodyStyle}>
-          Pre-entry ${f.fees.preEntry ?? '—'} · Day-of ${f.fees.dayOf ?? '—'} ·{' '}
-          {f.fees.paymentMethods.join(', ') || 'Payment methods to be announced'}.{'\n'}
+          Pre-entry ${f.fees.preEntry ?? '—'}
+          {f.fees.preEntryOnly
+            ? ` · ${f.fees.preEntryOnly}`
+            : f.fees.dayOf !== null
+              ? ` · Day-of $${f.fees.dayOf}`
+              : ''}{' '}
+          · {f.fees.paymentMethods.join(', ') || 'Payment methods to be announced'}.{'\n'}
           {entryWindowText ? `${entryWindowText}.` : ''}
         </Text>
       </View>

@@ -38,6 +38,7 @@ const KEYS: Record<keyof ReplicatedShow, true> = {
   isNationals: true,
   acceptCheckPayments: true,
   acceptCashPayments: true,
+  acceptsDayOfEntries: true,
   onlineEntriesEnabled: true,
   usesDeviceScoring: true,
   usesPaperPacket: true,

@@ -5,6 +5,7 @@ import { toLocalDate } from '@/utils/date-format';
 import { FactCell } from '@/components/common/FactCell';
 import { ServiceFeeNote } from '@/features/payments/ServiceFeeNote';
 import { acceptsOnlineEntries } from '@/features/payments/onlineEntryGate';
+import { dayOfFeeStatement } from '@/features/_shared/dayOfFeeStatement';
 
 function parseDate(dateStr: string): Date | null {
   if (!dateStr) return null;
@@ -33,6 +34,14 @@ interface QuickInfoCardsProps {
 
 export function QuickInfoCards({ show, canManageShow, entryCount }: QuickInfoCardsProps) {
   const entryCloseValue = show.entryCloseDate ? getEntryCloseValue(show.entryCloseDate) : null;
+  // MYK9-2644: the day-of fee, "Pre-entry only", or nothing (a 0 fee is no tier, not "$0").
+  const dayOf = dayOfFeeStatement(show);
+  const dayOfNote =
+    dayOf.kind === 'fee' ? (
+      <div>Day of show: {formatFee(dayOf.amount)}</div>
+    ) : dayOf.kind === 'pre-entry-only' ? (
+      <div>{dayOf.text}</div>
+    ) : null;
 
   return (
     <div className="flex flex-wrap">
@@ -51,7 +60,7 @@ export function QuickInfoCards({ show, canManageShow, entryCount }: QuickInfoCar
         value={isBlank(show.preEntryFee) ? null : formatFee(show.preEntryFee)}
         secondary={
           <>
-            {show.dayOfShowFee && <div>Day of show: {formatFee(show.dayOfShowFee)}</div>}
+            {dayOfNote}
             {/* MYK9-1963: the card service fee, said beside the fee it adds to. */}
             {!canManageShow && <ServiceFeeNote show={show} />}
           </>

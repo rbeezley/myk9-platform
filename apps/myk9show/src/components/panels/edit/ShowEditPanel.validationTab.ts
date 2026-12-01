@@ -17,6 +17,7 @@ const FIELD_LOCATION: Record<string, FieldLocation<ShowEditTab>> = {
   assignedJudges: { tab: 'judges', elementId: 'judges-tab-heading' },
   preEntryFee: { tab: 'fees', elementId: 'preEntryFee' },
   dayOfShowFee: { tab: 'fees', elementId: 'dayOfShowFee' },
+  acceptsDayOfEntries: { tab: 'fees', elementId: 'acceptsDayOfEntries' },
   juniorHandlerFee: { tab: 'fees', elementId: 'juniorHandlerFee' },
   startingArmbandNumber: { tab: 'fees', elementId: 'startingArmbandNumber' },
   maxEntriesPerDog: { tab: 'fees', elementId: 'maxEntriesPerDog' },

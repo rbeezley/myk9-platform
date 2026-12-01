@@ -217,6 +217,7 @@ export const showSchemas = {
       isNationals: z.boolean().optional(),
       acceptCheckPayments: z.boolean().optional(),
       acceptCashPayments: z.boolean().optional(),
+      acceptsDayOfEntries: z.boolean().optional(),
       style: z.string().default('monogram'),
       confirmationMessage: z.string().max(NOTE_TO_EXHIBITORS_MAX_LENGTH).optional(),
       // MYK9-2290: ASCA premium facts; '' is "not set". The database CHECK allows only these values.

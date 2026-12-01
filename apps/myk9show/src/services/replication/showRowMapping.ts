@@ -47,6 +47,7 @@ export function rowToShow(row: ShowRow): ReplicatedShow {
     isNationals: row.is_nationals ?? undefined,
     acceptCheckPayments: row.accept_check_payments ?? undefined,
     acceptCashPayments: row.accept_cash_payments ?? undefined,
+    acceptsDayOfEntries: row.accepts_day_of_entries ?? undefined,
     onlineEntriesEnabled: row.online_entries_enabled ?? undefined,
     allowsWaitlist: row.allow_waitlist ?? undefined,
     allowsClassChangesAfterClose: row.allow_class_changes_after_close ?? undefined,

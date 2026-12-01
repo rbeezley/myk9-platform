@@ -7,6 +7,8 @@
  * say why — exhibitors should never be left guessing what the wizard wants.
  */
 
+import { PRE_ENTRY_ONLY_LATE_ENTRY_REQUIRED } from '@/features/registration/preEntryOnlyLateEntry';
+
 /** Alert on the Classes step after the last class is removed from Payment. */
 export const EMPTY_ENTRY_NOTICE = 'No classes left in this entry.';
 const EMPTY_ENTRY_PAYMENT_REASON = 'No classes left. Go back to Classes to pick one.';
@@ -32,6 +34,8 @@ export interface ProceedGatingContext {
   /** An agreement may apply and is still fetching — the checkbox is a skeleton. */
   agreementLoadingNow: boolean;
   agreedToEntryAgreement: boolean;
+  /** MYK9-2644: a closed no-day-of show asks the desk to confirm a pre-entry; not yet confirmed. */
+  preEntryOnlyUnconfirmed: boolean;
   capacityReady: boolean;
   /**
    * False while the show's entry-window timezone is still being read from the
@@ -120,6 +124,7 @@ export function proceedBlockedReason(ctx: ProceedGatingContext): string | null {
       if (ctx.needsAgreement && !ctx.agreedToEntryAgreement) {
         return 'Please review and agree to the entry agreement to continue.';
       }
+      if (ctx.preEntryOnlyUnconfirmed) return PRE_ENTRY_ONLY_LATE_ENTRY_REQUIRED;
       return null;
     case 'confirmation':
       return null;

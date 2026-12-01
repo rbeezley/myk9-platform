@@ -40,6 +40,7 @@ export const REPLICATED_SHOW_ROW_FIELDS = {
   is_nationals: 'isNationals',
   accept_check_payments: 'acceptCheckPayments',
   accept_cash_payments: 'acceptCashPayments',
+  accepts_day_of_entries: 'acceptsDayOfEntries',
   online_entries_enabled: 'onlineEntriesEnabled',
   uses_device_scoring: 'usesDeviceScoring',
   uses_paper_packet: 'usesPaperPacket',

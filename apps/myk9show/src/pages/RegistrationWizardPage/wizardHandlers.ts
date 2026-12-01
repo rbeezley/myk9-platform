@@ -83,6 +83,7 @@ export function createWizardHandlers(state: RegistrationWizardState) {
     setJuniorHandlerDogs,
     setIsSubmitting,
     setAgreedToEntryAgreement,
+    setPreEntryOnlyConfirmed,
     submittingRef,
     mountedRef,
     discardDraftsWithoutFinalSave,
@@ -195,6 +196,7 @@ export function createWizardHandlers(state: RegistrationWizardState) {
           showFeeInfo: {
             preEntryFee: currentShow.preEntryFee || '0',
             dayOfShowFee: currentShow.dayOfShowFee,
+            acceptsDayOfEntries: currentShow.acceptsDayOfEntries,
             juniorHandlerFee: currentShow.juniorHandlerFee,
             startDate: currentShow.startDate,
             entryOpenDate: currentShow.entryOpenDate,
@@ -295,6 +297,7 @@ export function createWizardHandlers(state: RegistrationWizardState) {
       setEntryStatus(EntryStatus.PENDING);
       paymentDetailsRef.current = {};
       setAgreedToEntryAgreement(false);
+      setPreEntryOnlyConfirmed(false);
       const dogStep = currentWorkflowConfig.steps.indexOf('dog-selection');
       setCurrentStep(dogStep >= 0 ? dogStep : 0);
       return;

@@ -148,11 +148,10 @@ describe('ReadyForShowDaySection Fix it lists (MYK9-2643)', () => {
     renderSection('AKC');
     expect(await screen.findByText('Before you can publish')).toBeInTheDocument();
     const region = screen.getByRole('region', { name: 'Before you can publish' });
-    // The premium line above says it; the blocker list does not repeat it.
-    expect(region).not.toHaveTextContent(/Publish the premium list/);
+    expect(region).toHaveTextContent(/Publish the premium list/);
     const hrefs = Array.from(region.querySelectorAll('a')).map(a => a.getAttribute('href'));
-    expect(hrefs).toHaveLength(1);
-    expect(hrefs[0]).toEqual(expect.stringContaining('/shows/show-1'));
+    expect(hrefs[0]).toBe('/shows/show-1/about#setup-publish-premium');
+    expect(hrefs[1]).toEqual(expect.stringContaining('/shows/show-1'));
   });
 
   it('lists no requirement box for a club that publishes its own premium', async () => {

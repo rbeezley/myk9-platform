@@ -190,13 +190,7 @@ function ReadyForShowDayContent({
                 registry={premiumRequirements.registry}
               />
             ) : line.id === 'visible' ? (
-              <ShowPublishBlockers
-                showId={show.id}
-                clubId={show.clubId}
-                status={show.status}
-                // The premium line above already says the premium is not published.
-                omitKeys={['premium_not_published']}
-              />
+              <ShowPublishBlockers showId={show.id} clubId={show.clubId} status={show.status} />
             ) : null}
           </LineRow>
         ))}

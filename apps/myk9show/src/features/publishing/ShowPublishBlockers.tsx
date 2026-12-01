@@ -22,8 +22,6 @@ interface ShowPublishBlockersProps {
   /** Inside an edit wizard: the draft's entry dates, which may already fix what the saved row lacks. */
   draftEntryDates?:
     { open: string | null | undefined; close: string | null | undefined } | undefined;
-  /** Lines another surface beside this list already states (MYK9-2643: Show Desk's premium line). */
-  omitKeys?: ReadonlyArray<PublishBlocker['key']> | undefined;
 }
 
 /** A saved show's list, read from the server, with each line linked to where it is fixed. */
@@ -33,18 +31,13 @@ export function ShowPublishBlockers({
   status,
   onEditEntryDates,
   draftEntryDates,
-  omitKeys,
 }: ShowPublishBlockersProps) {
   const stored = useShowStore(state => state.shows.find(s => s.id === showId));
   const resolvedClubId = clubId ?? stored?.clubId;
   // Only a draft has anything to publish: a public show has no list, a cancelled one is not
   // publishable, and neither asks the server.
   const isDraft = (status ?? stored?.status) === 'draft';
-  const read = usePublishBlockers(showId, isDraft);
-  const state =
-    read.state === 'ready' && omitKeys?.length
-      ? { ...read, blockers: read.blockers.filter(blocker => !omitKeys.includes(blocker.key)) }
-      : read;
+  const state = usePublishBlockers(showId, isDraft);
   const canOpenPayments = useCanOpenClubPayments(resolvedClubId);
 
   const waitsOnClubAdminPayouts = state.blockers.some(

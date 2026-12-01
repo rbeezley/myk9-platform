@@ -34,14 +34,13 @@ vi.mock('@/components/shows/about/ShowAboutAccessCodesLink', () => ({
 }));
 
 describe('ShowAboutPage requirement lists (MYK9-2643)', () => {
-  it('shows no requirement or blocker boxes, only a link to the Show Desk checklist', () => {
-    Element.prototype.scrollIntoView = vi.fn();
+  it('shows no requirement or blocker boxes, only a link to Show Desk', () => {
     render(<ShowAboutPage />);
     expect(screen.queryByText('Before you can publish')).toBeNull();
     expect(screen.queryByRole('region', { name: 'Premium list requirements' })).toBeNull();
-    expect(screen.getByRole('link', { name: 'Show Desk checklist' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Show Desk' })).toHaveAttribute(
       'href',
-      '/shows/show-1#before-you-can-publish'
+      '/shows/show-1'
     );
   });
 });

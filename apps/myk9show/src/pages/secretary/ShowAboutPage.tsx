@@ -19,7 +19,6 @@ import {
 } from '@/components/shows/about/ShowAboutFacts';
 import { ShowAboutAccessCodesLink } from '@/components/shows/about/ShowAboutAccessCodesLink';
 import { useShowManagementOutlet } from '@/components/shows/ShowDetails/showManagementOutlet';
-import { PUBLISH_LISTS_ANCHOR } from '@/features/show-map/cockpit/publishListsAnchor';
 
 /**
  * The About tab (MYK9-1683, MYK9-1608 part B): the show's facts and the publishing cards on a
@@ -59,12 +58,12 @@ export default function ShowAboutPage() {
           // MYK9-2643: the "what is still needed" lists live in ONE place, Show Desk's Ready for
           // show day checklist. Only a pointer stays here.
           <p className="sm:col-span-2 text-sm text-muted-foreground">
-            What is still needed before you publish is on the{' '}
+            Anything still needed before you publish is listed on{' '}
             <Link
-              to={`/shows/${show.id}#${PUBLISH_LISTS_ANCHOR}`}
+              to={`/shows/${show.id}`}
               className="inline-flex min-h-11 items-center font-medium text-primary underline-offset-2 hover:underline"
             >
-              Show Desk checklist
+              Show Desk
             </Link>
             .
           </p>

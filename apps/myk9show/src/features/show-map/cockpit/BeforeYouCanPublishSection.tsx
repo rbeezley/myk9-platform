@@ -9,7 +9,6 @@ import type { ShowJudgeAssignment } from '@/types/judge-types';
 import type { Show } from '@/types/show-types';
 import type { ShowMapClassInput, ShowMapTrialInput } from '../showMapTypes';
 
-import { PUBLISH_LISTS_ANCHOR, useScrollToPublishLists } from './publishListsAnchor';
 import { isReadyForShowDayWindow } from './readyForShowDay';
 
 interface BeforeYouCanPublishSectionProps {
@@ -38,7 +37,6 @@ function BeforeYouCanPublishContent({
   // The same read ShowPublishBlockers makes (one query key, so one request); asked here only to
   // know whether there is anything to show.
   const blockers = usePublishBlockers(show.id, show.status === 'draft');
-  useScrollToPublishLists();
 
   const hasItems = premiumRequirements.items.length > 0;
   // A check still running has not found anything yet; do not flash an empty card for it.
@@ -50,7 +48,7 @@ function BeforeYouCanPublishContent({
     // No heading of its own: each list carries its label ("Before you can publish", "Before you
     // publish, <registry> still needs").
     <div
-      id={PUBLISH_LISTS_ANCHOR}
+      data-testid="before-you-can-publish"
       className="scroll-mt-20 space-y-3 rounded-xl border bg-card px-4 py-4"
     >
       <PremiumRequirementsNotice

@@ -14,19 +14,20 @@ const harness = vi.hoisted(() => ({
   officials: { data: undefined as unknown },
   committee: ['A', 'B', 'C'] as string[] | null,
   blockers: { state: 'ready', blockers: [] } as unknown,
+  publishInfoData: {
+    publishedLocator: null,
+    publishedPath: null,
+    publishedAt: null,
+    updatedAt: null,
+    experienceIsPublished: false,
+  } as unknown,
 }));
 
 vi.mock('@/features/premium/usePublishInfo', () => ({
   usePublishInfo: () => ({
     fetchStatus: 'idle',
     isError: false,
-    data: {
-      publishedLocator: null,
-      publishedPath: null,
-      publishedAt: null,
-      updatedAt: null,
-      experienceIsPublished: false,
-    },
+    data: harness.publishInfoData,
   }),
 }));
 vi.mock('@/hooks/queries/useShowOfficials', () => ({
@@ -94,17 +95,24 @@ beforeEach(() => {
   };
   harness.committee = ['A', 'B', 'C'];
   harness.blockers = { state: 'ready', blockers: [] };
+  harness.publishInfoData = {
+    publishedLocator: null,
+    publishedPath: null,
+    publishedAt: null,
+    updatedAt: null,
+    experienceIsPublished: false,
+  };
 });
 
 describe('BeforeYouCanPublishSection (MYK9-2643)', () => {
   it('outside the window, heads the missing registry facts, each Fix it with its target', async () => {
     renderOutside('AKC');
-    await waitFor(() => expect(document.getElementById('before-you-can-publish')).not.toBeNull());
+    await waitFor(() => expect(screen.queryByTestId('before-you-can-publish')).not.toBeNull());
     expect(await screen.findByText(/AKC requires the show's location/)).toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: /Fix it: AKC requires the show's location/ })
     ).toHaveAttribute('href', '/shows/show-1?edit=true');
-    expect(document.getElementById('before-you-can-publish')).not.toBeNull();
+    expect(screen.queryByTestId('before-you-can-publish')).not.toBeNull();
   });
 
   it('outside the window, lists the publish blockers with their Fix it targets', async () => {
@@ -116,7 +124,7 @@ describe('BeforeYouCanPublishSection (MYK9-2643)', () => {
       ],
     };
     renderOutside('UKC');
-    await waitFor(() => expect(document.getElementById('before-you-can-publish')).not.toBeNull());
+    await waitFor(() => expect(screen.queryByTestId('before-you-can-publish')).not.toBeNull());
     const region = screen.getByTestId('publish-blockers');
     const hrefs = Array.from(region.querySelectorAll('a')).map(a => a.getAttribute('href'));
     expect(hrefs[0]).toBe('/shows/show-1/about#setup-publish-premium');
@@ -131,10 +139,10 @@ describe('BeforeYouCanPublishSection (MYK9-2643)', () => {
   it('renders nothing inside the window, where the lists sit under their lines', async () => {
     const { container } = renderOutside('AKC', '2026-10-15T16:00:00Z');
     await waitFor(() => expect(container).toBeEmptyDOMElement());
-    expect(document.getElementById('before-you-can-publish')).toBeNull();
+    expect(screen.queryByTestId('before-you-can-publish')).toBeNull();
   });
 
-  it('inside the window the checklist still carries the lists and the shared anchor', async () => {
+  it('inside the window the checklist still carries the lists', async () => {
     render(
       <ReadyForShowDaySection
         show={show}
@@ -148,6 +156,22 @@ describe('BeforeYouCanPublishSection (MYK9-2643)', () => {
       />
     );
     expect(await screen.findByText(/Before you publish, AKC still needs:/)).toBeInTheDocument();
-    expect(document.getElementById('before-you-can-publish')).not.toBeNull();
+  });
+
+  it('inside the window lists the missing facts while the publish read has not answered', async () => {
+    harness.publishInfoData = undefined;
+    render(
+      <ReadyForShowDaySection
+        show={show}
+        trials={[trial('AKC')]}
+        classes={classes}
+        judges={fromAny<never, unknown>(judges)}
+        now={new Date('2026-10-15T16:00:00Z')}
+        entryBreakdownByClassId={new Map([['c1', { entered: 4, pending: 0 }]])}
+        paperwork={{ available: true, byClassId: new Map() }}
+        printTrackingInUse={false}
+      />
+    );
+    expect(await screen.findByText(/Before you publish, AKC still needs:/)).toBeInTheDocument();
   });
 });

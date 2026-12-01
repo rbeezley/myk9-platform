@@ -43,6 +43,35 @@ describe('flagged (unscoped destructive locator picked by position)', () => {
     expect(flagged(`await ${expr}.click();`)).toBe(1);
   });
 
+  it.each([
+    ["page.getByRole('button').filter({ hasText: /Delete/ }).first()"],
+    ["page.getByRole('button').filter({ hasText: 'Remove' }).last()"],
+    ["page.locator('button', { hasText: /delete/i }).first()"],
+    ["page.locator('div').locator('button', { hasText: 'Remove' }).first()"],
+    ["page.locator('.card').getByRole('button', { name: /delete/i }).first()"],
+    ["page.locator('.foo-item').getByRole('button', { name: /delete/i }).first()"],
+    ["page.locator('div.list-item-x').getByRole('button', { name: /delete/i }).first()"],
+  ])('%s', expr => {
+    expect(flagged(`await ${expr}.click();`)).toBe(1);
+  });
+
+  it('resolves a name held in a same-file const', () => {
+    const code = `const N = /revoke/i;\nawait page.getByRole('button', { name: N }).last().click();`;
+    expect(flagged(code)).toBe(1);
+  });
+
+  it('follows a let assigned once, but a reassigned let stays scoped', () => {
+    const once = `let btns = page.getByRole('button', { name: /revoke/i });\nawait btns.last().click();`;
+    expect(flagged(once)).toBe(1);
+    const twice = `let btns = page.getByRole('button', { name: /revoke/i });\nbtns = row;\nawait btns.last().click();`;
+    expect(flagged(twice)).toBe(0);
+  });
+
+  it('treats a parameter annotated Page as the page', () => {
+    const code = `async function f(p: Page) { await p.getByRole('button', { name: /revoke/i }).last().click(); }`;
+    expect(flagged(code)).toBe(1);
+  });
+
   it('follows a same-file const to the page-level chain', () => {
     const code = `const btns = page.getByRole('button', { name: /revoke/i });\nawait btns.last().click();`;
     expect(flagged(code)).toBe(1);
@@ -80,6 +109,12 @@ describe('not flagged', () => {
     [`page.getByRole('listitem').getByRole('button', { name: /cancel/i }).nth(1)`],
     [`row.getByRole('button', { name: /revoke/i }).last()`],
     [`dialog.getByRole('button', { name: /confirm/i }).first()`],
+    [
+      `page.locator('li').filter({ hasText: email }).getByRole('button', { name: /revoke/i }).first()`,
+    ],
+    [`page.locator('tr.foo').getByRole('button', { name: /delete/i }).first()`],
+    [`page.locator('[data-testid*=row]').getByRole('button', { name: /delete/i }).first()`],
+    [`page.locator('[role=alertdialog]').getByRole('button', { name: /confirm/i }).first()`],
     [`page.getByRole('button', { name: /save/i }).first()`],
     [`page.getByRole('button', { name: /revoke/i })`],
   ])('%s', expr => {

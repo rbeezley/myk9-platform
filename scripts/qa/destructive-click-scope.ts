@@ -10,7 +10,7 @@
  *
  * Scope = an earlier segment of the chain that is `locator(<selector>)` with a
  * dialog/row/list-item selector, `getByRole('dialog'|'alertdialog'|'row'|
- * 'listitem')`, or `.filter({ hasText | has })`; or a chain base that is not the
+ * 'listitem')`, or `.filter({ hasText | has })` whose text is not itself a destructive verb; or a chain base that is not the
  * page (a variable such as `row` or `dialog`). A base that is a same-file const
  * is followed to its initializer, so `const rows = page.getByRole(...)` does not
  * hide an unscoped chain.
@@ -36,8 +36,11 @@ const TEXT_LOCATORS = new Set([
   'getByAltText',
 ]);
 const SCOPE_ROLES = new Set(['dialog', 'alertdialog', 'row', 'listitem']);
-const SCOPE_SELECTOR =
-  /role\s*=\s*["']?(dialog|alertdialog|row|listitem)|\bdialog\b|\b(li|tr)\b|\brow\b|(row|item|card|dialog)["'\]]/i;
+/** `[role=dialog]`, `[data-testid*=row]`-style attributes. Tested on the raw selector. */
+const SCOPE_ATTRIBUTE =
+  /\[\s*role\s*[~|^$*]?=\s*["']?(dialog|alertdialog|row|listitem)\b|\[\s*data-testid\s*[~|^$*]?=\s*["']?[\w-]*(row|dialog|list-?item)/i;
+/** A bare `li`, `tr` or `dialog` element, tested after quoted text and `:has-text()` are removed. */
+const SCOPE_ELEMENT = /(?<![\w.#:\-[])(li|tr|dialog)(?![\w-])/i;
 const PAGE_LIKE_BASE = /^(page|popup|newPage|\w+Page)$/;
 
 /** Roots (relative to the repo root) and loose files the scan covers. */
@@ -52,6 +55,8 @@ export interface Finding {
   line: number;
   text: string;
 }
+
+type Consts = Map<string, ts.Expression>;
 
 interface Segment {
   method: string;
@@ -77,31 +82,72 @@ function unwrap(node: ts.Expression): ts.Expression {
   return cur;
 }
 
-function collectConsts(sf: ts.SourceFile): Map<string, ts.Expression> {
-  const consts = new Map<string, ts.Expression>();
+/** Names reassigned after declaration: a `let` that is assigned again is ambiguous. */
+function collectReassigned(sf: ts.SourceFile): Set<string> {
+  const out = new Set<string>();
   const visit = (node: ts.Node) => {
     if (
-      ts.isVariableDeclaration(node) &&
-      ts.isIdentifier(node.name) &&
-      node.initializer &&
-      node.parent.flags & ts.NodeFlags.Const
+      ts.isBinaryExpression(node) &&
+      node.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
+      node.operatorToken.kind <= ts.SyntaxKind.LastAssignment &&
+      ts.isIdentifier(node.left)
     ) {
-      // A name declared twice in one file (two functions) is ambiguous: drop it.
-      consts.set(
-        node.name.text,
-        consts.has(node.name.text) ? ts.factory.createNull() : node.initializer
-      );
+      out.add(node.left.text);
+    }
+    if (
+      (ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node)) &&
+      ts.isIdentifier(node.operand)
+    ) {
+      out.add(node.operand.text);
     }
     ts.forEachChild(node, visit);
   };
   visit(sf);
-  return consts;
+  return out;
 }
 
-function flatten(node: ts.Expression, consts: Map<string, ts.Expression>, depth = 0): Chain {
+interface Bindings {
+  consts: Consts;
+  /** Parameters annotated `: Page`, which are the page even under another name. */
+  pageParams: Set<string>;
+}
+
+function collectBindings(sf: ts.SourceFile): Bindings {
+  const consts: Consts = new Map();
+  const pageParams = new Set<string>();
+  const reassigned = collectReassigned(sf);
+  const visit = (node: ts.Node) => {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
+      const isConst = (node.parent.flags & ts.NodeFlags.Const) !== 0;
+      const isLet = (node.parent.flags & ts.NodeFlags.Let) !== 0;
+      const name = node.name.text;
+      if (isConst || (isLet && !reassigned.has(name))) {
+        // A name declared twice in one file (two functions) is ambiguous: drop it.
+        consts.set(name, consts.has(name) ? ts.factory.createNull() : node.initializer);
+      } else if (isLet) {
+        consts.set(name, ts.factory.createNull());
+      }
+    }
+    if (
+      ts.isParameter(node) &&
+      ts.isIdentifier(node.name) &&
+      node.type &&
+      ts.isTypeReferenceNode(node.type) &&
+      node.type.typeName.getText() === 'Page'
+    ) {
+      pageParams.add(node.name.text);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
+  return { consts, pageParams };
+}
+
+function flatten(node: ts.Expression, bind: Bindings, depth = 0): Chain {
+  const { consts, pageParams } = bind;
   const expr = unwrap(node);
   if (ts.isCallExpression(expr) && ts.isPropertyAccessExpression(expr.expression)) {
-    const inner = flatten(expr.expression.expression, consts, depth);
+    const inner = flatten(expr.expression.expression, bind, depth);
     return {
       segments: [...inner.segments, { method: expr.expression.name.text, args: expr.arguments }],
       scopedBase: inner.scopedBase,
@@ -112,50 +158,81 @@ function flatten(node: ts.Expression, consts: Map<string, ts.Expression>, depth 
     if (expr.expression.kind === ts.SyntaxKind.ThisKeyword && PAGE_LIKE_BASE.test(expr.name.text)) {
       return { segments: [], scopedBase: false };
     }
-    return flatten(expr.expression, consts, depth);
+    return flatten(expr.expression, bind, depth);
   }
   if (ts.isIdentifier(expr)) {
     const init = consts.get(expr.text);
     if (init && init.kind !== ts.SyntaxKind.NullKeyword && depth < 4) {
-      return flatten(init, consts, depth + 1);
+      return flatten(init, bind, depth + 1);
     }
-    return { segments: [], scopedBase: !PAGE_LIKE_BASE.test(expr.text) };
+    const pageLike = pageParams.has(expr.text) || PAGE_LIKE_BASE.test(expr.text);
+    return { segments: [], scopedBase: !pageLike };
   }
   return { segments: [], scopedBase: true };
 }
 
-function argText(arg: ts.Expression | undefined): string {
-  return arg ? arg.getText() : '';
+/** Source text of an expression, following a same-file const identifier to its initializer. */
+function textOf(arg: ts.Expression | undefined, consts: Consts, depth = 0): string {
+  if (!arg) return '';
+  const expr = unwrap(arg);
+  if (ts.isIdentifier(expr) && depth < 4) {
+    const init = consts.get(expr.text);
+    if (init && init.kind !== ts.SyntaxKind.NullKeyword) return textOf(init, consts, depth + 1);
+  }
+  return ts.isStringLiteralLike(expr) ? expr.text : expr.getText();
 }
 
-function roleName(args: readonly ts.Expression[]): string {
-  const opts = args[1];
-  if (!opts || !ts.isObjectLiteralExpression(opts)) return '';
+/** The text of one property of an options object argument (`name`, `hasText`, `has`). */
+function optionText(arg: ts.Expression | undefined, keys: RegExp, consts: Consts): string {
+  if (!arg) return '';
+  const opts = unwrap(arg);
+  if (!ts.isObjectLiteralExpression(opts)) return '';
   for (const p of opts.properties) {
-    if (ts.isPropertyAssignment(p) && p.name.getText().replace(/['"]/g, '') === 'name') {
-      return p.initializer.getText();
+    if (p.name !== undefined && keys.test(p.name.getText().replace(/['"]/g, ''))) {
+      if (ts.isPropertyAssignment(p)) return textOf(p.initializer, consts);
+      if (ts.isShorthandPropertyAssignment(p)) return textOf(p.name, consts);
     }
   }
   return '';
 }
 
-function isDestructive(seg: Segment, clicked: boolean): boolean {
-  if (seg.method === 'getByRole') return DESTRUCTIVE_VERBS.test(roleName(seg.args));
+function isDestructive(seg: Segment, clicked: boolean, consts: Consts): boolean {
+  const first = textOf(seg.args[0], consts);
+  if (seg.method === 'getByRole') {
+    return DESTRUCTIVE_VERBS.test(optionText(seg.args[1], /^name$/, consts));
+  }
   // getByText also matches status copy ("Refunded", "Withdrawn"); only a click makes it a control.
-  if (seg.method === 'getByText') return clicked && DESTRUCTIVE_VERBS.test(argText(seg.args[0]));
-  if (TEXT_LOCATORS.has(seg.method) || seg.method === 'locator') {
-    return DESTRUCTIVE_VERBS.test(argText(seg.args[0]));
+  if (seg.method === 'getByText') return clicked && DESTRUCTIVE_VERBS.test(first);
+  if (TEXT_LOCATORS.has(seg.method)) return DESTRUCTIVE_VERBS.test(first);
+  if (seg.method === 'locator') {
+    return (
+      DESTRUCTIVE_VERBS.test(first) ||
+      DESTRUCTIVE_VERBS.test(optionText(seg.args[1], /^hasText$/, consts))
+    );
+  }
+  // A filter whose own text is the verb narrows to the destructive control, it is not a row scope.
+  if (seg.method === 'filter') {
+    return DESTRUCTIVE_VERBS.test(optionText(seg.args[0], /^hasText$/, consts));
   }
   return false;
 }
 
-function isScope(seg: Segment): boolean {
+function isScopeSelector(selector: string): boolean {
+  if (SCOPE_ATTRIBUTE.test(selector)) return true;
+  const bare = selector
+    .replace(/:has-text\((?:"[^"]*"|'[^']*'|[^)]*)\)/g, '')
+    .replace(/"[^"]*"|'[^']*'/g, '');
+  return SCOPE_ELEMENT.test(bare);
+}
+
+function isScope(seg: Segment, consts: Consts): boolean {
   if (seg.method === 'getByRole') {
     const role = seg.args[0];
     return !!role && ts.isStringLiteralLike(role) && SCOPE_ROLES.has(role.text);
   }
-  if (seg.method === 'locator') return SCOPE_SELECTOR.test(argText(seg.args[0]));
+  if (seg.method === 'locator') return isScopeSelector(textOf(seg.args[0], consts));
   if (seg.method === 'filter') {
+    if (isDestructive(seg, false, consts)) return false;
     const opts = seg.args[0];
     return (
       !!opts &&
@@ -171,7 +248,8 @@ function isScope(seg: Segment): boolean {
 /** Findings for one source file. `path` is only used to label results. */
 export function scanSource(path: string, source: string): Finding[] {
   const sf = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
-  const consts = collectConsts(sf);
+  const bind = collectBindings(sf);
+  const { consts } = bind;
   const findings: Finding[] = [];
   const visit = (node: ts.Node) => {
     if (
@@ -179,17 +257,17 @@ export function scanSource(path: string, source: string): Finding[] {
       ts.isPropertyAccessExpression(node.expression) &&
       INDEX_METHODS.has(node.expression.name.text)
     ) {
-      const chain = flatten(node.expression.expression, consts);
+      const chain = flatten(node.expression.expression, bind);
       const outer = node.parent;
       const clicked = ts.isPropertyAccessExpression(outer) && CLICK_METHODS.has(outer.name.text);
       if (!chain.scopedBase) {
         let scoped = false;
         let flagged = false;
         for (const seg of chain.segments) {
-          if (isScope(seg)) scoped = true;
+          if (isScope(seg, consts)) scoped = true;
           // A segment that is itself the destructive match counts only scope seen before it
           // or inside its own selector; handled by checking isScope first.
-          if (isDestructive(seg, clicked) && !scoped) flagged = true;
+          if (isDestructive(seg, clicked, consts) && !scoped) flagged = true;
         }
         if (flagged) {
           const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf));

@@ -37,4 +37,21 @@ export const ALLOWLIST: readonly AllowlistEntry[] = [
     line: 68,
     reason: 'visibility assertion only, the Remove control is never clicked',
   },
+  {
+    file: `${E2E}/myEntriesPullLinkMuted.spec.ts`,
+    line: 26,
+    reason: 'reads the computed colour of a "Change"/"Check in" link, never clicked',
+  },
+  {
+    file: `${E2E}/myEntriesPullLinkMuted.spec.ts`,
+    line: 57,
+    reason:
+      'reads the computed style of the "Pull or withdraw" link, never clicked (read-only spec)',
+  },
+  {
+    file: `${E2E}/show/phase4CrossRoleSeams.spec.ts`,
+    line: 147,
+    reason:
+      'visibility assertion on a dog card whose status chip reads Withdrawn/Scratched, never clicked',
+  },
 ];

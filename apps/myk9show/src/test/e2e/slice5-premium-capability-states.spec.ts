@@ -142,8 +142,11 @@ test.describe('Slice 5: Premium capability states', () => {
       if ((await deleteButton.count()) === 0) break;
       await deleteButton.first().click();
 
-      // Confirm if a confirmation step appears; tolerate its absence.
-      const confirm = page.getByRole('button', { name: /^(delete|confirm|yes)/i });
+      // Confirm if a confirmation step appears; tolerate its absence. Scoped to the
+      // alert dialog so a missing dialog can never click another record's Delete.
+      const confirm = page
+        .getByRole('alertdialog')
+        .getByRole('button', { name: /^(delete|confirm|yes)/i });
       await confirm
         .first()
         .click({ timeout: 4000 })

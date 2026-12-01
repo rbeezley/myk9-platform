@@ -64,6 +64,11 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
     show,
   } = paymentResolution;
 
+  // MYK9-2673: nothing is due, so the exhibitor is not asked how to pay. The
+  // submit still records a method, so with none held (a resumed draft) the
+  // picker stays: hiding it then would leave a request that cannot be sent.
+  const hidePaymentChoices = waitlistOnly && !!effectivePaymentMethod;
+
   const pendingCardSelection = useRef(false);
   const handlePaymentMethodSelect = (method: PaymentMethod) => {
     pendingCardSelection.current = false;
@@ -116,7 +121,7 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
         <p className="text-sm text-muted-foreground mt-1">
           {staffWorkflow
             ? 'Record how the exhibitor paid, or that they will pay at the show.'
-            : waitlistOnly
+            : hidePaymentChoices
               ? 'Nothing is due today. Review your waitlist request.'
               : 'Review your fees and select a payment method.'}
         </p>
@@ -222,7 +227,7 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
           allowDeskPayment={canRecordDeskPayment}
           formHeldCents={formHeldCents}
         />
-      ) : waitlistOnly ? null : (
+      ) : hidePaymentChoices ? null : (
         <PaymentMethodSelector
           paymentMethod={effectivePaymentMethod}
           hostingClubName={show?.clubName}
@@ -251,7 +256,7 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
 
       {/* Secretary desk actions. No money on it, so it needs no resolved zone;
           its paid and free shortcuts call the list's own handler (MYK9-1822). */}
-      {canUseDeskPaymentActions && !staffWorkflow && (
+      {canUseDeskPaymentActions && !staffWorkflow && !hidePaymentChoices && (
         <SecretaryPaymentManagement
           paymentMethod={effectivePaymentMethod}
           onPaymentMethodChange={handlePaymentMethodSelect}

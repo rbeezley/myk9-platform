@@ -36,6 +36,8 @@ export interface EntriesPanelTotalsProps {
         totals: PaymentTotals;
         paymentMethod: PaymentMethod | '';
         rates: PlatformFeeRates;
+        /** MYK9-2673: nothing is due, so no method is named and no at-show payment is asked for. */
+        waitlistOnly?: boolean | undefined;
       }
     | undefined;
 }
@@ -106,14 +108,16 @@ export const EntriesPanelTotals: React.FC<EntriesPanelTotalsProps> = ({
         )
       ) : (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-            <span className="text-muted-foreground">Payment method</span>
-            <Badge variant="outline">
-              {payment.paymentMethod
-                ? getPaymentMethodLabel(payment.paymentMethod)
-                : 'Not selected'}
-            </Badge>
-          </div>
+          {!payment.waitlistOnly && (
+            <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <span className="text-muted-foreground">Payment method</span>
+              <Badge variant="outline">
+                {payment.paymentMethod
+                  ? getPaymentMethodLabel(payment.paymentMethod)
+                  : 'Not selected'}
+              </Badge>
+            </div>
+          )}
           {(discounts ?? []).map((discount, index) => (
             <div key={index} className="flex justify-between gap-2 text-sm text-success">
               <span className="flex min-w-0 items-center gap-1">
@@ -158,7 +162,7 @@ export const EntriesPanelTotals: React.FC<EntriesPanelTotalsProps> = ({
               <AlertDescription>Choose a payment method to continue.</AlertDescription>
             </Alert>
           )}
-          {['check', 'cash'].includes(payment.paymentMethod) && (
+          {!payment.waitlistOnly && ['check', 'cash'].includes(payment.paymentMethod) && (
             <Alert>
               <Calendar className="h-4 w-4" />
               <AlertDescription>

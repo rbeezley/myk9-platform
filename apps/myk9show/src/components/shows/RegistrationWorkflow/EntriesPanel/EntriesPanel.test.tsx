@@ -190,6 +190,13 @@ describe('EntriesPanel payment total agrees with the retired PaymentSummaryCard'
     expect(aside().getByText('Check (pay at show)')).toBeInTheDocument();
     expect(aside().queryByText(/Choose a payment method to continue/i)).not.toBeInTheDocument();
   });
+
+  it('names no method and asks for no at-show payment on a waitlist-only entry (MYK9-2673)', () => {
+    render(paymentPanel({ paymentMethod: 'check', waitlistOnly: true }));
+    expect(aside().queryByText('Payment method')).not.toBeInTheDocument();
+    expect(aside().queryByText('Check (pay at show)')).not.toBeInTheDocument();
+    expect(aside().queryByText(/Payment must be completed at the show/i)).not.toBeInTheDocument();
+  });
 });
 
 describe('EntriesPanel before payment', () => {

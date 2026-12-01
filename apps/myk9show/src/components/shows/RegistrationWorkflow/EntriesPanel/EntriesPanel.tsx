@@ -49,6 +49,8 @@ export interface EntriesPanelProps {
    */
   feeTier?: { isReady: boolean; isUnavailable: boolean } | undefined;
   waitlistClassIds?: ReadonlySet<string> | undefined;
+  /** MYK9-2673: every selected class is a waitlist request; no payment instructions. */
+  waitlistOnly?: boolean | undefined;
   /** MYK9-1931: selected classes with no entry fee set (not sellable online). */
   noEntryFeeClassIds?: ReadonlySet<string> | undefined;
   onRemoveLine?: ((dogId: string, classId: string) => void | Promise<void>) | undefined;
@@ -81,6 +83,7 @@ export const EntriesPanel: React.FC<EntriesPanelProps> = ({
   capacityUnavailable: capacityUnavailableProp,
   feeTier,
   waitlistClassIds,
+  waitlistOnly = false,
   noEntryFeeClassIds,
   onRemoveLine,
   removingLineKey,
@@ -164,7 +167,9 @@ export const EntriesPanel: React.FC<EntriesPanelProps> = ({
       {...(isPayment ? { discounts: feeCalculation.discounts } : {})}
       {...(adjustmentCents !== 0 ? { adjustmentCents } : {})}
       staffWorkflow={staffWorkflow}
-      {...(totals ? { payment: { totals, paymentMethod, rates: resolvedRates } } : {})}
+      {...(totals
+        ? { payment: { totals, paymentMethod, rates: resolvedRates, waitlistOnly } }
+        : {})}
     />
   );
 

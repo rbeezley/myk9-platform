@@ -215,6 +215,7 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
         capacityUnavailable={capacityUnavailable}
         feeTier={entryWindowTimezoneState}
         waitlistClassIds={waitlistClassIds}
+        waitlistOnly={waitlistOnly}
         noEntryFeeClassIds={noEntryFeeClassIds}
         staffWorkflow={isStaff}
         {...(isPaymentStep

@@ -98,6 +98,13 @@ describe('PaymentStep — wait-list is free copy (MYK9-1013)', () => {
     expect(screen.queryByText(/select a payment method/i)).not.toBeInTheDocument();
   });
 
+  it('keeps the picker on a waitlist-only step when no method is held, so the request can be sent', () => {
+    render(
+      <PaymentStepHarness {...baseProps} waitlistClassIds={new Set(['class-1'])} waitlistOnly />
+    );
+    expect(screen.getByRole('button', { name: /Credit\/Debit Card/i })).toBeInTheDocument();
+  });
+
   it('keeps the picker for a mixed cart with a waitlist request', () => {
     render(
       <PaymentStepHarness

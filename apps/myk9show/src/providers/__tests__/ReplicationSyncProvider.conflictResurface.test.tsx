@@ -105,6 +105,7 @@ vi.mock('@/services/replication/ReplicatedClassesTable', () => ({
     sync: vi.fn().mockResolvedValue({ success: true, rowsAffected: 0 }),
     getConflictedRows: hoisted.conflictSpies.classes,
     resolveReplicationConflict: hoisted.resolveClassConflict,
+    getConflictToken: vi.fn().mockResolvedValue({ version: 2, detectedAt: 0 }),
   },
 }));
 vi.mock('@/services/replication/ReplicatedEntriesTable', () => ({
@@ -492,7 +493,9 @@ describe('ReplicationSyncProvider: answering a class-status conflict (MYK9-1993)
     await showClassConflict();
     await click('Keep my change');
 
-    expect(hoisted.resolveClassConflict).toHaveBeenCalledWith('row-1', 'keep-local');
+    expect(hoisted.resolveClassConflict).toHaveBeenCalledWith('row-1', 'keep-local', {
+      expected: { detectedAt: 0 },
+    });
     await waitFor(() =>
       expect(mutationManager.sendRowNow).toHaveBeenCalledWith('classes', 'row-1')
     );

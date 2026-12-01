@@ -565,6 +565,76 @@ describe('ReplicatedTable', () => {
       });
     });
 
+    describe('an edit landing while the choice is being resolved (MYK9-2357)', () => {
+      const snapshotFor = (row: { baseVersion?: number; version: number }, detectedAt = 1) => ({
+        tableName: table.getTableName(),
+        rowId: '1',
+        fields: ['status'],
+        localData: { id: '1', name: 'Rex', status: 'checked-in' },
+        remoteData: { id: '1', name: 'Rex', status: 'absent' },
+        baseData: { id: '1', name: 'Rex', status: 'ready' },
+        baseVersion: row.baseVersion!,
+        localVersion: row.version,
+        remoteServerVersion: 5,
+        detectedAt,
+      });
+
+      async function conflictedRow() {
+        await table.set('1', { id: '1', name: 'Rex', status: 'ready' });
+        await table.set('1', { id: '1', name: 'Rex', status: 'checked-in' }, true);
+        const row = await table.getReplicatedRow('1');
+        await table.markConflict('1', snapshotFor(row!));
+        return row!;
+      }
+
+      it('refuses to release the row when the judge saves again before the release', async () => {
+        await conflictedRow();
+        // The reconcile awaits the queue; the judge's next save lands inside that gap.
+        vi.spyOn(
+          table as unknown as { reconcileQueuedMutations: () => Promise<void> },
+          'reconcileQueuedMutations'
+        ).mockImplementationOnce(async () => {
+          await table.set('1', { id: '1', name: 'Rex', status: 'absent-newer' }, true);
+        });
+
+        await expect(table.resolveReplicationConflict('1', 'keep-local')).rejects.toMatchObject({
+          name: 'ConflictChangedError',
+        });
+
+        const after = await table.getReplicatedRow('1');
+        expect(after?.data).toMatchObject({ status: 'absent-newer' });
+        expect(after?.conflict).toBeDefined();
+        expect(after?.syncStatus).toBe('conflict');
+      });
+
+      it('refuses take-remote when the row version moved after the caller read it', async () => {
+        const row = await conflictedRow();
+        await table.set('1', { id: '1', name: 'Rex', status: 'newer' }, true);
+
+        await expect(
+          table.resolveReplicationConflict('1', 'take-remote', {
+            expected: { version: row.version, detectedAt: 1 },
+          })
+        ).rejects.toMatchObject({ name: 'ConflictChangedError' });
+
+        const after = await table.getReplicatedRow('1');
+        expect(after?.data).toMatchObject({ status: 'newer' });
+        expect(after?.syncStatus).toBe('conflict');
+      });
+
+      it('gives a replacement snapshot a new identity and refuses a choice made on the old one', async () => {
+        const row = await conflictedRow();
+        await table.markConflict('1', snapshotFor(row, 1));
+
+        const token = await table.getConflictToken('1');
+        expect(token?.detectedAt).toBeGreaterThan(1);
+        await expect(
+          table.resolveReplicationConflict('1', 'keep-local', { expected: { detectedAt: 1 } })
+        ).rejects.toMatchObject({ name: 'ConflictChangedError' });
+        expect((await table.getReplicatedRow('1'))?.syncStatus).toBe('conflict');
+      });
+    });
+
     it('resolveReplicationConflict returns false and is a no-op with no conflict snapshot', async () => {
       await table.set('1', { id: '1', name: 'Rex', status: 'checked-in' }, true);
 

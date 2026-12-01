@@ -18,12 +18,49 @@ export function applyConflictSnapshot<T>(
     return null;
   }
 
+  // MYK9-2357: a replacement snapshot must be told apart from the one a person is looking at,
+  // and it arrives at the same row version, so its identity (`detectedAt`) always moves forward.
+  const previousDetectedAt = existingRow.conflict?.detectedAt;
+  const nextConflict =
+    previousDetectedAt !== undefined && conflict.detectedAt <= previousDetectedAt
+      ? { ...conflict, detectedAt: previousDetectedAt + 1 }
+      : conflict;
+
   return {
     ...existingRow,
     isDirty: true,
     syncStatus: 'conflict',
-    conflict,
+    conflict: nextConflict,
   };
+}
+
+/** MYK9-2357: what a resolution read when it started. The row is released only if it still
+ *  holds this exact version and this exact conflict. */
+export interface ConflictGuard {
+  version: number;
+  detectedAt: number;
+}
+
+/** The person's choice was made against a row or conflict that has since changed. The
+ *  conflict is left in place so they can choose again. */
+export class ConflictChangedError extends Error {
+  constructor(message = 'The conflict changed while it was being resolved') {
+    super(message);
+    this.name = 'ConflictChangedError';
+  }
+}
+
+export function isConflictGuardCurrent<T>(
+  row: ReplicatedRow<T> | undefined,
+  guard: ConflictGuard | undefined
+): boolean {
+  if (!guard) return true;
+  return (
+    !!row &&
+    row.version === guard.version &&
+    row.syncStatus === 'conflict' &&
+    row.conflict?.detectedAt === guard.detectedAt
+  );
 }
 
 export function clearConflictSnapshot<T>(

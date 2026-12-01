@@ -25,3 +25,4 @@ export const CONFLICT_TOAST_DESCRIPTION =
   'Choose which change to keep. The other one is thrown away.';
 export const CONFLICT_TAKE_REMOTE_LABEL = 'Keep the other change';
 export const CONFLICT_KEEP_LOCAL_LABEL = 'Keep my change';
+export const CONFLICT_CHANGED_NOTICE = 'This changed while you were choosing. Please choose again.';

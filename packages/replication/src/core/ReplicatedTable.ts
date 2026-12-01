@@ -49,6 +49,9 @@ import {
   applyConflictSnapshot,
   buildRemoteReplacementRow,
   clearConflictSnapshot,
+  ConflictChangedError,
+  isConflictGuardCurrent,
+  type ConflictGuard,
   getConflictSnapshots,
 } from './ReplicatedTableConflict';
 import {
@@ -939,12 +942,16 @@ export abstract class ReplicatedTable<T extends { id: string }> {
       mergedData?: T;
       newBaseData?: T;
       rebuildUpdatePayload?: (local: T) => Record<string, unknown>;
+      /** MYK9-2357: refuse (ConflictChangedError) when the row's version or conflict is no
+       *  longer the one the resolution read. */
+      guard?: ConflictGuard;
     }
   ): Promise<void> {
     const db = await this.init();
     const normalizedId = String(id);
     const key = [this.tableName, normalizedId];
     const build = (existingRow: ReplicatedRow<T> | undefined): ReplicatedRow<T> | undefined => {
+      if (!isConflictGuardCurrent(existingRow, options?.guard)) throw new ConflictChangedError();
       const clearedRow = clearConflictSnapshot(existingRow, newServerVersion);
       if (!clearedRow) return undefined;
       const nextRow: ReplicatedRow<T> = {
@@ -983,12 +990,21 @@ export abstract class ReplicatedTable<T extends { id: string }> {
     this.notifyListeners();
   }
 
-  async replaceFromRemote(id: string, remoteData: T, remoteServerVersion?: number): Promise<void> {
+  async replaceFromRemote(
+    id: string,
+    remoteData: T,
+    remoteServerVersion?: number,
+    guard?: ConflictGuard
+  ): Promise<void> {
     const db = await this.init();
     const normalizedId = String(id);
     const tx = db.transaction(REPLICATION_STORES.REPLICATED_TABLES, 'readwrite');
     const existingRow = (await tx.store.get([this.tableName, normalizedId])) as
       ReplicatedRow<T> | undefined;
+    if (!isConflictGuardCurrent(existingRow, guard)) {
+      await tx.done;
+      throw new ConflictChangedError();
+    }
 
     const row = buildRemoteReplacementRow({
       tableName: this.tableName,
@@ -1292,11 +1308,25 @@ export abstract class ReplicatedTable<T extends { id: string }> {
   async resolveReplicationConflict(
     id: string,
     resolution: ReplicationConflictResolution,
-    options?: { rebuildUpdatePayload?: (local: T) => Record<string, unknown> }
+    options?: {
+      rebuildUpdatePayload?: (local: T) => Record<string, unknown>;
+      /** MYK9-2357: the conflict the person chose against (`detectedAt`) and, when the caller
+       *  read the row earlier, its version. A mismatch throws ConflictChangedError. */
+      expected?: { detectedAt?: number | undefined; version?: number | undefined };
+    }
   ): Promise<boolean> {
     const row = await this.getReplicatedRow(id);
     const snapshot = row?.conflict;
-    if (!snapshot) return false;
+    if (!row || !snapshot) return false;
+    const expected = options?.expected;
+    if (
+      (expected?.detectedAt !== undefined && expected.detectedAt !== snapshot.detectedAt) ||
+      (expected?.version !== undefined && expected.version !== row.version)
+    ) {
+      throw new ConflictChangedError();
+    }
+    // Everything below is computed from this read; the release re-checks it.
+    const guard: ConflictGuard = { version: row.version, detectedAt: snapshot.detectedAt };
 
     if (resolution === 'keep-local') {
       const merged = this.mergeServerFields(snapshot.baseData, row.data, snapshot.remoteData);
@@ -1315,11 +1345,19 @@ export abstract class ReplicatedTable<T extends { id: string }> {
         mergedData: merged,
         newBaseData: snapshot.remoteData,
         rebuildUpdatePayload: options?.rebuildUpdatePayload,
+        guard,
       });
     } else {
-      await this.replaceFromRemote(id, snapshot.remoteData, snapshot.remoteServerVersion);
+      await this.replaceFromRemote(id, snapshot.remoteData, snapshot.remoteServerVersion, guard);
     }
     return true;
+  }
+
+  /** MYK9-2357: the identity of the conflict a person would be choosing against, or null when
+   *  the row holds none. Read it BEFORE discarding anything, then pass it back as `expected`. */
+  async getConflictToken(id: string): Promise<{ version: number; detectedAt: number } | null> {
+    const row = await this.getReplicatedRow(id);
+    return row?.conflict ? { version: row.version, detectedAt: row.conflict.detectedAt } : null;
   }
 
   /**

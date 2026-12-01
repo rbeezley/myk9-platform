@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   keepMyChange,
+  isConflictChanged,
   keepOtherChange,
   type ConflictChoiceQueue,
   type ConflictChoiceTable,
@@ -15,6 +16,7 @@ function makeFakes(resolved = true) {
       calls.push(`resolve ${choice}`);
       return resolved;
     }),
+    getConflictToken: vi.fn(async () => (resolved ? { version: 3, detectedAt: 10 } : null)),
   } as unknown as ConflictChoiceTable;
   const queue = {
     sendRowNow: vi.fn(async () => {
@@ -68,6 +70,9 @@ describe('Keep the other change', () => {
 
     expect(queue.discardPendingMutationsForRow).toHaveBeenCalledWith('classes', 'c1');
     expect(calls).toEqual(['discard queued', 'resolve take-remote']);
+    expect(table.resolveReplicationConflict).toHaveBeenCalledWith('c1', 'take-remote', {
+      expected: { version: 3, detectedAt: 10 },
+    });
     expect(queue.sendRowNow).not.toHaveBeenCalled();
   });
 
@@ -77,5 +82,48 @@ describe('Keep the other change', () => {
 
     await expect(keepOtherChange(table, queue, 'classes', 'c1')).rejects.toThrow('signed out');
     expect(table.resolveReplicationConflict).not.toHaveBeenCalled();
+  });
+});
+
+describe('Two prompts for one row (MYK9-2357)', () => {
+  it('refuses a stale prompt before any queued write is discarded', async () => {
+    const { table, queue } = makeFakes();
+
+    const stale = keepOtherChange(table, queue, 'classes', 'c1', 9);
+
+    await expect(stale).rejects.toSatisfy(isConflictChanged);
+    expect(queue.discardPendingMutationsForRow).not.toHaveBeenCalled();
+    expect(table.resolveReplicationConflict).not.toHaveBeenCalled();
+  });
+
+  it('lets the current prompt through', async () => {
+    const { table, queue } = makeFakes();
+
+    await keepOtherChange(table, queue, 'classes', 'c1', 10);
+
+    expect(queue.discardPendingMutationsForRow).toHaveBeenCalledWith('classes', 'c1');
+  });
+
+  it('does nothing for a second prompt once the row was already resolved', async () => {
+    const { table, queue } = makeFakes(false);
+
+    await keepOtherChange(table, queue, 'classes', 'c1', 10);
+
+    expect(queue.discardPendingMutationsForRow).not.toHaveBeenCalled();
+  });
+
+  it('asks the table to refuse a stale keep-my-change prompt and sends nothing', async () => {
+    const { table, queue } = makeFakes();
+    vi.mocked(table.resolveReplicationConflict).mockRejectedValueOnce(
+      Object.assign(new Error('changed'), { name: 'ConflictChangedError' })
+    );
+
+    await expect(keepMyChange(table, queue, 'classes', 'c1', 9)).rejects.toSatisfy(
+      isConflictChanged
+    );
+    expect(table.resolveReplicationConflict).toHaveBeenCalledWith('c1', 'keep-local', {
+      expected: { detectedAt: 9 },
+    });
+    expect(queue.sendRowNow).not.toHaveBeenCalled();
   });
 });

@@ -132,6 +132,7 @@ export {
 } from './core/ReplicatedTableCache';
 export { ReplicatedTableBatchManager } from './core/ReplicatedTableBatch';
 export { ReplicatedTable } from './core/ReplicatedTable';
+export { ConflictChangedError } from './core/ReplicatedTableConflict';
 export {
   ShowScopedColdInsertError,
   composeRetrySetOptions,

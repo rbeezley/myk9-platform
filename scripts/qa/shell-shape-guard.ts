@@ -27,7 +27,7 @@
  * (LESSONS guard-word-split).
  */
 
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { posix } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -53,16 +53,33 @@ export const REASONS: Record<Rule, string> = {
 };
 
 const HEREDOC_INTERPRETERS = /^(node|deno|python[0-9.]*)$/;
-const TIED_NAMES = new Set(['path', 'cdpath', 'fpath', 'manpath']);
-const isTied = (name: string): boolean => TIED_NAMES.has(name.toLowerCase());
+// zsh parameter names are case-sensitive: only the exact lower- and uppercase spellings are tied.
+const TIED_NAMES = new Set([
+  'path',
+  'cdpath',
+  'fpath',
+  'manpath',
+  'PATH',
+  'CDPATH',
+  'FPATH',
+  'MANPATH',
+]);
+const isTied = (name: string): boolean => TIED_NAMES.has(name);
 
 const base = (word: string | undefined): string => (word ?? '').split('/').pop() ?? '';
 
-/** Options of `read` that take a value; `-a`/`-A` take the array NAME, which is an assignment target. */
-const READ_VALUE_FLAGS = new Set(['p', 'u', 'd', 'n', 'N', 't', 'i']);
+type Shell = 'bash' | 'zsh';
 
-/** The variable names a `read` command assigns to. */
-export function readTargets(args: string[]): string[] {
+/** Options of `read` that take a value; `-a`/`-A` take the array NAME, which is an assignment target. */
+const READ_VALUE_FLAGS: Record<Shell, Set<string>> = {
+  bash: new Set(['p', 'u', 'd', 'n', 'N', 't', 'i']),
+  // zsh: `-p` is the valueless coprocess flag; `-t` and `-k` take a count only when one follows.
+  zsh: new Set(['u', 'd']),
+};
+const ZSH_OPTIONAL_COUNT = new Set(['t', 'k']);
+
+/** The variable names a `read` command assigns to, under one shell's option rules. */
+export function readTargets(args: string[], shell: Shell = 'bash'): string[] {
   const targets: string[] = [];
   let i = 0;
   while (i < args.length) {
@@ -74,9 +91,15 @@ export function readTargets(args: string[]): string[] {
     }
     if (w.length > 1 && w.startsWith('-')) {
       for (let c = 1; c < w.length; c += 1) {
-        if (READ_VALUE_FLAGS.has(w[c] ?? '')) {
-          if (c === w.length - 1) i += 1; // the value is the next word
+        const flag = w[c] ?? '';
+        const last = c === w.length - 1;
+        if (READ_VALUE_FLAGS[shell].has(flag)) {
+          if (last) i += 1; // the value is the next word
           break; // otherwise the rest of the cluster is the value
+        }
+        if (shell === 'zsh' && ZSH_OPTIONAL_COUNT.has(flag)) {
+          if (last && /^[0-9]+$/.test(args[i] ?? '')) i += 1;
+          break;
         }
       }
       continue;
@@ -87,11 +110,24 @@ export function readTargets(args: string[]): string[] {
   return targets.map(t => t.split('?')[0] ?? t);
 }
 
+/** Bash and zsh disagree on which words are option values, so a name either one assigns counts. */
+export function readAssignsTied(args: string[]): boolean {
+  return (['bash', 'zsh'] as const).some(shell => readTargets(args, shell).some(isTied));
+}
+
 /** Runners that put the next non-flag word in command position (`pnpm exec tsc`). */
 const RUNNERS = new Set(['pnpm', 'npx', 'pnpx', 'yarn', 'npm', 'bunx']);
 const RUNNER_SUBCOMMANDS = new Set(['exec', 'dlx', 'run', 'x']);
 const DIR_FLAGS = new Set(['-C', '--dir', '--prefix']);
 const FILTER_FLAGS = new Set(['--filter', '-F']);
+const ATTACHED_DIR = /^--(?:dir|prefix)=(.*)$/;
+const ATTACHED_FILTER = /^--filter=(.*)$/;
+
+/** A pnpm filter is a package name or a path selector (`./apps/myk9show`). */
+function filterDir(dir: string, selector: string): string {
+  if (selector.startsWith('.') || selector.startsWith('/')) return posix.resolve(dir, selector);
+  return FILTER_DIRS[selector] ?? dir;
+}
 /** Stand-in for the workspace root when only a package filter names the directory. */
 const FILTER_DIRS: Record<string, string> = { '@myk9/show': '/workspace/apps/myk9show' };
 
@@ -112,10 +148,13 @@ function tscRun(words: string[], cwd: string): TscRun | null {
       dir = posix.resolve(dir, value);
       i += 2;
     } else if (FILTER_FLAGS.has(w)) {
-      dir = FILTER_DIRS[value] ?? dir;
+      dir = filterDir(dir, value);
       i += 2;
-    } else if (w.startsWith('--filter=')) {
-      dir = FILTER_DIRS[w.slice('--filter='.length)] ?? dir;
+    } else if (ATTACHED_FILTER.test(w)) {
+      dir = filterDir(dir, ATTACHED_FILTER.exec(w)?.[1] ?? '');
+      i += 1;
+    } else if (ATTACHED_DIR.test(w)) {
+      dir = posix.resolve(dir, ATTACHED_DIR.exec(w)?.[1] ?? '');
       i += 1;
     } else if (w.startsWith('-') || RUNNER_SUBCOMMANDS.has(w)) {
       i += 1;
@@ -130,6 +169,15 @@ const MYK9SHOW_PROJECT = /\/apps\/myk9show(\/tsconfig\.json)?$/;
 const TSC_INFO_FLAGS = new Set(['-v', '--version', '-h', '--help', '--init', '--showConfig']);
 const SOURCE_FILE = /\.[cm]?[jt]sx?$/;
 
+/** True when the nearest tsconfig.json above `cwd` is apps/myk9show's, with no nearer real project. */
+function inheritsEmptySolution(cwd: string): boolean {
+  for (let dir = cwd; ; dir = posix.dirname(dir)) {
+    if (MYK9SHOW_PROJECT.test(dir)) return true;
+    if (existsSync(posix.join(dir, 'tsconfig.json'))) return false;
+    if (dir === '/') return false;
+  }
+}
+
 /** True when this `tsc` run compiles the empty solution-style program of apps/myk9show. */
 export function isEmptySolutionRun({ args, cwd }: TscRun): boolean {
   if (args.some(a => a === '-b' || a === '--build' || TSC_INFO_FLAGS.has(a))) return false;
@@ -139,23 +187,28 @@ export function isEmptySolutionRun({ args, cwd }: TscRun): boolean {
     else if (a.startsWith('--project=')) projects.push(a.slice('--project='.length));
   });
   if (projects.length === 0) {
-    // No -p: tsc reads ./tsconfig.json unless source files are named.
-    return (
-      MYK9SHOW_PROJECT.test(posix.join(cwd, 'tsconfig.json')) &&
-      !args.some(a => SOURCE_FILE.test(a))
-    );
+    // No -p: tsc walks up from the cwd to the nearest tsconfig.json unless source files are named.
+    return inheritsEmptySolution(cwd) && !args.some(a => SOURCE_FILE.test(a));
   }
   return projects.some(p => MYK9SHOW_PROJECT.test(posix.resolve(cwd, p)));
 }
 
 export function evaluateCommand(command: string, startCwd = '/'): Verdict {
   const { tokens, heredocs } = scan(command);
-  let cwd = posix.resolve('/', startCwd);
-  for (const { words, start } of simpleCommands(tokens)) {
+  // A `cd` inside `( ... )` ends with the subshell: one cwd per enclosing paren, innermost first.
+  const cwds = new Map<number, string>([[-1, posix.resolve('/', startCwd)]]);
+  for (const { words, start, scopes } of simpleCommands(tokens)) {
     const name = base(words[0]);
+    const scope = scopes.at(-1) ?? -1;
+    const cwd =
+      [...scopes]
+        .reverse()
+        .concat(-1)
+        .map(s => cwds.get(s))
+        .find(c => c !== undefined) ?? '/';
     if (name === 'cd') {
       const target = words.slice(1).find(w => !w.startsWith('-'));
-      if (target) cwd = posix.resolve(cwd, target);
+      if (target) cwds.set(scope, posix.resolve(cwd, target));
       continue;
     }
     const run = tscRun(words, cwd);
@@ -165,7 +218,7 @@ export function evaluateCommand(command: string, startCwd = '/'): Verdict {
       heredocs.some(h => h.cmdStart === start && h.body.includes('\\'))
     )
       return { deny: true, rule: 'heredoc-backslashes' };
-    if (name === 'read' && readTargets(words.slice(1)).some(isTied))
+    if (name === 'read' && readAssignsTied(words.slice(1)))
       return { deny: true, rule: 'zsh-tied-variable' };
     if ((name === 'for' || name === 'select') && isTied(words[1] ?? ''))
       return { deny: true, rule: 'zsh-tied-variable' };

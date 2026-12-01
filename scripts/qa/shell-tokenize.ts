@@ -103,7 +103,14 @@ export function scan(command: string): Scan {
       while (i < command.length && command[i] !== '\n') i += 1;
       continue;
     }
-    if (command.startsWith('<<', i) && !command.startsWith('<<<', i)) {
+    if (command.startsWith('<<<', i)) {
+      // A here-string: its operand is the next word, never a heredoc delimiter.
+      flush();
+      tokens.push({ text: '<<<', op: false });
+      i += 3;
+      continue;
+    }
+    if (command.startsWith('<<', i)) {
       flush();
       i += 2;
       const stripTabs = command[i] === '-';
@@ -178,6 +185,8 @@ export interface SimpleCommand {
   inLoop: boolean;
   /** Index into the token stream of this command's first token (matches `Heredoc.cmdStart`). */
   start: number;
+  /** Token indexes of the unclosed `(` around this command, outermost first: its subshell scopes. */
+  scopes: number[];
 }
 
 /**
@@ -186,23 +195,28 @@ export interface SimpleCommand {
  * keywords count only in command position, so `echo while` opens nothing.
  */
 export function simpleCommands(tokens: Token[]): SimpleCommand[] {
-  const raw: Array<{ words: string[]; start: number }> = [];
+  const raw: Array<{ words: string[]; start: number; scopes: number[] }> = [];
   let current: string[] = [];
   let start = 0;
+  const open: number[] = [];
+  let scopes: number[] = [];
   tokens.forEach((t, index) => {
     if (t.op) {
-      if (current.length) raw.push({ words: current, start });
+      if (current.length) raw.push({ words: current, start, scopes });
       current = [];
       start = index + 1;
+      if (t.text === '(') open.push(index);
+      else if (t.text === ')') open.pop();
+      scopes = [...open];
     } else {
       current.push(t.text);
     }
   });
-  if (current.length) raw.push({ words: current, start });
+  if (current.length) raw.push({ words: current, start, scopes });
 
   const loops: string[] = [];
   const commands: SimpleCommand[] = [];
-  for (const { words, start: commandStart } of raw) {
+  for (const { words, start: commandStart, scopes: commandScopes } of raw) {
     for (const w of words) {
       if (LOOPS.has(w)) loops.push(w);
       else if (w === 'done') loops.pop();
@@ -210,7 +224,12 @@ export function simpleCommands(tokens: Token[]): SimpleCommand[] {
     }
     const stripped = strip(withoutRedirections(words));
     if (stripped.length)
-      commands.push({ words: stripped, inLoop: loops.length > 0, start: commandStart });
+      commands.push({
+        words: stripped,
+        inLoop: loops.length > 0,
+        start: commandStart,
+        scopes: commandScopes,
+      });
   }
   return commands;
 }
@@ -220,7 +239,7 @@ function withoutRedirections(words: string[]): string[] {
   const kept: string[] = [];
   for (let i = 0; i < words.length; i += 1) {
     const w = words[i] ?? '';
-    if (/^(\d*[<>]{1,2}|&>>?)&?$/.test(w))
+    if (/^(\d*[<>]{1,3}|&>>?)&?$/.test(w))
       i += 1; // operator alone: its target is the next word
     else if (!/^(\d*[<>]|&>)/.test(w)) kept.push(w);
   }

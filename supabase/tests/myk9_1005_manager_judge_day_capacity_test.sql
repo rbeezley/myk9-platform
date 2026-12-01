@@ -231,6 +231,14 @@ END;
 $$;
 RESET ROLE;
 
+-- MYK9-2680: the reserve releases on the show's local day. Every expectation
+-- below derives "today" from the fixture's zone, so the file passes whenever CI
+-- runs, including between UTC midnight and show-local midnight.
+CREATE FUNCTION pg_temp.show_today()
+RETURNS date LANGUAGE sql STABLE AS $f$
+  SELECT (now() AT TIME ZONE private.show_time_zone(pg_temp.id('101')))::date
+$f$;
+
 -- MYK9-1017: every strategy still offered by settings reserves the advertised
 -- spots until its release date. Only this transaction's fixture is changed.
 DO $$
@@ -246,9 +254,9 @@ BEGIN
            mail_in_value = CASE WHEN strategy = 'percentage' THEN 50 ELSE 1 END,
            mail_in_auto_release = true
      WHERE id = pg_temp.id('101');
-    FOREACH release_day IN ARRAY ARRAY[CURRENT_DATE + 1, CURRENT_DATE, CURRENT_DATE - 1] LOOP
+    FOREACH release_day IN ARRAY ARRAY[pg_temp.show_today() + 1, pg_temp.show_today(), pg_temp.show_today() - 1] LOOP
       UPDATE public.shows SET mail_in_release_date = release_day WHERE id = pg_temp.id('101');
-      reserved := CASE WHEN strategy = 'none' OR release_day <= CURRENT_DATE THEN 0 ELSE 1 END;
+      reserved := CASE WHEN strategy = 'none' OR release_day <= pg_temp.show_today() THEN 0 ELSE 1 END;
       PERFORM pg_temp.expect_eq(
         (SELECT c.mail_in_reserved || '/' || c.available_spots
            FROM public.get_judge_day_capacity_live(
@@ -267,7 +275,7 @@ BEGIN
   END LOOP;
   UPDATE public.shows
      SET mail_in_strategy = 'fixed', mail_in_value = 2,
-         mail_in_auto_release = true, mail_in_release_date = CURRENT_DATE + 1
+         mail_in_auto_release = true, mail_in_release_date = pg_temp.show_today() + 1
    WHERE id = pg_temp.id('101');
   FOREACH submission_source IN ARRAY ARRAY['self_service', 'organizer', 'show_desk'] LOOP
     PERFORM pg_temp.expect_eq(
@@ -276,11 +284,46 @@ BEGIN
       CASE WHEN submission_source = 'self_service' THEN 'denied' ELSE 'available' END,
       'MYK9-1017 saturated reserve gate for ' || submission_source);
   END LOOP;
-  UPDATE public.shows SET mail_in_release_date = CURRENT_DATE WHERE id = pg_temp.id('101');
+  UPDATE public.shows SET mail_in_release_date = pg_temp.show_today() WHERE id = pg_temp.id('101');
   PERFORM pg_temp.expect_eq(
     (SELECT e.outcome FROM public.evaluate_entry_capacity(
       pg_temp.id('302'), pg_temp.id('421'), NULL, NULL, 'self_service') e),
     'available', 'MYK9-1017 release returns reserved spots to self-service');
+END;
+$$;
+
+-- MYK9-2680: with the trial in a zone whose local date differs from the UTC date
+-- (one of these two always does), the release date "today" in show-local terms
+-- releases, and the show-local tomorrow still holds the reserve.
+DO $$
+DECLARE
+  zone text;
+  local_day date;
+BEGIN
+  UPDATE public.shows
+     SET mail_in_strategy = 'fixed', mail_in_value = 1, mail_in_auto_release = true
+   WHERE id = pg_temp.id('101');
+  FOREACH zone IN ARRAY ARRAY['Pacific/Kiritimati', 'Pacific/Pago_Pago'] LOOP
+    UPDATE public.trials SET timezone = zone WHERE id = pg_temp.id('201');
+    local_day := (now() AT TIME ZONE zone)::date;
+    UPDATE public.shows SET mail_in_release_date = local_day WHERE id = pg_temp.id('101');
+    PERFORM pg_temp.expect_eq(
+      (SELECT c.mail_in_reserved::text
+         FROM public.get_judge_day_capacity_live(
+           pg_temp.id('032'), pg_temp.id('101'), CURRENT_DATE + 20) c),
+      '0', 'MYK9-2680 ' || zone || ' releases on its own local day ' || local_day);
+    UPDATE public.shows SET mail_in_release_date = local_day + 1 WHERE id = pg_temp.id('101');
+    PERFORM pg_temp.expect_eq(
+      (SELECT c.mail_in_reserved::text
+         FROM public.get_judge_day_capacity_live(
+           pg_temp.id('032'), pg_temp.id('101'), CURRENT_DATE + 20) c),
+      '1', 'MYK9-2680 ' || zone || ' still holds the reserve the local day before release');
+  END LOOP;
+  -- Restore the state the rest of the file expects: America/New_York, 2 fixed, released.
+  UPDATE public.trials SET timezone = 'America/New_York' WHERE id = pg_temp.id('201');
+  UPDATE public.shows
+     SET mail_in_value = 2, mail_in_release_date = pg_temp.show_today()
+   WHERE id = pg_temp.id('101');
 END;
 $$;
 

@@ -98,6 +98,7 @@ const AddDogPanelSession: React.FC<AddDogPanelProps> = ({
   onDogCreated,
   userRole = UserRole.EXHIBITOR,
   currentUserPersonId,
+  defaultOwnerId,
   showPhoto = false,
   offlineFirst = false,
   offlineDependsOn,
@@ -125,6 +126,8 @@ const AddDogPanelSession: React.FC<AddDogPanelProps> = ({
   // Retires a lookup the user has since edited past, so a late answer cannot overwrite the
   // newer one's card. Owned here, not in the step, because the card lives in this state.
   const lookupSeqRef = useRef(0);
+  // The Registration step's action, for the footer's Next (MYK9-2649).
+  const registrationAdvanceRef = useRef<(() => boolean) | null>(null);
   // The latest roster, read after the server answers: it may have loaded while Find dog waited.
   const dogsRef = useRef(dogs);
   useEffect(() => {
@@ -145,9 +148,9 @@ const AddDogPanelSession: React.FC<AddDogPanelProps> = ({
   const initialFormData = useMemo<DogFormData>(
     () => ({
       ...createInitialFormData(),
-      ownerId: currentUserPersonId || '',
+      ownerId: currentUserPersonId || defaultOwnerId || '',
     }),
-    [currentUserPersonId]
+    [currentUserPersonId, defaultOwnerId]
   );
 
   // Handle save: map DogFormData -> DogInput and persist
@@ -370,6 +373,7 @@ const AddDogPanelSession: React.FC<AddDogPanelProps> = ({
         activeTab,
         onTabChange: tab => setActiveTab(tab as TabValue),
         locate: locateInvalidField,
+        interceptNext: tab => tab === 'registration' && !!registrationAdvanceRef.current?.(),
       }}
     >
       <AddDogPanelContent
@@ -380,6 +384,7 @@ const AddDogPanelSession: React.FC<AddDogPanelProps> = ({
         showStartDate={showStartDate}
         defaultRegistryId={defaultRegistryId}
         currentUserPersonId={currentUserPersonId}
+        defaultOwnerId={defaultOwnerId}
         saveError={localSaveError ?? saveError}
         duplicateCandidate={duplicateCandidate}
         registrationMatch={registrationMatch}
@@ -390,6 +395,7 @@ const AddDogPanelSession: React.FC<AddDogPanelProps> = ({
         }}
         onIdentityDraftChange={handleIdentityDraftChange}
         draftBlocked={draftBlocked}
+        advanceRef={registrationAdvanceRef}
         onUseExistingDog={handleUseExistingDog}
         onCreateSeparateDog={() => {
           setAllowSeparateDog(true);

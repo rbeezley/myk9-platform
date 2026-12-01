@@ -27,91 +27,53 @@ import { FormField } from '@/components/common/FormField';
 import { DogStatusRow } from './DogStatusRow';
 import type { DogFormData } from './DogEditPanel.types';
 import { DogEditContext } from './DogEditPanel';
-import { usePeopleQuery } from '@/hooks/usePeopleQuery';
+import { PersonPicker } from '@/components/common/PersonPicker';
+import { useUserStore } from '@/store/userStore';
+import { formatPersonLastFirst } from '@/pages/club-admin/peoplePickerFilter';
 
 // ── Owner Selection Field (admin only) ──────────────────────────────
 
 export const OwnerSelectionField: React.FC = () => {
   const { isAdmin, canChangeOwner = true, people: contextPeople } = useContext(DogEditContext);
   const { data, updateData } = useEditPanel<DogFormData>();
-
-  const { data: loadedPeople = [], isLoading } = usePeopleQuery(isAdmin && canChangeOwner);
+  const storePeople = useUserStore(state => state.people);
 
   if (!isAdmin) return null;
 
-  // Use context people as fallback for resolving currently-selected owner display name
-  // (shows immediately without waiting for the query)
-  const currentOwner =
-    loadedPeople.find(p => p.id === data.ownerId) ?? contextPeople.find(p => p.id === data.ownerId);
-
-  const displayText = currentOwner
-    ? `${currentOwner.firstName} ${currentOwner.lastName}`
-    : data.ownerId
-      ? 'Unknown Owner'
-      : 'Select owner';
-
-  if (isLoading) {
-    return (
-      <div className="pt-4 border-t border-border/30">
-        <FormField label="Owner" fieldId="ownerId" hint="Change the owner of this dog">
-          <select
-            id="ownerId"
-            disabled
-            value={data.ownerId || ''}
-            className="w-full border-0 bg-input rounded-xl px-3.5 py-3 text-base font-medium opacity-50 cursor-not-allowed"
-          >
-            <option value={data.ownerId || ''}>{displayText}</option>
-          </select>
-          <p className="text-xs text-muted-foreground mt-1">Loading people…</p>
-        </FormField>
-      </div>
-    );
-  }
-
   // MYK9-1158: the dog belongs to an account holder, so only that owner (or a site admin)
   // can hand it to someone else. Show who owns it, read-only, rather than a refused save.
-  if (!canChangeOwner || loadedPeople.length === 0) {
+  if (!canChangeOwner) {
+    const currentOwner =
+      storePeople.find(p => p.id === data.ownerId) ??
+      contextPeople.find(p => p.id === data.ownerId);
     return (
       <div className="space-y-2 pt-4 border-t border-border/30">
         <Label className="text-xs font-medium text-muted-foreground tracking-wide uppercase">
           Owner
         </Label>
-        <div className="text-sm text-muted-foreground py-2">{displayText}</div>
+        <div className="text-sm text-muted-foreground py-2">
+          {currentOwner
+            ? formatPersonLastFirst(currentOwner)
+            : data.ownerId
+              ? 'Unknown Owner'
+              : 'Select owner'}
+        </div>
         <p className="text-xs text-muted-foreground">
-          {canChangeOwner
-            ? 'No people available to assign as owner'
-            : 'Only the owner can change who owns this dog.'}
+          Only the owner can change who owns this dog.
         </p>
       </div>
     );
   }
 
+  // MYK9-2647: the same type-to-search picker as Add Dog, not a list of every person.
   return (
     <div className="pt-4 border-t border-border/30">
-      <FormField
-        label={`Owner (${loadedPeople.length} available)`}
-        fieldId="ownerId"
-        hint="Change the owner of this dog"
-      >
-        <select
+      <FormField label="Owner" fieldId="ownerId" hint="Change the owner of this dog">
+        <PersonPicker
           id="ownerId"
           value={data.ownerId || ''}
-          onChange={e => updateData({ ownerId: e.target.value })}
-          className="w-full border-0 bg-input rounded-xl px-3.5 py-3 text-base font-medium transition-all duration-200 focus:bg-background focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-none"
-        >
-          <option value="" disabled>
-            Select owner
-          </option>
-          {data.ownerId && !currentOwner && (
-            <option value={data.ownerId}>Unknown Owner (ID: {data.ownerId.slice(0, 8)}...)</option>
-          )}
-          {loadedPeople.map(person => (
-            <option key={person.id} value={person.id}>
-              {person.firstName} {person.lastName}
-              {person.email ? ` (${person.email})` : ''}
-            </option>
-          ))}
-        </select>
+          onChange={ownerId => updateData({ ownerId })}
+        />
       </FormField>
     </div>
   );
@@ -253,7 +215,7 @@ export const BasicInfoTab: React.FC<BasicInfoTabProps> = ({
             </Select>
           </FormField>
 
-          <FormField label="Date of Birth" fieldId="dateOfBirth" required error={dobError}>
+          <FormField label="Date of Birth" fieldId="dateOfBirth" error={dobError}>
             <Input
               id="dateOfBirth"
               type="date"

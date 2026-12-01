@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { FormField } from '@/components/common/FormField';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
-import { filterPeoplePicker } from '@/pages/club-admin/peoplePickerFilter';
+import { filterPeoplePicker, formatPersonLastFirst } from '@/pages/club-admin/peoplePickerFilter';
 import type { User } from '@/types/user-types';
 import type { CommitteeTarget } from '@/types/committee-types';
 
@@ -95,9 +95,7 @@ export function CommitteeMemberDialog({
                         : 'hover:bg-card text-foreground'
                     }`}
                   >
-                    <span className="font-medium">
-                      {person.firstName} {person.lastName}
-                    </span>
+                    <span className="font-medium">{formatPersonLastFirst(person)}</span>
                     {person.email && (
                       <span className="text-muted-foreground ml-2 text-xs">{person.email}</span>
                     )}

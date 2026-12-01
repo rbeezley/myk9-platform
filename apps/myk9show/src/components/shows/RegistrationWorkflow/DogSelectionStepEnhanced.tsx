@@ -42,6 +42,7 @@ import {
   DOG_ROW_HEIGHT,
   DOG_TABLE_GRID,
   getDogRowHeight,
+  defaultOwnerForSelection,
   filterAccessibleDogs,
   getDogEligibilityStatus,
   getRegistrationNumberLabel,
@@ -214,6 +215,13 @@ export const DogSelectionStepEnhanced: React.FC<DogSelectionStepProps> = ({
     normalizedSearchQuery,
   ]);
 
+  // MYK9-2647: Dog Only starts on the owner of the dogs already selected, when they share one.
+  // A selected dog this device cannot place leaves it empty rather than guessing.
+  const defaultOwnerId = useMemo(
+    () => defaultOwnerForSelection(selectedDogs, [...dogs, ...searchableDogs]) || undefined,
+    [selectedDogs, dogs, searchableDogs]
+  );
+
   const unsortedDogs = useMemo(
     () =>
       workflowConfig.features.advancedSearch && filteredDogs.query === normalizedSearchQuery
@@ -366,6 +374,7 @@ export const DogSelectionStepEnhanced: React.FC<DogSelectionStepProps> = ({
         createdFromShowId={createdFromShowId}
         defaultRegistryId={showRegistryId}
         open={showDogDialog}
+        defaultOwnerId={defaultOwnerId}
         userRole={getPrimaryRole(roles)}
         onClose={() => setShowDogDialog(false)}
         onDogCreated={handleDogCreated}

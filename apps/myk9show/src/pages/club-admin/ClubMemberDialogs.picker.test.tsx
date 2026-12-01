@@ -11,7 +11,7 @@ import { AddMemberDialog, AssignOfficerDialog } from './ClubMemberDialogs';
 import type { User } from '@/types/user-types';
 import type { ClubMember } from '@/types/club-membership-types';
 
-const PROMPT = 'Type a name or email to find someone.';
+const PROMPT = 'Type a name, email or phone to find someone.';
 
 const people = [
   { id: 'p-ada', firstName: 'Ada', lastName: 'Lovelace', email: 'ada@example.com' },
@@ -66,7 +66,12 @@ describe.each(pickers)('$name picker', ({ renderPicker }) => {
     renderPicker();
 
     expect(screen.getByText(PROMPT)).toBeInTheDocument();
-    for (const text of ['Ada Lovelace', 'ada@example.com', 'Katherine Johnson', 'kj@example.com']) {
+    for (const text of [
+      'Lovelace, Ada',
+      'ada@example.com',
+      'Johnson, Katherine',
+      'kj@example.com',
+    ]) {
       expect(screen.queryByText(text)).toBeNull();
     }
     expect(screen.queryByText(/Showing the first/)).toBeNull();
@@ -79,7 +84,7 @@ describe.each(pickers)('$name picker', ({ renderPicker }) => {
     await user.type(screen.getByLabelText('Person'), 'K');
 
     expect(screen.getByText(PROMPT)).toBeInTheDocument();
-    expect(screen.queryByText('Katherine Johnson')).toBeNull();
+    expect(screen.queryByText('Johnson, Katherine')).toBeNull();
   });
 
   it('shows matches from two characters', async () => {
@@ -88,8 +93,8 @@ describe.each(pickers)('$name picker', ({ renderPicker }) => {
 
     await user.type(screen.getByLabelText('Person'), 'Ka');
 
-    expect(screen.getByText('Katherine Johnson')).toBeInTheDocument();
-    expect(screen.queryByText('Ada Lovelace')).toBeNull();
+    expect(screen.getByText('Johnson, Katherine')).toBeInTheDocument();
+    expect(screen.queryByText('Lovelace, Ada')).toBeNull();
     expect(screen.queryByText(PROMPT)).toBeNull();
   });
 });
@@ -101,7 +106,7 @@ describe('Assign Officer picker', () => {
 
     await user.type(screen.getByLabelText('Person'), 'example');
 
-    expect(screen.getByText('Ada Lovelace')).toBeInTheDocument();
+    expect(screen.getByText('Lovelace, Ada')).toBeInTheDocument();
     expect(screen.getByText('Member')).toBeInTheDocument();
   });
 });
@@ -161,7 +166,7 @@ describe('Assign Officer typed name (MYK9-2045)', () => {
     );
 
     await user.type(screen.getByLabelText('Person'), 'Ka');
-    await user.click(screen.getByText('Katherine Johnson'));
+    await user.click(screen.getByText('Johnson, Katherine'));
     await user.click(screen.getByRole('button', { name: 'Assign Officer' }));
 
     expect(onSave).toHaveBeenCalledWith({ personId: 'p-kj' }, 'president');

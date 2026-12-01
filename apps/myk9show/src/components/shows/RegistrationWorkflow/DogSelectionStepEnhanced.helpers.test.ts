@@ -4,6 +4,7 @@ import {
   shouldListPeopleMatches,
   addDogSelection,
   addVisibleDogSelections,
+  defaultOwnerForSelection,
   filterAccessibleDogs,
   getDogEligibilityStatus,
   removeDogSelection,
@@ -149,5 +150,30 @@ describe('shouldListPeopleMatches (MYK9-2262)', () => {
     ['filters hiding dogs', { filtersApplied: true }],
   ])('never for %s', (_label, change) => {
     expect(shouldListPeopleMatches({ ...answered, ...change })).toBe(false);
+  });
+});
+
+// MYK9-2647: Add Dog opened from the entry form starts on the owner of the selected dogs.
+describe('defaultOwnerForSelection', () => {
+  const roster = [
+    { id: 'biscuit', ownerId: 'ann' },
+    { id: 'ace', ownerId: 'ann' },
+    { id: 'rex', ownerId: 'bob' },
+    { id: 'stray', ownerId: '' },
+  ];
+
+  it('is the owner when every selected dog has the same one', () => {
+    expect(defaultOwnerForSelection(['biscuit'], roster)).toBe('ann');
+    expect(defaultOwnerForSelection(['biscuit', 'ace'], roster)).toBe('ann');
+  });
+
+  it('is empty for mixed owners', () => {
+    expect(defaultOwnerForSelection(['biscuit', 'rex'], roster)).toBe('');
+  });
+
+  it('is empty with nothing selected, or a selected dog the device cannot place', () => {
+    expect(defaultOwnerForSelection([], roster)).toBe('');
+    expect(defaultOwnerForSelection(['biscuit', 'gone'], roster)).toBe('');
+    expect(defaultOwnerForSelection(['stray'], roster)).toBe('');
   });
 });

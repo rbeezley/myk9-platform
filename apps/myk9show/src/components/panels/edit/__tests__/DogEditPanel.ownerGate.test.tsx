@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { render } from '@/test/utils/testUtils';
 import { DogEditPanel } from '../DogEditPanel';
 import { UserRole } from '@/types/auth-types';
+import { useUserStore } from '@/store/userStore';
 
 // MYK9-1158: staff who may edit an account holder's dog cannot re-own it (the server's
 // trg_00_guard_owner_change). The panel asks can_change_dog_owner() for its own dog and the
@@ -51,6 +52,10 @@ async function renderPanel(userRole: UserRole) {
 
 describe('DogEditPanel owner field follows can_change_dog_owner (MYK9-1158)', () => {
   beforeEach(() => {
+    useUserStore.setState({
+      people: [{ id: 'p1', firstName: 'Alice', lastName: 'Smith' } as never],
+      isLoading: false,
+    });
     rpc.mockReset();
     from.mockReset();
     from.mockImplementation(() => peopleQuery());
@@ -72,14 +77,14 @@ describe('DogEditPanel owner field follows can_change_dog_owner (MYK9-1158)', ()
     await renderPanel(UserRole.SECRETARY);
 
     await waitFor(() => expect(rpc).toHaveBeenCalled());
-    expect(await screen.findByRole('option', { name: /Alice Smith/ })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Change owner' })).toBeInTheDocument();
     expect(screen.queryByText('Only the owner can change who owns this dog.')).toBeNull();
   });
 
   it('a site admin keeps the picker without asking the server', async () => {
     await renderPanel(UserRole.SITE_ADMIN);
 
-    expect(await screen.findByRole('option', { name: /Alice Smith/ })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Change owner' })).toBeInTheDocument();
     expect(rpc).not.toHaveBeenCalledWith('can_change_dog_owner', expect.anything());
   });
 });

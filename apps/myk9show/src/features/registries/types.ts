@@ -83,6 +83,11 @@ export interface RegistrySport {
 export interface RegistryDogFields {
   /** Field keys that must be filled for an entry to be considered valid. */
   required: readonly string[];
+  /**
+   * Field keys the registry asks for but myK9Show never blocks on (MYK9-2648): a blank one is a
+   * checklist warning, not a refusal.
+   */
+  wanted: readonly string[];
   /** Field keys that are accepted but not required. */
   optional: readonly string[];
 }

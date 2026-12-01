@@ -32,7 +32,7 @@ describe('AppointSecretaryDialog', () => {
     );
 
     await user.type(screen.getByLabelText('Person'), 'Kath');
-    expect(await screen.findByText('Katherine Johnson')).toBeInTheDocument();
+    expect(await screen.findByText('Johnson, Katherine')).toBeInTheDocument();
   });
 
   it('says membership is not required', async () => {
@@ -65,8 +65,8 @@ describe('AppointSecretaryDialog', () => {
 
     // Both fixtures' emails match, so only the appointed filter can hide Ada.
     await user.type(screen.getByLabelText('Person'), 'example.com');
-    expect(await screen.findByText('Katherine Johnson')).toBeInTheDocument();
-    expect(screen.queryByText('Ada Lovelace')).toBeNull();
+    expect(await screen.findByText('Johnson, Katherine')).toBeInTheDocument();
+    expect(screen.queryByText('Lovelace, Ada')).toBeNull();
   });
 
   it('appoints the selected person', async () => {
@@ -84,7 +84,7 @@ describe('AppointSecretaryDialog', () => {
     );
 
     await user.type(screen.getByLabelText('Person'), 'Kath');
-    await user.click(await screen.findByText('Katherine Johnson'));
+    await user.click(await screen.findByText('Johnson, Katherine'));
     await user.click(screen.getByRole('button', { name: /^appoint$/i }));
 
     expect(appointed).toEqual(['p-outsider']);
@@ -105,16 +105,16 @@ describe('AppointSecretaryDialog before a search (MYK9-1983)', () => {
       />
     );
 
-    expect(screen.getByText('Type a name or email to find someone.')).toBeInTheDocument();
-    expect(screen.queryByText('Katherine Johnson')).toBeNull();
+    expect(screen.getByText('Type a name, email or phone to find someone.')).toBeInTheDocument();
+    expect(screen.queryByText('Johnson, Katherine')).toBeNull();
     expect(screen.queryByText('kj@example.com')).toBeNull();
 
     await user.type(screen.getByLabelText('Person'), 'K');
-    expect(screen.queryByText('Katherine Johnson')).toBeNull();
+    expect(screen.queryByText('Johnson, Katherine')).toBeNull();
 
     await user.type(screen.getByLabelText('Person'), 'a');
-    expect(screen.getByText('Katherine Johnson')).toBeInTheDocument();
-    expect(screen.queryByText('Type a name or email to find someone.')).toBeNull();
+    expect(screen.getByText('Johnson, Katherine')).toBeInTheDocument();
+    expect(screen.queryByText('Type a name, email or phone to find someone.')).toBeNull();
   });
 });
 
@@ -151,13 +151,13 @@ describe('AppointSecretaryDialog selection', () => {
     );
 
     await user.type(screen.getByLabelText('Person'), 'Kath');
-    await user.click(await screen.findByText('Katherine Johnson'));
+    await user.click(await screen.findByText('Johnson, Katherine'));
     expect(screen.getByRole('button', { name: /^appoint$/i })).toBeEnabled();
 
     await user.clear(screen.getByLabelText('Person'));
     await user.type(screen.getByLabelText('Person'), 'Ada');
 
-    expect(screen.queryByText('Katherine Johnson')).toBeNull();
+    expect(screen.queryByText('Johnson, Katherine')).toBeNull();
     expect(screen.getByRole('button', { name: /^appoint$/i })).toBeDisabled();
     expect(appointed).toEqual([]);
   });

@@ -6,6 +6,8 @@ import { render } from '@/test/utils/testUtils';
 import { BasicInfoTab } from '../BasicInfoTab';
 import { EditPanelContext } from '@/components/panels/edit/useEditPanel';
 import { UserRole } from '@/types/auth-types';
+import { useUserStore } from '@/store/userStore';
+import type { User } from '@/types/user-types';
 import type { DogFormData } from '../types';
 import { createInitialFormData } from '../types';
 
@@ -101,6 +103,7 @@ const mockSupabasePeople = (
 describe('BasicInfoTab', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    useUserStore.setState({ people: [], users: [], isLoading: false });
   });
 
   describe('Exhibitor role', () => {
@@ -117,7 +120,7 @@ describe('BasicInfoTab', () => {
 
       // The owner Select has placeholder "Choose dog owner"; Gender has "Choose gender"
       // Exhibitor should never see the owner combobox
-      expect(screen.queryByText('Choose dog owner')).toBeNull();
+      expect(screen.queryByPlaceholderText(/Search owner/)).toBeNull();
     });
 
     it('does NOT fetch people from Supabase', () => {
@@ -132,33 +135,23 @@ describe('BasicInfoTab', () => {
       renderBasicInfoTab(UserRole.SECRETARY);
 
       // After loading resolves the placeholder text appears
-      await waitFor(() => {
-        expect(screen.getByText('Choose dog owner')).toBeInTheDocument();
-      });
+      expect(screen.getByPlaceholderText(/Search owner/)).toBeInTheDocument();
     });
 
-    it('fetches people from Supabase on mount', async () => {
-      mockSupabasePeople([]);
+    // MYK9-2647: the owner is searched, never loaded as a list of everyone.
+    it('does not load a list of people from Supabase on mount', () => {
       renderBasicInfoTab(UserRole.SECRETARY);
-
-      await waitFor(() => {
-        expect(supabase.from).toHaveBeenCalledWith('people');
-      });
+      expect(supabase.from).not.toHaveBeenCalled();
     });
 
-    it('resolves and displays selected owner name from fetched people', async () => {
-      mockSupabasePeople([
-        { id: 'p1', first_name: 'Alice', last_name: 'Smith', email: 'alice@example.com' },
-        { id: 'p2', first_name: 'Bob', last_name: 'Jones', email: null },
-      ]);
-
-      // Pre-select Alice so selectedOwnerDisplay resolves to her name
-      renderBasicInfoTab(UserRole.SECRETARY, undefined, { ownerId: 'p1' });
-
-      // Once the query resolves, Alice's name should appear in the trigger
-      await waitFor(() => {
-        expect(screen.getByText('Alice Smith')).toBeInTheDocument();
+    it('shows the selected owner as Last, First from the people on the device', () => {
+      useUserStore.setState({
+        people: [
+          { id: 'p1', firstName: 'Alice', lastName: 'Smith', email: 'alice@example.com' } as User,
+        ],
       });
+      renderBasicInfoTab(UserRole.SECRETARY, undefined, { ownerId: 'p1' });
+      expect(screen.getByText('Smith, Alice')).toBeInTheDocument();
     });
 
     it('shows validation error when ownerId is empty after touch', async () => {
@@ -229,9 +222,7 @@ describe('BasicInfoTab', () => {
       mockSupabasePeople([]);
       renderBasicInfoTab(UserRole.CLUB_ADMIN);
 
-      await waitFor(() => {
-        expect(screen.getByText('Choose dog owner')).toBeInTheDocument();
-      });
+      expect(screen.getByPlaceholderText(/Search owner/)).toBeInTheDocument();
     });
   });
 
@@ -240,9 +231,7 @@ describe('BasicInfoTab', () => {
       mockSupabasePeople([]);
       renderBasicInfoTab(UserRole.SITE_ADMIN);
 
-      await waitFor(() => {
-        expect(screen.getByText('Choose dog owner')).toBeInTheDocument();
-      });
+      expect(screen.getByPlaceholderText(/Search owner/)).toBeInTheDocument();
     });
   });
 });

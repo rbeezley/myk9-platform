@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import { Input } from '@/components/ui/input';
 import {
   Select,
@@ -9,10 +9,11 @@ import {
 } from '@/components/ui/select';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Heart, User, Camera, Edit, PawPrint, Loader2 } from 'lucide-react';
+import { Heart, User, Camera, Edit, PawPrint } from 'lucide-react';
 import { UserRole } from '@/types/auth-types';
 import { isAdminRole } from '@/components/panels/edit/DogEditPanel.helpers';
-import { usePeopleQuery } from '@/hooks/usePeopleQuery';
+import { useUserStore } from '@/store/userStore';
+import { PersonPicker } from '@/components/common/PersonPicker';
 import { FormField } from '@/components/common/FormField';
 import { useEditPanel } from '@/components/panels/edit/useEditPanel';
 import { calculateAge } from './validation';
@@ -56,17 +57,9 @@ export const BasicInfoTab: React.FC<BasicInfoTabProps> = ({
   const { form } = useEditPanel<DogFormData>();
 
   const isAdmin = isAdminRole(userRole);
-  const { data: people = [], isLoading: isPeopleLoading } = usePeopleQuery(isAdmin);
+  const people = useUserStore(state => state.people);
 
   const formData = form?.data;
-  const ownerIdForMemo = formData?.ownerId;
-
-  const selectedOwnerDisplay = useMemo(() => {
-    if (!ownerIdForMemo) return undefined;
-    const match = people.find(p => p.id === ownerIdForMemo);
-    return match ? `${match.firstName} ${match.lastName}` : ownerIdForMemo;
-  }, [people, ownerIdForMemo]);
-
   if (!form || !formData) return null;
   const card = tabCardClasses(flat);
 
@@ -196,7 +189,6 @@ export const BasicInfoTab: React.FC<BasicInfoTabProps> = ({
           <FormField
             label="Date of Birth"
             fieldId="dateOfBirth"
-            required
             error={form.getError('dateOfBirth')}
           >
             <Input
@@ -228,53 +220,18 @@ export const BasicInfoTab: React.FC<BasicInfoTabProps> = ({
         {/* Owner Selection (admin/secretary roles) */}
         {isAdmin && (
           <FormField label="Owner" fieldId="owner" required error={form.getError('ownerId')}>
-            <Select
+            {/* 4.E: no touchField on open — looking at the list must not flag "Please select an
+                owner" before one is chosen. Picking one touches it. */}
+            <PersonPicker
+              id="owner"
               value={formData.ownerId}
-              onValueChange={value => {
-                form.setValue('ownerId', value);
+              onChange={ownerId => {
+                form.setValue('ownerId', ownerId);
                 form.touchField('ownerId');
               }}
-              disabled={isPeopleLoading}
-            >
-              {/* 4.E: same as gender — no onBlur→touchField; opening the list
-                  must not flag "Please select an owner" pre-selection. */}
-              <SelectTrigger id="owner" {...form.getFieldProps('ownerId')}>
-                {isPeopleLoading ? (
-                  <span className="flex items-center gap-2 text-muted-foreground">
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Loading people…
-                  </span>
-                ) : (
-                  <SelectValue placeholder="Choose dog owner">{selectedOwnerDisplay}</SelectValue>
-                )}
-              </SelectTrigger>
-              <SelectContent
-                position="popper"
-                className="bg-popover/95 backdrop-blur-xl border border-border/30 rounded-xl shadow-2xl max-h-60"
-              >
-                {people.map(person => (
-                  <SelectItem
-                    key={person.id}
-                    value={person.id}
-                    className="rounded-lg transition-colors"
-                  >
-                    <div className="flex items-center gap-3 py-1">
-                      <div className="p-1.5 bg-primary/10 rounded-lg">
-                        <User className="h-3.5 w-3.5 text-primary" />
-                      </div>
-                      <div className="flex-1">
-                        <div className="font-medium">
-                          {person.firstName} {person.lastName}
-                        </div>
-                        {person.email && (
-                          <div className="text-xs text-muted-foreground">{person.email}</div>
-                        )}
-                      </div>
-                    </div>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              placeholder="Search owner by name, email or phone"
+              controlProps={form.getFieldProps('ownerId')}
+            />
           </FormField>
         )}
 

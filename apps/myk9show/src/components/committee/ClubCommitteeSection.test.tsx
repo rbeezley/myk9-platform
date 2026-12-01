@@ -72,7 +72,7 @@ describe('ClubCommitteeSection (MYK9-2064)', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Add committee member' }));
     await user.type(screen.getByLabelText('Person'), 'lin');
-    await user.click(await screen.findByRole('button', { name: /Linda Linked/ }));
+    await user.click(await screen.findByRole('button', { name: /Linked, Linda/ }));
     await user.click(screen.getByRole('button', { name: 'Add member' }));
 
     expect(addCommitteeMember).toHaveBeenCalledWith(

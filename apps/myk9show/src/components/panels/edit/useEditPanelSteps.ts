@@ -127,6 +127,7 @@ export function useEditPanelSteps({
 
   const goNext = useCallback(() => {
     if (!steps || !nextTab) return;
+    if (steps.interceptNext?.(steps.activeTab)) return;
     if (mayReach(index + 1)) steps.onTabChange(nextTab.value);
   }, [steps, nextTab, mayReach, index]);
 

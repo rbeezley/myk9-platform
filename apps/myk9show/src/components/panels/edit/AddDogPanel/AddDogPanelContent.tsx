@@ -28,6 +28,8 @@ interface AddDogPanelContentProps {
   onActiveTabChange: (tab: TabValue) => void;
   userRole: UserRole;
   currentUserPersonId?: string | undefined;
+  /** The owner the form starts with when there is no contextual person (MYK9-2647). */
+  defaultOwnerId?: string | undefined;
   showStartDate?: string | undefined;
   defaultRegistryId?: string | null | undefined;
   saveError: string | null;
@@ -40,6 +42,8 @@ interface AddDogPanelContentProps {
   onIdentityDraftChange: (draft: boolean) => void;
   /** Next was refused because a registration is typed but not saved. */
   draftBlocked: boolean;
+  /** The footer's Next runs the Registration step's action through this (MYK9-2649). */
+  advanceRef?: MutableRefObject<(() => boolean) | null> | undefined;
   onUseExistingDog: (dog: Dog) => void;
   onCreateSeparateDog: () => void;
   /**
@@ -62,6 +66,7 @@ export const AddDogPanelContent: React.FC<AddDogPanelContentProps> = ({
   onActiveTabChange,
   userRole,
   currentUserPersonId,
+  defaultOwnerId,
   showStartDate,
   defaultRegistryId,
   saveError,
@@ -71,6 +76,7 @@ export const AddDogPanelContent: React.FC<AddDogPanelContentProps> = ({
   onIdentityEdited,
   onIdentityDraftChange,
   draftBlocked,
+  advanceRef,
   onUseExistingDog,
   onCreateSeparateDog,
   onOpenRegistration,
@@ -127,7 +133,7 @@ export const AddDogPanelContent: React.FC<AddDogPanelContentProps> = ({
     if (open && form) {
       form.reset({
         ...createInitialFormData(),
-        ownerId: currentUserPersonId || '',
+        ownerId: currentUserPersonId || defaultOwnerId || '',
       });
     }
   }
@@ -215,6 +221,7 @@ export const AddDogPanelContent: React.FC<AddDogPanelContentProps> = ({
               onRegistrationSaved={goToEssential}
               onSkip={isAdminRole(userRole) ? goToEssential : undefined}
               defaultRegistryId={defaultRegistryId}
+              advanceRef={advanceRef}
               flat={inline}
             />
             {/* MYK9-1963: the rule is deliberate (MYK9-1162), so the way on is said

@@ -4,7 +4,7 @@ import { Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { EntryStatus } from '@/types/show-registration-types';
 import type { EntryManagementEntry } from '@/types/entry-management-types';
-import type { FormChecklist, FormChecklistItem } from './formChecklist';
+import type { BirthDateDoor, FormChecklist, FormChecklistItem } from './formChecklist';
 import { EntryFormPaymentMoreOptions } from './EntryFormPaymentMoreOptions';
 import { STATUS_COMMAND_LABELS } from './reviewStateLabels';
 import { registrationNumberListHref, type RegistrationNumberDoor } from './registrationNumberDoor';
@@ -18,6 +18,8 @@ interface EntryFormChecklistProps {
    * it is a link to the Registration number needed list. Never the Change handler sheet.
    */
   registrationNumberDoor?: ((entry: EntryManagementEntry) => RegistrationNumberDoor) | undefined;
+  /** Opens the dog's edit from a "no date of birth" item (MYK9-2648). Omitted, the item has no button. */
+  birthDateDoor?: BirthDateDoor | undefined;
   /** "Check in all" on a show day; omitted, a check-in item renders without its button. */
   onCheckInAll?: ((entryIds: string[]) => void) | undefined;
   /** True while any of the form's check-in writes is in flight. */
@@ -68,6 +70,7 @@ export function EntryFormChecklist({
   onBulkStatusChange,
   onOpenArmbandDialog,
   registrationNumberDoor,
+  birthDateDoor,
   onCheckInAll,
   checkInBusy = false,
   checkInUnknown = false,
@@ -222,6 +225,27 @@ export function EntryFormChecklist({
                 />
               );
             }
+            case 'date-of-birth':
+              return (
+                <ItemCard
+                  key={item.id}
+                  item={item}
+                  inline
+                  actions={
+                    birthDateDoor ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="min-h-11"
+                        aria-label={`Add date of birth for ${item.entry.dogName}`}
+                        onClick={() => birthDateDoor.open(item.entry.dogId)}
+                      >
+                        Add
+                      </Button>
+                    ) : null
+                  }
+                />
+              );
             case 'check-in':
               return (
                 <ItemCard

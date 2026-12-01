@@ -369,7 +369,7 @@ describe(
       await user.click(await screen.findByLabelText(/Registered Name/i));
       await user.paste('Half Typed');
 
-      await user.click(screen.getByRole('button', { name: /Next: Essential/ }));
+      await user.click(screen.getByRole('tab', { name: /Essential/ }));
       expect(await screen.findByLabelText(/Call Name/i)).toBeInTheDocument();
       // Essential is empty, so asking for Optional details redirects back to Essential.
       await user.click(screen.getByRole('tab', { name: /Optional details/ }));
@@ -389,7 +389,7 @@ describe(
         await user.click(await screen.findByLabelText(/Registered Name/i));
         await user.paste('Half Typed');
 
-        await user.click(screen.getByRole('button', { name: /Next: Essential/ }));
+        await user.click(screen.getByRole('tab', { name: /Essential/ }));
         await fillDogBasics(user);
         await user.click(await screen.findByRole('button', { name: /Next: Optional details/ }));
         await user.click(await screen.findByRole('button', { name: 'Add Dog' }));

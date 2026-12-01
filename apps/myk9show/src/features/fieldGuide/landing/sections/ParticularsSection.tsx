@@ -1,3 +1,4 @@
+import { ServiceFeeLineInline } from '@/features/_shared/landing/ServiceFeeLineInline';
 import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { useRevealOnScroll } from '@/features/_shared/hooks/useRevealOnScroll';
 import { FieldGuideChip } from '../../components/FieldGuideChip';
@@ -94,6 +95,7 @@ export function ParticularsSection({
           ))}
         </FieldGuideTable>
       </div>
+      <ServiceFeeLineInline />
     </section>
   );
 }

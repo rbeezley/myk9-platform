@@ -1,3 +1,4 @@
+import { ServiceFeeLineInline } from '@/features/_shared/landing/ServiceFeeLineInline';
 import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { MagazineHeading } from '../../components/MagazineHeading';
 import { MagazineSectionFolio } from '../../components/MagazineSectionFolio';
@@ -96,6 +97,7 @@ export function ParticularsSection(props: ParticularsSectionProps) {
           ))}
         </dl>
       </div>
+      <ServiceFeeLineInline />
     </section>
   );
 }

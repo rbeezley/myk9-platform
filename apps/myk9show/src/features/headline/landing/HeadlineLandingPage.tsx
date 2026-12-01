@@ -12,8 +12,8 @@ import { formatJourneyDate } from '@/features/heritage/landing/utils/dateFormat'
 import { useCountdown } from '@/features/heritage/hooks/useCountdown';
 import { SeeClassesLink } from '@/features/_shared/SeeClassesLink';
 import { publicClassesHref } from '@/features/_shared/publicClassesHref';
+import { ServiceFeeLineInline } from '@/features/_shared/landing/ServiceFeeLineInline';
 import { OfferedClassesSection } from '@/features/_shared/landing/OfferedClassesSection';
-import { ServiceFeeLineSection } from '@/features/_shared/landing/ServiceFeeLineSection';
 import { WithdrawalPolicySection } from '@/features/_shared/landing/WithdrawalPolicySection';
 import { RecordingFeeSection } from '@/features/_shared/landing/RecordingFeeSection';
 import { ScoutingStatementSection } from '@/features/_shared/landing/ScoutingStatementSection';
@@ -316,6 +316,7 @@ function Particulars({ data }: { data: HeritageLandingData }) {
           </div>
         </>
       )}
+      <ServiceFeeLineInline />
     </section>
   );
 }
@@ -470,7 +471,6 @@ export function HeadlineLandingPage({
         />
         <Judges data={data} />
         <Particulars data={data} />
-        <ServiceFeeLineSection className="hd-section" />
         <WithdrawalPolicySection showId={show?.id} className="hd-section" />
         <RecordingFeeSection statement={data.recordingFee} className="hd-section" />
         <ScoutingStatementSection statement={data.scoutingStatement} className="hd-section" />

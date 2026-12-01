@@ -4,7 +4,6 @@ import type { Show } from '@/types/show-types';
 import type { Trial } from '@/components/trials/types/trial.types';
 import { publicClassesHref } from '@/features/_shared/publicClassesHref';
 import { OfferedClassesSection } from '@/features/_shared/landing/OfferedClassesSection';
-import { ServiceFeeLineSection } from '@/features/_shared/landing/ServiceFeeLineSection';
 import { WithdrawalPolicySection } from '@/features/_shared/landing/WithdrawalPolicySection';
 import { RecordingFeeSection } from '@/features/_shared/landing/RecordingFeeSection';
 import { ScoutingStatementSection } from '@/features/_shared/landing/ScoutingStatementSection';
@@ -123,7 +122,6 @@ export function HeritageLandingPage({
           fees={data.fees}
           timezone={data.timezone}
         />
-        <ServiceFeeLineSection className="mx-auto max-w-4xl px-6 py-4" />
         <WithdrawalPolicySection showId={show?.id} className="mx-auto max-w-4xl px-6 py-16" />
         <RecordingFeeSection
           statement={data.recordingFee}

@@ -80,6 +80,10 @@ describe.each(STYLES)('%s landing fees and premium download (MYK9-2041)', (_styl
       'A service fee applies when you pay online. How fees work'
     );
     expect(screen.getByRole('link', { name: 'How fees work' })).toHaveAttribute('href', '/fees');
+    // Placed in the section that prints the fee rows, not a section of its own.
+    expect(screen.getByTestId('landing-service-fee').closest('section')?.textContent).toMatch(
+      /\$\s*32(\.00)?/
+    );
     expect(container.textContent ?? '').not.toMatch(/\d\s*%\s*service fee/i);
   });
 

@@ -1,3 +1,4 @@
+import { ServiceFeeLineInline } from '@/features/_shared/landing/ServiceFeeLineInline';
 import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { MonogramSectionHead } from '../../components/MonogramSectionHead';
 import { useRevealOnScroll } from '@/features/_shared/hooks/useRevealOnScroll';
@@ -147,6 +148,7 @@ export function ParticularsSection({
           );
         })}
       </div>
+      <ServiceFeeLineInline />
     </section>
   );
 }

@@ -1,3 +1,4 @@
+import { ServiceFeeLineInline } from '@/features/_shared/landing/ServiceFeeLineInline';
 import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { type ReactNode } from 'react';
 import { PosterSectionHead } from '../../components/PosterSectionHead';
@@ -184,6 +185,7 @@ export function ParticularsSection({
           </table>
         </div>
       </div>
+      <ServiceFeeLineInline />
     </section>
   );
 }

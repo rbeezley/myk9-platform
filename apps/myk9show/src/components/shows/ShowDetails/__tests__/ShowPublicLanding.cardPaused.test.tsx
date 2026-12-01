@@ -3,7 +3,7 @@ import { render } from '@/test/utils/testUtils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useCountdown } from '@/features/_shared/hooks/useCountdown';
 import { usePendingEntryCopy } from '@/features/_shared/landing/PendingEntryCopyContext';
-import { ServiceFeeLineSection } from '@/features/_shared/landing/ServiceFeeLineSection';
+import { ServiceFeeLineInline } from '@/features/_shared/landing/ServiceFeeLineInline';
 import { ShowPublicLanding } from '../ShowPublicLanding';
 import type { Show } from '@/types/show-types';
 
@@ -42,7 +42,7 @@ vi.mock('@/features/heritage/landing/HeritageLandingPage', () => ({
         {!closed && !entryPendingReason && <button type="button">Enter</button>}
         <span data-testid="reason">{entryPendingReason ?? 'enter-open'}</span>
         <span data-testid="copy">{copy.sentence}</span>
-        <ServiceFeeLineSection />
+        <ServiceFeeLineInline />
       </div>
     );
   },

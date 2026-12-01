@@ -40,6 +40,8 @@ interface AddDogPanelContentProps {
   onIdentityDraftChange: (draft: boolean) => void;
   /** Next was refused because a registration is typed but not saved. */
   draftBlocked: boolean;
+  /** The footer's Next runs the Registration step's action through this (MYK9-2649). */
+  advanceRef?: MutableRefObject<(() => boolean) | null> | undefined;
   onUseExistingDog: (dog: Dog) => void;
   onCreateSeparateDog: () => void;
   /**
@@ -71,6 +73,7 @@ export const AddDogPanelContent: React.FC<AddDogPanelContentProps> = ({
   onIdentityEdited,
   onIdentityDraftChange,
   draftBlocked,
+  advanceRef,
   onUseExistingDog,
   onCreateSeparateDog,
   onOpenRegistration,
@@ -215,6 +218,7 @@ export const AddDogPanelContent: React.FC<AddDogPanelContentProps> = ({
               onRegistrationSaved={goToEssential}
               onSkip={isAdminRole(userRole) ? goToEssential : undefined}
               defaultRegistryId={defaultRegistryId}
+              advanceRef={advanceRef}
               flat={inline}
             />
             {/* MYK9-1963: the rule is deliberate (MYK9-1162), so the way on is said

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { AlertCircle } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -44,6 +44,11 @@ interface RegistrationIdentityStepProps {
   onRegistrationSaved: () => void;
   /** Show managers only: skip the lookup and add the dog with no registration. */
   onSkip?: (() => void) | undefined;
+  /**
+   * The dialog footer's Next runs the step's current action through this (MYK9-2649): Find dog,
+   * or Save and continue once the details show. The function returns true when it took the click.
+   */
+  advanceRef?: MutableRefObject<(() => boolean) | null> | undefined;
   /** The show's registry: the organization starts there, not on AKC (MYK9-832). */
   defaultRegistryId?: string | null | undefined;
 }
@@ -66,6 +71,7 @@ export const RegistrationIdentityStep: React.FC<RegistrationIdentityStepProps> =
   onRegistrationSaved,
   onSkip,
   defaultRegistryId,
+  advanceRef,
 }) => {
   const editor = useRegistrationEditor({
     defaultRegistryId,
@@ -122,6 +128,24 @@ export const RegistrationIdentityStep: React.FC<RegistrationIdentityStepProps> =
     if (request !== requestRef.current) return;
     setPhase(result.kind === 'free' ? 'details' : result.kind === 'taken' ? 'taken' : 'identity');
   };
+
+  // Next means "do what this step's own button does". With nothing typed and a skip on offer
+  // (staff), Next keeps its old meaning of moving on without a registration.
+  const advance = () => {
+    if (!hasDraft && onSkip) return false;
+    if (phase === 'details') void editor.handleSubmit();
+    else void findDog();
+    return true;
+  };
+  const advanceLatest = useRef(advance);
+  advanceLatest.current = advance;
+  useEffect(() => {
+    if (!advanceRef) return;
+    advanceRef.current = () => advanceLatest.current();
+    return () => {
+      advanceRef.current = null;
+    };
+  }, [advanceRef]);
 
   return (
     <div className="space-y-4">

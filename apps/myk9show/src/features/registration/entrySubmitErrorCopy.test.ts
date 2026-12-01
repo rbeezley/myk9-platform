@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DESK_PAYMENT_NOT_ALLOWED_CODE,
   ENTRY_SUBMIT_FAILED,
   PlainEntryError,
   entrySubmitErrorMessage,
@@ -39,6 +40,12 @@ describe('entrySubmitErrorMessage (MYK9-1823)', () => {
       "Add the owner's city to enter Rover in an AKC trial. AKC prints the owner's address in the marked catalog.";
     const error = createDatabaseError({ message, code: OWNER_ADDRESS_REQUIRED_CODE });
     expect(entrySubmitErrorMessage(error, 'exhibitorSubmit')).toBe(message);
+  });
+
+  it('shows the desk-payment refusal the server wrote (MYK9-2520)', () => {
+    const message = "You can't record a payment for this club's show.";
+    const error = createDatabaseError({ message, code: DESK_PAYMENT_NOT_ALLOWED_CODE });
+    expect(entrySubmitErrorMessage(error, 'organizerSubmit')).toBe(message);
   });
 
   it('shows the class-closed refusals the server wrote, and no other 42501 text', () => {

@@ -165,6 +165,31 @@ const requestCard = (page: Page, dogName: string) =>
 
 const SECRETARY_PATH = `/shows/${SHOW_ID}/entries?tab=exceptions&exception=move-ups`;
 
+/**
+ * The card is on the secretary's list once the page has read it. A secretary's fresh browser has
+ * never synced this show's entries, and the list waits only briefly for that first sync
+ * (`refreshShowEntriesForRead`, 3 s). Runs 46500754341 and 46345449731 both ended on the
+ * "Couldn't load class changes" card, most likely from that deadline on a busy runner. The person's
+ * answer there is "Try again", so the walk presses it, at most twice: a list that needs more than
+ * that is broken for a real secretary too, and the walk fails. The product gap (the tab does not
+ * read again by itself once the sync lands) is MYK9-2668; when it ships the cap drops to 0.
+ */
+const MAX_TRY_AGAIN_PRESSES = 2;
+const TOO_MANY_PRESSES = 'pressed "Try again" more often than a person would';
+
+async function expectRequestCard(page: Page, dogName: string) {
+  let presses = 0;
+  await expect(async () => {
+    const tryAgain = page.getByRole('button', { name: 'Try again' });
+    if (await tryAgain.isVisible()) {
+      presses += 1;
+      expect(presses, TOO_MANY_PRESSES).toBeLessThanOrEqual(MAX_TRY_AGAIN_PRESSES);
+      await tryAgain.click();
+    }
+    await expect(requestCard(page, dogName)).toBeVisible({ timeout: 5_000 });
+  }).toPass({ timeout: 60_000, intervals: [1_000] });
+}
+
 async function signedInPage(
   browser: Browser,
   signIn: (page: Page, returnTo: string) => Promise<unknown>,
@@ -267,7 +292,7 @@ test.describe('Class change requests, exhibitor and secretary', () => {
 
     const secretary = await signedInPage(browser, signInAsSecretary, SECRETARY_PATH);
     const request = requestCard(secretary, dogName);
-    await expect(request).toBeVisible({ timeout: 60_000 });
+    await expectRequestCard(secretary, dogName);
     await expect(request.getByTestId('class-change-line')).toContainText(FROM_CLASS_NAME);
     await expect(request.getByTestId('class-change-line')).toContainText(TO_CLASS_NAME);
     await expect(request.getByTestId('class-change-target-facts')).toContainText(/^in .*Trial 2/);
@@ -295,7 +320,7 @@ test.describe('Class change requests, exhibitor and secretary', () => {
 
     const secretary = await signedInPage(browser, signInAsSecretary, SECRETARY_PATH);
     const request = requestCard(secretary, dogName);
-    await expect(request).toBeVisible({ timeout: 60_000 });
+    await expectRequestCard(secretary, dogName);
     await request.getByRole('button', { name: 'Accept' }).click();
     // The Undo toast lasts 8 s: click it at once, with no browser work in between.
     await secretary.getByRole('button', { name: 'Undo' }).click();
@@ -328,7 +353,7 @@ test.describe('Class change requests, exhibitor and secretary', () => {
 
     const secretary = await signedInPage(browser, signInAsSecretary, SECRETARY_PATH);
     const request = requestCard(secretary, dogName);
-    await expect(request).toBeVisible({ timeout: 60_000 });
+    await expectRequestCard(secretary, dogName);
     await request.getByRole('button', { name: 'Decline' }).click();
     const dialog = secretary.getByRole('dialog', { name: 'Decline class change' });
     await dialog.getByLabel('Reason (optional)').fill(DECLINE_REASON);

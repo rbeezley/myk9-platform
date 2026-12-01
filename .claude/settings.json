@@ -110,6 +110,11 @@
             "type": "command",
             "command": "node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \"$CLAUDE_PROJECT_DIR/scripts/qa/no-ci-polling.ts\"",
             "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \"$CLAUDE_PROJECT_DIR/scripts/qa/shell-shape-guard.ts\"",
+            "timeout": 10
           }
         ]
       }

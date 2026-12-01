@@ -22,6 +22,8 @@ Nothing that is still a live trap only a human could have known about is removed
 - **Moved to skill** — the trap belongs to one kind of work, so the bullet now loads with the skill that does it instead of with every session. `lessonGuards.test.ts` reads those sections too. `db-push`: `missing-column-not-drift`, `untracked-migration-sql`, `grant-contract-splitter`, `replace-function-latest`, `view-predicate-audit`, `definer-deliberate-edge`, `cascade-delete-vs-upsert`, `label-rule-vs-real-columns`. `deploy`: `stale-health-check`, `deploy-probe-unique-string`. `commit`: `timeout-class-flake`, `stale-package-dist`, `source-text-tests`, `vitest-timeout-names-it`, `last-hop-drop`, `comment-satisfies-grep`, `mutation-actually-mutated`, `dead-suite-reds`. `playwright-cli`: `confirm-click-destructive`, `measurement-harness`. `ship-pr`: `review-after-merge`, `cancelled-may-be-timeout`, `review-scope-boundary`.
 - **Retired (15)**, each on the program its `**Guard:**` line already named: `functions-deploy-workdir` (`functionsDeployProjectRef.test.ts`), `edge-tests-jsdom` (`cryptoSubtleNodePragma.test.ts`), `postgrest-count-column` (`postgrestCountColumn.test.ts`), `postgrest-embed-grants` (`postgrestEmbedGrants.test.ts`), `sequence-privileges` and `grant-never-narrows` (`supabase/tests/pre_rule_table_grants_test.sql`), `headrefname-not-merged` (`scripts/reap-merged-branches.sh`), `select-star-reexpands` and `replace-view-reloptions` (`viewMigrationLint.test.ts`), `conflicting-pr-no-runs` (`scripts/qa/watch-pr-checks.sh` exit 6), `pr-smoke-network` (`ci.yml` E2E PR Smoke), `local-self-reference` (`scripts/qa/shellcheck-sc2318.sh`), `vitest-hook-returns-teardown` (`vitestHookBlockBody.test.ts`), `docs-push-head-main` (`scripts/qa/push-main-docs-only.ts`), `squash-against-merge-base` (`scripts/qa/push-squash-base.ts`). Their narratives stay below.
 
+**2026-12-01 (MYK9-2663).** `heredoc-backslashes` and `zsh-read-path` left `CLAUDE.md` § LESSONS as Retired: the Claude Code PreToolUse hook `scripts/qa/shell-shape-guard.ts` refuses both shapes, with known-answer fixtures in `shell-shape-guard.test.ts` (CI step `pnpm qa:shell-shape-guard:test`). `tsc-solution-tsconfig` (MYK9-2660) stays: the same hook covers Claude Code only, and no Codex repo-level PreToolUse registration was verified. Their narratives stay below.
+
 **Why the shared block counts twice.** `docs/agents/shared-rules.md` (~2,500 words) is generated verbatim into both `CLAUDE.md` and `AGENTS.md`, and the test charges it to each. That is deliberate, not double-counting: Claude Code loads `CLAUDE.md` whole into every session and every subagent, Codex loads `AGENTS.md` whole, and neither ever loads the union. The per-session token cost each ceiling exists to bound is one WHOLE file, so a de-duplicated "union" budget would measure a number no harness ever pays. The consequence to keep in mind is that a sentence added to the shared rulebook costs two budgets, which is the correct price signal: it is read by two harnesses.
 
 ## no-docker
@@ -298,7 +300,7 @@ Both are the same shape: the test's setup never reaches the condition the guard 
 
 ## tsc-solution-tsconfig
 
-**Guard:** human-only: a tool behavior; the typecheck commands already exist and the trap is choosing the wrong one
+**Guard:** `scripts/qa/shell-shape-guard.ts`
 
 **`tsc --noEmit -p tsconfig.json` typechecks NOTHING in `apps/myk9show` and exits 0.** That file is solution-style — `"files": []` plus `references` to `tsconfig.app.json` and `tsconfig.node.json` — so pointing `-p` at it compiles an empty program and reports success without reading a source file; building references needs `--build`. It is a perfect silent pass: no output, exit 0, indistinguishable from a real clean run. On 2026-08-30 it certified three `TS2304: Cannot find name` errors in a change that `tsc -p tsconfig.app.json` rejected instantly, and earlier in the same session it passed an undefined identifier that only the TEST suite caught at runtime — which read as "types can't see JSX identifiers" when the truth was that nothing had been typechecked at all. Vitest transpiles without typechecking, so a green suite does not cover for it either. Use `pnpm typecheck` (turbo → the real projects) for the gate, and `pnpm --filter @myk9/show typecheck:app` for a fast scoped check (the same `tsconfig.app.json` program, run incrementally since MYK9-1482). Never `-p tsconfig.json`. The general shape: when a check is suspiciously fast and silent, verify it FAILS on a deliberate error before trusting that it passes.
 
@@ -370,7 +372,7 @@ Both are the same shape: the test's setup never reaches the condition the guard 
 
 ## heredoc-backslashes
 
-**Guard:** human-only: concerns an agent's own edit sequence
+**Guard:** `scripts/qa/shell-shape-guard.ts`
 
 **A script passed to `node` or `python` through a shell heredoc loses one level of backslashes in this harness, and the edit it makes still reports success.** On 2026-11-18 (MYK9-2181) a node heredoc rewrote a Playwright script and its pattern for a running time reached the file with every backslash gone; a later heredoc "fix" replaced the broken pattern with the same broken pattern, because its own backslashes were stripped too, and the chained commit and push went ahead. Each miss cost a ten-minute CI capture run. Write any text that holds backslashes (regexes, Windows paths, escapes) with the Edit or Write tool, never from a heredoc script, and grep the file for the pattern before committing.
 
@@ -404,7 +406,7 @@ After #2110 stopped `main` runs being cancelled by the next merge, `gh run list 
 
 ## zsh-read-path
 
-**Guard:** human-only: a shell quirk in an agent's own commands
+**Guard:** `scripts/qa/shell-shape-guard.ts`
 
 During the 2026-09-07 cleanup run, a worktree audit loop was written as `git worktree list --porcelain | ... | while read -r path branch; do ... wc -l ... tr -d ' ' ...; done`. Under zsh (this Mac's tool shell) `path` is a special array parameter tied to `PATH`: assigning a string to it replaces the search path with that one directory. From the first iteration on, every external command in the loop body reported `command not found: wc` and `command not found: tr`, the computed fields printed empty, and the loop exited 0, so the report read as "every worktree clean, no merged PR, no tip" rather than as a broken loop. Renaming the variable to `wtdir` made the identical loop correct. The same trap exists for `PATH`, `cdpath`/`CDPATH`, `fpath`/`FPATH`, and `manpath`/`MANPATH`; bash has no tied lowercase `path`, which is why the pattern is common in bash-derived scripts and only breaks here. Companion to `local-self-reference`: both are shells silently doing something other than what the line reads as, with exit 0.
 

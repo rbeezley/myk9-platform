@@ -182,3 +182,16 @@ describe('day-of entries switch in every style (MYK9-2644)', () => {
     }
   );
 });
+
+describe('pre-entry-only show with no fee at all (MYK9-2644)', () => {
+  const styleOrg = ALL_STYLES.flatMap(style => ORGS.map(org => [style, org] as const));
+
+  it.each(styleOrg)('style=%s org=%s: still prints the policy', (style, org) => {
+    const premium = makePremium(org, style);
+    premium.show.preEntryFee = null;
+    premium.show.dayOfFee = null;
+    premium.show.acceptsDayOfEntries = false;
+    const text = renderTemplate(org, premium, false).getByTestId('pdf-document').textContent ?? '';
+    expect(text.replace(/\s+/g, '')).toContain('Pre-entryonly.Noday-of-showentries.');
+  });
+});

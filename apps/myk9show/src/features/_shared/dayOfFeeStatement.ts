@@ -12,6 +12,8 @@
  * An absent switch reads as on, the column default.
  */
 
+import { utcCalendarDate } from './isDayOfShowEntry';
+
 export const PRE_ENTRY_ONLY_HEADLINE = 'Pre-entry only';
 export const NO_DAY_OF_ENTRIES = 'No day-of-show entries.';
 export const PRE_ENTRY_ONLY_STATEMENT = `${PRE_ENTRY_ONLY_HEADLINE}. ${NO_DAY_OF_ENTRIES}`;
@@ -31,4 +33,21 @@ export function dayOfFeeStatement(show: {
   return typeof amount === 'number' && Number.isFinite(amount) && amount > 0
     ? { kind: 'fee', amount }
     : { kind: 'none' };
+}
+
+/**
+ * A show that takes no day-of entries must close entries before its first show day, or an
+ * exhibitor could still enter on show day at the pre-entry fee (the entry-close guard allows
+ * the close date itself). Both dates are read as calendar days, as `isDayOfShowEntry` does.
+ */
+export function noDayOfCloseDateError(show: {
+  acceptsDayOfEntries?: boolean | null | undefined;
+  startDate?: string | null | undefined;
+  entryCloseDate?: string | null | undefined;
+}): string | null {
+  if (show.acceptsDayOfEntries !== false) return null;
+  const close = utcCalendarDate(show.entryCloseDate);
+  const start = utcCalendarDate(show.startDate);
+  if (!close || !start || close < start) return null;
+  return 'A show with no day-of entries must close entries before its first show day.';
 }

@@ -33,6 +33,13 @@
 ALTER TABLE public.shows
   ADD COLUMN IF NOT EXISTS accepts_day_of_entries boolean NOT NULL DEFAULT true;
 
+-- A show that takes no day-of entries has no day-of fee. The app clears the fee when the switch is
+-- turned off, so nothing hidden is left to be priced or counted (the card path reads
+-- day_of_show_fee directly). Every existing row has the switch on, so this holds for all of them.
+ALTER TABLE public.shows
+  ADD CONSTRAINT shows_no_day_of_fee_when_pre_entry_only
+  CHECK (accepts_day_of_entries OR day_of_show_fee IS NULL);
+
 COMMENT ON COLUMN public.shows.accepts_day_of_entries IS
   'MYK9-2644: false = the club takes no day-of-show entries. Every premium and public page says "Pre-entry only", and submit_show_entries records and prices a late desk entry as a pre-entry (is_day_of_show = false). Default true.';
 

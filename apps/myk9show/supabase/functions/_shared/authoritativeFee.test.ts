@@ -107,4 +107,14 @@ describe('authoritativeEntryFeeCents', () => {
       })
     ).toBe(0);
   });
+
+  it('quotes the pre-entry fee on show day for a pre-entry-only show, whose day-of fee is null (MYK9-2644)', () => {
+    expect(
+      authoritativeEntryFeeCents({
+        ...base,
+        showDayOfShowFee: null,
+        nowIso: '2026-07-01T12:00:00Z',
+      })
+    ).toBe(3000);
+  });
 });

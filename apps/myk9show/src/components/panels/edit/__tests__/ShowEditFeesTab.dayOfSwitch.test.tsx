@@ -10,6 +10,7 @@ vi.mock('@/components/classes/useShowClassOwnFees', () => ({
 }));
 
 import { ShowEditFeesTab } from '../ShowEditFeesTab';
+import type { FormValidation } from '@/hooks/useFormValidation';
 import type { ShowEditFormData } from '../ShowEditPanel.types';
 
 const data: ShowEditFormData = {
@@ -62,5 +63,20 @@ describe('"We take day-of-show entries" switch on the Fees tab', () => {
 
     expect(handleCheckboxChange).toHaveBeenCalledWith('acceptsDayOfEntries');
     expect(setField.mock.calls[0]?.[0]).toBe(false);
+  });
+
+  it('clears the Day-of-Show Fee when the switch is turned off', () => {
+    const setValue = vi.fn();
+    const form = {
+      setValue,
+      touchField: vi.fn(),
+      getError: () => undefined,
+      getFieldProps: () => ({}),
+    } as unknown as FormValidation<ShowEditFormData>;
+    render(<ShowEditFeesTab data={data} form={form} handleCheckboxChange={vi.fn(() => vi.fn())} />);
+
+    fireEvent.click(screen.getByRole('switch', { name: 'We take day-of-show entries' }));
+
+    expect(setValue).toHaveBeenCalledWith('dayOfShowFee', '');
   });
 });

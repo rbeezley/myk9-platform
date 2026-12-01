@@ -13,6 +13,8 @@
 --   3. CONTROL. Switch ON, same window as case 1: true and 35.00. Without it cases 1 and 2
 --      would pass for a function that never says day-of.
 --   4. Switch off, entries still open: false and 30.00 (a genuine pre-entry is unaffected).
+--   5. The CHECK: turning the switch off while a day-of fee is stored raises 23514, and
+--      clearing the fee in the same UPDATE is accepted.
 --
 -- Run against a database where all migrations are applied:
 --   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
@@ -40,7 +42,8 @@ SELECT v.id, v.name, 'UKC',
        '00000000-0000-0000-0000-000000264410', 'published',
        (today - 60)::timestamp AT TIME ZONE 'UTC',
        (today + v.close_offset)::timestamp AT TIME ZONE 'UTC',
-       true, true, 30, 35, v.accepts
+       -- shows_no_day_of_fee_when_pre_entry_only: a show with the switch off holds no day-of fee.
+       true, true, 30, CASE WHEN v.accepts THEN 35 END, v.accepts
 FROM (SELECT (now() AT TIME ZONE 'UTC')::date AS today) AS anchor,
      (VALUES
        -- id, name, start offset, close offset, accepts day-of entries
@@ -182,6 +185,26 @@ BEGIN
   END LOOP;
 
   RAISE NOTICE 'PASS myk9_2644_accepts_day_of_entries_test';
+END;
+$$;
+
+RESET ROLE;
+
+DO $$
+BEGIN
+  BEGIN
+    UPDATE public.shows
+       SET accepts_day_of_entries = false
+     WHERE id = '00000000-0000-0000-0000-000000264413'; -- case 3: switch on, fee 35
+    RAISE EXCEPTION 'FAIL case 5: switch off with a day-of fee stored was accepted';
+  EXCEPTION WHEN check_violation THEN
+    NULL; -- 23514, as required
+  END;
+
+  UPDATE public.shows
+     SET accepts_day_of_entries = false, day_of_show_fee = NULL
+   WHERE id = '00000000-0000-0000-0000-000000264413';
+  RAISE NOTICE 'PASS case 5 shows_no_day_of_fee_when_pre_entry_only';
 END;
 $$;
 

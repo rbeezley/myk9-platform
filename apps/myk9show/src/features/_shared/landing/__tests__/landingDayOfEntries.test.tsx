@@ -51,6 +51,11 @@ describe.each(STYLES)('%s landing day-of entries (MYK9-2644)', (_style, Page) =>
     expect(text).toMatch(/no day-of-show entries/i);
     expect(text).toMatch(/\$\s*32(\.00)?/);
     expect(text).not.toMatch(/\$\s*47(\.00)?/);
+    // The policy is not a price: no unit text hangs off it, only the real fee keeps its unit.
+    const units = (value: string) => (value.match(/per dog/gi) ?? []).length;
+    const priceOnly = { ...baseShow, dayOfShowFee: undefined } as unknown as Show;
+    const baseline = render(<Page show={priceOnly} trial={trial} allTrials={[trial]} />);
+    expect(units(text)).toBeLessThanOrEqual(units(baseline.container.textContent ?? ''));
   });
 
   it('prints no "$0" day-of fee when the show takes day-of entries but has no fee for them', () => {

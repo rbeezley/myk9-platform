@@ -112,7 +112,8 @@ export const formDataToShow = (formData: ShowEditFormData): Partial<Show> => ({
   entryOpenDate: formData.entryOpenDate,
   entryCloseDate: formData.entryCloseDate,
   preEntryFee: formData.preEntryFee,
-  dayOfShowFee: formData.dayOfShowFee,
+  // MYK9-2644: a show that takes no day-of entries has no day-of fee (a CHECK enforces it).
+  dayOfShowFee: formData.acceptsDayOfEntries === false ? '' : formData.dayOfShowFee,
   acceptsDayOfEntries: formData.acceptsDayOfEntries,
   // ASCA has no junior tier: clear a stale rate, but write nothing when there is none.
   ...(formData.organization === 'ASCA'

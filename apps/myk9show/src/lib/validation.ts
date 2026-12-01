@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { formatDuration, isUnresolvedDuration, parseDuration } from '@myk9/core';
 import { canonicalizeWebsiteUrl } from './websiteUrl';
 import { showFormJuniorFeeLimitError } from '@/features/_shared/juniorFeeLimit';
+import { noDayOfCloseDateError } from '@/features/_shared/dayOfFeeStatement';
 
 /** Longest note to exhibitors (shows.confirmation_message); the edit form box and its schema share it. */
 export const NOTE_TO_EXHIBITORS_MAX_LENGTH = 1000;
@@ -266,6 +267,11 @@ export const showSchemas = {
     .superRefine((data, ctx) => {
       const message = showFormJuniorFeeLimitError(data);
       if (message) ctx.addIssue({ code: 'custom', message, path: ['juniorHandlerFee'] });
+    })
+    // MYK9-2644: no day-of entries means entries must close before show day.
+    .superRefine((data, ctx) => {
+      const message = noDayOfCloseDateError(data);
+      if (message) ctx.addIssue({ code: 'custom', message, path: ['acceptsDayOfEntries'] });
     }),
 
   trial: z.object({

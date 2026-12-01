@@ -61,7 +61,9 @@ export function GazetteBody({ data, tokens }: Props) {
     f.vetClinic && [f.vetClinic.name, f.vetClinic.address, f.vetClinic.phone].some(v => v?.trim())
       ? f.vetClinic
       : null;
-  const hasFees = f.fees.hasAny;
+  // MYK9-2644: a pre-entry-only show prints its policy even with no fee set; hasAny (the
+  // requirements checklist) still counts fees only.
+  const hasFees = f.fees.hasAny || f.fees.preEntryOnly !== null;
   // MYK9-2065: an official's contact is never an entry method; the entry section is online only.
   // MYK9-2204: every show takes online entries, so the section prints even with no dates set.
   const hasLodging = f.accommodations.length > 0;
@@ -160,7 +162,9 @@ export function GazetteBody({ data, tokens }: Props) {
             <View style={headerWrapStyle}>
               <Text style={headerTextStyle}>Fees</Text>
             </View>
-            <Text style={bodyTextStyle}>Pre-entry: ${f.fees.preEntry ?? '—'}</Text>
+            {(f.fees.preEntry !== null || !f.fees.preEntryOnly) && (
+              <Text style={bodyTextStyle}>Pre-entry: ${f.fees.preEntry ?? '—'}</Text>
+            )}
             {f.fees.preEntryOnly ? (
               <Text style={bodyTextStyle}>{f.fees.preEntryOnly}</Text>
             ) : (

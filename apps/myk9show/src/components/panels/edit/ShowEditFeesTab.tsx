@@ -34,6 +34,7 @@ export const ShowEditFeesTab: React.FC<ShowEditFeesTabProps> = ({
 }) => {
   const preEntryFeeError = form?.getError('preEntryFee');
   const dayOfShowFeeError = form?.getError('dayOfShowFee');
+  const acceptsDayOfError = form?.getError('acceptsDayOfEntries');
   const juniorHandlerFeeError = form?.getError('juniorHandlerFee');
   const maxEntriesPerDogError = form?.getError('maxEntriesPerDog');
   const maxTotalEntriesError = form?.getError('maxTotalEntries');
@@ -117,9 +118,18 @@ export const ShowEditFeesTab: React.FC<ShowEditFeesTabProps> = ({
               id="acceptsDayOfEntries"
               aria-describedby="acceptsDayOfEntries-description"
               checked={takesDayOfEntries}
-              onCheckedChange={handleCheckboxChange('acceptsDayOfEntries')}
+              onCheckedChange={checked => {
+                handleCheckboxChange('acceptsDayOfEntries')(checked);
+                // No day-of entries, no day-of fee; turning it back on starts empty.
+                if (!checked) form?.setValue('dayOfShowFee', '');
+              }}
             />
           </div>
+          {acceptsDayOfError && (
+            <p role="alert" className="text-sm text-destructive max-w-md">
+              {acceptsDayOfError}
+            </p>
+          )}
 
           <p className="text-sm text-muted-foreground">
             These fees will be used as defaults for each class and can be adjusted per class as

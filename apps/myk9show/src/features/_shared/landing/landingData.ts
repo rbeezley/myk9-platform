@@ -71,6 +71,8 @@ export interface LandingJourneyStep {
 export interface LandingFee {
   label: string;
   amount: string;
+  /** MYK9-2644: a policy line ("Pre-entry only"), not a price: no "per dog" units. */
+  policy?: true;
 }
 
 export interface LandingAccommodation {
@@ -366,7 +368,7 @@ export function buildLandingData(
   if (dayOf.kind === 'fee') {
     fees.push({ label: 'Day-of entry', amount: formatFee(dayOf.amount) });
   } else if (dayOf.kind === 'pre-entry-only') {
-    fees.push({ label: PRE_ENTRY_ONLY_HEADLINE, amount: NO_DAY_OF_ENTRIES });
+    fees.push({ label: PRE_ENTRY_ONLY_HEADLINE, amount: NO_DAY_OF_ENTRIES, policy: true });
   }
 
   return {

@@ -229,8 +229,8 @@ describe('AskQ entry tools query columns that their results view actually has', 
           is_scored: true,
           element: 'Container',
           level: 'Novice',
-          // MYK9-2709: the fixture class is neither posted nor initialled.
-          preliminary: true,
+          // MYK9-2709: the fixture class is not posted, so nothing reads preliminary.
+          preliminary: false,
         },
       ]);
     }
@@ -280,7 +280,11 @@ describe('AskQ entry tools query columns that their results view actually has', 
     expect((result as { preliminary: boolean }[])[0]!.preliminary).toBe(!final);
   });
 
-  it('does not mark an entry that has no result yet', async () => {
+  it.each([
+    ['an unscored entry in a posted class', false, 'pending', '2026-08-01T17:00:00Z'],
+    ['a result the view masks because the class is not posted', true, null, null],
+    ['a staff-visible result in a class not yet posted', true, 'qualified', null],
+  ])('does not mark %s', async (_case, isScored, resultStatus, postedAt) => {
     const { client } = fakeSupabase({
       [ENTRY_RESULTS_VIEW]: [
         {
@@ -288,11 +292,11 @@ describe('AskQ entry tools query columns that their results view actually has', 
           dog_call_name: 'Rex',
           handler: 'Ann Handler',
           entry_status: 'confirmed',
-          result_status: 'pending',
+          result_status: resultStatus,
           search_time_seconds: null,
           total_faults: null,
           final_placement: null,
-          is_scored: false,
+          is_scored: isScored,
           class_id: 'class-1',
         },
       ],
@@ -301,7 +305,7 @@ describe('AskQ entry tools query columns that their results view actually has', 
           id: 'class-1',
           element: 'Container',
           level: 'Novice',
-          results_released_at: '2026-08-01T17:00:00Z',
+          results_released_at: postedAt,
           judge_signed_off_at: null,
         },
       ],

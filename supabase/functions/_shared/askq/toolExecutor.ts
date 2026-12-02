@@ -36,7 +36,8 @@ interface EntryViewRow {
 interface ClassDetail {
   element: string;
   level: string;
-  preliminary: boolean;
+  /** Posted and not yet initialled: exactly what the tool descriptions call preliminary. */
+  postedNotInitialled: boolean;
 }
 
 /**
@@ -63,21 +64,21 @@ async function readClassDetails(
     classMap.set(c.id, {
       element: c.element,
       level: c.level,
-      preliminary: !(c.results_released_at && c.judge_signed_off_at),
+      postedNotInitialled: Boolean(c.results_released_at) && !c.judge_signed_off_at,
     });
   }
   return classMap;
 }
 
 /**
- * Only a result carries the mark: an unscored row has nothing to call preliminary. An unreadable
- * class stays preliminary, the safe direction.
+ * MYK9-2709: a result reads preliminary when its class is posted and the judge has not initialled.
+ * Only a row with a result the caller can see carries the mark: an unscored row, or one the view
+ * masks because the class is not posted, has nothing to call preliminary. A visible result in a
+ * class that could not be read stays preliminary, the safe direction.
  */
-function isPreliminaryResult(
-  isScored: boolean | null,
-  classInfo: ClassDetail | undefined
-): boolean {
-  return Boolean(isScored) && (classInfo?.preliminary ?? true);
+function isPreliminaryResult(row: EntryViewRow, classInfo: ClassDetail | undefined): boolean {
+  if (!row.is_scored || row.result_status == null) return false;
+  return classInfo?.postedNotInitialled ?? true;
 }
 
 async function executeGetEntryResults(
@@ -230,7 +231,7 @@ async function executeGetEntryResults(
         is_scored: row.is_scored,
         element: classInfo?.element || null,
         level: classInfo?.level || null,
-        preliminary: isPreliminaryResult(row.is_scored, classInfo),
+        preliminary: isPreliminaryResult(row, classInfo),
       };
     }) as EntryResult[];
 
@@ -306,7 +307,7 @@ async function executeSearchEntries(
         is_scored: row.is_scored,
         element: classInfo?.element || null,
         level: classInfo?.level || null,
-        preliminary: isPreliminaryResult(row.is_scored, classInfo),
+        preliminary: isPreliminaryResult(row, classInfo),
       };
     }) as EntryResult[];
 

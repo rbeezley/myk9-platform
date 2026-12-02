@@ -16,6 +16,9 @@ import {
 } from '@myk9/secretary';
 import type { ReportEntry } from './types';
 
+/** The DQ placement sentinel older rows still carry (see `getPlacementText`). */
+const DQ_PLACEMENT = 10000;
+
 type OutcomeFields = Pick<
   ReportEntry,
   'resultText' | 'entryStatus' | 'checkInStatus' | 'finalPlacement'
@@ -32,8 +35,11 @@ function reportResultStatus(resultText: string | null): AKCOutcomeInput['resultS
 /** Adapt a report row to the shape the AKC formatter classifies. */
 export function toAkcOutcomeInput(entry: OutcomeFields): AKCOutcomeInput {
   const placement = entry.finalPlacement == null ? null : Number(entry.finalPlacement);
+  const resultStatus = reportResultStatus(entry.resultText);
   return {
-    resultStatus: reportResultStatus(entry.resultText),
+    // Only a row with NO stored result falls back to the legacy marker; 'pending' does not.
+    resultStatus:
+      resultStatus === null && placement === DQ_PLACEMENT ? 'disqualified' : resultStatus,
     entryStatus: entry.entryStatus ?? null,
     checkInStatus: entry.checkInStatus,
     finalPlacement: placement == null || Number.isNaN(placement) ? null : placement,

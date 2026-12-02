@@ -261,12 +261,15 @@ describe('entries awaiting a registration number (MYK9-1162)', () => {
 });
 
 describe('the legacy DQ placement marker', () => {
-  // The AKC submission ignores the placement sentinel, so the paper does too: the result is the
-  // stored one, and a row with none is unscored on both.
-  it.each([null, 'pending'])(
-    'does not turn placement 10000 into DQ when the result is %s',
-    resultText => {
-      expect(resolveCatalogResult(entry({ resultText, finalPlacement: 10000 }))).toBe('');
+  // Replication hands placements over as strings (Codex P2 on #MYK9-1009).
+  it.each([10000, '10000' as unknown as number])(
+    'prints DQ for placement %s when no result is stored',
+    finalPlacement => {
+      expect(resolveCatalogResult(entry({ resultText: null, finalPlacement }))).toBe('DQ');
     }
   );
+
+  it('does not widen the marker to a pending result', () => {
+    expect(resolveCatalogResult(entry({ resultText: 'pending', finalPlacement: 10000 }))).toBe('');
+  });
 });

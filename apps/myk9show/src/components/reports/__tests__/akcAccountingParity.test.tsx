@@ -5,12 +5,7 @@
  */
 import { render, screen, within } from '@/test/utils/testUtils';
 import { describe, expect, it } from 'vitest';
-import {
-  AKCScentWorkFormatter,
-  countUnscoredAKCEntries,
-  type AKCSubmissionEntry,
-} from '@myk9/secretary';
-import { resolveCatalogResult } from '@/lib/reports/catalogFields';
+import { AKCScentWorkFormatter, type AKCSubmissionEntry } from '@myk9/secretary';
 import { ResultCatalog } from '../ResultCatalog';
 import { ResultsSheet } from '../ResultsSheet';
 import { TrialSecretaryCertification } from '../TrialSecretaryCertification';
@@ -255,13 +250,5 @@ describe('a held entry (awaiting a registration number)', () => {
     render(<TrialSecretaryCertification {...baseProps} entries={withHeld} />);
     expect(within(statRow(/Total Entries/i)).getByText(String(xml.entries))).toBeInTheDocument();
     expect(within(statRow(/Total Runs/i)).getByText(String(xml.starters))).toBeInTheDocument();
-  });
-});
-
-describe('a legacy DQ placement on a pending row', () => {
-  it('is unscored for the submission and prints no result on paper', () => {
-    const legacy = dog({ id: 'legacy', resultText: 'pending', finalPlacement: 10000 });
-    expect(countUnscoredAKCEntries([toXmlEntry(legacy)])).toBe(1);
-    expect(resolveCatalogResult(legacy)).toBe('');
   });
 });

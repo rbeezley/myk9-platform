@@ -3,6 +3,8 @@ import { getTrialTimezone } from '@/features/registries';
 import {
   entryWindowDay,
   entryWindowPhase,
+  entryZoneAbbreviation,
+  formatEntryMoment,
   instantInTimeZone,
   resolveEntryWindow,
   type EntryWindowPhase,
@@ -92,6 +94,28 @@ export function getEntryCloseSubmitBlocker(context: EntryCloseSubmitGuardContext
 }
 
 /**
+ * "December 5 at 8:00 AM CST" when the show stores an opening TIME, so an exhibitor turned away
+ * on the opening day itself knows when to return; null for the whole-day default (MYK9-2687).
+ */
+function storedOpeningMoment(context: EntryCloseSubmitGuardContext): string | null {
+  const day = entryWindowDay(context.entryOpenDate);
+  if (!day || !context.entryOpenTime) return null;
+  const timeZone = context.entryWindowTimezone ?? getTrialTimezone(undefined);
+  try {
+    const { opensAt } = resolveEntryWindow(
+      { entryOpenDate: day, entryOpenTime: context.entryOpenTime },
+      timeZone
+    );
+    const moment = formatEntryMoment(day, context.entryOpenTime, 'monthDayLong');
+    if (!opensAt || !moment) return null;
+    const zone = entryZoneAbbreviation(opensAt, timeZone);
+    return zone ? `${moment} ${zone}` : moment;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Blocks the exhibitor self-service path before entries open. Organizer
  * workflows (secretary/club_admin/site_admin) and explicit late-entry overrides
  * legitimately set up entries before the public open date, so they pass through.
@@ -104,7 +128,10 @@ export function getEntryOpenSubmitBlocker(context: EntryCloseSubmitGuardContext)
   // "late entry" is a post-close concept with no pre-open meaning.
   if (context.workflowMode !== 'exhibitor') return null;
   if (currentPhase(context) !== 'not_yet_open') return null;
-  return 'Entries have not opened yet for this show. Check back on the entry open date.';
+  const opensAt = storedOpeningMoment(context);
+  return opensAt
+    ? `Entries open ${opensAt}. Check back then.`
+    : 'Entries have not opened yet for this show. Check back on the entry open date.';
 }
 
 /**

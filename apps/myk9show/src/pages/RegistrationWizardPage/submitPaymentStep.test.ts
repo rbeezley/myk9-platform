@@ -339,7 +339,7 @@ describe('submitPaymentStep', () => {
       await submitPaymentStep(ctx);
 
       expect(notificationErrorMock).toHaveBeenCalledWith(
-        'Entries have not opened yet for this show. Check back on the entry open date.'
+        'Entries open December 5 at 8:00 AM CST. Check back then.'
       );
     });
   });

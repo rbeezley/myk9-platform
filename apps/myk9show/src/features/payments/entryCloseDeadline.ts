@@ -29,6 +29,7 @@
  * is defined in UTC.
  */
 import {
+  entryZoneAbbreviation,
   formatEntryMoment,
   normalizeEntryTime,
   resolveEntryWindow,
@@ -97,7 +98,7 @@ export function toEntryCloseTime(value: string | null | undefined): string | nul
   return time || null;
 }
 
-/** "December 19 at 5:00 PM", or null once the closing moment (close time + 1 minute) has passed. */
+/** "December 19 at 5:00 PM CST", or null once the closing moment (close time + 1 minute) has passed. */
 function formatTimedDeadline(
   day: string,
   time: string,
@@ -110,7 +111,10 @@ function formatTimedDeadline(
   if (!moment) return null;
   const currentYear = Number(todayInTimeZone(now, timeZone)?.slice(0, 4));
   const year = Number(day.slice(0, 4));
-  return year === currentYear ? moment : moment.replace(' at ', `, ${year} at `);
+  const dated = year === currentYear ? moment : moment.replace(' at ', `, ${year} at `);
+  // The clock time is the SHOW's, so name its zone: a viewer elsewhere must not read it as theirs.
+  const zone = entryZoneAbbreviation(closesAt, timeZone);
+  return zone ? `${dated} ${zone}` : dated;
 }
 
 /**

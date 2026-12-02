@@ -38,7 +38,9 @@ describe('AmountDueSection pay-by line with a closing time', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-12-19T22:59:00Z'));
     render(<AmountDueSection summary={summaryFor('17:00')} isLoading={false} isError={false} />);
-    expect(screen.getByText('Winter Trial - pay by December 19 at 5:00 PM')).toBeInTheDocument();
+    expect(
+      screen.getByText('Winter Trial - pay by December 19 at 5:00 PM CST')
+    ).toBeInTheDocument();
 
     act(() => {
       vi.advanceTimersByTime(3 * 60 * 1000);
@@ -51,7 +53,9 @@ describe('AmountDueSection pay-by line with a closing time', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-12-19T22:59:00Z'));
     render(<AmountDueSection summary={summaryFor('23:59')} isLoading={false} isError={false} />);
-    expect(screen.getByText('Winter Trial - pay by December 19 at 11:59 PM')).toBeInTheDocument();
+    expect(
+      screen.getByText('Winter Trial - pay by December 19 at 11:59 PM CST')
+    ).toBeInTheDocument();
   });
 
   it('keeps the old wording when the row stores no time', () => {

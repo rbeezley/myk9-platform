@@ -83,7 +83,7 @@ export function buildReportPaperworkDescriptor(input: {
             ? {
                 sheetOutcome: reportEntryOutcome({
                   resultText: entry.result_status,
-                  entryStatus: entry.entry_status ?? undefined,
+                  ...(entry.entry_status ? { entryStatus: entry.entry_status } : {}),
                   checkInStatus: entry.check_in_status,
                   finalPlacement: numberOrNull(entry.final_placement),
                 }),

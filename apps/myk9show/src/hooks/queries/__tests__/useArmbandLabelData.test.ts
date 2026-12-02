@@ -7,6 +7,9 @@ describe('mapEntryToArmbandLabelEntry', () => {
       dog_id: 'dog-1',
       armband: 101,
       is_day_of_show: false,
+      entry_status: 'withdrawn',
+      check_in_status: 'pulled',
+      result_status: 'withdrawn',
       dog: {
         call_name: 'Storm',
         owner: { first_name: 'Jane', last_name: 'Smith' },
@@ -15,6 +18,9 @@ describe('mapEntryToArmbandLabelEntry', () => {
     };
     const result = mapEntryToArmbandLabelEntry(raw);
     expect(result).toEqual({
+      entryStatus: 'withdrawn',
+      checkInStatus: 'pulled',
+      resultStatus: 'withdrawn',
       id: 'e1',
       dogId: 'dog-1',
       trialId: 'trial-1',

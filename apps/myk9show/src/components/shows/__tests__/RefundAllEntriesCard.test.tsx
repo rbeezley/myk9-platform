@@ -367,7 +367,9 @@ describe('RefundAllEntriesCard — password check first (MYK9-2682)', () => {
     holdSession(STALE);
   });
 
-  afterEach(() => resetStepUpStore());
+  afterEach(() => {
+    resetStepUpStore();
+  });
 
   it('asks before any refund, never shows Refunding… meanwhile, then refunds once', async () => {
     mockedInvoke.mockResolvedValue({

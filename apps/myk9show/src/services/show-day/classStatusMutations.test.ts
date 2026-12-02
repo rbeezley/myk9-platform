@@ -61,3 +61,23 @@ describe('applyManualClassStatus timing stamps', () => {
     expect(updates).not.toHaveProperty('actual_start_time');
   });
 });
+
+describe('applyManualClassStatus finish stays on the last dog', () => {
+  beforeEach(() => {
+    getClassById.mockReset();
+    updateClass.mockReset();
+  });
+
+  it('keeps the finish a class already has when it is completed again (MYK9-2701)', async () => {
+    getClassById.mockResolvedValue({
+      classStatus: CLASS_STATUS.IN_PROGRESS,
+      actual_start_time: '2026-10-10T09:00:00.000Z',
+      actual_end_time: '2026-10-10T11:00:00.000Z',
+    });
+
+    await applyManualClassStatus('class-1', CLASS_STATUS.COMPLETED);
+
+    const [, updates] = updateClass.mock.calls[0]!;
+    expect(updates.actual_end_time).toBe('2026-10-10T11:00:00.000Z');
+  });
+});

@@ -7,17 +7,18 @@
 --   05 Container Novice A    open
 --   06 Container Advanced A  full, takes no wait list
 --   07 Exterior Novice A     full, used for the class-status refusals
--- The exhibitor joins as the cart (add_to_waitlist) and the wizard (join_waitlists) do.
+--   08 Exterior Advanced A   full (the other exhibitor's dog 8)
+-- The exhibitor joins as the cart's checkout does, one add_to_waitlist call per line.
 --
 --   1. A full class: joined, one waiting row, no entry, no entry form created.
 --   2. The same request again returns the same row (a retry is a no-op).
 --   3. An open class: refused with HINT 'waitlist_spot_opened' naming it; nothing written.
---   4. join_waitlists [03, 05] for dog 2: refused, and 03's row is rolled back too.
---   5. join_waitlists [03, 04] for dog 2: both joined, positions returned.
+--   4. A co-owned dog already waiting under the other owner: that row is never returned; refused.
+--   5. A withdrawn dog, a deleted dog, a deleted class and a draft show: refused.
 --   6. A full class that takes no wait list: refused.
 --   7. Cancelled, started (a dog in the ring) and finished classes: refused.
 --   8. Entry window closed, not yet open, and online entries off: refused.
---   9. Wiring: add_to_waitlist is SECURITY DEFINER; neither function is anon-executable.
+--   9. Wiring: add_to_waitlist is SECURITY DEFINER and not anon-executable; join_waitlists is gone.
 --
 -- Run with psql -X -v ON_ERROR_STOP=1 against a migrated database; fixtures roll back.
 -- Runs in CI (scripts/qa/run-behavioral-sql-tests.sh) or locally with `pnpm qa:sql-local`.
@@ -50,21 +51,15 @@ CREATE FUNCTION pg_temp.profile() RETURNS uuid LANGUAGE sql STABLE AS $$
   SELECT ep.id FROM public.exhibitor_profiles ep WHERE ep.auth_user_id = pg_temp.uid(92, 1)
 $$;
 
+CREATE FUNCTION pg_temp.other_profile() RETURNS uuid LANGUAGE sql STABLE AS $$
+  SELECT ep.id FROM public.exhibitor_profiles ep WHERE ep.auth_user_id = pg_temp.uid(92, 2)
+$$;
+
 -- add_to_waitlist for one of the exhibitor's dogs; returns the row id.
 CREATE FUNCTION pg_temp.join(p_dog int, p_class int) RETURNS text LANGUAGE sql AS $$
   SELECT pg_temp.attempt(format(
     'SELECT (public.add_to_waitlist(%L, %L, %L)).id',
     pg_temp.uid(p_class, 1), pg_temp.profile(), pg_temp.uid(93, p_dog)))
-$$;
-
--- join_waitlists for one dog over several classes; returns the jsonb result.
-CREATE FUNCTION pg_temp.join_many(p_dog int, p_classes int[]) RETURNS text LANGUAGE sql AS $$
-  SELECT pg_temp.attempt(format(
-    'SELECT public.join_waitlists(%L, %L::jsonb)',
-    pg_temp.profile(),
-    (SELECT jsonb_agg(jsonb_build_object('class_id', pg_temp.uid(c, 1),
-                                         'dog_id', pg_temp.uid(93, p_dog)) ORDER BY ord)
-       FROM unnest(p_classes) WITH ORDINALITY AS u (c, ord))::text))
 $$;
 
 -- What one of the exhibitor's dogs holds on the show, as one comparable line.
@@ -100,10 +95,20 @@ VALUES (pg_temp.uid(92, 1), '00000000-0000-0000-0000-000000000000', 'authenticat
         'myk9-2685-exhibitor@example.test', '', now(), now(), now(), '{}', '{}', false, false, false);
 UPDATE public.people SET auth_user_id = pg_temp.uid(92, 1) WHERE id = pg_temp.uid(91, 1);
 
+-- The other exhibitor, who holds dog 9's wait-list row in case 4.
+INSERT INTO auth.users (
+  id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
+  created_at, updated_at, raw_app_meta_data, raw_user_meta_data,
+  is_super_admin, is_sso_user, is_anonymous
+)
+VALUES (pg_temp.uid(92, 2), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
+        'myk9-2685-other@example.test', '', now(), now(), now(), '{}', '{}', false, false, false);
+UPDATE public.people SET auth_user_id = pg_temp.uid(92, 2) WHERE id = pg_temp.uid(91, 2);
+
 DO $$
 BEGIN
-  IF pg_temp.profile() IS NULL THEN
-    RAISE EXCEPTION 'FIXTURE handle_new_user did not create the exhibitor profile';
+  IF pg_temp.profile() IS NULL OR pg_temp.other_profile() IS NULL THEN
+    RAISE EXCEPTION 'FIXTURE handle_new_user did not create the exhibitor profiles';
   END IF;
 END;
 $$;
@@ -132,23 +137,30 @@ VALUES
   (pg_temp.uid(4, 1), pg_temp.uid(2, 1), 'Interior Advanced A', 'Interior', 'Advanced', 'upcoming', 'manual', 30, 1, NULL),
   (pg_temp.uid(5, 1), pg_temp.uid(2, 1), 'Container Novice A', 'Container', 'Novice', 'upcoming', 'manual', 30, 1, NULL),
   (pg_temp.uid(6, 1), pg_temp.uid(2, 1), 'Container Advanced A', 'Container', 'Advanced', 'upcoming', 'manual', 30, 1, false),
-  (pg_temp.uid(7, 1), pg_temp.uid(2, 1), 'Exterior Novice A', 'Exterior', 'Novice', 'upcoming', 'manual', 30, 1, NULL);
+  (pg_temp.uid(7, 1), pg_temp.uid(2, 1), 'Exterior Novice A', 'Exterior', 'Novice', 'upcoming', 'manual', 30, 1, NULL),
+  (pg_temp.uid(8, 1), pg_temp.uid(2, 1), 'Exterior Advanced A', 'Exterior', 'Advanced', 'upcoming', 'manual', 30, 1, NULL);
 
--- Dogs 1 and 2 are the exhibitor's; dog 9 is the other exhibitor's and fills 03, 04, 06, 07.
+-- Dogs 1 and 2 are the exhibitor's; dogs 8 and 9 are the other exhibitor's. Dog 9 fills 03, 04,
+-- 06 and 07; dog 8 fills 08.
 INSERT INTO public.dogs (id, name, call_name, breed, status, owner_id)
 VALUES (pg_temp.uid(93, 1), 'MYK9-2685 Dog 1', 'Uno', 'Beagle', 'active', pg_temp.uid(91, 1)),
        (pg_temp.uid(93, 2), 'MYK9-2685 Dog 2', 'Dos', 'Beagle', 'active', pg_temp.uid(91, 1)),
+       (pg_temp.uid(93, 8), 'MYK9-2685 Dog 8', 'Ocho', 'Beagle', 'active', pg_temp.uid(91, 2)),
        (pg_temp.uid(93, 9), 'MYK9-2685 Dog 9', 'Nueve', 'Beagle', 'active', pg_temp.uid(91, 2));
 INSERT INTO public.dog_registrations (dog_id, organization, registration_number, is_primary)
 VALUES (pg_temp.uid(93, 1), 'UKC', 'UKC26850001', true),
        (pg_temp.uid(93, 2), 'UKC', 'UKC26850002', true),
+       (pg_temp.uid(93, 8), 'UKC', 'UKC26850008', true),
        (pg_temp.uid(93, 9), 'UKC', 'UKC26850009', true);
 
 INSERT INTO public.entries (id, show_id, trial_id, class_id, dog_id, handler_id, entry_status,
                             payment_status, entry_fee)
 SELECT pg_temp.uid(8, c), pg_temp.uid(1, 1), pg_temp.uid(2, 1), pg_temp.uid(c, 1),
        pg_temp.uid(93, 9), pg_temp.uid(91, 2), 'confirmed', 'pending', 30
-FROM unnest(ARRAY[3, 4, 6, 7]) AS c;
+FROM unnest(ARRAY[3, 4, 6, 7]) AS c
+UNION ALL
+SELECT pg_temp.uid(8, 8), pg_temp.uid(1, 1), pg_temp.uid(2, 1), pg_temp.uid(8, 1),
+       pg_temp.uid(93, 8), pg_temp.uid(91, 2), 'confirmed', 'pending', 30;
 
 SELECT set_config('request.jwt.claim.sub', pg_temp.uid(92, 1)::text, true);
 SELECT set_config('request.jwt.claims',
@@ -197,32 +209,74 @@ END;
 $$;
 
 -- ---------------------------------------------------------------------------
--- 4 + 5. join_waitlists is all or nothing
+-- 4. A co-owned dog waiting under the other owner: that row is not returned
 -- ---------------------------------------------------------------------------
 DO $$
 DECLARE
-  v_out text := pg_temp.join_many(2, ARRAY[3, 5]);
+  v_other_row uuid;
+  v_out text;
 BEGIN
-  IF v_out NOT LIKE 'P0001|Good news: a spot opened in Container Novice A%|waitlist_spot_opened' THEN
-    RAISE EXCEPTION 'FAIL 4 expected the spot-opened refusal, got %', v_out;
-  END IF;
-  IF pg_temp.dog_state(2) IS DISTINCT FROM 'entries=0 waiting=none forms=0' THEN
-    RAISE EXCEPTION 'FAIL 4 a refused batch kept a line: %', pg_temp.dog_state(2);
-  END IF;
-  RAISE NOTICE 'PASS 4 one refused line rolls back the whole batch';
+  -- Dog 9 is co-owned by the exhibitor; the other owner already waits with it in 08.
+  UPDATE public.dogs SET co_owner_id = pg_temp.uid(91, 1) WHERE id = pg_temp.uid(93, 9);
+  INSERT INTO public.waitlist_entries (class_id, exhibitor_id, dog_id, position, joined_via)
+  VALUES (pg_temp.uid(8, 1), pg_temp.other_profile(), pg_temp.uid(93, 9), 1, 'online')
+  RETURNING id INTO v_other_row;
 
-  v_out := pg_temp.join_many(2, ARRAY[3, 4]);
-  IF v_out NOT LIKE 'ok|%'
-     OR jsonb_array_length(substr(v_out, 4)::jsonb) <> 2
-     OR (substr(v_out, 4)::jsonb->0->>'waitlist_position') IS DISTINCT FROM '2'
-     OR (substr(v_out, 4)::jsonb->1->>'waitlist_position') IS DISTINCT FROM '1' THEN
-    RAISE EXCEPTION 'FAIL 5 expected two lines at positions 2 and 1, got %', v_out;
+  v_out := pg_temp.join(9, 8);
+  IF v_out = 'ok|' || v_other_row THEN
+    RAISE EXCEPTION 'FAIL 4 the other exhibitor''s row was returned to the caller';
   END IF;
-  IF pg_temp.dog_state(2) IS DISTINCT FROM
-       'entries=0 waiting=Interior Advanced A,Interior Novice A forms=0' THEN
-    RAISE EXCEPTION 'FAIL 5 unexpected state: %', pg_temp.dog_state(2);
+  IF v_out IS DISTINCT FROM
+       '42501|This class already has this dog on its waitlist under another exhibitor. Contact the show secretary: Exterior Advanced A (MYK9-2685 Trial)|' THEN
+    RAISE EXCEPTION 'FAIL 4 expected the other-exhibitor refusal, got %', v_out;
   END IF;
-  RAISE NOTICE 'PASS 5 a batch of full classes is joined with positions';
+  RAISE NOTICE 'PASS 4 a co-owner''s retry never returns the other exhibitor''s row';
+END;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- 5. A withdrawn dog, and rows the select policies hide
+-- ---------------------------------------------------------------------------
+DO $$
+DECLARE
+  v_out text;
+BEGIN
+  INSERT INTO public.entries (id, show_id, trial_id, class_id, dog_id, handler_id, entry_status,
+                              payment_status, entry_fee)
+  VALUES (pg_temp.uid(9, 1), pg_temp.uid(1, 1), pg_temp.uid(2, 1), pg_temp.uid(4, 1),
+          pg_temp.uid(93, 2), pg_temp.uid(91, 1), 'withdrawn', 'paid', 30);
+  v_out := pg_temp.join(2, 4);
+  IF v_out IS DISTINCT FROM
+       '42501|This class cannot be entered online again after the dog was withdrawn or pulled from it. Contact the show secretary: Interior Advanced A (MYK9-2685 Trial)|' THEN
+    RAISE EXCEPTION 'FAIL 5 withdrawn: got %', v_out;
+  END IF;
+  DELETE FROM public.entries WHERE id = pg_temp.uid(9, 1);
+
+  UPDATE public.dogs SET deleted_at = now() WHERE id = pg_temp.uid(93, 2);
+  v_out := pg_temp.join(2, 4);
+  IF v_out IS DISTINCT FROM format('P0002|dog %s not found|', pg_temp.uid(93, 2)) THEN
+    RAISE EXCEPTION 'FAIL 5 deleted dog: got %', v_out;
+  END IF;
+  UPDATE public.dogs SET deleted_at = NULL WHERE id = pg_temp.uid(93, 2);
+
+  UPDATE public.classes SET deleted_at = now() WHERE id = pg_temp.uid(4, 1);
+  v_out := pg_temp.join(2, 4);
+  IF v_out IS DISTINCT FROM format('P0002|class %s not found|', pg_temp.uid(4, 1)) THEN
+    RAISE EXCEPTION 'FAIL 5 deleted class: got %', v_out;
+  END IF;
+  UPDATE public.classes SET deleted_at = NULL WHERE id = pg_temp.uid(4, 1);
+
+  UPDATE public.shows SET status = 'draft' WHERE id = pg_temp.uid(1, 1);
+  v_out := pg_temp.join(2, 4);
+  IF v_out IS DISTINCT FROM format('P0002|class %s not found|', pg_temp.uid(4, 1)) THEN
+    RAISE EXCEPTION 'FAIL 5 draft show: got %', v_out;
+  END IF;
+  UPDATE public.shows SET status = 'published' WHERE id = pg_temp.uid(1, 1);
+
+  IF pg_temp.dog_state(2) IS DISTINCT FROM 'entries=0 waiting=none forms=0' THEN
+    RAISE EXCEPTION 'FAIL 5 a refusal wrote something: %', pg_temp.dog_state(2);
+  END IF;
+  RAISE NOTICE 'PASS 5 withdrawn dogs and hidden classes, shows and dogs refuse';
 END;
 $$;
 
@@ -325,22 +379,19 @@ $$;
 DO $$
 DECLARE
   v_add constant text := 'public.add_to_waitlist(uuid, uuid, uuid, uuid, text)';
-  v_many constant text := 'public.join_waitlists(uuid, jsonb)';
 BEGIN
   IF NOT (SELECT p.prosecdef FROM pg_proc p WHERE p.oid = v_add::regprocedure) THEN
     RAISE EXCEPTION 'FAIL 9 add_to_waitlist is not SECURITY DEFINER';
   END IF;
-  IF (SELECT p.prosecdef FROM pg_proc p WHERE p.oid = v_many::regprocedure) THEN
-    RAISE EXCEPTION 'FAIL 9 join_waitlists should run as the caller';
+  IF to_regprocedure('public.join_waitlists(uuid, jsonb)') IS NOT NULL THEN
+    RAISE EXCEPTION 'FAIL 9 join_waitlists exists; the wizard files through the cart';
   END IF;
   IF has_function_privilege('anon', v_add, 'EXECUTE')
-     OR has_function_privilege('anon', v_many, 'EXECUTE')
      OR NOT has_function_privilege('authenticated', v_add, 'EXECUTE')
-     OR NOT has_function_privilege('authenticated', v_many, 'EXECUTE')
-     OR NOT has_function_privilege('service_role', v_many, 'EXECUTE') THEN
+     OR NOT has_function_privilege('service_role', v_add, 'EXECUTE') THEN
     RAISE EXCEPTION 'FAIL 9 grants are wrong';
   END IF;
-  RAISE NOTICE 'PASS 9 add_to_waitlist runs as definer; both executable by authenticated, not anon';
+  RAISE NOTICE 'PASS 9 add_to_waitlist runs as definer, executable by authenticated, not anon';
 END;
 $$;
 

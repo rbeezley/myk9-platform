@@ -48,14 +48,22 @@ describe('entrySubmitErrorMessage (MYK9-1823)', () => {
     expect(entrySubmitErrorMessage(error, 'organizerSubmit')).toBe(message);
   });
 
-  it('shows the class-closed refusals the server wrote, and no other 42501 text', () => {
-    const closed = 'This class was cancelled, so it can no longer be entered: Novice Container';
+  it.each([
+    'This class was cancelled, so it can no longer be entered: Novice Container',
+    'This class is full and is not taking a waitlist: Novice Container',
+    // MYK9-2685: add_to_waitlist's denials.
+    'This class cannot be entered online again after the dog was withdrawn or pulled from it. Contact the show secretary: Novice Container',
+    'This class already has this dog on its waitlist under another exhibitor. Contact the show secretary: Novice Container',
+  ])('shows the class refusal the server wrote: %s', closed => {
     expect(
       entrySubmitErrorMessage(
         createDatabaseError({ message: closed, code: '42501' }),
         'exhibitorSubmit'
       )
     ).toBe(closed);
+  });
+
+  it('shows no other 42501 text', () => {
     expect(
       entrySubmitErrorMessage(
         createDatabaseError({ message: 'caller does not own dog 123', code: '42501' }),

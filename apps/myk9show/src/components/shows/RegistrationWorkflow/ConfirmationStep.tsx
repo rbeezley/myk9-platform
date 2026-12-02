@@ -26,7 +26,6 @@ import { notifications } from '@/lib/notifications';
 import { logger } from '@/services/LoggingService';
 import {
   getPaymentMethodDisplay,
-  WAITLIST_REQUEST_PAYMENT,
   getPaymentStatusBadgeColor,
   getPaymentStatusDisplay,
   getConfirmationHeroCopy,
@@ -53,11 +52,11 @@ import {
 export type { ConfirmationStepProps } from './ConfirmationStep.types';
 
 export const ConfirmationStep: React.FC<ConfirmationStepProps> = ({
-  registrationNumber,
+  registrationNumber = 'REG-123456',
   registrationId,
   classSelections,
   documents,
-  paymentMethod: chosenPaymentMethod,
+  paymentMethod,
   paymentStatus = PaymentStatus.PENDING,
   entryStatus = EntryStatus.PENDING,
   workflowMode = 'exhibitor',
@@ -86,16 +85,6 @@ export const ConfirmationStep: React.FC<ConfirmationStepProps> = ({
   );
   const receiptSelectedDogs = receiptClassSelections.map(selection => selection.dogId);
   const receiptTotalFees = getCreatedOutcomeTotalFees(entryOutcomes, totalFees);
-  const { createdCount: createdOutcomeCount, waitlistedCount: waitlistedOutcomeCount } =
-    summarizeEntrySubmissionOutcomes(entryOutcomes);
-  const onlyWaitlisted =
-    entryOutcomes !== undefined &&
-    entryOutcomes.length > 0 &&
-    createdOutcomeCount === 0 &&
-    waitlistedOutcomeCount === entryOutcomes.length;
-  // MYK9-2685: what the server filed decides the receipt. A waitlist request took no payment
-  // method, whatever the hidden picker held.
-  const paymentMethod = onlyWaitlisted ? WAITLIST_REQUEST_PAYMENT : chosenPaymentMethod;
 
   // Idempotency guards for the "Email Confirmation" action. `sendInFlightRef`
   // blocks a second send while the first request is still pending (the React
@@ -143,7 +132,7 @@ export const ConfirmationStep: React.FC<ConfirmationStepProps> = ({
       .filter((d): d is NonNullable<typeof d> => d !== null);
 
     return {
-      registrationNumber: registrationNumber ?? '',
+      registrationNumber,
       showName: show?.name || SHOW_NOT_PUBLISHED_LABEL,
       showClub: show?.clubName || '',
       showDate,
@@ -176,7 +165,7 @@ export const ConfirmationStep: React.FC<ConfirmationStepProps> = ({
     }
     const data = buildReceiptData();
     const html = generateReceiptHtml(data);
-    const filename = `receipt-${data.registrationNumber || 'waitlist'}.html`;
+    const filename = `receipt-${data.registrationNumber}.html`;
     downloadBlob(html, filename, 'text/html');
     notifications.success('Receipt downloaded', {
       description: `Saved as ${filename}`,
@@ -268,11 +257,18 @@ export const ConfirmationStep: React.FC<ConfirmationStepProps> = ({
     0
   );
   const heroCopy = getConfirmationHeroCopy(entryStatus, paymentStatus);
+  const { createdCount: createdOutcomeCount, waitlistedCount: waitlistedOutcomeCount } =
+    summarizeEntrySubmissionOutcomes(entryOutcomes);
   const hasCreatedOutcome = hasCreatedEntryOutcome(entryOutcomes);
   const everyOutcomeDenied =
     entryOutcomes !== undefined &&
     entryOutcomes.length > 0 &&
     entryOutcomes.every(outcome => outcome.outcome === 'denied');
+  const onlyWaitlisted =
+    entryOutcomes !== undefined &&
+    entryOutcomes.length > 0 &&
+    createdOutcomeCount === 0 &&
+    waitlistedOutcomeCount === entryOutcomes.length;
   const heroTitle = everyOutcomeDenied
     ? 'No entries were added'
     : onlyWaitlisted
@@ -299,11 +295,9 @@ export const ConfirmationStep: React.FC<ConfirmationStepProps> = ({
         <HeroIcon className={heroIconClassName} />
         <h2 className="text-2xl font-bold mb-2">{heroTitle}</h2>
         <p className="text-muted-foreground">{heroDescription}</p>
-        {registrationNumber && (
-          <Badge variant="default" className="mt-3 text-lg py-1 px-4">
-            {formatConfirmationNumberLabel(registrationNumber)}
-          </Badge>
-        )}
+        <Badge variant="default" className="mt-3 text-lg py-1 px-4">
+          {formatConfirmationNumberLabel(registrationNumber)}
+        </Badge>
       </div>
 
       <EntrySubmissionOutcomeAlert outcomes={entryOutcomes} />
@@ -352,8 +346,8 @@ export const ConfirmationStep: React.FC<ConfirmationStepProps> = ({
         entryStatus={entryStatus}
       />
 
-      {/* Payment Summary. MYK9-2685: none for a waitlist request, which took no payment. */}
-      <Card hidden={onlyWaitlisted}>
+      {/* Payment Summary */}
+      <Card>
         <CardHeader>
           <CardTitle className="text-base flex items-center gap-2">
             <CreditCard className="h-4 w-4" />
@@ -398,7 +392,7 @@ export const ConfirmationStep: React.FC<ConfirmationStepProps> = ({
       {/* Secretary Management Tools */}
       <RegistrationManagementPanel
         allowManage={canManageThisShow}
-        registrationNumber={registrationNumber ?? ''}
+        registrationNumber={registrationNumber}
         selectedDogs={receiptSelectedDogs}
         classSelectionsCount={classSelectionsCount}
         totalFees={receiptTotalFees}

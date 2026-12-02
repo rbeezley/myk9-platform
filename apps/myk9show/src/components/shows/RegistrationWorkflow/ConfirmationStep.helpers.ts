@@ -78,10 +78,7 @@ export function generateReceiptText(data: ReceiptData): string {
     '               myK9Show',
     divider,
     '',
-    // MYK9-2685: a waitlist request writes no entry form, so it has no number.
-    ...(data.registrationNumber
-      ? [`${CONFIRMATION_NUMBER_LABEL}: ${data.registrationNumber}`]
-      : []),
+    `${CONFIRMATION_NUMBER_LABEL}: ${data.registrationNumber}`,
     `Date Generated: ${data.generatedAt}`,
     '',
     thinDivider,
@@ -170,7 +167,7 @@ export function generateReceiptHtml(data: ReceiptData): string {
 <html>
 <head>
   <meta charset="utf-8">
-  <title>Entry Receipt${data.registrationNumber ? ` - ${escapeHtml(data.registrationNumber)}` : ''}</title>
+  <title>Entry Receipt - ${escapeHtml(data.registrationNumber)}</title>
   <style>
     body {
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
@@ -191,14 +188,10 @@ export function generateReceiptHtml(data: ReceiptData): string {
     <p style="color: #666; margin: 0; font-size: 14px;">myK9Show</p>
   </div>
 
-  ${
-    data.registrationNumber
-      ? `<div style="background: #f3f4f6; border-radius: 8px; padding: 15px; text-align: center; margin-bottom: 25px;">
+  <div style="background: #f3f4f6; border-radius: 8px; padding: 15px; text-align: center; margin-bottom: 25px;">
     <div style="font-size: 12px; color: #666; letter-spacing: 1px;">${CONFIRMATION_NUMBER_LABEL}</div>
     <div style="font-size: 24px; font-weight: 700; font-family: 'Courier New', monospace;">${escapeHtml(data.registrationNumber)}</div>
-  </div>`
-      : ''
-  }
+  </div>
 
   <div style="margin-bottom: 25px;">
     <h2 style="font-size: 14px; color: #666; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid #e5e7eb; padding-bottom: 5px;">Show Information</h2>
@@ -240,13 +233,8 @@ export function generateReceiptHtml(data: ReceiptData): string {
 // Re-export downloadFile from shared export utility (used as downloadBlob alias)
 export { downloadFile as downloadBlob } from '@/lib/export';
 
-/** MYK9-2685: the receipt's method for a waitlist request, which takes no payment. */
-export const WAITLIST_REQUEST_PAYMENT = 'waitlist_request';
-
 export function getPaymentMethodDisplay(paymentMethod: string): string {
   switch (paymentMethod) {
-    case WAITLIST_REQUEST_PAYMENT:
-      return 'None due (waitlist request)';
     case 'credit_card':
       return 'Credit/Debit Card';
     case 'check':

@@ -31,7 +31,7 @@ export type EntrySubmitPath =
   'cardCheckout' | 'exhibitorSubmit' | 'organizerSubmit' | 'waitlistJoin';
 
 export const ENTRY_SUBMIT_FAILED: Record<EntrySubmitPath, string> = {
-  // MYK9-2685: "Join waitlist" files every line or none, and takes no money.
+  // MYK9-2685: "Join waitlist" takes no money; the cart is emptied when the join fails.
   waitlistJoin: 'We could not add you to the waitlist. Your choices are still here. Try again.',
   cardCheckout:
     'We could not get your entry ready to pay. Your choices are still here, and nothing was charged. Try again.',
@@ -48,7 +48,7 @@ export const ENTRY_SUBMIT_FAILED: Record<EntrySubmitPath, string> = {
  * tell them apart. Anchored on the start of our own SQL text; a miss falls back.
  */
 const CLASS_CLOSED_REFUSAL =
-  /^This class (was cancelled|has already started|has finished|is full and is not taking a waitlist)[,:]/;
+  /^This class (was cancelled,|has already started,|has finished,|is full and is not taking a waitlist:|cannot be entered online again |already has this dog on its waitlist )/;
 
 /**
  * MYK9-2520: `submit_show_entries` refuses money the desk says it already has
@@ -59,10 +59,16 @@ const CLASS_CLOSED_REFUSAL =
 export const DESK_PAYMENT_NOT_ALLOWED_CODE = 'desk_payment_not_allowed';
 
 /**
- * MYK9-2685: the HINT `add_to_waitlist` raises when a class an exhibitor asked to wait for has
- * room now. Nothing was written; the message is the exhibitor-facing sentence naming the class.
+ * MYK9-2685: a "Join waitlist" press that found a class with room now. Nothing was filed; the
+ * wizard keeps the exhibitor on Payment, where the class now shows its price. The same code is
+ * the HINT `add_to_waitlist` raises for that case.
  */
 export const WAITLIST_SPOT_OPENED_CODE = 'waitlist_spot_opened';
+
+/** The refusal above, worded for the exhibitor (it names the class). */
+export class WaitlistSpotOpenedError extends PlainEntryError {
+  readonly code = WAITLIST_SPOT_OPENED_CODE;
+}
 
 /** A "Join waitlist" press refused because a class it asked to wait for now has room. */
 export function isWaitlistSpotOpened(error: unknown): boolean {

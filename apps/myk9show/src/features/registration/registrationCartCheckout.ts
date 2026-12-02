@@ -18,7 +18,7 @@ import type {
 } from '@/store/cartStore';
 import type { ClassSelectionData, HandlerInfo } from '@/types/show-registration-types';
 import { registrationToCartItems } from '@/utils/registrationToCartItems';
-import { PlainEntryError } from './entrySubmitErrorCopy';
+import { PlainEntryError, WaitlistSpotOpenedError } from './entrySubmitErrorCopy';
 import type { SelectedDogsOwnerResult } from './selectedDogsOwner';
 
 interface ClassLike {
@@ -148,6 +148,16 @@ export async function submitRegistrationCartCheckout({
     return { kind: 'navigated' };
   }
 
+  // MYK9-2685: "Join waitlist" found a class with room now, and nothing was filed. Empty the
+  // cart this call filled (the wizard still holds every selection) and keep her on Payment,
+  // where the class now shows its price: paying for it, or removing it, is her choice.
+  if (outcome.kind === 'spotOpened') {
+    if (!(await deps.clearCart())) {
+      await deps.abandonCart();
+    }
+    throw new WaitlistSpotOpenedError(outcome.message);
+  }
+
   // A full class may already be on its wait list (saved before Stripe was
   // asked). Say so on every failure below, or she cannot tell from the kept
   // selections. A retry re-sends that line, and `add_to_waitlist` answers with
@@ -203,6 +213,8 @@ interface WizardCardCheckoutParams {
   getCart: () => CartWithDetails | null;
   checkoutWithWaitlist: StartCartCheckoutInput['checkoutWithWaitlist'];
   removeItem: StartCartCheckoutInput['removeItem'];
+  /** MYK9-2685: a "Join waitlist" press; a now-payable line stops before anything is filed. */
+  nothingPayableExpected?: boolean | undefined;
 }
 
 /**
@@ -216,6 +228,7 @@ export async function startWizardCardCheckout({
   getCart,
   checkoutWithWaitlist,
   removeItem,
+  nothingPayableExpected = false,
 }: WizardCardCheckoutParams): Promise<CartCheckoutOutcome> {
   const cart = getCart();
   // The fill opened this show's cart; anything else on the store now is not it.
@@ -229,5 +242,6 @@ export async function startWizardCardCheckout({
     readCapacity: () => fetchCartCapacity(cart.show_id).catch(() => null),
     checkoutWithWaitlist,
     removeItem,
+    nothingPayableExpected,
   });
 }

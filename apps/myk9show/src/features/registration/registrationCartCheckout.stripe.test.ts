@@ -27,7 +27,7 @@ import type {
   NewCartItem,
   WaitlistEntryResult,
 } from '@/store/cartStore';
-import { PlainEntryError } from './entrySubmitErrorCopy';
+import { isWaitlistSpotOpened, PlainEntryError } from './entrySubmitErrorCopy';
 import {
   describeSavedWaitlist,
   startWizardCardCheckout,
@@ -208,7 +208,7 @@ describe('startWizardCardCheckout', () => {
 
 describe('a mixed entry whose payment does not start after a wait list is saved', () => {
   // A cart in memory, filled and emptied the way the store does it.
-  function makeMixedEntry() {
+  function makeMixedEntry(nothingPayableExpected = false) {
     let items: CartItemWithDetails[] = [];
     let nextId = 1;
     const waitlistRows = new Map<string, WaitlistEntryResult>();
@@ -276,6 +276,7 @@ describe('a mixed entry whose payment does not start after a wait list is saved'
           getCart,
           checkoutWithWaitlist,
           removeItem,
+          nothingPayableExpected,
         })
       ),
     };
@@ -383,6 +384,42 @@ describe('a mixed entry whose payment does not start after a wait list is saved'
     const outcome = entry.submitMixed();
     await expect(outcome).rejects.toThrow(/^This club cannot take card payments yet\.$/);
     expect(entry.addToWaitlist).not.toHaveBeenCalled();
+  });
+
+  // MYK9-2685: "Join waitlist" pressed, but a class opened since the screen was drawn.
+  it('a "Join waitlist" press that finds a class with room files nothing and stays put', async () => {
+    const entry = makeMixedEntry(true);
+
+    const error = await entry.submitMixed().catch((caught: unknown) => caught);
+
+    expect(isWaitlistSpotOpened(error)).toBe(true);
+    expect((error as Error).message).toBe(
+      'Good news: a spot opened in Novice Interior, so it is no longer a waitlist request. Nothing was entered. Check the price and choose how to pay, or remove the class.'
+    );
+    expect(entry.addToWaitlist).not.toHaveBeenCalled();
+    expect(createEntryCheckoutSessionMock).not.toHaveBeenCalled();
+    // She stays in the wizard, and the cart it filled is emptied.
+    expect(entry.deps.navigate).not.toHaveBeenCalled();
+    expect(entry.getItems()).toEqual([]);
+  });
+
+  it('a "Join waitlist" press files every request and never opens Stripe while all are full', async () => {
+    fetchCartCapacityMock.mockResolvedValue({
+      judgeDays: [],
+      classSpots: [
+        { classId: 'class-open', availableSpots: 0 },
+        { classId: 'class-full', availableSpots: 0 },
+      ],
+      waitlistClassIds: ['class-open', 'class-full'],
+    });
+    const entry = makeMixedEntry(true);
+
+    await expect(entry.submitMixed()).resolves.toEqual({ kind: 'navigated' });
+    expect(entry.addToWaitlist).toHaveBeenCalledTimes(2);
+    expect(createEntryCheckoutSessionMock).not.toHaveBeenCalled();
+    expect(entry.deps.navigate).toHaveBeenCalledWith(
+      expect.stringMatching(/^\/checkout\/success\?waitlist=1/)
+    );
   });
 });
 

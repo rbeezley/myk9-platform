@@ -49,7 +49,9 @@ const { tables, rbacCache, syncSpy, refreshSpy, authState, replicationState } = 
       readFails: false,
     },
   },
-  rbacCache: { entry: null as { cachedAt: string } | null },
+  rbacCache: {
+    entry: null as { cachedAt: string; data: { roles: Array<Record<string, unknown>> } } | null,
+  },
   syncSpy: vi.fn(async (..._args: unknown[]) => {}),
   refreshSpy: vi.fn(async () => {}),
   authState: {
@@ -157,7 +159,7 @@ const meta = (lastIncrementalSyncAt: number, totalRows: number) => ({
 const rows = (count: number) => Array.from({ length: count }, (_, i) => ({ id: `row-${i}` }));
 
 function primeAllSignals() {
-  rbacCache.entry = { cachedAt: new Date(1_000).toISOString() };
+  rbacCache.entry = { cachedAt: new Date(1_000).toISOString(), data: { roles: [] } };
   tables.shows.row = { id: 'show-1' };
   tables.trials.meta = meta(2_000, 2);
   tables.trials.rows = [{ id: 'trial-1' }, { id: 'trial-2' }];
@@ -218,6 +220,23 @@ describe('useOfflineReadiness', () => {
     expect(result.current.readiness?.missing).toEqual(
       expect.arrayContaining(['permissions', 'trials', 'classes', 'entries'])
     );
+  });
+
+  it('does not count saved permissions past their earliest grant expiry (MYK9-2667)', async () => {
+    primeAllSignals();
+    rbacCache.entry = {
+      cachedAt: new Date(1_000).toISOString(),
+      data: {
+        roles: [{ is_active: true, expires_at: new Date(Date.now() - 60_000).toISOString() }],
+      },
+    };
+
+    const { result } = renderHook(() => useOfflineReadiness('show-1'));
+
+    await waitFor(() => {
+      expect(result.current.readiness?.ready).toBe(false);
+    });
+    expect(result.current.readiness?.missing).toContain('permissions');
   });
 
   it('does not trust legacy local-only row counts as offline coverage', async () => {
@@ -605,7 +624,7 @@ describe('useOfflineReadiness', () => {
     });
 
     refreshSpy.mockImplementationOnce(async () => {
-      rbacCache.entry = { cachedAt: new Date(1_000).toISOString() };
+      rbacCache.entry = { cachedAt: new Date(1_000).toISOString(), data: { roles: [] } };
     });
     await act(async () => {
       await result.current.prime();

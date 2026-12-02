@@ -318,6 +318,8 @@ export function useRbacLifecycle(userId: string | undefined) {
       // Saved staff access ended and the refresh has not landed: a fresh server
       // answer must not grant it back, so answer as the default exhibitor (MYK9-2667).
       if (accessExpired) {
+        // The default exhibitor holds no scoped grant, matching AuthContext.hasPermission.
+        if (scope) return false;
         return DEFAULT_ROLE_PERMISSIONS[UserRole.EXHIBITOR].includes(permission as Permission);
       }
       return rbacService.checkPermission(userId, permission, scope);

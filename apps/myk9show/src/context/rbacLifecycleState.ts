@@ -57,6 +57,15 @@ function mapRbacRoles(roles: UserRoleWithDetails[]): UserRoleWithDetails[] {
 }
 
 export function toLoadedState(userId: string, data: UserPermissionsResponse): RbacState {
+  // An answer whose earliest grant expired in transit (a slow venue connection) is
+  // never trusted: it lands expired, with no timer and so no retry loop (MYK9-2667).
+  const trustedUntil = rbacTrustedUntil(data);
+  if (trustedUntil !== null && trustedUntil <= Date.now()) {
+    return {
+      ...toExpiredState({ ...EMPTY_STATE, userId }, new Date(trustedUntil).toISOString()),
+      lastRefreshed: new Date().toISOString(),
+    };
+  }
   return {
     userId,
     userRoles: mapRbacRoles(data.roles),
@@ -69,7 +78,7 @@ export function toLoadedState(userId: string, data: UserPermissionsResponse): Rb
     lastRefreshed: new Date().toISOString(),
     fromCacheAt: null,
     warmSeeded: false,
-    trustedUntil: rbacTrustedUntil(data),
+    trustedUntil,
     accessExpiredAt: null,
   };
 }

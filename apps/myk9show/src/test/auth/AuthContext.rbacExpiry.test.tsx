@@ -143,6 +143,24 @@ describe('AuthContext RBAC trust deadline (MYK9-2667)', () => {
     expect(screen.getByTestId('from-cache')).not.toHaveTextContent('live');
   });
 
+  it('a server answer that arrives already past its expiry lands as exhibitor, without a refresh loop', async () => {
+    const expires = new Date(Date.now() - 5_000).toISOString();
+    mockRbacService.getUserPermissions.mockResolvedValueOnce(secretaryAnswer(expires));
+    mockRbacService.getUserPermissions.mockRejectedValue(offlineError());
+
+    renderWithProvider(AuthProvider, <Probe />);
+    await settle();
+
+    expect(roles()).toBe(UserRole.EXHIBITOR);
+    expect(expiredAt()).toBe(expires);
+    const callsAfterLoad = mockRbacService.getUserPermissions.mock.calls.length;
+
+    // Offline afterwards: a failed refresh keeps exhibitor, and nothing re-fires on its own.
+    await settle(MINUTE);
+    expect(roles()).toBe(UserRole.EXHIBITOR);
+    expect(mockRbacService.getUserPermissions.mock.calls.length).toBe(callsAfterLoad);
+  });
+
   it('a mounted app crossing the expiry offline drops to exhibitor without a remount', async () => {
     const expires = inMinutes(10);
     mockRbacService.getUserPermissions.mockResolvedValueOnce(secretaryAnswer(expires));
@@ -302,6 +320,30 @@ describe('AuthContext RBAC trust deadline (MYK9-2667)', () => {
       expect(staff).toBe(false);
       expect(exhibitor).toBe(true);
       expect(mockSupabase.rpc).not.toHaveBeenCalledWith('user_has_permission', expect.anything());
+    });
+
+    it('after expiry, a scoped exhibitor check is refused, matching hasPermission', async () => {
+      mockRbacService.getUserPermissions.mockResolvedValueOnce(secretaryAnswer(inMinutes(10)));
+      mockRbacService.getUserPermissions.mockReturnValue(new Promise(() => undefined));
+      renderWithProvider(AuthProvider, <Probe />);
+      await settle();
+      await settle(10 * MINUTE);
+
+      let scopedAsync: boolean | undefined;
+      let unscopedAsync: boolean | undefined;
+      await act(async () => {
+        scopedAsync = await rbacRef.current?.checkPermission(PERMISSIONS.DOG_READ, {
+          type: 'show',
+          id: 'show-1',
+        });
+        unscopedAsync = await rbacRef.current?.checkPermission(PERMISSIONS.DOG_READ);
+      });
+
+      expect(scopedAsync).toBe(false);
+      expect(unscopedAsync).toBe(true);
+      expect(
+        rbacRef.current?.hasPermission?.(PERMISSIONS.DOG_READ, { type: 'show', id: 'show-1' })
+      ).toBe(false);
     });
   });
 

@@ -42,35 +42,6 @@ export function badgeClass(tier: BadgeTier): string {
 }
 
 // ---------------------------------------------------------------------------
-// Results visibility (popover "Results:" row)
-// ---------------------------------------------------------------------------
-
-const VISIBILITY_LABELS: Record<string, string> = {
-  open: 'Open',
-  standard: 'Standard',
-  review: 'Review',
-  custom: 'Custom',
-};
-
-const VISIBILITY_TIERS: Record<string, BadgeTier> = {
-  open: 'success',
-  standard: 'info',
-  review: 'warning',
-};
-
-/** Human label for a results-visibility preset, falling back to the raw value. */
-export function getVisibilityLabel(preset?: string): string | null {
-  if (!preset) return null;
-  return VISIBILITY_LABELS[preset] ?? preset;
-}
-
-/** Badge tier for a results-visibility preset. */
-export function getVisibilityTier(preset?: string): BadgeTier {
-  if (!preset) return 'info';
-  return VISIBILITY_TIERS[preset] ?? 'info';
-}
-
-// ---------------------------------------------------------------------------
 // Self check-in (popover "Check-in:" row)
 // ---------------------------------------------------------------------------
 

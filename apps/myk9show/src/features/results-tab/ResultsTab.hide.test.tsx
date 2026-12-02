@@ -163,7 +163,6 @@ vi.mock('@/features/show-map/useJudgeSignOffMutations', () => ({
 }));
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'auth-me' } }) }));
 vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => false }));
-vi.mock('./ResultsVisibilitySheet', () => ({ ResultsVisibilitySheet: () => null }));
 
 function mount() {
   return render(

@@ -6,8 +6,6 @@ import {
   getCheckinTier,
   getSyncLabel,
   getSyncTier,
-  getVisibilityLabel,
-  getVisibilityTier,
 } from './atShowChrome.helpers';
 
 describe('badgeClass', () => {
@@ -32,24 +30,6 @@ describe('badgeClass', () => {
     // DESIGN.md "Ring Green Rule": live judging is Ring Green, never --success.
     expect(badgeClass('live')).toContain('var(--live)');
     expect(badgeClass('live')).not.toContain('text-success');
-  });
-});
-
-describe('getVisibilityLabel / getVisibilityTier', () => {
-  it('labels presets and falls back to raw', () => {
-    expect(getVisibilityLabel('open')).toBe('Open');
-    expect(getVisibilityLabel('standard')).toBe('Standard');
-    expect(getVisibilityLabel('review')).toBe('Review');
-    expect(getVisibilityLabel('custom')).toBe('Custom');
-    expect(getVisibilityLabel(undefined)).toBeNull();
-    expect(getVisibilityLabel('other')).toBe('other');
-  });
-
-  it('tiers presets, defaulting to info', () => {
-    expect(getVisibilityTier('open')).toBe('success');
-    expect(getVisibilityTier('standard')).toBe('info');
-    expect(getVisibilityTier('review')).toBe('warning');
-    expect(getVisibilityTier(undefined)).toBe('info');
   });
 });
 

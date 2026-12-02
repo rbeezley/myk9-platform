@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ListChecks } from 'lucide-react';
 import { useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -35,7 +35,6 @@ import { ResultsPackets } from './ResultsPackets';
 import { ResultsJudgeSignOff } from './ResultsJudgeSignOff';
 import { buildJudgeSignOffGroup } from './judgeSignOffGroup';
 import { ResultsTabToolbar } from './ResultsTabToolbar';
-import { ResultsVisibilitySheet } from './ResultsVisibilitySheet';
 import { deriveDefaultResultsStatus, matchesResultsStatusFilter } from './resultsNextAction';
 import {
   effectiveReadState,
@@ -114,23 +113,7 @@ export default function ResultsTab({ showStatsLink }: { showStatsLink?: ReactNod
   const isOnline = useIsOnline();
   const verification = useResultsVerifiedMutations();
   const isWide = useMediaQuery(MASTER_DETAIL_QUERY);
-  const [visibilityOpen, setVisibilityOpen] = useState(
-    () => searchParams.get('visibility') === '1'
-  );
   const [coinFlipOpen, setCoinFlipOpen] = useState(false);
-  // The link's `visibility=1` only seeds the sheet; drop it so a refresh or Back does not reopen it.
-  const hasVisibilityParam = searchParams.has('visibility');
-  useEffect(() => {
-    if (!hasVisibilityParam) return;
-    setSearchParams(
-      previous => {
-        const next = new URLSearchParams(previous);
-        next.delete('visibility');
-        return next;
-      },
-      { replace: true }
-    );
-  }, [hasVisibilityParam, setSearchParams]);
   const timeZone = getTrialTimezone(trials[0]);
 
   const update = useCallback(
@@ -429,13 +412,11 @@ export default function ResultsTab({ showStatsLink }: { showStatsLink?: ReactNod
             rows={rows}
             onChange={update}
             onPrintAllReady={printAllReady}
-            onOpenVisibility={() => setVisibilityOpen(true)}
           />
         }
         list={list}
         detail={detail}
       />
-      <ResultsVisibilitySheet open={visibilityOpen} onOpenChange={setVisibilityOpen} />
       {selected && (
         <CoinFlipPanel
           showId={showId}

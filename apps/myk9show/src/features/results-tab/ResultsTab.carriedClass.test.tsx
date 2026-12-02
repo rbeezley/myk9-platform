@@ -139,11 +139,6 @@ vi.mock('@/features/show-map/useJudgeSignOffMutations', () => ({
 const media = vi.hoisted(() => ({ wide: false }));
 vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => media.wide }));
 
-vi.mock('./ResultsVisibilitySheet', () => ({
-  ResultsVisibilitySheet: ({ open }: { open: boolean }) =>
-    open ? <div data-testid="visibility-sheet" /> : null,
-}));
-
 function LocationProbe() {
   return <output data-testid="location-search">{useLocation().search}</output>;
 }

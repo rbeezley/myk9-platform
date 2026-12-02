@@ -196,11 +196,6 @@ vi.mock('@/features/show-map/useJudgeSignOffMutations', () => ({
 const media = vi.hoisted(() => ({ wide: false }));
 vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => media.wide }));
 
-vi.mock('./ResultsVisibilitySheet', () => ({
-  ResultsVisibilitySheet: ({ open }: { open: boolean }) =>
-    open ? <div data-testid="visibility-sheet" /> : null,
-}));
-
 function LocationProbe() {
   return <output data-testid="location-search">{useLocation().search}</output>;
 }
@@ -1079,8 +1074,8 @@ describe('ResultsTab Release asks the server', () => {
 });
 
 describe('ResultsTab toolbar', () => {
-  it('shows Submit and Close without opening More, and Visibility settings opens the sheet', async () => {
-    const { user } = renderAt();
+  it('shows Submit and Close once, and offers no visibility settings (MYK9-2709)', () => {
+    renderAt();
 
     expect(screen.getByRole('link', { name: /Submit to AKC/ })).toHaveAttribute(
       'href',
@@ -1092,23 +1087,10 @@ describe('ResultsTab toolbar', () => {
     );
     expect(screen.getByRole('region', { name: 'Finish the show' })).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'More' }));
-    // More holds Visibility settings only: Submit and Close are not offered a second time.
     expect(screen.getAllByRole('link', { name: /Submit to/ })).toHaveLength(1);
     expect(screen.getAllByRole('link', { name: /Close the show/ })).toHaveLength(1);
-
-    await user.click(screen.getByRole('button', { name: 'Visibility settings' }));
-    expect(screen.getByTestId('visibility-sheet')).toBeInTheDocument();
-  });
-
-  it('opens the Visibility settings sheet on arrival when the link says so (MYK9-1627)', () => {
-    renderAt('?classId=c1&visibility=1');
-    expect(screen.getByTestId('visibility-sheet')).toBeInTheDocument();
-  });
-
-  it('keeps the sheet closed without the visibility param', () => {
-    renderAt('?classId=c1');
-    expect(screen.queryByTestId('visibility-sheet')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'More' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Visibility settings/)).not.toBeInTheDocument();
   });
 
   it('counts the released classes still to print on Print all ready', () => {

@@ -51,7 +51,6 @@ const classes: SyncableClassData[] = [
 ];
 
 function renderTree(opts?: {
-  facet?: 'visibility' | 'checkin';
   trialOverrides?: TrialOverrideEntry[];
   classOverrides?: ClassOverrideEntry[];
   selectedClasses?: Set<string>;
@@ -61,7 +60,6 @@ function renderTree(opts?: {
 }) {
   return render(
     <OverrideTree
-      facet={opts?.facet ?? 'visibility'}
       showId="show-1"
       settings={settings}
       trials={trials}
@@ -81,28 +79,8 @@ describe('OverrideTree', () => {
     mockNetworkState.isOnline = true;
   });
 
-  it('renders only visibility controls in visibility mode', () => {
-    renderTree();
-    expect(
-      screen.getByRole('combobox', { name: 'Results visibility for Trial A' })
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole('switch', { name: 'Self check-in for Trial A' })
-    ).not.toBeInTheDocument();
-    expect(screen.queryByText(/Check-in:/)).not.toBeInTheDocument();
-  });
-
-  it('renders only check-in controls in check-in mode', () => {
-    renderTree({ facet: 'checkin' });
-    expect(screen.getByRole('switch', { name: 'Self check-in for Trial A' })).toBeInTheDocument();
-    expect(
-      screen.queryByRole('combobox', { name: 'Results visibility for Trial A' })
-    ).not.toBeInTheDocument();
-    expect(screen.queryByText(/Visibility:/)).not.toBeInTheDocument();
-  });
-
   it('dispatches a trial check-in update when the trial switch is toggled', async () => {
-    const { user } = renderTree({ facet: 'checkin' });
+    const { user } = renderTree();
     await user.click(screen.getByRole('switch', { name: 'Self check-in for Trial A' }));
     expect(mockTrialMutate).toHaveBeenCalledWith(
       expect.objectContaining({ trialId: 'trial-1', showId: 'show-1', selfCheckinEnabled: false }),
@@ -110,63 +88,15 @@ describe('OverrideTree', () => {
     );
   });
 
-  it('shows only the active facet status', () => {
-    renderTree({
-      trialOverrides: [
-        { trialId: 'trial-1', override: { preset: 'review' }, selfCheckinEnabled: null },
-      ],
-    });
-    expect(screen.getByText(/Visibility: Override: review/)).toBeInTheDocument();
-    expect(screen.queryByText(/Check-in:/)).not.toBeInTheDocument();
-
-    renderTree({
-      facet: 'checkin',
-      trialOverrides: [
-        { trialId: 'trial-1', override: { preset: 'review' }, selfCheckinEnabled: null },
-      ],
-    });
-    expect(screen.getByText(/Check-in: Inheriting from show/)).toBeInTheDocument();
-  });
-
-  it('shows the inherited preset label for visibility inherited from the show', async () => {
+  it('expands to class rows and dispatches class-level check-in', async () => {
     const { user } = renderTree({
-      trialOverrides: [{ trialId: 'trial-1', override: {}, selfCheckinEnabled: false }],
-    });
-
-    expect(screen.getByText(/Visibility: Inheriting from show · After Class/)).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: /Trial A.*classes/ }));
-    expect(screen.getAllByText(/Visibility: Inheriting from show · After Class/)).toHaveLength(3);
-  });
-
-  it('visibility mode exposes only the visibility reset', async () => {
-    const { user } = renderTree({
-      // Both facets overridden at trial → both reset buttons visible.
-      trialOverrides: [
-        { trialId: 'trial-1', override: { preset: 'review' }, selfCheckinEnabled: false },
-      ],
-    });
-    await user.click(screen.getByRole('button', { name: 'Reset visibility for Trial A' }));
-    expect(mockResetMutate).toHaveBeenLastCalledWith(
-      expect.objectContaining({ entityId: 'trial-1', level: 'trial', facet: 'visibility' }),
-      expect.any(Object)
-    );
-
-    expect(
-      screen.queryByRole('button', { name: 'Reset check-in for Trial A' })
-    ).not.toBeInTheDocument();
-  });
-
-  it('expands to class rows and dispatches class-level check-in with facet-independent reset', async () => {
-    const { user } = renderTree({
-      facet: 'checkin',
       classOverrides: [
         { classId: 'class-1', trialId: 'trial-1', override: {}, selfCheckinEnabled: false },
       ],
     });
     await user.click(screen.getByRole('button', { name: /Trial A.*classes/ }));
 
-    // Class-level reset offered only for check-in (only facet overridden).
+    // The class row carries its own check-in override, so it gets its own reset.
     await user.click(screen.getByRole('button', { name: 'Reset check-in for Container Novice' }));
     expect(mockResetMutate).toHaveBeenLastCalledWith(
       expect.objectContaining({ entityId: 'class-1', level: 'class', facet: 'checkin' }),
@@ -241,37 +171,39 @@ describe('OverrideTree', () => {
     expect(screen.getByText('Container Novice A')).toBeInTheDocument();
   });
 
-  it.each(['visibility', 'checkin'] as const)(
-    'fires bulk-selection callbacks in %s mode',
-    async facet => {
-      const onToggleClass = vi.fn();
-      const onToggleAllInTrial = vi.fn();
-      const { user } = renderTree({ facet, onToggleClass, onToggleAllInTrial });
-      await user.click(screen.getByRole('button', { name: /Trial A.*classes/ }));
 
-      await user.click(screen.getByRole('checkbox', { name: 'Select all classes in Trial A' }));
-      expect(onToggleAllInTrial).toHaveBeenCalledWith('trial-1', ['class-1', 'class-2']);
+  it('fires bulk-selection callbacks', async () => {
+    const onToggleClass = vi.fn();
+    const onToggleAllInTrial = vi.fn();
+    const { user } = renderTree({ onToggleClass, onToggleAllInTrial });
+    await user.click(screen.getByRole('button', { name: /Trial A.*classes/ }));
 
-      await user.click(screen.getByRole('checkbox', { name: 'Select Container Novice' }));
-      expect(onToggleClass).toHaveBeenCalledWith('class-1');
-    }
-  );
+    await user.click(screen.getByRole('checkbox', { name: 'Select all classes in Trial A' }));
+    expect(onToggleAllInTrial).toHaveBeenCalledWith('trial-1', ['class-1', 'class-2']);
+
+    await user.click(screen.getByRole('checkbox', { name: 'Select Container Novice' }));
+    expect(onToggleClass).toHaveBeenCalledWith('class-1');
+  });
+
+  it('offers no results visibility control (MYK9-2709: one rule for every show)', () => {
+    renderTree({
+      trialOverrides: [{ trialId: 'trial-1', override: { preset: 'open' }, selfCheckinEnabled: null }],
+    });
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Visibility:/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Check-in: Inheriting from show/)).toBeInTheDocument();
+  });
 
   it('every switch is named and wrapped in a ≥44px tap row; reset is 44px', async () => {
     const { user } = renderTree({
-      facet: 'checkin',
-      trialOverrides: [
-        { trialId: 'trial-1', override: { preset: 'review' }, selfCheckinEnabled: false },
-      ],
+      trialOverrides: [{ trialId: 'trial-1', override: {}, selfCheckinEnabled: false }],
     });
     const trialSwitch = screen.getByRole('switch', { name: 'Self check-in for Trial A' });
-    const tapRow = trialSwitch.closest('label');
-    expect(tapRow).toHaveClass('min-h-[44px]', 'min-w-[44px]');
+    expect(trialSwitch.closest('label')).toHaveClass('min-h-[44px]', 'min-w-[44px]');
 
     const reset = screen.getByRole('button', { name: 'Reset check-in for Trial A' });
     expect(reset).toHaveClass('h-11', 'w-11', 'min-h-[44px]', 'min-w-[44px]');
 
-    // Class-level switches are also named.
     await user.click(screen.getByRole('button', { name: /Trial A.*classes/ }));
     expect(
       within(document.body).getAllByRole('switch', { name: /^Self check-in for /i }).length
@@ -282,12 +214,11 @@ describe('OverrideTree', () => {
     const { user } = renderTree();
 
     const trialToggle = screen.getByRole('button', { name: /Trial A.*classes/ });
-    const trialRow = trialToggle.parentElement;
-    expect(trialRow).toHaveClass('flex-col', 'sm:flex-row');
+    expect(trialToggle.parentElement).toHaveClass('flex-col', 'sm:flex-row');
 
     const trialControls = screen
-      .getByRole('combobox', { name: 'Results visibility for Trial A' })
-      .closest('div');
+      .getByRole('switch', { name: 'Self check-in for Trial A' })
+      .closest('label')?.parentElement;
     expect(trialControls).toHaveClass(
       'w-full',
       'flex-wrap',
@@ -296,16 +227,10 @@ describe('OverrideTree', () => {
       'sm:justify-end',
       'sm:w-auto'
     );
-    expect(trialControls).not.toHaveClass('overflow-x-auto');
-    expect(screen.getByRole('combobox', { name: 'Results visibility for Trial A' })).toHaveClass(
-      'w-32',
-      'shrink-0'
-    );
 
     await user.click(trialToggle);
     const classCheckbox = screen.getByRole('checkbox', { name: 'Select Container Novice' });
-    const classRow = classCheckbox.closest('.rounded-md');
-    expect(classRow).toHaveClass('flex-col', 'sm:flex-row');
+    expect(classCheckbox.closest('.rounded-md')).toHaveClass('flex-col', 'sm:flex-row');
   });
 
   describe('offline (MYK9-849)', () => {
@@ -313,21 +238,11 @@ describe('OverrideTree', () => {
       mockNetworkState.isOnline = false;
     });
 
-    it('disables the visibility preset select and shows a "Needs a connection" hint', () => {
-      renderTree();
-      const combobox = screen.getByRole('combobox', { name: 'Results visibility for Trial A' });
-      expect(combobox).toBeDisabled();
-      expect(combobox).toHaveAttribute('aria-describedby', 'override-tree-connection-hint');
-      expect(screen.getByText(/Needs a connection/)).toBeInTheDocument();
-    });
-
     it('disables the check-in switch and reset button, swapping the reset title to the hint', async () => {
       const { user } = renderTree({
-        facet: 'checkin',
-        trialOverrides: [
-          { trialId: 'trial-1', override: { preset: 'review' }, selfCheckinEnabled: false },
-        ],
+        trialOverrides: [{ trialId: 'trial-1', override: {}, selfCheckinEnabled: false }],
       });
+      expect(screen.getByText(/Needs a connection/)).toBeInTheDocument();
       const trialSwitch = screen.getByRole('switch', { name: 'Self check-in for Trial A' });
       expect(trialSwitch).toHaveAttribute('aria-disabled', 'true');
       expect(trialSwitch).toHaveAttribute('aria-describedby', 'override-tree-connection-hint');
@@ -336,21 +251,20 @@ describe('OverrideTree', () => {
       expect(resetButton).toBeDisabled();
       expect(resetButton).toHaveAttribute('title', 'Needs a connection');
 
-      // A click on a disabled switch dispatches nothing.
       await user.click(trialSwitch);
       expect(mockTrialMutate).not.toHaveBeenCalled();
     });
 
     it('re-enables controls once back online', () => {
       const { rerender } = renderTree();
-      expect(
-        screen.getByRole('combobox', { name: 'Results visibility for Trial A' })
-      ).toBeDisabled();
+      expect(screen.getByRole('switch', { name: 'Self check-in for Trial A' })).toHaveAttribute(
+        'aria-disabled',
+        'true'
+      );
 
       mockNetworkState.isOnline = true;
       rerender(
         <OverrideTree
-          facet="visibility"
           showId="show-1"
           settings={settings}
           trials={trials}
@@ -363,8 +277,8 @@ describe('OverrideTree', () => {
         />
       );
       expect(
-        screen.getByRole('combobox', { name: 'Results visibility for Trial A' })
-      ).not.toBeDisabled();
+        screen.getByRole('switch', { name: 'Self check-in for Trial A' })
+      ).not.toHaveAttribute('aria-disabled', 'true');
       expect(screen.queryByText(/Needs a connection/)).not.toBeInTheDocument();
     });
   });

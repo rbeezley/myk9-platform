@@ -115,7 +115,6 @@ export function SelfCheckinTool({ showId, trials, classes }: SelfCheckinToolProp
         onClearSelection={selection.clearSelection}
       />
       <OverrideTree
-        facet="checkin"
         showId={showId}
         settings={settingsQuery.data}
         trials={trials}

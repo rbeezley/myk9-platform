@@ -1,11 +1,12 @@
 /**
- * MYK9-1685: the "This show uses…" section of Edit show > Venue & policies. Five switches say
+ * MYK9-1685: the "This show uses…" section of Edit show > Venue & policies. The switches say
  * which optional tools this show runs; a secretary who never opens them gets the bare-minimum app.
  *
  * Each switch saves on its own, like the venue cards, and is NOT part of the Edit form's dirty
- * state. Switches 2-5 are columns on `shows` and ride the replicated `updateShow` path, so a flip
- * made offline queues and syncs. Switch 1 is `show_visibility_settings.self_checkin_enabled`,
- * an online-only write, so it is disabled with a reason while offline.
+ * state. The SHOW_USES_ROWS are columns on `shows` and ride the replicated `updateShow` path, so a
+ * flip made offline queues and syncs. Self check-in and results privacy (MYK9-969, moved here from
+ * the retired Visibility settings sheet by MYK9-2709) are `show_visibility_settings` columns,
+ * online-only writes, so they are disabled with a reason while offline.
  *
  * Turning a tool off hides its Show Desk Actions row and deletes nothing; turning it back on
  * restores the row with its data.
@@ -15,7 +16,10 @@ import { Switch } from '@/components/ui/switch';
 import { useShowStore } from '@/store/showStore';
 import { useIsOnline } from '@/hooks/useNetworkStatus';
 import { useShowSettings } from '@/hooks/queries/useShowSettingsDatabase';
-import { useUpdateShowCheckin } from '@/hooks/mutations/useShowSettingsMutations';
+import {
+  useUpdateShowCheckin,
+  useUpdateShowResultsPrivacy,
+} from '@/hooks/mutations/useShowSettingsMutations';
 import { SHOW_SETTINGS_COPY } from '@/hooks/mutations/showSettingsErrorCopy';
 import type { Show } from '@/types/show-types';
 
@@ -112,6 +116,7 @@ export function ShowUsesSwitches({ showId }: { showId: string }) {
   const updateShow = useShowStore(state => state.updateShow);
   const settings = useShowSettings(showId);
   const updateCheckin = useUpdateShowCheckin();
+  const updatePrivacy = useUpdateShowResultsPrivacy();
   const online = useIsOnline();
 
   async function setField(field: UsesField, next: boolean) {
@@ -132,7 +137,24 @@ export function ShowUsesSwitches({ showId }: { showId: string }) {
     );
   }
 
+  /** MYK9-969's show-wide switch; it only ever adds privacy, never makes a result public. */
+  function setResultsPrivate(next: boolean) {
+    updatePrivacy.mutate(
+      { showId, resultsPrivate: next },
+      {
+        onSuccess: () =>
+          toast.success(
+            next
+              ? 'Results are now private for this show'
+              : 'Results privacy follows each exhibitor'
+          ),
+        onError: () => toast.error(SHOW_SETTINGS_COPY.showPrivacyFailed),
+      }
+    );
+  }
+
   const selfCheckin = settings.data?.selfCheckinEnabled;
+  const resultsPrivate = settings.data?.resultsPrivate;
 
   return (
     <section aria-labelledby="show-uses-heading" className="space-y-2">
@@ -150,6 +172,19 @@ export function ShowUsesSwitches({ showId }: { showId: string }) {
         disabled={selfCheckin === undefined || !online || updateCheckin.isPending}
         note={!online ? 'Needs a connection to change.' : undefined}
         onChange={setSelfCheckin}
+      />
+      <SwitchRow
+        id="show-uses-results-private"
+        label="Keep this show's results private"
+        description={
+          resultsPrivate
+            ? 'Only each exhibitor (for their own dogs) and show staff see results. Reports are unchanged.'
+            : "Each exhibitor's own privacy setting decides. Results are public only when everyone on the entry opted in."
+        }
+        checked={resultsPrivate ?? false}
+        disabled={resultsPrivate === undefined || !online || updatePrivacy.isPending}
+        note={!online ? 'Needs a connection to change.' : undefined}
+        onChange={setResultsPrivate}
       />
       {SHOW_USES_ROWS.map(row => (
         <SwitchRow

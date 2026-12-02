@@ -7,7 +7,7 @@
  * to `anchorRef` with a click-away backdrop. The 1a spike accepted `anchorRef`
  * but never consumed it, so the popover floated unanchored — this consumes it.
  *
- * Data (visibilityPreset / selfCheckinEnabled) is wired offline-safe upstream
+ * Data (selfCheckinEnabled) is wired offline-safe upstream
  * in `atShowDataAdapter` (PR #450); this slot is presentation only. Colour
  * tiers come from `atShowChrome.helpers` (myK9Show's shadcn theme has no
  * `--success/--warning/--info`, so semantic states map to explicit palette
@@ -24,7 +24,6 @@ import {
   User,
   Users,
   Clock,
-  Eye,
   Smartphone,
   Search,
   Zap,
@@ -40,8 +39,6 @@ import {
   formatRingTime,
   getCheckinLabel,
   getCheckinTier,
-  getVisibilityLabel,
-  getVisibilityTier,
   type BadgeTier,
 } from './atShowChrome.helpers';
 
@@ -177,7 +174,6 @@ export const ClassDetailsPopover: React.FC<ClassDetailsPopoverProps & { sheet?: 
 
   if (!isOpen) return null;
 
-  const visibilityLabel = getVisibilityLabel(data.visibilityPreset);
   const maxTime = formatRingTime(data.timeLimitSeconds);
   const area2Time = formatRingTime(data.timeLimitArea2Seconds);
   const area3Time = formatRingTime(data.timeLimitArea3Seconds);
@@ -275,14 +271,6 @@ export const ClassDetailsPopover: React.FC<ClassDetailsPopoverProps & { sheet?: 
           {typeof data.distractionCount === 'number' && (
             <DetailRow icon={Zap} label="Distractions">
               <DetailValue>{data.distractionCount}</DetailValue>
-            </DetailRow>
-          )}
-
-          {visibilityLabel && (
-            <DetailRow icon={Eye} label="Results">
-              <DetailBadge tier={getVisibilityTier(data.visibilityPreset)}>
-                {visibilityLabel}
-              </DetailBadge>
             </DetailRow>
           )}
 

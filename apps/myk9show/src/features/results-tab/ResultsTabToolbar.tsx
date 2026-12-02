@@ -1,11 +1,10 @@
 import { useMemo } from 'react';
-import { MoreHorizontal, Printer } from 'lucide-react';
+import { Printer } from 'lucide-react';
 
 import { ListFilterBar, type ListFilterField } from '@/components/list-toolkit';
 import { Button } from '@/components/ui/button';
 import { calculateResultsRowsLeft } from '@/features/show-closeout/fromResultsRows';
 import { countClassesForFilter } from '@/features/show-closeout/whatIsLeft';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { formatWeekdayMonthDay } from '@/lib/format/dates';
 import type { SyncableTrial } from '@/store/trial-store-types';
 import type { ResultsClassRow } from './buildResultsClassRows';
@@ -20,7 +19,6 @@ interface ResultsTabToolbarProps {
   onChange: (next: Partial<ResultsTabUrlState>) => void;
   /** Applies the Needs printing filter (and opens the first match where the detail sits beside the list). */
   onPrintAllReady: () => void;
-  onOpenVisibility: () => void;
 }
 
 function trialOptionLabel(trial: SyncableTrial): string {
@@ -30,7 +28,7 @@ function trialOptionLabel(trial: SyncableTrial): string {
 }
 
 /**
- * Filter bar (search, Trial, status), the More menu (Visibility settings) and the primary Print all ready (a shortcut to the Needs printing filter), on the same
+ * Filter bar (search, Trial, status) and the primary Print all ready (a shortcut to the Needs printing filter), on the same
  * list toolkit the Entry Forms tab uses. Density is not offered: the rows are two short lines and
  * the shared control only reshapes the Entry Forms queue.
  */
@@ -40,7 +38,6 @@ export function ResultsTabToolbar({
   rows,
   onChange,
   onPrintAllReady,
-  onOpenVisibility,
 }: ResultsTabToolbarProps) {
   const left = useMemo(() => calculateResultsRowsLeft(rows), [rows]);
   const countFor = (filter: ResultsStatusFilterId) => countClassesForFilter(left, filter);
@@ -80,26 +77,6 @@ export function ResultsTabToolbar({
         />
       </div>
       <div className="flex flex-none items-center gap-2">
-        <Popover>
-          <PopoverTrigger asChild>
-            <Button type="button" variant="outline" className="min-h-11 gap-2">
-              <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
-              More
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent align="end" className="w-64 space-y-2">
-            <p className="text-sm font-semibold">Results tools</p>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="min-h-11 w-full justify-start"
-              onClick={onOpenVisibility}
-            >
-              Visibility settings
-            </Button>
-          </PopoverContent>
-        </Popover>
         <Button
           type="button"
           className="min-h-11 gap-2"

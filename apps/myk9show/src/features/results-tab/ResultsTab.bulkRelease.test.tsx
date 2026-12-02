@@ -54,7 +54,6 @@ vi.mock('./useResultsTabData', () => ({
 }));
 vi.mock('./ResultsClassDetail', () => ({ ResultsClassDetail: () => null }));
 vi.mock('./ResultsTabToolbar', () => ({ ResultsTabToolbar: () => null }));
-vi.mock('./ResultsVisibilitySheet', () => ({ ResultsVisibilitySheet: () => null }));
 vi.mock('./ResultsPackets', () => ({ ResultsPackets: () => null }));
 const releaseMutate = vi.hoisted(() => vi.fn());
 vi.mock('@/hooks/mutations/useReleaseResults', () => ({

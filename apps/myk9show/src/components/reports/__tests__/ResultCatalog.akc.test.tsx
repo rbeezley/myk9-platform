@@ -281,6 +281,26 @@ describe('ResultCatalog on an AKC show (marked catalog)', () => {
     expect(within(rowFor('108')).queryByText('AIS')).not.toBeInTheDocument();
   });
 
+  it('prints Pulled, with no time or place, for a dog pulled after it qualified (MYK9-2684)', () => {
+    const pulledAfterQ = dog({
+      id: 'pulled-after-q',
+      armband: '120',
+      callName: 'Late',
+      resultText: 'q',
+      checkInStatus: 'pulled',
+      searchTimeSeconds: 33,
+      totalFaults: 0,
+      finalPlacement: 1,
+    });
+    render(<ResultCatalog {...akcProps} entries={[pulledAfterQ]} />);
+    const row = within(rowFor('120'));
+    expect(row.getByText('Pulled')).toBeInTheDocument();
+    const cells = row.getAllByRole('cell').map(cell => cell.textContent);
+    expect(cells).not.toContain('Q');
+    expect(cells[6]).toBe('');
+    expect(cells[9]).toBe('');
+  });
+
   it('prints a blank where a dog or owner field was not read, never a guess', () => {
     render(
       <ResultCatalog

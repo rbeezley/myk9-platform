@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
+import { render } from '@/test/utils/testUtils';
 import { ShowCatalog } from '../ShowCatalog';
 import type { ReportProps } from '@/lib/reports/types';
 

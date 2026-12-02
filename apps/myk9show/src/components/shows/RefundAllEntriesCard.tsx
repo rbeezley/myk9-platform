@@ -16,11 +16,13 @@ import {
 } from '@/components/ui/alert-dialog';
 import { supabase } from '@/lib/supabase';
 import {
+  REFUND_ALL_STEP_UP_CANCELLED,
   showRefundAllErrorMessage,
   useShowRefundAll,
   type ShowRefundAllResult,
 } from '@/features/payments/useShowRefundAll';
 import { friendlyDbError } from '@/utils/friendlyDbError';
+import { ensureRecentReauth, useStepUpPromptPending } from '@/features/step-up/ensureRecentReauth';
 import { RefundResultDetail } from '@/components/shows/RefundResultDetail';
 
 // INTENT: A bulk make-whole refund is a SHOW-CANCELLATION action and irreversible
@@ -95,10 +97,27 @@ export function RefundAllEntriesCard({ showId }: RefundAllEntriesCardProps) {
   const { data: count } = useRefundableEntryCount(showId, isCancelled);
   const markCancelled = useMarkShowCancelled(showId);
   const refundAll = useShowRefundAll();
+  const [confirmingIdentity, setConfirmingIdentity] = useState(false);
+  const stepUpPromptPending = useStepUpPromptPending();
 
-  const handleConfirm = () => {
+  const handleConfirm = async () => {
     setConfirmOpen(false);
     setResult(null);
+    // MYK9-2682: the password check comes before the refunds start, so the button never
+    // sits on "Refunding…" while the prompt is up. Cancelling it sends nothing.
+    setConfirmingIdentity(true);
+    let confirmed = false;
+    try {
+      confirmed = await ensureRecentReauth();
+    } catch {
+      confirmed = false;
+    } finally {
+      setConfirmingIdentity(false);
+    }
+    if (!confirmed) {
+      toast.error(REFUND_ALL_STEP_UP_CANCELLED);
+      return;
+    }
     refundAll.mutate(showId, {
       onSuccess: data => {
         setResult(data);
@@ -173,10 +192,14 @@ export function RefundAllEntriesCard({ showId }: RefundAllEntriesCardProps) {
 
             <Button
               variant="destructive"
-              disabled={hasNothingToRefund || refundAll.isPending}
+              disabled={hasNothingToRefund || refundAll.isPending || confirmingIdentity}
               onClick={() => setConfirmOpen(true)}
             >
-              {refundAll.isPending ? 'Refunding…' : 'Refund all entries…'}
+              {confirmingIdentity || (refundAll.isPending && stepUpPromptPending)
+                ? 'Confirming it is you…'
+                : refundAll.isPending
+                  ? 'Refunding…'
+                  : 'Refund all entries…'}
             </Button>
 
             {result && (
@@ -221,7 +244,7 @@ export function RefundAllEntriesCard({ showId }: RefundAllEntriesCardProps) {
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
-              onClick={handleConfirm}
+              onClick={() => void handleConfirm()}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               Yes, refund {count ?? 0} entr{count === 1 ? 'y' : 'ies'}

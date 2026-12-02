@@ -27,10 +27,14 @@ export interface ShowRefundAllResult {
   };
 }
 
+/** Also shown when the secretary cancels the password prompt before Refund all starts. */
+export const REFUND_ALL_STEP_UP_CANCELLED =
+  'No refunds were issued. Confirm your password to continue.';
+
 // Server returns these top-level error codes (422); map to language a secretary
 // can act on. Mirrors RefundEntryDialog's mapping for the shared payout codes.
 const ERROR_MESSAGES: Record<string, string> = {
-  [STEP_UP_REQUIRED_CODE]: 'No refunds were issued. Confirm your password to continue.',
+  [STEP_UP_REQUIRED_CODE]: REFUND_ALL_STEP_UP_CANCELLED,
   payout_already_sent:
     'The club has already been paid for this show, so these refunds can’t be issued here. Refunds still owed are the club’s to pay each exhibitor directly: for each entry, pay only what is still owed after any refund already made.',
   payout_in_progress: 'A payout to the club is in flight. Try again after it completes.',

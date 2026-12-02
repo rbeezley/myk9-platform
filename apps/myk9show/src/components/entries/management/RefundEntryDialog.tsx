@@ -11,6 +11,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { STEP_UP_REQUIRED_CODE } from '@/features/step-up/stepUpFetch';
+import { ensureRecentReauth, useStepUpPromptPending } from '@/features/step-up/ensureRecentReauth';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Textarea } from '@/components/ui/textarea';
@@ -145,6 +146,8 @@ export function RefundEntryDialog({
   const [notes, setNotes] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [confirmingIdentity, setConfirmingIdentity] = useState(false);
+  const stepUpPromptPending = useStepUpPromptPending();
   const inFlightRef = useRef(false);
 
   const fee = entry?.totalFee ?? 0;
@@ -248,8 +251,27 @@ export function RefundEntryDialog({
     }
 
     inFlightRef.current = true;
-    setSubmitting(true);
     setError(null);
+
+    // MYK9-2682: the password check comes first, while the button is still idle. Without
+    // it the server refuses, the prompt opens from inside the request, and the button sits
+    // on "Refunding…" until the person answers it.
+    setConfirmingIdentity(true);
+    let confirmed = false;
+    try {
+      confirmed = await ensureRecentReauth();
+    } catch (err) {
+      logger.error('Refund step-up check failed', 'secretary', {}, ensureError(err));
+    } finally {
+      setConfirmingIdentity(false);
+    }
+    if (!confirmed) {
+      inFlightRef.current = false;
+      setError(ERROR_MESSAGES[STEP_UP_REQUIRED_CODE]);
+      return;
+    }
+
+    setSubmitting(true);
     try {
       const { data, error: invokeError } = await supabase.functions.invoke('stripe-refund-entry', {
         body: {
@@ -368,14 +390,23 @@ export function RefundEntryDialog({
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => handleOpenChange(false)} disabled={submitting}>
+          <Button
+            variant="outline"
+            onClick={() => handleOpenChange(false)}
+            disabled={submitting || confirmingIdentity}
+          >
             Cancel
           </Button>
           <Button
             onClick={handleRefund}
-            disabled={submitting || suggestionLoading || !manualAmountValid}
+            disabled={submitting || confirmingIdentity || suggestionLoading || !manualAmountValid}
           >
-            {submitting ? 'Refunding…' : 'Issue refund'}
+            {/* Never "Refunding…" while the password prompt is up (MYK9-2682). */}
+            {confirmingIdentity || (submitting && stepUpPromptPending)
+              ? 'Confirming it is you…'
+              : submitting
+                ? 'Refunding…'
+                : 'Issue refund'}
           </Button>
         </DialogFooter>
       </DialogContent>

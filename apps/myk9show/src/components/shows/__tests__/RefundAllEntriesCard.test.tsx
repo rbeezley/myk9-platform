@@ -1,11 +1,19 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { render } from '@/test/utils/testUtils';
 import { RefundAllEntriesCard } from '../RefundAllEntriesCard';
 import { supabase } from '@/lib/supabase';
 import { toast } from 'sonner';
 import { logger } from '@/services/LoggingService';
+import { supabase as sharedClient } from '@/services/database/supabaseClient';
+import {
+  registerStepUpHost,
+  resetStepUpStore,
+  settleStepUp,
+  useStepUpStore,
+} from '@/features/step-up/stepUpStore';
+import { testJwt } from '@/features/step-up/stepUpTestTokens';
 
 vi.mock('sonner', () => ({
   toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn(), info: vi.fn() },
@@ -331,5 +339,72 @@ describe('RefundAllEntriesCard — refund (cancelled show)', () => {
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(copy));
     expect(toast.error).not.toHaveBeenCalledWith(expect.stringContaining('may already have'));
+  });
+});
+
+describe('RefundAllEntriesCard — password check first (MYK9-2682)', () => {
+  const STALE = testJwt('u1', 14 * 86_400, 'stale');
+  const FRESH = testJwt('u1', 1, 'fresh');
+
+  function holdSession(token: string) {
+    vi.spyOn(sharedClient.auth, 'getSession').mockResolvedValue({
+      data: { session: { access_token: token } },
+      error: null,
+    } as unknown as Awaited<ReturnType<typeof sharedClient.auth.getSession>>);
+  }
+
+  async function confirmRefundAll() {
+    const user = userEvent.setup();
+    render(<RefundAllEntriesCard showId="show-42" />);
+    await user.click(await screen.findByRole('button', { name: /refund all entries/i }));
+    await user.click(await screen.findByRole('button', { name: /yes, refund 3 entries/i }));
+    await waitFor(() => expect(useStepUpStore.getState().account).not.toBeNull());
+  }
+
+  beforeEach(() => {
+    resetStepUpStore();
+    registerStepUpHost(async () => ({ userId: 'u1', email: 'sec@example.com', hasPassword: true }));
+    holdSession(STALE);
+  });
+
+  afterEach(() => resetStepUpStore());
+
+  it('asks before any refund, never shows Refunding… meanwhile, then refunds once', async () => {
+    mockedInvoke.mockResolvedValue({
+      data: {
+        refunded: [],
+        skipped: [],
+        failed: [],
+        summary: { intentsRefunded: 0, entriesRefunded: 0, skipped: 0, failed: 0 },
+      },
+      error: null,
+    });
+    await confirmRefundAll();
+
+    expect(mockedInvoke).toHaveBeenCalledTimes(0);
+    expect(screen.getByRole('button', { name: 'Confirming it is you…' })).toBeDisabled();
+    expect(screen.queryByText('Refunding…')).not.toBeInTheDocument();
+
+    holdSession(FRESH);
+    act(() => settleStepUp(FRESH));
+
+    await waitFor(() => expect(mockedInvoke).toHaveBeenCalledTimes(1));
+    expect(mockedInvoke).toHaveBeenCalledWith('stripe-refund-show', {
+      body: { show_id: 'show-42' },
+    });
+  });
+
+  it('cancelling the prompt refunds nothing and says so', async () => {
+    await confirmRefundAll();
+
+    act(() => settleStepUp(null));
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        'No refunds were issued. Confirm your password to continue.'
+      )
+    );
+    expect(mockedInvoke).toHaveBeenCalledTimes(0);
+    expect(screen.getByRole('button', { name: /refund all entries/i })).toBeEnabled();
   });
 });

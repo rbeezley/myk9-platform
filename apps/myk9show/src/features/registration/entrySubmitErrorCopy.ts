@@ -25,10 +25,14 @@ export class PlainEntryError extends Error {
  * - `cardCheckout`: the wizard moving the entry into the cart for card payment.
  * - `exhibitorSubmit`: an exhibitor sending their own entry without a card.
  * - `organizerSubmit`: a secretary or club admin saving an entry for someone.
+ * - `waitlistJoin`: an exhibitor's "Join waitlist", where every class is a waitlist request.
  */
-export type EntrySubmitPath = 'cardCheckout' | 'exhibitorSubmit' | 'organizerSubmit';
+export type EntrySubmitPath =
+  'cardCheckout' | 'exhibitorSubmit' | 'organizerSubmit' | 'waitlistJoin';
 
 export const ENTRY_SUBMIT_FAILED: Record<EntrySubmitPath, string> = {
+  // MYK9-2685: "Join waitlist" takes no money; the cart is emptied when the join fails.
+  waitlistJoin: 'We could not add you to the waitlist. Your choices are still here. Try again.',
   cardCheckout:
     'We could not get your entry ready to pay. Your choices are still here, and nothing was charged. Try again.',
   exhibitorSubmit:
@@ -43,7 +47,8 @@ export const ENTRY_SUBMIT_FAILED: Record<EntrySubmitPath, string> = {
  * under the same 42501 as its developer-only guards, so the code alone cannot
  * tell them apart. Anchored on the start of our own SQL text; a miss falls back.
  */
-const CLASS_CLOSED_REFUSAL = /^This class (was cancelled|has already started|has finished),/;
+const CLASS_CLOSED_REFUSAL =
+  /^This class (was cancelled,|has already started,|has finished,|is full and is not taking a waitlist:|cannot be entered online again |already has this dog on its waitlist )/;
 
 /**
  * MYK9-2520: `submit_show_entries` refuses money the desk says it already has
@@ -54,9 +59,31 @@ const CLASS_CLOSED_REFUSAL = /^This class (was cancelled|has already started|has
 export const DESK_PAYMENT_NOT_ALLOWED_CODE = 'desk_payment_not_allowed';
 
 /**
+ * MYK9-2685: a "Join waitlist" press that found a class with room now. Nothing was filed; the
+ * wizard keeps the exhibitor on Payment, where the class now shows its price. The same code is
+ * the HINT `add_to_waitlist` raises for that case.
+ */
+export const WAITLIST_SPOT_OPENED_CODE = 'waitlist_spot_opened';
+
+/** The refusal above, worded for the exhibitor (it names the class). */
+export class WaitlistSpotOpenedError extends PlainEntryError {
+  readonly code = WAITLIST_SPOT_OPENED_CODE;
+}
+
+/** A "Join waitlist" press refused because a class it asked to wait for now has room. */
+export function isWaitlistSpotOpened(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    (error as { code?: unknown }).code === WAITLIST_SPOT_OPENED_CODE
+  );
+}
+
+/**
  * MYK9-2656: the sentence the server uses for the refusal above, said by the client
  * before any write when a held desk payment method meets a caller who may not record money.
  */
+
 export const DESK_PAYMENT_NOT_ALLOWED_MESSAGE = "You can't record a payment for this club's show.";
 
 /** MYK9-2656: the same refusal while this device cannot yet confirm who may record money. */
@@ -83,7 +110,11 @@ function serverWordedMessage(error: unknown): string | null {
   if (typeof error !== 'object' || error === null) return null;
   const { code, message } = error as { code?: unknown; message?: unknown };
   if (typeof message !== 'string' || !message) return null;
-  if (code === OWNER_ADDRESS_REQUIRED_CODE || code === DESK_PAYMENT_NOT_ALLOWED_CODE) {
+  if (
+    code === OWNER_ADDRESS_REQUIRED_CODE ||
+    code === DESK_PAYMENT_NOT_ALLOWED_CODE ||
+    code === WAITLIST_SPOT_OPENED_CODE
+  ) {
     return message;
   }
   if (code === '42501' && CLASS_CLOSED_REFUSAL.test(message)) return message;

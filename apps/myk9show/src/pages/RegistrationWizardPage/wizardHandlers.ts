@@ -183,6 +183,9 @@ export function createWizardHandlers(state: RegistrationWizardState) {
           isLateEntryMode,
           currentWorkflowMode,
           paymentMethod: registrationData.paymentMethod,
+          waitlistOnly: state.waitlistOnly,
+          selectedDogIds: new Set(registrationData.selectedDogs),
+          refreshCapacity: () => void state.refetchClassAvailability(),
           paymentStatus,
           paymentDetails: paymentDetailsRef.current,
           deskFormHeldBeforeSubmit: typeof state.formHeldCents === 'number',
@@ -237,6 +240,8 @@ export function createWizardHandlers(state: RegistrationWizardState) {
           triggerSync,
           invalidateOwnTodayEntries: () => {
             void invalidateAccountTodayEntries(queryClient, userId);
+            // MYK9-2685: a "Join waitlist" filing shows on My Waitlists at once.
+            void queryClient.invalidateQueries({ queryKey: ['my-waitlist-entries'] });
           },
           navigate: path => navigate(path),
           discardDraftsWithoutFinalSave,

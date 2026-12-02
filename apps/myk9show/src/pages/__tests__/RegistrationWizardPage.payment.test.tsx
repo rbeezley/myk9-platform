@@ -386,6 +386,9 @@ describe('RegistrationWizardPage — Stripe payment handoff', () => {
     // hand-off used to discard the draft the moment the lines reached the cart,
     // which is what left a cancelled checkout with nothing to come back to. The
     // draft is now retired only where entries are actually filed.
+    // Stripe is loading: nothing is filed yet. (A hand-off that filed every line to a wait list
+    // answers `navigated`, and that does retire the draft, MYK9-2685.)
+    submitRegistrationCartCheckoutMock.mockResolvedValueOnce({ kind: 'redirecting' });
     const { user } = render(<RegistrationWizardPage />, {
       initialRoute: '/shows/show-1/register',
     });

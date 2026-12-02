@@ -51,6 +51,11 @@ export interface PaymentStepProps {
   /** Selected classes that are full and cannot accept a wait-list request. */
   blockedClassIds?: ReadonlySet<string> | undefined;
   /**
+   * MYK9-2685: the exhibitor's selection is wait-list requests only. Nothing is
+   * due and the submit needs no payment method, so no method is asked for.
+   */
+  waitlistOnly?: boolean | undefined;
+  /**
    * MYK9-879: the exhibitor's per-dog junior-handler declarations, owned by the
    * page so the entries panel prices the same set. Omitted = no control.
    */

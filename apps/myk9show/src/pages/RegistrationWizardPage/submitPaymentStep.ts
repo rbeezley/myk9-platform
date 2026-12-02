@@ -4,7 +4,9 @@
  * This is the body of `handleNext` that runs once the user is on the payment
  * step with a live registration. It forks on payment method:
  *
- *  - `credit_card` → fill the cart and open Stripe (MYK9-1964). Card checkout
+ *  - `credit_card`, or an exhibitor's waitlist-only selection ("Join waitlist",
+ *    whatever the picker held, MYK9-2685) → fill the cart and run its checkout,
+ *    which opens Stripe or files wait-list requests (MYK9-1964). Card checkout
  *    is exhibitor-self-service ONLY; on-behalf modes are rejected here (the UI
  *    already hides the option — this guards loaded drafts and any other bypass).
  *  - everything else → submit through `submitShowRegistration`, surface armband
@@ -17,6 +19,7 @@
 import { notifications } from '@/lib/notifications';
 import {
   entrySubmitErrorMessage,
+  isWaitlistSpotOpened,
   PlainEntryError,
   type EntrySubmitPath,
 } from '@/features/registration/entrySubmitErrorCopy';
@@ -93,6 +96,16 @@ export interface SubmitPaymentStepContext {
   isLateEntryMode: boolean;
   currentWorkflowMode: WorkflowMode;
   paymentMethod: PaymentMethod | undefined;
+  /**
+   * MYK9-2685: the exhibitor's selection is wait-list requests only ("Join waitlist"). It goes
+   * through the cart checkout with no payment method, whatever the picker held; a class that has
+   * room by now stops it before anything is filed, and she stays on this step.
+   */
+  waitlistOnly?: boolean | undefined;
+  /** The dogs still selected; `waitlistOnly` is decided over these alone. */
+  selectedDogIds?: ReadonlySet<string> | undefined;
+  /** MYK9-2685: re-read class availability, so a class that opened shows its price. */
+  refreshCapacity?: (() => void) | undefined;
   paymentStatus: PaymentStatus;
   paymentDetails: PaymentDetails;
   ownerResolution: SelectedDogsOwnerResult;
@@ -190,8 +203,27 @@ function handledClasses(
   );
 }
 
+/**
+ * MYK9-2685: an exhibitor's "Join waitlist" goes through the cart checkout, whatever the picker
+ * held: it files each line through `add_to_waitlist` and asks for no payment method.
+ */
+function isExhibitorWaitlistOnly(ctx: SubmitPaymentStepContext): boolean {
+  return ctx.waitlistOnly === true && ctx.currentWorkflowMode === 'exhibitor';
+}
+
+/**
+ * The selections of the dogs still selected. `waitlistOnly` is decided over those dogs alone, so
+ * a deselected dog's leftover classes must not ride along to the wait list.
+ */
+function selectionsOfSelectedDogs(ctx: SubmitPaymentStepContext): ClassSelectionData[] {
+  if (!ctx.selectedDogIds) return ctx.classSelections;
+  const selected = ctx.selectedDogIds;
+  return ctx.classSelections.filter(selection => selected.has(selection.dogId));
+}
+
 /** Which fixed sentence a failure falls back to (MYK9-1823). */
 function submitPath(ctx: SubmitPaymentStepContext): EntrySubmitPath {
+  if (isExhibitorWaitlistOnly(ctx)) return 'waitlistJoin';
   if (ctx.paymentMethod === 'credit_card') return 'cardCheckout';
   return ctx.currentWorkflowMode === 'exhibitor' ? 'exhibitorSubmit' : 'organizerSubmit';
 }
@@ -220,7 +252,8 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
       throw new PlainEntryError(entryWindowBlocker);
     }
 
-    if (ctx.paymentMethod === 'credit_card') {
+    const waitlistJoin = isExhibitorWaitlistOnly(ctx);
+    if (ctx.paymentMethod === 'credit_card' || waitlistJoin) {
       // Card checkout is exhibitor-self-service only. Stripe-hosted checkout
       // runs under the logged-in user's account and stripe-checkout 403s any
       // cart that user doesn't own, so an organizer paying on behalf of an
@@ -233,11 +266,12 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
           'Online card checkout is only available when an exhibitor pays for their own entries. For on-behalf entries, record the payment as check, cash, or mark it as paid.'
         );
       }
+      const classSelections = waitlistJoin ? selectionsOfSelectedDogs(ctx) : ctx.classSelections;
       const handoff = await submitRegistrationCartCheckout({
         showId: ctx.showId,
         ownerResolution: ctx.ownerResolution,
         exhibitorProfileId: ctx.exhibitorProfileId,
-        classSelections: ctx.classSelections,
+        classSelections,
         handlerAssignments: ctx.handlerAssignments,
         classes: ctx.classes,
         showFeeInfo: ctx.showFeeInfo,
@@ -254,6 +288,7 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
               getCart: ctx.cart.getCart,
               checkoutWithWaitlist: ctx.cart.checkoutWithWaitlist,
               removeItem: ctx.cart.removeItem,
+              nothingPayableExpected: waitlistJoin,
             }),
           navigate: path => ctx.navigate(path),
         },
@@ -262,6 +297,12 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
         // A global toast, shown over /cart, where the re-priced or reconciled
         // entry now is (the wizard is already navigating away).
         notifications.warning(handoff.message);
+      }
+      if (handoff.kind === 'navigated') {
+        // Every line was filed to a wait list (the success page lists them), so the draft is
+        // done: retire it, as the other filing paths do, and refresh her entries and waitlists.
+        ctx.invalidateOwnTodayEntries();
+        ctx.discardDraftsWithoutFinalSave(handledClasses(classSelections));
       }
       leavingForStripe = handoff.kind === 'redirecting';
       return leavingForStripe;
@@ -367,7 +408,15 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
     // Roll back local registration status so retry starts from correct state
     ctx.updateShowRegistration(ctx.registrationId, { status: ctx.previousStatus });
     console.error('Registration payment submission failed:', error);
-    if (ctx.isMounted()) {
+    if (ctx.isMounted() && isWaitlistSpotOpened(error)) {
+      // MYK9-2685: nothing was entered. She stays on this step; the re-read shows the class's
+      // price and the ways to pay, so claiming the spot (or removing the class) is her choice.
+      ctx.refreshCapacity?.();
+      notifications.warning(entrySubmitErrorMessage(error, submitPath(ctx)), {
+        duration: Infinity,
+        action: { label: 'Dismiss', onClick: () => {} },
+      });
+    } else if (ctx.isMounted()) {
       notifications.error(entrySubmitErrorMessage(error, submitPath(ctx)));
     }
     return false;

@@ -152,6 +152,7 @@ export function MyEntryRow({
             ownerId={detail.dogOwnerId}
             coOwnerId={detail.dogCoOwnerId}
             isReleased
+            isPreliminary={detail.isPreliminary}
           />
         )}
         {detail.isResultWithheld && (

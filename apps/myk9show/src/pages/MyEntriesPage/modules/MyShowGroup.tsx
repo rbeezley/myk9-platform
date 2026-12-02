@@ -10,6 +10,7 @@
  * @module MyEntriesPage/modules/MyShowGroup
  */
 
+import { isResultFinal } from '@myk9/core';
 import { paidAsFromRow } from '@/features/payments/pullOutMoney';
 import React from 'react';
 import { Link } from 'react-router-dom';
@@ -419,6 +420,9 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
             ownerId={resultsPrompt.cls.dogOwnerId}
             coOwnerId={resultsPrompt.cls.dogCoOwnerId}
             isReleased={Boolean(resultsPrompt.cls.resultsReleasedAt)}
+            isPreliminary={
+              !isResultFinal(resultsPrompt.cls.resultsReleasedAt, resultsPrompt.cls.judgeSignedOffAt)
+            }
           />
         )}
 

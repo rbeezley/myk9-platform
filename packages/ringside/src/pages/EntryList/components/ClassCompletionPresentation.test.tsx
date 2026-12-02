@@ -146,6 +146,14 @@ describe('ClassCompletionPresentation', () => {
     );
   });
 
+  // MYK9-2709: the celebration says the counts are preliminary until the judge initials.
+  it('says results are preliminary in the celebration until the judge initials', async () => {
+    markClassCompletionPending('class-1');
+    render(<PresentationHarness classInfo={{ ...releasedClass, judgeSignedOffAt: null }} />);
+    expect(await screen.findByRole('region', { name: 'Class complete' })).not.toBeNull();
+    expect(screen.getByText('Results are preliminary until the judge initials.')).not.toBeNull();
+  });
+
   it('shows the released podium and celebrates a final-score intent exactly once', async () => {
     const onSelectCompleted = vi.fn();
     markClassCompletionPending('class-1');
@@ -325,15 +333,6 @@ describe('ClassCompletionPresentation', () => {
   });
 });
 
-/**
- * A combined Novice A/B pair is TWO competitions that ran together. The sections
- * exist precisely so each is placed independently, so the merged entry set holds
- * two 1sts, two 2nds and so on.
- *
- * The MYK9-260 collapse first passed those merged entries to a single podium,
- * which would have rendered duplicate places as one ranking nobody competed in.
- * Codex caught it on the PR.
- */
 // MYK9-2709: released placements are preliminary until the judge initials.
 describe('ClassCompletionPresentation - preliminary until initials', () => {
   beforeEach(() => {
@@ -360,6 +359,15 @@ describe('ClassCompletionPresentation - preliminary until initials', () => {
   });
 });
 
+/**
+ * A combined Novice A/B pair is TWO competitions that ran together. The sections
+ * exist precisely so each is placed independently, so the merged entry set holds
+ * two 1sts, two 2nds and so on.
+ *
+ * The MYK9-260 collapse first passed those merged entries to a single podium,
+ * which would have rendered duplicate places as one ranking nobody competed in.
+ * Codex caught it on the PR.
+ */
 describe('ClassCompletionPresentation - combined A/B podiums', () => {
   const combinedEntries: Entry[] = [
     {

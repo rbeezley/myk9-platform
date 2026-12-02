@@ -286,6 +286,11 @@ export function ClassCompletionPresentation({
             Class complete
           </h2>
           <p className="mt-2 text-base text-muted-foreground">{classInfo.className} is complete.</p>
+          {isPreliminary && (
+            <p className="mt-1 text-sm text-muted-foreground">
+              Results are preliminary until the judge initials.
+            </p>
+          )}
           <dl className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="rounded-xl bg-muted p-3">
               <dd className="text-lg font-bold text-foreground">{scoredCount}</dd>

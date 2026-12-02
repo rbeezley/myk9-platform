@@ -33,6 +33,42 @@ interface EntryViewRow {
   class_id: string;
 }
 
+interface ClassDetail {
+  element: string;
+  level: string;
+  preliminary: boolean;
+}
+
+/**
+ * The element and level both entry tools label results with, and MYK9-2709's finality: a posted
+ * result is preliminary until the judge initials (`judge_signed_off_at`), and the answer says so.
+ */
+async function readClassDetails(
+  supabase: SupabaseClient,
+  classIds: string[]
+): Promise<Map<string, ClassDetail>> {
+  const classMap = new Map<string, ClassDetail>();
+  if (classIds.length === 0) return classMap;
+  const { data } = await supabase
+    .from('classes')
+    .select('id, element, level, results_released_at, judge_signed_off_at')
+    .in('id', classIds);
+  for (const c of (data ?? []) as {
+    id: string;
+    element: string;
+    level: string;
+    results_released_at: string | null;
+    judge_signed_off_at: string | null;
+  }[]) {
+    classMap.set(c.id, {
+      element: c.element,
+      level: c.level,
+      preliminary: !(c.results_released_at && c.judge_signed_off_at),
+    });
+  }
+  return classMap;
+}
+
 async function executeGetEntryResults(
   params: {
     element?: string;
@@ -167,20 +203,7 @@ async function executeGetEntryResults(
     // Step 3: Get class details for the returned entries
     const rows = (data ?? []) as EntryViewRow[];
     const entryClassIds = [...new Set(rows.map(e => e.class_id))];
-    const classMap: Map<string, { element: string; level: string }> = new Map();
-
-    if (entryClassIds.length > 0) {
-      const { data: classDetails } = await supabase
-        .from('classes')
-        .select('id, element, level')
-        .in('id', entryClassIds);
-
-      if (classDetails) {
-        (classDetails as { id: string; element: string; level: string }[]).forEach(c => {
-          classMap.set(c.id, { element: c.element, level: c.level });
-        });
-      }
-    }
+    const classMap = await readClassDetails(supabase, entryClassIds);
 
     const transformed = rows.map(row => {
       const classInfo = classMap.get(row.class_id);
@@ -196,6 +219,8 @@ async function executeGetEntryResults(
         is_scored: row.is_scored,
         element: classInfo?.element || null,
         level: classInfo?.level || null,
+        // An unreadable class stays preliminary: the safe direction.
+        preliminary: classInfo?.preliminary ?? true,
       };
     }) as EntryResult[];
 
@@ -255,20 +280,7 @@ async function executeSearchEntries(
 
     const rows = (data ?? []) as EntryViewRow[];
     const entryClassIds = [...new Set(rows.map(e => e.class_id))];
-    const classMap: Map<string, { element: string; level: string }> = new Map();
-
-    if (entryClassIds.length > 0) {
-      const { data: classDetails } = await supabase
-        .from('classes')
-        .select('id, element, level')
-        .in('id', entryClassIds);
-
-      if (classDetails) {
-        (classDetails as { id: string; element: string; level: string }[]).forEach(c => {
-          classMap.set(c.id, { element: c.element, level: c.level });
-        });
-      }
-    }
+    const classMap = await readClassDetails(supabase, entryClassIds);
 
     const transformed = rows.map(row => {
       const classInfo = classMap.get(row.class_id);
@@ -284,6 +296,8 @@ async function executeSearchEntries(
         is_scored: row.is_scored,
         element: classInfo?.element || null,
         level: classInfo?.level || null,
+        // An unreadable class stays preliminary: the safe direction.
+        preliminary: classInfo?.preliminary ?? true,
       };
     }) as EntryResult[];
 

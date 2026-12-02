@@ -5,32 +5,48 @@ import { relativePosix } from '@/test/utils/posixPath';
 import { describe, expect, it } from 'vitest';
 
 /**
- * MYK9-2709: a posted result reads "preliminary" until the judge initials. Two review rounds
- * found result surfaces that keyed on posting alone, one screen at a time, so this guard closes
- * the class: every source file that reads the posting stamp (`results_released_at` and its
- * spellings) or the public results view must also reference the finality rule (`isResultFinal`
- * from `@myk9/core`, or the initials themselves), or sit on the allowlist below with the reason it
- * displays no result. Comments do not count either way. Test files are skipped.
+ * MYK9-2709: a posted result reads "preliminary" until the judge initials. Review rounds found
+ * result surfaces that keyed on posting alone, one screen at a time, so this guard closes the
+ * class: every source file in the app, ringside or the edge functions that reads the posting stamp
+ * (`results_released_at` and its spellings) or a posted-results view (public or authenticated)
+ * must also reference the finality rule (`isResultFinal` from `@myk9/core`, or the initials
+ * themselves), or sit on the allowlist below with the reason it displays no result. Comments do
+ * not count either way. Test files are skipped.
  *
  * To fix a failure: if the file shows a result, mark it preliminary with `isResultFinal(posted,
  * initialled)`. Allowlist it only when it decides WHETHER results show, writes the stamp, or
  * feeds a screen that applies the rule itself (name that screen).
  */
 const REPO = resolve(__dirname, '../../../../..');
-const ROOTS = ['apps/myk9show/src', 'packages/ringside/src'];
+const ROOTS = ['apps/myk9show/src', 'packages/ringside/src', 'supabase/functions'];
 
 const POSTING_STAMP =
-  /results_released_at|resultsReleasedAt|resultsReleased\b|is_results_released|view_public_entry_results/;
+  /results_released_at|resultsReleasedAt|resultsReleased\b|is_results_released|view_(?:public|authenticated)_entry_results/;
 const FINALITY_RULE =
-  /isResultFinal|judgeSignedOffAt|judge_signed_off_at|is_judge_signed_off|resultsFinal|isPreliminary/;
+  /isResultFinal|judgeSignedOffAt|judge_signed_off_at|is_judge_signed_off|resultsFinal/;
 
 const GATE = 'Decides whether results show (gate, filter or link); renders no result itself.';
 const WRITE = 'Writes or clears the posting stamp.';
+const AGGREGATE =
+  'Aggregate counts and rates (Q rate, totals), not a per-result display; a count has no result to mark.';
+const DATA = 'Data layer: reads or maps entry rows; the screens that show a result apply the rule.';
 const STAFF =
   'Staff-only surface (secretary, judge or steward), who see the initials state on the Results tab.';
 
 /** Repo-relative paths, with the reason each may read the posting stamp without the rule. */
 const ALLOWLIST: Record<string, string> = {
+  'apps/myk9show/src/hooks/queries/useAKCSubmissionData.ts': STAFF,
+  'apps/myk9show/src/hooks/queries/useJudgeShowStats.ts': AGGREGATE,
+  'apps/myk9show/src/hooks/queries/useMyLifetimeStats.ts': AGGREGATE,
+  'apps/myk9show/src/hooks/queries/useShowStats.ts': AGGREGATE,
+  'supabase/functions/_shared/askq/classAndTrialTools.ts': `${AGGREGATE} AskQ class summary counts.`,
+  'apps/myk9show/src/services/database/entries/releasedShowResults.ts': DATA,
+  'apps/myk9show/src/services/database/entries/search.ts': DATA,
+  'apps/myk9show/src/services/database/entries/secretaryPostgrest.ts': DATA,
+  'apps/myk9show/src/services/database/entries/serverHeldFlags.ts': DATA,
+  'apps/myk9show/src/services/database/entries/userEntriesRead.ts': DATA,
+  'apps/myk9show/src/services/replication/ReplicatedEntriesTable.coldReadColumns.ts': DATA,
+  'apps/myk9show/src/services/replication/ReplicatedEntriesTable.ts': DATA,
   'apps/myk9show/src/components/results/resultsClassFilters.ts': GATE,
   'apps/myk9show/src/components/shows/tabs/classInfo.ts': `${GATE} Type only.`,
   'apps/myk9show/src/features/_shared/landing/showResults.ts': `${GATE} Links to the class results table, which marks preliminary.`,
@@ -47,7 +63,6 @@ const ALLOWLIST: Record<string, string> = {
   'apps/myk9show/src/hooks/queries/useClassReleasedResults.ts':
     'Reads rows for the class results table, which marks preliminary.',
   'apps/myk9show/src/hooks/useVisibleResultFields.ts': `${GATE} Field visibility by class state.`,
-  'apps/myk9show/src/pages/MyEntriesPage/modules/MyShowGroup.tsx': `${GATE} Opens the result card, which marks preliminary.`,
   'apps/myk9show/src/pages/MyEntriesPage/modules/firstResultsPromptClass.ts': `${GATE} Picks the class for the result card, which marks preliminary.`,
   'apps/myk9show/src/pages/ShowDetailsPage.publicClasses.ts': `${GATE} Class list mapping.`,
   'apps/myk9show/src/pages/ShowDetailsPage.tsx': `${GATE} Class list mapping and the Results badge count.`,

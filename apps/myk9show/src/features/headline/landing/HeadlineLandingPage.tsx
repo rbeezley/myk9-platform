@@ -9,7 +9,7 @@ import type { Trial } from '@/components/trials/types/trial.types';
 import { useHeritageLandingData } from '@/features/heritage/landing/useHeritageLandingData';
 import type { HeritageLandingData } from '@/features/heritage/landing/types';
 import { formatJourneyDate } from '@/features/heritage/landing/utils/dateFormat';
-import { useCountdown } from '@/features/heritage/hooks/useCountdown';
+import { useHeadlineEntryCountdown } from './useHeadlineEntryCountdown';
 import { SeeClassesLink } from '@/features/_shared/SeeClassesLink';
 import { publicClassesHref } from '@/features/_shared/publicClassesHref';
 import { ServiceFeeLineInline } from '@/features/_shared/landing/ServiceFeeLineInline';
@@ -127,11 +127,7 @@ function Hero({
   entryClosed?: boolean;
 }) {
   const pending = usePendingEntryCopy();
-  const countdown = useCountdown(
-    data.entryCloseDate,
-    data.entryWindow?.timeZone ?? data.timezone,
-    data.entryWindow?.closeTime
-  );
+  const countdown = useHeadlineEntryCountdown(data);
   const totalRuns = formatEntryLimit(data.entryLimit);
   const title = getHeroTitleParts(data.showName);
 
@@ -444,11 +440,7 @@ export function HeadlineLandingPage({
 
   const data = useHeritageLandingData(show, trial, allTrials);
   const classesHref = publicClassesHref(show);
-  const entryCountdown = useCountdown(
-    data.entryCloseDate,
-    data.entryWindow?.timeZone ?? data.timezone,
-    data.entryWindow?.closeTime
-  );
+  const entryCountdown = useHeadlineEntryCountdown(data);
   const entryClosed = entryCountdown.closed;
   // `entryPendingReason` matters as much as closed: a show whose entries open
   // months from now must not advertise an entry CTA that dead-ends.

@@ -77,11 +77,12 @@ export async function joinFullClassAsWillow(exhibitor: Page, admin: SupabaseClie
   // MYK9-2685: a waitlist-only selection is asked for no payment method.
   await expect(exhibitor.getByRole('button', { name: /^Credit\/Debit Card/i })).toHaveCount(0);
   await exhibitor.getByText(/I have read and agree to the .* entry agreement/i).click();
-  // MYK9-1964: no /cart stop. With nothing to pay, the same checkout /cart runs
-  // files the waitlist request and goes straight to the success page.
-  // MYK9-2673: nothing is due, so the commit says what happens.
+  // MYK9-2673: nothing is due, so the commit says what happens. MYK9-2685: it files the
+  // request through the entry RPC (no method, no Stripe), and the wizard's receipt says so.
   await exhibitor.getByRole('button', { name: /^Join waitlist$/ }).click();
-  await expect(exhibitor).toHaveURL(/\/checkout\/success\?waitlist=1/, { timeout: 20_000 });
+  await expect(exhibitor.getByText('Added to the waitlist', { exact: true })).toBeVisible({
+    timeout: 20_000,
+  });
 
   const willow = await rowFor(admin, DOGS.willow);
   expect(willow).toMatchObject({ status: 'waiting', joined_via: 'online', position: 1 });

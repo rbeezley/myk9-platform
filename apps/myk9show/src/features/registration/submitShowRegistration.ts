@@ -99,6 +99,12 @@ export interface SubmitShowRegistrationParams {
    * resolved `true`; `false` or omitted refuses it before any write.
    */
   canRecordDeskPayment?: boolean | undefined;
+  /**
+   * MYK9-2685: the exhibitor's "Join waitlist": every line is a wait-list request and nothing
+   * is due. No payment method is needed or sent, and a class that has room now is refused by
+   * the server instead of entered.
+   */
+  waitlistOnly?: boolean | undefined;
   isActive?: (() => boolean) | undefined;
   deps: Pick<SubmitShowRegistrationDeps, 'submitRegistration'> &
     Partial<SubmitShowRegistrationDeps>;
@@ -128,16 +134,17 @@ export async function submitShowRegistration({
   submissionSource,
   canAssignArmbands = true,
   canRecordDeskPayment,
+  waitlistOnly = false,
   isActive,
   deps,
 }: SubmitShowRegistrationParams): Promise<SubmitShowRegistrationResult> {
   const resolvedDeps: SubmitShowRegistrationDeps = { ...DEFAULT_DEPS, ...deps };
 
-  if (!paymentMethod) {
+  if (!paymentMethod && !waitlistOnly) {
     throw new Error('Payment method is required to submit show registration');
   }
 
-  if (paymentMethod === 'credit_card') {
+  if (paymentMethod === 'credit_card' && !waitlistOnly) {
     throw new Error('Invariant: submitShowRegistration called with credit_card payment method');
   }
 
@@ -162,10 +169,12 @@ export async function submitShowRegistration({
   // settled entry as "Paid by cash" or "Paid by check"): the server settles what the
   // form's money covers, and anything still owed is recorded on the entry form after.
   const useFormMoney = paymentMethod === 'form_money';
+  // MYK9-2685: a waitlist request takes no money and names no channel.
+  const sendsNoMethod = useFormMoney || waitlistOnly || !paymentMethod;
   // MYK9-677: money a secretary says was already received is recorded as cash
   // or check (entries, enrollment and ledger alike), so it must name one
   // before anything is written.
-  if (!useFormMoney) {
+  if (!sendsNoMethod) {
     // MYK9-2656: before the registration submit and the enrollment, so a refusal writes nothing.
     assertMayRecordDeskPayment(
       deskPaymentRecordsMoney(paymentMethod, paymentDetails),
@@ -175,10 +184,12 @@ export async function submitShowRegistration({
     assertReceivedMethodChosen(paymentMethod, paymentDetails, feeTotal);
   }
   const receivedMethod =
-    feeTotal > 0 && !useFormMoney ? secretaryReceivedMethod(paymentMethod, paymentDetails) : null;
-  const submitMethod: PaymentMethod | null = useFormMoney
+    feeTotal > 0 && !sendsNoMethod && paymentMethod
+      ? secretaryReceivedMethod(paymentMethod, paymentDetails)
+      : null;
+  const submitMethod: PaymentMethod | null = sendsNoMethod
     ? null
-    : (receivedMethod ?? paymentMethod);
+    : (receivedMethod ?? paymentMethod ?? null);
 
   await resolvedDeps.submitRegistration(registrationId, paymentDetails);
   if (!isStillActive(isActive)) return { aborted: true };
@@ -210,6 +221,7 @@ export async function submitShowRegistration({
       submissionId: resolvedDeps.createSubmissionId(),
       paymentMethod: submitMethod,
       submissionSource,
+      ...(waitlistOnly ? { waitlistOnly: true } : {}),
       // MYK9-677: money already received is recorded by the RPC in the same
       // transaction as the entries, so there is no window in which entries
       // exist without it and nothing for a retry to settle.

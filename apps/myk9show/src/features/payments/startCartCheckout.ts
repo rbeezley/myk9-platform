@@ -41,12 +41,6 @@ export type CartCheckoutOutcome =
   /** Every line went to a wait list; nothing to pay. The caller navigates. */
   | { kind: 'waitlistOnly'; path: string }
   /**
-   * MYK9-2685: the exhibitor asked only to join wait lists, but a class now has
-   * room. Nothing was filed; the cart is left as it is so she can see the price
-   * and pay to claim the spot, or remove it.
-   */
-  | { kind: 'spotOpened'; message: string }
-  /**
    * Checkout did not start. `status` is the server's HTTP status when it sent
    * one. `savedWaitlist` is present when wait-list requests were already saved
    * before the payment step failed, so the caller can say so.
@@ -73,23 +67,6 @@ export interface StartCartCheckoutInput {
     waitlistCartItemIds: Set<string>
   ) => Promise<CheckoutResult | null>;
   removeItem: (itemId: string) => Promise<boolean>;
-  /**
-   * MYK9-2685: the exhibitor pressed "Join waitlist". If the fresh read finds a
-   * line that is now payable, stop before anything is filed (`spotOpened`).
-   */
-  nothingPayableExpected?: boolean | undefined;
-}
-
-/** "A spot opened in Novice Container. ..." */
-export function describeOpenedSpots(classNames: readonly string[]): string {
-  const names = Array.from(new Set(classNames.map(name => name.trim()).filter(Boolean)));
-  const where =
-    names.length === 0
-      ? 'a class you asked to wait for'
-      : names.length === 1
-        ? names[0]
-        : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-  return `Good news: a spot opened in ${where}, so it is no longer a waitlist request. Nothing was entered. Your cart shows the price: pay to claim the spot, or remove it.`;
 }
 
 function createSplitCheckoutCorrelationId(): string {
@@ -114,7 +91,6 @@ export async function startCartCheckout({
   judgeNameById,
   checkoutWithWaitlist,
   removeItem,
-  nothingPayableExpected = false,
 }: StartCartCheckoutInput): Promise<CartCheckoutOutcome> {
   // A Stripe session is cart-wide. Skip the capacity read only when every line
   // is an already-submitted entry; a mixed cart stays fail closed so a new line
@@ -150,16 +126,6 @@ export async function startCartCheckout({
       return failed(
         describeBlockedCheckout(blockedItems, splitDecision.fullReasonByItemId, judgeNameById)
       );
-    }
-
-    if (nothingPayableExpected) {
-      const nowPayable = items.filter(item => !splitDecision.waitlistItemIds.has(item.id));
-      if (nowPayable.length > 0) {
-        return {
-          kind: 'spotOpened',
-          message: describeOpenedSpots(nowPayable.map(item => item.class?.name ?? '')),
-        };
-      }
     }
 
     const splitResult = await checkoutWithWaitlist(

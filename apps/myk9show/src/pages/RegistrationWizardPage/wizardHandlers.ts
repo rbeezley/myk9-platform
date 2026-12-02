@@ -184,6 +184,7 @@ export function createWizardHandlers(state: RegistrationWizardState) {
           currentWorkflowMode,
           paymentMethod: registrationData.paymentMethod,
           waitlistOnly: state.waitlistOnly,
+          refreshCapacity: () => void state.refetchClassAvailability(),
           paymentStatus,
           paymentDetails: paymentDetailsRef.current,
           deskFormHeldBeforeSubmit: typeof state.formHeldCents === 'number',

@@ -57,6 +57,21 @@ export const DESK_PAYMENT_NOT_ALLOWED_CODE = 'desk_payment_not_allowed';
  * MYK9-2656: the sentence the server uses for the refusal above, said by the client
  * before any write when a held desk payment method meets a caller who may not record money.
  */
+/**
+ * MYK9-2685: the HINT `submit_show_entries` raises when a "Join waitlist" line has room now.
+ * Nothing was written; the message is the exhibitor-facing sentence naming the class.
+ */
+export const WAITLIST_SPOT_OPENED_CODE = 'waitlist_spot_opened';
+
+/** A "Join waitlist" press refused because a class it asked to wait for now has room. */
+export function isWaitlistSpotOpened(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    (error as { code?: unknown }).code === WAITLIST_SPOT_OPENED_CODE
+  );
+}
+
 export const DESK_PAYMENT_NOT_ALLOWED_MESSAGE = "You can't record a payment for this club's show.";
 
 /** MYK9-2656: the same refusal while this device cannot yet confirm who may record money. */
@@ -83,7 +98,11 @@ function serverWordedMessage(error: unknown): string | null {
   if (typeof error !== 'object' || error === null) return null;
   const { code, message } = error as { code?: unknown; message?: unknown };
   if (typeof message !== 'string' || !message) return null;
-  if (code === OWNER_ADDRESS_REQUIRED_CODE || code === DESK_PAYMENT_NOT_ALLOWED_CODE) {
+  if (
+    code === OWNER_ADDRESS_REQUIRED_CODE ||
+    code === DESK_PAYMENT_NOT_ALLOWED_CODE ||
+    code === WAITLIST_SPOT_OPENED_CODE
+  ) {
     return message;
   }
   if (code === '42501' && CLASS_CLOSED_REFUSAL.test(message)) return message;

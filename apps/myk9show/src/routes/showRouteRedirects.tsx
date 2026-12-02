@@ -1,5 +1,8 @@
 import { Navigate, useLocation, useParams } from 'react-router-dom';
 
+/** Router state key set when a secretary link is redirected to the canonical show page (MYK9-2716). */
+export const SECRETARY_LINK_STATE_KEY = 'fromSecretaryLink';
+
 interface LegacySecretaryShowRedirectProps {
   subPath?: string;
 }
@@ -25,5 +28,11 @@ export function LegacySecretaryShowRedirect({ subPath }: LegacySecretaryShowRedi
   const nextSearch = searchParams.toString();
   const normalizedSubPath = redirectSubPath ? `/${redirectSubPath.replace(/^\/+/, '')}` : '';
   const normalizedSearch = nextSearch ? `?${nextSearch}` : '';
-  return <Navigate to={`/shows/${showId}${normalizedSubPath}${normalizedSearch}`} replace />;
+  return (
+    <Navigate
+      to={`/shows/${showId}${normalizedSubPath}${normalizedSearch}`}
+      replace
+      state={{ [SECRETARY_LINK_STATE_KEY]: true }}
+    />
+  );
 }

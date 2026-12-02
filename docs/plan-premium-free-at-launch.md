@@ -24,7 +24,7 @@ The owner decided to give these features to every account at launch, and to keep
 
 The plan review stopped at round 2 under the convergence rule: every round-2 finding was about the cutover ceremony that round 1 had added. The owner chose to cut that ceremony down to its real risk.
 
-- **One operator check at the switch.** Right before the switch migration is pushed, the operator lists Stripe subscriptions in any status that can still charge (`active`, `past_due`, `trialing`) and confirms there are none. Open subscription Checkout Sessions are expired in the same sitting (see Cutover).
+- **One operator check at the switch.** Right before the switch migration is pushed, the operator lists Stripe subscriptions in any status that can still charge (`active`, `past_due`, `trialing`) and confirms there are none. Open subscription Checkout Sessions are expired in the same sitting, after a short wait for requests already in flight (see Cutover).
 - **The switch and the checkout refusal are the same event.** The refusal reads the switch, so the moment the switch is on, no new subscription session can open. There is no window between them.
 - **No paid-mode browser walk.** Paid mode keeps its unit and SQL tests. Turning Premium back on later gets its own plan, with its own browser walk, written when that day comes.
 
@@ -72,7 +72,7 @@ The setting is the only switch. The server reads it to allow writes. The app rea
 1. Add `premium_included boolean not null default false` to `platform_settings`. Grant `anon` read on that one column, the same way the fee columns are granted (`20260823160000_platform_settings_anon_fee_read.sql`), because the public pricing address needs it. **[REVIEW]** The runtime anon-grant monitor allows exactly the three fee columns today, so the same PR adds `premium_included` to the allowlist in `anonGrantChecks.ts`, with its fixtures and tests, and updates `platformSettingsAnonFeeReadContract.test.ts`, which pins both the anon-readable columns and the table's shape. Without this, every health run after Phase 1 reports the intended grant as unexpected and CI goes red.
 2. Move today's body of `has_effective_premium_access` (paid subscription or active grant) into a new function, `has_paid_or_granted_premium`. No client role may execute it.
 3. `has_effective_premium_access` keeps its name, its signature and its caller rule (own person or site admin, otherwise false). Its answer becomes: the switch is on, or `has_paid_or_granted_premium`.
-4. `reserve_askq_query` calls `has_paid_or_granted_premium`. With the switch on, everyone gets the standard limit of 10 a day (owner, 2026-11-29), and a paid or granted account would still get the higher one. More AskQ questions is then the natural thing for a later paid tier to sell.
+4. `reserve_askq_query` reads the switch first. With the switch on, every account gets the standard limit of 10 a day (owner, 2026-11-29), paid and granted accounts included. With the switch off, it calls `has_paid_or_granted_premium` and keeps today's rule: 50 a day for a paid or granted account, 10 for everyone else. More AskQ questions is then the natural thing for a later paid tier to sell.
 5. A second migration, shipped with the app changes, sets `premium_included = true`. Until that row changes, every step above is a no-op.
 
 **[ADDED] Details the migrations must hold to.**
@@ -192,7 +192,7 @@ A Checkout tab opened before the switch can still be paid after it: completing a
 
 1. **Before the push:** list Stripe subscriptions with status `active`, `past_due` or `trialing` (the same set `_shared/existingSubscriptionGuard.ts` blocks on). Confirm there are none. If there is one, stop: a person settles it first, and any refund needs their approval, as always.
 2. **Push the one-row migration.** The switch and the checkout refusal turn on together. Its guard still refuses if a paid subscription is recorded in `exhibitor_profiles`.
-3. **Straight after, in the same sitting:** list open Checkout Sessions with `mode=subscription` and expire each one (`checkout.sessions.expire`). No new one can have opened since step 2, so this list is complete. Sessions with `mode=payment` are entry payments and are left alone.
+3. **Wait 10 minutes, then sweep, in the same sitting.** A checkout request that read the switch as off just before step 2 can still be creating its Stripe session after the push. No edge function request runs longer than Supabase's wall-clock limit (well under 10 minutes), so after the wait every pre-switch request has finished and no new one can start. Then list open Checkout Sessions with `mode=subscription` and expire each one (`checkout.sessions.expire`); this list is complete. Sessions with `mode=payment` are entry payments and are left alone.
 4. Re-run the step 1 list and confirm it is still empty. A session paid in the minutes between steps 1 and 3 would show here; a person settles it.
 
 `docs/entitlement-operations.md` carries the same four steps as the checklist for turning the switch on in any environment.
@@ -221,7 +221,8 @@ Write the assertion first and watch it fail before touching the implementation, 
 - Switch on: it still cannot write to another person's dog. Ownership is not weakened.
 - Switch on: asking about another person's id still returns false for a non-admin.
 - Switch on: `anon` still cannot execute either function.
-- Switch on: a plain account's AskQ limit is the standard limit. An account with an active grant gets the higher one.
+- Switch on: every account's AskQ limit is 10 a day. An account with an active grant, and one marked paid, is refused its eleventh question.
+- Switch off: an account with an active grant gets 50 a day; a plain account gets 10.
 - Run each guard as a known-answer check in both directions.
 
 **Checkout function.**
@@ -266,6 +267,7 @@ Write the assertion first and watch it fail before touching the implementation, 
 **Checkout (`verify:checkout`), in the authorized test environment.** A subscription checkout request is refused with the switch on.
 
 - **Cutover with a session already open.** In test mode, with the switch off, open a subscription Checkout Session and an entry-payment session. Run cutover steps 1 to 4. Confirm the subscription session is expired and can no longer be paid, a new subscription request is refused, and the entry-payment session still completes.
+- **Cutover with a request in flight.** In test mode, start a subscription checkout request that is held (a test-only delay in the function) until after step 2 pushes the switch, so it creates its session after the push. Run step 3 after the wait and confirm that late session is listed and expired.
 - **[REVIEW] Entry checkout after the function deploy:** an authenticated entry-checkout request opens a session.
 
 **Review.** The review tier will be `independent`: the other harness reviews each PR at its head.

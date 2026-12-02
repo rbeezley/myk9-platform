@@ -260,7 +260,7 @@ To leave a class:
 
 The class then reads **withdrawn** or **pulled** on your card. A dog pulled from the ring on the day by the show team reads **pulled at the show** instead.
 
-When you have paid for the class, the box shows its entry fee and the service fee, under **Payment for this class**. Neither act moves money on its own: a person at the club decides any refund. You also get an email listing the classes you left. Refund terms are in the show's entry agreement.
+Neither act moves money on its own: a person at the club decides any refund. You also get an email listing the classes you left. Refund terms are in the show's entry agreement.
 
 Any refund returns the entry fee only. The service fee you paid at checkout is not refunded, including when the show is cancelled. Two exceptions are refunded in full:
 

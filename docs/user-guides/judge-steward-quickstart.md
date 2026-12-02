@@ -110,12 +110,7 @@ The entry list updates to show the saved result. The secretary sees it once it s
 
 > **Watch before show day:** [How to record an NQ, Absent, Excused or DQ (1 min 59 s)](https://youtu.be/CsHZN1TiX-A) The video needs a signal. Scoring at the ring does not.
 
-Each of these four results is chosen in step 4 above, then saved the same way. In a scent work class they differ in the reason:
-
-- **NQ:** **Incorrect Call** is already chosen as the reason. Tap another reason to change it.
-- **Absent:** there is no reason to pick, and you can save it without timing the dog.
-- **Excused:** in an AKC class **Dog Eliminated in Area** is already chosen; tap another reason if it fits better. In a UKC or ASCA class no reason is chosen for you, and **Save** stays off until you pick one.
-- **DQ:** no reason is chosen for you. Type it in the **Disqualification Reason (required)** box; **Save** stays off until you do. The text in that box says when your registry's rules allow a disqualification.
+Each of these four results is chosen in step 4 above, then saved the same way. When a result needs a reason (a DQ always does), the sheet asks for it, and **Save** stays off until you give one.
 
 ### Classes with more than one area
 

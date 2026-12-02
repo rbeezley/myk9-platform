@@ -28,6 +28,6 @@ export interface PrintClassInfo {
   showName: string;
   timeLimitSeconds: number | null;
   areaCount: number | null;
-  /** True once the class's results are released; the results sheet then drops "Preliminary". */
-  resultsReleased: boolean;
+  /** True once the class is posted and its judge initialled; the sheet then drops "Preliminary". */
+  resultsFinal: boolean;
 }

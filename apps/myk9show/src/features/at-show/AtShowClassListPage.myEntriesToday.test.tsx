@@ -188,7 +188,7 @@ describe('AtShowClassListPage — exhibitor "Your dogs today" default', () => {
     expect(screen.getByText('101')).toBeInTheDocument();
   });
 
-  const ownQualified = (resultsReleasedAt: string | null) =>
+  const ownQualified = (resultsReleasedAt: string | null, judgeSignedOffAt: string | null = null) =>
     new Map<string, OwnShowResult>([
       [
         'entry-1',
@@ -199,15 +199,16 @@ describe('AtShowClassListPage — exhibitor "Your dogs today" default', () => {
           totalFaults: 1,
           finalPlacement: null,
           resultsReleasedAt,
+          judgeSignedOffAt,
         },
       ],
     ]);
 
-  it('shows the released Q, time and faults from the own masked read', async () => {
+  it('shows the posted and initialled Q, time and faults from the own masked read', async () => {
     mockAuthState.hasRole = role => role === UserRole.EXHIBITOR;
     mockAuthState.user = { id: 'user-1' };
     seedOwnedEntry({ dogCallName: 'Ranger', checkInStatus: 'completed', isScored: true });
-    ownResults.current = ownQualified('2026-06-01T18:00:00Z');
+    ownResults.current = ownQualified('2026-06-01T18:00:00Z', '2026-06-01T21:00:00Z');
 
     renderPage();
 

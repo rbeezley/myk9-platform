@@ -112,7 +112,7 @@ export function usePipelinePrint(showId: string, trialId: string): UsePipelinePr
         showName: show?.name ?? 'Show',
         timeLimitSeconds: null,
         areaCount: null,
-        resultsReleased: item.is_results_released ?? false,
+        resultsFinal: Boolean(item.is_results_released && item.is_judge_signed_off),
       };
     },
     [showId, trialId, shows, trials]

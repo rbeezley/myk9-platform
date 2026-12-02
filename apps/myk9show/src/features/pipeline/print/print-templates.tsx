@@ -138,7 +138,7 @@ export const ResultsReport: React.FC<TemplateProps> = ({ classInfo, entries }) =
   return (
     <div className="print-report">
       <PrintHeader
-        title={classInfo.resultsReleased ? 'Results' : 'Preliminary Results'}
+        title={classInfo.resultsFinal ? 'Results' : 'Preliminary Results'}
         showName={classInfo.showName}
       />
       <InfoBox classInfo={classInfo} />

@@ -66,6 +66,8 @@ export interface ClassData {
   displayOrder?: number | undefined;
   // Results release timestamp (for manual_release visibility timing)
   results_released_at?: string | null | undefined;
+  // When the judge initialled the class; a posted result reads preliminary until then (MYK9-2709)
+  judge_signed_off_at?: string | null | undefined;
 }
 
 export interface CompetitionResult {

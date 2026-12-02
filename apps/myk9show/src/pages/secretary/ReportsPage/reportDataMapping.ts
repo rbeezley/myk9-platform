@@ -309,7 +309,7 @@ export function buildClassReportProps(input: {
       areaCount: classData.num_areas,
       hidesText: classData.num_hides ? String(classData.num_hides) : null,
       distractionsText: classData.distraction_count ? String(classData.distraction_count) : null,
-      resultsReleased: Boolean(classData.results_released_at),
+      resultsFinal: Boolean(classData.results_released_at && classData.judge_signed_off_at),
     },
     entries: omitHeldEntries(
       mapReportEntries(classEntries, trial, classData, show.assignedJudges ?? []),

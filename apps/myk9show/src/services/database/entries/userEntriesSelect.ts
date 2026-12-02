@@ -81,6 +81,7 @@ const USER_ENTRIES_SELECT_BASE = `
         class_number,
         start_time,
         scored_count,
+        judge_signed_off_at,
         trial:trial_id (
           id,
           name,

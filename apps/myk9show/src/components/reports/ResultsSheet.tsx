@@ -38,7 +38,7 @@ export const ResultsSheet: React.FC<ReportProps> = ({
       <div className="report-header">
         <span className="report-logo">myK9Show</span>
         <h1 className="report-title">
-          {orgTitle} {classData?.resultsReleased ? 'Results' : 'Preliminary Results'}
+          {orgTitle} {classData?.resultsFinal ? 'Results' : 'Preliminary Results'}
         </h1>
         {showName && <p className="report-subtitle">{showName}</p>}
       </div>

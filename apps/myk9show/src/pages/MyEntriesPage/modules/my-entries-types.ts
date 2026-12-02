@@ -119,6 +119,8 @@ export interface EntryClass {
   resultsReleasedAt?: string | undefined;
   /** Dogs that ran in this class (`classes.scored_count`): the "of N" in "2nd of 14". */
   classScoredCount?: number | undefined;
+  /** `classes.judge_signed_off_at`: the result reads preliminary until it is set (MYK9-2709). */
+  judgeSignedOffAt?: string | null | undefined;
   /** Optional dog photo URL for result-card rendering. */
   dogImageUrl?: string | undefined;
   /**

@@ -938,7 +938,8 @@ describe('useShowEntriesForUser — class-label disambiguation and result releas
     expect(result.current.allEntries[0].result?.isPreliminary).toBe(true);
   });
 
-  it('does not label a released result preliminary', () => {
+  // MYK9-2709: posted is not final; the judge's initials are.
+  it('still labels a posted result preliminary until the judge initials', () => {
     setMocks({
       entries: [
         makeEntry({
@@ -951,6 +952,23 @@ describe('useShowEntriesForUser — class-label disambiguation and result releas
     });
 
     own('entry-released', { searchTimeSeconds: 38.5 });
+    const { result } = renderHook(() => useShowEntriesForUser(SHOW_ID));
+    expect(result.current.allEntries[0].result?.isPreliminary).toBe(true);
+  });
+
+  it('does not label a posted and initialled result preliminary', () => {
+    setMocks({
+      entries: [
+        makeEntry({
+          id: 'entry-released',
+          classId: CLASS_ID,
+          competitionData: { qualified: true, time: '0:38.50' },
+        }),
+      ],
+      classes: [makeClass({ id: CLASS_ID, results_released_at: '2026-10-24T15:00:00Z' })],
+    });
+
+    own('entry-released', { searchTimeSeconds: 38.5, judgeSignedOffAt: '2026-10-24T18:00:00Z' });
     const { result } = renderHook(() => useShowEntriesForUser(SHOW_ID));
     expect(result.current.allEntries[0].result?.isPreliminary).toBe(false);
   });

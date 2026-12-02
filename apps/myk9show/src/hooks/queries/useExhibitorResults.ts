@@ -42,6 +42,8 @@ export interface ExhibitorResult {
    *  Optional so hand-built fixtures that predate the release check keep
    *  compiling; the mapper below always sets it on a real query result. */
   resultsReleasedAt?: string | null;
+  /** `classes.judge_signed_off_at`: preliminary until set (MYK9-2709). */
+  judgeSignedOffAt?: string | null;
 }
 
 const PAGE_SIZE = 1000;
@@ -107,6 +109,21 @@ async function fetchExhibitorResults(dogIds: string[]) {
     for (const trial of data ?? []) trialDates.set(trial.id, trial.date);
   }
 
+  // MYK9-2709: a posted result reads preliminary until the judge initials. The result view does
+  // not carry the initials, so read them from the classes; an unreadable class stays preliminary.
+  const classIds = [
+    ...new Set(rows.map(row => row.class_id).filter((id): id is string => typeof id === 'string')),
+  ];
+  const judgeSignedOff = new Map<string, string | null>();
+  for (let from = 0; from < classIds.length; from += PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from('classes')
+      .select('id, judge_signed_off_at')
+      .in('id', classIds.slice(from, from + PAGE_SIZE));
+    if (error) throw error;
+    for (const cls of data ?? []) judgeSignedOff.set(cls.id, cls.judge_signed_off_at);
+  }
+
   const mapped = rows.map((row: Record<string, unknown>): ExhibitorResult => ({
     id: row.id as string,
     dogId: row.dog_id as string,
@@ -134,6 +151,7 @@ async function fetchExhibitorResults(dogIds: string[]) {
       (row.show_start_date as string) ||
       '',
     resultsReleasedAt: (row.class_results_released_at as string | null) ?? null,
+    judgeSignedOffAt: judgeSignedOff.get(row.class_id as string) ?? null,
   }));
 
   // Newest trial date first (scoring order can disagree with it); undated rows

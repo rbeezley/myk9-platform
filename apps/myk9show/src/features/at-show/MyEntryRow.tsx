@@ -159,7 +159,7 @@ export function MyEntryRow({
             className="mt-1 text-sm text-muted-foreground"
             data-testid="at-show-my-entry-withheld"
           >
-            Result not released yet
+            Results not posted yet
           </div>
         )}
         {action.kind === 'self-checkin-disabled' && (

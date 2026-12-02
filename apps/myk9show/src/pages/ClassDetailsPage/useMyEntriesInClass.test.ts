@@ -138,7 +138,8 @@ describe('useMyEntriesInClass', () => {
     expect(result.current.myEntries[0].result?.placement).toBeUndefined();
   });
 
-  it('does not mark a store result preliminary once the class is released', () => {
+  // MYK9-2709: posted shows the placement; only the judge's initials drop "preliminary".
+  it('keeps a posted store result preliminary, with its placement, until the judge initials', () => {
     const compData = {
       qualified: true,
       time: '00:38.2',
@@ -148,7 +149,29 @@ describe('useMyEntriesInClass', () => {
     };
     setMocks({ entries: [makeEntry({ competitionData: compData, status: 'completed' })] });
     const { result } = renderHook(() =>
-      useMyEntriesInClass(CLASS_ID, undefined, false, '2026-11-01T00:00:00Z')
+      useMyEntriesInClass(CLASS_ID, undefined, false, '2026-11-01T00:00:00Z', null)
+    );
+    expect(result.current.myEntries[0].result?.isPreliminary).toBe(true);
+    expect(result.current.myEntries[0].result?.placement).toBe(1);
+  });
+
+  it('does not mark a store result preliminary once posted and initialled', () => {
+    const compData = {
+      qualified: true,
+      time: '00:38.2',
+      placement: '1',
+      recordedBy: 'j',
+      recordedAt: '',
+    };
+    setMocks({ entries: [makeEntry({ competitionData: compData, status: 'completed' })] });
+    const { result } = renderHook(() =>
+      useMyEntriesInClass(
+        CLASS_ID,
+        undefined,
+        false,
+        '2026-11-01T00:00:00Z',
+        '2026-11-01T03:00:00Z'
+      )
     );
     expect(result.current.myEntries[0].result?.isPreliminary).toBe(false);
     expect(result.current.myEntries[0].result?.placement).toBe(1);
@@ -290,6 +313,34 @@ describe('useMyEntriesInClass', () => {
     expect(result.current.myEntries[0].result?.placement).toBe(1);
     expect(result.current.myEntries[0].result?.faults).toBe(0);
     expect(result.current.myEntries[0].result?.time).toBe('0:38.20');
+  });
+
+  // MYK9-2709: a row from the public view is posted, so preliminary only until the initials.
+  it('labels a posted row preliminary until the judge initials', () => {
+    setMocks({ entries: [makeEntry({ competitionData: undefined })] });
+    const releasedRows = [
+      {
+        id: 'entry-1',
+        is_scored: true,
+        result_status: 'qualified',
+        final_placement: 1,
+        armband: '101',
+      } as unknown as import('@/hooks/queries/useClassEntriesRaw').RawEntryRow,
+    ];
+    const posted = renderHook(() =>
+      useMyEntriesInClass(CLASS_ID, releasedRows, false, '2026-11-01T00:00:00Z', null)
+    );
+    expect(posted.result.current.myEntries[0].result?.isPreliminary).toBe(true);
+    const initialled = renderHook(() =>
+      useMyEntriesInClass(
+        CLASS_ID,
+        releasedRows,
+        false,
+        '2026-11-01T00:00:00Z',
+        '2026-11-01T03:00:00Z'
+      )
+    );
+    expect(initialled.result.current.myEntries[0].result?.isPreliminary).toBe(false);
   });
 
   it('synthesizes my entries from released rows when the store is cold', () => {

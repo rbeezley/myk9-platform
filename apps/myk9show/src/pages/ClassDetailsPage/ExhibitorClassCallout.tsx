@@ -19,6 +19,8 @@ interface ExhibitorClassCalloutProps {
   scoresOnPaper?: boolean;
   /** The class's `results_released_at` (MYK9-2094: unset labels results preliminary). */
   resultsReleasedAt?: string | null | undefined;
+  /** The class's `judge_signed_off_at` (MYK9-2709: preliminary until set). */
+  judgeSignedOffAt?: string | null | undefined;
   /** The class's trial day (YYYY-MM-DD) and the trial's own IANA zone. */
   trialDate?: string | undefined;
   trialTimezone?: string | undefined;
@@ -29,6 +31,7 @@ export function ExhibitorClassCallout({
   releasedRows,
   scoresOnPaper = false,
   resultsReleasedAt,
+  judgeSignedOffAt,
   trialDate,
   trialTimezone,
 }: ExhibitorClassCalloutProps) {
@@ -36,7 +39,8 @@ export function ExhibitorClassCallout({
     classId,
     releasedRows,
     scoresOnPaper,
-    resultsReleasedAt
+    resultsReleasedAt,
+    judgeSignedOffAt
   );
 
   if (myEntries.length === 0) return null;

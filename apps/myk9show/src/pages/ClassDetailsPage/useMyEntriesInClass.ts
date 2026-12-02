@@ -25,7 +25,7 @@ export interface MyClassEntry {
     time?: string;
     placement?: number;
     faults?: number;
-    /** MYK9-2094: true until the class is released; the row labels it "preliminary". */
+    /** MYK9-2094, MYK9-2709: true until posted and initialled; the row labels it "preliminary". */
     isPreliminary: boolean;
   };
 }
@@ -48,7 +48,9 @@ export function useMyEntriesInClass(
   /** The class row this device holds says it is judged on paper (MYK9-1970). */
   scoresOnPaper = false,
   /** The class's `results_released_at`; unset means the store's results are unreleased. */
-  resultsReleasedAt?: string | null
+  resultsReleasedAt?: string | null,
+  /** The class's `judge_signed_off_at`: a posted result reads preliminary until it is set (MYK9-2709). */
+  judgeSignedOffAt?: string | null
 ): UseMyEntriesInClassResult {
   const { userWithRoles } = useAuthContext();
   const allEntries = useEntryStore(s => s.entries);
@@ -75,7 +77,8 @@ export function useMyEntriesInClass(
       const time = dbSecondsToInputFormat(r.search_time_seconds);
       return {
         qualified: r.result_status === 'qualified',
-        isPreliminary: false,
+        // Read from the public view, so posted; still preliminary until the judge initials.
+        isPreliminary: !judgeSignedOffAt,
         ...(time ? { time } : {}),
         ...(r.final_placement != null ? { placement: r.final_placement } : {}),
         ...(r.total_faults != null ? { faults: r.total_faults } : {}),
@@ -118,6 +121,7 @@ export function useMyEntriesInClass(
       const hasResult = !!compData;
       const release = deriveResultReleaseDisplay({
         resultsReleasedAt,
+        judgeSignedOffAt,
         resultStatus: compData?.qualified ? 'qualified' : null,
         finalPlacement: compData?.placement ? parseInt(compData.placement, 10) : null,
       });
@@ -177,5 +181,14 @@ export function useMyEntriesInClass(
     const isAfterClass = myEntries.some(e => e.hasResult);
 
     return { myEntries, isAfterClass };
-  }, [classId, databaseUserId, allEntries, dogs, releasedRows, scoresOnPaper, resultsReleasedAt]);
+  }, [
+    classId,
+    databaseUserId,
+    allEntries,
+    dogs,
+    releasedRows,
+    scoresOnPaper,
+    resultsReleasedAt,
+    judgeSignedOffAt,
+  ]);
 }

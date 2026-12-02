@@ -357,6 +357,7 @@ describe('per-trial dates on a multi-day show (MYK9-806)', () => {
     const [scored] = activity.recentResults;
     const release = deriveResultReleaseDisplay({
       resultsReleasedAt: scored.class_results_released_at,
+      judgeSignedOffAt: scored.class?.judge_signed_off_at,
       resultStatus: scored.result_status,
       finalPlacement: Number(scored.final_placement),
     });

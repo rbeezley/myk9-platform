@@ -10,10 +10,7 @@ import { replicatedEntriesTable } from '@/services/replication/ReplicatedEntries
 import type { DbEntryInsert, DbEntryUpdate } from '../../../types/database-mappings';
 import type { EntryStatus } from '@/types/entry-lifecycle';
 import { OWNER_ADDRESS_REQUIRED_CODE } from '@/features/registration/ownerAddress';
-import {
-  DESK_PAYMENT_NOT_ALLOWED_CODE,
-  WAITLIST_SPOT_OPENED_CODE,
-} from '@/features/registration/entrySubmitErrorCopy';
+import { DESK_PAYMENT_NOT_ALLOWED_CODE } from '@/features/registration/entrySubmitErrorCopy';
 import { removeEntryAsManager, setEntryLifecycleStatus } from './lifecycle';
 import { withdrawOwnEntry } from './withdrawOwnEntry';
 import type {
@@ -362,11 +359,6 @@ export async function submitShowEntries(params: {
    * the entries (the amount is the created entries' server fees).
    */
   payment?: ReceivedEntryPayment | undefined;
-  /**
-   * MYK9-2685: every line is a wait-list request ("Join waitlist"). A line whose class has
-   * room now is never entered: the RPC refuses the whole submission and writes nothing.
-   */
-  waitlistOnly?: boolean | undefined;
 }): Promise<SubmitShowEntriesResult> {
   const {
     showId,
@@ -376,7 +368,6 @@ export async function submitShowEntries(params: {
     paymentMethod,
     submissionSource,
     payment,
-    waitlistOnly,
   } = params;
 
   const rpcEntries = entries.map(e => ({
@@ -388,7 +379,6 @@ export async function submitShowEntries(params: {
     client_fee_cents: e.clientFeeCents,
     submission_source: submissionSource,
     ...(e.juniorFeeOverride ? { junior_fee_override: true } : {}),
-    ...(waitlistOnly ? { waitlist_only: true } : {}),
   }));
 
   const { data, error } = await supabase.rpc(
@@ -417,9 +407,7 @@ export async function submitShowEntries(params: {
     // already the exhibitor-facing sentence (dog and missing parts). MYK9-2520:
     // so is the 42501 refusing a desk payment the caller may not record.
     const refusal =
-      error.hint === OWNER_ADDRESS_REQUIRED_CODE ||
-      error.hint === DESK_PAYMENT_NOT_ALLOWED_CODE ||
-      error.hint === WAITLIST_SPOT_OPENED_CODE
+      error.hint === OWNER_ADDRESS_REQUIRED_CODE || error.hint === DESK_PAYMENT_NOT_ALLOWED_CODE
         ? { ...error, code: error.hint }
         : error;
     throw createDatabaseError(refusal, 'entry_submissions', 'rpc_submit');

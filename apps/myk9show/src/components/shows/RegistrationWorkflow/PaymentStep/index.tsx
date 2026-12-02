@@ -107,7 +107,9 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
   // This step totals nothing itself (MYK9-1822): the one total on screen is the
   // entries panel's, from the page's `liveFeeCalculation`, which prices in the
   // show's own timezone and withholds money until that zone is known (MYK9-642).
-  const juniorFeeOffered = juniorDeclaration?.canDeclare ? parseJuniorHandlerFee(show) : null;
+  // MYK9-2685: a waitlist request takes no fee, so there is no junior fee to declare.
+  const juniorFeeOffered =
+    juniorDeclaration?.canDeclare && !waitlistOnly ? parseJuniorHandlerFee(show) : null;
 
   return (
     <div className="space-y-4">

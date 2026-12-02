@@ -25,10 +25,14 @@ export class PlainEntryError extends Error {
  * - `cardCheckout`: the wizard moving the entry into the cart for card payment.
  * - `exhibitorSubmit`: an exhibitor sending their own entry without a card.
  * - `organizerSubmit`: a secretary or club admin saving an entry for someone.
+ * - `waitlistJoin`: an exhibitor's "Join waitlist", where every class is a waitlist request.
  */
-export type EntrySubmitPath = 'cardCheckout' | 'exhibitorSubmit' | 'organizerSubmit';
+export type EntrySubmitPath =
+  'cardCheckout' | 'exhibitorSubmit' | 'organizerSubmit' | 'waitlistJoin';
 
 export const ENTRY_SUBMIT_FAILED: Record<EntrySubmitPath, string> = {
+  // MYK9-2685: "Join waitlist" files every line or none, and takes no money.
+  waitlistJoin: 'We could not add you to the waitlist. Your choices are still here. Try again.',
   cardCheckout:
     'We could not get your entry ready to pay. Your choices are still here, and nothing was charged. Try again.',
   exhibitorSubmit:
@@ -43,7 +47,8 @@ export const ENTRY_SUBMIT_FAILED: Record<EntrySubmitPath, string> = {
  * under the same 42501 as its developer-only guards, so the code alone cannot
  * tell them apart. Anchored on the start of our own SQL text; a miss falls back.
  */
-const CLASS_CLOSED_REFUSAL = /^This class (was cancelled|has already started|has finished),/;
+const CLASS_CLOSED_REFUSAL =
+  /^This class (was cancelled|has already started|has finished|is full and is not taking a waitlist)[,:]/;
 
 /**
  * MYK9-2520: `submit_show_entries` refuses money the desk says it already has
@@ -54,12 +59,8 @@ const CLASS_CLOSED_REFUSAL = /^This class (was cancelled|has already started|has
 export const DESK_PAYMENT_NOT_ALLOWED_CODE = 'desk_payment_not_allowed';
 
 /**
- * MYK9-2656: the sentence the server uses for the refusal above, said by the client
- * before any write when a held desk payment method meets a caller who may not record money.
- */
-/**
- * MYK9-2685: the HINT `submit_show_entries` raises when a "Join waitlist" line has room now.
- * Nothing was written; the message is the exhibitor-facing sentence naming the class.
+ * MYK9-2685: the HINT `add_to_waitlist` raises when a class an exhibitor asked to wait for has
+ * room now. Nothing was written; the message is the exhibitor-facing sentence naming the class.
  */
 export const WAITLIST_SPOT_OPENED_CODE = 'waitlist_spot_opened';
 
@@ -71,6 +72,11 @@ export function isWaitlistSpotOpened(error: unknown): boolean {
     (error as { code?: unknown }).code === WAITLIST_SPOT_OPENED_CODE
   );
 }
+
+/**
+ * MYK9-2656: the sentence the server uses for the refusal above, said by the client
+ * before any write when a held desk payment method meets a caller who may not record money.
+ */
 
 export const DESK_PAYMENT_NOT_ALLOWED_MESSAGE = "You can't record a payment for this club's show.";
 

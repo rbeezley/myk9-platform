@@ -4,6 +4,8 @@
  * This is the body of `handleNext` that runs once the user is on the payment
  * step with a live registration. It forks on payment method:
  *
+ *  - an exhibitor's waitlist-only selection ("Join waitlist") → the one wait-list
+ *    path (`submitWaitlistOnly`), whatever the picker held (MYK9-2685).
  *  - `credit_card` → fill the cart and open Stripe (MYK9-1964). Card checkout
  *    is exhibitor-self-service ONLY; on-behalf modes are rejected here (the UI
  *    already hides the option — this guards loaded drafts and any other bypass).
@@ -27,6 +29,7 @@ import {
   submitRegistrationCartCheckout,
 } from '@/features/registration/registrationCartCheckout';
 import { submitOfflineLateEntry } from '@/features/registration/submitOfflineLateEntry';
+import { submitWaitlistOnly } from './submitWaitlistOnly';
 import type { SubmitShowRegistrationParams } from '@/features/registration/submitShowRegistration';
 import type { SelectedDogsOwnerResult } from '@/features/registration/selectedDogsOwner';
 import type { ArmbandAssignment } from '@/components/shows/RegistrationWorkflow/ConfirmationStep.types';
@@ -96,8 +99,8 @@ export interface SubmitPaymentStepContext {
   paymentMethod: PaymentMethod | undefined;
   /**
    * MYK9-2685: the exhibitor's selection is wait-list requests only ("Join waitlist"). It is
-   * filed through the entry RPC with no payment method, whatever method the picker held, and
-   * a class that has room by now is refused there instead of entered.
+   * filed through the one wait-list path (`submitWaitlistOnly`) with no payment method, whatever
+   * the picker held, and a class that has room by now is refused there instead of entered.
    */
   waitlistOnly?: boolean | undefined;
   /** MYK9-2685: re-read class availability, so a class that opened shows its price. */
@@ -199,8 +202,14 @@ function handledClasses(
   );
 }
 
+/** MYK9-2685: an exhibitor's "Join waitlist" takes the wait-list path, whatever the picker held. */
+function isExhibitorWaitlistOnly(ctx: SubmitPaymentStepContext): boolean {
+  return ctx.waitlistOnly === true && ctx.currentWorkflowMode === 'exhibitor';
+}
+
 /** Which fixed sentence a failure falls back to (MYK9-1823). */
 function submitPath(ctx: SubmitPaymentStepContext): EntrySubmitPath {
+  if (isExhibitorWaitlistOnly(ctx)) return 'waitlistJoin';
   if (ctx.paymentMethod === 'credit_card') return 'cardCheckout';
   return ctx.currentWorkflowMode === 'exhibitor' ? 'exhibitorSubmit' : 'organizerSubmit';
 }
@@ -229,9 +238,12 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
       throw new PlainEntryError(entryWindowBlocker);
     }
 
-    const exhibitorWaitlistOnly =
-      ctx.waitlistOnly === true && ctx.currentWorkflowMode === 'exhibitor';
-    if (ctx.paymentMethod === 'credit_card' && !exhibitorWaitlistOnly) {
+    if (isExhibitorWaitlistOnly(ctx)) {
+      await submitWaitlistOnly(ctx);
+      return false;
+    }
+
+    if (ctx.paymentMethod === 'credit_card') {
       // Card checkout is exhibitor-self-service only. Stripe-hosted checkout
       // runs under the logged-in user's account and stripe-checkout 403s any
       // cart that user doesn't own, so an organizer paying on behalf of an
@@ -320,7 +332,7 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
       userId: ctx.userId,
       registrationId: ctx.registrationId,
       ownerResolution: ctx.ownerResolution,
-      paymentMethod: exhibitorWaitlistOnly ? undefined : ctx.paymentMethod,
+      paymentMethod: ctx.paymentMethod,
       paymentDetails: ctx.paymentDetails,
       classSelections: ctx.classSelections,
       handlerAssignments: ctx.handlerAssignments,
@@ -329,7 +341,6 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
       canRecordDeskPayment: ctx.canRecordDeskPayment,
       showFeeInfo: ctx.showFeeInfo,
       submissionSource: ctx.currentWorkflowMode === 'exhibitor' ? 'self_service' : 'organizer',
-      waitlistOnly: exhibitorWaitlistOnly,
       isActive: () => ctx.isMounted(),
       deps: {
         submitRegistration: ctx.submitRegistration,

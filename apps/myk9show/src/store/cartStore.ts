@@ -30,6 +30,7 @@ import {
   CART_EXPIRATION_MINUTES,
   EXPIRATION_WARNING_MINUTES,
   calculateCartTotals,
+  CART_SHOW_SELECT,
 } from './cartStore.helpers';
 import { findRecoverableEntries, loadCartItemsByCartId } from './cartStore.recovery';
 import type { RecoverableEntryRow, RecoveryOutcome } from './cartStore.recovery';
@@ -93,7 +94,7 @@ export const useCartStore = create<CartState>()(
             // StrictMode double-invoke) don't cause maybeSingle() to throw.
             const { data: cartData, error: cartError } = await supabase
               .from('entry_carts')
-              .select(`*, show:shows(id, name, start_date, entry_close_date)`)
+              .select(CART_SHOW_SELECT)
               .eq('show_id', showId)
               .eq('exhibitor_id', exhibitorId)
               .eq('status', 'active')
@@ -279,7 +280,7 @@ export const useCartStore = create<CartState>()(
 
           const { data: cartData, error: cartError } = await supabase
             .from('entry_carts')
-            .select(`*, show:shows(id, name, start_date, entry_close_date)`)
+            .select(CART_SHOW_SELECT)
             .eq('id', data.id)
             .eq('exhibitor_id', exhibitorId)
             .in('status', ['active', 'expired'])
@@ -429,7 +430,7 @@ export const useCartStore = create<CartState>()(
             const { data: cartData, error: cartError } = await supabase
               .from('entry_carts')
               .insert(cartInsert)
-              .select(`*, show:shows(id, name, start_date, entry_close_date)`)
+              .select(CART_SHOW_SELECT)
               .single();
 
             if (cartError) {

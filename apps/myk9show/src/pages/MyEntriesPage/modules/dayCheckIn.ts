@@ -13,7 +13,7 @@
  * @module MyEntriesPage/modules/dayCheckIn
  */
 
-import { getEntryWindowTimezone } from '@/utils/entryWindowDate';
+import { entryWindowPhase, resolveEntryWindow } from '@/features/_shared/entryWindowMoment';
 import { isClassCheckInEligible } from './entryNextAction';
 import {
   indexOrdersById,
@@ -65,57 +65,51 @@ export function isTrialDayToday(
 }
 
 /**
- * Is the entry-close DAY already behind us, reckoned in the trial's timezone?
+ * Is the entry-close MOMENT already behind us (MYK9-2688)? The window closes one minute
+ * after the show's stored close time on the close day, in the show's entry-window zone,
+ * as the server resolves it (`private.show_entry_window`, here the shared
+ * `resolveEntryWindow`). With no stored time the close time is the 23:59 default, which is
+ * the end of the close day: the old inclusive-day rule. Comparing instants never retires
+ * the controls at 00:00 on the close date (Codex, PR #2201).
  *
- * The close date is INCLUSIVE: entries stay open through the end of the day
- * written on the show, which is how the server guard (`entryCloseGuard`) and
- * `isEntryCloseDayPast` in the entries service both read it. Comparing the
- * instants instead would call the window shut at 00:00 on the close date and
- * retire the exhibitor's controls a full day early (Codex, PR #2201).
- *
- * `trialTimezone` may be UNDEFINED before the trial relation replicates. The
- * honest answer then is "only once every zone agrees", and the zone that
- * agrees last is the westernmost, UTC-12: when the day THERE is past the close
- * day, it is past everywhere on earth. Guessing a zone instead would cross
- * midnight up to three hours early for a western show and take the exhibitor's
- * edit control with it; adding a whole calendar day instead — the first
- * attempt here — erred the other way and left the card offering an edit the
- * server would refuse for about a day (Codex, PR #2201 rounds five and six).
+ * `trialTimezone` may be UNDEFINED before the show relation replicates. The honest answer
+ * then is "only once every zone agrees", and the zone that agrees last is the westernmost,
+ * UTC-12: when the moment THERE is past the close, it is past everywhere on earth.
+ * Guessing a zone instead would close the window up to three hours early for a western
+ * show and take the exhibitor's edit control with it (Codex, PR #2201 rounds five and six).
  */
 export function isEntryCloseDayPast(
   entryCloseDate: Date | undefined,
   trialTimezone: string | undefined,
-  now: Date
+  now: Date,
+  entryCloseTime?: string | null
 ): boolean {
   if (!entryCloseDate || Number.isNaN(entryCloseDate.getTime())) return false;
-  const closeDay = calendarDayOf(entryCloseDate);
-  if (trialTimezone) return calendarDayInZone(now, trialTimezone) > closeDay;
-
-  return calendarDayInZone(now, LAST_ZONE_TO_ROLL_OVER) > closeDay;
+  const window = resolveEntryWindow(
+    { entryCloseDate: calendarDayOf(entryCloseDate), entryCloseTime },
+    trialTimezone || LAST_ZONE_TO_ROLL_OVER
+  );
+  return entryWindowPhase(window, now) === 'closed';
 }
 
 /**
- * Is this order's entry-close day behind `now`? The one order-level reading of
- * `isEntryCloseDayPast`: the zone comes from the trials of the classes the order
- * holds (`getEntryWindowTimezone`, the same primary trial the submission guard
- * picks), and stays UNDEFINED before any trial replicates, so the unknown-zone
- * fallback above applies. `myEntryCardState` and the Change class switch both read it.
+ * Is this order's entry window closed at `now`? The one order-level reading of
+ * `isEntryCloseDayPast`. The close day, time and zone are the SHOW's (the first trial's
+ * zone, the primary trial the server guard resolves), carried on the order as
+ * `entryWindowTimezone`; never the trials of the classes the order holds, because an
+ * exhibitor entered only in a later trial must get the same answer the RPC gives. The zone
+ * stays UNDEFINED before the show relation replicates, so the unknown-zone fallback above
+ * applies. `myEntryCardState` and the Change class switch both read it.
  */
 export function isOrderEntryClosePast(
-  order: Pick<MyEntry, 'entryCloseDate' | 'classes'>,
+  order: Pick<MyEntry, 'entryCloseDate' | 'entryCloseTime' | 'entryWindowTimezone'>,
   now: Date
 ): boolean {
-  const knownTrialZones = order.classes
-    .filter(cls => Boolean(cls.trialTimezone))
-    .map(cls => ({
-      id: cls.trialNumber ?? null,
-      date: cls.trialDate ? calendarDayOf(cls.trialDate) : null,
-      timezone: cls.trialTimezone ?? null,
-    }));
   return isEntryCloseDayPast(
     order.entryCloseDate,
-    knownTrialZones.length > 0 ? getEntryWindowTimezone(knownTrialZones) : undefined,
-    now
+    order.entryWindowTimezone,
+    now,
+    order.entryCloseTime
   );
 }
 

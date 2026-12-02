@@ -105,3 +105,19 @@ describe('listChangeClassOptions', () => {
     ]);
   });
 });
+
+describe('classChangesClosedByShow with a stored close time (MYK9-2688)', () => {
+  // 5:00 PM close in Chicago (CDT) on 2026-09-01: 22:00Z. The order holds only a later
+  // trial in another zone; the show's window zone still decides.
+  const order = {
+    entryCloseDate: new Date(2026, 8, 1),
+    entryCloseTime: '17:00',
+    entryWindowTimezone: 'America/Chicago',
+    allowClassChangesAfterClose: false,
+  };
+
+  it('offers Change class at 4:59 PM and withdraws it at 5:01 PM', () => {
+    expect(classChangesClosedByShow(order, new Date('2026-09-01T21:59:00Z'))).toBe(false);
+    expect(classChangesClosedByShow(order, new Date('2026-09-01T22:01:00Z'))).toBe(true);
+  });
+});

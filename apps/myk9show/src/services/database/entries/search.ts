@@ -16,6 +16,7 @@ import { mapReplicatedEntryToDbRow } from '@/services/mappers/entryMappers';
 import { buildMapFromArray } from '../_shared/maps';
 import { toEntryCloseDay } from '@/features/payments/entryCloseDeadline';
 import { getEntryWindowTimezone } from '@/utils/entryWindowDate';
+import { entryWindowPhase, resolveEntryWindow } from '@/features/_shared/entryWindowMoment';
 import { joinRowsOrEmpty } from '../_shared/readRows';
 
 // ---------------------------------------------------------------------------
@@ -105,7 +106,7 @@ async function postgrestCanModifyEntry(
 ): Promise<{ canModify: boolean; reason?: string }> {
   const { data: show, error } = await supabase
     .from('shows')
-    .select('entry_close_date, status, trials(timezone, date, id)')
+    .select('entry_close_date, entry_close_time, status, trials(timezone, date, id)')
     .eq('id', showId)
     .single();
 
@@ -117,7 +118,8 @@ async function postgrestCanModifyEntry(
     isEntryCloseDayPast(
       show.entry_close_date,
       new Date(),
-      getEntryWindowTimezone(show.trials ?? undefined)
+      getEntryWindowTimezone(show.trials ?? undefined),
+      show.entry_close_time
     )
   ) {
     return { canModify: false, reason: 'Entry deadline has passed' };
@@ -130,22 +132,24 @@ async function postgrestCanModifyEntry(
   return { canModify: true };
 }
 
-/** Entry close is an inclusive calendar day, not UTC midnight. */
+/**
+ * Entry closes at the show's stored closing moment: the close day plus the close time (the
+ * 23:59 default when none is stored), plus one minute, in the show's entry-window zone
+ * (MYK9-2688). The same instant the server resolves, compared as an instant.
+ */
 export function isEntryCloseDayPast(
   closeDateValue: string | null | undefined,
   now: Date = new Date(),
-  timeZone = 'America/New_York'
+  timeZone = 'America/New_York',
+  closeTime?: string | null
 ): boolean {
   const closeDay = toEntryCloseDay(closeDateValue);
   if (!closeDay) return false;
-
-  const today = new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(now);
-  return today > closeDay;
+  const window = resolveEntryWindow(
+    { entryCloseDate: closeDay, entryCloseTime: closeTime },
+    timeZone
+  );
+  return entryWindowPhase(window, now) === 'closed';
 }
 
 // ---------------------------------------------------------------------------
@@ -203,7 +207,14 @@ export const canModifyEntry = async (
         if (!show) return { canModify: false, reason: 'Show not found' };
 
         const trials = await replicatedTrialsTable.getTrialsByShow(showId);
-        if (isEntryCloseDayPast(show.entryCloseDate, new Date(), getEntryWindowTimezone(trials))) {
+        if (
+          isEntryCloseDayPast(
+            show.entryCloseDate,
+            new Date(),
+            getEntryWindowTimezone(trials),
+            show.entryCloseTime
+          )
+        ) {
           return { canModify: false, reason: 'Entry deadline has passed' };
         }
         if (show.status === 'completed' || show.status === 'cancelled') {

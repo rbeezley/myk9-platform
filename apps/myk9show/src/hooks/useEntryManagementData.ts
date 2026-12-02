@@ -25,7 +25,7 @@ import {
 import { withEntryManagementMoneyRoots } from '@/features/financial/entryManagementMoneyRoots';
 import { getEntryManagementCountSummary } from '@/utils/entryCountSelectors';
 import { derivePullTiming, type PullRefundDecision } from '@/features/payments/pullReconciliation';
-import { getTrialTimezone } from '@/features/registries';
+import { getEntryWindowTimezone } from '@/utils/entryWindowDate';
 import { projectHandlerIdentity } from '@/features/registries/handlerIdentity';
 import {
   entryDogName,
@@ -116,7 +116,9 @@ const LAST_SHOW_KEY = 'myk9show:entryMgmt:lastShowId';
 
 export function mapSecretaryEntryToEntryManagementEntry(
   entry: SecretaryEntry,
-  entryCloseDate?: string | null
+  entryCloseDate?: string | null,
+  entryCloseTime?: string | null,
+  entryWindowTimeZone?: string | null
 ): EntryManagementEntry {
   // MYK9-824: `entries.handler_id` can point to a person whose name does not
   // match the printed `handler` text (a mail-in typed handler the RPC could
@@ -249,12 +251,16 @@ export function mapSecretaryEntryToEntryManagementEntry(
         ? (entry.withdrawal_reason ?? null)
         : null,
     pulledAt: entry.withdrawn_at ?? null,
+    // Unset while the show's zone is unknown (its trials have not replicated): the entered
+    // trial's zone is not the show's, so any suggestion built on it could be wrong.
     pullTiming:
-      entry.entry_status === 'scratched'
+      entry.entry_status === 'scratched' && entryWindowTimeZone
         ? derivePullTiming({
             pulledAt: entry.withdrawn_at,
             entryCloseDate,
-            timeZone: getTrialTimezone(entry.trial),
+            entryCloseTime,
+            // The show's entry-window zone (first trial), as the server resolves the close.
+            timeZone: entryWindowTimeZone,
           })
         : null,
     refundDecision: (entry.refund_decision as PullRefundDecision | null) ?? null,
@@ -268,6 +274,8 @@ interface EntryManagementShowRow {
   start_date: string | null;
   end_date: string | null;
   entry_close_date: string | null;
+  entry_close_time?: string | null;
+  trials?: EntryManagementShow['trials'];
 }
 
 /**
@@ -360,14 +368,39 @@ export function useEntryManagementData(initialShowId?: string): UseEntryManageme
 
       // Transform database entries to UI format
       // SecretaryEntry is a flat row (one per class entry), not a grouped structure
-      const entryCloseDate =
-        showsRef.current.find(show => show.id === showId)?.entry_close_date ?? null;
+      let closingShow = showsRef.current.find(show => show.id === showId);
+      if (closingShow && !closingShow.trials?.length) {
+        // The cached show had no trials yet; they may have replicated since. Re-read the shows
+        // so the pull suggestion has the show's zone (it stays unset while the zone is unknown).
+        const refreshed = await getSecretaryShows('').catch(() => null);
+        if (superseded()) return;
+        const fresh = !refreshed?.error
+          ? refreshed?.data?.find(show => show.id === showId)
+          : undefined;
+        if (fresh?.trials?.length) {
+          // Swap in only this show's row: a deep-linked show is not in the list this returns.
+          const nextShows = showsRef.current.map(show => (show.id === showId ? fresh : show));
+          showsRef.current = nextShows;
+          setShows(nextShows);
+          closingShow = fresh;
+        }
+      }
+      const entryCloseDate = closingShow?.entry_close_date ?? null;
+      const entryCloseTime = closingShow?.entry_close_time ?? null;
+      const entryWindowTimeZone = closingShow?.trials?.length
+        ? getEntryWindowTimezone(closingShow.trials)
+        : null;
       // MYK9-639: resolve each run's money root ONCE, here, so every predicate,
       // badge, gate and total downstream reads the fee and payment the exhibitor
       // actually made rather than the money-neutral row a move-up created.
       const transformedEntries: EntryManagementEntry[] = withEntryManagementMoneyRoots(
         ((data || []) as SecretaryEntry[]).map(entry =>
-          mapSecretaryEntryToEntryManagementEntry(entry, entryCloseDate)
+          mapSecretaryEntryToEntryManagementEntry(
+            entry,
+            entryCloseDate,
+            entryCloseTime,
+            entryWindowTimeZone
+          )
         )
       );
 
@@ -444,6 +477,8 @@ export function useEntryManagementData(initialShowId?: string): UseEntryManageme
           start_date: row.start_date,
           end_date: row.end_date,
           entry_close_date: row.entry_close_date,
+          entry_close_time: row.entry_close_time ?? null,
+          trials: row.trials ?? null,
         };
         const nextShows = showsRef.current.some(show => show.id === linkedShow.id)
           ? showsRef.current

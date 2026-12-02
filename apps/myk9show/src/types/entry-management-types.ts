@@ -174,6 +174,10 @@ export interface EntryManagementShow {
   start_date: string | null;
   end_date: string | null;
   entry_close_date?: string | null;
+  /** shows.entry_close_time (HH:MM); absent reads as the 23:59 whole-day default. */
+  entry_close_time?: string | null;
+  /** The show's trials; the first one's zone is the show's entry-window zone. */
+  trials?: { id: string; date: string | null; timezone: string | null }[] | null;
 }
 
 export interface BulkAction {

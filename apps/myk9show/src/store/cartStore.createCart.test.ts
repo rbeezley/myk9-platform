@@ -140,7 +140,11 @@ describe('cartStore.createCart', () => {
     const expiresAt = new Date(insert?.insertPayload?.expires_at as string).getTime();
     expect(expiresAt).toBeGreaterThan(before);
     expect(expiresAt).toBeLessThanOrEqual(before + 30 * 60 * 1000 + 5_000);
-    expect(insert?.selected).toBe('*, show:shows(id, name, start_date, entry_close_date)');
+    // The cart gate needs the close time and the trials' zones, spelled out here so dropping
+    // either from the projection fails this test.
+    expect(insert?.selected).toBe(
+      '*, show:shows(id, name, start_date, entry_close_date, entry_close_time, trials(id, date, timezone))'
+    );
 
     // `.or('expires_at…')` on entry_carts is banned: a raw ISO timestamp inside
     // PostgREST's or() mini-language misparses (2026-06-20 incident).

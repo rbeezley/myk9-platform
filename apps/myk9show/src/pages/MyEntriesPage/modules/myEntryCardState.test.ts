@@ -186,6 +186,7 @@ describe('deriveMyEntryCardState', () => {
       deriveMyEntryCardState(
         makeEntry({
           entryCloseDate: closeDate,
+          entryWindowTimezone: CHICAGO,
           classes: [makeClass({ trialDate: new Date(2026, 8, 20), trialTimezone: CHICAGO })],
         }),
         now
@@ -221,32 +222,43 @@ describe('deriveMyEntryCardState', () => {
       }
     });
 
-    // P2: the zone comes from the PRIMARY trial (earliest date), not whichever
-    // class happens to render first.
-    it('reckons the day in the primary trial zone, whatever order classes arrive in', () => {
+    // MYK9-2688: the zone is the SHOW's entry-window zone (its first trial's), carried on the
+    // order, never inferred from the trials of the classes the exhibitor entered.
+    it('reads the show zone even when the order only holds a later trial in another zone', () => {
       const state = deriveMyEntryCardState(
         makeEntry({
           entryCloseDate: new Date(2026, 8, 1),
+          entryWindowTimezone: CHICAGO,
           classes: [
             makeClass({
               id: 'later-honolulu',
               trialDate: new Date(2026, 8, 21),
               trialTimezone: 'Pacific/Honolulu',
             }),
-            makeClass({
-              id: 'earlier-chicago',
-              trialDate: new Date(2026, 8, 20),
-              trialTimezone: CHICAGO,
-            }),
           ],
         }),
-        // 06:00 UTC on 2 Sep reads 01:00 on the 2nd in Chicago but 20:00 on
-        // the 1st in Honolulu, so the two zones disagree about the day. The
-        // primary trial is the Chicago one, and it decides.
+        // 06:00 UTC on 2 Sep is 01:00 on the 2nd in Chicago but 20:00 on the 1st in Honolulu.
         new Date('2026-09-02T06:00:00Z')
       );
       expect(state.canEdit).toBe(false);
       expect(state.canRequestPostDeadlineHelp).toBe(true);
+    });
+
+    // A 5:00 PM close in Chicago (CDT): 17:00 is 22:00Z, so 4:59 PM is open, 5:01 PM is closed.
+    it('closes at the stored closing moment, open at 4:59 PM and closed at 5:01 PM', () => {
+      const at = (iso: string) =>
+        deriveMyEntryCardState(
+          makeEntry({
+            entryCloseDate: new Date(2026, 8, 1),
+            entryCloseTime: '17:00',
+            entryWindowTimezone: CHICAGO,
+            classes: [makeClass({ trialDate: new Date(2026, 8, 20), trialTimezone: CHICAGO })],
+          }),
+          new Date(iso)
+        );
+      expect(at('2026-09-01T21:59:00Z').canEdit).toBe(true);
+      expect(at('2026-09-01T22:01:00Z').canEdit).toBe(false);
+      expect(at('2026-09-01T22:01:00Z').canRequestPostDeadlineHelp).toBe(true);
     });
   });
 
@@ -274,6 +286,7 @@ describe('deriveMyEntryCardState', () => {
       const state = deriveMyEntryCardState(
         makeEntry({
           entryCloseDate: new Date(2026, 8, 1),
+          entryWindowTimezone: 'America/Los_Angeles',
           classes: [
             makeClass({ trialDate: new Date(2026, 8, 20), trialTimezone: 'America/Los_Angeles' }),
           ],
@@ -289,6 +302,7 @@ describe('deriveMyEntryCardState', () => {
       const state = deriveMyEntryCardState(
         makeEntry({
           entryCloseDate: new Date(2026, 8, 1),
+          entryWindowTimezone: 'America/New_York',
           classes: [
             makeClass({ trialDate: new Date(2026, 8, 20), trialTimezone: 'America/New_York' }),
           ],

@@ -209,6 +209,7 @@ export const mapReplicatedShowToEntryRow = (show: ReplicatedShow): Record<string
     start_date: 'startDate',
     end_date: 'endDate',
     entry_close_date: 'entryCloseDate',
+    entry_close_time: 'entryCloseTime',
     location: 'location',
     venue_name: 'venueName',
     city: 'city',

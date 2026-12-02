@@ -905,3 +905,16 @@ describe('searchEntries PostgREST fallback', () => {
     });
   });
 });
+
+describe('isEntryCloseDayPast with a stored close time (MYK9-2688)', () => {
+  // 5:00 PM close in Chicago (CDT): 22:00Z. 4:59 PM is 21:59Z, 5:01 PM is 22:01Z.
+  it('is open at 4:59 PM and closed at 5:01 PM', () => {
+    const close = '2026-09-02T00:00:00+00:00';
+    expect(
+      isEntryCloseDayPast(close, new Date('2026-09-02T21:59:00Z'), 'America/Chicago', '17:00')
+    ).toBe(false);
+    expect(
+      isEntryCloseDayPast(close, new Date('2026-09-02T22:01:00Z'), 'America/Chicago', '17:00')
+    ).toBe(true);
+  });
+});

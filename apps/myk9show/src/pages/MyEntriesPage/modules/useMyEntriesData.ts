@@ -40,6 +40,7 @@ import {
 } from '@/features/payments/entryBalanceSummary';
 import { isShowClosedOut } from '@/features/show-workbench/showCloseOutShow';
 import { resolveTrialTimezone, type EntryRowTrial } from './entryRowTrial';
+import { getEntryWindowTimezone } from '@/utils/entryWindowDate';
 import { parseShowDate } from './myEntriesStats.helpers';
 import { normalizeCheckInStatus } from './myEntriesUtils';
 import { groupEntriesByOrder } from './groupEntriesByOrder';
@@ -247,6 +248,8 @@ export function useMyEntriesData({
       deleted_at?: string | null;
       status?: string | null;
       entry_close_date?: string | null;
+      entry_close_time?: string | null;
+      trials?: { id?: string | null; date?: string | null; timezone?: string | null }[] | null;
       allow_class_changes_after_close?: boolean | null;
       allow_same_day_move_ups?: boolean | null;
       venue_name?: string;
@@ -417,6 +420,10 @@ export function useMyEntriesData({
       // A DATE column, not an instant: `new Date()` here read the midnight-UTC
       // round-trip as the previous evening (MYK9-384 / E28).
       entryCloseDate: parseShowDate(show?.entry_close_date),
+      entryCloseTime: show?.entry_close_time ?? undefined,
+      // The show's entry-window zone (its first trial's), as the server resolves it; the
+      // order's own trials may all be later ones. Absent until the show's trials replicate.
+      entryWindowTimezone: show?.trials?.length ? getEntryWindowTimezone(show.trials) : undefined,
       allowClassChangesAfterClose: show?.allow_class_changes_after_close ?? undefined,
       allowSameDayMoveUps: show?.allow_same_day_move_ups ?? undefined,
       submittedAt: new Date((entry.submitted_at as string) || (entry.created_at as string)),

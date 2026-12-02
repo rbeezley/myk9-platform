@@ -174,3 +174,29 @@ describe('refundToDecideRemoval (MYK9-2099: the one definition)', () => {
     expect(refundToDecideRemoval({ ...paidOnline, entry_status: null })).toBeNull();
   });
 });
+
+describe('derivePullTiming with a stored close time (MYK9-2688)', () => {
+  // 5:00 PM close in Chicago (CDT) on 2026-07-10: 17:00 is 22:00Z, so the window closes at 22:01Z.
+  const base = {
+    entryCloseDate: '2026-07-10',
+    entryCloseTime: '17:00',
+    timeZone: 'America/Chicago',
+  };
+
+  it('labels a 6:00 PM pull after a 5:00 PM close as after close and suggests denial', () => {
+    const timing = derivePullTiming({ ...base, pulledAt: '2026-07-10T23:00:00Z' });
+    expect(timing).toBe('after_close');
+    expect(getSuggestedPullRefundDecision(timing)).toBe('denied');
+  });
+
+  it('keeps a 4:00 PM pull before close', () => {
+    const timing = derivePullTiming({ ...base, pulledAt: '2026-07-10T21:00:00Z' });
+    expect(timing).toBe('before_close');
+    expect(getSuggestedPullRefundDecision(timing)).toBe('refund');
+  });
+
+  it('labels the minute the window closes as after close', () => {
+    expect(derivePullTiming({ ...base, pulledAt: '2026-07-10T22:00:59Z' })).toBe('before_close');
+    expect(derivePullTiming({ ...base, pulledAt: '2026-07-10T22:01:00Z' })).toBe('after_close');
+  });
+});

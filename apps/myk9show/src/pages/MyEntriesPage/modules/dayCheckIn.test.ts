@@ -10,6 +10,7 @@ import {
   trialDayState,
   weekdayLabel,
   isEntryCloseDayPast,
+  isOrderEntryClosePast,
   isShowPastInTrialZones as isShowPast,
   buildDayCheckInContext,
 } from './dayCheckIn';
@@ -502,5 +503,36 @@ describe('missing-values fixture: the check-in gate (MYK9-1557, MYK9-1655)', () 
   it('still offers check-in on the trial day for a zoneless trial', () => {
     const { dog, ctx } = dogFor([makeZonelessClass()]);
     expect(deriveDayCheckInTargets(dog, ctx).classes.map(cls => cls.id)).toEqual(['c-zoneless']);
+  });
+});
+
+describe('isOrderEntryClosePast (MYK9-2688)', () => {
+  const order = (overrides: Partial<Parameters<typeof isOrderEntryClosePast>[0]> = {}) => ({
+    entryCloseDate: new Date(2026, 8, 1),
+    entryCloseTime: '17:00',
+    entryWindowTimezone: 'America/Chicago',
+    ...overrides,
+  });
+
+  it('is open at 4:59 PM and closed at 5:01 PM for a 5:00 PM close', () => {
+    expect(isOrderEntryClosePast(order(), new Date('2026-09-01T21:59:00Z'))).toBe(false);
+    expect(isOrderEntryClosePast(order(), new Date('2026-09-01T22:01:00Z'))).toBe(true);
+  });
+
+  it('with no stored time, closes at the end of the close day in the show zone', () => {
+    const noTime = order({ entryCloseTime: undefined });
+    expect(isOrderEntryClosePast(noTime, new Date('2026-09-02T04:30:00Z'))).toBe(false);
+    expect(isOrderEntryClosePast(noTime, new Date('2026-09-02T05:01:00Z'))).toBe(true);
+  });
+
+  it('answers in the show zone, not the zone of the trials the order holds', () => {
+    // 22:01Z is past a 5:00 PM Chicago close; a Honolulu zone would still read 12:01 PM.
+    expect(isOrderEntryClosePast(order(), new Date('2026-09-01T22:01:00Z'))).toBe(true);
+    expect(
+      isOrderEntryClosePast(
+        order({ entryWindowTimezone: 'Pacific/Honolulu' }),
+        new Date('2026-09-01T22:01:00Z')
+      )
+    ).toBe(false);
   });
 });

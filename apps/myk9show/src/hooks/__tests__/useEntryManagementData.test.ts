@@ -98,12 +98,54 @@ describe('useEntryManagementData', () => {
         class: null,
         registration: null,
       } as never,
-      '2026-06-01'
+      '2026-06-01',
+      null,
+      'America/Chicago'
     );
 
     expect(entry.pullReason).toBe('Dog is sore');
     expect(entry.pullTiming).toBe('before_close');
     expect(entry.refundDecision).toBe('denied');
+  });
+
+  it('leaves pull timing unset while the show zone is unknown, whatever the entered trial says', () => {
+    const entry = mapSecretaryEntryToEntryManagementEntry(
+      {
+        id: 'pulled-2',
+        show_id: 'show-1',
+        entry_status: 'scratched',
+        withdrawn_at: '2026-06-01T23:00:00Z',
+        trial: { trial_type: 'Scent Work', timezone: 'Pacific/Honolulu' },
+        dog: null,
+        class: null,
+        registration: null,
+      } as never,
+      '2026-06-01',
+      '17:00',
+      null
+    );
+
+    expect(entry.pullTiming).toBeNull();
+  });
+
+  it('labels a 6 PM Chicago pull after a 5 PM Chicago close as after close', () => {
+    const entry = mapSecretaryEntryToEntryManagementEntry(
+      {
+        id: 'pulled-3',
+        show_id: 'show-1',
+        entry_status: 'scratched',
+        withdrawn_at: '2026-06-01T23:00:00Z',
+        trial: { trial_type: 'Scent Work', timezone: 'Pacific/Honolulu' },
+        dog: null,
+        class: null,
+        registration: null,
+      } as never,
+      '2026-06-01',
+      '17:00',
+      'America/Chicago'
+    );
+
+    expect(entry.pullTiming).toBe('after_close');
   });
 
   it('does not mislabel special requests as a pull reason', () => {

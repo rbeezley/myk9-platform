@@ -251,6 +251,10 @@ export interface MyEntry {
   refundedAt?: Date | undefined;
   confirmationNumber?: string | undefined;
   entryCloseDate?: Date | undefined;
+  /** shows.entry_close_time (HH:MM); absent reads as the 23:59 whole-day default. */
+  entryCloseTime?: string | undefined;
+  /** The show's entry-window zone (its first trial's), not the zone of the order's own trials. */
+  entryWindowTimezone?: string | undefined;
   /** shows.allow_class_changes_after_close; absent reads as allowed (the server still decides). */
   allowClassChangesAfterClose?: boolean | undefined;
   /** shows.allow_same_day_move_ups; absent reads as allowed (the server still decides). */

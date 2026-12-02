@@ -157,3 +157,11 @@ export function calculateCartTotals(items: CartItemWithDetails[]): {
 export function formatCartCurrency(cents: number): string {
   return formatCents(cents);
 }
+
+/**
+ * The cart read with its show. `entry_close_time` and the trials (id, date, timezone) let the
+ * cart gate resolve the show's closing moment in its entry-window zone, the first trial's
+ * (MYK9-2688).
+ */
+export const CART_SHOW_SELECT =
+  '*, show:shows(id, name, start_date, entry_close_date, entry_close_time, trials(id, date, timezone))';

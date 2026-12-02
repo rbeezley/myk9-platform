@@ -7,6 +7,7 @@ import { compareStoredRunOrderNullLast, ownEntryQueueState } from '@/utils/showE
 import type { RunQueueState } from '@myk9/ringside/run-queue';
 import { dbSecondsToInputFormat } from '@/utils/scoringMappings';
 import { selectOwnedDogIds } from '@/utils/dogOwnership';
+import { isResultFinal } from '@myk9/core';
 import { deriveResultReleaseDisplay } from '@/features/result-card/resultReleaseDisplay';
 import type { RawEntryRow } from '@/hooks/queries/useClassEntriesRaw';
 
@@ -61,7 +62,9 @@ export function useMyEntriesInClass(
   return useMemo(() => {
     if (!classId || !databaseUserId) return { myEntries: [], isAfterClass: false };
 
-    const releasedById = new Map((releasedRows ?? []).map(r => [r.id, r]));
+    // A cached read outlives "Hide results": only a class posted now shows its rows (MYK9-2709).
+    const postedRows = resultsReleasedAt ? (releasedRows ?? []) : [];
+    const releasedById = new Map(postedRows.map(r => [r.id, r]));
 
     const myDogIds = selectOwnedDogIds(dogs, databaseUserId);
     if (myDogIds.size === 0) return { myEntries: [], isAfterClass: false };
@@ -77,8 +80,8 @@ export function useMyEntriesInClass(
       const time = dbSecondsToInputFormat(r.search_time_seconds);
       return {
         qualified: r.result_status === 'qualified',
-        // Read from the public view, so posted; still preliminary until the judge initials.
-        isPreliminary: !judgeSignedOffAt,
+        // Posted (checked above); still preliminary until the judge initials.
+        isPreliminary: !isResultFinal(resultsReleasedAt, judgeSignedOffAt),
         ...(time ? { time } : {}),
         ...(r.final_placement != null ? { placement: r.final_placement } : {}),
         ...(r.total_faults != null ? { faults: r.total_faults } : {}),
@@ -153,7 +156,7 @@ export function useMyEntriesInClass(
     // class (post-show exhibitor / guest who never synced this show), synthesize
     // "my entries" directly from the released rows by matching dog ownership.
     // Run-order/position are irrelevant post-release, so they default to 0.
-    for (const released of releasedRows ?? []) {
+    for (const released of postedRows) {
       if (!released.is_scored) continue;
       if (seenEntryIds.has(released.id)) continue;
       if (!released.dog_id || !myDogIds.has(released.dog_id)) continue;

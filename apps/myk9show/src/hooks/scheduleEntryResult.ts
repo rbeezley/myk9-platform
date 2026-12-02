@@ -48,7 +48,10 @@ function fromOwnRead(own: OwnShowResult | undefined): ScheduleResult | undefined
   return {
     qualified: status === 'qualified',
     ...(time ? { time } : {}),
-    ...(own.finalPlacement != null ? { placement: own.finalPlacement } : {}),
+    // Same rule as the device rows: a score-authorized own read is unmasked before posting.
+    ...(own.finalPlacement != null && own.resultsReleasedAt
+      ? { placement: own.finalPlacement }
+      : {}),
     ...(own.totalFaults != null ? { faults: own.totalFaults } : {}),
     isPreliminary: deriveResultReleaseDisplay({
       resultsReleasedAt: own.resultsReleasedAt,

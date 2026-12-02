@@ -47,6 +47,8 @@ export interface ExhibitorResult {
 }
 
 const PAGE_SIZE = 1000;
+/** Ids per `.in()` read: 1,000 UUIDs make a GET URL a gateway can reject (refundEntryForms). */
+const IDS_PER_REQUEST = 150;
 
 async function fetchExhibitorResults(dogIds: string[]) {
   if (dogIds.length === 0) return [];
@@ -115,11 +117,11 @@ async function fetchExhibitorResults(dogIds: string[]) {
     ...new Set(rows.map(row => row.class_id).filter((id): id is string => typeof id === 'string')),
   ];
   const judgeSignedOff = new Map<string, string | null>();
-  for (let from = 0; from < classIds.length; from += PAGE_SIZE) {
+  for (let from = 0; from < classIds.length; from += IDS_PER_REQUEST) {
     const { data, error } = await supabase
       .from('classes')
       .select('id, judge_signed_off_at')
-      .in('id', classIds.slice(from, from + PAGE_SIZE));
+      .in('id', classIds.slice(from, from + IDS_PER_REQUEST));
     if (error) throw error;
     for (const cls of data ?? []) judgeSignedOff.set(cls.id, cls.judge_signed_off_at);
   }

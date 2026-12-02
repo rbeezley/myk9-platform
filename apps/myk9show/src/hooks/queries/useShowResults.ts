@@ -32,6 +32,9 @@ export interface ClassResult {
   placements: Placement[];
 }
 
+/** Ids per `.in()` read, the URL-safe size refundEntryForms uses. */
+const IDS_PER_REQUEST = 150;
+
 async function fetchShowResults(showId: string): Promise<ClassResult[]> {
   // Fetch scored entries with placements 1–4 for this show. Read through
   // view_public_entry_results so the release gate and the result-visibility
@@ -88,15 +91,19 @@ async function fetchShowResults(showId: string): Promise<ClassResult[]> {
     });
   }
 
-  // The view carries no initials, so read them off the classes (one show, a bounded id list).
-  const { data: initials, error: initialsError } = await supabase
-    .from('classes')
-    .select('id, judge_signed_off_at')
-    .in('id', [...classMap.keys()]);
-  if (initialsError) throw initialsError;
-  for (const cls of initials ?? []) {
-    const result = classMap.get(cls.id);
-    if (result) result.judgeSignedOffAt = cls.judge_signed_off_at;
+  // The view carries no initials, so read them off the classes, in URL-safe batches: a large
+  // multi-trial show can hold hundreds of podium classes.
+  const podiumClassIds = [...classMap.keys()];
+  for (let from = 0; from < podiumClassIds.length; from += IDS_PER_REQUEST) {
+    const { data: initials, error: initialsError } = await supabase
+      .from('classes')
+      .select('id, judge_signed_off_at')
+      .in('id', podiumClassIds.slice(from, from + IDS_PER_REQUEST));
+    if (initialsError) throw initialsError;
+    for (const cls of initials ?? []) {
+      const result = classMap.get(cls.id);
+      if (result) result.judgeSignedOffAt = cls.judge_signed_off_at;
+    }
   }
 
   return Array.from(classMap.values());

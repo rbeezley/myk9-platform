@@ -478,6 +478,7 @@ export function createAtShowDataDependencies(): Pick<
             isScoringFinalized: bothFinalized,
             resultsReleasedAt: bothReleasedAt,
             judgeSignedOffAt: bothSignedOffAt,
+            sectionJudgeSignedOffAt: { A: signedA, B: signedB },
           }
         : null;
       return { entries, classInfo: withCombinedStatusLabel(classInfo, a.cls, b.cls, a.trial) };

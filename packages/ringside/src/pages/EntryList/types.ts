@@ -142,6 +142,8 @@ export interface ClassInfo {
   resultsReleasedAt?: string | null;
   /** `classes.judge_signed_off_at`: released placements read preliminary until set (MYK9-2709). */
   judgeSignedOffAt?: string | null;
+  /** A combined A/B pair: each section's own initials, so each podium is final on its own. */
+  sectionJudgeSignedOffAt?: Record<string, string | null>;
   /** Server-authoritative completion; never infer this from raw entry counts. */
   isScoringFinalized?: boolean;
   /** Server class timing, with entry timestamps used only as an offline fallback. */

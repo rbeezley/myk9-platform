@@ -426,6 +426,29 @@ describe('ClassCompletionPresentation - combined A/B podiums', () => {
     expect(podiumB.textContent).not.toContain('Ace');
   });
 
+  // MYK9-2709: the judge initials each section on its own, so each podium is final on its own.
+  it('labels each section podium from its own initials', () => {
+    render(
+      <ClassCompletionPresentation
+        classId="class-a+class-b"
+        podiumSections={['A', 'B']}
+        classInfo={{
+          ...releasedClass,
+          judgeSignedOffAt: null,
+          sectionJudgeSignedOffAt: { A: '2026-08-01T18:00:00Z', B: null },
+        }}
+        entries={combinedEntries}
+        activeTab="completed"
+        onSelectCompleted={vi.fn()}
+      />
+    );
+
+    const podiumA = screen.getByRole('region', { name: /section a podium/i });
+    const podiumB = screen.getByRole('region', { name: /section b podium/i });
+    expect(podiumA.textContent).toContain('Official placements');
+    expect(podiumB.textContent).toContain('Preliminary placements');
+  });
+
   it('renders a single unlabelled podium for a single class', () => {
     render(
       <ClassCompletionPresentation

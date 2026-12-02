@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import { useMyEntriesInClass } from './useMyEntriesInClass';
 import { fromAny, fromPartial } from '@total-typescript/shoehorn';
+import type { RawEntryRow } from '@/hooks/queries/useClassEntriesRaw';
 
 vi.mock('@/store/entryStore', () => ({ useEntryStore: vi.fn() }));
 vi.mock('@/hooks/useDogStoreCompat', () => ({ useDogStoreCompat: vi.fn() }));
@@ -14,6 +15,8 @@ import { useAuthContext } from '@/hooks/useAuthContext';
 const USER_ID = 'user-1';
 const CLASS_ID = 'class-1';
 const DOG_ID = 'dog-1';
+/** The class's posting stamp: released rows show only while the class is posted (MYK9-2709). */
+const POSTED = '2026-11-01T00:00:00Z';
 
 function makeEntry(overrides = {}) {
   return {
@@ -177,6 +180,32 @@ describe('useMyEntriesInClass', () => {
     expect(result.current.myEntries[0].result?.placement).toBe(1);
   });
 
+  // MYK9-2709: a cached posted read outlives "Hide results"; the class's current state decides.
+  it('drops cached posted rows once the class is no longer posted', () => {
+    setMocks({ entries: [] });
+    const cachedRow = fromPartial<RawEntryRow>({
+      id: 'entry-1',
+      dog_id: DOG_ID,
+      armband: '101',
+      is_scored: true,
+      result_status: 'qualified',
+      final_placement: 1,
+      search_time_seconds: 38.2,
+      total_faults: 0,
+    });
+    const posted = renderHook(() =>
+      useMyEntriesInClass(CLASS_ID, [cachedRow], false, '2026-11-01T00:00:00Z', null)
+    );
+    expect(posted.result.current.myEntries[0].result).toMatchObject({
+      qualified: true,
+      placement: 1,
+      isPreliminary: true,
+    });
+
+    const hidden = renderHook(() => useMyEntriesInClass(CLASS_ID, [cachedRow], false, null, null));
+    expect(hidden.result.current.myEntries).toEqual([]);
+  });
+
   // MYK9-992: stored run numbers start above 1 and have gaps once dogs finish
   // or a class is re-placed. The exhibitor sees place in line, never the number.
   function classWithGaps() {
@@ -306,7 +335,7 @@ describe('useMyEntriesInClass', () => {
         armband: '101',
       } as unknown as import('@/hooks/queries/useClassEntriesRaw').RawEntryRow,
     ];
-    const { result } = renderHook(() => useMyEntriesInClass(CLASS_ID, releasedRows));
+    const { result } = renderHook(() => useMyEntriesInClass(CLASS_ID, releasedRows, false, POSTED));
     expect(result.current.isAfterClass).toBe(true);
     expect(result.current.myEntries[0].hasResult).toBe(true);
     expect(result.current.myEntries[0].result?.qualified).toBe(true);
@@ -368,7 +397,7 @@ describe('useMyEntriesInClass', () => {
         },
       } as unknown as import('@/hooks/queries/useClassEntriesRaw').RawEntryRow,
     ];
-    const { result } = renderHook(() => useMyEntriesInClass(CLASS_ID, releasedRows));
+    const { result } = renderHook(() => useMyEntriesInClass(CLASS_ID, releasedRows, false, POSTED));
     expect(result.current.myEntries).toHaveLength(1);
     expect(result.current.isAfterClass).toBe(true);
     expect(result.current.myEntries[0].entryId).toBe('released-entry-1');
@@ -399,7 +428,7 @@ describe('useMyEntriesInClass', () => {
         },
       } as unknown as import('@/hooks/queries/useClassEntriesRaw').RawEntryRow,
     ];
-    const { result } = renderHook(() => useMyEntriesInClass(CLASS_ID, releasedRows));
+    const { result } = renderHook(() => useMyEntriesInClass(CLASS_ID, releasedRows, false, POSTED));
     expect(result.current.myEntries).toHaveLength(0);
   });
 
@@ -426,7 +455,7 @@ describe('useMyEntriesInClass', () => {
         },
       } as unknown as import('@/hooks/queries/useClassEntriesRaw').RawEntryRow,
     ];
-    const { result } = renderHook(() => useMyEntriesInClass(CLASS_ID, releasedRows));
+    const { result } = renderHook(() => useMyEntriesInClass(CLASS_ID, releasedRows, false, POSTED));
     expect(result.current.myEntries).toHaveLength(1);
     expect(result.current.myEntries[0].result?.placement).toBe(1);
   });
@@ -444,7 +473,7 @@ describe('useMyEntriesInClass', () => {
         armband: '101',
       } as unknown as import('@/hooks/queries/useClassEntriesRaw').RawEntryRow,
     ];
-    const { result } = renderHook(() => useMyEntriesInClass(CLASS_ID, releasedRows));
+    const { result } = renderHook(() => useMyEntriesInClass(CLASS_ID, releasedRows, false, POSTED));
     expect(result.current.myEntries[0].hasResult).toBe(true);
     expect(result.current.myEntries[0].result?.qualified).toBe(false);
   });

@@ -936,6 +936,8 @@ describe('useShowEntriesForUser — class-label disambiguation and result releas
     own('entry-prelim', { searchTimeSeconds: 52.4, finalPlacement: 1, resultsReleasedAt: null });
     const { result } = renderHook(() => useShowEntriesForUser(SHOW_ID));
     expect(result.current.allEntries[0].result?.isPreliminary).toBe(true);
+    // MYK9-2709: an unmasked own read still shows no placement before posting.
+    expect(result.current.allEntries[0].result?.placement).toBeUndefined();
   });
 
   // MYK9-2709: posted is not final; the judge's initials are.

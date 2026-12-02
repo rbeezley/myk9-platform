@@ -321,7 +321,12 @@ export function ClassCompletionPresentation({
             <ClassPodium
               key={section}
               section={section}
-              isPreliminary={isPreliminary}
+              isPreliminary={
+                !isResultFinal(
+                  classInfo?.resultsReleasedAt,
+                  classInfo?.sectionJudgeSignedOffAt?.[section] ?? classInfo?.judgeSignedOffAt
+                )
+              }
               entries={entries.filter(entry => entry.section === section)}
             />
           ))

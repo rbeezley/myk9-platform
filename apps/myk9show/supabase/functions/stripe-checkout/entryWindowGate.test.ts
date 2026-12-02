@@ -36,11 +36,18 @@ describe('entryWindowRefusal', () => {
     expect(entryWindowRefusal(fivePmClose, CHICAGO, at('2026-12-04T23:01:00Z'))).toBe(
       ENTRY_CLOSED_ERROR
     );
+    // The exhibitor-facing copy itself, so swapping the two messages fails here.
+    expect(entryWindowRefusal(fivePmClose, CHICAGO, at('2026-12-04T23:01:00Z'))).toBe(
+      'Online entry has closed for this show.'
+    );
   });
 
   it('an 8:00 AM opening refuses at 7:59 and accepts at 8:00 local', () => {
     expect(entryWindowRefusal(fivePmClose, CHICAGO, at('2026-11-01T12:59:00Z'))).toBe(
       ENTRY_NOT_YET_OPEN_ERROR
+    );
+    expect(entryWindowRefusal(fivePmClose, CHICAGO, at('2026-11-01T12:59:00Z'))).toBe(
+      'Online entry has not opened yet for this show.'
     );
     // 2026-11-01 is the fall-back day: 8:00 AM is CST, 14:00 UTC.
     expect(entryWindowRefusal(fivePmClose, CHICAGO, at('2026-11-01T13:59:59Z'))).toBe(

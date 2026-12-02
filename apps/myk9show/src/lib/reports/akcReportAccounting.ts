@@ -38,7 +38,9 @@ export function toAkcOutcomeInput(entry: OutcomeFields): AKCOutcomeInput {
   const resultStatus = reportResultStatus(entry.resultText);
   return {
     resultStatus:
-      resultStatus === null && placement === DQ_PLACEMENT ? 'disqualified' : resultStatus,
+      (resultStatus === null || resultStatus === 'pending') && placement === DQ_PLACEMENT
+        ? 'disqualified'
+        : resultStatus,
     entryStatus: entry.entryStatus ?? null,
     checkInStatus: entry.checkInStatus,
     finalPlacement: placement == null || Number.isNaN(placement) ? null : placement,
@@ -66,9 +68,14 @@ export function listedReportEntries<
   return entries.filter(isListedOnReport);
 }
 
-/** numEntries / numStarters / numWithdrawals / numQualifying, exactly as the XML computes them. */
+/**
+ * numEntries / numStarters / numWithdrawals / numQualifying, exactly as the XML computes them.
+ * Takes every row it is given: a held entry (awaiting a registration number) is in the
+ * submission, so a certification tallies it; run-list reports drop held rows with
+ * `listedReportEntries` before calling this.
+ */
 export function tallyReportEntries(
   entries: ReadonlyArray<OutcomeFields & Pick<ReportEntry, 'awaitingRegistrationNumber'>>
 ): AKCClassTallies {
-  return tallyAKCClass(listedReportEntries(entries).map(toAkcOutcomeInput));
+  return tallyAKCClass(entries.map(toAkcOutcomeInput));
 }

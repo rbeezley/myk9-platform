@@ -141,7 +141,7 @@ export interface CatalogClassCounts {
  * `numWithdrawals` into the AKC XML (owner decision 2026-12-02, "match the XML").
  */
 export function countCatalogClass(entries: readonly ReportEntry[]): CatalogClassCounts {
-  const tallies = tallyReportEntries(entries);
+  const tallies = tallyReportEntries(listedReportEntries(entries));
   return {
     entries: tallies.numEntries,
     competing: tallies.numStarters,

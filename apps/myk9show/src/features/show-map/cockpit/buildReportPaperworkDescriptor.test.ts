@@ -155,3 +155,43 @@ describe('buildReportPaperworkDescriptor: element time (MYK9-2090)', () => {
     expect(labelFingerprint(42.5)).toBe(labelFingerprint(null));
   });
 });
+
+describe('buildReportPaperworkDescriptor: a lifecycle change alters the results sheet fingerprint', () => {
+  const fingerprint = (reportId: string, patch: Record<string, unknown>) =>
+    buildReportPaperworkDescriptor({
+      assignedJudges: [],
+      reportId,
+      scope: SCOPE,
+      classes: [CLASS],
+      entries: [
+        {
+          id: 'entry-1',
+          class_id: 'class-1',
+          dog_id: 'dog-1',
+          armband: '200',
+          result_status: 'pending',
+          entry_status: 'confirmed',
+          check_in_status: 'checked-in',
+          ...patch,
+        } as unknown as DbEntry,
+      ],
+    })?.fingerprint;
+
+  it('changes when a gate steward pulls a dog after a print', () => {
+    expect(fingerprint('results-sheet', {})).not.toBe(
+      fingerprint('results-sheet', { check_in_status: 'pulled' })
+    );
+  });
+
+  it('changes when an entry is withdrawn', () => {
+    expect(fingerprint('results-sheet', {})).not.toBe(
+      fingerprint('results-sheet', { entry_status: 'withdrawn' })
+    );
+  });
+
+  it('leaves the result labels unchanged by a lifecycle change', () => {
+    expect(fingerprint('result-labels', {})).toBe(
+      fingerprint('result-labels', { check_in_status: 'pulled' })
+    );
+  });
+});

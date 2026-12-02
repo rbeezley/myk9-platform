@@ -1,6 +1,7 @@
 import type { DbClass, DbEntry } from '@/types/database-mappings';
 import type { ShowJudgeAssignment } from '@/types/judge-types';
 import type { ReportScope } from '@/lib/reports/types';
+import { reportEntryOutcome } from '@/lib/reports/akcReportAccounting';
 
 import {
   buildPaperworkClassFacts,
@@ -78,6 +79,16 @@ export function buildReportPaperworkDescriptor(input: {
           searchTimeSeconds: numberOrNull(entry.search_time_seconds),
           ...(elementTimeSeconds !== null ? { elementTimeSeconds } : {}),
           totalFaults: numberOrNull(entry.total_faults),
+          ...(input.reportId === 'results-sheet'
+            ? {
+                sheetOutcome: reportEntryOutcome({
+                  resultText: entry.result_status,
+                  entryStatus: entry.entry_status ?? undefined,
+                  checkInStatus: entry.check_in_status,
+                  finalPlacement: numberOrNull(entry.final_placement),
+                }),
+              }
+            : {}),
           trialId: classById.get(entry.class_id ?? '')?.trial_id ?? undefined,
         };
       }),

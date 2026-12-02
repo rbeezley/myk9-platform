@@ -230,3 +230,25 @@ describe('report counts match the AKC XML', () => {
     ).toBeInTheDocument();
   });
 });
+
+describe('a held entry (awaiting a registration number)', () => {
+  const held = dog({
+    id: 'held',
+    armband: '107',
+    callName: 'Holly',
+    awaitingRegistrationNumber: true,
+    resultText: 'nq',
+  });
+  const withHeld = [...classDogs, held];
+
+  it('stays off the run-list reports but is in the certification, like the submission', () => {
+    const xml = xmlCounts(withHeld);
+    expect(xml.entries).toBe(4);
+    const { container } = render(<ResultCatalog {...baseProps} entries={withHeld} />);
+    expect(screen.queryByText('Call: Holly')).not.toBeInTheDocument();
+    expect(Number(classFacts(container).Entries)).toBe(3);
+    render(<TrialSecretaryCertification {...baseProps} entries={withHeld} />);
+    expect(within(statRow(/Total Entries/i)).getByText(String(xml.entries))).toBeInTheDocument();
+    expect(within(statRow(/Total Runs/i)).getByText(String(xml.starters))).toBeInTheDocument();
+  });
+});

@@ -266,3 +266,12 @@ describe('entries awaiting a registration number (MYK9-1162)', () => {
     });
   });
 });
+
+describe('legacy DQ placement marker with a default result', () => {
+  it.each([null, 'pending'])('prints DQ for placement 10000 when the result is %s', resultText => {
+    expect(resolveCatalogResult(entry({ resultText, finalPlacement: 10000 }))).toBe('DQ');
+    expect(
+      resolveCatalogResult(entry({ resultText, finalPlacement: '10000' as unknown as number }))
+    ).toBe('DQ');
+  });
+});

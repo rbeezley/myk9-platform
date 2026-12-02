@@ -300,7 +300,7 @@ If the club denies a request, you cannot send the same request again from this p
 
 ## Emails you'll get
 
-Every email comes from myK9Show. The subjects below use an example show, Prairie Spring Trials, and an example dog, Juniper. If you get an email you did not ask for, such as a sign-in link, ignore it: nothing changes until someone uses it.
+Every email comes from myK9Show. The subjects below use an example show, Prairie Spring Trials, and an example dog, Juniper. If you get a sign-in link or a password reset link you did not ask for, ignore it: nothing changes unless someone uses it. If you get a password-change code you did not ask for, sign in and change your password now, or contact the club.
 
 ### Your account
 
@@ -332,7 +332,7 @@ Every email comes from myK9Show. The subjects below use an example show, Prairie
 | _A spot is ready for you — Prairie Spring Trials_             | A spot opened in a class your dog is waitlisted for     | Choose Complete your entry before the deadline in the email. See [Waitlists are free](#waitlists-are-free). |
 | _Your waitlist spot is still waiting — Prairie Spring Trials_ | The offer has not been claimed and its deadline is near | The same: claim it before the deadline, or let it go.                                                       |
 | _Your waitlist offer was withdrawn — Prairie Spring Trials_   | The secretary took the offer back                       | Nothing to do. You were not charged.                                                                        |
-| _Your waitlist offer has ended — Prairie Spring Trials_       | The deadline passed without a claim                     | Nothing to do. You were not charged, and the spot goes to the next dog.                                     |
+| _Your waitlist offer has ended — Prairie Spring Trials_       | The deadline passed without a claim                     | Nothing to do. The offer has ended and you were not charged.                                                |
 
 ### Before and after the show
 

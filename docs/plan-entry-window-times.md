@@ -403,6 +403,8 @@ behaves exactly as today.
 
 ## 9. Decisions for the owner
 
+Decided 2026-12-01: (b)
+
 D1. Day-of fee and registry flag between the closing moment and midnight. Today day-of starts the
 day after the close day (or on the start date, whichever comes first). With a 5:00 PM close, only
 officials can add entries between 5:01 PM and midnight; the question is which fee and flag those

@@ -134,6 +134,16 @@ WHERE preset IS NOT NULL
    OR time_timing IS NOT NULL
    OR faults_timing IS NOT NULL;
 
+-- 3b. Lift every result row past every saved replication cursor. The result
+--     views take updated_at from GREATEST(entry, class, settings rows, the
+--     MYK9-969 privacy epoch, ...), not from the visibility flags. Without this,
+--     a device that synced a scored, unposted class before this migration
+--     (when the class showed results as they were scored) would keep the
+--     unmasked rows: the 52 shows with no settings row and the override
+--     updates above move no updated_at at all. Same mechanism as
+--     20261014214300.
+UPDATE private.results_privacy_epoch SET updated_at = now();
+
 -- 4. A row created later (the self check-in or privacy switch upserts only its
 --    own column) starts out saying the same thing.
 ALTER TABLE public.show_visibility_settings

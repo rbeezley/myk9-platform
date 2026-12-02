@@ -105,7 +105,7 @@ export const reportRegistry: ReportDefinition[] = [
   {
     id: 'show-flyer',
     name: 'Show Flyer',
-    phase: 'before',
+    phase: 'during',
     scopes: ['show'],
     sortOptions: [],
     defaultSort: '',

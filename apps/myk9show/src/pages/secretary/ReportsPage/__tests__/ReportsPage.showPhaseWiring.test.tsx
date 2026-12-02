@@ -301,8 +301,9 @@ describe('ReportsPage shows the report phases as visible sections', () => {
     renderPage();
 
     const before = screen.getByRole('region', { name: 'Before the show' });
-    expect(within(before).getByText('Show Flyer')).toBeInTheDocument();
     expect(within(before).getByText('Waitlist Report')).toBeInTheDocument();
+    const during = screen.getByRole('region', { name: 'During the show' });
+    expect(within(during).getByText('Show Flyer')).toBeInTheDocument();
   });
 
   it('selects a report from its card and shows which one is selected', async () => {

@@ -54,7 +54,7 @@ describe('ReportPhaseSections', () => {
           reportRegistry.filter(r => r.phase === phase).length,
         ])
       );
-      expect(sizes).toEqual({ before: 16, during: 11, after: 13, anytime: 1 });
+      expect(sizes).toEqual({ before: 15, during: 12, after: 13, anytime: 1 });
     });
 
     it('lists Result labels under During the show, not Before or After (MYK9-1233)', () => {

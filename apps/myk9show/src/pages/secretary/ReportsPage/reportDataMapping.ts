@@ -242,6 +242,7 @@ export function buildTrialReportProps(input: {
     // Carried for High in Trial, which must not count a cancelled class as offered.
     status: c.status ?? null,
     judgeName: resolveClassJudgeName(c, show.assignedJudges ?? []),
+    ...judgeKeyOf(c, show.assignedJudges ?? []),
     timeLimitSeconds: c.time_limit_seconds,
   }));
 
@@ -407,4 +408,21 @@ export function buildShowReportProps({
     ...(trialId !== 'all' ? { trialId } : {}),
     ...hosted,
   };
+}
+
+/** A class's judge by identity (assignment person, class judge, or show roster), when known. */
+function judgeKeyOf(
+  c: DbClass,
+  assignedJudges: ReadonlyArray<{ judgeId?: string | null; assignedClasses?: string[] | null }>
+): { judgeKey?: string } {
+  const assignments: unknown = (c as unknown as { judge_assignments?: unknown }).judge_assignments;
+  const first = Array.isArray(assignments)
+    ? (assignments[0] as Record<string, unknown>)
+    : undefined;
+  const personId = first && typeof first.person_id === 'string' ? first.person_id : undefined;
+  const classJudgeId = (c as unknown as { judge_id?: string | null }).judge_id ?? undefined;
+  const rosterId =
+    assignedJudges.find(j => j.assignedClasses?.includes(c.id))?.judgeId ?? undefined;
+  const key = personId ?? classJudgeId ?? rosterId;
+  return key ? { judgeKey: key } : {};
 }

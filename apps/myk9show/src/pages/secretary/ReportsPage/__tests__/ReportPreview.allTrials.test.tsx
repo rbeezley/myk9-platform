@@ -97,8 +97,39 @@ describe('ReportPreview with Trial = All Trials (MYK9-2717)', () => {
       await waitFor(() => {
         expect(doc?.querySelectorAll('.report-page').length).toBeGreaterThanOrEqual(2);
       });
+      // Not two empty pages, and not two copies of the first trial.
+      const texts = Array.from(doc?.querySelectorAll('.report-page') ?? []).map(page =>
+        (page.textContent ?? '').replace(/\s+/g, ' ').trim()
+      );
+      expect(texts.every(text => text.length > 0)).toBe(true);
+      expect(new Set(texts).size).toBe(texts.length);
     }
   );
+
+  it("prints each trial's own judge on the Judge's Certification", async () => {
+    render(
+      <ReportPreview
+        reportType="judges-certification"
+        show={show}
+        trials={trials}
+        classes={classes}
+        entries={entries}
+        trialId="all"
+        classId="all"
+        dogId="all"
+        sortOrder="run-order"
+        isLoading={false}
+        isError={false}
+        dataState="ready"
+      />
+    );
+    const frame = (await screen.findByTitle('Report Preview')) as HTMLIFrameElement;
+    await waitFor(() => {
+      const text = frame.contentDocument?.body.textContent ?? '';
+      expect(text).toContain('Judge One');
+      expect(text).toContain('Judge Two');
+    });
+  });
 
   it('says so, instead of leaving a blank frame, when the show has no trials', () => {
     render(

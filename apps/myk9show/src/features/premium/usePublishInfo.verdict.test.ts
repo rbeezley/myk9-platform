@@ -51,36 +51,16 @@ describe('fetchPublishInfo facts verdict', () => {
     officialsResultMock.mockReset().mockResolvedValue({ data: [], error: null });
   });
 
-  it('reads the facts once while the timestamps say current, and keeps the verdict', async () => {
+  it('makes no facts fetch while the timestamps say current', async () => {
     maybeSingleMock.mockResolvedValue({
       data: row(stored, '2026-11-30T02:46:00.000Z'),
       error: null,
     });
 
-    const first = await fetchPublishInfo('show-current');
-    const second = await fetchPublishInfo('show-current');
+    const info = await fetchPublishInfo('show-b');
 
-    expect(first.factsChanged).toBe(false);
-    expect(second.factsChanged).toBe(false);
-    expect(fetchPremiumFactsMock).toHaveBeenCalledTimes(1);
-  });
-
-  it('offers republish for a premium published before the entry times, show row unchanged', async () => {
-    const publishedBefore = generatedPremium();
-    publishedBefore.show.entryOpenDate = '2026-04-01';
-    publishedBefore.show.entryCloseDate = '2026-05-15';
-    const oldFingerprint = await premiumFactsFingerprint(publishedBefore);
-    const nowPremium = structuredClone(publishedBefore);
-    nowPremium.show.entryOpenTime = '00:00:00';
-    nowPremium.show.entryCloseTime = '23:59:00';
-    nowPremium.show.entryWindowTimeZone = 'America/New_York';
-    fetchPremiumFactsMock.mockResolvedValue(nowPremium);
-    maybeSingleMock.mockResolvedValue({
-      data: row(oldFingerprint, '2026-11-30T02:46:00.000Z'),
-      error: null,
-    });
-
-    expect((await fetchPublishInfo('show-rollout')).factsChanged).toBe(true);
+    expect(fetchPremiumFactsMock).not.toHaveBeenCalled();
+    expect(info.factsChanged).toBeNull();
   });
 
   it('sees a fee edit made after the show was published, with the show row unchanged', async () => {

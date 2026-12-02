@@ -13,18 +13,13 @@ vi.mock('@react-pdf/renderer', () => ({
 import { composeClosing } from '../PosterCover';
 
 describe('composeClosing', () => {
-  it('has nothing to show without a closing date', () => {
+  it('has nothing to show without a closing moment', () => {
     expect(composeClosing(null)).toEqual({ date: null });
   });
 
-  it('prints the date alone, whatever the stored shape', () => {
-    for (const stored of [
-      '2026-05-15',
-      '2026-05-15T00:00:00+00:00',
-      '2026-05-15T00:00:00Z',
-      '2026-05-15T17:00:00Z',
-    ]) {
-      expect(composeClosing(stored)).toEqual({ date: 'May 15, 2026' });
-    }
+  it('shows the premium facts text as it is, time and zone included', () => {
+    expect(composeClosing('Friday, May 15, 2026, 5:00 PM Central')).toEqual({
+      date: 'Friday, May 15, 2026, 5:00 PM Central',
+    });
   });
 });

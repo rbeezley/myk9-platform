@@ -62,8 +62,40 @@ const entries: EntryManagementEntry[] = [
   // Decided: a denied removal and a refunded no-show leave the list and the count.
   entry('RemovedDenied', { rawEntryStatus: 'withdrawn', refundDecision: 'denied' }),
   entry('AbsentRefunded', { rawEntryStatus: 'absent', refundAmount: 25 }),
-  // Not paid online: nothing for a person to decide in the app.
-  entry('AbsentCash', { rawEntryStatus: 'absent', paymentMethod: 'cash' }),
+  // MYK9-2683: paid at the desk. Not a refund to decide (no card payment to refund or deny), but
+  // listed until a refund is recorded on its form, whatever the removal.
+  entry('RemovedCheck', {
+    rawEntryStatus: 'withdrawn',
+    rawPaymentStatus: 'paid_by_check',
+    paymentStatus: PaymentStatus.PAID_BY_CHECK,
+    paymentMethod: 'check',
+  }),
+  entry('AbsentCash', {
+    rawEntryStatus: 'absent',
+    rawPaymentStatus: 'paid_by_cash',
+    paymentStatus: PaymentStatus.PAID_BY_CASH,
+    paymentMethod: 'cash',
+  }),
+  // A desk refund recorded on the form: decided, off the list.
+  entry('AbsentCashRefunded', {
+    rawEntryStatus: 'absent',
+    rawPaymentStatus: 'paid_by_cash',
+    paymentStatus: PaymentStatus.PAID_BY_CASH,
+    enrollmentPaymentStatus: PaymentStatus.REFUNDED,
+    paymentMethod: 'cash',
+  }),
+  // Unpaid: no money, nothing to decide or record.
+  entry('RemovedUnpaid', {
+    rawEntryStatus: 'withdrawn',
+    rawPaymentStatus: 'pending',
+    paymentStatus: PaymentStatus.PENDING,
+    paymentMethod: null,
+  }),
+  entry('RunningCheck', {
+    rawPaymentStatus: 'paid_by_check',
+    paymentStatus: PaymentStatus.PAID_BY_CHECK,
+    paymentMethod: 'check',
+  }),
   entry('Running'),
 ];
 
@@ -79,9 +111,17 @@ describe('refunds to decide: the pill, the menu and the Pulls list agree (MYK9-2
     expect(list.count).toBe(4);
   });
 
-  it('lists every row it counts, plus the decided exhibitor pull', () => {
+  it('lists every row it counts, plus the decided exhibitor pull and the desk-paid removals', () => {
     const listed = entries.filter(isPullsListEntry).map(row => row.id);
-    expect(listed).toEqual(['Pulled', 'Withdrawn', 'Removed', 'Absent', 'Denied']);
+    expect(listed).toEqual([
+      'Pulled',
+      'Withdrawn',
+      'Removed',
+      'Absent',
+      'Denied',
+      'RemovedCheck',
+      'AbsentCash',
+    ]);
     for (const row of findEntryRefundsToDecide(entries).rows) {
       expect(listed).toContain(row.entry.id);
     }
@@ -110,11 +150,23 @@ describe('refunds to decide: the pill, the menu and the Pulls list agree (MYK9-2
     // A row needing a decision is one whose Deny refund is not already the saved answer.
     const undecided = denyButtons.filter(button => button.getAttribute('aria-pressed') !== 'true');
     expect(undecided).toHaveLength(pill?.count ?? -1);
-    for (const words of ['Removed by the secretary', 'Absent']) {
-      expect(
-        screen.getByText(new RegExp(`^${words} · refund at the club's discretion$`))
-      ).toBeInTheDocument();
-    }
+    // MYK9-2683: a removal or no-show makes no refund promise the premium does not make.
+    expect(screen.getAllByText(/^Removed by the secretary$/)).toHaveLength(2);
+    // Two no-show summaries, plus the dog whose name is "Absent".
+    expect(screen.getAllByText(/^Absent$/)).toHaveLength(3);
+    expect(screen.queryByText(/refund at the club's discretion/)).not.toBeInTheDocument();
+    // MYK9-2683: a desk-paid row records its refund on the entry form, never through Stripe.
+    const formLinks = screen.getAllByRole('link', { name: 'Record refund on entry form' });
+    expect(formLinks.map(link => link.getAttribute('href'))).toEqual([
+      '/shows/show-1/entries?registration=reg-RemovedCheck',
+      '/shows/show-1/entries?registration=reg-AbsentCash',
+    ]);
+    expect(
+      screen.getByText('Paid by check. For no refund, there is nothing to record.')
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Paid by cash. For no refund, there is nothing to record.')
+    ).toBeInTheDocument();
   });
 
   it('the Pulls menu row carries the same count', () => {

@@ -217,6 +217,7 @@ export function RefundEntryDialog({
       Number.isFinite(Number(partialAmount)) &&
       Number(partialAmount) > 0 &&
       Number(partialAmount) <= fee);
+  const fullRefundBlocked = mode === 'full' && !suggestionLoading && !manualAmountValid;
 
   const handleOpenChange = (nextOpen: boolean) => {
     if (!nextOpen) {
@@ -360,6 +361,15 @@ export function RefundEntryDialog({
               <RadioGroupItem value="full" id="refund-full" />
               <Label htmlFor="refund-full">Full refund: ${fee.toFixed(2)}</Label>
             </div>
+            {fullRefundBlocked && (
+              // MYK9-2683: copy only. Says why Issue refund stays off on Full refund; when Full is
+              // allowed is unchanged (`manualAmountValid`).
+              <p id="refund-full-blocked" className="pl-6 text-xs text-muted-foreground">
+                {suggestion
+                  ? 'Full refund needs a withdrawal policy recorded at payment, and none was. Choose Partial amount and enter the amount.'
+                  : 'Full refund needs the withdrawal policy, which could not be checked. Choose Partial amount and enter the amount.'}
+              </p>
+            )}
             <div className="flex items-center space-x-2">
               <RadioGroupItem value="partial" id="refund-partial" />
               <Label htmlFor="refund-partial">Partial amount</Label>
@@ -407,6 +417,7 @@ export function RefundEntryDialog({
           <Button
             onClick={handleRefund}
             disabled={submitting || confirmingIdentity || suggestionLoading || !manualAmountValid}
+            aria-describedby={fullRefundBlocked ? 'refund-full-blocked' : undefined}
           >
             {/* Never "Refunding…" while the password prompt is up (MYK9-2682). */}
             {confirmingIdentity || (submitting && stepUpPromptPending)

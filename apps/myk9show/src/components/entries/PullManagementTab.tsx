@@ -71,7 +71,8 @@ export const PullManagementTab: React.FC<PullManagementTabProps> = ({
             Pull Management
           </h2>
           <p className="text-sm text-muted-foreground">
-            Pulls and withdrawals, and any paid removal or no-show with a refund to decide.
+            Pulls and withdrawals, and any paid removal or no-show with a refund to decide or
+            record.
           </p>
         </div>
         {onRefresh && (

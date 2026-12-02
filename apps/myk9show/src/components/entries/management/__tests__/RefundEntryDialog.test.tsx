@@ -291,6 +291,38 @@ describe('RefundEntryDialog — withdrawal policy pre-fill', () => {
     expect(screen.getByRole('button', { name: /issue refund/i })).toBeDisabled();
   });
 
+  it('says in one line why Issue refund is off on Full refund with no recorded policy (MYK9-2683)', async () => {
+    suggestionMock.mockReturnValue({
+      data: {
+        hasPolicy: false,
+        refundCents: 5000,
+        retainedCents: 0,
+        requiresManual: true,
+        reason: 'no_policy',
+        policy: null,
+      },
+    });
+    renderDialog();
+    const user = userEvent.setup();
+    const reason =
+      'Full refund needs a withdrawal policy recorded at payment, and none was. Choose Partial amount and enter the amount.';
+    // On Partial amount the button is off for the empty amount, which the field already shows.
+    expect(screen.queryByText(reason)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('radio', { name: /full refund/i }));
+
+    const issue = screen.getByRole('button', { name: /issue refund/i });
+    expect(issue).toBeDisabled();
+    expect(issue).toHaveAccessibleDescription(reason);
+  });
+
+  it('shows no reason line when Full refund is allowed', () => {
+    renderDialog();
+    expect(screen.getByRole('radio', { name: /full refund/i })).toBeChecked();
+    expect(screen.getByRole('button', { name: /issue refund/i })).toBeEnabled();
+    expect(screen.queryByText(/Full refund needs/)).not.toBeInTheDocument();
+  });
+
   it('allows an explicit partial refund when the policy lookup fails closed', async () => {
     suggestionMock.mockReturnValue({
       data: undefined,

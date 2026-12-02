@@ -8,6 +8,7 @@ import {
 } from '@/features/payments/pullReconciliation';
 import type { EntryManagementEntry } from '@/types/entry-management-types';
 import { PaymentStatus } from '@/types/show-registration-types';
+import { getEffectivePaymentStatus } from '@/utils/entryManagementUtils';
 import type { WaitingList } from './types';
 
 /** One paid entry that is no longer running, waiting for a person to decide its refund. */
@@ -80,10 +81,25 @@ export function findEntryRefundsToDecide(
 }
 
 /**
+ * MYK9-2683: the entry was paid at the desk (check or cash) and nothing has been refunded on it or
+ * its form. There is no card payment to refund or deny, so it is not a refund to decide; its
+ * refund is recorded on the entry form, which is where the Pulls row sends the secretary.
+ */
+export function isDeskPaidUnrefunded(entry: EntryManagementEntry): boolean {
+  if ((entry.refundAmount ?? 0) > 0 || entry.refundedAt) return false;
+  const status = getEffectivePaymentStatus(entry);
+  return status === PaymentStatus.PAID_BY_CHECK || status === PaymentStatus.PAID_BY_CASH;
+}
+
+/**
  * A row of the Entries "Pulls" list (MYK9-2099): every pull and withdrawal an exhibitor left,
  * decided or not, and every other removal (a secretary removal, a no-show) while its refund is
  * still to decide, or its saved decision could not be read. So every row
  * `findEntryRefundsToDecide` counts is on the list, and so is every row it could not judge.
+ *
+ * MYK9-2683: and every removal paid at the desk with nothing refunded yet, whatever its kind, so a
+ * check-paid dog removed by the secretary is on the list beside the card-paid ones. It is not
+ * counted: its refund is recorded on the entry form, not decided here.
  */
 export function isPullsListEntry(entry: EntryManagementEntry): boolean {
   const input = entryRefundInput(entry);
@@ -93,6 +109,7 @@ export function isPullsListEntry(entry: EntryManagementEntry): boolean {
   });
   return (
     isExhibitorRemoval(kind) ||
+    (kind !== null && isDeskPaidUnrefunded(entry)) ||
     refundToDecideRemoval(input) !== null ||
     refundDecisionUnknownRemoval(input) !== null
   );

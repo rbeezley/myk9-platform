@@ -26,6 +26,8 @@ export interface UserRoleWithDetails {
   /** The grant's own `club_id`; set on a show-pinned grant, whose scope id is the show. */
   club_id?: string | null;
   assigned_at?: string;
+  /** Grant expiry. Null or absent (an older cached copy) means no expiry. */
+  expires_at?: string | null;
   is_active: boolean;
 }
 

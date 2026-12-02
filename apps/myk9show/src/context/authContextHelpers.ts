@@ -16,9 +16,26 @@ export function getPrimaryRole(roles: UserRole[]): UserRole {
   return UserRole.EXHIBITOR;
 }
 
+/**
+ * The one rule for whether a grant counts: active and not past `expires_at`.
+ * A null, missing or unparseable `expires_at` means no expiry, so an older
+ * cached copy without the field still boots. Evaluated at call time (no timer):
+ * a grant that lapses mid-session drops on the next role evaluation.
+ */
+export function isGrantCurrent(
+  ur: Pick<UserRoleWithDetails, 'is_active' | 'expires_at'>,
+  now: number = Date.now()
+): boolean {
+  if (!ur.is_active) return false;
+  if (!ur.expires_at) return true;
+  const expiresAt = Date.parse(ur.expires_at);
+  return Number.isNaN(expiresAt) || expiresAt > now;
+}
+
 export function buildActiveRoleScopes(roles: UserRoleWithDetails[], userId: string): RoleScope[] {
+  const now = Date.now();
   return roles
-    .filter(ur => ur.is_active && ur.scope_type && ur.scope_id)
+    .filter(ur => isGrantCurrent(ur, now) && ur.scope_type && ur.scope_id)
     .map(ur => ({
       userId,
       roleId: ur.role?.name || ur.role_id,
@@ -31,10 +48,11 @@ export function buildActiveRoleScopes(roles: UserRoleWithDetails[], userId: stri
 
 export function getUniqueActiveRoleNames(roles: UserRoleWithDetails[]): UserRole[] {
   const validRoleNames = new Set(Object.values(UserRole));
+  const now = Date.now();
   return Array.from(
     new Set(
       roles
-        .filter(ur => ur.is_active)
+        .filter(ur => isGrantCurrent(ur, now))
         .map(ur => ur.role?.name)
         .filter((name): name is UserRole => !!name && validRoleNames.has(name as UserRole))
     )

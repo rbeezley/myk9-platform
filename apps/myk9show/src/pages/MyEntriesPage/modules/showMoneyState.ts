@@ -21,7 +21,7 @@ import {
 } from '@/services/database/entries/userEntriesRead';
 import { getOrderOnlinePrompt, getOrderPayAtShowPrompt } from './myEntryOrderBalance';
 import { isPastShowEntry } from './myEntriesStats.helpers';
-import type { MyEntry } from './my-entries-types';
+import type { EntryClass, MyEntry } from './my-entries-types';
 
 /**
  * `unknown` is not "nothing owed" and not an error: it is the state where the
@@ -153,8 +153,18 @@ export interface RefundNote {
    * a refund whose amount we cannot vouch for, and only one of them is true.
    */
   amountCents: number | null;
-  date: Date;
+  /** Null when the refund was recorded with an amount but no date. */
+  date: Date | null;
   kind: RefundKind;
+}
+
+function latestDate(a: Date | null, b: Date | null): Date | null {
+  return a && b ? (a > b ? a : b) : (a ?? b);
+}
+
+/** A withdrawn or pulled class with a recorded refund prints it on its own row. */
+export function hasOwnRefundNote(cls: Pick<EntryClass, 'status' | 'refundAmount'>): boolean {
+  return (cls.status === 'withdrawn' || cls.status === 'scratched') && (cls.refundAmount ?? 0) > 0;
 }
 
 /**
@@ -177,17 +187,21 @@ export function refundNotesByDog(
   const confirmed = isMoneyConfirmed(source);
   // Aggregate first, classify last: a dog refunded on two orders is "fully"
   // refunded only against the fees of BOTH orders (Codex review on PR #2198).
-  const totals: Record<string, { amountCents: number; feeCents: number; date: Date }> = {};
+  const totals: Record<string, { amountCents: number; feeCents: number; date: Date | null }> = {};
   for (const order of orders) {
     for (const dog of order.dogs) {
       const amount = dog.refundAmount ?? 0;
-      if (amount <= 0 || !dog.refundedAt) continue;
-      const feeCents = dog.classes.reduce((sum, cls) => sum + Math.round(cls.fee * 100), 0);
+      if (amount <= 0) continue;
+      // A class that prints its own refund is out of BOTH sides of the
+      // comparison: its refund is already excluded from the dog's amount.
+      const feeCents = dog.classes
+        .filter(cls => !hasOwnRefundNote(cls))
+        .reduce((sum, cls) => sum + Math.round(cls.fee * 100), 0);
       const prior = totals[dog.dogId];
       totals[dog.dogId] = {
         amountCents: (prior?.amountCents ?? 0) + Math.round(amount * 100),
         feeCents: (prior?.feeCents ?? 0) + feeCents,
-        date: prior && prior.date > dog.refundedAt ? prior.date : dog.refundedAt,
+        date: latestDate(prior?.date ?? null, dog.refundedAt ?? null),
       };
     }
   }
@@ -223,17 +237,16 @@ export function refundNotesByClass(
   for (const order of orders) {
     for (const dog of order.dogs) {
       for (const cls of dog.classes) {
-        if (cls.status !== 'withdrawn' && cls.status !== 'scratched') continue;
-        const amount = cls.refundAmount ?? 0;
-        if (amount <= 0 || !cls.refundedAt) continue;
-        const amountCents = Math.round(amount * 100);
+        if (!hasOwnRefundNote(cls)) continue;
+        const amountCents = Math.round((cls.refundAmount ?? 0) * 100);
+        const date = cls.refundedAt ?? null;
         notes[cls.id] = confirmed
           ? {
               amountCents,
-              date: cls.refundedAt,
+              date,
               kind: amountCents >= Math.round(cls.fee * 100) ? 'full' : 'partial',
             }
-          : { amountCents: null, date: cls.refundedAt, kind: 'unknown' };
+          : { amountCents: null, date, kind: 'unknown' };
       }
     }
   }

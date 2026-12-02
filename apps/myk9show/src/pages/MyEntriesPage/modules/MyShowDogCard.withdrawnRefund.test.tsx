@@ -119,6 +119,38 @@ describe('MyShowDogCard — a withdrawn, refunded class beside a live one', () =
     expect(screen.getByText('Partial refund of $10.00 issued Dec 1.')).toBeInTheDocument();
   });
 
+  it('calls a full refund of the live class full, not partial, beside a refunded withdrawn row', () => {
+    renderRows([
+      madeupRow('mon', 'Monday Interior Novice B', 'confirmed', 30, {
+        amount: 30,
+        on: '2026-12-01',
+      }),
+      withdrawnRefunded(),
+    ]);
+
+    expect(rowFor('Sunday Container Novice A')).toHaveTextContent('Refunded $30.00 on Dec 1.');
+    expect(screen.getByText('Refunded $30.00 on Dec 1.', { selector: 'p' })).toBeInTheDocument();
+    expect(screen.queryByText(/Partial refund/)).not.toBeInTheDocument();
+  });
+
+  it('shows a recorded refund even when its date is missing', () => {
+    const row = withdrawnRefunded();
+    delete row.refundedAt;
+    renderRows([live(), row]);
+
+    expect(rowFor('Sunday Container Novice A')).toHaveTextContent(/Refunded \$30\.00\.(?! on)/);
+  });
+
+  it('acknowledges an undated refund without its amount on an unconfirmed read', () => {
+    const row = withdrawnRefunded();
+    delete row.refundedAt;
+    renderRows([live(), row], 'replica-after-error');
+
+    const text = rowFor('Sunday Container Novice A');
+    expect(text).toHaveTextContent('A refund was issued.');
+    expect(text).not.toHaveTextContent('$30.00');
+  });
+
   it('withholds the amount when the read is unconfirmed, keeping the fact', () => {
     renderRows([live(), withdrawnRefunded()], 'replica-after-error');
 

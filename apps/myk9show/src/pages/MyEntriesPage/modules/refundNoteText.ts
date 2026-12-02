@@ -11,10 +11,11 @@ import type { RefundNote } from './showMoneyState';
 
 export function refundNoteText(note: RefundNote): string {
   if (note.kind === 'unknown' || note.amountCents === null) {
-    return `A refund was issued ${formatMonthDay(note.date)}. The amount is shown once we can confirm it.`;
+    return `A refund was issued${note.date ? ` ${formatMonthDay(note.date)}` : ''}. The amount is shown once we can confirm it.`;
   }
   const amount = formatPaymentCents(note.amountCents, 'USD');
-  return note.kind === 'partial'
-    ? `Partial refund of ${amount} issued ${formatMonthDay(note.date)}.`
-    : `Refunded ${amount} on ${formatMonthDay(note.date)}.`;
+  if (note.kind === 'partial') {
+    return `Partial refund of ${amount}${note.date ? ` issued ${formatMonthDay(note.date)}` : ''}.`;
+  }
+  return `Refunded ${amount}${note.date ? ` on ${formatMonthDay(note.date)}` : ''}.`;
 }

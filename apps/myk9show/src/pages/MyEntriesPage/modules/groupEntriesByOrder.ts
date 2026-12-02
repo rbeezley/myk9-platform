@@ -137,10 +137,14 @@ function isRowRefundOnSettledClass(row: MyEntry): boolean {
 /** Stamp the row's refund onto its single class, so the class row can say it. */
 function withRowRefund(row: MyEntry): EntryClass[] {
   const [only] = row.classes;
-  if (row.classes.length !== 1 || only.refundedAt || !row.refundedAt || !(row.refundAmount ?? 0)) {
-    return row.classes;
-  }
-  return [{ ...only, refundAmount: row.refundAmount ?? null, refundedAt: row.refundedAt }];
+  if (row.classes.length !== 1 || only.refundAmount || !(row.refundAmount ?? 0)) return row.classes;
+  return [
+    {
+      ...only,
+      refundAmount: row.refundAmount ?? null,
+      ...(row.refundedAt ? { refundedAt: row.refundedAt } : {}),
+    },
+  ];
 }
 
 function mergeRefund(order: OrderAccum, row: MyEntry): void {

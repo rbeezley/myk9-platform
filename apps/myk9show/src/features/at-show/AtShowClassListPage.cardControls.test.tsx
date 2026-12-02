@@ -17,8 +17,12 @@ vi.mock('@/services/replication', () => ({
     sync: vi.fn(),
     subscribe: vi.fn(() => vi.fn()),
   },
-  replicatedShowsTable: { getShowById: vi.fn(), subscribe: vi.fn(() => vi.fn()) },
-  replicatedTrialsTable: { getTrialsByShow: vi.fn(), subscribe: vi.fn(() => vi.fn()) },
+  replicatedShowsTable: { getShowById: vi.fn(), get: vi.fn(), subscribe: vi.fn(() => vi.fn()) },
+  replicatedTrialsTable: {
+    getTrialsByShow: vi.fn(),
+    getTrialById: vi.fn(),
+    subscribe: vi.fn(() => vi.fn()),
+  },
   replicatedClassesTable: {
     getClassesByTrial: vi.fn(),
     getClassById: vi.fn(async () => null),
@@ -144,6 +148,11 @@ beforeEach(() => {
     { id: 'trial-1', name: 'Trial 1', trialNumber: 'Trial 1', date: '2026-06-01' },
   ] as never);
   vi.mocked(replicatedClassesTable.getClassesByTrial).mockResolvedValue(CLASSES as never);
+  vi.mocked(replicatedTrialsTable.getTrialById).mockResolvedValue({
+    id: 'trial-1',
+    showId: 'show-1',
+  } as never);
+  vi.mocked(replicatedShowsTable.get).mockResolvedValue({ id: 'show-1' } as never);
   vi.mocked(replicatedEntriesTable.getEntriesByShow).mockResolvedValue([] as never);
 });
 

@@ -6,6 +6,18 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useEffect } from 'react';
 import { act, render, screen, waitFor } from '@/test/utils/testUtils';
 
+const sheetReplicas = vi.hoisted(() => {
+  const listeners = new Set<() => void>();
+  return {
+    trial: { id: 't1', showId: 's1' } as Record<string, unknown> | null,
+    show: { id: 's1' } as Record<string, unknown> | null,
+    listeners,
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+});
 const replica = vi.hoisted(() => {
   const rows = new Map<string, Record<string, unknown>>();
   return {
@@ -15,6 +27,14 @@ const replica = vi.hoisted(() => {
   };
 });
 vi.mock('@/services/replication', () => ({
+  replicatedTrialsTable: {
+    getTrialById: vi.fn(async () => sheetReplicas.trial),
+    subscribe: sheetReplicas.subscribe,
+  },
+  replicatedShowsTable: {
+    get: vi.fn(async () => sheetReplicas.show),
+    subscribe: sheetReplicas.subscribe,
+  },
   replicatedClassesTable: {
     getClassById: replica.getClassById,
     subscribe: replica.subscribe,
@@ -80,6 +100,9 @@ describe('useDeskMaxTimeGate (MYK9-2700)', () => {
     replica.rows.clear();
     access.canManageClasses = true;
     dialogProps.latest = null;
+    sheetReplicas.trial = { id: 't1', showId: 's1' };
+    sheetReplicas.show = { id: 's1' };
+    sheetReplicas.listeners.clear();
     sheetKey.lookup.mockReset();
     sheetKey.lookup.mockResolvedValue('AKC_SCENT_WORK');
   });
@@ -150,6 +173,24 @@ describe('useDeskMaxTimeGate (MYK9-2700)', () => {
     await waitFor(() => expect(gate.current?.blocking).toBe(true));
     expect(dialogProps.latest?.isOpen).toBe(false);
     await act(async () => answer('AKC_SCENT_WORK'));
+    await waitFor(() => expect(dialogProps.latest?.isOpen).toBe(true));
+    expect(dialogProps.latest).toMatchObject({ classData: { per_area_times: true } });
+  });
+
+  it('stays pending on a cold device until the trial and show arrive, then asks per area', async () => {
+    seed();
+    sheetReplicas.trial = null;
+    sheetReplicas.show = null;
+    const gate = setup();
+    await waitFor(() => expect(gate.current?.blocking).toBe(true));
+    await waitFor(() => expect(sheetReplicas.listeners.size).toBeGreaterThan(0));
+    expect(sheetKey.lookup).not.toHaveBeenCalled();
+    expect(dialogProps.latest?.isOpen).toBe(false);
+    expect(gate.current?.lookupFailed).toBe(false);
+
+    sheetReplicas.trial = { id: 't1', showId: 's1' };
+    sheetReplicas.show = { id: 's1' };
+    act(() => sheetReplicas.listeners.forEach(listener => listener()));
     await waitFor(() => expect(dialogProps.latest?.isOpen).toBe(true));
     expect(dialogProps.latest).toMatchObject({ classData: { per_area_times: true } });
   });

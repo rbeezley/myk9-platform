@@ -4,46 +4,11 @@
  * MaxTimeDialog, which saves through the class replica. Anyone the ringside gate
  * does not ask (not a judge or admin, or a judge confirmed unassigned) is never held.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { MaxTimeDialog } from '@/features/at-show/slots/MaxTimeDialog';
+import { usePerAreaMaxTimes } from '@/features/at-show/usePerAreaMaxTimes';
 import { useMaxTimeGate } from '@/features/at-show/useMaxTimeGate';
 import { useRingsideEffectiveRole } from '@/features/at-show/useRingsideEffectiveRole';
-import { scoresheetKeyForClass } from './types';
-
-type PerAreaLookup = { status: 'pending' | 'failed' } | { status: 'ready'; perArea: boolean };
-
-/**
- * AKC Scent Work and ASCA time each area against its own max (as the entry list does).
- * The form fixes its inputs when it opens, so the dialog waits for this to be ready.
- */
-function usePerAreaTimes(
-  trialId: string | undefined,
-  className: string | undefined,
-  attempt: number
-): PerAreaLookup {
-  const key = `${trialId ?? ''}|${className ?? ''}|${attempt}`;
-  const [result, setResult] = useState<({ key: string } & PerAreaLookup) | null>(null);
-  useEffect(() => {
-    if (!trialId || !className) return;
-    let cancelled = false;
-    scoresheetKeyForClass(trialId, className)
-      .then(sheet => {
-        if (cancelled) return;
-        setResult({
-          key,
-          status: 'ready',
-          perArea: sheet === 'AKC_SCENT_WORK' || sheet === 'ASCA_SCENT_DETECTION',
-        });
-      })
-      .catch(() => {
-        if (!cancelled) setResult({ key, status: 'failed' });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [trialId, className, key]);
-  return result?.key === key ? result : { status: 'pending' };
-}
 
 export function useDeskMaxTimeGate(
   classId: string | undefined,
@@ -64,7 +29,7 @@ export function useDeskMaxTimeGate(
     setMaxTimeRequiredWarning: setRequired,
   });
   const live = classes?.[0];
-  const lookup = usePerAreaTimes(live?.trialId, live?.name, attempt);
+  const lookup = usePerAreaMaxTimes(live?.trialId, live?.name, blocking, attempt);
   const lookupFailed = lookup.status === 'failed';
   const close = useCallback(() => {
     setOpen(false);

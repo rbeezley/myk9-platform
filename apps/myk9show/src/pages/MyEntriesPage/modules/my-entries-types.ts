@@ -19,6 +19,13 @@ export interface EntryClass {
   /** Source entry id when this class was created by a move-up. */
   movedFromEntryId?: string | null | undefined;
   deletedAt?: string | null | undefined;
+  /**
+   * Refund recorded against THIS entry row (dollars) and when. A refund belongs
+   * to the entry it was issued for, so a withdrawn class can say so on its own
+   * row instead of the note landing under a live one (MYK9-2674).
+   */
+  refundAmount?: number | null | undefined;
+  refundedAt?: Date | undefined;
   /** Status of this entry row; dog/order summaries may be dominated by a sibling row. */
   entryStatus?: EntryStatus | undefined;
   /** Canonical kind retained beside the lossy UI enum for honest display copy. */
@@ -139,11 +146,14 @@ export interface MyEntryDogGroup {
   /** Dominant canonical kind retained beside the lossy UI enum. */
   entryStatusKind?: EntryStatusKind | undefined;
   /**
-   * Refund recorded against THIS dog's rows (dollars), or null. Kept per dog so
-   * a two-dog order refunded for one dog never paints the other dog's card.
+   * Refund recorded against THIS dog's rows (dollars) that no single class
+   * carries, or null. A one-class row's refund lives on that class instead, so
+   * `refundNotesByDog` / `refundNotesByClass` place it from the classes as they
+   * are NOW (a check-in pull moves it without a reload, MYK9-2674). Kept per dog
+   * so a two-dog order refunded for one dog never paints the other dog's card.
    */
   refundAmount?: number | null | undefined;
-  /** Latest refund date across this dog's rows. */
+  /** Latest refund date across this dog's rows that no single class carries. */
   refundedAt?: Date | undefined;
 }
 

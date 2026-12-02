@@ -42,7 +42,12 @@ import {
   paidStripHeadline,
   type PaidStripPayment,
 } from './paidStripSeen';
-import { deriveShowMoneyState, refundNotesByDog, type ShowMoneyKind } from './showMoneyState';
+import {
+  deriveShowMoneyState,
+  refundNotesByClass,
+  refundNotesByDog,
+  type ShowMoneyKind,
+} from './showMoneyState';
 import { UnconfirmedReadNotice } from './UnconfirmedReadNotice';
 
 export interface MyShowGroupProps {
@@ -127,6 +132,7 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
   const money = deriveShowMoneyState(group.orders, now, source);
   const moneyUnknown = money.kind === 'unknown';
   const refunds = refundNotesByDog(group.orders, source);
+  const classRefunds = refundNotesByClass(group.orders, source);
   // The paid strip quotes a dollar amount and a date, so it is money under the
   // same gate — `derivePaidStrip` is skipped outright rather than rendered and
   // hidden, so there is no figure in the tree to leak.
@@ -429,6 +435,7 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
                 showTrialNumber={showTrialNumber}
                 showId={group.showId}
                 refundNote={refunds[dog.dogId]}
+                classRefunds={classRefunds}
                 isPendingReview={
                   !isPastShow &&
                   dog.entryStatus === EntryStatus.PENDING &&

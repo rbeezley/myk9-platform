@@ -21,7 +21,8 @@ import {
 } from '@/services/database/entries/userEntriesRead';
 import { getOrderOnlinePrompt, getOrderPayAtShowPrompt } from './myEntryOrderBalance';
 import { isPastShowEntry } from './myEntriesStats.helpers';
-import type { MyEntry } from './my-entries-types';
+import type { EntryClass, MyEntry } from './my-entries-types';
+import { isRefundOwnedByRow, type RefundPlacementClass } from './refundPlacement';
 
 /**
  * `unknown` is not "nothing owed" and not an error: it is the state where the
@@ -153,8 +154,20 @@ export interface RefundNote {
    * a refund whose amount we cannot vouch for, and only one of them is true.
    */
   amountCents: number | null;
-  date: Date;
+  /** Null when the refund was recorded with an amount but no date. */
+  date: Date | null;
   kind: RefundKind;
+}
+
+function latestDate(a: Date | null, b: Date | null): Date | null {
+  return a && b ? (a > b ? a : b) : (a ?? b);
+}
+
+/** A withdrawn, scratched or pulled class with a recorded refund prints it on its own row. */
+export function hasOwnRefundNote(
+  cls: RefundPlacementClass & Pick<EntryClass, 'refundAmount'>
+): boolean {
+  return isRefundOwnedByRow(cls) && (cls.refundAmount ?? 0) > 0;
 }
 
 /**
@@ -177,22 +190,36 @@ export function refundNotesByDog(
   const confirmed = isMoneyConfirmed(source);
   // Aggregate first, classify last: a dog refunded on two orders is "fully"
   // refunded only against the fees of BOTH orders (Codex review on PR #2198).
-  const totals: Record<string, { amountCents: number; feeCents: number; date: Date }> = {};
+  const totals: Record<string, { amountCents: number; feeCents: number; date: Date | null }> = {};
   for (const order of orders) {
     for (const dog of order.dogs) {
-      const amount = dog.refundAmount ?? 0;
-      if (amount <= 0 || !dog.refundedAt) continue;
-      const feeCents = dog.classes.reduce((sum, cls) => sum + Math.round(cls.fee * 100), 0);
+      // MYK9-2674: from the classes as they are NOW, so a check-in pull (or its
+      // rollback) moves a refund between the row and the dog without a reload.
+      // A class that prints its own refund is out of BOTH sides of the comparison.
+      const footerClasses = dog.classes.filter(cls => !hasOwnRefundNote(cls));
+      const classRefunds = footerClasses.filter(cls => (cls.refundAmount ?? 0) > 0);
+      const amount =
+        (dog.refundAmount ?? 0) +
+        classRefunds.reduce((sum, cls) => sum + (cls.refundAmount ?? 0), 0);
+      // Fees count from EVERY order, refunded or not: a dog's refund on one order
+      // is full only against the footer fees of all its orders. A dog whose total
+      // footer refund is zero gets no note (below).
+      const feeCents = footerClasses.reduce((sum, cls) => sum + Math.round(cls.fee * 100), 0);
+      const date = classRefunds.reduce<Date | null>(
+        (latest, cls) => latestDate(latest, cls.refundedAt ?? null),
+        dog.refundedAt ?? null
+      );
       const prior = totals[dog.dogId];
       totals[dog.dogId] = {
         amountCents: (prior?.amountCents ?? 0) + Math.round(amount * 100),
         feeCents: (prior?.feeCents ?? 0) + feeCents,
-        date: prior && prior.date > dog.refundedAt ? prior.date : dog.refundedAt,
+        date: latestDate(prior?.date ?? null, date),
       };
     }
   }
   const notes: Record<string, RefundNote> = {};
   for (const [dogId, total] of Object.entries(totals)) {
+    if (total.amountCents <= 0) continue;
     notes[dogId] = confirmed
       ? {
           amountCents: total.amountCents,
@@ -203,6 +230,38 @@ export function refundNotesByDog(
         // the fact the exhibitor most needs — but its amount and its
         // partial/full classification do not.
         { amountCents: null, date: total.date, kind: 'unknown' };
+  }
+  return notes;
+}
+
+/**
+ * MYK9-2674: refund notes for withdrawn or pulled entries, keyed by the class
+ * row's id. A refund is a fact about the entry it was issued for, so it prints
+ * on that row ("withdrawn", then "Refunded $30.00 on Dec 1.") and never under a
+ * live class. Same money gate as `refundNotesByDog`: unconfirmed rows keep the
+ * fact that a refund happened but not its amount.
+ */
+export function refundNotesByClass(
+  orders: MyEntry[],
+  source: UserEntriesSource
+): Record<string, RefundNote> {
+  const confirmed = isMoneyConfirmed(source);
+  const notes: Record<string, RefundNote> = {};
+  for (const order of orders) {
+    for (const dog of order.dogs) {
+      for (const cls of dog.classes) {
+        if (!hasOwnRefundNote(cls)) continue;
+        const amountCents = Math.round((cls.refundAmount ?? 0) * 100);
+        const date = cls.refundedAt ?? null;
+        notes[cls.id] = confirmed
+          ? {
+              amountCents,
+              date,
+              kind: amountCents >= Math.round(cls.fee * 100) ? 'full' : 'partial',
+            }
+          : { amountCents: null, date, kind: 'unknown' };
+      }
+    }
   }
   return notes;
 }

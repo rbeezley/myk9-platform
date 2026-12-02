@@ -18,7 +18,7 @@ import { EntryStatus } from '@/types/show-registration-types';
 import type { EntryStatusKind } from '@/services/entryDisplay/entryDisplaySelectors';
 import { buildOrderBalance } from './myEntryOrderBalance';
 import { trialZonesOf } from './showPastInZones';
-import type { MyEntry, MyEntryDogGroup } from './my-entries-types';
+import type { EntryClass, MyEntry, MyEntryDogGroup } from './my-entries-types';
 
 // Highest-priority status wins when merging class rows for the same dog, and
 // again when merging dogs for the same order.
@@ -118,11 +118,28 @@ interface OrderAccum {
  */
 /** Same fold, per DOG: the refund note belongs to the dog whose row it was. */
 function mergeDogRefund(dog: MyEntryDogGroup, row: MyEntry): void {
+  // MYK9-2674: a one-class row's refund is stamped on that class (`withRowRefund`),
+  // and the notes place it from the class's CURRENT state at render. Only a refund
+  // no single class carries is folded into the dog here.
+  if (row.classes.length === 1 || row.classes.some(cls => (cls.refundAmount ?? 0) > 0)) return;
   const amount = row.refundAmount ?? 0;
   if (amount > 0) dog.refundAmount = (dog.refundAmount ?? 0) + amount;
   if (row.refundedAt && (!dog.refundedAt || row.refundedAt > dog.refundedAt)) {
     dog.refundedAt = row.refundedAt;
   }
+}
+
+/** Stamp the row's refund onto its single class, so the class row can say it. */
+function withRowRefund(row: MyEntry): EntryClass[] {
+  const [only] = row.classes;
+  if (row.classes.length !== 1 || only.refundAmount || !(row.refundAmount ?? 0)) return row.classes;
+  return [
+    {
+      ...only,
+      refundAmount: row.refundAmount ?? null,
+      ...(row.refundedAt ? { refundedAt: row.refundedAt } : {}),
+    },
+  ];
 }
 
 function mergeRefund(order: OrderAccum, row: MyEntry): void {
@@ -213,7 +230,7 @@ export function groupEntriesByOrder(rawEntries: MyEntry[], now: Date = new Date(
       dog.entryStatus = dominantStatus(dog.entryStatus, row.entryStatus);
       dog.armband = dog.armband ?? row.armband;
     }
-    dog.classes.push(...row.classes);
+    dog.classes.push(...withRowRefund(row));
     mergeDogRefund(dog, row);
   }
 

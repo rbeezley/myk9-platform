@@ -19,8 +19,6 @@ import { ArmbandBadge } from '@/components/common/ArmbandBadge';
 import { ClipboardCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { StatusBadge } from '@/components/status';
-import { formatPaymentCents } from '@/features/payments/moneyPresentation';
-import { formatMonthDay } from '@/lib/format/dates';
 import type { ResultCardModel } from '@/features/result-card';
 import { deriveDayCheckInTargets, type DayCheckInContext } from './dayCheckIn';
 import type { MyShowClass, MyShowDog } from './groupEntriesByShow';
@@ -32,6 +30,7 @@ import { dogCardAnchorId } from './dogCardAnchor';
 import { armbandLabel, PENDING_REVIEW_REASSURANCE } from './myShowsCopy';
 import { formatArmbandDisplay, UNASSIGNED_ARMBAND_DISPLAY } from '@/utils/armbandUtils';
 import type { RefundNote } from './showMoneyState';
+import { refundNoteText } from './refundNoteText';
 
 export interface MyShowDogCardProps {
   dog: MyShowDog;
@@ -49,6 +48,8 @@ export interface MyShowDogCardProps {
   showId: string;
   /** Refund recorded against this dog's order, if any. */
   refundNote?: RefundNote | undefined;
+  /** classRowId -> refund note, for withdrawn or pulled rows (MYK9-2674). */
+  classRefunds?: Record<string, RefundNote> | undefined;
   /** The dog's entry is still awaiting the secretary. */
   isPendingReview: boolean;
   seenResultReleaseKeys: Set<string>;
@@ -71,6 +72,7 @@ const MyShowDogCardComponent: React.FC<MyShowDogCardProps> = ({
   showTrialNumber,
   showId,
   refundNote,
+  classRefunds,
   isPendingReview,
   seenResultReleaseKeys,
   onCheckInDay,
@@ -146,6 +148,7 @@ const MyShowDogCardComponent: React.FC<MyShowDogCardProps> = ({
             dogName={dog.dogName}
             onPaper={cls.classId ? paperClassIds?.has(cls.classId) === true : false}
             order={ordersById[cls.orderId]}
+            refundNote={classRefunds?.[cls.id]}
             checkInContext={checkInContext}
             showTrialNumber={showTrialNumber}
             showId={showId}
@@ -162,15 +165,7 @@ const MyShowDogCardComponent: React.FC<MyShowDogCardProps> = ({
 
       {/* A refund is a fact about this dog, not a chip: it changes nothing the
           exhibitor has to do, and the show's money word stays "Paid". */}
-      {refundNote && (
-        <p className="myk9-entries-dog-note">
-          {refundNote.kind === 'unknown' || refundNote.amountCents === null
-            ? `A refund was issued ${formatMonthDay(refundNote.date)}. The amount is shown once we can confirm it.`
-            : refundNote.kind === 'partial'
-              ? `Partial refund of ${formatPaymentCents(refundNote.amountCents, 'USD')} issued ${formatMonthDay(refundNote.date)}.`
-              : `Refunded ${formatPaymentCents(refundNote.amountCents, 'USD')} on ${formatMonthDay(refundNote.date)}.`}
-        </p>
-      )}
+      {refundNote && <p className="myk9-entries-dog-note">{refundNoteText(refundNote)}</p>}
 
       {isPendingReview && <p className="myk9-entries-dog-note">{PENDING_REVIEW_REASSURANCE}</p>}
     </div>

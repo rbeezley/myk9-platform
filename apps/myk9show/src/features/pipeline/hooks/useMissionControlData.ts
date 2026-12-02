@@ -114,6 +114,7 @@ export function useMissionControlData() {
         scored_count: cls.completedEntries ?? 0,
         is_scoring_finalized: isScoringFinalized,
         is_results_reviewed: isResultsReviewed,
+        is_results_released: Boolean(cls.resultsReleasedAt),
         start_time: cls.startTime || null,
         planned_start_time: null, // Not tracked on TrialClass
         display_order: cls.displayOrder ?? null,

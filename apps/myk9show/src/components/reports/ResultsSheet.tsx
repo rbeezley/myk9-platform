@@ -11,15 +11,11 @@ import {
   buildReportOrgTitle,
 } from '@/lib/reports/reportUtils';
 import { formatArmbandDisplay } from '@/utils/armbandUtils';
+import { savedTimeText as sharedSavedTimeText } from '@/lib/reports/savedTime';
 import { TrialInfoBox } from './TrialInfoBox';
 
-/**
- * A time prints only when one was saved. 0 and null both mean none (an NQ, absent or excused run
- * is stored without a time), the same rule the judge's record uses (`toEntryRow.timeLabel` in
- * `features/results-tab/buildResultsClassRows`).
- */
 const savedTimeText = (seconds: number | null | undefined): string =>
-  seconds ? formatReportTime(seconds) : '';
+  sharedSavedTimeText(seconds, formatReportTime);
 
 export const ResultsSheet: React.FC<ReportProps> = ({
   showName,

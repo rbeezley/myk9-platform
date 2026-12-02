@@ -8,6 +8,7 @@ import React from 'react';
 import { formatTrialLabel } from '@myk9/core';
 import { formatArmband } from '@myk9/ringside';
 import type { PrintClassInfo, PrintReportEntry } from './print-types';
+import { savedTimeText } from '@/lib/reports/savedTime';
 import { judgeNameOrUnsetLabel } from '@/utils/classJudgeDisplay';
 
 const printTrialLabel = (classInfo: PrintClassInfo): string =>
@@ -136,7 +137,10 @@ export const ResultsReport: React.FC<TemplateProps> = ({ classInfo, entries }) =
 
   return (
     <div className="print-report">
-      <PrintHeader title="Preliminary Results" showName={classInfo.showName} />
+      <PrintHeader
+        title={classInfo.resultsReleased ? 'Results' : 'Preliminary Results'}
+        showName={classInfo.showName}
+      />
       <InfoBox classInfo={classInfo} />
       <table className="print-table with-margin">
         <thead>
@@ -165,7 +169,9 @@ export const ResultsReport: React.FC<TemplateProps> = ({ classInfo, entries }) =
                   {getResultStatusText(entry.resultText)}
                 </td>
                 <td>{entry.faultCount ?? 0}</td>
-                <td className="time-cell">{formatReportTime(entry.searchTimeSeconds)}</td>
+                <td className="time-cell">
+                  {savedTimeText(entry.searchTimeSeconds, formatReportTime)}
+                </td>
               </tr>
             );
           })}

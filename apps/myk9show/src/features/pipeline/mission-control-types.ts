@@ -76,6 +76,8 @@ export interface ClassPipelineItem {
   is_scoring_finalized: boolean;
   /** True when secretary has reviewed results (enables Publish action) */
   is_results_reviewed: boolean;
+  /** True once results are released to exhibitors (`results_released_at` is set) */
+  is_results_released?: boolean;
   start_time: string | null;
   planned_start_time: string | null;
   /** Secretary-controlled sort order within the trial (for Kanban reorder) */

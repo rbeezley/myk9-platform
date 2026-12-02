@@ -22,6 +22,7 @@ import {
 import { getOrderOnlinePrompt, getOrderPayAtShowPrompt } from './myEntryOrderBalance';
 import { isPastShowEntry } from './myEntriesStats.helpers';
 import type { EntryClass, MyEntry } from './my-entries-types';
+import { isRefundOwnedByRow, type RefundPlacementClass } from './refundPlacement';
 
 /**
  * `unknown` is not "nothing owed" and not an error: it is the state where the
@@ -162,9 +163,11 @@ function latestDate(a: Date | null, b: Date | null): Date | null {
   return a && b ? (a > b ? a : b) : (a ?? b);
 }
 
-/** A withdrawn or pulled class with a recorded refund prints it on its own row. */
-export function hasOwnRefundNote(cls: Pick<EntryClass, 'status' | 'refundAmount'>): boolean {
-  return (cls.status === 'withdrawn' || cls.status === 'scratched') && (cls.refundAmount ?? 0) > 0;
+/** A withdrawn, scratched or pulled class with a recorded refund prints it on its own row. */
+export function hasOwnRefundNote(
+  cls: RefundPlacementClass & Pick<EntryClass, 'refundAmount'>
+): boolean {
+  return isRefundOwnedByRow(cls) && (cls.refundAmount ?? 0) > 0;
 }
 
 /**

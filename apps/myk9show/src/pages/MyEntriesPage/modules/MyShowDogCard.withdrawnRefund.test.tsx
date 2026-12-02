@@ -133,6 +133,21 @@ describe('MyShowDogCard — a withdrawn, refunded class beside a live one', () =
     expect(screen.queryByText(/Partial refund/)).not.toBeInTheDocument();
   });
 
+  it('notes a refunded day-of pull on the pulled row, not under the dog', () => {
+    const pulled = madeupRow('sun', 'Sunday Container Novice A', 'confirmed', 30, {
+      amount: 30,
+      on: '2026-12-01',
+    });
+    pulled.classes = [{ ...pulled.classes[0], checkInStatus: 'pulled' }];
+    renderRows([live(), pulled]);
+
+    const row = rowFor('Sunday Container Novice A');
+    expect(row).toHaveTextContent(/pulled/i);
+    expect(row).toHaveTextContent('Refunded $30.00 on Dec 1.');
+    expect(rowFor('Monday Interior Novice B')).not.toHaveTextContent(/refund/i);
+    expect(screen.getAllByText(/refund/i)).toHaveLength(1);
+  });
+
   it('shows a recorded refund even when its date is missing', () => {
     const row = withdrawnRefunded();
     delete row.refundedAt;

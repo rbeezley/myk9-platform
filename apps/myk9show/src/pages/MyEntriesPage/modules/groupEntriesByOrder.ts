@@ -18,6 +18,7 @@ import { EntryStatus } from '@/types/show-registration-types';
 import type { EntryStatusKind } from '@/services/entryDisplay/entryDisplaySelectors';
 import { buildOrderBalance } from './myEntryOrderBalance';
 import { trialZonesOf } from './showPastInZones';
+import { isRefundOwnedByRow } from './refundPlacement';
 import type { EntryClass, MyEntry, MyEntryDogGroup } from './my-entries-types';
 
 // Highest-priority status wins when merging class rows for the same dog, and
@@ -128,10 +129,10 @@ function mergeDogRefund(dog: MyEntryDogGroup, row: MyEntry): void {
   }
 }
 
-/** One raw row is one class; a refund on a withdrawn/pulled one belongs to that row. */
+/** One raw row is one class; a refund on a withdrawn/scratched/pulled one belongs to that row. */
 function isRowRefundOnSettledClass(row: MyEntry): boolean {
   const [only] = row.classes;
-  return row.classes.length === 1 && (only.status === 'withdrawn' || only.status === 'scratched');
+  return row.classes.length === 1 && isRefundOwnedByRow(only);
 }
 
 /** Stamp the row's refund onto its single class, so the class row can say it. */

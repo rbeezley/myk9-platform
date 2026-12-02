@@ -66,7 +66,7 @@ describe('useShowSettings', () => {
     vi.clearAllMocks();
   });
 
-  it('returns default standard preset settings when no DB row exists', async () => {
+  it('returns the post-only defaults when no DB row exists (MYK9-2709)', async () => {
     mockFrom.mockReturnValue(chainableQuery({ data: null, error: null }));
 
     const { Wrapper } = makeWrapper();
@@ -78,12 +78,13 @@ describe('useShowSettings', () => {
     expect(result.current.data?.hasExplicitSettings).toBe(false);
     expect(result.current.data?.selfCheckinEnabled).toBe(true);
 
-    // Standard preset: placement=class_complete, qualification=immediate, etc.
+    // One rule for every show: nothing shows until the class is posted.
     const v = result.current.data?.visibility;
-    expect(v?.placement).toBe('class_complete');
-    expect(v?.qualification).toBe('immediate');
-    expect(v?.time).toBe('class_complete');
-    expect(v?.faults).toBe('class_complete');
+    expect(v?.preset).toBe('review');
+    expect(v?.placement).toBe('manual_release');
+    expect(v?.qualification).toBe('manual_release');
+    expect(v?.time).toBe('manual_release');
+    expect(v?.faults).toBe('manual_release');
     expect(v?.inheritedFrom).toBe('show');
   });
 

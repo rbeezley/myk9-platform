@@ -338,7 +338,10 @@ BEGIN
       -- authenticated 55 -> 57: results_verified_at/_by (20261008014300,
       -- MYK9-1045). results_verified_fingerprint is granted to no API role, and
       -- anon stays 51.
-      ('classes','anon',51),
+      -- anon 51 -> 52: judge_signed_off_at (20261202175300, MYK9-2709), so the
+      -- signed-out class page can say "preliminary" until the judge initials.
+      -- judge_signed_off_by stays staff-only.
+      ('classes','anon',52),
       -- authenticated 57 -> 59: ring_phase / ring_phase_time (20261030174300, MYK9-1513);
       -- anon stays 51.
       -- authenticated 59 -> 60: status_before_close (20261114194300, MYK9-1945); anon stays 51.

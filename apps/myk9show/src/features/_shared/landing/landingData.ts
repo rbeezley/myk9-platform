@@ -18,7 +18,7 @@ import {
   type PremiumRegistryStatementFact,
 } from '@/features/premium/premiumFacts';
 import { normalizeEntryLimit } from '@/features/premium/premiumEntryLimit';
-import { getEntryWindowTimezone } from '@/utils/entryWindowDate';
+import { resolveShowEntryWindowZone } from '@/utils/entryWindowDate';
 import { hasShowHappened } from './showResults';
 import { buildLandingEntryWindow, type LandingEntryWindow } from './entryWindowLabels';
 
@@ -63,6 +63,8 @@ export interface LandingJourneyStep {
   date: string | null;
   label: string;
   description: string;
+  /** "5:00 PM" on the entry milestones, so a timeline names the moment, not just the day. */
+  time?: string;
   status: 'done' | 'active' | 'future';
 }
 
@@ -189,26 +191,38 @@ export function buildJourneySteps(
   entryCloseDate: string | null,
   confirmationDate: string | null,
   trialStartDate: string | null,
-  trialEndDate: string | null
+  trialEndDate: string | null,
+  /** MYK9-2686: the entry milestones sit at the window's instants, not at midnight UTC. */
+  entryWindow?: LandingEntryWindow
 ): LandingJourneyStep[] {
   const now = Date.now();
   const makeStep = (
     date: string | null,
     label: string,
-    description: string
+    description: string,
+    moment?: { instant: Date | null; time: string | undefined }
   ): LandingJourneyStep => {
-    if (!date) return { date, label, description, status: 'future' };
-    const timestamp = new Date(date).getTime();
-    if (timestamp < now) return { date, label, description, status: 'done' };
+    const time = moment?.time;
+    const text = time ? `${description} at ${time}` : description;
+    const extra = time ? { time } : {};
+    if (!date) return { date, label, description: text, ...extra, status: 'future' };
+    const timestamp = (moment?.instant ?? new Date(date)).getTime();
+    if (timestamp <= now) return { date, label, description: text, ...extra, status: 'done' };
     if (timestamp - now < 7 * 24 * 60 * 60 * 1000) {
-      return { date, label, description, status: 'active' };
+      return { date, label, description: text, ...extra, status: 'active' };
     }
-    return { date, label, description, status: 'future' };
+    return { date, label, description: text, ...extra, status: 'future' };
   };
 
   return [
-    makeStep(entryOpenDate, 'Entries open', 'Online entry portal opens'),
-    makeStep(entryCloseDate, 'Entries close', 'Final deadline for all entries'),
+    makeStep(entryOpenDate, 'Entries open', 'Online entry portal opens', {
+      instant: entryWindow?.opensAt ?? null,
+      time: entryWindow?.open?.clock,
+    }),
+    makeStep(entryCloseDate, 'Entries close', 'Final deadline for all entries', {
+      instant: entryWindow?.closesAt ?? null,
+      time: entryWindow?.close?.clock,
+    }),
     makeStep(confirmationDate, 'Confirmations sent', 'Draw complete — armbands assigned'),
     makeStep(trialStartDate, 'Trial begins', 'First runs of the event'),
     makeStep(trialEndDate, 'Trial concludes', 'Final runs, awards ceremony'),
@@ -253,8 +267,9 @@ export function buildLandingData(
   const supplementalRecord = liveExperience?.supplemental as Record<string, unknown> | undefined;
   const registry = getTrialRegistry(currentTrial);
   const timezone = getTrialTimezone(currentTrial);
-  // The show's window, not a trial's close date (MYK9-2686): the server gates on the show's.
-  const entryCloseDate = show?.entryCloseDate || currentTrial?.entryCloseDate || null;
+  // The show's window, never a trial's close date (MYK9-2686): the server gates on the show's,
+  // and a show with no close day has no closing instant to advertise.
+  const entryCloseDate = show?.entryCloseDate || null;
   const entryWindow = buildLandingEntryWindow(
     {
       entryOpenDate: show?.entryOpenDate,
@@ -262,7 +277,8 @@ export function buildLandingData(
       entryCloseDate,
       entryCloseTime: show?.entryCloseTime,
     },
-    getEntryWindowTimezone(
+    resolveShowEntryWindowZone(
+      show,
       allTrials.map(trial => ({
         id: trial.id,
         date: trial.trialDate,
@@ -428,7 +444,8 @@ export function buildLandingData(
       entryCloseDate,
       currentTrial?.confirmationDate ?? null,
       trialStartDate,
-      trialEndDate
+      trialEndDate,
+      entryWindow
     ),
     entryWizardUrl: show?.id ? `/shows/${show.id}/register` : '/shows',
     showHasHappened: hasShowHappened(show),

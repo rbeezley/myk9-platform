@@ -2,7 +2,7 @@ import type { EntryPendingReason } from '@/utils/entryStatusUtils';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { onlineManager } from '@tanstack/react-query';
 import { getShowStyle } from '@/features/registries';
-import { getEntryWindowTimezone } from '@/utils/entryWindowDate';
+import { resolveShowEntryWindowZone } from '@/utils/entryWindowDate';
 import { isCountdownTargetClosed } from '@/features/_shared/hooks/useCountdown';
 import { STYLED_LANDING_BY_STYLE } from '@/features/_shared/styledLandingRegistry';
 import type { ShowStyle } from '@/features/registries';
@@ -123,7 +123,8 @@ export function ShowPublicLanding({
   // own: the landing's countdown already ticks, and a note outliving the close by a few minutes
   // offers nothing the closed Enter does not.
   // The show's window, in the show's entry-window zone and by its closing time (MYK9-2686).
-  const entryWindowZone = getEntryWindowTimezone(
+  const entryWindowZone = resolveShowEntryWindowZone(
+    show,
     landingTrials.map(trial => ({
       id: trial.id,
       date: trial.trialDate,
@@ -131,7 +132,7 @@ export function ShowPublicLanding({
     }))
   );
   const cardNote = isCountdownTargetClosed(
-    show.entryCloseDate || landingTrials[0]?.entryCloseDate || null,
+    show.entryCloseDate || null,
     entryWindowZone,
     Date.now(),
     show.entryCloseTime

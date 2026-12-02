@@ -39,6 +39,9 @@ export interface LandingEntryWindow {
   timeZone: string;
   /** `HH:MM`; the countdown closes at this time on the close day, in `timeZone`. */
   closeTime: string;
+  /** The opening instant, and the first moment entries are refused (close time + 1 minute). */
+  opensAt: Date | null;
+  closesAt: Date | null;
   open: LandingEntryMomentLabels | null;
   close: LandingEntryMomentLabels | null;
 }
@@ -73,6 +76,8 @@ export function buildLandingEntryWindow(
   return {
     timeZone,
     closeTime: window.closeTime,
+    opensAt: window.opensAt,
+    closesAt: window.closesAt,
     open: momentLabels(window.openDay, window.openTime, window.opensAt, timeZone),
     // The closing label names the typed time; the zone abbreviation is read at that same moment.
     close: momentLabels(

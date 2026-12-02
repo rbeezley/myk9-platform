@@ -101,3 +101,41 @@ describe('ShowPublicLanding at the closing minute (MYK9-2686)', () => {
     expect(container.querySelector(`a[href="${ENTER_HREF}"]`)).toBeNull();
   });
 });
+
+describe('ShowPublicLanding on a cold visit (MYK9-2686)', () => {
+  beforeEach(() => {
+    rpc.mockReset();
+    rpc.mockResolvedValue({ data: [SHOW_ID], error: null });
+    vi.useFakeTimers({ toFake: ['Date'] });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('reads a Pacific show in Pacific time while the landing trial list is still empty', async () => {
+    // Dec 19 15:30 PST = 23:30 UTC: past 5:01 PM Eastern, before 5:01 PM Pacific.
+    vi.setSystemTime(new Date('2026-12-19T23:30:00Z'));
+    const pacificShow = {
+      ...show,
+      trials: [
+        {
+          id: 'trial-1',
+          date: '2027-01-23',
+          timezone: 'America/Los_Angeles',
+          classes: [{ id: 'c' }],
+        },
+      ],
+    } as unknown as Show;
+    const { container } = render(
+      <ShowPublicLanding
+        show={pacificShow}
+        landingTrials={[]}
+        hasEntryClassInventory
+        entryPendingReason={undefined}
+      />
+    );
+    expect(await screen.findByText(PAUSED_NOTE)).toBeInTheDocument();
+    expect(container.querySelector(`a[href="${ENTER_HREF}"]`)).not.toBeNull();
+  });
+});

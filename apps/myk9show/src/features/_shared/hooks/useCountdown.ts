@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { getCalendarDayParts } from '@/features/_shared/landing/calendarDate';
 import { resolveEntryWindow } from '@/features/_shared/entryWindowMoment';
 
@@ -117,10 +117,16 @@ export function useCountdown(
   timezone: string,
   closeTime?: string | null
 ): CountdownValue {
+  // The deadline is resolved once per (date, time, zone): resolving it builds three
+  // Intl.DateTimeFormat instances, which every animation frame must not repeat.
+  const targetMs = useMemo(
+    () => (targetIso ? resolveTargetInstant(targetIso, timezone, closeTime).getTime() : null),
+    [targetIso, timezone, closeTime]
+  );
   const compute = (): CountdownValue => {
-    if (!targetIso)
+    if (targetMs === null)
       return { days: 0, hours: 0, minutes: 0, seconds: 0, closed: false, hasTarget: false };
-    const diff = resolveTargetInstant(targetIso, timezone, closeTime).getTime() - Date.now();
+    const diff = targetMs - Date.now();
     if (diff <= 0)
       return { days: 0, hours: 0, minutes: 0, seconds: 0, closed: true, hasTarget: true };
     const totalSeconds = Math.floor(diff / 1000);
@@ -160,7 +166,7 @@ export function useCountdown(
     return () => {
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
     };
-  }, [targetIso, timezone, closeTime]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [targetMs]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return value;
 }

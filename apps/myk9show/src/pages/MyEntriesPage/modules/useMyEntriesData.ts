@@ -127,6 +127,9 @@ type OwnEntryResultRow = Record<string, unknown> & {
  */
 export function shouldRenderOwnEntry(row: OwnEntryResultRow): boolean {
   if (!row.deleted_at) return true;
+  // MYK9-2674: a withdrawn or pulled entry is a fact the exhibitor must still
+  // see (and the refund that came with it), never one that reads as active.
+  if (row.entry_status === 'withdrawn' || row.entry_status === 'scratched') return true;
   const show = row.show as { deleted_at?: string | null } | null | undefined;
   return Boolean(show?.deleted_at);
 }
@@ -315,6 +318,8 @@ export function useMyEntriesData({
         id: entry.id as string,
         movedFromEntryId: (entry.moved_from_entry_id as string | null) ?? null,
         deletedAt: (entry.deleted_at as string | null) ?? null,
+        refundAmount: entry.refund_amount == null ? null : Number(entry.refund_amount),
+        ...(entry.refunded_at ? { refundedAt: new Date(entry.refunded_at) } : {}),
         entryStatus: mapEntryStatus(entry.entry_status as string),
         entryStatusKind,
         classId: classData?.id,

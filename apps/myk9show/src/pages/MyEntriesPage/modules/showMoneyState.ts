@@ -206,3 +206,36 @@ export function refundNotesByDog(
   }
   return notes;
 }
+
+/**
+ * MYK9-2674: refund notes for withdrawn or pulled entries, keyed by the class
+ * row's id. A refund is a fact about the entry it was issued for, so it prints
+ * on that row ("withdrawn", then "Refunded $30.00 on Dec 1.") and never under a
+ * live class. Same money gate as `refundNotesByDog`: unconfirmed rows keep the
+ * fact that a refund happened but not its amount.
+ */
+export function refundNotesByClass(
+  orders: MyEntry[],
+  source: UserEntriesSource
+): Record<string, RefundNote> {
+  const confirmed = isMoneyConfirmed(source);
+  const notes: Record<string, RefundNote> = {};
+  for (const order of orders) {
+    for (const dog of order.dogs) {
+      for (const cls of dog.classes) {
+        if (cls.status !== 'withdrawn' && cls.status !== 'scratched') continue;
+        const amount = cls.refundAmount ?? 0;
+        if (amount <= 0 || !cls.refundedAt) continue;
+        const amountCents = Math.round(amount * 100);
+        notes[cls.id] = confirmed
+          ? {
+              amountCents,
+              date: cls.refundedAt,
+              kind: amountCents >= Math.round(cls.fee * 100) ? 'full' : 'partial',
+            }
+          : { amountCents: null, date: cls.refundedAt, kind: 'unknown' };
+      }
+    }
+  }
+  return notes;
+}

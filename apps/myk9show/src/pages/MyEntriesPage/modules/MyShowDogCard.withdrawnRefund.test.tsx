@@ -1,0 +1,129 @@
+/**
+ * MYK9-2674 — a refund belongs to the entry it was issued for.
+ *
+ * A withdrawn, refunded class stays on the dog's card as its own row and says
+ * what was refunded; the live class beside it says nothing about money. Rows go
+ * through the real `groupEntriesByOrder` → `groupEntriesByShow` pipeline, one
+ * raw row per class, as production emits them.
+ */
+import { describe, it, expect, vi } from 'vitest';
+import { screen } from '@testing-library/react';
+import { getEntryStatusKindForDisplay } from '@/services/entryDisplay/entryDisplaySelectors';
+import { mapEntryStatus } from '@/services/entryDisplay/entryStatusUiAdapter';
+import { mapClassEntryStatus } from '@/utils/entryManagementUtils';
+import { render } from '@/test/utils/testUtils';
+import { makeClass, makeRow, NOW, day, toOrders } from '@/test/fixtures/myShowsFixtures';
+import { MyShowsList, type MyShowsListProps } from './MyShowsList';
+import type { MyEntry } from './my-entries-types';
+
+function renderRows(rows: MyEntry[], source: MyShowsListProps['source'] = 'confirmed') {
+  const props: MyShowsListProps = {
+    filteredEntries: toOrders(rows),
+    source,
+    seenResultReleaseKeys: new Set<string>(),
+    now: NOW,
+    onCheckInDay: vi.fn(),
+    onOpenCheckIn: vi.fn(),
+    onOpenEdit: vi.fn(),
+    onOpenReceipts: vi.fn(),
+    onLeaveClass: vi.fn(),
+  };
+  return render(<MyShowsList {...props} />);
+}
+
+function madeupRow(
+  rowId: string,
+  className: string,
+  rawStatus: string,
+  fee: number,
+  refund?: { amount: number; on: string }
+): MyEntry {
+  const kind = getEntryStatusKindForDisplay(rawStatus, null);
+  return makeRow({
+    id: rowId,
+    registrationId: 'r-madeup',
+    dogId: 'dog-madeup',
+    dogName: 'madeup',
+    armband: '7',
+    entryStatus: mapEntryStatus(rawStatus),
+    entryStatusKind: kind,
+    ...(refund ? { refundAmount: refund.amount, refundedAt: day(refund.on) } : {}),
+    classes: [
+      makeClass({
+        id: `c-${rowId}`,
+        classId: `class-${rowId}`,
+        name: className,
+        fee,
+        entryStatus: mapEntryStatus(rawStatus),
+        entryStatusKind: kind,
+        status: mapClassEntryStatus(rawStatus),
+      }),
+    ],
+  });
+}
+
+function rowFor(className: string): HTMLElement {
+  const row = screen.getByText(className).closest('.myk9-entries-class-row');
+  expect(row).not.toBeNull();
+  return row as HTMLElement;
+}
+
+const withdrawnRefunded = () =>
+  madeupRow('sun', 'Sunday Container Novice A', 'withdrawn', 30, {
+    amount: 30,
+    on: '2026-12-01',
+  });
+const live = () => madeupRow('mon', 'Monday Interior Novice B', 'confirmed', 30);
+
+describe('MyShowDogCard — a withdrawn, refunded class beside a live one', () => {
+  it('lists the withdrawn class as its own row with its refund', () => {
+    renderRows([live(), withdrawnRefunded()]);
+
+    const row = rowFor('Sunday Container Novice A');
+    expect(row).toHaveTextContent('withdrawn');
+    expect(row).toHaveTextContent('Refunded $30.00 on Dec 1.');
+  });
+
+  it('says nothing about a refund next to the live class', () => {
+    renderRows([live(), withdrawnRefunded()]);
+
+    expect(rowFor('Monday Interior Novice B')).not.toHaveTextContent(/refund/i);
+    // Exactly one refund sentence on the whole card, and no dog-level footer.
+    expect(screen.getAllByText(/refund/i)).toHaveLength(1);
+  });
+
+  it('reads a partial refund on the withdrawn row as partial', () => {
+    renderRows([
+      live(),
+      madeupRow('sun', 'Sunday Container Novice A', 'withdrawn', 30, {
+        amount: 15,
+        on: '2026-12-01',
+      }),
+    ]);
+
+    expect(rowFor('Sunday Container Novice A')).toHaveTextContent(
+      'Partial refund of $15.00 issued Dec 1.'
+    );
+  });
+
+  it('keeps a refund on a still-live entry under the dog, not on a withdrawn row', () => {
+    renderRows([
+      madeupRow('mon', 'Monday Interior Novice B', 'confirmed', 30, {
+        amount: 10,
+        on: '2026-12-01',
+      }),
+      madeupRow('sun', 'Sunday Container Novice A', 'withdrawn', 30),
+    ]);
+
+    expect(rowFor('Sunday Container Novice A')).not.toHaveTextContent(/refund/i);
+    expect(screen.getByText('Partial refund of $10.00 issued Dec 1.')).toBeInTheDocument();
+  });
+
+  it('withholds the amount when the read is unconfirmed, keeping the fact', () => {
+    renderRows([live(), withdrawnRefunded()], 'replica-after-error');
+
+    const row = rowFor('Sunday Container Novice A');
+    expect(row).toHaveTextContent('A refund was issued Dec 1.');
+    expect(row).not.toHaveTextContent('$30.00');
+  });
+});

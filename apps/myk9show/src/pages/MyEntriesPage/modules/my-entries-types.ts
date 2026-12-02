@@ -19,6 +19,13 @@ export interface EntryClass {
   /** Source entry id when this class was created by a move-up. */
   movedFromEntryId?: string | null | undefined;
   deletedAt?: string | null | undefined;
+  /**
+   * Refund recorded against THIS entry row (dollars) and when. A refund belongs
+   * to the entry it was issued for, so a withdrawn class can say so on its own
+   * row instead of the note landing under a live one (MYK9-2674).
+   */
+  refundAmount?: number | null | undefined;
+  refundedAt?: Date | undefined;
   /** Status of this entry row; dog/order summaries may be dominated by a sibling row. */
   entryStatus?: EntryStatus | undefined;
   /** Canonical kind retained beside the lossy UI enum for honest display copy. */

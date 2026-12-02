@@ -80,6 +80,18 @@ describe('shouldRenderOwnEntry', () => {
     ).toBe(true);
   });
 
+  it('keeps a deleted entry that was withdrawn or pulled, so its refund stays visible', () => {
+    for (const entry_status of ['withdrawn', 'scratched']) {
+      expect(
+        shouldRenderOwnEntry({
+          deleted_at: '2026-06-01T00:00:00Z',
+          entry_status,
+          show: { deleted_at: null },
+        })
+      ).toBe(true);
+    }
+  });
+
   it('hides individually deleted entries on a live show', () => {
     expect(
       shouldRenderOwnEntry({ deleted_at: '2026-06-01T00:00:00Z', show: { deleted_at: null } })

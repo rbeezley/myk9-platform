@@ -18,7 +18,7 @@ import { EntryStatus } from '@/types/show-registration-types';
 import type { EntryStatusKind } from '@/services/entryDisplay/entryDisplaySelectors';
 import { buildOrderBalance } from './myEntryOrderBalance';
 import { trialZonesOf } from './showPastInZones';
-import type { MyEntry, MyEntryDogGroup } from './my-entries-types';
+import type { EntryClass, MyEntry, MyEntryDogGroup } from './my-entries-types';
 
 // Highest-priority status wins when merging class rows for the same dog, and
 // again when merging dogs for the same order.
@@ -118,11 +118,29 @@ interface OrderAccum {
  */
 /** Same fold, per DOG: the refund note belongs to the dog whose row it was. */
 function mergeDogRefund(dog: MyEntryDogGroup, row: MyEntry): void {
+  // MYK9-2674: a refund on a withdrawn or pulled entry is noted on that row,
+  // so it must not also be noted under the dog (it would sit under a live class).
+  if (isRowRefundOnSettledClass(row)) return;
   const amount = row.refundAmount ?? 0;
   if (amount > 0) dog.refundAmount = (dog.refundAmount ?? 0) + amount;
   if (row.refundedAt && (!dog.refundedAt || row.refundedAt > dog.refundedAt)) {
     dog.refundedAt = row.refundedAt;
   }
+}
+
+/** One raw row is one class; a refund on a withdrawn/pulled one belongs to that row. */
+function isRowRefundOnSettledClass(row: MyEntry): boolean {
+  const [only] = row.classes;
+  return row.classes.length === 1 && (only.status === 'withdrawn' || only.status === 'scratched');
+}
+
+/** Stamp the row's refund onto its single class, so the class row can say it. */
+function withRowRefund(row: MyEntry): EntryClass[] {
+  const [only] = row.classes;
+  if (row.classes.length !== 1 || only.refundedAt || !row.refundedAt || !(row.refundAmount ?? 0)) {
+    return row.classes;
+  }
+  return [{ ...only, refundAmount: row.refundAmount ?? null, refundedAt: row.refundedAt }];
 }
 
 function mergeRefund(order: OrderAccum, row: MyEntry): void {
@@ -213,7 +231,7 @@ export function groupEntriesByOrder(rawEntries: MyEntry[], now: Date = new Date(
       dog.entryStatus = dominantStatus(dog.entryStatus, row.entryStatus);
       dog.armband = dog.armband ?? row.armband;
     }
-    dog.classes.push(...row.classes);
+    dog.classes.push(...withRowRefund(row));
     mergeDogRefund(dog, row);
   }
 

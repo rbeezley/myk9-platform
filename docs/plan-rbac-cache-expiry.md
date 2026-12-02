@@ -49,7 +49,10 @@ One rule: **`trustedUntil` = the earliest `expires_at` among the grants in the a
    - a new field, `accessExpiredAt: at`.
 
    An empty, loaded, error-free state lands `AuthContext` on its existing default-exhibitor
-   branch, so `AuthContext` does not change.
+   branch, so role and permission logic in `AuthContext` does not change. The one addition is
+   plumbing: `accessExpiredAt` goes through the lifecycle return, `authContextTypes.ts` and the
+   provider value as `rbacAccessExpiredAt`, with the same current-user guard as
+   `rbacFromCacheAt`.
 
 3. `toFailedState` keeps an expired state as it is. If `previous.accessExpiredAt` is set, a
    failed refresh (background, safety-net or explicit) returns `previous` unchanged, with no
@@ -68,9 +71,20 @@ One rule: **`trustedUntil` = the earliest `expires_at` among the grants in the a
 
      Access drops at the deadline even while a slow refresh is still pending. A successful
      refresh then restores whatever the server still grants.
-5. `RbacOfflineNotice` gets one more state. When `accessExpiredAt` is set, it says that the
-   staff access saved on this device ended at that time and will be checked again when the
-   device is back online. It no longer says "Using your saved permissions".
+
+   - **Async checks:** while `accessExpiredAt` is set, `checkPermissionAsync` in the same hook
+     does not call `user_has_permission`. It answers from the default exhibitor permissions
+     (`DEFAULT_ROLE_PERMISSIONS[EXHIBITOR]`), so a fresh positive RPC answer cannot grant staff
+     access before the full refresh lands. A successful refresh ends the expired state and
+     async checks go back to the server.
+5. `RbacOfflineNotice` gets one more state, read from `rbacAccessExpiredAt`. When it is set, the
+   notice says the staff access saved on this device ended at that time. Its second sentence
+   depends on connectivity:
+   - offline: access will be checked again when the device is back online;
+   - online: access is being checked now.
+
+   It no longer says "Using your saved permissions".
+
 6. Nothing else changes: not the server, not the TTL, not any route or guard.
 
 **Tests:**
@@ -87,9 +101,12 @@ One rule: **`trustedUntil` = the earliest `expires_at` among the grants in the a
     a second failure (the 15-minute safety net firing offline);
   - a capped wake before `trustedUntil` while offline changes nothing and re-arms;
   - after expiry, `useRBAC().checkPermission` does not return a staff permission it cached
-    before the deadline.
+    before the deadline;
+  - after expiry, with the full refresh still pending, a mocked `user_has_permission` that
+    answers `true` does not make `checkPermission` return a staff permission.
 - One mounted `SecretaryRoute` test showing the redirect after expiry.
-- An `RbacOfflineNotice` test for the expired wording.
+- An `RbacOfflineNotice` test for the expired wording, online and offline, including an
+  expired-cache cold boot (where `rbacFromCacheAt` is null).
 
 ## 3. The cost, and the alternatives weighed
 
@@ -111,7 +128,7 @@ it ends, so the offline overlap is rare.
 ## 4. Testing phase
 
 1. Run the unit and lifecycle tests above red on `main`, then green on the branch.
-2. Run `pnpm typecheck`, `pnpm lint`, the `vitest related` run on the three changed modules,
+2. Run `pnpm typecheck`, `pnpm lint`, the `vitest related` run on the changed modules,
    and the shuffled whole-suite run (the change adds a timer per state).
 3. Browser check on localhost: give a test secretary account a grant expiring two minutes out,
    then load the desk.

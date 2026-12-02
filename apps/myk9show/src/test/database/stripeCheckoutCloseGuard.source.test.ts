@@ -23,15 +23,16 @@ describe('stripe-checkout entry-window gate', () => {
     expect(source).not.toContain('new Date(showFees.entry_open_date).getTime()');
   });
 
-  it('compares calendar days in the show timezone', () => {
-    // The formatter lives in _shared/showTimeZone.ts (MYK9-1198), where
-    // authoritativeFee.showZone.test.ts runs it.
-    expect(source).toContain('calendarDateInTimeZone(new Date(), showTz)');
-    // "now" is the local date; the deadline is the date read in UTC
-    expect(source).toContain('const todayLocal =');
-    expect(source).toContain("'UTC'");
-    expect(source).toContain('todayLocal > closeDay');
-    expect(source).toContain('todayLocal < openDay');
+  it('compares the opening and closing moments in the show timezone (MYK9-2676)', () => {
+    // The calendar-day compare was replaced by real entry times (MYK9-2613 option A).
+    // Boundary behavior lives in stripe-checkout/entryWindowGate.test.ts and
+    // _shared/showTimeZone.instant.test.ts; this pins the wiring.
+    expect(source).toContain('entry_open_time');
+    expect(source).toContain('entry_close_time');
+    expect(source).toContain(
+      'entryWindowRefusal(showFees as ShowEntryWindowFields, showTz, new Date())'
+    );
+    expect(source).not.toContain('todayLocal > closeDay');
   });
 
   it('resolves the show timezone from the primary trial with a default', () => {
@@ -43,7 +44,9 @@ describe('stripe-checkout entry-window gate', () => {
   });
 
   it('still fails closed with 403 when the window is closed', () => {
-    expect(source).toContain('Online entry has closed for this show.');
-    expect(source).toContain('Online entry has not opened yet for this show.');
+    // The refusal text lives in entryWindowGate.ts; the handler returns it as a 403.
+    expect(source).toMatch(
+      /if \(windowRefusal\) \{\s*return corsResponse\(corsHeaders, \{ error: windowRefusal \}, 403\);/
+    );
   });
 });

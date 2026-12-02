@@ -103,6 +103,17 @@ describe('ShowCatalog', () => {
     expect(rows[1]).not.toHaveTextContent('Withdrawn');
   });
 
+  it('leaves a declined entry (withdrawn, no reason code) out of the catalog (MYK9-2684)', () => {
+    const declined = {
+      ...baseProps.entries[1],
+      id: 'e5',
+      callName: 'Declined',
+      entryStatus: 'withdrawn',
+    };
+    render(<ShowCatalog {...baseProps} entries={[...baseProps.entries, declined]} />);
+    expect(screen.queryByText('Declined')).not.toBeInTheDocument();
+  });
+
   it('adds no Status column when nobody is withdrawn or pulled', () => {
     render(<ShowCatalog {...baseProps} />);
     expect(screen.queryByRole('columnheader', { name: 'Status' })).not.toBeInTheDocument();

@@ -15,7 +15,7 @@ import { formatArmbandDisplay } from '@/utils/armbandUtils';
 import { formatTrialLabel } from '@myk9/core';
 import { getRegistrySportName, resolveConfiguredRegistryId } from '@/features/registries';
 import { sortClassesForAkcCatalog } from '@/lib/reports/catalogClassOrder';
-import { formatCatalogDate } from '@/lib/reports/catalogFields';
+import { catalogRows, formatCatalogDate } from '@/lib/reports/catalogFields';
 import { outOfClassMark, withOutOfClassLast } from '@/lib/reports/runSheetEntries';
 import { AkcMarkedCatalogTable } from './AkcMarkedCatalogClass';
 
@@ -120,9 +120,11 @@ export const ResultCatalog: React.FC<ReportProps> = ({
       ) : (
         <>
           {allClasses.map(cls => {
-            const classEntries = sortClassEntries(entriesByClass.get(cls.id) ?? []);
+            // A declined entry never entered (owner ruling), so it is not listed or counted.
+            const classEntries = sortClassEntries(catalogRows(entriesByClass.get(cls.id) ?? []));
+            const runningEntries = classEntries.filter(entry => !outOfClassMark(entry));
             const className = `${cls.element} ${cls.level}`.trim();
-            const qualifiedCount = countQualified(classEntries);
+            const qualifiedCount = countQualified(runningEntries);
 
             return (
               <div key={cls.id} className="catalog-class-section">
@@ -150,7 +152,7 @@ export const ResultCatalog: React.FC<ReportProps> = ({
                           const qualified = !mark && isQualified(entry);
                           const statusText = mark ?? getResultStatusText(entry);
                           const placement =
-                            entry.finalPlacement && entry.finalPlacement < 9000
+                            !mark && entry.finalPlacement && entry.finalPlacement < 9000
                               ? entry.finalPlacement
                               : '';
                           return (
@@ -164,14 +166,14 @@ export const ResultCatalog: React.FC<ReportProps> = ({
                               <td className={qualified ? 'qualified-text' : 'nq-text'}>
                                 {statusText}
                               </td>
-                              <td>{formatReportTime(entry.searchTimeSeconds)}</td>
+                              <td>{mark ? '' : formatReportTime(entry.searchTimeSeconds)}</td>
                             </tr>
                           );
                         })}
                       </tbody>
                     </table>
                     <p className="catalog-class-summary">
-                      Entries: {classEntries.length} · Qualified: {qualifiedCount}
+                      Entries: {runningEntries.length} · Qualified: {qualifiedCount}
                     </p>
                     {/*
                       INTENT: outside AKC each class section still ends with a judge

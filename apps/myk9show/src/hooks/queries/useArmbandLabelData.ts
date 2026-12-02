@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import type { ArmbandLabelEntry } from '@/lib/labels/armbandLabelTypes';
+import { isOutOfClassLabelEntry } from '@/lib/labels/armbandLabelData';
 import { formatReportDate } from '@/lib/reports/reportUtils';
 import { useShowVenueWifi } from './useShowVenueWifi';
 import { loadServerHeldEntryIds } from '@/services/database/entries/serverHeldFlags';
@@ -143,7 +144,9 @@ export function useArmbandLabelData(showId: string | undefined): ArmbandLabelDat
         : (entriesRaw ?? [])
             .map(e => mapEntryToArmbandLabelEntry(e as Record<string, unknown>))
             .filter((e): e is ArmbandLabelEntry => e !== null)
-            .filter(e => !heldEntryIds?.includes(e.id)),
+            .filter(e => !heldEntryIds?.includes(e.id))
+            // MYK9-2684: the picker, notes and print record never see a withdrawn or pulled entry.
+            .filter(e => !isOutOfClassLabelEntry(e)),
     [entriesRaw, heldEntryIds, heldPending]
   );
 

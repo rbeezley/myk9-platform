@@ -11,6 +11,7 @@ import {
 } from '@/lib/reports/reportUtils';
 import { buildFullClassLabel } from '@/features/_shared/classLabel';
 import { formatArmbandDisplay } from '@/utils/armbandUtils';
+import { catalogRows } from '@/lib/reports/catalogFields';
 import { outOfClassMark, withOutOfClassLast } from '@/lib/reports/runSheetEntries';
 
 const formatCatalogClass = (entry: ReportEntry): string =>
@@ -71,7 +72,7 @@ export const ShowCatalog: React.FC<ReportProps> = ({
 
       {allTrials.map(trial => {
         // MYK9-2684: withdrawn and pulled dogs stay listed, marked, at the bottom (as on check-in).
-        const trialEntries = withOutOfClassLast(entriesByTrial.get(trial.id) ?? []);
+        const trialEntries = withOutOfClassLast(catalogRows(entriesByTrial.get(trial.id) ?? []));
         const showStatus = trialEntries.some(entry => outOfClassMark(entry));
         return (
           <div key={trial.id} className="catalog-trial-section">

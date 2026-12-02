@@ -112,6 +112,31 @@ describe('ResultCatalog', () => {
     }
   });
 
+  it('does not count, place or time a withdrawn dog, and leaves a declined entry out (MYK9-2684)', () => {
+    const [max, buddy] = baseProps.entries;
+    const withdrawn = {
+      ...buddy,
+      id: 'e3',
+      armband: '100',
+      callName: 'Rosie',
+      entryStatus: 'withdrawn',
+      withdrawalReasonCode: 'in_season',
+    };
+    const declined = {
+      ...buddy,
+      id: 'e4',
+      armband: '99',
+      callName: 'Declined',
+      entryStatus: 'withdrawn',
+    };
+    render(<ResultCatalog {...baseProps} entries={[declined, withdrawn, max, buddy]} />);
+    expect(screen.queryByText('Declined')).not.toBeInTheDocument();
+    const rosie = screen.getByText('Rosie').closest('tr');
+    expect(rosie).toHaveTextContent('Withdrawn');
+    expect(rosie).not.toHaveTextContent('47.5');
+    expect(screen.getByText(/Entries: 2 · Qualified: 1/)).toBeInTheDocument();
+  });
+
   it('renders empty state when no entries', () => {
     render(<ResultCatalog {...baseProps} entries={[]} />);
     expect(screen.getByText(/no results/i)).toBeInTheDocument();

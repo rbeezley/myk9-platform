@@ -334,6 +334,32 @@ describe('ClassCompletionPresentation', () => {
  * which would have rendered duplicate places as one ranking nobody competed in.
  * Codex caught it on the PR.
  */
+// MYK9-2709: released placements are preliminary until the judge initials.
+describe('ClassCompletionPresentation - preliminary until initials', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    __resetClassCompletionMemoForTests();
+  });
+
+  it('labels the podium preliminary before the initials and official after', () => {
+    const { unmount } = render(
+      <PresentationHarness
+        classInfo={{ ...releasedClass, judgeSignedOffAt: null }}
+        initialTab="completed"
+      />
+    );
+    expect(screen.getByText('Preliminary placements')).toBeInTheDocument();
+    unmount();
+    render(
+      <PresentationHarness
+        classInfo={{ ...releasedClass, judgeSignedOffAt: '2026-07-24T17:00:00.000Z' }}
+        initialTab="completed"
+      />
+    );
+    expect(screen.getByText('Official placements')).toBeInTheDocument();
+  });
+});
+
 describe('ClassCompletionPresentation - combined A/B podiums', () => {
   const combinedEntries: Entry[] = [
     {

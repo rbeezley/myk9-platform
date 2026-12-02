@@ -1,3 +1,4 @@
+import { isResultFinal } from '@myk9/core';
 import { publicSupabase, supabase } from '../supabaseClient';
 import { fetchPublicEntryCountsByShow, type PublicClassCounts } from '../_shared/entryCounts';
 import { fetchJudgeNamesByClass } from '../_shared/judgeNamesByClass';
@@ -173,7 +174,9 @@ export async function getPostgrestTVDisplayResults(
 ): Promise<TVCompletedClass[]> {
   let classQuery = supabase
     .from('classes')
-    .select('id, version, name, element, level, trials!inner(show_id)')
+    .select(
+      'id, version, name, element, level, results_released_at, judge_signed_off_at, trials!inner(show_id)'
+    )
     .eq('trials.show_id', showId)
     .eq('is_scoring_finalized', true);
 
@@ -306,6 +309,7 @@ export async function getPostgrestTVDisplayResults(
       totalEntries: entryCounts?.get(c.id)?.total ?? null,
       qualifiedCount: stats?.count ?? 0,
       fastestTime: stats && !stats.timeWithheld ? stats.fastest : null,
+      isPreliminary: !isResultFinal(c.results_released_at, c.judge_signed_off_at),
       placements: placementsByClass.get(c.id) ?? [],
     };
   });

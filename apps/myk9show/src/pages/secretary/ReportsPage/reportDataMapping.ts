@@ -1,3 +1,4 @@
+import { isResultFinal } from '@myk9/core';
 import { mapDbEntryToReportEntry, resolveReportHandlerName } from '@/lib/reports/reportUtils';
 import { resolveClassSection } from '@/services/entryDisplay/entryDisplaySelectors';
 import { REPORT_ENTRY_SOURCE } from '@/lib/reports/types';
@@ -309,7 +310,7 @@ export function buildClassReportProps(input: {
       areaCount: classData.num_areas,
       hidesText: classData.num_hides ? String(classData.num_hides) : null,
       distractionsText: classData.distraction_count ? String(classData.distraction_count) : null,
-      resultsFinal: Boolean(classData.results_released_at && classData.judge_signed_off_at),
+      resultsFinal: isResultFinal(classData.results_released_at, classData.judge_signed_off_at),
     },
     entries: omitHeldEntries(
       mapReportEntries(classEntries, trial, classData, show.assignedJudges ?? []),

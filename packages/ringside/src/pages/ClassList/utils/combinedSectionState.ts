@@ -166,6 +166,10 @@ export function withMergedSectionState(first: ClassEntry, second: ClassEntry): C
       ? (later(first.results_released_at ?? undefined, second.results_released_at ?? undefined) ??
         null)
       : null,
+    judge_signed_off_at:
+      first.judge_signed_off_at && second.judge_signed_off_at
+        ? (later(first.judge_signed_off_at, second.judge_signed_off_at) ?? null)
+        : null,
     ...timeFields(first, second),
   };
 }

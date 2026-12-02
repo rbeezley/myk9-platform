@@ -351,6 +351,7 @@ export function buildClassInfo(
       isScoringFinalized: cls.isScoringFinalized,
     }),
     ...(resultsReleasedAt !== undefined && { resultsReleasedAt }),
+    ...(cls.judgeSignedOffAt !== undefined && { judgeSignedOffAt: cls.judgeSignedOffAt }),
     ...(cls.actual_start_time != null && { actualStartTime: cls.actual_start_time }),
     ...(cls.actual_end_time != null && { actualEndTime: cls.actual_end_time }),
     ...(trialId != null && { trialId }),
@@ -457,6 +458,10 @@ export function createAtShowDataDependencies(): Pick<
       const releasedB = b.cls?.resultsReleasedAt ?? b.cls?.results_released_at ?? null;
       const bothReleasedAt =
         releasedA && releasedB ? (releasedA > releasedB ? releasedA : releasedB) : null;
+      // MYK9-2709: the pair is final only once the judge has initialled both sections.
+      const signedA = a.cls?.judgeSignedOffAt ?? null;
+      const signedB = b.cls?.judgeSignedOffAt ?? null;
+      const bothSignedOffAt = signedA && signedB ? (signedA > signedB ? signedA : signedB) : null;
 
       const classInfo = a.cls
         ? {
@@ -472,6 +477,7 @@ export function createAtShowDataDependencies(): Pick<
               : b.cls!.judgeName!.trim(),
             isScoringFinalized: bothFinalized,
             resultsReleasedAt: bothReleasedAt,
+            judgeSignedOffAt: bothSignedOffAt,
           }
         : null;
       return { entries, classInfo: withCombinedStatusLabel(classInfo, a.cls, b.cls, a.trial) };

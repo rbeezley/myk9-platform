@@ -3,6 +3,7 @@
  * Contains sub-tabs: Podium (existing results), Show Stats, Judge Stats.
  */
 
+import { isResultFinal } from '@myk9/core';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, useMemo, useEffect } from 'react';
 import { Trophy, BarChart3, Scale, Medal } from 'lucide-react';
@@ -86,7 +87,7 @@ function VisibilityGatedPodiumCard({ cls, showId }: VisibilityGatedPodiumCardPro
     <PodiumCard
       classTitle={cls.className}
       placements={cls.placements}
-      isPreliminary={!cls.judgeSignedOffAt}
+      isPreliminary={!isResultFinal(cls.resultsReleasedAt, cls.judgeSignedOffAt)}
     />
   );
 }

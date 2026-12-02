@@ -5,6 +5,7 @@
  *
  * @module at-show/staffDogIndex
  */
+import { isResultFinal } from '@myk9/core';
 import type { ReplicatedEntry } from '@/services/replication';
 import { isExpectedEntry, isPulledEntry } from '@/features/_shared/entryAccounting';
 import { resolveEntryArmband, type ShowArmbandMaps } from '@/features/_shared/entryArmband';
@@ -137,7 +138,7 @@ export function buildStaffDogs(
       elementTime: view.elementTime ?? null,
       faultCount: view.faultCount ?? null,
       placement: view.placement ?? null,
-      resultsFinal: Boolean(classInfo?.resultsReleasedAt && classInfo?.judgeSignedOffAt),
+      resultsFinal: isResultFinal(classInfo?.resultsReleasedAt, classInfo?.judgeSignedOffAt),
     });
   }
   return [...byDog.values()];

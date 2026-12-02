@@ -140,6 +140,8 @@ export interface ClassInfo {
   visibilityPreset?: 'open' | 'standard' | 'review' | 'custom';
   /** Server timestamp that authorizes released-results presentation. */
   resultsReleasedAt?: string | null;
+  /** `classes.judge_signed_off_at`: released placements read preliminary until set (MYK9-2709). */
+  judgeSignedOffAt?: string | null;
   /** Server-authoritative completion; never infer this from raw entry counts. */
   isScoringFinalized?: boolean;
   /** Server class timing, with entry timestamps used only as an offline fallback. */

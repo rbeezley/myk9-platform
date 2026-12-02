@@ -43,6 +43,7 @@ const completedClass: TVCompletedClass = {
   totalEntries: 8,
   qualifiedCount: 6,
   fastestTime: 35,
+  isPreliminary: false,
   placements: [
     {
       placement: 1,

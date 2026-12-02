@@ -12,6 +12,8 @@
  * @module features/result-card/resultReleaseDisplay
  */
 
+import { isResultFinal } from '@myk9/core';
+
 export interface ResultReleaseDisplayInput {
   resultsReleasedAt: string | null | undefined;
   /** `classes.judge_signed_off_at`. Required so no caller can forget it and read final. */
@@ -41,5 +43,9 @@ export function deriveResultReleaseDisplay({
       ? finalPlacement
       : undefined;
 
-  return { isReleased, placement, isPreliminary: !(isReleased && judgeSignedOffAt) };
+  return {
+    isReleased,
+    placement,
+    isPreliminary: !isResultFinal(resultsReleasedAt, judgeSignedOffAt),
+  };
 }

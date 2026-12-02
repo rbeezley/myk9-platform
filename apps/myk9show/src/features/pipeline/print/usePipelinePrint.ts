@@ -3,6 +3,7 @@
  * Fetches entry data on demand and calls print-service functions.
  */
 
+import { isResultFinal } from '@myk9/core';
 import { useState, useCallback, useRef } from 'react';
 import { notifications } from '@/lib/notifications';
 import { getEntriesByClass } from '@/services/database/entries';
@@ -112,7 +113,7 @@ export function usePipelinePrint(showId: string, trialId: string): UsePipelinePr
         showName: show?.name ?? 'Show',
         timeLimitSeconds: null,
         areaCount: null,
-        resultsFinal: Boolean(item.is_results_released && item.is_judge_signed_off),
+        resultsFinal: isResultFinal(item.is_results_released, item.is_judge_signed_off),
       };
     },
     [showId, trialId, shows, trials]

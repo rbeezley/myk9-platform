@@ -33,9 +33,12 @@ export interface BuildEntryPaymentLinkInput {
   /** Withdrawal-policy disclosure shown to the PAYER on the Stripe page
    *  (custom_text.submit). Omitted → no custom_text. Stripe caps it at 1200 chars. */
   withdrawalPolicyText?: string;
-  /** MYK9-2681: the payer's Stripe customer (cus_...) when the link is a waitlist claim. Stripe
-   *  fills in their email, and the webhook files the order under their entry form. */
+  /** MYK9-2681: the claimant's Stripe customer (cus_...), only when the claimant asked for the
+   *  link themselves. Stripe fills in their email, and the webhook files the order under it. */
   customerId?: string;
+  /** MYK9-2681: the claimant's stripe_customers.id on a link someone else made (a guest
+   *  Checkout). Server-only session metadata; the webhook files the order under it. */
+  claimantCustomerRowId?: string;
 }
 
 interface LineItem {
@@ -63,6 +66,8 @@ export interface EntryPaymentLinkSessionParams {
     platform_fee_percent: string;
     platform_fee_flat_cents: string;
     platform_fee_min_cents: string;
+    /** Present only on a waitlist claim link someone other than the claimant made. */
+    claimant_customer_row_id?: string;
   };
   payment_intent_data: {
     metadata: { type: 'entry_payment_request'; entry_ids: string };
@@ -71,7 +76,7 @@ export interface EntryPaymentLinkSessionParams {
   /** Present only when a disclosure string is supplied — Stripe shows it above
    *  the Pay button, so the payer sees the policy before paying. */
   custom_text?: { submit: { message: string } };
-  /** Present only for a waitlist claim (customerId). */
+  /** Present only on the claimant's own waitlist claim link (customerId). */
   customer?: string;
 }
 
@@ -151,6 +156,9 @@ export function buildEntryPaymentLinkSession(
       // Stamp the rates this link was computed with so the webhook validates
       // against the exact charged rates, not a live re-read that could drift.
       ...stampPlatformFeeRates(input.platformFeeRates),
+      ...(input.claimantCustomerRowId
+        ? { claimant_customer_row_id: input.claimantCustomerRowId }
+        : {}),
     },
     payment_intent_data: {
       metadata: { type: 'entry_payment_request', entry_ids: entryIdsJson },

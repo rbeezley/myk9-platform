@@ -16,7 +16,12 @@
 //
 // Deno-free; index.ts injects the reads and the sender.
 
-import type { CartReceiptDeps, ReplayedCartOrder } from './cartConfirmationReplay.ts';
+import {
+  sendCartReceiptOnce,
+  type CartReceiptDeps,
+  type CartReceiptOutcome,
+  type ReplayedCartOrder,
+} from './cartConfirmationReplay.ts';
 
 export interface PaymentLinkOrderRow {
   entry_ids: string[] | null;
@@ -61,9 +66,12 @@ async function readReceiptOrder(
 ): Promise<ReplayedCartOrder | null> {
   const order = await reads.readOrder(sessionId);
   if (!order?.show_id) return null;
-  const subtotalCents = Number(order.entry_subtotal_cents ?? 0);
+  // A subtotal the reconciliation could not verify stays unknown (null): the receipt then
+  // shows only the amount charged, never "Subtotal $0.00" beside a real charge.
+  const subtotalCents =
+    order.entry_subtotal_cents == null ? null : Number(order.entry_subtotal_cents);
   const totalCents =
-    order.entry_subtotal_cents == null || order.platform_fee_cents == null
+    subtotalCents == null || order.platform_fee_cents == null
       ? null
       : subtotalCents + Number(order.platform_fee_cents);
   return {
@@ -75,7 +83,7 @@ async function readReceiptOrder(
     subtotalCents,
     totalCents,
     chargedCents:
-      order.amount_cents != null ? Number(order.amount_cents) : (totalCents ?? subtotalCents),
+      order.amount_cents != null ? Number(order.amount_cents) : (totalCents ?? subtotalCents ?? 0),
     confirmationNumber: await reads.readConfirmationNumber(order.enrollment_id),
   };
 }
@@ -94,16 +102,58 @@ export function paymentLinkReceiptDeps(
   };
 }
 
+/** The session fields that name a claim link's claimant. */
+export interface ClaimantSessionFields {
+  customer: string | { id: string } | null;
+  metadata: Record<string, string> | null;
+}
+
+export interface ClaimantRowReads {
+  /** stripe_customers.id by Stripe's cus_... id in this mode, or null. Throws when unreadable. */
+  byStripeCustomer: (stripeCustomerId: string) => Promise<string | null>;
+  /** stripe_customers.id when that row still exists in this mode, else null. Throws when unreadable. */
+  byRowId: (rowId: string) => Promise<string | null>;
+}
+
 /**
- * The stripe_customers row of a payment-link session's customer (MYK9-2681): null when the
- * session names none (a mail-in payment request), so its order keeps customer_id NULL.
- * `lookup` reads the row by Stripe's cus_... id in this mode; it throws when unreadable.
+ * The stripe_customers row a payment-link order is filed under (MYK9-2681). The claimant's
+ * own link names their customer on the session; a link the secretary made is a guest Checkout
+ * carrying the claimant's row in server-only metadata (claimant_customer_row_id). Null when
+ * neither names a row (a mail-in payment request), so the order keeps customer_id NULL. A
+ * metadata row that no longer exists is null too, never a foreign key the order write rejects.
  */
 export async function linkCustomerRowId(
-  customer: string | { id: string } | null,
-  lookup: (stripeCustomerId: string) => Promise<string | null>
+  session: ClaimantSessionFields,
+  reads: ClaimantRowReads
 ): Promise<string | null> {
+  const customer = session.customer;
   const stripeCustomerId = typeof customer === 'string' ? customer : (customer?.id ?? null);
-  if (!stripeCustomerId) return null;
-  return lookup(stripeCustomerId);
+  if (stripeCustomerId) {
+    const row = await reads.byStripeCustomer(stripeCustomerId);
+    if (row) return row;
+  }
+  const claimantRowId = session.metadata?.claimant_customer_row_id?.trim();
+  if (!claimantRowId) return null;
+  const row = await reads.byRowId(claimantRowId);
+  if (!row) console.error(`The claimant's stripe_customers row ${claimantRowId} no longer exists`);
+  return row;
+}
+
+/**
+ * A paid payment link's receipt, through THE sender. A send the provider did not accept
+ * throws AFTER the order is recorded, so the webhook answers 5xx and Stripe redelivers. A
+ * redelivery finds the order (no second write), sends only while the entries carry no
+ * receipt stamp, and Resend's per-session idempotency key makes a repeat the same message.
+ */
+export async function sendPaymentLinkReceipt(
+  deps: CartReceiptDeps,
+  sessionId: string
+): Promise<CartReceiptOutcome> {
+  const outcome = await sendCartReceiptOnce(deps, sessionId);
+  if (outcome === 'send_failed') {
+    throw new Error(
+      `The receipt for payment link ${sessionId} could not be sent; Stripe will retry`
+    );
+  }
+  return outcome;
 }

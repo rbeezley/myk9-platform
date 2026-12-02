@@ -86,6 +86,20 @@ describe('renderStripeEntryConfirmationEmail', () => {
     expect(html).toContain('(refund under review)</td>');
   });
 
+  it('MYK9-2681: an unknown subtotal prints only the amount charged, never Subtotal $0.00', () => {
+    const html = renderStripeEntryConfirmationEmail({
+      ...base,
+      subtotal: null,
+      serviceFee: null,
+      total: 3210,
+    });
+    expect(html).not.toContain('>Subtotal</td>');
+    expect(html).not.toContain('>Service fee</td>');
+    expect(html).not.toContain('$0.00');
+    expect(html).toContain('>Total charged</td>');
+    expect(html).toContain('$32.10</td>');
+  });
+
   it('has no em dashes in what the exhibitor reads', () => {
     expect(renderStripeEntryConfirmationEmail(base)).not.toContain('—');
   });

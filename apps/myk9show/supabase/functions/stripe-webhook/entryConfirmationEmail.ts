@@ -15,8 +15,9 @@ export interface StripeEntryConfirmationEmailData {
     judgeName?: string | null;
     entryFee: number;
   }>;
-  subtotal: number;
-  serviceFee: number;
+  /** Null when unknown (MYK9-2681): the receipt then shows no subtotal or service fee line. */
+  subtotal: number | null;
+  serviceFee: number | null;
   /** Cents charged to the card: the same figure the success page shows as Order Total. */
   total: number;
   /** Cents charged for entries the show could not accept; their refund is under review. */
@@ -49,7 +50,7 @@ export function renderStripeEntryConfirmationEmail(data: StripeEntryConfirmation
       })),
       paid: true,
       subtotalCents: data.subtotal,
-      serviceFeeCents: data.serviceFee,
+      serviceFeeCents: data.serviceFee ?? undefined,
       refundPendingCents: data.refundPendingCents,
       totalCents: data.total,
       totalLabel: 'Total charged',

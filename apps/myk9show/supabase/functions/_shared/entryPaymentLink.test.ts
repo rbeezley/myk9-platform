@@ -165,4 +165,16 @@ describe('buildEntryPaymentLinkSession', () => {
   it('names no customer on a link with no known payer', () => {
     expect('customer' in buildEntryPaymentLinkSession(base)).toBe(false);
   });
+
+  it("MYK9-2681: a secretary's claim link is a guest Checkout carrying the claimant only in metadata", () => {
+    const s = buildEntryPaymentLinkSession({ ...base, claimantCustomerRowId: 'sc-claimant' });
+    expect('customer' in s).toBe(false);
+    expect('customer_email' in s).toBe(false);
+    expect(s.metadata.claimant_customer_row_id).toBe('sc-claimant');
+    expect('claimant_customer_row_id' in s.payment_intent_data.metadata).toBe(false);
+  });
+
+  it('carries no claimant metadata on a link with no claimant', () => {
+    expect('claimant_customer_row_id' in buildEntryPaymentLinkSession(base).metadata).toBe(false);
+  });
 });

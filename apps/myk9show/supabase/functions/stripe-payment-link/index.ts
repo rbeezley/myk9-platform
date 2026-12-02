@@ -21,7 +21,9 @@ import { markPriorLinkExpired, PRIOR_LINK_NOT_CLOSED_MESSAGE } from './priorLink
 import { withShowLinkLock } from './showLinkLock.ts';
 import { getOrCreateStripeCustomer } from '../_shared/stripeCustomer.ts';
 import {
-  waitlistClaimCustomerId,
+  CLAIMANT_UNRESOLVED_MESSAGE,
+  claimSessionFields,
+  waitlistClaimant,
   type ClaimCustomerDeps,
   type ClaimExhibitorRow,
   type OfferExhibitorRow,
@@ -158,6 +160,16 @@ const claimCustomerDeps: ClaimCustomerDeps = {
   },
   getOrCreateCustomer: (user, personId) =>
     getOrCreateStripeCustomer({ supabase, stripe, livemode: stripeLivemode }, user, personId),
+  readCustomerRowId: async stripeCustomerId => {
+    const { data, error } = await supabase
+      .from('stripe_customers')
+      .select('id')
+      .eq('stripe_customer_id', stripeCustomerId)
+      .eq('livemode', stripeLivemode)
+      .maybeSingle();
+    if (error) throw new Error(`stripe customer unreadable: ${error.message}`);
+    return (data?.id as string | undefined) ?? null;
+  },
 };
 
 Deno.serve(async req => {
@@ -444,14 +456,19 @@ Deno.serve(async req => {
       return corsResponse(corsHeaders, { error: withdrawalPolicyTooLong }, 400);
     }
 
-    // MYK9-2681: a waitlist claim names its exhibitor as the Stripe customer, so Checkout
-    // fills in their email and the paid order joins their entry form. A failure only loses
-    // that: the link still goes out, as it did before.
-    let claimCustomerId: string | null = null;
+    // MYK9-2681: a waitlist claim's paid order joins its claimant's entry form. Only the
+    // claimant's own request names them on Checkout; a secretary's shareable link stays a
+    // guest Checkout and carries the claimant server-side (claimCustomer.ts). A failed
+    // lookup is not "no claimant": no link goes out, so its payment cannot lose its owner.
+    let claimFields: ReturnType<typeof claimSessionFields>;
     try {
-      claimCustomerId = await waitlistClaimCustomerId(claimCustomerDeps, entry_ids);
+      claimFields = claimSessionFields(
+        await waitlistClaimant(claimCustomerDeps, entry_ids),
+        userId
+      );
     } catch (err) {
-      console.error('Could not resolve the waitlist claimant as a Stripe customer:', err);
+      console.error('Could not resolve the waitlist claimant:', err);
+      return corsResponse(corsHeaders, { error: CLAIMANT_UNRESOLVED_MESSAGE }, 503);
     }
 
     // MYK9-2451: from the prior-link read to the new row, hold the show's money
@@ -570,7 +587,7 @@ Deno.serve(async req => {
         cancelUrl: cancel_url,
         expiresAtEpoch: Math.floor(Date.now() / 1000) + LINK_LIFETIME_SECONDS,
         ...(withdrawalPolicyText ? { withdrawalPolicyText } : {}),
-        ...(claimCustomerId ? { customerId: claimCustomerId } : {}),
+        ...claimFields,
       });
 
       const session = await stripe.checkout.sessions.create(

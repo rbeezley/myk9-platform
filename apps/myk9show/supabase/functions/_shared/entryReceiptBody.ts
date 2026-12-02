@@ -41,7 +41,8 @@ export interface EntryReceiptBodyData {
   entries: EntryReceiptEntry[];
   /** True for a card receipt: "your paid entries" rather than "your entry". */
   paid?: boolean | undefined;
-  subtotalCents: number;
+  /** Null when the paid subtotal is unknown: the Subtotal row is left out, never $0.00. */
+  subtotalCents: number | null;
   discountCents?: number | undefined;
   serviceFeeCents?: number | undefined;
   /** Cents charged for entries the show could not accept; their refund is under review. */
@@ -114,7 +115,8 @@ export function buildEntryReceiptBody(data: EntryReceiptBodyData): string {
 `
     : '';
 
-  const rows = [totalRow('Subtotal', formatCurrency(data.subtotalCents))];
+  const rows =
+    data.subtotalCents === null ? [] : [totalRow('Subtotal', formatCurrency(data.subtotalCents))];
   if (data.discountCents && data.discountCents > 0) {
     rows.push(
       totalRow(

@@ -12,6 +12,8 @@ import { buildPaymentLinkOrder } from './paymentLinkOrder';
 import {
   linkCustomerRowId,
   paymentLinkReceiptDeps,
+  sendPaymentLinkReceipt,
+  type ClaimantRowReads,
   type PaymentLinkOrderRow,
   type PaymentLinkReceiptReads,
 } from './paymentLinkReceipt';
@@ -98,17 +100,15 @@ describe('claim payment order (MYK9-2681)', () => {
     const source = readFileSync(join(__dirname, 'index.ts'), 'utf8');
     const start = source.indexOf('async function handleEntryPaymentRequestCompleted(');
     const body = source.slice(start, source.indexOf('\nasync function ', start + 1));
-    const read = body.indexOf(
-      'const linkCustomerId = await readLinkCustomerRowId(freshSession.customer ?? null);'
-    );
+    const read = body.indexOf('const linkCustomerId = await readLinkCustomerRowId(freshSession);');
     expect(read).toBeGreaterThan(-1);
     expect(read).toBeLessThan(body.indexOf('for (const patch of result.patches)'));
     expect(body).toContain('customerId: linkCustomerId,');
     // The receipt comes LAST: after the order, and after every post-order alert, because a
-    // failed receipt read throws (5xx) and a redelivery replays only the receipt and the
+    // failed receipt read or send throws (5xx) and a redelivery replays only the receipt and the
     // refund alert, never these alerts.
     const receipt = body.lastIndexOf(
-      'await sendCartReceiptOnce(paymentLinkReceiptGate(session), session.id);'
+      'await sendPaymentLinkReceipt(paymentLinkReceiptGate(session), session.id);'
     );
     expect(receipt).toBeGreaterThan(
       body.indexOf('await settlePaymentLinkObligation(refundQueueDeps, {')
@@ -124,29 +124,70 @@ describe('claim payment order (MYK9-2681)', () => {
       expect(receipt, `receipt after ${alert}`).toBeGreaterThan(body.indexOf(alert));
     }
     expect(body.replace(/\s+/g, ' ')).toContain(
-      "if (link.status === 'paid') await sendCartReceiptOnce(paymentLinkReceiptGate(session), session.id);"
+      "if (link.status === 'paid') await sendPaymentLinkReceipt(paymentLinkReceiptGate(session), session.id);"
     );
     // A redelivery that finds the order already recorded retries it too.
     const route = source.slice(source.indexOf('alreadyFulfilled: async type => {'));
     expect(route.slice(0, route.indexOf('fulfillCart:'))).toContain(
-      'await sendCartReceiptOnce(paymentLinkReceiptGate(session), session.id);'
+      'await sendPaymentLinkReceipt(paymentLinkReceiptGate(session), session.id);'
     );
+    // Every payment-link receipt goes through the wrapper that turns send_failed into a retry.
+    expect(source).not.toContain('sendCartReceiptOnce(paymentLinkReceiptGate(');
   });
 });
 
 describe('linkCustomerRowId (MYK9-2681)', () => {
-  it("looks up the session's Stripe customer id", async () => {
-    const lookup = vi.fn(async () => 'sc-claimant');
-    await expect(linkCustomerRowId('cus_claimant', lookup)).resolves.toBe('sc-claimant');
-    expect(lookup).toHaveBeenCalledWith('cus_claimant');
-    await linkCustomerRowId({ id: 'cus_expanded' }, lookup);
-    expect(lookup).toHaveBeenLastCalledWith('cus_expanded');
+  const rowReads = (overrides: Partial<ClaimantRowReads> = {}): ClaimantRowReads => ({
+    byStripeCustomer: vi.fn(async () => 'sc-claimant'),
+    byRowId: vi.fn(async (id: string) => id),
+    ...overrides,
+  });
+
+  it("looks up the session's Stripe customer id (the claimant's own link)", async () => {
+    const r = rowReads();
+    await expect(linkCustomerRowId({ customer: 'cus_claimant', metadata: null }, r)).resolves.toBe(
+      'sc-claimant'
+    );
+    expect(r.byStripeCustomer).toHaveBeenCalledWith('cus_claimant');
+    await linkCustomerRowId({ customer: { id: 'cus_expanded' }, metadata: null }, r);
+    expect(r.byStripeCustomer).toHaveBeenLastCalledWith('cus_expanded');
+    expect(r.byRowId).not.toHaveBeenCalled();
+  });
+
+  it("files a secretary's guest-Checkout link under the claimant row in its metadata", async () => {
+    const r = rowReads();
+    await expect(
+      linkCustomerRowId(
+        { customer: null, metadata: { claimant_customer_row_id: 'sc-claimant' } },
+        r
+      )
+    ).resolves.toBe('sc-claimant');
+    expect(r.byRowId).toHaveBeenCalledWith('sc-claimant');
+    expect(r.byStripeCustomer).not.toHaveBeenCalled();
+  });
+
+  it('falls back to the metadata row when the session customer has no row', async () => {
+    const r = rowReads({ byStripeCustomer: vi.fn(async () => null) });
+    await expect(
+      linkCustomerRowId(
+        { customer: 'cus_guest', metadata: { claimant_customer_row_id: 'sc-claimant' } },
+        r
+      )
+    ).resolves.toBe('sc-claimant');
+  });
+
+  it('a metadata row that no longer exists is null, never a dangling foreign key', async () => {
+    const r = rowReads({ byRowId: vi.fn(async () => null) });
+    await expect(
+      linkCustomerRowId({ customer: null, metadata: { claimant_customer_row_id: 'sc-gone' } }, r)
+    ).resolves.toBeNull();
   });
 
   it('a mail-in session names no customer, so its order keeps customer_id NULL', async () => {
-    const lookup = vi.fn(async () => 'never');
-    const customerId = await linkCustomerRowId(null, lookup);
-    expect(lookup).not.toHaveBeenCalled();
+    const r = rowReads();
+    const customerId = await linkCustomerRowId({ customer: null, metadata: {} }, r);
+    expect(r.byStripeCustomer).not.toHaveBeenCalled();
+    expect(r.byRowId).not.toHaveBeenCalled();
     expect(
       buildPaymentLinkOrder({
         sessionId: 'cs_mail_in',
@@ -167,11 +208,26 @@ describe('linkCustomerRowId (MYK9-2681)', () => {
   });
 
   it('a failed lookup throws, so Stripe redelivers before anything is written', async () => {
+    const down = async () => {
+      throw new Error('db down');
+    };
     await expect(
-      linkCustomerRowId('cus_x', async () => {
-        throw new Error('db down');
-      })
+      linkCustomerRowId({ customer: 'cus_x', metadata: null }, rowReads({ byStripeCustomer: down }))
     ).rejects.toThrow('db down');
+    await expect(
+      linkCustomerRowId(
+        { customer: null, metadata: { claimant_customer_row_id: 'sc-x' } },
+        rowReads({ byRowId: down })
+      )
+    ).rejects.toThrow('db down');
+  });
+
+  it('the webhook reads the claimant from the fresh session, customer and metadata both', () => {
+    const source = readFileSync(join(__dirname, 'index.ts'), 'utf8');
+    expect(source).toContain('const linkCustomerId = await readLinkCustomerRowId(freshSession);');
+    expect(source).toContain(
+      '{ customer: session.customer ?? null, metadata: session.metadata ?? null }'
+    );
   });
 });
 
@@ -233,5 +289,52 @@ describe('claim payment receipt (MYK9-2681)', () => {
     });
     await sendCartReceiptOnce(paymentLinkReceiptDeps(r, send), 'cs_claim');
     expect(send).toHaveBeenCalledWith(expect.objectContaining({ totalCents: null }));
+  });
+
+  it('keeps an unverified subtotal unknown (null), never $0.00, and still states the charge', async () => {
+    const send = vi.fn(async () => true);
+    const r = reads({
+      readOrder: vi.fn(async () => ({
+        ...CLAIM_ORDER,
+        entry_subtotal_cents: null,
+        platform_fee_cents: null,
+      })),
+    });
+    await sendCartReceiptOnce(paymentLinkReceiptDeps(r, send), 'cs_claim');
+    expect(send).toHaveBeenCalledWith(
+      expect.objectContaining({ subtotalCents: null, totalCents: null, chargedCents: 3210 })
+    );
+  });
+});
+
+describe('sendPaymentLinkReceipt (MYK9-2681)', () => {
+  it('throws on a send the provider did not accept, so the webhook answers 5xx and Stripe retries', async () => {
+    const send = vi.fn(async () => false);
+    await expect(
+      sendPaymentLinkReceipt(paymentLinkReceiptDeps(reads(), send), 'cs_claim')
+    ).rejects.toThrow(/could not be sent/);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('the retry sends again only while the entries carry no receipt stamp', async () => {
+    const send = vi.fn(async () => true);
+    const r = reads({ readEntryReceiptStamps: vi.fn(async () => ['2026-12-01T00:01:00Z']) });
+    await expect(sendPaymentLinkReceipt(paymentLinkReceiptDeps(r, send), 'cs_claim')).resolves.toBe(
+      'already_sent'
+    );
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('returns every other outcome as is', async () => {
+    const send = vi.fn(async () => true);
+    await expect(
+      sendPaymentLinkReceipt(paymentLinkReceiptDeps(reads(), send), 'cs_claim')
+    ).resolves.toBe('sent');
+    const mailIn = reads({
+      readOrder: vi.fn(async () => ({ ...CLAIM_ORDER, customer_id: null })),
+    });
+    await expect(
+      sendPaymentLinkReceipt(paymentLinkReceiptDeps(mailIn, send), 'cs_mail_in')
+    ).resolves.toBe('no_recipient');
   });
 });

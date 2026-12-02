@@ -106,13 +106,26 @@ The entry list updates to show the saved result. The secretary sees it once it s
 
 > **The timer is not the score.** Stopping the timer does not save anything. The result is only recorded when you tap **Save** and then **Confirm & Submit**.
 
+### Record an NQ, Absent, Excused or DQ
+
+> **Watch before show day:** [How to record an NQ, Absent, Excused or DQ (1 min 59 s)](https://youtu.be/CsHZN1TiX-A) The video needs a signal. Scoring at the ring does not.
+
+Each of these four results is chosen in step 4 above, then saved the same way. They differ in the reason:
+
+- **NQ:** **Incorrect Call** is already chosen as the reason. Tap another reason to change it.
+- **Absent:** there is no reason to pick, and you can save it without timing the dog.
+- **Excused:** in an AKC class **Dog Eliminated in Area** is already chosen; tap another reason if it fits better. In a UKC or ASCA class no reason is chosen for you, and **Save** stays off until you pick one.
+- **DQ:** no reason is chosen for you. Type it in the **Disqualification Reason (required)** box; **Save** stays off until you do. The text in that box says when your registry's rules allow a disqualification.
+
 ### Classes with more than one area
+
+> **Watch before show day:** [How to time a class with two or three search areas (1 min 37 s)](https://youtu.be/9Ye1rObsRRo) The video needs a signal. Scoring at the ring does not.
 
 A class with two or three areas shows one time field per area under the timer, labelled with the area's name. Time each area on its own:
 
 1. For each area, tap **Start**, then **Stop** when that area is finished.
 2. Tap the button that reads _Record 0:42.10 to Area 1_ (your time and the area's name; it appears once the timer is stopped). Recording the time resets the timer and hides the button until you time and stop the next area. Stopping the timer alone does not put the time on the sheet. You can also type a time into an area's field. A time field can show **Max** and **Use max time**, which fills in the class's time limit. A class with one area shows a single time field.
-3. Before you tap **Save**, check that every area's field has a time.
+3. Before you tap **Save**, check that every area's field has a time. A **Qualified** result needs a time in every area, and **Save** stays off until each has one.
 4. Choose the result and tap **Save**. On the **Score Confirmation** screen, check each area time and the total before **Confirm & Submit**. An area showing "--" was not recorded: tap **Cancel** and fix it.
 
 ### Fix a score you already saved

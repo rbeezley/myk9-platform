@@ -1,5 +1,5 @@
 import { Routes, Route, useLocation } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@/test/utils/testUtils';
 import {
   getCockpitPaperScoringHref,
@@ -13,7 +13,11 @@ import type { ScoringEntry } from './types';
  * `returnTo` when the view toggle rewrites the query string.
  */
 const rows = vi.hoisted(() => ({ list: [] as unknown[] }));
+const gate = vi.hoisted(() => ({ blocking: false, reopen: vi.fn() }));
 
+vi.mock('./useDeskMaxTimeGate', () => ({
+  useDeskMaxTimeGate: () => ({ blocking: gate.blocking, dialog: null, reopen: gate.reopen }),
+}));
 vi.mock('./useScoringBreadcrumb', () => ({
   useScoringBreadcrumb: () => ({
     isLoading: false,
@@ -186,5 +190,26 @@ describe('PaperScoresheetPage back link (MYK9-1907)', () => {
     expect(params.get('returnTo')).toBe(showDeskHome);
     fireEvent.click(screen.getByRole('button', { name: /Back to show/ }));
     expect((await screen.findByTestId('location')).textContent).toBe(showDeskHome);
+  });
+});
+
+describe('PaperScoresheetPage max time gate (MYK9-2700)', () => {
+  afterEach(() => {
+    gate.blocking = false;
+  });
+
+  beforeEach(() => {
+    localStorage.clear();
+    rows.list = [dog('e1', 'Willow', 1)];
+    gate.reopen.mockClear();
+  });
+
+  it('holds the dogs back until the max time is set, and offers to reopen the dialog', async () => {
+    gate.blocking = true;
+    renderPage('/scoring/classes/class-1/entries');
+    expect(await screen.findByText('Max time required before scoring.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Willow/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Set max time' }));
+    expect(gate.reopen).toHaveBeenCalledTimes(1);
   });
 });

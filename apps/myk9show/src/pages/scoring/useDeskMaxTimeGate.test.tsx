@@ -1,0 +1,148 @@
+/**
+ * MYK9-2700: the Show Desk scoresheet asks for a judge-set class's max time
+ * before the first score, as ringside does, through the same MaxTimeDialog.
+ */
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { useEffect } from 'react';
+import { waitFor, act, render, screen } from '@testing-library/react';
+
+const replica = vi.hoisted(() => {
+  const rows = new Map<string, Record<string, unknown>>();
+  return {
+    rows,
+    getClassById: vi.fn(async (id: string) => rows.get(id) ?? null),
+    subscribe: vi.fn(() => () => undefined),
+  };
+});
+vi.mock('@/services/replication', () => ({
+  replicatedClassesTable: {
+    getClassById: replica.getClassById,
+    subscribe: replica.subscribe,
+  },
+}));
+
+const access = vi.hoisted(() => ({ canManageClasses: true }));
+vi.mock('@/features/at-show/useRingsideEffectiveRole', () => ({
+  useRingsideEffectiveRole: () => ({
+    showRole: undefined,
+    hasPermission: () => access.canManageClasses,
+  }),
+}));
+vi.mock('@/features/at-show/useJudgeAssignedToClass', () => ({
+  useJudgeAssignedToClass: () => ({ status: 'not-applicable' }),
+}));
+vi.mock('@/hooks/useAuthContext', () => ({
+  useAuthContext: () => ({ user: { is_anonymous: false } }),
+}));
+vi.mock('./types', () => ({ scoresheetKeyForClass: vi.fn(async () => 'AKC_SCENT_WORK') }));
+
+const dialogProps = vi.hoisted(() => ({ latest: null as Record<string, unknown> | null }));
+vi.mock('@/features/at-show/slots/MaxTimeDialog', () => ({
+  MaxTimeDialog: (props: Record<string, unknown>) => {
+    dialogProps.latest = props;
+    return props.isOpen ? <div role="dialog">Max Time</div> : null;
+  },
+}));
+
+import { useDeskMaxTimeGate } from './useDeskMaxTimeGate';
+
+const judgeSet = { min: 60, max: 180, forElement: 'Interior', forLevel: 'Novice' };
+
+function seed(over: Record<string, unknown> = {}) {
+  replica.rows.set('c1', {
+    id: 'c1',
+    name: 'Interior Novice B',
+    trialId: 't1',
+    element: 'Interior',
+    level: 'Novice',
+    classStatus: 'upcoming',
+    timeLimitRule: judgeSet,
+    ...over,
+  });
+}
+
+function setup(ready = true) {
+  const gateRef: { current: ReturnType<typeof useDeskMaxTimeGate> | null } = { current: null };
+  function Harness() {
+    const value = useDeskMaxTimeGate('c1', 'show-1', ready);
+    useEffect(() => {
+      gateRef.current = value;
+    });
+    return <>{value.dialog}</>;
+  }
+  render(<Harness />);
+  return gateRef;
+}
+
+describe('useDeskMaxTimeGate (MYK9-2700)', () => {
+  beforeEach(() => {
+    replica.rows.clear();
+    access.canManageClasses = true;
+    dialogProps.latest = null;
+  });
+
+  it('blocks scoring and opens Set Max Time with the required banner', async () => {
+    seed();
+    const gate = setup();
+    await waitFor(() => expect(gate.current?.blocking).toBe(true));
+    await waitFor(() => expect(screen.getByRole('dialog')).toBeTruthy());
+    expect(dialogProps.latest).toMatchObject({
+      isOpen: true,
+      showWarning: true,
+      classData: {
+        id: 'c1',
+        class_name: 'Interior Novice B',
+        element: 'Interior',
+        level: 'Novice',
+        per_area_times: true,
+      },
+    });
+  });
+
+  it('reopens the dialog after Cancel through reopen', async () => {
+    seed();
+    const gate = setup();
+    await waitFor(() => expect(dialogProps.latest?.isOpen).toBe(true));
+    act(() => (dialogProps.latest?.onClose as () => void)());
+    await waitFor(() => expect(dialogProps.latest?.isOpen).toBe(false));
+    expect(gate.current?.blocking).toBe(true);
+    act(() => gate.current?.reopen());
+    await waitFor(() =>
+      expect(dialogProps.latest).toMatchObject({ isOpen: true, showWarning: true })
+    );
+  });
+
+  it('does not block once the class has a saved time', async () => {
+    seed({ timeLimitSeconds: 180 });
+    const gate = setup();
+    await waitFor(() => expect(replica.getClassById).toHaveBeenCalled());
+    expect(gate.current?.blocking).toBe(false);
+    expect(gate.current?.dialog).toBeNull();
+  });
+
+  it('does not block a rulebook (fixed) time class', async () => {
+    seed({
+      element: 'Container',
+      timeLimitRule: { fixed: 120, forElement: 'Container', forLevel: 'Novice' },
+    });
+    const gate = setup();
+    await waitFor(() => expect(replica.getClassById).toHaveBeenCalled());
+    expect(gate.current?.blocking).toBe(false);
+  });
+
+  it('does not hold someone who cannot set the max time', async () => {
+    seed();
+    access.canManageClasses = false;
+    const gate = setup();
+    await waitFor(() => expect(replica.getClassById).toHaveBeenCalled());
+    expect(gate.current?.blocking).toBe(false);
+    expect(gate.current?.dialog).toBeNull();
+  });
+
+  it('waits for the page to finish loading before asking', async () => {
+    seed();
+    setup(false);
+    await waitFor(() => expect(replica.getClassById).toHaveBeenCalled());
+    expect(dialogProps.latest?.isOpen ?? false).toBe(false);
+  });
+});

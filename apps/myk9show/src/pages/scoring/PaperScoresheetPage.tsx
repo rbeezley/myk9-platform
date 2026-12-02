@@ -37,27 +37,8 @@ import { cn } from '@/lib/utils';
 import type { ScoringEntry } from './types';
 import type { PaperResult, PaperScoringMode } from './paper-scoring-types';
 import { logger } from '@/services/LoggingService';
-
-function getClassDetailsHref({
-  showId,
-  trialId,
-  classId,
-}: {
-  showId?: string | undefined;
-  trialId?: string | undefined;
-  classId?: string | undefined;
-}): string | null {
-  if (!classId) return null;
-  if (showId && trialId) return `/shows/${showId}/trials/${trialId}/classes/${classId}`;
-  return `/classes/${classId}`;
-}
-
-/** The next dog to score after `from`, in exhibitor order. */
-function nextUnscoredAfter(entries: ScoringEntry[], from: string): string | null {
-  return (
-    sortByExhibitorOrder(entries).find(e => !e.isScored && e.entryId !== from)?.entryId ?? null
-  );
-}
+import { getClassDetailsHref, nextUnscoredAfter } from './paperScoresheetHelpers';
+import { useDeskMaxTimeGate } from './useDeskMaxTimeGate';
 
 export function PaperScoresheetPage() {
   const { classId } = useParams<{ classId: string }>();
@@ -241,6 +222,9 @@ export function PaperScoresheetPage() {
   useEffect(() => {
     if (classesSyncStatus === 'success') quietReloadRef.current?.();
   }, [classesSyncStatus]);
+
+  // MYK9-2700: a judge-set class with no max time asks for it before the first score.
+  const maxTimeGate = useDeskMaxTimeGate(classId, breadcrumb.showId, !isLoading && !error);
 
   const userId = user?.id ?? 'anonymous';
   const scoring = usePaperScoring(entries, userId, { isOneArea });
@@ -451,7 +435,12 @@ export function PaperScoresheetPage() {
           scoring.mode === 'sequential' && 'overflow-y-auto'
         )}
       >
-        {entries.length === 0 ? (
+        {maxTimeGate.blocking ? (
+          <div role="status" className="flex flex-col items-center gap-3 py-12 text-center">
+            <p className="font-medium">Max time required before scoring.</p>
+            <Button onClick={maxTimeGate.reopen}>Set max time</Button>
+          </div>
+        ) : entries.length === 0 ? (
           <p className="py-12 text-center text-muted-foreground">
             No dogs are on this class’s run list.
           </p>
@@ -485,6 +474,7 @@ export function PaperScoresheetPage() {
           />
         )}
       </div>
+      {maxTimeGate.dialog}
     </div>
   );
 }

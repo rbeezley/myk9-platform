@@ -67,7 +67,7 @@ const BROWSE_BEFORE_THE_SHOW: Record<string, number> = {
 const STAFF_DOORS_STILL_OPEN: Record<string, number> = {
   'components/entries/management/entryManagementRelatedLinks.ts': 1,
   'hooks/useBreadcrumb.ts': 2,
-  'pages/scoring/PaperScoresheetPage.tsx': 2,
+  'pages/scoring/paperScoresheetHelpers.ts': 2,
 };
 
 function sourceFiles(dir: string): string[] {

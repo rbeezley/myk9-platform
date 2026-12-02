@@ -15,6 +15,9 @@ const replica = vi.hoisted(() => ({
   loadCalls: 0,
 }));
 
+vi.mock('./useDeskMaxTimeGate', () => ({
+  useDeskMaxTimeGate: () => ({ blocking: false, dialog: null, reopen: () => undefined }),
+}));
 vi.mock('./useScoringBreadcrumb', () => ({
   useScoringBreadcrumb: () => ({ isLoading: true, showId: 'show-1' }),
 }));

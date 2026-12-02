@@ -109,6 +109,10 @@ export interface Show extends ShowAscaFacts {
   // Entry information
   entryOpenDate: string;
   entryCloseDate: string;
+  /** `HH:MM:SS`; shows.entry_open_time (default 00:00). Read-side only until the writers ship. */
+  entryOpenTime?: string | undefined;
+  /** `HH:MM:SS`; shows.entry_close_time (default 23:59). */
+  entryCloseTime?: string | undefined;
   preEntryFee: string;
   dayOfShowFee?: string | undefined; // Fee for registrations made on day of show
   juniorHandlerFee?: string | undefined;

@@ -24,6 +24,8 @@ export interface ReplicatedShow extends ShowCloseRecord, ShowAscaFacts {
   deletedAt?: string | null | undefined;
   entryOpenDate?: string | undefined;
   entryCloseDate?: string | undefined;
+  entryOpenTime?: string | undefined;
+  entryCloseTime?: string | undefined;
   preEntryFee?: number | undefined;
   dayOfShowFee?: number | undefined;
   juniorHandlerFee?: number | null | undefined;

@@ -6,11 +6,13 @@ import { HeritageOrnamentRule } from '../../components/HeritageOrnamentRule';
 import { useRevealOnScroll } from '../../hooks/useRevealOnScroll';
 import { formatDateInTimezone } from '../utils/dateFormat';
 import type { HeritageFee } from '../types';
+import type { LandingEntryWindow } from '@/features/_shared/landing/entryWindowLabels';
 
 interface ParticularsSectionProps {
   licenseLanguage: string;
   entryOpenDate: string | null;
   entryCloseDate: string | null;
+  entryWindow?: LandingEntryWindow | undefined;
   confirmationDate: string | null;
   entryLimit: number | null;
   fees: HeritageFee[];
@@ -47,6 +49,7 @@ export function ParticularsSection({
   licenseLanguage,
   entryOpenDate,
   entryCloseDate,
+  entryWindow,
   confirmationDate,
   entryLimit,
   fees,
@@ -57,10 +60,16 @@ export function ParticularsSection({
   const rows: Array<{ label: string; value: string }> = [
     { label: 'Sanctioning', value: licenseLanguage },
     entryOpenDate
-      ? { label: 'Opens', value: formatDateInTimezone(entryOpenDate, timezone, 'long') }
+      ? {
+          label: 'Opens',
+          value: entryWindow?.open?.long ?? formatDateInTimezone(entryOpenDate, timezone, 'long'),
+        }
       : null,
     entryCloseDate
-      ? { label: 'Closes', value: formatDateInTimezone(entryCloseDate, timezone, 'long') }
+      ? {
+          label: 'Closes',
+          value: entryWindow?.close?.long ?? formatDateInTimezone(entryCloseDate, timezone, 'long'),
+        }
       : null,
     confirmationDate
       ? {

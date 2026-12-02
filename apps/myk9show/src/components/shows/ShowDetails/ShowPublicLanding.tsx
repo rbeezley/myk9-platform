@@ -1,7 +1,8 @@
 import type { EntryPendingReason } from '@/utils/entryStatusUtils';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { onlineManager } from '@tanstack/react-query';
-import { getShowStyle, getTrialTimezone } from '@/features/registries';
+import { getShowStyle } from '@/features/registries';
+import { getEntryWindowTimezone } from '@/utils/entryWindowDate';
 import { isCountdownTargetClosed } from '@/features/_shared/hooks/useCountdown';
 import { STYLED_LANDING_BY_STYLE } from '@/features/_shared/styledLandingRegistry';
 import type { ShowStyle } from '@/features/registries';
@@ -118,13 +119,22 @@ export function ShowPublicLanding({
   const cardLanding = cardEntriesLanding(cardState, show);
   // An online fee beside "card payments are paused" contradicts it; the landing's fee line shows only while card is not paused.
   const showServiceFeeNote = showServiceFee && cardState !== 'paused';
-  const trialTimezone = getTrialTimezone(landingTrials[0] ?? null);
   // The pay-by-check line only while entries are open. Read at render, with no timer of its
   // own: the landing's countdown already ticks, and a note outliving the close by a few minutes
   // offers nothing the closed Enter does not.
+  // The show's window, in the show's entry-window zone and by its closing time (MYK9-2686).
+  const entryWindowZone = getEntryWindowTimezone(
+    landingTrials.map(trial => ({
+      id: trial.id,
+      date: trial.trialDate,
+      timezone: trial.timezone,
+    }))
+  );
   const cardNote = isCountdownTargetClosed(
-    landingTrials[0]?.entryCloseDate ?? show.entryCloseDate ?? null,
-    trialTimezone
+    show.entryCloseDate || landingTrials[0]?.entryCloseDate || null,
+    entryWindowZone,
+    Date.now(),
+    show.entryCloseTime
   )
     ? null
     : cardLanding.note;
@@ -218,9 +228,16 @@ export function ShowPublicLanding({
         hasEntryClassInventory,
         entryPendingReason: effectivePendingReason,
         entryOpenDate: show.entryOpenDate,
-        timezone: trialTimezone,
+        entryOpenTime: show.entryOpenTime,
+        timezone: entryWindowZone,
       }),
-    [hasEntryClassInventory, effectivePendingReason, show.entryOpenDate, trialTimezone]
+    [
+      hasEntryClassInventory,
+      effectivePendingReason,
+      show.entryOpenDate,
+      show.entryOpenTime,
+      entryWindowZone,
+    ]
   );
 
   const handleSaveStyle = async (style: ShowStyle) => {

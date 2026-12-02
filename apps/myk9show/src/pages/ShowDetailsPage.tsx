@@ -125,7 +125,11 @@ const ShowDetailsPage: React.FC = () => {
   useEntryOpenBoundaryTick(
     actualCurrentShow?.entryOpenDate,
     actualCurrentShow?.entryCloseDate,
-    actualCurrentShow?.entryWindowTimeZone ?? getEntryWindowTimezone(actualCurrentShow?.trials)
+    actualCurrentShow?.entryWindowTimeZone ?? getEntryWindowTimezone(actualCurrentShow?.trials),
+    {
+      entryOpenTime: actualCurrentShow?.entryOpenTime,
+      entryCloseTime: actualCurrentShow?.entryCloseTime,
+    }
   );
 
   const canManageShow = useShowManageGate(actualCurrentShow?.clubId);

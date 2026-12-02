@@ -47,13 +47,15 @@ export function useFieldGuideLandingData(
       {
         label: 'OPENS',
         value: shared.entryOpenDate
-          ? formatDateInTimezone(shared.entryOpenDate, shared.timezone, 'monthDay')
+          ? (shared.entryWindow?.open?.monthDay ??
+            formatDateInTimezone(shared.entryOpenDate, shared.timezone, 'monthDay'))
           : TO_BE_ANNOUNCED_LABEL,
       },
       {
         label: 'CLOSES',
         value: shared.entryCloseDate
-          ? formatDateInTimezone(shared.entryCloseDate, shared.timezone, 'monthDay')
+          ? (shared.entryWindow?.close?.monthDay ??
+            formatDateInTimezone(shared.entryCloseDate, shared.timezone, 'monthDay'))
           : TO_BE_ANNOUNCED_LABEL,
         emphasis: true,
       },

@@ -18,7 +18,9 @@ import {
   type PremiumRegistryStatementFact,
 } from '@/features/premium/premiumFacts';
 import { normalizeEntryLimit } from '@/features/premium/premiumEntryLimit';
+import { getEntryWindowTimezone } from '@/utils/entryWindowDate';
 import { hasShowHappened } from './showResults';
+import { buildLandingEntryWindow, type LandingEntryWindow } from './entryWindowLabels';
 
 /**
  * Accommodation websites are secretary-typed free text rendered as public
@@ -96,6 +98,12 @@ export interface LandingData<
   trialChairName: string | null;
   entryOpenDate: string | null;
   entryCloseDate: string | null;
+  /**
+   * MYK9-2686: the entry window with its times, in the show's zone: the zone the countdown
+   * closes in, the closing time, and the labels every style prints for the opening and closing.
+   * Absent only on a hand-built fixture, which then prints and counts by the day alone.
+   */
+  entryWindow?: LandingEntryWindow;
   confirmationDate: string | null;
   trialStartDate: string | null;
   trialEndDate: string | null;
@@ -245,7 +253,23 @@ export function buildLandingData(
   const supplementalRecord = liveExperience?.supplemental as Record<string, unknown> | undefined;
   const registry = getTrialRegistry(currentTrial);
   const timezone = getTrialTimezone(currentTrial);
-  const entryCloseDate = currentTrial?.entryCloseDate ?? show?.entryCloseDate ?? null;
+  // The show's window, not a trial's close date (MYK9-2686): the server gates on the show's.
+  const entryCloseDate = show?.entryCloseDate || currentTrial?.entryCloseDate || null;
+  const entryWindow = buildLandingEntryWindow(
+    {
+      entryOpenDate: show?.entryOpenDate,
+      entryOpenTime: show?.entryOpenTime,
+      entryCloseDate,
+      entryCloseTime: show?.entryCloseTime,
+    },
+    getEntryWindowTimezone(
+      allTrials.map(trial => ({
+        id: trial.id,
+        date: trial.trialDate,
+        timezone: trial.timezone,
+      }))
+    )
+  );
   const trialStartDate = show?.startDate ?? null;
   const trialEndDate = show?.endDate ?? null;
 
@@ -365,6 +389,7 @@ export function buildLandingData(
     trialChairName: null,
     entryOpenDate: show?.entryOpenDate ?? null,
     entryCloseDate,
+    entryWindow,
     confirmationDate: currentTrial?.confirmationDate ?? null,
     trialStartDate,
     trialEndDate,

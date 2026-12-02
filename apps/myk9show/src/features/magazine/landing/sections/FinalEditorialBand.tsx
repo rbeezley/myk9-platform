@@ -1,12 +1,14 @@
 import { usePendingEntryCopy } from '@/features/_shared/landing/PendingEntryCopyContext';
 import { SeeClassesLink } from '@/features/_shared/SeeClassesLink';
-import { useCountdown } from '@/features/_shared/hooks/useCountdown';
+import { useEntryCountdown } from '@/features/_shared/hooks/useEntryCountdown';
+import type { LandingEntryWindow } from '@/features/_shared/landing/entryWindowLabels';
 import { formatDateInTimezone } from '../utils/dateFormat';
 import { LateEntryContact } from '@/features/_shared/landing/LateEntryContact';
 
 interface FinalEditorialBandProps {
   classesHref: string | null;
   entryCloseDate: string | null;
+  entryWindow?: LandingEntryWindow | undefined;
   timezone: string;
   canEnterOnline?: boolean;
   entryClosed?: boolean;
@@ -29,17 +31,18 @@ interface FinalEditorialBandProps {
 export function FinalEditorialBand({
   classesHref,
   entryCloseDate,
+  entryWindow,
   timezone,
   canEnterOnline = true,
   entryClosed = false,
 }: FinalEditorialBandProps) {
   const pending = usePendingEntryCopy();
-  const countdown = useCountdown(entryCloseDate, timezone);
+  const countdown = useEntryCountdown(entryCloseDate, timezone, entryWindow);
   // Gate on countdown.closed (not just entryCloseDate presence) so a past close
   // date doesn't keep reading as still-pending after registration has closed.
   const closesLine =
     entryCloseDate && !countdown.closed
-      ? `Closing ${formatDateInTimezone(entryCloseDate, timezone, 'long')}`
+      ? `Closing ${entryWindow?.close?.long ?? formatDateInTimezone(entryCloseDate, timezone, 'long')}`
       : null;
 
   return (

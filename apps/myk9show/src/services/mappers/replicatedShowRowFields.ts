@@ -28,6 +28,8 @@ export const REPLICATED_SHOW_ROW_FIELDS = {
   status: 'status',
   entry_open_date: 'entryOpenDate',
   entry_close_date: 'entryCloseDate',
+  entry_open_time: 'entryOpenTime',
+  entry_close_time: 'entryCloseTime',
   pre_entry_fee: 'preEntryFee',
   day_of_show_fee: 'dayOfShowFee',
   junior_handler_fee: 'juniorHandlerFee',

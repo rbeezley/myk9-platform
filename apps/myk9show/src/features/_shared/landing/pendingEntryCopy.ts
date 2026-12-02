@@ -1,5 +1,10 @@
 import type { EntryPendingReason } from '@/utils/entryStatusUtils';
-import { calendarDateInTimeZone } from '@/utils/calendarDate';
+import {
+  DEFAULT_ENTRY_OPEN_TIME,
+  formatEntryClock,
+  normalizeEntryTime,
+  resolveEntryWindow,
+} from '@/features/_shared/entryWindowMoment';
 import { formatShowDate, getCalendarDayParts } from './calendarDate';
 
 /**
@@ -32,6 +37,8 @@ export interface PendingEntryCopyInput {
   entryPendingReason?: EntryPendingReason | undefined;
   /** Raw `entry_open_date` value, when known. */
   entryOpenDate?: string | null | undefined;
+  /** `shows.entry_open_time`; absent reads as the whole-day default and prints no time. */
+  entryOpenTime?: string | null | undefined;
   timezone: string;
   /** Injected for tests. */
   now?: Date;
@@ -75,13 +82,24 @@ export const CHECKING_COPY: PendingEntryCopy = {
   sub: 'Online entry appears here once checked.',
 };
 
-/** True when the open date (a calendar day or an instant) is still ahead of `now`. */
-function isFutureOpenDate(iso: string, timezone: string, now: Date): boolean {
+/**
+ * True when the opening (a calendar day plus its time, or an instant) is still ahead of `now`.
+ * A day is compared as the opening MOMENT in the show's zone, so at 7:59 AM on a 9:15 AM
+ * opening day the known opening is still ahead (MYK9-2686).
+ */
+function isFutureOpenDate(
+  iso: string,
+  openTime: string | null | undefined,
+  timezone: string,
+  now: Date
+): boolean {
   const day = getCalendarDayParts(iso);
   if (day) {
-    const today = calendarDateInTimeZone(now, timezone);
-    const open = `${day.year}-${String(day.month).padStart(2, '0')}-${String(day.day).padStart(2, '0')}`;
-    return open > today;
+    const opensAt = resolveEntryWindow(
+      { entryOpenDate: iso, entryOpenTime: openTime },
+      timezone
+    ).opensAt;
+    return opensAt !== null && opensAt.getTime() > now.getTime();
   }
   const instant = new Date(iso).getTime();
   return !Number.isNaN(instant) && instant > now.getTime();
@@ -91,6 +109,7 @@ export function pendingEntryCopy({
   hasEntryClassInventory,
   entryPendingReason,
   entryOpenDate,
+  entryOpenTime,
   timezone,
   now = new Date(),
 }: PendingEntryCopyInput): PendingEntryCopy {
@@ -103,17 +122,20 @@ export function pendingEntryCopy({
     if (
       entryPendingReason === 'not_yet_open' &&
       entryOpenDate &&
-      isFutureOpenDate(entryOpenDate, timezone, now)
+      isFutureOpenDate(entryOpenDate, entryOpenTime, timezone, now)
     ) {
       const short = formatShowDate(entryOpenDate, timezone, { month: 'short', day: 'numeric' });
       const long = formatShowDate(entryOpenDate, timezone, { month: 'long', day: 'numeric' });
       if (short && long) {
+        const at = entryOpenTime
+          ? ` at ${formatEntryClock(normalizeEntryTime(entryOpenTime, DEFAULT_ENTRY_OPEN_TIME))}`
+          : '';
         return {
           kind: 'not-open',
-          nav: `Opens ${short}`,
-          sentence: `Entries open ${long}.`,
+          nav: `Opens ${short}${at}`,
+          sentence: `Entries open ${long}${at}.`,
           headlineLead: 'Entries open',
-          headlineAccent: short,
+          headlineAccent: `${short}${at}`,
           sub: 'Online entry is not available until then.',
         };
       }

@@ -35,6 +35,8 @@ export function rowToShow(row: ShowRow): ReplicatedShow {
     deletedAt: row.deleted_at ?? null,
     entryOpenDate: row.entry_open_date ?? undefined,
     entryCloseDate: row.entry_close_date ?? undefined,
+    entryOpenTime: row.entry_open_time ?? undefined,
+    entryCloseTime: row.entry_close_time ?? undefined,
     preEntryFee: row.pre_entry_fee ?? undefined,
     dayOfShowFee: row.day_of_show_fee ?? undefined,
     juniorHandlerFee: row.junior_handler_fee,

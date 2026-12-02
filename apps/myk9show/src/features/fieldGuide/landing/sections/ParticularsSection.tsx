@@ -12,11 +12,13 @@ import {
 import { fieldGuideSpacing } from '../../tokens';
 import { formatDateInTimezone } from '../utils/dateFormat';
 import type { FieldGuideFee } from '../types';
+import type { LandingEntryWindow } from '@/features/_shared/landing/entryWindowLabels';
 
 interface ParticularsSectionProps {
   licenseLanguage: string;
   entryOpenDate: string | null;
   entryCloseDate: string | null;
+  entryWindow?: LandingEntryWindow | undefined;
   confirmationDate: string | null;
   entryLimit: number | null;
   fees: FieldGuideFee[];
@@ -33,6 +35,7 @@ export function ParticularsSection({
   licenseLanguage,
   entryOpenDate,
   entryCloseDate,
+  entryWindow,
   confirmationDate,
   entryLimit,
   fees,
@@ -61,7 +64,7 @@ export function ParticularsSection({
       label: 'OPEN — CLOSE',
       value:
         entryOpenDate || entryCloseDate
-          ? `${fmt(entryOpenDate) ?? '—'} → ${fmt(entryCloseDate) ?? '—'}`
+          ? `${entryWindow?.open?.iso ?? fmt(entryOpenDate) ?? '—'} → ${entryWindow?.close?.iso ?? fmt(entryCloseDate) ?? '—'}`
           : null,
     },
     { label: 'CONFIRMATION', value: fmt(confirmationDate) },

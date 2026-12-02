@@ -36,8 +36,10 @@ export function useJudgeRecordEmail(input: {
   judgeId: string;
   day: string;
   bytes: Uint8Array | null;
+  /** The class labels the PDF lists, in its order. */
+  classNames: readonly string[];
 }) {
-  const { showId, judgeId, day, bytes } = input;
+  const { showId, judgeId, day, bytes, classNames } = input;
   const recipient = useQuery({
     queryKey: ['judge-record-recipient', showId, judgeId, day],
     queryFn: () => previewJudgeRecipient({ showId, judgeId, day }),
@@ -73,6 +75,7 @@ export function useJudgeRecordEmail(input: {
         judgeId,
         day,
         bytes,
+        classNames,
         sendAgain: Boolean(lastSentAt),
       });
       // `alreadySent` means another press (or another device) got there first: say when it went.

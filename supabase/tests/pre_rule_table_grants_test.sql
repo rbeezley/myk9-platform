@@ -391,7 +391,9 @@ BEGIN
       ('people','anon',4),
       -- MYK9-229: the public /fees page reads exactly these three columns
       -- signed out. Not 6 — updated_by and updated_at stay withheld.
-      ('platform_settings','anon',3),
+      -- 3 -> 4: premium_included (20261202214300, MYK9-2598), which the
+      -- signed-out pricing address follows.
+      ('platform_settings','anon',4),
       ('dog_registrations','authenticated',1),
       ('dog_registrations','service_role',1),
       ('paperwork_prints','authenticated',3)

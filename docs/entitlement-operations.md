@@ -6,6 +6,36 @@ Operational checks for the Premium entitlement system: complimentary and foundin
 
 Added for [MYK9-71](https://linear.app/myk9-platform/issue/MYK9-71/complete-the-exhibitor-journey-and-premium-entitlement-experience) task 7.9. Schema lives in `supabase/migrations/20260724120000_subscription_entitlement_grants.sql`; behaviour is pinned by `supabase/tests/subscription_entitlement_grants_test.sql`.
 
+## The "Premium is included" switch (MYK9-2598)
+
+`platform_settings.premium_included` is one site-wide true-or-false. Plan: [`plan-premium-free-at-launch.md`](plan-premium-free-at-launch.md).
+
+- **On:** every signed-in account has exhibitor Premium (`has_effective_premium_access` answers true for the caller's own person), AskQ gives every account 10 questions a day, and `stripe-checkout` refuses subscription mode with reason code `premium_included` (HTTP 409). Entry checkout is not affected.
+- **Off (the default):** paid Premium as before. `has_paid_or_granted_premium` decides: a paid tier with a future expiry, or an active grant. AskQ gives those accounts 50 and everyone else 10.
+- A missing settings row reads as off. If the checkout function cannot read the switch, it refuses subscription checkout (HTTP 503).
+
+**Read it:**
+
+```sql
+select premium_included, updated_at, updated_by from public.platform_settings;
+```
+
+**Who may change it.** There is no screen. Only a migration (as `service_role`, which `trg_guard_platform_settings_write` admits) or a site admin's direct update. Every change in production needs the owner's go-ahead.
+
+### Turning it on: the cutover checklist (shape A)
+
+A Stripe Checkout tab opened before the switch can still be paid after it, because completing a hosted session never calls the checkout function again. Do these five steps in one sitting, in order, and record each on the Linear issue:
+
+1. **Before the push:** list Stripe subscriptions with status `active`, `past_due` or `trialing` (the set `_shared/existingSubscriptionGuard.ts` blocks on). Confirm there are none. If there is one, stop: a person settles it first, and any refund needs their approval.
+2. **Push the one-row migration** that sets `premium_included = true`. The checkout refusal turns on in the same transaction, because the function reads the switch on every request.
+3. **First sweep, straight after the push:** list open Checkout Sessions with `mode=subscription` and expire each one (`checkout.sessions.expire`). Leave `mode=payment` sessions alone: they are entry payments.
+4. **Wait 10 minutes, then sweep again** the same way. A request that read the switch as off just before step 2 can still create its session after the first sweep; no edge function request outlives Supabase's wall-clock limit, so after the wait the list is complete.
+5. **Re-run the step 1 list** and confirm it is still empty. Anything found here is settled by a person.
+
+### Turning it off
+
+Not a checklist item. Turning Premium back on as a paid tier gets its own plan, with its own browser walk, written when that day comes. Records created while the switch was on are kept; with it off, their owners can view, export and delete them, but not add or edit until they pay.
+
 ## Where the audit trail actually lives
 
 **The `subscription_entitlement_grants` table is the audit log.** There is no separate event stream, and that is deliberate rather than an omission: the table is append-and-annotate, never delete.

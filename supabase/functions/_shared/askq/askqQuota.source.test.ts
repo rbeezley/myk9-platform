@@ -79,16 +79,39 @@ describe('AskQ quota and anonymous-identity contract', () => {
     // directly: `people.subscription_tier` (which does not exist) and
     // `exhibitor_profiles.subscription_tier` (which ignores expiry and grants,
     // so a lapsed subscriber keeps 50/day and a founding member gets 10).
-    // has_effective_premium_access is the documented single server authority.
+    // MYK9-2598 moved the paid-or-granted body out of has_effective_premium_access
+    // into has_paid_or_granted_premium (it reads subscription_tier, correctly, with
+    // the expiry), and that migration also defines reserve_askq_query. So the
+    // check is on the reserve_askq_query function body alone.
     //
     // Comments are stripped first: a migration is entitled to describe the bug
     // it fixes without that reading as committing it.
+    const start = migrationSource.indexOf('CREATE OR REPLACE FUNCTION public.reserve_askq_query');
+    const end = migrationSource.indexOf('$$;', migrationSource.indexOf('AS $$', start));
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(end).toBeGreaterThan(start);
     const executableSql = migrationSource
+      .slice(start, end)
       .split('\n')
       .filter(line => !line.trimStart().startsWith('--'))
       .join('\n');
 
-    expect(executableSql).toContain('public.has_effective_premium_access(');
+    expect(executableSql).toContain('public.has_paid_or_granted_premium(');
     expect(executableSql).not.toMatch(/\bsubscription_tier\b/);
+  });
+
+  it('gives every account the standard limit while Premium is included (MYK9-2598)', () => {
+    const start = migrationSource.indexOf('CREATE OR REPLACE FUNCTION public.reserve_askq_query');
+    const body = migrationSource
+      .slice(start, migrationSource.indexOf('$$;', start))
+      .split('\n')
+      .filter(line => !line.trimStart().startsWith('--'))
+      .join('\n');
+    // The switch is read, and its branch comes before the paid-or-granted one.
+    expect(body).toMatch(/SELECT\s+ps\.premium_included\s+INTO\s+v_premium_included/);
+    const included = body.indexOf('WHEN COALESCE(v_premium_included, false) THEN 10');
+    const paid = body.indexOf('public.has_paid_or_granted_premium(');
+    expect(included).toBeGreaterThanOrEqual(0);
+    expect(paid).toBeGreaterThan(included);
   });
 });

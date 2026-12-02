@@ -17,7 +17,8 @@ describe('anonGrantsCheck — exact applied ACL drift', () => {
     // 88 became 73 when MYK9-466 revoked anon's 15 entries columns; the live database
     // held classes 51, judge_assignments 10, dogs 5, people 4, platform_settings 3 on
     // 2026-10-16.
-    expect(check.detail).toContain('73 column grants');
+    // 73 -> 74: platform_settings.premium_included (MYK9-2598).
+    expect(check.detail).toContain('74 column grants');
   });
 
   it('fails when a table not on the allowlist gains an anon grant', () => {

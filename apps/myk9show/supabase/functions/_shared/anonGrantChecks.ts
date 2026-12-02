@@ -170,8 +170,14 @@ export const ANON_COLUMN_ALLOWLIST: Readonly<Record<string, readonly string[]>> 
   // is operational metadata: their absence here is the invariant, and a
   // table-level grant appearing on platform_settings is a failure, not an
   // upgrade — which is why the table is deliberately NOT in
-  // ANON_TABLE_ALLOWLIST above.
-  platform_settings: ['platform_fee_percent', 'platform_fee_flat_cents', 'platform_fee_min_cents'],
+  // ANON_TABLE_ALLOWLIST above. MYK9-2598 adds premium_included, the one
+  // true-or-false switch the signed-out pricing address follows (20261202214300).
+  platform_settings: [
+    'platform_fee_percent',
+    'platform_fee_flat_cents',
+    'platform_fee_min_cents',
+    'premium_included',
+  ],
 };
 
 /** Tables where anon legitimately holds COLUMN-level (never table-level) grants. */

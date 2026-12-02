@@ -35,6 +35,7 @@ import {
 } from '../_shared/cartOwnerAddressGate.ts';
 import { checkoutLeasedCart } from '../_shared/leasedCheckoutCart.ts';
 import { openSubscriptionCheckout } from './subscriptionSessionExpiry.ts';
+import { decideSubscriptionCheckout } from './premiumIncludedGate.ts';
 import { formatStatementDescriptorSuffix } from '../_shared/statementDescriptor.ts';
 import {
   cartHasBlockedClass,
@@ -223,6 +224,19 @@ Deno.serve(async req => {
         { error: 'User profile not found. Please complete registration.' },
         404
       );
+    }
+
+    // MYK9-2598: while Premium is included for everyone, no subscription can be
+    // bought. Checked before a Stripe customer is created, on every request, so
+    // it turns on with the switch. Entry checkout never reaches this.
+    if (mode === 'subscription') {
+      const decision = await decideSubscriptionCheckout(() =>
+        supabase.from('platform_settings').select('premium_included').eq('id', true).maybeSingle()
+      );
+      if (decision.kind === 'refuse') {
+        console.error(`Refused subscription checkout for ${user.id}: ${decision.diagnostic}`);
+        return corsResponse(corsHeaders, decision.body, decision.status);
+      }
     }
 
     // Get or create Stripe customer

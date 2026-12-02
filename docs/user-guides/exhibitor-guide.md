@@ -298,6 +298,65 @@ If the club denies a request, you cannot send the same request again from this p
 
 ---
 
+## Emails you'll get
+
+Every email comes from myK9Show. The subjects below use an example show, Prairie Spring Trials, and an example dog, Juniper. If you get an email you did not ask for, such as a sign-in link, ignore it: nothing changes until someone uses it.
+
+### Your account
+
+| Subject                           | When it comes                                                                                                  | What to do                                                                                      |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| _Confirm your myK9Show email_     | You created an account                                                                                         | Choose Confirm Email in the email. See [Create an account](#section-2--create-an-account).      |
+| _Sign in to myK9Show_             | You asked to sign in by email, or myK9Show needs to check it is you before a refund or a change to your access | Choose Sign In in the email, or type the code from the email into the screen that asked for it. |
+| _Reset your myK9Show password_    | You asked to reset your password from the sign-in screen                                                       | Choose Reset Password within 24 hours and set a new password.                                   |
+| _Your myK9Show confirmation code_ | You are changing your password                                                                                 | Type the code into the screen that asked for it.                                                |
+
+### Your entries
+
+| Subject                                                                                | When it comes                                                                                                                  | What to do                                                                                                                                                |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| _Entry received - Prairie Spring Trials_                                               | You sent your entries. For a card payment, once the payment goes through. A mail-in entry the secretary keys in sends one too. | Keep it: it is your receipt, with your confirmation number. The secretary still reviews each entry. See [Track your entry](#section-5--track-your-entry). |
+| _Entry accepted - Prairie Spring Trials_ or _Entry waitlisted - Prairie Spring Trials_ | The secretary sent you a decision. The secretary can change the wording before sending.                                        | Read it. A waitlisted dog moves up only if a spot opens.                                                                                                  |
+| _Entry Decisions - Prairie Spring Trials_                                              | The secretary emailed you the decision on each dog and class, sometimes with a note or an amount due                           | If it asks for something or shows an amount due, open **My Shows** and do it there.                                                                       |
+| _Correction for Juniper - Prairie Spring Trials_                                       | A decision you were already emailed has changed                                                                                | The correction is the one that counts.                                                                                                                    |
+| _Your entry to Prairie Spring Trials is accepted_                                      | Shortly after the secretary accepts your entries. One email per show; with several entries it says _entries_.                  | Nothing to do. It lists your dogs and classes, with directions to the show.                                                                               |
+| _Registration number needed for Juniper - Prairie Spring Trials_                       | You entered a dog with no registration number. The entry is held until it has one.                                             | Add the number to the dog (see [Manage your dog's profile](#section-11--manage-your-dogs-profile)), or send it to the secretary.                          |
+| _Change to your entry at Prairie Spring Trials_                                        | The secretary changed one of your entries                                                                                      | Check the change on **My Shows**. Contact the secretary if it looks wrong.                                                                                |
+| _Entries removed at Prairie Spring Trials_                                             | You pulled or withdrew a dog                                                                                                   | Nothing to do. It confirms what was removed. See [Leave a class](#section-9--leave-a-class-withdraw-or-pull).                                             |
+| _Refund decision at Prairie Spring Trials_                                             | The secretary did not approve a refund you asked for                                                                           | Read the reason. Contact the secretary with questions.                                                                                                    |
+
+### Waitlist offers
+
+| Subject                                                       | When it comes                                           | What to do                                                                                                  |
+| ------------------------------------------------------------- | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| _A spot is ready for you — Prairie Spring Trials_             | A spot opened in a class your dog is waitlisted for     | Choose Complete your entry before the deadline in the email. See [Waitlists are free](#waitlists-are-free). |
+| _Your waitlist spot is still waiting — Prairie Spring Trials_ | The offer has not been claimed and its deadline is near | The same: claim it before the deadline, or let it go.                                                       |
+| _Your waitlist offer was withdrawn — Prairie Spring Trials_   | The secretary took the offer back                       | Nothing to do. You were not charged.                                                                        |
+| _Your waitlist offer has ended — Prairie Spring Trials_       | The deadline passed without a claim                     | Nothing to do. You were not charged, and the spot goes to the next dog.                                     |
+
+### Before and after the show
+
+| Subject                                                   | When it comes                              | What to do                                                                                                     |
+| --------------------------------------------------------- | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| _Update to Prairie Spring Trials_                         | The show's dates, times or venue changed   | Read what changed.                                                                                             |
+| _Judge change for Prairie Spring Trials_                  | The judge changed for a class you entered  | Read which class changed. Your entry stays as it is.                                                           |
+| _Prairie Spring Trials has been cancelled_                | The club cancelled the show                | Read what happens to your entry fees. Contact the secretary with questions.                                    |
+| _Message from the show secretary - Prairie Spring Trials_ | The secretary sent a message to exhibitors | Read it. The same message is in the app.                                                                       |
+| _Reminder: Prairie Spring Trials starts in two days_      | Two days before the show's first day       | It lists your dogs and classes, with directions. See [Check in on show day](#section-7--check-in-on-show-day). |
+| _Results from Prairie Spring Trials are ready_            | The secretary released results             | See [View your results](#section-8--view-your-results).                                                        |
+
+### Clubs and support
+
+| Subject                                                                                                                                        | When it comes                                       | What to do                                                                                                             |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| _We received your request for club membership_ (or _for show-secretary access_)                                                                | You asked a club to join it or for secretary access | Nothing to do. The club's admins decide.                                                                               |
+| _We received your club request: Heartland Scent Work Club_                                                                                     | You asked to add a new club                         | Nothing to do. myK9Show reviews it, usually within a day.                                                              |
+| _Welcome to Heartland Scent Work Club_, _Show access approved at Heartland Scent Work Club_ or _Your club is ready: Heartland Scent Work Club_ | Your request was approved                           | See [Add a club, join one, or ask for secretary access](#section-12--add-a-club-join-one-or-ask-for-secretary-access). |
+| _Update on your club membership request_ (or your _show-secretary access_ request)                                                             | Your request was not approved                       | Read the club's note, if there is one. Contact the club directly to ask again.                                         |
+| _Support update:_ followed by your request's subject                                                                                           | Someone answered your support request               | Choose Open ticket in the email to read the answer and reply.                                                          |
+
+---
+
 ## Still need help?
 
 More videos for exhibitors: [myK9Show - Exhibitors](https://www.youtube.com/playlist?list=PLf1-NSG71E4o).

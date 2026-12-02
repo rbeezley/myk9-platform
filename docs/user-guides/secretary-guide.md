@@ -552,6 +552,28 @@ The report works out who is eligible and ranks them for you. One section per dif
 
 ---
 
+## Emails you'll get
+
+Every email comes from myK9Show. The subjects below use an example show, Prairie Spring Trials. Sign-in, sign-up and password emails are the same for everyone: see [Emails you'll get](https://help.myk9show.com/guides/exhibitor-guide#emails-youll-get) in the Exhibitor Guide.
+
+| Subject                                                                                                                                        | When it comes                                                                                                                                                                         | What to do                                                                                                      |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| _Entry received - Prairie Spring Trials_ (a copy)                                                                                              | An exhibitor sent entries to pay by check or cash, or you keyed in a mail-in entry. The exhibitor's receipt is copied to you.                                                         | Review the entry (card 4). Card payments are not copied to you.                                                 |
+| _Entry Decisions - Prairie Spring Trials_ (a copy)                                                                                             | You chose **Email Exhibitor** on an entry. The exhibitor's email is copied to you.                                                                                                    | Nothing to do. It is your record of what you sent.                                                              |
+| _Print for the trial box — Prairie Spring Trials emergency packet (Sat, Apr 11, 2027)_                                                         | The evening before each trial day, or when you choose **Save and email a copy**. Sent to the show's secretaries and the club's admins while **Paper fallback packet** is on (card 3). | Open the packet from the email and print it for the trial box. See card 16.                                     |
+| _Tonight: print the Prairie Spring Trials packet for Sat, Apr 11, 2027_ or _Today: print the Prairie Spring Trials packet (Sat, Apr 11, 2027)_ | Nobody has marked that day's packet printed yet                                                                                                                                       | Print it, then mark it printed in the before-trial packet. Once one copy is marked printed, the reminders stop. |
+| _Prairie Spring Trials: AKC results are due_ followed by the day                                                                               | Up to two days before the registry's deadline for results, if the show is not marked submitted                                                                                        | Choose Open the Finish the show list in the email, then submit (card 24).                                       |
+| _Electronic Results —_ followed by the file name (a copy)                                                                                      | You chose **Send to AKC**. The registry gets the file, and you get a copy. Replies from the registry come to you.                                                                     | Keep it as your record of what was sent. It does not confirm the registry accepted it (card 24).                |
+| _Support update:_ followed by your request's subject                                                                                           | Someone answered your support request                                                                                                                                                 | Choose Open ticket in the email to read the answer and reply.                                                   |
+
+### Emails you send to exhibitors
+
+Your messages (card 9), entry decisions (card 4), the registration number needed email (card 9) and the waitlist offers (card 7) each reach the exhibitor as an email. The [Exhibitor Guide](https://help.myk9show.com/guides/exhibitor-guide#emails-youll-get) lists what exhibitors receive. Some emails go out without you pressing anything, such as a judge change, a change to an entry, a cancelled show and results being ready. Your club can turn the optional ones off under **Scheduled emails**.
+
+### The judge's record
+
+On the **Results** tab, once a judge has initialled a day, that judge's record opens in the **Judge's record** panel. **Email the judge their record** emails the judge a link to it, and **Send again** sends it once more. The judge's side is in the [Judge and Steward Quickstart](https://help.myk9show.com/guides/judge-steward-guide#emails-youll-get).
+
 ## Known gaps and rough edges
 
 Honest list, so nothing surprises you mid-show.

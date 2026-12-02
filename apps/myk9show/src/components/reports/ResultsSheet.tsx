@@ -13,6 +13,14 @@ import {
 import { formatArmbandDisplay } from '@/utils/armbandUtils';
 import { TrialInfoBox } from './TrialInfoBox';
 
+/**
+ * A time prints only when one was saved. 0 and null both mean none (an NQ, absent or excused run
+ * is stored without a time), the same rule the judge's record uses (`toEntryRow.timeLabel` in
+ * `features/results-tab/buildResultsClassRows`).
+ */
+const savedTimeText = (seconds: number | null | undefined): string =>
+  seconds ? formatReportTime(seconds) : '';
+
 export const ResultsSheet: React.FC<ReportProps> = ({
   showName,
   trial,
@@ -33,7 +41,9 @@ export const ResultsSheet: React.FC<ReportProps> = ({
     <div className="report-page">
       <div className="report-header">
         <span className="report-logo">myK9Show</span>
-        <h1 className="report-title">{orgTitle} Preliminary Results</h1>
+        <h1 className="report-title">
+          {orgTitle} {classData?.resultsReleased ? 'Results' : 'Preliminary Results'}
+        </h1>
         {showName && <p className="report-subtitle">{showName}</p>}
       </div>
 
@@ -66,9 +76,9 @@ export const ResultsSheet: React.FC<ReportProps> = ({
                 <td>{entry.handler}</td>
                 <td className={qualified ? 'qualified-text' : 'nq-text'}>{statusText}</td>
                 <td className="faults-col">{entry.totalFaults ?? 0}</td>
-                <td className="time-cell">{formatReportTime(entry.searchTimeSeconds)}</td>
+                <td className="time-cell">{savedTimeText(entry.searchTimeSeconds)}</td>
                 {showElementTime && (
-                  <td className="time-cell">{formatReportTime(entry.elementTimeSeconds)}</td>
+                  <td className="time-cell">{savedTimeText(entry.elementTimeSeconds)}</td>
                 )}
               </tr>
             );

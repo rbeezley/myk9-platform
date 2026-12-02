@@ -54,9 +54,56 @@ const threeEntries: ReportEntry[] = [
 ];
 
 describe('ResultsSheet', () => {
-  it('renders "Preliminary Results" in the title', () => {
+  const classData = (resultsReleased?: boolean): NonNullable<ReportProps['classData']> => ({
+    element: 'Container',
+    level: 'Novice',
+    section: 'A',
+    ...(resultsReleased === undefined ? {} : { resultsReleased }),
+  });
+
+  it('renders "Preliminary Results" in the title before release', () => {
+    render(<ResultsSheet {...baseProps} classData={classData(false)} entries={threeEntries} />);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/Preliminary Results$/);
+  });
+
+  it('reads "Preliminary Results" when the release state is not known', () => {
     render(<ResultsSheet {...baseProps} entries={threeEntries} />);
-    expect(screen.getByText(/Preliminary Results/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/Preliminary Results$/);
+  });
+
+  it('renders "Results" without "Preliminary" once the class is released', () => {
+    render(<ResultsSheet {...baseProps} classData={classData(true)} entries={threeEntries} />);
+    const title = screen.getByRole('heading', { level: 1 });
+    expect(title).toHaveTextContent(/ Results$/);
+    expect(title).not.toHaveTextContent(/Preliminary/i);
+  });
+
+  it('prints a blank time for an NQ run stored with no time (0 or null)', () => {
+    const entries = [
+      makeEntry({ id: '1', armband: '1', finalPlacement: 1, searchTimeSeconds: 45.2 }),
+      makeEntry({
+        id: '2',
+        armband: '2',
+        callName: 'Ranger',
+        resultText: 'nq',
+        finalPlacement: null,
+        searchTimeSeconds: 0,
+      }),
+      makeEntry({
+        id: '3',
+        armband: '3',
+        callName: 'Zed',
+        resultText: 'absent',
+        finalPlacement: null,
+        searchTimeSeconds: null,
+      }),
+    ];
+    render(<ResultsSheet {...baseProps} entries={entries} />);
+    const timeCells = screen.getAllByRole('row').map(r => r.querySelector('td.time-cell'));
+    expect(timeCells[1]).toHaveTextContent('00:45.20');
+    expect(timeCells[2]).toBeEmptyDOMElement();
+    expect(timeCells[3]).toBeEmptyDOMElement();
+    expect(screen.queryByText('00:00.00')).not.toBeInTheDocument();
   });
 
   it('renders "myK9Show" branding', () => {

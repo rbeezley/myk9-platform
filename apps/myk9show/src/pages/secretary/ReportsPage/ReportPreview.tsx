@@ -227,6 +227,7 @@ export function ReportPreview({
               distractionsText: classData.distraction_count
                 ? String(classData.distraction_count)
                 : null,
+              resultsReleased: Boolean(classData.results_released_at),
             },
             entries: omitHeldEntries(
               mapReportEntries(pageEntries, trial, classData, show.assignedJudges ?? []),

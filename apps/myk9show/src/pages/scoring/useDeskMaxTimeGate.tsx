@@ -6,15 +6,23 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { MaxTimeDialog } from '@/features/at-show/slots/MaxTimeDialog';
-import { useLiveClasses } from '@/features/at-show/useLiveClasses';
 import { useMaxTimeGate } from '@/features/at-show/useMaxTimeGate';
 import { useRingsideEffectiveRole } from '@/features/at-show/useRingsideEffectiveRole';
 import { scoresheetKeyForClass } from './types';
 
-/** AKC Scent Work and ASCA time each area against its own max (as the entry list does). */
-function usePerAreaTimes(trialId: string | undefined, className: string | undefined): boolean {
-  const [result, setResult] = useState<{ key: string; perArea: boolean } | null>(null);
-  const key = `${trialId ?? ''}|${className ?? ''}`;
+type PerAreaLookup = { status: 'pending' | 'failed' } | { status: 'ready'; perArea: boolean };
+
+/**
+ * AKC Scent Work and ASCA time each area against its own max (as the entry list does).
+ * The form fixes its inputs when it opens, so the dialog waits for this to be ready.
+ */
+function usePerAreaTimes(
+  trialId: string | undefined,
+  className: string | undefined,
+  attempt: number
+): PerAreaLookup {
+  const key = `${trialId ?? ''}|${className ?? ''}|${attempt}`;
+  const [result, setResult] = useState<({ key: string } & PerAreaLookup) | null>(null);
   useEffect(() => {
     if (!trialId || !className) return;
     let cancelled = false;
@@ -23,15 +31,18 @@ function usePerAreaTimes(trialId: string | undefined, className: string | undefi
         if (cancelled) return;
         setResult({
           key,
+          status: 'ready',
           perArea: sheet === 'AKC_SCENT_WORK' || sheet === 'ASCA_SCENT_DETECTION',
         });
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (!cancelled) setResult({ key, status: 'failed' });
+      });
     return () => {
       cancelled = true;
     };
   }, [trialId, className, key]);
-  return result?.key === key && result.perArea;
+  return result?.key === key ? result : { status: 'pending' };
 }
 
 export function useDeskMaxTimeGate(
@@ -42,7 +53,9 @@ export function useDeskMaxTimeGate(
   const { showRole, hasPermission } = useRingsideEffectiveRole(showId);
   const [open, setOpen] = useState(false);
   const [required, setRequired] = useState(false);
-  const { blocking } = useMaxTimeGate({
+  const [attempt, setAttempt] = useState(0);
+  // The gate's own read of the class also fills the dialog, so one snapshot decides both.
+  const { blocking, classes } = useMaxTimeGate({
     classIds: classId ? [classId] : [],
     ready,
     canSetMaxTime: hasPermission('canManageClasses'),
@@ -50,8 +63,9 @@ export function useDeskMaxTimeGate(
     setMaxTimeDialogOpen: setOpen,
     setMaxTimeRequiredWarning: setRequired,
   });
-  const live = useLiveClasses(classId ? [classId] : [])?.[0];
-  const perAreaTimes = usePerAreaTimes(live?.trialId, live?.name);
+  const live = classes?.[0];
+  const lookup = usePerAreaTimes(live?.trialId, live?.name, attempt);
+  const lookupFailed = lookup.status === 'failed';
   const close = useCallback(() => {
     setOpen(false);
     setRequired(false);
@@ -59,12 +73,14 @@ export function useDeskMaxTimeGate(
   const reopen = useCallback(() => {
     setRequired(true);
     setOpen(true);
-  }, []);
+    // Only a failed lookup is asked again; a ready one keeps its answer.
+    if (lookupFailed) setAttempt(n => n + 1);
+  }, [lookupFailed]);
 
   const dialog =
     blocking && live ? (
       <MaxTimeDialog
-        isOpen={open}
+        isOpen={open && lookup.status === 'ready'}
         onClose={close}
         showWarning={required}
         classData={{
@@ -72,7 +88,7 @@ export function useDeskMaxTimeGate(
           element: live.element ?? '',
           level: live.level ?? '',
           class_name: live.name,
-          per_area_times: perAreaTimes,
+          per_area_times: lookup.status === 'ready' && lookup.perArea,
           ...(live.timeLimitSeconds != null ? { time_limit_seconds: live.timeLimitSeconds } : {}),
           ...(live.timeLimitArea2Seconds != null
             ? { time_limit_area2_seconds: live.timeLimitArea2Seconds }
@@ -85,5 +101,5 @@ export function useDeskMaxTimeGate(
       />
     ) : null;
 
-  return { blocking, dialog, reopen };
+  return { blocking, dialog, reopen, lookupFailed };
 }

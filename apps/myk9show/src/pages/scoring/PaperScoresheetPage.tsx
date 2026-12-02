@@ -438,6 +438,11 @@ export function PaperScoresheetPage() {
         {maxTimeGate.blocking ? (
           <div role="status" className="flex flex-col items-center gap-3 py-12 text-center">
             <p className="font-medium">Max time required before scoring.</p>
+            {maxTimeGate.lookupFailed && (
+              <p className="text-sm text-destructive">
+                Couldn&apos;t check how this class is timed. Try again.
+              </p>
+            )}
             <Button onClick={maxTimeGate.reopen}>Set max time</Button>
           </div>
         ) : entries.length === 0 ? (

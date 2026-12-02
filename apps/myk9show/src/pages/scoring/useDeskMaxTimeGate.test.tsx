@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useEffect } from 'react';
-import { waitFor, act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@/test/utils/testUtils';
 
 const replica = vi.hoisted(() => {
   const rows = new Map<string, Record<string, unknown>>();
@@ -34,7 +34,8 @@ vi.mock('@/features/at-show/useJudgeAssignedToClass', () => ({
 vi.mock('@/hooks/useAuthContext', () => ({
   useAuthContext: () => ({ user: { is_anonymous: false } }),
 }));
-vi.mock('./types', () => ({ scoresheetKeyForClass: vi.fn(async () => 'AKC_SCENT_WORK') }));
+const sheetKey = vi.hoisted(() => ({ lookup: vi.fn() }));
+vi.mock('./types', () => ({ scoresheetKeyForClass: sheetKey.lookup }));
 
 const dialogProps = vi.hoisted(() => ({ latest: null as Record<string, unknown> | null }));
 vi.mock('@/features/at-show/slots/MaxTimeDialog', () => ({
@@ -79,6 +80,8 @@ describe('useDeskMaxTimeGate (MYK9-2700)', () => {
     replica.rows.clear();
     access.canManageClasses = true;
     dialogProps.latest = null;
+    sheetKey.lookup.mockReset();
+    sheetKey.lookup.mockResolvedValue('AKC_SCENT_WORK');
   });
 
   it('blocks scoring and opens Set Max Time with the required banner', async () => {
@@ -137,6 +140,29 @@ describe('useDeskMaxTimeGate (MYK9-2700)', () => {
     await waitFor(() => expect(replica.getClassById).toHaveBeenCalled());
     expect(gate.current?.blocking).toBe(false);
     expect(gate.current?.dialog).toBeNull();
+  });
+
+  it('keeps the dialog shut until the timing lookup answers, then asks per area', async () => {
+    seed();
+    let answer: (key: string) => void = () => undefined;
+    sheetKey.lookup.mockReturnValue(new Promise<string>(resolve => (answer = resolve)));
+    const gate = setup();
+    await waitFor(() => expect(gate.current?.blocking).toBe(true));
+    expect(dialogProps.latest?.isOpen).toBe(false);
+    await act(async () => answer('AKC_SCENT_WORK'));
+    await waitFor(() => expect(dialogProps.latest?.isOpen).toBe(true));
+    expect(dialogProps.latest).toMatchObject({ classData: { per_area_times: true } });
+  });
+
+  it('says the lookup failed and asks again from reopen', async () => {
+    seed();
+    sheetKey.lookup.mockRejectedValueOnce(new Error('offline'));
+    const gate = setup();
+    await waitFor(() => expect(gate.current?.lookupFailed).toBe(true));
+    expect(dialogProps.latest?.isOpen).toBe(false);
+    act(() => gate.current?.reopen());
+    await waitFor(() => expect(dialogProps.latest?.isOpen).toBe(true));
+    expect(gate.current?.lookupFailed).toBe(false);
   });
 
   it('waits for the page to finish loading before asking', async () => {

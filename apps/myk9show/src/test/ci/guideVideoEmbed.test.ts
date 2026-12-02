@@ -101,6 +101,18 @@ describe('the guides carry each how-to video in its own section', () => {
     expect(fix).not.toContain('youtu.be/1d6sVXNVDak');
   });
 
+  // A video about show day cannot play at a ring with no signal, so its own Watch line says so.
+  it.each([
+    ['judge-steward-quickstart.md', 'p9M9B5H0MFs'],
+    ['exhibitor-guide.md', 'fqcUTN1DS2I'],
+  ])('%s marks the %s video for before show day', (file, id) => {
+    const line = guide(file)
+      .split('\n')
+      .find(l => l.includes(`youtu.be/${id}`));
+    expect(line).toMatch(/^> \*\*Watch before show day:\*\*/);
+    expect(line).toContain('The video needs a signal.');
+  });
+
   // MYK9-2374: each role's overview video sits above its guide's first section.
   it.each([
     ['secretary-guide.md', 'BsFynPKdU7o'],

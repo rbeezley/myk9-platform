@@ -166,7 +166,7 @@ Each show has an **Actions** menu: **Add Entry**, **Change handler or jump heigh
 
 ## Section 6 — See Your Place in the Run Order
 
-> **Watch:** [Show day: find your run order and check in (1 min 13 s)](https://youtu.be/fqcUTN1DS2I)
+> **Watch before show day:** [Show day: find your run order and check in (1 min 13 s)](https://youtu.be/fqcUTN1DS2I) The video needs a signal.
 
 Before show day, open the show page (**Actions → View show page**) and choose the **My Entries** tab. **Where to be & when** lists each of your classes by day, with the start time, your armband number, and your place.
 
@@ -201,11 +201,11 @@ On show day, a green banner reading **Show day is here** appears near the top of
 
 Tap **Go to show day** to open that show in Ringside. A **Where to be today** bar on the show also takes you there.
 
-For an exhibitor, Ringside opens on **Your dogs today**: one row for each of your dogs in each class. Once the run order is posted and the club lets you check yourself in, the row has a **Check in** button. After you check in, the row shows **View class** and, while your dog waits its turn, its place in line, such as Next up or 4th up.
+If you are only showing, Ringside opens on **Your dogs today**. If you also help run the show, it opens on the class list: tap **Your dogs today** at the top. That page has one row for each of your dogs in each class. Once the run order is posted and the club lets you check yourself in, the row has a **Check in** button. After you check in, the row shows **View class** and, while your dog waits its turn, its place in line, such as Next up or 4th up.
 
 **Check in:**
 
-On the day of the trial, a class that is open for check-in shows a **Check in** link on its row, and the dog's card shows a **Check in for** button with the day's name. The **Check in** link checks in that one class. The **Check in for** button checks in each of the dog's classes that day that is open for check-in. If check-in is not open for a class, its row reads **check in with the secretary**. Before the day, it reads **Check in on the day**.
+On the day of the trial, on My Shows, a class that is open for check-in shows a **Check in** link on its row, and the dog's card shows a **Check in for** button with the day's name. The **Check in** link checks in that one class. The **Check in for** button checks in each of the dog's classes that day that is open for check-in. If check-in is not open for a class, its row reads **check in with the secretary**. Before the day, it reads **Check in on the day**.
 
 ![E-14: Entry card — a class row with the Check in link and the Check in for button](../screenshots/E-14.png)
 
@@ -233,7 +233,7 @@ Each scored class shows:
 
 A result you have not opened yet shows a **New result** button. Tap it to reveal the result. After that, a **Result card** button opens it again. To see the whole class, open the class from the show page's **Results** tab.
 
-After a class releases its results and one of your dogs places, My Shows and **Your dogs today** ask whether to show your results publicly, with two buttons: **Show publicly** and **Keep private**. Your answer is your account's setting for all your dogs at every show, and you can change it later in your account. If you keep results private, the show's **Results** tab lists your dog as **Private entry** at its place, so the standings still add up. A result appears publicly only if everyone linked to the entry and the show allow it.
+After a class releases its results and one of your dogs places, My Shows and **Your dogs today** may ask once whether to show your results publicly: **Show publicly** or **Keep private**. It asks only while you are online, only if you have not answered before, and not for a show whose club keeps results private. Your answer is your account's setting for all your dogs at every show; to change it later, go to your account. If you keep results private, other people see your dog as **Private entry** at its place on the show's **Results** tab, so the standings still add up. You, any co-owner and the dog's handler still see its name. A result appears publicly only if everyone linked to the entry and the show allow it.
 
 ![E-17: Class results page — placement table with scored entries](../screenshots/E-17.png)
 

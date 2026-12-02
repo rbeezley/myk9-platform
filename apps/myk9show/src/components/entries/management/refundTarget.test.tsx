@@ -13,8 +13,9 @@
  */
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from '@/test/utils/testUtils';
+import { holdStepUpSession } from '@/features/step-up/stepUpTestSession';
 
 const mocks = vi.hoisted(() => ({
   invoke: vi.fn(),
@@ -49,6 +50,14 @@ vi.mock('@/features/payments/useWithdrawalRefundSuggestion', () => ({
 import { RefundEntryDialog } from './RefundEntryDialog';
 
 describe('RefundEntryDialog target (MYK9-639)', () => {
+  // A signed-in secretary who confirmed a moment ago (MYK9-2682 asks otherwise).
+  beforeEach(() => {
+    holdStepUpSession();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('posts the money root, not the run, for a moved-up dog', async () => {
     mocks.invoke.mockResolvedValue({ data: { ok: true }, error: null });
 

@@ -182,21 +182,27 @@ export function ShowUsesSwitches({ showId }: { showId: string }) {
         note={!online ? 'Needs a connection to change.' : undefined}
         onChange={setSelfCheckin}
       />
-      <SwitchRow
-        id="show-uses-results-private"
-        label="Keep this show's results private"
-        description={
-          resultsPrivate === undefined
-            ? 'When on, only each exhibitor (for their own dogs) and show staff see results.'
-            : resultsPrivate
+      {/* No switch until the value is known: an unchecked switch would read as "not private". */}
+      {resultsPrivate === undefined ? (
+        <div className="rounded-md border px-3 py-2">
+          <p className="text-sm font-medium">Keep this show&apos;s results private</p>
+          <p className="text-xs text-muted-foreground">Privacy setting unavailable right now.</p>
+        </div>
+      ) : (
+        <SwitchRow
+          id="show-uses-results-private"
+          label="Keep this show's results private"
+          description={
+            resultsPrivate
               ? 'Only each exhibitor (for their own dogs) and show staff see results. Reports are unchanged.'
               : "Each exhibitor's own privacy setting decides. Results are public only when everyone on the entry opted in."
-        }
-        checked={resultsPrivate ?? false}
-        disabled={resultsPrivate === undefined || !online || updatePrivacy.isPending}
-        note={!online ? 'Needs a connection to change.' : undefined}
-        onChange={setResultsPrivate}
-      />
+          }
+          checked={resultsPrivate}
+          disabled={!online || updatePrivacy.isPending}
+          note={!online ? 'Needs a connection to change.' : undefined}
+          onChange={setResultsPrivate}
+        />
+      )}
       {(loadFailed || refreshFailed) && (
         <div role="status" className="flex items-center justify-between gap-3 px-1 text-xs">
           <span className="text-muted-foreground">

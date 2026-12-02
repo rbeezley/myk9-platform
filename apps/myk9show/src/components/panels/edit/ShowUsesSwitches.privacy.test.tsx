@@ -86,10 +86,12 @@ describe('ShowUsesSwitches results privacy (MYK9-969, MYK9-2709)', () => {
     expect(hoisted.privacyMutate).not.toHaveBeenCalled();
   });
 
-  it('cannot be flipped before the setting loads, and does not claim the exhibitor decides', () => {
+  it('shows no switch, on or off, until the setting is known', () => {
     hoisted.settings.data = undefined;
     render(<ShowUsesSwitches showId="show-1" />);
-    expect(screen.getByRole('switch', { name: PRIVATE })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.queryByRole('switch', { name: PRIVATE })).not.toBeInTheDocument();
+    expect(screen.getByText(PRIVATE)).toBeInTheDocument();
+    expect(screen.getByText('Privacy setting unavailable right now.')).toBeInTheDocument();
     expect(screen.queryByText(/own privacy setting decides/)).not.toBeInTheDocument();
   });
 

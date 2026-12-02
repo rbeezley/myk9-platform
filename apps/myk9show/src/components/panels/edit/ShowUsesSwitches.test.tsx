@@ -4,7 +4,10 @@ import { useShowStore } from '@/store/showStore';
 import { ShowUsesSwitches } from './ShowUsesSwitches';
 
 const hoisted = vi.hoisted(() => ({
-  settings: { data: { selfCheckinEnabled: true } as { selfCheckinEnabled: boolean } | undefined },
+  settings: {
+    data: { selfCheckinEnabled: true, resultsPrivate: false } as
+      { selfCheckinEnabled: boolean; resultsPrivate: boolean } | undefined,
+  },
   checkinMutate: vi.fn(),
   online: { value: true },
 }));
@@ -29,7 +32,7 @@ describe('ShowUsesSwitches (MYK9-1685)', () => {
   beforeEach(() => {
     updateShow.mockClear();
     hoisted.checkinMutate.mockClear();
-    hoisted.settings.data = { selfCheckinEnabled: true };
+    hoisted.settings.data = { selfCheckinEnabled: true, resultsPrivate: false };
     hoisted.online.value = true;
     seedShow();
   });

@@ -93,3 +93,17 @@ export function paymentLinkReceiptDeps(
     markReceiptSent: async () => {},
   };
 }
+
+/**
+ * The stripe_customers row of a payment-link session's customer (MYK9-2681): null when the
+ * session names none (a mail-in payment request), so its order keeps customer_id NULL.
+ * `lookup` reads the row by Stripe's cus_... id in this mode; it throws when unreadable.
+ */
+export async function linkCustomerRowId(
+  customer: string | { id: string } | null,
+  lookup: (stripeCustomerId: string) => Promise<string | null>
+): Promise<string | null> {
+  const stripeCustomerId = typeof customer === 'string' ? customer : (customer?.id ?? null);
+  if (!stripeCustomerId) return null;
+  return lookup(stripeCustomerId);
+}

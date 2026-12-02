@@ -10,6 +10,7 @@ import { settlePaymentLinkObligation, type RefundQueueDeps } from '../_shared/re
 import { sendCartReceiptOnce } from './cartConfirmationReplay';
 import { buildPaymentLinkOrder } from './paymentLinkOrder';
 import {
+  linkCustomerRowId,
   paymentLinkReceiptDeps,
   type PaymentLinkOrderRow,
   type PaymentLinkReceiptReads,
@@ -103,10 +104,25 @@ describe('claim payment order (MYK9-2681)', () => {
     expect(read).toBeGreaterThan(-1);
     expect(read).toBeLessThan(body.indexOf('for (const patch of result.patches)'));
     expect(body).toContain('customerId: linkCustomerId,');
-    // The receipt follows the order, and a redelivery of a closed link retries it.
-    expect(
-      body.indexOf('await sendCartReceiptOnce(paymentLinkReceiptGate(session), session.id);')
-    ).toBeGreaterThan(body.indexOf('await settlePaymentLinkObligation(refundQueueDeps, {'));
+    // The receipt comes LAST: after the order, and after every post-order alert, because a
+    // failed receipt read throws (5xx) and a redelivery replays only the receipt and the
+    // refund alert, never these alerts.
+    const receipt = body.lastIndexOf(
+      'await sendCartReceiptOnce(paymentLinkReceiptGate(session), session.id);'
+    );
+    expect(receipt).toBeGreaterThan(
+      body.indexOf('await settlePaymentLinkObligation(refundQueueDeps, {')
+    );
+    for (const alert of [
+      'payment-link-already-paid-',
+      'payment-link-unknown-noop-',
+      'payment-link-unresolved-root-',
+      'payment-link-refund-manual-amount-',
+      'payment-link-refund-cannot-refund-',
+    ]) {
+      expect(body.indexOf(alert), alert).toBeGreaterThan(-1);
+      expect(receipt, `receipt after ${alert}`).toBeGreaterThan(body.indexOf(alert));
+    }
     expect(body.replace(/\s+/g, ' ')).toContain(
       "if (link.status === 'paid') await sendCartReceiptOnce(paymentLinkReceiptGate(session), session.id);"
     );
@@ -115,6 +131,47 @@ describe('claim payment order (MYK9-2681)', () => {
     expect(route.slice(0, route.indexOf('fulfillCart:'))).toContain(
       'await sendCartReceiptOnce(paymentLinkReceiptGate(session), session.id);'
     );
+  });
+});
+
+describe('linkCustomerRowId (MYK9-2681)', () => {
+  it("looks up the session's Stripe customer id", async () => {
+    const lookup = vi.fn(async () => 'sc-claimant');
+    await expect(linkCustomerRowId('cus_claimant', lookup)).resolves.toBe('sc-claimant');
+    expect(lookup).toHaveBeenCalledWith('cus_claimant');
+    await linkCustomerRowId({ id: 'cus_expanded' }, lookup);
+    expect(lookup).toHaveBeenLastCalledWith('cus_expanded');
+  });
+
+  it('a mail-in session names no customer, so its order keeps customer_id NULL', async () => {
+    const lookup = vi.fn(async () => 'never');
+    const customerId = await linkCustomerRowId(null, lookup);
+    expect(lookup).not.toHaveBeenCalled();
+    expect(
+      buildPaymentLinkOrder({
+        sessionId: 'cs_mail_in',
+        paymentIntentId: 'pi_mail_in',
+        amountTotalCents: 3210,
+        currency: 'usd',
+        linkId: 'link-2',
+        customerId,
+        showId: 'show-1',
+        paidEntryIds: ['entry-mail-in'],
+        entrySubtotalCents: 3000,
+        platformFeeCents: 210,
+        platformFeeRate: 7,
+        stripeProcessingFeeCents: null,
+        paidAt: '2026-12-01T00:00:00.000Z',
+      }).customer_id
+    ).toBeNull();
+  });
+
+  it('a failed lookup throws, so Stripe redelivers before anything is written', async () => {
+    await expect(
+      linkCustomerRowId('cus_x', async () => {
+        throw new Error('db down');
+      })
+    ).rejects.toThrow('db down');
   });
 });
 
@@ -147,6 +204,10 @@ describe('claim payment receipt (MYK9-2681)', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
+  // A promoted entry cannot carry the stamp before payment: trg_entries_receipt_email_server_only
+  // forces it NULL on INSERT, no promotion or offer path writes it, and send-registration-email
+  // stamps only its own submission's entries. A stamp present here therefore means this
+  // claim's receipt went out (or another receipt covered the entry), and none is sent again.
   it('sends nothing twice: entries already stamped with a receipt', async () => {
     const send = vi.fn(async () => true);
     const r = reads({ readEntryReceiptStamps: vi.fn(async () => ['2026-12-01T00:01:00Z']) });

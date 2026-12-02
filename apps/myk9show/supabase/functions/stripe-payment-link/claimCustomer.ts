@@ -24,7 +24,10 @@ export interface ClaimExhibitorRow {
 }
 
 export interface ClaimCustomerDeps {
-  /** The waitlist rows whose promoted entry is one of these entries. Throws when unreadable. */
+  /**
+   * The LIVE offers (status 'offered', not past their deadline) whose promoted entry is one
+   * of these entries. Throws when unreadable.
+   */
   readOfferExhibitors: (entryIds: string[]) => Promise<OfferExhibitorRow[]>;
   /** The exhibitor profile, or null when there is none. Throws when unreadable. */
   readExhibitor: (exhibitorId: string) => Promise<ClaimExhibitorRow | null>;
@@ -44,10 +47,11 @@ export async function waitlistClaimCustomerId(
 ): Promise<string | null> {
   if (entryIds.length === 0) return null;
   const offers = await deps.readOfferExhibitors(entryIds);
+  const live = offers.filter(row => row.promoted_entry_id && row.exhibitor_id);
+  // More than one live offer for one entry is not a payer we can name: no customer.
+  if (new Set(live.map(row => row.promoted_entry_id)).size !== live.length) return null;
   const exhibitorByEntry = new Map(
-    offers
-      .filter(row => row.promoted_entry_id && row.exhibitor_id)
-      .map(row => [row.promoted_entry_id as string, row.exhibitor_id as string])
+    live.map(row => [row.promoted_entry_id as string, row.exhibitor_id as string])
   );
   if (!entryIds.every(id => exhibitorByEntry.has(id))) return null;
   const exhibitorIds = new Set(entryIds.map(id => exhibitorByEntry.get(id)));

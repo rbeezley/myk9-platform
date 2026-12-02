@@ -135,7 +135,10 @@ const claimCustomerDeps: ClaimCustomerDeps = {
     const { data, error } = await supabase
       .from('waitlist_entries')
       .select('promoted_entry_id, exhibitor_id')
-      .in('promoted_entry_id', entryIds);
+      .in('promoted_entry_id', entryIds)
+      // Only the live offer names the payer, as the exhibitor's own claim gate above.
+      .eq('status', 'offered')
+      .gt('offer_expires_at', new Date().toISOString());
     if (error) throw new Error(`waitlist offers unreadable: ${error.message}`);
     return (data ?? []) as OfferExhibitorRow[];
   },

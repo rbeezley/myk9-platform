@@ -118,7 +118,11 @@ import {
   cartReceiptAmounts,
   type ReplayedCartOrder,
 } from './cartConfirmationReplay.ts';
-import { paymentLinkReceiptDeps, type PaymentLinkOrderRow } from './paymentLinkReceipt.ts';
+import {
+  linkCustomerRowId,
+  paymentLinkReceiptDeps,
+  type PaymentLinkOrderRow,
+} from './paymentLinkReceipt.ts';
 import {
   routeRefundByCurrentState,
   type RefundLedgerContext,
@@ -1580,19 +1584,19 @@ function paymentLinkReceiptGate(session: Stripe.Checkout.Session): CartReceiptDe
 }
 
 /** MYK9-2681: the stripe_customers row of a claim link's customer; null when it names none. */
-async function readLinkCustomerRowId(
+function readLinkCustomerRowId(
   customer: string | Stripe.Customer | Stripe.DeletedCustomer | null
 ): Promise<string | null> {
-  const stripeCustomerId = typeof customer === 'string' ? customer : (customer?.id ?? null);
-  if (!stripeCustomerId) return null;
-  const { data, error } = await supabase
-    .from('stripe_customers')
-    .select('id')
-    .eq('stripe_customer_id', stripeCustomerId)
-    .eq('livemode', stripeLivemode)
-    .maybeSingle();
-  throwIfDbError(error, `Could not read the stripe customer ${stripeCustomerId}`);
-  return (data?.id as string | undefined) ?? null;
+  return linkCustomerRowId(customer, async stripeCustomerId => {
+    const { data, error } = await supabase
+      .from('stripe_customers')
+      .select('id')
+      .eq('stripe_customer_id', stripeCustomerId)
+      .eq('livemode', stripeLivemode)
+      .maybeSingle();
+    throwIfDbError(error, `Could not read the stripe customer ${stripeCustomerId}`);
+    return (data?.id as string | undefined) ?? null;
+  });
 }
 
 /**
@@ -2510,9 +2514,6 @@ async function handleEntryPaymentRequestCompleted(session: Stripe.Checkout.Sessi
   if (linkProcessingFeeCents === null) {
     await warnMissingProcessingFee(paymentIntentId, `payment link ${link.id}`);
   }
-  // MYK9-2681: the claim's receipt, once its order (and so its form) is recorded.
-  await sendCartReceiptOnce(paymentLinkReceiptGate(session), session.id);
-
   if (updateOutcome.alreadyPaidEntryIds.length > 0) {
     await alertAdmin(
       'Payment link paid for already-paid entries',
@@ -2571,6 +2572,11 @@ async function handleEntryPaymentRequestCompleted(session: Stripe.Checkout.Sessi
       );
     }
   }
+
+  // MYK9-2681: the claim's receipt, LAST: once its order (and so its form) is recorded and
+  // after every alert above, because a redelivery replays only the receipt and the refund
+  // alert. A failed read here throws (5xx) and the redelivery retries the receipt.
+  await sendCartReceiptOnce(paymentLinkReceiptGate(session), session.id);
 
   console.log(
     `Payment link ${session.id} reconciled: ${paidIds.length} entr${

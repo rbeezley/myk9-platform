@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { waitlistClaimCustomerId, type ClaimCustomerDeps } from './claimCustomer';
 
@@ -47,6 +49,25 @@ describe('waitlistClaimCustomerId (MYK9-2681)', () => {
     });
     await expect(waitlistClaimCustomerId(d, ['entry-1', 'entry-2'])).resolves.toBeNull();
     expect(d.getOrCreateCustomer).not.toHaveBeenCalled();
+  });
+
+  it('names no customer when one entry has two live offers', async () => {
+    const d = deps({
+      readOfferExhibitors: vi.fn(async () => [
+        { promoted_entry_id: 'entry-1', exhibitor_id: 'ex-1' },
+        { promoted_entry_id: 'entry-1', exhibitor_id: 'ex-2' },
+      ]),
+    });
+    await expect(waitlistClaimCustomerId(d, ['entry-1'])).resolves.toBeNull();
+    expect(d.getOrCreateCustomer).not.toHaveBeenCalled();
+  });
+
+  it('index.ts reads only live offers, as the exhibitor claim gate does', () => {
+    const source = readFileSync(resolve(__dirname, 'index.ts'), 'utf8');
+    const read = source.slice(source.indexOf('readOfferExhibitors: async entryIds => {'));
+    const query = read.slice(0, read.indexOf('readExhibitor:'));
+    expect(query).toContain(".eq('status', 'offered')");
+    expect(query).toContain(".gt('offer_expires_at', new Date().toISOString())");
   });
 
   it('names no customer when the exhibitor has no profile', async () => {

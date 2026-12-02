@@ -12,6 +12,7 @@ import {
   previewJudgeRecipient,
   type JudgeRecordSent,
 } from './emailJudgeRecord';
+import { didNotArrive, didNotArriveReason, useJudgeRecordDelivery } from './judgeRecordDelivery';
 
 /** " on December 7 at 2:05 PM", in the show's time zone, or "" for a time that cannot be read. */
 export function whenSent(iso: string | null, timeZone: string): string {
@@ -64,6 +65,22 @@ export function useJudgeRecordEmail(input: {
   const lastSentAt = sent?.sentAt ?? recipient.data?.lastSentAt ?? null;
   // Where the last send went: the address on file now, unless the preview says it went elsewhere.
   const lastSentTo = sent?.email ?? recipient.data?.lastSentTo ?? email;
+  // MYK9-2713: the provider can refuse a send it accepted. The newest attempt not arriving, and
+  // being newer than the last send that did, replaces "Emailed" and is not a send that counts.
+  const delivery = useJudgeRecordDelivery({
+    showId,
+    judgeId,
+    day,
+    emails: [email, recipient.data?.lastSentTo],
+  });
+  const latestDelivery = delivery.data?.latest ?? null;
+  const failedRow = didNotArrive(latestDelivery, lastSentAt) ? latestDelivery : null;
+  const notArrived = failedRow
+    ? { to: failedRow.recipient, reason: didNotArriveReason(failedRow) }
+    : null;
+  // The one send per show, judge and day counts only a send that arrived: after a failure, an
+  // earlier success (if any) is what the server still holds.
+  const countedSentAt = failedRow ? (recipient.data?.lastSentAt ?? null) : lastSentAt;
 
   const send = async () => {
     if (!bytes || !judgeId || offline || inFlight.current) return;
@@ -76,7 +93,7 @@ export function useJudgeRecordEmail(input: {
         day,
         bytes,
         classNames,
-        sendAgain: Boolean(lastSentAt),
+        sendAgain: Boolean(countedSentAt),
       });
       // `alreadySent` means another press (or another device) got there first: say when it went.
       setSent({
@@ -84,6 +101,7 @@ export function useJudgeRecordEmail(input: {
         email: result.email,
         sentAt: result.sentAt ?? new Date().toISOString(),
       });
+      void delivery.refetch();
     } catch (error) {
       toast.error(
         error instanceof JudgeRecordEmailError
@@ -101,8 +119,9 @@ export function useJudgeRecordEmail(input: {
 
   return {
     email,
-    lastSentAt,
+    lastSentAt: failedRow ? countedSentAt : lastSentAt,
     lastSentTo,
+    notArrived,
     sending,
     send,
     offline,
@@ -121,10 +140,15 @@ export function JudgeRecordEmailStatus({
   judgeName: string;
   timeZone: string;
 }) {
-  const { email, lastSentAt, lastSentTo } = state;
+  const { email, lastSentAt, lastSentTo, notArrived } = state;
   return (
     <div className="text-sm" role="status">
-      {email && lastSentAt ? (
+      {email && notArrived ? (
+        <span className="text-destructive">
+          The email to <strong>{notArrived.to}</strong> did not arrive. {notArrived.reason} Save the
+          PDF and pass it on.
+        </span>
+      ) : email && lastSentAt ? (
         <span>
           Emailed{whenSent(lastSentAt, timeZone)} to <strong>{lastSentTo ?? email}</strong>.
           {lastSentTo && lastSentTo !== email && <> The judge&apos;s email is now {email}.</>} Send

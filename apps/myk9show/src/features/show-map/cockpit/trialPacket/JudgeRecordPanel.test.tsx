@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   getClassScoreAudits: vi.fn(),
   previewJudgeRecipient: vi.fn(),
   emailJudgeRecord: vi.fn(),
+  fetchHistory: vi.fn(),
 }));
 
 vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }));
@@ -20,12 +21,19 @@ vi.mock('@/services/database/entries/scoreAudit', () => ({
   getClassScoreAudits: mocks.getClassScoreAudits,
 }));
 
+vi.mock('@/features/email-delivery-history/recipientsHistory', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/features/email-delivery-history/recipientsHistory')>()),
+  fetchShowEmailDeliveryHistoryForRecipients: mocks.fetchHistory,
+}));
+vi.mock('@/lib/supabase-client', () => ({ supabase: {} }));
+
 vi.mock('./emailJudgeRecord', async importOriginal => ({
   ...(await importOriginal<typeof import('./emailJudgeRecord')>()),
   previewJudgeRecipient: mocks.previewJudgeRecipient,
   emailJudgeRecord: mocks.emailJudgeRecord,
 }));
 
+import { judgeRecordRelatedId } from './judgeRecordDelivery';
 import { TrialPacketPanel } from './TrialPacketPanel';
 
 const BUILT = { timeout: 15000 };
@@ -87,6 +95,7 @@ describe("judge's record panel", () => {
     mocks.printIframeAndWait.mockResolvedValue(true);
     mocks.getClassScoreAudits.mockResolvedValue(new Map());
     onlineManager.setOnline(true);
+    mocks.fetchHistory.mockResolvedValue({ rows: [], nextCursor: null });
     mocks.previewJudgeRecipient.mockResolvedValue({
       judgeName: 'Pat',
       email: 'pat@example.com',
@@ -209,6 +218,35 @@ describe("judge's record panel", () => {
     expect(mocks.emailJudgeRecord).toHaveBeenLastCalledWith(
       expect.objectContaining({ judgeId: 'id-Pat', sendAgain: true })
     );
+  });
+
+  it('says a suppressed send did not arrive, and does not count it as the one send', async () => {
+    const suppressed = {
+      id: 'log-1',
+      show_id: 'show-1',
+      source_kind: 'judge_record',
+      lifecycle_step_type: null,
+      related_id: await judgeRecordRelatedId('show-1', 'id-Pat', '2026-12-07'),
+      recipient_name: null,
+      recipient_email: 'pat@example.com',
+      attempted_at: '2026-12-07T19:05:00.000Z',
+      status_updated_at: '2026-12-07T19:05:06.000Z',
+      // get_show_email_delivery_history maps email_log 'suppressed' to 'failed'.
+      delivery_status: 'failed',
+      failure_summary: 'The provider suppressed this email.',
+    };
+    mocks.fetchHistory.mockResolvedValue({ rows: [suppressed], nextCursor: null });
+    renderPanel([row('a', 'Pat')]);
+
+    expect(await screen.findByText(/did not arrive/)).toHaveTextContent(
+      'The email to pat@example.com did not arrive. The provider suppressed this email. Save the PDF and pass it on.'
+    );
+    expect(screen.queryByText(/Emailed on/)).toBeNull();
+    expect(screen.queryByText(/only if the judge lost it/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Send again' })).toBeNull();
+    expect(
+      await screen.findByRole('button', { name: 'Email the judge their record' })
+    ).toBeInTheDocument();
   });
 
   it('offers the PDF and no email for a judge with no email on file', async () => {

@@ -20,37 +20,49 @@ import { getClassReEntryBlock } from '@/services/entryDisplay/classReEntry';
 
 export type HandlerCandidateDog = Pick<Dog, 'id' | 'ownerId' | 'ownerName'>;
 
-/** The handler a dog's other entries on this show name, by dog id. */
+/**
+ * The handler a dog's other entries on this show name, by dog id. `handlerId` is '' for a typed
+ * handler with no person link, as the wizard's own typed handler is (HandlerClashSection).
+ */
 export type ShowHandlersByDog = ReadonlyMap<string, { handlerId: string; handlerName: string }>;
 
 /** The fields of an existing entry on this show that decide its dog's handler. */
 export interface ShowEntryHandlerRow {
   dogId?: string | undefined;
-  handlerId?: string | undefined;
-  handler?: string | undefined;
+  handlerId?: string | null | undefined;
+  handler?: string | null | undefined;
   entryStatus?: string | undefined;
   checkInStatus?: string | undefined;
+  deletedAt?: string | null | undefined;
 }
 
+const sameName = (a: string | null | undefined, b: string | null | undefined): boolean =>
+  (a ?? '').trim().toLowerCase() === (b ?? '').trim().toLowerCase();
+
 /**
- * MYK9-2695: each dog's handler from its live entries on this show (withdrawn, scratched and
- * pulled entries do not count). A dog is listed only when every live entry that names a handler
- * names the SAME person: entries that disagree leave the choice to the owner default rather than
- * guess between them.
+ * MYK9-2695: each dog's handler from its live entries on this show. Soft-deleted rows (a reversed
+ * move-up keeps its entry status) and withdrawn, scratched and pulled entries do not count. The
+ * displayed name decides the handler and the person link travels with it, so two names sharing
+ * one retained link disagree, and a typed name with no link is kept without inferring a person.
+ * A dog is listed only when every live entry that names a handler names the same one: entries
+ * that disagree leave the choice to the owner default rather than guess between them.
  */
 export function handlersFromShowEntries(
   entries: readonly ShowEntryHandlerRow[]
 ): ShowHandlersByDog {
   const found = new Map<string, { handlerId: string; handlerName: string } | null>();
   for (const entry of entries) {
-    const handlerId = entry.handlerId?.trim();
     const handlerName = entry.handler?.trim();
-    if (!entry.dogId || !handlerId || !handlerName) continue;
+    const handlerId = entry.handlerId?.trim() ?? '';
+    if (!entry.dogId || !handlerName || entry.deletedAt) continue;
     if (getClassReEntryBlock(entry.entryStatus, entry.checkInStatus) !== 'entered') continue;
     const current = found.get(entry.dogId);
     if (current === undefined) {
       found.set(entry.dogId, { handlerId, handlerName });
-    } else if (current !== null && current.handlerId !== handlerId) {
+    } else if (
+      current !== null &&
+      (current.handlerId !== handlerId || !sameName(current.handlerName, handlerName))
+    ) {
       found.set(entry.dogId, null);
     }
   }
@@ -79,7 +91,12 @@ export function autoAssignHandlers(
       ? {
           handlerId: showHandler.handlerId,
           handlerName: showHandler.handlerName,
-          isOwner: showHandler.handlerId === dog?.ownerId,
+          // The owner only when it is the owner's own link AND name, never a typed alternate
+          // stored beside a retained owner link.
+          isOwner:
+            !!dog?.ownerId &&
+            showHandler.handlerId === dog.ownerId &&
+            sameName(showHandler.handlerName, dog.ownerName),
         }
       : { handlerId: dog!.ownerId!, handlerName: dog!.ownerName || 'Owner', isOwner: true };
 

@@ -617,7 +617,10 @@ export function useRegistrationWizardState() {
   // show, else its owner (MYK9-2695). Waits for the show's handlers (null while read), so an owner
   // default is never written first. The derived key fires the effect only when entries change.
   const autoAssignHandler = currentWorkflowConfig.smartDefaults.autoAssignHandler;
-  const showHandlers = useShowHandlersByDog(showId, autoAssignHandler);
+  const showHandlers = useShowHandlersByDog(
+    showId,
+    autoAssignHandler && currentWorkflowMode !== 'exhibitor'
+  );
   const classSelectionsKey = useMemo(
     () =>
       classSelections

@@ -168,11 +168,64 @@ describe("handler from the dog's other entries on this show (MYK9-2695)", () => 
 
   it('skips entries that name no handler', () => {
     const showHandlers = handlersFromShowEntries([
-      { dogId: 'mabel', handlerId: undefined, handler: 'Dan Fox', entryStatus: 'confirmed' },
       { dogId: 'mabel', handlerId: 'dan', handler: '  ', entryStatus: 'confirmed' },
+      { dogId: 'mabel', handlerId: 'dan', handler: null, entryStatus: 'confirmed' },
       { dogId: 'mabel', handlerId: 'dan', handler: 'Dan Fox', entryStatus: 'confirmed' },
     ]);
 
     expect(showHandlers.get('mabel')).toEqual({ handlerId: 'dan', handlerName: 'Dan Fox' });
+  });
+
+  it('ignores a soft-deleted entry (a reversed move-up keeps its entry status)', () => {
+    const showHandlers = handlersFromShowEntries([
+      {
+        dogId: 'mabel',
+        handlerId: 'eve',
+        handler: 'Eve Green',
+        entryStatus: 'confirmed',
+        deletedAt: '2026-12-01T10:00:00Z',
+      },
+      { dogId: 'mabel', handlerId: 'dan', handler: 'Dan Fox', entryStatus: 'confirmed' },
+    ]);
+
+    expect(showHandlers.get('mabel')).toEqual({ handlerId: 'dan', handlerName: 'Dan Fox' });
+  });
+
+  it('keeps a typed handler with no person link, without inferring a person', () => {
+    const showHandlers = handlersFromShowEntries([
+      { dogId: 'mabel', handlerId: null, handler: 'Dan Fox', entryStatus: 'confirmed' },
+    ]);
+
+    const result = autoAssignHandlers({}, sundayNoviceA, [mabel], showHandlers);
+
+    expect(result[key]).toEqual({ handlerId: '', handlerName: 'Dan Fox', isOwner: false });
+  });
+
+  it('treats two names on one retained person link as disagreement (owner default stays)', () => {
+    const showHandlers = handlersFromShowEntries([
+      { dogId: 'mabel', handlerId: 'cara', handler: 'Cara Evans', entryStatus: 'confirmed' },
+      { dogId: 'mabel', handlerId: 'cara', handler: 'Dan Fox', entryStatus: 'confirmed' },
+    ]);
+
+    expect(showHandlers.has('mabel')).toBe(false);
+  });
+
+  it('treats a linked and an unlinked handler as different handlers', () => {
+    const showHandlers = handlersFromShowEntries([
+      { dogId: 'mabel', handlerId: 'dan', handler: 'Dan Fox', entryStatus: 'confirmed' },
+      { dogId: 'mabel', handlerId: null, handler: 'Dan Fox', entryStatus: 'confirmed' },
+    ]);
+
+    expect(showHandlers.has('mabel')).toBe(false);
+  });
+
+  it('never marks a typed alternate stored beside the owner link as the owner', () => {
+    const showHandlers = handlersFromShowEntries([
+      { dogId: 'mabel', handlerId: 'cara', handler: 'Dan Fox', entryStatus: 'confirmed' },
+    ]);
+
+    const result = autoAssignHandlers({}, sundayNoviceA, [mabel], showHandlers);
+
+    expect(result[key]).toEqual({ handlerId: 'cara', handlerName: 'Dan Fox', isOwner: false });
   });
 });

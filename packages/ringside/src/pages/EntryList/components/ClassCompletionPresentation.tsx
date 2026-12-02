@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
 import { Trophy, X } from 'lucide-react';
+import { isResultFinal } from '@myk9/core';
 import type { Entry } from '../../../stores/entryStore';
 import type { ClassInfo } from '../types';
 import { claimClassCompletionCelebration } from './classCompletionStorage';
@@ -33,6 +34,8 @@ export interface ClassPodiumProps {
    * its own podium and its own heading. Absent on a single-class list.
    */
   section?: string | undefined;
+  /** Posted but not yet initialled by the judge (MYK9-2709): the placements are preliminary. */
+  isPreliminary?: boolean | undefined;
 }
 
 function isQualified(entry: Entry): boolean {
@@ -121,7 +124,7 @@ const positionStyle: Record<
 };
 
 /** Released-placement presentation, reusable without the celebration trigger. */
-export function ClassPodium({ entries, section }: ClassPodiumProps) {
+export function ClassPodium({ entries, section, isPreliminary }: ClassPodiumProps) {
   const placedEntries = entries
     .filter(
       (entry): entry is Entry & { placement: PodiumPlacement } =>
@@ -142,7 +145,9 @@ export function ClassPodium({ entries, section }: ClassPodiumProps) {
           <h2 className="text-lg font-semibold text-foreground">
             {section ? `Section ${section} — The Podium` : 'The Podium'}
           </h2>
-          <p className="text-sm text-muted-foreground">Official released placements</p>
+          <p className="text-sm text-muted-foreground">
+            {isPreliminary ? 'Preliminary placements' : 'Official placements'}
+          </p>
         </div>
       </div>
 
@@ -233,6 +238,7 @@ export function ClassCompletionPresentation({
   const isFinalized = classInfo?.isScoringFinalized === true;
   const resultsReleased = Boolean(classInfo?.resultsReleasedAt);
   const isPresentationReady = isFinalized && resultsReleased;
+  const isPreliminary = !isResultFinal(classInfo?.resultsReleasedAt, classInfo?.judgeSignedOffAt);
   const scoredCount = useMemo(() => entries.filter(entry => entry.isScored).length, [entries]);
   const qualifiedCount = useMemo(
     () => entries.filter(entry => entry.isScored && isQualified(entry)).length,
@@ -280,6 +286,11 @@ export function ClassCompletionPresentation({
             Class complete
           </h2>
           <p className="mt-2 text-base text-muted-foreground">{classInfo.className} is complete.</p>
+          {isPreliminary && (
+            <p className="mt-1 text-sm text-muted-foreground">
+              Results are preliminary until the judge initials.
+            </p>
+          )}
           <dl className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="rounded-xl bg-muted p-3">
               <dd className="text-lg font-bold text-foreground">{scoredCount}</dd>
@@ -310,11 +321,17 @@ export function ClassCompletionPresentation({
             <ClassPodium
               key={section}
               section={section}
+              isPreliminary={
+                !isResultFinal(
+                  classInfo?.resultsReleasedAt,
+                  classInfo?.sectionJudgeSignedOffAt?.[section] ?? classInfo?.judgeSignedOffAt
+                )
+              }
               entries={entries.filter(entry => entry.section === section)}
             />
           ))
         ) : (
-          <ClassPodium entries={entries} />
+          <ClassPodium entries={entries} isPreliminary={isPreliminary} />
         )
       ) : null}
     </div>

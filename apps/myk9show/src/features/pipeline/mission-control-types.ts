@@ -78,6 +78,8 @@ export interface ClassPipelineItem {
   is_results_reviewed: boolean;
   /** True once results are released to exhibitors (`results_released_at` is set) */
   is_results_released?: boolean;
+  /** True once the judge has initialled the class (`judge_signed_off_at` is set), MYK9-2709 */
+  is_judge_signed_off?: boolean;
   start_time: string | null;
   planned_start_time: string | null;
   /** Secretary-controlled sort order within the trial (for Kanban reorder) */

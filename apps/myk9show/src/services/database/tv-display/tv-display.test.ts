@@ -70,6 +70,8 @@ const completedClassRows = [
     element: 'Interior',
     level: 'Advanced',
     total_entries_count: 20,
+    results_released_at: '2026-06-01T15:00:00Z',
+    judge_signed_off_at: null as string | null,
   },
 ];
 
@@ -332,9 +334,22 @@ describe('tv-display database reads', () => {
       qualifiedCount: 3,
       fastestTime: 35.1,
     });
+    // MYK9-2709: posted, not initialled: the board says Preliminary.
+    expect(result[0].isPreliminary).toBe(true);
     expect(result[0].placements.map(placement => placement.placement)).toEqual([1, 2]);
     expect(result[0].placements[0].totalScore).toBe(87.5);
     expect(result[0].placements[0].dog?.name).toBe('Luna Star');
+  });
+
+  it('reads a posted and initialled class as final (MYK9-2709)', async () => {
+    completedClassRows[0]!.judge_signed_off_at = '2026-06-01T16:00:00Z';
+    try {
+      mockCompletedResultQueries();
+      const [cls] = await getTVDisplayResults('show-1');
+      expect(cls!.isPreliminary).toBe(false);
+    } finally {
+      completedClassRows[0]!.judge_signed_off_at = null;
+    }
   });
 
   it.each(['placements', 'qualified'] as const)(

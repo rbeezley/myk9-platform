@@ -8,6 +8,8 @@ import type { RawEntryRow } from '@/hooks/queries/useClassEntriesRaw';
 export interface ClassResultsTableProps {
   entries: ScentWorkEntry[];
   rawEntries?: RawEntryRow[] | undefined;
+  /** `classes.judge_signed_off_at`: posted results read preliminary until it is set (MYK9-2709). */
+  judgeSignedOffAt?: string | null | undefined;
   className?: string | undefined;
   classId?: string | undefined;
   showId?: string | undefined;

@@ -81,6 +81,24 @@ describe('ClassResultsTable released-results tab default', () => {
     expect(screen.getByText('Buddy')).toBeInTheDocument();
   });
 
+  // MYK9-2709: posted results read preliminary until the judge initials.
+  it.each([
+    ['not posted', null, null, false],
+    ['posted, not initialled', '2026-06-16T00:00:00Z', null, true],
+    ['posted and initialled', '2026-06-16T00:00:00Z', '2026-06-16T01:00:00Z', false],
+  ])('preliminary note when %s', (_label, resultsReleasedAt, judgeSignedOffAt, shown) => {
+    render(
+      <ClassResultsTable
+        {...readOnlyProps}
+        resultsReleasedAt={resultsReleasedAt}
+        judgeSignedOffAt={judgeSignedOffAt}
+      />
+    );
+    const note = screen.queryByText(/Preliminary results/);
+    if (shown) expect(note).toBeInTheDocument();
+    else expect(note).not.toBeInTheDocument();
+  });
+
   it('registers an Export CSV page action for the visible results, in the table view', () => {
     render(<ClassResultsTable {...readOnlyProps} resultsReleasedAt="2026-06-16T00:00:00Z" />);
     const registered = registeredPageExports();

@@ -36,6 +36,25 @@ describe('AskQSources', () => {
     expect(screen.getByText('Buddy')).toBeInTheDocument();
   });
 
+  // MYK9-2709: a posted result the judge has not initialled reads preliminary.
+  it('marks a preliminary result', async () => {
+    const { user } = render(
+      <AskQSources
+        sources={{
+          entries: [
+            { call_name: 'Rex', result_status: 'qualified', preliminary: true },
+            { call_name: 'Ace', result_status: 'qualified', preliminary: false },
+          ],
+        }}
+      />
+    );
+
+    await user.click(screen.getByText(/Sources \(2\)/));
+
+    expect(screen.getAllByText('preliminary')).toHaveLength(1);
+    expect(screen.getByText('Rex').parentElement?.textContent).toContain('preliminary');
+  });
+
   it('collapses on second click', async () => {
     const { user } = render(<AskQSources sources={mockSources} />);
 

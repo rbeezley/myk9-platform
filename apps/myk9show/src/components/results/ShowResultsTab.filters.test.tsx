@@ -44,6 +44,7 @@ function makeClass(overrides: Partial<ClassResult> & { classId: string }): Class
     section: null,
     trialId: 'trial-1',
     resultsReleasedAt: '2026-05-01T00:00:00Z',
+    judgeSignedOffAt: '2026-05-01T01:00:00Z',
     placements: [
       { placement: 1, handlerName: 'Handler', dogName: 'Dog', breed: 'Breed', armband: '1' },
     ],

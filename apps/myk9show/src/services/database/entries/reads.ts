@@ -542,7 +542,8 @@ async function postgrestGetEntriesByDog(dogId: string) {
         id,
         name,
         class_number,
-        entry_fee
+        entry_fee,
+        judge_signed_off_at
       ),
       show:show_id (
         id,

@@ -13,6 +13,7 @@ function makeModel(overrides: Partial<ResultCardModel> = {}): ResultCardModel {
     classNumber: '101',
     armband: '27',
     resultLabel: 'Q',
+    isPreliminary: false,
     placement: 1,
     placementLabel: '1st',
     timeLabel: '42.18s',

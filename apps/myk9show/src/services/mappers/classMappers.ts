@@ -303,6 +303,7 @@ export const mapDatabaseToClass = (dbClass: DbClassWithRelations): SyncableClass
 
     // Results release timestamp
     results_released_at: dbClass.results_released_at ?? null,
+    judge_signed_off_at: dbClass.judge_signed_off_at ?? null,
 
     // Sync metadata
     _version: 1,

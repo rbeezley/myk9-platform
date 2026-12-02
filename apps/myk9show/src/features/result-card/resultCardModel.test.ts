@@ -43,6 +43,7 @@ function makeClass(overrides: Partial<EntryClass> = {}): EntryClass {
     totalFaults: 0,
     finalPlacement: 1,
     resultsReleasedAt: '2026-09-14T20:00:00.000Z',
+    judgeSignedOffAt: '2026-09-14T21:00:00.000Z',
     dogImageUrl: 'https://example.test/ditto.jpg',
     ...overrides,
   });
@@ -58,6 +59,32 @@ describe('isQualifyingResult', () => {
 });
 
 describe('buildResultCardModel', () => {
+  // MYK9-2709: posted but not initialled, the card and the share say so.
+  it('marks the card and the share preliminary until the judge initials', () => {
+    const classEntry = makeClass({ judgeSignedOffAt: null });
+    const model = buildResultCardModel({
+      entry: makeEntry(),
+      classEntry,
+      visibility: buildResultCardVisibility(classEntry),
+    });
+    expect(model?.isPreliminary).toBe(true);
+    expect(model?.shareTitle).toBe('Ditto qualified at Rocky Mountain Classic (preliminary)');
+    expect(model?.shareText).toBe(
+      'Ditto earned a Q in Container Novice A at Rocky Mountain Classic (preliminary).'
+    );
+  });
+
+  it('is final once posted and initialled', () => {
+    const classEntry = makeClass();
+    const model = buildResultCardModel({
+      entry: makeEntry(),
+      classEntry,
+      visibility: buildResultCardVisibility(classEntry),
+    });
+    expect(model?.isPreliminary).toBe(false);
+    expect(model?.shareTitle).toBe('Ditto qualified at Rocky Mountain Classic');
+  });
+
   it('builds a dog-first qualifying card from visible fields', () => {
     const model = buildResultCardModel({
       entry: makeEntry(),

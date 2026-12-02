@@ -1,3 +1,4 @@
+import { isResultFinal } from '@myk9/core';
 import React, { useRef, useEffect, useMemo, useState } from 'react';
 import ReactDOMServer from 'react-dom/server';
 import { Button } from '@/components/ui/button';
@@ -227,7 +228,10 @@ export function ReportPreview({
               distractionsText: classData.distraction_count
                 ? String(classData.distraction_count)
                 : null,
-              resultsReleased: Boolean(classData.results_released_at),
+              resultsFinal: isResultFinal(
+                classData.results_released_at,
+                classData.judge_signed_off_at
+              ),
             },
             entries: omitHeldEntries(
               mapReportEntries(pageEntries, trial, classData, show.assignedJudges ?? []),

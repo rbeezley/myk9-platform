@@ -80,6 +80,9 @@ function SourceItem({ type, item }: { type: string; item: Record<string, unknown
                 {String(item.result_status)}
               </span>
             ) : null}
+            {item.preliminary === true ? (
+              <span className="text-muted-foreground">preliminary</span>
+            ) : null}
           </div>
         </div>
       );

@@ -193,3 +193,6 @@ export {
   type PremiumRecordingFeeRate,
   type PremiumRecordingFeeTrial,
 } from './utils/premiumRecordingFee';
+
+// Result finality (MYK9-2709): posted and initialled
+export { isResultFinal } from './helpers/resultFinality';

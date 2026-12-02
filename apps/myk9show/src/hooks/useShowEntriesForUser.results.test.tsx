@@ -49,6 +49,7 @@ function ownFrom(row: SubmittedEntryDbRow): OwnShowResult {
     totalFaults: (row.total_faults as number | null | undefined) ?? null,
     finalPlacement: (row.final_placement as number | null | undefined) ?? null,
     resultsReleasedAt: '2020-08-01T00:00:00Z',
+    judgeSignedOffAt: '2020-08-01T02:00:00Z',
   };
 }
 
@@ -102,8 +103,10 @@ beforeEach(() => {
           // Every fixture in this file exercises an already-RELEASED
           // canonical result (see the `released` row below); MYK9-805's
           // release gate reads this field, so it must say so explicitly or
-          // every result here would default to withheld/preliminary.
+          // every result here would default to withheld/preliminary. MYK9-2709: final also needs
+          // the judge's initials.
           results_released_at: '2020-08-01T00:00:00Z',
+          judge_signed_off_at: '2020-08-01T02:00:00Z',
         },
       ],
     })

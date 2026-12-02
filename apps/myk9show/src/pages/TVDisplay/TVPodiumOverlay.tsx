@@ -76,7 +76,9 @@ export function TVPodiumOverlay({
         </div>
       )}
       <div className="text-center mb-8">
-        <div className="text-xs text-zinc-500 uppercase tracking-[0.2em]">Final Results</div>
+        <div className="text-xs text-zinc-500 uppercase tracking-[0.2em]">
+          {current.isPreliminary ? 'Preliminary Results' : 'Final Results'}
+        </div>
         <div className="text-2xl font-bold text-zinc-100 mt-1">{current.name}</div>
         {!isUnsetJudgeName(current.judgeName) && (
           <div className="text-sm text-zinc-600 mt-1">Judge: {current.judgeName}</div>

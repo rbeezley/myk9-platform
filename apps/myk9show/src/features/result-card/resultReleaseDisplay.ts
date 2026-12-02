@@ -1,6 +1,7 @@
 /**
  * MYK9-263's rule, in one place: placement is withheld until the class is
- * released, and an unreleased result is labelled preliminary.
+ * posted (`results_released_at`). MYK9-2709: a result stays preliminary until it is posted AND
+ * the judge has initialled (`judge_signed_off_at`), as the printed sheet does.
  *
  * `MyShowClassRow` had this check inline and correct. `PastResultsSection`
  * (dog Career → Past Results) and the show page's "My run schedule" restated
@@ -11,8 +12,12 @@
  * @module features/result-card/resultReleaseDisplay
  */
 
+import { isResultFinal } from '@myk9/core';
+
 export interface ResultReleaseDisplayInput {
   resultsReleasedAt: string | null | undefined;
+  /** `classes.judge_signed_off_at`. Required so no caller can forget it and read final. */
+  judgeSignedOffAt: string | null | undefined;
   resultStatus: string | null | undefined;
   finalPlacement: number | null | undefined;
 }
@@ -22,12 +27,13 @@ export interface ResultReleaseDisplay {
   isReleased: boolean;
   /** The placement to render, or `undefined` when withheld, absent, or the un-ranked 0 default. */
   placement: number | undefined;
-  /** True while the class is unreleased — surfaces label the result "preliminary". */
+  /** True until the class is posted and the judge has initialled; surfaces say "preliminary". */
   isPreliminary: boolean;
 }
 
 export function deriveResultReleaseDisplay({
   resultsReleasedAt,
+  judgeSignedOffAt,
   resultStatus,
   finalPlacement,
 }: ResultReleaseDisplayInput): ResultReleaseDisplay {
@@ -37,5 +43,9 @@ export function deriveResultReleaseDisplay({
       ? finalPlacement
       : undefined;
 
-  return { isReleased, placement, isPreliminary: !isReleased };
+  return {
+    isReleased,
+    placement,
+    isPreliminary: !isResultFinal(resultsReleasedAt, judgeSignedOffAt),
+  };
 }

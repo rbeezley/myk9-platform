@@ -56,6 +56,8 @@ export interface EntryResult {
   is_scored: boolean;
   element: string;
   level: string;
+  /** MYK9-2709: true until the class is posted and the judge has initialled; say "preliminary". */
+  preliminary: boolean;
 }
 
 export interface TrialSummary {

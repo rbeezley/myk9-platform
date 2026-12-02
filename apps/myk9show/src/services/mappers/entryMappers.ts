@@ -193,6 +193,8 @@ export const mapReplicatedClassToEntryRow = (cls: ReplicatedClass): Record<strin
     description: 'description',
     trial_id: 'trialId',
     start_time: 'startTime',
+    // MYK9-2709: the own result reads preliminary until the judge initials, offline too.
+    judge_signed_off_at: 'judgeSignedOffAt',
   }),
   class_number: null, // class_number is not on ReplicatedClass
   jump_height: cls.jumpHeights?.[0] ?? null,

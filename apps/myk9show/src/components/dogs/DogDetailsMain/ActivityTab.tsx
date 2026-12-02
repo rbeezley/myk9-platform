@@ -110,6 +110,7 @@ function ResultRow({
   const release = releaseKnown
     ? deriveResultReleaseDisplay({
         resultsReleasedAt: entry.class_results_released_at,
+        judgeSignedOffAt: entry.class?.judge_signed_off_at,
         resultStatus: entry.result_status,
         finalPlacement:
           placementValue != null && Number.isFinite(placementValue) ? placementValue : null,

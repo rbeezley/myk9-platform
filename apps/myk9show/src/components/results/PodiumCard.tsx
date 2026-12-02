@@ -5,13 +5,16 @@ import type { Placement } from '@/hooks/queries/useShowResults';
 interface PodiumCardProps {
   classTitle: string;
   placements: Placement[];
+  /** Posted but not yet initialled by the judge (MYK9-2709). */
+  isPreliminary?: boolean | undefined;
 }
 
-export function PodiumCard({ classTitle, placements }: PodiumCardProps) {
+export function PodiumCard({ classTitle, placements, isPreliminary }: PodiumCardProps) {
   return (
     <Card className="overflow-hidden">
-      <div className="border-b bg-muted/40 px-4 py-2.5">
+      <div className="flex items-baseline justify-between gap-2 border-b bg-muted/40 px-4 py-2.5">
         <h3 className="celebration-serif text-base">{classTitle}</h3>
+        {isPreliminary && <span className="text-xs text-muted-foreground">preliminary</span>}
       </div>
       <div className="grid grid-cols-2 gap-4 p-4 sm:grid-cols-4 sm:items-end">
         {placements.map(p => (

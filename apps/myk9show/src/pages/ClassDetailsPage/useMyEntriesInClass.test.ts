@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import { useMyEntriesInClass } from './useMyEntriesInClass';
 import { fromAny, fromPartial } from '@total-typescript/shoehorn';
+import type { RawEntryRow } from '@/hooks/queries/useClassEntriesRaw';
 
 vi.mock('@/store/entryStore', () => ({ useEntryStore: vi.fn() }));
 vi.mock('@/hooks/useDogStoreCompat', () => ({ useDogStoreCompat: vi.fn() }));
@@ -14,6 +15,8 @@ import { useAuthContext } from '@/hooks/useAuthContext';
 const USER_ID = 'user-1';
 const CLASS_ID = 'class-1';
 const DOG_ID = 'dog-1';
+/** The class's posting stamp: released rows show only while the class is posted (MYK9-2709). */
+const POSTED = '2026-11-01T00:00:00Z';
 
 function makeEntry(overrides = {}) {
   return {
@@ -138,7 +141,8 @@ describe('useMyEntriesInClass', () => {
     expect(result.current.myEntries[0].result?.placement).toBeUndefined();
   });
 
-  it('does not mark a store result preliminary once the class is released', () => {
+  // MYK9-2709: posted shows the placement; only the judge's initials drop "preliminary".
+  it('keeps a posted store result preliminary, with its placement, until the judge initials', () => {
     const compData = {
       qualified: true,
       time: '00:38.2',
@@ -148,10 +152,58 @@ describe('useMyEntriesInClass', () => {
     };
     setMocks({ entries: [makeEntry({ competitionData: compData, status: 'completed' })] });
     const { result } = renderHook(() =>
-      useMyEntriesInClass(CLASS_ID, undefined, false, '2026-11-01T00:00:00Z')
+      useMyEntriesInClass(CLASS_ID, undefined, false, '2026-11-01T00:00:00Z', null)
+    );
+    expect(result.current.myEntries[0].result?.isPreliminary).toBe(true);
+    expect(result.current.myEntries[0].result?.placement).toBe(1);
+  });
+
+  it('does not mark a store result preliminary once posted and initialled', () => {
+    const compData = {
+      qualified: true,
+      time: '00:38.2',
+      placement: '1',
+      recordedBy: 'j',
+      recordedAt: '',
+    };
+    setMocks({ entries: [makeEntry({ competitionData: compData, status: 'completed' })] });
+    const { result } = renderHook(() =>
+      useMyEntriesInClass(
+        CLASS_ID,
+        undefined,
+        false,
+        '2026-11-01T00:00:00Z',
+        '2026-11-01T03:00:00Z'
+      )
     );
     expect(result.current.myEntries[0].result?.isPreliminary).toBe(false);
     expect(result.current.myEntries[0].result?.placement).toBe(1);
+  });
+
+  // MYK9-2709: a cached posted read outlives "Hide results"; the class's current state decides.
+  it('drops cached posted rows once the class is no longer posted', () => {
+    setMocks({ entries: [] });
+    const cachedRow = fromPartial<RawEntryRow>({
+      id: 'entry-1',
+      dog_id: DOG_ID,
+      armband: '101',
+      is_scored: true,
+      result_status: 'qualified',
+      final_placement: 1,
+      search_time_seconds: 38.2,
+      total_faults: 0,
+    });
+    const posted = renderHook(() =>
+      useMyEntriesInClass(CLASS_ID, [cachedRow], false, '2026-11-01T00:00:00Z', null)
+    );
+    expect(posted.result.current.myEntries[0].result).toMatchObject({
+      qualified: true,
+      placement: 1,
+      isPreliminary: true,
+    });
+
+    const hidden = renderHook(() => useMyEntriesInClass(CLASS_ID, [cachedRow], false, null, null));
+    expect(hidden.result.current.myEntries).toEqual([]);
   });
 
   // MYK9-992: stored run numbers start above 1 and have gaps once dogs finish
@@ -283,13 +335,41 @@ describe('useMyEntriesInClass', () => {
         armband: '101',
       } as unknown as import('@/hooks/queries/useClassEntriesRaw').RawEntryRow,
     ];
-    const { result } = renderHook(() => useMyEntriesInClass(CLASS_ID, releasedRows));
+    const { result } = renderHook(() => useMyEntriesInClass(CLASS_ID, releasedRows, false, POSTED));
     expect(result.current.isAfterClass).toBe(true);
     expect(result.current.myEntries[0].hasResult).toBe(true);
     expect(result.current.myEntries[0].result?.qualified).toBe(true);
     expect(result.current.myEntries[0].result?.placement).toBe(1);
     expect(result.current.myEntries[0].result?.faults).toBe(0);
     expect(result.current.myEntries[0].result?.time).toBe('0:38.20');
+  });
+
+  // MYK9-2709: a row from the public view is posted, so preliminary only until the initials.
+  it('labels a posted row preliminary until the judge initials', () => {
+    setMocks({ entries: [makeEntry({ competitionData: undefined })] });
+    const releasedRows = [
+      {
+        id: 'entry-1',
+        is_scored: true,
+        result_status: 'qualified',
+        final_placement: 1,
+        armband: '101',
+      } as unknown as import('@/hooks/queries/useClassEntriesRaw').RawEntryRow,
+    ];
+    const posted = renderHook(() =>
+      useMyEntriesInClass(CLASS_ID, releasedRows, false, '2026-11-01T00:00:00Z', null)
+    );
+    expect(posted.result.current.myEntries[0].result?.isPreliminary).toBe(true);
+    const initialled = renderHook(() =>
+      useMyEntriesInClass(
+        CLASS_ID,
+        releasedRows,
+        false,
+        '2026-11-01T00:00:00Z',
+        '2026-11-01T03:00:00Z'
+      )
+    );
+    expect(initialled.result.current.myEntries[0].result?.isPreliminary).toBe(false);
   });
 
   it('synthesizes my entries from released rows when the store is cold', () => {
@@ -317,7 +397,7 @@ describe('useMyEntriesInClass', () => {
         },
       } as unknown as import('@/hooks/queries/useClassEntriesRaw').RawEntryRow,
     ];
-    const { result } = renderHook(() => useMyEntriesInClass(CLASS_ID, releasedRows));
+    const { result } = renderHook(() => useMyEntriesInClass(CLASS_ID, releasedRows, false, POSTED));
     expect(result.current.myEntries).toHaveLength(1);
     expect(result.current.isAfterClass).toBe(true);
     expect(result.current.myEntries[0].entryId).toBe('released-entry-1');
@@ -348,7 +428,7 @@ describe('useMyEntriesInClass', () => {
         },
       } as unknown as import('@/hooks/queries/useClassEntriesRaw').RawEntryRow,
     ];
-    const { result } = renderHook(() => useMyEntriesInClass(CLASS_ID, releasedRows));
+    const { result } = renderHook(() => useMyEntriesInClass(CLASS_ID, releasedRows, false, POSTED));
     expect(result.current.myEntries).toHaveLength(0);
   });
 
@@ -375,7 +455,7 @@ describe('useMyEntriesInClass', () => {
         },
       } as unknown as import('@/hooks/queries/useClassEntriesRaw').RawEntryRow,
     ];
-    const { result } = renderHook(() => useMyEntriesInClass(CLASS_ID, releasedRows));
+    const { result } = renderHook(() => useMyEntriesInClass(CLASS_ID, releasedRows, false, POSTED));
     expect(result.current.myEntries).toHaveLength(1);
     expect(result.current.myEntries[0].result?.placement).toBe(1);
   });
@@ -393,7 +473,7 @@ describe('useMyEntriesInClass', () => {
         armband: '101',
       } as unknown as import('@/hooks/queries/useClassEntriesRaw').RawEntryRow,
     ];
-    const { result } = renderHook(() => useMyEntriesInClass(CLASS_ID, releasedRows));
+    const { result } = renderHook(() => useMyEntriesInClass(CLASS_ID, releasedRows, false, POSTED));
     expect(result.current.myEntries[0].hasResult).toBe(true);
     expect(result.current.myEntries[0].result?.qualified).toBe(false);
   });

@@ -57,7 +57,7 @@ function isEntry(value: unknown): value is AskQHistoryEntry {
 /** Fields `AskQSources` renders per source type; everything else is dropped before saving. */
 const DISPLAYED_SOURCE_FIELDS: Record<string, string[]> = {
   rules: ['title', 'section'],
-  entries: ['call_name', 'dog_name', 'final_placement', 'result_status'],
+  entries: ['call_name', 'dog_name', 'final_placement', 'result_status', 'preliminary'],
   classes: ['element', 'level', 'class_status'],
   trials: ['trial_name', 'trial_date'],
 };

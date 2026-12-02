@@ -109,6 +109,16 @@ describe('prepareResultLabelItems', () => {
     expect(untimed.timeStr).toBe('');
   });
 
+  it('prints a 0 time (an NQ stored without a time) blank but keeps the result block (MYK9-2698)', () => {
+    const [nq] = prepareResultLabelItems(
+      [entry({ id: 'nq', armband: '3', searchTimeSeconds: 0, isScored: true })],
+      'armband',
+      ctx
+    );
+    expect(nq.timeStr).toBe('');
+    expect(nq.hasResults).toBe(true);
+  });
+
   it('omits clubName when not provided', () => {
     const [item] = prepareResultLabelItems([entry({})], 'placement', {
       showName: 'Show',

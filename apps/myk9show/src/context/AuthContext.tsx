@@ -28,7 +28,6 @@ import {
   buildDevUserWithMockRoles,
   DEV_AUTH_ROLE_ALIASES,
   getUniqueActiveRoleNames,
-  isGrantCurrent,
 } from './authContextHelpers';
 import { toDbRoles, useRbacAdminActions, useRbacLifecycle } from './useRbacLifecycle';
 import { useClassHideCacheBoundary } from '@/services/replication/useClassHideCacheBoundary';
@@ -212,9 +211,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       // Match userWithRoles: inactive/expired rows must not suppress the
       // default exhibitor fallback.
-      if (getUniqueActiveRoleNames(currentRbacRoles).length > 0) {
-        return currentRbacRoles.some(ur => ur.role?.name === role && isGrantCurrent(ur));
-      }
+      const activeNames = getUniqueActiveRoleNames(currentRbacRoles);
+      if (activeNames.length > 0) return activeNames.includes(role as UserRole);
 
       // Fallback for mock users and default exhibitor
       return userWithRoles.roles.includes(role as UserRole);

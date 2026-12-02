@@ -110,7 +110,7 @@ The entry list updates to show the saved result. The secretary sees it once it s
 
 > **Watch before show day:** [How to record an NQ, Absent, Excused or DQ (1 min 59 s)](https://youtu.be/CsHZN1TiX-A) The video needs a signal. Scoring at the ring does not.
 
-Each of these four results is chosen in step 4 above, then saved the same way. They differ in the reason:
+Each of these four results is chosen in step 4 above, then saved the same way. In a scent work class they differ in the reason:
 
 - **NQ:** **Incorrect Call** is already chosen as the reason. Tap another reason to change it.
 - **Absent:** there is no reason to pick, and you can save it without timing the dog.
@@ -125,7 +125,7 @@ A class with two or three areas shows one time field per area under the timer, l
 
 1. For each area, tap **Start**, then **Stop** when that area is finished.
 2. Tap the button that reads _Record 0:42.10 to Area 1_ (your time and the area's name; it appears once the timer is stopped). Recording the time resets the timer and hides the button until you time and stop the next area. Stopping the timer alone does not put the time on the sheet. You can also type a time into an area's field. A time field can show **Max** and **Use max time**, which fills in the class's time limit. A class with one area shows a single time field.
-3. Before you tap **Save**, check that every area's field has a time. A **Qualified** result needs a time in every area, and **Save** stays off until each has one.
+3. Before you tap **Save**, check that every area's field has a time. In a scent work class, **Save** stays off for a **Qualified** result until every area has a time.
 4. Choose the result and tap **Save**. On the **Score Confirmation** screen, check each area time and the total before **Confirm & Submit**. An area showing "--" was not recorded: tap **Cancel** and fix it.
 
 ### Fix a score you already saved

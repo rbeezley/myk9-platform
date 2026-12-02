@@ -236,7 +236,7 @@ Whether open spots are offered automatically, the judge's daily capacity, how lo
 3. When a spot opens, who offers it depends on **Offer open spots automatically** under **Waitlist Settings**. It is on for every show until you turn it off, and it saves the moment you flip it.
    - **On:** within 15 minutes the system offers the spot to the dog at the top of the queue (the order people joined), and you get a notification in the bell naming the dog and the class, with a **View** link back to this tab. It makes one offer per class at a time, and the system never adds a second offer to a class that already has one. You can still offer a spot yourself.
    - **A mail-in dog at the top is never offered automatically.** You get one bell notification, **Mail-in dog needs an offer**, naming the class and the dog, and the class waits for you: the dogs behind it are not offered in its place. Offer it yourself with **Offer Spot**. The notice is sent once, not again at every check.
-   - **Off:** nothing is offered for you. While the class has a free spot, the box above the queue names the next dog in line, with a button to offer the spot to that dog; the other dogs' rows have **Offer**. Either button opens a box where **Offer Spot** sends the offer.
+   - **Off:** nothing is offered for you. While both the class and the judge's day have room, the box above the queue names the next dog in line, with a button to offer the spot to that dog; the other dogs' rows have **Offer**. Either button opens a box where **Offer Spot** sends the offer.
 
    Either way the dog moves off the queue and the exhibitor gets an email, a push notification and an in-app message; your own offer's message carries a payment link, and an automatic one sends them to My Entries to pay. The spot is held for the offer window (48 hours unless you change it under **Waitlist Settings**) and counts as taken until it is paid or lapses. Once a trial's date has passed, nobody can offer its spots, you or the system.
 
@@ -270,11 +270,12 @@ Pull and Withdraw are never the same thing, and neither one refunds anyone by it
 
 **Entry Forms → Actions → Entry lists → Pulls** (the page heading reads _Pull Management_).
 
-The list holds pulled and withdrawn entries, and paid entries that were removed or did not show. Each pulled entry shows one of:
+The list holds every pulled and withdrawn entry, plus entries paid online that were removed or did not show and still have a refund to decide. Each entry shows one of:
 
 - **Issue refund** — opens _Refund entry payment_; its **Issue refund** button refunds the exhibitor's card through Stripe straight away (a toast confirms the amount refunded).
-- **Deny refund** — records that you did not refund, per your published policy. No money moves. It asks why first, and the owner and handler get an email with that reason. On a pulled entry the darker button is only a suggestion; nothing is decided until you click.
+- **Deny refund** — records that you did not refund, per your published policy. No money moves. It asks why first; on a published show the owner and handler get an email with that reason. Until you record a decision, the darker button is only a suggestion.
 - **Refund issued** — a label, not a button: this entry has already been refunded.
+- **Refund denied** — a label: you recorded that this entry gets no refund.
 - **No online payment** — nothing to refund through Stripe (paid by cash or check, for example). Refund those by hand.
 
 > Record a decision on every pulled entry as you go. Closeout counts pulls with no decision as a concern.
@@ -437,7 +438,7 @@ There are two doors to the same action, and either one works until the dog has r
 - **Show Desk → click the class**, then open the **⋯** menu at the end of that dog's row in the entries table and choose **Change class**.
 - On **Entry Forms**, open the exhibitor's form and use **Change class…** in the **⋯** menu on that dog's entry.
 
-Choose the target class; the reason is optional. The list holds every class in the show that has not finished or been cancelled and that the dog is not already entered in, on either day and at any level. A class that is full shows **Full** and cannot be chosen. On the class panel, the menu of a dog that cannot move now (a pending entry, for one) has no change-class item: accept the entry first. On **Entry Forms**, **Change class…** is always in the menu but greyed with the reason ("Accept this entry first.", already run, in the ring, or its class has started). Either door needs a connection.
+Choose the target class; the reason is optional. The list holds every class in the show that has not finished or been cancelled and that the dog is not already entered in, on either day and at any level. A class known to be full shows **Full** and cannot be chosen; if the move would still overfill a class, saving refuses it. On the class panel, the menu of a dog that cannot move now (a pending entry, for one) has no change-class item: accept the entry first. On **Entry Forms**, **Change class…** is always in the menu but greyed with the reason ("Accept this entry first.", already run, in the ring, or its class has started). Either door needs a connection.
 
 > The original entry stays on the books as _moved_ and keeps its fee; the new entry is created at no extra charge. A class change never charges or refunds anyone: if the two classes' fees differ, settle it with the exhibitor yourself.
 

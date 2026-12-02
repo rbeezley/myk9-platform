@@ -20,16 +20,19 @@ export function usePerAreaMaxTimes(
   trialId: string | undefined,
   className: string | undefined,
   enabled: boolean,
-  attempt: number
+  attempt: number,
+  /** A class known to have one area needs no lookup: the sport cannot change its one input. */
+  areaCount?: number | undefined
 ): PerAreaLookup {
   // Bumped when a trial or show row changes, so a lookup that found them missing reruns
   // (the answer it already holds stays, so an open dialog is not reset under the typist).
   const [replicaTick, setReplicaTick] = useState(0);
   const [result, setResult] = useState<({ key: string } & PerAreaLookup) | null>(null);
+  const oneArea = areaCount === 1;
   const key = `${trialId ?? ''}|${className ?? ''}|${attempt}`;
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || oneArea) return;
     const bump = () => setReplicaTick(n => n + 1);
     const unsubscribeTrials = replicatedTrialsTable.subscribe(bump, { emitCurrent: false });
     const unsubscribeShows = replicatedShowsTable.subscribe(bump, { emitCurrent: false });
@@ -37,10 +40,10 @@ export function usePerAreaMaxTimes(
       unsubscribeTrials();
       unsubscribeShows();
     };
-  }, [enabled]);
+  }, [enabled, oneArea]);
 
   useEffect(() => {
-    if (!enabled || !trialId || !className) return;
+    if (!enabled || oneArea || !trialId || !className) return;
     let cancelled = false;
     void (async () => {
       try {
@@ -62,7 +65,8 @@ export function usePerAreaMaxTimes(
     return () => {
       cancelled = true;
     };
-  }, [enabled, trialId, className, key, replicaTick]);
+  }, [enabled, oneArea, trialId, className, key, replicaTick]);
 
+  if (oneArea) return { status: 'ready', perArea: false };
   return result?.key === key ? result : { status: 'pending' };
 }

@@ -187,12 +187,24 @@ describe('useDeskMaxTimeGate (MYK9-2700)', () => {
     expect(sheetKey.lookup).not.toHaveBeenCalled();
     expect(dialogProps.latest?.isOpen).toBe(false);
     expect(gate.current?.lookupFailed).toBe(false);
+    expect(gate.current?.lookupPending).toBe(true);
 
     sheetReplicas.trial = { id: 't1', showId: 's1' };
     sheetReplicas.show = { id: 's1' };
     act(() => sheetReplicas.listeners.forEach(listener => listener()));
     await waitFor(() => expect(dialogProps.latest?.isOpen).toBe(true));
     expect(dialogProps.latest).toMatchObject({ classData: { per_area_times: true } });
+  });
+
+  it('opens the one-input form for a one-area class without waiting for the show', async () => {
+    seed({ areaCount: 1 });
+    sheetReplicas.trial = null;
+    sheetReplicas.show = null;
+    const gate = setup();
+    await waitFor(() => expect(dialogProps.latest?.isOpen).toBe(true));
+    expect(sheetKey.lookup).not.toHaveBeenCalled();
+    expect(gate.current?.lookupPending).toBe(false);
+    expect(dialogProps.latest).toMatchObject({ classData: { per_area_times: false } });
   });
 
   it('says the lookup failed and asks again from reopen', async () => {

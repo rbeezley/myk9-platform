@@ -29,8 +29,10 @@ export function useDeskMaxTimeGate(
     setMaxTimeRequiredWarning: setRequired,
   });
   const live = classes?.[0];
-  const lookup = usePerAreaMaxTimes(live?.trialId, live?.name, blocking, attempt);
+  const lookup = usePerAreaMaxTimes(live?.trialId, live?.name, blocking, attempt, live?.areaCount);
   const lookupFailed = lookup.status === 'failed';
+  // Set max time cannot open yet: the class's show details have not reached this device.
+  const lookupPending = blocking && !!live && lookup.status === 'pending';
   const close = useCallback(() => {
     setOpen(false);
     setRequired(false);
@@ -66,5 +68,5 @@ export function useDeskMaxTimeGate(
       />
     ) : null;
 
-  return { blocking, dialog, reopen, lookupFailed };
+  return { blocking, dialog, reopen, lookupFailed, lookupPending };
 }

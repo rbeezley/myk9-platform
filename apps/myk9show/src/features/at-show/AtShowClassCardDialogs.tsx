@@ -92,7 +92,8 @@ export function AtShowClassCardDialogs({
     active?.trial?.id,
     live?.name ?? undefined,
     active?.mode === 'options',
-    attempt
+    attempt,
+    live?.areaCount ?? entry?.area_count
   );
   // The lookup keys off the live row's name, so a read that finds no row can never settle:
   // that is a failure to recover from, not a wait.

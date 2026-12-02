@@ -443,6 +443,12 @@ export function PaperScoresheetPage() {
                 Couldn&apos;t check how this class is timed. Try again.
               </p>
             )}
+            {maxTimeGate.lookupPending && (
+              <p className="text-sm text-muted-foreground">
+                Waiting for this show&apos;s details to reach this device. Set max time opens as
+                soon as they arrive.
+              </p>
+            )}
             <Button onClick={maxTimeGate.reopen}>Set max time</Button>
           </div>
         ) : entries.length === 0 ? (

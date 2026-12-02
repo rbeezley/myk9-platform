@@ -7,8 +7,9 @@ import { formatArmbandDisplay } from '@/utils/armbandUtils';
 // Wired to the shared financial source of truth (unified-financial-dashboard,
 // MYK9-54, task 2.5). The barrel re-exports the SAME closeout math from
 // financialReportTotals; the renderer stays synchronous and pure. Since MYK9-2708
-// it carries the money of pulled and withdrawn entries too (owner decision), so
-// it matches the cash box; parity is guarded by financialReportParity.test.ts.
+// it also prints pulled and withdrawn entries whose own row settles their money
+// (desk refunds recorded on the entry form are MYK9-2710); parity is guarded
+// by financialReportParity.test.ts.
 import {
   calculateFinancialReportTotals,
   type FinancialReportBucket,

@@ -144,12 +144,14 @@ describe('financial report parity (task 2.4)', () => {
     expect(included.netRetainedCents).toBe(dollarsToCents(report.netRetained));
   });
 
-  it('the printable report carries every dollar the projection holds (MYK9-2708)', () => {
+  it('prints the money of a paid withdrawal, so this show reports every dollar the projection holds (MYK9-2708)', () => {
     const report = calculateFinancialReportTotals(SHOW_ENTRIES).summary;
     const projection = calculateEntryAccounting(SHOW_ENTRIES);
 
     // The paid-then-withdrawn entry's $55 is on the report too; only lines with
-    // no money (the unpaid pull, the not-accepted entry) are left off.
+    // no money (the unpaid pull, the not-accepted entry) are left off. A pulled
+    // or withdrawn line whose status came from a desk-refund cascade would stay
+    // off and open a gap here; this fixture has none (MYK9-2710).
     expect(projection.printableReportTotals.collectedCents).toBe(projection.totals.collectedCents);
     expect(projection.printableReportTotals.refundedCents).toBe(projection.totals.refundedCents);
     expect(projection.printableReportTotals.netRetainedCents).toBe(

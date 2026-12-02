@@ -3,9 +3,11 @@
 //
 // This is the primary record of club revenue. It includes EVERY financially
 // active entry: paid-then-withdrawn, refunded, waived, cash, and check records
-// all keep their money facts. The printable Financial Report carries the same
-// money (MYK9-2708) but leaves off lines with nothing to show: an unpaid
-// withdrawal, a not-accepted entry, the superseded half of a move-up.
+// all keep their money facts. The printable Financial Report prints a pulled,
+// withdrawn or not-accepted entry only when its own row settles its money
+// (MYK9-2708). It leaves off unpaid ones, the superseded half of a move-up, and
+// ones whose status came from an entry form's desk-refund cascade: desk money
+// lives on the form, and reporting it is MYK9-2710.
 //
 // DRY / single source of truth: the per-line money math is NOT re-derived here.
 // Each line delegates to `buildFinancialReportLine` (the exact rule set the
@@ -162,7 +164,7 @@ export function calculateEntryAccounting(entries: ReportEntry[]): EntryAccountin
   // MYK9-639: one line per RUN, dollars from the root, so a move-up pair is
   // never counted twice. `totals.entryCount` counts every line, including
   // withdrawn and pulled ones the report's entry count leaves out.
-  // MYK9-2708: the same lines the report prints, desk refunds included.
+  // MYK9-2708: the same lines the report builds, before it filters them.
   const lines = buildFinancialReportLines(entries).lines.map(toAccountingLine);
   const totals = sumEntryAccountingLines(lines);
   const printableReportTotals = centifyReportBucket(

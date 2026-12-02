@@ -191,6 +191,28 @@ BEGIN
 END;
 $$;
 
+-- C2. Switch ON: an UPDATE cannot move the caller's own row onto another person's
+-- dog. Uses the rows section B created; only dog_id changes.
+DO $$
+DECLARE r record; v_refused int := 0;
+BEGIN
+  FOR r IN SELECT tbl FROM premium_writes WHERE ins LIKE '%owner_id%' ORDER BY tbl LOOP
+    BEGIN
+      EXECUTE format('UPDATE public.%I SET dog_id = %L WHERE dog_id = %L', r.tbl,
+                     '00000000-0000-0000-0000-000000259852',
+                     '00000000-0000-0000-0000-000000259851');
+      RAISE EXCEPTION 'FAIL switch on: update moved a row in % onto another person''s dog', r.tbl;
+    EXCEPTION WHEN insufficient_privilege THEN
+      v_refused := v_refused + 1;
+    END;
+  END LOOP;
+  IF v_refused <> 6 THEN
+    RAISE EXCEPTION 'FAIL switch on: expected 6 dog-reassignment refusals, got %', v_refused;
+  END IF;
+  RAISE NOTICE 'PASS switch on: update cannot reassign a row to another person''s dog';
+END;
+$$;
+
 -- D. Switch ON: the helper stays caller-scoped; the moved body is not client-callable.
 DO $$
 BEGIN

@@ -10,11 +10,11 @@ import { ClassResultsTable } from '../index';
 import type { ClassResultsTableProps } from '../types';
 import { makeRawRow, makeScentEntry } from './rowFixture';
 
-// Exhibitor: not staff.
+// Staff: Export CSV is staff-only (MYK9-2697).
 vi.mock('@/hooks/useAuthContext', () => ({
   useAuthContext: () => ({
-    isExhibitor: true,
-    isSecretary: false,
+    isExhibitor: false,
+    isSecretary: true,
     isJudge: false,
     isAdmin: false,
     user: { id: 'u1' },

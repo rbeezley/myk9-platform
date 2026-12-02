@@ -10,7 +10,10 @@ import { parseGeneratedPremium } from '../premiumPublishSchema';
  * It goes through the publish schema (which strips undeclared fields) before it is rendered, so
  * dropping a time or the zone from the schema fails here.
  */
-function rawGeneratePremiumResponse(style: 'poster' | 'magazine') {
+function rawGeneratePremiumResponse(
+  style: 'poster' | 'magazine',
+  dates = { open: '2026-04-01', close: '2026-05-15' }
+) {
   return {
     org: 'AKC',
     style,
@@ -20,8 +23,8 @@ function rawGeneratePremiumResponse(style: 'poster' | 'magazine') {
       startDate: '2026-06-01',
       endDate: '2026-06-02',
       venue: '123 Main St, Tulsa, OK 74101',
-      entryOpenDate: '2026-04-01',
-      entryCloseDate: '2026-05-15',
+      entryOpenDate: dates.open,
+      entryCloseDate: dates.close,
       entryOpenTime: '08:00:00',
       entryCloseTime: '17:00:00',
       entryWindowTimeZone: 'America/Chicago',
@@ -58,6 +61,13 @@ function rawGeneratePremiumResponse(style: 'poster' | 'magazine') {
 
 const CLOSING = 'Friday, May 15, 2026, 5:00 PM Central';
 
+// generate-premium passes shows.entry_open_date / entry_close_date through as timestamps at
+// midnight UTC. These must print April 1 and May 15 even in a western process zone.
+const TIMESTAMP_SHAPES = [
+  { open: '2026-04-01T00:00:00+00:00', close: '2026-05-15T00:00:00+00:00' },
+  { open: '2026-04-01T00:00:00Z', close: '2026-05-15T00:00:00Z' },
+];
+
 describe('generate-premium response to printed closing time (MYK9-2678)', () => {
   it('keeps both times and the zone through the publish schema', () => {
     const { show } = parseGeneratedPremium(rawGeneratePremiumResponse('poster'));
@@ -80,5 +90,12 @@ describe('generate-premium response to printed closing time (MYK9-2678)', () => 
     render(<AtAGlancePanel data={premium} tokens={resolveTokens('magazine')} />);
     const row = screen.getByText('Entries Close').parentElement;
     expect(row?.textContent).toContain(CLOSING);
+  });
+
+  it.each(TIMESTAMP_SHAPES)('prints the stored day, not the evening before, for $open', dates => {
+    const premium = parseGeneratedPremium(rawGeneratePremiumResponse('magazine', dates));
+    render(<AtAGlancePanel data={premium} tokens={resolveTokens('magazine')} />);
+    const closes = screen.getByText('Entries Close').parentElement;
+    expect(closes?.textContent).toContain(CLOSING);
   });
 });

@@ -18,8 +18,13 @@ export function formatPremiumClockTime(time: string | null | undefined): string 
   return `${twelve}:${minute} ${hour < 12 ? 'AM' : 'PM'}`;
 }
 
-/** "America/Chicago" to "Central"; an unknown or missing zone reads as Eastern, the server's default. */
+/**
+ * "America/Chicago" to "Central"; an unknown or missing zone reads as Eastern, the server's
+ * default. Arizona never changes its clocks, so in summer it reads an hour off Denver: it gets
+ * its own name rather than "Mountain".
+ */
 export function formatPremiumZone(timeZone: string | null | undefined): string {
+  if (timeZone === 'America/Phoenix') return 'Mountain (Arizona)';
   for (const zone of [timeZone, DEFAULT_ZONE]) {
     if (!zone) continue;
     try {

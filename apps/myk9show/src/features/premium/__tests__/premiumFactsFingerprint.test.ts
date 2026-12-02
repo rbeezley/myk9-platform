@@ -163,6 +163,19 @@ describe('premiumFactsFingerprint: entry window times and zone (MYK9-2678)', () 
     expect(await premiumFactsFingerprint(before)).not.toBe(await premiumFactsFingerprint(after));
   });
 
+  it('differs between a summer Phoenix deadline and a Denver one', async () => {
+    const summer = (zone: string) => {
+      const premium = published();
+      premium.show.entryCloseDate = '2026-07-10';
+      premium.show.entryCloseTime = '17:00:00';
+      premium.show.entryWindowTimeZone = zone;
+      return premium;
+    };
+    expect(await premiumFactsFingerprint(summer('America/Denver'))).not.toBe(
+      await premiumFactsFingerprint(summer('America/Phoenix'))
+    );
+  });
+
   it.each([
     ['the opening time', (p: GeneratedPremium) => void (p.show.entryOpenTime = '08:00:00')],
     ['the closing time', (p: GeneratedPremium) => void (p.show.entryCloseTime = '17:00:00')],

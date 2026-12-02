@@ -258,7 +258,7 @@ describe('entry window day, time and zone (MYK9-2678)', () => {
       'America/New_York': 'Eastern',
       'America/Chicago': 'Central',
       'America/Denver': 'Mountain',
-      'America/Phoenix': 'Mountain',
+      'America/Phoenix': 'Mountain (Arizona)',
       'America/Los_Angeles': 'Pacific',
       'America/Anchorage': 'Alaska',
     };
@@ -267,6 +267,16 @@ describe('entry window day, time and zone (MYK9-2678)', () => {
         `Saturday, December 5, 2026, 5:00 PM ${name}`
       );
     }
+  });
+
+  it('keeps a summer Arizona deadline apart from Denver, which is an hour ahead', () => {
+    const summer = (zone: string) => {
+      const premium = withWindow('09:00', '17:00', zone);
+      premium.show.entryCloseDate = '2026-07-10';
+      return buildPremiumFacts(premium).entry.closes;
+    };
+    expect(summer('America/Denver')).toBe('Friday, July 10, 2026, 5:00 PM Mountain');
+    expect(summer('America/Phoenix')).toBe('Friday, July 10, 2026, 5:00 PM Mountain (Arizona)');
   });
 
   it('reads an unrecognised zone as the Eastern default the server uses', () => {

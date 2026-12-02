@@ -187,13 +187,25 @@ const ENTRY_WINDOW_CASES: Array<{
   },
 ];
 
+// The database stores entry dates as timestamptz at midnight UTC, and generate-premium passes
+// them through in these shapes; the printed day must not shift back in a western zone.
+const DB_DATE_SHAPES = [
+  { label: 'date', open: '2026-04-01', close: '2026-05-15' },
+  { label: '+00:00', open: '2026-04-01T00:00:00+00:00', close: '2026-05-15T00:00:00+00:00' },
+  { label: 'Z', open: '2026-04-01T00:00:00Z', close: '2026-05-15T00:00:00Z' },
+];
+
 const ENTRY_WINDOW_MATRIX = ALL_STYLES.flatMap(style =>
-  ORGS.flatMap(org => ENTRY_WINDOW_CASES.map(c => [style, org, c] as const))
+  ORGS.flatMap(org =>
+    ENTRY_WINDOW_CASES.flatMap(c => DB_DATE_SHAPES.map(shape => [style, org, c, shape] as const))
+  )
 );
 
 describe('Every style prints the entry window day, time and zone (MYK9-2678)', () => {
-  it.each(ENTRY_WINDOW_MATRIX)('style=%s org=%s %o', (style, org, c) => {
+  it.each(ENTRY_WINDOW_MATRIX)('style=%s org=%s %o dates=%o', (style, org, c, shape) => {
     const premium = makePremium(org, style);
+    premium.show.entryOpenDate = shape.open;
+    premium.show.entryCloseDate = shape.close;
     premium.show.entryOpenTime = c.open;
     premium.show.entryCloseTime = c.close;
     premium.show.entryWindowTimeZone = c.zone;

@@ -26,5 +26,14 @@ describe('generate-premium entry window fields (MYK9-2678)', () => {
       ])
     ).toBe('America/Chicago');
     expect(showTimeZoneFromTrials([])).toBe('America/New_York');
+    expect(showTimeZoneFromTrials([{ id: 'a', date: null, timezone: 'Mars/Olympus' }])).toBe(
+      'America/New_York'
+    );
+    expect(
+      showTimeZoneFromTrials([
+        { id: 'a', date: null, timezone: 'America/Denver' },
+        { id: 'b', date: '2026-06-01', timezone: 'America/Phoenix' },
+      ])
+    ).toBe('America/Phoenix');
   });
 });

@@ -147,6 +147,18 @@ Show venues often have weak signal. The app is built for it. Open your class whi
 
 ---
 
+## Emails you'll get
+
+Stewards get no email from myK9Show. A judge gets one after judging:
+
+| Subject                                                            | When it comes                                                      | What to do                                                                                                                                                                                  |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| _Prairie Spring Trials: your judge's record for Sat, Apr 11, 2027_ | The secretary sends it after you initial your results for that day | Choose Open your judge's record in the email to see your cover sheet, your classes and the scores. The link stops working on the date the email gives, so save or print a copy before then. |
+
+If you have a myK9Show account, its sign-in and password emails are listed in [Emails you'll get](https://help.myk9show.com/guides/exhibitor-guide#emails-youll-get) in the Exhibitor Guide.
+
+---
+
 ## Still need help?
 
 More videos for judges and stewards: [myK9Show - Judges and Stewards](https://www.youtube.com/playlist?list=PLNz_qO-RIZtg).

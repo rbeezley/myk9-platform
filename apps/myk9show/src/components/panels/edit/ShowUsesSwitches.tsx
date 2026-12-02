@@ -13,8 +13,10 @@
  */
 import { toast } from 'sonner';
 import { Switch } from '@/components/ui/switch';
+import { Button } from '@/components/ui/button';
 import { useShowStore } from '@/store/showStore';
 import { useIsOnline } from '@/hooks/useNetworkStatus';
+import { useServerReachable } from '@/lib/serverReachability';
 import { useShowSettings } from '@/hooks/queries/useShowSettingsDatabase';
 import {
   useUpdateShowCheckin,
@@ -117,7 +119,10 @@ export function ShowUsesSwitches({ showId }: { showId: string }) {
   const settings = useShowSettings(showId);
   const updateCheckin = useUpdateShowCheckin();
   const updatePrivacy = useUpdateShowResultsPrivacy();
-  const online = useIsOnline();
+  // Offline, or online with Supabase unreachable (MYK9-864): the settings writes cannot land.
+  const browserOnline = useIsOnline();
+  const serverReachable = useServerReachable();
+  const online = browserOnline && serverReachable;
 
   async function setField(field: UsesField, next: boolean) {
     try {
@@ -155,6 +160,10 @@ export function ShowUsesSwitches({ showId }: { showId: string }) {
 
   const selfCheckin = settings.data?.selfCheckinEnabled;
   const resultsPrivate = settings.data?.resultsPrivate;
+  // MYK9-865: a read that failed with nothing cached must not pass for "off"; a failed refresh
+  // over cached values says they may be out of date.
+  const loadFailed = settings.isError && settings.data === undefined;
+  const refreshFailed = settings.isError && settings.data !== undefined;
 
   return (
     <section aria-labelledby="show-uses-heading" className="space-y-2">
@@ -177,15 +186,29 @@ export function ShowUsesSwitches({ showId }: { showId: string }) {
         id="show-uses-results-private"
         label="Keep this show's results private"
         description={
-          resultsPrivate
-            ? 'Only each exhibitor (for their own dogs) and show staff see results. Reports are unchanged.'
-            : "Each exhibitor's own privacy setting decides. Results are public only when everyone on the entry opted in."
+          resultsPrivate === undefined
+            ? 'When on, only each exhibitor (for their own dogs) and show staff see results.'
+            : resultsPrivate
+              ? 'Only each exhibitor (for their own dogs) and show staff see results. Reports are unchanged.'
+              : "Each exhibitor's own privacy setting decides. Results are public only when everyone on the entry opted in."
         }
         checked={resultsPrivate ?? false}
         disabled={resultsPrivate === undefined || !online || updatePrivacy.isPending}
         note={!online ? 'Needs a connection to change.' : undefined}
         onChange={setResultsPrivate}
       />
+      {(loadFailed || refreshFailed) && (
+        <div role="status" className="flex items-center justify-between gap-3 px-1 text-xs">
+          <span className="text-muted-foreground">
+            {loadFailed
+              ? "Couldn't load self check-in and results privacy."
+              : "Couldn't refresh self check-in and results privacy. They may be out of date."}
+          </span>
+          <Button type="button" variant="outline" size="sm" onClick={() => void settings.refetch()}>
+            Try again
+          </Button>
+        </div>
+      )}
       {SHOW_USES_ROWS.map(row => (
         <SwitchRow
           key={row.field}

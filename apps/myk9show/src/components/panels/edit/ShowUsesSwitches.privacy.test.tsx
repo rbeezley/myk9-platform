@@ -7,23 +7,34 @@ import { render, screen, userEvent } from '@/test/utils/testUtils';
 import { useShowStore } from '@/store/showStore';
 import { ShowUsesSwitches } from './ShowUsesSwitches';
 
+type Settings = { selfCheckinEnabled: boolean; resultsPrivate: boolean };
+
 const hoisted = vi.hoisted(() => ({
   settings: {
-    data: { selfCheckinEnabled: true, resultsPrivate: false } as
-      { selfCheckinEnabled: boolean; resultsPrivate: boolean } | undefined,
+    data: { selfCheckinEnabled: true, resultsPrivate: false } as Settings | undefined,
+    isError: false,
   },
+  refetch: vi.fn(),
   privacyMutate: vi.fn(),
   online: { value: true },
+  reachable: { value: true },
 }));
 
 vi.mock('@/hooks/queries/useShowSettingsDatabase', () => ({
-  useShowSettings: () => hoisted.settings,
+  useShowSettings: () => ({ ...hoisted.settings, refetch: hoisted.refetch }),
 }));
 vi.mock('@/hooks/mutations/useShowSettingsMutations', () => ({
   useUpdateShowCheckin: () => ({ mutate: vi.fn(), isPending: false }),
   useUpdateShowResultsPrivacy: () => ({ mutate: hoisted.privacyMutate, isPending: false }),
 }));
-vi.mock('@/hooks/useNetworkStatus', () => ({ useIsOnline: () => hoisted.online.value }));
+// Both connection inputs, so browser-offline and server-unreachable are
+// each covered (MYK9-864).
+vi.mock('@/hooks/useNetworkStatus', () => ({
+  useIsOnline: () => hoisted.online.value,
+}));
+vi.mock('@/lib/serverReachability', () => ({
+  useServerReachable: () => hoisted.reachable.value,
+}));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const PRIVATE = "Keep this show's results private";
@@ -31,8 +42,11 @@ const PRIVATE = "Keep this show's results private";
 describe('ShowUsesSwitches results privacy (MYK9-969, MYK9-2709)', () => {
   beforeEach(() => {
     hoisted.privacyMutate.mockReset();
+    hoisted.refetch.mockReset();
     hoisted.settings.data = { selfCheckinEnabled: true, resultsPrivate: false };
+    hoisted.settings.isError = false;
     hoisted.online.value = true;
+    hoisted.reachable.value = true;
     useShowStore.setState({ shows: [{ id: 'show-1' }], updateShow: vi.fn() } as never);
   });
 
@@ -54,18 +68,44 @@ describe('ShowUsesSwitches results privacy (MYK9-969, MYK9-2709)', () => {
     expect(screen.getByText(/Reports are unchanged/)).toBeInTheDocument();
   });
 
-  it('cannot be flipped without a connection, or before the setting loads', async () => {
+  it('cannot be flipped with the browser offline', async () => {
     hoisted.online.value = false;
-    const { unmount } = render(<ShowUsesSwitches showId="show-1" />);
+    render(<ShowUsesSwitches showId="show-1" />);
     const toggle = screen.getByRole('switch', { name: PRIVATE });
     expect(toggle).toHaveAttribute('aria-disabled', 'true');
     await userEvent.click(toggle);
     expect(hoisted.privacyMutate).not.toHaveBeenCalled();
-    unmount();
+  });
 
-    hoisted.online.value = true;
+  it('cannot be flipped while the browser is online but the server is unreachable', async () => {
+    hoisted.reachable.value = false;
+    render(<ShowUsesSwitches showId="show-1" />);
+    const toggle = screen.getByRole('switch', { name: PRIVATE });
+    expect(toggle).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(toggle);
+    expect(hoisted.privacyMutate).not.toHaveBeenCalled();
+  });
+
+  it('cannot be flipped before the setting loads, and does not claim the exhibitor decides', () => {
     hoisted.settings.data = undefined;
     render(<ShowUsesSwitches showId="show-1" />);
     expect(screen.getByRole('switch', { name: PRIVATE })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.queryByText(/own privacy setting decides/)).not.toBeInTheDocument();
+  });
+
+  it('says a failed first read failed and offers Try again', async () => {
+    hoisted.settings.data = undefined;
+    hoisted.settings.isError = true;
+    render(<ShowUsesSwitches showId="show-1" />);
+    expect(screen.getByText(/Couldn't load self check-in and results privacy/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(hoisted.refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('warns that cached values may be out of date when a refresh fails', () => {
+    hoisted.settings.isError = true;
+    render(<ShowUsesSwitches showId="show-1" />);
+    expect(screen.getByRole('switch', { name: PRIVATE })).not.toBeChecked();
+    expect(screen.getByText(/They may be out of date/)).toBeInTheDocument();
   });
 });

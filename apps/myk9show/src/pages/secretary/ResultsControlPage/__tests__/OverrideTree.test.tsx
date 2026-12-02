@@ -171,7 +171,6 @@ describe('OverrideTree', () => {
     expect(screen.getByText('Container Novice A')).toBeInTheDocument();
   });
 
-
   it('fires bulk-selection callbacks', async () => {
     const onToggleClass = vi.fn();
     const onToggleAllInTrial = vi.fn();
@@ -187,7 +186,9 @@ describe('OverrideTree', () => {
 
   it('offers no results visibility control (MYK9-2709: one rule for every show)', () => {
     renderTree({
-      trialOverrides: [{ trialId: 'trial-1', override: { preset: 'open' }, selfCheckinEnabled: null }],
+      trialOverrides: [
+        { trialId: 'trial-1', override: { preset: 'open' }, selfCheckinEnabled: null },
+      ],
     });
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
     expect(screen.queryByText(/Visibility:/)).not.toBeInTheDocument();
@@ -227,6 +228,7 @@ describe('OverrideTree', () => {
       'sm:justify-end',
       'sm:w-auto'
     );
+    expect(trialControls).not.toHaveClass('overflow-x-auto');
 
     await user.click(trialToggle);
     const classCheckbox = screen.getByRole('checkbox', { name: 'Select Container Novice' });
@@ -276,9 +278,10 @@ describe('OverrideTree', () => {
           onToggleAllInTrial={vi.fn()}
         />
       );
-      expect(
-        screen.getByRole('switch', { name: 'Self check-in for Trial A' })
-      ).not.toHaveAttribute('aria-disabled', 'true');
+      expect(screen.getByRole('switch', { name: 'Self check-in for Trial A' })).not.toHaveAttribute(
+        'aria-disabled',
+        'true'
+      );
       expect(screen.queryByText(/Needs a connection/)).not.toBeInTheDocument();
     });
   });

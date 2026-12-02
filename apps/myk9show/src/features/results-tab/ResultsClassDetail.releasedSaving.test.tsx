@@ -31,7 +31,7 @@ const releasedUnchecked = {
   entries: [],
 } as unknown as ResultsClassRow;
 
-function renderDetail(classRowSending: boolean, verifyBlockedReason: string | null) {
+function renderDetail(classRowSending: boolean, verifyBlockedReason: string | null, online = true) {
   render(
     <Routes>
       <Route
@@ -48,7 +48,7 @@ function renderDetail(classRowSending: boolean, verifyBlockedReason: string | nu
             onRetry={vi.fn()}
             onUndoVerify={vi.fn()}
             verifying={false}
-            online
+            online={online}
             onRecordCoinFlip={vi.fn()}
             releaseBlockedReason={null}
             verifyBlockedReason={verifyBlockedReason}
@@ -64,10 +64,21 @@ function renderDetail(classRowSending: boolean, verifyBlockedReason: string | nu
 describe('ResultsClassDetail released class while its own row is sending', () => {
   it('shows a quiet saving state, no stale-check warning and no Confirm button', () => {
     renderDetail(true, "Waiting for this class's changes to be sent before the check can show");
-    expect(screen.getByRole('heading', { name: 'Saving…' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Saving the release' })).toBeInTheDocument();
     expect(screen.queryByText(/scores were changed/i)).toBeNull();
     expect(screen.queryByText('Confirm the scores')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Confirm scores' })).toBeNull();
+  });
+
+  it('offline, keeps the offline hint instead of a saving state that cannot finish', () => {
+    renderDetail(
+      true,
+      "Waiting for this class's changes to be sent before the check can show",
+      false
+    );
+    expect(screen.queryByRole('heading', { name: 'Saving the release' })).toBeNull();
+    expect(screen.getByText('Connect to release from here')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Confirm scores' })).toBeDisabled();
   });
 
   it('still warns when the scores really changed after a check and nothing is pending', () => {

@@ -128,11 +128,18 @@ function PrimaryWork({
         {!online && <p className="text-xs text-muted-foreground">{OFFLINE_COIN_FLIP_MESSAGE}</p>}
       </div>
     );
-  } else if (phase === 'needs-checking' && row.releasedAt && classRowSending) {
+  } else if (
+    phase === 'needs-checking' &&
+    row.releasedAt &&
+    row.statusCompleted &&
+    online &&
+    classRowSending
+  ) {
     // The class row is still sending its own change, so the check it just saved cannot show yet.
-    // Not the "scores were changed" warning and no Confirm button until the row settles.
-    title = 'Saving…';
-    body = 'Saving this class. The results are released; this updates when the save finishes.';
+    // Not the "scores were changed" warning and no Confirm button until the row settles. Online
+    // only: offline nothing is sending, so the existing offline hint below stays (MYK9-2694).
+    title = 'Saving the release';
+    body = 'The results are released. This page updates when the save finishes.';
   } else if (phase === 'needs-checking') {
     const released = Boolean(row.releasedAt);
     // The server records a check only on a Completed class. Mark Class Complete is Overview's

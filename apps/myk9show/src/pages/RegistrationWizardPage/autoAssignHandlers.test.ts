@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { autoAssignHandlers, type HandlerCandidateDog } from './autoAssignHandlers';
+import {
+  autoAssignHandlers,
+  handlersFromShowEntries,
+  type HandlerCandidateDog,
+} from './autoAssignHandlers';
 import {
   makeHandlerKey,
   type ClassSelectionData,
@@ -81,5 +85,94 @@ describe('autoAssignHandlers', () => {
   it('returns the same reference for an empty selection set', () => {
     const prev: Record<string, HandlerInfo> = {};
     expect(autoAssignHandlers(prev, [], dogs)).toBe(prev);
+  });
+});
+
+// MYK9-2695 (owner, 2026-12-02): Add entry defaults the handler from the dog's other entries on
+// this show. Fixture from the mock-show walk: Cara Evans owns Mabel (103); Mabel's other entry
+// is handled by Dan Fox.
+describe("handler from the dog's other entries on this show (MYK9-2695)", () => {
+  const mabel: HandlerCandidateDog = { id: 'mabel', ownerId: 'cara', ownerName: 'Cara Evans' };
+  const sundayNoviceA: ClassSelectionData[] = [
+    { dogId: 'mabel', trialId: 'sunday', selectedClasses: [{ classId: 'container-novice-a' }] },
+  ];
+  const key = makeHandlerKey('mabel', 'container-novice-a');
+
+  it("defaults to Dan Fox, not the owner, when Mabel's other entry names him", () => {
+    const showHandlers = handlersFromShowEntries([
+      { dogId: 'mabel', handlerId: 'dan', handler: 'Dan Fox', entryStatus: 'confirmed' },
+    ]);
+
+    const result = autoAssignHandlers({}, sundayNoviceA, [mabel], showHandlers);
+
+    expect(result[key]).toEqual({ handlerId: 'dan', handlerName: 'Dan Fox', isOwner: false });
+  });
+
+  it('marks the default as the owner when her other entries are handled by the owner', () => {
+    const showHandlers = handlersFromShowEntries([
+      { dogId: 'mabel', handlerId: 'cara', handler: 'Cara Evans', entryStatus: 'confirmed' },
+    ]);
+
+    const result = autoAssignHandlers({}, sundayNoviceA, [mabel], showHandlers);
+
+    expect(result[key]).toEqual({ handlerId: 'cara', handlerName: 'Cara Evans', isOwner: true });
+  });
+
+  it('falls back to the owner when the dog has no other entry on this show', () => {
+    const showHandlers = handlersFromShowEntries([
+      { dogId: 'someone-else', handlerId: 'dan', handler: 'Dan Fox', entryStatus: 'confirmed' },
+    ]);
+
+    const result = autoAssignHandlers({}, sundayNoviceA, [mabel], showHandlers);
+
+    expect(result[key]?.handlerId).toBe('cara');
+  });
+
+  it('never replaces a handler already chosen for the entry', () => {
+    const chosen: Record<string, HandlerInfo> = {
+      [key]: { handlerId: 'cara', handlerName: 'Cara Evans', isOwner: true },
+    };
+    const showHandlers = handlersFromShowEntries([
+      { dogId: 'mabel', handlerId: 'dan', handler: 'Dan Fox', entryStatus: 'confirmed' },
+    ]);
+
+    expect(autoAssignHandlers(chosen, sundayNoviceA, [mabel], showHandlers)).toBe(chosen);
+  });
+
+  it('ignores withdrawn, scratched and pulled entries', () => {
+    const showHandlers = handlersFromShowEntries([
+      { dogId: 'mabel', handlerId: 'dan', handler: 'Dan Fox', entryStatus: 'withdrawn' },
+      { dogId: 'mabel', handlerId: 'dan', handler: 'Dan Fox', entryStatus: 'scratched' },
+      {
+        dogId: 'mabel',
+        handlerId: 'dan',
+        handler: 'Dan Fox',
+        entryStatus: 'confirmed',
+        checkInStatus: 'pulled',
+      },
+    ]);
+
+    expect(showHandlers.has('mabel')).toBe(false);
+  });
+
+  it('lists no handler when her live entries name different people (owner default stays)', () => {
+    const showHandlers = handlersFromShowEntries([
+      { dogId: 'mabel', handlerId: 'dan', handler: 'Dan Fox', entryStatus: 'confirmed' },
+      { dogId: 'mabel', handlerId: 'eve', handler: 'Eve Green', entryStatus: 'confirmed' },
+    ]);
+
+    expect(showHandlers.has('mabel')).toBe(false);
+    const result = autoAssignHandlers({}, sundayNoviceA, [mabel], showHandlers);
+    expect(result[key]?.handlerId).toBe('cara');
+  });
+
+  it('skips entries that name no handler', () => {
+    const showHandlers = handlersFromShowEntries([
+      { dogId: 'mabel', handlerId: undefined, handler: 'Dan Fox', entryStatus: 'confirmed' },
+      { dogId: 'mabel', handlerId: 'dan', handler: '  ', entryStatus: 'confirmed' },
+      { dogId: 'mabel', handlerId: 'dan', handler: 'Dan Fox', entryStatus: 'confirmed' },
+    ]);
+
+    expect(showHandlers.get('mabel')).toEqual({ handlerId: 'dan', handlerName: 'Dan Fox' });
   });
 });

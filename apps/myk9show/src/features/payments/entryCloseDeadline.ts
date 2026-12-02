@@ -140,7 +140,13 @@ export function formatEntryCloseDeadline(
 ): string | null {
   if (!day || !DAY_PATTERN.test(day)) return null;
   const time = toEntryCloseTime(closeTime);
-  if (time) return formatTimedDeadline(day, time, now, timeZone);
+  if (time) {
+    try {
+      return formatTimedDeadline(day, time, now, timeZone);
+    } catch {
+      // An unrecognised zone throws RangeError; degrade to the untimed day below.
+    }
+  }
 
   // Both sides are `YYYY-MM-DD`, so a lexical compare IS a calendar compare.
   const today = todayInTimeZone(now, timeZone);

@@ -55,10 +55,15 @@ function currentPhase(context: EntryCloseSubmitGuardContext): EntryWindowPhase {
     },
     timeZone
   );
-  const todayDay = entryWindowDay(context.today);
-  const now = todayDay
-    ? instantInTimeZone(todayDay, '12:00', timeZone)
-    : (context.now ?? Date.now());
+  let now: Date | number;
+  if (context.today !== undefined) {
+    // An override that is not a calendar date means "no block", as before the window had times.
+    const todayDay = entryWindowDay(context.today);
+    if (!todayDay) return 'open';
+    now = instantInTimeZone(todayDay, '12:00', timeZone);
+  } else {
+    now = context.now ?? Date.now();
+  }
   return entryWindowPhase(window, now);
 }
 

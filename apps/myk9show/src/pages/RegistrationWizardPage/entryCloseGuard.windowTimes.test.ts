@@ -65,3 +65,15 @@ describe('getEntryCloseAvailability with stored window times', () => {
     ).toBe(true);
   });
 });
+
+describe('the test-only today override', () => {
+  it('an override that is not a calendar date means no block', () => {
+    expect(
+      getEntryCloseAvailability({
+        ...base,
+        today: 'not-a-date',
+        now: Date.parse('2027-06-01T00:00:00Z'),
+      })
+    ).toMatchObject({ canEnter: true, unavailableReason: null });
+  });
+});

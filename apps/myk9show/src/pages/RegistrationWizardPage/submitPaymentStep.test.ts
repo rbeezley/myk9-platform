@@ -293,6 +293,57 @@ describe('submitPaymentStep', () => {
     );
   });
 
+  describe('stored entry window times at submit (MYK9-2687)', () => {
+    const timedFeeInfo = {
+      preEntryFee: '25',
+      startDate: '2026-12-20',
+      entryOpenDate: '2026-12-05',
+      entryOpenTime: '08:00',
+      entryCloseDate: '2026-12-19',
+      entryCloseTime: '17:00',
+      entryWindowTimezone: 'America/Chicago',
+    };
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('refuses at 5:01 PM on a 5:00 PM close', async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-12-19T23:01:00Z'));
+      const { ctx } = makeContextAndOrder({ showFeeInfo: timedFeeInfo });
+
+      await submitPaymentStep(ctx);
+
+      expect(submitShowRegistrationMock).not.toHaveBeenCalled();
+      expect(notificationErrorMock).toHaveBeenCalledWith(
+        'Entries are closed for this show. Contact the show secretary for late-entry help.'
+      );
+    });
+
+    it('allows at 4:59 PM on a 5:00 PM close', async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-12-19T22:59:00Z'));
+      const { ctx } = makeContextAndOrder({ showFeeInfo: timedFeeInfo });
+
+      await submitPaymentStep(ctx);
+
+      expect(notificationErrorMock).not.toHaveBeenCalled();
+    });
+
+    it('refuses before the 8:00 AM opening', async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-12-05T13:59:00Z'));
+      const { ctx } = makeContextAndOrder({ showFeeInfo: timedFeeInfo });
+
+      await submitPaymentStep(ctx);
+
+      expect(notificationErrorMock).toHaveBeenCalledWith(
+        'Entries have not opened yet for this show. Check back on the entry open date.'
+      );
+    });
+  });
+
   it('blocks before open using the show timezone, not the browser day', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-07-10T04:30:00.000Z'));

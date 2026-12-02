@@ -19,13 +19,13 @@ const show = {
   entryCloseTime: '17:00',
 };
 
-function renderAt(iso: string) {
+function renderAt(iso: string, forShow: typeof show | Partial<typeof show> = show) {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(iso));
   return renderHook(() =>
     useEntryCloseAvailability({
       showId: 'show-1',
-      show,
+      show: forShow as typeof show,
       isLateEntryMode: false,
       workflowMode: 'exhibitor',
     })
@@ -54,5 +54,19 @@ describe('useEntryCloseAvailability crossing a boundary without remount', () => 
       vi.advanceTimersByTime(3 * 60 * 1000);
     });
     expect(result.current.canEnter).toBe(true);
+  });
+
+  it('flips a close-date-only show at the closing moment, not up to a minute late', () => {
+    // Refuses from 23:01:00Z (5:00 PM CST close + 1 minute); the minute tick has not fired yet.
+    const { result } = renderAt('2026-12-19T23:00:30Z', {
+      startDate: show.startDate,
+      entryCloseDate: show.entryCloseDate,
+      entryCloseTime: show.entryCloseTime,
+    });
+    expect(result.current.canEnter).toBe(true);
+    act(() => {
+      vi.advanceTimersByTime(31 * 1000);
+    });
+    expect(result.current.unavailableReason).toBe('closed');
   });
 });

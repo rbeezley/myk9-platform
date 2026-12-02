@@ -267,7 +267,9 @@ export async function postgrestGetSecretaryShows() {
       name,
       start_date,
       end_date,
-      entry_close_date
+      entry_close_date,
+      entry_close_time,
+      trials(id, date, timezone)
     `
     )
     .is('deleted_at', null)

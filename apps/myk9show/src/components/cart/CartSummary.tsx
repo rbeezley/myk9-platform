@@ -27,6 +27,8 @@ import { WithdrawalPolicyDisclosure } from '@/features/payments/WithdrawalPolicy
 import { PlatformFeeSplitLines } from '@/features/payments/PlatformFeeSplitLines';
 import type { CartFulfillmentView } from '@/features/payments/cartFulfillmentView';
 import { CHECKOUT_HOLD_PAY_LINE } from '@/features/payments/checkoutHold';
+import { entryWindowPhase, resolveEntryWindow } from '@/features/_shared/entryWindowMoment';
+import { getEntryWindowTimezone } from '@/utils/entryWindowDate';
 
 interface CartSummaryProps {
   onCheckout: () => void;
@@ -84,27 +86,18 @@ export function CartSummary({
   // closed must never let checkout proceed — the audit found a week-old draft
   // with a live "Pay and confirm" button for a show whose entries had closed.
   //
-  // This is an ADVISORY client gate; the authoritative close enforcement is the
-  // server-side guard on entry submission (tracked as a deferred money-path
-  // change in the exhibitor-ux-remediation tasks). It is deliberately evaluated
-  // against the exhibitor's LOCAL calendar day, not the trial's timezone: the
-  // cart's `shows` join carries only `entry_close_date` (a DATE with no time or
-  // zone — timezone lives on `trials`), so trial-tz precision isn't available
-  // here without new plumbing. For the real failure case (a cart days/weeks
-  // past close) local vs trial tz is irrelevant; the only imprecision is a
-  // sub-day window at the boundary for an exhibitor in a far-off timezone,
-  // which the server guard closes authoritatively.
-  //
-  // `entry_close_date` is DATE-only ("2026-06-30"); `new Date(str)` parses it as
-  // UTC midnight, so reading getFullYear/Month/Date in a timezone behind UTC
-  // yields the PRIOR day and would disable checkout for the whole final entry
-  // day. Parse it by its own Y/M/D components as a local calendar date so the
-  // boundary is the start of the day AFTER the close date. A slow tick
-  // re-evaluates so a cart left open across midnight self-corrects rather than
-  // staying enabled until reload (Date.now() can't be read in the render body —
-  // the React Compiler purity rule flags it).
+  // This is an ADVISORY client gate; the server guard on entry submission stays the
+  // authority. It reads the same moment the server does (MYK9-2688): the show's close day
+  // and close time plus one minute, in the show's entry-window zone (its first trial's),
+  // through the shared `resolveEntryWindow`, never the exhibitor's local calendar day. A show
+  // with no stored time closes at the end of its close day, as before. A slow tick
+  // re-evaluates so a cart left open across the boundary self-corrects rather than staying
+  // enabled until reload (Date.now() can't be read in the render body — the React Compiler
+  // purity rule flags it).
   const [now, setNow] = useState(() => Date.now());
   const entryCloseDate = cart?.show?.entry_close_date ?? null;
+  const entryCloseTime = cart?.show?.entry_close_time ?? null;
+  const showTrials = cart?.show?.trials;
   useEffect(() => {
     if (!entryCloseDate) return;
     const id = setInterval(() => setNow(Date.now()), 60_000);
@@ -113,12 +106,11 @@ export function CartSummary({
 
   const entriesClosed = (() => {
     if (!entryCloseDate) return false;
-    const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(entryCloseDate);
-    if (!match) return false;
-    const [, year, month, day] = match;
-    // Start of the day AFTER the close date, in the exhibitor's local time.
-    const endOfCloseDay = new Date(Number(year), Number(month) - 1, Number(day) + 1);
-    return endOfCloseDay.getTime() <= now;
+    const window = resolveEntryWindow(
+      { entryCloseDate, entryCloseTime },
+      getEntryWindowTimezone(showTrials)
+    );
+    return entryWindowPhase(window, now) === 'closed';
   })();
 
   const itemCount = getItemCount();

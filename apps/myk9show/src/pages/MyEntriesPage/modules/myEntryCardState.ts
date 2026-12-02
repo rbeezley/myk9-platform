@@ -65,25 +65,13 @@ export function deriveMyEntryCardState(
     PaymentStatus.PAID_BY_CHECK,
     PaymentStatus.PAID_BY_CASH,
   ].includes(entry.paymentStatus);
-  // The close date is INCLUSIVE and belongs to a calendar day, not an instant:
-  // entries stay open through the end of the day the show wrote down, which is
-  // how the server guard reads it. Comparing instants shut the window at 00:00
-  // on the close date and retired BOTH the edit control and its replacement for
-  // that whole day — a dead end on the last day anyone would need them
-  // (Codex, PR #2201). `getEntryWindowTimezone` picks the same primary trial
-  // the submission guard does, so the page and the server agree at midnight.
-  //
-  // The zone is derived from the classes the exhibitor ENTERED, while the
-  // submission guard reads every trial on the show. Those two agree because a
-  // show runs at one venue and therefore in one timezone: verified 2026-09-13
-  // against the live database, where no show has trials in more than one zone
-  // (max 1 distinct zone across all shows carrying trials), and confirmed as a
-  // domain rule by the product owner. If a show ever spans two zones, this
-  // must stop inferring and carry the show's own entry-window timezone through
-  // the data layer instead — the entered classes cannot name the show's
-  // primary trial when the exhibitor skipped it.
-  // Before any trial replicates the zone is unknown, NOT New York; the day
-  // helper then answers only where every zone agrees.
+  // The window closes at the show's stored closing moment (close day + time, plus one
+  // minute), in the show's entry-window zone (its first trial's), exactly as the server
+  // guard reads it (MYK9-2688). Comparing instants, not days, so a 5:00 PM close retires the
+  // edit control at 5:01 PM; a show with no stored time closes at the end of the close day, as
+  // before. The zone is the show's, never the order's own trials: an exhibitor entered only
+  // in a later trial gets the same answer the RPC gives. Before the show replicates the zone is
+  // unknown, NOT New York; the helper then answers only where every zone agrees.
   const isPastEntryDeadline = isOrderEntryClosePast(entry, currentTime);
   const isCompleted =
     entry.entryStatus === EntryStatus.COMPLETED || entry.entryStatusKind === 'completed';

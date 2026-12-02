@@ -1,3 +1,5 @@
+import { entryWindowPhase, resolveEntryWindow } from '@/features/_shared/entryWindowMoment';
+
 export type PullTiming = 'before_close' | 'after_close' | null;
 export type PullRefundDecision = 'denied';
 export type PullRefundChoice = 'refund' | PullRefundDecision;
@@ -5,33 +7,22 @@ export type PullRefundChoice = 'refund' | PullRefundDecision;
 const DEFAULT_TIMEZONE = 'America/New_York';
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-function localCalendarDate(instant: Date, timeZone: string): string {
-  const format = (zone: string) => {
-    const parts = new Intl.DateTimeFormat('en-US', {
-      timeZone: zone,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    }).formatToParts(instant);
-    const value = (type: Intl.DateTimeFormatPartTypes) =>
-      parts.find(part => part.type === type)?.value ?? '';
-    return `${value('year')}-${value('month')}-${value('day')}`;
-  };
-
-  try {
-    return format(timeZone);
-  } catch {
-    return format(DEFAULT_TIMEZONE);
-  }
-}
-
+/**
+ * Labels a pull by INSTANT against the show's closing moment (MYK9-2688): `before_close`
+ * when `pulledAt` is earlier than the close day plus close time plus one minute, in the
+ * show's entry-window zone, otherwise `after_close`. With no stored close time the moment is
+ * the end of the close day, as the day rule it replaces. This only changes the SUGGESTION;
+ * a refund stays a person's decision in the dialog.
+ */
 export function derivePullTiming({
   pulledAt,
   entryCloseDate,
+  entryCloseTime,
   timeZone,
 }: {
   pulledAt: string | null | undefined;
   entryCloseDate: string | null | undefined;
+  entryCloseTime?: string | null | undefined;
   timeZone: string | null | undefined;
 }): PullTiming {
   if (!pulledAt || !entryCloseDate) return null;
@@ -41,8 +32,14 @@ export function derivePullTiming({
   const pulledInstant = new Date(pulledAt);
   if (Number.isNaN(pulledInstant.getTime())) return null;
 
-  const pulledDay = localCalendarDate(pulledInstant, timeZone || DEFAULT_TIMEZONE);
-  return pulledDay <= closeDay ? 'before_close' : 'after_close';
+  const fields = { entryCloseDate: closeDay, entryCloseTime };
+  let window;
+  try {
+    window = resolveEntryWindow(fields, timeZone || DEFAULT_TIMEZONE);
+  } catch {
+    window = resolveEntryWindow(fields, DEFAULT_TIMEZONE);
+  }
+  return entryWindowPhase(window, pulledInstant) === 'closed' ? 'after_close' : 'before_close';
 }
 
 export function getSuggestedPullRefundDecision(timing: PullTiming): PullRefundChoice | null {

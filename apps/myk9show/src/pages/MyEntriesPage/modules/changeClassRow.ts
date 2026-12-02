@@ -39,12 +39,17 @@ export interface ChangeClassRowContext {
 /**
  * The show's first switch (`shows.allow_class_changes_after_close`, MYK9-2425): off
  * and entries closed means the exhibitor is not offered "Change class…". Entries are
- * closed on the same rule the rest of My Entries uses (the close day is inclusive and
- * read in the show's trial zone). An unknown switch reads as allowed; the server
+ * closed on the same rule the rest of My Entries uses (the show's closing moment,
+ * read in the show's entry-window zone). An unknown switch reads as allowed; the server
  * (`request_own_entry_class_change`) still refuses.
  */
 export function classChangesClosedByShow(
-  order: Pick<MyEntry, 'entryCloseDate' | 'allowClassChangesAfterClose' | 'classes'> | undefined,
+  order:
+    | Pick<
+        MyEntry,
+        'entryCloseDate' | 'entryCloseTime' | 'entryWindowTimezone' | 'allowClassChangesAfterClose'
+      >
+    | undefined,
   now: Date
 ): boolean {
   if (!order || order.allowClassChangesAfterClose !== false) return false;

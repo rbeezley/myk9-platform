@@ -459,7 +459,7 @@ export const getSecretaryShows = async (_userId: string) => {
   try {
     return await withReplicationFallback(
       async () => {
-        const allShows = await loadAllShows();
+        const [allShows, trialsMap] = await Promise.all([loadAllShows(), loadTrialsByShowMap()]);
         if (allShows.length === 0) {
           return await postgrestGetSecretaryShows();
         }
@@ -475,6 +475,13 @@ export const getSecretaryShows = async (_userId: string) => {
           start_date: show.startDate,
           end_date: show.endDate,
           entry_close_date: show.entryCloseDate ?? null,
+          entry_close_time: show.entryCloseTime ?? null,
+          // The show's entry-window zone is its first trial's (MYK9-2688).
+          trials: (trialsMap.get(show.id) ?? []).map(t => ({
+            id: t.id,
+            date: t.date ?? null,
+            timezone: t.timezone ?? null,
+          })),
         }));
         return { data, error: null };
       },

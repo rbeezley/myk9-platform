@@ -95,6 +95,10 @@ interface OrderAccum {
   paymentStatus: MyEntry['paymentStatus'];
   paymentMethod: string | null;
   entryCloseDate?: Date | undefined;
+  /** shows.entry_close_time (HH:MM); absent reads as the 23:59 whole-day default. */
+  entryCloseTime?: string | undefined;
+  /** The show's entry-window zone (its first trial's), not the zone of the order's own trials. */
+  entryWindowTimezone?: string | undefined;
   allowClassChangesAfterClose?: boolean | undefined;
   allowSameDayMoveUps?: boolean | undefined;
   submittedAt: Date;
@@ -188,6 +192,8 @@ export function groupEntriesByOrder(rawEntries: MyEntry[], now: Date = new Date(
         paymentStatus: row.paymentStatus,
         paymentMethod: row.paymentMethod ?? null,
         entryCloseDate: row.entryCloseDate,
+        entryCloseTime: row.entryCloseTime,
+        entryWindowTimezone: row.entryWindowTimezone,
         allowClassChangesAfterClose: row.allowClassChangesAfterClose,
         allowSameDayMoveUps: row.allowSameDayMoveUps,
         submittedAt: row.submittedAt,
@@ -298,6 +304,8 @@ export function groupEntriesByOrder(rawEntries: MyEntry[], now: Date = new Date(
       ...(order.refundedAt ? { refundedAt: order.refundedAt } : {}),
       confirmationNumber: order.confirmationNumber,
       entryCloseDate: order.entryCloseDate,
+      entryCloseTime: order.entryCloseTime,
+      entryWindowTimezone: order.entryWindowTimezone,
       allowClassChangesAfterClose: order.allowClassChangesAfterClose,
       allowSameDayMoveUps: order.allowSameDayMoveUps,
       submittedAt: order.submittedAt,

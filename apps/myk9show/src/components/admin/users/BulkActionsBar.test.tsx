@@ -185,6 +185,7 @@ describe('BulkActionsBar', () => {
       rbacError: null,
       rbacLastRefreshed: null,
       rbacFromCacheAt: null,
+      rbacAccessExpiredAt: null,
       refreshPermissions: vi.fn().mockResolvedValue(undefined),
       firstName: null,
       lastName: null,

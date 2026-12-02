@@ -25,7 +25,6 @@ import {
 import { withEntryManagementMoneyRoots } from '@/features/financial/entryManagementMoneyRoots';
 import { getEntryManagementCountSummary } from '@/utils/entryCountSelectors';
 import { derivePullTiming, type PullRefundDecision } from '@/features/payments/pullReconciliation';
-import { getTrialTimezone } from '@/features/registries';
 import { getEntryWindowTimezone } from '@/utils/entryWindowDate';
 import { projectHandlerIdentity } from '@/features/registries/handlerIdentity';
 import {
@@ -252,14 +251,16 @@ export function mapSecretaryEntryToEntryManagementEntry(
         ? (entry.withdrawal_reason ?? null)
         : null,
     pulledAt: entry.withdrawn_at ?? null,
+    // Unset while the show's zone is unknown (its trials have not replicated): the entered
+    // trial's zone is not the show's, so any suggestion built on it could be wrong.
     pullTiming:
-      entry.entry_status === 'scratched'
+      entry.entry_status === 'scratched' && entryWindowTimeZone
         ? derivePullTiming({
             pulledAt: entry.withdrawn_at,
             entryCloseDate,
             entryCloseTime,
             // The show's entry-window zone (first trial), as the server resolves the close.
-            timeZone: entryWindowTimeZone ?? getTrialTimezone(entry.trial),
+            timeZone: entryWindowTimeZone,
           })
         : null,
     refundDecision: (entry.refund_decision as PullRefundDecision | null) ?? null,
@@ -367,7 +368,23 @@ export function useEntryManagementData(initialShowId?: string): UseEntryManageme
 
       // Transform database entries to UI format
       // SecretaryEntry is a flat row (one per class entry), not a grouped structure
-      const closingShow = showsRef.current.find(show => show.id === showId);
+      let closingShow = showsRef.current.find(show => show.id === showId);
+      if (closingShow && !closingShow.trials?.length) {
+        // The cached show had no trials yet; they may have replicated since. Re-read the shows
+        // so the pull suggestion has the show's zone (it stays unset while the zone is unknown).
+        const refreshed = await getSecretaryShows('').catch(() => null);
+        if (superseded()) return;
+        const fresh = !refreshed?.error
+          ? refreshed?.data?.find(show => show.id === showId)
+          : undefined;
+        if (fresh?.trials?.length) {
+          // Swap in only this show's row: a deep-linked show is not in the list this returns.
+          const nextShows = showsRef.current.map(show => (show.id === showId ? fresh : show));
+          showsRef.current = nextShows;
+          setShows(nextShows);
+          closingShow = fresh;
+        }
+      }
       const entryCloseDate = closingShow?.entry_close_date ?? null;
       const entryCloseTime = closingShow?.entry_close_time ?? null;
       const entryWindowTimeZone = closingShow?.trials?.length

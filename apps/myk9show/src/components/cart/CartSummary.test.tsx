@@ -7,7 +7,7 @@
  */
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 import { CartSummary } from './CartSummary';
 
@@ -121,6 +121,25 @@ describe('CartSummary — entries-closed gating', () => {
       render(<CartSummary onCheckout={() => {}} />);
 
       expect(screen.queryByText('Entries are closed for this show')).not.toBeInTheDocument();
+    });
+
+    it('closes a mounted cart at the closing instant without a remount', () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-06-30T21:59:00Z'));
+      storeState.cart = cartClosingAtFive();
+
+      render(<CartSummary onCheckout={() => {}} />);
+      expect(screen.queryByText('Entries are closed for this show')).not.toBeInTheDocument();
+
+      act(() => {
+        vi.advanceTimersByTime(60 * 1000 + 500); // to 22:00:00.5Z, before the 22:01Z close
+      });
+      expect(screen.queryByText('Entries are closed for this show')).not.toBeInTheDocument();
+
+      act(() => {
+        vi.advanceTimersByTime(61 * 1000); // past 22:01Z and the timer
+      });
+      expect(screen.getByText('Entries are closed for this show')).toBeInTheDocument();
     });
 
     it('closes checkout at 5:01 PM', () => {

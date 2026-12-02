@@ -13,6 +13,7 @@
  */
 
 import React from 'react';
+import { useEntryCloseNow } from './useEntryCloseNow';
 import { ChevronDown } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
@@ -117,7 +118,9 @@ export const MyShowsList: React.FC<MyShowsListProps> = ({
   // and the paid-strip window cannot disagree mid-list. Captured in state
   // rather than a `useMemo` — a `new Date()` inside a memo is a dependency
   // that never settles.
-  const [capturedNow] = React.useState(() => new Date());
+  // It refreshes at the next entry-closing instant, so a page left open across a close re-reads
+  // every gate (useEntryCloseNow).
+  const capturedNow = useEntryCloseNow(allOrders, nowProp === undefined);
   const now = nowProp ?? capturedNow;
   // The same all-time ledger, under the same cache key, that My Payments lists:
   // the paid strip may only confirm a payment that page shows (MYK9-1275).

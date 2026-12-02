@@ -5,7 +5,7 @@
  * Shows entry fees, platform fee, and total.
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   CreditCard,
@@ -27,7 +27,8 @@ import { WithdrawalPolicyDisclosure } from '@/features/payments/WithdrawalPolicy
 import { PlatformFeeSplitLines } from '@/features/payments/PlatformFeeSplitLines';
 import type { CartFulfillmentView } from '@/features/payments/cartFulfillmentView';
 import { CHECKOUT_HOLD_PAY_LINE } from '@/features/payments/checkoutHold';
-import { entryWindowPhase, resolveEntryWindow } from '@/features/_shared/entryWindowMoment';
+import { resolveEntryWindow } from '@/features/_shared/entryWindowMoment';
+import { MAX_TIMEOUT_MS } from '@/features/_shared/landing/entryOpenBoundary';
 import { getEntryWindowTimezone } from '@/utils/entryWindowDate';
 
 interface CartSummaryProps {
@@ -90,28 +91,35 @@ export function CartSummary({
   // authority. It reads the same moment the server does (MYK9-2688): the show's close day
   // and close time plus one minute, in the show's entry-window zone (its first trial's),
   // through the shared `resolveEntryWindow`, never the exhibitor's local calendar day. A show
-  // with no stored time closes at the end of its close day, as before. A slow tick
-  // re-evaluates so a cart left open across the boundary self-corrects rather than staying
-  // enabled until reload (Date.now() can't be read in the render body — the React Compiler
+  // with no stored time closes at the end of its close day, as before. A timeout
+  // at the closing instant re-evaluates so a cart left open across the boundary self-corrects
+  // rather than staying enabled until reload (Date.now() can't be read in the render body — the React Compiler
   // purity rule flags it).
   const [now, setNow] = useState(() => Date.now());
   const entryCloseDate = cart?.show?.entry_close_date ?? null;
   const entryCloseTime = cart?.show?.entry_close_time ?? null;
   const showTrials = cart?.show?.trials;
+  const closesAtMs = useMemo(
+    () =>
+      entryCloseDate
+        ? (resolveEntryWindow(
+            { entryCloseDate, entryCloseTime },
+            getEntryWindowTimezone(showTrials)
+          ).closesAt?.getTime() ?? null)
+        : null,
+    [entryCloseDate, entryCloseTime, showTrials]
+  );
+  // One timeout at the closing instant (re-armed after each wake), so Pay turns off at the
+  // moment the server starts refusing rather than up to a minute later.
   useEffect(() => {
-    if (!entryCloseDate) return;
-    const id = setInterval(() => setNow(Date.now()), 60_000);
-    return () => clearInterval(id);
-  }, [entryCloseDate]);
+    if (closesAtMs === null) return;
+    const wait = closesAtMs - Date.now();
+    if (wait <= 0) return;
+    const id = setTimeout(() => setNow(Date.now()), Math.min(wait + 250, MAX_TIMEOUT_MS));
+    return () => clearTimeout(id);
+  }, [closesAtMs, now]);
 
-  const entriesClosed = (() => {
-    if (!entryCloseDate) return false;
-    const window = resolveEntryWindow(
-      { entryCloseDate, entryCloseTime },
-      getEntryWindowTimezone(showTrials)
-    );
-    return entryWindowPhase(window, now) === 'closed';
-  })();
+  const entriesClosed = closesAtMs !== null && now >= closesAtMs;
 
   const itemCount = getItemCount();
   // MYK9-122: only payable lines may move the amount charged. A full class is a

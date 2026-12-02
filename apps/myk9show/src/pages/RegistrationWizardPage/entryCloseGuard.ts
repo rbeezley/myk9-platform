@@ -1,6 +1,12 @@
 import type { WorkflowMode } from '@/components/shows/RegistrationWorkflow/RegistrationWorkflow.types';
-import { currentEntryWindowDate } from '@/utils/entryWindowDate';
-import { parseLocalDateString } from '@/utils/dateLocal';
+import { getTrialTimezone } from '@/features/registries';
+import {
+  entryWindowDay,
+  entryWindowPhase,
+  instantInTimeZone,
+  resolveEntryWindow,
+  type EntryWindowPhase,
+} from '@/features/_shared/entryWindowMoment';
 import {
   getClosedShowEntryBlock,
   isShowClosedForEntries,
@@ -12,6 +18,11 @@ export interface EntryCloseSubmitGuardContext {
   startDate?: string | null | undefined;
   entryOpenDate?: string | null | undefined;
   entryCloseDate?: string | null | undefined;
+  /** Stored `HH:MM` clock times; absent means the whole-day defaults (00:00 / 23:59). */
+  entryOpenTime?: string | null | undefined;
+  entryCloseTime?: string | null | undefined;
+  /** The clock, as an instant. Defaults to the current time. */
+  now?: Date | number | undefined;
   today?: string | undefined;
   entryWindowTimezone?: string | undefined;
   isLateEntryMode: boolean;
@@ -28,9 +39,27 @@ export interface EntryCloseAvailability {
   recoveryHref: string;
 }
 
-function parseCalendarDate(value?: string | null): Date | undefined {
-  if (!value) return undefined;
-  return parseLocalDateString(value.split('T')[0] ?? value);
+/**
+ * Where `now` falls in the show's entry window, compared as INSTANTS through the one shared
+ * helper (MYK9-2687), so a 5:00 PM close refuses from 5:01 PM like the server. `today` is the
+ * test-only day override: it stands for noon of that day in the entry-window zone.
+ */
+function currentPhase(context: EntryCloseSubmitGuardContext): EntryWindowPhase {
+  const timeZone = context.entryWindowTimezone ?? getTrialTimezone(undefined);
+  const window = resolveEntryWindow(
+    {
+      entryOpenDate: context.entryOpenDate,
+      entryOpenTime: context.entryOpenTime,
+      entryCloseDate: context.entryCloseDate,
+      entryCloseTime: context.entryCloseTime,
+    },
+    timeZone
+  );
+  const todayDay = entryWindowDay(context.today);
+  const now = todayDay
+    ? instantInTimeZone(todayDay, '12:00', timeZone)
+    : (context.now ?? Date.now());
+  return entryWindowPhase(window, now);
 }
 
 /**
@@ -51,57 +80,26 @@ function parseCalendarDate(value?: string | null): Date | undefined {
  * legitimate late-entry caller reaches this through an organizer workflow, which
  * the RBAC-derived check above already covers.
  */
-export function getEntryCloseSubmitBlocker({
-  entryCloseDate,
-  today,
-  entryWindowTimezone,
-  workflowMode,
-}: EntryCloseSubmitGuardContext): string | null {
-  if (workflowMode !== 'exhibitor') return null;
-
-  const closeDate = parseCalendarDate(entryCloseDate);
-  if (!closeDate) return null;
-
-  const currentDate = currentEntryWindowDate(today, entryWindowTimezone);
-  if (!currentDate) return null;
-
-  if (currentDate.getTime() > closeDate.getTime()) {
-    return 'Entries are closed for this show. Contact the show secretary for late-entry help.';
-  }
-
-  return null;
+export function getEntryCloseSubmitBlocker(context: EntryCloseSubmitGuardContext): string | null {
+  if (context.workflowMode !== 'exhibitor') return null;
+  if (currentPhase(context) !== 'closed') return null;
+  return 'Entries are closed for this show. Contact the show secretary for late-entry help.';
 }
 
 /**
  * Blocks the exhibitor self-service path before entries open. Organizer
  * workflows (secretary/club_admin/site_admin) and explicit late-entry overrides
  * legitimately set up entries before the public open date, so they pass through.
- * Open date is inclusive: the whole open day onward is allowed, mirroring
- * entryStatusUtils' not_yet_open branch.
+ * The opening moment is inclusive (open day + open time, 00:00 by default).
  */
-export function getEntryOpenSubmitBlocker({
-  entryOpenDate,
-  today,
-  entryWindowTimezone,
-  workflowMode,
-}: EntryCloseSubmitGuardContext): string | null {
+export function getEntryOpenSubmitBlocker(context: EntryCloseSubmitGuardContext): string | null {
   // Only RBAC-derived organizer workflows are exempt. `isLateEntryMode` is
   // deliberately NOT honored here: it is set purely from URL params
   // (?source=show-desk&entryMode=late) that any exhibitor can append, and
   // "late entry" is a post-close concept with no pre-open meaning.
-  if (workflowMode !== 'exhibitor') return null;
-
-  const openDate = parseCalendarDate(entryOpenDate);
-  if (!openDate) return null;
-
-  const currentDate = currentEntryWindowDate(today, entryWindowTimezone);
-  if (!currentDate) return null;
-
-  if (currentDate.getTime() < openDate.getTime()) {
-    return 'Entries have not opened yet for this show. Check back on the entry open date.';
-  }
-
-  return null;
+  if (context.workflowMode !== 'exhibitor') return null;
+  if (currentPhase(context) !== 'not_yet_open') return null;
+  return 'Entries have not opened yet for this show. Check back on the entry open date.';
 }
 
 /**

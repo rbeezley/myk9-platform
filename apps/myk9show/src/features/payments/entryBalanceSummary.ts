@@ -7,7 +7,7 @@ import { resolveTrialTimezone } from '@/pages/MyEntriesPage/modules/entryRowTria
 import { buildFinishPaymentHref } from './finishPaymentHref';
 import { getTrialTimezone } from '@/features/registries';
 import { getEntryWindowTimezone, type EntryWindowTrial } from '@/utils/entryWindowDate';
-import { DEFAULT_SHOW_TIMEZONE, toEntryCloseDay } from './entryCloseDeadline';
+import { DEFAULT_SHOW_TIMEZONE, toEntryCloseDay, toEntryCloseTime } from './entryCloseDeadline';
 import { getEntryPaymentPrompt } from './entryPaymentPrompt';
 // The gate is a PURE predicate, so it is imported from its own module rather
 // than the `entries` barrel: a unit test that mocks the barrel's data-access
@@ -36,6 +36,8 @@ export interface EntryBalanceSource {
    * day is carried as a string rather than an instant.
    */
   entryCloseDay?: string | null | undefined;
+  /** The stored closing clock time (`HH:MM`), merged like `entryCloseDay`; null when none. */
+  entryCloseTime?: string | null | undefined;
   /**
    * IANA timezone the show's calendar days are reckoned in. The entry-close
    * guard decides "closed" in this zone, not the viewer's, so the deadline
@@ -72,6 +74,8 @@ export interface EntryBalanceShowSummary {
    * instead of silently rendering a balance with no deadline.
    */
   entryCloseDay: string | null;
+  /** Closing clock time (`HH:MM`) beside `entryCloseDay`, or null when none is stored. */
+  entryCloseTime?: string | null | undefined;
   /** IANA timezone for deciding whether this show's close day has passed. */
   showTimezone: string;
   /** True when this balance belongs to a show whose final day has passed. */
@@ -148,6 +152,7 @@ export type EntryBalanceRawRow = Record<string, unknown> & {
     end_date?: string | null;
     deleted_at?: string | null;
     entry_close_date?: string | null;
+    entry_close_time?: string | null;
     trials?: EntryWindowTrial[] | null;
   } | null;
   registration?: {
@@ -216,6 +221,7 @@ export function mapEntryRowToBalanceSource(row: EntryBalanceRawRow): EntryBalanc
     showDate: parseShowDate(show?.start_date),
     showEndDate: parseShowDate(show?.end_date),
     entryCloseDay: toEntryCloseDay(show?.entry_close_date),
+    entryCloseTime: toEntryCloseTime(show?.entry_close_time),
     showTimezone: resolveShowTimezone(row),
     // The zone of the trial THIS row is in, the same resolution My Shows uses,
     // so "the show is over" agrees across both surfaces (MYK9-1607). Unknown
@@ -351,6 +357,7 @@ export function summarizeEntryBalances(
       showId,
       showName: entry.showName || 'This show',
       entryCloseDay: entry.entryCloseDay ?? null,
+      entryCloseTime: entry.entryCloseTime ?? null,
       showTimezone: entry.showTimezone || DEFAULT_SHOW_TIMEZONE,
       isPastShow: isPastShowEntry(entry, now),
       amountDueCents: 0,
@@ -366,6 +373,7 @@ export function summarizeEntryBalances(
     // day wins so one relation-less row cannot erase a deadline the others
     // carry.
     existing.entryCloseDay = existing.entryCloseDay ?? entry.entryCloseDay ?? null;
+    existing.entryCloseTime = existing.entryCloseTime ?? entry.entryCloseTime ?? null;
     // Over only once EVERY row's zone is past the last day (rows can run in
     // different trial zones), so the first-rolled zone cannot close it early.
     existing.isPastShow = (existing.isPastShow ?? false) && isPastShowEntry(entry, now);

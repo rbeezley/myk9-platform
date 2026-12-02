@@ -157,11 +157,12 @@ export function resolveCatalogResult(entry: ReportEntry): string {
   const entryStatus = normalized(entry.entryStatus);
   const result = normalized(entry.resultText);
   // MYK9-2684: a pull after scoring keeps its old result columns; the removal wins, as on the
-  // check-in sheet, so a pulled dog never prints Q, a time or a placement.
+  // check-in sheet, so a pulled dog never prints Q, a time or a placement. Absent still beats a
+  // pull, as in `sheetEntryState`.
+  if (entryStatus === 'absent' || result === 'absent') return CATALOG_RESULT.ABSENT;
   if (entryStatus === 'scratched' || normalized(entry.checkInStatus) === 'pulled') {
     return CATALOG_RESULT.PULLED;
   }
-  if (entryStatus === 'absent' || result === 'absent') return CATALOG_RESULT.ABSENT;
   if (result === 'q' || result === 'qualified') return CATALOG_RESULT.QUALIFIED;
   if (result === 'nq') return CATALOG_RESULT.NOT_QUALIFIED;
   // MYK9-1011: a DQ is stored as `result_status = 'disqualified'`. 'dq' and the 10000
@@ -233,7 +234,8 @@ export function catalogRows(entries: readonly ReportEntry[]): ReportEntry[] {
 
 /** Placement 1-4 as printed; anything else (including sentinel codes) prints blank. */
 export function catalogPlacement(entry: ReportEntry): string {
-  if (resolveCatalogResult(entry) === CATALOG_RESULT.PULLED) return '';
+  // A pulled or withdrawn dog keeps no placement it was given before it was removed.
+  if (isWithdrawn(entry) || resolveCatalogResult(entry) === CATALOG_RESULT.PULLED) return '';
   const placement = placementNumber(entry);
   return placement != null && placement >= 1 && placement <= 4 ? String(placement) : '';
 }

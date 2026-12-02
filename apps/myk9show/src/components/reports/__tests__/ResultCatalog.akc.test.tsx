@@ -3,7 +3,8 @@
  * (Scent Work Regulations Ch.3 §36-37). These tests render realistic class data
  * and assert what a reader of the printed page would see.
  */
-import { render, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
+import { render } from '@/test/utils/testUtils';
 import { describe, it, expect } from 'vitest';
 import { ResultCatalog } from '../ResultCatalog';
 import type { ReportEntry, ReportProps } from '@/lib/reports/types';
@@ -298,6 +299,29 @@ describe('ResultCatalog on an AKC show (marked catalog)', () => {
     const cells = row.getAllByRole('cell').map(cell => cell.textContent);
     expect(cells).not.toContain('Q');
     expect(cells[6]).toBe('');
+    expect(cells[9]).toBe('');
+  });
+
+  it('prints ABS for a pulled dog marked absent, and no placement for a placed dog later withdrawn (MYK9-2684)', () => {
+    const absentPulled = dog({
+      id: 'abs-pulled',
+      armband: '121',
+      callName: 'Gone',
+      resultText: 'absent',
+      checkInStatus: 'pulled',
+    });
+    const placedWithdrawn = dog({
+      id: 'placed-wd',
+      armband: '122',
+      callName: 'Placed',
+      resultText: 'withdrawn',
+      finalPlacement: 2,
+    });
+    render(<ResultCatalog {...akcProps} entries={[absentPulled, placedWithdrawn]} />);
+    expect(within(rowFor('121')).getByText('ABS')).toBeInTheDocument();
+    const cells = within(rowFor('122'))
+      .getAllByRole('cell')
+      .map(cell => cell.textContent);
     expect(cells[9]).toBe('');
   });
 

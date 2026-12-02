@@ -138,6 +138,19 @@ describe('ResultCatalog', () => {
     expect(screen.getByText(/Entries: 2 · Qualified: 1/)).toBeInTheDocument();
   });
 
+  it('keeps a pulled dog in the Entries count but not in Qualified (MYK9-2684)', () => {
+    const [max, buddy] = baseProps.entries;
+    const pulled = {
+      ...buddy,
+      id: 'e6',
+      armband: '100',
+      callName: 'Pulley',
+      checkInStatus: 'pulled',
+    };
+    render(<ResultCatalog {...baseProps} entries={[pulled, max, buddy]} />);
+    expect(screen.getByText(/Entries: 3 · Qualified: 1/)).toBeInTheDocument();
+  });
+
   it('renders empty state when no entries', () => {
     render(<ResultCatalog {...baseProps} entries={[]} />);
     expect(screen.getByText(/no results/i)).toBeInTheDocument();

@@ -29,9 +29,11 @@ export const ShowCatalog: React.FC<ReportProps> = ({
   showDates,
   clubName,
   allTrials = [],
-  entries,
+  entries: reportEntries,
   sortOrder,
 }) => {
+  // One list for the empty check, the tables and the footer: a declined entry never entered.
+  const entries = catalogRows(reportEntries);
   if (entries.length === 0) {
     return (
       <div className="report-page">
@@ -72,7 +74,7 @@ export const ShowCatalog: React.FC<ReportProps> = ({
 
       {allTrials.map(trial => {
         // MYK9-2684: withdrawn and pulled dogs stay listed, marked, at the bottom (as on check-in).
-        const trialEntries = withOutOfClassLast(catalogRows(entriesByTrial.get(trial.id) ?? []));
+        const trialEntries = withOutOfClassLast(entriesByTrial.get(trial.id) ?? []);
         const showStatus = trialEntries.some(entry => outOfClassMark(entry));
         return (
           <div key={trial.id} className="catalog-trial-section">

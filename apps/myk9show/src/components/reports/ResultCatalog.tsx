@@ -123,6 +123,11 @@ export const ResultCatalog: React.FC<ReportProps> = ({
             // A declined entry never entered (owner ruling), so it is not listed or counted.
             const classEntries = sortClassEntries(catalogRows(entriesByClass.get(cls.id) ?? []));
             const runningEntries = classEntries.filter(entry => !outOfClassMark(entry));
+            // A pull means the dog did not run, not that it never entered; only a withdrawal leaves
+            // the entry count (as `countCatalogClass` does).
+            const enteredCount = classEntries.filter(
+              entry => outOfClassMark(entry) !== 'Withdrawn'
+            ).length;
             const className = `${cls.element} ${cls.level}`.trim();
             const qualifiedCount = countQualified(runningEntries);
 
@@ -173,7 +178,7 @@ export const ResultCatalog: React.FC<ReportProps> = ({
                       </tbody>
                     </table>
                     <p className="catalog-class-summary">
-                      Entries: {runningEntries.length} · Qualified: {qualifiedCount}
+                      Entries: {enteredCount} · Qualified: {qualifiedCount}
                     </p>
                     {/*
                       INTENT: outside AKC each class section still ends with a judge

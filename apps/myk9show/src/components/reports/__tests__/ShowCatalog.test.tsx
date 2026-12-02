@@ -113,6 +113,7 @@ describe('ShowCatalog', () => {
     };
     render(<ShowCatalog {...baseProps} entries={[...baseProps.entries, declined]} />);
     expect(screen.queryByText('Declined')).not.toBeInTheDocument();
+    expect(screen.getByText('Total Entries: 2')).toBeInTheDocument();
   });
 
   it('adds no Status column when nobody is withdrawn or pulled', () => {

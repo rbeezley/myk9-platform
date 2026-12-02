@@ -421,7 +421,10 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
             coOwnerId={resultsPrompt.cls.dogCoOwnerId}
             isReleased={Boolean(resultsPrompt.cls.resultsReleasedAt)}
             isPreliminary={
-              !isResultFinal(resultsPrompt.cls.resultsReleasedAt, resultsPrompt.cls.judgeSignedOffAt)
+              !isResultFinal(
+                resultsPrompt.cls.resultsReleasedAt,
+                resultsPrompt.cls.judgeSignedOffAt
+              )
             }
           />
         )}

@@ -136,8 +136,7 @@ export function ResultsPublicPrompt({
     >
       <p className="font-medium">
         {dogName} placed {formatOrdinal(placement as number)}
-        {isPreliminary ? ' (preliminary)' : ''} in {className}. Show your results
-        publicly?
+        {isPreliminary ? ' (preliminary)' : ''} in {className}. Show your results publicly?
       </p>
       <p className="mt-1 text-xs text-muted-foreground">
         This shows all your dogs&apos; results publicly, at every show. You can change it in your

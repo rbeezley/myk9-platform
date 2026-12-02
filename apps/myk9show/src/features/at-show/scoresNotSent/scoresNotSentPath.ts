@@ -11,6 +11,11 @@ export function scoresNotSentHref(
   return showId && unsentScoreCount > 0 ? atShowScoresNotSentPath(showId) : undefined;
 }
 
+/** "2 scores not sent yet": the one wording for a count of scores held on this phone. */
+export function queuedScoresLabel(count: number): string {
+  return `${count} ${count === 1 ? 'score' : 'scores'} not sent yet`;
+}
+
 /** `OfflineReadyBadge`'s note props from `useSyncNote()`, with the count linked to the list. */
 export function syncNoteBadgeProps(
   showId: string | undefined,

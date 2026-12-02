@@ -39,7 +39,7 @@ describe('NetworkStatusProvider offline toast', () => {
     expect(toastMock).toHaveBeenCalledTimes(1);
     expect(toastMock).toHaveBeenCalledWith(
       expect.stringContaining("You're offline"),
-      expect.objectContaining({ duration: 6000, dismissible: true })
+      expect.objectContaining({ duration: 12000, dismissible: true })
     );
 
     rerender(

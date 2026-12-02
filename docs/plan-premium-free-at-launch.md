@@ -2,7 +2,7 @@
 
 > **Status:** Active
 
-Linear: MYK9-2598. Owner decision on 2026-11-29. No code has been written.
+Linear: MYK9-2598. Owner decisions on 2026-11-29 and 2026-12-01 (shape A). No code has been written.
 
 ## Why
 
@@ -16,6 +16,19 @@ The owner decided to give these features to every account at launch, and to keep
 - **Rejected: delete the subscription code now.** Hard to undo, and a later paid tier would have to be rebuilt.
 - **Rejected: keep Premium paid.** It puts a paywall on data entry and needs four open subscription issues finished before launch.
 - **Rejected: a separate app for pet owners.** A pet-owner landing page into the same app can test that idea after launch.
+- **AskQ: 10 questions a day for every account**, today's standard limit.
+- **Founding members get nothing instead.** No founding grant is active.
+- **Terms of service: update them.** Section 4.3 and the refund line in section 4 no longer describe Premium as a paid subscription while the switch is on. The user guides in `apps/docs` do not mention Premium pricing.
+
+## Owner decision (2026-12-01): shape A
+
+The plan review stopped at round 2 under the convergence rule: every round-2 finding was about the cutover ceremony that round 1 had added. The owner chose to cut that ceremony down to its real risk.
+
+- **One operator check at the switch.** Right before the switch migration is pushed, the operator lists Stripe subscriptions in any status that can still charge (`active`, `past_due`, `trialing`) and confirms there are none. Open subscription Checkout Sessions are expired in the same sitting (see Cutover).
+- **The switch and the checkout refusal are the same event.** The refusal reads the switch, so the moment the switch is on, no new subscription session can open. There is no window between them.
+- **No paid-mode browser walk.** Paid mode keeps its unit and SQL tests. Turning Premium back on later gets its own plan, with its own browser walk, written when that day comes.
+
+Rejected: B, the full four-step cutover with a nightly paid-mode walk (a new isolated CI job, a sandbox Stripe price and switch isolation, all to protect a state with no users). C, deferring the change until after the December mock show.
 
 ## What the data says
 
@@ -30,6 +43,8 @@ Read from the linked database on 2026-11-29:
 | Row-level policies that check Premium, on the applied database | 20    |
 | Tables those policies protect                                  | 10    |
 | Other database functions that check Premium                    | 1     |
+
+Re-read on production on 2026-12-01: all 34 `exhibitor_profiles` rows have `subscription_tier = 'free'`. Six carry a Stripe customer id, left by test checkouts. Nobody pays.
 
 Three things follow.
 
@@ -57,7 +72,7 @@ The setting is the only switch. The server reads it to allow writes. The app rea
 1. Add `premium_included boolean not null default false` to `platform_settings`. Grant `anon` read on that one column, the same way the fee columns are granted (`20260823160000_platform_settings_anon_fee_read.sql`), because the public pricing address needs it. **[REVIEW]** The runtime anon-grant monitor allows exactly the three fee columns today, so the same PR adds `premium_included` to the allowlist in `anonGrantChecks.ts`, with its fixtures and tests, and updates `platformSettingsAnonFeeReadContract.test.ts`, which pins both the anon-readable columns and the table's shape. Without this, every health run after Phase 1 reports the intended grant as unexpected and CI goes red.
 2. Move today's body of `has_effective_premium_access` (paid subscription or active grant) into a new function, `has_paid_or_granted_premium`. No client role may execute it.
 3. `has_effective_premium_access` keeps its name, its signature and its caller rule (own person or site admin, otherwise false). Its answer becomes: the switch is on, or `has_paid_or_granted_premium`.
-4. `reserve_askq_query` calls `has_paid_or_granted_premium`. With the switch on, everyone gets the standard daily limit, and a paid or granted account would still get the higher one. More AskQ questions is then the natural thing for a later paid tier to sell.
+4. `reserve_askq_query` calls `has_paid_or_granted_premium`. With the switch on, everyone gets the standard limit of 10 a day (owner, 2026-11-29), and a paid or granted account would still get the higher one. More AskQ questions is then the natural thing for a later paid tier to sell.
 5. A second migration, shipped with the app changes, sets `premium_included = true`. Until that row changes, every step above is a no-op.
 
 **[ADDED] Details the migrations must hold to.**
@@ -71,7 +86,9 @@ The setting is the only switch. The server reads it to allow writes. The app rea
 
 ### Checkout (edge function)
 
-`stripe-checkout` handles entry payments and subscriptions in one function (`apps/myk9show/supabase/functions/stripe-checkout/index.ts`). Only `handleSubscriptionCheckout` changes: it reads the switch and refuses to open a subscription checkout while it is on. If the switch cannot be read, it refuses. A stale app or a hand-made request can then never charge for something that is free.
+`stripe-checkout` handles entry payments and subscriptions in one function (`apps/myk9show/supabase/functions/stripe-checkout/index.ts`). Only `handleSubscriptionCheckout` changes: it reads the switch on every request and refuses to open a subscription checkout while it is on. If the switch cannot be read, it refuses. A stale app or a hand-made request can then never charge for something that is free.
+
+Because the refusal reads the switch rather than a deploy-time setting, the refusal takes effect at the instant the switch row changes. That is what "the switch and the checkout refusal ship together" means in shape A: deploying the function in Phase 1 changes nothing while the switch is off, and turning the switch on turns the refusal on in the same transaction.
 
 Entry checkout is not touched. The customer portal, plan changes and the subscription webhook are not touched, so an account that somehow holds a paid subscription can still cancel it.
 
@@ -108,9 +125,11 @@ No. Nothing is added: no page, sheet, dialog or admin toggle. The pricing addres
 
 ### Turning Premium back on later
 
+This gets its own `docs/plan-<topic>.md`, written when that day comes (owner, 2026-12-01). At minimum it will:
+
 1. Finish the parked subscription issues (below).
 2. Decide what happens to records people made for free. The existing downgrade rule would make them read-only for anyone who does not pay: view, export and delete, but no add or edit.
-3. Run the paid-mode browser walk (see Testing).
+3. Write and run a paid-mode browser walk. This plan deliberately leaves paid mode with unit and SQL tests only.
 4. Set `premium_included` to false. This is a change to production data and needs the owner's go-ahead each time.
 
 No deploy is needed for step 4. The app follows the switch within five minutes.
@@ -121,13 +140,7 @@ No deploy is needed for step 4. The app follows the switch within five minutes.
 - **After Phase 2.** Setting `premium_included` to false restores paid behaviour everywhere within five minutes, with no deploy. Records created while it was on are kept. Their owners can still view, export and delete them, and cannot add or edit until the switch is on again.
 - **A bad app deploy.** Roll the frontend back as usual. An older app treats the switch as off and shows the locks, while the server still allows the writes. That is untidy but loses nothing.
 
-## Questions for the owner
-
-1. **AskQ daily limit for everyone.** Proposed: keep today's standard limit of 10 a day. It adds no cost, and a higher limit stays available to sell later. The alternative is 50 a day for everyone, today's Premium limit, at up to five times the cost per account.
-2. **Founding members.** The database holds one grant in total and none is active, so nobody loses a perk today. Proposed: do nothing. The founding banner only appears for an active founding grant, so it stays out of sight.
-3. **Terms of service.** Section 4.3 says premium features "may require a paid subscription". That stays true with the switch on. Proposed: leave it alone. The user guides in `apps/docs` do not mention Premium pricing, so they need no change.
-
-`needs:decision` stays on MYK9-2598 until 1 and 2 are answered. Neither blocks Phase 1.
+All owner decisions are recorded (see above). None is open.
 
 ## Non-goals
 
@@ -146,7 +159,7 @@ Money work with a migration: its own branch and PRs, never batched with other wo
 - The first migration (steps 1 to 4 above). Load the `db-push` skill first. The switch ships **off**.
 - The checkout refusal in `handleSubscriptionCheckout`.
 - SQL and function tests (see Testing).
-- `docs/entitlement-operations.md`: what the switch is, how to read it, and the checklist for changing it.
+- `docs/entitlement-operations.md`: what the switch is, how to read it, and the cutover checklist (Phase 2) for turning it on in any environment.
 - **[ADDED] Checks before writing the migration.**
   - Count accounts with no linked person record. If any of them owns a dog, stop and raise it on MYK9-2598: the helper would still answer false for them.
   - Read the suites that already pin `platform_settings` grants and shape (`schema_security_invariants_test.sql`, `pre_rule_table_grants_test.sql`, `myk9_781_platform_settings_singleton_test.sql`) and update whatever lists its columns or `anon` grants.
@@ -170,14 +183,19 @@ Then, before going on, send one authenticated entry-checkout request in the auth
 - The `// INTENT:` comments in `PricingPage.tsx` and `featureUtils.ts` describe the paid tier. Add that they apply while the switch is off. The owner's decision on MYK9-2598 is the approval for that edit.
 - `CONTEXT.md`: one glossary line for the exhibitor Premium tier and the switch, beside the existing note that "Premium" also means the printable prospectus.
 - `openspec/specs/exhibitor-dog-management/spec.md`: the "Upgrade teaser navigates to pricing" requirement applies while the switch is off. Add the included-mode requirement beside it.
+- `apps/myk9show/public/legal/terms-of-service.md`: section 4.3 and the "Subscriptions" refund line say that premium features are currently included with every account at no charge, and that we will give notice before any paid subscription is introduced. Update the terms' "last updated" date. The owner approves the wording on the PR.
 - The one-row migration that turns the switch **on**.
-- **[REVIEW] Cutover order, because a Checkout tab opened before the switch can still be paid after it.** Completing a hosted Stripe session does not call `handleSubscriptionCheckout` again, and the profile guard sees no subscription until the webhook lands. So, in this order, recorded on MYK9-2598:
-  1. Phase 1's refusal is deployed, so no new subscription session can open.
-  2. List every open Checkout Session with `mode=subscription` and expire each one (`checkout.sessions.expire`). Sessions with `mode=payment` are entry payments and are left alone.
-  3. Reconcile Stripe's active subscriptions against `exhibitor_profiles`. Any active subscription is settled by a person first; a refund needs their approval, as always.
-  4. Only then push the one-row migration. Its guard still refuses if a paid subscription is recorded.
 
-  `docs/entitlement-operations.md` carries the same four steps as the checklist for turning the switch on in any environment.
+#### Cutover (shape A), recorded on MYK9-2598
+
+A Checkout tab opened before the switch can still be paid after it: completing a hosted Stripe session does not call `handleSubscriptionCheckout` again. Shape A handles that with one operator sitting, in this order:
+
+1. **Before the push:** list Stripe subscriptions with status `active`, `past_due` or `trialing` (the same set `_shared/existingSubscriptionGuard.ts` blocks on). Confirm there are none. If there is one, stop: a person settles it first, and any refund needs their approval, as always.
+2. **Push the one-row migration.** The switch and the checkout refusal turn on together. Its guard still refuses if a paid subscription is recorded in `exhibitor_profiles`.
+3. **Straight after, in the same sitting:** list open Checkout Sessions with `mode=subscription` and expire each one (`checkout.sessions.expire`). No new one can have opened since step 2, so this list is complete. Sessions with `mode=payment` are entry payments and are left alone.
+4. Re-run the step 1 list and confirm it is still empty. A session paid in the minutes between steps 1 and 3 would show here; a person settles it.
+
+`docs/entitlement-operations.md` carries the same four steps as the checklist for turning the switch on in any environment.
 
 Done when: the unit suite passes shuffled, and the browser walk passes against a database with the switch on.
 
@@ -225,9 +243,7 @@ Write the assertion first and watch it fail before touching the implementation, 
 - `AskQPanel`: no upgrade link while on; the limit shown is the server's.
 - Whole app suite once with `pnpm vitest run --sequence.shuffle`. The remembered value is state outside the module, so run the whole suite shuffled six times.
 
-**Browser specs (Playwright).** Seven specs under `apps/myk9show/src/test/e2e/` expect the paid lock or open the Pricing page: `slice3b-entitlement-transition-evidence`, `slice2-dog-workspace-evidence`, `slice5-cross-surface-reconciliation`, `slice5-journey-matrix`, `slice5-a11y-keyboard`, `slice5-runtime-cleanliness` and `a11y-smoke`. The switch is one row for the whole database, so a spec cannot hold it off while other specs run against the same database. Rewrite the affected steps to assert included mode. Not checked: whether any of these specs runs against a database of its own.
-
-**[REVIEW] A paid-mode walk that stays runnable.** Before rewriting those steps, add one spec, `premiumPaidModeWalk.spec.ts`, that runs only against the isolated local database (the native-stack job that already runs the nightly regression) and sets the switch **off** there, through the same `service_role` pattern. It checks: a free account sees the locks and the read-only notice; the Subscribe button opens a test-mode checkout; an account with an active grant (and one marked paid) can add and edit. It runs nightly, so paid mode keeps browser coverage the whole time the switch is on, and it is the walk named in step 3 of "Turning Premium back on later".
+**Browser specs (Playwright).** Seven specs under `apps/myk9show/src/test/e2e/` expect the paid lock or open the Pricing page: `slice3b-entitlement-transition-evidence`, `slice2-dog-workspace-evidence`, `slice5-cross-surface-reconciliation`, `slice5-journey-matrix`, `slice5-a11y-keyboard`, `slice5-runtime-cleanliness` and `a11y-smoke`. The switch is one row for the whole database, so a spec cannot hold it off while other specs run against the same database. Rewrite the affected steps to assert included mode. No spec sets the switch off, and no paid-mode browser spec is added (shape A). Paid mode's coverage is the unit and SQL tests above. Not checked: whether any of these specs runs against a database of its own.
 
 **Browser walk (`verify:browser`), phone and desktop, as a plain exhibitor with no subscription and no grant.**
 
@@ -249,20 +265,20 @@ Write the assertion first and watch it fail before touching the implementation, 
 
 **Checkout (`verify:checkout`), in the authorized test environment.** A subscription checkout request is refused with the switch on.
 
-- **[REVIEW] Cutover with a session already open.** In test mode, open a subscription Checkout Session, run cutover steps 1 to 3, and confirm the session is expired and can no longer be paid, while an entry-payment session opened at the same time still completes.
+- **Cutover with a session already open.** In test mode, with the switch off, open a subscription Checkout Session and an entry-payment session. Run cutover steps 1 to 4. Confirm the subscription session is expired and can no longer be paid, a new subscription request is refused, and the entry-payment session still completes.
 - **[REVIEW] Entry checkout after the function deploy:** an authenticated entry-checkout request opens a session.
 
 **Review.** The review tier will be `independent`: the other harness reviews each PR at its head.
 
 ## Risks
 
-- **A paid subscriber while the switch is on.** They would be paying for something free. There are none today, and the checkout refusal stops new ones. The operations doc gains a step: before turning the switch on in any environment, count paid subscribers and settle them first. Refunds need a person's approval, as always.
+- **A paid subscriber while the switch is on.** They would be paying for something free. There are none today, and the checkout refusal stops new ones the instant the switch is on. Cutover steps 1 and 4 catch anyone already charging and a tab paid mid-cutover. Refunds need a person's approval, as always.
 - **An old app version after the switch.** It shows the locks until it updates, and its Subscribe button gets the server's refusal. Nobody is charged.
 - **An account with no linked person record.** The helper answers false for it, as it does today. Before Phase 1, count such accounts and confirm none of them owns a dog.
 - **Charging later.** Re-locking free features makes existing records read-only for people who do not pay. That is the cost of this decision, already accepted.
 - **[ADDED] The switch changes while someone is editing.** Turning it off mid-edit means their save is refused. They see the form's existing save-failed message, and the read-only notice appears within five minutes. This only happens on a deliberate change by the owner, so no extra handling is planned.
 - **[ADDED] Speed.** The helper gains one read of a one-row table. The policies call it inside a sub-select, so it runs once per statement, not once per row. The app adds one small request per session, refreshed every five minutes. No index or cache is needed.
-- **[ADDED] Paid mode's browser coverage.** **[REVIEW]** Kept: `premiumPaidModeWalk.spec.ts` runs nightly against the isolated database with the switch off, so the walk required before turning the switch off already exists and is green.
+- **Paid mode's browser coverage.** None while the switch is on (shape A). Paid mode keeps its unit and SQL tests; the plan for turning Premium back on writes its own browser walk. Accepted by the owner on 2026-12-01.
 
 ## [ADDED] Validation Profile
 
@@ -286,6 +302,7 @@ Proposals only. Each issue is read in full before any label or status changes, a
 - A signed-in exhibitor with no subscription and no grant can add and edit health records, training entries, pedigree and manual results, and sees title tracking and statistics.
 - No screen shows "Upgrade to Premium", the blurred lock, or the read-only records notice, online or offline.
 - The Pricing page and Subscribe button cannot be reached, and the server refuses a subscription checkout.
-- AskQ enforces the daily limit the owner chose, for every account.
+- AskQ enforces 10 questions a day for every account.
 - With the switch off, behaviour is exactly today's, proven by the unchanged SQL suite and the paid-mode unit tests.
-- No paid subscription exists when the switch is turned on.
+- No subscription in `active`, `past_due` or `trialing` exists when the switch is turned on, and no subscription Checkout Session is left open after it.
+- The terms of service no longer describe Premium as a paid subscription while the switch is on.

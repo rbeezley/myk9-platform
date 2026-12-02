@@ -28,6 +28,12 @@
  * falls back to local getters, which is the wrong rule for a column whose day
  * is defined in UTC.
  */
+import {
+  entryZoneAbbreviation,
+  formatEntryMoment,
+  normalizeEntryTime,
+  resolveEntryWindow,
+} from '@/features/_shared/entryWindowMoment';
 
 /**
  * Same fallback the server guard and `getTrialTimezone` use, so an unknown
@@ -83,6 +89,35 @@ export function toEntryCloseDay(value: string | null | undefined): string | null
 }
 
 /**
+ * The stored closing clock time as `HH:MM`, or `null` when the row carries none (a fixture, an
+ * older read). A stored time switches the deadline to the instant rule: "pay by December 19 at
+ * 5:00 PM", and past from the minute after that time (MYK9-2687).
+ */
+export function toEntryCloseTime(value: string | null | undefined): string | null {
+  const time = normalizeEntryTime(value, '');
+  return time || null;
+}
+
+/** "December 19 at 5:00 PM CST", or null once the closing moment (close time + 1 minute) has passed. */
+function formatTimedDeadline(
+  day: string,
+  time: string,
+  now: Date,
+  timeZone: string
+): string | null {
+  const { closesAt } = resolveEntryWindow({ entryCloseDate: day, entryCloseTime: time }, timeZone);
+  if (!closesAt || now.getTime() >= closesAt.getTime()) return null;
+  const moment = formatEntryMoment(day, time, 'monthDayLong');
+  if (!moment) return null;
+  const currentYear = Number(todayInTimeZone(now, timeZone)?.slice(0, 4));
+  const year = Number(day.slice(0, 4));
+  const dated = year === currentYear ? moment : moment.replace(' at ', `, ${year} at `);
+  // The clock time is the SHOW's, so name its zone: a viewer elsewhere must not read it as theirs.
+  const zone = entryZoneAbbreviation(closesAt, timeZone);
+  return zone ? `${dated} ${zone}` : dated;
+}
+
+/**
  * The deadline phrase for a close day, or `null` when there is nothing safe to
  * say.
  *
@@ -104,9 +139,18 @@ export function toEntryCloseDay(value: string | null | undefined): string | null
 export function formatEntryCloseDeadline(
   day: string | null | undefined,
   now: Date = new Date(),
-  timeZone: string = DEFAULT_SHOW_TIMEZONE
+  timeZone: string = DEFAULT_SHOW_TIMEZONE,
+  closeTime?: string | null
 ): string | null {
   if (!day || !DAY_PATTERN.test(day)) return null;
+  const time = toEntryCloseTime(closeTime);
+  if (time) {
+    try {
+      return formatTimedDeadline(day, time, now, timeZone);
+    } catch {
+      // An unrecognised zone throws RangeError; degrade to the untimed day below.
+    }
+  }
 
   // Both sides are `YYYY-MM-DD`, so a lexical compare IS a calendar compare.
   const today = todayInTimeZone(now, timeZone);
@@ -142,8 +186,9 @@ export function formatShowWithEntryCloseDeadline(
   showName: string,
   day: string | null | undefined,
   now: Date = new Date(),
-  timeZone: string = DEFAULT_SHOW_TIMEZONE
+  timeZone: string = DEFAULT_SHOW_TIMEZONE,
+  closeTime?: string | null
 ): string {
-  const deadline = formatEntryCloseDeadline(day, now, timeZone);
+  const deadline = formatEntryCloseDeadline(day, now, timeZone, closeTime);
   return deadline ? `${showName} - pay by ${deadline}` : showName;
 }

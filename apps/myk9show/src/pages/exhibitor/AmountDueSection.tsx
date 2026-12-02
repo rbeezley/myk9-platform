@@ -9,6 +9,7 @@
  * this split makes harder to reintroduce.
  */
 
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CreditCard, WalletCards } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
@@ -18,6 +19,32 @@ import type { EntryBalanceSummary } from '@/features/payments/entryBalanceSummar
 import { formatPaymentCents } from '@/features/payments/moneyPresentation';
 import { formatShowWithEntryCloseDeadline } from '@/features/payments/entryCloseDeadline';
 import { useNow } from '@/hooks/useNow';
+import {
+  MAX_TIMEOUT_MS,
+  msUntilEntryDayBoundary,
+} from '@/features/_shared/landing/entryOpenBoundary';
+
+/**
+ * Milliseconds until the next show's closing moment or close-day midnight, so a "pay by ... at
+ * 5:00 PM" line drops at 5:01 PM without waiting for the 15-minute tick. Only shows with a
+ * stored closing time need it; the others are covered by the tick as before.
+ */
+function msUntilNextDeadlineMoment(
+  shows: EntryBalanceSummary['onlineShowBalances'],
+  now: Date
+): number | null {
+  const waits = shows.flatMap(show =>
+    show.entryCloseDay && show.entryCloseTime
+      ? [
+          msUntilEntryDayBoundary(show.entryCloseDay, show.entryCloseDay, show.showTimezone, now, {
+            entryCloseTime: show.entryCloseTime,
+          }),
+        ]
+      : []
+  );
+  const due = waits.filter((wait): wait is number => wait !== null);
+  return due.length > 0 ? Math.min(...due) : null;
+}
 
 export function AmountDueSection({
   summary,
@@ -35,7 +62,18 @@ export function AmountDueSection({
   // night before still promising a deadline that has since passed. A 15-minute
   // tick bounds that lag in every IANA zone, including the :30/:45-offset ones
   // whose midnight does not land on an hour boundary.
-  const nowMs = useNow(15 * 60 * 1000);
+  const clockMs = useNow(15 * 60 * 1000);
+  const [boundaryMs, setBoundaryMs] = useState(0);
+  const nowMs = Math.max(clockMs, boundaryMs);
+  const onlineShowBalances = summary?.onlineShowBalances;
+  useEffect(() => {
+    const wait = onlineShowBalances
+      ? msUntilNextDeadlineMoment(onlineShowBalances, new Date())
+      : null;
+    if (wait === null) return;
+    const id = setTimeout(() => setBoundaryMs(Date.now()), Math.min(wait + 250, MAX_TIMEOUT_MS));
+    return () => clearTimeout(id);
+  }, [onlineShowBalances, boundaryMs]);
 
   if (isLoading) {
     return (
@@ -181,7 +219,8 @@ export function AmountDueSection({
                     singleOnlineShowBalance.showName,
                     singleOnlineShowBalance.entryCloseDay,
                     now,
-                    singleOnlineShowBalance.showTimezone
+                    singleOnlineShowBalance.showTimezone,
+                    singleOnlineShowBalance.entryCloseTime
                   )}
                 </p>
               ) : (
@@ -193,7 +232,8 @@ export function AmountDueSection({
                     singleOnlineShowBalance.showName,
                     singleOnlineShowBalance.entryCloseDay,
                     now,
-                    singleOnlineShowBalance.showTimezone
+                    singleOnlineShowBalance.showTimezone,
+                    singleOnlineShowBalance.entryCloseTime
                   )}`}
                 </p>
               ))}
@@ -242,7 +282,8 @@ export function AmountDueSection({
                     show.showName,
                     show.entryCloseDay,
                     now,
-                    show.showTimezone
+                    show.showTimezone,
+                    show.entryCloseTime
                   )}
                 </span>
                 {show.isPastShow ? (

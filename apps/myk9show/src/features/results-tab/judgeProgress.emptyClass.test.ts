@@ -111,3 +111,17 @@ describe('MYK9-2705: a class with no dogs does not stop the judge reaching "all 
     expect(pat).toMatchObject({ done: true, initialled: true, finishedCount: 2 });
   });
 });
+
+describe('MYK9-2705: a class whose only entry was moved up (retired source record)', () => {
+  it('is not a live entry: it needs no initials and the judge reads all initialled', () => {
+    const moved = entry('3', 'novice-b', { entry_status: 'moved', is_scored: false });
+    const { rows, pat } = patFor({ judgeSignedOffAt: undefined }, [moved]);
+
+    expect(rows.find(row => row.id === 'novice-b')).toMatchObject({
+      phase: 'no-dogs',
+      takesJudgeSignOff: false,
+    });
+    expect(pat.classes.map(item => item.classId)).toEqual(['novice-a']);
+    expect(pat).toMatchObject({ done: true, initialled: true, finishedCount: 1 });
+  });
+});

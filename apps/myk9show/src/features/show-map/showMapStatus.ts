@@ -129,7 +129,15 @@ export function classifyClassWrapUpStatus(
   }
 
   // Every entry pulled or scratched: nothing for the judge to sign.
-  if (!entries.some(entry => !isEntryPulledOrScratched(entry))) {
+  // MYK9-2705: a 'moved' row is the retired source record of a dog promoted out of this class
+  // (MYK9-825); it is not a live entry here, so a class holding only that owes no sign-off.
+  if (
+    !entries.some(
+      entry =>
+        !isEntryPulledOrScratched(entry) &&
+        readString(entry, 'entry_status')?.toLowerCase() !== 'moved'
+    )
+  ) {
     return {
       value: SHOW_MAP_WRAP_UP_STATUS.CLASS_READY_FOR_WRAP_UP,
       label: 'Ready for wrap-up',

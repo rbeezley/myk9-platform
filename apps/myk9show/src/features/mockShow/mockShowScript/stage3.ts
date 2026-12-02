@@ -16,8 +16,9 @@ export const STAGE_3: MockShowStage = {
         },
         {
           id: '12.2',
-          text: 'Count the money yourself: checks, cash, card and refunds.',
-          shouldSee: 'the same totals in the app.',
+          text: 'Count the money yourself: checks, cash, card and refunds. Then open the Reports tab and print the Financial Report.',
+          shouldSee:
+            'the same totals in its Payment Method Breakdown. Card payments are listed as Online. In a practice show held before its dates, the close page shows $0 for money taken during the show. That is expected.',
         },
         {
           id: '12.3',

@@ -125,3 +125,17 @@ describe('MYK9-2705: a class whose only entry was moved up (retired source recor
     expect(pat).toMatchObject({ done: true, initialled: true, finishedCount: 1 });
   });
 });
+
+describe('MYK9-2705: a class whose only entries were declined (not accepted)', () => {
+  it('has no dogs to judge: it needs no initials and the judge reads all initialled', () => {
+    const declined = entry('4', 'novice-b', { entry_status: 'not_accepted', is_scored: false });
+    const { rows, pat } = patFor({ judgeSignedOffAt: undefined }, [declined]);
+
+    expect(rows.find(row => row.id === 'novice-b')).toMatchObject({
+      phase: 'no-dogs',
+      takesJudgeSignOff: false,
+    });
+    expect(pat.classes.map(item => item.classId)).toEqual(['novice-a']);
+    expect(pat).toMatchObject({ done: true, initialled: true, finishedCount: 1 });
+  });
+});

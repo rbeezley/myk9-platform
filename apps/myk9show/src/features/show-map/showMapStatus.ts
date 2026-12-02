@@ -52,6 +52,13 @@ interface ClassWrapUpStatusOptions {
   judgeDayOpen?: boolean | undefined;
 }
 
+const NOT_JUDGED_HERE_ENTRY_STATUSES = new Set(['moved', 'not_accepted']);
+
+function isNotJudgedHere(entry: ShowMapEntryInput): boolean {
+  const entryStatus = readString(entry, 'entry_status')?.toLowerCase();
+  return Boolean(entryStatus && NOT_JUDGED_HERE_ENTRY_STATUSES.has(entryStatus));
+}
+
 function isEntryPulledOrScratched(entry: ShowMapEntryInput): boolean {
   const entryStatus = readString(entry, 'entry_status')?.toLowerCase();
   const checkInStatus = readString(entry, 'check_in_status')?.toLowerCase();
@@ -129,15 +136,10 @@ export function classifyClassWrapUpStatus(
   }
 
   // Every entry pulled or scratched: nothing for the judge to sign.
-  // MYK9-2705: a 'moved' row is the retired source record of a dog promoted out of this class
-  // (MYK9-825); it is not a live entry here, so a class holding only that owes no sign-off.
-  if (
-    !entries.some(
-      entry =>
-        !isEntryPulledOrScratched(entry) &&
-        readString(entry, 'entry_status')?.toLowerCase() !== 'moved'
-    )
-  ) {
+  // MYK9-2705: a 'moved' row (the retired source record of a dog promoted out, MYK9-825) and a
+  // declined 'not_accepted' row are not dogs to judge here, so a class holding only those owes no
+  // sign-off. An all-absent class still does: absent is a result the judge initials.
+  if (!entries.some(entry => !isEntryPulledOrScratched(entry) && !isNotJudgedHere(entry))) {
     return {
       value: SHOW_MAP_WRAP_UP_STATUS.CLASS_READY_FOR_WRAP_UP,
       label: 'Ready for wrap-up',

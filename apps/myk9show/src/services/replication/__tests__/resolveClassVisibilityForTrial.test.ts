@@ -59,8 +59,9 @@ describe('resolveVisibilityForClassRows', () => {
       { id: 'c2', trial_id: 'trial-1' },
       { id: 'c3', trial_id: null }, // skipped
     ]);
-    expect(result.get('c1')).toEqual({ visibilityPreset: 'standard', selfCheckinEnabled: true });
-    expect(result.get('c2')).toEqual({ visibilityPreset: 'standard', selfCheckinEnabled: true });
+    // MYK9-2709: 'review' on every class, whatever the show row's preset says.
+    expect(result.get('c1')).toEqual({ visibilityPreset: 'review', selfCheckinEnabled: true });
+    expect(result.get('c2')).toEqual({ visibilityPreset: 'review', selfCheckinEnabled: true });
     expect(result.has('c3')).toBe(false);
   });
 

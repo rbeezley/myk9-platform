@@ -86,10 +86,14 @@ export async function getVisibilitySettings(showId: string): Promise<VisibilityD
   };
 }
 
+/**
+ * MYK9-2709: one rule for every show. Results show to exhibitors only once the class is posted,
+ * so the default (and the only rule the server applies) is the 'review' timings.
+ */
 export function getDefaultShowSettings(): VisibilitySettings & { selfCheckinEnabled: boolean } {
   return {
-    ...PRESET_CONFIGS.open,
-    preset: 'open',
+    ...PRESET_CONFIGS.review,
+    preset: 'review',
     inheritedFrom: 'show',
     selfCheckinEnabled: true,
   };
@@ -99,7 +103,8 @@ function buildShowRow(
   input: ShowVisibilityInput,
   userId: string | undefined
 ): ShowVisibilityInsert {
-  const preset = input.presetName ?? 'open';
+  // MYK9-2709: a row written for another column (self check-in) says post-only.
+  const preset = input.presetName ?? 'review';
   const config = PRESET_CONFIGS[preset];
 
   return {

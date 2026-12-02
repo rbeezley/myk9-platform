@@ -366,7 +366,7 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------------
--- Pass 5: the defaults, asserted ABSOLUTELY rather than by comparison.
+-- Pass 5: the rule, asserted ABSOLUTELY rather than by comparison.
 --
 -- Passes 1-3 are differential: they prove the set-based view agrees with
 -- resolve_class_result_visibility. That catches a change to either side, but
@@ -374,60 +374,114 @@ $$;
 -- MYK9-126 raised exactly that: the suite passed with a deliberately wrong
 -- result-visibility default.
 --
--- Widening pass 2 to run with no show_visibility_settings row fixes the
--- "unexercised" half. This fixes the other half by pinning the default VALUES
--- themselves, so a coordinated edit still fails:
---
---   placement    -> 'class_complete' : hidden until the class completes
---   qualification-> 'immediate'      : visible straight away
---   time         -> 'immediate'
---   faults       -> 'immediate'
---
--- If these defaults are ever deliberately changed, this is the test that should
--- fail, and changing it should be a conscious decision rather than a silent one.
+-- MYK9-2709 (owner, 2026-12-02) replaced the per-show presets with one rule:
+-- every result field is hidden from non-staff until the class is posted
+-- (results_released_at), whatever the show, trial and class settings say. This
+-- pass pins that rule under the MOST permissive configuration ('open' at every
+-- level, every field 'immediate' where the constraints allow) and under no
+-- configuration at all. Before MYK9-2709 it pinned the old defaults
+-- (placement class_complete, the rest immediate); changing it was the
+-- conscious decision its header asked for.
 -- ---------------------------------------------------------------------------
 do $$
 declare
-  in_progress_class uuid := '00000000-0000-0000-0000-000000126301';
-  completed_class   uuid := '00000000-0000-0000-0000-000000126303';
+  posted_class uuid := '00000000-0000-0000-0000-000000126305';
   v record;
+  pass int;
 begin
-  -- Nothing configured at any level: the defaults are the whole answer.
+  for pass in 1..2 loop
+    delete from public.show_visibility_settings
+      where show_id = '00000000-0000-0000-0000-000000126202';
+    delete from public.trial_visibility_overrides
+      where trial_id = '00000000-0000-0000-0000-000000126203';
+    delete from public.class_visibility_overrides
+      where class_id in (
+        select id from public.classes
+        where trial_id = '00000000-0000-0000-0000-000000126203'
+      );
+
+    if pass = 1 then
+      -- Most permissive: Immediately at every level.
+      insert into public.show_visibility_settings (
+        show_id, preset, placement_timing, qualification_timing, time_timing, faults_timing
+      ) values (
+        '00000000-0000-0000-0000-000000126202', 'open',
+        'class_complete', 'immediate', 'immediate', 'immediate'
+      );
+      insert into public.trial_visibility_overrides (trial_id, preset)
+      values ('00000000-0000-0000-0000-000000126203', 'open');
+      insert into public.class_visibility_overrides (class_id, preset, qualification_timing)
+      select id, 'open', 'immediate'
+      from public.classes
+      where trial_id = '00000000-0000-0000-0000-000000126203';
+    end if;
+    -- pass = 2: nothing configured at any level.
+
+    for v in
+      select r.*, (c.id = posted_class) as posted
+      from public.classes c
+      join private.class_result_visibility r on r.class_id = c.id
+      where c.trial_id = '00000000-0000-0000-0000-000000126203'
+    loop
+      if v.posted and not (v.placement_visible and v.qualification_visible
+                           and v.time_visible and v.faults_visible) then
+        raise exception
+          'FAIL pass 5.% posted class % is (%,%,%,%), expected all true',
+          pass, v.class_id, v.placement_visible, v.qualification_visible,
+          v.time_visible, v.faults_visible;
+      end if;
+      if not v.posted and (v.placement_visible or v.qualification_visible
+                           or v.time_visible or v.faults_visible) then
+        raise exception
+          'FAIL pass 5.% unposted class % is (%,%,%,%), expected all false '
+          '-- nothing shows before the class is posted (MYK9-2709)',
+          pass, v.class_id, v.placement_visible, v.qualification_visible,
+          v.time_visible, v.faults_visible;
+      end if;
+    end loop;
+
+    select * into v from public.resolve_class_result_visibility(
+      '00000000-0000-0000-0000-000000126303');
+    if v.placement_visible or v.qualification_visible or v.time_visible or v.faults_visible then
+      raise exception 'FAIL pass 5.% oracle shows a completed, unposted class', pass;
+    end if;
+  end loop;
+
+  raise notice 'pass 5 ok: nothing shows before posting, under any settings';
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- Pass 6 (MYK9-2709): the settings rows and column defaults say the same thing,
+-- and anon can read when the judge initialled (the "preliminary" label).
+-- ---------------------------------------------------------------------------
+do $$
+declare
+  r record;
+begin
   delete from public.show_visibility_settings
     where show_id = '00000000-0000-0000-0000-000000126202';
-  delete from public.trial_visibility_overrides
-    where trial_id = '00000000-0000-0000-0000-000000126203';
-  delete from public.class_visibility_overrides
-    where class_id in (
-      select id from public.classes
-      where trial_id = '00000000-0000-0000-0000-000000126203'
-    );
-
-  select * into v from private.class_result_visibility where class_id = in_progress_class;
-  if not found then
-    raise exception 'FAIL pass 5 fixture missing: no row for the in-progress class';
-  end if;
-  if v.placement_visible
-     or not v.qualification_visible
-     or not v.time_visible
-     or not v.faults_visible then
-    raise exception
-      'FAIL default for an IN-PROGRESS class is (%,%,%,%), expected (false,true,true,true) '
-      '-- placement defaults to class_complete, the rest to immediate',
-      v.placement_visible, v.qualification_visible, v.time_visible, v.faults_visible;
+  -- The self check-in switch upserts only its own column.
+  insert into public.show_visibility_settings (show_id, self_checkin_enabled)
+  values ('00000000-0000-0000-0000-000000126202', false);
+  select * into r from public.show_visibility_settings
+    where show_id = '00000000-0000-0000-0000-000000126202';
+  if r.preset is distinct from 'review'
+     or r.placement_timing <> 'manual_release'
+     or r.qualification_timing <> 'manual_release'
+     or r.time_timing <> 'manual_release'
+     or r.faults_timing <> 'manual_release' then
+    raise exception 'FAIL pass 6 a new settings row is not post-only: %', row_to_json(r);
   end if;
 
-  select * into v from private.class_result_visibility where class_id = completed_class;
-  if not found then
-    raise exception 'FAIL pass 5 fixture missing: no row for the completed class';
+  if not has_column_privilege('anon', 'public.classes', 'judge_signed_off_at', 'SELECT') then
+    raise exception 'FAIL pass 6 anon cannot read classes.judge_signed_off_at';
   end if;
-  if not (v.placement_visible and v.qualification_visible and v.time_visible and v.faults_visible) then
-    raise exception
-      'FAIL default for a COMPLETED class is (%,%,%,%), expected all true',
-      v.placement_visible, v.qualification_visible, v.time_visible, v.faults_visible;
+  if has_column_privilege('anon', 'public.classes', 'judge_signed_off_by', 'SELECT') then
+    raise exception 'FAIL pass 6 anon can read classes.judge_signed_off_by';
   end if;
 
-  raise notice 'pass 5 ok: unconfigured defaults pinned absolutely';
+  raise notice 'pass 6 ok: rows, defaults and the anon column grant';
 end;
 $$;
 

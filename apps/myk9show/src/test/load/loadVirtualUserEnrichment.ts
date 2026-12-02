@@ -23,8 +23,8 @@ interface TrialRow {
   readonly registry_id?: string | null;
 }
 
-const VISIBILITY_COLUMNS =
-  'preset, placement_timing, qualification_timing, time_timing, faults_timing, self_checkin_enabled';
+// The app reads only self check-in since MYK9-2709 (one results rule, resolveClassVisibility.ts).
+const VISIBILITY_COLUMNS = 'self_checkin_enabled';
 const VISIBILITY_BATCH_SIZE = 100;
 /** `CLASS_ENRICHMENT_SHOW_BATCH`: the batched show RPCs take at most this many ids (MYK9-1450). */
 const SHOW_BATCH_SIZE = 200;

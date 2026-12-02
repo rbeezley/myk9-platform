@@ -816,10 +816,12 @@ BEGIN
   ON CONFLICT (show_id) DO UPDATE SET results_private = EXCLUDED.results_private;
   SELECT * INTO r FROM public.show_visibility_settings
   WHERE show_id = '00000000-0000-0000-0000-000000969005';
-  IF r.preset IS DISTINCT FROM 'standard' OR r.placement_timing <> 'class_complete'
-     OR r.qualification_timing <> 'immediate' OR r.time_timing <> 'class_complete'
-     OR r.faults_timing <> 'class_complete' OR r.self_checkin_enabled IS NOT TRUE THEN
-    RAISE EXCEPTION 'FAIL 12 a row created by an owned-column write is not the standard preset: %',
+  -- MYK9-2709: the column defaults are post-only ('review', every field
+  -- manual_release); before it they were the 'standard' preset.
+  IF r.preset IS DISTINCT FROM 'review' OR r.placement_timing <> 'manual_release'
+     OR r.qualification_timing <> 'manual_release' OR r.time_timing <> 'manual_release'
+     OR r.faults_timing <> 'manual_release' OR r.self_checkin_enabled IS NOT TRUE THEN
+    RAISE EXCEPTION 'FAIL 12 a row created by an owned-column write is not post-only: %',
       row_to_json(r);
   END IF;
   INSERT INTO public.show_visibility_settings (
@@ -852,7 +854,7 @@ BEGIN
      OR r.placement_timing <> 'manual_release' OR r.results_private IS NOT TRUE THEN
     RAISE EXCEPTION 'FAIL 12 preset-then-privacy overwrote the preset: %', row_to_json(r);
   END IF;
-  RAISE NOTICE 'PASS 12 owned-column writes get standard-preset defaults and never touch a saved preset';
+  RAISE NOTICE 'PASS 12 owned-column writes get post-only defaults and never touch a saved preset';
 END;
 $$;
 

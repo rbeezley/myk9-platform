@@ -119,7 +119,7 @@ A class with two or three areas shows one time field per area under the timer, l
 
 > **Watch:** [How to fix a score (1 min 36 s)](https://youtu.be/p9M9B5H0MFs)
 
-Tap **Correct** on the **Saved:** line to reopen the sheet with what you entered. Change it, then **Save** and **Confirm & Submit** again.
+Right after you save, tap **Correct** on the **Saved:** line to reopen the sheet with what you entered. Change it, then **Save** and **Confirm & Submit** again. The line goes once you open another dog.
 
 ---
 

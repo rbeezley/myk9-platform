@@ -201,7 +201,7 @@ On show day, a green banner reading **Show day is here** appears near the top of
 
 Tap **Go to show day** to open that show in Ringside. A **Where to be today** bar on the show also takes you there.
 
-For an exhibitor, Ringside opens on **Your dogs today**: one row for each of your dogs in each class, with a **Check in** button on every class that is open for check-in. After you check in, the row shows **View class** and your dog's place in line, such as 4th up.
+For an exhibitor, Ringside opens on **Your dogs today**: one row for each of your dogs in each class. Once the run order is posted and the club lets you check yourself in, the row has a **Check in** button. After you check in, the row shows **View class** and, while your dog waits its turn, its place in line, such as Next up or 4th up.
 
 **Check in:**
 
@@ -233,7 +233,7 @@ Each scored class shows:
 
 A result you have not opened yet shows a **New result** button. Tap it to reveal the result. After that, a **Result card** button opens it again. To see the whole class, open the class from the show page's **Results** tab.
 
-The first time one of your dogs places, My Shows and **Your dogs today** ask whether to show your results publicly, with two equal buttons: **Show publicly** and **Keep private**. Your answer is your account's setting for all your dogs at every show, and you can change it later in your account. If you keep results private, the show's **Results** tab lists your dog as **Private entry** at its place, so the standings still add up. A result appears publicly only if everyone linked to the entry and the show allow it.
+After a class releases its results and one of your dogs places, My Shows and **Your dogs today** ask whether to show your results publicly, with two buttons: **Show publicly** and **Keep private**. Your answer is your account's setting for all your dogs at every show, and you can change it later in your account. If you keep results private, the show's **Results** tab lists your dog as **Private entry** at its place, so the standings still add up. A result appears publicly only if everyone linked to the entry and the show allow it.
 
 ![E-17: Class results page — placement table with scored entries](../screenshots/E-17.png)
 

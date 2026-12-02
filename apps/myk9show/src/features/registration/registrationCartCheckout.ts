@@ -147,6 +147,12 @@ export async function submitRegistrationCartCheckout({
     deps.navigate(outcome.path);
     return { kind: 'navigated' };
   }
+  // MYK9-2685: nothing was filed. The cart keeps every line, and /cart shows the
+  // opened spot's price, so claiming it is her choice, never a silent charge.
+  if (outcome.kind === 'spotOpened') {
+    deps.navigate(buildScopedCartHref(showId));
+    return { kind: 'reviewOnCart', message: outcome.message };
+  }
 
   // A full class may already be on its wait list (saved before Stripe was
   // asked). Say so on every failure below, or she cannot tell from the kept
@@ -203,6 +209,8 @@ interface WizardCardCheckoutParams {
   getCart: () => CartWithDetails | null;
   checkoutWithWaitlist: StartCartCheckoutInput['checkoutWithWaitlist'];
   removeItem: StartCartCheckoutInput['removeItem'];
+  /** MYK9-2685: a "Join waitlist" press; a now-payable line stops before filing. */
+  nothingPayableExpected?: boolean | undefined;
 }
 
 /**
@@ -216,6 +224,7 @@ export async function startWizardCardCheckout({
   getCart,
   checkoutWithWaitlist,
   removeItem,
+  nothingPayableExpected = false,
 }: WizardCardCheckoutParams): Promise<CartCheckoutOutcome> {
   const cart = getCart();
   // The fill opened this show's cart; anything else on the store now is not it.
@@ -229,5 +238,6 @@ export async function startWizardCardCheckout({
     readCapacity: () => fetchCartCapacity(cart.show_id).catch(() => null),
     checkoutWithWaitlist,
     removeItem,
+    nothingPayableExpected,
   });
 }

@@ -11,6 +11,7 @@ import { ShowEntriesNotSyncedError } from '@/services/database/entries/requireSh
 
 const submitShowRegistrationMock = vi.hoisted(() => vi.fn());
 const submitRegistrationCartCheckoutMock = vi.hoisted(() => vi.fn());
+const startWizardCardCheckoutMock = vi.hoisted(() => vi.fn());
 const submitOfflineLateEntryMock = vi.hoisted(() => vi.fn());
 const notificationErrorMock = vi.hoisted(() => vi.fn());
 const notificationWarningMock = vi.hoisted(() => vi.fn());
@@ -21,6 +22,7 @@ vi.mock('@/features/registration/submitShowRegistration', () => ({
 
 vi.mock('@/features/registration/registrationCartCheckout', () => ({
   submitRegistrationCartCheckout: submitRegistrationCartCheckoutMock,
+  startWizardCardCheckout: startWizardCardCheckoutMock,
 }));
 
 vi.mock('@/features/registration/submitOfflineLateEntry', () => ({
@@ -73,6 +75,49 @@ describe('submitPaymentStep', () => {
     expect(notificationWarningMock).toHaveBeenCalledWith(message);
     expect(notificationErrorMock).not.toHaveBeenCalled();
     expect(ctx.setIsSubmitting).toHaveBeenLastCalledWith(false);
+  });
+
+  // MYK9-2685: a free waitlist request needs no payment method and never takes
+  // the entry RPC, which would enter a class that has since opened.
+  it.each([undefined, 'check', 'cash'] as const)(
+    'files an exhibitor waitlist-only selection through the cart checkout (method %s)',
+    async paymentMethod => {
+      submitRegistrationCartCheckoutMock.mockResolvedValue({ kind: 'navigated' });
+      const { ctx } = makeContextAndOrder({ paymentMethod, waitlistOnly: true });
+
+      await expect(submitPaymentStep(ctx)).resolves.toBe(false);
+      expect(submitShowRegistrationMock).not.toHaveBeenCalled();
+      expect(submitRegistrationCartCheckoutMock).toHaveBeenCalledTimes(1);
+
+      const [{ deps }] = submitRegistrationCartCheckoutMock.mock.calls[0];
+      await deps.startCheckout();
+      expect(startWizardCardCheckoutMock).toHaveBeenCalledWith(
+        expect.objectContaining({ nothingPayableExpected: true })
+      );
+    }
+  );
+
+  it('keeps a staff waitlist-only entry on the entry RPC', async () => {
+    const { ctx } = makeContextAndOrder({
+      paymentMethod: 'check',
+      waitlistOnly: true,
+      currentWorkflowMode: 'secretary_new',
+    });
+
+    await submitPaymentStep(ctx);
+    expect(submitRegistrationCartCheckoutMock).not.toHaveBeenCalled();
+    expect(submitShowRegistrationMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks for nothing-payable only on a waitlist-only press, not an ordinary card Pay', async () => {
+    const { ctx } = makeContextAndOrder({ paymentMethod: 'credit_card' });
+
+    await submitPaymentStep(ctx);
+    const [{ deps }] = submitRegistrationCartCheckoutMock.mock.calls[0];
+    await deps.startCheckout();
+    expect(startWizardCardCheckoutMock).toHaveBeenCalledWith(
+      expect.objectContaining({ nothingPayableExpected: false })
+    );
   });
 
   it('holds Pay busy while Stripe loads (MYK9-1964)', async () => {

@@ -90,6 +90,12 @@ export interface SubmitPaymentStepContext {
   isLateEntryMode: boolean;
   currentWorkflowMode: WorkflowMode;
   paymentMethod: PaymentMethod | undefined;
+  /**
+   * MYK9-2685: the exhibitor's selection is wait-list requests only. It is filed
+   * through the cart checkout whatever method is held (none is needed), and a
+   * class that has since opened stops on /cart instead of being entered.
+   */
+  waitlistOnly?: boolean | undefined;
   paymentStatus: PaymentStatus;
   paymentDetails: PaymentDetails;
   ownerResolution: SelectedDogsOwnerResult;
@@ -189,7 +195,7 @@ function handledClasses(
 
 /** Which fixed sentence a failure falls back to (MYK9-1823). */
 function submitPath(ctx: SubmitPaymentStepContext): EntrySubmitPath {
-  if (ctx.paymentMethod === 'credit_card') return 'cardCheckout';
+  if (ctx.paymentMethod === 'credit_card' || ctx.waitlistOnly) return 'cardCheckout';
   return ctx.currentWorkflowMode === 'exhibitor' ? 'exhibitorSubmit' : 'organizerSubmit';
 }
 
@@ -215,7 +221,9 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
       throw new PlainEntryError(entryWindowBlocker);
     }
 
-    if (ctx.paymentMethod === 'credit_card') {
+    const exhibitorWaitlistOnly =
+      ctx.waitlistOnly === true && ctx.currentWorkflowMode === 'exhibitor';
+    if (ctx.paymentMethod === 'credit_card' || exhibitorWaitlistOnly) {
       // Card checkout is exhibitor-self-service only. Stripe-hosted checkout
       // runs under the logged-in user's account and stripe-checkout 403s any
       // cart that user doesn't own, so an organizer paying on behalf of an
@@ -249,6 +257,7 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
               getCart: ctx.cart.getCart,
               checkoutWithWaitlist: ctx.cart.checkoutWithWaitlist,
               removeItem: ctx.cart.removeItem,
+              nothingPayableExpected: exhibitorWaitlistOnly,
             }),
           navigate: path => ctx.navigate(path),
         },

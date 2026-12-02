@@ -37,6 +37,7 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
   onRetryAvailability,
   waitlistClassIds = new Set(),
   blockedClassIds = new Set(),
+  waitlistOnly = false,
   paymentResolution,
   juniorDeclaration,
 }) => {
@@ -115,7 +116,9 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
         <p className="text-sm text-muted-foreground mt-1">
           {staffWorkflow
             ? 'Record how the exhibitor paid, or that they will pay at the show.'
-            : 'Review your fees and select a payment method.'}
+            : waitlistOnly
+              ? 'Nothing is due today. Check your waitlist request, then join.'
+              : 'Review your fees and select a payment method.'}
         </p>
       </div>
 
@@ -219,7 +222,7 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
           allowDeskPayment={canRecordDeskPayment}
           formHeldCents={formHeldCents}
         />
-      ) : (
+      ) : waitlistOnly ? null : (
         <PaymentMethodSelector
           paymentMethod={effectivePaymentMethod}
           hostingClubName={show?.clubName}
@@ -248,7 +251,7 @@ export const PaymentStep: React.FC<PaymentStepProps> = ({
 
       {/* Secretary desk actions. No money on it, so it needs no resolved zone;
           its paid and free shortcuts call the list's own handler (MYK9-1822). */}
-      {canUseDeskPaymentActions && !staffWorkflow && (
+      {canUseDeskPaymentActions && !staffWorkflow && !waitlistOnly && (
         <SecretaryPaymentManagement
           paymentMethod={effectivePaymentMethod}
           onPaymentMethodChange={handlePaymentMethodSelect}

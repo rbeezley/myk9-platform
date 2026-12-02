@@ -424,6 +424,7 @@ function RegistrationWizardContent({ onStartAnother }: { onStartAnother: () => v
               onRetryAvailability={refetchClassAvailability}
               waitlistClassIds={waitlistClassIds}
               blockedClassIds={blockedClassIds}
+              waitlistOnly={waitlistOnly}
               armbandAssignments={armbandAssignments}
               entryOutcomes={entryOutcomes}
               createdEntryOutcomes={createdEntryOutcomes}

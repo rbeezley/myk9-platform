@@ -74,10 +74,8 @@ export async function joinFullClassAsWillow(exhibitor: Page, admin: SupabaseClie
   await expect(exhibitor.getByText(/joining a waitlist is free/)).toBeVisible({
     timeout: 15_000,
   });
-  const cardPayment = exhibitor.getByRole('button', {
-    name: /^Credit\/Debit Card/i,
-  });
-  await cardPayment.evaluate((button: HTMLElement) => button.click());
+  // MYK9-2685: a waitlist-only selection is asked for no payment method.
+  await expect(exhibitor.getByRole('button', { name: /^Credit\/Debit Card/i })).toHaveCount(0);
   await exhibitor.getByText(/I have read and agree to the .* entry agreement/i).click();
   // MYK9-1964: no /cart stop. With nothing to pay, the same checkout /cart runs
   // files the waitlist request and goes straight to the success page.

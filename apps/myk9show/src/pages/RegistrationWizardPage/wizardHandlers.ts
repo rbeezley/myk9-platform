@@ -183,6 +183,7 @@ export function createWizardHandlers(state: RegistrationWizardState) {
           isLateEntryMode,
           currentWorkflowMode,
           paymentMethod: registrationData.paymentMethod,
+          waitlistOnly: state.waitlistOnly,
           paymentStatus,
           paymentDetails: paymentDetailsRef.current,
           deskFormHeldBeforeSubmit: typeof state.formHeldCents === 'number',

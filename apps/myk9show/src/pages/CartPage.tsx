@@ -299,7 +299,7 @@ export default function CartPage() {
     // The 409 re-pricing case looped forever before the reload below: the
     // server heals the stored cart, but the client kept re-sending the stale
     // in-memory copy.
-    if (outcome.status === 409) {
+    if (outcome.kind === 'failed' && outcome.status === 409) {
       // Re-hydrate so "review your cart" is actually possible - with the same
       // options as the mount-time load. An empty object drops the recovery
       // showId, and cartStore then falls back to "most recently created

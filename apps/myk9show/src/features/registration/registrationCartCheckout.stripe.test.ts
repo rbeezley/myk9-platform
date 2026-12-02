@@ -208,7 +208,7 @@ describe('startWizardCardCheckout', () => {
 
 describe('a mixed entry whose payment does not start after a wait list is saved', () => {
   // A cart in memory, filled and emptied the way the store does it.
-  function makeMixedEntry() {
+  function makeMixedEntry(nothingPayableExpected = false) {
     let items: CartItemWithDetails[] = [];
     let nextId = 1;
     const waitlistRows = new Map<string, WaitlistEntryResult>();
@@ -276,6 +276,7 @@ describe('a mixed entry whose payment does not start after a wait list is saved'
           getCart,
           checkoutWithWaitlist,
           removeItem,
+          nothingPayableExpected,
         })
       ),
     };
@@ -383,6 +384,41 @@ describe('a mixed entry whose payment does not start after a wait list is saved'
     const outcome = entry.submitMixed();
     await expect(outcome).rejects.toThrow(/^This club cannot take card payments yet\.$/);
     expect(entry.addToWaitlist).not.toHaveBeenCalled();
+  });
+
+  // MYK9-2685: "Join waitlist" pressed, but a class opened since the screen was drawn.
+  it('a "Join waitlist" press stops on /cart when a class now has room, filing nothing', async () => {
+    const entry = makeMixedEntry(true);
+
+    await expect(entry.submitMixed()).resolves.toEqual({
+      kind: 'reviewOnCart',
+      message:
+        'Good news: a spot opened in Novice Interior, so it is no longer a waitlist request. Nothing was entered. Your cart shows the price: pay to claim the spot, or remove it.',
+    });
+    expect(entry.deps.navigate).toHaveBeenCalledWith('/cart?showId=show-1');
+    expect(entry.addToWaitlist).not.toHaveBeenCalled();
+    expect(createEntryCheckoutSessionMock).not.toHaveBeenCalled();
+    // Every line stays on the cart, so /cart shows the open class with its price.
+    expect(entry.getItems().map(item => item.class_id)).toEqual(['class-open', 'class-full']);
+  });
+
+  it('a "Join waitlist" press files every request and never opens Stripe while all are full', async () => {
+    fetchCartCapacityMock.mockResolvedValue({
+      judgeDays: [],
+      classSpots: [
+        { classId: 'class-open', availableSpots: 0 },
+        { classId: 'class-full', availableSpots: 0 },
+      ],
+      waitlistClassIds: ['class-open', 'class-full'],
+    });
+    const entry = makeMixedEntry(true);
+
+    await expect(entry.submitMixed()).resolves.toEqual({ kind: 'navigated' });
+    expect(entry.addToWaitlist).toHaveBeenCalledTimes(2);
+    expect(createEntryCheckoutSessionMock).not.toHaveBeenCalled();
+    expect(entry.deps.navigate).toHaveBeenCalledWith(
+      expect.stringMatching(/^\/checkout\/success\?waitlist=1/)
+    );
   });
 });
 

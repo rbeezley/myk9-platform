@@ -8,23 +8,15 @@ import type {
 } from '@myk9/secretary';
 import { useVisibilitySettings } from '@/hooks/queries/useVisibilitySettings';
 import { useAuthContext } from '@/hooks/useAuthContext';
-import { UserRole } from '@/types/auth-types';
 
-/**
- * Club admins and chairmen count as staff here: the server already sends them unmasked results for
- * their own club's shows (`can_view_scores`) and masks every other show's, so hiding on the client
- * would only blank what they may see (MYK9-2709). The server stays the guard.
- */
-export function mapUserRole(auth: {
+function mapUserRole(auth: {
   isAdmin: boolean;
   isSecretary: boolean;
   isJudge: boolean;
-  hasRole: (role: UserRole) => boolean;
 }): VisibilityUserRole {
   if (auth.isAdmin) return 'admin';
   if (auth.isSecretary) return 'secretary';
   if (auth.isJudge) return 'judge';
-  if (auth.hasRole(UserRole.CLUB_ADMIN) || auth.hasRole(UserRole.CHAIRMAN)) return 'secretary';
   return 'exhibitor';
 }
 

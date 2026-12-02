@@ -112,9 +112,10 @@ export function CartSummary({
   // One timeout at the closing instant (re-armed after each wake), so Pay turns off at the
   // moment the server starts refusing rather than up to a minute later.
   useEffect(() => {
-    if (closesAtMs === null) return;
-    const wait = closesAtMs - Date.now();
-    if (wait <= 0) return;
+    // Wake for any close the stored clock has not reached, even one refreshed data has already
+    // put in the past, so Pay never stays on behind a stale clock.
+    if (closesAtMs === null || closesAtMs <= now) return;
+    const wait = Math.max(0, closesAtMs - Date.now());
     const id = setTimeout(() => setNow(Date.now()), Math.min(wait + 250, MAX_TIMEOUT_MS));
     return () => clearTimeout(id);
   }, [closesAtMs, now]);

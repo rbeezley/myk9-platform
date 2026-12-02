@@ -31,6 +31,24 @@ describe('useEntryCloseNow', () => {
     expect(isOrderEntryClosePast(order, result.current)).toBe(true);
   });
 
+  it('wakes at once when the show zone arrives after the close has passed', () => {
+    // No zone yet: the fallback (the last zone to roll over) puts the close hours away.
+    const { result, rerender } = renderHook(({ orders }) => useEntryCloseNow(orders, true), {
+      initialProps: { orders: [{ ...order, entryWindowTimezone: '' }] },
+    });
+    act(() => {
+      vi.setSystemTime(new Date('2026-09-01T22:10:00Z')); // 5:10 PM Chicago, past the close
+    });
+    rerender({ orders: [order] });
+    expect(isOrderEntryClosePast(order, result.current)).toBe(false);
+
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+
+    expect(isOrderEntryClosePast(order, result.current)).toBe(true);
+  });
+
   it('schedules nothing when the caller supplies its own clock', () => {
     const orders = [order];
     renderHook(() => useEntryCloseNow(orders, false));

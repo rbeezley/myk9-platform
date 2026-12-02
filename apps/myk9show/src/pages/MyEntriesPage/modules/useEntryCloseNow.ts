@@ -28,8 +28,12 @@ export function useEntryCloseNow(
         },
         order.entryWindowTimezone || LAST_ZONE_TO_ROLL_OVER
       ).closesAt;
-      const ahead = closesAt ? closesAt.getTime() - current : 0;
-      if (ahead > 0 && (wait === null || ahead < wait)) wait = ahead;
+      // A close the stored clock has not reached yet still needs a wake, even when it is
+      // already past on the wall clock: the show's zone can arrive after its deadline, and
+      // skipping that close would leave Edit and Change class on until a remount.
+      if (!closesAt || closesAt.getTime() <= now.getTime()) continue;
+      const ahead = Math.max(0, closesAt.getTime() - current);
+      if (wait === null || ahead < wait) wait = ahead;
     }
     if (wait === null) return;
     const id = setTimeout(() => setNow(new Date()), Math.min(wait + 250, MAX_TIMEOUT_MS));

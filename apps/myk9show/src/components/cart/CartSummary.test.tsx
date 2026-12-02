@@ -125,19 +125,20 @@ describe('CartSummary — entries-closed gating', () => {
 
     it('closes a mounted cart at the closing instant without a remount', () => {
       vi.useFakeTimers();
-      vi.setSystemTime(new Date('2026-06-30T21:59:00Z'));
+      // Mounted between minute ticks: a 60 s poll would not wake until 22:01:30Z.
+      vi.setSystemTime(new Date('2026-06-30T21:59:30Z'));
       storeState.cart = cartClosingAtFive();
 
       render(<CartSummary onCheckout={() => {}} />);
       expect(screen.queryByText('Entries are closed for this show')).not.toBeInTheDocument();
 
       act(() => {
-        vi.advanceTimersByTime(60 * 1000 + 500); // to 22:00:00.5Z, before the 22:01Z close
+        vi.advanceTimersByTime(30 * 1000 + 500); // to 22:00:00.5Z, before the 22:01Z close
       });
       expect(screen.queryByText('Entries are closed for this show')).not.toBeInTheDocument();
 
       act(() => {
-        vi.advanceTimersByTime(61 * 1000); // past 22:01Z and the timer
+        vi.advanceTimersByTime(61 * 1000); // to 22:01:01.5Z: past the close, before a poll tick
       });
       expect(screen.getByText('Entries are closed for this show')).toBeInTheDocument();
     });

@@ -142,10 +142,6 @@ function mapReportEntry(
       : {}),
     ...(e.discount_amount != null ? { discountAmount: Number(e.discount_amount) } : {}),
     ...(e.refund_amount != null ? { refundAmount: Number(e.refund_amount) } : {}),
-    ...(registration?.id ? { enrollmentId: registration.id } : {}),
-    ...(registration?.refund_amount != null
-      ? { enrollmentRefundAmount: Number(registration.refund_amount) }
-      : {}),
     ...(e.comped != null ? { comped: Boolean(e.comped) } : {}),
     ...(e.card_paid === true ? { cardPaid: true } : {}),
     // MYK9-639: carried so the report can follow a move-up back to the entry

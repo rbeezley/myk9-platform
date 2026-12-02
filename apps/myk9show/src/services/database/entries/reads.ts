@@ -61,8 +61,7 @@ import { joinRowsOrEmpty } from '../_shared/readRows';
 
 const ENROLLMENT_FINANCIAL_SELECT = `
         id,
-        payment_status,
-        refund_amount
+        payment_status
       `;
 
 async function loadDogsMap(): Promise<Map<string, ReplicatedDog>> {

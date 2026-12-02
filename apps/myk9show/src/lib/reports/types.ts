@@ -55,13 +55,6 @@ export interface ReportEntry {
   cardPaid?: boolean;
   discountAmount?: number;
   refundAmount?: number;
-  /**
-   * MYK9-2708: the entry form this entry belongs to and the desk refund recorded
-   * on it. A desk refund lives on the form, never on the entry, so the Financial
-   * Report assigns it to the form's lines (`applyFormDeskRefunds`).
-   */
-  enrollmentId?: string;
-  enrollmentRefundAmount?: number;
   comped?: boolean;
   /**
    * MYK9-639: set on the DESTINATION of a move-up, pointing at the entry whose
@@ -150,10 +143,7 @@ export type ReportDbEntry = DbEntry & {
   /** Canonical assigned-handler-first identity attached by the entry read boundary. */
   handler_identity?: ProjectedEntryHandler;
   registration?: {
-    id?: string | null;
     payment_status?: string | null;
-    /** MYK9-2708: desk money handed back on this entry form (dollars). */
-    refund_amount?: number | string | null;
   } | null;
   /**
    * MYK9-570 / MYK9-664: the handler's name and the junior flag this entry

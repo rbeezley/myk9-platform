@@ -509,56 +509,47 @@ describe('money from pulled and withdrawn entries (MYK9-2708)', () => {
   });
 });
 
-// MYK9-2708 review: a desk refund is stored on the entry form, and the server's
-// cascade marks the form's entries 'refunded' with no amount of their own.
-describe('desk refunds recorded on the entry form (MYK9-2708)', () => {
-  const deskRefunded = (overrides: Partial<ReportEntry>) =>
-    entry({
-      entryFee: 30,
-      paymentStatus: 'refunded',
-      paymentMethod: 'check',
-      enrollmentPaymentStatus: PaymentStatus.PARTIAL_REFUND,
-      enrollmentId: 'form-1',
-      ...overrides,
-    });
+// MYK9-2708 review: a desk refund lives on the entry form, and the server's
+// cascade marks the form's desk-paid entries 'refunded' with no amount, even
+// an unpaid one, and leaves them so after a later payment. Such a status cannot
+// say what a pulled or withdrawn dog kept, so the line stays off, as before.
+describe('pulled and withdrawn lines whose status came from the form (MYK9-2708)', () => {
+  const cascaded = (overrides: Partial<ReportEntry>) =>
+    entry({ entryFee: 30, paymentStatus: 'refunded', paymentMethod: 'check', ...overrides });
 
-  it('gives a withdrawn dog the refund its form paid back, not the dog still entered', () => {
+  it('leaves off a withdrawn dog refunded at the desk while its form is part refunded', () => {
     const totals = calculateFinancialReportTotals([
-      deskRefunded({ id: 'withdrawn', entryStatus: 'withdrawn', enrollmentRefundAmount: 30 }),
-      deskRefunded({ id: 'entered', enrollmentRefundAmount: 30 }),
+      cascaded({
+        id: 'w',
+        entryStatus: 'withdrawn',
+        enrollmentPaymentStatus: PaymentStatus.PARTIAL_REFUND,
+      }),
+      cascaded({ id: 'b', enrollmentPaymentStatus: PaymentStatus.PARTIAL_REFUND }),
     ]);
-
-    expect(totals.summary).toMatchObject({
-      count: 1,
-      collected: 60,
-      refunded: 30,
-      netRetained: 30,
-    });
-    expect(totals.lines.map(line => [line.entry.id, line.refunded, line.netRetained])).toEqual([
-      ['withdrawn', 30, 0],
-      ['entered', 0, 30],
-    ]);
+    expect(totals.lines.map(line => line.entry.id)).toEqual(['b']);
   });
 
-  it('prints only what a single withdrawn dog kept after a part refund', () => {
+  it('prints no phantom refund after the form is paid again', () => {
     const totals = calculateFinancialReportTotals([
-      deskRefunded({ id: 'withdrawn', entryStatus: 'withdrawn', enrollmentRefundAmount: 20 }),
+      cascaded({
+        id: 'w',
+        entryStatus: 'withdrawn',
+        enrollmentPaymentStatus: PaymentStatus.PAID_BY_CHECK,
+      }),
     ]);
-
-    expect(totals.summary).toMatchObject({
-      count: 0,
-      collected: 30,
-      refunded: 20,
-      netRetained: 10,
-    });
+    expect(totals.lines).toEqual([]);
+    expect(totals.summary).toMatchObject({ collected: 0, refunded: 0, netRetained: 0 });
   });
 
-  it('spreads a refund larger than one fee across the form, never past what it collected', () => {
+  it('still prints a withdrawn dog refunded through Stripe, which carries its own amount', () => {
     const totals = calculateFinancialReportTotals([
-      deskRefunded({ id: 'a', entryStatus: 'withdrawn', enrollmentRefundAmount: 45 }),
-      deskRefunded({ id: 'b', enrollmentRefundAmount: 45 }),
+      cascaded({
+        id: 'w',
+        entryStatus: 'withdrawn',
+        paymentMethod: 'credit_card',
+        refundAmount: 30,
+      }),
     ]);
-
-    expect(totals.summary).toMatchObject({ collected: 60, refunded: 45, netRetained: 15 });
+    expect(totals.summary).toMatchObject({ count: 0, collected: 30, refunded: 30, netRetained: 0 });
   });
 });

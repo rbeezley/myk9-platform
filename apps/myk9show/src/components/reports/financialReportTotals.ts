@@ -13,7 +13,6 @@ import {
   type MoneyRootProblem,
 } from '@/features/financial/moneyRoot';
 import type { ReportEntry } from '@/lib/reports/types';
-import { applyFormDeskRefunds } from './financialReportFormRefunds';
 
 export { isSupersededMoveUpEntry };
 
@@ -44,6 +43,13 @@ export interface FinancialReportLine {
    * is not an entry, so it adds nothing to `count` (MYK9-2708).
    */
   countsAsEntry: boolean;
+  /**
+   * True when the entry's own row settles its money: paid by check, cash or
+   * card, or refunded with its own Stripe refund amount. False when the status
+   * came from the entry form's cascade (a desk refund marks every desk-paid
+   * entry 'refunded' with no amount), which cannot say what this dog kept.
+   */
+  hasOwnMoney: boolean;
 }
 
 export interface FinancialReportBucket {
@@ -256,19 +262,34 @@ export function buildFinancialReportLine(
     paymentLabel: getFinancialPaymentLabel(moneyRoot),
     paymentStatus: getEffectivePaymentStatus(moneyRoot),
     countsAsEntry: isEntryIncludedInFinancialReport(entry),
+    hasOwnMoney:
+      explicitRefund > 0 || OWN_PAID_STATUSES.has(getEffectivePaymentStatus(moneyRoot) ?? ''),
   };
 }
 
+// Paid dispositions an entry row holds for itself. 'refunded' and
+// 'partial_refund' are left out: without the entry's own refund amount they
+// are the entry form's cascade, not this entry's money (MYK9-2708).
+const OWN_PAID_STATUSES: ReadonlySet<string> = new Set([
+  'paid',
+  PaymentStatus.PAID_ONLINE,
+  PaymentStatus.PAID_BY_CHECK,
+  PaymentStatus.PAID_BY_CASH,
+]);
+
 /**
- * A line belongs on the report when it counts as an entry, or when it carries
- * money the club took or gave back: a pulled fee is kept, a withdrawal may be
- * refunded (MYK9-2708). The superseded half of a move-up never does: its money
- * already reaches the report through its live descendant (MYK9-639).
+ * A line belongs on the report when it counts as an entry, or when a pulled,
+ * withdrawn or not-accepted entry carries money its own row settles: a kept
+ * fee, or a Stripe refund (MYK9-2708). A desk refund lives on the entry form,
+ * not the entry, so a line whose status came from the form's cascade stays off
+ * rather than print a fee as kept or a refund that never happened. The
+ * superseded half of a move-up never does: its money already reaches the
+ * report through its live descendant (MYK9-639).
  */
 export function isLineOnFinancialReport(line: FinancialReportLine): boolean {
   if (line.countsAsEntry) return true;
   if (normalize(line.entry.entryStatus) === 'moved') return false;
-  return line.collected > 0 || line.refunded > 0;
+  return line.hasOwnMoney && (line.collected > 0 || line.refunded > 0);
 }
 
 function emptyBucket(label: string): FinancialReportBucket {
@@ -312,9 +333,8 @@ function sortBuckets(a: FinancialReportBucket, b: FinancialReportBucket): number
 }
 
 /**
- * One line per live run, with each entry form's desk refund assigned to its
- * lines (MYK9-2708), before any filtering. The accounting projection reads the
- * same lines, so the two can never disagree about a refund.
+ * One line per live run, before any filtering. The accounting projection reads
+ * the same lines, so the two can never disagree about a line's money.
  */
 export function buildFinancialReportLines(entries: ReportEntry[]): {
   lines: FinancialReportLine[];
@@ -327,7 +347,7 @@ export function buildFinancialReportLines(entries: ReportEntry[]): {
   const lines = attribution.live.map(entry =>
     buildFinancialReportLine(entry, attribution.rootById.get(entry.id) ?? entry)
   );
-  return { lines: applyFormDeskRefunds(lines, attribution.rootById), attribution };
+  return { lines, attribution };
 }
 
 export function calculateFinancialReportTotals(entries: ReportEntry[]): FinancialReportTotals {

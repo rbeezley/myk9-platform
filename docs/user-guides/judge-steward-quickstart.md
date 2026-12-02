@@ -115,6 +115,12 @@ A class with two or three areas shows one time field per area under the timer, l
 3. Before you tap **Save**, check that every area's field has a time.
 4. Choose the result and tap **Save**. On the **Score Confirmation** screen, check each area time and the total before **Confirm & Submit**. An area showing "--" was not recorded: tap **Cancel** and fix it.
 
+### Fix a score you already saved
+
+> **Watch:** [How to fix a score (1 min 36 s)](https://youtu.be/p9M9B5H0MFs)
+
+Tap **Correct** on the **Saved:** line to reopen the sheet with what you entered. Change it, then **Save** and **Confirm & Submit** again.
+
 ---
 
 ## When the signal drops

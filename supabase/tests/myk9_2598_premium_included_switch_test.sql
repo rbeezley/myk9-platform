@@ -95,6 +95,7 @@ INSERT INTO premium_writes (tbl, ins, upd) VALUES
    $q$UPDATE public.manual_results SET show_name = 'Renamed Trial' WHERE dog_id = %L$q$);
 
 -- Builds the INSERT for a table: tables with owner_id take (dog, owner); others (dog).
+-- owner_id on those six tables is the auth user id (auth.uid()), not people.id.
 CREATE FUNCTION pg_temp.ins_sql(p_tbl text, p_dog uuid, p_owner uuid) RETURNS text
 LANGUAGE sql AS $$
   SELECT CASE WHEN w.ins LIKE '%owner_id%' THEN format(w.ins, p_dog, p_owner)
@@ -123,7 +124,7 @@ BEGIN
   FOR r IN SELECT tbl FROM premium_writes ORDER BY tbl LOOP
     BEGIN
       EXECUTE pg_temp.ins_sql(r.tbl, '00000000-0000-0000-0000-000000259851',
-                              '00000000-0000-0000-0000-000000259811');
+                              '00000000-0000-0000-0000-000000259801');
       RAISE EXCEPTION 'FAIL switch off: plain owner inserted into %', r.tbl;
     EXCEPTION WHEN insufficient_privilege THEN
       v_refused := v_refused + 1;
@@ -157,7 +158,7 @@ BEGIN
   END IF;
   FOR r IN SELECT tbl, upd FROM premium_writes ORDER BY tbl LOOP
     EXECUTE pg_temp.ins_sql(r.tbl, '00000000-0000-0000-0000-000000259851',
-                            '00000000-0000-0000-0000-000000259811');
+                            '00000000-0000-0000-0000-000000259801');
     EXECUTE format(r.upd, '00000000-0000-0000-0000-000000259851');
     GET DIAGNOSTICS v_rows = ROW_COUNT;
     IF v_rows <> 1 THEN
@@ -169,13 +170,15 @@ END;
 $$;
 
 -- C. Switch ON: ownership is not weakened — no write to another person's dog.
+-- The record owner stays the caller's own auth user id, so only the dog differs:
+-- a refusal here proves the dog check, not the owner_id check.
 DO $$
 DECLARE r record; v_refused int := 0;
 BEGIN
   FOR r IN SELECT tbl FROM premium_writes ORDER BY tbl LOOP
     BEGIN
       EXECUTE pg_temp.ins_sql(r.tbl, '00000000-0000-0000-0000-000000259852',
-                              '00000000-0000-0000-0000-000000259812');
+                              '00000000-0000-0000-0000-000000259801');
       RAISE EXCEPTION 'FAIL switch on: owner wrote to another person''s dog in %', r.tbl;
     EXCEPTION WHEN insufficient_privilege THEN
       v_refused := v_refused + 1;

@@ -241,6 +241,44 @@ GRANT EXECUTE ON FUNCTION public.reserve_askq_query(text) TO authenticated;
 COMMENT ON FUNCTION public.reserve_askq_query(text) IS
   'MYK9-148: atomically reserves one real-account AskQ quota slot per UTC day; anonymous identities are denied. MYK9-2598: while platform_settings.premium_included is on, every account gets 10; off, a paid tier with a future expiry or an active founding/complimentary grant (has_paid_or_granted_premium) gets 50 and everyone else 10.';
 
+-- ---------------------------------------------------------------------------
+-- Dog ownership on the six owner_id tables (Codex review, PR #4737).
+-- Their INSERT/UPDATE policies checked only auth.uid() = owner_id, so a
+-- Premium account could attach a record to someone else's dog. Paid Premium
+-- kept that to a few accounts; the switch would open it to every account.
+-- Writes now also require the caller to own or co-own the row's dog, the
+-- predicate the health tables (vaccinations) already use. Policy names, roles,
+-- the UPDATE USING clause and the Premium check are unchanged. The six tables
+-- held no rows when this was written, so no existing row is stranded.
+-- ---------------------------------------------------------------------------
+DO $$
+DECLARE
+  r record;
+  v_check text := '((SELECT auth.uid()) = owner_id)'
+    || ' AND dog_id IN (SELECT d.id FROM public.dogs d'
+    || ' WHERE d.owner_id = (SELECT public.get_my_person_id())'
+    || ' OR d.co_owner_id = (SELECT public.get_my_person_id()))'
+    || ' AND (SELECT public.has_effective_premium_access(public.get_my_person_id()))';
+BEGIN
+  FOR r IN SELECT * FROM (VALUES
+    ('ofa_screenings',           'Users can create own OFA screenings',     'Users can update own OFA screenings'),
+    ('genetic_screenings',       'Users can create own genetic screenings', 'Users can update own genetic screenings'),
+    ('training_journal_entries', 'Users can create own training entries',   'Users can update own training entries'),
+    ('training_milestones',      'Users can create own milestones',         'Users can update own milestones'),
+    ('pedigree_ancestors',       'Users can create own pedigree ancestors', 'Users can update own pedigree ancestors'),
+    ('manual_results',           'Users can create own manual results',     'Users can update own manual results')
+  ) AS t(tbl, ins_policy, upd_policy)
+  LOOP
+    EXECUTE format('DROP POLICY IF EXISTS %I ON public.%I', r.ins_policy, r.tbl);
+    EXECUTE format('CREATE POLICY %I ON public.%I FOR INSERT WITH CHECK (%s)',
+      r.ins_policy, r.tbl, v_check);
+    EXECUTE format('DROP POLICY IF EXISTS %I ON public.%I', r.upd_policy, r.tbl);
+    EXECUTE format('CREATE POLICY %I ON public.%I FOR UPDATE USING ((SELECT auth.uid()) = owner_id) WITH CHECK (%s)',
+      r.upd_policy, r.tbl, v_check);
+  END LOOP;
+END
+$$;
+
 COMMIT;
 
 NOTIFY pgrst, 'reload schema';

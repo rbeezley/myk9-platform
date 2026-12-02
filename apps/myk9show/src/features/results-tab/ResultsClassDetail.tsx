@@ -21,7 +21,6 @@ import { coinFlipAction } from './coinFlipRows';
 import { useReserveBottomAbove } from '@/hooks/useReserveBottomAbove';
 import { useShowManageScope } from '@/hooks/useShowManageScope';
 import type { ResultsClassRow } from './buildResultsClassRows';
-import { useClassManualReleaseTiming } from './classManualReleaseTiming';
 import { HideResultsButton, hideBlockedReason } from './HideResultsButton';
 import { PrimaryWork } from './ResultsPrimaryWork';
 import { PrintStatusUnavailable } from './PrintStatusUnavailable';
@@ -190,7 +189,6 @@ export function ResultsClassDetail({
   // Same rule as the Fix link: only a scope RESOLVED as non-operator is refused; while it
   // resolves, the route guard is the safety net.
   const manageScope = useShowManageScope(showId);
-  const releaseTiming = useClassManualReleaseTiming(showId, row.id, row.trialId);
   const canOperate = !(manageScope.status === 'resolved' && !manageScope.canOperate);
   const embedded = useEmbeddedDetail();
   const { search } = useLocation();
@@ -273,7 +271,6 @@ export function ResultsClassDetail({
             hiding={hiding}
             blockedReason={hideBlockedReason({
               online,
-              timing: releaseTiming,
               busy: releasing || verifying,
             })}
             onHide={onHide}

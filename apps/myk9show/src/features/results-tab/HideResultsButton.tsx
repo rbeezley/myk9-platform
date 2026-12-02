@@ -1,4 +1,3 @@
-import type { ClassReleaseTiming } from './classManualReleaseTiming';
 import { Button } from '@/components/ui/button';
 import {
   AlertDialog,
@@ -14,23 +13,17 @@ import {
 
 /**
  * Why Hide results is held back for a released class, or null when it can be pressed. Offline
- * first, then what the visibility settings say, then another action in flight.
+ * first, then another action in flight. Every class shows results only once posted (MYK9-2709),
+ * so hiding always takes them back down; no visibility setting can make it a no-op.
  */
 export function hideBlockedReason({
   online,
-  timing,
   busy,
 }: {
   online: boolean;
-  timing: ClassReleaseTiming;
   busy: boolean;
 }): string | null {
   if (!online) return 'Needs a connection to hide results.';
-  if (timing === 'unknown') return "Checking this class's visibility settings.";
-  if (timing === 'unreadable') return "Could not read this class's visibility settings.";
-  if (timing === 'not-manual') {
-    return 'This class shows results as they are scored. Set it to After Review in Visibility settings to hide them.';
-  }
   return busy ? 'Wait for the current action to finish.' : null;
 }
 

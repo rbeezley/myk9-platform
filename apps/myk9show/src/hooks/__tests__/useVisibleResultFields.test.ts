@@ -1,6 +1,7 @@
 import { resolveVisibilityCascade, getVisibleResultFields, PRESET_CONFIGS } from '@myk9/secretary';
 import type { VisibilitySettings } from '@myk9/secretary';
-import { deriveClassState, postedOnlyResultFields } from '../useVisibleResultFields';
+import { UserRole } from '@/types/auth-types';
+import { deriveClassState, mapUserRole, postedOnlyResultFields } from '../useVisibleResultFields';
 
 const NONE = { showPlacement: false, showQualification: false, showTime: false, showFaults: false };
 const ALL = { showPlacement: true, showQualification: true, showTime: true, showFaults: true };
@@ -19,6 +20,23 @@ describe('postedOnlyResultFields (MYK9-2709: one rule for every show)', () => {
     for (const role of ['judge', 'admin', 'secretary'] as const) {
       expect(postedOnlyResultFields('in_progress', role)).toEqual(ALL);
     }
+  });
+});
+
+describe('mapUserRole', () => {
+  const base = { isAdmin: false, isSecretary: false, isJudge: false };
+  const holding =
+    (...roles: UserRole[]) =>
+    (role: UserRole) =>
+      roles.includes(role);
+
+  it('treats a club admin or chairman as staff: the server already sends them their club results', () => {
+    expect(mapUserRole({ ...base, hasRole: holding(UserRole.CLUB_ADMIN) })).toBe('secretary');
+    expect(mapUserRole({ ...base, hasRole: holding(UserRole.CHAIRMAN) })).toBe('secretary');
+  });
+
+  it('keeps a plain exhibitor an exhibitor', () => {
+    expect(mapUserRole({ ...base, hasRole: holding(UserRole.EXHIBITOR) })).toBe('exhibitor');
   });
 });
 

@@ -20,6 +20,7 @@ vi.mock('@/hooks/useAuthContext', () => ({
     isExhibitor: true,
     isSecretary: false,
     isJudge: false,
+    hasRole: () => false,
     user: { id: 'test-user' },
   }),
 }));

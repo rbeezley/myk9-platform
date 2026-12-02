@@ -69,13 +69,6 @@ describe('resolveCatalogResult', () => {
     );
   });
 
-  // Replication hands placements over as strings (Codex P2 on #MYK9-1009).
-  it('reads the legacy DQ placement marker, as a string, when no result is stored', () => {
-    expect(resolveCatalogResult(entry({ finalPlacement: '10000' as unknown as number }))).toBe(
-      'DQ'
-    );
-  });
-
   // The scoring editor records a withdrawal as a result, leaving entry_status alone.
   it('prints a withdrawal recorded as a result', () => {
     expect(resolveCatalogResult(entry({ entryStatus: 'confirmed', resultText: 'withdrawn' }))).toBe(
@@ -267,11 +260,13 @@ describe('entries awaiting a registration number (MYK9-1162)', () => {
   });
 });
 
-describe('legacy DQ placement marker with a default result', () => {
-  it.each([null, 'pending'])('prints DQ for placement 10000 when the result is %s', resultText => {
-    expect(resolveCatalogResult(entry({ resultText, finalPlacement: 10000 }))).toBe('DQ');
-    expect(
-      resolveCatalogResult(entry({ resultText, finalPlacement: '10000' as unknown as number }))
-    ).toBe('DQ');
-  });
+describe('the legacy DQ placement marker', () => {
+  // The AKC submission ignores the placement sentinel, so the paper does too: the result is the
+  // stored one, and a row with none is unscored on both.
+  it.each([null, 'pending'])(
+    'does not turn placement 10000 into DQ when the result is %s',
+    resultText => {
+      expect(resolveCatalogResult(entry({ resultText, finalPlacement: 10000 }))).toBe('');
+    }
+  );
 });

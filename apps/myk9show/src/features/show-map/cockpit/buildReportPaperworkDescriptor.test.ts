@@ -195,3 +195,43 @@ describe('buildReportPaperworkDescriptor: a lifecycle change alters the results 
     );
   });
 });
+
+describe('buildReportPaperworkDescriptor: the results sheet fingerprints only the rows it prints', () => {
+  const row = (id: string, patch: Record<string, unknown>) =>
+    ({
+      id,
+      class_id: 'class-1',
+      dog_id: `dog-${id}`,
+      armband: '200',
+      result_status: 'pending',
+      entry_status: 'confirmed',
+      check_in_status: 'checked-in',
+      ...patch,
+    }) as unknown as DbEntry;
+  const fingerprint = (entries: DbEntry[]) =>
+    buildReportPaperworkDescriptor({
+      assignedJudges: [],
+      reportId: 'results-sheet',
+      scope: SCOPE,
+      classes: [CLASS],
+      entries,
+    })?.fingerprint;
+
+  it('ignores a draft entry, which is on no sheet', () => {
+    expect(fingerprint([row('a', {})])).toBe(
+      fingerprint([row('a', {}), row('b', { entry_status: 'draft' })])
+    );
+  });
+
+  it('ignores a moved-up source row', () => {
+    expect(fingerprint([row('a', {})])).toBe(
+      fingerprint([row('a', {}), row('b', { entry_status: 'moved' })])
+    );
+  });
+
+  it('changes when a withdrawn dog is added, since the sheet lists it', () => {
+    expect(fingerprint([row('a', {})])).not.toBe(
+      fingerprint([row('a', {}), row('b', { entry_status: 'withdrawn' })])
+    );
+  });
+});

@@ -13,6 +13,11 @@ export interface ArmbandLabelEntry {
   handler: string;
   trialDate: string;
   isDayOfShow: boolean;
+  /** `entries.entry_status`; with `checkInStatus` it decides whether the dog is withdrawn or pulled. */
+  entryStatus?: string | null;
+  checkInStatus?: string | null;
+  /** `entries.result_status`: a withdrawal recorded as a scoring result. */
+  resultStatus?: string | null;
 }
 
 export interface ArmbandLabelItem {

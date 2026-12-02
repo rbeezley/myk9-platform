@@ -83,6 +83,31 @@ describe('ShowCatalog', () => {
     expect(rows[1]).toHaveTextContent('Buddy');
   });
 
+  it('lists a withdrawn dog marked Withdrawn at the bottom, after the running dogs (MYK9-2684)', () => {
+    const [max, buddy] = baseProps.entries;
+    const withdrawn = {
+      ...buddy,
+      id: 'e3',
+      armband: '104',
+      callName: 'Rosie',
+      entryStatus: 'withdrawn',
+      withdrawalReasonCode: 'in_season',
+    };
+    render(<ShowCatalog {...baseProps} entries={[withdrawn, max, buddy]} />);
+    const rows = screen.getAllByRole('row');
+    expect(rows).toHaveLength(4);
+    expect(rows[1]).toHaveTextContent('Buddy');
+    expect(rows[2]).toHaveTextContent('Max');
+    expect(rows[3]).toHaveTextContent('Rosie');
+    expect(rows[3]).toHaveTextContent('Withdrawn');
+    expect(rows[1]).not.toHaveTextContent('Withdrawn');
+  });
+
+  it('adds no Status column when nobody is withdrawn or pulled', () => {
+    render(<ShowCatalog {...baseProps} />);
+    expect(screen.queryByRole('columnheader', { name: 'Status' })).not.toBeInTheDocument();
+  });
+
   it('shows class info for each entry', () => {
     render(<ShowCatalog {...baseProps} />);
     expect(screen.getByText('Buried Novice')).toBeInTheDocument();

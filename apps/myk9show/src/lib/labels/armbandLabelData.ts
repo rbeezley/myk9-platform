@@ -1,12 +1,24 @@
 import type { ArmbandLabelEntry, ArmbandLabelItem, LabelFilterConfig } from './armbandLabelTypes';
 import { armbandInSelection } from './armbandSelection';
 import type { ReportScope } from '@/lib/reports/types';
+import { outOfClassMark } from '@/lib/reports/runSheetEntries';
 
 export function selectArmbandLabelEntries(
   entries: readonly ArmbandLabelEntry[],
   scope: ReportScope
 ): ArmbandLabelEntry[] {
   const scoped = entries.filter(entry => {
+    // MYK9-2684: no label for a dog that is withdrawn or pulled in this class (a dog still
+    // running another class that day keeps its label through that class's entry).
+    if (
+      outOfClassMark({
+        entryStatus: entry.entryStatus,
+        checkInStatus: entry.checkInStatus,
+        resultText: entry.resultStatus,
+      })
+    ) {
+      return false;
+    }
     if (scope.kind === 'class') return entry.classId === scope.classId;
     if (scope.kind === 'trial') return entry.trialId === scope.trialId;
     return true;

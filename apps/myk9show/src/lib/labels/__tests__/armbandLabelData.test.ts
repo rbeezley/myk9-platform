@@ -145,6 +145,26 @@ describe('prepareArmbandLabelItems', () => {
     expect(selectArmbandLabelEntries([...rows].reverse(), scope)[0].handler).toBe('Jane');
   });
 
+  it('prints no label for a withdrawn or pulled entry, but keeps a dog still running another class (MYK9-2684)', () => {
+    const base = entries[0];
+    const rows: ArmbandLabelEntry[] = [
+      { ...base, id: 'w', dogId: 'dog-w', armband: 104, entryStatus: 'withdrawn' },
+      { ...base, id: 'p', dogId: 'dog-p', armband: 105, checkInStatus: 'pulled' },
+      { ...base, id: 'r', dogId: 'dog-r', armband: 106, resultStatus: 'withdrawn' },
+      { ...base, id: 'k1', dogId: 'dog-k', armband: 107, entryStatus: 'withdrawn' },
+      {
+        ...base,
+        id: 'k2',
+        dogId: 'dog-k',
+        armband: 107,
+        classId: 'class-9',
+        entryStatus: 'confirmed',
+      },
+    ];
+    const picked = selectArmbandLabelEntries(rows, { kind: 'show', showId: 'show-1' });
+    expect(picked.map(entry => entry.armband)).toEqual([107]);
+  });
+
   it('carries the breed through to the printed item', () => {
     expect(prepareArmbandLabelItems(entries).every(item => item.breed === 'Beagle')).toBe(true);
   });

@@ -16,6 +16,7 @@ import { formatTrialLabel } from '@myk9/core';
 import { getRegistrySportName, resolveConfiguredRegistryId } from '@/features/registries';
 import { sortClassesForAkcCatalog } from '@/lib/reports/catalogClassOrder';
 import { formatCatalogDate } from '@/lib/reports/catalogFields';
+import { outOfClassMark, withOutOfClassLast } from '@/lib/reports/runSheetEntries';
 import { AkcMarkedCatalogTable } from './AkcMarkedCatalogClass';
 
 function trialHeading(
@@ -64,9 +65,10 @@ export const ResultCatalog: React.FC<ReportProps> = ({
   }
 
   function sortClassEntries(classEntries: ReportEntry[]): ReportEntry[] {
-    if (sortOrder === 'armband') return sortByArmband(classEntries);
-    if (sortOrder === 'handler') return sortByHandler(classEntries);
-    return sortByPlacement(classEntries); // default: 'placement'
+    // MYK9-2684: withdrawn and pulled dogs sit at the bottom of the class, as on the check-in sheet.
+    if (sortOrder === 'armband') return withOutOfClassLast(sortByArmband(classEntries));
+    if (sortOrder === 'handler') return withOutOfClassLast(sortByHandler(classEntries));
+    return withOutOfClassLast(sortByPlacement(classEntries)); // default: 'placement'
   }
 
   // A class is AKC when its trial names AKC; a trial with no registry falls back
@@ -144,8 +146,9 @@ export const ResultCatalog: React.FC<ReportProps> = ({
                       </thead>
                       <tbody>
                         {classEntries.map(entry => {
-                          const qualified = isQualified(entry);
-                          const statusText = getResultStatusText(entry);
+                          const mark = outOfClassMark(entry);
+                          const qualified = !mark && isQualified(entry);
+                          const statusText = mark ?? getResultStatusText(entry);
                           const placement =
                             entry.finalPlacement && entry.finalPlacement < 9000
                               ? entry.finalPlacement

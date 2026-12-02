@@ -87,6 +87,31 @@ describe('ResultCatalog', () => {
     expect(rows[1]).toHaveTextContent('Buddy');
   });
 
+  it('lists a withdrawn dog marked Withdrawn at the bottom of the class in every sort (MYK9-2684)', () => {
+    const [max, buddy] = baseProps.entries;
+    const withdrawn = {
+      ...buddy,
+      id: 'e3',
+      armband: '100',
+      callName: 'Rosie',
+      finalPlacement: null,
+      resultText: null,
+      isScored: false,
+      entryStatus: 'withdrawn',
+      withdrawalReasonCode: 'in_season',
+    };
+    for (const sortOrder of ['placement', 'armband', 'handler'] as const) {
+      const { unmount } = render(
+        <ResultCatalog {...baseProps} sortOrder={sortOrder} entries={[withdrawn, max, buddy]} />
+      );
+      const rows = screen.getAllByRole('row');
+      expect(rows).toHaveLength(4);
+      expect(rows[3]).toHaveTextContent('Rosie');
+      expect(rows[3]).toHaveTextContent('Withdrawn');
+      unmount();
+    }
+  });
+
   it('renders empty state when no entries', () => {
     render(<ResultCatalog {...baseProps} entries={[]} />);
     expect(screen.getByText(/no results/i)).toBeInTheDocument();

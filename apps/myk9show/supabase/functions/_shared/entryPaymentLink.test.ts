@@ -155,4 +155,14 @@ describe('buildEntryPaymentLinkSession', () => {
       buildEntryPaymentLinkSession({ ...base, withdrawalPolicyText: 'x'.repeat(1201) })
     ).toThrow(/Stripe allows 1200/);
   });
+
+  it('MYK9-2681: names the waitlist claimant as the Stripe customer, so Checkout fills in their email', () => {
+    expect(buildEntryPaymentLinkSession({ ...base, customerId: 'cus_claimant' }).customer).toBe(
+      'cus_claimant'
+    );
+  });
+
+  it('names no customer on a link with no known payer', () => {
+    expect('customer' in buildEntryPaymentLinkSession(base)).toBe(false);
+  });
 });

@@ -33,6 +33,9 @@ export interface BuildEntryPaymentLinkInput {
   /** Withdrawal-policy disclosure shown to the PAYER on the Stripe page
    *  (custom_text.submit). Omitted → no custom_text. Stripe caps it at 1200 chars. */
   withdrawalPolicyText?: string;
+  /** MYK9-2681: the payer's Stripe customer (cus_...) when the link is a waitlist claim. Stripe
+   *  fills in their email, and the webhook files the order under their entry form. */
+  customerId?: string;
 }
 
 interface LineItem {
@@ -68,6 +71,8 @@ export interface EntryPaymentLinkSessionParams {
   /** Present only when a disclosure string is supplied — Stripe shows it above
    *  the Pay button, so the payer sees the policy before paying. */
   custom_text?: { submit: { message: string } };
+  /** Present only for a waitlist claim (customerId). */
+  customer?: string;
 }
 
 /** Stripe caps custom_text.submit.message at 1200 chars. */
@@ -152,5 +157,6 @@ export function buildEntryPaymentLinkSession(
       statement_descriptor_suffix: formatStatementDescriptorSuffix(input.entries[0].showName),
     },
     ...(disclosure ? { custom_text: { submit: { message: disclosure } } } : {}),
+    ...(input.customerId ? { customer: input.customerId } : {}),
   };
 }

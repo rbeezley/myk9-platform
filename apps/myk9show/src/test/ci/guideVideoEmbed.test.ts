@@ -65,19 +65,52 @@ describe('the guides carry each how-to video in its own section', () => {
 
   it.each([
     ['judge-steward-quickstart.md', '## See the run order', 'UBEsVB1ssag'],
-    ['judge-steward-quickstart.md', '## Score a dog', '1d6sVXNVDak'],
     ['judge-steward-quickstart.md', '## When the signal drops', 'ObID-sB29v4'],
     ['secretary-guide.md', '## 1 · Create a show, its trials, and its classes', 'IAltmLZVG9A'],
     ['secretary-guide.md', '## 3 · Edit a show, or reassign a judge', '2Loklv39bVI'],
     ['secretary-guide.md', '## 11 · Set the run order', 'mKj5PIHfAmY'],
     ['secretary-guide.md', '## 18 · Check dogs in', 'mKj5PIHfAmY'],
     ['secretary-guide.md', '## 23 · Release results to exhibitors', 'INYaO2cTmgw'],
+    ['exhibitor-guide.md', '## Section 2 — Create an Account', 'pXJmCfBGYBo'],
     ['exhibitor-guide.md', '## Section 3 — Add Your Dog', '3LBeFqQrNGg'],
     ['exhibitor-guide.md', '## Section 4 — Enter a Show', 'J2gw-w8I2gE'],
+    ['exhibitor-guide.md', '## Section 6 — See Your Place in the Run Order', 'fqcUTN1DS2I'],
+    ['exhibitor-guide.md', '## Section 8 — View Your Results', 'QHuL0m1iJqw'],
+    [
+      'exhibitor-guide.md',
+      '## Section 12 — Add a Club, Join One, or Ask for Secretary Access',
+      'iDptdrYdkWk',
+    ],
+    ['club-admin-guide.md', '## Section 3 — Appoint a Show Secretary', 'BNQ7XEewrhw'],
   ])('%s, "%s"', (file, heading, id) => {
     const html = embedGuideVideos(sectionOf(guide(file), heading));
     expect(html).toContain(`https://www.youtube-nocookie.com/embed/${id}`);
     expect(html.match(/<iframe /g)).toHaveLength(1);
+  });
+
+  // "Score a dog" holds two videos on purpose: scoring, and fixing a saved score under its own
+  // "Fix a score you already saved" subheading, so each video sits beside what it shows.
+  it('judge-steward-quickstart.md, "## Score a dog" holds the scoring video and the fix-a-score video', () => {
+    const section = sectionOf(guide('judge-steward-quickstart.md'), '## Score a dog');
+    const html = embedGuideVideos(section);
+    expect(html).toContain('https://www.youtube-nocookie.com/embed/1d6sVXNVDak');
+    expect(html).toContain('https://www.youtube-nocookie.com/embed/p9M9B5H0MFs');
+    expect(html.match(/<iframe /g)).toHaveLength(2);
+    const fix = section.slice(section.indexOf('### Fix a score you already saved'));
+    expect(fix).toContain('youtu.be/p9M9B5H0MFs');
+    expect(fix).not.toContain('youtu.be/1d6sVXNVDak');
+  });
+
+  // A video about show day cannot play at a ring with no signal, so its own Watch line says so.
+  it.each([
+    ['judge-steward-quickstart.md', 'p9M9B5H0MFs'],
+    ['exhibitor-guide.md', 'fqcUTN1DS2I'],
+  ])('%s marks the %s video for before show day', (file, id) => {
+    const line = guide(file)
+      .split('\n')
+      .find(l => l.includes(`youtu.be/${id}`));
+    expect(line).toMatch(/^> \*\*Watch before show day:\*\*/);
+    expect(line).toContain('The video needs a signal.');
   });
 
   // MYK9-2374: each role's overview video sits above its guide's first section.
@@ -111,6 +144,7 @@ describe('the guides carry each how-to video in its own section', () => {
     ['judge-steward-quickstart.md', 'myK9Show - Judges and Stewards', 'PLNz_qO-RIZtg'],
     ['secretary-guide.md', 'myK9Show - Secretaries', 'PLPE_AEgvi2AU'],
     ['exhibitor-guide.md', 'myK9Show - Exhibitors', 'PLf1-NSG71E4o'],
+    ['club-admin-guide.md', 'myK9Show - Clubs', 'PLaQC7JPEUmoE'],
   ])('%s links the "%s" playlist', (file, name, id) => {
     expect(sectionOf(guide(file), '## Still need help?')).toContain(
       `[${name}](https://www.youtube.com/playlist?list=${id})`

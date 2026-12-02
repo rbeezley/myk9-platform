@@ -43,12 +43,14 @@ When you're ready to enter, click **Enter This Show**. If you already have entri
 
 ## Section 2 — Create an Account
 
+> **Watch:** [How to create your account (1 min 10 s)](https://youtu.be/pXJmCfBGYBo)
+
 If this is your first time, you'll need an account before entering a show.
 
 1. From the show detail page, click **Enter This Show**.
-2. On the sign-in screen, click **Sign up** (under "Don't have an account?").
+2. On the sign-in screen, click **Create account** (under "Don't have an account?").
 3. Enter your first name, last name, email address and a password (at least 8 characters).
-4. Tick the box to agree to the Terms of Service and Privacy Policy, then click **Create account**.
+4. Tick the box to agree to the Terms of Service and Privacy Policy, then click **Create account**. The **Continue with Google** and **Continue with Apple** buttons stay greyed out until you tick that box too.
 5. Check your inbox for a confirmation email → click the link to verify your address. If it does not arrive, use **Resend email**.
 6. You're signed in and ready to enter.
 
@@ -164,6 +166,8 @@ Each show has an **Actions** menu: **Add Entry**, **Change handler or jump heigh
 
 ## Section 6 — See Your Place in the Run Order
 
+> **Watch before show day:** [Show day: find your run order and check in (1 min 13 s)](https://youtu.be/fqcUTN1DS2I) The video needs a signal.
+
 Before show day, open the show page (**Actions → View show page**) and choose the **My Entries** tab. **Where to be & when** lists each of your classes by day, with the start time, your armband number, and your place.
 
 On show day, a **Go to show day** button appears. Tap it, then **See all classes**. Open a class to see your dog and the other handlers' dogs in that class. Each dog has a **Favorite** control, so you can follow the dogs you care about.
@@ -197,9 +201,11 @@ On show day, a green banner reading **Show day is here** appears near the top of
 
 Tap **Go to show day** to open that show in Ringside. A **Where to be today** bar on the show also takes you there.
 
+In Ringside, **Your dogs today** shows your own dogs. You may land on it, or tap **Your dogs today** at the top of the class list. If you don't see it, check in from My Shows as described below. The page has one row for each of your dogs in each class. Once the run order is posted and the club lets you check yourself in, the row has a **Check in** button. After you check in, the row shows **View class** and, while your dog waits its turn, its place in line, such as Next up or 4th up.
+
 **Check in:**
 
-On the day of the trial, a class that is open for check-in shows a **Check in** link on its row, and the dog's card shows a **Check in for** button with the day's name. The **Check in** link checks in that one class. The **Check in for** button checks in each of the dog's classes that day that is open for check-in. If check-in is not open for a class, its row reads **check in with the secretary**. Before the day, it reads **Check in on the day**.
+On the day of the trial, on My Shows, a class that is open for check-in shows a **Check in** link on its row, and the dog's card shows a **Check in for** button with the day's name. The **Check in** link checks in that one class. The **Check in for** button checks in each of the dog's classes that day that is open for check-in. If check-in is not open for a class, its row reads **check in with the secretary**. Before the day, it reads **Check in on the day**.
 
 ![E-14: Entry card — a class row with the Check in link and the Check in for button](../screenshots/E-14.png)
 
@@ -213,6 +219,8 @@ Once you check in, the class row reads **checked in** and the dog's card shows *
 
 ## Section 8 — View Your Results
 
+> **Watch:** [How to see your results (1 min 17 s)](https://youtu.be/QHuL0m1iJqw)
+
 After the class is scored and the secretary releases results, they appear on your class row.
 
 ![E-16: My Shows — entry card showing a Q result badge and search time on the class row](../screenshots/E-16.png)
@@ -225,7 +233,7 @@ Each scored class shows:
 
 A result you have not opened yet shows a **New result** button. Tap it to reveal the result. After that, a **Result card** button opens it again. To see the whole class, open the class from the show page's **Results** tab.
 
-My Shows may ask whether to show your results publicly. Your answer is your account's setting, and a result appears publicly only if everyone linked to the entry and the show allow it.
+After a class releases its results and one of your dogs places, My Shows and **Your dogs today** may ask once whether to show your results publicly: **Show publicly** or **Keep private**. It asks only while you are online, only if you have not answered before, and not for a show whose club keeps results private. Your answer is your account's setting for all your dogs at every show; to change it later, go to your account. If you keep results private, other people see your dog as **Private entry** at its place on the show's **Results** tab, so the standings still add up. You, any co-owner and the dog's handler still see its name. A result appears publicly only if everyone linked to the entry and the show allow it.
 
 ![E-17: Class results page — placement table with scored entries](../screenshots/E-17.png)
 
@@ -280,6 +288,8 @@ Fields you can update include call name, breed, sex, date of birth, color, heigh
 ---
 
 ## Section 12 — Add a Club, Join One, or Ask for Secretary Access
+
+> **Watch:** [How to add your club (1 min 30 s)](https://youtu.be/iDptdrYdkWk)
 
 **Your club is not on myK9Show yet?** Open the account menu, choose **Account**, then click **Request additional access**. Under **Set up a new club**, click **Add your club** and fill in the form. (Or go straight to the form: [myk9show.com/?onboarding=true#get-started](https://myk9show.com/?onboarding=true#get-started).) You keep this same account. The rest, from the form to your club's first show, is in the Secretary Guide: [Your first show, if your club is new to myK9Show](https://help.myk9show.com/guides/secretary-guide#your-first-show-if-your-club-is-new-to-myk9show).
 

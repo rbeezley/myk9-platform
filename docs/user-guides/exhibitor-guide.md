@@ -243,6 +243,8 @@ After a class releases its results and one of your dogs places, My Shows and **Y
 
 ## Section 9 — Leave a Class: Withdraw or Pull
 
+> **Watch:** [How to leave a class: withdraw or pull (1 min 59 s)](https://youtu.be/lqv1wwdIDmM)
+
 Leaving a class is one of two different acts, and the app records which one you chose:
 
 - **Withdraw.** For a reason this show's registry recognises (dog in season or judge change). Refund per the premium's rules; the show secretary confirms it.
@@ -258,7 +260,7 @@ To leave a class:
 
 The class then reads **withdrawn** or **pulled** on your card. A dog pulled from the ring on the day by the show team reads **pulled at the show** instead.
 
-Neither act moves money on its own. Refund terms are in the show's entry agreement.
+Neither act moves money on its own: a person at the club decides any refund. You also get an email listing the classes you left. Refund terms are in the show's entry agreement.
 
 Any refund returns the entry fee only. The service fee you paid at checkout is not refunded, including when the show is cancelled. Two exceptions are refunded in full:
 

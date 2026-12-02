@@ -25,8 +25,8 @@ vi.mock('../_shared/replication-fallback', () => ({
     fallback: () => Promise<unknown>
   ): Promise<unknown> => (forcePostgrest.current ? fallback() : primary()),
 }));
-vi.mock('../supabaseClient', () => ({
-  createDatabaseError: (error: unknown) => error,
+vi.mock('../supabaseClient', async importOriginal => ({
+  ...(await importOriginal<typeof import('../supabaseClient')>()),
   supabase: {
     from: () => ({
       select: () => ({

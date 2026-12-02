@@ -156,9 +156,11 @@ describe('DogEntriesSection', () => {
     { qualified: true, chip: 'Qualified' },
     { qualified: false, chip: 'Not qualified' },
   ])(
-    'withholds the placement and labels a $chip result preliminary until release',
+    'labels a $chip result preliminary until the judge initials, with its placement from posting',
     ({ qualified, chip }) => {
-      const renderWith = (isPreliminary: boolean) =>
+      // buildScheduleResult gives a placement only once posted; "preliminary" lasts until the
+      // judge initials (MYK9-2709).
+      const renderWith = (result: { placement?: number; isPreliminary: boolean }) =>
         render(
           <DogEntriesSection
             group={{
@@ -167,7 +169,7 @@ describe('DogEntriesSection', () => {
                 {
                   ...group.entries[0],
                   hasResult: true,
-                  result: { qualified, time: '0:52.40', placement: 1, isPreliminary },
+                  result: { qualified, time: '0:52.40', ...result },
                 },
               ],
             }}
@@ -175,18 +177,24 @@ describe('DogEntriesSection', () => {
           />
         );
 
-      const unreleased = renderWith(true);
-      const badge = screen.getByTestId('entry-result-badge');
+      const unposted = renderWith({ isPreliminary: true });
+      let badge = screen.getByTestId('entry-result-badge');
       expect(within(badge).getByText(chip)).toBeInTheDocument();
       expect(within(badge).getByText('preliminary')).toBeInTheDocument();
       expect(screen.queryByText(/1st/)).not.toBeInTheDocument();
-      unreleased.unmount();
+      unposted.unmount();
 
-      renderWith(false);
-      const released = screen.getByTestId('entry-result-badge');
-      expect(within(released).getByText(chip)).toBeInTheDocument();
-      expect(within(released).queryByText('preliminary')).not.toBeInTheDocument();
-      if (qualified) expect(within(released).getByText(/1st/)).toBeInTheDocument();
+      const posted = renderWith({ placement: 1, isPreliminary: true });
+      badge = screen.getByTestId('entry-result-badge');
+      expect(within(badge).getByText('preliminary')).toBeInTheDocument();
+      if (qualified) expect(within(badge).getByText(/1st/)).toBeInTheDocument();
+      posted.unmount();
+
+      renderWith({ placement: 1, isPreliminary: false });
+      badge = screen.getByTestId('entry-result-badge');
+      expect(within(badge).getByText(chip)).toBeInTheDocument();
+      expect(within(badge).queryByText('preliminary')).not.toBeInTheDocument();
+      if (qualified) expect(within(badge).getByText(/1st/)).toBeInTheDocument();
     }
   );
 

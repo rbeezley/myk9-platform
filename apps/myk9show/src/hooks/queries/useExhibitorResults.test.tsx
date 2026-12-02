@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   isFilter: vi.fn(),
   range: vi.fn(),
   trialDates: vi.fn(),
+  classInitials: vi.fn(),
   dogsQuery: vi.fn(),
   profile: vi.fn(),
   retryDogs: vi.fn(),
@@ -19,6 +20,7 @@ vi.mock('@/services/database/supabaseClient', () => ({
   supabase: {
     from: (table: string) => {
       if (table === 'trials') return { select: () => ({ in: mocks.trialDates }) };
+      if (table === 'classes') return { select: () => ({ in: mocks.classInitials }) };
       const query = {
         select: () => query,
         in: (column: string, ids: string[]) => {
@@ -58,6 +60,13 @@ function ResultDate() {
   return <p>{isError ? 'error' : data ? data[0]?.showDate || 'no-date' : 'loading'}</p>;
 }
 
+function ResultInitials() {
+  const { data } = useExhibitorResults('dog-a');
+  return (
+    <p>{data ? `initials: ${data.map(r => r.judgeSignedOffAt ?? 'none').join(',')}` : 'loading'}</p>
+  );
+}
+
 function ResultOrder() {
   const { data } = useExhibitorResults('dog-a');
   return <p>{data ? `order: ${data.map(r => r.id).join(',')}` : 'loading'}</p>;
@@ -86,9 +95,37 @@ beforeEach(() => {
   mocks.isFilter.mockClear();
   mocks.range.mockReset().mockResolvedValue({ data: [], error: null });
   mocks.trialDates.mockReset().mockResolvedValue({ data: [], error: null });
+  mocks.classInitials.mockReset().mockResolvedValue({ data: [], error: null });
 });
 
 describe('exhibitor scored-result query scope', () => {
+  // MYK9-2709: the result view has no judge's initials; they come from the class rows.
+  it('reads the initials per class, and an unreadable class stays uninitialled', async () => {
+    mocks.range.mockResolvedValueOnce({
+      data: [
+        {
+          id: 'r1',
+          dog_id: 'dog-a',
+          class_id: 'c-signed',
+          scoring_completed_at: '2026-09-26T15:00:00Z',
+        },
+        {
+          id: 'r2',
+          dog_id: 'dog-a',
+          class_id: 'c-hidden',
+          scoring_completed_at: '2026-09-26T09:00:00Z',
+        },
+      ],
+      error: null,
+    });
+    mocks.classInitials.mockResolvedValueOnce({
+      data: [{ id: 'c-signed', judge_signed_off_at: '2026-09-26T20:00:00Z' }],
+      error: null,
+    });
+    render(<ResultInitials />);
+    await screen.findByText('initials: 2026-09-26T20:00:00Z,none');
+  });
+
   it('never reads soft-deleted entries (MYK9-1177)', async () => {
     render(<Results />);
     await screen.findByText('results: 0');

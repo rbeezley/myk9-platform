@@ -14,7 +14,7 @@ type OwnRow = {
   total_faults?: number | null;
   final_placement?: number | null;
   class_results_released_at?: string | null;
-  class?: { scored_count?: number | null } | null;
+  class?: { scored_count?: number | null; judge_signed_off_at?: string | null } | null;
   handler_id?: string | null;
   dog?: { owner_id?: string | null; co_owner_id?: string | null } | null;
 };
@@ -61,6 +61,7 @@ export function useMyShowResults(showId: string | undefined): ReadonlyMap<string
           totalFaults: row.total_faults ?? null,
           finalPlacement: row.final_placement ?? null,
           resultsReleasedAt: row.class_results_released_at ?? null,
+          judgeSignedOffAt: row.class?.judge_signed_off_at ?? null,
           classScoredCount: row.class?.scored_count ?? null,
           serverConfirmed,
           handlerId: row.handler_id,

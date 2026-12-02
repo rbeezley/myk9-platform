@@ -22,6 +22,8 @@ export interface OwnResultLineInput {
   searchTimeSeconds: number | null | undefined;
   finalPlacement: number | null | undefined;
   resultsReleasedAt: string | null | undefined;
+  // MYK9-2709: preliminary until the judge initials.
+  judgeSignedOffAt: string | null | undefined;
   /** Dogs that ran in the class (`classes.scored_count`); null or 0 when unknown. */
   ranCount: number | null | undefined;
 }
@@ -57,6 +59,7 @@ export function formatOwnResultLine(input: OwnResultLineInput): OwnResultLine | 
   if (!status || status === 'pending') return null;
   const release = deriveResultReleaseDisplay({
     resultsReleasedAt: input.resultsReleasedAt,
+    judgeSignedOffAt: input.judgeSignedOffAt,
     resultStatus: status,
     finalPlacement: input.finalPlacement,
   });

@@ -15,6 +15,16 @@ describe('PodiumCard', () => {
     expect(screen.getByText('Container Novice A')).toBeInTheDocument();
   });
 
+  // MYK9-2709: posted but not initialled reads preliminary.
+  it('marks the podium preliminary only when asked', () => {
+    const { rerender } = render(
+      <PodiumCard classTitle="T" placements={placements} isPreliminary />
+    );
+    expect(screen.getByText('preliminary')).toBeInTheDocument();
+    rerender(<PodiumCard classTitle="T" placements={placements} isPreliminary={false} />);
+    expect(screen.queryByText('preliminary')).not.toBeInTheDocument();
+  });
+
   it('renders all placements', () => {
     render(<PodiumCard classTitle="Test Class" placements={placements} />);
     expect(screen.getByText('1st')).toBeInTheDocument();

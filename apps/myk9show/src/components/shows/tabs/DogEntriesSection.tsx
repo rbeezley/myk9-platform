@@ -207,9 +207,9 @@ function EntryResultBadge({ entry }: { entry: EnrichedShowEntry }) {
   if (!result) return null;
 
   const { qualified, time, placement, isPreliminary } = result;
-  // MYK9-263/MYK9-1179: same gate as the "Where to be & when" rows
-  // (`isPreliminary` comes from deriveResultReleaseDisplay): an unreleased
-  // result is labelled preliminary and its placement is withheld.
+  // MYK9-263/MYK9-1179: same gate as the "Where to be & when" rows. The result carries a
+  // placement only once posted (buildScheduleResult), and reads "preliminary" until the judge
+  // initials (MYK9-2709), so a posted placement can sit beside "preliminary".
 
   return (
     <div
@@ -233,9 +233,7 @@ function EntryResultBadge({ entry }: { entry: EnrichedShowEntry }) {
       {qualified && time && (
         <span className="font-mono text-xs font-semibold tabular-nums text-foreground">{time}</span>
       )}
-      {qualified && !isPreliminary && placement && (
-        <PlacementPill placement={placement} size="sm" />
-      )}
+      {qualified && placement && <PlacementPill placement={placement} size="sm" />}
       {isPreliminary && <span className="text-xs text-muted-foreground">preliminary</span>}
     </div>
   );

@@ -29,6 +29,7 @@ function makeModel(overrides: Partial<ResultCardModel> = {}): ResultCardModel {
     showDateLabel: '9/14/2026',
     className: 'Container Novice A',
     resultLabel: 'Q',
+    isPreliminary: false,
     placement: 1,
     placementLabel: '1st',
     timeLabel: '42.18s',

@@ -116,6 +116,8 @@ If your club needs any of those done, ask your secretary — or grant secretary 
 
 ## Section 3 — Appoint a Show Secretary
 
+> **Watch:** [How to give a secretary access to your shows (58 s)](https://youtu.be/BNQ7XEewrhw)
+
 Show access is managed from the **Members** tab of your club's page, from the **Add** menu and each person's action menu, not from the show itself. This is how you give **someone else** the operational role — you do not grant it to yourself. Your own club admin role already covers your club's shows (see [Section 2](#section-2--your-clubs-shows)).
 
 When you appoint someone to show access, they can manage any of your club's shows, and they get the three things your own role does not carry: entering on an exhibitor's behalf (mail-in, phone, walk-up) and late entries, entering results from paper scoresheets, and volunteer scheduling. Everything else — entries, run order, show-day operations, results, and registry submission — they share with you.
@@ -334,6 +336,8 @@ Every active admin of the club gets these, and so does the club's own email addr
 ---
 
 ## Still need help?
+
+More videos for club admins: [myK9Show - Clubs](https://www.youtube.com/playlist?list=PLaQC7JPEUmoE).
 
 - [Club Treasurer Guide — Receiving Show Payouts](../operations/stripe-treasurer-guide.md) — full Stripe walkthrough
 - [Secretary Guide](secretary-guide.md) — for the person managing show day

@@ -42,6 +42,8 @@ describe('useMyShowResults (MYK9-1026)', () => {
           search_time_seconds: 58,
           total_faults: 2,
           class_results_released_at: null,
+          // MYK9-2709: the judge's initials ride the class embed.
+          class: { judge_signed_off_at: '2026-10-06T18:00:00Z' },
         },
         { id: 'e2', show_id: 'other', is_scored: true, result_status: 'qualified' },
       ],
@@ -60,6 +62,7 @@ describe('useMyShowResults (MYK9-1026)', () => {
       totalFaults: 2,
       finalPlacement: null,
       resultsReleasedAt: null,
+      judgeSignedOffAt: '2026-10-06T18:00:00Z',
       classScoredCount: null,
       serverConfirmed: true,
     });

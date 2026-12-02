@@ -43,6 +43,7 @@ const baseProps: ResultsPublicPromptProps = {
   className: 'Container Novice A',
   placement: 1,
   isReleased: true,
+  isPreliminary: false,
 };
 
 describe('ResultsPublicPrompt (MYK9-1944)', () => {
@@ -57,6 +58,16 @@ describe('ResultsPublicPrompt (MYK9-1944)', () => {
     profileState.answerResultsPublicPrompt.mockReset().mockResolvedValue('2026-11-18T00:00:00Z');
     showState.data = { resultsPrivate: false };
     networkState.isOnline = true;
+  });
+
+  // MYK9-2709: before the judge initials, the placement reads preliminary.
+  it('says the placement is preliminary until the judge initials', () => {
+    render(<ResultsPublicPrompt {...baseProps} isPreliminary />);
+    expect(
+      screen.getByText(
+        'Scout placed 1st (preliminary) in Container Novice A. Show your results publicly?'
+      )
+    ).toBeInTheDocument();
   });
 
   it('asks when the dog placed, the class is released and the setting is off', () => {

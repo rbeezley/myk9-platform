@@ -15,6 +15,7 @@ function makeModel(overrides: Partial<ResultCardModel> = {}): ResultCardModel {
     classNumber: '101',
     armband: '27',
     resultLabel: 'Q',
+    isPreliminary: false,
     placement: 1,
     placementLabel: '1st',
     timeLabel: '42.18s',
@@ -28,6 +29,14 @@ function makeModel(overrides: Partial<ResultCardModel> = {}): ResultCardModel {
 }
 
 describe('ResultCard armband', () => {
+  // MYK9-2709
+  it('says Preliminary result until the judge initials', () => {
+    const { rerender } = render(<ResultCard model={makeModel({ isPreliminary: true })} />);
+    expect(screen.getByText('Preliminary result')).toBeInTheDocument();
+    rerender(<ResultCard model={makeModel()} />);
+    expect(screen.queryByText('Preliminary result')).not.toBeInTheDocument();
+  });
+
   it('shows an assigned armband as the accent badge with its label', () => {
     render(<ResultCard model={makeModel()} />);
     const badge = screen.getByText('27');

@@ -246,8 +246,24 @@ describe('MyShowDogCard — a result says only what has been released (MYK9-263)
     expect(screen.queryByText(/2nd/)).not.toBeInTheDocument();
   });
 
-  it('shows the placement and says nothing about "preliminary" once released', () => {
+  // MYK9-2709: the placement shows from posting; "preliminary" lasts until the initials.
+  it('shows the placement once posted, still preliminary until the judge initials', () => {
     renderRows(scored({ resultsReleasedAt: '2026-10-24T15:00:00Z', classScoredCount: 14 }));
+
+    expect(screen.getByText('preliminary')).toBeInTheDocument();
+    expect(screen.getByTestId('own-result-line')).toHaveTextContent(
+      'Qualified, 0:42.50, 2nd of 14'
+    );
+  });
+
+  it('shows the placement and says nothing about "preliminary" once posted and initialled', () => {
+    renderRows(
+      scored({
+        resultsReleasedAt: '2026-10-24T15:00:00Z',
+        judgeSignedOffAt: '2026-10-24T18:00:00Z',
+        classScoredCount: 14,
+      })
+    );
 
     expect(screen.queryByText('preliminary')).not.toBeInTheDocument();
     expect(screen.getByTestId('own-result-line')).toHaveTextContent(

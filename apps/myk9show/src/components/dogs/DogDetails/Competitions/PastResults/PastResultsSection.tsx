@@ -151,6 +151,7 @@ const PastResultsSection: React.FC<PastResultsSectionProps> = ({
           // rule My Shows already enforces, reused rather than re-derived here.
           const release = deriveResultReleaseDisplay({
             resultsReleasedAt: result.resultsReleasedAt,
+            judgeSignedOffAt: result.judgeSignedOffAt,
             resultStatus: result.resultStatus,
             finalPlacement: result.finalPlacement,
           });

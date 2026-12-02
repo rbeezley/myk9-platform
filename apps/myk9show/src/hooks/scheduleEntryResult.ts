@@ -7,22 +7,33 @@ import type { EnrichedShowEntry } from './useShowEntriesForUser';
 
 type ScheduleResult = NonNullable<EnrichedShowEntry['result']>;
 
+/** When the class was posted and when its judge initialled: together they decide "preliminary". */
+export interface ClassPostingState {
+  resultsReleasedAt: string | null | undefined;
+  judgeSignedOffAt: string | null | undefined;
+}
+
 /**
  * A staff viewer who can see the whole show reads results from the device
  * rows, which they are entitled to see unmasked.
  */
 function fromDeviceRow(
   compData: SyncableShowEntry['competitionData'],
-  classResultsReleasedAt: string | null | undefined
+  classState: ClassPostingState
 ): ScheduleResult | undefined {
   if (!compData) return undefined;
   return {
     qualified: compData.qualified ?? false,
     ...(compData.time != null ? { time: compData.time } : {}),
-    ...(compData.placement ? { placement: parseInt(compData.placement, 10) } : {}),
+    // MYK9-263: no placement before posting. It shows from posting, still "preliminary" until
+    // the judge initials (MYK9-2709).
+    ...(compData.placement && classState.resultsReleasedAt
+      ? { placement: parseInt(compData.placement, 10) }
+      : {}),
     ...(compData.faults != null ? { faults: compData.faults } : {}),
     isPreliminary: deriveResultReleaseDisplay({
-      resultsReleasedAt: classResultsReleasedAt,
+      resultsReleasedAt: classState.resultsReleasedAt,
+      judgeSignedOffAt: classState.judgeSignedOffAt,
       resultStatus: compData.qualified ? 'qualified' : 'nq',
       finalPlacement: null,
     }).isPreliminary,
@@ -37,10 +48,14 @@ function fromOwnRead(own: OwnShowResult | undefined): ScheduleResult | undefined
   return {
     qualified: status === 'qualified',
     ...(time ? { time } : {}),
-    ...(own.finalPlacement != null ? { placement: own.finalPlacement } : {}),
+    // Same rule as the device rows: a score-authorized own read is unmasked before posting.
+    ...(own.finalPlacement != null && own.resultsReleasedAt
+      ? { placement: own.finalPlacement }
+      : {}),
     ...(own.totalFaults != null ? { faults: own.totalFaults } : {}),
     isPreliminary: deriveResultReleaseDisplay({
       resultsReleasedAt: own.resultsReleasedAt,
+      judgeSignedOffAt: own.judgeSignedOffAt,
       resultStatus: status,
       finalPlacement: null,
     }).isPreliminary,
@@ -58,10 +73,10 @@ export function buildScheduleResult(
   canSeeAll: boolean,
   compData: SyncableShowEntry['competitionData'],
   own: OwnShowResult | undefined,
-  classResultsReleasedAt: string | null | undefined,
+  classState: ClassPostingState,
   entryState: EntryAccountingFields = {}
 ): ScheduleResult | undefined {
   // A pull outranks a result recorded before it (MYK9-1258).
   if (isPulledEntry(entryState)) return undefined;
-  return canSeeAll ? fromDeviceRow(compData, classResultsReleasedAt) : fromOwnRead(own);
+  return canSeeAll ? fromDeviceRow(compData, classState) : fromOwnRead(own);
 }

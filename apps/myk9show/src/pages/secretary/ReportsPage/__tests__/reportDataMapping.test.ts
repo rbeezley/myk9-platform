@@ -351,6 +351,29 @@ describe('buildTrialReportProps', () => {
 });
 
 describe('buildClassReportProps', () => {
+  // MYK9-2709: the printed sheet reads "Preliminary Results" from posting until the judge initials.
+  it.each([
+    ['unposted', null, null, false],
+    ['posted, not initialled', '2026-04-12T18:00:00Z', null, false],
+    ['initialled, not posted', null, '2026-04-12T20:00:00Z', false],
+    ['posted and initialled', '2026-04-12T18:00:00Z', '2026-04-12T20:00:00Z', true],
+  ])(
+    'marks the results final only when posted and initialled: %s',
+    (_label, posted, initials, final) => {
+      const props = buildClassReportProps({
+        show,
+        trials: [trial],
+        classes: [
+          { ...classData, results_released_at: posted, judge_signed_off_at: initials } as DbClass,
+        ],
+        entries: [entry],
+        scope: { kind: 'class', showId: 'show-1', trialId: 'trial-1', classId: 'class-1' },
+        sortOrder: 'armband',
+      });
+      expect(props?.classData?.resultsFinal).toBe(final);
+    }
+  );
+
   it('builds class-scoped props for official class PDFs', () => {
     const props = buildClassReportProps({
       show,

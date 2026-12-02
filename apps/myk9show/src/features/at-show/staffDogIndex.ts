@@ -5,6 +5,7 @@
  *
  * @module at-show/staffDogIndex
  */
+import { isResultFinal } from '@myk9/core';
 import type { ReplicatedEntry } from '@/services/replication';
 import { isExpectedEntry, isPulledEntry } from '@/features/_shared/entryAccounting';
 import { resolveEntryArmband, type ShowArmbandMaps } from '@/features/_shared/entryArmband';
@@ -17,6 +18,8 @@ export interface StaffDogClassInfo {
   /** Route target the class picker uses: this class's id, or the A/B pair's ids when run together. */
   classIds: readonly string[];
   resultsReleasedAt: string | null;
+  /** Judge initials; with posting, the result is final rather than preliminary (MYK9-2709). */
+  judgeSignedOffAt: string | null;
   trialLabel: string | null;
 }
 
@@ -41,7 +44,8 @@ export interface StaffDogClassEntry {
   elementTime?: string | null | undefined;
   faultCount: number | null;
   placement: number | null;
-  resultsReleased: boolean;
+  /** Posted and initialled by the judge: no longer preliminary (MYK9-2709). */
+  resultsFinal: boolean;
   /** Place in the ringside waiting queue (exhibitor view only; null/absent when not waiting). */
   runPosition?: number | null | undefined;
   /** The server's claim state for `runPosition` (MYK9-1969): paper is a position only. */
@@ -134,7 +138,7 @@ export function buildStaffDogs(
       elementTime: view.elementTime ?? null,
       faultCount: view.faultCount ?? null,
       placement: view.placement ?? null,
-      resultsReleased: Boolean(classInfo?.resultsReleasedAt),
+      resultsFinal: isResultFinal(classInfo?.resultsReleasedAt, classInfo?.judgeSignedOffAt),
     });
   }
   return [...byDog.values()];

@@ -31,6 +31,7 @@ const ClassDetailsMain: React.FC<ClassDetailsMainProps> = ({
         trialId={classData?.trialId}
         classStatus={classData?.status}
         resultsReleasedAt={classData?.results_released_at}
+        judgeSignedOffAt={classData?.judge_signed_off_at}
       />
     </div>
   );

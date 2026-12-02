@@ -290,10 +290,11 @@ export interface ReportProps {
     hidesText?: string | null;
     distractionsText?: string | null;
     /**
-     * True when the class's results were released (`classes.results_released_at` is set). The
-     * results sheet reads "Preliminary Results" until then. Absent = not known = preliminary.
+     * True once the class is posted (`results_released_at`) AND its judge has initialled
+     * (`judge_signed_off_at`); the results sheet reads "Preliminary Results" until then (MYK9-2709).
+     * Absent = not known = preliminary.
      */
-    resultsReleased?: boolean;
+    resultsFinal?: boolean;
   };
   entries: ReportEntry[];
   sortOrder: string;

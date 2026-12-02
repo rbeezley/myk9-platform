@@ -13,6 +13,7 @@ const mockCompleted: TVCompletedClass = {
   totalEntries: 28,
   qualifiedCount: 22,
   fastestTime: 35.1,
+  isPreliminary: false,
   placements: [
     {
       placement: 1,
@@ -62,6 +63,17 @@ describe('TVPodiumOverlay', () => {
     expect(screen.getByText('Novice A')).toBeInTheDocument();
     expect(screen.getByText('1st Place')).toBeInTheDocument();
     expect(screen.getByText(/#42 Luna/)).toBeInTheDocument();
+  });
+
+  // MYK9-2709: the room sees Preliminary Results until the judge initials.
+  it('heads the podium Preliminary Results until the judge initials', () => {
+    const { unmount } = render(
+      <TVPodiumOverlay queue={[{ ...mockCompleted, isPreliminary: true }]} onComplete={vi.fn()} />
+    );
+    expect(screen.getByText('Preliminary Results')).toBeInTheDocument();
+    unmount();
+    render(<TVPodiumOverlay queue={[mockCompleted]} onComplete={vi.fn()} />);
+    expect(screen.getByText('Final Results')).toBeInTheDocument();
   });
 
   it('renders class summary stats', () => {

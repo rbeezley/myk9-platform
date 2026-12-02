@@ -26,6 +26,7 @@ const mockCompletedClasses = [
     totalEntries: 20,
     qualifiedCount: 3,
     fastestTime: 35.1,
+    isPreliminary: false,
     placements: [
       {
         placement: 1,

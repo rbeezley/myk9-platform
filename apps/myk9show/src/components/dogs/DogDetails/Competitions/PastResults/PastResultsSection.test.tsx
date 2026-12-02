@@ -123,9 +123,23 @@ describe('PastResultsSection — platform results release gate', () => {
     expect(screen.queryByText('#1')).not.toBeInTheDocument();
   });
 
-  it('shows the placement and says nothing about "preliminary" once released', () => {
+  // MYK9-2709: the placement shows from posting; "preliminary" lasts until the initials.
+  it('shows the placement once posted, still preliminary until the judge initials', () => {
     renderSection([
       platformResult({ resultsReleasedAt: '2026-11-09T18:00:00Z', className: 'Interior Advanced' }),
+    ]);
+
+    expect(screen.getByText('#1')).toBeInTheDocument();
+    expect(screen.getByText('preliminary')).toBeInTheDocument();
+  });
+
+  it('shows the placement and says nothing about "preliminary" once posted and initialled', () => {
+    renderSection([
+      platformResult({
+        resultsReleasedAt: '2026-11-09T18:00:00Z',
+        judgeSignedOffAt: '2026-11-09T21:00:00Z',
+        className: 'Interior Advanced',
+      }),
     ]);
 
     expect(screen.getByText('#1')).toBeInTheDocument();

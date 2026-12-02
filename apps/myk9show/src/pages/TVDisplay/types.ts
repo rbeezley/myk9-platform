@@ -74,6 +74,8 @@ export interface TVCompletedClass {
   totalEntries: number | null;
   qualifiedCount: number | null;
   fastestTime: number | null;
+  /** Posted but not yet initialled by the judge (MYK9-2709): the board says "Preliminary". */
+  isPreliminary: boolean;
   placements: TVPlacement[];
 }
 

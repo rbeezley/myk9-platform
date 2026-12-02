@@ -386,6 +386,7 @@ export const MyShowClassRow: React.FC<MyShowClassRowProps> = ({
       searchTimeSeconds: cls.searchTimeSeconds,
       finalPlacement: cls.finalPlacement,
       resultsReleasedAt: cls.resultsReleasedAt,
+      judgeSignedOffAt: cls.judgeSignedOffAt,
       ranCount: cls.classScoredCount,
     });
 

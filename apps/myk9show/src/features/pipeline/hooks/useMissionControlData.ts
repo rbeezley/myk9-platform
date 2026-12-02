@@ -115,6 +115,7 @@ export function useMissionControlData() {
         is_scoring_finalized: isScoringFinalized,
         is_results_reviewed: isResultsReviewed,
         is_results_released: Boolean(cls.resultsReleasedAt),
+        is_judge_signed_off: Boolean(cls.judgeSignedOffAt),
         start_time: cls.startTime || null,
         planned_start_time: null, // Not tracked on TrialClass
         display_order: cls.displayOrder ?? null,

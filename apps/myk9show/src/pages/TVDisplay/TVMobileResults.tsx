@@ -19,7 +19,9 @@ export function TVMobileResults({ completedClass }: TVMobileResultsProps) {
       <div className="px-3 py-2 flex items-center justify-between border-b border-zinc-800">
         <span className="font-semibold text-zinc-100 text-sm">{completedClass.name}</span>
         <span className="text-[9px] md:text-sm px-1.5 py-0.5 rounded-full bg-zinc-700 text-zinc-300 font-semibold">
-          COMPLETED
+          {completedClass.isPreliminary && completedClass.placements.length > 0
+            ? 'PRELIMINARY'
+            : 'COMPLETED'}
         </span>
       </div>
       <div className="p-2 grid grid-cols-2 gap-1.5">

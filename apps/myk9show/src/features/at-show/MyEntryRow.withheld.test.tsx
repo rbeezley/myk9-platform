@@ -34,7 +34,12 @@ const PRELIMINARY: OwnShowResult = {
   searchTimeSeconds: 42.5,
   totalFaults: 0,
 };
-const RELEASED: OwnShowResult = { ...PRELIMINARY, resultsReleasedAt: '2026-10-29T18:00:00Z' };
+// Posted and initialled (MYK9-2709): the final row.
+const RELEASED: OwnShowResult = {
+  ...PRELIMINARY,
+  resultsReleasedAt: '2026-10-29T18:00:00Z',
+  judgeSignedOffAt: '2026-10-29T21:00:00Z',
+};
 const NOT_SCORED: OwnShowResult = { ...WITHHELD, isScored: false };
 
 function renderRow(own: OwnShowResult, entryScored = true) {
@@ -73,10 +78,10 @@ function renderRow(own: OwnShowResult, entryScored = true) {
 }
 
 describe('MyEntryRow: withheld results', () => {
-  it('says the result is not released yet and leaks no score anywhere', () => {
+  it('says the results are not posted yet and leaks no score anywhere', () => {
     const row = renderRow(WITHHELD);
 
-    expect(row).toHaveTextContent('Result not released yet');
+    expect(row).toHaveTextContent('Results not posted yet');
     expect(row).not.toHaveTextContent(/preliminary/i);
     expect(row).not.toHaveTextContent('42.5');
     expect(row.textContent).not.toMatch(/\bQ\b|qualif/i);
@@ -89,21 +94,21 @@ describe('MyEntryRow: withheld results', () => {
 
   it('claims nothing about release when the result came from the offline fallback', () => {
     const row = renderRow(REPLICA_FALLBACK);
-    expect(row).not.toHaveTextContent(/not released|preliminary/i);
+    expect(row).not.toHaveTextContent(/not (released|posted)|preliminary/i);
     expect(row).not.toHaveTextContent('42.5');
   });
 
   it('keeps the released row as it was', () => {
     const row = renderRow(RELEASED);
     expect(row).toHaveTextContent('Qualified, 0:42.50');
-    expect(row).not.toHaveTextContent(/preliminary|not released/i);
+    expect(row).not.toHaveTextContent(/preliminary|not (released|posted)/i);
   });
 
   it('keeps the unreleased preliminary row as it was', () => {
     const row = renderRow(PRELIMINARY);
     expect(row).toHaveTextContent('Qualified, 0:42.50');
     expect(row).toHaveTextContent(/preliminary/i);
-    expect(row).not.toHaveTextContent(/not released/i);
+    expect(row).not.toHaveTextContent(/not (released|posted)/i);
   });
 
   it('says nothing about a result for an entry that is not scored yet', () => {

@@ -287,6 +287,7 @@ const ClassDetailsPage: React.FC = () => {
             classId={classId}
             releasedRows={releasedResults.rawEntries}
             resultsReleasedAt={currentClass?.results_released_at}
+            judgeSignedOffAt={currentClass?.judge_signed_off_at}
             scoresOnPaper={isClassScoredOnPaper(
               currentClass?.scoresOnPaper,
               parentShow?.usesDeviceScoring

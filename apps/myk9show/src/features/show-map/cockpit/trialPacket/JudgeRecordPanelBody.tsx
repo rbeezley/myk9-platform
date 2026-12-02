@@ -8,6 +8,7 @@ import { printIframeAndWait } from '@/pages/secretary/ReportsPage/reportPreviewU
 
 import {
   buildJudgeRecords,
+  judgeRecordClassNames,
   judgeRecordReminder,
   judgeRecordSummary,
   type JudgeRecord,
@@ -64,7 +65,14 @@ export function JudgeRecordPanelBody({
   });
   const bytes = pdfs.status === 'ready' && record ? (pdfs.byKey.get(record.key) ?? null) : null;
   const { frameRef, frameReady } = usePacketFrame(bytes);
-  const email = useJudgeRecordEmail({ showId, judgeId: record?.judgeId ?? '', day, bytes });
+  const classNames = useMemo(() => (record ? judgeRecordClassNames(record) : []), [record]);
+  const email = useJudgeRecordEmail({
+    showId,
+    judgeId: record?.judgeId ?? '',
+    day,
+    bytes,
+    classNames,
+  });
 
   const [printing, setPrinting] = useState(false);
 

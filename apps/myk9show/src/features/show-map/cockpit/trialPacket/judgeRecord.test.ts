@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { ResultsClassRow } from '@/features/results-tab/buildResultsClassRows';
 
-import { buildJudgeRecords, judgeRecordReminder } from './judgeRecord';
+import { buildJudgeRecords, judgeRecordClassNames, judgeRecordReminder } from './judgeRecord';
 
 function row(id: string, judgeName: string, overrides: Partial<ResultsClassRow> = {}) {
   return {
@@ -69,6 +69,16 @@ describe('buildJudgeRecords', () => {
       ['Trial 2', 1],
     ]);
     expect(records[0]!.dayLabel).toContain('Dec 7');
+  });
+
+  it('lists the class labels in the order the PDF prints them, trial by trial', () => {
+    const [record] = build([
+      row('a', 'Pat'),
+      row('b', 'Pat', { trialId: 't2', trialLabel: 'Trial 2' }),
+    ]);
+    const printed = record!.sections.flatMap(section => section.classes.map(item => item.name));
+    expect(printed).toHaveLength(2);
+    expect(judgeRecordClassNames(record!)).toEqual(printed);
   });
 
   it("is ready only when the judge's last class of that day is initialled", () => {

@@ -278,6 +278,7 @@ export async function sendJudgeRecord(
   const html = buildJudgeRecordEmailHtml({
     showName: show.name,
     day: payload.day,
+    classNames: payload.classNames,
     signedUrl: signed.signedUrl,
     expiresAt,
   });

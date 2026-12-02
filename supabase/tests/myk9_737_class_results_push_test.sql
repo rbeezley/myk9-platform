@@ -5,11 +5,13 @@
 -- fixtures roll back.
 --
 -- Covers:
---   1. Default preset: a running class queues nothing even though
---      qualification is 'immediate'; completing it inserts ONE pending row
---      (attempts 1) and ONE post to push-trigger-scoring; a second trigger
---      fire inserts nothing and posts nothing.
---   2. 'standard' preset: scoring-finalization with a lagging status queues.
+--   1. No settings row: a running class queues nothing; completing it queues
+--      nothing either, because nothing shows until the class is posted
+--      (MYK9-2709); posting it inserts ONE pending row (attempts 1) and ONE
+--      post to push-trigger-scoring; a second trigger fire inserts nothing
+--      and posts nothing.
+--   2. A show row that still says 'standard': scoring-finalization queues
+--      nothing (MYK9-2709 ignores the row); posting queues.
 --   3. Held for manual release: completing and finalizing queue nothing;
 --      setting results_released_at queues.
 --   4. A soft-deleted class never queues.
@@ -210,18 +212,20 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'FIXTURE a fixture class already has a push row';
   END IF;
-  -- Positive control: the resolver really does show A's qualification while
-  -- it runs, so arm 1's "nothing while running" is the done-guard at work.
-  IF NOT (SELECT qualification_visible
-          FROM public.resolve_class_result_visibility('00000000-0000-0000-0000-0000007370a1')) THEN
-    RAISE EXCEPTION 'FIXTURE default-preset qualification is not immediate';
+  -- MYK9-2709: nothing shows before the class is posted, whatever the show's
+  -- settings row says, so the resolver hides A's and B's qualification now.
+  IF (SELECT qualification_visible
+      FROM public.resolve_class_result_visibility('00000000-0000-0000-0000-0000007370a1'))
+     OR (SELECT qualification_visible
+         FROM public.resolve_class_result_visibility('00000000-0000-0000-0000-0000007370b1')) THEN
+    RAISE EXCEPTION 'FIXTURE an unposted class shows its qualification';
   END IF;
 END;
 $$;
 
 -- ============================================================================
--- 1. Default preset: nothing while running, one row and one post on
---    completion, nothing more on a second fire.
+-- 1. No settings row: nothing while running, nothing on completion, one row
+--    and one post on posting, nothing more on a second fire.
 -- ============================================================================
 
 DO $$
@@ -238,17 +242,25 @@ BEGIN
     RAISE EXCEPTION 'FAIL a running class queued the results push';
   END IF;
 
+  -- MYK9-2709: completion alone tells exhibitors nothing.
   UPDATE public.classes SET status = 'completed'
+  WHERE id = '00000000-0000-0000-0000-0000007370a1';
+  IF EXISTS (SELECT 1 FROM private.class_results_push WHERE class_id = '00000000-0000-0000-0000-0000007370a1')
+     OR pg_temp.posts_for('00000000-0000-0000-0000-0000007370a1') <> 0 THEN
+    RAISE EXCEPTION 'FAIL a completed, unposted class queued the results push';
+  END IF;
+
+  UPDATE public.classes SET results_released_at = now()
   WHERE id = '00000000-0000-0000-0000-0000007370a1';
 
   SELECT * INTO v_row FROM private.class_results_push
   WHERE class_id = '00000000-0000-0000-0000-0000007370a1';
   IF NOT FOUND OR v_row.status <> 'pending' OR v_row.attempts <> 1
      OR v_row.last_attempt_at IS NULL OR v_row.sent_at IS NOT NULL THEN
-    RAISE EXCEPTION 'FAIL completion did not queue one pending row (attempts 1): %', to_jsonb(v_row);
+    RAISE EXCEPTION 'FAIL posting did not queue one pending row (attempts 1): %', to_jsonb(v_row);
   END IF;
   IF pg_temp.posts_for('00000000-0000-0000-0000-0000007370a1') <> 1 THEN
-    RAISE EXCEPTION 'FAIL completion posted % times, expected 1',
+    RAISE EXCEPTION 'FAIL posting posted % times, expected 1',
       pg_temp.posts_for('00000000-0000-0000-0000-0000007370a1');
   END IF;
 
@@ -260,25 +272,32 @@ BEGIN
      OR pg_temp.posts_for('00000000-0000-0000-0000-0000007370a1') <> 1 THEN
     RAISE EXCEPTION 'FAIL a second trigger fire queued or posted again';
   END IF;
-  RAISE NOTICE 'PASS default preset: nothing while running, one pending row and one post on completion, none on a second fire';
+  RAISE NOTICE 'PASS no settings row: nothing while running or on completion, one pending row and one post on posting, none on a second fire';
 END;
 $$;
 
 -- ============================================================================
--- 2. Standard preset: scoring-finalized with a lagging status counts as done.
+-- 2. A show row that still says 'standard': finalizing queues nothing, posting
+--    queues (MYK9-2709 ignores the row).
 -- ============================================================================
 
 DO $$
 BEGIN
   UPDATE public.classes SET is_scoring_finalized = true
   WHERE id = '00000000-0000-0000-0000-0000007370b1';
+  IF EXISTS (SELECT 1 FROM private.class_results_push WHERE class_id = '00000000-0000-0000-0000-0000007370b1')
+     OR pg_temp.posts_for('00000000-0000-0000-0000-0000007370b1') <> 0 THEN
+    RAISE EXCEPTION 'FAIL a finalized, unposted standard-row class queued the results push';
+  END IF;
 
+  UPDATE public.classes SET results_released_at = now()
+  WHERE id = '00000000-0000-0000-0000-0000007370b1';
   IF NOT EXISTS (SELECT 1 FROM private.class_results_push
                  WHERE class_id = '00000000-0000-0000-0000-0000007370b1' AND status = 'pending')
      OR pg_temp.posts_for('00000000-0000-0000-0000-0000007370b1') <> 1 THEN
-    RAISE EXCEPTION 'FAIL a scoring-finalized standard-preset class did not queue';
+    RAISE EXCEPTION 'FAIL posting a standard-row class did not queue';
   END IF;
-  RAISE NOTICE 'PASS standard preset: scoring finalization queues the push';
+  RAISE NOTICE 'PASS standard row: finalizing queues nothing, posting queues the push';
 END;
 $$;
 
@@ -715,12 +734,13 @@ BEGIN
   -- sort before every other fixture class, and the CI database has no other
   -- classes (db reset --no-seed).
   ALTER TABLE public.classes DISABLE TRIGGER trg_notify_class_results_push;
-  INSERT INTO public.classes (id, trial_id, name, status, status_source)
+  -- Posted (MYK9-2709: nothing is due before posting).
+  INSERT INTO public.classes (id, trial_id, name, status, status_source, results_released_at)
   VALUES
     ('00000000-0000-0000-0000-000073710001', '00000000-0000-0000-0000-000000737003',
-     'MYK9-737 H1 sweep', 'completed', 'manual'),
+     'MYK9-737 H1 sweep', 'completed', 'manual', now()),
     ('00000000-0000-0000-0000-000073710002', '00000000-0000-0000-0000-000000737003',
-     'MYK9-737 H2 sweep', 'completed', 'manual');
+     'MYK9-737 H2 sweep', 'completed', 'manual', now());
   INSERT INTO public.entries
     (class_id, show_id, trial_id, entry_status, check_in_status, is_scored, result_status, scoring_completed_at)
   VALUES
@@ -768,8 +788,8 @@ DO $$
 DECLARE
   v_health jsonb;
 BEGIN
-  -- E: queued when it completed, then backdated to 25 minutes ago.
-  UPDATE public.classes SET status = 'completed'
+  -- E: queued when it was posted, then backdated to 25 minutes ago.
+  UPDATE public.classes SET status = 'completed', results_released_at = now()
   WHERE id = '00000000-0000-0000-0000-0000007370e1';
   UPDATE private.class_results_push SET created_at = now() - interval '25 minutes'
   WHERE class_id = '00000000-0000-0000-0000-0000007370e1' AND status = 'pending';
@@ -886,12 +906,12 @@ BEGIN
     RAISE EXCEPTION 'FAIL re-releasing the pruned class did not queue a fresh push';
   END IF;
 
-  -- B: failed, then no longer done (finalization undone): pruned too.
+  -- B: failed, then no longer due (posting and finalization undone): pruned too.
   IF NOT EXISTS (SELECT 1 FROM private.class_results_push
                  WHERE class_id = '00000000-0000-0000-0000-0000007370b1' AND status = 'failed') THEN
     RAISE EXCEPTION 'FIXTURE B is not failed';
   END IF;
-  UPDATE public.classes SET is_scoring_finalized = false
+  UPDATE public.classes SET is_scoring_finalized = false, results_released_at = NULL
   WHERE id = '00000000-0000-0000-0000-0000007370b1';
   PERFORM private.retry_class_results_push('http://127.0.0.1:9/functions/v1', 'myk9-737-test-secret');
   IF EXISTS (SELECT 1 FROM private.class_results_push WHERE class_id = '00000000-0000-0000-0000-0000007370b1') THEN

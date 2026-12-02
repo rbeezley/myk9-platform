@@ -1,6 +1,26 @@
 import { resolveVisibilityCascade, getVisibleResultFields, PRESET_CONFIGS } from '@myk9/secretary';
 import type { VisibilitySettings } from '@myk9/secretary';
-import { deriveClassState } from '../useVisibleResultFields';
+import { deriveClassState, postedOnlyResultFields } from '../useVisibleResultFields';
+
+const NONE = { showPlacement: false, showQualification: false, showTime: false, showFaults: false };
+const ALL = { showPlacement: true, showQualification: true, showTime: true, showFaults: true };
+
+describe('postedOnlyResultFields (MYK9-2709: one rule for every show)', () => {
+  it('shows an exhibitor nothing until the class is posted', () => {
+    expect(postedOnlyResultFields('in_progress', 'exhibitor')).toEqual(NONE);
+    expect(postedOnlyResultFields('completed', 'exhibitor')).toEqual(NONE);
+  });
+
+  it('shows an exhibitor every field once the class is posted', () => {
+    expect(postedOnlyResultFields('released', 'exhibitor')).toEqual(ALL);
+  });
+
+  it('shows staff everything at any time', () => {
+    for (const role of ['judge', 'admin', 'secretary'] as const) {
+      expect(postedOnlyResultFields('in_progress', role)).toEqual(ALL);
+    }
+  });
+});
 
 describe('resolveVisibilityCascade', () => {
   const showDefaults: VisibilitySettings = {

@@ -97,7 +97,7 @@ vi.mock('@/hooks/useShowManageScope', () => ({
   useShowManageScope: () => ({ status: 'resolved', canManage: true, canOperate: scope.canOperate }),
 }));
 
-// Visibility timing decides whether hiding changes anything: only `manual_release` fields do.
+// Old visibility settings rows; since MYK9-2709 they no longer change what Hide results does.
 const timing = vi.hoisted(() => ({
   show: 'manual_release' as string,
   settings: 'ready' as 'ready' | 'loading' | 'error',
@@ -269,24 +269,28 @@ describe('Results class detail: Hide results (MYK9-1318)', () => {
   });
 
   const RELEASED = '2026-10-10T16:00:00Z';
-  const AFTER_REVIEW_LINE =
-    'This class shows results as they are scored. Set it to After Review in Visibility settings to hide them.';
-
-  it('a released class under manual release, online and idle has Hide enabled and no reason line', () => {
+  it('a released class, online and idle, has Hide enabled and no reason line', () => {
     hook.rows = [buildRow(RELEASED)];
     mount();
     expect(hideButton()).toBeEnabled();
     expect(screen.queryByText(/Wait for the current action/)).not.toBeInTheDocument();
-    expect(screen.queryByText(AFTER_REVIEW_LINE)).not.toBeInTheDocument();
   });
 
-  it('a released class on Immediately timing keeps Hide, disabled, with the After Review line', () => {
-    timing.show = 'immediate';
-    hook.rows = [buildRow(RELEASED)];
-    mount();
-    expect(hideButton()).toBeDisabled();
-    expect(screen.getByText(AFTER_REVIEW_LINE)).toBeInTheDocument();
-  });
+  it.each([
+    ['says Immediately', 'immediate', 'ready'],
+    ['is still loading', 'manual_release', 'loading'],
+    ['failed to load', 'manual_release', 'error'],
+  ] as const)(
+    'Hide stays enabled when an old visibility setting %s (MYK9-2709: one rule)',
+    (_label, show, settings) => {
+      timing.show = show;
+      timing.settings = settings;
+      hook.rows = [buildRow(RELEASED)];
+      mount();
+      expect(hideButton()).toBeEnabled();
+      expect(screen.queryByText(/visibility settings/i)).not.toBeInTheDocument();
+    }
+  );
 
   it('offline: Hide is disabled with the connection line, even under manual release', () => {
     net.online = false;
@@ -294,24 +298,6 @@ describe('Results class detail: Hide results (MYK9-1318)', () => {
     mount();
     expect(hideButton()).toBeDisabled();
     expect(screen.getByText('Needs a connection to hide results.')).toBeInTheDocument();
-  });
-
-  it('while the visibility settings load: disabled with the checking line', () => {
-    timing.settings = 'loading';
-    hook.rows = [buildRow(RELEASED)];
-    mount();
-    expect(hideButton()).toBeDisabled();
-    expect(screen.getByText("Checking this class's visibility settings.")).toBeInTheDocument();
-  });
-
-  it('settings failed with no data: disabled with the could-not-read line', () => {
-    timing.settings = 'error';
-    hook.rows = [buildRow(RELEASED)];
-    mount();
-    expect(hideButton()).toBeDisabled();
-    expect(
-      screen.getByText("Could not read this class's visibility settings.")
-    ).toBeInTheDocument();
   });
 
   it.each([
@@ -329,32 +315,6 @@ describe('Results class detail: Hide results (MYK9-1318)', () => {
     hook.rows = [buildRow(null)];
     mount();
     expect(releaseButton()).toBeDisabled();
-  });
-
-  it('reads the class override by the class id and the trial override by the trial id', () => {
-    timing.show = 'immediate';
-    hook.rows = [buildRow(RELEASED)];
-    // Entries keyed by swapped ids (the class id in the trial slot and the reverse) must not match.
-    timing.classOverrides = [
-      { classId: 'trial-1', trialId: 'class-1', override: { placement: 'manual_release' } },
-    ];
-    timing.trialOverrides = [{ trialId: 'class-1', override: { placement: 'manual_release' } }];
-    const swapped = mount();
-    expect(hideButton()).toBeDisabled();
-    swapped.unmount();
-
-    timing.classOverrides = [
-      { classId: 'class-1', trialId: 'trial-1', override: { placement: 'manual_release' } },
-    ];
-    timing.trialOverrides = [];
-    const byClass = mount();
-    expect(hideButton()).toBeEnabled();
-    byClass.unmount();
-
-    timing.classOverrides = [];
-    timing.trialOverrides = [{ trialId: 'trial-1', override: { placement: 'manual_release' } }];
-    mount();
-    expect(hideButton()).toBeEnabled();
   });
 
   it('toasts the failure when the un-release rejects', async () => {

@@ -276,12 +276,12 @@ INSERT INTO public.shows (id, name, organization, start_date, end_date, club_id)
 VALUES ('00000000-0000-0000-0000-000000000961','Seg Show','AKC',CURRENT_DATE,CURRENT_DATE, '00000000-0000-0000-0000-000000000961');
 -- Trial + class are required: scored_show_count now replicates the entry-results
 -- view visibility, which counts an owner's scored entry only when the class's
--- qualification results are visible. With no show_visibility_settings row the
--- resolver defaults qualification timing to 'immediate' -> always visible.
+-- qualification results are visible. Since MYK9-2709 that is once the class is
+-- posted (results_released_at), on every show, so the fixture class is posted.
 INSERT INTO public.trials (id, show_id, name, date)
 VALUES ('00000000-0000-0000-0000-000000000965','00000000-0000-0000-0000-000000000961','Seg Trial',CURRENT_DATE);
-INSERT INTO public.classes (id, trial_id, name, status)
-VALUES ('00000000-0000-0000-0000-000000000966','00000000-0000-0000-0000-000000000965','Seg Class','completed');
+INSERT INTO public.classes (id, trial_id, name, status, results_released_at)
+VALUES ('00000000-0000-0000-0000-000000000966','00000000-0000-0000-0000-000000000965','Seg Class','completed', now());
 -- `trg_entries_require_dog_registration` (20260828210000) refuses an entry whose dog
 -- holds no registration for the trial's registry. These fixtures predate that rule
 -- and are about something else entirely, so give every dog an AKC number -- every

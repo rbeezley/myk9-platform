@@ -82,7 +82,8 @@ export interface ShowSettings {
  */
 export function getDefaultShowSettings(): ShowSettings {
   return {
-    visibility: resolvePreset('standard', 'show'),
+    // MYK9-2709: results show only once the class is posted, on every show.
+    visibility: resolvePreset('review', 'show'),
     selfCheckinEnabled: true,
     resultsPrivate: false,
     hasExplicitSettings: false,

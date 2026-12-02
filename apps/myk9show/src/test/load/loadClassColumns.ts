@@ -64,12 +64,12 @@ const HARNESS_CLASS_COLUMN_SELECT = `id,
       version,
       status_source,
       reopened_after_closeout_at,
-      revised_expected_start`;
+      revised_expected_start,
+      judge_signed_off_at`;
 
 export const LOAD_CLASS_AUTHENTICATED_COLUMN_SELECT = `${HARNESS_CLASS_COLUMN_SELECT},
       has_blank,
       hides_known,
-      judge_signed_off_at,
       judge_signed_off_by,
       results_verified_at,
       results_verified_by,

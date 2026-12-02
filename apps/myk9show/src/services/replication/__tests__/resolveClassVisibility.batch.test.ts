@@ -52,10 +52,12 @@ describe('class visibility request budget', () => {
       { id: 'skip', trial_id: null },
     ]);
     expect(supabase.from).toHaveBeenCalledTimes(4);
-    expect(result.get('c1')).toEqual({ visibilityPreset: 'standard', selfCheckinEnabled: false });
-    expect(result.get('c2')).toEqual({ visibilityPreset: 'open', selfCheckinEnabled: false });
+    // MYK9-2709: the preset is 'review' on every class, whatever the rows say; only self
+    // check-in still cascades.
+    expect(result.get('c1')).toEqual({ visibilityPreset: 'review', selfCheckinEnabled: false });
+    expect(result.get('c2')).toEqual({ visibilityPreset: 'review', selfCheckinEnabled: false });
     expect(result.get('c3')).toEqual({ visibilityPreset: 'review', selfCheckinEnabled: true });
-    expect(result.get('c4')).toEqual({ visibilityPreset: 'open', selfCheckinEnabled: true });
+    expect(result.get('c4')).toEqual({ visibilityPreset: 'review', selfCheckinEnabled: true });
     expect(result.has('skip')).toBe(false);
     expect(filters).toContainEqual({ table: 'trials', column: 'id', values: ['t1', 't2', 't3'] });
     expect(filters).toContainEqual({
@@ -80,7 +82,7 @@ describe('class visibility request budget', () => {
 
   it('uses defaults only for absent rows, including a missing trial', async () => {
     const result = await resolveVisibilityForClassRows([{ id: 'unknown', trial_id: 'missing' }]);
-    expect(result.get('unknown')).toEqual({ visibilityPreset: 'open', selfCheckinEnabled: true });
+    expect(result.get('unknown')).toEqual({ visibilityPreset: 'review', selfCheckinEnabled: true });
     expect(supabase.from).not.toHaveBeenCalledWith('show_visibility_settings');
   });
 

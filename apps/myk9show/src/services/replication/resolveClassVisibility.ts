@@ -1,66 +1,29 @@
 /**
- * resolveClassVisibility — resolve the show/trial/class visibility cascade
- * (effective preset + self-check-in) for offline denormalization onto
+ * resolveClassVisibility — resolve the show/trial/class self check-in cascade
+ * (plus the one results rule, MYK9-2709) for offline denormalization onto
  * ReplicatedClass (Phase 1h ClassDetailsPopover + the SortableEntryCard
  * self-check-in gate). Reuses `resolveCheckinCascade` (@myk9/secretary) — the
  * same resolver the online hooks use — so there's one definition of the cascade.
  */
 
-import {
-  detectPreset,
-  PRESET_CONFIGS,
-  resolveCheckinCascade,
-  type FieldTimings,
-  type VisibilityPreset,
-  type VisibilityTiming,
-} from '@myk9/secretary';
+import { resolveCheckinCascade, type VisibilityPreset } from '@myk9/secretary';
 import { supabase } from '@/services/database/supabaseClient';
-import type { Tables } from '@/types/supabase';
 import type { ClassTrialRow } from './resolveClassTrials';
 
 export interface ResolvedClassVisibility {
   selfCheckinEnabled: boolean;
+  /**
+   * Always 'review' since MYK9-2709: results show only once a class is posted, on every show.
+   * The settings rows no longer decide it, so they are not read for it.
+   */
   visibilityPreset: VisibilityPreset | 'custom';
 }
 
-type VisRow = Pick<
-  | Tables<'show_visibility_settings'>
-  | Tables<'trial_visibility_overrides'>
-  | Tables<'class_visibility_overrides'>,
-  | 'preset'
-  | 'placement_timing'
-  | 'qualification_timing'
-  | 'time_timing'
-  | 'faults_timing'
-  | 'self_checkin_enabled'
->;
-
-const VISIBILITY_COLUMNS =
-  'preset, placement_timing, qualification_timing, time_timing, faults_timing, self_checkin_enabled';
+const VISIBILITY_COLUMNS = 'self_checkin_enabled';
 // Bound URL size and stay below PostgREST's row cap even for unscoped syncs.
 const VISIBILITY_BATCH_SIZE = 100;
 
 type ClassScopeRow = { id: string | number; trial_id?: string | null };
-
-function resolveTimingBase(row: VisRow | null): FieldTimings {
-  if (!row) return { ...PRESET_CONFIGS.open };
-  const preset = (row.preset as VisibilityPreset | null) ?? 'open';
-  return applyTimingOverride({ ...PRESET_CONFIGS[preset] }, row);
-}
-
-function applyTimingOverride(base: FieldTimings, row: VisRow | null | undefined): FieldTimings {
-  if (!row) return base;
-
-  const preset = row.preset as VisibilityPreset | null;
-  const fromPreset = preset ? { ...PRESET_CONFIGS[preset] } : { ...base };
-  return {
-    placement: (row.placement_timing as VisibilityTiming | null) ?? fromPreset.placement,
-    qualification:
-      (row.qualification_timing as VisibilityTiming | null) ?? fromPreset.qualification,
-    time: (row.time_timing as VisibilityTiming | null) ?? fromPreset.time,
-    faults: (row.faults_timing as VisibilityTiming | null) ?? fromPreset.faults,
-  };
-}
 
 /**
  * Resolve each class's OWN trial/show cascade with four bounded reads per batch,
@@ -116,9 +79,9 @@ export async function resolveVisibilityForClassRows(
       const show = showById.get(showByTrial.get(trialId) ?? '') ?? null;
       const trial = trialById.get(trialId);
       const cls = classById.get(classId);
-      const timings = applyTimingOverride(applyTimingOverride(resolveTimingBase(show), trial), cls);
       result.set(classId, {
-        visibilityPreset: detectPreset(timings) ?? 'custom',
+        // MYK9-2709: one rule for every show, whatever the rows say.
+        visibilityPreset: 'review',
         selfCheckinEnabled: resolveCheckinCascade(
           show?.self_checkin_enabled ?? null,
           trial?.self_checkin_enabled ?? null,

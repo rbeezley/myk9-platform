@@ -137,11 +137,16 @@ BEGIN
      OR NOT has_column_privilege('authenticated', 'public.classes', 'judge_signed_off_by', 'SELECT') THEN
     RAISE EXCEPTION 'FAIL authenticated cannot read the sign-off columns (replication would 42501)';
   END IF;
-  IF has_column_privilege('anon', 'public.classes', 'judge_signed_off_at', 'SELECT')
-     OR has_column_privilege('anon', 'public.classes', 'judge_signed_off_by', 'SELECT') THEN
-    RAISE EXCEPTION 'FAIL anon may read the sign-off columns';
+  -- MYK9-2709: anon reads WHEN the judge initialled (a posted result reads
+  -- "preliminary" until then, on the signed-out class page too), never WHO
+  -- recorded it.
+  IF NOT has_column_privilege('anon', 'public.classes', 'judge_signed_off_at', 'SELECT') THEN
+    RAISE EXCEPTION 'FAIL anon cannot read judge_signed_off_at';
   END IF;
-  RAISE NOTICE 'PASS 1 anon/PUBLIC cannot execute, authenticated can; columns readable by authenticated only';
+  IF has_column_privilege('anon', 'public.classes', 'judge_signed_off_by', 'SELECT') THEN
+    RAISE EXCEPTION 'FAIL anon may read judge_signed_off_by';
+  END IF;
+  RAISE NOTICE 'PASS 1 anon/PUBLIC cannot execute, authenticated can; anon reads judge_signed_off_at only';
 END;
 $$;
 

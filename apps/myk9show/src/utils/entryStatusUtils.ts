@@ -103,7 +103,7 @@ export function getEntryStatus(
     const daysUntilOpen = dayDiff(openDate);
     return {
       status: 'not_yet_open',
-      label: `Entries open ${formatEntryMoment(window.openDay, window.openTime)}`,
+      label: `Entries open ${formatEntryMoment(window.openDay, window.openTime, 'short')}`,
       description:
         daysUntilOpen === 0
           ? `Entries open today at ${formatEntryClock(window.openTime)}`

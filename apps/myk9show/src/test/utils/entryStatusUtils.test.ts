@@ -136,7 +136,7 @@ describe('entryStatusUtils', () => {
         // value; the real change here is the label wording and swapping the
         // ad-hoc `openDate.toLocaleDateString()` (locale/browser-dependent,
         // "1/1/2024") for the app's pinned-format helper ("Jan 1, 2024").
-        expect(result.label).toBe('Entries open Jan 1, 2024');
+        expect(result.label).toBe('Entries open Jan 1, 2024 at 12:00 AM');
       });
 
       it('stays neutral when the entry window cannot be resolved at all', async () => {

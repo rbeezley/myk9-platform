@@ -2445,7 +2445,7 @@ Spring Scent Trial
 Dates
 Jun 1–2
 Closes
-May 15
+May 15 at 11:59 PM
 Capacity
 No entry limit
 Venue
@@ -2464,9 +2464,9 @@ An A.K.C. Licensed Trial
 Trials
 1
 Entries open
-Apr 1, 2026
+Apr 1, 2026 at 12:00 AM
 Entries close
-May 15, 2030
+May 15, 2030 at 11:59 PM
 Entry limit
 No entry limit
 First entry
@@ -2501,7 +2501,7 @@ Interior
 Advanced
 Container
 Novice A
-Closes Wednesday, May 15, 2030
+Closes Wednesday, May 15, 2030 at 11:59 PM
 ringside.
 Test Club"
 `;
@@ -2525,9 +2525,9 @@ FIELD GUIDE · TC.2026.SS · REV 01
 DATES
 JUN 1–2
 OPENS
-APR 1
+Apr 1 at 12:00 AM
 CLOSES
-MAY 15
+May 15 at 11:59 PM
 CONFIRM
 To be announced
 CAP
@@ -2542,7 +2542,7 @@ FORMAT
 ENTRY LIMIT
 NO ENTRY LIMIT
 OPEN — CLOSE
-2026-04-01 → 2030-05-15
+2026-04-01 00:00 → 2030-05-15 23:59
 FIRST ENTRY
 $20.00 · PER DOG / PER TRIAL
 DAY-OF ENTRY
@@ -2574,7 +2574,7 @@ Interior
 Advanced
 Container
 Novice A
-§09 · ENTRY · CLOSES WEDNESDAY, MAY 15, 2030
+§09 · ENTRY · CLOSES WEDNESDAY, MAY 15, 2030 AT 11:59 PM
 entry
 First-received basis.
 ONLINE ENTRY URL
@@ -2618,9 +2618,9 @@ An A.K.C. Licensed Trial
 Venue
 123 Main St, Tulsa, OK 74101
 Opens
-Wednesday, April 1, 2026
+Wednesday, April 1, 2026 at 12:00 AM
 Closes
-Wednesday, May 15, 2030
+EDT
 Entry limit
 No entry limit
 First entry
@@ -2678,7 +2678,7 @@ Interior
 Advanced
 Container
 Novice A
-Notice · Entries close Wednesday, May 15, 2030
+Notice · Entries close Wednesday, May 15, 2030 at 11:59 PM
 cordially invited
 First-received basis.
 See classes first
@@ -2711,15 +2711,15 @@ Capacity
 No entry limit
 Review details
 See classes first
-Closes May 15, 2030
+Closes May 15, 2030 at 11:59 PM
 Closing in
 1475
 d
-15
+16
 h
-59
+00
 m
-59
+00
 s
 § 02
 Before you enter
@@ -2732,9 +2732,9 @@ Format
 Entry limit
 No entry limit
 Opens
-Apr 1, 2026
+Apr 1, 2026 at 12:00 AM
 Closes
-May 15, 2030
+May 15, 2030 at 11:59 PM
 Confirmation
 To be announced
 Entry fees
@@ -2751,8 +2751,8 @@ Live status
 Entry status at a glance.
 —
 Count unavailable
-Apr 1, 2026
-May 15, 2030
+Apr 1, 2026 at 12:00 AM
+May 15, 2030 at 11:59 PM
 Limits at a glance
 Total
 No entry limit
@@ -2807,7 +2807,7 @@ Interior
 Advanced
 Container
 Novice A
-Closing May 15, 2030
+Closing May 15, 2030 at 11:59 PM
 on the entry list.
 Entries are accepted through myK9Show until the closing date.
 Online entry
@@ -2841,12 +2841,12 @@ Held on
 Jun 1, 2026 – Jun 2, 2026
 1475
 Days
-15
+16
 Hours
-59
+00
 Min
 until close
-Entries close Wednesday, May 15, 2030
+Entries close Wednesday, May 15, 2030 at 11:59 PM
 See classes first
 § III
 Trial Particulars
@@ -2854,9 +2854,9 @@ Trial Particulars
 Sanctioning
 An A.K.C. Licensed Trial
 Opens
-Wednesday, April 1, 2026
+Wednesday, April 1, 2026 at 12:00 AM
 Closes
-Wednesday, May 15, 2030
+Wednesday, May 15, 2030 at 11:59 PM
 Entry limit
 No entry limit
 Of the Fees
@@ -2943,7 +2943,7 @@ Cover photograph · Club to supply
 Dates
 Jun 1 – 2
 Closes
-May 15
+May 15 at 11:59 PM
 Capacity
 No entry limit
 License
@@ -2953,9 +2953,9 @@ facts & figures
 Sanctioning
 An A.K.C. Licensed Trial
 Opens
-Wednesday, April 1, 2026
+Wednesday, April 1, 2026 at 12:00 AM
 Closes
-Wednesday, May 15, 2030
+Wednesday, May 15, 2030 at 11:59 PM
 Entry limit
 No entry limit
 First entry
@@ -3010,7 +3010,7 @@ Interior
 Advanced
 Container
 Novice A
-Closing Wednesday, May 15, 2030
+Closing Wednesday, May 15, 2030 at 11:59 PM
 cordially invited
 First-received basis.
 See classes first
@@ -3032,7 +3032,7 @@ An A.K.C. Licensed Trial · 1 Trial
 Dates
 Jun 1–2
 Closes
-May 15
+May 15 at 11:59 PM
 Limit
 No entry limit
 Venue
@@ -3047,9 +3047,9 @@ An A.K.C. Licensed Trial
 Trials
 trial
 Entries open
-Apr 1, 2026
+Apr 1, 2026 at 12:00 AM
 Entries close
-May 15, 2030
+May 15, 2030 at 11:59 PM
 Entry limit
 No entry limit
 First entry
@@ -3101,6 +3101,7 @@ TRIAL.
 An A.K.C. Licensed Trial · 1 Trial
 Closing
 MAY 15
+11:59 PM EDT · FIRM
 Spring Scent Trial
 № 02 / PARTICULARS
 facts.
@@ -3109,9 +3110,9 @@ An A.K.C. Licensed Trial
 FORMAT
 1 trials
 ENTRIES OPEN
-Apr 1, 2026
+Apr 1, 2026 at 12:00 AM
 ENTRIES CLOSE
-MAY 15
+MAY 15 · 11:59 PM EDT
 ENTRY LIMIT
 NO ENTRY LIMIT
 FIRST ENTRY
@@ -3147,7 +3148,7 @@ Interior
 Advanced
 Container
 Novice A
-№ 09 / ENTER · CLOSES MAY 15
+№ 09 / ENTER · CLOSES MAY 15 · 11:59 PM EDT
 dog.
 Today.
 First-received basis.

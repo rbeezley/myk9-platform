@@ -8,7 +8,6 @@ const BLANK_JUDGE = '___________';
 
 /** One judge's slice of a trial: the elements they judged and the entries in their classes. */
 interface JudgeSlice {
-  key: string;
   judgeName: string;
   elements: string[];
   entries: ReportProps['entries'];
@@ -24,24 +23,21 @@ function sliceByJudge(
   entries: ReportProps['entries'],
   trialJudgeName: string | undefined
 ): JudgeSlice[] {
-  // A cancelled class never ran, so its judge signs for nothing.
-  const ranClasses = allClasses.filter(cls => (cls.status ?? '').toLowerCase() !== 'cancelled');
-  if (ranClasses.length === 0) {
-    return [{ key: BLANK_JUDGE, judgeName: trialJudgeName ?? BLANK_JUDGE, elements: [], entries }];
+  if (allClasses.length === 0) {
+    return [{ judgeName: trialJudgeName ?? BLANK_JUDGE, elements: [], entries }];
   }
-  const sliceOfClass = new Map<string, JudgeSlice>();
+  const judgeOfClass = new Map<string, string>();
   const slices = new Map<string, JudgeSlice>();
-  for (const cls of ranClasses) {
+  for (const cls of allClasses) {
     const name = isUnsetJudgeName(cls.judgeName) ? BLANK_JUDGE : (cls.judgeName ?? BLANK_JUDGE);
-    // Identity first, so two different judges who share a name keep separate pages.
-    const key = cls.judgeKey ?? name;
-    const slice = slices.get(key) ?? { key, judgeName: name, elements: [], entries: [] };
+    judgeOfClass.set(cls.id, name);
+    const slice = slices.get(name) ?? { judgeName: name, elements: [], entries: [] };
     if (!slice.elements.includes(cls.element)) slice.elements.push(cls.element);
-    slices.set(key, slice);
-    sliceOfClass.set(cls.id, slice);
+    slices.set(name, slice);
   }
   for (const entry of entries) {
-    if (entry.classId) sliceOfClass.get(entry.classId)?.entries.push(entry);
+    const name = entry.classId ? judgeOfClass.get(entry.classId) : undefined;
+    if (name) slices.get(name)?.entries.push(entry);
   }
   return [...slices.values()];
 }
@@ -143,7 +139,7 @@ export const JudgesCertification: React.FC<ReportProps> = ({
   <>
     {sliceByJudge(allClasses, entries, trial?.judgeName).map(slice => (
       <JudgeCertificationPage
-        key={slice.key}
+        key={slice.judgeName}
         slice={slice}
         showName={showName}
         clubName={clubName}

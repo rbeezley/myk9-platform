@@ -341,8 +341,6 @@ export interface ReportProps {
      */
     status?: string | null;
     judgeName?: string;
-    /** The judge's person id, so two judges who share a name stay apart (MYK9-2720). */
-    judgeKey?: string;
     stewards?: Record<string, string>;
     /** `classes.time_limit_seconds`: the maximum class time the AKC marked catalog prints. */
     timeLimitSeconds?: number | null;

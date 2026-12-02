@@ -4,7 +4,6 @@ import { Badge } from '@/components/ui/badge';
 import { TooltipProvider } from '@/components/ui/tooltip/tooltip';
 import { DataTable } from '@/components/ui/data-table';
 import {
-  GuestExportButton,
   ListFilterBar,
   ListResultLine,
   ListViewTabs,
@@ -16,7 +15,7 @@ import { matchesAny } from '@myk9/core';
 import { buildResultRows } from './resultRows';
 import { useResultColumns } from './columns';
 import { usePageExportAction } from '@/features/actions/pageEditTarget';
-import { exportClassResults, guestResultsOmit } from './classResultsExport';
+import { exportClassResults } from './classResultsExport';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { useVisibleResultFields, deriveClassState } from '@/hooks/useVisibleResultFields';
 
@@ -39,8 +38,10 @@ export const ClassResultsTable: React.FC<ClassResultsTableProps> = ({
 }) => {
   const rows = useMemo(() => buildResultRows(entries, rawEntries ?? []), [entries, rawEntries]);
 
-  const { isExhibitor, isSecretary, isJudge } = useAuthContext();
+  const { user, isExhibitor, isSecretary, isJudge } = useAuthContext();
   const isStaff = isSecretary || isJudge || !isExhibitor;
+  // Export CSV is for signed-in staff only (MYK9-2697): visitors and exhibitors read the page.
+  const canExport = !!user && isStaff;
 
   const classState = useMemo(
     () => deriveClassState(classStatus, resultsReleasedAt ?? null),
@@ -93,7 +94,7 @@ export const ClassResultsTable: React.FC<ClassResultsTableProps> = ({
   // The whole-list export the table's own button used to be (owner decision 4: header Actions menu).
   usePageExportAction({
     id: 'class-results',
-    enabled: filteredRows.length > 0,
+    enabled: canExport && filteredRows.length > 0,
     run: () => exportClassResults(filteredRows),
   });
 
@@ -132,14 +133,7 @@ export const ClassResultsTable: React.FC<ClassResultsTableProps> = ({
                 setScoringTab('all');
                 setSearchQuery('');
               }}
-            >
-              {/* Signed-out visitors have no header Actions menu (MYK9-993). Only released
-                  results, and only the columns the table shows them. */}
-              <GuestExportButton
-                enabled={!!resultsReleasedAt && !visibility.isLoading && filteredRows.length > 0}
-                onExport={() => exportClassResults(filteredRows, guestResultsOmit(visibility))}
-              />
-            </ListResultLine>
+            />
           </div>
 
           <DataTable<ScoringRow>

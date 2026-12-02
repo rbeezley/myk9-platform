@@ -27,7 +27,12 @@ export function buildResultRows(
       armband: (raw?.armband as string) || entry.displayInfo?.armband || '',
       dogName: raw?.dog?.call_name || raw?.dog?.name || entry.displayInfo?.dogName || 'Unknown Dog',
       dogBreed: raw?.dog?.breed || entry.displayInfo?.dogBreed || '',
-      handlerName: (raw?.handler as string) || entry.displayInfo?.handlerName || '',
+      // An anonymised row has no handler to show. The entry's placeholder ("Unknown Handler")
+      // reads as missing data rather than privacy, so a private row gets no handler line (MYK9-2697).
+      handlerName:
+        raw?.results_private === true
+          ? ''
+          : (raw?.handler as string) || entry.displayInfo?.handlerName || '',
       qualification: mapResultStatusToQualification(raw?.result_status),
       qualificationReason: raw?.disqualification_reason ?? '',
       searchTime: dbSecondsToInputFormat(raw?.search_time_seconds),

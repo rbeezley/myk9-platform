@@ -127,9 +127,6 @@ type OwnEntryResultRow = Record<string, unknown> & {
  */
 export function shouldRenderOwnEntry(row: OwnEntryResultRow): boolean {
   if (!row.deleted_at) return true;
-  // MYK9-2674: a withdrawn or pulled entry is a fact the exhibitor must still
-  // see (and the refund that came with it), never one that reads as active.
-  if (row.entry_status === 'withdrawn' || row.entry_status === 'scratched') return true;
   const show = row.show as { deleted_at?: string | null } | null | undefined;
   return Boolean(show?.deleted_at);
 }

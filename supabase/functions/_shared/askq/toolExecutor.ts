@@ -69,6 +69,17 @@ async function readClassDetails(
   return classMap;
 }
 
+/**
+ * Only a result carries the mark: an unscored row has nothing to call preliminary. An unreadable
+ * class stays preliminary, the safe direction.
+ */
+function isPreliminaryResult(
+  isScored: boolean | null,
+  classInfo: ClassDetail | undefined
+): boolean {
+  return Boolean(isScored) && (classInfo?.preliminary ?? true);
+}
+
 async function executeGetEntryResults(
   params: {
     element?: string;
@@ -219,8 +230,7 @@ async function executeGetEntryResults(
         is_scored: row.is_scored,
         element: classInfo?.element || null,
         level: classInfo?.level || null,
-        // An unreadable class stays preliminary: the safe direction.
-        preliminary: classInfo?.preliminary ?? true,
+        preliminary: isPreliminaryResult(row.is_scored, classInfo),
       };
     }) as EntryResult[];
 
@@ -296,8 +306,7 @@ async function executeSearchEntries(
         is_scored: row.is_scored,
         element: classInfo?.element || null,
         level: classInfo?.level || null,
-        // An unreadable class stays preliminary: the safe direction.
-        preliminary: classInfo?.preliminary ?? true,
+        preliminary: isPreliminaryResult(row.is_scored, classInfo),
       };
     }) as EntryResult[];
 

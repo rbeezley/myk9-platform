@@ -280,6 +280,46 @@ describe('AskQ entry tools query columns that their results view actually has', 
     expect((result as { preliminary: boolean }[])[0]!.preliminary).toBe(!final);
   });
 
+  it('does not mark an entry that has no result yet', async () => {
+    const { client } = fakeSupabase({
+      [ENTRY_RESULTS_VIEW]: [
+        {
+          armband: '42',
+          dog_call_name: 'Rex',
+          handler: 'Ann Handler',
+          entry_status: 'confirmed',
+          result_status: 'pending',
+          search_time_seconds: null,
+          total_faults: null,
+          final_placement: null,
+          is_scored: false,
+          class_id: 'class-1',
+        },
+      ],
+      classes: [
+        {
+          id: 'class-1',
+          element: 'Container',
+          level: 'Novice',
+          results_released_at: '2026-08-01T17:00:00Z',
+          judge_signed_off_at: null,
+        },
+      ],
+    });
+
+    const { result } = await executeTool(
+      'search_entries',
+      { dog_name: 'Rex' },
+      client,
+      '',
+      undefined,
+      undefined,
+      userContext
+    );
+
+    expect((result as { preliminary: boolean }[])[0]!.preliminary).toBe(false);
+  });
+
   it('resolves classes through trials.date, the column trials actually has', async () => {
     const { client, queries } = fakeSupabase({
       classes: [{ id: 'class-1', element: 'Container', level: 'Novice' }],

@@ -15,8 +15,13 @@ import { formatArmbandDisplay } from '@/utils/armbandUtils';
 import { formatTrialLabel } from '@myk9/core';
 import { getRegistrySportName, resolveConfiguredRegistryId } from '@/features/registries';
 import { sortClassesForAkcCatalog } from '@/lib/reports/catalogClassOrder';
-import { catalogRows, formatCatalogDate } from '@/lib/reports/catalogFields';
-import { outOfClassMark, withOutOfClassLast } from '@/lib/reports/runSheetEntries';
+import {
+  catalogEntryState,
+  catalogRemovalMark,
+  catalogRows,
+  formatCatalogDate,
+  withRemovedLast,
+} from '@/lib/reports/catalogFields';
 import { AkcMarkedCatalogTable } from './AkcMarkedCatalogClass';
 
 function trialHeading(
@@ -66,9 +71,9 @@ export const ResultCatalog: React.FC<ReportProps> = ({
 
   function sortClassEntries(classEntries: ReportEntry[]): ReportEntry[] {
     // MYK9-2684: withdrawn and pulled dogs sit at the bottom of the class, as on the check-in sheet.
-    if (sortOrder === 'armband') return withOutOfClassLast(sortByArmband(classEntries));
-    if (sortOrder === 'handler') return withOutOfClassLast(sortByHandler(classEntries));
-    return withOutOfClassLast(sortByPlacement(classEntries)); // default: 'placement'
+    if (sortOrder === 'armband') return withRemovedLast(sortByArmband(classEntries));
+    if (sortOrder === 'handler') return withRemovedLast(sortByHandler(classEntries));
+    return withRemovedLast(sortByPlacement(classEntries)); // default: 'placement'
   }
 
   // A class is AKC when its trial names AKC; a trial with no registry falls back
@@ -122,11 +127,11 @@ export const ResultCatalog: React.FC<ReportProps> = ({
           {allClasses.map(cls => {
             // A declined entry never entered (owner ruling), so it is not listed or counted.
             const classEntries = sortClassEntries(catalogRows(entriesByClass.get(cls.id) ?? []));
-            const runningEntries = classEntries.filter(entry => !outOfClassMark(entry));
+            const runningEntries = classEntries.filter(entry => catalogEntryState(entry).competed);
             // A pull means the dog did not run, not that it never entered; only a withdrawal leaves
             // the entry count (as `countCatalogClass` does).
             const enteredCount = classEntries.filter(
-              entry => outOfClassMark(entry) !== 'Withdrawn'
+              entry => catalogEntryState(entry).removal !== 'withdrawn'
             ).length;
             const className = `${cls.element} ${cls.level}`.trim();
             const qualifiedCount = countQualified(runningEntries);
@@ -153,11 +158,12 @@ export const ResultCatalog: React.FC<ReportProps> = ({
                       </thead>
                       <tbody>
                         {classEntries.map(entry => {
-                          const mark = outOfClassMark(entry);
-                          const qualified = !mark && isQualified(entry);
+                          const mark = catalogRemovalMark(entry);
+                          const { competed } = catalogEntryState(entry);
+                          const qualified = competed && isQualified(entry);
                           const statusText = mark ?? getResultStatusText(entry);
                           const placement =
-                            !mark && entry.finalPlacement && entry.finalPlacement < 9000
+                            competed && entry.finalPlacement && entry.finalPlacement < 9000
                               ? entry.finalPlacement
                               : '';
                           return (
@@ -171,7 +177,7 @@ export const ResultCatalog: React.FC<ReportProps> = ({
                               <td className={qualified ? 'qualified-text' : 'nq-text'}>
                                 {statusText}
                               </td>
-                              <td>{mark ? '' : formatReportTime(entry.searchTimeSeconds)}</td>
+                              <td>{competed ? formatReportTime(entry.searchTimeSeconds) : ''}</td>
                             </tr>
                           );
                         })}

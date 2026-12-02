@@ -59,11 +59,3 @@ export function outOfClassMark(entry: RunSheetEntryInput): OutOfClassMark | null
   const label = notRunningStatusLabel(entry);
   return label === SHEET_WITHDRAWN_LABEL || label === SHEET_PULLED_LABEL ? label : null;
 }
-
-/** The same rows with the Withdrawn and Pulled dogs moved to the bottom, each group in its own order. */
-export function withOutOfClassLast<T extends RunSheetEntryInput>(entries: readonly T[]): T[] {
-  const running: T[] = [];
-  const out: T[] = [];
-  for (const entry of entries) (outOfClassMark(entry) ? out : running).push(entry);
-  return [...running, ...out];
-}

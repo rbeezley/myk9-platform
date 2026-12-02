@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import type { ArmbandLabelEntry } from '@/lib/labels/armbandLabelTypes';
-import { isOutOfClassLabelEntry } from '@/lib/labels/armbandLabelData';
+import { hasNoLabel, isOutOfClassLabelEntry } from '@/lib/labels/armbandLabelData';
 import { formatReportDate } from '@/lib/reports/reportUtils';
 import { useShowVenueWifi } from './useShowVenueWifi';
 import { loadServerHeldEntryIds } from '@/services/database/entries/serverHeldFlags';
@@ -112,7 +112,20 @@ export function useArmbandLabelData(showId: string | undefined): ArmbandLabelDat
           .then(() => replicatedEntriesTable.getEntriesByShow(showId))
           .catch(() => []),
       ]);
-      for (const row of replicaRows) if (isHeldEntry(row)) held.add(row.id);
+      for (const row of replicaRows) {
+        if (isHeldEntry(row)) held.add(row.id);
+        // MYK9-2684: the device's own status wins over the cached server row, so a pull made here
+        // (even one still queued) takes the label away before it syncs.
+        if (
+          hasNoLabel({
+            entryStatus: row.entryStatus ?? row.entry_status,
+            checkInStatus: row.checkInStatus ?? row.check_in_status,
+            resultStatus: row.resultStatus ?? row.result_status,
+          })
+        ) {
+          held.add(row.id);
+        }
+      }
       return [...held];
     },
     enabled: !!showId,

@@ -11,8 +11,7 @@ import {
 } from '@/lib/reports/reportUtils';
 import { buildFullClassLabel } from '@/features/_shared/classLabel';
 import { formatArmbandDisplay } from '@/utils/armbandUtils';
-import { catalogRows } from '@/lib/reports/catalogFields';
-import { outOfClassMark, withOutOfClassLast } from '@/lib/reports/runSheetEntries';
+import { catalogRemovalMark, catalogRows, withRemovedLast } from '@/lib/reports/catalogFields';
 
 const formatCatalogClass = (entry: ReportEntry): string =>
   entry.classElement || entry.classLevel
@@ -74,8 +73,8 @@ export const ShowCatalog: React.FC<ReportProps> = ({
 
       {allTrials.map(trial => {
         // MYK9-2684: withdrawn and pulled dogs stay listed, marked, at the bottom (as on check-in).
-        const trialEntries = withOutOfClassLast(entriesByTrial.get(trial.id) ?? []);
-        const showStatus = trialEntries.some(entry => outOfClassMark(entry));
+        const trialEntries = withRemovedLast(entriesByTrial.get(trial.id) ?? []);
+        const showStatus = trialEntries.some(entry => catalogRemovalMark(entry));
         return (
           <div key={trial.id} className="catalog-trial-section">
             <h2 className="catalog-trial-header">
@@ -106,7 +105,7 @@ export const ShowCatalog: React.FC<ReportProps> = ({
                       <td>{entry.registrationNumber ?? ''}</td>
                       <td>{formatCatalogClass(entry)}</td>
                       <td>{formatReportHandlerName(entry)}</td>
-                      {showStatus ? <td>{outOfClassMark(entry) ?? ''}</td> : null}
+                      {showStatus ? <td>{catalogRemovalMark(entry) ?? ''}</td> : null}
                     </tr>
                   ))}
                 </tbody>

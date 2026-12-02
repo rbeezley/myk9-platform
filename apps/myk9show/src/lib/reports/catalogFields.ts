@@ -147,22 +147,62 @@ function isNeverInClass(
   );
 }
 
+export type CatalogRemoval = 'withdrawn' | 'absent' | 'pulled';
+
+export interface CatalogEntryState {
+  /** On the catalog at all: false for a declined, moved-up, not-accepted or held entry. */
+  listed: boolean;
+  /**
+   * Why a listed dog did not compete, by the check-in sheet's precedence (`sheetEntryState`):
+   * withdrawn, then absent, then pulled. A removal wins over any result the dog was given before.
+   */
+  removal: CatalogRemoval | null;
+  /** Listed and not removed: the only dogs whose result, time, faults and placement print. */
+  competed: boolean;
+}
+
+/**
+ * MYK9-2684: the ONE classifier every catalog reads (Show Catalog, both Result Catalog layouts).
+ * No catalog tests entry statuses itself; a new rule is added here and reaches all of them.
+ */
+export function catalogEntryState(entry: ReportEntry): CatalogEntryState {
+  if (isNeverInClass(entry)) return { listed: false, removal: null, competed: false };
+  const status = normalized(entry.entryStatus);
+  const result = normalized(entry.resultText);
+  const removal: CatalogRemoval | null = isWithdrawn(entry)
+    ? 'withdrawn'
+    : status === 'absent' || result === 'absent'
+      ? 'absent'
+      : status === 'scratched' || normalized(entry.checkInStatus) === 'pulled'
+        ? 'pulled'
+        : null;
+  return { listed: true, removal, competed: removal === null };
+}
+
+/** The word the Show Catalog and non-AKC Result Catalog mark a removed dog with, or `null`. */
+export function catalogRemovalMark(entry: ReportEntry): 'Withdrawn' | 'Pulled' | null {
+  const { removal } = catalogEntryState(entry);
+  if (removal === 'withdrawn') return 'Withdrawn';
+  return removal === 'pulled' ? 'Pulled' : null;
+}
+
+/** Rows in their order with removed (withdrawn or pulled) dogs moved to the bottom. */
+export function withRemovedLast<T extends ReportEntry>(entries: readonly T[]): T[] {
+  const kept = entries.filter(entry => !catalogRemovalMark(entry));
+  return [...kept, ...entries.filter(entry => catalogRemovalMark(entry))];
+}
+
 /** The code the marked catalog prints in the Result column ('' while unscored). */
 export function resolveCatalogResult(entry: ReportEntry): string {
-  if (isWithdrawn(entry)) {
+  const { removal } = catalogEntryState(entry);
+  if (removal === 'withdrawn') {
     if (entry.withdrawalReasonCode === 'in_season') return CATALOG_RESULT.WITHDRAWN_IN_SEASON;
     if (entry.withdrawalReasonCode === 'judge_change') return CATALOG_RESULT.WITHDRAWN_JUDGE_CHANGE;
     return CATALOG_RESULT.WITHDRAWN;
   }
-  const entryStatus = normalized(entry.entryStatus);
+  if (removal === 'absent') return CATALOG_RESULT.ABSENT;
+  if (removal === 'pulled') return CATALOG_RESULT.PULLED;
   const result = normalized(entry.resultText);
-  // MYK9-2684: a pull after scoring keeps its old result columns; the removal wins, as on the
-  // check-in sheet, so a pulled dog never prints Q, a time or a placement. Absent still beats a
-  // pull, as in `sheetEntryState`.
-  if (entryStatus === 'absent' || result === 'absent') return CATALOG_RESULT.ABSENT;
-  if (entryStatus === 'scratched' || normalized(entry.checkInStatus) === 'pulled') {
-    return CATALOG_RESULT.PULLED;
-  }
   if (result === 'q' || result === 'qualified') return CATALOG_RESULT.QUALIFIED;
   if (result === 'nq') return CATALOG_RESULT.NOT_QUALIFIED;
   // MYK9-1011: a DQ is stored as `result_status = 'disqualified'`. 'dq' and the 10000
@@ -234,8 +274,8 @@ export function catalogRows(entries: readonly ReportEntry[]): ReportEntry[] {
 
 /** Placement 1-4 as printed; anything else (including sentinel codes) prints blank. */
 export function catalogPlacement(entry: ReportEntry): string {
-  // A pulled or withdrawn dog keeps no placement it was given before it was removed.
-  if (isWithdrawn(entry) || resolveCatalogResult(entry) === CATALOG_RESULT.PULLED) return '';
+  // A removed dog (withdrawn, absent or pulled) keeps no placement it was given before.
+  if (catalogEntryState(entry).removal) return '';
   const placement = placementNumber(entry);
   return placement != null && placement >= 1 && placement <= 4 ? String(placement) : '';
 }

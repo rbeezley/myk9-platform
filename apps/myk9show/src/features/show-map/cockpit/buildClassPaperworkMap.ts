@@ -8,6 +8,7 @@ import type { ReplicatedPaperworkPrint } from '@/services/replication';
 
 import { isHeldEntry } from '@/features/dogs/identity';
 import { isPendingEntryStatus } from '@/features/entry-operations/classEntryBreakdown';
+import { hasNoLabel } from '@/lib/labels/armbandLabelData';
 import { buildPrintedLabelIndex, labelPrintStatus } from '@/lib/labels/armbandPrintIndex';
 
 import { getCockpitReportHref } from './cockpitRoutes';
@@ -262,6 +263,16 @@ function buildArmbandDescriptor(
     }
   >();
   for (const entry of entries) {
+    // The rule the label print uses: a withdrawn or pulled dog has no label to wait for.
+    if (
+      hasNoLabel({
+        entryStatus: entry.entry_status,
+        checkInStatus: entry.check_in_status,
+        resultStatus: entry.result_status,
+      })
+    ) {
+      continue;
+    }
     const armband = entry.armband == null ? null : Number(entry.armband);
     if (!Number.isFinite(armband) || armband === null || !calendarDay) continue;
     const row = entry as DbEntry & Record<string, unknown>;

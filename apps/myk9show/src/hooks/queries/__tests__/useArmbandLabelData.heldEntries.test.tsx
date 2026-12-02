@@ -16,6 +16,7 @@ const state = vi.hoisted(() => ({
   replicaRows: [] as Array<{
     id: string;
     entryStatus: string;
+    checkInStatus?: string;
     awaitingRegistrationNumber?: boolean;
   }>,
 }));
@@ -90,6 +91,11 @@ describe('useArmbandLabelData entries awaiting a registration number', () => {
 
   it('leaves the held entry out and keeps the others', async () => {
     state.held = { data: [{ id: 'held' }], error: null };
+    expect(await labelIds()).toEqual(['ok']);
+  });
+
+  it('drops a label for an entry the device has pulled, before the server row catches up (MYK9-2684)', async () => {
+    state.replicaRows = [{ id: 'held', entryStatus: 'confirmed', checkInStatus: 'pulled' }];
     expect(await labelIds()).toEqual(['ok']);
   });
 

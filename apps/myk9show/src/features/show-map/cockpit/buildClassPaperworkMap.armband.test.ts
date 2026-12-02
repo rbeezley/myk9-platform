@@ -107,6 +107,19 @@ describe('armband labels card state, per label (MYK9-2073)', () => {
     );
   });
 
+  it('does not wait for a label the print no longer makes for a withdrawn or pulled dog (MYK9-2684)', () => {
+    const withdrawnHazel = { ...hazel, entry_status: 'withdrawn' } as DbEntry;
+    const pulledMoss = { ...moss, check_in_status: 'pulled' } as DbEntry;
+    const records = [
+      panelPrint('p1', '2026-12-07T08:00:00Z', [{ entry: juni, classId: 'class-a' }]),
+    ];
+    const { labels } = cards([juni, withdrawnHazel, pulledMoss], records);
+    expect(labels('class-a')?.state).toBe('current');
+    expect(labels('class-a')?.labelsToPrint).toEqual({ notPrinted: [], changed: [] });
+    // A class whose only dog is pulled has no label card at all.
+    expect(labels('class-b')).toBeUndefined();
+  });
+
   it('keeps the class card printed after one dog label is reprinted', () => {
     const records = [
       panelPrint('p1', '2026-12-07T08:00:00Z', [

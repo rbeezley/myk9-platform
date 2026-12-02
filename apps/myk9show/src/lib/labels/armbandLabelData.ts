@@ -3,15 +3,30 @@ import { armbandInSelection } from './armbandSelection';
 import type { ReportScope } from '@/lib/reports/types';
 import { outOfClassMark } from '@/lib/reports/runSheetEntries';
 
-/** MYK9-2684: a withdrawn or pulled dog gets no Armband Label for that entry. */
-export function isOutOfClassLabelEntry(entry: ArmbandLabelEntry): boolean {
+/** The three statuses that decide whether a dog still gets a label for an entry. */
+export interface LabelStatusFields {
+  entryStatus?: string | null | undefined;
+  checkInStatus?: string | null | undefined;
+  /** A withdrawal recorded as a scoring result. */
+  resultStatus?: string | null | undefined;
+}
+
+/**
+ * MYK9-2684: a withdrawn or pulled entry gets no Armband Label. The one rule behind the print, the
+ * picker, the print record and the cockpit's outstanding count, so they never disagree.
+ */
+export function hasNoLabel(status: LabelStatusFields): boolean {
   return (
     outOfClassMark({
-      entryStatus: entry.entryStatus,
-      checkInStatus: entry.checkInStatus,
-      resultText: entry.resultStatus,
+      entryStatus: status.entryStatus,
+      checkInStatus: status.checkInStatus,
+      resultText: status.resultStatus,
     }) !== null
   );
+}
+
+export function isOutOfClassLabelEntry(entry: ArmbandLabelEntry): boolean {
+  return hasNoLabel(entry);
 }
 
 export function selectArmbandLabelEntries(

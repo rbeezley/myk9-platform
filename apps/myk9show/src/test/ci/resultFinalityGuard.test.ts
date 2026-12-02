@@ -53,7 +53,6 @@ const ALLOWLIST: Record<string, string> = {
   'apps/myk9show/src/features/at-show/leaderboard/nationalsLeaderboardInputs.ts': STAFF,
   'apps/myk9show/src/features/results-tab/useResultsTabData.ts': STAFF,
   'apps/myk9show/src/features/show-map/cockpit/useShowClassPaperwork.ts': STAFF,
-  'apps/myk9show/src/pages/secretary/ResultsControlPage/readinessSummary.ts': STAFF,
   'apps/myk9show/src/hooks/queries/useShowClassProgress.ts': `${GATE} Scored counts for unposted classes.`,
   'apps/myk9show/src/hooks/mutations/useReleaseResults.ts': WRITE,
   'apps/myk9show/src/hooks/mutations/useUnreleaseResults.ts': WRITE,

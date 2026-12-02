@@ -17,7 +17,7 @@ const baseProps: ReportProps = {
       breed: 'Lab',
       handler: 'Jane',
       registrationNumber: null,
-      checkInStatus: 'present',
+      checkInStatus: 'completed',
       section: null,
       isScored: true,
       resultText: 'Q',
@@ -33,7 +33,7 @@ const baseProps: ReportProps = {
       breed: 'Beagle',
       handler: 'Bob',
       registrationNumber: null,
-      checkInStatus: 'present',
+      checkInStatus: 'completed',
       section: null,
       isScored: true,
       resultText: 'NQ',
@@ -49,7 +49,7 @@ const baseProps: ReportProps = {
       breed: 'GSD',
       handler: 'Carlos',
       registrationNumber: null,
-      checkInStatus: 'present',
+      checkInStatus: 'completed',
       section: null,
       isScored: true,
       resultText: 'Q',
@@ -65,7 +65,8 @@ const baseProps: ReportProps = {
       breed: 'Poodle',
       handler: 'Ana',
       registrationNumber: null,
-      checkInStatus: 'withdrawn',
+      checkInStatus: 'no-status',
+      entryStatus: 'withdrawn',
       section: null,
       isScored: false,
       resultText: null,
@@ -81,7 +82,7 @@ const baseProps: ReportProps = {
       breed: 'Spaniel',
       handler: 'Tom',
       registrationNumber: null,
-      checkInStatus: 'present',
+      checkInStatus: 'completed',
       section: null,
       isScored: true,
       resultText: 'Q',
@@ -105,21 +106,21 @@ describe('TrialSecretaryCertification', () => {
 
   it('shows total entries count', () => {
     render(<TrialSecretaryCertification {...baseProps} />);
-    // 5 total entries
+    // 5 rows, less the withdrawn dog (the XML numEntries)
     const row = getStatRow(/Total Entries/i);
-    expect(within(row).getByText('5')).toBeInTheDocument();
+    expect(within(row).getByText('4')).toBeInTheDocument();
   });
 
-  it('shows total runs (present count)', () => {
+  it('shows total runs (starters)', () => {
     render(<TrialSecretaryCertification {...baseProps} />);
-    // 4 present (e1, e2, e3, e5)
+    // 4 starters (e1, e2, e3, e5)
     const row = getStatRow(/Total Runs/i);
     expect(within(row).getByText('4')).toBeInTheDocument();
   });
 
   it('shows total withdrawals', () => {
     render(<TrialSecretaryCertification {...baseProps} />);
-    // 1 withdrawn (e4)
+    // 1 withdrawn (e4), from entry_status
     const row = getStatRow(/Total Withdrawals/i);
     expect(within(row).getByText('1')).toBeInTheDocument();
   });

@@ -7,15 +7,11 @@
  * and out of `reportDataMapping.ts`, which sits at the file-length ceiling.
  */
 import { handlerNameMatchesPerson } from '@/features/registries/handlerIdentity';
-import { isExpectedEntry } from '@/features/_shared/entryAccounting';
 import { formatReportDate } from './reportUtils';
+import { listedReportEntries, reportEntryOutcome, tallyReportEntries } from './akcReportAccounting';
 import type { ReportDbEntry, ReportEntry } from './types';
 
 type OwnerLike = NonNullable<NonNullable<ReportDbEntry['dog']>['owner']>;
-
-function normalized(value: string | null | undefined): string {
-  return value?.trim().toLowerCase() ?? '';
-}
 
 function joinNonBlank(parts: ReadonlyArray<string | null | undefined>, separator: string): string {
   return parts
@@ -73,13 +69,11 @@ export const CATALOG_RESULT = {
   /** Withdrawn, judge change. */
   WITHDRAWN_JUDGE_CHANGE: 'AJC',
   /**
-   * Withdrawn with no reason code, recorded as a scoring result
-   * (`result_status = 'withdrawn'`). A bare `entry_status = 'withdrawn'` with no code is a
-   * declined entry and is not listed at all (see `isDeclined`).
+   * Withdrawn with no reason code: a scoring-result withdrawal, a bare
+   * `entry_status = 'withdrawn'`, or a scratched / pulled dog. The AKC XML
+   * reports all of these as withdrawn (WHLD).
    */
   WITHDRAWN: 'WD',
-  /** Pulled / scratched: entered, did not run, and is not a withdrawal. */
-  PULLED: 'Pulled',
 } as const;
 
 /** Results that mean the dog ran: time and faults print, and it counts as competing. */
@@ -91,16 +85,6 @@ export const CATALOG_RAN_RESULTS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Withdrawn by entry status, or by a scoring result: the scoring editor records
- * `result_status: 'withdrawn'` without touching `entry_status`.
- */
-function isWithdrawn(entry: Pick<ReportEntry, 'entryStatus' | 'resultText'>): boolean {
-  return (
-    normalized(entry.entryStatus) === 'withdrawn' || normalized(entry.resultText) === 'withdrawn'
-  );
-}
-
-/**
  * The stored placement as a number. Replication hands placements over as
  * strings ('10000'), so comparing the raw value to a number silently misses.
  */
@@ -110,123 +94,65 @@ function placementNumber(entry: Pick<ReportEntry, 'finalPlacement'>): number | n
 }
 
 /**
- * A DECLINED entry: `rejectEntry` stores `entry_status = 'withdrawn'` with no
- * `withdrawal_reason_code`, whereas every real withdrawal (MYK9-632) carries
- * `in_season` or `judge_change`. As far as the organization goes a declined dog
- * never entered (owner ruling), so it is not listed and not counted. A withdrawal
- * recorded as a scoring result (`result_status = 'withdrawn'`) is a real one.
+ * The code the marked catalog prints in the Result column ('' while unscored).
+ * Read from the AKC XML's own classification (`akcReportAccounting`), so a dog
+ * the XML reports as withdrawn (a withdrawal, a scratch / pull) or absent is
+ * marked so here, never left reading "pending" (MYK9-2719).
  */
-function isDeclined(
-  entry: Pick<ReportEntry, 'entryStatus' | 'withdrawalReasonCode' | 'resultText'>
-): boolean {
-  return (
-    normalized(entry.entryStatus) === 'withdrawn' &&
-    !entry.withdrawalReasonCode &&
-    normalized(entry.resultText) !== 'withdrawn'
-  );
-}
-
-/**
- * Rows that were never a dog in this class: moved-up source rows, not-accepted
- * rows, declined entries, and entries awaiting a registration number (not listed
- * until the number exists).
- */
-function isNeverInClass(
-  entry: Pick<
-    ReportEntry,
-    'entryStatus' | 'withdrawalReasonCode' | 'resultText' | 'awaitingRegistrationNumber'
-  >
-): boolean {
-  const status = normalized(entry.entryStatus);
-  return (
-    status === 'moved' ||
-    status === 'not_accepted' ||
-    isDeclined(entry) ||
-    // MYK9-1162: a held entry keeps its capacity place but is never listed.
-    entry.awaitingRegistrationNumber === true
-  );
-}
-
-/** The code the marked catalog prints in the Result column ('' while unscored). */
 export function resolveCatalogResult(entry: ReportEntry): string {
-  if (isWithdrawn(entry)) {
-    if (entry.withdrawalReasonCode === 'in_season') return CATALOG_RESULT.WITHDRAWN_IN_SEASON;
-    if (entry.withdrawalReasonCode === 'judge_change') return CATALOG_RESULT.WITHDRAWN_JUDGE_CHANGE;
-    return CATALOG_RESULT.WITHDRAWN;
+  switch (reportEntryOutcome(entry)) {
+    case 'withdrawn':
+      if (entry.withdrawalReasonCode === 'in_season') return CATALOG_RESULT.WITHDRAWN_IN_SEASON;
+      if (entry.withdrawalReasonCode === 'judge_change') {
+        return CATALOG_RESULT.WITHDRAWN_JUDGE_CHANGE;
+      }
+      return CATALOG_RESULT.WITHDRAWN;
+    case 'absent':
+      return CATALOG_RESULT.ABSENT;
+    case 'excused':
+      return CATALOG_RESULT.EXCUSED;
+    case 'disqualified':
+      return CATALOG_RESULT.DISQUALIFIED;
+    case 'placed':
+    case 'qualified':
+      return CATALOG_RESULT.QUALIFIED;
+    case 'not-qualified':
+      return CATALOG_RESULT.NOT_QUALIFIED;
+    case 'excluded':
+    case 'unscored':
+      return '';
   }
-  const entryStatus = normalized(entry.entryStatus);
-  const result = normalized(entry.resultText);
-  if (entryStatus === 'absent' || result === 'absent') return CATALOG_RESULT.ABSENT;
-  if (result === 'q' || result === 'qualified') return CATALOG_RESULT.QUALIFIED;
-  if (result === 'nq') return CATALOG_RESULT.NOT_QUALIFIED;
-  // MYK9-1011: a DQ is stored as `result_status = 'disqualified'`. 'dq' and the 10000
-  // placement are the pre-existing markers (the scoring function's old sentinel
-  // codes, still read by getPlacementText), kept so an imported or older row that
-  // carries one still prints DQ rather than falling through to blank.
-  if (result === 'disqualified' || result === 'dq' || placementNumber(entry) === 10000) {
-    return CATALOG_RESULT.DISQUALIFIED;
-  }
-  if (result === 'excused') return CATALOG_RESULT.EXCUSED;
-  if (entryStatus === 'scratched' || normalized(entry.checkInStatus) === 'pulled') {
-    return CATALOG_RESULT.PULLED;
-  }
-  return '';
 }
 
 export interface CatalogClassCounts {
-  /** Entries at closing, less withdrawn. */
+  /** XML `numEntries`: every dog the XML lists, less the withdrawn. */
   entries: number;
-  /** Dogs that actually came to the ring. */
+  /** XML `numStarters`: entries less the absent. */
   competing: number;
-  /** Competing dogs with a qualifying score. */
+  /** XML `numQualifying`. */
   qualifying: number;
+  /** XML `numWithdrawals`. */
   withdrawn: number;
 }
 
 /**
- * The four numbers AKC Ch.3 §36 requires at the head of each class.
- *
- *  - withdrawn:  a real withdrawal: `entry_status = 'withdrawn'` carrying one of the
- *    two recognised reason codes, or a withdrawal recorded as a scoring result.
- *    A pull / scratch is NOT a withdrawal (owner ruling 2026-09-17), and a
- *    DECLINED entry (`withdrawn` with no reason code, from `rejectEntry`) is not
- *    an entry at all: it is excluded from every count and from the listing.
- *  - entries:    every row that was a dog in this class, less the withdrawn
- *    ones. A dog that was pulled or marked absent was still entered, so it
- *    stays; only moved-up source rows, not-accepted rows, declined entries
- *    (never a dog in this class) and entries awaiting a registration number
- *    (MYK9-1162, not listed until the number exists) are left out. `isOnClassRunList` is deliberately not used here:
- *    it also drops scratched and absent dogs, which would understate entries.
- *  - competing:  dogs that actually ran: still expected to run (`isExpectedEntry`)
- *    and carrying a run result (Q / NQ / EXC / DQ). An eligible dog that has not
- *    run yet is not counted, so a catalog printed mid-class never overstates it.
- *  - qualifying: competing dogs whose result prints as Q.
+ * The four numbers AKC Ch.3 §36 requires at the head of each class, computed by
+ * the same function that writes `numEntries`, `numStarters`, `numQualifying` and
+ * `numWithdrawals` into the AKC XML (owner decision 2026-12-02, "match the XML").
  */
 export function countCatalogClass(entries: readonly ReportEntry[]): CatalogClassCounts {
-  const inClass = entries.filter(entry => !isNeverInClass(entry));
-  const withdrawn = inClass.filter(isWithdrawn).length;
-  const competingEntries = inClass.filter(
-    entry =>
-      isExpectedEntry({
-        entryStatus: entry.entryStatus,
-        checkInStatus: entry.checkInStatus ?? undefined,
-      }) &&
-      !isWithdrawn(entry) &&
-      CATALOG_RAN_RESULTS.has(resolveCatalogResult(entry))
-  );
+  const tallies = tallyReportEntries(entries);
   return {
-    entries: inClass.length - withdrawn,
-    competing: competingEntries.length,
-    qualifying: competingEntries.filter(
-      entry => resolveCatalogResult(entry) === CATALOG_RESULT.QUALIFIED
-    ).length,
-    withdrawn,
+    entries: tallies.numEntries,
+    competing: tallies.numStarters,
+    qualifying: tallies.numQualifying,
+    withdrawn: tallies.numWithdrawals,
   };
 }
 
-/** Rows the catalog lists: every dog that was in the class (see `countCatalogClass`). */
+/** Rows the catalog lists: every dog the AKC XML lists. */
 export function catalogRows(entries: readonly ReportEntry[]): ReportEntry[] {
-  return entries.filter(entry => !isNeverInClass(entry));
+  return listedReportEntries(entries);
 }
 
 /** Placement 1-4 as printed; anything else (including sentinel codes) prints blank. */

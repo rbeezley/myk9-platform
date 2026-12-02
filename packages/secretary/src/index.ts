@@ -47,6 +47,7 @@ export type {
   AKCSubmissionEntry,
   AKCSubmissionData,
   AKCEntryOutcome,
+  AKCOutcomeInput,
   AKCClassTallies,
   AKCResultStatus,
   UnmappableAKCClass,

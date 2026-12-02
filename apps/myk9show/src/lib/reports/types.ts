@@ -289,6 +289,11 @@ export interface ReportProps {
     areaCount?: number | null;
     hidesText?: string | null;
     distractionsText?: string | null;
+    /**
+     * True when the class's results were released (`classes.results_released_at` is set). The
+     * results sheet reads "Preliminary Results" until then. Absent = not known = preliminary.
+     */
+    resultsReleased?: boolean;
   };
   entries: ReportEntry[];
   sortOrder: string;

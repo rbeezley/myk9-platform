@@ -189,3 +189,20 @@ describe('isCountdownTargetClosed', () => {
     });
   });
 });
+
+describe('deadline resolution cost (MYK9-2686)', () => {
+  it('resolves the deadline once, not on every animation frame', () => {
+    vi.setSystemTime(new Date('2026-12-19T12:00:00Z'));
+    const spy = vi.spyOn(Intl, 'DateTimeFormat');
+    try {
+      renderHook(() => useCountdown('2026-12-19T00:00:00+00:00', 'America/Chicago', '17:00:00'));
+      const afterMount = spy.mock.calls.length;
+      act(() => {
+        vi.advanceTimersByTime(3000);
+      });
+      expect(spy.mock.calls.length).toBe(afterMount);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});

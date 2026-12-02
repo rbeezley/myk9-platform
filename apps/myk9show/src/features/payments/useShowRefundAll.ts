@@ -14,6 +14,7 @@ import { supabase } from '@/lib/supabase';
 import { ensureError } from '@myk9/core';
 import { logger } from '@/services/LoggingService';
 import { STEP_UP_REQUIRED_CODE } from '@/features/step-up/stepUpFetch';
+import { stepUpAuthHeaders } from '@/features/step-up/ensureRecentReauth';
 
 export interface ShowRefundAllResult {
   refunded: Array<{ paymentIntentId: string; amountCents: number; entryIds: string[] }>;
@@ -27,10 +28,14 @@ export interface ShowRefundAllResult {
   };
 }
 
+/** Also shown when the secretary cancels the password prompt before Refund all starts. */
+export const REFUND_ALL_STEP_UP_CANCELLED =
+  'No refunds were issued. Confirm your identity to continue.';
+
 // Server returns these top-level error codes (422); map to language a secretary
 // can act on. Mirrors RefundEntryDialog's mapping for the shared payout codes.
 const ERROR_MESSAGES: Record<string, string> = {
-  [STEP_UP_REQUIRED_CODE]: 'No refunds were issued. Confirm your password to continue.',
+  [STEP_UP_REQUIRED_CODE]: REFUND_ALL_STEP_UP_CANCELLED,
   payout_already_sent:
     'The club has already been paid for this show, so these refunds can’t be issued here. Refunds still owed are the club’s to pay each exhibitor directly: for each entry, pay only what is still owed after any refund already made.',
   payout_in_progress: 'A payout to the club is in flight. Try again after it completes.',
@@ -60,11 +65,20 @@ export function showRefundAllErrorMessage(err: unknown): string {
   return REFUND_ALL_UNCONFIRMED;
 }
 
+export interface ShowRefundAllInput {
+  showId: string;
+  /** The token the secretary just confirmed with (ensureRecentReauth). */
+  accessToken: string;
+}
+
 export function useShowRefundAll() {
-  return useMutation<ShowRefundAllResult, Error, string>({
-    mutationFn: async (showId: string) => {
+  return useMutation<ShowRefundAllResult, Error, ShowRefundAllInput>({
+    // The variables hold a bearer token: never write them to the persisted or forwarded log.
+    meta: { sensitiveVariables: true },
+    mutationFn: async ({ showId, accessToken }: ShowRefundAllInput) => {
       const { data, error } = await supabase.functions.invoke('stripe-refund-show', {
         body: { show_id: showId },
+        ...stepUpAuthHeaders(accessToken),
       });
 
       if (error) {

@@ -8,7 +8,7 @@ import { WithdrawalPolicySection } from '@/features/_shared/landing/WithdrawalPo
 import { RecordingFeeSection } from '@/features/_shared/landing/RecordingFeeSection';
 import { ScoutingStatementSection } from '@/features/_shared/landing/ScoutingStatementSection';
 import { PremiumDownloadSection } from '@/features/_shared/landing/PremiumDownloadSection';
-import { useCountdown } from '@/features/_shared/hooks/useCountdown';
+import { useEntryCountdown } from '@/features/_shared/hooks/useEntryCountdown';
 import { ensureBannerFontsLoaded, BANNER_DISPLAY_FAMILY } from '../fonts';
 import { useBannerLandingData } from './useBannerLandingData';
 import { bannerColors, bannerSpacing } from '../tokens';
@@ -67,7 +67,7 @@ export function BannerLandingPage({
   const data = useBannerLandingData(show, trial, allTrials);
   const classesHref = publicClassesHref(show);
   const { brandColors } = data;
-  const entryCountdown = useCountdown(data.entryCloseDate, data.timezone);
+  const entryCountdown = useEntryCountdown(data.entryCloseDate, data.timezone, data.entryWindow);
   const entryClosed = entryCountdown.closed;
   // `entryPendingReason` matters as much as closed: a show whose entries open
   // months from now must not advertise an entry CTA that dead-ends.
@@ -110,6 +110,7 @@ export function BannerLandingPage({
         trialStartDate={data.trialStartDate}
         trialEndDate={data.trialEndDate}
         entryCloseDate={data.entryCloseDate}
+        entryWindow={data.entryWindow}
         entryLimit={data.entryLimit}
         venueName={data.venueName}
         venueCity={data.venueCity}
@@ -138,6 +139,7 @@ export function BannerLandingPage({
           licenseLanguage={data.licenseLanguage}
           entryOpenDate={data.entryOpenDate}
           entryCloseDate={data.entryCloseDate}
+          entryWindow={data.entryWindow}
           confirmationDate={data.confirmationDate}
           entryLimit={data.entryLimit}
           fees={data.fees}
@@ -194,6 +196,7 @@ export function BannerLandingPage({
         <FinalFlagBand
           brandColors={brandColors}
           entryCloseDate={data.entryCloseDate}
+          entryWindow={data.entryWindow}
           timezone={data.timezone}
           canEnterOnline={canEnterOnline}
           entryClosed={entryClosed}

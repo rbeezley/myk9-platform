@@ -2,7 +2,8 @@ import { usePendingEntryCopy } from '@/features/_shared/landing/PendingEntryCopy
 import { BannerFlagBar } from '../../components/BannerFlagBar';
 import { BANNER_BODY_FAMILY, BANNER_DISPLAY_FAMILY } from '../../fonts';
 import { bannerColors } from '../../tokens';
-import { useCountdown } from '@/features/_shared/hooks/useCountdown';
+import { useEntryCountdown } from '@/features/_shared/hooks/useEntryCountdown';
+import type { LandingEntryWindow } from '@/features/_shared/landing/entryWindowLabels';
 import { formatDateInTimezone } from '../utils/dateFormat';
 import type { BannerBrandColors } from '../../hooks/useBannerBrandColor';
 import { LateEntryContact } from '@/features/_shared/landing/LateEntryContact';
@@ -10,6 +11,7 @@ import { LateEntryContact } from '@/features/_shared/landing/LateEntryContact';
 interface FinalFlagBandProps {
   brandColors: BannerBrandColors;
   entryCloseDate: string | null;
+  entryWindow?: LandingEntryWindow | undefined;
   timezone: string;
   canEnterOnline?: boolean;
   entryClosed?: boolean;
@@ -22,6 +24,7 @@ interface FinalFlagBandProps {
 export function FinalFlagBand({
   brandColors,
   entryCloseDate,
+  entryWindow,
   timezone,
   canEnterOnline = true,
   entryClosed = false,
@@ -29,12 +32,12 @@ export function FinalFlagBand({
   closingAccent = 'ringside',
 }: FinalFlagBandProps) {
   const pending = usePendingEntryCopy();
-  const countdown = useCountdown(entryCloseDate, timezone);
+  const countdown = useEntryCountdown(entryCloseDate, timezone, entryWindow);
   // Gate on countdown.closed (not just entryCloseDate presence) so a past close
   // date doesn't keep reading as still-pending after registration has closed.
   const closesLabel =
     entryCloseDate && !countdown.closed
-      ? formatDateInTimezone(entryCloseDate, timezone, 'long')
+      ? (entryWindow?.close?.long ?? formatDateInTimezone(entryCloseDate, timezone, 'long'))
       : null;
 
   return (

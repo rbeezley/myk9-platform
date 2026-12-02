@@ -1,37 +1,27 @@
-import {
-  captureCsvDownload,
-  registeredPageExports,
-  resetPageExports,
-} from '@/test/utils/csvDownload';
+import { registeredPageExports, resetPageExports } from '@/test/utils/csvDownload';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen, within } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 import { ClassResultsTable } from '../index';
 import type { ClassResultsTableProps } from '../types';
 import { makeRawRow, makeScentEntry } from './rowFixture';
 
-// Signed out by default; a signed-in test sets a user.
+// Signed out, as an exhibitor, by default; a test sets a user or a staff role.
 let mockUser: { id: string } | null = null;
+let mockRole = { isExhibitor: true, isSecretary: false, isJudge: false };
 vi.mock('@/hooks/useAuthContext', () => ({
-  useAuthContext: () => ({
-    isExhibitor: true,
-    isSecretary: false,
-    isJudge: false,
-    isAdmin: false,
-    user: mockUser,
-  }),
+  useAuthContext: () => ({ ...mockRole, isAdmin: false, user: mockUser }),
 }));
 
-let mockVisibility = {
-  showPlacement: true,
-  showQualification: true,
-  showTime: true,
-  showFaults: true,
-  selfCheckinEnabled: false,
-  isLoading: false,
-};
 vi.mock('@/hooks/useVisibleResultFields', () => ({
-  useVisibleResultFields: () => mockVisibility,
+  useVisibleResultFields: () => ({
+    showPlacement: true,
+    showQualification: true,
+    showTime: true,
+    showFaults: true,
+    selfCheckinEnabled: false,
+    isLoading: false,
+  }),
   deriveClassState: () => 'results-released',
 }));
 
@@ -57,91 +47,64 @@ const readOnlyProps: ClassResultsTableProps = {
 
 const RELEASED = '2026-06-16T00:00:00Z';
 
-// MYK9-993: a signed-out visitor has no header Actions menu, so the export is in the result line.
-describe('ClassResultsTable guest Export CSV', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockUser = null;
-    mockVisibility = {
-      showPlacement: true,
-      showQualification: true,
-      showTime: true,
-      showFaults: true,
-      selfCheckinEnabled: false,
-      isLoading: false,
-    };
-  });
+beforeEach(() => {
+  vi.clearAllMocks();
+  resetPageExports();
+  mockUser = null;
+  mockRole = { isExhibitor: true, isSecretary: false, isJudge: false };
+});
 
-  async function exportCsv(props: Partial<ClassResultsTableProps> = {}) {
-    const { user } = render(
-      <ClassResultsTable {...readOnlyProps} resultsReleasedAt={RELEASED} {...props} />
-    );
-    const download = captureCsvDownload();
-    try {
-      await user.click(screen.getByRole('button', { name: 'Export CSV' }));
-      return download.csv().split('\n');
-    } finally {
-      download.restore();
-    }
-  }
-
-  it('exports exactly the visible columns and rows of the released table', async () => {
-    const lines = await exportCsv();
-    expect(lines[0]).toBe('Armband,Dog,Handler,Placement,Qualification,Search Time,Faults');
-    // Both rows show on the All tab, so both are exported.
-    expect(lines).toHaveLength(3);
-    expect(lines.join('\n')).toContain('Rex');
-    expect(lines.join('\n')).toContain('Buddy');
-  });
-
-  it('leaves out the columns the class hides from the public, values included', async () => {
-    mockVisibility = { ...mockVisibility, showPlacement: false, showTime: false };
-    const lines = await exportCsv();
-    expect(lines[0]).toBe('Armband,Dog,Handler,Qualification,Faults');
-    expect(lines.join('\n')).not.toContain('01:30');
-  });
-
-  it('exports only the rows the search leaves showing', async () => {
-    const { user } = render(<ClassResultsTable {...readOnlyProps} resultsReleasedAt={RELEASED} />);
-    await user.type(screen.getByPlaceholderText(/Search by dog/), 'Buddy');
-    const download = captureCsvDownload();
-    try {
-      await user.click(screen.getByRole('button', { name: 'Export CSV' }));
-      const lines = download.csv().split('\n');
-      expect(lines).toHaveLength(2);
-      expect(lines[1]).toContain('Buddy');
-    } finally {
-      download.restore();
-    }
-  });
-
-  it('carries no Check-in column on any tab', async () => {
-    const lines = await exportCsv();
-    expect(lines[0]).not.toContain('Check-in');
-  });
-
-  it('is in the result line', () => {
-    render(<ClassResultsTable {...readOnlyProps} resultsReleasedAt={RELEASED} />);
-    const resultLine = screen.getByRole('status').parentElement as HTMLElement;
-    expect(within(resultLine).getByRole('button', { name: 'Export CSV' })).toBeInTheDocument();
-  });
-
-  it('is absent before results are released', () => {
-    render(<ClassResultsTable {...readOnlyProps} resultsReleasedAt={null} />);
-    expect(screen.queryByRole('button', { name: 'Export CSV' })).not.toBeInTheDocument();
-  });
-
-  it('is absent while the visibility settings are still loading', () => {
-    mockVisibility = { ...mockVisibility, isLoading: true };
+// MYK9-2697: Export CSV is for signed-in staff only. A signed-out visitor or an exhibitor reads
+// the page; the old in-line guest export is gone.
+describe('ClassResultsTable Export CSV visibility', () => {
+  it('is not offered to a signed-out visitor, in the page or the header Actions', () => {
     render(<ClassResultsTable {...readOnlyProps} resultsReleasedAt={RELEASED} />);
     expect(screen.queryByRole('button', { name: 'Export CSV' })).not.toBeInTheDocument();
+    expect(registeredPageExports()).toEqual([]);
   });
 
-  it('is absent for a signed-in reader, whose header Actions export is unchanged', () => {
+  it('is not offered to a signed-in exhibitor', () => {
     mockUser = { id: 'u1' };
     render(<ClassResultsTable {...readOnlyProps} resultsReleasedAt={RELEASED} />);
     expect(screen.queryByRole('button', { name: 'Export CSV' })).not.toBeInTheDocument();
+    expect(registeredPageExports()).toEqual([]);
+  });
+
+  it('is unchanged for staff: the header Actions export is registered', () => {
+    mockUser = { id: 'u2' };
+    mockRole = { isExhibitor: false, isSecretary: true, isJudge: false };
+    render(<ClassResultsTable {...readOnlyProps} resultsReleasedAt={RELEASED} />);
     expect(registeredPageExports().map(item => item.id)).toEqual(['class-results']);
-    resetPageExports();
+  });
+});
+
+// MYK9-2697: a row the public view anonymises shows no dog, handler, armband or time, and no
+// "Unknown Handler" placeholder either.
+describe('ClassResultsTable private rows', () => {
+  it('renders no handler line, armband or time for a private entry', () => {
+    render(
+      <ClassResultsTable
+        {...readOnlyProps}
+        entries={[makeScentEntry('p1', '', 'Private entry', 'Unknown Handler')]}
+        rawEntries={[
+          makeRawRow('p1', {
+            dog_id: '',
+            handler: null,
+            armband: '',
+            results_private: true,
+            is_scored: true,
+            result_status: 'qualified',
+            final_placement: 1,
+            search_time_seconds: null,
+          }),
+        ]}
+        resultsReleasedAt={RELEASED}
+      />
+    );
+    expect(screen.getByText('Private entry')).toBeInTheDocument();
+    expect(screen.queryByText('Unknown Handler')).not.toBeInTheDocument();
+    expect(screen.queryByText('Alice Smith')).not.toBeInTheDocument();
+    expect(screen.queryByText('101')).not.toBeInTheDocument();
+    expect(screen.queryByText(/\d{2}:\d{2}/)).not.toBeInTheDocument();
   });
 });

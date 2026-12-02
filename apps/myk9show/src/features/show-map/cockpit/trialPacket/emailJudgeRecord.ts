@@ -99,6 +99,8 @@ export async function emailJudgeRecord(input: {
   judgeId: string;
   day: string;
   bytes: Uint8Array;
+  /** The class labels the PDF lists, in its order; the email body repeats them. */
+  classNames?: readonly string[];
   sendAgain?: boolean;
 }): Promise<JudgeRecordSent> {
   const { data, error } = await supabase.functions.invoke(FUNCTION, {
@@ -108,6 +110,7 @@ export async function emailJudgeRecord(input: {
       judgeId: input.judgeId,
       day: input.day,
       pdfBase64: toBase64(input.bytes),
+      ...(input.classNames?.length ? { classNames: [...input.classNames] } : {}),
       // One id per press: a retry after a failed send must not reuse the first send's Resend key.
       attemptId: crypto.randomUUID(),
       ...(input.sendAgain ? { sendAgain: true } : {}),

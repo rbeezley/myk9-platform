@@ -145,3 +145,17 @@ describe('replicatedToShow — juniorHandlerFee', () => {
     expect(replicatedToShow(baseRow).juniorHandlerFee).toBe(undefined);
   });
 });
+
+describe('replicatedToShow: entry window times (MYK9-2686)', () => {
+  it('carries the opening and closing times to the store Show that Browse reads', () => {
+    const show = replicatedToShow({
+      ...baseRow,
+      entryOpenDate: '2026-12-05',
+      entryCloseDate: '2026-12-19',
+      entryOpenTime: '08:00:00',
+      entryCloseTime: '17:00:00',
+    });
+    expect(show.entryOpenTime).toBe('08:00:00');
+    expect(show.entryCloseTime).toBe('17:00:00');
+  });
+});

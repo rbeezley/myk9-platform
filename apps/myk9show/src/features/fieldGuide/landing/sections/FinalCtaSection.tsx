@@ -8,7 +8,8 @@ import {
   FIELD_GUIDE_MONO_FAMILY,
 } from '../../fonts';
 import { fieldGuideColors, fieldGuideSpacing } from '../../tokens';
-import { useCountdown } from '@/features/_shared/hooks/useCountdown';
+import { useEntryCountdown } from '@/features/_shared/hooks/useEntryCountdown';
+import type { LandingEntryWindow } from '@/features/_shared/landing/entryWindowLabels';
 import { formatDateInTimezone } from '../utils/dateFormat';
 import { LateEntryContact } from '@/features/_shared/landing/LateEntryContact';
 
@@ -16,6 +17,7 @@ interface FinalCtaSectionProps {
   entryWizardUrl: string;
   classesHref: string | null;
   entryCloseDate: string | null;
+  entryWindow?: LandingEntryWindow | undefined;
   timezone: string;
   entryLimit: number | null;
   /** When false, the show has no classes assigned — gate the Enter CTA. */
@@ -33,18 +35,19 @@ export function FinalCtaSection({
   entryWizardUrl,
   classesHref,
   entryCloseDate,
+  entryWindow,
   timezone,
   entryLimit,
   canEnterOnline = true,
   entryClosed = false,
 }: FinalCtaSectionProps) {
   const pending = usePendingEntryCopy();
-  const countdown = useCountdown(entryCloseDate, timezone);
+  const countdown = useEntryCountdown(entryCloseDate, timezone, entryWindow);
   // Gate on countdown.closed (not just entryCloseDate presence) so a past close
   // date doesn't keep reading as still-pending after registration has closed.
   const closesLabel =
     entryCloseDate && !countdown.closed
-      ? formatDateInTimezone(entryCloseDate, timezone, 'long')
+      ? (entryWindow?.close?.long ?? formatDateInTimezone(entryCloseDate, timezone, 'long'))
       : null;
 
   return (

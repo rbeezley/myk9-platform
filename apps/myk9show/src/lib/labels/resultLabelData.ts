@@ -2,6 +2,7 @@ import { formatTrialLabel } from '@myk9/core';
 import type { PacketArmband } from '@/features/emergency-trial-packet/armband';
 import type { ReportEntry } from '@/lib/reports/types';
 import { sortByPlacement, sortByArmband, formatReportTime } from '@/lib/reports/reportUtils';
+import { savedTimeText } from '@/lib/reports/savedTime';
 
 // Placements at/above this sentinel are status codes (NQ/Absent/Excused), not
 // real placements, so they must not print as a "Place: 9996" on a label.
@@ -58,7 +59,7 @@ export function prepareResultLabelItems(
 
   return sorted.map(entry => {
     const placement = formatPlacement(entry);
-    const timeStr = formatReportTime(entry.searchTimeSeconds);
+    const timeStr = savedTimeText(entry.searchTimeSeconds, formatReportTime);
 
     // Use the entry's own class context as a UNIT when it carries one, so an
     // entry whose class genuinely has no section doesn't inherit the fallback
@@ -81,7 +82,8 @@ export function prepareResultLabelItems(
       .join(' — ');
 
     const hasResults =
-      entry.isScored && (placement !== null || timeStr !== '' || entry.totalFaults !== null);
+      entry.isScored &&
+      (placement !== null || entry.searchTimeSeconds != null || entry.totalFaults !== null);
 
     return {
       id: entry.id,

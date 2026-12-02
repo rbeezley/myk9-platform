@@ -75,6 +75,9 @@ export interface PaymentStepShowFeeInfo {
   startDate: string;
   entryOpenDate?: string | undefined;
   entryCloseDate?: string | undefined;
+  /** Stored `HH:MM` entry window times; absent means the whole-day defaults. */
+  entryOpenTime?: string | undefined;
+  entryCloseTime?: string | undefined;
   /** The show's status, so a closed-out show refuses a staff entry at submit (MYK9-2622). */
   status?: string | undefined;
   entryWindowTimezone?: string | undefined;
@@ -215,6 +218,8 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
       startDate: ctx.showFeeInfo.startDate,
       entryOpenDate: ctx.showFeeInfo.entryOpenDate,
       entryCloseDate: ctx.showFeeInfo.entryCloseDate,
+      entryOpenTime: ctx.showFeeInfo.entryOpenTime,
+      entryCloseTime: ctx.showFeeInfo.entryCloseTime,
       entryWindowTimezone: ctx.showFeeInfo.entryWindowTimezone,
       showStatus: ctx.showFeeInfo.status,
       isLateEntryMode: ctx.isLateEntryMode,

@@ -6,11 +6,13 @@ import { MONOGRAM_BODY_FAMILY, MONOGRAM_DISPLAY_FAMILY } from '../../fonts';
 import { monogramColors } from '../../tokens';
 import { formatDateInTimezone } from '../utils/dateFormat';
 import type { MonogramFee } from '../types';
+import type { LandingEntryWindow } from '@/features/_shared/landing/entryWindowLabels';
 
 interface ParticularsSectionProps {
   licenseLanguage: string;
   entryOpenDate: string | null;
   entryCloseDate: string | null;
+  entryWindow?: LandingEntryWindow | undefined;
   confirmationDate: string | null;
   entryLimit: number | null;
   fees: MonogramFee[];
@@ -35,6 +37,7 @@ export function ParticularsSection({
   licenseLanguage,
   entryOpenDate,
   entryCloseDate,
+  entryWindow,
   confirmationDate,
   entryLimit,
   fees,
@@ -58,8 +61,14 @@ export function ParticularsSection({
           </>
         ) : null,
     },
-    { label: 'Entries open', value: formatParticularDate(entryOpenDate) },
-    { label: 'Entries close', value: formatParticularDate(entryCloseDate) },
+    {
+      label: 'Entries open',
+      value: entryWindow?.open?.short ?? formatParticularDate(entryOpenDate),
+    },
+    {
+      label: 'Entries close',
+      value: entryWindow?.close?.short ?? formatParticularDate(entryCloseDate),
+    },
     {
       label: 'Confirmation',
       value: confirmationDate ? (

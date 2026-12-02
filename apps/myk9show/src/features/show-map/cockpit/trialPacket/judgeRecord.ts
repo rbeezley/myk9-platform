@@ -103,6 +103,11 @@ export function buildJudgeRecords(input: {
   );
 }
 
+/** The class labels the record's PDF lists, in the PDF's order (trial by trial). */
+export function judgeRecordClassNames(record: JudgeRecord): string[] {
+  return record.sections.flatMap(section => section.classes.map(item => item.name));
+}
+
 /** "Pat Donovan · Mon, Dec 7 · 4 classes". */
 export function judgeRecordSummary(record: JudgeRecord): string {
   const classes = `${record.classCount} ${record.classCount === 1 ? 'class' : 'classes'}`;

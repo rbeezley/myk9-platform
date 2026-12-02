@@ -4,6 +4,7 @@ import { BannerSectionHead } from '../../components/BannerSectionHead';
 import { useRevealOnScroll } from '@/features/_shared/hooks/useRevealOnScroll';
 import { BANNER_BODY_FAMILY, BANNER_DISPLAY_FAMILY } from '../../fonts';
 import { bannerColors, bannerSpacing } from '../../tokens';
+import type { LandingEntryWindow } from '@/features/_shared/landing/entryWindowLabels';
 import { formatDateInTimezone } from '../utils/dateFormat';
 import type { BannerFee } from '../types';
 
@@ -11,6 +12,7 @@ interface ParticularsSectionProps {
   licenseLanguage: string;
   entryOpenDate: string | null;
   entryCloseDate: string | null;
+  entryWindow?: LandingEntryWindow | undefined;
   confirmationDate: string | null;
   entryLimit: number | null;
   fees: BannerFee[];
@@ -31,6 +33,7 @@ export function ParticularsSection({
   licenseLanguage,
   entryOpenDate,
   entryCloseDate,
+  entryWindow,
   confirmationDate,
   entryLimit,
   fees,
@@ -45,8 +48,8 @@ export function ParticularsSection({
   const rows: Row[] = [
     { label: 'License', value: licenseLanguage },
     { label: 'Trials', value: trialsCount > 0 ? `${trialsCount}` : null },
-    { label: 'Entries open', value: fmt(entryOpenDate) },
-    { label: 'Entries close', value: fmt(entryCloseDate) },
+    { label: 'Entries open', value: entryWindow?.open?.short ?? fmt(entryOpenDate) },
+    { label: 'Entries close', value: entryWindow?.close?.short ?? fmt(entryCloseDate) },
     { label: 'Confirmation', value: fmt(confirmationDate) },
     {
       label: 'Entry limit',

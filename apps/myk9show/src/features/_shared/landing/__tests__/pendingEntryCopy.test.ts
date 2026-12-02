@@ -118,3 +118,28 @@ describe('pendingEntryCopy across the opening day in a non-UTC zone', () => {
     expect(copyAt('2026-11-19T18:00:00Z').nav).toBe('Not open yet');
   });
 });
+
+describe('pendingEntryCopy opening moment (MYK9-2686)', () => {
+  const opening = {
+    hasEntryClassInventory: true,
+    entryPendingReason: 'not_yet_open' as const,
+    entryOpenDate: '2026-12-05T00:00:00+00:00',
+    entryOpenTime: '09:15:00',
+    timezone: tz,
+  };
+
+  it('at 7:59 AM on a 9:15 AM opening day still says when entries open, with the time', () => {
+    // Dec 5 07:59 CST = 13:59 UTC.
+    const copy = pendingEntryCopy({ ...opening, now: new Date('2026-12-05T13:59:00Z') });
+    expect(copy.kind).toBe('not-open');
+    expect(copy.nav).toBe('Opens Dec 5 at 9:15 AM');
+    expect(copy.sentence).toBe('Entries open December 5 at 9:15 AM.');
+    expect(copy.headlineAccent).toBe('Dec 5 at 9:15 AM');
+  });
+
+  it('after the opening moment the dated claim is dropped', () => {
+    // Dec 5 09:15 CST = 15:15 UTC.
+    const copy = pendingEntryCopy({ ...opening, now: new Date('2026-12-05T15:15:00Z') });
+    expect(copy.nav).toBe('Not open yet');
+  });
+});

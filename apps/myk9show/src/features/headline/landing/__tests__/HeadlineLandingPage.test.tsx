@@ -37,9 +37,8 @@ vi.mock('@/features/headline/fonts', () => ({
   ensureHeadlineFontsLoaded: vi.fn(),
 }));
 
-vi.mock('@/features/heritage/hooks/useCountdown', () => ({
-  isCountdownTargetClosed: () => landingDataState.entryClosed,
-  useCountdown: () => ({
+vi.mock('@/features/_shared/hooks/useEntryCountdown', () => ({
+  useEntryCountdown: () => ({
     days: 12,
     hours: 6,
     minutes: 38,

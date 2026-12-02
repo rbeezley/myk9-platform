@@ -67,6 +67,23 @@ describe('emailJudgeRecord', () => {
     expect(result).toMatchObject({ email: 'pat@example.com', alreadySent: false });
   });
 
+  it('sends the PDF cover list of classes so the email body can repeat it', async () => {
+    invoke.mockResolvedValue({
+      data: { judgeName: 'P', email: 'p@example.com', linkExpiresAt: 'x' },
+      error: null,
+    });
+
+    await emailJudgeRecord({
+      ...base,
+      bytes: new Uint8Array([1]),
+      classNames: ['Container Novice A', 'Interior Novice B'],
+    });
+
+    expect(invoke.mock.calls[0]![1].body).toMatchObject({
+      classNames: ['Container Novice A', 'Interior Novice B'],
+    });
+  });
+
   it('sends again on purpose with an attempt id of its own', async () => {
     invoke.mockResolvedValue({
       data: { judgeName: 'P', email: 'p@example.com', linkExpiresAt: 'x' },

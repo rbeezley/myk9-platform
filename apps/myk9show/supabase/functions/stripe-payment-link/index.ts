@@ -19,6 +19,15 @@ import {
 import { INACTIVE_ENTRY_STATUSES } from '../_shared/entryPaymentReconcile.ts';
 import { markPriorLinkExpired, PRIOR_LINK_NOT_CLOSED_MESSAGE } from './priorLinkExpiry.ts';
 import { withShowLinkLock } from './showLinkLock.ts';
+import { getOrCreateStripeCustomer } from '../_shared/stripeCustomer.ts';
+import {
+  CLAIMANT_UNRESOLVED_MESSAGE,
+  claimSessionFields,
+  waitlistClaimant,
+  type ClaimCustomerDeps,
+  type ClaimExhibitorRow,
+  type OfferExhibitorRow,
+} from './claimCustomer.ts';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
 const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -122,6 +131,46 @@ interface EntryRow {
 interface OfferedWaitlistRow {
   promoted_entry_id: string | null;
 }
+
+const claimCustomerDeps: ClaimCustomerDeps = {
+  readOfferExhibitors: async entryIds => {
+    const { data, error } = await supabase
+      .from('waitlist_entries')
+      .select('promoted_entry_id, exhibitor_id')
+      .in('promoted_entry_id', entryIds)
+      // Only the live offer names the payer, as the exhibitor's own claim gate above.
+      .eq('status', 'offered')
+      .gt('offer_expires_at', new Date().toISOString());
+    if (error) throw new Error(`waitlist offers unreadable: ${error.message}`);
+    return (data ?? []) as OfferExhibitorRow[];
+  },
+  readExhibitor: async exhibitorId => {
+    const { data, error } = await supabase
+      .from('exhibitor_profiles')
+      .select('auth_user_id, person_id')
+      .eq('id', exhibitorId)
+      .maybeSingle();
+    if (error) throw new Error(`exhibitor profile unreadable: ${error.message}`);
+    return (data as ClaimExhibitorRow | null) ?? null;
+  },
+  readAuthEmail: async authUserId => {
+    const { data, error } = await supabase.auth.admin.getUserById(authUserId);
+    if (error) console.error('Could not read the claimant sign-in email:', error.message);
+    return data?.user?.email ?? null;
+  },
+  getOrCreateCustomer: (user, personId) =>
+    getOrCreateStripeCustomer({ supabase, stripe, livemode: stripeLivemode }, user, personId),
+  readCustomerRowId: async stripeCustomerId => {
+    const { data, error } = await supabase
+      .from('stripe_customers')
+      .select('id')
+      .eq('stripe_customer_id', stripeCustomerId)
+      .eq('livemode', stripeLivemode)
+      .maybeSingle();
+    if (error) throw new Error(`stripe customer unreadable: ${error.message}`);
+    return (data?.id as string | undefined) ?? null;
+  },
+};
 
 Deno.serve(async req => {
   const corsHeaders = getCorsHeaders(req.headers.get('origin'));
@@ -407,6 +456,21 @@ Deno.serve(async req => {
       return corsResponse(corsHeaders, { error: withdrawalPolicyTooLong }, 400);
     }
 
+    // MYK9-2681: a waitlist claim's paid order joins its claimant's entry form. Only the
+    // claimant's own request names them on Checkout; a secretary's shareable link stays a
+    // guest Checkout and carries the claimant server-side (claimCustomer.ts). A failed
+    // lookup is not "no claimant": no link goes out, so its payment cannot lose its owner.
+    let claimFields: ReturnType<typeof claimSessionFields>;
+    try {
+      claimFields = claimSessionFields(
+        await waitlistClaimant(claimCustomerDeps, entry_ids),
+        userId
+      );
+    } catch (err) {
+      console.error('Could not resolve the waitlist claimant:', err);
+      return corsResponse(corsHeaders, { error: CLAIMANT_UNRESOLVED_MESSAGE }, 503);
+    }
+
     // MYK9-2451: from the prior-link read to the new row, hold the show's money
     // lock, so two requests at once cannot each read "no open link" and make one.
     const linked = await withShowLinkLock(supabase, show.id, async (): Promise<Response> => {
@@ -523,6 +587,7 @@ Deno.serve(async req => {
         cancelUrl: cancel_url,
         expiresAtEpoch: Math.floor(Date.now() / 1000) + LINK_LIFETIME_SECONDS,
         ...(withdrawalPolicyText ? { withdrawalPolicyText } : {}),
+        ...claimFields,
       });
 
       const session = await stripe.checkout.sessions.create(

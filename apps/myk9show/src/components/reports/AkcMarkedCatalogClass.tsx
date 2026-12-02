@@ -15,6 +15,7 @@ import {
   formatTimeLimit,
 } from '@/lib/reports/reportUtils';
 import { formatArmbandDisplay } from '@/utils/armbandUtils';
+import { savedTimeText } from '@/lib/reports/savedTime';
 
 export interface AkcMarkedCatalogClassData {
   id: string;
@@ -121,7 +122,7 @@ const AkcMarkedCatalogClass: React.FC<{ data: AkcMarkedCatalogClassData }> = ({ 
                   <span className="catalog-subline">Handler: {formatReportHandlerName(entry)}</span>
                 ) : null}
               </td>
-              <td>{ran ? formatReportTime(entry.searchTimeSeconds) : ''}</td>
+              <td>{ran ? savedTimeText(entry.searchTimeSeconds, formatReportTime) : ''}</td>
               <td>{ran ? (entry.totalFaults ?? '') : ''}</td>
               <td className={result === CATALOG_RESULT.QUALIFIED ? 'qualified-text' : 'nq-text'}>
                 {result}

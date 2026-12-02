@@ -4,7 +4,9 @@ import { payloadContainsRecipientFields } from './delivery.ts';
 import {
   buildJudgeRecordDownloadFilename,
   buildJudgeRecordEmailHtml,
+  buildJudgeRecordSubject,
   decodeJudgeRecordPdf,
+  formatJudgeRecordDay,
   isValidJudgeRecordPayload,
   judgeRecordIdempotencyKey,
   judgeRecordStoragePath,
@@ -176,6 +178,67 @@ describe('judge record file', () => {
     expect(html).toContain('a=1&amp;b=2');
     expect(html).not.toMatch(/Pat|Donovan|@/);
     expect(html).not.toContain('—');
+  });
+});
+
+describe('judge record email day and classes (MYK9-2699)', () => {
+  const build = (over: { day?: string; classNames?: string[] } = {}) =>
+    buildJudgeRecordEmailHtml({
+      showName: 'Heartland',
+      day: '2026-12-06',
+      signedUrl: 'https://storage.example/signed',
+      expiresAt: '2027-01-06T12:00:00.000Z',
+      ...over,
+    });
+
+  it('states the day in words, as a calendar day', () => {
+    expect(formatJudgeRecordDay('2026-12-06')).toBe('Sunday, December 6, 2026');
+    expect(formatJudgeRecordDay('2026-01-01')).toBe('Thursday, January 1, 2026');
+    expect(formatJudgeRecordDay('2026-02-30')).toBe('2026-02-30');
+    expect(formatJudgeRecordDay('not a day')).toBe('not a day');
+    const html = build();
+    expect(html).toContain('This is your record for Sunday, December 6, 2026');
+    expect(html).not.toContain('2026-12-06');
+    expect(buildJudgeRecordSubject('Heartland', '2026-12-06')).toBe(
+      "Heartland: your judge's record for Sunday, December 6, 2026"
+    );
+  });
+
+  it('lists the classes in the order given, escaped', () => {
+    const html = build({
+      classNames: ['Container Novice A', ' Interior Novice B ', '', 'Exterior <b>Open</b>'],
+    });
+    expect(html).toContain('Classes on this record');
+    const items = [...html.matchAll(/<li>(.*?)<\/li>/g)].map(match => match[1]);
+    expect(items).toEqual([
+      'Container Novice A',
+      'Interior Novice B',
+      'Exterior &lt;b&gt;Open&lt;/b&gt;',
+    ]);
+  });
+
+  it('has no list when no classes were sent', () => {
+    expect(build()).not.toContain('<li>');
+    expect(build({ classNames: [] })).not.toContain('Classes on this record');
+  });
+
+  it('accepts class names only as a bounded list of short strings', () => {
+    const send = {
+      action: 'send' as const,
+      showId: SHOW,
+      judgeId: JUDGE,
+      day: DAY,
+      pdfBase64: 'JVBERi0=',
+    };
+    expect(isValidJudgeRecordPayload({ ...send, classNames: ['Container Novice A'] })).toBe(true);
+    expect(isValidJudgeRecordPayload({ ...send, classNames: 'x' as unknown as string[] })).toBe(
+      false
+    );
+    expect(isValidJudgeRecordPayload({ ...send, classNames: [1 as unknown as string] })).toBe(
+      false
+    );
+    expect(isValidJudgeRecordPayload({ ...send, classNames: ['x'.repeat(201)] })).toBe(false);
+    expect(isValidJudgeRecordPayload({ ...send, classNames: Array(101).fill('x') })).toBe(false);
   });
 });
 

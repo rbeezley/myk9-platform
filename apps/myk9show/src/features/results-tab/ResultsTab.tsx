@@ -358,6 +358,7 @@ export default function ResultsTab({ showStatsLink }: { showStatsLink?: ReactNod
       }}
       releaseBlockedReason={releaseBlockedReason}
       verifyBlockedReason={verifyBlockedReason}
+      classRowSending={classRowSync === 'waiting'}
       verifying={verification.isPending}
       online={isOnline}
       onRecordCoinFlip={() => setCoinFlipOpen(true)}

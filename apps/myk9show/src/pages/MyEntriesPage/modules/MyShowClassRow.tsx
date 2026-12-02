@@ -17,6 +17,8 @@
 import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { ResultBadge } from '@/components/common/ResultBadge';
+import { refundNoteText } from './refundNoteText';
+import type { RefundNote } from './showMoneyState';
 import { getStatusDescriptor } from '@/components/status/statusIconGrammar';
 import {
   buildResultCardModel,
@@ -92,6 +94,8 @@ export interface MyShowClassRowProps {
   onPaper?: boolean | undefined;
   /** The order that owns this class row — the dialogs and result card key off it. */
   order: MyEntry | undefined;
+  /** MYK9-2674: the refund issued for THIS withdrawn or pulled entry, if any. */
+  refundNote?: RefundNote | undefined;
   /** Everything the day gate needs; shared across the whole card. */
   checkInContext: DayCheckInContext;
   /** Drop the trial number when the show only ever had one trial. */
@@ -125,6 +129,7 @@ export const MyShowClassRow: React.FC<MyShowClassRowProps> = ({
   dogName,
   onPaper = false,
   order,
+  refundNote,
   checkInContext,
   showTrialNumber,
   showId,
@@ -217,6 +222,11 @@ export const MyShowClassRow: React.FC<MyShowClassRowProps> = ({
         {word && (
           <span className={`font-semibold ${getStatusDescriptor('entry', word.status).colorClass}`}>
             {word.text}
+          </span>
+        )}
+        {refundNote && (
+          <span className="block text-sm text-muted-foreground" data-testid="class-row-refund">
+            {refundNoteText(refundNote)}
           </span>
         )}
         {CHANGEABLE.has(state.kind) && order && (

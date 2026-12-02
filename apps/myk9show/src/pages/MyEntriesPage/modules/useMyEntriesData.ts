@@ -315,6 +315,8 @@ export function useMyEntriesData({
         id: entry.id as string,
         movedFromEntryId: (entry.moved_from_entry_id as string | null) ?? null,
         deletedAt: (entry.deleted_at as string | null) ?? null,
+        refundAmount: entry.refund_amount == null ? null : Number(entry.refund_amount),
+        ...(entry.refunded_at ? { refundedAt: new Date(entry.refunded_at) } : {}),
         entryStatus: mapEntryStatus(entry.entry_status as string),
         entryStatusKind,
         classId: classData?.id,

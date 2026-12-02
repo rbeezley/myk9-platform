@@ -155,4 +155,26 @@ describe('buildEntryPaymentLinkSession', () => {
       buildEntryPaymentLinkSession({ ...base, withdrawalPolicyText: 'x'.repeat(1201) })
     ).toThrow(/Stripe allows 1200/);
   });
+
+  it('MYK9-2681: names the waitlist claimant as the Stripe customer, so Checkout fills in their email', () => {
+    expect(buildEntryPaymentLinkSession({ ...base, customerId: 'cus_claimant' }).customer).toBe(
+      'cus_claimant'
+    );
+  });
+
+  it('names no customer on a link with no known payer', () => {
+    expect('customer' in buildEntryPaymentLinkSession(base)).toBe(false);
+  });
+
+  it("MYK9-2681: a secretary's claim link is a guest Checkout carrying the claimant only in metadata", () => {
+    const s = buildEntryPaymentLinkSession({ ...base, claimantCustomerRowId: 'sc-claimant' });
+    expect('customer' in s).toBe(false);
+    expect('customer_email' in s).toBe(false);
+    expect(s.metadata.claimant_customer_row_id).toBe('sc-claimant');
+    expect('claimant_customer_row_id' in s.payment_intent_data.metadata).toBe(false);
+  });
+
+  it('carries no claimant metadata on a link with no claimant', () => {
+    expect('claimant_customer_row_id' in buildEntryPaymentLinkSession(base).metadata).toBe(false);
+  });
 });

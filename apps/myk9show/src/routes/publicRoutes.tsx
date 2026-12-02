@@ -50,6 +50,9 @@ const ShowsMasterDetailPage = lazyWithRetry(() => import('@/pages/ShowsMasterDet
 const EntryManagementPage = lazyWithRetry(() => import('@/pages/secretary/EntryManagementPage'));
 const ReportsPage = lazyWithRetry(() => import('@/pages/secretary/ReportsPage'));
 const ShowAboutPage = lazyWithRetry(() => import('@/pages/secretary/ShowAboutPage'));
+const PublicShowResultsTab = lazyWithRetry(() =>
+  import('@/components/results/ShowResultsTab').then(m => ({ default: m.ShowResultsTab }))
+);
 const ShowResultsSection = lazyWithRetry(() => import('@/pages/secretary/ShowResultsSection'));
 const TrialDetailsPage = lazyWithRetry(() => import('@/pages/TrialDetailsPage'));
 const ClassDetailsPage = lazyWithRetry(() => import('@/pages/ClassDetailsPage'));
@@ -95,7 +98,13 @@ const SHOW_MANAGEMENT_SECTION_ELEMENTS: Record<ShowManagementSectionPath, ReactN
   about: <ShowAboutPage />,
 };
 
-function ShowManagementSectionRoute({ children }: { children: ReactNode }) {
+function ShowManagementSectionRoute({
+  section,
+  children,
+}: {
+  section: ShowManagementSectionPath;
+  children: ReactNode;
+}) {
   const { id } = useParams<{ id?: string }>();
   const canonicalShowPath = id ? `/shows/${id}` : '/shows';
   const { user, loading: authLoading, rbacLoading } = useAuthContext();
@@ -104,7 +113,19 @@ function ShowManagementSectionRoute({ children }: { children: ReactNode }) {
   const manageScope = useShowManageScope(id);
 
   if (authLoading) return null;
-  if (!user) return <Navigate to={canonicalShowPath} replace />;
+  if (!user) {
+    // MYK9-2697 (owner, 2026-12-01): a signed-out visitor at the results link sees the public,
+    // anonymised results (view_public_entry_results), not the show's front page. Every other
+    // management tab still sends them to the front page.
+    if (section === 'results' && id) {
+      return (
+        <SuspenseWrapper>
+          <PublicShowResultsTab showId={id} />
+        </SuspenseWrapper>
+      );
+    }
+    return <Navigate to={canonicalShowPath} replace />;
+  }
 
   // Hold — never redirect — while ownership is still resolving. Redirecting on a
   // transient state bounces a legitimate secretary off their own show on every
@@ -205,7 +226,7 @@ export const PublicRoutes = () => (
             key={path}
             path={path}
             element={
-              <ShowManagementSectionRoute>
+              <ShowManagementSectionRoute section={path}>
                 <SuspenseWrapper>{SHOW_MANAGEMENT_SECTION_ELEMENTS[path]}</SuspenseWrapper>
               </ShowManagementSectionRoute>
             }

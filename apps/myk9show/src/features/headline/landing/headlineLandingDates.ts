@@ -43,3 +43,10 @@ export function formatDateRange(data: HeritageLandingData): string {
   const end = shortDate(data.trialEndDate, data.timezone);
   return `${start} – ${end}`;
 }
+
+/** The opening or closing moment with its time ("Dec 5, 2026 at 8:00 AM"); the day alone on a fixture without a window. */
+export function entryMomentLabel(data: HeritageLandingData, which: 'open' | 'close'): string {
+  const labels = data.entryWindow?.[which];
+  if (labels) return labels.short;
+  return shortDate(which === 'open' ? data.entryOpenDate : data.entryCloseDate, data.timezone);
+}

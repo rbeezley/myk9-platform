@@ -45,7 +45,9 @@ export function useResultColumns(params: UseResultColumnsParams): ColumnDef<Scor
           return (
             <div>
               <DogInfoTooltip dogName={item.dogName} registrations={entry?.registrations} />
-              <div className="text-sm text-gray-600">{item.handlerName}</div>
+              {item.handlerName ? (
+                <div className="text-sm text-gray-600">{item.handlerName}</div>
+              ) : null}
             </div>
           );
         },

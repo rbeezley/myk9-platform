@@ -203,6 +203,8 @@ export function createWizardHandlers(state: RegistrationWizardState) {
             startDate: currentShow.startDate,
             entryOpenDate: currentShow.entryOpenDate,
             entryCloseDate: currentShow.entryCloseDate,
+            entryOpenTime: currentShow.entryOpenTime,
+            entryCloseTime: currentShow.entryCloseTime,
             status: currentShow.status,
             // From the trial store, NOT `currentShow.trials` — the show store
             // never populates that array, so it was always the

@@ -8,6 +8,7 @@ import { PaymentStatus } from '@/types/show-registration-types';
 import type { EntryManagementEntry } from '@/types/entry-management-types';
 import { supabase } from '@/lib/supabase';
 import { logger } from '@/services/LoggingService';
+import { bearerHeaders, holdStepUpSession } from '@/features/step-up/stepUpTestSession';
 
 vi.mock('@/lib/supabase', async importOriginal => {
   const original = await importOriginal<typeof import('@/lib/supabase')>();
@@ -60,6 +61,8 @@ beforeEach(() => {
       policy: null,
     },
   });
+  // A signed-in secretary who confirmed a moment ago: no password prompt.
+  holdStepUpSession();
 });
 
 afterEach(() => {
@@ -80,6 +83,7 @@ describe('RefundEntryDialog', () => {
     await waitFor(() => {
       expect(mockedInvoke).toHaveBeenCalledWith('stripe-refund-entry', {
         body: { entry_id: 'entry-1', amount_cents: undefined, notes: undefined },
+        ...bearerHeaders(),
       });
     });
     expect(onRefunded).toHaveBeenCalled();
@@ -100,6 +104,7 @@ describe('RefundEntryDialog', () => {
     await waitFor(() => {
       expect(mockedInvoke).toHaveBeenCalledWith('stripe-refund-entry', {
         body: { entry_id: 'entry-1', amount_cents: 2050, notes: undefined },
+        ...bearerHeaders(),
       });
     });
   });
@@ -220,6 +225,7 @@ describe('RefundEntryDialog — withdrawal policy pre-fill', () => {
           notes: undefined,
           use_policy_snapshot: true,
         },
+        ...bearerHeaders(),
       });
     });
   });
@@ -247,6 +253,7 @@ describe('RefundEntryDialog — withdrawal policy pre-fill', () => {
     await waitFor(() => {
       expect(mockedInvoke).toHaveBeenCalledWith('stripe-refund-entry', {
         body: { entry_id: 'entry-1', amount_cents: 4500, notes: undefined },
+        ...bearerHeaders(),
       });
     });
   });
@@ -300,6 +307,7 @@ describe('RefundEntryDialog — withdrawal policy pre-fill', () => {
     await waitFor(() => {
       expect(mockedInvoke).toHaveBeenCalledWith('stripe-refund-entry', {
         body: { entry_id: 'entry-1', amount_cents: 2500, notes: undefined },
+        ...bearerHeaders(),
       });
     });
   });
@@ -329,6 +337,7 @@ describe('RefundEntryDialog — withdrawal policy pre-fill', () => {
           amount_cents: 2500,
           notes: undefined,
         },
+        ...bearerHeaders(),
       });
     });
   });

@@ -7,11 +7,13 @@ import { POSTER_DISPLAY_TIGHT_FAMILY, POSTER_MONO_FAMILY } from '../../fonts';
 import { posterColors, posterSpacing } from '../../tokens';
 import { formatDateInTimezone } from '../utils/dateFormat';
 import type { PosterFee } from '../types';
+import type { LandingEntryWindow } from '@/features/_shared/landing/entryWindowLabels';
 
 interface ParticularsSectionProps {
   licenseLanguage: string;
   entryOpenDate: string | null;
   entryCloseDate: string | null;
+  entryWindow?: LandingEntryWindow | undefined;
   confirmationDate: string | null;
   entryLimit: number | null;
   fees: PosterFee[];
@@ -36,6 +38,7 @@ export function ParticularsSection({
   licenseLanguage,
   entryOpenDate,
   entryCloseDate,
+  entryWindow,
   confirmationDate,
   entryLimit,
   fees,
@@ -45,10 +48,11 @@ export function ParticularsSection({
   const { ref, revealed } = useRevealOnScroll<HTMLDivElement>();
   const fmt = (iso: string | null) => (iso ? formatDateInTimezone(iso, timezone, 'short') : null);
   const fmtCloseUpper = entryCloseDate
-    ? formatDateInTimezone(entryCloseDate, timezone, 'monthDayUpper')
+    ? (entryWindow?.close?.day.toUpperCase() ??
+      formatDateInTimezone(entryCloseDate, timezone, 'monthDayUpper'))
     : null;
   const fmtCloseTime = entryCloseDate
-    ? formatDateInTimezone(entryCloseDate, timezone, 'time')
+    ? (entryWindow?.close?.clockWithZone ?? formatDateInTimezone(entryCloseDate, timezone, 'time'))
     : null;
 
   const rows: Row[] = [
@@ -57,7 +61,7 @@ export function ParticularsSection({
       label: 'Format',
       value: trialsCount > 0 ? `${trialsCount} trials` : null,
     },
-    { label: 'Entries open', value: fmt(entryOpenDate) },
+    { label: 'Entries open', value: entryWindow?.open?.short ?? fmt(entryOpenDate) },
     {
       label: 'Entries close',
       value: fmtCloseUpper ? (

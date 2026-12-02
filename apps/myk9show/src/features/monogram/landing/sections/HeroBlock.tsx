@@ -4,7 +4,8 @@ import { TO_BE_ANNOUNCED_LABEL } from '@/lib/format/fallbackLabels';
 import { MonogramEmboss } from '../../components/MonogramEmboss';
 import { MonogramHeading } from '../../components/MonogramHeading';
 import { SeeClassesLink } from '@/features/_shared/SeeClassesLink';
-import { useCountdown } from '@/features/_shared/hooks/useCountdown';
+import { useEntryCountdown } from '@/features/_shared/hooks/useEntryCountdown';
+import type { LandingEntryWindow } from '@/features/_shared/landing/entryWindowLabels';
 import {
   MONOGRAM_BODY_FAMILY,
   MONOGRAM_DISPLAY_FAMILY,
@@ -21,6 +22,7 @@ interface HeroBlockProps {
   trialStartDate: string | null;
   trialEndDate: string | null;
   entryCloseDate: string | null;
+  entryWindow?: LandingEntryWindow | undefined;
   entryLimit: number | null;
   venueName: string | null;
   venueCity: string | null;
@@ -69,6 +71,7 @@ export function HeroBlock({
   trialStartDate,
   trialEndDate,
   entryCloseDate,
+  entryWindow,
   entryLimit,
   venueName,
   venueCity,
@@ -78,7 +81,7 @@ export function HeroBlock({
   canEnterOnline = true,
 }: HeroBlockProps) {
   const pending = usePendingEntryCopy();
-  const countdown = useCountdown(entryCloseDate, timezone);
+  const countdown = useEntryCountdown(entryCloseDate, timezone, entryWindow);
   const entryClosed = countdown.closed;
   const canShowEntryCta = canEnterOnline && !entryClosed;
   const dateRangeLabel = formatDateRange(trialStartDate, trialEndDate, timezone);
@@ -86,7 +89,7 @@ export function HeroBlock({
   // date doesn't keep reading as still-pending after registration has closed.
   const closesLabel =
     entryCloseDate && !entryClosed
-      ? formatDateInTimezone(entryCloseDate, timezone, 'monthDay')
+      ? (entryWindow?.close?.monthDay ?? formatDateInTimezone(entryCloseDate, timezone, 'monthDay'))
       : null;
   const venueLabel = [venueName, venueCity].filter(Boolean).join(' · ') || venueAddress || null;
 

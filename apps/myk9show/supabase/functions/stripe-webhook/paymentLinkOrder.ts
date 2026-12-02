@@ -13,6 +13,8 @@ export interface PaymentLinkOrderInput {
   amountTotalCents: number | null;
   currency: string | null;
   linkId: string;
+  /** stripe_customers.id of the session's customer (a waitlist claim, MYK9-2681), else null. */
+  customerId: string | null;
   showId: string | null;
   paidEntryIds: string[];
   entrySubtotalCents: number | null;
@@ -23,7 +25,7 @@ export interface PaymentLinkOrderInput {
 }
 
 export type PaymentLinkOrder = OrderSnapshotFields & {
-  customer_id: null;
+  customer_id: string | null;
   stripe_payment_intent_id: string | null;
   stripe_checkout_session_id: string;
   amount_cents: number;
@@ -38,10 +40,12 @@ export type PaymentLinkOrder = OrderSnapshotFields & {
 
 export function buildPaymentLinkOrder(input: PaymentLinkOrderInput): PaymentLinkOrder {
   return {
-    // customer_id is a UUID FK to stripe_customers(id) — NOT Stripe's cus_… id.
-    // A link payer may have no stripe_customers row at all, so leave it null
-    // (writing session.customer here threw an invalid-uuid error every time).
-    customer_id: null,
+    // customer_id is a UUID FK to stripe_customers(id) — NOT Stripe's cus_… id
+    // (writing session.customer here threw an invalid-uuid error every time). A
+    // waitlist claim's session names the claimant (MYK9-2681): its row id lets the
+    // enrollment sync file the order and its entries under the claimant's entry
+    // form. Any other link payer may have no row at all, so it stays null.
+    customer_id: input.customerId,
     stripe_payment_intent_id: input.paymentIntentId,
     stripe_checkout_session_id: input.sessionId,
     amount_cents: input.amountTotalCents ?? 0,

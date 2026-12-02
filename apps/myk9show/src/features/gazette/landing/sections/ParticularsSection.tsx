@@ -3,11 +3,13 @@ import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { GazetteSectionHead } from '../../components/GazetteSectionHead';
 import { formatDateInTimezone } from '../utils/dateFormat';
 import type { GazetteFee } from '../types';
+import type { LandingEntryWindow } from '@/features/_shared/landing/entryWindowLabels';
 
 interface ParticularsSectionProps {
   licenseLanguage: string;
   entryOpenDate: string | null;
   entryCloseDate: string | null;
+  entryWindow?: LandingEntryWindow | undefined;
   confirmationDate: string | null;
   entryLimit: number | null;
   venueAddress?: string | null;
@@ -35,6 +37,7 @@ export function ParticularsSection({
   licenseLanguage,
   entryOpenDate,
   entryCloseDate,
+  entryWindow,
   confirmationDate,
   entryLimit,
   venueAddress = null,
@@ -46,13 +49,20 @@ export function ParticularsSection({
     { label: 'Sanctioning', primary: licenseLanguage, sub: null },
     venueAddress ? { label: 'Venue', primary: venueAddress } : null,
     entryOpenDate
-      ? { label: 'Opens', primary: formatDateInTimezone(entryOpenDate, timezone, 'long') }
+      ? {
+          label: 'Opens',
+          primary: entryWindow?.open?.long ?? formatDateInTimezone(entryOpenDate, timezone, 'long'),
+        }
       : null,
     entryCloseDate
       ? {
           label: 'Closes',
-          primary: formatDateInTimezone(entryCloseDate, timezone, 'long'),
-          sub: formatDateInTimezone(entryCloseDate, timezone, 'time'),
+          primary:
+            entryWindow?.close?.long ?? formatDateInTimezone(entryCloseDate, timezone, 'long'),
+          // The time is in the line above; this names the zone it is read in.
+          sub: entryWindow
+            ? entryWindow.close?.zone
+            : formatDateInTimezone(entryCloseDate, timezone, 'time'),
         }
       : null,
     confirmationDate

@@ -18,7 +18,10 @@ import {
   type PremiumRegistryStatementFact,
 } from '@/features/premium/premiumFacts';
 import { normalizeEntryLimit } from '@/features/premium/premiumEntryLimit';
+import type { EntryWindow } from '@/features/_shared/entryWindowMoment';
+import { showEntryWindow } from './entryWindowContext';
 import { hasShowHappened } from './showResults';
+import { buildLandingEntryWindow, type LandingEntryWindow } from './entryWindowLabels';
 
 /**
  * Accommodation websites are secretary-typed free text rendered as public
@@ -61,6 +64,8 @@ export interface LandingJourneyStep {
   date: string | null;
   label: string;
   description: string;
+  /** "5:00 PM" on the entry milestones, so a timeline names the moment, not just the day. */
+  time?: string;
   status: 'done' | 'active' | 'future';
 }
 
@@ -96,6 +101,12 @@ export interface LandingData<
   trialChairName: string | null;
   entryOpenDate: string | null;
   entryCloseDate: string | null;
+  /**
+   * MYK9-2686: the entry window with its times, in the show's zone: the zone the countdown
+   * closes in, the closing time, and the labels every style prints for the opening and closing.
+   * Absent only on a hand-built fixture, which then prints and counts by the day alone.
+   */
+  entryWindow?: LandingEntryWindow;
   confirmationDate: string | null;
   trialStartDate: string | null;
   trialEndDate: string | null;
@@ -181,26 +192,38 @@ export function buildJourneySteps(
   entryCloseDate: string | null,
   confirmationDate: string | null,
   trialStartDate: string | null,
-  trialEndDate: string | null
+  trialEndDate: string | null,
+  /** MYK9-2686: the entry milestones sit at the window's instants, not at midnight UTC. */
+  entryWindow?: LandingEntryWindow
 ): LandingJourneyStep[] {
   const now = Date.now();
   const makeStep = (
     date: string | null,
     label: string,
-    description: string
+    description: string,
+    moment?: { instant: Date | null; time: string | undefined }
   ): LandingJourneyStep => {
-    if (!date) return { date, label, description, status: 'future' };
-    const timestamp = new Date(date).getTime();
-    if (timestamp < now) return { date, label, description, status: 'done' };
+    const time = moment?.time;
+    const text = time ? `${description} at ${time}` : description;
+    const extra = time ? { time } : {};
+    if (!date) return { date, label, description: text, ...extra, status: 'future' };
+    const timestamp = (moment?.instant ?? new Date(date)).getTime();
+    if (timestamp <= now) return { date, label, description: text, ...extra, status: 'done' };
     if (timestamp - now < 7 * 24 * 60 * 60 * 1000) {
-      return { date, label, description, status: 'active' };
+      return { date, label, description: text, ...extra, status: 'active' };
     }
-    return { date, label, description, status: 'future' };
+    return { date, label, description: text, ...extra, status: 'future' };
   };
 
   return [
-    makeStep(entryOpenDate, 'Entries open', 'Online entry portal opens'),
-    makeStep(entryCloseDate, 'Entries close', 'Final deadline for all entries'),
+    makeStep(entryOpenDate, 'Entries open', 'Online entry portal opens', {
+      instant: entryWindow?.opensAt ?? null,
+      time: entryWindow?.open?.clock,
+    }),
+    makeStep(entryCloseDate, 'Entries close', 'Final deadline for all entries', {
+      instant: entryWindow?.closesAt ?? null,
+      time: entryWindow?.close?.clock,
+    }),
     makeStep(confirmationDate, 'Confirmations sent', 'Draw complete — armbands assigned'),
     makeStep(trialStartDate, 'Trial begins', 'First runs of the event'),
     makeStep(trialEndDate, 'Trial concludes', 'Final runs, awards ceremony'),
@@ -237,7 +260,9 @@ export function buildLandingData(
   secretary?: { name: string | null; email: string | null } | null,
   clubOfficers?: ReadonlyArray<{ position: string; name: string }> | null,
   /** MYK9-2064: the Event Committee names (the show's own list, else the club's). */
-  committee?: ReadonlyArray<string> | null
+  committee?: ReadonlyArray<string> | null,
+  /** The window the page that owns the show resolved once; absent, it is read from the show alone. */
+  entryWindowInput?: EntryWindow
 ): LandingData {
   const liveExperience = show ? getLiveExperienceSnapshot(show) : null;
   // The same normalised template facts the premium PDF prints (features/premium/premiumFacts).
@@ -245,7 +270,10 @@ export function buildLandingData(
   const supplementalRecord = liveExperience?.supplemental as Record<string, unknown> | undefined;
   const registry = getTrialRegistry(currentTrial);
   const timezone = getTrialTimezone(currentTrial);
-  const entryCloseDate = currentTrial?.entryCloseDate ?? show?.entryCloseDate ?? null;
+  // The show's window, never a trial's close date (MYK9-2686): the server gates on the show's,
+  // and a show with no close day has no closing instant to advertise.
+  const entryCloseDate = show?.entryCloseDate || null;
+  const entryWindow = buildLandingEntryWindow(entryWindowInput ?? showEntryWindow(show));
   const trialStartDate = show?.startDate ?? null;
   const trialEndDate = show?.endDate ?? null;
 
@@ -365,6 +393,7 @@ export function buildLandingData(
     trialChairName: null,
     entryOpenDate: show?.entryOpenDate ?? null,
     entryCloseDate,
+    entryWindow,
     confirmationDate: currentTrial?.confirmationDate ?? null,
     trialStartDate,
     trialEndDate,
@@ -403,7 +432,8 @@ export function buildLandingData(
       entryCloseDate,
       currentTrial?.confirmationDate ?? null,
       trialStartDate,
-      trialEndDate
+      trialEndDate,
+      entryWindow
     ),
     entryWizardUrl: show?.id ? `/shows/${show.id}/register` : '/shows',
     showHasHappened: hasShowHappened(show),

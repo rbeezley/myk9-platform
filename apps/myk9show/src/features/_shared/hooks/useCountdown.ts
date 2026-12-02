@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { getCalendarDayParts } from '@/features/_shared/landing/calendarDate';
+import { resolveEntryWindow } from '@/features/_shared/entryWindowMoment';
 
 /**
  * The UTC instant at which `Y-M-D 23:59:59` occurs in `timeZone` — computed
@@ -56,9 +57,25 @@ function endOfDayInTimeZone(year: number, month: number, day: number, timeZone: 
  * The rule itself lives in `_shared/landing/calendarDate`, which the eight
  * styled landings also use -- a hand-copy here would be the same shape as the
  * bug being fixed (heritage's rule, copied into monogram, both going stale).
+ *
+ * MYK9-2686: with `closeTime` (the show's stored `entry_close_time`) a day-valued target is the
+ * closing MOMENT, the same instant the server refuses from (close day + close time in the show's
+ * zone, plus a minute; `features/_shared/entryWindowMoment`). Without it the old end-of-day rule
+ * stands for callers that hold only a day.
  */
-function resolveTargetInstant(targetIso: string, timeZone: string): Date {
+function resolveTargetInstant(
+  targetIso: string,
+  timeZone: string,
+  closeTime?: string | null
+): Date {
   const parts = getCalendarDayParts(targetIso);
+  if (parts && closeTime) {
+    const closesAt = resolveEntryWindow(
+      { entryCloseDate: targetIso, entryCloseTime: closeTime },
+      timeZone
+    ).closesAt;
+    if (closesAt) return closesAt;
+  }
   if (parts) {
     return endOfDayInTimeZone(parts.year, parts.month, parts.day, timeZone);
   }
@@ -68,10 +85,11 @@ function resolveTargetInstant(targetIso: string, timeZone: string): Date {
 export function isCountdownTargetClosed(
   targetIso: string | null,
   timeZone: string,
-  nowMs: number = Date.now()
+  nowMs: number = Date.now(),
+  closeTime?: string | null
 ): boolean {
   if (!targetIso) return false;
-  return resolveTargetInstant(targetIso, timeZone).getTime() - nowMs <= 0;
+  return resolveTargetInstant(targetIso, timeZone, closeTime).getTime() - nowMs <= 0;
 }
 
 export interface CountdownValue {
@@ -94,11 +112,21 @@ export interface CountdownValue {
  * Shared across premium landing pages — heritage, monogram, banner, etc. all
  * surface "entries close in X days" countdowns.
  */
-export function useCountdown(targetIso: string | null, timezone: string): CountdownValue {
+export function useCountdown(
+  targetIso: string | null,
+  timezone: string,
+  closeTime?: string | null
+): CountdownValue {
+  // The deadline is resolved once per (date, time, zone): resolving it builds three
+  // Intl.DateTimeFormat instances, which every animation frame must not repeat.
+  const targetMs = useMemo(
+    () => (targetIso ? resolveTargetInstant(targetIso, timezone, closeTime).getTime() : null),
+    [targetIso, timezone, closeTime]
+  );
   const compute = (): CountdownValue => {
-    if (!targetIso)
+    if (targetMs === null)
       return { days: 0, hours: 0, minutes: 0, seconds: 0, closed: false, hasTarget: false };
-    const diff = resolveTargetInstant(targetIso, timezone).getTime() - Date.now();
+    const diff = targetMs - Date.now();
     if (diff <= 0)
       return { days: 0, hours: 0, minutes: 0, seconds: 0, closed: true, hasTarget: true };
     const totalSeconds = Math.floor(diff / 1000);
@@ -138,7 +166,7 @@ export function useCountdown(targetIso: string | null, timezone: string): Countd
     return () => {
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
     };
-  }, [targetIso, timezone]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [targetMs]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return value;
 }

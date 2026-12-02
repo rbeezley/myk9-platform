@@ -9,7 +9,7 @@ import type { Trial } from '@/components/trials/types/trial.types';
 import { useHeritageLandingData } from '@/features/heritage/landing/useHeritageLandingData';
 import type { HeritageLandingData } from '@/features/heritage/landing/types';
 import { formatJourneyDate } from '@/features/heritage/landing/utils/dateFormat';
-import { useCountdown } from '@/features/heritage/hooks/useCountdown';
+import { useEntryCountdown } from '@/features/_shared/hooks/useEntryCountdown';
 import { SeeClassesLink } from '@/features/_shared/SeeClassesLink';
 import { publicClassesHref } from '@/features/_shared/publicClassesHref';
 import { ServiceFeeLineInline } from '@/features/_shared/landing/ServiceFeeLineInline';
@@ -23,7 +23,7 @@ import { StickyEntryCtaBar } from '@/features/_shared/landing/StickyEntryCtaBar'
 import { ensureHeadlineFontsLoaded } from '../fonts';
 import { FinalCta, Footer, Officers, ScheduleAndPlan } from './HeadlineLandingLowerSections';
 import { SectionHead } from './HeadlineLandingPrimitives';
-import { formatDateRange, shortDate } from './headlineLandingDates';
+import { entryMomentLabel, formatDateRange, shortDate } from './headlineLandingDates';
 import '../headline.css';
 import '../headline-detail.css';
 import { LateEntryContact } from '@/features/_shared/landing/LateEntryContact';
@@ -122,7 +122,7 @@ function Hero({
   entryClosed?: boolean;
 }) {
   const pending = usePendingEntryCopy();
-  const countdown = useCountdown(data.entryCloseDate, data.timezone);
+  const countdown = useEntryCountdown(data.entryCloseDate, data.timezone, data.entryWindow);
   const totalRuns = formatEntryLimit(data.entryLimit);
   const title = getHeroTitleParts(data.showName);
 
@@ -188,9 +188,7 @@ function Hero({
           {/* Gate on countdown.closed (not just entryCloseDate presence) so a past
               close date doesn't keep reading as still-pending after close. */}
           {!countdown.closed && (
-            <span className="hd-cta-meta">
-              Closes {shortDate(data.entryCloseDate, data.timezone)}
-            </span>
+            <span className="hd-cta-meta">Closes {entryMomentLabel(data, 'close')}</span>
           )}
         </div>
 
@@ -280,12 +278,12 @@ function Particulars({ data }: { data: HeritageLandingData }) {
             </tr>
             <tr>
               <th>Opens</th>
-              <td>{shortDate(data.entryOpenDate, data.timezone)}</td>
+              <td>{entryMomentLabel(data, 'open')}</td>
             </tr>
             <tr>
               <th>Closes</th>
               <td>
-                <span className="accent">{shortDate(data.entryCloseDate, data.timezone)}</span>
+                <span className="accent">{entryMomentLabel(data, 'close')}</span>
               </td>
             </tr>
             <tr>
@@ -364,8 +362,8 @@ function Roster({
             </div>
           )}
           <div className="hd-capacity-foot">
-            <div>{shortDate(data.entryOpenDate, data.timezone)}</div>
-            <div>{shortDate(data.entryCloseDate, data.timezone)}</div>
+            <div>{entryMomentLabel(data, 'open')}</div>
+            <div>{entryMomentLabel(data, 'close')}</div>
           </div>
         </div>
 
@@ -439,7 +437,7 @@ export function HeadlineLandingPage({
 
   const data = useHeritageLandingData(show, trial, allTrials);
   const classesHref = publicClassesHref(show);
-  const entryCountdown = useCountdown(data.entryCloseDate, data.timezone);
+  const entryCountdown = useEntryCountdown(data.entryCloseDate, data.timezone, data.entryWindow);
   const entryClosed = entryCountdown.closed;
   // `entryPendingReason` matters as much as closed: a show whose entries open
   // months from now must not advertise an entry CTA that dead-ends.
@@ -452,9 +450,9 @@ export function HeadlineLandingPage({
       </title>
       <meta
         name="description"
-        content={`${data.showName} — ${data.showSubtitle}. Entries close ${shortDate(
-          data.entryCloseDate,
-          data.timezone
+        content={`${data.showName} — ${data.showSubtitle}. Entries close ${entryMomentLabel(
+          data,
+          'close'
         )}.`}
       />
       <meta property="og:title" content={`${data.clubName} · ${data.showName}`} />

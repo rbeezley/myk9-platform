@@ -26,6 +26,8 @@ const KEYS: Record<keyof ReplicatedShow, true> = {
   deletedAt: true,
   entryOpenDate: true,
   entryCloseDate: true,
+  entryOpenTime: true,
+  entryCloseTime: true,
   preEntryFee: true,
   dayOfShowFee: true,
   juniorHandlerFee: true,

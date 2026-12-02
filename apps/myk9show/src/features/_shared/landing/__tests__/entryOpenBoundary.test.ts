@@ -63,3 +63,24 @@ describe('msUntilEntryDayBoundary', () => {
     expect(msUntilEntryDayBoundary('not a date', '2027-01-10', tz, now)).toBeNull();
   });
 });
+
+describe('msUntilEntryDayBoundary with entry times (MYK9-2686)', () => {
+  const times = { entryOpenTime: '08:00:00', entryCloseTime: '17:00:00' };
+  const wait = (nowIso: string) =>
+    msUntilEntryDayBoundary('2026-12-05', '2026-12-19', tz, new Date(nowIso), times);
+
+  it('wakes at the opening moment when it is earlier than the next midnight', () => {
+    // Dec 5 06:00 CST = 12:00 UTC; opens 8:00 AM CST, two hours later.
+    expect(wait('2026-12-05T12:00:00Z')).toBe(2 * HOUR);
+  });
+
+  it('wakes at the closing moment (5:01 PM) on the close day, not at midnight', () => {
+    // Dec 19 16:00 CST = 22:00 UTC; closes at 17:01 CST, 61 minutes later.
+    expect(wait('2026-12-19T22:00:00Z')).toBe(61 * 60 * 1000);
+  });
+
+  it('after the closing moment on the close day the next boundary is midnight', () => {
+    // Dec 19 18:00 CST = 00:00 UTC Dec 20; midnight CST is 6 hours away.
+    near(wait('2026-12-20T00:00:00Z'), 6 * HOUR);
+  });
+});

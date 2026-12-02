@@ -4,10 +4,16 @@
 
 import type { Show } from '@/types/show-types';
 import { toLocalDate } from './date-format';
-import { formatShortCalendarDate } from '@/lib/format/dates';
+import { calendarDateInTimeZone } from './calendarDate';
 import { isActiveSubmittedEntryStatus } from '@/services/entryDisplay/entryDisplaySelectors';
 import { currentEntryWindowDate, getEntryWindowTimezone } from './entryWindowDate';
 import { acceptsOnlineEntries } from '@/features/payments/onlineEntryGate';
+import {
+  entryWindowPhase,
+  formatEntryClock,
+  formatEntryMoment,
+  resolveEntryWindow,
+} from '@/features/_shared/entryWindowMoment';
 
 export type EntryStatus =
   | 'window_unknown' // No entry window set (or today cannot be resolved): says nothing about when entries open
@@ -29,6 +35,8 @@ export interface EntryStatusInfo {
 
 interface EntryStatusOptions {
   hasEntryClassInventory?: boolean | null;
+  /** Injected for tests; defaults to the clock. */
+  now?: Date;
 }
 
 export function hasKnownEntryClassInventory(show: Show): boolean | null {
@@ -59,7 +67,8 @@ export function getEntryStatus(
   // Store shows carry no `trials`, so Browse resolves the zone from the trial
   // store onto `entryWindowTimeZone` (MYK9-714).
   const timeZone = show.entryWindowTimeZone ?? getEntryWindowTimezone(show.trials);
-  const today = currentEntryWindowDate(undefined, timeZone);
+  const now = options.now ?? new Date();
+  const today = currentEntryWindowDate(calendarDateInTimeZone(now, timeZone), timeZone);
   if (!today || !openDate || !closeDate) {
     // currentEntryWindowDate always resolves a date in practice (see
     // entryWindowDate.ts); this guards that theoretical case (e.g. a bad IANA
@@ -83,24 +92,33 @@ export function getEntryStatus(
   const dayDiff = (target: Date): number =>
     Math.round((target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
 
-  // Before entry open date
-  if (today < openDate) {
+  // The window's moments, by the server's rule (features/_shared/entryWindowMoment): the stored
+  // times in the show's zone, compared as instants. A 00:00 / 23:59 show is the whole-day rule.
+  const window = resolveEntryWindow(show, timeZone);
+  const phase = entryWindowPhase(window, now);
+  const closeTimeLabel = formatEntryClock(window.closeTime);
+
+  // Before the opening moment
+  if (phase === 'not_yet_open') {
     const daysUntilOpen = dayDiff(openDate);
     return {
       status: 'not_yet_open',
-      label: `Entries open ${formatShortCalendarDate(show.entryOpenDate)}`,
-      description: `Entries open in ${daysUntilOpen} day${daysUntilOpen !== 1 ? 's' : ''}`,
+      label: `Entries open ${formatEntryMoment(window.openDay, window.openTime, 'short')}`,
+      description:
+        daysUntilOpen === 0
+          ? `Entries open today at ${formatEntryClock(window.openTime)}`
+          : `Entries open in ${daysUntilOpen} day${daysUntilOpen !== 1 ? 's' : ''}`,
       daysUntilOpen,
       canEnter: false,
     };
   }
 
-  // After entry close date
-  if (today > closeDate) {
+  // From the closing moment on
+  if (phase === 'closed') {
     return {
       status: 'closed',
       label: 'Entries Closed',
-      description: `Entries closed on ${closeDate.toLocaleDateString()}`,
+      description: `Entries closed on ${closeDate.toLocaleDateString()} at ${closeTimeLabel}`,
       canEnter: false,
     };
   }
@@ -151,7 +169,7 @@ export function getEntryStatus(
         daysUntilClose === 0
           ? 'Closes Today!'
           : `Closes in ${daysUntilClose} day${daysUntilClose !== 1 ? 's' : ''}`,
-      description: `Hurry! Entries close on ${closeDate.toLocaleDateString()}`,
+      description: `Hurry! Entries close on ${closeDate.toLocaleDateString()} at ${closeTimeLabel}`,
       daysUntilClose,
       canEnter: true,
     };
@@ -161,7 +179,7 @@ export function getEntryStatus(
   return {
     status: 'accepting',
     label: 'Accepting Entries',
-    description: `Entries close on ${closeDate.toLocaleDateString()}`,
+    description: `Entries close on ${closeDate.toLocaleDateString()} at ${closeTimeLabel}`,
     daysUntilClose,
     canEnter: true,
   };

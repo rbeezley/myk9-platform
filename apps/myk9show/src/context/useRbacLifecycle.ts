@@ -17,6 +17,8 @@ import { rbacRetryDelayMs } from './rbacLoadRetry';
 import { rbacService } from '@/services/rbac/RBACService';
 import { onAccountBoundary } from '@/lib/accountBoundary';
 import { getUniqueActiveRoleNames } from './authContextHelpers';
+import { useRbacTrustDeadline } from './useRbacTrustDeadline';
+import { DEFAULT_ROLE_PERMISSIONS, UserRole, type Permission } from '@/types/auth-types';
 import {
   clearAllRbacWarmTokens,
   clearRbacWarmToken,
@@ -31,6 +33,7 @@ import {
 import type { UserPermissionsResponse, UserRoleWithDetails } from '@/types/rbac-types';
 import {
   EMPTY_STATE,
+  isTrustExpired,
   toCacheHydratedState,
   toFailedState,
   toLoadedState,
@@ -70,6 +73,7 @@ export function useRbacLifecycle(userId: string | undefined) {
   const [state, setState] = useState<RbacState>(EMPTY_STATE);
   const queryClient = useQueryClient();
   const refreshNowRef = useRef<() => void>(() => undefined);
+  const forceRefreshRef = useRef<() => void>(() => undefined);
   currentUserIdRef.current = userId;
 
   // Clear the PRIOR user's persisted permissions whenever the authenticated
@@ -138,7 +142,8 @@ export function useRbacLifecycle(userId: string | undefined) {
         const warm =
           copy &&
           copy.cachedAt === tokenCachedAt &&
-          getUniqueActiveRoleNames(copy.data.roles).length > 0
+          getUniqueActiveRoleNames(copy.data.roles).length > 0 &&
+          !isTrustExpired(copy.data)
             ? copy
             : null;
         if (warm) unverified = true;
@@ -212,19 +217,22 @@ export function useRbacLifecycle(userId: string | undefined) {
     // on success AND failure.
     let refreshInFlight: Promise<void> | null = null;
     // Returns true when this call STARTED a load (a joined request returns false).
-    const refresh = (): boolean => {
-      if (refreshInFlight) return false;
-      refreshInFlight = load(0, ++requestGenerationRef.current, true).finally(() => {
-        refreshInFlight = null;
+    // `force` supersedes a request already in flight (its answer may predate a
+    // grant expiry); the older request's answer is dropped by its generation.
+    const refresh = (force = false): boolean => {
+      if (refreshInFlight && !force) return false;
+      const request = load(0, ++requestGenerationRef.current, true).finally(() => {
+        if (refreshInFlight === request) refreshInFlight = null;
       });
+      refreshInFlight = request;
       return true;
     };
     // Identity rides along only when a load actually starts, so paired events
     // cost one profile read too; cancelRefetch: false keeps a profile read that
     // is already in flight instead of restarting it (the HTTP request cannot
     // be aborted, so a restart would reach the database twice).
-    const refreshWithIdentity = () => {
-      if (!refresh()) return;
+    const refreshWithIdentity = (force = false) => {
+      if (!refresh(force)) return;
       void queryClient.invalidateQueries(
         { queryKey: ['userProfile', userId] },
         { cancelRefetch: false }
@@ -247,8 +255,12 @@ export function useRbacLifecycle(userId: string | undefined) {
     // Refresh as soon as connectivity returns — cache-hydrated (offline cold
     // boot) roles should go live promptly, as RbacOfflineNotice promises
     // (MYK9-200). Not gated: the last attempt may have failed offline.
-    window.addEventListener('online', refresh);
-    refreshNowRef.current = refreshWithIdentity;
+    const onOnline = () => {
+      refresh();
+    };
+    window.addEventListener('online', onOnline);
+    refreshNowRef.current = () => refreshWithIdentity();
+    forceRefreshRef.current = () => refreshWithIdentity(true);
     // Skip while hidden: the visibilitychange listener refreshes on show.
     const safetyNet = window.setInterval(() => {
       if (document.visibilityState !== 'hidden') refreshWithIdentity();
@@ -262,12 +274,14 @@ export function useRbacLifecycle(userId: string | undefined) {
       window.clearTimeout(revalidateTimer);
       document.removeEventListener('visibilitychange', refreshIfDue);
       window.removeEventListener('focus', refreshIfDue);
-      window.removeEventListener('online', refresh);
+      window.removeEventListener('online', onOnline);
       refreshNowRef.current = () => undefined;
+      forceRefreshRef.current = () => undefined;
     };
   }, [userId, queryClient]);
 
   useAuthEventRefresh(userId, refreshNowRef);
+  useRbacTrustDeadline(userId, state.userId, state.trustedUntil, setState, forceRefreshRef);
 
   const refreshPermissions = useCallback(async (): Promise<void> => {
     if (!userId) return;
@@ -295,15 +309,23 @@ export function useRbacLifecycle(userId: string | undefined) {
     }
   }, [userId]);
 
+  const belongsToCurrentUser = state.userId === (userId ?? null);
+  const accessExpired = belongsToCurrentUser && state.accessExpiredAt !== null;
+
   const checkPermissionAsync = useCallback(
     async (permission: string, scope?: { type: string; id: string }): Promise<boolean> => {
       if (!userId) return false;
+      // Saved staff access ended and the refresh has not landed: a fresh server
+      // answer must not grant it back, so answer as the default exhibitor (MYK9-2667).
+      if (accessExpired) {
+        // The default exhibitor holds no scoped grant, matching AuthContext.hasPermission.
+        if (scope) return false;
+        return DEFAULT_ROLE_PERMISSIONS[UserRole.EXHIBITOR].includes(permission as Permission);
+      }
       return rbacService.checkPermission(userId, permission, scope);
     },
-    [userId]
+    [userId, accessExpired]
   );
-
-  const belongsToCurrentUser = state.userId === (userId ?? null);
 
   return {
     belongsToCurrentUser,
@@ -322,6 +344,7 @@ export function useRbacLifecycle(userId: string | undefined) {
     error: state.error,
     lastRefreshed: state.lastRefreshed,
     fromCacheAt: belongsToCurrentUser ? state.fromCacheAt : EMPTY_STATE.fromCacheAt,
+    accessExpiredAt: belongsToCurrentUser ? state.accessExpiredAt : EMPTY_STATE.accessExpiredAt,
     refreshPermissions,
     checkPermissionAsync,
   };

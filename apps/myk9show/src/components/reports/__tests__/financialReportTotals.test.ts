@@ -434,3 +434,122 @@ describe('trial breakdown order', () => {
     ]);
   });
 });
+
+// MYK9-2708 (owner decision, option 1): the printed report is what a secretary
+// counts the cash box against, so a pulled or withdrawn entry's money stays in
+// the totals while the dog leaves the entry count.
+describe('money from pulled and withdrawn entries (MYK9-2708)', () => {
+  const CASH_BOX: ReportEntry[] = [
+    entry({
+      id: 'current-cash',
+      entryFee: 30,
+      paymentStatus: PaymentStatus.PAID_BY_CASH,
+      paymentMethod: 'cash',
+    }),
+    entry({
+      id: 'pulled-check',
+      entryStatus: 'scratched',
+      entryFee: 30,
+      paymentStatus: PaymentStatus.PAID_BY_CHECK,
+      paymentMethod: 'check',
+    }),
+    entry({
+      id: 'withdrawn-check',
+      entryStatus: 'withdrawn',
+      entryFee: 30,
+      paymentStatus: PaymentStatus.PAID_BY_CHECK,
+      paymentMethod: 'check',
+    }),
+    entry({
+      id: 'withdrawn-refunded',
+      entryStatus: 'withdrawn',
+      entryFee: 30,
+      paymentStatus: PaymentStatus.REFUNDED,
+      paymentMethod: 'online',
+      refundAmount: 30,
+    }),
+    entry({
+      id: 'withdrawn-unpaid',
+      entryStatus: 'withdrawn',
+      entryFee: 30,
+      paymentStatus: PaymentStatus.PENDING,
+      paymentMethod: undefined,
+    }),
+  ];
+
+  it('counts only the current entry but keeps every dollar actually taken and refunded', () => {
+    const totals = calculateFinancialReportTotals(CASH_BOX);
+
+    expect(totals.summary.count).toBe(1);
+    expect(totals.summary.collected).toBe(120);
+    expect(totals.summary.refunded).toBe(30);
+    expect(totals.summary.outstanding).toBe(0);
+    expect(totals.summary.netRetained).toBe(90);
+  });
+
+  it('puts the pulled and withdrawn checks in the Check group and the refund in its own group', () => {
+    const byLabel = new Map(
+      calculateFinancialReportTotals(CASH_BOX).paymentBreakdown.map(b => [b.label, b])
+    );
+
+    expect(byLabel.get('Check')).toMatchObject({ count: 0, collected: 60, netRetained: 60 });
+    expect(byLabel.get('Cash')).toMatchObject({ count: 1, collected: 30, netRetained: 30 });
+    expect(byLabel.get('Refunded')).toMatchObject({ collected: 30, refunded: 30, netRetained: 0 });
+  });
+
+  it('lists the money-carrying lines, marked as not counted, and leaves out an unpaid withdrawal', () => {
+    const lines = calculateFinancialReportTotals(CASH_BOX).lines;
+
+    expect(lines.map(line => [line.entry.id, line.countsAsEntry])).toEqual([
+      ['current-cash', true],
+      ['pulled-check', false],
+      ['withdrawn-check', false],
+      ['withdrawn-refunded', false],
+    ]);
+  });
+});
+
+// MYK9-2708 review: a desk refund lives on the entry form, and the server's
+// cascade marks the form's desk-paid entries 'refunded' with no amount, even
+// an unpaid one, and leaves them so after a later payment. Such a status cannot
+// say what a pulled or withdrawn dog kept, so the line stays off, as before.
+describe('pulled and withdrawn lines whose status came from the form (MYK9-2708)', () => {
+  const cascaded = (overrides: Partial<ReportEntry>) =>
+    entry({ entryFee: 30, paymentStatus: 'refunded', paymentMethod: 'check', ...overrides });
+
+  it('leaves off a withdrawn dog refunded at the desk while its form is part refunded', () => {
+    const totals = calculateFinancialReportTotals([
+      cascaded({
+        id: 'w',
+        entryStatus: 'withdrawn',
+        enrollmentPaymentStatus: PaymentStatus.PARTIAL_REFUND,
+      }),
+      cascaded({ id: 'b', enrollmentPaymentStatus: PaymentStatus.PARTIAL_REFUND }),
+    ]);
+    expect(totals.lines.map(line => line.entry.id)).toEqual(['b']);
+  });
+
+  it('prints no phantom refund after the form is paid again', () => {
+    const totals = calculateFinancialReportTotals([
+      cascaded({
+        id: 'w',
+        entryStatus: 'withdrawn',
+        enrollmentPaymentStatus: PaymentStatus.PAID_BY_CHECK,
+      }),
+    ]);
+    expect(totals.lines).toEqual([]);
+    expect(totals.summary).toMatchObject({ collected: 0, refunded: 0, netRetained: 0 });
+  });
+
+  it('still prints a withdrawn dog refunded through Stripe, which carries its own amount', () => {
+    const totals = calculateFinancialReportTotals([
+      cascaded({
+        id: 'w',
+        entryStatus: 'withdrawn',
+        paymentMethod: 'credit_card',
+        refundAmount: 30,
+      }),
+    ]);
+    expect(totals.summary).toMatchObject({ count: 0, collected: 30, refunded: 30, netRetained: 0 });
+  });
+});

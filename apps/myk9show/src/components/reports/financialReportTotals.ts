@@ -37,6 +37,19 @@ export interface FinancialReportLine {
    * move-up printed "Pending" under a summary that said paid in full).
    */
   paymentStatus: string;
+  /**
+   * False for a pulled, withdrawn or not-accepted entry. Its money stays in the
+   * totals (the secretary counts the cash box against this report), but the dog
+   * is not an entry, so it adds nothing to `count` (MYK9-2708).
+   */
+  countsAsEntry: boolean;
+  /**
+   * True when the entry's own row settles its money: paid by check, cash or
+   * card, or refunded with its own Stripe refund amount. False when the status
+   * came from the entry form's cascade (a desk refund marks every desk-paid
+   * entry 'refunded' with no amount), which cannot say what this dog kept.
+   */
+  hasOwnMoney: boolean;
 }
 
 export interface FinancialReportBucket {
@@ -134,6 +147,10 @@ function getEffectivePaymentStatus(entry: ReportEntry): string {
 }
 
 /**
+ * Whether the entry counts as an ENTRY (the `count` columns). A pulled or
+ * withdrawn entry does not, but its money still reaches the report through
+ * `calculateFinancialReportTotals` (MYK9-2708).
+ *
  * MYK9-718: there is no "waitlisted entries" mode. A waitlisted dog is a
  * `waitlist_entries` row, never an `entries` row (the status CHECK has no
  * waitlist value), and it carries no money, so a waitlist variant of this
@@ -244,7 +261,35 @@ export function buildFinancialReportLine(
     netRetained,
     paymentLabel: getFinancialPaymentLabel(moneyRoot),
     paymentStatus: getEffectivePaymentStatus(moneyRoot),
+    countsAsEntry: isEntryIncludedInFinancialReport(entry),
+    hasOwnMoney:
+      explicitRefund > 0 || OWN_PAID_STATUSES.has(getEffectivePaymentStatus(moneyRoot) ?? ''),
   };
+}
+
+// Paid dispositions an entry row holds for itself. 'refunded' and
+// 'partial_refund' are left out: without the entry's own refund amount they
+// are the entry form's cascade, not this entry's money (MYK9-2708).
+const OWN_PAID_STATUSES: ReadonlySet<string> = new Set([
+  'paid',
+  PaymentStatus.PAID_ONLINE,
+  PaymentStatus.PAID_BY_CHECK,
+  PaymentStatus.PAID_BY_CASH,
+]);
+
+/**
+ * A line belongs on the report when it counts as an entry, or when a pulled,
+ * withdrawn or not-accepted entry carries money its own row settles: a kept
+ * fee, or a Stripe refund (MYK9-2708). A desk refund lives on the entry form,
+ * not the entry, so a line whose status came from the form's cascade stays off
+ * rather than print a fee as kept or a refund that never happened. The
+ * superseded half of a move-up never does: its money already reaches the
+ * report through its live descendant (MYK9-639).
+ */
+export function isLineOnFinancialReport(line: FinancialReportLine): boolean {
+  if (line.countsAsEntry) return true;
+  if (normalize(line.entry.entryStatus) === 'moved') return false;
+  return line.hasOwnMoney && (line.collected > 0 || line.refunded > 0);
 }
 
 function emptyBucket(label: string): FinancialReportBucket {
@@ -262,7 +307,7 @@ function emptyBucket(label: string): FinancialReportBucket {
 }
 
 function addLine(bucket: FinancialReportBucket, line: FinancialReportLine): void {
-  bucket.count += 1;
+  if (line.countsAsEntry) bucket.count += 1;
   bucket.gross += line.gross;
   bucket.discount += line.discount;
   bucket.waived += line.waived;
@@ -287,14 +332,28 @@ function sortBuckets(a: FinancialReportBucket, b: FinancialReportBucket): number
   return a.label.localeCompare(b.label);
 }
 
-export function calculateFinancialReportTotals(entries: ReportEntry[]): FinancialReportTotals {
+/**
+ * One line per live run, before any filtering. The accounting projection reads
+ * the same lines, so the two can never disagree about a line's money.
+ */
+export function buildFinancialReportLines(entries: ReportEntry[]): {
+  lines: FinancialReportLine[];
+  attribution: ReturnType<typeof buildMoneyAttribution>;
+} {
   // Attribution first, over EVERY entry in scope — including the `moved` rows,
   // which are not counted but ARE where the money of a moved-up dog is read
   // from. Filtering before this would throw away the roots.
   const attribution = buildMoneyAttribution(entries);
-  const lines = attribution.live
-    .filter(entry => isEntryIncludedInFinancialReport(entry))
-    .map(entry => buildFinancialReportLine(entry, attribution.rootById.get(entry.id) ?? entry));
+  const lines = attribution.live.map(entry =>
+    buildFinancialReportLine(entry, attribution.rootById.get(entry.id) ?? entry)
+  );
+  return { lines, attribution };
+}
+
+export function calculateFinancialReportTotals(entries: ReportEntry[]): FinancialReportTotals {
+  const built = buildFinancialReportLines(entries);
+  const attribution = built.attribution;
+  const lines = built.lines.filter(isLineOnFinancialReport);
   const summary = emptyBucket('Total');
   const paymentMap = new Map<string, FinancialReportBucket>();
   const trialMap = new Map<string, FinancialReportBucket>();

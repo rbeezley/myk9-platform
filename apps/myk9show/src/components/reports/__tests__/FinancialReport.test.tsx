@@ -222,4 +222,25 @@ describe('FinancialReport', () => {
       /^Scent Work Financial Report$/
     );
   });
+
+  // MYK9-2708: a pulled or withdrawn dog's money is printed, marked, and not counted.
+  it('marks a paid pulled entry on its line and explains the count', () => {
+    const pulled = {
+      ...baseProps.entries[0],
+      id: 'pulled',
+      callName: 'Ollie',
+      entryStatus: 'scratched',
+    };
+    render(<FinancialReport {...baseProps} entries={[baseProps.entries[1], pulled]} />);
+    expect(screen.getByText('Ollie')).toBeInTheDocument();
+    expect(screen.getByText(/· Pulled$/)).toBeInTheDocument();
+    expect(screen.getByText(/Entry counts include only dogs still entered/)).toBeInTheDocument();
+  });
+
+  it('shows no count note when every line is an entry', () => {
+    render(<FinancialReport {...baseProps} entries={baseProps.entries.slice(0, 2)} />);
+    expect(
+      screen.queryByText(/Entry counts include only dogs still entered/)
+    ).not.toBeInTheDocument();
+  });
 });

@@ -55,10 +55,11 @@ describe('buildEntryAccountingLine', () => {
       waivedCents: 0,
       netRetainedCents: 4500,
       includedInPrintableReport: true,
+      countsAsEntry: true,
     });
   });
 
-  it('retains money facts for a paid-then-withdrawn entry but excludes it from the printable report', () => {
+  it('prints a paid-then-withdrawn entry for its money without counting it as an entry (MYK9-2708)', () => {
     const line = buildEntryAccountingLine(
       entry({
         id: 'paid-withdrawn',
@@ -68,10 +69,22 @@ describe('buildEntryAccountingLine', () => {
         paymentMethod: 'credit_card',
       })
     );
-    // Money facts are retained (collected), but it is NOT in the printable subset.
     expect(line.collectedCents).toBe(4000);
     expect(line.netRetainedCents).toBe(4000);
+    expect(line.includedInPrintableReport).toBe(true);
+    expect(line.countsAsEntry).toBe(false);
+  });
+
+  it('leaves an unpaid withdrawn entry off the printable report', () => {
+    const line = buildEntryAccountingLine(
+      entry({
+        id: 'unpaid-withdrawn',
+        entryStatus: 'withdrawn',
+        paymentStatus: PaymentStatus.PENDING,
+      })
+    );
     expect(line.includedInPrintableReport).toBe(false);
+    expect(line.countsAsEntry).toBe(false);
   });
 
   it('captures refunded and waived cent facts', () => {
@@ -96,7 +109,7 @@ describe('buildEntryAccountingLine', () => {
 });
 
 describe('calculateEntryAccounting', () => {
-  it('includes every financially active entry in totals while keeping the printable subset separate', () => {
+  it('prints the money of a paid withdrawn entry without counting it as an entry', () => {
     const projection = calculateEntryAccounting([
       entry({ id: 'check', entryFee: 50, paymentStatus: PaymentStatus.PAID_BY_CHECK }),
       entry({
@@ -112,9 +125,9 @@ describe('calculateEntryAccounting', () => {
     expect(projection.totals.entryCount).toBe(2);
     expect(projection.totals.collectedCents).toBe(9000);
 
-    // Printable subset excludes the withdrawn entry ($50 collected).
+    // The printable report carries all $90 but counts one entry (MYK9-2708).
     expect(projection.printableReportTotals.entryCount).toBe(1);
-    expect(projection.printableReportTotals.collectedCents).toBe(5000);
+    expect(projection.printableReportTotals.collectedCents).toBe(9000);
   });
 
   it('printable subset line-sum equals the delegated printable totals', () => {

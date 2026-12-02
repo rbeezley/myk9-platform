@@ -161,7 +161,7 @@ export function useRole(roleName: string): {
   const { userRoles, isLoading } = useRBAC();
 
   const roleDetails = useMemo(
-    () => userRoles.find(ur => ur.role?.name === roleName && ur.is_active) || null,
+    () => userRoles.find(ur => ur.role?.name === roleName && isRoleAssignmentCurrent(ur)) || null,
     [userRoles, roleName]
   );
 

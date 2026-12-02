@@ -8,6 +8,7 @@ import {
   type UserWithRoles,
 } from '@/types/auth-types';
 import type { UserRoleWithDetails } from './authContextTypes';
+import { isRoleAssignmentCurrent } from '@/services/rbac/roleAssignment';
 
 export function getPrimaryRole(roles: UserRole[]): UserRole {
   for (const role of USER_ROLE_HIERARCHY) {
@@ -26,10 +27,8 @@ export function isGrantCurrent(
   ur: Pick<UserRoleWithDetails, 'is_active' | 'expires_at'>,
   now: number = Date.now()
 ): boolean {
-  if (!ur.is_active) return false;
-  if (!ur.expires_at) return true;
-  const expiresAt = Date.parse(ur.expires_at);
-  return Number.isNaN(expiresAt) || expiresAt > now;
+  // One rule app-wide: the same check PermissionGuard and useRBAC use.
+  return isRoleAssignmentCurrent(ur, now);
 }
 
 export function buildActiveRoleScopes(roles: UserRoleWithDetails[], userId: string): RoleScope[] {

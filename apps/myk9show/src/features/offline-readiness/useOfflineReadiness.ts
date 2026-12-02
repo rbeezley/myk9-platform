@@ -12,6 +12,7 @@ import {
 } from '@/services/database/judges/assignmentReads';
 import { isJudgeOnlyAtShow } from '@/features/at-show/isJudgeOnlyAtShow';
 import { loadRbacPermissionsCache } from '@/context/rbacPermissionsCache';
+import { isTrustExpired } from '@/context/rbacLifecycleState';
 import { subscribeAtShowSyncSettled, syncAtShowData } from '@/features/at-show/atShowDataAdapter';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { useOptionalReplicationSync } from '@/hooks/useOptionalReplicationSync';
@@ -48,7 +49,10 @@ async function gatherReadiness(
   judge: { required: boolean; personId: string | null }
 ): Promise<OfflineReadiness> {
   const cacheEntry = loadRbacPermissionsCache(userId);
-  const permissionsCachedAt = cacheEntry ? Date.parse(cacheEntry.cachedAt) : null;
+  // A saved copy past its earliest grant expiry hydrates as exhibitor only, so it
+  // does not count as offline-ready permissions (MYK9-2667).
+  const permissionsCachedAt =
+    cacheEntry && !isTrustExpired(cacheEntry.data) ? Date.parse(cacheEntry.cachedAt) : null;
 
   // The async helper goes last: if an earlier read throws while this array is
   // built, it never starts, so no rejection is left unhandled.
@@ -120,7 +124,7 @@ async function gatherReadiness(
  * red for them.
  */
 export function useOfflineReadiness(showId: string | undefined) {
-  const { user, hasRole, personId, refreshPermissions } = useAuthContext();
+  const { user, hasRole, personId, refreshPermissions, rbacAccessExpiredAt } = useAuthContext();
   const userId = user?.id;
   // Only a judge-ONLY account depends on the assignment cache; a secretary who
   // also judges gets the full picker, so demanding assignments from them would
@@ -170,7 +174,8 @@ export function useOfflineReadiness(showId: string | undefined) {
 
   useEffect(() => {
     void check();
-  }, [check, lastSyncAt]);
+    // Saved access ending (rbacAccessExpiredAt) re-checks the badge without a focus event.
+  }, [check, lastSyncAt, rbacAccessExpiredAt]);
 
   useEffect(() => {
     const handleRecheck = () => void check();

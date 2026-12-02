@@ -38,6 +38,7 @@ export const GUEST_AUTH_VALUE: AuthContextType = {
   rbacError: null,
   rbacLastRefreshed: null,
   rbacFromCacheAt: null,
+  rbacAccessExpiredAt: null,
   refreshPermissions: () => Promise.resolve(),
   firstName: null,
   lastName: null,

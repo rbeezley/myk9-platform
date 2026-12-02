@@ -53,6 +53,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     error: rbacError,
     lastRefreshed: rbacLastRefreshed,
     fromCacheAt: rbacFromCacheAt,
+    accessExpiredAt: rbacAccessExpiredAt,
     refreshPermissions,
     checkPermissionAsync,
   } = useRbacLifecycle(auth.user?.id);
@@ -314,13 +315,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       hasRole,
       hasPermission,
       getUserRoles,
-
       // Development testing
       switchUserRole,
-
       // Async permission checking
       checkPermissionAsync,
-
       // Convenience role checks
       isAdmin,
       isSecretary,
@@ -336,6 +334,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       rbacError: rbacBelongsToCurrentUser ? rbacError : null,
       rbacLastRefreshed: rbacBelongsToCurrentUser ? rbacLastRefreshed : null,
       rbacFromCacheAt: rbacBelongsToCurrentUser ? rbacFromCacheAt : null,
+      rbacAccessExpiredAt: rbacBelongsToCurrentUser ? rbacAccessExpiredAt : null,
 
       // Admin functions
       ...(assignRole !== undefined && { assignRole }),
@@ -363,6 +362,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       rbacError,
       rbacLastRefreshed,
       rbacFromCacheAt,
+      rbacAccessExpiredAt,
       currentEffectivePermissions,
       currentRbacRoles,
       currentScopedPermissions,

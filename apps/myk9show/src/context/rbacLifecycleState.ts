@@ -1,3 +1,4 @@
+import { rbacTrustedUntil } from '@/services/rbac/roleAssignment';
 import type { RbacCacheEntry } from './rbacPermissionsCache';
 import type {
   EffectivePermissionScope,
@@ -20,6 +21,13 @@ export interface RbacState {
   fromCacheAt: string | null;
   /** Painted from a <=24h saved copy while the server answers (MYK9-1349). */
   warmSeeded: boolean;
+  /** Earliest `expires_at` of an active grant in this answer (epoch ms), or null (MYK9-2667). */
+  trustedUntil: number | null;
+  /**
+   * ISO time the saved staff access ended (MYK9-2667). While set, the state is the
+   * empty exhibitor state; only a successful load clears it.
+   */
+  accessExpiredAt: string | null;
 }
 
 export const EMPTY_STATE: RbacState = {
@@ -34,6 +42,8 @@ export const EMPTY_STATE: RbacState = {
   lastRefreshed: null,
   fromCacheAt: null,
   warmSeeded: false,
+  trustedUntil: null,
+  accessExpiredAt: null,
 };
 
 function mapRbacRoles(roles: UserRoleWithDetails[]): UserRoleWithDetails[] {
@@ -47,6 +57,15 @@ function mapRbacRoles(roles: UserRoleWithDetails[]): UserRoleWithDetails[] {
 }
 
 export function toLoadedState(userId: string, data: UserPermissionsResponse): RbacState {
+  // An answer whose earliest grant expired in transit (a slow venue connection) is
+  // never trusted: it lands expired, with no timer and so no retry loop (MYK9-2667).
+  const trustedUntil = rbacTrustedUntil(data);
+  if (trustedUntil !== null && trustedUntil <= Date.now()) {
+    return {
+      ...toExpiredState({ ...EMPTY_STATE, userId }, new Date(trustedUntil).toISOString()),
+      lastRefreshed: new Date().toISOString(),
+    };
+  }
   return {
     userId,
     userRoles: mapRbacRoles(data.roles),
@@ -59,6 +78,35 @@ export function toLoadedState(userId: string, data: UserPermissionsResponse): Rb
     lastRefreshed: new Date().toISOString(),
     fromCacheAt: null,
     warmSeeded: false,
+    trustedUntil,
+    accessExpiredAt: null,
+  };
+}
+
+/** True when a saved answer's trust deadline has already passed. */
+export function isTrustExpired(data: UserPermissionsResponse, now: number = Date.now()): boolean {
+  const trustedUntil = rbacTrustedUntil(data);
+  return trustedUntil !== null && trustedUntil <= now;
+}
+
+/**
+ * The saved staff access ended (MYK9-2667): no roles or permissions, so AuthContext
+ * lands on its default exhibitor branch. Cleared only by a successful load.
+ */
+export function toExpiredState(previous: RbacState, at: string): RbacState {
+  return {
+    ...previous,
+    userRoles: [],
+    effectivePermissions: [],
+    effectivePermissionScopes: [],
+    scopedPermissions: [],
+    isLoading: false,
+    loaded: true,
+    error: null,
+    fromCacheAt: null,
+    warmSeeded: false,
+    trustedUntil: null,
+    accessExpiredAt: at,
   };
 }
 
@@ -72,6 +120,13 @@ export function toWarmSeededState(userId: string, entry: RbacCacheEntry): RbacSt
 }
 
 export function toCacheHydratedState(userId: string, entry: RbacCacheEntry): RbacState {
+  const trustedUntil = rbacTrustedUntil(entry.data);
+  if (trustedUntil !== null && trustedUntil <= Date.now()) {
+    return {
+      ...toExpiredState({ ...EMPTY_STATE, userId }, new Date(trustedUntil).toISOString()),
+      lastRefreshed: entry.cachedAt,
+    };
+  }
   return {
     ...toLoadedState(userId, entry.data),
     // Honest timestamps: this data is as old as the cache entry, not "now".
@@ -92,6 +147,8 @@ export function toFailedState(
   errorMessage: string,
   isOffline: boolean
 ): RbacState {
+  // Exhibitor access after an expiry survives every failed refresh (MYK9-2667).
+  if (previous.accessExpiredAt) return previous;
   // A warm seed that cannot revalidate offline becomes exactly the cold-cache
   // hydrated state: no error (an error would drop the default exhibitor role on
   // an empty role list) and the offline notice on.

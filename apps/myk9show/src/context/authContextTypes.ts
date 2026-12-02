@@ -86,6 +86,8 @@ export interface AuthContextType {
    * timestamp the cached permissions were last fetched live.
    */
   rbacFromCacheAt: string | null;
+  /** ISO time the saved staff access ended; set until a refresh succeeds (MYK9-2667). */
+  rbacAccessExpiredAt: string | null;
   assignRole?: (
     userId: string,
     roleName: string,

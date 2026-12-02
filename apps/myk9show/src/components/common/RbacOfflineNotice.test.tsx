@@ -65,6 +65,36 @@ describe('RbacOfflineNotice', () => {
     expect(toastDismiss).not.toHaveBeenCalled();
   });
 
+  describe('saved staff access ended (MYK9-2667)', () => {
+    const ended = '2026-08-15T18:30:00.000Z';
+
+    it('offline: says the access ended and that it will be checked when back online', () => {
+      mockOnline = false;
+      mockUseAuthContext.mockReturnValue({ rbacFromCacheAt: null, rbacAccessExpiredAt: ended });
+
+      render(<RbacOfflineNotice />);
+
+      expect(screen.getByText(/staff access saved on this device ended at/i)).toHaveTextContent(
+        /Aug(ust)? 15/
+      );
+      expect(screen.getByText(/checked again when the device is back online/i)).toBeInTheDocument();
+      expect(screen.queryByText(/using your saved permissions/i)).not.toBeInTheDocument();
+      expect(screen.getByText(/changes are saved on this device/i)).toBeInTheDocument();
+    });
+
+    it('online: does not claim a check is happening now', () => {
+      mockUseAuthContext.mockReturnValue({ rbacFromCacheAt: null, rbacAccessExpiredAt: ended });
+
+      render(<RbacOfflineNotice />);
+
+      expect(screen.getByText(/staff access saved on this device ended at/i)).toBeInTheDocument();
+      expect(screen.getByText(/checked again shortly/i)).toBeInTheDocument();
+      expect(screen.queryByText(/being checked now|checking now/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/using your saved permissions/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/changes are saved on this device/i)).not.toBeInTheDocument();
+    });
+  });
+
   describe('hiding the card', () => {
     const hideButton = () => screen.getByRole('button', { name: 'Hide this notice' });
 

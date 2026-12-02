@@ -27,11 +27,8 @@ import {
 } from '../_shared/priorCheckoutSession.ts';
 import { showOnlineEntryRefusal } from '../_shared/showOnlineEntryGate.ts';
 import { clubPayoutsRefusal, type ClubAccountLookup } from '../_shared/clubPayoutsGate.ts';
-import {
-  calendarDateInTimeZone,
-  showTimeZoneFromTrials,
-  type ShowTrialZoneRow,
-} from '../_shared/showTimeZone.ts';
+import { showTimeZoneFromTrials, type ShowTrialZoneRow } from '../_shared/showTimeZone.ts';
+import { entryWindowRefusal, type ShowEntryWindowFields } from './entryWindowGate.ts';
 import {
   cartOwnerAddressRefusal,
   type OwnerAddressGateLine,
@@ -619,7 +616,7 @@ async function checkoutUnderLease(
     .from('shows')
     .select(
       `name, pre_entry_fee, day_of_show_fee, junior_handler_fee, organization, start_date, status,
-        entry_open_date, entry_close_date, club_id, online_entries_enabled,
+        entry_open_date, entry_open_time, entry_close_date, entry_close_time, club_id, online_entries_enabled,
         trials(id, date, timezone)`
     )
     .eq('id', cart.show_id)
@@ -645,35 +642,17 @@ async function checkoutUnderLease(
     return corsResponse(corsHeaders, { error: showRefusal }, 403);
   }
 
-  // Entry window is anchored to the show's local calendar day, not a UTC
-  // instant. shows.entry_open_date / entry_close_date are timestamptz whose
-  // value for a typed calendar date is midnight UTC of that day, so the intended
-  // open/close *day* is that value read in UTC. "Now" is compared as the current
-  // calendar date in the show's timezone (primary trial's timezone, default
-  // America/New_York) so a direct call never blocks an exhibitor before the end
-  // of the local close day — matching the cart gate (CartSummary) and the
-  // submit_show_entries RPC guard. Parsing the timestamptz as a UTC instant
-  // (`new Date(...).getTime()`) previously closed entries ~a day early for shows
-  // west of UTC. MYK9-1198: the same zone prices the day-of tier below, read
-  // with the show (so a failed read fails the whole lookup, never a silent
-  // fallback) and chosen by the RPC's first-trial rule.
+  // Entry window (MYK9-2676): the opening and closing MOMENTS in the show's zone,
+  // compared as instants, the same answer private.show_entry_window gives
+  // submit_show_entries for every minute (entryWindowGate.ts). The dates are
+  // midnight UTC of the intended day, read in UTC; defaults 00:00 / 23:59 keep
+  // the old whole-day rule. MYK9-1198: the same zone prices the day-of tier
+  // below, read with the show (so a failed read fails the whole lookup, never a
+  // silent fallback) and chosen by the RPC's first-trial rule.
   const showTz = showTimeZoneFromTrials(showFees.trials as ShowTrialZoneRow[] | null);
-  const todayLocal = calendarDateInTimeZone(new Date(), showTz);
-  const openDay = showFees.entry_open_date
-    ? calendarDateInTimeZone(new Date(showFees.entry_open_date as string), 'UTC')
-    : null;
-  const closeDay = showFees.entry_close_date
-    ? calendarDateInTimeZone(new Date(showFees.entry_close_date as string), 'UTC')
-    : null;
-  if (openDay && todayLocal < openDay) {
-    return corsResponse(
-      corsHeaders,
-      { error: 'Online entry has not opened yet for this show.' },
-      403
-    );
-  }
-  if (closeDay && todayLocal > closeDay) {
-    return corsResponse(corsHeaders, { error: 'Online entry has closed for this show.' }, 403);
+  const windowRefusal = entryWindowRefusal(showFees as ShowEntryWindowFields, showTz, new Date());
+  if (windowRefusal) {
+    return corsResponse(corsHeaders, { error: windowRefusal }, 403);
   }
   {
     // MYK9-2193: a failed read answers "try again", never the payouts-off 403.

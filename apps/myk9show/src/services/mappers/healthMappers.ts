@@ -415,7 +415,7 @@ export const mapAppGeneticScreeningToDbInsert = (
   owner_id: app.owner_id,
   provider: app.provider,
   test_date: app.test_date,
-  results: app.results as unknown as Json,
+  results: app.results as unknown as NonNullable<Json>,
   notes: app.notes ?? null,
   created_at: new Date().toISOString(),
   updated_at: new Date().toISOString(),
@@ -427,7 +427,7 @@ export const mapAppGeneticScreeningToDbUpdate = (
   const update: DbGeneticScreeningUpdate = { updated_at: new Date().toISOString() };
   if (app.provider !== undefined) update.provider = app.provider;
   if (app.test_date !== undefined) update.test_date = app.test_date;
-  if (app.results !== undefined) update.results = app.results as unknown as Json;
+  if (app.results !== undefined) update.results = app.results as unknown as NonNullable<Json>;
   if (app.notes !== undefined) update.notes = app.notes ?? null;
   return update;
 };

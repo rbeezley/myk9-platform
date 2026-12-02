@@ -50,7 +50,10 @@ describe('parseScoreAuditChanges', () => {
     expect(parseScoreAuditChanges({ total_faults: { old: 1, new: 2 } })).toEqual([
       { field: 'total_faults', oldValue: 1, newValue: 2 },
     ]);
-    expect(parseScoreAuditChanges(null)).toEqual([]);
+    // The column is NOT NULL; a null still reaches the parser from a malformed payload.
+    expect(
+      parseScoreAuditChanges(null as unknown as Parameters<typeof parseScoreAuditChanges>[0])
+    ).toEqual([]);
     expect(parseScoreAuditChanges([1])).toEqual([]);
   });
 });

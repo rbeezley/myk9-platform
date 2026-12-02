@@ -292,6 +292,47 @@ Officer titles are the club's formal positions. Open a person's **⋮** menu and
 
 ---
 
+## Emails you'll get
+
+Every email below comes from myK9Show. The subjects use an example club, Heartland Scent Work Club, and an example person, Pat Jones. Emails from Stripe come from Stripe: see [The platform and Stripe — who does what](#the-platform-and-stripe--who-does-what). Sign-in, sign-up and password emails are the same for everyone: see [Emails you'll get](https://help.myk9show.com/guides/exhibitor-guide#emails-youll-get) in the Exhibitor Guide.
+
+### Requests to review
+
+Every active admin of the club gets these.
+
+| Subject                                                                       | When it comes                                | What to do                                                                                                     |
+| ----------------------------------------------------------------------------- | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| _Pat Jones is waiting for club membership at Heartland Scent Work Club_       | Someone asked to join your club              | Choose Review the request in the email, then approve or deny it. See [Club Members](#section-7--club-members). |
+| _Pat Jones is waiting for show-secretary access at Heartland Scent Work Club_ | Someone asked your club for secretary access | Choose Review the request in the email. See [Appoint a show secretary](#section-3--appoint-a-show-secretary).  |
+
+### Your own requests
+
+| Subject                                                    | When it comes                          | What to do                                                                                                                 |
+| ---------------------------------------------------------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| _We received your club request: Heartland Scent Work Club_ | You asked to add a new club            | Nothing to do. myK9Show reviews it, usually within a day. See [If you asked for a new club](#if-you-asked-for-a-new-club). |
+| _Your club is ready: Heartland Scent Work Club_            | myK9Show approved your new club        | Publish your first show and connect the bank account.                                                                      |
+| _Update on your club setup request_                        | myK9Show did not approve your new club | Read the note, if there is one. Email support with questions.                                                              |
+| _Club-admin access approved_                               | You were given club admin access       | Nothing to do. Your club's admin pages are open to you.                                                                    |
+
+### Payouts
+
+Every active admin of the club gets these, and so does the club's own email address.
+
+| Subject                                                                   | When it comes                                                              | What to do                                                                                                                                                |
+| ------------------------------------------------------------------------- | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| _Action needed: connect Heartland Scent Work Club's bank account_         | A show's money is ready to send and the club has no bank account connected | Connect it: see [Connect your bank account](#section-4--connect-your-bank-account-to-receive-payouts). The money waits until you do.                      |
+| _Action needed: Heartland Scent Work Club's bank account needs attention_ | Stripe turned payouts off for the club's account, or a deposit failed      | Open the Payments tab from the link in the email and follow what Stripe asks for. See [Payout timing and history](#section-5--payout-timing-and-history). |
+| _$412.50 on its way to Heartland Scent Work Club_                         | A show's payout was sent to the club's bank                                | Nothing to do. See [Payout timing and history](#section-5--payout-timing-and-history) for when it lands.                                                  |
+
+### Show day and support
+
+| Subject                                                               | When it comes                                                                                         | What to do                                                                                               |
+| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| _Print for the trial box — (show name) emergency packet (trial date)_ | The evening before each trial day of your club's shows, while the show uses the paper fallback packet | Usually nothing: the show's secretary prints it. It is a copy in case devices or signal fail on the day. |
+| _Support update:_ followed by your request's subject                  | Someone answered your support request                                                                 | Choose Open ticket in the email to read the answer and reply.                                            |
+
+---
+
 ## Still need help?
 
 - [Club Treasurer Guide — Receiving Show Payouts](../operations/stripe-treasurer-guide.md) — full Stripe walkthrough

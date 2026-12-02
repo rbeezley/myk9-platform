@@ -38,7 +38,7 @@ describe('generate-premium withdrawal policy row (MYK9-1976)', () => {
     expect(source).toMatch(/\$\{PREMIUM_SHOW_WITHDRAWAL_COLUMNS\},/);
     expect(source).toMatch(/clubs\(name, logo_url, \$\{PREMIUM_CLUB_WITHDRAWAL_COLUMNS\}\)/);
     expect(source).toMatch(
-      /trials\(\s*id, name, date, planned_start_time, event_number, trial_type, registry_id,/
+      /trials\(\s*id, name, date, timezone, planned_start_time, event_number, trial_type, registry_id,/
     );
     expect(source).toContain(
       'withdrawal: buildPremiumWithdrawalRow(show as Record<string, unknown>)'

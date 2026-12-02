@@ -34,6 +34,10 @@ const generatedPremiumSchema = z.object({
     venue: nullableText,
     entryOpenDate: nullableText,
     entryCloseDate: nullableText,
+    // MYK9-2678: optional and nullable, so an older premium parses and zod keeps them on a new one.
+    entryOpenTime: nullableText.optional(),
+    entryCloseTime: nullableText.optional(),
+    entryWindowTimeZone: nullableText.optional(),
     preEntryFee: nullableAmount,
     dayOfFee: nullableAmount,
     acceptChecks: z.boolean(),

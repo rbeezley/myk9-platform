@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter, Outlet, Routes, useLocation } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
@@ -84,7 +84,9 @@ describe('signed-out show results route', () => {
 
   it('still sends a signed-out visitor from another management tab to the front page', async () => {
     renderAt('/shows/show-1/entries');
-    expect(await screen.findByTestId('location')).toHaveTextContent(/^\/shows\/show-1$/);
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(/^\/shows\/show-1$/)
+    );
     expect(screen.queryByTestId('secretary-entries')).toBeNull();
   });
 });

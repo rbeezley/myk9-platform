@@ -72,8 +72,8 @@ export const FinancialReport: React.FC<ReportProps> = ({
 
       {totals.lines.some(line => !line.countsAsEntry) && (
         <p className="report-subtitle">
-          Entries counts the dogs still entered. The money columns also include fees kept or
-          refunded for pulled and withdrawn entries.
+          Entry counts include only dogs still entered. The money columns also include fees kept or
+          refunded for pulled, withdrawn and not accepted dogs.
         </p>
       )}
 

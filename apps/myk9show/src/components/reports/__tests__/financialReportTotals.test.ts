@@ -508,3 +508,57 @@ describe('money from pulled and withdrawn entries (MYK9-2708)', () => {
     ]);
   });
 });
+
+// MYK9-2708 review: a desk refund is stored on the entry form, and the server's
+// cascade marks the form's entries 'refunded' with no amount of their own.
+describe('desk refunds recorded on the entry form (MYK9-2708)', () => {
+  const deskRefunded = (overrides: Partial<ReportEntry>) =>
+    entry({
+      entryFee: 30,
+      paymentStatus: 'refunded',
+      paymentMethod: 'check',
+      enrollmentPaymentStatus: PaymentStatus.PARTIAL_REFUND,
+      enrollmentId: 'form-1',
+      ...overrides,
+    });
+
+  it('gives a withdrawn dog the refund its form paid back, not the dog still entered', () => {
+    const totals = calculateFinancialReportTotals([
+      deskRefunded({ id: 'withdrawn', entryStatus: 'withdrawn', enrollmentRefundAmount: 30 }),
+      deskRefunded({ id: 'entered', enrollmentRefundAmount: 30 }),
+    ]);
+
+    expect(totals.summary).toMatchObject({
+      count: 1,
+      collected: 60,
+      refunded: 30,
+      netRetained: 30,
+    });
+    expect(totals.lines.map(line => [line.entry.id, line.refunded, line.netRetained])).toEqual([
+      ['withdrawn', 30, 0],
+      ['entered', 0, 30],
+    ]);
+  });
+
+  it('prints only what a single withdrawn dog kept after a part refund', () => {
+    const totals = calculateFinancialReportTotals([
+      deskRefunded({ id: 'withdrawn', entryStatus: 'withdrawn', enrollmentRefundAmount: 20 }),
+    ]);
+
+    expect(totals.summary).toMatchObject({
+      count: 0,
+      collected: 30,
+      refunded: 20,
+      netRetained: 10,
+    });
+  });
+
+  it('spreads a refund larger than one fee across the form, never past what it collected', () => {
+    const totals = calculateFinancialReportTotals([
+      deskRefunded({ id: 'a', entryStatus: 'withdrawn', enrollmentRefundAmount: 45 }),
+      deskRefunded({ id: 'b', enrollmentRefundAmount: 45 }),
+    ]);
+
+    expect(totals.summary).toMatchObject({ collected: 60, refunded: 45, netRetained: 15 });
+  });
+});

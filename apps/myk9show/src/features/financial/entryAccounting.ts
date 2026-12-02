@@ -15,14 +15,15 @@
 // (task 2.4) proves that overlap cent-for-cent by an independent line-sum path.
 //
 // Pure TypeScript only: no React, no hooks, no I/O. Money is integer cents.
-import { buildMoneyAttribution } from './moneyRoot';
 import type { ReportEntry } from '@/lib/reports/types';
 import {
   buildFinancialReportLine,
+  buildFinancialReportLines,
   calculateFinancialReportTotals,
   isEntryIncludedInFinancialReport,
   isLineOnFinancialReport,
   type FinancialReportBucket,
+  type FinancialReportLine,
 } from '@/components/reports/financialReportTotals';
 
 const CENTS_PER_DOLLAR = 100;
@@ -86,7 +87,11 @@ export function buildEntryAccountingLine(
   // is the answer for everything that was never moved up.
   moneyRoot: ReportEntry = entry
 ): EntryAccountingLine {
-  const line = buildFinancialReportLine(entry, moneyRoot);
+  return toAccountingLine(buildFinancialReportLine(entry, moneyRoot));
+}
+
+function toAccountingLine(line: FinancialReportLine): EntryAccountingLine {
+  const entry = line.entry;
   return {
     entryId: entry.id,
     paymentLabel: line.paymentLabel,
@@ -157,10 +162,8 @@ export function calculateEntryAccounting(entries: ReportEntry[]): EntryAccountin
   // MYK9-639: one line per RUN, dollars from the root, so a move-up pair is
   // never counted twice. `totals.entryCount` counts every line, including
   // withdrawn and pulled ones the report's entry count leaves out.
-  const attribution = buildMoneyAttribution(entries);
-  const lines = attribution.live.map(entry =>
-    buildEntryAccountingLine(entry, attribution.rootById.get(entry.id) ?? entry)
-  );
+  // MYK9-2708: the same lines the report prints, desk refunds included.
+  const lines = buildFinancialReportLines(entries).lines.map(toAccountingLine);
   const totals = sumEntryAccountingLines(lines);
   const printableReportTotals = centifyReportBucket(
     calculateFinancialReportTotals(entries).summary

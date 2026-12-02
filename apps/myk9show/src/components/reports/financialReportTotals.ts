@@ -13,6 +13,7 @@ import {
   type MoneyRootProblem,
 } from '@/features/financial/moneyRoot';
 import type { ReportEntry } from '@/lib/reports/types';
+import { applyFormDeskRefunds } from './financialReportFormRefunds';
 
 export { isSupersededMoveUpEntry };
 
@@ -310,14 +311,29 @@ function sortBuckets(a: FinancialReportBucket, b: FinancialReportBucket): number
   return a.label.localeCompare(b.label);
 }
 
-export function calculateFinancialReportTotals(entries: ReportEntry[]): FinancialReportTotals {
+/**
+ * One line per live run, with each entry form's desk refund assigned to its
+ * lines (MYK9-2708), before any filtering. The accounting projection reads the
+ * same lines, so the two can never disagree about a refund.
+ */
+export function buildFinancialReportLines(entries: ReportEntry[]): {
+  lines: FinancialReportLine[];
+  attribution: ReturnType<typeof buildMoneyAttribution>;
+} {
   // Attribution first, over EVERY entry in scope — including the `moved` rows,
   // which are not counted but ARE where the money of a moved-up dog is read
   // from. Filtering before this would throw away the roots.
   const attribution = buildMoneyAttribution(entries);
-  const lines = attribution.live
-    .map(entry => buildFinancialReportLine(entry, attribution.rootById.get(entry.id) ?? entry))
-    .filter(isLineOnFinancialReport);
+  const lines = attribution.live.map(entry =>
+    buildFinancialReportLine(entry, attribution.rootById.get(entry.id) ?? entry)
+  );
+  return { lines: applyFormDeskRefunds(lines, attribution.rootById), attribution };
+}
+
+export function calculateFinancialReportTotals(entries: ReportEntry[]): FinancialReportTotals {
+  const built = buildFinancialReportLines(entries);
+  const attribution = built.attribution;
+  const lines = built.lines.filter(isLineOnFinancialReport);
   const summary = emptyBucket('Total');
   const paymentMap = new Map<string, FinancialReportBucket>();
   const trialMap = new Map<string, FinancialReportBucket>();

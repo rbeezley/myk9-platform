@@ -6,6 +6,10 @@ const checkoutSource = readFileSync(
   resolve(__dirname, '../../../supabase/functions/stripe-checkout/index.ts'),
   'utf8'
 );
+const customerSource = readFileSync(
+  resolve(__dirname, '../../../supabase/functions/_shared/stripeCustomer.ts'),
+  'utf8'
+);
 const portalSource = readFileSync(
   resolve(__dirname, '../../../supabase/functions/stripe-customer-portal/index.ts'),
   'utf8'
@@ -56,7 +60,11 @@ describe('Stripe persisted-id mode scoping', () => {
     expect(checkoutSource).toContain('requireStripeLivemode(stripeSecret)');
     expect(checkoutSource).toContain(".eq('livemode', stripeLivemode)");
     expect(checkoutSource).toContain('livemode: stripeLivemode');
-    expect(checkoutSource).toContain('isStripeResourceMissing');
+    // MYK9-2681: the customer get-or-create lives in _shared; checkout passes it its mode.
+    expect(checkoutSource).toContain('{ supabase, stripe, livemode: stripeLivemode }');
+    expect(customerSource).toContain(".eq('livemode', stripeLivemode)");
+    expect(customerSource).toContain('livemode: stripeLivemode,');
+    expect(customerSource).toContain('isStripeResourceMissing');
   });
 
   it('scopes customer portal lookup by livemode', () => {

@@ -33,6 +33,7 @@ describe('buildPaymentLinkOrder', () => {
     amountTotalCents: 9630,
     currency: 'usd',
     linkId: 'link-1',
+    customerId: null,
     showId: 'show-1',
     paidEntryIds: ['e-1', 'e-2'],
     entrySubtotalCents: 6000,
@@ -66,6 +67,12 @@ describe('buildPaymentLinkOrder', () => {
       entry_ids: ['e-1', 'e-2'],
       paid_at: '2026-10-03T00:00:00.000Z',
     });
+  });
+
+  it("MYK9-2681: a waitlist claim's order names the claimant's stripe_customers row, so the enrollment sync files it under their entry form", () => {
+    expect(buildPaymentLinkOrder({ ...input, customerId: 'sc-claimant' }).customer_id).toBe(
+      'sc-claimant'
+    );
   });
 
   it('a pending processing fee stays NULL; a missing total is 0; currency defaults to usd', () => {

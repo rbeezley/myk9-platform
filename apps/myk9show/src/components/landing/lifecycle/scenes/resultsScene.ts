@@ -31,11 +31,11 @@ const PHONE_ALT: Record<PhoneShot, string> = {
 const DESK_ALT: Record<DeskShot, string> = {
   list: 'The Results tab, with Show set to Needs me (1): Container Novice A, Scored 3 / 3, marked Needs checking, with Check scores beside it',
   class:
-    'The open class on the Results tab: a Release results button above the table of placements, with Piper first, Q, 0:41.30, then Willow and Cooper',
+    'The open class on the Results tab: a Post results button above the table of placements, with Piper first, Q, 0:41.30, then Willow and Cooper',
   release:
-    'The open class, Container Novice A, marked Not released and Needs checking, with a Release results button under Release the results',
+    'The open class, Container Novice A, marked Not posted and Needs checking, with a Post results button under Post the results',
   released:
-    'The open class after the press: Container Novice A, Scored 3 / 3, 3 Q and Released, with Print the results sheet and result labels as the next step',
+    'The open class after the press: Container Novice A, Scored 3 / 3, 3 Q and Posted, with Print the results sheet and result labels as the next step',
 };
 
 const phoneShot = (name: PhoneShot): SceneShot => ({
@@ -76,7 +76,7 @@ const phoneBefore: DeviceView = {
 
 const deskList = deskView('list', list.regions.action, list.regions.row);
 const deskPlacements = deskView('class', deskClass.regions.table);
-// One button: the ring is the Release results button, and the camera holds the card it sits in.
+// One button: the ring is the Post results button, and the camera holds the card it sits in.
 const deskRelease = deskView('release', release.regions.button, release.regions.card);
 const deskReleased = deskView('released', released.regions.chips, released.regions.header);
 const phoneArrived = phoneView('new', phoneNew.regions.button);

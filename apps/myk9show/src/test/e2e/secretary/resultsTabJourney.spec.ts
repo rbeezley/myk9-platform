@@ -108,7 +108,7 @@ async function scoreFromPaper(page: Page, classId: string) {
 async function printFromResults(page: Page, detail: Locator, label: string, reportId: string) {
   const row = paperworkRow(detail, label);
   await expect(row.getByText('Not confirmed printed')).toBeVisible({ timeout: 20_000 });
-  // MYK9-1215: the bottom-right toasts ("Scores checked", "Results released") dock on top of
+  // MYK9-1215: the bottom-right toasts ("Scores checked", "Results posted") dock on top of
   // this row's Print link at 1280x720. A click that lands as they shift hits the toast, which
   // hover-pauses and expands the stack, so the link never fires and the toasts never leave
   // (both failing runs' screenshots show the stack still up 15s later). Click only once clear,
@@ -190,7 +190,7 @@ test.describe('Results tab: scored -> verified -> released -> printed -> initial
     let classId = '';
     let resultsUrl = '';
     const detail = page.getByRole('region', { name: `${CLASS_NAME} results` });
-    const releaseButton = detail.getByRole('button', { name: 'Release results' });
+    const releaseButton = detail.getByRole('button', { name: 'Post results' });
     const signOff = detail.locator('section[aria-labelledby="judge-sign-off-heading"]');
 
     await test.step('1. sign in and find the fixture class', async () => {
@@ -247,11 +247,11 @@ test.describe('Results tab: scored -> verified -> released -> printed -> initial
       await expect(detail.getByRole('checkbox')).toHaveCount(0);
       await expect(releaseButton).toBeEnabled({ timeout: 20_000 });
       await releaseButton.click();
-      await expect(page.getByText('Results released').first()).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByText('Results posted').first()).toBeVisible({ timeout: 20_000 });
       await expect(detail.getByText('Print the results sheet and result labels')).toBeVisible({
         timeout: 20_000,
       });
-      // MYK9-1217: at 1280x720 the "Scores checked" and "Results released" toasts used to dock
+      // MYK9-1217: at 1280x720 the "Scores checked" and "Results posted" toasts used to dock
       // over the Print link. Measured on the rendered boxes while the toasts are still up.
       const toasts = page.locator('[data-sonner-toast]');
       await expect(toasts.first()).toBeVisible();
@@ -309,7 +309,7 @@ test.describe('Results tab: scored -> verified -> released -> printed -> initial
       const confirm = page.getByRole('alertdialog');
       await expect(confirm.getByText(`Hide results for ${CLASS_NAME}?`)).toBeVisible();
       await confirm.getByRole('button', { name: 'Hide results' }).click();
-      await expect(detail.getByText('Not released', { exact: true }).first()).toBeVisible({
+      await expect(detail.getByText('Not posted', { exact: true }).first()).toBeVisible({
         timeout: 20_000,
       });
       await expect(releaseButton).toBeVisible({ timeout: 20_000 });
@@ -319,10 +319,10 @@ test.describe('Results tab: scored -> verified -> released -> printed -> initial
     await test.step('6. release again with one tap, so the print and initials steps start released', async () => {
       const hideButton = detail.getByRole('button', { name: 'Hide results' });
       // Hide and Release are both replicated class writes; the later one wins. Reload until the
-      // class reads "Not released" and Release is offered, so the step starts from a settled page.
+      // class reads "Not posted" and Post is offered, so the step starts from a settled page.
       await expect(async () => {
         await page.goto(resultsUrl, { waitUntil: 'domcontentloaded' });
-        await expect(detail.getByText('Not released', { exact: true }).first()).toBeVisible({
+        await expect(detail.getByText('Not posted', { exact: true }).first()).toBeVisible({
           timeout: 10_000,
         });
         await expect(releaseButton).toBeEnabled({ timeout: 10_000 });
@@ -360,7 +360,7 @@ test.describe('Results tab: scored -> verified -> released -> printed -> initial
 
     await test.step('9. reload: released, checked and initialed', async () => {
       await page.reload({ waitUntil: 'domcontentloaded' });
-      await expect(detail.getByText('Released', { exact: true }).first()).toBeVisible({
+      await expect(detail.getByText('Posted', { exact: true }).first()).toBeVisible({
         timeout: 30_000,
       });
       await expect(detail.getByText(/Scores checked by you/)).toBeVisible();

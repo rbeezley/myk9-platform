@@ -81,7 +81,7 @@ describe('releaseClassRow outcomes', () => {
     );
     expect(outcome).toEqual({
       kind: 'failed',
-      message: 'Could not release the results. Try Release again.',
+      message: 'Could not post the results. Try Post again.',
     });
   });
 

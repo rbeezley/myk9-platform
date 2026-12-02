@@ -337,7 +337,7 @@ export function calculateWhatIsLeft(input: WhatIsLeftInput): WhatIsLeft {
   lines.push({
     key: 'unreleased',
     kind: 'unreleased',
-    label: `${plural(unreleased.length, 'class', 'classes')} to release`,
+    label: `${plural(unreleased.length, 'class', 'classes')} to post`,
     count: unreleased.length,
     classIds: ids(unreleased),
     open: classes.some(cls => cls.releasedAt !== undefined) ? unreleased.length > 0 : null,

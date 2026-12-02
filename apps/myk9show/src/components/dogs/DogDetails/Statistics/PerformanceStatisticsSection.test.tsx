@@ -126,7 +126,7 @@ describe('PerformanceStatisticsSection', () => {
     expect(screen.queryByText(/no scored results yet/i)).not.toBeInTheDocument();
     expect(screen.queryByRole('heading')).not.toBeInTheDocument();
     expect(
-      screen.getByText(/2 results are waiting for the secretary to release them/i)
+      screen.getByText(/2 results are waiting for the secretary to post them/i)
     ).toBeInTheDocument();
   });
 
@@ -134,7 +134,7 @@ describe('PerformanceStatisticsSection', () => {
     mockStats({ stats: makeStats(), unreleasedCount: 2 });
     render(<PerformanceStatisticsSection dogId="dog-1" />);
     expect(
-      screen.getByText(/2 results are waiting for the secretary to release them/i)
+      screen.getByText(/2 results are waiting for the secretary to post them/i)
     ).toBeInTheDocument();
     expect(screen.queryByText(/no scored results yet/i)).not.toBeInTheDocument();
   });
@@ -143,7 +143,7 @@ describe('PerformanceStatisticsSection', () => {
     mockStats({ stats: makeStats(), unreleasedCount: 1 });
     render(<PerformanceStatisticsSection dogId="dog-1" />);
     expect(
-      screen.getByText(/1 result is waiting for the secretary to release it/i)
+      screen.getByText(/1 result is waiting for the secretary to post it/i)
     ).toBeInTheDocument();
   });
 

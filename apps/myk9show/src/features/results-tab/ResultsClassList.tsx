@@ -77,7 +77,7 @@ export function ResultsClassList({
                   title={tick.kind === 'disabled' ? tick.reason : undefined}
                 >
                   <Checkbox
-                    aria-label={`Release ${row.name}, ${row.trialLabel}`}
+                    aria-label={`Post ${row.name}, ${row.trialLabel}`}
                     checked={ticks.isChecked(row.id)}
                     disabled={tick.kind === 'disabled' || ticks.disabled}
                     onChange={next => ticks.onToggle(row.id, next)}

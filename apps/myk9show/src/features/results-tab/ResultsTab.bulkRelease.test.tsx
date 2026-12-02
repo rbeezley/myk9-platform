@@ -33,7 +33,7 @@ const makeRow = (id: string, name: string, phase: string, trialLabel = 'Trial 1'
     judgeName: 'Judge J',
     scoredCount: 3,
     expectedCount: 3,
-    nextAction: { kind: 'detail', label: 'Release' },
+    nextAction: { kind: 'detail', label: 'Post' },
   }) as unknown as ResultsClassRow;
 
 const rows = vi.hoisted(() => ({ list: [] as ResultsClassRow[] }));
@@ -125,12 +125,12 @@ describe('Release checked classes', () => {
     mount();
     const boxes = screen.getAllByRole('checkbox').map(box => box.getAttribute('aria-label'));
     expect(boxes).toEqual([
-      'Release Containers Novice, Trial 1',
-      'Release Interior Novice, Trial 2',
-      'Release Exterior Novice, Trial 1',
-      'Release Vehicle Novice, Trial 1',
+      'Post Containers Novice, Trial 1',
+      'Post Interior Novice, Trial 2',
+      'Post Exterior Novice, Trial 1',
+      'Post Vehicle Novice, Trial 1',
     ]);
-    expect(screen.queryByRole('button', { name: /release \d+ class/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /post \d+ class/i })).not.toBeInTheDocument();
   });
 
   it('names exactly the ticked classes and says the scores are matched to the paper sheets', async () => {
@@ -138,7 +138,7 @@ describe('Release checked classes', () => {
     mount();
     await user.click(screen.getByRole('checkbox', { name: /Containers Novice/ }));
     await user.click(screen.getByRole('checkbox', { name: /Interior Novice/ }));
-    await user.click(screen.getByRole('button', { name: 'Release 2 classes' }));
+    await user.click(screen.getByRole('button', { name: 'Post 2 classes' }));
 
     const dialog = await screen.findByRole('dialog');
     const items = within(dialog)
@@ -154,9 +154,9 @@ describe('Release checked classes', () => {
     mount();
     await user.click(screen.getByRole('checkbox', { name: /Containers Novice/ }));
     await user.click(screen.getByRole('checkbox', { name: /Exterior Novice/ }));
-    await user.click(screen.getByRole('button', { name: 'Release 2 classes' }));
+    await user.click(screen.getByRole('button', { name: 'Post 2 classes' }));
     await user.click(
-      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Release 2 classes' })
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Post 2 classes' })
     );
 
     await waitFor(() => expect(releaseMutate).toHaveBeenCalledTimes(2));
@@ -173,20 +173,20 @@ describe('Release checked classes', () => {
     await user.click(screen.getByRole('checkbox', { name: /Containers Novice/ }));
     await user.click(screen.getByRole('checkbox', { name: /Interior Novice/ }));
     await user.click(screen.getByRole('checkbox', { name: /Exterior Novice/ }));
-    await user.click(screen.getByRole('button', { name: 'Release 3 classes' }));
+    await user.click(screen.getByRole('button', { name: 'Post 3 classes' }));
     await user.click(
-      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Release 3 classes' })
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Post 3 classes' })
     );
 
-    const dialog = await screen.findByText('1 class was not released');
+    const dialog = await screen.findByText('1 class was not posted');
     const box = dialog.closest('[role="dialog"]') as HTMLElement;
     expect(box).toHaveTextContent('Interior Novice, Trial 2');
-    expect(box).toHaveTextContent('2 released');
+    expect(box).toHaveTextContent('2 posted');
     expect(box).not.toHaveTextContent('Containers Novice');
     expect(releaseMutate).toHaveBeenCalledTimes(3);
     // Only the failed class stays ticked.
     await user.click(within(box).getByRole('button', { name: 'Done' }));
-    expect(screen.getByRole('button', { name: 'Release 1 class' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Post 1 class' })).toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: /Interior Novice/ })).toBeChecked();
     expect(screen.getByRole('checkbox', { name: /Containers Novice/ })).not.toBeChecked();
   });
@@ -205,30 +205,28 @@ describe('Release checked classes', () => {
     const { unmount } = mount();
     await user.click(screen.getByRole('checkbox', { name: /Containers Novice/ }));
     await user.click(screen.getByRole('checkbox', { name: /Interior Novice/ }));
-    await user.click(screen.getByRole('button', { name: 'Release 2 classes' }));
+    await user.click(screen.getByRole('button', { name: 'Post 2 classes' }));
     const dialog = await screen.findByRole('dialog');
-    await user.click(within(dialog).getByRole('button', { name: 'Release 2 classes' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Post 2 classes' }));
     await waitFor(() => expect(releaseMutate).toHaveBeenCalledTimes(1));
 
     // Mid-run the list and count in the dialog still name both classes.
     expect(within(dialog).getAllByRole('listitem')).toHaveLength(2);
-    expect(within(dialog).getByRole('button', { name: 'Releasing…' })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Posting…' })).toBeDisabled();
 
     unmount();
     gate.open({ released: ['c1'], failed: [] });
     await new Promise(resolve => setTimeout(resolve, 20));
 
     expect(releaseMutate).toHaveBeenCalledTimes(1);
-    expect(toast.error).toHaveBeenCalledWith(
-      'Stopped after 1 of 2 classes. Release the rest again.'
-    );
+    expect(toast.error).toHaveBeenCalledWith('Stopped after 1 of 2 classes. Post the rest again.');
   });
 
   it('checks the scores she confirmed, not ones that changed after she confirmed', async () => {
     const user = userEvent.setup();
     const { rerender } = mount();
     await user.click(screen.getByRole('checkbox', { name: /Vehicle Novice/ }));
-    await user.click(screen.getByRole('button', { name: 'Release 1 class' }));
+    await user.click(screen.getByRole('button', { name: 'Post 1 class' }));
     const dialog = await screen.findByRole('dialog');
 
     // A judge's correction syncs while the dialog is open.
@@ -236,7 +234,7 @@ describe('Release checked classes', () => {
       row.id === 'c5' ? ({ ...row, resultsCanonical: 'changed' } as ResultsClassRow) : row
     );
     rerender(routes);
-    await user.click(within(dialog).getByRole('button', { name: 'Release 1 class' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Post 1 class' }));
 
     await waitFor(() => expect(verifyAsync).toHaveBeenCalledTimes(1));
     expect(verifyAsync.mock.calls[0]![0]).toMatchObject({ classId: 'c5', canonical: 'x' });
@@ -247,14 +245,14 @@ describe('Release checked classes', () => {
     const { rerender } = mount();
     await user.click(screen.getByRole('checkbox', { name: /Containers Novice/ }));
     await user.click(screen.getByRole('checkbox', { name: /Exterior Novice/ }));
-    await user.click(screen.getByRole('button', { name: 'Release 2 classes' }));
+    await user.click(screen.getByRole('button', { name: 'Post 2 classes' }));
     const dialog = await screen.findByRole('dialog');
 
     rows.list = rows.list.map(row =>
       row.id === 'c1' ? ({ ...row, releasedAt: '2026-11-16T00:00:00Z' } as ResultsClassRow) : row
     );
     rerender(routes);
-    await user.click(within(dialog).getByRole('button', { name: 'Release 2 classes' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Post 2 classes' }));
 
     await waitFor(() => expect(toast.success).toHaveBeenCalled());
     expect(releaseMutate.mock.calls.map(call => call[0])).toEqual([

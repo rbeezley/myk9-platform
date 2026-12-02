@@ -126,7 +126,7 @@ describe('TitleProgressSection', () => {
     });
     render(<TitleProgressSection dogId="dog-1" ownerId="owner-1" />);
 
-    const note = screen.getByText(/2 results are waiting for the secretary to release them/i);
+    const note = screen.getByText(/2 results are waiting for the secretary to post them/i);
     const org = screen.getByText('AKC');
     expect(note.compareDocumentPosition(org) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
@@ -136,7 +136,7 @@ describe('TitleProgressSection', () => {
     render(<TitleProgressSection dogId="dog-1" ownerId="owner-1" />);
     expect(screen.queryByText(/no title progress yet/i)).not.toBeInTheDocument();
     expect(
-      screen.getByText(/2 results are waiting for the secretary to release them/i)
+      screen.getByText(/2 results are waiting for the secretary to post them/i)
     ).toBeInTheDocument();
   });
 

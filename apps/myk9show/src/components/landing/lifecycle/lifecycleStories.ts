@@ -230,9 +230,9 @@ export const SCENE_LINES: Record<SceneId, readonly SceneLine[]> = {
       short: 'Placements worked out',
     },
     {
-      head: 'You release the results',
-      text: 'One press. The class reads Released and exhibitors can see their scores.',
-      short: 'You release',
+      head: 'You post the results',
+      text: 'One press. The class reads Posted and exhibitors can see their scores.',
+      short: 'You post',
     },
     {
       head: 'The exhibitor sees it on their phone',
@@ -285,7 +285,7 @@ export const STORIES: Record<Audience, readonly StoryStep[]> = {
       shot: null,
       scene: 'results',
       meanwhile:
-        'Each exhibitor sees their dog’s placement the moment you release it, and every Q stays on the dog’s record.',
+        'Each exhibitor sees their dog’s placement the moment you post it, and every Q stays on the dog’s record.',
     },
   ],
   exhibitor: [
@@ -324,11 +324,11 @@ export const STORIES: Record<Audience, readonly StoryStep[]> = {
     {
       id: 'results',
       title: 'There’s your placement',
-      body: 'Your dog’s placement shows up as soon as the club releases results, and every Q stays on your dog’s record, show after show.',
+      body: 'Your dog’s placement shows up as soon as the club posts results, and every Q stays on your dog’s record, show after show.',
       shot: SHOTS['exhibitor-past-results'],
       scene: 'results',
       meanwhile:
-        'Placements are worked out from the scores, and the club chooses when to release them.',
+        'Placements are worked out from the scores, and the club chooses when to post them.',
     },
   ],
 };

@@ -7,7 +7,7 @@ import { readServerResultsVerifiedAt } from '@/features/show-map/resultsVerified
 import type { ResultsClassRow } from './buildResultsClassRows';
 import { classHasUnsyncedScores } from './useClassUnsyncedScores';
 
-export const OFFLINE_RELEASE_REASON = 'Connect to release from here';
+export const OFFLINE_RELEASE_REASON = 'Connect to post from here';
 
 /** What a class's tick box does: a live box, a disabled one that says why, or no box at all. */
 export type ReleaseTick =
@@ -63,7 +63,7 @@ export interface ReleaseClassRowDeps {
   releaseBlockedReason: string | null;
 }
 
-const RETRY_RELEASE = 'Could not release the results. Try Release again.';
+const RETRY_RELEASE = 'Could not post the results. Try Post again.';
 
 export async function releaseClassRow(
   row: ResultsClassRow,
@@ -93,7 +93,7 @@ export async function releaseClassRow(
     kind: 'failed',
     message:
       checked && verifyFirst
-        ? `${message.replace(/\.$/, '')}. The scores are checked, not released yet.`
+        ? `${message.replace(/\.$/, '')}. The scores are checked, not posted yet.`
         : message,
   });
   if (verifyFirst) {

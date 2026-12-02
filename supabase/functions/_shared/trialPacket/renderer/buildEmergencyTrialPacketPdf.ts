@@ -878,7 +878,7 @@ function renderTranscription(doc: jsPDF, page: EmergencyPacketPage): void {
     'Use the generation time and page footers to separate this snapshot from older copies.',
     'In myK9, apply pulls, class changes, absences, and class-order changes before entering scores.',
     'Enter each score from the paper. A second person should read back armband, result, time, faults, and placement.',
-    'Compare class totals and judge/secretary certifications against the system before releasing or submitting results.',
+    'Compare class totals and judge/secretary certifications against the system before posting or submitting results.',
     'Write the transcription completion time and both reviewers below; retain the packet with the club records.',
   ];
   steps.forEach((step, index) => {

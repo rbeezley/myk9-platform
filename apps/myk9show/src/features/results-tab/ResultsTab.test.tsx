@@ -274,22 +274,20 @@ describe('ResultsTab list', () => {
     expect(within(list).getAllByRole('listitem')).toHaveLength(4);
     expect(within(list).getByText('1 / 2')).toBeInTheDocument();
     expect(within(list).getByText('In the ring')).toBeInTheDocument();
-    expect(within(list).getByText('Ready to release')).toBeInTheDocument();
+    expect(within(list).getByText('Ready to post')).toBeInTheDocument();
     expect(within(list).getByText('Done')).toBeInTheDocument();
   });
 
   it('a Finish the show link lists exactly the classes its line counted, whatever their phase', async () => {
     const { user } = renderAt('?left=unreleased');
 
-    // Ready to release AND still in the ring: both are unreleased, and neither filter chip alone
+    // Ready to post AND still in the ring: both are unreleased, and neither filter chip alone
     // lists both.
     const list = screen.getByRole('list', { name: 'Classes' });
     expect(within(list).getAllByRole('listitem')).toHaveLength(2);
     expect(within(list).getByText('Containers Novice')).toBeInTheDocument();
     expect(within(list).getByText('Containers Excellent')).toBeInTheDocument();
-    expect(screen.getByText(/Showing the classes behind/)).toHaveTextContent(
-      '2 classes to release'
-    );
+    expect(screen.getByText(/Showing the classes behind/)).toHaveTextContent('2 classes to post');
 
     await user.click(screen.getByRole('button', { name: 'Show all classes' }));
     expect(screen.queryByRole('button', { name: 'Show all classes' })).not.toBeInTheDocument();
@@ -306,7 +304,7 @@ describe('ResultsTab list', () => {
       'href',
       '/shows/show-1?focus=class-ring'
     );
-    expect(screen.getByRole('link', { name: 'Release: Containers Novice' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Post: Containers Novice' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Print: Containers Open' })).toBeInTheDocument();
   });
 
@@ -426,7 +424,7 @@ describe('ResultsTab list', () => {
 
     const finish = within(screen.getByRole('region', { name: 'Finish the show' }));
     expect(finish.getByText("Judge's initials collected")).toBeInTheDocument();
-    expect(finish.getByText('Every class is released')).toBeInTheDocument();
+    expect(finish.getByText('Every class is posted')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Submit to AKC/ })).toHaveAttribute(
       'href',
       '/shows/show-1/results?step=submit'
@@ -555,7 +553,7 @@ describe('ResultsTab detail', () => {
       '/scoring/classes/class-ready/entries?entryId=e-ready'
     );
 
-    await user.click(screen.getByRole('button', { name: 'Release results' }));
+    await user.click(screen.getByRole('button', { name: 'Post results' }));
 
     await waitFor(() => expect(releaseMutate).toHaveBeenCalledTimes(1));
     expect(releaseMutate).toHaveBeenCalledWith({ classIds: ['class-ready'], showId: 'show-1' });
@@ -579,7 +577,7 @@ describe('ResultsTab detail', () => {
   it('ignores a ?classId that is not in this show', () => {
     renderAt('?classId=class-gone');
 
-    expect(screen.queryByRole('button', { name: 'Release results' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Post results' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /^Containers Novice/ })).not.toHaveAttribute(
       'aria-current'
     );
@@ -588,7 +586,7 @@ describe('ResultsTab detail', () => {
   it('offers the print steps for a released class and no Release button', () => {
     renderAt('?status=all&classId=class-released');
 
-    expect(screen.queryByRole('button', { name: 'Release results' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Post results' })).not.toBeInTheDocument();
     expect(screen.getByText('Print the results sheet and result labels')).toBeInTheDocument();
     expect(screen.getByText('Results sheet')).toBeInTheDocument();
     expect(screen.getByText('Result labels')).toBeInTheDocument();
@@ -783,16 +781,14 @@ describe('ResultsTab one-tap release (MYK9-1264)', () => {
     hook.value = { ...hook.value, rows: unchecked() };
     const { user } = renderAt('?status=all&classId=class-ready');
 
-    expect(screen.getByText('Release the results')).toBeInTheDocument();
+    expect(screen.getByText('Post the results')).toBeInTheDocument();
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'Scores match the paper' })
     ).not.toBeInTheDocument();
     // The class-sync read settles a beat after mount; tapping earlier is a disabled no-op.
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Release results' })).toBeEnabled()
-    );
-    await user.click(screen.getByRole('button', { name: 'Release results' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Post results' })).toBeEnabled());
+    await user.click(screen.getByRole('button', { name: 'Post results' }));
 
     await waitFor(() => expect(releaseMutate).toHaveBeenCalledTimes(1));
     expect(verifyMutate).toHaveBeenCalledWith({
@@ -816,18 +812,14 @@ describe('ResultsTab one-tap release (MYK9-1264)', () => {
     const { user } = renderAt('?status=all&classId=class-ready');
 
     // The class-sync read settles a beat after mount; tapping earlier is a disabled no-op.
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Release results' })).toBeEnabled()
-    );
-    await user.click(screen.getByRole('button', { name: 'Release results' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Post results' })).toBeEnabled());
+    await user.click(screen.getByRole('button', { name: 'Post results' }));
 
     await waitFor(() => expect(verifyMutate).toHaveBeenCalledTimes(1));
     expect(serverCheck.read).not.toHaveBeenCalled();
     expect(releaseMutate).not.toHaveBeenCalled();
     // The tab is usable again, not stuck releasing.
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Release results' })).toBeEnabled()
-    );
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Post results' })).toBeEnabled());
   });
 
   it('does not release when the check cannot be saved for any other reason', async () => {
@@ -836,10 +828,8 @@ describe('ResultsTab one-tap release (MYK9-1264)', () => {
     const { user } = renderAt('?status=all&classId=class-ready');
 
     // The class-sync read settles a beat after mount; tapping earlier is a disabled no-op.
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Release results' })).toBeEnabled()
-    );
-    await user.click(screen.getByRole('button', { name: 'Release results' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Post results' })).toBeEnabled());
+    await user.click(screen.getByRole('button', { name: 'Post results' }));
 
     await waitFor(() => expect(verifyMutate).toHaveBeenCalledTimes(1));
     expect(releaseMutate).not.toHaveBeenCalled();
@@ -851,14 +841,12 @@ describe('ResultsTab one-tap release (MYK9-1264)', () => {
     const { user } = renderAt('?status=all&classId=class-ready');
 
     // The class-sync read settles a beat after mount; tapping earlier is a disabled no-op.
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Release results' })).toBeEnabled()
-    );
-    await user.click(screen.getByRole('button', { name: 'Release results' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Post results' })).toBeEnabled());
+    await user.click(screen.getByRole('button', { name: 'Post results' }));
 
     await waitFor(() =>
       expect(toastError).toHaveBeenCalledWith(
-        'Could not release the results. Try Release again. The scores are checked, not released yet.'
+        'Could not post the results. Try Post again. The scores are checked, not posted yet.'
       )
     );
   });
@@ -869,14 +857,12 @@ describe('ResultsTab one-tap release (MYK9-1264)', () => {
     const { user } = renderAt('?status=all&classId=class-ready');
 
     // The class-sync read settles a beat after mount; tapping earlier is a disabled no-op.
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Release results' })).toBeEnabled()
-    );
-    await user.click(screen.getByRole('button', { name: 'Release results' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Post results' })).toBeEnabled());
+    await user.click(screen.getByRole('button', { name: 'Post results' }));
 
     await waitFor(() =>
       expect(toastError).toHaveBeenCalledWith(
-        'Waiting for score changes to be sent. The scores are checked, not released yet.'
+        'Waiting for score changes to be sent. The scores are checked, not posted yet.'
       )
     );
     expect(releaseMutate).not.toHaveBeenCalled();
@@ -887,8 +873,8 @@ describe('ResultsTab one-tap release (MYK9-1264)', () => {
     hook.value = { ...hook.value, rows: unchecked() };
     renderAt('?status=all&classId=class-ready');
 
-    expect(screen.getByRole('button', { name: 'Release results' })).toBeDisabled();
-    expect(screen.getByText('Connect to release from here')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Post results' })).toBeDisabled();
+    expect(screen.getByText('Connect to post from here')).toBeInTheDocument();
     expect(verifyMutate).not.toHaveBeenCalled();
   });
 
@@ -901,7 +887,7 @@ describe('ResultsTab one-tap release (MYK9-1264)', () => {
     };
     renderAt('?status=all&classId=class-ready');
 
-    expect(screen.getByRole('button', { name: 'Release results' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Post results' })).toBeDisabled();
     expect(verifyMutate).not.toHaveBeenCalled();
   });
 
@@ -919,7 +905,7 @@ describe('ResultsTab one-tap release (MYK9-1264)', () => {
     };
     renderAt('?status=all&classId=class-ready');
 
-    expect(screen.queryByRole('button', { name: 'Release results' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Post results' })).not.toBeInTheDocument();
     expect(
       screen.getByText(/Mark it complete on\s+Show Desk, then its scores can be checked here/)
     ).toBeInTheDocument();
@@ -933,7 +919,7 @@ describe('ResultsTab one-tap release (MYK9-1264)', () => {
   it('a class not fully scored has no Release and calls nothing', () => {
     renderAt('?status=all&classId=class-ring');
 
-    expect(screen.queryByRole('button', { name: 'Release results' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Post results' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Open on Overview' })).not.toBeInTheDocument();
     expect(verifyMutate).not.toHaveBeenCalled();
     expect(releaseMutate).not.toHaveBeenCalled();
@@ -954,7 +940,7 @@ describe('ResultsTab one-tap release (MYK9-1264)', () => {
     const { user } = renderAt('?status=all&classId=class-released');
 
     expect(screen.getByText('Confirm the scores')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Release results' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Post results' })).not.toBeInTheDocument();
     // The class-sync read settles a beat after mount; tapping earlier is a disabled no-op.
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Confirm scores' })).toBeEnabled()
@@ -971,7 +957,7 @@ describe('ResultsTab Release asks the server', () => {
   it('releases once when the server says the class is checked', async () => {
     const { user } = renderAt('?status=all&classId=class-ready');
 
-    await user.click(screen.getByRole('button', { name: 'Release results' }));
+    await user.click(screen.getByRole('button', { name: 'Post results' }));
 
     await waitFor(() => expect(releaseMutate).toHaveBeenCalledTimes(1));
     expect(serverCheck.read).toHaveBeenCalledWith('class-ready');
@@ -982,7 +968,7 @@ describe('ResultsTab Release asks the server', () => {
     let answer: (value: string) => void = () => undefined;
     serverCheck.read.mockImplementation(() => new Promise<string>(resolve => (answer = resolve)));
     const { user } = renderAt('?status=all&classId=class-ready');
-    await user.click(screen.getByRole('button', { name: 'Release results' }));
+    await user.click(screen.getByRole('button', { name: 'Post results' }));
     unsyncedNow.check.mockResolvedValue(true);
 
     answer('2026-10-10T15:45:00Z');
@@ -998,7 +984,7 @@ describe('ResultsTab Release asks the server', () => {
     serverCheck.read.mockImplementation(() => new Promise<string>(() => undefined));
     const { user } = renderAt('?status=all&classId=class-ready');
 
-    await user.click(screen.getByRole('button', { name: 'Release results' }));
+    await user.click(screen.getByRole('button', { name: 'Post results' }));
 
     expect(await screen.findByRole('button', { name: 'Undo check' })).toBeDisabled();
   });
@@ -1009,7 +995,7 @@ describe('ResultsTab Release asks the server', () => {
       () => new Promise<boolean>(resolve => (finishUnsynced = resolve))
     );
     const { user } = renderAt('?status=all&classId=class-ready');
-    await user.click(screen.getByRole('button', { name: 'Release results' }));
+    await user.click(screen.getByRole('button', { name: 'Post results' }));
     // The server read is answered; the re-check is still pending.
     await waitFor(() => expect(unsyncedNow.check).toHaveBeenCalledWith('class-ready'));
 
@@ -1023,7 +1009,7 @@ describe('ResultsTab Release asks the server', () => {
     serverCheck.read.mockResolvedValue(null as never);
     const { user } = renderAt('?status=all&classId=class-ready');
 
-    await user.click(screen.getByRole('button', { name: 'Release results' }));
+    await user.click(screen.getByRole('button', { name: 'Post results' }));
 
     await waitFor(() => expect(refreshClass).toHaveBeenCalledWith('trial-1'));
     expect(releaseMutate).not.toHaveBeenCalled();
@@ -1036,7 +1022,7 @@ describe('ResultsTab Release asks the server', () => {
     serverCheck.read.mockRejectedValue(new Error('down'));
     const { user } = renderAt('?status=all&classId=class-ready');
 
-    await user.click(screen.getByRole('button', { name: 'Release results' }));
+    await user.click(screen.getByRole('button', { name: 'Post results' }));
 
     await waitFor(() =>
       expect(toastError).toHaveBeenCalledWith('Could not check this class. Try again.')
@@ -1048,28 +1034,28 @@ describe('ResultsTab Release asks the server', () => {
     net.online = false;
     renderAt('?status=all&classId=class-ready');
 
-    expect(screen.getByRole('button', { name: 'Release results' })).toBeDisabled();
-    expect(screen.getByText('Connect to release from here')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Post results' })).toBeDisabled();
+    expect(screen.getByText('Connect to post from here')).toBeInTheDocument();
     expect(serverCheck.read).not.toHaveBeenCalled();
   });
 
   it('is disabled while a score change of the class is still waiting to sync, and again enabled after the ack', () => {
     unsynced.value = true;
     const first = renderAt('?status=all&classId=class-ready');
-    expect(screen.getByRole('button', { name: 'Release results' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Post results' })).toBeDisabled();
     expect(screen.getByText('Waiting for score changes to be sent')).toBeInTheDocument();
     first.unmount();
 
     unsynced.value = false;
     renderAt('?status=all&classId=class-ready');
-    expect(screen.getByRole('button', { name: 'Release results' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Post results' })).toBeEnabled();
   });
 
   it('is disabled until the unsynced check has been read (unknown is not "nothing waiting")', () => {
     unsynced.value = null;
     renderAt('?status=all&classId=class-ready');
 
-    expect(screen.getByRole('button', { name: 'Release results' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Post results' })).toBeDisabled();
   });
 });
 
@@ -1143,7 +1129,7 @@ describe('ResultsTab one-tap release while the class sync state is unknown (MYK9
     hook.value = { ...hook.value, rows: buildRows({ checked: false }) };
     renderAt('?status=all&classId=class-ready');
 
-    expect(screen.getByRole('button', { name: 'Release results' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Post results' })).toBeDisabled();
     expect(screen.getByText('Checking this class…')).toBeInTheDocument();
   });
 
@@ -1151,9 +1137,7 @@ describe('ResultsTab one-tap release while the class sync state is unknown (MYK9
     hook.value = { ...hook.value, rows: buildRows({ checked: false }) };
     renderAt('?status=all&classId=class-ready');
 
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Release results' })).toBeEnabled()
-    );
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Post results' })).toBeEnabled());
     expect(screen.queryByText('Checking this class…')).not.toBeInTheDocument();
   });
 });

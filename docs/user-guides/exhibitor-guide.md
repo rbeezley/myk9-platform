@@ -221,7 +221,7 @@ Once you check in, the class row reads **checked in** and the dog's card shows *
 
 > **Watch:** [How to see your results (1 min 17 s)](https://youtu.be/QHuL0m1iJqw)
 
-After the class is scored and the secretary releases results, they appear on your class row.
+After the class is scored and the secretary posts results, they appear on your class row. A result reads **preliminary** until the judge initials it.
 
 ![E-16: My Shows — entry card showing a Q result badge and search time on the class row](../screenshots/E-16.png)
 
@@ -233,7 +233,7 @@ Each scored class shows:
 
 A result you have not opened yet shows a **New result** button. Tap it to reveal the result. After that, a **Result card** button opens it again. To see the whole class, open the class from the show page's **Results** tab.
 
-After a class releases its results and one of your dogs places, My Shows and **Your dogs today** may ask once whether to show your results publicly: **Show publicly** or **Keep private**. It asks only while you are online, only if you have not answered before, and not for a show whose club keeps results private. Your answer is your account's setting for all your dogs at every show; to change it later, go to your account. If you keep results private, other people see your dog as **Private entry** at its place on the show's **Results** tab, so the standings still add up. You, any co-owner and the dog's handler still see its name. A result appears publicly only if everyone linked to the entry and the show allow it.
+After a class's results are posted and one of your dogs places, My Shows and **Your dogs today** may ask once whether to show your results publicly: **Show publicly** or **Keep private**. It asks only while you are online, only if you have not answered before, and not for a show whose club keeps results private. Your answer is your account's setting for all your dogs at every show; to change it later, go to your account. If you keep results private, other people see your dog as **Private entry** at its place on the show's **Results** tab, so the standings still add up. You, any co-owner and the dog's handler still see its name. A result appears publicly only if everyone linked to the entry and the show allow it.
 
 ![E-17: Class results page — placement table with scored entries](../screenshots/E-17.png)
 
@@ -353,7 +353,7 @@ Every email comes from myK9Show. The subjects below use an example show, Prairie
 | _Prairie Spring Trials has been cancelled_                | The club cancelled the show                | Read what happens to your entry fees. Contact the secretary with questions.                                    |
 | _Message from the show secretary - Prairie Spring Trials_ | The secretary sent a message to exhibitors | Read it. The same message is in the app.                                                                       |
 | _Reminder: Prairie Spring Trials starts in two days_      | Two days before the show's first day       | It lists your dogs and classes, with directions. See [Check in on show day](#section-7--check-in-on-show-day). |
-| _Results from Prairie Spring Trials are ready_            | The secretary released results             | See [View your results](#section-8--view-your-results).                                                        |
+| _Results from Prairie Spring Trials are ready_            | The secretary posted results               | See [View your results](#section-8--view-your-results).                                                        |
 
 ### Clubs and support
 

@@ -70,7 +70,7 @@ describe('the guides carry each how-to video in its own section', () => {
     ['secretary-guide.md', '## 3 · Edit a show, or reassign a judge', '2Loklv39bVI'],
     ['secretary-guide.md', '## 11 · Set the run order', 'mKj5PIHfAmY'],
     ['secretary-guide.md', '## 18 · Check dogs in', 'mKj5PIHfAmY'],
-    ['secretary-guide.md', '## 23 · Release results to exhibitors', 'INYaO2cTmgw'],
+    ['secretary-guide.md', '## 23 · Post results to exhibitors', 'INYaO2cTmgw'],
     ['exhibitor-guide.md', '## Section 2 — Create an Account', 'pXJmCfBGYBo'],
     ['exhibitor-guide.md', '## Section 3 — Add Your Dog', '3LBeFqQrNGg'],
     ['exhibitor-guide.md', '## Section 4 — Enter a Show', 'J2gw-w8I2gE'],

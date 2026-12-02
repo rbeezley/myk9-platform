@@ -48,7 +48,7 @@ describe('deriveResultsNextAction', () => {
   it('complete and unreleased: Release', () => {
     const complete = state({ classStatus: 'Completed', scoredCount: 8 });
     expect(deriveResultsPhase(complete)).toBe('ready-to-release');
-    expect(deriveResultsNextAction(complete)).toEqual({ kind: 'release', label: 'Release' });
+    expect(deriveResultsNextAction(complete)).toEqual({ kind: 'release', label: 'Post' });
   });
 
   it('a class marked Completed with a dog still unscored is not complete', () => {

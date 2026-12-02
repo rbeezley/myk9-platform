@@ -93,14 +93,14 @@ function itemFor(
       return {
         ...base,
         href: line.open ? classListHref : null,
-        label: line.open ? line.label : 'Every class is released',
+        label: line.open ? line.label : 'Every class is posted',
       };
     case 'to-print':
       if (line.open === null) return null;
       return {
         ...base,
         href: line.open ? classListHref : null,
-        label: line.open ? line.label : 'Results printed for every released class',
+        label: line.open ? line.label : 'Results printed for every posted class',
       };
     case 'judge-sign-off': {
       // "Collected" is only true once every class that ran is through, not while some are unreleased.

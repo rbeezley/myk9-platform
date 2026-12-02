@@ -89,6 +89,6 @@ describe('ShowResultsTab empty-state clarity', () => {
     render(<ShowResultsTab showId="show-1" />);
 
     expect(screen.getByText('Placements are being reviewed')).toBeInTheDocument();
-    expect(screen.getByText(/after the secretary releases them/i)).toBeInTheDocument();
+    expect(screen.getByText(/after the secretary posts them/i)).toBeInTheDocument();
   });
 });

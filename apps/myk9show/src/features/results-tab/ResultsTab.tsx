@@ -209,7 +209,7 @@ export default function ResultsTab({ showStatsLink }: { showStatsLink?: ReactNod
         row,
         releaseDeps(verifyBlockedReason, releaseBlockedReason)
       );
-      if (outcome.kind === 'released' && outcome.announce) toast.success('Results released');
+      if (outcome.kind === 'released' && outcome.announce) toast.success('Results posted');
       else if (outcome.kind === 'failed' && !outcome.toasted) toast.error(outcome.message);
     } finally {
       setReleaseChecking(false);

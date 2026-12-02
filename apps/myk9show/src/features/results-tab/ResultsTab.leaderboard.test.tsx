@@ -111,7 +111,7 @@ beforeEach(() => {
     judgeName: 'Pat Judge',
     entries: [],
     phase: 'released',
-    phaseLabel: 'Released',
+    phaseLabel: 'Posted',
     nextAction: { kind: 'none', label: 'Done' },
     paperwork: [],
   }));

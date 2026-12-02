@@ -264,7 +264,7 @@ export const pageDirectory: readonly PageEntry[] = [
   {
     path: '/shows/:showId/results',
     title: 'Results',
-    description: 'Verify results, set result visibility, and release results to exhibitors.',
+    description: 'Verify results and post them to exhibitors.',
     roles: [UserRole.SECRETARY, UserRole.SITE_ADMIN],
     classification: 'critical-path',
     category: 'Results',

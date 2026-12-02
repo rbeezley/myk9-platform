@@ -1,4 +1,6 @@
 import { ServiceFeeLineInline } from '@/features/_shared/landing/ServiceFeeLineInline';
+import { withEntryTime } from '@/features/_shared/entryWindowMoment';
+import type { EntryWindowDisplay } from '@/features/_shared/landing/entryWindowDisplay';
 import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { type ReactNode } from 'react';
 import { PosterSectionHead } from '../../components/PosterSectionHead';
@@ -12,6 +14,7 @@ interface ParticularsSectionProps {
   licenseLanguage: string;
   entryOpenDate: string | null;
   entryCloseDate: string | null;
+  entryWindow?: EntryWindowDisplay | undefined;
   confirmationDate: string | null;
   entryLimit: number | null;
   fees: PosterFee[];
@@ -36,6 +39,7 @@ export function ParticularsSection({
   licenseLanguage,
   entryOpenDate,
   entryCloseDate,
+  entryWindow,
   confirmationDate,
   entryLimit,
   fees,
@@ -47,9 +51,7 @@ export function ParticularsSection({
   const fmtCloseUpper = entryCloseDate
     ? formatDateInTimezone(entryCloseDate, timezone, 'monthDayUpper')
     : null;
-  const fmtCloseTime = entryCloseDate
-    ? formatDateInTimezone(entryCloseDate, timezone, 'time')
-    : null;
+  const fmtCloseTime = entryCloseDate ? (entryWindow?.closeTimeLabel ?? null) : null;
 
   const rows: Row[] = [
     { label: 'Sanctioning', value: licenseLanguage },
@@ -57,7 +59,12 @@ export function ParticularsSection({
       label: 'Format',
       value: trialsCount > 0 ? `${trialsCount} trials` : null,
     },
-    { label: 'Entries open', value: fmt(entryOpenDate) },
+    {
+      label: 'Entries open',
+      value: entryOpenDate
+        ? withEntryTime(fmt(entryOpenDate) ?? '', entryWindow?.openTimeLabel)
+        : null,
+    },
     {
       label: 'Entries close',
       value: fmtCloseUpper ? (

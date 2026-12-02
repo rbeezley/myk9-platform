@@ -23,7 +23,12 @@ import { StickyEntryCtaBar } from '@/features/_shared/landing/StickyEntryCtaBar'
 import { ensureHeadlineFontsLoaded } from '../fonts';
 import { FinalCta, Footer, Officers, ScheduleAndPlan } from './HeadlineLandingLowerSections';
 import { SectionHead } from './HeadlineLandingPrimitives';
-import { formatDateRange, shortDate } from './headlineLandingDates';
+import {
+  entryClosesText,
+  entryOpensText,
+  formatDateRange,
+  shortDate,
+} from './headlineLandingDates';
 import '../headline.css';
 import '../headline-detail.css';
 import { LateEntryContact } from '@/features/_shared/landing/LateEntryContact';
@@ -122,7 +127,11 @@ function Hero({
   entryClosed?: boolean;
 }) {
   const pending = usePendingEntryCopy();
-  const countdown = useCountdown(data.entryCloseDate, data.timezone);
+  const countdown = useCountdown(
+    data.entryCloseDate,
+    data.entryWindow?.timeZone ?? data.timezone,
+    data.entryWindow?.closeTime
+  );
   const totalRuns = formatEntryLimit(data.entryLimit);
   const title = getHeroTitleParts(data.showName);
 
@@ -187,11 +196,7 @@ function Hero({
           <SeeClassesLink href={classesHref} />
           {/* Gate on countdown.closed (not just entryCloseDate presence) so a past
               close date doesn't keep reading as still-pending after close. */}
-          {!countdown.closed && (
-            <span className="hd-cta-meta">
-              Closes {shortDate(data.entryCloseDate, data.timezone)}
-            </span>
-          )}
+          {!countdown.closed && <span className="hd-cta-meta">Closes {entryClosesText(data)}</span>}
         </div>
 
         {countdown.hasTarget && !countdown.closed && (
@@ -280,12 +285,12 @@ function Particulars({ data }: { data: HeritageLandingData }) {
             </tr>
             <tr>
               <th>Opens</th>
-              <td>{shortDate(data.entryOpenDate, data.timezone)}</td>
+              <td>{entryOpensText(data)}</td>
             </tr>
             <tr>
               <th>Closes</th>
               <td>
-                <span className="accent">{shortDate(data.entryCloseDate, data.timezone)}</span>
+                <span className="accent">{entryClosesText(data)}</span>
               </td>
             </tr>
             <tr>
@@ -364,8 +369,8 @@ function Roster({
             </div>
           )}
           <div className="hd-capacity-foot">
-            <div>{shortDate(data.entryOpenDate, data.timezone)}</div>
-            <div>{shortDate(data.entryCloseDate, data.timezone)}</div>
+            <div>{entryOpensText(data)}</div>
+            <div>{entryClosesText(data)}</div>
           </div>
         </div>
 
@@ -439,7 +444,11 @@ export function HeadlineLandingPage({
 
   const data = useHeritageLandingData(show, trial, allTrials);
   const classesHref = publicClassesHref(show);
-  const entryCountdown = useCountdown(data.entryCloseDate, data.timezone);
+  const entryCountdown = useCountdown(
+    data.entryCloseDate,
+    data.entryWindow?.timeZone ?? data.timezone,
+    data.entryWindow?.closeTime
+  );
   const entryClosed = entryCountdown.closed;
   // `entryPendingReason` matters as much as closed: a show whose entries open
   // months from now must not advertise an entry CTA that dead-ends.
@@ -452,10 +461,7 @@ export function HeadlineLandingPage({
       </title>
       <meta
         name="description"
-        content={`${data.showName} — ${data.showSubtitle}. Entries close ${shortDate(
-          data.entryCloseDate,
-          data.timezone
-        )}.`}
+        content={`${data.showName} — ${data.showSubtitle}. Entries close ${entryClosesText(data)}.`}
       />
       <meta property="og:title" content={`${data.clubName} · ${data.showName}`} />
       <meta property="og:description" content={data.showSubtitle} />

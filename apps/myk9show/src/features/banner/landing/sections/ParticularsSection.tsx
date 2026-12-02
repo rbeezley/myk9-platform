@@ -1,4 +1,6 @@
 import { ServiceFeeLineInline } from '@/features/_shared/landing/ServiceFeeLineInline';
+import { withEntryTime } from '@/features/_shared/entryWindowMoment';
+import type { EntryWindowDisplay } from '@/features/_shared/landing/entryWindowDisplay';
 import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { BannerSectionHead } from '../../components/BannerSectionHead';
 import { useRevealOnScroll } from '@/features/_shared/hooks/useRevealOnScroll';
@@ -11,6 +13,7 @@ interface ParticularsSectionProps {
   licenseLanguage: string;
   entryOpenDate: string | null;
   entryCloseDate: string | null;
+  entryWindow?: EntryWindowDisplay | undefined;
   confirmationDate: string | null;
   entryLimit: number | null;
   fees: BannerFee[];
@@ -31,6 +34,7 @@ export function ParticularsSection({
   licenseLanguage,
   entryOpenDate,
   entryCloseDate,
+  entryWindow,
   confirmationDate,
   entryLimit,
   fees,
@@ -40,13 +44,14 @@ export function ParticularsSection({
   flagText,
 }: ParticularsSectionProps) {
   const { ref, revealed } = useRevealOnScroll<HTMLDivElement>();
-  const fmt = (iso: string | null) => (iso ? formatDateInTimezone(iso, timezone, 'short') : null);
+  const fmt = (iso: string | null, timeLabel?: string | null) =>
+    iso ? withEntryTime(formatDateInTimezone(iso, timezone, 'short'), timeLabel) : null;
 
   const rows: Row[] = [
     { label: 'License', value: licenseLanguage },
     { label: 'Trials', value: trialsCount > 0 ? `${trialsCount}` : null },
-    { label: 'Entries open', value: fmt(entryOpenDate) },
-    { label: 'Entries close', value: fmt(entryCloseDate) },
+    { label: 'Entries open', value: fmt(entryOpenDate, entryWindow?.openTimeLabel) },
+    { label: 'Entries close', value: fmt(entryCloseDate, entryWindow?.closeTimeLabel) },
     { label: 'Confirmation', value: fmt(confirmationDate) },
     {
       label: 'Entry limit',

@@ -8,7 +8,7 @@ import { WithdrawalPolicySection } from '@/features/_shared/landing/WithdrawalPo
 import { RecordingFeeSection } from '@/features/_shared/landing/RecordingFeeSection';
 import { ScoutingStatementSection } from '@/features/_shared/landing/ScoutingStatementSection';
 import { PremiumDownloadSection } from '@/features/_shared/landing/PremiumDownloadSection';
-import { useCountdown } from '@/features/_shared/hooks/useCountdown';
+import { useEntryCloseCountdown } from '@/features/_shared/hooks/useCountdown';
 import { ensureMagazineFontsLoaded } from '../fonts';
 import { StickyEntryCtaBar } from '@/features/_shared/landing/StickyEntryCtaBar';
 import { useMagazineLandingData } from './useMagazineLandingData';
@@ -59,7 +59,11 @@ export function MagazineLandingPage({
 
   const data = useMagazineLandingData(show, trial, allTrials);
   const classesHref = publicClassesHref(show);
-  const entryCountdown = useCountdown(data.entryCloseDate, data.timezone);
+  const entryCountdown = useEntryCloseCountdown(
+    data.entryCloseDate,
+    data.timezone,
+    data.entryWindow
+  );
   const entryClosed = entryCountdown.closed;
   // `entryPendingReason` matters as much as closed: a show whose entries open
   // months from now must not advertise an entry CTA that dead-ends.
@@ -120,6 +124,7 @@ export function MagazineLandingPage({
           trialStartDate={data.trialStartDate}
           trialEndDate={data.trialEndDate}
           entryCloseDate={data.entryCloseDate}
+          entryWindow={data.entryWindow}
           entryLimit={data.entryLimit}
           licenseLanguage={data.licenseLanguage}
           timezone={data.timezone}
@@ -138,6 +143,7 @@ export function MagazineLandingPage({
           licenseLanguage={data.licenseLanguage}
           entryOpenDate={data.entryOpenDate}
           entryCloseDate={data.entryCloseDate}
+          entryWindow={data.entryWindow}
           confirmationDate={data.confirmationDate}
           entryLimit={data.entryLimit}
           fees={data.fees}
@@ -192,6 +198,7 @@ export function MagazineLandingPage({
         <FinalEditorialBand
           classesHref={classesHref}
           entryCloseDate={data.entryCloseDate}
+          entryWindow={data.entryWindow}
           timezone={data.timezone}
           canEnterOnline={canEnterOnline}
           entryClosed={entryClosed}

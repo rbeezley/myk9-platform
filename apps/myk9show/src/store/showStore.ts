@@ -66,6 +66,8 @@ export function replicatedToShow(replicated: ReplicatedShow): Show {
     source: 'external', // From sync = external
     entryOpenDate: replicated.entryOpenDate || '',
     entryCloseDate: replicated.entryCloseDate || '',
+    entryOpenTime: replicated.entryOpenTime,
+    entryCloseTime: replicated.entryCloseTime,
     preEntryFee: replicated.preEntryFee?.toString() || '',
     dayOfShowFee: replicated.dayOfShowFee?.toString() || '',
     juniorHandlerFee: replicated.juniorHandlerFee?.toString() || undefined,

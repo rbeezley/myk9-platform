@@ -1,4 +1,6 @@
 import { usePendingEntryCopy } from '@/features/_shared/landing/PendingEntryCopyContext';
+import { withEntryTime } from '@/features/_shared/entryWindowMoment';
+import type { EntryWindowDisplay } from '@/features/_shared/landing/entryWindowDisplay';
 import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { TO_BE_ANNOUNCED_LABEL } from '@/lib/format/fallbackLabels';
 import { SeeClassesLink } from '@/features/_shared/SeeClassesLink';
@@ -17,6 +19,7 @@ interface FlagMastheadProps {
   trialStartDate: string | null;
   trialEndDate: string | null;
   entryCloseDate: string | null;
+  entryWindow?: EntryWindowDisplay | undefined;
   entryLimit: number | null;
   venueName: string | null;
   venueCity: string | null;
@@ -40,6 +43,7 @@ export function FlagMasthead({
   trialStartDate,
   trialEndDate,
   entryCloseDate,
+  entryWindow,
   entryLimit,
   venueName,
   venueCity,
@@ -52,7 +56,10 @@ export function FlagMasthead({
   const pending = usePendingEntryCopy();
   const dateRangeLabel = formatDateRange(trialStartDate, trialEndDate, timezone);
   const closesLabel = entryCloseDate
-    ? formatDateInTimezone(entryCloseDate, timezone, 'monthDay')
+    ? withEntryTime(
+        formatDateInTimezone(entryCloseDate, timezone, 'monthDay'),
+        entryWindow?.closeTimeLabel
+      )
     : null;
   const venueLabel = [venueName, venueCity].filter(Boolean).join(', ') || venueAddress || null;
 

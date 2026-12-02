@@ -1,4 +1,6 @@
 import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
+import { withEntryTime } from '@/features/_shared/entryWindowMoment';
+import type { EntryWindowDisplay } from '@/features/_shared/landing/entryWindowDisplay';
 import { usePendingEntryCopy } from '@/features/_shared/landing/PendingEntryCopyContext';
 import { SeeClassesLink } from '@/features/_shared/SeeClassesLink';
 import { FieldGuideDarkBand } from '../../components/FieldGuideDarkBand';
@@ -8,7 +10,7 @@ import {
   FIELD_GUIDE_MONO_FAMILY,
 } from '../../fonts';
 import { fieldGuideColors, fieldGuideSpacing } from '../../tokens';
-import { useCountdown } from '@/features/_shared/hooks/useCountdown';
+import { useEntryCloseCountdown } from '@/features/_shared/hooks/useCountdown';
 import { formatDateInTimezone } from '../utils/dateFormat';
 import { LateEntryContact } from '@/features/_shared/landing/LateEntryContact';
 
@@ -16,6 +18,7 @@ interface FinalCtaSectionProps {
   entryWizardUrl: string;
   classesHref: string | null;
   entryCloseDate: string | null;
+  entryWindow?: EntryWindowDisplay | undefined;
   timezone: string;
   entryLimit: number | null;
   /** When false, the show has no classes assigned — gate the Enter CTA. */
@@ -33,18 +36,22 @@ export function FinalCtaSection({
   entryWizardUrl,
   classesHref,
   entryCloseDate,
+  entryWindow,
   timezone,
   entryLimit,
   canEnterOnline = true,
   entryClosed = false,
 }: FinalCtaSectionProps) {
   const pending = usePendingEntryCopy();
-  const countdown = useCountdown(entryCloseDate, timezone);
+  const countdown = useEntryCloseCountdown(entryCloseDate, timezone, entryWindow);
   // Gate on countdown.closed (not just entryCloseDate presence) so a past close
   // date doesn't keep reading as still-pending after registration has closed.
   const closesLabel =
     entryCloseDate && !countdown.closed
-      ? formatDateInTimezone(entryCloseDate, timezone, 'long')
+      ? withEntryTime(
+          formatDateInTimezone(entryCloseDate, timezone, 'long'),
+          entryWindow?.closeTimeLabel
+        )
       : null;
 
   return (

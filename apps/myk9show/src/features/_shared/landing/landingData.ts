@@ -19,6 +19,7 @@ import {
 } from '@/features/premium/premiumFacts';
 import { normalizeEntryLimit } from '@/features/premium/premiumEntryLimit';
 import { hasShowHappened } from './showResults';
+import { buildEntryWindowDisplay, type EntryWindowDisplay } from './entryWindowDisplay';
 
 /**
  * Accommodation websites are secretary-typed free text rendered as public
@@ -96,6 +97,11 @@ export interface LandingData<
   trialChairName: string | null;
   entryOpenDate: string | null;
   entryCloseDate: string | null;
+  /**
+   * MYK9-2686: the show's entry-window zone, clock times and shared labels. Optional so a
+   * hand-built `LandingData` without it renders the date alone, exactly as before.
+   */
+  entryWindow?: EntryWindowDisplay;
   confirmationDate: string | null;
   trialStartDate: string | null;
   trialEndDate: string | null;
@@ -245,7 +251,9 @@ export function buildLandingData(
   const supplementalRecord = liveExperience?.supplemental as Record<string, unknown> | undefined;
   const registry = getTrialRegistry(currentTrial);
   const timezone = getTrialTimezone(currentTrial);
-  const entryCloseDate = currentTrial?.entryCloseDate ?? show?.entryCloseDate ?? null;
+  // MYK9-2686: the show's window is what the server enforces, so it wins over a trial's own
+  // close date wherever the two differ; the trial's is only a fallback for a show without one.
+  const entryCloseDate = show?.entryCloseDate || currentTrial?.entryCloseDate || null;
   const trialStartDate = show?.startDate ?? null;
   const trialEndDate = show?.endDate ?? null;
 
@@ -365,6 +373,12 @@ export function buildLandingData(
     trialChairName: null,
     entryOpenDate: show?.entryOpenDate ?? null,
     entryCloseDate,
+    entryWindow: buildEntryWindowDisplay(
+      show,
+      show?.trials ??
+        allTrials.map(trial => ({ id: trial.id, date: trial.trialDate, timezone: trial.timezone })),
+      entryCloseDate
+    ),
     confirmationDate: currentTrial?.confirmationDate ?? null,
     trialStartDate,
     trialEndDate,

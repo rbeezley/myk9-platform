@@ -1,4 +1,6 @@
 import { ServiceFeeLineInline } from '@/features/_shared/landing/ServiceFeeLineInline';
+import { withEntryTime } from '@/features/_shared/entryWindowMoment';
+import type { EntryWindowDisplay } from '@/features/_shared/landing/entryWindowDisplay';
 import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { HeritageSectionFolio } from '../../components/HeritageSectionFolio';
 import { HeritageHeading } from '../../components/HeritageHeading';
@@ -11,6 +13,7 @@ interface ParticularsSectionProps {
   licenseLanguage: string;
   entryOpenDate: string | null;
   entryCloseDate: string | null;
+  entryWindow?: EntryWindowDisplay | undefined;
   confirmationDate: string | null;
   entryLimit: number | null;
   fees: HeritageFee[];
@@ -47,6 +50,7 @@ export function ParticularsSection({
   licenseLanguage,
   entryOpenDate,
   entryCloseDate,
+  entryWindow,
   confirmationDate,
   entryLimit,
   fees,
@@ -57,10 +61,22 @@ export function ParticularsSection({
   const rows: Array<{ label: string; value: string }> = [
     { label: 'Sanctioning', value: licenseLanguage },
     entryOpenDate
-      ? { label: 'Opens', value: formatDateInTimezone(entryOpenDate, timezone, 'long') }
+      ? {
+          label: 'Opens',
+          value: withEntryTime(
+            formatDateInTimezone(entryOpenDate, timezone, 'long'),
+            entryWindow?.openTimeLabel
+          ),
+        }
       : null,
     entryCloseDate
-      ? { label: 'Closes', value: formatDateInTimezone(entryCloseDate, timezone, 'long') }
+      ? {
+          label: 'Closes',
+          value: withEntryTime(
+            formatDateInTimezone(entryCloseDate, timezone, 'long'),
+            entryWindow?.closeTimeLabel
+          ),
+        }
       : null,
     confirmationDate
       ? {

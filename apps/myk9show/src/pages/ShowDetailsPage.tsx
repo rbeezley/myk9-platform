@@ -119,13 +119,17 @@ const ShowDetailsPage: React.FC = () => {
     return null;
   }, [currentShow, readsReplica, id, shows]);
 
-  // `getEntryStatus` reads the clock on render; wake at each local midnight of the entry window
-  // (the same zone rule it uses) so a page left open re-evaluates it as the window opens and
+  // `getEntryStatus` reads the clock on render; wake at each local midnight and at the opening and
+  // closing moments of the entry window (the same zone rule it uses) so a page left open re-evaluates it as the window opens and
   // closes.
   useEntryOpenBoundaryTick(
     actualCurrentShow?.entryOpenDate,
     actualCurrentShow?.entryCloseDate,
-    actualCurrentShow?.entryWindowTimeZone ?? getEntryWindowTimezone(actualCurrentShow?.trials)
+    actualCurrentShow?.entryWindowTimeZone ?? getEntryWindowTimezone(actualCurrentShow?.trials),
+    {
+      entryOpenTime: actualCurrentShow?.entryOpenTime,
+      entryCloseTime: actualCurrentShow?.entryCloseTime,
+    }
   );
 
   const canManageShow = useShowManageGate(actualCurrentShow?.clubId);

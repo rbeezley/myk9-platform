@@ -1,4 +1,6 @@
 import { ServiceFeeLineInline } from '@/features/_shared/landing/ServiceFeeLineInline';
+import { withEntryTime } from '@/features/_shared/entryWindowMoment';
+import type { EntryWindowDisplay } from '@/features/_shared/landing/entryWindowDisplay';
 import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { MonogramSectionHead } from '../../components/MonogramSectionHead';
 import { useRevealOnScroll } from '@/features/_shared/hooks/useRevealOnScroll';
@@ -11,6 +13,7 @@ interface ParticularsSectionProps {
   licenseLanguage: string;
   entryOpenDate: string | null;
   entryCloseDate: string | null;
+  entryWindow?: EntryWindowDisplay | undefined;
   confirmationDate: string | null;
   entryLimit: number | null;
   fees: MonogramFee[];
@@ -35,6 +38,7 @@ export function ParticularsSection({
   licenseLanguage,
   entryOpenDate,
   entryCloseDate,
+  entryWindow,
   confirmationDate,
   entryLimit,
   fees,
@@ -43,8 +47,8 @@ export function ParticularsSection({
 }: ParticularsSectionProps) {
   const { ref, revealed } = useRevealOnScroll<HTMLDivElement>();
 
-  const formatParticularDate = (iso: string | null) =>
-    iso ? formatDateInTimezone(iso, timezone, 'short') : null;
+  const formatParticularDate = (iso: string | null, timeLabel?: string | null) =>
+    iso ? withEntryTime(formatDateInTimezone(iso, timezone, 'short'), timeLabel) : null;
 
   const rows: ParticularRow[] = [
     { label: 'License', value: licenseLanguage },
@@ -58,8 +62,14 @@ export function ParticularsSection({
           </>
         ) : null,
     },
-    { label: 'Entries open', value: formatParticularDate(entryOpenDate) },
-    { label: 'Entries close', value: formatParticularDate(entryCloseDate) },
+    {
+      label: 'Entries open',
+      value: formatParticularDate(entryOpenDate, entryWindow?.openTimeLabel),
+    },
+    {
+      label: 'Entries close',
+      value: formatParticularDate(entryCloseDate, entryWindow?.closeTimeLabel),
+    },
     {
       label: 'Confirmation',
       value: confirmationDate ? (

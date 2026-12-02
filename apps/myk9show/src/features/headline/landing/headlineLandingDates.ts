@@ -1,4 +1,5 @@
 import type { HeritageLandingData } from '@/features/heritage/landing/types';
+import { withEntryTime } from '@/features/_shared/entryWindowMoment';
 import { TO_BE_ANNOUNCED_LABEL } from '@/lib/format/fallbackLabels';
 import { formatDateInTimezone } from '@/features/heritage/landing/utils/dateFormat';
 
@@ -34,6 +35,22 @@ export function shortDate(iso: string | null, timezone: string): string {
   const dateOnly = formatDateOnly(iso);
   if (dateOnly) return dateOnly;
   return formatDateInTimezone(iso, timezone, 'short');
+}
+
+/** The opening date, with its time when the show has one ("Dec 5, 2026 at 8:00 AM"). */
+export function entryOpensText(data: HeritageLandingData): string {
+  return withEntryTime(
+    shortDate(data.entryOpenDate, data.timezone),
+    data.entryWindow?.openTimeLabel
+  );
+}
+
+/** The closing date, with its time when the show has one. */
+export function entryClosesText(data: HeritageLandingData): string {
+  return withEntryTime(
+    shortDate(data.entryCloseDate, data.timezone),
+    data.entryCloseDate ? data.entryWindow?.closeTimeLabel : null
+  );
 }
 
 export function formatDateRange(data: HeritageLandingData): string {

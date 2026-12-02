@@ -1,6 +1,10 @@
 import type { EntryPendingReason } from '@/utils/entryStatusUtils';
-import { calendarDateInTimeZone } from '@/utils/calendarDate';
 import { formatShowDate, getCalendarDayParts } from './calendarDate';
+import {
+  formatEntryTime,
+  getEntryWindowMoments,
+  withEntryTime,
+} from '@/features/_shared/entryWindowMoment';
 
 /**
  * Why a published show's online entry is not available, in the words each
@@ -32,6 +36,8 @@ export interface PendingEntryCopyInput {
   entryPendingReason?: EntryPendingReason | undefined;
   /** Raw `entry_open_date` value, when known. */
   entryOpenDate?: string | null | undefined;
+  /** `HH:MM:SS` opening time; absent reads as 00:00 and prints no time. */
+  entryOpenTime?: string | null | undefined;
   timezone: string;
   /** Injected for tests. */
   now?: Date;
@@ -75,13 +81,22 @@ export const CHECKING_COPY: PendingEntryCopy = {
   sub: 'Online entry appears here once checked.',
 };
 
-/** True when the open date (a calendar day or an instant) is still ahead of `now`. */
-function isFutureOpenDate(iso: string, timezone: string, now: Date): boolean {
-  const day = getCalendarDayParts(iso);
-  if (day) {
-    const today = calendarDateInTimeZone(now, timezone);
-    const open = `${day.year}-${String(day.month).padStart(2, '0')}-${String(day.day).padStart(2, '0')}`;
-    return open > today;
+/**
+ * True when the opening moment (a day plus a clock time, or an instant) is still ahead of `now`.
+ * Compares instants, not days: at 7:59 AM on a 9:15 AM opening day the show is not open yet.
+ */
+function isFutureOpenDate(
+  iso: string,
+  openTime: string | null | undefined,
+  timezone: string,
+  now: Date
+): boolean {
+  if (getCalendarDayParts(iso)) {
+    const { opensAt } = getEntryWindowMoments(
+      { entryOpenDate: iso, entryOpenTime: openTime },
+      timezone
+    );
+    return opensAt !== null && opensAt.getTime() > now.getTime();
   }
   const instant = new Date(iso).getTime();
   return !Number.isNaN(instant) && instant > now.getTime();
@@ -91,6 +106,7 @@ export function pendingEntryCopy({
   hasEntryClassInventory,
   entryPendingReason,
   entryOpenDate,
+  entryOpenTime,
   timezone,
   now = new Date(),
 }: PendingEntryCopyInput): PendingEntryCopy {
@@ -103,10 +119,15 @@ export function pendingEntryCopy({
     if (
       entryPendingReason === 'not_yet_open' &&
       entryOpenDate &&
-      isFutureOpenDate(entryOpenDate, timezone, now)
+      isFutureOpenDate(entryOpenDate, entryOpenTime, timezone, now)
     ) {
-      const short = formatShowDate(entryOpenDate, timezone, { month: 'short', day: 'numeric' });
-      const long = formatShowDate(entryOpenDate, timezone, { month: 'long', day: 'numeric' });
+      // The time is printed only for a day-valued date, which is what the stored time
+      // belongs to; an instant already names its own moment.
+      const timeLabel = getCalendarDayParts(entryOpenDate) ? formatEntryTime(entryOpenTime) : null;
+      const shortDate = formatShowDate(entryOpenDate, timezone, { month: 'short', day: 'numeric' });
+      const longDate = formatShowDate(entryOpenDate, timezone, { month: 'long', day: 'numeric' });
+      const short = shortDate && withEntryTime(shortDate, timeLabel);
+      const long = longDate && withEntryTime(longDate, timeLabel);
       if (short && long) {
         return {
           kind: 'not-open',

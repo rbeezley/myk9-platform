@@ -8,7 +8,7 @@ import { WithdrawalPolicySection } from '@/features/_shared/landing/WithdrawalPo
 import { RecordingFeeSection } from '@/features/_shared/landing/RecordingFeeSection';
 import { ScoutingStatementSection } from '@/features/_shared/landing/ScoutingStatementSection';
 import { PremiumDownloadSection } from '@/features/_shared/landing/PremiumDownloadSection';
-import { useCountdown } from '@/features/_shared/hooks/useCountdown';
+import { useEntryCloseCountdown } from '@/features/_shared/hooks/useCountdown';
 import { ensureFieldGuideFontsLoaded, FIELD_GUIDE_DISPLAY_FAMILY } from '../fonts';
 import { useFieldGuideLandingData } from './useFieldGuideLandingData';
 import { fieldGuideColors, fieldGuideSpacing } from '../tokens';
@@ -64,7 +64,11 @@ export function FieldGuideLandingPage({
 
   const data = useFieldGuideLandingData(show, trial, allTrials);
   const classesHref = publicClassesHref(show);
-  const entryCountdown = useCountdown(data.entryCloseDate, data.timezone);
+  const entryCountdown = useEntryCloseCountdown(
+    data.entryCloseDate,
+    data.timezone,
+    data.entryWindow
+  );
   const entryClosed = entryCountdown.closed;
   // `entryPendingReason` matters as much as closed: a show whose entries open
   // months from now must not advertise an entry CTA that dead-ends.
@@ -119,6 +123,7 @@ export function FieldGuideLandingPage({
           licenseLanguage={data.licenseLanguage}
           entryOpenDate={data.entryOpenDate}
           entryCloseDate={data.entryCloseDate}
+          entryWindow={data.entryWindow}
           confirmationDate={data.confirmationDate}
           entryLimit={data.entryLimit}
           fees={data.fees}
@@ -147,6 +152,7 @@ export function FieldGuideLandingPage({
           entryLimit={data.entryLimit}
           entryOpenDate={data.entryOpenDate}
           entryCloseDate={data.entryCloseDate}
+          entryWindow={data.entryWindow}
           timezone={data.timezone}
         />
         <ScheduleSection
@@ -169,6 +175,7 @@ export function FieldGuideLandingPage({
         entryWizardUrl={data.entryWizardUrl}
         classesHref={classesHref}
         entryCloseDate={data.entryCloseDate}
+        entryWindow={data.entryWindow}
         timezone={data.timezone}
         entryLimit={data.entryLimit}
         canEnterOnline={canEnterOnline}

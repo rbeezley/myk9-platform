@@ -118,3 +118,35 @@ describe('pendingEntryCopy across the opening day in a non-UTC zone', () => {
     expect(copyAt('2026-11-19T18:00:00Z').nav).toBe('Not open yet');
   });
 });
+
+describe('pendingEntryCopy opening time (MYK9-2686)', () => {
+  const input = {
+    entryPendingReason: 'not_yet_open' as const,
+    entryOpenDate: '2026-12-05T00:00:00+00:00',
+    entryOpenTime: '09:15:00',
+    timezone: tz,
+  };
+
+  it('keeps the dated copy at 7:59 AM on the opening day, with the time', () => {
+    // 7:59 AM Chicago (UTC-6) on Dec 5, 2026.
+    const copy = pendingEntryCopy({ ...input, now: new Date('2026-12-05T13:59:00Z') });
+    expect(copy.kind).toBe('not-open');
+    expect(copy.sentence).toBe('Entries open December 5 at 9:15 AM.');
+    expect(copy.nav).toBe('Opens Dec 5 at 9:15 AM');
+    expect(copy.headlineAccent).toBe('Dec 5 at 9:15 AM');
+  });
+
+  it('drops the date once the opening moment has passed', () => {
+    const copy = pendingEntryCopy({ ...input, now: new Date('2026-12-05T15:15:00Z') });
+    expect(copy.sentence).toBe('Entries are not open yet.');
+  });
+
+  it('prints no time for a show without one', () => {
+    const copy = pendingEntryCopy({
+      ...input,
+      entryOpenTime: undefined,
+      now: new Date('2026-12-04T18:00:00Z'),
+    });
+    expect(copy.sentence).toBe('Entries open December 5.');
+  });
+});

@@ -1,4 +1,6 @@
 import { ServiceFeeLineInline } from '@/features/_shared/landing/ServiceFeeLineInline';
+import { withEntryTime } from '@/features/_shared/entryWindowMoment';
+import type { EntryWindowDisplay } from '@/features/_shared/landing/entryWindowDisplay';
 import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { GazetteSectionHead } from '../../components/GazetteSectionHead';
 import { formatDateInTimezone } from '../utils/dateFormat';
@@ -8,6 +10,7 @@ interface ParticularsSectionProps {
   licenseLanguage: string;
   entryOpenDate: string | null;
   entryCloseDate: string | null;
+  entryWindow?: EntryWindowDisplay | undefined;
   confirmationDate: string | null;
   entryLimit: number | null;
   venueAddress?: string | null;
@@ -35,6 +38,7 @@ export function ParticularsSection({
   licenseLanguage,
   entryOpenDate,
   entryCloseDate,
+  entryWindow,
   confirmationDate,
   entryLimit,
   venueAddress = null,
@@ -46,13 +50,21 @@ export function ParticularsSection({
     { label: 'Sanctioning', primary: licenseLanguage, sub: null },
     venueAddress ? { label: 'Venue', primary: venueAddress } : null,
     entryOpenDate
-      ? { label: 'Opens', primary: formatDateInTimezone(entryOpenDate, timezone, 'long') }
+      ? {
+          label: 'Opens',
+          primary: withEntryTime(
+            formatDateInTimezone(entryOpenDate, timezone, 'long'),
+            entryWindow?.openTimeLabel
+          ),
+        }
       : null,
     entryCloseDate
       ? {
           label: 'Closes',
-          primary: formatDateInTimezone(entryCloseDate, timezone, 'long'),
-          sub: formatDateInTimezone(entryCloseDate, timezone, 'time'),
+          primary: withEntryTime(
+            formatDateInTimezone(entryCloseDate, timezone, 'long'),
+            entryWindow?.closeTimeLabel
+          ),
         }
       : null,
     confirmationDate

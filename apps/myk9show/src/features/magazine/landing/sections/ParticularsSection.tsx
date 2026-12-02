@@ -1,4 +1,6 @@
 import { ServiceFeeLineInline } from '@/features/_shared/landing/ServiceFeeLineInline';
+import { withEntryTime } from '@/features/_shared/entryWindowMoment';
+import type { EntryWindowDisplay } from '@/features/_shared/landing/entryWindowDisplay';
 import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { MagazineHeading } from '../../components/MagazineHeading';
 import { MagazineSectionFolio } from '../../components/MagazineSectionFolio';
@@ -10,6 +12,7 @@ interface ParticularsSectionProps {
   licenseLanguage: string;
   entryOpenDate: string | null;
   entryCloseDate: string | null;
+  entryWindow?: EntryWindowDisplay | undefined;
   confirmationDate: string | null;
   entryLimit: number | null;
   fees: MagazineFee[];
@@ -41,13 +44,19 @@ function buildRows(props: ParticularsSectionProps): ParticularsRow[] {
   if (props.entryOpenDate) {
     rows.push({
       label: 'Opens',
-      primary: formatDateInTimezone(props.entryOpenDate, props.timezone, 'long'),
+      primary: withEntryTime(
+        formatDateInTimezone(props.entryOpenDate, props.timezone, 'long'),
+        props.entryWindow?.openTimeLabel
+      ),
     });
   }
   if (props.entryCloseDate) {
     rows.push({
       label: 'Closes',
-      primary: formatDateInTimezone(props.entryCloseDate, props.timezone, 'long'),
+      primary: withEntryTime(
+        formatDateInTimezone(props.entryCloseDate, props.timezone, 'long'),
+        props.entryWindow?.closeTimeLabel
+      ),
     });
   }
   if (props.confirmationDate) {

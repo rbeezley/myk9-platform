@@ -1,4 +1,6 @@
 import { ServiceFeeLineInline } from '@/features/_shared/landing/ServiceFeeLineInline';
+import { withEntryTime } from '@/features/_shared/entryWindowMoment';
+import type { EntryWindowDisplay } from '@/features/_shared/landing/entryWindowDisplay';
 import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { useRevealOnScroll } from '@/features/_shared/hooks/useRevealOnScroll';
 import { FieldGuideChip } from '../../components/FieldGuideChip';
@@ -17,6 +19,7 @@ interface ParticularsSectionProps {
   licenseLanguage: string;
   entryOpenDate: string | null;
   entryCloseDate: string | null;
+  entryWindow?: EntryWindowDisplay | undefined;
   confirmationDate: string | null;
   entryLimit: number | null;
   fees: FieldGuideFee[];
@@ -33,6 +36,7 @@ export function ParticularsSection({
   licenseLanguage,
   entryOpenDate,
   entryCloseDate,
+  entryWindow,
   confirmationDate,
   entryLimit,
   fees,
@@ -41,7 +45,8 @@ export function ParticularsSection({
 }: ParticularsSectionProps) {
   const { ref, revealed } = useRevealOnScroll<HTMLDivElement>();
 
-  const fmt = (iso: string | null) => (iso ? formatDateInTimezone(iso, timezone, 'iso') : null);
+  const fmt = (iso: string | null, timeLabel?: string | null) =>
+    iso ? withEntryTime(formatDateInTimezone(iso, timezone, 'iso'), timeLabel) : null;
 
   const rows: Array<{ label: string; value: React.ReactNode }> = [
     { label: 'SANCTIONING', value: licenseLanguage },
@@ -61,7 +66,7 @@ export function ParticularsSection({
       label: 'OPEN — CLOSE',
       value:
         entryOpenDate || entryCloseDate
-          ? `${fmt(entryOpenDate) ?? '—'} → ${fmt(entryCloseDate) ?? '—'}`
+          ? `${fmt(entryOpenDate, entryWindow?.openTimeLabel) ?? '—'} → ${fmt(entryCloseDate, entryWindow?.closeTimeLabel) ?? '—'}`
           : null,
     },
     { label: 'CONFIRMATION', value: fmt(confirmationDate) },

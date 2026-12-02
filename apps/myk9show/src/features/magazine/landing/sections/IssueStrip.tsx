@@ -1,4 +1,6 @@
 import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
+import { withEntryTime } from '@/features/_shared/entryWindowMoment';
+import type { EntryWindowDisplay } from '@/features/_shared/landing/entryWindowDisplay';
 import { formatEditorialDateRange, formatShortDate } from '../utils/dateFormat';
 // formatShortDate retained for the "Closes" cell which needs the full
 // "Jun 3, 2026" form rather than a bare range.
@@ -7,6 +9,7 @@ interface IssueStripProps {
   trialStartDate: string | null;
   trialEndDate: string | null;
   entryCloseDate: string | null;
+  entryWindow?: EntryWindowDisplay | undefined;
   entryLimit: number | null;
   licenseLanguage: string;
   timezone: string;
@@ -25,13 +28,16 @@ export function IssueStrip({
   trialStartDate,
   trialEndDate,
   entryCloseDate,
+  entryWindow,
   entryLimit,
   licenseLanguage,
   timezone,
 }: IssueStripProps) {
   const dateValue = formatEditorialDateRange(trialStartDate, trialEndDate, timezone) || null;
 
-  const closeValue = entryCloseDate ? formatShortDate(entryCloseDate, timezone) : null;
+  const closeValue = entryCloseDate
+    ? withEntryTime(formatShortDate(entryCloseDate, timezone), entryWindow?.closeTimeLabel)
+    : null;
 
   const cells: Array<{ label: string; value: React.ReactNode } | null> = [
     dateValue ? { label: 'Dates', value: dateValue } : null,

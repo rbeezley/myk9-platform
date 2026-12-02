@@ -1,10 +1,12 @@
 import { usePendingEntryCopy } from '@/features/_shared/landing/PendingEntryCopyContext';
+import { withEntryTime } from '@/features/_shared/entryWindowMoment';
+import type { EntryWindowDisplay } from '@/features/_shared/landing/entryWindowDisplay';
 import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { TO_BE_ANNOUNCED_LABEL } from '@/lib/format/fallbackLabels';
 import { MonogramEmboss } from '../../components/MonogramEmboss';
 import { MonogramHeading } from '../../components/MonogramHeading';
 import { SeeClassesLink } from '@/features/_shared/SeeClassesLink';
-import { useCountdown } from '@/features/_shared/hooks/useCountdown';
+import { useEntryCloseCountdown } from '@/features/_shared/hooks/useCountdown';
 import {
   MONOGRAM_BODY_FAMILY,
   MONOGRAM_DISPLAY_FAMILY,
@@ -21,6 +23,7 @@ interface HeroBlockProps {
   trialStartDate: string | null;
   trialEndDate: string | null;
   entryCloseDate: string | null;
+  entryWindow?: EntryWindowDisplay | undefined;
   entryLimit: number | null;
   venueName: string | null;
   venueCity: string | null;
@@ -69,6 +72,7 @@ export function HeroBlock({
   trialStartDate,
   trialEndDate,
   entryCloseDate,
+  entryWindow,
   entryLimit,
   venueName,
   venueCity,
@@ -78,7 +82,7 @@ export function HeroBlock({
   canEnterOnline = true,
 }: HeroBlockProps) {
   const pending = usePendingEntryCopy();
-  const countdown = useCountdown(entryCloseDate, timezone);
+  const countdown = useEntryCloseCountdown(entryCloseDate, timezone, entryWindow);
   const entryClosed = countdown.closed;
   const canShowEntryCta = canEnterOnline && !entryClosed;
   const dateRangeLabel = formatDateRange(trialStartDate, trialEndDate, timezone);
@@ -86,7 +90,10 @@ export function HeroBlock({
   // date doesn't keep reading as still-pending after registration has closed.
   const closesLabel =
     entryCloseDate && !entryClosed
-      ? formatDateInTimezone(entryCloseDate, timezone, 'monthDay')
+      ? withEntryTime(
+          formatDateInTimezone(entryCloseDate, timezone, 'monthDay'),
+          entryWindow?.closeTimeLabel
+        )
       : null;
   const venueLabel = [venueName, venueCity].filter(Boolean).join(' · ') || venueAddress || null;
 

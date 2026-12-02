@@ -1,5 +1,6 @@
 /** Assembles Field Guide presentation metadata around the canonical landing facts. */
 
+import { withEntryTime } from '@/features/_shared/entryWindowMoment';
 import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
 import { TO_BE_ANNOUNCED_LABEL } from '@/lib/format/fallbackLabels';
 import { useMemo } from 'react';
@@ -47,13 +48,19 @@ export function useFieldGuideLandingData(
       {
         label: 'OPENS',
         value: shared.entryOpenDate
-          ? formatDateInTimezone(shared.entryOpenDate, shared.timezone, 'monthDay')
+          ? withEntryTime(
+              formatDateInTimezone(shared.entryOpenDate, shared.timezone, 'monthDay'),
+              shared.entryWindow?.openTimeLabel
+            )
           : TO_BE_ANNOUNCED_LABEL,
       },
       {
         label: 'CLOSES',
         value: shared.entryCloseDate
-          ? formatDateInTimezone(shared.entryCloseDate, shared.timezone, 'monthDay')
+          ? withEntryTime(
+              formatDateInTimezone(shared.entryCloseDate, shared.timezone, 'monthDay'),
+              shared.entryWindow?.closeTimeLabel
+            )
           : TO_BE_ANNOUNCED_LABEL,
         emphasis: true,
       },

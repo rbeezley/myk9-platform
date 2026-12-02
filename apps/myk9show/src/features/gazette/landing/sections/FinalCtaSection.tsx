@@ -1,12 +1,15 @@
 import { usePendingEntryCopy } from '@/features/_shared/landing/PendingEntryCopyContext';
+import { withEntryTime } from '@/features/_shared/entryWindowMoment';
+import type { EntryWindowDisplay } from '@/features/_shared/landing/entryWindowDisplay';
 import { SeeClassesLink } from '@/features/_shared/SeeClassesLink';
-import { useCountdown } from '@/features/_shared/hooks/useCountdown';
+import { useEntryCloseCountdown } from '@/features/_shared/hooks/useCountdown';
 import { formatDateInTimezone } from '../utils/dateFormat';
 import { LateEntryContact } from '@/features/_shared/landing/LateEntryContact';
 
 interface FinalCtaSectionProps {
   classesHref: string | null;
   entryCloseDate: string | null;
+  entryWindow?: EntryWindowDisplay | undefined;
   timezone: string;
   canEnterOnline?: boolean;
   entryClosed?: boolean;
@@ -21,17 +24,21 @@ interface FinalCtaSectionProps {
 export function FinalCtaSection({
   classesHref,
   entryCloseDate,
+  entryWindow,
   timezone,
   canEnterOnline = true,
   entryClosed = false,
 }: FinalCtaSectionProps) {
   const pending = usePendingEntryCopy();
-  const countdown = useCountdown(entryCloseDate, timezone);
+  const countdown = useEntryCloseCountdown(entryCloseDate, timezone, entryWindow);
   // Gate on countdown.closed (not just entryCloseDate presence) so a past close
   // date doesn't keep reading as still-pending after registration has closed.
   const closeLabel =
     entryCloseDate && !countdown.closed
-      ? formatDateInTimezone(entryCloseDate, timezone, 'long')
+      ? withEntryTime(
+          formatDateInTimezone(entryCloseDate, timezone, 'long'),
+          entryWindow?.closeTimeLabel
+        )
       : null;
 
   return (

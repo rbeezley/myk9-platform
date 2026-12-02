@@ -1,6 +1,8 @@
 import { usePendingEntryCopy } from '@/features/_shared/landing/PendingEntryCopyContext';
+import { withEntryTime } from '@/features/_shared/entryWindowMoment';
+import type { EntryWindowDisplay } from '@/features/_shared/landing/entryWindowDisplay';
 import { SeeClassesLink } from '@/features/_shared/SeeClassesLink';
-import { useCountdown } from '../../hooks/useCountdown';
+import { useEntryCloseCountdown } from '@/features/_shared/hooks/useCountdown';
 import { HeritageOrnamentRule } from '../../components/HeritageOrnamentRule';
 import { HeritageEngravedFrame } from '../../components/HeritageEngravedFrame';
 import { HeritageHeading } from '../../components/HeritageHeading';
@@ -13,6 +15,7 @@ interface HeroBlockProps {
   showName: string;
   showSubtitle: string;
   entryCloseDate: string | null;
+  entryWindow?: EntryWindowDisplay | undefined;
   trialStartDate: string | null;
   trialEndDate: string | null;
   venueName: string | null;
@@ -93,6 +96,7 @@ export function HeroBlock({
   showName,
   showSubtitle,
   entryCloseDate,
+  entryWindow,
   trialStartDate,
   trialEndDate,
   venueName,
@@ -104,7 +108,11 @@ export function HeroBlock({
 }: HeroBlockProps) {
   const pending = usePendingEntryCopy();
   const { ref, revealed } = useRevealOnScroll<HTMLDivElement>(0.1);
-  const { days, hours, minutes, closed } = useCountdown(entryCloseDate, timezone);
+  const { days, hours, minutes, closed } = useEntryCloseCountdown(
+    entryCloseDate,
+    timezone,
+    entryWindow
+  );
 
   const locationLabel = [venueName, venueCity].filter(Boolean).join(', ');
   const dateLabel = [
@@ -206,7 +214,11 @@ export function HeroBlock({
                   className="text-xs italic"
                   style={{ color: 'var(--hl-quill)', fontFamily: "'EB Garamond', Georgia, serif" }}
                 >
-                  Entries close {formatDateInTimezone(entryCloseDate, timezone, 'long')}
+                  Entries close{' '}
+                  {withEntryTime(
+                    formatDateInTimezone(entryCloseDate, timezone, 'long'),
+                    entryWindow?.closeTimeLabel
+                  )}
                 </p>
               )}
             </div>

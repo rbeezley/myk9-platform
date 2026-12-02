@@ -3,7 +3,7 @@ import { usePendingEntryCopy } from '@/features/_shared/landing/PendingEntryCopy
 import type { HeritageLandingData } from '@/features/heritage/landing/types';
 import { useCountdown } from '@/features/_shared/hooks/useCountdown';
 import { SectionHead } from './HeadlineLandingPrimitives';
-import { formatDateRange, shortDate } from './headlineLandingDates';
+import { entryClosesText, formatDateRange } from './headlineLandingDates';
 import { LateEntryContact } from '@/features/_shared/landing/LateEntryContact';
 
 export function ScheduleAndPlan({ data }: { data: HeritageLandingData }) {
@@ -97,7 +97,11 @@ export function FinalCta({
   entryClosed?: boolean;
 }) {
   const pending = usePendingEntryCopy();
-  const countdown = useCountdown(data.entryCloseDate, data.timezone);
+  const countdown = useCountdown(
+    data.entryCloseDate,
+    data.entryWindow?.timeZone ?? data.timezone,
+    data.entryWindow?.closeTime
+  );
 
   return (
     <section className="hd-final">
@@ -105,11 +109,7 @@ export function FinalCta({
         <div>
           {/* Gate on countdown.closed (not just entryCloseDate presence) so a
               past close date doesn't keep reading as still-pending after close. */}
-          {!countdown.closed && (
-            <div className="hd-final-tag">
-              Closing {shortDate(data.entryCloseDate, data.timezone)}
-            </div>
-          )}
+          {!countdown.closed && <div className="hd-final-tag">Closing {entryClosesText(data)}</div>}
           <h2>
             {canEnterOnline ? (
               <>

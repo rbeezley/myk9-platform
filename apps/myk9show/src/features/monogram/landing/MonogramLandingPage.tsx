@@ -8,7 +8,7 @@ import { WithdrawalPolicySection } from '@/features/_shared/landing/WithdrawalPo
 import { RecordingFeeSection } from '@/features/_shared/landing/RecordingFeeSection';
 import { ScoutingStatementSection } from '@/features/_shared/landing/ScoutingStatementSection';
 import { PremiumDownloadSection } from '@/features/_shared/landing/PremiumDownloadSection';
-import { useCountdown } from '@/features/_shared/hooks/useCountdown';
+import { useEntryCloseCountdown } from '@/features/_shared/hooks/useCountdown';
 import { ensureMonogramFontsLoaded } from '../fonts';
 import { useMonogramLandingData } from './useMonogramLandingData';
 import { StickyNav } from './sections/StickyNav';
@@ -55,7 +55,11 @@ export function MonogramLandingPage({
 
   const data = useMonogramLandingData(show, trial, allTrials);
   const classesHref = publicClassesHref(show);
-  const entryCountdown = useCountdown(data.entryCloseDate, data.timezone);
+  const entryCountdown = useEntryCloseCountdown(
+    data.entryCloseDate,
+    data.timezone,
+    data.entryWindow
+  );
   // `entryPendingReason` matters as much as closed: a show whose entries open
   // months from now must not advertise an entry CTA that dead-ends.
   const canEnterOnline =
@@ -96,6 +100,7 @@ export function MonogramLandingPage({
           trialStartDate={data.trialStartDate}
           trialEndDate={data.trialEndDate}
           entryCloseDate={data.entryCloseDate}
+          entryWindow={data.entryWindow}
           entryLimit={data.entryLimit}
           venueName={data.venueName}
           venueCity={data.venueCity}
@@ -115,6 +120,7 @@ export function MonogramLandingPage({
           licenseLanguage={data.licenseLanguage}
           entryOpenDate={data.entryOpenDate}
           entryCloseDate={data.entryCloseDate}
+          entryWindow={data.entryWindow}
           confirmationDate={data.confirmationDate}
           entryLimit={data.entryLimit}
           fees={data.fees}
@@ -168,6 +174,7 @@ export function MonogramLandingPage({
       <FinalCtaBand
         entryWizardUrl={data.entryWizardUrl}
         entryCloseDate={data.entryCloseDate}
+        entryWindow={data.entryWindow}
         timezone={data.timezone}
         canEnterOnline={canEnterOnline}
       />

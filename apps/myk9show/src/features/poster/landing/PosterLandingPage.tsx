@@ -8,7 +8,7 @@ import { WithdrawalPolicySection } from '@/features/_shared/landing/WithdrawalPo
 import { RecordingFeeSection } from '@/features/_shared/landing/RecordingFeeSection';
 import { ScoutingStatementSection } from '@/features/_shared/landing/ScoutingStatementSection';
 import { PremiumDownloadSection } from '@/features/_shared/landing/PremiumDownloadSection';
-import { useCountdown } from '@/features/_shared/hooks/useCountdown';
+import { useEntryCloseCountdown } from '@/features/_shared/hooks/useCountdown';
 import { ensurePosterFontsLoaded, POSTER_DISPLAY_FAMILY } from '../fonts';
 import { StickyEntryCtaBar } from '@/features/_shared/landing/StickyEntryCtaBar';
 import { posterColors, posterSpacing } from '../tokens';
@@ -80,7 +80,11 @@ export function PosterLandingPage({
 
   const data = usePosterLandingData(show, trial, allTrials);
   const classesHref = publicClassesHref(show);
-  const entryCountdown = useCountdown(data.entryCloseDate, data.timezone);
+  const entryCountdown = useEntryCloseCountdown(
+    data.entryCloseDate,
+    data.timezone,
+    data.entryWindow
+  );
   const entryClosed = entryCountdown.closed;
   // `entryPendingReason` matters as much as closed: a show whose entries open
   // months from now must not advertise an entry CTA that dead-ends.
@@ -142,6 +146,7 @@ export function PosterLandingPage({
         showSubtitle={data.showSubtitle}
         trialStartDate={data.trialStartDate}
         entryCloseDate={data.entryCloseDate}
+        entryWindow={data.entryWindow}
         entryLimit={data.entryLimit}
         venueName={data.venueName}
         timezone={data.timezone}
@@ -154,6 +159,7 @@ export function PosterLandingPage({
           licenseLanguage={data.licenseLanguage}
           entryOpenDate={data.entryOpenDate}
           entryCloseDate={data.entryCloseDate}
+          entryWindow={data.entryWindow}
           confirmationDate={data.confirmationDate}
           entryLimit={data.entryLimit}
           fees={data.fees}
@@ -199,6 +205,7 @@ export function PosterLandingPage({
         <FinalCtaSection
           classesHref={classesHref}
           entryCloseDate={data.entryCloseDate}
+          entryWindow={data.entryWindow}
           timezone={data.timezone}
           canEnterOnline={canEnterOnline}
           entryClosed={entryClosed}

@@ -1,4 +1,5 @@
 import { formatEntryLimit } from '@/features/_shared/landing/entryLimit';
+import type { EntryWindowDisplay } from '@/features/_shared/landing/entryWindowDisplay';
 import { type CSSProperties } from 'react';
 import { PosterInkBlot } from '../../components/PosterInkBlot';
 import { PosterRotatingSquare } from '../../components/PosterRotatingSquare';
@@ -9,7 +10,7 @@ import {
   POSTER_MONO_FAMILY,
 } from '../../fonts';
 import { posterColors, posterSpacing } from '../../tokens';
-import { useCountdown } from '@/features/_shared/hooks/useCountdown';
+import { useEntryCloseCountdown } from '@/features/_shared/hooks/useCountdown';
 import { formatDateInTimezone } from '../utils/dateFormat';
 
 interface HeroBlockProps {
@@ -18,6 +19,7 @@ interface HeroBlockProps {
   showSubtitle: string;
   trialStartDate: string | null;
   entryCloseDate: string | null;
+  entryWindow?: EntryWindowDisplay | undefined;
   entryLimit: number | null;
   venueName: string | null;
   timezone: string;
@@ -63,13 +65,14 @@ export function HeroBlock({
   showSubtitle,
   trialStartDate,
   entryCloseDate,
+  entryWindow,
   entryLimit,
   venueName,
   timezone,
   licenseLabel,
 }: HeroBlockProps) {
   const titleWords = buildTitleWords(showName);
-  const countdown = useCountdown(entryCloseDate, timezone);
+  const countdown = useEntryCloseCountdown(entryCloseDate, timezone, entryWindow);
   // Gate on countdown.closed (not just entryCloseDate presence) so a past close
   // date doesn't keep reading as still-pending after registration has closed.
   const closesShort =
@@ -77,9 +80,7 @@ export function HeroBlock({
       ? formatDateInTimezone(entryCloseDate, timezone, 'monthDayUpper')
       : null;
   const closesTime =
-    entryCloseDate && !countdown.closed
-      ? formatDateInTimezone(entryCloseDate, timezone, 'time')
-      : null;
+    entryCloseDate && !countdown.closed ? (entryWindow?.closeTimeLabel ?? null) : null;
   const trialYear = trialStartDate
     ? new Date(trialStartDate).getFullYear().toString().slice(-2)
     : null;

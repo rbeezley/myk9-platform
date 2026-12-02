@@ -189,3 +189,54 @@ describe('isCountdownTargetClosed', () => {
     });
   });
 });
+
+describe('closing time (MYK9-2686)', () => {
+  it('stays open through 5:00:59 PM and closes at 5:01 PM for a 17:00 close', () => {
+    // Dec 19 2026 in America/Chicago is UTC-6.
+    expect(
+      isCountdownTargetClosed(
+        '2026-12-19T00:00:00+00:00',
+        'America/Chicago',
+        Date.parse('2026-12-19T23:00:59Z'),
+        '17:00:00'
+      )
+    ).toBe(false);
+    expect(
+      isCountdownTargetClosed(
+        '2026-12-19T00:00:00+00:00',
+        'America/Chicago',
+        Date.parse('2026-12-19T23:01:00Z'),
+        '17:00:00'
+      )
+    ).toBe(true);
+  });
+
+  it('reads no time as the 23:59 end of day', () => {
+    expect(
+      isCountdownTargetClosed(
+        '2026-12-19',
+        'America/Chicago',
+        Date.parse('2026-12-20T05:59:00Z'),
+        null
+      )
+    ).toBe(false);
+    expect(
+      isCountdownTargetClosed(
+        '2026-12-19',
+        'America/Chicago',
+        Date.parse('2026-12-20T06:00:00Z'),
+        null
+      )
+    ).toBe(true);
+  });
+
+  it('useCountdown flips to closed at the closing time', () => {
+    vi.setSystemTime(new Date('2026-12-19T22:59:00Z'));
+    const open = renderHook(() => useCountdown('2026-12-19', 'America/Chicago', '17:00'));
+    expect(open.result.current.closed).toBe(false);
+    expect(open.result.current.minutes).toBe(1);
+    vi.setSystemTime(new Date('2026-12-19T23:01:00Z'));
+    const closed = renderHook(() => useCountdown('2026-12-19', 'America/Chicago', '17:00'));
+    expect(closed.result.current.closed).toBe(true);
+  });
+});

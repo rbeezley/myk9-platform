@@ -1,4 +1,6 @@
 import { useRevealOnScroll } from '@/features/_shared/hooks/useRevealOnScroll';
+import { withEntryTime } from '@/features/_shared/entryWindowMoment';
+import type { EntryWindowDisplay } from '@/features/_shared/landing/entryWindowDisplay';
 import { TO_BE_ANNOUNCED_LABEL } from '@/lib/format/fallbackLabels';
 import { FieldGuideSectionHead } from '../../components/FieldGuideSectionHead';
 import { FIELD_GUIDE_DISPLAY_FAMILY, FIELD_GUIDE_MONO_FAMILY } from '../../fonts';
@@ -11,6 +13,7 @@ interface RosterSectionProps {
   entryLimit: number | null;
   entryOpenDate: string | null;
   entryCloseDate: string | null;
+  entryWindow?: EntryWindowDisplay | undefined;
   /** Trial timezone — required so the OPENED/CLOSES dates render in the
    *  exhibitor's locale of record, not whatever timezone the browser
    *  happens to be in. Matches the rest of Field Guide's date handling. */
@@ -28,16 +31,23 @@ export function RosterSection({
   entryLimit,
   entryOpenDate,
   entryCloseDate,
+  entryWindow,
   timezone,
 }: RosterSectionProps) {
   const { ref, revealed } = useRevealOnScroll<HTMLDivElement>();
   if (entryLimit == null) return null;
   const pct = entryCapacityPercent(entryCount, entryLimit);
   const openedLabel = entryOpenDate
-    ? formatDateInTimezone(entryOpenDate, timezone, 'iso')
+    ? withEntryTime(
+        formatDateInTimezone(entryOpenDate, timezone, 'iso'),
+        entryWindow?.openTimeLabel
+      )
     : TO_BE_ANNOUNCED_LABEL;
   const closesLabel = entryCloseDate
-    ? formatDateInTimezone(entryCloseDate, timezone, 'iso')
+    ? withEntryTime(
+        formatDateInTimezone(entryCloseDate, timezone, 'iso'),
+        entryWindow?.closeTimeLabel
+      )
     : TO_BE_ANNOUNCED_LABEL;
 
   return (

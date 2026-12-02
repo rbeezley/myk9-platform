@@ -109,6 +109,9 @@ export interface Show extends ShowAscaFacts {
   // Entry information
   entryOpenDate: string;
   entryCloseDate: string;
+  /** `HH:MM:SS` wall-clock time in the entry-window zone; absent reads as 00:00 / 23:59. */
+  entryOpenTime?: string | undefined;
+  entryCloseTime?: string | undefined;
   preEntryFee: string;
   dayOfShowFee?: string | undefined; // Fee for registrations made on day of show
   juniorHandlerFee?: string | undefined;

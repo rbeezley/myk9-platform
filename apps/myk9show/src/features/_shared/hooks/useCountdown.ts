@@ -1,66 +1,35 @@
 import { useEffect, useRef, useState } from 'react';
 import { getCalendarDayParts } from '@/features/_shared/landing/calendarDate';
+import { getEntryWindowMoments } from '@/features/_shared/entryWindowMoment';
 
 /**
- * The UTC instant at which `Y-M-D 23:59:59` occurs in `timeZone` — computed
- * without a date library via the standard "format, then re-interpret,
- * measure the offset, correct once" trick. IANA offsets are constant across
- * a single instant, so one correction is exact (the only failure mode would
- * be a DST transition landing on this exact second, which no show's close
- * time does in practice).
- */
-function endOfDayInTimeZone(year: number, month: number, day: number, timeZone: string): Date {
-  const guess = Date.UTC(year, month - 1, day, 23, 59, 59);
-  const dtf = new Intl.DateTimeFormat('en-US', {
-    timeZone,
-    hourCycle: 'h23',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  });
-  const parts = Object.fromEntries(dtf.formatToParts(new Date(guess)).map(p => [p.type, p.value]));
-  const observed = Date.UTC(
-    Number(parts.year),
-    Number(parts.month) - 1,
-    Number(parts.day),
-    Number(parts.hour),
-    Number(parts.minute),
-    Number(parts.second)
-  );
-  const target = Date.UTC(year, month - 1, day, 23, 59, 59);
-  return new Date(guess + (target - observed) + 999);
-}
-
-/**
- * `entry_close_date` names a calendar DAY in the SHOW's timezone, not an
- * instant. Parsing it with `new Date()` (UTC midnight) or the viewer's local
- * end-of-day both misreport "closed" by hours for a viewer in a different zone
- * than the show. Resolve day-valued targets as open through end-of-day in
- * `timeZone`, matching the inclusive "Closes Today!" convention in
- * `utils/entryStatusUtils.ts`. A value carrying a real time component is a real
- * instant and is used as-is.
+ * `entry_close_date` names a calendar DAY in the SHOW's timezone, not an instant, and the
+ * show also stores a closing clock time (MYK9-2686). The target is the last millisecond entries
+ * are accepted: the closing moment from `getEntryWindowMoments` (day plus time in the zone, plus
+ * one minute, as the server computes it) less 1 ms. For the 00:00 / 23:59 defaults that is the
+ * old end-of-day target, 23:59:59.999, so a show without times counts down exactly as before.
+ * Parsing the day with `new Date()` (UTC midnight) or the viewer's local end-of-day both
+ * misreport "closed" by hours for a viewer in a different zone than the show.
  *
- * The normalization is NOT optional. `shows.entry_close_date` is `timestamptz`
- * (migration 035 converted it from DATE), so PostgREST serializes it as
- * `2026-09-01T00:00:00+00:00` and `showMappers` passes that through raw — which
- * never matched a bare `YYYY-MM-DD` test. The end-of-day branch below was
- * therefore DEAD CODE for the only column that calls it, and every public
- * landing flipped to "Entries Closed" at UTC midnight: 8pm the previous evening
- * in New York, 5pm in Los Angeles, ~28 hours early. Meanwhile the logged-in
- * exhibitor view, which normalizes via `toLocalDate`, still said entries were
- * open — the same show, two surfaces, a day apart.
- *
- * The rule itself lives in `_shared/landing/calendarDate`, which the eight
- * styled landings also use -- a hand-copy here would be the same shape as the
- * bug being fixed (heritage's rule, copied into monogram, both going stale).
+ * The normalization is NOT optional. `shows.entry_close_date` is `timestamptz` (migration 035
+ * converted it from DATE), so PostgREST serializes it as `2026-09-01T00:00:00+00:00`; the day
+ * test must match that midnight-UTC form too, or every public landing flips to "Entries Closed"
+ * at UTC midnight, hours early. The rule lives in `_shared/landing/calendarDate`, which the
+ * eight styled landings also use. A value carrying a real time component is a real instant and
+ * is used as-is.
  */
-function resolveTargetInstant(targetIso: string, timeZone: string): Date {
+function resolveTargetInstant(
+  targetIso: string,
+  timeZone: string,
+  closeTime?: string | null
+): Date {
   const parts = getCalendarDayParts(targetIso);
   if (parts) {
-    return endOfDayInTimeZone(parts.year, parts.month, parts.day, timeZone);
+    const { closesAt } = getEntryWindowMoments(
+      { entryCloseDate: targetIso, entryCloseTime: closeTime },
+      timeZone
+    );
+    if (closesAt) return new Date(closesAt.getTime() - 1);
   }
   return new Date(targetIso);
 }
@@ -68,10 +37,11 @@ function resolveTargetInstant(targetIso: string, timeZone: string): Date {
 export function isCountdownTargetClosed(
   targetIso: string | null,
   timeZone: string,
-  nowMs: number = Date.now()
+  nowMs: number = Date.now(),
+  closeTime?: string | null
 ): boolean {
   if (!targetIso) return false;
-  return resolveTargetInstant(targetIso, timeZone).getTime() - nowMs <= 0;
+  return resolveTargetInstant(targetIso, timeZone, closeTime).getTime() - nowMs <= 0;
 }
 
 export interface CountdownValue {
@@ -85,7 +55,8 @@ export interface CountdownValue {
 }
 
 /**
- * RAF-driven countdown to a target ISO date string (in a given IANA timezone).
+ * RAF-driven countdown to the closing moment: a closing DAY (ISO date string), the show's closing
+ * clock time (`HH:MM[:SS]`, default 23:59) and an IANA timezone.
  *
  * Updates at most once per second by comparing the previous digit set —
  * avoids redundant re-renders on every animation frame. Returns `closed: true`
@@ -94,11 +65,15 @@ export interface CountdownValue {
  * Shared across premium landing pages — heritage, monogram, banner, etc. all
  * surface "entries close in X days" countdowns.
  */
-export function useCountdown(targetIso: string | null, timezone: string): CountdownValue {
+export function useCountdown(
+  targetIso: string | null,
+  timezone: string,
+  closeTime?: string | null
+): CountdownValue {
   const compute = (): CountdownValue => {
     if (!targetIso)
       return { days: 0, hours: 0, minutes: 0, seconds: 0, closed: false, hasTarget: false };
-    const diff = resolveTargetInstant(targetIso, timezone).getTime() - Date.now();
+    const diff = resolveTargetInstant(targetIso, timezone, closeTime).getTime() - Date.now();
     if (diff <= 0)
       return { days: 0, hours: 0, minutes: 0, seconds: 0, closed: true, hasTarget: true };
     const totalSeconds = Math.floor(diff / 1000);
@@ -138,7 +113,20 @@ export function useCountdown(targetIso: string | null, timezone: string): Countd
     return () => {
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
     };
-  }, [targetIso, timezone]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [targetIso, timezone, closeTime]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return value;
+}
+
+/**
+ * `useCountdown` to the show's closing moment, read from a landing's `entryWindow` (MYK9-2686):
+ * the window's own zone and closing clock time. A landing built without an `entryWindow`
+ * falls back to its display `timezone` and the 23:59 default, which is the old end-of-day rule.
+ */
+export function useEntryCloseCountdown(
+  entryCloseDate: string | null,
+  timezone: string,
+  entryWindow?: { timeZone: string; closeTime: string | null } | undefined
+): CountdownValue {
+  return useCountdown(entryCloseDate, entryWindow?.timeZone ?? timezone, entryWindow?.closeTime);
 }

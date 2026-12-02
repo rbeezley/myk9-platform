@@ -280,6 +280,8 @@ export const mapDatabaseToShow = (
     source: ((dbShow as Record<string, unknown>).source as 'myK9Show' | 'external') || 'myK9Show', // Use source from database or default
     entryOpenDate: dbShow.entry_open_date || '',
     entryCloseDate: dbShow.entry_close_date || '',
+    entryOpenTime: dbShow.entry_open_time || undefined,
+    entryCloseTime: dbShow.entry_close_time || undefined,
     // '' not '0': a NULL fee is UNSET, and '0' is truthy, so every landing's
     // `if (show?.preEntryFee)` guard passed and published "First entry $0.00"
     // on a club's shareable page. The guards are already written to skip an

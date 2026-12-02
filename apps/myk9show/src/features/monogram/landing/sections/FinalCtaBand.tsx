@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { useCountdown } from '@/features/_shared/hooks/useCountdown';
+import type { EntryWindowDisplay } from '@/features/_shared/landing/entryWindowDisplay';
+import { useEntryCloseCountdown } from '@/features/_shared/hooks/useCountdown';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useRegisterActionBar } from '@/hooks/useRegisterActionBar';
 import { MONOGRAM_DISPLAY_FAMILY } from '../../fonts';
@@ -8,6 +9,7 @@ import { monogramColors } from '../../tokens';
 interface FinalCtaBandProps {
   entryWizardUrl: string;
   entryCloseDate: string | null;
+  entryWindow?: EntryWindowDisplay | undefined;
   timezone: string;
   canEnterOnline?: boolean;
 }
@@ -42,11 +44,12 @@ interface FinalCtaBandProps {
 export function FinalCtaBand({
   entryWizardUrl,
   entryCloseDate,
+  entryWindow,
   timezone,
   canEnterOnline = true,
 }: FinalCtaBandProps) {
   const isMobile = useMediaQuery('(max-width: 639px)');
-  const countdown = useCountdown(entryCloseDate, timezone);
+  const countdown = useEntryCloseCountdown(entryCloseDate, timezone, entryWindow);
   const canShowEntryCta = canEnterOnline && !countdown.closed;
   const [barHeight, setBarHeight] = useState(0);
   const actionBarRef = useRegisterActionBar<HTMLDivElement>({ onHeightChange: setBarHeight });

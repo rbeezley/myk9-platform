@@ -117,3 +117,63 @@ describe('JudgesCertification', () => {
     expect(screen.queryByText(/Unknown Judge/)).not.toBeInTheDocument();
   });
 });
+
+describe('JudgesCertification with two judges in one trial (MYK9-2720)', () => {
+  const makeEntry = (id: string, classId: string, classElement: string) => ({
+    ...baseProps.entries[0]!,
+    id,
+    classId,
+    classElement,
+    resultText: 'Q',
+  });
+  const twoJudgeProps: ReportProps = {
+    ...baseProps,
+    trial: { date: '2026-12-06', trialNumber: '1', judgeName: 'Multiple judges' },
+    allClasses: [
+      {
+        id: 'i-a',
+        trialId: 't1',
+        element: 'Interior',
+        level: 'Novice',
+        judgeName: 'Anthony Ginter',
+      },
+      { id: 'c-a', trialId: 't1', element: 'Container', level: 'Novice', judgeName: 'Pat Donovan' },
+      { id: 'i-b', trialId: 't1', element: 'Interior', level: 'Novice', judgeName: 'Pat Donovan' },
+    ],
+    entries: [
+      makeEntry('g1', 'i-a', 'Interior'),
+      ...Array.from({ length: 7 }, (_, i) => makeEntry(`d${i}`, 'c-a', 'Container')),
+      makeEntry('d-i', 'i-b', 'Interior'),
+    ],
+  };
+
+  const pagesOf = (container: HTMLElement) =>
+    Array.from(container.querySelectorAll<HTMLElement>('.report-page'));
+  const countFor = (page: HTMLElement, label: string) =>
+    Array.from(page.querySelectorAll('tr'))
+      .find(row => row.querySelector('td')?.textContent?.startsWith(label))
+      ?.querySelectorAll('td')[1]?.textContent;
+
+  it('prints one page per judge, each with only that judge’s counts', () => {
+    const { container } = render(<JudgesCertification {...twoJudgeProps} />);
+    const pages = pagesOf(container);
+    expect(pages).toHaveLength(2);
+
+    const [ginter, donovan] = pages as [HTMLElement, HTMLElement];
+    expect(ginter).toHaveTextContent('Anthony Ginter');
+    expect(ginter).not.toHaveTextContent('Multiple judges');
+    expect(countFor(ginter, 'Interior')).toBe('1');
+    expect(countFor(ginter, 'Container')).toBeUndefined();
+    expect(countFor(ginter, 'Total')).toBe('1');
+
+    expect(donovan).toHaveTextContent('Pat Donovan');
+    expect(countFor(donovan, 'Interior')).toBe('1');
+    expect(countFor(donovan, 'Container')).toBe('7');
+    expect(countFor(donovan, 'Total')).toBe('8');
+  });
+
+  it('still prints one page for a one-judge trial', () => {
+    const { container } = render(<JudgesCertification {...baseProps} />);
+    expect(pagesOf(container)).toHaveLength(1);
+  });
+});

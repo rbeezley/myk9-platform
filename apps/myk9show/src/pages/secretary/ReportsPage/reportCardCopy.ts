@@ -9,7 +9,8 @@ export const REPORT_WHY: Record<string, string> = {
   'check-in-sheet': 'Paper list for the check-in table, in run order or armband order.',
   scoresheet: 'The sheet a judge records each dog’s run on.',
   'results-sheet': 'Placements and times for a finished class or trial.',
-  'show-flyer': 'A flyer for the show to post or send out before entries open.',
+  'show-flyer':
+    'The show-day flyer to post at the gate, with the passcode exhibitors use to check in.',
   'akc-scent-work-entry-form': 'AKC entry forms filled in from each entry.',
   'akc-scent-work-transfer-form': 'AKC transfer forms for dogs moving between classes.',
   'high-in-trial': 'Which dogs earn High in Trial per level, under AKC rules.',

@@ -76,7 +76,7 @@ export const AtShowDogPage: React.FC = () => {
   }
 
   const favorited = dog.armband != null && favoriteArmbands.has(dog.armband);
-  const hasPreliminary = dog.entries.some(entry => !entry.resultsReleased && resultLine(entry));
+  const hasPreliminary = dog.entries.some(entry => !entry.resultsFinal && resultLine(entry));
 
   return (
     <main className="ringside-root mx-auto max-w-2xl px-4 py-4" data-testid="at-show-dog">

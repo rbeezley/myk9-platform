@@ -90,7 +90,6 @@ export function useAtShowStaffDogs(showId: string | undefined): UseAtShowStaffDo
     const map = new Map<string, StaffDogClassInfo>();
     for (const group of classList.groups) {
       const trialLabel = formatAtShowTrialHeading(group.trial);
-      const releasedById = new Map(group.classes.map(cls => [cls.id, cls.results_released_at]));
       // Group A/B pairs the way the class picker does, so a paired class links to
       // the combined list rather than one section of it.
       for (const entry of groupSectionedClasses(group.classes, classList.organization)) {
@@ -100,7 +99,8 @@ export function useAtShowStaffDogs(showId: string | undefined): UseAtShowStaffDo
           map.set(id, {
             className: member?.class_name ?? entry.class_name,
             classIds,
-            resultsReleasedAt: releasedById.get(id) ?? null,
+            resultsReleasedAt: member?.results_released_at ?? null,
+            judgeSignedOffAt: member?.judge_signed_off_at ?? null,
             trialLabel,
           });
         }

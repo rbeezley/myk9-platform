@@ -9,12 +9,22 @@ import {
   type StaffDogClassInfo,
 } from './staffDogIndex';
 
+function classInfo(
+  name: string,
+  id: string,
+  resultsReleasedAt: string | null,
+  judgeSignedOffAt: string | null
+): [string, StaffDogClassInfo] {
+  return [
+    id,
+    { className: name, classIds: [id], resultsReleasedAt, judgeSignedOffAt, trialLabel: 'Day 1' },
+  ];
+}
+
 const classes = new Map<string, StaffDogClassInfo>([
-  ['c1', { className: 'Novice A', classIds: ['c1'], resultsReleasedAt: null, trialLabel: 'Day 1' }],
-  [
-    'c2',
-    { className: 'Open B', classIds: ['c2'], resultsReleasedAt: '2030-01-01', trialLabel: 'Day 1' },
-  ],
+  classInfo('Novice A', 'c1', null, null),
+  classInfo('Open B', 'c2', '2030-01-01', null),
+  classInfo('Excellent A', 'c3', '2030-01-01', '2030-01-01'),
 ]);
 
 function entry(over: Partial<ReplicatedEntry> & { id: string }): ReplicatedEntry {
@@ -180,6 +190,19 @@ describe('sortStaffDogs', () => {
     expect(names('dog')).toEqual(['Bo', 'Moss', 'Zip']);
     expect(names('handler')).toEqual(['Zip', 'Moss', 'Bo']);
   });
+});
+
+// MYK9-2709: a result is preliminary until the class is posted AND the judge initials.
+it('marks a result final only once the class is posted and initialled', () => {
+  const rows = ['c1', 'c2', 'c3'].map(classId =>
+    entry({ id: `f-${classId}`, dogId: 'df', armband: '7', classId })
+  );
+  const [dog] = buildStaffDogs(rows, classes, EMPTY_MAPS);
+  expect(dog!.entries.map(e => [e.classId, e.resultsFinal])).toEqual([
+    ['c1', false],
+    ['c2', false],
+    ['c3', true],
+  ]);
 });
 
 it('formats the count', () => {

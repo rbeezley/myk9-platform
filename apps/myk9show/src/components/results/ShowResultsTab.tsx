@@ -82,7 +82,13 @@ function VisibilityGatedPodiumCard({ cls, showId }: VisibilityGatedPodiumCardPro
     );
   }
 
-  return <PodiumCard classTitle={cls.className} placements={cls.placements} />;
+  return (
+    <PodiumCard
+      classTitle={cls.className}
+      placements={cls.placements}
+      isPreliminary={!cls.judgeSignedOffAt}
+    />
+  );
 }
 
 const EMPTY_OPTIONS: StatsFilterOptions = {

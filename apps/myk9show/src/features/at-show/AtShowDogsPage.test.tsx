@@ -166,7 +166,7 @@ describe('AtShowDogsPage as an exhibitor (MYK9-1517)', () => {
         searchTime: null,
         faultCount: null,
         placement: null,
-        resultsReleased: false,
+        resultsFinal: false,
       },
     ],
     ...over,
@@ -288,7 +288,7 @@ describe('AtShowDogPage', () => {
     searchTime: null,
     faultCount: null,
     placement: null,
-    resultsReleased: false,
+    resultsFinal: false,
   });
 
   it('shows the UKC element time beside the search time, and not when absent', () => {

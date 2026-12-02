@@ -67,6 +67,8 @@ export interface ClassEntry {
   last_result_at?: string;
   /** Release gate for exhibitor result display on the show-day class picker. */
   results_released_at?: string | null;
+  /** `classes.judge_signed_off_at`: results read preliminary until the judge initials (MYK9-2709). */
+  judge_signed_off_at?: string | null;
   pairedClassId?: string;
   self_checkin_enabled?: boolean;
   visibility_preset?: 'open' | 'standard' | 'review' | 'custom';

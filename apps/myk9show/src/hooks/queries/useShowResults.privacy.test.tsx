@@ -87,6 +87,36 @@ describe('useShowResults — private entries (MYK9-969)', () => {
     });
   });
 
+  // MYK9-2709: the view has no initials; they come off the classes read.
+  it('carries the judge initials from the classes read', async () => {
+    mockSupabase.from.mockImplementation((table: string) =>
+      table === 'classes'
+        ? createChainableQuery({
+            data: [{ id: 'class-1', judge_signed_off_at: '2026-10-04T16:00:00Z' }],
+            error: null,
+          })
+        : createChainableQuery({
+            data: [
+              {
+                ...BASE,
+                dog_id: 'dog-1',
+                handler: 'Ann Handler',
+                dog_call_name: 'Rex',
+                dog_breed: 'Beagle',
+                armband: '101',
+                final_placement: 1,
+              },
+            ],
+            error: null,
+          })
+    );
+
+    const { result } = renderHook(() => useShowResults('show-1'), { wrapper });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+    expect(result.current.data?.[0]?.judgeSignedOffAt).toBe('2026-10-04T16:00:00Z');
+  });
+
   it('asks the public view for dog_id, the explicit signal', async () => {
     const query = createChainableQuery({ data: [], error: null });
     mockSupabase.from.mockImplementation(() => query);

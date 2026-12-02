@@ -27,6 +27,8 @@ export interface ClassResult {
   section: string | null;
   trialId: string;
   resultsReleasedAt: string | null;
+  /** `classes.judge_signed_off_at`: a posted podium reads preliminary until it is set (MYK9-2709). */
+  judgeSignedOffAt: string | null;
   placements: Placement[];
 }
 
@@ -68,6 +70,7 @@ async function fetchShowResults(showId: string): Promise<ClassResult[]> {
         section: null,
         trialId: row.trial_id || '',
         resultsReleasedAt: row.class_results_released_at ?? null,
+        judgeSignedOffAt: null,
         placements: [],
       });
     }
@@ -83,6 +86,17 @@ async function fetchShowResults(showId: string): Promise<ClassResult[]> {
       armband: row.armband,
       isPrivate,
     });
+  }
+
+  // The view carries no initials, so read them off the classes (one show, a bounded id list).
+  const { data: initials, error: initialsError } = await supabase
+    .from('classes')
+    .select('id, judge_signed_off_at')
+    .in('id', [...classMap.keys()]);
+  if (initialsError) throw initialsError;
+  for (const cls of initials ?? []) {
+    const result = classMap.get(cls.id);
+    if (result) result.judgeSignedOffAt = cls.judge_signed_off_at;
   }
 
   return Array.from(classMap.values());

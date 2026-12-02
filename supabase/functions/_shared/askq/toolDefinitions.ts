@@ -32,7 +32,7 @@ export const TOOLS: ToolDefinition[] = [
   {
     name: 'get_entry_results',
     description:
-      'Get entry results including placements, times, faults, and qualification status. Use for questions about results, placements, times, scores, who qualified, or specific dog/handler performance. A result with preliminary: true is posted but not yet initialled by the judge; say it is preliminary.',
+      'Get entry results including placements, times, faults, and qualification status. Use for questions about results, placements, times, scores, who qualified, or specific dog/handler performance. A result with preliminary: true is not final until the class is posted and the judge has initialled; say it is preliminary.',
     input_schema: {
       type: 'object',
       properties: {
@@ -92,7 +92,7 @@ export const TOOLS: ToolDefinition[] = [
   {
     name: 'search_entries',
     description:
-      "Search for entries across all classes by dog name or handler name. Use when user asks about a specific dog or handler's entries or performance across multiple classes. A result with preliminary: true is posted but not yet initialled by the judge; say it is preliminary.",
+      "Search for entries across all classes by dog name or handler name. Use when user asks about a specific dog or handler's entries or performance across multiple classes. A result with preliminary: true is not final until the class is posted and the judge has initialled; say it is preliminary.",
     input_schema: {
       type: 'object',
       properties: {

@@ -36,8 +36,8 @@ interface EntryViewRow {
 interface ClassDetail {
   element: string;
   level: string;
-  /** Posted and not yet initialled: exactly what the tool descriptions call preliminary. */
-  postedNotInitialled: boolean;
+  /** MYK9-2709 `isResultFinal` (@myk9/core, inlined for Deno): posted AND initialled. */
+  final: boolean;
 }
 
 /**
@@ -64,21 +64,21 @@ async function readClassDetails(
     classMap.set(c.id, {
       element: c.element,
       level: c.level,
-      postedNotInitialled: Boolean(c.results_released_at) && !c.judge_signed_off_at,
+      final: Boolean(c.results_released_at && c.judge_signed_off_at),
     });
   }
   return classMap;
 }
 
 /**
- * MYK9-2709: a result reads preliminary when its class is posted and the judge has not initialled.
- * Only a row with a result the caller can see carries the mark: an unscored row, or one the view
- * masks because the class is not posted, has nothing to call preliminary. A visible result in a
- * class that could not be read stays preliminary, the safe direction.
+ * MYK9-2709, the shared rule: a result reads preliminary until its class is posted and the judge
+ * has initialled. Only a row with a result the caller can see carries the mark; the view nulls
+ * `result_status` for an exhibitor before posting, and an unscored row has no result. A visible
+ * result in a class that could not be read stays preliminary, the safe direction.
  */
 function isPreliminaryResult(row: EntryViewRow, classInfo: ClassDetail | undefined): boolean {
   if (!row.is_scored || row.result_status == null) return false;
-  return classInfo?.postedNotInitialled ?? true;
+  return !classInfo?.final;
 }
 
 async function executeGetEntryResults(

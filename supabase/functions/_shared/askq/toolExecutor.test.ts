@@ -229,8 +229,8 @@ describe('AskQ entry tools query columns that their results view actually has', 
           is_scored: true,
           element: 'Container',
           level: 'Novice',
-          // MYK9-2709: the fixture class is not posted, so nothing reads preliminary.
-          preliminary: false,
+          // MYK9-2709: the fixture class is neither posted nor initialled.
+          preliminary: true,
         },
       ]);
     }
@@ -280,10 +280,50 @@ describe('AskQ entry tools query columns that their results view actually has', 
     expect((result as { preliminary: boolean }[])[0]!.preliminary).toBe(!final);
   });
 
+  // MYK9-2709: staff see an unposted result, and it reads preliminary like any result not yet final.
+  it('marks a staff-visible result in a class not yet posted', async () => {
+    const { client } = fakeSupabase({
+      [ENTRY_RESULTS_VIEW]: [
+        {
+          armband: '42',
+          dog_call_name: 'Rex',
+          handler: 'Ann Handler',
+          entry_status: 'confirmed',
+          result_status: 'qualified',
+          search_time_seconds: '31.5',
+          total_faults: 0,
+          final_placement: 1,
+          is_scored: true,
+          class_id: 'class-1',
+        },
+      ],
+      classes: [
+        {
+          id: 'class-1',
+          element: 'Container',
+          level: 'Novice',
+          results_released_at: null,
+          judge_signed_off_at: null,
+        },
+      ],
+    });
+
+    const { result } = await executeTool(
+      'search_entries',
+      { dog_name: 'Rex' },
+      client,
+      '',
+      undefined,
+      undefined,
+      userContext
+    );
+
+    expect((result as { preliminary: boolean }[])[0]!.preliminary).toBe(true);
+  });
+
   it.each([
     ['an unscored entry in a posted class', false, 'pending', '2026-08-01T17:00:00Z'],
     ['a result the view masks because the class is not posted', true, null, null],
-    ['a staff-visible result in a class not yet posted', true, 'qualified', null],
   ])('does not mark %s', async (_case, isScored, resultStatus, postedAt) => {
     const { client } = fakeSupabase({
       [ENTRY_RESULTS_VIEW]: [

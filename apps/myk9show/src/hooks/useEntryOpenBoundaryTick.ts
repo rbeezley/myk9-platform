@@ -16,7 +16,7 @@ export function useEntryOpenBoundaryTick(
   entryCloseDate: string | null | undefined,
   timezone: string,
   times: EntryWindowTimes = {}
-): void {
+): number {
   const { entryOpenTime, entryCloseTime } = times;
   const [tick, setTick] = useState(0);
   useEffect(() => {
@@ -28,4 +28,5 @@ export function useEntryOpenBoundaryTick(
     const id = setTimeout(() => setTick(value => value + 1), Math.min(wait + 250, MAX_TIMEOUT_MS));
     return () => clearTimeout(id);
   }, [entryOpenDate, entryCloseDate, entryOpenTime, entryCloseTime, timezone, tick]);
+  return tick;
 }

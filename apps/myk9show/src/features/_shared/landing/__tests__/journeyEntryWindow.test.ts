@@ -7,15 +7,18 @@ import type { Show } from '@/types/show-types';
 import type { Trial } from '@/components/trials/types/trial.types';
 import { buildLandingData, buildJourneySteps } from '../landingData';
 import { buildLandingEntryWindow } from '../entryWindowLabels';
+import { resolveEntryWindow } from '@/features/_shared/entryWindowMoment';
 
 const window = buildLandingEntryWindow(
-  {
-    entryOpenDate: '2026-12-05T00:00:00+00:00',
-    entryOpenTime: '08:00:00',
-    entryCloseDate: '2026-12-19T00:00:00+00:00',
-    entryCloseTime: '17:00:00',
-  },
-  'America/Chicago'
+  resolveEntryWindow(
+    {
+      entryOpenDate: '2026-12-05T00:00:00+00:00',
+      entryOpenTime: '08:00:00',
+      entryCloseDate: '2026-12-19T00:00:00+00:00',
+      entryCloseTime: '17:00:00',
+    },
+    'America/Chicago'
+  )
 );
 
 const steps = () =>

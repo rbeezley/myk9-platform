@@ -3,8 +3,7 @@ import {
   formatEntryDay,
   formatEntryClock,
   formatEntryMoment,
-  resolveEntryWindow,
-  type EntryWindowFields,
+  type EntryWindow,
 } from '@/features/_shared/entryWindowMoment';
 
 /**
@@ -68,11 +67,9 @@ function momentLabels(
   };
 }
 
-export function buildLandingEntryWindow(
-  fields: EntryWindowFields,
-  timeZone: string
-): LandingEntryWindow {
-  const window = resolveEntryWindow(fields, timeZone);
+/** The landing's labels for the one window the page resolved. */
+export function buildLandingEntryWindow(window: EntryWindow): LandingEntryWindow {
+  const timeZone = window.timeZone;
   return {
     timeZone,
     closeTime: window.closeTime,

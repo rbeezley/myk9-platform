@@ -18,7 +18,8 @@ import {
   type PremiumRegistryStatementFact,
 } from '@/features/premium/premiumFacts';
 import { normalizeEntryLimit } from '@/features/premium/premiumEntryLimit';
-import { resolveShowEntryWindowZone } from '@/utils/entryWindowDate';
+import type { EntryWindow } from '@/features/_shared/entryWindowMoment';
+import { showEntryWindow } from './entryWindowContext';
 import { hasShowHappened } from './showResults';
 import { buildLandingEntryWindow, type LandingEntryWindow } from './entryWindowLabels';
 
@@ -259,7 +260,9 @@ export function buildLandingData(
   secretary?: { name: string | null; email: string | null } | null,
   clubOfficers?: ReadonlyArray<{ position: string; name: string }> | null,
   /** MYK9-2064: the Event Committee names (the show's own list, else the club's). */
-  committee?: ReadonlyArray<string> | null
+  committee?: ReadonlyArray<string> | null,
+  /** The window the page that owns the show resolved once; absent, it is read from the show alone. */
+  entryWindowInput?: EntryWindow
 ): LandingData {
   const liveExperience = show ? getLiveExperienceSnapshot(show) : null;
   // The same normalised template facts the premium PDF prints (features/premium/premiumFacts).
@@ -270,22 +273,7 @@ export function buildLandingData(
   // The show's window, never a trial's close date (MYK9-2686): the server gates on the show's,
   // and a show with no close day has no closing instant to advertise.
   const entryCloseDate = show?.entryCloseDate || null;
-  const entryWindow = buildLandingEntryWindow(
-    {
-      entryOpenDate: show?.entryOpenDate,
-      entryOpenTime: show?.entryOpenTime,
-      entryCloseDate,
-      entryCloseTime: show?.entryCloseTime,
-    },
-    resolveShowEntryWindowZone(
-      show,
-      allTrials.map(trial => ({
-        id: trial.id,
-        date: trial.trialDate,
-        timezone: trial.timezone,
-      }))
-    )
-  );
+  const entryWindow = buildLandingEntryWindow(entryWindowInput ?? showEntryWindow(show));
   const trialStartDate = show?.startDate ?? null;
   const trialEndDate = show?.endDate ?? null;
 

@@ -47,24 +47,3 @@ export function currentEntryWindowDate(
     : formatDateLocal(new Date());
   return parseCalendarDate(dateOnly);
 }
-
-/**
- * The zone a show's entry window is read in, from everything known about the show: the zone
- * stamped on it, else its own joined trials, else `fallbackTrials` (the landing's trial list).
- * The first two are what `getEntryStatus` uses, so a cold visit whose landing trial list is
- * still empty does not read an Eastern window for a Pacific show (MYK9-2686).
- */
-export function resolveShowEntryWindowZone(
-  show:
-    | {
-        entryWindowTimeZone?: string | null | undefined;
-        trials?: readonly EntryWindowTrial[] | null | undefined;
-      }
-    | null
-    | undefined,
-  fallbackTrials?: readonly EntryWindowTrial[] | null
-): string {
-  if (show?.entryWindowTimeZone) return show.entryWindowTimeZone;
-  if (show?.trials && show.trials.length > 0) return getEntryWindowTimezone(show.trials);
-  return getEntryWindowTimezone(fallbackTrials);
-}

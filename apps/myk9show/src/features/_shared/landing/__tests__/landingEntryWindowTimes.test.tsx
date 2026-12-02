@@ -46,6 +46,7 @@ const show = {
   entryOpenTime: '08:00:00',
   entryCloseDate: '2026-12-19T00:00:00+00:00',
   entryCloseTime: '17:00:00',
+  entryWindowTimeZone: 'America/Chicago',
   startDate: '2027-01-23',
   endDate: '2027-01-24',
 } as Show;

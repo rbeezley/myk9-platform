@@ -12,6 +12,8 @@ import type { Show } from '@/types/show-types';
 import { useShowOfficials } from '@/hooks/queries/useShowOfficials';
 import { pickLateEntryContact } from './lateEntryContactContext';
 import { useReplicatedClubName } from './useReplicatedClubName';
+import { useEntryOpenBoundaryTick } from '@/hooks/useEntryOpenBoundaryTick';
+import { useLandingEntryWindow } from './entryWindowContext';
 import { buildLandingData, type LandingData, type LandingJudgesState } from './landingData';
 
 export function useLandingShowData(
@@ -20,6 +22,15 @@ export function useLandingShowData(
   allTrials: Trial[]
 ): LandingData {
   const showId = show?.id ?? '';
+  // The one window the owning page resolved (MYK9-2686), and a tick at each boundary so the
+  // timeline's entry milestones are rebuilt from the clock, not frozen at the first render.
+  const entryWindow = useLandingEntryWindow(show);
+  const boundaryTick = useEntryOpenBoundaryTick(
+    show?.entryOpenDate,
+    show?.entryCloseDate,
+    entryWindow.timeZone,
+    { entryOpenTime: show?.entryOpenTime, entryCloseTime: show?.entryCloseTime }
+  );
   const { user, loading: authLoading } = useAuthContext();
   const isAuthenticatedUser = isAccountSession(user);
   const entriesQuery = useEntriesByShowQuery(
@@ -113,7 +124,8 @@ export function useLandingShowData(
       judgesState,
       secretary,
       clubOfficers,
-      committee
+      committee,
+      entryWindow
     );
     return data.clubName || !replicaClubName ? data : { ...data, clubName: replicaClubName };
   }, [
@@ -127,5 +139,7 @@ export function useLandingShowData(
     secretary,
     clubOfficers,
     committee,
+    entryWindow,
+    boundaryTick,
   ]);
 }

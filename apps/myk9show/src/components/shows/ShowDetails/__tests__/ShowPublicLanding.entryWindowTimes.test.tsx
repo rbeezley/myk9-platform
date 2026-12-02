@@ -3,12 +3,13 @@
  * closing MOMENT, read in the show's own zone, not the closing day. Real heritage page; the
  * rendered Enter link and note, not the hook's value.
  */
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from '@/test/utils/testUtils';
 import { ShowPublicLanding } from '../ShowPublicLanding';
 import type { Show } from '@/types/show-types';
 import type { Trial } from '@/components/trials/types/trial.types';
+import type { ClassInfo } from '@/components/shows/tabs/ClassesTab';
 
 const rpc = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/supabase', async importOriginal => {
@@ -49,6 +50,7 @@ const show = {
   entryOpenTime: '08:00:00',
   entryCloseDate: '2026-12-19T00:00:00+00:00',
   entryCloseTime: '17:00:00',
+  entryWindowTimeZone: 'America/Chicago',
   startDate: '2027-01-23',
   endDate: '2027-01-24',
 } as unknown as Show;
@@ -118,6 +120,7 @@ describe('ShowPublicLanding on a cold visit (MYK9-2686)', () => {
     vi.setSystemTime(new Date('2026-12-19T23:30:00Z'));
     const pacificShow = {
       ...show,
+      entryWindowTimeZone: undefined,
       trials: [
         {
           id: 'trial-1',
@@ -137,5 +140,98 @@ describe('ShowPublicLanding on a cold visit (MYK9-2686)', () => {
     );
     expect(await screen.findByText(PAUSED_NOTE)).toBeInTheDocument();
     expect(container.querySelector(`a[href="${ENTER_HREF}"]`)).not.toBeNull();
+  });
+});
+
+describe('ShowPublicLanding with offered classes loaded (MYK9-2686)', () => {
+  beforeEach(() => {
+    rpc.mockReset();
+    rpc.mockResolvedValue({ data: [SHOW_ID], error: null });
+    vi.useFakeTimers({ toFake: ['Date'] });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('keeps a Pacific show in Pacific time once classes rebuild the preview trials without zones', async () => {
+    // 23:30 UTC: closed by an Eastern clock, still open by the Pacific one.
+    vi.setSystemTime(new Date('2026-12-19T23:30:00Z'));
+    const pacificShow = {
+      ...show,
+      entryWindowTimeZone: undefined,
+      trials: [{ id: 'trial-1', date: '2027-01-23', timezone: 'America/Los_Angeles' }],
+    } as unknown as Show;
+    const zoneless = { ...trial, timezone: undefined } as unknown as Trial;
+    const offeredClasses = [
+      {
+        id: 'class-1',
+        name: 'Novice Containers',
+        element: 'Container',
+        level: 'Novice',
+        section: 'A',
+        trialId: 'trial-1',
+      },
+    ] as unknown as ClassInfo[];
+    const { container } = render(
+      <ShowPublicLanding
+        show={pacificShow}
+        landingTrials={[zoneless]}
+        offeredClasses={offeredClasses}
+        hasEntryClassInventory
+        entryPendingReason={undefined}
+      />
+    );
+    expect(await screen.findByText(PAUSED_NOTE)).toBeInTheDocument();
+    expect(container.querySelector(`a[href="${ENTER_HREF}"]`)).not.toBeNull();
+  });
+});
+
+describe('a mounted landing across the closing instant (MYK9-2686)', () => {
+  beforeEach(() => {
+    rpc.mockReset();
+    rpc.mockResolvedValue({ data: [SHOW_ID], error: null });
+    vi.useFakeTimers({
+      toFake: [
+        'Date',
+        'setTimeout',
+        'clearTimeout',
+        'requestAnimationFrame',
+        'cancelAnimationFrame',
+      ],
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('flips "Entries close" to done and removes Enter without remounting', async () => {
+    // Dec 19 16:59:30 CST = 22:59:30 UTC; closes at 17:01:00 CST.
+    vi.setSystemTime(new Date('2026-12-19T22:59:30Z'));
+    const headline = { ...show, style: 'headline' } as unknown as Show;
+    const { container } = render(
+      <ShowPublicLanding
+        show={headline}
+        landingTrials={[trial]}
+        hasEntryClassInventory
+        entryPendingReason={undefined}
+      />
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    const closeStep = () =>
+      Array.from(container.querySelectorAll('.step')).find(step =>
+        step.textContent?.includes('Entries close')
+      );
+    expect(closeStep()).not.toHaveClass('done');
+    expect(container.querySelector(`a[href="${ENTER_HREF}"]`)).not.toBeNull();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2 * 60 * 1000);
+    });
+    expect(closeStep()).toHaveClass('done');
+    expect(container.querySelector(`a[href="${ENTER_HREF}"]`)).toBeNull();
   });
 });

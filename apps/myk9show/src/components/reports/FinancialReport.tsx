@@ -6,8 +6,9 @@ import { formatFee } from '@/utils/format';
 import { formatArmbandDisplay } from '@/utils/armbandUtils';
 // Wired to the shared financial source of truth (unified-financial-dashboard,
 // MYK9-54, task 2.5). The barrel re-exports the SAME closeout math from
-// financialReportTotals — the renderer stays synchronous and pure and its output
-// is byte-unchanged; parity is guarded by financialReportParity.test.ts.
+// financialReportTotals; the renderer stays synchronous and pure. Since MYK9-2708
+// it carries the money of pulled and withdrawn entries too (owner decision), so
+// it matches the cash box; parity is guarded by financialReportParity.test.ts.
 import {
   calculateFinancialReportTotals,
   type FinancialReportBucket,
@@ -69,6 +70,13 @@ export const FinancialReport: React.FC<ReportProps> = ({
 
       {unresolvedWarning}
 
+      {totals.lines.some(line => !line.countsAsEntry) && (
+        <p className="report-subtitle">
+          Entries counts the dogs still entered. The money columns also include fees kept or
+          refunded for pulled and withdrawn entries.
+        </p>
+      )}
+
       <FinancialSummaryTable summary={totals.summary} />
 
       <BreakdownTable
@@ -114,7 +122,7 @@ export const FinancialReport: React.FC<ReportProps> = ({
                           })
                         : '—'}
                     </td>
-                    <td>{formatStatus(line.paymentStatus)}</td>
+                    <td>{formatLineStatus(line)}</td>
                     <td>{line.paymentLabel}</td>
                     <td>{formatFee(line.gross)}</td>
                     <td>{line.discount > 0 ? formatFee(line.discount) : '—'}</td>
@@ -216,6 +224,20 @@ function BreakdownTable({
       </table>
     </div>
   );
+}
+
+// MYK9-2708: a line that carries money but is not an entry says why.
+const NOT_COUNTED_LABELS: Record<string, string> = {
+  scratched: 'Pulled',
+  withdrawn: 'Withdrawn',
+};
+
+function formatLineStatus(line: FinancialReportLine): string {
+  const payment = formatStatus(line.paymentStatus);
+  if (line.countsAsEntry) return payment;
+  const why =
+    NOT_COUNTED_LABELS[line.entry.entryStatus?.trim().toLowerCase() ?? ''] ?? 'Not accepted';
+  return `${payment} · ${why}`;
 }
 
 function formatStatus(status: string | null | undefined): string {

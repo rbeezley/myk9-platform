@@ -42,8 +42,8 @@ function entry(overrides: Partial<ReportEntry>): ReportEntry {
 }
 
 // A representative show: paid check/cash, discounted, pending, waived, partial +
-// full refund, PLUS records the printable report intentionally excludes
-// (withdrawn-after-payment, scratched, not accepted).
+// full refund, PLUS lifecycle records: a paid withdrawal (printed for its money,
+// not counted as an entry), an unpaid pull and a not-accepted entry (left off).
 const SHOW_ENTRIES: ReportEntry[] = [
   entry({
     id: 'check',
@@ -97,7 +97,7 @@ const SHOW_ENTRIES: ReportEntry[] = [
     enrollmentPaymentStatus: PaymentStatus.PAID_BY_CHECK,
     trialNumber: '3',
   }),
-  // Records EXCLUDED from the printable report but still financially active:
+  // Lifecycle records: printed only when they carry money (MYK9-2708).
   entry({
     id: 'paid-withdrawn',
     entryStatus: 'withdrawn',
@@ -131,7 +131,10 @@ describe('financial report parity (task 2.4)', () => {
       projection.lines.filter(line => line.includedInPrintableReport)
     );
 
-    expect(included.entryCount).toBe(report.count);
+    const counted = projection.lines.filter(
+      line => line.includedInPrintableReport && line.countsAsEntry
+    );
+    expect(counted.length).toBe(report.count);
     expect(included.grossCents).toBe(dollarsToCents(report.gross));
     expect(included.discountCents).toBe(dollarsToCents(report.discount));
     expect(included.waivedCents).toBe(dollarsToCents(report.waived));
@@ -141,17 +144,19 @@ describe('financial report parity (task 2.4)', () => {
     expect(included.netRetainedCents).toBe(dollarsToCents(report.netRetained));
   });
 
-  it('projection is strictly broader: withdrawn-after-payment revenue is retained but excluded from the report', () => {
+  it('the printable report carries every dollar the projection holds (MYK9-2708)', () => {
     const report = calculateFinancialReportTotals(SHOW_ENTRIES).summary;
     const projection = calculateEntryAccounting(SHOW_ENTRIES);
 
-    // The paid-then-withdrawn entry ($55) is collected in the projection totals
-    // but NOT in the printable report.
-    expect(projection.totals.collectedCents).toBeGreaterThan(dollarsToCents(report.collected));
-    expect(projection.totals.collectedCents - projection.printableReportTotals.collectedCents).toBe(
-      dollarsToCents(55)
+    // The paid-then-withdrawn entry's $55 is on the report too; only lines with
+    // no money (the unpaid pull, the not-accepted entry) are left off.
+    expect(projection.printableReportTotals.collectedCents).toBe(projection.totals.collectedCents);
+    expect(projection.printableReportTotals.refundedCents).toBe(projection.totals.refundedCents);
+    expect(projection.printableReportTotals.netRetainedCents).toBe(
+      projection.totals.netRetainedCents
     );
     expect(projection.totals.entryCount).toBe(SHOW_ENTRIES.length);
     expect(projection.printableReportTotals.entryCount).toBe(report.count);
+    expect(report.count).toBe(SHOW_ENTRIES.length - 3);
   });
 });

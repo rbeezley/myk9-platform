@@ -1,11 +1,11 @@
 // Cent-based accounting projection for every financially active entry
 // (unified-financial-dashboard, MYK9-54, task 2.1).
 //
-// This is the primary record of club revenue. Unlike the printable Financial
-// Report — which intentionally EXCLUDES lifecycle statuses such as withdrawn and
-// scratched (see financialReportTotals.EXCLUDED_CURRENT_STATUSES) — this
-// projection includes EVERY financially active entry: paid-then-withdrawn,
-// refunded, waived, cash, and check records all keep their money facts.
+// This is the primary record of club revenue. It includes EVERY financially
+// active entry: paid-then-withdrawn, refunded, waived, cash, and check records
+// all keep their money facts. The printable Financial Report carries the same
+// money (MYK9-2708) but leaves off lines with nothing to show: an unpaid
+// withdrawal, a not-accepted entry, the superseded half of a move-up.
 //
 // DRY / single source of truth: the per-line money math is NOT re-derived here.
 // Each line delegates to `buildFinancialReportLine` (the exact rule set the
@@ -21,6 +21,7 @@ import {
   buildFinancialReportLine,
   calculateFinancialReportTotals,
   isEntryIncludedInFinancialReport,
+  isLineOnFinancialReport,
   type FinancialReportBucket,
 } from '@/components/reports/financialReportTotals';
 
@@ -45,11 +46,13 @@ export interface EntryAccountingLine {
   waivedCents: number;
   netRetainedCents: number;
   /**
-   * True when this entry falls inside the printable Financial Report's filtered
-   * set for the given mode. A paid-then-withdrawn entry is `false` here yet still
-   * carries its collected/refunded cents in the projection totals.
+   * True when this line is printed on the Financial Report. A paid-then-withdrawn
+   * entry is printed for its money (MYK9-2708); an unpaid one is not.
    */
   includedInPrintableReport: boolean;
+  /** False for a pulled, withdrawn or not-accepted entry: it adds nothing to the
+   *  report's entry count even when its money is printed. */
+  countsAsEntry: boolean;
 }
 
 /** Cent-based totals across a set of accounting lines. */
@@ -95,7 +98,8 @@ export function buildEntryAccountingLine(
     outstandingCents: dollarsToCents(line.outstanding),
     waivedCents: dollarsToCents(line.waived),
     netRetainedCents: dollarsToCents(line.netRetained),
-    includedInPrintableReport: isEntryIncludedInFinancialReport(entry),
+    includedInPrintableReport: isLineOnFinancialReport(line),
+    countsAsEntry: isEntryIncludedInFinancialReport(entry),
   };
 }
 
@@ -146,13 +150,13 @@ export function centifyReportBucket(bucket: FinancialReportBucket): EntryAccount
  * Build the full cent-based accounting projection.
  *
  * `totals` covers every financially active entry; `printableReportTotals` covers
- * only the printable report's filtered subset (delegated to the report function
+ * only the lines the printable report prints (delegated to the report function
  * so closeout parity holds by construction).
  */
 export function calculateEntryAccounting(entries: ReportEntry[]): EntryAccountingProjection {
-  // MYK9-639: one line per RUN, dollars from the root. `totals` is still the
-  // broader figure (it keeps withdrawn/scratched, which the printable report
-  // filters out) — what it no longer does is count a move-up pair twice.
+  // MYK9-639: one line per RUN, dollars from the root, so a move-up pair is
+  // never counted twice. `totals.entryCount` counts every line, including
+  // withdrawn and pulled ones the report's entry count leaves out.
   const attribution = buildMoneyAttribution(entries);
   const lines = attribution.live.map(entry =>
     buildEntryAccountingLine(entry, attribution.rootById.get(entry.id) ?? entry)

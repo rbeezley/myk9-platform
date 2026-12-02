@@ -37,6 +37,12 @@ export interface FinancialReportLine {
    * move-up printed "Pending" under a summary that said paid in full).
    */
   paymentStatus: string;
+  /**
+   * False for a pulled, withdrawn or not-accepted entry. Its money stays in the
+   * totals (the secretary counts the cash box against this report), but the dog
+   * is not an entry, so it adds nothing to `count` (MYK9-2708).
+   */
+  countsAsEntry: boolean;
 }
 
 export interface FinancialReportBucket {
@@ -134,6 +140,10 @@ function getEffectivePaymentStatus(entry: ReportEntry): string {
 }
 
 /**
+ * Whether the entry counts as an ENTRY (the `count` columns). A pulled or
+ * withdrawn entry does not, but its money still reaches the report through
+ * `calculateFinancialReportTotals` (MYK9-2708).
+ *
  * MYK9-718: there is no "waitlisted entries" mode. A waitlisted dog is a
  * `waitlist_entries` row, never an `entries` row (the status CHECK has no
  * waitlist value), and it carries no money, so a waitlist variant of this
@@ -244,7 +254,20 @@ export function buildFinancialReportLine(
     netRetained,
     paymentLabel: getFinancialPaymentLabel(moneyRoot),
     paymentStatus: getEffectivePaymentStatus(moneyRoot),
+    countsAsEntry: isEntryIncludedInFinancialReport(entry),
   };
+}
+
+/**
+ * A line belongs on the report when it counts as an entry, or when it carries
+ * money the club took or gave back: a pulled fee is kept, a withdrawal may be
+ * refunded (MYK9-2708). The superseded half of a move-up never does: its money
+ * already reaches the report through its live descendant (MYK9-639).
+ */
+export function isLineOnFinancialReport(line: FinancialReportLine): boolean {
+  if (line.countsAsEntry) return true;
+  if (normalize(line.entry.entryStatus) === 'moved') return false;
+  return line.collected > 0 || line.refunded > 0;
 }
 
 function emptyBucket(label: string): FinancialReportBucket {
@@ -262,7 +285,7 @@ function emptyBucket(label: string): FinancialReportBucket {
 }
 
 function addLine(bucket: FinancialReportBucket, line: FinancialReportLine): void {
-  bucket.count += 1;
+  if (line.countsAsEntry) bucket.count += 1;
   bucket.gross += line.gross;
   bucket.discount += line.discount;
   bucket.waived += line.waived;
@@ -293,8 +316,8 @@ export function calculateFinancialReportTotals(entries: ReportEntry[]): Financia
   // from. Filtering before this would throw away the roots.
   const attribution = buildMoneyAttribution(entries);
   const lines = attribution.live
-    .filter(entry => isEntryIncludedInFinancialReport(entry))
-    .map(entry => buildFinancialReportLine(entry, attribution.rootById.get(entry.id) ?? entry));
+    .map(entry => buildFinancialReportLine(entry, attribution.rootById.get(entry.id) ?? entry))
+    .filter(isLineOnFinancialReport);
   const summary = emptyBucket('Total');
   const paymentMap = new Map<string, FinancialReportBucket>();
   const trialMap = new Map<string, FinancialReportBucket>();

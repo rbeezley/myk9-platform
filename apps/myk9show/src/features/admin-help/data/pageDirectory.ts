@@ -264,7 +264,8 @@ export const pageDirectory: readonly PageEntry[] = [
   {
     path: '/shows/:showId/results',
     title: 'Results',
-    description: 'Verify, release and hide class results. Make a whole show private in Edit show.',
+    description:
+      "Verify, release and hide class results. To keep a whole show's results private, use Edit show.",
     roles: [UserRole.SECRETARY, UserRole.SITE_ADMIN],
     classification: 'critical-path',
     category: 'Results',

@@ -105,6 +105,11 @@ export interface GeneratedPremium {
     venue: string | null;
     entryOpenDate: string | null;
     entryCloseDate: string | null;
+    /** MYK9-2678: shows.entry_open_time / entry_close_time (HH:MM[:SS]); absent on an older premium. */
+    entryOpenTime?: string | null;
+    entryCloseTime?: string | null;
+    /** MYK9-2678: the IANA zone those times are read in (the first trial's, else America/New_York). */
+    entryWindowTimeZone?: string | null;
     preEntryFee: number | null;
     dayOfFee: number | null;
     acceptChecks: boolean;

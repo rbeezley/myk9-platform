@@ -31,6 +31,7 @@ import type { GeneratedPremium, PremiumSupplemental } from '@/types/premium-type
 import { makeClassComparator } from './pdf/bodies/classOrder';
 import { premiumRecordingFeeText } from './premiumRecordingFeeStatement';
 import { premiumEntryLimitText } from './premiumEntryLimit';
+import { buildEntryWindowFacts } from './premiumEntryWindow';
 import {
   premiumClassChangeText,
   premiumTrialClassFeeText,
@@ -369,7 +370,7 @@ export interface PremiumFacts {
   /** The registry's fixed statement (AKC scouting, ASCA §1.5 statements); null for UKC. */
   scoutingStatement: PremiumRegistryStatementFact | null;
   entry: {
-    /** Long display dates, null when unset. */
+    /** Day, time and zone (MYK9-2678), e.g. "Monday, December 5, 2026, 8:00 AM Eastern"; null when unset. */
     opens: string | null;
     closes: string | null;
   };
@@ -447,10 +448,7 @@ export function buildPremiumFacts(
         : [],
     withdrawalPolicy: buildWithdrawalPolicyFact(show.withdrawal),
     scoutingStatement: buildScoutingStatementFact(registry),
-    entry: {
-      opens: show.entryOpenDate ? formatPremiumDate(show.entryOpenDate) : null,
-      closes: show.entryCloseDate ? formatPremiumDate(show.entryCloseDate) : null,
-    },
+    entry: buildEntryWindowFacts(show),
     secretary: {
       name: secretary.name,
       email: secretary.email,

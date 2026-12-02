@@ -118,6 +118,27 @@ async function readFactsChanged(
   }
 }
 
+/**
+ * MYK9-2678: a change to what a premium PRINTS (the entry times and zone) moves no show timestamp,
+ * so a premium the timestamp rule calls current would never be compared. The facts are read once
+ * per show per page load for it and the verdict kept, so a premium published before such a change
+ * reads as stale and republish is offered without a facts read every minute. A null (unknown) is
+ * not kept, so the next refetch tries again.
+ */
+const currentPremiumVerdicts = new Map<string, boolean>();
+
+async function readFactsChangedOnce(
+  showId: string,
+  publishedFingerprint: string
+): Promise<boolean | null> {
+  const key = `${showId}:${publishedFingerprint}`;
+  const known = currentPremiumVerdicts.get(key);
+  if (known !== undefined) return known;
+  const verdict = await readFactsChanged(showId, publishedFingerprint);
+  if (verdict !== null) currentPremiumVerdicts.set(key, verdict);
+  return verdict;
+}
+
 export async function fetchPublishInfo(showId: string): Promise<PublishInfo> {
   // Direct query bypasses the IndexedDB-replicated show row, which doesn't
   // include the post-189 premium-publish columns. Read-only and cheap.
@@ -164,8 +185,10 @@ export async function fetchPublishInfo(showId: string): Promise<PublishInfo> {
       updatedAt,
     }) === 'published-stale';
   const factsChanged =
-    hasPublishedPremium && publishedFingerprint && timestampSaysStale
-      ? await readFactsChanged(showId, publishedFingerprint)
+    hasPublishedPremium && publishedFingerprint
+      ? timestampSaysStale
+        ? await readFactsChanged(showId, publishedFingerprint)
+        : await readFactsChangedOnce(showId, publishedFingerprint)
       : null;
   return {
     publishedLocator: legacyPublishedUrl,

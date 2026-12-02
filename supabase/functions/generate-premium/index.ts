@@ -28,6 +28,7 @@ import {
   type PremiumScheduleTrialRow,
 } from './liveTrials.ts';
 import { premiumTemplateTrialType } from './showSummary.ts';
+import { showTimeZoneFromTrials, type ShowTrialZoneRow } from '../_shared/showTimeZone.ts';
 import { resolvePremiumStyle, SHOW_STYLE_COLUMN } from './premiumStyle.ts';
 
 interface GeneratePremiumPayload {
@@ -86,14 +87,14 @@ handle<GeneratePremiumPayload>(
       .select(
         `
         id, name, organization, start_date, end_date, location, venue_name, city, state, ${SHOW_STYLE_COLUMN},
-        entry_open_date, entry_close_date, pre_entry_fee, day_of_show_fee,
+        entry_open_date, entry_close_date, entry_open_time, entry_close_time, pre_entry_fee, day_of_show_fee,
         accept_check_payments, accept_cash_payments, max_total_entries, club_id, experience_published_content,
         allow_waitlist, allow_class_changes_after_close,
         asca_sanction_status, scents_by_level, spectators_policy, photographer_contact,
         ${PREMIUM_SHOW_WITHDRAWAL_COLUMNS},
         clubs(name, logo_url, ${PREMIUM_CLUB_WITHDRAWAL_COLUMNS}),
         trials(
-          id, name, date, planned_start_time, event_number, trial_type, registry_id, status,
+          id, name, date, timezone, planned_start_time, event_number, trial_type, registry_id, status,
           deleted_at,
           classes(id, name, level, element, section, status, deleted_at, entry_fee, allow_waitlist)
         )
@@ -253,6 +254,11 @@ handle<GeneratePremiumPayload>(
         venue: show.location,
         entryOpenDate: show.entry_open_date,
         entryCloseDate: show.entry_close_date,
+        // MYK9-2678: the clock times and the zone they are read in (the first trial's, else
+        // America/New_York: the rule the server uses to decide the window).
+        entryOpenTime: show.entry_open_time,
+        entryCloseTime: show.entry_close_time,
+        entryWindowTimeZone: showTimeZoneFromTrials(show.trials as ShowTrialZoneRow[] | null),
         preEntryFee: show.pre_entry_fee,
         dayOfFee: show.day_of_show_fee,
         acceptChecks: show.accept_check_payments,

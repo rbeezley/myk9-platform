@@ -145,3 +145,35 @@ describe('premiumFactsFingerprint (MYK9-2645)', () => {
     });
   });
 });
+
+describe('premiumFactsFingerprint: entry window times and zone (MYK9-2678)', () => {
+  const published = (): GeneratedPremium => {
+    const premium = withTrial();
+    premium.show.entryOpenDate = '2026-04-01';
+    premium.show.entryCloseDate = '2026-05-15';
+    return premium;
+  };
+
+  it('differs from the fingerprint of a premium published before the times existed', async () => {
+    const before = published();
+    const after = published();
+    after.show.entryOpenTime = '00:00:00';
+    after.show.entryCloseTime = '23:59:00';
+    after.show.entryWindowTimeZone = 'America/New_York';
+    expect(await premiumFactsFingerprint(before)).not.toBe(await premiumFactsFingerprint(after));
+  });
+
+  it.each([
+    ['the opening time', (p: GeneratedPremium) => void (p.show.entryOpenTime = '08:00:00')],
+    ['the closing time', (p: GeneratedPremium) => void (p.show.entryCloseTime = '17:00:00')],
+    ['the zone', (p: GeneratedPremium) => void (p.show.entryWindowTimeZone = 'America/Chicago')],
+  ])('changes with %s', async (_label, edit) => {
+    const base = published();
+    base.show.entryOpenTime = '00:00:00';
+    base.show.entryCloseTime = '23:59:00';
+    base.show.entryWindowTimeZone = 'America/New_York';
+    const next = structuredClone(base);
+    edit(next);
+    expect(await premiumFactsFingerprint(base)).not.toBe(await premiumFactsFingerprint(next));
+  });
+});

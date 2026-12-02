@@ -225,3 +225,66 @@ describe('judge facts (MYK9-2067)', () => {
     expect(facts.trials[0]?.judges[0]?.classes).toEqual([]);
   });
 });
+
+describe('entry window day, time and zone (MYK9-2678)', () => {
+  function withWindow(
+    open: string | null | undefined,
+    close: string | null | undefined,
+    zone: string | null | undefined
+  ): GeneratedPremium {
+    const premium = generatedPremium();
+    premium.show.entryOpenDate = '2026-12-01';
+    premium.show.entryCloseDate = '2026-12-05';
+    premium.show.entryOpenTime = open;
+    premium.show.entryCloseTime = close;
+    premium.show.entryWindowTimeZone = zone;
+    return premium;
+  }
+
+  it('prints the day, the time and the zone', () => {
+    const { entry } = buildPremiumFacts(withWindow('08:00:00', '17:30', 'America/Chicago'));
+    expect(entry.opens).toBe('Tuesday, December 1, 2026, 8:00 AM Central');
+    expect(entry.closes).toBe('Saturday, December 5, 2026, 5:30 PM Central');
+  });
+
+  it('prints midnight and 11:59 PM, never leaving them out', () => {
+    const { entry } = buildPremiumFacts(withWindow('00:00:00', '23:59:00', null));
+    expect(entry.opens).toBe('Tuesday, December 1, 2026, 12:00 AM Eastern');
+    expect(entry.closes).toBe('Saturday, December 5, 2026, 11:59 PM Eastern');
+  });
+
+  it('names each US zone in plain words', () => {
+    const zones = {
+      'America/New_York': 'Eastern',
+      'America/Chicago': 'Central',
+      'America/Denver': 'Mountain',
+      'America/Phoenix': 'Mountain',
+      'America/Los_Angeles': 'Pacific',
+      'America/Anchorage': 'Alaska',
+    };
+    for (const [zone, name] of Object.entries(zones)) {
+      expect(buildPremiumFacts(withWindow('09:00', '17:00', zone)).entry.closes).toBe(
+        `Saturday, December 5, 2026, 5:00 PM ${name}`
+      );
+    }
+  });
+
+  it('reads an unrecognised zone as the Eastern default the server uses', () => {
+    expect(buildPremiumFacts(withWindow('09:00', '17:00', 'Mars/Olympus')).entry.closes).toBe(
+      'Saturday, December 5, 2026, 5:00 PM Eastern'
+    );
+  });
+
+  it('keeps the day alone on a premium generated before the times existed', () => {
+    const { entry } = buildPremiumFacts(withWindow(undefined, undefined, undefined));
+    expect(entry.opens).toBe('Tuesday, December 1, 2026');
+    expect(entry.closes).toBe('Saturday, December 5, 2026');
+  });
+
+  it('has nothing to print without a date', () => {
+    const premium = withWindow('09:00', '17:00', 'America/Chicago');
+    premium.show.entryOpenDate = null;
+    premium.show.entryCloseDate = null;
+    expect(buildPremiumFacts(premium).entry).toEqual({ opens: null, closes: null });
+  });
+});

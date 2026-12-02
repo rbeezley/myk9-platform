@@ -1,5 +1,4 @@
 import { Page, Text, View } from '@react-pdf/renderer';
-import { formatPremiumDate } from '../pdfStyles';
 import type { CoverContext } from './coverContext';
 import { PdfFooter } from '../PdfFooter';
 
@@ -22,7 +21,7 @@ export function renderPosterCover(ctx: CoverContext) {
   const { t, data, facts, dateRange, club, venue, org } = ctx;
   const headlineLines = composeHeadlineLines(facts.showName, facts.startDate);
   const meta = composeMetaStrip(ctx);
-  const closing = composeClosing(data.show.entryCloseDate);
+  const closing = composeClosing(facts.entry.closes);
 
   return (
     <Page size="LETTER" style={{ backgroundColor: t.surfaceColor, padding: 0 }}>
@@ -158,9 +157,9 @@ export function renderPosterCover(ctx: CoverContext) {
               <Text
                 style={{
                   fontFamily: t.displayFont,
-                  fontSize: 18,
+                  fontSize: 13,
                   color: t.surfaceColor,
-                  lineHeight: 1.05,
+                  lineHeight: 1.2,
                 }}
               >
                 {closing.date}
@@ -266,8 +265,8 @@ interface ClosingDisplay {
   date: string | null;
 }
 
-// Entry open and close TIMES are not printed on any premium until MYK9-2613 is decided: the show
-// form asks for them but does not store them, and the stored value is a calendar day, never a time.
-export function composeClosing(entryCloseDate: string | null): ClosingDisplay {
-  return { date: entryCloseDate ? formatPremiumDate(entryCloseDate) : null };
+// The closing moment is the premium facts' own text (MYK9-2678): the day, the time and the zone,
+// midnight included. It is long, so the card sets it smaller than a bare date.
+export function composeClosing(closes: string | null): ClosingDisplay {
+  return { date: closes };
 }

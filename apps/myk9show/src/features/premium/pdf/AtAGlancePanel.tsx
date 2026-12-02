@@ -4,6 +4,7 @@ import { compareLevelsByProgression } from './bodies/classOrder';
 import type { RegistryId } from '@/features/registries';
 import type { StyleTokens } from './pdfStyles';
 import { formatPremiumDate } from './pdfStyles';
+import { buildPremiumFacts } from '../premiumFacts';
 
 interface Props {
   data: GeneratedPremium;
@@ -142,12 +143,9 @@ function buildRows(data: GeneratedPremium): Row[] {
     rows.push({ label: 'Sanctioning', value: data.org });
   }
 
-  if (data.show.entryCloseDate) {
-    rows.push({
-      label: 'Entries Close',
-      value: formatPremiumDate(data.show.entryCloseDate),
-    });
-  }
+  // MYK9-2678: the facts' text, so the closing time and zone print with the day.
+  const closes = buildPremiumFacts(data).entry.closes;
+  if (closes) rows.push({ label: 'Entries Close', value: closes });
 
   return rows;
 }

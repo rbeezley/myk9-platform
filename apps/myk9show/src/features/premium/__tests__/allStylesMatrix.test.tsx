@@ -152,3 +152,55 @@ describe('No day-of fee prints no day-of line (MYK9-2644)', () => {
     expect(text).toMatch(/\$\s*25/);
   });
 });
+
+// MYK9-2678: every style prints the opening and closing day, clock time and zone, midnight
+// included. A chosen 12:00 AM opening and a backfilled show (12:00 AM / 11:59 PM) both print.
+const ENTRY_WINDOW_CASES: Array<{
+  open: string;
+  close: string;
+  zone: string | null;
+  opens: string;
+  closes: string;
+}> = [
+  {
+    open: '08:00:00',
+    close: '17:00:00',
+    zone: 'America/Chicago',
+    opens: 'wednesday,april1,2026,8:00amcentral',
+    closes: 'friday,may15,2026,5:00pmcentral',
+  },
+  {
+    // A chosen 12:00 AM opening.
+    open: '00:00:00',
+    close: '17:00:00',
+    zone: 'America/Los_Angeles',
+    opens: 'wednesday,april1,2026,12:00ampacific',
+    closes: 'friday,may15,2026,5:00pmpacific',
+  },
+  {
+    // A backfilled show: 12:00 AM / 11:59 PM, no trial zone.
+    open: '00:00:00',
+    close: '23:59:00',
+    zone: null,
+    opens: 'wednesday,april1,2026,12:00ameastern',
+    closes: 'friday,may15,2026,11:59pmeastern',
+  },
+];
+
+const ENTRY_WINDOW_MATRIX = ALL_STYLES.flatMap(style =>
+  ORGS.flatMap(org => ENTRY_WINDOW_CASES.map(c => [style, org, c] as const))
+);
+
+describe('Every style prints the entry window day, time and zone (MYK9-2678)', () => {
+  it.each(ENTRY_WINDOW_MATRIX)('style=%s org=%s %o', (style, org, c) => {
+    const premium = makePremium(org, style);
+    premium.show.entryOpenTime = c.open;
+    premium.show.entryCloseTime = c.close;
+    premium.show.entryWindowTimeZone = c.zone;
+    const text = (renderTemplate(org, premium, false).getByTestId('pdf-document').textContent ?? '')
+      .replace(/\s+/g, '')
+      .toLowerCase();
+    expect(text).toContain(c.opens);
+    expect(text).toContain(c.closes);
+  });
+});

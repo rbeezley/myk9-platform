@@ -4,92 +4,111 @@
 
 Tracking: MYK9-2710, MYK9-2723
 
-Follows MYK9-2708 (PR #4725, merged after a convergence stop). Money work: no batch, independent review on every PR.
+Follows MYK9-2708 (PR #4725, merged after a convergence stop). This is money work: no batching, and every PR gets an independent review.
 
 ## Why this is a plan, not a patch
 
-Two fixes to the printable Financial Report in one week, both money. Round 2 of #4725 tried to hand a form's desk refund out to its entries and failed review three ways (wrong trial, phantom refunds after a repay, an unpaid sibling took the refund). The cause is the shape, not the code.
+The printable Financial Report had two money fixes in one week. In round 2, #4725 tried to share a form's desk refund out among its entries. Review failed it three ways: the refund landed on the wrong trial, a repay printed phantom refunds, and an unpaid sibling took the refund. The fault is in the shape, not in one line of code.
 
 ## The existing design, and why it is that way
 
-- `calculateFinancialReportTotals` (`components/reports/financialReportTotals.ts`) builds one line per entry with `buildFinancialReportLine` and sums the lines. It dates from 2026-07-08 (`53a8e09745`, "secretary financial closeout totals"). Back then all money lived on the entry, and `9524b3852f` only added the form's `payment_status` as a fallback.
-- The money then moved to the entry form, and the report never followed:
-  - `show_payments` (MYK9-677, 2026-09-25): one row per cash or check payment, refund or reversal. Method is cash or check only.
-  - The entries cascade (MYK9-773, MYK9-1961): a form-level refund stamps every desk-paid entry `refunded` with no amount, unpaid siblings included. A later payment does not reopen them.
-  - `card_covered_cents` (MYK9-1637, 2026-11-01): card money stays per entry (`entries.card_paid`, plus the Stripe refund stamp `entries.refund_amount`). Desk money is `enrollments.paid_amount - refund_amount`. Money received on a form = desk net + card.
-- MYK9-54 (`docs/archive/superpowers/specs/2026-07-13-unified-financial-dashboard-design.md`) made the report a "fee book" that left removed dogs out. MYK9-2708's owner decision (option 1) reversed that for the printable report: all money is in, and removed dogs stay out of the entry count. `hasOwnMoney` keeps cascaded lines off because the entry cannot say what the dog kept.
-- Sections are keyed by `line.entry.handler` (`FinancialReport.tsx`). The handler is the dog's runner, not the person who paid.
-- Units: `enrollments.total_amount` and `card_covered_cents` are integer cents. `paid_amount`, `refund_amount`, `show_payments.amount` and `entries.entry_fee` are dollars (production, all paid forms). One conversion helper, tested in both directions.
+- **One line per entry, summed.** `calculateFinancialReportTotals` (`components/reports/financialReportTotals.ts`) builds a line per entry with `buildFinancialReportLine` and adds the lines up. It dates from 2026-07-08 (`53a8e09745`), when all money lived on the entry. `9524b3852f` only added the form's `payment_status` as a fallback.
+- **The money then moved to the entry form, and the report never followed:**
+  - `show_payments` (MYK9-677) has one signed row for each cash or check payment, refund or reversal.
+  - The cascade (MYK9-773/1961) stamps desk-paid entries `refunded` with no amount, unpaid siblings included.
+  - Card money (MYK9-1637) is held per entry. `card_paid` means "succeeded Stripe order and no refund stamp", so it is false once Stripe refunds even part of an entry. `card_covered_cents` counts deleted entries too.
+  - "Paid in Full: Online" (`mark_enrollment_paid_online`) sets `paid_online` and writes no money column and no ledger row.
+- **Removed dogs.** MYK9-54 made the report a "fee book" that left removed dogs out. MYK9-2708 (owner option 1) put their money back in, while keeping them out of the entry count. `hasOwnMoney` exists only because an entry cannot say what a desk-paid dog kept.
+- **Sections follow the handler.** Sections are keyed by `line.entry.handler`, the person who runs the dog, not the payer.
+- **The report covers the whole show only.** `reportRegistry.ts` gives it `scopes: ['show']`. The trial views are its Trial Breakdown and the on-screen Trial financials.
+- **The reads are not complete enough for money.**
+  - Reports reads entries through `entries/reads.ts`, and `isLiveEntry` drops deleted rows.
+  - `loadEnrollmentFinancialsMap` selects only `id, payment_status`.
+  - That read returns an empty map when it fails, so a failed read looks like "no forms".
+- **Units.** `total_amount` and `card_covered_cents` are cents. `paid_amount`, `refund_amount`, `show_payments.amount` and `entry_fee` are dollars.
 
-Result on practice show `b46af698`: the totals are right (Collected $540, Refunded $30, Net $510). The split reads Cash $210 / Check $180, but the cash box holds Cash $240 / Check $150. Cara Evans's form MK9-000371 has two $30 cash rows, while Mabel's entry still says `check`. Tucker sits under his handler, Hal Jones.
+On practice show `b46af698`, the totals are right: Collected $540, Refunded $30, Net $510. The method split is wrong: Cash $210 / Check $180, against a cash box holding Cash $240 / Check $150. The reason is Cara Evans's form MK9-000371: two $30 cash rows, while Mabel's entry says `check`.
 
 ## Proposed shape
 
-**Unit of money = the entry form.** Entries stay as lines that say what was entered. Money is read once per form:
+**One money read for the whole show, separate from the printed lines.** A read-only, server-side read, `financial_report_forms(show_id)`, returns one row per form. Entries with no form (desk late entries, card entries waiting for the checkout sync) each come back as a one-entry form. Each row carries:
 
-- **Desk money**, from the `show_payments` rows for that form, split by method. Payments are positive; refunds and reversals are negative.
-  - The form columns are the check: the ledger sum must equal `paid_amount - refund_amount`.
-  - A refund given back with no method (`method: null`, "some other way") is in `refund_amount` but not in the ledger. It prints as its own row, "Refunded another way".
-  - Any other gap prints as "Not split by method". The report never hides a gap.
-- **Card money**, per entry as today: collected when `card_paid`, refunded by the entry's own Stripe stamp. It is trustworthy per entry because only Stripe flows write it.
-- **Form net** = desk net + card net. **Show net** = the sum over forms. A desk late entry whose ledger row names an entry and not a form counts as a one-entry form.
+- **Desk money by method.** The `show_payments` amounts, summed by method with their signs as stored. A reversal of a refund is positive. The form's `paid_amount - refund_amount` is the check. A refund with no method appears as "Refunded another way". Any other gap appears as "Not split by method".
+- **Card money.** Collected is the fee of every entry a succeeded Stripe order lists, deleted entries and Stripe-refunded entries included. Refunded is the entries' Stripe refund stamps. A $30 charge with a $10 refund reads as $30 collected, $10 refunded, $20 net.
+- **Marked paid online.** For a `paid_online` form, the amount the desk and card money do not cover, so a real Stripe receipt is never counted twice.
+- **Owed and outstanding at form level.** Owed is `total_amount / 100`. Outstanding is owed less money received, not each pending dog's full fee. A $20 payment on a $60 form reads $40 outstanding.
+- **The payer** (`enrollments.handler_id`) and its name, plus the trials the form's entries are in. The read runs over the whole show, so a form that spans trials is known whatever is printed.
 
-**Sections keyed by who paid (MYK9-2723, owner 2026-12-02).** The payer is the form's person (`enrollments.handler_id`, "the person who placed the order"). Each section lists the payer's dogs. The line table gains a CLASS column (element, level, section, e.g. "Interior Novice B"). Lines keep Gross, Discount, Outstanding and Status. Collected, Refunded and Net leave the lines and go to a footer under each form: "Paid at the desk: Cash $60.00, Check $0.00. Refunded: $0.00. Paid by card: $30.00. Net: $90.00". The section net is the sum of the payer's forms. A handler who paid nothing gets no section. The report total stays $510 on the practice show.
+The read either succeeds or the report prints this in place of the money: "Money totals need a connection. Reconnect and open the report again." It never prints $0 from a missing read.
 
-**Payment Method Breakdown:** Cash, Check, Online, Refunded another way, and Not split by method (only when non-zero). Every figure comes from the forms, so the rows sum to the summary.
+**Sections by who paid (MYK9-2723).**
 
-**A form that spans trials, on a trial-scoped report** (and the Trial Breakdown):
+- One section per payer. Each line gains a CLASS column, for example "Interior Novice B".
+- Lines keep Gross, Discount and Status. Collected, Refunded, Outstanding and Net move to a footer under each form, for example: "Paid at the desk: Cash $60.00, Check $0.00. Refunded: $0.00. Paid by card: $30.00. Still owed: $0.00. Net: $90.00".
+- A handler who paid nothing gets no section.
+- The summary and the Payment Method Breakdown are sums over forms. The breakdown rows are Cash, Check, Online, Marked paid online, Refunded another way and Not split by method, each shown only when it is not zero.
 
-1. _Split by fee share._ The trial gets its entries' share of the form's money. Every number adds up, but the split is invented. A $30 refund on a $60 two-trial form would land half on each trial, which is the round-2 failure in a new place.
-2. _Count it once, whole, apart_ (**recommended**). A trial report adds a form's money to the trial net only when all of the form's entries are in that trial. A form that spans trials prints under the payer with its trial's lines and the whole-form footer, plus the note "This form also covers another trial. Its money is counted in the whole-show report." It goes into a separate "Covers more than one trial" total, not the trial net. In the show report's Trial Breakdown, the same forms make one extra row, so the rows still sum to the show total. Nothing is attributed that the ledger does not record.
+**Forms that span trials, in the Trial Breakdown and Trial financials.**
+
+1. _Split by fee share._ Every trial adds up, but the split is invented. That is the round-2 failure in a new place.
+2. _Count each form once, whole, apart_ (recommended). A trial row holds the money of forms whose entries are all in that trial. Forms that span trials go to one extra row, "Covers more than one trial", so the rows still sum to the show total.
 
 ## Do nothing, delete, or link: weighed
 
-- **Do nothing.** The totals are already right on the practice show. But the cash and check split is wrong whenever a form is paid by a different method than its entries record. And a dog refunded at the desk after withdrawing is still left off the report (the 2708 known gap). A secretary counting the cash box at closeout hits both. Rejected.
-- **Link to what exists.** No existing page gives whole-show money by method:
-  - Entry Forms (`EnrollmentCard`) shows each form's paid and refunded amounts, but no totals and no split.
-  - The Show Closeout card splits ledger cash and check, but only for payments received during the show, with no card money and no refunds by method.
-  - Club Payments and the payout figures cover card money only.
-  - `PayoutLedgerPage` is site-admin only.
-  - A link would send the secretary to four places and leave the sums to her.
-- **Delete the method breakdown** and point to the Closeout card. This loses money paid before the show, and the Closeout card would have to grow to replace it. That is new surface on another page.
-- **Conclusion.** Fix the report. Share one form-money module with Trial financials instead of keeping a second rule (decision 4). Delete `hasOwnMoney` and the cascade special cases: they exist only because the report read entry statuses.
+- **Do nothing.** The cash and check split is wrong whenever a form is paid by a different method than its entries record. A dog refunded at the desk is still missing from the report. A secretary closing out hits both. Rejected.
+- **Link to what exists.** Nothing else gives whole-show money by method:
+  - Entry Forms shows each form's money, but no totals and no split.
+  - The Show Closeout card counts show-day cash and check only.
+  - Club Payments covers card money only.
+  - The Payout Ledger page is for site admins only.
+- **Delete the method breakdown.** Pointing to the Closeout card would lose money paid before the show, unless that card grows.
+- **Conclusion.** Fix the report, and have Trial financials use the same read. Delete `hasOwnMoney` and the cascade special cases.
 
 ## Owner decisions needed
 
-1. **Collected, Refunded and Net move from each line to a footer under each form.** Recommend yes. Desk money is not recorded per dog, so a per-line figure is a guess.
-2. **Spanning forms on a trial report: option 2** (counted once, whole, in a separate total). Recommend option 2.
-3. **The payer is the form's person, even when someone else paid a payment link for that form.** Recommend yes. The secretary reconciles forms.
-4. **Trial financials (on screen, same page) reads the same form-money module**, so the two money views cannot disagree again. The alternative is to drop its money figures and link to the report's Trial Breakdown. Recommend the shared module.
-5. **Money that needs a connection.** The ledger read is online (`listShowPayments`). Offline, the report prints the lines and fees, and in place of the money it says "Money totals need a connection. Reconnect and open the report again." It never prints $0. Recommend yes.
+1. **Collected, Refunded, Outstanding and Net move from each line to a footer under each form.** Recommend yes: desk money and balances are not recorded per dog.
+2. **Trial views use option 2: each form counted once, whole, with spanning forms in their own row.** Recommend option 2.
+3. **The payer is the person on the form, even when someone else paid the form's payment link.** Recommend yes.
+4. **Trial financials reads the same form-money read.** Recommend yes. The alternative is to drop its money figures and link to the report.
+5. **Offline, the money totals say they need a connection.** Recommend yes.
+6. **The Financial Report stays whole-show only.** Recommend yes: the trial views cover a single trial, and no trial selector is added.
+7. **"Paid in Full: Online" money prints as its own "Marked paid online" row, not under Online.** Recommend yes: Online must match the Stripe payout.
+8. **The money comes from one read-only server function, not three client reads stitched together.** Recommend the server function: a single read that either succeeds or fails, and covers deleted and formless entries. It is a migration, so it is its own PR.
 
-## PR sequence (each mergeable alone, no migration needed)
+## PR sequence (each can merge alone)
 
-1. **Data only.** Carry the form id, `paid_amount`, `refund_amount`, `card_covered_cents` and the payer's name onto `ReportEntry`. The secretary read already fetches these in `loadSecretaryEnrollmentsMap`; `ReportDbEntry.registration` drops them today. Load `show_payments` for the report. Add the cents and dollars helper. No visible change.
-2. **MYK9-2723.** Sections by payer and the CLASS column. Money math is unchanged, so the total stays $510.
-3. **The pure module** `features/financial/formMoney.ts`: per-form desk money by method, card money, and show and trial rollups with the spanning-form total. Tests only, no UI.
-4. **MYK9-2710.** The report reads the module for the summary, the method breakdown, the trial breakdown and the form footers. Delete `hasOwnMoney`, `isLineOnFinancialReport`'s cascade rule and the per-line money columns. Rewrite `financialReportParity.test.ts` to the new rule.
-5. **Trial financials** on the shared module (decision 4).
+1. **MYK9-2723:** sections by payer, and the CLASS column. Add `handler_id` and the payer name to both report read paths (the replicated read and the PostgREST fallbacks), resolving the payer by id. The money math is unchanged.
+2. **Migration:** `financial_report_forms(show_id)`, read-only, with explicit grants (secretary of the show and site admin), plus SQL behavioral tests.
+3. **Client module** `features/financial/formMoney.ts`: the summary, the method breakdown, trial rollups and form footers built from the read. Tests only, no screen change.
+4. **MYK9-2710:** the report uses the module. Delete `hasOwnMoney`, the cascade rule in `isLineOnFinancialReport` and the per-line money columns. Rewrite `financialReportParity.test.ts`.
+5. **Trial financials** uses the module.
 
-## Testing phase
+## Testing phase, gated per step
 
-- **Unit fixtures (step 3, assertion first, run red).** Show net = Σ forms (desk net + card net), and no line or footer prints a refund the form did not give. Cases:
-  - part refund
-  - refund then repay
-  - unpaid sibling
-  - a form spanning Sunday and Monday, with the trial rows summing to the show
-  - a form paid by cash whose entries say check
-  - a refund with no method
-  - a Stripe partial refund
-  - a desk late entry whose ledger row names only the entry
-  - a ledger that disagrees with the form columns, which prints "Not split by method"
-- **Practice show `b46af698` (whole show), after each step 2, 4 and 5 deploys** (read-only walk, mock-show step 12.2):
-  - Cash $240 and Check $150 (not $210 and $180). Online: $150 collected, $30 refunded, $120 net.
-  - Summary: Collected $540, Refunded $30, Net $510.
-  - Cara Evans's form MK9-000371 shows Cash $60.
+- **Step 1 (practice show `b46af698`):**
   - Tucker sits under Gina Jones, not Hal Jones.
-  - Both of Mabel's Sunday entries sit under Cara Evans, and Dan Fox has no section unless he paid.
+  - Both of Mabel's Sunday entries sit under Cara Evans. Dan Fox has no section.
   - Rosie sits under Dave Green, not Kim Green.
   - madeup's Monday Interior and Container lines read as two classes.
-  - Trial financials agrees with the Trial Breakdown.
-- **Suite.** The whole app suite shuffled once, and `pnpm typecheck`. Mutation checks on the new money tests must run red.
+  - Summary still Collected $540, Refunded $30, Net $510.
+  - A unit test with a handler who is not the payer.
+- **Steps 2 and 3 (SQL and unit fixtures, assertion first, each run red before the fix):**
+  - Show net equals the sum over forms. No footer prints a refund the form did not give.
+  - Cascade cases: part refund; refund then repay; unpaid sibling.
+  - Partial payment: $20 on $60 reads $40 outstanding.
+  - Payment, then a refund on a later date, then "Payment Due": the breakdown reads $0.
+  - Cash paid against entries that say check.
+  - A refund with no method.
+  - Stripe refunds: partial ($30, $10, $20) and full.
+  - A deleted card-paid entry.
+  - Formless entries: a card entry before its checkout sync, and a desk late entry.
+  - "Paid in Full: Online", with and without a Stripe order.
+  - A form spanning Sunday and Monday.
+  - A failed read shows the connection message.
+- **Step 4 (practice show):**
+  - Cash $240 and Check $150 (not $210 and $180).
+  - Online: $150 collected, $30 refunded.
+  - Collected $540, Refunded $30, Net $510.
+  - MK9-000371's footer reads Cash $60.
+- **Step 5:** Trial financials matches the Trial Breakdown for Sunday and Monday.
+- **Every step:** the full suite run shuffled once, and `pnpm typecheck`.

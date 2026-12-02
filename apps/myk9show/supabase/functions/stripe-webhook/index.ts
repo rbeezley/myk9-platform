@@ -60,7 +60,10 @@ import {
   throwIfDbError,
   throwIfSingleReadFailed,
 } from './transientDbError.ts';
-import { renderStripeEntryConfirmationEmail } from './entryConfirmationEmail.ts';
+import {
+  receiptEntryFeeCents,
+  renderStripeEntryConfirmationEmail,
+} from './entryConfirmationEmail.ts';
 import {
   formatVenueLines,
   JUDGE_ASSIGNMENT_NAME_SELECT,
@@ -1517,7 +1520,11 @@ function cartReceiptDeps(session: Stripe.Checkout.Session): CartReceiptDeps {
 }
 
 /** The receipt email for a paid order, cart or waitlist claim (MYK9-2681): one email, one sender. */
-function sendOrderReceipt(session: Stripe.Checkout.Session, order: ReplayedCartOrder) {
+function sendOrderReceipt(
+  session: Stripe.Checkout.Session,
+  order: ReplayedCartOrder,
+  omitUnverifiedEntryFees = false
+) {
   return sendEntryConfirmationEmail(
     { show_id: order.showId, exhibitor: { person_id: order.exhibitorPersonId ?? '' } },
     order.entryIds,
@@ -1527,6 +1534,7 @@ function sendOrderReceipt(session: Stripe.Checkout.Session, order: ReplayedCartO
       ...cartReceiptAmounts(order),
       totalCents: order.chargedCents,
       confirmationNumber: order.confirmationNumber,
+      omitUnverifiedEntryFees,
     }
   );
 }
@@ -1580,7 +1588,7 @@ function paymentLinkReceiptGate(session: Stripe.Checkout.Session): CartReceiptDe
       },
       readConfirmationNumber: readOrderConfirmationNumber,
     },
-    order => sendOrderReceipt(session, order)
+    order => sendOrderReceipt(session, order, true)
   );
 }
 
@@ -2856,6 +2864,8 @@ async function sendEntryConfirmationEmail(
     totalCents: number;
     refundPendingCents: number;
     confirmationNumber: string | null;
+    /** A payment-link receipt (MYK9-2681): an entry with no recorded fee shows no price. */
+    omitUnverifiedEntryFees?: boolean;
   }
 ): Promise<boolean> {
   let deliveryAttemptRecorded = false;
@@ -2980,7 +2990,7 @@ async function sendEntryConfirmationEmail(
         classLevel: (e.classes as { level?: string })?.level || undefined,
         judgeName: judgeByClass.get(e.class_id as string) ?? null,
         // cents, matching subtotal/platformFee/total below
-        entryFee: Math.round(Number(e.entry_fee ?? 0) * 100),
+        entryFee: receiptEntryFeeCents(e.entry_fee, authoritative.omitUnverifiedEntryFees === true),
       })),
       subtotal: authoritative.subtotalCents,
       serviceFee: authoritative.serviceFeeCents,

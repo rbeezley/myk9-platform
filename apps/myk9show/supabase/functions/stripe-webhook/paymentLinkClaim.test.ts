@@ -338,3 +338,14 @@ describe('sendPaymentLinkReceipt (MYK9-2681)', () => {
     ).resolves.toBe('no_recipient');
   });
 });
+
+describe('unverified entry prices on the claim receipt (MYK9-2681)', () => {
+  it('only the payment-link receipt omits unrecorded entry fees; the cart keeps its prices', () => {
+    const source = readFileSync(join(__dirname, 'index.ts'), 'utf8');
+    expect(source).toContain('order => sendOrderReceipt(session, order, true)');
+    expect(source).toContain('send: order => sendOrderReceipt(session, order),');
+    expect(source).toContain(
+      'entryFee: receiptEntryFeeCents(e.entry_fee, authoritative.omitUnverifiedEntryFees === true)'
+    );
+  });
+});

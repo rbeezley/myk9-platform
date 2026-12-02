@@ -13,7 +13,8 @@ export interface StripeEntryConfirmationEmailData {
     classLevel?: string;
     /** The class's confirmed judge; absent prints "Judge to be announced". */
     judgeName?: string | null;
-    entryFee: number;
+    /** Cents; null when unverified (MYK9-2681): that entry's price is left out, never $0.00. */
+    entryFee: number | null;
   }>;
   /** Null when unknown (MYK9-2681): the receipt then shows no subtotal or service fee line. */
   subtotal: number | null;
@@ -46,7 +47,7 @@ export function renderStripeEntryConfirmationEmail(data: StripeEntryConfirmation
         className: entry.className,
         classLevel: entry.classLevel,
         judgeName: entry.judgeName,
-        entryFeeCents: entry.entryFee,
+        entryFeeCents: entry.entryFee ?? undefined,
       })),
       paid: true,
       subtotalCents: data.subtotal,
@@ -57,4 +58,20 @@ export function renderStripeEntryConfirmationEmail(data: StripeEntryConfirmation
       entriesUrl: data.entriesUrl,
     }),
   });
+}
+
+/**
+ * One entry's price on the receipt, in cents, from entries.entry_fee (DOLLARS). A cart prints
+ * the stored fee as it always has. A payment-link receipt (MYK9-2681) passes omitUnverified:
+ * its fee is recorded from Stripe's line items, and when that lookup failed the stored fee is
+ * NULL or 0, which is no price at all (zero is never a price, MYK9-1931), so it is null and
+ * the receipt leaves that entry's price out.
+ */
+export function receiptEntryFeeCents(
+  entryFeeDollars: number | string | null | undefined,
+  omitUnverified: boolean
+): number | null {
+  const cents = Math.round(Number(entryFeeDollars ?? 0) * 100);
+  if (omitUnverified && !(cents > 0)) return null;
+  return cents;
 }

@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  receiptEntryFeeCents,
   renderStripeEntryConfirmationEmail,
   type StripeEntryConfirmationEmailData,
 } from './entryConfirmationEmail.ts';
@@ -100,6 +101,20 @@ describe('renderStripeEntryConfirmationEmail', () => {
     expect(html).toContain('$32.10</td>');
   });
 
+  it('MYK9-2681: an entry with an unverified fee shows no price, never $0.00 beside the class', () => {
+    const html = renderStripeEntryConfirmationEmail({
+      ...base,
+      entries: [{ dogName: 'Rocket', className: 'Novice', classLevel: 'A', entryFee: null }],
+      subtotal: null,
+      serviceFee: null,
+      total: 3210,
+    });
+    expect(html).toContain('Rocket');
+    expect(html).not.toContain('$0.00');
+    expect(html).not.toContain('$25.00');
+    expect(html).toContain('$32.10</td>');
+  });
+
   it('has no em dashes in what the exhibitor reads', () => {
     expect(renderStripeEntryConfirmationEmail(base)).not.toContain('—');
   });
@@ -114,5 +129,21 @@ describe('renderStripeEntryConfirmationEmail preview (MYK9-2654)', () => {
     expect(preheader(html)).toBe(
       'We received your entry for Fall &lt;Trial&gt;. Confirmation CONF-1234.'
     );
+  });
+});
+
+describe('receiptEntryFeeCents (MYK9-2681)', () => {
+  it('a cart receipt prints the stored fee exactly as before, a missing one as zero', () => {
+    expect(receiptEntryFeeCents(25, false)).toBe(2500);
+    expect(receiptEntryFeeCents('30.5', false)).toBe(3050);
+    expect(receiptEntryFeeCents(null, false)).toBe(0);
+    expect(receiptEntryFeeCents(0, false)).toBe(0);
+  });
+
+  it('a payment-link receipt leaves an unrecorded (NULL or 0) fee unknown', () => {
+    expect(receiptEntryFeeCents(25, true)).toBe(2500);
+    expect(receiptEntryFeeCents(null, true)).toBeNull();
+    expect(receiptEntryFeeCents(undefined, true)).toBeNull();
+    expect(receiptEntryFeeCents(0, true)).toBeNull();
   });
 });

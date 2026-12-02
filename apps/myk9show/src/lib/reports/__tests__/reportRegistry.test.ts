@@ -186,19 +186,13 @@ describe('reportRegistry', () => {
     });
 
     it('places pre-show paperwork in the before phase', () => {
-      for (const id of ['show-catalog', 'waitlist-report', 'judges-schedule']) {
+      for (const id of ['show-flyer', 'show-catalog', 'waitlist-report', 'judges-schedule']) {
         expect(getReportById(id)?.phase, `${id} should be a before-the-show report`).toBe('before');
       }
     });
 
     it('places ring-day paperwork in the during phase', () => {
-      for (const id of [
-        'check-in-sheet',
-        'scoresheet',
-        'steward-report',
-        'result-labels',
-        'show-flyer',
-      ]) {
+      for (const id of ['check-in-sheet', 'scoresheet', 'steward-report', 'result-labels']) {
         expect(getReportById(id)?.phase, `${id} should be a during-the-show report`).toBe('during');
       }
     });

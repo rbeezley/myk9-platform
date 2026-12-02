@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { showTimeZoneFromTrials } from '../_shared/showTimeZone';
+import { showTimeZoneFromTrials } from '../_shared/firstTrialTimeZone';
 
 // MYK9-2678: the premium PDF prints the entry window's clock times and zone, so the function
 // selects them and returns them beside the dates.

@@ -28,7 +28,7 @@ import {
   type PremiumScheduleTrialRow,
 } from './liveTrials.ts';
 import { premiumTemplateTrialType } from './showSummary.ts';
-import { showTimeZoneFromTrials, type ShowTrialZoneRow } from '../_shared/showTimeZone.ts';
+import { showTimeZoneFromTrials, type ShowTrialZoneRow } from '../_shared/firstTrialTimeZone.ts';
 import { resolvePremiumStyle, SHOW_STYLE_COLUMN } from './premiumStyle.ts';
 
 interface GeneratePremiumPayload {

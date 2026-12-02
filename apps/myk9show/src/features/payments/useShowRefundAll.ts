@@ -67,12 +67,14 @@ export function showRefundAllErrorMessage(err: unknown): string {
 
 export interface ShowRefundAllInput {
   showId: string;
-  /** The token the secretary just confirmed with (ensureRecentReauth); null sends the client's own. */
-  accessToken: string | null;
+  /** The token the secretary just confirmed with (ensureRecentReauth). */
+  accessToken: string;
 }
 
 export function useShowRefundAll() {
   return useMutation<ShowRefundAllResult, Error, ShowRefundAllInput>({
+    // The variables hold a bearer token: never write them to the persisted or forwarded log.
+    meta: { sensitiveVariables: true },
     mutationFn: async ({ showId, accessToken }: ShowRefundAllInput) => {
       const { data, error } = await supabase.functions.invoke('stripe-refund-show', {
         body: { show_id: showId },

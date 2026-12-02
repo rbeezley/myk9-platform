@@ -155,6 +155,21 @@ describe('RefundEntryDialog step-up (MYK9-2682)', () => {
     expect(mockedInvoke).toHaveBeenCalledTimes(0);
   });
 
+  it('with no account to confirm it sends nothing (never as whoever signs in next)', async () => {
+    vi.spyOn(sharedClient.auth, 'getSession').mockResolvedValue({
+      data: { session: null },
+      error: null,
+    } as unknown as Awaited<ReturnType<typeof sharedClient.auth.getSession>>);
+    renderDialog();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: /issue refund/i }));
+
+    expect(await screen.findByText(STEP_UP_COPY)).toBeInTheDocument();
+    expect(mockedInvoke).toHaveBeenCalledTimes(0);
+    expect(screen.getByRole('button', { name: 'Issue refund' })).toBeEnabled();
+  });
+
   it('cancelling the prompt sends nothing and leaves the dialog usable', async () => {
     holdSession(STALE);
     renderDialog();

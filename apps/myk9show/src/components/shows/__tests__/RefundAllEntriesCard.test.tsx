@@ -14,6 +14,7 @@ import {
   useStepUpStore,
 } from '@/features/step-up/stepUpStore';
 import { testJwt } from '@/features/step-up/stepUpTestTokens';
+import { bearerHeaders, holdStepUpSession } from '@/features/step-up/stepUpTestSession';
 
 vi.mock('sonner', () => ({
   toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn(), info: vi.fn() },
@@ -80,6 +81,8 @@ beforeEach(() => {
   fromMock.mockImplementation((table: string) =>
     table === 'shows' ? showsChain(currentStatus) : entriesChain(currentCount)
   );
+  // A signed-in secretary who confirmed a moment ago: Refund all goes straight through.
+  holdStepUpSession();
 });
 
 afterEach(() => {
@@ -141,6 +144,7 @@ describe('RefundAllEntriesCard — refund (cancelled show)', () => {
     await waitFor(() => {
       expect(mockedInvoke).toHaveBeenCalledWith('stripe-refund-show', {
         body: { show_id: 'show-42' },
+        ...bearerHeaders(),
       });
     });
     expect(await screen.findByText(/Refunded 2 entries across 1 payment/i)).toBeInTheDocument();

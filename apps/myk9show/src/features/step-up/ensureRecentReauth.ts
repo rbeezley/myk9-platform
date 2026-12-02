@@ -12,35 +12,33 @@
  * account other than the one that confirmed, even if another tab switches accounts between
  * the confirmation and the call.
  *
- * With no signed-in session there is no one to ask: the call goes ahead with the client's
- * own header and the server answers it, as before.
+ * With no signed-in session (or a token naming no account) it refuses: a call sent without
+ * a pinned token would go out as whoever the shared client holds by then.
  */
 import { supabase } from '@/services/database/supabaseClient';
 import { requestStepUp, useStepUpStore } from './stepUpStore';
 import { isWithinServerStepUpWindow, tokenSubject } from './stepUpToken';
 
 export type RecentReauth =
-  /** Go ahead. `accessToken` is the token to send, or null when nobody is signed in. */
-  | { confirmed: true; accessToken: string | null }
-  /** Cancelled, or the prompt could not be shown: send nothing. */
+  /** Go ahead, sending exactly `accessToken`. */
+  | { confirmed: true; accessToken: string }
+  /** Cancelled, no account to confirm, or the prompt could not be shown: send nothing. */
   | { confirmed: false };
 
 export async function ensureRecentReauth(): Promise<RecentReauth> {
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token ?? null;
   const subject = tokenSubject(token);
-  if (!subject) return { confirmed: true, accessToken: null };
+  if (!token || !subject) return { confirmed: false };
   if (isWithinServerStepUpWindow(token)) return { confirmed: true, accessToken: token };
   const confirmedToken = await requestStepUp(token);
   if (!confirmedToken || tokenSubject(confirmedToken) !== subject) return { confirmed: false };
   return { confirmed: true, accessToken: confirmedToken };
 }
 
-/** The headers that pin a call to the confirmed token; none when there is no token. */
-export function stepUpAuthHeaders(accessToken: string | null): {
-  headers?: { Authorization: string };
-} {
-  return accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : {};
+/** The headers that pin a call to the confirmed token. */
+export function stepUpAuthHeaders(accessToken: string): { headers: { Authorization: string } } {
+  return { headers: { Authorization: `Bearer ${accessToken}` } };
 }
 
 /**

@@ -57,6 +57,12 @@ interface ResultsClassDetailProps {
   releaseBlockedReason: string | null;
   /** Why the saved check could not show here yet (class row unsynced or in conflict), or null. */
   verifyBlockedReason: string | null;
+  /**
+   * This class's own row still holds a change being sent (`useClassRowSyncState` 'waiting'). A
+   * released class then shows a quiet saving state, not the stale-check warning: this device has
+   * not yet learned the check the same release just saved (MYK9-2694).
+   */
+  classRowSending?: boolean | undefined;
   /** Auth uid of the signed-in user, so the check can say "you". */
   currentUserId: string | null;
   /** The Judge sign-off section, rendered between the results table and "Then". */
@@ -73,6 +79,7 @@ interface PrimaryWorkProps extends Pick<
   | 'onRecordCoinFlip'
   | 'releaseBlockedReason'
   | 'verifyBlockedReason'
+  | 'classRowSending'
 > {
   verifying: boolean;
 }
@@ -86,6 +93,7 @@ function PrimaryWork({
   onRecordCoinFlip,
   releaseBlockedReason,
   verifyBlockedReason,
+  classRowSending,
   verifying,
 }: PrimaryWorkProps) {
   const { phase } = row;
@@ -120,6 +128,11 @@ function PrimaryWork({
         {!online && <p className="text-xs text-muted-foreground">{OFFLINE_COIN_FLIP_MESSAGE}</p>}
       </div>
     );
+  } else if (phase === 'needs-checking' && row.releasedAt && classRowSending) {
+    // The class row is still sending its own change, so the check it just saved cannot show yet.
+    // Not the "scores were changed" warning and no Confirm button until the row settles.
+    title = 'Saving…';
+    body = 'Saving this class. The results are released; this updates when the save finishes.';
   } else if (phase === 'needs-checking') {
     const released = Boolean(row.releasedAt);
     // The server records a check only on a Completed class. Mark Class Complete is Overview's
@@ -334,6 +347,7 @@ export function ResultsClassDetail({
   onRecordCoinFlip,
   releaseBlockedReason,
   verifyBlockedReason,
+  classRowSending,
   currentUserId,
   judgeSignOffSlot,
 }: ResultsClassDetailProps) {
@@ -396,6 +410,7 @@ export function ResultsClassDetail({
         onRecordCoinFlip={onRecordCoinFlip}
         releaseBlockedReason={releaseBlockedReason}
         verifyBlockedReason={verifyBlockedReason}
+        classRowSending={classRowSending}
         verifying={verifying}
       />
       {coinFlipAction(row) === 'change' && (

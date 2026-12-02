@@ -150,7 +150,7 @@ You close the show, then half an hour with Richard on Zoom.
 ### Task 12. Finish the show
 
 - 12.1 Find the list of what is left to finish the show, and work through each line. _You should see_ nothing left open.
-- 12.2 Count the money yourself: checks, cash, card and refunds. _You should see_ the same totals in the app.
+- 12.2 Count the money yourself: checks, cash, card and refunds. Then open the Reports tab and print the Financial Report. _You should see_ the same totals in its Payment Method Breakdown. Card payments are listed as Online. In a practice show held before its dates, the close page shows $0 for money taken during the show. That is expected.
 - 12.3 Print the reports you would keep or post after a show. _You should see_ everything you would normally print from Access. Write down anything missing.
 - 12.4 Get the file or report your registry needs. Download it or print it. Do not send it. _You should see_ the right trials and the right number of dogs.
 - 12.5 Close the show. _You should see_ the show marked as closed.

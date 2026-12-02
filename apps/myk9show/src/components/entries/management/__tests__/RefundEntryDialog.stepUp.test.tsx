@@ -50,6 +50,8 @@ const mockedInvoke = vi.mocked(supabase.functions.invoke);
 
 const STALE = testJwt('u1', 14 * 86_400, 'stale');
 const FRESH = testJwt('u1', 1, 'fresh');
+const OTHER_ACCOUNT = testJwt('u2', 1, 'other');
+const STEP_UP_COPY = 'No refund was issued. Confirm your identity to continue.';
 
 const entry = {
   id: 'entry-1',
@@ -105,14 +107,52 @@ describe('RefundEntryDialog step-up (MYK9-2682)', () => {
     expect(refundButton()).toHaveTextContent('Confirming it is you…');
     expect(screen.queryByText('Refunding…')).not.toBeInTheDocument();
 
-    holdSession(FRESH);
+    // Another tab switches accounts right after the confirmation: the refund still goes out
+    // as the account that confirmed, with exactly the token it confirmed with.
+    holdSession(OTHER_ACCOUNT);
     act(() => settleStepUp(FRESH));
 
     await waitFor(() => expect(onRefunded).toHaveBeenCalledTimes(1));
     expect(mockedInvoke).toHaveBeenCalledTimes(1);
     expect(mockedInvoke).toHaveBeenCalledWith('stripe-refund-entry', {
       body: { entry_id: 'entry-1', amount_cents: undefined, notes: undefined },
+      headers: { Authorization: `Bearer ${FRESH}` },
     });
+  });
+
+  it('inside the server five-minute window it does not ask again', async () => {
+    const fourAndAHalfMinutes = testJwt('u1', 270, 'recent');
+    holdSession(fourAndAHalfMinutes);
+    mockedInvoke.mockResolvedValue({
+      data: { refund_id: 're_1', amount_cents: 5000 },
+      error: null,
+    });
+    const onRefunded = renderDialog();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: /issue refund/i }));
+
+    await waitFor(() => expect(onRefunded).toHaveBeenCalledTimes(1));
+    expect(useStepUpStore.getState().promptId).toBe(0);
+    expect(mockedInvoke).toHaveBeenCalledTimes(1);
+    expect(mockedInvoke).toHaveBeenCalledWith('stripe-refund-entry', {
+      body: { entry_id: 'entry-1', amount_cents: undefined, notes: undefined },
+      headers: { Authorization: `Bearer ${fourAndAHalfMinutes}` },
+    });
+  });
+
+  it('a confirmation for a different account sends nothing', async () => {
+    holdSession(STALE);
+    renderDialog();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: /issue refund/i }));
+    await waitFor(() => expect(useStepUpStore.getState().account).not.toBeNull());
+
+    act(() => settleStepUp(OTHER_ACCOUNT));
+
+    expect(await screen.findByText(STEP_UP_COPY)).toBeInTheDocument();
+    expect(mockedInvoke).toHaveBeenCalledTimes(0);
   });
 
   it('cancelling the prompt sends nothing and leaves the dialog usable', async () => {
@@ -125,9 +165,7 @@ describe('RefundEntryDialog step-up (MYK9-2682)', () => {
 
     act(() => settleStepUp(null));
 
-    expect(
-      await screen.findByText('No refund was issued. Confirm your password to continue.')
-    ).toBeInTheDocument();
+    expect(await screen.findByText(STEP_UP_COPY)).toBeInTheDocument();
     expect(mockedInvoke).toHaveBeenCalledTimes(0);
     const button = screen.getByRole('button', { name: 'Issue refund' });
     expect(button).toBeEnabled();
@@ -173,9 +211,7 @@ describe('RefundEntryDialog step-up (MYK9-2682)', () => {
       } as unknown as Awaited<ReturnType<typeof supabase.functions.invoke>>);
     });
 
-    expect(
-      await screen.findByText('No refund was issued. Confirm your password to continue.')
-    ).toBeInTheDocument();
+    expect(await screen.findByText(STEP_UP_COPY)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Issue refund' })).toBeEnabled();
     expect(mockedInvoke).toHaveBeenCalledTimes(1);
   });

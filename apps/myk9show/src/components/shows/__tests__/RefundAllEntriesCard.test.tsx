@@ -387,12 +387,14 @@ describe('RefundAllEntriesCard — password check first (MYK9-2682)', () => {
     expect(screen.getByRole('button', { name: 'Confirming it is you…' })).toBeDisabled();
     expect(screen.queryByText('Refunding…')).not.toBeInTheDocument();
 
-    holdSession(FRESH);
+    // Another tab switches accounts: the refunds still go out with the confirmed token.
+    holdSession(testJwt('u2', 1, 'other'));
     act(() => settleStepUp(FRESH));
 
     await waitFor(() => expect(mockedInvoke).toHaveBeenCalledTimes(1));
     expect(mockedInvoke).toHaveBeenCalledWith('stripe-refund-show', {
       body: { show_id: 'show-42' },
+      headers: { Authorization: `Bearer ${FRESH}` },
     });
   });
 
@@ -403,7 +405,7 @@ describe('RefundAllEntriesCard — password check first (MYK9-2682)', () => {
 
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith(
-        'No refunds were issued. Confirm your password to continue.'
+        'No refunds were issued. Confirm your identity to continue.'
       )
     );
     expect(mockedInvoke).toHaveBeenCalledTimes(0);

@@ -22,7 +22,11 @@ import {
   type ShowRefundAllResult,
 } from '@/features/payments/useShowRefundAll';
 import { friendlyDbError } from '@/utils/friendlyDbError';
-import { ensureRecentReauth, useStepUpPromptPending } from '@/features/step-up/ensureRecentReauth';
+import {
+  ensureRecentReauth,
+  useStepUpPromptPending,
+  type RecentReauth,
+} from '@/features/step-up/ensureRecentReauth';
 import { RefundResultDetail } from '@/components/shows/RefundResultDetail';
 
 // INTENT: A bulk make-whole refund is a SHOW-CANCELLATION action and irreversible
@@ -106,45 +110,51 @@ export function RefundAllEntriesCard({ showId }: RefundAllEntriesCardProps) {
     // MYK9-2682: the password check comes before the refunds start, so the button never
     // sits on "Refunding…" while the prompt is up. Cancelling it sends nothing.
     setConfirmingIdentity(true);
-    let confirmed = false;
+    let reauth: RecentReauth = { confirmed: false };
     try {
-      confirmed = await ensureRecentReauth();
+      reauth = await ensureRecentReauth();
     } catch {
-      confirmed = false;
+      reauth = { confirmed: false };
     } finally {
       setConfirmingIdentity(false);
     }
-    if (!confirmed) {
+    if (!reauth.confirmed) {
       toast.error(REFUND_ALL_STEP_UP_CANCELLED);
       return;
     }
-    refundAll.mutate(showId, {
-      onSuccess: data => {
-        setResult(data);
-        const { entriesRefunded, skipped, failed } = data.summary;
-        const noun = (n: number) => `entr${n === 1 ? 'y' : 'ies'}`;
-        if (entriesRefunded === 0) {
-          // Nothing was recorded as refunded, so never a success toast. A failed row
-          // can still be a refund that went through (entry stamp did not save), so the
-          // failed copy makes no claim either way and points to the safe re-run.
-          if (failed > 0)
-            toast.error(
-              `${failed} ${failed === 1 ? 'payment' : 'payments'} may not have been refunded. See the details, then run Refund all again: it will not refund anyone twice.`
+    // Sent as the account that just confirmed, never whoever is signed in by now.
+    refundAll.mutate(
+      { showId, accessToken: reauth.accessToken },
+      {
+        onSuccess: data => {
+          setResult(data);
+          const { entriesRefunded, skipped, failed } = data.summary;
+          const noun = (n: number) => `entr${n === 1 ? 'y' : 'ies'}`;
+          if (entriesRefunded === 0) {
+            // Nothing was recorded as refunded, so never a success toast. A failed row
+            // can still be a refund that went through (entry stamp did not save), so the
+            // failed copy makes no claim either way and points to the safe re-run.
+            if (failed > 0)
+              toast.error(
+                `${failed} ${failed === 1 ? 'payment' : 'payments'} may not have been refunded. See the details, then run Refund all again: it will not refund anyone twice.`
+              );
+            else if (skipped > 0)
+              toast.warning(`No refunds issued. ${skipped} skipped, handle manually.`);
+            else toast.info('Nothing to refund.');
+          } else if (failed > 0) {
+            toast.warning(
+              `Refunded ${entriesRefunded} ${noun(entriesRefunded)}. ${failed} ${failed === 1 ? 'payment' : 'payments'} may not have been refunded: see the details.`
             );
-          else if (skipped > 0)
-            toast.warning(`No refunds issued. ${skipped} skipped, handle manually.`);
-          else toast.info('Nothing to refund.');
-        } else if (failed > 0) {
-          toast.warning(
-            `Refunded ${entriesRefunded} ${noun(entriesRefunded)}. ${failed} ${failed === 1 ? 'payment' : 'payments'} may not have been refunded: see the details.`
-          );
-        } else {
-          toast.success(`Refunded the entry fees of ${entriesRefunded} ${noun(entriesRefunded)}.`);
-        }
-      },
-      // The hook's message is already plain; never the server's own text (MYK9-1824).
-      onError: err => toast.error(showRefundAllErrorMessage(err)),
-    });
+          } else {
+            toast.success(
+              `Refunded the entry fees of ${entriesRefunded} ${noun(entriesRefunded)}.`
+            );
+          }
+        },
+        // The hook's message is already plain; never the server's own text (MYK9-1824).
+        onError: err => toast.error(showRefundAllErrorMessage(err)),
+      }
+    );
   };
 
   const hasNothingToRefund = count === 0;

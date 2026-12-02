@@ -7,22 +7,40 @@
  * first gets the prompt while the button is still idle, then makes the call with a fresh
  * session, so the server does not refuse it and the call runs exactly once.
  *
- * Resolves true when the call may go ahead: the session already re-authenticated in the
- * client window, or the person just confirmed. Resolves false when they cancelled (or the
- * prompt could not be shown); the caller shows its step-up refusal copy and sends nothing.
+ * The answer carries the confirmed token, and the caller sends the call with exactly that
+ * token (`stepUpAuthHeaders`). Like stepUpFetch's replay, the call is never sent under an
+ * account other than the one that confirmed, even if another tab switches accounts between
+ * the confirmation and the call.
  *
- * With no signed-in session there is no one to ask: the call goes ahead and the server
- * answers it, as before. `stepUpFetch` stays the backstop for a refusal that still arrives.
+ * With no signed-in session there is no one to ask: the call goes ahead with the client's
+ * own header and the server answers it, as before.
  */
 import { supabase } from '@/services/database/supabaseClient';
 import { requestStepUp, useStepUpStore } from './stepUpStore';
-import { isFreshlyReauthenticated, tokenSubject } from './stepUpToken';
+import { isWithinServerStepUpWindow, tokenSubject } from './stepUpToken';
 
-export async function ensureRecentReauth(): Promise<boolean> {
+export type RecentReauth =
+  /** Go ahead. `accessToken` is the token to send, or null when nobody is signed in. */
+  | { confirmed: true; accessToken: string | null }
+  /** Cancelled, or the prompt could not be shown: send nothing. */
+  | { confirmed: false };
+
+export async function ensureRecentReauth(): Promise<RecentReauth> {
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token ?? null;
-  if (!tokenSubject(token) || isFreshlyReauthenticated(token)) return true;
-  return (await requestStepUp(token)) !== null;
+  const subject = tokenSubject(token);
+  if (!subject) return { confirmed: true, accessToken: null };
+  if (isWithinServerStepUpWindow(token)) return { confirmed: true, accessToken: token };
+  const confirmedToken = await requestStepUp(token);
+  if (!confirmedToken || tokenSubject(confirmedToken) !== subject) return { confirmed: false };
+  return { confirmed: true, accessToken: confirmedToken };
+}
+
+/** The headers that pin a call to the confirmed token; none when there is no token. */
+export function stepUpAuthHeaders(accessToken: string | null): {
+  headers?: { Authorization: string };
+} {
+  return accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : {};
 }
 
 /**

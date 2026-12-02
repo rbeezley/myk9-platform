@@ -75,6 +75,21 @@ export function isFreshlyReauthenticated(
 }
 
 /**
+ * The server's own five-minute window (`STEP_UP_WINDOW_SECONDS`, public.require_recent_reauth).
+ * For deciding whether to prompt BEFORE a call (ensureRecentReauth): the person was told one
+ * confirmation covers five minutes, so they are not asked again sooner. A call that crosses
+ * the boundary in flight is still answered by stepUpFetch.
+ */
+const SERVER_WINDOW_SECONDS = 300;
+
+export function isWithinServerStepUpWindow(
+  token: string | null | undefined,
+  nowSeconds: number = Math.floor(Date.now() / 1000)
+): boolean {
+  return hasFreshMethod(token, STEP_UP_METHODS, SERVER_WINDOW_SECONDS, nowSeconds);
+}
+
+/**
  * The reset-password page only: a session minted by a recovery link (or an emailed code or
  * magic link) proves control of the account's email, which is the whole point of a reset.
  * It gets 15 minutes, so someone reading the email and choosing a password is not asked for

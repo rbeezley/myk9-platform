@@ -11,7 +11,12 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { STEP_UP_REQUIRED_CODE } from '@/features/step-up/stepUpFetch';
-import { ensureRecentReauth, useStepUpPromptPending } from '@/features/step-up/ensureRecentReauth';
+import {
+  ensureRecentReauth,
+  stepUpAuthHeaders,
+  useStepUpPromptPending,
+  type RecentReauth,
+} from '@/features/step-up/ensureRecentReauth';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Textarea } from '@/components/ui/textarea';
@@ -28,7 +33,7 @@ import type { EntryManagementEntry } from '@/types/entry-management-types';
 // Server validation is authoritative; these map its error codes to language a
 // secretary can act on.
 const ERROR_MESSAGES: Record<string, string> = {
-  [STEP_UP_REQUIRED_CODE]: 'No refund was issued. Confirm your password to continue.',
+  [STEP_UP_REQUIRED_CODE]: 'No refund was issued. Confirm your identity to continue.',
   payout_already_sent:
     'The club has already been paid for this show, so this refund can’t be issued here. The refund is the club’s to pay the exhibitor directly.',
   payout_in_progress: 'A payout to the club is in flight. Try again after it completes.',
@@ -257,15 +262,15 @@ export function RefundEntryDialog({
     // it the server refuses, the prompt opens from inside the request, and the button sits
     // on "Refunding…" until the person answers it.
     setConfirmingIdentity(true);
-    let confirmed = false;
+    let reauth: RecentReauth = { confirmed: false };
     try {
-      confirmed = await ensureRecentReauth();
+      reauth = await ensureRecentReauth();
     } catch (err) {
       logger.error('Refund step-up check failed', 'secretary', {}, ensureError(err));
     } finally {
       setConfirmingIdentity(false);
     }
-    if (!confirmed) {
+    if (!reauth.confirmed) {
       inFlightRef.current = false;
       setError(ERROR_MESSAGES[STEP_UP_REQUIRED_CODE]);
       return;
@@ -281,6 +286,8 @@ export function RefundEntryDialog({
           notes: notes.trim() || undefined,
           ...(usePolicySnapshot ? { use_policy_snapshot: true } : {}),
         },
+        // Sent as the account that just confirmed, never whoever is signed in by now.
+        ...stepUpAuthHeaders(reauth.accessToken),
       });
 
       if (invokeError) {

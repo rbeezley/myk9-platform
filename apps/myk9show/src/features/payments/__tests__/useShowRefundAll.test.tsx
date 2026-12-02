@@ -42,7 +42,7 @@ describe('useShowRefundAll', () => {
     });
     const { result } = renderHook(() => useShowRefundAll(), { wrapper });
 
-    result.current.mutate('show-1');
+    result.current.mutate({ showId: 'show-1', accessToken: null });
 
     await waitFor(() => expect(result.current.isError).toBe(true));
     const message = showRefundAllErrorMessage(result.current.error);

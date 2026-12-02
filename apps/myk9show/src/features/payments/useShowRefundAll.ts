@@ -14,6 +14,7 @@ import { supabase } from '@/lib/supabase';
 import { ensureError } from '@myk9/core';
 import { logger } from '@/services/LoggingService';
 import { STEP_UP_REQUIRED_CODE } from '@/features/step-up/stepUpFetch';
+import { stepUpAuthHeaders } from '@/features/step-up/ensureRecentReauth';
 
 export interface ShowRefundAllResult {
   refunded: Array<{ paymentIntentId: string; amountCents: number; entryIds: string[] }>;
@@ -29,7 +30,7 @@ export interface ShowRefundAllResult {
 
 /** Also shown when the secretary cancels the password prompt before Refund all starts. */
 export const REFUND_ALL_STEP_UP_CANCELLED =
-  'No refunds were issued. Confirm your password to continue.';
+  'No refunds were issued. Confirm your identity to continue.';
 
 // Server returns these top-level error codes (422); map to language a secretary
 // can act on. Mirrors RefundEntryDialog's mapping for the shared payout codes.
@@ -64,11 +65,18 @@ export function showRefundAllErrorMessage(err: unknown): string {
   return REFUND_ALL_UNCONFIRMED;
 }
 
+export interface ShowRefundAllInput {
+  showId: string;
+  /** The token the secretary just confirmed with (ensureRecentReauth); null sends the client's own. */
+  accessToken: string | null;
+}
+
 export function useShowRefundAll() {
-  return useMutation<ShowRefundAllResult, Error, string>({
-    mutationFn: async (showId: string) => {
+  return useMutation<ShowRefundAllResult, Error, ShowRefundAllInput>({
+    mutationFn: async ({ showId, accessToken }: ShowRefundAllInput) => {
       const { data, error } = await supabase.functions.invoke('stripe-refund-show', {
         body: { show_id: showId },
+        ...stepUpAuthHeaders(accessToken),
       });
 
       if (error) {

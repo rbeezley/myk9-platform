@@ -16,8 +16,12 @@ refresh. PR #4720, which filtered roles one grant at a time, is closed unmerged.
 - `useRbacLifecycle` keeps that answer in memory (`RbacState`) and saves it to localStorage
   (`rbacPermissionsCache.ts`, MYK9-200) so an offline cold boot still has roles. The cache keeps
   entries for up to `RBAC_CACHE_TTL_MS` (a show weekend plus travel). Refreshes are driven by
-  events: focus, visibility, `online` and auth events. There is no timer (MYK9-1349, the RBAC
-  refresh memory).
+  events: focus, visibility, `online` and auth events. The one timer is a safety net,
+  `RBAC_SAFETY_NET_MS` (15 minutes), which refreshes a screen that stays visible (a ringside
+  tablet or kiosk). It knows nothing about grant expiry. A refresh that fails keeps the previous
+  roles (`toFailedState`) and usually sets `error`.
+- `PermissionChecker.checkPermission`, behind `useRBAC().checkPermission`, caches its own
+  positive answers for five minutes, apart from `RbacState`.
 - `AuthContext` builds `userWithRoles` from that state. When there are no active roles, and the
   state is loaded without an error, it falls back to the default exhibitor role and
   `DEFAULT_ROLE_PERMISSIONS[EXHIBITOR]`. `hasPermission` reads `effectivePermissions` and
@@ -38,20 +42,36 @@ One rule: **`trustedUntil` = the earliest `expires_at` among the grants in the a
 1. A pure helper, `rbacTrustedUntil(data: UserPermissionsResponse): number | null`, sits next to
    `isRoleAssignmentCurrent` in `services/rbac/roleAssignment.ts`. An unparseable `expires_at`
    counts as no expiry, matching `isRoleAssignmentCurrent`.
-2. A new state in `rbacLifecycleState.ts`, `toExpiredState(previous)`: roles, effective
-   permissions, scopes and scoped permissions all empty; `loaded: true`; `error: null`;
-   `fromCacheAt` and `lastRefreshed` kept, so the offline notice stays honest. The empty, loaded
-   and error-free state lands `AuthContext` on its existing default-exhibitor branch. No change to
-   `AuthContext`.
-3. In `useRbacLifecycle`, three entry points:
+2. A new state in `rbacLifecycleState.ts`, `toExpiredState(previous, at)`:
+   - roles, effective permissions, scopes and scoped permissions all empty;
+   - `loaded: true` and `error: null`;
+   - `fromCacheAt: null`, because no saved permissions are in use any more;
+   - a new field, `accessExpiredAt: at`.
+
+   An empty, loaded, error-free state lands `AuthContext` on its existing default-exhibitor
+   branch, so `AuthContext` does not change.
+
+3. `toFailedState` keeps an expired state as it is. If `previous.accessExpiredAt` is set, a
+   failed refresh (background, safety-net or explicit) returns `previous` unchanged, with no
+   error. Exhibitor access then survives every failure until a refresh succeeds, and only a
+   successful `toLoadedState` clears `accessExpiredAt`.
+4. In `useRbacLifecycle`, three entry points:
    - **Cold boot from the cache:** when `trustedUntil` has passed, hydrate `toExpiredState` and
      not the cached roles. Leave the stored entry alone; the next successful load overwrites it.
    - **Warm seed:** when `trustedUntil` has passed, skip the warm seed and wait for the server.
    - **While the app runs:** one `setTimeout` per state, cleared on change, armed for
-     `trustedUntil` and capped with `MAX_TIMEOUT_MS` like the entry-window hooks. When it fires,
-     try a refresh first. If the refresh succeeds, the server's new answer wins. If it fails for
-     any reason, apply `toExpiredState`. `toFailedState` must never restore the expired roles.
-4. Nothing else changes: not the server, not the TTL, not any route or guard.
+     `trustedUntil` and capped at `MAX_TIMEOUT_MS`. On wake:
+     - if `Date.now()` is still before `trustedUntil` (a capped wake), re-arm for the remaining
+       time and change nothing;
+     - otherwise, **apply `toExpiredState` first**, clear `PermissionChecker`'s cached answers
+       for the user (`rbacService.clearUserCache`), then start a refresh.
+
+     Access drops at the deadline even while a slow refresh is still pending. A successful
+     refresh then restores whatever the server still grants.
+5. `RbacOfflineNotice` gets one more state. When `accessExpiredAt` is set, it says that the
+   staff access saved on this device ended at that time and will be checked again when the
+   device is back online. It no longer says "Using your saved permissions".
+6. Nothing else changes: not the server, not the TTL, not any route or guard.
 
 **Tests:**
 
@@ -61,16 +81,22 @@ One rule: **`trustedUntil` = the earliest `expires_at` among the grants in the a
   - a cold-boot cache past its expiry gives the default exhibitor;
   - a cache within its expiry keeps the roles;
   - a mounted app crossing the expiry offline drops to exhibitor without a remount;
+  - at the deadline, access is exhibitor while the refresh promise is still pending;
   - crossing it online refreshes and keeps a role the server still grants;
-  - a failed refresh after expiry does not bring the roles back.
+  - a failed refresh after expiry does not bring the roles back, and exhibitor access survives
+    a second failure (the 15-minute safety net firing offline);
+  - a capped wake before `trustedUntil` while offline changes nothing and re-arms;
+  - after expiry, `useRBAC().checkPermission` does not return a staff permission it cached
+    before the deadline.
 - One mounted `SecretaryRoute` test showing the redirect after expiry.
+- An `RbacOfflineNotice` test for the expired wording.
 
 ## 3. The cost, and the alternatives weighed
 
 **Cost:** it is blunt. A user with a permanent club role plus a one-weekend secretary grant loses
 the permanent role too, if the grant expires while offline, until they reconnect. Online, the
-refresh at the expiry instant restores what is still current, so a connected user sees only the
-expired grant go. Grants are set by secretaries and admins for a show, and usually expire after
+refresh that starts at the expiry instant restores what is still current within one round trip,
+so a connected user briefly sees exhibitor access and then loses only the expired grant. Grants are set by secretaries and admins for a show, and usually expire after
 it ends, so the offline overlap is rare.
 
 - **Do nothing (option 3):** the server already refuses the write. This was rejected because

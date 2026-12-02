@@ -7,6 +7,7 @@ import { BANNER_BODY_FAMILY, BANNER_DISPLAY_FAMILY } from '../../fonts';
 import { bannerSpacing } from '../../tokens';
 import { formatDateInTimezone, formatDateRange } from '../utils/dateFormat';
 import type { BannerBrandColors } from '../../hooks/useBannerBrandColor';
+import type { LandingEntryWindow } from '@/features/_shared/landing/entryWindowLabels';
 import { LateEntryContact } from '@/features/_shared/landing/LateEntryContact';
 
 interface FlagMastheadProps {
@@ -17,6 +18,7 @@ interface FlagMastheadProps {
   trialStartDate: string | null;
   trialEndDate: string | null;
   entryCloseDate: string | null;
+  entryWindow?: LandingEntryWindow | undefined;
   entryLimit: number | null;
   venueName: string | null;
   venueCity: string | null;
@@ -40,6 +42,7 @@ export function FlagMasthead({
   trialStartDate,
   trialEndDate,
   entryCloseDate,
+  entryWindow,
   entryLimit,
   venueName,
   venueCity,
@@ -52,7 +55,7 @@ export function FlagMasthead({
   const pending = usePendingEntryCopy();
   const dateRangeLabel = formatDateRange(trialStartDate, trialEndDate, timezone);
   const closesLabel = entryCloseDate
-    ? formatDateInTimezone(entryCloseDate, timezone, 'monthDay')
+    ? (entryWindow?.close?.monthDay ?? formatDateInTimezone(entryCloseDate, timezone, 'monthDay'))
     : null;
   const venueLabel = [venueName, venueCity].filter(Boolean).join(', ') || venueAddress || null;
 

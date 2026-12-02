@@ -4,7 +4,7 @@ import { readEntryDogId, withEntryDogContext } from '@/features/registration/ent
 import { type PrimaryTabDef } from '@/components/common/PrimaryTabs';
 import { useUrlTab } from '@/hooks/useUrlTab';
 import { useEntryOpenBoundaryTick } from '@/hooks/useEntryOpenBoundaryTick';
-import { getEntryWindowTimezone } from '@/utils/entryWindowDate';
+import { showEntryWindow } from '@/features/_shared/landing/entryWindowContext';
 import { resolveOverviewJudgesWithRoster } from '@/components/shows/overview/overviewJudges';
 import { type TrialStats } from '@/components/shows/tabs/TrialsTab';
 import type { ShowJudgeAssignment } from '@/types/judge-types';
@@ -122,10 +122,16 @@ const ShowDetailsPage: React.FC = () => {
   // `getEntryStatus` reads the clock on render; wake at each local midnight of the entry window
   // (the same zone rule it uses) so a page left open re-evaluates it as the window opens and
   // closes.
+  // The show's entry window, resolved ONCE here and handed to the landing (MYK9-2686).
+  const entryWindow = useMemo(() => showEntryWindow(actualCurrentShow), [actualCurrentShow]);
   useEntryOpenBoundaryTick(
     actualCurrentShow?.entryOpenDate,
     actualCurrentShow?.entryCloseDate,
-    actualCurrentShow?.entryWindowTimeZone ?? getEntryWindowTimezone(actualCurrentShow?.trials)
+    entryWindow.timeZone,
+    {
+      entryOpenTime: actualCurrentShow?.entryOpenTime,
+      entryCloseTime: actualCurrentShow?.entryCloseTime,
+    }
   );
 
   const canManageShow = useShowManageGate(actualCurrentShow?.clubId);
@@ -520,6 +526,7 @@ const ShowDetailsPage: React.FC = () => {
         resultClasses={effectiveShowClasses}
         hasEntryClassInventory={hasEntryClassInventory}
         entryPendingReason={entryPendingReasonFor(entryStatus.status)}
+        entryWindow={entryWindow}
         refreshFailed={refreshFailed}
         onRetry={() => void refetchShow()}
         styleMode={canManageShow ? 'manager-draft-preview' : 'public'}

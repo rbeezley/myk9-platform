@@ -9,7 +9,8 @@ import {
   POSTER_MONO_FAMILY,
 } from '../../fonts';
 import { posterColors, posterSpacing } from '../../tokens';
-import { useCountdown } from '@/features/_shared/hooks/useCountdown';
+import { useEntryCountdown } from '@/features/_shared/hooks/useEntryCountdown';
+import type { LandingEntryWindow } from '@/features/_shared/landing/entryWindowLabels';
 import { formatDateInTimezone } from '../utils/dateFormat';
 
 interface HeroBlockProps {
@@ -18,6 +19,7 @@ interface HeroBlockProps {
   showSubtitle: string;
   trialStartDate: string | null;
   entryCloseDate: string | null;
+  entryWindow?: LandingEntryWindow | undefined;
   entryLimit: number | null;
   venueName: string | null;
   timezone: string;
@@ -63,22 +65,25 @@ export function HeroBlock({
   showSubtitle,
   trialStartDate,
   entryCloseDate,
+  entryWindow,
   entryLimit,
   venueName,
   timezone,
   licenseLabel,
 }: HeroBlockProps) {
   const titleWords = buildTitleWords(showName);
-  const countdown = useCountdown(entryCloseDate, timezone);
+  const countdown = useEntryCountdown(entryCloseDate, timezone, entryWindow);
   // Gate on countdown.closed (not just entryCloseDate presence) so a past close
   // date doesn't keep reading as still-pending after registration has closed.
   const closesShort =
     entryCloseDate && !countdown.closed
-      ? formatDateInTimezone(entryCloseDate, timezone, 'monthDayUpper')
+      ? (entryWindow?.close?.day.toUpperCase() ??
+        formatDateInTimezone(entryCloseDate, timezone, 'monthDayUpper'))
       : null;
   const closesTime =
     entryCloseDate && !countdown.closed
-      ? formatDateInTimezone(entryCloseDate, timezone, 'time')
+      ? (entryWindow?.close?.clockWithZone ??
+        formatDateInTimezone(entryCloseDate, timezone, 'time'))
       : null;
   const trialYear = trialStartDate
     ? new Date(trialStartDate).getFullYear().toString().slice(-2)

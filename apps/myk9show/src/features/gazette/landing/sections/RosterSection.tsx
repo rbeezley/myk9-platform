@@ -149,6 +149,7 @@ export function RosterSection({
                   }}
                 >
                   {step.label}
+                  {step.time ? ` · ${step.time}` : ''}
                 </span>
               </div>
             ))}

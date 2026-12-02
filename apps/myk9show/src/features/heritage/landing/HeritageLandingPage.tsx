@@ -8,7 +8,7 @@ import { WithdrawalPolicySection } from '@/features/_shared/landing/WithdrawalPo
 import { RecordingFeeSection } from '@/features/_shared/landing/RecordingFeeSection';
 import { ScoutingStatementSection } from '@/features/_shared/landing/ScoutingStatementSection';
 import { PremiumDownloadSection } from '@/features/_shared/landing/PremiumDownloadSection';
-import { useCountdown } from '@/features/_shared/hooks/useCountdown';
+import { useEntryCountdown } from '@/features/_shared/hooks/useEntryCountdown';
 import { ensureHeritageFontsLoaded } from '../fonts';
 import { useHeritageLandingData } from './useHeritageLandingData';
 import { StickyNav } from './sections/StickyNav';
@@ -57,7 +57,7 @@ export function HeritageLandingPage({
   // (entryWizardUrl) is auth-gated, so a signed-out visitor would bounce to /sign-in.
   // The trial details page is public and lists the offered classes (UX-P2-04-EXP).
   const classesHref = publicClassesHref(show);
-  const entryCountdown = useCountdown(data.entryCloseDate, data.timezone);
+  const entryCountdown = useEntryCountdown(data.entryCloseDate, data.timezone, data.entryWindow);
   const entryClosed = entryCountdown.closed;
   // `entryPendingReason` matters as much as closed: a show whose entries open
   // months from now must not advertise an entry CTA that dead-ends.
@@ -99,6 +99,7 @@ export function HeritageLandingPage({
           showName={data.showName}
           showSubtitle={data.showSubtitle}
           entryCloseDate={data.entryCloseDate}
+          entryWindow={data.entryWindow}
           trialStartDate={data.trialStartDate}
           trialEndDate={data.trialEndDate}
           venueName={data.venueName}
@@ -117,6 +118,7 @@ export function HeritageLandingPage({
           licenseLanguage={data.licenseLanguage}
           entryOpenDate={data.entryOpenDate}
           entryCloseDate={data.entryCloseDate}
+          entryWindow={data.entryWindow}
           confirmationDate={data.confirmationDate}
           entryLimit={data.entryLimit}
           fees={data.fees}

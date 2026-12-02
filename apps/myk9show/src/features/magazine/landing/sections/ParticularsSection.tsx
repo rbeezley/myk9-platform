@@ -5,11 +5,13 @@ import { MagazineSectionFolio } from '../../components/MagazineSectionFolio';
 import { useRevealOnScroll } from '../../hooks/useRevealOnScroll';
 import { formatDateInTimezone } from '../utils/dateFormat';
 import type { MagazineFee } from '../types';
+import type { LandingEntryWindow } from '@/features/_shared/landing/entryWindowLabels';
 
 interface ParticularsSectionProps {
   licenseLanguage: string;
   entryOpenDate: string | null;
   entryCloseDate: string | null;
+  entryWindow?: LandingEntryWindow | undefined;
   confirmationDate: string | null;
   entryLimit: number | null;
   fees: MagazineFee[];
@@ -41,13 +43,17 @@ function buildRows(props: ParticularsSectionProps): ParticularsRow[] {
   if (props.entryOpenDate) {
     rows.push({
       label: 'Opens',
-      primary: formatDateInTimezone(props.entryOpenDate, props.timezone, 'long'),
+      primary:
+        props.entryWindow?.open?.long ??
+        formatDateInTimezone(props.entryOpenDate, props.timezone, 'long'),
     });
   }
   if (props.entryCloseDate) {
     rows.push({
       label: 'Closes',
-      primary: formatDateInTimezone(props.entryCloseDate, props.timezone, 'long'),
+      primary:
+        props.entryWindow?.close?.long ??
+        formatDateInTimezone(props.entryCloseDate, props.timezone, 'long'),
     });
   }
   if (props.confirmationDate) {

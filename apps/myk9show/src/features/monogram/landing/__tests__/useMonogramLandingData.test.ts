@@ -171,10 +171,10 @@ describe('useMonogramLandingData', () => {
     expect(result.current.monogramLetters).toBe('?');
   });
 
-  it('prefers the current trial entryCloseDate over the show-level fallback', () => {
+  it("reads the show's entry close date, not a trial's (MYK9-2686: the server gates on the show's)", () => {
     const show = makeShow({ entryCloseDate: '2026-06-03' });
     const trial = makeTrial({ entryCloseDate: '2026-05-30' }) as Trial;
     const { result } = renderHook(() => useMonogramLandingData(show, trial, []), { wrapper });
-    expect(result.current.entryCloseDate).toBe('2026-05-30');
+    expect(result.current.entryCloseDate).toBe('2026-06-03');
   });
 });

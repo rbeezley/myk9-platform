@@ -1,8 +1,12 @@
 import type { EntryPendingReason } from '@/utils/entryStatusUtils';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { onlineManager } from '@tanstack/react-query';
-import { getShowStyle, getTrialTimezone } from '@/features/registries';
-import { isCountdownTargetClosed } from '@/features/_shared/hooks/useCountdown';
+import { getShowStyle } from '@/features/registries';
+import type { EntryWindow } from '@/features/_shared/entryWindowMoment';
+import {
+  EntryWindowProvider,
+  showEntryWindow,
+} from '@/features/_shared/landing/entryWindowContext';
 import { STYLED_LANDING_BY_STYLE } from '@/features/_shared/styledLandingRegistry';
 import type { ShowStyle } from '@/features/registries';
 import { PremiumStyleSelector } from '@/components/panels/edit/PremiumStyleSelector';
@@ -55,6 +59,8 @@ export interface ShowPublicLandingProps {
    * explicit.
    */
   hasEntryClassInventory: boolean | null;
+  /** The show's entry window, resolved once by the page that owns the show (MYK9-2686). */
+  entryWindow?: EntryWindow | undefined;
   /** Why entries are not open yet (MYK9-649), from `entryPendingReasonFor(status)`. */
   entryPendingReason: EntryPendingReason | undefined;
   /** True when a cached show is being shown because the refresh failed. */
@@ -81,6 +87,7 @@ export function ShowPublicLanding({
   resultClasses,
   hasEntryClassInventory,
   entryPendingReason,
+  entryWindow: entryWindowProp,
   refreshFailed,
   onRetry,
   styleMode = 'public',
@@ -118,16 +125,18 @@ export function ShowPublicLanding({
   const cardLanding = cardEntriesLanding(cardState, show);
   // An online fee beside "card payments are paused" contradicts it; the landing's fee line shows only while card is not paused.
   const showServiceFeeNote = showServiceFee && cardState !== 'paused';
-  const trialTimezone = getTrialTimezone(landingTrials[0] ?? null);
   // The pay-by-check line only while entries are open. Read at render, with no timer of its
   // own: the landing's countdown already ticks, and a note outliving the close by a few minutes
   // offers nothing the closed Enter does not.
-  const cardNote = isCountdownTargetClosed(
-    landingTrials[0]?.entryCloseDate ?? show.entryCloseDate ?? null,
-    trialTimezone
-  )
-    ? null
-    : cardLanding.note;
+  // The one window, resolved by the owning page (or here, once, for a mount with no owner) from
+  // the ORIGINAL show: `previewShow` below rebuilds trial rows without zones and must never
+  // decide the zone (MYK9-2686).
+  const entryWindow = useMemo(
+    () => entryWindowProp ?? showEntryWindow(show),
+    [entryWindowProp, show]
+  );
+  const cardNote =
+    entryWindow.closesAt && Date.now() >= entryWindow.closesAt.getTime() ? null : cardLanding.note;
 
   // Public visitors render the last published experience. Managers in Preview
   // intentionally render the current draft instead; changing the draft must
@@ -218,9 +227,16 @@ export function ShowPublicLanding({
         hasEntryClassInventory,
         entryPendingReason: effectivePendingReason,
         entryOpenDate: show.entryOpenDate,
-        timezone: trialTimezone,
+        entryOpenTime: show.entryOpenTime,
+        timezone: entryWindow.timeZone,
       }),
-    [hasEntryClassInventory, effectivePendingReason, show.entryOpenDate, trialTimezone]
+    [
+      hasEntryClassInventory,
+      effectivePendingReason,
+      show.entryOpenDate,
+      show.entryOpenTime,
+      entryWindow.timeZone,
+    ]
   );
 
   const handleSaveStyle = async (style: ShowStyle) => {
@@ -282,15 +298,17 @@ export function ShowPublicLanding({
       <LateEntryContactContext.Provider value={lateEntryContact}>
         <ShowHasHappenedContext.Provider value={hasShowHappened(previewShow)}>
           <ServiceFeeLineContext.Provider value={showServiceFeeNote}>
-            <PendingEntryCopyProvider value={pendingCopy}>
-              <StyledLanding
-                show={previewShow}
-                trial={landingTrials[0] ?? null}
-                allTrials={landingTrials}
-                hasEntryClassInventory={hasEntryClassInventory}
-                entryPendingReason={effectivePendingReason}
-              />
-            </PendingEntryCopyProvider>
+            <EntryWindowProvider value={entryWindow}>
+              <PendingEntryCopyProvider value={pendingCopy}>
+                <StyledLanding
+                  show={previewShow}
+                  trial={landingTrials[0] ?? null}
+                  allTrials={landingTrials}
+                  hasEntryClassInventory={hasEntryClassInventory}
+                  entryPendingReason={effectivePendingReason}
+                />
+              </PendingEntryCopyProvider>
+            </EntryWindowProvider>
           </ServiceFeeLineContext.Provider>
         </ShowHasHappenedContext.Provider>
       </LateEntryContactContext.Provider>

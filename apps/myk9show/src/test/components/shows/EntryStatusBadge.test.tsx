@@ -313,6 +313,6 @@ describe('EntryStatusBadge — against the real getEntryStatus (MYK9-568)', () =
 
     render(<RealEntryStatusBadge show={futureShow} />);
 
-    expect(screen.getByText('Entries open Jan 1, 2024')).toBeInTheDocument();
+    expect(screen.getByText('Entries open Jan 1, 2024 at 12:00 AM')).toBeInTheDocument();
   });
 });

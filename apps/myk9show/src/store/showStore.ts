@@ -66,6 +66,9 @@ export function replicatedToShow(replicated: ReplicatedShow): Show {
     source: 'external', // From sync = external
     entryOpenDate: replicated.entryOpenDate || '',
     entryCloseDate: replicated.entryCloseDate || '',
+    // MYK9-2686: Browse judges the window by instant, so the times must reach the store Show.
+    entryOpenTime: replicated.entryOpenTime,
+    entryCloseTime: replicated.entryCloseTime,
     preEntryFee: replicated.preEntryFee?.toString() || '',
     dayOfShowFee: replicated.dayOfShowFee?.toString() || '',
     juniorHandlerFee: replicated.juniorHandlerFee?.toString() || undefined,

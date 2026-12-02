@@ -216,13 +216,13 @@ describe('usePosterLandingData', () => {
     expect(result.current.entryCloseDate).toBe('2026-06-03');
   });
 
-  it('prefers the current trial entryCloseDate over the show value', () => {
+  it("reads the show's entry close date, not a trial's (MYK9-2686: the server gates on the show's)", () => {
     const show = makeShow({ entryCloseDate: '2026-06-03' });
     const trial = {
       id: 'current',
       entryCloseDate: '2026-05-30',
     } as unknown as Trial;
     const { result } = renderHook(() => usePosterLandingData(show, trial, []));
-    expect(result.current.entryCloseDate).toBe('2026-05-30');
+    expect(result.current.entryCloseDate).toBe('2026-06-03');
   });
 });

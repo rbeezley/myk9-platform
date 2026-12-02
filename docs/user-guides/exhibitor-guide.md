@@ -201,7 +201,7 @@ On show day, a green banner reading **Show day is here** appears near the top of
 
 Tap **Go to show day** to open that show in Ringside. A **Where to be today** bar on the show also takes you there.
 
-If you are only showing, Ringside opens on **Your dogs today**. If you also help run the show, it opens on the class list: tap **Your dogs today** at the top. That page has one row for each of your dogs in each class. Once the run order is posted and the club lets you check yourself in, the row has a **Check in** button. After you check in, the row shows **View class** and, while your dog waits its turn, its place in line, such as Next up or 4th up.
+In Ringside, **Your dogs today** shows your own dogs. You may land on it, or tap **Your dogs today** at the top of the class list. If you don't see it, check in from My Shows as described below. The page has one row for each of your dogs in each class. Once the run order is posted and the club lets you check yourself in, the row has a **Check in** button. After you check in, the row shows **View class** and, while your dog waits its turn, its place in line, such as Next up or 4th up.
 
 **Check in:**
 

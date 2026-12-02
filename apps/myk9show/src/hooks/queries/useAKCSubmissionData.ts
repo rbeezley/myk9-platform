@@ -8,6 +8,7 @@ import {
   type DogRegistrationLike,
 } from '@/features/dogs/identity';
 import { resultsDeadlineCoversTrialType } from '@/features/registries/closeoutDuties';
+import { isRawEntryInEntryManagementPendingBucket } from '@/utils/entryCountSelectors';
 import { parseAKCResultStatus } from '@myk9/secretary';
 import type {
   AKCSubmissionData,
@@ -16,12 +17,27 @@ import type {
   SubmissionTrial,
 } from '@myk9/secretary';
 
+/** The submission data plus how many entries were left out because nobody has accepted them. */
+export type AKCSubmissionDataWithWaiting = AKCSubmissionData & { waitingReviewCount: number };
+
+/**
+ * MYK9-2703: an entry still waiting for review (paid, submitted, ...) is not in the class, so it
+ * is neither a run nor an NQ. Same pending bucket Show Desk's "Review N entries" counts. A row
+ * that already carries a recorded result stays in: a judge saw that dog, and dropping a scored
+ * dog from the file is the one direction a re-send cannot undo.
+ */
+function isWaitingForReview(row: { entry_status: string | null; result_status: string | null }) {
+  const result = parseAKCResultStatus(row.result_status);
+  if (result != null && result !== 'pending') return false;
+  return isRawEntryInEntryManagementPendingBucket(row);
+}
+
 export function useAKCSubmissionData(showId: string) {
   const { user } = useAuthContext();
 
   return useQuery({
     queryKey: ['akc-submission-data', showId],
-    queryFn: async (): Promise<AKCSubmissionData> => {
+    queryFn: async (): Promise<AKCSubmissionDataWithWaiting> => {
       // Round 1: show + club, secretary profile, trials, entries — all parallel
       // (entries only need show_id, not trialIds, so can run upfront)
       const [showRes, secretaryRes, trialsRes, entriesRes] = await Promise.all([
@@ -92,7 +108,7 @@ export function useAKCSubmissionData(showId: string) {
       const trialIds = scentTrialRows.map(t => t.id);
 
       if (trialIds.length === 0) {
-        return { show, trials, entries: [] };
+        return { show, trials, entries: [], waitingReviewCount: 0 };
       }
 
       // Round 2: classes (needs trialIds from Round 1)
@@ -128,13 +144,15 @@ export function useAKCSubmissionData(showId: string) {
       }>;
 
       const classMap = new Map(classRows.map(c => [c.id, c]));
-      const validEntries = entryRows.filter(
+      const classEntries = entryRows.filter(
         e => e.dog_id && e.class_id && classMap.has(e.class_id)
       );
+      const waitingReviewCount = classEntries.filter(isWaitingForReview).length;
+      const validEntries = classEntries.filter(e => !isWaitingForReview(e));
       const dogIds = [...new Set(validEntries.map(e => e.dog_id!))] as string[];
 
       if (dogIds.length === 0) {
-        return { show, trials, entries: [] };
+        return { show, trials, entries: [], waitingReviewCount };
       }
 
       // Round 3: dogs + dog registrations — parallel.
@@ -291,7 +309,7 @@ export function useAKCSubmissionData(showId: string) {
         };
       });
 
-      return { show, trials, entries };
+      return { show, trials, entries, waitingReviewCount };
     },
     enabled: !!showId && !!user,
     staleTime: 5 * 60 * 1000,

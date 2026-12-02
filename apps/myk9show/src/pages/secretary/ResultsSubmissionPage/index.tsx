@@ -24,6 +24,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { CheckCircle2, AlertTriangle, FileText } from 'lucide-react';
 import { CloseTheShowLink } from './CloseTheShowLink';
+import { WaitingReviewNotice } from './WaitingReviewNotice';
 import { PriorSendNotice, ScoresChangedNotice, useSentFileCheckForSend } from './PriorSendNotice';
 import { useFastShowDetails } from '@/hooks/useFastShowDetails';
 import { supabase } from '@/services/database/supabaseClient';
@@ -156,6 +157,7 @@ export default function ResultsSubmissionPage() {
    * formatter drops them from the file, and every pre-flight count below must
    * agree — otherwise a draft entry blocks a submission it was never part of.
    */
+  const waitingReviewCount = akcData?.waitingReviewCount ?? 0;
   const submittableAKCEntries = akcData ? selectSubmittableAKCEntries(akcData.entries) : [];
 
   // Pre-flight: count entries missing AKC reg numbers
@@ -611,14 +613,20 @@ export default function ResultsSubmissionPage() {
       )}
 
       {/* Pre-flight warning — one banner, one line per blocker that fired. */}
-      {(missingAKCCount > 0 || unscoredAKCCount > 0 || missingArmbandAKCCount > 0) && (
+      {(missingAKCCount > 0 ||
+        unscoredAKCCount > 0 ||
+        missingArmbandAKCCount > 0 ||
+        (waitingReviewCount > 0 && showId)) && (
         <div
           className="rounded-md border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-warning "
           role="alert"
           data-testid="preflight-warning"
         >
+          {waitingReviewCount > 0 && showId && (
+            <WaitingReviewNotice showId={showId} count={waitingReviewCount} />
+          )}
           {unscoredAKCCount > 0 && (
-            <p data-testid="preflight-unscored">
+            <p data-testid="preflight-unscored" className="mt-2 first:mt-0">
               {unscoredAKCCount} {unscoredAKCCount === 1 ? 'entry has' : 'entries have'} no result
               recorded. AKC has no code for an unscored run, so{' '}
               {unscoredAKCCount === 1 ? 'it' : 'they'} would be submitted as NQ. Record a result

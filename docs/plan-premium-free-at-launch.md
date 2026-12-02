@@ -24,7 +24,7 @@ The owner decided to give these features to every account at launch, and to keep
 
 The plan review stopped at round 2 under the convergence rule: every round-2 finding was about the cutover ceremony that round 1 had added. The owner chose to cut that ceremony down to its real risk.
 
-- **One operator check at the switch.** Right before the switch migration is pushed, the operator lists Stripe subscriptions in any status that can still charge (`active`, `past_due`, `trialing`) and confirms there are none. Open subscription Checkout Sessions are expired in the same sitting, after a short wait for requests already in flight (see Cutover).
+- **One operator check at the switch.** Right before the switch migration is pushed, the operator lists Stripe subscriptions in any status that can still charge (`active`, `past_due`, `trialing`) and confirms there are none. Open subscription Checkout Sessions are expired in the same sitting: once straight after the push, and again after a short wait for requests already in flight (see Cutover).
 - **The switch and the checkout refusal are the same event.** The refusal reads the switch, so the moment the switch is on, no new subscription session can open. There is no window between them.
 - **No paid-mode browser walk.** Paid mode keeps its unit and SQL tests. Turning Premium back on later gets its own plan, with its own browser walk, written when that day comes.
 
@@ -192,10 +192,11 @@ A Checkout tab opened before the switch can still be paid after it: completing a
 
 1. **Before the push:** list Stripe subscriptions with status `active`, `past_due` or `trialing` (the same set `_shared/existingSubscriptionGuard.ts` blocks on). Confirm there are none. If there is one, stop: a person settles it first, and any refund needs their approval, as always.
 2. **Push the one-row migration.** The switch and the checkout refusal turn on together. Its guard still refuses if a paid subscription is recorded in `exhibitor_profiles`.
-3. **Wait 10 minutes, then sweep, in the same sitting.** A checkout request that read the switch as off just before step 2 can still be creating its Stripe session after the push. No edge function request runs longer than Supabase's wall-clock limit (well under 10 minutes), so after the wait every pre-switch request has finished and no new one can start. Then list open Checkout Sessions with `mode=subscription` and expire each one (`checkout.sessions.expire`); this list is complete. Sessions with `mode=payment` are entry payments and are left alone.
-4. Re-run the step 1 list and confirm it is still empty. A session paid in the minutes between steps 1 and 3 would show here; a person settles it.
+3. **First sweep, straight after the push.** List open Checkout Sessions with `mode=subscription` and expire each one (`checkout.sessions.expire`). This closes every tab that was already open, so none stays payable while the operator waits. Sessions with `mode=payment` are entry payments and are left alone.
+4. **Wait 10 minutes, then sweep again.** A checkout request that read the switch as off just before step 2 can still be creating its Stripe session after the first sweep. No edge function request runs longer than Supabase's wall-clock limit (well under 10 minutes), so after the wait every pre-switch request has finished and no new one can start. Repeat step 3 the same way; this second list is complete.
+5. Re-run the step 1 list and confirm it is still empty. A session paid in the minutes between steps 1 and 3, or a late session paid before step 4, would show here; a person settles it.
 
-`docs/entitlement-operations.md` carries the same four steps as the checklist for turning the switch on in any environment.
+`docs/entitlement-operations.md` carries the same five steps as the checklist for turning the switch on in any environment.
 
 Done when: the unit suite passes shuffled, and the browser walk passes against a database with the switch on.
 
@@ -266,15 +267,15 @@ Write the assertion first and watch it fail before touching the implementation, 
 
 **Checkout (`verify:checkout`), in the authorized test environment.** A subscription checkout request is refused with the switch on.
 
-- **Cutover with a session already open.** In test mode, with the switch off, open a subscription Checkout Session and an entry-payment session. Run cutover steps 1 to 4. Confirm the subscription session is expired and can no longer be paid, a new subscription request is refused, and the entry-payment session still completes.
-- **Cutover with a request in flight.** In test mode, start a subscription checkout request that is held (a test-only delay in the function) until after step 2 pushes the switch, so it creates its session after the push. Run step 3 after the wait and confirm that late session is listed and expired.
+- **Cutover with a session already open.** In test mode, with the switch off, open a subscription Checkout Session and an entry-payment session. Run cutover steps 1 to 3. Confirm the subscription session is expired by the first sweep, before any wait, and can no longer be paid; a new subscription request is refused; and the entry-payment session is still open. Finish steps 4 and 5 and confirm the entry-payment session still completes.
+- **Cutover with a request in flight.** In test mode, start a subscription checkout request that is held (a test-only delay in the function) until after the first sweep, so it creates its session after step 3. Run step 4 and confirm that late session is listed and expired by the second sweep.
 - **[REVIEW] Entry checkout after the function deploy:** an authenticated entry-checkout request opens a session.
 
 **Review.** The review tier will be `independent`: the other harness reviews each PR at its head.
 
 ## Risks
 
-- **A paid subscriber while the switch is on.** They would be paying for something free. There are none today, and the checkout refusal stops new ones the instant the switch is on. Cutover steps 1 and 4 catch anyone already charging and a tab paid mid-cutover. Refunds need a person's approval, as always.
+- **A paid subscriber while the switch is on.** They would be paying for something free. There are none today, and the checkout refusal stops new ones the instant the switch is on. The two sweeps close open tabs; cutover steps 1 and 5 catch anyone already charging and a tab paid mid-cutover. Refunds need a person's approval, as always.
 - **An old app version after the switch.** It shows the locks until it updates, and its Subscribe button gets the server's refusal. Nobody is charged.
 - **An account with no linked person record.** The helper answers false for it, as it does today. Before Phase 1, count such accounts and confirm none of them owns a dog.
 - **Charging later.** Re-locking free features makes existing records read-only for people who do not pay. That is the cost of this decision, already accepted.

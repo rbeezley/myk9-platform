@@ -271,6 +271,9 @@ export const queryKeys = {
   judgeShowStats: (judgeId: string, showId: string) =>
     ['analytics', 'judge-show-stats', judgeId, showId] as const,
 
+  // AKC submission data (Results, Submit to AKC)
+  akcSubmissionData: (showId: string) => ['akc-submission-data', showId] as const,
+
   // Check-In Report
   checkInReport: (showId: string) => ['check-in-report', showId] as const,
 

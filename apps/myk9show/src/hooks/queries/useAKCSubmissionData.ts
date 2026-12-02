@@ -1,6 +1,7 @@
 // apps/myk9show/src/hooks/queries/useAKCSubmissionData.ts
 
 import { useQuery } from '@tanstack/react-query';
+import { queryKeys } from '@/lib/queryClient';
 import { supabase } from '@/services/database/supabaseClient';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import {
@@ -8,7 +9,6 @@ import {
   type DogRegistrationLike,
 } from '@/features/dogs/identity';
 import { resultsDeadlineCoversTrialType } from '@/features/registries/closeoutDuties';
-import { isRawEntryInEntryManagementPendingBucket } from '@/utils/entryCountSelectors';
 import { parseAKCResultStatus } from '@myk9/secretary';
 import type {
   AKCSubmissionData,
@@ -21,22 +21,38 @@ import type {
 export type AKCSubmissionDataWithWaiting = AKCSubmissionData & { waitingReviewCount: number };
 
 /**
- * MYK9-2703: an entry still waiting for review (paid, submitted, ...) is not in the class, so it
- * is neither a run nor an NQ. Same pending bucket Show Desk's "Review N entries" counts. A row
- * that already carries a recorded result stays in: a judge saw that dog, and dropping a scored
- * dog from the file is the one direction a re-send cannot undo.
+ * The raw `entry_status` values of an entry nobody has accepted yet: paid online, submitted, or
+ * pending. These are the ones Entry Management's Review mode asks the secretary to decide.
+ * Named explicitly, not read from the Show Desk bucket: that bucket also holds checked-in,
+ * at-gate, in-ring, competing and absent entries, which ARE in the class.
  */
-function isWaitingForReview(row: { entry_status: string | null; result_status: string | null }) {
+const AWAITING_ACCEPTANCE_STATUSES = new Set(['paid', 'submitted', 'pending']);
+
+/**
+ * MYK9-2703: an entry still waiting for review is not in the class, so it is neither a run nor an
+ * NQ. Any recorded result or any day-of check-in state (checked in, pulled, ...) means the dog
+ * was in the class and keeps its row: dropping a scored or absent dog is the one direction a
+ * re-send cannot undo.
+ */
+function isWaitingForReview(row: {
+  entry_status: string | null;
+  result_status: string | null;
+  check_in_status: string | null;
+}) {
+  if (!AWAITING_ACCEPTANCE_STATUSES.has((row.entry_status ?? '').trim().toLowerCase())) {
+    return false;
+  }
   const result = parseAKCResultStatus(row.result_status);
   if (result != null && result !== 'pending') return false;
-  return isRawEntryInEntryManagementPendingBucket(row);
+  const checkIn = (row.check_in_status ?? '').trim().toLowerCase();
+  return checkIn === '' || checkIn === 'no-status';
 }
 
 export function useAKCSubmissionData(showId: string) {
   const { user } = useAuthContext();
 
   return useQuery({
-    queryKey: ['akc-submission-data', showId],
+    queryKey: queryKeys.akcSubmissionData(showId),
     queryFn: async (): Promise<AKCSubmissionDataWithWaiting> => {
       // Round 1: show + club, secretary profile, trials, entries — all parallel
       // (entries only need show_id, not trialIds, so can run upfront)

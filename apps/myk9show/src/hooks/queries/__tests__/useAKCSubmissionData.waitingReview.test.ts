@@ -119,13 +119,17 @@ describe('useAKCSubmissionData: entries waiting for review (MYK9-2703)', () => {
   });
 
   it('leaves a pending-review entry out of the warnings and the XML', async () => {
-    mockTables([entryRow('e-101', '101'), entryRow('e-pending', '999', 'pending', 'paid')]);
+    mockTables([
+      entryRow('e-101', '101'),
+      entryRow('e-pending', '999', 'pending', 'paid'),
+      entryRow('e-unreviewed', null, 'pending', 'paid'),
+    ]);
 
     const { result } = renderHook(() => useAKCSubmissionData('show-1'), { wrapper });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
     const data = result.current.data!;
-    expect(data.waitingReviewCount).toBe(1);
+    expect(data.waitingReviewCount).toBe(2);
     expect(data.entries.map(e => e.armbandNumber)).toEqual([101]);
     expect(countUnscoredAKCEntries(data.entries)).toBe(0);
     expect(countMissingArmbandAKCEntries(data.entries)).toBe(0);
@@ -142,5 +146,40 @@ describe('useAKCSubmissionData: entries waiting for review (MYK9-2703)', () => {
 
     expect(result.current.data!.waitingReviewCount).toBe(0);
     expect(result.current.data!.entries).toHaveLength(1);
+  });
+
+  it.each([
+    ['absent', { entryStatus: 'absent', checkIn: 'no-status', result: 'pending' }],
+    [
+      'checked in and unscored',
+      { entryStatus: 'checked-in', checkIn: 'checked-in', result: 'pending' },
+    ],
+    ['pulled at the gate', { entryStatus: 'paid', checkIn: 'pulled', result: 'pending' }],
+  ])('keeps a %s entry in the file and the counts', async (_label, row) => {
+    mockTables([
+      {
+        ...entryRow('e-day-of', '103', row.result, row.entryStatus),
+        check_in_status: row.checkIn,
+      },
+    ]);
+
+    const { result } = renderHook(() => useAKCSubmissionData('show-1'), { wrapper });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+    const data = result.current.data!;
+    expect(data.waitingReviewCount).toBe(0);
+    expect(data.entries).toHaveLength(1);
+    expect(AKCScentWorkFormatter.formatXml(data)).toContain('catalogNumber="103"');
+  });
+
+  it('still counts a checked-in unscored dog as unscored so Send stays blocked', async () => {
+    mockTables([
+      { ...entryRow('e-ran', '104', 'pending', 'checked-in'), check_in_status: 'checked-in' },
+    ]);
+
+    const { result } = renderHook(() => useAKCSubmissionData('show-1'), { wrapper });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+    expect(countUnscoredAKCEntries(result.current.data!.entries)).toBe(1);
   });
 });

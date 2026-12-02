@@ -146,11 +146,14 @@ export interface MyEntryDogGroup {
   /** Dominant canonical kind retained beside the lossy UI enum. */
   entryStatusKind?: EntryStatusKind | undefined;
   /**
-   * Refund recorded against THIS dog's rows (dollars), or null. Kept per dog so
-   * a two-dog order refunded for one dog never paints the other dog's card.
+   * Refund recorded against THIS dog's rows (dollars) that no single class
+   * carries, or null. A one-class row's refund lives on that class instead, so
+   * `refundNotesByDog` / `refundNotesByClass` place it from the classes as they
+   * are NOW (a check-in pull moves it without a reload, MYK9-2674). Kept per dog
+   * so a two-dog order refunded for one dog never paints the other dog's card.
    */
   refundAmount?: number | null | undefined;
-  /** Latest refund date across this dog's rows. */
+  /** Latest refund date across this dog's rows that no single class carries. */
   refundedAt?: Date | undefined;
 }
 

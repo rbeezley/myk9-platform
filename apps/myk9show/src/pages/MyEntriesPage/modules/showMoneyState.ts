@@ -193,18 +193,25 @@ export function refundNotesByDog(
   const totals: Record<string, { amountCents: number; feeCents: number; date: Date | null }> = {};
   for (const order of orders) {
     for (const dog of order.dogs) {
-      const amount = dog.refundAmount ?? 0;
+      // MYK9-2674: from the classes as they are NOW, so a check-in pull (or its
+      // rollback) moves a refund between the row and the dog without a reload.
+      // A class that prints its own refund is out of BOTH sides of the comparison.
+      const footerClasses = dog.classes.filter(cls => !hasOwnRefundNote(cls));
+      const classRefunds = footerClasses.filter(cls => (cls.refundAmount ?? 0) > 0);
+      const amount =
+        (dog.refundAmount ?? 0) +
+        classRefunds.reduce((sum, cls) => sum + (cls.refundAmount ?? 0), 0);
       if (amount <= 0) continue;
-      // A class that prints its own refund is out of BOTH sides of the
-      // comparison: its refund is already excluded from the dog's amount.
-      const feeCents = dog.classes
-        .filter(cls => !hasOwnRefundNote(cls))
-        .reduce((sum, cls) => sum + Math.round(cls.fee * 100), 0);
+      const feeCents = footerClasses.reduce((sum, cls) => sum + Math.round(cls.fee * 100), 0);
+      const date = classRefunds.reduce<Date | null>(
+        (latest, cls) => latestDate(latest, cls.refundedAt ?? null),
+        dog.refundedAt ?? null
+      );
       const prior = totals[dog.dogId];
       totals[dog.dogId] = {
         amountCents: (prior?.amountCents ?? 0) + Math.round(amount * 100),
         feeCents: (prior?.feeCents ?? 0) + feeCents,
-        date: latestDate(prior?.date ?? null, dog.refundedAt ?? null),
+        date: latestDate(prior?.date ?? null, date),
       };
     }
   }

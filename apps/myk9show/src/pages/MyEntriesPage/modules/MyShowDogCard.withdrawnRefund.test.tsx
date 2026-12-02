@@ -148,6 +148,60 @@ describe('MyShowDogCard — a withdrawn, refunded class beside a live one', () =
     expect(screen.getAllByText(/refund/i)).toHaveLength(1);
   });
 
+  // A check-in change updates the grouped dog's classes in place (updateEntryCheckIn)
+  // and nothing else; both notes must follow it with no reload.
+  function renderOrders(orders: MyEntry[]) {
+    return render(
+      <MyShowsList
+        filteredEntries={orders}
+        source="confirmed"
+        seenResultReleaseKeys={new Set<string>()}
+        now={NOW}
+        onCheckInDay={vi.fn()}
+        onOpenCheckIn={vi.fn()}
+        onOpenEdit={vi.fn()}
+        onOpenReceipts={vi.fn()}
+        onLeaveClass={vi.fn()}
+      />
+    );
+  }
+
+  function withCheckIn(orders: MyEntry[], classId: string, checkInStatus: 'pulled' | undefined) {
+    return orders.map(order => ({
+      ...order,
+      dogs: order.dogs.map(dog => ({
+        ...dog,
+        classes: dog.classes.map(cls => (cls.id === classId ? { ...cls, checkInStatus } : cls)),
+      })),
+    }));
+  }
+
+  it('moves a refund onto the row when its class is pulled after loading', () => {
+    const refundedLive = madeupRow('sun', 'Sunday Container Novice A', 'confirmed', 30, {
+      amount: 30,
+      on: '2026-12-01',
+    });
+    renderOrders(withCheckIn(toOrders([live(), refundedLive]), 'c-sun', 'pulled'));
+
+    expect(rowFor('Sunday Container Novice A')).toHaveTextContent('Refunded $30.00 on Dec 1.');
+    expect(screen.getAllByText(/refund/i)).toHaveLength(1);
+  });
+
+  it('moves a refund back under the dog when a loaded pull is cleared', () => {
+    const pulled = madeupRow('sun', 'Sunday Container Novice A', 'confirmed', 30, {
+      amount: 30,
+      on: '2026-12-01',
+    });
+    pulled.classes = [{ ...pulled.classes[0], checkInStatus: 'pulled' }];
+    renderOrders(withCheckIn(toOrders([live(), pulled]), 'c-sun', undefined));
+
+    expect(rowFor('Sunday Container Novice A')).not.toHaveTextContent(/refund/i);
+    // Back under the dog, read against both live classes' fees ($60).
+    expect(
+      screen.getByText('Partial refund of $30.00 issued Dec 1.', { selector: 'p' })
+    ).toBeInTheDocument();
+  });
+
   it('shows a recorded refund even when its date is missing', () => {
     const row = withdrawnRefunded();
     delete row.refundedAt;

@@ -201,7 +201,9 @@ export function refundNotesByDog(
       const amount =
         (dog.refundAmount ?? 0) +
         classRefunds.reduce((sum, cls) => sum + (cls.refundAmount ?? 0), 0);
-      if (amount <= 0) continue;
+      // Fees count from EVERY order, refunded or not: a dog's refund on one order
+      // is full only against the footer fees of all its orders. A dog whose total
+      // footer refund is zero gets no note (below).
       const feeCents = footerClasses.reduce((sum, cls) => sum + Math.round(cls.fee * 100), 0);
       const date = classRefunds.reduce<Date | null>(
         (latest, cls) => latestDate(latest, cls.refundedAt ?? null),
@@ -217,6 +219,7 @@ export function refundNotesByDog(
   }
   const notes: Record<string, RefundNote> = {};
   for (const [dogId, total] of Object.entries(totals)) {
+    if (total.amountCents <= 0) continue;
     notes[dogId] = confirmed
       ? {
           amountCents: total.amountCents,

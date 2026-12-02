@@ -202,6 +202,30 @@ describe('MyShowDogCard — a withdrawn, refunded class beside a live one', () =
     ).toBeInTheDocument();
   });
 
+  it('reads the footer refund against the live fees of every order, not only the refunded one', () => {
+    const pulledRefunded = madeupRow('sun', 'Sunday Container Novice A', 'confirmed', 30, {
+      amount: 30,
+      on: '2026-12-01',
+    });
+    pulledRefunded.classes = [{ ...pulledRefunded.classes[0], checkInStatus: 'pulled' }];
+    // Order A: the pulled, refunded class and its unrefunded $30 sibling.
+    // Order B: a live $30 class refunded in full.
+    const otherOrder = {
+      ...madeupRow('tue', 'Tuesday Exterior Novice A', 'confirmed', 30, {
+        amount: 30,
+        on: '2026-12-01',
+      }),
+      registrationId: 'r-madeup-2',
+    };
+    renderRows([live(), pulledRefunded, otherOrder]);
+
+    expect(rowFor('Sunday Container Novice A')).toHaveTextContent('Refunded $30.00 on Dec 1.');
+    // $30 back against $60 of live fees across both orders.
+    expect(
+      screen.getByText('Partial refund of $30.00 issued Dec 1.', { selector: 'p' })
+    ).toBeInTheDocument();
+  });
+
   it('shows a recorded refund even when its date is missing', () => {
     const row = withdrawnRefunded();
     delete row.refundedAt;

@@ -11,7 +11,11 @@ import {
   buildReportOrgTitle,
 } from '@/lib/reports/reportUtils';
 import { formatArmbandDisplay } from '@/utils/armbandUtils';
+import { savedTimeText as sharedSavedTimeText } from '@/lib/reports/savedTime';
 import { TrialInfoBox } from './TrialInfoBox';
+
+const savedTimeText = (seconds: number | null | undefined): string =>
+  sharedSavedTimeText(seconds, formatReportTime);
 
 export const ResultsSheet: React.FC<ReportProps> = ({
   showName,
@@ -33,7 +37,9 @@ export const ResultsSheet: React.FC<ReportProps> = ({
     <div className="report-page">
       <div className="report-header">
         <span className="report-logo">myK9Show</span>
-        <h1 className="report-title">{orgTitle} Preliminary Results</h1>
+        <h1 className="report-title">
+          {orgTitle} {classData?.resultsReleased ? 'Results' : 'Preliminary Results'}
+        </h1>
         {showName && <p className="report-subtitle">{showName}</p>}
       </div>
 
@@ -66,9 +72,9 @@ export const ResultsSheet: React.FC<ReportProps> = ({
                 <td>{entry.handler}</td>
                 <td className={qualified ? 'qualified-text' : 'nq-text'}>{statusText}</td>
                 <td className="faults-col">{entry.totalFaults ?? 0}</td>
-                <td className="time-cell">{formatReportTime(entry.searchTimeSeconds)}</td>
+                <td className="time-cell">{savedTimeText(entry.searchTimeSeconds)}</td>
                 {showElementTime && (
-                  <td className="time-cell">{formatReportTime(entry.elementTimeSeconds)}</td>
+                  <td className="time-cell">{savedTimeText(entry.elementTimeSeconds)}</td>
                 )}
               </tr>
             );

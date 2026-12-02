@@ -112,6 +112,7 @@ export function usePipelinePrint(showId: string, trialId: string): UsePipelinePr
         showName: show?.name ?? 'Show',
         timeLimitSeconds: null,
         areaCount: null,
+        resultsReleased: item.is_results_released ?? false,
       };
     },
     [showId, trialId, shows, trials]

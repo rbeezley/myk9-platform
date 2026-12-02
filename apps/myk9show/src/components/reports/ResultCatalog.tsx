@@ -15,6 +15,7 @@ import { formatArmbandDisplay } from '@/utils/armbandUtils';
 import { formatTrialLabel } from '@myk9/core';
 import { getRegistrySportName, resolveConfiguredRegistryId } from '@/features/registries';
 import { sortClassesForAkcCatalog } from '@/lib/reports/catalogClassOrder';
+import { savedTimeText } from '@/lib/reports/savedTime';
 import { formatCatalogDate } from '@/lib/reports/catalogFields';
 import { AkcMarkedCatalogTable } from './AkcMarkedCatalogClass';
 
@@ -161,7 +162,7 @@ export const ResultCatalog: React.FC<ReportProps> = ({
                               <td className={qualified ? 'qualified-text' : 'nq-text'}>
                                 {statusText}
                               </td>
-                              <td>{formatReportTime(entry.searchTimeSeconds)}</td>
+                              <td>{savedTimeText(entry.searchTimeSeconds, formatReportTime)}</td>
                             </tr>
                           );
                         })}

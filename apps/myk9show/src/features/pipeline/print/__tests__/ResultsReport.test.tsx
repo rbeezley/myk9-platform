@@ -3,7 +3,7 @@ import { render } from '@/test/utils/testUtils';
 import { ResultsReport } from '../print-templates';
 import type { PrintClassInfo, PrintReportEntry } from '../print-types';
 
-const classInfo = (resultsReleased: boolean): PrintClassInfo => ({
+const classInfo = (resultsFinal: boolean): PrintClassInfo => ({
   className: 'Container Novice A',
   element: null,
   level: null,
@@ -15,7 +15,7 @@ const classInfo = (resultsReleased: boolean): PrintClassInfo => ({
   showName: 'Spring Trial',
   timeLimitSeconds: null,
   areaCount: null,
-  resultsReleased,
+  resultsFinal,
 });
 
 const entry = (overrides: Partial<PrintReportEntry>): PrintReportEntry => ({
@@ -37,12 +37,12 @@ const timeCells = (container: HTMLElement) =>
   Array.from(container.querySelectorAll('td.time-cell')).map(td => td.textContent);
 
 describe('pipeline ResultsReport', () => {
-  it('reads Preliminary Results before the class is released', () => {
+  it('reads Preliminary Results until the class is posted and initialled', () => {
     const { container } = render(<ResultsReport classInfo={classInfo(false)} entries={[]} />);
     expect(container.textContent).toContain('Preliminary Results');
   });
 
-  it('reads Results after the class is released', () => {
+  it('reads Results once the class is posted and initialled', () => {
     const { container } = render(<ResultsReport classInfo={classInfo(true)} entries={[]} />);
     expect(container.textContent).not.toContain('Preliminary');
     expect(container.textContent).toContain('Results');

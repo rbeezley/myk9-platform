@@ -31,6 +31,8 @@ export interface ResultsPublicPromptProps {
   placement: number | null | undefined;
   /** True once the class's results are released. */
   isReleased: boolean;
+  /** Posted but not yet initialled by the judge (MYK9-2709): the placement reads preliminary. */
+  isPreliminary: boolean;
   /** The handler's display name on the row; names a linked handler, never a typed-in one. */
   handlerName?: string | null | undefined;
   /** `entries.handler_id`: null for a typed-in handler, who the server never waits for. */
@@ -48,6 +50,7 @@ export function ResultsPublicPrompt({
   className,
   placement,
   isReleased,
+  isPreliminary,
   handlerName,
   handlerId,
   ownerId,
@@ -132,8 +135,8 @@ export function ResultsPublicPrompt({
       data-testid="results-public-prompt"
     >
       <p className="font-medium">
-        {dogName} placed {formatOrdinal(placement as number)} in {className}. Show your results
-        publicly?
+        {dogName} placed {formatOrdinal(placement as number)}
+        {isPreliminary ? ' (preliminary)' : ''} in {className}. Show your results publicly?
       </p>
       <p className="mt-1 text-xs text-muted-foreground">
         This shows all your dogs&apos; results publicly, at every show. You can change it in your

@@ -95,4 +95,19 @@ describe('fetchCombinedClasses — completion is a property of the PAIR', () => 
     expect(classInfo?.isScoringFinalized).toBe(true);
     expect(classInfo?.resultsReleasedAt).toBe('2026-08-30T14:30:00Z');
   });
+
+  // MYK9-2709: the pair is final only once the judge has initialled both sections.
+  it('carries initials only once both sections are initialled, the later stamp', async () => {
+    const one = await fetchCombined(
+      { judgeSignedOffAt: '2026-08-30T15:00:00Z' },
+      { judgeSignedOffAt: null }
+    );
+    expect(one.classInfo?.judgeSignedOffAt).toBeNull();
+
+    const both = await fetchCombined(
+      { judgeSignedOffAt: '2026-08-30T15:00:00Z' },
+      { judgeSignedOffAt: '2026-08-30T16:00:00Z' }
+    );
+    expect(both.classInfo?.judgeSignedOffAt).toBe('2026-08-30T16:00:00Z');
+  });
 });

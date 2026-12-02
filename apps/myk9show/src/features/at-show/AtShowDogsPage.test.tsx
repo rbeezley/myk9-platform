@@ -166,7 +166,7 @@ describe('AtShowDogsPage as an exhibitor (MYK9-1517)', () => {
         searchTime: null,
         faultCount: null,
         placement: null,
-        resultsReleased: false,
+        resultsFinal: false,
       },
     ],
     ...over,
@@ -288,7 +288,7 @@ describe('AtShowDogPage', () => {
     searchTime: null,
     faultCount: null,
     placement: null,
-    resultsReleased: false,
+    resultsFinal: false,
   });
 
   it('shows the UKC element time beside the search time, and not when absent', () => {
@@ -311,6 +311,29 @@ describe('AtShowDogPage', () => {
     renderRoutes('/at-show/s1/dogs/d1');
     expect(screen.getByText(/Time 62.05 · Element 30.1/)).toBeInTheDocument();
     expect(screen.getAllByText(/Element/)).toHaveLength(1);
+  });
+
+  // MYK9-2709: judges initial at different times, so each result carries its own mark.
+  it('marks only the results whose class is not final', () => {
+    mocks.dogs = [
+      dog({
+        key: 'd1',
+        dogName: 'Zip',
+        entries: [
+          { ...classEntry('e1', 'checked-in'), isScored: true, resultText: 'Q', searchTime: '40' },
+          {
+            ...classEntry('e2', 'checked-in'),
+            isScored: true,
+            resultText: 'NQ',
+            searchTime: '50',
+            resultsFinal: true,
+          },
+        ],
+      }),
+    ];
+    renderRoutes('/at-show/s1/dogs/d1');
+    expect(screen.getByTestId('at-show-dog-entry-e1')).toHaveTextContent('preliminary');
+    expect(screen.getByTestId('at-show-dog-entry-e2')).not.toHaveTextContent('preliminary');
   });
 
   it('offers no bulk check-in control on the dog page', () => {

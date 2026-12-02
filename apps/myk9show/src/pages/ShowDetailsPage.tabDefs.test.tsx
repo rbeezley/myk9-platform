@@ -20,6 +20,7 @@ function classResult(classId: string, placementCount: number): ClassResult {
     section: null,
     trialId: 'trial-1',
     resultsReleasedAt: '2026-09-01T00:00:00Z',
+    judgeSignedOffAt: null,
     placements: Array.from({ length: placementCount }, (_, i) => ({
       placement: (i + 1) as 1 | 2 | 3 | 4,
       handlerName: 'Test Exhibitor',

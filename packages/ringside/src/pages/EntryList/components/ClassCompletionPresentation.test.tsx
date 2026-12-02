@@ -146,6 +146,14 @@ describe('ClassCompletionPresentation', () => {
     );
   });
 
+  // MYK9-2709: the celebration says the counts are preliminary until the judge initials.
+  it('says results are preliminary in the celebration until the judge initials', async () => {
+    markClassCompletionPending('class-1');
+    render(<PresentationHarness classInfo={{ ...releasedClass, judgeSignedOffAt: null }} />);
+    expect(await screen.findByRole('region', { name: 'Class complete' })).not.toBeNull();
+    expect(screen.getByText('Results are preliminary until the judge initials.')).not.toBeNull();
+  });
+
   it('shows the released podium and celebrates a final-score intent exactly once', async () => {
     const onSelectCompleted = vi.fn();
     markClassCompletionPending('class-1');
@@ -325,6 +333,32 @@ describe('ClassCompletionPresentation', () => {
   });
 });
 
+// MYK9-2709: released placements are preliminary until the judge initials.
+describe('ClassCompletionPresentation - preliminary until initials', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    __resetClassCompletionMemoForTests();
+  });
+
+  it('labels the podium preliminary before the initials and official after', () => {
+    const { unmount } = render(
+      <PresentationHarness
+        classInfo={{ ...releasedClass, judgeSignedOffAt: null }}
+        initialTab="completed"
+      />
+    );
+    expect(screen.getByText('Preliminary placements')).toBeInTheDocument();
+    unmount();
+    render(
+      <PresentationHarness
+        classInfo={{ ...releasedClass, judgeSignedOffAt: '2026-07-24T17:00:00.000Z' }}
+        initialTab="completed"
+      />
+    );
+    expect(screen.getByText('Official placements')).toBeInTheDocument();
+  });
+});
+
 /**
  * A combined Novice A/B pair is TWO competitions that ran together. The sections
  * exist precisely so each is placed independently, so the merged entry set holds
@@ -390,6 +424,29 @@ describe('ClassCompletionPresentation - combined A/B podiums', () => {
     expect(podiumA.textContent).not.toContain('Bolt');
     expect(podiumB.textContent).toContain('Bolt');
     expect(podiumB.textContent).not.toContain('Ace');
+  });
+
+  // MYK9-2709: the judge initials each section on its own, so each podium is final on its own.
+  it('labels each section podium from its own initials', () => {
+    render(
+      <ClassCompletionPresentation
+        classId="class-a+class-b"
+        podiumSections={['A', 'B']}
+        classInfo={{
+          ...releasedClass,
+          judgeSignedOffAt: null,
+          sectionJudgeSignedOffAt: { A: '2026-08-01T18:00:00Z', B: null },
+        }}
+        entries={combinedEntries}
+        activeTab="completed"
+        onSelectCompleted={vi.fn()}
+      />
+    );
+
+    const podiumA = screen.getByRole('region', { name: /section a podium/i });
+    const podiumB = screen.getByRole('region', { name: /section b podium/i });
+    expect(podiumA.textContent).toContain('Official placements');
+    expect(podiumB.textContent).toContain('Preliminary placements');
   });
 
   it('renders a single unlabelled podium for a single class', () => {

@@ -7,6 +7,7 @@ import { compareStoredRunOrderNullLast, ownEntryQueueState } from '@/utils/showE
 import type { RunQueueState } from '@myk9/ringside/run-queue';
 import { dbSecondsToInputFormat } from '@/utils/scoringMappings';
 import { selectOwnedDogIds } from '@/utils/dogOwnership';
+import { isResultFinal } from '@myk9/core';
 import { deriveResultReleaseDisplay } from '@/features/result-card/resultReleaseDisplay';
 import type { RawEntryRow } from '@/hooks/queries/useClassEntriesRaw';
 
@@ -25,7 +26,7 @@ export interface MyClassEntry {
     time?: string;
     placement?: number;
     faults?: number;
-    /** MYK9-2094: true until the class is released; the row labels it "preliminary". */
+    /** MYK9-2094, MYK9-2709: true until posted and initialled; the row labels it "preliminary". */
     isPreliminary: boolean;
   };
 }
@@ -48,7 +49,9 @@ export function useMyEntriesInClass(
   /** The class row this device holds says it is judged on paper (MYK9-1970). */
   scoresOnPaper = false,
   /** The class's `results_released_at`; unset means the store's results are unreleased. */
-  resultsReleasedAt?: string | null
+  resultsReleasedAt?: string | null,
+  /** The class's `judge_signed_off_at`: a posted result reads preliminary until it is set (MYK9-2709). */
+  judgeSignedOffAt?: string | null
 ): UseMyEntriesInClassResult {
   const { userWithRoles } = useAuthContext();
   const allEntries = useEntryStore(s => s.entries);
@@ -59,7 +62,9 @@ export function useMyEntriesInClass(
   return useMemo(() => {
     if (!classId || !databaseUserId) return { myEntries: [], isAfterClass: false };
 
-    const releasedById = new Map((releasedRows ?? []).map(r => [r.id, r]));
+    // A cached read outlives "Hide results": only a class posted now shows its rows (MYK9-2709).
+    const postedRows = resultsReleasedAt ? (releasedRows ?? []) : [];
+    const releasedById = new Map(postedRows.map(r => [r.id, r]));
 
     const myDogIds = selectOwnedDogIds(dogs, databaseUserId);
     if (myDogIds.size === 0) return { myEntries: [], isAfterClass: false };
@@ -75,7 +80,8 @@ export function useMyEntriesInClass(
       const time = dbSecondsToInputFormat(r.search_time_seconds);
       return {
         qualified: r.result_status === 'qualified',
-        isPreliminary: false,
+        // Posted (checked above); still preliminary until the judge initials.
+        isPreliminary: !isResultFinal(resultsReleasedAt, judgeSignedOffAt),
         ...(time ? { time } : {}),
         ...(r.final_placement != null ? { placement: r.final_placement } : {}),
         ...(r.total_faults != null ? { faults: r.total_faults } : {}),
@@ -118,6 +124,7 @@ export function useMyEntriesInClass(
       const hasResult = !!compData;
       const release = deriveResultReleaseDisplay({
         resultsReleasedAt,
+        judgeSignedOffAt,
         resultStatus: compData?.qualified ? 'qualified' : null,
         finalPlacement: compData?.placement ? parseInt(compData.placement, 10) : null,
       });
@@ -149,7 +156,7 @@ export function useMyEntriesInClass(
     // class (post-show exhibitor / guest who never synced this show), synthesize
     // "my entries" directly from the released rows by matching dog ownership.
     // Run-order/position are irrelevant post-release, so they default to 0.
-    for (const released of releasedRows ?? []) {
+    for (const released of postedRows) {
       if (!released.is_scored) continue;
       if (seenEntryIds.has(released.id)) continue;
       if (!released.dog_id || !myDogIds.has(released.dog_id)) continue;
@@ -177,5 +184,14 @@ export function useMyEntriesInClass(
     const isAfterClass = myEntries.some(e => e.hasResult);
 
     return { myEntries, isAfterClass };
-  }, [classId, databaseUserId, allEntries, dogs, releasedRows, scoresOnPaper, resultsReleasedAt]);
+  }, [
+    classId,
+    databaseUserId,
+    allEntries,
+    dogs,
+    releasedRows,
+    scoresOnPaper,
+    resultsReleasedAt,
+    judgeSignedOffAt,
+  ]);
 }

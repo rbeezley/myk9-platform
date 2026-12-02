@@ -11,7 +11,7 @@ import {
 } from '@/components/list-toolkit';
 import '@/styles/myk9-show-details.css';
 import type { ClassResultsTableProps, ScoringRow } from './types';
-import { matchesAny } from '@myk9/core';
+import { isResultFinal, matchesAny } from '@myk9/core';
 import { buildResultRows } from './resultRows';
 import { useResultColumns } from './columns';
 import { usePageExportAction } from '@/features/actions/pageEditTarget';
@@ -35,6 +35,7 @@ export const ClassResultsTable: React.FC<ClassResultsTableProps> = ({
   trialId,
   classStatus,
   resultsReleasedAt,
+  judgeSignedOffAt,
 }) => {
   const rows = useMemo(() => buildResultRows(entries, rawEntries ?? []), [entries, rawEntries]);
 
@@ -110,6 +111,12 @@ export const ClassResultsTable: React.FC<ClassResultsTableProps> = ({
               </Badge>
             </div>
           </div>
+
+          {released && !isResultFinal(resultsReleasedAt, judgeSignedOffAt) && (
+            <p className="px-4 pt-3 text-sm text-muted-foreground" role="note">
+              Preliminary results: the judge has not initialled them yet.
+            </p>
+          )}
 
           <div className="flex flex-col gap-3 px-4 pt-3">
             <ListViewTabs

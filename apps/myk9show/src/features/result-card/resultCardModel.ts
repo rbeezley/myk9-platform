@@ -1,3 +1,4 @@
+import { isResultFinal } from '@myk9/core';
 import type { EntryClass, MyEntry } from '@/pages/MyEntriesPage/modules';
 
 export interface ResultCardVisibility {
@@ -23,6 +24,8 @@ export interface ResultCardModel {
   classNumber?: string;
   armband?: string;
   resultLabel: 'Q';
+  /** Posted but not yet initialled by the judge (MYK9-2709): the card and the share say so. */
+  isPreliminary: boolean;
   placement?: number;
   placementLabel?: string;
   timeLabel?: string;
@@ -68,6 +71,8 @@ export function buildResultCardModel({
     visibility.showFaults && classEntry.totalFaults != null
       ? `${classEntry.totalFaults} ${classEntry.totalFaults === 1 ? 'fault' : 'faults'}`
       : undefined;
+  const isPreliminary = !isResultFinal(classEntry.resultsReleasedAt, classEntry.judgeSignedOffAt);
+  const preliminaryNote = isPreliminary ? ' (preliminary)' : '';
   const classNumber = classEntry.number || undefined;
   const releaseKey = [
     classEntry.id,
@@ -86,13 +91,14 @@ export function buildResultCardModel({
     ...(classNumber ? { classNumber } : {}),
     ...(entry.armband ? { armband: entry.armband } : {}),
     resultLabel: 'Q',
+    isPreliminary,
     ...(placement != null ? { placement } : {}),
     ...(placementLabel ? { placementLabel } : {}),
     ...(timeLabel ? { timeLabel } : {}),
     ...(faultsLabel ? { faultsLabel } : {}),
     ...(classEntry.dogImageUrl ? { photoUrl: classEntry.dogImageUrl } : {}),
-    shareTitle: `${entry.dogName} qualified at ${entry.showName}`,
-    shareText: `${entry.dogName} earned a Q in ${classEntry.name} at ${entry.showName}.`,
+    shareTitle: `${entry.dogName} qualified at ${entry.showName}${preliminaryNote}`,
+    shareText: `${entry.dogName} earned a Q in ${classEntry.name} at ${entry.showName}${preliminaryNote}.`,
     shareEnabled: true,
   };
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { formatOwnResultLine, formatResultTime } from './ownResultLine';
 
 const RELEASED = '2026-11-14T18:00:00Z';
+const INITIALLED = '2026-11-14T21:00:00Z';
 
 describe('formatResultTime', () => {
   it('reads minutes, seconds and hundredths', () => {
@@ -12,16 +13,31 @@ describe('formatResultTime', () => {
 });
 
 describe('formatOwnResultLine', () => {
-  it('says status, time and place of the dogs that ran once released', () => {
+  it('says status, time and place once posted and initialled', () => {
     expect(
       formatOwnResultLine({
         resultStatus: 'qualified',
         searchTimeSeconds: 52.4,
         finalPlacement: 2,
         resultsReleasedAt: RELEASED,
+        judgeSignedOffAt: INITIALLED,
         ranCount: 14,
       })
     ).toEqual({ text: 'Qualified, 0:52.40, 2nd of 14', isPreliminary: false });
+  });
+
+  // MYK9-2709: the placement shows from posting; "preliminary" lasts until the initials.
+  it('says the place once posted, still preliminary until the judge initials', () => {
+    expect(
+      formatOwnResultLine({
+        resultStatus: 'qualified',
+        searchTimeSeconds: 52.4,
+        finalPlacement: 2,
+        resultsReleasedAt: RELEASED,
+        judgeSignedOffAt: null,
+        ranCount: 14,
+      })
+    ).toEqual({ text: 'Qualified, 0:52.40, 2nd of 14', isPreliminary: true });
   });
 
   it('makes no placement claim before release, and is preliminary', () => {
@@ -31,6 +47,7 @@ describe('formatOwnResultLine', () => {
         searchTimeSeconds: 52.4,
         finalPlacement: 2,
         resultsReleasedAt: null,
+        judgeSignedOffAt: null,
         ranCount: 14,
       })
     ).toEqual({ text: 'Qualified, 0:52.40', isPreliminary: true });
@@ -42,6 +59,7 @@ describe('formatOwnResultLine', () => {
       searchTimeSeconds: null,
       finalPlacement: 3,
       resultsReleasedAt: RELEASED,
+      judgeSignedOffAt: INITIALLED,
     };
     expect(formatOwnResultLine({ ...base, ranCount: null })?.text).toBe('Qualified, 3rd');
     expect(formatOwnResultLine({ ...base, ranCount: 2 })?.text).toBe('Qualified, 3rd');
@@ -54,6 +72,7 @@ describe('formatOwnResultLine', () => {
         searchTimeSeconds: 61,
         finalPlacement: 4,
         resultsReleasedAt: RELEASED,
+        judgeSignedOffAt: INITIALLED,
         ranCount: 9,
       })?.text
     ).toBe('Did not qualify, 1:01.00');
@@ -64,6 +83,7 @@ describe('formatOwnResultLine', () => {
       searchTimeSeconds: null,
       finalPlacement: null,
       resultsReleasedAt: null,
+      judgeSignedOffAt: null,
       ranCount: null,
     };
     expect(formatOwnResultLine({ ...base, resultStatus: 'pending' })).toBeNull();
@@ -79,6 +99,7 @@ describe('formatOwnResultLine: absent and withdrawn', () => {
         searchTimeSeconds: null,
         finalPlacement: null,
         resultsReleasedAt: RELEASED,
+        judgeSignedOffAt: INITIALLED,
         ranCount: 9,
       })?.text
     ).toBe('WD');

@@ -50,6 +50,7 @@ export const PUBLIC_CLASS_SELECT = `
       jump_heights,
       display_order,
       results_released_at,
+      judge_signed_off_at,
       created_at,
       updated_at,
       trial:trials (

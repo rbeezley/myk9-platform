@@ -193,3 +193,22 @@ describe('grouping an A/B pair by cancellation (MYK9-1847)', () => {
     expect(group({ ...a, is_cancelled: false }, b)).toHaveLength(1);
   });
 });
+
+// MYK9-2709: the merged card is final only once the judge has initialled both sections.
+describe('A/B judge initials', () => {
+  const sec = (section: string, judge_signed_off_at: string | null) =>
+    ({ section, class_status: 'completed', judge_signed_off_at }) as ClassEntry;
+
+  it('carries no initials until both sections have them', () => {
+    expect(
+      withMergedSectionState(sec('A', '2026-08-30T15:00:00Z'), sec('B', null)).judge_signed_off_at
+    ).toBeNull();
+  });
+
+  it('takes the later stamp once both are initialled', () => {
+    expect(
+      withMergedSectionState(sec('A', '2026-08-30T15:00:00Z'), sec('B', '2026-08-30T16:00:00Z'))
+        .judge_signed_off_at
+    ).toBe('2026-08-30T16:00:00Z');
+  });
+});

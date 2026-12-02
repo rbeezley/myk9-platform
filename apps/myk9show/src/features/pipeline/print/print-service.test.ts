@@ -30,7 +30,7 @@ const classInfo: PrintClassInfo = {
   showName: 'Spring Trial',
   timeLimitSeconds: null,
   areaCount: null,
-  resultsReleased: false,
+  resultsFinal: false,
 };
 
 beforeEach(() => {

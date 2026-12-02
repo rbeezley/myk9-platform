@@ -39,6 +39,7 @@ const mockCompleted: TVCompletedClass = {
   totalEntries: 15,
   qualifiedCount: 12,
   fastestTime: 30.0,
+  isPreliminary: false,
   placements: [
     {
       placement: 1,

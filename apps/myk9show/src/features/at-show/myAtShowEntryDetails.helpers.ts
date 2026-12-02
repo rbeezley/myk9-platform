@@ -104,6 +104,8 @@ export interface OwnShowResult {
   /** Null until the class is released; the masked read withholds it before. */
   finalPlacement: number | null;
   resultsReleasedAt: string | null;
+  /** `classes.judge_signed_off_at`: the result reads preliminary until it is set (MYK9-2709). */
+  judgeSignedOffAt?: string | null | undefined;
   /** Dogs that ran in the class (`classes.scored_count`): the "of N" of a placement. */
   classScoredCount?: number | null | undefined;
   /**
@@ -249,6 +251,7 @@ export function buildMyAtShowEntryDetails(
           searchTimeSeconds: seconds,
           finalPlacement: own?.finalPlacement ?? null,
           resultsReleasedAt: own?.resultsReleasedAt ?? null,
+          judgeSignedOffAt: own?.judgeSignedOffAt ?? null,
           ranCount: own?.classScoredCount ?? null,
         })
       : null;
@@ -274,8 +277,9 @@ export function buildMyAtShowEntryDetails(
       resultFaults: hasVisibleResult ? (own?.totalFaults ?? null) : null,
       resultLine: line?.text ?? null,
       isPreliminary,
+      // Placement shows from posting; "preliminary" lasts until initials (MYK9-2709).
       releasedPlacement:
-        hasVisibleResult && !isPreliminary && (own?.finalPlacement ?? 0) > 0
+        hasVisibleResult && !!own?.resultsReleasedAt && (own?.finalPlacement ?? 0) > 0
           ? (own?.finalPlacement ?? null)
           : null,
       isResultWithheld,

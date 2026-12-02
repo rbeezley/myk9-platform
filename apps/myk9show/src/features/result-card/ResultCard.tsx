@@ -33,6 +33,9 @@ export function ResultCard({ model }: ResultCardProps) {
         </div>
         <div className="text-center">
           <p className="font-semibold">{model.className}</p>
+          {model.isPreliminary ? (
+            <p className="text-sm text-muted-foreground">Preliminary result</p>
+          ) : null}
           {model.showDateLabel ? (
             <p className="text-sm text-muted-foreground">{model.showDateLabel}</p>
           ) : null}

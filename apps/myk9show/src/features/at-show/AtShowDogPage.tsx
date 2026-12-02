@@ -76,7 +76,6 @@ export const AtShowDogPage: React.FC = () => {
   }
 
   const favorited = dog.armband != null && favoriteArmbands.has(dog.armband);
-  const hasPreliminary = dog.entries.some(entry => !entry.resultsReleased && resultLine(entry));
 
   return (
     <main className="ringside-root mx-auto max-w-2xl px-4 py-4" data-testid="at-show-dog">
@@ -155,17 +154,19 @@ export const AtShowDogPage: React.FC = () => {
                   />
                 )}
               </div>
-              {result && <p className="mt-1 text-sm">{result}</p>}
+              {result && (
+                <p className="mt-1 text-sm">
+                  {result}
+                  {/* MYK9-2709: each class is final on its own initials. */}
+                  {!entry.resultsFinal && (
+                    <span className="text-muted-foreground"> · preliminary</span>
+                  )}
+                </p>
+              )}
             </li>
           );
         })}
       </ul>
-
-      {hasPreliminary && (
-        <p className="mt-4 text-center text-xs text-muted-foreground" role="note">
-          All Results are preliminary
-        </p>
-      )}
     </main>
   );
 };

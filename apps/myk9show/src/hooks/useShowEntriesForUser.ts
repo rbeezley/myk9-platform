@@ -417,7 +417,10 @@ export function useShowEntriesForUser(
         canSeeAll,
         entry.competitionData,
         ownResults.get(entry.id),
-        cls?.results_released_at,
+        {
+          resultsReleasedAt: cls?.results_released_at,
+          judgeSignedOffAt: cls?.judge_signed_off_at,
+        },
         { checkInStatus, entryStatus: entry.status }
       );
       const hasResult = !!result;

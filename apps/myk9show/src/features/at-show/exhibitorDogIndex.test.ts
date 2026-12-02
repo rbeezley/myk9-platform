@@ -59,7 +59,7 @@ describe('buildExhibitorDogs', () => {
       searchTime: null,
       faultCount: null,
       placement: null,
-      resultsReleased: false,
+      resultsFinal: false,
     });
   });
 

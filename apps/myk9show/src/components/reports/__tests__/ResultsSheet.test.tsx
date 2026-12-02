@@ -54,24 +54,24 @@ const threeEntries: ReportEntry[] = [
 ];
 
 describe('ResultsSheet', () => {
-  const classData = (resultsReleased?: boolean): NonNullable<ReportProps['classData']> => ({
+  const classData = (resultsFinal?: boolean): NonNullable<ReportProps['classData']> => ({
     element: 'Container',
     level: 'Novice',
     section: 'A',
-    ...(resultsReleased === undefined ? {} : { resultsReleased }),
+    ...(resultsFinal === undefined ? {} : { resultsFinal }),
   });
 
-  it('renders "Preliminary Results" in the title before release', () => {
+  it('renders "Preliminary Results" until the class is posted and initialled', () => {
     render(<ResultsSheet {...baseProps} classData={classData(false)} entries={threeEntries} />);
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/Preliminary Results$/);
   });
 
-  it('reads "Preliminary Results" when the release state is not known', () => {
+  it('reads "Preliminary Results" when that state is not known', () => {
     render(<ResultsSheet {...baseProps} entries={threeEntries} />);
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/Preliminary Results$/);
   });
 
-  it('renders "Results" without "Preliminary" once the class is released', () => {
+  it('renders "Results" without "Preliminary" once posted and initialled', () => {
     render(<ResultsSheet {...baseProps} classData={classData(true)} entries={threeEntries} />);
     const title = screen.getByRole('heading', { level: 1 });
     expect(title).toHaveTextContent(/ Results$/);

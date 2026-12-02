@@ -43,7 +43,12 @@ export interface DogActivityEntry {
     end_date?: string | null;
     id?: string | null;
   } | null;
-  class?: { name?: string | null; id?: string | null } | null;
+  class?: {
+    name?: string | null;
+    id?: string | null;
+    /** Preliminary until set (MYK9-2709). Absent offline, where no release is shown anyway. */
+    judge_signed_off_at?: string | null;
+  } | null;
   /** This entry's OWN trial day — a multi-day show has one trial per day. */
   trial?: { date?: string | null; timezone?: string | null } | null;
 }

@@ -80,7 +80,10 @@ describe('buildMyAtShowEntryDetails', () => {
     new Map<string, AtShowClassSummary>([
       ['class-1', { className: 'Novice Container', classStatus: 'completed', resultsReleasedAt }],
     ]);
-  const ownResult = (resultsReleasedAt: string | null): ReadonlyMap<string, OwnShowResult> =>
+  const ownResult = (
+    resultsReleasedAt: string | null,
+    judgeSignedOffAt: string | null = null
+  ): ReadonlyMap<string, OwnShowResult> =>
     new Map([
       [
         'scored-1',
@@ -91,6 +94,7 @@ describe('buildMyAtShowEntryDetails', () => {
           totalFaults: 2,
           finalPlacement: null,
           resultsReleasedAt,
+          judgeSignedOffAt,
         },
       ],
     ]);
@@ -119,7 +123,8 @@ describe('buildMyAtShowEntryDetails', () => {
     }
   );
 
-  it('shows a released own result as final', () => {
+  // MYK9-2709: posted is not final until the judge initials.
+  it('labels a posted own result preliminary until the judge initials', () => {
     expect(
       buildMyAtShowEntryDetails(
         [ownScored],
@@ -127,6 +132,18 @@ describe('buildMyAtShowEntryDetails', () => {
         classAt('2026-10-06T15:00:00Z'),
         noTrials,
         ownResult('2026-10-06T15:00:00Z')
+      )[0]
+    ).toMatchObject({ resultStatus: 'qualified', isPreliminary: true });
+  });
+
+  it('shows a posted and initialled own result as final', () => {
+    expect(
+      buildMyAtShowEntryDetails(
+        [ownScored],
+        new Set(['scored-1']),
+        classAt('2026-10-06T15:00:00Z'),
+        noTrials,
+        ownResult('2026-10-06T15:00:00Z', '2026-10-06T18:00:00Z')
       )[0]
     ).toMatchObject({
       resultStatus: 'qualified',

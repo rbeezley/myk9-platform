@@ -14,7 +14,9 @@ interface NetworkStatusProviderProps {
   children: React.ReactNode;
 }
 
-const OFFLINE_TOAST_MS = 6000;
+// MYK9-2696: 6 s vanished before a gloved judge could read it; the persistent per-class line
+// ("N scores not sent yet") covers the rest, so the toast only needs a readable minimum.
+const OFFLINE_TOAST_MS = 12000;
 
 // INTENT: offline is expected ringside, not an alarm. One short toast on going
 // offline, never a pinned card over the scoresheet's Save/Cancel footer. The

@@ -4,14 +4,11 @@ import { Link } from 'react-router-dom';
 import type { ClassEntry } from '@myk9/ringside';
 import { ClassProgressBar } from '@/components/status';
 import { cn } from '@/lib/utils';
+import { queuedScoresLabel } from './scoresNotSent/scoresNotSentPath';
 
 /** Gloved taps want 48px targets (INTENT s.6), so every icon button is h-12 w-12. */
 const ICON_BUTTON =
   'flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
-
-function queuedScoresLabel(count: number): string {
-  return `${count} ${count === 1 ? 'score' : 'scores'} not sent yet`;
-}
 
 interface AtShowClassCardFooterProps {
   entry: ClassEntry;

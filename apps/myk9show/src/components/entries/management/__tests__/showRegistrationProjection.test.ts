@@ -523,3 +523,43 @@ describe('groupEntriesByShowRegistration', () => {
     expect(elapsed).toBeLessThan(1_000);
   });
 });
+
+describe('payment-due queue counts forms that still owe (MYK9-2724)', () => {
+  // enrollments.total_amount is CENTS; paid_amount is DOLLARS. A $60 form holding $30 has both
+  // entries stamped pending by the server cascade.
+  const form = (paidAmount: number) => [
+    entry({
+      id: 'e1',
+      dogId: 'd1',
+      dogName: 'Mabel',
+      entryStatus: EntryStatus.ACCEPTED,
+      enrollmentTotalAmount: 6000,
+      enrollmentPaidAmount: paidAmount,
+    }),
+    entry({
+      id: 'e2',
+      dogId: 'd2',
+      dogName: 'Poppy',
+      entryStatus: EntryStatus.ACCEPTED,
+      enrollmentTotalAmount: 6000,
+      enrollmentPaidAmount: paidAmount,
+    }),
+  ];
+
+  it('lists a part-paid form once', () => {
+    const groups = groupEntriesByShowRegistration(form(30));
+    expect(getShowRegistrationQueueCounts(groups)['payment-due']).toBe(1);
+  });
+
+  it('does not list a form whose money covers its entries', () => {
+    const groups = groupEntriesByShowRegistration(form(60));
+    expect(getShowRegistrationQueueCounts(groups)['payment-due']).toBe(0);
+    expect(selectShowRegistrationQueue(groups, ['payment-due'])).toEqual([]);
+  });
+
+  it('shows a covered form as settled in every view, not only the queue', () => {
+    const [group] = groupEntriesByShowRegistration(form(60));
+    expect(group?.attentionReasons).not.toContain('payment_due');
+    expect(group?.recommendedAction.id).toBe('view-registration');
+  });
+});

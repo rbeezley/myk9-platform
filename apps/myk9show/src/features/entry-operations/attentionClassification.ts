@@ -128,7 +128,7 @@ export function classifyRawEntryAttention(
   return reasons;
 }
 
-function resolveRawMoneyEntry(
+export function resolveRawMoneyEntry(
   entry: RawOperationalEntryInput,
   scope: readonly RawOperationalEntryInput[] | undefined
 ): RawOperationalEntryInput {

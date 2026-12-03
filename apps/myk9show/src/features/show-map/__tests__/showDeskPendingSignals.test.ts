@@ -439,6 +439,81 @@ describe('computeShowDeskPendingSignals', () => {
       expect(normalized.mode).toBe('review');
     });
 
+    describe('payment-due counts forms that still owe (MYK9-2724)', () => {
+      // Add entry + Cash received on a $60 form holding $30: the server cascade stamps every
+      // entry on the form pending, though the form owes $30 once.
+      // enrollments.total_amount is CENTS; paid_amount is DOLLARS.
+      const form = (
+        paidDollars: number,
+        totalCents = 6000
+      ): Record<string, unknown> & { id: string } => ({
+        id: 'form-1',
+        total_amount: totalCents,
+        paid_amount: paidDollars,
+        card_covered_cents: 0,
+        refund_amount: null,
+        payment_status: 'pending',
+      });
+      const entryOn = (id: string, registration: { id: string }) => ({
+        id,
+        class_id: 'class-active',
+        registration_id: registration.id,
+        entry_status: 'accepted',
+        check_in_status: 'checked-in',
+        payment_status: 'pending',
+        registration,
+      });
+      const signalFor = (rawEntries: Array<Record<string, unknown>>) =>
+        computeShowDeskPendingSignals({
+          showId: 'show-1',
+          tree: tree(rawEntries.map(e => ({ ...e, dog: { call_name: String(e.id) } }))),
+          entries: rawEntries,
+        }).find(s => s.id === 'entries-payment-due');
+
+      it('counts one payment for a part-paid form with two pending entries', () => {
+        const reg = form(30);
+        const signal = signalFor([entryOn('e1', reg), entryOn('e2', reg)]);
+        expect(signal?.count).toBe(1);
+        expect(signal?.label).toBe('Resolve 1 payment');
+      });
+
+      it('counts nothing when the money received covers the form', () => {
+        const reg = form(60);
+        expect(signalFor([entryOn('e1', reg), entryOn('e2', reg)])).toBeUndefined();
+      });
+
+      it('counts card money toward the form and nets refunds out of desk money', () => {
+        const card = { ...form(30), card_covered_cents: 3000 };
+        expect(signalFor([entryOn('e1', card), entryOn('e2', card)])).toBeUndefined();
+        const refunded = { ...form(60), refund_amount: 30 };
+        expect(signalFor([entryOn('e1', refunded)])?.count).toBe(1);
+      });
+
+      it('counts a move-up destination under its source order, as the Entries list groups it', () => {
+        const order = (id: string, extra: Record<string, unknown> = {}) => ({
+          id,
+          class_id: 'class-active',
+          stripe_payment_intent_id: 'pi_1',
+          entry_status: 'accepted',
+          check_in_status: 'checked-in',
+          payment_status: 'pending',
+          ...extra,
+        });
+        const signal = signalFor([
+          order('e1'),
+          order('e2'),
+          order('e3', { stripe_payment_intent_id: null, moved_from_entry_id: 'e2' }),
+        ]);
+        expect(signal?.count).toBe(1);
+      });
+
+      it('counts each owing form once', () => {
+        const a = form(0);
+        const b = { ...form(30), id: 'form-2' };
+        expect(signalFor([entryOn('e1', a), entryOn('e2', a), entryOn('e3', b)])?.count).toBe(2);
+      });
+    });
+
     it('check-in count matches accepted/confirmed entries not yet checked in, and href opens the Check-in desk filtered to not checked in (MYK9-1690)', () => {
       const rawEntries = [
         { entry_status: 'accepted', check_in_status: null },

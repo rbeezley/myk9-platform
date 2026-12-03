@@ -290,6 +290,32 @@ describe("judge's record panel", () => {
     expect(screen.queryByRole('button', { name: 'Send again' })).toBeNull();
   });
 
+  it('sends the secretary another way, with no resend, when the judge marked it as spam', async () => {
+    mocks.fetchHistory.mockResolvedValue({
+      rows: [
+        {
+          id: 'log-spam',
+          show_id: 'show-1',
+          source_kind: 'judge_record',
+          lifecycle_step_type: null,
+          related_id: await judgeRecordRelatedId('show-1', 'id-Pat', '2026-12-07'),
+          recipient_name: null,
+          recipient_email: 'pat@example.com',
+          attempted_at: '2026-12-07T19:05:00.000Z',
+          status_updated_at: null,
+          delivery_status: 'complained',
+          failure_summary: 'The recipient marked this email as spam.',
+        },
+      ],
+      nextCursor: null,
+    });
+    renderPanel([row('a', 'Pat')]);
+
+    expect(await screen.findByText(/marked it as spam/)).toBeInTheDocument();
+    expect(screen.queryByText(/did not arrive/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /Send again|Email the judge/ })).toBeNull();
+  });
+
   it('offers the PDF and no email for a judge with no email on file', async () => {
     mocks.previewJudgeRecipient.mockResolvedValue({
       judgeName: 'Pat',

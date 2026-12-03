@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Mail } from 'lucide-react';
 import { toast } from 'sonner';
@@ -12,7 +12,12 @@ import {
   previewJudgeRecipient,
   type JudgeRecordSent,
 } from './emailJudgeRecord';
-import { didNotArrive, didNotArriveReason, useJudgeRecordDelivery } from './judgeRecordDelivery';
+import {
+  didNotArrive,
+  didNotArriveReason,
+  markedAsSpam,
+  useJudgeRecordDelivery,
+} from './judgeRecordDelivery';
 
 /** " on December 7 at 2:05 PM", in the show's time zone, or "" for a time that cannot be read. */
 export function whenSent(iso: string | null, timeZone: string): string {
@@ -87,12 +92,31 @@ export function useJudgeRecordEmail(input: {
     didNotArrive(latestDelivery, sent?.serverSentAt ?? recipient.data?.lastSentAt ?? null)
       ? latestDelivery
       : null;
+  const spam = failedRow ? markedAsSpam(failedRow) : false;
   const notArrived = failedRow
-    ? { to: failedRow.recipient, reason: didNotArriveReason(failedRow) }
+    ? {
+        to: failedRow.recipient,
+        reason: spam
+          ? 'The judge marked it as spam. Reach them another way before emailing more.'
+          : didNotArriveReason(failedRow),
+        spam,
+      }
     : null;
+  // The preview may have counted this very attempt while it was still pending; once it is seen to
+  // have failed, ask the server again and, until it answers, do not count that attempt.
+  const failedRowId = failedRow?.id ?? null;
+  const refetchRecipient = recipient.refetch;
+  useEffect(() => {
+    if (failedRowId) void refetchRecipient();
+  }, [failedRowId, refetchRecipient]);
   // The one send per show, judge and day counts only a send that arrived: after a failure, an
   // earlier success (if any) is what the server still holds.
-  const countedSentAt = failedRow ? (recipient.data?.lastSentAt ?? null) : lastSentAt;
+  const previewSentAt = recipient.data?.lastSentAt ?? null;
+  const previewCountedTheFailure =
+    failedRow && previewSentAt
+      ? new Date(previewSentAt).getTime() === new Date(failedRow.attemptedAt).getTime()
+      : false;
+  const countedSentAt = failedRow ? (previewCountedTheFailure ? null : previewSentAt) : lastSentAt;
 
   const send = async () => {
     if (!bytes || !judgeId || offline || inFlight.current) return;
@@ -125,6 +149,8 @@ export function useJudgeRecordEmail(input: {
       if (error instanceof JudgeRecordEmailError && error.code !== 'failed') {
         void recipient.refetch();
       }
+      // The function logs a failed attempt before it answers with the error: show it as the status.
+      void delivery.refetch();
     } finally {
       inFlight.current = false;
       setSending(false);
@@ -159,8 +185,16 @@ export function JudgeRecordEmailStatus({
     <div className="text-sm" role="status">
       {email && notArrived ? (
         <span className="text-destructive">
-          The email to <strong>{notArrived.to}</strong> did not arrive. {notArrived.reason} Save the
-          PDF and pass it on.
+          {notArrived.spam ? (
+            <>
+              <strong>{notArrived.to}</strong> was emailed this record. {notArrived.reason}
+            </>
+          ) : (
+            <>
+              The email to <strong>{notArrived.to}</strong> did not arrive. {notArrived.reason}
+            </>
+          )}{' '}
+          Save the PDF and pass it on.
         </span>
       ) : email && lastSentAt ? (
         <span>
@@ -198,7 +232,7 @@ export function JudgeRecordEmailButton({
   email: ReturnType<typeof useJudgeRecordEmail>;
   ready: boolean;
 }) {
-  if (!state.email) return null;
+  if (!state.email || state.notArrived?.spam) return null;
   const again = Boolean(state.lastSentAt);
   return (
     <Button

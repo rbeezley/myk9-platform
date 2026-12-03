@@ -65,12 +65,17 @@ export function didNotArrive(
   return new Date(latest.attemptedAt).getTime() >= new Date(lastSentAt).getTime();
 }
 
+/** The recipient marked it as spam: another email to them is the wrong answer. */
+export function markedAsSpam(row: EmailDeliveryHistoryRow): boolean {
+  return row.status === 'complained';
+}
+
 /** Plain words for why it did not arrive, from the delivery history's own mapping. */
 export function didNotArriveReason(row: EmailDeliveryHistoryRow): string {
   return row.failureSummary ?? 'The provider could not deliver this email.';
 }
 
-const WATCH_MS = 2 * 60_000;
+const POLL_MS = 10_000;
 
 /**
  * MYK9-2713: what became of the last send. The provider accepts a request and may refuse it
@@ -104,8 +109,8 @@ export function useJudgeRecordDelivery(input: {
     retry: false,
     refetchInterval: query => {
       const latest = query.state.data?.latest;
-      if (!latest || latest.status !== 'sent') return false;
-      return Date.now() - new Date(latest.attemptedAt).getTime() < WATCH_MS ? 5000 : false;
+      // Still unconfirmed: keep asking while the dialog is open, a provider can bounce late.
+      return latest?.status === 'sent' ? POLL_MS : false;
     },
   });
 }

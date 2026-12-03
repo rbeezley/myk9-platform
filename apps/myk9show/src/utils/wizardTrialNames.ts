@@ -69,55 +69,22 @@ export function isWizardTrialNumber(
   return !!number && number === trial.name?.trim() && WIZARD_TRIAL_LABEL.test(number);
 }
 
-interface WizardLabelFields {
-  name?: string | undefined;
-  trialNumber?: string | undefined;
-  trialDate?: string | undefined;
-}
-
 /**
- * MYK9-2706: what an edit writes for `name` and `trial_number`. While both still hold the
- * wizard's day label, a rename carries the number with it, and a move to another weekday
- * re-labels both for that weekday. Anything else (a registry number, a custom name, a number
- * set in the same save) passes through untouched.
+ * MYK9-2706: the `trial_number` an edit writes. While the number is still the wizard's day
+ * label, a rename carries it along; anything else (a registry number, a number set in the same
+ * save, a save that does not rename) passes `updates.trialNumber` through untouched. A date move
+ * alone never relabels: the secretary renames the trial.
  */
-export function followWizardLabel(
-  current: WizardLabelFields,
-  updates: WizardLabelFields,
-  /** Names and numbers of the show's other trials, so a re-label never duplicates one. */
-  takenLabels: ReadonlySet<string | undefined> = new Set()
-): { name: string | undefined; trialNumber: string | undefined } {
-  const passthrough = { name: updates.name, trialNumber: updates.trialNumber };
+export function followWizardTrialNumber(
+  current: { name?: string | undefined; trialNumber?: string | undefined },
+  updates: { name?: string | undefined; trialNumber?: string | undefined }
+): string | undefined {
   const numberUntouched =
     updates.trialNumber === undefined || updates.trialNumber === current.trialNumber;
-  if (!numberUntouched || !isWizardTrialNumber(current)) return passthrough;
-
-  if (updates.name !== undefined && updates.name !== current.name) {
-    return { name: updates.name, trialNumber: updates.name };
-  }
-  const nameKept = updates.name === undefined || updates.name === current.name;
-  // Only a real move: the panel resends the unchanged date on every save, and that must not
-  // undo a name the secretary set on purpose.
-  const movedDay =
-    updates.trialDate !== undefined &&
-    !!current.trialDate &&
-    getTrialLocalDay(updates.trialDate) !== getTrialLocalDay(current.trialDate);
-  const parts = current.name ? /^\w+ Trial (\d+)$/.exec(current.name) : null;
-  if (nameKept && movedDay && updates.trialDate && parts) {
-    const day = parseLocalDateString(getTrialLocalDay(updates.trialDate));
-    if (day) {
-      const dayName = format(day, 'EEEE');
-      let ordinal = Number(parts[1]);
-      let relabeled = `${dayName} Trial ${ordinal}`;
-      // Never give two trials the same label: take the next free ordinal on the new day.
-      while (relabeled !== current.name && takenLabels.has(relabeled)) {
-        ordinal += 1;
-        relabeled = `${dayName} Trial ${ordinal}`;
-      }
-      if (relabeled !== current.name) return { name: relabeled, trialNumber: relabeled };
-    }
-  }
-  return passthrough;
+  const renamed = updates.name !== undefined && updates.name !== current.name;
+  return renamed && numberUntouched && isWizardTrialNumber(current)
+    ? updates.name
+    : updates.trialNumber;
 }
 
 export function getEffectiveTrialNames(

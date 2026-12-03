@@ -61,20 +61,12 @@ describe('resolveCatalogResult', () => {
     );
   });
 
-  it('prints DQ only for a stored DQ marker, otherwise EXC', () => {
+  // MYK9-2719: the AKC XML reports a stored 'excused' as EXCU whatever the placement.
+  it('prints EXC for an excused result even with the legacy DQ placement', () => {
     expect(resolveCatalogResult(entry({ resultText: 'excused' }))).toBe('EXC');
     expect(resolveCatalogResult(entry({ resultText: 'excused', finalPlacement: 10000 }))).toBe(
-      'DQ'
+      'EXC'
     );
-  });
-
-  // Replication hands placements over as strings (Codex P2 on #MYK9-1009).
-  it('reads the DQ placement marker when it arrives as a string', () => {
-    const dq = entry({
-      resultText: 'excused',
-      finalPlacement: '10000' as unknown as number,
-    });
-    expect(resolveCatalogResult(dq)).toBe('DQ');
   });
 
   // The scoring editor records a withdrawal as a result, leaving entry_status alone.
@@ -104,20 +96,23 @@ describe('countCatalogClass with a disqualified dog', () => {
   });
 });
 
-describe('countCatalogClass', () => {
-  it('does not count a pull as a withdrawal, and keeps it in entries', () => {
+describe('countCatalogClass (the AKC XML rule, MYK9-2719)', () => {
+  it('counts a scratched / pulled dog as a withdrawal, like the XML (WHLD)', () => {
     const counts = countCatalogClass([
       entry({ id: 'a', entryStatus: 'scratched' }),
       entry({ id: 'b', resultText: 'q' }),
     ]);
-    expect(counts).toEqual({ entries: 2, competing: 1, qualifying: 1, withdrawn: 0 });
+    expect(counts).toEqual({ entries: 1, competing: 1, qualifying: 1, withdrawn: 1 });
+    expect(resolveCatalogResult(entry({ entryStatus: 'scratched' }))).toBe('WD');
   });
 
-  it('treats a dog pulled at check-in as entered but not competing', () => {
+  it('treats a dog pulled at the gate as absent: entered, not competing', () => {
     expect(countCatalogClass([entry({ checkInStatus: 'pulled' })])).toMatchObject({
       entries: 1,
       competing: 0,
+      withdrawn: 0,
     });
+    expect(resolveCatalogResult(entry({ checkInStatus: 'pulled' }))).toBe('ABS');
   });
 
   it('counts a withdrawal recorded as a result as withdrawn, not competing', () => {
@@ -129,15 +124,14 @@ describe('countCatalogClass', () => {
     ).toEqual({ entries: 1, competing: 1, qualifying: 1, withdrawn: 1 });
   });
 
-  // A catalog printed mid-class must not count dogs that have not run yet.
-  it('counts only dogs with a run result as competing, keeping excused dogs', () => {
+  it('counts a not-yet-scored dog as a starter, as the XML numStarters does', () => {
     expect(
       countCatalogClass([
         entry({ id: 'a', entryStatus: 'confirmed', resultText: 'pending' }),
         entry({ id: 'b', entryStatus: 'confirmed', resultText: 'qualified' }),
         entry({ id: 'c', entryStatus: 'confirmed', resultText: 'excused' }),
       ])
-    ).toEqual({ entries: 3, competing: 2, qualifying: 1, withdrawn: 0 });
+    ).toEqual({ entries: 3, competing: 3, qualifying: 1, withdrawn: 0 });
   });
 
   it('counts an absence recorded as a result as not competing', () => {
@@ -183,8 +177,9 @@ describe('field formatting', () => {
   });
 });
 
-describe('declined entries are not entries', () => {
-  // rejectEntry stores entry_status 'withdrawn' with no withdrawal_reason_code.
+describe('entries that are withdrawn without a reason code', () => {
+  // rejectEntry stores entry_status 'withdrawn' with no withdrawal_reason_code;
+  // the AKC XML reports it as a withdrawal, so the catalog does too (MYK9-2719).
   const declined = entry({ id: 'declined', entryStatus: 'withdrawn' });
   const inSeason = entry({
     id: 'ais',
@@ -199,16 +194,21 @@ describe('declined entries are not entries', () => {
   const resultWithdrawn = entry({ id: 'wd', entryStatus: 'confirmed', resultText: 'withdrawn' });
   const ran = entry({ id: 'ran', resultText: 'q' });
 
-  it('leaves a declined entry out of the listing', () => {
-    expect(catalogRows([declined, inSeason, ran]).map(row => row.id)).toEqual(['ais', 'ran']);
+  it('lists a bare withdrawal and marks it WD', () => {
+    expect(catalogRows([declined, inSeason, ran]).map(row => row.id)).toEqual([
+      'declined',
+      'ais',
+      'ran',
+    ]);
+    expect(resolveCatalogResult(declined)).toBe('WD');
   });
 
-  it('leaves a declined entry out of every header count', () => {
+  it('counts a bare withdrawal as withdrawn', () => {
     expect(countCatalogClass([declined, ran])).toEqual({
       entries: 1,
       competing: 1,
       qualifying: 1,
-      withdrawn: 0,
+      withdrawn: 1,
     });
   });
 
@@ -229,6 +229,19 @@ describe('declined entries are not entries', () => {
   });
 });
 
+describe('moved and absent rows', () => {
+  it('leaves a moved-up source row out of the listing and every count', () => {
+    const moved = entry({ id: 'moved', entryStatus: 'moved' });
+    const ran = entry({ id: 'ran', resultText: 'q' });
+    expect(catalogRows([moved, ran]).map(row => row.id)).toEqual(['ran']);
+    expect(countCatalogClass([moved, ran]).entries).toBe(1);
+  });
+
+  it('marks a lifecycle absence ABS', () => {
+    expect(resolveCatalogResult(entry({ entryStatus: 'absent' }))).toBe('ABS');
+  });
+});
+
 describe('entries awaiting a registration number (MYK9-1162)', () => {
   const held = entry({ id: 'held', awaitingRegistrationNumber: true });
   const ran = entry({ id: 'ran', resultText: 'q' });
@@ -244,5 +257,19 @@ describe('entries awaiting a registration number (MYK9-1162)', () => {
       qualifying: 1,
       withdrawn: 0,
     });
+  });
+});
+
+describe('the legacy DQ placement marker', () => {
+  // Replication hands placements over as strings (Codex P2 on #MYK9-1009).
+  it.each([10000, '10000' as unknown as number])(
+    'prints DQ for placement %s when no result is stored',
+    finalPlacement => {
+      expect(resolveCatalogResult(entry({ resultText: null, finalPlacement }))).toBe('DQ');
+    }
+  );
+
+  it('does not widen the marker to a pending result', () => {
+    expect(resolveCatalogResult(entry({ resultText: 'pending', finalPlacement: 10000 }))).toBe('');
   });
 });

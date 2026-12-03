@@ -20,6 +20,5 @@ export const DISCIPLINE_MAP: Record<string, string> = {
 export const ENTRY_STATUS_OPTIONS: readonly { value: string; label: string }[] = [
   { value: 'open', label: 'Open' },
   { value: 'closing_soon', label: 'Closing Soon' },
-  { value: 'waitlist', label: 'Waitlist' },
   { value: 'closed', label: 'Closed' },
 ];

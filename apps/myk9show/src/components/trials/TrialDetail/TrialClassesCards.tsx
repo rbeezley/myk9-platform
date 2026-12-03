@@ -65,7 +65,6 @@ export function TrialClassesCards({ classes, showId, trialId }: TrialClassesCard
     entryCount: classItem.entries,
     completedEntries: classItem.completedEntries,
     timeLimits: classItem.timeLimits,
-    resultsVisibility: classItem.resultsVisibility,
     checkInMode: classItem.checkInMode,
   });
 

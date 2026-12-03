@@ -137,14 +137,14 @@ describe('ShowPublicLanding frame (MYK9-1288)', () => {
       const link = within(region).getByRole('link', { name: /Container Novice A/ });
       expect(link).toHaveAttribute('href', '/shows/show-1/trials/trial-1/classes/class-a/results');
       expect(screen.queryByText(/Withheld Interior Master/)).not.toBeInTheDocument();
-      expect(within(region).queryByText(/have not been released/i)).not.toBeInTheDocument();
+      expect(within(region).queryByText(/have not been posted/i)).not.toBeInTheDocument();
     });
 
-    it('says results have not been released when no class has released', () => {
+    it('says results have not been posted when no class has released', () => {
       renderWithClasses(makeShow(past), [released('class-b', 'Withheld Interior Master', null)]);
 
       const region = screen.getByRole('region', { name: 'Results' });
-      expect(within(region).getByText('Results have not been released yet.')).toBeInTheDocument();
+      expect(within(region).getByText('Results have not been posted yet.')).toBeInTheDocument();
       expect(within(region).queryByRole('link')).not.toBeInTheDocument();
       expect(screen.queryByText(/Withheld Interior Master/)).not.toBeInTheDocument();
     });
@@ -177,10 +177,10 @@ describe('ShowPublicLanding frame (MYK9-1288)', () => {
       expect(screen.queryByText(/Withheld Interior Master/)).not.toBeInTheDocument();
     });
 
-    it('says not released from the warm store when no class has released', () => {
+    it('says not posted from the warm store when no class has released', () => {
       renderWarmStore([released('class-b', 'Withheld Interior Master', null)]);
 
-      expect(screen.getByText('Results have not been released yet.')).toBeInTheDocument();
+      expect(screen.getByText('Results have not been posted yet.')).toBeInTheDocument();
     });
 
     it('renders nothing from an empty warm-store list', () => {

@@ -5,13 +5,13 @@ import {
   sortByPlacement,
   sortByArmband,
   getPlacementText,
-  getResultStatusText,
   isQualified,
-  countQualified,
+  getOutcomeStatusText,
   buildReportOrgTitle,
 } from '@/lib/reports/reportUtils';
 import { formatArmbandDisplay } from '@/utils/armbandUtils';
 import { savedTimeText as sharedSavedTimeText } from '@/lib/reports/savedTime';
+import { listedReportEntries, tallyReportEntries } from '@/lib/reports/akcReportAccounting';
 import { TrialInfoBox } from './TrialInfoBox';
 
 const savedTimeText = (seconds: number | null | undefined): string =>
@@ -21,14 +21,16 @@ export const ResultsSheet: React.FC<ReportProps> = ({
   showName,
   trial,
   classData,
-  entries,
+  entries: allEntries,
   sortOrder,
   organization,
   activityType,
 }) => {
+  // MYK9-2719: list every dog the AKC XML lists and count the way it does.
+  const entries = listedReportEntries(allEntries);
+  const tallies = tallyReportEntries(entries);
   const sortedEntries = sortOrder === 'armband' ? sortByArmband(entries) : sortByPlacement(entries);
 
-  const qualifiedCount = countQualified(entries);
   // MYK9-2089: UKC runs only; AKC and ASCA classes carry none, so their sheet is unchanged.
   const showElementTime = entries.some(entry => entry.elementTimeSeconds != null);
   const orgTitle = buildReportOrgTitle(organization, activityType, classData?.element);
@@ -62,7 +64,7 @@ export const ResultsSheet: React.FC<ReportProps> = ({
         <tbody>
           {sortedEntries.map(entry => {
             const qualified = isQualified(entry);
-            const statusText = getResultStatusText(entry);
+            const statusText = getOutcomeStatusText(entry);
             return (
               <tr key={entry.id}>
                 <td className="place-cell">{getPlacementText(entry)}</td>
@@ -84,8 +86,10 @@ export const ResultsSheet: React.FC<ReportProps> = ({
 
       <div className="report-footer">
         <div className="footer-left">
-          Class Entries: {entries.length}
-          <span className="qualified-count">Qualified Entries: {qualifiedCount}</span>
+          Class Entries: {tallies.numEntries}
+          <span className="qualified-count">Starters: {tallies.numStarters}</span>
+          <span className="qualified-count">Withdrawn: {tallies.numWithdrawals}</span>
+          <span className="qualified-count">Qualified Entries: {tallies.numQualifying}</span>
         </div>
         <div className="footer-right">Page 1 of 1</div>
       </div>

@@ -1,4 +1,5 @@
 import React from 'react';
+import { liveReportEntries } from '@/lib/reports/akcReportAccounting';
 import type { ReportProps } from '@/lib/reports/types';
 import { judgeNameOrUnsetLabel } from '@/utils/classJudgeDisplay';
 
@@ -19,11 +20,12 @@ function formatHHMM(seconds: number): string {
 export const JudgeEntryCounts: React.FC<ReportProps> = ({
   showName,
   organization,
-  entries,
+  entries: allEntries,
   allClasses,
   sortOrder,
   includeEstimatedTime,
 }) => {
+  const entries = liveReportEntries(allEntries);
   const showTime = sortOrder === 'with-time' || includeEstimatedTime === true;
 
   const entriesByClassId = new Map<string, number>();

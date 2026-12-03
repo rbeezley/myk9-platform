@@ -5,6 +5,7 @@ import {
   judgeProgress,
   type ReviewJudge,
 } from '@/features/show-map/cockpit/trialPacket/judgeReview';
+import { JudgeRecordDeliveryNote } from './JudgeRecordDeliveryNote';
 import {
   judgeRecordReminder,
   type JudgeRecord,
@@ -16,6 +17,8 @@ interface ResultsJudgeProgressProps {
   /** The judge's records, one per judge per day (MYK9-1924 phase 2b); only initialled days are offered. */
   records?: readonly JudgeRecord[];
   onRecord?: (record: JudgeRecord) => void;
+  /** With the show, a judge's row says when the emailed record did not arrive (MYK9-2713). */
+  showId?: string;
 }
 
 function statusLine(judge: ReviewJudge, doneWord: string): string {
@@ -35,6 +38,7 @@ export function ResultsJudgeProgress({
   onPrint,
   records = [],
   onRecord,
+  showId,
 }: ResultsJudgeProgressProps) {
   if (judges.length === 0) return null;
   const doneWord = judges[0]!.registryId.trim().toUpperCase() === 'AKC' ? 'initialled' : 'signed';
@@ -95,6 +99,13 @@ export function ResultsJudgeProgress({
                         <span className="block text-muted-foreground">
                           {judgeRecordReminder(record.registryId)}
                         </span>
+                      )}
+                      {showId && record.judgeId && (
+                        <JudgeRecordDeliveryNote
+                          showId={showId}
+                          judgeId={record.judgeId}
+                          day={record.day}
+                        />
                       )}
                     </span>
                     <Button type="button" className="min-h-11" onClick={() => onRecord(record)}>

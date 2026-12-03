@@ -7,16 +7,15 @@ import {
   sortByArmband,
   sortByHandler,
   isValidSection,
-  getResultStatusText,
+  getOutcomeStatusText,
   isQualified,
-  countQualified,
 } from '@/lib/reports/reportUtils';
 import { formatArmbandDisplay } from '@/utils/armbandUtils';
 import { formatTrialLabel } from '@myk9/core';
 import { getRegistrySportName, resolveConfiguredRegistryId } from '@/features/registries';
 import { sortClassesForAkcCatalog } from '@/lib/reports/catalogClassOrder';
 import { savedTimeText } from '@/lib/reports/savedTime';
-import { formatCatalogDate } from '@/lib/reports/catalogFields';
+import { catalogRows, countCatalogClass, formatCatalogDate } from '@/lib/reports/catalogFields';
 import { AkcMarkedCatalogTable } from './AkcMarkedCatalogClass';
 
 function trialHeading(
@@ -119,9 +118,9 @@ export const ResultCatalog: React.FC<ReportProps> = ({
       ) : (
         <>
           {allClasses.map(cls => {
-            const classEntries = sortClassEntries(entriesByClass.get(cls.id) ?? []);
+            const classEntries = sortClassEntries(catalogRows(entriesByClass.get(cls.id) ?? []));
             const className = `${cls.element} ${cls.level}`.trim();
-            const qualifiedCount = countQualified(classEntries);
+            const counts = countCatalogClass(classEntries);
 
             return (
               <div key={cls.id} className="catalog-class-section">
@@ -146,7 +145,7 @@ export const ResultCatalog: React.FC<ReportProps> = ({
                       <tbody>
                         {classEntries.map(entry => {
                           const qualified = isQualified(entry);
-                          const statusText = getResultStatusText(entry);
+                          const statusText = getOutcomeStatusText(entry);
                           const placement =
                             entry.finalPlacement && entry.finalPlacement < 9000
                               ? entry.finalPlacement
@@ -169,7 +168,8 @@ export const ResultCatalog: React.FC<ReportProps> = ({
                       </tbody>
                     </table>
                     <p className="catalog-class-summary">
-                      Entries: {classEntries.length} · Qualified: {qualifiedCount}
+                      Entries: {counts.entries} · Starters: {counts.competing} · Withdrawn:{' '}
+                      {counts.withdrawn} · Qualified: {counts.qualifying}
                     </p>
                     {/*
                       INTENT: outside AKC each class section still ends with a judge

@@ -11,6 +11,20 @@ export interface JudgeRecipientPreview {
   lastSentAt: string | null;
   /** The address that send went to, which may differ from `email` now. */
   lastSentTo: string | null;
+  /**
+   * MYK9-2713: the newest attempt for this judge and day, whatever its status. Null when there is
+   * none, and also when the deployed function predates the field (treated as unknown: only
+   * `lastSentAt` is known then).
+   */
+  latestAttempt: JudgeRecordAttempt | null;
+}
+
+export interface JudgeRecordAttempt {
+  at: string;
+  to: string | null;
+  /** The `email_log` status: sent, delivered, failed, bounced, complained or suppressed. */
+  status: string;
+  error: string | null;
 }
 
 export interface JudgeRecordSent {
@@ -90,6 +104,7 @@ export async function previewJudgeRecipient(input: {
     reason: result.reason,
     lastSentAt: result.lastSentAt ?? null,
     lastSentTo: result.lastSentTo ?? null,
+    latestAttempt: result.latestAttempt ?? null,
   };
 }
 

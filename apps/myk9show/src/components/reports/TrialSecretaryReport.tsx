@@ -4,6 +4,7 @@ import type { ReportProps } from '@/lib/reports/types';
 import { formatReportDate } from '@/lib/reports/reportUtils';
 import {
   AKC_TRIAL_SECRETARY_CANONICAL_FORM,
+  entriesAtClosing,
   resolveAKCTrialSecretaryReportPolicy,
 } from '@/features/organization-forms/akcTrialSecretaryReportPolicy';
 
@@ -59,7 +60,7 @@ export const TrialSecretaryReport: React.FC<ReportProps> = ({
           </tr>
           <tr>
             <td className="form-label">Total # of Entries at closing:</td>
-            <td className="form-value">{entries.length}</td>
+            <td className="form-value">{entriesAtClosing(entries).length}</td>
           </tr>
           {policy.ok && (
             <>

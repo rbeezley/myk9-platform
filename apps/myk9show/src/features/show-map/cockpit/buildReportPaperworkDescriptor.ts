@@ -1,11 +1,13 @@
 import type { DbClass, DbEntry } from '@/types/database-mappings';
 import type { ShowJudgeAssignment } from '@/types/judge-types';
 import type { ReportScope } from '@/lib/reports/types';
+import { isListedOnReport, reportEntryOutcome } from '@/lib/reports/akcReportAccounting';
 
 import {
   buildPaperworkClassFacts,
   paperworkEntryInScope,
 } from '../../../../../../supabase/functions/_shared/paperwork/rowDescriptors.ts';
+import { isReportEntryHeld } from '@/pages/secretary/ReportsPage/reportHeldEntries';
 import { withPaperworkJudge } from './paperworkClassJudge';
 import {
   buildPrintedSheetDescriptor,
@@ -53,9 +55,21 @@ export function buildReportPaperworkDescriptor(input: {
       : null;
   }
   const classes = withPaperworkJudge(input.classes, input.assignedJudges);
-  const selected = input.entries.filter(entry =>
-    paperworkEntryInScope(entry, input.scope, classes)
-  );
+  const inScope = input.entries.filter(entry => paperworkEntryInScope(entry, input.scope, classes));
+  // The results sheet prints only the dogs the AKC XML lists (and no held entry), so only those
+  // are fingerprinted: a draft entry changes nothing printed, a released hold adds a dog.
+  const selected =
+    input.reportId === 'results-sheet'
+      ? inScope.filter(entry =>
+          isListedOnReport({
+            resultText: entry.result_status,
+            ...(entry.entry_status ? { entryStatus: entry.entry_status } : {}),
+            checkInStatus: entry.check_in_status,
+            finalPlacement: numberOrNull(entry.final_placement),
+            awaitingRegistrationNumber: isReportEntryHeld(entry),
+          })
+        )
+      : inScope;
   if (selected.length === 0) return null;
   const classById = new Map(classes.map(classItem => [classItem.id, classItem] as const));
   const classFacts = buildPaperworkClassFacts(selected, classById);
@@ -78,6 +92,16 @@ export function buildReportPaperworkDescriptor(input: {
           searchTimeSeconds: numberOrNull(entry.search_time_seconds),
           ...(elementTimeSeconds !== null ? { elementTimeSeconds } : {}),
           totalFaults: numberOrNull(entry.total_faults),
+          ...(input.reportId === 'results-sheet'
+            ? {
+                sheetOutcome: reportEntryOutcome({
+                  resultText: entry.result_status,
+                  ...(entry.entry_status ? { entryStatus: entry.entry_status } : {}),
+                  checkInStatus: entry.check_in_status,
+                  finalPlacement: numberOrNull(entry.final_placement),
+                }),
+              }
+            : {}),
           trialId: classById.get(entry.class_id ?? '')?.trial_id ?? undefined,
         };
       }),

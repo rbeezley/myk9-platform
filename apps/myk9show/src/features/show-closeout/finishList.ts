@@ -8,6 +8,7 @@
 import { describeResultsDeadline } from '@/features/registries';
 import { judgeSignOffWording } from '@/features/show-map/judgeSignOff';
 import { getResultsStepHref, getFinishLineHref } from '@/features/results-tab/resultsTabRoutes';
+import { serializeListParam } from '@/components/list-toolkit';
 import { writeCockpitScope } from '@/components/entries/management/entryManagementCockpitParams';
 import { getCheckInDeskHref } from '@/components/entries/management/checkInDesk/checkInDeskRoutes';
 import { getShowPaymentDueHref } from '@/features/entry-operations/entryAttentionRoutes';
@@ -30,6 +31,15 @@ export interface FinishListItem {
   opensClassList: boolean;
 }
 
+/** The classes the line counted and the exact dogs in them (MYK9-2704). */
+function writeHandlerClashScope(line: WhatIsLeftLine): URLSearchParams {
+  const params = writeCockpitScope(new URLSearchParams(), [], line.classIds);
+  if (line.entryIds && line.entryIds.length > 0) {
+    params.set('dogs', serializeListParam(line.entryIds) ?? '');
+  }
+  return params;
+}
+
 function itemFor(
   showId: string,
   line: WhatIsLeftLine,
@@ -49,7 +59,7 @@ function itemFor(
         key: line.key,
         state: 'open',
         opensClassList: false,
-        href: `/shows/${encodeURIComponent(showId)}/entries?${writeCockpitScope(new URLSearchParams(), [], line.classIds).toString()}`,
+        href: `/shows/${encodeURIComponent(showId)}/entries?${writeHandlerClashScope(line).toString()}`,
         label: line.label,
       };
     case 'flagged-pulls':
@@ -93,14 +103,14 @@ function itemFor(
       return {
         ...base,
         href: line.open ? classListHref : null,
-        label: line.open ? line.label : 'Every class is released',
+        label: line.open ? line.label : 'Every class is posted',
       };
     case 'to-print':
       if (line.open === null) return null;
       return {
         ...base,
         href: line.open ? classListHref : null,
-        label: line.open ? line.label : 'Results printed for every released class',
+        label: line.open ? line.label : 'Results printed for every posted class',
       };
     case 'judge-sign-off': {
       // "Collected" is only true once every class that ran is through, not while some are unreleased.

@@ -89,7 +89,6 @@ export interface TrialClass {
   // Optional fields for enhanced class cards
   lastResultAt?: string | undefined;
   timeLimits?: string[] | undefined;
-  resultsVisibility?: 'immediate' | 'after_class' | 'after_review' | undefined;
   checkInMode?: 'self' | 'table' | undefined;
   isOfflineScoring?: boolean | undefined;
 }

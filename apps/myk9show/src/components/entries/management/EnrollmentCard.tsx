@@ -54,6 +54,7 @@ export const EnrollmentCard: React.FC<EnrollmentCardProps> = ({
   onEntryRemoved,
   showCheckInStatus = true,
   matchingEntryIds,
+  matchLabel = 'Search match',
   paymentLedger,
   emailStatusMap,
   juniorDeclaredEntryIds,
@@ -197,7 +198,7 @@ export const EnrollmentCard: React.FC<EnrollmentCardProps> = ({
                     <div className="mb-2 flex items-center justify-between gap-3">
                       <h4 className="text-sm font-semibold">{dogGroup.dogName}</h4>
                       <span className="flex items-center gap-2 text-xs text-muted-foreground">
-                        {dogHasSearchMatch && <span className="text-primary">Search match</span>}
+                        {dogHasSearchMatch && <span className="text-primary">{matchLabel}</span>}
                         <span>
                           {dogGroup.entries.length}{' '}
                           {dogGroup.entries.length === 1 ? 'entry' : 'entries'}
@@ -212,6 +213,7 @@ export const EnrollmentCard: React.FC<EnrollmentCardProps> = ({
                     <EntryListCard
                       entries={dogGroup.entries}
                       matchingEntryIds={matchingEntryIds}
+                      matchLabel={matchLabel}
                       onStatusChange={onStatusChange}
                       onEntryRefunded={onEntryRefunded}
                       onEntryRestored={onEntryRestored}

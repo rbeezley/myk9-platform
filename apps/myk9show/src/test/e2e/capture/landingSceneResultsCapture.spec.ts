@@ -183,7 +183,7 @@ async function expectAppFont(page: Page) {
   expect(loadedFaces).toContain('Montserrat');
 }
 
-/** The "Results released" and "Scores checked" toasts leave on their own; wait for them. */
+/** The "Results posted" and "Scores checked" toasts leave on their own; wait for them. */
 async function waitForToastsToLeave(page: Page) {
   await page.mouse.move(0, 0);
   await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 30_000 });
@@ -317,7 +317,7 @@ test('captures the Results scene on the secretaryâ€™s desktop and the exhibitorâ
     });
 
     // Line 3: one press releases the class. The Release button is the frame before it.
-    const release = detail.getByRole('button', { name: 'Release results' });
+    const release = detail.getByRole('button', { name: 'Post results' });
     await stage('the Release button', desk, async () => {
       await expect(release).toBeEnabled({ timeout: 30_000 });
       await alignResultsPanes(desk);
@@ -337,10 +337,10 @@ test('captures the Results scene on the secretaryâ€™s desktop and the exhibitorâ
     await stage('releasing', desk, async () => {
       await release.click();
       // One Released chip: the badge yields to the phase chip (MYK9-2312).
-      await expect(chips.getByText('Released', { exact: true })).toHaveCount(1, {
+      await expect(chips.getByText('Posted', { exact: true })).toHaveCount(1, {
         timeout: 60_000,
       });
-      await expect(chips.getByText('Not released')).toHaveCount(0);
+      await expect(chips.getByText('Not posted')).toHaveCount(0);
       await waitForToastsToLeave(desk);
       await alignResultsPanes(desk);
       // The gated setting is in force, so the page never says results show as they are scored.

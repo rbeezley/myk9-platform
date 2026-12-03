@@ -6,8 +6,8 @@ const PendingReleaseNote: React.FC<{ count: number }> = ({ count }) => {
   return (
     <p className="text-sm text-muted-foreground">
       {count === 1
-        ? '1 result is waiting for the secretary to release it, and will count once released.'
-        : `${count} results are waiting for the secretary to release them, and will count once released.`}
+        ? '1 result is waiting for the secretary to post it, and will count once posted.'
+        : `${count} results are waiting for the secretary to post them, and will count once posted.`}
     </p>
   );
 };

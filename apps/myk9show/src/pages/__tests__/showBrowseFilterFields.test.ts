@@ -23,6 +23,17 @@ function asOptionsField(
 }
 
 describe('buildShowBrowseFilterFields', () => {
+  it('offers no Waitlist entry status, which can never match a show (MYK9-2729)', () => {
+    const fields = buildShowBrowseFilterFields({
+      filters: BASE_FILTERS,
+      onFiltersChange: vi.fn(),
+      clubOptions: [],
+      hasLocation: false,
+    });
+    const labels = asOptionsField(fields, 'entryStatus').options.map(o => o.label);
+    expect(labels).toEqual(['Open', 'Closing Soon', 'Closed']);
+  });
+
   it('omits the Distance field with no known location', () => {
     const fields = buildShowBrowseFilterFields({
       filters: BASE_FILTERS,

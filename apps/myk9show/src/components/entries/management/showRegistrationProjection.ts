@@ -1,4 +1,5 @@
 import type { EntryManagementEntry } from '@/types/entry-management-types';
+import { currentHandlerClashEntryIds } from './handlerClashLanding';
 import { groupEntriesByEnrollment, type EnrollmentGroup } from '@/utils/enrollmentGrouping';
 import {
   classifyEntryAttention,
@@ -216,6 +217,8 @@ export interface BuildShowRegistrationPageOptions {
   queues: readonly ShowRegistrationQueue[];
   search?: string;
   classIds?: readonly string[];
+  /** Exact entries a link names: lists only the forms holding them, whatever the queue or scope. */
+  entryIds?: readonly string[];
   trialClassIds?: readonly string[];
   pageIndex: number;
   pageSize?: number;
@@ -341,7 +344,23 @@ export function buildShowRegistrationPage(
   const search = options.search?.trim() ?? '';
   let effectiveGroups: ShowRegistrationGroup[];
 
-  if (search) {
+  const namedIds = new Set(options.entryIds ?? []);
+  if (namedIds.size > 0 && !search) {
+    effectiveGroups = groups
+      .filter(group => group.entries.some(entry => namedIds.has(entry.id)))
+      .sort(compareShowRegistrations);
+    // Marked from the entries AS THEY ARE NOW, so a handler change clears its pair (MYK9-2704).
+    const stillClashing = currentHandlerClashEntryIds(
+      groups.flatMap(group => group.entries),
+      namedIds
+    );
+    effectiveGroups.forEach(group =>
+      matchingEntryIdsByGroup.set(
+        group.groupKey,
+        group.entries.filter(entry => stillClashing.has(entry.id)).map(entry => entry.id)
+      )
+    );
+  } else if (search) {
     const searchResults = searchShowRegistrationGroups(groups, search);
     searchResults.forEach(result => {
       matchingEntryIdsByGroup.set(result.group.groupKey, result.matchingEntryIds);

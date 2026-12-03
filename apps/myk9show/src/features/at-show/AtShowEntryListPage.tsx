@@ -46,6 +46,7 @@ import { useAtShowShowHydration } from './useAtShowShowHydration';
 import { EntryListNotices } from './StaleReadNotice';
 import { SavedScoreLine } from './SavedScoreLine';
 import { MarkClassCompleteOffer } from './MarkClassCompleteOffer';
+import { ClassScoresNotSentLine } from './ClassScoresNotSentLine';
 import { AtShowEntriesNotOnDeviceAction } from './AtShowEntriesNotOnDeviceAction';
 import { createAtShowDataDependencies } from './atShowDataAdapter';
 import { useAtShowEntryListActions } from './useAtShowEntryListActions';
@@ -422,6 +423,7 @@ export const AtShowEntryListPage: React.FC = () => {
             banner: (
               <>
                 <SavedScoreLine />
+                <ClassScoresNotSentLine showId={showId} classIds={[classId]} />
                 <MarkClassCompleteOffer
                   classIds={[classId]}
                   statusCounts={classInfo?.statusCounts}

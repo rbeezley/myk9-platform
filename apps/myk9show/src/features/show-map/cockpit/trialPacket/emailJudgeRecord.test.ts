@@ -34,6 +34,7 @@ describe('emailJudgeRecord', () => {
       reason: null,
       lastSentAt: '2026-12-07T19:05:00.000Z',
       lastSentTo: 'pat@old.example.com',
+      latestAttempt: null,
     });
     expect(invoke).toHaveBeenCalledWith('send-judge-record', {
       body: { action: 'preview', ...base },

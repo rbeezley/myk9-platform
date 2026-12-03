@@ -27,13 +27,13 @@
 
 Open a show and you get **one row of five tabs**. Everything in this guide lives on one of them:
 
-| Tab             | What it is                                                                                                                                                                                                                                                                                                                             |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Show Desk**   | Your show home: a **Needs attention** strip, the schedule by trial and day, and the selected class's panel with its status, timing, run order and actions. Called Overview before November 2026.                                                                                                                                       |
-| **Entry Forms** | One form per mail-in entry set or online checkout, with the dogs and classes they entered. Search and **Filter** find a form; the header **Actions** menu holds the lists (Pulls, Move-ups, Waitlist and the rest).                                                                                                                    |
-| **Results**     | The show's classes with what each needs next: check the scores, release them, print, collect the judge's initials. **Submit to AKC** (or UKC, ASCA) and **Close the show** are rows in the **Finish the show** list above the classes. **Needs me** filters the list to what is waiting on you, and **Show Stats** needs a connection. |
-| **Reports**     | Printing: labels, check-in sheets, score sheets, catalogs and registry reports.                                                                                                                                                                                                                                                        |
-| **About**       | The show's facts, read only: where it is, entry fees, the withdrawal policy, officials and judges. The **Premium List** card that publishes the premium list is here. **Edit show** changes anything.                                                                                                                                  |
+| Tab             | What it is                                                                                                                                                                                                                                                                                                                          |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Show Desk**   | Your show home: a **Needs attention** strip, the schedule by trial and day, and the selected class's panel with its status, timing, run order and actions. Called Overview before November 2026.                                                                                                                                    |
+| **Entry Forms** | One form per mail-in entry set or online checkout, with the dogs and classes they entered. Search and **Filter** find a form; the header **Actions** menu holds the lists (Pulls, Move-ups, Waitlist and the rest).                                                                                                                 |
+| **Results**     | The show's classes with what each needs next: check the scores, post them, print, collect the judge's initials. **Submit to AKC** (or UKC, ASCA) and **Close the show** are rows in the **Finish the show** list above the classes. **Needs me** filters the list to what is waiting on you, and **Show Stats** needs a connection. |
+| **Reports**     | Printing: labels, check-in sheets, score sheets, catalogs and registry reports.                                                                                                                                                                                                                                                     |
+| **About**       | The show's facts, read only: where it is, entry fees, the withdrawal policy, officials and judges. The **Premium List** card that publishes the premium list is here. **Edit show** changes anything.                                                                                                                               |
 
 The **Actions** button in the top bar changes with the page you are on. On **Show Desk** it holds the show-day and show-logistics tools below. On **Entry Forms** it holds the entry lists instead (card 4).
 
@@ -219,11 +219,13 @@ When nothing is left it collapses to a green **All set.** line saying what was d
 
 ## 7 · Manage the waitlist
 
+> **Watch:** [How to manage the waitlist (1 min 52 s)](https://youtu.be/Lq2SBubcHnE)
+
 **Entry Forms → Actions → Entry lists → Waitlist.**
 
 ![The Waitlist list on Entry Forms with a card for each judge-day](../screenshots/S-10.png)
 
-**Turn it on first.** A full class only queues people when wait lists are on for it. One switch covers the whole show: **Allow waitlists**, under **Waitlist Settings** at the top of this tab. It starts off, so a full class turns new entries away until you switch it on, and it saves the moment you flip it. Every class follows it.
+**Turn it on first.** A full class only queues people when wait lists are on for it. One switch covers the whole show: **Allow waitlists**. Click the Waitlist settings row at the top of this tab to open it; the switches are inside. It starts off, so a full class turns new entries away until you switch it on, and it saves the moment you flip it. Every class follows it.
 
 To treat one class differently, click the class on the show home, then **Edit class**, and in **Entry limit and waitlist** flip **Allow waitlist** for that class (and set an **Entry limit**, or leave it blank for no class limit). The line under the switch says which applies: **Follows show: On** (or Off), or **Set for this class only**. **Use the show setting** hands the class back to the show switch. A class you set on its own keeps its setting when you change the show switch.
 
@@ -234,12 +236,12 @@ Whether open spots are offered automatically, the judge's daily capacity, how lo
 3. When a spot opens, who offers it depends on **Offer open spots automatically** under **Waitlist Settings**. It is on for every show until you turn it off, and it saves the moment you flip it.
    - **On:** within 15 minutes the system offers the spot to the dog at the top of the queue (the order people joined), and you get a notification in the bell naming the dog and the class, with a **View** link back to this tab. It makes one offer per class at a time, and the system never adds a second offer to a class that already has one. You can still offer a spot yourself.
    - **A mail-in dog at the top is never offered automatically.** You get one bell notification, **Mail-in dog needs an offer**, naming the class and the dog, and the class waits for you: the dogs behind it are not offered in its place. Offer it yourself with **Offer Spot**. The notice is sent once, not again at every check.
-   - **Off:** nothing is offered for you. Click **Offer Spot** on the dog at the top of the queue (the button only appears while the class has a free spot).
+   - **Off:** nothing is offered for you. While both the class and the judge's day have room, the box above the queue names the next dog in line, with a button to offer the spot to that dog; the other dogs' rows have **Offer**. Either button opens a box where **Offer Spot** sends the offer.
 
    Either way the dog moves off the queue and the exhibitor gets an email, a push notification and an in-app message; your own offer's message carries a payment link, and an automatic one sends them to My Entries to pay. The spot is held for the offer window (48 hours unless you change it under **Waitlist Settings**) and counts as taken until it is paid or lapses. Once a trial's date has passed, nobody can offer its spots, you or the system.
 
 4. **Offered (N)**, above the queue, lists every open offer: the dog, the class, when it was offered, **Pay by** with the deadline (or **No automatic deadline** for a mail-in dog), and where payment stands. **Withdraw offer** takes an offer back: the payment link stops working, the entry waiting for payment is cancelled, the dog leaves the wait list, and the exhibitor is told no payment is due.
-5. **Remove** takes a waiting dog off the queue for good. The exhibitor is not told.
+5. **Remove** takes a waiting dog off the queue for good. The exhibitor is not told, so let them know yourself. It cannot be undone.
 
 **What the exhibitor sees.** On My Shows, under **My Waitlist Positions**, each dog shows its place in line. An offer reads **Spot offered** with **Claim by** and the deadline in the trial's time zone, and two buttons: **Complete payment** and **Decline**. A mail-in offer instead says the club is holding the spot until they pay the club directly. Declining ends the offer at once, and the spot goes to the next dog the same way a lapsed offer does.
 
@@ -251,26 +253,29 @@ Whether open spots are offered automatically, the judge's daily capacity, how lo
 
 ## 8 · Handle pulls, withdrawals and refunds
 
+> **Watch:** [How to handle a pull or a withdrawal (2 min 31 s)](https://youtu.be/6CsxLHkM_xo)
+
 Three jobs look alike. Pick by the reason, because each one treats the money differently:
 
 | Choose           | When                                                                           |
 | ---------------- | ------------------------------------------------------------------------------ |
 | **Pull**         | The dog is not competing, for any reason. No refund promise: the club decides. |
-| **Withdraw…**    | Only for In Season or Judge Change. Refund per the premium.                    |
+| **Withdraw…**    | Only for In-Season Dog or Judge Change. Refund per the premium.                |
 | **Remove entry** | The entry was made by mistake. It removes that entry.                          |
 
-Pull and Withdraw are never the same thing, and neither one refunds anyone by itself.
+Pull and Withdraw are never the same thing, and neither one refunds anyone by itself. A person at the club decides every refund.
 
-- **One entry.** On the exhibitor's form, click the status beside the class (Pending, Accepted and so on). The menu has **Pull** and **Withdraw…**, each with its one-line help. **Remove entry** is in the **⋯** menu beside the dog on that entry's row, next to **Change handler…**, **Check in** and **Change class…**. It asks you to confirm. There is no Delete entry in the edit panel any more.
+- **One entry.** On the exhibitor's form, click the status beside the class (Pending, Accepted and so on). The menu has **Pull** and **Withdraw…**, each with its one-line help. **Pull** opens a box where the reason is optional, and the message that follows has **Undo** for a few seconds. **Withdraw…** asks for **In-Season Dog** or **Judge Change**; when the entry was paid online, **Refund entry payment** then opens, and nothing is refunded until you click **Issue refund**. If you cancel that box, you can decide later on the Pulls list. **Remove entry** is in the dots menu on that entry's card, with **Change handler…** and **Change class…** (on a show day it also has **Check in**). It asks you to confirm. There is no Delete entry in the edit panel any more.
 - **All of one dog's entries.** Beside the dog's name on the form, the **⋯** menu offers "Pull Maple from all entries" and "Withdraw Maple…" (with the dog's own name). Each asks once, then does every entry of that dog on this form that can still change. The same exhibitor's other forms stay as they are. Entries that have already run or been moved are left as they are, and the box lists them. The Withdraw box shows the refund the premium suggests for each entry, and issues none.
 
 **Entry Forms → Actions → Entry lists → Pulls** (the page heading reads _Pull Management_).
 
-Pending and pulled entries sit together. Each pulled entry shows one of:
+The list holds every pulled and withdrawn entry, plus entries paid online that were removed or did not show and still have a refund to decide. Each entry shows one of:
 
 - **Issue refund** — opens _Refund entry payment_; its **Issue refund** button refunds the exhibitor's card through Stripe straight away (a toast confirms the amount refunded).
-- **Deny refund** — records that you did not refund, per your published policy. No money moves.
+- **Deny refund** — records that you did not refund, per your published policy. No money moves. It asks why first; on a published show the owner and handler get an email with that reason. Until you record a decision, the darker button is only a suggestion.
 - **Refund issued** — a label, not a button: this entry has already been refunded.
+- **Refund denied** — a label: you recorded that this entry gets no refund.
 - **No online payment** — nothing to refund through Stripe (paid by cash or check, for example). Refund those by hand.
 
 > Record a decision on every pulled entry as you go. Closeout counts pulls with no decision as a concern.
@@ -355,7 +360,7 @@ To put one dog in a specific spot, drag it. In the class's entries list, each do
 - Print items have **Print** (or **Reprint**). It opens a preview in a panel beside **Show Desk**, so you never leave the page. When the print window closes, the sheet is recorded as printed and the row reads **Printed 2:14 PM · Undo**. Cancelling the print window records it too, so tap **Undo** if nothing came out.
 - To print the check-in and score sheets together, open the print records, tick the box beside each one and tap **Print selected**.
 - An item that changed after printing reads **Needs reprint** (an amber square), for example score sheets after a class change.
-- Preliminary results, Result labels and the judge's sign-off are status only on **Show Desk**. Once the class is complete, tap **Continue on Results** under the checklist to check and release the scores, print those two sheets and record the judge's initials (card 23).
+- Preliminary results, Result labels and the judge's sign-off are status only on **Show Desk**. Once the class is complete, tap **Continue on Results** under the checklist to check and post the scores, print those two sheets and record the judge's initials (card 23).
 - Items can be done in any order; nothing blocks anything else.
 
 ## 15 · Ringside access codes
@@ -426,14 +431,18 @@ For one class, **Show Desk → click the class** lists its entries in the panel 
 
 ## 19 · Change a dog's class
 
+> **Watch:** [How to change a dog's class (1 min 29 s)](https://youtu.be/40USxxUrKqw)
+
 There are two doors to the same action, and either one works until the dog has run:
 
 - **Show Desk → click the class**, then open the **⋯** menu at the end of that dog's row in the entries table and choose **Change class**.
 - On **Entry Forms**, open the exhibitor's form and use **Change class…** in the **⋯** menu on that dog's entry.
 
-Choose the target class and give a reason. Targets are restricted to the same element at a strictly higher level, so you can't move a dog somewhere ineligible. On the class panel, a dog that cannot move now (a pending entry, for one) has no **⋯** menu: accept it first. On **Entry Forms**, **Change class…** is always in the menu but greyed with the reason ("Accept this entry first.", already run, in the ring, or its class has started). Either door needs a connection.
+Choose the target class; the reason is optional. The list holds every class in the show that has not finished or been cancelled and that the dog is not already entered in, on either day and at any level. A class known to be full shows **Full** and cannot be chosen; if the move would still overfill a class, saving refuses it. On the class panel, the menu of a dog that cannot move now (a pending entry, for one) has no change-class item: accept the entry first. On **Entry Forms**, **Change class…** is always in the menu, greyed with the reason when the dog cannot move now. Either door needs a connection.
 
-> The original entry stays on the books as _moved_ and keeps its fee; the new entry is created at no extra charge.
+> The original entry stays on the books as _moved_ and keeps its fee; the new entry is created at no extra charge. A class change never charges or refunds anyone: if the two classes' fees differ, settle it with the exhibitor yourself.
+
+The message after the change has **Undo** for a few seconds. Later, open the dog's row in the new class and choose **Change class** again: when the move can still be reversed, the box offers **Move back to** the original class, which restores the original entry and removes the new one.
 
 > An exhibitor can also _request_ a move-up before the show. Those arrive in **Entry Forms → Actions → Entry lists → Move-ups** for you to approve, deny, or waitlist.
 
@@ -458,35 +467,33 @@ Per dog, record the result (Q, NQ, ABS, EX or DQ), the search time, and any faul
 
 ## 22 · Print the results sheet
 
-**Results → the class**: once the class's results are released, its **Primary work** card asks you to print the results sheet and result labels, then record them as printed (card 23). To print one on its own, use **Reports → Results Sheet**. Element, level, trial, date, and judge, with each dog's result and placement.
+**Results → the class**: once the class's results are posted, its **Primary work** card asks you to print the results sheet and result labels, then record them as printed (card 23). To print one on its own, use **Reports → Results Sheet**. Element, level, trial, date, and judge, with each dog's result and placement.
 
 ---
 
 # After the show
 
-## 23 · Release results to exhibitors
+## 23 · Post results to exhibitors
 
-> **Watch:** [How to release results to exhibitors (1 min 42 s)](https://youtu.be/INYaO2cTmgw)
+> **Watch:** [How to post results to exhibitors (1 min 42 s)](https://youtu.be/INYaO2cTmgw)
 
-**Results.** The class list sits below the **Finish the show** list at the top of the tab. The list opens on **Needs me**, the classes waiting on you; the filter also offers **All classes**, **Needs checking**, **Ready to release**, **Needs printing**, **Released** and **Done**. **Print all ready** applies the **Needs printing** filter. Under the **Finish the show** list, **After-show packet** (one button per trial when there are several) opens the packet to print, and **Show Stats** shows the show's numbers once a dog has a score. Each class is a row with a status and the next thing it needs. A class still being scored sends you back to **Show Desk**. Once every dog is scored and the class is marked complete, open it and work down its **Primary work** card:
+**Results.** The class list sits below the **Finish the show** list at the top of the tab. The list opens on **Needs me**, the classes waiting on you; the filter also offers **All classes**, **Needs checking**, **Ready to post**, **Needs printing**, **Posted** and **Done**. **Print all ready** applies the **Needs printing** filter. Under the **Finish the show** list, **After-show packet** (one button per trial when there are several) opens the packet to print, and **Show Stats** shows the show's numbers once a dog has a score. Each class is a row with a status and the next thing it needs. A class still being scored sends you back to **Show Desk**. Once every dog is scored and the class is marked complete, open it and work down its **Primary work** card:
 
 1. **Record coin flip** appears only when dogs finished tied for a ribbon. Flip, say who won, then check the scores. With no tie, the class skips this step.
-2. **Check scores** (the card reads **Release the results**): look the scores over, fix anything that is off, then choose **Release results**. That saves your check and makes the scores visible to exhibitors. If scores change after a release, the card reads **Confirm the scores** and the button **Confirm scores**.
+2. **Check scores** (the card reads **Post the results**): look the scores over, fix anything that is off, then choose **Post results**. That saves your check and makes the scores visible to exhibitors. Exhibitors see them marked **preliminary** until the judge initials (step 4). If scores change after posting, the card reads **Confirm the scores** and the button **Confirm scores**.
 3. **Print the results sheet and result labels.** Each has its own row under **Then**. **Print** opens the report. Press **Print** there, then choose **Mark printed** on the message that appears. You can also choose **Record as printed** on the row and confirm.
 4. **Record the judge's initials** (a signature for UKC and ASCA) under **Judge sign-off**. The judge initials once for the whole day, not once per class. Choose **Print marked catalog**, have the judge initial it, then choose **Record initials: _judge_, _day_** (**Record signature: _judge_, _day_** for UKC and ASCA). That button appears once every class the judge ran that day is finished and at least one unsigned class is marked complete. It records only the classes marked complete. If a class in the list reads **Mark complete first**, mark it complete on **Show Desk** before you record, or it stays unsigned.
 5. The class then reads **Done**.
 
-A released class also shows **Hide results**. It works only when at least one part of the class's results (placement, qualification, time or faults) is set to _After Review_, and only with a connection; otherwise it is greyed out, with a note saying why. It hides only the parts set to _After Review_. With custom settings, any part set to show earlier stays visible. Someone who already has the results open keeps seeing them until they restart the app.
+A posted class also shows **Hide results**. It takes the class back out of exhibitors' view until you post it again, and it needs a connection. Someone who already has the results open keeps seeing them until they restart the app.
 
-**More → Visibility settings** decides when exhibitors can see a score at all. It also shows **Results readiness**: how many entries are still unscored and how many classes are still unreleased.
+Exhibitors see no qualification, time, faults or placement for a class until you post it. There is no setting for this; every show works the same way.
 
-![Visibility settings with Results readiness and the Immediately, After Class and After Review show defaults](../screenshots/S-20.png)
+To keep a whole show's results private, turn on **Keep this show's results private** in **Edit show → Venue & policies → This show uses…**. Only each exhibitor (for their own dogs) and show staff then see results. Reports are unchanged.
 
-Set the show default (**Immediately**, **After Class** or **After Review**), then override a trial or a class that needs it. A trial or class with no override follows the show default.
+> If results are not appearing for exhibitors, check that the class is posted.
 
-> If results are not appearing for exhibitors, look here first. A class set to _After Review_ stays hidden until you release it.
-
-> Closeout expects every class released, so finish this before card 26.
+> Closeout expects every class posted, so finish this before card 26.
 
 ## 24 · Submit results to the registry
 
@@ -528,7 +535,7 @@ Each renders the registry's own instructions and layout.
 1. Read the reconciliation — entries, day-of entries, collected at the show, waived, and pulled or no-show — and check the totals match what you took.
 2. Choose **Close the show** and confirm.
 
-> If the readiness check has concerns, the confirm button reads **Close anyway**. That's your decision to make, but read what it's flagging first — it's usually results not released, pulls with no refund decision recorded, or reportable incidents.
+> If the readiness check has concerns, the confirm button reads **Close anyway**. That's your decision to make, but read what it's flagging first — it's usually results not posted, pulls with no refund decision recorded, or reportable incidents.
 
 > **The show stays open until you do this.** Reading the summary is not closing the show.
 

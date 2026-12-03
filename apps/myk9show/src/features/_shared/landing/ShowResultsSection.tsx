@@ -22,7 +22,7 @@ export function ShowResultsSection({ released }: { released: ReleasedResultClass
     >
       <h2 className="text-lg font-semibold">Results</h2>
       {released.length === 0 ? (
-        <p className="mt-1 text-sm text-muted-foreground">Results have not been released yet.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Results have not been posted yet.</p>
       ) : (
         <div className="mt-2 space-y-3">
           {[...groups.entries()].map(([trialLabel, classes]) => (

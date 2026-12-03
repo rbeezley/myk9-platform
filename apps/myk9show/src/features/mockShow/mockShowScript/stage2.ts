@@ -111,7 +111,7 @@ export const STAGE_2: MockShowStage = {
         },
         {
           id: '11.3',
-          text: 'Release the results. Then, as the exhibitor on a phone, look up your dog.',
+          text: 'Post the results. Then, as the exhibitor on a phone, look up your dog.',
           shouldSee: "the dog's result and its place.",
         },
         {

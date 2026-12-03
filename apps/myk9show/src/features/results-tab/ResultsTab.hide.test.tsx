@@ -163,7 +163,6 @@ vi.mock('@/features/show-map/useJudgeSignOffMutations', () => ({
 }));
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'auth-me' } }) }));
 vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => false }));
-vi.mock('./ResultsVisibilitySheet', () => ({ ResultsVisibilitySheet: () => null }));
 
 function mount() {
   return render(
@@ -175,7 +174,7 @@ function mount() {
 }
 
 const hideButton = () => screen.queryByRole('button', { name: 'Hide results' });
-const releaseButton = () => screen.queryByRole('button', { name: 'Release results' });
+const releaseButton = () => screen.queryByRole('button', { name: 'Post results' });
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -191,7 +190,7 @@ beforeEach(() => {
 });
 
 describe('Results class detail: Hide results (MYK9-1318)', () => {
-  it('a released class shows Hide results and no Release results', () => {
+  it('a released class shows Hide results and no Post results', () => {
     hook.rows = [buildRow('2026-10-10T16:00:00Z')];
     mount();
     expect(hideButton()).toBeInTheDocument();
@@ -246,7 +245,7 @@ describe('Results class detail: Hide results (MYK9-1318)', () => {
     expect(toast.error).toHaveBeenCalledWith('Could not hide the results. Try again.');
   });
 
-  it('an unreleased class shows Release results and no Hide results', () => {
+  it('an unreleased class shows Post results and no Hide results', () => {
     hook.rows = [buildRow(null)];
     mount();
     expect(releaseButton()).toBeInTheDocument();
@@ -256,7 +255,7 @@ describe('Results class detail: Hide results (MYK9-1318)', () => {
   it('an unknown release state offers neither', () => {
     hook.rows = [buildRow(undefined)];
     mount();
-    expect(screen.getByRole('heading', { name: 'Release status unknown' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Posting status unknown' })).toBeInTheDocument();
     expect(releaseButton()).not.toBeInTheDocument();
     expect(hideButton()).not.toBeInTheDocument();
   });
@@ -310,7 +309,7 @@ describe('Results class detail: Hide results (MYK9-1318)', () => {
     expect(hideButton()).toBeDisabled();
   });
 
-  it('while hiding, Release results is disabled on a ready-to-release row', () => {
+  it('while hiding, Post results is disabled on a ready-to-release row', () => {
     pending.unrelease = true;
     hook.rows = [buildRow(null)];
     mount();

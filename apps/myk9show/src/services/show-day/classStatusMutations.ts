@@ -50,7 +50,9 @@ export async function applyManualClassStatus(
         classStatus: targetStatus,
         statusSource: 'manual',
         reopenedAfterCloseoutAt: null,
-        actual_end_time: new Date().toISOString(),
+        // Finished means the last dog ran: a class that already has a finish (the server's, or an
+        // earlier completion) keeps it, so a re-score and re-complete never moves it (MYK9-2701).
+        actual_end_time: currentClass?.actual_end_time ?? new Date().toISOString(),
       });
       return;
 

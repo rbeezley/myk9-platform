@@ -91,11 +91,9 @@ export interface WhatIsLeftInput {
     | null;
   /** What the score history says since the results file went. `undefined` = this caller does not look. */
   scoreChanges?: ScoreChangeRead | undefined;
-  /**
-   * Dogs sharing one handler in a class (MYK9-2031), with the classes they sit in.
-   * `undefined` = this caller does not look: the line reports unknown.
-   */
-  handlerClashes?: { count: number; classIds: readonly string[] } | undefined;
+  /** Dogs sharing one handler in a class (MYK9-2031); `undefined` = not looked: reads unknown. */
+  handlerClashes?:
+    { count: number; classIds: readonly string[]; entryIds?: readonly string[] } | undefined;
   /**
    * Unconfirmed check-in pull flags, from `useCloseoutFlaggedPulls` (MYK9-2180): the one read the
    * Finish list and the close step share. `undefined` = this caller does not look: no line.
@@ -142,6 +140,8 @@ export interface WhatIsLeftLine {
   count: number | null;
   /** The classes the line counted, so a link can open exactly them. */
   classIds: readonly string[];
+  /** A handler-clash line only: the entries it counted, so its link lands on exactly those dogs. */
+  entryIds?: readonly string[];
   /** `true` = something left, `false` = nothing left, `null` = this caller cannot say. */
   open: boolean | null;
   registryId?: RegistryId;
@@ -332,12 +332,13 @@ export function calculateWhatIsLeft(input: WhatIsLeftInput): WhatIsLeft {
       : 'Handlers to check',
     count: clashes?.count ?? null,
     classIds: clashes?.classIds ?? [],
+    ...(clashes?.entryIds ? { entryIds: clashes.entryIds } : {}),
     open: clashes ? clashes.count > 0 : null,
   });
   lines.push({
     key: 'unreleased',
     kind: 'unreleased',
-    label: `${plural(unreleased.length, 'class', 'classes')} to release`,
+    label: `${plural(unreleased.length, 'class', 'classes')} to post`,
     count: unreleased.length,
     classIds: ids(unreleased),
     open: classes.some(cls => cls.releasedAt !== undefined) ? unreleased.length > 0 : null,

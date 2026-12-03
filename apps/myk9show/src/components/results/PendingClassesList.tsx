@@ -4,7 +4,7 @@ import type { PendingClass } from './resultsClassFilters';
 
 function statusText(cls: PendingClass): string {
   if (cls.scoredCount === 0) return 'Not scored yet';
-  return `${cls.scoredCount} scored, awaiting release`;
+  return `${cls.scoredCount} scored, waiting to be posted`;
 }
 
 /** Classes with no podium yet, always visible so a novice can tell "not done" from "missing". */

@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { cacheStrategies } from '@/lib/queryClient';
 import { readinessOf, type ReadinessQuery } from './reportReadiness';
-import { groupEntriesByDog } from '@/lib/reports/entryFormUtils';
+import { groupEntriesByDog, isActiveGridEntry } from '@/lib/reports/entryFormUtils';
 import {
   resolveDogIdentityForOrganization,
   type DogRegistrationLike,
@@ -171,7 +171,7 @@ async function fetchEntryFormData(
     // denormalized `handler` text stays the printed NAME.
     // MYK9-845: `entry_status` lets the UKC grid skip withdrawn/scratched/moved entries.
     .select(
-      'id, dog_id, class_id, trial_id, armband, handler, handler_id, submitted_at, entry_status'
+      'id, dog_id, class_id, trial_id, armband, handler, handler_id, submitted_at, entry_status, check_in_status'
     )
     .eq('show_id', showId)
     .is('deleted_at', null);
@@ -203,6 +203,7 @@ async function fetchEntryFormData(
       handlerId: e.handler_id ?? null,
       submittedAt: e.submitted_at,
       entryStatus: e.entry_status ?? null,
+      checkInStatus: e.check_in_status ?? null,
     };
   });
 
@@ -371,9 +372,13 @@ async function fetchEntryFormData(
     // entry for this dog. Prefer an explicit non-owner name as before, then an
     // ID-only assignment. Owner fallback is projected only when no identity is
     // assigned on any entry.
+    // MYK9-2721: a withdrawn, pulled or moved entry is not on the form, so its handler, armband
+    // and agreement date are not either; fall back to every row only when none is live.
+    const liveEntries = dogEntries.filter(isActiveGridEntry);
+    const formEntries = liveEntries.length > 0 ? liveEntries : dogEntries;
     const handlerEntry =
-      dogEntries.find(e => e.handler?.trim() && e.handler.trim() !== ownerFullName) ??
-      dogEntries.find(e => e.handlerId?.trim());
+      formEntries.find(e => e.handler?.trim() && e.handler.trim() !== ownerFullName) ??
+      formEntries.find(e => e.handlerId?.trim());
     const handlerIdentity = projectHandlerIdentity({
       assignedHandlerName: handlerEntry?.handler,
       assignedHandlerId: handlerEntry?.handlerId,
@@ -390,8 +395,8 @@ async function fetchEntryFormData(
     const handlerRaw = handlerIdentity.person;
     const handlerPrivate = privateDetailsFor(privateByPersonId, handlerRaw);
 
-    const armband = dogEntries.find(e => e.armband != null)?.armband ?? null;
-    const agreementDate = dogEntries.find(e => e.submittedAt)?.submittedAt ?? null;
+    const armband = formEntries.find(e => e.armband != null)?.armband ?? null;
+    const agreementDate = formEntries.find(e => e.submittedAt)?.submittedAt ?? null;
 
     dogs.push({
       dogId: dog.id,

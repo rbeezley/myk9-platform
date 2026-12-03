@@ -11,6 +11,8 @@ import { useJuniorDeclaredEntryIds } from '@/hooks/useJuniorDeclaredEntryIds';
 import type { useEntryManagementCockpit } from '@/hooks/useEntryManagementCockpit';
 import { useEntryDecisionLifecycleEmails } from '@/features/lifecycle-emails';
 import { EntryRegistrationQueue } from './EntryRegistrationQueue';
+import { HandlerClashLanding, clashOpenFormButtonId } from './HandlerClashLandingList';
+import { buildHandlerClashLanding } from './handlerClashLanding';
 import { describeEmptyEntryQueue } from './entryQueueEmptyState';
 import { TableSkeleton } from '@/components/common/SkeletonLoaders';
 import { getEntryRegistrationRowId } from './showRegistrationProjection';
@@ -213,6 +215,28 @@ export function EntryManagementCockpit({
     onBulkStatusChange,
   });
 
+  // A link that names dogs (the Finish list's handler line, MYK9-2704) lands on exactly those dogs.
+  const namedDogs = cockpit.state.entryIds.length > 0 && !cockpit.state.search.trim();
+  const clashLanding = useMemo(
+    () =>
+      namedDogs
+        ? buildHandlerClashLanding(
+            cockpit.groups.flatMap(group => group.entries),
+            new Set(cockpit.state.entryIds)
+          )
+        : [],
+    [namedDogs, cockpit.groups, cockpit.state.entryIds]
+  );
+  const groupKeyByEntryId = useMemo(
+    () =>
+      new Map(
+        cockpit.effectiveGroups.flatMap(group =>
+          group.entries.map(item => [item.id, group.groupKey] as const)
+        )
+      ),
+    [cockpit.effectiveGroups]
+  );
+
   const selectedEntries = cockpit.selection.selectedItems.flatMap(group => group.entries);
   const showQueue = !responsive.compact || !responsive.detailOpen;
   const showDetail = !responsive.compact || responsive.detailOpen;
@@ -220,12 +244,14 @@ export function EntryManagementCockpit({
   // "Back to list" on a narrow screen returns focus to the row it came from, once the URL has
   // dropped the form and the list has re-rendered. A focus set in the next frame instead sometimes
   // landed on the row's action just before that re-render replaced it (about 1 in 6 in a browser).
+  // Holds the DOM id to focus: a form's row, or (on the handler landing) the dog's own button.
   const returnFocusToRow = useRef<string | null>(null);
+  const openedFromDog = useRef<string | null>(null);
   useEffect(() => {
-    const key = returnFocusToRow.current;
-    if (!key || !showQueue || cockpit.state.registrationKey !== null) return;
+    const targetId = returnFocusToRow.current;
+    if (!targetId || !showQueue || cockpit.state.registrationKey !== null) return;
     returnFocusToRow.current = null;
-    document.getElementById(getEntryRegistrationRowId(key))?.focus();
+    document.getElementById(targetId)?.focus();
   });
 
   return (
@@ -309,7 +335,20 @@ export function EntryManagementCockpit({
           </div>
         )}
 
-        {showQueue && !trialScopePending && (
+        {showQueue && !trialScopePending && namedDogs && (
+          <HandlerClashLanding
+            classes={clashLanding}
+            groupKeyByEntryId={groupKeyByEntryId}
+            focusedKey={focusedKey}
+            onOpenForm={(groupKey, entryId) => {
+              openedFromDog.current = entryId;
+              cockpit.setFocus(groupKey);
+            }}
+            onOpenEditEntry={onOpenEditEntry}
+          />
+        )}
+
+        {showQueue && !trialScopePending && !namedDogs && (
           <EntryRegistrationQueue
             groups={cockpit.page.items}
             focusedKey={focusedKey}
@@ -354,7 +393,12 @@ export function EntryManagementCockpit({
               {...(responsive.compact
                 ? {
                     onBack: () => {
-                      returnFocusToRow.current = focusedKey;
+                      returnFocusToRow.current =
+                        namedDogs && openedFromDog.current
+                          ? clashOpenFormButtonId(openedFromDog.current)
+                          : focusedKey
+                            ? getEntryRegistrationRowId(focusedKey)
+                            : null;
                       dispatchResponsive({ type: 'close-detail' as const });
                       cockpit.setFocus(null);
                     },
@@ -379,6 +423,9 @@ export function EntryManagementCockpit({
               matchingEntryIds={
                 new Set(cockpit.matchingEntryIdsByGroup.get(cockpit.focusedGroup.groupKey) ?? [])
               }
+              {...(cockpit.state.entryIds.length > 0 && !cockpit.state.search.trim()
+                ? { matchLabel: 'Same handler' }
+                : {})}
               onBulkStatusChange={decisionEmailed.onBulkStatusChange}
               paymentLedger={paymentLedger}
               emailStatusMap={emailStatusMap}

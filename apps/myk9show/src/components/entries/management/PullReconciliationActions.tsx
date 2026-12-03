@@ -10,6 +10,7 @@ import {
   isRefundDecisionRpcMissing,
 } from '@/features/payments/denyPullRefundDecision';
 import { getSuggestedPullRefundDecision } from '@/features/payments/pullReconciliation';
+import { isDeskPaidUnrefunded } from '@/features/waiting-for-you';
 import { refreshApp } from '@/services/pwa/refreshApp';
 import { isStripeRefundable } from './refundEligibility';
 
@@ -33,6 +34,16 @@ export function PullReconciliationActions({
   }
 
   if (!isStripeRefundable(entry)) {
+    // MYK9-2683: paid by check or cash, so nothing goes through Stripe. No link to the entry
+    // form: its refund is form-wide and marks every desk-paid class on the form refunded, not
+    // just this one. A per-class desk refund or no-refund record needs its own write path.
+    if (isDeskPaidUnrefunded(entry)) {
+      return (
+        <span className="text-sm text-muted-foreground">
+          Paid at the desk, so there is no card refund to issue here
+        </span>
+      );
+    }
     return <span className="text-sm text-muted-foreground">No online payment</span>;
   }
 

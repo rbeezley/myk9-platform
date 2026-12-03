@@ -141,7 +141,14 @@ export interface EntryManagementEntry {
   enrollmentPaymentReference?: string | null;
   /** The person who placed the entry form (`enrollments.handler_id`), whose money the form is (MYK9-1937). */
   enrollmentPayerId?: string | null;
+  /**
+   * MYK9-2695: `enrollments.total_amount`, in integer CENTS. Its sibling `enrollmentPaidAmount`
+   * (`enrollments.paid_amount`) and `show_payments.amount` are DOLLARS. A consistent convention
+   * (production, 2026-12-02: every paid form has total = 100 x paid), not drift: compare them in
+   * one unit, as `enrollmentGrouping.ts` does with `totalAmountUnit`.
+   */
   enrollmentTotalAmount?: number | null;
+  /** `enrollments.paid_amount`, in DOLLARS (see `enrollmentTotalAmount`). */
   enrollmentPaidAmount?: number | null;
   /** MYK9-1637: card money the form holds (cents), from succeeded Stripe orders. */
   enrollmentCardCoveredCents?: number | null;

@@ -87,7 +87,7 @@ describe('ResultsFinishRow', () => {
     expect(line('unreleased')?.count).toBe(2);
     expect(line('to-print')?.count).toBe(1);
     expect(line('judge-sign-off')?.count).toBe(1);
-    expect(list.getByRole('link', { name: '2 classes to release' })).toBeInTheDocument();
+    expect(list.getByRole('link', { name: '2 classes to post' })).toBeInTheDocument();
     expect(list.getByRole('link', { name: '1 class with results to print' })).toBeInTheDocument();
     expect(list.getByRole('link', { name: "1 class needs judge's initials" })).toBeInTheDocument();
   });
@@ -95,7 +95,7 @@ describe('ResultsFinishRow', () => {
   it('links each line to a view filtered to the classes it counted', () => {
     const list = renderList(SHOW_ROWS, [trialFor('AKC')]);
 
-    expect(list.getByRole('link', { name: '2 classes to release' })).toHaveAttribute(
+    expect(list.getByRole('link', { name: '2 classes to post' })).toHaveAttribute(
       'href',
       '/shows/show-1/results?left=unreleased'
     );
@@ -120,8 +120,8 @@ describe('ResultsFinishRow', () => {
   it('ticks a line with nothing left', () => {
     const list = renderList([row('a', 'done'), row('b', 'cancelled')], [trialFor('AKC')]);
 
-    expect(list.getByText('Every class is released')).toBeInTheDocument();
-    expect(list.getByText('Results printed for every released class')).toBeInTheDocument();
+    expect(list.getByText('Every class is posted')).toBeInTheDocument();
+    expect(list.getByText('Results printed for every posted class')).toBeInTheDocument();
     expect(list.getByText("Judge's initials collected")).toBeInTheDocument();
     expect(list.getAllByLabelText('Done')).toHaveLength(3);
     expect(list.queryByRole('link', { name: /to release/ })).not.toBeInTheDocument();
@@ -133,8 +133,8 @@ describe('ResultsFinishRow', () => {
       [trialFor('AKC')]
     );
 
-    expect(list.queryByRole('link', { name: /Every class is released/ })).not.toBeInTheDocument();
-    expect(list.getByText('Every class is released').closest('a')).toBeNull();
+    expect(list.queryByRole('link', { name: /Every class is posted/ })).not.toBeInTheDocument();
+    expect(list.getByText('Every class is posted').closest('a')).toBeNull();
     expect(list.getByRole('link', { name: '1 class with results to print' })).toHaveAttribute(
       'href',
       '/shows/show-1/results?left=to-print'
@@ -248,7 +248,7 @@ describe('ResultsFinishRow', () => {
     expect(link).toHaveAccessibleName(
       '2 dogs have the same handler as another dog in their class. Choose who handles each before printing the marked catalog.'
     );
-    expect(link).toHaveAttribute('href', '/shows/show-1/entries?class=open-1');
+    expect(link).toHaveAttribute('href', '/shows/show-1/entries?class=open-1&dogs=e1%2Ce2');
   });
 
   it('the old absence matcher cannot see the warning, the shared query can', () => {
@@ -315,7 +315,7 @@ describe('ResultsFinishRow', () => {
       'href',
       '/shows/show-1/entries?tab=exceptions&exception=check-in'
     );
-    expect(list.getByRole('link', { name: '2 classes to release' })).toBeInTheDocument();
+    expect(list.getByRole('link', { name: '2 classes to post' })).toBeInTheDocument();
     expect(list.getByRole('link', { name: '1 class with results to print' })).toBeInTheDocument();
     expect(list.getByRole('link', { name: 'Close the show' })).toBeInTheDocument();
     expect(list.queryByRole('group', { name: /class list/ })).not.toBeInTheDocument();

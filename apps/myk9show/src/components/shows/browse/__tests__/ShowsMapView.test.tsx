@@ -1,5 +1,5 @@
 import { beforeEach, describe, it, expect, vi } from 'vitest';
-import { screen, fireEvent } from '@testing-library/react';
+import { screen, fireEvent, within } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 import { ShowsMapView } from '../ShowsMapView';
 import { partitionMappableShows } from '../ShowsMapView.helpers';
@@ -28,8 +28,18 @@ vi.mock('react-leaflet', () => ({
   TileLayer: (props: Record<string, unknown>) => (
     <div data-testid="tile-layer" data-error-tile-url={String(props.errorTileUrl ?? '')} />
   ),
-  Marker: ({ children }: { children?: React.ReactNode }) => (
-    <div data-testid="map-marker">{children}</div>
+  Marker: ({
+    children,
+    title,
+    alt,
+  }: {
+    children?: React.ReactNode;
+    title?: string;
+    alt?: string;
+  }) => (
+    <div data-testid="map-marker" title={title} data-alt={alt}>
+      {children}
+    </div>
   ),
   Popup: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
   useMap: () => ({ ...mapMocks, getZoom: () => 4 }),
@@ -51,6 +61,7 @@ function makeShow(overrides: Partial<EnhancedShow>): EnhancedShow {
     entryOpenDate: '2026-06-01',
     entryCloseDate: '2026-08-30',
     preEntryFee: '25',
+    onlineEntriesEnabled: true,
     relationship: [],
     userCanManage: false,
     userIsJudging: false,
@@ -131,6 +142,54 @@ describe('ShowsMapView', () => {
     );
   });
 
+  it('names a single-show pin by show and status (MYK9-2730)', () => {
+    render(
+      <ShowsMapView
+        shows={[
+          makeShow({
+            name: 'Heartland UKC Nosework Trial',
+            startDate: '2099-06-01',
+            endDate: '2099-06-02',
+            entryCloseDate: '2099-05-01',
+          }),
+        ]}
+        onSwitchToCards={vi.fn()}
+      />
+    );
+
+    const marker = screen.getByTestId('map-marker');
+    expect(marker).toHaveAttribute('title', 'Heartland UKC Nosework Trial, entries open');
+    expect(marker).toHaveAttribute('data-alt', 'Heartland UKC Nosework Trial, entries open');
+  });
+
+  it('draws one pin for shows at the same venue, names it, and lists every show (MYK9-2728)', () => {
+    const shows = [
+      makeShow({
+        id: 'late',
+        name: 'Fall Classic',
+        startDate: '2026-10-01',
+        endDate: '2026-10-02',
+      }),
+      makeShow({
+        id: 'early',
+        name: 'Spring Classic',
+        startDate: '2026-03-01',
+        status: 'completed',
+      }),
+      makeShow({ id: 'elsewhere', name: 'Far Away', latitude: 40.7, longitude: -74.0 }),
+    ];
+
+    render(<ShowsMapView shows={shows} onSwitchToCards={vi.fn()} />);
+
+    const markers = screen.getAllByTestId('map-marker');
+    expect(markers).toHaveLength(2);
+    const group = markers.find(m => m.getAttribute('title')?.startsWith('2 shows'));
+    expect(group).toHaveAttribute('title', '2 shows at Expo Hall, Tulsa, OK');
+
+    const links = within(group as HTMLElement).getAllByRole('link', { name: /view show/i });
+    expect(links.map(l => l.getAttribute('href'))).toEqual(['/shows/early', '/shows/late']);
+  });
+
   it('hands the tile layer a placeholder for tiles that fail to load', () => {
     // Blocked tiles never throw (leaflet 1.9.4 `_tileOnError` handles the image
     // error event), so the error boundary around this view cannot see them.
@@ -159,6 +218,8 @@ describe('ShowsMapView', () => {
 
     expect(screen.getByText('Entries open')).toBeInTheDocument();
     expect(screen.getByText('Closing soon')).toBeInTheDocument();
+    expect(screen.queryByText('Full')).not.toBeInTheDocument();
+    expect(screen.queryByText('Waitlist')).not.toBeInTheDocument();
   });
 
   it('renders the empty state with a switch-to-cards action when nothing is mappable', () => {

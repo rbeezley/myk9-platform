@@ -113,7 +113,7 @@ const NEXT_ACTION_BY_PHASE: Record<ResultsClassPhase, ResultsNextAction> = {
   'in-ring': { kind: 'overview', label: 'Show Desk' },
   'needs-coin-flip': { kind: 'coin-flip', label: 'Record coin flip' },
   'needs-checking': { kind: 'verify', label: 'Check scores' },
-  'ready-to-release': { kind: 'release', label: 'Release' },
+  'ready-to-release': { kind: 'release', label: 'Post' },
   'release-unknown': { kind: 'none', label: 'Status unknown' },
   released: { kind: 'print', label: 'Print' },
   // The label is the AKC wording; a signature registry overrides it (buildResultsClassRows).
@@ -132,9 +132,9 @@ export const RESULTS_PHASE_LABEL: Record<ResultsClassPhase, string> = {
   'in-ring': 'In the ring',
   'needs-coin-flip': 'Needs coin flip',
   'needs-checking': 'Needs checking',
-  'ready-to-release': 'Ready to release',
-  'release-unknown': 'Release status unknown',
-  released: 'Released',
+  'ready-to-release': 'Ready to post',
+  'release-unknown': 'Posting status unknown',
+  released: 'Posted',
   'needs-initials': "Needs judge's initials",
   done: 'Done',
   cancelled: 'Cancelled',
@@ -202,9 +202,9 @@ export const RESULTS_STATUS_FILTER_OPTIONS: readonly {
   { id: 'needs-me', label: 'Needs me' },
   { id: 'all', label: 'All classes' },
   { id: 'needs-checking', label: 'Needs checking' },
-  { id: 'ready-to-release', label: 'Ready to release' },
+  { id: 'ready-to-release', label: 'Ready to post' },
   { id: 'needs-printing', label: 'Needs printing' },
-  { id: 'released', label: 'Released' },
+  { id: 'released', label: 'Posted' },
   { id: 'done', label: 'Done' },
 ];
 

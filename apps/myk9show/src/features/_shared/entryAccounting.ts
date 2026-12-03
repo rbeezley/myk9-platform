@@ -38,6 +38,16 @@ import { isPendingEntryStatus } from './entryPendingStatus';
  * `cancelled` was dropped in the same change: `entries_entry_status_check` has
  * never permitted it, so it only made this list look longer than the rule.
  */
+/**
+ * Lifecycle states where the entry is not a dog of THIS class at all: a move-up leaves the source
+ * row behind as `moved`, and a declined entry is `not_accepted`. Unlike `absent`, nothing is
+ * left for the judge to initial in this class (MYK9-2705).
+ */
+export const SETTLED_ELSEWHERE_ENTRY_STATUSES: ReadonlySet<string> = new Set([
+  'moved',
+  'not_accepted',
+]);
+
 /** Lifecycle states that mean this entry will not run. */
 export const NON_RUNNING_ENTRY_STATUSES: ReadonlySet<string> = new Set([
   'withdrawn',
@@ -53,8 +63,7 @@ export const NON_RUNNING_ENTRY_STATUSES: ReadonlySet<string> = new Set([
  */
 export const EXCLUDED_ENTRY_STATUSES: ReadonlySet<string> = new Set([
   ...NON_RUNNING_ENTRY_STATUSES,
-  'moved',
-  'not_accepted',
+  ...SETTLED_ELSEWHERE_ENTRY_STATUSES,
 ]);
 
 /**

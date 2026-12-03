@@ -9,6 +9,7 @@ import {
   sortByHandler,
   sortByBreed,
 } from '@/lib/reports/reportUtils';
+import { liveReportEntries } from '@/lib/reports/akcReportAccounting';
 import { buildFullClassLabel } from '@/features/_shared/classLabel';
 import { formatArmbandDisplay } from '@/utils/armbandUtils';
 
@@ -27,9 +28,10 @@ export const ShowCatalog: React.FC<ReportProps> = ({
   showDates,
   clubName,
   allTrials = [],
-  entries,
+  entries: allEntries,
   sortOrder,
 }) => {
+  const entries = liveReportEntries(allEntries);
   if (entries.length === 0) {
     return (
       <div className="report-page">

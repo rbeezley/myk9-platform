@@ -64,6 +64,7 @@ export const EntryListCard: React.FC<EntryListCardProps> = ({
   onEntryRemoved,
   showCheckInStatus = true,
   matchingEntryIds,
+  matchLabel = 'Search match',
   emailStatusMap,
   juniorDeclaredEntryIds,
   onResendEmail,
@@ -135,7 +136,7 @@ export const EntryListCard: React.FC<EntryListCardProps> = ({
           <div className="flex items-center gap-2 mb-1">
             <span className="font-semibold">{entry.dogName}</span>
             {matchingEntryIds?.has(entry.id) && (
-              <span className="text-xs font-medium text-primary">Search match</span>
+              <span className="text-xs font-medium text-primary">{matchLabel}</span>
             )}
 
             {entry.armbandNumber ? (

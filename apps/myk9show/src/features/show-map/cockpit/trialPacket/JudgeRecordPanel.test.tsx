@@ -167,6 +167,20 @@ describe("judge's record panel", () => {
 
     const send = await screen.findByRole('button', { name: 'Email the judge their record' });
     await waitFor(() => expect(send).toBeEnabled(), BUILT);
+    // After the send the dialog asks the server again, which now holds the send.
+    mocks.previewJudgeRecipient.mockResolvedValue({
+      judgeName: 'Pat',
+      email: 'pat@example.com',
+      reason: null,
+      lastSentAt: '2026-12-07T19:05:00.000Z',
+      lastSentTo: 'pat@example.com',
+      latestAttempt: {
+        at: '2026-12-07T19:05:00.000Z',
+        to: 'pat@example.com',
+        status: 'sent',
+        error: null,
+      },
+    });
     await user.click(send);
 
     expect(mocks.emailJudgeRecord).toHaveBeenCalledWith(
@@ -211,6 +225,146 @@ describe("judge's record panel", () => {
     );
   });
 
+  it('says a suppressed send did not arrive, and does not count it as the one send', async () => {
+    mocks.previewJudgeRecipient.mockResolvedValue({
+      judgeName: 'Pat',
+      email: 'pat@example.com',
+      reason: null,
+      lastSentAt: null,
+      lastSentTo: null,
+      latestAttempt: {
+        at: '2026-12-07T19:05:00.000Z',
+        to: 'pat@example.com',
+        status: 'suppressed',
+        error: null,
+      },
+    });
+    renderPanel([row('a', 'Pat')]);
+
+    expect(await screen.findByText(/did not arrive/)).toHaveTextContent(
+      'The email to pat@example.com did not arrive. The email provider is blocking this address after earlier bounces, so sending it again will not reach the judge. Correct the address, or pass it on another way. Save the PDF and pass it on.'
+    );
+    expect(screen.queryByText(/Emailed on/)).toBeNull();
+    expect(screen.queryByText(/only if the judge lost it/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Send again' })).toBeNull();
+    expect(
+      await screen.findByRole('button', { name: 'Email the judge their record' })
+    ).toBeInTheDocument();
+  });
+
+  it('asks the server again after a send, so a refusal shows without reopening the dialog', async () => {
+    const user = userEvent.setup();
+    mocks.emailJudgeRecord.mockResolvedValue({
+      judgeName: 'Pat',
+      email: 'pat@example.com',
+      alreadySent: false,
+      sentAt: null,
+      linkExpiresAt: '2027-01-06T00:00:00.000Z',
+    });
+    renderPanel([row('a', 'Pat')]);
+    const send = await screen.findByRole('button', {
+      name: 'Email the judge their record',
+    });
+    await waitFor(() => expect(send).toBeEnabled(), BUILT);
+
+    mocks.previewJudgeRecipient.mockResolvedValue({
+      judgeName: 'Pat',
+      email: 'pat@example.com',
+      reason: null,
+      lastSentAt: null,
+      lastSentTo: null,
+      latestAttempt: {
+        at: '2026-12-02T20:14:59.123456+00:00',
+        to: 'pat@example.com',
+        status: 'suppressed',
+        error: null,
+      },
+    });
+    await user.click(send);
+
+    expect(await screen.findByText(/did not arrive/)).toBeInTheDocument();
+    expect(screen.queryByText(/Emailed on/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Send again' })).toBeNull();
+  });
+
+  it('still says the record did not arrive after the bad address was removed', async () => {
+    mocks.previewJudgeRecipient.mockResolvedValue({
+      judgeName: 'Pat',
+      email: null,
+      reason: 'no_email',
+      lastSentAt: null,
+      lastSentTo: null,
+      latestAttempt: {
+        at: '2026-12-07T19:05:00.000Z',
+        to: 'old@example.com',
+        status: 'bounced',
+        error: null,
+      },
+    });
+    renderPanel([row('a', 'Pat')]);
+
+    expect(await screen.findByText(/did not arrive/)).toHaveTextContent(
+      'The email to old@example.com did not arrive.'
+    );
+    expect(screen.queryByRole('button', { name: /Email the judge|Send again/ })).toBeNull();
+  });
+
+  it('keeps an earlier delivered send as the send, and still says the newer one did not arrive', async () => {
+    mocks.previewJudgeRecipient.mockResolvedValue({
+      judgeName: 'Pat',
+      email: 'pat@example.com',
+      reason: null,
+      lastSentAt: '2026-12-07T18:00:00.000Z',
+      lastSentTo: 'pat@example.com',
+      latestAttempt: {
+        at: '2026-12-07T19:30:00.000Z',
+        to: 'pat@example.com',
+        status: 'bounced',
+        error: null,
+      },
+    });
+    renderPanel([row('a', 'Pat')]);
+
+    expect(await screen.findByText(/did not arrive/)).toBeInTheDocument();
+    expect(screen.queryByText(/Emailed on/)).toBeNull();
+    // The server still holds the earlier send, so another is a deliberate resend.
+    expect(await screen.findByRole('button', { name: 'Send again' })).toBeInTheDocument();
+  });
+
+  it('still shows the old line when the deployed function reports no latest attempt', async () => {
+    mocks.previewJudgeRecipient.mockResolvedValue({
+      judgeName: 'Pat',
+      email: 'pat@example.com',
+      reason: null,
+      lastSentAt: '2026-12-07T18:00:00.000Z',
+      lastSentTo: 'pat@example.com',
+    });
+    renderPanel([row('a', 'Pat')]);
+
+    expect(await screen.findByText(/Emailed on/)).toBeInTheDocument();
+    expect(screen.queryByText(/did not arrive/)).toBeNull();
+  });
+
+  it('sends the secretary another way, with no resend, when the judge marked it as spam', async () => {
+    mocks.previewJudgeRecipient.mockResolvedValue({
+      judgeName: 'Pat',
+      email: 'pat@example.com',
+      reason: null,
+      lastSentAt: null,
+      lastSentTo: null,
+      latestAttempt: {
+        at: '2026-12-07T19:05:00.000Z',
+        to: 'pat@example.com',
+        status: 'complained',
+        error: null,
+      },
+    });
+    renderPanel([row('a', 'Pat')]);
+
+    expect(await screen.findByText(/marked this as spam/)).toBeInTheDocument();
+    expect(screen.queryByText(/did not arrive/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /Send again|Email the judge/ })).toBeNull();
+  });
   it('offers the PDF and no email for a judge with no email on file', async () => {
     mocks.previewJudgeRecipient.mockResolvedValue({
       judgeName: 'Pat',

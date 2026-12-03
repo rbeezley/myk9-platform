@@ -1,9 +1,17 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 
 import type { ReviewJudge } from '@/features/show-map/cockpit/trialPacket/judgeReview';
 import type { JudgeRecord } from '@/features/show-map/cockpit/trialPacket/judgeRecord';
-import { render, screen } from '@/test/utils/testUtils';
+import { render, screen, waitFor } from '@/test/utils/testUtils';
+
+const mocks = vi.hoisted(() => ({ previewJudgeRecipient: vi.fn() }));
+vi.mock('@/features/show-map/cockpit/trialPacket/emailJudgeRecord', async importOriginal => ({
+  ...(await importOriginal<
+    typeof import('@/features/show-map/cockpit/trialPacket/emailJudgeRecord')
+  >()),
+  previewJudgeRecipient: mocks.previewJudgeRecipient,
+}));
 
 import { ResultsJudgeProgress } from './ResultsJudgeProgress';
 
@@ -64,6 +72,10 @@ describe('ResultsJudgeProgress', () => {
   });
 
   describe("the judge's record", () => {
+    beforeEach(() => {
+      mocks.previewJudgeRecipient.mockReset();
+    });
+
     function record(overrides: Partial<JudgeRecord>): JudgeRecord {
       return {
         key: 'judge:1|2026-12-07',
@@ -127,6 +139,107 @@ describe('ResultsJudgeProgress', () => {
       );
 
       expect(screen.queryByText(/signed judge's book/)).toBeNull();
+    });
+
+    describe('delivery of the emailed record (MYK9-2713)', () => {
+      const preview = (latestAttempt: unknown) =>
+        mocks.previewJudgeRecipient.mockResolvedValue({
+          judgeName: 'Pat Donovan',
+          email: 'pat@example.com',
+          reason: null,
+          lastSentAt: null,
+          lastSentTo: null,
+          latestAttempt,
+        });
+      const renderRow = () =>
+        render(
+          <ResultsJudgeProgress
+            showId="show-1"
+            judges={[judge({ initialled: true })]}
+            onPrint={vi.fn()}
+            records={[record({})]}
+            onRecord={vi.fn()}
+          />
+        );
+
+      it('says the email did not arrive when the newest attempt was suppressed', async () => {
+        preview({
+          at: '2026-12-07T19:05:00Z',
+          to: 'pat@example.com',
+          status: 'suppressed',
+          error: null,
+        });
+        renderRow();
+
+        expect(await screen.findByText(/did not arrive/)).toHaveTextContent(
+          'The email to pat@example.com did not arrive.'
+        );
+        expect(mocks.previewJudgeRecipient).toHaveBeenCalledWith({
+          showId: 'show-1',
+          judgeId: 'p1',
+          day: '2026-12-07',
+        });
+      });
+
+      it('says a spam complaint as a complaint, not as non-delivery', async () => {
+        preview({
+          at: '2026-12-07T19:05:00Z',
+          to: 'pat@example.com',
+          status: 'complained',
+          error: null,
+        });
+        renderRow();
+
+        expect(await screen.findByText(/marked this as spam/)).toHaveTextContent(
+          'pat@example.com was emailed this record. The judge marked this as spam.'
+        );
+        expect(screen.queryByText(/did not arrive/)).toBeNull();
+      });
+
+      it('keeps checking a send still awaiting confirmation, with no dialog open', async () => {
+        vi.useFakeTimers({ shouldAdvanceTime: true });
+        try {
+          preview({
+            at: '2026-12-07T19:05:00Z',
+            to: 'pat@example.com',
+            status: 'sent',
+            error: null,
+          });
+          renderRow();
+          await waitFor(() => expect(mocks.previewJudgeRecipient).toHaveBeenCalledTimes(1));
+          expect(screen.queryByText(/did not arrive/)).toBeNull();
+
+          preview({
+            at: '2026-12-07T19:05:00Z',
+            to: 'pat@example.com',
+            status: 'bounced',
+            error: null,
+          });
+          await vi.advanceTimersByTimeAsync(10_000);
+
+          expect(await screen.findByText(/did not arrive/)).toBeInTheDocument();
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it('says nothing when it was delivered or never sent', async () => {
+        preview({
+          at: '2026-12-07T19:05:00Z',
+          to: 'pat@example.com',
+          status: 'delivered',
+          error: null,
+        });
+        const { unmount } = renderRow();
+        await waitFor(() => expect(mocks.previewJudgeRecipient).toHaveBeenCalled());
+        expect(screen.queryByText(/did not arrive/)).toBeNull();
+        unmount();
+
+        preview(null);
+        renderRow();
+        await waitFor(() => expect(mocks.previewJudgeRecipient).toHaveBeenCalledTimes(2));
+        expect(screen.queryByText(/did not arrive/)).toBeNull();
+      });
     });
   });
 });

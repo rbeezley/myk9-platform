@@ -102,6 +102,11 @@
 }
 
 @media (max-width: 640px) {
+  /* MYK9-2726: the closing band's 1fr + 320px entry card needed 546px on a phone. */
+  [data-field-guide] .fg-final-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 28px !important;
+  }
   [data-field-guide] .fg-quickref {
     grid-template-columns: 1fr 1fr !important;
   }

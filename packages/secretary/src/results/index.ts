@@ -27,7 +27,11 @@ export {
   selectSubmittableAKCEntries,
   parseAKCResultStatus,
 } from './formatters/akcEntryOutcome';
-export type { AKCEntryOutcome, AKCClassTallies } from './formatters/akcEntryOutcome';
+export type {
+  AKCEntryOutcome,
+  AKCClassTallies,
+  AKCOutcomeInput,
+} from './formatters/akcEntryOutcome';
 // `describeAKCClass`, `AKCUnmappableClassError` and `AKCClassCodes` are
 // deliberately NOT re-exported: they are internal to the formatter, and the
 // package root should carry only what a consumer actually calls.

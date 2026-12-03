@@ -1,0 +1,104 @@
+/**
+ * MYK9-2718 / MYK9-2719: the one counting rule the paper reports share with the
+ * AKC XML. `@myk9/secretary`'s `akcEntryOutcome` decides, for one entry, whether
+ * it is a withdrawal, an absence, a starter or never in the class; a report row
+ * is adapted into that function's input here, so the Secretary's Certification,
+ * the Results Sheet and the Result Catalog cannot drift from the file the
+ * secretary sends. Do not filter or count entries in a report by hand.
+ */
+import {
+  classifyAKCEntryOutcome,
+  parseAKCResultStatus,
+  tallyAKCClass,
+  type AKCClassTallies,
+  type AKCEntryOutcome,
+  type AKCOutcomeInput,
+} from '@myk9/secretary';
+import { isExpectedEntry } from '@/features/_shared/entryAccounting';
+import type { ReportEntry } from './types';
+
+/** The DQ placement sentinel older rows still carry (see `getPlacementText`). */
+const DQ_PLACEMENT = 10000;
+
+type OutcomeFields = Pick<
+  ReportEntry,
+  'resultText' | 'entryStatus' | 'checkInStatus' | 'finalPlacement'
+>;
+
+/** Report rows spell a qualifying result 'Q' / 'q' as well as 'qualified'. */
+function reportResultStatus(resultText: string | null): AKCOutcomeInput['resultStatus'] {
+  const text = resultText?.trim().toLowerCase();
+  if (text === 'q') return 'qualified';
+  if (text === 'dq') return 'disqualified';
+  return parseAKCResultStatus(text);
+}
+
+/** Adapt a report row to the shape the AKC formatter classifies. */
+export function toAkcOutcomeInput(entry: OutcomeFields): AKCOutcomeInput {
+  const placement = entry.finalPlacement == null ? null : Number(entry.finalPlacement);
+  const resultStatus = reportResultStatus(entry.resultText);
+  return {
+    // Only a row with NO stored result falls back to the legacy marker; 'pending' does not.
+    resultStatus:
+      resultStatus === null && placement === DQ_PLACEMENT ? 'disqualified' : resultStatus,
+    entryStatus: entry.entryStatus ?? null,
+    checkInStatus: entry.checkInStatus,
+    finalPlacement: placement == null || Number.isNaN(placement) ? null : placement,
+  };
+}
+
+export function reportEntryOutcome(entry: OutcomeFields): AKCEntryOutcome {
+  return classifyAKCEntryOutcome(toAkcOutcomeInput(entry));
+}
+
+/**
+ * True when the AKC XML lists this dog. A held entry (awaiting a registration
+ * number, MYK9-1162) is also left off paper until the number exists.
+ */
+export function isListedOnReport(
+  entry: OutcomeFields & Pick<ReportEntry, 'awaitingRegistrationNumber'>
+): boolean {
+  return entry.awaitingRegistrationNumber !== true && reportEntryOutcome(entry) !== 'excluded';
+}
+
+/** The rows a report lists: everything the XML lists. */
+export function listedReportEntries<
+  T extends OutcomeFields & Pick<ReportEntry, 'awaitingRegistrationNumber'>,
+>(entries: readonly T[]): T[] {
+  return entries.filter(isListedOnReport);
+}
+
+/**
+ * numEntries / numStarters / numWithdrawals / numQualifying, exactly as the XML computes them.
+ * Takes every row it is given: a held entry (awaiting a registration number) is in the
+ * submission, so a certification tallies it; run-list reports drop held rows with
+ * `listedReportEntries` before calling this.
+ */
+export function tallyReportEntries(
+  entries: ReadonlyArray<OutcomeFields & Pick<ReportEntry, 'awaitingRegistrationNumber'>>
+): AKCClassTallies {
+  return tallyAKCClass(entries.map(toAkcOutcomeInput));
+}
+
+/**
+ * MYK9-2721: the pre-show rule. A dog the show no longer expects to run (withdrawn, scratched,
+ * pulled, absent, not accepted, or the superseded `moved` half of a move-up) is left out of
+ * every list and total on the Catalog, Judge's Schedule, Entry Counts and entry/transfer forms.
+ * It is `isExpectedEntry`, the same rule the server's class rollup and the run lists use.
+ */
+export function isLiveEntry(entry: {
+  entryStatus?: string | null | undefined;
+  checkInStatus?: string | null | undefined;
+}): boolean {
+  return isExpectedEntry({
+    entryStatus: entry.entryStatus ?? undefined,
+    checkInStatus: entry.checkInStatus ?? undefined,
+  });
+}
+
+/** The rows a pre-show report lists and counts. */
+export function liveReportEntries<
+  T extends { entryStatus?: string | null | undefined; checkInStatus?: string | null | undefined },
+>(entries: readonly T[]): T[] {
+  return entries.filter(isLiveEntry);
+}

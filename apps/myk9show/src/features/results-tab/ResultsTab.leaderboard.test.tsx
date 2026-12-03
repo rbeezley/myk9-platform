@@ -84,7 +84,6 @@ vi.mock('@/features/show-map/useJudgeSignOffMutations', () => ({
 }));
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'auth-me' } }) }));
 vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => false }));
-vi.mock('./ResultsVisibilitySheet', () => ({ ResultsVisibilitySheet: () => null }));
 
 function mount(search: string) {
   return render(
@@ -112,7 +111,7 @@ beforeEach(() => {
     judgeName: 'Pat Judge',
     entries: [],
     phase: 'released',
-    phaseLabel: 'Released',
+    phaseLabel: 'Posted',
     nextAction: { kind: 'none', label: 'Done' },
     paperwork: [],
   }));

@@ -110,7 +110,7 @@ function getResultsEmptyStateCopy(showEntries: StatsEntry[] = []): ResultsEmptyS
   if (showEntries.length === 0) {
     return {
       title: 'No results yet',
-      description: 'Results will appear here once classes are scored and released.',
+      description: 'Results will appear here once classes are scored and posted.',
     };
   }
 
@@ -125,7 +125,7 @@ function getResultsEmptyStateCopy(showEntries: StatsEntry[] = []): ResultsEmptyS
 
   return {
     title: 'Placements are being reviewed',
-    description: 'Placements will appear here after the secretary releases them.',
+    description: 'Placements will appear here after the secretary posts them.',
   };
 }
 

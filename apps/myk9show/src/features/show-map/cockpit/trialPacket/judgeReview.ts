@@ -92,6 +92,20 @@ export function paginateReviewLines(lines: readonly ReviewLine[]): ReviewPage[] 
   return pages;
 }
 
+/**
+ * MYK9-2705: whether a Results row counts toward its judge's progress ("2 of 3 classes done") and
+ * owes the judge's initials. A confirmed-empty class (no live entries at all, "No dogs ran")
+ * finishes with the judge's day and takes no sign-off, so it is not counted. A class whose entered
+ * dogs were all absent still owes initials: `takesJudgeSignOff` stays true for it through
+ * Overview's wrap-up rule (`classifyJudgeDays` / `classifyClassWrapUpStatus`), never a rule of
+ * its own here. A cancelled class and a class with no judge are left out.
+ */
+export function countsTowardJudgeProgress(
+  row: Pick<ResultsClassRow, 'takesJudgeSignOff' | 'judgeName'>
+): boolean {
+  return row.takesJudgeSignOff && !isUnsetJudgeName(row.judgeName);
+}
+
 export function judgeKeyOf(row: ResultsClassRow): string {
   return row.judgeId.trim()
     ? `judge:${row.judgeId.trim()}`
@@ -112,7 +126,7 @@ export function buildJudgeReviews(input: {
   const reasons = new Map(input.entryInfo.map(info => [info.id, info.disqualification_reason]));
   const judges = new Map<string, ReviewJudge>();
   for (const row of input.rows) {
-    if (!row.takesJudgeSignOff || isUnsetJudgeName(row.judgeName)) continue;
+    if (!countsTowardJudgeProgress(row)) continue;
     const key = judgeKeyOf(row);
     let judge = judges.get(key);
     if (!judge) {

@@ -64,7 +64,7 @@ function renderDetail(classRowSending: boolean, verifyBlockedReason: string | nu
 describe('ResultsClassDetail released class while its own row is sending', () => {
   it('shows a quiet saving state, no stale-check warning and no Confirm button', () => {
     renderDetail(true, "Waiting for this class's changes to be sent before the check can show");
-    expect(screen.getByRole('heading', { name: 'Saving the release' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Posting the results' })).toBeInTheDocument();
     expect(screen.queryByText(/scores were changed/i)).toBeNull();
     expect(screen.queryByText('Confirm the scores')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Confirm scores' })).toBeNull();
@@ -76,8 +76,8 @@ describe('ResultsClassDetail released class while its own row is sending', () =>
       "Waiting for this class's changes to be sent before the check can show",
       false
     );
-    expect(screen.queryByRole('heading', { name: 'Saving the release' })).toBeNull();
-    expect(screen.getByText('Connect to release from here')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Posting the results' })).toBeNull();
+    expect(screen.getByText('Connect to post from here')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Confirm scores' })).toBeDisabled();
   });
 

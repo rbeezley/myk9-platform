@@ -18,7 +18,7 @@ interface LegacyShowSectionRedirectProps {
  */
 export function LegacyShowSectionRedirect({ target }: LegacyShowSectionRedirectProps) {
   const { id } = useParams<{ id?: string }>();
-  const { search, hash } = useLocation();
+  const { search, hash, state } = useLocation();
 
   if (!id) return <Navigate to="/shows" replace />;
 
@@ -29,5 +29,5 @@ export function LegacyShowSectionRedirect({ target }: LegacyShowSectionRedirectP
   }
   const query = params.toString();
   const path = target.path ? `/shows/${id}/${target.path}` : `/shows/${id}`;
-  return <Navigate to={`${path}${query ? `?${query}` : ''}${hash}`} replace />;
+  return <Navigate to={`${path}${query ? `?${query}` : ''}${hash}`} replace state={state} />;
 }

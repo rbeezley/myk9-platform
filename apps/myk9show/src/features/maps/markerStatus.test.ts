@@ -65,32 +65,4 @@ describe('deriveShowMarkerStatus', () => {
       expect(deriveShowMarkerStatus(makeShow({ status }))).toBe('closed');
     }
   });
-
-  it('full at capacity without a waitlist', () => {
-    expect(
-      deriveShowMarkerStatus(makeShow({}), { totalEntryCount: 100, maxTotalEntries: 100 })
-    ).toBe('full');
-  });
-
-  it('waitlist at capacity when the waitlist is enabled', () => {
-    expect(
-      deriveShowMarkerStatus(makeShow({}), {
-        totalEntryCount: 100,
-        maxTotalEntries: 100,
-        waitlistEnabled: true,
-      })
-    ).toBe('waitlist');
-  });
-
-  it('closing-soon at 90% capacity even with a distant close date', () => {
-    expect(
-      deriveShowMarkerStatus(makeShow({}), { totalEntryCount: 90, maxTotalEntries: 100 })
-    ).toBe('closing-soon');
-  });
-
-  it('open at 89% capacity', () => {
-    expect(
-      deriveShowMarkerStatus(makeShow({}), { totalEntryCount: 89, maxTotalEntries: 100 })
-    ).toBe('open');
-  });
 });

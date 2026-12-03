@@ -36,6 +36,15 @@ export type AKCTrialSecretaryReportPolicy =
       recovery: string;
     };
 
+/**
+ * MYK9-2721: "Total # of Entries at closing". A move-up is one entry recorded in two rows, so the
+ * superseded `moved` half is not counted. A withdrawal after closing IS counted here: the AKC form
+ * subtracts it on its own line (`excludedRuns`).
+ */
+export function entriesAtClosing(entries: ReportEntry[]): ReportEntry[] {
+  return entries.filter(entry => !isSupersededMoveUpEntry(entry));
+}
+
 function isExcludedRun(entry: ReportEntry): boolean {
   const resultCode = normalize(entry.resultText);
   if (AKC_POST_CLOSING_WITHDRAWAL_CODES.has(resultCode)) return true;
@@ -86,7 +95,7 @@ export function resolveAKCTrialSecretaryReportPolicy(
   // withdrawn / scratched / absent entries are billable), which `isExcludedRun`
   // owns and this change does not touch: those dogs held a real accepted entry,
   // and the pair here is one entry recorded in two rows.
-  const countedEntries = entries.filter(entry => !isSupersededMoveUpEntry(entry));
+  const countedEntries = entriesAtClosing(entries);
   const totalEntries = countedEntries.length;
   const excludedRuns = countedEntries.filter(isExcludedRun).length;
   const paidRuns = Math.max(0, totalEntries - excludedRuns);

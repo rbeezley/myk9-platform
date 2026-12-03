@@ -139,7 +139,7 @@ About two hours. You at the desk and your helper as the judge. Richard watches o
 
 - 11.1 Compare first to fourth place in both classes with the placements Access gave you. _You should see_ the same dogs in the same places. If not, write down the class, the dog and both answers.
 - 11.2 Look at the absent, pulled and withdrawn dogs. _You should see_ no score and no place for any of them.
-- 11.3 Release the results. Then, as the exhibitor on a phone, look up your dog. _You should see_ the dog's result and its place.
+- 11.3 Post the results. Then, as the exhibitor on a phone, look up your dog. _You should see_ the dog's result and its place.
 - 11.4 Send the judge their record of the day. _You should see_ it arrive at your own address, listing the classes that judge scored.
 - 11.5 Print the results for one class. Send Richard a photo. _You should see_ a page you would be happy to post at a show.
 

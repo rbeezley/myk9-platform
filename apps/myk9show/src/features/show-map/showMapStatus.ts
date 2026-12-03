@@ -7,7 +7,11 @@ import {
 } from '@myk9/core';
 import { getStatusDescriptor } from '@/components/status';
 import { isInRingEntry } from '@myk9/ringside/run-queue';
-import { isExpectedEntry, isRunnableEntry } from '@/features/_shared/entryAccounting';
+import {
+  isExpectedEntry,
+  isRunnableEntry,
+  SETTLED_ELSEWHERE_ENTRY_STATUSES,
+} from '@/features/_shared/entryAccounting';
 import type {
   ShowMapClassInput,
   ShowMapDisplayStatus,
@@ -50,6 +54,11 @@ interface ClassWrapUpStatusOptions {
    * at the end of their day, so until then a complete class waits without nagging.
    */
   judgeDayOpen?: boolean | undefined;
+}
+
+function isSettledElsewhere(entry: ShowMapEntryInput): boolean {
+  const entryStatus = readString(entry, 'entry_status')?.toLowerCase();
+  return Boolean(entryStatus && SETTLED_ELSEWHERE_ENTRY_STATUSES.has(entryStatus));
 }
 
 function isEntryPulledOrScratched(entry: ShowMapEntryInput): boolean {
@@ -129,7 +138,10 @@ export function classifyClassWrapUpStatus(
   }
 
   // Every entry pulled or scratched: nothing for the judge to sign.
-  if (!entries.some(entry => !isEntryPulledOrScratched(entry))) {
+  // MYK9-2705: a 'moved' row (the retired source record of a dog promoted out, MYK9-825) and a
+  // declined 'not_accepted' row are not dogs to judge here, so a class holding only those owes no
+  // sign-off. An all-absent class still does: absent is a result the judge initials.
+  if (!entries.some(entry => !isEntryPulledOrScratched(entry) && !isSettledElsewhere(entry))) {
     return {
       value: SHOW_MAP_WRAP_UP_STATUS.CLASS_READY_FOR_WRAP_UP,
       label: 'Ready for wrap-up',

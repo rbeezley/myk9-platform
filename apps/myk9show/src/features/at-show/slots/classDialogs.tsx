@@ -6,15 +6,11 @@
  */
 import type React from 'react';
 import type { ClassSettingsDialogProps } from '@myk9/ringside';
-import { Eye, SlidersHorizontal, UserCheck } from 'lucide-react';
+import { SlidersHorizontal, UserCheck } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { useIsOnline } from '@/hooks/useNetworkStatus';
-import {
-  getClassCheckinModeHref,
-  getClassResultsVisibilityHref,
-  useHasClassSettingsLinks,
-} from './classSettingsLinks';
+import { getClassCheckinModeHref, useHasClassSettingsLinks } from './classSettingsLinks';
 import { ClassDialogShell } from './ClassDialogShell';
 
 // ClassOptionsDialog lives in ./ClassOptionsDialog (MYK9-1502).
@@ -51,12 +47,6 @@ export const ClassSettingsDialog: React.FC<ClassSettingsDialogProps> = ({
             hint: 'Opens Self check-in on the Show Desk',
             icon: UserCheck,
             href: getClassCheckinModeHref(showId, classData.id),
-          },
-          {
-            title: 'Results visibility',
-            hint: 'Opens Results visibility on the Results tab',
-            icon: Eye,
-            href: getClassResultsVisibilityHref(showId, classData.id),
           },
         ]
       : [];

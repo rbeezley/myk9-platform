@@ -106,13 +106,21 @@ The entry list updates to show the saved result. The secretary sees it once it s
 
 > **The timer is not the score.** Stopping the timer does not save anything. The result is only recorded when you tap **Save** and then **Confirm & Submit**.
 
+### Record an NQ, Absent, Excused or DQ
+
+> **Watch before show day:** [How to record an NQ, Absent, Excused or DQ (1 min 59 s)](https://youtu.be/CsHZN1TiX-A) The video needs a signal. Scoring at the ring does not.
+
+Each of these four results is chosen in step 4 above, then saved the same way. When a result needs a reason (a DQ always does), the sheet asks for it, and **Save** stays off until you give one.
+
 ### Classes with more than one area
+
+> **Watch before show day:** [How to time a class with two or three search areas (1 min 37 s)](https://youtu.be/9Ye1rObsRRo) The video needs a signal. Scoring at the ring does not.
 
 A class with two or three areas shows one time field per area under the timer, labelled with the area's name. Time each area on its own:
 
 1. For each area, tap **Start**, then **Stop** when that area is finished.
 2. Tap the button that reads _Record 0:42.10 to Area 1_ (your time and the area's name; it appears once the timer is stopped). Recording the time resets the timer and hides the button until you time and stop the next area. Stopping the timer alone does not put the time on the sheet. You can also type a time into an area's field. A time field can show **Max** and **Use max time**, which fills in the class's time limit. A class with one area shows a single time field.
-3. Before you tap **Save**, check that every area's field has a time.
+3. Before you tap **Save**, check that every area's field has a time. In a scent work class, **Save** stays off for a **Qualified** result until every area has a time.
 4. Choose the result and tap **Save**. On the **Score Confirmation** screen, check each area time and the total before **Confirm & Submit**. An area showing "--" was not recorded: tap **Cancel** and fix it.
 
 ### Fix a score you already saved

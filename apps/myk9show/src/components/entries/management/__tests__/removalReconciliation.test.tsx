@@ -85,18 +85,23 @@ describe('PullReconciliationCard — the queue names the act', () => {
       />
     );
 
+    // MYK9-2683: the premium's own sentence, not a paraphrase of it.
     expect(
-      screen.getByText('Withdrawn · Dog in season · refund per the premium')
+      screen.getByText(
+        "Withdrawn · Dog in season · Refund per the premium's rules; the show secretary confirms it."
+      )
     ).toBeInTheDocument();
     expect(screen.queryByText(/club's discretion/i)).not.toBeInTheDocument();
   });
 
-  it('still labels a pull as the club’s call', () => {
+  it('still labels a pull as the club’s call, in the premium’s words', () => {
     render(
       <PullReconciliationCard entry={makeEntry()} onOpenRefund={vi.fn()} onResolved={vi.fn()} />
     );
 
-    expect(screen.getByText(/Pulled — refund at the club's discretion/)).toBeInTheDocument();
+    expect(
+      screen.getByText("Pulled · Refunds for a pull are at the club's discretion.")
+    ).toBeInTheDocument();
   });
 
   it('offers the SAME refund controls for a withdrawal as for a pull', () => {

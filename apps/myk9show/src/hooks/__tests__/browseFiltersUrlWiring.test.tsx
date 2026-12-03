@@ -299,6 +299,13 @@ describe('useBrowseShowsFilters URL filters', () => {
     expect(result.current.hasActiveFilters).toBe(true);
   });
 
+  it('ignores a stale ?entryStatus=waitlist link instead of filtering to nothing (MYK9-2729)', () => {
+    const { wrapper } = setupWrapper('/shows?entryStatus=waitlist');
+    const { result } = renderHook(() => useBrowseShowsFilters({ ...props }), { wrapper });
+
+    expect(result.current.filters.entryStatus).toBe('all');
+  });
+
   it('writes a filter to the URL without disturbing ?tab= or ?view=', () => {
     const { wrapper, probe } = setupWrapper('/shows?tab=managing&view=cards');
     const { result } = renderHook(() => useBrowseShowsFilters({ ...props }), { wrapper });

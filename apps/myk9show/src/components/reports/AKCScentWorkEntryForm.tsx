@@ -2,7 +2,11 @@ import React from 'react';
 import { formatTrialLabel } from '@myk9/core';
 import type { ReportProps } from '@/lib/reports/types';
 import { normalizeOrganization } from '@/features/dogs/identity';
-import { buildClassGrid, sortEntryFormDogs } from '@/lib/reports/entryFormUtils';
+import {
+  buildClassGrid,
+  dogsWithLiveEntries,
+  sortEntryFormDogs,
+} from '@/lib/reports/entryFormUtils';
 import { formatReportDate } from '@/lib/reports/reportUtils';
 import {
   AKC_SCENT_WORK_ELEMENTS,
@@ -455,7 +459,9 @@ export const AKCScentWorkEntryForm: React.FC<ReportProps> = ({
     );
   }
 
-  const sortedDogs = sortEntryFormDogs(dogs, sortOrder);
+  // Every dog withdrawn, pulled or moved: no page at all, not a message page.
+  const sortedDogs = sortEntryFormDogs(dogsWithLiveEntries(dogs), sortOrder);
+  if (sortedDogs.length === 0) return null;
 
   return (
     <>

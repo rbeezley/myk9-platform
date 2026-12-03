@@ -1,5 +1,6 @@
 import React from 'react';
 import { getRegistrySportName } from '@/features/registries';
+import { liveReportEntries } from '@/lib/reports/akcReportAccounting';
 import type { ReportProps } from '@/lib/reports/types';
 
 type ClassGroup = { level: string; section: string; count: number };
@@ -8,8 +9,9 @@ export const ShowEntryCounts: React.FC<ReportProps> = ({
   showName,
   organization,
   showDates,
-  entries,
+  entries: allEntries,
 }) => {
+  const entries = liveReportEntries(allEntries);
   // Group entries by element → (level, section)
   const elementMap = new Map<string, Map<string, ClassGroup>>();
   for (const entry of entries) {

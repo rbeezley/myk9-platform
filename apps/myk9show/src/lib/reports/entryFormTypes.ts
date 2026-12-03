@@ -60,6 +60,8 @@ export interface EntryFormEntry {
    * that predate this field keep compiling.
    */
   entryStatus?: string | null;
+  /** MYK9-2721: `entries.check_in_status`; a `pulled` entry is not entered any more. */
+  checkInStatus?: string | null;
 }
 
 /** Dog registration info from dog_registrations table */

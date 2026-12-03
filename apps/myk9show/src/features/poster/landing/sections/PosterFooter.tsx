@@ -41,6 +41,7 @@ export function PosterFooter({
       }}
     >
       <div
+        className="po-footer-grid"
         style={{
           maxWidth: posterSpacing.contentMax,
           margin: '0 auto',

@@ -68,8 +68,13 @@ vi.mock('@/services/LoggingService', () => ({
 }));
 
 // Mock UI components that have deep dependency trees
+// Records the props Find Shows hands the calendar, so a test can see what the real caller passes.
+const mockShowCalendarProps = vi.fn();
 vi.mock('@/components/common/LazyComponents', () => ({
-  ShowCalendar: () => <div data-testid="show-calendar">Calendar</div>,
+  ShowCalendar: (props: unknown) => {
+    mockShowCalendarProps(props);
+    return <div data-testid="show-calendar">Calendar</div>;
+  },
 }));
 vi.mock('@/components/common/SkeletonLoaders', () => ({
   ShowsPageSkeleton: () => <div data-testid="shows-page-skeleton">Loading...</div>,
@@ -512,6 +517,19 @@ describe('BrowseShowsPage - Tab Rendering Logic', () => {
         'aria-checked',
         'true'
       );
+    });
+
+    // MYK9-2727: the popup's second "Enter This Show" button did nothing. It came from this page
+    // handing the calendar a logging callback, so the calendar's popup keeps View Details only.
+    it('gives the calendar the shows and no register callback', async () => {
+      renderWithProviders(<BrowseShowsPage />, { route: '/shows?view=calendar' });
+
+      await waitFor(() => {
+        expect(screen.getByTestId('show-calendar')).toBeInTheDocument();
+      });
+      const props = mockShowCalendarProps.mock.calls.at(-1)?.[0] as Record<string, unknown>;
+      expect(props).toHaveProperty('shows');
+      expect(props).not.toHaveProperty('onShowRegister');
     });
 
     it('honors an explicit cards view URL', async () => {

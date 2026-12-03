@@ -129,6 +129,7 @@ export function ParticularsSection({
 
         {fees.length > 0 && (
           <div
+            className="bn-fee-grid"
             style={{
               display: 'grid',
               gridTemplateColumns: `repeat(${Math.min(4, fees.length)}, 1fr)`,
@@ -140,6 +141,7 @@ export function ParticularsSection({
           >
             {fees.map((fee, i) => (
               <div
+                className="bn-fee"
                 key={`${fee.label}-${i}`}
                 style={{
                   padding: '32px 24px',

@@ -425,10 +425,7 @@ const BrowseShowsPage: React.FC = () => {
         return (
           <div className="mt-4">
             <Suspense fallback={<ShowCalendarSkeleton />}>
-              <ShowCalendar
-                onShowRegister={showId => logger.debug('Register for show', 'shows', { showId })}
-                shows={enhancedShows}
-              />
+              <ShowCalendar shows={enhancedShows} />
             </Suspense>
           </div>
         );

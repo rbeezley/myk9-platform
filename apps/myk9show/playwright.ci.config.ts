@@ -184,6 +184,9 @@ const REGRESSION_SPECS = [
   // MYK9-1192 / MYK9-1322: the exhibitor show page at 390px and the secretary's
   // Overview at 375px must not pan sideways. Read-only, against the staging demo show.
   '**/show-page-no-sideways-scroll.spec.ts',
+  // MYK9-2726: signed out at 390px, Find Shows and the public show page in all eight styles must
+  // not pan sideways and keep Entry details readable. Read-only; rewrites the style in flight.
+  '**/public-pages-phone-width.spec.ts',
   // MYK9-1068: known-answer checks for the shared overflow helper every
   // geometry spec imports. setContent only: no sign-in, no data, ~1s.
   '**/horizontalOverflow.selftest.spec.ts',

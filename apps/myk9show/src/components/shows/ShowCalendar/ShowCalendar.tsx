@@ -37,16 +37,10 @@ interface CalendarEvent {
 interface ShowCalendarProps {
   className?: string;
   height?: number;
-  onShowRegister?: (showId: string) => void;
   shows?: Show[]; // Optional shows prop for filtering support
 }
 
-function ShowCalendarComponent({
-  className,
-  height = 600,
-  onShowRegister,
-  shows: propShows,
-}: ShowCalendarProps) {
+function ShowCalendarComponent({ className, height = 600, shows: propShows }: ShowCalendarProps) {
   const { shows: storeShows } = useShowStore();
   const shows = propShows || storeShows;
   const navigate = useNavigate();
@@ -261,18 +255,6 @@ function ShowCalendarComponent({
                 </div>
 
                 <div className="flex gap-2 pt-4">
-                  {onShowRegister && (
-                    <Button
-                      size="sm"
-                      onClick={() => {
-                        onShowRegister(selectedEvent.resource.id);
-                        setSelectedEvent(null);
-                      }}
-                      className="bg-blue-600 hover:bg-blue-700 text-white"
-                    >
-                      Enter This Show
-                    </Button>
-                  )}
                   <Button
                     variant="outline"
                     size="sm"

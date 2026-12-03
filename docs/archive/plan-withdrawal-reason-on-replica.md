@@ -1,6 +1,6 @@
 # Withdrawal reason code: read it from the device's own entry copy
 
-> **Status:** Active
+> **Status:** Complete
 
 Tracking: MYK9-2741 (split from MYK9-2712, PR #4760).
 

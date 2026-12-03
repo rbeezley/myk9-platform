@@ -13,7 +13,6 @@
 import { calendarDateInTimeZone, resolveShowTimeZone } from './showTimeZone.ts';
 import type { SnapshotCheck } from './systemHealthChecks.ts';
 
-export const RINGSIDE_CONFLICTS_CHECK_KEY = 'ringside_conflicts';
 export const RINGSIDE_ALERT_SOURCE = 'ringside-conflicts';
 export const RINGSIDE_ALERT_DEDUPE_PREFIX = 'ringside-conflicts';
 export const RINGSIDE_ALERT_SUBJECT_PREFIX = '[myK9Show show day]';
@@ -114,7 +113,7 @@ export async function runRingsideConflictAlert(
   deps: RingsideAlertDeps
 ): Promise<RingsideAlertOutcome> {
   try {
-    const check = checks.find(c => c.key === RINGSIDE_CONFLICTS_CHECK_KEY);
+    const check = checks.find(c => c.key === 'ringside_conflicts');
     if (!check) return { status: 'no_check' };
 
     if (check.status !== 'fail') return { status: 'steady' };

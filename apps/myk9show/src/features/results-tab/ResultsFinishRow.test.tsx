@@ -214,10 +214,10 @@ describe('ResultsFinishRow', () => {
     expect(screen.getByRole('button', { name: 'After-show packet' })).toBeInTheDocument();
   });
 
-  // MYK9-2184: one accessible query for presence AND absence. The absence checks used to search
-  // for /share a handler/, which never matches the real label, so they passed with the warning up.
+  // MYK9-2184: one accessible query for presence AND absence, so an absence check cannot pass
+  // with a differently worded line still on screen.
   const HANDLER_LINE = {
-    name: /^\d+ dogs? have the same handler as another dog in their class\./,
+    name: /^\d+ dogs? shares? a handler with another dog in their class\./,
   };
   const handlerEntry = (id: string, handlerId?: string | null, overrides = {}) =>
     fromAny<SecretaryEntry, unknown>({
@@ -246,16 +246,9 @@ describe('ResultsFinishRow', () => {
 
     const link = list.getByRole('link', HANDLER_LINE);
     expect(link).toHaveAccessibleName(
-      '2 dogs have the same handler as another dog in their class. Choose who handles each before printing the marked catalog.'
+      "2 dogs share a handler with another dog in their class. Check the run order and the marked catalog's handler names."
     );
     expect(link).toHaveAttribute('href', '/shows/show-1/entries?class=open-1&dogs=e1%2Ce2');
-  });
-
-  it('the old absence matcher cannot see the warning, the shared query can', () => {
-    const list = renderHandlers([handlerEntry('e1', 'p1'), handlerEntry('e2', 'p1')]);
-
-    expect(list.queryByText(/share a handler/)).not.toBeInTheDocument();
-    expect(list.queryByRole('link', HANDLER_LINE)).toBeInTheDocument();
   });
 
   it('drops the line once one dog is reassigned to another handler', () => {

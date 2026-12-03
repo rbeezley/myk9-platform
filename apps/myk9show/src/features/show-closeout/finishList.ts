@@ -18,8 +18,11 @@ import type { WhatIsLeft, WhatIsLeftLine } from './whatIsLeft';
 
 export interface FinishListItem {
   key: string;
-  /** `open` = something left, `done` = a tick, `unknown` = this screen cannot say. */
-  state: 'open' | 'done' | 'unknown';
+  /**
+   * `open` = something left, `done` = a tick, `unknown` = this screen cannot say, `info` = worth a
+   * look but never left to do (MYK9-2733).
+   */
+  state: 'open' | 'done' | 'unknown' | 'info';
   label: string;
   /** `null` for a done line: a tick is plain text, not a link to a place with nothing left to do. */
   href: string | null;
@@ -52,12 +55,12 @@ function itemFor(
   const base = { key: line.key, state, opensClassList: true as const };
   switch (line.kind) {
     case 'handler-clash':
-      // Listed only while something is left: the Entries list, filtered to the classes they sit in.
-      // The secretary settles each with Change handler on the entry (MYK9-2031).
-      if (line.open !== true) return null;
+      // MYK9-2733: information, not work. One handler may really run two dogs, so the line never
+      // holds the list open; it links to exactly those dogs (MYK9-2031, MYK9-2704).
+      if ((line.count ?? 0) === 0) return null;
       return {
         key: line.key,
-        state: 'open',
+        state: 'info',
         opensClassList: false,
         href: `/shows/${encodeURIComponent(showId)}/entries?${writeHandlerClashScope(line).toString()}`,
         label: line.label,

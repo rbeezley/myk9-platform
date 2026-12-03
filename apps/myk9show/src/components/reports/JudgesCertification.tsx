@@ -2,18 +2,54 @@ import React from 'react';
 import { formatTrialLabel } from '@myk9/core';
 import type { ReportProps } from '@/lib/reports/types';
 import { formatReportDate, isQualified } from '@/lib/reports/reportUtils';
+import { isUnsetJudgeName } from '@/utils/classJudgeDisplay';
 
-export const JudgesCertification: React.FC<ReportProps> = ({
-  showName,
-  clubName,
-  trial,
-  allClasses = [],
-  entries,
-}) => {
-  const judgeName = trial?.judgeName ?? '___________';
+const BLANK_JUDGE = '___________';
 
-  const qualifyingByElement = new Map<string, number>();
+/** One judge's slice of a trial: the elements they judged and the entries in their classes. */
+interface JudgeSlice {
+  judgeName: string;
+  elements: string[];
+  entries: ReportProps['entries'];
+}
+
+/**
+ * A judge signs only for their own classes (MYK9-2720), so a trial with two judges prints two
+ * pages. Entries follow their class's judge. A trial with no class list prints one page under
+ * the trial's judge.
+ */
+function sliceByJudge(
+  allClasses: NonNullable<ReportProps['allClasses']>,
+  entries: ReportProps['entries'],
+  trialJudgeName: string | undefined
+): JudgeSlice[] {
+  if (allClasses.length === 0) {
+    return [{ judgeName: trialJudgeName ?? BLANK_JUDGE, elements: [], entries }];
+  }
+  const judgeOfClass = new Map<string, string>();
+  const slices = new Map<string, JudgeSlice>();
+  for (const cls of allClasses) {
+    const name = isUnsetJudgeName(cls.judgeName) ? BLANK_JUDGE : (cls.judgeName ?? BLANK_JUDGE);
+    judgeOfClass.set(cls.id, name);
+    const slice = slices.get(name) ?? { judgeName: name, elements: [], entries: [] };
+    if (!slice.elements.includes(cls.element)) slice.elements.push(cls.element);
+    slices.set(name, slice);
+  }
   for (const entry of entries) {
+    const name = entry.classId ? judgeOfClass.get(entry.classId) : undefined;
+    if (name) slices.get(name)?.entries.push(entry);
+  }
+  return [...slices.values()];
+}
+
+const JudgeCertificationPage: React.FC<{
+  slice: JudgeSlice;
+  showName: string;
+  clubName: string | undefined;
+  trial: ReportProps['trial'];
+}> = ({ slice, showName, clubName, trial }) => {
+  const qualifyingByElement = new Map<string, number>();
+  for (const entry of slice.entries) {
     if (isQualified(entry) && entry.classElement) {
       qualifyingByElement.set(
         entry.classElement,
@@ -22,7 +58,8 @@ export const JudgesCertification: React.FC<ReportProps> = ({
     }
   }
 
-  const elements = [...new Set(allClasses.map(c => c.element))];
+  // Without a class list, fall back to the elements that have qualifying scores.
+  const elements = slice.elements.length > 0 ? slice.elements : [...qualifyingByElement.keys()];
   const totalQualifying = [...qualifyingByElement.values()].reduce((sum, n) => sum + n, 0);
 
   return (
@@ -42,7 +79,7 @@ export const JudgesCertification: React.FC<ReportProps> = ({
       <div className="form-section">
         <div className="form-field-row">
           <span className="form-label">Judge&apos;s Name:</span>
-          <span className="form-value">{judgeName}</span>
+          <span className="form-value">{slice.judgeName}</span>
         </div>
       </div>
 
@@ -91,3 +128,23 @@ export const JudgesCertification: React.FC<ReportProps> = ({
     </div>
   );
 };
+
+export const JudgesCertification: React.FC<ReportProps> = ({
+  showName,
+  clubName,
+  trial,
+  allClasses = [],
+  entries,
+}) => (
+  <>
+    {sliceByJudge(allClasses, entries, trial?.judgeName).map(slice => (
+      <JudgeCertificationPage
+        key={slice.judgeName}
+        slice={slice}
+        showName={showName}
+        clubName={clubName}
+        trial={trial}
+      />
+    ))}
+  </>
+);

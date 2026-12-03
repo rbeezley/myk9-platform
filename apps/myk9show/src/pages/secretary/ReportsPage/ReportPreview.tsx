@@ -21,6 +21,7 @@ import { useBuiltReportPdf } from './useBuiltReportPdf';
 import { releasePdfFrame, writeMarkupIntoFrame } from './reportPreviewFrame';
 import { isReportForeignToScope, type TrialReportOption } from './reportScopedRegistries';
 import { ForeignReportNotice } from './ForeignReportNotice';
+import { NoTrialsNotice } from './NoTrialsNotice';
 import { buildPages, selectionHasEntries } from './reportPreviewPages';
 import type { ReportDataState } from '@/hooks/queries/useReportData';
 import { resolveClassJudgeName } from '@/utils/classJudgeDisplay';
@@ -403,6 +404,10 @@ export function ReportPreview({
   }
 
   const renderingMode = report ? getReportRenderingMode(report) : 'class';
+
+  if (renderingMode === 'trial' && (trials ?? []).length === 0) {
+    return <NoTrialsNotice reportName={report?.name ?? 'report'} />;
+  }
 
   // class-mode pages only — show-mode and trial-mode don't use buildPages
   const pages =

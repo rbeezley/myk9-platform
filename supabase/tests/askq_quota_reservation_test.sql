@@ -11,6 +11,14 @@
 
 BEGIN;
 
+-- MYK9-2598: this suite tests PAID mode, so it sets the switch itself rather than
+-- relying on the database's value (Phase 2 turns it on in every database). As
+-- service_role, which trg_guard_platform_settings_write admits; a plain UPDATE
+-- has no site-admin session and is refused even as postgres.
+SET LOCAL ROLE service_role;
+UPDATE public.platform_settings SET premium_included = false WHERE id = true;
+RESET ROLE;
+
 INSERT INTO public.people (id, first_name, last_name, email, auth_user_id)
 VALUES (
   '00000000-0000-0000-0000-000000148011',
@@ -260,6 +268,75 @@ BEGIN
   END IF;
 
   RAISE NOTICE 'PASS MYK9-148 anonymous denial, ten free reservations, fifty for premium, ten for lapsed premium, fifty for an entitlement grant';
+END;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- MYK9-2598: switch ON — every account gets 10, paid and granted included
+-- (owner, 2026-11-29). Each account below already used one question above.
+-- ---------------------------------------------------------------------------
+RESET ROLE;
+SET LOCAL ROLE service_role;
+UPDATE public.platform_settings SET premium_included = true WHERE id = true;
+RESET ROLE;
+SET LOCAL ROLE authenticated;
+
+DO $$
+DECLARE
+  account_id CONSTANT uuid := '00000000-0000-0000-0000-000000148101';
+  premium_id CONSTANT uuid := '00000000-0000-0000-0000-000000148103';
+  granted_id CONSTANT uuid := '00000000-0000-0000-0000-000000148105';
+  who uuid;
+  allowed boolean;
+  remaining integer;
+  daily_limit integer;
+  i integer;
+BEGIN
+  -- Paid and granted: limit 10, and the eleventh question of the day is refused.
+  FOREACH who IN ARRAY ARRAY[premium_id, granted_id] LOOP
+    PERFORM set_config('request.jwt.claim.sub', who::text, true);
+    PERFORM set_config(
+      'request.jwt.claims',
+      jsonb_build_object('sub', who, 'role', 'authenticated')::text,
+      true
+    );
+    -- Used 1 above; 9 more reach 10.
+    FOR i IN 1..9 LOOP
+      SELECT r.allowed, r.daily_limit, r.remaining
+        INTO allowed, daily_limit, remaining
+      FROM public.reserve_askq_query('included-mode question') AS r;
+      IF allowed IS DISTINCT FROM true OR daily_limit IS DISTINCT FROM 10
+         OR remaining IS DISTINCT FROM 9 - i THEN
+        RAISE EXCEPTION
+          'FAIL included mode: account % question % returned allowed=%, limit=%, remaining=%',
+          who, i + 1, allowed, daily_limit, remaining;
+      END IF;
+    END LOOP;
+
+    SELECT r.allowed, r.daily_limit
+      INTO allowed, daily_limit
+    FROM public.reserve_askq_query('included-mode eleventh question') AS r;
+    IF allowed IS DISTINCT FROM false OR daily_limit IS DISTINCT FROM 10 THEN
+      RAISE EXCEPTION
+        'FAIL included mode: account % got an eleventh question (allowed=%, limit=%)',
+        who, allowed, daily_limit;
+    END IF;
+  END LOOP;
+
+  -- A plain account still has 10 and is still refused (it used all 10 above).
+  PERFORM set_config('request.jwt.claim.sub', account_id::text, true);
+  PERFORM set_config(
+    'request.jwt.claims',
+    jsonb_build_object('sub', account_id, 'role', 'authenticated')::text,
+    true
+  );
+  SELECT r.allowed, r.daily_limit INTO allowed, daily_limit
+  FROM public.reserve_askq_query('included-mode plain question') AS r;
+  IF allowed IS DISTINCT FROM false OR daily_limit IS DISTINCT FROM 10 THEN
+    RAISE EXCEPTION 'FAIL included mode: plain account allowed=%, limit=%', allowed, daily_limit;
+  END IF;
+
+  RAISE NOTICE 'PASS MYK9-2598 switch on: ten a day for every account, paid and granted included';
 END;
 $$;
 

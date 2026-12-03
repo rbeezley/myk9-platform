@@ -36,11 +36,11 @@ No new UI, no new surface.
 
 ## Options weighed
 
-| Option                                     | Effect                                                                                                                         | Cost                                                                              |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
-| **A. Read from the replica (recommended)** | One source for the code; an offline Withdraw shows its reason at once; an offline AKC Trial Secretary Report exempts correctly | Client-only change, about 4 files; no migration, no `db push`                     |
-| B. Do nothing                              | Wrong only offline or before sync, and only when the notes are empty                                                           | Leaves the offline fee-exemption error on the AKC Trial Secretary Report          |
-| C. Delete the code and go back to text     | Removes the two-source problem                                                                                                 | Reverses MYK9-2712 days after it merged; the text heuristics are what it replaced |
+| Option                                     | Effect                                                                                                                                                                                                                                | Cost                                                                              |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| **A. Read from the replica (recommended)** | One source for the code; an offline Withdraw shows its reason at once; an offline AKC Trial Secretary Report exempts correctly                                                                                                        | Client-only change, about 4 files; no migration, no `db push`                     |
+| B. Do nothing                              | Wrong offline or before sync, whatever the notes say: an in-season withdrawal with notes such as "owner called" is charged, and a reinstated dog (Accept, so the side read omits its row) whose notes say "judge changed" is exempted | Fee errors both ways on the AKC Trial Secretary Report printed offline            |
+| C. Delete the code and go back to text     | Removes the two-source problem                                                                                                                                                                                                        | Reverses MYK9-2712 days after it merged; the text heuristics are what it replaced |
 
 ## Testing phase
 
@@ -48,6 +48,7 @@ No new UI, no new surface.
 - Unit: a local Withdraw on an unsynced row carries the code into the read at once.
 - Unit: the side-read map no longer carries the code, and `refund_decision_unknown` behaviour is unchanged when the side read fails.
 - Unit: `isExcludedRun` exempts an offline in-season withdrawal built from a replicated row through `catalogFields.ts`.
+- Update the tests that pin the old side-read contract: `secretaryPostgrest.test.ts` (around lines 81, 137 and 423: the select list, the map value and the cold-store merge) and `secretary.replication.test.ts` (around line 769: the metadata select). They now take the reason from the view and still take the refund decision from the metadata.
 - Run the existing `secretaryReadReplication.enrichment.test.ts` and the MYK9-2712 tests unchanged.
 
 ## Decision needed

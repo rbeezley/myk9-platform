@@ -70,7 +70,7 @@ describe('the guides carry each how-to video in its own section', () => {
     ['secretary-guide.md', '## 3 · Edit a show, or reassign a judge', '2Loklv39bVI'],
     ['secretary-guide.md', '## 11 · Set the run order', 'mKj5PIHfAmY'],
     ['secretary-guide.md', '## 18 · Check dogs in', 'mKj5PIHfAmY'],
-    ['secretary-guide.md', '## 23 · Release results to exhibitors', 'INYaO2cTmgw'],
+    ['secretary-guide.md', '## 23 · Post results to exhibitors', 'INYaO2cTmgw'],
     ['secretary-guide.md', '## 7 · Manage the waitlist', 'Lq2SBubcHnE'],
     ['secretary-guide.md', '## 8 · Handle pulls, withdrawals and refunds', '6CsxLHkM_xo'],
     ['secretary-guide.md', "## 19 · Change a dog's class", '40USxxUrKqw'],

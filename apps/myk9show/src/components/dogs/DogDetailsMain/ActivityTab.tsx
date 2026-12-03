@@ -156,7 +156,7 @@ function ResultRow({
         {faultLabel && <div className="text-xs text-muted-foreground">{faultLabel}</div>}
         {release?.isPreliminary && <div className="text-xs text-muted-foreground">preliminary</div>}
         {!releaseKnown && (
-          <div className="text-xs text-muted-foreground">Release status unavailable</div>
+          <div className="text-xs text-muted-foreground">Posting status unavailable</div>
         )}
       </div>
       <div className="flex-shrink-0">

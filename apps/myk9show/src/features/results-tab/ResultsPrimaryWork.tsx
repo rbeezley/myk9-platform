@@ -46,7 +46,7 @@ export function PrimaryWork({
   let action: ReactNode = null;
   if (phase === 'not-started' || phase === 'in-ring') {
     title = phase === 'in-ring' ? 'Still in the ring' : 'Not started yet';
-    body = `${row.scoredCount} of ${row.expectedCount} scored. Results are checked and released here once scoring is complete.`;
+    body = `${row.scoredCount} of ${row.expectedCount} scored. Results are checked and posted here once scoring is complete.`;
     // Starting and completing a class is Overview's work. Overview hands the class here once it
     // is complete, so this card says where the earlier steps happen and does not link back.
     action = (
@@ -81,8 +81,8 @@ export function PrimaryWork({
     // The class row is still sending its own change, so the check it just saved cannot show yet.
     // Not the "scores were changed" warning and no Confirm button until the row settles. Online
     // only: offline nothing is sending, so the existing offline hint below stays (MYK9-2694).
-    title = 'Saving the release';
-    body = 'The results are released. This page updates when the save finishes.';
+    title = 'Posting the results';
+    body = 'The results are posted. This page updates when the save finishes.';
   } else if (phase === 'needs-checking') {
     const released = Boolean(row.releasedAt);
     // The server records a check only on a Completed class. Mark Class Complete is Overview's
@@ -92,12 +92,12 @@ export function PrimaryWork({
       : !online
         ? OFFLINE_RELEASE_REASON
         : row.resultsCanonical === null
-          ? 'Restart the app before these scores can be released'
+          ? 'Restart the app before these scores can be posted'
           : (verifyBlockedReason ?? releaseBlockedReason);
-    title = released ? 'Confirm the scores' : 'Release the results';
+    title = released ? 'Confirm the scores' : 'Post the results';
     body = released
-      ? 'These results are already released. The scores were changed since they were last checked: look them over, then confirm.'
-      : 'Look the scores over and fix anything that is off. Release saves the check and makes them visible to exhibitors.';
+      ? 'These results are already posted. The scores were changed since they were last checked: look them over, then confirm.'
+      : 'Look the scores over and fix anything that is off. Post saves the check and makes them visible to exhibitors.';
     action = row.statusCompleted ? (
       <div className="space-y-1">
         <Button
@@ -109,10 +109,10 @@ export function PrimaryWork({
           {verifying
             ? 'Saving…'
             : releasing
-              ? 'Releasing…'
+              ? 'Posting…'
               : released
                 ? 'Confirm scores'
-                : 'Release results'}
+                : 'Post results'}
         </Button>
         {blocked && <p className="text-xs text-muted-foreground">{blocked}</p>}
       </div>
@@ -125,8 +125,8 @@ export function PrimaryWork({
       </div>
     );
   } else if (phase === 'ready-to-release') {
-    title = 'Release the results';
-    body = 'The scores are checked. Release makes them visible to exhibitors.';
+    title = 'Post the results';
+    body = 'The scores are checked. Post makes them visible to exhibitors.';
     action = (
       <div className="space-y-1">
         <Button
@@ -135,7 +135,7 @@ export function PrimaryWork({
           disabled={releasing || verifying || hiding || releaseBlockedReason !== null}
           onClick={onRelease}
         >
-          {releasing ? 'Releasing…' : 'Release results'}
+          {releasing ? 'Posting…' : 'Post results'}
         </Button>
         {releaseBlockedReason && (
           <p className="text-xs text-muted-foreground">{releaseBlockedReason}</p>
@@ -143,12 +143,12 @@ export function PrimaryWork({
       </div>
     );
   } else if (phase === 'release-unknown') {
-    title = 'Release status unknown';
+    title = 'Posting status unknown';
     body =
-      'Could not read whether this class is released. Try again from the class list; Release is held back until it is known.';
+      'Could not read whether this class is posted. Try again from the class list; Post is held back until it is known.';
   } else if (phase === 'released') {
     title = 'Print the results sheet and result labels';
-    body = 'The results are released. Print the paperwork below and record it as printed.';
+    body = 'The results are posted. Print the paperwork below and record it as printed.';
   } else if (phase === 'needs-initials') {
     title = `Record the judge's ${noun}`;
     body = `The judge's day is over. Print the marked catalog, have the judge ${noun === 'initials' ? 'initial' : 'sign'} it, then record it in Judge sign-off below.`;
@@ -156,14 +156,14 @@ export function PrimaryWork({
     title = 'All done for this class';
     body =
       row.judgeSignedOffAt === null
-        ? `Results are released and the paperwork is printed. The judge's ${noun} are collected at the end of their day.`
-        : 'Results are released, the paperwork is printed and the judge has signed off.';
+        ? `Results are posted and the paperwork is printed. The judge's ${noun} are collected at the end of their day.`
+        : 'Results are posted, the paperwork is printed and the judge has signed off.';
   } else if (phase === 'cancelled') {
     title = 'This class was cancelled';
-    body = 'There are no results to check, release or print.';
+    body = 'There are no results to check, post or print.';
   } else {
     title = 'No dogs ran in this class';
-    body = 'Every entry was pulled, withdrawn or absent, so there are no results to release.';
+    body = 'Every entry was pulled, withdrawn or absent, so there are no results to post.';
   }
   return (
     <Card>

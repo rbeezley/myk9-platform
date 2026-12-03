@@ -226,7 +226,7 @@ describe('ShowResultsTab class-name search', () => {
 
       const list = screen.getByRole('region', { name: /Pending classes/ });
       expect(list).toHaveTextContent('Buried Master');
-      expect(list).toHaveTextContent('4 scored, awaiting release');
+      expect(list).toHaveTextContent('4 scored, waiting to be posted');
       expect(list).toHaveTextContent('Vehicle Open');
       expect(list).toHaveTextContent('Not scored yet');
       expect(list).not.toHaveTextContent('Released Class');
@@ -245,7 +245,7 @@ describe('ShowResultsTab class-name search', () => {
       const list = screen.getByRole('region', { name: /Pending classes/ });
       expect(list).toHaveTextContent('Vehicle Open');
       expect(list).toHaveTextContent('Not scored yet');
-      expect(list).toHaveTextContent('4 scored, awaiting release');
+      expect(list).toHaveTextContent('4 scored, waiting to be posted');
     });
 
     it('narrows by the URL filters and the class-name search, with no podium at all', async () => {

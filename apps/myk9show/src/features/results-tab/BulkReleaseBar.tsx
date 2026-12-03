@@ -31,7 +31,7 @@ export function BulkReleaseBar({ bulk }: { bulk: BulkRelease }) {
             disabled={bulk.ticks.disabled}
             onClick={bulk.openDialog}
           >
-            {count === 1 ? 'Release 1 class' : `Release ${count} classes`}
+            {count === 1 ? 'Post 1 class' : `Post ${count} classes`}
           </Button>
         </div>
       )}
@@ -42,13 +42,13 @@ export function BulkReleaseBar({ bulk }: { bulk: BulkRelease }) {
               <DialogHeader>
                 <DialogTitle>
                   {failures.length === 1
-                    ? '1 class was not released'
-                    : `${failures.length} classes were not released`}
+                    ? '1 class was not posted'
+                    : `${failures.length} classes were not posted`}
                 </DialogTitle>
                 <DialogDescription>
                   {bulk.releasedCount > 0
-                    ? `${bulk.releasedCount} released. These are still ticked: fix what is noted, then release them again.`
-                    : 'These are still ticked: fix what is noted, then release them again.'}
+                    ? `${bulk.releasedCount} posted. These are still ticked: fix what is noted, then post them again.`
+                    : 'These are still ticked: fix what is noted, then post them again.'}
                 </DialogDescription>
               </DialogHeader>
               <ul className="space-y-2 text-sm">
@@ -69,14 +69,14 @@ export function BulkReleaseBar({ bulk }: { bulk: BulkRelease }) {
             <>
               <DialogHeader>
                 <DialogTitle>
-                  {dialogCount === 1 ? 'Release 1 class?' : `Release ${dialogCount} classes?`}
+                  {dialogCount === 1 ? 'Post 1 class?' : `Post ${dialogCount} classes?`}
                 </DialogTitle>
                 <DialogDescription>
-                  You are confirming the scores match the judge&apos;s paper sheets. Releasing makes
+                  You are confirming the scores match the judge&apos;s paper sheets. Posting makes
                   these results visible to exhibitors.
                 </DialogDescription>
               </DialogHeader>
-              <ul className="list-disc space-y-1 pl-5 text-sm" aria-label="Classes to release">
+              <ul className="list-disc space-y-1 pl-5 text-sm" aria-label="Classes to post">
                 {bulk.dialogRows.map(row => (
                   <li key={row.id}>{classLabel(row)}</li>
                 ))}
@@ -98,10 +98,10 @@ export function BulkReleaseBar({ bulk }: { bulk: BulkRelease }) {
                   onClick={bulk.confirm}
                 >
                   {bulk.running
-                    ? 'Releasing…'
+                    ? 'Posting…'
                     : dialogCount === 1
-                      ? 'Release 1 class'
-                      : `Release ${dialogCount} classes`}
+                      ? 'Post 1 class'
+                      : `Post ${dialogCount} classes`}
                 </Button>
               </DialogFooter>
             </>

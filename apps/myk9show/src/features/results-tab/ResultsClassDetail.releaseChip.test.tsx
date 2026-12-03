@@ -119,25 +119,25 @@ function renderHeader(releasedAt: string | null | undefined, printed = false) {
 describe('ResultsClassDetail header chips', () => {
   it('says Released once for a released class whose paperwork is not printed', () => {
     const header = renderHeader('2026-10-10T16:00:00Z');
-    expect(header.getAllByText('Released', { exact: true })).toHaveLength(1);
+    expect(header.getAllByText('Posted', { exact: true })).toHaveLength(1);
   });
 
   it('says Not released beside what the class needs before release', () => {
     const header = renderHeader(null);
-    expect(header.getByText('Not released', { exact: true })).toBeInTheDocument();
-    expect(header.getByText('Ready to release', { exact: true })).toBeInTheDocument();
+    expect(header.getByText('Not posted', { exact: true })).toBeInTheDocument();
+    expect(header.getByText('Ready to post', { exact: true })).toBeInTheDocument();
   });
 
   it('says once that the release state is unknown', () => {
     const header = renderHeader(undefined);
-    expect(header.getByText('Release status unknown', { exact: true })).toBeInTheDocument();
+    expect(header.getByText('Posting status unknown', { exact: true })).toBeInTheDocument();
     expect(header.queryByText('Unknown', { exact: true })).toBeNull();
-    expect(header.queryByText('Not released', { exact: true })).toBeNull();
+    expect(header.queryByText('Not posted', { exact: true })).toBeNull();
   });
 
   it('still says Released, with its phase, once the paperwork is printed', () => {
     const header = renderHeader('2026-10-10T16:00:00Z', true);
-    expect(header.getAllByText('Released', { exact: true })).toHaveLength(1);
+    expect(header.getAllByText('Posted', { exact: true })).toHaveLength(1);
     expect(header.getByText("Needs judge's initials", { exact: true })).toBeInTheDocument();
   });
 });

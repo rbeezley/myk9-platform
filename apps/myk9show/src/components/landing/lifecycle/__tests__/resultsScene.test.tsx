@@ -115,7 +115,7 @@ describe('the Results scene', () => {
     expect(RESULTS_SCENE.lines.map(line => line.head)).toEqual([
       'A finished class is waiting for you',
       'The placements are worked out',
-      'You release the results',
+      'You post the results',
       'The exhibitor sees it on their phone',
     ]);
     // 1: the Results tab, ringing what to do next on the waiting class.
@@ -133,7 +133,7 @@ describe('the Results scene', () => {
     expect(at(3).desk!.shot).toBe('released');
   });
 
-  it('shows the Release results button on its own frame, with the card it sits in kept in view', () => {
+  it('shows the Post results button on its own frame, with the card it sits in kept in view', () => {
     const view = frames.find(f => f.desk!.shot === 'release')!.desk!;
     const { button, card } = regions.desk.shots.release.regions;
     expect(view.ring).toEqual(button);

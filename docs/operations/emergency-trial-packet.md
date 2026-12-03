@@ -30,7 +30,7 @@ Email delivery is not readiness. A packet that exists only on the show laptop or
 2. Apply pulls, move-ups, absences, and class-order changes before entering scores.
 3. Enter each paper score by armband and class.
 4. Have a second person read back armband, result, time, faults, and placement from the paper while the first person checks myK9.
-5. Compare class totals and judge/secretary certifications before releasing or submitting results.
+5. Compare class totals and judge/secretary certifications before posting or submitting results.
 6. Record who transcribed and checked the results, the completion time, and how discrepancies were resolved.
 7. Retain the paper packet with the club's trial records according to the applicable registry rules.
 

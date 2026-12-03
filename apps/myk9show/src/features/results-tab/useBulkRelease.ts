@@ -146,17 +146,17 @@ export function useBulkRelease({
                 message:
                   outcome.kind === 'failed'
                     ? outcome.message
-                    : (outcome.reason ?? 'It is not ready to release.'),
+                    : (outcome.reason ?? 'It is not ready to post.'),
               });
           } catch {
-            failed.push({ row, message: 'Could not release the results. Try again.' });
+            failed.push({ row, message: 'Could not post the results. Try again.' });
           }
         }
       } finally {
         if (stopped) {
           // The tab was left mid-run: the toast is global, so it still reaches her.
           toast.error(
-            `Stopped after ${done.size} of ${batch.length} classes. Release the rest again.`
+            `Stopped after ${done.size} of ${batch.length} classes. Post the rest again.`
           );
         } else if (mountedRef.current) {
           setChecked(previous => new Set([...previous].filter(id => !done.has(id))));
@@ -166,7 +166,7 @@ export function useBulkRelease({
           if (failed.length === 0) {
             setDialogOpen(false);
             toast.success(
-              done.size === 1 ? 'Results released' : `Results released for ${done.size} classes`
+              done.size === 1 ? 'Results posted' : `Results posted for ${done.size} classes`
             );
           } else {
             setFailures(failed);

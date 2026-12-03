@@ -229,7 +229,7 @@ export function ResultsClassDetail({
           <Badge variant="outline">{row.qualifiedCount} Q</Badge>
           {/* The phase chip already names the release for these two phases (MYK9-2312). */}
           {row.phase !== 'released' && row.phase !== 'release-unknown' && (
-            <Badge variant="outline">{released ? 'Released' : 'Not released'}</Badge>
+            <Badge variant="outline">{released ? 'Posted' : 'Not posted'}</Badge>
           )}
           <ResultsStatusChip phase={row.phase} label={row.phaseLabel} />
         </div>
@@ -301,13 +301,13 @@ export function ResultsClassDetail({
               ) : (
                 <Circle className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
               )}
-              Release results
+              Post results
               <span className="font-normal text-muted-foreground">
                 {released
-                  ? 'Released'
+                  ? 'Posted'
                   : row.phase === 'release-unknown'
                     ? 'Status unknown'
-                    : 'Not released yet'}
+                    : 'Not posted yet'}
               </span>
             </li>
             {!row.paperworkAvailable && (
@@ -327,7 +327,7 @@ export function ResultsClassDetail({
           </ul>
           {!released && row.paperwork.length > 0 && (
             <p className="text-xs text-muted-foreground">
-              Print after releasing, so the paperwork matches what exhibitors see.
+              Print after posting, so the paperwork matches what exhibitors see.
             </p>
           )}
         </div>

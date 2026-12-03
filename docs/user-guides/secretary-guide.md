@@ -27,13 +27,13 @@
 
 Open a show and you get **one row of five tabs**. Everything in this guide lives on one of them:
 
-| Tab             | What it is                                                                                                                                                                                                                                                                                                                             |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Show Desk**   | Your show home: a **Needs attention** strip, the schedule by trial and day, and the selected class's panel with its status, timing, run order and actions. Called Overview before November 2026.                                                                                                                                       |
-| **Entry Forms** | One form per mail-in entry set or online checkout, with the dogs and classes they entered. Search and **Filter** find a form; the header **Actions** menu holds the lists (Pulls, Move-ups, Waitlist and the rest).                                                                                                                    |
-| **Results**     | The show's classes with what each needs next: check the scores, release them, print, collect the judge's initials. **Submit to AKC** (or UKC, ASCA) and **Close the show** are rows in the **Finish the show** list above the classes. **Needs me** filters the list to what is waiting on you, and **Show Stats** needs a connection. |
-| **Reports**     | Printing: labels, check-in sheets, score sheets, catalogs and registry reports.                                                                                                                                                                                                                                                        |
-| **About**       | The show's facts, read only: where it is, entry fees, the withdrawal policy, officials and judges. The **Premium List** card that publishes the premium list is here. **Edit show** changes anything.                                                                                                                                  |
+| Tab             | What it is                                                                                                                                                                                                                                                                                                                          |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Show Desk**   | Your show home: a **Needs attention** strip, the schedule by trial and day, and the selected class's panel with its status, timing, run order and actions. Called Overview before November 2026.                                                                                                                                    |
+| **Entry Forms** | One form per mail-in entry set or online checkout, with the dogs and classes they entered. Search and **Filter** find a form; the header **Actions** menu holds the lists (Pulls, Move-ups, Waitlist and the rest).                                                                                                                 |
+| **Results**     | The show's classes with what each needs next: check the scores, post them, print, collect the judge's initials. **Submit to AKC** (or UKC, ASCA) and **Close the show** are rows in the **Finish the show** list above the classes. **Needs me** filters the list to what is waiting on you, and **Show Stats** needs a connection. |
+| **Reports**     | Printing: labels, check-in sheets, score sheets, catalogs and registry reports.                                                                                                                                                                                                                                                     |
+| **About**       | The show's facts, read only: where it is, entry fees, the withdrawal policy, officials and judges. The **Premium List** card that publishes the premium list is here. **Edit show** changes anything.                                                                                                                               |
 
 The **Actions** button in the top bar changes with the page you are on. On **Show Desk** it holds the show-day and show-logistics tools below. On **Entry Forms** it holds the entry lists instead (card 4).
 
@@ -360,7 +360,7 @@ To put one dog in a specific spot, drag it. In the class's entries list, each do
 - Print items have **Print** (or **Reprint**). It opens a preview in a panel beside **Show Desk**, so you never leave the page. When the print window closes, the sheet is recorded as printed and the row reads **Printed 2:14 PM · Undo**. Cancelling the print window records it too, so tap **Undo** if nothing came out.
 - To print the check-in and score sheets together, open the print records, tick the box beside each one and tap **Print selected**.
 - An item that changed after printing reads **Needs reprint** (an amber square), for example score sheets after a class change.
-- Preliminary results, Result labels and the judge's sign-off are status only on **Show Desk**. Once the class is complete, tap **Continue on Results** under the checklist to check and release the scores, print those two sheets and record the judge's initials (card 23).
+- Preliminary results, Result labels and the judge's sign-off are status only on **Show Desk**. Once the class is complete, tap **Continue on Results** under the checklist to check and post the scores, print those two sheets and record the judge's initials (card 23).
 - Items can be done in any order; nothing blocks anything else.
 
 ## 15 · Ringside access codes
@@ -467,33 +467,33 @@ Per dog, record the result (Q, NQ, ABS, EX or DQ), the search time, and any faul
 
 ## 22 · Print the results sheet
 
-**Results → the class**: once the class's results are released, its **Primary work** card asks you to print the results sheet and result labels, then record them as printed (card 23). To print one on its own, use **Reports → Results Sheet**. Element, level, trial, date, and judge, with each dog's result and placement.
+**Results → the class**: once the class's results are posted, its **Primary work** card asks you to print the results sheet and result labels, then record them as printed (card 23). To print one on its own, use **Reports → Results Sheet**. Element, level, trial, date, and judge, with each dog's result and placement.
 
 ---
 
 # After the show
 
-## 23 · Release results to exhibitors
+## 23 · Post results to exhibitors
 
-> **Watch:** [How to release results to exhibitors (1 min 42 s)](https://youtu.be/INYaO2cTmgw)
+> **Watch:** [How to post results to exhibitors (1 min 42 s)](https://youtu.be/INYaO2cTmgw)
 
-**Results.** The class list sits below the **Finish the show** list at the top of the tab. The list opens on **Needs me**, the classes waiting on you; the filter also offers **All classes**, **Needs checking**, **Ready to release**, **Needs printing**, **Released** and **Done**. **Print all ready** applies the **Needs printing** filter. Under the **Finish the show** list, **After-show packet** (one button per trial when there are several) opens the packet to print, and **Show Stats** shows the show's numbers once a dog has a score. Each class is a row with a status and the next thing it needs. A class still being scored sends you back to **Show Desk**. Once every dog is scored and the class is marked complete, open it and work down its **Primary work** card:
+**Results.** The class list sits below the **Finish the show** list at the top of the tab. The list opens on **Needs me**, the classes waiting on you; the filter also offers **All classes**, **Needs checking**, **Ready to post**, **Needs printing**, **Posted** and **Done**. **Print all ready** applies the **Needs printing** filter. Under the **Finish the show** list, **After-show packet** (one button per trial when there are several) opens the packet to print, and **Show Stats** shows the show's numbers once a dog has a score. Each class is a row with a status and the next thing it needs. A class still being scored sends you back to **Show Desk**. Once every dog is scored and the class is marked complete, open it and work down its **Primary work** card:
 
 1. **Record coin flip** appears only when dogs finished tied for a ribbon. Flip, say who won, then check the scores. With no tie, the class skips this step.
-2. **Check scores** (the card reads **Release the results**): look the scores over, fix anything that is off, then choose **Release results**. That saves your check and makes the scores visible to exhibitors. If scores change after a release, the card reads **Confirm the scores** and the button **Confirm scores**.
+2. **Check scores** (the card reads **Post the results**): look the scores over, fix anything that is off, then choose **Post results**. That saves your check and makes the scores visible to exhibitors. Exhibitors see them marked **preliminary** until the judge initials (step 4). If scores change after posting, the card reads **Confirm the scores** and the button **Confirm scores**.
 3. **Print the results sheet and result labels.** Each has its own row under **Then**. **Print** opens the report. Press **Print** there, then choose **Mark printed** on the message that appears. You can also choose **Record as printed** on the row and confirm.
 4. **Record the judge's initials** (a signature for UKC and ASCA) under **Judge sign-off**. The judge initials once for the whole day, not once per class. Choose **Print marked catalog**, have the judge initial it, then choose **Record initials: _judge_, _day_** (**Record signature: _judge_, _day_** for UKC and ASCA). That button appears once every class the judge ran that day is finished and at least one unsigned class is marked complete. It records only the classes marked complete. If a class in the list reads **Mark complete first**, mark it complete on **Show Desk** before you record, or it stays unsigned.
 5. The class then reads **Done**.
 
-A released class also shows **Hide results**. It takes the class back out of exhibitors' view until you release it again, and it needs a connection. Someone who already has the results open keeps seeing them until they restart the app.
+A posted class also shows **Hide results**. It takes the class back out of exhibitors' view until you post it again, and it needs a connection. Someone who already has the results open keeps seeing them until they restart the app.
 
-Exhibitors see no qualification, time, faults or placement for a class until you release it. There is no setting for this; every show works the same way.
+Exhibitors see no qualification, time, faults or placement for a class until you post it. There is no setting for this; every show works the same way.
 
 To keep a whole show's results private, turn on **Keep this show's results private** in **Edit show → Venue & policies → This show uses…**. Only each exhibitor (for their own dogs) and show staff then see results. Reports are unchanged.
 
-> If results are not appearing for exhibitors, check that the class is released.
+> If results are not appearing for exhibitors, check that the class is posted.
 
-> Closeout expects every class released, so finish this before card 26.
+> Closeout expects every class posted, so finish this before card 26.
 
 ## 24 · Submit results to the registry
 
@@ -535,7 +535,7 @@ Each renders the registry's own instructions and layout.
 1. Read the reconciliation — entries, day-of entries, collected at the show, waived, and pulled or no-show — and check the totals match what you took.
 2. Choose **Close the show** and confirm.
 
-> If the readiness check has concerns, the confirm button reads **Close anyway**. That's your decision to make, but read what it's flagging first — it's usually results not released, pulls with no refund decision recorded, or reportable incidents.
+> If the readiness check has concerns, the confirm button reads **Close anyway**. That's your decision to make, but read what it's flagging first — it's usually results not posted, pulls with no refund decision recorded, or reportable incidents.
 
 > **The show stays open until you do this.** Reading the summary is not closing the show.
 

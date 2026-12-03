@@ -181,7 +181,7 @@ describe('STORIES', () => {
     expect(SCENE_LINES.results.map(l => l.short)).toEqual([
       'Class finished',
       'Placements worked out',
-      'You release',
+      'You post',
       'Exhibitor sees it',
     ]);
   });

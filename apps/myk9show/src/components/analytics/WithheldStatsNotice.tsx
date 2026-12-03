@@ -11,7 +11,7 @@ export function WithheldStatsNotice() {
     <EmptyState
       icon={EyeOff}
       title="Statistics not shown"
-      description="Some results here are private or not yet released, so totals and fastest times would be wrong."
+      description="Some results here are private or not yet posted, so totals and fastest times would be wrong."
       action={null}
       size="sm"
     />

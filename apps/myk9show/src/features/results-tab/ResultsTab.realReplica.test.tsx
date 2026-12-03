@@ -3,7 +3,7 @@
  * REAL class read, so a field dropped by a mapper between the replica row and the tab shows up
  * here. A hand-built row cannot (LESSONS last-hop-drop): the first version of this tab read
  * `results_released_at` off rows whose mapper omitted it, so every released class read as
- * "Ready to release" and Print all ready stayed disabled.
+ * "Ready to post" and Print all ready stayed disabled.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient } from '@tanstack/react-query';
@@ -201,9 +201,9 @@ describe('Results tab on the real replicated class rows', () => {
     await waitFor(() =>
       expect(screen.getByRole('button', { name: /Print all ready/ })).toBeEnabled()
     );
-    expect(screen.getByText('Released')).toBeInTheDocument();
+    expect(screen.getByText('Posted')).toBeInTheDocument();
     // The check is compared with the results on this device first, so it settles a beat later.
-    await waitFor(() => expect(screen.getByText('Ready to release')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('Ready to post')).toBeInTheDocument());
   });
 
   it('a check recorded in the replica shows who checked, and removing it brings the one-tap Release back', async () => {
@@ -213,9 +213,7 @@ describe('Results tab on the real replicated class rows', () => {
       </Routes>,
       { initialRoute: '/shows/show-1/results?status=all&classId=class-open' }
     );
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Release results' })).toBeEnabled()
-    );
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Post results' })).toBeEnabled());
     expect(screen.getByText(/Scores checked by you/)).toBeInTheDocument();
 
     await downloadClassWithoutCheck('class-open');
@@ -223,8 +221,8 @@ describe('Results tab on the real replicated class rows', () => {
     await waitFor(() =>
       expect(screen.queryByText(/Scores checked by you/)).not.toBeInTheDocument()
     );
-    expect(screen.getByText('Release the results')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Release results' })).toBeEnabled();
+    expect(screen.getByText('Post the results')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Post results' })).toBeEnabled();
   });
 
   it('keeps verification reachable after release: released and unchecked offers Confirm scores, not a second Release', async () => {
@@ -238,8 +236,8 @@ describe('Results tab on the real replicated class rows', () => {
 
     await waitFor(() => expect(screen.getByText('Confirm the scores')).toBeInTheDocument());
     expect(screen.getByRole('button', { name: 'Confirm scores' })).toBeInTheDocument();
-    expect(screen.getByText(/already released/)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Release results' })).not.toBeInTheDocument();
+    expect(screen.getByText(/already posted/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Post results' })).not.toBeInTheDocument();
   });
 
   describe('a local score change', () => {
@@ -264,7 +262,7 @@ describe('Results tab on the real replicated class rows', () => {
     it('Release waits for a correction to reach the server, and an upload ack re-enables it', async () => {
       renderOpen();
       await waitFor(() =>
-        expect(screen.getByRole('button', { name: 'Release results' })).toBeEnabled()
+        expect(screen.getByRole('button', { name: 'Post results' })).toBeEnabled()
       );
 
       // A local correction: the row is dirty until the upload is acknowledged.
@@ -272,12 +270,12 @@ describe('Results tab on the real replicated class rows', () => {
       await waitFor(() =>
         expect(screen.getByText('Waiting for score changes to be sent')).toBeInTheDocument()
       );
-      expect(screen.getByRole('button', { name: 'Release results' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Post results' })).toBeDisabled();
 
       // The ack flips only the row's dirty flag: the displayed rows do not change.
       await replicatedEntriesTable.markAsSynced('e-class-open');
       await waitFor(() =>
-        expect(screen.getByRole('button', { name: 'Release results' })).toBeEnabled()
+        expect(screen.getByRole('button', { name: 'Post results' })).toBeEnabled()
       );
     });
 
@@ -349,7 +347,7 @@ describe('Results tab on the real replicated class rows', () => {
   });
 
   describe('a class row this device has not synced (MYK9-1113)', () => {
-    const SAVE_CHECK = { name: 'Release results' };
+    const SAVE_CHECK = { name: 'Post results' };
 
     /** The class has no check yet; the one-tap Release is ready to click. */
     async function renderUnchecked() {
@@ -403,7 +401,7 @@ describe('Results tab on the real replicated class rows', () => {
       );
 
       await waitFor(() => expect(screen.getByText(/Scores checked by you/)).toBeInTheDocument());
-      expect(screen.getByRole('button', { name: 'Release results' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Post results' })).toBeEnabled();
     });
 
     it('recovers from waiting when the queue empties without a table notice (Take theirs discard, upload ack)', async () => {
@@ -458,7 +456,7 @@ describe('Results tab on the real replicated class rows', () => {
       await replicatedClassesTable.resolveReplicationConflict('class-open', 'take-remote');
 
       await waitFor(() => expect(screen.getByText(/Scores checked by you/)).toBeInTheDocument());
-      expect(screen.getByRole('button', { name: 'Release results' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Post results' })).toBeEnabled();
       expect(screen.queryByText(/changed somewhere else/)).not.toBeInTheDocument();
     });
   });

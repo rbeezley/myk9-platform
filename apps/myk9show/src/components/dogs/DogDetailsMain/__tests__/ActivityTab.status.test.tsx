@@ -118,7 +118,7 @@ describe('ActivityTab upcoming-entry status line (2.B)', () => {
     try {
       render(<ActivityTab dogId="dog-1" dogName="Buddy" role="exhibitor" />);
       expect(screen.queryByText('preliminary')).not.toBeInTheDocument();
-      expect(screen.getByText('Release status unavailable')).toBeInTheDocument();
+      expect(screen.getByText('Posting status unavailable')).toBeInTheDocument();
     } finally {
       vi.useRealTimers();
     }

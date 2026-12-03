@@ -231,12 +231,15 @@ test('an owed entry is never reported as paid on My Shows or My Payments (MYK9-4
 
   // Money owed is stated per show (MYK9-2030): a show card with a balance shows
   // its own amount and Finish paying link (MYK9-2734), and there is no all-shows total row.
+  const payLink = page.getByRole('link', { name: /^Finish paying$/ });
   await expect(
-    page.getByRole('link', { name: /^Finish paying$/ }).first(),
+    payLink.first(),
     `${owed.length} own entries are pending with a fee, so a show card must offer Pay`
   ).toBeVisible({ timeout: 30000 });
+  // The amount must sit in the same balance strip as the link, not anywhere on the page.
+  const strip = page.locator('.myk9-entries-strip').filter({ has: payLink }).first();
   await expect(
-    page.getByText(/\$[\d,]+\.\d{2} in entry fees due/).first(),
+    strip.getByText(/\$[\d,]+\.\d{2} in entry fees due/),
     'the show card states the amount owed beside its Finish paying link'
   ).toBeVisible();
   await expect(page.getByRole('button', { name: /^Entry fees:/ })).toHaveCount(0);

@@ -167,12 +167,17 @@ function registerZoomReflowChecks(
         // 5. Money stays readable: a show's own balance strip (MYK9-2030), when
         //    the demo exhibitor owes anything, paints its amount and its Finish
         //    paying link (MYK9-2734) without truncating either.
+        //    Both are read from the same strip, so a page-wide match elsewhere
+        //    cannot stand in for the card's own amount.
+        const payLink = page.getByRole('link', { name: /^Finish paying$/ });
+        const strip = page.locator('.myk9-entries-strip').filter({ has: payLink }).first();
         const moneyChecks = [
-          ['Finish paying link', page.getByRole('link', { name: /^Finish paying$/ })],
-          ['amount owed', page.getByText(/\$[\d,]+\.\d{2} in entry fees due/)],
+          ['Finish paying link', strip.getByRole('link', { name: /^Finish paying$/ })],
+          ['amount owed', strip.getByText(/\$[\d,]+\.\d{2} in entry fees due/)],
         ] as const;
+        const owes = (await payLink.count()) > 0;
         for (const [label, locator] of moneyChecks) {
-          if ((await locator.count()) === 0) continue;
+          if (!owes) continue;
           const box = await locator.first().evaluate(element => {
             const rect = element.getBoundingClientRect();
             return {

@@ -53,16 +53,27 @@ export function ExhibitorClassCallout({
     !!trialTimezone &&
     isTrialDayAhead(parseLocalDateString(trialDate.slice(0, 10)), trialTimezone, new Date());
 
-  return isAfterClass ? (
-    <YourResults entries={myEntries} />
-  ) : (
-    <YourDogsInClass entries={myEntries} futureDay={futureDay} />
+  if (!isAfterClass) return <YourDogsInClass entries={myEntries} futureDay={futureDay} />;
+
+  // A dog with no result yet stays a queue row; it never reads "Not qualified" (MYK9-2715).
+  const withResult = myEntries.filter(entry => entry.hasResult);
+  const pending = myEntries.filter(entry => !entry.hasResult);
+  return (
+    <>
+      {withResult.length > 0 && <YourResults entries={withResult} />}
+      {pending.length > 0 && <YourDogsInClass entries={pending} futureDay={futureDay} />}
+    </>
   );
 }
 
 function YourDogsInClass({ entries, futureDay }: { entries: MyClassEntry[]; futureDay: boolean }) {
   // No place is read for a future day: the server answer would be unused.
-  const places = useMyEntryQueuePlaces(futureDay ? [] : entries.map(entry => entry.entryId));
+  // Only a dog waiting on the server's count can show one; others skip the poll.
+  const places = useMyEntryQueuePlaces(
+    futureDay
+      ? []
+      : entries.filter(entry => isAwaitingServerPlace(entry.queue)).map(entry => entry.entryId)
+  );
   const label = entries.length === 1 ? 'dog' : `${entries.length} dogs`;
 
   return (

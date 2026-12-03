@@ -15,6 +15,7 @@ import {
   type ShowRegistrationGroup,
 } from './showRegistrationProjection';
 import { getRegistrationReviewLabel } from './reviewStateLabels';
+import { formMoneyCovered } from './enrollmentPayment';
 import { EntryFormTrialClasses } from './EntryFormTrialClasses';
 import type { EntryQueueEmptyCopy } from './entryQueueEmptyState';
 
@@ -85,6 +86,8 @@ function paymentLabel(group: ShowRegistrationGroup): string {
   if (group.paymentStatus === PaymentStatus.REFUNDED) return 'Refunded';
   if (group.paymentStatus === PaymentStatus.PARTIAL_REFUND) return 'Partially refunded';
   if (group.paymentStatus === PaymentStatus.PENDING) {
+    // MYK9-2724: the form's own money decides, whatever its entries are stamped.
+    if (formMoneyCovered(group)) return 'No balance due';
     return group.attentionReasons.includes('payment_due') ? 'Payment due' : 'Not paid yet';
   }
 

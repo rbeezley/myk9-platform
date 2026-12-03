@@ -26,6 +26,23 @@ const STYLES = [
   'poster',
   'fieldGuide',
 ] as const;
+type ShowStyle = (typeof STYLES)[number];
+
+/**
+ * What proves a style really rendered, and where its Entry details live. A page that fell back to
+ * another style has no such root, and a missing root or section fails the test instead of letting
+ * another layout stand in. Heritage's section carries no id, so it is found by its heading.
+ */
+const STYLE_PAGE: Record<ShowStyle, { root: string; section: string; heading?: string }> = {
+  monogram: { root: '[data-monogram]', section: '[data-monogram] .mg-particulars' },
+  headline: { root: '[data-headline]', section: '[data-headline] #particulars' },
+  heritage: { root: '[data-heritage]', section: '', heading: 'Trial Particulars' },
+  banner: { root: '[data-banner]', section: '[data-banner] #particulars' },
+  gazette: { root: '[data-gazette]', section: '[data-gazette] #particulars' },
+  magazine: { root: '[data-magazine]', section: '[data-magazine] #particulars' },
+  poster: { root: '[data-poster]', section: '[data-poster] #particulars' },
+  fieldGuide: { root: '[data-field-guide]', section: '[data-field-guide] [id="§02"]' },
+};
 
 test.use({ viewport: PHONE });
 
@@ -138,14 +155,17 @@ async function openShowAsStyle(page: Page, showId: string, style: (typeof STYLES
 }
 
 /** Value cells of the Entry details / particulars list: `td`s, `dd`s and Monogram's value spans, with text. */
-async function clippedEntryDetailValues(page: Page) {
-  return page.evaluate(() => {
+async function clippedEntryDetailValues(page: Page, style: ShowStyle) {
+  return page.evaluate(spec => {
     const vw = document.documentElement.clientWidth;
-    const section =
-      document.querySelector('#particulars') ??
-      document.querySelector('[id="§02"]') ??
-      document.querySelector('.mg-particulars') ??
-      document.querySelector('main');
+    const root = document.querySelector(spec.root);
+    const section = !root
+      ? null
+      : spec.heading
+        ? ([...root.querySelectorAll('h1, h2, h3')]
+            .find(h => (h.textContent ?? '').includes(spec.heading!))
+            ?.closest('section') ?? null)
+        : document.querySelector(spec.section);
     const values = [
       ...(section?.querySelectorAll<HTMLElement>('td, dd, .mg-particulars__row > :last-child') ??
         []),
@@ -166,7 +186,7 @@ async function clippedEntryDetailValues(page: Page) {
       }
     }
     return { count: values.length, clipped };
-  });
+  }, STYLE_PAGE[style]);
 }
 
 for (const style of STYLES) {
@@ -179,9 +199,10 @@ for (const style of STYLES) {
       'Needs VITE_SUPABASE_URL + VITE_SUPABASE_ANON_KEY (apps/myk9show/.env).'
     );
     await openShowAsStyle(page, await pickPublishedShowId(), style);
-    // Positive control: the styled page rendered with a particulars list to measure.
+    // Positive control: this style's own root rendered, and its Entry details section has values.
+    await expect(page.locator(STYLE_PAGE[style].root).first()).toBeAttached({ timeout: 200_000 });
     await expect
-      .poll(async () => (await clippedEntryDetailValues(page)).count, { timeout: 200_000 })
+      .poll(async () => (await clippedEntryDetailValues(page, style)).count, { timeout: 200_000 })
       .toBeGreaterThan(0);
     // Some styles slide their sections in; measure once the page has settled, not mid-animation.
     await expect
@@ -195,7 +216,7 @@ for (const style of STYLES) {
       .toBeLessThanOrEqual(1)
       .catch(() => undefined);
 
-    const { clipped } = await clippedEntryDetailValues(page);
+    const { clipped } = await clippedEntryDetailValues(page, style);
     expect(clipped, 'every Entry details value is fully readable').toEqual([]);
     await expectNoHorizontalOverflow(page, `${style} show page`);
   });

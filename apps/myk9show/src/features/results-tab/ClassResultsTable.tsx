@@ -73,7 +73,13 @@ export function ClassResultsTable({
                   </span>
                 )}
               </TableCell>
-              <TableCell>{entry.resultLabel}</TableCell>
+              <TableCell>
+                {entry.resultLabel}
+                {/* Faults has no column on a phone, so it rides under the result. */}
+                <span className="block text-xs text-muted-foreground sm:hidden">
+                  Faults {entry.faults ?? 'None'}
+                </span>
+              </TableCell>
               <TableCell className="font-mono">{entry.timeLabel || '—'}</TableCell>
               <TableCell className="hidden sm:table-cell">{entry.faults ?? '—'}</TableCell>
               <TableCell>

@@ -76,7 +76,11 @@ export function FocusedClassHeader({
                 {title}
               </h2>
               {/* The status badge (and, where no card says them, the values) beside the name. */}
-              {summary && <div className="shrink-0 self-center whitespace-nowrap">{summary}</div>}
+              {summary && (
+                <div className="min-w-0 max-w-full shrink-0 self-center whitespace-nowrap">
+                  {summary}
+                </div>
+              )}
               <span
                 title={eyebrow}
                 className="max-w-full shrink-0 text-xs font-semibold uppercase tracking-[0.12em] text-primary"

@@ -139,17 +139,24 @@ export function buildClassChecklist(input: ClassChecklistInput): ClassChecklistI
       ? { detail: `${input.scoredCount} of ${input.entryCount} scored` }
       : {}),
   };
-  // A class confirmed empty never runs: it has no sheets, results or labels to print (the panel
-  // says "No dogs ran in this class"), so those steps are not offered.
-  const confirmedEmpty = isClassConfirmedEmpty({
-    entryCount: input.entryCount ?? undefined,
-    runListCount: input.runListCount ?? undefined,
-  });
-  if (confirmedEmpty) {
+  // A class confirmed empty never runs (MYK9-2693, plan D10 case a): nothing to start, score or
+  // print, and it owes no initials. Those steps are not applicable, not outstanding, so only the
+  // sign-off shows, already done, and Show Desk offers no "Next" whether or not it was marked
+  // complete.
+  if (
+    isClassConfirmedEmpty({
+      entryCount: input.entryCount ?? undefined,
+      runListCount: input.runListCount ?? undefined,
+    })
+  ) {
+    const wording = judgeSignOffWording(input.registryId);
     return [
-      { id: 'class-started', label: 'Class started', state: started },
-      scoring,
-      signatureStatus(input, countsKnown),
+      {
+        id: 'judge-signature',
+        label: wording.checklistLabel,
+        state: 'done',
+        detail: wording.checklistNoneDetail,
+      },
     ];
   }
   return [

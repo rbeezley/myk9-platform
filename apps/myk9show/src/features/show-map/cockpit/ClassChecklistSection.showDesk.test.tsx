@@ -65,25 +65,28 @@ describe('ClassChecklistSection on Show Desk (MYK9-2693)', () => {
     expect(screen.getByTestId('print-panel-subtitle')).toHaveTextContent(/^Container Novice A$/);
   });
 
-  it('offers no print step and no "Next: Print paperwork" for a class with no dogs', () => {
-    const source = fromPartial<SecretaryCockpitClass>({
-      id: 'c2',
-      trialId: 't1',
-      name: 'Container Novice',
-      lifecycle: 'complete',
-      entryCount: 0,
-      scoredCount: 0,
-      runListCount: 0,
-      wrapUpStatus: SHOW_MAP_WRAP_UP_STATUS.CLASS_READY_FOR_WRAP_UP,
-      registryId: 'AKC',
-    });
-    render(section(source, 'Container Novice B'));
-    expect(screen.getByTestId('class-checklist-summary')).not.toHaveTextContent(
-      'Next: Print paperwork'
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Show steps' }));
-    expect(screen.queryByText('Print paperwork')).toBeNull();
-    expect(screen.queryByText('Preliminary results')).toBeNull();
-    expect(screen.queryByText('Result labels')).toBeNull();
-  });
+  it.each(['complete', 'not-started'] as const)(
+    'offers no steps and no "Next" for a %s class with no dogs (plan D10 case a)',
+    lifecycle => {
+      const source = fromPartial<SecretaryCockpitClass>({
+        id: 'c2',
+        trialId: 't1',
+        name: 'Container Novice',
+        lifecycle,
+        entryCount: 0,
+        scoredCount: 0,
+        runListCount: 0,
+        ...(lifecycle === 'complete'
+          ? { wrapUpStatus: SHOW_MAP_WRAP_UP_STATUS.CLASS_READY_FOR_WRAP_UP }
+          : {}),
+        registryId: 'AKC',
+      });
+      render(section(source, 'Container Novice B'));
+      expect(screen.getByTestId('class-checklist-summary')).toHaveTextContent('all 1 done');
+      expect(screen.getByTestId('class-checklist-summary')).not.toHaveTextContent('Next:');
+      expect(screen.queryByRole('button', { name: /Set start time/ })).toBeNull();
+      expect(screen.queryByText('Preliminary results')).toBeNull();
+      expect(screen.queryByText('Result labels')).toBeNull();
+    }
+  );
 });

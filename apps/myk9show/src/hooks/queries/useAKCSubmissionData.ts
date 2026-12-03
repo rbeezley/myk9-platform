@@ -322,7 +322,10 @@ export function useAKCSubmissionData(showId: string) {
     enabled: !!showId && !!user,
     // MYK9-2703: who is in the class is a server fact a review decision changes, so the file is
     // read fresh each time the page opens rather than kept from an earlier visit.
+    // Dropped from the cache when the page closes, so a return shows loading (or the read's error),
+    // never the earlier file, until the fresh read lands.
     staleTime: 0,
+    gcTime: 0,
     refetchOnMount: 'always',
   });
 }

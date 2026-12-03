@@ -185,3 +185,30 @@ describe('useAKCSubmissionData: entries waiting for review (MYK9-2703)', () => {
     expect(countUnscoredAKCEntries(result.current.data!.entries)).toBe(1);
   });
 });
+
+describe('useAKCSubmissionData on a return to the page (MYK9-2703)', () => {
+  it('never offers the earlier file while the fresh read runs or after it fails', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const shared = ({ children }: { children: React.ReactNode }) =>
+      React.createElement(QueryClientProvider, { client }, children);
+    mockTables([entryRow('e-101', '101')]);
+
+    const first = renderHook(() => useAKCSubmissionData('show-1'), { wrapper: shared });
+    await waitFor(() => expect(first.result.current.isSuccess).toBe(true));
+    first.unmount();
+    await waitFor(() =>
+      expect(client.getQueryCache().find({ queryKey: ['akc-submission-data', 'show-1'] })).toBe(
+        undefined
+      )
+    );
+
+    mockSupabase.from.mockImplementation(() => {
+      throw new Error('offline');
+    });
+    const second = renderHook(() => useAKCSubmissionData('show-1'), { wrapper: shared });
+    expect(second.result.current.data).toBeUndefined();
+    expect(second.result.current.isLoading).toBe(true);
+    await waitFor(() => expect(second.result.current.isError).toBe(true));
+    expect(second.result.current.data).toBeUndefined();
+  });
+});

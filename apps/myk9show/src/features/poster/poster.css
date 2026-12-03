@@ -152,6 +152,12 @@
     padding: 4px 0 14px !important;
     overflow-wrap: anywhere;
   }
+
+  /* The footer's 2fr/1fr/1fr grid pushed the page past the phone edge. */
+  [data-poster] .po-footer-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 28px !important;
+  }
 }
 
 /* Mobile collapse — under 960px, two-column section heads stack and the
@@ -166,10 +172,6 @@
   [data-poster] .po-section-head {
     grid-template-columns: 1fr !important;
     gap: 16px !important;
-  }
-  [data-poster] .po-footer-grid {
-    grid-template-columns: minmax(0, 1fr) !important;
-    gap: 28px !important;
   }
   [data-poster] .po-section-title {
     font-size: 56px !important;

@@ -223,7 +223,7 @@
 
   [data-banner] .bn-fee {
     border-right: none !important;
-    border-bottom: 1px solid #d8d8d4;
+    border-bottom: 1px solid var(--bn-hair);
   }
 
   [data-banner] .bn-fee:last-child {

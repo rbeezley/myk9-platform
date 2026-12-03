@@ -9,6 +9,7 @@ import {
 import type { EntryManagementEntry } from '@/types/entry-management-types';
 import { PaymentStatus } from '@/types/show-registration-types';
 import { getEffectivePaymentStatus } from '@/utils/entryManagementUtils';
+import { resolvePaymentChannel } from '@/features/payments/paymentChannel';
 import type { WaitingList } from './types';
 
 /** One paid entry that is no longer running, waiting for a person to decide its refund. */
@@ -80,15 +81,32 @@ export function findEntryRefundsToDecide(
   return collect(entries, entryRefundInput);
 }
 
+const PAID_STATUSES: ReadonlySet<PaymentStatus> = new Set([
+  PaymentStatus.PAID_ONLINE,
+  PaymentStatus.PAID_BY_CHECK,
+  PaymentStatus.PAID_BY_CASH,
+]);
+
 /**
- * MYK9-2683: the entry was paid at the desk (check or cash) and nothing has been refunded on it or
- * its form. There is no card payment to refund or deny, so it is not a refund to decide; its
- * refund is recorded on the entry form, which is where the Pulls row sends the secretary.
+ * MYK9-2683: 'check' or 'cash' when the entry was paid at the desk and nothing has been refunded on
+ * it or its form; otherwise null. WHETHER it is paid comes from the status, HOW from the recorded
+ * method (`resolvePaymentChannel`): a check entry stored as the generic `paid` maps to
+ * `PAID_ONLINE`, which is a status, not a channel. There is no card payment to refund or deny, so
+ * it is not a refund to decide.
  */
-export function isDeskPaidUnrefunded(entry: EntryManagementEntry): boolean {
-  if ((entry.refundAmount ?? 0) > 0 || entry.refundedAt) return false;
+export function deskPaidUnrefundedChannel(entry: EntryManagementEntry): 'check' | 'cash' | null {
+  if ((entry.refundAmount ?? 0) > 0 || entry.refundedAt) return null;
   const status = getEffectivePaymentStatus(entry);
-  return status === PaymentStatus.PAID_BY_CHECK || status === PaymentStatus.PAID_BY_CASH;
+  if (!PAID_STATUSES.has(status)) return null;
+  const channel = resolvePaymentChannel({
+    paymentMethod: entry.paymentMethod,
+    paymentStatus: status,
+  });
+  return channel === 'check' || channel === 'cash' ? channel : null;
+}
+
+export function isDeskPaidUnrefunded(entry: EntryManagementEntry): boolean {
+  return deskPaidUnrefundedChannel(entry) !== null;
 }
 
 /**

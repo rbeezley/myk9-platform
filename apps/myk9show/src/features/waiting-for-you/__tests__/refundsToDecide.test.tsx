@@ -76,6 +76,20 @@ const entries: EntryManagementEntry[] = [
     paymentStatus: PaymentStatus.PAID_BY_CASH,
     paymentMethod: 'cash',
   }),
+  // Codex review on #4740: the generic `paid` maps to PAID_ONLINE; the recorded method is the
+  // channel, so these are desk-paid too.
+  entry('RemovedCheckGenericPaid', {
+    rawEntryStatus: 'withdrawn',
+    rawPaymentStatus: 'paid',
+    paymentStatus: PaymentStatus.PAID_ONLINE,
+    paymentMethod: 'check',
+  }),
+  entry('AbsentCashGenericPaid', {
+    rawEntryStatus: 'absent',
+    rawPaymentStatus: 'paid',
+    paymentStatus: PaymentStatus.PAID_ONLINE,
+    paymentMethod: 'cash',
+  }),
   // A desk refund recorded on the form: decided, off the list.
   entry('AbsentCashRefunded', {
     rawEntryStatus: 'absent',
@@ -121,6 +135,8 @@ describe('refunds to decide: the pill, the menu and the Pulls list agree (MYK9-2
       'Denied',
       'RemovedCheck',
       'AbsentCash',
+      'RemovedCheckGenericPaid',
+      'AbsentCashGenericPaid',
     ]);
     for (const row of findEntryRefundsToDecide(entries).rows) {
       expect(listed).toContain(row.entry.id);
@@ -151,22 +167,19 @@ describe('refunds to decide: the pill, the menu and the Pulls list agree (MYK9-2
     const undecided = denyButtons.filter(button => button.getAttribute('aria-pressed') !== 'true');
     expect(undecided).toHaveLength(pill?.count ?? -1);
     // MYK9-2683: a removal or no-show makes no refund promise the premium does not make.
-    expect(screen.getAllByText(/^Removed by the secretary$/)).toHaveLength(2);
-    // Two no-show summaries, plus the dog whose name is "Absent".
-    expect(screen.getAllByText(/^Absent$/)).toHaveLength(3);
+    expect(screen.getAllByText(/^Removed by the secretary$/)).toHaveLength(3);
+    // Three no-show summaries, plus the dog whose name is "Absent".
+    expect(screen.getAllByText(/^Absent$/)).toHaveLength(4);
     expect(screen.queryByText(/refund at the club's discretion/)).not.toBeInTheDocument();
-    // MYK9-2683: a desk-paid row records its refund on the entry form, never through Stripe.
-    const formLinks = screen.getAllByRole('link', { name: 'Record refund on entry form' });
-    expect(formLinks.map(link => link.getAttribute('href'))).toEqual([
-      '/shows/show-1/entries?registration=reg-RemovedCheck',
-      '/shows/show-1/entries?registration=reg-AbsentCash',
-    ]);
+    // MYK9-2683: a desk-paid row names its channel and offers no Stripe action. It does not link
+    // to the entry form, whose refund is form-wide and would refund the form's other classes.
     expect(
-      screen.getByText('Paid by check. For no refund, there is nothing to record.')
-    ).toBeInTheDocument();
+      screen.getAllByText('Paid by check, so there is no card refund to issue here')
+    ).toHaveLength(2);
     expect(
-      screen.getByText('Paid by cash. For no refund, there is nothing to record.')
-    ).toBeInTheDocument();
+      screen.getAllByText('Paid by cash, so there is no card refund to issue here')
+    ).toHaveLength(2);
+    expect(screen.queryByRole('link', { name: /entry form/i })).not.toBeInTheDocument();
   });
 
   it('the Pulls menu row carries the same count', () => {

@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -11,11 +10,8 @@ import {
   isRefundDecisionRpcMissing,
 } from '@/features/payments/denyPullRefundDecision';
 import { getSuggestedPullRefundDecision } from '@/features/payments/pullReconciliation';
-import { isDeskPaidUnrefunded } from '@/features/waiting-for-you';
+import { deskPaidUnrefundedChannel } from '@/features/waiting-for-you';
 import { refreshApp } from '@/services/pwa/refreshApp';
-import { PaymentStatus } from '@/types/show-registration-types';
-import { getEffectivePaymentStatus } from '@/utils/entryManagementUtils';
-import { deskOwedHref, formKeyOf } from './checkInDesk/deskAmountOwed';
 import { isStripeRefundable } from './refundEligibility';
 
 interface PullReconciliationActionsProps {
@@ -38,22 +34,15 @@ export function PullReconciliationActions({
   }
 
   if (!isStripeRefundable(entry)) {
-    // MYK9-2683: paid by check or cash. Nothing goes through Stripe: a refund the club gives is
-    // recorded on the entry form's payment menu, so the row opens that form.
-    if (isDeskPaidUnrefunded(entry)) {
-      const method =
-        getEffectivePaymentStatus(entry) === PaymentStatus.PAID_BY_CASH ? 'cash' : 'check';
+    // MYK9-2683: paid by check or cash, so nothing goes through Stripe. No link to the entry
+    // form: its refund is form-wide and marks every desk-paid class on the form refunded, not
+    // just this one. A per-class desk refund or no-refund record needs its own write path.
+    const deskChannel = deskPaidUnrefundedChannel(entry);
+    if (deskChannel) {
       return (
-        <div className="flex flex-col items-start gap-1">
-          <Button asChild size="sm" variant="outline" className="min-h-11">
-            <Link to={deskOwedHref(entry.showId, formKeyOf(entry))}>
-              Record refund on entry form
-            </Link>
-          </Button>
-          <span className="text-xs text-muted-foreground">
-            Paid by {method}. For no refund, there is nothing to record.
-          </span>
-        </div>
+        <span className="text-sm text-muted-foreground">
+          Paid by {deskChannel}, so there is no card refund to issue here
+        </span>
       );
     }
     return <span className="text-sm text-muted-foreground">No online payment</span>;

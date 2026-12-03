@@ -93,7 +93,7 @@ export function FinalCtaSection({
           style={{
             fontFamily: POSTER_DISPLAY_FAMILY,
             fontWeight: 400,
-            // 168 everywhere but a phone; poster.css shrinks it there (MYK9-2744).
+            // 168 on desktop; poster.css shrinks it under 960px (MYK9-2744).
             fontSize: 'var(--po-final-cta-size, 168px)',
             letterSpacing: '-0.05em',
             lineHeight: 0.82,

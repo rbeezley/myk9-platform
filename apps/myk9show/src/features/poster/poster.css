@@ -153,11 +153,6 @@
     overflow-wrap: anywhere;
   }
 
-  /* MYK9-2744: the 168px closing heading was clipped by its overflow-hidden section. */
-  [data-poster] [data-poster-final-cta] {
-    --po-final-cta-size: clamp(44px, 15vw, 96px);
-  }
-
   /* The footer's 2fr/1fr/1fr grid pushed the page past the phone edge. */
   [data-poster] .po-footer-grid {
     grid-template-columns: minmax(0, 1fr) !important;
@@ -184,6 +179,11 @@
   [data-poster] .po-hero-title-word,
   [data-poster] .po-hero-year {
     font-size: 80px !important;
+  }
+  /* MYK9-2744: the 168px closing heading was clipped by its overflow-hidden section on phones
+     and tablets ("Entries are closed." is the widest variant). */
+  [data-poster] [data-poster-final-cta] {
+    --po-final-cta-size: clamp(44px, 15vw, 96px);
   }
   [data-poster] .po-hero-bottom {
     grid-template-columns: 1fr !important;

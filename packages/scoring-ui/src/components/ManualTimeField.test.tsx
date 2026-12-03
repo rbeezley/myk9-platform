@@ -30,6 +30,24 @@ describe('ManualTimeField', () => {
     expect(onChange).toHaveBeenCalledWith('', expect.anything());
   });
 
+  it('keeps Tab order input, Clear, Use max time (visual order below sm)', () => {
+    render(
+      <ManualTimeField
+        label="Area 1"
+        inputId="area-1-time"
+        value="0:03.28"
+        onChange={vi.fn()}
+        ariaLabel="Area 1 time"
+        maxLabel="3:00"
+        onUseMax={vi.fn()}
+      />
+    );
+    const names = [...document.querySelectorAll('input, button')].map(
+      el => el.getAttribute('aria-label') ?? el.textContent
+    );
+    expect(names).toEqual(['Area 1 time', 'Clear Area 1 time', 'Use max time']);
+  });
+
   it('renders the same controls without a label (single area)', () => {
     render(
       <ManualTimeField

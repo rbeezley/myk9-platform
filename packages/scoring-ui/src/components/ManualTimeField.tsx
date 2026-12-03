@@ -9,7 +9,7 @@
  * The judge may type a time instead of (or to correct) the stopwatch, so this
  * stays on every sheet, one tap away whenever the timer is stopped. One compact
  * row of about 48px from sm up (label, input, Max, Use max time, clear button once there is a time);
- * below sm the input takes its own full-width line under label, Max and Use max time (MYK9-2714).
+ * below sm the input takes its own full-width line between label/Max and Use max time (MYK9-2714).
  * `problem` is the one line under the row saying why a Qualified cannot be saved (MYK9-2004).
  * Multi-area classes render one per area.
  */
@@ -53,13 +53,13 @@ export const ManualTimeField: React.FC<ManualTimeFieldProps> = ({
       {label && (
         <label
           htmlFor={inputId}
-          className="order-1 flex h-11 flex-shrink-0 items-center text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+          className="order-1 flex h-11 sm:order-none flex-shrink-0 items-center text-xs font-semibold uppercase tracking-wide text-muted-foreground"
         >
           {label}
         </label>
       )}
-      {/* Below sm the input drops to its own full-width line, under the label, Max and Use max time, so a time like 0:03.28 is readable (MYK9-2714). */}
-      <div className="order-4 w-full min-w-0 sm:order-2 sm:w-auto sm:flex-1">
+      {/* Below sm the input takes its own full-width line between the label/Max line and Use max time, so a time like 0:03.28 is readable (MYK9-2714). Only the non-focusable Max text is reordered, so Tab order (input, Clear, Use max time) matches the visual order at every width. */}
+      <div className="order-3 w-full min-w-0 sm:order-none sm:w-auto sm:flex-1">
         <DurationInput
           kind="search"
           id={inputId}
@@ -72,7 +72,7 @@ export const ManualTimeField: React.FC<ManualTimeFieldProps> = ({
         />
       </div>
       {maxLabel !== undefined && (
-        <span className="order-2 flex h-11 flex-shrink-0 items-center text-xs text-muted-foreground sm:order-3">
+        <span className="order-2 flex h-11 flex-shrink-0 items-center text-xs text-muted-foreground sm:order-none">
           Max: {maxLabel}
         </span>
       )}
@@ -80,7 +80,7 @@ export const ManualTimeField: React.FC<ManualTimeFieldProps> = ({
         <button
           type="button"
           onClick={onUseMax}
-          className="order-3 ml-auto flex h-11 flex-shrink-0 cursor-pointer items-center rounded-lg border-2 border-border px-2 text-xs font-semibold hover:bg-accent sm:order-4 sm:ml-0"
+          className="order-4 ml-auto flex h-11 flex-shrink-0 cursor-pointer items-center rounded-lg border-2 border-border px-2 text-xs font-semibold hover:bg-accent sm:order-none sm:ml-0"
         >
           Use max time
         </button>

@@ -1,7 +1,7 @@
 import { render, screen, within } from '@/test/utils/testUtils';
 import { FinancialReport } from '../FinancialReport';
 import { calculateFinancialReportTotals } from '../financialReportTotals';
-import { groupFinancialLinesByPayer } from '../financialReportSections';
+import { formatFinancialLineClass, groupFinancialLinesByPayer } from '../financialReportSections';
 import { PaymentStatus } from '@/types/show-registration-types';
 import type { ReportEntry } from '@/lib/reports/types';
 
@@ -243,5 +243,59 @@ describe('Financial Report sections by payer (MYK9-2723)', () => {
     );
 
     expect(sections.map(section => section.payer)).toEqual(['Payer name not available']);
+  });
+});
+
+// MYK9-2743: the dress-rehearsal UKC data shape stores one name for both A and B.
+describe('Financial Report Class column (MYK9-2743)', () => {
+  const ukc = (id: string, section: string, className = 'Vehicle Novice') =>
+    entry({
+      id,
+      callName: id,
+      className,
+      classElement: 'Vehicle',
+      classLevel: 'Novice',
+      classSection: section,
+      payerId: 'gina',
+      payerName: 'Gina Jones',
+    });
+
+  it('reads two UKC sections with one stored name differently, without moving any money', () => {
+    const rows = [ukc('a-dog', 'A'), ukc('b-dog', 'B')];
+
+    expect(rows.map(formatFinancialLineClass)).toEqual(['Vehicle Novice A', 'Vehicle Novice B']);
+    const totals = calculateFinancialReportTotals(rows);
+    expect(totals.lines).toHaveLength(2);
+    expect(groupFinancialLinesByPayer(totals.lines)).toHaveLength(1);
+    expect(totals.lines.reduce((sum, line) => sum + line.netRetained, 0)).toBe(60);
+  });
+
+  it('keeps the stored name when it agrees with element, level and section', () => {
+    expect(formatFinancialLineClass(ukc('x', 'B', 'Vehicle Novice B'))).toBe('Vehicle Novice B');
+    expect(
+      formatFinancialLineClass(
+        entry({
+          id: 'y',
+          callName: 'y',
+          className: 'Interior Advanced Preliminary',
+          classElement: 'Interior',
+          classLevel: 'Advanced',
+        })
+      )
+    ).toBe('Interior Advanced Preliminary');
+  });
+
+  it('composes from the fields when a class edit left a stale level in the stored name', () => {
+    expect(
+      formatFinancialLineClass(
+        entry({
+          id: 'z',
+          callName: 'z',
+          className: 'Interior Advanced',
+          classElement: 'Interior',
+          classLevel: 'Excellent',
+        })
+      )
+    ).toBe('Interior Excellent');
   });
 });

@@ -1,4 +1,4 @@
-import { buildFullClassLabel } from '@/features/_shared/classLabel';
+import { buildFullClassLabel, classNameMatchesFields } from '@/features/_shared/classLabel';
 import type { ReportEntry } from '@/lib/reports/types';
 import type { FinancialReportLine } from './financialReportTotals';
 
@@ -50,16 +50,21 @@ export function groupFinancialLinesByPayer(
 }
 
 /**
- * "Interior Novice B": the class's stored name, or element, level and section
- * when it has none. Only a class with none of these prints "Not set".
+ * "Interior Novice B": the class's stored name while it still agrees with the
+ * current element, level and section (it keeps the club's wording, and a
+ * suffix such as "Preliminary"); otherwise the shared label composed from
+ * those fields, so two UKC sections stored as "Vehicle Novice" read A and B
+ * and a name left stale by a class edit never prints. Only a class with none
+ * of these prints "Not set".
  */
 export function formatFinancialLineClass(entry: ReportEntry): string {
   const name = entry.className?.trim();
-  if (name) return name;
-  if (!entry.classElement && !entry.classLevel) return 'Not set';
+  const { classElement, classLevel, classSection } = entry;
+  if (name && classNameMatchesFields(name, classElement, classLevel, classSection)) return name;
+  if (!classElement && !classLevel) return name || 'Not set';
   return buildFullClassLabel(
-    { element: entry.classElement, level: entry.classLevel, section: entry.classSection },
+    { element: classElement, level: classLevel, section: classSection },
     '',
-    undefined
+    name
   );
 }

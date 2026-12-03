@@ -25,6 +25,12 @@ describe('printIframe', () => {
     expect(print).not.toHaveBeenCalled();
   });
 
+  it('does not print a whitespace-only body (every form skipped, MYK9-2721)', () => {
+    const print = vi.fn();
+    expect(printIframe(iframeRef('\n  \n', print))).toBe(false);
+    expect(print).not.toHaveBeenCalled();
+  });
+
   it('prints and returns true once the preview has content', () => {
     const print = vi.fn();
     expect(printIframe(iframeRef('<h1>Catalog</h1>', print))).toBe(true);

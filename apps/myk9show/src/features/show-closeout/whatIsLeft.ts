@@ -312,14 +312,20 @@ export function calculateWhatIsLeft(input: WhatIsLeftInput): WhatIsLeft {
     open: unscored.length > 0,
     closeConcern: `${plural(unscored.length, 'class still has', 'classes still have')} unscored entries.`,
   });
+  // MYK9-2752: counted in entries, the unit Show Desk's "Review N entries" uses, so the Finish
+  // list, the close step and Show Desk say the same number; the classes are the scope it links to.
+  const pendingEntryCount = pendingReview.reduce(
+    (sum, cls) => sum + Number(cls.pendingCount ?? 0),
+    0
+  );
   lines.push({
     key: 'pending-review',
     kind: 'pending-review',
-    label: `${plural(pendingReview.length, 'class', 'classes')} with entries waiting for review`,
-    count: pendingReview.length,
+    label: `${plural(pendingEntryCount, 'entry', 'entries')} waiting for review`,
+    count: pendingEntryCount,
     classIds: ids(pendingReview),
     open: pendingReview.length > 0,
-    closeConcern: `${plural(pendingReview.length, 'class still has', 'classes still have')} entries waiting for review.`,
+    closeConcern: `${plural(pendingEntryCount, 'entry is', 'entries are')} waiting for review.`,
   });
   // MYK9-2031: the marked catalog names the handler when it differs from the owner (AKC Scent Work
   // regulations ch. 3 sec. 36). MYK9-2733: one handler may really run two dogs, so this is

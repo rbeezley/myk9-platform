@@ -88,6 +88,8 @@ export interface ResultsClassRow {
   verifiedBy: string | null;
   /** Stored status is Completed: the only state in which the server accepts a check. */
   statusCompleted: boolean;
+  /** Entries on the class still waiting for review (MYK9-2752); out of `expectedCount`. */
+  pendingEntryCount?: number;
   /**
    * The canonical text of this class's results, built from the `results_line` of the very rows
    * this row was projected from. Hashing it gives the fingerprint of what is on screen, so a
@@ -391,7 +393,7 @@ export function buildResultsClassRows(input: BuildResultsClassRowsInput): Result
     new Map(input.trials.map(trial => [trial.id, trial.trialDate] as const))
   );
 
-  return drafts.map(({ cls, trial, registryId, state: baseState }) => {
+  return drafts.map(({ cls, trial, registryId, state: baseState, tally }) => {
     const identity = {
       name: cls.name ?? '',
       element: cls.element,
@@ -459,6 +461,7 @@ export function buildResultsClassRows(input: BuildResultsClassRowsInput): Result
       verifiedAt: input.verifiedByClassId?.get(cls.id)?.at ?? null,
       verifiedBy: input.verifiedByClassId?.get(cls.id)?.by ?? null,
       statusCompleted: isCompletedStatus(cls.status),
+      pendingEntryCount: tally?.pending ?? 0,
       resultsCanonical: canonicalOfDisplayedRows(allEntriesByClass.get(cls.id) ?? []),
       judgeSignedOffAt: state.judgeSignedOffAt ?? null,
       registryId,

@@ -215,7 +215,7 @@ describe('the old counts read the one calculation', () => {
     );
     expect(left.concerns).toEqual([
       '1 class still has unscored entries.',
-      '1 class still has entries waiting for review.',
+      '2 entries are waiting for review.',
       'No result submission has been recorded for this show.',
       '2 reportable incidents are still in the incident log.',
     ]);

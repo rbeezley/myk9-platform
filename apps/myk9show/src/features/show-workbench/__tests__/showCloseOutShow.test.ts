@@ -50,7 +50,7 @@ describe('showCloseOutShow helpers', () => {
       submissions: [{ status: 'submitted' }],
     });
 
-    expect(readiness.concerns).toEqual(['1 class still has entries waiting for review.']);
+    expect(readiness.concerns).toEqual(['2 entries are waiting for review.']);
   });
 
   it('treats sent or submitted result history as closeout submission evidence', () => {

@@ -56,9 +56,16 @@ export function useJudgeRecordEmail(input: {
   const inFlight = useRef(false);
   // Keyed to the judge and day it was sent for, so a changed judge never shows the last one's line.
   const sentKey = `${showId}|${judgeId}|${day}`;
-  const [sentState, setSent] = useState<{ key: string; email: string; sentAt: string } | null>(
-    null
-  );
+  const [sentState, setSent] = useState<{
+    key: string;
+    email: string;
+    /** For the "Emailed on" line only: the server's time, else this device's clock. */
+    sentAt: string;
+    /** The server's own time for this send, or null for a fresh one (never the device clock). */
+    serverSentAt: string | null;
+    /** The newest delivery row before this send, so an older failure is not read as this one's. */
+    priorRowId: string | null;
+  } | null>(null);
   const sent = sentState?.key === sentKey ? sentState : null;
 
   const email = sent?.email ?? recipient.data?.email ?? null;
@@ -74,7 +81,12 @@ export function useJudgeRecordEmail(input: {
     emails: [email, recipient.data?.lastSentTo],
   });
   const latestDelivery = delivery.data?.latest ?? null;
-  const failedRow = didNotArrive(latestDelivery, lastSentAt) ? latestDelivery : null;
+  const olderThanThisSend = Boolean(sent && latestDelivery?.id === sent.priorRowId);
+  const failedRow =
+    !olderThanThisSend &&
+    didNotArrive(latestDelivery, sent?.serverSentAt ?? recipient.data?.lastSentAt ?? null)
+      ? latestDelivery
+      : null;
   const notArrived = failedRow
     ? { to: failedRow.recipient, reason: didNotArriveReason(failedRow) }
     : null;
@@ -100,6 +112,8 @@ export function useJudgeRecordEmail(input: {
         key: sentKey,
         email: result.email,
         sentAt: result.sentAt ?? new Date().toISOString(),
+        serverSentAt: result.sentAt,
+        priorRowId: latestDelivery?.id ?? null,
       });
       void delivery.refetch();
     } catch (error) {

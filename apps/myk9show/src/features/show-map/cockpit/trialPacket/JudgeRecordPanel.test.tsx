@@ -249,6 +249,47 @@ describe("judge's record panel", () => {
     ).toBeInTheDocument();
   });
 
+  it('shows a failure that arrives after a send made in this dialog', async () => {
+    const user = userEvent.setup();
+    const relatedId = await judgeRecordRelatedId('show-1', 'id-Pat', '2026-12-07');
+    mocks.emailJudgeRecord.mockResolvedValue({
+      judgeName: 'Pat',
+      email: 'pat@example.com',
+      alreadySent: false,
+      sentAt: null,
+      linkExpiresAt: '2027-01-06T00:00:00.000Z',
+    });
+    renderPanel([row('a', 'Pat')]);
+    const send = await screen.findByRole('button', { name: 'Email the judge their record' });
+    await waitFor(() => expect(send).toBeEnabled(), BUILT);
+
+    // After the press the history holds the row the function wrote just before it answered,
+    // earlier than the device's clock, and the provider has already refused it.
+    mocks.fetchHistory.mockResolvedValue({
+      rows: [
+        {
+          id: 'log-new',
+          show_id: 'show-1',
+          source_kind: 'judge_record',
+          lifecycle_step_type: null,
+          related_id: relatedId,
+          recipient_name: null,
+          recipient_email: 'pat@example.com',
+          attempted_at: '2026-12-02T20:14:59.123456+00:00',
+          status_updated_at: '2026-12-02T20:15:05+00:00',
+          delivery_status: 'failed',
+          failure_summary: 'The provider suppressed this email.',
+        },
+      ],
+      nextCursor: null,
+    });
+    await user.click(send);
+
+    expect(await screen.findByText(/did not arrive/)).toBeInTheDocument();
+    expect(screen.queryByText(/Emailed on/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Send again' })).toBeNull();
+  });
+
   it('offers the PDF and no email for a judge with no email on file', async () => {
     mocks.previewJudgeRecipient.mockResolvedValue({
       judgeName: 'Pat',

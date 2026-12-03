@@ -60,7 +60,9 @@ export function didNotArrive(
   lastSentAt: string | null
 ): latest is EmailDeliveryHistoryRow {
   if (!latest || !NOT_ARRIVED.has(latest.status)) return false;
-  return !lastSentAt || latest.attemptedAt >= lastSentAt;
+  if (!lastSentAt) return true;
+  // Parsed, not compared as text: the RPC writes `+00:00` with microseconds, the function `Z`.
+  return new Date(latest.attemptedAt).getTime() >= new Date(lastSentAt).getTime();
 }
 
 /** Plain words for why it did not arrive, from the delivery history's own mapping. */

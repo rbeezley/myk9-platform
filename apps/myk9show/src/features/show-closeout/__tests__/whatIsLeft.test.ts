@@ -5,7 +5,7 @@ import type { ResultsClassRow } from '@/features/results-tab/buildResultsClassRo
 import type { ResultsClassPhase } from '@/features/results-tab/resultsNextAction';
 import { buildCloseoutReadiness } from '@/features/show-workbench/showCloseOutShow';
 import { calculateResultsRowsLeft } from '../fromResultsRows';
-import { calculateWhatIsLeft, countClassesForFilter, type WhatIsLeftClass } from '../whatIsLeft';
+import { calculateWhatIsLeft, type WhatIsLeftClass } from '../whatIsLeft';
 
 const RELEASED = '2026-11-01T20:00:00Z';
 
@@ -99,8 +99,6 @@ describe('calculateWhatIsLeft: a show with a cancelled class and a class with no
 
     expect(tab.unreleasedClassIds).toEqual(['open']);
     expect(tab.releasedAndInitialed).toBe(false);
-    expect(countClassesForFilter(tab, 'ready-to-release')).toBe(1);
-    expect(countClassesForFilter(tab, 'all')).toBe(4);
     expect(close.concerns).toEqual([]);
   });
 

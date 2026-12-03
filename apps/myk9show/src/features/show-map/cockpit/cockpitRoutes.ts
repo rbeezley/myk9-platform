@@ -151,26 +151,10 @@ export function getCockpitJudgeDayCatalogHref(input: {
   );
 }
 
-export function getCockpitResultsControlHref(input: {
-  showId: string;
-  trialId?: string;
-  classId?: string;
-  returnTo?: string;
-}): string {
-  const params = new URLSearchParams();
-  if (input.trialId) params.set('trialId', input.trialId);
-  if (input.classId) params.set('classId', input.classId);
-  const query = params.toString();
-  return withReturnTo(
-    `/shows/${encodeURIComponent(input.showId)}/results${query ? `?${query}` : ''}`,
-    input.returnTo
-  );
-}
-
 /** The id of the Results tab's "Finish the show" list, so a link can land on it. */
 export const FINISH_LIST_ANCHOR = 'finish-the-show';
 
-/** The "Finish the show" list at the top of the Results tab (MYK9-1945). */
+/** The "Finish the show" list at the top of the Finish tab (MYK9-1945, MYK9-2693). */
 export function getCockpitFinishListHref(input: { showId: string; returnTo?: string }): string {
   return withReturnTo(
     `/shows/${encodeURIComponent(input.showId)}/results#${FINISH_LIST_ANCHOR}`,
@@ -235,7 +219,7 @@ export function getShowDeskClassHref({
 
 /**
  * MYK9-2693: Show Desk listing exactly the classes a Finish line counted, on every day. One class
- * opens focused on its own day, the same link a class row uses.
+ * whose day is known opens focused on that day, the same link a class row uses.
  */
 export function getShowDeskClassSetHref({
   showId,
@@ -245,7 +229,7 @@ export function getShowDeskClassSetHref({
   classes: readonly { id: string; day?: string | null | undefined }[];
 }): string {
   const only = classes.length === 1 ? classes[0] : undefined;
-  if (only) return getShowDeskClassHref({ showId, classId: only.id, day: only.day });
+  if (only?.day) return getShowDeskClassHref({ showId, classId: only.id, day: only.day });
   return getShowHomeHref({ showId, state: { statuses: [], classIds: classes.map(c => c.id) } });
 }
 

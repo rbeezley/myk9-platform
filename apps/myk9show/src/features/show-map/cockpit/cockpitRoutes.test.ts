@@ -8,7 +8,6 @@ import {
   getCockpitJudgeDayCatalogHref,
   getCockpitPaperScoringHref,
   getCockpitReportHref,
-  getCockpitResultsControlHref,
   getCockpitSubmitResultsHref,
   getShowHomeHref,
   getShowHomeTrialHref,
@@ -163,17 +162,6 @@ describe('Show Desk context routes', () => {
       })
     ).toBe(
       `/shows/show-1/reports?trialId=trial-1&classId=class%2F1&report=result-labels&returnTo=${encodeURIComponent(returnTo)}`
-    );
-
-    expect(
-      getCockpitResultsControlHref({
-        showId: 'show-1',
-        trialId: 'trial-1',
-        classId: 'class/1',
-        returnTo,
-      })
-    ).toBe(
-      `/shows/show-1/results?trialId=trial-1&classId=class%2F1&returnTo=${encodeURIComponent(returnTo)}`
     );
 
     expect(getCockpitSubmitResultsHref({ showId: 'show-1', trialId: 'trial-1', returnTo })).toBe(
@@ -376,5 +364,11 @@ describe('getShowDeskClassSetHref (MYK9-2693)', () => {
     expect(
       getShowDeskClassSetHref({ showId: 's1', classes: [{ id: 'c1', day: '2026-07-20' }] })
     ).toBe(getShowDeskClassHref({ showId: 's1', classId: 'c1', day: '2026-07-20' }));
+  });
+
+  it('lists a lone class whose day is unknown instead of losing it', () => {
+    expect(getShowDeskClassSetHref({ showId: 's1', classes: [{ id: 'c1' }] })).toBe(
+      '/shows/s1?class=c1'
+    );
   });
 });

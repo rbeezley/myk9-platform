@@ -380,9 +380,10 @@ describe('SecretaryCockpit Results hand-off (MYK9-1032)', () => {
       { initialRoute: '/shows/show-1' }
     );
     const handoff = screen.getByTestId('cockpit-results-handoff');
-    expect(within(handoff).getByRole('link', { name: /results/i })).toHaveAttribute(
+    expect(handoff).toHaveTextContent('Every class is complete. The rest happens on Finish.');
+    expect(within(handoff).getByRole('link', { name: 'Finish' })).toHaveAttribute(
       'href',
-      '/shows/show-1/results'
+      '/shows/show-1/results#finish-the-show'
     );
   });
 });

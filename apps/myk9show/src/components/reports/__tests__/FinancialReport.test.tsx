@@ -178,8 +178,8 @@ describe('FinancialReport', () => {
 
     const row = screen.getByText('Acorn').parentElement!;
     const cells = [...row.querySelectorAll('td')].map(cell => cell.textContent);
-    expect(cells[3]).toBe('Paid By Check');
-    expect(cells[4]).toBe('Check');
+    expect(cells[4]).toBe('Paid By Check');
+    expect(cells[5]).toBe('Check');
     expect(screen.queryByText('Pending')).not.toBeInTheDocument();
     expect(screen.getByText('Net Retained: $35.00')).toBeInTheDocument();
   });

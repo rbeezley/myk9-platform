@@ -16,7 +16,19 @@ export const RINGSIDE_ALERT_SOURCE = 'ringside-conflicts';
 export const RINGSIDE_ALERT_DEDUPE_KEY = 'ringside-conflicts';
 export const RINGSIDE_ALERT_SUBJECT_PREFIX = '[myK9Show show day]';
 
+/** No new page within this long of the last row for this storm, resolved or not, so an operator
+ * pressing Resolve mid-storm is not re-paged by the next failing window (same rule as PR2b). */
+export const RINGSIDE_ALERT_COOLDOWN_MS = 30 * 60 * 1000;
+
 export interface RingsideAlertDeps {
+  /** Clock, for the cooldown. Defaults to Date.now. */
+  now?: () => number;
+  /** `created_at` (ISO) of the newest operator_alerts row for this source and dedupe key,
+   * resolved or not; null when there is none. */
+  lastAlertCreatedAt: (
+    source: string,
+    dedupeKey: string
+  ) => Promise<string | null | { error: string }>;
   /** True when a trial is live today in its own time zone (see `isLiveTrialToday`). */
   hasShowDayToday: () => Promise<boolean | { error: string }>;
   /** Writes the urgent row. A repeat of the same open row is a benign dedupe hit. */
@@ -42,6 +54,7 @@ export type RingsideAlertOutcome =
   | { status: 'no_check' }
   | { status: 'raised' }
   | { status: 'no_show_day' }
+  | { status: 'cooling_down' }
   | { status: 'resolved'; count: number }
   | { status: 'steady' }
   | { status: 'error'; message: string };
@@ -62,6 +75,32 @@ export function isLiveTrialToday(trial: TrialDayRow, nowMs: number): boolean {
   return (
     trial.date === calendarDateInTimeZone(new Date(nowMs), resolveShowTimeZone(trial.timezone))
   );
+}
+
+/** One page of candidate trials, rows `from`..`to` inclusive, as PostgREST `.range()` returns. */
+export type TrialPageFetcher = (
+  from: number,
+  to: number
+) => PromiseLike<{ data: unknown[] | null; error: { message: string } | null }>;
+
+const TRIAL_PAGE_SIZE = 1000;
+const TRIAL_PAGE_LIMIT = 50;
+
+/** Pages through the candidate trials (a response is capped at 1000 rows) until one is live
+ * today, or the end. An error when a page fails or the candidates outgrow the page limit. */
+export async function anyLiveTrialToday(
+  fetchPage: TrialPageFetcher,
+  nowMs: number
+): Promise<boolean | { error: string }> {
+  for (let page = 0; page < TRIAL_PAGE_LIMIT; page++) {
+    const from = page * TRIAL_PAGE_SIZE;
+    const { data, error } = await fetchPage(from, from + TRIAL_PAGE_SIZE - 1);
+    if (error) return { error: error.message };
+    const rows = (data ?? []) as TrialDayRow[];
+    if (rows.some(row => isLiveTrialToday(row, nowMs))) return true;
+    if (rows.length < TRIAL_PAGE_SIZE) return false;
+  }
+  return { error: 'more candidate trials than were read' };
 }
 
 /** HTML-escape a value that came from a probe. */
@@ -101,6 +140,13 @@ export async function runRingsideConflictAlert(
     const live = await deps.hasShowDayToday();
     if (typeof live === 'object') return { status: 'error', message: live.error };
     if (!live) return { status: 'no_show_day' };
+
+    const last = await deps.lastAlertCreatedAt(RINGSIDE_ALERT_SOURCE, RINGSIDE_ALERT_DEDUPE_KEY);
+    if (last !== null && typeof last === 'object') return { status: 'error', message: last.error };
+    const nowMs = (deps.now ?? Date.now)();
+    if (last !== null && nowMs - Date.parse(last) < RINGSIDE_ALERT_COOLDOWN_MS) {
+      return { status: 'cooling_down' };
+    }
 
     const { insertOutcome } = await deps.raiseAlert(
       'Scoring conflicts during a live show',

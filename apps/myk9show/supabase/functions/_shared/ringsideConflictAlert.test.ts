@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  anyLiveTrialToday,
   isLiveTrialToday,
   RINGSIDE_ALERT_DEDUPE_KEY,
   RINGSIDE_ALERT_SOURCE,
@@ -22,18 +23,76 @@ function check(overrides: Partial<SnapshotCheck> = {}): SnapshotCheck {
   };
 }
 
+const NOW = Date.parse('2026-12-03T18:00:00Z');
+
 function harness(live: boolean | { error: string } = true, resolved = 1) {
   const raiseAlert = vi.fn().mockResolvedValue({ insertOutcome: 'inserted' });
   const resolveAlert = vi.fn().mockResolvedValue(resolved);
   const hasShowDayToday = vi.fn().mockResolvedValue(live);
+  const lastAlertCreatedAt = vi.fn().mockResolvedValue(null);
   return {
     raiseAlert,
     resolveAlert,
     hasShowDayToday,
+    lastAlertCreatedAt,
     run: (checks: SnapshotCheck[]) =>
-      runRingsideConflictAlert(checks, { hasShowDayToday, raiseAlert, resolveAlert }),
+      runRingsideConflictAlert(checks, {
+        now: () => NOW,
+        hasShowDayToday,
+        lastAlertCreatedAt,
+        raiseAlert,
+        resolveAlert,
+      }),
   };
 }
+
+describe('ringside alert cooldown', () => {
+  it('does not raise when a row for this storm was created in the last 30 minutes, resolved or not', async () => {
+    const h = harness(true);
+    h.lastAlertCreatedAt.mockResolvedValue(new Date(NOW - 10 * 60_000).toISOString());
+    expect(await h.run([check()])).toEqual({ status: 'cooling_down' });
+    expect(h.raiseAlert).not.toHaveBeenCalled();
+  });
+
+  it('raises when the newest row is older than 30 minutes', async () => {
+    const h = harness(true);
+    h.lastAlertCreatedAt.mockResolvedValue(new Date(NOW - 31 * 60_000).toISOString());
+    expect(await h.run([check()])).toEqual({ status: 'raised' });
+  });
+
+  it('reports a failed cooldown read without raising', async () => {
+    const h = harness(true);
+    h.lastAlertCreatedAt.mockResolvedValue({ error: 'boom' });
+    expect(await h.run([check()])).toEqual({ status: 'error', message: 'boom' });
+    expect(h.raiseAlert).not.toHaveBeenCalled();
+  });
+});
+
+describe('anyLiveTrialToday', () => {
+  const live = { date: '2026-12-03', timezone: 'America/Chicago', status: 'upcoming' };
+  const stale = { date: '2026-12-01', timezone: 'America/Chicago', status: 'upcoming' };
+  const full = (row: unknown) => Array.from({ length: 1000 }, () => row);
+
+  it('finds a live trial on a later page', async () => {
+    const fetchPage = vi
+      .fn()
+      .mockResolvedValueOnce({ data: full(stale), error: null })
+      .mockResolvedValueOnce({ data: [live], error: null });
+    expect(await anyLiveTrialToday(fetchPage, NOW)).toBe(true);
+    expect(fetchPage).toHaveBeenNthCalledWith(1, 0, 999);
+    expect(fetchPage).toHaveBeenNthCalledWith(2, 1000, 1999);
+  });
+
+  it('is false after the last short page with no live trial', async () => {
+    const fetchPage = vi.fn().mockResolvedValue({ data: [stale], error: null });
+    expect(await anyLiveTrialToday(fetchPage, NOW)).toBe(false);
+  });
+
+  it('reports a page failure', async () => {
+    const fetchPage = vi.fn().mockResolvedValue({ data: null, error: { message: 'down' } });
+    expect(await anyLiveTrialToday(fetchPage, NOW)).toEqual({ error: 'down' });
+  });
+});
 
 describe('runRingsideConflictAlert', () => {
   it('raises one platform-level urgent row while a show is on today', async () => {

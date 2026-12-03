@@ -30,11 +30,7 @@ import type { HealthCheckRunMode } from '../_shared/healthCheckCadence.ts';
 import { readPlatformSettingsRowCount } from '../_shared/platformSettingsChecks.ts';
 import { PUBLIC_LISTING_STATUSES, readListedShows } from '../_shared/strayShowChecks.ts';
 import { alertAdmin, resolveOperatorAlerts } from '../_shared/alertAdmin.ts';
-import {
-  isLiveTrialToday,
-  runRingsideConflictAlert,
-  type TrialDayRow,
-} from '../_shared/ringsideConflictAlert.ts';
+import { anyLiveTrialToday, runRingsideConflictAlert } from '../_shared/ringsideConflictAlert.ts';
 import { alertWasEmailed } from '../_shared/alertAdminCore.ts';
 import {
   LIVE_CLUB_SHOW_STATUSES,
@@ -255,23 +251,38 @@ async function runRingsideConflictPage(checks: SnapshotCheck[]): Promise<void> {
   const outcome = await runRingsideConflictAlert(checks, {
     hasShowDayToday: async () => {
       // Trials dated within a day either side of today (UTC) cover every time zone's
-      // "today"; isLiveTrialToday then settles it in each trial's own zone and status.
+      // "today"; anyLiveTrialToday then settles it in each trial's own zone and status.
       // shows.status is never in_progress, so the trial is the signal.
       const day = 86_400_000;
       const now = Date.now();
       const lo = new Date(now - day).toISOString().slice(0, 10);
       const hi = new Date(now + day).toISOString().slice(0, 10);
+      return anyLiveTrialToday(
+        (from, to) =>
+          supabase
+            .from('trials')
+            .select('id, date, timezone, status, shows!inner(id)')
+            .is('deleted_at', null)
+            .gte('date', lo)
+            .lte('date', hi)
+            .in('status', ['upcoming', 'in_progress'])
+            .is('shows.deleted_at', null)
+            .not('shows.status', 'in', '(draft,cancelled,completed)')
+            .order('id', { ascending: true })
+            .range(from, to),
+        now
+      );
+    },
+    lastAlertCreatedAt: async (source, dedupeKey) => {
       const { data, error } = await supabase
-        .from('trials')
-        .select('date, timezone, status, shows!inner(id)')
-        .is('deleted_at', null)
-        .gte('date', lo)
-        .lte('date', hi)
-        .is('shows.deleted_at', null)
-        .not('shows.status', 'in', '(draft,cancelled,completed)')
-        .limit(1000);
+        .from('operator_alerts')
+        .select('created_at')
+        .eq('source', source)
+        .eq('dedupe_key', dedupeKey)
+        .order('created_at', { ascending: false })
+        .limit(1);
       if (error) return { error: error.message };
-      return (data ?? []).some(row => isLiveTrialToday(row as TrialDayRow, now));
+      return data?.[0]?.created_at ?? null;
     },
     raiseAlert: async (subject, html, opts) => {
       const { insertOutcome } = await alertAdmin(subject, html, opts);

@@ -262,6 +262,10 @@ test('captures the Results scene on the secretaryâ€™s desktop and the exhibitorâ
       const places = await detail.locator('tbody tr td:first-child').allInnerTexts();
       expect(places.map(text => text.trim())).toEqual(['1', '2', '3']);
       const table = detail.locator('div.overflow-x-auto').first();
+      // The Post button settles first: the Release frame reuses this image, and waits for the
+      // same enabled button, so the two screens match pixel for pixel.
+      await expect(checkScores).toBeEnabled({ timeout: 30_000 });
+      await waitForToastsToLeave(desk);
       await alignResultsPanes(desk);
       await shoot('desk', desk, deskShots, 'class', { table });
     });
@@ -294,6 +298,7 @@ test('captures the Results scene on the secretaryâ€™s desktop and the exhibitorâ
     const release = bar.getByRole('button', { name: 'Post and print results' });
     await stage('the Release button', desk, async () => {
       await expect(release).toBeEnabled({ timeout: 30_000 });
+      await waitForToastsToLeave(desk);
       await alignResultsPanes(desk);
       // The button's own card, the smallest block around it that is wider than the button.
       // Nothing on screen changes between the placements and the Release button, so the frame

@@ -71,8 +71,10 @@ export interface ArmbandLabelDataResult {
   wifiNetwork: string | null;
   wifiPassword: string | null;
   isLoading: boolean;
-  /** The entries read failed, so freshness is unknown and no label may print (MYK9-2739). */
+  /** The entries read failed and there is no earlier copy, so nothing can print (MYK9-2739). */
   isError: boolean;
+  /** The latest read failed but an earlier one exists: labels use that copy (MYK9-2739). */
+  usingCachedCopy: boolean;
 }
 
 export function useArmbandLabelData(showId: string | undefined): ArmbandLabelDataResult {
@@ -156,7 +158,8 @@ export function useArmbandLabelData(showId: string | undefined): ArmbandLabelDat
   // Same for the entries read itself: on reopen the cached rows may predate a pull, so
   // nothing is built from them until this open's read has settled (MYK9-2739).
   const entriesSettling = !!showId && (entriesPending || entriesFetching);
-  const entriesWithheld = heldPending || entriesSettling || entriesError;
+  const entriesWithheld = heldPending || entriesSettling;
+  const hasCachedRows = entriesRaw !== undefined;
 
   const { data: venueWifi, isLoading: wifiLoading } = useShowVenueWifi(showId ?? null);
 
@@ -182,6 +185,7 @@ export function useArmbandLabelData(showId: string | undefined): ArmbandLabelDat
     wifiNetwork: venueWifi?.venueWifiNetwork ?? null,
     wifiPassword: venueWifi?.venueWifiPassword ?? null,
     isLoading: wifiLoading || heldPending || entriesSettling,
-    isError: entriesError,
+    isError: entriesError && !hasCachedRows,
+    usingCachedCopy: entriesError && hasCachedRows,
   };
 }

@@ -71,6 +71,7 @@ export const ArmbandLabelsReport: React.FC<ArmbandLabelsReportProps> = ({
     wifiPassword,
     isLoading,
     isError,
+    usingCachedCopy,
   } = useArmbandLabelData(showId);
   const template = LABEL_TEMPLATES[templateId];
   // A skip saved for a bigger sheet never runs past this one (MYK9-2073).
@@ -253,6 +254,11 @@ export const ArmbandLabelsReport: React.FC<ArmbandLabelsReportProps> = ({
 
   return (
     <div className="w-full max-w-[8.5in] mx-auto">
+      {usingCachedCopy && (
+        <p role="status" className="mb-3 text-sm text-muted-foreground">
+          Could not check for changes from other devices. These labels use this device&apos;s copy.
+        </p>
+      )}
       <LabelSetupSection>
         <ArmbandLabelChoiceControls
           scope={scope}

@@ -191,10 +191,11 @@ describe('useArmbandLabelData entries awaiting a registration number', () => {
     const { result } = renderHook(() => useArmbandLabelData('show-1'), { wrapper });
     await waitFor(() => expect(result.current.isError).toBe(true), { timeout: 4000 });
     expect(result.current.isLoading).toBe(false);
+    expect(result.current.usingCachedCopy).toBe(false);
     expect(result.current.entries).toEqual([]);
   });
 
-  it('a failed reopen read withholds the cached rows and reports the error', async () => {
+  it('a failed reopen read prints the cached rows minus a replica-only pull, and says it used the cached copy', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const shared = ({ children }: { children: React.ReactNode }) => (
       <QueryClientProvider client={client}>{children}</QueryClientProvider>
@@ -206,9 +207,14 @@ describe('useArmbandLabelData entries awaiting a registration number', () => {
     first.unmount();
 
     state.entriesError = { message: 'Failed to fetch' };
+    state.replicaRows = [{ id: 'held', entryStatus: 'confirmed', checkInStatus: 'pulled' }];
     const second = renderHook(() => useArmbandLabelData('show-1'), { wrapper: shared });
-    await waitFor(() => expect(second.result.current.isError).toBe(true), { timeout: 4000 });
-    expect(second.result.current.entries).toEqual([]);
+    await waitFor(() => expect(second.result.current.usingCachedCopy).toBe(true), {
+      timeout: 4000,
+    });
+    expect(second.result.current.isError).toBe(false);
+    expect(second.result.current.isLoading).toBe(false);
+    expect(second.result.current.entries.map(e => e.id)).toEqual(['ok']);
   });
 
   it('drops a label whose pull is only in the replica (queued offline)', async () => {

@@ -3,7 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { ArmbandLabelsReport } from '../ArmbandLabelsReport';
 import type { ArmbandLabelEntry } from '@/lib/labels/armbandLabelTypes';
 
-const readState = vi.hoisted(() => ({ isError: false }));
+const readState = vi.hoisted(() => ({ isError: false, usingCachedCopy: false }));
 
 vi.mock('@/hooks/queries/useArmbandLabelData', () => ({
   useArmbandLabelData: () => ({
@@ -37,6 +37,7 @@ vi.mock('@/hooks/queries/useArmbandLabelData', () => ({
     wifiPassword: null,
     isLoading: false,
     isError: readState.isError,
+    usingCachedCopy: readState.usingCachedCopy,
   }),
 }));
 
@@ -83,6 +84,18 @@ describe('ArmbandLabelsReport', () => {
       expect(screen.queryByText('No entries with armbands assigned for this show')).toBeNull();
     } finally {
       readState.isError = false;
+    }
+  });
+
+  it('keeps the labels and shows a notice when the check failed but a cached copy was used', () => {
+    readState.usingCachedCopy = true;
+    try {
+      render(<ArmbandLabelsReport showId="test-show-id" scope={showScope} />);
+      expect(screen.getByText(/Could not check for changes from other devices/)).toBeTruthy();
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(screen.getAllByTestId('label-preview-cell').length).toBeGreaterThan(0);
+    } finally {
+      readState.usingCachedCopy = false;
     }
   });
 

@@ -489,6 +489,24 @@ describe('computeShowDeskPendingSignals', () => {
         expect(signalFor([entryOn('e1', refunded)])?.count).toBe(1);
       });
 
+      it('counts a move-up destination under its source order, as the Entries list groups it', () => {
+        const order = (id: string, extra: Record<string, unknown> = {}) => ({
+          id,
+          class_id: 'class-active',
+          stripe_payment_intent_id: 'pi_1',
+          entry_status: 'accepted',
+          check_in_status: 'checked-in',
+          payment_status: 'pending',
+          ...extra,
+        });
+        const signal = signalFor([
+          order('e1'),
+          order('e2'),
+          order('e3', { stripe_payment_intent_id: null, moved_from_entry_id: 'e2' }),
+        ]);
+        expect(signal?.count).toBe(1);
+      });
+
       it('counts each owing form once', () => {
         const a = form(0);
         const b = { ...form(30), id: 'form-2' };

@@ -556,4 +556,10 @@ describe('payment-due queue counts forms that still owe (MYK9-2724)', () => {
     expect(getShowRegistrationQueueCounts(groups)['payment-due']).toBe(0);
     expect(selectShowRegistrationQueue(groups, ['payment-due'])).toEqual([]);
   });
+
+  it('shows a covered form as settled in every view, not only the queue', () => {
+    const [group] = groupEntriesByShowRegistration(form(60));
+    expect(group?.attentionReasons).not.toContain('payment_due');
+    expect(group?.recommendedAction.id).toBe('view-registration');
+  });
 });

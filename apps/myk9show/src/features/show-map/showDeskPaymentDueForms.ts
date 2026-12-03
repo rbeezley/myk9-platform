@@ -1,4 +1,7 @@
-import { classifyRawEntryAttention } from '@/features/entry-operations/attentionClassification';
+import {
+  classifyRawEntryAttention,
+  resolveRawMoneyEntry,
+} from '@/features/entry-operations/attentionClassification';
 import type { RawOperationalEntryInput } from '@/features/entry-operations/attentionClassification';
 import { formMoneyCovered } from '@/components/entries/management/enrollmentPayment';
 import type { EntryLike } from './attention';
@@ -62,8 +65,12 @@ export function countFormsOwingPayment(entries: readonly PaymentDueEntryLike[]):
       entries as readonly RawOperationalEntryInput[]
     ).includes('payment_due');
     if (!due) return;
-    const key = formKey(entry, index);
-    if (!covered.has(key)) covered.set(key, rawFormCovered(entry));
+    // A move-up destination is money-neutral: its form is the source's (MYK9-639), as the
+    // Entries list groups it after `withEntryManagementMoneyRoots`.
+    const moneyEntry = resolveRawMoneyEntry(entry, entries as readonly RawOperationalEntryInput[]);
+    const root = moneyEntry as PaymentDueEntryLike;
+    const key = formKey(root, index);
+    if (!covered.has(key)) covered.set(key, rawFormCovered(root));
     if (!covered.get(key)) owing.add(key);
   });
   return owing.size;

@@ -1,3 +1,5 @@
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { render, screen } from '@/test/utils/testUtils';
 import { ShowCatalog } from '../ShowCatalog';
 import { JudgesSchedule } from '../JudgesSchedule';
@@ -109,30 +111,31 @@ describe('pre-show reports leave out withdrawn, pulled and moved entries (MYK9-2
     expect(screen.getByText('Total # of Entries at closing:').nextSibling).toHaveTextContent('5');
   });
 
-  it('Transfer Form prints nothing for a withdrawn or moved entry or an empty class', () => {
-    const { unmount: u1 } = render(
+  it('Transfer Form renders no page for a withdrawn or moved entry or an empty class', () => {
+    const forDog = (name: string) => (
       <AKCScentWorkTransferFormPreview
         {...props}
-        dogId="dog-Rosie"
-        entries={entries.filter(e => e.callName === 'Rosie')}
+        dogId={`dog-${name}`}
+        entries={entries.filter(e => e.callName === name)}
       />
     );
-    expect(screen.queryByText('Class From:')).not.toBeInTheDocument();
-    expect(screen.getByText(/No live entries/)).toBeInTheDocument();
-    u1();
+    const markup = (node: React.ReactElement) => renderToStaticMarkup(node);
 
-    const { unmount: u2 } = render(<AKCScentWorkTransferFormPreview {...props} entries={[]} />);
-    expect(screen.queryByText('Class From:')).not.toBeInTheDocument();
-    u2();
+    expect(markup(forDog('Rosie'))).toBe('');
+    expect(markup(<AKCScentWorkTransferFormPreview {...props} entries={[]} />)).toBe('');
+    expect(markup(forDog('Buddy'))).toContain('Class From:');
+  });
 
-    render(
+  it('an All classes print joins one live page and no page for the empty class', () => {
+    const live = renderToStaticMarkup(
       <AKCScentWorkTransferFormPreview
         {...props}
-        dogId="dog-Buddy"
-        entries={entries.filter(e => e.callName === 'Buddy')}
+        entries={entries.filter(e => e.classId === 'c1')}
       />
     );
-    expect(screen.getByText('Class From:')).toBeInTheDocument();
+    const empty = renderToStaticMarkup(<AKCScentWorkTransferFormPreview {...props} entries={[]} />);
+    const document = [live, empty].join('');
+    expect(document.match(/class="report-page"/g)).toHaveLength(1);
   });
 });
 
@@ -199,6 +202,6 @@ describe('AKC Entry Form pages (MYK9-2721)', () => {
         }}
       />
     );
-    expect(screen.getByText('No entries found for this selection.')).toBeInTheDocument();
+    expect(document.body.textContent).toBe('');
   });
 });

@@ -65,6 +65,8 @@ type EntryRow = {
   id: string;
   handler: string | null;
   handler_id: string | null;
+  entry_status?: string;
+  check_in_status?: string;
 };
 
 function routeTables(
@@ -126,6 +128,24 @@ describe('useEntryFormData resolves the handler person for the junior fields', (
     expect(dog.handler).toBe('Chris Kid');
     expect(dog.handlerDateOfBirth).toBe('2012-04-02');
     expect(dog.handlerJuniorHandlerNumbers).toEqual({ AKC: 'KID-NUMBER' });
+  });
+
+  it('takes the handler from a live entry, not a pulled or withdrawn one (MYK9-2721)', async () => {
+    routeTables(
+      [
+        { id: 'entry-a', handler: 'Chris Kid', handler_id: KID.id, check_in_status: 'pulled' },
+        { id: 'entry-b', handler: 'Pat Withdrawn', handler_id: null, entry_status: 'withdrawn' },
+        { id: 'entry-c', handler: 'Sarah Owner', handler_id: null, entry_status: 'confirmed' },
+      ],
+      [SARAH, KID]
+    );
+    const { result } = renderEntryFormData();
+    await waitFor(() => expect(result.current.dogs).toHaveLength(1));
+
+    const dog = result.current.dogs[0]!;
+    // The only live entry is owner-handled, so no separate handler prints.
+    expect(dog.handler).toBeNull();
+    expect(dog.handlerJuniorHandlerNumbers).not.toEqual({ AKC: 'KID-NUMBER' });
   });
 
   it('prints an ID-only assigned handler instead of the dog owner', async () => {

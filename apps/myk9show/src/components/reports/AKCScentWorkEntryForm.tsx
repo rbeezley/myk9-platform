@@ -449,8 +449,7 @@ export const AKCScentWorkEntryForm: React.FC<ReportProps> = ({
     );
   }
 
-  const formDogs = dogsWithLiveEntries(dogs);
-  if (formDogs.length === 0) {
+  if (dogs.length === 0) {
     return (
       <div className="report-page">
         <p style={{ color: '#888', textAlign: 'center', paddingTop: '2in' }}>
@@ -460,7 +459,9 @@ export const AKCScentWorkEntryForm: React.FC<ReportProps> = ({
     );
   }
 
-  const sortedDogs = sortEntryFormDogs(formDogs, sortOrder);
+  // Every dog withdrawn, pulled or moved: no page at all, not a message page.
+  const sortedDogs = sortEntryFormDogs(dogsWithLiveEntries(dogs), sortOrder);
+  if (sortedDogs.length === 0) return null;
 
   return (
     <>

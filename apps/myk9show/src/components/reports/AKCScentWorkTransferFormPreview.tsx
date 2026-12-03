@@ -26,13 +26,8 @@ export const AKCScentWorkTransferFormPreview: React.FC<ReportProps> = ({
   entries,
 }) => {
   const entry = selectEntry(entries, dogId);
-  if (!entry) {
-    return (
-      <div className="report-page">
-        <p className="catalog-empty">No live entries need a transfer form for this selection.</p>
-      </div>
-    );
-  }
+  // Nothing to print: render no page at all, so "All classes" does not spend a sheet on it.
+  if (!entry) return null;
   const trialDate = trial?.date ? formatReportDate(trial.date) : '___________';
   const classFrom = formatClassName(classData) || '___________';
 

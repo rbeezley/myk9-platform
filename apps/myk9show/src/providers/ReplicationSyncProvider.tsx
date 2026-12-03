@@ -271,6 +271,12 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
       // A null session that is not SIGNED_OUT is a refresh that failed offline, not a sign-out:
       // queued changes keep their owner and send on reconnect (MYK9-1992).
       setIsAuthenticated(!!resolveSessionUser(event, session));
+      // One user's download-failure history never carries to the next (MYK9-2748).
+      if (event === 'SIGNED_OUT') {
+        failedDownloadTablesRef.current = new Set();
+        if (downloadFollowUpTimerRef.current) clearTimeout(downloadFollowUpTimerRef.current);
+        downloadFollowUpTimerRef.current = null;
+      }
       // The refresh that was failing has landed (or a sign-in did): run the sync deferred for want of
       // a session. A reconnect needs no case here: its own trigger re-reads the session.
       if (
@@ -511,26 +517,31 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
         // lists when data exists in the database but couldn't be fetched
         // (RLS rejection, network blip, auth race). Mirrors the mutation-failure
         // toast added after the 2026-04-16 RLS data-loss incident.
-        // A table's first failure waits for the next automatic pass (MYK9-2748).
-        const { toastable, failedTables } = tallyDownloadFailures(
-          downloadFailures,
-          failedDownloadTablesRef.current,
-          selectedNames
-        );
-        failedDownloadTablesRef.current = failedTables;
-        // A full pass retried every table, so a pending follow-up is moot. A first-time failure
-        // gets ONE follow-up pass shortly, so a real failure toasts within seconds whatever the
-        // poll cadence. The follow-up's own failures are no longer first-time: no loop.
-        if (!targets && downloadFollowUpTimerRef.current) {
-          clearTimeout(downloadFollowUpTimerRef.current);
-          downloadFollowUpTimerRef.current = null;
-        }
-        if (downloadFailures.length > toastable.length) {
-          if (downloadFollowUpTimerRef.current) clearTimeout(downloadFollowUpTimerRef.current);
-          downloadFollowUpTimerRef.current = setTimeout(() => {
+        // MYK9-2748: on a FULL pass only, a table's first failure waits for one follow-up pass.
+        // A scoped pass (targets set) toasts every failure at once and touches no history: a full
+        // pass cannot retry a show-scoped download, so deferring it could stay silent forever.
+        let toastable = downloadFailures;
+        if (!targets) {
+          const tally = tallyDownloadFailures(
+            downloadFailures,
+            failedDownloadTablesRef.current,
+            selectedNames
+          );
+          toastable = tally.toastable;
+          failedDownloadTablesRef.current = tally.failedTables;
+          // This full pass retried every table, so a pending follow-up is moot. A first-time
+          // failure gets ONE follow-up shortly, so a real failure toasts within seconds whatever
+          // the poll cadence. The follow-up's own failures are not first-time: no loop.
+          if (downloadFollowUpTimerRef.current) {
+            clearTimeout(downloadFollowUpTimerRef.current);
             downloadFollowUpTimerRef.current = null;
-            void triggerSyncRef.current?.();
-          }, DOWNLOAD_FOLLOW_UP_MS);
+          }
+          if (downloadFailures.length > toastable.length) {
+            downloadFollowUpTimerRef.current = setTimeout(() => {
+              downloadFollowUpTimerRef.current = null;
+              void triggerSyncRef.current?.();
+            }, DOWNLOAD_FOLLOW_UP_MS);
+          }
         }
         if (toastable.length > 0) {
           notifications.error(formatDownloadFailureToast(toastable), {

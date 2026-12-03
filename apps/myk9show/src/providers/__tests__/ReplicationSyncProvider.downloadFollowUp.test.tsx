@@ -184,7 +184,7 @@ const failure = { success: false, error: 'permission denied' };
 // MYK9-2748: a first-time download failure waits for ONE follow-up pass (about 10 s), not the
 // 60 s to 5 min poll, before it may toast.
 describe('ReplicationSyncProvider: first download failure follow-up', () => {
-  async function startWithArmbandsFailing() {
+  async function startWithArmbandsFailing(runFullPass = true) {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.setSystemTime(2_000_000);
     setVisibility('visible');
@@ -204,6 +204,7 @@ describe('ReplicationSyncProvider: first download failure follow-up', () => {
       authState.callback?.('INITIAL_SESSION', fakeSession());
     });
     // autoSync is off, so this one explicit pass is the only startup pass.
+    if (!runFullPass) return;
     await act(async () => {
       await latestContext?.triggerSync();
     });
@@ -238,6 +239,22 @@ describe('ReplicationSyncProvider: first download failure follow-up', () => {
     expect(downloadToastCalls()[0]?.[0]).toBe(
       "We couldn't refresh armband data. You can keep using the saved copy while we try again."
     );
+  });
+
+  it('toasts a scoped-pass failure at once and arms no follow-up', async () => {
+    await startWithArmbandsFailing(false);
+    syncSpies.entries.mockResolvedValue(failure);
+    await act(async () => {
+      await latestContext?.triggerSync([{ name: 'entries', scopeId: 'show-1' }]);
+    });
+    expect(downloadToastCalls()).toHaveLength(1);
+    const entriesCalls = syncSpies.entries.mock.calls.length;
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(11_000);
+    });
+    expect(syncSpies.entries.mock.calls.length).toBe(entriesCalls);
+    expect(syncSpies.armbands).not.toHaveBeenCalled();
   });
 
   it('runs the follow-up on its own, well before the 60 s poll', async () => {

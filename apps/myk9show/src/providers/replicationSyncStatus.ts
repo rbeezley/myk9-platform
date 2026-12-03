@@ -66,9 +66,10 @@ export interface DownloadFailureTally {
 
 /**
  * MYK9-2748: a table's first failed download does not toast. A brand-new session can fail one
- * pass while its identity settles, and the automatic poll pass (60 s to 5 min) then succeeds, so
- * the red toast stays for a table that fails on two consecutive passes. A pass only judges the
- * tables it ran; a scoped pass leaves other tables' history alone.
+ * pass while its identity settles, and one follow-up pass then succeeds, so
+ * the red toast stays for a table that fails on two consecutive FULL passes. Full passes only:
+ * the provider never calls this for a scoped pass, which toasts every failure at once. A pass
+ * only judges the tables it ran.
  */
 export function tallyDownloadFailures(
   failures: ReadonlyArray<{ name: string; error: string }>,

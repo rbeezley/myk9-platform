@@ -295,7 +295,7 @@ The list holds every pulled and withdrawn entry, plus entries paid online that w
 5. Switch on **Also send by email** to reach exhibitors who do not have the app open or push turned on. Before you send, a line says how many people will get the email and names anyone with no email address on file.
 6. Choose **Send message**.
 
-If it reaches no one, or the message goes out in the app but an email does not, a note says so and your text stays. Choosing **Send message** again sends the whole message again, in the app and by email, to everyone. If an email failed, the note links to **See Email delivery history**: check it first to see who already has the message.
+If an email fails, a note says so, links to **See Email delivery history**, and keeps your text. Choosing **Send message** again sends the message again to the same recipients, including those who already have it.
 
 The **Show messages** tab of Message Center lists the show's announcements and messages. Once it has some, a **Search messages** box and a sort (**Newest first**, **Oldest first**, **Priority**, **Unread first**) sit above it, and **Unread only** narrows it to what you have not read.
 

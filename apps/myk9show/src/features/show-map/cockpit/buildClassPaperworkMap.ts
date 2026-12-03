@@ -7,6 +7,7 @@ import type { DbClass, DbEntry } from '@/types/database-mappings';
 import type { ReplicatedPaperworkPrint } from '@/services/replication';
 
 import { isHeldEntry } from '@/features/dogs/identity';
+import { isLiveEntry } from '@/lib/reports/akcReportAccounting';
 import { isPendingEntryStatus } from '@/features/entry-operations/classEntryBreakdown';
 import { buildPrintedLabelIndex, labelPrintStatus } from '@/lib/labels/armbandPrintIndex';
 
@@ -262,6 +263,11 @@ function buildArmbandDescriptor(
     }
   >();
   for (const entry of entries) {
+    // MYK9-2684: the print leaves out withdrawn, pulled and `moved` entries, so the card state and
+    // the labels-to-print count must too, or a label that never prints stays outstanding.
+    if (!isLiveEntry({ entryStatus: entry.entry_status, checkInStatus: entry.check_in_status })) {
+      continue;
+    }
     const armband = entry.armband == null ? null : Number(entry.armband);
     if (!Number.isFinite(armband) || armband === null || !calendarDay) continue;
     const row = entry as DbEntry & Record<string, unknown>;

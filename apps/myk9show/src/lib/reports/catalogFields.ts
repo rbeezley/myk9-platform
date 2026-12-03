@@ -155,8 +155,13 @@ export function catalogRows(entries: readonly ReportEntry[]): ReportEntry[] {
   return listedReportEntries(entries);
 }
 
-/** Placement 1-4 as printed; anything else (including sentinel codes) prints blank. */
+/**
+ * Placement 1-4 as printed; anything else (including sentinel codes) prints blank.
+ * An absent dog prints none: a pulled or scratched dog that was placed before keeps
+ * its stored placement, and printing it beside ABS contradicts the Result column.
+ */
 export function catalogPlacement(entry: ReportEntry): string {
+  if (resolveCatalogResult(entry) === CATALOG_RESULT.ABSENT) return '';
   const placement = placementNumber(entry);
   return placement != null && placement >= 1 && placement <= 4 ? String(placement) : '';
 }

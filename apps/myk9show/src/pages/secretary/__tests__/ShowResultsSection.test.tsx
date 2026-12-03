@@ -22,8 +22,8 @@ function renderAt(search: string) {
   );
 }
 
-describe('ShowResultsSection (MYK9-1031: the class list, with Submit and Close behind it)', () => {
-  it('opens on the class list, with no step buttons of its own', async () => {
+describe('ShowResultsSection (MYK9-1031: Finish, with Submit and Close behind it)', () => {
+  it('opens on Finish, with no step buttons of its own', async () => {
     renderAt('');
 
     expect(await screen.findByTestId('results-tab')).toBeInTheDocument();
@@ -39,28 +39,28 @@ describe('ShowResultsSection (MYK9-1031: the class list, with Submit and Close b
     expect(await screen.findByTestId('step-submit')).toBeInTheDocument();
   });
 
-  it('offers a way back to the class list from Submit and Close', async () => {
+  it('offers a way back to Finish from Submit and Close', async () => {
     renderAt('?step=submit');
 
-    expect(await screen.findByRole('link', { name: 'All classes' })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: 'Back to Finish' })).toHaveAttribute(
       'href',
       '/shows/show-1/results'
     );
   });
 
-  it('shows one back link: to the show when the secretary came from it, else to the class list (MYK9-1263)', async () => {
+  it('shows one back link: to the show when the secretary came from it, else to Finish (MYK9-1263)', async () => {
     const { unmount } = renderAt('?step=submit');
-    await screen.findByRole('link', { name: 'All classes' });
+    await screen.findByRole('link', { name: 'Back to Finish' });
     expect(screen.getAllByRole('link')).toHaveLength(1);
     unmount();
 
     renderAt(`?step=submit&returnTo=${encodeURIComponent('/shows/show-1')}`);
     expect(await screen.findByRole('link', { name: 'Back to show' })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'All classes' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Back to Finish' })).not.toBeInTheDocument();
     expect(screen.getAllByRole('link')).toHaveLength(1);
   });
 
-  it('falls back to the class list for an unknown step', async () => {
+  it('falls back to Finish for an unknown step', async () => {
     renderAt('?step=bogus');
 
     expect(await screen.findByTestId('results-tab')).toBeInTheDocument();

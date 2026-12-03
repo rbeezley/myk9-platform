@@ -100,6 +100,7 @@ export default defineConfig({
       '../../supabase/functions/send-results/authz.test.ts',
       '../../supabase/functions/send-results/testClub.test.ts',
       '../../supabase/functions/push-trigger-support-message/supportEmail.test.ts',
+      '../../supabase/functions/push-trigger-support-message/supportPushTitle.test.ts',
       '../../supabase/functions/send-email/authz.test.ts',
       '../../supabase/functions/send-email/entryDecisionEmail.test.ts',
       '../../supabase/functions/_shared/exhibitorRecipient.test.ts',

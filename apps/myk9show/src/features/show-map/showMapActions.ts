@@ -1,7 +1,7 @@
 import { judgeSignOffActionsForClassNode } from './judgeSignOffActions';
 import { getPaperScoringEntryHref } from '@/pages/scoring/scoringRoutes';
 import { getClassAttention } from './attention';
-import { getCockpitResultsControlHref, getCockpitSubmitResultsHref } from './cockpit/cockpitRoutes';
+import { getCockpitSubmitResultsHref, getShowDeskClassHref } from './cockpit/cockpitRoutes';
 import {
   getShowMapReportHref,
   getShowMapReviewEntryHref,
@@ -156,7 +156,6 @@ function withEntryContext(node: ShowMapNode, why: string): string {
 function wrapUpActionsForNode(node: ShowMapNode, tree: ShowMapTree): ShowMapAction[] {
   if (node.type === 'class') {
     const showId = getRootShowId(tree);
-    const trialId = getParentSourceId(node, tree, 'trial');
     const classId = getNodeSourceId(node, 'class');
 
     // MYK9-1030/1031: once the judge's day is over the class asks for the sign-off, which is
@@ -176,8 +175,9 @@ function wrapUpActionsForNode(node: ShowMapNode, tree: ShowMapTree): ShowMapActi
           label: 'Review results',
           why: 'Inspect entered result values before final submission',
           priority: 52,
-          ...(showId && trialId && classId
-            ? { href: getCockpitResultsControlHref({ showId, trialId, classId }) }
+          // MYK9-2693: a finished class is checked and posted on Show Desk.
+          ...(showId && classId
+            ? { href: getShowDeskClassHref({ showId, classId, day: node.trialDate }) }
             : {}),
           icon: FileText,
           createsAttention: true,
@@ -282,11 +282,10 @@ function liveOpsActionsForNode(node: ShowMapNode, tree: ShowMapTree): ShowMapAct
     const parentNode = node.parentId ? tree.nodesById[node.parentId] : undefined;
     const entryScored = node.status?.kind === 'complete';
     const classActive = parentNode?.status?.kind === 'active';
-    // MYK9-1032: once the class is complete, correcting a score is Results work (verify, then
-    // fix); the in-ring correction stays on the paper-scoring screen.
+    // MYK9-1032, MYK9-2693: once the class is complete, correcting a score is done from its
+    // scores on Show Desk (check, then fix); the in-ring correction stays on paper scoring.
     const classComplete = parentNode?.status?.kind === 'complete';
     const showId = getRootShowId(tree);
-    const trialId = parentNode ? getParentSourceId(parentNode, tree, 'trial') : undefined;
     const entryId = getNodeSourceId(node, 'entry');
     if ((entryScored || classActive) && classId && entryId) {
       actions.push({
@@ -296,8 +295,8 @@ function liveOpsActionsForNode(node: ShowMapNode, tree: ShowMapTree): ShowMapAct
         why: withEntryContext(node, 'Open the scoring screen at this entry'),
         priority: 40,
         href:
-          classComplete && showId && trialId
-            ? getCockpitResultsControlHref({ showId, trialId, classId })
+          classComplete && showId
+            ? getShowDeskClassHref({ showId, classId, day: node.trialDate })
             : getPaperScoringEntryHref(classId, entryId),
         icon: Pencil,
         classId,

@@ -1,6 +1,8 @@
 # Results Tab Redesign — everything a secretary does after a class is scored
 
-> **Status:** Active
+> **Status:** Complete
+>
+> Superseded in part by [plan-finish-in-show-desk.md](../plan-finish-in-show-desk.md) (MYK9-2693): the Results class list moved to Show Desk.
 
 **Date:** 2026-10-06 · **Linear:** to file, one issue per phase (§ Issues) · **Design:** [canvas](https://claude.ai/artifact/NaX22uZzaDEderD4GxKVQC) (private; boards "Where each secretary task lives", "Results tab · A revised with Entry Forms parts", "Reports tab · Before, During, After")
 **Read first:** [`INTENT.md`](INTENT.md) § Trial Secretary, [`plan-secretary-show-actions.md`](plan-secretary-show-actions.md) (MYK9-630, which made Results a tab and Submit a step of it), [`plan-secretary-show-home.md`](plan-secretary-show-home.md) (Overview as the home), [`plan-master-detail-lists.md`](plan-master-detail-lists.md) (the list-left, detail-right layout).

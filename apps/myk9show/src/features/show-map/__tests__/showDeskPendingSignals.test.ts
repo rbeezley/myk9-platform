@@ -587,7 +587,7 @@ describe('computeShowDeskPendingSignals', () => {
       });
       expect(needing.find(s => s.id === 'classes-needing-signature')).toMatchObject({
         href: '/shows/show-1/results#finish-the-show',
-        destinationName: 'Results',
+        destinationName: 'Finish',
       });
       const closeout = computeShowDeskPendingSignals({
         showId: 'show-1',
@@ -596,7 +596,7 @@ describe('computeShowDeskPendingSignals', () => {
       });
       expect(closeout.find(s => s.id === 'results-pending-closeout')).toMatchObject({
         href: '/shows/show-1/results#finish-the-show',
-        destinationName: 'Results',
+        destinationName: 'Finish',
       });
     });
 

@@ -369,7 +369,9 @@ function buildTrialGroups(
           openDay === null ||
           trial.date === openDay ||
           trial.id === anchorId ||
-          allClasses.some(cls => cls.id === focusedClassId || cls.id === anchorId),
+          allClasses.some(cls => cls.id === focusedClassId || cls.id === anchorId) ||
+          // A Finish class set (MYK9-2693) opens every trial that holds one of its classes.
+          ((filters.classIds?.length ?? 0) > 0 && visibleClasses.length > 0),
         nextTrialNote: nextTrialPaperworkNote({
           showId: snapshot.showId,
           trial,

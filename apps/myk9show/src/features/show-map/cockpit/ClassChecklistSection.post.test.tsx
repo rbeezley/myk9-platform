@@ -36,7 +36,7 @@ const row = fromPartial<ResultsClassRow>({
 const otherRow = fromPartial<ResultsClassRow>({ ...row, id: 'c2' });
 
 vi.mock('@/features/results-tab/useResultsTabData', () => ({
-  useResultsTabData: () => ({
+  useResultsRowsFromPaperwork: () => ({
     readState: 'ready',
     refreshFailed: false,
     rows: [otherRow, row],
@@ -105,7 +105,7 @@ beforeEach(() => {
 
 function renderSection(initialRoute = '/shows/show-1') {
   return render(
-    <FocusedClassResultsDataProvider showId="show-1">
+    <FocusedClassResultsDataProvider showId="show-1" paperwork={fromPartial({})}>
       <ClassChecklistSection
         showId="show-1"
         sourceClass={completeClass}

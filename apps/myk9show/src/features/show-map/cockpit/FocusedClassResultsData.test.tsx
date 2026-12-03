@@ -6,10 +6,12 @@ import {
   useFocusedClassResultsData,
 } from './FocusedClassResultsData';
 
-const read = vi.hoisted(() => ({ calls: [] as Array<{ showId: string; returnTo?: string }> }));
+const read = vi.hoisted(() => ({
+  calls: [] as Array<{ showId: string; paperwork: unknown; returnTo: string }>,
+}));
 vi.mock('@/features/results-tab/useResultsTabData', () => ({
-  useResultsTabData: (showId: string, options: { returnTo?: string } = {}) => {
-    read.calls.push({ showId, ...options });
+  useResultsRowsFromPaperwork: (showId: string, paperwork: unknown, returnTo: string) => {
+    read.calls.push({ showId, paperwork, returnTo });
     return { readState: 'ready', rows: [] };
   },
 }));
@@ -19,16 +21,19 @@ function ReadState() {
 }
 
 describe('FocusedClassResultsDataProvider (MYK9-2693, D1)', () => {
-  it('builds print links against the desk path, so a change of focus or filter rebuilds nothing', () => {
+  it("builds the rows from Show Desk's own paperwork read, print links against the desk path", () => {
     read.calls.length = 0;
+    const deskPaperwork = { byClassId: new Map() };
     render(
-      <FocusedClassResultsDataProvider showId="show-1">
+      <FocusedClassResultsDataProvider showId="show-1" paperwork={deskPaperwork as never}>
         <ReadState />
       </FocusedClassResultsDataProvider>,
       { initialRoute: '/shows/show-1?day=2026-07-20&focus=c1&anchor=c1' }
     );
     expect(screen.getByText('ready')).toBeInTheDocument();
-    expect(read.calls.at(-1)).toEqual({ showId: 'show-1', returnTo: '/shows/show-1' });
+    // The very object Show Desk read: no second paperwork read or print-record sync.
+    expect(read.calls.at(-1)?.paperwork).toBe(deskPaperwork);
+    expect(read.calls.at(-1)).toMatchObject({ showId: 'show-1', returnTo: '/shows/show-1' });
   });
 
   it('refuses to render a finished class with no read above it', () => {

@@ -5,6 +5,7 @@
  * written to the replica reaches the scores without a reload, and the post waits for that
  * correction to reach the server.
  */
+import type React from 'react';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { configure, getConfig } from '@testing-library/react';
 
@@ -14,6 +15,7 @@ import { replicatedClassesTable, replicatedEntriesTable } from '@/services/repli
 import type { SyncableTrial, SyncableTrialClass } from '@/store/trial-store-types';
 import { FocusedClassResults } from './FocusedClassResults';
 import { FocusedClassResultsDataProvider } from './FocusedClassResultsData';
+import { useShowClassPaperwork } from './useShowClassPaperwork';
 import { signInReplicatedTable } from '@/test/utils/signedInReplication';
 
 const SYNC = {
@@ -149,9 +151,28 @@ beforeEach(async () => {
   ] as never);
 });
 
+/** Show Desk's own paperwork read, handed to the results provider as ShowDeskPanel does. */
+function DeskResults({ children }: { children: React.ReactNode }) {
+  const trials = (mocks.schedule.trials as SyncableTrial[]).map(trial => ({
+    id: trial.id,
+    trialDate: trial.trialDate,
+  }));
+  const paperwork = useShowClassPaperwork({
+    showId: 'show-1',
+    trials,
+    entries: [],
+    returnTo: '/shows/show-1',
+  });
+  return (
+    <FocusedClassResultsDataProvider showId="show-1" paperwork={paperwork}>
+      {children}
+    </FocusedClassResultsDataProvider>
+  );
+}
+
 function renderClass() {
   return render(
-    <FocusedClassResultsDataProvider showId="show-1">
+    <DeskResults>
       <FocusedClassResults
         showId="show-1"
         classId="class-open"
@@ -160,7 +181,7 @@ function renderClass() {
         canPrintResults
         onPrint={vi.fn()}
       />
-    </FocusedClassResultsDataProvider>
+    </DeskResults>
   );
 }
 
@@ -189,7 +210,7 @@ describe('Show Desk finished class on the real replicated rows (MYK9-2693)', () 
 
   it('reads a posted class as posted from the replica, offering only a reprint', async () => {
     render(
-      <FocusedClassResultsDataProvider showId="show-1">
+      <DeskResults>
         <FocusedClassResults
           showId="show-1"
           classId="class-released"
@@ -198,7 +219,7 @@ describe('Show Desk finished class on the real replicated rows (MYK9-2693)', () 
           canPrintResults
           onPrint={vi.fn()}
         />
-      </FocusedClassResultsDataProvider>
+      </DeskResults>
     );
     expect(await screen.findByRole('button', { name: 'Print results' })).toBeEnabled();
     expect(screen.queryByRole('button', { name: /Post/ })).toBeNull();

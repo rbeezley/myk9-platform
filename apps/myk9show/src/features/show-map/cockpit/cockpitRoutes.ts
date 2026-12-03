@@ -14,6 +14,12 @@ export interface CockpitUrlState extends CockpitClassFilters {
   selectedDays?: readonly string[] | undefined;
   focusedClassId?: string | undefined;
   anchor?: string | undefined;
+  /**
+   * The class the secretary picked (MYK9-1727, MYK9-2693): unlike `focus`, which also records the
+   * automatic default, only a click writes it. A picked class stays open when her own work moves
+   * it out of the filter, including after a round trip to another page.
+   */
+  pickedClassId?: string | undefined;
 }
 
 export function getCockpitAnchorElementId(anchor: string): string {
@@ -28,6 +34,7 @@ export function normalizeCockpitUrlState(params: URLSearchParams): CockpitUrlSta
   const selectedDays = parseCockpitDays(params.get('day'));
   const focusedClassId = params.get('focus')?.trim() || undefined;
   const anchor = params.get('anchor')?.trim() || undefined;
+  const pickedClassId = params.get('pick')?.trim() || undefined;
   return {
     selectedDays,
     statuses,
@@ -36,6 +43,7 @@ export function normalizeCockpitUrlState(params: URLSearchParams): CockpitUrlSta
     levels: parseCockpitList(params.get('level')),
     ...(focusedClassId ? { focusedClassId } : {}),
     ...(anchor ? { anchor } : {}),
+    ...(pickedClassId ? { pickedClassId } : {}),
   };
 }
 
@@ -59,6 +67,7 @@ export function writeCockpitUrlState(
   }
   if (state.focusedClassId) params.set('focus', state.focusedClassId);
   if (state.anchor) params.set('anchor', state.anchor);
+  if (state.pickedClassId) params.set('pick', state.pickedClassId);
 
   const requestedToolId = previous.get('tool')?.trim();
   if (requestedToolId) params.set('tool', requestedToolId);

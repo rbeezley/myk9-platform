@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { useState } from 'react';
-import { Route, Routes, useNavigate } from 'react-router-dom';
+import { Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 
 import { render } from '@/test/utils/testUtils';
 import { SecretaryCockpit } from './SecretaryCockpit';
@@ -383,6 +383,61 @@ describe('SecretaryCockpit Results hand-off (MYK9-1032)', () => {
     expect(within(handoff).getByRole('link', { name: /results/i })).toHaveAttribute(
       'href',
       '/shows/show-1/results'
+    );
+  });
+});
+
+// MYK9-2693 (Codex round 3): the pick lives in the address, so a Fix round trip keeps it.
+describe('SecretaryCockpit picked class survives a round trip', () => {
+  function finishedUnderFilter(): SecretaryCockpitSnapshot {
+    const base = snapshot.classes[0]!;
+    return {
+      ...snapshot,
+      classes: [
+        { ...base, lifecycle: 'in-progress', attention: [] },
+        {
+          ...base,
+          id: 'class-2',
+          name: 'Interior Novice',
+          classOrder: 1,
+          lifecycle: 'complete',
+          attention: [],
+        },
+      ],
+    };
+  }
+  const desk = '/shows/show-1?filter=in-progress&focus=class-2&anchor=class-2';
+
+  it('reopens a picked class the In progress filter hides, with its scores and Post', () => {
+    render(
+      <SecretaryCockpit snapshot={finishedUnderFilter()} canManageShow onCommand={vi.fn()} />,
+      { initialRoute: `${desk}&pick=class-2` }
+    );
+    expect(screen.getByTestId('focused-class-results')).toBeInTheDocument();
+  });
+
+  it('does not open a hidden class the address only focused by default', () => {
+    render(
+      <SecretaryCockpit snapshot={finishedUnderFilter()} canManageShow onCommand={vi.fn()} />,
+      { initialRoute: desk }
+    );
+    expect(screen.queryByTestId('focused-class-results')).not.toBeInTheDocument();
+  });
+
+  it('records a click as the pick in the address', async () => {
+    function Address() {
+      return <output data-testid="address">{useLocation().search}</output>;
+    }
+    const { user } = render(
+      <>
+        <SecretaryCockpit snapshot={twoClassSnapshot()} canManageShow onCommand={vi.fn()} />
+        <Address />
+      </>,
+      { initialRoute: '/shows/show-1' }
+    );
+    await user.click(screen.getByRole('button', { name: 'Interior Novice' }));
+    expect(new URLSearchParams(screen.getByTestId('address').textContent ?? '').get('pick')).toBe(
+      'class-2'
     );
   });
 });

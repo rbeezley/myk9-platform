@@ -119,17 +119,18 @@ export default function ShowDeskPanel({
   );
   // One class projection for paperwork fingerprints, shared with Reports -- never the camelCase
   // tree rows, which lack the facts a fingerprint includes (time limit, area count).
-  const {
-    byClassId: paperworkByClassId,
-    available: paperworkAvailable,
-    hasPrintRecords,
-  } = useShowClassPaperwork({
+  const paperwork = useShowClassPaperwork({
     showId: show.id,
     trials: trialRefs,
     classes,
     entries,
     returnTo,
   });
+  const {
+    byClassId: paperworkByClassId,
+    available: paperworkAvailable,
+    hasPrintRecords,
+  } = paperwork;
   const snapshot = useMemo(
     () =>
       buildSecretaryCockpitSnapshot({
@@ -264,7 +265,7 @@ export default function ShowDeskPanel({
       )}
       {/* One results read for every finished class picked in turn (MYK9-2693, D1). */}
       {canManageShow ? (
-        <FocusedClassResultsDataProvider showId={show.id}>
+        <FocusedClassResultsDataProvider showId={show.id} paperwork={paperwork}>
           {cockpit}
         </FocusedClassResultsDataProvider>
       ) : (

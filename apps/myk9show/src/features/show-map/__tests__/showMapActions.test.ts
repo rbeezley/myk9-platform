@@ -895,8 +895,8 @@ describe('showMapActions', () => {
         expect.objectContaining({
           id: 'collect-judge-signature',
           nodeId: 'class:class-needs-signature',
-          // MYK9-1031: the sign-off is recorded on Results, so the action links to the class there.
-          href: '/shows/show-1/results?trialId=trial-1&classId=class-needs-signature',
+          // MYK9-2693: the sign-off is recorded once per judge per day, on the judge-day rows.
+          href: '/shows/show-1/results#judge-days',
           createsAttention: true,
         }),
       ])

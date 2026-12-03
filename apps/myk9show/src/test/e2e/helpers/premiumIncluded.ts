@@ -24,6 +24,17 @@ export async function expectSubscriptionHandsOffToAccount(page: Page) {
 }
 
 /**
+ * Positive unlocked evidence on Career > Title Progress: the real section's own
+ * action is reachable. BlurGate children are `aria-hidden`, so a role query only
+ * finds "Log Result" when the section is genuinely unlocked. Missing-lock checks
+ * alone pass on a page that never rendered the capability at all.
+ */
+export async function expectTitleProgressUnlocked(page: Page) {
+  await expect(page.getByRole('button', { name: 'Log Result' })).toBeVisible({ timeout: 20000 });
+  await expectNoPremiumLock(page);
+}
+
+/**
  * No Premium lock anywhere on the current page: no BlurGate chrome, no upgrade
  * prompt, no read-only records notice.
  */

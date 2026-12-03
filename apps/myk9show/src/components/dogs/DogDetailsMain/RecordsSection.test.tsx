@@ -94,4 +94,23 @@ describe('RecordsSection downgrade state', () => {
     expect(await screen.findByTestId('health-records-section')).toHaveTextContent('read-only');
     expect(screen.getByTestId('health-records-section')).toHaveTextContent('premium-reads');
   });
+
+  it('while write access is still pending: read-only, but no upgrade notice', async () => {
+    render(
+      <RecordsSection
+        dogId="dog-1"
+        view="training"
+        isPremium
+        canWrite={false}
+        writePending
+        onViewChange={vi.fn()}
+      />
+    );
+
+    expect(await screen.findByTestId('training-section')).toHaveTextContent('read-only');
+    expect(
+      screen.queryByRole('heading', { name: /records are read-only/i })
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText('Upgrade to Premium')).not.toBeInTheDocument();
+  });
 });

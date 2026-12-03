@@ -12,6 +12,7 @@ import { useAuthContext } from '@/hooks/useAuthContext';
 import { fetchOwnEntitlementContext } from '@/services/database/entitlement/context';
 import { includedEntitlement, resolveEntitlement } from './resolveEntitlement';
 import { usePremiumIncluded } from './usePremiumIncluded';
+import { PREMIUM_INCLUDED_TRUST_MS } from './premiumIncluded';
 import type { EffectiveEntitlement } from './types';
 
 /** Shared prefix for every account's entitlement query. */
@@ -50,8 +51,24 @@ export interface UseEntitlementResult {
   effective: EffectiveEntitlement | null;
   /** True while `effective` is within its trustedUntil boundary. */
   isTrusted: boolean;
-  /** The ONLY value that may authorize a Premium create/update. False when untrusted or absent. */
+  /**
+   * The ONLY value that may authorize a Premium create/update. Needs a trusted
+   * paid or granted result, or a FRESH read of the `premium_included` switch
+   * within its trust window; a remembered switch value never authorizes.
+   */
   canAuthorizePremium: boolean;
+  /**
+   * Writes are closed, but not because the account is known to be free: the
+   * switch is unknown, only remembered, or the account read is still in flight.
+   * Callers show a neutral state, never upgrade copy.
+   */
+  isWriteAccessPending: boolean;
+  /**
+   * Signed in, and whether the account has a paid subscription is not yet
+   * known (no trusted account result while the account read is in flight).
+   * Separate from `isLoading`, which only gates DISPLAY.
+   */
+  isPaidStatusPending: boolean;
   /**
    * Neutral loading state: true only before any result (trusted or not) has ever loaded,
    * or, signed in, while the `premium_included` switch is still unknown.
@@ -80,7 +97,11 @@ export function useEntitlement(): UseEntitlementResult {
   // timeout, never during render). Guarantees a re-render at the boundary so
   // canAuthorizePremium flips to false even if the refetch fails.
   const [expiredBoundary, setExpiredBoundary] = useState<string | null>(null);
-  const { included: premiumIncluded, readAt: switchReadAt } = usePremiumIncluded();
+  const {
+    included: premiumIncluded,
+    basis: switchBasis,
+    readAt: switchReadAt,
+  } = usePremiumIncluded();
   const signedIn = !!user?.id;
 
   const query = useQuery({
@@ -153,6 +174,30 @@ export function useEntitlement(): UseEntitlementResult {
     };
   }, [trustedUntil, localDeadlineMs, serverTrustIntervalMs, queryClient, queryKey]);
 
+  // A fresh switch read authorizes writes only inside its own trust window:
+  // a refresh that keeps failing leaves the last read in the cache, so age
+  // counts, not just where the value came from. The remembered value never does.
+  const switchDeadlineMs =
+    switchBasis === 'fresh' && switchReadAt
+      ? Date.parse(switchReadAt) + PREMIUM_INCLUDED_TRUST_MS
+      : null;
+  const switchExpiredNow = useSyncExternalStore(
+    subscribeToNothing,
+    () => boundaryPassedSnapshot(switchDeadlineMs),
+    () => false
+  );
+  const [expiredSwitchDeadline, setExpiredSwitchDeadline] = useState<number | null>(null);
+  useEffect(() => {
+    if (switchDeadlineMs == null) return undefined;
+    const id = setTimeout(
+      () => setExpiredSwitchDeadline(switchDeadlineMs),
+      Math.max(0, switchDeadlineMs - Date.now())
+    );
+    return () => clearTimeout(id);
+  }, [switchDeadlineMs]);
+  const switchTrusted =
+    switchDeadlineMs != null && !switchExpiredNow && expiredSwitchDeadline !== switchDeadlineMs;
+
   const boundaryPassed = boundaryPassedNow || expiredBoundary === trustedUntil;
   const contextTrusted = !!resolved && !boundaryPassed;
 
@@ -173,15 +218,26 @@ export function useEntitlement(): UseEntitlementResult {
         : null,
     [signedIn, premiumIncluded, switchReadAt, scoredShowCount]
   );
+  // DISPLAY: the included fallback may come from the remembered switch.
   const effective = contextTrusted ? resolved : (includedFallback ?? resolved);
-  const isTrusted = contextTrusted || includedFallback !== null;
+  const isTrusted = contextTrusted || (includedFallback !== null && switchTrusted);
   // Neutral until the switch is known too, so a lock never flashes before it.
   const switchPending = signedIn && premiumIncluded === null;
+  // WRITES: a trusted paid or granted result, or a fresh switch read that is
+  // on. An 'included' result built from a remembered switch authorizes nothing.
+  const paidOrGrantedPremium =
+    contextTrusted && resolved?.tier === 'premium' && resolved.source !== 'included';
+  const canAuthorizePremium =
+    signedIn && (paidOrGrantedPremium || (switchTrusted && premiumIncluded === true));
+  const isPaidStatusPending = signedIn && !contextTrusted && query.isFetching;
 
   return {
     effective,
     isTrusted,
-    canAuthorizePremium: isTrusted && effective?.tier === 'premium',
+    canAuthorizePremium,
+    isWriteAccessPending:
+      !canAuthorizePremium && (switchPending || premiumIncluded === true || isPaidStatusPending),
+    isPaidStatusPending,
     isLoading: (query.isLoading && includedFallback === null) || switchPending,
     isError: query.isError,
     premiumIncluded,

@@ -137,8 +137,14 @@ export default function AccountPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { getUserRoles } = useAuthContext();
   const hideStorage = isExhibitorOnlyRoles(getUserRoles());
-  const { premiumIncluded, hasPaidSubscription } = useSubscriptionGate();
-  const hideBilling = premiumIncluded === true && !hasPaidSubscription;
+  const { premiumIncluded, hasPaidSubscription, isPaidStatusPending } = useSubscriptionGate();
+  // Plan & billing shows only once it is known to apply: paid mode, or a paid subscription.
+  const hideBilling = premiumIncluded !== false && !hasPaidSubscription;
+  const billingPending =
+    !hasPaidSubscription &&
+    (premiumIncluded === null || (premiumIncluded === true && isPaidStatusPending));
+  // A billing deep link waits for that answer instead of falling back to Profile.
+  const billingLinkPending = billingPending && searchParams.get('section') === 'billing';
   const navGroups = useMemo(
     () => navGroupsFor(hideStorage, hideBilling),
     [hideStorage, hideBilling]
@@ -336,10 +342,19 @@ export default function AccountPage() {
       ? 'profile'
       : active;
 
-  const activeLabel =
-    navGroups.flatMap(group => group.items).find(item => item.key === visible)?.label ?? 'Account';
+  const activeLabel = billingLinkPending
+    ? 'Account'
+    : (navGroups.flatMap(group => group.items).find(item => item.key === visible)?.label ??
+      'Account');
 
   const renderSection = () => {
+    if (billingLinkPending) {
+      return (
+        <div role="status" aria-label="Loading plan and billing" className="py-4">
+          <FormSkeleton />
+        </div>
+      );
+    }
     if (!NON_PREF_SECTIONS.has(visible) && prefsLoading) {
       return (
         <div role="status" aria-label="Loading account preferences" className="py-4">

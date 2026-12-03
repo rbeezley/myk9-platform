@@ -10,6 +10,13 @@ export const PREMIUM_INCLUDED_QUERY_KEY = ['platform-settings', 'premium-include
 /** The app re-reads the switch at least this often while online. */
 export const PREMIUM_INCLUDED_REFRESH_MS = 5 * 60 * 1000;
 
+/**
+ * How long a fresh read of the switch may authorize writes: one refresh
+ * interval plus a minute's grace, so the scheduled re-read lands before trust
+ * lapses. The remembered value is display only and never authorizes.
+ */
+export const PREMIUM_INCLUDED_TRUST_MS = PREMIUM_INCLUDED_REFRESH_MS + 60 * 1000;
+
 /** Reason code stripe-checkout sends when it refuses a subscription while the switch is on. */
 export const PREMIUM_INCLUDED_CHECKOUT_CODE = 'premium_included';
 

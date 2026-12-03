@@ -52,18 +52,40 @@ const VIEWPORTS = [
 
 const THEMES = ['light', 'dark'] as const;
 
-/** The journey's stops, including each Records view — Slice 2's consolidation. */
-const STOPS = [
+/**
+ * The journey's stops, including each Records view — Slice 2's consolidation.
+ * `unlocked` names the button that only renders when that dog capability is
+ * genuinely open (MYK9-2598: Premium is included), so a stop that never drew
+ * its content cannot pass on missing lock text alone. Overview carries no
+ * Premium write and deliberately no upgrade teaser, so it has none.
+ */
+const STOPS: ReadonlyArray<{ name: string; path: string; unlocked?: string | RegExp }> = [
   { name: 'my-shows', path: '/my-entries' },
   { name: 'dog-overview', path: `/dogs/${SEED_DOG_ID}` },
-  { name: 'dog-health', path: `/dogs/${SEED_DOG_ID}?section=records&view=health` },
-  { name: 'dog-training', path: `/dogs/${SEED_DOG_ID}?section=records&view=training` },
-  { name: 'dog-pedigree', path: `/dogs/${SEED_DOG_ID}?section=records&view=pedigree` },
-  { name: 'dog-titles', path: `/dogs/${SEED_DOG_ID}?section=career&view=titles` },
+  {
+    name: 'dog-health',
+    path: `/dogs/${SEED_DOG_ID}?section=records&view=health`,
+    unlocked: 'Add Event',
+  },
+  {
+    name: 'dog-training',
+    path: `/dogs/${SEED_DOG_ID}?section=records&view=training`,
+    unlocked: 'New Training Session',
+  },
+  {
+    name: 'dog-pedigree',
+    path: `/dogs/${SEED_DOG_ID}?section=records&view=pedigree`,
+    unlocked: /^Add (Sire|Dam|Grandsire|Granddam)$/i,
+  },
+  {
+    name: 'dog-titles',
+    path: `/dogs/${SEED_DOG_ID}?section=career&view=titles`,
+    unlocked: 'Log Result',
+  },
   { name: 'payments', path: '/exhibitor/payments' },
   // No paid subscription, so /subscription hands off to /account (MYK9-2598).
   { name: 'subscription-to-account', path: '/subscription' },
-] as const;
+];
 
 async function settle(page: Page) {
   await page.waitForLoadState('networkidle').catch(() => undefined);
@@ -108,7 +130,14 @@ test.describe('Slice 5: journey matrix', () => {
           const label = `${stop.name} @ ${viewport.name}/${theme}`;
           await expectThemeApplied(page, theme, label);
           await expectNoHorizontalOverflow(page, label);
-          // Premium is included: no dog stop may show a lock or upgrade prompt.
+          // Premium is included: each dog capability is open (positive control)
+          // and no dog stop shows a lock or upgrade prompt.
+          if (stop.unlocked) {
+            await expect(
+              page.getByRole('button', { name: stop.unlocked }).first(),
+              `${label}: expected the unlocked "${String(stop.unlocked)}" action`
+            ).toBeVisible({ timeout: 20000 });
+          }
           if (stop.name.startsWith('dog-')) await expectNoPremiumLock(page);
         }
 

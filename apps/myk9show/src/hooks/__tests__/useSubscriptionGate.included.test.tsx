@@ -58,7 +58,7 @@ describe('useSubscriptionGate with the premium_included switch', () => {
     mockFetchSwitch.mockReset();
   });
 
-  it('a failed fresh read with a remembered "on" shows no lock', async () => {
+  it('a failed fresh read with a remembered "on" shows no lock and offers no write', async () => {
     rememberPremiumIncluded(true, new Date().toISOString());
     mockFetchContext.mockRejectedValue(new Error('offline'));
     mockFetchSwitch.mockRejectedValue(new Error('offline'));
@@ -67,8 +67,21 @@ describe('useSubscriptionGate with the premium_included switch', () => {
 
     await waitFor(() => expect(mockFetchSwitch).toHaveBeenCalled());
     await waitFor(() => expect(result.current.isLoading).toBe(false));
+    await waitFor(() => expect(mockFetchContext).toHaveBeenCalled());
     expect(result.current.isPremium).toBe(true);
-    expect(result.current.canAuthorizePremium).toBe(true);
+    expect(result.current.canAuthorizePremium).toBe(false);
+    expect(result.current.isWriteAccessPending).toBe(true);
+  });
+
+  it('"in trial" is false while the switch is still unknown', async () => {
+    mockFetchContext.mockResolvedValue(context());
+    mockFetchSwitch.mockReturnValue(new Promise(() => {}));
+
+    const { result } = renderGate({ trialShowCount: 1 });
+
+    await waitFor(() => expect(mockFetchContext).toHaveBeenCalled());
+    expect(result.current.premiumIncluded).toBeNull();
+    expect(result.current.isInTrial).toBe(false);
   });
 
   it('a failed fresh read with nothing remembered shows the lock', async () => {

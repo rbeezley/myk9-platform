@@ -73,6 +73,8 @@ function setFree() {
     foundingUntil: null,
     premiumIncluded: false,
     hasPaidSubscription: false,
+    isPaidStatusPending: false,
+    isWriteAccessPending: false,
     isLoading: false,
   });
 }
@@ -88,6 +90,8 @@ function setPremium() {
     foundingUntil: null,
     premiumIncluded: false,
     hasPaidSubscription: false,
+    isPaidStatusPending: false,
+    isWriteAccessPending: false,
     isLoading: false,
   });
 }
@@ -104,6 +108,26 @@ function setUntrustedPremium() {
     foundingUntil: null,
     premiumIncluded: false,
     hasPaidSubscription: false,
+    isPaidStatusPending: false,
+    isWriteAccessPending: false,
+    isLoading: false,
+  });
+}
+
+/** Remembered switch says Premium; whether this account may write is not yet known. */
+function setWriteAccessPending() {
+  vi.mocked(useSubscriptionGate).mockReturnValue({
+    isPremium: true,
+    canAuthorizePremium: false,
+    tier: 'premium',
+    isExpired: false,
+    isInTrial: false,
+    isEarlyAdopter: false,
+    foundingUntil: null,
+    premiumIncluded: true,
+    hasPaidSubscription: false,
+    isPaidStatusPending: false,
+    isWriteAccessPending: true,
     isLoading: false,
   });
 }
@@ -314,6 +338,16 @@ describe('DogDetailsTabs navigation', () => {
       renderAt('/dogs/dog-1?section=records');
       expect(screen.getByRole('heading', { name: 'Records are read-only' })).toBeInTheDocument();
       expect(await screen.findByText('health records section')).toBeInTheDocument();
+    });
+
+    it('pending write access: Records offers no write and no upgrade copy', async () => {
+      setWriteAccessPending();
+      renderAt('/dogs/dog-1?section=records&view=pedigree');
+      expect(await screen.findByText('pedigree section')).toBeInTheDocument();
+      expect(
+        screen.queryByRole('heading', { name: 'Records are read-only' })
+      ).not.toBeInTheDocument();
+      expect(screen.queryByText('Upgrade to Premium')).not.toBeInTheDocument();
     });
 
     it('untrusted entitlement: the DISPLAY lock on Title Progress stays open', async () => {

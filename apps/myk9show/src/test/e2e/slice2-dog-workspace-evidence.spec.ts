@@ -10,7 +10,7 @@
  * MYK9-2598). Set EVIDENCE_DIR to also capture the screenshot matrix.
  */
 import { test, expect, type Page } from '@playwright/test';
-import { expectNoPremiumLock } from './helpers/premiumIncluded';
+import { expectNoPremiumLock, expectTitleProgressUnlocked } from './helpers/premiumIncluded';
 import { signInAsTestUser } from './helpers/testUsers';
 import { expectNoHorizontalOverflow } from './helpers/horizontalOverflow';
 import { installBrowserDiagnostics } from './shared/browserDiagnostics';
@@ -148,9 +148,10 @@ test.describe('Slice 2 dog workspace evidence (demo exhibitor)', () => {
     ).toBeVisible({ timeout: 15000 });
     await expectNoPremiumLock(page);
 
-    // Title Progress shows with no blur or upgrade prompt.
+    // Title Progress is unlocked: its own Log Result action is reachable, with
+    // no blur or upgrade prompt.
     await page.goto(`${dogPath}?tab=title-progress`);
     await expect(careerNavOrSelect(page)).toBeVisible({ timeout: 15000 });
-    await expectNoPremiumLock(page);
+    await expectTitleProgressUnlocked(page);
   });
 });

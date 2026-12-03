@@ -43,6 +43,8 @@ export function useSubscriptionGate(options?: SubscriptionGateOptions) {
     canAuthorizePremium,
     isLoading: isEntitlementLoading,
     premiumIncluded = null,
+    isPaidStatusPending = false,
+    isWriteAccessPending = false,
   } = useEntitlement();
 
   const rawTier: PlanType = profile?.subscription_tier ?? 'free';
@@ -72,9 +74,10 @@ export function useSubscriptionGate(options?: SubscriptionGateOptions) {
   const foundingUntil = foundingGrant?.endsAt ?? null;
 
   // MYK9-2598: nobody is "trying" Premium while every account has it, or
-  // Analytics would offer a pricing link for something that is free.
+  // Analytics would offer a pricing link for something that is free. Only a
+  // known-off switch is paid mode; unknown shows no trial banner either.
   const isInTrial =
-    premiumIncluded !== true &&
+    premiumIncluded === false &&
     !isPaidPremium &&
     !isExpired &&
     options?.trialShowCount !== undefined &&
@@ -95,7 +98,10 @@ export function useSubscriptionGate(options?: SubscriptionGateOptions) {
   // source that sees founding/complimentary grants. Fall back to the legacy
   // paid-tier calculation only when no trusted result exists.
   const trustedAccountPremium = isTrusted && newEffective ? newEffective.tier === 'premium' : null;
-  const accountPremium = trustedAccountPremium ?? legacyAccountPremium;
+  // MYK9-2598: an 'included' result from the remembered switch is DISPLAY
+  // Premium (no lock offline at a show); it never reaches canAuthorizePremium.
+  const includedDisplay = newEffective?.source === 'included' ? true : null;
+  const accountPremium = trustedAccountPremium ?? includedDisplay ?? legacyAccountPremium;
 
   const tier: PlanType = accountPremium || isInTrial ? 'premium' : 'free';
 
@@ -146,6 +152,10 @@ export function useSubscriptionGate(options?: SubscriptionGateOptions) {
     premiumIncluded,
     /** True only for an active paid subscription from a trusted read. */
     hasPaidSubscription: isTrusted && newEffective?.source === 'paid',
+    /** Whether the account is paid is not yet known: wait before hiding or redirecting billing. */
+    isPaidStatusPending,
+    /** Writes are closed only until the answer arrives: show neutral, never upgrade copy. */
+    isWriteAccessPending,
     // Neutral until BOTH reads settle — consumers must not flash a lock/unlock.
     isLoading: isProfileLoading || isEntitlementLoading,
   } as const;

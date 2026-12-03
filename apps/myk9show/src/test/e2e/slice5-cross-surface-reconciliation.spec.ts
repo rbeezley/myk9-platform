@@ -154,6 +154,20 @@ test.describe('Slice 5: cross-surface reconciliation', () => {
     );
     await page.screenshot({ path: `${EVIDENCE_DIR}/dog-activity.png`, fullPage: true });
 
+    // Overview deliberately draws no upgrade teaser even for a free account, so
+    // the missing lock above proves nothing alone. Positive control: Career >
+    // Title Progress offers its own Log Result action only when unlocked
+    // (BlurGate hides locked children from role queries).
+    await page.goto(`/dogs/${SEED.dogId}?section=career&view=titles`);
+    record.dogTitleProgressUnlocked = await page
+      .getByRole('button', { name: 'Log Result' })
+      .waitFor({ state: 'visible', timeout: 20000 })
+      .then(
+        () => true,
+        () => false
+      );
+    await page.screenshot({ path: `${EVIDENCE_DIR}/dog-title-progress.png`, fullPage: true });
+
     // --- Subscription -------------------------------------------------------
     // No paid subscription, so the address hands off to Account.
     await page.goto('/subscription');
@@ -203,6 +217,9 @@ test.describe('Slice 5: cross-surface reconciliation', () => {
     // neither paid address offers to sell it.
     expect(record.dogShowsPremiumLock, 'Dog page shows a Premium lock').toBe(
       !SEED.hasActivePremium
+    );
+    expect(record.dogTitleProgressUnlocked, 'Dog Title Progress is not unlocked').toBe(
+      SEED.hasActivePremium
     );
     expect(record.subscriptionLandsOn, '/subscription did not hand off to /account').toBe(
       '/account'

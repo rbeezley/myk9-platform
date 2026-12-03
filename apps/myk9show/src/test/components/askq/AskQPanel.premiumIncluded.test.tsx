@@ -85,6 +85,22 @@ describe('AskQPanel and the premium_included switch', () => {
     expect(screen.queryByText('Upgrade for more queries')).not.toBeInTheDocument();
   });
 
+  it('has no upgrade link at the daily limit while the switch is unknown', async () => {
+    gate.premiumIncluded = null;
+    vi.mocked(askqService.sendAskQQuery).mockRejectedValue(
+      new askqService.RateLimitError(0, 10, '2026-12-04T00:00:00.000Z')
+    );
+
+    await ask('One more');
+
+    expect(
+      await screen.findByText(/Daily limit reached\. Resets at midnight\./, {
+        selector: 'p',
+      })
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Upgrade for more queries')).not.toBeInTheDocument();
+  });
+
   it('keeps the upgrade link for a free account while off (paid mode unchanged)', async () => {
     vi.mocked(askqService.sendAskQQuery).mockRejectedValue(
       new askqService.RateLimitError(0, 10, '2026-12-04T00:00:00.000Z')

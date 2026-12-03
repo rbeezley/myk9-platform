@@ -28,9 +28,9 @@
  */
 import { test, expect, type Page } from '@playwright/test';
 import {
-  expectNoPremiumLock,
   expectPricingHandsOffToFees,
   expectSubscriptionHandsOffToAccount,
+  expectTitleProgressUnlocked,
 } from './helpers/premiumIncluded';
 import { signInAsTestUser } from './helpers/testUsers';
 
@@ -91,16 +91,6 @@ async function openDogTitleProgress(page: Page) {
   const dogId = new URL(page.url()).pathname.split('/dogs/')[1]?.split('/')[0];
   expect(dogId, 'expected a dog detail URL after opening the first dog').toBeTruthy();
   await page.goto(`/dogs/${dogId}?section=career&view=titles`);
-}
-
-/**
- * Positive unlocked evidence: the real section's own action is reachable. The
- * BlurGate children are `aria-hidden`, so a role query only finds "Log Result"
- * when the section is genuinely unlocked.
- */
-async function expectTitleProgressUnlocked(page: Page) {
-  await expect(page.getByRole('button', { name: 'Log Result' })).toBeVisible({ timeout: 20000 });
-  await expectNoPremiumLock(page);
 }
 
 /**

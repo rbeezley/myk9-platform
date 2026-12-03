@@ -46,8 +46,9 @@ export function AskQPanel({ portal = false }: { portal?: boolean } = {}) {
     isPremium && premiumIncluded !== true ? RATE_LIMIT_DEFAULTS.premium : RATE_LIMIT_DEFAULTS.free;
   const limit = askq.limit ?? expectedLimit;
   const remaining = askq.remaining ?? limit;
-  // Nothing to buy while every account has Premium.
-  const showUpgradeLink = !isPremium && premiumIncluded !== true;
+  // Nothing to buy while every account has Premium, and no paid-mode copy
+  // while the switch is still unknown.
+  const showUpgradeLink = !isPremium && premiumIncluded === false;
   const signInHref = `/sign-in?returnTo=${encodeURIComponent(
     `${location.pathname}${location.search}`
   )}`;

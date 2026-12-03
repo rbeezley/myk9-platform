@@ -10,8 +10,14 @@ export default function SubscriptionPage() {
   // Both values come from the entitlement resolver via the gate — the founding
   // end date used to be read straight off `people.early_adopter_until`, which
   // no longer exists (task 8.2).
-  const { isEarlyAdopter, foundingUntil, premiumIncluded, hasPaidSubscription, isLoading } =
-    useSubscriptionGate();
+  const {
+    isEarlyAdopter,
+    foundingUntil,
+    premiumIncluded,
+    hasPaidSubscription,
+    isPaidStatusPending,
+    isLoading,
+  } = useSubscriptionGate();
   const [searchParams] = useSearchParams();
   // Stripe checkout redirects here with ?checkout=success after payment.
   const justCheckedOut = searchParams.get('checkout') === 'success';
@@ -27,8 +33,12 @@ export default function SubscriptionPage() {
 
   // MYK9-2598: while the premium_included switch is on there is nothing to buy
   // or manage, so the page hands off to /account unless the account still has
-  // a paid subscription (which keeps its billing controls to cancel it).
-  if (premiumIncluded === null || (premiumIncluded === true && isLoading)) {
+  // a paid subscription (which keeps its billing controls to cancel it). It
+  // waits for the paid result itself, not just for enough to display Premium.
+  if (
+    premiumIncluded === null ||
+    (premiumIncluded === true && (isLoading || isPaidStatusPending))
+  ) {
     return (
       <div
         role="status"

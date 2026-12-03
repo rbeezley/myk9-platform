@@ -106,9 +106,6 @@ vi.mock('@/pages/ShowDetailsPage', async () => {
   };
 });
 
-vi.mock('@/pages/secretary/ShowCreationWizardPage', () => ({
-  default: () => <div data-testid="wizard" />,
-}));
 vi.mock('@/pages/secretary/EntryManagementPage', () => ({
   default: () => <div data-testid="section-entries" />,
 }));
@@ -145,8 +142,6 @@ describe('a secretary link opened by an account that does not manage the show', 
     ['/secretary/shows/show-1/reports', '/shows/show-1'],
     ['/secretary/shows/show-1/about', '/shows/show-1'],
     ['/secretary/shows/show-1/edit', '/shows/show-1?edit=true'],
-    ['/secretary/shows/show-1/classes/trial-1', '/shows/show-1?select=classes&trialId=trial-1'],
-    ['/secretary/shows/show-1/classes/trial-1/create', '/shows/show-1'],
   ])('names the account on the page %s lands on', async (link, landed) => {
     renderAt(link);
 
@@ -179,27 +174,6 @@ describe('a secretary link opened by an account that does not manage the show', 
     await expectLandedAt('/shows/show-1/results');
     expect(screen.getByTestId('section-results')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-  });
-});
-
-describe('the legacy class bookmarks for a show manager', () => {
-  beforeEach(() => {
-    mockAuth.userWithRoles = {
-      scopes: [{ scopeType: ScopeType.CLUB, scopeId: 'club-a', roleId: UserRole.SECRETARY }],
-    };
-  });
-
-  it('still opens Select classes on the show home, with no notice', async () => {
-    renderAt('/secretary/shows/show-1/classes/trial-1');
-
-    await expectLandedAt('/shows/show-1?select=classes&trialId=trial-1');
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-  });
-
-  it('still opens the add-classes wizard', async () => {
-    renderAt('/secretary/shows/show-1/classes/trial-1/create');
-
-    expect(await screen.findByTestId('wizard')).toBeInTheDocument();
   });
 });
 

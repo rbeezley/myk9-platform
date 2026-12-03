@@ -10,7 +10,7 @@
  * id, which `getSelectClassesHref` turns into the schedule's filter where one matches (only In
  * progress; MYK9-1324). Element, search and density have no URL form on Setup and are dropped.
  */
-import { Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { LoadingSkeleton } from '@/components/common/LoadingSkeleton';
 import { ErrorState } from '@/components/common/ErrorState';
 import { useTrialRedirectTarget } from './useTrialRedirectTarget';
@@ -35,10 +35,8 @@ function useLegacyOptions(trialId: string | undefined) {
 export function LegacyShowClassManagementRedirect() {
   const { id, trialId } = useParams<{ id: string; trialId: string }>();
   const { view, options } = useLegacyOptions(trialId);
-  // The router state carries the secretary-link marker to the show home (MYK9-2716).
-  const { state } = useLocation();
   if (!id) return <Navigate to="/secretary/dashboard" replace />;
-  return <Navigate to={getSelectClassesHref(id, view, options)} replace state={state} />;
+  return <Navigate to={getSelectClassesHref(id, view, options)} replace />;
 }
 
 export function LegacyTrialClassManagementRedirect() {

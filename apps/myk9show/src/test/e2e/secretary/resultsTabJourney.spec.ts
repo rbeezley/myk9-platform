@@ -110,52 +110,24 @@ async function scoreFromPaper(page: Page, classId: string) {
  * prints in its own panel, so this goes to the report by its address, the one the panel's Print
  * button reaches too, and records the print there.
  */
-async function printFromReport(page: Page, reportUrl: string, reportId: string) {
-  // MYK9-1215: the bottom-right toasts ("Scores checked", "Results posted") dock over the
-  // page's buttons at 1280x720. A click that lands as they shift hits the toast, which
-  // hover-pauses and expands the stack, so the button never fires and the toasts never leave.
-  // Click only once clear, with the pointer parked off the stack first: a hovered stack pauses
-  // its own timers.
-  await page.goto(reportUrl, { waitUntil: 'domcontentloaded' });
-  await page.mouse.move(0, 0);
-  await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 15_000 });
-  await expect(page).toHaveURL(new RegExp(`/reports\\?.*report=${reportId}`));
-  const printButton = page.getByRole('button', { name: 'Print', exact: true });
-  await expect(printButton).toBeVisible({ timeout: 30_000 });
-  // The preview builds asynchronously; Print answers "Still building the preview" until then.
-  await expect(async () => {
-    await printButton.click();
-    await expect(page.getByText('Print dialog opened.').first()).toBeVisible({ timeout: 3_000 });
-  }).toPass({ timeout: 30_000 });
-  const markPrinted = page.getByRole('button', { name: 'Mark printed' });
-  await expect(markPrinted).toBeVisible();
-  await markPrinted.click();
-  await expect(page.getByText('Marked as printed.').first()).toBeVisible({ timeout: 15_000 });
+/** The two sheets the journey prints, by their checklist step labels. */
+const PRINTED_STEPS = ['Preliminary results', 'Result labels'] as const;
+
+/** Open the class checklist's steps if they are folded. */
+async function openSteps(page: Page) {
+  const toggle = page.getByRole('button', { name: 'Show steps' });
+  if (await toggle.isVisible()) await toggle.click();
 }
 
 /**
- * A paperwork row of the class's print records on Show Desk, found by its label: the smallest
- * block holding both the label and the row's print line ("Printed ..." or "Not confirmed printed").
+ * A print step of the class checklist, by its accessible name ("Preliminary results, done, ...
+ * Open print preview"); with `state`, only once the step reads that state.
  */
-function paperworkRow(page: Page, label: string): Locator {
-  return page
-    .locator('div')
-    .filter({ has: page.getByText(label, { exact: true }) })
-    .filter({ hasText: /Printed |Not confirmed printed/ })
-    .last();
-}
-
-/** The class's print records are folded under a summary; open them. */
-async function openPrintRecords(page: Page) {
-  const summary = page.locator('summary').filter({ hasText: /print records/i });
-  if (
-    !(await page
-      .locator('details[open] > summary')
-      .filter({ hasText: /print records/i })
-      .count())
-  ) {
-    await summary.first().click();
-  }
+function printStep(page: Page, label: string, state?: 'done'): Locator {
+  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return page.getByRole('button', {
+    name: new RegExp(`^${escaped}, ${state ?? '[^,.]+'}\\b.*Open print preview$`),
+  });
 }
 
 /** Errors a lazy route's import throws when its chunk could not be fetched. */
@@ -210,7 +182,6 @@ test.describe('Results tab: scored -> verified -> released -> printed -> initial
     const capture = captureRestAuth(page);
     let showId = '';
     let classId = '';
-    let trialId = '';
     // MYK9-2693: a finished class is checked, posted and printed on Show Desk, opened on its day
     // with the class in focus; the Finish page keeps the judge's initials and Submit and Close.
     let deskUrl = '';
@@ -226,7 +197,7 @@ test.describe('Results tab: scored -> verified -> released -> printed -> initial
 
     await test.step('1. sign in and find the fixture class', async () => {
       await signInAsSecretary(page);
-      ({ showId, classId, trialId } = await findFixtureClass(page, await capture.get(), today));
+      ({ showId, classId } = await findFixtureClass(page, await capture.get(), today));
       deskUrl = `/shows/${encodeURIComponent(showId)}?day=${today}&focus=${encodeURIComponent(classId)}`;
       finishUrl = `/shows/${encodeURIComponent(showId)}/results`;
     });
@@ -271,26 +242,36 @@ test.describe('Results tab: scored -> verified -> released -> printed -> initial
       await expect(page.getByRole('button', { name: 'Print', exact: true })).toBeVisible({
         timeout: 30_000,
       });
-      // MYK9-1217: the stack of toasts stays fully on screen (never over the header). Their
-      // clearance above the bar is pinned by FocusedClassResults.test.tsx on rendered boxes.
+      // MYK9-1217: the stack of toasts stays fully on screen (never over the header) and never
+      // over the open panel's Print button, measured on the rendered page.
       const toasts = page.locator('[data-sonner-toast]');
       await expect(toasts.first()).toBeVisible();
+      const panelPrint = await page
+        .getByRole('button', { name: 'Print', exact: true })
+        .boundingBox();
+      expect(panelPrint, 'the print panel shows its Print button').not.toBeNull();
       await expect
         .poll(
           async () => {
-            const offScreen = await toasts.evaluateAll(
-              nodes =>
-                nodes.filter(node => {
-                  const b = node.getBoundingClientRect();
-                  return b.top < 0 || b.bottom > window.innerHeight;
-                }).length
+            const boxes = await toasts.evaluateAll(nodes =>
+              nodes.map(node => {
+                const b = node.getBoundingClientRect();
+                return { top: b.top, bottom: b.bottom, left: b.left, right: b.right };
+              })
             );
-            const count = await toasts.count();
-            return `${count > 0 ? 'toasts up' : 'no toasts'}, ${offScreen} off screen`;
+            const offScreen = boxes.filter(b => b.top < 0 || b.bottom > window.innerHeight).length;
+            const overPrint = boxes.filter(
+              b =>
+                b.left < panelPrint!.x + panelPrint!.width &&
+                b.right > panelPrint!.x &&
+                b.top < panelPrint!.y + panelPrint!.height &&
+                b.bottom > panelPrint!.y
+            ).length;
+            return `${boxes.length > 0 ? 'toasts up' : 'no toasts'}, ${offScreen} off screen, ${overPrint} over Print`;
           },
           { timeout: 5_000 }
         )
-        .toBe('toasts up, 0 off screen');
+        .toBe('toasts up, 0 off screen, 0 over Print');
     });
 
     await test.step('5. hide the results from the class and confirm', async () => {
@@ -303,7 +284,7 @@ test.describe('Results tab: scored -> verified -> released -> printed -> initial
       await expect(hideButton).toBeEnabled({ timeout: 20_000 });
       await hideButton.click();
       const confirm = page.getByRole('alertdialog');
-      await expect(confirm.getByText(/^Hide results for .+\?$/)).toBeVisible();
+      await expect(confirm.getByText(`Hide results for ${CLASS_NAME}?`)).toBeVisible();
       await confirm.getByRole('button', { name: 'Hide results' }).click();
       await expect(postButton).toBeVisible({ timeout: 20_000 });
       await expect(hideButton).toHaveCount(0);
@@ -322,28 +303,31 @@ test.describe('Results tab: scored -> verified -> released -> printed -> initial
       await expect(hideButton).toBeVisible({ timeout: 30_000 });
     });
 
-    await test.step('7. print the Results sheet and Result labels from their reports', async () => {
-      await openPrintRecords(page);
-      for (const label of ['Results sheet', 'Result labels']) {
-        await expect(paperworkRow(page, label).getByText('Not confirmed printed')).toBeVisible({
-          timeout: 20_000,
-        });
+    await test.step('7. print the results sheet and result labels from the class on Show Desk', async () => {
+      // MYK9-2693: each sheet prints from its step in the class checklist. The panel records the
+      // print when the dialog closes (window.print is stubbed, so it returns at once), through
+      // the same writer Reports uses.
+      for (const label of PRINTED_STEPS) {
+        await page.goto(deskUrl, { waitUntil: 'domcontentloaded' });
+        await page.mouse.move(0, 0);
+        await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 15_000 });
+        await openSteps(page);
+        await printStep(page, label).click();
+        const print = page.getByRole('button', { name: 'Print', exact: true });
+        await expect(print).toBeVisible({ timeout: 30_000 });
+        // The preview builds asynchronously; Print says the sheets are still building until then.
+        await expect(async () => {
+          await print.click();
+          await expect(printStep(page, label, 'done')).toBeVisible({ timeout: 3_000 });
+        }).toPass({ timeout: 30_000 });
       }
-      const reportUrl = (reportId: string) =>
-        `/shows/${encodeURIComponent(showId)}/reports?report=${reportId}&trialId=${encodeURIComponent(trialId)}&classId=${encodeURIComponent(classId)}`;
-      await printFromReport(page, reportUrl('results-sheet'), 'results-sheet');
-      await printFromReport(page, reportUrl('result-labels'), 'result-labels');
     });
 
-    await test.step('8. back on Show Desk both read printed; on Finish, record the judge initials', async () => {
+    await test.step('8. after a reload both steps read printed; on Finish, record the judge initials', async () => {
       await page.goto(deskUrl, { waitUntil: 'domcontentloaded' });
-      await openPrintRecords(page);
-      // A print Reports just recorded must read Printed here too, not Stale: the two pages
-      // fingerprint the class from different read paths (buildReportPaperworkDescriptor).
-      for (const label of ['Results sheet', 'Result labels']) {
-        await expect(paperworkRow(page, label).getByText(/^Printed /)).toBeVisible({
-          timeout: 30_000,
-        });
+      await openSteps(page);
+      for (const label of PRINTED_STEPS) {
+        await expect(printStep(page, label, 'done')).toBeVisible({ timeout: 30_000 });
       }
       await page.goto(finishUrl, { waitUntil: 'domcontentloaded' });
       await expect(signOff).toBeVisible({ timeout: 20_000 });

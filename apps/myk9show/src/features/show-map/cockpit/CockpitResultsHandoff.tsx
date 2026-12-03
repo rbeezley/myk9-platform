@@ -11,7 +11,10 @@ export function CockpitResultsHandoff({ showId }: { showId: string }) {
       className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-success/30 bg-success/10 p-3"
       data-testid="cockpit-results-handoff"
     >
-      <p className="text-sm font-medium">Every class is complete. The rest happens on Finish.</p>
+      <p className="text-sm font-medium">
+        Every class is complete. Post each class here; the judge's initials and closing the show are
+        on Finish.
+      </p>
       <Button asChild size="sm" className="min-h-11 gap-2">
         <Link to={getCockpitFinishListHref({ showId })}>
           Finish

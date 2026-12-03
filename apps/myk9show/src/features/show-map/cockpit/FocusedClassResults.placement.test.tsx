@@ -171,7 +171,7 @@ describe('Show Desk finished class placement (MYK9-1230)', () => {
     await waitFor(() =>
       expect(screen.getAllByRole('link', { name: /^Fix score for/ })).toHaveLength(3)
     );
-    // Each dog's own row, found through its Fix link: the places it shows, nothing else.
+    // Each dog's own row, found through its Fix link; the Place cell is the first.
     const cellsOf = (n: number) => {
       const fix = screen
         .getAllByRole('link', { name: /^Fix score for/ })
@@ -180,10 +180,8 @@ describe('Show Desk finished class placement (MYK9-1230)', () => {
         .getAllByRole('cell')
         .map(cell => cell.textContent);
     };
-    expect(cellsOf(1)).toContain('2');
-    expect(cellsOf(1)).not.toContain('1');
-    expect(cellsOf(2)).toContain('1');
-    expect(cellsOf(2)).not.toContain('2');
-    expect(cellsOf(3)).toContain('—');
+    expect(cellsOf(1)[0]).toBe('2');
+    expect(cellsOf(2)[0]).toBe('1');
+    expect(cellsOf(3)[0]).toBe('—');
   });
 });

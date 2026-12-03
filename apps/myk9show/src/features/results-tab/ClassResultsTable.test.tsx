@@ -62,11 +62,9 @@ describe('ClassResultsTable placement (MYK9-1230)', () => {
         within(rowOf(name))
           .getAllByRole('cell')
           .map(cell => cell.textContent);
-      expect(cellsOf('Dog 1')).toContain('2');
-      expect(cellsOf('Dog 1')).not.toContain('1');
-      expect(cellsOf('Dog 2')).toContain('1');
-      expect(cellsOf('Dog 2')).not.toContain('2');
-      expect(cellsOf('Dog 3')).toContain('—');
+      expect(cellsOf('Dog 1')[0]).toBe('2');
+      expect(cellsOf('Dog 2')[0]).toBe('1');
+      expect(cellsOf('Dog 3')[0]).toBe('—');
       expect(rowOf('Dog 3')).toHaveTextContent('NQ');
     }
   );

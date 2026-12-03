@@ -529,12 +529,12 @@ describe('ResultsTab sends class work to Show Desk', () => {
     expect(params.get('focus')).toBe('class-ring');
   });
 
-  it('a ?classId= that is not in this show lands on the bare Show Desk', () => {
+  it('a ?classId= that is not in this show stays named, so Show Desk reports it unavailable', () => {
     renderAt('?classId=class-elsewhere');
 
     const { path, params } = landed();
     expect(path).toBe('/shows/show-1');
-    expect(params.get('focus')).toBeNull();
+    expect(params.get('focus')).toBe('class-elsewhere');
     expect(params.get('day')).toBeNull();
     expect(params.get('class')).toBeNull();
   });

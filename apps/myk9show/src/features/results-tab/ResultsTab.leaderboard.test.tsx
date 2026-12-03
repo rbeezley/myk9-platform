@@ -202,7 +202,7 @@ describe('Results tab: Nationals leaderboard (MYK9-1516)', () => {
         .map(cell => cell.textContent)
     ).toEqual(['1', '8', 'Dog 8', 'Handler 8', '20', '1:20.00', '20', '–', '–', '–']);
     expect(within(rows[1]!).getAllByRole('cell')[1]).toHaveTextContent('7');
-    expect(screen.getByRole('link', { name: /Back to classes/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /Back to Finish/ })).toHaveAttribute(
       'href',
       '/shows/show-1/results'
     );

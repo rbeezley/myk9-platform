@@ -360,10 +360,15 @@ describe('getShowDeskClassSetHref (MYK9-2693)', () => {
     expect(state.selectedDays).toEqual([]);
   });
 
-  it('opens one class focused on its own day', () => {
-    expect(
-      getShowDeskClassSetHref({ showId: 's1', classes: [{ id: 'c1', day: '2026-07-20' }] })
-    ).toBe(getShowDeskClassHref({ showId: 's1', classId: 'c1', day: '2026-07-20' }));
+  it('opens one class focused on its own day, and keeps the list filtered to it', () => {
+    const href = getShowDeskClassSetHref({
+      showId: 's1',
+      classes: [{ id: 'c1', day: '2026-07-20' }],
+    });
+    const state = normalizeCockpitUrlState(new URLSearchParams(href.split('?')[1]));
+    expect(state.classIds).toEqual(['c1']);
+    expect(state.selectedDays).toEqual(['2026-07-20']);
+    expect(state.focusedClassId).toBe('c1');
   });
 
   it('lists a lone class whose day is unknown instead of losing it', () => {

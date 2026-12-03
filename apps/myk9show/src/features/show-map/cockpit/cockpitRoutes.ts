@@ -219,7 +219,8 @@ export function getShowDeskClassHref({
 
 /**
  * MYK9-2693: Show Desk listing exactly the classes a Finish line counted, on every day. One class
- * whose day is known opens focused on that day, the same link a class row uses.
+ * whose day is known also opens focused on that day; the list stays filtered either way, so a
+ * bookmarked line shows the same set as clicking it.
  */
 export function getShowDeskClassSetHref({
   showId,
@@ -229,8 +230,15 @@ export function getShowDeskClassSetHref({
   classes: readonly { id: string; day?: string | null | undefined }[];
 }): string {
   const only = classes.length === 1 ? classes[0] : undefined;
-  if (only?.day) return getShowDeskClassHref({ showId, classId: only.id, day: only.day });
-  return getShowHomeHref({ showId, state: { statuses: [], classIds: classes.map(c => c.id) } });
+  const onlyDay = only?.day ? toLocalDateOnly(only.day) : null;
+  return getShowHomeHref({
+    showId,
+    state: {
+      statuses: [],
+      classIds: classes.map(c => c.id),
+      ...(only && onlyDay ? { selectedDays: [onlyDay], focusedClassId: only.id } : {}),
+    },
+  });
 }
 
 /**

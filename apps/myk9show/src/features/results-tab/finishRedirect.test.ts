@@ -89,8 +89,8 @@ describe('finishRedirect', () => {
     expect(redirect('status=all&classId=c1')).toBe('/shows/show-1?day=2026-10-10&focus=c1');
   });
 
-  it('sends an unknown classId to the bare Show Desk', () => {
-    expect(redirect('classId=gone')).toBe('/shows/show-1');
+  it('keeps an unknown classId named, so Show Desk reports it instead of opening another class', () => {
+    expect(redirect('classId=gone')).toBe('/shows/show-1?focus=gone');
   });
 
   it('a classId wins over a left line', () => {
@@ -107,11 +107,15 @@ describe('finishRedirect', () => {
   });
 
   it('opens Show Desk on the one class a line counted, on its day', () => {
-    expect(redirect('left=unreleased', rowsWith(1))).toBe('/shows/show-1?day=2026-10-10&focus=c2');
+    expect(redirect('left=unreleased', rowsWith(1))).toBe(
+      '/shows/show-1?day=2026-10-10&class=c2&focus=c2'
+    );
   });
 
   it('sends the to-print line to the posted classes still to print', () => {
-    expect(redirect('left=to-print', rowsWith(1))).toBe('/shows/show-1?day=2026-10-10&focus=c1');
+    expect(redirect('left=to-print', rowsWith(1))).toBe(
+      '/shows/show-1?day=2026-10-10&class=c1&focus=c1'
+    );
   });
 
   it.each(['akc-judge-initials', 'ukc-judge-signature'])(

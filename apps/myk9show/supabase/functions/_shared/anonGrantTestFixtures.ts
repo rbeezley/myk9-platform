@@ -86,6 +86,7 @@ export const anonGrants = (over: Record<string, unknown> = {}) => ({
       'status_source',
       'reopened_after_closeout_at',
       'revised_expected_start',
+      'judge_signed_off_at',
     ].map(column => ({
       name: 'classes',
       column,

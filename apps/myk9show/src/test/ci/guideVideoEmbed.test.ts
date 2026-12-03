@@ -74,6 +74,7 @@ describe('the guides carry each how-to video in its own section', () => {
     ['secretary-guide.md', '## 7 · Manage the waitlist', 'Lq2SBubcHnE'],
     ['secretary-guide.md', '## 8 · Handle pulls, withdrawals and refunds', '6CsxLHkM_xo'],
     ['secretary-guide.md', "## 19 · Change a dog's class", '40USxxUrKqw'],
+    ['secretary-guide.md', '## 9 · Email your exhibitors', 'uyMa9jJRvGY'],
     ['secretary-guide.md', '## 12 · Print check-in sheets', 'oE4_EAOAz14'],
     ['secretary-guide.md', '## 13 · Print scoresheets', 'oE4_EAOAz14'],
     ['exhibitor-guide.md', '## Section 1 — Find a Show', 'zOYfTAR1ALM'],

@@ -208,11 +208,12 @@ export const STAGE_1: MockShowStage = {
         {
           id: '6.2',
           text: 'Withdraw one dog from the full class, as if the dog came into season.',
-          shouldSee: 'the dog marked withdrawn, and a place open in the class.',
+          shouldSee:
+            'the dog marked withdrawn, and the class one short of its limit, with 1 spot open on the waitlist.',
         },
         {
           id: '6.3',
-          text: 'Give the open place to the waitlisted dog. As the exhibitor, take the place and pay with the test card.',
+          text: 'Give the open place to the waitlisted dog. As the exhibitor, take the place and pay with the test card. The app may have offered it already. If so, carry on as the exhibitor.',
           shouldSee: 'the dog in the class, paid, with an armband number.',
         },
         {

@@ -53,7 +53,7 @@ export function entryAttentionReasons(entry: EntryManagementEntry): EntryAttenti
  * say it is due: its `pending` is the default stamp, the money sits on the source. Mirrors Show
  * Desk's `classifyRawEntryAttention`, which suppresses the same signal. Lifecycle reasons stay.
  */
-function projectedAttentionReasons(entry: EntryManagementEntry): EntryAttentionReason[] {
+export function projectedAttentionReasons(entry: EntryManagementEntry): EntryAttentionReason[] {
   const reasons = entryAttentionReasons(entry);
   return entry.moneyRootUnresolved === true
     ? reasons.filter(reason => reason !== 'payment_due')

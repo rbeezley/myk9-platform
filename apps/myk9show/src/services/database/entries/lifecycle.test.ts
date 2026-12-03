@@ -131,6 +131,44 @@ describe('Entry lifecycle transitions', () => {
     });
   });
 
+  // MYK9-2712: a secretary Withdraw stores the recognised reason code beside the notes.
+  it('changeSecretaryEntryStatus sends the withdrawal reason code with the notes', async () => {
+    const entry = {
+      id: 'entry-2',
+      registrationId: 'reg-1',
+      entryNumber: '43',
+      showId: 'show-1',
+      dogId: 'dog-1',
+      dogName: 'Rex',
+      ownerName: 'Alice',
+      ownerEmail: 'alice@example.test',
+      handlerName: 'Alice',
+      classes: [],
+      totalFee: 20,
+      paidAmount: 20,
+      entryStatus: SecretaryEntryStatus.ACCEPTED,
+      paymentStatus: PaymentStatus.PENDING,
+      submittedAt: new Date('2026-01-01'),
+      lastUpdated: new Date('2026-01-01'),
+    };
+
+    await changeSecretaryEntryStatus({
+      entry,
+      newStatus: SecretaryEntryStatus.CANCELLED,
+      withdrawalReason: 'vet note on file',
+      withdrawalReasonCode: 'judge_change',
+    });
+
+    expect(updateEntryStatus).toHaveBeenCalledWith(
+      'entry-2',
+      'withdrawn',
+      'vet note on file',
+      expect.objectContaining({ id: 'entry-2' }),
+      'judge_change',
+      expect.objectContaining({ previousEntryStatus: 'confirmed' })
+    );
+  });
+
   // MYK9-632: the manager chooser's two acts. `removeEntryAsManager` is what
   // `withdrawEntry({ asShowManager: true })` routes to; before it, both choices
   // went to `rejectEntry` and stored 'withdrawn'.

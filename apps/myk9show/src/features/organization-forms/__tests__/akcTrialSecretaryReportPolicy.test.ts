@@ -114,6 +114,53 @@ describe('resolveAKCTrialSecretaryReportPolicy', () => {
     });
   });
 
+  // MYK9-2712: a secretary Withdraw stores the code and only the notes as text.
+  it('excludes a withdrawal by its reason code when the notes are empty', () => {
+    const result = resolveAKCTrialSecretaryReportPolicy('2026-06-12', [
+      entry({
+        id: 'judge-change',
+        entryStatus: 'withdrawn',
+        withdrawalReason: '',
+        withdrawalReasonCode: 'judge_change',
+      }),
+      entry({
+        id: 'in-season',
+        entryStatus: 'withdrawn',
+        withdrawalReason: undefined,
+        withdrawalReasonCode: 'in_season',
+      }),
+    ]);
+
+    expect(result).toMatchObject({ excludedRuns: 2, paidRuns: 0, formattedTotal: '0.00' });
+  });
+
+  it('charges a reinstated, scored entry that still carries a withdrawal code', () => {
+    const result = resolveAKCTrialSecretaryReportPolicy('2026-06-12', [
+      entry({
+        id: 'reinstated',
+        entryStatus: 'confirmed',
+        withdrawalReasonCode: 'judge_change',
+        resultText: 'qualified',
+      }),
+    ]);
+
+    expect(result).toMatchObject({ excludedRuns: 0, paidRuns: 1 });
+  });
+
+  it('charges a reinstated coded entry even when its notes mention a judge change', () => {
+    const result = resolveAKCTrialSecretaryReportPolicy('2026-06-12', [
+      entry({
+        id: 'reinstated-with-notes',
+        entryStatus: 'confirmed',
+        withdrawalReason: 'Judge Change',
+        withdrawalReasonCode: 'judge_change',
+        resultText: 'qualified',
+      }),
+    ]);
+
+    expect(result).toMatchObject({ excludedRuns: 0, paidRuns: 1 });
+  });
+
   it('accepts official AIS and AJC result codes', () => {
     const result = resolveAKCTrialSecretaryReportPolicy('2026-06-12', [
       entry({ id: 'ais', resultText: 'AIS' }),

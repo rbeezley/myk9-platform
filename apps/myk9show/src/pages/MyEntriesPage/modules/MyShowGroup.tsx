@@ -323,19 +323,19 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
               {money.dueDogNames.length > 1 ? 'entries are' : 'entry is'} waiting on payment
             </p>
             <p className="myk9-entries-strip-body">
-              {formatPaymentCents(money.amountCents, 'USD')} due. Pay now to complete your{' '}
-              {money.dueDogNames.length > 1 ? 'entries' : 'entry'}.
+              {formatPaymentCents(money.amountCents, 'USD')} in entry fees due. Plus a service fee,
+              shown at payment.
             </p>
           </div>
           {money.paymentHref ? (
             <Button asChild className="min-h-[44px]">
-              {/* MYK9-631: titled with the AMOUNT. The page header already
-                  carries a "Finish Payment" button quoting the all-shows
-                  total, and the two sat ~300px apart stating different
-                  numbers. This one names the figure it will actually collect. */}
+              {/* MYK9-2734: the button names no figure. The amount above is the
+                  entry fees; checkout adds the service fee (MYK9-2646: the exact
+                  fee shows only where money changes hands), so "Pay $30.00"
+                  promised a figure the cart does not collect. */}
               <Link to={money.paymentHref}>
                 <CreditCard className="mr-1.5 h-5 w-5" />
-                Pay {formatPaymentCents(money.amountCents, 'USD')}
+                Finish paying
               </Link>
             </Button>
           ) : (

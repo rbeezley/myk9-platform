@@ -189,6 +189,29 @@ async function clippedEntryDetailValues(page: Page, style: ShowStyle) {
   }, STYLE_PAGE[style]);
 }
 
+/** MYK9-2744: the Poster closing heading was a fixed 168px inside an overflow-hidden section. */
+async function expectPosterClosingHeadingFits(page: Page) {
+  const heading = page.locator('[data-poster] [data-poster-final-cta] h2');
+  await expect(heading, 'the Poster closing heading must render').toHaveCount(1);
+  await heading.scrollIntoViewIfNeeded();
+  const fit = await heading.evaluate(h => {
+    const section = h.closest('[data-poster-final-cta]')!;
+    // A range over the heading's contents includes words that spill out of its box.
+    const range = document.createRange();
+    range.selectNodeContents(h);
+    return {
+      scrollWidth: h.scrollWidth,
+      clientWidth: h.clientWidth,
+      textRight: range.getBoundingClientRect().right,
+      sectionRight: section.getBoundingClientRect().right,
+    };
+  });
+  expect(fit.scrollWidth, 'heading text fits its own box').toBeLessThanOrEqual(fit.clientWidth);
+  expect(fit.textRight, 'heading text ends inside its section').toBeLessThanOrEqual(
+    fit.sectionRight
+  );
+}
+
 for (const style of STYLES) {
   test(`public show page in ${style} style fits 390px with readable Entry details (MYK9-2726)`, async ({
     page,
@@ -218,6 +241,7 @@ for (const style of STYLES) {
 
     const { clipped } = await clippedEntryDetailValues(page, style);
     expect(clipped, 'every Entry details value is fully readable').toEqual([]);
+    if (style === 'poster') await expectPosterClosingHeadingFits(page);
     await expectNoHorizontalOverflow(page, `${style} show page`);
   });
 }

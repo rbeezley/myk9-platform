@@ -135,6 +135,74 @@ describe('EntryRegistrationQueue', () => {
       expect(screen.queryByText('Payment due')).not.toBeInTheDocument();
     });
 
+    it('says No balance due on a form whose money covers it, though its entries are stamped pending (MYK9-2724)', () => {
+      restoreMatchMedia = stubMatchMedia(true);
+      // enrollments.total_amount is CENTS; paid_amount is DOLLARS: $60 paid on a $60 form.
+      const covered: EntryManagementEntry = {
+        ...entry('entry-1', 'registration-1', 'Alice Martin'),
+        entryStatus: EntryStatus.ACCEPTED,
+        enrollmentTotalAmount: 6000,
+        enrollmentPaidAmount: 60,
+      };
+      const groups = groupEntriesByShowRegistration([covered]);
+      expect(groups[0]?.paymentStatus).toBe(PaymentStatus.PENDING);
+      render(
+        <EntryRegistrationQueue
+          groups={groups}
+          focusedKey="registration-1"
+          selectedKeys={new Set()}
+          allSelected={false}
+          partiallySelected={false}
+          onFocus={vi.fn()}
+          onToggle={vi.fn()}
+          onToggleAll={vi.fn()}
+          rangeStart={1}
+          rangeEnd={1}
+          total={1}
+          pageIndex={0}
+          pageCount={1}
+          onPageChange={vi.fn()}
+        />
+      );
+
+      expect(screen.getByText('No balance due')).toBeInTheDocument();
+      expect(screen.queryByText('Not paid yet')).not.toBeInTheDocument();
+      expect(screen.queryByText('Payment due')).not.toBeInTheDocument();
+    });
+
+    it('never says No balance due when a move-up money root did not load', () => {
+      restoreMatchMedia = stubMatchMedia(true);
+      const unresolved: EntryManagementEntry = {
+        ...entry('entry-1', 'registration-1', 'Alice Martin'),
+        entryStatus: EntryStatus.ACCEPTED,
+        enrollmentTotalAmount: 6000,
+        enrollmentPaidAmount: 60,
+        moneyRootUnresolved: true,
+      };
+      const groups = groupEntriesByShowRegistration([unresolved]);
+      render(
+        <EntryRegistrationQueue
+          groups={groups}
+          focusedKey="registration-1"
+          selectedKeys={new Set()}
+          allSelected={false}
+          partiallySelected={false}
+          onFocus={vi.fn()}
+          onToggle={vi.fn()}
+          onToggleAll={vi.fn()}
+          rangeStart={1}
+          rangeEnd={1}
+          total={1}
+          pageIndex={0}
+          pageCount={1}
+          onPageChange={vi.fn()}
+        />
+      );
+
+      expect(screen.queryByText('No balance due')).not.toBeInTheDocument();
+      expect(screen.getAllByText('Payment due').length).toBeGreaterThan(0);
+    });
+
     it('says which trial date, trial number and class each form is for', () => {
       restoreMatchMedia = stubMatchMedia(true);
       renderQueue();

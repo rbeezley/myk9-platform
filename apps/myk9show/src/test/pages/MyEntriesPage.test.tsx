@@ -997,7 +997,8 @@ describe('MyEntriesPage UI Improvements', () => {
       renderWithProviders(<MyEntriesPage />);
 
       await screen.findByText('Show 1');
-      expect(await screen.findAllByRole('link', { name: 'Pay $30.00' })).toHaveLength(2);
+      expect(await screen.findAllByRole('link', { name: 'Finish paying' })).toHaveLength(2);
+      expect(screen.getAllByText(/\$30\.00 in entry fees due/)).toHaveLength(2);
       expect(screen.queryByTestId('entry-fee-balance')).not.toBeInTheDocument();
       expect(screen.queryByText('$60.00')).not.toBeInTheDocument();
       expect(screen.queryByText(/Finish Payment/)).not.toBeInTheDocument();

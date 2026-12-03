@@ -53,6 +53,13 @@ export interface ReportEntry {
   enrollmentPaymentStatus?: PaymentStatus | 'paid' | 'refunded';
   /** MYK9-1637: server-derived `entries.card_paid`; see `resolveEffectivePaymentStatus`. */
   cardPaid?: boolean;
+  /**
+   * MYK9-2723: who paid. The person on the entry form (`enrollments.handler_id`),
+   * or the entry's own handler when it has no form. The Financial Report groups
+   * by `payerId` (falling back to `payerName`), never by `handler`.
+   */
+  payerId?: string;
+  payerName?: string;
   discountAmount?: number;
   refundAmount?: number;
   comped?: boolean;
@@ -70,6 +77,8 @@ export interface ReportEntry {
   classElement?: string;
   classLevel?: string;
   classSection?: string;
+  /** MYK9-2723: the stored class name, for the Financial Report's class label. */
+  className?: string;
   trialId?: string;
   /** trials.name — the display label (MYK9-704). */
   trialName?: string;
@@ -144,6 +153,9 @@ export type ReportDbEntry = DbEntry & {
   handler_identity?: ProjectedEntryHandler;
   registration?: {
     payment_status?: string | null;
+    /** MYK9-2723: `enrollments.handler_id`, the person on the entry form who paid. */
+    handler_id?: string | null;
+    payer?: { first_name: string | null; last_name: string | null } | null;
   } | null;
   /**
    * MYK9-570 / MYK9-664: the handler's name and the junior flag this entry

@@ -2,6 +2,7 @@ import React from 'react';
 import { getRegistrySportName } from '@/features/registries';
 import { formatTrialLabel } from '@myk9/core';
 import type { ReportProps } from '@/lib/reports/types';
+import { formatFinancialLineClass, groupFinancialLinesByPayer } from './financialReportSections';
 import { formatFee } from '@/utils/format';
 import { formatArmbandDisplay } from '@/utils/armbandUtils';
 // Wired to the shared financial source of truth (unified-financial-dashboard,
@@ -28,12 +29,8 @@ export const FinancialReport: React.FC<ReportProps> = ({
     ? `${organization} ${getRegistrySportName(organization)}`
     : getRegistrySportName(organization);
 
-  const exhibitorMap = new Map<string, FinancialReportLine[]>();
-  for (const line of totals.lines) {
-    const handler = line.entry.handler || 'Unknown';
-    if (!exhibitorMap.has(handler)) exhibitorMap.set(handler, []);
-    exhibitorMap.get(handler)!.push(line);
-  }
+  // MYK9-2723: sections follow who paid (the entry form's person), not the handler.
+  const sections = groupFinancialLinesByPayer(totals.lines);
 
   const header = (
     <div className="report-header">
@@ -90,17 +87,17 @@ export const FinancialReport: React.FC<ReportProps> = ({
         <BreakdownTable title="Trial Breakdown" rows={totals.trialBreakdown} showOutstanding />
       )}
 
-      {[...exhibitorMap.entries()].map(([handler, exhibitorEntries]) => {
-        const subtotal = exhibitorEntries.reduce((sum, line) => sum + line.netRetained, 0);
+      {sections.map(({ key, payer, lines: exhibitorEntries, netRetained: subtotal }) => {
         return (
-          <div key={handler} className="catalog-exhibitor-group">
-            <div className="catalog-exhibitor-header">{handler}</div>
+          <div key={key} className="catalog-exhibitor-group">
+            <div className="catalog-exhibitor-header">{payer}</div>
             <table className="report-table">
               <thead>
                 <tr>
                   <th>Dog</th>
                   <th>Armband</th>
                   <th>Trial</th>
+                  <th>Class</th>
                   <th>Status</th>
                   <th>Method</th>
                   <th>Gross</th>
@@ -123,6 +120,7 @@ export const FinancialReport: React.FC<ReportProps> = ({
                           })
                         : '—'}
                     </td>
+                    <td>{formatFinancialLineClass(line.entry)}</td>
                     <td>{formatLineStatus(line)}</td>
                     <td>{line.paymentLabel}</td>
                     <td>{formatFee(line.gross)}</td>
@@ -135,7 +133,7 @@ export const FinancialReport: React.FC<ReportProps> = ({
               </tbody>
             </table>
             <div className="catalog-exhibitor-subtotal">
-              {handler} Net Retained: {formatFee(subtotal)}
+              {payer} Net Retained: {formatFee(subtotal)}
             </div>
           </div>
         );

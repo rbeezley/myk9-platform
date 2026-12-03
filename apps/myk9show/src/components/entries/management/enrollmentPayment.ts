@@ -250,3 +250,17 @@ export function enrollmentRemainingDollars(group: FormMoneyGroup): number {
 export function paidInFullDollars(group: FormMoneyGroup): number {
   return Math.max(0, enrollmentRemainingDollars(group));
 }
+
+/**
+ * MYK9-2724: the form's own money covers what it owes, so nothing is due however its entries are
+ * stamped. The server cascade stamps every entry on a part-paid form `pending`
+ * (`cascade_enrollment_entry_payment_status`), so entry statuses over-count: a $60 form holding
+ * $30 reads two entries pending when one form owes $30 once.
+ *
+ * Only a form whose enrollment row loaded can say so (`totalAmountUnit` is `'cents'`); without
+ * one the entry statuses are all there is, and this is false.
+ */
+export function formMoneyCovered(group: FormMoneyGroup): boolean {
+  if (group.enrollmentId == null || group.totalAmountUnit !== 'cents') return false;
+  return Math.round(enrollmentRemainingDollars(group) * 100) <= 0;
+}

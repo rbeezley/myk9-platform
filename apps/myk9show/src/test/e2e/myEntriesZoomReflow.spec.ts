@@ -164,19 +164,29 @@ function registerZoomReflowChecks(
         );
         expect(wrapModes, `${zoom * 100}%: action rows are not set to wrap`).toEqual(['wrap']);
 
-        // 5. Money stays readable: a show's own "Pay $X" button (MYK9-2030), when
-        //    the demo exhibitor owes anything, must paint and not truncate.
-        const payLinks = page.getByRole('link', { name: /^Pay \$[\d,]+\.\d{2}$/ });
-        if ((await payLinks.count()) > 0) {
-          const pay = await payLinks.first().evaluate(element => {
-            const box = element.getBoundingClientRect();
+        // 5. Money stays readable: a show's own balance strip (MYK9-2030), when
+        //    the demo exhibitor owes anything, paints its amount and its Finish
+        //    paying link (MYK9-2734) without truncating either.
+        //    Both are read from the same strip, so a page-wide match elsewhere
+        //    cannot stand in for the card's own amount.
+        const payLink = page.getByRole('link', { name: /^Finish paying$/ });
+        const strip = page.locator('.myk9-entries-strip').filter({ has: payLink }).first();
+        const moneyChecks = [
+          ['Finish paying link', strip.getByRole('link', { name: /^Finish paying$/ })],
+          ['amount owed', strip.getByText(/\$[\d,]+\.\d{2} in entry fees due/)],
+        ] as const;
+        const owes = (await payLink.count()) > 0;
+        for (const [label, locator] of moneyChecks) {
+          if (!owes) continue;
+          const box = await locator.first().evaluate(element => {
+            const rect = element.getBoundingClientRect();
             return {
-              painted: box.width > 0 && box.height > 0,
+              painted: rect.width > 0 && rect.height > 0,
               truncated: element.scrollWidth > element.clientWidth + 1,
             };
           });
-          expect(pay.painted, `${zoom * 100}%: Pay button has no painted box`).toBe(true);
-          expect(pay.truncated, `${zoom * 100}%: Pay button truncates its text`).toBe(false);
+          expect(box.painted, `${zoom * 100}%: ${label} has no painted box`).toBe(true);
+          expect(box.truncated, `${zoom * 100}%: ${label} truncates its text`).toBe(false);
         }
 
         // 6. "Add Dog" must be on screen without scrolling the dog rail

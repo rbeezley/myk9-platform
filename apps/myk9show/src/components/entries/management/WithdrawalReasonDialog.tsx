@@ -6,6 +6,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import type { WithdrawalReasonCode } from '@/features/registries';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -20,10 +21,22 @@ import {
 const WITHDRAWAL_REASONS = ['In-Season Dog', 'Judge Change'] as const;
 type WithdrawalReason = (typeof WITHDRAWAL_REASONS)[number];
 
+/** MYK9-2712: the stored `withdrawal_reason_code` for each reason the dialog offers. */
+const REASON_CODES: Record<WithdrawalReason, WithdrawalReasonCode> = {
+  'In-Season Dog': 'in_season',
+  'Judge Change': 'judge_change',
+};
+
+/** What the dialog hands back: the recognised code, and the secretary's notes (may be empty). */
+export interface WithdrawalReasonChoice {
+  code: WithdrawalReasonCode;
+  notes: string;
+}
+
 interface WithdrawalReasonDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onConfirm: (reason: string) => void;
+  onConfirm: (choice: WithdrawalReasonChoice) => void;
   /** MYK9-1688: dog-level Withdraw reuses this dialog and its two reasons, with its own title. */
   title?: string;
   confirmLabel?: string;
@@ -60,8 +73,7 @@ export const WithdrawalReasonDialog: React.FC<WithdrawalReasonDialogProps> = ({
 
   const handleConfirm = () => {
     if (!reason || confirmBlockedReason) return;
-    const combined = notes.trim() ? `${reason}: ${notes.trim()}` : reason;
-    onConfirm(combined);
+    onConfirm({ code: REASON_CODES[reason], notes: notes.trim() });
     reset();
   };
 

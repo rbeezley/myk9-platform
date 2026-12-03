@@ -21,6 +21,7 @@ import { projectHandlerIdentity } from '@/features/registries/handlerIdentity';
 import { mapCatalogEntryFields } from '@/lib/reports/catalogFields';
 import { computeDayTrialNumber } from './dayTrialNumber';
 import { resolveHandlerJunior } from './reportHandlerJunior';
+import { resolveReportPayer } from './reportPayer';
 import { isReportEntryHeld, omitHeldEntries } from './reportHeldEntries';
 
 export function mapReportEntries(
@@ -145,6 +146,7 @@ function mapReportEntry(
     ...(e.refund_amount != null ? { refundAmount: Number(e.refund_amount) } : {}),
     ...(e.comped != null ? { comped: Boolean(e.comped) } : {}),
     ...(e.card_paid === true ? { cardPaid: true } : {}),
+    ...resolveReportPayer(e),
     // MYK9-639: carried so the report can follow a move-up back to the entry
     // that holds the money. Read defensively: the column reaches the views only
     // once migration 20260918193300 is applied.
@@ -165,6 +167,7 @@ function mapReportEntry(
           classElement: classData.element ?? '',
           classLevel: classData.level ?? '',
           classSection: resolveClassSection(classData.section),
+          ...(classData.name ? { className: classData.name } : {}),
           judgeName: resolveClassJudgeName(classData, assignedJudges),
         }
       : {}),

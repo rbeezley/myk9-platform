@@ -1,5 +1,6 @@
 import type { EntryManagementEntry } from '@/types/entry-management-types';
 import { currentHandlerClashEntryIds } from './handlerClashLanding';
+import { formMoneyCovered, formMoneyUnknown } from './enrollmentPayment';
 import { groupEntriesByEnrollment, type EnrollmentGroup } from '@/utils/enrollmentGrouping';
 import {
   classifyEntryAttention,
@@ -47,7 +48,10 @@ export function entryAttentionReasons(entry: EntryManagementEntry): EntryAttenti
   });
 }
 
-function getRecommendedAction(entries: EntryManagementEntry[]): ShowRegistrationRecommendedAction {
+function getRecommendedAction(
+  entries: EntryManagementEntry[],
+  paymentCovered: boolean
+): ShowRegistrationRecommendedAction {
   const affectedEntryIds = (reason: EntryAttentionReason) =>
     entries.filter(item => entryAttentionReasons(item).includes(reason)).map(item => item.id);
   const missing = affectedEntryIds('missing_information');
@@ -68,7 +72,8 @@ function getRecommendedAction(entries: EntryManagementEntry[]): ShowRegistration
     };
   }
 
-  const payment = affectedEntryIds('payment_due');
+  // MYK9-2724: a form that holds what it owes has no payment to resolve.
+  const payment = paymentCovered ? [] : affectedEntryIds('payment_due');
   if (payment.length > 0) {
     return {
       id: 'resolve-payment',
@@ -93,9 +98,12 @@ export function groupEntriesByShowRegistration(
       (oldest, item) => (item.submittedAt < oldest ? item.submittedAt : oldest),
       firstEntry?.submittedAt ?? new Date(0)
     );
+    // MYK9-2724: the form's own money decides payment due, whatever its entries are stamped.
+    // A form whose money cannot be read (a move-up's root not loaded) is never called covered.
+    const paymentCovered = !formMoneyUnknown(group) && formMoneyCovered(group);
     const attentionReasons = [
       ...new Set(group.entries.flatMap(item => entryAttentionReasons(item))),
-    ];
+    ].filter(reason => !(paymentCovered && reason === 'payment_due'));
 
     return {
       ...group,
@@ -106,7 +114,7 @@ export function groupEntriesByShowRegistration(
       entryCount: group.entries.length,
       classCount: group.entries.reduce((total, item) => total + item.classes.length, 0),
       attentionReasons,
-      recommendedAction: getRecommendedAction(group.entries),
+      recommendedAction: getRecommendedAction(group.entries, paymentCovered),
     };
   });
 }

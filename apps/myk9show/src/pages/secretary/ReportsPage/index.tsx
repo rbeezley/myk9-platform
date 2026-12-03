@@ -31,6 +31,7 @@ import { blockedPrintMessage, resolvePrintReadiness } from './reportReadinessCop
 import { ReportPrintStatus } from './ReportPrintStatus';
 import { TrialFinancialsCard } from './TrialFinancialsCard';
 import { isReportForeignToScope } from './reportScopedRegistries';
+import { getReportRenderingMode } from './reportRenderingMode';
 import { officialFormJudgeBlock } from './reportJudgeGate';
 
 const DEFAULT_REPORT_ID = 'check-in-sheet';
@@ -354,6 +355,12 @@ export default function ReportsPage() {
 
   // A deep link keeps a foreign-registry report reachable; it gets no Print and no Download.
   const isForeignReport = isReportForeignToScope(reportType, trialOptions, trialId);
+  // A per-trial report on a show with no trials shows a notice, not a page, so Print has nothing to print.
+  const hasNoTrialsToPrint =
+    dataState === 'ready' &&
+    report != null &&
+    getReportRenderingMode(report) === 'trial' &&
+    (trials ?? []).length === 0;
   const officialPdfAction = isForeignReport
     ? undefined
     : downloadAction && judgeBlock
@@ -426,7 +433,7 @@ export default function ReportsPage() {
           onDogChange={setDogId}
           onSortChange={setSortOrder}
           onPrint={handlePrint}
-          printDisabled={isForeignReport}
+          printDisabled={isForeignReport || hasNoTrialsToPrint}
           officialPdfAction={officialPdfAction}
           judgeDay={judgeDay.control && { ...judgeDay.control, onChange: handleJudgeDayChange }}
         />

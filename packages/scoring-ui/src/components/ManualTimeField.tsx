@@ -9,6 +9,8 @@
  * The judge may type a time instead of (or to correct) the stopwatch, so this
  * stays on every sheet, one tap away whenever the timer is stopped. One compact
  * row of about 48px: label, input, Max, Use max time, and a clear button once there is a time.
+ * A labelled (multi-area) field wraps below sm: label and Max on line 1, the input on its own
+ * full-width line, then Use max time (MYK9-2714). An unlabelled field keeps the one row.
  * `problem` is the one line under the row saying why a Qualified cannot be saved (MYK9-2004).
  * Multi-area classes render one per area.
  */
@@ -45,27 +47,39 @@ export const ManualTimeField: React.FC<ManualTimeFieldProps> = ({
   testId,
 }) => (
   <div>
-    <div className="flex min-h-12 items-start gap-2 rounded-xl border border-border bg-card px-3 py-0.5">
+    <div
+      data-testid={testId ? `${testId}-row` : undefined}
+      className={`flex min-h-12 items-start gap-2 rounded-xl border border-border bg-card px-3 py-0.5 ${
+        label ? 'flex-wrap sm:flex-nowrap' : ''
+      }`}
+    >
       {label && (
         <label
           htmlFor={inputId}
-          className="flex h-11 flex-shrink-0 items-center text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+          className="order-[-2] flex h-11 flex-shrink-0 items-center text-xs font-semibold uppercase tracking-wide text-muted-foreground sm:order-none"
         >
           {label}
         </label>
       )}
-      <DurationInput
-        kind="search"
-        id={inputId}
-        value={value}
-        onChange={onChange}
-        ariaLabel={ariaLabel}
-        testId={testId}
-        clearLabel={`Clear ${ariaLabel}`}
-        className="h-11 rounded-lg border-2 pr-11 text-center font-mono text-base font-medium focus:border-primary"
-      />
+      {/* Labelled (multi-area) rows, below sm: the input takes its own full-width line between the label/Max line and Use max time so a time like 0:03.28 is readable (MYK9-2714). Only the non-interactive label and Max text are reordered; the input, Clear and Use max time stay in DOM order, so Tab follows the visual order. */}
+      <div className={label ? 'w-full min-w-0 sm:w-auto sm:flex-1' : 'min-w-0 flex-1'}>
+        <DurationInput
+          kind="search"
+          id={inputId}
+          value={value}
+          onChange={onChange}
+          ariaLabel={ariaLabel}
+          testId={testId}
+          clearLabel={`Clear ${ariaLabel}`}
+          className="h-11 rounded-lg border-2 pr-11 text-center font-mono text-base font-medium focus:border-primary"
+        />
+      </div>
       {maxLabel !== undefined && (
-        <span className="flex h-11 flex-shrink-0 items-center text-xs text-muted-foreground">
+        <span
+          className={`flex h-11 flex-shrink-0 items-center text-xs text-muted-foreground ${
+            label ? 'order-[-1] sm:order-none' : ''
+          }`}
+        >
           Max: {maxLabel}
         </span>
       )}
@@ -73,7 +87,9 @@ export const ManualTimeField: React.FC<ManualTimeFieldProps> = ({
         <button
           type="button"
           onClick={onUseMax}
-          className="flex h-11 flex-shrink-0 cursor-pointer items-center rounded-lg border-2 border-border px-2 text-xs font-semibold hover:bg-accent"
+          className={`flex h-11 flex-shrink-0 cursor-pointer items-center rounded-lg border-2 border-border px-2 text-xs font-semibold hover:bg-accent ${
+            label ? 'ml-auto sm:ml-0' : ''
+          }`}
         >
           Use max time
         </button>

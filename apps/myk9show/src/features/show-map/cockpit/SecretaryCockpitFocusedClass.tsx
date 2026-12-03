@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, ChevronDown } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 import type { SecretaryCockpitRunOrderControls } from './secretaryCockpitTypes';
@@ -259,8 +259,25 @@ export function SecretaryCockpitFocusedClass({
         )}
       >
         {finished ? (
-          // A finished class's scores replace its entries table, so there is one list (MYK9-2693).
-          work
+          // A finished class's scores lead, so there is one list in view (MYK9-2693). The entries
+          // stay one tap away, closed: their row menu (change handler, armband label, details) has
+          // no other home here, and they stand in if the scores cannot be read.
+          <>
+            {work}
+            <details className="group" data-testid="finished-class-entries">
+              <summary className="flex min-h-11 cursor-pointer items-center text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                Entries and run order
+                <ChevronDown
+                  className="ml-2 h-4 w-4 -rotate-90 transition-transform group-open:rotate-0"
+                  aria-hidden="true"
+                />
+              </summary>
+              <div className="mt-2 space-y-3">
+                {entriesSection}
+                {undoNotice}
+              </div>
+            </details>
+          </>
         ) : compact ? (
           <>
             {entriesSection}

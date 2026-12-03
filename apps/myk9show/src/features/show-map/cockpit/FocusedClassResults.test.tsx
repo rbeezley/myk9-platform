@@ -102,6 +102,15 @@ describe('FocusedClassResults (MYK9-2693)', () => {
     expect(screen.getByRole('button', { name: 'Post and print results' })).toBeEnabled();
   });
 
+  it('names the bar and describes its button by the question, for screen readers', () => {
+    renderResults();
+    const bar = screen.getByRole('region', { name: 'Post Container Novice A results' });
+    expect(bar).toBe(screen.getByTestId('focused-class-results-bar'));
+    expect(
+      screen.getByRole('button', { name: 'Post and print results' })
+    ).toHaveAccessibleDescription("Do the scores match the judge's sheets?");
+  });
+
   it('opens the results sheet in the print panel once the post goes through', async () => {
     const { user, onPrint } = renderResults();
     await user.click(screen.getByRole('button', { name: 'Post and print results' }));

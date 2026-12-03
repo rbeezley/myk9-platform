@@ -1,13 +1,16 @@
+import { useId } from 'react';
 import { Printer } from 'lucide-react';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ClassResultsTable } from '@/features/results-tab/ClassResultsTable';
+import { OFFLINE_COIN_FLIP_MESSAGE } from '@/features/results-tab/CoinFlipDialog';
 import { CoinFlipPanel } from '@/features/results-tab/CoinFlipPanel';
 import { coinFlipAction } from '@/features/results-tab/coinFlipRows';
 import { HideResultsButton, hideBlockedReason } from '@/features/results-tab/HideResultsButton';
 import { ResultsVerifiedLine } from '@/features/results-tab/ResultsVerifiedLine';
 import { useAuth } from '@/hooks/useAuth';
+import { useReserveBottomAbove } from '@/hooks/useReserveBottomAbove';
 import { useShowManageScope } from '@/hooks/useShowManageScope';
 import { focusedClassResultsBar } from './focusedClassResultsBar';
 import { useFocusedClassResults } from './useFocusedClassResults';
@@ -43,6 +46,9 @@ export function FocusedClassResults({
   const manageScope = useShowManageScope(showId);
   const canOperate = !(manageScope.status === 'resolved' && !manageScope.canOperate);
   const { row, control } = results;
+  const noteId = useId();
+  // The bar sits at the foot of the screen: toasts ("Results posted") rise above it (MYK9-1217).
+  const barRef = useReserveBottomAbove<HTMLDivElement>(Boolean(row));
 
   if (results.readState === 'loading') {
     return (
@@ -104,21 +110,29 @@ export function FocusedClassResults({
       )}
       <ClassResultsTable showId={showId} row={row} />
       {coinFlipAction(row) === 'change' && (
-        <Button
-          type="button"
-          variant="outline"
-          className="min-h-11"
-          disabled={!control.isOnline || busy}
-          onClick={() => control.setCoinFlipOpen(true)}
-        >
-          Change coin-flip order
-        </Button>
+        <div className="space-y-1">
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11"
+            disabled={!control.isOnline || busy}
+            onClick={() => control.setCoinFlipOpen(true)}
+          >
+            Change coin-flip order
+          </Button>
+          {!control.isOnline && (
+            <p className="text-xs text-muted-foreground">{OFFLINE_COIN_FLIP_MESSAGE}</p>
+          )}
+        </div>
       )}
       <div
+        ref={barRef}
+        role="region"
+        aria-label={`Post ${className} results`}
         className="sticky bottom-0 z-10 -mx-5 flex flex-wrap items-center justify-between gap-3 border-t bg-card/95 px-5 py-3 backdrop-blur supports-[backdrop-filter]:bg-card/80"
         data-testid="focused-class-results-bar"
       >
-        <div className="min-w-0 space-y-0.5 text-sm">
+        <div id={noteId} className="min-w-0 space-y-0.5 text-sm" aria-live="polite">
           {bar.question && <p className="font-medium">{bar.question}</p>}
           {bar.note && <p className="text-xs text-muted-foreground">{bar.note}</p>}
         </div>
@@ -140,6 +154,7 @@ export function FocusedClassResults({
               variant={bar.action === 'print' ? 'outline' : 'default'}
               className="min-h-11 gap-2"
               disabled={bar.disabled}
+              aria-describedby={bar.question || bar.note ? noteId : undefined}
               onClick={() => void press()}
             >
               {(bar.action === 'print' || bar.action === 'post-and-print') && (

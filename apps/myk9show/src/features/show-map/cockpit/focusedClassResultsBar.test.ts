@@ -115,6 +115,15 @@ describe('focusedClassResultsBar (MYK9-2693)', () => {
     }
   );
 
+  it('tells a posted class waiting on initials where they are recorded (decision 2)', () => {
+    const bar = focusedClassResultsBar(
+      row({ phase: 'needs-initials', releasedAt: '2026-07-20T15:00:00Z' }),
+      GATES
+    );
+    expect(bar.action).toBe('print');
+    expect(bar.note).toMatch(/initials are recorded on Results/);
+  });
+
   it('offers no print button when the results sheet cannot be opened', () => {
     const bar = focusedClassResultsBar(row({ phase: 'released' }), {
       ...GATES,
@@ -131,4 +140,22 @@ describe('focusedClassResultsBar (MYK9-2693)', () => {
       expect(bar.note).toBeTruthy();
     }
   );
+
+  it.each(['needs-initials', 'done'] as const)(
+    'offers nothing to print for a class where every dog was absent (%s, never posted)',
+    phase => {
+      const bar = focusedClassResultsBar(
+        row({ phase, releasedAt: null, expectedCount: 0, scoredCount: 0 }),
+        GATES
+      );
+      expect(bar.action).toBeNull();
+      expect(bar.note).toMatch(/No dogs ran/);
+    }
+  );
+
+  it('says Post results, not print, when the results sheet cannot open after the post', () => {
+    const bar = focusedClassResultsBar(row({}), { ...GATES, canPrintResults: false });
+    expect(bar).toMatchObject({ action: 'post-and-print', label: 'Post results' });
+    expect(bar.note).toMatch(/not ready to print/);
+  });
 });

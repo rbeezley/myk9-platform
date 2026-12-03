@@ -230,6 +230,24 @@ describe('SecretaryCockpitFocusedClass checklist (MYK9-948)', () => {
     expect(within(items[3]!).getByText('Nothing to print yet')).toBeInTheDocument();
   });
 
+  it('leads a finished class with its scores and keeps the entries one tap away, closed (MYK9-2693)', () => {
+    renderChecklist({ ...sourceClass, lifecycle: 'complete', scoredCount: 8 });
+    expect(screen.getByTestId('focused-class-results')).toBeInTheDocument();
+    const entries = screen.getByTestId('finished-class-entries');
+    expect(entries).not.toHaveAttribute('open');
+    expect(within(entries).getByText('Entries and run order')).toBeInTheDocument();
+    expect(
+      within(entries).getByRole('heading', { name: 'Entries in run order' })
+    ).toBeInTheDocument();
+  });
+
+  it('shows the entries table in place, and no scores, on a class still running (MYK9-2693)', () => {
+    renderChecklist(sourceClass);
+    expect(screen.queryByTestId('focused-class-results')).toBeNull();
+    expect(screen.queryByTestId('finished-class-entries')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Entries in run order' })).toBeVisible();
+  });
+
   it('checks items off from class state and print records, in any order', () => {
     renderChecklist(
       {

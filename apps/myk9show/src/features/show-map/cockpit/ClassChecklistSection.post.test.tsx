@@ -1,0 +1,143 @@
+/**
+ * MYK9-2693: the finished class's post button wired through the real `FocusedClassResults`,
+ * `useFocusedClassResults` and `ClassChecklistSection` print panel. Only the class read and the
+ * Results tab's release control are faked (both pinned by their own tests), so this checks that a
+ * post that went through opens the class's print panel on the results sheet, and that one that
+ * did not opens nothing, with the control bound to this class.
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fromPartial } from '@total-typescript/shoehorn';
+import { render, screen } from '@/test/utils/testUtils';
+
+import type { ResultsClassRow } from '@/features/results-tab/buildResultsClassRows';
+import { ClassChecklistSection } from './ClassChecklistSection';
+import { SHOW_MAP_WRAP_UP_STATUS } from '../showMapTypes';
+import type { SecretaryCockpitClass } from './secretaryCockpitTypes';
+
+const state = vi.hoisted(() => ({ outcome: { kind: 'released', announce: true } as unknown }));
+const handleRelease = vi.hoisted(() => vi.fn());
+const boundClass = vi.hoisted(() => ({ id: undefined as string | null | undefined }));
+
+const row = fromPartial<ResultsClassRow>({
+  id: 'c1',
+  trialId: 't1',
+  phase: 'ready-to-release',
+  releasedAt: null,
+  verifiedAt: null,
+  statusCompleted: true,
+  resultsCanonical: 'canon',
+  scoredCount: 2,
+  expectedCount: 2,
+  entries: [],
+  tieEntries: [],
+});
+const otherRow = fromPartial<ResultsClassRow>({ ...row, id: 'c2' });
+
+vi.mock('@/features/results-tab/useResultsTabData', () => ({
+  useResultsTabData: () => ({
+    readState: 'ready',
+    rows: [otherRow, row],
+    retry: vi.fn(),
+    isNationals: false,
+    rankingKeyState: 'ready',
+    trials: [],
+  }),
+}));
+vi.mock('@/features/results-tab/useClassResultsControl', () => ({
+  useClassResultsControl: (_showId: string, classId: string | null) => {
+    boundClass.id = classId;
+    return {
+      isOnline: true,
+      releasing: false,
+      verifying: false,
+      hiding: false,
+      releaseBlockedReason: null,
+      verifyBlockedReason: null,
+      classRowSending: false,
+      coinFlipOpen: false,
+      setCoinFlipOpen: vi.fn(),
+      handleRelease,
+      handleHide: vi.fn(),
+      undoVerify: vi.fn(),
+    };
+  },
+}));
+vi.mock('@/features/results-tab/ClassResultsTable', () => ({
+  ClassResultsTable: ({ row: shown }: { row: ResultsClassRow }) => (
+    <table data-testid="class-results-table" data-class={shown.id} />
+  ),
+}));
+vi.mock('@/features/results-tab/CoinFlipPanel', () => ({ CoinFlipPanel: () => null }));
+
+const completeClass = fromPartial<SecretaryCockpitClass>({
+  id: 'c1',
+  trialId: 't1',
+  name: 'Container Novice A',
+  lifecycle: 'complete',
+  entryCount: 2,
+  scoredCount: 2,
+  wrapUpStatus: SHOW_MAP_WRAP_UP_STATUS.NEEDS_JUDGE_SIGNATURE,
+  registryId: 'AKC',
+});
+const printable = (reportId: string, label: string) => ({
+  reportId,
+  label,
+  state: 'unconfirmed' as const,
+  printHref: `/print/${reportId}`,
+  confirmation: {
+    scope: { kind: 'show' as const, showId: 'show-1' },
+    coverage: {},
+    fingerprint: 'f',
+  },
+});
+
+beforeEach(() => {
+  state.outcome = { kind: 'released', announce: true };
+  handleRelease.mockReset();
+  handleRelease.mockImplementation(async () => state.outcome);
+  boundClass.id = undefined;
+});
+
+function renderSection() {
+  return render(
+    <ClassChecklistSection
+      showId="show-1"
+      sourceClass={completeClass}
+      paperwork={[
+        printable('check-in-sheet', 'Check-in sheet'),
+        printable('results-sheet', 'Preliminary results'),
+        printable('result-labels', 'Result labels'),
+      ]}
+      timeZone="America/New_York"
+      onCommand={vi.fn()}
+      printTrackingInUse
+      canManageShow
+      trialDate="2026-07-20"
+    />
+  );
+}
+
+describe('ClassChecklistSection post and print (MYK9-2693)', () => {
+  it('binds the scores and the post to the focused class, never another row', async () => {
+    const { user } = renderSection();
+    expect(screen.getByTestId('class-results-table')).toHaveAttribute('data-class', 'c1');
+    expect(boundClass.id).toBe('c1');
+    await user.click(screen.getByRole('button', { name: 'Post and print results' }));
+    expect(handleRelease).toHaveBeenCalledWith(expect.objectContaining({ id: 'c1' }));
+  });
+
+  it('opens the print panel on the results sheet once the post goes through', async () => {
+    const { user } = renderSection();
+    await user.click(screen.getByRole('button', { name: 'Post and print results' }));
+    expect(await screen.findByText('Print Preliminary results')).toBeInTheDocument();
+    expect(screen.queryByText('Print Result labels')).toBeNull();
+  });
+
+  it('opens no print panel when the post is held back', async () => {
+    state.outcome = { kind: 'skipped', reason: 'Scores are still sending' };
+    const { user } = renderSection();
+    await user.click(screen.getByRole('button', { name: 'Post and print results' }));
+    expect(handleRelease).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Print Preliminary results')).toBeNull();
+  });
+});

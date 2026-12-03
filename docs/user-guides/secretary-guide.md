@@ -360,7 +360,8 @@ To put one dog in a specific spot, drag it. In the class's entries list, each do
 - Print items have **Print** (or **Reprint**). It opens a preview in a panel beside **Show Desk**, so you never leave the page. When the print window closes, the sheet is recorded as printed and the row reads **Printed 2:14 PM · Undo**. Cancelling the print window records it too, so tap **Undo** if nothing came out.
 - To print the check-in and score sheets together, open the print records, tick the box beside each one and tap **Print selected**.
 - An item that changed after printing reads **Needs reprint** (an amber square), for example score sheets after a class change.
-- Preliminary results, Result labels and the judge's sign-off are status only on **Show Desk**. Once the class is complete, tap **Continue on Results** under the checklist to check and post the scores, print those two sheets and record the judge's initials (card 23).
+- Once the class is complete, its scores show under the checklist, with the question "Do the scores match the judge's sheets?" and one button at the bottom of the screen. **Post and print results** posts the scores and then opens the Preliminary results sheet to print. If the post does not go through, nothing prints. Once posted, the button reads **Print results** and prints again without posting. The class's entries stay one tap away under **Entries and run order**.
+- The judge's sign-off is status only on **Show Desk**: the judge's initials are recorded on **Results**, once for the judge's day (card 23).
 - Items can be done in any order; nothing blocks anything else.
 
 ## 15 · Ringside access codes

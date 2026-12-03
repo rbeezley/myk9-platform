@@ -79,8 +79,15 @@ function printItem(
 }
 
 /**
+ * Where the judge's initials are recorded. Named on the step, because the step has no button of its
+ * own (MYK9-2693, decision 2). PR 3 renames Results to Finish.
+ */
+const INITIALS_PLACE = 'on Results';
+export const SIGNATURE_DUE_DETAIL = `Recorded ${INITIALS_PLACE}, once for the judge's day`;
+
+/**
  * Status only on Show Desk (MYK9-2693, decision 2): the judge's initials are recorded once per
- * judge per day on Results, not on each class.
+ * judge per day on Results, not on each class, so the step names that place instead of linking.
  */
 function signatureStatus(input: ClassChecklistInput, entriesKnown: boolean): ClassChecklistItem {
   const wording = judgeSignOffWording(input.registryId);
@@ -89,7 +96,11 @@ function signatureStatus(input: ClassChecklistInput, entriesKnown: boolean): Cla
   if (status && SIGNED.has(status)) return { ...base, state: 'done' };
   if (status === SHOW_MAP_WRAP_UP_STATUS.JUDGE_SIGN_OFF_AT_END_OF_DAY) {
     // MYK9-1030: the judge signs off once their day is over; not a task yet.
-    return { ...base, state: 'todo', detail: wording.checklistEndOfDayDetail };
+    return {
+      ...base,
+      state: 'todo',
+      detail: `${wording.checklistEndOfDayDetail}, ${INITIALS_PLACE}`,
+    };
   }
   if (status === SHOW_MAP_WRAP_UP_STATUS.CLASS_READY_FOR_WRAP_UP) {
     // Every entry was pulled or scratched, so nothing needed signing.
@@ -97,6 +108,8 @@ function signatureStatus(input: ClassChecklistInput, entriesKnown: boolean): Cla
       ? { ...base, state: 'done', detail: wording.checklistNoneDetail }
       : { ...base, state: 'unknown' };
   }
+  if (status === SHOW_MAP_WRAP_UP_STATUS.NEEDS_JUDGE_SIGNATURE)
+    return { ...base, state: 'todo', detail: SIGNATURE_DUE_DETAIL };
   if (status || input.lifecycle === 'not-started' || entriesKnown)
     return { ...base, state: 'todo' };
   return { ...base, state: 'unknown' };

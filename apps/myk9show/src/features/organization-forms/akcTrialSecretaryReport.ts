@@ -2,13 +2,16 @@ import type { ReportProps } from '@/lib/reports/types';
 import { AKC_TRIAL_SECRETARY_REPORT_FIELDS } from './akcTrialSecretaryReportFields';
 import type { PdfFormFillValues } from './pdfForm';
 import { formattedTrialDate, textOrUndefined, trialEventNumber } from './reportValueHelpers';
-import { resolveAKCTrialSecretaryReportPolicy } from './akcTrialSecretaryReportPolicy';
+import {
+  entriesAtClosing,
+  resolveAKCTrialSecretaryReportPolicy,
+} from './akcTrialSecretaryReportPolicy';
 
 export function buildAKCTrialSecretaryReportValues(props: ReportProps): PdfFormFillValues {
   const trialDate = formattedTrialDate(props);
   const policy = resolveAKCTrialSecretaryReportPolicy(props.trial?.date, props.entries);
   const text: NonNullable<PdfFormFillValues['text']> = {
-    [AKC_TRIAL_SECRETARY_REPORT_FIELDS.totalRunsAtClosing]: props.entries.length,
+    [AKC_TRIAL_SECRETARY_REPORT_FIELDS.totalRunsAtClosing]: entriesAtClosing(props.entries).length,
   };
 
   if (policy.ok) {

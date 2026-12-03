@@ -3,6 +3,7 @@ import React from 'react';
 import { getRegistrySportName } from '@/features/registries';
 import { formatTrialLabel } from '@myk9/core';
 import type { ReportProps } from '@/lib/reports/types';
+import { liveReportEntries } from '@/lib/reports/akcReportAccounting';
 import { formatReportDate } from '@/lib/reports/reportUtils';
 
 const SECONDS_PER_ENTRY = 45;
@@ -19,9 +20,10 @@ export const JudgesSchedule: React.FC<ReportProps> = ({
   organization,
   allTrials = [],
   allClasses = [],
-  entries,
+  entries: allEntries,
   sortOrder,
 }) => {
+  const entries = liveReportEntries(allEntries);
   const entriesPerClass = new Map<string, number>();
   for (const entry of entries) {
     if (entry.classId) {

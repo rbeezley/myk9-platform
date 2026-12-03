@@ -171,7 +171,7 @@ async function fetchEntryFormData(
     // denormalized `handler` text stays the printed NAME.
     // MYK9-845: `entry_status` lets the UKC grid skip withdrawn/scratched/moved entries.
     .select(
-      'id, dog_id, class_id, trial_id, armband, handler, handler_id, submitted_at, entry_status'
+      'id, dog_id, class_id, trial_id, armband, handler, handler_id, submitted_at, entry_status, check_in_status'
     )
     .eq('show_id', showId)
     .is('deleted_at', null);
@@ -203,6 +203,7 @@ async function fetchEntryFormData(
       handlerId: e.handler_id ?? null,
       submittedAt: e.submitted_at,
       entryStatus: e.entry_status ?? null,
+      checkInStatus: e.check_in_status ?? null,
     };
   });
 

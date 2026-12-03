@@ -2,7 +2,11 @@ import React from 'react';
 import { formatTrialLabel } from '@myk9/core';
 import type { ReportProps } from '@/lib/reports/types';
 import { normalizeOrganization } from '@/features/dogs/identity';
-import { buildClassGrid, sortEntryFormDogs } from '@/lib/reports/entryFormUtils';
+import {
+  buildClassGrid,
+  dogsWithLiveEntries,
+  sortEntryFormDogs,
+} from '@/lib/reports/entryFormUtils';
 import { formatReportDate } from '@/lib/reports/reportUtils';
 import {
   AKC_SCENT_WORK_ELEMENTS,
@@ -445,7 +449,8 @@ export const AKCScentWorkEntryForm: React.FC<ReportProps> = ({
     );
   }
 
-  if (dogs.length === 0) {
+  const formDogs = dogsWithLiveEntries(dogs);
+  if (formDogs.length === 0) {
     return (
       <div className="report-page">
         <p style={{ color: '#888', textAlign: 'center', paddingTop: '2in' }}>
@@ -455,7 +460,7 @@ export const AKCScentWorkEntryForm: React.FC<ReportProps> = ({
     );
   }
 
-  const sortedDogs = sortEntryFormDogs(dogs, sortOrder);
+  const sortedDogs = sortEntryFormDogs(formDogs, sortOrder);
 
   return (
     <>

@@ -1,13 +1,15 @@
 import React from 'react';
 import { getRegistrySportName } from '@/features/registries';
+import { liveReportEntries } from '@/lib/reports/akcReportAccounting';
 import type { ReportProps } from '@/lib/reports/types';
 
 export const BreedEntryCounts: React.FC<ReportProps> = ({
   showName,
   organization,
   showDates,
-  entries,
+  entries: allEntries,
 }) => {
+  const entries = liveReportEntries(allEntries);
   const breedMap = new Map<string, number>();
   for (const entry of entries) {
     const breed = entry.breed || 'Unknown';

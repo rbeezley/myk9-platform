@@ -29,7 +29,8 @@ import {
 import type { HealthCheckRunMode } from '../_shared/healthCheckCadence.ts';
 import { readPlatformSettingsRowCount } from '../_shared/platformSettingsChecks.ts';
 import { PUBLIC_LISTING_STATUSES, readListedShows } from '../_shared/strayShowChecks.ts';
-import { alertAdmin } from '../_shared/alertAdmin.ts';
+import { alertAdmin, resolveOperatorAlerts } from '../_shared/alertAdmin.ts';
+import { runRingsideConflictAlert } from '../_shared/ringsideConflictAlert.ts';
 import { alertWasEmailed } from '../_shared/alertAdminCore.ts';
 import {
   LIVE_CLUB_SHOW_STATUSES,
@@ -244,6 +245,29 @@ async function runOperatorPages(): Promise<void> {
   }
 }
 
+/** MYK9-2402: page the owner when ringside conflicts are over threshold during a live show,
+ * and close the page when they fall back. Every run (continuous too). Never throws. */
+async function runRingsideConflictPage(checks: SnapshotCheck[]): Promise<void> {
+  const outcome = await runRingsideConflictAlert(checks, {
+    hasShowInProgress: async () => {
+      const { count, error } = await supabase
+        .from('shows')
+        .select('id', { count: 'exact', head: true })
+        .eq('status', 'in_progress')
+        .is('deleted_at', null);
+      return error || count == null ? { error: error?.message ?? 'null count' } : count > 0;
+    },
+    raiseAlert: async (subject, html, opts) => {
+      await alertAdmin(subject, html, opts);
+    },
+    resolveAlert: (source, dedupeKey, note) => resolveOperatorAlerts(source, { dedupeKey }, note),
+  });
+  if (outcome.status === 'error') console.error('Ringside conflict page failed:', outcome.message);
+  else if (outcome.status === 'raised' || outcome.status === 'resolved') {
+    console.log('Ringside conflict page:', outcome.status);
+  }
+}
+
 async function runHealthSnapshot(
   mode: HealthCheckRunMode,
   runToken: string | null
@@ -329,6 +353,7 @@ async function runHealthSnapshot(
     }
   );
   await insertSnapshot(snapshot, mode);
+  await runRingsideConflictPage(snapshot.checks);
   if (mode === 'full') await runScaleLimits();
 
   console.log(

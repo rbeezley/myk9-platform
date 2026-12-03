@@ -8,6 +8,7 @@ import { sendResendEmailWithRetry } from '../_shared/resendEmail.ts';
 
 import { getOwnerRecipient, getSiteAdminRecipients, type Recipient } from './recipients.ts';
 import { supportEmailHtml } from './supportEmail.ts';
+import { supportPushTitle } from './supportPushTitle.ts';
 
 interface SupportMessageRecord {
   id: string;
@@ -37,7 +38,7 @@ handle<WebhookPayload>(
 
     const { data: ticket, error: ticketError } = await supabase
       .from('support_tickets')
-      .select('id, owner_id, subject')
+      .select('id, owner_id, subject, is_show_day_priority')
       .eq('id', ticket_id)
       .single();
 
@@ -63,6 +64,7 @@ handle<WebhookPayload>(
     const pushResult = await sendPushNotifications({
       recipientUserIds,
       senderName,
+      isShowDayPriority: ticket.is_show_day_priority === true,
       ticketId: ticket_id,
       messageId: id,
       subject: ticket.subject,
@@ -95,6 +97,7 @@ async function getSenderName(supabase: SupabaseClient, senderId: string): Promis
 async function sendPushNotifications(args: {
   recipientUserIds: string[];
   senderName: string;
+  isShowDayPriority: boolean;
   ticketId: string;
   messageId: string;
   subject: string;
@@ -106,7 +109,7 @@ async function sendPushNotifications(args: {
   if (!supabaseUrl || !serviceRoleKey) return { sent: 0 };
 
   const payload = {
-    title: `Support reply from ${args.senderName}`,
+    title: supportPushTitle(args.senderName, args.isShowDayPriority),
     body: truncate(args.body, 100),
     data: {
       type: 'support_message',

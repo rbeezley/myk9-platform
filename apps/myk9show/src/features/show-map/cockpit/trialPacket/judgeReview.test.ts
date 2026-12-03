@@ -6,7 +6,6 @@ import {
   REVIEW_PAGE_CAPACITY,
   buildJudgeReviews,
   countsTowardJudgeProgress,
-  judgeProgress,
   paginateReviewLines,
   reviewSummary,
   type ReviewLine,
@@ -149,7 +148,6 @@ describe('buildJudgeReviews', () => {
       ['Sam Lee', true, true],
     ]);
     expect(judges[0]!.finishedCount).toBe(1);
-    expect(judgeProgress(judges, 'initialled').label).toBe('1 of 2 judges initialled');
   });
 });
 

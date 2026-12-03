@@ -10,6 +10,8 @@ export interface SyncFailedEventDetail {
 }
 
 export const DOWNLOAD_SYNC_FAILURE_TOAST_ID = 'replication-download-failed';
+/** MYK9-2748: how long a first-time download failure waits for its one follow-up pass. */
+export const DOWNLOAD_FOLLOW_UP_MS = 10_000;
 
 const NON_SCORING_RINGSIDE_FIELDS = new Set([
   'run_order',

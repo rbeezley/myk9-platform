@@ -237,7 +237,6 @@ export function ClassChecklistSection({
           timeZone={timeZone}
           canPrintResults={printable.some(item => item.reportId === 'results-sheet')}
           onPrint={ids => setPrintIds(ids)}
-          returnTo={returnTo}
         />
       )}
       {tickedPrintable.length > 0 && (

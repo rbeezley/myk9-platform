@@ -1,3 +1,4 @@
+import type React from 'react';
 import { createDatabaseError } from '@/services/database/databaseError';
 import { screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -29,6 +30,10 @@ vi.mock('@/hooks/queries/usePrintedSheetEntries', () => ({
   usePrintedSheetEntries: () => ({ data: undefined }),
 }));
 vi.mock('@/features/at-show/useLiveClasses', () => ({ useLiveClasses: () => null }));
+// Show Desk's shared results read (MYK9-2693) has its own tests; here it only passes children.
+vi.mock('../cockpit/FocusedClassResultsData', () => ({
+  FocusedClassResultsDataProvider: ({ children }: { children: React.ReactNode }) => children,
+}));
 vi.mock('@/services/database/supabaseClient', () => ({
   supabase: { from: vi.fn() },
   createDatabaseError,

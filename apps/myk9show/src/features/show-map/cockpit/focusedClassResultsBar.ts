@@ -7,10 +7,11 @@ const NO_DOGS_NOTE = 'No dogs ran in this class, so there are no results to post
 const NO_PRINT_NOTE =
   'The results sheet is not ready to print yet. Print it from the print records later.';
 
-const POSTED_NOTE = 'Posted. Exhibitors can see these results.';
-/** Posted on this device, still sending: exhibitors cannot read it yet. */
-const POST_SENDING_NOTE =
-  'Posted on this device. Exhibitors see these results once it finishes sending.';
+/**
+ * The replica cannot say whether the server has the post (a conflict or an unrelated pending edit
+ * looks the same), so the note claims nothing about what exhibitors see: the app's sync status does.
+ */
+const POSTED_NOTE = 'Posted.';
 
 function postedBar(note: string, gates: FocusedClassResultsGates): FocusedClassResultsBar {
   return gates.canPrintResults
@@ -133,7 +134,7 @@ export function focusedClassResultsBar(
       // A class where every dog was absent still owes the judge's sign-off (needs-initials, then
       // done) but never had anything to post or print.
       if (!row.releasedAt) return noButton(NO_DOGS_NOTE);
-      return postedBar(gates.classRowSending ? POST_SENDING_NOTE : POSTED_NOTE, gates);
+      return postedBar(POSTED_NOTE, gates);
     case 'release-unknown':
       return noButton(
         'Could not read whether this class is posted. Post is held back until it is known.'

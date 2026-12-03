@@ -122,21 +122,21 @@ describe('focusedClassResultsBar (MYK9-2693)', () => {
     );
     expect(bar).toMatchObject({
       action: 'print',
-      note: 'Posted. Exhibitors can see these results.',
+      note: 'Posted.',
     });
   });
 
-  it('does not claim exhibitors can see a post that is still sending from this device', () => {
-    const bar = focusedClassResultsBar(
-      row({ phase: 'released', releasedAt: '2026-07-20T15:00:00Z' }),
-      {
-        ...GATES,
-        classRowSending: true,
-      }
-    );
-    expect(bar.action).toBe('print');
-    expect(bar.note).toMatch(/once it finishes sending/);
-    expect(bar.note).not.toMatch(/can see/);
+  it('claims nothing about what exhibitors see, sending or not: the replica cannot tell', () => {
+    for (const classRowSending of [false, true]) {
+      const bar = focusedClassResultsBar(
+        row({ phase: 'released', releasedAt: '2026-07-20T15:00:00Z' }),
+        {
+          ...GATES,
+          classRowSending,
+        }
+      );
+      expect(bar).toMatchObject({ action: 'print', note: 'Posted.' });
+    }
   });
 
   it('offers no print button when the results sheet cannot be opened', () => {

@@ -8,7 +8,6 @@ import { buildFocusedClassFacts } from './focusedClassFacts';
 
 import { CockpitActionLink } from './CockpitActionLink';
 import { ClassChecklistSection } from './ClassChecklistSection';
-import { FocusedClassResultsDataProvider } from './FocusedClassResultsData';
 import { FocusedClassRequirements } from './FocusedClassRequirements';
 import { FocusedClassActionsMenu, type FocusedClassEditAction } from './FocusedClassActionsMenu';
 import { RunOrderUndoNotice } from './RunOrderUndoNotice';
@@ -220,7 +219,7 @@ export function SecretaryCockpitFocusedClass({
     </div>
   );
 
-  const card = (
+  return (
     <aside className="rounded-xl border bg-card text-card-foreground shadow-sm">
       {/* No overflow-hidden on the card: it would turn the card into the header's scroll
           container and the header would never pin. */}
@@ -330,11 +329,5 @@ export function SecretaryCockpitFocusedClass({
         )}
       </div>
     </aside>
-  );
-  // One results read for every finished class picked in turn, not one per pick (MYK9-2693).
-  return finished ? (
-    <FocusedClassResultsDataProvider showId={showId}>{card}</FocusedClassResultsDataProvider>
-  ) : (
-    card
   );
 }

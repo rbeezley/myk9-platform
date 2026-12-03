@@ -38,7 +38,13 @@ const showRankingKeyQueryKey = (showId: string) =>
 
 export type ResultsTabReadState = CombinedReadState;
 
-export function useResultsTabData(showId: string) {
+export function useResultsTabData(
+  showId: string,
+  options: {
+    /** Where the rows' print links come back to. Default: this page as it is now. */
+    returnTo?: string | undefined;
+  } = {}
+) {
   const location = useLocation();
   const schedule = useShowDeskScheduleRead();
   const queryClient = useQueryClient();
@@ -65,7 +71,7 @@ export function useResultsTabData(showId: string) {
   const flaggedPulls = useCloseoutFlaggedPulls(entriesQuery);
   // MYK9-2552: entry forms with payment due, from the same read.
   const paymentDue = useCloseoutPaymentDue(entriesQuery);
-  const returnTo = `${location.pathname}${location.search}`;
+  const returnTo = options.returnTo ?? `${location.pathname}${location.search}`;
 
   const showTrials = useMemo(
     () => schedule.trials.filter(trial => trial.showId === showId),

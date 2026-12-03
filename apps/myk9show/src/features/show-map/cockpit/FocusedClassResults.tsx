@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Printer } from 'lucide-react';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -31,7 +32,6 @@ export function FocusedClassResults({
   timeZone,
   canPrintResults,
   onPrint,
-  returnTo,
 }: {
   showId: string;
   classId: string;
@@ -41,8 +41,6 @@ export function FocusedClassResults({
   canPrintResults: boolean;
   /** Opens the class's print panel on these sheets. */
   onPrint: (reportIds: readonly string[]) => void;
-  /** Show Desk's address for this class, so a Fix comes back here to post. */
-  returnTo?: string | undefined;
 }) {
   const results = useFocusedClassResults(showId, classId);
   const { user } = useAuth();
@@ -51,6 +49,12 @@ export function FocusedClassResults({
   const canOperate = !(manageScope.status === 'resolved' && !manageScope.canOperate);
   const { row, control } = results;
   const noteId = useId();
+  // Fix comes back to the desk as it is now (day, judge and status filters kept), this class open.
+  const { pathname, search } = useLocation();
+  const deskParams = new URLSearchParams(search);
+  deskParams.set('focus', classId);
+  deskParams.set('anchor', classId);
+  const fixReturnTo = `${pathname}?${deskParams.toString()}`;
   // The bar sits at the foot of the screen: toasts ("Results posted") rise above it (MYK9-1217).
   const barRef = useReserveBottomAbove<HTMLDivElement>(Boolean(row));
 
@@ -113,7 +117,7 @@ export function FocusedClassResults({
         />
       )}
       {results.refreshFailed && <ResultsRefreshFailedAlert onRetry={results.retry} />}
-      <ClassResultsTable showId={showId} row={row} returnTo={returnTo} />
+      <ClassResultsTable showId={showId} row={row} returnTo={fixReturnTo} />
       {coinFlipAction(row) === 'change' && (
         <div className="space-y-1">
           <Button

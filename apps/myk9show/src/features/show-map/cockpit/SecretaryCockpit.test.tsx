@@ -11,6 +11,10 @@ import { resetHonouredAnchorForTests } from './cockpitAnchorHonoured';
 // jsdom has no layout. Unmeasured (null) is the stacked layout; the anchor scroll waits for a
 // measured width, so the test that restores one sets it.
 const cockpitWidth = vi.hoisted(() => ({ value: null as number | null }));
+// A finished class's scores read from Show Desk's shared results read (MYK9-2693): not under test.
+vi.mock('./FocusedClassResults', () => ({
+  FocusedClassResults: () => <div data-testid="focused-class-results" />,
+}));
 vi.mock('@/hooks/useElementWidth', () => ({
   useElementWidth: () => ({ ref: { current: null }, width: cockpitWidth.value }),
 }));

@@ -11,6 +11,7 @@ import { render, screen } from '@/test/utils/testUtils';
 
 import type { ResultsClassRow } from '@/features/results-tab/buildResultsClassRows';
 import { ClassChecklistSection } from './ClassChecklistSection';
+import { normalizeCockpitUrlState } from './cockpitRoutes';
 import { FocusedClassResultsDataProvider } from './FocusedClassResultsData';
 import { SHOW_MAP_WRAP_UP_STATUS } from '../showMapTypes';
 import type { SecretaryCockpitClass } from './secretaryCockpitTypes';
@@ -102,7 +103,7 @@ beforeEach(() => {
   boundClass.id = undefined;
 });
 
-function renderSection() {
+function renderSection(initialRoute = '/shows/show-1') {
   return render(
     <FocusedClassResultsDataProvider showId="show-1">
       <ClassChecklistSection
@@ -120,7 +121,8 @@ function renderSection() {
         trialDate="2026-07-20"
         classLabel="Container Novice A"
       />
-    </FocusedClassResultsDataProvider>
+    </FocusedClassResultsDataProvider>,
+    { initialRoute }
   );
 }
 
@@ -147,9 +149,18 @@ describe('ClassChecklistSection post and print (MYK9-2693)', () => {
     expect(screen.queryByText('Print Result labels')).toBeNull();
   });
 
-  it('opens Fix on the paper scoresheet with a way back to this class on Show Desk', () => {
-    renderSection();
-    expect(fixHref.returnTo).toMatch(/^\/shows\/show-1/);
+  it('brings Fix back to the desk as it was, filters kept and this class open', () => {
+    renderSection('/shows/show-1?day=2026-07-20&filter=complete&judge=j1&focus=c1');
+    const back = new URL(fixHref.returnTo ?? '', 'https://myk9show.test');
+    expect(back.pathname).toBe('/shows/show-1');
+    // Read back the way Show Desk reads its own address.
+    expect(normalizeCockpitUrlState(back.searchParams)).toMatchObject({
+      selectedDays: ['2026-07-20'],
+      statuses: ['complete'],
+      judges: ['j1'],
+      focusedClassId: 'c1',
+      anchor: 'c1',
+    });
   });
 
   it('opens no print panel when the post is held back', async () => {

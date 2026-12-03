@@ -6,6 +6,7 @@ import { buildSecretaryCockpitSnapshot } from './cockpit/buildSecretaryCockpitSn
 import { ReadyForShowDaySection } from './cockpit/ReadyForShowDaySection';
 import { BeforeYouCanPublishSection } from './cockpit/BeforeYouCanPublishSection';
 import { useShowClassPaperwork } from './cockpit/useShowClassPaperwork';
+import { FocusedClassResultsDataProvider } from './cockpit/FocusedClassResultsData';
 import { ShowDeskToolPanel, type ShowDeskToolSection } from './ShowDeskToolsSheet';
 import { ShowMapMessageHandlerDialog } from './ShowMapMessageHandlerDialog';
 import { ShowMapMoveUpDialog } from './ShowMapMoveUpDialog';
@@ -197,6 +198,33 @@ export default function ShowDeskPanel({
     return node && cls ? { ...node, label: buildMoveUpClassLabeler(classes)(cls) } : node;
   }, [classes, moveUpAction?.classId, tree]);
 
+  const cockpit = (
+    <SecretaryCockpit
+      entryBreakdownByClassId={entryBreakdownByClassId}
+      onRefreshEntries={onRefreshEntries}
+      putBackEntries={putBackEntries}
+      showName={show.name}
+      snapshot={snapshot}
+      canManageShow={canManageShow}
+      onCommand={runCommand}
+      {...(canManageShow && {
+        // F29b phase 2a. Gated on canManageShow for the same reason the entry rows
+        // are: an exhibitor-facing render must not get a mutation control.
+        runOrder: {
+          onAutoSort: runOrderAutoSort.autoSort,
+          isAutoSorting: runOrderAutoSort.isAutoSorting,
+          onPlaceEntry: runOrderAutoSort.placeEntry,
+          lastChange: runOrderAutoSort.lastAutoSort
+            ? {
+                classId: runOrderAutoSort.lastAutoSort.classId,
+                summary: runOrderAutoSort.lastAutoSort.summary ?? 'Run order changed',
+              }
+            : null,
+          onUndo: runOrderAutoSort.undoLastAutoSort,
+        },
+      })}
+    />
+  );
   return (
     <div className="space-y-4">
       {/* INTENT: no button row here (MYK9-1317). Add Trial and Select classes are Actions-menu
@@ -234,31 +262,14 @@ export default function ShowDeskPanel({
           judges={judges}
         />
       )}
-      <SecretaryCockpit
-        entryBreakdownByClassId={entryBreakdownByClassId}
-        onRefreshEntries={onRefreshEntries}
-        putBackEntries={putBackEntries}
-        showName={show.name}
-        snapshot={snapshot}
-        canManageShow={canManageShow}
-        onCommand={runCommand}
-        {...(canManageShow && {
-          // F29b phase 2a. Gated on canManageShow for the same reason the entry rows
-          // are: an exhibitor-facing render must not get a mutation control.
-          runOrder: {
-            onAutoSort: runOrderAutoSort.autoSort,
-            isAutoSorting: runOrderAutoSort.isAutoSorting,
-            onPlaceEntry: runOrderAutoSort.placeEntry,
-            lastChange: runOrderAutoSort.lastAutoSort
-              ? {
-                  classId: runOrderAutoSort.lastAutoSort.classId,
-                  summary: runOrderAutoSort.lastAutoSort.summary ?? 'Run order changed',
-                }
-              : null,
-            onUndo: runOrderAutoSort.undoLastAutoSort,
-          },
-        })}
-      />
+      {/* One results read for every finished class picked in turn (MYK9-2693, D1). */}
+      {canManageShow ? (
+        <FocusedClassResultsDataProvider showId={show.id}>
+          {cockpit}
+        </FocusedClassResultsDataProvider>
+      ) : (
+        cockpit
+      )}
 
       {canManageShow && (
         <>

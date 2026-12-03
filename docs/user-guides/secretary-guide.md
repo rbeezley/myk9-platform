@@ -284,16 +284,18 @@ The list holds every pulled and withdrawn entry, plus entries paid online that w
 
 ## 9 · Email your exhibitors
 
+> **Watch:** [How to email your exhibitors (1 min 37 s)](https://youtu.be/uyMa9jJRvGY)
+
 **Message Center**: the bell icon in the header.
 
-1. Open **Message Center** and choose **Compose**. The message box always opens empty, so a stray tap on Send never sends canned text.
-2. Choose who it goes to: **Everyone in show**, **A class**, or **Everyone checked in**. When you open it from a show's pages, that show is already picked.
-3. Optionally tap a ready-made message to start from (**Lunch ready**, **Ring paused**, **Results posted**, **Report to gate**, **Class delayed**), then edit the **Title** and **Message**.
+1. Open **Message Center** and choose **Compose**. The **Compose show message** panel opens, with the show named under **Show**. The message box always opens empty, so a stray tap on Send never sends canned text.
+2. Under **Recipient**, choose **Everyone in show**, **A class**, or **Everyone checked in**. For **A class**, pick the class from the **Class** list, which shows each class's number of entries. When you open it from a show's pages, that show is already picked.
+3. Optionally tap a ready-made message to start from (**Lunch ready**, **Ring paused**, **Results posted**, **Report to gate**, **Class delayed**), then edit the **Message**. Only **Everyone in show** also has a **Title**.
 4. **Send push alert** is on for time-sensitive news. Turn it off to send quietly.
 5. Switch on **Also send by email** to reach exhibitors who do not have the app open or push turned on. Before you send, a line says how many people will get the email and names anyone with no email address on file.
-6. Choose **Send message**.
+6. Choose **Send message**. When everything goes out, the form clears and Message Center returns to the message list.
 
-If the message goes out in the app but the email does not, the box says so, nothing is sent twice, and your text stays so you can look at **Email delivery history** (also on **Details**) before trying again.
+If the message goes out in the app but an email does not, the box says so, nothing is sent twice, and your text stays. Before trying again, check **Email delivery history** (the note's **See Email delivery history** link, or **Details**).
 
 The **Show messages** tab of Message Center lists the show's announcements and messages. Once it has some, a **Search messages** box and a sort (**Newest first**, **Oldest first**, **Priority**, **Unread first**) sit above it, and **Unread only** narrows it to what you have not read.
 

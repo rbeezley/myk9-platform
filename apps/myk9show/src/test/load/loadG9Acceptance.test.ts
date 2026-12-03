@@ -110,6 +110,32 @@ describe('a required metric that misses its target withholds PASS and the ceilin
   });
 });
 
+describe('integrity invariants keep withholding PASS and the ceiling', () => {
+  it.each([
+    ['queues did not drain', { finalReplicationQueueDepth: 3 }],
+    ['queue telemetry incomplete', { queueTelemetryFailures: 1 }],
+    ['persistence did not reconcile', { persistedScores: 9 }],
+    ['availability below target', { availabilityPercent: 10 }],
+    [
+      'connections beyond the verified cap',
+      { platform: { ...passingG9Observation().platform!, peakConnections: 61 } },
+    ],
+    ['platform telemetry missing', { platform: undefined }],
+  ] satisfies Array<[string, Partial<LoadObservation>]>)('%s', (_name, override) => {
+    const { evaluation } = expectWithheld(passingG9Observation(override));
+    expect(evaluation.failures.length).toBeGreaterThan(0);
+  });
+
+  it('two scorers in one ring is not the contract topology', () => {
+    const base = passingG9Observation();
+    const { evaluation } = expectWithheld({
+      ...base,
+      ringsideSessions: base.ringsideSessions + 1,
+    });
+    expect(evaluation.failures.join(' ')).toMatch(/did not equal the ring count/);
+  });
+});
+
 describe('a required metric that is missing withholds PASS and the ceiling', () => {
   it.each([
     ['API p95', 'apiP95Ms'],

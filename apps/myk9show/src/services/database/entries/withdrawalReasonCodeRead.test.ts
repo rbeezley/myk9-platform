@@ -7,20 +7,22 @@ function row(overrides: Partial<ReplicatedEntry>): ReplicatedEntry {
 }
 
 describe('resolveWithdrawalReasonCode', () => {
-  it('uses the local code while the row has unsynced work, even offline with no side-read', () => {
+  it('uses the local code when the side-read is unavailable', () => {
     const entry = row({ withdrawalReasonCode: 'judge_change', _syncStatus: 'pending' });
     expect(resolveWithdrawalReasonCode(entry, undefined)).toBe('judge_change');
   });
 
-  it('prefers a local null (a Pull cleared it) over a stale side-read while unsynced', () => {
-    const entry = row({ withdrawalReasonCode: null, _syncStatus: 'pending' });
-    expect(resolveWithdrawalReasonCode(entry, 'in_season')).toBeNull();
+  it('returns null when the side-read is unavailable and the row holds no code', () => {
+    expect(resolveWithdrawalReasonCode(row({}), undefined)).toBeNull();
   });
 
-  it('uses the side-read for a synced row, and null when nothing knows', () => {
-    expect(resolveWithdrawalReasonCode(row({ _syncStatus: 'synced' }), 'in_season')).toBe(
-      'in_season'
-    );
-    expect(resolveWithdrawalReasonCode(row({}), undefined)).toBeNull();
+  it('a successful side-read of null wins over a stale local code', () => {
+    const entry = row({ withdrawalReasonCode: 'in_season' });
+    expect(resolveWithdrawalReasonCode(entry, null)).toBeNull();
+  });
+
+  it('a successful side-read code wins over the local code', () => {
+    const entry = row({ withdrawalReasonCode: 'in_season' });
+    expect(resolveWithdrawalReasonCode(entry, 'judge_change')).toBe('judge_change');
   });
 });

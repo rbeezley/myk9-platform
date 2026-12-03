@@ -332,10 +332,10 @@ export function toSecretaryEntry(
     withdrawal_reason: entry.withdrawalReason ?? entry.withdrawal_reason ?? null,
     // MYK9-632: from the side-read, not the replica — the column lives on
     // `entries` and the view the replica mirrors does not carry it.
-    // A row with unsynced local work (or no side-read, offline) carries its own code on the replica.
+    // A successful side-read wins, null included; the replica's own code only when it is unavailable.
     withdrawal_reason_code: resolveWithdrawalReasonCode(
       entry,
-      pullMetadata?.withdrawal_reason_code
+      pullMetadataMap === null ? undefined : (pullMetadata?.withdrawal_reason_code ?? null)
     ),
     withdrawn_at: pullMetadata?.withdrawn_at ?? null,
     payment_method: entry.paymentMethod ?? null,

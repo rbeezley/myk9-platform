@@ -134,6 +134,19 @@ describe('resolveAKCTrialSecretaryReportPolicy', () => {
     expect(result).toMatchObject({ excludedRuns: 2, paidRuns: 0, formattedTotal: '0.00' });
   });
 
+  it('charges a reinstated, scored entry that still carries a withdrawal code', () => {
+    const result = resolveAKCTrialSecretaryReportPolicy('2026-06-12', [
+      entry({
+        id: 'reinstated',
+        entryStatus: 'confirmed',
+        withdrawalReasonCode: 'judge_change',
+        resultText: 'qualified',
+      }),
+    ]);
+
+    expect(result).toMatchObject({ excludedRuns: 0, paidRuns: 1 });
+  });
+
   it('accepts official AIS and AJC result codes', () => {
     const result = resolveAKCTrialSecretaryReportPolicy('2026-06-12', [
       entry({ id: 'ais', resultText: 'AIS' }),

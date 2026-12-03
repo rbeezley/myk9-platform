@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import type { ArmbandLabelEntry } from '@/lib/labels/armbandLabelTypes';
 import { formatReportDate } from '@/lib/reports/reportUtils';
+import { isLiveEntry } from '@/lib/reports/akcReportAccounting';
 import { useShowVenueWifi } from './useShowVenueWifi';
 import { loadServerHeldEntryIds } from '@/services/database/entries/serverHeldFlags';
 import { replicatedEntriesTable } from '@/services/replication/ReplicatedEntriesTable';
@@ -142,6 +143,9 @@ export function useArmbandLabelData(showId: string | undefined): ArmbandLabelDat
         : (entriesRaw ?? [])
             .map(e => mapEntryToArmbandLabelEntry(e as Record<string, unknown>))
             .filter((e): e is ArmbandLabelEntry => e !== null)
+            // MYK9-2684: withdrawn, pulled and `moved` entries are dropped at the source, so the
+            // day list, dog picker and preset all see only entries that can print a label.
+            .filter(isLiveEntry)
             .filter(e => !heldEntryIds?.includes(e.id)),
     [entriesRaw, heldEntryIds, heldPending]
   );

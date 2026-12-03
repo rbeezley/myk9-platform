@@ -7,9 +7,10 @@ export function selectArmbandLabelEntries(
   entries: readonly ArmbandLabelEntry[],
   scope: ReportScope
 ): ArmbandLabelEntry[] {
-  // MYK9-2684: pre-show paperwork leaves out withdrawn, pulled and `moved` entries, and a label
-  // is for the dog to wear, so those get none. Filter before picking one entry per dog per day,
-  // so a dog with a live entry that day still gets its label from that entry.
+  // MYK9-2684: `useArmbandLabelData` already returns live entries only (so the day list and dog
+  // picker never see the rest). This is a guard for other callers: a label is for the dog to
+  // wear, so withdrawn, pulled and `moved` entries get none, and filtering before the per-dog
+  // pick lets a live entry that day supply the label.
   const scoped = entries.filter(entry => {
     if (!isLiveEntry(entry)) return false;
     if (scope.kind === 'class') return entry.classId === scope.classId;

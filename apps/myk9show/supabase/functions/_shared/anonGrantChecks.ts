@@ -149,6 +149,9 @@ export const ANON_COLUMN_ALLOWLIST: Readonly<Record<string, readonly string[]>> 
     'status_source',
     'reopened_after_closeout_at',
     'revised_expected_start',
+    // MYK9-2709: the signed-out class page shows "preliminary" until the judge initials.
+    // judge_signed_off_by stays staff-only and must NOT be added here.
+    'judge_signed_off_at',
   ],
   judge_assignments: [
     'id',

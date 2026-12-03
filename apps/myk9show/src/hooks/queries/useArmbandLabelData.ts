@@ -71,14 +71,23 @@ export interface ArmbandLabelDataResult {
   wifiNetwork: string | null;
   wifiPassword: string | null;
   isLoading: boolean;
+  /** The entries read failed and there is no earlier copy, so nothing can print (MYK9-2739). */
+  isError: boolean;
+  /** The latest read failed but an earlier one exists: labels use that copy (MYK9-2739). */
+  usingCachedCopy: boolean;
 }
 
 export function useArmbandLabelData(showId: string | undefined): ArmbandLabelDataResult {
-  const { data: entriesRaw, isLoading: entriesLoading } = useQuery({
+  const {
+    data: entriesRaw,
+    isPending: entriesPending,
+    isFetching: entriesFetching,
+    isError: entriesError,
+  } = useQuery({
     queryKey: [...ARMBAND_LABEL_ENTRIES_KEY, showId],
     queryFn: async () => {
       if (!showId) return [];
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('entries')
         .select(
           'id, dog_id, armband, is_day_of_show, entry_status, check_in_status, handler, handler_id, handler_person:people!entries_handler_id_fkey(first_name, last_name), dog:dogs!inner(call_name, owner:people!dogs_owner_id_fkey(first_name, last_name), registrations:dog_registrations(id, organization, breed, is_primary, created_at)), class:classes!left(id, trial:trials!left(id, date, registry_id))'
@@ -86,9 +95,16 @@ export function useArmbandLabelData(showId: string | undefined): ArmbandLabelDat
         .eq('show_id', showId)
         .is('deleted_at', null)
         .not('armband', 'is', null);
+      // MYK9-2739: a failed read is not an empty show. Throwing keeps the prior cached rows
+      // and puts the query in the error state, which the labels report as "could not check".
+      if (error) throw error;
       return data ?? [];
     },
     enabled: !!showId,
+    retry: 1,
+    // Must run offline too: the default 'online' mode pauses it without calling it, so the
+    // labels would wait forever. Offline it fails and shows the error state instead.
+    networkMode: 'always',
     // MYK9-2684: a pull, withdrawal or move changes who gets a label, and many screens make those
     // changes. Reading fresh each time the labels open keeps the print honest without every one
     // of those writers having to know about this read.
@@ -115,7 +131,12 @@ export function useArmbandLabelData(showId: string | undefined): ArmbandLabelDat
           .then(() => replicatedEntriesTable.getEntriesByShow(showId))
           .catch(() => []),
       ]);
-      for (const row of replicaRows) if (isHeldEntry(row)) held.add(row.id);
+      for (const row of replicaRows) {
+        if (isHeldEntry(row)) held.add(row.id);
+        // MYK9-2739: the label read goes to the server, so a pull or withdrawal queued offline
+        // is only in the replica (the queued write lands there first). Exclude it like a hold.
+        if (row.deletedAt || !isLiveEntry(row)) held.add(row.id);
+      }
       return [...held];
     },
     enabled: !!showId,
@@ -134,6 +155,11 @@ export function useArmbandLabelData(showId: string | undefined): ArmbandLabelDat
   // A refetch counts as unsettled too: the cached answer it replaces may predate
   // a number being removed, so the labels wait for the current one.
   const heldPending = !!showId && (heldQueryPending || heldQueryFetching);
+  // Same for the entries read itself: on reopen the cached rows may predate a pull, so
+  // nothing is built from them until this open's read has settled (MYK9-2739).
+  const entriesSettling = !!showId && (entriesPending || entriesFetching);
+  const entriesWithheld = heldPending || entriesSettling;
+  const hasCachedRows = entriesRaw !== undefined;
 
   const { data: venueWifi, isLoading: wifiLoading } = useShowVenueWifi(showId ?? null);
 
@@ -142,7 +168,7 @@ export function useArmbandLabelData(showId: string | undefined): ArmbandLabelDat
   // slow or cached lookup can never let a held entry's label through.
   const entries = useMemo(
     () =>
-      heldPending
+      entriesWithheld
         ? []
         : (entriesRaw ?? [])
             .map(e => mapEntryToArmbandLabelEntry(e as Record<string, unknown>))
@@ -151,13 +177,15 @@ export function useArmbandLabelData(showId: string | undefined): ArmbandLabelDat
             // day list, dog picker and preset all see only entries that can print a label.
             .filter(isLiveEntry)
             .filter(e => !heldEntryIds?.includes(e.id)),
-    [entriesRaw, heldEntryIds, heldPending]
+    [entriesRaw, heldEntryIds, entriesWithheld]
   );
 
   return {
     entries,
     wifiNetwork: venueWifi?.venueWifiNetwork ?? null,
     wifiPassword: venueWifi?.venueWifiPassword ?? null,
-    isLoading: entriesLoading || wifiLoading || heldPending,
+    isLoading: wifiLoading || heldPending || entriesSettling,
+    isError: entriesError && !hasCachedRows,
+    usingCachedCopy: entriesError && hasCachedRows,
   };
 }

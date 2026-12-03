@@ -65,7 +65,14 @@ export const ArmbandLabelsReport: React.FC<ArmbandLabelsReportProps> = ({
   const offsetTop = prefs.offsetTop;
   const offsetLeft = prefs.offsetLeft;
 
-  const { entries: allEntries, wifiNetwork, wifiPassword, isLoading } = useArmbandLabelData(showId);
+  const {
+    entries: allEntries,
+    wifiNetwork,
+    wifiPassword,
+    isLoading,
+    isError,
+    usingCachedCopy,
+  } = useArmbandLabelData(showId);
   const template = LABEL_TEMPLATES[templateId];
   // A skip saved for a bigger sheet never runs past this one (MYK9-2073).
   const skip = Math.min(Math.max(0, prefs.skip), template.labelsPerSheet - 1);
@@ -230,11 +237,28 @@ export const ArmbandLabelsReport: React.FC<ArmbandLabelsReportProps> = ({
     );
   }
 
+  if (isError) {
+    return (
+      <div
+        role="alert"
+        className="flex items-center justify-center p-8 text-center text-destructive"
+      >
+        Could not check the latest entries, so labels cannot print right now. Check the connection
+        and try again.
+      </div>
+    );
+  }
+
   const wifiAvailable = !!wifiNetwork;
   const templates = getAllTemplates();
 
   return (
     <div className="w-full max-w-[8.5in] mx-auto">
+      {usingCachedCopy && (
+        <p role="status" className="mb-3 text-sm text-muted-foreground">
+          Could not check for changes from other devices. These labels use this device&apos;s copy.
+        </p>
+      )}
       <LabelSetupSection>
         <ArmbandLabelChoiceControls
           scope={scope}

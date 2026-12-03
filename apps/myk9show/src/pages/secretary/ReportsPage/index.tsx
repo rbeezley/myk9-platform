@@ -285,7 +285,12 @@ export default function ReportsPage() {
       toast(judgeDay.notFoundMessage);
       return;
     }
-    if (!printIframe(iframeRef)) {
+    const printResult = printIframe(iframeRef);
+    if (printResult === 'empty') {
+      toast('There are no eligible entries to print for this selection.');
+      return;
+    }
+    if (printResult === 'not-ready') {
       toast('Still building the preview. It will be ready in a moment.');
       return;
     }

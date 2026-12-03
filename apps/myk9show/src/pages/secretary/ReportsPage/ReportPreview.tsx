@@ -18,7 +18,7 @@ import { omitHeldEntries } from './reportHeldEntries';
 import { isStaticOfficialPdfReport } from '@/features/organization-forms/officialPdfReports';
 import { NO_HOSTED_REPORT_DATA, type HostedReportData } from './useHostedReportData';
 import { useBuiltReportPdf } from './useBuiltReportPdf';
-import { releasePdfFrame, writeMarkupIntoFrame } from './reportPreviewFrame';
+import { REPORT_EMPTY_ATTR, releasePdfFrame, writeMarkupIntoFrame } from './reportPreviewFrame';
 import { isReportForeignToScope, type TrialReportOption } from './reportScopedRegistries';
 import { ForeignReportNotice } from './ForeignReportNotice';
 import { NoTrialsNotice } from './NoTrialsNotice';
@@ -153,6 +153,8 @@ export function ReportPreview({
   useEffect(() => {
     const iframe = iframeRef.current;
     if (!iframe) return;
+    // A mark from the previous selection must not answer for this one while it loads.
+    iframe.removeAttribute(REPORT_EMPTY_ATTR);
     if (isLoading || isError || !show) return;
     if (!report || judgeBlock) return;
     // Rendered by the PDF pipeline above instead — never build markup for it.
@@ -248,6 +250,7 @@ export function ReportPreview({
     }
 
     const html = renderReportToHtml(combinedMarkup);
+    if (!combinedMarkup.trim()) iframe.setAttribute(REPORT_EMPTY_ATTR, 'true');
 
     return writeMarkupIntoFrame(iframe, html, () => {
       if (iframe.contentDocument?.body) {

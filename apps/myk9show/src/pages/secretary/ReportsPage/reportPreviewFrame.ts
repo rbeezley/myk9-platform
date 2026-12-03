@@ -11,6 +11,9 @@
  * These helpers make the handoff explicit and testable.
  */
 
+/** Set on the frame while its written markup has no content (every form skipped). */
+export const REPORT_EMPTY_ATTR = 'data-report-empty';
+
 /** True when the frame is currently showing a PDF blob rather than our markup. */
 export function isDisplayingPdf(iframe: Pick<HTMLIFrameElement, 'getAttribute'>): boolean {
   return iframe.getAttribute('src')?.startsWith('blob:') ?? false;

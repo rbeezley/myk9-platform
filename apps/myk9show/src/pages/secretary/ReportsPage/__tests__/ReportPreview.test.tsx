@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { render, screen, waitFor } from '@/test/utils/testUtils';
 import { ReportPreview } from '../ReportPreview';
+import { printIframe } from '../reportPreviewUtils';
 import { FOREIGN_REPORT_NOTICE_ID } from '../reportScopedRegistries';
 import { getReportById } from '@/lib/reports/reportRegistry';
 import type { DbClass, DbEntry, DbTrial } from '@/types/database-mappings';
@@ -138,6 +139,75 @@ describe('ReportPreview', () => {
   // path this test exercises. The PDF path's own judge-name coverage is
   // `toScoresheetModel.test.ts`'s "resolves the class judge from an
   // assignment over a stale denormalised name, and prints it".
+  describe('built but empty previews (MYK9-2738)', () => {
+    function transferForm(entry: DbEntry, hostedState: 'ready' | 'refreshing' = 'ready') {
+      return (
+        <ReportPreview
+          reportType="akc-scent-work-transfer-form"
+          show={show}
+          trials={trials}
+          classes={classes}
+          entries={[entry]}
+          trialId="trial-1"
+          classId="class-1"
+          dogId="all"
+          sortOrder="run-order"
+          isLoading={false}
+          hosted={{ hostedState, refetch: () => {} }}
+          isError={false}
+          dataState="ready"
+        />
+      );
+    }
+
+    function renderTransferForm(entry: DbEntry) {
+      render(transferForm(entry));
+      return screen.getByTitle('Report Preview') as HTMLIFrameElement;
+    }
+
+    it('marks the frame empty when every form is skipped, so Print says so', async () => {
+      const iframe = renderTransferForm({
+        ...entries[0]!,
+        entry_status: 'withdrawn',
+      } as DbEntry);
+      const print = vi.fn();
+      await waitFor(() => expect(iframe).toHaveAttribute('data-report-empty', 'true'));
+      iframe.contentWindow!.print = print;
+
+      expect(printIframe({ current: iframe })).toBe('empty');
+      expect(print).not.toHaveBeenCalled();
+    });
+
+    it('drops the empty mark when the next selection data is still refreshing, so Print says building', async () => {
+      const withdrawn = { ...entries[0]!, entry_status: 'withdrawn' } as DbEntry;
+      const live = { ...entries[0]!, entry_status: 'confirmed' } as DbEntry;
+      const { rerender } = render(transferForm(withdrawn));
+      const iframe = screen.getByTitle('Report Preview') as HTMLIFrameElement;
+      await waitFor(() => expect(iframe).toHaveAttribute('data-report-empty', 'true'));
+
+      rerender(transferForm(live, 'refreshing'));
+
+      await waitFor(() => expect(iframe).not.toHaveAttribute('data-report-empty'));
+      expect(printIframe({ current: iframe })).toBe('not-ready');
+    });
+
+    it('leaves the frame unmarked and prints when a form has a page', async () => {
+      const iframe = renderTransferForm({
+        ...entries[0]!,
+        entry_status: 'confirmed',
+      } as DbEntry);
+      const print = vi.fn();
+      await waitFor(() =>
+        expect(iframe.contentDocument?.body.textContent).toContain('Class Transfer Form')
+      );
+      iframe.contentWindow!.print = print;
+
+      expect(iframe).not.toHaveAttribute('data-report-empty');
+      expect(printIframe({ current: iframe })).toBe('printed');
+      expect(print).toHaveBeenCalledOnce();
+    });
+  });
+
   it('renders assignment-backed class judges in results sheet previews', async () => {
     const assignmentClasses = [
       {

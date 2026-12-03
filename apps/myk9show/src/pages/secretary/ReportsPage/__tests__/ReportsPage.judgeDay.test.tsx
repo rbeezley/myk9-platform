@@ -73,7 +73,7 @@ vi.mock('@/hooks/queries/useReportData', () => ({
 vi.mock('@/features/show-map/cockpit/useShowPaperworkPrints', () => ({
   useShowPaperworkPrints: () => ({ data: [], isLoading: false, isError: false, syncFailed: false }),
 }));
-vi.mock('../reportPreviewUtils', () => ({ printIframe: vi.fn(() => true) }));
+vi.mock('../reportPreviewUtils', () => ({ printIframe: vi.fn(() => 'printed') }));
 vi.mock('../ReportPreview', () => ({
   ReportPreview: (props: { classes?: unknown[]; entries?: unknown[] }) => {
     seen.classes = props.classes ?? [];

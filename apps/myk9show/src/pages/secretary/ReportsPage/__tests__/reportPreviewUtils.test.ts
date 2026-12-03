@@ -2,38 +2,50 @@ import type { RefObject } from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { printIframe, printIframeAndWait } from '../reportPreviewUtils';
 
-function iframeRef(innerHTML: string | null, print = vi.fn()): RefObject<HTMLIFrameElement | null> {
+function iframeRef(
+  innerHTML: string | null,
+  print = vi.fn(),
+  attrs: Record<string, string> = {}
+): RefObject<HTMLIFrameElement | null> {
   if (innerHTML === null) return { current: null };
   return {
     current: {
       contentDocument: { body: { innerHTML } },
       contentWindow: { print },
+      getAttribute: (name: string) => attrs[name] ?? null,
     } as unknown as HTMLIFrameElement,
   };
 }
 
 describe('printIframe', () => {
-  it('returns false and does not print when the ref is empty', () => {
-    expect(printIframe(iframeRef(null))).toBe(false);
+  it("returns 'not-ready' when the ref is empty", () => {
+    expect(printIframe(iframeRef(null))).toBe('not-ready');
   });
 
-  it('returns false and does not print when the preview body has not rendered', () => {
+  it("returns 'not-ready' and does not print when the preview body has not rendered", () => {
     const print = vi.fn();
     // Regression guard: a blank preview must report failure so the caller can
     // tell the secretary the report is still loading, instead of a silent no-op.
-    expect(printIframe(iframeRef('', print))).toBe(false);
+    expect(printIframe(iframeRef('', print))).toBe('not-ready');
     expect(print).not.toHaveBeenCalled();
   });
 
-  it('does not print a whitespace-only body (every form skipped, MYK9-2721)', () => {
+  it("returns 'not-ready' for a whitespace-only body that was never marked empty", () => {
     const print = vi.fn();
-    expect(printIframe(iframeRef('\n  \n', print))).toBe(false);
+    expect(printIframe(iframeRef('\n  \n', print))).toBe('not-ready');
     expect(print).not.toHaveBeenCalled();
   });
 
-  it('prints and returns true once the preview has content', () => {
+  it("returns 'empty' and does not print a built preview with nothing in it (MYK9-2738)", () => {
     const print = vi.fn();
-    expect(printIframe(iframeRef('<h1>Catalog</h1>', print))).toBe(true);
+    const ref = iframeRef('<div class="shell"></div>', print, { 'data-report-empty': 'true' });
+    expect(printIframe(ref)).toBe('empty');
+    expect(print).not.toHaveBeenCalled();
+  });
+
+  it("prints and returns 'printed' once the preview has content", () => {
+    const print = vi.fn();
+    expect(printIframe(iframeRef('<h1>Catalog</h1>', print))).toBe('printed');
     expect(print).toHaveBeenCalledOnce();
   });
 });
@@ -53,6 +65,7 @@ describe('printIframeAndWait', () => {
       current: {
         contentDocument: { body: { innerHTML } },
         contentWindow,
+        getAttribute: () => null,
       } as unknown as HTMLIFrameElement,
     };
     return { ref, fire: () => listeners.get('afterprint')?.forEach(fn => fn()) };

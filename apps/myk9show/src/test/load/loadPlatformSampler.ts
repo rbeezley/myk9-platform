@@ -6,6 +6,7 @@ import type {
   StatementDelta,
 } from './loadEvaluation';
 import { summarizeObservedPeaks } from './loadPlatformPeaks';
+import { summarizeResourceSeries, type PlatformResourceSample } from './loadPlatformResources';
 import { platformCoverage } from './loadVerdict';
 import {
   parseScheduledWriteSnapshot,
@@ -95,6 +96,7 @@ export async function startLoadPlatformSampler(
   let connectionAttempts = 0;
   let connectionSuccesses = 0;
   const resourceFailures: ResourceSamplingFailure[] = [];
+  const resourceSeries: PlatformResourceSample[] = [];
   let resourceAttempts = 1;
   let resourceSuccesses = 1;
   // A rescued blip would otherwise leave no trace, hiding that the Metrics API
@@ -146,11 +148,9 @@ export async function startLoadPlatformSampler(
       .then(counters => {
         resourceSuccesses += 1;
         const sampledAt = Date.now();
-        const utilization = resourceUtilization(
-          previousResources,
-          counters,
-          (sampledAt - previousResourceSampleAt) / 1_000
-        );
+        const intervalSeconds = (sampledAt - previousResourceSampleAt) / 1_000;
+        const utilization = resourceUtilization(previousResources, counters, intervalSeconds);
+        resourceSeries.push({ atMs: sampledAt, intervalSeconds, ...utilization });
         peakCpuPercent = maxFinite(peakCpuPercent, utilization.cpuPercent);
         peakIoPercent = maxFinite(peakIoPercent, utilization.ioPercent);
         previousResources = counters;
@@ -239,6 +239,8 @@ export async function startLoadPlatformSampler(
           },
           resourceSampling,
           connectionSampling,
+          resourceSeries,
+          resourceSummary: summarizeResourceSeries(resourceSeries),
           // First-class so the summary and the no-verdict rule read one number.
           ...platformCoverage({ resourceSampling, connectionSampling }),
         };

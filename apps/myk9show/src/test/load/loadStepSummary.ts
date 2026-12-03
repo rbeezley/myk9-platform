@@ -1,5 +1,6 @@
 import type { LoadRunEvidence } from './loadEvidence';
 import { formatApiErrorCounts } from './loadErrorCodes';
+import { summarizeResourceSeries } from './loadPlatformResources';
 import { MIN_PLATFORM_COVERAGE_PERCENT, verdictLabel, coveragePercent } from './loadVerdict';
 
 function percent(value: number | undefined): string {
@@ -14,6 +15,7 @@ function percent(value: number | undefined): string {
 export function renderLoadStepSummary(evidence: LoadRunEvidence): string {
   const { evaluation, observation, scenario } = evidence;
   const platform = observation.platform;
+  const resources = platform?.resourceSummary ?? summarizeResourceSeries(platform?.resourceSeries);
   const lines = [
     `## G9 load rehearsal: ${verdictLabel(evaluation.verdict)}`,
     '',
@@ -34,7 +36,11 @@ export function renderLoadStepSummary(evidence: LoadRunEvidence): string {
     `| Connection sampling coverage | ${percent(platform?.connectionCoveragePercent ?? coveragePercent(platform?.connectionSampling))} |`,
     `| Requests / failed | ${observation.requestCount} / ${observation.failedRequestCount} |`,
     `| Error rate | ${observation.errorRate} |`,
+    `| Throughput | ${observation.throughputRps} req/s |`,
     `| API p95 / scoring p95 | ${observation.apiP95Ms} / ${observation.scoringWriteP95Ms} ms |`,
+    `| Supabase CPU mean / p95 / peak | ${resources ? `${resources.cpuMeanPercent} / ${resources.cpuP95Percent} / ${resources.cpuPeakPercent}%` : 'missing'} |`,
+    `| Supabase IO mean / p95 / peak | ${resources ? `${resources.ioMeanPercent} / ${resources.ioP95Percent} / ${resources.ioPeakPercent}%` : 'missing'} |`,
+    `| Peak connections / cap | ${platform?.peakConnections ?? 'missing'} / ${platform?.connectionCap ?? 'missing'} |`,
     `| API errors by code | ${formatApiErrorCounts(observation.apiErrorCounts)} |`
   );
   if (evaluation.failures.length > 0) {

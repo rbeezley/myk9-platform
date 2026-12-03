@@ -13,6 +13,8 @@ import { DISTRIBUTED_G9_SHARD_COUNT } from './loadShard';
 import type { PersistenceFailure } from './loadPersistence';
 import type { ApiErrorCount } from './loadErrorCodes';
 import { noVerdictReasons, verdictOf, type LoadVerdict } from './loadVerdict';
+import { contractMetricFailures, g9ContractMismatches } from './loadG9Contract';
+import type { PlatformResourceSample, PlatformResourceSummary } from './loadPlatformResources';
 
 export interface ResourceSamplingFailure {
   kind: 'http' | 'timeout' | 'transport' | 'invalid-counters';
@@ -82,6 +84,9 @@ export interface PlatformObservation {
    */
   resourceCoveragePercent?: number;
   connectionCoveragePercent?: number;
+  /** Supabase CPU/IO per sample interval, diagnostic only (MYK9-126). */
+  resourceSeries?: readonly PlatformResourceSample[];
+  resourceSummary?: PlatformResourceSummary;
 }
 
 export interface WorkflowFailureDetail {
@@ -135,23 +140,6 @@ export interface LoadObservation {
   platform?: PlatformObservation;
 }
 
-/**
- * Whether a target's value depends on workload shape.
- *
- * API p95, scoring-write p95 and throughput all move with how many sessions do
- * what, so their current values carry no information about the reshaped workload
- * and must be derived from a valid run before they can gate. Everything else
- * asserts a shape-independent invariant: a lost scoring write, a queue that never
- * drains or an unreconciled persistence count is a defect at any workload, and
- * suspending those would open the gate far wider than the remodel requires.
- */
-export type LoadFailureKind = 'gating' | 'pending-derivation';
-
-export interface LoadFailure {
-  readonly message: string;
-  readonly kind: LoadFailureKind;
-}
-
 export interface LoadEvaluation {
   passed: boolean;
   /** `no-verdict` is never a pass: the job still fails, but not on a threshold. */
@@ -161,14 +149,8 @@ export interface LoadEvaluation {
   gateEligible: boolean;
   informational: boolean;
   gate: LoadScenario['gate'];
-  /** Gating failures only. A run passes when this is empty. */
+  /** Every gating failure. A run passes only when this is empty. */
   failures: string[];
-  /**
-   * Shape-dependent targets that missed their placeholder before derivation.
-   * Reported, never gating — and rendered separately, or a run that passed only
-   * the still-enforced half would read as a clean pass.
-   */
-  pendingDerivation: string[];
   derived: {
     serializationFailureRate: number;
     generatorAttributionValid: boolean;
@@ -185,7 +167,6 @@ export function evaluateLoadResult(
   observation: LoadObservation
 ): LoadEvaluation {
   const failures: string[] = [];
-  const pendingDerivation: string[] = [];
   const expectedSessions = scenarioSessionCount(scenario);
   const expectedRingsideSessions = scenarioRingsideSessionCount(scenario);
   const lifecycle = observation.sessionLifecycle;
@@ -226,24 +207,10 @@ export function evaluateLoadResult(
   ) {
     failures.push('Session lifecycle evidence was incomplete or inconsistent.');
   }
-  if (
-    !finite(observation.scoringWriteP95Ms) ||
-    observation.scoringWriteP95Ms > scenario.targets.scoringWriteP95Ms
-  ) {
-    pendingDerivation.push('Scoring-write p95 exceeded or was missing.');
-  }
-  if (!finite(observation.apiP95Ms) || observation.apiP95Ms > scenario.targets.apiP95Ms) {
-    pendingDerivation.push('API p95 exceeded or was missing.');
-  }
-  if (!finite(observation.errorRate) || observation.errorRate > scenario.targets.errorRateMax) {
-    failures.push('Error rate exceeded or was missing.');
-  }
-  if (
-    !finite(observation.throughputRps) ||
-    observation.throughputRps < scenario.targets.throughputMin
-  ) {
-    pendingDerivation.push('Throughput target was not met.');
-  }
+  // The 2026-11-17 contract metrics (MYK9-109). Each blocks a pass when it is
+  // missing or misses, so no combination of the others can earn PASS or a
+  // ceiling without them. Page p95 is informational and is not checked here.
+  failures.push(...contractMetricFailures(scenario.targets, observation));
   if (
     !finite(observation.availabilityPercent) ||
     observation.availabilityPercent < scenario.targets.availabilityMin
@@ -263,6 +230,12 @@ export function evaluateLoadResult(
   ) {
     failures.push('Persisted scoring results did not reconcile.');
   }
+
+  const gateEligible = scenario.gate === 'G9' && !scenario.informational;
+  // The wrong topology withholds PASS and the ceiling. A reduced run (the
+  // `sessions` input) keeps gate G9 and all its diagnostics, but it is not
+  // comparable with the contract, so it can never read as a G9 PASS.
+  if (scenario.gate === 'G9') failures.push(...g9ContractMismatches(scenario));
 
   let coverageReasons: string[] = [];
   if (scenario.gate === 'G9') {
@@ -322,13 +295,10 @@ export function evaluateLoadResult(
       : 0;
 
   return {
-    // Only gating failures decide the verdict. Shape-dependent misses are
-    // reported alongside, so the gate stays honest in both directions.
     passed: failures.length === 0 && coverageReasons.length === 0,
     verdict: verdictOf({ failures, noVerdictReasons: coverageReasons }),
     noVerdictReasons: coverageReasons,
-    pendingDerivation,
-    gateEligible: scenario.gate === 'G9' && !scenario.informational,
+    gateEligible,
     informational: scenario.informational,
     gate: scenario.gate,
     failures,

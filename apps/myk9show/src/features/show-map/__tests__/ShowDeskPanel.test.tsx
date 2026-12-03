@@ -42,6 +42,10 @@ vi.mock('@/store/messageStore', () => ({
   ) => selector({ getOrCreateThread: vi.fn(), sendMessage: vi.fn() }),
 }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+// A finished class's scores and post bar (MYK9-2693) are covered in FocusedClassResults.test.tsx.
+vi.mock('../cockpit/FocusedClassResults', () => ({
+  FocusedClassResults: () => <div data-testid="focused-class-results" />,
+}));
 // jsdom has no layout: the cockpit splits on its own measured width (cockpitSplit.ts), so a test
 // sets the width it would measure. Null (unmeasured) is the stacked layout.
 const cockpitWidth = vi.hoisted(() => ({ value: null as number | null }));

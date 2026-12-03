@@ -40,6 +40,48 @@ function noButton(note: string): FocusedClassResultsBar {
   return { question: null, action: null, label: '', disabled: true, note };
 }
 
+/** A class whose scores are not checked yet, or changed since the check. */
+function needsCheckingBar(
+  row: ResultsClassRow,
+  gates: FocusedClassResultsGates,
+  busy: boolean
+): FocusedClassResultsBar {
+  const released = Boolean(row.releasedAt);
+  if (released && row.statusCompleted && gates.online && gates.classRowSending) {
+    // The class row is still sending its own change (MYK9-2694): not the changed-scores warning.
+    return noButton('The results are posted. This updates when the save finishes.');
+  }
+  if (!row.statusCompleted) {
+    return noButton('Mark the class complete before its scores can be checked and posted.');
+  }
+  const blocked = !gates.online
+    ? OFFLINE_RELEASE_REASON
+    : row.resultsCanonical === null
+      ? 'Restart the app before these scores can be posted'
+      : (gates.verifyBlockedReason ?? gates.releaseBlockedReason);
+  return released
+    ? {
+        question: null,
+        action: 'confirm',
+        label: gates.verifying ? 'Saving…' : 'Confirm scores',
+        disabled: busy || blocked !== null,
+        note:
+          blocked ??
+          'These results are posted, and the scores changed since they were checked. Look them over, then confirm.',
+      }
+    : {
+        question: POST_QUESTION,
+        action: 'post-and-print',
+        label: gates.verifying
+          ? 'Saving…'
+          : gates.releasing
+            ? 'Posting…'
+            : 'Post and print results',
+        disabled: busy || blocked !== null,
+        note: blocked,
+      };
+}
+
 /**
  * The button's job for each results phase. The rules are the Results tab's `PrimaryWork` ones,
  * so Show Desk and Results never disagree about whether a class can be posted.
@@ -60,42 +102,8 @@ export function focusedClassResultsBar(
           ? 'Some dogs finished with the same score and time. Flip a coin, then record who won.'
           : OFFLINE_COIN_FLIP_MESSAGE,
       };
-    case 'needs-checking': {
-      const released = Boolean(row.releasedAt);
-      if (released && row.statusCompleted && gates.online && gates.classRowSending) {
-        // The class row is still sending its own change (MYK9-2694): not the changed-scores warning.
-        return noButton('The results are posted. This updates when the save finishes.');
-      }
-      if (!row.statusCompleted) {
-        return noButton('Mark the class complete before its scores can be checked and posted.');
-      }
-      const blocked = !gates.online
-        ? OFFLINE_RELEASE_REASON
-        : row.resultsCanonical === null
-          ? 'Restart the app before these scores can be posted'
-          : (gates.verifyBlockedReason ?? gates.releaseBlockedReason);
-      return released
-        ? {
-            question: null,
-            action: 'confirm',
-            label: gates.verifying ? 'Saving…' : 'Confirm scores',
-            disabled: busy || blocked !== null,
-            note:
-              blocked ??
-              'These results are posted, and the scores changed since they were checked. Look them over, then confirm.',
-          }
-        : {
-            question: POST_QUESTION,
-            action: 'post-and-print',
-            label: gates.verifying
-              ? 'Saving…'
-              : gates.releasing
-                ? 'Posting…'
-                : 'Post and print results',
-            disabled: busy || blocked !== null,
-            note: blocked,
-          };
-    }
+    case 'needs-checking':
+      return needsCheckingBar(row, gates, busy);
     case 'ready-to-release':
       return {
         question: POST_QUESTION,

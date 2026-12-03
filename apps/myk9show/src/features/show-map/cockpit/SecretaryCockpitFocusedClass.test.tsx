@@ -30,6 +30,10 @@ vi.mock('@/services/replication', () => ({
 }));
 vi.mock('@/lib/undoToast', () => ({ showUndoToast: vi.fn() }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+// A finished class's scores and post bar (MYK9-2693) are covered in FocusedClassResults.test.tsx.
+vi.mock('./FocusedClassResults', () => ({
+  FocusedClassResults: () => <div data-testid="focused-class-results" />,
+}));
 vi.mock('@/features/show-workbench/workbenchAnnouncementPost', () => ({
   useWorkbenchAnnouncementPost: () => ({ postAnnouncement: vi.fn() }),
 }));

@@ -2,11 +2,15 @@ import { describe, expect, it, vi } from 'vitest';
 import { fromPartial } from '@total-typescript/shoehorn';
 import { fireEvent, render, screen } from '@/test/utils/testUtils';
 
-import { readResultsTabUrlState } from '@/features/results-tab/resultsTabRoutes';
 import { TrialSecretaryAccessProvider } from '@/features/actions/TrialSecretaryAccessContext';
 import { ClassChecklistSection } from './ClassChecklistSection';
 import { SHOW_MAP_WRAP_UP_STATUS } from '../showMapTypes';
 import type { SecretaryCockpitClass } from './secretaryCockpitTypes';
+
+// A finished class's scores and post bar (MYK9-2693) are covered in FocusedClassResults.test.tsx.
+vi.mock('./FocusedClassResults', () => ({
+  FocusedClassResults: () => <div data-testid="focused-class-results" />,
+}));
 
 describe('ClassChecklistSection after-scoring items (MYK9-1032)', () => {
   const completeClass = fromPartial<SecretaryCockpitClass>({
@@ -53,34 +57,28 @@ describe('ClassChecklistSection after-scoring items (MYK9-1032)', () => {
     return view;
   };
 
-  it('offers one Continue on Results handoff for a complete class, beside the Judge signature step (MYK9-1319, MYK9-1783)', () => {
+  it('finishes a complete class here: its scores and post bar, and no handoff to Results (MYK9-2693)', () => {
     renderSection(completeClass);
-    const link = screen.getByRole('link', { name: 'Continue on Results' });
-    const url = new URL(link.getAttribute('href')!, 'https://x.test');
-    expect(url.pathname).toBe('/shows/show-1/results');
-    expect(url.searchParams.get('classId')).toBe('c1');
-    expect(url.searchParams.get('trialId')).toBe('t1');
-    // The Results tab itself reads this URL back to the same class.
-    expect(readResultsTabUrlState(url.searchParams)).toMatchObject({
-      classId: 'c1',
-      trialId: 't1',
-    });
-    const signature = screen.getByRole('link', { name: /Open on Results$/ });
-    expect(signature.getAttribute('href')).toBe(link.getAttribute('href'));
-  });
-
-  it('has no link into Results for a class that is not complete', () => {
-    renderSection({ ...completeClass, lifecycle: 'in-progress', wrapUpStatus: null });
+    expect(screen.getByTestId('focused-class-results')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Continue on Results' })).toBeNull();
-    // Only the Judge signature step reaches Results.
     expect(
       screen
         .queryAllByRole('link')
         .filter(link => (link.getAttribute('href') ?? '').includes('/results'))
-    ).toHaveLength(1);
+    ).toHaveLength(0);
   });
 
-  it('opens print from the two results cards, reaches the documents through the Print paperwork card, and ticks only the check-in and score sheet records', async () => {
+  it('has no link into Results for a class that is not complete', () => {
+    renderSection({ ...completeClass, lifecycle: 'in-progress', wrapUpStatus: null });
+    expect(screen.queryByTestId('focused-class-results')).toBeNull();
+    expect(
+      screen
+        .queryAllByRole('link')
+        .filter(link => (link.getAttribute('href') ?? '').includes('/results'))
+    ).toHaveLength(0);
+  });
+
+  it('opens print from the two results cards, reaches the documents through the Print paperwork card, and ticks every class sheet (MYK9-2693)', async () => {
     const { user } = renderSection(completeClass);
     expect(screen.getAllByRole('button', { name: /Open print preview$/ })).toHaveLength(2);
     expect(
@@ -88,7 +86,12 @@ describe('ClassChecklistSection after-scoring items (MYK9-1032)', () => {
     ).toBeInTheDocument();
     await user.click(screen.getByText('Print records'));
     const ticks = screen.getAllByRole('checkbox').map(box => box.getAttribute('aria-label'));
-    expect(ticks).toEqual(['Select Check-in sheet to print', 'Select Score sheets to print']);
+    expect(ticks).toEqual([
+      'Select Check-in sheet to print',
+      'Select Score sheets to print',
+      'Select Preliminary results to print',
+      'Select Result labels to print',
+    ]);
     const hrefs = screen.queryAllByRole('link').map(link => link.getAttribute('href'));
     expect(hrefs).not.toContain('/print/check-in-sheet');
     expect(screen.queryByText(/Other paperwork/)).toBeNull();

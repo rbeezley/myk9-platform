@@ -1,5 +1,9 @@
 import type { EnrollmentGroup } from '@/utils/enrollmentGrouping';
-import type { EntryManagementEntry, EntryClass } from '@/types/entry-management-types';
+import type {
+  EntryManagementEntry,
+  EntryClass,
+  StatusChangeOptions,
+} from '@/types/entry-management-types';
 import type { EntryStatus } from '@/types/show-registration-types';
 import type { CheckInStatus } from '@myk9/core';
 import type { EmailLogEntry } from '@/hooks/useEmailStatus';
@@ -9,7 +13,12 @@ import type { EntryDecisionEmailJob, EntryDecisionEmailStatus } from '@/features
 
 export interface EnrollmentCardProps {
   group: EnrollmentGroup & { exhibitorName?: string };
-  onStatusChange: (entryId: string, status: EntryStatus, withdrawalReason?: string) => void;
+  onStatusChange: (
+    entryId: string,
+    status: EntryStatus,
+    withdrawalReason?: string,
+    options?: StatusChangeOptions
+  ) => void;
   onEntryRefunded?: () => void;
   onEntryRestored?: () => void;
   onCheckInStatusChange: (

@@ -35,7 +35,7 @@ import {
 import type { EntryManagementEntry } from '@/types/entry-management-types';
 import { EmailStatusIcon } from '@/components/entries/EmailStatusIcon';
 import { CHECKIN_STATUSES } from '@myk9/core';
-import { WithdrawalReasonDialog } from './WithdrawalReasonDialog';
+import { WithdrawalReasonDialog, type WithdrawalReasonChoice } from './WithdrawalReasonDialog';
 import { removalSummaryLine } from './removalSummaryLine';
 import { RefundEntryDialog } from './RefundEntryDialog';
 import { isStripeRefundable } from './refundEligibility';
@@ -103,10 +103,12 @@ export const EntryListCard: React.FC<EntryListCardProps> = ({
     setWithdrawalDialog({ open: true, entryId });
   };
 
-  const confirmWithdrawal = (reason: string) => {
+  const confirmWithdrawal = ({ code, notes }: WithdrawalReasonChoice) => {
     const entryId = withdrawalDialog.entryId;
     if (entryId) {
-      onStatusChange(entryId, EntryStatus.CANCELLED, reason);
+      onStatusChange(entryId, EntryStatus.CANCELLED, notes || undefined, {
+        withdrawalReasonCode: code,
+      });
       // Withdrawn = refund due (April status model): chain straight into the
       // refund dialog when the entry was paid online and not yet refunded.
       // MYK9-639: the ROW is the run and carries the rooted money, so the gate

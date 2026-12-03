@@ -29,7 +29,7 @@ import {
 import { resolveDogBulkEligibility, type DogBulkVerb } from './dogBulkStatusEligibility';
 import { runDogBulkStatus, type DogStatusChange } from './dogBulkStatusRun';
 import { ExcludedEntries, WithdrawPreview } from './DogBulkStatusPreview';
-import { WithdrawalReasonDialog } from './WithdrawalReasonDialog';
+import { WithdrawalReasonDialog, type WithdrawalReasonChoice } from './WithdrawalReasonDialog';
 import { useEntryPullRequest } from './entryPull';
 
 interface DogBulkStatusMenuProps {
@@ -78,7 +78,7 @@ export function DogBulkStatusMenu({ dogName, entries, onStatusChange }: DogBulkS
     setDialog(null);
     setRefundsAtApproval(false);
   };
-  const run = async (verb: DogBulkVerb, withdrawalReason?: string) => {
+  const run = async (verb: DogBulkVerb, choice?: WithdrawalReasonChoice) => {
     const targets = (verb === 'pull' ? pull : withdraw).eligible;
     close();
     setRunning(true);
@@ -88,7 +88,8 @@ export function DogBulkStatusMenu({ dogName, entries, onStatusChange }: DogBulkS
         dogName,
         entries: targets,
         onStatusChange,
-        ...(withdrawalReason !== undefined ? { withdrawalReason } : {}),
+        ...(choice?.notes ? { withdrawalReason: choice.notes } : {}),
+        ...(choice ? { withdrawalReasonCode: choice.code } : {}),
       });
     } finally {
       setRunning(false);
@@ -166,7 +167,7 @@ export function DogBulkStatusMenu({ dogName, entries, onStatusChange }: DogBulkS
       <WithdrawalReasonDialog
         open={dialog === 'withdraw'}
         onOpenChange={open => !open && close()}
-        onConfirm={reason => void run('withdraw', reason)}
+        onConfirm={choice => void run('withdraw', choice)}
         title={`Withdraw ${dogName}`}
         confirmLabel={`Withdraw ${dogName}`}
         confirmBlockedReason={withdrawBlockedReason}

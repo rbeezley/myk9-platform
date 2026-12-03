@@ -49,6 +49,8 @@ export interface ChangeSecretaryEntryStatusParams {
   newStatus: SecretaryEntryStatus;
   secretaryId?: string;
   withdrawalReason?: string;
+  /** MYK9-2712: 'in_season' | 'judge_change' on a Withdraw. */
+  withdrawalReasonCode?: string | undefined;
   /** MYK9-1384: check-in value to restore when this change un-pulls the entry (Undo of a Pull). */
   priorCheckInStatus?: CheckInStatus | undefined;
 }
@@ -230,12 +232,20 @@ export async function changeSecretaryEntryStatus(
   params: ChangeSecretaryEntryStatusParams,
   dependencies: SecretaryEntryStatusDependencies = defaultSecretaryDependencies
 ): Promise<ChangeSecretaryEntryStatusResult> {
-  const { entry, newStatus, secretaryId, withdrawalReason, priorCheckInStatus } = params;
+  const {
+    entry,
+    newStatus,
+    secretaryId,
+    withdrawalReason,
+    withdrawalReasonCode,
+    priorCheckInStatus,
+  } = params;
 
   const { error } = await dependencies.setEntryLifecycleStatus({
     entryId: entry.id,
     status: mapStatusToDb(newStatus),
     reason: withdrawalReason,
+    ...(withdrawalReasonCode !== undefined ? { reasonCode: withdrawalReasonCode } : {}),
     sourceEntry: buildSecretaryStatusSeed(entry),
     checkInContext: {
       previousEntryStatus: mapStatusToDb(entry.entryStatus),
@@ -254,6 +264,7 @@ export async function changeSecretaryEntryStatus(
       secretaryId,
       entryNumber: entry.entryNumber,
       ...(withdrawalReason ? { withdrawalReason } : {}),
+      ...(withdrawalReasonCode ? { withdrawalReasonCode } : {}),
     },
   });
 

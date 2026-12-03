@@ -142,8 +142,12 @@ describe('DogBulkStatusMenu', () => {
     fireEvent.change(screen.getByTestId('reason-select'), { target: { value: 'Judge Change' } });
     await user.click(screen.getByRole('button', { name: 'Withdraw Rex' }));
     await waitFor(() => expect(onStatusChange).toHaveBeenCalledTimes(2));
-    expect(onStatusChange).toHaveBeenCalledWith('e1', EntryStatus.CANCELLED, 'Judge Change');
-    expect(onStatusChange).toHaveBeenCalledWith('e2', EntryStatus.CANCELLED, 'Judge Change');
+    expect(onStatusChange).toHaveBeenCalledWith('e1', EntryStatus.CANCELLED, undefined, {
+      withdrawalReasonCode: 'judge_change',
+    });
+    expect(onStatusChange).toHaveBeenCalledWith('e2', EntryStatus.CANCELLED, undefined, {
+      withdrawalReasonCode: 'judge_change',
+    });
     // Money stays with a person: no refund function, no refund dialog.
     expect(invoke).not.toHaveBeenCalled();
     expect(screen.queryByText(/refund payment/i)).not.toBeInTheDocument();

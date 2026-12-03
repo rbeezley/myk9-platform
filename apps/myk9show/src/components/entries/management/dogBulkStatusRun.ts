@@ -1,14 +1,15 @@
 import { toast } from 'sonner';
 import { dispatchBulk, errorReason } from '@/hooks/bulkDispatch';
 import { EntryStatus } from '@/types/show-registration-types';
-import type { EntryManagementEntry } from '@/types/entry-management-types';
+import type { EntryManagementEntry, StatusChangeOptions } from '@/types/entry-management-types';
 import { describeEntryRun, type DogBulkVerb } from './dogBulkStatusEligibility';
 import { ENTRY_ACTION_COPY } from '@/hooks/entryManagementErrorCopy';
 
 export type DogStatusChange = (
   entryId: string,
   status: EntryStatus,
-  withdrawalReason?: string
+  withdrawalReason?: string,
+  options?: StatusChangeOptions
 ) => void | boolean | Promise<boolean | void>;
 
 const PAST_TENSE: Record<DogBulkVerb, string> = { pull: 'Pulled', withdraw: 'Withdrawn' };
@@ -26,13 +27,19 @@ export async function runDogBulkStatus(args: {
   entries: readonly EntryManagementEntry[];
   onStatusChange: DogStatusChange;
   withdrawalReason?: string;
+  withdrawalReasonCode?: string;
 }): Promise<{ succeeded: number; failed: number }> {
-  const { verb, dogName, entries, onStatusChange, withdrawalReason } = args;
+  const { verb, dogName, entries, onStatusChange, withdrawalReason, withdrawalReasonCode } = args;
   const outcome = await dispatchBulk(entries, async entry => {
     const result =
       verb === 'pull'
         ? await onStatusChange(entry.id, EntryStatus.SCRATCHED)
-        : await onStatusChange(entry.id, EntryStatus.CANCELLED, withdrawalReason);
+        : await onStatusChange(
+            entry.id,
+            EntryStatus.CANCELLED,
+            withdrawalReason,
+            withdrawalReasonCode ? { withdrawalReasonCode } : undefined
+          );
     if (result === false) throw new Error(ENTRY_ACTION_COPY.dogBulkEntryFailed);
   });
   const total = entries.length;

@@ -209,6 +209,8 @@ export interface CheckInDialogState {
 
 /** Extras a caller can hang on a single entry-status change. */
 export interface StatusChangeOptions {
+  /** MYK9-2712: the recognised reason code a secretary Withdraw stores ('in_season' | 'judge_change'). */
+  withdrawalReasonCode?: string;
   /**
    * Called with the live entry once the change can no longer be undone from its toast and
    * the entry still has that status. Never called for a change that shows no Undo.

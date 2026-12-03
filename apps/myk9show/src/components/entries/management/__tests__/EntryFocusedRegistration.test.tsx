@@ -105,6 +105,31 @@ describe('EntryFocusedRegistration', () => {
     expect(screen.getAllByText('Search match')).toHaveLength(2);
   });
 
+  it('says why a dog is marked when a link, not a search, marked it (MYK9-2704)', () => {
+    const registration = groupEntriesByShowRegistration([
+      entry('entry-1', 'Poppy', 'Alice Martin', 'dog-1'),
+      entry('entry-2', 'Bean', 'Jamie Lee', 'dog-2'),
+    ])[0]!;
+
+    render(
+      <EntryFocusedRegistration
+        registration={registration}
+        onStatusChange={vi.fn()}
+        onCheckInStatusChange={vi.fn()}
+        onOpenArmbandDialog={vi.fn()}
+        onEntryRemoved={vi.fn()}
+        onBulkStatusChange={vi.fn()}
+        paymentLedger={{ record: vi.fn(), markPaidOnline: vi.fn(), todayInShowZone: '2026-09-17' }}
+        showCheckInStatus={false}
+        matchingEntryIds={new Set(['entry-2'])}
+        matchLabel="Same handler"
+      />
+    );
+
+    expect(screen.getAllByText('Same handler')).toHaveLength(2);
+    expect(screen.queryByText('Search match')).not.toBeInTheDocument();
+  });
+
   it('offers an explicit return action in the compact layout', async () => {
     const registration = groupEntriesByShowRegistration([
       entry('entry-1', 'Poppy', 'Alice Martin', 'dog-1'),

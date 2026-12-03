@@ -25,6 +25,7 @@ export interface EntryListCardProps {
   onEntryRemoved: (entryId: string) => void;
   showCheckInStatus?: boolean | undefined;
   matchingEntryIds?: ReadonlySet<string> | undefined;
+  matchLabel?: string | undefined;
   emailStatusMap?: Record<string, EmailLogEntry> | undefined;
   /** MYK9-879: entries whose junior fee was charged on the exhibitor's declaration. */
   juniorDeclaredEntryIds?: ReadonlySet<string> | undefined;

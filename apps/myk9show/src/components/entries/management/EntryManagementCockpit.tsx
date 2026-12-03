@@ -379,6 +379,9 @@ export function EntryManagementCockpit({
               matchingEntryIds={
                 new Set(cockpit.matchingEntryIdsByGroup.get(cockpit.focusedGroup.groupKey) ?? [])
               }
+              {...(cockpit.state.entryIds.length > 0 && !cockpit.state.search.trim()
+                ? { matchLabel: 'Same handler' }
+                : {})}
               onBulkStatusChange={decisionEmailed.onBulkStatusChange}
               paymentLedger={paymentLedger}
               emailStatusMap={emailStatusMap}

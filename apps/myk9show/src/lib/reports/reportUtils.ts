@@ -4,6 +4,7 @@ import {
   normalizePacketArmband,
 } from '@/features/emergency-trial-packet/armband';
 import { splitSecondsToCentis } from '@/lib/format/searchTime';
+import { reportEntryOutcome } from './akcReportAccounting';
 import type { ReportEntry } from './types';
 
 /**
@@ -105,6 +106,18 @@ export function getResultStatusText(entry: ReportEntry): string {
   if (resultText === 'withdrawn') return 'Withdrawn';
 
   return entry.resultText || '';
+}
+
+/**
+ * Result text for a report row, following the AKC XML's classification so a
+ * withdrawn or pulled dog reads 'Withdrawn' and an absent one 'Absent' however
+ * the lifecycle column and `result_status` happen to disagree (MYK9-2719).
+ */
+export function getOutcomeStatusText(entry: ReportEntry): string {
+  const outcome = reportEntryOutcome(entry);
+  if (outcome === 'withdrawn') return 'Withdrawn';
+  if (outcome === 'absent') return 'Absent';
+  return getResultStatusText(entry);
 }
 
 export function isQualified(entry: ReportEntry): boolean {

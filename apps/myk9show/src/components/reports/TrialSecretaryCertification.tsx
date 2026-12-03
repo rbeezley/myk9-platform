@@ -1,7 +1,8 @@
 import React from 'react';
 import { formatTrialLabel } from '@myk9/core';
 import type { ReportProps } from '@/lib/reports/types';
-import { countQualified, formatReportDate } from '@/lib/reports/reportUtils';
+import { formatReportDate } from '@/lib/reports/reportUtils';
+import { tallyReportEntries } from '@/lib/reports/akcReportAccounting';
 
 export const TrialSecretaryCertification: React.FC<ReportProps> = ({
   showName,
@@ -11,10 +12,13 @@ export const TrialSecretaryCertification: React.FC<ReportProps> = ({
 }) => {
   const trialDate = trial?.date ? formatReportDate(trial.date) : '___________';
 
-  const totalEntries = entries.length;
-  const totalRuns = entries.filter(e => e.checkInStatus === 'present').length;
-  const totalWithdrawals = entries.filter(e => e.checkInStatus === 'withdrawn').length;
-  const totalQualifying = countQualified(entries);
+  // MYK9-2718: the counts the AKC XML carries (numEntries / numStarters /
+  // numWithdrawals / numQualifying), summed over the trial.
+  const tallies = tallyReportEntries(entries);
+  const totalEntries = tallies.numEntries;
+  const totalRuns = tallies.numStarters;
+  const totalWithdrawals = tallies.numWithdrawals;
+  const totalQualifying = tallies.numQualifying;
 
   return (
     <div className="report-page">

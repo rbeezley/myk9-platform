@@ -38,6 +38,11 @@ export interface ResultPaperworkEntry {
   elementTimeSeconds?: number;
   totalFaults: number | null;
   trialId?: string | undefined;
+  /**
+   * MYK9-2719: the AKC-XML outcome the results sheet prints from (withdrawn, absent, never
+   * listed), so a lifecycle change after a print reads as a change. Results sheet only.
+   */
+  sheetOutcome?: string;
 }
 
 export interface ArmbandPaperworkDog {

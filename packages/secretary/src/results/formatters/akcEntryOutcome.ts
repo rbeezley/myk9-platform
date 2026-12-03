@@ -28,6 +28,15 @@
 import type { AKCResultStatus, AKCSubmissionEntry } from '../types';
 
 /**
+ * The fields the classification reads. Structural so a report row (which has no
+ * owner, address or class data) classifies through the same function the XML does.
+ */
+export type AKCOutcomeInput = Pick<
+  AKCSubmissionEntry,
+  'resultStatus' | 'entryStatus' | 'checkInStatus' | 'finalPlacement'
+>;
+
+/**
  * What AKC records for a dog.
  *
  * Two of these are not AKC outcomes at all. `unscored` means the secretary has
@@ -125,7 +134,7 @@ const RECORDED_RESULTS = new Set<AKCResultStatus>([
  * placement, and the terminal lifecycle states outrank whatever result_status
  * happens to be sitting on the row.
  */
-export function classifyAKCEntryOutcome(entry: AKCSubmissionEntry): AKCEntryOutcome {
+export function classifyAKCEntryOutcome(entry: AKCOutcomeInput): AKCEntryOutcome {
   // Compared as the union, never normalized — see `norm` above.
   const result = entry.resultStatus;
   const entryStatus = norm(entry.entryStatus);
@@ -228,7 +237,7 @@ export interface AKCClassTallies {
 }
 
 /** Per-class header counts, derived from the same classification as each row. */
-export function tallyAKCClass(entries: AKCSubmissionEntry[]): AKCClassTallies {
+export function tallyAKCClass(entries: readonly AKCOutcomeInput[]): AKCClassTallies {
   let numWithdrawals = 0;
   let numAbsent = 0;
   let numQualifying = 0;

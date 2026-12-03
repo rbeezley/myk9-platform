@@ -101,7 +101,7 @@ const entries: ReportEntry[] = [
     withdrawalReasonCode: 'judge_change',
     isScored: false,
   }),
-  // A pull is NOT a withdrawal: entered, did not run.
+  // A pull is reported to AKC as a withdrawal (WHLD), so the catalog marks it so.
   dog({
     id: 'pull1',
     armband: '108',
@@ -163,12 +163,13 @@ describe('ResultCatalog on an AKC show (marked catalog)', () => {
   it('prints the class header counts, judge and maximum time', () => {
     const { container } = render(<ResultCatalog {...akcProps} />);
     // 9 rows, less the moved-up source row (never in this class) = 8 listed;
-    // 2 withdrawn; entries = 8 - 2; competing excludes absent and the pull.
+    // 3 withdrawn (2 with reasons + the pull); entries = 8 - 3; the XML's
+    // numStarters = entries less the one absence.
     expect(classFacts(container)).toEqual({
-      Entries: '6',
+      Entries: '5',
       Competing: '4',
       Qualifying: '2',
-      Withdrawn: '2',
+      Withdrawn: '3',
       Judge: 'Ruth Hale',
       'Maximum time': '3 min',
     });
@@ -273,11 +274,11 @@ describe('ResultCatalog on an AKC show (marked catalog)', () => {
     expect(cells[7]).toHaveTextContent('');
   });
 
-  it('prints AIS and AJC for the two withdrawal reasons, and Pulled for a pull', () => {
+  it('prints AIS and AJC for the two withdrawal reasons, and WD for a pull', () => {
     render(<ResultCatalog {...akcProps} />);
     expect(within(rowFor('106')).getByText('AIS')).toBeInTheDocument();
     expect(within(rowFor('107')).getByText('AJC')).toBeInTheDocument();
-    expect(within(rowFor('108')).getByText('Pulled')).toBeInTheDocument();
+    expect(within(rowFor('108')).getByText('WD')).toBeInTheDocument();
     expect(within(rowFor('108')).queryByText('AIS')).not.toBeInTheDocument();
   });
 
@@ -409,17 +410,17 @@ describe('ResultCatalog on an AKC show (marked catalog)', () => {
     ]);
   });
 
-  it('does not list a declined entry (withdrawn with no reason code)', () => {
+  it('lists a bare withdrawal (no reason code) as withdrawn, as the AKC XML does', () => {
     render(
       <ResultCatalog
         {...akcProps}
         entries={[
           dog({ id: 'ok', armband: '101', callName: 'Kept', resultText: 'qualified' }),
-          dog({ id: 'declined', armband: '102', callName: 'Declined', entryStatus: 'withdrawn' }),
+          dog({ id: 'wd', armband: '102', callName: 'Declined', entryStatus: 'withdrawn' }),
         ]}
       />
     );
     expect(screen.getByText('Call: Kept')).toBeInTheDocument();
-    expect(screen.queryByText('Call: Declined')).not.toBeInTheDocument();
+    expect(within(rowFor('102')).getByText('WD')).toBeInTheDocument();
   });
 });

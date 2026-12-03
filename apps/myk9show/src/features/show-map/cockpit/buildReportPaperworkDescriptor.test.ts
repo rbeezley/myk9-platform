@@ -155,3 +155,83 @@ describe('buildReportPaperworkDescriptor: element time (MYK9-2090)', () => {
     expect(labelFingerprint(42.5)).toBe(labelFingerprint(null));
   });
 });
+
+describe('buildReportPaperworkDescriptor: a lifecycle change alters the results sheet fingerprint', () => {
+  const fingerprint = (reportId: string, patch: Record<string, unknown>) =>
+    buildReportPaperworkDescriptor({
+      assignedJudges: [],
+      reportId,
+      scope: SCOPE,
+      classes: [CLASS],
+      entries: [
+        {
+          id: 'entry-1',
+          class_id: 'class-1',
+          dog_id: 'dog-1',
+          armband: '200',
+          result_status: 'pending',
+          entry_status: 'confirmed',
+          check_in_status: 'checked-in',
+          ...patch,
+        } as unknown as DbEntry,
+      ],
+    })?.fingerprint;
+
+  it('changes when a gate steward pulls a dog after a print', () => {
+    expect(fingerprint('results-sheet', {})).not.toBe(
+      fingerprint('results-sheet', { check_in_status: 'pulled' })
+    );
+  });
+
+  it('changes when an entry is withdrawn', () => {
+    expect(fingerprint('results-sheet', {})).not.toBe(
+      fingerprint('results-sheet', { entry_status: 'withdrawn' })
+    );
+  });
+
+  it('leaves the result labels unchanged by a lifecycle change', () => {
+    expect(fingerprint('result-labels', {})).toBe(
+      fingerprint('result-labels', { check_in_status: 'pulled' })
+    );
+  });
+});
+
+describe('buildReportPaperworkDescriptor: the results sheet fingerprints only the rows it prints', () => {
+  const row = (id: string, patch: Record<string, unknown>) =>
+    ({
+      id,
+      class_id: 'class-1',
+      dog_id: `dog-${id}`,
+      armband: '200',
+      result_status: 'pending',
+      entry_status: 'confirmed',
+      check_in_status: 'checked-in',
+      ...patch,
+    }) as unknown as DbEntry;
+  const fingerprint = (entries: DbEntry[]) =>
+    buildReportPaperworkDescriptor({
+      assignedJudges: [],
+      reportId: 'results-sheet',
+      scope: SCOPE,
+      classes: [CLASS],
+      entries,
+    })?.fingerprint;
+
+  it('ignores a draft entry, which is on no sheet', () => {
+    expect(fingerprint([row('a', {})])).toBe(
+      fingerprint([row('a', {}), row('b', { entry_status: 'draft' })])
+    );
+  });
+
+  it('ignores a moved-up source row', () => {
+    expect(fingerprint([row('a', {})])).toBe(
+      fingerprint([row('a', {}), row('b', { entry_status: 'moved' })])
+    );
+  });
+
+  it('changes when a withdrawn dog is added, since the sheet lists it', () => {
+    expect(fingerprint([row('a', {})])).not.toBe(
+      fingerprint([row('a', {}), row('b', { entry_status: 'withdrawn' })])
+    );
+  });
+});

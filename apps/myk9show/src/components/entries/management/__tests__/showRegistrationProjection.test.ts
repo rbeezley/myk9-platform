@@ -563,3 +563,37 @@ describe('payment-due queue counts forms that still owe (MYK9-2724)', () => {
     expect(group?.recommendedAction.id).toBe('view-registration');
   });
 });
+
+describe('an unresolved move-up never asserts a debt (MYK9-2740)', () => {
+  const moveUp = (id: string) =>
+    entry({
+      id,
+      dogId: `dog-${id}`,
+      dogName: 'Mabel',
+      entryStatus: EntryStatus.ACCEPTED,
+      moneyRootUnresolved: true,
+      movedFromEntryId: 'source-entry',
+    });
+
+  it('drops payment_due and Resolve payment for the unresolved destination', () => {
+    const [group] = groupEntriesByShowRegistration([moveUp('e1')]);
+    expect(group?.attentionReasons).not.toContain('payment_due');
+    expect(group?.recommendedAction.id).toBe('view-registration');
+    expect(selectShowRegistrationQueue([group!], ['payment-due'])).toEqual([]);
+  });
+
+  it('keeps a sibling entry on the same form that is independently due', () => {
+    const sibling = entry({
+      id: 'e2',
+      dogId: 'dog-e2',
+      dogName: 'Poppy',
+      entryStatus: EntryStatus.ACCEPTED,
+    });
+    const [group] = groupEntriesByShowRegistration([moveUp('e1'), sibling]);
+    expect(group?.attentionReasons).toContain('payment_due');
+    expect(group?.recommendedAction).toMatchObject({
+      id: 'resolve-payment',
+      affectedEntryIds: ['e2'],
+    });
+  });
+});

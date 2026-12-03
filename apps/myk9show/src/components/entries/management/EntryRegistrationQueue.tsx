@@ -15,7 +15,7 @@ import {
   type ShowRegistrationGroup,
 } from './showRegistrationProjection';
 import { getRegistrationReviewLabel } from './reviewStateLabels';
-import { formMoneyCovered, formMoneyUnknown } from './enrollmentPayment';
+import { AMOUNT_NOT_AVAILABLE, formMoneyCovered, formMoneyUnknown } from './enrollmentPayment';
 import { EntryFormTrialClasses } from './EntryFormTrialClasses';
 import type { EntryQueueEmptyCopy } from './entryQueueEmptyState';
 
@@ -89,7 +89,12 @@ function paymentLabel(group: ShowRegistrationGroup): string {
     // MYK9-2724: the form's own money decides, whatever its entries are stamped. A form whose
     // money cannot be read (a move-up's root not loaded) is never called covered.
     if (!formMoneyUnknown(group) && formMoneyCovered(group)) return 'No balance due';
-    return group.attentionReasons.includes('payment_due') ? 'Payment due' : 'Not paid yet';
+    if (group.attentionReasons.includes('payment_due')) return 'Payment due';
+    // MYK9-2740: a move-up whose source did not load asserts no debt and no coverage.
+    if (group.entries.some(entry => entry.moneyRootUnresolved === true)) {
+      return AMOUNT_NOT_AVAILABLE;
+    }
+    return 'Not paid yet';
   }
 
   // F18: this used to read the channel off `paymentStatus` alone, so the generic

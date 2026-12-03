@@ -200,7 +200,9 @@ describe('EntryRegistrationQueue', () => {
       );
 
       expect(screen.queryByText('No balance due')).not.toBeInTheDocument();
-      expect(screen.getAllByText('Payment due').length).toBeGreaterThan(0);
+      expect(screen.queryByText('Payment due')).not.toBeInTheDocument();
+      expect(screen.queryByText('Resolve payment')).not.toBeInTheDocument();
+      expect(screen.getAllByText('Amount not available').length).toBeGreaterThan(0);
     });
 
     it('says which trial date, trial number and class each form is for', () => {

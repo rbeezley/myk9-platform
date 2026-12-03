@@ -48,12 +48,24 @@ export function entryAttentionReasons(entry: EntryManagementEntry): EntryAttenti
   });
 }
 
+/**
+ * MYK9-2740: an entry whose money root did not load (a move-up whose source is missing) cannot
+ * say it is due: its `pending` is the default stamp, the money sits on the source. Mirrors Show
+ * Desk's `classifyRawEntryAttention`, which suppresses the same signal. Lifecycle reasons stay.
+ */
+function projectedAttentionReasons(entry: EntryManagementEntry): EntryAttentionReason[] {
+  const reasons = entryAttentionReasons(entry);
+  return entry.moneyRootUnresolved === true
+    ? reasons.filter(reason => reason !== 'payment_due')
+    : reasons;
+}
+
 function getRecommendedAction(
   entries: EntryManagementEntry[],
   paymentCovered: boolean
 ): ShowRegistrationRecommendedAction {
   const affectedEntryIds = (reason: EntryAttentionReason) =>
-    entries.filter(item => entryAttentionReasons(item).includes(reason)).map(item => item.id);
+    entries.filter(item => projectedAttentionReasons(item).includes(reason)).map(item => item.id);
   const missing = affectedEntryIds('missing_information');
   if (missing.length > 0) {
     return {
@@ -102,7 +114,7 @@ export function groupEntriesByShowRegistration(
     // A form whose money cannot be read (a move-up's root not loaded) is never called covered.
     const paymentCovered = !formMoneyUnknown(group) && formMoneyCovered(group);
     const attentionReasons = [
-      ...new Set(group.entries.flatMap(item => entryAttentionReasons(item))),
+      ...new Set(group.entries.flatMap(item => projectedAttentionReasons(item))),
     ].filter(reason => !(paymentCovered && reason === 'payment_due'));
 
     return {

@@ -15,6 +15,8 @@ const baseProps: ReportProps = {
       callName: 'Buddy',
       breed: 'Lab',
       handler: 'Jane Mitchell',
+      payerId: 'jane',
+      payerName: 'Jane Mitchell',
       registrationNumber: null,
       checkInStatus: null,
       section: null,
@@ -36,6 +38,8 @@ const baseProps: ReportProps = {
       callName: 'Rex',
       breed: 'Beagle',
       handler: 'Jane Mitchell',
+      payerId: 'jane',
+      payerName: 'Jane Mitchell',
       registrationNumber: null,
       checkInStatus: null,
       section: null,
@@ -58,6 +62,8 @@ const baseProps: ReportProps = {
       callName: 'Max',
       breed: 'GSD',
       handler: 'Bob Smith',
+      payerId: 'bob',
+      payerName: 'Bob Smith',
       registrationNumber: null,
       checkInStatus: null,
       section: null,
@@ -178,8 +184,8 @@ describe('FinancialReport', () => {
 
     const row = screen.getByText('Acorn').parentElement!;
     const cells = [...row.querySelectorAll('td')].map(cell => cell.textContent);
-    expect(cells[3]).toBe('Paid By Check');
-    expect(cells[4]).toBe('Check');
+    expect(cells[4]).toBe('Paid By Check');
+    expect(cells[5]).toBe('Check');
     expect(screen.queryByText('Pending')).not.toBeInTheDocument();
     expect(screen.getByText('Net Retained: $35.00')).toBeInTheDocument();
   });

@@ -59,9 +59,16 @@ import { joinRowsOrEmpty } from '../_shared/readRows';
 // Helpers — batch-load related data into Maps to avoid N+1 reads
 // ---------------------------------------------------------------------------
 
+// `handler_id` and `payer` are the entry form's payer, the person the Financial
+// Report groups money under (MYK9-2723). Every report read path shares this one select.
 const ENROLLMENT_FINANCIAL_SELECT = `
         id,
-        payment_status
+        payment_status,
+        handler_id,
+        payer:handler_id (
+          first_name,
+          last_name
+        )
       `;
 
 async function loadDogsMap(): Promise<Map<string, ReplicatedDog>> {

@@ -3,33 +3,39 @@ import { act } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 import type { UnsentScore, UnsentWork } from '@/services/replication/unsentWork';
 import type { UnsentWorkState } from '@/hooks/useUnsentWork';
+import type { ShowDayProblemOutcome } from '@/services/observability/showDayProblem';
 import { StuckScoreReporter } from './StuckScoreReporter';
-import { showsWithStuckScores } from './stuckScores';
+import { showsWithStuckScores, type OnlineUnsentClock } from './stuckScores';
 
-const reportShowDayProblem = vi.fn();
+const reportShowDayProblem = vi.fn<(...args: unknown[]) => Promise<ShowDayProblemOutcome>>();
+const useUnsentWorkState = vi.fn<() => UnsentWorkState>();
 let unsent: UnsentWorkState;
 let reachable = true;
+let online = true;
+let user: { id: string } | null = { id: 'u1' };
 
-vi.mock('@/hooks/useUnsentWork', () => ({ useUnsentWorkState: () => unsent }));
+vi.mock('@/hooks/useUnsentWork', () => ({ useUnsentWorkState: () => useUnsentWorkState() }));
+vi.mock('@/hooks/useAuthContext', () => ({ useAuthContext: () => ({ user }) }));
+vi.mock('@/hooks/useNetworkStatus', () => ({ useIsOnline: () => online }));
 vi.mock('@/lib/serverReachability', () => ({ useServerReachable: () => reachable }));
 vi.mock('@/services/observability/showDayProblem', async importOriginal => ({
   ...(await importOriginal<typeof import('@/services/observability/showDayProblem')>()),
   reportShowDayProblem: (...args: unknown[]) => reportShowDayProblem(...args),
 }));
 
-const NOW = new Date('2026-12-05T15:00:00Z').getTime();
+const START = new Date('2026-12-05T15:00:00Z').getTime();
 const MINUTE = 60_000;
 
 function score(
   showId: string | undefined,
-  ageMs: number,
+  entryId: string,
   state: UnsentScore['state'] = 'waiting'
 ): UnsentScore {
   return {
-    entryId: `entry-${showId}-${ageMs}`,
+    entryId,
     showId,
     entry: undefined,
-    mutation: { timestamp: NOW - ageMs } as UnsentScore['mutation'],
+    mutation: { timestamp: START - 3 * 60 * MINUTE } as UnsentScore['mutation'],
     state,
     retryIds: [],
     removeIds: [],
@@ -52,113 +58,158 @@ function known(work: UnsentWork): UnsentWorkState {
 }
 
 describe('showsWithStuckScores (MYK9-2402)', () => {
-  it('names only shows with a score unsent for more than 10 minutes', () => {
-    const shows = showsWithStuckScores(
-      workOf(
-        score('show-a', 11 * MINUTE),
-        score('show-b', 9 * MINUTE),
-        score('show-b', 10 * MINUTE)
-      ),
-      NOW
-    );
+  it('counts online time from when the device first saw the score unsent, not from when it was saved', () => {
+    const clock: OnlineUnsentClock = new Map();
+    // Saved three hours ago, offline; the device is now online for the first time.
+    const work = workOf(score('show-a', 'e1'));
 
-    expect([...shows]).toEqual(['show-a']);
+    expect([...showsWithStuckScores(work, clock, START)]).toEqual([]);
+    expect([...showsWithStuckScores(work, clock, START + 10 * MINUTE)]).toEqual([]);
+    expect([...showsWithStuckScores(work, clock, START + 10 * MINUTE + 1)]).toEqual(['show-a']);
   });
 
   it('counts a refused score, not a superseded one or one with no show', () => {
-    const shows = showsWithStuckScores(
-      workOf(
-        score('show-a', 20 * MINUTE, 'refused'),
-        score('show-b', 20 * MINUTE, 'superseded'),
-        score(undefined, 20 * MINUTE)
-      ),
-      NOW
+    const clock: OnlineUnsentClock = new Map();
+    const work = workOf(
+      score('show-a', 'e1', 'refused'),
+      score('show-b', 'e2', 'superseded'),
+      score(undefined, 'e3')
     );
+    showsWithStuckScores(work, clock, START);
 
-    expect([...shows]).toEqual(['show-a']);
+    expect([...showsWithStuckScores(work, clock, START + 11 * MINUTE)]).toEqual(['show-a']);
+  });
+
+  it('stops counting a score that left the queue', () => {
+    const clock: OnlineUnsentClock = new Map();
+    showsWithStuckScores(workOf(score('show-a', 'e1')), clock, START);
+    showsWithStuckScores(workOf(), clock, START + 5 * MINUTE);
+
+    expect(clock.size).toBe(0);
   });
 });
 
 describe('StuckScoreReporter (MYK9-2402)', () => {
   beforeEach(() => {
-    vi.useFakeTimers({ now: NOW });
+    vi.useFakeTimers({ now: START });
     reportShowDayProblem.mockReset();
+    reportShowDayProblem.mockResolvedValue('reported');
+    useUnsentWorkState.mockImplementation(() => unsent);
     reachable = true;
-    unsent = known(workOf(score('show-a', 11 * MINUTE)));
-    vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(true);
+    online = true;
+    user = { id: 'u1' };
+    unsent = known(workOf(score('show-a', 'e1')));
   });
 
   afterEach(() => {
     vi.useRealTimers();
-    vi.restoreAllMocks();
   });
 
-  it('reports a score stuck for more than 10 minutes while online, with its show', () => {
-    render(<StuckScoreReporter />);
-
-    expect(reportShowDayProblem).toHaveBeenCalledTimes(1);
-    expect(reportShowDayProblem).toHaveBeenCalledWith('score_stuck', 'show-a');
-  });
-
-  it('reports once per show while the incident stays open, across clock ticks and re-reads', () => {
-    const { rerender } = render(<StuckScoreReporter />);
-
-    unsent = known(workOf(score('show-a', 12 * MINUTE)));
-    rerender(<StuckScoreReporter />);
-    act(() => {
-      vi.advanceTimersByTime(90_000);
+  const tick = async (ms: number) => {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
     });
+  };
 
-    expect(reportShowDayProblem).toHaveBeenCalledTimes(1);
-  });
-
-  it('reports a score the moment it passes 10 minutes, on the clock alone', () => {
-    unsent = known(workOf(score('show-a', 9.9 * MINUTE)));
+  it('a score saved offline long ago is not reported on reconnect, only after 10 online minutes', async () => {
     render(<StuckScoreReporter />);
     expect(reportShowDayProblem).not.toHaveBeenCalled();
 
-    act(() => {
-      vi.advanceTimersByTime(30_000);
-    });
+    await tick(9 * MINUTE);
+    expect(reportShowDayProblem).not.toHaveBeenCalled();
 
+    await tick(2 * MINUTE);
+    expect(reportShowDayProblem).toHaveBeenCalledTimes(1);
     expect(reportShowDayProblem).toHaveBeenCalledWith('score_stuck', 'show-a');
   });
 
-  it('reports again for the same show only after the incident closed', () => {
+  it('going offline restarts the online clock', async () => {
     const { rerender } = render(<StuckScoreReporter />);
+    await tick(8 * MINUTE);
+
+    online = false;
+    rerender(<StuckScoreReporter />);
+    await tick(30 * MINUTE);
+    online = true;
+    rerender(<StuckScoreReporter />);
+    await tick(8 * MINUTE);
+
+    expect(reportShowDayProblem).not.toHaveBeenCalled();
+
+    await tick(3 * MINUTE);
+    expect(reportShowDayProblem).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports once per show while the incident stays open', async () => {
+    render(<StuckScoreReporter />);
+    await tick(30 * MINUTE);
+
+    expect(reportShowDayProblem).toHaveBeenCalledTimes(1);
+  });
+
+  it('an error does not suppress the incident: it reports again 5 minutes later', async () => {
+    reportShowDayProblem.mockResolvedValueOnce('error');
+    render(<StuckScoreReporter />);
+    await tick(11 * MINUTE);
+    expect(reportShowDayProblem).toHaveBeenCalledTimes(1);
+
+    await tick(4 * MINUTE);
+    expect(reportShowDayProblem).toHaveBeenCalledTimes(1);
+
+    await tick(2 * MINUTE);
+    expect(reportShowDayProblem).toHaveBeenCalledTimes(2);
+
+    await tick(60 * MINUTE);
+    expect(reportShowDayProblem).toHaveBeenCalledTimes(2);
+  });
+
+  it('rate_limited retries after the window and then stops once the server took it', async () => {
+    reportShowDayProblem
+      .mockResolvedValueOnce('rate_limited')
+      .mockResolvedValueOnce('rate_limited');
+    render(<StuckScoreReporter />);
+    await tick(11 * MINUTE);
+    await tick(6 * MINUTE);
+    expect(reportShowDayProblem).toHaveBeenCalledTimes(2);
+
+    await tick(16 * MINUTE);
+    expect(reportShowDayProblem).toHaveBeenCalledTimes(3);
+
+    await tick(120 * MINUTE);
+    expect(reportShowDayProblem).toHaveBeenCalledTimes(3);
+  });
+
+  it('reports again for the same show only after the incident closed', async () => {
+    const { rerender } = render(<StuckScoreReporter />);
+    await tick(11 * MINUTE);
 
     unsent = known(workOf());
     rerender(<StuckScoreReporter />);
-    unsent = known(workOf(score('show-a', 11 * MINUTE)));
+    await tick(MINUTE);
+    unsent = known(workOf(score('show-a', 'e2')));
     rerender(<StuckScoreReporter />);
+    await tick(12 * MINUTE);
 
     expect(reportShowDayProblem).toHaveBeenCalledTimes(2);
   });
 
-  it('reports each show once', () => {
-    unsent = known(workOf(score('show-a', 11 * MINUTE), score('show-b', 15 * MINUTE)));
+  it.each([
+    { name: 'offline', apply: () => (online = false) },
+    { name: 'unreachable', apply: () => (reachable = false) },
+    { name: 'signed out', apply: () => (user = null) },
+  ])('while $name it reports nothing and reads no device storage', async ({ apply }) => {
+    apply();
     render(<StuckScoreReporter />);
-
-    expect(reportShowDayProblem).toHaveBeenCalledWith('score_stuck', 'show-a');
-    expect(reportShowDayProblem).toHaveBeenCalledWith('score_stuck', 'show-b');
-    expect(reportShowDayProblem).toHaveBeenCalledTimes(2);
-  });
-
-  it('reports nothing while the device is offline or the server is unreachable', () => {
-    vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
-    const { rerender } = render(<StuckScoreReporter />);
-    expect(reportShowDayProblem).not.toHaveBeenCalled();
-
-    vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(true);
-    reachable = false;
-    rerender(<StuckScoreReporter />);
+    await tick(30 * MINUTE);
 
     expect(reportShowDayProblem).not.toHaveBeenCalled();
+    expect(useUnsentWorkState).not.toHaveBeenCalled();
   });
 
-  it('reports nothing from a read that has not finished or failed', () => {
-    unsent = { work: workOf(score('show-a', 11 * MINUTE)), status: 'failed' };
+  it('reports nothing from a read that failed', async () => {
+    unsent = { work: workOf(score('show-a', 'e1')), status: 'failed' };
     render(<StuckScoreReporter />);
+    await tick(30 * MINUTE);
 
     expect(reportShowDayProblem).not.toHaveBeenCalled();
   });

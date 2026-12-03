@@ -2,16 +2,39 @@ import type { UnsentWork } from '@/services/replication/unsentWork';
 import { SCORE_STUCK_AFTER_MS } from '@/services/observability/showDayProblem';
 
 /**
- * The shows with a score that has sat unsent on this device for more than 10 minutes
- * (MYK9-2402). Waiting and refused scores both count; a superseded one is only awaiting
- * removal and is not a score that failed to save. A score with no show stamp cannot be
- * attributed, so it is left out: the RPC needs a show it can check the caller against.
+ * Score unit (entry) -> when this device first saw it unsent WHILE online and reachable.
+ * The clock is online time only (owner decision 2026-11-28: "10 minutes while online"): a
+ * judge who scored offline for an hour and reconnects starts at zero, and the owner of this
+ * map drops it whenever the device goes offline, so a flaky link also restarts the clock.
  */
-export function showsWithStuckScores(work: UnsentWork, now: number): Set<string> {
+export type OnlineUnsentClock = Map<string, { showId: string; since: number }>;
+
+/**
+ * The shows with a score unsent for more than 10 minutes of online time (MYK9-2402). Waiting and
+ * refused scores both count; a superseded one is only awaiting removal and is not a score that
+ * failed to save. A score with no show stamp cannot be attributed, so it is left out: the RPC
+ * needs a show it can check the caller against. Call only while online and reachable.
+ */
+export function showsWithStuckScores(
+  work: UnsentWork,
+  clock: OnlineUnsentClock,
+  now: number
+): Set<string> {
+  const live = new Set<string>();
   const shows = new Set<string>();
   for (const score of work.scores) {
     if (score.state === 'superseded' || !score.showId) continue;
-    if (now - score.mutation.timestamp > SCORE_STUCK_AFTER_MS) shows.add(score.showId);
+    live.add(score.entryId);
+    let tracked = clock.get(score.entryId);
+    if (!tracked || tracked.showId !== score.showId) {
+      tracked = { showId: score.showId, since: now };
+      clock.set(score.entryId, tracked);
+    }
+    if (now - tracked.since > SCORE_STUCK_AFTER_MS) shows.add(score.showId);
+  }
+  // A score that left the queue (sent, removed) stops counting.
+  for (const entryId of clock.keys()) {
+    if (!live.has(entryId)) clock.delete(entryId);
   }
   return shows;
 }

@@ -1,5 +1,6 @@
 import * as Sentry from '@sentry/react';
 import { setShortReplicaReporter, type ShortReplicaObservation } from '@myk9/replication';
+import { attemptReport, newIncidentReport, type IncidentReport } from './incidentReports';
 import { reportShowDayProblem, showIdOfReplicaScope } from './showDayProblem';
 
 /**
@@ -15,6 +16,12 @@ import { reportShowDayProblem, showIdOfReplicaScope } from './showDayProblem';
  * offline copy is incomplete (docs/INTENT.md, "Offline Is Normal, Not Broken").
  */
 const reported = new Set<string>();
+/**
+ * MYK9-2402: the operator's phone is told once the server has taken the incident, and the sync
+ * that runs every minute is the retry clock (incidentReports.ts: 5, 15, 30 minutes after a
+ * refusal or error). Re-armed with the Sentry key when the scope completes whole.
+ */
+const operatorReports = new Map<string, IncidentReport>();
 
 const keyOf = (tableName: string, scope: string | undefined) =>
   JSON.stringify([tableName, scope ?? '']);
@@ -23,8 +30,10 @@ export function reportShortReplica({ tableName, scope, short }: ShortReplicaObse
   const key = keyOf(tableName, scope);
   if (!short) {
     reported.delete(key);
+    operatorReports.delete(key);
     return;
   }
+  reportToOperator(key, tableName, scope);
   if (reported.has(key)) return;
   reported.add(key);
   Sentry.withScope(sentryScope => {
@@ -42,9 +51,18 @@ export function reportShortReplica({ tableName, scope, short }: ShortReplicaObse
       `Offline copy is short: ${short.tableName} holds ${short.deviceCount} of ${short.serverCount} rows`
     );
   });
-  // MYK9-2402: the operator's phone hears of it too, once per incident like the Sentry event.
-  // A show id only when the scope is one; an unscoped download is a platform-level report.
-  void reportShowDayProblem('short_download', showIdOfReplicaScope(tableName, scope));
+}
+
+/** A show id only when the scope is one; an unscoped download is a platform-level report. */
+function reportToOperator(key: string, tableName: string, scope: string | undefined): void {
+  let report = operatorReports.get(key);
+  if (!report) {
+    report = newIncidentReport();
+    operatorReports.set(key, report);
+  }
+  void attemptReport(report, () =>
+    reportShowDayProblem('short_download', showIdOfReplicaScope(tableName, scope))
+  );
 }
 
 /** Called once where observability starts. */
@@ -54,4 +72,5 @@ export function registerShortReplicaReporter(): void {
 
 export function resetShortReplicaReportsForTests(): void {
   reported.clear();
+  operatorReports.clear();
 }

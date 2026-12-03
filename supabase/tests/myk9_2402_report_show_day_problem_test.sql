@@ -232,7 +232,10 @@ BEGIN
 END;
 $$;
 
--- Per-caller limit: the same caller and key again at once is limited and writes nothing.
+-- Per-caller limit, isolated from the per-key window: the alert is aged past 30 minutes while
+-- the caller's ledger row is fresh, so only the 5-minute caller limit can refuse the repeat.
+UPDATE public.operator_alerts SET created_at = now() - interval '1 hour'
+ WHERE source = 'report_show_day_problem' AND dedupe_key = 'short_download:platform';
 SELECT pg_temp.act_as('00000000-0000-0000-0000-0000002402b1');
 SET LOCAL ROLE authenticated;
 DO $$
@@ -248,9 +251,15 @@ BEGIN
     RAISE EXCEPTION 'FAIL MYK9-2402: a repeat inside 5 minutes was not rate limited (%)',
       (SELECT value FROM myk9_2402_report WHERE step = 'limited');
   END IF;
+  IF pg_temp.new_posts() <> 2 THEN
+    RAISE EXCEPTION 'FAIL MYK9-2402: a caller-limited repeat paged again (% posts)', pg_temp.new_posts();
+  END IF;
   RAISE NOTICE 'PASS MYK9-2402 a repeat from the same caller and key is rate limited';
 END;
 $$;
+-- Back inside the per-key window for the steps below.
+UPDATE public.operator_alerts SET created_at = now()
+ WHERE source = 'report_show_day_problem' AND dedupe_key = 'short_download:platform';
 
 -- Per-key limit: after the owner resolves the alert, a second identity reporting the same
 -- key within 30 minutes is limited and posts no page.

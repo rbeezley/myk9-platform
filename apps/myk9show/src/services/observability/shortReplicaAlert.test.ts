@@ -48,6 +48,7 @@ describe('reportShortReplica (MYK9-2254)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     resetShortReplicaReportsForTests();
+    vi.mocked(reportShowDayProblem).mockResolvedValue('reported');
     setShortReplicaReporter(null);
   });
 
@@ -122,8 +123,45 @@ describe('reportShortReplica (MYK9-2254)', () => {
     expect(reportShowDayProblem).toHaveBeenNthCalledWith(2, 'short_download', undefined);
   });
 
-  it('reports to the operator once per incident, like the Sentry event', () => {
+  it('retries the operator report after a refusal, not on every sync, and stops once it is taken (MYK9-2402)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-05T15:00:00Z') });
+    try {
+      vi.mocked(reportShowDayProblem).mockResolvedValueOnce('error');
+      reportShortReplica(short('entries', SHOW));
+      await vi.waitFor(() => expect(reportShowDayProblem).toHaveBeenCalledTimes(1));
+      // Let the refusal be recorded before the clock moves (the fake clock keeps ticking in real time).
+      await new Promise(resolve => setTimeout(resolve, 0));
+
+      vi.setSystemTime(new Date('2026-12-05T15:04:00Z'));
+      reportShortReplica(short('entries', SHOW));
+      expect(reportShowDayProblem).toHaveBeenCalledTimes(1);
+
+      vi.setSystemTime(new Date('2026-12-05T15:05:01Z'));
+      reportShortReplica(short('entries', SHOW));
+      await vi.waitFor(() => expect(reportShowDayProblem).toHaveBeenCalledTimes(2));
+      expect(reportShowDayProblem).toHaveBeenLastCalledWith('short_download', SHOW);
+
+      vi.setSystemTime(new Date('2026-12-05T16:00:00Z'));
+      reportShortReplica(short('entries', SHOW));
+      expect(reportShowDayProblem).toHaveBeenCalledTimes(2);
+      expect(captureMessage).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('tells the operator again when the download was whole in between', async () => {
     reportShortReplica(short('entries', SHOW));
+    await vi.waitFor(() => expect(reportShowDayProblem).toHaveBeenCalledTimes(1));
+    reportShortReplica(whole('entries', SHOW));
+    reportShortReplica(short('entries', SHOW));
+
+    await vi.waitFor(() => expect(reportShowDayProblem).toHaveBeenCalledTimes(2));
+  });
+
+  it('reports to the operator once per incident, like the Sentry event', async () => {
+    reportShortReplica(short('entries', SHOW));
+    await vi.waitFor(() => expect(reportShowDayProblem).toHaveBeenCalledTimes(1));
     reportShortReplica(short('entries', SHOW, 2));
 
     expect(reportShowDayProblem).toHaveBeenCalledTimes(1);

@@ -12,12 +12,17 @@ const state = vi.hoisted(() => ({
   held: { data: [] as Array<{ id: string }> | null, error: null as unknown },
   // When set, the held lookup does not answer until this promise resolves.
   heldGate: null as Promise<void> | null,
+  // When set, the entries read does not answer until this promise resolves.
+  entriesGate: null as Promise<void> | null,
+  /** When set, the entries read answers with this error instead of rows. */
+  entriesError: null as unknown,
   /** Extra entry rows (statuses) appended to the base two for one test. */
   extraRows: [] as Array<Record<string, unknown>>,
   /** The device's replicated entry rows, each carrying the server's held verdict. */
   replicaRows: [] as Array<{
     id: string;
     entryStatus: string;
+    checkInStatus?: string;
     awaitingRegistrationNumber?: boolean;
   }>,
 }));
@@ -35,7 +40,13 @@ vi.mock('@/lib/supabase', () => ({
         chain[method] = () => chain;
       }
       chain.then = (resolve: (value: unknown) => unknown) =>
-        Promise.resolve({ data: [...entryRows, ...state.extraRows], error: null }).then(resolve);
+        (state.entriesGate ?? Promise.resolve())
+          .then(() =>
+            state.entriesError
+              ? { data: null, error: state.entriesError }
+              : { data: [...entryRows, ...state.extraRows], error: null }
+          )
+          .then(resolve);
       return chain;
     },
   },
@@ -76,6 +87,8 @@ describe('useArmbandLabelData entries awaiting a registration number', () => {
   beforeEach(() => {
     state.held = { data: [], error: null };
     state.heldGate = null;
+    state.entriesGate = null;
+    state.entriesError = null;
     state.replicaRows = [];
     state.extraRows = [];
   });
@@ -143,7 +156,65 @@ describe('useArmbandLabelData entries awaiting a registration number', () => {
       { id: 'p', dog_id: 'd4', armband: 105, check_in_status: 'pulled', dog, class: day },
     ];
     const second = renderHook(() => useArmbandLabelData('show-1'), { wrapper: shared });
-    await waitFor(() => expect(second.result.current.entries.map(e => e.id)).not.toContain('p'));
+    await waitFor(() => expect(second.result.current.isLoading).toBe(false));
+    expect(second.result.current.entries.map(e => e.id)).toEqual(['ok', 'held']);
+  });
+
+  it('withholds cached entries while the reopen refetch is in flight', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const shared = ({ children }: { children: React.ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const first = renderHook(() => useArmbandLabelData('show-1'), { wrapper: shared });
+    await waitFor(() =>
+      expect(first.result.current.entries.map(e => e.id)).toEqual(['ok', 'held'])
+    );
+    first.unmount();
+
+    let release: () => void = () => undefined;
+    state.entriesGate = new Promise<void>(resolve => {
+      release = resolve;
+    });
+    const second = renderHook(() => useArmbandLabelData('show-1'), { wrapper: shared });
+    // The held lookup settles first; the cached rows must still not print.
+    await new Promise(resolve => setTimeout(resolve, 30));
+    expect(second.result.current.isLoading).toBe(true);
+    expect(second.result.current.entries).toEqual([]);
+
+    release();
+    await waitFor(() => expect(second.result.current.isLoading).toBe(false));
+    expect(second.result.current.entries.map(e => e.id)).toEqual(['ok', 'held']);
+  });
+
+  it('reports a failed read as an error, not an empty show, and keeps nothing printable', async () => {
+    state.entriesError = { message: 'Failed to fetch' };
+    const { result } = renderHook(() => useArmbandLabelData('show-1'), { wrapper });
+    await waitFor(() => expect(result.current.isError).toBe(true), { timeout: 4000 });
+    expect(result.current.isLoading).toBe(false);
+    expect(result.current.entries).toEqual([]);
+  });
+
+  it('a failed reopen read withholds the cached rows and reports the error', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const shared = ({ children }: { children: React.ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const first = renderHook(() => useArmbandLabelData('show-1'), { wrapper: shared });
+    await waitFor(() =>
+      expect(first.result.current.entries.map(e => e.id)).toEqual(['ok', 'held'])
+    );
+    first.unmount();
+
+    state.entriesError = { message: 'Failed to fetch' };
+    const second = renderHook(() => useArmbandLabelData('show-1'), { wrapper: shared });
+    await waitFor(() => expect(second.result.current.isError).toBe(true), { timeout: 4000 });
+    expect(second.result.current.entries).toEqual([]);
+  });
+
+  it('drops a label whose pull is only in the replica (queued offline)', async () => {
+    // The server read still says live; the device already applied the pull.
+    state.replicaRows = [{ id: 'held', entryStatus: 'confirmed', checkInStatus: 'pulled' }];
+    expect(await labelIds()).toEqual(['ok']);
   });
 
   it('withholds nothing when the flag cannot be read', async () => {

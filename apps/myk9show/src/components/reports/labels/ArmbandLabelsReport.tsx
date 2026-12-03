@@ -65,7 +65,13 @@ export const ArmbandLabelsReport: React.FC<ArmbandLabelsReportProps> = ({
   const offsetTop = prefs.offsetTop;
   const offsetLeft = prefs.offsetLeft;
 
-  const { entries: allEntries, wifiNetwork, wifiPassword, isLoading } = useArmbandLabelData(showId);
+  const {
+    entries: allEntries,
+    wifiNetwork,
+    wifiPassword,
+    isLoading,
+    isError,
+  } = useArmbandLabelData(showId);
   const template = LABEL_TEMPLATES[templateId];
   // A skip saved for a bigger sheet never runs past this one (MYK9-2073).
   const skip = Math.min(Math.max(0, prefs.skip), template.labelsPerSheet - 1);
@@ -226,6 +232,18 @@ export const ArmbandLabelsReport: React.FC<ArmbandLabelsReportProps> = ({
         className="flex items-center justify-center p-8 text-muted-foreground"
       >
         Loading entry data...
+      </div>
+    );
+  }
+
+  if (isError) {
+    return (
+      <div
+        role="alert"
+        className="flex items-center justify-center p-8 text-center text-destructive"
+      >
+        Could not check the latest entries, so labels cannot print right now. Check the connection
+        and try again.
       </div>
     );
   }

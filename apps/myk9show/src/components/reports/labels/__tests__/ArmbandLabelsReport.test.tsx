@@ -3,6 +3,8 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { ArmbandLabelsReport } from '../ArmbandLabelsReport';
 import type { ArmbandLabelEntry } from '@/lib/labels/armbandLabelTypes';
 
+const readState = vi.hoisted(() => ({ isError: false }));
+
 vi.mock('@/hooks/queries/useArmbandLabelData', () => ({
   useArmbandLabelData: () => ({
     entries: [
@@ -34,6 +36,7 @@ vi.mock('@/hooks/queries/useArmbandLabelData', () => ({
     wifiNetwork: null,
     wifiPassword: null,
     isLoading: false,
+    isError: readState.isError,
   }),
 }));
 
@@ -68,6 +71,20 @@ vi.mock('@myk9/core', () => ({
 
 describe('ArmbandLabelsReport', () => {
   const showScope = { kind: 'show' as const, showId: 'test-show-id' };
+
+  it('shows an error state, not an empty list or labels, when the entries read failed (MYK9-2739)', () => {
+    readState.isError = true;
+    try {
+      render(<ArmbandLabelsReport showId="test-show-id" scope={showScope} />);
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Could not check the latest entries, so labels cannot print right now.'
+      );
+      expect(screen.queryByTestId('label-preview-cell')).toBeNull();
+      expect(screen.queryByText('No entries with armbands assigned for this show')).toBeNull();
+    } finally {
+      readState.isError = false;
+    }
+  });
 
   it('renders the preview on paper colours regardless of theme (MYK9-1722)', () => {
     render(<ArmbandLabelsReport showId="test-show-id" scope={showScope} />);

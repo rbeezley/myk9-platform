@@ -1,0 +1,146 @@
+import { Button } from '@/components/ui/button';
+import {
+  judgeRecordReminder,
+  type JudgeRecord,
+} from '@/features/show-map/cockpit/trialPacket/judgeRecord';
+import { judgeSignOffWording } from '@/features/show-map/judgeSignOff';
+
+import { JudgeRecordDeliveryNote } from './JudgeRecordDeliveryNote';
+import { ResultsJudgeSignOff } from './ResultsJudgeSignOff';
+import type { JudgeSignOffGroup } from './judgeSignOffGroup';
+import { judgeDayStep } from './judgeDayStep';
+
+interface ResultsJudgeDayRowProps {
+  showId: string;
+  record: JudgeRecord;
+  /** The sign-off group for this judge's day, or null when no class of it takes one. */
+  group: JudgeSignOffGroup | null;
+  printed: boolean;
+  doneWord: string;
+  returnTo: string;
+  pending: boolean;
+  onPrint: (record: JudgeRecord) => void;
+  onOpenRecord: (record: JudgeRecord) => void;
+  onRecordInitials: (classIds: readonly string[], registryId: string) => void;
+  onUndo: (classId: string, registryId: string) => void;
+}
+
+/** One judge on one day: one button that follows the day, and the classes behind it. */
+export function ResultsJudgeDayRow({
+  showId,
+  record,
+  group,
+  printed,
+  doneWord,
+  returnTo,
+  pending,
+  onPrint,
+  onOpenRecord,
+  onRecordInitials,
+  onUndo,
+}: ResultsJudgeDayRowProps) {
+  const step = judgeDayStep(record, printed);
+  const wording = judgeSignOffWording(record.registryId);
+  const who = `${record.judgeName}, ${record.dayLabel}`;
+  const finished = record.review.finishedCount;
+  const recordIds = group?.recordClassIds ?? [];
+  const needsCompletion = group?.classes.some(item => item.needsCompletion) ?? false;
+  const status =
+    step === 'initialled'
+      ? `All ${doneWord}`
+      : step === 'so-far'
+        ? `${finished} of ${record.classCount} classes done`
+        : `${record.classCount === 1 ? 'Class' : 'All classes'} done · ${wording.needsStatusLabel}`;
+  // Why the initials cannot be recorded yet, when the day is done but nothing is recordable.
+  const blocked =
+    step === 'for-initials' || step === 'record'
+      ? recordIds.length > 0
+        ? null
+        : needsCompletion
+          ? 'Mark each class complete first.'
+          : wording.checklistEndOfDayDetail
+      : null;
+  const recordButton = (quiet: boolean) => (
+    <Button
+      type="button"
+      variant={quiet ? 'ghost' : 'default'}
+      className="min-h-11"
+      disabled={pending || recordIds.length === 0}
+      aria-label={wording.recordActionLabel(record.judgeName, record.dayLabel)}
+      onClick={() => onRecordInitials(recordIds, record.registryId)}
+    >
+      {wording.recordActionLabel(undefined, '')}
+    </Button>
+  );
+  const printButton = (label: string, quiet: boolean) => (
+    <Button
+      type="button"
+      variant={quiet ? 'outline' : 'default'}
+      className="min-h-11"
+      aria-label={`${label}: ${who}`}
+      onClick={() => onPrint(record)}
+    >
+      {label}
+    </Button>
+  );
+  const reminder = judgeRecordReminder(record.registryId);
+  return (
+    <li className="space-y-1 px-3 py-2 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="min-w-0">
+          <span className="block font-medium">{record.judgeName}</span>
+          <span className="block text-muted-foreground">{status}</span>
+          {blocked && <span className="block text-muted-foreground">{blocked}</span>}
+          {step === 'initialled' && reminder && (
+            <span className="block text-muted-foreground">{reminder}</span>
+          )}
+          {step === 'initialled' && record.judgeId && (
+            <JudgeRecordDeliveryNote showId={showId} judgeId={record.judgeId} day={record.day} />
+          )}
+        </span>
+        <span className="flex flex-wrap items-center gap-2">
+          {step === 'so-far' && printButton('Print results so far', true)}
+          {step === 'for-initials' && (
+            <>
+              {printButton('Print results for initials', false)}
+              {recordButton(true)}
+            </>
+          )}
+          {step === 'record' && (
+            <>
+              {recordButton(false)}
+              {printButton('Print again', true)}
+            </>
+          )}
+          {step === 'initialled' && (
+            <>
+              <Button
+                type="button"
+                className="min-h-11"
+                aria-label={`Judge's record: ${who}`}
+                onClick={() => onOpenRecord(record)}
+              >
+                Judge&apos;s record
+              </Button>
+              {printButton('Print again', true)}
+            </>
+          )}
+        </span>
+      </div>
+      {group && (
+        <details open={needsCompletion || undefined}>
+          <summary className="flex min-h-11 cursor-pointer items-center text-sm text-muted-foreground">
+            {`${group.signedCount} of ${group.classes.length} ${group.classes.length === 1 ? 'class' : 'classes'} ${doneWord}`}
+          </summary>
+          <ResultsJudgeSignOff
+            showId={showId}
+            group={group}
+            returnTo={returnTo}
+            pending={pending}
+            onUndo={classId => onUndo(classId, group.registryId)}
+          />
+        </details>
+      )}
+    </li>
+  );
+}

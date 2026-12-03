@@ -171,23 +171,6 @@ export function buildJudgeReviews(input: {
   }));
 }
 
-export interface JudgeProgress {
-  total: number;
-  initialled: number;
-  /** "2 of 3 judges initialled", in the registry's own word. */
-  label: string;
-}
-
-/** Per-judge progress for Results: how many judges' classes are all signed off. */
-export function judgeProgress(judges: readonly ReviewJudge[], doneWord: string): JudgeProgress {
-  const initialled = judges.filter(judge => judge.initialled).length;
-  return {
-    total: judges.length,
-    initialled,
-    label: `${initialled} of ${judges.length} ${judges.length === 1 ? 'judge' : 'judges'} ${doneWord}`,
-  };
-}
-
 /** "Pat Donovan · 4 classes · 6 pages to initial". */
 export function reviewSummary(judge: ReviewJudge): string {
   const classes = `${judge.classes.length} ${judge.classes.length === 1 ? 'class' : 'classes'}`;

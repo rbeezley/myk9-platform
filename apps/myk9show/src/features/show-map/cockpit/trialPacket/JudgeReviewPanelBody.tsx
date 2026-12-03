@@ -6,6 +6,9 @@ import type { ResultsClassRow } from '@/features/results-tab/buildResultsClassRo
 import { Button } from '@/components/ui/button';
 import { printIframeAndWait } from '@/pages/secretary/ReportsPage/reportPreviewUtils';
 
+import { formatJudgeDayDate } from '@/features/show-map/judgeDay';
+
+import { buildJudgeRecords, type JudgeDay } from './judgeRecord';
 import { buildJudgeReviews, reviewSummary, type ReviewEntryInfo } from './judgeReview';
 import { ScoreHistoryNotice } from './ScoreHistoryNotice';
 import { useJudgeCorrections } from './useJudgeCorrections';
@@ -20,6 +23,9 @@ const ALL = 'all';
  * The pages come from the Results rows, so they show exactly what Results shows. A score the
  * secretary changed after the judge submitted it is marked, from the score history. When the
  * history cannot be read the packet still prints, and a note says changed scores are not marked.
+ * Opened for one day (MYK9-2693), it holds only that day's classes. When the print dialog closes,
+ * `onPrinted` hears the judge-days the packet covered in full: a judge still judging is left out,
+ * so a packet of results so far moves nothing on to "Record initials".
  */
 export function JudgeReviewPanelBody({
   rows,
@@ -27,6 +33,8 @@ export function JudgeReviewPanelBody({
   showName,
   timeZone,
   judgeKey,
+  day = null,
+  onPrinted,
 }: {
   rows: readonly ResultsClassRow[];
   entries: readonly ReviewEntryInfo[];
@@ -34,13 +42,23 @@ export function JudgeReviewPanelBody({
   timeZone: string;
   /** The judge the panel opened for, or null for every judge. */
   judgeKey: string | null;
+  /** The trial day (`YYYY-MM-DD`) the panel opened for, or null for the whole show. */
+  day?: string | null;
+  /** The judge-days a printed packet covered in full, once the print dialog closes. */
+  onPrinted?: (printed: readonly JudgeDay[]) => void;
 }) {
+  const dayRows = useMemo(
+    () => (day ? rows.filter(row => row.trialDate === day) : rows),
+    [rows, day]
+  );
   const { audits, correctionsByEntryId, historySettled, historyUnavailable, historyPaused } =
-    useJudgeCorrections(rows);
+    useJudgeCorrections(dayRows);
   const judges = useMemo(
     () =>
-      historySettled ? buildJudgeReviews({ rows, entryInfo: entries, correctionsByEntryId }) : null,
-    [historySettled, rows, entries, correctionsByEntryId]
+      historySettled
+        ? buildJudgeReviews({ rows: dayRows, entryInfo: entries, correctionsByEntryId })
+        : null,
+    [historySettled, dayRows, entries, correctionsByEntryId]
   );
   const [attempt, setAttempt] = useState(0);
   const pdfs = useKeyedPdfs(judges, attempt, async () => {
@@ -72,7 +90,15 @@ export function JudgeReviewPanelBody({
     setPrinting(true);
     try {
       const closed = await printIframeAndWait(frameRef);
-      if (!closed) toast('The packet is still building. It will be ready in a moment.');
+      if (!closed) {
+        toast('The packet is still building. It will be ready in a moment.');
+        return;
+      }
+      const keys = new Set(shown.map(item => item.key));
+      const printed = buildJudgeRecords({ rows: dayRows, entryInfo: entries, correctionsByEntryId })
+        .filter(record => keys.has(record.judgeKey) && record.review.done)
+        .map(record => ({ judgeKey: record.judgeKey, day: record.day }));
+      if (printed.length > 0) onPrinted?.(printed);
     } finally {
       setPrinting(false);
     }
@@ -81,8 +107,9 @@ export function JudgeReviewPanelBody({
   return (
     <div className="flex flex-col gap-4 p-4">
       <p className="text-base">
-        For <strong>{judge ? judge.judgeName : 'every judge'}</strong>, one results page per class,
-        in the order they judged.
+        For <strong>{judge ? judge.judgeName : 'every judge'}</strong>
+        {day ? `, ${formatJudgeDayDate(day)}` : ''}, one results page per class, in the order they
+        judged.
       </p>
       {historyUnavailable && (
         <ScoreHistoryNotice paused={historyPaused} onRetry={() => void audits.refetch()} />
@@ -167,7 +194,7 @@ export function JudgeReviewPanelBody({
             bytes &&
             savePacketPdf(
               bytes,
-              packetFileName([showName, 'results to initial', judge?.judgeName ?? null])
+              packetFileName([showName, 'results to initial', judge?.judgeName ?? null, day])
             )
           }
         >

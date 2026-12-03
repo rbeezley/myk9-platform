@@ -164,4 +164,79 @@ describe('judge review packet panel', () => {
 
     expect(await screen.findByText(/Pat has classes still running/)).toBeInTheDocument();
   });
+
+  describe('opened for one judge-day (MYK9-2693)', () => {
+    const SUNDAY = row('sunday', 'Pat', { trialDate: '2026-12-06' });
+    function renderDay(
+      judgeKey: string | null,
+      onPrinted: (printed: unknown) => void,
+      rows = [...ROWS, SUNDAY]
+    ) {
+      URL.createObjectURL = vi.fn(() => 'blob:review');
+      URL.revokeObjectURL = vi.fn();
+      render(
+        <TrialPacketPanel
+          open
+          mode="judge-review"
+          showId="show-1"
+          onClose={vi.fn()}
+          review={{ ...REVIEW, rows, judgeKey, day: '2026-12-07', onPrinted }}
+        />
+      );
+    }
+
+    it("holds only that day's classes and reports the judge-day once the print dialog closes", async () => {
+      const onPrinted = vi.fn();
+      const user = userEvent.setup();
+      renderDay('judge:id-Pat', onPrinted);
+
+      expect(await screen.findByText(/Mon, Dec 7/)).toBeInTheDocument();
+      expect(screen.getByText('2 classes · 2 pages to initial')).toBeInTheDocument();
+      expect(onPrinted).not.toHaveBeenCalled();
+      const print = await screen.findByRole('button', { name: "Print Pat's results" });
+      await waitFor(() => expect(print).toBeEnabled(), BUILT);
+      await user.click(print);
+
+      await waitFor(() =>
+        expect(onPrinted).toHaveBeenCalledWith([{ judgeKey: 'judge:id-Pat', day: '2026-12-07' }])
+      );
+    });
+
+    it('reports every judge-day an Every judge packet printed', async () => {
+      const onPrinted = vi.fn();
+      const user = userEvent.setup();
+      renderDay(null, onPrinted);
+
+      const print = await screen.findByRole('button', { name: 'Print all 2 packets' });
+      await waitFor(() => expect(print).toBeEnabled(), BUILT);
+      await user.click(print);
+
+      await waitFor(() => expect(onPrinted).toHaveBeenCalledTimes(1));
+      expect(onPrinted.mock.calls[0]![0]).toEqual(
+        expect.arrayContaining([
+          { judgeKey: 'judge:id-Pat', day: '2026-12-07' },
+          { judgeKey: 'judge:id-Sam', day: '2026-12-07' },
+        ])
+      );
+    });
+
+    it('reports nothing for a packet of results so far, or a print that did not open', async () => {
+      const onPrinted = vi.fn();
+      const user = userEvent.setup();
+      renderDay('judge:id-Pat', onPrinted, [
+        row('a', 'Pat'),
+        row('b', 'Pat', { runFinished: false }),
+      ]);
+
+      const print = await screen.findByRole('button', { name: "Print Pat's results" });
+      await waitFor(() => expect(print).toBeEnabled(), BUILT);
+      await user.click(print);
+      expect(mocks.printIframeAndWait).toHaveBeenCalledTimes(1);
+
+      mocks.printIframeAndWait.mockResolvedValue(false);
+      await user.click(print);
+      expect(mocks.printIframeAndWait).toHaveBeenCalledTimes(2);
+      expect(onPrinted).not.toHaveBeenCalled();
+    });
+  });
 });

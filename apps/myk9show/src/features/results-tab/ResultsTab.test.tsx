@@ -385,13 +385,11 @@ describe('ResultsTab list', () => {
     expect(screen.getByRole('combobox', { name: 'Show' })).toHaveTextContent('Needs me');
   });
 
-  it('words the banner from the finish line label, the words the list shows', () => {
+  it('an old initials link shows the unfiltered list: initials are recorded on the judge-day rows', () => {
     hook.value = { ...hook.value, rows: buildRows({ dayOver: true, doneSigned: false }) };
     renderAt('?left=akc-judge-initials');
 
-    expect(screen.getByText(/Showing the classes behind/)).toHaveTextContent(
-      "Showing the classes behind \u201C1 class needs judge's initials\u201D"
-    );
+    expect(screen.queryByText(/Showing the classes behind/)).not.toBeInTheDocument();
   });
 
   it('a stale Finish the show link to a line that is now done shows the unfiltered list', () => {
@@ -452,7 +450,7 @@ describe('ResultsTab list', () => {
     expect(screen.getByRole('link', { name: 'Initials: Containers Novice' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: "1 class needs judge's initials" })).toHaveAttribute(
       'href',
-      '/shows/show-1/results?left=akc-judge-initials'
+      '/shows/show-1/results#judge-days'
     );
     first.unmount();
 
@@ -619,17 +617,20 @@ describe('ResultsTab detail', () => {
   });
 });
 
-describe('ResultsTab judge sign-off: classes not marked complete', () => {
-  it('shows the section row as "Mark complete first" with the link, instead of hiding Record silently', () => {
-    hook.value = { ...hook.value, rows: buildRows({ dayOver: true, readyStatus: 'In Progress' }) };
-    renderAt('?status=all&classId=class-done');
+/** The judge-day rows (MYK9-2693): where a judge's day is printed and its initials recorded. */
+const judgeDays = () => screen.getByRole('region', { name: /judge days? (initialled|signed)$/ });
 
-    const section = screen.getByRole('region', { name: 'Judge sign-off' });
+describe('ResultsTab judge sign-off: classes not marked complete', () => {
+  it('shows the class as "Mark complete first" with the link, and still records the others', () => {
+    hook.value = { ...hook.value, rows: buildRows({ dayOver: true, readyStatus: 'In Progress' }) };
+    renderAt('?status=all');
+
+    const section = judgeDays();
     expect(
       within(section).getByRole('link', { name: 'Mark complete first: Containers Novice' })
     ).toHaveAttribute('href', '/shows/show-1?focus=class-ready');
     // The classes that can be recorded still can: only the one needing completion is held back.
-    expect(within(section).getByRole('button', { name: /^Record initials/ })).toBeInTheDocument();
+    expect(within(section).getByRole('button', { name: /^Record initials/ })).toBeEnabled();
   });
 
   it('with only the unfinished-status class left to record, says why there is nothing to press', () => {
@@ -637,12 +638,11 @@ describe('ResultsTab judge sign-off: classes not marked complete', () => {
       row => row.id === 'class-ready'
     );
     hook.value = { ...hook.value, rows };
-    renderAt('?status=all&classId=class-ready');
+    renderAt('?status=all');
 
-    const section = screen.getByRole('region', { name: 'Judge sign-off' });
-    expect(
-      within(section).queryByRole('button', { name: /^Record initials/ })
-    ).not.toBeInTheDocument();
+    const section = judgeDays();
+    expect(within(section).getByRole('button', { name: /^Record initials/ })).toBeDisabled();
+    expect(within(section).getByText('Mark each class complete first.')).toBeInTheDocument();
     expect(within(section).getByRole('link', { name: /Mark complete first/ })).toBeInTheDocument();
   });
 });
@@ -668,11 +668,11 @@ describe('ResultsTab judge sign-off: a day across trials', () => {
       entries: [entry('e1', 'c1'), entry('e2', 'c2')],
     });
 
-  it('says which trial each row is, in the row and in the Undo label', async () => {
+  it('says which trial each class is, in the row and in the Undo label', async () => {
     hook.value = { ...hook.value, rows: crossTrialRows(), trials: [trial, trial2] };
-    const { user } = renderAt('?status=all&classId=c1');
+    const { user } = renderAt('?status=all');
 
-    const section = screen.getByRole('region', { name: 'Judge sign-off' });
+    const section = judgeDays();
     expect(within(section).getByText(/Trial 1/)).toBeInTheDocument();
     expect(within(section).getByText(/Trial 2/)).toBeInTheDocument();
     const undoTwo = within(section).getByRole('button', {
@@ -686,21 +686,22 @@ describe('ResultsTab judge sign-off: a day across trials', () => {
   });
 
   it('stays quiet when the whole day is in one trial', () => {
-    renderAt('?status=all&classId=class-done');
+    renderAt('?status=all');
 
-    const section = screen.getByRole('region', { name: 'Judge sign-off' });
-    expect(within(section).queryByText(/Trial 1/)).not.toBeInTheDocument();
+    expect(within(judgeDays()).queryByText(/Trial 1/)).not.toBeInTheDocument();
   });
 });
 
 describe('ResultsTab judge sign-off', () => {
-  it('groups the open class by judge and day, and waits while the judge still has a class to run', () => {
-    renderAt('?status=all&classId=class-done');
+  it("offers the judge's results so far, and no initials, while the judge still has a class to run", () => {
+    renderAt('?status=all');
 
-    const section = screen.getByRole('region', { name: 'Judge sign-off' });
-    expect(within(section).getByText(/Pat Judge · .*Oct 10 · 3 of 4 complete/)).toBeInTheDocument();
-    expect(within(section).getByText(/1 of 4 initialed by judge/i)).toBeInTheDocument();
-    expect(within(section).getByText('Judge initials at end of day')).toBeInTheDocument();
+    const section = judgeDays();
+    expect(within(section).getByText(/of 4 classes done/)).toBeInTheDocument();
+    expect(within(section).getByText(/1 of 4 classes initialled/)).toBeInTheDocument();
+    expect(
+      within(section).getByRole('button', { name: /^Print results so far: Pat Judge/ })
+    ).toBeInTheDocument();
     expect(
       within(section).queryByRole('button', { name: /Record initials/ })
     ).not.toBeInTheDocument();
@@ -717,10 +718,12 @@ describe('ResultsTab judge sign-off', () => {
 
   it('records the whole completed day at once, once the judge is done for the day', async () => {
     hook.value = { ...hook.value, rows: buildRows({ dayOver: true }) };
-    const { user } = renderAt('?status=all&classId=class-released');
+    const { user } = renderAt('?status=all');
 
-    const section = screen.getByRole('region', { name: 'Judge sign-off' });
-    expect(within(section).getByText(/4 of 4 complete/)).toBeInTheDocument();
+    const section = judgeDays();
+    expect(
+      within(section).getByRole('button', { name: /^Print results for initials: Pat Judge/ })
+    ).toBeInTheDocument();
     await user.click(within(section).getByRole('button', { name: /^Record initials: Pat Judge/ }));
     expect(recordSignOff).toHaveBeenCalledWith({
       classIds: ['class-ready', 'class-released', 'class-ring'],
@@ -728,7 +731,7 @@ describe('ResultsTab judge sign-off', () => {
     });
   });
 
-  it('says "Judge not set" and drops the judge from the button when no judge is assigned', () => {
+  it('records the initials of a class with no judge set, which has nothing to print', () => {
     const rows = buildRows({ dayOver: true }).map(row => ({
       ...row,
       judgeName: '',
@@ -737,22 +740,19 @@ describe('ResultsTab judge sign-off', () => {
       judgeDayKey: `class:${row.id}`,
     }));
     hook.value = { ...hook.value, rows };
-    renderAt('?status=all&classId=class-released');
+    renderAt('?status=all');
 
-    // With no judge each class is its own day, so the section is that one class.
-    const section = screen.getByRole('region', { name: 'Judge sign-off' });
+    const section = judgeDays();
+    expect(within(section).getAllByText('Judge not set').length).toBeGreaterThan(0);
     expect(
-      within(section).getByText(/^Judge not set · .*Oct 10 · 1 of 1 complete/)
-    ).toBeInTheDocument();
-    expect(
-      within(section).getByRole('button', { name: /^Record initials: \w{3}, Oct 10$/ })
-    ).toBeInTheDocument();
-    expect(within(section).queryByText(/judge,/i)).not.toBeInTheDocument();
+      within(section).getAllByRole('button', { name: /^Record initials: \w{3}, Oct 10$/ }).length
+    ).toBeGreaterThan(0);
+    expect(within(section).queryByRole('button', { name: /^Print results/ })).toBeNull();
   });
 
   it('undoes one class at a time', async () => {
     hook.value = { ...hook.value, rows: buildRows({ dayOver: true }) };
-    const { user } = renderAt('?status=all&classId=class-done');
+    const { user } = renderAt('?status=all');
 
     await user.click(screen.getByRole('button', { name: 'Undo initials: Containers Advanced' }));
     expect(clearSignOff).toHaveBeenCalledWith({ classIds: ['class-done'], registryId: 'AKC' });
@@ -766,10 +766,10 @@ describe('ResultsTab judge sign-off', () => {
     expect(within(list).getByText("Needs judge's initials")).toBeInTheDocument();
   });
 
-  it('shows no sign-off section for a class still in the ring', () => {
+  it('records nothing from the detail of a class still in the ring', () => {
     renderAt('?status=all&classId=class-ring');
 
-    expect(screen.queryByRole('region', { name: 'Judge sign-off' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Record initials/ })).not.toBeInTheDocument();
   });
 });
 

@@ -36,6 +36,18 @@ describe('current show rail item', () => {
     expect(screen.queryByRole('button', { name: 'Switch' })).not.toBeInTheDocument();
   });
 
+  it('shortens a 40-character name to a two-line label, the full name on hover and in its name (MYK9-2755)', () => {
+    const forty = 'Show-day fixture: Heartland Nosework Club';
+    expect(forty.length).toBeGreaterThanOrEqual(40);
+    renderRail('/secretary/dashboard', { id: 'show-1', name: forty });
+
+    const link = screen.getByRole('link', { name: `Show-day fixture:…: ${forty}` });
+    expect(link).toHaveAttribute('title', forty);
+    // The browser draws this label at most two lines tall (line-clamp-2 in RailNav); jsdom cannot
+    // measure that, so the clamp itself is checked in the desktop browser walk.
+    expect(link).toHaveTextContent(/^Show-day fixture:…$/);
+  });
+
   it('sits directly under Home (MYK9-1490)', () => {
     renderRail('/secretary/dashboard', show);
 

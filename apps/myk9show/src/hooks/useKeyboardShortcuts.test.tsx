@@ -58,6 +58,15 @@ describe('useKeyboardShortcuts printable-key suppression (round-2 regression)', 
 
     expect(openCommandPalette).toHaveBeenCalledTimes(1);
   });
+
+  it('Ctrl+K opens the launcher too, as the Windows hint says (MYK9-2755)', () => {
+    const openCommandPalette = vi.fn();
+    render(<Harness openShortcutsOverlay={vi.fn()} openCommandPalette={openCommandPalette} />);
+
+    fireEvent.keyDown(document.body, { key: 'k', ctrlKey: true });
+
+    expect(openCommandPalette).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('useKeyboardShortcuts while a dialog is open', () => {

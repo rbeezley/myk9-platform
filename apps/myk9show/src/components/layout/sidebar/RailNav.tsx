@@ -36,9 +36,13 @@ function railIconClass(active: boolean): string {
   return cn('h-5 w-5', active && 'text-primary');
 }
 
-/** Wraps at spaces only; a word too wide for the rail is renamed, never cut. */
+/**
+ * Two lines at most, with an ellipsis (MYK9-2755): a shortened show name such as "Show-day fixture
+ * ·…" broke at its hyphen and ran to three lines. The full name is the item's tooltip and accessible
+ * name.
+ */
 // text-xs is the app's 14px caption step, the INTENT.md floor for any text.
-const RAIL_LABEL_CLASS = 'max-w-full text-xs font-medium leading-tight';
+const RAIL_LABEL_CLASS = 'line-clamp-2 max-w-full break-words text-xs font-medium leading-tight';
 
 interface RailNavProps {
   groups: NavGroup[];

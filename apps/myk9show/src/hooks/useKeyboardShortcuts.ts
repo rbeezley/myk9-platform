@@ -98,7 +98,9 @@ export function useKeyboardShortcuts(shortcuts: ShortcutDefinition[]) {
         const { parsed } = shortcut;
 
         if (parsed.type === 'modifier') {
-          const metaMatch = parsed.meta ? e.metaKey : true;
+          // Meta is the Command key on a Mac and Ctrl elsewhere, where the hint reads "Ctrl K"
+          // (shortcutKeyLabels.ts, MYK9-2755): either key opens it.
+          const metaMatch = parsed.meta ? e.metaKey || e.ctrlKey : true;
           const ctrlMatch = parsed.ctrl ? e.ctrlKey : true;
           if (e.key?.toLowerCase() === parsed.key && metaMatch && ctrlMatch) {
             e.preventDefault();

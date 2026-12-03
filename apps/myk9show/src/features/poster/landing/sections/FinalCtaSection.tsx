@@ -54,6 +54,7 @@ export function FinalCtaSection({
 
   return (
     <section
+      data-poster-final-cta
       style={{
         background: posterColors.cream,
         position: 'relative',
@@ -92,7 +93,8 @@ export function FinalCtaSection({
           style={{
             fontFamily: POSTER_DISPLAY_FAMILY,
             fontWeight: 400,
-            fontSize: 168,
+            // 168 on desktop; poster.css shrinks it under 960px (MYK9-2744).
+            fontSize: 'var(--po-final-cta-size, 168px)',
             letterSpacing: '-0.05em',
             lineHeight: 0.82,
             color: posterColors.ink,

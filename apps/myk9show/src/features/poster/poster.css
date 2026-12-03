@@ -180,6 +180,11 @@
   [data-poster] .po-hero-year {
     font-size: 80px !important;
   }
+  /* MYK9-2744: the 168px closing heading was clipped by its overflow-hidden section on phones
+     and tablets ("Entries are closed." is the widest variant). */
+  [data-poster] [data-poster-final-cta] {
+    --po-final-cta-size: clamp(44px, 15vw, 96px);
+  }
   [data-poster] .po-hero-bottom {
     grid-template-columns: 1fr !important;
     gap: 28px !important;

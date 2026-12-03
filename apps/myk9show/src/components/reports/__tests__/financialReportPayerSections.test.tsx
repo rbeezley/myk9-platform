@@ -179,7 +179,7 @@ describe('Financial Report sections by payer (MYK9-2723)', () => {
     expect(sections.map(section => section.payer)).toEqual(['Amy Old']);
   });
 
-  it('labels a class by its stored name, and tells same-trial lookalikes apart', () => {
+  it('prints the stored class name, else element, level and section', () => {
     render(
       <FinancialReport
         showName="Show"
@@ -223,5 +223,25 @@ describe('Financial Report sections by payer (MYK9-2723)', () => {
     expect(screen.getByText('Mystery Class')).toBeInTheDocument();
     expect(screen.getByText('Interior Advanced')).toBeInTheDocument();
     expect(screen.getByText('Interior Advanced Preliminary')).toBeInTheDocument();
+  });
+
+  it('names a section from any of its lines, even when the unnamed line comes first', () => {
+    const sections = groupFinancialLinesByPayer(
+      calculateFinancialReportTotals([
+        entry({ id: 'u', callName: 'U', handler: 'Zed Park', payerId: 'gina' }),
+        entry({ id: 'v', callName: 'V', payerId: 'gina', payerName: 'Gina Jones' }),
+      ]).lines
+    );
+
+    expect(sections.map(section => section.payer)).toEqual(['Gina Jones']);
+    expect(sections[0]?.lines).toHaveLength(2);
+  });
+
+  it('prints the neutral label for a line with no payer id, never the handler', () => {
+    const sections = groupFinancialLinesByPayer(
+      calculateFinancialReportTotals([entry({ id: 'w', callName: 'W', handler: 'Zed Park' })]).lines
+    );
+
+    expect(sections.map(section => section.payer)).toEqual(['Payer name not available']);
   });
 });

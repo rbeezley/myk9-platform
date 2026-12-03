@@ -9,41 +9,61 @@ describe('resolveReportPayer', () => {
       resolveReportPayer(
         row({
           handler_id: 'hal',
+          handler_person: { first_name: 'Hal', last_name: 'Jones' },
           registration: { handler_id: 'gina', payer: { first_name: 'Gina', last_name: 'Jones' } },
-        }),
-        'Hal Jones'
+        })
       )
     ).toEqual({ payerId: 'gina', payerName: 'Gina Jones' });
   });
 
-  it('falls back to the entry own handler when it has no form', () => {
-    expect(resolveReportPayer(row({ handler_id: 'hal' }), 'Hal Jones')).toEqual({
-      payerId: 'hal',
-      payerName: 'Hal Jones',
-    });
-  });
-
-  it('never prints the handler name for a different payer whose name is unknown', () => {
+  it('names a formless entry from its own handler person row', () => {
     expect(
       resolveReportPayer(
-        row({ handler_id: 'hal', registration: { handler_id: 'gina', payer: null } }),
-        'Hal Jones'
-      )
-    ).toEqual({ payerId: 'gina' });
-  });
-
-  it('uses the handler name when the form payer is the handler and no name came back', () => {
-    expect(
-      resolveReportPayer(
-        row({ handler_id: 'hal', registration: { handler_id: 'hal', payer: null } }),
-        'Hal Jones'
+        row({ handler_id: 'hal', handler_person: { first_name: 'Hal', last_name: 'Jones' } })
       )
     ).toEqual({ payerId: 'hal', payerName: 'Hal Jones' });
   });
 
+  it('returns the id with no name when the handler person row is missing', () => {
+    expect(resolveReportPayer(row({ handler_id: 'hal', handler: 'Someone Else' }))).toEqual({
+      payerId: 'hal',
+    });
+  });
+
+  it('never names a form payer from the entry handler', () => {
+    expect(
+      resolveReportPayer(
+        row({
+          handler_id: 'hal',
+          handler_person: { first_name: 'Hal', last_name: 'Jones' },
+          registration: { handler_id: 'gina', payer: null },
+        })
+      )
+    ).toEqual({ payerId: 'gina' });
+    expect(
+      resolveReportPayer(
+        row({
+          handler_id: 'hal',
+          handler_person: { first_name: 'Hal', last_name: 'Jones' },
+          registration: { handler_id: 'hal', payer: null },
+        })
+      )
+    ).toEqual({ payerId: 'hal' });
+  });
+
   it('keeps an entry whose form could not be read with that form, not its handler', () => {
     expect(
-      resolveReportPayer(row({ handler_id: 'hal', registration_id: 'form-1' }), 'Hal Jones')
+      resolveReportPayer(
+        row({
+          handler_id: 'hal',
+          handler_person: { first_name: 'Hal', last_name: 'Jones' },
+          registration_id: 'form-1',
+        })
+      )
     ).toEqual({ payerId: 'registration:form-1' });
+  });
+
+  it('returns nothing for an entry with no form and no handler id', () => {
+    expect(resolveReportPayer(row({ handler: 'Free Text' }))).toEqual({});
   });
 });

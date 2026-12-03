@@ -2,10 +2,7 @@ import React from 'react';
 import { getRegistrySportName } from '@/features/registries';
 import { formatTrialLabel } from '@myk9/core';
 import type { ReportProps } from '@/lib/reports/types';
-import {
-  buildFinancialLineClassLabeler,
-  groupFinancialLinesByPayer,
-} from './financialReportSections';
+import { formatFinancialLineClass, groupFinancialLinesByPayer } from './financialReportSections';
 import { formatFee } from '@/utils/format';
 import { formatArmbandDisplay } from '@/utils/armbandUtils';
 // Wired to the shared financial source of truth (unified-financial-dashboard,
@@ -34,7 +31,6 @@ export const FinancialReport: React.FC<ReportProps> = ({
 
   // MYK9-2723: sections follow who paid (the entry form's person), not the handler.
   const sections = groupFinancialLinesByPayer(totals.lines);
-  const classLabel = buildFinancialLineClassLabeler(totals.lines);
 
   const header = (
     <div className="report-header">
@@ -124,7 +120,7 @@ export const FinancialReport: React.FC<ReportProps> = ({
                           })
                         : '—'}
                     </td>
-                    <td>{classLabel(line.entry)}</td>
+                    <td>{formatFinancialLineClass(line.entry)}</td>
                     <td>{formatLineStatus(line)}</td>
                     <td>{line.paymentLabel}</td>
                     <td>{formatFee(line.gross)}</td>

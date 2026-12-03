@@ -22,6 +22,7 @@ import { useChangedPacket } from './useChangedPacket';
 import { AfterShowPanelBody } from './AfterShowPanelBody';
 import { JudgeRecordPanelBody } from './JudgeRecordPanelBody';
 import { JudgeReviewPanelBody } from './JudgeReviewPanelBody';
+import type { JudgeDay } from './judgeRecord';
 import type { ReviewEntryInfo } from './judgeReview';
 import { collateTrialPacket } from './collateTrialPacket';
 import { formatCoverDate } from './judgeCoverDate';
@@ -41,10 +42,17 @@ export interface JudgeReviewSource {
   timeZone: string;
   /** The judge the panel opened for, or null for every judge. */
   judgeKey: string | null;
+  /** The trial day the panel opened for (`YYYY-MM-DD`), or null for the whole show. */
+  day?: string | null;
+  /** The judge-days a printed packet covered in full, once the print dialog closes. */
+  onPrinted?: (printed: readonly JudgeDay[]) => void;
 }
 
 /** The judge's record: one judge on one day, from the same Results rows. */
-export interface JudgeRecordSource extends Omit<JudgeReviewSource, 'judgeKey'> {
+export interface JudgeRecordSource extends Omit<
+  JudgeReviewSource,
+  'judgeKey' | 'day' | 'onPrinted'
+> {
   judgeKey: string;
   /** The trial day, `YYYY-MM-DD`. */
   day: string;

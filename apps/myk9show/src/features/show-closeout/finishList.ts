@@ -7,7 +7,11 @@
  */
 import { describeResultsDeadline } from '@/features/registries';
 import { judgeSignOffWording } from '@/features/show-map/judgeSignOff';
-import { getResultsStepHref, getFinishLineHref } from '@/features/results-tab/resultsTabRoutes';
+import {
+  getFinishLineHref,
+  getJudgeDaysHref,
+  getResultsStepHref,
+} from '@/features/results-tab/resultsTabRoutes';
 import { serializeListParam } from '@/components/list-toolkit';
 import { writeCockpitScope } from '@/components/entries/management/entryManagementCockpitParams';
 import { getCheckInDeskHref } from '@/components/entries/management/checkInDesk/checkInDeskRoutes';
@@ -143,9 +147,11 @@ function itemFor(
       // "Collected" is only true once every class that ran is through, not while some are unreleased.
       if (line.open === null || (line.open === false && !releasedAndInitialed)) return null;
       const wording = judgeSignOffWording(line.registryId);
+      // MYK9-2693: initials are recorded once per judge per day, on the judge-day rows.
       return {
         ...base,
-        href: line.open ? classListHref : null,
+        opensClassList: false,
+        href: line.open ? getJudgeDaysHref(showId) : null,
         label: line.open ? wording.pendingSignalLabel(count) : line.label,
       };
     }

@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import { ArrowLeft, CheckCircle2, Circle } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 
@@ -54,8 +53,6 @@ interface ResultsClassDetailProps {
   classRowSending?: boolean | undefined;
   /** Auth uid of the signed-in user, so the check can say "you". */
   currentUserId: string | null;
-  /** The Judge sign-off section, rendered between the results table and "Then". */
-  judgeSignOffSlot?: ReactNode | undefined;
 }
 
 export function ResultsClassDetail({
@@ -75,7 +72,6 @@ export function ResultsClassDetail({
   verifyBlockedReason,
   classRowSending,
   currentUserId,
-  judgeSignOffSlot,
 }: ResultsClassDetailProps) {
   // Same rule as the Fix link: only a scope RESOLVED as non-operator is refused; while it
   // resolves, the route guard is the safety net.
@@ -180,7 +176,6 @@ export function ResultsClassDetail({
         />
       )}
       <ClassResultsTable showId={showId} row={row} />
-      {judgeSignOffSlot}
 
       {row.expectedCount > 0 && (
         <div ref={thenRef} className="space-y-2">

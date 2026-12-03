@@ -1,6 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { setShortReplicaReporter, type ShortReplicaObservation } from '@myk9/replication';
 import { reportShortReplica, resetShortReplicaReportsForTests } from './shortReplicaAlert';
+import { reportShowDayProblem } from './showDayProblem';
+
+vi.mock('./showDayProblem', async importOriginal => ({
+  ...(await importOriginal<typeof import('./showDayProblem')>()),
+  reportShowDayProblem: vi.fn(),
+}));
+
+const SHOW = '11111111-2222-4333-8444-555555555555';
 
 const captureMessage = vi.fn();
 const scopeApi = {
@@ -99,7 +107,31 @@ describe('reportShortReplica (MYK9-2254)', () => {
     expect(captureMessage).toHaveBeenCalledTimes(2);
   });
 
+  it('reports a short download to the operator with the show when the scope is a show id (MYK9-2402)', () => {
+    reportShortReplica(short('entries', SHOW));
+
+    expect(reportShowDayProblem).toHaveBeenCalledTimes(1);
+    expect(reportShowDayProblem).toHaveBeenCalledWith('short_download', SHOW);
+  });
+
+  it('reports with no show when the download is unscoped or scoped by something else', () => {
+    reportShortReplica(short('people', undefined));
+    reportShortReplica(short('classes', SHOW));
+
+    expect(reportShowDayProblem).toHaveBeenNthCalledWith(1, 'short_download', undefined);
+    expect(reportShowDayProblem).toHaveBeenNthCalledWith(2, 'short_download', undefined);
+  });
+
+  it('reports to the operator once per incident, like the Sentry event', () => {
+    reportShortReplica(short('entries', SHOW));
+    reportShortReplica(short('entries', SHOW, 2));
+
+    expect(reportShowDayProblem).toHaveBeenCalledTimes(1);
+  });
+
   it('sends nothing for a whole download', () => {
+    reportShortReplica(whole('entries', SHOW));
+    expect(reportShowDayProblem).not.toHaveBeenCalled();
     reportShortReplica(whole('trials', 'show-1'));
     expect(captureMessage).not.toHaveBeenCalled();
   });

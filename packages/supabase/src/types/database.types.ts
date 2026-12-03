@@ -16164,6 +16164,10 @@ export type Database = {
         Args: { p_codes: string[]; p_role_id: string }
         Returns: string[]
       }
+      report_show_day_problem: {
+        Args: { p_kind: string; p_show_id?: string }
+        Returns: string
+      }
       request_access_request_email_dispatch: {
         Args: { p_base_url: string; p_secret: string }
         Returns: undefined

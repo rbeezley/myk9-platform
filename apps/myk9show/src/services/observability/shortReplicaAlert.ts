@@ -1,5 +1,6 @@
 import * as Sentry from '@sentry/react';
 import { setShortReplicaReporter, type ShortReplicaObservation } from '@myk9/replication';
+import { reportShowDayProblem, showIdOfReplicaScope } from './showDayProblem';
 
 /**
  * One Sentry event per table and scope while a download stays short of the
@@ -41,6 +42,9 @@ export function reportShortReplica({ tableName, scope, short }: ShortReplicaObse
       `Offline copy is short: ${short.tableName} holds ${short.deviceCount} of ${short.serverCount} rows`
     );
   });
+  // MYK9-2402: the operator's phone hears of it too, once per incident like the Sentry event.
+  // A show id only when the scope is one; an unscoped download is a platform-level report.
+  void reportShowDayProblem('short_download', showIdOfReplicaScope(tableName, scope));
 }
 
 /** Called once where observability starts. */

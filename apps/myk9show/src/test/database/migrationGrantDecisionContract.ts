@@ -71,6 +71,8 @@ const TABLE_GRANT_DECISION_KEEP_LIST: Readonly<Record<string, string>> = {
   premium_generation_attempts:
     'RLS with no policies intentionally denies API roles; service paths use RPCs.',
   show_money_locks: 'RLS with no policies intentionally denies API roles; money RPCs own access.',
+  show_day_problem_reports:
+    'RLS with no policies intentionally denies API roles; report_show_day_problem (SECURITY DEFINER) owns this rate-limit ledger (MYK9-2402).',
   show_passcodes: 'RLS with no policies intentionally denies API roles; passcode RPCs own access.',
   stripe_order_refunds:
     'RLS with no policies intentionally denies API roles; reconciliation RPCs own access.',

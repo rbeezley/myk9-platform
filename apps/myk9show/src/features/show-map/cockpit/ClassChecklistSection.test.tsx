@@ -49,7 +49,7 @@ describe('ClassChecklistSection after-scoring items (MYK9-1032)', () => {
         trialDate="2026-07-20"
       />
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Show all steps' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show steps' }));
     return view;
   };
 
@@ -117,7 +117,7 @@ describe('ClassChecklistSection after-scoring items (MYK9-1032)', () => {
         />
       </TrialSecretaryAccessProvider>
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Show all steps' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show steps' }));
     expect(container.querySelector('a[href^="/scoring/"]')).toBeNull();
     const step = screen.getByRole('group', {
       name: /^Scoring complete.*Trial secretary access only$/,

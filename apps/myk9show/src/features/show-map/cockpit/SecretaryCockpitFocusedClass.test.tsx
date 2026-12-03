@@ -199,7 +199,7 @@ describe('SecretaryCockpitFocusedClass checklist (MYK9-948)', () => {
         onCommand={vi.fn()}
       />
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Show all steps' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show steps' }));
     return view;
   }
 

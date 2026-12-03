@@ -142,6 +142,8 @@ export function SecretaryCockpitFocusedClass({
   // is one line of name and controls plus one line of values, and the entries come before the In
   // ring tile and the checklist. Below lg nothing pins and the card keeps its full layout.
   const compact = pinMode !== 'none';
+  // The same rule as ClassChecklistSection's: a manager's complete class shows its scores there.
+  const finished = canManageShow && sourceClass.lifecycle === 'complete';
   // Class settings live in Edit class (MYK9-2379), so the header says the judge itself unless
   // the class's card, beside it, already does.
   const facts = factsOf(!cardListed || !canManageShow);
@@ -200,7 +202,7 @@ export function SecretaryCockpitFocusedClass({
     <div className="space-y-5" data-testid="focused-class-work">
       <InRingTile entries={focused.entries} unread={unread} />
       <ClassChecklistSection
-        // Keyed by class: the "Show all steps" state belongs to one class (MYK9-2380).
+        // Keyed by class: the "Show steps" state belongs to one class (MYK9-2380).
         key={focused.id}
         showId={showId}
         sourceClass={sourceClass}
@@ -256,7 +258,10 @@ export function SecretaryCockpitFocusedClass({
               : ''
         )}
       >
-        {compact ? (
+        {finished ? (
+          // A finished class's scores replace its entries table, so there is one list (MYK9-2693).
+          work
+        ) : compact ? (
           <>
             {entriesSection}
             {undoNotice}

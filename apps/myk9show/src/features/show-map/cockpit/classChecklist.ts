@@ -63,41 +63,24 @@ export function isJudgeSignedOff(wrapUpStatus: string | null | undefined): boole
 // `entriesKnown` is false when Show Day could not read the entries (it nulls both counts). The
 // tree then sees zero entries: no paperwork rows exist, and a Complete class classifies as
 // "ready for wrap-up". Neither is a fact about the class, so both read as unknown.
+// The results sheet and result labels print here too, through the class's print panel (MYK9-2693,
+// decision 4), so every print step carries its paperwork row.
 function printItem(
   id: ClassChecklistItemId,
   label: string,
   paperwork: readonly SecretaryCockpitPaperwork[],
-  entriesKnown: boolean,
-  attachRow = true
+  entriesKnown: boolean
 ): ClassChecklistItem {
   const row = paperwork.find(item => item.reportId === id);
-  if (row) {
-    return attachRow
-      ? { id, label, state: PRINT_STATE[row.state], paperwork: row }
-      : { id, label, state: PRINT_STATE[row.state] };
-  }
+  if (row) return { id, label, state: PRINT_STATE[row.state], paperwork: row };
   return entriesKnown
     ? { id, label, state: 'todo', detail: 'Nothing to print yet' }
     : { id, label, state: 'unknown' };
 }
 
 /**
- * An after-scoring item (MYK9-1032): its state still reads from the print record, but the print
- * controls live on Results, so it is status only here and carries no paperwork row. The class has
- * one handoff to Results, below the checklist (MYK9-1319).
- */
-function resultsItem(
-  id: ClassChecklistItemId,
-  label: string,
-  input: ClassChecklistInput,
-  entriesKnown: boolean
-): ClassChecklistItem {
-  return printItem(id, label, input.paperwork, entriesKnown, false);
-}
-
-/**
- * Status only on Overview (MYK9-1031): the judge's sign-off is recorded and undone on the class's
- * Judge sign-off section on Results.
+ * Status only on Show Desk (MYK9-2693, decision 2): the judge's initials are recorded once per
+ * judge per day on Results, not on each class.
  */
 function signatureStatus(input: ClassChecklistInput, entriesKnown: boolean): ClassChecklistItem {
   const wording = judgeSignOffWording(input.registryId);
@@ -145,9 +128,8 @@ export function buildClassChecklist(input: ClassChecklistInput): ClassChecklistI
     printItem('scoresheet', 'Score sheets', input.paperwork, countsKnown),
     { id: 'class-started', label: 'Class started', state: started },
     scoring,
-    resultsItem('results-sheet', 'Preliminary results', input, countsKnown),
-    resultsItem('result-labels', 'Result labels', input, countsKnown),
-    // Initials stay as on main until MYK9-1031 part 2 gives Results a sign-off slot to land on.
+    printItem('results-sheet', 'Preliminary results', input.paperwork, countsKnown),
+    printItem('result-labels', 'Result labels', input.paperwork, countsKnown),
     signatureStatus(input, countsKnown),
   ];
 }

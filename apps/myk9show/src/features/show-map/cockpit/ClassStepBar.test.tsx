@@ -19,6 +19,10 @@ vi.mock('@/hooks/queries/usePrintedSheetEntries', () => ({
 vi.mock('./useShowPaperworkPrints', () => ({
   useShowPaperworkPrints: () => ({ data: [] }),
 }));
+// A finished class's scores and post bar (MYK9-2693) are covered in FocusedClassResults.test.tsx.
+vi.mock('./FocusedClassResults', () => ({
+  FocusedClassResults: () => <div data-testid="focused-class-results" />,
+}));
 
 const sourceClass = fromPartial<SecretaryCockpitClass>({
   id: 'c1',
@@ -60,7 +64,7 @@ function sectionFor(
   );
 }
 
-/** Renders the section with its steps shown (the owner's "Show all steps" toggle pressed). */
+/** Renders the section with its steps shown (the owner's "Show steps" toggle pressed). */
 function renderBar(
   options: {
     paperwork?: SecretaryCockpitPaperwork[];
@@ -70,7 +74,7 @@ function renderBar(
   } = {}
 ) {
   const view = render(sectionFor(options.source ?? sourceClass, options));
-  if (!options.collapsed) fireEvent.click(screen.getByRole('button', { name: /Show all steps/ }));
+  if (!options.collapsed) fireEvent.click(screen.getByRole('button', { name: /Show steps/ }));
   return view;
 }
 
@@ -176,13 +180,13 @@ describe('class step bar (MYK9-1783)', () => {
     expect(back.searchParams.toString()).toContain('c1');
   });
 
-  it('the Judge signature step links to the class on Results', () => {
+  it('keeps the Judge signature step as status, with no link to Results (MYK9-2693)', () => {
     renderBar();
-    const link = screen.getByRole('link', { name: /Open on Results$/ });
-    const url = new URL(link.getAttribute('href')!, 'https://x.test');
-    expect(url.pathname).toBe('/shows/show-1/results');
-    expect(url.searchParams.get('classId')).toBe('c1');
-    expect(url.searchParams.get('trialId')).toBe('t1');
+    // Initials are recorded once per judge per day on Results, not from a class (decision 2).
+    expect(screen.queryByRole('link', { name: /Open on Results$/ })).toBeNull();
+    const items = screen.getAllByRole('listitem');
+    expect(within(items[items.length - 1]!).queryByRole('link')).toBeNull();
+    expect(within(items[items.length - 1]!).queryByRole('button')).toBeNull();
   });
 
   it('names each openable step by label, state and action, and keeps a not-openable step as status', () => {
@@ -206,7 +210,7 @@ describe('class step bar (MYK9-1783)', () => {
       expect(screen.queryAllByRole('listitem')).toHaveLength(0);
       expect(within(summary()).getByText('1 of 7 done')).toBeVisible();
       expect(within(summary()).getByText('Next: Print paperwork')).toBeVisible();
-      expect(screen.getByRole('button', { name: 'Show all steps' })).toHaveAttribute(
+      expect(screen.getByRole('button', { name: 'Show steps' })).toHaveAttribute(
         'aria-expanded',
         'false'
       );
@@ -255,8 +259,8 @@ describe('class step bar (MYK9-1783)', () => {
       expect(action).toHaveFocus();
     });
 
-    it('opens the Next print step from the line for that one report', async () => {
-      const { user } = renderBar({
+    it('names the Next step on a finished class but leaves the button to its results bar (MYK9-2693)', () => {
+      renderBar({
         collapsed: true,
         source: {
           ...sourceClass,
@@ -271,14 +275,23 @@ describe('class step bar (MYK9-1783)', () => {
         ),
       });
       expect(within(summary()).getByText('Next: Preliminary results')).toBeVisible();
+      // One button for a finished class, below its scores (decision 9): none on the line.
+      expect(
+        within(summary()).queryByRole('button', { name: 'Open print preview: Preliminary results' })
+      ).toBeNull();
+      expect(screen.getByTestId('focused-class-results')).toBeInTheDocument();
+    });
+
+    it('opens a result sheet in the print panel from its expanded step (MYK9-2693)', async () => {
+      const { user } = renderBar();
       await user.click(
-        within(summary()).getByRole('button', { name: 'Open print preview: Preliminary results' })
+        screen.getByRole('button', { name: /^Preliminary results, not done\. Open print preview$/ })
       );
       expect(await screen.findByText('Print Preliminary results')).toBeInTheDocument();
       expect(screen.queryByText('Print Result labels')).toBeNull();
     });
 
-    it('returns focus to Show all steps when an editor opened elsewhere closes and no step holds it', async () => {
+    it('returns focus to Show steps when an editor opened elsewhere closes and no step holds it', async () => {
       function Harness() {
         const [editing, setEditing] = useState<string | null>(null);
         return (
@@ -304,7 +317,7 @@ describe('class step bar (MYK9-1783)', () => {
       const { user } = render(<Harness />);
       await user.click(screen.getByRole('button', { name: 'Open start editor' }));
       await user.click(screen.getByRole('button', { name: 'Cancel' }));
-      expect(screen.getByRole('button', { name: 'Show all steps' })).toHaveFocus();
+      expect(screen.getByRole('button', { name: 'Show steps' })).toHaveFocus();
     });
 
     it('says all done and offers no Next action when every step is done', () => {
@@ -325,7 +338,7 @@ describe('class step bar (MYK9-1783)', () => {
 
     it('expands to one row per step and collapses again', async () => {
       const { user } = renderBar({ collapsed: true });
-      await user.click(screen.getByRole('button', { name: 'Show all steps' }));
+      await user.click(screen.getByRole('button', { name: 'Show steps' }));
       expect(screen.getAllByRole('listitem')).toHaveLength(6);
       const toggle = screen.getByRole('button', { name: 'Hide steps' });
       expect(toggle).toHaveAttribute('aria-expanded', 'true');
@@ -342,7 +355,8 @@ describe('class step bar (MYK9-1783)', () => {
       expect(within(items[2]!).getByRole('link', { name: /^Scoring complete/ })).toBeVisible();
       expect(within(items[3]!).getByRole('button', { name: /^Preliminary results/ })).toBeVisible();
       expect(within(items[4]!).getByRole('button', { name: /^Result labels/ })).toBeVisible();
-      expect(within(items[5]!).getByRole('link', { name: /Open on Results$/ })).toBeVisible();
+      // Status only (MYK9-2693): the judge's initials are recorded on Results, per judge per day.
+      expect(within(items[5]!).queryByRole('link')).toBeNull();
     });
   });
 
@@ -484,7 +498,8 @@ describe('class step bar (MYK9-1783)', () => {
         'Select Check-in sheet to print',
         'Select Score sheets to print',
       ]);
-      expect(ticks).toHaveLength(3);
+      // The result sheets keep their print records here too (MYK9-2693), after the three.
+      expect(ticks).toHaveLength(5);
       // The armband labels are printable from the revealed record.
       await user.click(screen.getByRole('checkbox', { name: 'Select Armband labels to print' }));
       await user.click(screen.getByRole('button', { name: 'Print selected (1)' }));
@@ -528,7 +543,7 @@ describe('class step bar (MYK9-1783)', () => {
     const { user } = renderBar({
       paperwork: [...printable, sheet('armband-labels', 'Armband labels', '/print/armband-labels')],
     });
-    await user.click(screen.getByText('Other paperwork and print records (3)'));
+    await user.click(screen.getByText('Other paperwork and print records (5)'));
     await user.click(screen.getByRole('checkbox', { name: 'Select Armband labels to print' }));
     await user.click(screen.getByRole('button', { name: 'Print selected (1)' }));
     expect(await screen.findByText('Print Armband labels')).toBeInTheDocument();

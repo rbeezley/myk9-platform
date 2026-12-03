@@ -1,14 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { ArrowRight, ChevronDown, Printer } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { ChevronDown, Printer } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { useTrialSecretaryOnlyReason } from '@/features/actions/TrialSecretaryAccessContext';
-import {
-  getCockpitPaperScoringHref,
-  getCockpitResultsControlHref,
-  getShowHomeHref,
-} from './cockpitRoutes';
+import { getCockpitPaperScoringHref, getShowHomeHref } from './cockpitRoutes';
+import { FocusedClassResults } from './FocusedClassResults';
 import { ClassActualStartEditor } from './ClassActualStartEditor';
 import { ClassStepBar } from './ClassStepBar';
 import { resolveClassStepAction } from './classStepActions';
@@ -62,13 +58,6 @@ export function ClassChecklistSection({
     showId,
     state: { statuses: [], focusedClassId: sourceClass.id },
   });
-  // MYK9-1319: a complete class has ONE handoff to Results; the Judge signature step links there too.
-  const resultsHref = getCockpitResultsControlHref({
-    showId,
-    trialId: sourceClass.trialId,
-    classId: sourceClass.id,
-    returnTo,
-  });
   const scoringHref = getCockpitPaperScoringHref({ classId: sourceClass.id, returnTo });
   const secretaryOnlyReason = useTrialSecretaryOnlyReason();
   const items = buildClassChecklist({ ...sourceClass, paperwork });
@@ -120,6 +109,8 @@ export function ClassChecklistSection({
     recordsSummaryRef.current?.focus();
   }, [recordsRequest]);
   const printable = paperwork.filter(item => Boolean(item.printHref));
+  // A complete class shows its scores and its one post-and-print step here (MYK9-2693).
+  const finished = items.length > 0 && sourceClass.lifecycle === 'complete' && canManageShow;
   const [localStart, setLocalStart] = useState<string | null>(null);
   const editingStart = onEditingStartChange ? (controlledStart ?? null) : localStart;
   const setEditingStart = onEditingStartChange ?? setLocalStart;
@@ -183,7 +174,6 @@ export function ClassChecklistSection({
             paperwork,
             canManageShow,
             scoringHref,
-            resultsHref,
             secretaryOnlyReason,
           }
         );
@@ -206,6 +196,7 @@ export function ClassChecklistSection({
             onEditStart={() => setEditingStart(classId)}
             editorTriggerRef={startStepRef}
             toggleRef={stepsToggleRef}
+            quietNext={finished}
           />
           {canManageShow && (
             <ClassActualStartEditor
@@ -223,6 +214,18 @@ export function ClassChecklistSection({
             />
           )}
         </section>
+      )}
+      {/* INTENT: a class is checked, posted and printed where it is run (MYK9-2693, decision 1).
+          Its judge's initials stay on Results, once per judge per day (decision 2). */}
+      {finished && (
+        <FocusedClassResults
+          showId={showId}
+          classId={classId}
+          className={sourceClass.name}
+          timeZone={timeZone}
+          canPrintResults={printable.some(item => item.reportId === 'results-sheet')}
+          onPrint={ids => setPrintIds(ids)}
+        />
       )}
       {tickedPrintable.length > 0 && (
         <Button
@@ -273,19 +276,6 @@ export function ClassChecklistSection({
             )}
           </div>
         </details>
-      )}
-      {/* INTENT: starting and scoring end on Overview; check, release, print and initials
-          happen on Results. This is the one handoff between them, offered once the class is
-          complete (MYK9-1319). The Judge signature step on the step bar also links to Results,
-          by owner decision (MYK9-1783). It is always shown (MYK9-1620's collapsed checklist is
-          gone from this view), so a class that never printed still has this handoff. */}
-      {items.length > 0 && sourceClass.lifecycle === 'complete' && (
-        <Button asChild variant="outline" className="min-h-11 gap-2">
-          <Link to={resultsHref}>
-            Continue on Results
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </Link>
-        </Button>
       )}
       <ClassPrintPanel
         open={printIds !== null && panelItems.length > 0}

@@ -49,6 +49,10 @@ export interface SnapshotCheck {
    * conflict counter, so the NEXT run can diff against it). The board's
    * tolerant parser ignores unknown keys. */
   counter_value?: number;
+  /** True only when this run measured a rate or delta against a previous snapshot. A
+   * baseline-only or counter-reset `ok` is not a measurement, so it never counts as
+   * recovery (the ringside page stays open through it). */
+  measured?: true;
   /**
    * Whether an amber result means "we looked and it is degraded" (`proven`) or
    * "this check cannot prove anything either way" (`unprovable`).
@@ -689,6 +693,7 @@ function ringsideConflictsCheck(
       `running total ${counter.toLocaleString('en-US')}.${containedNote}`,
     counter_value: counter,
     delta_value: delta,
+    measured: true,
   };
 }
 

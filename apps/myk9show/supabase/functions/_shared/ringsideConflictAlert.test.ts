@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  isLiveTrialToday,
   RINGSIDE_ALERT_DEDUPE_KEY,
   RINGSIDE_ALERT_SOURCE,
   runRingsideConflictAlert,
@@ -16,12 +17,13 @@ function check(overrides: Partial<SnapshotCheck> = {}): SnapshotCheck {
     checked_at: '2026-12-03T00:00:00Z',
     counter_value: 9000,
     delta_value: 5000,
+    measured: true,
     ...overrides,
   };
 }
 
 function harness(live: boolean | { error: string } = true, resolved = 1) {
-  const raiseAlert = vi.fn().mockResolvedValue(undefined);
+  const raiseAlert = vi.fn().mockResolvedValue({ insertOutcome: 'inserted' });
   const resolveAlert = vi.fn().mockResolvedValue(resolved);
   const hasShowDayToday = vi.fn().mockResolvedValue(live);
   return {
@@ -76,6 +78,26 @@ describe('runRingsideConflictAlert', () => {
     expect(h.raiseAlert).not.toHaveBeenCalled();
   });
 
+  it('keeps the row open through a baseline or counter-reset ok that measured nothing', async () => {
+    const h = harness(true, 1);
+    expect(await h.run([check({ status: 'ok', measured: undefined })])).toEqual({
+      status: 'steady',
+    });
+    expect(h.resolveAlert).not.toHaveBeenCalled();
+  });
+
+  it('reports a failed insert as an error, not raised', async () => {
+    const h = harness(true);
+    h.raiseAlert.mockResolvedValue({ insertOutcome: 'insert_failed' });
+    expect((await h.run([check()])).status).toBe('error');
+  });
+
+  it('treats a dedupe hit on an open row as steady, not a fresh alert', async () => {
+    const h = harness(true);
+    h.raiseAlert.mockResolvedValue({ insertOutcome: 'deduped' });
+    expect(await h.run([check()])).toEqual({ status: 'steady' });
+  });
+
   it('follows the show-day reader', async () => {
     const yes = harness(true);
     const no = harness(false);
@@ -107,5 +129,37 @@ describe('runRingsideConflictAlert', () => {
     const h = harness(true);
     h.raiseAlert.mockRejectedValue(new Error('down'));
     expect(await h.run([check()])).toEqual({ status: 'error', message: 'down' });
+  });
+});
+
+describe('isLiveTrialToday', () => {
+  // 2026-12-05 03:00 UTC is still Friday 2026-12-04 evening in Los Angeles.
+  const now = Date.parse('2026-12-05T03:00:00Z');
+  const trial = (over: Partial<Parameters<typeof isLiveTrialToday>[0]> = {}) => ({
+    date: '2026-12-04',
+    timezone: 'America/Los_Angeles',
+    status: 'upcoming',
+    ...over,
+  });
+
+  it('uses the trial local date, not the UTC date', () => {
+    expect(isLiveTrialToday(trial(), now)).toBe(true);
+    expect(isLiveTrialToday(trial({ date: '2026-12-05' }), now)).toBe(false);
+  });
+
+  it('is not live on the Friday before a Saturday trial', () => {
+    const friday = Date.parse('2026-12-04T20:00:00Z');
+    expect(isLiveTrialToday(trial({ date: '2026-12-05' }), friday)).toBe(false);
+  });
+
+  it('is live for upcoming and in_progress, never cancelled or completed', () => {
+    expect(isLiveTrialToday(trial({ status: 'in_progress' }), now)).toBe(true);
+    expect(isLiveTrialToday(trial({ status: 'cancelled' }), now)).toBe(false);
+    expect(isLiveTrialToday(trial({ status: 'completed' }), now)).toBe(false);
+    expect(isLiveTrialToday(trial({ status: null }), now)).toBe(false);
+  });
+
+  it('falls back to UTC for a zone Intl rejects', () => {
+    expect(isLiveTrialToday(trial({ timezone: 'Not/AZone', date: '2026-12-05' }), now)).toBe(true);
   });
 });

@@ -30,7 +30,11 @@ import type { HealthCheckRunMode } from '../_shared/healthCheckCadence.ts';
 import { readPlatformSettingsRowCount } from '../_shared/platformSettingsChecks.ts';
 import { PUBLIC_LISTING_STATUSES, readListedShows } from '../_shared/strayShowChecks.ts';
 import { alertAdmin, resolveOperatorAlerts } from '../_shared/alertAdmin.ts';
-import { runRingsideConflictAlert } from '../_shared/ringsideConflictAlert.ts';
+import {
+  isLiveTrialToday,
+  runRingsideConflictAlert,
+  type TrialDayRow,
+} from '../_shared/ringsideConflictAlert.ts';
 import { alertWasEmailed } from '../_shared/alertAdminCore.ts';
 import {
   LIVE_CLUB_SHOW_STATUSES,
@@ -250,23 +254,28 @@ async function runOperatorPages(): Promise<void> {
 async function runRingsideConflictPage(checks: SnapshotCheck[]): Promise<void> {
   const outcome = await runRingsideConflictAlert(checks, {
     hasShowDayToday: async () => {
-      // A show day exists when a live show has a trial within a day either side of today
-      // (UTC), which covers every US time zone's "today". shows.status is never in_progress.
+      // Trials dated within a day either side of today (UTC) cover every time zone's
+      // "today"; isLiveTrialToday then settles it in each trial's own zone and status.
+      // shows.status is never in_progress, so the trial is the signal.
       const day = 86_400_000;
-      const lo = new Date(Date.now() - day).toISOString().slice(0, 10);
-      const hi = new Date(Date.now() + day).toISOString().slice(0, 10);
-      const { count, error } = await supabase
+      const now = Date.now();
+      const lo = new Date(now - day).toISOString().slice(0, 10);
+      const hi = new Date(now + day).toISOString().slice(0, 10);
+      const { data, error } = await supabase
         .from('trials')
-        .select('id, shows!inner(id)', { count: 'exact', head: true })
+        .select('date, timezone, status, shows!inner(id)')
         .is('deleted_at', null)
-        .gte('trial_date', lo)
-        .lte('trial_date', hi)
+        .gte('date', lo)
+        .lte('date', hi)
         .is('shows.deleted_at', null)
-        .not('shows.status', 'in', '(draft,cancelled,completed)');
-      return error || count == null ? { error: error?.message ?? 'null count' } : count > 0;
+        .not('shows.status', 'in', '(draft,cancelled,completed)')
+        .limit(1000);
+      if (error) return { error: error.message };
+      return (data ?? []).some(row => isLiveTrialToday(row as TrialDayRow, now));
     },
     raiseAlert: async (subject, html, opts) => {
-      await alertAdmin(subject, html, opts);
+      const { insertOutcome } = await alertAdmin(subject, html, opts);
+      return { insertOutcome };
     },
     resolveAlert: (source, dedupeKey, note) => resolveOperatorAlerts(source, { dedupeKey }, note),
   });

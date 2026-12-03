@@ -16,7 +16,7 @@ export const RINGSIDE_ALERT_DEDUPE_KEY = 'ringside-conflicts';
 export const RINGSIDE_ALERT_SUBJECT_PREFIX = '[myK9Show show day]';
 
 export interface RingsideAlertDeps {
-  /** True when a live show has a trial dated within a day of today (UTC). */
+  /** True when a trial is live today in its own time zone (see `isLiveTrialToday`). */
   hasShowDayToday: () => Promise<boolean | { error: string }>;
   /** Writes the urgent row. A repeat of the same open row is a benign dedupe hit. */
   raiseAlert: (
@@ -32,7 +32,7 @@ export interface RingsideAlertDeps {
       pageKind: 'ringside_conflicts';
       skipEmailOnDuplicate: true;
     }
-  ) => Promise<void>;
+  ) => Promise<{ insertOutcome: 'inserted' | 'deduped' | 'insert_failed' }>;
   /** Closes the open row; returns how many it closed. */
   resolveAlert: (source: string, dedupeKey: string, note: string) => Promise<number>;
 }
@@ -45,14 +45,39 @@ export type RingsideAlertOutcome =
   | { status: 'steady' }
   | { status: 'error'; message: string };
 
+export interface TrialDayRow {
+  /** `trials.date`, YYYY-MM-DD. */
+  date: string;
+  /** IANA zone the trial runs in. */
+  timezone: string | null;
+  status: string | null;
+}
+
+/** Today's YYYY-MM-DD in `timeZone`; UTC when the zone is not one Intl knows. */
+function localDate(nowMs: number, timeZone: string | null): string {
+  try {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: timeZone ?? 'UTC' }).format(nowMs);
+  } catch {
+    return new Date(nowMs).toISOString().slice(0, 10);
+  }
+}
+
+/** A trial is live today when its date is today in its OWN zone and it is still on:
+ * upcoming or in progress, never cancelled or completed. */
+export function isLiveTrialToday(trial: TrialDayRow, nowMs: number): boolean {
+  if (trial.status !== 'upcoming' && trial.status !== 'in_progress') return false;
+  return trial.date === localDate(nowMs, trial.timezone);
+}
+
 /** HTML-escape a value that came from a probe. */
 function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, ch => `&#${ch.charCodeAt(0)};`);
 }
 
 /**
- * React to this run's ringside_conflicts check. Over its threshold (`fail`) while a show is
- * day today: raise the urgent row. Back under it (a proven `ok` only; a `warn` leaves the row, so a storm dipping for one
+ * React to this run's ringside_conflicts check. Over its threshold (`fail`) while a trial is
+ * live today: raise the urgent row. Back under it (a MEASURED `ok` only: a baseline or
+ * counter-reset `ok` proves nothing, and a `warn` leaves the row, so a storm dipping for one
  * window does not close it and re-page): resolve the row.
  * An unprovable result (the probe did not report the counter) neither raises nor resolves.
  * Never throws: the health snapshot must not fail because this did.
@@ -67,7 +92,9 @@ export async function runRingsideConflictAlert(
 
     if (check.status === 'warn') return { status: 'steady' };
     if (check.status !== 'fail') {
-      if (check.verification === 'unprovable') return { status: 'steady' };
+      if (check.verification === 'unprovable' || check.measured !== true) {
+        return { status: 'steady' };
+      }
       const count = await deps.resolveAlert(
         RINGSIDE_ALERT_SOURCE,
         RINGSIDE_ALERT_DEDUPE_KEY,
@@ -80,7 +107,7 @@ export async function runRingsideConflictAlert(
     if (typeof live === 'object') return { status: 'error', message: live.error };
     if (!live) return { status: 'no_show_day' };
 
-    await deps.raiseAlert(
+    const { insertOutcome } = await deps.raiseAlert(
       'Scoring conflicts during a live show',
       `<p>Ringside scoring conflicts are over the alert threshold while a show is on today.</p><p>${escapeHtml(check.detail)}</p><p>Open /admin/health for the live numbers.</p>`,
       {
@@ -98,7 +125,10 @@ export async function runRingsideConflictAlert(
         skipEmailOnDuplicate: true,
       }
     );
-    return { status: 'raised' };
+    if (insertOutcome === 'insert_failed') {
+      return { status: 'error', message: 'operator_alerts insert failed' };
+    }
+    return insertOutcome === 'deduped' ? { status: 'steady' } : { status: 'raised' };
   } catch (err) {
     return { status: 'error', message: err instanceof Error ? err.message : String(err) };
   }

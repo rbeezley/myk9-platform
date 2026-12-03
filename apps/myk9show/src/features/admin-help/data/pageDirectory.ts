@@ -263,9 +263,9 @@ export const pageDirectory: readonly PageEntry[] = [
   },
   {
     path: '/shows/:showId/results',
-    title: 'Results',
+    title: 'Finish',
     description:
-      "Verify, post and hide class results. To keep a whole show's results private, use Edit show.",
+      "What is left after the classes: judges' initials, Submit to the registry and Close the show. Classes are posted on Show Desk.",
     roles: [UserRole.SECRETARY, UserRole.SITE_ADMIN],
     classification: 'critical-path',
     category: 'Results',

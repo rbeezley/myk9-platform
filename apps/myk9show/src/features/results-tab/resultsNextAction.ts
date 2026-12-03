@@ -4,7 +4,7 @@
  * One pure function owns the answer, so the list's Status chip, its Next action
  * link, the "Needs me" filter and the detail's Primary work card cannot drift
  * apart. A class lives on Overview until scoring is complete, then on Results
- * (`docs/plan-results-tab-redesign.md`).
+ * (`docs/archive/plan-results-tab-redesign.md`).
  *
  * Part 2 (MYK9-1031) feeds the two stored facts that finish the flow, both read in
  * {@link deriveResultsPhase} and nowhere else: `verifiedAt` (checked against the paper) and

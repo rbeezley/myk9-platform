@@ -82,7 +82,7 @@ function printItem(
  * Where the judge's initials are recorded. Named on the step, because the step has no button of its
  * own (MYK9-2693, decision 2). PR 3 renames Results to Finish.
  */
-const INITIALS_PLACE = 'on Results';
+const INITIALS_PLACE = 'on Finish';
 export const SIGNATURE_DUE_DETAIL = `Recorded ${INITIALS_PLACE}, once for the judge's day`;
 
 /**

@@ -27,7 +27,8 @@ export interface ShowTabDef {
 export const SHOW_TABS: readonly ShowTabDef[] = [
   { id: 'overview', label: 'Show Desk', path: '' },
   { id: 'entries', label: 'Entry Forms', path: 'entries' },
-  { id: 'results', label: 'Results', path: 'results' },
+  // MYK9-2693: labelled Finish; the id and the `results` address stay.
+  { id: 'results', label: 'Finish', path: 'results' },
   { id: 'reports', label: 'Reports', path: 'reports' },
   { id: 'about', label: 'Details', path: 'about' },
 ];

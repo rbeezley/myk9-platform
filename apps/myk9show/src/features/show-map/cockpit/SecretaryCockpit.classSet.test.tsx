@@ -46,7 +46,7 @@ const renderAt = (search: string) =>
   });
 
 describe('SecretaryCockpit Finish class set (MYK9-2693)', () => {
-  it('lists only the classes a Finish line counted, opening each one\'s day, and says so', () => {
+  it("lists only the classes a Finish line counted, opening each one's day, and says so", () => {
     renderAt('?class=class-1,class-3');
 
     expect(screen.getByTestId('finish-class-set-notice')).toHaveTextContent(

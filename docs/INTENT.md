@@ -50,7 +50,7 @@ A secretary's work on one show runs in six phases. Each phase has one home in th
 | The day                  | Schedule, start a class, check-in, people at the show, access codes, incidents         | Overview cockpit; tools open one at a time from the Actions menu           |
 | A class, start to finish | Run order, scoring, complete, check, post, print                                       | Overview's focused class panel (paper scoring is its own page)             |
 | Paperwork                | What to print today; the full library                                                  | Overview's class checklist for today; Reports for the library              |
-| After                    | Judge initials once per judge per day, submit to the registry, close the show, money  | Finish tab (judge-day rows, Submit, Close); Financial Report in Reports    |
+| After                    | Judge initials once per judge per day, submit to the registry, close the show, money   | Finish tab (judge-day rows, Submit, Close); Financial Report in Reports    |
 
 Source: `docs/ia-review-secretary-show-workbench.md` § Mental Model Check, and the owner decisions on MYK9-953, MYK9-959 and the 2026-10-20 review.
 

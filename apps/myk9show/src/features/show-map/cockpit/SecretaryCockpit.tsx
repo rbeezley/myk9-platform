@@ -283,9 +283,7 @@ export function SecretaryCockpit({
 
       {isEveryClassComplete(snapshot.classes) && <CockpitResultsHandoff showId={snapshot.showId} />}
 
-      {classSetCount > 0 && (
-        <FinishClassSetNotice count={classSetCount} />
-      )}
+      {classSetCount > 0 && <FinishClassSetNotice count={classSetCount} />}
 
       {model.focusUnavailable && (
         <CarriedClassNotice name={model.focusUnavailable.name ?? undefined} />

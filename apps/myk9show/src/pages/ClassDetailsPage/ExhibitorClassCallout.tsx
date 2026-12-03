@@ -53,10 +53,16 @@ export function ExhibitorClassCallout({
     !!trialTimezone &&
     isTrialDayAhead(parseLocalDateString(trialDate.slice(0, 10)), trialTimezone, new Date());
 
-  return isAfterClass ? (
-    <YourResults entries={myEntries} />
-  ) : (
-    <YourDogsInClass entries={myEntries} futureDay={futureDay} />
+  if (!isAfterClass) return <YourDogsInClass entries={myEntries} futureDay={futureDay} />;
+
+  // A dog with no result yet stays a queue row; it never reads "Not qualified" (MYK9-2715).
+  const withResult = myEntries.filter(entry => entry.hasResult);
+  const pending = myEntries.filter(entry => !entry.hasResult);
+  return (
+    <>
+      <YourResults entries={withResult} />
+      {pending.length > 0 && <YourDogsInClass entries={pending} futureDay={futureDay} />}
+    </>
   );
 }
 

@@ -132,6 +132,26 @@ describe('ExhibitorClassCallout', () => {
     expect(screen.getByText('Not qualified')).toBeInTheDocument();
   });
 
+  // MYK9-2715: a dog with no result never reads "Not qualified"; it stays a queue row.
+  it('keeps a dog with no result in its queue row, with no "Not qualified" card', () => {
+    mockHook({
+      myEntries: [
+        makeEntry({
+          hasResult: true,
+          result: { isPreliminary: false, qualified: true, time: '00:38.2' },
+        }),
+        makeEntry({ entryId: 'e2', dogName: 'Daisy', queue: { kind: 'pulled' } }),
+      ],
+      isAfterClass: true,
+    });
+    render(<ExhibitorClassCallout classId="c1" />);
+    expect(screen.getByRole('region', { name: /your results/i })).toHaveTextContent('Maggie');
+    expect(screen.getByRole('region', { name: /your dogs in this class/i })).toHaveTextContent(
+      'Daisy'
+    );
+    expect(screen.queryByText('Not qualified')).not.toBeInTheDocument();
+  });
+
   it('shows placement pill for a placed qualifying result', () => {
     mockHook({
       myEntries: [

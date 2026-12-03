@@ -21,17 +21,17 @@ import { ShowAboutAccessCodesLink } from '@/components/shows/about/ShowAboutAcce
 import { useShowManagementOutlet } from '@/components/shows/ShowDetails/showManagementOutlet';
 
 /**
- * The About tab (MYK9-1683, MYK9-1608 part B): the show's facts and the publishing cards on a
+ * The Details tab (MYK9-1683, MYK9-1608 part B): the show's facts and the publishing cards on a
  * labelled tab, replacing the header chevron's panel. READ-ONLY by design: nothing here edits in
  * place, and it is not a revival of the Setup tab MYK9-957 deleted. Changing a fact is "Edit show".
  * Manager-only: the route (`ShowManagementSectionRoute`) admits no one else.
  *
- * INTENT: the publish cards' ONE home is About (owner decision, 2026-11-03; it was the Overview
+ * INTENT: the publish cards' ONE home is Details (owner decision, 2026-11-03; it was the Overview
  * tab, decision 2). They were an always-on row on every section, which put the same two cards in
  * front of a secretary who had navigated to Reports or Results to do something else. MYK9-1298
  * removed the header Actions menu's "Generate & publish premium" row on purpose: these cards are
  * the ONE publish verb, reached from the status-line nudge and the readiness line, which both
- * land here and scroll to the right card. The trade-off: off About there is no publish shortcut.
+ * land here and scroll to the right card. The trade-off: off Details there is no publish shortcut.
  */
 export default function ShowAboutPage() {
   const { show, canManageShow, judges, managerEntryCount } = useShowManagementOutlet();

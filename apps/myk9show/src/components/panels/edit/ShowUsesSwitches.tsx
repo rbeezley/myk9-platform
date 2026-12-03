@@ -63,7 +63,7 @@ const SHOW_USES_ROWS: readonly ShowUsesRow[] = [
     field: 'publishesOwnPremium',
     label: 'We publish our own premium list',
     description:
-      'Your club shares its own premium list, uploaded or linked on the About tab, so myK9 stops reminding you to publish one.',
+      'Your club shares its own premium list, uploaded or linked on the Details tab, so myK9 stops reminding you to publish one.',
     fallback: false,
   },
 ];

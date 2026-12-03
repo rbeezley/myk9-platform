@@ -9,7 +9,7 @@ import { BeforeYouCanPublishSection } from '../BeforeYouCanPublishSection';
 import { ReadyForShowDaySection } from '../ReadyForShowDaySection';
 
 // MYK9-2643: the "Before you can publish" and "<registry> still needs" lists live under the
-// Show Desk checklist lines, with the same wording and Fix it targets they had on the About tab.
+// Show Desk checklist lines, with the same wording and Fix it targets they had on the Details tab.
 const harness = vi.hoisted(() => ({
   officials: { data: undefined as unknown },
   committee: ['A', 'B', 'C'] as string[] | null,

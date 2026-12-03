@@ -102,7 +102,7 @@ function ReadyForShowDayContent({
   const show = useShowWithLiveUses(routeShow);
   const publishInfo = usePublishInfo(show.id, true);
   // MYK9-2643: the registry's missing premium facts, counted for the line and listed under it
-  // with each Fix it (they used to sit in boxes on the About tab).
+  // with each Fix it (they used to sit in boxes on the Details tab).
   const premiumRequirements = usePremiumRequirements(
     show,
     trials,

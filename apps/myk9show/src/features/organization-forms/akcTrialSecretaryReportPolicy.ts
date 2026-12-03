@@ -49,6 +49,11 @@ function isExcludedRun(entry: ReportEntry): boolean {
   const resultCode = normalize(entry.resultText);
   if (AKC_POST_CLOSING_WITHDRAWAL_CODES.has(resultCode)) return true;
 
+  // MYK9-2712: a secretary Withdraw stores the recognised code and only the notes as text, so the
+  // code decides first; the text fallback below still covers rows written before the code existed.
+  const reasonCode = normalize(entry.withdrawalReasonCode);
+  if (reasonCode === 'judge_change' || reasonCode === 'in_season') return true;
+
   const reason = normalize(entry.withdrawalReason);
   return (
     AKC_POST_CLOSING_WITHDRAWAL_CODES.has(reason) ||

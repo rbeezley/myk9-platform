@@ -106,7 +106,7 @@ export const EntryListCard: React.FC<EntryListCardProps> = ({
   const confirmWithdrawal = ({ code, notes }: WithdrawalReasonChoice) => {
     const entryId = withdrawalDialog.entryId;
     if (entryId) {
-      onStatusChange(entryId, EntryStatus.CANCELLED, notes || undefined, {
+      onStatusChange(entryId, EntryStatus.CANCELLED, notes, {
         withdrawalReasonCode: code,
       });
       // Withdrawn = refund due (April status model): chain straight into the

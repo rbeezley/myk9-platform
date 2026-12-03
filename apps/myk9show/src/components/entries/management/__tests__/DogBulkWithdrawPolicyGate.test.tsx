@@ -146,10 +146,10 @@ describe('Dog-level Withdraw: refund-policy gate (MYK9-1615)', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Withdraw Rex' })).toBeEnabled());
     await user.click(screen.getByRole('button', { name: 'Withdraw Rex' }));
     await waitFor(() => expect(onStatusChange).toHaveBeenCalledTimes(2));
-    expect(onStatusChange).toHaveBeenCalledWith('e1', EntryStatus.CANCELLED, undefined, {
+    expect(onStatusChange).toHaveBeenCalledWith('e1', EntryStatus.CANCELLED, '', {
       withdrawalReasonCode: 'in_season',
     });
-    expect(onStatusChange).toHaveBeenCalledWith('e2', EntryStatus.CANCELLED, undefined, {
+    expect(onStatusChange).toHaveBeenCalledWith('e2', EntryStatus.CANCELLED, '', {
       withdrawalReasonCode: 'in_season',
     });
     expect(invoke).not.toHaveBeenCalled();
@@ -168,7 +168,7 @@ describe('Dog-level Withdraw: refund-policy gate (MYK9-1615)', () => {
       await user.click(screen.getByRole('button', { name: 'Set refunds when approving' }));
       await user.click(screen.getByRole('button', { name: 'Withdraw Rex' }));
       await waitFor(() => expect(onStatusChange).toHaveBeenCalledTimes(2));
-      expect(onStatusChange).toHaveBeenCalledWith('e1', EntryStatus.CANCELLED, undefined, {
+      expect(onStatusChange).toHaveBeenCalledWith('e1', EntryStatus.CANCELLED, '', {
         withdrawalReasonCode: 'in_season',
       });
       expect(single).not.toHaveBeenCalled();
@@ -201,7 +201,7 @@ describe('Dog-level Withdraw: refund-policy gate (MYK9-1615)', () => {
     );
     await user.click(screen.getByRole('button', { name: 'Withdraw Rex' }));
     await waitFor(() => expect(onStatusChange).toHaveBeenCalledTimes(2));
-    expect(onStatusChange).toHaveBeenCalledWith('e1', EntryStatus.CANCELLED, undefined, {
+    expect(onStatusChange).toHaveBeenCalledWith('e1', EntryStatus.CANCELLED, '', {
       withdrawalReasonCode: 'in_season',
     });
     // Money stays with a person: no refund function runs.

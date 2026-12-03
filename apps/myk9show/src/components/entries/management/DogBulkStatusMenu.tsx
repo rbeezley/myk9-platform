@@ -88,7 +88,7 @@ export function DogBulkStatusMenu({ dogName, entries, onStatusChange }: DogBulkS
         dogName,
         entries: targets,
         onStatusChange,
-        ...(choice?.notes ? { withdrawalReason: choice.notes } : {}),
+        ...(choice ? { withdrawalReason: choice.notes } : {}),
         ...(choice ? { withdrawalReasonCode: choice.code } : {}),
       });
     } finally {

@@ -1,3 +1,4 @@
+import { resolveWithdrawalReasonCode } from './withdrawalReasonCodeRead';
 import { DEFAULT_TIMEOUT_MS, withTimeout } from '@myk9/core';
 import { supabase } from '../supabaseClient';
 import { chunk, ID_CHUNK_SIZE } from '@/utils/chunkIds';
@@ -331,7 +332,11 @@ export function toSecretaryEntry(
     withdrawal_reason: entry.withdrawalReason ?? entry.withdrawal_reason ?? null,
     // MYK9-632: from the side-read, not the replica — the column lives on
     // `entries` and the view the replica mirrors does not carry it.
-    withdrawal_reason_code: pullMetadata?.withdrawal_reason_code ?? null,
+    // A row with unsynced local work (or no side-read, offline) carries its own code on the replica.
+    withdrawal_reason_code: resolveWithdrawalReasonCode(
+      entry,
+      pullMetadata?.withdrawal_reason_code
+    ),
     withdrawn_at: pullMetadata?.withdrawn_at ?? null,
     payment_method: entry.paymentMethod ?? null,
     refund_amount: numberFrom(replicatedField(entry, 'refundAmount', 'refund_amount')),

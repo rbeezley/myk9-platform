@@ -114,6 +114,26 @@ describe('resolveAKCTrialSecretaryReportPolicy', () => {
     });
   });
 
+  // MYK9-2712: a secretary Withdraw stores the code and only the notes as text.
+  it('excludes a withdrawal by its reason code when the notes are empty', () => {
+    const result = resolveAKCTrialSecretaryReportPolicy('2026-06-12', [
+      entry({
+        id: 'judge-change',
+        entryStatus: 'withdrawn',
+        withdrawalReason: '',
+        withdrawalReasonCode: 'judge_change',
+      }),
+      entry({
+        id: 'in-season',
+        entryStatus: 'withdrawn',
+        withdrawalReason: undefined,
+        withdrawalReasonCode: 'in_season',
+      }),
+    ]);
+
+    expect(result).toMatchObject({ excludedRuns: 2, paidRuns: 0, formattedTotal: '0.00' });
+  });
+
   it('accepts official AIS and AJC result codes', () => {
     const result = resolveAKCTrialSecretaryReportPolicy('2026-06-12', [
       entry({ id: 'ais', resultText: 'AIS' }),

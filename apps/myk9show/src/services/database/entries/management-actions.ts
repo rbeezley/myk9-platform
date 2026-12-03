@@ -73,6 +73,7 @@ export async function executeStatusChange(
   const { changeSecretaryStatus, patchEntries } = adapters;
   const oldStatus = entry.entryStatus;
   const oldWithdrawalReason = entry.withdrawalReason;
+  const oldWithdrawalReasonCode = entry.withdrawalReasonCode;
   const oldCheckInByClassId = new Map(entry.classes.map(c => [c.id, c.checkInStatus]));
   // MYK9-1384: keep the optimistic row in step with what the write will store.
   const nextCheckInStatus = resolveCheckInStatusForTransition(mapStatusToDb(newStatus), {
@@ -140,6 +141,9 @@ export async function executeStatusChange(
                 : {}),
               ...(oldWithdrawalReason !== undefined
                 ? { withdrawalReason: oldWithdrawalReason }
+                : {}),
+              ...(withdrawalReasonCode !== undefined
+                ? { withdrawalReasonCode: oldWithdrawalReasonCode ?? null }
                 : {}),
             }
           : e

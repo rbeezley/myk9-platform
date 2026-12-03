@@ -284,16 +284,18 @@ The list holds every pulled and withdrawn entry, plus entries paid online that w
 
 ## 9 · Email your exhibitors
 
+> **Watch:** [How to email your exhibitors (1 min 37 s)](https://youtu.be/uyMa9jJRvGY)
+
 **Message Center**: the bell icon in the header.
 
-1. Open **Message Center** and choose **Compose**. The message box always opens empty, so a stray tap on Send never sends canned text.
-2. Choose who it goes to: **Everyone in show**, **A class**, or **Everyone checked in**. When you open it from a show's pages, that show is already picked.
-3. Optionally tap a ready-made message to start from (**Lunch ready**, **Ring paused**, **Results posted**, **Report to gate**, **Class delayed**), then edit the **Title** and **Message**.
-4. **Send push alert** is on for time-sensitive news. Turn it off to send quietly.
+1. Open **Message Center** and choose **Compose**. The **Compose show message** panel opens. If **Show** reads **Select a show**, pick the show first. The message box always opens empty, so a stray tap on Send never sends canned text.
+2. Under **Recipient**, choose **Everyone in show**, **A class**, or **Everyone checked in**. For **A class**, pick the class from the **Class** list, which shows each class's number of entries. When you open it from a show's pages, that show is already picked.
+3. Optionally tap a ready-made message to start from (**Lunch ready**, **Ring paused**, **Results posted**, **Report to gate**, **Class delayed**), then edit the **Message**. Only **Everyone in show** also has a **Title**.
+4. **Send push alert** starts on, for time-sensitive news. Turn it off to send quietly.
 5. Switch on **Also send by email** to reach exhibitors who do not have the app open or push turned on. Before you send, a line says how many people will get the email and names anyone with no email address on file.
 6. Choose **Send message**.
 
-If the message goes out in the app but the email does not, the box says so, nothing is sent twice, and your text stays so you can look at **Email delivery history** (also on **Details**) before trying again.
+If an email fails, a note says so, links to **See Email delivery history**, and keeps your text.
 
 The **Show messages** tab of Message Center lists the show's announcements and messages. Once it has some, a **Search messages** box and a sort (**Newest first**, **Oldest first**, **Priority**, **Unread first**) sit above it, and **Unread only** narrows it to what you have not read.
 
@@ -489,7 +491,7 @@ Per dog, record the result (Q, NQ, ABS, EX or DQ), the search time, and any faul
 1. **Record coin flip** appears only when dogs finished tied for a ribbon. Flip, say who won, then check the scores. With no tie, the class skips this step.
 2. **Check scores** (the card reads **Post the results**): look the scores over, fix anything that is off, then choose **Post results**. That saves your check and makes the scores visible to exhibitors. Exhibitors see them marked **preliminary** until the judge initials (step 4). If scores change after posting, the card reads **Confirm the scores** and the button **Confirm scores**.
 3. **Print the results sheet and result labels.** Each has its own row under **Then**. **Print** opens the report. Press **Print** there, then choose **Mark printed** on the message that appears. You can also choose **Record as printed** on the row and confirm.
-4. **Record the judge's initials** (a signature for UKC and ASCA) under **Judge sign-off**. The judge initials once for the whole day, not once per class. Choose **Print marked catalog**, have the judge initial it, then choose **Record initials: _judge_, _day_** (**Record signature: _judge_, _day_** for UKC and ASCA). That button appears once every class the judge ran that day is finished and at least one unsigned class is marked complete. It records only the classes marked complete. If a class in the list reads **Mark complete first**, mark it complete on **Show Desk** before you record, or it stays unsigned.
+4. **Record the judge's initials** (a signature for UKC and ASCA) on the judge's row in the judges list, above the class list. There is one row per judge per day, because the judge initials once for the whole day, not once per class. While the judge is still judging, the row offers **Print results so far**. Once their last class of the day is finished it offers **Print results for initials**: print it, have the judge initial it, then choose **Record initials** (**Record signature** for UKC and ASCA). It records only the classes marked complete. If a class under the row reads **Mark complete first**, mark it complete on **Show Desk** before you record, or it stays unsigned. Once recorded, the row offers **Judge's record**.
 5. The class then reads **Done**.
 
 A posted class also shows **Hide results**. It takes the class back out of exhibitors' view until you post it again, and it needs a connection. Someone who already has the results open keeps seeing them until they restart the app.

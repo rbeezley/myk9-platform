@@ -23,7 +23,7 @@ import { CREATE_SHOW_WIZARD_ROLES } from './createShowWizardAccess';
 import { SuspenseWrapper } from './utils/SuspenseWrapper';
 import { useShowStore } from '@/store/showStore';
 import { useToastStore } from '@/store/toastStore';
-import { LegacySecretaryShowRedirect, SECRETARY_LINK_STATE_KEY } from '@/routes/showRouteRedirects';
+import { LegacySecretaryShowRedirect, ShowEditRedirect } from '@/routes/showRouteRedirects';
 import { getEntryManagementHref } from '@/features/entry-operations/entryAttentionRoutes';
 
 // Secretary Dashboard (replaces old PipelineDashboard)
@@ -55,26 +55,6 @@ const PaperScoresheetPage = lazyWithRetry(() =>
 const ScoresheetPage = lazyWithRetry(() =>
   import('@/pages/scoring/ScoresheetPage').then(m => ({ default: m.ScoresheetPage }))
 );
-
-const ShowEditRedirect = () => {
-  const { showId } = useParams<{ showId: string }>();
-  const { search } = useLocation();
-
-  if (!showId) {
-    return <Navigate to="/shows" replace />;
-  }
-
-  const searchParams = new URLSearchParams(search);
-  searchParams.set('edit', 'true');
-
-  return (
-    <Navigate
-      to={`/shows/${showId}?${searchParams.toString()}`}
-      replace
-      state={{ [SECRETARY_LINK_STATE_KEY]: true }}
-    />
-  );
-};
 
 const peopleRouteElement = (
   <ProtectedRoute requiredRole={PEOPLE_ROUTE_ROLES}>

@@ -36,3 +36,23 @@ export function LegacySecretaryShowRedirect({ subPath }: LegacySecretaryShowRedi
     />
   );
 }
+
+export const ShowEditRedirect = () => {
+  const { showId } = useParams<{ showId: string }>();
+  const { search } = useLocation();
+
+  if (!showId) {
+    return <Navigate to="/shows" replace />;
+  }
+
+  const searchParams = new URLSearchParams(search);
+  searchParams.set('edit', 'true');
+
+  return (
+    <Navigate
+      to={`/shows/${showId}?${searchParams.toString()}`}
+      replace
+      state={{ [SECRETARY_LINK_STATE_KEY]: true }}
+    />
+  );
+};

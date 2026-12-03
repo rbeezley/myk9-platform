@@ -89,7 +89,11 @@ export function useArmbandLabelData(showId: string | undefined): ArmbandLabelDat
       return data ?? [];
     },
     enabled: !!showId,
-    staleTime: 2 * 60 * 1000,
+    // MYK9-2684: a pull, withdrawal or move changes who gets a label, and many screens make those
+    // changes. Reading fresh each time the labels open keeps the print honest without every one
+    // of those writers having to know about this read.
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
 
   // MYK9-1162: no label for an entry awaiting a registration number. The flag is

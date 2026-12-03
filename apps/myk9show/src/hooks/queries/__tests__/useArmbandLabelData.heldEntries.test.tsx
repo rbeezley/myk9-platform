@@ -127,6 +127,25 @@ describe('useArmbandLabelData entries awaiting a registration number', () => {
     expect(listLabelDogs(result.current.entries).map(dog => dog.armband)).toEqual([101, 102, 107]);
   });
 
+  it('reads fresh each time the labels open, so a dog pulled since the last open gets no label', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const shared = ({ children }: { children: React.ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const dog = { call_name: 'Rosie', owner: null };
+    const day = { id: 'c1', trial: { id: 't1', date: '2025-06-11' } };
+    state.extraRows = [{ id: 'p', dog_id: 'd4', armband: 105, dog, class: day }];
+    const first = renderHook(() => useArmbandLabelData('show-1'), { wrapper: shared });
+    await waitFor(() => expect(first.result.current.entries.map(e => e.id)).toContain('p'));
+    first.unmount();
+
+    state.extraRows = [
+      { id: 'p', dog_id: 'd4', armband: 105, check_in_status: 'pulled', dog, class: day },
+    ];
+    const second = renderHook(() => useArmbandLabelData('show-1'), { wrapper: shared });
+    await waitFor(() => expect(second.result.current.entries.map(e => e.id)).not.toContain('p'));
+  });
+
   it('withholds nothing when the flag cannot be read', async () => {
     state.held = { data: null, error: { message: 'column does not exist' } };
     expect(await labelIds()).toEqual(['ok', 'held']);

@@ -1,6 +1,6 @@
 import type { ArmbandRange } from './armbandSelection';
 
-/** Query-key prefix of the label entries read; a status change refreshes it (MYK9-2684). */
+/** Query-key prefix of the label entries read, which refetches each time the labels open (MYK9-2684). */
 export const ARMBAND_LABEL_ENTRIES_KEY = ['armband-label-entries'] as const;
 
 export interface ArmbandLabelEntry {

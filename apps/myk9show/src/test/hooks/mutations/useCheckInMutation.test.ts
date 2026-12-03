@@ -161,17 +161,6 @@ describe('useCheckInMutation', () => {
     });
   });
 
-  it('refreshes the armband label entries read after a check-in, so a pulled dog gets no label', async () => {
-    queryClient.setQueryData(['armband-label-entries', 'show-1'], [{ id: 'entry-1' }]);
-    const { result } = renderHook(() => useCheckInMutation(), { wrapper });
-    await act(async () => {
-      await result.current.mutateAsync({ entryId: 'entry-1', newStatus: 'pulled' });
-    });
-    expect(queryClient.getQueryState(['armband-label-entries', 'show-1'])?.isInvalidated).toBe(
-      true
-    );
-  });
-
   it('should optimistically update cached ShowDayClass arrays', async () => {
     // Pre-populate cache with mock data
     const classes = [createMockClass({ entryId: 'entry-1', entryStatus: 'no-status' })];

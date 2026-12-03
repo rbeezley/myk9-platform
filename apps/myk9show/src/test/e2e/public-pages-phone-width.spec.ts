@@ -1,0 +1,202 @@
+import { expect, test, type Page } from '@playwright/test';
+import { createClient } from '@supabase/supabase-js';
+import { expectNoHorizontalOverflow } from './helpers/horizontalOverflow';
+import { fulfillRows } from './helpers/postgrestRoute';
+
+/**
+ * MYK9-2726: signed out at 390x844, Find Shows (`/shows`) measured scrollWidth 455 because the
+ * Export CSV button and the four view buttons shared one row that did not wrap, and the public
+ * show page measured 548 with its Entry details values cut off. Only rendered geometry sees both.
+ *
+ * Read-only, no sign-in: the public show page is opened for any published show with a class, and
+ * every `shows` REST response for it is rewritten in flight to report each style in turn, for this
+ * browser context only (same technique as banner-sticky-cta.spec.ts). No database write.
+ */
+const SUPABASE_URL = process.env.VITE_SUPABASE_URL ?? '';
+const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY ?? '';
+const PHONE = { width: 390, height: 844 } as const;
+
+const STYLES = [
+  'monogram',
+  'headline',
+  'heritage',
+  'banner',
+  'gazette',
+  'magazine',
+  'poster',
+  'fieldGuide',
+] as const;
+
+test.use({ viewport: PHONE });
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const isoDay = (offsetDays: number) =>
+  new Date(Date.now() + offsetDays * DAY_MS).toISOString().slice(0, 10);
+
+function fixtureShow(index: number) {
+  return {
+    id: `a2a2a2a2-0000-0000-0000-00000000000${index + 1}`,
+    name: `Phone Width Fixture Trial ${index + 1}`,
+    organization: 'UKC',
+    status: 'published',
+    online_entries_enabled: true,
+    entry_open_date: isoDay(-1),
+    entry_close_date: isoDay(60),
+    start_date: isoDay(70 + index),
+    end_date: isoDay(71 + index),
+    location: 'Omaha, NE',
+    latitude: 41.2565,
+    longitude: -95.9345,
+    club_id: 'b2b2b2b2-0000-0000-0000-000000000001',
+    deleted_at: null,
+    club: { name: 'Phone Width Fixture Club', address: null, email: null },
+    trials: [],
+  };
+}
+
+/**
+ * Hermetic: the signed-out shows read is answered from fixture shows, because the real guest read
+ * hides every show of an `is_demo` club, which is all the isolated seed holds. Every other
+ * PostgREST read gets an empty answer, so nothing reaches a real backend.
+ */
+async function routeFixtureShows(page: Page) {
+  await page.route('**/rest/v1/**', route => fulfillRows(route, []));
+  await page.route('**/rest/v1/shows?*', route => {
+    if (route.request().method() === 'GET' && route.request().url().includes('clubs')) {
+      return fulfillRows(route, [0, 1, 2].map(fixtureShow));
+    }
+    return fulfillRows(route, []);
+  });
+}
+
+test('Find Shows has no horizontal scroll and every view button is on screen at 390px (MYK9-2726)', async ({
+  page,
+}) => {
+  test.setTimeout(200_000);
+  await routeFixtureShows(page);
+  await page.goto('/shows', { waitUntil: 'domcontentloaded', timeout: 200_000 });
+  // Positive control: the view toggle rendered, and so does the Export CSV button beside it.
+  const buttons = ['Cards view', 'Table view', 'Calendar view', 'Map view'].map(name =>
+    page.getByRole('button', { name: new RegExp(`^${name}`, 'i') })
+  );
+  for (const button of buttons) await expect(button).toBeVisible({ timeout: 60_000 });
+  // The guest-only Export CSV button sits in the same row and shows once the list has a show.
+  await expect(page.getByRole('button', { name: 'Export CSV' })).toBeVisible({ timeout: 60_000 });
+  await page.waitForTimeout(1500);
+
+  for (const button of buttons) {
+    const box = await button.boundingBox();
+    expect(box, 'view button must render').not.toBeNull();
+    expect(box!.x, 'view button starts inside the viewport').toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width, 'view button ends inside the viewport').toBeLessThanOrEqual(
+      PHONE.width
+    );
+  }
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+    'document scrollWidth must fit the 390px viewport'
+  ).toBeLessThanOrEqual(PHONE.width);
+  await expectNoHorizontalOverflow(page, 'Find Shows');
+});
+
+async function pickPublishedShowId(): Promise<string> {
+  const anon = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false } });
+  const { data, error } = await anon
+    .from('shows')
+    .select('id, trials!inner(id, classes!inner(id))')
+    .eq('status', 'published')
+    .is('deleted_at', null)
+    .limit(1);
+  expect(error, 'reading a published show with classes must not error').toBeNull();
+  expect(data?.length, 'needs one published show with a class to pick from').toBeGreaterThan(0);
+  return data![0].id as string;
+}
+
+async function openShowAsStyle(page: Page, showId: string, style: (typeof STYLES)[number]) {
+  await page.route('**/rest/v1/shows*', async route => {
+    const response = await route.fetch();
+    let body: unknown;
+    try {
+      body = await response.json();
+    } catch {
+      await route.fulfill({ response });
+      return;
+    }
+    const force = (row: unknown) => {
+      if (!row || typeof row !== 'object' || (row as { id?: unknown }).id !== showId) return;
+      const r = row as Record<string, unknown>;
+      r.style = style;
+      r.landing_style = style;
+      r.experience_is_published = false;
+      r.experience_published_style = null;
+    };
+    if (Array.isArray(body)) body.forEach(force);
+    else force(body);
+    await route.fulfill({ response, json: body });
+  });
+  await page.goto(`/shows/${showId}`, { waitUntil: 'domcontentloaded', timeout: 200_000 });
+}
+
+/** Value cells of the Entry details / particulars list: `td`s, `dd`s and Monogram's value spans, with text. */
+async function clippedEntryDetailValues(page: Page) {
+  return page.evaluate(() => {
+    const vw = document.documentElement.clientWidth;
+    const section =
+      document.querySelector('#particulars') ??
+      document.querySelector('[id="§02"]') ??
+      document.querySelector('.mg-particulars') ??
+      document.querySelector('main');
+    const values = [
+      ...(section?.querySelectorAll<HTMLElement>('td, dd, .mg-particulars__row > :last-child') ??
+        []),
+    ].filter(el => (el.textContent ?? '').trim() && el.getBoundingClientRect().width > 0);
+    const clipped: string[] = [];
+    for (const el of values) {
+      const r = el.getBoundingClientRect();
+      const label = `${el.tagName} "${(el.textContent ?? '').trim().slice(0, 40)}"`;
+      if (r.left < -0.5 || r.right > vw + 0.5) clipped.push(`${label} outside viewport`);
+      if (el.scrollWidth > el.clientWidth + 1) clipped.push(`${label} cut off inside itself`);
+      for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+        if (getComputedStyle(a).overflowX === 'visible') continue;
+        const ar = a.getBoundingClientRect();
+        if (r.right > ar.right + 0.5 || r.left < ar.left - 0.5) {
+          clipped.push(`${label} clipped by ${a.tagName}`);
+          break;
+        }
+      }
+    }
+    return { count: values.length, clipped };
+  });
+}
+
+for (const style of STYLES) {
+  test(`public show page in ${style} style fits 390px with readable Entry details (MYK9-2726)`, async ({
+    page,
+  }) => {
+    test.setTimeout(150_000);
+    test.skip(
+      !SUPABASE_URL || !SUPABASE_ANON_KEY,
+      'Needs VITE_SUPABASE_URL + VITE_SUPABASE_ANON_KEY (apps/myk9show/.env).'
+    );
+    await openShowAsStyle(page, await pickPublishedShowId(), style);
+    // Positive control: the styled page rendered with a particulars list to measure.
+    await expect
+      .poll(async () => (await clippedEntryDetailValues(page)).count, { timeout: 200_000 })
+      .toBeGreaterThan(0);
+    // Some styles slide their sections in; measure once the page has settled, not mid-animation.
+    await expect
+      .poll(
+        () =>
+          page.evaluate(
+            () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+          ),
+        { timeout: 15_000 }
+      )
+      .toBeLessThanOrEqual(1)
+      .catch(() => undefined);
+
+    const { clipped } = await clippedEntryDetailValues(page);
+    expect(clipped, 'every Entry details value is fully readable').toEqual([]);
+    await expectNoHorizontalOverflow(page, `${style} show page`);
+  });
+}

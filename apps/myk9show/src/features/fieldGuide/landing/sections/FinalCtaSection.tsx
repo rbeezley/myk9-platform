@@ -58,6 +58,7 @@ export function FinalCtaSection({
       style={{ fontFamily: FIELD_GUIDE_BODY_FAMILY }}
     >
       <div
+        className="fg-final-grid"
         style={{
           maxWidth: fieldGuideSpacing.contentMax,
           margin: '0 auto',

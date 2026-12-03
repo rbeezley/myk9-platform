@@ -110,7 +110,9 @@ export function ListResultLine({
           Select all {plural(shown, noun)}
         </button>
       )}
-      {children && <div className="ml-auto flex items-center gap-2">{children}</div>}
+      {children && (
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">{children}</div>
+      )}
     </div>
   );
 }

@@ -189,6 +189,46 @@
   [data-banner] .bn-subbar {
     padding: 10px 16px !important;
   }
+
+  /* MYK9-2726: particulars reflow as label over value instead of scrolling sideways, so no value
+     is cut off. The cells carry inline widths and padding, hence !important. */
+  [data-banner] .landing-table-scroll > table {
+    min-width: 0;
+  }
+
+  [data-banner] .landing-table-scroll table,
+  [data-banner] .landing-table-scroll tbody,
+  [data-banner] .landing-table-scroll tr,
+  [data-banner] .landing-table-scroll td {
+    display: block;
+    width: auto !important;
+  }
+
+  [data-banner] .landing-table-scroll td {
+    overflow-wrap: anywhere;
+  }
+
+  [data-banner] .landing-table-scroll td:first-child {
+    padding: 14px 0 0 !important;
+  }
+
+  [data-banner] .landing-table-scroll td:last-child {
+    padding: 4px 0 14px !important;
+  }
+
+  /* Fee cells stack: four columns at 185px each pushed the page past the phone edge. */
+  [data-banner] .bn-fee-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  [data-banner] .bn-fee {
+    border-right: none !important;
+    border-bottom: 1px solid #d8d8d4;
+  }
+
+  [data-banner] .bn-fee:last-child {
+    border-bottom: none;
+  }
 }
 
 /* Section reveal — children get `.in` once the IntersectionObserver fires;

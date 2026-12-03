@@ -523,6 +523,40 @@
     padding: 40px 20px;
   }
 
+  /* MYK9-2726: the 120px folio column plus its gap left the heading about 190px on a phone. */
+  [data-headline] .hd-section-head {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  [data-headline] .hd-h2 {
+    font-size: 40px;
+    overflow-wrap: anywhere;
+  }
+
+  /* Entry details reflow as label over value, so no value hides behind a sideways scroll. */
+  [data-headline] .landing-table-scroll > table {
+    min-width: 0;
+  }
+
+  [data-headline] .hd-detail-table,
+  [data-headline] .hd-detail-table tbody,
+  [data-headline] .hd-detail-table tr,
+  [data-headline] .hd-detail-table th,
+  [data-headline] .hd-detail-table td {
+    display: block;
+    width: auto;
+  }
+
+  [data-headline] .hd-detail-table th {
+    padding: 14px 0 0;
+  }
+
+  [data-headline] .hd-detail-table td {
+    padding: 4px 0 14px;
+    overflow-wrap: anywhere;
+  }
+
   [data-headline] .hd-title {
     font-size: 48px;
     line-height: 1;

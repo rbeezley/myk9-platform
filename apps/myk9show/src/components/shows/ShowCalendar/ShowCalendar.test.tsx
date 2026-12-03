@@ -102,4 +102,15 @@ describe('ShowCalendar', () => {
 
     expect(navigateMock).toHaveBeenCalledWith('/shows/show-1');
   });
+
+  // MYK9-2727: the popup had a second "Enter This Show" button that did nothing. View Details
+  // is the one way into the show.
+  it('offers View Details as the only way into the show', () => {
+    render(<ShowCalendar shows={[makeShow({ id: 'show-1' })]} />);
+
+    openDetailsDialog('Spring Agility Trial');
+
+    expect(screen.getByRole('button', { name: /view details/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /enter this show/i })).not.toBeInTheDocument();
+  });
 });

@@ -115,6 +115,18 @@ describe('countCatalogClass (the AKC XML rule, MYK9-2719)', () => {
     expect(resolveCatalogResult(entry({ checkInStatus: 'pulled' }))).toBe('ABS');
   });
 
+  it('prints ABS with no old placement for a pulled dog that was placed before', () => {
+    const pulled = entry({ checkInStatus: 'pulled', finalPlacement: 1 });
+    expect(resolveCatalogResult(pulled)).toBe('ABS');
+    expect(catalogPlacement(pulled)).toBe('');
+  });
+
+  it('prints ABS with no old placement for a scratched dog marked absent that was placed before', () => {
+    const scratched = entry({ entryStatus: 'absent', resultText: 'absent', finalPlacement: 2 });
+    expect(resolveCatalogResult(scratched)).toBe('ABS');
+    expect(catalogPlacement(scratched)).toBe('');
+  });
+
   it('counts a withdrawal recorded as a result as withdrawn, not competing', () => {
     expect(
       countCatalogClass([

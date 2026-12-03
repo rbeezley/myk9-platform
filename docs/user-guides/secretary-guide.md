@@ -345,7 +345,7 @@ To put one dog in a specific spot, drag it. In the class's entries list, each do
 
 ![Reports page with Check-in Sheet chosen and the trial, class and sort controls](../screenshots/S-12.png)
 
-Printing here does not record the sheet as printed, because the app cannot tell whether paper came out. Once the sheet is in your hand, choose **Mark printed** on the notice that appears after printing. If the print failed, close the notice and print again.
+To have the class checklist track what you printed, print the class's sheets from **Show Desk** instead (card 14).
 
 ## 13 · Print scoresheets
 

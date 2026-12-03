@@ -21,23 +21,27 @@ If you're coming from paper entries or mySWT, the main change is that entries, p
 
 ## Section 1 — Find a Show
 
-No account needed to browse. Go to myK9Show and open the shows list. If you are signed in, tap **Enter a Show** at the top of **My Shows** to get there.
+> **Watch:** [How to find a show (1 min 43 s)](https://youtu.be/zOYfTAR1ALM)
 
-![E-01: Shows list — upcoming shows with "Accepting Entries" and "Closing Soon" badges](../screenshots/E-01.png)
+No account needed to browse. On myK9Show, click **Find a show**. If you are signed in, tap **Enter a Show** at the top of **My Shows** to get there.
 
-Each show card shows the name, sanctioning organization, dates, entry deadline, and status:
+![E-01: Shows list — an upcoming show with an "Accepting Entries" badge](../screenshots/E-01.png)
 
-| Badge             | Meaning                                  |
-| ----------------- | ---------------------------------------- |
-| Accepting Entries | Entry window is open — you can enter now |
-| Closing Soon      | Entry deadline is within 7 days          |
-| Entries Closed    | Entry window has passed                  |
+**Find Shows** lists upcoming shows, soonest first. Search by name, place or registry, or click a month to see only that month's shows. **Map** shows only shows whose venue has a map pin; the other views list every show.
 
-Click any show to open its detail page — trial schedule, classes offered, entry fee, and deadline.
+Each show card shows the name, club, dates, venue, entry fee, registry and entry status:
 
-![E-02: Show detail page — "Enter This Show" button visible](../screenshots/E-02.png)
+| Badge             | Meaning                                                             |
+| ----------------- | ------------------------------------------------------------------- |
+| Accepting Entries | Entry window is open — you can enter now                            |
+| Closes in N days  | Entries close in 7 days or less (**Closes Today!** on the last day) |
+| Entries Closed    | Entry window has passed                                             |
 
-When you're ready to enter, click **Enter This Show**. If you already have entries in this show, the button reads **Add Entry** instead. If you don't have an account yet, you'll be prompted to create one (Section 2).
+Click any show to open its page: dates, venue, judges, entry fees, and when entries close.
+
+![E-02: Show page — "Enter this show" button visible](../screenshots/E-02.png)
+
+When you're ready to enter, click **Enter this show**. If you already have entries in this show, the button reads **Add Entry** instead. If you're not signed in, you're asked to sign in first. No account yet? Choose **Create account** (Section 2).
 
 ---
 
@@ -139,14 +143,16 @@ To leave a waitlist, open **My Shows**, find the dog under **My Waitlist Positio
 
 ## Section 5 — Track Your Entry
 
-Go to **My Shows** in the navigation to see all your entries. The page is one column: a **Today** section for a show running today, then **Upcoming shows**, soonest first, each with your dogs and their classes inline. Finished shows sit in a collapsed **Past shows** section at the bottom. Open it to see them.
+> **Watch:** [How to track your entry (1 min 47 s)](https://youtu.be/pBGfCX3VTk4)
+
+Go to **My Shows** in the navigation to see all your entries. The page is one column: a **Today** section for a show running today, then **Upcoming shows**, soonest first, each with your dogs and their classes inline. Finished shows sit in a collapsed **Past shows** section at the bottom. Open it to see them. Once you have entries at three or more shows, **Class entries** above the list narrows it by when (All, Upcoming, Completed) and by status (Any status, Pending, Accepted, Waitlist). On a phone, **My Dogs** is at the bottom of the page.
 
 ![E-11: My Shows — an upcoming show with its Actions menu open](../screenshots/E-11.png)
 
 ![E-09: My Shows — entry with Pending review status](../screenshots/E-09.png)
 ![E-10: My Shows — entry with Accepted status](../screenshots/E-10.png)
 
-Each show has an **Actions** menu: **Add Entry**, **Change handler or jump height**, **Receipts**, **Add to calendar**, **Message the show secretary** and **View show page**. Items that do not apply to that show are left out.
+Each show has an **Actions** menu (on a phone, the **…** button): **Add entry**, **Change handler or jump height**, **Receipts**, **Add to calendar**, **Message the show secretary** and **View show page**. Items that do not apply to that show are left out.
 
 **Status meanings:**
 
@@ -158,9 +164,9 @@ Each show has an **Actions** menu: **Add Entry**, **Change handler or jump heigh
 | **Information needed** | The secretary needs something from you              |
 | **Declined**           | Your entry was not approved — contact the secretary |
 
-**When the status changes to Accepted,** you'll receive a push notification (if notifications are enabled on your device).
+When your entry is accepted, you get a confirmation email, if the show sends emails.
 
-**Unpaid entries:** Each show lists what you owe for that show, with its own **Pay** button showing the amount. Your entry is reserved but payment didn't complete. Tap **Pay** to return to checkout before the deadline.
+**Unpaid entries:** A show you still owe for says so, with the amount due and its own **Pay** button. Tap **Pay** to finish paying. The service fee is shown before you pay.
 
 ---
 

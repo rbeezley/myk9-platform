@@ -339,13 +339,19 @@ To put one dog in a specific spot, drag it. In the class's entries list, each do
 
 ## 12 · Print check-in sheets
 
-**Reports → Check-in Sheet.** Scope it to a trial or a single class, then print. Columns are Gate Order, Armband, Call Name, Breed, and Handler. **Order** is the dog's position on the sheet (1, 2, 3 and so on), counted for each class.
+> **Watch:** [How to print check-in sheets and scoresheets (1 min 40 s)](https://youtu.be/oE4_EAOAz14)
+
+**Reports → Check-in Sheet.** Scope it to a trial or a single class, then print. Columns are Gate, Order, Armband, Call Name, Breed, and Handler; sort by **Run Order** or **Armband #**. **Order** is the dog's position on the sheet (1, 2, 3 and so on), counted for each class.
 
 ![Reports page with Check-in Sheet chosen and the trial, class and sort controls](../screenshots/S-12.png)
 
+To have the class checklist track what you printed, print the class's sheets from **Show Desk** instead (card 14).
+
 ## 13 · Print scoresheets
 
-**Reports → Score Sheet.** One page per dog, with the registry's own fault and scoring layout.
+> **Watch:** [How to print check-in sheets and scoresheets (1 min 40 s)](https://youtu.be/oE4_EAOAz14) Scoresheets are the second half.
+
+**Reports → Score Sheet.** Each dog gets its own scoresheet, titled for the trial's registry.
 
 > Your registry may have its own named version — **UKC Nosework Trial Score Sheet**, **ASCA Scent Detection Score Sheet**. Pick the one matching the trial's registry.
 

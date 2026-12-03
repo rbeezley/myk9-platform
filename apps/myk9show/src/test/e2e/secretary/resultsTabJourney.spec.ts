@@ -14,7 +14,7 @@ import { signInAsSecretary } from '../helpers/testUsers';
 /**
  * Suite category: nightly (stateful, seeded Playwright Regression only).
  *
- * MYK9-1031, plan-results-tab-redesign Phase 7: ONE secretary journey through the Results tab on
+ * MYK9-1031, plan-results-tab-redesign Phase 7 (class steps on Show Desk since MYK9-2693): ONE secretary journey through a finished class and the Finish page on
  * the show-day fixture show (`seed_demo_restore_show_day_fixture`, MYK9-731):
  *
  *   scored class -> checked and released with one tap -> hidden and released again -> results sheet and result labels printed -> judge
@@ -44,6 +44,7 @@ const FIXTURE_ID_CEILING = 'dededede-0000-0000-0731-ffffffffffff';
 
 interface FixtureClassRow {
   id: string;
+  trial_id: string;
   trials: { show_id: string; date: string };
 }
 
@@ -64,11 +65,11 @@ async function findFixtureClass(page: Page, auth: RestAuth, today: string) {
   const classes = await requireRead<FixtureClassRow>(
     page,
     auth,
-    `classes?select=id,trials!inner(show_id,date)&trials.show_id=in.(${showIds.join(',')})&trials.date=eq.${today}&name=eq.${encodeURIComponent(CLASS_NAME)}&limit=1`
+    `classes?select=id,trial_id,trials!inner(show_id,date)&trials.show_id=in.(${showIds.join(',')})&trials.date=eq.${today}&name=eq.${encodeURIComponent(CLASS_NAME)}&limit=1`
   );
   const target = classes[0];
   if (!target) dataAbsent(`the fixture has no ${CLASS_NAME} dated ${today} (${FIXTURE_TIME_ZONE})`);
-  return { showId: target.trials.show_id, classId: target.id };
+  return { showId: target.trials.show_id, classId: target.id, trialId: target.trial_id };
 }
 
 /**
@@ -104,19 +105,20 @@ async function scoreFromPaper(page: Page, classId: string) {
   await expect(page.getByText('2 of 2 scored').first()).toBeVisible({ timeout: 20_000 });
 }
 
-/** Follow a paperwork row's Print link to Reports, print, and record it as printed. */
-async function printFromResults(page: Page, detail: Locator, label: string, reportId: string) {
-  const row = paperworkRow(detail, label);
-  await expect(row.getByText('Not confirmed printed')).toBeVisible({ timeout: 20_000 });
-  // MYK9-1215: the bottom-right toasts ("Scores checked", "Results posted") dock on top of
-  // this row's Print link at 1280x720. A click that lands as they shift hits the toast, which
-  // hover-pauses and expands the stack, so the link never fires and the toasts never leave
-  // (both failing runs' screenshots show the stack still up 15s later). Click only once clear,
-  // with the pointer parked off the stack first: a hovered stack pauses its own timers.
-  // Kept until a green Playwright Regression run proves the MYK9-1217 clearance.
+/**
+ * Print one of the class's sheets from its report and record it as printed. MYK9-2693: Show Desk
+ * prints in its own panel, so this goes to the report by its address, the one the panel's Print
+ * button reaches too, and records the print there.
+ */
+async function printFromReport(page: Page, reportUrl: string, reportId: string) {
+  // MYK9-1215: the bottom-right toasts ("Scores checked", "Results posted") dock over the
+  // page's buttons at 1280x720. A click that lands as they shift hits the toast, which
+  // hover-pauses and expands the stack, so the button never fires and the toasts never leave.
+  // Click only once clear, with the pointer parked off the stack first: a hovered stack pauses
+  // its own timers.
+  await page.goto(reportUrl, { waitUntil: 'domcontentloaded' });
   await page.mouse.move(0, 0);
   await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 15_000 });
-  await row.getByRole('link', { name: /Print/ }).click();
   await expect(page).toHaveURL(new RegExp(`/reports\\?.*report=${reportId}`));
   const printButton = page.getByRole('button', { name: 'Print', exact: true });
   await expect(printButton).toBeVisible({ timeout: 30_000 });
@@ -131,9 +133,29 @@ async function printFromResults(page: Page, detail: Locator, label: string, repo
   await expect(page.getByText('Marked as printed.').first()).toBeVisible({ timeout: 15_000 });
 }
 
-/** Rows of the "Then" list: one paperwork row per report, found by its label. */
-function paperworkRow(detail: Locator, label: string): Locator {
-  return detail.locator('li').filter({ hasText: label }).last();
+/**
+ * A paperwork row of the class's print records on Show Desk, found by its label: the smallest
+ * block holding both the label and the row's print line ("Printed ..." or "Not confirmed printed").
+ */
+function paperworkRow(page: Page, label: string): Locator {
+  return page
+    .locator('div')
+    .filter({ has: page.getByText(label, { exact: true }) })
+    .filter({ hasText: /Printed |Not confirmed printed/ })
+    .last();
+}
+
+/** The class's print records are folded under a summary; open them. */
+async function openPrintRecords(page: Page) {
+  const summary = page.locator('summary').filter({ hasText: /print records/i });
+  if (
+    !(await page
+      .locator('details[open] > summary')
+      .filter({ hasText: /print records/i })
+      .count())
+  ) {
+    await summary.first().click();
+  }
 }
 
 /** Errors a lazy route's import throws when its chunk could not be fetched. */
@@ -188,43 +210,49 @@ test.describe('Results tab: scored -> verified -> released -> printed -> initial
     const capture = captureRestAuth(page);
     let showId = '';
     let classId = '';
-    let resultsUrl = '';
-    const detail = page.getByRole('region', { name: `${CLASS_NAME} results` });
-    const releaseButton = detail.getByRole('button', { name: 'Post results' });
-    // MYK9-2693: initials are recorded on the judge-day rows, not in the class detail. The seed
-    // gives the same judge several days, so the row is today's: the fixture class's whole day.
+    let trialId = '';
+    // MYK9-2693: a finished class is checked, posted and printed on Show Desk, opened on its day
+    // with the class in focus; the Finish page keeps the judge's initials and Submit and Close.
+    let deskUrl = '';
+    let finishUrl = '';
+    const scores = page.getByRole('region', { name: /scores$/ });
+    const bar = page.getByTestId('focused-class-results-bar');
+    const postButton = bar.getByRole('button', { name: 'Post and print results' });
+    const hideButton = bar.getByRole('button', { name: 'Hide results' });
+    // The seed gives the same judge several days, so the row is today's: the fixture class's
+    // whole day.
     const today = todayInFixtureZone();
     const signOff = page.locator(`section#judge-days li[data-judge-day="${today}"]`);
 
     await test.step('1. sign in and find the fixture class', async () => {
       await signInAsSecretary(page);
-      ({ showId, classId } = await findFixtureClass(page, await capture.get(), today));
-      resultsUrl = `/shows/${encodeURIComponent(showId)}/results?classId=${encodeURIComponent(classId)}`;
+      ({ showId, classId, trialId } = await findFixtureClass(page, await capture.get(), today));
+      deskUrl = `/shows/${encodeURIComponent(showId)}?day=${today}&focus=${encodeURIComponent(classId)}`;
+      finishUrl = `/shows/${encodeURIComponent(showId)}/results`;
     });
 
     await test.step('2. score both dogs from paper', async () => {
       await scoreFromPaper(page, classId);
     });
 
-    await test.step('3. open the class on Results once the server has completed it', async () => {
+    await test.step('3. open the class on Show Desk once the server has completed it', async () => {
       // Scoring the last dog completes the class on the server (refresh_class_scoring_state; every
-      // fixture class is status_source 'derived'). Until the completion reaches this device the Results
-      // detail asks for it to be marked complete; completing it by hand from the stale row
+      // fixture class is status_source 'derived'). Until the completion reaches this device Show
+      // Desk asks for it to be marked complete; completing it by hand from the stale row
       // collides with the server's own completion ("This record was changed elsewhere"), which
       // leaves the class row unsynced. So wait for the sync; each load re-reads the show's classes.
       //
       // MYK9-2536: it also waits for the entry results. Leaving Overview mid-sync left this
-      // device's results behind the server's, and Release, which sends a fingerprint of the
+      // device's results behind the server's, and Post, which sends a fingerprint of the
       // results on screen, was refused (MK015). The placements are the server's own
       // (calculated once the class is fully scored) and part of that fingerprint, so a Place
       // column filled for both dogs means the device holds the server's results; a load that
       // did not get them is retried by reloading.
       await expect(async () => {
-        // MYK9-2693 PR 2: Show Desk no longer links a finished class to Results, so open it there.
-        await page.goto(resultsUrl, { waitUntil: 'domcontentloaded' });
-        await expect(releaseButton).toBeVisible({ timeout: 10_000 });
+        await page.goto(deskUrl, { waitUntil: 'domcontentloaded' });
+        await expect(postButton).toBeVisible({ timeout: 10_000 });
         for (const dog of ['Willow', 'Cooper']) {
-          const place = detail.getByRole('row').filter({ hasText: dog }).getByRole('cell').first();
+          const place = scores.getByRole('row').filter({ hasText: dog }).getByRole('cell').first();
           await expect(
             place,
             `MYK9-2536: ${dog} has no placement on this device yet, so its results are behind the server's`
@@ -233,44 +261,20 @@ test.describe('Results tab: scored -> verified -> released -> printed -> initial
       }).toPass({ timeout: 120_000 });
     });
 
-    await test.step('4. release the results with one tap (the check is saved first)', async () => {
-      await expect(releaseButton).toBeVisible({ timeout: 30_000 });
-      // No per-dog ticks: one tap saves the check and releases.
-      await expect(detail.getByRole('checkbox')).toHaveCount(0);
-      await expect(releaseButton).toBeEnabled({ timeout: 20_000 });
-      await releaseButton.click();
+    await test.step('4. post the results with one tap (the check is saved first)', async () => {
+      // No per-dog ticks: one tap saves the check and posts.
+      await expect(scores.getByRole('checkbox')).toHaveCount(0);
+      await expect(postButton).toBeEnabled({ timeout: 20_000 });
+      await postButton.click();
       await expect(page.getByText('Results posted').first()).toBeVisible({ timeout: 20_000 });
-      await expect(detail.getByText('Print the results sheet and result labels')).toBeVisible({
-        timeout: 20_000,
+      // The class's print panel opens on the results sheet once the post went through.
+      await expect(page.getByRole('button', { name: 'Print', exact: true })).toBeVisible({
+        timeout: 30_000,
       });
-      // MYK9-1217: at 1280x720 the "Scores checked" and "Results posted" toasts used to dock
-      // over the Print link. Measured on the rendered boxes while the toasts are still up.
+      // MYK9-1217: the stack of toasts stays fully on screen (never over the header). Their
+      // clearance above the bar is pinned by FocusedClassResults.test.tsx on rendered boxes.
       const toasts = page.locator('[data-sonner-toast]');
       await expect(toasts.first()).toBeVisible();
-      const printLink = paperworkRow(detail, 'Results sheet').getByRole('link', { name: /Print/ });
-      // Retries: the stack animates to its offset as the second toast arrives. Reports the
-      // number of toasts present and how many of them overlap the link's box.
-      await expect
-        .poll(
-          async () => {
-            const link = await printLink.boundingBox();
-            if (!link) return 'no Print box';
-            const boxes = await toasts.evaluateAll(nodes =>
-              nodes.map(node => node.getBoundingClientRect())
-            );
-            const overlapping = boxes.filter(
-              b =>
-                b.left < link.x + link.width &&
-                b.right > link.x &&
-                b.top < link.y + link.height &&
-                b.bottom > link.y
-            );
-            return `${boxes.length > 0 ? 'toasts up' : 'no toasts'}, ${overlapping.length} overlapping`;
-          },
-          { timeout: 5_000 }
-        )
-        .toBe('toasts up, 0 overlapping');
-      // The lift is capped, so the stack must stay fully on screen (never over the header).
       await expect
         .poll(
           async () => {
@@ -289,58 +293,59 @@ test.describe('Results tab: scored -> verified -> released -> printed -> initial
         .toBe('toasts up, 0 off screen');
     });
 
-    await test.step('5. hide the results from the class detail and confirm', async () => {
-      // MYK9-1318: Hide results is the one way back from released. The saved check survives it,
-      // so Release is one tap again in the next step.
-      const hideButton = detail.getByRole('button', { name: 'Hide results' });
-      await expect(hideButton).toBeVisible({ timeout: 20_000 });
-      await expect(releaseButton).toHaveCount(0);
-      // MYK9-2709: every class is post-only, so Hide works on any released class while online.
+    await test.step('5. hide the results from the class and confirm', async () => {
+      // MYK9-1318: Hide results is the one way back from posted. The saved check survives it,
+      // so Post is one tap again in the next step. A reload closes the print panel.
+      await page.goto(deskUrl, { waitUntil: 'domcontentloaded' });
+      await expect(hideButton).toBeVisible({ timeout: 30_000 });
+      await expect(postButton).toHaveCount(0);
+      // MYK9-2709: every class is post-only, so Hide works on any posted class while online.
       await expect(hideButton).toBeEnabled({ timeout: 20_000 });
       await hideButton.click();
       const confirm = page.getByRole('alertdialog');
-      await expect(confirm.getByText(`Hide results for ${CLASS_NAME}?`)).toBeVisible();
+      await expect(confirm.getByText(/^Hide results for .+\?$/)).toBeVisible();
       await confirm.getByRole('button', { name: 'Hide results' }).click();
-      await expect(detail.getByText('Not posted', { exact: true }).first()).toBeVisible({
-        timeout: 20_000,
-      });
-      await expect(releaseButton).toBeVisible({ timeout: 20_000 });
+      await expect(postButton).toBeVisible({ timeout: 20_000 });
       await expect(hideButton).toHaveCount(0);
     });
 
-    await test.step('6. release again with one tap, so the print and initials steps start released', async () => {
-      const hideButton = detail.getByRole('button', { name: 'Hide results' });
-      // Hide and Release are both replicated class writes; the later one wins. Reload until the
-      // class reads "Not posted" and Post is offered, so the step starts from a settled page.
+    await test.step('6. post again with one tap, so the print and initials steps start posted', async () => {
+      // Hide and Post are both replicated class writes; the later one wins. Reload until the
+      // class reads not posted and Post is offered, so the step starts from a settled page.
       await expect(async () => {
-        await page.goto(resultsUrl, { waitUntil: 'domcontentloaded' });
-        await expect(detail.getByText('Not posted', { exact: true }).first()).toBeVisible({
-          timeout: 10_000,
-        });
-        await expect(releaseButton).toBeEnabled({ timeout: 10_000 });
+        await page.goto(deskUrl, { waitUntil: 'domcontentloaded' });
+        await expect(postButton).toBeEnabled({ timeout: 10_000 });
       }).toPass({ timeout: 60_000 });
-      await releaseButton.click();
-      await expect(detail.getByText('Print the results sheet and result labels')).toBeVisible({
-        timeout: 20_000,
-      });
-      await expect(hideButton).toBeVisible();
+      await postButton.click();
+      await expect(page.getByText('Results posted').first()).toBeVisible({ timeout: 20_000 });
+      await page.goto(deskUrl, { waitUntil: 'domcontentloaded' });
+      await expect(hideButton).toBeVisible({ timeout: 30_000 });
     });
 
     await test.step('7. print the Results sheet and Result labels from their reports', async () => {
-      await printFromResults(page, detail, 'Results sheet', 'results-sheet');
-      await page.goto(resultsUrl, { waitUntil: 'domcontentloaded' });
-      await printFromResults(page, detail, 'Result labels', 'result-labels');
+      await openPrintRecords(page);
+      for (const label of ['Results sheet', 'Result labels']) {
+        await expect(paperworkRow(page, label).getByText('Not confirmed printed')).toBeVisible({
+          timeout: 20_000,
+        });
+      }
+      const reportUrl = (reportId: string) =>
+        `/shows/${encodeURIComponent(showId)}/reports?report=${reportId}&trialId=${encodeURIComponent(trialId)}&classId=${encodeURIComponent(classId)}`;
+      await printFromReport(page, reportUrl('results-sheet'), 'results-sheet');
+      await printFromReport(page, reportUrl('result-labels'), 'result-labels');
     });
 
-    await test.step('8. back on Results: both read printed, record the judge initials', async () => {
-      await page.goto(resultsUrl, { waitUntil: 'domcontentloaded' });
+    await test.step('8. back on Show Desk both read printed; on Finish, record the judge initials', async () => {
+      await page.goto(deskUrl, { waitUntil: 'domcontentloaded' });
+      await openPrintRecords(page);
       // A print Reports just recorded must read Printed here too, not Stale: the two pages
       // fingerprint the class from different read paths (buildReportPaperworkDescriptor).
       for (const label of ['Results sheet', 'Result labels']) {
-        await expect(paperworkRow(detail, label).getByText(/^Printed /)).toBeVisible({
+        await expect(paperworkRow(page, label).getByText(/^Printed /)).toBeVisible({
           timeout: 30_000,
         });
       }
+      await page.goto(finishUrl, { waitUntil: 'domcontentloaded' });
       await expect(signOff).toBeVisible({ timeout: 20_000 });
       const record = signOff.getByRole('button', { name: /^Record initials/ });
       await expect(record).toBeEnabled();
@@ -350,12 +355,8 @@ test.describe('Results tab: scored -> verified -> released -> printed -> initial
       });
     });
 
-    await test.step('9. reload: released, checked and initialed', async () => {
+    await test.step('9. reload: posted, checked and initialed', async () => {
       await page.reload({ waitUntil: 'domcontentloaded' });
-      await expect(detail.getByText('Posted', { exact: true }).first()).toBeVisible({
-        timeout: 30_000,
-      });
-      await expect(detail.getByText(/Scores checked by you/)).toBeVisible();
       await expect(signOff.getByText(/^All initialled$/).first()).toBeVisible({
         timeout: 20_000,
       });
@@ -365,24 +366,17 @@ test.describe('Results tab: scored -> verified -> released -> printed -> initial
       await expect(
         signOff.getByRole('button', { name: `Undo initials: ${CLASS_NAME}` })
       ).toBeVisible();
-      await expect(detail.getByText('All done for this class')).toBeVisible();
+      await page.goto(deskUrl, { waitUntil: 'domcontentloaded' });
+      await expect(scores.getByText(/Scores checked by you/)).toBeVisible({ timeout: 30_000 });
+      await expect(bar.getByText('Posted.', { exact: true })).toBeVisible();
     });
 
-    await test.step('10. the same class on a 375px phone fits the screen', async () => {
+    await test.step('10. the same class and the Finish page on a 375px phone fit the screen', async () => {
       await page.setViewportSize(PHONE);
-      // The class is done now, so the default "Needs me" filter no longer lists it.
-      const classLink = page
-        .getByRole('list', { name: 'Classes' })
-        .getByRole('link', { name: new RegExp(CLASS_NAME) })
-        .first();
-      await gotoReadyOrChunkReload(
-        page,
-        `/shows/${encodeURIComponent(showId)}/results?status=all`,
-        classLink
-      );
-      await expectNoHorizontalOverflow(page, 'Results class list at 375px');
-      await gotoReadyOrChunkReload(page, resultsUrl, detail);
-      await expectNoHorizontalOverflow(page, 'Results class detail at 375px');
+      await gotoReadyOrChunkReload(page, deskUrl, scores);
+      await expectNoHorizontalOverflow(page, 'Show Desk finished class at 375px');
+      await gotoReadyOrChunkReload(page, finishUrl, page.locator('section#judge-days'));
+      await expectNoHorizontalOverflow(page, 'Finish page at 375px');
     });
   });
 });

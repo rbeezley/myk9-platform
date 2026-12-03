@@ -200,7 +200,44 @@ describe('EntryRegistrationQueue', () => {
       );
 
       expect(screen.queryByText('No balance due')).not.toBeInTheDocument();
+      expect(screen.queryByText('Payment due')).not.toBeInTheDocument();
+      expect(screen.queryByText('Resolve payment')).not.toBeInTheDocument();
+      expect(screen.getAllByText('Amount not available').length).toBeGreaterThan(0);
+    });
+
+    it('still says Payment due for an unresolved move-up beside an independently due sibling', () => {
+      restoreMatchMedia = stubMatchMedia(true);
+      const unresolved: EntryManagementEntry = {
+        ...entry('entry-1', 'registration-1', 'Alice Martin'),
+        entryStatus: EntryStatus.ACCEPTED,
+        moneyRootUnresolved: true,
+      };
+      const sibling: EntryManagementEntry = {
+        ...entry('entry-2', 'registration-1', 'Alice Martin'),
+        entryStatus: EntryStatus.ACCEPTED,
+      };
+      const groups = groupEntriesByShowRegistration([unresolved, sibling]);
+      render(
+        <EntryRegistrationQueue
+          groups={groups}
+          focusedKey="registration-1"
+          selectedKeys={new Set()}
+          allSelected={false}
+          partiallySelected={false}
+          onFocus={vi.fn()}
+          onToggle={vi.fn()}
+          onToggleAll={vi.fn()}
+          rangeStart={1}
+          rangeEnd={1}
+          total={1}
+          pageIndex={0}
+          pageCount={1}
+          onPageChange={vi.fn()}
+        />
+      );
+
       expect(screen.getAllByText('Payment due').length).toBeGreaterThan(0);
+      expect(screen.queryByText('Amount not available')).not.toBeInTheDocument();
     });
 
     it('says which trial date, trial number and class each form is for', () => {

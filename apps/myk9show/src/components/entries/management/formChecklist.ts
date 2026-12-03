@@ -7,7 +7,10 @@ import { PaymentStatus } from '@/types/show-registration-types';
 import type { EntryManagementEntry } from '@/types/entry-management-types';
 import { MIN_ENTRY_AGE_MONTHS } from '@/hooks/useEntryEligibility';
 import { AMOUNT_NOT_AVAILABLE } from './enrollmentPayment';
-import { entryAttentionReasons, type ShowRegistrationGroup } from './showRegistrationProjection';
+import {
+  projectedAttentionReasons,
+  type ShowRegistrationGroup,
+} from './showRegistrationProjection';
 
 /** One open item on the entry form's "To finish this form" list. */
 export type FormChecklistItem =
@@ -92,7 +95,7 @@ const dogNames = (entries: readonly EntryManagementEntry[]) =>
 /**
  * The open items of one entry form, and what is already done, derived from the
  * form's state. Review, missing-information and payment conditions come from the
- * same `entryAttentionReasons` the registration queue uses, so this list and the
+ * same `projectedAttentionReasons` the registration queue uses, so this list and the
  * queue row never disagree. A missing armband reads `armbandNumber` and a missing
  * registration number reads the server's held flag (MYK9-1162, `isHeldEntry`);
  * nothing here recomputes either.
@@ -108,7 +111,7 @@ export function buildFormChecklist(
 ): FormChecklist {
   const { entries } = registration;
   const withReason = (reason: 'pending_review' | 'missing_information' | 'payment_due') =>
-    entries.filter(entry => entryAttentionReasons(entry).includes(reason));
+    entries.filter(entry => projectedAttentionReasons(entry).includes(reason));
   const items: FormChecklistItem[] = [];
 
   const review = withReason('pending_review');

@@ -71,7 +71,11 @@ describe('the guides carry each how-to video in its own section', () => {
     ['secretary-guide.md', '## 11 · Set the run order', 'mKj5PIHfAmY'],
     ['secretary-guide.md', '## 18 · Check dogs in', 'mKj5PIHfAmY'],
     ['secretary-guide.md', '## 23 · Post results to exhibitors', 'INYaO2cTmgw'],
+    ['secretary-guide.md', '## 7 · Manage the waitlist', 'Lq2SBubcHnE'],
+    ['secretary-guide.md', '## 8 · Handle pulls, withdrawals and refunds', '6CsxLHkM_xo'],
+    ['secretary-guide.md', "## 19 · Change a dog's class", '40USxxUrKqw'],
     ['exhibitor-guide.md', '## Section 2 — Create an Account', 'pXJmCfBGYBo'],
+    ['exhibitor-guide.md', '## Section 9 — Leave a Class: Withdraw or Pull', 'lqv1wwdIDmM'],
     ['exhibitor-guide.md', '## Section 3 — Add Your Dog', '3LBeFqQrNGg'],
     ['exhibitor-guide.md', '## Section 4 — Enter a Show', 'J2gw-w8I2gE'],
     ['exhibitor-guide.md', '## Section 6 — See Your Place in the Run Order', 'fqcUTN1DS2I'],
@@ -88,22 +92,40 @@ describe('the guides carry each how-to video in its own section', () => {
     expect(html.match(/<iframe /g)).toHaveLength(1);
   });
 
-  // "Score a dog" holds two videos on purpose: scoring, and fixing a saved score under its own
-  // "Fix a score you already saved" subheading, so each video sits beside what it shows.
-  it('judge-steward-quickstart.md, "## Score a dog" holds the scoring video and the fix-a-score video', () => {
+  // "Score a dog" holds four videos on purpose: scoring, then one under each subheading that
+  // shows something different (an NQ, Absent, Excused or DQ; a class with several areas; fixing
+  // a saved score), so each video sits beside what it shows.
+  it('judge-steward-quickstart.md, "## Score a dog" holds the scoring video and one per subsection', () => {
     const section = sectionOf(guide('judge-steward-quickstart.md'), '## Score a dog');
     const html = embedGuideVideos(section);
-    expect(html).toContain('https://www.youtube-nocookie.com/embed/1d6sVXNVDak');
-    expect(html).toContain('https://www.youtube-nocookie.com/embed/p9M9B5H0MFs');
-    expect(html.match(/<iframe /g)).toHaveLength(2);
-    const fix = section.slice(section.indexOf('### Fix a score you already saved'));
-    expect(fix).toContain('youtu.be/p9M9B5H0MFs');
-    expect(fix).not.toContain('youtu.be/1d6sVXNVDak');
+    const ids = ['1d6sVXNVDak', 'CsHZN1TiX-A', '9Ye1rObsRRo', 'p9M9B5H0MFs'];
+    for (const id of ids) {
+      expect(html).toContain(`https://www.youtube-nocookie.com/embed/${id}`);
+    }
+    expect(html.match(/<iframe /g)).toHaveLength(ids.length);
+    const subsection = (heading: string) => {
+      const start = section.indexOf(heading);
+      const next = section.indexOf('\n### ', start + 1);
+      return section.slice(start, next === -1 ? undefined : next);
+    };
+    const own: [string, string][] = [
+      ['### Record an NQ, Absent, Excused or DQ', 'CsHZN1TiX-A'],
+      ['### Classes with more than one area', '9Ye1rObsRRo'],
+      ['### Fix a score you already saved', 'p9M9B5H0MFs'],
+    ];
+    for (const [heading, id] of own) {
+      const part = subsection(heading);
+      expect(part).toContain(`youtu.be/${id}`);
+      expect(part.match(/youtu\.be\//g)).toHaveLength(1);
+    }
+    expect(section.slice(0, section.indexOf('\n### '))).toContain('youtu.be/1d6sVXNVDak');
   });
 
   // A video about show day cannot play at a ring with no signal, so its own Watch line says so.
   it.each([
     ['judge-steward-quickstart.md', 'p9M9B5H0MFs'],
+    ['judge-steward-quickstart.md', 'CsHZN1TiX-A'],
+    ['judge-steward-quickstart.md', '9Ye1rObsRRo'],
     ['exhibitor-guide.md', 'fqcUTN1DS2I'],
   ])('%s marks the %s video for before show day', (file, id) => {
     const line = guide(file)

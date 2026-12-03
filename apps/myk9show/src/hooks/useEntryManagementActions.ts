@@ -173,7 +173,14 @@ export function useEntryManagementActions({
       // carries the armband an Accept assigns.
       let decided: EntryManagementEntry = { ...entry, entryStatus: newStatus };
       const ok = await executeStatusChange(
-        { entryId, newStatus, withdrawalReason, entry, userId: user?.id },
+        {
+          entryId,
+          newStatus,
+          withdrawalReason,
+          withdrawalReasonCode: options?.withdrawalReasonCode,
+          entry,
+          userId: user?.id,
+        },
         {
           changeSecretaryStatus: changeSecretaryEntryStatus,
           patchEntries: update => {
@@ -191,7 +198,12 @@ export function useEntryManagementActions({
       // Offer a time-boxed undo only for simple transitions (design.md D6). A
       // withdrawal carries a reason (collected in its own dialog) and is left
       // to that flow; a no-op transition has nothing to undo.
-      if (ok && withdrawalReason === undefined && priorStatus !== newStatus) {
+      if (
+        ok &&
+        withdrawalReason === undefined &&
+        options?.withdrawalReasonCode === undefined &&
+        priorStatus !== newStatus
+      ) {
         showUndoToast({
           message: entryStatusChangedMessage(
             dayOfDogLabel({ armband: entry.armbandNumber, dogName: entry.dogName }),

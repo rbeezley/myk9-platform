@@ -63,17 +63,17 @@ describe('WithdrawalReasonDialog', () => {
     expect(screen.getByRole('button', { name: /confirm withdrawal/i })).not.toBeDisabled();
   });
 
-  it('calls onConfirm with reason only when notes are empty', async () => {
+  it('calls onConfirm with the reason code and empty notes', async () => {
     const user = userEvent.setup();
     const { onConfirm } = renderDialog();
     fireEvent.change(screen.getByTestId('reason-select'), {
       target: { value: 'Judge Change' },
     });
     await user.click(screen.getByRole('button', { name: /confirm withdrawal/i }));
-    expect(onConfirm).toHaveBeenCalledWith('Judge Change');
+    expect(onConfirm).toHaveBeenCalledWith({ code: 'judge_change', notes: '' });
   });
 
-  it('calls onConfirm with "Reason: notes" when notes are provided', async () => {
+  it('calls onConfirm with the reason code and the notes', async () => {
     const user = userEvent.setup();
     const { onConfirm } = renderDialog();
     fireEvent.change(screen.getByTestId('reason-select'), {
@@ -83,7 +83,7 @@ describe('WithdrawalReasonDialog', () => {
       target: { value: 'cert on file' },
     });
     await user.click(screen.getByRole('button', { name: /confirm withdrawal/i }));
-    expect(onConfirm).toHaveBeenCalledWith('In-Season Dog: cert on file');
+    expect(onConfirm).toHaveBeenCalledWith({ code: 'in_season', notes: 'cert on file' });
   });
 
   it('calls onOpenChange(false) when Cancel is clicked', async () => {

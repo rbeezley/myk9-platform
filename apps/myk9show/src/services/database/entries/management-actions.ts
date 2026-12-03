@@ -42,6 +42,8 @@ export interface StatusChangeParams {
   entryId: string;
   newStatus: EntryStatus;
   withdrawalReason?: string | undefined;
+  /** MYK9-2712: 'in_season' | 'judge_change' on a secretary Withdraw. */
+  withdrawalReasonCode?: string | undefined;
   entry: EntryManagementEntry;
   userId?: string | undefined;
   /** MYK9-1384: check-in value to restore when this change un-pulls the entry (Undo of a Pull). */
@@ -59,10 +61,19 @@ export async function executeStatusChange(
   params: StatusChangeParams,
   adapters: StatusChangeAdapters
 ): Promise<boolean> {
-  const { entryId, newStatus, withdrawalReason, entry, userId, priorCheckInStatus } = params;
+  const {
+    entryId,
+    newStatus,
+    withdrawalReason,
+    withdrawalReasonCode,
+    entry,
+    userId,
+    priorCheckInStatus,
+  } = params;
   const { changeSecretaryStatus, patchEntries } = adapters;
   const oldStatus = entry.entryStatus;
   const oldWithdrawalReason = entry.withdrawalReason;
+  const oldWithdrawalReasonCode = entry.withdrawalReasonCode;
   const oldCheckInByClassId = new Map(entry.classes.map(c => [c.id, c.checkInStatus]));
   // MYK9-1384: keep the optimistic row in step with what the write will store.
   const nextCheckInStatus = resolveCheckInStatusForTransition(mapStatusToDb(newStatus), {
@@ -82,6 +93,7 @@ export async function executeStatusChange(
               : {}),
             lastUpdated: new Date(),
             ...(withdrawalReason !== undefined ? { withdrawalReason } : {}),
+            ...(withdrawalReasonCode !== undefined ? { withdrawalReasonCode } : {}),
           }
         : e
     )
@@ -93,6 +105,7 @@ export async function executeStatusChange(
       newStatus,
       ...(userId ? { secretaryId: userId } : {}),
       ...(withdrawalReason !== undefined ? { withdrawalReason } : {}),
+      ...(withdrawalReasonCode !== undefined ? { withdrawalReasonCode } : {}),
       ...(priorCheckInStatus !== undefined ? { priorCheckInStatus } : {}),
     });
 
@@ -128,6 +141,9 @@ export async function executeStatusChange(
                 : {}),
               ...(oldWithdrawalReason !== undefined
                 ? { withdrawalReason: oldWithdrawalReason }
+                : {}),
+              ...(withdrawalReasonCode !== undefined
+                ? { withdrawalReasonCode: oldWithdrawalReasonCode ?? null }
                 : {}),
             }
           : e

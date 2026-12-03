@@ -54,6 +54,7 @@ export function FinalCtaSection({
 
   return (
     <section
+      data-poster-final-cta
       style={{
         background: posterColors.cream,
         position: 'relative',
@@ -92,7 +93,8 @@ export function FinalCtaSection({
           style={{
             fontFamily: POSTER_DISPLAY_FAMILY,
             fontWeight: 400,
-            fontSize: 168,
+            // Fluid so the widest line fits the phone content box; capped at the poster's 168.
+            fontSize: 'clamp(44px, 15vw, 168px)',
             letterSpacing: '-0.05em',
             lineHeight: 0.82,
             color: posterColors.ink,

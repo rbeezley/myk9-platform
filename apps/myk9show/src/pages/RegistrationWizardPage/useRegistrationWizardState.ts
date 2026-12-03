@@ -65,6 +65,7 @@ import { isShowDeskLateEntryMode, resolveRegistrationExit } from '../Registratio
 import { proceedBlockedReason } from './proceedGating';
 import { buildDraftFormData } from './buildDraftFormData';
 import { autoAssignHandlers } from './autoAssignHandlers';
+import { useShowHandlersByDog } from './useShowHandlersByDog';
 import { useEntryCloseAvailability } from './useEntryCloseAvailability';
 import { useEntryWindowTimezone } from '@/hooks/useEntryWindowTimezone';
 import { useClassAvailability } from '@/hooks/useClassAvailability';
@@ -612,9 +613,16 @@ export function useRegistrationWizardState() {
     workflowMode: currentWorkflowMode,
   });
 
-  // Auto-assign dog owners as handlers for each entry (dog+class) when class
-  // selections change. Derived key tracks the set of entries; the effect fires
-  // only when entries change.
+  // Default each entry's handler when the class selections change: the dog's handler on this
+  // show, else its owner (MYK9-2695). Waits for the show's handlers (null while read). The mode is
+  // 'exhibitor' while RBAC loads, so a default written then (never edited) is upgraded once the
+  // staff mode reads them. The derived key fires the effect only when entries change.
+  const autoHandlerDefaults = useRef(new WeakSet<HandlerInfo>());
+  const autoAssignHandler = currentWorkflowConfig.smartDefaults.autoAssignHandler;
+  const showHandlers = useShowHandlersByDog(
+    showId,
+    autoAssignHandler && currentWorkflowMode !== 'exhibitor'
+  );
   const classSelectionsKey = useMemo(
     () =>
       classSelections
@@ -623,16 +631,14 @@ export function useRegistrationWizardState() {
         .join(','),
     [classSelections]
   );
-
   useEffect(() => {
-    if (classSelections.length === 0 || !currentWorkflowConfig.smartDefaults.autoAssignHandler) {
-      return;
-    }
-
-    setHandlerAssignments(prev => autoAssignHandlers(prev, classSelections, dogs));
+    if (classSelections.length === 0 || !autoAssignHandler || showHandlers === null) return;
+    setHandlerAssignments(prev =>
+      autoAssignHandlers(prev, classSelections, dogs, showHandlers, autoHandlerDefaults.current)
+    );
     // classSelectionsKey is derived from classSelections — captures entry changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [classSelectionsKey, dogs, currentWorkflowConfig.smartDefaults.autoAssignHandler]);
+  }, [classSelectionsKey, dogs, autoAssignHandler, showHandlers]);
 
   // Validation — proceedBlockedReason is the single source of truth; the
   // returned copy renders next to the disabled Next button so the user is

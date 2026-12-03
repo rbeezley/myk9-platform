@@ -29,8 +29,8 @@ import {
 import type { HealthCheckRunMode } from '../_shared/healthCheckCadence.ts';
 import { readPlatformSettingsRowCount } from '../_shared/platformSettingsChecks.ts';
 import { PUBLIC_LISTING_STATUSES, readListedShows } from '../_shared/strayShowChecks.ts';
-import { alertAdmin, resolveOperatorAlerts } from '../_shared/alertAdmin.ts';
-import { anyLiveTrialToday, runRingsideConflictAlert } from '../_shared/ringsideConflictAlert.ts';
+import { alertAdmin } from '../_shared/alertAdmin.ts';
+import { liveTrialDateToday, runRingsideConflictAlert } from '../_shared/ringsideConflictAlert.ts';
 import { alertWasEmailed } from '../_shared/alertAdminCore.ts';
 import {
   LIVE_CLUB_SHOW_STATUSES,
@@ -246,10 +246,10 @@ async function runOperatorPages(): Promise<void> {
 }
 
 /** MYK9-2402: page the owner when ringside conflicts are over threshold during a live show,
- * and close the page when they fall back. Every run (continuous too). Never throws. */
+ * once per show day (the owner resolves it by hand). Every run (continuous too). Never throws. */
 async function runRingsideConflictPage(checks: SnapshotCheck[]): Promise<void> {
   const outcome = await runRingsideConflictAlert(checks, {
-    hasShowDayToday: async () => {
+    liveShowDateToday: async () => {
       // Trials dated within a day either side of today (UTC) cover every time zone's
       // "today"; anyLiveTrialToday then settles it in each trial's own zone and status.
       // shows.status is never in_progress, so the trial is the signal.
@@ -257,7 +257,7 @@ async function runRingsideConflictPage(checks: SnapshotCheck[]): Promise<void> {
       const now = Date.now();
       const lo = new Date(now - day).toISOString().slice(0, 10);
       const hi = new Date(now + day).toISOString().slice(0, 10);
-      return anyLiveTrialToday(
+      return liveTrialDateToday(
         (from, to) =>
           supabase
             .from('trials')
@@ -273,25 +273,22 @@ async function runRingsideConflictPage(checks: SnapshotCheck[]): Promise<void> {
         now
       );
     },
-    lastAlertCreatedAt: async (source, dedupeKey) => {
-      const { data, error } = await supabase
+    alertExists: async (source, dedupeKey) => {
+      // Any row for this show day, resolved or not: a manual Resolve must not re-page.
+      const { count, error } = await supabase
         .from('operator_alerts')
-        .select('created_at')
+        .select('id', { count: 'exact', head: true })
         .eq('source', source)
-        .eq('dedupe_key', dedupeKey)
-        .order('created_at', { ascending: false })
-        .limit(1);
-      if (error) return { error: error.message };
-      return data?.[0]?.created_at ?? null;
+        .eq('dedupe_key', dedupeKey);
+      return error ? { error: error.message } : (count ?? 0) > 0;
     },
     raiseAlert: async (subject, html, opts) => {
       const { insertOutcome } = await alertAdmin(subject, html, opts);
       return { insertOutcome };
     },
-    resolveAlert: (source, dedupeKey, note) => resolveOperatorAlerts(source, { dedupeKey }, note),
   });
   if (outcome.status === 'error') console.error('Ringside conflict page failed:', outcome.message);
-  else if (outcome.status === 'raised' || outcome.status === 'resolved') {
+  else if (outcome.status === 'raised') {
     console.log('Ringside conflict page:', outcome.status);
   }
 }

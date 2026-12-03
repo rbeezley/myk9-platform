@@ -2,35 +2,32 @@
 // Deno-free and side-effect free like scaleLimitsAlert.ts; cron-health-check supplies the
 // readers and the alert sender. Plan: docs/plan-operator-phone-alerts.md ("Proposed shape" 3).
 //
-// One platform-level urgent row (no show: a storm is not one show's problem). It pages
-// through the existing insert trigger and page-operator worker, so this file sends nothing.
-// The row closes itself when the check falls back under its threshold (MYK9-2540), so the
-// owner never has to press Resolve. It carries no `live_subject`: the screen has no
-// "open it" target for a platform-wide condition.
+// One platform-level urgent row per show-local day (no show: a storm is not one show's problem).
+// It pages through the existing insert trigger and page-operator worker, so this file sends nothing.
+// Owner decision (2026-12-03, MYK9-2402): one page per show day, resolved by hand. The key carries
+// the date, a row of any state for that date blocks a second page, and /admin/health shows the live
+// numbers after the first page. No auto-resolve, no cooldown. Overlapping runs are settled by the
+// (source, dedupe_key) partial unique index, which turns the second insert into a dedupe hit.
+// The row carries no `live_subject`: the screen has no "open it" target for a platform-wide condition.
 
 import { calendarDateInTimeZone, resolveShowTimeZone } from './showTimeZone.ts';
 import type { SnapshotCheck } from './systemHealthChecks.ts';
 
 export const RINGSIDE_CONFLICTS_CHECK_KEY = 'ringside_conflicts';
 export const RINGSIDE_ALERT_SOURCE = 'ringside-conflicts';
-export const RINGSIDE_ALERT_DEDUPE_KEY = 'ringside-conflicts';
+export const RINGSIDE_ALERT_DEDUPE_PREFIX = 'ringside-conflicts';
 export const RINGSIDE_ALERT_SUBJECT_PREFIX = '[myK9Show show day]';
 
-/** No new page within this long of the last row for this storm, resolved or not, so an operator
- * pressing Resolve mid-storm is not re-paged by the next failing window (same rule as PR2b). */
-export const RINGSIDE_ALERT_COOLDOWN_MS = 30 * 60 * 1000;
+/** One key per show-local day. */
+export function ringsideAlertDedupeKey(showDate: string): string {
+  return `${RINGSIDE_ALERT_DEDUPE_PREFIX}:${showDate}`;
+}
 
 export interface RingsideAlertDeps {
-  /** Clock, for the cooldown. Defaults to Date.now. */
-  now?: () => number;
-  /** `created_at` (ISO) of the newest operator_alerts row for this source and dedupe key,
-   * resolved or not; null when there is none. */
-  lastAlertCreatedAt: (
-    source: string,
-    dedupeKey: string
-  ) => Promise<string | null | { error: string }>;
-  /** True when a trial is live today in its own time zone (see `isLiveTrialToday`). */
-  hasShowDayToday: () => Promise<boolean | { error: string }>;
+  /** True when ANY operator_alerts row (resolved or not) exists for this source and dedupe key. */
+  alertExists: (source: string, dedupeKey: string) => Promise<boolean | { error: string }>;
+  /** The show-local date (YYYY-MM-DD) of a trial live today, or null when none is. */
+  liveShowDateToday: () => Promise<string | null | { error: string }>;
   /** Writes the urgent row. A repeat of the same open row is a benign dedupe hit. */
   raiseAlert: (
     subject: string,
@@ -46,16 +43,13 @@ export interface RingsideAlertDeps {
       skipEmailOnDuplicate: true;
     }
   ) => Promise<{ insertOutcome: 'inserted' | 'deduped' | 'insert_failed' }>;
-  /** Closes the open row; returns how many it closed. */
-  resolveAlert: (source: string, dedupeKey: string, note: string) => Promise<number>;
 }
 
 export type RingsideAlertOutcome =
   | { status: 'no_check' }
   | { status: 'raised' }
   | { status: 'no_show_day' }
-  | { status: 'cooling_down' }
-  | { status: 'resolved'; count: number }
+  | { status: 'already_paged' }
   | { status: 'steady' }
   | { status: 'error'; message: string };
 
@@ -87,18 +81,19 @@ const TRIAL_PAGE_SIZE = 1000;
 const TRIAL_PAGE_LIMIT = 50;
 
 /** Pages through the candidate trials (a response is capped at 1000 rows) until one is live
- * today, or the end. An error when a page fails or the candidates outgrow the page limit. */
-export async function anyLiveTrialToday(
+ * today, and returns its date (which is today in that trial's own zone), or null at the end. An error when a page fails or the candidates outgrow the page limit. */
+export async function liveTrialDateToday(
   fetchPage: TrialPageFetcher,
   nowMs: number
-): Promise<boolean | { error: string }> {
+): Promise<string | null | { error: string }> {
   for (let page = 0; page < TRIAL_PAGE_LIMIT; page++) {
     const from = page * TRIAL_PAGE_SIZE;
     const { data, error } = await fetchPage(from, from + TRIAL_PAGE_SIZE - 1);
     if (error) return { error: error.message };
     const rows = (data ?? []) as TrialDayRow[];
-    if (rows.some(row => isLiveTrialToday(row, nowMs))) return true;
-    if (rows.length < TRIAL_PAGE_SIZE) return false;
+    const live = rows.find(row => isLiveTrialToday(row, nowMs));
+    if (live) return live.date;
+    if (rows.length < TRIAL_PAGE_SIZE) return null;
   }
   return { error: 'more candidate trials than were read' };
 }
@@ -109,11 +104,9 @@ function escapeHtml(value: string): string {
 }
 
 /**
- * React to this run's ringside_conflicts check. Over its threshold (`fail`) while a trial is
- * live today: raise the urgent row. Back under it (a MEASURED `ok` only: a baseline or
- * counter-reset `ok` proves nothing, and a `warn` leaves the row, so a storm dipping for one
- * window does not close it and re-page): resolve the row.
- * An unprovable result (the probe did not report the counter) neither raises nor resolves.
+ * React to this run's ringside_conflicts check. Over its threshold (`fail`) while a trial is live
+ * today: raise the urgent row for that show-local day unless a row for it already exists, resolved
+ * or not. Anything else leaves things alone; the owner resolves the row by hand.
  * Never throws: the health snapshot must not fail because this did.
  */
 export async function runRingsideConflictAlert(
@@ -124,29 +117,18 @@ export async function runRingsideConflictAlert(
     const check = checks.find(c => c.key === RINGSIDE_CONFLICTS_CHECK_KEY);
     if (!check) return { status: 'no_check' };
 
-    if (check.status === 'warn') return { status: 'steady' };
-    if (check.status !== 'fail') {
-      if (check.verification === 'unprovable' || check.measured !== true) {
-        return { status: 'steady' };
-      }
-      const count = await deps.resolveAlert(
-        RINGSIDE_ALERT_SOURCE,
-        RINGSIDE_ALERT_DEDUPE_KEY,
-        'Ringside conflicts fell back under the alert threshold.'
-      );
-      return count > 0 ? { status: 'resolved', count } : { status: 'steady' };
-    }
+    if (check.status !== 'fail') return { status: 'steady' };
 
-    const live = await deps.hasShowDayToday();
-    if (typeof live === 'object') return { status: 'error', message: live.error };
-    if (!live) return { status: 'no_show_day' };
-
-    const last = await deps.lastAlertCreatedAt(RINGSIDE_ALERT_SOURCE, RINGSIDE_ALERT_DEDUPE_KEY);
-    if (last !== null && typeof last === 'object') return { status: 'error', message: last.error };
-    const nowMs = (deps.now ?? Date.now)();
-    if (last !== null && nowMs - Date.parse(last) < RINGSIDE_ALERT_COOLDOWN_MS) {
-      return { status: 'cooling_down' };
+    const showDate = await deps.liveShowDateToday();
+    if (showDate !== null && typeof showDate === 'object') {
+      return { status: 'error', message: showDate.error };
     }
+    if (showDate === null) return { status: 'no_show_day' };
+
+    const dedupeKey = ringsideAlertDedupeKey(showDate);
+    const exists = await deps.alertExists(RINGSIDE_ALERT_SOURCE, dedupeKey);
+    if (typeof exists === 'object') return { status: 'error', message: exists.error };
+    if (exists) return { status: 'already_paged' };
 
     const { insertOutcome } = await deps.raiseAlert(
       'Scoring conflicts during a live show',
@@ -154,7 +136,7 @@ export async function runRingsideConflictAlert(
       {
         severity: 'error',
         source: RINGSIDE_ALERT_SOURCE,
-        dedupeKey: RINGSIDE_ALERT_DEDUPE_KEY,
+        dedupeKey,
         detail: {
           check_detail: check.detail,
           delta_value: check.delta_value ?? null,
@@ -169,7 +151,7 @@ export async function runRingsideConflictAlert(
     if (insertOutcome === 'insert_failed') {
       return { status: 'error', message: 'operator_alerts insert failed' };
     }
-    return insertOutcome === 'deduped' ? { status: 'steady' } : { status: 'raised' };
+    return insertOutcome === 'deduped' ? { status: 'already_paged' } : { status: 'raised' };
   } catch (err) {
     return { status: 'error', message: err instanceof Error ? err.message : String(err) };
   }

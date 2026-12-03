@@ -1,9 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import {
-  anyLiveTrialToday,
+  liveTrialDateToday,
   isLiveTrialToday,
-  RINGSIDE_ALERT_DEDUPE_KEY,
   RINGSIDE_ALERT_SOURCE,
   runRingsideConflictAlert,
 } from './ringsideConflictAlert';
@@ -25,50 +24,129 @@ function check(overrides: Partial<SnapshotCheck> = {}): SnapshotCheck {
 
 const NOW = Date.parse('2026-12-03T18:00:00Z');
 
-function harness(live: boolean | { error: string } = true, resolved = 1) {
-  const raiseAlert = vi.fn().mockResolvedValue({ insertOutcome: 'inserted' });
-  const resolveAlert = vi.fn().mockResolvedValue(resolved);
-  const hasShowDayToday = vi.fn().mockResolvedValue(live);
-  const lastAlertCreatedAt = vi.fn().mockResolvedValue(null);
+/** An in-memory operator_alerts: any row blocks the existence check, and a second unresolved insert
+ * for a key is a dedupe hit, like the (source, dedupe_key) partial unique index. */
+function harness(showDate: string | null | { error: string } = '2026-12-03') {
+  const rows = new Map<string, { resolved: boolean }>();
+  const raiseAlert = vi.fn(async (_s: string, _h: string, opts: { dedupeKey: string }) => {
+    const row = rows.get(opts.dedupeKey);
+    if (row && !row.resolved) return { insertOutcome: 'deduped' as const };
+    rows.set(opts.dedupeKey, { resolved: false });
+    return { insertOutcome: 'inserted' as const };
+  });
+  const alertExists = vi.fn(async (_source: string, dedupeKey: string) => rows.has(dedupeKey));
+  const liveShowDateToday = vi.fn().mockResolvedValue(showDate);
   return {
+    rows,
     raiseAlert,
-    resolveAlert,
-    hasShowDayToday,
-    lastAlertCreatedAt,
+    alertExists,
+    liveShowDateToday,
     run: (checks: SnapshotCheck[]) =>
-      runRingsideConflictAlert(checks, {
-        now: () => NOW,
-        hasShowDayToday,
-        lastAlertCreatedAt,
-        raiseAlert,
-        resolveAlert,
-      }),
+      runRingsideConflictAlert(checks, { liveShowDateToday, alertExists, raiseAlert }),
   };
 }
 
-describe('ringside alert cooldown', () => {
-  it('does not raise when a row for this storm was created in the last 30 minutes, resolved or not', async () => {
-    const h = harness(true);
-    h.lastAlertCreatedAt.mockResolvedValue(new Date(NOW - 10 * 60_000).toISOString());
-    expect(await h.run([check()])).toEqual({ status: 'cooling_down' });
-    expect(h.raiseAlert).not.toHaveBeenCalled();
-  });
-
-  it('raises when the newest row is older than 30 minutes', async () => {
-    const h = harness(true);
-    h.lastAlertCreatedAt.mockResolvedValue(new Date(NOW - 31 * 60_000).toISOString());
+describe('one ringside page per show day', () => {
+  it('pages once on the first storm of the day', async () => {
+    const h = harness('2026-12-03');
     expect(await h.run([check()])).toEqual({ status: 'raised' });
+    expect(h.raiseAlert).toHaveBeenCalledTimes(1);
+    expect(h.raiseAlert).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.any(String),
+      expect.objectContaining({ dedupeKey: 'ringside-conflicts:2026-12-03' })
+    );
+    expect(await h.run([check()])).toEqual({ status: 'already_paged' });
+    expect(h.raiseAlert).toHaveBeenCalledTimes(1);
   });
 
-  it('reports a failed cooldown read without raising', async () => {
-    const h = harness(true);
-    h.lastAlertCreatedAt.mockResolvedValue({ error: 'boom' });
-    expect(await h.run([check()])).toEqual({ status: 'error', message: 'boom' });
-    expect(h.raiseAlert).not.toHaveBeenCalled();
+  it('does not page again the same day after the owner resolves it by hand', async () => {
+    const h = harness('2026-12-03');
+    await h.run([check()]);
+    h.rows.get('ringside-conflicts:2026-12-03')!.resolved = true;
+    expect(await h.run([check()])).toEqual({ status: 'already_paged' });
+    expect(h.raiseAlert).toHaveBeenCalledTimes(1);
+  });
+
+  it('pages again on the next show-local day', async () => {
+    const h = harness('2026-12-03');
+    await h.run([check()]);
+    h.liveShowDateToday.mockResolvedValue('2026-12-04');
+    expect(await h.run([check()])).toEqual({ status: 'raised' });
+    expect(h.raiseAlert).toHaveBeenCalledTimes(2);
+    expect(h.raiseAlert).toHaveBeenLastCalledWith(
+      expect.any(String),
+      expect.any(String),
+      expect.objectContaining({ dedupeKey: 'ringside-conflicts:2026-12-04' })
+    );
+  });
+
+  it('pages once when two overlapping runs both see no row yet', async () => {
+    const h = harness('2026-12-03');
+    h.alertExists.mockResolvedValue(false);
+    const outcomes = await Promise.all([h.run([check()]), h.run([check()])]);
+    expect(outcomes.map(o => o.status).sort()).toEqual(['already_paged', 'raised']);
+    expect(h.rows.size).toBe(1);
   });
 });
 
-describe('anyLiveTrialToday', () => {
+describe('runRingsideConflictAlert', () => {
+  it('raises one platform-level urgent row while a show is on today', async () => {
+    const h = harness();
+    expect(await h.run([check()])).toEqual({ status: 'raised' });
+    const [, html, opts] = h.raiseAlert.mock.calls[0];
+    expect(opts).toMatchObject({
+      source: RINGSIDE_ALERT_SOURCE,
+      urgent: true,
+      pageKind: 'ringside_conflicts',
+      skipEmailOnDuplicate: true,
+    });
+    expect(opts).not.toHaveProperty('pageShowId');
+    expect(html).not.toContain('<b>');
+  });
+
+  it('writes no urgent row when no show is on today', async () => {
+    const h = harness(null);
+    expect(await h.run([check()])).toEqual({ status: 'no_show_day' });
+    expect(h.raiseAlert).not.toHaveBeenCalled();
+  });
+
+  it('does nothing on a warn or ok result', async () => {
+    const h = harness();
+    expect(await h.run([check({ status: 'warn' })])).toEqual({ status: 'steady' });
+    expect(await h.run([check({ status: 'ok' })])).toEqual({ status: 'steady' });
+    expect(h.liveShowDateToday).not.toHaveBeenCalled();
+    expect(h.raiseAlert).not.toHaveBeenCalled();
+  });
+
+  it('reports a failed insert as an error, not raised', async () => {
+    const h = harness();
+    h.raiseAlert.mockResolvedValue({ insertOutcome: 'insert_failed' as never });
+    expect((await h.run([check()])).status).toBe('error');
+  });
+
+  it('does nothing when the snapshot has no ringside check', async () => {
+    expect(await harness().run([])).toEqual({ status: 'no_check' });
+  });
+
+  it('reports a read failure without raising', async () => {
+    const h = harness({ error: 'boom' });
+    expect(await h.run([check()])).toEqual({ status: 'error', message: 'boom' });
+    const g = harness();
+    g.alertExists.mockResolvedValue({ error: 'nope' } as never);
+    expect(await g.run([check()])).toEqual({ status: 'error', message: 'nope' });
+    expect(h.raiseAlert).not.toHaveBeenCalled();
+    expect(g.raiseAlert).not.toHaveBeenCalled();
+  });
+
+  it('never throws when the alert write throws', async () => {
+    const h = harness();
+    h.raiseAlert.mockRejectedValue(new Error('down'));
+    expect(await h.run([check()])).toEqual({ status: 'error', message: 'down' });
+  });
+});
+
+describe('liveTrialDateToday', () => {
   const live = { date: '2026-12-03', timezone: 'America/Chicago', status: 'upcoming' };
   const stale = { date: '2026-12-01', timezone: 'America/Chicago', status: 'upcoming' };
   const full = (row: unknown) => Array.from({ length: 1000 }, () => row);
@@ -78,116 +156,19 @@ describe('anyLiveTrialToday', () => {
       .fn()
       .mockResolvedValueOnce({ data: full(stale), error: null })
       .mockResolvedValueOnce({ data: [live], error: null });
-    expect(await anyLiveTrialToday(fetchPage, NOW)).toBe(true);
+    expect(await liveTrialDateToday(fetchPage, NOW)).toBe('2026-12-03');
     expect(fetchPage).toHaveBeenNthCalledWith(1, 0, 999);
     expect(fetchPage).toHaveBeenNthCalledWith(2, 1000, 1999);
   });
 
-  it('is false after the last short page with no live trial', async () => {
+  it('is null after the last short page with no live trial', async () => {
     const fetchPage = vi.fn().mockResolvedValue({ data: [stale], error: null });
-    expect(await anyLiveTrialToday(fetchPage, NOW)).toBe(false);
+    expect(await liveTrialDateToday(fetchPage, NOW)).toBeNull();
   });
 
   it('reports a page failure', async () => {
     const fetchPage = vi.fn().mockResolvedValue({ data: null, error: { message: 'down' } });
-    expect(await anyLiveTrialToday(fetchPage, NOW)).toEqual({ error: 'down' });
-  });
-});
-
-describe('runRingsideConflictAlert', () => {
-  it('raises one platform-level urgent row while a show is on today', async () => {
-    const h = harness(true);
-    expect(await h.run([check()])).toEqual({ status: 'raised' });
-    expect(h.raiseAlert).toHaveBeenCalledTimes(1);
-    const [, html, opts] = h.raiseAlert.mock.calls[0];
-    expect(opts).toMatchObject({
-      source: RINGSIDE_ALERT_SOURCE,
-      dedupeKey: 'ringside-conflicts',
-      urgent: true,
-      pageKind: 'ringside_conflicts',
-      skipEmailOnDuplicate: true,
-    });
-    expect(opts).not.toHaveProperty('pageShowId');
-    expect(html).not.toContain('<b>');
-    expect(h.resolveAlert).not.toHaveBeenCalled();
-  });
-
-  it('writes no urgent row when no show is on today', async () => {
-    const h = harness(false);
-    expect(await h.run([check()])).toEqual({ status: 'no_show_day' });
-    expect(h.raiseAlert).not.toHaveBeenCalled();
-  });
-
-  it('resolves the row when the check falls back under the threshold', async () => {
-    const h = harness(true, 1);
-    expect(await h.run([check({ status: 'ok' })])).toEqual({ status: 'resolved', count: 1 });
-    expect(h.resolveAlert).toHaveBeenCalledWith(
-      RINGSIDE_ALERT_SOURCE,
-      RINGSIDE_ALERT_DEDUPE_KEY,
-      expect.any(String)
-    );
-    expect(h.raiseAlert).not.toHaveBeenCalled();
-    expect(h.hasShowDayToday).not.toHaveBeenCalled();
-  });
-
-  it('leaves the row alone on a warn, so a fail/warn/fail run pages once', async () => {
-    const h = harness(true, 1);
-    expect(await h.run([check({ status: 'warn' })])).toEqual({ status: 'steady' });
-    expect(h.resolveAlert).not.toHaveBeenCalled();
-    expect(h.raiseAlert).not.toHaveBeenCalled();
-  });
-
-  it('keeps the row open through a baseline or counter-reset ok that measured nothing', async () => {
-    const h = harness(true, 1);
-    expect(await h.run([check({ status: 'ok', measured: undefined })])).toEqual({
-      status: 'steady',
-    });
-    expect(h.resolveAlert).not.toHaveBeenCalled();
-  });
-
-  it('reports a failed insert as an error, not raised', async () => {
-    const h = harness(true);
-    h.raiseAlert.mockResolvedValue({ insertOutcome: 'insert_failed' });
-    expect((await h.run([check()])).status).toBe('error');
-  });
-
-  it('treats a dedupe hit on an open row as steady, not a fresh alert', async () => {
-    const h = harness(true);
-    h.raiseAlert.mockResolvedValue({ insertOutcome: 'deduped' });
-    expect(await h.run([check()])).toEqual({ status: 'steady' });
-  });
-
-  it('follows the show-day reader', async () => {
-    const yes = harness(true);
-    const no = harness(false);
-    expect((await yes.run([check()])).status).toBe('raised');
-    expect((await no.run([check()])).status).toBe('no_show_day');
-  });
-
-  it('neither raises nor resolves when the check is unprovable', async () => {
-    const h = harness(true);
-    expect(await h.run([check({ status: 'warn', verification: 'unprovable' })])).toEqual({
-      status: 'steady',
-    });
-    expect(h.resolveAlert).not.toHaveBeenCalled();
-    expect(h.raiseAlert).not.toHaveBeenCalled();
-  });
-
-  it('does nothing when the snapshot has no ringside check', async () => {
-    const h = harness(true);
-    expect(await h.run([])).toEqual({ status: 'no_check' });
-  });
-
-  it('reports a read failure without raising', async () => {
-    const h = harness({ error: 'boom' });
-    expect(await h.run([check()])).toEqual({ status: 'error', message: 'boom' });
-    expect(h.raiseAlert).not.toHaveBeenCalled();
-  });
-
-  it('never throws when the alert write throws', async () => {
-    const h = harness(true);
-    h.raiseAlert.mockRejectedValue(new Error('down'));
-    expect(await h.run([check()])).toEqual({ status: 'error', message: 'down' });
+    expect(await liveTrialDateToday(fetchPage, NOW)).toEqual({ error: 'down' });
   });
 });
 

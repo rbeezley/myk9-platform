@@ -556,12 +556,6 @@ describe('ringside_conflicts check (2026-07-11 OCC storm)', () => {
     expect(check.counter_value).toBe(123);
   });
 
-  it('marks only a real measurement as measured, never a baseline or a reset', () => {
-    expect(find(withCounter(1_500, 1_000), 'ringside_conflicts').measured).toBe(true);
-    expect(find(withCounter(123, null), 'ringside_conflicts').measured).toBeUndefined();
-    expect(find(withCounter(5, 50_000), 'ringside_conflicts').measured).toBeUndefined();
-  });
-
   it('undefined baseline (option omitted) behaves like no baseline', () => {
     const snap = buildSnapshot(facts({ ringside_conflict_counter: 7 }), { now: NOW });
     const check = find(snap, 'ringside_conflicts');

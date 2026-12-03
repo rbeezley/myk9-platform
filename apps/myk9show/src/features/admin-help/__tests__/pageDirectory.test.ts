@@ -47,9 +47,9 @@ describe('pageDirectory (invariant)', () => {
     expect(paths).not.toContain('/secretary/run-order');
   });
 
-  it('catalogs Results without assigning self check-in to the closeout page', () => {
+  it('catalogs Finish without assigning self check-in to the closeout page', () => {
     const results = pageDirectory.find(e => e.path === '/shows/:showId/results');
-    expect(results?.title).toBe('Results');
+    expect(results?.title).toBe('Finish');
     expect(`${results?.title} ${results?.description}`).not.toMatch(/check-in/i);
   });
 

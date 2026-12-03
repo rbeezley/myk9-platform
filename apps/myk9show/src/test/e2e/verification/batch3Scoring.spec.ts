@@ -124,7 +124,7 @@ test('paper scoring persists one-entry and multi-entry results after reload (MYK
   }
 });
 
-test('manual class placements agree in Check Scores, Fix and report preview (MYK9-1230/MYK9-1234)', async ({
+test('manual class placements agree on Show Desk, in Fix and in the report preview (MYK9-1230/MYK9-1234)', async ({
   browser,
 }, info) => {
   const client = isolatedClient();
@@ -157,13 +157,11 @@ test('manual class placements agree in Check Scores, Fix and report preview (MYK
     expect(stored?.map(entry => entry.final_placement)).toEqual(
       count === 2 ? [2, 1] : [2, 1, null, null]
     );
-    const secretary = await rolePage(
-      browser,
-      'SECRETARY',
-      `/shows/${f.showId}/results?status=all&classId=${f.classId}`
-    );
+    const secretary = await rolePage(browser, 'SECRETARY', `/shows/${f.showId}?focus=${f.classId}`);
     const page = secretary.page;
-    const table = page.getByRole('table');
+    // MYK9-2693: the class's scores are on Show Desk now, in the focused class's own region.
+    const scores = page.getByRole('region', { name: /scores$/ });
+    const table = scores.getByRole('table');
     await expect(table.getByRole('row')).toHaveCount(count + 1);
     for (let index = 0; index < count; index++) {
       const entryRow = table
@@ -177,7 +175,7 @@ test('manual class placements agree in Check Scores, Fix and report preview (MYK
       body: await table.screenshot(),
       contentType: 'image/png',
     });
-    await page.getByRole('link', { name: 'Fix score for Willow', exact: true }).click();
+    await scores.getByRole('link', { name: 'Fix score for Willow', exact: true }).click();
     await expect(page.getByRole('button', { name: /Willow/ })).toContainText('2nd');
     await expect(page.getByRole('button', { name: /Cooper/ })).toContainText('1st');
     const unplaced =

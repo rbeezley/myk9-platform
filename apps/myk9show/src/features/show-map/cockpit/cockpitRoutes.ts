@@ -41,6 +41,7 @@ export function normalizeCockpitUrlState(params: URLSearchParams): CockpitUrlSta
     judges: parseCockpitList(params.get('judge')),
     elements: parseCockpitList(params.get('element')),
     levels: parseCockpitList(params.get('level')),
+    classIds: parseCockpitList(params.get('class')),
     ...(focusedClassId ? { focusedClassId } : {}),
     ...(anchor ? { anchor } : {}),
     ...(pickedClassId ? { pickedClassId } : {}),
@@ -61,6 +62,7 @@ export function writeCockpitUrlState(
     ['judge', state.judges],
     ['element', state.elements],
     ['level', state.levels],
+    ['class', state.classIds],
   ] as const) {
     const serialized = serializeCockpitList(values);
     if (serialized) params.set(param, serialized);
@@ -149,26 +151,10 @@ export function getCockpitJudgeDayCatalogHref(input: {
   );
 }
 
-export function getCockpitResultsControlHref(input: {
-  showId: string;
-  trialId?: string;
-  classId?: string;
-  returnTo?: string;
-}): string {
-  const params = new URLSearchParams();
-  if (input.trialId) params.set('trialId', input.trialId);
-  if (input.classId) params.set('classId', input.classId);
-  const query = params.toString();
-  return withReturnTo(
-    `/shows/${encodeURIComponent(input.showId)}/results${query ? `?${query}` : ''}`,
-    input.returnTo
-  );
-}
-
 /** The id of the Results tab's "Finish the show" list, so a link can land on it. */
 export const FINISH_LIST_ANCHOR = 'finish-the-show';
 
-/** The "Finish the show" list at the top of the Results tab (MYK9-1945). */
+/** The "Finish the show" list at the top of the Finish tab (MYK9-1945, MYK9-2693). */
 export function getCockpitFinishListHref(input: { showId: string; returnTo?: string }): string {
   return withReturnTo(
     `/shows/${encodeURIComponent(input.showId)}/results#${FINISH_LIST_ANCHOR}`,
@@ -227,6 +213,30 @@ export function getShowDeskClassHref({
     state: {
       statuses: [],
       ...(dateOnly ? { selectedDays: [dateOnly], focusedClassId: classId } : {}),
+    },
+  });
+}
+
+/**
+ * MYK9-2693: Show Desk listing exactly the classes a Finish line counted, on every day. One class
+ * whose day is known also opens focused on that day; the list stays filtered either way, so a
+ * bookmarked line shows the same set as clicking it.
+ */
+export function getShowDeskClassSetHref({
+  showId,
+  classes,
+}: {
+  showId: string;
+  classes: readonly { id: string; day?: string | null | undefined }[];
+}): string {
+  const only = classes.length === 1 ? classes[0] : undefined;
+  const onlyDay = only?.day ? toLocalDateOnly(only.day) : null;
+  return getShowHomeHref({
+    showId,
+    state: {
+      statuses: [],
+      classIds: classes.map(c => c.id),
+      ...(only && onlyDay ? { selectedDays: [onlyDay], focusedClassId: only.id } : {}),
     },
   });
 }

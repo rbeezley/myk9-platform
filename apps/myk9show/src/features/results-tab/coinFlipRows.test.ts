@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import type { ResultsEntryRow } from './buildResultsClassRows';
-import { deriveClassTies, hasRecordedTie, hasUnresolvedTie } from './coinFlipRows';
+import type { ResultsClassPhase } from './resultsNextAction';
+import { coinFlipAction, deriveClassTies, hasRecordedTie, hasUnresolvedTie } from './coinFlipRows';
 
 const dog = (id: string, fields: Partial<ResultsEntryRow> = {}): ResultsEntryRow => ({
   entryId: id,
@@ -173,5 +174,39 @@ describe('recorded flips', () => {
 
   it('a class with no recorded order has nothing to change', () => {
     expect(hasRecordedTie([dog('a1'), unresolved('a2')])).toBe(false);
+  });
+});
+
+/** MYK9-1473: a recorded flip can be changed until the results are released. */
+describe('coinFlipAction', () => {
+  const recorded = [dog('d1', { placementTiebreak: 1 }), dog('d2', { placementTiebreak: 2 })];
+  const RELEASED = '2026-10-10T16:00:00Z';
+  const classRow = (
+    phase: ResultsClassPhase,
+    releasedAt: string | null,
+    tieEntries: readonly ResultsEntryRow[] = recorded
+  ) => ({ phase, releasedAt, tieEntries });
+
+  it('records a flip a tied class still owes', () => {
+    expect(
+      coinFlipAction(classRow('needs-coin-flip', null, [unresolved('d1'), unresolved('d2')]))
+    ).toBe('record');
+  });
+
+  it('offers to change a recorded flip on an unchecked or a checked class that is not released', () => {
+    expect(coinFlipAction(classRow('needs-checking', null))).toBe('change');
+    expect(coinFlipAction(classRow('ready-to-release', null))).toBe('change');
+  });
+
+  it('offers no change once the results are released, whatever the phase', () => {
+    expect(coinFlipAction(classRow('ready-to-release', RELEASED))).toBeNull();
+    expect(coinFlipAction(classRow('needs-checking', RELEASED))).toBeNull();
+    expect(coinFlipAction(classRow('released', RELEASED))).toBeNull();
+  });
+
+  it('offers no change when nothing was flipped, or before the class is complete', () => {
+    expect(coinFlipAction(classRow('ready-to-release', null, [dog('d1'), dog('d2')]))).toBeNull();
+    expect(coinFlipAction(classRow('in-ring', null))).toBeNull();
+    expect(coinFlipAction(null)).toBeNull();
   });
 });

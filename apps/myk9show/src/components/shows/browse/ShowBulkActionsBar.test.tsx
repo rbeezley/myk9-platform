@@ -172,7 +172,7 @@ describe('ShowBulkActionsBar', () => {
     expect(onBulkComplete).toHaveBeenCalledTimes(1);
   });
 
-  const REOPEN = 'Reopen a closed show with Reopen show on its Results tab first.';
+  const REOPEN = 'Reopen a closed show with Reopen show on its Finish tab first.';
 
   function renderSelection(selectedShows: EnhancedShow[]) {
     return render(

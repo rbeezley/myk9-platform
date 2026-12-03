@@ -182,6 +182,21 @@ describe('pruneCockpitFilters', () => {
   });
 });
 
+describe('the Finish class set (MYK9-2693)', () => {
+  it('shows exactly the listed classes, ANDed with the other groups', () => {
+    expect(shown({ classIds: ['a', 'd'] })).toEqual(['a', 'd']);
+    expect(shown({ classIds: ['a', 'd'], levels: ['Advanced'] })).toEqual(['d']);
+    expect(hasActiveCockpitFilters({ classIds: ['a'] })).toBe(true);
+    expect(hasActiveCockpitFilters({ classIds: [] })).toBe(false);
+  });
+
+  it('drops a class the show no longer has, and keeps the object when nothing changes', () => {
+    expect(pruneCockpitFilters(snapshot, { classIds: ['a', 'gone'] })).toEqual({ classIds: ['a'] });
+    const state = { classIds: ['a', 'b'] };
+    expect(pruneCockpitFilters(snapshot, state)).toBe(state);
+  });
+});
+
 describe('the schedule and its counts share one predicate', () => {
   it('filters rows by each group', () => {
     expect(shown({ statuses: ['complete', 'cancelled'] })).toEqual(['b', 'c']);

@@ -226,7 +226,8 @@ describe('My Shows and My Payments agree (MYK9-1275)', () => {
 
     // Both rendered figures, side by side.
     const { unmount } = renderMyShowsList(myShows.entries);
-    expect(screen.getByRole('link', { name: 'Pay $90.00' })).toBeInTheDocument();
+    expect(screen.getByText(/\$90\.00 in entry fees due/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Finish paying' })).toBeInTheDocument();
     expect(screen.queryByText(/due of/)).not.toBeInTheDocument();
     unmount();
 

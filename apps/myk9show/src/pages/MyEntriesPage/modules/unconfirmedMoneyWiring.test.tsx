@@ -226,7 +226,9 @@ describe('My Shows money under an UNCONFIRMED account read (MYK9-629 AC1)', () =
     expect(screen.queryByText(/\$\d/)).not.toBeInTheDocument();
     // No cart deep link and no pay button.
     expect(document.querySelector('a[href*="/cart?"], a[href^="/cart"]')).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /^Pay \$/ })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: /^(Pay \$|Finish paying$)/ })
+    ).not.toBeInTheDocument();
     // No meta word that states a payment state either.
     expect(screen.queryByText('Paid')).not.toBeInTheDocument();
     expect(screen.queryByText('Pay at show')).not.toBeInTheDocument();
@@ -268,10 +270,10 @@ describe('My Shows money under an UNCONFIRMED account read (MYK9-629 AC1)', () =
 
     // The positive control. Without it, the assertions above would pass on a
     // list that rendered nothing at all.
-    expect(screen.getByText(/\$30\.00 due/)).toBeInTheDocument();
-    // MYK9-631: the strip's button is titled with the amount it will collect,
-    // so it can no longer be confused with the page header's all-shows total.
-    expect(screen.getByRole('link', { name: /Pay \$30\.00/ })).toBeInTheDocument();
+    expect(screen.getByText(/\$30\.00 in entry fees due/)).toBeInTheDocument();
+    // MYK9-2734: the strip's button names no figure; the amount above is the
+    // entry fees, and checkout adds the service fee.
+    expect(screen.getByRole('link', { name: 'Finish paying' })).toBeInTheDocument();
     // The refund figure the unconfirmed cases withhold IS stated here.
     expect(screen.getByText(/Partial refund of \$15\.00/i)).toBeInTheDocument();
     expect(screen.queryByText(/couldn't reach myK9Show to confirm them/i)).not.toBeInTheDocument();

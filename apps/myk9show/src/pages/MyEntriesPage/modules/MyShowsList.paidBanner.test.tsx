@@ -145,7 +145,9 @@ describe('MyShowsList — paid banner (MYK9-804 exact scenario)', () => {
     renderList();
 
     expect(screen.getByText(/Ranger, Juni and Maple/)).toBeInTheDocument();
-    expect(screen.getByText('$90.00 due. Pay now to complete your entries.')).toBeInTheDocument();
+    expect(
+      screen.getByText('$90.00 in entry fees due. Plus a service fee, shown at payment.')
+    ).toBeInTheDocument();
   });
 
   it('does not change when the visible cards are narrowed by a filter', () => {

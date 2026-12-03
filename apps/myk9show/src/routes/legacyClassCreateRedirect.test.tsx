@@ -5,10 +5,12 @@
  * shell swallowed, fails here.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Outlet, Routes, useLocation } from 'react-router-dom';
 import { AuthContext, type AuthContextType } from '@/context/AuthContext';
-import { UserRole } from '@/types/auth-types';
+import { ScopeType, UserRole } from '@/types/auth-types';
+import { useShowStore } from '@/store/showStore';
 import { useTrialStore } from '@/store/trialStore';
 import { PublicRoutes } from './publicRoutes';
 import { SecretaryRoutes } from './secretaryRoutes';
@@ -49,18 +51,26 @@ const authValue = {
   loading: false,
   hasRole: (role: string) => role === UserRole.SECRETARY,
   hasPermission: () => true,
+  // A manager of show-3's club: the show create redirect sends other accounts to the show home.
+  userWithRoles: {
+    scopes: [{ scopeType: ScopeType.CLUB, scopeId: 'club-3', roleId: UserRole.SECRETARY }],
+  },
 } as unknown as AuthContextType;
 
 function renderAt(path: string) {
   return render(
-    <AuthContext.Provider value={authValue}>
-      <MemoryRouter initialEntries={[path]}>
-        <Routes>
-          {PublicRoutes()}
-          {SecretaryRoutes()}
-        </Routes>
-      </MemoryRouter>
-    </AuthContext.Provider>
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <AuthContext.Provider value={authValue}>
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            {PublicRoutes()}
+            {SecretaryRoutes()}
+          </Routes>
+        </MemoryRouter>
+      </AuthContext.Provider>
+    </QueryClientProvider>
   );
 }
 
@@ -74,6 +84,10 @@ describe('retired class-creation URLs redirect into the wizard add-classes mode'
     };
     useTrialStore.setState({
       trials: [{ id: 'trial-9', showId: 'show-3' }] as never,
+      isLoading: false,
+    });
+    useShowStore.setState({
+      shows: [{ id: 'show-3', clubId: 'club-3' }] as never,
       isLoading: false,
     });
   });

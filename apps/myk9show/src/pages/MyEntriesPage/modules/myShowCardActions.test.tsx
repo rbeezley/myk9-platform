@@ -128,13 +128,13 @@ describe('MYK9-631 AC2 — the show card carries ONE actions trigger', () => {
       ),
     ]);
 
-    // On the strip, titled with the amount it will collect.
+    // On the strip; the amount is stated beside it, not on the button (MYK9-2734).
     const pay = screen.getByRole('link', { name: 'Finish paying' });
     expect(pay).toHaveAttribute('href', '/cart?showId=show-flint&entryIds=c-juni-1');
 
     // And NOT repeated in the menu: a status banner keeps its own verb.
     const menu = await openShowActions(userEvent.setup(), SHOW);
-    expect(menu.queryByRole('menuitem', { name: /Pay/ })).not.toBeInTheDocument();
+    expect(menu.queryByRole('menuitem', { name: /pay/i })).not.toBeInTheDocument();
     expect(menu.queryByRole('menuitem', { name: /payment/i })).not.toBeInTheDocument();
   });
 

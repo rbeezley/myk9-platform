@@ -145,7 +145,7 @@ To leave a waitlist, open **My Shows**, find the dog under **My Waitlist Positio
 
 > **Watch:** [How to track your entry (1 min 47 s)](https://youtu.be/pBGfCX3VTk4)
 
-Go to **My Shows** in the navigation to see all your entries. The page is one column: a **Today** section for a show running today, then **Upcoming shows**, soonest first, each with your dogs and their classes inline. Finished shows sit in a collapsed **Past shows** section at the bottom. Open it to see them. Above the shows, **Class entries** narrows the list by when (All, Upcoming, Completed) and by status (Any, Pending, Accepted, Waitlist). On a phone, **My Dogs** is at the bottom of the page.
+Go to **My Shows** in the navigation to see all your entries. The page is one column: a **Today** section for a show running today, then **Upcoming shows**, soonest first, each with your dogs and their classes inline. Finished shows sit in a collapsed **Past shows** section at the bottom. Open it to see them. Once you have entries at three or more shows, **Class entries** above the list narrows it by when (All, Upcoming, Completed) and by status (Any status, Pending, Accepted, Waitlist). On a phone, **My Dogs** is at the bottom of the page.
 
 ![E-11: My Shows — an upcoming show with its Actions menu open](../screenshots/E-11.png)
 

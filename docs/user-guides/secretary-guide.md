@@ -345,13 +345,13 @@ To put one dog in a specific spot, drag it. In the class's entries list, each do
 
 ![Reports page with Check-in Sheet chosen and the trial, class and sort controls](../screenshots/S-12.png)
 
-Printing here does not record the sheet as printed. After the print window closes, choose **Mark printed** on the notice that appears; it stays only a few seconds.
+Printing here does not record the sheet as printed. When a **Mark printed** notice appears after the print window closes, choose it; it stays only a few seconds.
 
 ## 13 · Print scoresheets
 
 > **Watch:** [How to print check-in sheets and scoresheets (1 min 40 s)](https://youtu.be/oE4_EAOAz14) Scoresheets are the second half.
 
-**Reports → Score Sheet.** Each dog gets its own scoresheet, with the registry's own fault and scoring layout. The AKC sheet fits three dogs to a page.
+**Reports → Score Sheet.** Each dog gets its own scoresheet, titled for the trial's registry.
 
 > Your registry may have its own named version — **UKC Nosework Trial Score Sheet**, **ASCA Scent Detection Score Sheet**. Pick the one matching the trial's registry.
 

@@ -17,7 +17,6 @@ function check(overrides: Partial<SnapshotCheck> = {}): SnapshotCheck {
     checked_at: '2026-12-03T00:00:00Z',
     counter_value: 9000,
     delta_value: 5000,
-    measured: true,
     ...overrides,
   };
 }

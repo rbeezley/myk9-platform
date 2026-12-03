@@ -140,8 +140,8 @@ describe('ReportPreview', () => {
   // `toScoresheetModel.test.ts`'s "resolves the class judge from an
   // assignment over a stale denormalised name, and prints it".
   describe('built but empty previews (MYK9-2738)', () => {
-    function renderTransferForm(entry: DbEntry) {
-      render(
+    function transferForm(entry: DbEntry, hostedState: 'ready' | 'refreshing' = 'ready') {
+      return (
         <ReportPreview
           reportType="akc-scent-work-transfer-form"
           show={show}
@@ -153,10 +153,15 @@ describe('ReportPreview', () => {
           dogId="all"
           sortOrder="run-order"
           isLoading={false}
+          hosted={{ hostedState, refetch: () => {} }}
           isError={false}
           dataState="ready"
         />
       );
+    }
+
+    function renderTransferForm(entry: DbEntry) {
+      render(transferForm(entry));
       return screen.getByTitle('Report Preview') as HTMLIFrameElement;
     }
 
@@ -171,6 +176,19 @@ describe('ReportPreview', () => {
 
       expect(printIframe({ current: iframe })).toBe('empty');
       expect(print).not.toHaveBeenCalled();
+    });
+
+    it('drops the empty mark when the next selection data is still refreshing, so Print says building', async () => {
+      const withdrawn = { ...entries[0]!, entry_status: 'withdrawn' } as DbEntry;
+      const live = { ...entries[0]!, entry_status: 'confirmed' } as DbEntry;
+      const { rerender } = render(transferForm(withdrawn));
+      const iframe = screen.getByTitle('Report Preview') as HTMLIFrameElement;
+      await waitFor(() => expect(iframe).toHaveAttribute('data-report-empty', 'true'));
+
+      rerender(transferForm(live, 'refreshing'));
+
+      await waitFor(() => expect(iframe).not.toHaveAttribute('data-report-empty'));
+      expect(printIframe({ current: iframe })).toBe('not-ready');
     });
 
     it('leaves the frame unmarked and prints when a form has a page', async () => {

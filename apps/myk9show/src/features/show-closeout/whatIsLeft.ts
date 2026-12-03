@@ -91,10 +91,7 @@ export interface WhatIsLeftInput {
     | null;
   /** What the score history says since the results file went. `undefined` = this caller does not look. */
   scoreChanges?: ScoreChangeRead | undefined;
-  /**
-   * Dogs sharing one handler in a class (MYK9-2031), with the classes they sit in.
-   * `undefined` = this caller does not look: the line reports unknown.
-   */
+  /** Dogs sharing one handler in a class (MYK9-2031); `undefined` = not looked: reads unknown. */
   handlerClashes?:
     { count: number; classIds: readonly string[]; entryIds?: readonly string[] } | undefined;
   /**

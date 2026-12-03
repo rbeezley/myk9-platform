@@ -170,6 +170,58 @@ async function waitForToastsToLeave(page: Page) {
 }
 
 /**
+ * Where two screenshots of one page differ: the bounding box of the changed pixels, in CSS
+ * pixels, and the element at its centre. Decoded in the page itself, which needs no PNG library.
+ */
+async function whereFramesDiffer(page: Page, a: Buffer, b: Buffer): Promise<string> {
+  return page.evaluate(
+    async ([one, two]) => {
+      const load = async (b64: string) => {
+        const img = new Image();
+        img.src = `data:image/png;base64,${b64}`;
+        await img.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = img.width;
+        canvas.height = img.height;
+        const ctx = canvas.getContext('2d')!;
+        ctx.drawImage(img, 0, 0);
+        return ctx.getImageData(0, 0, img.width, img.height);
+      };
+      const [x, y] = [await load(one), await load(two)];
+      if (x.width !== y.width || x.height !== y.height) {
+        return `sizes differ: ${x.width}x${x.height} vs ${y.width}x${y.height}`;
+      }
+      let [left, top, right, bottom, count] = [Infinity, Infinity, -1, -1, 0];
+      for (let row = 0; row < x.height; row++) {
+        for (let col = 0; col < x.width; col++) {
+          const i = (row * x.width + col) * 4;
+          if (
+            x.data[i] !== y.data[i] ||
+            x.data[i + 1] !== y.data[i + 1] ||
+            x.data[i + 2] !== y.data[i + 2]
+          ) {
+            count++;
+            left = Math.min(left, col);
+            right = Math.max(right, col);
+            top = Math.min(top, row);
+            bottom = Math.max(bottom, row);
+          }
+        }
+      }
+      if (count === 0) return 'no pixel differs (encoding only)';
+      const scale = x.width / window.innerWidth;
+      const box = [left, top, right, bottom].map(v => Math.round(v / scale));
+      const el = document.elementFromPoint((box[0]! + box[2]!) / 2, (box[1]! + box[3]!) / 2);
+      const name = el
+        ? `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 80)} "${(el.textContent ?? '').trim().slice(0, 60)}"`
+        : 'nothing';
+      return `${count} pixels differ in css box ${box.join(',')}; element at centre: ${name}`;
+    },
+    [a.toString('base64'), b.toString('base64')] as const
+  );
+}
+
+/**
  * Every frame is shot still: animations stopped and no caret. Show Desk animates (a live dot, a
  * pulse), so two shots of an unchanged screen differ by animation phase alone, and the Release
  * frame reuses the class frame's image only when the two match pixel for pixel.
@@ -243,10 +295,16 @@ test('captures the Results scene on the secretaryâ€™s desktop and the exhibitorâ
         ...before.filter(line => !after.includes(line)).map(line => `- ${line}`),
         ...after.filter(line => !before.includes(line)).map(line => `+ ${line}`),
       ];
+      const saved = readFileSync(join(IMG_DIR, file));
+      const where = now.equals(saved)
+        ? ''
+        : await whereFramesDiffer(target, saved, now).catch(
+            error => `diff failed: ${String(error)}`
+          );
       expect(
-        now.equals(readFileSync(join(IMG_DIR, file))),
+        now.equals(saved),
         `${device}-${name} must show the same screen as ${file} to reuse its image; ` +
-          `text changed: ${changed.length ? changed.join(' | ') : 'none (a visual change)'}`
+          `text changed: ${changed.length ? changed.join(' | ') : 'none (a visual change)'}; ${where}`
       ).toBe(true);
       shots[name] = { file, regions: measured };
       return;

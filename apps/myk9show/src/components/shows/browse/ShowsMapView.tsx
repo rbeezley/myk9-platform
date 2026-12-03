@@ -172,7 +172,8 @@ export function ShowsMapView({ shows, onSwitchToCards }: ShowsMapViewProps) {
             const single = group.shows.length === 1;
             return (
               <Marker
-                key={`${group.key}:${group.shows.map(s => s.show.id).join(',')}:${group.status}`}
+                // The name is in the key: react-leaflet does not re-apply title/aria-label on update.
+                key={`${group.key}:${group.shows.map(s => s.show.id).join(',')}:${group.status}:${name}`}
                 position={[group.lat, group.lng]}
                 icon={
                   single ? STATUS_ICONS[group.status] : groupIcon(group.status, group.shows.length)

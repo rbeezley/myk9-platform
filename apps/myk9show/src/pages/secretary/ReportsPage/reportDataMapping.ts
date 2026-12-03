@@ -167,6 +167,7 @@ function mapReportEntry(
           classElement: classData.element ?? '',
           classLevel: classData.level ?? '',
           classSection: resolveClassSection(classData.section),
+          ...(classData.name ? { className: classData.name } : {}),
           judgeName: resolveClassJudgeName(classData, assignedJudges),
         }
       : {}),

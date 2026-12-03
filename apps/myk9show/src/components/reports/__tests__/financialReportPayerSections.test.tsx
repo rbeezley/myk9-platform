@@ -132,4 +132,94 @@ describe('Financial Report sections by payer (MYK9-2723)', () => {
     expect(within(caraGroup as HTMLElement).getAllByText('Mabel')).toHaveLength(2);
     expect(screen.getByText('Cara Evans Net Retained: $60.00')).toBeInTheDocument();
   });
+
+  it('prints a neutral label, never the handler, for a payer whose name is unknown', () => {
+    render(
+      <FinancialReport
+        showName="Show"
+        organization="AKC"
+        sortOrder="current"
+        entries={[
+          entry({ id: 'x', callName: 'Tucker', handler: 'Hal Jones', payerId: 'gina' }),
+          entry({ id: 'y', callName: 'Pip', handler: 'Zed Park', payerId: 'form:f1' }),
+        ]}
+      />
+    );
+
+    expect(screen.queryByText('Hal Jones')).not.toBeInTheDocument();
+    expect(screen.queryByText('Zed Park')).not.toBeInTheDocument();
+    expect(screen.getAllByText('Payer not available')).toHaveLength(2);
+  });
+
+  it('groups a moved-up run under the payer of the entry that holds the money', () => {
+    const source = entry({
+      id: 'src',
+      callName: 'Acorn',
+      handler: 'Amy Old',
+      payerId: 'amy',
+      payerName: 'Amy Old',
+      entryStatus: 'moved',
+    });
+    const destination = entry({
+      id: 'dst',
+      callName: 'Acorn',
+      handler: 'Ben New',
+      payerId: 'ben',
+      payerName: 'Ben New',
+      paymentStatus: PaymentStatus.PENDING,
+      entryFee: 0,
+      movedFromEntryId: 'src',
+    });
+    const sections = groupFinancialLinesByPayer(
+      calculateFinancialReportTotals([source, destination]).lines
+    );
+
+    expect(sections.map(section => section.payer)).toEqual(['Amy Old']);
+  });
+
+  it('labels a class by its stored name, and tells same-trial lookalikes apart', () => {
+    render(
+      <FinancialReport
+        showName="Show"
+        organization="AKC"
+        sortOrder="current"
+        entries={[
+          entry({
+            id: 'n',
+            callName: 'Named',
+            payerId: 'p',
+            payerName: 'Pat',
+            classId: 'c0',
+            className: 'Mystery Class',
+          }),
+          entry({
+            id: 'a',
+            callName: 'A',
+            payerId: 'p',
+            payerName: 'Pat',
+            trialId: 't1',
+            classId: 'c1',
+            className: 'Interior Advanced',
+            classElement: 'Interior',
+            classLevel: 'Advanced',
+          }),
+          entry({
+            id: 'b',
+            callName: 'B',
+            payerId: 'p',
+            payerName: 'Pat',
+            trialId: 't1',
+            classId: 'c2',
+            className: 'Interior Advanced Preliminary',
+            classElement: 'Interior',
+            classLevel: 'Advanced',
+          }),
+        ]}
+      />
+    );
+
+    expect(screen.getByText('Mystery Class')).toBeInTheDocument();
+    expect(screen.getByText('Interior Advanced')).toBeInTheDocument();
+    expect(screen.getByText('Interior Advanced Preliminary')).toBeInTheDocument();
+  });
 });

@@ -77,6 +77,8 @@ export interface ReportEntry {
   classElement?: string;
   classLevel?: string;
   classSection?: string;
+  /** MYK9-2723: the stored class name, for the Financial Report's class label. */
+  className?: string;
   trialId?: string;
   /** trials.name — the display label (MYK9-704). */
   trialName?: string;

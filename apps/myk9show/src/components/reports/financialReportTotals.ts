@@ -50,6 +50,9 @@ export interface FinancialReportLine {
    * entry 'refunded' with no amount), which cannot say what this dog kept.
    */
   hasOwnMoney: boolean;
+  /** MYK9-2723: who paid, read from the money root (see `ReportEntry.payerId`). */
+  payerId?: string;
+  payerName?: string;
 }
 
 export interface FinancialReportBucket {
@@ -264,6 +267,10 @@ export function buildFinancialReportLine(
     countsAsEntry: isEntryIncludedInFinancialReport(entry),
     hasOwnMoney:
       explicitRefund > 0 || OWN_PAID_STATUSES.has(getEffectivePaymentStatus(moneyRoot) ?? ''),
+    // MYK9-2723: the payer is whoever holds the money, which for a moved-up run
+    // is the original entry, not the destination whose handler may have changed.
+    ...(moneyRoot.payerId ? { payerId: moneyRoot.payerId } : {}),
+    ...(moneyRoot.payerName ? { payerName: moneyRoot.payerName } : {}),
   };
 }
 

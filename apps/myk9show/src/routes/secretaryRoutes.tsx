@@ -23,7 +23,7 @@ import { CREATE_SHOW_WIZARD_ROLES } from './createShowWizardAccess';
 import { SuspenseWrapper } from './utils/SuspenseWrapper';
 import { useShowStore } from '@/store/showStore';
 import { useToastStore } from '@/store/toastStore';
-import { LegacySecretaryShowRedirect } from '@/routes/showRouteRedirects';
+import { LegacySecretaryShowRedirect, ShowEditRedirect } from '@/routes/showRouteRedirects';
 import { getEntryManagementHref } from '@/features/entry-operations/entryAttentionRoutes';
 
 // Secretary Dashboard (replaces old PipelineDashboard)
@@ -55,20 +55,6 @@ const PaperScoresheetPage = lazyWithRetry(() =>
 const ScoresheetPage = lazyWithRetry(() =>
   import('@/pages/scoring/ScoresheetPage').then(m => ({ default: m.ScoresheetPage }))
 );
-
-const ShowEditRedirect = () => {
-  const { showId } = useParams<{ showId: string }>();
-  const { search } = useLocation();
-
-  if (!showId) {
-    return <Navigate to="/shows" replace />;
-  }
-
-  const searchParams = new URLSearchParams(search);
-  searchParams.set('edit', 'true');
-
-  return <Navigate to={`/shows/${showId}?${searchParams.toString()}`} replace />;
-};
 
 const peopleRouteElement = (
   <ProtectedRoute requiredRole={PEOPLE_ROUTE_ROLES}>
@@ -386,7 +372,10 @@ export const SecretaryRoutes = () => (
     <Route
       path="/secretary/shows/:showId"
       element={
-        <ProtectedRoute requiredRole={[UserRole.SECRETARY, UserRole.SITE_ADMIN]}>
+        <ProtectedRoute
+          requiredRole={[UserRole.SECRETARY, UserRole.SITE_ADMIN]}
+          fallback={<LegacySecretaryShowRedirect />}
+        >
           <LegacySecretaryShowRedirect />
         </ProtectedRoute>
       }
@@ -394,7 +383,10 @@ export const SecretaryRoutes = () => (
     <Route
       path="/secretary/shows/:showId/edit"
       element={
-        <ProtectedRoute requiredRole={[UserRole.SECRETARY, UserRole.SITE_ADMIN]}>
+        <ProtectedRoute
+          requiredRole={[UserRole.SECRETARY, UserRole.SITE_ADMIN]}
+          fallback={<ShowEditRedirect />}
+        >
           <SuspenseWrapper>
             <ShowEditRedirect />
           </SuspenseWrapper>
@@ -404,7 +396,10 @@ export const SecretaryRoutes = () => (
     <Route
       path="/secretary/shows/:showId/*"
       element={
-        <ProtectedRoute requiredRole={[UserRole.SECRETARY, UserRole.SITE_ADMIN]}>
+        <ProtectedRoute
+          requiredRole={[UserRole.SECRETARY, UserRole.SITE_ADMIN]}
+          fallback={<LegacySecretaryShowRedirect />}
+        >
           <LegacySecretaryShowRedirect />
         </ProtectedRoute>
       }

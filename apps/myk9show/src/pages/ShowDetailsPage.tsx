@@ -57,6 +57,7 @@ import { useSubmittedEntryProjection } from '@/features/exhibitor-entry/useSubmi
 import { markCurrentUserEntryClasses } from './ShowDetailsPage.publicClasses';
 import { classTimeLabel, countExpectedEntriesByClass } from './ShowDetailsPage.classRows';
 import { getTrialTimezone } from '@/features/registries';
+import { NotShowManagerNotice } from '@/components/shows/NotShowManagerNotice';
 import { isValidUUID } from '@/utils/validation';
 import { saveShowDraftStyle } from '@/features/premium/showStylePersistence';
 
@@ -516,28 +517,35 @@ const ShowDetailsPage: React.FC = () => {
     hasEntryClassInventory,
   });
 
+  const notManagerNotice = (
+    <NotShowManagerNotice visible={isAuthenticated && !canManageShow && !viewerRolesUnresolved} />
+  );
+
   if (audience === 'public') {
     return (
-      <ShowPublicLanding
-        key={actualCurrentShow.id}
-        show={actualCurrentShow}
-        landingTrials={landingTrials}
-        offeredClasses={publicShowClasses}
-        resultClasses={effectiveShowClasses}
-        hasEntryClassInventory={hasEntryClassInventory}
-        entryPendingReason={entryPendingReasonFor(entryStatus.status)}
-        entryWindow={entryWindow}
-        refreshFailed={refreshFailed}
-        onRetry={() => void refetchShow()}
-        styleMode={canManageShow ? 'manager-draft-preview' : 'public'}
-        onSaveDraftStyle={style =>
-          saveShowDraftStyle({
-            show: actualCurrentShow,
-            style,
-            ownerId: user?.id ?? '',
-          }).then(() => undefined)
-        }
-      />
+      <>
+        {notManagerNotice}
+        <ShowPublicLanding
+          key={actualCurrentShow.id}
+          show={actualCurrentShow}
+          landingTrials={landingTrials}
+          offeredClasses={publicShowClasses}
+          resultClasses={effectiveShowClasses}
+          hasEntryClassInventory={hasEntryClassInventory}
+          entryPendingReason={entryPendingReasonFor(entryStatus.status)}
+          entryWindow={entryWindow}
+          refreshFailed={refreshFailed}
+          onRetry={() => void refetchShow()}
+          styleMode={canManageShow ? 'manager-draft-preview' : 'public'}
+          onSaveDraftStyle={style =>
+            saveShowDraftStyle({
+              show: actualCurrentShow,
+              style,
+              ownerId: user?.id ?? '',
+            }).then(() => undefined)
+          }
+        />
+      </>
     );
   }
 
@@ -565,6 +573,7 @@ const ShowDetailsPage: React.FC = () => {
   // in the management shell, which relies on this provider as an ancestor.
   return (
     <ShowPresenceProvider showId={id}>
+      {notManagerNotice}
       {audience === 'management' ? (
         <ShowManagementShell
           heroViewer={heroViewerFromUser(user)}

@@ -359,7 +359,7 @@ export function useAuth() {
    * Signs out the current user
    * @throws {AuthError} If sign out fails
    */
-  const signOut = useCallback(async () => {
+  const signOut = useCallback(async (returnTo?: string) => {
     const { error: globalError } = await supabase.auth.signOut();
     if (globalError) {
       // supabase-js 2.119+ keeps the session when the server request fails (offline, 5xx).
@@ -379,7 +379,9 @@ export function useAuth() {
     clearAppearanceCache();
     // Before the navigation: the unload may beat the hook's own effects.
     clearAllRbacWarmTokens();
-    window.location.href = '/';
+    // `signOut` is also used as a click handler, so only a string is a return target.
+    window.location.href =
+      typeof returnTo === 'string' && /^\/(?![/\\])/.test(returnTo) ? returnTo : '/';
   }, []);
 
   /**

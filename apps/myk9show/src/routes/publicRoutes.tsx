@@ -13,7 +13,7 @@ import { LegacyShowClassCreateRedirect } from './LegacyClassCreateRedirect';
 import { lazyWithRetry } from '@/utils/lazyWithRetry';
 import { LegacyShowClassManagementRedirect } from './LegacyClassManagementRedirect';
 import { type ReactNode } from 'react';
-import { Route, Navigate, useParams } from 'react-router-dom';
+import { Route, Navigate, useLocation, useParams } from 'react-router-dom';
 import { BarChart3, ClipboardList } from 'lucide-react';
 import { ProtectedRoute } from '@/context/AuthContext';
 import { useAuthContext } from '@/hooks/useAuthContext';
@@ -107,6 +107,7 @@ function ShowManagementSectionRoute({
 }) {
   const { id } = useParams<{ id?: string }>();
   const canonicalShowPath = id ? `/shows/${id}` : '/shows';
+  const { state: linkState } = useLocation();
   const { user, loading: authLoading, rbacLoading } = useAuthContext();
   // Same gate the page bodies use, so the route and the surface it admits can
   // never disagree about who manages this show.
@@ -162,7 +163,7 @@ function ShowManagementSectionRoute({
   // boot with no cache. That is terminal, not transient, and holding on it left
   // all seven management URLs showing a hero and nothing else, forever.
   if (!manageScope.canManage) {
-    return rbacLoading ? null : <Navigate to={canonicalShowPath} replace />;
+    return rbacLoading ? null : <Navigate to={canonicalShowPath} replace state={linkState} />;
   }
 
   // Show-management URLs live in the public show route tree, but once authorized

@@ -169,6 +169,13 @@ async function waitForToastsToLeave(page: Page) {
   await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 30_000 });
 }
 
+/**
+ * Every frame is shot still: animations stopped and no caret. Show Desk animates (a live dot, a
+ * pulse), so two shots of an unchanged screen differ by animation phase alone, and the Release
+ * frame reuses the class frame's image only when the two match pixel for pixel.
+ */
+const STILL = { animations: 'disabled', caret: 'hide' } as const;
+
 test('captures the Results scene on the secretary’s desktop and the exhibitor’s phone', async ({
   page,
   context,
@@ -228,7 +235,7 @@ test('captures the Results scene on the secretary’s desktop and the exhibitor�
     screenText[`${device}-${name}`] = text;
     if (sameScreenAs) {
       const file = `${device}-${sameScreenAs}.png`;
-      const now = await target.screenshot();
+      const now = await target.screenshot(STILL);
       // On a mismatch, name what changed: the capture uploads nothing when it fails.
       const before = (screenText[`${device}-${sameScreenAs}`] ?? '').split('\n');
       const after = text.split('\n');
@@ -246,7 +253,7 @@ test('captures the Results scene on the secretary’s desktop and the exhibitor�
     }
     // One folder holds both devices' captures, so each file names its device.
     const file = `${device}-${name}.png`;
-    await target.screenshot({ path: join(IMG_DIR, file) });
+    await target.screenshot({ ...STILL, path: join(IMG_DIR, file) });
     shots[name] = { file, regions: measured };
   };
 

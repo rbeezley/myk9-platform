@@ -39,29 +39,44 @@ export function countQueuedScoresByClass(
   return counts;
 }
 
-async function readQueuedScoresByClass(showId: string): Promise<Map<string, number>> {
-  const { scores } = await readDeviceUnsentWork();
-  // A refused version a newer score replaced is listed, not counted: nothing is left to send.
-  const entryIds = new Set(scores.filter(s => s.state !== 'superseded').map(s => s.entryId));
-  if (entryIds.size === 0) return new Map();
-  const entries = await replicatedEntriesTable.getEntriesByShow(showId);
-  return countQueuedScoresByClass(
-    entryIds,
-    new Map(entries.flatMap(e => (e.classId ? [[e.id, e.classId] as const] : [])))
-  );
+export interface ClassScoreQueue {
+  /** `classId -> scores still on this device` (waiting or refused). */
+  queued: ReadonlyMap<string, number>;
+  /** `classId -> scores the server refused`: held here, but they will not send on their own. */
+  refused: ReadonlyMap<string, number>;
 }
 
-/** `classId -> queued score count` for classes with at least one; empty when everything is uploaded. */
-export function useQueuedScoresByClass(showId: string | undefined): ReadonlyMap<string, number> {
-  const [counts, setCounts] = useState<ReadonlyMap<string, number>>(EMPTY);
+const EMPTY_QUEUE: ClassScoreQueue = { queued: EMPTY, refused: EMPTY };
+
+async function readClassScoreQueue(showId: string): Promise<ClassScoreQueue> {
+  const { scores } = await readDeviceUnsentWork();
+  // A refused version a newer score replaced is listed, not counted: nothing is left to send.
+  const unsent = scores.filter(s => s.state !== 'superseded');
+  if (unsent.length === 0) return EMPTY_QUEUE;
+  const entries = await replicatedEntriesTable.getEntriesByShow(showId);
+  const classIdByEntryId = new Map(
+    entries.flatMap(e => (e.classId ? [[e.id, e.classId] as const] : []))
+  );
+  return {
+    queued: countQueuedScoresByClass(new Set(unsent.map(s => s.entryId)), classIdByEntryId),
+    refused: countQueuedScoresByClass(
+      new Set(unsent.filter(s => s.state === 'refused').map(s => s.entryId)),
+      classIdByEntryId
+    ),
+  };
+}
+
+/** Per-class queued and refused score counts; empty when everything is uploaded. */
+export function useClassScoreQueue(showId: string | undefined): ClassScoreQueue {
+  const [queue, setQueue] = useState<ClassScoreQueue>(EMPTY_QUEUE);
 
   useEffect(() => {
     if (!showId) return;
     let cancelled = false;
     const refresh = () => {
-      readQueuedScoresByClass(showId)
+      readClassScoreQueue(showId)
         .then(next => {
-          if (!cancelled) setCounts(next);
+          if (!cancelled) setQueue(next);
         })
         .catch(() => {
           /* best-effort; keep the last known counts */
@@ -75,5 +90,10 @@ export function useQueuedScoresByClass(showId: string | undefined): ReadonlyMap<
     };
   }, [showId]);
 
-  return showId ? counts : EMPTY;
+  return showId ? queue : EMPTY_QUEUE;
+}
+
+/** `classId -> queued score count` for classes with at least one; empty when everything is uploaded. */
+export function useQueuedScoresByClass(showId: string | undefined): ReadonlyMap<string, number> {
+  return useClassScoreQueue(showId).queued;
 }

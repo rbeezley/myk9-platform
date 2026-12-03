@@ -7,7 +7,7 @@
  */
 import { CloudUpload } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { useQueuedScoresByClass } from './useQueuedScoresByClass';
+import { useClassScoreQueue } from './useQueuedScoresByClass';
 import { queuedScoresLabel, scoresNotSentHref } from './scoresNotSent/scoresNotSentPath';
 
 interface ClassScoresNotSentLineProps {
@@ -20,14 +20,20 @@ export const ClassScoresNotSentLine: React.FC<ClassScoresNotSentLineProps> = ({
   showId,
   classIds,
 }) => {
-  const queuedByClass = useQueuedScoresByClass(showId);
-  const count = classIds.reduce((sum, id) => sum + (id ? (queuedByClass.get(id) ?? 0) : 0), 0);
+  const { queued, refused } = useClassScoreQueue(showId);
+  const total = (byClass: ReadonlyMap<string, number>) =>
+    classIds.reduce((sum, id) => sum + (id ? (byClass.get(id) ?? 0) : 0), 0);
+  const count = total(queued);
+  // A refused score will not send by itself: promise delivery only when none is refused.
+  const hasRefused = total(refused) > 0;
   if (count === 0) return null;
   const href = scoresNotSentHref(showId, count);
   const content = (
     <>
       <CloudUpload size={14} className="shrink-0" aria-hidden />
-      {`${queuedScoresLabel(count)}, held on this phone and sent when you are back online`}
+      {hasRefused
+        ? `${queuedScoresLabel(count)}, held on this phone. Tap to review`
+        : `${queuedScoresLabel(count)}, held on this phone and sent when you are back online`}
     </>
   );
   const className =

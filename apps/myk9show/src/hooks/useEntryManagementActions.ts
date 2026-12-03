@@ -31,7 +31,7 @@ import {
 } from './entryManagementErrorCopy';
 
 import { buildExportRow, type ExportEntry } from '@/utils/entryExportUtils';
-import { useStatusChangeRefreshingShowData } from './useStatusChangeRefreshingShowData';
+import { changeSecretaryEntryStatus } from '@/services/secretary/entry-workflow';
 import type {
   EntryManagementEntry,
   EntryClass,
@@ -129,7 +129,6 @@ export function useEntryManagementActions({
 }: UseEntryManagementActionsProps): UseEntryManagementActionsReturn {
   const [isProcessing, setIsProcessing] = useState(false);
   const entriesRef = useRef(entries);
-  const changeSecretaryEntryStatus = useStatusChangeRefreshingShowData(selectedShowId);
 
   useEffect(() => {
     entriesRef.current = entries;
@@ -222,7 +221,7 @@ export function useEntryManagementActions({
 
       return true;
     },
-    [entries, entriesRef, setEntries, user, runSingleUndo, changeSecretaryEntryStatus]
+    [entries, entriesRef, setEntries, user, runSingleUndo]
   );
 
   // Handle armband assignment
@@ -351,7 +350,7 @@ export function useEntryManagementActions({
         setIsProcessing(false);
       }
     },
-    [bulkStatusDispatch, setEntries, setError, user, runBulkUndo, changeSecretaryEntryStatus]
+    [bulkStatusDispatch, setEntries, setError, user, runBulkUndo]
   );
 
   // Handle check-in status change (inline, no dialog)

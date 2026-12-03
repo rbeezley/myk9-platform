@@ -1,6 +1,7 @@
 // apps/myk9show/src/hooks/queries/useAKCSubmissionData.ts
 
 import { useQuery } from '@tanstack/react-query';
+import { isPendingEntryStatus } from '@/features/_shared/entryPendingStatus';
 import { queryKeys } from '@/lib/queryClient';
 import { supabase } from '@/services/database/supabaseClient';
 import { useAuthContext } from '@/hooks/useAuthContext';
@@ -21,14 +22,6 @@ import type {
 export type AKCSubmissionDataWithWaiting = AKCSubmissionData & { waitingReviewCount: number };
 
 /**
- * The raw `entry_status` values of an entry nobody has accepted yet: paid online, submitted, or
- * pending. These are the ones Entry Management's Review mode asks the secretary to decide.
- * Named explicitly, not read from the Show Desk bucket: that bucket also holds checked-in,
- * at-gate, in-ring, competing and absent entries, which ARE in the class.
- */
-const AWAITING_ACCEPTANCE_STATUSES = new Set(['paid', 'submitted', 'pending']);
-
-/**
  * MYK9-2703: an entry still waiting for review is not in the class, so it is neither a run nor an
  * NQ. Any recorded result or any day-of check-in state (checked in, pulled, ...) means the dog
  * was in the class and keeps its row: dropping a scored or absent dog is the one direction a
@@ -39,9 +32,8 @@ function isWaitingForReview(row: {
   result_status: string | null;
   check_in_status: string | null;
 }) {
-  if (!AWAITING_ACCEPTANCE_STATUSES.has((row.entry_status ?? '').trim().toLowerCase())) {
-    return false;
-  }
+  // The Entries review lane's own rule: in-ring and absent dogs are not pending here.
+  if (!isPendingEntryStatus(row.entry_status)) return false;
   const result = parseAKCResultStatus(row.result_status);
   if (result != null && result !== 'pending') return false;
   const checkIn = (row.check_in_status ?? '').trim().toLowerCase();
@@ -328,6 +320,9 @@ export function useAKCSubmissionData(showId: string) {
       return { show, trials, entries, waitingReviewCount };
     },
     enabled: !!showId && !!user,
-    staleTime: 5 * 60 * 1000,
+    // MYK9-2703: who is in the class is a server fact a review decision changes, so the file is
+    // read fresh each time the page opens rather than kept from an earlier visit.
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
 }

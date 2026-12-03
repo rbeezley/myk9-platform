@@ -123,19 +123,21 @@ describe('useAKCSubmissionData: entries waiting for review (MYK9-2703)', () => {
       entryRow('e-101', '101'),
       entryRow('e-pending', '999', 'pending', 'paid'),
       entryRow('e-unreviewed', null, 'pending', 'paid'),
+      entryRow('e-default', '998', 'pending', 'no-status'),
     ]);
 
     const { result } = renderHook(() => useAKCSubmissionData('show-1'), { wrapper });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
     const data = result.current.data!;
-    expect(data.waitingReviewCount).toBe(2);
+    expect(data.waitingReviewCount).toBe(3);
     expect(data.entries.map(e => e.armbandNumber)).toEqual([101]);
     expect(countUnscoredAKCEntries(data.entries)).toBe(0);
     expect(countMissingArmbandAKCEntries(data.entries)).toBe(0);
     const xml = AKCScentWorkFormatter.formatXml(data);
     expect(xml).toContain('catalogNumber="101"');
     expect(xml).not.toContain('catalogNumber="999"');
+    expect(xml).not.toContain('catalogNumber="998"');
   });
 
   it('keeps a scored entry even when its status still reads paid', async () => {

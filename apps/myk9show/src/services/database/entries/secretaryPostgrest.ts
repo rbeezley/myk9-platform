@@ -10,13 +10,6 @@ export interface SecretaryPullMetadata {
   withdrawn_at: string | null;
   refund_decision: string | null;
   refund_decided_at: string | null;
-  /**
-   * MYK9-632: the recognised WITHDRAWAL reason code, null on a pull. It lives on
-   * `entries` (column-allowlisted for `authenticated`) and NOT on
-   * `view_authenticated_entry_results`, so it rides this side-read exactly like
-   * `withdrawn_at` and the refund decision do.
-   */
-  withdrawal_reason_code: string | null;
 }
 
 const SECRETARY_ENTRIES_BASE_SELECT = `
@@ -50,6 +43,7 @@ const SECRETARY_ENTRIES_BASE_SELECT = `
         scoring_completed_at,
         check_in_status,
         withdrawal_reason,
+        withdrawal_reason_code,
         payment_method,
         refund_amount,
         card_paid,
@@ -199,7 +193,7 @@ export async function postgrestGetSecretaryEntriesForShow(
   });
 
   // The view carries the scored columns but NOT the pull/refund bookkeeping
-  // (`withdrawn_at`, `refund_decision`, `refund_decided_at`, `withdrawal_reason_code`), which live only on
+  // (`withdrawn_at`, `refund_decision`, `refund_decided_at`), which live only on
   // `entries` -- where they are allowlisted for `authenticated`, so reading them
   // separately is legal. This mirrors what the replicated path does; without it
   // the cold-store fallback would render every scratched entry as "no saved
@@ -218,7 +212,6 @@ export async function postgrestGetSecretaryEntriesForShow(
     entry.withdrawn_at = meta.withdrawn_at;
     entry.refund_decision = meta.refund_decision;
     entry.refund_decided_at = meta.refund_decided_at;
-    entry.withdrawal_reason_code = meta.withdrawal_reason_code;
   }
 
   // MYK9-1162: the held verdict, read apart so a database without the column fails open.
@@ -230,8 +223,8 @@ export async function postgrestGetSecretaryEntriesForShow(
  *
  * MYK9-632 widened the row scope from `scratched` alone to BOTH terminal exhibitor
  * states. 'scratched' is a pull and 'withdrawn' is a withdrawal, and the secretary
- * now has to tell them apart — a withdrawal's reason code arrives here for exactly
- * the reason `withdrawn_at` always has: it is on `entries`, not on the view.
+ * now has to tell them apart. The reason code is NOT read here (MYK9-2741): it rides
+ * the entries view and the replicated row.
  */
 export async function postgrestGetSecretaryPullMetadataMap(
   showId: string
@@ -246,7 +239,7 @@ export async function postgrestGetSecretaryPullMetadataMap(
     () =>
       supabase
         .from('entries')
-        .select('id, withdrawn_at, refund_decision, refund_decided_at, withdrawal_reason_code')
+        .select('id, withdrawn_at, refund_decision, refund_decided_at')
         .eq('show_id', showId)
         .in('entry_status', ['scratched', 'withdrawn', 'absent']) as unknown as KeysetPageQuery,
     'get_secretary_pull_metadata'
@@ -254,12 +247,7 @@ export async function postgrestGetSecretaryPullMetadataMap(
 
   const rows = data as unknown as Array<
     Pick<SecretaryPullMetadata, 'id' | 'withdrawn_at'> &
-      Partial<
-        Pick<
-          SecretaryPullMetadata,
-          'refund_decision' | 'refund_decided_at' | 'withdrawal_reason_code'
-        >
-      >
+      Partial<Pick<SecretaryPullMetadata, 'refund_decision' | 'refund_decided_at'>>
   >;
   return new Map(
     rows.map(metadata => [
@@ -269,7 +257,6 @@ export async function postgrestGetSecretaryPullMetadataMap(
         withdrawn_at: metadata.withdrawn_at,
         refund_decision: metadata.refund_decision ?? null,
         refund_decided_at: metadata.refund_decided_at ?? null,
-        withdrawal_reason_code: metadata.withdrawal_reason_code ?? null,
       },
     ])
   );

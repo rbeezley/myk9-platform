@@ -723,7 +723,6 @@ describe('secretary entry read replication', () => {
                 withdrawn_at: '2026-08-28T12:00:00Z',
                 refund_decision: 'denied',
                 refund_decided_at: '2026-08-29T12:00:00Z',
-                withdrawal_reason_code: null,
               },
             ],
             error: null,
@@ -766,7 +765,8 @@ describe('secretary entry read replication', () => {
       const metadataReads = reads.filter(r => r.relation === 'entries');
       expect(metadataReads).toHaveLength(1);
       expect(metadataReads[0].select).toContain('refund_decision');
-      expect(metadataReads[0].select).toContain('withdrawal_reason_code');
+      expect(metadataReads[0].select).not.toContain('withdrawal_reason_code');
+      expect(entryReads[0].select).toContain('withdrawal_reason_code');
     })();
   });
 

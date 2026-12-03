@@ -329,9 +329,11 @@ export function toSecretaryEntry(
       ? null
       : stringFrom(replicatedField(entry, 'checkInPulledBy', 'check_in_pulled_by')),
     withdrawal_reason: entry.withdrawalReason ?? entry.withdrawal_reason ?? null,
-    // MYK9-632: from the side-read, not the replica — the column lives on
-    // `entries` and the view the replica mirrors does not carry it.
-    withdrawal_reason_code: pullMetadata?.withdrawal_reason_code ?? null,
+    // MYK9-2741: from the replicated row, like check_in_pulled_by, so it is there offline and
+    // before a queued Withdraw syncs (the local write patches the row). The view carries it.
+    withdrawal_reason_code: stringFrom(
+      replicatedField(entry, 'withdrawalReasonCode', 'withdrawal_reason_code')
+    ),
     withdrawn_at: pullMetadata?.withdrawn_at ?? null,
     payment_method: entry.paymentMethod ?? null,
     refund_amount: numberFrom(replicatedField(entry, 'refundAmount', 'refund_amount')),

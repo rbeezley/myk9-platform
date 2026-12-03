@@ -293,7 +293,7 @@ The list holds every pulled and withdrawn entry, plus entries paid online that w
 3. Optionally tap a ready-made message to start from (**Lunch ready**, **Ring paused**, **Results posted**, **Report to gate**, **Class delayed**), then edit the **Message**. Only **Everyone in show** also has a **Title**.
 4. **Send push alert** starts on, for time-sensitive news. Turn it off to send quietly.
 5. Switch on **Also send by email** to reach exhibitors who do not have the app open or push turned on. Before you send, a line says how many people will get the email and names anyone with no email address on file.
-6. Choose **Send message**. When it reaches everyone, the form clears and Message Center returns to the message list.
+6. Choose **Send message**.
 
 If it reaches no one, or the message goes out in the app but an email does not, a note says so and your text stays. Choosing **Send message** again sends the whole message again, in the app and by email, to everyone. If an email failed, the note links to **See Email delivery history**: check it first to see who already has the message.
 

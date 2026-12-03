@@ -26,6 +26,7 @@ function classChecklistItems(cls: SecretaryCockpitClass): ClassChecklistItem[] {
     lifecycle: cls.lifecycle ?? null,
     entryCount: cls.entryCount ?? null,
     scoredCount: cls.scoredCount ?? null,
+    runListCount: cls.runListCount ?? null,
     wrapUpStatus: cls.wrapUpStatus ?? null,
     registryId: cls.registryId ?? null,
     paperwork: cls.paperwork,

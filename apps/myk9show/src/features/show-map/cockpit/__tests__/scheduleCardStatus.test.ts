@@ -159,6 +159,18 @@ describe('buildScheduleCardStatus', () => {
     });
   });
 
+  it('never offers results to print for a class confirmed empty', () => {
+    const empty = cls({
+      lifecycle: 'complete',
+      entryCount: 0,
+      scoredCount: 0,
+      runListCount: 0,
+      wrapUpStatus: 'class-ready-for-wrap-up',
+      paperwork: [],
+    });
+    expect(buildScheduleCardStatus(empty, true).nextStep).toBeNull();
+  });
+
   it('waits on the judge signature when every print step is done', () => {
     const complete = cls({
       lifecycle: 'complete',

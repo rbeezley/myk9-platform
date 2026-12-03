@@ -17,6 +17,7 @@ import {
 import { ClassPrintPanel } from './ClassPrintPanel';
 import { CockpitPaperworkRow } from './CockpitPaperworkRow';
 import { buildClassChecklist, summarizeClassChecklist } from './classChecklist';
+import { isClassConfirmedEmpty } from '../showMapStatus';
 import type { SecretaryCockpitClass, SecretaryCockpitPaperwork } from './secretaryCockpitTypes';
 
 const HEADING_CLASS = 'text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground';
@@ -70,7 +71,10 @@ export function ClassChecklistSection({
   const secretaryOnlyReason = useTrialSecretaryOnlyReason();
   const items = buildClassChecklist({ ...sourceClass, paperwork });
   const checklistIds = new Set<string>(items.map(item => item.id));
-  const otherPaperwork = paperwork.filter(item => !checklistIds.has(item.reportId));
+  // A class confirmed empty has nothing to print, so no sheet rows are listed for it either.
+  const otherPaperwork = isClassConfirmedEmpty(sourceClass)
+    ? []
+    : paperwork.filter(item => !checklistIds.has(item.reportId));
   const summary = summarizeClassChecklist(items);
   const stepSheets = items.filter(item => item.paperwork);
   // Sheets ticked for one batch, and the sheets the open print panel is showing. Print on a row
@@ -294,7 +298,7 @@ export function ClassChecklistSection({
         showId={showId}
         trialId={sourceClass.trialId}
         classId={sourceClass.id}
-        classLabel={sourceClass.name}
+        classLabel={classLabel ?? sourceClass.name}
         items={panelItems}
         onClose={() => {
           setPrintIds(null);

@@ -378,7 +378,8 @@ $$;
 -- ---------------------------------------------------------------------------
 DO $$
 DECLARE
-  v_add constant text := 'public.add_to_waitlist(uuid, uuid, uuid, uuid, text)';
+  -- MYK9-2672 added p_handler_name (6 args); the 5-arg signature is dropped.
+  v_add constant text := 'public.add_to_waitlist(uuid, uuid, uuid, uuid, text, text)';
 BEGIN
   IF NOT (SELECT p.prosecdef FROM pg_proc p WHERE p.oid = v_add::regprocedure) THEN
     RAISE EXCEPTION 'FAIL 9 add_to_waitlist is not SECURITY DEFINER';

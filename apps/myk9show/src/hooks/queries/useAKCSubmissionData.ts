@@ -1,6 +1,8 @@
 // apps/myk9show/src/hooks/queries/useAKCSubmissionData.ts
 
 import { useQuery } from '@tanstack/react-query';
+import { isPendingEntryStatus } from '@/features/_shared/entryPendingStatus';
+import { queryKeys } from '@/lib/queryClient';
 import { supabase } from '@/services/database/supabaseClient';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import {
@@ -16,12 +18,34 @@ import type {
   SubmissionTrial,
 } from '@myk9/secretary';
 
+/** The submission data plus how many entries were left out because nobody has accepted them. */
+export type AKCSubmissionDataWithWaiting = AKCSubmissionData & { waitingReviewCount: number };
+
+/**
+ * MYK9-2703: an entry still waiting for review is not in the class, so it is neither a run nor an
+ * NQ. Any recorded result or any day-of check-in state (checked in, pulled, ...) means the dog
+ * was in the class and keeps its row: dropping a scored or absent dog is the one direction a
+ * re-send cannot undo.
+ */
+function isWaitingForReview(row: {
+  entry_status: string | null;
+  result_status: string | null;
+  check_in_status: string | null;
+}) {
+  // The Entries review lane's own rule: in-ring and absent dogs are not pending here.
+  if (!isPendingEntryStatus(row.entry_status)) return false;
+  const result = parseAKCResultStatus(row.result_status);
+  if (result != null && result !== 'pending') return false;
+  const checkIn = (row.check_in_status ?? '').trim().toLowerCase();
+  return checkIn === '' || checkIn === 'no-status';
+}
+
 export function useAKCSubmissionData(showId: string) {
   const { user } = useAuthContext();
 
   return useQuery({
-    queryKey: ['akc-submission-data', showId],
-    queryFn: async (): Promise<AKCSubmissionData> => {
+    queryKey: queryKeys.akcSubmissionData(showId),
+    queryFn: async (): Promise<AKCSubmissionDataWithWaiting> => {
       // Round 1: show + club, secretary profile, trials, entries — all parallel
       // (entries only need show_id, not trialIds, so can run upfront)
       const [showRes, secretaryRes, trialsRes, entriesRes] = await Promise.all([
@@ -92,7 +116,7 @@ export function useAKCSubmissionData(showId: string) {
       const trialIds = scentTrialRows.map(t => t.id);
 
       if (trialIds.length === 0) {
-        return { show, trials, entries: [] };
+        return { show, trials, entries: [], waitingReviewCount: 0 };
       }
 
       // Round 2: classes (needs trialIds from Round 1)
@@ -128,13 +152,15 @@ export function useAKCSubmissionData(showId: string) {
       }>;
 
       const classMap = new Map(classRows.map(c => [c.id, c]));
-      const validEntries = entryRows.filter(
+      const classEntries = entryRows.filter(
         e => e.dog_id && e.class_id && classMap.has(e.class_id)
       );
+      const waitingReviewCount = classEntries.filter(isWaitingForReview).length;
+      const validEntries = classEntries.filter(e => !isWaitingForReview(e));
       const dogIds = [...new Set(validEntries.map(e => e.dog_id!))] as string[];
 
       if (dogIds.length === 0) {
-        return { show, trials, entries: [] };
+        return { show, trials, entries: [], waitingReviewCount };
       }
 
       // Round 3: dogs + dog registrations — parallel.
@@ -291,9 +317,15 @@ export function useAKCSubmissionData(showId: string) {
         };
       });
 
-      return { show, trials, entries };
+      return { show, trials, entries, waitingReviewCount };
     },
     enabled: !!showId && !!user,
-    staleTime: 5 * 60 * 1000,
+    // MYK9-2703: who is in the class is a server fact a review decision changes, so the file is
+    // read fresh each time the page opens rather than kept from an earlier visit.
+    // Dropped from the cache when the page closes, so a return shows loading (or the read's error),
+    // never the earlier file, until the fresh read lands.
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnMount: 'always',
   });
 }

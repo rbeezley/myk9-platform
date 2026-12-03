@@ -32,6 +32,8 @@ export function entryInvalidationKeys(change: EntryChange): ReadonlyArray<readon
   if (change.showId) {
     keys.push(queryKeys.showEntries(change.showId));
     keys.push(queryKeys.checkInReport(change.showId));
+    // MYK9-2703: who is in the class changes the AKC file and its readiness counts.
+    keys.push(queryKeys.akcSubmissionData(change.showId));
   }
   if (change.classId) {
     keys.push(queryKeys.classEntries(change.classId));

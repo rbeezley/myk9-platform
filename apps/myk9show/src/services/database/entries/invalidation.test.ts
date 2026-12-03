@@ -22,6 +22,7 @@ describe('entryInvalidationKeys', () => {
     const keys = entryInvalidationKeys({ showId: 'show-1' });
     expect(keys).toContainEqual(queryKeys.showEntries('show-1'));
     expect(keys).toContainEqual(queryKeys.checkInReport('show-1'));
+    expect(keys).toContainEqual(['akc-submission-data', 'show-1']);
   });
 
   it('does not include show-scoped keys when showId is absent', () => {
@@ -54,7 +55,7 @@ describe('entryInvalidationKeys', () => {
     expect(keys).toContainEqual(queryKeys.classEntries('c1'));
     expect(keys).toContainEqual(['classes', 'c1', 'entries']);
     expect(keys).toContainEqual(queryKeys.dogEntries('d1'));
-    expect(keys).toHaveLength(7);
+    expect(keys).toHaveLength(8);
   });
 
   it('emits only root key for empty change descriptor', () => {

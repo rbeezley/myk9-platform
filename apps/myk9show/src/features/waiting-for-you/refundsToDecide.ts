@@ -87,26 +87,28 @@ const PAID_STATUSES: ReadonlySet<PaymentStatus> = new Set([
   PaymentStatus.PAID_BY_CASH,
 ]);
 
+const DESK_SETTLED_STATUSES: ReadonlySet<PaymentStatus> = new Set([
+  PaymentStatus.PAID_BY_CHECK,
+  PaymentStatus.PAID_BY_CASH,
+]);
+
 /**
- * MYK9-2683: 'check' or 'cash' when the entry was paid at the desk and nothing has been refunded on
- * it or its form; otherwise null. WHETHER it is paid comes from the status, HOW from the recorded
- * method (`resolvePaymentChannel`): a check entry stored as the generic `paid` maps to
- * `PAID_ONLINE`, which is a status, not a channel. There is no card payment to refund or deny, so
- * it is not a refund to decide.
+ * MYK9-2683: the entry was paid at the desk (check or cash) and nothing has been refunded on it or
+ * its form. There is no card payment to refund or deny, so it is not a refund to decide.
+ * A check or cash settlement says so itself; a generic `paid` (shown as `PAID_ONLINE`) falls back
+ * to the method recorded at signup. Which of check or cash is not named: the signup method and the
+ * settlement can differ, and the desk row needs only "not a card".
  */
-export function deskPaidUnrefundedChannel(entry: EntryManagementEntry): 'check' | 'cash' | null {
-  if ((entry.refundAmount ?? 0) > 0 || entry.refundedAt) return null;
+export function isDeskPaidUnrefunded(entry: EntryManagementEntry): boolean {
+  if ((entry.refundAmount ?? 0) > 0 || entry.refundedAt) return false;
   const status = getEffectivePaymentStatus(entry);
-  if (!PAID_STATUSES.has(status)) return null;
+  if (!PAID_STATUSES.has(status)) return false;
+  if (DESK_SETTLED_STATUSES.has(status)) return true;
   const channel = resolvePaymentChannel({
     paymentMethod: entry.paymentMethod,
     paymentStatus: status,
   });
-  return channel === 'check' || channel === 'cash' ? channel : null;
-}
-
-export function isDeskPaidUnrefunded(entry: EntryManagementEntry): boolean {
-  return deskPaidUnrefundedChannel(entry) !== null;
+  return channel === 'check' || channel === 'cash';
 }
 
 /**

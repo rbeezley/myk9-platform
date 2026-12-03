@@ -13,7 +13,7 @@ import { payoutDayText } from '@/features/show-map/showDeskWaitingSignals';
 import type { ShowMapTree } from '@/features/show-map/showMapTypes';
 import { EntryStatus, PaymentStatus } from '@/types/show-registration-types';
 import type { EntryManagementEntry } from '@/types/entry-management-types';
-import { findEntryRefundsToDecide, isPullsListEntry } from '..';
+import { findEntryRefundsToDecide, isDeskPaidUnrefunded, isPullsListEntry } from '..';
 
 vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => false }));
 
@@ -171,14 +171,11 @@ describe('refunds to decide: the pill, the menu and the Pulls list agree (MYK9-2
     // Three no-show summaries, plus the dog whose name is "Absent".
     expect(screen.getAllByText(/^Absent$/)).toHaveLength(4);
     expect(screen.queryByText(/refund at the club's discretion/)).not.toBeInTheDocument();
-    // MYK9-2683: a desk-paid row names its channel and offers no Stripe action. It does not link
-    // to the entry form, whose refund is form-wide and would refund the form's other classes.
+    // MYK9-2683: a desk-paid row says so and offers no Stripe action. It does not link to the
+    // entry form, whose refund is form-wide and would refund the form's other classes.
     expect(
-      screen.getAllByText('Paid by check, so there is no card refund to issue here')
-    ).toHaveLength(2);
-    expect(
-      screen.getAllByText('Paid by cash, so there is no card refund to issue here')
-    ).toHaveLength(2);
+      screen.getAllByText('Paid at the desk, so there is no card refund to issue here')
+    ).toHaveLength(4);
     expect(screen.queryByRole('link', { name: /entry form/i })).not.toBeInTheDocument();
   });
 
@@ -229,5 +226,33 @@ describe('payoutDayText', () => {
     expect(payoutDayText('2026-11-19', wednesdayEvening, 'UTC')).toBe(
       ' before the payout (as early as today)'
     );
+  });
+});
+
+describe('isDeskPaidUnrefunded (MYK9-2683)', () => {
+  it('trusts a check or cash settlement over the method chosen at signup', () => {
+    const settledInCash = entry('desk-1', {
+      paymentMethod: 'check',
+      paymentStatus: PaymentStatus.PAID_BY_CASH,
+    });
+    const cardSignupPaidAtDesk = entry('desk-2', {
+      paymentMethod: 'credit_card',
+      paymentStatus: PaymentStatus.PAID_BY_CHECK,
+    });
+    expect(isDeskPaidUnrefunded(settledInCash)).toBe(true);
+    expect(isDeskPaidUnrefunded(cardSignupPaidAtDesk)).toBe(true);
+  });
+
+  it('reads a generic paid from the recorded method, and leaves card payments out', () => {
+    const check = entry('desk-3', {
+      paymentMethod: 'check',
+      paymentStatus: PaymentStatus.PAID_ONLINE,
+    });
+    const card = entry('desk-4', {
+      paymentMethod: 'credit_card',
+      paymentStatus: PaymentStatus.PAID_ONLINE,
+    });
+    expect(isDeskPaidUnrefunded(check)).toBe(true);
+    expect(isDeskPaidUnrefunded(card)).toBe(false);
   });
 });

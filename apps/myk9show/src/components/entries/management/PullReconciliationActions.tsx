@@ -10,7 +10,7 @@ import {
   isRefundDecisionRpcMissing,
 } from '@/features/payments/denyPullRefundDecision';
 import { getSuggestedPullRefundDecision } from '@/features/payments/pullReconciliation';
-import { deskPaidUnrefundedChannel } from '@/features/waiting-for-you';
+import { isDeskPaidUnrefunded } from '@/features/waiting-for-you';
 import { refreshApp } from '@/services/pwa/refreshApp';
 import { isStripeRefundable } from './refundEligibility';
 
@@ -37,11 +37,10 @@ export function PullReconciliationActions({
     // MYK9-2683: paid by check or cash, so nothing goes through Stripe. No link to the entry
     // form: its refund is form-wide and marks every desk-paid class on the form refunded, not
     // just this one. A per-class desk refund or no-refund record needs its own write path.
-    const deskChannel = deskPaidUnrefundedChannel(entry);
-    if (deskChannel) {
+    if (isDeskPaidUnrefunded(entry)) {
       return (
         <span className="text-sm text-muted-foreground">
-          Paid by {deskChannel}, so there is no card refund to issue here
+          Paid at the desk, so there is no card refund to issue here
         </span>
       );
     }

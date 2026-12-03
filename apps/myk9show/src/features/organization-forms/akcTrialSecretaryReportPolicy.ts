@@ -49,15 +49,13 @@ function isExcludedRun(entry: ReportEntry): boolean {
   const resultCode = normalize(entry.resultText);
   if (AKC_POST_CLOSING_WITHDRAWAL_CODES.has(resultCode)) return true;
 
-  // MYK9-2712: a secretary Withdraw stores the recognised code and only the notes as text, so the
-  // code decides first, but only while the run is still withdrawn: Accept entry reinstates a dog
-  // and leaves the code on the row. The text fallback below still covers older rows.
+  // MYK9-2712: a secretary Withdraw stores the recognised code and only the notes as text. A row
+  // with a recognised code is decided by its status alone: Accept entry reinstates a dog and
+  // leaves the code (and any notes) on the row, so a reinstated run is charged. The text
+  // fallback below is only for older rows with no code.
   const reasonCode = normalize(entry.withdrawalReasonCode);
-  if (
-    normalize(entry.entryStatus) === 'withdrawn' &&
-    (reasonCode === 'judge_change' || reasonCode === 'in_season')
-  ) {
-    return true;
+  if (reasonCode === 'judge_change' || reasonCode === 'in_season') {
+    return normalize(entry.entryStatus) === 'withdrawn';
   }
 
   const reason = normalize(entry.withdrawalReason);

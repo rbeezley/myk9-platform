@@ -147,6 +147,20 @@ describe('resolveAKCTrialSecretaryReportPolicy', () => {
     expect(result).toMatchObject({ excludedRuns: 0, paidRuns: 1 });
   });
 
+  it('charges a reinstated coded entry even when its notes mention a judge change', () => {
+    const result = resolveAKCTrialSecretaryReportPolicy('2026-06-12', [
+      entry({
+        id: 'reinstated-with-notes',
+        entryStatus: 'confirmed',
+        withdrawalReason: 'Judge Change',
+        withdrawalReasonCode: 'judge_change',
+        resultText: 'qualified',
+      }),
+    ]);
+
+    expect(result).toMatchObject({ excludedRuns: 0, paidRuns: 1 });
+  });
+
   it('accepts official AIS and AJC result codes', () => {
     const result = resolveAKCTrialSecretaryReportPolicy('2026-06-12', [
       entry({ id: 'ais', resultText: 'AIS' }),

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Locator, type Page } from '@playwright/test';
@@ -169,65 +169,6 @@ async function waitForToastsToLeave(page: Page) {
   await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 30_000 });
 }
 
-/**
- * Where two screenshots of one page differ: the bounding box of the changed pixels, in CSS
- * pixels, and the element at its centre. Decoded in the page itself, which needs no PNG library.
- */
-async function whereFramesDiffer(page: Page, a: Buffer, b: Buffer): Promise<string> {
-  return page.evaluate(
-    async ([one, two]) => {
-      const load = async (b64: string) => {
-        const img = new Image();
-        img.src = `data:image/png;base64,${b64}`;
-        await img.decode();
-        const canvas = document.createElement('canvas');
-        canvas.width = img.width;
-        canvas.height = img.height;
-        const ctx = canvas.getContext('2d')!;
-        ctx.drawImage(img, 0, 0);
-        return ctx.getImageData(0, 0, img.width, img.height);
-      };
-      const [x, y] = [await load(one), await load(two)];
-      if (x.width !== y.width || x.height !== y.height) {
-        return `sizes differ: ${x.width}x${x.height} vs ${y.width}x${y.height}`;
-      }
-      let [left, top, right, bottom, count] = [Infinity, Infinity, -1, -1, 0];
-      for (let row = 0; row < x.height; row++) {
-        for (let col = 0; col < x.width; col++) {
-          const i = (row * x.width + col) * 4;
-          if (
-            x.data[i] !== y.data[i] ||
-            x.data[i + 1] !== y.data[i + 1] ||
-            x.data[i + 2] !== y.data[i + 2]
-          ) {
-            count++;
-            left = Math.min(left, col);
-            right = Math.max(right, col);
-            top = Math.min(top, row);
-            bottom = Math.max(bottom, row);
-          }
-        }
-      }
-      if (count === 0) return 'no pixel differs (encoding only)';
-      const scale = x.width / window.innerWidth;
-      const box = [left, top, right, bottom].map(v => Math.round(v / scale));
-      const el = document.elementFromPoint((box[0]! + box[2]!) / 2, (box[1]! + box[3]!) / 2);
-      const name = el
-        ? `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 80)} "${(el.textContent ?? '').trim().slice(0, 60)}"`
-        : 'nothing';
-      return `${count} pixels differ in css box ${box.join(',')}; element at centre: ${name}`;
-    },
-    [a.toString('base64'), b.toString('base64')] as const
-  );
-}
-
-/**
- * Every frame is shot still: animations stopped and no caret. Show Desk animates (a live dot, a
- * pulse), so two shots of an unchanged screen differ by animation phase alone, and the Release
- * frame reuses the class frame's image only when the two match pixel for pixel.
- */
-const STILL = { animations: 'disabled', caret: 'hide' } as const;
-
 test('captures the Results scene on the secretaryâ€™s desktop and the exhibitorâ€™s phone', async ({
   page,
   context,
@@ -268,50 +209,20 @@ test('captures the Results scene on the secretaryâ€™s desktop and the exhibitorâ
 
   const phoneShots: Shots = {};
   const deskShots: Shots = {};
-  /** Each shot's screen text, so a reused frame that no longer matches says what changed. */
-  const screenText: Record<string, string> = {};
   const shoot = async (
     device: 'phone' | 'desk',
     target: Page,
     shots: Shots,
     name: string,
-    regions: Regions,
-    /** A shot whose screen must be pixel-identical: its image is reused, not stored twice. */
-    sameScreenAs?: string
+    regions: Regions
   ) => {
     const measured: Record<string, Box> = {};
     for (const [key, region] of Object.entries(regions)) {
       measured[key] = Array.isArray(region) ? await box(...region) : await box(region);
     }
-    const text = await target.locator('body').innerText();
-    screenText[`${device}-${name}`] = text;
-    if (sameScreenAs) {
-      const file = `${device}-${sameScreenAs}.png`;
-      const now = await target.screenshot(STILL);
-      // On a mismatch, name what changed: the capture uploads nothing when it fails.
-      const before = (screenText[`${device}-${sameScreenAs}`] ?? '').split('\n');
-      const after = text.split('\n');
-      const changed = [
-        ...before.filter(line => !after.includes(line)).map(line => `- ${line}`),
-        ...after.filter(line => !before.includes(line)).map(line => `+ ${line}`),
-      ];
-      const saved = readFileSync(join(IMG_DIR, file));
-      const where = now.equals(saved)
-        ? ''
-        : await whereFramesDiffer(target, saved, now).catch(
-            error => `diff failed: ${String(error)}`
-          );
-      expect(
-        now.equals(saved),
-        `${device}-${name} must show the same screen as ${file} to reuse its image; ` +
-          `text changed: ${changed.length ? changed.join(' | ') : 'none (a visual change)'}; ${where}`
-      ).toBe(true);
-      shots[name] = { file, regions: measured };
-      return;
-    }
     // One folder holds both devices' captures, so each file names its device.
     const file = `${device}-${name}.png`;
-    await target.screenshot({ ...STILL, path: join(IMG_DIR, file) });
+    await target.screenshot({ path: join(IMG_DIR, file) });
     shots[name] = { file, regions: measured };
   };
 
@@ -339,12 +250,23 @@ test('captures the Results scene on the secretaryâ€™s desktop and the exhibitorâ
       const places = await detail.locator('tbody tr td:first-child').allInnerTexts();
       expect(places.map(text => text.trim())).toEqual(['1', '2', '3']);
       const table = detail.locator('div.overflow-x-auto').first();
-      // The Post button settles first: the Release frame reuses this image, and waits for the
-      // same enabled button, so the two screens match pixel for pixel.
       await expect(checkScores).toBeEnabled({ timeout: 30_000 });
-      await waitForToastsToLeave(desk);
       await alignResultsPanes(desk);
-      await shoot('desk', desk, deskShots, 'class', { table });
+      // The Release frame rings the Post button on this same screen, so its button and card
+      // (the smallest block around the button wider than it) are measured from this shot too:
+      // one image, no second screenshot that must match it pixel for pixel.
+      await shoot('desk', desk, deskShots, 'class', {
+        table,
+        button: checkScores,
+        card: [checkScores, 300, 60],
+      });
+      const classShot = deskShots.class!;
+      deskShots.release = {
+        file: classShot.file,
+        regions: { button: classShot.regions.button!, card: classShot.regions.card! },
+      };
+      delete classShot.regions.button;
+      delete classShot.regions.card;
     });
 
     // The exhibitor's phone, before the release: My Entries holds the dog's class and no
@@ -371,23 +293,11 @@ test('captures the Results scene on the secretaryâ€™s desktop and the exhibitorâ
       await shoot('phone', page, phoneShots, 'before', { row: classLine });
     });
 
-    // Line 3: one press posts the class. The Post button is the frame before it.
+    // Line 3: one press posts the class. Its frame was measured with the class's (line 2).
     const release = bar.getByRole('button', { name: 'Post and print results' });
     await stage('the Release button', desk, async () => {
       await expect(release).toBeEnabled({ timeout: 30_000 });
-      await waitForToastsToLeave(desk);
       await alignResultsPanes(desk);
-      // The button's own card, the smallest block around it that is wider than the button.
-      // Nothing on screen changes between the placements and the Release button, so the frame
-      // rings the button on the same image instead of shipping a second copy of it.
-      await shoot(
-        'desk',
-        desk,
-        deskShots,
-        'release',
-        { button: release, card: [release, 300, 60] },
-        'class'
-      );
     });
     const chips = bar.locator('[aria-live="polite"]');
     await stage('releasing', desk, async () => {

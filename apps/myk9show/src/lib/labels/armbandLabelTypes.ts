@@ -1,5 +1,8 @@
 import type { ArmbandRange } from './armbandSelection';
 
+/** Query-key prefix of the label entries read, which refetches each time the labels open (MYK9-2684). */
+export const ARMBAND_LABEL_ENTRIES_KEY = ['armband-label-entries'] as const;
+
 export interface ArmbandLabelEntry {
   id: string;
   dogId: string;
@@ -13,6 +16,10 @@ export interface ArmbandLabelEntry {
   handler: string;
   trialDate: string;
   isDayOfShow: boolean;
+  /** `entries.entry_status`; withdrawn, scratched and `moved` entries get no label (MYK9-2684). */
+  entryStatus?: string | null;
+  /** `entries.check_in_status`; a pulled entry gets no label (MYK9-2684). */
+  checkInStatus?: string | null;
 }
 
 export interface ArmbandLabelItem {

@@ -12,6 +12,8 @@ const state = vi.hoisted(() => ({
   held: { data: [] as Array<{ id: string }> | null, error: null as unknown },
   // When set, the held lookup does not answer until this promise resolves.
   heldGate: null as Promise<void> | null,
+  /** Extra entry rows (statuses) appended to the base two for one test. */
+  extraRows: [] as Array<Record<string, unknown>>,
   /** The device's replicated entry rows, each carrying the server's held verdict. */
   replicaRows: [] as Array<{
     id: string;
@@ -33,7 +35,7 @@ vi.mock('@/lib/supabase', () => ({
         chain[method] = () => chain;
       }
       chain.then = (resolve: (value: unknown) => unknown) =>
-        Promise.resolve({ data: entryRows, error: null }).then(resolve);
+        Promise.resolve({ data: [...entryRows, ...state.extraRows], error: null }).then(resolve);
       return chain;
     },
   },
@@ -54,6 +56,7 @@ vi.mock('../useShowVenueWifi', () => ({
 }));
 
 import { ARMBAND_LABEL_HELD_ENTRIES_KEY, useArmbandLabelData } from '../useArmbandLabelData';
+import { listLabelDays, listLabelDogs } from '@/lib/labels/armbandLabelChoice';
 
 function wrapper({ children }: { children: React.ReactNode }) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -74,6 +77,7 @@ describe('useArmbandLabelData entries awaiting a registration number', () => {
     state.held = { data: [], error: null };
     state.heldGate = null;
     state.replicaRows = [];
+    state.extraRows = [];
   });
 
   afterEach(() => {
@@ -99,6 +103,47 @@ describe('useArmbandLabelData entries awaiting a registration number', () => {
       { id: 'held', entryStatus: 'confirmed', awaitingRegistrationNumber: true },
     ];
     expect(await labelIds()).toEqual(['ok']);
+  });
+
+  it('returns only live entries, so a withdrawn-only dog never reaches the day list or picker', async () => {
+    const dog = { call_name: 'Rosie', owner: null };
+    const day = { id: 'c1', trial: { id: 't1', date: '2025-06-11' } };
+    // A day on which every entry is withdrawn.
+    const lostDay = { id: 'c2', trial: { id: 't2', date: '2025-06-12' } };
+    state.extraRows = [
+      { id: 'w', dog_id: 'd3', armband: 104, entry_status: 'withdrawn', dog, class: lostDay },
+      { id: 'p', dog_id: 'd4', armband: 105, check_in_status: 'pulled', dog, class: day },
+      { id: 'm', dog_id: 'd5', armband: 106, entry_status: 'moved', dog, class: day },
+      // Same dog, same day: a withdrawn entry and a live one.
+      { id: 'w2', dog_id: 'd6', armband: 107, entry_status: 'withdrawn', dog, class: day },
+      { id: 'l2', dog_id: 'd6', armband: 107, entry_status: 'entered', dog, class: day },
+    ];
+    expect(await labelIds()).toEqual(['ok', 'held', 'l2']);
+
+    const { result } = renderHook(() => useArmbandLabelData('show-1'), { wrapper });
+    await waitFor(() => expect(result.current.entries.length).toBeGreaterThan(0));
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(listLabelDays(result.current.entries)).toEqual(['2025-06-11']);
+    expect(listLabelDogs(result.current.entries).map(dog => dog.armband)).toEqual([101, 102, 107]);
+  });
+
+  it('reads fresh each time the labels open, so a dog pulled since the last open gets no label', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const shared = ({ children }: { children: React.ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const dog = { call_name: 'Rosie', owner: null };
+    const day = { id: 'c1', trial: { id: 't1', date: '2025-06-11' } };
+    state.extraRows = [{ id: 'p', dog_id: 'd4', armband: 105, dog, class: day }];
+    const first = renderHook(() => useArmbandLabelData('show-1'), { wrapper: shared });
+    await waitFor(() => expect(first.result.current.entries.map(e => e.id)).toContain('p'));
+    first.unmount();
+
+    state.extraRows = [
+      { id: 'p', dog_id: 'd4', armband: 105, check_in_status: 'pulled', dog, class: day },
+    ];
+    const second = renderHook(() => useArmbandLabelData('show-1'), { wrapper: shared });
+    await waitFor(() => expect(second.result.current.entries.map(e => e.id)).not.toContain('p'));
   });
 
   it('withholds nothing when the flag cannot be read', async () => {

@@ -157,6 +157,36 @@ describe('armband labels card state, per label (MYK9-2073)', () => {
   });
 });
 
+describe('armband labels card leaves out entries the print skips (MYK9-2684)', () => {
+  const withStatus = (entry: DbEntry, status: Record<string, string>) =>
+    ({ ...entry, ...status }) as unknown as DbEntry;
+
+  it('counts no label for a pulled, withdrawn or moved dog, so recording the print clears the count', () => {
+    const entries = [
+      juni,
+      withStatus(hazel, { check_in_status: 'pulled' }),
+      withStatus(entryOf('e4', 'class-a', 'dog-4', '104', 'Rosie'), { entry_status: 'withdrawn' }),
+      withStatus(entryOf('e5', 'class-a', 'dog-5', '105', 'Mover'), { entry_status: 'moved' }),
+    ];
+    expect(cards(entries, []).labels('class-a')?.labelsToPrint?.notPrinted).toEqual([
+      `dog-day:dog-1:${DAY}`,
+    ]);
+
+    const records = [
+      panelPrint('p1', '2026-12-07T08:00:00Z', [{ entry: juni, classId: 'class-a' }]),
+    ];
+    const card = cards(entries, records).labels('class-a');
+    expect(card?.state).toBe('current');
+    expect(card?.labelsToPrint?.notPrinted).toEqual([]);
+    expect(card?.labelsToPrint?.changed).toEqual([]);
+  });
+
+  it('shows no label card for a class whose every entry is withdrawn', () => {
+    const entries = [withStatus(juni, { entry_status: 'withdrawn' })];
+    expect(cards(entries, []).labels('class-a')).toBeUndefined();
+  });
+});
+
 describe('armband labels card: one-dog prints (MYK9-2073)', () => {
   const entries = [juni, hazel, moss];
   const oneDog = (id: string, printedAt: string, printedByName: string) => {

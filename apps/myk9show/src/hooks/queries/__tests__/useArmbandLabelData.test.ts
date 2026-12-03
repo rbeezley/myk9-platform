@@ -7,6 +7,8 @@ describe('mapEntryToArmbandLabelEntry', () => {
       dog_id: 'dog-1',
       armband: 101,
       is_day_of_show: false,
+      entry_status: 'withdrawn',
+      check_in_status: 'pulled',
       dog: {
         call_name: 'Storm',
         owner: { first_name: 'Jane', last_name: 'Smith' },
@@ -26,7 +28,16 @@ describe('mapEntryToArmbandLabelEntry', () => {
       handler: 'Jane Smith',
       trialDate: '6/11/2025',
       isDayOfShow: false,
+      entryStatus: 'withdrawn',
+      checkInStatus: 'pulled',
     });
+  });
+
+  it('carries no status as null so the entry counts as live', () => {
+    const raw = { id: 'e11', armband: 108, is_day_of_show: false, dog: null, class: null };
+    const result = mapEntryToArmbandLabelEntry(raw);
+    expect(result!.entryStatus).toBeNull();
+    expect(result!.checkInStatus).toBeNull();
   });
 
   it('reads the text armband column as a number', () => {

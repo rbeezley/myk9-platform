@@ -11,7 +11,7 @@ const NO_SHOW_HANDLERS: ShowHandlersByDog = new Map();
  * MYK9-2695: each dog's handler from its other entries on this show, read from the device's
  * entries replica (offline-first). Only once the show's entries have completed a sync on this
  * device (an online device gets one bounded sync first): a never-synced replica holds none or
- * some of them, and agreement among some is not agreement. Unsynced or unreadable gives an
+ * some of them, and the newest of some is not the newest. Unsynced or unreadable gives an
  * empty map, so the owner stays the default.
  *
  * `null` while the read is in flight, so the caller can wait before defaulting. Staff only

@@ -6,8 +6,8 @@
  * from the current class selections, filling in only entries that don't already
  * have a handler so a user's manual override is never clobbered.
  *
- * MYK9-2695 (owner, 2026-12-02): the default is the dog's handler from its other
- * entries on this show when they name one; otherwise the dog's owner.
+ * MYK9-2695 (owner, 2026-12-02): the default is the handler on the dog's most recent live
+ * entry on this show; otherwise the dog's owner.
  *
  * INTENT: returns the SAME `prev` reference when nothing changed, so the caller's
  * `setHandlerAssignments(prev => ...)` can no-op and avoid a needless re-render.
@@ -28,47 +28,54 @@ export type ShowHandlersByDog = ReadonlyMap<string, { handlerId: string; handler
 
 /** The fields of an existing entry on this show that decide its dog's handler. */
 export interface ShowEntryHandlerRow {
+  id?: string | undefined;
   dogId?: string | undefined;
   handlerId?: string | null | undefined;
   handler?: string | null | undefined;
   entryStatus?: string | undefined;
   checkInStatus?: string | undefined;
   deletedAt?: string | null | undefined;
+  submittedAt?: string | undefined;
+  createdAt?: string | undefined;
 }
 
 const sameName = (a: string | null | undefined, b: string | null | undefined): boolean =>
   (a ?? '').trim().toLowerCase() === (b ?? '').trim().toLowerCase();
 
+const enteredAt = (entry: ShowEntryHandlerRow): number => {
+  const time = Date.parse(entry.submittedAt ?? entry.createdAt ?? '');
+  return Number.isNaN(time) ? 0 : time;
+};
+
+/** Newer first; a tie goes to the greater id so the answer never depends on row order. */
+const isNewer = (a: ShowEntryHandlerRow, b: ShowEntryHandlerRow): boolean =>
+  enteredAt(a) !== enteredAt(b) ? enteredAt(a) > enteredAt(b) : (a.id ?? '') > (b.id ?? '');
+
 /**
- * MYK9-2695: each dog's handler from its live entries on this show. Soft-deleted rows (a reversed
- * move-up keeps its entry status) and withdrawn, scratched and pulled entries do not count. The
- * displayed name decides the handler and the person link travels with it, so two names sharing
- * one retained link disagree, and a typed name with no link is kept without inferring a person.
- * A dog is listed only when every live entry that names a handler names the same one: entries
- * that disagree leave the choice to the owner default rather than guess between them.
+ * MYK9-2695 (owner, 2026-12-02): each dog's handler is copied exactly as stored, name and person
+ * link together, from its most recent live entry on this show that names a handler. Soft-deleted
+ * rows (a reversed move-up keeps its entry status) and withdrawn, scratched and pulled entries do
+ * not count. A typed name with no link keeps an empty link; no person is inferred.
  */
 export function handlersFromShowEntries(
   entries: readonly ShowEntryHandlerRow[]
 ): ShowHandlersByDog {
-  const found = new Map<string, { handlerId: string; handlerName: string } | null>();
+  const newest = new Map<string, ShowEntryHandlerRow>();
   for (const entry of entries) {
-    const handlerName = entry.handler?.trim();
-    const handlerId = entry.handlerId?.trim() ?? '';
-    if (!entry.dogId || !handlerName || entry.deletedAt) continue;
+    if (!entry.dogId || entry.deletedAt) continue;
     if (getClassReEntryBlock(entry.entryStatus, entry.checkInStatus) !== 'entered') continue;
-    const current = found.get(entry.dogId);
-    if (current === undefined) {
-      found.set(entry.dogId, { handlerId, handlerName });
-    } else if (
-      current !== null &&
-      (current.handlerId !== handlerId || !sameName(current.handlerName, handlerName))
-    ) {
-      found.set(entry.dogId, null);
-    }
+    const current = newest.get(entry.dogId);
+    if (!current || isNewer(entry, current)) newest.set(entry.dogId, entry);
   }
   const handlers = new Map<string, { handlerId: string; handlerName: string }>();
-  for (const [dogId, handler] of found) {
-    if (handler) handlers.set(dogId, handler);
+  for (const [dogId, entry] of newest) {
+    // The newest live entry decides, as stored: one with no handler named leaves the owner default,
+    // never an older entry's handler.
+    if (!entry.handler?.trim()) continue;
+    handlers.set(dogId, {
+      handlerId: entry.handlerId?.trim() ?? '',
+      handlerName: entry.handler!.trim(),
+    });
   }
   return handlers;
 }

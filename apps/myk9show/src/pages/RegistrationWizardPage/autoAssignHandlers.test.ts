@@ -139,41 +139,161 @@ describe("handler from the dog's other entries on this show (MYK9-2695)", () => 
     expect(autoAssignHandlers(chosen, sundayNoviceA, [mabel], showHandlers)).toBe(chosen);
   });
 
-  it('ignores withdrawn, scratched and pulled entries', () => {
+  it('copies the newest live entry handler, name and link together, when entries differ', () => {
     const showHandlers = handlersFromShowEntries([
-      { dogId: 'mabel', handlerId: 'dan', handler: 'Dan Fox', entryStatus: 'withdrawn' },
-      { dogId: 'mabel', handlerId: 'dan', handler: 'Dan Fox', entryStatus: 'scratched' },
       {
+        id: 'a',
         dogId: 'mabel',
         handlerId: 'dan',
         handler: 'Dan Fox',
         entryStatus: 'confirmed',
-        checkInStatus: 'pulled',
+        submittedAt: '2026-12-01T09:00:00Z',
+      },
+      {
+        id: 'b',
+        dogId: 'mabel',
+        handlerId: 'eve',
+        handler: 'Eve Green',
+        entryStatus: 'confirmed',
+        submittedAt: '2026-12-01T11:00:00Z',
+      },
+      {
+        id: 'c',
+        dogId: 'mabel',
+        handlerId: 'cara',
+        handler: 'Cara Evans',
+        entryStatus: 'confirmed',
+        submittedAt: '2026-12-01T10:00:00Z',
       },
     ]);
 
-    expect(showHandlers.has('mabel')).toBe(false);
-  });
-
-  it('lists no handler when her live entries name different people (owner default stays)', () => {
-    const showHandlers = handlersFromShowEntries([
-      { dogId: 'mabel', handlerId: 'dan', handler: 'Dan Fox', entryStatus: 'confirmed' },
-      { dogId: 'mabel', handlerId: 'eve', handler: 'Eve Green', entryStatus: 'confirmed' },
-    ]);
-
-    expect(showHandlers.has('mabel')).toBe(false);
+    expect(showHandlers.get('mabel')).toEqual({ handlerId: 'eve', handlerName: 'Eve Green' });
     const result = autoAssignHandlers({}, sundayNoviceA, [mabel], showHandlers);
-    expect(result[key]?.handlerId).toBe('cara');
+    expect(result[key]).toEqual({ handlerId: 'eve', handlerName: 'Eve Green', isOwner: false });
   });
 
-  it('skips entries that name no handler', () => {
+  it('skips a newest entry that is withdrawn, scratched, pulled or deleted', () => {
     const showHandlers = handlersFromShowEntries([
-      { dogId: 'mabel', handlerId: 'dan', handler: '  ', entryStatus: 'confirmed' },
-      { dogId: 'mabel', handlerId: 'dan', handler: null, entryStatus: 'confirmed' },
-      { dogId: 'mabel', handlerId: 'dan', handler: 'Dan Fox', entryStatus: 'confirmed' },
+      {
+        id: 'a',
+        dogId: 'mabel',
+        handlerId: 'dan',
+        handler: 'Dan Fox',
+        entryStatus: 'confirmed',
+        submittedAt: '2026-12-01T08:00:00Z',
+      },
+      {
+        id: 'b',
+        dogId: 'mabel',
+        handlerId: 'e1',
+        handler: 'E One',
+        entryStatus: 'withdrawn',
+        submittedAt: '2026-12-01T12:00:00Z',
+      },
+      {
+        id: 'c',
+        dogId: 'mabel',
+        handlerId: 'e2',
+        handler: 'E Two',
+        entryStatus: 'scratched',
+        submittedAt: '2026-12-01T11:00:00Z',
+      },
+      {
+        id: 'd',
+        dogId: 'mabel',
+        handlerId: 'e3',
+        handler: 'E Three',
+        entryStatus: 'confirmed',
+        checkInStatus: 'pulled',
+        submittedAt: '2026-12-01T10:30:00Z',
+      },
+      {
+        id: 'e',
+        dogId: 'mabel',
+        handlerId: 'e4',
+        handler: 'E Four',
+        entryStatus: 'confirmed',
+        deletedAt: '2026-12-01T10:00:00Z',
+        submittedAt: '2026-12-01T10:00:00Z',
+      },
     ]);
 
     expect(showHandlers.get('mabel')).toEqual({ handlerId: 'dan', handlerName: 'Dan Fox' });
+  });
+
+  it('lists no handler (owner default) when no live entry exists', () => {
+    const showHandlers = handlersFromShowEntries([
+      { id: 'a', dogId: 'mabel', handlerId: 'dan', handler: 'Dan Fox', entryStatus: 'withdrawn' },
+    ]);
+
+    expect(showHandlers.has('mabel')).toBe(false);
+  });
+
+  it('breaks a timestamp tie by entry id, deterministically', () => {
+    const rows = [
+      {
+        id: 'a',
+        dogId: 'mabel',
+        handlerId: 'dan',
+        handler: 'Dan Fox',
+        entryStatus: 'confirmed',
+        submittedAt: '2026-12-01T09:00:00Z',
+      },
+      {
+        id: 'b',
+        dogId: 'mabel',
+        handlerId: 'eve',
+        handler: 'Eve Green',
+        entryStatus: 'confirmed',
+        submittedAt: '2026-12-01T09:00:00Z',
+      },
+    ];
+
+    expect(handlersFromShowEntries(rows).get('mabel')?.handlerId).toBe('eve');
+    expect(handlersFromShowEntries([...rows].reverse()).get('mabel')?.handlerId).toBe('eve');
+  });
+
+  it('never mixes the name of one entry with the link of another', () => {
+    const showHandlers = handlersFromShowEntries([
+      {
+        id: 'a',
+        dogId: 'mabel',
+        handlerId: 'dan',
+        handler: 'Dan Fox',
+        entryStatus: 'confirmed',
+        submittedAt: '2026-12-01T09:00:00Z',
+      },
+      {
+        id: 'b',
+        dogId: 'mabel',
+        handlerId: null,
+        handler: 'Eve Green',
+        entryStatus: 'confirmed',
+        submittedAt: '2026-12-01T10:00:00Z',
+      },
+    ]);
+
+    expect(showHandlers.get('mabel')).toEqual({ handlerId: '', handlerName: 'Eve Green' });
+  });
+
+  it('leaves the owner default when the newest live entry names no handler', () => {
+    const older = {
+      id: 'a',
+      dogId: 'mabel',
+      handlerId: 'dan',
+      handler: 'Dan Fox',
+      entryStatus: 'confirmed',
+      submittedAt: '2026-12-01T09:00:00Z',
+    };
+    const newestBlank = { ...older, id: 'b', handler: '  ', submittedAt: '2026-12-02T09:00:00Z' };
+
+    expect(handlersFromShowEntries([older, newestBlank]).has('mabel')).toBe(false);
+    expect(
+      handlersFromShowEntries([
+        { ...older, handler: null },
+        { ...newestBlank, handler: 'Dan Fox' },
+      ]).get('mabel')
+    ).toEqual({ handlerId: 'dan', handlerName: 'Dan Fox' });
   });
 
   // Claude self-review on b4a0701e04: the mode is 'exhibitor' while RBAC loads, so the wizard
@@ -246,24 +366,6 @@ describe("handler from the dog's other entries on this show (MYK9-2695)", () => 
     const result = autoAssignHandlers({}, sundayNoviceA, [mabel], showHandlers);
 
     expect(result[key]).toEqual({ handlerId: '', handlerName: 'Dan Fox', isOwner: false });
-  });
-
-  it('treats two names on one retained person link as disagreement (owner default stays)', () => {
-    const showHandlers = handlersFromShowEntries([
-      { dogId: 'mabel', handlerId: 'cara', handler: 'Cara Evans', entryStatus: 'confirmed' },
-      { dogId: 'mabel', handlerId: 'cara', handler: 'Dan Fox', entryStatus: 'confirmed' },
-    ]);
-
-    expect(showHandlers.has('mabel')).toBe(false);
-  });
-
-  it('treats a linked and an unlinked handler as different handlers', () => {
-    const showHandlers = handlersFromShowEntries([
-      { dogId: 'mabel', handlerId: 'dan', handler: 'Dan Fox', entryStatus: 'confirmed' },
-      { dogId: 'mabel', handlerId: null, handler: 'Dan Fox', entryStatus: 'confirmed' },
-    ]);
-
-    expect(showHandlers.has('mabel')).toBe(false);
   });
 
   it('never marks a typed alternate stored beside the owner link as the owner', () => {

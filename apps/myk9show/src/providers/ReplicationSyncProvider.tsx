@@ -70,6 +70,7 @@ import {
   hasPermanentScoreAuthorizationFailure,
   splitPermanentScoreAuthorizationFailures,
   DOWNLOAD_SYNC_FAILURE_TOAST_ID,
+  DOWNLOAD_FOLLOW_UP_MS,
 } from './replicationSyncFormatters';
 import { markOnline } from './syncCadence';
 import { useSyncPassScheduler } from './useSyncPassScheduler';
@@ -84,6 +85,7 @@ import { useDiscardRevertCacheSync } from './useDiscardRevertCacheSync';
 import { useRegistrationsReplicaCacheSync } from './useRegistrationsReplicaCacheSync';
 import {
   classifyTableSyncResults,
+  tallyDownloadFailures,
   createTablesStatus,
   shouldRequestPostUploadSync,
   type TableSyncStatus,
@@ -252,6 +254,8 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
   const pendingFullSync = useRef(false);
   const syncInFlightRef = useRef(false);
   const passControllerRef = useRef<AbortController | null>(null);
+  const failedDownloadTablesRef = useRef<Set<string>>(new Set());
+  const downloadFollowUpTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const failedSyncToastIdsRef = useRef<string[]>([]);
 
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -267,6 +271,12 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
       // A null session that is not SIGNED_OUT is a refresh that failed offline, not a sign-out:
       // queued changes keep their owner and send on reconnect (MYK9-1992).
       setIsAuthenticated(!!resolveSessionUser(event, session));
+      // One user's download-failure history never carries to the next (MYK9-2748).
+      if (event === 'SIGNED_OUT') {
+        failedDownloadTablesRef.current = new Set();
+        if (downloadFollowUpTimerRef.current) clearTimeout(downloadFollowUpTimerRef.current);
+        downloadFollowUpTimerRef.current = null;
+      }
       // The refresh that was failing has landed (or a sign-in did): run the sync deferred for want of
       // a session. A reconnect needs no case here: its own trigger re-reads the session.
       if (
@@ -507,8 +517,34 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
         // lists when data exists in the database but couldn't be fetched
         // (RLS rejection, network blip, auth race). Mirrors the mutation-failure
         // toast added after the 2026-04-16 RLS data-loss incident.
-        if (downloadFailures.length > 0) {
-          notifications.error(formatDownloadFailureToast(downloadFailures), {
+        // MYK9-2748: on a FULL pass only, a table's first failure waits for one follow-up pass.
+        // A scoped pass (targets set) toasts every failure at once and touches no history: a full
+        // pass cannot retry a show-scoped download, so deferring it could stay silent forever.
+        let toastable = downloadFailures;
+        if (!targets) {
+          const tally = tallyDownloadFailures(
+            downloadFailures,
+            failedDownloadTablesRef.current,
+            selectedNames
+          );
+          toastable = tally.toastable;
+          failedDownloadTablesRef.current = tally.failedTables;
+          // This full pass retried every table, so a pending follow-up is moot. A first-time
+          // failure gets ONE follow-up shortly, so a real failure toasts within seconds whatever
+          // the poll cadence. The follow-up's own failures are not first-time: no loop.
+          if (downloadFollowUpTimerRef.current) {
+            clearTimeout(downloadFollowUpTimerRef.current);
+            downloadFollowUpTimerRef.current = null;
+          }
+          if (downloadFailures.length > toastable.length) {
+            downloadFollowUpTimerRef.current = setTimeout(() => {
+              downloadFollowUpTimerRef.current = null;
+              void triggerSyncRef.current?.();
+            }, DOWNLOAD_FOLLOW_UP_MS);
+          }
+        }
+        if (toastable.length > 0) {
+          notifications.error(formatDownloadFailureToast(toastable), {
             id: DOWNLOAD_SYNC_FAILURE_TOAST_ID,
           });
         } else {
@@ -573,7 +609,13 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
       window.removeEventListener('offline', abortPass);
     };
   }, [isOnline]);
-  useEffect(() => () => passControllerRef.current?.abort(), []);
+  useEffect(
+    () => () => {
+      passControllerRef.current?.abort();
+      if (downloadFollowUpTimerRef.current) clearTimeout(downloadFollowUpTimerRef.current);
+    },
+    []
+  );
 
   // Keep ref in sync so effects always call latest version without re-triggering
   useEffect(() => {

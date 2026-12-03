@@ -7,7 +7,7 @@ import { ShowWorkbenchShowDeskPage } from '@/pages/secretary/ShowWorkbenchShowDe
 import type { ReactNode } from 'react';
 import { queryKeys } from '@/lib/queryClient';
 import { usePageEditTargetStore } from '@/features/actions/pageEditTarget';
-import { HeaderActions } from '@/components/layout/HeaderActions';
+import { ActionsLauncher } from '@/test/utils/actionsLauncher';
 import { getCheckInDeskHref } from '@/components/entries/management/checkInDesk/checkInDeskRoutes';
 
 const getEntriesForShowMock = vi.hoisted(() => vi.fn());
@@ -233,6 +233,11 @@ vi.mock('@/features/show-workbench/SelfCheckinTool', () => ({
   SelfCheckinTool: ({ showId }: { showId: string }) => (
     <div data-testid="self-checkin-tool">Self check-in for {showId}</div>
   ),
+}));
+
+// The launcher's record search reads the replicas; this file is about the Show Desk rows.
+vi.mock('@/components/common/useCommandPaletteData', () => ({
+  useCommandPaletteData: () => [],
 }));
 
 vi.mock('@/hooks/useShowManageScope', () => ({
@@ -715,7 +720,7 @@ describe('ShowWorkbenchShowDeskPage', () => {
       render(
         <QueryClientProvider client={queryClient}>
           <MemoryRouter initialEntries={['/shows/show-1/show-day']}>
-            <HeaderActions />
+            <ActionsLauncher />
             <Routes>
               <Route path="/shows/:id/show-day" element={<ShowWorkbenchShowDeskPage />} />
             </Routes>

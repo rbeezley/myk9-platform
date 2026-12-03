@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
 import { act, render, renderHook, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { HeaderActions } from '@/components/layout/HeaderActions';
+import { ActionsLauncher } from '@/test/utils/actionsLauncher';
 import { groupActions } from '@/features/actions/actionGroups';
 import {
   ACTION_GROUP_ORDER,
@@ -39,6 +39,10 @@ vi.mock('@/hooks/useShowManageScope', () => ({
     hasOperationalStaffRole: true,
     clubId: 'club-1',
   }),
+}));
+// The launcher's record search reads the replicas; this file is about the show tools rows.
+vi.mock('@/components/common/useCommandPaletteData', () => ({
+  useCommandPaletteData: () => [],
 }));
 vi.mock('@/services/database/supabaseClient', () => ({
   supabase: {
@@ -87,6 +91,11 @@ function wrapperAt(entry: string) {
 }
 
 const wrapper = wrapperAt(`/shows/${SHOW_ID}?trial=t1`);
+
+function Probe() {
+  const { pathname, search } = useLocation();
+  return <output data-testid="probe">{pathname + search}</output>;
+}
 
 beforeEach(() => {
   usePageEditTargetStore.setState({
@@ -294,13 +303,22 @@ describe('useCurrentActions with registered show tools', () => {
 });
 
 describe('HeaderActions trigger badge', () => {
-  function register(attention: { count: number; tone: 'urgent' | 'routine'; incomplete: boolean }) {
+  function register(
+    attention: { count: number; tone: 'urgent' | 'routine'; incomplete: boolean },
+    withProbe = false
+  ) {
     act(() => {
       usePageEditTargetStore
         .getState()
         .registerShowTools(Symbol('t'), { showId: SHOW_ID, tools: TOOLS, attention });
     });
-    render(<HeaderActions />, { wrapper });
+    render(
+      <>
+        <ActionsLauncher />
+        {withProbe && <Probe />}
+      </>,
+      { wrapper }
+    );
   }
 
   it('shows an urgent count with screen-reader text', () => {
@@ -330,14 +348,23 @@ describe('HeaderActions trigger badge', () => {
     expect(screen.queryByTestId('header-actions-badge')).not.toBeInTheDocument();
   });
 
-  it('lists the tool rows as links with their attention badge', async () => {
-    register(IDLE);
+  it('lists the tool rows with their attention badge, each taking the viewer to its tool', async () => {
+    register(IDLE, true);
     await userEvent.click(screen.getByTestId('header-actions-trigger'));
     const row = await screen.findByTestId('header-action-show-tool-incident-log');
-    expect(row).toHaveAttribute('href', `/shows/${SHOW_ID}?trial=t1&tool=incident-log`);
     expect(row).toHaveTextContent('2 urgent');
-    expect(screen.getByTestId('header-action-show-tool-volunteers')).toHaveAttribute(
-      'href',
+
+    await userEvent.click(row);
+    expect(await screen.findByTestId('probe')).toHaveTextContent(
+      `/shows/${SHOW_ID}?trial=t1&tool=incident-log`
+    );
+  });
+
+  it('takes a door-only tool to its own page', async () => {
+    register(IDLE, true);
+    await userEvent.click(screen.getByTestId('header-actions-trigger'));
+    await userEvent.click(await screen.findByTestId('header-action-show-tool-volunteers'));
+    expect(await screen.findByTestId('probe')).toHaveTextContent(
       `/secretary/volunteers?showId=${SHOW_ID}`
     );
   });
@@ -365,25 +392,31 @@ describe('HeaderActions trigger badge', () => {
         attention: { count: 1, tone: 'routine', incomplete: false },
       });
     });
-    render(<HeaderActions />, { wrapper });
+    render(
+      <>
+        <ActionsLauncher />
+        <Probe />
+      </>,
+      { wrapper }
+    );
 
     expect(screen.getByTestId('header-actions-badge')).toHaveTextContent('1 item needs attention');
     await userEvent.click(screen.getByTestId('header-actions-trigger'));
     const group = await screen.findByTestId('header-action-group-entry-lists');
     expect(group).toHaveTextContent('Entry lists');
     const pulls = within(group).getByTestId('header-action-show-tool-entry-list-pulls');
-    expect(pulls).toHaveAttribute(
-      'href',
-      `/shows/${SHOW_ID}/entries?tab=exceptions&exception=pulls`
-    );
     expect(pulls).toHaveTextContent('1');
     // Waitlist has no count today, so no badge.
     expect(
       within(group).getByTestId('header-action-show-tool-entry-list-waitlist')
     ).not.toHaveTextContent(/\d/);
+    await userEvent.click(pulls);
+    expect(await screen.findByTestId('probe')).toHaveTextContent(
+      `/shows/${SHOW_ID}/entries?tab=exceptions&exception=pulls`
+    );
   });
 
-  it('draws every row, including a greyed two-line one, as a 44px touch target', async () => {
+  it('draws every row, including a greyed two-line one, at the 48px row height (MYK9-2754)', async () => {
     act(() => {
       usePageEditTargetStore.getState().registerShowTools(Symbol('t'), {
         showId: SHOW_ID,
@@ -399,13 +432,13 @@ describe('HeaderActions trigger badge', () => {
         attention: IDLE,
       });
     });
-    render(<HeaderActions />, { wrapper });
+    render(<ActionsLauncher />, { wrapper });
     await userEvent.click(screen.getByTestId('header-actions-trigger'));
 
     const link = await screen.findByTestId('header-action-show-tool-self-checkin');
     const greyed = screen.getByTestId('header-action-show-tool-late-entry');
-    expect(link).toHaveClass('min-h-11');
-    expect(greyed).toHaveClass('min-h-11');
+    expect(link).toHaveClass('min-h-12');
+    expect(greyed).toHaveClass('min-h-12');
   });
 
   it('names the trigger Actions with the badge text inside it', () => {
@@ -424,7 +457,7 @@ describe('HeaderActions trigger badge', () => {
         attention: { count: 2, tone: 'urgent', incomplete: false },
       });
     });
-    render(<HeaderActions />, { wrapper: wrapperAt('/dogs') });
+    render(<ActionsLauncher />, { wrapper: wrapperAt('/dogs') });
     // Positive control: the menu itself is there.
     expect(screen.getByTestId('header-actions-trigger')).toBeInTheDocument();
     expect(screen.queryByTestId('header-actions-badge')).not.toBeInTheDocument();
@@ -439,7 +472,7 @@ describe('HeaderActions trigger badge', () => {
         attention: { count: 2, tone: 'urgent', incomplete: false },
       });
     });
-    render(<HeaderActions />, { wrapper });
+    render(<ActionsLauncher />, { wrapper });
     expect(screen.queryByTestId('header-actions-badge')).not.toBeInTheDocument();
   });
 
@@ -451,7 +484,7 @@ describe('HeaderActions trigger badge', () => {
         attention: IDLE,
       });
     });
-    render(<HeaderActions />, { wrapper });
+    render(<ActionsLauncher />, { wrapper });
     await userEvent.click(screen.getByTestId('header-actions-trigger'));
     const row = await screen.findByTestId('header-action-show-tool-volunteers');
     expect(row).toHaveAttribute('aria-disabled', 'true');

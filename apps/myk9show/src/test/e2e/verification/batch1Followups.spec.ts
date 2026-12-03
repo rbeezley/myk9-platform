@@ -389,7 +389,7 @@ const TOOL_SWITCHES = [
 async function expectGatedRows(page: Page, showId: string, expected: string[]) {
   await page.goto(`/shows/${showId}`);
   const menu = await openActionsMenu(page);
-  await expect(menu.getByRole('menuitem', { name: /^Check-in desk/ })).toBeVisible({
+  await expect(menu.getByRole('option', { name: /^Check-in desk/ })).toBeVisible({
     timeout: 30_000,
   });
   // The ungated Check-in desk row rides in the same snapshot as a positive control, so an empty
@@ -397,7 +397,7 @@ async function expectGatedRows(page: Page, showId: string, expected: string[]) {
   await expect
     .poll(
       async () => {
-        const names = (await menu.getByRole('menuitem').allInnerTexts()).map(name => name.trim());
+        const names = (await menu.getByRole('option').allInnerTexts()).map(name => name.trim());
         return {
           control: names.some(name => name.startsWith('Check-in desk')),
           rows: GATED_ROWS.filter(row => names.some(name => name.startsWith(row))),

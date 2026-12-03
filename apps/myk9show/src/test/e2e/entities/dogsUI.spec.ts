@@ -179,7 +179,7 @@ test.describe('Dogs UI — Browse (secretary)', () => {
     // Add Dog lives in the header Actions menu, not on the page (MYK9-1267).
     await expect(page.getByRole('button', { name: 'Add Dog', exact: true })).toHaveCount(0);
     await expect(
-      (await openHeaderActionsMenu(page)).getByRole('menuitem', { name: 'Add Dog' })
+      (await openHeaderActionsMenu(page)).getByRole('option', { name: /^Add dog/ })
     ).toBeVisible();
     await page.keyboard.press('Escape');
 
@@ -231,7 +231,7 @@ test.describe('Dogs UI — Create (secretary)', () => {
 
   test('Add Dog A — panel opens, fills, submits, lands on detail page', async ({ page }) => {
     await gotoDogsBrowse(page);
-    await chooseAction(page, 'Add Dog');
+    await chooseAction(page, /^Add dog/);
     await expect(page.getByRole('heading', { name: 'Add Dog' })).toBeVisible();
 
     // Dog A stays registration-free: the serial Registrations tests below add its AKC and UKC
@@ -269,7 +269,7 @@ test.describe('Dogs UI — Create (secretary)', () => {
 
   test('Add Dog B — panel submits and lands on detail page', async ({ page }) => {
     await gotoDogsBrowse(page);
-    await chooseAction(page, 'Add Dog');
+    await chooseAction(page, /^Add dog/);
     await expect(page.getByRole('heading', { name: 'Add Dog' })).toBeVisible();
 
     // Registration comes first (MYK9-1162): registry and number, Find dog, details.
@@ -319,7 +319,7 @@ test.describe('Dogs UI — Exhibitor own-dog CRUD', () => {
 
   test('exhibitor creates, edits, and deletes their own dog', async ({ page }) => {
     await gotoMyDogsBrowse(page);
-    await chooseAction(page, 'Add Dog');
+    await chooseAction(page, /^Add dog/);
     await expect(page.getByRole('heading', { name: 'Add Dog' })).toBeVisible();
 
     // An exhibitor cannot skip the registration (MYK9-1162).
@@ -408,7 +408,7 @@ test.describe('Dogs UI — Detail page (secretary)', () => {
     // aria-labels): Edit dog is the first item of the header Actions menu (MYK9-928).
     await expect(page.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0);
     const menu = await openHeaderActionsMenu(page);
-    await expect(menu.getByRole('menuitem').first()).toHaveText('Edit dog');
+    await expect(menu.getByRole('option').first()).toHaveText('Edit dog');
     await page.keyboard.press('Escape');
   });
 
@@ -432,10 +432,10 @@ test.describe('Dogs UI — Detail page (secretary)', () => {
       page.locator('[data-dog-identity]').getByRole('button', { name: 'More actions' })
     ).toHaveCount(0);
     const menu = await openHeaderActionsMenu(page);
-    await expect(menu.getByRole('menuitem', { name: /Change Photo/i })).toBeVisible();
-    await expect(menu.getByRole('menuitem', { name: /Change Status/i })).toBeVisible();
+    await expect(menu.getByRole('option', { name: /Change Photo/i })).toBeVisible();
+    await expect(menu.getByRole('option', { name: /Change Status/i })).toBeVisible();
     // Delete dog is the Edit panel's footer button (CRUD standard Phase 3).
-    await expect(menu.getByRole('menuitem', { name: /Delete/i })).toHaveCount(0);
+    await expect(menu.getByRole('option', { name: /Delete/i })).toHaveCount(0);
 
     await page.keyboard.press('Escape');
   });

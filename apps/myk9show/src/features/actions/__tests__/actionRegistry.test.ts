@@ -272,10 +272,10 @@ describe('resolveActions — the Create group (CRUD standard decision 6)', () =>
   it('offers a secretary all four creates, each linking to its list page create panel', () => {
     const actions = inGroup(resolveActions({ kind: 'global' }, secretary), 'create');
     expect(actions.map(a => [a.id, a.label, a.href])).toEqual([
-      ['create-show', 'Add Show', '/?wizard=true'],
-      ['create-dog', 'Add Dog', '/dogs?add=true'],
-      ['create-person', 'Add Person', '/people?add=true'],
-      ['create-club', 'Add Club', '/clubs?create=true'],
+      ['create-show', 'Add show', '/?wizard=true'],
+      ['create-dog', 'Add dog', '/dogs?add=true'],
+      ['create-person', 'Add person', '/people?add=true'],
+      ['create-club', 'Add club', '/clubs?create=true'],
     ]);
   });
 
@@ -451,7 +451,7 @@ describe("resolveActions — a page's other actions (CRUD standard decision 6)",
         pageObject: {
           kind: 'person',
           extras: [
-            { id: 'photo', label: 'Change Photo', icon: 'photo' },
+            { id: 'photo', label: 'Change photo', icon: 'photo' },
             { id: 'status', label: 'Suspend account', icon: 'status' },
           ],
         },
@@ -460,7 +460,7 @@ describe("resolveActions — a page's other actions (CRUD standard decision 6)",
     );
     expect(actions.map(a => [a.id, a.label, a.command, a.icon])).toEqual([
       ['person-edit', 'Edit person', 'edit-object', 'edit'],
-      ['person-photo', 'Change Photo', 'page-extra', 'photo'],
+      ['person-photo', 'Change photo', 'page-extra', 'photo'],
       ['person-status', 'Suspend account', 'page-extra', 'status'],
     ]);
   });

@@ -47,8 +47,13 @@ vi.mock('@/services/database/club-memberships/members', () => ({
   getActiveClubMembers: (members: unknown[]) => members,
 }));
 
+// The launcher's record search reads the replicas; this file is about the club page's actions.
+vi.mock('@/components/common/useCommandPaletteData', () => ({
+  useCommandPaletteData: () => [],
+}));
+
 const { useClubDetailsState } = await import('../useClubDetailsState');
-const { HeaderActions } = await import('@/components/layout/HeaderActions');
+const { ActionsLauncher } = await import('@/test/utils/actionsLauncher');
 const { usePageEditTargetStore } = await import('@/features/actions/pageEditTarget');
 
 function adminOf(clubId: string): UserWithRoles {
@@ -76,7 +81,7 @@ function Harness({ clubId }: { clubId: string }) {
   const state = useClubDetailsState({ id: clubId, name: 'Heartland Club' } as Club);
   return (
     <>
-      <HeaderActions />
+      <ActionsLauncher />
       <p data-testid="can-manage">{String(state.canManageClubAdmin)}</p>
       <p data-testid="active-tab">{state.activeTab}</p>
     </>
@@ -124,10 +129,10 @@ describe('club page admin tabs (MYK9-1293)', () => {
     renderPage(CLUB_A);
     await userEvent.click(await screen.findByTestId('header-actions-trigger'));
 
-    // Edit is the positive control that the menu opened.
-    expect(await screen.findByRole('menuitem', { name: /Edit/ })).toBeInTheDocument();
-    expect(screen.queryByRole('menuitem', { name: /Manage members/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole('menuitem', { name: /Payments/ })).not.toBeInTheDocument();
+    // Edit is the positive control that the launcher opened.
+    expect(await screen.findByRole('option', { name: /Edit/ })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /Manage members/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /Payments/ })).not.toBeInTheDocument();
   });
 
   it('lets an admin of clubs A and B manage A while the store selection is on B', async () => {

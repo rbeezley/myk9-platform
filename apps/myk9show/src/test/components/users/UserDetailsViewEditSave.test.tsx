@@ -19,7 +19,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import UserDetailsView from '@/components/users/UserDetails/UserDetailsView';
-import { HeaderActions } from '@/components/layout/HeaderActions';
+import { ActionsLauncher } from '@/test/utils/actionsLauncher';
 import type { User } from '@/types/dog-types';
 import { UserRole } from '@/types/auth-types';
 import { usePageEditTargetStore } from '@/features/actions/pageEditTarget';
@@ -43,6 +43,11 @@ vi.mock('@/hooks/useAuthContext', () => ({
 }));
 
 vi.mock('@/hooks/useRoleBasedData', () => ({ useRoleBasedPeople: () => [] }));
+
+// The launcher's record search reads the replicas; this file is about the edit panel.
+vi.mock('@/components/common/useCommandPaletteData', () => ({
+  useCommandPaletteData: () => [],
+}));
 
 vi.mock('@/hooks/queries/useUsersQuery', () => ({
   useUpdateUserMutation: () => ({ mutateAsync }),
@@ -196,7 +201,7 @@ describe('UserDetailsView edit save', () => {
   });
 });
 
-describe('Edit person through the REAL header Actions menu (MYK9-928)', () => {
+describe('Edit person through the REAL header Actions launcher (MYK9-928)', () => {
   // The last hop: the page registered its Edit, the menu renders it, the click opens the
   // panel. Each half has unit tests; only this one proves they are wired to each other.
   it('lists Edit person, and choosing it opens the person edit panel', async () => {
@@ -205,14 +210,14 @@ describe('Edit person through the REAL header Actions menu (MYK9-928)', () => {
     render(
       <QueryClientProvider client={client}>
         <MemoryRouter>
-          <HeaderActions />
+          <ActionsLauncher />
           <UserDetailsView person={person} />
         </MemoryRouter>
       </QueryClientProvider>
     );
 
     await user.click(screen.getByTestId('header-actions-trigger'));
-    await user.click(await screen.findByRole('menuitem', { name: 'Edit person' }));
+    await user.click(await screen.findByRole('option', { name: 'Edit person' }));
 
     const panel = await screen.findByRole('dialog');
     expect(

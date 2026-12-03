@@ -140,7 +140,7 @@ const UserDetailsView: React.FC<UserDetailsViewProps> = ({ person }) => {
             ? [
                 {
                   id: 'photo',
-                  label: 'Change Photo',
+                  label: 'Change photo',
                   icon: 'photo' as const,
                   run: () => setIsPhotoModalOpen(true),
                 },

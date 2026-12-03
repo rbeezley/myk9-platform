@@ -82,8 +82,8 @@ test.describe('Secretary show management UI', () => {
     await expect(showDay.getByText('Show day', { exact: true })).toBeVisible();
     await expect(logistics.getByText('Show logistics', { exact: true })).toBeVisible();
     for (const group of [showDay, logistics]) {
-      await expect(group.getByRole('menuitem', { name: /Message Show/i })).toHaveCount(0);
-      await expect(group.getByRole('menuitem', { name: /Add entries/i })).toHaveCount(0);
+      await expect(group.getByRole('option', { name: /Message Show/i })).toHaveCount(0);
+      await expect(group.getByRole('option', { name: /Add entries/i })).toHaveCount(0);
     }
     await page.keyboard.press('Escape');
     await expect(page.getByRole('heading', { name: 'Show Map' })).toHaveCount(0);
@@ -96,7 +96,7 @@ test.describe('Secretary show management UI', () => {
     const toolsMenu = await openToolsMenu(page);
 
     await expect(
-      toolsMenu.getByTestId('header-action-group-show-day').getByRole('menuitem', {
+      toolsMenu.getByTestId('header-action-group-show-day').getByRole('option', {
         name: /Message Show/i,
       })
     ).toHaveCount(0);

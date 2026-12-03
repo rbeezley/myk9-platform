@@ -1,0 +1,278 @@
+import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { useLocation } from 'react-router-dom';
+import { Calendar } from 'lucide-react';
+import { render } from '@/test/utils/testUtils';
+import { CommandPalette } from '@/components/common/CommandPalette';
+import { launcherRowLabels } from '@/test/utils/actionsLauncher';
+import { groupActions } from '@/features/actions/actionGroups';
+import {
+  resolveActions,
+  type ActionViewer,
+  type AppAction,
+} from '@/features/actions/actionRegistry';
+import type { ShowToolItem } from '@/features/actions/showToolActions';
+import type { CommandAction } from '@/features/command-menu/commandPaletteAdapter';
+
+const state = vi.hoisted(() => ({ actions: [] as unknown[], records: [] as unknown[] }));
+
+vi.mock('@/features/actions/useCurrentActions', () => ({
+  useCurrentActions: () => {
+    const actions = state.actions as AppAction[];
+    return {
+      route: { kind: 'show', showId: 'show-1', shellMounted: true },
+      actions,
+      groups: groupActions(actions, {
+        page: 'This page',
+        show: 'Fall Scent Weekend',
+        'entry-lists': 'Entry lists',
+        'show-day': 'Show day',
+        'show-logistics': 'Show logistics',
+        list: 'This list',
+        create: 'Create new',
+      }),
+      showToolsAttention: null,
+    };
+  },
+}));
+
+vi.mock('@/components/common/useCommandPaletteData', () => ({
+  useCommandPaletteData: () => state.records,
+}));
+
+vi.mock('@/hooks/useAuthContext', () => ({
+  useAuthContext: () => ({
+    user: { id: 'viewer' },
+    userWithRoles: { roles: ['secretary'] },
+    hasRole: () => true,
+    hasPermission: () => true,
+  }),
+}));
+
+const TOOLS: ShowToolItem[] = [
+  { id: 'check-in-desk', group: 'show-day', title: 'Check-in desk', href: '/desk' },
+  { id: 'access-codes', group: 'show-day', title: 'Access codes' },
+  { id: 'volunteers', group: 'show-logistics', title: 'Volunteers', href: '/volunteers' },
+  {
+    id: 'incident-log',
+    group: 'show-logistics',
+    title: 'Incident log',
+    attentionLabel: '2 urgent',
+  },
+];
+
+const SECRETARY: ActionViewer = {
+  canManageShow: true,
+  canOperateShow: true,
+  canCreateShows: true,
+  canCreateDogs: true,
+  canCreatePeople: true,
+  canCreateClubs: true,
+};
+
+function showPage(viewer: Partial<ActionViewer> = {}) {
+  state.actions = resolveActions(
+    { kind: 'show', showId: 'show-1', shellMounted: true, showHome: true },
+    { ...SECRETARY, showTools: TOOLS, ...viewer }
+  );
+}
+
+function record(id: string, title: string): CommandAction {
+  return {
+    id,
+    title,
+    subtitle: 'Go to show',
+    icon: <Calendar />,
+    action: vi.fn(),
+    keywords: [title],
+    category: 'data',
+  };
+}
+
+function Probe() {
+  const { pathname, search } = useLocation();
+  return <output data-testid="probe">{pathname + search}</output>;
+}
+
+beforeEach(() => {
+  state.actions = [];
+  state.records = [];
+  Element.prototype.scrollIntoView = vi.fn();
+});
+
+const option = (testId: string) => screen.getByTestId(`header-action-${testId}`);
+
+describe('the launcher browse view (MYK9-2754)', () => {
+  it("lays a show page's three show groups out as three columns, with Create new below", () => {
+    showPage();
+    render(<CommandPalette open onOpenChange={vi.fn()} mode="browse" />);
+
+    const columns = screen.getByTestId('launcher-columns');
+    expect(columns).toHaveAttribute('data-columns', '3');
+    const [show, day, logistics] = Array.from(columns.children) as HTMLElement[];
+    expect(within(show!).getByText('Fall Scent Weekend')).toBeInTheDocument();
+    expect(within(day!).getByText('Show day')).toBeInTheDocument();
+    expect(within(logistics!).getByText('Show logistics')).toBeInTheDocument();
+    expect(launcherRowLabels(show!)).toEqual([
+      'Edit show',
+      'Add entry',
+      'Add trial',
+      'Add classes',
+      'Select classes',
+      'Close the show',
+    ]);
+    // Add entry, Add trial and Add classes stay in the show's own group, not Create new.
+    const create = screen.getByTestId('header-action-group-create');
+    expect(columns).not.toContainElement(create);
+    expect(launcherRowLabels(create)).toEqual(['Add show', 'Add dog', 'Add person', 'Add club']);
+  });
+
+  it('gives a page with one short group a single column', () => {
+    // useCurrentActions binds each command item's callback; the stub does it here.
+    state.actions = resolveActions(
+      { kind: 'global' },
+      { ...SECRETARY, canCreateShows: false, pageObject: { kind: 'dog' } }
+    ).map(action => (action.command ? { ...action, run: vi.fn() } : action));
+    render(<CommandPalette open onOpenChange={vi.fn()} mode="browse" />);
+
+    expect(screen.getByTestId('launcher-columns')).toHaveAttribute('data-columns', '1');
+    expect(screen.getByTestId('launcher').className).toContain('sm:max-w-md');
+  });
+
+  it('draws each action with its own icon, not one generic arrow', () => {
+    showPage();
+    render(<CommandPalette open onOpenChange={vi.fn()} mode="browse" />);
+
+    expect(option('show-add-mail-in-entry').querySelector('svg.lucide-ticket')).not.toBeNull();
+    expect(option('show-tool-access-codes').querySelector('svg.lucide-key-round')).not.toBeNull();
+    expect(option('show-settings').querySelector('svg.lucide-pencil')).not.toBeNull();
+  });
+
+  it('gives Access codes and Select classes their second line, and nothing else one', () => {
+    showPage();
+    render(<CommandPalette open onOpenChange={vi.fn()} mode="browse" />);
+
+    expect(option('show-tool-access-codes')).toHaveTextContent('Judge and ringside entry codes');
+    expect(option('show-select-classes')).toHaveTextContent('Change several classes at once');
+    expect(option('show-settings')).toHaveTextContent(/^Edit show$/);
+  });
+
+  it('ends a row with its registry badge', () => {
+    showPage();
+    render(<CommandPalette open onOpenChange={vi.fn()} mode="browse" />);
+
+    expect(screen.getByTestId('header-action-show-tool-incident-log-badge')).toHaveTextContent(
+      '2 urgent'
+    );
+  });
+
+  it('shows a greyed item with its reason and no badge, and choosing it does nothing', () => {
+    const onOpenChange = vi.fn();
+    showPage({
+      showTools: [
+        { ...TOOLS[3]!, disabledReason: 'Trial secretary access only' },
+        ...TOOLS.slice(0, 3),
+      ],
+    });
+    render(
+      <>
+        <CommandPalette open onOpenChange={onOpenChange} mode="browse" />
+        <Probe />
+      </>,
+      { initialRoute: '/shows/show-1' }
+    );
+
+    const row = option('show-tool-incident-log');
+    expect(row).toHaveAttribute('aria-disabled', 'true');
+    expect(row).toHaveTextContent('Trial secretary access only');
+    expect(screen.queryByTestId('header-action-show-tool-incident-log-badge')).toBeNull();
+    fireEvent.click(row);
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(screen.getByTestId('probe')).toHaveTextContent(/^\/shows\/show-1$/);
+  });
+
+  it('opens with the cursor in the list for Actions, and in the search field for Search', async () => {
+    showPage();
+    const { unmount } = render(<CommandPalette open onOpenChange={vi.fn()} mode="browse" />);
+    const input = screen.getByPlaceholderText(/search dogs, people, shows/i);
+    await waitFor(() => expect(document.activeElement).toHaveAttribute('cmdk-list'));
+    expect(input).not.toHaveFocus();
+    unmount();
+
+    render(<CommandPalette open onOpenChange={vi.fn()} mode="search" />);
+    await waitFor(() =>
+      expect(screen.getByPlaceholderText(/search dogs, people, shows/i)).toHaveFocus()
+    );
+  });
+
+  it('moves across columns with Left and Right, and Enter chooses the selected row', async () => {
+    showPage();
+    const onOpenChange = vi.fn();
+    const { user } = render(
+      <>
+        <CommandPalette open onOpenChange={onOpenChange} mode="browse" />
+        <Probe />
+      </>,
+      { initialRoute: '/shows/show-1' }
+    );
+    await waitFor(() => expect(document.activeElement).toHaveAttribute('cmdk-list'));
+    expect(option('show-settings')).toHaveAttribute('aria-selected', 'true');
+
+    await user.keyboard('{ArrowDown}{ArrowRight}');
+    expect(option('show-tool-access-codes')).toHaveAttribute('aria-selected', 'true');
+    await user.keyboard('{ArrowRight}');
+    expect(option('show-tool-incident-log')).toHaveAttribute('aria-selected', 'true');
+    await user.keyboard('{ArrowLeft}{ArrowUp}');
+    expect(option('show-tool-check-in-desk')).toHaveAttribute('aria-selected', 'true');
+
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(screen.getByTestId('probe')).toHaveTextContent('/desk'));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it('starts a search when the viewer types in the browse view', async () => {
+    showPage();
+    const { user } = render(<CommandPalette open onOpenChange={vi.fn()} mode="browse" />);
+    await waitFor(() => expect(document.activeElement).toHaveAttribute('cmdk-list'));
+
+    await user.keyboard('vol');
+
+    const input = screen.getByPlaceholderText(/search dogs, people, shows/i);
+    expect(input).toHaveValue('vol');
+    expect(input).toHaveFocus();
+    expect(launcherRowLabels(screen.getByTestId('launcher-results'))).toEqual(['Volunteers']);
+  });
+});
+
+describe('the launcher while typing (MYK9-2754)', () => {
+  it('collapses the columns into one list, actions ranked above records', () => {
+    showPage();
+    state.records = [record('show-9', 'Spring Trial'), record('show-8', 'Trial by Fire')];
+    render(<CommandPalette open onOpenChange={vi.fn()} mode="browse" />);
+
+    fireEvent.change(screen.getByPlaceholderText(/search dogs, people, shows/i), {
+      target: { value: 'trial' },
+    });
+
+    expect(screen.queryByTestId('launcher-columns')).toBeNull();
+    expect(screen.queryByText('Show day')).toBeNull();
+    expect(launcherRowLabels(screen.getByTestId('launcher-results'))).toEqual([
+      'Add trial',
+      'Trial by Fire',
+      'Spring Trial',
+    ]);
+  });
+
+  it('keeps a greyed action greyed, with its reason, when it matches', () => {
+    showPage({ canOperateShow: false });
+    render(<CommandPalette open onOpenChange={vi.fn()} mode="search" />);
+
+    fireEvent.change(screen.getByPlaceholderText(/search dogs, people, shows/i), {
+      target: { value: 'mail-in' },
+    });
+
+    const row = option('show-add-mail-in-entry');
+    expect(row).toHaveAttribute('aria-disabled', 'true');
+    expect(row).toHaveTextContent('Trial secretary access only');
+  });
+});

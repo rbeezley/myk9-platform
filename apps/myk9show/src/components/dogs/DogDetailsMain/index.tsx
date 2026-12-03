@@ -192,7 +192,7 @@ const DogDetailsLoaded: React.FC<DogDetailsMainProps & { gates: DogPageGates }> 
       ? [
           {
             id: 'photo',
-            label: 'Change Photo',
+            label: 'Change photo',
             icon: 'photo',
             run: () => setIsPhotoDialogOpen(true),
           },

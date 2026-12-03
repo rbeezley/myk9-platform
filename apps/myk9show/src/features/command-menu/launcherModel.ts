@@ -1,0 +1,136 @@
+/**
+ * The launcher's pure rules (MYK9-2754): how the page's action groups are laid out in columns
+ * before typing, how typed results are ranked, and where the left and right arrow keys go.
+ * Kept free of React so each rule is unit-tested on its own.
+ */
+
+/** The most columns the browse view uses: one per show group (This show, Show day, Show logistics). */
+export const MAX_LAUNCHER_COLUMNS = 3;
+
+/** Data rows (dogs, people, shows, clubs) a typed search lists at most. */
+export const MAX_DATA_RESULTS = 5;
+
+/** The group every page shares, drawn as its own bar under the columns rather than a column. */
+export const CREATE_GROUP_ID = 'create';
+
+export interface LauncherLayout<G> {
+  /** Browse columns, left to right; each holds one or more whole groups in their order. */
+  columns: G[][];
+  /** The Create new group, when the viewer has one. */
+  create: G | null;
+}
+
+/**
+ * Columns follow the content: one column per group up to three, so a show page's three show groups
+ * sit side by side and a page with one short group gets a single narrow column. More groups than
+ * that (a trial page inside a show that also lists its own tools) share the three columns in their
+ * order, each column taking whole groups until it holds about a third of the rows.
+ */
+export function launcherLayout<G extends { id: string }>(
+  groups: readonly G[],
+  rowCount: (group: G) => number
+): LauncherLayout<G> {
+  const create = groups.find(group => group.id === CREATE_GROUP_ID) ?? null;
+  const content = groups.filter(group => group.id !== CREATE_GROUP_ID);
+  if (content.length <= MAX_LAUNCHER_COLUMNS) {
+    return { columns: content.map(group => [group]), create };
+  }
+
+  // A heading counts as a row: it takes about the same height.
+  const size = (group: G) => rowCount(group) + 1;
+  const target = content.reduce((sum, group) => sum + size(group), 0) / MAX_LAUNCHER_COLUMNS;
+  const columns: G[][] = [];
+  let current: G[] = [];
+  let rows = 0;
+  content.forEach((group, index) => {
+    const groupsLeft = content.length - index;
+    const columnsLeft = MAX_LAUNCHER_COLUMNS - columns.length - 1;
+    const startNew =
+      current.length > 0 && columnsLeft > 0 && (rows >= target || groupsLeft <= columnsLeft);
+    if (startNew) {
+      columns.push(current);
+      current = [];
+      rows = 0;
+    }
+    current.push(group);
+    rows += size(group);
+  });
+  columns.push(current);
+  return { columns, create };
+}
+
+export type LauncherRowKind = 'action' | 'navigation' | 'data';
+
+export interface SearchableRow {
+  id: string;
+  label: string;
+  /** Search-only words: aliases, a second line, a record's other names. Never ranked above the label. */
+  keywords: readonly string[];
+  kind: LauncherRowKind;
+}
+
+/** Actions first, then places, then records (dogs, people, shows, clubs). */
+const KIND_ORDER: Readonly<Record<LauncherRowKind, number>> = {
+  action: 0,
+  navigation: 1,
+  data: 2,
+};
+
+/** 3: the label starts with the query; 2: the label holds it; 1: only a keyword does; null: no match. */
+export function launcherMatchScore(row: SearchableRow, query: string): number | null {
+  const term = query.trim().toLowerCase();
+  if (!term) return null;
+  const label = row.label.toLowerCase();
+  if (label.startsWith(term)) return 3;
+  if (label.includes(term)) return 2;
+  const haystack = [label, ...row.keywords.map(word => word.toLowerCase())].join(' ');
+  return haystack.includes(term) ? 1 : null;
+}
+
+/**
+ * While typing, the columns collapse into one list: every matching action above every matching
+ * place, above every matching record, each kind ordered by how well its label matches and then by
+ * its own order. Records are capped at `maxData`; actions and places are never cut.
+ */
+export function rankLauncherRows<T extends SearchableRow>(
+  rows: readonly T[],
+  query: string,
+  maxData: number = MAX_DATA_RESULTS
+): T[] {
+  const scored = rows.flatMap((row, index) => {
+    const score = launcherMatchScore(row, query);
+    return score === null ? [] : [{ row, index, score }];
+  });
+  scored.sort(
+    (a, b) =>
+      KIND_ORDER[a.row.kind] - KIND_ORDER[b.row.kind] || b.score - a.score || a.index - b.index
+  );
+  let dataRows = 0;
+  return scored
+    .filter(({ row }) => row.kind !== 'data' || ++dataRows <= maxData)
+    .map(({ row }) => row);
+}
+
+/**
+ * Where Left or Right moves the selection in the browse view. Across columns it keeps the row's
+ * position (or the nearest row a shorter column has), skipping empty columns; along the Create new
+ * bar it steps to the next item. Undefined: nowhere to go, so the key does nothing.
+ */
+export function launcherArrowTarget(
+  columns: readonly (readonly string[])[],
+  createRow: readonly string[],
+  current: string,
+  direction: -1 | 1
+): string | undefined {
+  const inCreate = createRow.indexOf(current);
+  if (inCreate >= 0) return createRow[inCreate + direction];
+
+  const column = columns.findIndex(values => values.includes(current));
+  if (column < 0) return undefined;
+  const row = columns[column]?.indexOf(current) ?? 0;
+  for (let next = column + direction; next >= 0 && next < columns.length; next += direction) {
+    const target = columns[next] ?? [];
+    if (target.length > 0) return target[Math.min(row, target.length - 1)];
+  }
+  return undefined;
+}

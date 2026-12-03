@@ -55,7 +55,7 @@ async function gotoClubsBrowse(page: Page) {
 }
 
 async function openCreateClubDialog(page: Page) {
-  await chooseAction(page, 'Add Club');
+  await chooseAction(page, /^Add club/);
   await expect(page.getByRole('dialog', { name: 'Add Club' })).toBeVisible();
 }
 
@@ -162,7 +162,7 @@ test.describe('Clubs UI — Browse Page', () => {
     // Add Club lives in the header Actions menu, not on the page (MYK9-1267).
     await expect(page.getByRole('button', { name: 'Add Club' })).toHaveCount(0);
     await expect(
-      (await openActionsMenu(page)).getByRole('menuitem', { name: 'Add Club' })
+      (await openActionsMenu(page)).getByRole('option', { name: /^Add club/ })
     ).toBeVisible();
     await page.keyboard.press('Escape');
     // Beside the detail pane the placeholder is the short "Search clubs"; the long
@@ -348,7 +348,7 @@ test.describe('Clubs UI — Non-admin permissions', () => {
     // it unconditionally rather than skip the check when the trigger is late.
     await expect(page.getByRole('button', { name: 'Add Club' })).toHaveCount(0);
     await expect(
-      (await openActionsMenu(page)).getByRole('menuitem', { name: 'Add Club' })
+      (await openActionsMenu(page)).getByRole('option', { name: /^Add club/ })
     ).toHaveCount(0);
     await page.keyboard.press('Escape');
 
@@ -379,7 +379,7 @@ test.describe('Clubs UI — Non-admin permissions', () => {
     // open it unconditionally: openActionsMenu waits for the trigger, which keeps a
     // not-yet-rendered trigger from silently skipping the checks below.
     const menu = await openActionsMenu(page);
-    const items = menu.getByRole('menuitem');
+    const items = menu.getByRole('option');
     // The club's own page actions register in an effect after the club renders, and
     // the permissions behind them can resolve later still. Read the menu only once its
     // item list has held still across two reads, so a late-registering "Edit club"
@@ -397,13 +397,13 @@ test.describe('Clubs UI — Non-admin permissions', () => {
       .toBe(true);
     for (const name of [
       'Edit club',
-      'Change Photo',
+      'Change photo',
       'Authorize Club',
       'Approve in Onboarding',
-      'Revoke Authorization',
-      'Add Show for this club',
+      'Revoke authorization',
+      'Add show for this club',
     ]) {
-      await expect(menu.getByRole('menuitem', { name, exact: true })).toHaveCount(0);
+      await expect(menu.getByRole('option', { name, exact: true })).toHaveCount(0);
     }
     await page.keyboard.press('Escape');
   });

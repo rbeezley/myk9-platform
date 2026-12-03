@@ -112,7 +112,7 @@ export function JudgeRecordEmailStatus({
   const { email, lastSentAt, lastSentTo, notArrived } = state;
   return (
     <div className="text-sm" role="status">
-      {email && notArrived ? (
+      {notArrived ? (
         <span className="text-destructive">
           {notArrived.spam ? (
             <>

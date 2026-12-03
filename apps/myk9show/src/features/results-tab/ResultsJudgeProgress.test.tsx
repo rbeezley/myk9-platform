@@ -181,6 +181,48 @@ describe('ResultsJudgeProgress', () => {
         });
       });
 
+      it('says a spam complaint as a complaint, not as non-delivery', async () => {
+        preview({
+          at: '2026-12-07T19:05:00Z',
+          to: 'pat@example.com',
+          status: 'complained',
+          error: null,
+        });
+        renderRow();
+
+        expect(await screen.findByText(/marked this as spam/)).toHaveTextContent(
+          'pat@example.com was emailed this record. The judge marked this as spam.'
+        );
+        expect(screen.queryByText(/did not arrive/)).toBeNull();
+      });
+
+      it('keeps checking a send still awaiting confirmation, with no dialog open', async () => {
+        vi.useFakeTimers({ shouldAdvanceTime: true });
+        try {
+          preview({
+            at: '2026-12-07T19:05:00Z',
+            to: 'pat@example.com',
+            status: 'sent',
+            error: null,
+          });
+          renderRow();
+          await waitFor(() => expect(mocks.previewJudgeRecipient).toHaveBeenCalledTimes(1));
+          expect(screen.queryByText(/did not arrive/)).toBeNull();
+
+          preview({
+            at: '2026-12-07T19:05:00Z',
+            to: 'pat@example.com',
+            status: 'bounced',
+            error: null,
+          });
+          await vi.advanceTimersByTimeAsync(10_000);
+
+          expect(await screen.findByText(/did not arrive/)).toBeInTheDocument();
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
       it('says nothing when it was delivered or never sent', async () => {
         preview({
           at: '2026-12-07T19:05:00Z',

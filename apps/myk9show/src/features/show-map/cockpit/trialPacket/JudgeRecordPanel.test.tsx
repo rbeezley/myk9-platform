@@ -242,7 +242,7 @@ describe("judge's record panel", () => {
     renderPanel([row('a', 'Pat')]);
 
     expect(await screen.findByText(/did not arrive/)).toHaveTextContent(
-      'The email to pat@example.com did not arrive. Check the address with the judge, then send it again. Save the PDF and pass it on.'
+      'The email to pat@example.com did not arrive. The email provider is blocking this address after earlier bounces, so sending it again will not reach the judge. Correct the address, or pass it on another way. Save the PDF and pass it on.'
     );
     expect(screen.queryByText(/Emailed on/)).toBeNull();
     expect(screen.queryByText(/only if the judge lost it/)).toBeNull();
@@ -285,6 +285,28 @@ describe("judge's record panel", () => {
     expect(await screen.findByText(/did not arrive/)).toBeInTheDocument();
     expect(screen.queryByText(/Emailed on/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Send again' })).toBeNull();
+  });
+
+  it('still says the record did not arrive after the bad address was removed', async () => {
+    mocks.previewJudgeRecipient.mockResolvedValue({
+      judgeName: 'Pat',
+      email: null,
+      reason: 'no_email',
+      lastSentAt: null,
+      lastSentTo: null,
+      latestAttempt: {
+        at: '2026-12-07T19:05:00.000Z',
+        to: 'old@example.com',
+        status: 'bounced',
+        error: null,
+      },
+    });
+    renderPanel([row('a', 'Pat')]);
+
+    expect(await screen.findByText(/did not arrive/)).toHaveTextContent(
+      'The email to old@example.com did not arrive.'
+    );
+    expect(screen.queryByRole('button', { name: /Email the judge|Send again/ })).toBeNull();
   });
 
   it('keeps an earlier delivered send as the send, and still says the newer one did not arrive', async () => {

@@ -20,6 +20,9 @@ describe('judgeRecordNotArrived', () => {
       'The address may be wrong: check it with the judge.'
     );
     expect(judgeRecordNotArrived(attempt('suppressed'))?.reason).toBe(
+      'The email provider is blocking this address after earlier bounces, so sending it again will not reach the judge. Correct the address, or pass it on another way.'
+    );
+    expect(judgeRecordNotArrived(attempt('failed'))?.reason).toBe(
       'Check the address with the judge, then send it again.'
     );
   });

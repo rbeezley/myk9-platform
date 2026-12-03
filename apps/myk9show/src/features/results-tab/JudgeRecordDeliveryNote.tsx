@@ -17,13 +17,19 @@ export function JudgeRecordDeliveryNote({
   judgeId: string;
   day: string;
 }) {
-  const { data } = useJudgeRecordPreview({ showId, judgeId, day });
+  // Polls while the newest attempt is still `sent`: a provider can refuse it after the secretary
+  // has closed the record, and this row is where they will look.
+  const { data } = useJudgeRecordPreview({ showId, judgeId, day, poll: true });
   const notArrived = judgeRecordNotArrived(data);
   if (!notArrived) return null;
   return (
     <span className="block text-destructive" role="status">
-      The email to {notArrived.to} did not arrive. {notArrived.reason} Open the record to save the
-      PDF.
+      {notArrived.spam ? (
+        <>{notArrived.to} was emailed this record.</>
+      ) : (
+        <>The email to {notArrived.to} did not arrive.</>
+      )}{' '}
+      {notArrived.reason} Open the record to save the PDF.
     </span>
   );
 }

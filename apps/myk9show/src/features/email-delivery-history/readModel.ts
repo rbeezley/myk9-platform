@@ -110,6 +110,11 @@ export function getEmailAdviceNextStep(
   status: string,
   person: 'exhibitor' | 'judge' = 'exhibitor'
 ): string {
+  // The provider blocks a suppressed address after earlier bounces: the same send will not reach
+  // them again (MYK9-2713), so this is said before the general "couldn't be sent" advice.
+  if (status.toLowerCase() === 'suppressed') {
+    return `The email provider is blocking this address after earlier bounces, so sending it again will not reach the ${person}. Correct the address, or pass it on another way.`;
+  }
   switch (normalizeStatus(status)) {
     case 'bounced':
       return `The address may be wrong: check it with the ${person}.`;

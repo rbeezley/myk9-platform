@@ -13,6 +13,8 @@ vi.mock('@/hooks/useAuthContext', () => ({
   useAuthContext: () => ({ user: { id: 'auth-user-1' } }),
 }));
 
+const SHOW_ID = '3f2b8c1e-9d4a-4e7b-8a61-5c0d2e9f7a14';
+
 const mockSupabase = vi.hoisted(() => ({ from: vi.fn() }));
 vi.mock('@/services/database/supabaseClient', () => ({ supabase: mockSupabase }));
 
@@ -34,7 +36,7 @@ function mockEmptyShowRead(opts: { gate?: Promise<void>; failShowRead?: boolean 
             if (opts.gate) await opts.gate;
             if (opts.failShowRead) return { data: null, error: { message: 'boom', status: 400 } };
             return {
-              data: { id: 'show-1', name: 'Spring Trial', club_id: null, clubs: null },
+              data: { id: SHOW_ID, name: 'Spring Trial', club_id: null, clubs: null },
               error: null,
             };
           }),
@@ -55,7 +57,7 @@ function setup() {
     React.createElement(QueryClientProvider, { client }, children);
   return renderHook(({ id }: { id: string }) => useAKCSubmissionData(id), {
     wrapper,
-    initialProps: { id: 'show-1' },
+    initialProps: { id: SHOW_ID },
   });
 }
 
@@ -79,7 +81,7 @@ describe('useAKCSubmissionData: registry switch (MYK9-2735)', () => {
     // Switch back while the fresh read is held open.
     let release!: () => void;
     mockEmptyShowRead({ gate: new Promise<void>(resolve => (release = resolve)) });
-    rerender({ id: 'show-1' });
+    rerender({ id: SHOW_ID });
     await waitFor(() => expect(result.current.isLoading).toBe(true));
     expect(result.current.data).toBeUndefined();
     expect(result.current.isPlaceholderData).toBe(false);
@@ -95,7 +97,7 @@ describe('useAKCSubmissionData: registry switch (MYK9-2735)', () => {
     rerender({ id: '' });
     await new Promise(resolve => setTimeout(resolve, 10));
     mockEmptyShowRead({ failShowRead: true });
-    rerender({ id: 'show-1' });
+    rerender({ id: SHOW_ID });
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(result.current.data).toBeUndefined();
   });

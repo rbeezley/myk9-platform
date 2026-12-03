@@ -65,6 +65,19 @@ describe('Finish the show: entries waiting for review', () => {
     expect(pendingLine(finishItems([classRow()], [{ entry_status: 'confirmed' }]))).toBeUndefined();
   });
 
+  it('says unknown, not absent, when the entries could not be read', () => {
+    const left = calculateResultsRowsLeft([classRow()], [{ id: 't1', registry_id: 'AKC' }], {
+      submissions: null,
+      entries: [],
+      entriesReadable: false,
+    });
+    expect(pendingLine(buildFinishList('show-1', left))).toMatchObject({
+      state: 'unknown',
+      href: null,
+      label: 'Entries waiting for review: the entries could not be refreshed',
+    });
+  });
+
   it('matches the close step concern for the same entries', () => {
     const readiness = buildCloseoutReadiness({
       classes: [{ id: 'c1', trialId: 't1', status: 'in_progress', entryCount: 4, scoredCount: 1 }],

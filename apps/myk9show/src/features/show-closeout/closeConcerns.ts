@@ -61,7 +61,20 @@ export function flaggedPullsLine(flags: WhatIsLeftInput['flaggedPulls']): WhatIs
  * (`countRawEntryManagementPendingBucket` over the show's entries), so the Finish list, the close
  * step and Show Desk say one number; the line links to the Entries queue that counts the same.
  */
-export function pendingReviewLine(count: number): WhatIsLeftLine {
+export function pendingReviewLine(count: number | null): WhatIsLeftLine {
+  // A null count is an entries read that failed or is stale: unknown, never "nothing waits".
+  if (count === null) {
+    return {
+      key: 'pending-review',
+      kind: 'pending-review',
+      label: 'Entries waiting for review: the entries could not be refreshed',
+      count: null,
+      classIds: [],
+      open: null,
+      closeConcern:
+        'The entries could not be refreshed, so the entries waiting for review are unknown.',
+    };
+  }
   const noun = count === 1 ? 'entry' : 'entries';
   return {
     key: 'pending-review',

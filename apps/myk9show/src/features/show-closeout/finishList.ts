@@ -107,7 +107,17 @@ function itemFor(
     case 'pending-review':
       // MYK9-2752: listed while an entry waits, linked to the Entries review queue Show Desk's
       // "Review N entries" opens, so the three surfaces count and open the same entries.
-      if (line.open !== true) return null;
+      // A read that did not succeed says so (like refund-review); none waiting is not listed.
+      if (line.open === false) return null;
+      if (line.open === null) {
+        return {
+          key: line.key,
+          state: 'unknown',
+          opensClassList: false,
+          href: null,
+          label: line.label,
+        };
+      }
       return {
         key: line.key,
         state: 'open',

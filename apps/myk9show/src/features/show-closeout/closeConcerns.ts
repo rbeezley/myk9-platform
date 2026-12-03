@@ -57,22 +57,19 @@ export function flaggedPullsLine(flags: WhatIsLeftInput['flaggedPulls']): WhatIs
 }
 
 /**
- * The entries-waiting-for-review line (MYK9-2752), over the classes that still hold some. Counted
- * in entries, the unit Show Desk's "Review N entries" uses, so the Finish list, the close step and
- * Show Desk say the same number; the classes are the scope the line carries.
+ * The entries-waiting-for-review line (MYK9-2752). `count` is Show Desk's own
+ * (`countRawEntryManagementPendingBucket` over the show's entries), so the Finish list, the close
+ * step and Show Desk say one number; the line links to the Entries queue that counts the same.
  */
-export function pendingReviewLine(
-  classes: readonly { id: string; pendingCount?: number | null | undefined }[]
-): WhatIsLeftLine {
-  const count = classes.reduce((sum, cls) => sum + Number(cls.pendingCount ?? 0), 0);
+export function pendingReviewLine(count: number): WhatIsLeftLine {
   const noun = count === 1 ? 'entry' : 'entries';
   return {
     key: 'pending-review',
     kind: 'pending-review',
     label: `${count} ${noun} waiting for review`,
     count,
-    classIds: classes.map(cls => cls.id),
-    open: classes.length > 0,
+    classIds: [],
+    open: count > 0,
     closeConcern: `${count} ${count === 1 ? 'entry is' : 'entries are'} waiting for review.`,
   };
 }

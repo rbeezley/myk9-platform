@@ -39,6 +39,7 @@ import {
 } from './closeConcerns';
 import type { FlaggedPullsRead } from './flaggedPulls';
 import { paymentDueLine, type PaymentDueRead } from './paymentDue';
+import { countRawEntryManagementPendingBucket } from '@/utils/entryCountSelectors';
 import { isCancelledStatus, needsCascade, normalizeCloseoutStatus } from './closeoutStatus';
 
 const SUBMITTED_STATUSES = new Set(['sent', 'submitted']);
@@ -53,8 +54,6 @@ export interface WhatIsLeftClass {
   expectedCount: number | null;
   /** Of `expectedCount`, those accounted for. `null` = could not be read. */
   scoredCount: number | null;
-  /** Entries never accepted. */
-  pendingCount?: number | null | undefined;
   /** `results_released_at`. `undefined` = this caller does not track release. */
   releasedAt?: string | null | undefined;
   /** The Results tab's phase for the class. `undefined` = this caller has no print or sign-off facts. */
@@ -170,7 +169,6 @@ export interface WhatIsLeftLine {
 export interface WhatIsLeft {
   unknownCountClassIds: readonly string[];
   unscoredClassIds: readonly string[];
-  pendingReviewClassIds: readonly string[];
   /** Not cancelled, with a dog to release, and not released. */
   unreleasedClassIds: readonly string[];
   /** Released, paperwork not printed (`phase === 'released'`). */
@@ -255,10 +253,9 @@ export function calculateWhatIsLeft(input: WhatIsLeftInput): WhatIsLeft {
       Number(cls.scoredCount) < Number(cls.expectedCount) &&
       needsCascade(cls.status)
   );
-  // A pending entry is out of the scoring count (#2712) but is not resolved.
-  const pendingReview = classes.filter(
-    cls => Number(cls.pendingCount ?? 0) > 0 && needsCascade(cls.status)
-  );
+  // A pending entry is out of the scoring count (#2712) but is not resolved. One rule, Show Desk's
+  // (MYK9-2752): counted over the show's entries, not summed per class.
+  const waitingReview = countRawEntryManagementPendingBucket(input.entries);
   const unreleased = classes.filter(
     cls =>
       cls.releasedAt !== undefined &&
@@ -317,7 +314,7 @@ export function calculateWhatIsLeft(input: WhatIsLeftInput): WhatIsLeft {
     open: unscored.length > 0,
     closeConcern: `${plural(unscored.length, 'class still has', 'classes still have')} unscored entries.`,
   });
-  lines.push(pendingReviewLine(pendingReview));
+  lines.push(pendingReviewLine(waitingReview));
   // MYK9-2031: the marked catalog names the handler when it differs from the owner (AKC Scent Work
   // regulations ch. 3 sec. 36). MYK9-2733: one handler may really run two dogs, so this is
   // information to check, never work left: `open` is false and there is no `closeConcern`.
@@ -468,7 +465,6 @@ export function calculateWhatIsLeft(input: WhatIsLeftInput): WhatIsLeft {
   return {
     unknownCountClassIds: ids(unknown),
     unscoredClassIds: ids(unscored),
-    pendingReviewClassIds: ids(pendingReview),
     unreleasedClassIds: ids(unreleased),
     toPrintClassIds: ids(toPrint),
     needsInitialsClassIds: ids(needsInitials),

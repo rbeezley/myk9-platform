@@ -28,8 +28,6 @@ export interface CloseoutClassSummary {
   status?: string | null;
   entryCount?: number | null;
   scoredCount?: number | null;
-  /** Entries never accepted. Not scoring work, but still unresolved at close. */
-  pendingCount?: number | null;
 }
 
 export interface ResultSubmissionSummary {
@@ -87,7 +85,6 @@ export function buildCloseoutReadiness(input: CloseoutReadinessInput): CloseoutR
       status: cls.status,
       expectedCount: cls.entryCount == null ? null : Number(cls.entryCount),
       scoredCount: cls.scoredCount == null ? null : Number(cls.scoredCount),
-      pendingCount: cls.pendingCount,
     })),
     trials: input.trials ?? [],
     entries: input.entries,

@@ -15,10 +15,6 @@ export function resultsRowToLeftClass(row: ResultsClassRow): WhatIsLeftClass {
     // No stored status: the row's phase already says a class is cancelled.
     expectedCount: row.expectedCount,
     scoredCount: row.scoredCount,
-    // MYK9-2752: the close step's rule (`needsCascade`): a finished or cancelled class is not
-    // held open by an entry nobody reviewed.
-    pendingCount:
-      row.statusCompleted || row.phase === 'cancelled' ? 0 : (row.pendingEntryCount ?? 0),
     releasedAt: row.releasedAt,
     phase: row.phase,
     takesJudgeSignOff: row.takesJudgeSignOff,

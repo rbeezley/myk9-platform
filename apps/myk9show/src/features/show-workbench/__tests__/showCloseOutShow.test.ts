@@ -42,10 +42,10 @@ describe('showCloseOutShow helpers', () => {
     // but not resolved either, so close-out must still say so.
     const readiness = buildCloseoutReadiness({
       classes: [
-        { id: 'class-1', status: 'in_progress', entryCount: 3, scoredCount: 3, pendingCount: 2 },
-        { id: 'class-2', status: 'completed', entryCount: 2, scoredCount: 2, pendingCount: 1 },
+        { id: 'class-1', status: 'in_progress', entryCount: 3, scoredCount: 3 },
+        { id: 'class-2', status: 'completed', entryCount: 2, scoredCount: 2 },
       ],
-      entries: [],
+      entries: [{ entry_status: 'submitted' }, { entry_status: 'paid' }],
       incidents: { reportableCount: 0, urgentCount: 0 },
       submissions: [{ status: 'submitted' }],
     });

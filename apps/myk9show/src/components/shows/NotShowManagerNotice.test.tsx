@@ -1,8 +1,10 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { Route, Routes } from 'react-router-dom';
+import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LegacySecretaryShowRedirect } from '@/routes/showRouteRedirects';
+import { render } from '@/test/utils/testUtils';
 import { NotShowManagerNotice } from './NotShowManagerNotice';
 
 const signOut = vi.fn();
@@ -16,6 +18,9 @@ vi.mock('@/hooks/useAuthContext', () => ({
     getUserRoles,
   }),
 }));
+vi.mock('@/context/AuthContext', () => ({
+  AuthProvider: ({ children }: { children: ReactNode }) => <>{children}</>,
+}));
 vi.mock('@/hooks/useGlobalSyncStatus', () => ({
   useGlobalSyncStatus: () => ({ status: 'idle' }),
 }));
@@ -28,12 +33,11 @@ vi.mock('@/components/layout/signOutWarning', () => ({
 
 function renderAt(path: string, visible = true) {
   return render(
-    <MemoryRouter initialEntries={[path]}>
-      <Routes>
-        <Route path="/secretary/shows/:showId/*" element={<LegacySecretaryShowRedirect />} />
-        <Route path="/shows/:id/*" element={<NotShowManagerNotice visible={visible} />} />
-      </Routes>
-    </MemoryRouter>
+    <Routes>
+      <Route path="/secretary/shows/:showId/*" element={<LegacySecretaryShowRedirect />} />
+      <Route path="/shows/:id/*" element={<NotShowManagerNotice visible={visible} />} />
+    </Routes>,
+    { initialRoute: path }
   );
 }
 
@@ -48,6 +52,7 @@ describe('NotShowManagerNotice', () => {
 
     expect(screen.getByRole('alert')).toHaveTextContent('You are signed in as jordan@example.com');
     expect(screen.getByRole('alert')).toHaveTextContent('does not manage this show');
+    expect(screen.getByRole('alert')).not.toHaveTextContent('public page');
   });
 
   it('signs out when Switch account is chosen and nothing is unsent', async () => {
@@ -56,6 +61,7 @@ describe('NotShowManagerNotice', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Switch account' }));
 
     await waitFor(() => expect(signOut).toHaveBeenCalledTimes(1));
+    expect(signOut).toHaveBeenCalledWith('/sign-in?redirectTo=%2Fshows%2Fshow-1');
     expect(resolveSignOutWarning).toHaveBeenCalledWith({
       isOffline: false,
       roles: ['secretary'],
@@ -80,11 +86,10 @@ describe('NotShowManagerNotice', () => {
 
   it('shows nothing when the public page was opened directly', () => {
     render(
-      <MemoryRouter initialEntries={['/shows/show-1']}>
-        <Routes>
-          <Route path="/shows/:id/*" element={<NotShowManagerNotice visible />} />
-        </Routes>
-      </MemoryRouter>
+      <Routes>
+        <Route path="/shows/:id/*" element={<NotShowManagerNotice visible />} />
+      </Routes>,
+      { initialRoute: '/shows/show-1' }
     );
 
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();

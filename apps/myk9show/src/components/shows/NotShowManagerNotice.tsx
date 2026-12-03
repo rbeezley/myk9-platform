@@ -7,6 +7,7 @@ import { useNetworkStatus } from '@/hooks/useNetworkStatus';
 import { SignOutWarningDialog } from '@/components/layout/SignOutWarningDialog';
 import type { SignOutWarningContext } from '@/components/layout/signOutGuard';
 import { resolveSignOutWarning } from '@/components/layout/signOutWarning';
+import { buildSignInPathForRedirect } from '@/pages/SignInPage.helpers';
 import { SECRETARY_LINK_STATE_KEY } from '@/routes/showRouteRedirects';
 
 interface NotShowManagerNoticeProps {
@@ -30,6 +31,7 @@ export function NotShowManagerNotice({ visible }: NotShowManagerNoticeProps) {
 
 function SwitchAccountNotice() {
   const { user, signOut, getUserRoles } = useAuthContext();
+  const { pathname, search } = useLocation();
   const globalSync = useGlobalSyncStatus();
   const networkStatus = useNetworkStatus();
   const [warning, setWarning] = useState<SignOutWarningContext | null>(null);
@@ -37,11 +39,13 @@ function SwitchAccountNotice() {
 
   const isOffline = !networkStatus.isOnline || globalSync.status === 'offline';
   const account = user.email ?? 'this account';
+  // After switching, sign in lands back on the show the link pointed at.
+  const returnTo = buildSignInPathForRedirect(`${pathname}${search}`);
 
   const handleSwitch = () => {
     void resolveSignOutWarning({ isOffline, roles: getUserRoles() }).then(next => {
       if (next) setWarning(next);
-      else signOut();
+      else void signOut(returnTo);
     });
   };
 
@@ -54,8 +58,8 @@ function SwitchAccountNotice() {
         <div>
           <h2 className="font-semibold">You are signed in as {account}</h2>
           <p className="text-sm text-muted-foreground">
-            This account does not manage this show, so you are seeing the public page. Switch to the
-            account that is this show&apos;s secretary to open Show Desk.
+            This account does not manage this show, so Show Desk and the secretary pages are not
+            available to it. Switch to the account that is this show&apos;s secretary to open them.
           </p>
         </div>
         <Button variant="outline" className="min-h-11 shrink-0" onClick={handleSwitch}>
@@ -67,7 +71,7 @@ function SwitchAccountNotice() {
         onCancel={() => setWarning(null)}
         onConfirm={() => {
           setWarning(null);
-          signOut();
+          void signOut(returnTo);
         }}
       />
     </>

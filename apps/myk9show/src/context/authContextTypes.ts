@@ -46,7 +46,8 @@ export interface AuthContextType {
     captchaToken?: string,
     redirectTo?: string
   ) => Promise<void>;
-  signOut: () => Promise<void>;
+  /** `returnTo`: an in-app path to load after sign-out instead of `/` (MYK9-2716). */
+  signOut: (returnTo?: string) => Promise<void>;
   signInWithGoogle: (redirectTo?: string) => Promise<void>;
   signInWithApple: (redirectTo?: string) => Promise<void>;
   resetPassword: (email: string, captchaToken?: string) => Promise<void>;

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, ChevronDown } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 import type { SecretaryCockpitRunOrderControls } from './secretaryCockpitTypes';
@@ -142,6 +142,8 @@ export function SecretaryCockpitFocusedClass({
   // is one line of name and controls plus one line of values, and the entries come before the In
   // ring tile and the checklist. Below lg nothing pins and the card keeps its full layout.
   const compact = pinMode !== 'none';
+  // The same rule as ClassChecklistSection's: a manager's complete class shows its scores there.
+  const finished = canManageShow && sourceClass.lifecycle === 'complete';
   // Class settings live in Edit class (MYK9-2379), so the header says the judge itself unless
   // the class's card, beside it, already does.
   const facts = factsOf(!cardListed || !canManageShow);
@@ -200,7 +202,7 @@ export function SecretaryCockpitFocusedClass({
     <div className="space-y-5" data-testid="focused-class-work">
       <InRingTile entries={focused.entries} unread={unread} />
       <ClassChecklistSection
-        // Keyed by class: the "Show all steps" state belongs to one class (MYK9-2380).
+        // Keyed by class: the "Show steps" state belongs to one class (MYK9-2380).
         key={focused.id}
         showId={showId}
         sourceClass={sourceClass}
@@ -210,6 +212,7 @@ export function SecretaryCockpitFocusedClass({
         printTrackingInUse={focused.printTrackingInUse}
         canManageShow={canManageShow}
         trialDate={trial.date}
+        classLabel={focused.name}
         editingStart={editingStart}
         onEditingStartChange={setEditingStart}
       />
@@ -256,7 +259,27 @@ export function SecretaryCockpitFocusedClass({
               : ''
         )}
       >
-        {compact ? (
+        {finished ? (
+          // A finished class's scores lead, so there is one list in view (MYK9-2693). The entries
+          // stay one tap away, closed: their row menu (change handler, armband label, details) has
+          // no other home here, and they stand in if the scores cannot be read.
+          <>
+            {work}
+            <details className="group" data-testid="finished-class-entries">
+              <summary className="flex min-h-11 cursor-pointer items-center text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                Entries and run order
+                <ChevronDown
+                  className="ml-2 h-4 w-4 -rotate-90 transition-transform group-open:rotate-0"
+                  aria-hidden="true"
+                />
+              </summary>
+              <div className="mt-2 space-y-3">
+                {entriesSection}
+                {undoNotice}
+              </div>
+            </details>
+          </>
+        ) : compact ? (
           <>
             {entriesSection}
             {undoNotice}

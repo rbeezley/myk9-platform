@@ -1,4 +1,3 @@
-import { ArmbandBadge } from '@/components/common/ArmbandBadge';
 import type { ReactNode } from 'react';
 import { ArrowLeft, CheckCircle2, Circle } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
@@ -6,14 +5,6 @@ import { Link, useLocation } from 'react-router-dom';
 import { useEmbeddedDetail } from '@/components/layout/embeddedDetail';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
 import { CockpitPaperworkRow } from '@/features/show-map/cockpit/CockpitPaperworkRow';
 import { formatTime } from '@/lib/format/dates';
 import { OFFLINE_COIN_FLIP_MESSAGE } from './CoinFlipDialog';
@@ -25,7 +16,8 @@ import { HideResultsButton, hideBlockedReason } from './HideResultsButton';
 import { PrimaryWork } from './ResultsPrimaryWork';
 import { PrintStatusUnavailable } from './PrintStatusUnavailable';
 import { ResultsStatusChip } from './ResultsClassList';
-import { getFixScoreHref } from './resultsTabRoutes';
+import { ClassResultsTable } from './ClassResultsTable';
+import { ResultsVerifiedLine } from './ResultsVerifiedLine';
 
 const THEN_LABEL: Record<string, string> = {
   'results-sheet': 'Results sheet',
@@ -64,107 +56,6 @@ interface ResultsClassDetailProps {
   currentUserId: string | null;
   /** The Judge sign-off section, rendered between the results table and "Then". */
   judgeSignOffSlot?: ReactNode | undefined;
-}
-
-/** Who checked the scores and when, with the way to take the check back. */
-function VerifiedLine({
-  row,
-  timeZone,
-  currentUserId,
-  verifying,
-  releasing,
-  online,
-  onUndo,
-}: Pick<
-  ResultsClassDetailProps,
-  'row' | 'timeZone' | 'currentUserId' | 'verifying' | 'releasing' | 'online'
-> & {
-  onUndo: () => void;
-}) {
-  const by = row.verifiedBy && row.verifiedBy === currentUserId ? 'you' : 'someone else';
-  const at = formatTime(row.verifiedAt, timeZone);
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-success/5 px-3 py-2 text-sm">
-      <span className="flex items-center gap-2">
-        <CheckCircle2 className="h-4 w-4 text-success" aria-hidden="true" />
-        Scores checked by {by}
-        {at ? ` at ${at}` : ''}
-      </span>
-      <span className="flex flex-wrap items-center gap-2">
-        {!online && (
-          <span className="text-xs text-muted-foreground">Connect to save the check</span>
-        )}
-        <Button
-          type="button"
-          variant="outline"
-          size="touch"
-          disabled={verifying || releasing || !online}
-          onClick={onUndo}
-        >
-          Undo check
-        </Button>
-      </span>
-    </div>
-  );
-}
-
-function ResultsTable({ showId, row }: Pick<ResultsClassDetailProps, 'showId' | 'row'>) {
-  // Only a scope RESOLVED as non-operator falls back to the ringside flow; while it resolves,
-  // the paper page's own route guard is the safety net.
-  const manageScope = useShowManageScope(showId);
-  const canOperate = !(manageScope.status === 'resolved' && !manageScope.canOperate);
-  if (row.entries.length === 0) {
-    return (
-      <p className="text-sm text-muted-foreground">No dogs are expected to run in this class.</p>
-    );
-  }
-  return (
-    <div className="overflow-x-auto rounded-lg border">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Place</TableHead>
-            <TableHead>Armband</TableHead>
-            <TableHead>Dog · Handler</TableHead>
-            <TableHead>Result</TableHead>
-            <TableHead>Time</TableHead>
-            <TableHead>Faults</TableHead>
-            <TableHead>
-              <span className="sr-only">Fix</span>
-            </TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {row.entries.map(entry => (
-            <TableRow key={entry.entryId}>
-              <TableCell>{entry.placement ?? '—'}</TableCell>
-              <TableCell>
-                <ArmbandBadge armband={entry.armband} className="h-6 min-w-6 text-xs" />
-              </TableCell>
-              <TableCell>
-                <span className="font-medium">{entry.dogName}</span>
-                {entry.handlerName && (
-                  <span className="text-muted-foreground"> · {entry.handlerName}</span>
-                )}
-              </TableCell>
-              <TableCell>{entry.resultLabel}</TableCell>
-              <TableCell className="font-mono">{entry.timeLabel || '—'}</TableCell>
-              <TableCell>{entry.faults ?? '—'}</TableCell>
-              <TableCell>
-                <Link
-                  to={getFixScoreHref(showId, row.id, entry.entryId, canOperate)}
-                  aria-label={`Fix score for ${entry.dogName}`}
-                  className="inline-flex min-h-11 items-center px-2 text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  Fix
-                </Link>
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </div>
-  );
 }
 
 export function ResultsClassDetail({
@@ -278,7 +169,7 @@ export function ResultsClassDetail({
         </div>
       )}
       {row.verifiedAt && row.phase !== 'needs-checking' && (
-        <VerifiedLine
+        <ResultsVerifiedLine
           row={row}
           timeZone={timeZone}
           currentUserId={currentUserId}
@@ -288,7 +179,7 @@ export function ResultsClassDetail({
           onUndo={onUndoVerify}
         />
       )}
-      <ResultsTable showId={showId} row={row} />
+      <ClassResultsTable showId={showId} row={row} />
       {judgeSignOffSlot}
 
       {row.expectedCount > 0 && (

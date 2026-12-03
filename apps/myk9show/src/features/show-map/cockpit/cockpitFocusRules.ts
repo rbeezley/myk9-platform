@@ -41,5 +41,7 @@ export function filtersUpdate(
   const stillMatches =
     !row ||
     matchesCockpitClassFilters(row.filterFacts, { ...current, ...update }, row.attentionCount);
-  return stillMatches ? update : { ...update, focusedClassId: undefined, anchor: undefined };
+  return stillMatches
+    ? update
+    : { ...update, focusedClassId: undefined, anchor: undefined, pickedClassId: undefined };
 }

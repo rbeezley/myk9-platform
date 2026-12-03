@@ -209,6 +209,8 @@ test('captures the Results scene on the secretaryâ€™s desktop and the exhibitorâ
 
   const phoneShots: Shots = {};
   const deskShots: Shots = {};
+  /** Each shot's screen text, so a reused frame that no longer matches says what changed. */
+  const screenText: Record<string, string> = {};
   const shoot = async (
     device: 'phone' | 'desk',
     target: Page,
@@ -222,12 +224,22 @@ test('captures the Results scene on the secretaryâ€™s desktop and the exhibitorâ
     for (const [key, region] of Object.entries(regions)) {
       measured[key] = Array.isArray(region) ? await box(...region) : await box(region);
     }
+    const text = await target.locator('body').innerText();
+    screenText[`${device}-${name}`] = text;
     if (sameScreenAs) {
       const file = `${device}-${sameScreenAs}.png`;
       const now = await target.screenshot();
+      // On a mismatch, name what changed: the capture uploads nothing when it fails.
+      const before = (screenText[`${device}-${sameScreenAs}`] ?? '').split('\n');
+      const after = text.split('\n');
+      const changed = [
+        ...before.filter(line => !after.includes(line)).map(line => `- ${line}`),
+        ...after.filter(line => !before.includes(line)).map(line => `+ ${line}`),
+      ];
       expect(
         now.equals(readFileSync(join(IMG_DIR, file))),
-        `${device}-${name} must show the same screen as ${file} to reuse its image`
+        `${device}-${name} must show the same screen as ${file} to reuse its image; ` +
+          `text changed: ${changed.length ? changed.join(' | ') : 'none (a visual change)'}`
       ).toBe(true);
       shots[name] = { file, regions: measured };
       return;

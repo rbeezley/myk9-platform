@@ -5,6 +5,9 @@ import { render, screen } from '@/test/utils/testUtils';
 
 const useSecretaryShowEntriesQueryMock = vi.hoisted(() => vi.fn());
 
+vi.mock('./useDeskMaxTimeGate', () => ({
+  useDeskMaxTimeGate: () => ({ blocking: false, dialog: null, reopen: () => undefined }),
+}));
 vi.mock('./useScoringBreadcrumb', () => ({
   useScoringBreadcrumb: () => ({
     isLoading: false,

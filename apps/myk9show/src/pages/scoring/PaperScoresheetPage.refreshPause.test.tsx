@@ -8,6 +8,9 @@ const harness = vi.hoisted(() => ({
   selectEntry: vi.fn(),
 }));
 
+vi.mock('./useDeskMaxTimeGate', () => ({
+  useDeskMaxTimeGate: () => ({ blocking: false, dialog: null, reopen: () => undefined }),
+}));
 vi.mock('./useScoringBreadcrumb', () => ({
   useScoringBreadcrumb: () => ({ isLoading: true, showId: 'show-1' }),
 }));

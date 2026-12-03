@@ -105,5 +105,6 @@ export function useMaxTimeGate({
     return true;
   }, [mayAsk, classes, needsMaxTime, openRequired]);
 
-  return { needsMaxTime, gateEntryClick };
+  // The caller is asked (MYK9-2700: the Show Desk sheet holds its dogs back on this).
+  return { needsMaxTime, blocking: needsMaxTime && mayAsk, classes, gateEntryClick };
 }

@@ -54,6 +54,21 @@ export function getEffectiveTrialName(
   return `${dayName} Trial ${persistedCount + precedingDraftCount + 1}`;
 }
 
+/** "Sunday Trial 2": the shape `getEffectiveTrialName` generates, a weekday then a count. */
+const WIZARD_TRIAL_LABEL = /^(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday) Trial \d+$/;
+
+/**
+ * MYK9-2706: the wizard stores its day label in both `name` and `trial_number`. True when
+ * `trialNumber` is still exactly that label for this trial (equal to its name and wizard-shaped),
+ * so a registry number ("1", an AKC number) or a hand-typed one is never mistaken for it.
+ */
+export function isWizardTrialNumber(
+  trial: Pick<TrialNameSource, 'name'> & { trialNumber?: string | undefined }
+): boolean {
+  const number = trial.trialNumber?.trim();
+  return !!number && number === trial.name?.trim() && WIZARD_TRIAL_LABEL.test(number);
+}
+
 export function getEffectiveTrialNames(
   draftTrials: readonly TrialNameSource[],
   persistedTrials: readonly TrialNameSource[] = []

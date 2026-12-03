@@ -47,7 +47,7 @@ async function open(
   );
   // The checklist folds to one line (MYK9-2380); the fixture class has no entries, so open all
   // the steps to give the class the height a real one has.
-  const steps = page.getByRole('button', { name: 'Show all steps' });
+  const steps = page.getByRole('button', { name: 'Show steps' });
   await steps.click();
   await expect(page.getByRole('button', { name: 'Hide steps' })).toBeVisible();
   return heading;

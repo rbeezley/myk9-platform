@@ -30,6 +30,10 @@ vi.mock('@/services/replication', () => ({
 }));
 vi.mock('@/lib/undoToast', () => ({ showUndoToast: vi.fn() }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+// A finished class's scores and post bar (MYK9-2693) are covered in FocusedClassResults.test.tsx.
+vi.mock('./FocusedClassResults', () => ({
+  FocusedClassResults: () => <div data-testid="focused-class-results" />,
+}));
 vi.mock('@/features/show-workbench/workbenchAnnouncementPost', () => ({
   useWorkbenchAnnouncementPost: () => ({ postAnnouncement: vi.fn() }),
 }));
@@ -199,7 +203,7 @@ describe('SecretaryCockpitFocusedClass checklist (MYK9-948)', () => {
         onCommand={vi.fn()}
       />
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Show all steps' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show steps' }));
     return view;
   }
 
@@ -224,6 +228,24 @@ describe('SecretaryCockpitFocusedClass checklist (MYK9-948)', () => {
       })
     ).toBeInTheDocument();
     expect(within(items[3]!).getByText('Nothing to print yet')).toBeInTheDocument();
+  });
+
+  it('leads a finished class with its scores and keeps the entries one tap away, closed (MYK9-2693)', () => {
+    renderChecklist({ ...sourceClass, lifecycle: 'complete', scoredCount: 8 });
+    expect(screen.getByTestId('focused-class-results')).toBeInTheDocument();
+    const entries = screen.getByTestId('finished-class-entries');
+    expect(entries).not.toHaveAttribute('open');
+    expect(within(entries).getByText('Entries and run order')).toBeInTheDocument();
+    expect(
+      within(entries).getByRole('heading', { name: 'Entries in run order' })
+    ).toBeInTheDocument();
+  });
+
+  it('shows the entries table in place, and no scores, on a class still running (MYK9-2693)', () => {
+    renderChecklist(sourceClass);
+    expect(screen.queryByTestId('focused-class-results')).toBeNull();
+    expect(screen.queryByTestId('finished-class-entries')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Entries in run order' })).toBeVisible();
   });
 
   it('checks items off from class state and print records, in any order', () => {

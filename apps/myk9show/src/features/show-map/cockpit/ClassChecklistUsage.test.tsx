@@ -21,6 +21,10 @@ vi.mock('@/services/replication', () => ({
 }));
 vi.mock('@/lib/undoToast', () => ({ showUndoToast: vi.fn() }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+// A finished class's scores and post bar (MYK9-2693) are covered in FocusedClassResults.test.tsx.
+vi.mock('./FocusedClassResults', () => ({
+  FocusedClassResults: () => <div data-testid="focused-class-results" />,
+}));
 vi.mock('@/services/show-day/classTimingMutations', () => ({
   setRevisedExpectedStart: vi.fn(async () => undefined),
 }));
@@ -93,8 +97,8 @@ function renderCockpit(usage: { printTrackingInUse: boolean; checklistInUse: boo
   );
 }
 
-describe('Continue on Results with the show not using the checklist yet (MYK9-1620)', () => {
-  it('stays reachable on a complete class that never printed', () => {
+describe('A finished class with the show not using the checklist yet (MYK9-1620, MYK9-2693)', () => {
+  it('still shows its scores and post bar on a complete class that never printed', () => {
     const snapshot = makeSnapshot({ printTrackingInUse: false, checklistInUse: false });
     const complete = { ...snapshot.classes[0]!, lifecycle: 'complete' as const };
     const model = buildSecretaryCockpitModel(
@@ -113,14 +117,15 @@ describe('Continue on Results with the show not using the checklist yet (MYK9-16
         onCommand={vi.fn()}
       />
     );
-    expect(screen.getByRole('link', { name: /Continue on Results/ })).toBeInTheDocument();
+    expect(screen.getByTestId('focused-class-results')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Continue on Results/ })).toBeNull();
   });
 });
 
 describe('unused print tracking and checklist on the real cockpit shape (MYK9-1620)', () => {
   it('shows no "Not confirmed printed" but keeps the checklist expanded with its count (MYK9-1783)', () => {
     renderCockpit({ printTrackingInUse: false, checklistInUse: false });
-    fireEvent.click(screen.getByRole('button', { name: 'Show all steps' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show steps' }));
 
     expect(screen.queryByText('Not confirmed printed')).toBeNull();
     expect(screen.queryByTestId('class-checklist-disclosure')).toBeNull();
@@ -135,7 +140,7 @@ describe('unused print tracking and checklist on the real cockpit shape (MYK9-16
 
   it('shows the status text and an open checklist once in use', () => {
     renderCockpit({ printTrackingInUse: true, checklistInUse: true });
-    fireEvent.click(screen.getByRole('button', { name: 'Show all steps' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show steps' }));
 
     // The row no longer draws the step strip (MYK9-1782); the class page holds the checklist.
     expect(screen.queryByTestId('class-checklist-strip')).toBeNull();

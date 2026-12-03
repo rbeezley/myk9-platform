@@ -68,12 +68,13 @@ describe('buildClassChecklist', () => {
     expect(item?.paperwork?.printHref).toBe('/print/check-in-sheet');
   });
 
-  it('makes the after-scoring items status only: no row carries a link, and only the pre-scoring print rows keep paperwork (MYK9-1319)', () => {
+  it('gives every print item its paperwork row, the result sheets included, and no item a link (MYK9-2693)', () => {
     const items = buildClassChecklist(NOT_STARTED);
     const byId = Object.fromEntries(items.map(item => [item.id, item]));
     for (const item of items) expect(item).not.toHaveProperty('href');
+    // The result sheets print through Show Desk's print panel now (decision 4).
     for (const id of ['results-sheet', 'result-labels']) {
-      expect(byId[id]?.paperwork).toBeUndefined();
+      expect(byId[id]?.paperwork).toBeDefined();
     }
     expect(byId['check-in-sheet']?.paperwork).toBeDefined();
     expect(byId.scoresheet?.paperwork).toBeDefined();
@@ -188,6 +189,22 @@ describe('buildClassChecklist', () => {
     }).find(item => item.id === 'judge-signature');
     expect(signature?.state).toBe('done');
     expect(signature?.detail).toBe('No entries to initial');
+  });
+
+  it('names where the initials are recorded, since the step has no button (MYK9-2693)', () => {
+    const detailFor = (wrapUpStatus: string) =>
+      buildClassChecklist({
+        ...NOT_STARTED,
+        lifecycle: 'complete',
+        scoredCount: 4,
+        wrapUpStatus: wrapUpStatus as never,
+      }).find(item => item.id === 'judge-signature')?.detail;
+    expect(detailFor(SHOW_MAP_WRAP_UP_STATUS.NEEDS_JUDGE_SIGNATURE)).toBe(
+      "Recorded on Results, once for the judge's day"
+    );
+    expect(detailFor(SHOW_MAP_WRAP_UP_STATUS.JUDGE_SIGN_OFF_AT_END_OF_DAY)).toBe(
+      'Judge initials at end of day, on Results'
+    );
   });
 
   it('is empty for a cancelled class', () => {

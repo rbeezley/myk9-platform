@@ -142,12 +142,12 @@ export function SecretaryCockpit({
     : null;
   const focusedAttention = model.attention.all.filter(item => item.classId === focusedId);
   // MYK9-1727: a class the secretary clicked stays open when her own work moves it out of the
-  // filter. Tracked here, not from the URL: the URL also records the automatic default.
-  const [clickedClassId, setClickedClassId] = useState<string>();
+  // filter. `pick` is written only by a click (`focus` also records the automatic default), and it
+  // is in the address so a Fix round trip keeps it (MYK9-2693).
   const [attentionOpenChoice, setAttentionOpenChoice] = useState<boolean | null>(null);
   const { shows: panelShows, listed: focusedClassIsVisible } = focusedPanelShows(
     model,
-    clickedClassId
+    state.pickedClassId
   );
   // Which trials are open, as each reports it (MYK9-2143). "Listed" only means the class is in
   // the schedule's model: inside a collapsed trial its card is hidden, and the header must then
@@ -319,7 +319,12 @@ export function SecretaryCockpit({
               model={model}
               filters={state}
               onDaysChange={selectedDays =>
-                updateState({ selectedDays, focusedClassId: undefined, anchor: undefined })
+                updateState({
+                  selectedDays,
+                  focusedClassId: undefined,
+                  anchor: undefined,
+                  pickedClassId: undefined,
+                })
               }
               onFiltersChange={update =>
                 updateState(filtersUpdate(model, state.focusedClassId, state, update))
@@ -329,8 +334,7 @@ export function SecretaryCockpit({
           }
           onShowAll={clearFilters}
           onFocusClass={focusedClassId => {
-            setClickedClassId(focusedClassId);
-            updateState({ focusedClassId, anchor: focusedClassId });
+            updateState({ focusedClassId, anchor: focusedClassId, pickedClassId: focusedClassId });
           }}
           // Selecting, a row click ticks rather than focuses, so the focused class's panel would
           // sit open in the middle of the list with no way to move or close it.

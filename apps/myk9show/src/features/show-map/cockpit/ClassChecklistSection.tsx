@@ -1,14 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { ArrowRight, ChevronDown, Printer } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { ChevronDown, Printer } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { useTrialSecretaryOnlyReason } from '@/features/actions/TrialSecretaryAccessContext';
-import {
-  getCockpitPaperScoringHref,
-  getCockpitResultsControlHref,
-  getShowHomeHref,
-} from './cockpitRoutes';
+import { getCockpitPaperScoringHref, getShowHomeHref } from './cockpitRoutes';
+import { FocusedClassResults } from './FocusedClassResults';
 import { ClassActualStartEditor } from './ClassActualStartEditor';
 import { ClassStepBar } from './ClassStepBar';
 import { resolveClassStepAction } from './classStepActions';
@@ -27,6 +23,8 @@ const HEADING_CLASS = 'text-xs font-semibold uppercase tracking-[0.14em] text-mu
 
 const NO_TICKS: ReadonlySet<string> = new Set();
 
+const RESULT_SHEETS = new Set(['results-sheet', 'result-labels']);
+
 export function ClassChecklistSection({
   showId,
   sourceClass,
@@ -36,6 +34,7 @@ export function ClassChecklistSection({
   printTrackingInUse,
   canManageShow,
   trialDate,
+  classLabel,
   editingStart: controlledStart,
   onEditingStartChange,
 }: {
@@ -51,6 +50,11 @@ export function ClassChecklistSection({
   /** The trial's date, which the actual-start editor reads a typed clock time against. */
   trialDate: string;
   /**
+   * The class's full label ("Container Novice A"), as its header says it. `sourceClass.name` drops
+   * the section, so two sections of one trial would read alike in the Hide confirmation.
+   */
+  classLabel?: string | undefined;
+  /**
    * The class whose actual-start editor is open. Held by the focused-class panel so the header's
    * Actual timing field opens the same editor the Class started step does.
    * Omit both and the section keeps the state itself.
@@ -61,13 +65,6 @@ export function ClassChecklistSection({
   const returnTo = getShowHomeHref({
     showId,
     state: { statuses: [], focusedClassId: sourceClass.id },
-  });
-  // MYK9-1319: a complete class has ONE handoff to Results; the Judge signature step links there too.
-  const resultsHref = getCockpitResultsControlHref({
-    showId,
-    trialId: sourceClass.trialId,
-    classId: sourceClass.id,
-    returnTo,
   });
   const scoringHref = getCockpitPaperScoringHref({ classId: sourceClass.id, returnTo });
   const secretaryOnlyReason = useTrialSecretaryOnlyReason();
@@ -120,6 +117,8 @@ export function ClassChecklistSection({
     recordsSummaryRef.current?.focus();
   }, [recordsRequest]);
   const printable = paperwork.filter(item => Boolean(item.printHref));
+  // A complete class shows its scores and its one post-and-print step here (MYK9-2693).
+  const finished = items.length > 0 && sourceClass.lifecycle === 'complete' && canManageShow;
   const [localStart, setLocalStart] = useState<string | null>(null);
   const editingStart = onEditingStartChange ? (controlledStart ?? null) : localStart;
   const setEditingStart = onEditingStartChange ?? setLocalStart;
@@ -138,14 +137,18 @@ export function ClassChecklistSection({
     item.printHref
       ? {
           onPrint: () => setPrintIds([item.reportId]),
-          selected: ticked.has(item.reportId),
-          onSelectedChange: (checked: boolean) =>
-            setTickedFor(current => {
-              const next = new Set(current.classId === classId ? current.ids : NO_TICKS);
-              if (checked) next.add(item.reportId);
-              else next.delete(item.reportId);
-              return { classId, ids: next };
-            }),
+          // The result sheets print on their own from the Results section above: the batch panel
+          // would refuse them (MYK9-2693).
+          ...(!RESULT_SHEETS.has(item.reportId) && {
+            selected: ticked.has(item.reportId),
+            onSelectedChange: (checked: boolean) =>
+              setTickedFor(current => {
+                const next = new Set(current.classId === classId ? current.ids : NO_TICKS);
+                if (checked) next.add(item.reportId);
+                else next.delete(item.reportId);
+                return { classId, ids: next };
+              }),
+          }),
         }
       : {};
 
@@ -183,7 +186,6 @@ export function ClassChecklistSection({
             paperwork,
             canManageShow,
             scoringHref,
-            resultsHref,
             secretaryOnlyReason,
           }
         );
@@ -206,6 +208,7 @@ export function ClassChecklistSection({
             onEditStart={() => setEditingStart(classId)}
             editorTriggerRef={startStepRef}
             toggleRef={stepsToggleRef}
+            quietNext={finished}
           />
           {canManageShow && (
             <ClassActualStartEditor
@@ -223,6 +226,18 @@ export function ClassChecklistSection({
             />
           )}
         </section>
+      )}
+      {/* INTENT: a class is checked, posted and printed where it is run (MYK9-2693, decision 1).
+          Its judge's initials stay on Results, once per judge per day (decision 2). */}
+      {finished && (
+        <FocusedClassResults
+          showId={showId}
+          classId={classId}
+          className={classLabel ?? sourceClass.name}
+          timeZone={timeZone}
+          canPrintResults={printable.some(item => item.reportId === 'results-sheet')}
+          onPrint={ids => setPrintIds(ids)}
+        />
       )}
       {tickedPrintable.length > 0 && (
         <Button
@@ -273,19 +288,6 @@ export function ClassChecklistSection({
             )}
           </div>
         </details>
-      )}
-      {/* INTENT: starting and scoring end on Overview; check, release, print and initials
-          happen on Results. This is the one handoff between them, offered once the class is
-          complete (MYK9-1319). The Judge signature step on the step bar also links to Results,
-          by owner decision (MYK9-1783). It is always shown (MYK9-1620's collapsed checklist is
-          gone from this view), so a class that never printed still has this handoff. */}
-      {items.length > 0 && sourceClass.lifecycle === 'complete' && (
-        <Button asChild variant="outline" className="min-h-11 gap-2">
-          <Link to={resultsHref}>
-            Continue on Results
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </Link>
-        </Button>
       )}
       <ClassPrintPanel
         open={printIds !== null && panelItems.length > 0}

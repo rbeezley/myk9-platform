@@ -138,7 +138,7 @@ describe('SecretaryCockpitFocusedClass compact header (MYK9-1989)', () => {
 
   it('a newly picked class opens with its checklist steps hidden (MYK9-2380)', async () => {
     const { user, rerender } = renderClass('panel');
-    await user.click(screen.getByRole('button', { name: 'Show all steps' }));
+    await user.click(screen.getByRole('button', { name: 'Show steps' }));
     expect(screen.getByRole('button', { name: 'Hide steps' })).toBeInTheDocument();
     rerender(
       <SecretaryCockpitFocusedClass
@@ -153,7 +153,7 @@ describe('SecretaryCockpitFocusedClass compact header (MYK9-1989)', () => {
         onCommand={vi.fn()}
       />
     );
-    expect(screen.getByRole('button', { name: 'Show all steps' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Show steps' })).toBeInTheDocument();
   });
 
   it('unpinned (below lg), keeps the full card: Edit class, no fields, checklist before the entries', () => {

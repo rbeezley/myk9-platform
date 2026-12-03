@@ -88,4 +88,16 @@ describe('CartItemCard', () => {
     expect(screen.getByText('$45.00')).toBeInTheDocument();
     expect(screen.queryByText('Waitlist request')).not.toBeInTheDocument();
   });
+
+  // MYK9-2672: the typed handler name is what the exhibitor reviews, not a stale joined person.
+  it('shows the typed handler name over the joined person', () => {
+    const typed = { ...baseItem, handler_id: null, handler: null, handler_name: 'Johnny Smith' };
+    render(<CartItemCard item={typed as unknown as CartItemWithDetails} onRemove={vi.fn()} />);
+    expect(screen.getByText('Handler: Johnny Smith')).toBeInTheDocument();
+  });
+
+  it('falls back to the joined person for a cart saved before handler names', () => {
+    render(<CartItemCard item={baseItem} onRemove={vi.fn()} />);
+    expect(screen.getByText('Handler: Pat Jones')).toBeInTheDocument();
+  });
 });

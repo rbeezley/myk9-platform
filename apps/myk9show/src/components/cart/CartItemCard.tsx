@@ -76,7 +76,11 @@ export function CartItemCard({
   const dogBreed = getDogBreedLabel({ registrations: item.dog?.registrations });
   const className_ = item.class?.name || 'Unknown Class';
   const classLevel = item.class?.level;
-  const handlerName = item.handler ? `${item.handler.first_name} ${item.handler.last_name}` : null;
+  // MYK9-2672: the name the exhibitor typed (or the owner's) is on the line; older carts have only
+  // the joined person.
+  const handlerName =
+    item.handler_name?.trim() ||
+    (item.handler ? `${item.handler.first_name} ${item.handler.last_name}` : null);
 
   return (
     <Card className={cn('overflow-hidden', className)}>

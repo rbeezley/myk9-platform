@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { OWNER_HANDLER_FALLBACK_LABEL } from '@/types/show-registration-types';
 import { registrationToCartItems } from './registrationToCartItems';
 
 describe('registrationToCartItems', () => {
@@ -154,6 +155,25 @@ describe('registrationToCartItems', () => {
       const typed = run({ handlerId: '', handlerName: 'Johnny Smith', isOwner: false });
       expect(decideLater[0]?.handlerId).toBe('owner-1');
       expect(typed[0]?.handlerId).toBeUndefined();
+    });
+
+    it('sends no name for the UI fallback label when an id is set, so fulfillment looks the person up', () => {
+      const [item] = run({
+        handlerId: 'owner-1',
+        handlerName: OWNER_HANDLER_FALLBACK_LABEL,
+        isOwner: true,
+      });
+      expect(item?.handlerId).toBe('owner-1');
+      expect(item).not.toHaveProperty('handlerName');
+    });
+
+    it('still sends a typed name that happens to equal the label (no id)', () => {
+      const [item] = run({
+        handlerId: '',
+        handlerName: OWNER_HANDLER_FALLBACK_LABEL,
+        isOwner: false,
+      });
+      expect(item).toMatchObject({ handlerName: OWNER_HANDLER_FALLBACK_LABEL });
     });
 
     it('sends no name when the handler name is blank', () => {

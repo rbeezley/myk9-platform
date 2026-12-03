@@ -35,6 +35,19 @@ describe('online entry handler name wiring (MYK9-2672)', () => {
     expect(migration).toContain("SET LOCAL lock_timeout = '5s'");
   });
 
+  it('the wait list carries the typed name: new column, six-argument add_to_waitlist, promote, paid path', () => {
+    expect(migration).toContain('ALTER TABLE public.waitlist_entries');
+    expect(migration).toContain(
+      'DROP FUNCTION IF EXISTS public.add_to_waitlist(uuid, uuid, uuid, uuid, text);'
+    );
+    expect(migration).toContain('p_handler_name text DEFAULT NULL');
+    expect(migration).toContain(
+      'GRANT EXECUTE ON FUNCTION public.add_to_waitlist(uuid, uuid, uuid, uuid, text, text) TO authenticated, service_role;'
+    );
+    expect(migration).toContain("NULLIF(btrim(v_wl.handler_name), '')");
+    expect(migration).toContain("IF v_outcome = 'waitlisted' AND v_waitlist IS NOT NULL");
+  });
+
   it('a name change after checkout started severs the session', () => {
     expect(migration).toContain('AFTER UPDATE OF handler_name ON public.entry_cart_items');
   });

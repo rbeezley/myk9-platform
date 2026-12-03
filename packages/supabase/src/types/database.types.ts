@@ -12119,6 +12119,7 @@ export type Database = {
           dog_id: string
           exhibitor_id: string
           handler_id: string | null
+          handler_name: string | null
           id: string
           joined_via: string
           offer_expires_at: string | null
@@ -12137,6 +12138,7 @@ export type Database = {
           dog_id: string
           exhibitor_id: string
           handler_id?: string | null
+          handler_name?: string | null
           id?: string
           joined_via?: string
           offer_expires_at?: string | null
@@ -12154,6 +12156,7 @@ export type Database = {
           dog_id?: string
           exhibitor_id?: string
           handler_id?: string | null
+          handler_name?: string | null
           id?: string
           joined_via?: string
           offer_expires_at?: string | null
@@ -13891,6 +13894,7 @@ export type Database = {
           p_dog_id: string
           p_exhibitor_id: string
           p_handler_id?: string
+          p_handler_name?: string
           p_joined_via?: string
         }
         Returns: {
@@ -13899,6 +13903,7 @@ export type Database = {
           dog_id: string
           exhibitor_id: string
           handler_id: string | null
+          handler_name: string | null
           id: string
           joined_via: string
           offer_expires_at: string | null

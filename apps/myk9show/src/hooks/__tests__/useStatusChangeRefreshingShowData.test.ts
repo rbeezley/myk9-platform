@@ -14,7 +14,7 @@ describe('useStatusChangeRefreshingShowData (MYK9-2703)', () => {
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
     const { result } = renderHook(() => useStatusChangeRefreshingShowData('show-1'));
 
-    const params = { entryId: 'e1' } as Parameters<typeof result.current>[0];
+    const params = { entryId: 'e1' } as unknown as Parameters<typeof result.current>[0];
     await expect(result.current(params)).resolves.toEqual({ ok: true });
 
     expect(mocks.changeSecretaryEntryStatus).toHaveBeenCalledWith(params);

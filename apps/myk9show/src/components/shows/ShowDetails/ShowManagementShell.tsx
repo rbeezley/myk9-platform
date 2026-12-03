@@ -193,7 +193,7 @@ function AuthorizedShowManagementShell({
   const [seenEditParam, setSeenEditParam] = useState(editParam);
   if (editParam !== seenEditParam) {
     setSeenEditParam(editParam);
-    // A later arrival opens on the tab ITS link names (About's "Venue & policies" link), or on
+    // A later arrival opens on the tab ITS link names (Details' "Venue & policies" link), or on
     // Basic Info when the link names none: a tab from an earlier load is a one-shot instruction,
     // not a standing preference.
     if (editParam === 'true') {
@@ -243,7 +243,7 @@ function AuthorizedShowManagementShell({
   const isShowDesk = !activeManagementSection;
   const hideBreadcrumb = isShowDesk && classSelectedOnLaptop;
   // Every `#setup-publish*` link (readiness signals, the status-line nudge) means the publish
-  // cards, and those live on About (MYK9-1683). Replace, like a tab click, so Back leaves the show.
+  // cards, and those live on Details (MYK9-1683). Replace, like a tab click, so Back leaves the show.
   const publishAnchor = publishAnchorFromHash(hash);
   useEffect(() => {
     if (publishAnchor && activeManagementSection !== 'about') {

@@ -28,12 +28,12 @@ export interface SetupReadinessSignal {
   href: string;
 }
 
-// Anchor id for the publish section. The cards live on the About tab (MYK9-1683),
+// Anchor id for the publish section. The cards live on the Details tab (MYK9-1683),
 // so exception links land on the existing publishing controls without reviving
 // a Setup-only destination.
 export const SETUP_PUBLISH_ANCHOR = 'setup-publish';
 
-/** Hash targets on the About tab: a link to one of them opens About and scrolls to it. */
+/** Hash targets on the Details tab: a link to one of them opens Details and scrolls to it. */
 export const PUBLISH_PANEL_ANCHORS: ReadonlySet<string> = new Set([
   SETUP_PUBLISH_ANCHOR,
   PREMIUM_CARD_ANCHOR,
@@ -140,7 +140,7 @@ export function computeSetupReadinessSignals(input: SetupReadinessInput): SetupR
   const { publishesOwnPremium } = resolveShowUses(input.show);
   const premiumState = classifyPremiumPublishState(input.premiumInfo ?? input.show);
   // MYK9-2053: facts the registry requires that the premium would print empty. Listed in full on
-  // the About page's premium card, which is where this lands. First,
+  // the Details tab's premium card, which is where this lands. First,
   // so the secretary fixes the gaps before publishing rather than after.
   if (!publishesOwnPremium && (input.premiumMissingFacts ?? 0) > 0) {
     signals.push({

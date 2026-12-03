@@ -121,7 +121,7 @@ describe("buildShowManagementTabDefs — the secretary's one row of five", () =>
         managerEntryDataUnavailable: false,
         resultsCount: 2,
       }).map(tab => tab.label)
-    ).toEqual(['Show Desk', 'Entry Forms', 'Results', 'Reports', 'About']);
+    ).toEqual(['Show Desk', 'Entry Forms', 'Results', 'Reports', 'Details']);
   });
 
   it('carries the tab ids the route model declares', () => {

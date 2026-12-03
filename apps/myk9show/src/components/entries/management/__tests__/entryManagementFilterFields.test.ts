@@ -13,6 +13,7 @@ const BASE_STATE: EntryManagementCockpitState = {
   search: '',
   trialIds: [],
   classIds: [],
+  entryIds: [],
   registrationKey: null,
 };
 

@@ -185,6 +185,7 @@ function Harness({
     search: options.search ?? '',
     trialIds: options.trialId ? [options.trialId] : [],
     classIds: options.classId ? [options.classId] : [],
+    entryIds: [],
     registrationKey: options.registrationKey ?? null,
   };
   const cockpit = useEntryManagementCockpit({ groups: registrationGroups, state });

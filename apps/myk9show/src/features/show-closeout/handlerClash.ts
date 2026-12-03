@@ -4,7 +4,9 @@
  * every dog's handler, so one person handling two dogs in a class is the trace it leaves. The
  * marked catalog names the handler when it differs from the owner (AKC Scent Work Regulations
  * ch. 3 sec. 36), so the secretary settles these first with Change handler on the entry. The
- * clash clears itself once one of the dogs names someone else.
+ * clash clears itself once one of the dogs names someone else. MYK9-2704: "the same handler" is
+ * the handler the desk shows (`handler_identity`), not the person id, and the result also lists
+ * the entries it counted so the link can land on exactly those dogs.
  *
  * "Live" is the Results rows' rule: `isExpectedEntry` (not withdrawn, pulled, moved or deleted)
  * and not still pending acceptance. An entry with no class,
@@ -16,12 +18,30 @@ import { isPendingEntryStatus } from '@/features/entry-operations/classEntryBrea
 import type { WhatIsLeftInput } from './whatIsLeft';
 
 export interface HandlerClashEntry {
+  id?: string | undefined;
   class_id?: string | null | undefined;
   /** `undefined` = this read does not carry the column; `null` = no handler person on the row. */
   handler_id?: string | null | undefined;
+  /**
+   * The handler the desk, catalog and XML show (MYK9-2704): entered text, else the assigned
+   * person, else the owner. `undefined` = this read does not carry it.
+   */
+  handler_identity?: { name?: string | null | undefined; source?: string | undefined } | undefined;
   entry_status?: string | null | undefined;
   check_in_status?: string | null | undefined;
   deleted_at?: string | null | undefined;
+}
+
+/**
+ * Who handles the dog, as the desk shows it (MYK9-2704): two dogs carrying one person id but
+ * naming two handlers are two handlers. Falls back to the person id when no name is shown, and
+ * `null` when the row names nobody.
+ */
+function handlerKey(entry: HandlerClashEntry): string | null {
+  const identity = entry.handler_identity;
+  const name = identity && identity.source !== 'unknown' ? identity.name?.trim() : '';
+  if (name) return `name:${name.toLocaleLowerCase().split(/\s+/).join(' ')}`;
+  return entry.handler_id ? `id:${entry.handler_id}` : null;
 }
 
 export function readHandlerClashes(
@@ -38,19 +58,23 @@ export function readHandlerClashes(
       // Still waiting on an accept decision: the Results rows do not list it yet either.
       !isPendingEntryStatus(entry.entry_status)
   );
-  if (live.some(entry => entry.handler_id === undefined)) return undefined;
-  const groups = new Map<string, number>();
+  if (live.some(entry => entry.handler_id === undefined && entry.handler_identity === undefined))
+    return undefined;
+  const groups = new Map<string, HandlerClashEntry[]>();
   for (const entry of live) {
-    if (!entry.handler_id) continue;
-    const key = `${entry.class_id}\u0000${entry.handler_id}`;
-    groups.set(key, (groups.get(key) ?? 0) + 1);
+    const who = handlerKey(entry);
+    if (!who) continue;
+    const key = `${entry.class_id}\u0000${who}`;
+    groups.set(key, [...(groups.get(key) ?? []), entry]);
   }
   let count = 0;
   const classIds = new Set<string>();
-  for (const [key, size] of groups) {
-    if (size < 2) continue;
-    count += size;
+  const entryIds: string[] = [];
+  for (const [key, group] of groups) {
+    if (group.length < 2) continue;
+    count += group.length;
     classIds.add(key.split('\u0000')[0] as string);
+    for (const entry of group) if (entry.id) entryIds.push(entry.id);
   }
-  return { count, classIds: [...classIds] };
+  return { count, classIds: [...classIds], entryIds };
 }

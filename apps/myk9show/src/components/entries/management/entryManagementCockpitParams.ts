@@ -37,6 +37,11 @@ export interface EntryManagementCockpitState {
   search: string;
   trialIds: string[];
   classIds: string[];
+  /**
+   * Exact entries a link names (the Finish list's handler line, MYK9-2704). Narrows the list to the
+   * forms holding them and marks those dogs. Only a link writes it; any filter change drops it.
+   */
+  entryIds: string[];
   registrationKey: string | null;
 }
 
@@ -177,6 +182,7 @@ export function normalizeEntryManagementCockpitParams(
     tab === 'registrations'
       ? parseListParam(source.get('class')).filter(id => !classIds.includes(id))
       : [];
+  const entryIds = tab === 'registrations' ? parseListParam(source.get('dogs')) : [];
   const registrationKey = tab === 'registrations' ? getRegistrationKey(source, context) : null;
   const params = new URLSearchParams();
 
@@ -192,6 +198,7 @@ export function normalizeEntryManagementCockpitParams(
     if (search) params.set('search', search);
     setListParam(params, 'trial', trialIds);
     setListParam(params, 'class', classIds);
+    setListParam(params, 'dogs', entryIds);
     if (registrationKey) params.set('registration', registrationKey);
   }
 
@@ -205,6 +212,7 @@ export function normalizeEntryManagementCockpitParams(
       search,
       trialIds,
       classIds,
+      entryIds,
       registrationKey,
     },
   };
@@ -219,6 +227,7 @@ export function writeCockpitQueues(
   const written = canonical.length > 0 ? canonical : (['all'] as const);
   // A queue the user picks is always written, so a link keeps the pick.
   setListParam(next, 'queue', written);
+  next.delete('dogs');
   next.delete('registration');
   return next;
 }
@@ -227,6 +236,7 @@ export function writeCockpitSearch(source: URLSearchParams, search: string): URL
   const next = new URLSearchParams(source);
   if (search.trim()) next.set('search', search);
   else next.delete('search');
+  next.delete('dogs');
   next.delete('registration');
   return next;
 }
@@ -254,6 +264,7 @@ export function writeCockpitScope(
   const next = new URLSearchParams(source);
   setListParam(next, 'trial', trialIds);
   setListParam(next, 'class', classIds);
+  next.delete('dogs');
   next.delete('registration');
   return next;
 }
@@ -276,6 +287,7 @@ export function writeCockpitTab(
   next.delete('search');
   next.delete('trial');
   next.delete('class');
+  next.delete('dogs');
   next.delete('registration');
   return next;
 }

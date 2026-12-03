@@ -248,7 +248,7 @@ describe('ResultsFinishRow', () => {
     expect(link).toHaveAccessibleName(
       '2 dogs have the same handler as another dog in their class. Choose who handles each before printing the marked catalog.'
     );
-    expect(link).toHaveAttribute('href', '/shows/show-1/entries?class=open-1');
+    expect(link).toHaveAttribute('href', '/shows/show-1/entries?class=open-1&dogs=e1%2Ce2');
   });
 
   it('the old absence matcher cannot see the warning, the shared query can', () => {

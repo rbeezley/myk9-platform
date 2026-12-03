@@ -256,6 +256,23 @@ describe('groupEntriesByShowRegistration', () => {
     ]);
   });
 
+  it('lists exactly the forms holding the entries a link names, and marks those dogs (MYK9-2704)', () => {
+    const groups = groupEntriesByShowRegistration([
+      entry({ id: 'a1', registrationId: 'reg-a', dogId: 'dog-a1', dogName: 'Biscuit' }),
+      entry({ id: 'a2', registrationId: 'reg-a', dogId: 'dog-a2', dogName: 'Pepper' }),
+      entry({ id: 'b1', registrationId: 'reg-b', dogId: 'dog-b1', dogName: 'Other' }),
+    ]);
+
+    const built = buildShowRegistrationPage(groups, {
+      queues: ['all'],
+      entryIds: ['a1', 'a2'],
+      pageIndex: 0,
+    });
+
+    expect(built.page.items.map(group => group.groupKey)).toEqual(['reg-a']);
+    expect(built.matchingEntryIdsByGroup.get('reg-a')).toEqual(['a1', 'a2']);
+  });
+
   it('paginates an already-filtered registration result set with an exact range', () => {
     const groups = groupEntriesByShowRegistration(
       Array.from({ length: 51 }, (_, index) =>

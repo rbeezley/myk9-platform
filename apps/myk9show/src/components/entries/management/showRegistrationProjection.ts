@@ -216,6 +216,8 @@ export interface BuildShowRegistrationPageOptions {
   queues: readonly ShowRegistrationQueue[];
   search?: string;
   classIds?: readonly string[];
+  /** Exact entries a link names: lists only the forms holding them, whatever the queue or scope. */
+  entryIds?: readonly string[];
   trialClassIds?: readonly string[];
   pageIndex: number;
   pageSize?: number;
@@ -341,7 +343,18 @@ export function buildShowRegistrationPage(
   const search = options.search?.trim() ?? '';
   let effectiveGroups: ShowRegistrationGroup[];
 
-  if (search) {
+  const namedIds = new Set(options.entryIds ?? []);
+  if (namedIds.size > 0 && !search) {
+    effectiveGroups = groups
+      .filter(group => group.entries.some(entry => namedIds.has(entry.id)))
+      .sort(compareShowRegistrations);
+    effectiveGroups.forEach(group =>
+      matchingEntryIdsByGroup.set(
+        group.groupKey,
+        group.entries.filter(entry => namedIds.has(entry.id)).map(entry => entry.id)
+      )
+    );
+  } else if (search) {
     const searchResults = searchShowRegistrationGroups(groups, search);
     searchResults.forEach(result => {
       matchingEntryIdsByGroup.set(result.group.groupKey, result.matchingEntryIds);

@@ -159,7 +159,11 @@ describe('isLiveTrialToday', () => {
     expect(isLiveTrialToday(trial({ status: null }), now)).toBe(false);
   });
 
-  it('falls back to UTC for a zone Intl rejects', () => {
-    expect(isLiveTrialToday(trial({ timezone: 'Not/AZone', date: '2026-12-05' }), now)).toBe(true);
+  it('reads a missing or unknown zone as the show default (America/New_York), not UTC', () => {
+    // 02:00 UTC on the 6th is still the evening of the 5th in New York.
+    const lateEvening = Date.parse('2026-12-06T02:00:00Z');
+    for (const timezone of ['Not/AZone', null]) {
+      expect(isLiveTrialToday(trial({ timezone, date: '2026-12-05' }), lateEvening)).toBe(true);
+    }
   });
 });

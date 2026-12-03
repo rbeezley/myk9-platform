@@ -8,6 +8,7 @@
 // owner never has to press Resolve. It carries no `live_subject`: the screen has no
 // "open it" target for a platform-wide condition.
 
+import { calendarDateInTimeZone, resolveShowTimeZone } from './showTimeZone.ts';
 import type { SnapshotCheck } from './systemHealthChecks.ts';
 
 export const RINGSIDE_CONFLICTS_CHECK_KEY = 'ringside_conflicts';
@@ -53,20 +54,14 @@ export interface TrialDayRow {
   status: string | null;
 }
 
-/** Today's YYYY-MM-DD in `timeZone`; UTC when the zone is not one Intl knows. */
-function localDate(nowMs: number, timeZone: string | null): string {
-  try {
-    return new Intl.DateTimeFormat('en-CA', { timeZone: timeZone ?? 'UTC' }).format(nowMs);
-  } catch {
-    return new Date(nowMs).toISOString().slice(0, 10);
-  }
-}
-
 /** A trial is live today when its date is today in its OWN zone and it is still on:
  * upcoming or in progress, never cancelled or completed. */
 export function isLiveTrialToday(trial: TrialDayRow, nowMs: number): boolean {
   if (trial.status !== 'upcoming' && trial.status !== 'in_progress') return false;
-  return trial.date === localDate(nowMs, trial.timezone);
+  // Same zone rule as entry close: a missing or unknown zone is the show default.
+  return (
+    trial.date === calendarDateInTimeZone(new Date(nowMs), resolveShowTimeZone(trial.timezone))
+  );
 }
 
 /** HTML-escape a value that came from a probe. */

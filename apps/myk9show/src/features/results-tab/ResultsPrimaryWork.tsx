@@ -151,7 +151,7 @@ export function PrimaryWork({
     body = 'The results are posted. Print the paperwork below and record it as printed.';
   } else if (phase === 'needs-initials') {
     title = `Record the judge's ${noun}`;
-    body = `The judge's day is over. Print the marked catalog, have the judge ${noun === 'initials' ? 'initial' : 'sign'} it, then record it in Judge sign-off below.`;
+    body = `The judge's day is over. Print the marked catalog, have the judge ${noun === 'initials' ? 'initial' : 'sign'} it, then record it on the judge's row in the judges list at the top of Results.`;
   } else if (phase === 'done') {
     title = 'All done for this class';
     body =

@@ -105,7 +105,7 @@ describe('ResultsFinishRow', () => {
     );
     expect(list.getByRole('link', { name: "1 class needs judge's initials" })).toHaveAttribute(
       'href',
-      '/shows/show-1/results?left=akc-judge-initials'
+      '/shows/show-1/results#judge-days'
     );
     expect(list.getByRole('link', { name: 'Submit to AKC' })).toHaveAttribute(
       'href',
@@ -157,7 +157,7 @@ describe('ResultsFinishRow', () => {
 
     expect(list.getByRole('link', { name: '1 class needs judge signature' })).toHaveAttribute(
       'href',
-      '/shows/show-1/results?left=ukc-judge-signature'
+      '/shows/show-1/results#judge-days'
     );
   });
 

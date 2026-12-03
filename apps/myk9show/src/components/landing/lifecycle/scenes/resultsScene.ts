@@ -26,7 +26,7 @@ const PHONE_ALT: Record<PhoneShot, string> = {
   before:
     'My Entries on the phone: Piper, Armband 101, marked Scored, and her Container Novice A line with no result on it yet',
   new: 'My Entries on the phone: Piper, Armband 101, marked Scored, and on her Container Novice A line a New result button',
-  card: 'The New result card on the phone: Piper, Armband 101, Heartland Scent Work Classic, Q and 1st in Container Novice A, Time 41.30s, Faults 0 faults, and a Share button',
+  card: 'The New result card on the phone: Piper, Armband 101, Heartland Scent Work Classic, Q and 1st in Container Novice A, marked Preliminary result, Time 41.30s, Faults 0 faults, and a Share button',
 };
 const DESK_ALT: Record<DeskShot, string> = {
   list: 'The Results tab, with Show set to Needs me (1): Container Novice A, Scored 3 / 3, marked Needs checking, with Check scores beside it',

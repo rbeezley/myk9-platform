@@ -53,7 +53,7 @@ export const ERROR_CODE_MESSAGES: Record<string, string> = {
     'This class, trial or show has been deleted, so it can no longer take entries. Refresh to see the current schedule.',
 
   // MYK9-1045: mark_class_results_verified refuses a check whose scores moved since they were ticked.
-  MK015: 'These results were just updated. Look them over, then post again.',
+  MK015: 'These results were just updated. Look them over, then try again.',
 
   // MYK9-1473: coin flips for dogs tied on score and time.
   MK016: 'These dogs are no longer tied. Close this and look at the class again.',

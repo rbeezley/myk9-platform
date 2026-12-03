@@ -1,20 +1,22 @@
-import { isSupersededMoveUpEntry } from '@/features/financial/moneyRoot';
-import { getEntryStatusKind, isRemovedStatus } from '@/services/entryDisplay/entryDisplaySelectors';
+import { isLiveEntry } from './akcReportAccounting';
 import type { EntryFormTrial, EntryFormEntry, EntryFormDog, GridCell } from './entryFormTypes';
 import { AKC_SCENT_WORK_ELEMENTS } from './entryFormTypes';
 
 /**
- * MYK9-847: an entry that will never produce a normal run (withdrawn,
- * scratched, not accepted) or that has been superseded by a move-up
- * (`entry_status = 'moved'`) is not actually entered in that class anymore —
- * checking it on the AKC class selection grid would print a class the dog is
- * not really running. Mirrors `isActiveGridEntry` in
- * `ukcNoseworkEntryFormGrid.ts` (MYK9-845), reusing the same predicates
- * rather than inventing a new status rule for this form too.
+ * MYK9-847 / MYK9-2721: an entry the show no longer expects to run (withdrawn, scratched, pulled,
+ * not accepted) or superseded by a move-up (`moved`) is not entered in that class, so it is not
+ * ticked on the class grid and a dog with no such entry gets no form. One shared rule:
+ * `isLiveEntry` (`isExpectedEntry`).
  */
-function isActiveGridEntry(entry: Pick<EntryFormEntry, 'entryStatus'>): boolean {
-  if (isSupersededMoveUpEntry(entry)) return false;
-  return !isRemovedStatus(getEntryStatusKind(entry.entryStatus));
+export function isActiveGridEntry(
+  entry: Pick<EntryFormEntry, 'entryStatus' | 'checkInStatus'>
+): boolean {
+  return isLiveEntry(entry);
+}
+
+/** The dogs that get a form: at least one live entry. */
+export function dogsWithLiveEntries<T extends { entries: EntryFormEntry[] }>(dogs: T[]): T[] {
+  return dogs.filter(dog => dog.entries.some(isActiveGridEntry));
 }
 
 /**

@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { getTrialRegistry } from '@/features/registries';
 import { useEntryFormData } from '@/hooks/queries/useEntryFormData';
+import { dogsWithLiveEntries, isActiveGridEntry } from '@/lib/reports/entryFormUtils';
 import type { ReportProps } from '@/lib/reports/types';
 import type { OfficialPdfAction } from './ReportControlsBar';
 import { reportOfficialPdfDownloadFailed } from './officialPdfDownloadError';
@@ -146,8 +147,9 @@ export function useAKCOfficialPdfAction({
     return getOfficialPdfMissingFieldLabels(reportType, officialPdfProps);
   }, [officialPdfProps, reportType, officialsLoading]);
 
+  const akcFormDogs = useMemo(() => dogsWithLiveEntries(entryFormData.dogs), [entryFormData.dogs]);
   const officialEntryPdfDog =
-    isAKCEntryFormReport && dogId !== 'all' ? (entryFormData.dogs[0] ?? null) : null;
+    isAKCEntryFormReport && dogId !== 'all' ? (akcFormDogs[0] ?? null) : null;
   const officialEntryPdfValues = useMemo(() => {
     if (!officialEntryPdfDog) return null;
     return buildAKCScentWorkEntryFormValues({
@@ -160,7 +162,7 @@ export function useAKCOfficialPdfAction({
 
     const values =
       dogId === 'all'
-        ? entryFormData.dogs.map(dog =>
+        ? akcFormDogs.map(dog =>
             buildAKCScentWorkEntryFormValues({
               dog,
               trials: entryFormData.trials,
@@ -181,19 +183,17 @@ export function useAKCOfficialPdfAction({
     }
 
     return [...labels];
-  }, [
-    dogId,
-    entryFormData.dogs,
-    entryFormData.trials,
-    isAKCEntryFormReport,
-    officialEntryPdfValues,
-  ]);
+  }, [dogId, akcFormDogs, entryFormData.trials, isAKCEntryFormReport, officialEntryPdfValues]);
 
   const officialTransferPdfDog =
-    isAKCTransferFormReport && dogId !== 'all' ? (entryFormData.dogs[0] ?? null) : null;
+    isAKCTransferFormReport && dogId !== 'all' ? (akcFormDogs[0] ?? null) : null;
   const officialTransferPdfEntry = useMemo(() => {
     if (!officialTransferPdfDog || classId === 'all') return null;
-    return officialTransferPdfDog.entries.find(entry => entry.classId === classId) ?? null;
+    return (
+      officialTransferPdfDog.entries.find(
+        entry => entry.classId === classId && isActiveGridEntry(entry)
+      ) ?? null
+    );
   }, [classId, officialTransferPdfDog]);
   const officialTransferPdfValues = useMemo(() => {
     if (!officialTransferPdfDog || !officialTransferPdfEntry || !officialClassPdfProps) {
@@ -310,7 +310,7 @@ export function useAKCOfficialPdfAction({
       toast.error('The entry form data is still loading. Try again in a moment.');
       return;
     }
-    if (dogId === 'all' && entryFormData.dogs.length === 0) {
+    if (dogId === 'all' && akcFormDogs.length === 0) {
       toast.error('No dogs are ready for an official entry form packet yet.');
       return;
     }
@@ -326,7 +326,7 @@ export function useAKCOfficialPdfAction({
           throw new Error('Unable to load AKC Scent Work entry form template.');
         }
         bytes = await buildAKCScentWorkEntryFormPacketPdfBytes({
-          dogs: entryFormData.dogs,
+          dogs: akcFormDogs,
           trials: entryFormData.trials,
           templateBytes: new Uint8Array(await response.arrayBuffer()),
         });
@@ -351,7 +351,7 @@ export function useAKCOfficialPdfAction({
   }, [
     currentShowName,
     dogId,
-    entryFormData.dogs,
+    akcFormDogs,
     entryFormData.trials,
     officialEntryPdfDog,
     officialEntryPdfValues,
@@ -634,7 +634,7 @@ export function useAKCOfficialPdfAction({
         !isDataReady ||
         entryFormData.isLoading ||
         entryFormData.isError ||
-        (dogId === 'all' ? entryFormData.dogs.length === 0 : !officialEntryPdfValues),
+        (dogId === 'all' ? akcFormDogs.length === 0 : !officialEntryPdfValues),
       isLoading: isDownloadingOfficialPdf,
       label: dogId === 'all' ? 'Download AKC Entry Form Packet' : 'Download AKC Entry Form PDF',
       missingFieldLabels: officialEntryPdfMissingFieldLabels,

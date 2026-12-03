@@ -14,6 +14,7 @@ import {
   type AKCEntryOutcome,
   type AKCOutcomeInput,
 } from '@myk9/secretary';
+import { isExpectedEntry } from '@/features/_shared/entryAccounting';
 import type { ReportEntry } from './types';
 
 /** The DQ placement sentinel older rows still carry (see `getPlacementText`). */
@@ -77,4 +78,27 @@ export function tallyReportEntries(
   entries: ReadonlyArray<OutcomeFields & Pick<ReportEntry, 'awaitingRegistrationNumber'>>
 ): AKCClassTallies {
   return tallyAKCClass(entries.map(toAkcOutcomeInput));
+}
+
+/**
+ * MYK9-2721: the pre-show rule. A dog the show no longer expects to run (withdrawn, scratched,
+ * pulled, absent, not accepted, or the superseded `moved` half of a move-up) is left out of
+ * every list and total on the Catalog, Judge's Schedule, Entry Counts and entry/transfer forms.
+ * It is `isExpectedEntry`, the same rule the server's class rollup and the run lists use.
+ */
+export function isLiveEntry(entry: {
+  entryStatus?: string | null | undefined;
+  checkInStatus?: string | null | undefined;
+}): boolean {
+  return isExpectedEntry({
+    entryStatus: entry.entryStatus ?? undefined,
+    checkInStatus: entry.checkInStatus ?? undefined,
+  });
+}
+
+/** The rows a pre-show report lists and counts. */
+export function liveReportEntries<
+  T extends { entryStatus?: string | null | undefined; checkInStatus?: string | null | undefined },
+>(entries: readonly T[]): T[] {
+  return entries.filter(isLiveEntry);
 }

@@ -57,7 +57,8 @@ const ENTRY_FORM_DATA: ReportEntryFormData = {
       },
       handler: null,
       armband: 1,
-      entries: [],
+      // MYK9-2721: a dog with no live entry gets no form, so the fixture dog is entered.
+      entries: [{ id: 'entry-1', trialId: 't1', classId: 'c1', entryStatus: 'confirmed' }],
       agreementDate: '2026-08-01',
     },
   ] as unknown as ReportEntryFormData['dogs'],

@@ -1,5 +1,5 @@
 import type { EntryFormDog, EntryFormTrial } from '@/lib/reports/entryFormTypes';
-import { buildClassGrid } from '@/lib/reports/entryFormUtils';
+import { buildClassGrid, isActiveGridEntry } from '@/lib/reports/entryFormUtils';
 import type { PdfFormFillValues } from './pdfForm';
 import { fillPdfForm } from './pdfForm';
 import { AKC_SCENT_WORK_ENTRY_FORM_FIELDS } from './akcScentWorkEntryFormFields';
@@ -252,7 +252,9 @@ function resolveAkcJuniorHandlerNumber(dog: EntryFormDog, trials: EntryFormTrial
   const number = getJuniorHandlerNumber(dog.handlerJuniorHandlerNumbers, 'AKC');
   if (!number) return null;
 
-  const enteredTrialIds = new Set(dog.entries.map(entry => entry.trialId));
+  const enteredTrialIds = new Set(
+    dog.entries.filter(isActiveGridEntry).map(entry => entry.trialId)
+  );
   const earliestTrialDate = trials
     .filter(trial => enteredTrialIds.has(trial.id) && trial.date)
     .map(trial => trial.date)

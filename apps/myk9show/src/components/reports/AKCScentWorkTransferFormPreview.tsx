@@ -1,6 +1,7 @@
 import React from 'react';
 import type { ReportEntry, ReportProps } from '@/lib/reports/types';
 import { formatReportDate } from '@/lib/reports/reportUtils';
+import { liveReportEntries } from '@/lib/reports/akcReportAccounting';
 
 function formatClassName(classData: ReportProps['classData']): string {
   return [classData?.element, classData?.level, classData?.section]
@@ -9,9 +10,11 @@ function formatClassName(classData: ReportProps['classData']): string {
     .trim();
 }
 
+/** MYK9-2721: only a live entry gets a form; a withdrawn, pulled or moved one is skipped. */
 function selectEntry(entries: ReportEntry[], dogId: string | undefined): ReportEntry | undefined {
-  if (!dogId) return entries[0];
-  return entries.find(entry => entry.dogId === dogId) ?? entries[0];
+  const live = liveReportEntries(entries);
+  if (!dogId) return live[0];
+  return live.find(entry => entry.dogId === dogId);
 }
 
 export const AKCScentWorkTransferFormPreview: React.FC<ReportProps> = ({
@@ -23,6 +26,8 @@ export const AKCScentWorkTransferFormPreview: React.FC<ReportProps> = ({
   entries,
 }) => {
   const entry = selectEntry(entries, dogId);
+  // Nothing to print: render no page at all, so "All classes" does not spend a sheet on it.
+  if (!entry) return null;
   const trialDate = trial?.date ? formatReportDate(trial.date) : '___________';
   const classFrom = formatClassName(classData) || '___________';
 

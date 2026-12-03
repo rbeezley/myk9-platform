@@ -1,7 +1,6 @@
-import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, type ReactNode } from 'react';
 import { ListChecks } from 'lucide-react';
 import { useLocation, useParams, useSearchParams } from 'react-router-dom';
-import { toast } from 'sonner';
 
 import { LoadingSkeleton } from '@/components/common/LoadingSkeleton';
 import { MASTER_DETAIL_QUERY, MasterDetailLayout } from '@/components/layout/MasterDetailLayout';
@@ -10,12 +9,8 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { getTrialTimezone } from '@/features/registries';
 import { useJudgeSignOffMutations } from '@/features/show-map/useJudgeSignOffMutations';
-import { useResultsVerifiedMutations } from '@/features/show-map/useResultsVerifiedMutations';
 import { useAuth } from '@/hooks/useAuth';
-import { useIsOnline } from '@/hooks/useNetworkStatus';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
-import { useReleaseResults } from '@/hooks/mutations/useReleaseResults';
-import { useUnreleaseResults } from '@/hooks/mutations/useUnreleaseResults';
 import type { ResultsClassRow } from './buildResultsClassRows';
 import { CoinFlipPanel } from './CoinFlipPanel';
 import { NationalsLeaderboardLink, NationalsLeaderboardView } from './NationalsLeaderboardView';
@@ -24,11 +19,7 @@ import { ResultsClassDetail } from './ResultsClassDetail';
 import { ResultsClassList } from './ResultsClassList';
 import { BulkReleaseBar } from './BulkReleaseBar';
 import { useBulkRelease } from './useBulkRelease';
-import {
-  OFFLINE_RELEASE_REASON,
-  releaseClassRow,
-  type ReleaseClassRowDeps,
-} from './releaseClassRow';
+import { useClassResultsControl } from './useClassResultsControl';
 import { calculateResultsRowsLeft } from '@/features/show-closeout/fromResultsRows';
 import { openClassListLine } from '@/features/show-closeout/finishList';
 import { ResultsPackets } from './ResultsPackets';
@@ -45,8 +36,6 @@ import {
   type ResultsTabUrlState,
   type ResultsTabViewState,
 } from './resultsTabRoutes';
-import { classRowSyncBlockedReason, useClassRowSyncState } from './useClassRowSyncState';
-import { useClassUnsyncedScores } from './useClassUnsyncedScores';
 import { useResultsTabData } from './useResultsTabData';
 
 function rowMatchesSearch(row: ResultsClassRow, rawQuery: string): boolean {
@@ -68,8 +57,8 @@ function rowMatchesSearch(row: ResultsClassRow, rawQuery: string): boolean {
  * scores beside it, laid out like the Entry Forms tab. A class lives on Overview until scoring is
  * complete and on Results from then on; an unfinished class links back to Overview.
  *
- * The page owns only the URL state and the release call. Reads are `useResultsTabData`'s, and
- * Release is the `useReleaseResults` mutation; this is the one place a class is released (MYK9-1318).
+ * The page owns only the URL state. Reads are `useResultsTabData`'s, and the class's post, hide and
+ * check controls are `useClassResultsControl`'s, the one release path (MYK9-1318, MYK9-2693).
  */
 export default function ResultsTab({ showStatsLink }: { showStatsLink?: ReactNode } = {}) {
   const showId = getShowIdParam(useParams<{ showId?: string; id?: string }>());
@@ -105,15 +94,10 @@ export default function ResultsTab({ showStatsLink }: { showStatsLink?: ReactNod
     [readState, rows, urlState.search, urlState.trialId]
   );
   const state: ResultsTabViewState = { ...urlState, status: urlState.status ?? defaultStatus };
-  const release = useReleaseResults();
-  const unrelease = useUnreleaseResults();
   const { pathname, search } = useLocation();
   const judgeSignOff = useJudgeSignOffMutations();
   const { user } = useAuth();
-  const isOnline = useIsOnline();
-  const verification = useResultsVerifiedMutations();
   const isWide = useMediaQuery(MASTER_DETAIL_QUERY);
-  const [coinFlipOpen, setCoinFlipOpen] = useState(false);
   const timeZone = getTrialTimezone(trials[0]);
 
   const update = useCallback(
@@ -160,84 +144,21 @@ export default function ResultsTab({ showStatsLink }: { showStatsLink?: ReactNod
     );
   }, [leftLine, rows, state.classId, state.search, state.status, state.trialId]);
   const selected = rows.find(row => row.id === state.classId) ?? null;
-  const unsyncedScores = useClassUnsyncedScores(selected?.id ?? null);
-  // The saved check reaches this device through a class sync, which a dirty or conflicted class row
-  // refuses; say so up front instead of letting the click look like it did nothing (MYK9-1113).
-  const classRowSync = useClassRowSyncState(selected?.id ?? null);
-  const verifyBlockedReason = classRowSyncBlockedReason(classRowSync);
-  const [releaseChecking, setReleaseChecking] = useState(false);
-  // Bumped whenever the check is taken back, so a Release already reading the server can tell.
-  const checkGeneration = useRef(0);
-  // Release on this tab asks the SERVER whether the class is checked, so it needs a connection and
-  // no score change of the class still waiting to sync (the answer would describe older results).
-  const releaseBlockedReason = !isOnline
-    ? OFFLINE_RELEASE_REASON
-    : unsyncedScores !== false
-      ? 'Waiting for score changes to be sent'
-      : null;
+  const control = useClassResultsControl(showId, selected?.id ?? null);
+  const isOnline = control.isOnline;
 
   const judgeGroup = useMemo(
     () => (selected?.runFinished ? buildJudgeSignOffGroup(showId, rows, selected.id) : null),
     [rows, selected, showId]
   );
 
-  // The deps one release needs; `checkChanged` is fixed at the moment the release starts.
-  const releaseDeps = (
-    verifyBlocked: string | null,
-    releaseBlocked: string | null,
-    quietVerify = false
-  ): ReleaseClassRowDeps => {
-    const generationAtClick = checkGeneration.current;
-    return {
-      showId,
-      verification,
-      release,
-      quietVerify,
-      checkChanged: () => checkGeneration.current !== generationAtClick,
-      verifyBlockedReason: verifyBlocked,
-      releaseBlockedReason: releaseBlocked,
-    };
-  };
-
-  const handleRelease = async (row: ResultsClassRow) => {
-    if (unrelease.isPending) return;
-    // Held for the WHOLE verify and preflight, so Undo and the button stay disabled until the
-    // release is queued or the preflight gives up.
-    setReleaseChecking(true);
-    try {
-      const outcome = await releaseClassRow(
-        row,
-        releaseDeps(verifyBlockedReason, releaseBlockedReason)
-      );
-      if (outcome.kind === 'released' && outcome.announce) toast.success('Results posted');
-      else if (outcome.kind === 'failed' && !outcome.toasted) toast.error(outcome.message);
-    } finally {
-      setReleaseChecking(false);
-    }
-  };
-
   const bulk = useBulkRelease({
     rows: visibleRows,
     isOnline,
-    busy: release.isPending || releaseChecking || verification.isPending || unrelease.isPending,
-    setBusy: setReleaseChecking,
-    releaseDeps,
+    busy: control.busy,
+    setBusy: control.setReleaseChecking,
+    releaseDeps: control.releaseDeps,
   });
-
-  const handleHide = (row: ResultsClassRow) => {
-    // The button is disabled in these states; this keeps a stale click from racing a release.
-    if (release.isPending || releaseChecking || verification.isPending || !isOnline) return;
-    unrelease.mutate(
-      { classIds: [row.id], showId },
-      {
-        onSuccess: ({ unreleased }) =>
-          unreleased.length > 0
-            ? toast.success('Results hidden')
-            : toast.error('Could not hide the results. Try again.'),
-        onError: () => toast.error('Could not hide the results. Try again.'),
-      }
-    );
-  };
 
   // A direct leaderboard URL waits on the nationals flag instead of guessing: the class list is
   // shown only once the show is known not to be nationals (MYK9-1516).
@@ -330,21 +251,18 @@ export default function ResultsTab({ showStatsLink }: { showStatsLink?: ReactNod
       showId={showId}
       row={selected}
       timeZone={timeZone}
-      releasing={release.isPending || releaseChecking}
-      onRelease={() => handleRelease(selected)}
-      onHide={() => handleHide(selected)}
-      hiding={unrelease.isPending}
+      releasing={control.releasing}
+      onRelease={() => void control.handleRelease(selected)}
+      onHide={() => control.handleHide(selected)}
+      hiding={control.hiding}
       onRetry={retry}
-      onUndoVerify={() => {
-        checkGeneration.current += 1;
-        verification.undo({ classId: selected.id, trialId: selected.trialId });
-      }}
-      releaseBlockedReason={releaseBlockedReason}
-      verifyBlockedReason={verifyBlockedReason}
-      classRowSending={classRowSync === 'waiting'}
-      verifying={verification.isPending}
+      onUndoVerify={() => control.undoVerify(selected)}
+      releaseBlockedReason={control.releaseBlockedReason}
+      verifyBlockedReason={control.verifyBlockedReason}
+      classRowSending={control.classRowSending}
+      verifying={control.verifying}
       online={isOnline}
-      onRecordCoinFlip={() => setCoinFlipOpen(true)}
+      onRecordCoinFlip={() => control.setCoinFlipOpen(true)}
       currentUserId={user?.id ?? null}
       judgeSignOffSlot={
         judgeGroup ? (
@@ -425,8 +343,8 @@ export default function ResultsTab({ showStatsLink }: { showStatsLink?: ReactNod
           rankingKeyState={rankingKeyState}
           onRetry={retry}
           online={isOnline}
-          open={coinFlipOpen}
-          onOpenChange={setCoinFlipOpen}
+          open={control.coinFlipOpen}
+          onOpenChange={control.setCoinFlipOpen}
         />
       )}
     </div>

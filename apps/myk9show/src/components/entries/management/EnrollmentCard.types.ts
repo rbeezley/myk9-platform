@@ -32,6 +32,8 @@ export interface EnrollmentCardProps {
   showCheckInStatus?: boolean | undefined;
   /** Child Entries that matched the active whole-show search. */
   matchingEntryIds?: ReadonlySet<string> | undefined;
+  /** What a marked dog says. Default "Search match"; a link that names dogs says why instead. */
+  matchLabel?: string | undefined;
   /**
    * Cash/check payments, refunds and "Payment Due" resets (MYK9-677 ledger),
    * and "Paid in Full: Online" (MYK9-773), all written by the server.

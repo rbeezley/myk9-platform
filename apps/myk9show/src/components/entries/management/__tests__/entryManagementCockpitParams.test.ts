@@ -171,6 +171,16 @@ describe('normalizeEntryManagementCockpitParams', () => {
   });
 
   // MYK9-906: the Payment status filter was cut; a stale link must not narrow the list.
+  it('reads the dogs a link names and drops them when any filter changes (MYK9-2704)', () => {
+    const raw = new URLSearchParams('class=c1&dogs=e1%2Ce2');
+    const normalized = normalizeEntryManagementCockpitParams(raw);
+    expect(normalized.state.entryIds).toEqual(['e1', 'e2']);
+    expect(normalized.params.get('dogs')).toBe('e1,e2');
+    expect(writeCockpitSearch(raw, 'ann').has('dogs')).toBe(false);
+    expect(writeCockpitScope(raw, [], ['c1']).has('dogs')).toBe(false);
+    expect(writeCockpitQueues(raw, ['all']).has('dogs')).toBe(false);
+  });
+
   describe('retired paymentStatus param', () => {
     it('is ignored and dropped from the normalized URL', () => {
       const normalized = normalizeEntryManagementCockpitParams(params('paymentStatus=paid_online'));

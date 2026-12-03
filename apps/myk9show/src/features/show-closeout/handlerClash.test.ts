@@ -12,14 +12,40 @@ const e = (
 
 describe('readHandlerClashes', () => {
   it('counts the dogs sharing a handler in one class, and names the class once', () => {
-    expect(readHandlerClashes([e('c1', 'p1'), e('c1', 'p1'), e('c1', 'p2')])).toEqual({
-      count: 2,
-      classIds: ['c1'],
+    expect(
+      readHandlerClashes([
+        e('c1', 'p1', { id: 'a' }),
+        e('c1', 'p1', { id: 'b' }),
+        e('c1', 'p2', { id: 'c' }),
+      ])
+    ).toEqual({ count: 2, classIds: ['c1'], entryIds: ['a', 'b'] });
+  });
+
+  // MYK9-2704 finding 76: the owner's person id sits on both dogs, but the desk names two people.
+  it('counts by the handler shown, not the person id', () => {
+    const shown = (name: string, source = 'assigned-text') => ({
+      handler_identity: { name, source },
     });
+    expect(
+      readHandlerClashes([
+        e('c1', 'owner', { id: 'daisy', ...shown('Gina Jones') }),
+        e('c1', 'owner', { id: 'tucker', ...shown('Hal Jones') }),
+      ])
+    ).toEqual({ count: 0, classIds: [], entryIds: [] });
+    expect(
+      readHandlerClashes([
+        e('c1', null, { id: 'biscuit', ...shown('Ann Carter', 'owner') }),
+        e('c1', 'p9', { id: 'pepper', ...shown(' ann  carter ') }),
+      ])
+    ).toEqual({ count: 2, classIds: ['c1'], entryIds: ['biscuit', 'pepper'] });
   });
 
   it('is no clash for the same handler across different classes', () => {
-    expect(readHandlerClashes([e('c1', 'p1'), e('c2', 'p1')])).toEqual({ count: 0, classIds: [] });
+    expect(readHandlerClashes([e('c1', 'p1'), e('c2', 'p1')])).toEqual({
+      count: 0,
+      classIds: [],
+      entryIds: [],
+    });
   });
 
   it('ignores withdrawn, pulled, moved, deleted, pending and classless entries', () => {
@@ -34,15 +60,23 @@ describe('readHandlerClashes', () => {
         e(null, 'p1'),
         e('c1', 'p1', { entry_status: 'pending' }),
       ])
-    ).toEqual({ count: 0, classIds: [] });
+    ).toEqual({ count: 0, classIds: [], entryIds: [] });
   });
 
   it('clears once Change handler names someone else for one dog', () => {
-    expect(readHandlerClashes([e('c1', 'p1'), e('c1', 'p2')])).toEqual({ count: 0, classIds: [] });
+    expect(readHandlerClashes([e('c1', 'p1'), e('c1', 'p2')])).toEqual({
+      count: 0,
+      classIds: [],
+      entryIds: [],
+    });
   });
 
   it('skips entries with no handler person instead of pairing them', () => {
-    expect(readHandlerClashes([e('c1', null), e('c1', null)])).toEqual({ count: 0, classIds: [] });
+    expect(readHandlerClashes([e('c1', null), e('c1', null)])).toEqual({
+      count: 0,
+      classIds: [],
+      entryIds: [],
+    });
   });
 
   it('is unknown, not zero, when a live entry does not carry handler_id', () => {
@@ -53,6 +87,7 @@ describe('readHandlerClashes', () => {
     expect(readHandlerClashes([e('c1', undefined, { entry_status: 'withdrawn' })])).toEqual({
       count: 0,
       classIds: [],
+      entryIds: [],
     });
   });
 });
@@ -76,6 +111,11 @@ describe('Finish the show: handler clash line', () => {
         '2 dogs have the same handler as another dog in their class. Choose who handles each before printing the marked catalog.',
       href: '/shows/show-1/entries?class=c1%2Cc2',
     });
+    expect(
+      items({ count: 2, classIds: ['c1'], entryIds: ['e1', 'e2'] }).find(
+        i => i.key === 'handler-clash'
+      )?.href
+    ).toBe('/shows/show-1/entries?class=c1&dogs=e1%2Ce2');
     expect(item?.label).not.toContain('—');
     const keys = list.map(i => i.key);
     expect(keys.indexOf('handler-clash')).toBeLessThan(

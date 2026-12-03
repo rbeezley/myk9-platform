@@ -152,6 +152,7 @@ interface RenderCockpitOptions {
   classId?: string | null;
   trialId?: string | null;
   registrationKey?: string | null;
+  dogs?: string[];
   sendDecisionEmailsUnasked?: boolean;
   onBulkStatusChange?: BulkHandler;
 }
@@ -185,6 +186,7 @@ function Harness({
     search: options.search ?? '',
     trialIds: options.trialId ? [options.trialId] : [],
     classIds: options.classId ? [options.classId] : [],
+    entryIds: options.dogs ?? [],
     registrationKey: options.registrationKey ?? null,
   };
   const cockpit = useEntryManagementCockpit({ groups: registrationGroups, state });
@@ -267,6 +269,57 @@ describe('EntryManagementCockpit status seam', () => {
 
       await waitFor(() =>
         expect(document.activeElement?.id).toBe(getEntryRegistrationRowId('registration-2'))
+      );
+    } finally {
+      window.innerWidth = previousWidth;
+    }
+  });
+
+  it('returns focus to the Open entry form button after Back to list on the handler landing (MYK9-2704)', async () => {
+    const previousWidth = window.innerWidth;
+    window.innerWidth = 800;
+    try {
+      const onStatusChange = vi.fn<StatusChangeHandler>(async () => true);
+      const user = userEvent.setup();
+      const inClassOne = [
+        {
+          id: 'class-1',
+          classId: 'c1',
+          name: 'Novice A',
+          number: '101',
+          fee: 25,
+          status: 'entered' as const,
+        },
+      ];
+      const entries = [
+        makeEntry({ classes: inClassOne, entryStatus: EntryStatus.ACCEPTED }),
+        makeEntry({
+          id: 'entry-2',
+          registrationId: 'registration-2',
+          dogId: 'dog-2',
+          dogName: 'Rex',
+          classes: inClassOne,
+          entryStatus: EntryStatus.ACCEPTED,
+        }),
+      ];
+      const harness = (registrationKey: string | null) => (
+        <Harness
+          onStatusChange={onStatusChange}
+          options={{ entries, registrationKey, dogs: ['entry-1', 'entry-2'] }}
+        />
+      );
+      const { rerender } = render(harness(null));
+
+      await user.click(await screen.findByRole('button', { name: 'Open entry form for Rex' }));
+      rerender(harness('registration-2'));
+      await user.click(await screen.findByRole('button', { name: 'Back to list' }));
+      await new Promise(resolve => setTimeout(resolve, 50));
+      rerender(harness(null));
+
+      await waitFor(() =>
+        expect(document.activeElement).toBe(
+          screen.getByRole('button', { name: 'Open entry form for Rex' })
+        )
       );
     } finally {
       window.innerWidth = previousWidth;

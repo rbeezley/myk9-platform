@@ -47,6 +47,7 @@ export function useEntryManagementCockpit({
 }: UseEntryManagementCockpitOptions) {
   const [, setSearchParams] = useSearchParams();
   const classIds = useStableList(urlState.classIds);
+  const entryIds = useStableList(urlState.entryIds);
   const scopedTrialClassIds = urlState.trialIds.length > 0 ? trialClassIds : undefined;
   // The URL's queues are the state: with none named it opens on All (MYK9-1594), so there is no
   // derived default to decide or to keep stable.
@@ -59,6 +60,7 @@ export function useEntryManagementCockpit({
     state.search,
     state.trialIds.join(','),
     state.classIds.join(','),
+    state.entryIds.join(','),
   ].join('|');
   const queues = useStableList(state.queues);
   const [pageState, setPageState] = useState({ viewKey, pageIndex: 0 });
@@ -72,6 +74,7 @@ export function useEntryManagementCockpit({
         queues,
         search: state.search,
         classIds,
+        entryIds,
         // Scope by trial ONLY when the trials' class ids are actually known.
         // `trialClassIds` is `undefined` when a classes query is pending,
         // paused (offline) or errored; passing `[]` there is an empty
@@ -81,7 +84,7 @@ export function useEntryManagementCockpit({
         ...(scopedTrialClassIds ? { trialClassIds: scopedTrialClassIds } : {}),
         pageIndex,
       }),
-    [groups, pageIndex, classIds, queues, state.search, scopedTrialClassIds]
+    [groups, pageIndex, classIds, entryIds, queues, state.search, scopedTrialClassIds]
   );
   const selection = useBulkSelection({
     items: builtPage.effectiveGroups,

@@ -191,7 +191,9 @@ test.describe('Results tab: scored -> verified -> released -> printed -> initial
     let resultsUrl = '';
     const detail = page.getByRole('region', { name: `${CLASS_NAME} results` });
     const releaseButton = detail.getByRole('button', { name: 'Post results' });
-    const signOff = detail.locator('section[aria-labelledby="judge-sign-off-heading"]');
+    // MYK9-2693: initials are recorded on the judge-day rows, not in the class detail. The fixture
+    // class is the judge's whole day, so its row is the only one.
+    const signOff = page.locator('section#judge-days');
 
     await test.step('1. sign in and find the fixture class', async () => {
       await signInAsSecretary(page);
@@ -364,9 +366,12 @@ test.describe('Results tab: scored -> verified -> released -> printed -> initial
         timeout: 30_000,
       });
       await expect(detail.getByText(/Scores checked by you/)).toBeVisible();
-      await expect(signOff.getByText('Initialed by judge').first()).toBeVisible({
+      await expect(signOff.getByText(/^All initialled$/).first()).toBeVisible({
         timeout: 20_000,
       });
+      // The per-class state and its Undo sit in the row's class list, folded by default.
+      await signOff.locator('summary').first().click();
+      await expect(signOff.getByText('Initialed by judge').first()).toBeVisible();
       await expect(
         signOff.getByRole('button', { name: `Undo initials: ${CLASS_NAME}` })
       ).toBeVisible();

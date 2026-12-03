@@ -26,11 +26,20 @@ export function ResultsUnjudgedDayRow({
 }) {
   const wording = judgeSignOffWording(group.registryId);
   const signed = group.classes.every(item => item.signedOffAt !== null);
+  // With no judge each class is a day of its own, so the row names the class, trial and day.
+  const where = [
+    group.classes.map(item => item.name).join(', '),
+    group.classes[0]?.trialLabel,
+    group.dayLabel,
+  ]
+    .filter(Boolean)
+    .join(', ');
   return (
     <li className="space-y-1 px-3 py-2 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="min-w-0">
           <span className="block font-medium">Judge not set</span>
+          <span className="block">{where}</span>
           <span className="block text-muted-foreground">
             {signed ? wording.doneStatusLabel : wording.needsStatusLabel}
           </span>
@@ -40,7 +49,7 @@ export function ResultsUnjudgedDayRow({
             type="button"
             className="min-h-11"
             disabled={pending}
-            aria-label={wording.recordActionLabel(undefined, group.dayLabel)}
+            aria-label={wording.recordActionLabel(undefined, where)}
             onClick={() => onRecordInitials(group.recordClassIds, group.registryId)}
           >
             {wording.recordActionLabel(undefined, '')}
@@ -53,6 +62,7 @@ export function ResultsUnjudgedDayRow({
         returnTo={returnTo}
         pending={pending}
         onUndo={classId => onUndo(classId, group.registryId)}
+        nameTrial
       />
     </li>
   );

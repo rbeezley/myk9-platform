@@ -17,6 +17,8 @@ interface ResultsJudgeSignOffProps {
   returnTo: string;
   pending: boolean;
   onUndo: (classId: string) => void;
+  /** Name each class's trial even when the group holds one trial (a class with no judge set). */
+  nameTrial?: boolean;
 }
 
 /**
@@ -31,10 +33,11 @@ export function ResultsJudgeSignOff({
   returnTo,
   pending,
   onUndo,
+  nameTrial = false,
 }: ResultsJudgeSignOffProps) {
   const wording = judgeSignOffWording(group.registryId);
   // Two trials on one judge day can hold a class of the same name: say which one each row is.
-  const spansTrials = new Set(group.classes.map(item => item.trialLabel)).size > 1;
+  const spansTrials = nameTrial || new Set(group.classes.map(item => item.trialLabel)).size > 1;
   // MYK9-1036: the catalog for this judge's day alone, not the trial or show that contains it.
   const printHref = group.catalogJudgeDay
     ? getCockpitJudgeDayCatalogHref({ showId, ...group.catalogJudgeDay, returnTo })

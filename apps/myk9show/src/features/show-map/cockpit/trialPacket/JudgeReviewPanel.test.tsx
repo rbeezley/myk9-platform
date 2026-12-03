@@ -220,7 +220,7 @@ describe('judge review packet panel', () => {
       );
     });
 
-    it('reports nothing for a packet of results so far, or a print that did not open', async () => {
+    it('reports nothing for a packet of results so far', async () => {
       const onPrinted = vi.fn();
       const user = userEvent.setup();
       renderDay('judge:id-Pat', onPrinted, [
@@ -232,10 +232,19 @@ describe('judge review packet panel', () => {
       await waitFor(() => expect(print).toBeEnabled(), BUILT);
       await user.click(print);
       expect(mocks.printIframeAndWait).toHaveBeenCalledTimes(1);
+      expect(onPrinted).not.toHaveBeenCalled();
+    });
 
+    it('reports nothing for a finished day when the print dialog did not open', async () => {
       mocks.printIframeAndWait.mockResolvedValue(false);
+      const onPrinted = vi.fn();
+      const user = userEvent.setup();
+      renderDay('judge:id-Pat', onPrinted);
+
+      const print = await screen.findByRole('button', { name: "Print Pat's results" });
+      await waitFor(() => expect(print).toBeEnabled(), BUILT);
       await user.click(print);
-      expect(mocks.printIframeAndWait).toHaveBeenCalledTimes(2);
+      await waitFor(() => expect(mocks.printIframeAndWait).toHaveBeenCalledTimes(1));
       expect(onPrinted).not.toHaveBeenCalled();
     });
   });

@@ -110,6 +110,7 @@ describe('ResultsJudgeProgress', () => {
     );
     expect(p.onPrint).toHaveBeenCalledWith(expect.objectContaining({ key: 'judge:p1|2026-12-07' }));
     expect(screen.queryByRole('button', { name: /Record initials/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Judge's record/ })).toBeNull();
   });
 
   it('asks for the print for initials once the day is done, with recording offered quietly', async () => {
@@ -120,6 +121,9 @@ describe('ResultsJudgeProgress', () => {
     const [first, second] = screen.getAllByRole('button');
     expect(first).toHaveAccessibleName('Print results for initials: Pat Donovan, Mon, Dec 7');
     expect(second).toHaveAccessibleName('Record initials: Pat Donovan, Mon, Dec 7');
+    expect(screen.queryByRole('button', { name: /Judge's record/ })).toBeNull();
+    await user.click(first!);
+    expect(p.onPrint).toHaveBeenCalledWith(expect.objectContaining({ key: 'judge:p1|2026-12-07' }));
     await user.click(second!);
     expect(p.onRecordInitials).toHaveBeenCalledWith(
       ['judge:p1-2026-12-07-a', 'judge:p1-2026-12-07-b'],
@@ -127,13 +131,27 @@ describe('ResultsJudgeProgress', () => {
     );
   });
 
-  it('moves a printed day on to recording the initials', () => {
-    render(<ResultsJudgeProgress {...props({ printed: new Set(['judge:p1|2026-12-07']) })} />);
+  it('moves only the printed day on to recording the initials', async () => {
+    const user = userEvent.setup();
+    const sunday = record({ day: '2026-12-06', dayLabel: 'Sun, Dec 6' });
+    const p = props({ records: [sunday], printed: new Set(['judge:p1|2026-12-07']) });
+    const { unmount } = render(<ResultsJudgeProgress {...p} />);
+    expect(
+      screen.getByRole('button', { name: 'Print results for initials: Pat Donovan, Sun, Dec 6' })
+    ).toBeInTheDocument();
+    unmount();
+
+    const monday = props({ printed: new Set(['judge:p1|2026-12-07']) });
+    render(<ResultsJudgeProgress {...monday} />);
 
     const buttons = screen.getAllByRole('button');
     expect(buttons[0]).toHaveAccessibleName('Record initials: Pat Donovan, Mon, Dec 7');
     expect(buttons[1]).toHaveAccessibleName('Print again: Pat Donovan, Mon, Dec 7');
     expect(screen.queryByRole('button', { name: /Print results for initials/ })).toBeNull();
+    await user.click(buttons[1]!);
+    expect(monday.onPrint).toHaveBeenCalledWith(
+      expect.objectContaining({ key: 'judge:p1|2026-12-07' })
+    );
   });
 
   it('holds the initials until every class is marked complete', () => {
@@ -164,9 +182,8 @@ describe('ResultsJudgeProgress', () => {
     expect(p.onOpenRecord).toHaveBeenCalledWith(
       expect.objectContaining({ key: 'judge:p1|2026-12-07' })
     );
-    expect(
-      screen.getByRole('button', { name: 'Print again: Pat Donovan, Mon, Dec 7' })
-    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Print again: Pat Donovan, Mon, Dec 7' }));
+    expect(p.onPrint).toHaveBeenCalledWith(expect.objectContaining({ key: 'judge:p1|2026-12-07' }));
     await user.click(screen.getByRole('button', { name: 'Undo initials: Class A' }));
     expect(p.onUndo).toHaveBeenCalledWith('judge:p1-2026-12-07-a', 'AKC');
   });

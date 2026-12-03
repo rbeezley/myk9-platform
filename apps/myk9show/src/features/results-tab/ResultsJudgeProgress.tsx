@@ -41,7 +41,7 @@ export function ResultsJudgeProgress({
   ...rowProps
 }: ResultsJudgeProgressProps) {
   const ref = useRef<HTMLElement>(null);
-  const { hash } = useLocation();
+  const { hash, key } = useLocation();
   // A finished class with no judge has no packet or record, but its sign-off is still owed.
   const unjudged = useMemo(() => {
     const groups = new Map<string, JudgeSignOffGroup>();
@@ -56,7 +56,8 @@ export function ResultsJudgeProgress({
   useEffect(() => {
     if (hasRecords && hash === `#${JUDGE_DAYS_ANCHOR}`)
       ref.current?.scrollIntoView?.({ block: 'start' });
-  }, [hash, hasRecords]);
+    // The location key changes on every navigation, so a second click on the same link scrolls too.
+  }, [hash, key, hasRecords]);
   const days = useMemo(() => {
     const byDay = new Map<string, JudgeRecord[]>();
     for (const record of records) {

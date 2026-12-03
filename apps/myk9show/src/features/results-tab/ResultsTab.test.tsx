@@ -447,7 +447,11 @@ describe('ResultsTab list', () => {
 
     hook.value = { ...hook.value, rows: build(null) };
     const first = renderAt();
-    expect(screen.getByRole('link', { name: 'Initials: Containers Novice' })).toBeInTheDocument();
+    // MYK9-2693: the class list's Initials link opens the judge-day rows, where they are recorded.
+    expect(screen.getByRole('link', { name: 'Initials: Containers Novice' })).toHaveAttribute(
+      'href',
+      '/shows/show-1/results#judge-days'
+    );
     expect(screen.getByRole('link', { name: "1 class needs judge's initials" })).toHaveAttribute(
       'href',
       '/shows/show-1/results#judge-days'
@@ -697,7 +701,7 @@ describe('ResultsTab judge sign-off', () => {
     renderAt('?status=all');
 
     const section = judgeDays();
-    expect(within(section).getByText(/of 4 classes done/)).toBeInTheDocument();
+    expect(within(section).getByText('3 of 4 classes done')).toBeInTheDocument();
     expect(within(section).getByText(/1 of 4 classes initialled/)).toBeInTheDocument();
     expect(
       within(section).getByRole('button', { name: /^Print results so far: Pat Judge/ })
@@ -745,7 +749,9 @@ describe('ResultsTab judge sign-off', () => {
     const section = judgeDays();
     expect(within(section).getAllByText('Judge not set').length).toBeGreaterThan(0);
     expect(
-      within(section).getAllByRole('button', { name: /^Record initials: \w{3}, Oct 10$/ }).length
+      within(section).getAllByRole('button', {
+        name: /^Record initials: Containers \w+, Trial 1, \w{3}, Oct 10$/,
+      }).length
     ).toBeGreaterThan(0);
     expect(within(section).queryByRole('button', { name: /^Print results/ })).toBeNull();
   });

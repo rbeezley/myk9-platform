@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils';
 import type { ResultsClassRow } from './buildResultsClassRows';
 import { RESULTS_PHASE_LABEL, type ResultsClassPhase } from './resultsNextAction';
 import type { BulkRelease } from './useBulkRelease';
-import { getOverviewFocusHref, getResultsClassHref } from './resultsTabRoutes';
+import { getJudgeDaysHref, getOverviewFocusHref, getResultsClassHref } from './resultsTabRoutes';
 
 const PHASE_CHIP_CLASS: Partial<Record<ResultsClassPhase, string>> = {
   'needs-coin-flip': 'border-warning/40 bg-warning/10 text-foreground',
@@ -59,7 +59,9 @@ export function ResultsClassList({
         const nextHref =
           row.nextAction.kind === 'overview'
             ? getOverviewFocusHref(showId, row.id)
-            : getResultsClassHref(showId, row.id, search);
+            : row.nextAction.kind === 'initials'
+              ? getJudgeDaysHref(showId)
+              : getResultsClassHref(showId, row.id, search);
         const tick = ticks?.tickFor(row) ?? { kind: 'none' as const };
         const hasAction = row.nextAction.kind !== 'none';
         return (

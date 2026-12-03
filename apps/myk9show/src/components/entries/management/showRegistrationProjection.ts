@@ -1,4 +1,5 @@
 import type { EntryManagementEntry } from '@/types/entry-management-types';
+import { currentHandlerClashEntryIds } from './handlerClashLanding';
 import { groupEntriesByEnrollment, type EnrollmentGroup } from '@/utils/enrollmentGrouping';
 import {
   classifyEntryAttention,
@@ -348,10 +349,15 @@ export function buildShowRegistrationPage(
     effectiveGroups = groups
       .filter(group => group.entries.some(entry => namedIds.has(entry.id)))
       .sort(compareShowRegistrations);
+    // Marked from the entries AS THEY ARE NOW, so a handler change clears its pair (MYK9-2704).
+    const stillClashing = currentHandlerClashEntryIds(
+      groups.flatMap(group => group.entries),
+      namedIds
+    );
     effectiveGroups.forEach(group =>
       matchingEntryIdsByGroup.set(
         group.groupKey,
-        group.entries.filter(entry => namedIds.has(entry.id)).map(entry => entry.id)
+        group.entries.filter(entry => stillClashing.has(entry.id)).map(entry => entry.id)
       )
     );
   } else if (search) {

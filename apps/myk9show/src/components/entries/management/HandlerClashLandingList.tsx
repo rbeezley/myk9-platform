@@ -1,0 +1,80 @@
+import { Button } from '@/components/ui/button';
+import type { EntryManagementEntry } from '@/types/entry-management-types';
+import { EntryRowActionMenu } from './EntryRowActionMenu';
+import type { HandlerClashLandingClass } from './handlerClashLanding';
+
+interface HandlerClashLandingProps {
+  classes: HandlerClashLandingClass[];
+  /** The entry form each dog is on, so "Open entry form" can focus it. */
+  groupKeyByEntryId: ReadonlyMap<string, string>;
+  focusedKey: string | null;
+  onOpenForm: (groupKey: string) => void;
+  onOpenEditEntry: ((entry: EntryManagementEntry) => void) | undefined;
+}
+
+/**
+ * MYK9-2704: the dogs the Finish list's handler line counted, by class and then handler. The
+ * existing Change handler action is on each row; the form-wide actions stay on the entry form,
+ * one press away, scoped to that dog's own registration.
+ */
+export function HandlerClashLanding({
+  classes,
+  groupKeyByEntryId,
+  focusedKey,
+  onOpenForm,
+  onOpenEditEntry,
+}: HandlerClashLandingProps) {
+  if (classes.length === 0) {
+    return (
+      <p role="status" className="text-sm text-muted-foreground">
+        None of the dogs this link named are on the list any more.
+      </p>
+    );
+  }
+  return (
+    <div className="space-y-4" data-testid="handler-clash-landing">
+      {classes.map(cls => (
+        <section key={cls.classKey} aria-label={cls.classLabel} className="space-y-2">
+          <h3 className="text-sm font-semibold">{cls.classLabel}</h3>
+          {cls.handlers.map(handler => (
+            <div key={handler.handlerName} className="rounded-lg border p-3">
+              <h4 className="mb-2 text-sm text-muted-foreground">
+                Handler: <span className="font-medium text-foreground">{handler.handlerName}</span>
+              </h4>
+              <ul className="divide-y">
+                {handler.entries.map(({ entry, sharesHandler }) => {
+                  const groupKey = groupKeyByEntryId.get(entry.id);
+                  return (
+                    <li key={entry.id} className="flex items-center justify-between gap-2 py-2">
+                      <span className="flex items-center gap-2">
+                        <span className="font-semibold">{entry.dogName}</span>
+                        {sharesHandler && (
+                          <span className="text-xs font-medium text-primary">Same handler</span>
+                        )}
+                      </span>
+                      <span className="flex items-center gap-1">
+                        {groupKey && (
+                          <Button
+                            type="button"
+                            variant={groupKey === focusedKey ? 'secondary' : 'outline'}
+                            size="sm"
+                            className="min-h-11"
+                            aria-label={`Open entry form for ${entry.dogName}`}
+                            onClick={() => onOpenForm(groupKey)}
+                          >
+                            Open entry form
+                          </Button>
+                        )}
+                        <EntryRowActionMenu entry={entry} onOpenEditEntry={onOpenEditEntry} />
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </section>
+      ))}
+    </div>
+  );
+}

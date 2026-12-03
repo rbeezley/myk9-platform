@@ -42,6 +42,19 @@ function entry(
   };
 }
 
+function sharedClass(id: string): EntryManagementEntry['classes'] {
+  return [
+    {
+      id,
+      classId: 'class-shared',
+      name: 'Container Novice A',
+      number: 'CN-A',
+      fee: 25,
+      status: 'entered',
+    },
+  ];
+}
+
 describe('groupEntriesByShowRegistration', () => {
   it('renders one registration group while preserving each child Entry handler', () => {
     const groups = groupEntriesByShowRegistration([
@@ -258,8 +271,24 @@ describe('groupEntriesByShowRegistration', () => {
 
   it('lists exactly the forms holding the entries a link names, and marks those dogs (MYK9-2704)', () => {
     const groups = groupEntriesByShowRegistration([
-      entry({ id: 'a1', registrationId: 'reg-a', dogId: 'dog-a1', dogName: 'Biscuit' }),
-      entry({ id: 'a2', registrationId: 'reg-a', dogId: 'dog-a2', dogName: 'Pepper' }),
+      entry({
+        id: 'a1',
+        registrationId: 'reg-a',
+        dogId: 'dog-a1',
+        dogName: 'Biscuit',
+        classes: sharedClass('a1'),
+        entryStatus: EntryStatus.ACCEPTED,
+        rawEntryStatus: 'accepted',
+      }),
+      entry({
+        id: 'a2',
+        registrationId: 'reg-a',
+        dogId: 'dog-a2',
+        dogName: 'Pepper',
+        classes: sharedClass('a2'),
+        entryStatus: EntryStatus.ACCEPTED,
+        rawEntryStatus: 'accepted',
+      }),
       entry({ id: 'b1', registrationId: 'reg-b', dogId: 'dog-b1', dogName: 'Other' }),
     ]);
 

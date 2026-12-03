@@ -11,6 +11,8 @@ import { useJuniorDeclaredEntryIds } from '@/hooks/useJuniorDeclaredEntryIds';
 import type { useEntryManagementCockpit } from '@/hooks/useEntryManagementCockpit';
 import { useEntryDecisionLifecycleEmails } from '@/features/lifecycle-emails';
 import { EntryRegistrationQueue } from './EntryRegistrationQueue';
+import { HandlerClashLanding } from './HandlerClashLandingList';
+import { buildHandlerClashLanding } from './handlerClashLanding';
 import { describeEmptyEntryQueue } from './entryQueueEmptyState';
 import { TableSkeleton } from '@/components/common/SkeletonLoaders';
 import { getEntryRegistrationRowId } from './showRegistrationProjection';
@@ -213,6 +215,28 @@ export function EntryManagementCockpit({
     onBulkStatusChange,
   });
 
+  // A link that names dogs (the Finish list's handler line, MYK9-2704) lands on exactly those dogs.
+  const namedDogs = cockpit.state.entryIds.length > 0 && !cockpit.state.search.trim();
+  const clashLanding = useMemo(
+    () =>
+      namedDogs
+        ? buildHandlerClashLanding(
+            cockpit.groups.flatMap(group => group.entries),
+            new Set(cockpit.state.entryIds)
+          )
+        : [],
+    [namedDogs, cockpit.groups, cockpit.state.entryIds]
+  );
+  const groupKeyByEntryId = useMemo(
+    () =>
+      new Map(
+        cockpit.effectiveGroups.flatMap(group =>
+          group.entries.map(item => [item.id, group.groupKey] as const)
+        )
+      ),
+    [cockpit.effectiveGroups]
+  );
+
   const selectedEntries = cockpit.selection.selectedItems.flatMap(group => group.entries);
   const showQueue = !responsive.compact || !responsive.detailOpen;
   const showDetail = !responsive.compact || responsive.detailOpen;
@@ -309,7 +333,17 @@ export function EntryManagementCockpit({
           </div>
         )}
 
-        {showQueue && !trialScopePending && (
+        {showQueue && !trialScopePending && namedDogs && (
+          <HandlerClashLanding
+            classes={clashLanding}
+            groupKeyByEntryId={groupKeyByEntryId}
+            focusedKey={focusedKey}
+            onOpenForm={cockpit.setFocus}
+            onOpenEditEntry={onOpenEditEntry}
+          />
+        )}
+
+        {showQueue && !trialScopePending && !namedDogs && (
           <EntryRegistrationQueue
             groups={cockpit.page.items}
             focusedKey={focusedKey}

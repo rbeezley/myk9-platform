@@ -21,6 +21,7 @@ import { Toaster, toast, useSonner } from 'sonner';
 import { useActionBarStore, selectReservedBottom } from '@/store/actionBarStore';
 import { TOAST_GAP_PX } from './toastGeometry';
 import { TOAST_BUTTON_CLASSES } from './toasterButtonClasses';
+import { survivesPageChange } from './toastScope';
 
 /**
  * A toast raised within this window of a navigation is treated as feedback
@@ -33,9 +34,6 @@ import { TOAST_BUTTON_CLASSES } from './toasterButtonClasses';
  * to opt in.
  */
 const NAVIGATION_FEEDBACK_GRACE_MS = 1500;
-
-/** Id family that failedWriteNotice and ReplicationSyncProvider give failed-write toasts. */
-const FAILED_WRITE_TOAST_ID_PREFIX = 'sync-failed:';
 
 export function AppToaster() {
   const reservedBottom = useActionBarStore(selectReservedBottom);
@@ -55,11 +53,11 @@ export function AppToaster() {
     const now = Date.now();
     const liveIds = new Set(toasts.map(t => t.id));
     for (const t of toasts) {
-      // INTENT: the "could not be sent" notice (id family `sync-failed:`)
-      // stays until the person presses Try again or Discard, so it is never
-      // tracked and never swept as stale on a page change. Other toasts, even
-      // with `duration: Infinity`, still clear.
-      if (typeof t.id === 'string' && t.id.startsWith(FAILED_WRITE_TOAST_ID_PREFIX)) continue;
+      // INTENT: a notice waiting on a choice ("could not be sent", a score
+      // conflict, the update prompt) stays until the person acts, so it is
+      // never tracked and never swept as stale on a page change. Timed toasts
+      // and `page:` notices still clear.
+      if (survivesPageChange(t)) continue;
       if (!map.has(t.id)) map.set(t.id, now);
     }
     for (const id of [...map.keys()]) {

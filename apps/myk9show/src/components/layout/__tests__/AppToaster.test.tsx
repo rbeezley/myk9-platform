@@ -12,6 +12,7 @@ import { render, screen, waitFor, act } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { AppToaster } from '../AppToaster';
+import { PAGE_SCOPED_TOAST_ID_PREFIX } from '../toastScope';
 import { useActionBarStore } from '@/store/actionBarStore';
 
 beforeEach(() => {
@@ -153,14 +154,25 @@ describe('AppToaster', () => {
     dismiss.mockRestore();
   });
 
-  it('keeps a failed-write notice but clears other old toasts, infinite ones included', async () => {
+  it('keeps notices waiting on a choice but clears timed toasts and page-scoped notices', async () => {
     render(<Harness />);
     toast.error('Entry could not be sent', { id: 'sync-failed:m1', duration: Infinity });
-    toast.warning('Checkout warning', { id: 'checkout-warning', duration: Infinity });
+    toast.warning('Score conflict', { id: 'conflict:e1', duration: Infinity });
+    toast.error('Still offline', { id: 'sync-failed:m1:why' });
+    toast.warning('Checkout warning', {
+      id: `${PAGE_SCOPED_TOAST_ID_PREFIX}waitlist-spot-opened`,
+      duration: Infinity,
+    });
     toast('Ordinary note');
-    expect(await screen.findByText('Entry could not be sent')).toBeInTheDocument();
-    expect(await screen.findByText('Ordinary note')).toBeInTheDocument();
-    expect(await screen.findByText('Checkout warning')).toBeInTheDocument();
+    for (const text of [
+      'Entry could not be sent',
+      'Score conflict',
+      'Still offline',
+      'Checkout warning',
+      'Ordinary note',
+    ]) {
+      expect(await screen.findByText(text)).toBeInTheDocument();
+    }
 
     const realNow = Date.now;
     vi.spyOn(Date, 'now').mockImplementation(() => realNow() + 5_000);
@@ -169,12 +181,15 @@ describe('AppToaster', () => {
     screen.getByRole('button', { name: 'go' }).click();
     await screen.findByText('page b');
 
-    expect(dismiss).toHaveBeenCalledTimes(2);
-    expect(dismiss).toHaveBeenCalledWith('checkout-warning');
+    expect(dismiss).toHaveBeenCalledTimes(3);
+    expect(dismiss).toHaveBeenCalledWith(`${PAGE_SCOPED_TOAST_ID_PREFIX}waitlist-spot-opened`);
+    expect(dismiss).toHaveBeenCalledWith('sync-failed:m1:why');
     expect(dismiss).not.toHaveBeenCalledWith('sync-failed:m1');
+    expect(dismiss).not.toHaveBeenCalledWith('conflict:e1');
     await waitFor(() => expect(screen.queryByText('Ordinary note')).not.toBeInTheDocument());
     await waitFor(() => expect(screen.queryByText('Checkout warning')).not.toBeInTheDocument());
     expect(screen.getByText('Entry could not be sent')).toBeInTheDocument();
+    expect(screen.getByText('Score conflict')).toBeInTheDocument();
   });
 
   it('keeps a toast raised on the initial render', async () => {

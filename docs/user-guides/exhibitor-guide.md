@@ -25,9 +25,9 @@ If you're coming from paper entries or mySWT, the main change is that entries, p
 
 No account needed to browse. On myK9Show, click **Find a show**. If you are signed in, tap **Enter a Show** at the top of **My Shows** to get there.
 
-![E-01: Shows list — upcoming shows with "Accepting Entries" and "Closes in N days" badges](../screenshots/E-01.png)
+![E-01: Shows list — an upcoming show with an "Accepting Entries" badge](../screenshots/E-01.png)
 
-**Find Shows** lists upcoming shows, soonest first. Search by name, place or registry, or click a month to see only that month's shows. **Map** shows each show at its venue; a show without a venue location is only in the list.
+**Find Shows** lists upcoming shows, soonest first. Search by name, place or registry, or click a month to see only that month's shows. **Map** shows only shows whose venue has a map pin; the other views list every show.
 
 Each show card shows the name, club, dates, venue, entry fee, registry and entry status:
 

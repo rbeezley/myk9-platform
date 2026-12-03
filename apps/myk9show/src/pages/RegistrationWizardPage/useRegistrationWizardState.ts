@@ -614,8 +614,10 @@ export function useRegistrationWizardState() {
   });
 
   // Default each entry's handler when the class selections change: the dog's handler on this
-  // show, else its owner (MYK9-2695). Waits for the show's handlers (null while read), so an owner
-  // default is never written first. The derived key fires the effect only when entries change.
+  // show, else its owner (MYK9-2695). Waits for the show's handlers (null while read). The mode is
+  // 'exhibitor' while RBAC loads, so a default written then (never edited) is upgraded once the
+  // staff mode reads them. The derived key fires the effect only when entries change.
+  const autoHandlerDefaults = useRef(new WeakSet<HandlerInfo>());
   const autoAssignHandler = currentWorkflowConfig.smartDefaults.autoAssignHandler;
   const showHandlers = useShowHandlersByDog(
     showId,
@@ -631,7 +633,9 @@ export function useRegistrationWizardState() {
   );
   useEffect(() => {
     if (classSelections.length === 0 || !autoAssignHandler || showHandlers === null) return;
-    setHandlerAssignments(prev => autoAssignHandlers(prev, classSelections, dogs, showHandlers));
+    setHandlerAssignments(prev =>
+      autoAssignHandlers(prev, classSelections, dogs, showHandlers, autoHandlerDefaults.current)
+    );
     // classSelectionsKey is derived from classSelections — captures entry changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [classSelectionsKey, dogs, autoAssignHandler, showHandlers]);

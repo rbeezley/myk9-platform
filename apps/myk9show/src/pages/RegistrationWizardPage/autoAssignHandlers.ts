@@ -73,11 +73,20 @@ export function handlersFromShowEntries(
   return handlers;
 }
 
+const sameHandler = (a: HandlerInfo, b: HandlerInfo): boolean =>
+  a.handlerId === b.handlerId && a.handlerName === b.handlerName && a.isOwner === b.isOwner;
+
+/**
+ * `autoDefaults` (optional) holds the assignment objects this function wrote. One still in place,
+ * by identity, was never edited (an edit writes a new object), so a later call may replace it
+ * when the show's handlers name someone else. Anything else already assigned is never replaced.
+ */
 export function autoAssignHandlers(
   prev: Record<string, HandlerInfo>,
   classSelections: ClassSelectionData[],
   dogs: HandlerCandidateDog[],
-  showHandlers: ShowHandlersByDog = new Map()
+  showHandlers: ShowHandlersByDog = new Map(),
+  autoDefaults?: WeakSet<HandlerInfo>
 ): Record<string, HandlerInfo> {
   const newAssignments = { ...prev };
   let hasNewAssignments = false;
@@ -102,8 +111,15 @@ export function autoAssignHandlers(
 
     selection.selectedClasses.forEach(cls => {
       const key = makeHandlerKey(selection.dogId, cls.classId);
-      if (!newAssignments[key]) {
-        newAssignments[key] = { ...handler };
+      const current = newAssignments[key];
+      // A default this function wrote earlier, still unedited, may be upgraded (MYK9-2695: the
+      // owner written while the role was resolving, before the show's handler was known).
+      const replaceable =
+        !!current && !!autoDefaults?.has(current) && !sameHandler(current, handler);
+      if (!current || replaceable) {
+        const written = { ...handler };
+        autoDefaults?.add(written);
+        newAssignments[key] = written;
         hasNewAssignments = true;
       }
     });

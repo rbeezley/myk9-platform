@@ -176,6 +176,53 @@ describe("handler from the dog's other entries on this show (MYK9-2695)", () => 
     expect(showHandlers.get('mabel')).toEqual({ handlerId: 'dan', handlerName: 'Dan Fox' });
   });
 
+  // Claude self-review on b4a0701e04: the mode is 'exhibitor' while RBAC loads, so the wizard
+  // writes the owner default with no show handlers, then reads them once the secretary mode lands.
+  it('upgrades its own owner default to Dan Fox when the show handlers arrive after RBAC', () => {
+    const autoDefaults = new WeakSet<HandlerInfo>();
+    const whileResolving = autoAssignHandlers({}, sundayNoviceA, [mabel], new Map(), autoDefaults);
+    expect(whileResolving[key]?.handlerId).toBe('cara');
+
+    const showHandlers = handlersFromShowEntries([
+      { dogId: 'mabel', handlerId: 'dan', handler: 'Dan Fox', entryStatus: 'confirmed' },
+    ]);
+    const asSecretary = autoAssignHandlers(
+      whileResolving,
+      sundayNoviceA,
+      [mabel],
+      showHandlers,
+      autoDefaults
+    );
+
+    expect(asSecretary[key]).toEqual({ handlerId: 'dan', handlerName: 'Dan Fox', isOwner: false });
+  });
+
+  it('never upgrades a handler someone chose, even the owner, after the show handlers arrive', () => {
+    const autoDefaults = new WeakSet<HandlerInfo>();
+    const whileResolving = autoAssignHandlers({}, sundayNoviceA, [mabel], new Map(), autoDefaults);
+    // A choice in the handler field writes a new object, though the values are the owner's.
+    const chosen = { ...whileResolving, [key]: { ...whileResolving[key]! } };
+    const showHandlers = handlersFromShowEntries([
+      { dogId: 'mabel', handlerId: 'dan', handler: 'Dan Fox', entryStatus: 'confirmed' },
+    ]);
+
+    expect(autoAssignHandlers(chosen, sundayNoviceA, [mabel], showHandlers, autoDefaults)).toBe(
+      chosen
+    );
+  });
+
+  it('returns the same reference when its own default already matches the show handler', () => {
+    const autoDefaults = new WeakSet<HandlerInfo>();
+    const showHandlers = handlersFromShowEntries([
+      { dogId: 'mabel', handlerId: 'dan', handler: 'Dan Fox', entryStatus: 'confirmed' },
+    ]);
+    const first = autoAssignHandlers({}, sundayNoviceA, [mabel], showHandlers, autoDefaults);
+
+    expect(autoAssignHandlers(first, sundayNoviceA, [mabel], showHandlers, autoDefaults)).toBe(
+      first
+    );
+  });
+
   it('ignores a soft-deleted entry (a reversed move-up keeps its entry status)', () => {
     const showHandlers = handlersFromShowEntries([
       {

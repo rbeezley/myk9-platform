@@ -4,6 +4,13 @@
  * Drives the REAL admin grant workflow (UserEditPanel → admin RPCs) against
  * the linked staging database, then verifies the exhibitor-facing truth on
  * Subscription, Pricing, and a premium dog capability between each transition.
+ *
+ * MYK9-2598: Premium is included for every account while
+ * `platform_settings.premium_included` is on, so the exhibitor sees the same
+ * thing at every step: Title Progress unlocked, `/pricing-page` on `/fees`,
+ * `/subscription` on `/account`. Granting and revoking still work and still
+ * record who and why; they have no visible effect for now. This spec does not
+ * set the switch off, and no paid-mode browser spec exists (plan, shape A).
  * Mutates staging data (grant + revoke for the e2e exhibitor, leaving only
  * truthful history rows), so this spec is NOT in the CI allowlist — run it
  * deliberately, and ONLY on a single project with a single worker:
@@ -20,6 +27,11 @@
  * Requires E2E_ADMIN_PASSWORD and E2E_DEMO_EXHIBITOR_PASSWORD in the env.
  */
 import { test, expect, type Page } from '@playwright/test';
+import {
+  expectNoPremiumLock,
+  expectPricingHandsOffToFees,
+  expectSubscriptionHandsOffToAccount,
+} from './helpers/premiumIncluded';
 import { signInAsTestUser } from './helpers/testUsers';
 
 const EVIDENCE_DIR = process.env.SLICE3B_EVIDENCE_DIR ?? 'test-results/slice3b-evidence';
@@ -82,38 +94,29 @@ async function openDogTitleProgress(page: Page) {
 }
 
 /**
- * Positive locked evidence: BlurGate's own chrome. The blurred children are
- * `aria-hidden`, so role-based queries only ever see the real section when it
- * is genuinely unlocked.
+ * Positive unlocked evidence: the real section's own action is reachable. The
+ * BlurGate children are `aria-hidden`, so a role query only finds "Log Result"
+ * when the section is genuinely unlocked.
  */
-async function expectTitleProgressLocked(page: Page) {
-  await expect(page.getByText('Premium Feature').first()).toBeVisible({ timeout: 20000 });
-  await expect(page.getByRole('button', { name: 'Upgrade to Premium' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Log Result' })).toHaveCount(0);
-}
-
-/** Positive unlocked evidence: the real section's own action is reachable. */
 async function expectTitleProgressUnlocked(page: Page) {
   await expect(page.getByRole('button', { name: 'Log Result' })).toBeVisible({ timeout: 20000 });
-  await expect(page.getByRole('button', { name: 'Upgrade to Premium' })).toHaveCount(0);
-  await expect(page.getByText('Premium Feature')).toHaveCount(0);
+  await expectNoPremiumLock(page);
 }
 
-/** Positive non-premium evidence on Subscription: a settled free/expired plan state. */
-async function expectSubscriptionNonPremium(page: Page) {
-  await expect(page.getByText(/Premium access ended|You're on the free plan/).first()).toBeVisible({
-    timeout: 20000,
-  });
-  await expect(page.getByText('Complimentary premium through')).toHaveCount(0);
-  await expect(page.getByText('Founding member premium through')).toHaveCount(0);
-}
+/**
+ * The exhibitor-facing truth while Premium is included, whatever the grant state:
+ * the paid surfaces hand off and the dog capability is unlocked.
+ */
+async function expectIncludedEverywhere(page: Page, shotPrefix: string) {
+  await expectSubscriptionHandsOffToAccount(page);
+  await shoot(page, `${shotPrefix}a-exhibitor-subscription-to-account`);
 
-/** Positive non-premium evidence on Pricing: the real checkout action is offered. */
-async function expectPricingOffersCheckout(page: Page) {
-  await expect(page.getByRole('button', { name: 'Subscribe Now' })).toBeVisible({
-    timeout: 20000,
-  });
-  await expect(page.getByRole('button', { name: /^You have .*Premium$/ })).toHaveCount(0);
+  await expectPricingHandsOffToFees(page);
+  await shoot(page, `${shotPrefix}b-exhibitor-pricing-to-fees`);
+
+  await openDogTitleProgress(page);
+  await expectTitleProgressUnlocked(page);
+  await shoot(page, `${shotPrefix}c-exhibitor-dog-title-progress-included`);
 }
 
 test.describe.configure({ mode: 'serial' });
@@ -126,20 +129,9 @@ test.describe('Slice 3B: free -> complimentary -> revoked transition', () => {
     );
   });
 
-  test('exhibitor starts on the truthful free state', async ({ page }) => {
+  test('exhibitor with no grant has Premium included', async ({ page }) => {
     await signInAsTestUser(page, 'DEMO_EXHIBITOR');
-
-    await page.goto('/subscription');
-    await expectSubscriptionNonPremium(page);
-    await shoot(page, '00a-exhibitor-subscription-free');
-
-    await page.goto('/pricing-page');
-    await expectPricingOffersCheckout(page);
-    await shoot(page, '00b-exhibitor-pricing-free');
-
-    await openDogTitleProgress(page);
-    await expectTitleProgressLocked(page);
-    await shoot(page, '00c-exhibitor-dog-title-progress-locked');
+    await expectIncludedEverywhere(page, '00');
   });
 
   test('admin grants complimentary Premium to the e2e exhibitor', async ({ page }) => {
@@ -174,34 +166,12 @@ test.describe('Slice 3B: free -> complimentary -> revoked transition', () => {
     await shoot(page, '02-admin-history-active-grant');
   });
 
-  test('exhibitor sees truthful complimentary Premium', async ({ page }) => {
+  test('a granted exhibitor sees the same included state', async ({ page }) => {
     await signInAsTestUser(page, 'DEMO_EXHIBITOR');
 
-    await page.goto('/subscription');
-    await expect(page.getByText('Complimentary Premium').first()).toBeVisible({
-      timeout: 20000,
-    });
-    // Grants never expose Stripe billing management.
-    await expect(page.getByRole('button', { name: /manage billing|customer portal/i })).toHaveCount(
-      0
-    );
-    await shoot(page, '03-exhibitor-subscription-complimentary');
-
-    await page.goto('/pricing-page');
-    await expect(page.getByRole('button', { name: 'You have Complimentary Premium' })).toBeVisible({
-      timeout: 20000,
-    });
-    await shoot(page, '04-exhibitor-pricing-current-access');
-  });
-
-  test('a granted exhibitor sees an unlocked premium dog capability', async ({ page }) => {
-    await signInAsTestUser(page, 'DEMO_EXHIBITOR');
-
-    // Slice 3B's headline behavior: the grant — not a Stripe subscription —
-    // unlocks the account-Premium dog capabilities.
-    await openDogTitleProgress(page);
-    await expectTitleProgressUnlocked(page);
-    await shoot(page, '04b-exhibitor-dog-title-progress-unlocked');
+    // A grant is not a paid subscription, so it exposes no Billing or Stripe
+    // management: /subscription still hands off to /account.
+    await expectIncludedEverywhere(page, '03');
   });
 
   test('admin revokes the grant with a reason', async ({ page }) => {
@@ -223,19 +193,8 @@ test.describe('Slice 3B: free -> complimentary -> revoked transition', () => {
     await shoot(page, '05-admin-history-revoked');
   });
 
-  test('exhibitor is truthfully back to non-premium', async ({ page }) => {
+  test('a revoked grant leaves Premium included', async ({ page }) => {
     await signInAsTestUser(page, 'DEMO_EXHIBITOR');
-
-    await page.goto('/subscription');
-    await expectSubscriptionNonPremium(page);
-    await shoot(page, '06-exhibitor-subscription-after-revoke');
-
-    await page.goto('/pricing-page');
-    await expectPricingOffersCheckout(page);
-    await shoot(page, '07-exhibitor-pricing-after-revoke');
-
-    await openDogTitleProgress(page);
-    await expectTitleProgressLocked(page);
-    await shoot(page, '08-exhibitor-dog-title-progress-relocked');
+    await expectIncludedEverywhere(page, '06');
   });
 });

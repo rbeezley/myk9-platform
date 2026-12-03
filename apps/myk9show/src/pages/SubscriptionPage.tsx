@@ -1,16 +1,17 @@
 import { motion } from 'framer-motion';
 import { useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { SubscriptionManager } from '@/components/subscription/SubscriptionManager';
 import { Card, CardContent } from '@/components/ui/card';
-import { CreditCard, Crown, Star, Award, CheckCircle } from 'lucide-react';
+import { CreditCard, Crown, Star, Award, CheckCircle, Loader2 } from 'lucide-react';
 import { useSubscriptionGate } from '@/hooks/useSubscriptionGate';
 
 export default function SubscriptionPage() {
   // Both values come from the entitlement resolver via the gate — the founding
   // end date used to be read straight off `people.early_adopter_until`, which
   // no longer exists (task 8.2).
-  const { isEarlyAdopter, foundingUntil } = useSubscriptionGate();
+  const { isEarlyAdopter, foundingUntil, premiumIncluded, hasPaidSubscription, isLoading } =
+    useSubscriptionGate();
   const [searchParams] = useSearchParams();
   // Stripe checkout redirects here with ?checkout=success after payment.
   const justCheckedOut = searchParams.get('checkout') === 'success';
@@ -23,6 +24,24 @@ export default function SubscriptionPage() {
     sessionStorage.removeItem('postCheckoutReturnTo');
     return stored && stored.startsWith('/') ? stored : null;
   });
+
+  // MYK9-2598: while the premium_included switch is on there is nothing to buy
+  // or manage, so the page hands off to /account unless the account still has
+  // a paid subscription (which keeps its billing controls to cancel it).
+  if (premiumIncluded === null || (premiumIncluded === true && isLoading)) {
+    return (
+      <div
+        role="status"
+        aria-label="Loading subscription"
+        className="flex min-h-[50vh] items-center justify-center"
+      >
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-hidden="true" />
+      </div>
+    );
+  }
+  if (premiumIncluded === true && !hasPaidSubscription) {
+    return <Navigate to="/account" replace />;
+  }
 
   return (
     <motion.div

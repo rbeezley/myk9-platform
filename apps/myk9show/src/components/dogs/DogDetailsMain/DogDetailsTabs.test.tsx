@@ -71,6 +71,8 @@ function setFree() {
     isInTrial: false,
     isEarlyAdopter: false,
     foundingUntil: null,
+    premiumIncluded: false,
+    hasPaidSubscription: false,
     isLoading: false,
   });
 }
@@ -84,6 +86,8 @@ function setPremium() {
     isInTrial: false,
     isEarlyAdopter: false,
     foundingUntil: null,
+    premiumIncluded: false,
+    hasPaidSubscription: false,
     isLoading: false,
   });
 }
@@ -98,6 +102,8 @@ function setUntrustedPremium() {
     isInTrial: false,
     isEarlyAdopter: false,
     foundingUntil: null,
+    premiumIncluded: false,
+    hasPaidSubscription: false,
     isLoading: false,
   });
 }

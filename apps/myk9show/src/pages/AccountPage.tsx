@@ -51,6 +51,7 @@ import {
 import type { Section, NavGroup } from './AccountPage.types';
 import type { PreferencesUpdate } from '@/types/user-preferences';
 import { FormSkeleton } from '@/components/common/SkeletonLoaders';
+import { useSubscriptionGate } from '@/hooks/useSubscriptionGate';
 
 const NON_PREF_SECTIONS: ReadonlySet<Section> = new Set(['profile', 'billing', 'delete']);
 
@@ -111,12 +112,16 @@ function preferenceFailureMessage(error: unknown, fixed: string): string {
 /**
  * Storage (clearing this device's saved copy) is a staff tool. An exhibitor-only account never
  * sees it, so a deep link to it falls back to the default section (MYK9-1818).
+ * Plan & billing is hidden while the premium_included switch is on, unless the account has a
+ * paid subscription (MYK9-2598); a deep link to it falls back the same way.
  */
-function navGroupsFor(hideStorage: boolean): NavGroup[] {
-  if (!hideStorage) return NAV_GROUPS;
+function navGroupsFor(hideStorage: boolean, hideBilling: boolean): NavGroup[] {
+  if (!hideStorage && !hideBilling) return NAV_GROUPS;
   return NAV_GROUPS.map(group => ({
     ...group,
-    items: group.items.filter(item => item.key !== 'data'),
+    items: group.items.filter(
+      item => !(hideStorage && item.key === 'data') && !(hideBilling && item.key === 'billing')
+    ),
   }));
 }
 
@@ -132,7 +137,12 @@ export default function AccountPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { getUserRoles } = useAuthContext();
   const hideStorage = isExhibitorOnlyRoles(getUserRoles());
-  const navGroups = useMemo(() => navGroupsFor(hideStorage), [hideStorage]);
+  const { premiumIncluded, hasPaidSubscription } = useSubscriptionGate();
+  const hideBilling = premiumIncluded === true && !hasPaidSubscription;
+  const navGroups = useMemo(
+    () => navGroupsFor(hideStorage, hideBilling),
+    [hideStorage, hideBilling]
+  );
   const location = useLocation();
   const navigate = useNavigate();
   const [active, setActive] = useState<Section>(
@@ -321,7 +331,10 @@ export default function AccountPage() {
 
   // Storage is never drawn for an exhibitor-only account, whatever `active` still says while the
   // fallback effect catches up.
-  const visible: Section = active === 'data' && hideStorage ? 'profile' : active;
+  const visible: Section =
+    (active === 'data' && hideStorage) || (active === 'billing' && hideBilling)
+      ? 'profile'
+      : active;
 
   const activeLabel =
     navGroups.flatMap(group => group.items).find(item => item.key === visible)?.label ?? 'Account';

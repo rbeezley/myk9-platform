@@ -10,7 +10,8 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { fetchOwnEntitlementContext } from '@/services/database/entitlement/context';
-import { resolveEntitlement } from './resolveEntitlement';
+import { includedEntitlement, resolveEntitlement } from './resolveEntitlement';
+import { usePremiumIncluded } from './usePremiumIncluded';
 import type { EffectiveEntitlement } from './types';
 
 /** Shared prefix for every account's entitlement query. */
@@ -51,9 +52,17 @@ export interface UseEntitlementResult {
   isTrusted: boolean;
   /** The ONLY value that may authorize a Premium create/update. False when untrusted or absent. */
   canAuthorizePremium: boolean;
-  /** Neutral loading state: true only before any result (trusted or not) has ever loaded. */
+  /**
+   * Neutral loading state: true only before any result (trusted or not) has ever loaded,
+   * or, signed in, while the `premium_included` switch is still unknown.
+   */
   isLoading: boolean;
   isError: boolean;
+  /**
+   * The site-wide `premium_included` switch (MYK9-2598): a fresh read, else the
+   * device's remembered answer, else false after a failed read; null while unknown.
+   */
+  premiumIncluded: boolean | null;
   refetch: () => void;
 }
 
@@ -71,6 +80,8 @@ export function useEntitlement(): UseEntitlementResult {
   // timeout, never during render). Guarantees a re-render at the boundary so
   // canAuthorizePremium flips to false even if the refetch fails.
   const [expiredBoundary, setExpiredBoundary] = useState<string | null>(null);
+  const { included: premiumIncluded, readAt: switchReadAt } = usePremiumIncluded();
+  const signedIn = !!user?.id;
 
   const query = useQuery({
     queryKey,
@@ -82,20 +93,25 @@ export function useEntitlement(): UseEntitlementResult {
   });
 
   // query.data is referentially stable across failed refetches, so this only
-  // recomputes when a new context actually lands.
-  const effective = useMemo(
+  // recomputes when a new context actually lands or the switch changes.
+  const resolved = useMemo(
     () =>
-      query.data ? resolveEntitlement(query.data, { maxStaleMs: ENTITLEMENT_MAX_STALE_MS }) : null,
-    [query.data]
+      query.data
+        ? resolveEntitlement(query.data, {
+            maxStaleMs: ENTITLEMENT_MAX_STALE_MS,
+            premiumIncluded: premiumIncluded === true,
+          })
+        : null,
+    [query.data, premiumIncluded]
   );
-  const trustedUntil = effective?.trustedUntil ?? null;
+  const trustedUntil = resolved?.trustedUntil ?? null;
 
   // Trust is a SERVER-relative interval (trustedUntil - evaluatedAt), anchored
   // to the local instant the result was received (React Query's dataUpdatedAt).
   // Never mix the server timestamp with the device clock directly: a skewed
   // client would otherwise extend or truncate trust arbitrarily.
-  const serverTrustIntervalMs = effective
-    ? Math.max(0, Date.parse(effective.trustedUntil) - Date.parse(effective.evaluatedAt))
+  const serverTrustIntervalMs = resolved
+    ? Math.max(0, Date.parse(resolved.trustedUntil) - Date.parse(resolved.evaluatedAt))
     : null;
   const localDeadlineMs =
     serverTrustIntervalMs != null && query.dataUpdatedAt > 0
@@ -138,14 +154,37 @@ export function useEntitlement(): UseEntitlementResult {
   }, [trustedUntil, localDeadlineMs, serverTrustIntervalMs, queryClient, queryKey]);
 
   const boundaryPassed = boundaryPassedNow || expiredBoundary === trustedUntil;
-  const isTrusted = !!effective && !boundaryPassed;
+  const contextTrusted = !!resolved && !boundaryPassed;
+
+  // MYK9-2598: while the switch is on, the account's own context is not needed
+  // to know it has Premium. When that read is missing or no longer trusted
+  // (offline at a show), the switch alone yields 'included', so no lock appears.
+  // The server still decides every write.
+  const scoredShowCount = query.data?.scored_show_count ?? null;
+  const includedFallback = useMemo(
+    () =>
+      signedIn && premiumIncluded === true && switchReadAt
+        ? includedEntitlement({
+            evaluatedAt: switchReadAt,
+            maxStaleMs: ENTITLEMENT_MAX_STALE_MS,
+            scoredShowCount,
+            foundingGrant: null,
+          })
+        : null,
+    [signedIn, premiumIncluded, switchReadAt, scoredShowCount]
+  );
+  const effective = contextTrusted ? resolved : (includedFallback ?? resolved);
+  const isTrusted = contextTrusted || includedFallback !== null;
+  // Neutral until the switch is known too, so a lock never flashes before it.
+  const switchPending = signedIn && premiumIncluded === null;
 
   return {
     effective,
     isTrusted,
     canAuthorizePremium: isTrusted && effective?.tier === 'premium',
-    isLoading: query.isLoading,
+    isLoading: (query.isLoading && includedFallback === null) || switchPending,
     isError: query.isError,
+    premiumIncluded,
     refetch: () => {
       void query.refetch();
     },

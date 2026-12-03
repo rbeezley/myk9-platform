@@ -43,6 +43,7 @@ const SOURCE_LABEL: Record<Exclude<EntitlementSource, 'none'>, string> = {
   paid: 'Premium',
   founding: 'Founding Member Premium',
   complimentary: 'Complimentary Premium',
+  included: 'Premium',
 };
 
 /** Human wording for the real Stripe subscription status. */
@@ -331,7 +332,9 @@ function SubscriptionStatus({ effective }: { effective: EffectiveEntitlement | n
           </div>
           <Badge className="bg-success/10 text-success">Active</Badge>
         </div>
-        {source === 'paid' ? (
+        {source === 'included' || effective.endsAt === null ? (
+          <p className="text-sm text-muted-foreground">Premium is included with your account.</p>
+        ) : source === 'paid' ? (
           <p className="text-sm text-muted-foreground">
             Renews {new Date(effective.endsAt).toLocaleDateString()}.
           </p>

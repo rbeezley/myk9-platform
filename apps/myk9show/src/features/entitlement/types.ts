@@ -5,8 +5,12 @@
 // union on `status` so combinations like tier:'premium' + status:'expired' are
 // unrepresentable at the type level.
 
-/** Account-level Premium source. 'none' when no source is currently active. */
-export type EntitlementSource = 'paid' | 'founding' | 'complimentary' | 'none';
+/**
+ * Account-level Premium source. 'none' when no source is currently active.
+ * 'included' means the site-wide `platform_settings.premium_included` switch is
+ * on (MYK9-2598): every account has Premium, with no end date and no billing.
+ */
+export type EntitlementSource = 'paid' | 'founding' | 'complimentary' | 'included' | 'none';
 
 /**
  * The existing first-three-scored-shows trial, scoped to Premium Analytics
@@ -49,6 +53,18 @@ export interface EffectiveEntitlementActive extends EffectiveEntitlementBase {
   canManageBilling: boolean;
 }
 
+/**
+ * Premium because the `premium_included` switch is on (MYK9-2598). Ranks below
+ * an active paid subscription and an active grant, above expired and free.
+ */
+export interface EffectiveEntitlementIncluded extends EffectiveEntitlementBase {
+  tier: 'premium';
+  status: 'active';
+  source: 'included';
+  endsAt: null;
+  canManageBilling: false;
+}
+
 export interface EffectiveEntitlementExpired extends EffectiveEntitlementBase {
   tier: 'free';
   status: 'expired';
@@ -74,7 +90,10 @@ export interface EffectiveEntitlementFree extends EffectiveEntitlementBase {
 }
 
 export type EffectiveEntitlement =
-  EffectiveEntitlementActive | EffectiveEntitlementExpired | EffectiveEntitlementFree;
+  | EffectiveEntitlementActive
+  | EffectiveEntitlementIncluded
+  | EffectiveEntitlementExpired
+  | EffectiveEntitlementFree;
 
 /** Scored-show count boundary for the Premium Analytics trial. */
 export const TRIAL_SHOW_LIMIT = 3;

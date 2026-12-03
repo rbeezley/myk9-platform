@@ -6,6 +6,12 @@
  * entries there are, where Premium comes from, and what the user can do next.
  * This walk reads each surface's OWN indicator and asserts they agree.
  *
+ * MYK9-2598: while `platform_settings.premium_included` is on, Premium is
+ * included for every account. The Premium answer is then the same everywhere:
+ * no lock on the dog page, `/subscription` hands off to `/account` (no paid
+ * subscription) and `/pricing-page` hands off to `/fees`. This spec does not
+ * set the switch off; paid mode keeps its unit and SQL tests (plan, shape A).
+ *
  * READ-ONLY. It signs in, looks, and writes an evidence JSON. It creates,
  * edits and deletes nothing, so it needs no shared-system approval.
  *
@@ -43,19 +49,11 @@ const EVIDENCE_DIR = process.env.SLICE5_EVIDENCE_DIR ?? 'test-results/slice5-evi
  */
 const SEED = {
   /**
-   * Free TIER, but an active complimentary GRANT (2026-07-25 → 2026-10-23),
-   * issued through admin_grant_entitlement for tasks 7.3/7.4 so the Premium
-   * states and unlocked record forms are reachable. Five grants total: this
-   * one active, plus four revoked ones from the Slice 3B transition walk that
-   * remain as history.
-   *
-   * Entitlement is therefore 'complimentary', NOT the tier — the whole point
-   * of the grant model is that a free-tier account can hold real Premium
-   * access. When this grant lapses the account reverts to 'expired' and this
-   * fixture must be updated with it.
+   * Free TIER, no paid subscription. Its complimentary grants (tasks 7.3/7.4 and
+   * the Slice 3B walk) are history. Premium comes from the included switch
+   * (MYK9-2598), so every surface must say the user HAS Premium and none may
+   * offer to sell it.
    */
-  entitlement: 'complimentary',
-  /** Both surfaces must agree the user currently HAS Premium. */
   hasActivePremium: true,
   /** Dog carrying the widest status spread (paid, refunded, waived, confirmed). */
   dogId: 'dededede-0000-0000-0000-000000000041',
@@ -150,39 +148,28 @@ test.describe('Slice 5: cross-surface reconciliation', () => {
     expect(dogBody, `Seeded dog "${SEED.dogName}" not rendered — fixture drift`).toContain(
       SEED.dogName
     );
+    // BlurGate's chrome and the Title Progress teaser are the dog page's lock.
+    record.dogShowsPremiumLock = /Premium Feature|Upgrade to Premium|Upgrade to unlock/.test(
+      dogBody
+    );
     await page.screenshot({ path: `${EVIDENCE_DIR}/dog-activity.png`, fullPage: true });
 
     // --- Subscription -------------------------------------------------------
+    // No paid subscription, so the address hands off to Account.
     await page.goto('/subscription');
+    await expect(page).toHaveURL(/\/account(?:[/?#]|$)/, { timeout: 20000 });
     await settle(page);
-    const subBody = (await page.locator('body').textContent()) ?? '';
-    // SubscriptionStatus renders SOURCE_LABEL for an active grant, "Premium
-    // access ended" when expired, and the "You're on the free plan." copy
-    // otherwise. Order matters: the free copy also contains the word "Premium".
-    record.subscriptionEntitlement = /You're on the free plan\./.test(subBody)
-      ? 'free'
-      : /Premium access ended/.test(subBody)
-        ? 'expired'
-        : /Complimentary Premium/.test(subBody)
-          ? 'complimentary'
-          : /Founding Member Premium/.test(subBody)
-            ? 'founding'
-            : 'paid';
+    record.subscriptionLandsOn = new URL(page.url()).pathname;
     await page.screenshot({ path: `${EVIDENCE_DIR}/subscription.png`, fullPage: true });
 
     // --- Pricing ------------------------------------------------------------
+    // Nothing can be bought, so the address hands off to Fees.
     await page.goto('/pricing-page');
+    await expect(page).toHaveURL(/\/fees(?:[?#]|$)/, { timeout: 20000 });
     await settle(page);
+    record.pricingLandsOn = new URL(page.url()).pathname;
     const pricingBody = (await page.locator('body').textContent()) ?? '';
-    // PricingPage swaps the Premium CTA for CURRENT_ACCESS_LABEL[activeSource]
-    // once a TRUSTED entitlement says the user already has access.
-    record.pricingEntitlement = /You have Complimentary Premium/.test(pricingBody)
-      ? 'complimentary'
-      : /You have Founding Member Premium/.test(pricingBody)
-        ? 'founding'
-        : /You have Premium/.test(pricingBody)
-          ? 'paid'
-          : 'free';
+    record.pricingOffersCheckout = /Subscribe Now/.test(pricingBody);
     await page.screenshot({ path: `${EVIDENCE_DIR}/pricing.png`, fullPage: true });
 
     writeFileSync(
@@ -211,20 +198,16 @@ test.describe('Slice 5: cross-surface reconciliation', () => {
       `My Payments claims ${paymentsDueCents} cents due but offers action "${record.paymentsAction}"`
     ).toBe((paymentsDueCents ?? 0) > 0 ? 'pay' : 'none');
 
-    // Entitlement source. Subscription reports the precise lifecycle state;
-    // Pricing only distinguishes "already has access" from "can subscribe".
-    // Compare each against the seeded truth in its own vocabulary, then assert
-    // the thing they must never disagree about: whether Premium is active now.
-    expect(record.subscriptionEntitlement).toBe(SEED.entitlement);
-
-    const subscriptionSaysActive = ['paid', 'founding', 'complimentary'].includes(
-      String(record.subscriptionEntitlement)
+    // Premium. The thing the surfaces must never disagree about is whether
+    // Premium is active now: with it included, the dog page shows no lock and
+    // neither paid address offers to sell it.
+    expect(record.dogShowsPremiumLock, 'Dog page shows a Premium lock').toBe(
+      !SEED.hasActivePremium
     );
-    const pricingSaysActive = record.pricingEntitlement !== 'free';
-    expect(
-      pricingSaysActive,
-      `Subscription active=${subscriptionSaysActive} but Pricing active=${pricingSaysActive}`
-    ).toBe(subscriptionSaysActive);
-    expect(subscriptionSaysActive).toBe(SEED.hasActivePremium);
+    expect(record.subscriptionLandsOn, '/subscription did not hand off to /account').toBe(
+      '/account'
+    );
+    expect(record.pricingLandsOn, '/pricing-page did not hand off to /fees').toBe('/fees');
+    expect(record.pricingOffersCheckout, 'Fees offered a subscription checkout').toBe(false);
   });
 });

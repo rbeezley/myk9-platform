@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Check, Crown } from 'lucide-react';
+import { Check, Crown, Loader2 } from 'lucide-react';
 import { products, annualPriceId } from '../stripe-config';
 import { createCheckoutSession } from '../lib/stripe';
 import { useAuthContext } from '@/hooks/useAuthContext';
@@ -9,15 +9,23 @@ import Footer from '../components/layout/Footer';
 import { logger } from '@/services/LoggingService';
 import { useEntitlement } from '@/features/entitlement/useEntitlement';
 import type { EntitlementSource } from '@/features/entitlement/types';
+import { usePremiumIncluded } from '@/features/entitlement/usePremiumIncluded';
+import {
+  isPremiumIncludedRefusal,
+  PREMIUM_INCLUDED_MESSAGE,
+} from '@/features/entitlement/premiumIncluded';
 
 const CURRENT_ACCESS_LABEL: Record<Exclude<EntitlementSource, 'none'>, string> = {
   paid: 'You have Premium',
   founding: 'You have Founding Member Premium',
   complimentary: 'You have Complimentary Premium',
+  included: 'Premium is included with your account',
 };
 
 // INTENT: Two tiers only — Free (results log) and Premium ($4.99/mo, all capabilities).
 // Per-person subscription, not per-dog.
+// This applies while the `premium_included` switch is off; while it is on, this page
+// sends every visitor to /fees and nothing can be bought (MYK9-2598).
 const tiers = [
   {
     name: 'Free',
@@ -60,7 +68,29 @@ const tiers = [
   },
 ];
 
+/**
+ * MYK9-2598: the page follows the `premium_included` switch. While it is unknown
+ * the plans never flash; while it is on, every visitor (signed in or out) goes
+ * to /fees, because nothing can be bought.
+ */
 export default function PricingPage() {
+  const { included } = usePremiumIncluded();
+  if (included === null) {
+    return (
+      <div
+        role="status"
+        aria-label="Loading pricing"
+        className="flex min-h-[50vh] items-center justify-center bg-background"
+      >
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-hidden="true" />
+      </div>
+    );
+  }
+  if (included) return <Navigate to="/fees" replace />;
+  return <PricingPlans />;
+}
+
+function PricingPlans() {
   const { user } = useAuthContext();
   const navigate = useNavigate();
   const location = useLocation();
@@ -114,6 +144,13 @@ export default function PricingPage() {
         }
         await createCheckoutSession(priceId, 'subscription');
       } catch (error) {
+        // The switch turned on while this page was open: the server refused,
+        // nobody was charged, and the fees page is the right place to land.
+        if (isPremiumIncludedRefusal(error)) {
+          toast.info(PREMIUM_INCLUDED_MESSAGE);
+          navigate('/fees', { replace: true });
+          return;
+        }
         logger.error('Failed to create checkout session:', 'pages', {}, error as Error);
         toast.error('Could not start checkout. Please try again.');
       } finally {

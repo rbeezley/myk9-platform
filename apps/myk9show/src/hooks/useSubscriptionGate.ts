@@ -42,6 +42,7 @@ export function useSubscriptionGate(options?: SubscriptionGateOptions) {
     isTrusted,
     canAuthorizePremium,
     isLoading: isEntitlementLoading,
+    premiumIncluded = null,
   } = useEntitlement();
 
   const rawTier: PlanType = profile?.subscription_tier ?? 'free';
@@ -70,7 +71,10 @@ export function useSubscriptionGate(options?: SubscriptionGateOptions) {
   /** Founding grant end date, for display. Null unless a founding grant is active. */
   const foundingUntil = foundingGrant?.endsAt ?? null;
 
+  // MYK9-2598: nobody is "trying" Premium while every account has it, or
+  // Analytics would offer a pricing link for something that is free.
   const isInTrial =
+    premiumIncluded !== true &&
     !isPaidPremium &&
     !isExpired &&
     options?.trialShowCount !== undefined &&
@@ -103,6 +107,9 @@ export function useSubscriptionGate(options?: SubscriptionGateOptions) {
     if (isProfileLoading || isEntitlementLoading || !newEffective) return;
 
     const newAccountPremium = newEffective.tier === 'premium';
+    // The legacy profile knows nothing of the premium_included switch, so an
+    // 'included' result disagreeing with it is expected, not a mismatch.
+    if (newEffective.source === 'included') return;
 
     if (legacyAccountPremium !== newAccountPremium) {
       logger.warn('useSubscriptionGate legacy/resolver mismatch', 'useSubscriptionGate', {
@@ -132,6 +139,13 @@ export function useSubscriptionGate(options?: SubscriptionGateOptions) {
     isEarlyAdopter,
     /** Founding grant end date for display; null unless founding is active. */
     foundingUntil,
+    /**
+     * The `premium_included` switch (MYK9-2598): true while every account has
+     * Premium, false in paid mode, null while still unknown.
+     */
+    premiumIncluded,
+    /** True only for an active paid subscription from a trusted read. */
+    hasPaidSubscription: isTrusted && newEffective?.source === 'paid',
     // Neutral until BOTH reads settle — consumers must not flash a lock/unlock.
     isLoading: isProfileLoading || isEntitlementLoading,
   } as const;

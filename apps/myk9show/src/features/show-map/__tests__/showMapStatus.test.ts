@@ -28,6 +28,21 @@ describe('showMapStatus', () => {
       ).toBeUndefined();
     });
 
+    it.each(['moved', 'not_accepted'])(
+      'a completed class whose only entry is %s owes no judge sign-off (MYK9-2705)',
+      entryStatus => {
+        expect(
+          classifyClassWrapUpStatus(makeClass('Completed'), [{ entry_status: entryStatus }])
+        ).toMatchObject({ value: 'class-ready-for-wrap-up' });
+      }
+    );
+
+    it('a completed class whose only entry is absent still owes the judge sign-off (MYK9-2705)', () => {
+      expect(
+        classifyClassWrapUpStatus(makeClass('Completed'), [{ entry_status: 'absent' }])
+      ).toMatchObject({ value: 'needs-judge-signature' });
+    });
+
     it('marks completed classes without closeout metadata as ready for wrap-up', () => {
       expect(classifyClassWrapUpStatus(makeClass('Complete'), [])).toMatchObject({
         value: 'class-ready-for-wrap-up',

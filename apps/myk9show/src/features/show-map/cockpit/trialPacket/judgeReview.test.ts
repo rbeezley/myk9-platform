@@ -5,6 +5,7 @@ import type { ResultsClassRow } from '@/features/results-tab/buildResultsClassRo
 import {
   REVIEW_PAGE_CAPACITY,
   buildJudgeReviews,
+  countsTowardJudgeProgress,
   judgeProgress,
   paginateReviewLines,
   reviewSummary,
@@ -196,5 +197,20 @@ describe('buildJudgeReviews element time', () => {
 
   it('leaves the class unflagged when no run has an element time', () => {
     expect(build([entry('1'), entry('2')]).showElementTime).toBe(false);
+  });
+});
+
+describe('countsTowardJudgeProgress', () => {
+  it('counts a class that takes a sign-off and has a judge', () => {
+    expect(countsTowardJudgeProgress({ takesJudgeSignOff: true, judgeName: 'Pat Donovan' })).toBe(
+      true
+    );
+  });
+
+  it('leaves out a class that takes no sign-off (confirmed empty, cancelled) or has no judge', () => {
+    expect(countsTowardJudgeProgress({ takesJudgeSignOff: false, judgeName: 'Pat Donovan' })).toBe(
+      false
+    );
+    expect(countsTowardJudgeProgress({ takesJudgeSignOff: true, judgeName: '' })).toBe(false);
   });
 });

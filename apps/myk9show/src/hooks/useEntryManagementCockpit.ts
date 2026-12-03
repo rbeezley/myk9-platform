@@ -27,6 +27,8 @@ interface UseEntryManagementCockpitOptions {
   state: EntryManagementCockpitState;
   trialClassIds?: readonly string[] | undefined;
   canValidateFocus?: boolean;
+  /** Groups the secretary confirmed share a handler (MYK9-2704); they are not marked. */
+  confirmedSharedHandlers?: ReadonlySet<string>;
 }
 
 const getGroupKey = (group: ShowRegistrationGroup) => group.groupKey;
@@ -44,6 +46,7 @@ export function useEntryManagementCockpit({
   state: urlState,
   trialClassIds,
   canValidateFocus = true,
+  confirmedSharedHandlers,
 }: UseEntryManagementCockpitOptions) {
   const [, setSearchParams] = useSearchParams();
   const classIds = useStableList(urlState.classIds);
@@ -75,6 +78,7 @@ export function useEntryManagementCockpit({
         search: state.search,
         classIds,
         entryIds,
+        ...(confirmedSharedHandlers ? { confirmedSharedHandlers } : {}),
         // Scope by trial ONLY when the trials' class ids are actually known.
         // `trialClassIds` is `undefined` when a classes query is pending,
         // paused (offline) or errored; passing `[]` there is an empty
@@ -84,7 +88,16 @@ export function useEntryManagementCockpit({
         ...(scopedTrialClassIds ? { trialClassIds: scopedTrialClassIds } : {}),
         pageIndex,
       }),
-    [groups, pageIndex, classIds, entryIds, queues, state.search, scopedTrialClassIds]
+    [
+      groups,
+      pageIndex,
+      classIds,
+      entryIds,
+      queues,
+      state.search,
+      scopedTrialClassIds,
+      confirmedSharedHandlers,
+    ]
   );
   const selection = useBulkSelection({
     items: builtPage.effectiveGroups,

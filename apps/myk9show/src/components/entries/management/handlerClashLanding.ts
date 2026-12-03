@@ -7,6 +7,7 @@
  */
 import {
   handlerClashKey,
+  readHandlerClashGroups,
   readHandlerClashes,
   type HandlerClashEntry,
 } from '@/features/show-closeout/handlerClash';
@@ -24,6 +25,10 @@ export interface HandlerClashLandingHandler {
   /** What the desk shows; never used to group. */
   handlerName: string;
   entries: HandlerClashLandingEntry[];
+  /** Names the dogs that share this handler now; null when fewer than two do (MYK9-2704). */
+  signature: string | null;
+  /** True once the secretary confirmed this exact group shares a handler on purpose. */
+  confirmed: boolean;
 }
 
 export interface HandlerClashLandingClass {
@@ -54,9 +59,10 @@ function toClashEntry(entry: EntryManagementEntry): HandlerClashEntry {
  */
 export function currentHandlerClashEntryIds(
   entries: readonly EntryManagementEntry[],
-  namedIds: ReadonlySet<string>
+  namedIds: ReadonlySet<string>,
+  confirmed?: ReadonlySet<string>
 ): Set<string> {
-  const counted = readHandlerClashes(entries.map(toClashEntry))?.entryIds ?? [];
+  const counted = readHandlerClashes(entries.map(toClashEntry), confirmed)?.entryIds ?? [];
   return new Set(counted.filter(id => namedIds.has(id)));
 }
 
@@ -68,10 +74,15 @@ interface ClassBucket {
 
 export function buildHandlerClashLanding(
   entries: readonly EntryManagementEntry[],
-  namedIds: ReadonlySet<string>
+  namedIds: ReadonlySet<string>,
+  confirmed: ReadonlySet<string> = new Set()
 ): HandlerClashLandingClass[] {
   const named = entries.filter(entry => namedIds.has(entry.id));
-  const flagged = currentHandlerClashEntryIds(entries, namedIds);
+  const flagged = currentHandlerClashEntryIds(entries, namedIds, confirmed);
+  const groupByEntryId = new Map<string, string>();
+  for (const group of readHandlerClashGroups(entries.map(toClashEntry)) ?? []) {
+    for (const id of group.entryIds) groupByEntryId.set(id, group.signature);
+  }
   const classes = new Map<string, ClassBucket>();
   for (const entry of named) {
     const cls = entry.classes[0];
@@ -83,10 +94,13 @@ export function buildHandlerClashLanding(
       handlers: new Map(),
     };
     const handlerKey = handlerClashKey(toClashEntry(entry)) ?? `alone\u0000${entry.id}`;
+    const signature = groupByEntryId.get(entry.id) ?? null;
     const handler = bucket.handlers.get(handlerKey) ?? {
       handlerKey,
       handlerName: entry.handlerName,
       entries: [],
+      signature,
+      confirmed: signature !== null && confirmed.has(signature),
     };
     handler.entries.push({ entry, sharesHandler: flagged.has(entry.id) });
     bucket.handlers.set(handlerKey, handler);

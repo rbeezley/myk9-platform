@@ -55,9 +55,26 @@ export function handlerClashKey(entry: HandlerClashEntry): string | null {
   return `${entry.class_id}\u0000${who}`;
 }
 
-export function readHandlerClashes(
+/** One group of live dogs that share a handler in a class. */
+export interface HandlerClashGroup {
+  classId: string;
+  entryIds: string[];
+  /** Names this exact set of dogs: a confirmation holds only while the group is unchanged. */
+  signature: string;
+}
+
+/** The signature a confirmation is stored under (MYK9-2704): the sorted entry ids. */
+export function handlerClashSignature(entryIds: readonly string[]): string {
+  return [...entryIds].sort().join(',');
+}
+
+/**
+ * Every group of two or more live dogs sharing a handler in a class, confirmed or not.
+ * `undefined` when the read cannot say (a live row carries neither handler column).
+ */
+export function readHandlerClashGroups(
   entries: readonly HandlerClashEntry[]
-): WhatIsLeftInput['handlerClashes'] {
+): HandlerClashGroup[] | undefined {
   const live = entries.filter(
     entry =>
       !!entry.class_id &&
@@ -77,14 +94,33 @@ export function readHandlerClashes(
     if (!key) continue;
     groups.set(key, [...(groups.get(key) ?? []), entry]);
   }
-  let count = 0;
-  const classIds = new Set<string>();
-  const entryIds: string[] = [];
+  const result: HandlerClashGroup[] = [];
   for (const [key, group] of groups) {
     if (group.length < 2) continue;
-    count += group.length;
-    classIds.add(key.split('\u0000')[0] as string);
-    for (const entry of group) if (entry.id) entryIds.push(entry.id);
+    const entryIds = group.flatMap(entry => (entry.id ? [entry.id] : []));
+    result.push({
+      classId: key.split('\u0000')[0] as string,
+      entryIds,
+      signature: handlerClashSignature(entryIds),
+    });
   }
-  return { count, classIds: [...classIds], entryIds };
+  return result;
+}
+
+/**
+ * The line's count. `confirmed` holds the signatures of groups the secretary said share a
+ * handler on purpose (MYK9-2704): those dogs are not counted.
+ */
+export function readHandlerClashes(
+  entries: readonly HandlerClashEntry[],
+  confirmed: ReadonlySet<string> = new Set()
+): WhatIsLeftInput['handlerClashes'] {
+  const groups = readHandlerClashGroups(entries);
+  if (!groups) return undefined;
+  const open = groups.filter(group => !confirmed.has(group.signature));
+  return {
+    count: open.reduce((sum, group) => sum + group.entryIds.length, 0),
+    classIds: [...new Set(open.map(group => group.classId))],
+    entryIds: open.flatMap(group => group.entryIds),
+  };
 }

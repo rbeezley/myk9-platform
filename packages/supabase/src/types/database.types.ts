@@ -7480,6 +7480,7 @@ export type Database = {
       show_close_notes: {
         Row: {
           closed_open_lines: Json | null
+          confirmed_shared_handlers: Json | null
           reopen_reason: string | null
           show_id: string
           updated_at: string
@@ -7487,12 +7488,14 @@ export type Database = {
         ComputedFields: never
         Insert: {
           closed_open_lines?: Json | null
+          confirmed_shared_handlers?: Json | null
           reopen_reason?: string | null
           show_id: string
           updated_at?: string
         }
         Update: {
           closed_open_lines?: Json | null
+          confirmed_shared_handlers?: Json | null
           reopen_reason?: string | null
           show_id?: string
           updated_at?: string

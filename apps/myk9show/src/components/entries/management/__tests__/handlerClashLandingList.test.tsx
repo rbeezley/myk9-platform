@@ -147,6 +147,9 @@ describe('handler clash landing (MYK9-2704)', () => {
         focusedKey={null}
         onOpenForm={onOpenForm}
         onOpenEditEntry={onOpenEditEntry}
+        onConfirmShared={vi.fn().mockResolvedValue([])}
+        confirming={false}
+        confirmError={null}
       />
     );
 
@@ -161,5 +164,52 @@ describe('handler clash landing (MYK9-2704)', () => {
     await user.click(screen.getByRole('button', { name: /Actions for Poppy/i }));
     await user.click(await screen.findByRole('menuitem', { name: /Change handler/i }));
     expect(onOpenEditEntry).toHaveBeenCalledWith(entries[0]);
+  });
+
+  // MYK9-2704 finding 77: a real shared handler can be confirmed, and then it is no longer marked.
+  it('offers "These dogs share a handler" with the exact group, and clears a confirmed pair', async () => {
+    const user = userEvent.setup();
+    const onConfirmShared = vi.fn().mockResolvedValue([]);
+    const entries = show();
+    const renderLanding = (confirmed: ReadonlySet<string>) =>
+      render(
+        <HandlerClashLanding
+          classes={buildHandlerClashLanding(entries, named, confirmed)}
+          groupKeyByEntryId={new Map()}
+          focusedKey={null}
+          onOpenForm={vi.fn()}
+          onOpenEditEntry={vi.fn()}
+          onConfirmShared={onConfirmShared}
+          confirming={false}
+          confirmError={null}
+        />
+      );
+    const first = renderLanding(new Set());
+    const buttons = screen.getAllByRole('button', { name: 'These dogs share a handler' });
+    expect(buttons).toHaveLength(2);
+    await user.click(buttons[0] as HTMLElement);
+    expect(onConfirmShared).toHaveBeenCalledWith('e1,e3');
+    first.unmount();
+
+    renderLanding(new Set(['e1,e3']));
+    expect(screen.getAllByRole('button', { name: 'These dogs share a handler' })).toHaveLength(1);
+    expect(screen.getByText(/Confirmed: these dogs share this handler/)).toBeInTheDocument();
+    expect(screen.queryAllByText('Same handler')).toHaveLength(2);
+
+    const built = buildShowRegistrationPage(groupEntriesByShowRegistration(entries), {
+      queues: ['all'],
+      entryIds: [...named],
+      confirmedSharedHandlers: new Set(['e1,e3']),
+      pageIndex: 0,
+    });
+    expect(built.matchingEntryIdsByGroup.get('reg-a')).toEqual([]);
+    expect(built.matchingEntryIdsByGroup.get('reg-c')).toEqual(['e4', 'e5']);
+  });
+
+  it('counts the group again when it changes after it was confirmed', () => {
+    const entries = show({ bean: 'Jamie Lee' });
+    const classes = buildHandlerClashLanding(entries, named, new Set(['e1,e3']));
+    const handler = classes.find(c => c.classKey === 'class-1')?.handlers[0];
+    expect(handler?.confirmed).toBe(false);
   });
 });

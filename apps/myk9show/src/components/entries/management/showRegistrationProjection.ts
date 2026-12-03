@@ -239,6 +239,8 @@ export interface BuildShowRegistrationPageOptions {
   classIds?: readonly string[];
   /** Exact entries a link names: lists only the forms holding them, whatever the queue or scope. */
   entryIds?: readonly string[];
+  /** Signatures of the dog groups the secretary confirmed share a handler (MYK9-2704). */
+  confirmedSharedHandlers?: ReadonlySet<string>;
   trialClassIds?: readonly string[];
   pageIndex: number;
   pageSize?: number;
@@ -372,7 +374,8 @@ export function buildShowRegistrationPage(
     // Marked from the entries AS THEY ARE NOW, so a handler change clears its pair (MYK9-2704).
     const stillClashing = currentHandlerClashEntryIds(
       groups.flatMap(group => group.entries),
-      namedIds
+      namedIds,
+      options.confirmedSharedHandlers
     );
     effectiveGroups.forEach(group =>
       matchingEntryIdsByGroup.set(

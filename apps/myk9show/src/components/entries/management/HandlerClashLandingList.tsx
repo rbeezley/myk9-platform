@@ -15,6 +15,10 @@ interface HandlerClashLandingProps {
   focusedKey: string | null;
   onOpenForm: (groupKey: string, entryId: string) => void;
   onOpenEditEntry: ((entry: EntryManagementEntry) => void) | undefined;
+  /** Records that this exact group of dogs shares a handler on purpose (MYK9-2704). */
+  onConfirmShared: (signature: string) => Promise<unknown>;
+  confirming: boolean;
+  confirmError: string | null;
 }
 
 /**
@@ -28,6 +32,9 @@ export function HandlerClashLanding({
   focusedKey,
   onOpenForm,
   onOpenEditEntry,
+  onConfirmShared,
+  confirming,
+  confirmError,
 }: HandlerClashLandingProps) {
   if (classes.length === 0) {
     return (
@@ -46,6 +53,32 @@ export function HandlerClashLanding({
               <h4 className="mb-2 text-sm text-muted-foreground">
                 Handler: <span className="font-medium text-foreground">{handler.handlerName}</span>
               </h4>
+              {handler.confirmed && (
+                <p className="mb-2 text-sm text-muted-foreground">
+                  Confirmed: these dogs share this handler. They are off the Finish list.
+                </p>
+              )}
+              {handler.signature && !handler.confirmed && (
+                <div className="mb-2 space-y-1">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="min-h-11"
+                    disabled={confirming}
+                    onClick={() => {
+                      void onConfirmShared(handler.signature as string).catch(() => undefined);
+                    }}
+                  >
+                    These dogs share a handler
+                  </Button>
+                  {confirmError && (
+                    <p role="alert" className="text-sm text-destructive">
+                      Could not save that: {confirmError}
+                    </p>
+                  )}
+                </div>
+              )}
               <ul className="divide-y">
                 {handler.entries.map(({ entry, sharesHandler }) => {
                   const groupKey = groupKeyByEntryId.get(entry.id);

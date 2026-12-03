@@ -92,6 +92,33 @@ describe('readHandlerClashes', () => {
   });
 });
 
+describe('confirmed shared handlers (MYK9-2704)', () => {
+  const pair = [e('c1', 'p1', { id: 'a' }), e('c1', 'p1', { id: 'b' })];
+  const other = [e('c2', 'p9', { id: 'x' }), e('c2', 'p9', { id: 'y' })];
+
+  it('drops a confirmed group from the count and keeps the others', () => {
+    expect(readHandlerClashes([...pair, ...other], new Set(['a,b']))).toEqual({
+      count: 2,
+      classIds: ['c2'],
+      entryIds: ['x', 'y'],
+    });
+  });
+
+  it('clears the line once every group is confirmed, whatever order the ids arrive in', () => {
+    expect(readHandlerClashes([...pair, ...other], new Set(['a,b', 'x,y']))).toEqual({
+      count: 0,
+      classIds: [],
+      entryIds: [],
+    });
+  });
+
+  it('counts a group again when a dog joins it after the confirmation', () => {
+    expect(
+      readHandlerClashes([...pair, e('c1', 'p1', { id: 'c' })], new Set(['a,b']))
+    ).toMatchObject({ count: 3 });
+  });
+});
+
 describe('Finish the show: handler clash line', () => {
   const items = (handlerClashes: ReturnType<typeof readHandlerClashes>) =>
     buildFinishList(

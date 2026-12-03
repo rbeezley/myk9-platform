@@ -11,7 +11,10 @@ import type { ClosedOpenLine } from '@/features/show-workbench/showCloseNotes';
  */
 async function upsertNote(
   showId: string,
-  columns: { closed_open_lines: ClosedOpenLine[] } | { reopen_reason: string }
+  columns:
+    | { closed_open_lines: ClosedOpenLine[] }
+    | { reopen_reason: string }
+    | { confirmed_shared_handlers: string[] }
 ): Promise<void> {
   const { error } = await supabase
     .from('show_close_notes')
@@ -27,4 +30,30 @@ export function saveClosedOpenLines(showId: string, lines: ClosedOpenLine[]): Pr
 /** The reopen reason, with the person and time, as the text `formatReopenNote` builds. */
 export function saveReopenReason(showId: string, note: string): Promise<void> {
   return upsertNote(showId, { reopen_reason: note });
+}
+
+/**
+ * MYK9-2704: the signatures of the groups of dogs the secretary confirmed share one handler.
+ * Throws when the read fails; the caller treats that as "none confirmed", so a line is never
+ * hidden by a read that did not succeed.
+ */
+export async function loadConfirmedSharedHandlers(showId: string): Promise<string[]> {
+  const { data, error } = await supabase
+    .from('show_close_notes')
+    .select('confirmed_shared_handlers')
+    .eq('show_id', showId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  const stored: unknown = data?.confirmed_shared_handlers;
+  return Array.isArray(stored) ? stored.filter((v): v is string => typeof v === 'string') : [];
+}
+
+/** Add one confirmed group to what the show already holds (read, then write the whole list). */
+export async function confirmSharedHandlerGroup(
+  showId: string,
+  signature: string
+): Promise<string[]> {
+  const next = [...new Set([...(await loadConfirmedSharedHandlers(showId)), signature])];
+  await upsertNote(showId, { confirmed_shared_handlers: next });
+  return next;
 }

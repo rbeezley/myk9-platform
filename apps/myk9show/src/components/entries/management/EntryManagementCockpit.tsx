@@ -13,6 +13,7 @@ import { useEntryDecisionLifecycleEmails } from '@/features/lifecycle-emails';
 import { EntryRegistrationQueue } from './EntryRegistrationQueue';
 import { HandlerClashLanding, clashOpenFormButtonId } from './HandlerClashLandingList';
 import { buildHandlerClashLanding } from './handlerClashLanding';
+import { useConfirmedSharedHandlers } from '@/features/show-closeout/useConfirmedSharedHandlers';
 import { describeEmptyEntryQueue } from './entryQueueEmptyState';
 import { TableSkeleton } from '@/components/common/SkeletonLoaders';
 import { getEntryRegistrationRowId } from './showRegistrationProjection';
@@ -217,15 +218,17 @@ export function EntryManagementCockpit({
 
   // A link that names dogs (the Finish list's handler line, MYK9-2704) lands on exactly those dogs.
   const namedDogs = cockpit.state.entryIds.length > 0 && !cockpit.state.search.trim();
+  const sharedHandlers = useConfirmedSharedHandlers(showId);
   const clashLanding = useMemo(
     () =>
       namedDogs
         ? buildHandlerClashLanding(
             cockpit.groups.flatMap(group => group.entries),
-            new Set(cockpit.state.entryIds)
+            new Set(cockpit.state.entryIds),
+            sharedHandlers.confirmed
           )
         : [],
-    [namedDogs, cockpit.groups, cockpit.state.entryIds]
+    [namedDogs, cockpit.groups, cockpit.state.entryIds, sharedHandlers.confirmed]
   );
   const groupKeyByEntryId = useMemo(
     () =>
@@ -340,6 +343,9 @@ export function EntryManagementCockpit({
             classes={clashLanding}
             groupKeyByEntryId={groupKeyByEntryId}
             focusedKey={focusedKey}
+            onConfirmShared={sharedHandlers.confirm}
+            confirming={sharedHandlers.confirming}
+            confirmError={sharedHandlers.error}
             onOpenForm={(groupKey, entryId) => {
               openedFromDog.current = entryId;
               cockpit.setFocus(groupKey);

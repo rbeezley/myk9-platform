@@ -5,6 +5,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { calculateResultsRowsLeft } from '@/features/show-closeout/fromResultsRows';
 import { useResultsSentCheck } from '@/features/show-closeout/useResultsSentCheck';
 import { readHandlerClashes } from '@/features/show-closeout/handlerClash';
+import { useConfirmedSharedHandlers } from '@/features/show-closeout/useConfirmedSharedHandlers';
 import { buildFinishList } from '@/features/show-closeout/finishList';
 import type { CloseoutFlaggedPulls } from '@/features/show-closeout/useCloseoutFlaggedPulls';
 import { FlaggedPullsOffDesk } from '@/features/show-closeout/FlaggedPullsOffDesk';
@@ -62,13 +63,16 @@ export function ResultsFinishRow({
     state => state.trialsHasConfirmedSnapshot && state.trialClassesHasConfirmedSnapshot
   );
   const sent = useResultsSentCheck(showId, scheduleReady ? rows : null);
+  const { confirmed: confirmedSharedHandlers } = useConfirmedSharedHandlers(showId);
   const items = useMemo(
     () =>
       buildFinishList(
         showId,
         calculateResultsRowsLeft(rows, trials, {
           ...sent,
-          handlerClashes: entriesTrusted ? readHandlerClashes(entries) : undefined,
+          handlerClashes: entriesTrusted
+            ? readHandlerClashes(entries, confirmedSharedHandlers)
+            : undefined,
           flaggedPulls,
           paymentDue,
           entries,
@@ -77,7 +81,18 @@ export function ResultsFinishRow({
           entriesReadable,
         })
       ),
-    [entries, entriesTrusted, flaggedPulls, paymentDue, entriesReadable, rows, sent, showId, trials]
+    [
+      entries,
+      entriesTrusted,
+      confirmedSharedHandlers,
+      flaggedPulls,
+      paymentDue,
+      entriesReadable,
+      rows,
+      sent,
+      showId,
+      trials,
+    ]
   );
   const ref = useRef<HTMLElement>(null);
   const { hash } = useLocation();

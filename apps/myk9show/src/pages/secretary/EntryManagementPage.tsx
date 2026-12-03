@@ -22,6 +22,7 @@ import {
   useEntryManagementTrialScope,
 } from '@/hooks/useEntryManagementTrialScope';
 import { useEntryManagementCockpit } from '@/hooks/useEntryManagementCockpit';
+import { useConfirmedSharedHandlers } from '@/features/show-closeout/useConfirmedSharedHandlers';
 import { useMoveUpRequestsCount } from '@/hooks/useMoveUpRequestsCount';
 import { useEntryManagementHeaderActions } from '@/hooks/useEntryManagementHeaderActions';
 import { getEntryWindowTimezone } from '@/utils/entryWindowDate';
@@ -185,8 +186,10 @@ const EntryManagementPage: React.FC = () => {
   // `EntryManagementCockpit`, lifted here so the unified view row (which spans
   // the registration queues AND the Waitlist/Pulls/Move-ups panes) and the
   // filter bar (Trial/Class/Payment status) read the same state the list does.
+  const { confirmed: confirmedSharedHandlers } = useConfirmedSharedHandlers(selectedShowId);
   const cockpit = useEntryManagementCockpit({
     groups: registrationGroups,
+    confirmedSharedHandlers,
     state: cockpitUrl.state,
     trialClassIds,
     canValidateFocus,

@@ -54,6 +54,39 @@ export function getEffectiveTrialName(
   return `${dayName} Trial ${persistedCount + precedingDraftCount + 1}`;
 }
 
+/** "Sunday Trial 2": the shape `getEffectiveTrialName` generates, a weekday then a count. */
+const WIZARD_TRIAL_LABEL = /^(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday) Trial \d+$/;
+
+/**
+ * MYK9-2706: the wizard stores its day label in both `name` and `trial_number`. True when
+ * `trialNumber` is still exactly that label for this trial (equal to its name and wizard-shaped),
+ * so a registry number ("1", an AKC number) or a hand-typed one is never mistaken for it.
+ */
+export function isWizardTrialNumber(
+  trial: Pick<TrialNameSource, 'name'> & { trialNumber?: string | undefined }
+): boolean {
+  const number = trial.trialNumber?.trim();
+  return !!number && number === trial.name?.trim() && WIZARD_TRIAL_LABEL.test(number);
+}
+
+/**
+ * MYK9-2706: the `trial_number` an edit writes. While the number is still the wizard's day
+ * label, a rename carries it along; anything else (a registry number, a number set in the same
+ * save, a save that does not rename) passes `updates.trialNumber` through untouched. A date move
+ * alone never relabels: the secretary renames the trial.
+ */
+export function followWizardTrialNumber(
+  current: { name?: string | undefined; trialNumber?: string | undefined },
+  updates: { name?: string | undefined; trialNumber?: string | undefined }
+): string | undefined {
+  const numberUntouched =
+    updates.trialNumber === undefined || updates.trialNumber === current.trialNumber;
+  const renamed = updates.name !== undefined && updates.name !== current.name;
+  return renamed && numberUntouched && isWizardTrialNumber(current)
+    ? updates.name
+    : updates.trialNumber;
+}
+
 export function getEffectiveTrialNames(
   draftTrials: readonly TrialNameSource[],
   persistedTrials: readonly TrialNameSource[] = []

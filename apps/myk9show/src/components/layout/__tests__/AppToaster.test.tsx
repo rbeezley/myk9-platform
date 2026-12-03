@@ -153,12 +153,14 @@ describe('AppToaster', () => {
     dismiss.mockRestore();
   });
 
-  it('keeps a persistent failure notice but clears an ordinary old toast on a page change', async () => {
+  it('keeps a failed-write notice but clears other old toasts, infinite ones included', async () => {
     render(<Harness />);
-    toast.error('Entry could not be sent', { id: 'failed-write', duration: Infinity });
+    toast.error('Entry could not be sent', { id: 'sync-failed:m1', duration: Infinity });
+    toast.warning('Checkout warning', { id: 'checkout-warning', duration: Infinity });
     toast('Ordinary note');
     expect(await screen.findByText('Entry could not be sent')).toBeInTheDocument();
     expect(await screen.findByText('Ordinary note')).toBeInTheDocument();
+    expect(await screen.findByText('Checkout warning')).toBeInTheDocument();
 
     const realNow = Date.now;
     vi.spyOn(Date, 'now').mockImplementation(() => realNow() + 5_000);
@@ -167,9 +169,11 @@ describe('AppToaster', () => {
     screen.getByRole('button', { name: 'go' }).click();
     await screen.findByText('page b');
 
-    expect(dismiss).toHaveBeenCalledTimes(1);
-    expect(dismiss).not.toHaveBeenCalledWith('failed-write');
+    expect(dismiss).toHaveBeenCalledTimes(2);
+    expect(dismiss).toHaveBeenCalledWith('checkout-warning');
+    expect(dismiss).not.toHaveBeenCalledWith('sync-failed:m1');
     await waitFor(() => expect(screen.queryByText('Ordinary note')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText('Checkout warning')).not.toBeInTheDocument());
     expect(screen.getByText('Entry could not be sent')).toBeInTheDocument();
   });
 

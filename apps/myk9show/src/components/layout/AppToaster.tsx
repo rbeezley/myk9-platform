@@ -34,6 +34,9 @@ import { TOAST_BUTTON_CLASSES } from './toasterButtonClasses';
  */
 const NAVIGATION_FEEDBACK_GRACE_MS = 1500;
 
+/** Id family that failedWriteNotice and ReplicationSyncProvider give failed-write toasts. */
+const FAILED_WRITE_TOAST_ID_PREFIX = 'sync-failed:';
+
 export function AppToaster() {
   const reservedBottom = useActionBarStore(selectReservedBottom);
   const { pathname, key } = useLocation();
@@ -52,10 +55,11 @@ export function AppToaster() {
     const now = Date.now();
     const liveIds = new Set(toasts.map(t => t.id));
     for (const t of toasts) {
-      // INTENT: a toast with `duration: Infinity` (the "could not be sent"
-      // notice) stays until the person chooses, so it is never tracked and
-      // never swept as stale on a page change.
-      if (t.duration === Infinity) continue;
+      // INTENT: the "could not be sent" notice (id family `sync-failed:`)
+      // stays until the person presses Try again or Discard, so it is never
+      // tracked and never swept as stale on a page change. Other toasts, even
+      // with `duration: Infinity`, still clear.
+      if (typeof t.id === 'string' && t.id.startsWith(FAILED_WRITE_TOAST_ID_PREFIX)) continue;
       if (!map.has(t.id)) map.set(t.id, now);
     }
     for (const id of [...map.keys()]) {

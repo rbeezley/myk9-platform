@@ -7,7 +7,7 @@ import {
 import { reportDebug } from '@/utils/standardizedErrorHandler';
 import { syncReplicatedShowDates } from './deriveShowDatesFromTrials';
 import { indexById, mergeById } from './mergeById';
-import { isWizardTrialNumber } from '@/utils/wizardTrialNames';
+import { followWizardLabel } from '@/utils/wizardTrialNames';
 
 import type {
   SyncableTrial,
@@ -132,17 +132,14 @@ export const useTrialStore = create<TrialStore>()((set, get) => ({
         _syncStatus: 'pending',
       };
       if (updates.showId !== undefined) replicatedUpdates.showId = updates.showId;
-      if (updates.name !== undefined) replicatedUpdates.name = updates.name;
+      // MYK9-2706: while name and number are still the wizard's day label they follow a rename
+      // or a move to another weekday, or Entry Forms keeps showing the old day.
+      const { name: nextName, trialNumber: nextTrialNumber } = followWizardLabel(
+        currentTrial,
+        updates
+      );
+      if (nextName !== undefined) replicatedUpdates.name = nextName;
       if (updates.trialDate !== undefined) replicatedUpdates.date = updates.trialDate;
-      // MYK9-2706: a renamed trial whose number is still the wizard's day label takes the new
-      // name, or Entry Forms keeps showing the old day. Any other number is the secretary's.
-      const nameChanged = updates.name !== undefined && updates.name !== currentTrial.name;
-      const numberUntouched =
-        updates.trialNumber === undefined || updates.trialNumber === currentTrial.trialNumber;
-      const nextTrialNumber =
-        nameChanged && numberUntouched && isWizardTrialNumber(currentTrial)
-          ? updates.name
-          : updates.trialNumber;
       if (nextTrialNumber !== undefined) replicatedUpdates.trialNumber = nextTrialNumber;
       // MYK9-2450: status and the actual times are sent only when this save changed them. The
       // edit panel submits the whole trial, and an old copy must not reopen a closed trial.
@@ -184,7 +181,7 @@ export const useTrialStore = create<TrialStore>()((set, get) => ({
       const definedUpdates: Partial<SyncableTrial> = {};
       if (updates.showId !== undefined) definedUpdates.showId = updates.showId;
       if (updates.showName !== undefined) definedUpdates.showName = updates.showName;
-      if (updates.name !== undefined) definedUpdates.name = updates.name;
+      if (nextName !== undefined) definedUpdates.name = nextName;
       if (updates.trialDate !== undefined) definedUpdates.trialDate = updates.trialDate;
       if (nextTrialNumber !== undefined) definedUpdates.trialNumber = nextTrialNumber;
       if (updates.status !== undefined) definedUpdates.status = updates.status;

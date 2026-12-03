@@ -69,6 +69,41 @@ export function isWizardTrialNumber(
   return !!number && number === trial.name?.trim() && WIZARD_TRIAL_LABEL.test(number);
 }
 
+interface WizardLabelFields {
+  name?: string | undefined;
+  trialNumber?: string | undefined;
+  trialDate?: string | undefined;
+}
+
+/**
+ * MYK9-2706: what an edit writes for `name` and `trial_number`. While both still hold the
+ * wizard's day label, a rename carries the number with it, and a move to another weekday
+ * re-labels both for that weekday. Anything else (a registry number, a custom name, a number
+ * set in the same save) passes through untouched.
+ */
+export function followWizardLabel(
+  current: WizardLabelFields,
+  updates: WizardLabelFields
+): { name: string | undefined; trialNumber: string | undefined } {
+  const passthrough = { name: updates.name, trialNumber: updates.trialNumber };
+  const numberUntouched =
+    updates.trialNumber === undefined || updates.trialNumber === current.trialNumber;
+  if (!numberUntouched || !isWizardTrialNumber(current)) return passthrough;
+
+  if (updates.name !== undefined && updates.name !== current.name) {
+    return { name: updates.name, trialNumber: updates.name };
+  }
+  const nameKept = updates.name === undefined || updates.name === current.name;
+  if (nameKept && updates.trialDate !== undefined && current.name) {
+    const day = parseLocalDateString(getTrialLocalDay(updates.trialDate));
+    if (day) {
+      const relabeled = current.name.replace(/^\w+(?= Trial)/, format(day, 'EEEE'));
+      if (relabeled !== current.name) return { name: relabeled, trialNumber: relabeled };
+    }
+  }
+  return passthrough;
+}
+
 export function getEffectiveTrialNames(
   draftTrials: readonly TrialNameSource[],
   persistedTrials: readonly TrialNameSource[] = []

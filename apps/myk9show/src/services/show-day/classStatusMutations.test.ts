@@ -68,7 +68,7 @@ describe('applyManualClassStatus finish stays on the last dog', () => {
     updateClass.mockReset();
   });
 
-  it('keeps the finish a class already has when it is completed again (MYK9-2701)', async () => {
+  it('keeps the finish when an already-finished class is completed again, not when it was reopened first (MYK9-2701)', async () => {
     getClassById.mockResolvedValue({
       classStatus: CLASS_STATUS.IN_PROGRESS,
       actual_start_time: '2026-10-10T09:00:00.000Z',

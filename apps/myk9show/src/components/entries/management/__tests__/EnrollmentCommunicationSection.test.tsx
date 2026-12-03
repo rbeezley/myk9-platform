@@ -40,7 +40,7 @@ describe('EnrollmentCommunicationSection', () => {
     expect(screen.queryByRole('button', { name: 'Email Exhibitor' })).not.toBeInTheDocument();
     expect(
       screen.getByText(
-        'This exhibitor has no email address on file, so no confirmation was sent. Give them their confirmation another way.'
+        'This exhibitor has no email address on file, so an email cannot reach them. Let them know another way.'
       )
     ).toBeInTheDocument();
     expect(screen.queryByText(/History for/)).not.toBeInTheDocument();

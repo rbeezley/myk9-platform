@@ -70,8 +70,8 @@ export function EnrollmentCommunicationSection({
       </div>
       {!hasEmail ? (
         <p className="mt-3 text-sm text-muted-foreground">
-          This exhibitor has no email address on file, so no confirmation was sent. Give them their
-          confirmation another way.
+          This exhibitor has no email address on file, so an email cannot reach them. Let them know
+          another way.
         </p>
       ) : (
         <>
@@ -96,8 +96,8 @@ export function EnrollmentCommunicationSection({
           )}
           {noAddress.map(({ name, index }) => (
             <p key={`no-address-${index}`} className="mt-3 text-sm text-muted-foreground">
-              {name ?? 'One owner'} has no email address on file, so no confirmation was sent. Give
-              them their confirmation another way.
+              {name ?? 'One owner'} has no email address on file, so an email cannot reach them. Let
+              them know another way.
             </p>
           ))}
         </>

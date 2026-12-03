@@ -202,6 +202,16 @@ describe('WhereToBe with a server place in line', () => {
     expect(rpc).toHaveBeenCalledWith('get_my_entry_queue_places', { p_entry_ids: ['e1'] });
   });
 
+  it('asks the server only for dogs whose place can be shown (MYK9-2715)', () => {
+    showMyEntries([
+      classEntry({ entryId: 'e1', queue: { kind: 'done' } }),
+      classEntry({ entryId: 'e2', queue: { kind: 'pulled' } }),
+    ]);
+    answer([]);
+    render(<ExhibitorClassCallout classId="c1" />);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
   it('words a paper class and a stale order the same way as the class page (MYK9-1970)', async () => {
     answer([
       { entry_id: 'e1', place: 7, claim_state: 'paper' },

@@ -68,7 +68,12 @@ export function ExhibitorClassCallout({
 
 function YourDogsInClass({ entries, futureDay }: { entries: MyClassEntry[]; futureDay: boolean }) {
   // No place is read for a future day: the server answer would be unused.
-  const places = useMyEntryQueuePlaces(futureDay ? [] : entries.map(entry => entry.entryId));
+  // Only a dog waiting on the server's count can show one; others skip the poll.
+  const places = useMyEntryQueuePlaces(
+    futureDay
+      ? []
+      : entries.filter(entry => isAwaitingServerPlace(entry.queue)).map(entry => entry.entryId)
+  );
   const label = entries.length === 1 ? 'dog' : `${entries.length} dogs`;
 
   return (

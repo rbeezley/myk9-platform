@@ -46,6 +46,13 @@ describe('ManualTimeField', () => {
       el => el.getAttribute('aria-label') ?? el.textContent
     );
     expect(names).toEqual(['Area 1 time', 'Clear Area 1 time', 'Use max time']);
+    // DOM order is Tab order; it matches what the eye sees only while no interactive control (or a
+    // wrapper of one) is moved with CSS `order`. Only the label and Max text may be reordered.
+    for (const control of document.querySelectorAll('input, button')) {
+      for (let el: Element | null = control; el && el !== document.body; el = el.parentElement) {
+        expect([...el.classList].filter(c => /(^|:)order-/.test(c))).toEqual([]);
+      }
+    }
   });
 
   it('renders the same controls without a label (single area)', () => {

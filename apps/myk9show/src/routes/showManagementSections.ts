@@ -29,7 +29,7 @@ export const SHOW_TABS: readonly ShowTabDef[] = [
   { id: 'entries', label: 'Entry Forms', path: 'entries' },
   { id: 'results', label: 'Results', path: 'results' },
   { id: 'reports', label: 'Reports', path: 'reports' },
-  { id: 'about', label: 'About', path: 'about' },
+  { id: 'about', label: 'Details', path: 'about' },
 ];
 
 /** The tabs that are child routes of `/shows/:id` (Show Desk is the index). */

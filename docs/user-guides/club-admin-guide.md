@@ -84,7 +84,7 @@ The **Shows** page lists every show your club is hosting or has hosted. To start
 
 - "Your club is waiting for myK9Show approval." Waiting on myK9Show, usually about a day.
 - "Your club has not finished setting up payouts." or "Stripe is reviewing your club's bank account." See [Section 4](#section-4--connect-your-bank-account-to-receive-payouts).
-- "Publish the premium list, or turn on "We publish our own premium list"." On a saved show this line links to the **Premium List** card on the show's **About** tab. On the wizard's **Review** step, before a new show is saved, it has no link: choose **Add Show**, then publish the premium from the saved show's **About** tab.
+- "Publish the premium list, or turn on "We publish our own premium list"." On a saved show this line links to the **Premium List** card on the show's **Details** tab. On the wizard's **Review** step, before a new show is saved, it has no link: choose **Add Show**, then publish the premium from the saved show's **Details** tab.
 - "Set when entries open and close."
 - "Entries have to open before they close."
 - "Turn online entries on." Only an older draft saved with online entries off shows this. There is no switch for it any more: email [support@myk9show.com](mailto:support@myk9show.com).

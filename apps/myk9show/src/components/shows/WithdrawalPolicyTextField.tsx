@@ -71,7 +71,7 @@ export function WithdrawalPolicyTextField({
         </Button>
       )}
       <p className="text-xs text-muted-foreground">
-        Shown before payment, in the Pull or withdraw choice and on the show’s About page, always
+        Shown before payment, in the Pull or withdraw choice and on the show’s Details tab, always
         followed by “{SERVICE_FEE_SENTENCE}” Plain text; line breaks are kept. It does not change
         the refund the app suggests, which follows the fields above.
       </p>

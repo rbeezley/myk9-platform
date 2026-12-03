@@ -17,6 +17,7 @@
  */
 
 import { notifications } from '@/lib/notifications';
+import { PAGE_SCOPED_TOAST_ID_PREFIX } from '@/components/layout/toastScope';
 import {
   entrySubmitErrorMessage,
   isWaitlistSpotOpened,
@@ -412,7 +413,9 @@ export async function submitPaymentStep(ctx: SubmitPaymentStepContext): Promise<
       // MYK9-2685: nothing was entered. She stays on this step; the re-read shows the class's
       // price and the ways to pay, so claiming the spot (or removing the class) is her choice.
       ctx.refreshCapacity?.();
+      // MYK9-2702: about this checkout step only, so it clears when she leaves the page.
       notifications.warning(entrySubmitErrorMessage(error, submitPath(ctx)), {
+        id: `${PAGE_SCOPED_TOAST_ID_PREFIX}waitlist-spot-opened`,
         duration: Infinity,
         action: { label: 'Dismiss', onClick: () => {} },
       });

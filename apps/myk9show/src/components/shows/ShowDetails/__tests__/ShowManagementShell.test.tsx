@@ -391,7 +391,7 @@ describe('ShowManagementShell', () => {
     renderShell();
     expect(
       screen.getAllByRole('tab').map(tab => tab.textContent?.replace(/\d+$/, '').trim())
-    ).toEqual(['Show Desk', 'Entry Forms', 'Results', 'Reports', 'About']);
+    ).toEqual(['Show Desk', 'Entry Forms', 'Results', 'Reports', 'Details']);
   });
 
   it('carries NO standalone page links above the tabs — the tabs are the only row', () => {
@@ -624,7 +624,7 @@ describe('ShowManagementShell', () => {
   });
 
   it.each(['setup-publish', 'setup-publish-premium', 'setup-publish-landing'])(
-    'replaces a #%s link with the About tab, keeping the anchor',
+    'replaces a #%s link with the Details tab, keeping the anchor',
     anchor => {
       renderShell({}, `/shows/show-1#${anchor}`, <LocationProbe />);
       expect(screen.getByTestId('probe-url')).toHaveTextContent('/shows/show-1/about');
@@ -634,7 +634,7 @@ describe('ShowManagementShell', () => {
 
   // A Needs-attention chip appends `?returnTo=` after its bare `#anchor`, so the router reads the
   // whole tail as the hash. It still means the premium card.
-  it('replaces a #anchor?returnTo= cockpit link with the About tab on that card', () => {
+  it('replaces a #anchor?returnTo= cockpit link with the Details tab on that card', () => {
     renderShell(
       {},
       '/shows/show-1#setup-publish-premium?returnTo=%2Fshows%2Fshow-1',
@@ -667,10 +667,10 @@ describe('ShowManagementShell', () => {
     expect(screen.getByTestId('probe-hash')).toHaveTextContent('#setup-publish-premium');
   });
 
-  it('shows the About tab last and renders its route through the outlet', () => {
+  it('shows the Details tab last and renders its route through the outlet', () => {
     renderShell({ activeManagementSection: 'about' }, '/shows/show-1/about');
     expect(screen.getByTestId('outlet-child')).toHaveTextContent('about');
-    expect(screen.getByRole('tab', { name: /^About/ })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: /^Details/ })).toHaveAttribute('aria-selected', 'true');
   });
 
   // MYK9-955: the manager Overview is the secretary's home -- the Show Day

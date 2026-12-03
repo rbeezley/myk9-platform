@@ -322,18 +322,19 @@ export function calculateWhatIsLeft(input: WhatIsLeftInput): WhatIsLeft {
     closeConcern: `${plural(pendingReview.length, 'class still has', 'classes still have')} entries waiting for review.`,
   });
   // MYK9-2031: the marked catalog names the handler when it differs from the owner (AKC Scent Work
-  // regulations ch. 3 sec. 36), so these are settled before the catalog is made.
+  // regulations ch. 3 sec. 36). MYK9-2733: one handler may really run two dogs, so this is
+  // information to check, never work left: `open` is false and there is no `closeConcern`.
   const clashes = input.handlerClashes;
   lines.push({
     key: 'handler-clash',
     kind: 'handler-clash',
     label: clashes
-      ? `${plural(clashes.count, 'dog has', 'dogs have')} the same handler as another dog in their class. Choose who handles each before printing the marked catalog.`
+      ? `${plural(clashes.count, 'dog shares', 'dogs share')} a handler with another dog in their class. Check the run order and the marked catalog's handler names.`
       : 'Handlers to check',
     count: clashes?.count ?? null,
     classIds: clashes?.classIds ?? [],
     ...(clashes?.entryIds ? { entryIds: clashes.entryIds } : {}),
-    open: clashes ? clashes.count > 0 : null,
+    open: clashes ? false : null,
   });
   lines.push({
     key: 'unreleased',

@@ -121,7 +121,9 @@ export function useMyEntriesInClass(
         continue;
       }
 
-      const hasResult = !!compData;
+      // MYK9-2715: the store may hold unmasked rows from a staff session; until the class is
+      // posted the exhibitor sees the dog's queue state and nothing built from them.
+      const hasResult = !!compData && !!resultsReleasedAt;
       const release = deriveResultReleaseDisplay({
         resultsReleasedAt,
         judgeSignedOffAt,

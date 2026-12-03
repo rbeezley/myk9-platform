@@ -7,7 +7,7 @@ import { PREMIUM_CARD_ANCHOR } from '@/features/show-workbench/publishReadiness'
 interface PublishAttentionChipProps {
   showId: string;
   canManageShow: boolean;
-  /** Opens the About tab, where the publishing cards are, on the card (anchor id) that fixes it. */
+  /** Opens the Details tab, where the publishing cards are, on the card (anchor id) that fixes it. */
   onOpen: (anchor: string) => void;
 }
 
@@ -15,8 +15,8 @@ interface PublishAttentionChipProps {
  * The publishing nudge, as the tail of the header's status line (MYK9-1282): "Published ·
  * premium list not yet published". Plain amber text, not a second chip beside a status pill.
  *
- * The publishing cards live on the About tab, so the header carries the task: while the premium
- * list or the landing page is unpublished, it says so and opens About on that card on click. Once both
+ * The publishing cards live on the Details tab, so the header carries the task: while the premium
+ * list or the landing page is unpublished, it says so and opens Details on that card on click. Once both
  * are published it renders nothing. It reads the same publish state the cards do.
  */
 export const PublishAttentionChip: React.FC<PublishAttentionChipProps> = ({

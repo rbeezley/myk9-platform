@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { ArrowRight, CheckCircle2, Printer } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Info, Printer } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 
 import { calculateResultsRowsLeft } from '@/features/show-closeout/fromResultsRows';
@@ -101,6 +101,9 @@ export function ResultsFinishRow({
                 item.state === 'done' && 'text-muted-foreground'
               )}
             >
+              {item.state === 'info' && (
+                <Info className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+              )}
               {item.state === 'done' && (
                 <CheckCircle2 className="h-4 w-4 text-primary" aria-label="Done" />
               )}

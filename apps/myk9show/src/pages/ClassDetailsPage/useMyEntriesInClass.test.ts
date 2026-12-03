@@ -126,19 +126,22 @@ describe('useMyEntriesInClass', () => {
     expect(result.current.myEntries[0].result?.placement).toBe(1);
   });
 
-  // MYK9-2094: an unreleased result reads preliminary and withholds the place.
-  it('marks a store result preliminary and withholds placement until released', () => {
+  // MYK9-2715: stored rows synced during a staff session must not leak before the class is posted.
+  it('builds no result from stored competitionData until the class is posted', () => {
     const compData = {
       qualified: true,
       time: '00:38.2',
+      faults: 1,
       placement: '1',
       recordedBy: 'j',
       recordedAt: '',
     };
     setMocks({ entries: [makeEntry({ competitionData: compData, status: 'completed' })] });
     const { result } = renderHook(() => useMyEntriesInClass(CLASS_ID));
-    expect(result.current.myEntries[0].result?.isPreliminary).toBe(true);
-    expect(result.current.myEntries[0].result?.placement).toBeUndefined();
+    expect(result.current.myEntries).toHaveLength(1);
+    expect(result.current.myEntries[0].hasResult).toBe(false);
+    expect(result.current.myEntries[0].result).toBeUndefined();
+    expect(result.current.isAfterClass).toBe(false);
   });
 
   // MYK9-2709: posted shows the placement; only the judge's initials drop "preliminary".

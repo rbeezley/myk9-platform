@@ -187,6 +187,29 @@ describe('ResultsSubmissionPage', () => {
     await waitFor(() => expect(screen.getByTestId('xml-preview')).toBeInTheDocument());
   });
 
+  describe('while the AKC file is not read (MYK9-2735)', () => {
+    it('disables Download, Send and Record while the fresh read is loading', async () => {
+      mockAKCData.data = null;
+      mockAKCData.isLoading = true;
+      renderPage();
+      expect((await screen.findAllByText('Fetching show data...')).length).toBeGreaterThan(0);
+      expect(screen.getByTestId('download-btn')).toBeDisabled();
+      expect(screen.getByRole('button', { name: /Send to AKC/ })).toBeDisabled();
+      expect(screen.getByRole('button', { name: /Mark as submitted/i })).toBeDisabled();
+    });
+
+    it('shows the read error and keeps the actions disabled when the read failed', async () => {
+      mockAKCData.data = null;
+      mockAKCData.isLoading = false;
+      mockAKCData.isError = true;
+      renderPage();
+      expect(await screen.findByTestId('submission-summary-unavailable')).toBeInTheDocument();
+      expect(screen.getByTestId('download-btn')).toBeDisabled();
+      expect(screen.getByRole('button', { name: /Send to AKC/ })).toBeDisabled();
+      expect(screen.getByRole('button', { name: /Mark as submitted/i })).toBeDisabled();
+    });
+  });
+
   it('renders the Download XML button', async () => {
     renderPage();
     await waitFor(() => expect(screen.getByTestId('download-btn')).toBeInTheDocument());

@@ -23,7 +23,7 @@ interface ShowHeaderProps {
 
 /**
  * The show's header on every management tab: name, dates and the status controls in one line,
- * pinned under the app header from `lg` up. The show's facts live on the About tab, not behind a
+ * pinned under the app header from `lg` up. The show's facts live on the Details tab, not behind a
  * control here (MYK9-1683). Its height is measured and published as `--show-header-h` (see
  * `showStickyLayout`), since the controls wrap on a narrow window.
  * The host club is plain text, not a link: a link here would need a 44px target (docs/INTENT.md),

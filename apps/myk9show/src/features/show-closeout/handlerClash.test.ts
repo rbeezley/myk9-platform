@@ -106,9 +106,9 @@ describe('Finish the show: handler clash line', () => {
     const list = items({ count: 2, classIds: ['c1', 'c2'] });
     const item = list.find(i => i.key === 'handler-clash');
     expect(item).toMatchObject({
-      state: 'open',
+      state: 'info',
       label:
-        '2 dogs have the same handler as another dog in their class. Choose who handles each before printing the marked catalog.',
+        "2 dogs share a handler with another dog in their class. Check the run order and the marked catalog's handler names.",
       href: '/shows/show-1/entries?class=c1%2Cc2',
     });
     expect(
@@ -121,6 +121,22 @@ describe('Finish the show: handler clash line', () => {
     expect(keys.indexOf('handler-clash')).toBeLessThan(
       keys.findIndex(key => key.includes('results-file') || key.includes('submi'))
     );
+  });
+
+  // MYK9-2733: a real shared handler is allowed, so the line never holds the show open.
+  it('never holds the Finish list or the close step open when every other line is done', () => {
+    const left = calculateResultsRowsLeft([], [{ id: 't1', registry_id: 'AKC' }], {
+      submissions: [{ status: 'sent', organization: 'AKC', submitted_at: '2026-11-01T12:00:00Z' }],
+      handlerClashes: { count: 2, classIds: ['c1'], entryIds: ['e1', 'e2'] },
+    });
+    const line = left.lines.find(l => l.key === 'handler-clash');
+    expect(line).toMatchObject({ open: false, count: 2, entryIds: ['e1', 'e2'] });
+    expect(line?.closeConcern).toBeUndefined();
+    expect(left.concernItems.some(c => c.kind === 'handler-clash')).toBe(false);
+    const list = buildFinishList('show-1', left);
+    expect(list.find(i => i.key === 'handler-clash')?.state).toBe('info');
+    expect(list.filter(i => i.state === 'open').map(i => i.key)).toEqual(['close']);
+    expect(list.some(i => i.state === 'unknown')).toBe(false);
   });
 
   it('disappears at zero and when the caller does not look', () => {

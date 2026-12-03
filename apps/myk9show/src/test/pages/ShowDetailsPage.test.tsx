@@ -946,7 +946,7 @@ describe('ShowDetailsPage', () => {
 
     expect(
       screen.getAllByRole('tab').map(tab => tab.textContent?.replace(/\d+$/, '').trim())
-    ).toEqual(['Show Desk', 'Entry Forms', 'Results', 'Reports', 'About']);
+    ).toEqual(['Show Desk', 'Entry Forms', 'Results', 'Reports', 'Details']);
     expect(screen.queryByTestId('canonical-show-management-nav')).not.toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: /show management section/i })).toBeNull();
     for (const label of ['Show Desk', 'Entry Management', 'Reports', 'Results', 'Submit Results']) {
@@ -996,10 +996,10 @@ describe('ShowDetailsPage', () => {
   });
 
   // Regression: the Show Desk publish exception links to #setup-publish-premium. The cards' one
-  // home is the About tab (MYK9-1683), so the link must land there with its anchor intact, not on
+  // home is the Details tab (MYK9-1683), so the link must land there with its anchor intact, not on
   // the Show Desk where nothing carries that id any more.
   it.each(['setup-publish', 'setup-publish-premium', 'setup-publish-landing'])(
-    'sends a manager arriving at #%s to the About tab',
+    'sends a manager arriving at #%s to the Details tab',
     async anchor => {
       mockAuthContext.isSecretary = true;
 
@@ -1439,7 +1439,7 @@ describe('ShowDetailsPage', () => {
     it('gets the five-tab management strip, like a secretary', () => {
       renderPage();
 
-      for (const label of [/^Show Desk/, /^Entry Forms/, /^Results/, /^Reports/, /^About/]) {
+      for (const label of [/^Show Desk/, /^Entry Forms/, /^Results/, /^Reports/, /^Details/]) {
         expect(screen.getByRole('tab', { name: label })).toBeInTheDocument();
       }
     });

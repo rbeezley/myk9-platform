@@ -1,8 +1,9 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
-import type { ArmbandLabelEntry } from '@/lib/labels/armbandLabelTypes';
+import { ARMBAND_LABEL_ENTRIES_KEY, type ArmbandLabelEntry } from '@/lib/labels/armbandLabelTypes';
 import { formatReportDate } from '@/lib/reports/reportUtils';
+import { isLiveEntry } from '@/lib/reports/akcReportAccounting';
 import { useShowVenueWifi } from './useShowVenueWifi';
 import { loadServerHeldEntryIds } from '@/services/database/entries/serverHeldFlags';
 import { replicatedEntriesTable } from '@/services/replication/ReplicatedEntriesTable';
@@ -60,6 +61,8 @@ export function mapEntryToArmbandLabelEntry(
       }).name ?? '',
     trialDate,
     isDayOfShow: (raw.is_day_of_show as boolean) ?? false,
+    entryStatus: (raw.entry_status as string | null | undefined) ?? null,
+    checkInStatus: (raw.check_in_status as string | null | undefined) ?? null,
   };
 }
 
@@ -72,13 +75,13 @@ export interface ArmbandLabelDataResult {
 
 export function useArmbandLabelData(showId: string | undefined): ArmbandLabelDataResult {
   const { data: entriesRaw, isLoading: entriesLoading } = useQuery({
-    queryKey: ['armband-label-entries', showId],
+    queryKey: [...ARMBAND_LABEL_ENTRIES_KEY, showId],
     queryFn: async () => {
       if (!showId) return [];
       const { data } = await supabase
         .from('entries')
         .select(
-          'id, dog_id, armband, is_day_of_show, handler, handler_id, handler_person:people!entries_handler_id_fkey(first_name, last_name), dog:dogs!inner(call_name, owner:people!dogs_owner_id_fkey(first_name, last_name), registrations:dog_registrations(id, organization, breed, is_primary, created_at)), class:classes!left(id, trial:trials!left(id, date, registry_id))'
+          'id, dog_id, armband, is_day_of_show, entry_status, check_in_status, handler, handler_id, handler_person:people!entries_handler_id_fkey(first_name, last_name), dog:dogs!inner(call_name, owner:people!dogs_owner_id_fkey(first_name, last_name), registrations:dog_registrations(id, organization, breed, is_primary, created_at)), class:classes!left(id, trial:trials!left(id, date, registry_id))'
         )
         .eq('show_id', showId)
         .is('deleted_at', null)
@@ -86,7 +89,11 @@ export function useArmbandLabelData(showId: string | undefined): ArmbandLabelDat
       return data ?? [];
     },
     enabled: !!showId,
-    staleTime: 2 * 60 * 1000,
+    // MYK9-2684: a pull, withdrawal or move changes who gets a label, and many screens make those
+    // changes. Reading fresh each time the labels open keeps the print honest without every one
+    // of those writers having to know about this read.
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
 
   // MYK9-1162: no label for an entry awaiting a registration number. The flag is
@@ -140,6 +147,9 @@ export function useArmbandLabelData(showId: string | undefined): ArmbandLabelDat
         : (entriesRaw ?? [])
             .map(e => mapEntryToArmbandLabelEntry(e as Record<string, unknown>))
             .filter((e): e is ArmbandLabelEntry => e !== null)
+            // MYK9-2684: withdrawn, pulled and `moved` entries are dropped at the source, so the
+            // day list, dog picker and preset all see only entries that can print a label.
+            .filter(isLiveEntry)
             .filter(e => !heldEntryIds?.includes(e.id)),
     [entriesRaw, heldEntryIds, heldPending]
   );

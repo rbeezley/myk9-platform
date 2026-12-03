@@ -43,7 +43,7 @@ interface RequirementTrial {
   trialType?: string | null | undefined;
 }
 
-/** The class fields the checks read; Show Desk class rows and the About tab's both fit. */
+/** The class fields the checks read; Show Desk class rows and the Details tab's both fit. */
 interface RequirementClass {
   id: string;
   trialId: string;
@@ -98,7 +98,7 @@ export function firstLiveTrialType(trials: ReadonlyArray<RequirementTrial>): str
 const positive = (raw: string | undefined) => (Number.parseFloat(raw ?? '') || 0) > 0;
 
 /**
- * The show as the requirement checks read it, from what the About page already holds. These are
+ * The show as the requirement checks read it, from what the Details tab already holds. These are
  * the same sources generate-premium reads, mapped to the shapes `buildPremiumFacts` prints from.
  */
 export function requirementFactsFromShow(input: PremiumRequirementInputs): PremiumRequirementFacts {
@@ -181,7 +181,7 @@ export interface PremiumRequirements {
 const personName = (p: { firstName: string; lastName: string } | undefined) =>
   p ? `${p.firstName} ${p.lastName}`.trim() || null : null;
 
-/** The checklist for the About page: the show's own data plus officials and the committee. */
+/** The checklist for the Details tab: the show's own data plus officials and the committee. */
 export function usePremiumRequirements(
   show: Show,
   trials: ReadonlyArray<RequirementTrial>,

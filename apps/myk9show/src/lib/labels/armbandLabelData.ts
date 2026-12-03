@@ -1,12 +1,18 @@
 import type { ArmbandLabelEntry, ArmbandLabelItem, LabelFilterConfig } from './armbandLabelTypes';
 import { armbandInSelection } from './armbandSelection';
 import type { ReportScope } from '@/lib/reports/types';
+import { isLiveEntry } from '@/lib/reports/akcReportAccounting';
 
 export function selectArmbandLabelEntries(
   entries: readonly ArmbandLabelEntry[],
   scope: ReportScope
 ): ArmbandLabelEntry[] {
+  // MYK9-2684: `useArmbandLabelData` already returns live entries only (so the day list and dog
+  // picker never see the rest). This is a guard for other callers: a label is for the dog to
+  // wear, so withdrawn, pulled and `moved` entries get none, and filtering before the per-dog
+  // pick lets a live entry that day supply the label.
   const scoped = entries.filter(entry => {
+    if (!isLiveEntry(entry)) return false;
     if (scope.kind === 'class') return entry.classId === scope.classId;
     if (scope.kind === 'trial') return entry.trialId === scope.trialId;
     return true;

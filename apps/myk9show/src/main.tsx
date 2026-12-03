@@ -20,6 +20,7 @@ import { setupPwa, applyPwaUpdate } from '@/services/pwa/pwaUpdate';
 import { monitoring } from './services/MonitoringService';
 import { setupRouterPageViewTracking } from './services/RouterPageViewTracking';
 import { UPDATE_THE_APP_LABEL } from './lib/offlineCopy';
+import { PAGE_SCOPED_TOAST_ID_PREFIX } from './components/layout/toastScope';
 import { installSupportErrorCapture } from './features/support/supportDiagnostics';
 import {
   scrubAnalyticsEvent,
@@ -65,6 +66,9 @@ if (import.meta.env.DEV && 'serviceWorker' in navigator) {
   setupPwa({
     onPrompt: () => {
       toast('A new version of myK9Show is available', {
+        // MYK9-2702: cleared on a page change, as before, so the prompt never follows a judge
+        // onto a scoresheet (sensitiveRoutes.ts), where Update would reload mid-score.
+        id: `${PAGE_SCOPED_TOAST_ID_PREFIX}pwa-update`,
         description: 'Update the app to get the latest features and fixes.',
         duration: Infinity,
         action: {

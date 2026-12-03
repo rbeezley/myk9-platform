@@ -7,6 +7,8 @@ import { mapReplicatedEntryToDbRow } from '@/services/mappers/entryMappers';
 const loadHandlerPeople = vi.hoisted(() => vi.fn());
 vi.mock('./handlerHydration', () => ({ loadHandlerPeople }));
 
+import { resolveReportPayer } from '@/pages/secretary/ReportsPage/reportPayer';
+import type { ReportDbEntry } from '@/lib/reports/types';
 import { mapReplicatedEntriesWithHandlerIdentity } from './entryHandlerReadBoundary';
 
 const dog = { id: 'dog-1', name: 'Cooper', callName: 'Cooper', ownerId: 'person-1' };
@@ -53,5 +55,47 @@ describe('replicated entry reads: owner names', () => {
       first_name: null,
       last_name: null,
     });
+  });
+});
+
+// MYK9-2743: the Financial Report names a formless payer from `handler_person`. The replicated
+// read used to carry only `handler_identity`, so a known payer printed as "Payer name not
+// available". The person is keyed by the entry's own handler id, never by handler free text.
+describe('replicated entry reads: formless payer name', () => {
+  beforeEach(() => {
+    loadHandlerPeople.mockReset();
+  });
+
+  const formless = {
+    id: 'entry-2',
+    dogId: 'dog-1',
+    dogOwnerId: 'person-1',
+    handlerId: 'person-2',
+    handler: 'Free Text Name',
+  } as ReplicatedEntry;
+
+  async function runFormless() {
+    const dogsMap = new Map([['dog-1', dog as unknown as ReplicatedDog]]);
+    const [row] = await mapReplicatedEntriesWithHandlerIdentity([formless], dogsMap, e =>
+      mapReplicatedEntryToDbRow(e, { dog: dogsMap.get('dog-1') ?? null })
+    );
+    return row as unknown as ReportDbEntry;
+  }
+
+  it('names the payer from the hydrated person keyed by handler id', async () => {
+    loadHandlerPeople.mockResolvedValue(
+      new Map([['person-2', { id: 'person-2', first_name: 'Hal', last_name: 'Jones' }]])
+    );
+
+    expect(resolveReportPayer(await runFormless())).toEqual({
+      payerId: 'person-2',
+      payerName: 'Hal Jones',
+    });
+  });
+
+  it('leaves the payer unnamed, never the free text, when the person is not hydrated', async () => {
+    loadHandlerPeople.mockResolvedValue(new Map());
+
+    expect(resolveReportPayer(await runFormless())).toEqual({ payerId: 'person-2' });
   });
 });

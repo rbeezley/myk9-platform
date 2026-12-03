@@ -66,7 +66,7 @@ export async function mapReplicatedEntriesWithHandlerIdentity(
   const entriesWithOwners = entries.map(entry => withReplicatedDogOwner(entry, dogsMap));
   const people = await loadHandlerPeople(collectHandlerIdentityIds(entriesWithOwners));
   return entriesWithOwners.map(entry => ({
-    ...withOwnerNames(mapEntry(entry), people),
+    ...withHandlerPerson(withOwnerNames(mapEntry(entry), people), entry, people),
     handler_identity: projectEntryHandlerIdentity(entry, people),
   }));
 }
@@ -91,6 +91,26 @@ function withOwnerNames(
       ...dog,
       owner: { ...owner, first_name: person.first_name, last_name: person.last_name },
     },
+  };
+}
+
+/**
+ * The replica row carries `handler_id` but no person, while the PostgREST join gives
+ * `handler_person`. Expose the hydrated person keyed by the entry's own handler id so readers
+ * that name a payer (the Financial Report, MYK9-2743) see the same shape on both paths. A person
+ * not hydrated yet leaves `handler_person` as the mapper left it, never a name taken from the
+ * handler free text.
+ */
+function withHandlerPerson(
+  row: Record<string, unknown>,
+  entry: ReplicatedEntry,
+  people: ReadonlyMap<string, HandlerPersonRow>
+): Record<string, unknown> {
+  const person = entry.handlerId ? people.get(entry.handlerId) : undefined;
+  if (!person) return row;
+  return {
+    ...row,
+    handler_person: { id: person.id, first_name: person.first_name, last_name: person.last_name },
   };
 }
 

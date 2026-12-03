@@ -166,7 +166,7 @@ function registerZoomReflowChecks(
 
         // 5. Money stays readable: a show's own "Pay $X" button (MYK9-2030), when
         //    the demo exhibitor owes anything, must paint and not truncate.
-        const payLinks = page.getByRole('link', { name: /^Pay \$[\d,]+\.\d{2}$/ });
+        const payLinks = page.getByRole('link', { name: /^Finish paying$/ });
         if ((await payLinks.count()) > 0) {
           const pay = await payLinks.first().evaluate(element => {
             const box = element.getBoundingClientRect();

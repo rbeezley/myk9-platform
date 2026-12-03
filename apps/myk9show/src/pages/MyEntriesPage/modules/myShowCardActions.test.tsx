@@ -129,7 +129,7 @@ describe('MYK9-631 AC2 — the show card carries ONE actions trigger', () => {
     ]);
 
     // On the strip, titled with the amount it will collect.
-    const pay = screen.getByRole('link', { name: 'Pay $45.00' });
+    const pay = screen.getByRole('link', { name: 'Finish paying' });
     expect(pay).toHaveAttribute('href', '/cart?showId=show-flint&entryIds=c-juni-1');
 
     // And NOT repeated in the menu: a status banner keeps its own verb.

@@ -96,12 +96,14 @@ describe('balance due', () => {
     renderRows(rows);
 
     expect(screen.getByText("Scout's entry is waiting on payment")).toBeInTheDocument();
-    expect(screen.getByText('$45.00 due. Pay now to complete your entry.')).toBeInTheDocument();
+    expect(
+      screen.getByText('$45.00 in entry fees due. Plus a service fee, shown at payment.')
+    ).toBeInTheDocument();
 
     // MYK9-631: the strip keeps its own button — a status banner does not
     // hand its verb to the menu — but it is titled with the amount now, so it
     // cannot read as a duplicate of the page header's "Finish Payment".
-    const finish = screen.getByRole('link', { name: 'Pay $45.00' });
+    const finish = screen.getByRole('link', { name: 'Finish paying' });
     expect(finish).toHaveAttribute('href', '/cart?showId=show-flint&entryIds=c-scout-1');
   });
 
@@ -135,7 +137,9 @@ describe('pay at show', () => {
 
     expect(screen.getByText('Pay at show')).toBeInTheDocument();
     expect(screen.queryByText(/waiting on payment/)).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /^Pay \$/ })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: /^(Pay \$|Finish paying$)/ })
+    ).not.toBeInTheDocument();
   });
 });
 

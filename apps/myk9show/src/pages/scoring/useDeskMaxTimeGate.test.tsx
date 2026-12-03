@@ -77,6 +77,7 @@ function seed(over: Record<string, unknown> = {}) {
     element: 'Interior',
     level: 'Novice',
     classStatus: 'upcoming',
+    areaCount: 2,
     timeLimitRule: judgeSet,
     ...over,
   });
@@ -205,6 +206,24 @@ describe('useDeskMaxTimeGate (MYK9-2700)', () => {
     expect(sheetKey.lookup).not.toHaveBeenCalled();
     expect(gate.current?.lookupPending).toBe(false);
     expect(dialogProps.latest).toMatchObject({ classData: { per_area_times: false } });
+  });
+
+  it('treats a loaded class with no area count as one area, but waits for a class that has not arrived', async () => {
+    seed({ areaCount: undefined });
+    sheetReplicas.trial = null;
+    sheetReplicas.show = null;
+    const gate = setup();
+    await waitFor(() => expect(dialogProps.latest?.isOpen).toBe(true));
+    expect(sheetKey.lookup).not.toHaveBeenCalled();
+    expect(gate.current?.lookupPending).toBe(false);
+    expect(dialogProps.latest).toMatchObject({ classData: { per_area_times: false } });
+  });
+
+  it('does not ask before the class has arrived', async () => {
+    const gate = setup();
+    await waitFor(() => expect(replica.getClassById).toHaveBeenCalled());
+    expect(gate.current?.blocking).toBe(false);
+    expect(dialogProps.latest?.isOpen ?? false).toBe(false);
   });
 
   it('says the lookup failed and asks again from reopen', async () => {

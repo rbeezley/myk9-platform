@@ -29,7 +29,14 @@ export function useDeskMaxTimeGate(
     setMaxTimeRequiredWarning: setRequired,
   });
   const live = classes?.[0];
-  const lookup = usePerAreaMaxTimes(live?.trialId, live?.name, blocking, attempt, live?.areaCount);
+  const lookup = usePerAreaMaxTimes(
+    live?.trialId,
+    live?.name,
+    blocking,
+    attempt,
+    // A loaded class with no count is one area, as the scoresheet and the form read it.
+    live ? (live.areaCount ?? 1) : undefined
+  );
   const lookupFailed = lookup.status === 'failed';
   // Set max time cannot open yet: the class's show details have not reached this device.
   const lookupPending = blocking && !!live && lookup.status === 'pending';

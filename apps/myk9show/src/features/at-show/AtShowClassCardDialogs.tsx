@@ -93,7 +93,8 @@ export function AtShowClassCardDialogs({
     live?.name ?? undefined,
     active?.mode === 'options',
     attempt,
-    live?.areaCount ?? entry?.area_count
+    // A loaded class with no count is one area, as the scoresheet and the form read it.
+    live ? (live.areaCount ?? 1) : entry?.area_count
   );
   // The lookup keys off the live row's name, so a read that finds no row can never settle:
   // that is a failure to recover from, not a wait.

@@ -339,7 +339,7 @@ describe('options session', () => {
 });
 
 describe('Set Max Time scoring-mode lookup', () => {
-  const liveClass = { id: 'class-c', name: 'Interior Excellent' };
+  const liveClass = { id: 'class-c', name: 'Interior Excellent', areaCount: 2 };
 
   it('shows loading with a working Cancel while the class lookup is pending', async () => {
     role.primary = UserRole.SECRETARY;

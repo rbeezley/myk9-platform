@@ -60,6 +60,8 @@ export function mapEntryToArmbandLabelEntry(
       }).name ?? '',
     trialDate,
     isDayOfShow: (raw.is_day_of_show as boolean) ?? false,
+    entryStatus: (raw.entry_status as string | null | undefined) ?? null,
+    checkInStatus: (raw.check_in_status as string | null | undefined) ?? null,
   };
 }
 
@@ -78,7 +80,7 @@ export function useArmbandLabelData(showId: string | undefined): ArmbandLabelDat
       const { data } = await supabase
         .from('entries')
         .select(
-          'id, dog_id, armband, is_day_of_show, handler, handler_id, handler_person:people!entries_handler_id_fkey(first_name, last_name), dog:dogs!inner(call_name, owner:people!dogs_owner_id_fkey(first_name, last_name), registrations:dog_registrations(id, organization, breed, is_primary, created_at)), class:classes!left(id, trial:trials!left(id, date, registry_id))'
+          'id, dog_id, armband, is_day_of_show, entry_status, check_in_status, handler, handler_id, handler_person:people!entries_handler_id_fkey(first_name, last_name), dog:dogs!inner(call_name, owner:people!dogs_owner_id_fkey(first_name, last_name), registrations:dog_registrations(id, organization, breed, is_primary, created_at)), class:classes!left(id, trial:trials!left(id, date, registry_id))'
         )
         .eq('show_id', showId)
         .is('deleted_at', null)

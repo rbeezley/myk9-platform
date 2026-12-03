@@ -222,6 +222,42 @@ describe('selectArmbandLabelEntries', () => {
     expect(selected.map(item => item.dogId)).toEqual(['dog-1', 'dog-2']);
   });
 
+  describe('leaves out entries the show no longer expects (MYK9-2684)', () => {
+    const scope = { kind: 'show' as const, showId: 'show-1' };
+
+    it('prints no label for a withdrawn entry', () => {
+      const selected = selectArmbandLabelEntries(
+        [{ ...entries[0], id: 'w', entryStatus: 'withdrawn' }, entries[1]],
+        scope
+      );
+      expect(selected.map(item => item.id)).toEqual(['2']);
+    });
+
+    it('prints one label from the live entry when the same dog has a withdrawn one that day', () => {
+      const selected = selectArmbandLabelEntries(
+        [
+          // Sorts first by id, so it would win if withdrawn entries were not filtered out.
+          { ...entries[0], id: 'a-withdrawn', entryStatus: 'withdrawn', handler: 'Withdrawn' },
+          { ...entries[0], id: 'b-live', entryStatus: 'entered', handler: 'Live' },
+        ],
+        scope
+      );
+      expect(selected).toHaveLength(1);
+      expect(selected[0].id).toBe('b-live');
+    });
+
+    it('prints no label for a moved entry or a pulled entry', () => {
+      const selected = selectArmbandLabelEntries(
+        [
+          { ...entries[0], id: 'moved', entryStatus: 'moved' },
+          { ...entries[1], id: 'pulled', checkInStatus: 'pulled' },
+        ],
+        scope
+      );
+      expect(selected).toEqual([]);
+    });
+  });
+
   it('narrows before deduplicating for Trial and Class scope', () => {
     const candidates: ArmbandLabelEntry[] = [
       { ...entries[0], id: 't1-c1', dogId: 'dog-1', trialId: 'trial-1', classId: 'class-1' },

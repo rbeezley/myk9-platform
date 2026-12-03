@@ -13,6 +13,10 @@ export interface ArmbandLabelEntry {
   handler: string;
   trialDate: string;
   isDayOfShow: boolean;
+  /** `entries.entry_status`; withdrawn, scratched and `moved` entries get no label (MYK9-2684). */
+  entryStatus?: string | null;
+  /** `entries.check_in_status`; a pulled entry gets no label (MYK9-2684). */
+  checkInStatus?: string | null;
 }
 
 export interface ArmbandLabelItem {

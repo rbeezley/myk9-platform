@@ -136,7 +136,12 @@ export const useTrialStore = create<TrialStore>()((set, get) => ({
       // or a move to another weekday, or Entry Forms keeps showing the old day.
       const { name: nextName, trialNumber: nextTrialNumber } = followWizardLabel(
         currentTrial,
-        updates
+        updates,
+        new Set(
+          get()
+            .trials.filter(t => t.id !== id && t.showId === (updates.showId ?? currentTrial.showId))
+            .flatMap(t => [t.name, t.trialNumber])
+        )
       );
       if (nextName !== undefined) replicatedUpdates.name = nextName;
       if (updates.trialDate !== undefined) replicatedUpdates.date = updates.trialDate;

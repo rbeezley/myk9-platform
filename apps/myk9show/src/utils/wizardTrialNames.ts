@@ -83,7 +83,9 @@ interface WizardLabelFields {
  */
 export function followWizardLabel(
   current: WizardLabelFields,
-  updates: WizardLabelFields
+  updates: WizardLabelFields,
+  /** Names and numbers of the show's other trials, so a re-label never duplicates one. */
+  takenLabels: ReadonlySet<string | undefined> = new Set()
 ): { name: string | undefined; trialNumber: string | undefined } {
   const passthrough = { name: updates.name, trialNumber: updates.trialNumber };
   const numberUntouched =
@@ -94,10 +96,24 @@ export function followWizardLabel(
     return { name: updates.name, trialNumber: updates.name };
   }
   const nameKept = updates.name === undefined || updates.name === current.name;
-  if (nameKept && updates.trialDate !== undefined && current.name) {
+  // Only a real move: the panel resends the unchanged date on every save, and that must not
+  // undo a name the secretary set on purpose.
+  const movedDay =
+    updates.trialDate !== undefined &&
+    !!current.trialDate &&
+    getTrialLocalDay(updates.trialDate) !== getTrialLocalDay(current.trialDate);
+  const parts = current.name ? /^\w+ Trial (\d+)$/.exec(current.name) : null;
+  if (nameKept && movedDay && updates.trialDate && parts) {
     const day = parseLocalDateString(getTrialLocalDay(updates.trialDate));
     if (day) {
-      const relabeled = current.name.replace(/^\w+(?= Trial)/, format(day, 'EEEE'));
+      const dayName = format(day, 'EEEE');
+      let ordinal = Number(parts[1]);
+      let relabeled = `${dayName} Trial ${ordinal}`;
+      // Never give two trials the same label: take the next free ordinal on the new day.
+      while (relabeled !== current.name && takenLabels.has(relabeled)) {
+        ordinal += 1;
+        relabeled = `${dayName} Trial ${ordinal}`;
+      }
       if (relabeled !== current.name) return { name: relabeled, trialNumber: relabeled };
     }
   }

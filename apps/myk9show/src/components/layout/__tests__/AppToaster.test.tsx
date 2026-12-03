@@ -153,6 +153,26 @@ describe('AppToaster', () => {
     dismiss.mockRestore();
   });
 
+  it('keeps a persistent failure notice but clears an ordinary old toast on a page change', async () => {
+    render(<Harness />);
+    toast.error('Entry could not be sent', { id: 'failed-write', duration: Infinity });
+    toast('Ordinary note');
+    expect(await screen.findByText('Entry could not be sent')).toBeInTheDocument();
+    expect(await screen.findByText('Ordinary note')).toBeInTheDocument();
+
+    const realNow = Date.now;
+    vi.spyOn(Date, 'now').mockImplementation(() => realNow() + 5_000);
+    const dismiss = vi.spyOn(toast, 'dismiss');
+
+    screen.getByRole('button', { name: 'go' }).click();
+    await screen.findByText('page b');
+
+    expect(dismiss).toHaveBeenCalledTimes(1);
+    expect(dismiss).not.toHaveBeenCalledWith('failed-write');
+    await waitFor(() => expect(screen.queryByText('Ordinary note')).not.toBeInTheDocument());
+    expect(screen.getByText('Entry could not be sent')).toBeInTheDocument();
+  });
+
   it('keeps a toast raised on the initial render', async () => {
     // The dismiss effect also runs on mount; without a first-render guard it
     // would swallow a toast raised by the landing route itself.

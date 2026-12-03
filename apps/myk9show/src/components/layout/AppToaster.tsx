@@ -52,6 +52,10 @@ export function AppToaster() {
     const now = Date.now();
     const liveIds = new Set(toasts.map(t => t.id));
     for (const t of toasts) {
+      // INTENT: a toast with `duration: Infinity` (the "could not be sent"
+      // notice) stays until the person chooses, so it is never tracked and
+      // never swept as stale on a page change.
+      if (t.duration === Infinity) continue;
       if (!map.has(t.id)) map.set(t.id, now);
     }
     for (const id of [...map.keys()]) {

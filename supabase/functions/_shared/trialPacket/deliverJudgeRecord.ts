@@ -43,6 +43,21 @@ export interface JudgeRecordPreview {
   lastSentAt: string | null;
   /** The address that send went to (it may differ from `email` if the judge's address changed). */
   lastSentTo: string | null;
+  /**
+   * MYK9-2713: the newest attempt for this show, judge and day, whatever its status (`sent`,
+   * `delivered`, `failed`, `bounced`, `complained`, `suppressed`), or null if none. The one answer
+   * the dialog and the Results row read to say whether the email arrived; `lastSent*` stays the
+   * send that counts toward the one send per day.
+   */
+  latestAttempt: JudgeRecordAttempt | null;
+}
+
+export interface JudgeRecordAttempt {
+  at: string;
+  to: string | null;
+  status: string;
+  /** The provider's or the sender's own words for why it failed, when there are any. */
+  error: string | null;
 }
 
 export interface JudgeRecordSendResult {
@@ -122,7 +137,7 @@ export async function previewJudgeRecord(
 ): Promise<JudgeRecordPreview> {
   const recipient = await resolveRecipientForRecord(supabase, show, payload.judgeId, payload.day);
   const relatedId = await judgeRecordRelatedId(show.id, payload.judgeId, payload.day);
-  const { last } = await loadSendHistory(supabase, show.id, relatedId);
+  const { last, latest } = await loadSendHistory(supabase, show.id, relatedId);
   const lastSentAt = last?.at ?? null;
   const lastSentTo = last?.to ?? null;
   return recipient.kind === 'send'
@@ -133,6 +148,7 @@ export async function previewJudgeRecord(
         reason: null,
         lastSentAt,
         lastSentTo,
+        latestAttempt: latest,
       }
     : {
         action: 'preview',
@@ -141,6 +157,7 @@ export async function previewJudgeRecord(
         reason: recipient.reason,
         lastSentAt,
         lastSentTo,
+        latestAttempt: latest,
       };
 }
 
@@ -151,6 +168,8 @@ async function judgeRecordRelatedId(showId: string, judgeId: string, day: string
 export interface SendHistory {
   /** The newest send that was not a failure or a bounce, with the address it went to. */
   last: { at: string; to: string | null } | null;
+  /** The newest row of any status. */
+  latest: JudgeRecordAttempt | null;
   /** Any email_log row exists for this show, judge and day, whatever its status. */
   anyRow: boolean;
 }
@@ -167,7 +186,7 @@ async function loadSendHistory(
 ): Promise<SendHistory> {
   const { data, error } = await supabase
     .from('email_log')
-    .select('created_at, status, recipient_email')
+    .select('created_at, status, recipient_email, error_message')
     .eq('show_id', showId)
     .eq('related_id', relatedId)
     .eq('email_type', EMAIL_TYPE)
@@ -177,9 +196,19 @@ async function loadSendHistory(
     created_at: string | null;
     status: string | null;
     recipient_email: string | null;
+    error_message: string | null;
   }[];
   const success = rows.find(row => row.created_at && !NOT_SENT_STATUSES.includes(row.status ?? ''));
+  const newest = rows.find(row => row.created_at);
   return {
+    latest: newest
+      ? {
+          at: newest.created_at!,
+          to: newest.recipient_email ?? null,
+          status: newest.status ?? 'sent',
+          error: newest.error_message ?? null,
+        }
+      : null,
     last: success ? { at: success.created_at!, to: success.recipient_email ?? null } : null,
     anyRow: rows.length > 0,
   };

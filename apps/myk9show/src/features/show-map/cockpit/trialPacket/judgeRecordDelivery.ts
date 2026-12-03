@@ -1,116 +1,59 @@
 import { useQuery } from '@tanstack/react-query';
 
-import type { EmailDeliverySupabaseClient } from '@/features/email-delivery-history/api';
-import {
-  normalizeEmailDeliveryRow,
-  type EmailDeliveryHistoryRow,
-} from '@/features/email-delivery-history/readModel';
-import {
-  fetchShowEmailDeliveryHistoryForRecipients,
-  normalizeRecipientEmails,
-} from '@/features/email-delivery-history/recipientsHistory';
-import { supabase } from '@/lib/supabase-client';
+import { getEmailAdviceNextStep } from '@/features/email-delivery-history/readModel';
 
-/**
- * The `email_log.related_id` send-judge-record writes for a show, judge and day: a uuid made from
- * the SHA-256 of this key (`_shared/trialPacket/judgeRecord.ts`, `uuidFromKey`). The server never
- * returns it, so the same derivation is repeated here to find this record's row in the delivery
- * history; the known-answer test pins both to one value.
- */
-export async function judgeRecordRelatedId(
-  showId: string,
-  judgeId: string,
-  day: string
-): Promise<string> {
-  const key = `judge-record-${showId}-${judgeId}-${day}`;
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key));
-  const hex = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join(
-    ''
-  );
-  return [
-    hex.slice(0, 8),
-    hex.slice(8, 12),
-    `4${hex.slice(13, 16)}`,
-    `8${hex.slice(17, 20)}`,
-    hex.slice(20, 32),
-  ].join('-');
-}
+import { previewJudgeRecipient, type JudgeRecipientPreview } from './emailJudgeRecord';
 
-/** Statuses that mean the email did not reach the judge. The history maps `suppressed` to `failed`. */
-const NOT_ARRIVED = new Set<EmailDeliveryHistoryRow['status']>(['bounced', 'failed', 'complained']);
-
-export interface JudgeRecordDelivery {
-  /** The newest delivery-history row for this judge and day, or null when none was found. */
-  latest: EmailDeliveryHistoryRow | null;
-}
-
-/** The newest `judge_record` row for this related id, whatever its status. */
-export function newestJudgeRecordRow(
-  rows: readonly EmailDeliveryHistoryRow[],
-  relatedId: string
-): EmailDeliveryHistoryRow | null {
-  const own = rows.filter(row => row.sourceKind === 'judge_record' && row.relatedId === relatedId);
-  own.sort((a, b) => (a.attemptedAt < b.attemptedAt ? 1 : a.attemptedAt > b.attemptedAt ? -1 : 0));
-  return own[0] ?? null;
-}
-
-/** The newest send did not arrive, and is newer than the last successful one the server counts. */
-export function didNotArrive(
-  latest: EmailDeliveryHistoryRow | null,
-  lastSentAt: string | null
-): latest is EmailDeliveryHistoryRow {
-  if (!latest || !NOT_ARRIVED.has(latest.status)) return false;
-  if (!lastSentAt) return true;
-  // Parsed, not compared as text: the RPC writes `+00:00` with microseconds, the function `Z`.
-  return new Date(latest.attemptedAt).getTime() >= new Date(lastSentAt).getTime();
-}
-
-/** The recipient marked it as spam: another email to them is the wrong answer. */
-export function markedAsSpam(row: EmailDeliveryHistoryRow): boolean {
-  return row.status === 'complained';
-}
-
-/** Plain words for why it did not arrive, from the delivery history's own mapping. */
-export function didNotArriveReason(row: EmailDeliveryHistoryRow): string {
-  return row.failureSummary ?? 'The provider could not deliver this email.';
-}
-
+/** `email_log` statuses that mean the mail did not reach the judge (the server's own list). */
+const NOT_ARRIVED = new Set(['failed', 'bounced', 'complained', 'suppressed']);
 const POLL_MS = 10_000;
 
+export function judgeRecordPreviewKey(showId: string, judgeId: string, day: string) {
+  return ['judge-record-preview', showId, judgeId, day] as const;
+}
+
 /**
- * MYK9-2713: what became of the last send. The provider accepts a request and may refuse it
- * seconds later (a suppressed address), so "sent" at hand-off is not "arrived". Read from the same
- * delivery history as Messages → Email delivery, narrowed to the judge's address, and polled for a
- * couple of minutes while the newest row is still "sent".
+ * MYK9-2713: the one answer to "did this judge's record arrive?". The `send-judge-record` preview
+ * returns the newest attempt for the show, judge and day; the dialog and the Results judge row
+ * both read it through this one query key, so they never disagree. A provider can refuse a send
+ * seconds after accepting it, so `poll` keeps asking while the newest attempt is still `sent`.
  */
-export function useJudgeRecordDelivery(input: {
+export function useJudgeRecordPreview(input: {
   showId: string;
   judgeId: string;
   day: string;
-  emails: readonly (string | null | undefined)[];
+  poll?: boolean;
 }) {
-  const { showId, judgeId, day } = input;
-  const emails = normalizeRecipientEmails(input.emails);
+  const { showId, judgeId, day, poll = false } = input;
   return useQuery({
-    queryKey: ['judge-record-delivery', showId, judgeId, day, emails.join(',')],
-    queryFn: async (): Promise<JudgeRecordDelivery> => {
-      const relatedId = await judgeRecordRelatedId(showId, judgeId, day);
-      const page = await fetchShowEmailDeliveryHistoryForRecipients({
-        supabase: supabase as unknown as EmailDeliverySupabaseClient,
-        showId,
-        recipientEmails: emails,
-      });
-      return {
-        latest: newestJudgeRecordRow(page.rows.map(normalizeEmailDeliveryRow), relatedId),
-      };
-    },
-    enabled: Boolean(judgeId) && emails.length > 0,
+    queryKey: judgeRecordPreviewKey(showId, judgeId, day),
+    queryFn: () => previewJudgeRecipient({ showId, judgeId, day }),
+    enabled: Boolean(judgeId),
     staleTime: 0,
     retry: false,
-    refetchInterval: query => {
-      const latest = query.state.data?.latest;
-      // Still unconfirmed: keep asking while the dialog is open, a provider can bounce late.
-      return latest?.status === 'sent' ? POLL_MS : false;
-    },
+    refetchInterval: query =>
+      poll && query.state.data?.latestAttempt?.status === 'sent' ? POLL_MS : false,
   });
+}
+
+export interface JudgeRecordNotArrived {
+  /** Who it was sent to. */
+  to: string;
+  /** The reason in plain words, from the same wording as the entry form's email history. */
+  reason: string;
+  /** The judge marked it as spam: another email to them is the wrong answer. */
+  spam: boolean;
+}
+
+/** The newest attempt did not arrive, or null (arrived, still pending, never sent, or unknown). */
+export function judgeRecordNotArrived(
+  preview: Pick<JudgeRecipientPreview, 'latestAttempt' | 'email'> | null | undefined
+): JudgeRecordNotArrived | null {
+  const attempt = preview?.latestAttempt;
+  if (!attempt || !NOT_ARRIVED.has(attempt.status)) return null;
+  return {
+    to: attempt.to ?? preview.email ?? 'the judge',
+    reason: getEmailAdviceNextStep(attempt.status, 'judge'),
+    spam: attempt.status === 'complained',
+  };
 }

@@ -1,22 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Mail } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
 import { useQueryOnlineStatus } from '@/hooks/guestServerRead';
 
+import { emailJudgeRecord, JudgeRecordEmailError } from './emailJudgeRecord';
 import {
-  emailJudgeRecord,
-  JudgeRecordEmailError,
-  previewJudgeRecipient,
-  type JudgeRecordSent,
-} from './emailJudgeRecord';
-import {
-  didNotArrive,
-  didNotArriveReason,
-  markedAsSpam,
-  useJudgeRecordDelivery,
+  judgeRecordNotArrived,
+  judgeRecordPreviewKey,
+  useJudgeRecordPreview,
 } from './judgeRecordDelivery';
 
 /** " on December 7 at 2:05 PM", in the show's time zone, or "" for a time that cannot be read. */
@@ -46,112 +40,47 @@ export function useJudgeRecordEmail(input: {
   classNames: readonly string[];
 }) {
   const { showId, judgeId, day, bytes, classNames } = input;
-  const recipient = useQuery({
-    queryKey: ['judge-record-recipient', showId, judgeId, day],
-    queryFn: () => previewJudgeRecipient({ showId, judgeId, day }),
-    enabled: Boolean(judgeId),
-    staleTime: 0,
-    retry: false,
-  });
+  const queryClient = useQueryClient();
+  // MYK9-2713: the same query the Results judge row reads, so the two never disagree.
+  const recipient = useJudgeRecordPreview({ showId, judgeId, day, poll: true });
   const online = useQueryOnlineStatus();
   const offline = !online || recipient.fetchStatus === 'paused';
   const [sending, setSending] = useState(false);
   // One press at a time: a second tap while a request is out is ignored, so Send again cannot
   // email twice. Each press is one request with one attempt id, made in emailJudgeRecord.
   const inFlight = useRef(false);
-  // Keyed to the judge and day it was sent for, so a changed judge never shows the last one's line.
-  const sentKey = `${showId}|${judgeId}|${day}`;
-  const [sentState, setSent] = useState<{
-    key: string;
-    email: string;
-    /** For the "Emailed on" line only: the server's time, else this device's clock. */
-    sentAt: string;
-    /** The server's own time for this send, or null for a fresh one (never the device clock). */
-    serverSentAt: string | null;
-    /** The newest delivery row before this send, so an older failure is not read as this one's. */
-    priorRowId: string | null;
-  } | null>(null);
-  const sent = sentState?.key === sentKey ? sentState : null;
 
-  const email = sent?.email ?? recipient.data?.email ?? null;
-  const lastSentAt = sent?.sentAt ?? recipient.data?.lastSentAt ?? null;
+  const email = recipient.data?.email ?? null;
+  // The send that counts toward the one send per day. A failed, bounced or suppressed attempt is
+  // not one (the server's own rule), so it never reads as "Emailed".
+  const lastSentAt = recipient.data?.lastSentAt ?? null;
   // Where the last send went: the address on file now, unless the preview says it went elsewhere.
-  const lastSentTo = sent?.email ?? recipient.data?.lastSentTo ?? email;
-  // MYK9-2713: the provider can refuse a send it accepted. The newest attempt not arriving, and
-  // being newer than the last send that did, replaces "Emailed" and is not a send that counts.
-  const delivery = useJudgeRecordDelivery({
-    showId,
-    judgeId,
-    day,
-    emails: [email, recipient.data?.lastSentTo],
-  });
-  const latestDelivery = delivery.data?.latest ?? null;
-  const olderThanThisSend = Boolean(sent && latestDelivery?.id === sent.priorRowId);
-  const failedRow =
-    !olderThanThisSend &&
-    didNotArrive(latestDelivery, sent?.serverSentAt ?? recipient.data?.lastSentAt ?? null)
-      ? latestDelivery
-      : null;
-  const spam = failedRow ? markedAsSpam(failedRow) : false;
-  const notArrived = failedRow
-    ? {
-        to: failedRow.recipient,
-        reason: spam
-          ? 'The judge marked it as spam. Reach them another way before emailing more.'
-          : didNotArriveReason(failedRow),
-        spam,
-      }
-    : null;
-  // The preview may have counted this very attempt while it was still pending; once it is seen to
-  // have failed, ask the server again and, until it answers, do not count that attempt.
-  const failedRowId = failedRow?.id ?? null;
-  const refetchRecipient = recipient.refetch;
-  useEffect(() => {
-    if (failedRowId) void refetchRecipient();
-  }, [failedRowId, refetchRecipient]);
-  // The one send per show, judge and day counts only a send that arrived: after a failure, an
-  // earlier success (if any) is what the server still holds.
-  const previewSentAt = recipient.data?.lastSentAt ?? null;
-  const previewCountedTheFailure =
-    failedRow && previewSentAt
-      ? new Date(previewSentAt).getTime() === new Date(failedRow.attemptedAt).getTime()
-      : false;
-  const countedSentAt = failedRow ? (previewCountedTheFailure ? null : previewSentAt) : lastSentAt;
+  const lastSentTo = recipient.data?.lastSentTo ?? email;
+  const notArrived = judgeRecordNotArrived(recipient.data);
 
   const send = async () => {
     if (!bytes || !judgeId || offline || inFlight.current) return;
     inFlight.current = true;
     setSending(true);
+    const key = judgeRecordPreviewKey(showId, judgeId, day);
     try {
-      const result: JudgeRecordSent = await emailJudgeRecord({
+      await emailJudgeRecord({
         showId,
         judgeId,
         day,
         bytes,
         classNames,
-        sendAgain: Boolean(countedSentAt),
+        sendAgain: Boolean(lastSentAt),
       });
-      // `alreadySent` means another press (or another device) got there first: say when it went.
-      setSent({
-        key: sentKey,
-        email: result.email,
-        sentAt: result.sentAt ?? new Date().toISOString(),
-        serverSentAt: result.sentAt,
-        priorRowId: latestDelivery?.id ?? null,
-      });
-      void delivery.refetch();
     } catch (error) {
       toast.error(
         error instanceof JudgeRecordEmailError
           ? error.message
           : "The judge's record could not be emailed. Save the PDF and pass it on."
       );
-      if (error instanceof JudgeRecordEmailError && error.code !== 'failed') {
-        void recipient.refetch();
-      }
-      // The function logs a failed attempt before it answers with the error: show it as the status.
-      void delivery.refetch();
     } finally {
+      // Sent or refused, the function has logged the attempt: ask for the one answer again.
+      await queryClient.invalidateQueries({ queryKey: key }).catch(() => undefined);
       inFlight.current = false;
       setSending(false);
     }
@@ -159,7 +88,7 @@ export function useJudgeRecordEmail(input: {
 
   return {
     email,
-    lastSentAt: failedRow ? countedSentAt : lastSentAt,
+    lastSentAt,
     lastSentTo,
     notArrived,
     sending,
@@ -187,14 +116,14 @@ export function JudgeRecordEmailStatus({
         <span className="text-destructive">
           {notArrived.spam ? (
             <>
-              <strong>{notArrived.to}</strong> was emailed this record. {notArrived.reason}
+              <strong>{notArrived.to}</strong> was emailed this record.
             </>
           ) : (
             <>
-              The email to <strong>{notArrived.to}</strong> did not arrive. {notArrived.reason}
+              The email to <strong>{notArrived.to}</strong> did not arrive.
             </>
           )}{' '}
-          Save the PDF and pass it on.
+          {notArrived.reason} Save the PDF and pass it on.
         </span>
       ) : email && lastSentAt ? (
         <span>

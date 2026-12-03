@@ -10,7 +10,6 @@ const mocks = vi.hoisted(() => ({
   getClassScoreAudits: vi.fn(),
   previewJudgeRecipient: vi.fn(),
   emailJudgeRecord: vi.fn(),
-  fetchHistory: vi.fn(),
 }));
 
 vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }));
@@ -21,19 +20,12 @@ vi.mock('@/services/database/entries/scoreAudit', () => ({
   getClassScoreAudits: mocks.getClassScoreAudits,
 }));
 
-vi.mock('@/features/email-delivery-history/recipientsHistory', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/features/email-delivery-history/recipientsHistory')>()),
-  fetchShowEmailDeliveryHistoryForRecipients: mocks.fetchHistory,
-}));
-vi.mock('@/lib/supabase-client', () => ({ supabase: {} }));
-
 vi.mock('./emailJudgeRecord', async importOriginal => ({
   ...(await importOriginal<typeof import('./emailJudgeRecord')>()),
   previewJudgeRecipient: mocks.previewJudgeRecipient,
   emailJudgeRecord: mocks.emailJudgeRecord,
 }));
 
-import { judgeRecordRelatedId } from './judgeRecordDelivery';
 import { TrialPacketPanel } from './TrialPacketPanel';
 
 const BUILT = { timeout: 15000 };
@@ -95,7 +87,6 @@ describe("judge's record panel", () => {
     mocks.printIframeAndWait.mockResolvedValue(true);
     mocks.getClassScoreAudits.mockResolvedValue(new Map());
     onlineManager.setOnline(true);
-    mocks.fetchHistory.mockResolvedValue({ rows: [], nextCursor: null });
     mocks.previewJudgeRecipient.mockResolvedValue({
       judgeName: 'Pat',
       email: 'pat@example.com',
@@ -176,6 +167,20 @@ describe("judge's record panel", () => {
 
     const send = await screen.findByRole('button', { name: 'Email the judge their record' });
     await waitFor(() => expect(send).toBeEnabled(), BUILT);
+    // After the send the dialog asks the server again, which now holds the send.
+    mocks.previewJudgeRecipient.mockResolvedValue({
+      judgeName: 'Pat',
+      email: 'pat@example.com',
+      reason: null,
+      lastSentAt: '2026-12-07T19:05:00.000Z',
+      lastSentTo: 'pat@example.com',
+      latestAttempt: {
+        at: '2026-12-07T19:05:00.000Z',
+        to: 'pat@example.com',
+        status: 'sent',
+        error: null,
+      },
+    });
     await user.click(send);
 
     expect(mocks.emailJudgeRecord).toHaveBeenCalledWith(
@@ -221,25 +226,23 @@ describe("judge's record panel", () => {
   });
 
   it('says a suppressed send did not arrive, and does not count it as the one send', async () => {
-    const suppressed = {
-      id: 'log-1',
-      show_id: 'show-1',
-      source_kind: 'judge_record',
-      lifecycle_step_type: null,
-      related_id: await judgeRecordRelatedId('show-1', 'id-Pat', '2026-12-07'),
-      recipient_name: null,
-      recipient_email: 'pat@example.com',
-      attempted_at: '2026-12-07T19:05:00.000Z',
-      status_updated_at: '2026-12-07T19:05:06.000Z',
-      // get_show_email_delivery_history maps email_log 'suppressed' to 'failed'.
-      delivery_status: 'failed',
-      failure_summary: 'The provider suppressed this email.',
-    };
-    mocks.fetchHistory.mockResolvedValue({ rows: [suppressed], nextCursor: null });
+    mocks.previewJudgeRecipient.mockResolvedValue({
+      judgeName: 'Pat',
+      email: 'pat@example.com',
+      reason: null,
+      lastSentAt: null,
+      lastSentTo: null,
+      latestAttempt: {
+        at: '2026-12-07T19:05:00.000Z',
+        to: 'pat@example.com',
+        status: 'suppressed',
+        error: null,
+      },
+    });
     renderPanel([row('a', 'Pat')]);
 
     expect(await screen.findByText(/did not arrive/)).toHaveTextContent(
-      'The email to pat@example.com did not arrive. The provider suppressed this email. Save the PDF and pass it on.'
+      'The email to pat@example.com did not arrive. Check the address with the judge, then send it again. Save the PDF and pass it on.'
     );
     expect(screen.queryByText(/Emailed on/)).toBeNull();
     expect(screen.queryByText(/only if the judge lost it/)).toBeNull();
@@ -249,9 +252,8 @@ describe("judge's record panel", () => {
     ).toBeInTheDocument();
   });
 
-  it('shows a failure that arrives after a send made in this dialog', async () => {
+  it('asks the server again after a send, so a refusal shows without reopening the dialog', async () => {
     const user = userEvent.setup();
-    const relatedId = await judgeRecordRelatedId('show-1', 'id-Pat', '2026-12-07');
     mocks.emailJudgeRecord.mockResolvedValue({
       judgeName: 'Pat',
       email: 'pat@example.com',
@@ -260,28 +262,23 @@ describe("judge's record panel", () => {
       linkExpiresAt: '2027-01-06T00:00:00.000Z',
     });
     renderPanel([row('a', 'Pat')]);
-    const send = await screen.findByRole('button', { name: 'Email the judge their record' });
+    const send = await screen.findByRole('button', {
+      name: 'Email the judge their record',
+    });
     await waitFor(() => expect(send).toBeEnabled(), BUILT);
 
-    // After the press the history holds the row the function wrote just before it answered,
-    // earlier than the device's clock, and the provider has already refused it.
-    mocks.fetchHistory.mockResolvedValue({
-      rows: [
-        {
-          id: 'log-new',
-          show_id: 'show-1',
-          source_kind: 'judge_record',
-          lifecycle_step_type: null,
-          related_id: relatedId,
-          recipient_name: null,
-          recipient_email: 'pat@example.com',
-          attempted_at: '2026-12-02T20:14:59.123456+00:00',
-          status_updated_at: '2026-12-02T20:15:05+00:00',
-          delivery_status: 'failed',
-          failure_summary: 'The provider suppressed this email.',
-        },
-      ],
-      nextCursor: null,
+    mocks.previewJudgeRecipient.mockResolvedValue({
+      judgeName: 'Pat',
+      email: 'pat@example.com',
+      reason: null,
+      lastSentAt: null,
+      lastSentTo: null,
+      latestAttempt: {
+        at: '2026-12-02T20:14:59.123456+00:00',
+        to: 'pat@example.com',
+        status: 'suppressed',
+        error: null,
+      },
     });
     await user.click(send);
 
@@ -290,32 +287,62 @@ describe("judge's record panel", () => {
     expect(screen.queryByRole('button', { name: 'Send again' })).toBeNull();
   });
 
-  it('sends the secretary another way, with no resend, when the judge marked it as spam', async () => {
-    mocks.fetchHistory.mockResolvedValue({
-      rows: [
-        {
-          id: 'log-spam',
-          show_id: 'show-1',
-          source_kind: 'judge_record',
-          lifecycle_step_type: null,
-          related_id: await judgeRecordRelatedId('show-1', 'id-Pat', '2026-12-07'),
-          recipient_name: null,
-          recipient_email: 'pat@example.com',
-          attempted_at: '2026-12-07T19:05:00.000Z',
-          status_updated_at: null,
-          delivery_status: 'complained',
-          failure_summary: 'The recipient marked this email as spam.',
-        },
-      ],
-      nextCursor: null,
+  it('keeps an earlier delivered send as the send, and still says the newer one did not arrive', async () => {
+    mocks.previewJudgeRecipient.mockResolvedValue({
+      judgeName: 'Pat',
+      email: 'pat@example.com',
+      reason: null,
+      lastSentAt: '2026-12-07T18:00:00.000Z',
+      lastSentTo: 'pat@example.com',
+      latestAttempt: {
+        at: '2026-12-07T19:30:00.000Z',
+        to: 'pat@example.com',
+        status: 'bounced',
+        error: null,
+      },
     });
     renderPanel([row('a', 'Pat')]);
 
-    expect(await screen.findByText(/marked it as spam/)).toBeInTheDocument();
+    expect(await screen.findByText(/did not arrive/)).toBeInTheDocument();
+    expect(screen.queryByText(/Emailed on/)).toBeNull();
+    // The server still holds the earlier send, so another is a deliberate resend.
+    expect(await screen.findByRole('button', { name: 'Send again' })).toBeInTheDocument();
+  });
+
+  it('still shows the old line when the deployed function reports no latest attempt', async () => {
+    mocks.previewJudgeRecipient.mockResolvedValue({
+      judgeName: 'Pat',
+      email: 'pat@example.com',
+      reason: null,
+      lastSentAt: '2026-12-07T18:00:00.000Z',
+      lastSentTo: 'pat@example.com',
+    });
+    renderPanel([row('a', 'Pat')]);
+
+    expect(await screen.findByText(/Emailed on/)).toBeInTheDocument();
+    expect(screen.queryByText(/did not arrive/)).toBeNull();
+  });
+
+  it('sends the secretary another way, with no resend, when the judge marked it as spam', async () => {
+    mocks.previewJudgeRecipient.mockResolvedValue({
+      judgeName: 'Pat',
+      email: 'pat@example.com',
+      reason: null,
+      lastSentAt: null,
+      lastSentTo: null,
+      latestAttempt: {
+        at: '2026-12-07T19:05:00.000Z',
+        to: 'pat@example.com',
+        status: 'complained',
+        error: null,
+      },
+    });
+    renderPanel([row('a', 'Pat')]);
+
+    expect(await screen.findByText(/marked this as spam/)).toBeInTheDocument();
     expect(screen.queryByText(/did not arrive/)).toBeNull();
     expect(screen.queryByRole('button', { name: /Send again|Email the judge/ })).toBeNull();
   });
-
   it('offers the PDF and no email for a judge with no email on file', async () => {
     mocks.previewJudgeRecipient.mockResolvedValue({
       judgeName: 'Pat',

@@ -1,54 +1,42 @@
 import { describe, expect, it } from 'vitest';
 
-import { normalizeEmailDeliveryRow } from '@/features/email-delivery-history/readModel';
+import { judgeRecordNotArrived } from './judgeRecordDelivery';
 
-import { didNotArrive, judgeRecordRelatedId, newestJudgeRecordRow } from './judgeRecordDelivery';
+const attempt = (status: string, to: string | null = 'pat@example.com') => ({
+  email: 'pat@example.com',
+  latestAttempt: { at: '2026-12-07T19:05:00Z', to, status, error: null },
+});
 
-function row(overrides: Record<string, unknown> = {}) {
-  return normalizeEmailDeliveryRow({
-    id: 'log-1',
-    show_id: 'show-1',
-    source_kind: 'judge_record',
-    lifecycle_step_type: null,
-    related_id: 'rel-1',
-    recipient_name: null,
-    recipient_email: 'pat@example.com',
-    attempted_at: '2026-12-07T19:05:00.000Z',
-    status_updated_at: null,
-    delivery_status: 'failed',
-    failure_summary: 'The provider suppressed this email.',
-    ...overrides,
+describe('judgeRecordNotArrived', () => {
+  it.each(['suppressed', 'bounced', 'failed'])('says a %s send did not arrive', status => {
+    expect(judgeRecordNotArrived(attempt(status))).toMatchObject({
+      to: 'pat@example.com',
+      spam: false,
+    });
   });
-}
 
-describe('judgeRecordDelivery', () => {
-  it('derives the same related id as send-judge-record (uuidFromKey of the idempotency key)', async () => {
-    expect(await judgeRecordRelatedId('show-1', 'judge-1', '2026-12-07')).toBe(
-      '89d4094a-02e7-4ab7-8fce-0cd740b41651'
+  it('uses the entry form wording for the reason, said about the judge', () => {
+    expect(judgeRecordNotArrived(attempt('bounced'))?.reason).toBe(
+      'The address may be wrong: check it with the judge.'
+    );
+    expect(judgeRecordNotArrived(attempt('suppressed'))?.reason).toBe(
+      'Check the address with the judge, then send it again.'
     );
   });
 
-  it('picks the newest judge_record row for the related id', () => {
-    const older = row({ id: 'a', delivery_status: 'delivered' });
-    const newer = row({ id: 'b', attempted_at: '2026-12-07T20:00:00.000Z' });
-    const other = row({ id: 'c', related_id: 'rel-2', attempted_at: '2026-12-08T00:00:00.000Z' });
-    const receipt = row({ id: 'd', source_kind: 'entry_decision' });
-    expect(newestJudgeRecordRow([older, other, receipt, newer], 'rel-1')?.id).toBe('b');
-    expect(newestJudgeRecordRow([other], 'rel-1')).toBeNull();
+  it('marks a spam complaint so no resend is offered', () => {
+    expect(judgeRecordNotArrived(attempt('complained'))).toMatchObject({
+      spam: true,
+      reason: 'The judge marked this as spam. Reach them another way before sending more.',
+    });
   });
 
-  it('counts failed, bounced and complained (suppressed arrives as failed) as not arrived', () => {
-    for (const status of ['failed', 'bounced', 'complained']) {
-      expect(didNotArrive(row({ delivery_status: status }), null)).toBe(true);
-    }
-    for (const status of ['sent', 'delivered']) {
-      expect(didNotArrive(row({ delivery_status: status }), null)).toBe(false);
-    }
-    expect(didNotArrive(null, null)).toBe(false);
+  it.each(['sent', 'delivered'])('says nothing for a %s send', status => {
+    expect(judgeRecordNotArrived(attempt(status))).toBeNull();
   });
 
-  it('ignores a failure older than a send that arrived', () => {
-    expect(didNotArrive(row(), '2026-12-07T21:00:00.000Z')).toBe(false);
-    expect(didNotArrive(row(), '2026-12-07T19:00:00.000Z')).toBe(true);
+  it('says nothing when never sent or when the server does not report an attempt', () => {
+    expect(judgeRecordNotArrived({ email: 'a@b.c', latestAttempt: null })).toBeNull();
+    expect(judgeRecordNotArrived(undefined)).toBeNull();
   });
 });

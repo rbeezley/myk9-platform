@@ -4,6 +4,7 @@ import {
   createTablesStatus,
   getPostSyncInvalidationKeys,
   shouldRequestPostUploadSync,
+  tallyDownloadFailures,
 } from '../replicationSyncStatus';
 
 describe('replicationSyncStatus helpers', () => {
@@ -110,5 +111,30 @@ describe('replicationSyncStatus helpers', () => {
     const replicatedTables = new Set(['shows', 'entries', 'armbands']);
 
     expect(shouldRequestPostUploadSync(['entries'], replicatedTables, true)).toBe(false);
+  });
+});
+
+describe('tallyDownloadFailures (MYK9-2748)', () => {
+  const armbands = { name: 'armbands', error: 'JWT expired' };
+
+  it('does not toast a table whose first download failed, then clears it on success', () => {
+    const first = tallyDownloadFailures([armbands], new Set(), ['armbands', 'shows']);
+    expect(first.toastable).toEqual([]);
+    expect([...first.failedTables]).toEqual(['armbands']);
+
+    const second = tallyDownloadFailures([], first.failedTables, ['armbands', 'shows']);
+    expect(second.toastable).toEqual([]);
+    expect(second.failedTables.size).toBe(0);
+  });
+
+  it('toasts a table that fails on two consecutive passes', () => {
+    const first = tallyDownloadFailures([armbands], new Set(), ['armbands']);
+    const second = tallyDownloadFailures([armbands], first.failedTables, ['armbands']);
+    expect(second.toastable).toEqual([armbands]);
+  });
+
+  it('keeps history for tables a scoped pass did not run', () => {
+    const next = tallyDownloadFailures([], new Set(['armbands']), ['entries']);
+    expect([...next.failedTables]).toEqual(['armbands']);
   });
 });

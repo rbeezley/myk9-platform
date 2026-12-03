@@ -85,7 +85,7 @@ export function ResultsJudgeDayRow({
   );
   const reminder = judgeRecordReminder(record.registryId);
   return (
-    <li className="space-y-1 px-3 py-2 text-sm">
+    <li data-judge-day={record.day} className="space-y-1 px-3 py-2 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="min-w-0">
           <span className="block font-medium">{record.judgeName}</span>

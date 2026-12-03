@@ -191,17 +191,14 @@ test.describe('Results tab: scored -> verified -> released -> printed -> initial
     let resultsUrl = '';
     const detail = page.getByRole('region', { name: `${CLASS_NAME} results` });
     const releaseButton = detail.getByRole('button', { name: 'Post results' });
-    // MYK9-2693: initials are recorded on the judge-day rows, not in the class detail. The fixture
-    // class is the judge's whole day, so its row is the only one.
-    const signOff = page.locator('section#judge-days');
+    // MYK9-2693: initials are recorded on the judge-day rows, not in the class detail. The seed
+    // gives the same judge several days, so the row is today's: the fixture class's whole day.
+    const today = todayInFixtureZone();
+    const signOff = page.locator(`section#judge-days li[data-judge-day="${today}"]`);
 
     await test.step('1. sign in and find the fixture class', async () => {
       await signInAsSecretary(page);
-      ({ showId, classId } = await findFixtureClass(
-        page,
-        await capture.get(),
-        todayInFixtureZone()
-      ));
+      ({ showId, classId } = await findFixtureClass(page, await capture.get(), today));
       resultsUrl = `/shows/${encodeURIComponent(showId)}/results?classId=${encodeURIComponent(classId)}`;
     });
 
@@ -209,10 +206,9 @@ test.describe('Results tab: scored -> verified -> released -> printed -> initial
       await scoreFromPaper(page, classId);
     });
 
-    await test.step('3. hand the class to Results from Overview once the server has completed it', async () => {
+    await test.step('3. open the class on Results once the server has completed it', async () => {
       // Scoring the last dog completes the class on the server (refresh_class_scoring_state; every
-      // fixture class is status_source 'derived'). Overview offers "Continue on Results" only for
-      // a complete class (MYK9-1319), and until the completion reaches this device the Results
+      // fixture class is status_source 'derived'). Until the completion reaches this device the Results
       // detail asks for it to be marked complete; completing it by hand from the stale row
       // collides with the server's own completion ("This record was changed elsewhere"), which
       // leaves the class row unsynced. So wait for the sync; each load re-reads the show's classes.
@@ -224,14 +220,8 @@ test.describe('Results tab: scored -> verified -> released -> printed -> initial
       // column filled for both dogs means the device holds the server's results; a load that
       // did not get them is retried by reloading.
       await expect(async () => {
-        await page.goto(
-          `/shows/${encodeURIComponent(showId)}?focus=${encodeURIComponent(classId)}`,
-          {
-            waitUntil: 'domcontentloaded',
-          }
-        );
-        await page.getByRole('link', { name: 'Continue on Results' }).click({ timeout: 10_000 });
-        await expect(page).toHaveURL(new RegExp(`/results\\?.*classId=${classId}`));
+        // MYK9-2693 PR 2: Show Desk no longer links a finished class to Results, so open it there.
+        await page.goto(resultsUrl, { waitUntil: 'domcontentloaded' });
         await expect(releaseButton).toBeVisible({ timeout: 10_000 });
         for (const dog of ['Willow', 'Cooper']) {
           const place = detail.getByRole('row').filter({ hasText: dog }).getByRole('cell').first();

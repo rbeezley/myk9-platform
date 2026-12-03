@@ -76,6 +76,7 @@ const row = (id: string, classId: string) => ({
   class_id: classId,
   entry_fee_cents: 3000,
   handler_id: null,
+  handler_name: null,
   jump_height: null,
   special_requests: null,
   created_at: '2026-09-15T00:00:00.000Z',

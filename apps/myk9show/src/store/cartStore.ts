@@ -505,6 +505,7 @@ export const useCartStore = create<CartState>()(
               dog_id: item.dogId,
               class_id: item.classId,
               handler_id: item.handlerId || null,
+              handler_name: item.handlerName?.trim() || null,
               entry_fee_cents: item.entryFeeCents,
               ...(item.juniorFeeDeclared ? { junior_fee_declared: true } : {}),
               jump_height: item.jumpHeight || null,
@@ -699,6 +700,8 @@ export const useCartStore = create<CartState>()(
           try {
             const updateData: Partial<EntryCartItem> = {};
             if (updates.handlerId !== undefined) updateData.handler_id = updates.handlerId || null;
+            if (updates.handlerName !== undefined)
+              updateData.handler_name = updates.handlerName.trim() || null;
             if (updates.jumpHeight !== undefined)
               updateData.jump_height = updates.jumpHeight || null;
             if (updates.specialRequests !== undefined)

@@ -32,7 +32,9 @@ export function registrationToCartItems(
       items.push({
         dogId: selection.dogId,
         classId: selectedClass.classId,
-        handlerId: handler?.handlerId,
+        // MYK9-2672: the owner's name when the owner handles, the typed name otherwise (no id).
+        handlerId: handler?.handlerId || undefined,
+        ...(handler?.handlerName?.trim() ? { handlerName: handler.handlerName.trim() } : {}),
         jumpHeight: selectedClass.jumpHeight,
         entryFeeCents: Math.round(fee * 100),
         ...(juniorFeeDeclared ? { juniorFeeDeclared: true } : {}),

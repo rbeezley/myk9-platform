@@ -195,7 +195,70 @@ describe('previewJudgeRecord', () => {
       reason: null,
       lastSentAt: null,
       lastSentTo: null,
+      latestAttempt: null,
     });
+  });
+
+  it('reports a suppressed send as the latest attempt, and not as a send', async () => {
+    const { supabase } = makeStub({
+      emailLog: [
+        await logRow('suppressed', '2026-12-07T19:30:00Z', {
+          recipient_email: 'pat@example.com',
+          error_message: 'Recipient is on the suppression list',
+        }),
+      ],
+    });
+    expect(
+      await previewJudgeRecord(supabase, SHOW, {
+        action: 'preview',
+        showId: SHOW.id,
+        judgeId: JUDGE,
+        day: DAY,
+      })
+    ).toMatchObject({
+      lastSentAt: null,
+      lastSentTo: null,
+      latestAttempt: {
+        at: '2026-12-07T19:30:00Z',
+        to: 'pat@example.com',
+        status: 'suppressed',
+        error: 'Recipient is on the suppression list',
+      },
+    });
+  });
+
+  it('keeps the earlier delivered send as the send and the newer bounce as the latest attempt', async () => {
+    const { supabase } = makeStub({
+      emailLog: [
+        await logRow('delivered', '2026-12-07T18:00:00Z'),
+        await logRow('bounced', '2026-12-07T19:30:00Z'),
+      ],
+    });
+    expect(
+      await previewJudgeRecord(supabase, SHOW, {
+        action: 'preview',
+        showId: SHOW.id,
+        judgeId: JUDGE,
+        day: DAY,
+      })
+    ).toMatchObject({
+      lastSentAt: '2026-12-07T18:00:00Z',
+      latestAttempt: { at: '2026-12-07T19:30:00Z', status: 'bounced', error: null },
+    });
+  });
+
+  it('reports a delivered latest attempt as delivered', async () => {
+    const { supabase } = makeStub({
+      emailLog: [await logRow('delivered', '2026-12-07T18:00:00Z')],
+    });
+    expect(
+      await previewJudgeRecord(supabase, SHOW, {
+        action: 'preview',
+        showId: SHOW.id,
+        judgeId: JUDGE,
+        day: DAY,
+      })
+    ).toMatchObject({ latestAttempt: { status: 'delivered' } });
   });
 
   it('says when the judge was last emailed, counting a delivered email and not a bounced one', async () => {

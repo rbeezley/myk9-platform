@@ -88,14 +88,40 @@ export function getEmailDeliveryStatusPresentation(status: string): {
  * MYK9-2403: what the secretary does about a failed email, in plain words, on the entry form.
  * The Messages list keeps the provider-neutral summary; this is the same status, said as a next step.
  */
-export function getExhibitorEmailAdvice(status: string): string {
+export function getExhibitorEmailAdvice(
+  status: string,
+  person: 'exhibitor' | 'judge' = 'exhibitor'
+): string {
   switch (normalizeStatus(status)) {
     case 'bounced':
-      return 'This didn’t arrive. The address may be wrong: check it with the exhibitor.';
+      return `This didn’t arrive. ${getEmailAdviceNextStep(status, person)}`;
     case 'complained':
-      return 'The exhibitor marked this as spam. Reach them another way before sending more.';
+      return getEmailAdviceNextStep(status, person);
     default:
-      return 'This couldn’t be sent. Check the address with the exhibitor, then send it again.';
+      return `This couldn’t be sent. ${getEmailAdviceNextStep(status, person)}`;
+  }
+}
+
+/**
+ * The advice without its "this didn't arrive" lead, for a surface whose own sentence already says
+ * the email did not arrive (MYK9-2713, the judge's record). Same mapping, so the wording stays one.
+ */
+export function getEmailAdviceNextStep(
+  status: string,
+  person: 'exhibitor' | 'judge' = 'exhibitor'
+): string {
+  // The provider blocks a suppressed address after earlier bounces: the same send will not reach
+  // them again (MYK9-2713), so this is said before the general "couldn't be sent" advice.
+  if (status.toLowerCase() === 'suppressed') {
+    return `The email provider is blocking this address after earlier bounces, so sending it again will not reach the ${person}. Correct the address, or pass it on another way.`;
+  }
+  switch (normalizeStatus(status)) {
+    case 'bounced':
+      return `The address may be wrong: check it with the ${person}.`;
+    case 'complained':
+      return `The ${person} marked this as spam. Reach them another way before sending more.`;
+    default:
+      return `Check the address with the ${person}, then send it again.`;
   }
 }
 

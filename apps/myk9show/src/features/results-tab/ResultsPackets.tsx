@@ -61,6 +61,7 @@ export function ResultsPackets({
   return (
     <>
       <ResultsJudgeProgress
+        showId={showId}
         judges={judges}
         onPrint={judgeKey => setPacket({ kind: 'judge-review', judgeKey })}
         records={records}

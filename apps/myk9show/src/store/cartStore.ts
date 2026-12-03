@@ -491,7 +491,8 @@ export const useCartStore = create<CartState>()(
             // before the cart finished loading looked to the exhibitor like a
             // failed add and to us like nothing at all (MYK9-542).
             logger.warn('addItem called with no active cart; the click was dropped', 'cartStore', {
-              item,
+              dogId: item.dogId,
+              classId: item.classId,
               loadInitiated: get().loadInitiated,
               isLoading: get().isLoading,
             });
@@ -532,7 +533,7 @@ export const useCartStore = create<CartState>()(
                 logger.warn(
                   'Cart item already present; refreshing cart from DB',
                   'cartStore',
-                  { cartId: cart.id, item },
+                  { cartId: cart.id, dogId: item.dogId, classId: item.classId },
                   insertError
                 );
                 const refreshedItems = await loadCartItemsByCartId(cart.id);
@@ -552,7 +553,7 @@ export const useCartStore = create<CartState>()(
               logger.error(
                 'Error adding cart item',
                 'cartStore',
-                { cartId: cart.id, item },
+                { cartId: cart.id, dogId: item.dogId, classId: item.classId },
                 insertError
               );
               throw insertError;
@@ -606,7 +607,12 @@ export const useCartStore = create<CartState>()(
           } catch (error) {
             const message = error instanceof Error ? error.message : 'Failed to add item';
             write({ error: message });
-            logger.error('Failed to add cart item', 'cartStore', { item }, ensureError(error));
+            logger.error(
+              'Failed to add cart item',
+              'cartStore',
+              { cartId: cart.id, dogId: item.dogId, classId: item.classId },
+              ensureError(error)
+            );
             return false;
           }
         },
@@ -718,7 +724,7 @@ export const useCartStore = create<CartState>()(
               logger.error(
                 'Error updating cart item',
                 'cartStore',
-                { itemId, updates },
+                { itemId, updatedFields: Object.keys(updates) },
                 updateError
               );
               throw updateError;
@@ -779,7 +785,7 @@ export const useCartStore = create<CartState>()(
             logger.error(
               'Failed to update cart item',
               'cartStore',
-              { itemId, updates },
+              { itemId, updatedFields: Object.keys(updates) },
               ensureError(error)
             );
             return false;

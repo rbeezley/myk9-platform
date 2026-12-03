@@ -169,7 +169,8 @@ describe('cartStore.addItem — the no-cart early return is diagnosable (MYK9-54
       expect.stringContaining('no active cart'),
       'cartStore',
       expect.objectContaining({
-        item: expect.objectContaining({ dogId: 'dog-1', classId: 'class-1' }),
+        dogId: 'dog-1',
+        classId: 'class-1',
       })
     );
   });

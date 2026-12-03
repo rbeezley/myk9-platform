@@ -14,6 +14,8 @@
 -- H6 a whitespace-only handler_name falls back to the person's name
 -- H7 a replayed line (outcome recorded) does not write the handler again
 -- H8 the snapshot's handler_name never changes (cart_fulfillment_lines_immutable)
+-- H9 a handler_id naming an unrelated person copies no name (the dog's owner is the only fallback)
+-- H10 a handler_id naming a soft-deleted person copies no name
 --
 -- All fixtures roll back. Run with psql -X -v ON_ERROR_STOP=1 after migrations.
 
@@ -52,6 +54,12 @@ $f$;
 
 INSERT INTO public.people (id, first_name, last_name, email)
 VALUES (pg_temp.id('011'), 'Test', 'Exhibitor2672', 'myk9-2672-exh@example.test');
+
+INSERT INTO public.people (id, first_name, last_name, email)
+VALUES (pg_temp.id('013'), 'Stranger', 'Unrelated2672', 'myk9-2672-stranger@example.test');
+
+INSERT INTO public.people (id, first_name, last_name, email, deleted_at)
+VALUES (pg_temp.id('014'), 'Deleted', 'Person2672', 'myk9-2672-deleted@example.test', now());
 
 INSERT INTO auth.users (
   id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -115,19 +123,22 @@ VALUES
   (pg_temp.id('702'), pg_temp.id('601'), pg_temp.id('402'), pg_temp.id('302'), 3000, pg_temp.id('011'), 'Test Exhibitor2672', now() - interval '2 minutes'),
   (pg_temp.id('703'), pg_temp.id('601'), pg_temp.id('403'), pg_temp.id('303'), 3000, pg_temp.id('011'), NULL, now() - interval '1 minute'),
   (pg_temp.id('704'), pg_temp.id('601'), pg_temp.id('404'), pg_temp.id('304'), 3000, pg_temp.id('011'), '   ', now()),
-  (pg_temp.id('705'), pg_temp.id('601'), pg_temp.id('409'), pg_temp.id('307'), 3000, NULL, 'Jane Typed', now() + interval '1 second');
+  (pg_temp.id('705'), pg_temp.id('601'), pg_temp.id('409'), pg_temp.id('307'), 3000, NULL, 'Jane Typed', now() + interval '1 second'),
+  (pg_temp.id('706'), pg_temp.id('601'), pg_temp.id('405'), pg_temp.id('305'), 3000, pg_temp.id('013'), NULL, now() + interval '2 seconds'),
+  (pg_temp.id('707'), pg_temp.id('601'), pg_temp.id('406'), pg_temp.id('301'), 3000, pg_temp.id('014'), NULL, now() + interval '3 seconds');
 
 UPDATE public.entry_carts SET stripe_checkout_session_id = 'cs_test_2672_a'
  WHERE id = pg_temp.id('601');
 
 SELECT public.begin_cart_fulfillment(pg_temp.id('601'), 'cs_test_2672_a', 'pi_test_2672_a',
   jsonb_build_object(pg_temp.id('701')::text, 3000, pg_temp.id('702')::text, 3000,
-                     pg_temp.id('703')::text, 3000, pg_temp.id('704')::text, 3000, pg_temp.id('705')::text, 3000));
+                     pg_temp.id('703')::text, 3000, pg_temp.id('704')::text, 3000, pg_temp.id('705')::text, 3000,
+                     pg_temp.id('706')::text, 3000, pg_temp.id('707')::text, 3000));
 
 SELECT pg_temp.expect_eq(
   (SELECT string_agg(COALESCE(quote_literal(l.handler_name), '-'), ' | ' ORDER BY l.line_no)
      FROM public.cart_fulfillment_lines l WHERE l.stripe_checkout_session_id = 'cs_test_2672_a'),
-  $$'Johnny Smith' | 'Test Exhibitor2672' | - | '   ' | 'Jane Typed'$$, 'H4 begin_cart_fulfillment snapshots handler_name per line');
+  $$'Johnny Smith' | 'Test Exhibitor2672' | - | '   ' | 'Jane Typed' | - | -$$, 'H4 begin_cart_fulfillment snapshots handler_name per line');
 
 -- H8: the snapshot's handler_name is immutable. Checked BEFORE any line is worked, so the
 -- resolved-line guard cannot be what refuses it: only the snapshot comparison can.
@@ -141,7 +152,18 @@ SELECT public.fulfill_cart_line('cs_test_2672_a', pg_temp.id('702'));
 SELECT public.fulfill_cart_line('cs_test_2672_a', pg_temp.id('703'));
 SELECT public.fulfill_cart_line('cs_test_2672_a', pg_temp.id('704'));
 SELECT public.fulfill_cart_line('cs_test_2672_a', pg_temp.id('705'));
+SELECT public.fulfill_cart_line('cs_test_2672_a', pg_temp.id('706'));
+SELECT public.fulfill_cart_line('cs_test_2672_a', pg_temp.id('707'));
 RESET ROLE;
+
+SELECT pg_temp.expect_eq(
+  (SELECT COALESCE(e.handler, 'null') || ' / ' || e.handler_id::text
+     FROM public.entries e WHERE e.dog_id = pg_temp.id('405')),
+  'null / ' || pg_temp.id('013')::text, 'H9 an unrelated handler_id copies no name onto the entry');
+SELECT pg_temp.expect_eq(
+  (SELECT COALESCE(e.handler, 'null')
+     FROM public.entries e WHERE e.dog_id = pg_temp.id('406')),
+  'null', 'H10 a soft-deleted handler_id copies no name onto the entry');
 
 SELECT pg_temp.expect_eq(
   (SELECT e.handler || ' / ' || COALESCE(e.handler_id::text, 'null')

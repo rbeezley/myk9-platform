@@ -297,8 +297,11 @@ BEGIN
   END;
 
   -- MYK9-2672: the entry carries the handler's NAME, not only the id. The typed
-  -- name wins; otherwise the person the id names (a cart snapshotted before
-  -- handler_name existed, or any line the client sent no name for). A failure
+  -- name wins; otherwise the person the id names, but ONLY when that person is
+  -- the dog's owner or co-owner and not soft-deleted. The cart policy validates
+  -- the cart and dog, not handler_id, and this function is SECURITY DEFINER, so
+  -- an arbitrary client-sent id must never put another person's name (people_select
+  -- would hide it) on the exhibitor's readable entry. A failure
   -- here never costs the paid entry: the name is a display field, so anything
   -- but a transient error is logged and the entry stands.
   IF v_outcome = 'created_entry' AND v_entry IS NOT NULL THEN
@@ -308,7 +311,10 @@ BEGIN
                NULLIF(btrim(v_line.handler_name), ''),
                (SELECT NULLIF(btrim(concat_ws(' ', p.first_name, p.last_name)), '')
                   FROM public.people p
-                 WHERE p.id = v_line.handler_id)
+                  JOIN public.dogs d ON d.id = v_line.dog_id
+                 WHERE p.id = v_line.handler_id
+                   AND p.deleted_at IS NULL
+                   AND p.id IN (d.owner_id, d.co_owner_id))
              )
        WHERE e.id = v_entry
          AND (e.handler IS NULL OR btrim(e.handler) = '');

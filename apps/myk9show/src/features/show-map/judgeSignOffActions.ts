@@ -8,7 +8,7 @@
  */
 import { PenLine } from 'lucide-react';
 
-import { getCockpitResultsControlHref } from './cockpit/cockpitRoutes';
+import { getJudgeDaysHref } from '@/features/results-tab/resultsTabRoutes';
 import { judgeSignOffWording } from './judgeSignOff';
 import { getNodeSourceId, getParentSourceId, getRootShowId } from './showMapActionHelpers';
 import { SHOW_MAP_WRAP_UP_STATUS } from './showMapTypes';
@@ -38,9 +38,8 @@ export function judgeSignOffActionsForClassNode(
       classId,
       ...(trialId ? { trialId } : {}),
       createsAttention: true,
-      ...(showId && trialId
-        ? { href: getCockpitResultsControlHref({ showId, trialId, classId }) }
-        : {}),
+      // MYK9-2693: initials are recorded once per judge per day, on the judge-day rows.
+      ...(showId && trialId ? { href: getJudgeDaysHref(showId) } : {}),
     },
   ];
 }

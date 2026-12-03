@@ -1,6 +1,6 @@
 import { useCallback, useMemo, type ReactNode } from 'react';
 import { ListChecks } from 'lucide-react';
-import { useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 
 import { LoadingSkeleton } from '@/components/common/LoadingSkeleton';
 import { MASTER_DETAIL_QUERY, MasterDetailLayout } from '@/components/layout/MasterDetailLayout';
@@ -8,7 +8,6 @@ import { CarriedClassNotice } from '@/components/shows/ShowDetails/CarriedClassN
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { getTrialTimezone } from '@/features/registries';
-import { useJudgeSignOffMutations } from '@/features/show-map/useJudgeSignOffMutations';
 import { useAuth } from '@/hooks/useAuth';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import type { ResultsClassRow } from './buildResultsClassRows';
@@ -23,8 +22,6 @@ import { useClassResultsControl } from './useClassResultsControl';
 import { calculateResultsRowsLeft } from '@/features/show-closeout/fromResultsRows';
 import { openClassListLine } from '@/features/show-closeout/finishList';
 import { ResultsPackets } from './ResultsPackets';
-import { ResultsJudgeSignOff } from './ResultsJudgeSignOff';
-import { buildJudgeSignOffGroup } from './judgeSignOffGroup';
 import { ResultsTabToolbar } from './ResultsTabToolbar';
 import { deriveDefaultResultsStatus, matchesResultsStatusFilter } from './resultsNextAction';
 import {
@@ -94,8 +91,6 @@ export default function ResultsTab({ showStatsLink }: { showStatsLink?: ReactNod
     [readState, rows, urlState.search, urlState.trialId]
   );
   const state: ResultsTabViewState = { ...urlState, status: urlState.status ?? defaultStatus };
-  const { pathname, search } = useLocation();
-  const judgeSignOff = useJudgeSignOffMutations();
   const { user } = useAuth();
   const isWide = useMediaQuery(MASTER_DETAIL_QUERY);
   const timeZone = getTrialTimezone(trials[0]);
@@ -146,11 +141,6 @@ export default function ResultsTab({ showStatsLink }: { showStatsLink?: ReactNod
   const selected = rows.find(row => row.id === state.classId) ?? null;
   const control = useClassResultsControl(showId, selected?.id ?? null);
   const isOnline = control.isOnline;
-
-  const judgeGroup = useMemo(
-    () => (selected?.runFinished ? buildJudgeSignOffGroup(showId, rows, selected.id) : null),
-    [rows, selected, showId]
-  );
 
   const bulk = useBulkRelease({
     rows: visibleRows,
@@ -264,22 +254,6 @@ export default function ResultsTab({ showStatsLink }: { showStatsLink?: ReactNod
       online={isOnline}
       onRecordCoinFlip={() => control.setCoinFlipOpen(true)}
       currentUserId={user?.id ?? null}
-      judgeSignOffSlot={
-        judgeGroup ? (
-          <ResultsJudgeSignOff
-            showId={showId}
-            group={judgeGroup}
-            returnTo={`${pathname}${search}`}
-            pending={judgeSignOff.isPending}
-            onRecord={classIds =>
-              judgeSignOff.recordSignOff({ classIds, registryId: judgeGroup.registryId })
-            }
-            onUndo={classId =>
-              judgeSignOff.clearSignOff({ classIds: [classId], registryId: judgeGroup.registryId })
-            }
-          />
-        ) : null
-      }
     />
   ) : isWide ? (
     <div className="flex h-full min-h-64 flex-col items-center justify-center gap-2 text-center text-muted-foreground">

@@ -141,6 +141,13 @@ export function getResultsListHref(showId: string): string {
   return `/shows/${encodeURIComponent(showId)}/results`;
 }
 
+/** The judge-day rows on Results, where a judge's day is printed and its initials recorded. */
+export const JUDGE_DAYS_ANCHOR = 'judge-days';
+
+export function getJudgeDaysHref(showId: string): string {
+  return `${getResultsListHref(showId)}#${JUDGE_DAYS_ANCHOR}`;
+}
+
 /** The show id, from whichever route param this tab is mounted under. */
 export function getShowIdParam(params: { showId?: string; id?: string }): string {
   return params.showId ?? params.id ?? '';

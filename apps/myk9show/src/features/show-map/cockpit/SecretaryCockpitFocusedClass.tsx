@@ -212,6 +212,7 @@ export function SecretaryCockpitFocusedClass({
         printTrackingInUse={focused.printTrackingInUse}
         canManageShow={canManageShow}
         trialDate={trial.date}
+        classLabel={focused.name}
         editingStart={editingStart}
         onEditingStartChange={setEditingStart}
       />

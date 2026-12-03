@@ -72,7 +72,7 @@ vi.mock('@/features/results-tab/CoinFlipPanel', () => ({ CoinFlipPanel: () => nu
 const completeClass = fromPartial<SecretaryCockpitClass>({
   id: 'c1',
   trialId: 't1',
-  name: 'Container Novice A',
+  name: 'Container Novice',
   lifecycle: 'complete',
   entryCount: 2,
   scoredCount: 2,
@@ -113,6 +113,7 @@ function renderSection() {
       printTrackingInUse
       canManageShow
       trialDate="2026-07-20"
+      classLabel="Container Novice A"
     />
   );
 }
@@ -124,6 +125,13 @@ describe('ClassChecklistSection post and print (MYK9-2693)', () => {
     expect(boundClass.id).toBe('c1');
     await user.click(screen.getByRole('button', { name: 'Post and print results' }));
     expect(handleRelease).toHaveBeenCalledWith(expect.objectContaining({ id: 'c1' }));
+  });
+
+  it('names the bar by the full class label, section included, not the bare stored name', () => {
+    renderSection();
+    expect(
+      screen.getByRole('region', { name: 'Post Container Novice A results' })
+    ).toBeInTheDocument();
   });
 
   it('opens the print panel on the results sheet once the post goes through', async () => {

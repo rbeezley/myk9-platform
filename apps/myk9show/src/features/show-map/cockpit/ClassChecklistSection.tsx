@@ -32,6 +32,7 @@ export function ClassChecklistSection({
   printTrackingInUse,
   canManageShow,
   trialDate,
+  classLabel,
   editingStart: controlledStart,
   onEditingStartChange,
 }: {
@@ -46,6 +47,11 @@ export function ClassChecklistSection({
   canManageShow: boolean;
   /** The trial's date, which the actual-start editor reads a typed clock time against. */
   trialDate: string;
+  /**
+   * The class's full label ("Container Novice A"), as its header says it. `sourceClass.name` drops
+   * the section, so two sections of one trial would read alike in the Hide confirmation.
+   */
+  classLabel?: string | undefined;
   /**
    * The class whose actual-start editor is open. Held by the focused-class panel so the header's
    * Actual timing field opens the same editor the Class started step does.
@@ -221,7 +227,7 @@ export function ClassChecklistSection({
         <FocusedClassResults
           showId={showId}
           classId={classId}
-          className={sourceClass.name}
+          className={classLabel ?? sourceClass.name}
           timeZone={timeZone}
           canPrintResults={printable.some(item => item.reportId === 'results-sheet')}
           onPrint={ids => setPrintIds(ids)}

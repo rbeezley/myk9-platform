@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Clock, Eye, Smartphone, User, Activity, Hash } from 'lucide-react';
+import { Clock, Smartphone, User, Activity, Hash } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useIsTouchDevice } from '@myk9/scoring-ui';
@@ -13,7 +13,6 @@ export interface ClassDetailsData {
   entryCount: number;
   completedEntries?: number | undefined;
   timeLimits?: string[] | undefined;
-  resultsVisibility?: 'immediate' | 'after_class' | 'after_review' | undefined;
   checkInMode?: 'self' | 'table' | undefined;
 }
 
@@ -24,12 +23,6 @@ interface ClassDetailsPopoverProps {
 
 function ClassDetailsContent({ data }: { data: ClassDetailsData }) {
   const completedCount = data.completedEntries ?? 0;
-
-  const visibilityLabels: Record<string, string> = {
-    immediate: 'Immediately',
-    after_class: 'After Class',
-    after_review: 'After Review',
-  };
 
   return (
     <div className="space-y-3">
@@ -75,19 +68,6 @@ function ClassDetailsContent({ data }: { data: ClassDetailsData }) {
             {data.timeLimits.length === 1
               ? data.timeLimits[0]
               : data.timeLimits.map((t, i) => `(${i + 1}) ${t}`).join(' ')}
-          </span>
-        </div>
-      )}
-
-      {/* Results Visibility */}
-      {data.resultsVisibility && (
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Eye className="h-3.5 w-3.5" />
-            <span>Results</span>
-          </div>
-          <span className="text-sm font-medium">
-            {visibilityLabels[data.resultsVisibility] || data.resultsVisibility}
           </span>
         </div>
       )}

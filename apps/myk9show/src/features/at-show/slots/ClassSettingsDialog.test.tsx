@@ -1,5 +1,5 @@
 /**
- * MYK9-1627: ringside Class Settings is two links into the existing secretary controls, shown
+ * MYK9-1627: ringside Class Settings links into the existing secretary controls, shown
  * only to someone the target pages admit, and held back while offline.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -39,15 +39,12 @@ describe('ClassSettingsDialog (MYK9-1627)', () => {
     renderDialog();
     expect(screen.getByText('You will pick this class on the next page.')).toBeInTheDocument();
     expect(screen.getByText('Opens Self check-in on the Show Desk')).toBeInTheDocument();
-    expect(screen.getByText('Opens Results visibility on the Results tab')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Check-in mode/ })).toHaveAttribute(
       'href',
       '/shows/show-1?tool=self-checkin&focus=c1'
     );
-    expect(screen.getByRole('link', { name: /Results visibility/ })).toHaveAttribute(
-      'href',
-      '/shows/show-1/results?classId=c1&visibility=1'
-    );
+    // MYK9-2709: one results rule for every show, so there is no visibility setting to link to.
+    expect(screen.getAllByRole('link')).toHaveLength(1);
   });
 
   it('offers no link to someone the target pages would turn away', () => {
@@ -57,12 +54,11 @@ describe('ClassSettingsDialog (MYK9-1627)', () => {
     expect(screen.queryByText(/pick this class/)).not.toBeInTheDocument();
   });
 
-  it('disables both links with a reason while offline', () => {
+  it('disables the link with a reason while offline', () => {
     state.online = false;
     renderDialog();
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Check-in mode/ })).toBeDisabled();
-    expect(screen.getByRole('button', { name: /Results visibility/ })).toBeDisabled();
-    expect(screen.getAllByText(/Needs a connection/)).toHaveLength(2);
+    expect(screen.getAllByText(/Needs a connection/)).toHaveLength(1);
   });
 });

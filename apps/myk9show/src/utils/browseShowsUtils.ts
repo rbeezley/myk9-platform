@@ -69,16 +69,6 @@ export const DISCIPLINE_LABELS: Record<string, string> = {
 };
 
 /**
- * Entry status label mapping
- */
-export const ENTRY_STATUS_LABELS: Record<string, string> = {
-  closing_soon: 'Closing Soon',
-  open: 'Open',
-  closed: 'Closed',
-  waitlist: 'Waitlist',
-};
-
-/**
  * Location filter label mapping
  */
 export const LOCATION_LABELS: Record<string, string> = {

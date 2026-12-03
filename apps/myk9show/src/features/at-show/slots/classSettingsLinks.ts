@@ -20,12 +20,6 @@ export function getClassCheckinModeHref(showId: string, classId: string): string
   return `/shows/${encodeURIComponent(showId)}?${params.toString()}`;
 }
 
-/** `classId` is read by the Results list (selects the class); `visibility` by ResultsTab (opens the sheet). */
-export function getClassResultsVisibilityHref(showId: string, classId: string): string {
-  const params = new URLSearchParams({ classId, visibility: '1' });
-  return `/shows/${encodeURIComponent(showId)}/results?${params.toString()}`;
-}
-
 /** True when at least one Settings link would show; the tile stays hidden otherwise. */
 export function useHasClassSettingsLinks(showId: string | undefined): boolean {
   const scope = useShowManageScope(showId);

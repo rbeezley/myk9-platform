@@ -4,7 +4,10 @@ import { useShowStore } from '@/store/showStore';
 import { ShowUsesSwitches } from './ShowUsesSwitches';
 
 const hoisted = vi.hoisted(() => ({
-  settings: { data: { selfCheckinEnabled: true } as { selfCheckinEnabled: boolean } | undefined },
+  settings: {
+    data: { selfCheckinEnabled: true, resultsPrivate: false } as
+      { selfCheckinEnabled: boolean; resultsPrivate: boolean } | undefined,
+  },
   checkinMutate: vi.fn(),
   online: { value: true },
 }));
@@ -14,6 +17,7 @@ vi.mock('@/hooks/queries/useShowSettingsDatabase', () => ({
 }));
 vi.mock('@/hooks/mutations/useShowSettingsMutations', () => ({
   useUpdateShowCheckin: () => ({ mutate: hoisted.checkinMutate, isPending: false }),
+  useUpdateShowResultsPrivacy: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 vi.mock('@/hooks/useNetworkStatus', () => ({ useIsOnline: () => hoisted.online.value }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -28,16 +32,16 @@ describe('ShowUsesSwitches (MYK9-1685)', () => {
   beforeEach(() => {
     updateShow.mockClear();
     hoisted.checkinMutate.mockClear();
-    hoisted.settings.data = { selfCheckinEnabled: true };
+    hoisted.settings.data = { selfCheckinEnabled: true, resultsPrivate: false };
     hoisted.online.value = true;
     seedShow();
   });
 
-  it('renders the heading and all five switches with their defaults', () => {
+  it('renders the heading and all six switches with their defaults', () => {
     render(<ShowUsesSwitches showId="show-1" />);
 
     expect(screen.getByRole('heading', { name: 'This show uses…' })).toBeInTheDocument();
-    expect(screen.getAllByRole('switch')).toHaveLength(5);
+    expect(screen.getAllByRole('switch')).toHaveLength(6);
     expect(screen.getByRole('switch', { name: 'Exhibitor self check-in' })).toBeChecked();
     expect(screen.getByRole('switch', { name: 'Judges score on devices' })).toBeChecked();
     // Unknown reads as on, like the Actions rows that stay visible until the value arrives.
@@ -84,7 +88,8 @@ describe('ShowUsesSwitches (MYK9-1685)', () => {
       'aria-disabled',
       'true'
     );
-    expect(screen.getByText(/Needs a connection to change/)).toBeInTheDocument();
+    // Self check-in and results privacy are both online-only writes, so each carries the note.
+    expect(screen.getAllByText(/Needs a connection to change/)).toHaveLength(2);
     expect(screen.getByRole('switch', { name: 'Volunteer tracking' })).not.toHaveAttribute(
       'aria-disabled',
       'true'

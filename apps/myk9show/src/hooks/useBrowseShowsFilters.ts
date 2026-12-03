@@ -59,7 +59,7 @@ const DEFAULT_FILTERS: ShowFilters = {
  */
 const ALLOWED_FILTER_VALUES = {
   discipline: Object.keys(DISCIPLINE_MAP),
-  entryStatus: ['open', 'closing_soon', 'closed', 'waitlist'],
+  entryStatus: ['open', 'closing_soon', 'closed'],
   radius: RADIUS_OPTIONS,
   status: MANAGING_VIEW_IDS,
 } as const;
@@ -245,9 +245,6 @@ export function useBrowseShowsFilters({
             return status.status === 'closing_soon';
           case 'closed':
             return status.status === 'closed';
-          case 'waitlist':
-            // Waitlist not yet implemented
-            return false;
           default:
             return true;
         }

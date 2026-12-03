@@ -9,6 +9,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { CheckInStatus } from '@myk9/core';
 import { queryKeys } from '@/lib/queryClient';
+import { ARMBAND_LABEL_ENTRIES_KEY } from '@/lib/labels/armbandLabelTypes';
 import {
   updateReplicatedCheckInStatus,
   updateSelfCheckInStatus,
@@ -164,6 +165,9 @@ export function useCheckInMutation(options: UseCheckInMutationOptions = {}) {
       // Refetch to get server truth
       queryClient.invalidateQueries({ queryKey: ['show-day'] });
       queryClient.invalidateQueries({ queryKey: queryKeys.entries });
+      // MYK9-2684: a pull changes who gets an armband label, so a cached label read must not
+      // print from the earlier status.
+      queryClient.invalidateQueries({ queryKey: ARMBAND_LABEL_ENTRIES_KEY });
       // Also invalidate class entries (used by ClassResultsTable via useClassEntriesRaw)
       if (variables.classId) {
         queryClient.invalidateQueries({

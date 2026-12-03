@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
-import type { ArmbandLabelEntry } from '@/lib/labels/armbandLabelTypes';
+import { ARMBAND_LABEL_ENTRIES_KEY, type ArmbandLabelEntry } from '@/lib/labels/armbandLabelTypes';
 import { formatReportDate } from '@/lib/reports/reportUtils';
 import { isLiveEntry } from '@/lib/reports/akcReportAccounting';
 import { useShowVenueWifi } from './useShowVenueWifi';
@@ -75,7 +75,7 @@ export interface ArmbandLabelDataResult {
 
 export function useArmbandLabelData(showId: string | undefined): ArmbandLabelDataResult {
   const { data: entriesRaw, isLoading: entriesLoading } = useQuery({
-    queryKey: ['armband-label-entries', showId],
+    queryKey: [...ARMBAND_LABEL_ENTRIES_KEY, showId],
     queryFn: async () => {
       if (!showId) return [];
       const { data } = await supabase

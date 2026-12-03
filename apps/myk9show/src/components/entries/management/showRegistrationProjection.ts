@@ -1,6 +1,6 @@
 import type { EntryManagementEntry } from '@/types/entry-management-types';
 import { currentHandlerClashEntryIds } from './handlerClashLanding';
-import { formMoneyCovered } from './enrollmentPayment';
+import { formMoneyCovered, formMoneyUnknown } from './enrollmentPayment';
 import { groupEntriesByEnrollment, type EnrollmentGroup } from '@/utils/enrollmentGrouping';
 import {
   classifyEntryAttention,
@@ -99,7 +99,8 @@ export function groupEntriesByShowRegistration(
       firstEntry?.submittedAt ?? new Date(0)
     );
     // MYK9-2724: the form's own money decides payment due, whatever its entries are stamped.
-    const paymentCovered = formMoneyCovered(group);
+    // A form whose money cannot be read (a move-up's root not loaded) is never called covered.
+    const paymentCovered = !formMoneyUnknown(group) && formMoneyCovered(group);
     const attentionReasons = [
       ...new Set(group.entries.flatMap(item => entryAttentionReasons(item))),
     ].filter(reason => !(paymentCovered && reason === 'payment_due'));

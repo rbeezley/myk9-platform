@@ -65,6 +65,7 @@ handle<WebhookPayload>(
       recipientUserIds,
       senderName,
       isShowDayPriority: ticket.is_show_day_priority === true,
+      isFromOperator: is_from_operator === true,
       ticketId: ticket_id,
       messageId: id,
       subject: ticket.subject,
@@ -98,6 +99,7 @@ async function sendPushNotifications(args: {
   recipientUserIds: string[];
   senderName: string;
   isShowDayPriority: boolean;
+  isFromOperator: boolean;
   ticketId: string;
   messageId: string;
   subject: string;
@@ -109,7 +111,7 @@ async function sendPushNotifications(args: {
   if (!supabaseUrl || !serviceRoleKey) return { sent: 0 };
 
   const payload = {
-    title: supportPushTitle(args.senderName, args.isShowDayPriority),
+    title: supportPushTitle(args.senderName, args.isShowDayPriority, args.isFromOperator),
     body: truncate(args.body, 100),
     data: {
       type: 'support_message',

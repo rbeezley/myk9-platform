@@ -23,18 +23,18 @@ function check(overrides: Partial<SnapshotCheck> = {}): SnapshotCheck {
 function harness(live: boolean | { error: string } = true, resolved = 1) {
   const raiseAlert = vi.fn().mockResolvedValue(undefined);
   const resolveAlert = vi.fn().mockResolvedValue(resolved);
-  const hasShowInProgress = vi.fn().mockResolvedValue(live);
+  const hasShowDayToday = vi.fn().mockResolvedValue(live);
   return {
     raiseAlert,
     resolveAlert,
-    hasShowInProgress,
+    hasShowDayToday,
     run: (checks: SnapshotCheck[]) =>
-      runRingsideConflictAlert(checks, { hasShowInProgress, raiseAlert, resolveAlert }),
+      runRingsideConflictAlert(checks, { hasShowDayToday, raiseAlert, resolveAlert }),
   };
 }
 
 describe('runRingsideConflictAlert', () => {
-  it('raises one platform-level urgent row while a show is in progress', async () => {
+  it('raises one platform-level urgent row while a show is on today', async () => {
     const h = harness(true);
     expect(await h.run([check()])).toEqual({ status: 'raised' });
     expect(h.raiseAlert).toHaveBeenCalledTimes(1);
@@ -51,9 +51,9 @@ describe('runRingsideConflictAlert', () => {
     expect(h.resolveAlert).not.toHaveBeenCalled();
   });
 
-  it('writes no urgent row when no show is in progress', async () => {
+  it('writes no urgent row when no show is on today', async () => {
     const h = harness(false);
-    expect(await h.run([check()])).toEqual({ status: 'no_show_in_progress' });
+    expect(await h.run([check()])).toEqual({ status: 'no_show_day' });
     expect(h.raiseAlert).not.toHaveBeenCalled();
   });
 
@@ -66,13 +66,21 @@ describe('runRingsideConflictAlert', () => {
       expect.any(String)
     );
     expect(h.raiseAlert).not.toHaveBeenCalled();
-    expect(h.hasShowInProgress).not.toHaveBeenCalled();
+    expect(h.hasShowDayToday).not.toHaveBeenCalled();
   });
 
-  it('treats a warn as under the alert threshold', async () => {
-    const h = harness(true, 0);
+  it('leaves the row alone on a warn, so a fail/warn/fail run pages once', async () => {
+    const h = harness(true, 1);
     expect(await h.run([check({ status: 'warn' })])).toEqual({ status: 'steady' });
-    expect(h.resolveAlert).toHaveBeenCalledTimes(1);
+    expect(h.resolveAlert).not.toHaveBeenCalled();
+    expect(h.raiseAlert).not.toHaveBeenCalled();
+  });
+
+  it('follows the show-day reader', async () => {
+    const yes = harness(true);
+    const no = harness(false);
+    expect((await yes.run([check()])).status).toBe('raised');
+    expect((await no.run([check()])).status).toBe('no_show_day');
   });
 
   it('neither raises nor resolves when the check is unprovable', async () => {

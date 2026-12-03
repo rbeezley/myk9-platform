@@ -16,8 +16,8 @@ export const RINGSIDE_ALERT_DEDUPE_KEY = 'ringside-conflicts';
 export const RINGSIDE_ALERT_SUBJECT_PREFIX = '[myK9Show show day]';
 
 export interface RingsideAlertDeps {
-  /** True when any non-deleted show is `in_progress`. */
-  hasShowInProgress: () => Promise<boolean | { error: string }>;
+  /** True when a live show has a trial dated within a day of today (UTC). */
+  hasShowDayToday: () => Promise<boolean | { error: string }>;
   /** Writes the urgent row. A repeat of the same open row is a benign dedupe hit. */
   raiseAlert: (
     subject: string,
@@ -40,7 +40,7 @@ export interface RingsideAlertDeps {
 export type RingsideAlertOutcome =
   | { status: 'no_check' }
   | { status: 'raised' }
-  | { status: 'no_show_in_progress' }
+  | { status: 'no_show_day' }
   | { status: 'resolved'; count: number }
   | { status: 'steady' }
   | { status: 'error'; message: string };
@@ -52,7 +52,8 @@ function escapeHtml(value: string): string {
 
 /**
  * React to this run's ringside_conflicts check. Over its threshold (`fail`) while a show is
- * in progress: raise the urgent row. Back under it (a proven `ok` or `warn`): resolve the row.
+ * day today: raise the urgent row. Back under it (a proven `ok` only; a `warn` leaves the row, so a storm dipping for one
+ * window does not close it and re-page): resolve the row.
  * An unprovable result (the probe did not report the counter) neither raises nor resolves.
  * Never throws: the health snapshot must not fail because this did.
  */
@@ -64,6 +65,7 @@ export async function runRingsideConflictAlert(
     const check = checks.find(c => c.key === RINGSIDE_CONFLICTS_CHECK_KEY);
     if (!check) return { status: 'no_check' };
 
+    if (check.status === 'warn') return { status: 'steady' };
     if (check.status !== 'fail') {
       if (check.verification === 'unprovable') return { status: 'steady' };
       const count = await deps.resolveAlert(
@@ -74,13 +76,13 @@ export async function runRingsideConflictAlert(
       return count > 0 ? { status: 'resolved', count } : { status: 'steady' };
     }
 
-    const live = await deps.hasShowInProgress();
+    const live = await deps.hasShowDayToday();
     if (typeof live === 'object') return { status: 'error', message: live.error };
-    if (!live) return { status: 'no_show_in_progress' };
+    if (!live) return { status: 'no_show_day' };
 
     await deps.raiseAlert(
       'Scoring conflicts during a live show',
-      `<p>Ringside scoring conflicts are over the alert threshold while a show is in progress.</p><p>${escapeHtml(check.detail)}</p><p>Open /admin/health for the live numbers.</p>`,
+      `<p>Ringside scoring conflicts are over the alert threshold while a show is on today.</p><p>${escapeHtml(check.detail)}</p><p>Open /admin/health for the live numbers.</p>`,
       {
         severity: 'error',
         source: RINGSIDE_ALERT_SOURCE,

@@ -249,12 +249,20 @@ async function runOperatorPages(): Promise<void> {
  * and close the page when they fall back. Every run (continuous too). Never throws. */
 async function runRingsideConflictPage(checks: SnapshotCheck[]): Promise<void> {
   const outcome = await runRingsideConflictAlert(checks, {
-    hasShowInProgress: async () => {
+    hasShowDayToday: async () => {
+      // A show day exists when a live show has a trial within a day either side of today
+      // (UTC), which covers every US time zone's "today". shows.status is never in_progress.
+      const day = 86_400_000;
+      const lo = new Date(Date.now() - day).toISOString().slice(0, 10);
+      const hi = new Date(Date.now() + day).toISOString().slice(0, 10);
       const { count, error } = await supabase
-        .from('shows')
-        .select('id', { count: 'exact', head: true })
-        .eq('status', 'in_progress')
-        .is('deleted_at', null);
+        .from('trials')
+        .select('id, shows!inner(id)', { count: 'exact', head: true })
+        .is('deleted_at', null)
+        .gte('trial_date', lo)
+        .lte('trial_date', hi)
+        .is('shows.deleted_at', null)
+        .not('shows.status', 'in', '(draft,cancelled,completed)');
       return error || count == null ? { error: error?.message ?? 'null count' } : count > 0;
     },
     raiseAlert: async (subject, html, opts) => {

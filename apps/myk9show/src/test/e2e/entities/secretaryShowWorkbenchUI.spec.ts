@@ -51,7 +51,7 @@ test.describe('Secretary show management UI', () => {
     await expect(page.getByRole('link', { name: 'Show Desk' })).toHaveCount(0);
     await expect(page.getByRole('tab')).toHaveText([
       /^Show Desk/,
-      /^Entries/,
+      /^Entry Forms/,
       /^Results/,
       /^Reports/,
       /^Details/,

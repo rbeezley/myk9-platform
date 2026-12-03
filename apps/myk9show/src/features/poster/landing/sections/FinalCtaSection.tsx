@@ -93,8 +93,8 @@ export function FinalCtaSection({
           style={{
             fontFamily: POSTER_DISPLAY_FAMILY,
             fontWeight: 400,
-            // Fluid so the widest line fits the phone content box; capped at the poster's 168.
-            fontSize: 'clamp(44px, 15vw, 168px)',
+            // 168 everywhere but a phone; poster.css shrinks it there (MYK9-2744).
+            fontSize: 'var(--po-final-cta-size, 168px)',
             letterSpacing: '-0.05em',
             lineHeight: 0.82,
             color: posterColors.ink,

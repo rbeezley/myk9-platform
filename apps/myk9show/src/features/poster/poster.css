@@ -153,6 +153,11 @@
     overflow-wrap: anywhere;
   }
 
+  /* MYK9-2744: the 168px closing heading was clipped by its overflow-hidden section. */
+  [data-poster] [data-poster-final-cta] {
+    --po-final-cta-size: clamp(44px, 15vw, 96px);
+  }
+
   /* The footer's 2fr/1fr/1fr grid pushed the page past the phone edge. */
   [data-poster] .po-footer-grid {
     grid-template-columns: minmax(0, 1fr) !important;

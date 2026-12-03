@@ -5,7 +5,11 @@
  * with the Finish line's own rule (`readHandlerClashes`), so a successful Change handler clears
  * both dogs of that pair and leaves any other pair marked.
  */
-import { readHandlerClashes, type HandlerClashEntry } from '@/features/show-closeout/handlerClash';
+import {
+  handlerClashKey,
+  readHandlerClashes,
+  type HandlerClashEntry,
+} from '@/features/show-closeout/handlerClash';
 import type { EntryManagementEntry } from '@/types/entry-management-types';
 
 export interface HandlerClashLandingEntry {
@@ -15,6 +19,9 @@ export interface HandlerClashLandingEntry {
 }
 
 export interface HandlerClashLandingHandler {
+  /** The clash rule's own identity for this handler in this class; use it as the React key. */
+  handlerKey: string;
+  /** What the desk shows; never used to group. */
   handlerName: string;
   entries: HandlerClashLandingEntry[];
 }
@@ -41,13 +48,16 @@ function toClashEntry(entry: EntryManagementEntry): HandlerClashEntry {
   };
 }
 
-/** The named entries that still share a handler in their class, by the Finish line's rule. */
+/**
+ * The named entries the Finish line still counts. The rule runs over EVERY entry, then keeps the
+ * named ones: a dog whose new handler clashes with a dog the link did not name is still counted.
+ */
 export function currentHandlerClashEntryIds(
   entries: readonly EntryManagementEntry[],
   namedIds: ReadonlySet<string>
 ): Set<string> {
-  const named = entries.filter(entry => namedIds.has(entry.id));
-  return new Set(readHandlerClashes(named.map(toClashEntry))?.entryIds ?? []);
+  const counted = readHandlerClashes(entries.map(toClashEntry))?.entryIds ?? [];
+  return new Set(counted.filter(id => namedIds.has(id)));
 }
 
 interface ClassBucket {
@@ -61,7 +71,7 @@ export function buildHandlerClashLanding(
   namedIds: ReadonlySet<string>
 ): HandlerClashLandingClass[] {
   const named = entries.filter(entry => namedIds.has(entry.id));
-  const flagged = currentHandlerClashEntryIds(named, namedIds);
+  const flagged = currentHandlerClashEntryIds(entries, namedIds);
   const classes = new Map<string, ClassBucket>();
   for (const entry of named) {
     const cls = entry.classes[0];
@@ -72,8 +82,9 @@ export function buildHandlerClashLanding(
       order: `${cls?.trialDate ?? ''}|${cls?.number ?? ''}|${label}`,
       handlers: new Map(),
     };
-    const handlerKey = entry.handlerName.trim().toLocaleLowerCase();
+    const handlerKey = handlerClashKey(toClashEntry(entry)) ?? `alone\u0000${entry.id}`;
     const handler = bucket.handlers.get(handlerKey) ?? {
+      handlerKey,
       handlerName: entry.handlerName,
       entries: [],
     };

@@ -11,7 +11,7 @@ import { useJuniorDeclaredEntryIds } from '@/hooks/useJuniorDeclaredEntryIds';
 import type { useEntryManagementCockpit } from '@/hooks/useEntryManagementCockpit';
 import { useEntryDecisionLifecycleEmails } from '@/features/lifecycle-emails';
 import { EntryRegistrationQueue } from './EntryRegistrationQueue';
-import { HandlerClashLanding } from './HandlerClashLandingList';
+import { HandlerClashLanding, clashOpenFormButtonId } from './HandlerClashLandingList';
 import { buildHandlerClashLanding } from './handlerClashLanding';
 import { describeEmptyEntryQueue } from './entryQueueEmptyState';
 import { TableSkeleton } from '@/components/common/SkeletonLoaders';
@@ -244,12 +244,14 @@ export function EntryManagementCockpit({
   // "Back to list" on a narrow screen returns focus to the row it came from, once the URL has
   // dropped the form and the list has re-rendered. A focus set in the next frame instead sometimes
   // landed on the row's action just before that re-render replaced it (about 1 in 6 in a browser).
+  // Holds the DOM id to focus: a form's row, or (on the handler landing) the dog's own button.
   const returnFocusToRow = useRef<string | null>(null);
+  const openedFromDog = useRef<string | null>(null);
   useEffect(() => {
-    const key = returnFocusToRow.current;
-    if (!key || !showQueue || cockpit.state.registrationKey !== null) return;
+    const targetId = returnFocusToRow.current;
+    if (!targetId || !showQueue || cockpit.state.registrationKey !== null) return;
     returnFocusToRow.current = null;
-    document.getElementById(getEntryRegistrationRowId(key))?.focus();
+    document.getElementById(targetId)?.focus();
   });
 
   return (
@@ -338,7 +340,10 @@ export function EntryManagementCockpit({
             classes={clashLanding}
             groupKeyByEntryId={groupKeyByEntryId}
             focusedKey={focusedKey}
-            onOpenForm={cockpit.setFocus}
+            onOpenForm={(groupKey, entryId) => {
+              openedFromDog.current = entryId;
+              cockpit.setFocus(groupKey);
+            }}
             onOpenEditEntry={onOpenEditEntry}
           />
         )}
@@ -388,7 +393,12 @@ export function EntryManagementCockpit({
               {...(responsive.compact
                 ? {
                     onBack: () => {
-                      returnFocusToRow.current = focusedKey;
+                      returnFocusToRow.current =
+                        namedDogs && openedFromDog.current
+                          ? clashOpenFormButtonId(openedFromDog.current)
+                          : focusedKey
+                            ? getEntryRegistrationRowId(focusedKey)
+                            : null;
                       dispatchResponsive({ type: 'close-detail' as const });
                       cockpit.setFocus(null);
                     },

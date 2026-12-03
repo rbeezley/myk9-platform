@@ -44,6 +44,17 @@ function handlerKey(entry: HandlerClashEntry): string | null {
   return entry.handler_id ? `id:${entry.handler_id}` : null;
 }
 
+/**
+ * The one identity the clash rule groups by: the class plus who handles the dog. Two live dogs
+ * with the same key clash. `null` when the row has no class or names nobody. The landing the
+ * Finish line links to groups by this too, so the two can never disagree (MYK9-2704).
+ */
+export function handlerClashKey(entry: HandlerClashEntry): string | null {
+  const who = handlerKey(entry);
+  if (!entry.class_id || !who) return null;
+  return `${entry.class_id}\u0000${who}`;
+}
+
 export function readHandlerClashes(
   entries: readonly HandlerClashEntry[]
 ): WhatIsLeftInput['handlerClashes'] {
@@ -62,9 +73,8 @@ export function readHandlerClashes(
     return undefined;
   const groups = new Map<string, HandlerClashEntry[]>();
   for (const entry of live) {
-    const who = handlerKey(entry);
-    if (!who) continue;
-    const key = `${entry.class_id}\u0000${who}`;
+    const key = handlerClashKey(entry);
+    if (!key) continue;
     groups.set(key, [...(groups.get(key) ?? []), entry]);
   }
   let count = 0;

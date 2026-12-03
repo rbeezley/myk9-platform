@@ -3,12 +3,17 @@ import type { EntryManagementEntry } from '@/types/entry-management-types';
 import { EntryRowActionMenu } from './EntryRowActionMenu';
 import type { HandlerClashLandingClass } from './handlerClashLanding';
 
+/** The DOM id of a dog's "Open entry form" button, so Back to list can return focus to it. */
+export function clashOpenFormButtonId(entryId: string): string {
+  return `handler-clash-open-${entryId}`;
+}
+
 interface HandlerClashLandingProps {
   classes: HandlerClashLandingClass[];
   /** The entry form each dog is on, so "Open entry form" can focus it. */
   groupKeyByEntryId: ReadonlyMap<string, string>;
   focusedKey: string | null;
-  onOpenForm: (groupKey: string) => void;
+  onOpenForm: (groupKey: string, entryId: string) => void;
   onOpenEditEntry: ((entry: EntryManagementEntry) => void) | undefined;
 }
 
@@ -37,7 +42,7 @@ export function HandlerClashLanding({
         <section key={cls.classKey} aria-label={cls.classLabel} className="space-y-2">
           <h3 className="text-sm font-semibold">{cls.classLabel}</h3>
           {cls.handlers.map(handler => (
-            <div key={handler.handlerName} className="rounded-lg border p-3">
+            <div key={handler.handlerKey} className="rounded-lg border p-3">
               <h4 className="mb-2 text-sm text-muted-foreground">
                 Handler: <span className="font-medium text-foreground">{handler.handlerName}</span>
               </h4>
@@ -60,7 +65,8 @@ export function HandlerClashLanding({
                             size="sm"
                             className="min-h-11"
                             aria-label={`Open entry form for ${entry.dogName}`}
-                            onClick={() => onOpenForm(groupKey)}
+                            id={clashOpenFormButtonId(entry.id)}
+                            onClick={() => onOpenForm(groupKey, entry.id)}
                           >
                             Open entry form
                           </Button>

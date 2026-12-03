@@ -4,6 +4,7 @@ import {
   getCockpitFinishListHref,
   withReturnTo,
   getShowDeskClassHref,
+  getShowDeskClassSetHref,
   getCockpitJudgeDayCatalogHref,
   getCockpitPaperScoringHref,
   getCockpitReportHref,
@@ -84,6 +85,7 @@ describe('Show Desk context routes', () => {
       judges: ['j1'],
       elements: [],
       levels: [],
+      classIds: [],
     });
     expect(writeCockpitUrlState(new URLSearchParams(), state).toString()).toBe('judge=j1');
   });
@@ -104,6 +106,7 @@ describe('Show Desk context routes', () => {
       judges: [],
       elements: [],
       levels: [],
+      classIds: [],
       focusedClassId: 'class-1',
       anchor: 'trial-1',
     });
@@ -351,5 +354,27 @@ describe('getShowDeskClassHref (MYK9-2119)', () => {
     expect(getShowDeskClassHref({ showId: 'show-1', classId: 'class-1', day: null })).toBe(
       '/shows/show-1'
     );
+  });
+});
+
+describe('getShowDeskClassSetHref (MYK9-2693)', () => {
+  it('lists the classes a Finish line counted, on every day, and reads them back', () => {
+    const href = getShowDeskClassSetHref({
+      showId: 's1',
+      classes: [
+        { id: 'c2', day: '2026-07-21' },
+        { id: 'c1', day: '2026-07-20' },
+      ],
+    });
+    expect(href).toBe('/shows/s1?class=c1%2Cc2');
+    const state = normalizeCockpitUrlState(new URLSearchParams(href.split('?')[1]));
+    expect(state.classIds).toEqual(['c1', 'c2']);
+    expect(state.selectedDays).toEqual([]);
+  });
+
+  it('opens one class focused on its own day', () => {
+    expect(
+      getShowDeskClassSetHref({ showId: 's1', classes: [{ id: 'c1', day: '2026-07-20' }] })
+    ).toBe(getShowDeskClassHref({ showId: 's1', classId: 'c1', day: '2026-07-20' }));
   });
 });

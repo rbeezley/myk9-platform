@@ -199,6 +199,11 @@ export interface CockpitClassFilters {
   judges?: readonly string[] | undefined;
   elements?: readonly string[] | undefined;
   levels?: readonly string[] | undefined;
+  /**
+   * MYK9-2693: an explicit set of classes (`class=`), from a Finish line that counted them. Not a
+   * menu filter: it is set by the link and cleared by "Show all classes".
+   */
+  classIds?: readonly string[] | undefined;
 }
 
 export interface SecretaryCockpitState extends CockpitClassFilters {
@@ -215,6 +220,7 @@ export interface CockpitFilterFacts {
   judge: { value: string; label: string };
   element: string | null;
   level: string | null;
+  classId?: string | undefined;
 }
 
 export interface ScheduledClassModel {

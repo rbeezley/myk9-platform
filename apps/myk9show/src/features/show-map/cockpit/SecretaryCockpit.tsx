@@ -22,6 +22,7 @@ import { useCockpitRailWidth } from './useCockpitRailWidth';
 import { pruneCockpitFilters, hasActiveCockpitFilters } from './cockpitClassFilters';
 import { CarriedClassNotice } from '@/components/shows/ShowDetails/CarriedClassNotice';
 import { filtersUpdate, focusedPanelShows } from './cockpitFocusRules';
+import { FinishClassSetNotice } from './FinishClassSetNotice';
 import { CockpitAttentionStrip } from './CockpitAttentionStrip';
 import { SecretaryCockpitFocusedClass } from './SecretaryCockpitFocusedClass';
 import { useFocusedClassSetupActions } from './FocusedClassSetupActions';
@@ -268,8 +269,11 @@ export function SecretaryCockpit({
       judges: [],
       elements: [],
       levels: [],
+      classIds: [],
     });
   };
+
+  const classSetCount = state.classIds?.length ?? 0;
 
   return (
     <div className="space-y-5" data-testid="secretary-cockpit">
@@ -278,6 +282,10 @@ export function SecretaryCockpit({
       {!panelLifted && attentionStrip}
 
       {isEveryClassComplete(snapshot.classes) && <CockpitResultsHandoff showId={snapshot.showId} />}
+
+      {classSetCount > 0 && (
+        <FinishClassSetNotice count={classSetCount} />
+      )}
 
       {model.focusUnavailable && (
         <CarriedClassNotice name={model.focusUnavailable.name ?? undefined} />

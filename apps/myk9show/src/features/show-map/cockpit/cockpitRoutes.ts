@@ -41,6 +41,7 @@ export function normalizeCockpitUrlState(params: URLSearchParams): CockpitUrlSta
     judges: parseCockpitList(params.get('judge')),
     elements: parseCockpitList(params.get('element')),
     levels: parseCockpitList(params.get('level')),
+    classIds: parseCockpitList(params.get('class')),
     ...(focusedClassId ? { focusedClassId } : {}),
     ...(anchor ? { anchor } : {}),
     ...(pickedClassId ? { pickedClassId } : {}),
@@ -61,6 +62,7 @@ export function writeCockpitUrlState(
     ['judge', state.judges],
     ['element', state.elements],
     ['level', state.levels],
+    ['class', state.classIds],
   ] as const) {
     const serialized = serializeCockpitList(values);
     if (serialized) params.set(param, serialized);
@@ -229,6 +231,22 @@ export function getShowDeskClassHref({
       ...(dateOnly ? { selectedDays: [dateOnly], focusedClassId: classId } : {}),
     },
   });
+}
+
+/**
+ * MYK9-2693: Show Desk listing exactly the classes a Finish line counted, on every day. One class
+ * opens focused on its own day, the same link a class row uses.
+ */
+export function getShowDeskClassSetHref({
+  showId,
+  classes,
+}: {
+  showId: string;
+  classes: readonly { id: string; day?: string | null | undefined }[];
+}): string {
+  const only = classes.length === 1 ? classes[0] : undefined;
+  if (only) return getShowDeskClassHref({ showId, classId: only.id, day: only.day });
+  return getShowHomeHref({ showId, state: { statuses: [], classIds: classes.map(c => c.id) } });
 }
 
 /**

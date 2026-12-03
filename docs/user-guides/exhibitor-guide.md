@@ -160,7 +160,7 @@ Each show has an **Actions** menu (on a phone, the **…** button): **Add entry*
 | ---------------------- | --------------------------------------------------- |
 | **Pending review**     | Received — awaiting secretary review                |
 | **Accepted**           | You're in                                           |
-| **Waitlisted**         | Class is full; you're in queue                      |
+| **Waitlist**           | Class is full; you're in queue                      |
 | **Information needed** | The secretary needs something from you              |
 | **Declined**           | Your entry was not approved — contact the secretary |
 

@@ -1,5 +1,4 @@
 import { judgeSignOffWording } from '../judgeSignOff';
-import { isClassConfirmedEmpty } from '../showMapStatus';
 import { SHOW_MAP_WRAP_UP_STATUS } from '../showMapTypes';
 import type { CockpitLifecycle, SecretaryCockpitPaperwork } from './secretaryCockpitTypes';
 
@@ -37,8 +36,6 @@ export interface ClassChecklistInput {
   lifecycle?: CockpitLifecycle | null | undefined;
   entryCount?: number | null | undefined;
   scoredCount?: number | null | undefined;
-  /** With `entryCount`, tells a class confirmed empty (`isClassConfirmedEmpty`) from an unread one. */
-  runListCount?: number | null | undefined;
   /** Set only once every entry is scored or the class is complete (`classifyClassWrapUpStatus`). */
   wrapUpStatus?: string | null | undefined;
   paperwork: readonly SecretaryCockpitPaperwork[];
@@ -139,26 +136,6 @@ export function buildClassChecklist(input: ClassChecklistInput): ClassChecklistI
       ? { detail: `${input.scoredCount} of ${input.entryCount} scored` }
       : {}),
   };
-  // A class confirmed empty never runs (MYK9-2693, plan D10 case a): nothing to start, score or
-  // print, and it owes no initials. Those steps are not applicable, not outstanding, so only the
-  // sign-off shows, already done, and Show Desk offers no "Next" whether or not it was marked
-  // complete.
-  if (
-    isClassConfirmedEmpty({
-      entryCount: input.entryCount ?? undefined,
-      runListCount: input.runListCount ?? undefined,
-    })
-  ) {
-    const wording = judgeSignOffWording(input.registryId);
-    return [
-      {
-        id: 'judge-signature',
-        label: wording.checklistLabel,
-        state: 'done',
-        detail: wording.checklistNoneDetail,
-      },
-    ];
-  }
   return [
     printItem('check-in-sheet', 'Check-in sheet', input.paperwork, countsKnown),
     printItem('scoresheet', 'Score sheets', input.paperwork, countsKnown),

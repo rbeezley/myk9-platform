@@ -48,7 +48,7 @@ export function ClassResultsTable({
             <TableHead>Dog · Handler</TableHead>
             <TableHead>Result</TableHead>
             <TableHead>Time</TableHead>
-            <TableHead className="hidden sm:table-cell">Faults</TableHead>
+            <TableHead>Faults</TableHead>
             <TableHead>
               <span className="sr-only">Fix</span>
             </TableHead>
@@ -64,24 +64,12 @@ export function ClassResultsTable({
               <TableCell>
                 <span className="font-medium">{entry.dogName}</span>
                 {entry.handlerName && (
-                  // Under the dog on a phone, so the dog's cell stays narrow and Result and Time fit.
-                  <span className="block text-muted-foreground sm:inline">
-                    <span aria-hidden="true" className="hidden sm:inline">
-                      {' · '}
-                    </span>
-                    {entry.handlerName}
-                  </span>
+                  <span className="text-muted-foreground"> · {entry.handlerName}</span>
                 )}
               </TableCell>
-              <TableCell>
-                {entry.resultLabel}
-                {/* Faults has no column on a phone, so it rides under the result. */}
-                <span className="block text-xs text-muted-foreground sm:hidden">
-                  Faults {entry.faults ?? 'None'}
-                </span>
-              </TableCell>
+              <TableCell>{entry.resultLabel}</TableCell>
               <TableCell className="font-mono">{entry.timeLabel || '—'}</TableCell>
-              <TableCell className="hidden sm:table-cell">{entry.faults ?? '—'}</TableCell>
+              <TableCell>{entry.faults ?? '—'}</TableCell>
               <TableCell>
                 <Link
                   to={

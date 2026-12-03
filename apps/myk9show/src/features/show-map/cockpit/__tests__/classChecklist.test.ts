@@ -30,27 +30,6 @@ function states(input: ClassChecklistInput) {
 }
 
 describe('buildClassChecklist', () => {
-  it('shows a class confirmed empty only its sign-off, done, started or not (MYK9-2693, D10 a)', () => {
-    const empty = { ...NOT_STARTED, entryCount: 0, runListCount: 0 };
-    const onlySignOff = [
-      expect.objectContaining({
-        id: 'judge-signature',
-        state: 'done',
-        detail: 'No entries to initial',
-      }),
-    ];
-    expect(buildClassChecklist(empty)).toEqual(onlySignOff);
-    expect(
-      buildClassChecklist({
-        ...empty,
-        lifecycle: 'complete',
-        wrapUpStatus: SHOW_MAP_WRAP_UP_STATUS.CLASS_READY_FOR_WRAP_UP,
-      })
-    ).toEqual(onlySignOff);
-    // Unread counts are not "empty": the steps stay.
-    expect(buildClassChecklist({ ...NOT_STARTED, entryCount: null }).length).toBeGreaterThan(0);
-  });
-
   it('lists the seven items in show order, with the owner-facing labels', () => {
     expect(buildClassChecklist(NOT_STARTED).map(item => [item.id, item.label])).toEqual([
       ['check-in-sheet', 'Check-in sheet'],

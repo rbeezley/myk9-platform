@@ -3,7 +3,6 @@ import { fromPartial } from '@total-typescript/shoehorn';
 import { fireEvent, render, screen } from '@/test/utils/testUtils';
 
 import { ClassChecklistSection } from './ClassChecklistSection';
-import { SHOW_MAP_WRAP_UP_STATUS } from '../showMapTypes';
 import type { SecretaryCockpitClass, SecretaryCockpitPaperwork } from './secretaryCockpitTypes';
 
 vi.mock('./FocusedClassResults', () => ({
@@ -64,29 +63,4 @@ describe('ClassChecklistSection on Show Desk (MYK9-2693)', () => {
     );
     expect(screen.getByTestId('print-panel-subtitle')).toHaveTextContent(/^Container Novice A$/);
   });
-
-  it.each(['complete', 'not-started'] as const)(
-    'offers no steps and no "Next" for a %s class with no dogs (plan D10 case a)',
-    lifecycle => {
-      const source = fromPartial<SecretaryCockpitClass>({
-        id: 'c2',
-        trialId: 't1',
-        name: 'Container Novice',
-        lifecycle,
-        entryCount: 0,
-        scoredCount: 0,
-        runListCount: 0,
-        ...(lifecycle === 'complete'
-          ? { wrapUpStatus: SHOW_MAP_WRAP_UP_STATUS.CLASS_READY_FOR_WRAP_UP }
-          : {}),
-        registryId: 'AKC',
-      });
-      render(section(source, 'Container Novice B'));
-      expect(screen.getByTestId('class-checklist-summary')).toHaveTextContent('all 1 done');
-      expect(screen.getByTestId('class-checklist-summary')).not.toHaveTextContent('Next:');
-      expect(screen.queryByRole('button', { name: /Set start time/ })).toBeNull();
-      expect(screen.queryByText('Preliminary results')).toBeNull();
-      expect(screen.queryByText('Result labels')).toBeNull();
-    }
-  );
 });

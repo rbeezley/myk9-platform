@@ -8,6 +8,8 @@ import {
 } from '@/features/payments/pullReconciliation';
 import type { EntryManagementEntry } from '@/types/entry-management-types';
 import { PaymentStatus } from '@/types/show-registration-types';
+import { getEffectivePaymentStatus } from '@/utils/entryManagementUtils';
+import { resolvePaymentChannel } from '@/features/payments/paymentChannel';
 import type { WaitingList } from './types';
 
 /** One paid entry that is no longer running, waiting for a person to decide its refund. */
@@ -79,11 +81,45 @@ export function findEntryRefundsToDecide(
   return collect(entries, entryRefundInput);
 }
 
+const PAID_STATUSES: ReadonlySet<PaymentStatus> = new Set([
+  PaymentStatus.PAID_ONLINE,
+  PaymentStatus.PAID_BY_CHECK,
+  PaymentStatus.PAID_BY_CASH,
+]);
+
+const DESK_SETTLED_STATUSES: ReadonlySet<PaymentStatus> = new Set([
+  PaymentStatus.PAID_BY_CHECK,
+  PaymentStatus.PAID_BY_CASH,
+]);
+
+/**
+ * MYK9-2683: the entry was paid at the desk (check or cash) and nothing has been refunded on it or
+ * its form. There is no card payment to refund or deny, so it is not a refund to decide.
+ * A check or cash settlement says so itself; a generic `paid` (shown as `PAID_ONLINE`) falls back
+ * to the method recorded at signup. Which of check or cash is not named: the signup method and the
+ * settlement can differ, and the desk row needs only "not a card".
+ */
+export function isDeskPaidUnrefunded(entry: EntryManagementEntry): boolean {
+  if ((entry.refundAmount ?? 0) > 0 || entry.refundedAt) return false;
+  const status = getEffectivePaymentStatus(entry);
+  if (!PAID_STATUSES.has(status)) return false;
+  if (DESK_SETTLED_STATUSES.has(status)) return true;
+  const channel = resolvePaymentChannel({
+    paymentMethod: entry.paymentMethod,
+    paymentStatus: status,
+  });
+  return channel === 'check' || channel === 'cash';
+}
+
 /**
  * A row of the Entries "Pulls" list (MYK9-2099): every pull and withdrawal an exhibitor left,
  * decided or not, and every other removal (a secretary removal, a no-show) while its refund is
  * still to decide, or its saved decision could not be read. So every row
  * `findEntryRefundsToDecide` counts is on the list, and so is every row it could not judge.
+ *
+ * MYK9-2683: and every removal paid at the desk with nothing refunded yet, whatever its kind, so a
+ * check-paid dog removed by the secretary is on the list beside the card-paid ones. It is not
+ * counted: its refund is recorded on the entry form, not decided here.
  */
 export function isPullsListEntry(entry: EntryManagementEntry): boolean {
   const input = entryRefundInput(entry);
@@ -93,6 +129,7 @@ export function isPullsListEntry(entry: EntryManagementEntry): boolean {
   });
   return (
     isExhibitorRemoval(kind) ||
+    (kind !== null && isDeskPaidUnrefunded(entry)) ||
     refundToDecideRemoval(input) !== null ||
     refundDecisionUnknownRemoval(input) !== null
   );

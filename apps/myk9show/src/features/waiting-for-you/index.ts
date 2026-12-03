@@ -2,6 +2,7 @@ export {
   entryRefundInput,
   findEntryRefundsToDecide,
   findRefundsToDecide,
+  isDeskPaidUnrefunded,
   isPullsListEntry,
   type RefundToDecideRow,
   type RefundsToDecideList,

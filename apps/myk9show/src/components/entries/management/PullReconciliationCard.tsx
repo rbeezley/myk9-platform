@@ -3,7 +3,11 @@ import { NOT_RECORDED_LABEL } from '@/lib/format/fallbackLabels';
 import { Card, CardContent } from '@/components/ui/card';
 import { StatusIcon } from '@/components/status';
 import { formatEntryDateTime } from '@/lib/format/dates';
-import { withdrawalReasonLabel } from '@/features/registries';
+import {
+  PULL_REFUND_NOTE,
+  WITHDRAW_REFUND_NOTE,
+  withdrawalReasonLabel,
+} from '@/features/registries';
 import {
   classifyEntryRemoval,
   describeEntryRemovalKind,
@@ -60,14 +64,19 @@ function PullTimingBadge({ pullTiming }: { pullTiming: EntryManagementEntry['pul
  */
 function removalSummary(entry: EntryManagementEntry, kind: EntryRemovalKind): string {
   const reason = withdrawalReasonLabel(entry.withdrawalReasonCode);
+  // MYK9-2683: the refund sentence is the premium's own (the dialog prints the same policy text),
+  // so the pane never words the refund rule differently from what the exhibitor read.
   if (kind === 'withdrawn' && reason) {
-    return `Withdrawn · ${reason} · refund per the premium`;
+    return `Withdrawn · ${reason} · ${WITHDRAW_REFUND_NOTE}`;
   }
   // MYK9-2099: a paid secretary removal or no-show, named with the removal words the counts use.
+  // MYK9-2683: no refund sentence. The premium's rules cover a pull and a withdrawal, not a
+  // secretary removal or a no-show, so promising either rule here would be a rule nobody wrote
+  // (as `removalSummaryLine` stays silent on a codeless withdrawal).
   if (kind === 'removed' || kind === 'absent') {
-    return `${capitalize(describeEntryRemovalKind(kind))} · refund at the club's discretion`;
+    return capitalize(describeEntryRemovalKind(kind));
   }
-  return "Pulled — refund at the club's discretion";
+  return `Pulled · ${PULL_REFUND_NOTE}`;
 }
 
 function capitalize(text: string): string {

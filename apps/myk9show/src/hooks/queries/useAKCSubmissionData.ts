@@ -327,5 +327,9 @@ export function useAKCSubmissionData(showId: string) {
     staleTime: 0,
     gcTime: 0,
     refetchOnMount: 'always',
+    // MYK9-2735: opt out of the global keep-previous placeholder (lib/queryClient.ts). The page
+    // re-keys this query when the registry changes, and the placeholder would keep showing the
+    // earlier file (Download, Send and Record acting on it) while the fresh read runs.
+    placeholderData: () => undefined,
   });
 }

@@ -10,7 +10,7 @@ import type { ReportDbEntry, ReportEntry } from '@/lib/reports/types';
  * An entry that HAS a form whose payer could not be read (the enrollment read
  * failed, e.g. offline) is NOT formless: crediting its handler would split one
  * payer's money across several people. It keeps the form's id as its grouping
- * key (`form:<id>`), so the same form's lines stay together, and prints under a
+ * key (`registration:<id>`), so the same form's lines stay together, and prints under a
  * neutral label until the payer is known.
  */
 export function resolveReportPayer(
@@ -26,7 +26,7 @@ export function resolveReportPayer(
       personName(entry.registration?.payer) ?? (formPayerId === ownHandlerId ? handlerName : null);
     return { payerId: formPayerId, ...(payerName ? { payerName } : {}) };
   }
-  if (formId) return { payerId: `form:${formId}` };
+  if (formId) return { payerId: `registration:${formId}` };
 
   return {
     ...(ownHandlerId ? { payerId: ownHandlerId } : {}),

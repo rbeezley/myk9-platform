@@ -141,14 +141,16 @@ describe('Financial Report sections by payer (MYK9-2723)', () => {
         sortOrder="current"
         entries={[
           entry({ id: 'x', callName: 'Tucker', handler: 'Hal Jones', payerId: 'gina' }),
-          entry({ id: 'y', callName: 'Pip', handler: 'Zed Park', payerId: 'form:f1' }),
+          entry({ id: 'y', callName: 'Pip', handler: 'Zed Park', payerId: 'registration:f1' }),
         ]}
       />
     );
 
     expect(screen.queryByText('Hal Jones')).not.toBeInTheDocument();
     expect(screen.queryByText('Zed Park')).not.toBeInTheDocument();
-    expect(screen.getAllByText('Payer not available')).toHaveLength(2);
+    expect(screen.getByText('Payer name not available')).toBeInTheDocument();
+    expect(screen.getByText('Payer not loaded')).toBeInTheDocument();
+    expect(screen.getByText('Payer name not available Net Retained: $30.00')).toBeInTheDocument();
   });
 
   it('groups a moved-up run under the payer of the entry that holds the money', () => {

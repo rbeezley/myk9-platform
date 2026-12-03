@@ -44,6 +44,6 @@ describe('resolveReportPayer', () => {
   it('keeps an entry whose form could not be read with that form, not its handler', () => {
     expect(
       resolveReportPayer(row({ handler_id: 'hal', registration_id: 'form-1' }), 'Hal Jones')
-    ).toEqual({ payerId: 'form:form-1' });
+    ).toEqual({ payerId: 'registration:form-1' });
   });
 });

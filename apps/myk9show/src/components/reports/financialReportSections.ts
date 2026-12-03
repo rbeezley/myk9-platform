@@ -3,10 +3,12 @@ import type { ReportEntry } from '@/lib/reports/types';
 import type { FinancialReportLine } from './financialReportTotals';
 
 /** Printed when the payer's id is known but their name could not be read. */
-export const PAYER_NAME_UNAVAILABLE = 'Payer not available';
+export const PAYER_NAME_UNAVAILABLE = 'Payer name not available';
+/** Printed for lines whose entry form did not load, one section per form. */
+export const PAYER_NOT_LOADED = 'Payer not loaded';
 
 export interface FinancialReportSection {
-  /** The payer's id (or `form:<id>`), or `name:<name>` when the line carries none. */
+  /** The payer's id (or `registration:<id>`), or `name:<name>` when the line carries none. */
   key: string;
   payer: string;
   lines: FinancialReportLine[];
@@ -26,8 +28,10 @@ export function groupFinancialLinesByPayer(
 ): FinancialReportSection[] {
   const sections = new Map<string, FinancialReportSection>();
   for (const line of lines) {
-    const payer =
-      line.payerName || (line.payerId ? PAYER_NAME_UNAVAILABLE : line.entry.handler || 'Unknown');
+    const unnamed = line.payerId?.startsWith('registration:')
+      ? PAYER_NOT_LOADED
+      : PAYER_NAME_UNAVAILABLE;
+    const payer = line.payerName || (line.payerId ? unnamed : line.entry.handler || 'Unknown');
     const key = line.payerId ?? `name:${payer}`;
     const section = sections.get(key) ?? { key, payer, lines: [], netRetained: 0 };
     section.lines.push(line);

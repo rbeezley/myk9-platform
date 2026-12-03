@@ -132,7 +132,7 @@ export async function runRingsideConflictAlert(
 
     const { insertOutcome } = await deps.raiseAlert(
       'Scoring conflicts during a live show',
-      `<p>Ringside scoring conflicts are over the alert threshold while a show is on today.</p><p>${escapeHtml(check.detail)}</p><p>Open /admin/health for the live numbers.</p>`,
+      `<p>The ringside scoring check failed while a show is on today.</p><p>${escapeHtml(check.detail)}</p><p>Open /admin/health for the live numbers.</p>`,
       {
         severity: 'error',
         source: RINGSIDE_ALERT_SOURCE,

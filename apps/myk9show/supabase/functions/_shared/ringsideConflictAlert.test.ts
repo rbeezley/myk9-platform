@@ -60,6 +60,15 @@ describe('one ringside page per show day', () => {
     expect(h.raiseAlert).toHaveBeenCalledTimes(1);
   });
 
+  it('describes a containment fail neutrally, with no claim the conflict rate is high', async () => {
+    const h = harness('2026-12-03');
+    const contained = check({ detail: 'containment active, 0 new conflicts', delta_value: 0 });
+    expect(await h.run([contained])).toEqual({ status: 'raised' });
+    const html = h.raiseAlert.mock.calls[0][1];
+    expect(html).not.toMatch(/over the alert threshold/);
+    expect(html).toContain('containment active, 0 new conflicts');
+  });
+
   it('does not page again the same day after the owner resolves it by hand', async () => {
     const h = harness('2026-12-03');
     await h.run([check()]);

@@ -214,7 +214,7 @@ vi.mock('@/features/show-map/cockpit/useShowPaperworkPrints', () => ({
 }));
 
 vi.mock('../reportPreviewUtils', () => ({
-  printIframe: vi.fn(() => true),
+  printIframe: vi.fn(() => 'printed'),
 }));
 
 vi.mock('../ReportPreview', () => ({

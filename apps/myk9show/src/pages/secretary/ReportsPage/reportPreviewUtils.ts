@@ -1,14 +1,20 @@
 import type React from 'react';
+import { REPORT_EMPTY_ATTR } from './reportPreviewFrame';
+
+/** Why a print request did or did not reach the browser dialog. */
+export type PrintIframeResult = 'printed' | 'not-ready' | 'empty';
 
 /**
  * Triggers the browser print dialog for the contents of the given iframe.
- * Returns false when there is nothing to print yet (the preview has not
- * rendered), so the caller can give the secretary calm feedback instead of a
- * silent no-op on tapping Print.
+ * `'not-ready'`: the preview has not rendered yet. `'empty'`: it rendered and
+ * has nothing to print (every form skipped, MYK9-2738). The caller gives calm,
+ * honest feedback instead of a silent no-op on tapping Print.
  */
-export function printIframe(iframeRef: React.RefObject<HTMLIFrameElement | null>): boolean {
+export function printIframe(
+  iframeRef: React.RefObject<HTMLIFrameElement | null>
+): PrintIframeResult {
   const iframe = iframeRef.current;
-  if (!iframe) return false;
+  if (!iframe) return 'not-ready';
   // MYK9-2721: whitespace is not content (a selection whose every form was skipped renders none).
   // The PDF-backed reports (check-in sheet, scoresheet) point the iframe at a
   // `blob:` object URL instead of writing markup into `contentDocument` — the
@@ -16,9 +22,12 @@ export function printIframe(iframeRef: React.RefObject<HTMLIFrameElement | null>
   // not a meaningful "has content" signal for it.
   const hasPdfContent = iframe.src?.startsWith('blob:') ?? false;
   const hasMarkupContent = Boolean(iframe.contentDocument?.body?.innerHTML?.trim());
-  if (!hasPdfContent && !hasMarkupContent) return false;
+  // ReportPreview marks a built-but-empty write: the renderer wraps even empty
+  // markup in a document shell, so its body can be blank.
+  if (!hasPdfContent && iframe.getAttribute(REPORT_EMPTY_ATTR) === 'true') return 'empty';
+  if (!hasPdfContent && !hasMarkupContent) return 'not-ready';
   iframe.contentWindow?.print();
-  return true;
+  return 'printed';
 }
 
 /** A print() call that takes this long blocked on the dialog, so its return means it closed. */
@@ -54,7 +63,7 @@ export async function printIframeAndWait(
     window.addEventListener('afterprint', onClosed);
     window.addEventListener('focus', onClosed);
     const startedAt = performance.now();
-    if (!printIframe(iframeRef)) {
+    if (printIframe(iframeRef) !== 'printed') {
       finish(false);
       return;
     }

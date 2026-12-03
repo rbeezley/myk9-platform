@@ -18,7 +18,7 @@ import { omitHeldEntries } from './reportHeldEntries';
 import { isStaticOfficialPdfReport } from '@/features/organization-forms/officialPdfReports';
 import { NO_HOSTED_REPORT_DATA, type HostedReportData } from './useHostedReportData';
 import { useBuiltReportPdf } from './useBuiltReportPdf';
-import { releasePdfFrame, writeMarkupIntoFrame } from './reportPreviewFrame';
+import { REPORT_EMPTY_ATTR, releasePdfFrame, writeMarkupIntoFrame } from './reportPreviewFrame';
 import { isReportForeignToScope, type TrialReportOption } from './reportScopedRegistries';
 import { ForeignReportNotice } from './ForeignReportNotice';
 import { NoTrialsNotice } from './NoTrialsNotice';
@@ -248,6 +248,8 @@ export function ReportPreview({
     }
 
     const html = renderReportToHtml(combinedMarkup);
+    if (combinedMarkup.trim()) iframe.removeAttribute(REPORT_EMPTY_ATTR);
+    else iframe.setAttribute(REPORT_EMPTY_ATTR, 'true');
 
     return writeMarkupIntoFrame(iframe, html, () => {
       if (iframe.contentDocument?.body) {

@@ -2,6 +2,7 @@ import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@/test/utils/testUtils';
 import userEvent from '@testing-library/user-event';
 import ReportsPage, { resolveInitialReportId, resolveInitialReportScope } from '../index';
+import { printIframe } from '../reportPreviewUtils';
 
 const mockReportState = vi.hoisted(() => ({
   trialOneRegistryId: 'AKC',
@@ -205,7 +206,7 @@ vi.mock('@/features/show-map/cockpit/useShowPaperworkPrints', () => ({
 }));
 
 vi.mock('../reportPreviewUtils', () => ({
-  printIframe: vi.fn(() => true),
+  printIframe: vi.fn(() => 'printed'),
 }));
 
 // MYK9-1320: the trial's money is the same FinancialSummary the trial page's Financials tab was.
@@ -357,6 +358,32 @@ describe('ReportsPage', () => {
     expect(status).toHaveTextContent('Printed by Jannie Secretary');
     expect(status).toHaveTextContent('2026');
     expect(status).not.toHaveTextContent(/superseded|unconfirmed/i);
+  });
+
+  it('says there are no eligible entries when every form is skipped (MYK9-2738)', async () => {
+    vi.mocked(printIframe).mockReturnValueOnce('empty');
+    const user = userEvent.setup();
+
+    render(<ReportsPage />, {
+      initialRoute: '/shows/show-1/reports?report=check-in-sheet',
+    });
+    await user.click(screen.getByRole('button', { name: /^print$/i }));
+
+    const lastToast = toastSpy.called.mock.calls.at(-1);
+    expect(lastToast?.[0]).toBe('There are no eligible entries to print for this selection.');
+  });
+
+  it('still says the preview is building when it has not been built yet', async () => {
+    vi.mocked(printIframe).mockReturnValueOnce('not-ready');
+    const user = userEvent.setup();
+
+    render(<ReportsPage />, {
+      initialRoute: '/shows/show-1/reports?report=check-in-sheet',
+    });
+    await user.click(screen.getByRole('button', { name: /^print$/i }));
+
+    const lastToast = toastSpy.called.mock.calls.at(-1);
+    expect(lastToast?.[0]).toBe('Still building the preview. It will be ready in a moment.');
   });
 
   it('does not offer to record a print while replicated status is loading', async () => {

@@ -5,14 +5,11 @@ import type { EntryLike } from './attention';
 import { getShowMapNodeId } from './showMapTree';
 import { getCockpitFinishListHref } from './cockpit/cockpitRoutes';
 import { countRawEntryManagementPendingBucket } from '@/utils/entryCountSelectors';
-import {
-  classifyRawEntryAttention,
-  type RawOperationalEntryInput,
-} from '@/features/entry-operations/attentionClassification';
 import { getEntryManagementHref } from '@/features/entry-operations/entryAttentionRoutes';
 import { getCheckInDeskHref } from '@/components/entries/management/checkInDesk/checkInDeskRoutes';
 import { ENTRY_LIST_LABELS } from '@/components/entries/management/entryManagementViews';
 import { isTrialDateToday } from '@/features/_shared/trialDateEligibility';
+import { countFormsOwingPayment, type PaymentDueEntryLike } from './showDeskPaymentDueForms';
 import { buildClassChangeSignal, type ClassChangeTrial } from './showDeskClassChangeSignal';
 import { buildWaitingSignals, type ShowDeskWaitingInput } from './showDeskWaitingSignals';
 
@@ -21,7 +18,7 @@ import { buildWaitingSignals, type ShowDeskWaitingInput } from './showDeskWaitin
  * its class's trial date. `EntryLike` stays narrow (it's shared with the
  * legacy attention classifier); `class_id` is additive here.
  */
-interface CheckInEntryLike extends EntryLike {
+interface CheckInEntryLike extends EntryLike, PaymentDueEntryLike {
   class_id?: string | null;
   trial_id?: string | null;
   deleted_at?: string | null;
@@ -134,15 +131,6 @@ function countEntriesWaitingCheckIn(
   }).length;
 }
 
-function countEntriesPaymentDue(entries: readonly EntryLike[]): number {
-  return entries.filter(entry =>
-    classifyRawEntryAttention(
-      entry as RawOperationalEntryInput,
-      entries as readonly RawOperationalEntryInput[]
-    ).includes('payment_due')
-  ).length;
-}
-
 function countClassesByWrapUpValue(tree: ShowMapTree, values: readonly string[]): number {
   const targets = new Set(values);
   let count = 0;
@@ -193,7 +181,7 @@ export function computeShowDeskPendingSignals({
     });
   }
 
-  const paymentDue = countEntriesPaymentDue(entries);
+  const paymentDue = countFormsOwingPayment(entries);
   if (paymentDue > 0) {
     signals.push({
       id: 'entries-payment-due',

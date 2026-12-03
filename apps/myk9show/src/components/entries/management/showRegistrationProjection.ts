@@ -1,5 +1,6 @@
 import type { EntryManagementEntry } from '@/types/entry-management-types';
 import { currentHandlerClashEntryIds } from './handlerClashLanding';
+import { formMoneyCovered } from './enrollmentPayment';
 import { groupEntriesByEnrollment, type EnrollmentGroup } from '@/utils/enrollmentGrouping';
 import {
   classifyEntryAttention,
@@ -117,7 +118,8 @@ function groupMatchesQueue(group: ShowRegistrationGroup, queue: ShowRegistration
   if (queue === 'missing-information') {
     return group.attentionReasons.includes('missing_information');
   }
-  return group.attentionReasons.includes('payment_due');
+  // MYK9-2724: a form that holds what it owes is not due, whatever its entries are stamped.
+  return group.attentionReasons.includes('payment_due') && !formMoneyCovered(group);
 }
 
 /** Several queues are a union: one form can need review AND have payment due (settled rule 8). */

@@ -152,6 +152,13 @@ describe('ExhibitorClassCallout', () => {
     expect(screen.queryByText('Not qualified')).not.toBeInTheDocument();
   });
 
+  it('renders no empty "Your results" landmark when every dog is still pending', () => {
+    mockHook({ myEntries: [makeEntry()], isAfterClass: true });
+    render(<ExhibitorClassCallout classId="c1" />);
+    expect(screen.queryByRole('region', { name: /your results/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: /your dogs in this class/i })).toBeInTheDocument();
+  });
+
   it('shows placement pill for a placed qualifying result', () => {
     mockHook({
       myEntries: [

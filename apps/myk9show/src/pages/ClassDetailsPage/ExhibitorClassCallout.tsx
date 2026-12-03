@@ -60,7 +60,7 @@ export function ExhibitorClassCallout({
   const pending = myEntries.filter(entry => !entry.hasResult);
   return (
     <>
-      <YourResults entries={withResult} />
+      {withResult.length > 0 && <YourResults entries={withResult} />}
       {pending.length > 0 && <YourDogsInClass entries={pending} futureDay={futureDay} />}
     </>
   );

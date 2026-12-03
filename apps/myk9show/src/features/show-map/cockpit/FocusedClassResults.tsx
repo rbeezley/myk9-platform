@@ -8,6 +8,7 @@ import { OFFLINE_COIN_FLIP_MESSAGE } from '@/features/results-tab/CoinFlipDialog
 import { CoinFlipPanel } from '@/features/results-tab/CoinFlipPanel';
 import { coinFlipAction } from '@/features/results-tab/coinFlipRows';
 import { HideResultsButton, hideBlockedReason } from '@/features/results-tab/HideResultsButton';
+import { ResultsRefreshFailedAlert } from '@/features/results-tab/ResultsRefreshFailedAlert';
 import { ResultsVerifiedLine } from '@/features/results-tab/ResultsVerifiedLine';
 import { useAuth } from '@/hooks/useAuth';
 import { useReserveBottomAbove } from '@/hooks/useReserveBottomAbove';
@@ -30,6 +31,7 @@ export function FocusedClassResults({
   timeZone,
   canPrintResults,
   onPrint,
+  returnTo,
 }: {
   showId: string;
   classId: string;
@@ -39,6 +41,8 @@ export function FocusedClassResults({
   canPrintResults: boolean;
   /** Opens the class's print panel on these sheets. */
   onPrint: (reportIds: readonly string[]) => void;
+  /** Show Desk's address for this class, so a Fix comes back here to post. */
+  returnTo?: string | undefined;
 }) {
   const results = useFocusedClassResults(showId, classId);
   const { user } = useAuth();
@@ -108,7 +112,8 @@ export function FocusedClassResults({
           onUndo={results.undoCheck}
         />
       )}
-      <ClassResultsTable showId={showId} row={row} />
+      {results.refreshFailed && <ResultsRefreshFailedAlert onRetry={results.retry} />}
+      <ClassResultsTable showId={showId} row={row} returnTo={returnTo} />
       {coinFlipAction(row) === 'change' && (
         <div className="space-y-1">
           <Button

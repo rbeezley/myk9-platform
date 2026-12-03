@@ -23,6 +23,8 @@ const HEADING_CLASS = 'text-xs font-semibold uppercase tracking-[0.14em] text-mu
 
 const NO_TICKS: ReadonlySet<string> = new Set();
 
+const RESULT_SHEETS = new Set(['results-sheet', 'result-labels']);
+
 export function ClassChecklistSection({
   showId,
   sourceClass,
@@ -135,14 +137,18 @@ export function ClassChecklistSection({
     item.printHref
       ? {
           onPrint: () => setPrintIds([item.reportId]),
-          selected: ticked.has(item.reportId),
-          onSelectedChange: (checked: boolean) =>
-            setTickedFor(current => {
-              const next = new Set(current.classId === classId ? current.ids : NO_TICKS);
-              if (checked) next.add(item.reportId);
-              else next.delete(item.reportId);
-              return { classId, ids: next };
-            }),
+          // The result sheets print on their own from the Results section above: the batch panel
+          // would refuse them (MYK9-2693).
+          ...(!RESULT_SHEETS.has(item.reportId) && {
+            selected: ticked.has(item.reportId),
+            onSelectedChange: (checked: boolean) =>
+              setTickedFor(current => {
+                const next = new Set(current.classId === classId ? current.ids : NO_TICKS);
+                if (checked) next.add(item.reportId);
+                else next.delete(item.reportId);
+                return { classId, ids: next };
+              }),
+          }),
         }
       : {};
 
@@ -231,6 +237,7 @@ export function ClassChecklistSection({
           timeZone={timeZone}
           canPrintResults={printable.some(item => item.reportId === 'results-sheet')}
           onPrint={ids => setPrintIds(ids)}
+          returnTo={returnTo}
         />
       )}
       {tickedPrintable.length > 0 && (

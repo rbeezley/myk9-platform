@@ -498,8 +498,11 @@ describe('class step bar (MYK9-1783)', () => {
         'Select Check-in sheet to print',
         'Select Score sheets to print',
       ]);
-      // The result sheets keep their print records here too (MYK9-2693), after the three.
-      expect(ticks).toHaveLength(5);
+      // The result sheets print on their own from Results above: no tick box (MYK9-2693).
+      expect(ticks).toHaveLength(3);
+      expect(
+        screen.queryByRole('checkbox', { name: 'Select Preliminary results to print' })
+      ).not.toBeInTheDocument();
       // The armband labels are printable from the revealed record.
       await user.click(screen.getByRole('checkbox', { name: 'Select Armband labels to print' }));
       await user.click(screen.getByRole('button', { name: 'Print selected (1)' }));

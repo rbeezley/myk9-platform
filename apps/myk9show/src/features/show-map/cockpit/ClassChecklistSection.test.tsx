@@ -86,12 +86,8 @@ describe('ClassChecklistSection after-scoring items (MYK9-1032)', () => {
     ).toBeInTheDocument();
     await user.click(screen.getByText('Print records'));
     const ticks = screen.getAllByRole('checkbox').map(box => box.getAttribute('aria-label'));
-    expect(ticks).toEqual([
-      'Select Check-in sheet to print',
-      'Select Score sheets to print',
-      'Select Preliminary results to print',
-      'Select Result labels to print',
-    ]);
+    // The result sheets keep Print and their records, but cannot join a one-job batch (MYK9-2693).
+    expect(ticks).toEqual(['Select Check-in sheet to print', 'Select Score sheets to print']);
     const hrefs = screen.queryAllByRole('link').map(link => link.getAttribute('href'));
     expect(hrefs).not.toContain('/print/check-in-sheet');
     expect(screen.queryByText(/Other paperwork/)).toBeNull();

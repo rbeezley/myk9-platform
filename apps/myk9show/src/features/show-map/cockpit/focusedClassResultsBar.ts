@@ -8,8 +8,9 @@ const NO_PRINT_NOTE =
   'The results sheet is not ready to print yet. Print it from the print records later.';
 
 const POSTED_NOTE = 'Posted. Exhibitors can see these results.';
-/** A posted class whose judge's day is over: initials are recorded per judge per day (decision 2). */
-const INITIALS_NOTE = "The judge's initials are recorded on Results.";
+/** Posted on this device, still sending: exhibitors cannot read it yet. */
+const POST_SENDING_NOTE =
+  'Posted on this device. Exhibitors see these results once it finishes sending.';
 
 function postedBar(note: string, gates: FocusedClassResultsGates): FocusedClassResultsBar {
   return gates.canPrintResults
@@ -131,15 +132,8 @@ export function focusedClassResultsBar(
     case 'done':
       // A class where every dog was absent still owes the judge's sign-off (needs-initials, then
       // done) but never had anything to post or print.
-      if (!row.releasedAt) {
-        return noButton(
-          row.phase === 'needs-initials' ? `${NO_DOGS_NOTE} ${INITIALS_NOTE}` : NO_DOGS_NOTE
-        );
-      }
-      return postedBar(
-        row.phase === 'needs-initials' ? `${POSTED_NOTE} ${INITIALS_NOTE}` : POSTED_NOTE,
-        gates
-      );
+      if (!row.releasedAt) return noButton(NO_DOGS_NOTE);
+      return postedBar(gates.classRowSending ? POST_SENDING_NOTE : POSTED_NOTE, gates);
     case 'release-unknown':
       return noButton(
         'Could not read whether this class is posted. Post is held back until it is known.'

@@ -115,13 +115,28 @@ describe('focusedClassResultsBar (MYK9-2693)', () => {
     }
   );
 
-  it('tells a posted class waiting on initials where they are recorded (decision 2)', () => {
+  it('reprints a posted class waiting on its judge, naming no registry wording', () => {
     const bar = focusedClassResultsBar(
       row({ phase: 'needs-initials', releasedAt: '2026-07-20T15:00:00Z' }),
       GATES
     );
+    expect(bar).toMatchObject({
+      action: 'print',
+      note: 'Posted. Exhibitors can see these results.',
+    });
+  });
+
+  it('does not claim exhibitors can see a post that is still sending from this device', () => {
+    const bar = focusedClassResultsBar(
+      row({ phase: 'released', releasedAt: '2026-07-20T15:00:00Z' }),
+      {
+        ...GATES,
+        classRowSending: true,
+      }
+    );
     expect(bar.action).toBe('print');
-    expect(bar.note).toMatch(/initials are recorded on Results/);
+    expect(bar.note).toMatch(/once it finishes sending/);
+    expect(bar.note).not.toMatch(/can see/);
   });
 
   it('offers no print button when the results sheet cannot be opened', () => {

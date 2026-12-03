@@ -1,3 +1,4 @@
+import type React from 'react';
 import { fireEvent, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -30,6 +31,10 @@ vi.mock('@/services/replication', () => ({
 }));
 vi.mock('@/lib/undoToast', () => ({ showUndoToast: vi.fn() }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+// The finished class's shared results read (MYK9-2693) is covered by its own tests.
+vi.mock('./FocusedClassResultsData', () => ({
+  FocusedClassResultsDataProvider: ({ children }: { children: React.ReactNode }) => children,
+}));
 // A finished class's scores and post bar (MYK9-2693) are covered in FocusedClassResults.test.tsx.
 vi.mock('./FocusedClassResults', () => ({
   FocusedClassResults: () => <div data-testid="focused-class-results" />,

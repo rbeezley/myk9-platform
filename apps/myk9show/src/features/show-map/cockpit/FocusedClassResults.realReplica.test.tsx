@@ -13,6 +13,7 @@ import { mockSupabase } from '@/test/mocks/supabase';
 import { replicatedClassesTable, replicatedEntriesTable } from '@/services/replication';
 import type { SyncableTrial, SyncableTrialClass } from '@/store/trial-store-types';
 import { FocusedClassResults } from './FocusedClassResults';
+import { FocusedClassResultsDataProvider } from './FocusedClassResultsData';
 import { signInReplicatedTable } from '@/test/utils/signedInReplication';
 
 const SYNC = {
@@ -150,14 +151,16 @@ beforeEach(async () => {
 
 function renderClass() {
   return render(
-    <FocusedClassResults
-      showId="show-1"
-      classId="class-open"
-      className="Containers Open"
-      timeZone="America/New_York"
-      canPrintResults
-      onPrint={vi.fn()}
-    />
+    <FocusedClassResultsDataProvider showId="show-1">
+      <FocusedClassResults
+        showId="show-1"
+        classId="class-open"
+        className="Containers Open"
+        timeZone="America/New_York"
+        canPrintResults
+        onPrint={vi.fn()}
+      />
+    </FocusedClassResultsDataProvider>
   );
 }
 
@@ -186,14 +189,16 @@ describe('Show Desk finished class on the real replicated rows (MYK9-2693)', () 
 
   it('reads a posted class as posted from the replica, offering only a reprint', async () => {
     render(
-      <FocusedClassResults
-        showId="show-1"
-        classId="class-released"
-        className="Containers Novice"
-        timeZone="America/New_York"
-        canPrintResults
-        onPrint={vi.fn()}
-      />
+      <FocusedClassResultsDataProvider showId="show-1">
+        <FocusedClassResults
+          showId="show-1"
+          classId="class-released"
+          className="Containers Novice"
+          timeZone="America/New_York"
+          canPrintResults
+          onPrint={vi.fn()}
+        />
+      </FocusedClassResultsDataProvider>
     );
     expect(await screen.findByRole('button', { name: 'Print results' })).toBeEnabled();
     expect(screen.queryByRole('button', { name: /Post/ })).toBeNull();

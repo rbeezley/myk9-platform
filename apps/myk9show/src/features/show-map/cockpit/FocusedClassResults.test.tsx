@@ -14,6 +14,7 @@ import { FocusedClassResults } from './FocusedClassResults';
 
 const state = vi.hoisted(() => ({
   readState: 'ready' as 'ready' | 'loading' | 'error',
+  refreshFailed: false,
   row: null as unknown,
   outcome: { kind: 'released' } as unknown,
 }));
@@ -25,6 +26,7 @@ vi.mock('./useFocusedClassResults', () => ({
   useFocusedClassResults: () => ({
     row: state.row,
     readState: state.readState,
+    refreshFailed: state.refreshFailed,
     retry,
     isNationals: false,
     rankingKeyState: 'ready',
@@ -71,6 +73,7 @@ const makeRow = (patch: Partial<ResultsClassRow> = {}) =>
 
 beforeEach(() => {
   state.readState = 'ready';
+  state.refreshFailed = false;
   state.row = makeRow();
   post.mockReset();
   post.mockImplementation(async () => state.outcome as ReleaseOutcome);
@@ -146,6 +149,14 @@ describe('FocusedClassResults (MYK9-2693)', () => {
     expect(setCoinFlipOpen).toHaveBeenCalledWith(true);
     expect(post).not.toHaveBeenCalled();
     expect(onPrint).not.toHaveBeenCalled();
+  });
+
+  it('warns that the scores may be out of date when a refresh failed, and retries', async () => {
+    state.refreshFailed = true;
+    const { user } = renderResults();
+    expect(screen.getByText("Couldn't refresh the scores")).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(retry).toHaveBeenCalledTimes(1);
   });
 
   it('says it is reading the scores while they load', () => {

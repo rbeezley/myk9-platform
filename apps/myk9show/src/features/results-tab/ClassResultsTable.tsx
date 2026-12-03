@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/table';
 import { useShowManageScope } from '@/hooks/useShowManageScope';
 import type { ResultsClassRow } from './buildResultsClassRows';
+import { withReturnTo } from '@/features/show-map/cockpit/cockpitRoutes';
 import { getFixScoreHref } from './resultsTabRoutes';
 
 /**
@@ -18,7 +19,16 @@ import { getFixScoreHref } from './resultsTabRoutes';
  * class detail and Show Desk's finished class (MYK9-2693), so the secretary checks the same table
  * on either page.
  */
-export function ClassResultsTable({ showId, row }: { showId: string; row: ResultsClassRow }) {
+export function ClassResultsTable({
+  showId,
+  row,
+  returnTo,
+}: {
+  showId: string;
+  row: ResultsClassRow;
+  /** Show Desk's address: the paper scoresheet's Back returns there (MYK9-2693). */
+  returnTo?: string | undefined;
+}) {
   // Only a scope RESOLVED as non-operator falls back to the ringside flow; while it resolves,
   // the paper page's own route guard is the safety net.
   const manageScope = useShowManageScope(showId);
@@ -62,7 +72,11 @@ export function ClassResultsTable({ showId, row }: { showId: string; row: Result
               <TableCell>{entry.faults ?? '—'}</TableCell>
               <TableCell>
                 <Link
-                  to={getFixScoreHref(showId, row.id, entry.entryId, canOperate)}
+                  to={
+                    canOperate
+                      ? withReturnTo(getFixScoreHref(showId, row.id, entry.entryId, true), returnTo)
+                      : getFixScoreHref(showId, row.id, entry.entryId, false)
+                  }
                   aria-label={`Fix score for ${entry.dogName}`}
                   className="inline-flex min-h-11 items-center px-2 text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >

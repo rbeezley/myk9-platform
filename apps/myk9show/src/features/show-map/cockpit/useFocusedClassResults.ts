@@ -1,7 +1,7 @@
 import type { ResultsClassRow } from '@/features/results-tab/buildResultsClassRows';
 import type { ReleaseOutcome } from '@/features/results-tab/releaseClassRow';
 import { useClassResultsControl } from '@/features/results-tab/useClassResultsControl';
-import { useResultsTabData } from '@/features/results-tab/useResultsTabData';
+import { useFocusedClassResultsData } from './FocusedClassResultsData';
 
 const NOT_READY: ReleaseOutcome = { kind: 'skipped', reason: null };
 
@@ -17,7 +17,7 @@ const NOT_READY: ReleaseOutcome = { kind: 'skipped', reason: null };
  * surface cannot post one class with another's gates.
  */
 export function useFocusedClassResults(showId: string, classId: string) {
-  const data = useResultsTabData(showId);
+  const data = useFocusedClassResultsData();
   const row: ResultsClassRow | null =
     data.readState === 'ready'
       ? (data.rows.find(candidate => candidate.id === classId) ?? null)
@@ -26,6 +26,8 @@ export function useFocusedClassResults(showId: string, classId: string) {
   return {
     row,
     readState: data.readState,
+    /** Ready, but the last refresh failed: what is shown may be out of date. */
+    refreshFailed: data.refreshFailed,
     retry: data.retry,
     isNationals: data.isNationals,
     rankingKeyState: data.rankingKeyState,

@@ -11,6 +11,7 @@ import { render, screen } from '@/test/utils/testUtils';
 
 import type { ResultsClassRow } from '@/features/results-tab/buildResultsClassRows';
 import { ClassChecklistSection } from './ClassChecklistSection';
+import { FocusedClassResultsDataProvider } from './FocusedClassResultsData';
 import { SHOW_MAP_WRAP_UP_STATUS } from '../showMapTypes';
 import type { SecretaryCockpitClass } from './secretaryCockpitTypes';
 
@@ -36,6 +37,7 @@ const otherRow = fromPartial<ResultsClassRow>({ ...row, id: 'c2' });
 vi.mock('@/features/results-tab/useResultsTabData', () => ({
   useResultsTabData: () => ({
     readState: 'ready',
+    refreshFailed: false,
     rows: [otherRow, row],
     retry: vi.fn(),
     isNationals: false,
@@ -62,10 +64,12 @@ vi.mock('@/features/results-tab/useClassResultsControl', () => ({
     };
   },
 }));
+const fixHref = vi.hoisted(() => ({ returnTo: undefined as string | undefined }));
 vi.mock('@/features/results-tab/ClassResultsTable', () => ({
-  ClassResultsTable: ({ row: shown }: { row: ResultsClassRow }) => (
-    <table data-testid="class-results-table" data-class={shown.id} />
-  ),
+  ClassResultsTable: ({ row: shown, returnTo }: { row: ResultsClassRow; returnTo?: string }) => {
+    fixHref.returnTo = returnTo;
+    return <table data-testid="class-results-table" data-class={shown.id} />;
+  },
 }));
 vi.mock('@/features/results-tab/CoinFlipPanel', () => ({ CoinFlipPanel: () => null }));
 
@@ -100,21 +104,23 @@ beforeEach(() => {
 
 function renderSection() {
   return render(
-    <ClassChecklistSection
-      showId="show-1"
-      sourceClass={completeClass}
-      paperwork={[
-        printable('check-in-sheet', 'Check-in sheet'),
-        printable('results-sheet', 'Preliminary results'),
-        printable('result-labels', 'Result labels'),
-      ]}
-      timeZone="America/New_York"
-      onCommand={vi.fn()}
-      printTrackingInUse
-      canManageShow
-      trialDate="2026-07-20"
-      classLabel="Container Novice A"
-    />
+    <FocusedClassResultsDataProvider showId="show-1">
+      <ClassChecklistSection
+        showId="show-1"
+        sourceClass={completeClass}
+        paperwork={[
+          printable('check-in-sheet', 'Check-in sheet'),
+          printable('results-sheet', 'Preliminary results'),
+          printable('result-labels', 'Result labels'),
+        ]}
+        timeZone="America/New_York"
+        onCommand={vi.fn()}
+        printTrackingInUse
+        canManageShow
+        trialDate="2026-07-20"
+        classLabel="Container Novice A"
+      />
+    </FocusedClassResultsDataProvider>
   );
 }
 
@@ -139,6 +145,11 @@ describe('ClassChecklistSection post and print (MYK9-2693)', () => {
     await user.click(screen.getByRole('button', { name: 'Post and print results' }));
     expect(await screen.findByText('Print Preliminary results')).toBeInTheDocument();
     expect(screen.queryByText('Print Result labels')).toBeNull();
+  });
+
+  it('opens Fix on the paper scoresheet with a way back to this class on Show Desk', () => {
+    renderSection();
+    expect(fixHref.returnTo).toMatch(/^\/shows\/show-1/);
   });
 
   it('opens no print panel when the post is held back', async () => {

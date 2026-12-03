@@ -12,6 +12,7 @@ export const SHOW_SETTINGS_COPY = {
     "We couldn't save that change to the show. Check the switch before you try again.",
   wifiFailed: "We couldn't save the Wi-Fi details. Try again.",
   showCheckinFailed: "We couldn't save the self check-in setting for this show. Try again.",
+  showPrivacyFailed: "We couldn't save the results privacy setting for this show. Try again.",
   selectedClassesCheckinFailed:
     "We couldn't change self check-in for the selected classes. Try again.",
   /** Shared by the results-visibility and self check-in bulk bars. */

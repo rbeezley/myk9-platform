@@ -23,7 +23,6 @@ const TARGET_TEXT = [
   'Result card',
   'Back to show',
   'Back to Entry List',
-  'Results visibility',
   'Self check-in',
   'Enter this show',
   'Review details',

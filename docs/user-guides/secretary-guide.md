@@ -485,15 +485,13 @@ Per dog, record the result (Q, NQ, ABS, EX or DQ), the search time, and any faul
 4. **Record the judge's initials** (a signature for UKC and ASCA) under **Judge sign-off**. The judge initials once for the whole day, not once per class. Choose **Print marked catalog**, have the judge initial it, then choose **Record initials: _judge_, _day_** (**Record signature: _judge_, _day_** for UKC and ASCA). That button appears once every class the judge ran that day is finished and at least one unsigned class is marked complete. It records only the classes marked complete. If a class in the list reads **Mark complete first**, mark it complete on **Show Desk** before you record, or it stays unsigned.
 5. The class then reads **Done**.
 
-A released class also shows **Hide results**. It works only when at least one part of the class's results (placement, qualification, time or faults) is set to _After Review_, and only with a connection; otherwise it is greyed out, with a note saying why. It hides only the parts set to _After Review_. With custom settings, any part set to show earlier stays visible. Someone who already has the results open keeps seeing them until they restart the app.
+A released class also shows **Hide results**. It takes the class back out of exhibitors' view until you release it again, and it needs a connection. Someone who already has the results open keeps seeing them until they restart the app.
 
-**More → Visibility settings** decides when exhibitors can see a score at all. It also shows **Results readiness**: how many entries are still unscored and how many classes are still unreleased.
+Exhibitors see no qualification, time, faults or placement for a class until you release it. There is no setting for this; every show works the same way.
 
-![Visibility settings with Results readiness and the Immediately, After Class and After Review show defaults](../screenshots/S-20.png)
+To keep a whole show's results private, turn on **Keep this show's results private** in **Edit show → Venue & policies → This show uses…**. Only each exhibitor (for their own dogs) and show staff then see results. Reports are unchanged.
 
-Set the show default (**Immediately**, **After Class** or **After Review**), then override a trial or a class that needs it. A trial or class with no override follows the show default.
-
-> If results are not appearing for exhibitors, look here first. A class set to _After Review_ stays hidden until you release it.
+> If results are not appearing for exhibitors, check that the class is released.
 
 > Closeout expects every class released, so finish this before card 26.
 

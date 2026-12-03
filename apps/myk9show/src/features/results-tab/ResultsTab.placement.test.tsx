@@ -53,7 +53,6 @@ vi.mock('@/pages/secretary/useShowDeskScheduleRead', () => ({
 vi.mock('@/features/show-map/cockpit/useShowPaperworkPrints', () => ({
   useShowPaperworkPrints: () => ({ data: [], isLoading: false, isError: false, syncFailed: false }),
 }));
-vi.mock('./ResultsVisibilitySheet', () => ({ ResultsVisibilitySheet: () => null }));
 
 vi.setConfig({ testTimeout: 30_000 });
 const { asyncUtilTimeout: DEFAULT_ASYNC_TIMEOUT } = getConfig();

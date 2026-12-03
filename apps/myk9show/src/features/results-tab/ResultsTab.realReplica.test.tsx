@@ -68,7 +68,6 @@ vi.mock('@/features/show-map/cockpit/useShowPaperworkPrints', () => ({
 vi.mock('@/hooks/useFastShowDetails', () => ({
   useFastShowDetails: () => ({ show: { id: 'show-1', assignedJudges: [] } }),
 }));
-vi.mock('./ResultsVisibilitySheet', () => ({ ResultsVisibilitySheet: () => null }));
 
 // Every wait here follows a real IndexedDB write, then a debounced table notice, then an async
 // re-read (MYK9-1160). Under CPU load plus coverage that chain outlasts the 1000ms default and a

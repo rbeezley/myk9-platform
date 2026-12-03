@@ -6,7 +6,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { waitFor, screen } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
-import { ResultsBulkBar } from '@/pages/secretary/ResultsControlPage/ResultsBulkBar';
+import { ShowCheckinToggle } from '@/pages/secretary/ResultsControlPage/ShowCheckinToggle';
 import {
   useShowSettings,
   useTrialOverrides,
@@ -29,7 +29,7 @@ vi.mock('@/services/database/supabaseClient', () => ({
 }));
 
 vi.mock('@/hooks/mutations/useShowSettingsMutations', () => ({
-  useBulkUpdateClassOverrides: () => ({ mutate: vi.fn(), isPending: false }),
+  useUpdateShowCheckin: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 vi.mock('@/hooks/useNetworkStatus', () => ({ useNetworkStatus: () => ({ isOnline: true }) }));
 
@@ -94,16 +94,10 @@ describe('settings reads feed server reachability', () => {
     render(
       <>
         <SettingsReads which="show" />
-        <ResultsBulkBar
-          showId="show-1"
-          selectedClasses={new Set(['a'])}
-          allClassIds={['a']}
-          onSelectAll={vi.fn()}
-          onClearSelection={vi.fn()}
-        />
+        <ShowCheckinToggle showId="show-1" enabled />
       </>
     );
     expect(await screen.findByText('Needs a connection')).toBeInTheDocument();
-    expect(screen.getByRole('combobox')).toBeDisabled();
+    expect(screen.getByRole('switch')).toHaveAttribute('aria-disabled', 'true');
   });
 });

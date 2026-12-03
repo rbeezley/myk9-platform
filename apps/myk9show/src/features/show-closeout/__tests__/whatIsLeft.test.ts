@@ -4,8 +4,6 @@ import { describe, expect, it } from 'vitest';
 import type { ResultsClassRow } from '@/features/results-tab/buildResultsClassRows';
 import type { ResultsClassPhase } from '@/features/results-tab/resultsNextAction';
 import { buildCloseoutReadiness } from '@/features/show-workbench/showCloseOutShow';
-import type { SyncableClassData, SyncableEntryData } from '@/store/classStore';
-import { buildResultsReadinessSummary } from '@/pages/secretary/ResultsControlPage/readinessSummary';
 import { calculateResultsRowsLeft } from '../fromResultsRows';
 import { calculateWhatIsLeft, countClassesForFilter, type WhatIsLeftClass } from '../whatIsLeft';
 
@@ -76,26 +74,7 @@ describe('calculateWhatIsLeft: a show with a cancelled class and a class with no
     expect(left.unscoredClassIds).toEqual([]);
   });
 
-  it('gives the Visibility sheet, the finish row, the filter chips and the close step the same answer', () => {
-    // Visibility settings sheet: the same four classes, from the class and entry stores.
-    const storeClasses = [
-      { id: 'released', status: 'Completed', results_released_at: RELEASED },
-      { id: 'open', status: 'Completed', results_released_at: null },
-      { id: 'cancelled', status: 'Cancelled', results_released_at: null },
-      { id: 'empty', status: 'Completed', results_released_at: null },
-    ].map(cls => fromAny<SyncableClassData, unknown>(cls));
-    const storeEntries = ['released', 'open'].flatMap(classId =>
-      [1, 2].map(n =>
-        fromAny<SyncableEntryData, unknown>({
-          id: `${classId}-${n}`,
-          classId,
-          is_scored: true,
-          result_status: 'qualified',
-        })
-      )
-    );
-    const sheet = buildResultsReadinessSummary(storeClasses, storeEntries);
-
+  it('gives the finish row, the filter chips and the close step the same answer', () => {
     // Results tab: the same classes as rows.
     const rows = [
       row('released', 'released'),
@@ -118,7 +97,6 @@ describe('calculateWhatIsLeft: a show with a cancelled class and a class with no
       submissions: [{ status: 'sent' }],
     });
 
-    expect(sheet.unreleasedClasses).toBe(1);
     expect(tab.unreleasedClassIds).toEqual(['open']);
     expect(tab.releasedAndInitialed).toBe(false);
     expect(countClassesForFilter(tab, 'ready-to-release')).toBe(1);

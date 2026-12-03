@@ -120,10 +120,6 @@ const ARIA_PRESSED_DECLARED: Record<string, { count: number; reason: string }> =
     count: 1,
     reason: 'a dog in the tie order the coin flip decided (MYK9-1473), not a list filter',
   },
-  'pages/secretary/ResultsControlPage/PresetSelector.tsx': {
-    count: 1,
-    reason: 'results preset, not a filter',
-  },
 };
 
 /** Files where a TabsTrigger label may carry a "(n)" count. None today. */

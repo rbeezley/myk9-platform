@@ -210,7 +210,7 @@ const ClassOptionsBody: React.FC<ClassOptionsDialogProps> = ({
               title="Settings"
               onClick={onSettings}
             >
-              Check-in mode and results visibility
+              Check-in mode
             </Tile>
           )}
         </div>

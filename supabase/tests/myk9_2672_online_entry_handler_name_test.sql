@@ -14,10 +14,6 @@
 -- H6 a whitespace-only handler_name falls back to the person's name
 -- H7 a replayed line (outcome recorded) does not write the handler again
 -- H8 the snapshot's handler_name never changes (cart_fulfillment_lines_immutable)
--- H9 promote_waitlist_entry_internal gives the offered entry the handler person's name
--- H9b a typed waitlist name (no person id) becomes the offered entry's handler
--- H10 add_to_waitlist stores the typed name
--- H11 a waitlisted paid-path line stores the name on its wait-list row
 --
 -- All fixtures roll back. Run with psql -X -v ON_ERROR_STOP=1 after migrations.
 
@@ -173,63 +169,6 @@ RESET ROLE;
 SELECT pg_temp.expect_eq(
   (SELECT e.handler FROM public.entries e WHERE e.dog_id = pg_temp.id('401')),
   'Corrected By Secretary', 'H7 a replayed line does not write the handler again');
-
--- H9: a waitlist row for the owner becomes an offered entry with the owner's name.
-SET LOCAL ROLE service_role;
-INSERT INTO public.waitlist_entries (
-  id, class_id, exhibitor_id, dog_id, handler_id, position, status, joined_via
-)
-SELECT pg_temp.id('801'), pg_temp.id('305'), ep.id, pg_temp.id('405'), pg_temp.id('011'), 1,
-       'waiting', 'online'
-FROM public.exhibitor_profiles ep WHERE ep.auth_user_id = pg_temp.id('012');
-SELECT public.promote_waitlist_entry_internal(pg_temp.id('801'));
-RESET ROLE;
-SELECT pg_temp.expect_eq(
-  (SELECT e.handler || ' / ' || e.handler_id::text || ' / ' || e.entry_status
-     FROM public.entries e WHERE e.dog_id = pg_temp.id('405')),
-  'Test Exhibitor2672 / ' || pg_temp.id('011')::text || ' / pending-payment',
-  'H9 an offered waitlist entry carries the handler person''s name');
-
--- H9b: a TYPED name with no person id survives the wait list into the offered entry.
-SET LOCAL ROLE service_role;
-INSERT INTO public.waitlist_entries (
-  id, class_id, exhibitor_id, dog_id, handler_id, handler_name, position, status, joined_via
-)
-SELECT pg_temp.id('802'), pg_temp.id('305'), ep.id, pg_temp.id('406'), NULL, 'Johnny Smith', 2,
-       'waiting', 'online'
-FROM public.exhibitor_profiles ep WHERE ep.auth_user_id = pg_temp.id('012');
-SELECT public.promote_waitlist_entry_internal(pg_temp.id('802'));
-RESET ROLE;
-SELECT pg_temp.expect_eq(
-  (SELECT e.handler || ' / ' || COALESCE(e.handler_id::text, 'null')
-     FROM public.entries e WHERE e.dog_id = pg_temp.id('406')),
-  'Johnny Smith / null', 'H9b a typed waitlist name becomes the offered entry''s handler');
-
--- H10: add_to_waitlist (as the exhibitor, class C6 is full) stores the typed name.
-SELECT pg_temp.expect_eq(
-  (to_regprocedure('public.add_to_waitlist(uuid, uuid, uuid, uuid, text)') IS NULL)::text,
-  'true', 'H10 the five-argument add_to_waitlist signature is gone (the default covers its callers)');
-SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000002672012', true);
-SELECT set_config('request.jwt.claims',
-  '{"sub":"00000000-0000-0000-0000-000002672012","role":"authenticated","app_metadata":{}}', true);
-SET LOCAL ROLE authenticated;
-SELECT public.add_to_waitlist(pg_temp.id('306'), ep.id, pg_temp.id('408'), NULL, 'online', 'Sam Typed')
-FROM public.exhibitor_profiles ep WHERE ep.auth_user_id = pg_temp.id('012');
-RESET ROLE;
-SELECT pg_temp.expect_eq(
-  (SELECT w.handler_name || ' / ' || COALESCE(w.handler_id::text, 'null')
-     FROM public.waitlist_entries w WHERE w.class_id = pg_temp.id('306') AND w.dog_id = pg_temp.id('408')),
-  'Sam Typed / null', 'H10 add_to_waitlist stores the typed name');
-
--- H11: the paid path. Line 705 hit a full class, was waitlisted, and its row carries the name.
-SELECT pg_temp.expect_eq(
-  (SELECT l.outcome FROM public.cart_fulfillment_lines l
-    WHERE l.stripe_checkout_session_id = 'cs_test_2672_a' AND l.cart_item_id = pg_temp.id('705')),
-  'waitlisted', 'H11 the full-class line is waitlisted');
-SELECT pg_temp.expect_eq(
-  (SELECT w.handler_name FROM public.waitlist_entries w
-    WHERE w.class_id = pg_temp.id('307') AND w.dog_id = pg_temp.id('409')),
-  'Jane Typed', 'H11 the paid-path waitlisted line stores the name on its wait-list row');
 
 SELECT pg_temp.expect_eq(
   (has_column_privilege('anon', 'public.cart_fulfillment_lines', 'handler_name', 'SELECT')

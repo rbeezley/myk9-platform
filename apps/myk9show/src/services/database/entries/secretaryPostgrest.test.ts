@@ -60,7 +60,6 @@ const metadataRow = (id: string, over: Record<string, unknown> = {}) => ({
   withdrawn_at: null,
   refund_decision: null,
   refund_decided_at: null,
-  withdrawal_reason_code: null,
   ...over,
 });
 
@@ -77,9 +76,7 @@ describe('postgrestGetSecretaryPullMetadataMap', () => {
     const calls = fakeMetadataRead([], { page: 1 });
 
     await expect(postgrestGetSecretaryPullMetadataMap('show-1')).rejects.toBeTruthy();
-    expect(calls.select).toEqual([
-      'id, withdrawn_at, refund_decision, refund_decided_at, withdrawal_reason_code',
-    ]);
+    expect(calls.select).toEqual(['id, withdrawn_at, refund_decision, refund_decided_at']);
   });
 
   // MYK9-2099: a no-show can carry a refund decision, so 'absent' is read with the removals.
@@ -117,7 +114,7 @@ describe('postgrestGetSecretaryPullMetadataMap', () => {
     await expect(postgrestGetSecretaryPullMetadataMap('show-1')).rejects.toBeTruthy();
   });
 
-  it('maps the decision and reason code onto each row', async () => {
+  it('maps the decision onto each row and never carries the reason code (MYK9-2741)', async () => {
     fakeMetadataRead([
       metadataRow('entry-1', {
         withdrawn_at: '2026-06-18T11:00:00Z',
@@ -134,7 +131,6 @@ describe('postgrestGetSecretaryPullMetadataMap', () => {
       withdrawn_at: '2026-06-18T11:00:00Z',
       refund_decision: 'refund',
       refund_decided_at: '2026-06-19T11:00:00Z',
-      withdrawal_reason_code: 'in_season',
     });
   });
 });
@@ -398,9 +394,12 @@ describe('postgrestGetSecretaryEntriesForShow', () => {
     ]);
   });
 
-  it('copies the withdrawal reason code from the pull metadata onto the merged row (MYK9-1410)', async () => {
+  it('takes the withdrawal reason code from the view row and the refund decision from the metadata (MYK9-2741)', async () => {
     fakeSecretaryDb({
-      view: () => ({ data: [{ id: 'entry-withdrawn', show_id: 'show-1' }], error: null }),
+      view: () => ({
+        data: [{ id: 'entry-withdrawn', show_id: 'show-1', withdrawal_reason_code: 'in_season' }],
+        error: null,
+      }),
       metadata: {
         data: [
           {
@@ -408,7 +407,6 @@ describe('postgrestGetSecretaryEntriesForShow', () => {
             withdrawn_at: '2026-06-18T11:00:00Z',
             refund_decision: null,
             refund_decided_at: null,
-            withdrawal_reason_code: 'in_season',
           },
         ],
         error: null,

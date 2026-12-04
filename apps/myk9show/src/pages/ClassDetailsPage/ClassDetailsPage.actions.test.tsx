@@ -306,7 +306,7 @@ describe('ClassDetailsPage header actions', () => {
   it('offers every class action in the header Actions menu, and no ⋮ on the page (decision 6)', () => {
     renderClassDetailsPage();
 
-    expect(registeredPageActions()).toEqual(['Edit class', 'Manage Entries', 'Print score sheets']);
+    expect(registeredPageActions()).toEqual(['Edit class', 'Manage entries', 'Print score sheets']);
     // No lifecycle duplicates: the show's own surfaces own those.
     expect(registeredPageActions().join()).not.toMatch(/mark in progress|mark completed/i);
     // "Show home" was navigation the breadcrumb already carries.
@@ -336,7 +336,7 @@ describe('ClassDetailsPage header actions', () => {
     renderClassDetailsPage();
 
     expect(screen.queryByRole('button', { name: /manage entries/i })).not.toBeInTheDocument();
-    runPageAction('Manage Entries');
+    runPageAction('Manage entries');
 
     expect(screen.getByTestId('location')).toHaveTextContent(
       '/shows/show-1/entries?trial=trial-1&class=class-1&queue=all'

@@ -1,6 +1,7 @@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Kbd } from '@/components/ui/kbd';
 import type { ShortcutDisplay } from '@/hooks/useKeyboardShortcuts';
+import { shortcutKeyParts } from './shortcutKeyLabels';
 
 interface KeyboardShortcutsOverlayProps {
   open: boolean;
@@ -17,16 +18,9 @@ const categoryLabels: Record<string, string> = {
 const categoryOrder = ['general', 'navigation', 'actions'];
 
 function ShortcutKeys({ keys }: { keys: string }) {
-  // "Meta+K" → ⌘ K, "G D" → G then D, "?" → ?
+  // "Meta+K" → ⌘ K on a Mac and Ctrl K elsewhere, "G D" → G then D, "?" → ?
   if (keys.includes('+')) {
-    const parts = keys.split('+');
-    const displayParts = parts.map(p => {
-      if (p === 'Meta') return '⌘';
-      if (p === 'Ctrl') return 'Ctrl';
-      if (p === 'Shift') return '⇧';
-      if (p === 'Alt') return '⌥';
-      return p.toUpperCase();
-    });
+    const displayParts = shortcutKeyParts(keys);
     return (
       <div className="flex items-center gap-0.5">
         {displayParts.map((part, i) => (

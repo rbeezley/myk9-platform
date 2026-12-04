@@ -91,7 +91,7 @@ describe('UserDetailsView — Edit follows people_update', () => {
     await waitFor(() => expect(rpc).toHaveBeenCalled());
     await waitFor(() => expect(registeredPageActions()).not.toContain('Edit person'));
     expect(rpc).toHaveBeenCalledWith('can_edit_person', { p_person_id: 'p1' });
-    expect(registeredPageActions()).not.toContain('Change Photo');
+    expect(registeredPageActions()).not.toContain('Change photo');
     // The photo is shown, not offered.
     expect(screen.getByRole('button', { name: 'Edit profile photo' })).toBeDisabled();
   });
@@ -102,7 +102,7 @@ describe('UserDetailsView — Edit follows people_update', () => {
     renderView(person());
 
     await waitFor(() => expect(rpc).toHaveBeenCalled());
-    expect(registeredPageActions()).toEqual(['Edit person', 'Change Photo']);
+    expect(registeredPageActions()).toEqual(['Edit person', 'Change photo']);
     expect(screen.getByRole('button', { name: 'Edit profile photo' })).toBeEnabled();
   });
 

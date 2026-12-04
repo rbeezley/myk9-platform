@@ -94,7 +94,7 @@ describe('useSendPasswordReset', () => {
 
   it.each([
     ['not_found', 'This person no longer exists. No password reset was sent.'],
-    ['no_account', 'This person has no account to reset. Use Send Invitation instead.'],
+    ['no_account', 'This person has no account to reset. Use Send invitation instead.'],
   ])('reports a %s answer as an error, never as sent', async (outcome, message) => {
     mockSupabase.functions.invoke.mockResolvedValue({ data: { ok: false, outcome }, error: null });
     const { result } = renderHook(() => useSendPasswordReset(), { wrapper });

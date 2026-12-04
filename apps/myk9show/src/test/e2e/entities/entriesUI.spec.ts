@@ -1,7 +1,7 @@
 import { test, expect, Page, type TestInfo } from '@playwright/test';
 import { signInAsSecretary } from '../helpers/testUsers';
 import { LIVE_SECRETARY_SHOW_ID } from '../uat/shared/seededShows';
-import { openActionsMenu } from '../helpers/actionsMenu';
+import { openActionsMenu, chooseAction, launcherOption } from '../helpers/actionsMenu';
 
 /**
  * UI tests for the Entry Management page (secretary role).
@@ -87,7 +87,7 @@ test.describe('Browse entries', () => {
     await gotoEntries(page);
 
     await openActionsMenu(page);
-    await page.getByTestId('header-action-show-tool-entry-list-waitlist').click();
+    await launcherOption(page, /^Waitlist/).click();
     await expect(page.getByText(/Waitlist settings:/)).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Waitlist', exact: true })).toBeVisible();
 
@@ -117,8 +117,7 @@ test.describe('Browse entries', () => {
     await expect(removeEntryItem).not.toBeVisible();
 
     // MYK9-1242: one Add Entry, straight to the secretary flow; no "who are you entering" choice.
-    await page.getByTestId('header-actions-trigger').click();
-    await page.getByTestId('header-action-show-add-mail-in-entry').click();
+    await chooseAction(page, /^Add entry/);
     await page.waitForURL(`**/secretary/register/${LIVE_SECRETARY_SHOW_ID}`, { timeout: 10_000 });
     await expect(page.getByRole('heading', { name: 'Select Dogs to Enter' })).toBeVisible({
       timeout: 15_000,

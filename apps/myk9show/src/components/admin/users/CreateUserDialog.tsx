@@ -196,7 +196,7 @@ export const CreateUserDialog: React.FC<CreateUserDialogProps> = ({
       // what to do, so it stands alone; the generic case names the person so the operator
       // knows not to re-create them.
       const generic =
-        'The invitation could not be sent. Use Send Invitation in the Actions menu on their record.';
+        'The invitation could not be sent. Use Send invitation in the Actions menu on their record.';
       if (failedRoles.length) reportGrantFailures(refusal ?? generic);
       else toast.error(refusal ?? `${validatedData.email} was added. ${generic}`);
     } finally {

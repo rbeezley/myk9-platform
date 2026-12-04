@@ -122,18 +122,18 @@ beforeEach(() => {
   resetPageActions();
 });
 
-const SIGN_IN_ITEMS = ['Send Invitation', 'Send Sign-In Link', 'Send password reset'];
+const SIGN_IN_ITEMS = ['Send invitation', 'Send sign-in link', 'Send password reset'];
 const signInItems = () => registeredPageActions().filter(label => SIGN_IN_ITEMS.includes(label));
 
 describe('UserDetailsView — sign-in actions fit her state (MYK9-2559)', () => {
   it.each([
-    ['no account', { has_account: false }, ['Send Invitation']],
+    ['no account', { has_account: false }, ['Send invitation']],
     [
       'a confirmed account',
       { email_confirmed_at: '2026-11-01T00:00:00Z' },
-      ['Send Sign-In Link', 'Send password reset'],
+      ['Send sign-in link', 'Send password reset'],
     ],
-    ['invited and not yet accepted', { invited_at: '2026-11-20T00:00:00Z' }, ['Send Invitation']],
+    ['invited and not yet accepted', { invited_at: '2026-11-20T00:00:00Z' }, ['Send invitation']],
     ['a self-signup, invited_at null', { invited_at: null }, ['Send password reset']],
     ['a self-signup, invited_at absent', {}, ['Send password reset']],
   ])('offers exactly the right items for %s', (_label, row, labels) => {
@@ -159,7 +159,7 @@ describe('UserDetailsView — sign-in actions fit her state (MYK9-2559)', () => 
 
       expect(signInItems()).toEqual([]);
       // Positive control: the page registered, just without the sign-in item.
-      expect(registeredPageActions()).toContain('Change Photo');
+      expect(registeredPageActions()).toContain('Change photo');
     }
   );
 
@@ -167,7 +167,7 @@ describe('UserDetailsView — sign-in actions fit her state (MYK9-2559)', () => 
     signInQuery.current = readyRead({ email_confirmed_at: '2026-11-01T00:00:00Z' });
     renderView(makeUser({ status: 'suspended' } as Partial<User>));
 
-    expect(signInItems()).toEqual(['Send Sign-In Link', 'Send password reset']);
+    expect(signInItems()).toEqual(['Send sign-in link', 'Send password reset']);
     expect(registeredPageActions()).toContain('Reinstate account');
   });
 
@@ -193,7 +193,7 @@ describe('UserDetailsView — sign-in actions fit her state (MYK9-2559)', () => 
     signInQuery.current = readyRead({ email_confirmed_at: '2026-11-01T00:00:00Z' });
     renderView(makeUser());
 
-    runPageAction('Send Sign-In Link');
+    runPageAction('Send sign-in link');
 
     await waitFor(() =>
       expect(sendInvitation).toHaveBeenCalledWith(
@@ -206,7 +206,7 @@ describe('UserDetailsView — sign-in actions fit her state (MYK9-2559)', () => 
     signInQuery.current = readyRead({ has_account: false });
     renderView(makeUser());
 
-    runPageAction('Send Invitation');
+    runPageAction('Send invitation');
 
     await waitFor(() =>
       expect(sendInvitation).toHaveBeenCalledWith(
@@ -250,6 +250,6 @@ describe('UserDetailsView — sign-in actions fit her state (MYK9-2559)', () => 
     expect(statusHook).toHaveBeenCalledWith('user-123', false);
     expect(mockSupabase.functions.invoke).not.toHaveBeenCalled();
     // Positive control: the page did register, just without the gated items.
-    expect(registeredPageActions()).toContain('Change Photo');
+    expect(registeredPageActions()).toContain('Change photo');
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
-import { screen, fireEvent } from '@testing-library/react';
+import { screen, fireEvent, within } from '@testing-library/react';
 import { useLocation } from 'react-router-dom';
 import { render } from '@/test/utils/testUtils';
 import { CommandPalette } from './CommandPalette';
@@ -59,7 +59,7 @@ vi.mock('@/features/actions/useCurrentActions', async importOriginal => {
           'show-day': 'Show day',
           'show-logistics': 'Show logistics',
           list: 'This list',
-          create: 'Create',
+          create: 'Create new',
         }),
       };
     },
@@ -68,13 +68,6 @@ vi.mock('@/features/actions/useCurrentActions', async importOriginal => {
 
 vi.mock('@/hooks/useAuthContext', () => ({
   useAuthContext: vi.fn(),
-}));
-
-vi.mock('@/hooks/useRecentSearches', () => ({
-  useRecentSearches: () => ({
-    addSearch: vi.fn(),
-    getSuggestions: () => [],
-  }),
 }));
 
 type MockDog = { id: string; name: string | null; callName?: string; registrations?: unknown[] };
@@ -209,17 +202,26 @@ describe('CommandPalette show-action aliases (MYK9-672)', () => {
   });
 });
 
+/** Type into the launcher's search field. */
+function type(term: string) {
+  fireEvent.change(screen.getByPlaceholderText(/search dogs, people, shows/i), {
+    target: { value: term },
+  });
+}
+
 describe('CommandPalette role scoping', () => {
   it('excludes people and user-management commands for exhibitor-only sessions', () => {
-    // An exhibitor holds dog:create (DEFAULT_ROLE_PERMISSIONS), so Add Dog stays.
+    // An exhibitor holds dog:create (DEFAULT_ROLE_PERMISSIONS), so Add dog stays.
     mockAuth([UserRole.EXHIBITOR], [PERMISSIONS.DOG_CREATE]);
 
     render(<CommandPalette open onOpenChange={vi.fn()} />);
 
-    expect(screen.queryByText('Users')).not.toBeInTheDocument();
+    expect(screen.queryByText('Add person')).not.toBeInTheDocument();
+    expect(screen.getByText('Add dog')).toBeInTheDocument();
+    type('people');
+    expect(screen.queryByText('People')).not.toBeInTheDocument();
+    type('alice');
     expect(screen.queryByText('Alice Handler')).not.toBeInTheDocument();
-    expect(screen.queryByText('Add Person')).not.toBeInTheDocument();
-    expect(screen.getByText('Add Dog')).toBeInTheDocument();
   });
 
   it('keeps staff-authorized people and creation commands available', () => {
@@ -227,10 +229,12 @@ describe('CommandPalette role scoping', () => {
 
     render(<CommandPalette open onOpenChange={vi.fn()} />);
 
-    expect(screen.getByText('Users')).toBeInTheDocument();
+    expect(screen.getByText('Add person')).toBeInTheDocument();
+    expect(screen.getByText('Add show')).toBeInTheDocument();
+    type('people');
+    expect(screen.getByText('People')).toBeInTheDocument();
+    type('alice');
     expect(screen.getByText('Alice Handler')).toBeInTheDocument();
-    expect(screen.getByText('Add Person')).toBeInTheDocument();
-    expect(screen.getByText('Add Show')).toBeInTheDocument();
   });
 
   it('treats mixed exhibitor and staff sessions as staff when permissions allow it', () => {
@@ -238,34 +242,46 @@ describe('CommandPalette role scoping', () => {
 
     render(<CommandPalette open onOpenChange={vi.fn()} />);
 
-    expect(screen.getByText('Users')).toBeInTheDocument();
-    expect(screen.getByText('Add Person')).toBeInTheDocument();
+    expect(screen.getByText('Add person')).toBeInTheDocument();
+    type('people');
+    expect(screen.getByText('People')).toBeInTheDocument();
   });
 });
 
 describe('CommandPalette contextual commands', () => {
-  it('shows no Current show group when no context is registered', () => {
+  it('offers no Entry Forms lists when no context is registered', () => {
     mockAuth([UserRole.SECRETARY]);
 
     render(<CommandPalette open onOpenChange={vi.fn()} />);
+    type('Open Entry Forms');
 
-    expect(screen.queryByText('Current show')).not.toBeInTheDocument();
     expect(screen.queryByText(/Open Entry Forms/)).not.toBeInTheDocument();
   });
 
-  it('shows contextual Entry Management navigation when a context is registered', () => {
+  it("finds a registered page's filtered lists by typing, never before (MYK9-2754)", () => {
     mockAuth([UserRole.SECRETARY]);
     registerEntryManagementContext();
 
     render(<CommandPalette open onOpenChange={vi.fn()} />);
+    expect(screen.queryByText(/Open Entry Forms/)).not.toBeInTheDocument();
 
+    type('Open Entry Forms');
     expect(screen.getByText('Open Entry Forms — needs review')).toBeInTheDocument();
     expect(screen.getByText('Open Entry Forms — payment due')).toBeInTheDocument();
     expect(screen.getByText('Open Entry Forms — needs check-in')).toBeInTheDocument();
-    // MYK9-630: the unfiltered "all entries" preset was replaced by the
-    // action registry's "Open Entry Management", which the header Actions
-    // menu and the palette both render from one list.
+    // MYK9-630: the unfiltered "all entries" preset was replaced by the action registry's own
+    // item, so the launcher has one row for that destination.
     expect(screen.queryByText('Open Entry Forms — all entries')).not.toBeInTheDocument();
+  });
+
+  it('finds a filtered list by words in order, with text between them', () => {
+    mockAuth([UserRole.SECRETARY]);
+    registerEntryManagementContext();
+
+    render(<CommandPalette open onOpenChange={vi.fn()} />);
+    type('entry payment');
+
+    expect(screen.getByText('Open Entry Forms — payment due')).toBeInTheDocument();
   });
 
   it('offers no Class Management command: the page is now Setup → Classes', () => {
@@ -273,6 +289,7 @@ describe('CommandPalette contextual commands', () => {
     registerEntryManagementContext({ trialId: 'trial-1' });
 
     render(<CommandPalette open onOpenChange={vi.fn()} />);
+    type('class');
 
     expect(screen.queryByText(/Open Class Management/)).not.toBeInTheDocument();
   });
@@ -285,8 +302,7 @@ describe('CommandPalette Entry Management context', () => {
 
     render(<CommandPalette open onOpenChange={vi.fn()} />);
 
-    const actionTitles = ['Add Person', 'Add Show', 'Add Club'];
-    for (const title of actionTitles) {
+    for (const title of ['Add person', 'Add show', 'Add club']) {
       expect(screen.getByText(title)).toBeInTheDocument();
     }
     for (const forbidden of [
@@ -319,9 +335,7 @@ describe('CommandPalette dog search', () => {
       </>
     );
 
-    fireEvent.change(screen.getByPlaceholderText(/search dogs, people, shows/i), {
-      target: { value: 'coco' },
-    });
+    type('coco');
 
     fireEvent.click(screen.getByText('COCO'));
     expect(screen.getByText('/dogs/coco-id')).toBeInTheDocument();
@@ -347,9 +361,7 @@ describe('CommandPalette other record searches', () => {
         <CurrentPath />
       </>
     );
-    fireEvent.change(screen.getByPlaceholderText(/search dogs, people, shows/i), {
-      target: { value: term },
-    });
+    type(term);
     fireEvent.click(screen.getByText(label));
     expect(screen.getByText(path)).toBeInTheDocument();
     expect(onOpenChange).toHaveBeenCalledWith(false);
@@ -360,9 +372,7 @@ describe('CommandPalette other record searches', () => {
     role => {
       mockAuth([role]);
       render(<CommandPalette open onOpenChange={vi.fn()} />);
-      fireEvent.change(screen.getByPlaceholderText(/search dogs, people, shows/i), {
-        target: { value: 'E2E Club' },
-      });
+      type('E2E Club');
       expect(Boolean(screen.queryByText('E2E Club 174'))).toBe(role === UserRole.SITE_ADMIN);
     }
   );
@@ -374,10 +384,34 @@ describe('CommandPalette other record searches', () => {
       user: { id: 'passcode', is_anonymous: true },
     } as ReturnType<typeof useAuthContext>);
     render(<CommandPalette open onOpenChange={vi.fn()} />);
-    fireEvent.change(screen.getByPlaceholderText(/search dogs, people, shows/i), {
-      target: { value: 'Heartland' },
-    });
+    type('Heartland');
     expect(screen.queryByText('Heartland Scent Club')).not.toBeInTheDocument();
+  });
+});
+
+describe('CommandPalette before typing (owner, 2026-12-03)', () => {
+  it('lists no records, no places and no recent searches: it opens on the page actions', () => {
+    mockAuth([UserRole.SECRETARY], [PERMISSIONS.DOG_CREATE]);
+    mockDogs = [{ id: 'dog-1', name: 'Rover', registrations: [] }];
+
+    render(<CommandPalette open onOpenChange={vi.fn()} />);
+
+    // Positive control: the Create new group is there.
+    expect(screen.getByText('Add dog')).toBeInTheDocument();
+    for (const absent of ['Rover', 'Spring Trial', 'Dogs', 'Shows', 'Clubs', 'People', 'Home']) {
+      expect(screen.queryByText(absent), absent).not.toBeInTheDocument();
+    }
+    expect(screen.queryByText(/recent searches/i)).not.toBeInTheDocument();
+    expect(screen.queryByText('Navigation')).not.toBeInTheDocument();
+    expect(screen.queryByText('Go to')).not.toBeInTheDocument();
+  });
+
+  it('heads the bottom group "Create new"', () => {
+    mockAuth([UserRole.SECRETARY], [PERMISSIONS.DOG_CREATE]);
+    render(<CommandPalette open onOpenChange={vi.fn()} />);
+    expect(
+      within(screen.getByTestId('header-action-group-create')).getByText('Create new')
+    ).toBeInTheDocument();
   });
 });
 
@@ -391,6 +425,7 @@ describe('CommandPalette bounded results', () => {
     }));
 
     render(<CommandPalette open onOpenChange={vi.fn()} />);
+    type('Rover');
 
     const rendered = screen.getAllByText(/^Rover \d+$/);
     expect(rendered).toHaveLength(5);
@@ -399,9 +434,8 @@ describe('CommandPalette bounded results', () => {
 
 describe('CommandPalette shortcut badges (task 3.1)', () => {
   it('every palette command with a shortcut badge resolves to a real, registered shortcut', () => {
-    // Guards against provenance drift: every id the palette assigns a
-    // `shortcutProp(...)` call to must exist in the canonical appShortcuts.ts
-    // table, and the check-in mutation (no keyboard shortcut) must not.
+    // Guards against provenance drift: every id the launcher looks a shortcut up by must exist
+    // in the canonical appShortcuts.ts table, and the check-in mutation (no shortcut) must not.
     const paletteCommandIds = [
       'nav-dogs',
       'nav-people',
@@ -423,14 +457,17 @@ describe('CommandPalette shortcut badges (task 3.1)', () => {
 
     render(<CommandPalette open onOpenChange={vi.fn()} />);
 
-    // Each shortcut renders as separate <Kbd> key segments (e.g. "G D" -> "G", "D").
+    // Each shortcut renders as separate <Kbd> key segments (e.g. "C P" -> "C", "P").
+    const addPerson = screen.getByTestId('launcher-action-create-person');
+    expect(within(addPerson).getByText('C')).toBeInTheDocument();
+    expect(within(addPerson).getByText('P')).toBeInTheDocument();
+    type('dogs');
     expect(screen.getAllByText('G').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('C').length).toBeGreaterThan(0);
   });
 });
 
 describe('CommandPalette keyboard and selection behavior (task 3.2)', () => {
-  it('closes on Escape', async () => {
+  it('closes on Escape when nothing is typed', async () => {
     mockAuth([UserRole.EXHIBITOR]);
     const onOpenChange = vi.fn();
 
@@ -441,11 +478,41 @@ describe('CommandPalette keyboard and selection behavior (task 3.2)', () => {
     expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything());
   });
 
-  it('navigating to a static navigation result closes the palette', () => {
+  it('clears a typed query on the first Escape and closes on the second (MYK9-2754)', async () => {
+    mockAuth([UserRole.EXHIBITOR]);
+    const onOpenChange = vi.fn();
+
+    const { user } = render(<CommandPalette open onOpenChange={onOpenChange} />);
+    const input = screen.getByPlaceholderText(/search dogs, people, shows/i);
+    await user.click(input);
+    await user.keyboard('rov');
+    expect(input).toHaveValue('rov');
+
+    await user.keyboard('{Escape}');
+    expect(input).toHaveValue('');
+    expect(onOpenChange).not.toHaveBeenCalled();
+
+    await user.keyboard('{Escape}');
+    expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything());
+  });
+
+  it('closes from the × beside the search field, with a query or without', async () => {
+    mockAuth([UserRole.EXHIBITOR]);
+    const onOpenChange = vi.fn();
+
+    const { user } = render(<CommandPalette open onOpenChange={onOpenChange} />);
+    type('rov');
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+
+    expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything());
+  });
+
+  it('navigating to a place found by typing closes the palette', () => {
     mockAuth([UserRole.EXHIBITOR]);
     const onOpenChange = vi.fn();
 
     render(<CommandPalette open onOpenChange={onOpenChange} />);
+    type('dogs');
 
     fireEvent.click(screen.getByText('Dogs'));
 
@@ -458,6 +525,7 @@ describe('CommandPalette keyboard and selection behavior (task 3.2)', () => {
     const onOpenChange = vi.fn();
 
     render(<CommandPalette open onOpenChange={onOpenChange} />);
+    type('rover');
 
     fireEvent.click(screen.getByText('Rover'));
 
@@ -505,22 +573,34 @@ describe('CommandPalette shortcuts-help footer (task 3.1/3.2)', () => {
 });
 
 describe('CommandPalette permission suppression role matrix (task 3.2)', () => {
-  it('exhibitor: no Users nav, no people data, no Add Person action', () => {
+  it('exhibitor: no People place, no people data, no Add person action', () => {
     mockAuth([UserRole.EXHIBITOR]);
     render(<CommandPalette open onOpenChange={vi.fn()} />);
 
-    expect(screen.queryByText('Users')).not.toBeInTheDocument();
-    expect(screen.queryByText('Add Person')).not.toBeInTheDocument();
-    expect(screen.queryByText('Add Show')).not.toBeInTheDocument();
+    expect(screen.queryByText('Add person')).not.toBeInTheDocument();
+    expect(screen.queryByText('Add show')).not.toBeInTheDocument();
+    type('people');
+    expect(screen.queryByText('People')).not.toBeInTheDocument();
   });
 
   it('secretary without PEOPLE_CREATE/SHOW_CREATE: browses people but cannot create people/shows', () => {
     mockAuth([UserRole.SECRETARY]);
     render(<CommandPalette open onOpenChange={vi.fn()} />);
 
-    expect(screen.getByText('Users')).toBeInTheDocument();
-    expect(screen.queryByText('Add Person')).not.toBeInTheDocument();
-    expect(screen.queryByText('Add Show')).not.toBeInTheDocument();
+    expect(screen.queryByText('Add person')).not.toBeInTheDocument();
+    expect(screen.queryByText('Add show')).not.toBeInTheDocument();
+    type('people');
+    expect(screen.getByText('People')).toBeInTheDocument();
+  });
+
+  it('titles the people list "People", never "Users" (MYK9-2755)', () => {
+    mockAuth([UserRole.SECRETARY]);
+    render(<CommandPalette open onOpenChange={vi.fn()} />);
+    type('users');
+
+    const row = screen.getByRole('option', { name: /^People/ });
+    expect(row).toHaveTextContent('View all people');
+    expect(screen.queryByText('Users')).not.toBeInTheDocument();
   });
 
   it('offers Home (the secretary dashboard) to a secretary or site admin, never to an exhibitor', () => {
@@ -531,18 +611,20 @@ describe('CommandPalette permission suppression role matrix (task 3.2)', () => {
     ] as const) {
       mockAuth([...roles]);
       const { unmount } = render(<CommandPalette open onOpenChange={vi.fn()} />);
+      type('home');
       expect(screen.queryByText('Home') !== null, roles.join()).toBe(expected);
       unmount();
     }
   });
 
   it('site admin: sees every gated surface', () => {
-    // Add Person follows people:create, the gate BrowsePeoplePage's own button uses; site
+    // Add person follows people:create, the gate BrowsePeoplePage's own button uses; site
     // admins hold it (migration 140).
     mockAuth([UserRole.SITE_ADMIN], [PERMISSIONS.USER_READ, RBAC_PERMISSIONS.PEOPLE_CREATE]);
     render(<CommandPalette open onOpenChange={vi.fn()} />);
 
-    expect(screen.getByText('Users')).toBeInTheDocument();
-    expect(screen.getByText('Add Person')).toBeInTheDocument();
+    expect(screen.getByText('Add person')).toBeInTheDocument();
+    type('people');
+    expect(screen.getByText('People')).toBeInTheDocument();
   });
 });

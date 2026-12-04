@@ -1,9 +1,10 @@
 /**
- * The header Actions menu, as a user drives it (MYK9-928).
+ * The header Actions button and the launcher it opens, as a user drives them (MYK9-928,
+ * MYK9-2754).
  *
- * Every page-level action (Edit show, Edit trial, Add classes, ...) lives in the one
- * Actions menu in the app header, not in a button on the page. The trigger is labelled
- * "Actions" from `sm` up and icon-only below it, so the stable handle is its test id.
+ * Every page-level action (Edit show, Edit trial, Add classes, ...) lives in the one launcher the
+ * header's Actions button opens (the same panel as Search and Ctrl K), not in a button on the page.
+ * Its rows are `option`s named by their label (plus any second line or badge).
  */
 
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -12,20 +13,37 @@ export function actionsTrigger(page: Page): Locator {
   return page.getByTestId('header-actions-trigger');
 }
 
-/** Open the header Actions menu and return it. */
+/** Open the launcher from the header Actions button and return it. */
 export async function openActionsMenu(page: Page): Promise<Locator> {
   const trigger = actionsTrigger(page);
   await expect(trigger).toBeVisible({ timeout: 15000 });
   await trigger.click();
-  const menu = page.getByRole('menu');
-  await expect(menu).toBeVisible();
-  return menu;
+  const launcher = page.getByTestId('launcher');
+  await expect(launcher).toBeVisible();
+  return launcher;
 }
 
-/** Open the header Actions menu and choose one item by its accessible name. */
+/** Open the launcher and choose one row by its accessible name. */
 export async function chooseAction(page: Page, name: string | RegExp): Promise<void> {
-  const menu = await openActionsMenu(page);
-  const item = menu.getByRole('menuitem', { name });
+  await openActionsMenu(page);
+  const item = launcherOption(page, name);
   await expect(item).toBeVisible();
   await item.click();
+}
+
+/** One launcher row, found by its accessible name (its label plus any second line or badge). */
+export function launcherOption(page: Page, name: string | RegExp): Locator {
+  return page.getByTestId('launcher').getByRole('option', { name });
+}
+
+/**
+ * A launcher row outside the Create new group: the page's or show's own action. Create new also
+ * registers an "Add entry", so a check on the show's Add entry must not be satisfied by it.
+ */
+export function launcherPageOption(page: Page, name: string | RegExp): Locator {
+  return page
+    .getByTestId('launcher')
+    .locator('[cmdk-group]')
+    .filter({ hasNot: page.locator('[cmdk-group-heading]', { hasText: /^Create new$/ }) })
+    .getByRole('option', { name });
 }

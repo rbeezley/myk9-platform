@@ -147,6 +147,11 @@ export interface AppAction {
   run?: () => void;
   /** Present when the item belongs here but the viewer cannot use it. */
   disabledReason?: string;
+  /**
+   * A short second line under the label, only where the label is not self-explanatory
+   * (MYK9-2754: Access codes, Select classes). Never shown on a greyed row, which carries its reason.
+   */
+  description?: string;
   /** Which labelled section of the menu this item sits in (CRUD standard decision 6). */
   group: ActionGroupId;
   /** One icon per action, the same in the header menu and the command palette. */
@@ -370,7 +375,7 @@ function buildShowActions(
         ]),
     {
       id: 'show-add-new-trial',
-      label: 'Add Trial',
+      label: 'Add trial',
       href: getAddTrialsHref(showId),
       group: 'show',
       icon: 'add-trial',

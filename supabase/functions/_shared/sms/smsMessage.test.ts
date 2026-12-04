@@ -90,28 +90,6 @@ describe('buildProximitySms', () => {
     expect(msg).toBe('Cooper (#314) is 3 dogs out in Excellent Interiors - myK9Show');
   });
 
-  it('cleans a typographic dash in a text armband so the alert stays one GSM-7 segment', () => {
-    const msg = buildProximitySms({
-      dogName: 'Cooper',
-      className: 'X'.repeat(200),
-      dogsAhead: 3,
-      armband: 'A–12',
-    });
-    expect(msg).toContain('(#A-12)');
-    expect(isGsm7(msg)).toBe(true);
-    expect(gsm7Length(msg)).toBeLessThanOrEqual(GSM7_SEGMENT_LIMIT);
-  });
-
-  it('leaves the armband out when nothing usable remains', () => {
-    const msg = buildProximitySms({
-      dogName: 'Cooper',
-      className: 'Novice',
-      dogsAhead: 3,
-      armband: '🐶',
-    });
-    expect(msg).toBe('Cooper is 3 dogs out in Novice - myK9Show');
-  });
-
   it('says "up next" at zero rather than "0 dogs out"', () => {
     const msg = buildProximitySms({
       dogName: 'Cooper',

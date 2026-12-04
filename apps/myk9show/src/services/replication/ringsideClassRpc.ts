@@ -14,7 +14,7 @@
 export const RINGSIDE_CLASS_RPC_FUNCTION = 'ringside_update_class';
 
 /** ReplicatedClass key → classes column the RPC accepts. */
-const RINGSIDE_CLASS_RPC_KEYS: Readonly<Record<string, string>> = {
+export const RINGSIDE_CLASS_RPC_KEYS: Readonly<Record<string, string>> = {
   classStatus: 'status',
   startTime: 'start_time',
   revisedExpectedStart: 'revised_expected_start',

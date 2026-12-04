@@ -244,13 +244,22 @@ async function runReminder(deps: PageOperatorDeps, alertId: string): Promise<Pag
   const started = deps.now();
   const at = started.toISOString();
 
+  const stored = (alert.page_detail ?? {}) as PageDetail;
+  // The claim already counted this attempt on the row; this is the same number for the board.
+  const attempts = count(stored.reminder, 'attempts') + 1;
+  const record = (counts: PageCounts): PageDetail => ({
+    ...stored,
+    reminder: { ...counts, at, attempts },
+  });
+
   let audience: Audience;
   try {
     audience = await resolveAudience(deps, alert);
   } catch (err) {
-    // Nothing was sent: release the lease and leave reminded_at unset, so the next
-    // sweep sends the reminder.
-    await finishQuietly(deps, alert, {});
+    // Nothing was sent: record the failed attempt and release the lease, reminded_at
+    // unset. The claim stamped last_reminder_attempt_at, so the next sweep after 10
+    // minutes retries, up to the cap.
+    await finishQuietly(deps, alert, { page_detail: record(countOutcomes({}, 0)) });
     throw err;
   }
 
@@ -266,18 +275,19 @@ async function runReminder(deps: PageOperatorDeps, alertId: string): Promise<Pag
   });
   const counts = countOutcomes(sent.endpoints, audience.recipients.length);
   if (counts.accepted === 0) {
-    // Nothing reached a device (no device, all failed, or none reached in time): release
-    // the lease with no result, so the reminder stays due for the next sweep. One
-    // acceptance is enough; a reminder is a nudge, so per-device progress is not kept.
-    await finish(deps, alert, {});
-    deps.log?.(`page-operator: alert ${alert.id} reminder reached no device; still due`);
+    // Nothing reached a device (no device, all failed, or none reached in time). Record
+    // the failed attempt for the board, without reminded_at; the claim's
+    // last_reminder_attempt_at spaces the retry 10 minutes out and reminder_attempts caps
+    // it. One acceptance is enough; a reminder is a nudge, so per-device progress is not
+    // kept.
+    await finish(deps, alert, { page_detail: record(counts) });
+    deps.log?.(`page-operator: alert ${alert.id} reminder reached no device (try ${attempts})`);
     return { mode: 'reminder', counts, reminded: false };
   }
-  const stored = (alert.page_detail ?? {}) as PageDetail;
   // reminded_at is set here, in the leased result write, once a device accepted.
   const written = await finish(deps, alert, {
     reminded_at: at,
-    page_detail: { ...stored, reminder: { ...counts, at } },
+    page_detail: record(counts),
   });
   deps.log?.(`page-operator: alert ${alert.id} reminder (accepted ${counts.accepted})`);
   return { mode: 'reminder', counts, reminded: written };

@@ -138,7 +138,7 @@ BEGIN
     RAISE EXCEPTION 'FAIL MYK9-2402: a paged row with no device owed was claimed for a page';
   END IF;
 
-  -- The reminder: a release with no result (a lookup failure) leaves it due, and does not
+  -- The reminder: a release with no result (a lookup failure) stays unstamped and does not
   -- count a page attempt.
   SELECT c.lease_token, c.page_attempts INTO v_t1, v_attempts
     FROM public.claim_operator_page(v_id, 'reminder') c;
@@ -148,14 +148,47 @@ BEGIN
   PERFORM public.finish_operator_page(v_id, v_t1);
   SELECT a.reminded_at, a.page_lease_token INTO v_reminded, v_token
     FROM public.operator_alerts a WHERE a.id = v_id;
-  IF v_reminded IS NOT NULL OR v_token IS NOT NULL
-     OR NOT EXISTS (SELECT 1 FROM public.operator_pages_due(200) d WHERE d.alert_id = v_id AND d.mode = 'reminder') THEN
-    RAISE EXCEPTION 'FAIL MYK9-2402: a released reminder is not due again (reminded %, lease %)', v_reminded, v_token;
+  IF v_reminded IS NOT NULL OR v_token IS NOT NULL THEN
+    RAISE EXCEPTION 'FAIL MYK9-2402: a released reminder was stamped or kept its lease (reminded %, lease %)', v_reminded, v_token;
   END IF;
+
+  -- MYK9-2603: the failed attempt is recorded and spaces the retry out 10 minutes.
+  IF (SELECT a.reminder_attempts FROM public.operator_alerts a WHERE a.id = v_id) <> 1
+     OR (SELECT a.last_reminder_attempt_at FROM public.operator_alerts a WHERE a.id = v_id) IS NULL THEN
+    RAISE EXCEPTION 'FAIL MYK9-2603: the reminder attempt was not recorded';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.claim_operator_page(v_id, 'reminder'))
+     OR EXISTS (SELECT 1 FROM public.operator_pages_due(200) d WHERE d.alert_id = v_id AND d.mode = 'reminder') THEN
+    RAISE EXCEPTION 'FAIL MYK9-2603: a reminder tried just now is due again at once';
+  END IF;
+  RESET ROLE;
+  UPDATE public.operator_alerts
+     SET last_reminder_attempt_at = now() - interval '11 minutes' WHERE id = v_id;
+  SET LOCAL ROLE service_role;
+  IF NOT EXISTS (SELECT 1 FROM public.operator_pages_due(200) d WHERE d.alert_id = v_id AND d.mode = 'reminder') THEN
+    RAISE EXCEPTION 'FAIL MYK9-2603: a reminder tried 11 minutes ago is not due';
+  END IF;
+  RESET ROLE;
+  UPDATE public.operator_alerts SET reminder_attempts = 5 WHERE id = v_id;
+  SET LOCAL ROLE service_role;
+  IF EXISTS (SELECT 1 FROM public.operator_pages_due(200) d WHERE d.alert_id = v_id AND d.mode = 'reminder') THEN
+    RAISE EXCEPTION 'FAIL MYK9-2603: a reminder out of attempts is still due';
+  END IF;
+  RESET ROLE;
+  UPDATE public.operator_alerts SET reminder_attempts = 2 WHERE id = v_id;
+  SET LOCAL ROLE service_role;
 
   -- The next sweep's reminder stamps reminded_at in its result write; then it is never due.
   SELECT c.lease_token INTO v_t2 FROM public.claim_operator_page(v_id, 'reminder') c;
   PERFORM public.finish_operator_page(v_id, v_t2, NULL, NULL, now(), NULL);
+  IF (SELECT a.reminded_at FROM public.operator_alerts a WHERE a.id = v_id) IS NULL THEN
+    RAISE EXCEPTION 'FAIL MYK9-2402: the reminder write did not stamp reminded_at';
+  END IF;
+  -- Past the cooldown, so only reminded_at (not the spacing) keeps it from being due.
+  RESET ROLE;
+  UPDATE public.operator_alerts
+     SET last_reminder_attempt_at = now() - interval '11 minutes' WHERE id = v_id;
+  SET LOCAL ROLE service_role;
   IF EXISTS (SELECT 1 FROM public.claim_operator_page(v_id, 'reminder'))
      OR EXISTS (SELECT 1 FROM public.operator_pages_due(200) d WHERE d.alert_id = v_id) THEN
     RAISE EXCEPTION 'FAIL MYK9-2402: a reminded row is still due';

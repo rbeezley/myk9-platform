@@ -31,7 +31,7 @@ export interface PageSweepDeps {
     alertId: string,
     mode: PageSweepMode,
     signal: AbortSignal
-  ) => Promise<{ ok: boolean }>;
+  ) => Promise<{ ok: boolean; reminded?: boolean }>;
   now: () => number;
   logError: (message: string) => void;
   /** Tests shorten the budget; production uses SWEEP_BUDGET_MS. */
@@ -90,9 +90,10 @@ async function sweep(
       }
       const { alert_id: id, mode } = item;
       try {
-        const { ok } = await deps.callPageOperator(id, mode, signal);
+        const { ok, reminded } = await deps.callPageOperator(id, mode, signal);
         if (mode === 'page') outcome.retried += 1;
-        else outcome.reminded += 1;
+        // Only a reminder the worker confirmed (a device accepted it, lease held).
+        else if (reminded === true) outcome.reminded += 1;
         if (!ok) outcome.failedCalls += 1;
       } catch (err) {
         if (signal.aborted) {

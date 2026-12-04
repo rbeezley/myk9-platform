@@ -25,7 +25,7 @@ describe('verifySupportAnswerBlocks', () => {
       /^From the Exhibitor Guide:\n\nAny refund returns the entry fee only\./
     );
     expect(parsed.answerText).toContain(
-      '1. Go to My Dogs in the navigation.\n2. Open Actions → Add Dog.'
+      '1. Go to My Dogs in the navigation.\n2. Open Actions at the top of the page and choose Add dog.'
     );
     expect(parsed.guideSources.map(s => s.id)).toEqual(['exhibitor-guide', 'exhibitor-guide']);
     expect(parsed.guideSources[0].content).toBe(parsed.guideSources[0].quote);

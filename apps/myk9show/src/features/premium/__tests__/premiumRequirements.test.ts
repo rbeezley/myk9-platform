@@ -18,6 +18,7 @@ function completeFacts(): PremiumRequirementFacts {
     secretary: { name: 'Jane Smith', mailingAddress: 'PO Box 9, Tulsa, OK' },
     chair: { name: 'Bob Jones', mailingAddress: 'PO Box 77, Tulsa, OK' },
     committee: ['A', 'B', 'C', 'D', 'E'],
+    officers: [{ position: 'President', name: 'Pat Lee' }],
     trials: [
       {
         name: 'Saturday Trial',
@@ -32,6 +33,20 @@ function completeFacts(): PremiumRequirementFacts {
 function idsFor(facts: PremiumRequirementFacts, registry: 'AKC' | 'UKC' | 'ASCA' = 'AKC') {
   return missingPremiumFacts(facts, registry, targets).map(i => i.id);
 }
+
+describe('club officers (MYK9-2576)', () => {
+  it('asks AKC for the club officers, naming where they are entered', () => {
+    const [item] = missingPremiumFacts({ ...completeFacts(), officers: [] }, 'AKC', targets);
+    expect(item).toMatchObject({ id: 'officers', href: '/clubs/club-1?tab=members' });
+    expect(item!.message).toBe('AKC requires the officers of the club. Add them on the club.');
+  });
+
+  it('says nothing when the officers are not known here, or for a registry that does not ask', () => {
+    const { officers: _omitted, ...unknown } = completeFacts();
+    expect(idsFor(unknown)).not.toContain('officers');
+    expect(idsFor({ ...completeFacts(), officers: [] }, 'UKC')).not.toContain('officers');
+  });
+});
 
 describe('official mailing addresses (MYK9-2065)', () => {
   const personnel = '/shows/show-1?edit=true&editTab=personnel';
@@ -85,6 +100,7 @@ describe('missingPremiumFacts (MYK9-2053)', () => {
     ['secretary', { secretary: { name: null } }, '/shows/show-1?edit=true&editTab=personnel'],
     ['chair', { chair: null }, '/shows/show-1?edit=true&editTab=personnel'],
     ['committee', { committee: [] }, '/clubs/club-1?tab=members'],
+    ['officers', { officers: [] }, '/clubs/club-1?tab=members'],
     [
       'eventNumber',
       { trials: [{ name: 'Saturday Trial', eventNumber: null, classLabels: ['x'], judges: [{}] }] },
@@ -285,9 +301,7 @@ describe('missingPremiumFacts (MYK9-2053)', () => {
 
   it('never lists a fact the registry does not require, even when it is empty', () => {
     const notRequired = PREMIUM_FACT_CATALOG.filter(f => f.requiredBy.length === 0).map(f => f.id);
-    expect(notRequired).toEqual(
-      expect.arrayContaining(['officers', 'hospitality', 'trialInformation'])
-    );
+    expect(notRequired).toEqual(expect.arrayContaining(['hospitality', 'trialInformation']));
     const empty = missingPremiumFacts(
       { ...completeFacts(), clubName: null, venue: '', committee: [] },
       'AKC',

@@ -37,6 +37,8 @@ export interface PremiumRequirementFacts {
   secretary: Pick<PremiumFacts['secretary'], 'name'> & OfficialExtras;
   chair: (Pick<NonNullable<PremiumFacts['chair']>, 'name'> & OfficialExtras) | null;
   committee: PremiumFacts['committee'];
+  /** MYK9-2576: the club's officers. Absent means not known here, and nothing is said. */
+  officers?: ReadonlyArray<unknown>;
   /**
    * MYK9-2286: the club template's facts (ASCA §1.5.8, §1.5.20, §1.5.21). Absent means not known
    * here, and nothing is said; a club with no template passes empty values.
@@ -121,6 +123,8 @@ const editShow = (tab: Parameters<typeof getShowEditHref>[1]) => (t: PremiumRequ
   getShowEditHref(t.showId, tab);
 
 const clubPage = (t: PremiumRequirementTargets) => (t.clubId ? `/clubs/${t.clubId}` : null);
+const clubMembersPage = (t: PremiumRequirementTargets) =>
+  t.clubId ? `/clubs/${t.clubId}?tab=members` : null;
 
 /** True once the official's contact is known here and holds neither a phone nor an email. */
 function contactMissing(o: OfficialExtras): boolean {
@@ -331,6 +335,15 @@ const CHECKS: Partial<Record<PremiumFactId, Check>> = {
           message: `The ${r} recording fee for ${formatCalendarDateLong(day)} is not known to the app yet, so the premium will not state it. Confirm the fee with ${r} before you publish.`,
         })),
     href: () => null,
+  },
+  // MYK9-2576: AKC Ch. 3 §15, "the officers of the event-giving club". Entered on the club's
+  // Members tab, the same place as the Event Committee.
+  officers: {
+    missing: (f, r) =>
+      f.officers && f.officers.length === 0
+        ? `${r} requires the officers of the club. Add them on the club.`
+        : null,
+    href: clubMembersPage,
   },
   committee: {
     missing: (f, r, minimum) => committeeMessage(r, f.committee.length, minimum),

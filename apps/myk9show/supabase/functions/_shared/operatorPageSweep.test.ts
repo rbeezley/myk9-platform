@@ -27,7 +27,10 @@ describe('runOperatorPageSweep', () => {
       { alert_id: 'retry-me', mode: 'page' as const },
       { alert_id: 'remind-me', mode: 'reminder' as const },
     ]);
-    const callPageOperator = vi.fn(async () => ({ ok: true }));
+    const callPageOperator = vi.fn(async (_id: string, mode: string) => ({
+      ok: true,
+      reminded: mode === 'reminder',
+    }));
 
     const outcome = await runOperatorPageSweep(deps({ listDue, callPageOperator }));
 
@@ -36,6 +39,20 @@ describe('runOperatorPageSweep', () => {
     expect(callPageOperator).toHaveBeenCalledWith('retry-me', 'page', expect.any(AbortSignal));
     expect(callPageOperator).toHaveBeenCalledWith('remind-me', 'reminder', expect.any(AbortSignal));
     expect(outcome).toEqual({ retried: 1, reminded: 1, failedCalls: 0, deferred: 0 });
+  });
+
+  it('counts a reminder only when the worker confirms a device accepted it', async () => {
+    const callPageOperator = vi
+      .fn<PageSweepDeps['callPageOperator']>()
+      .mockResolvedValueOnce({ ok: true, reminded: false })
+      .mockResolvedValueOnce({ ok: true })
+      .mockResolvedValueOnce({ ok: true, reminded: true });
+
+    const outcome = await runOperatorPageSweep(
+      deps({ listDue: async () => due(3, 'reminder'), callPageOperator })
+    );
+
+    expect(outcome).toEqual({ retried: 0, reminded: 1, failedCalls: 0, deferred: 0 });
   });
 
   it('keeps at most SWEEP_CONCURRENCY calls in flight', async () => {

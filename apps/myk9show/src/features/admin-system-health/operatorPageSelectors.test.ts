@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseOperatorAlert } from './operatorAlertsSelectors';
 import {
   MAX_PAGE_ATTEMPTS,
+  MAX_REMINDER_ATTEMPTS,
   pageStatusLine,
   parseOperatorAlertPage,
   testPageMessage,
@@ -92,7 +93,7 @@ describe('pageStatusLine', () => {
           failed: 1,
           devices: 2,
           remindedAt: '2026-11-29T11:58:00Z',
-          reminder: { at: '2026-11-29T11:58:00Z', accepted: 1 },
+          reminder: { at: '2026-11-29T11:58:00Z', accepted: 1, attempts: 1 },
         }),
         NOW
       ).text
@@ -115,11 +116,26 @@ describe('pageStatusLine', () => {
       pageStatusLine(
         page({
           remindedAt: '2026-11-29T11:58:00Z',
-          reminder: { at: '2026-11-29T11:58:00Z', accepted: 0 },
+          reminder: { at: '2026-11-29T11:58:00Z', accepted: 0, attempts: 0 },
         }),
         NOW
       ).text
     ).toBe('Phone alert accepted by 2 devices 5 min ago. Reminder could not be sent');
+  });
+
+  it('shows a failed reminder attempt that is still retrying, then gives up at the cap', () => {
+    const failed = (attempts: number) =>
+      pageStatusLine(
+        page({ reminder: { at: '2026-11-29T11:58:00Z', accepted: 0, attempts } }),
+        NOW
+      );
+    expect(failed(2)).toEqual({
+      text: 'Phone alert accepted by 2 devices 5 min ago. Reminder not delivered, trying again (try 2 of 5)',
+      tone: 'warn',
+    });
+    expect(failed(MAX_REMINDER_ATTEMPTS).text).toBe(
+      'Phone alert accepted by 2 devices 5 min ago. Reminder could not be sent'
+    );
   });
 
   it('reads the recorded reminder out of page_detail', () => {
@@ -129,10 +145,12 @@ describe('pageStatusLine', () => {
           urgent: true,
           page_state: 'paged',
           reminded_at: '2026-11-29T11:58:00Z',
-          page_detail: { reminder: { at: '2026-11-29T11:58:01Z', accepted: 0, failed: 1 } },
+          page_detail: {
+            reminder: { at: '2026-11-29T11:58:01Z', accepted: 0, failed: 1, attempts: 2 },
+          },
         })
       )?.reminder
-    ).toEqual({ at: '2026-11-29T11:58:01Z', accepted: 0 });
+    ).toEqual({ at: '2026-11-29T11:58:01Z', accepted: 0, attempts: 2 });
   });
 
   it('calls a pending row out of tries failed, not sending', () => {

@@ -36,7 +36,7 @@ export interface OperatorAlertPage {
   /** When the reminder was claimed. Not proof it went out: see `reminder`. */
   remindedAt: string | null;
   /** The reminder's recorded result (page_detail.reminder), or null when none was recorded. */
-  reminder: { at: string | null; accepted: number } | null;
+  reminder: { at: string | null; accepted: number; attempts: number } | null;
   accepted: number;
   failed: number;
   devices: number;

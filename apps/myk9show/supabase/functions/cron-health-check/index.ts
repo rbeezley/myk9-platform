@@ -234,8 +234,14 @@ async function runOperatorPages(): Promise<void> {
         },
         body: JSON.stringify({ alert_id: alertId, mode }),
       });
-      await res.body?.cancel();
-      return { ok: res.ok };
+      // The worker's answer says whether a device accepted the reminder; a body that does
+      // not parse counts as not reminded.
+      if (!res.ok) {
+        await res.body?.cancel();
+        return { ok: false, reminded: false };
+      }
+      const answer = (await res.json().catch(() => null)) as { reminded?: unknown } | null;
+      return { ok: true, reminded: answer?.reminded === true };
     },
     now: Date.now,
     logError: console.error,

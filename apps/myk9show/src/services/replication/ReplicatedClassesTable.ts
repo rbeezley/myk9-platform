@@ -44,7 +44,7 @@ import type { JudgeNameParts } from '@/services/database/_shared/judgeNamesByCla
 import { resolveClassJudgeFields } from '@/services/database/_shared/classJudgeFields';
 import { CLASS_AUTHENTICATED_COLUMN_SELECT } from '@/services/database/classes/reads';
 import type { Database } from '@/types/supabase';
-import { buildRingsideClassRpc } from './ringsideClassRpc';
+import { buildRingsideClassRpc, RINGSIDE_CLASS_RPC_KEYS } from './ringsideClassRpc';
 import {
   SET_CLASS_JUDGE_RPC,
   discardSupersededPicks,
@@ -1049,7 +1049,16 @@ export class ReplicatedClassesTable extends ReplicatedTable<ReplicatedClass> {
     // would deny it (MYK9-1096, MYK9-1086). Anything else stays direct.
     const { mutationId } = await this.writeAndQueueUpdate(
       classId,
-      { before: currentClass, updates, after: updatedClass, toRow: cls => this.toSupabaseRow(cls) },
+      {
+        before: currentClass,
+        updates,
+        after: updatedClass,
+        toRow: cls => this.toSupabaseRow(cls),
+        // The mapper folds any unknown status into 'upcoming', so no probe reveals that
+        // classStatus writes `status`. Naming each ringside key's column also keeps the
+        // payload carrying every column buildRingsideClassRpc routes on.
+        keyColumns: RINGSIDE_CLASS_RPC_KEYS,
+      },
       { rpc: payload => buildRingsideClassRpc(Object.keys(updates), payload) ?? undefined }
     );
     if (affectsClassEnrichment(updates)) invalidateClassEnrichment();

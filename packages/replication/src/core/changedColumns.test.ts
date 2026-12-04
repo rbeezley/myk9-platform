@@ -81,4 +81,32 @@ describe('changedColumns (MYK9-2636)', () => {
       changedColumnsPayload({ before, updates, after: { ...before, ...updates }, toRow: strict })
     ).toEqual({ id: 'r1', status: 'completed', updated_at: 'now' });
   });
+
+  it('sends a named key whose mapper folds every probe, through keyColumns', () => {
+    interface Folded {
+      id: string;
+      classStatus?: string;
+    }
+    const fold = (row: Folded) => ({
+      id: row.id,
+      status: row.classStatus === 'in_progress' ? 'in_progress' : 'upcoming',
+      updated_at: 'now',
+    });
+    const folded: Folded = { id: 'r1', classStatus: 'upcoming' };
+    const updates = { classStatus: 'upcoming' };
+    const after = { ...folded, ...updates };
+    expect(changedColumnsPayload({ before: folded, updates, after, toRow: fold })).toEqual({
+      id: 'r1',
+      updated_at: 'now',
+    });
+    expect(
+      changedColumnsPayload({
+        before: folded,
+        updates,
+        after,
+        toRow: fold,
+        keyColumns: { classStatus: 'status' },
+      })
+    ).toEqual({ id: 'r1', status: 'upcoming', updated_at: 'now' });
+  });
 });

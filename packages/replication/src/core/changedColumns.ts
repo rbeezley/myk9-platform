@@ -49,6 +49,12 @@ export interface ChangedColumnsInput<T> {
   after: T;
   /** The table's mapper from a replica row to its database columns. */
   toRow: (row: T) => Record<string, unknown>;
+  /**
+   * The column each key writes, for keys whose column neither its snake_case name nor a
+   * probe can reveal: a mapper that folds every value it does not know into one
+   * (`classStatus` -> `status`, unknown -> 'upcoming') moves nothing when probed.
+   */
+  keyColumns?: Readonly<Record<string, string>> | undefined;
 }
 
 /**
@@ -61,6 +67,7 @@ export function changedColumnsPayload<T>({
   updates,
   after,
   toRow,
+  keyColumns,
 }: ChangedColumnsInput<T>): Record<string, unknown> {
   const beforeRow = toRow(before);
   const afterRow = toRow(after);
@@ -72,8 +79,9 @@ export function changedColumnsPayload<T>({
   for (const key of Object.keys(updates)) {
     // The key's own column is explicit even when no probe can move it (a mapper that
     // forces a value): the caller named it, so the write must carry it.
-    const direct = toSnakeCase(key);
-    if (direct in afterRow) columns.add(direct);
+    for (const column of [toSnakeCase(key), keyColumns?.[key]]) {
+      if (column !== undefined && column in afterRow) columns.add(column);
+    }
     for (const probe of PROBES) {
       const probeRow = tryToRow(toRow, { ...before, [key]: probe } as T);
       if (!probeRow) continue;

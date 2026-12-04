@@ -151,6 +151,34 @@ describe('updateClass sends only changed columns (MYK9-2636)', () => {
     });
   });
 
+  it('keeps status when a judge sets Start Time on a class already upcoming', async () => {
+    await table.set('class-1', cachedClass({ classStatus: 'upcoming' }));
+
+    await table.updateClass('class-1', { classStatus: 'upcoming', startTime: '10:15' });
+
+    const [, , payload, , rpc] = queue.mock.calls.at(-1)!;
+    expect(keysOf(payload)).toEqual(['id', 'start_time', 'status', 'updated_at']);
+    expect(rpc).toEqual({
+      name: 'ringside_update_class',
+      idParam: 'p_class_id',
+      fields: { status: 'upcoming', start_time: '10:15' },
+    });
+  });
+
+  it('keeps status when a judge picks No Status on a class already upcoming', async () => {
+    await table.set('class-1', cachedClass({ classStatus: 'upcoming' }));
+
+    await table.updateClass('class-1', { classStatus: 'upcoming' });
+
+    const [, , payload, , rpc] = queue.mock.calls.at(-1)!;
+    expect(keysOf(payload)).toEqual(['id', 'status', 'updated_at']);
+    expect(rpc).toEqual({
+      name: 'ringside_update_class',
+      idParam: 'p_class_id',
+      fields: { status: 'upcoming' },
+    });
+  });
+
   it('writes the whole merged row locally', async () => {
     await table.set('class-1', cachedClass());
 

@@ -9,7 +9,7 @@ interface ClassLike {
   entryFee?: number | undefined;
 }
 
-function realHandlerName(handler: HandlerInfo | undefined): string | undefined {
+export function realHandlerName(handler: HandlerInfo | undefined): string | undefined {
   const name = handler?.handlerName?.trim();
   if (!name) return undefined;
   if (handler?.handlerId && name === OWNER_HANDLER_FALLBACK_LABEL) return undefined;

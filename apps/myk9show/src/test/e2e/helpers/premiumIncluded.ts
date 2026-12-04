@@ -4,6 +4,7 @@
  * paid surfaces hand off to existing pages. The switch is one row for the whole
  * database, so no spec sets it off and no browser spec covers paid mode; paid
  * mode keeps its unit and SQL tests (docs/plan-premium-free-at-launch.md, shape A).
+ * `/subscription` never redirects; it renders and says so itself.
  */
 import { expect, type Page } from '@playwright/test';
 
@@ -17,10 +18,39 @@ export async function expectPricingHandsOffToFees(page: Page) {
   await expect(page.getByRole('button', { name: 'Subscribe Now' })).toHaveCount(0);
 }
 
-/** `/subscription` sends an account with no paid subscription to `/account`. */
-export async function expectSubscriptionHandsOffToAccount(page: Page) {
+/**
+ * `/subscription` stays on `/subscription` and, for an account with no paid
+ * subscription, settles on its included (or granted) state with no paid
+ * promotion and no billing controls. Asserts the settled content, not the URL.
+ */
+export async function expectSubscriptionSettledIncluded(
+  page: Page,
+  options: { granted?: boolean } = {}
+) {
   await page.goto('/subscription');
-  await expect(page).toHaveURL(/\/account(?:[/?#]|$)/, { timeout: 20000 });
+  await expect(page.getByRole('heading', { name: 'Subscription Management' })).toBeVisible({
+    timeout: 20000,
+  });
+  if (options.granted) {
+    // A complimentary grant outranks the switch and says so; it is not billed.
+    await expect(page.getByText('Complimentary Premium').first()).toBeVisible({ timeout: 20000 });
+  } else {
+    await expect(page.getByText('Premium is included with your account.')).toBeVisible({
+      timeout: 20000,
+    });
+  }
+  await expectNoPaidPromotion(page);
+}
+
+/** No plan promotion and no billing controls on the current page. */
+export async function expectNoPaidPromotion(page: Page) {
+  await expect(
+    page.getByRole('button', { name: /View Plans|View plans to resubscribe/i })
+  ).toHaveCount(0);
+  await expect(page.getByText('Monthly or annual plans with easy cancellation')).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: /manage subscription|manage billing|customer portal/i })
+  ).toHaveCount(0);
 }
 
 /**

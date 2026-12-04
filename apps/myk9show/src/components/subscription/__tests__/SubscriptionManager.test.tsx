@@ -45,6 +45,8 @@ const { builders, fromMock, loggerErrorMock, entitlementHolder, refetchMock } = 
       error: false,
       // undefined => trusted whenever a value exists (the common case).
       trusted: undefined as boolean | undefined,
+      // false = known off (paid mode), true = on, null = unknown.
+      premiumIncluded: false as boolean | null,
     },
     refetchMock: vi.fn(),
   };
@@ -82,6 +84,7 @@ vi.mock('@/features/entitlement/useEntitlement', () => ({
     isLoading: entitlementHolder.loading === true,
     isError: entitlementHolder.error === true,
     refetch: refetchMock,
+    premiumIncluded: entitlementHolder.premiumIncluded,
   }),
 }));
 
@@ -142,6 +145,7 @@ describe('SubscriptionManager', () => {
     entitlementHolder.loading = undefined;
     entitlementHolder.error = false;
     entitlementHolder.trusted = undefined;
+    entitlementHolder.premiumIncluded = false;
     builders.people.result = { data: { id: 'person-1' }, error: null };
     builders.stripe_customers.result = { data: null, error: null };
     builders.stripe_subscriptions.result = { data: null, error: null };
@@ -175,6 +179,47 @@ describe('SubscriptionManager', () => {
     expect(await screen.findByText(/premium analytics trial/i)).toBeInTheDocument();
     expect(screen.getByText(/1 of 3 scored shows used/i)).toBeInTheDocument();
     expect(screen.getByText(/not an account subscription/i)).toBeInTheDocument();
+  });
+
+  it('shows no View Plans while the switch is unknown, and a neutral checking line', async () => {
+    entitlementHolder.value = freeEntitlement();
+    entitlementHolder.premiumIncluded = null;
+    render(<SubscriptionManager />);
+
+    expect(await screen.findByText(/checking your account access/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /view plans/i })).not.toBeInTheDocument();
+  });
+
+  it('shows no resubscribe action for expired access unless the switch is known off', async () => {
+    entitlementHolder.value = expiredEntitlement();
+    entitlementHolder.premiumIncluded = true;
+    render(<SubscriptionManager />);
+
+    expect(
+      await screen.findByRole('heading', { name: /premium access ended/i })
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /resubscribe/i })).not.toBeInTheDocument();
+  });
+
+  it('keeps billing controls for a paid subscriber whatever the switch says', async () => {
+    entitlementHolder.value = activeEntitlement('paid');
+    entitlementHolder.premiumIncluded = true;
+    builders.stripe_customers.result = { data: { id: 'cust-1' }, error: null };
+    builders.stripe_subscriptions.result = {
+      data: {
+        status: 'active',
+        stripe_price_id: 'price_month',
+        current_period_start: now.toISOString(),
+        current_period_end: future,
+        cancel_at_period_end: false,
+        customer_id: 'cust-1',
+      },
+      error: null,
+    };
+    render(<SubscriptionManager />);
+
+    expect(await screen.findByRole('button', { name: /manage subscription/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /view plans/i })).not.toBeInTheDocument();
   });
 
   it('shows expired access with an end date and resubscribe path', async () => {

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen } from '@testing-library/react';
-import { render } from '@/test/utils/testUtils';
+import { screen, waitFor } from '@testing-library/react';
+import { createTestQueryClient, render } from '@/test/utils/testUtils';
 import RecordsSection from './RecordsSection';
 
 // PremiumReadOnlyNotice reads the switch itself: it offers an upgrade only
@@ -83,6 +83,7 @@ describe('RecordsSection downgrade state', () => {
 
   it('shows no upgrade notice when the account lookup failed offline with nothing cached', async () => {
     accountRead.mode = 'fail';
+    const queryClient = createTestQueryClient();
     render(
       <RecordsSection
         dogId="dog-1"
@@ -90,11 +91,21 @@ describe('RecordsSection downgrade state', () => {
         isPremium={false}
         canWrite={false}
         onViewChange={vi.fn()}
-      />
+      />,
+      { queryClient }
     );
 
     expect(await screen.findByTestId('health-records-section')).toBeInTheDocument();
-    await new Promise(resolve => setTimeout(resolve, 20));
+    // The account read has settled in its error state: the notice is withheld
+    // because the answer failed, not because it had not arrived yet.
+    await waitFor(() =>
+      expect(
+        queryClient
+          .getQueryCache()
+          .findAll()
+          .some(query => query.state.status === 'error')
+      ).toBe(true)
+    );
     expect(screen.queryByText('Upgrade to Premium')).not.toBeInTheDocument();
   });
 

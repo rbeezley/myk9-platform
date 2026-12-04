@@ -36,7 +36,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { signInAsTestUser } from './helpers/testUsers';
 import { expectNoHorizontalOverflow } from './helpers/horizontalOverflow';
-import { expectNoPremiumLock } from './helpers/premiumIncluded';
+import { expectNoPremiumLock, expectNoPaidPromotion } from './helpers/premiumIncluded';
 
 const EVIDENCE_DIR = process.env.SLICE5_EVIDENCE_DIR ?? 'test-results/slice5-evidence';
 
@@ -83,8 +83,8 @@ const STOPS: ReadonlyArray<{ name: string; path: string; unlocked?: string | Reg
     unlocked: 'Log Result',
   },
   { name: 'payments', path: '/exhibitor/payments' },
-  // No paid subscription, so /subscription hands off to /account (MYK9-2598).
-  { name: 'subscription-to-account', path: '/subscription' },
+  // No paid subscription: /subscription renders its included state (MYK9-2598).
+  { name: 'subscription-included', path: '/subscription' },
 ];
 
 async function settle(page: Page) {
@@ -139,6 +139,13 @@ test.describe('Slice 5: journey matrix', () => {
             ).toBeVisible({ timeout: 20000 });
           }
           if (stop.name.startsWith('dog-')) await expectNoPremiumLock(page);
+          if (stop.name === 'subscription-included') {
+            await expect(
+              page.getByText('Premium is included with your account.'),
+              `${label}: expected the included state`
+            ).toBeVisible({ timeout: 20000 });
+            await expectNoPaidPromotion(page);
+          }
         }
 
         // One screenshot per combination, from the densest stop.

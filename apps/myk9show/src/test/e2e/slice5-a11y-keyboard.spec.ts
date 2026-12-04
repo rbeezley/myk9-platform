@@ -64,13 +64,12 @@ const SURFACES = [
     ready: /Add (Sire|Dam)/,
   },
   { name: 'My Payments', path: '/exhibitor/payments', ready: /Amount due|paid up/ },
-  // MYK9-2598: while Premium is included, the two paid surfaces hand off to
-  // existing pages. Scan where the exhibitor actually lands.
+  // MYK9-2598: /subscription renders (no redirect) and says Premium is included;
+  // /pricing-page hands off to Fees. Scan where the exhibitor actually lands.
   {
-    name: 'Subscription (lands on Account)',
+    name: 'Subscription (Premium included)',
     path: '/subscription',
-    landsOn: /\/account(?:[/?#]|$)/,
-    ready: /Account/,
+    ready: /Premium is included with your account/,
   },
   {
     name: 'Pricing (lands on Fees)',

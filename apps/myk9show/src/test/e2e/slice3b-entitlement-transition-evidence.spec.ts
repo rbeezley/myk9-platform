@@ -8,7 +8,7 @@
  * MYK9-2598: Premium is included for every account while
  * `platform_settings.premium_included` is on, so the exhibitor sees the same
  * thing at every step: Title Progress unlocked, `/pricing-page` on `/fees`,
- * `/subscription` on `/account`. Granting and revoking still work and still
+ * `/subscription` showing its included state with no paid promotion. Granting and revoking still work and still
  * record who and why; they have no visible effect for now. This spec does not
  * set the switch off, and no paid-mode browser spec exists (plan, shape A).
  * Mutates staging data (grant + revoke for the e2e exhibitor, leaving only
@@ -29,7 +29,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import {
   expectPricingHandsOffToFees,
-  expectSubscriptionHandsOffToAccount,
+  expectSubscriptionSettledIncluded,
   expectTitleProgressUnlocked,
 } from './helpers/premiumIncluded';
 import { signInAsTestUser } from './helpers/testUsers';
@@ -97,19 +97,15 @@ async function openDogTitleProgress(page: Page) {
  * The exhibitor-facing truth while Premium is included, whatever the grant state:
  * the paid surfaces hand off and the dog capability is unlocked.
  */
-async function expectIncludedEverywhere(page: Page, shotPrefix: string) {
-  await expectSubscriptionHandsOffToAccount(page);
-  // A grant is not a paid subscription, so Account exposes no billing: no Plan &
-  // billing section and no Stripe management. Wait for Account to draw first, so
-  // the missing billing is a settled page and not one still loading.
-  await expect(page.getByRole('navigation', { name: 'Account sections' }).first()).toBeVisible({
-    timeout: 20000,
-  });
-  await expect(page.getByRole('button', { name: 'Plan & billing' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /manage billing|customer portal/i })).toHaveCount(
-    0
-  );
-  await shoot(page, `${shotPrefix}a-exhibitor-subscription-to-account`);
+async function expectIncludedEverywhere(
+  page: Page,
+  shotPrefix: string,
+  options: { granted?: boolean } = {}
+) {
+  // A grant is not a paid subscription, so the page shows no billing or Stripe
+  // management and no plan promotion, only the settled included or granted state.
+  await expectSubscriptionSettledIncluded(page, options);
+  await shoot(page, `${shotPrefix}a-exhibitor-subscription-included`);
 
   await expectPricingHandsOffToFees(page);
   await shoot(page, `${shotPrefix}b-exhibitor-pricing-to-fees`);
@@ -170,8 +166,8 @@ test.describe('Slice 3B: free -> complimentary -> revoked transition', () => {
     await signInAsTestUser(page, 'DEMO_EXHIBITOR');
 
     // A grant is not a paid subscription, so it exposes no Billing or Stripe
-    // management: /subscription still hands off to /account.
-    await expectIncludedEverywhere(page, '03');
+    // management. /subscription names the grant instead of "included".
+    await expectIncludedEverywhere(page, '03', { granted: true });
   });
 
   test('admin revokes the grant with a reason', async ({ page }) => {

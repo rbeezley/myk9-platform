@@ -8,7 +8,7 @@
  *
  * MYK9-2598: while `platform_settings.premium_included` is on, Premium is
  * included for every account. The Premium answer is then the same everywhere:
- * no lock on the dog page, `/subscription` hands off to `/account` (no paid
+ * no lock on the dog page, `/subscription` shows its included state (no paid
  * subscription) and `/pricing-page` hands off to `/fees`. This spec does not
  * set the switch off; paid mode keeps its unit and SQL tests (plan, shape A).
  *
@@ -39,6 +39,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { signInAsTestUser } from './helpers/testUsers';
+import { expectSubscriptionSettledIncluded } from './helpers/premiumIncluded';
 
 const EVIDENCE_DIR = process.env.SLICE5_EVIDENCE_DIR ?? 'test-results/slice5-evidence';
 
@@ -169,9 +170,8 @@ test.describe('Slice 5: cross-surface reconciliation', () => {
     await page.screenshot({ path: `${EVIDENCE_DIR}/dog-title-progress.png`, fullPage: true });
 
     // --- Subscription -------------------------------------------------------
-    // No paid subscription, so the address hands off to Account.
-    await page.goto('/subscription');
-    await expect(page).toHaveURL(/\/account(?:[/?#]|$)/, { timeout: 20000 });
+    // No paid subscription: the page stays put and says Premium is included.
+    await expectSubscriptionSettledIncluded(page);
     await settle(page);
     record.subscriptionLandsOn = new URL(page.url()).pathname;
     await page.screenshot({ path: `${EVIDENCE_DIR}/subscription.png`, fullPage: true });
@@ -221,8 +221,8 @@ test.describe('Slice 5: cross-surface reconciliation', () => {
     expect(record.dogTitleProgressUnlocked, 'Dog Title Progress is not unlocked').toBe(
       SEED.hasActivePremium
     );
-    expect(record.subscriptionLandsOn, '/subscription did not hand off to /account').toBe(
-      '/account'
+    expect(record.subscriptionLandsOn, '/subscription moved off its own route').toBe(
+      '/subscription'
     );
     expect(record.pricingLandsOn, '/pricing-page did not hand off to /fees').toBe('/fees');
     expect(record.pricingOffersCheckout, 'Fees offered a subscription checkout').toBe(false);

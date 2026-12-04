@@ -106,18 +106,18 @@ Entry checkout is not touched. The customer portal, plan changes and the subscri
 
 ### What each screen does while the switch is on
 
-| Screen                                        | Behaviour                                                                                        |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Dog page: Title Progress, Statistics          | Shown. No blur, no crown, no "Premium Feature".                                                  |
-| Dog page: Health, Training, Pedigree          | Add and edit work. No read-only notice.                                                          |
-| Dog page: past results                        | Manual results can be added and edited.                                                          |
-| `/pricing-page`                               | Sends the visitor to `/fees`, signed in or signed out.                                           |
-| Account, Billing section                      | Hidden unless the account has a paid subscription.                                               |
-| `/subscription`                               | Sends the visitor to `/account` unless the account has a paid subscription.                      |
-| AskQ panel                                    | Shows the standard limit. No "Upgrade for more queries" link.                                    |
-| Analytics                                     | Still switched off for everyone (`features.analytics`). No trial banner when it is turned on.    |
-| Site admin: Complimentary Premium on a person | Unchanged. Granting still works and still records who and why; it has no visible effect for now. |
-| Landing page and `/fees`                      | Unchanged. They already say "An account is free." and never mention Premium.                     |
+| Screen                                        | Behaviour                                                                                                 |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Dog page: Title Progress, Statistics          | Shown. No blur, no crown, no "Premium Feature".                                                           |
+| Dog page: Health, Training, Pedigree          | Add and edit work. No read-only notice.                                                                   |
+| Dog page: past results                        | Manual results can be added and edited.                                                                   |
+| `/pricing-page`                               | Sends the visitor to `/fees`, signed in or signed out.                                                    |
+| Account, Billing section                      | Hidden unless the account has a paid subscription.                                                        |
+| `/subscription`                               | Never redirects. Paid promotion shows only when the switch is known off; a paid subscriber keeps billing. |
+| AskQ panel                                    | Shows the standard limit. No "Upgrade for more queries" link.                                             |
+| Analytics                                     | Still switched off for everyone (`features.analytics`). No trial banner when it is turned on.             |
+| Site admin: Complimentary Premium on a person | Unchanged. Granting still works and still records who and why; it has no visible effect for now.          |
+| Landing page and `/fees`                      | Unchanged. They already say "An account is free." and never mention Premium.                              |
 
 ### Does this duplicate an existing page?
 
@@ -253,7 +253,7 @@ Write the assertion first and watch it fail before touching the implementation, 
 - Title Progress and Statistics are visible.
 - No screen shows "Upgrade to Premium", "Premium Feature", a blurred panel or the read-only notice.
 - `/pricing-page` lands on `/fees`, signed in and signed out.
-- Account has no Billing section. `/subscription` lands on `/account`.
+- Account has no Billing section. `/subscription` stays on `/subscription` and shows "Premium is included with your account." with no plan promotion.
 - AskQ shows the standard limit and no upgrade link.
 
 **Offline (`verify:offline`).** Load a dog page online, go offline, reload. Title Progress and Statistics show no lock and no upgrade prompt.

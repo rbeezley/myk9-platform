@@ -23,13 +23,15 @@
  */
 import { test, expect, type Page } from '@playwright/test';
 import { signInAsTestUser } from './helpers/testUsers';
+import { expectSubscriptionSettledIncluded } from './helpers/premiumIncluded';
 
 const SEED_DOG_ID = 'dededede-0000-0000-0000-000000000041';
 
 /**
- * MYK9-2598: while Premium is included, the two paid addresses hand off to
- * existing pages; `landsOn` pins where each one ends up, so a stale route that
- * still renders the paid page fails here instead of passing quietly.
+ * MYK9-2598: while Premium is included, /pricing-page hands off to Fees and
+ * /subscription renders its own included state with no paid promotion. `landsOn`
+ * pins where a hand-off ends up, so a stale route that still renders the paid
+ * page fails here instead of passing quietly.
  */
 const STOPS: ReadonlyArray<{ path: string; landsOn?: RegExp }> = [
   { path: '/my-entries' },
@@ -40,7 +42,7 @@ const STOPS: ReadonlyArray<{ path: string; landsOn?: RegExp }> = [
   { path: `/dogs/${SEED_DOG_ID}?section=career&view=titles` },
   { path: `/dogs/${SEED_DOG_ID}?section=career&view=statistics` },
   { path: '/exhibitor/payments' },
-  { path: '/subscription', landsOn: /\/account(?:[/?#]|$)/ },
+  { path: '/subscription' },
   { path: '/pricing-page', landsOn: /\/fees(?:[?#]|$)/ },
 ];
 
@@ -85,6 +87,7 @@ test.describe('Slice 5: runtime cleanliness', () => {
     for (const stop of STOPS) {
       await page.goto(stop.path);
       if (stop.landsOn) await expect(page).toHaveURL(stop.landsOn, { timeout: 20000 });
+      if (stop.path === '/subscription') await expectSubscriptionSettledIncluded(page);
       await settle(page);
     }
 

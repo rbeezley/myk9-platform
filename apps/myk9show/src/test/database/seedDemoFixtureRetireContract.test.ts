@@ -15,7 +15,10 @@ const stripSqlComments = (text: string): string =>
   text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/--[^\n]*/g, '');
 const migration = stripSqlComments(
   readFileSync(
-    join(repoRoot, 'supabase/migrations/20261204052300_myk9_2651_unpublish_kept_stale_fixtures.sql'),
+    join(
+      repoRoot,
+      'supabase/migrations/20261204052300_myk9_2651_unpublish_kept_stale_fixtures.sql'
+    ),
     'utf8'
   )
 );

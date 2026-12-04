@@ -191,7 +191,10 @@ async function expectMovedFromRow(page: Page, callName: string) {
   await notRunning.getByText('Not running (1)').click();
   const oldRows = notRunning.getByTestId('dog-card').filter({ hasText: callName });
   await expect(oldRows).toHaveCount(1);
-  await expect(oldRows.getByText(`Moved to ${CLASS_B_LABEL}`)).toHaveCount(1);
+  // Visible, not just present: a disclosure that stayed shut still holds the card in the DOM.
+  const movedLabel = oldRows.getByText(`Moved to ${CLASS_B_LABEL}`);
+  await expect(movedLabel).toHaveCount(1);
+  await expect(movedLabel).toBeVisible();
   await expect(page.getByText(/Moved to /)).toHaveCount(1);
 }
 

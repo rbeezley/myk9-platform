@@ -2,6 +2,7 @@ import { Crown } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { PremiumButton } from './PremiumButton';
 import { usePremiumIncluded } from '@/features/entitlement/usePremiumIncluded';
+import { useEntitlement } from '@/features/entitlement/useEntitlement';
 import { isPremiumIncludedKnownOff } from '@/features/entitlement/premiumIncluded';
 
 /**
@@ -10,14 +11,17 @@ import { isPremiumIncludedKnownOff } from '@/features/entitlement/premiumInclude
  * across the Health, Training, and Pedigree views.
  *
  * An upgrade path is a paid surface (MYK9-2598): it shows only while the
- * `premium_included` switch is known to be off, never while it is unknown.
+ * `premium_included` switch is known to be off, never while it is unknown, and
+ * not until the account lookup settles: a paid or granted exhibitor must not
+ * see an upgrade offer behind a remembered "off".
  */
 export function PremiumReadOnlyNotice() {
   const navigate = useNavigate();
   const location = useLocation();
   const { included } = usePremiumIncluded();
+  const { isLoading } = useEntitlement();
 
-  if (!isPremiumIncludedKnownOff(included)) return null;
+  if (isLoading || !isPremiumIncludedKnownOff(included)) return null;
 
   return (
     <div

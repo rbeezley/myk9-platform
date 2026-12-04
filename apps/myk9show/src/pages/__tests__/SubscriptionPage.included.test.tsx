@@ -15,14 +15,15 @@ vi.mock('@/components/subscription/SubscriptionManager', () => ({
 const gate: {
   premiumIncluded: boolean | null;
   hasPaidSubscription: boolean;
-} = { premiumIncluded: false, hasPaidSubscription: false };
+  isLoading: boolean;
+} = { premiumIncluded: false, hasPaidSubscription: false, isLoading: false };
 vi.mock('@/hooks/useSubscriptionGate', () => ({
   useSubscriptionGate: () => ({
     isEarlyAdopter: false,
     foundingUntil: null,
     premiumIncluded: gate.premiumIncluded,
     hasPaidSubscription: gate.hasPaidSubscription,
-    isLoading: false,
+    isLoading: gate.isLoading,
   }),
 }));
 
@@ -39,6 +40,7 @@ function renderSubscription() {
 beforeEach(() => {
   gate.premiumIncluded = false;
   gate.hasPaidSubscription = false;
+  gate.isLoading = false;
 });
 
 describe('SubscriptionPage and the premium_included switch', () => {
@@ -48,6 +50,27 @@ describe('SubscriptionPage and the premium_included switch', () => {
 
     expect(await screen.findByText('Account page')).toBeInTheDocument();
     expect(screen.queryByTestId('subscription-manager')).not.toBeInTheDocument();
+  });
+
+  it('keeps a paid subscriber on the page when the paid result arrives after the switch is known on', async () => {
+    gate.premiumIncluded = true;
+    gate.isLoading = true;
+    const { rerender } = renderSubscription();
+
+    expect(screen.getByRole('status', { name: 'Checking subscription' })).toBeInTheDocument();
+    expect(screen.queryByText('Account page')).not.toBeInTheDocument();
+
+    gate.isLoading = false;
+    gate.hasPaidSubscription = true;
+    rerender(
+      <Routes>
+        <Route path="/subscription" element={<SubscriptionPage />} />
+        <Route path="/account" element={<h1>Account page</h1>} />
+      </Routes>
+    );
+
+    expect(await screen.findByTestId('subscription-manager')).toBeInTheDocument();
+    expect(screen.queryByText('Account page')).not.toBeInTheDocument();
   });
 
   it('keeps the page for a paid account while on', () => {

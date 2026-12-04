@@ -10,6 +10,11 @@ vi.mock('@/features/entitlement/usePremiumIncluded', () => ({
   usePremiumIncluded: () => ({ included: switchState.included, readAt: null }),
 }));
 
+const entitlementState = vi.hoisted(() => ({ isLoading: false }));
+vi.mock('@/features/entitlement/useEntitlement', () => ({
+  useEntitlement: () => ({ isLoading: entitlementState.isLoading }),
+}));
+
 vi.mock('@/components/dogs/DogDetails/HealthRecords/HealthRecordsSection', () => ({
   // `user.isPremium` is surfaced too: it is the `enabled` flag for the
   // Premium-only statistics/alerts reads, a separate axis from `readOnly`.
@@ -34,6 +39,26 @@ vi.mock('@/components/dogs/DogDetails/Pedigree/PedigreeSection', () => ({
 describe('RecordsSection downgrade state', () => {
   beforeEach(() => {
     switchState.included = false;
+    entitlementState.isLoading = false;
+  });
+
+  it('holds back the upgrade notice while the account lookup is pending behind a remembered off', async () => {
+    entitlementState.isLoading = true;
+    render(
+      <RecordsSection
+        dogId="dog-1"
+        view="health"
+        isPremium={false}
+        canWrite={false}
+        onViewChange={vi.fn()}
+      />
+    );
+
+    expect(await screen.findByTestId('health-records-section')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: /records are read-only/i })
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText('Upgrade to Premium')).not.toBeInTheDocument();
   });
 
   it('keeps Health readable for free users and marks it read-only', async () => {

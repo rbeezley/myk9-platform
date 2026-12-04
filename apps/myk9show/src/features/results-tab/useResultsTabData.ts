@@ -96,12 +96,14 @@ export function useResultsTabData(showId: string) {
   const location = useLocation();
   const returnTo = `${location.pathname}${location.search}`;
   const sources = useResultsTabSources(showId);
+  // The tab reads only the unlinked map and links its own rows, so the paperwork read needs no
+  // address: a filter change then copies nothing (MYK9-2751).
   const paperwork = useShowClassPaperwork({
     showId,
     trials: sources.trialDates,
     classes: sources.scheduleClasses,
     entries: sources.entries,
-    returnTo,
+    returnTo: '',
   });
   return useResultsTabRows(showId, sources, paperwork, returnTo);
 }

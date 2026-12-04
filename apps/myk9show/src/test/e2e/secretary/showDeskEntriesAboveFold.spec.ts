@@ -51,20 +51,6 @@ async function openClass(
   await expect(page.getByTestId('class-entry-row').first()).toBeAttached({ timeout: 60_000 });
 }
 
-/**
- * Weeks before the show, Show Desk lists what the premium still needs above the classes
- * (MYK9-2643). On show day, the layout this file is about, Show Desk renders no such list. The
- * seeded show is weeks out, so the list is taken out of the layout: the page is not scrolled,
- * and every other block above the class panel still counts.
- */
-async function withoutPublishList(page: Page) {
-  const list = page.getByTestId('before-you-can-publish');
-  await page.addStyleTag({
-    content: '[data-testid="before-you-can-publish"] { display: none !important; }',
-  });
-  await expect(list).toBeHidden();
-}
-
 /** Whole entry rows on screen: inside the window and every clipping box, and not covered. */
 async function measureRows(page: Page) {
   return page.evaluate(() => {
@@ -103,7 +89,6 @@ for (const viewport of [
       'data-cockpit-layout',
       'split'
     );
-    await withoutPublishList(page);
     // No scrolling: the page is where it loaded.
     const firstRow = page.getByTestId('class-entry-row').first();
     await expect(firstRow).toBeInViewport();

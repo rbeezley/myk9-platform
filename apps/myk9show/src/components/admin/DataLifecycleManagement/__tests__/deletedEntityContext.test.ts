@@ -27,7 +27,16 @@ vi.mock('@/services/LoggingService', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
-import { fetchAndMap, mapClass, mapEntry } from '../deletedEntityMappers';
+import {
+  fetchAndMap,
+  mapClass,
+  mapClub,
+  mapDog,
+  mapEntry,
+  mapPerson,
+  mapShow,
+  mapTrial,
+} from '../deletedEntityMappers';
 import { matchesDeletedSearch } from '../deletedEntitySearch';
 
 function seed() {
@@ -147,5 +156,69 @@ describe('deleted class and entry rows say where they came from', () => {
     expect(matchesDeletedSearch(entries[0]!, 'front range')).toBe(true);
     expect(matchesDeletedSearch(entries[0]!, 'winter open')).toBe(true);
     expect(matchesDeletedSearch(entries[0]!, 'fall classic')).toBe(false);
+  });
+});
+
+describe('deleted show, trial, dog, person and club rows carry searchable context', () => {
+  it('names the club and date on a show, and search finds it by club', async () => {
+    seed();
+    const shows = await fetchAndMap(
+      async () => ({
+        data: [
+          { id: 'show-1', name: 'Spring Fling', club_id: 'club-1', start_date: '2026-10-31' },
+          { id: 'show-2', name: 'Spring Fling', club_id: 'club-2', start_date: '2026-11-07' },
+        ],
+        error: null,
+      }),
+      mapShow
+    );
+    expect(shows[0]?.context).toBe('Rocky Mountain K9 · Oct 31, 2026');
+    expect(shows[1]?.context).toBe('Front Range Scent · Nov 7, 2026');
+    expect(shows.filter(s => matchesDeletedSearch(s, 'front range')).map(s => s.id)).toEqual([
+      'show-2',
+    ]);
+  });
+
+  it('names the show on a trial, and search finds it by show', async () => {
+    seed();
+    const trials = await fetchAndMap(
+      async () => ({
+        data: [
+          { id: 't-1', name: 'Saturday', show_id: 'show-1', show: { name: 'Fall Classic' } },
+          { id: 't-2', name: 'Saturday', show_id: 'show-2', show: { name: 'Winter Open' } },
+        ],
+        error: null,
+      }),
+      mapTrial
+    );
+    expect(trials.map(t => t.context)).toEqual(['Show: Fall Classic', 'Show: Winter Open']);
+    expect(trials.filter(t => matchesDeletedSearch(t, 'winter')).map(t => t.id)).toEqual(['t-2']);
+  });
+
+  it('gives a dog its breed, a person their email and a club its name, all searchable', async () => {
+    seed();
+    const [dog] = await fetchAndMap(
+      async () => ({ data: [{ id: 'd-1', name: 'Cooper', breed: 'Beagle' }], error: null }),
+      mapDog
+    );
+    expect(dog?.context).toBe('Beagle');
+    expect(matchesDeletedSearch(dog!, 'beagle')).toBe(true);
+
+    const [person] = await fetchAndMap(
+      async () => ({
+        data: [{ id: 'p-1', first_name: 'Ada', last_name: 'Lee', email: 'ada@example.com' }],
+        error: null,
+      }),
+      mapPerson
+    );
+    expect(person?.context).toBe('ada@example.com');
+    expect(matchesDeletedSearch(person!, 'example.com')).toBe(true);
+
+    const [club] = await fetchAndMap(
+      async () => ({ data: [{ id: 'club-1', name: 'Rocky Mountain K9' }], error: null }),
+      mapClub
+    );
+    expect(club?.name).toBe('Rocky Mountain K9');
+    expect(matchesDeletedSearch(club!, 'rocky')).toBe(true);
   });
 });

@@ -46,7 +46,8 @@ export const mapShow = (row: Row, lk?: DeletedRowLookups): DeletedEntity => {
 export const mapTrial = (row: Row, lk?: DeletedRowLookups): DeletedEntity => ({
   id: row.id,
   name: row.name || 'Unnamed Trial',
-  context: row.show?.name ? `Show: ${row.show.name}` : undefined,
+  // A deleted parent show comes back from the direct join as null: fall back to the recovered lookup.
+  context: row.show?.name ? `Show: ${row.show.name}` : placeContext(lk, { showId: row.show_id }),
   deleted_at: row.deleted_at,
   deleted_by_email: deleterOf(row, lk),
 });

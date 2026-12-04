@@ -150,8 +150,6 @@ export function useLauncherRows(
             ...(action.description ? [action.description] : []),
           ],
           icon: iconOf(ACTION_ICONS[action.icon]),
-          // LauncherRow renders this as the row's data-testid; e2e specs reference it by id
-          // (scripts/qa/e2e-testid-audit.allowlist).
           testId: `launcher-action-${action.id}`,
           ...optional('description', action.description),
           ...optional('disabledReason', disabledReason),

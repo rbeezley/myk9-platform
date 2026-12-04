@@ -4,8 +4,7 @@
  *
  * Every page-level action (Edit show, Edit trial, Add classes, ...) lives in the one launcher the
  * header's Actions button opens (the same panel as Search and Ctrl K), not in a button on the page.
- * Its rows are `option`s named by their label (plus any second line or badge), and each keeps its
- * `launcher-action-<id>` test id.
+ * Its rows are `option`s named by their label (plus any second line or badge).
  */
 
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -26,18 +25,13 @@ export async function openActionsMenu(page: Page): Promise<Locator> {
 
 /** Open the launcher and choose one row by its accessible name. */
 export async function chooseAction(page: Page, name: string | RegExp): Promise<void> {
-  const launcher = await openActionsMenu(page);
-  const item = launcher.getByRole('option', { name });
+  await openActionsMenu(page);
+  const item = launcherOption(page, name);
   await expect(item).toBeVisible();
   await item.click();
 }
 
-/**
- * Open the launcher and activate one action row. Callers pass `page.getByTestId('launcher-action-<id>')`
- * so the testid audit sees the id (scripts/qa/e2e-testid-audit.allowlist).
- */
-export async function chooseActionRow(page: Page, row: Locator): Promise<void> {
-  await openActionsMenu(page);
-  await expect(row).toBeVisible();
-  await row.click();
+/** One launcher row, found by its accessible name (its label plus any second line or badge). */
+export function launcherOption(page: Page, name: string | RegExp): Locator {
+  return page.getByTestId('launcher').getByRole('option', { name });
 }

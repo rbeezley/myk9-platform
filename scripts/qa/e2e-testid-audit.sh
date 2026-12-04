@@ -43,10 +43,7 @@
 # scripts/qa/e2e-testid-audit.allowlist: one tab-separated row per id,
 #   <id> TAB <producer path, repo-relative> TAB <template> TAB <reason>
 # where <template> is the exact template text the producer interpolates,
-# e.g. result-${opt.value}. A registration row has a template with no
-# interpolation: the exact source text that registers the id (e.g.
-# id: 'late-entry'), whose first quoted string must be the id's tail, so
-# renaming or removing the registration fails the audit. A row is honoured only while it is true: the
+# e.g. result-${opt.value}. A row is honoured only while it is true: the
 # producer file exists, contains "data-testid" and the template text
 # verbatim, the id matches the template (each ${...} = one or more
 # characters), some e2e file still references the id, and the id is not
@@ -78,7 +75,7 @@ AUDIT_ALLOWLIST="$SCRIPT_DIR/e2e-testid-audit.allowlist"
 AUDIT_PRODUCER_ROOT="$REPO_ROOT"
 
 if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
-  sed -n '2,70p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  sed -n '2,66p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
   exit 0
 fi
 
@@ -203,18 +200,11 @@ check_allowlist() {
       my $src;
       if (open(my $pf, "<", $path)) { local $/; $src = <$pf>; close $pf; }
       if (!defined $src) { $stale->("producer $producer does not exist"); next; }
+      if (index($src, "data-testid") < 0) { $stale->("producer $producer has no data-testid"); next; }
       if (index($src, $template) < 0) { $stale->("producer $producer no longer contains template $template"); next; }
-      if ($template =~ /\$\{/) {
-        if (index($src, "data-testid") < 0) { $stale->("producer $producer has no data-testid"); next; }
-        my $re = join "", map { /^\$\{/ ? ".+" : quotemeta($_) } split /(\$\{[^}]*\})/, $template;
-        if ($id !~ /^$re$/) { $stale->("id does not match template $template"); next; }
-      } else {
-        # Registration row: the template is the exact source text that registers the
-        # action, its first quoted string is the registered id, and the test id ends with it.
-        if ($template !~ /\x27([^\x27]+)\x27/) { $stale->("template $template has no \${...} interpolation and no quoted registration id"); next; }
-        my $reg = $1;
-        if ($id !~ /\Q$reg\E$/) { $stale->("id does not end with the registered id $reg"); next; }
-      }
+      if ($template !~ /\$\{/) { $stale->("template $template has no \${...} interpolation"); next; }
+      my $re = join "", map { /^\$\{/ ? ".+" : quotemeta($_) } split /(\$\{[^}]*\})/, $template;
+      if ($id !~ /^$re$/) { $stale->("id does not match template $template"); next; }
       if (!$ref{$id}) { $stale->("no e2e file references this id any more"); next; }
       if ($present{$id}) { $stale->("id is statically present; the row is redundant"); next; }
       print "ALLOW\t$id\n";
@@ -441,22 +431,6 @@ EOF
   run_one "chip-A\t$producer\tchip-\${v}\tok\nplain-id\t$producer\tplain-\${k}\tredundant\n"
   [[ "$rc" -eq 1 && "$out" == *'"plain-id": id is statically present'* ]] && r=0 || r=1
   check "row for a statically present id is STALE (redundant)" "$r"
-
-  cat > "$aapp/components/Reg.ts" <<'EOF'
-export const actions = [{ id: 'A' }, { id: 'B' }];
-EOF
-  local reg="app/src/components/Reg.ts"
-  run_one "chip-A\t$reg\t{ id: 'A' }\tregistered\n"
-  [[ "$rc" -eq 0 && "$out" == *"1 allowlisted"* ]] && r=0 || r=1
-  check "registration row whose id is still registered passes" "$r"
-
-  run_one "chip-A\t$reg\t{ id: 'Q' }\tregistration gone\n"
-  [[ "$rc" -eq 1 && "$out" == *"no longer contains template"* ]] && r=0 || r=1
-  check "registration row whose registration is gone is STALE" "$r"
-
-  run_one "chip-A\t$reg\t{ id: 'B' }\twrong registration\n"
-  [[ "$rc" -eq 1 && "$out" == *"id does not end with the registered id B"* ]] && r=0 || r=1
-  check "registration row for a different registered id is STALE" "$r"
 
   run_one "chip-A\t$producer\tchip-\${v}\n"
   [[ "$rc" -eq 1 && "$out" == *"expected 4 non-empty"* ]] && r=0 || r=1

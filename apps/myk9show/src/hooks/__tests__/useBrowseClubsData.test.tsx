@@ -117,14 +117,14 @@ describe('useBrowseClubsData signed-in readiness states', () => {
     expect(state.ensureClubsReady).toHaveBeenCalledWith();
   });
 
-  it('hides the saved clubs until the first sync settles (MYK9-2168)', () => {
+  it('renders cached clubs while a background refresh is still loading', () => {
     state.clubs = [club];
 
     const { result } = renderHook(() => useBrowseClubsData(), { wrapper: makeWrapper() });
 
-    expect(result.current.isLoading).toBe(true);
+    expect(result.current.isLoading).toBe(false);
     expect(result.current.hasError).toBe(false);
-    expect(result.current.clubs).toEqual([]);
+    expect(result.current.clubs).toEqual([club]);
     expect(getPublicDirectoryClubs).not.toHaveBeenCalled();
   });
 

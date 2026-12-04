@@ -50,16 +50,8 @@ export function useBrowseClubsData(): BrowseClubsData {
   const { userWithRoles } = useAuthContext();
   const { isGuest, isSignedIn, authLoading, principalKey } = useDirectoryViewer();
   // Only a signed-in viewer reads the replica (see the INTENT below).
-  const storedClubs = useClubStore(state => (isSignedIn ? state.clubs : NO_CLUBS));
+  const replicaClubs = useClubStore(state => (isSignedIn ? state.clubs : NO_CLUBS));
   const readiness = useClubStore(state => state.clubReadiness);
-  // MYK9-2168: the replica is device-wide, so right after a reload it can still hold
-  // what the previous account could see (a pending club the server hides from this
-  // viewer). Rows count only once this account's sync settled ('fresh'), or when
-  // offline, where the saved list is all there is (club names only; the next
-  // authenticated sync prunes it). Bounded exposure, accepted: a failed sync
-  // ('unavailable') or offline keeps showing the saved list, club names only; an
-  // unauthorized club cannot publish. Only 'loading' (nothing settled yet) hides it.
-  const replicaClubs = readiness === 'loading' ? NO_CLUBS : storedClubs;
   const ensureClubsReady = useClubStore(state => state.ensureClubsReady);
   const shows = useShowStore(state => state.shows);
 
@@ -94,7 +86,7 @@ export function useBrowseClubsData(): BrowseClubsData {
     ? true
     : isGuest
       ? guestRead.kind === 'loading'
-      : readiness === 'loading';
+      : readiness === 'loading' && replicaClubs.length === 0;
   const hasError = isGuest
     ? guestRead.kind === 'error'
     : isSignedIn && readiness === 'unavailable' && replicaClubs.length === 0;

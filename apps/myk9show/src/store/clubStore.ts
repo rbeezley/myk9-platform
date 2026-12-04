@@ -373,6 +373,27 @@ export const useClubStore = create<ClubStoreState>()((set, get) => ({
   },
 }));
 
+/**
+ * MYK9-2158 / MYK9-2168: the next sync must run in this session. A new account (or a
+ * sign-out) invalidates what the session last confirmed.
+ */
+export function markClubSessionStale(): void {
+  clubSessionIsFresh = false;
+}
+
+/** Sign-out: no account's clubs stay on the device; the next account syncs from empty. */
+export async function resetClubsOnSignOut(): Promise<void> {
+  clubSessionIsFresh = false;
+  try {
+    await replicatedClubsTable.resetForSignOut();
+    await useClubStore.getState().loadClubs();
+  } catch (error) {
+    logger.error('Could not clear the saved clubs on sign-out', 'clubs', {}, error as Error);
+  } finally {
+    useClubStore.setState({ clubReadiness: 'loading' });
+  }
+}
+
 /** Reset the session marker between isolated tests and browser sessions. */
 export function resetClubReadinessForTests(): void {
   clubSessionIsFresh = false;

@@ -24,7 +24,11 @@ import { supabase } from '@/services/database/supabaseClient';
 import { fetchKeysetPages } from './keysetPager';
 import { POSTGREST_MAX_ROWS } from './postgrestMaxRows';
 import { idScanEpoch, idScanKey, markIdScanCompleted, shouldRunIdScan } from './idScanCadence';
-import { readClubSyncPrincipal, writeClubSyncPrincipal } from './clubSyncPrincipal';
+import {
+  clearClubSyncPrincipal,
+  readClubSyncPrincipal,
+  writeClubSyncPrincipal,
+} from './clubSyncPrincipal';
 import { getSyncErrorMessage, isAbortSyncError } from './syncErrorUtils';
 
 /**
@@ -194,6 +198,24 @@ export class ReplicatedClubsTable extends ReplicatedTable<ReplicatedClub> {
     };
   }
 
+  /** Sign-out: no account's clubs stay on the device, except rows with unsent local work. */
+  async resetForSignOut(): Promise<void> {
+    await this.emptyReplica();
+    this._principalKnown = false;
+    this._forceFullSyncNext = true;
+  }
+
+  /** Delete every row without unsent work, the watermark and the stored account id. */
+  private async emptyReplica(signal?: AbortSignal): Promise<void> {
+    clearClubSyncPrincipal();
+    const cache = new SyncCacheWriter(this, signal);
+    await cache.deleteIfClean(await this.getAllLocalIds());
+    await this.updateSyncMetadata(
+      { lastFullSyncAt: 0, lastIncrementalSyncAt: 0, totalRows: 0, scopes: {} },
+      { scopeSyncedBy: null }
+    );
+  }
+
   async sync(_syncScopeId?: string, options?: Partial<SyncOptions>): Promise<SyncResult> {
     logger.log(`[${this.getTableName()}] Starting sync`);
 
@@ -216,12 +238,16 @@ export class ReplicatedClubsTable extends ReplicatedTable<ReplicatedClub> {
     const isAuthenticated = principalId !== null;
     // Any principal change forces a full resync — see the field comment
     // above for why, and why `_principalKnown` gates the first-ever call.
-    // MYK9-2158: after a reload memory is empty, so the persisted marker decides; a
-    // device that never recorded one syncs in full once.
-    const lastPrincipal = this._principalKnown ? this._lastPrincipalId : readClubSyncPrincipal();
-    const principalChanged = lastPrincipal !== principalId;
+    const principalChanged = this._principalKnown && this._lastPrincipalId !== principalId;
 
-    const forceFullSync = this._forceFullSyncNext || principalChanged;
+    // MYK9-2158 / MYK9-2168: an account other than the one that filled this device-wide
+    // replica (or none recorded) starts from an empty replica and a full sync. A
+    // signed-out sync never empties it (an unreadable session offline is not another
+    // account); sign-out does, explicitly.
+    const resetForNewAccount = principalId !== null && readClubSyncPrincipal() !== principalId;
+    if (resetForNewAccount) await this.emptyReplica(options?.signal);
+
+    const forceFullSync = this._forceFullSyncNext || principalChanged || resetForNewAccount;
 
     const adapter: SyncReplicatedTableAdapter<ClubRow, ReplicatedClub> = {
       ...this.getRowRefetchAdapter(),
@@ -262,7 +288,7 @@ export class ReplicatedClubsTable extends ReplicatedTable<ReplicatedClub> {
       this._forceFullSyncNext = false;
       this._lastPrincipalId = principalId;
       this._principalKnown = true;
-      writeClubSyncPrincipal(principalId);
+      if (principalId !== null) writeClubSyncPrincipal(principalId);
     }
 
     // MYK9-572: reconcile against RLS visibility. The incremental pull above

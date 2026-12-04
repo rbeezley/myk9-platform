@@ -78,6 +78,12 @@ describe('ReplicatedClubsTable', () => {
     const { databaseManager } = await import('@myk9/replication');
     await databaseManager.reset();
     localStorage.clear();
+    // The account that filled the replica: tests seed rows as this account unless they say otherwise.
+    localStorage.setItem('myk9:clubs:syncPrincipal', 'test-user');
+    const { supabase } = await import('@/services/database/supabaseClient');
+    vi.mocked(supabase.auth.getSession).mockResolvedValue({
+      data: { session: { user: { id: 'test-user' } } },
+    } as never);
 
     table = new ReplicatedClubsTable();
   });
@@ -1062,68 +1068,107 @@ describe('ReplicatedClubsTable', () => {
         expect(mockGt).toHaveBeenCalledWith('updated_at', new Date(0).toISOString());
       });
 
-      // MYK9-2158: a reload loses the in-memory principal, so a NEW table instance
-      // (the reloaded app) must still know the watermark belongs to another account.
-      it('forces a full sync after a reload when a different account earned the watermark', async () => {
+      // MYK9-2158 / MYK9-2168: the replica holds one account's clubs. After a reload a
+      // different account starts from an empty replica and a full sync, so a row only
+      // the previous account could see is gone and an old, never-changed club the new
+      // account can see arrives.
+      async function signInAs(id: string) {
         const { supabase } = await import('@/services/database/supabaseClient');
-        await table.updateSyncMetadata({ lastIncrementalSyncAt: Date.now() - 60000 });
-
         vi.mocked(supabase.auth.getSession).mockResolvedValueOnce({
-          data: { session: { user: { id: 'userA' } } },
+          data: { session: { user: { id } } },
         } as never);
-        mockSyncAndReconcile([], []);
+      }
+      const seedClub = (id: string, name: string) =>
+        table.set(id, { id, name, email: `${id}@club.com`, phone: '555-1111' });
+      const oldServerRow = (id: string, name: string) => ({
+        id,
+        name,
+        email: `${id}@club.com`,
+        phone: '555-1111',
+        updated_at: '2020-01-01T00:00:00.000Z',
+        deleted_at: null,
+      });
+
+      it("after a reload as another account: the first account's clubs are gone and the new one's old club arrives", async () => {
+        await signInAs('userA');
+        mockSyncAndReconcile([oldServerRow('club-a-only', 'A Only')], [{ id: 'club-a-only' }]);
         await table.sync();
         expect(localStorage.getItem('myk9:clubs:syncPrincipal')).toBe('userA');
+        expect(await table.get('club-a-only')).not.toBeNull();
+        await table.updateSyncMetadata({ lastIncrementalSyncAt: Date.now() - 60000 });
 
         const reloaded = new ReplicatedClubsTable();
-        vi.mocked(supabase.auth.getSession).mockResolvedValueOnce({
-          data: { session: { user: { id: 'userB' } } },
-        } as never);
-        const { mockGt } = mockSyncAndReconcile([], []);
+        await signInAs('userB');
+        const { mockGt } = mockSyncAndReconcile(
+          [oldServerRow('club-b-old', 'B Old')],
+          [{ id: 'club-b-old' }]
+        );
         await reloaded.sync();
 
         expect(mockGt).toHaveBeenCalledWith('updated_at', new Date(0).toISOString());
+        expect(await reloaded.get('club-a-only')).toBeNull();
+        expect(await reloaded.get('club-b-old')).not.toBeNull();
         expect(localStorage.getItem('myk9:clubs:syncPrincipal')).toBe('userB');
       });
 
-      it('keeps the incremental watermark after a reload for the same account', async () => {
-        const { supabase } = await import('@/services/database/supabaseClient');
-        // A non-empty replica, so only the principal marker can force the full pull.
-        await table.set('club-kept', {
-          id: 'club-kept',
-          name: 'Kept Club',
-          email: 'kept@club.com',
-          phone: '555-1111',
-        });
+      it('after a reload as the same account: rows stay and the sync is incremental', async () => {
+        await signInAs('userA');
+        mockSyncAndReconcile([oldServerRow('club-kept', 'Kept Club')], [{ id: 'club-kept' }]);
+        await table.sync();
         await table.updateSyncMetadata({ lastIncrementalSyncAt: Date.now() - 60000 });
 
-        vi.mocked(supabase.auth.getSession).mockResolvedValueOnce({
-          data: { session: { user: { id: 'userA' } } },
-        } as never);
-        mockSyncAndReconcile([], [{ id: 'club-kept' }]);
-        await table.sync();
-
         const reloaded = new ReplicatedClubsTable();
-        vi.mocked(supabase.auth.getSession).mockResolvedValueOnce({
-          data: { session: { user: { id: 'userA' } } },
-        } as never);
+        await signInAs('userA');
         const { mockGt } = mockSyncAndReconcile([], [{ id: 'club-kept' }]);
         await reloaded.sync();
 
         expect(mockGt).not.toHaveBeenCalledWith('updated_at', new Date(0).toISOString());
+        expect(await reloaded.get('club-kept')).not.toBeNull();
       });
 
-      it('syncs in full once when no principal was ever recorded, and stores no rows with it', async () => {
-        const { supabase } = await import('@/services/database/supabaseClient');
+      it('with no recorded account the replica is emptied once, then synced in full', async () => {
+        localStorage.removeItem('myk9:clubs:syncPrincipal');
+        await seedClub('club-unknown', 'Unknown Filler');
         await table.updateSyncMetadata({ lastIncrementalSyncAt: Date.now() - 60000 });
-        vi.mocked(supabase.auth.getSession).mockResolvedValueOnce({
-          data: { session: { user: { id: 'userA' } } },
-        } as never);
+        await signInAs('userA');
         const { mockGt } = mockSyncAndReconcile([], []);
         await table.sync();
 
         expect(mockGt).toHaveBeenCalledWith('updated_at', new Date(0).toISOString());
+        expect(await table.get('club-unknown')).toBeNull();
         expect(localStorage.getItem('myk9:clubs:syncPrincipal')).toBe('userA');
+      });
+
+      it('an unreadable session (offline) never empties the replica', async () => {
+        const { supabase } = await import('@/services/database/supabaseClient');
+        await seedClub('club-kept', 'Kept Club');
+        localStorage.setItem('myk9:clubs:syncPrincipal', 'userA');
+        vi.mocked(supabase.auth.getSession).mockResolvedValueOnce({
+          data: { session: null },
+        } as never);
+        mockSyncAndReconcile([], []);
+        await table.sync();
+
+        expect(await table.get('club-kept')).not.toBeNull();
+        expect(localStorage.getItem('myk9:clubs:syncPrincipal')).toBe('userA');
+      });
+
+      it('sign-out empties the replica and forgets the account, but keeps unsent local work', async () => {
+        await seedClub('club-synced', 'Synced');
+        await table.updateSyncMetadata({ lastIncrementalSyncAt: Date.now() - 60000 });
+        localStorage.setItem('myk9:clubs:syncPrincipal', 'userA');
+        const unsent = await table.createClub({
+          name: 'Unsent',
+          email: 'u@club.com',
+          phone: '1',
+        });
+        // The seeded row counts as synced: only the created one has unsent work.
+        await table.resetForSignOut();
+
+        expect(await table.get('club-synced')).toBeNull();
+        expect(await table.get(unsent.id)).not.toBeNull();
+        expect(localStorage.getItem('myk9:clubs:syncPrincipal')).toBeNull();
+        expect((await table.getSyncMetadata())?.lastIncrementalSyncAt ?? 0).toBe(0);
       });
 
       // MYK9-572 round 4 (P3-4): a failed sync must not consume the pending

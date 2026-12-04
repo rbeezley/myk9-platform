@@ -4,6 +4,7 @@ import { useTrialStore } from '@/store/trialStore';
 import { useClassStore } from '@/store/classStore';
 import { useEntryStore } from '@/store/entryStore';
 import { useClubStore } from '@/store/clubStore';
+import { useClubAccountReset } from '@/hooks/useClubAccountReset';
 
 /**
  * Subscribes all replicated Zustand stores to their IndexedDB tables.
@@ -16,6 +17,7 @@ import { useClubStore } from '@/store/clubStore';
  */
 export function useStoreSubscriptions() {
   const initialized = useRef(false);
+  useClubAccountReset();
 
   useEffect(() => {
     // Guard against StrictMode double-invocation

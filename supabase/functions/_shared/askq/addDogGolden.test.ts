@@ -29,7 +29,7 @@ const { systemPrompt, guides } = buildGuidesPrompt({
 
 const STEP_1 = 'Go to **My Dogs** in the navigation.';
 const STEP_2 =
-  'Open **Actions** → **Add Dog**. (Before you have any dogs, the page shows an **Add Dog** button instead.) The panel opens on the **Registration** tab.';
+  'Open **Actions** at the top of the page and choose **Add dog**. (Before you have any dogs, the page shows an **Add Dog** button instead.) The panel opens on the **Registration** tab.';
 // The guide puts a screenshot between steps 4 and 5, so the six steps are two list blocks.
 const STEPS_1_TO_4 = blockIdFor(
   'exhibitor-guide',
@@ -59,7 +59,7 @@ describe('MYK9-2472 "How do I add my dog?" (exhibitor, guides source)', () => {
     expect(parsed.escalation).toBeNull();
     expect(parsed.blockNotes).toEqual([]);
     expect(parsed.answerText).toMatch(
-      /^From the Exhibitor Guide:\n\n1\. Go to My Dogs in the navigation\.\n2\. Open Actions → Add Dog\. \(Before you have any dogs, the page shows an Add Dog button instead\.\) The panel opens on the Registration tab\.\n3\. Choose the Registration Organization/
+      /^From the Exhibitor Guide:\n\n1\. Go to My Dogs in the navigation\.\n2\. Open Actions at the top of the page and choose Add dog\. \(Before you have any dogs, the page shows an Add Dog button instead\.\) The panel opens on the Registration tab\.\n3\. Choose the Registration Organization/
     );
     for (const step of [
       '4. Otherwise, fill in',

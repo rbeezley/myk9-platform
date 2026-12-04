@@ -73,7 +73,7 @@ If this is your first time, you'll need an account before entering a show.
 Before entering a show, your dog needs a profile in your account.
 
 1. Go to **My Dogs** in the navigation.
-2. Open **Actions** → **Add Dog**. (Before you have any dogs, the page shows an **Add Dog** button instead.) The panel opens on the **Registration** tab.
+2. Open **Actions** at the top of the page and choose **Add dog**. (Before you have any dogs, the page shows an **Add Dog** button instead.) The panel opens on the **Registration** tab.
 3. Choose the **Registration Organization**, type the **Registration Number**, and click **Find dog**. If the dog is already in myK9Show, you are offered that dog instead of a second copy. If the number belongs to a dog you cannot see, you are told it is already registered to another dog. Contact the show secretary.
 4. Otherwise, fill in the **Registered Name** and **Registered Breed** (the other registration fields are optional), then click **Save and continue**.
 
@@ -131,7 +131,7 @@ _Step 4 — Receipt:_
 9. After payment, you're returned to myK9Show with **Entry Submitted Successfully!** and your confirmation number.
 10. Your entry starts as **Pending review** — it moves to **Accepted** once the secretary reviews it.
 
-**Entered the wrong class?** Leaving a class and entering another are separate steps. On **My Shows**, use **Pull or withdraw…** on the class row (Section 9), then **Actions → Add Entry** for the show to pick the right class. **Actions → Change handler or jump height** edits only those two things. If the entry deadline has passed, use **Message the show secretary** (also under **Actions**) to contact the secretary.
+**Entered the wrong class?** Leaving a class and entering another are separate steps. On **My Shows**, use **Pull or withdraw…** on the class row (Section 9), then the show's **Actions → Add entry** to pick the right class. **Actions → Change handler or jump height** edits only those two things. If the entry deadline has passed, use **Message the show secretary** (also under **Actions**) to contact the secretary.
 
 ### Waitlists are free
 
@@ -152,7 +152,7 @@ Go to **My Shows** in the navigation to see all your entries. The page is one co
 ![E-09: My Shows — entry with Pending review status](../screenshots/E-09.png)
 ![E-10: My Shows — entry with Accepted status](../screenshots/E-10.png)
 
-Each show has an **Actions** menu (on a phone, the **…** button): **Add entry**, **Change handler or jump height**, **Receipts**, **Add to calendar**, **Message the show secretary** and **View show page**. Items that do not apply to that show are left out.
+Each show on **My Shows** has its own **Actions** menu (on a phone, the **…** button), separate from the search bar at the top of the page: **Add entry**, **Change handler or jump height**, **Receipts**, **Add to calendar**, **Message the show secretary** and **View show page**. Items that do not apply to that show are left out.
 
 **Status meanings:**
 
@@ -287,7 +287,7 @@ To print a receipt, use the **Receipt** link on the row — it opens **My Shows*
 
 1. Go to **My Dogs** in the navigation.
 2. Click a dog's name → the detail page opens.
-3. Open the **Actions** menu at the top → **Edit dog** → update any field → click **Save Changes**.
+3. Open **Actions** at the top of the page and choose **Edit dog** → update any field → click **Save Changes**.
 
 Fields you can update include call name, breed, sex, date of birth, color, height, weight, microchip number, and the AKC or UKC registration. The dog's registered name and registration number live in its registration, which is edited from the same panel.
 

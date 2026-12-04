@@ -36,7 +36,7 @@ export interface OperatorAlertPage {
   /** When the reminder was claimed. Not proof it went out: see `reminder`. */
   remindedAt: string | null;
   /** The reminder's recorded result (page_detail.reminder), or null when none was recorded. */
-  reminder: { at: string | null; accepted: number } | null;
+  reminder: { at: string | null; accepted: number; attempts: number } | null;
   accepted: number;
   failed: number;
   devices: number;
@@ -57,6 +57,8 @@ export interface OperatorAlertRow {
   urgent?: boolean | null;
   page_state?: string | null;
   page_attempts?: number | null;
+  /** The database's count of reminder claims; the cap is enforced on this. */
+  reminder_attempts?: number | null;
   paged_at?: string | null;
   reminded_at?: string | null;
   page_detail?: unknown;

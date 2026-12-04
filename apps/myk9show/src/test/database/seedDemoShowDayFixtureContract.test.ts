@@ -39,7 +39,10 @@ const RETIRED_SHOW = 'dededede-0000-0000-0000-000000000014';
 // the ACL still come from the MYK9-731 migration, which CREATE OR REPLACE leaves in place.
 const restoreFn = stripSqlComments(
   readFileSync(
-    join(repoRoot, 'supabase/migrations/20261101221700_myk9_1595_fixture_retire_and_name.sql'),
+    join(
+      repoRoot,
+      'supabase/migrations/20261204052300_myk9_2651_unpublish_kept_stale_fixtures.sql'
+    ),
     'utf8'
   )
 );
@@ -89,9 +92,16 @@ describe('seed-demo show-day fixture (MYK9-731)', () => {
     expect(seed.indexOf(CALL)).toBeGreaterThan(guard);
   });
 
-  it('never updates or deletes an existing row', () => {
+  it('never deletes an existing row and changes only fixture-range show status', () => {
     expect(restoreBody.length).toBeGreaterThan(1000);
-    expect(restoreBody).not.toMatch(/\bUPDATE\s+public\./);
+    // MYK9-2651: the one allowed write to an existing row is unlisting an earlier
+    // fixture (status to draft) on the mint path; every other row stays untouched.
+    const updates = [...restoreBody.matchAll(/\bUPDATE\s+public\.\w+[\s\S]*?;/g)].map(m =>
+      m[0].replace(/\s+/g, ' ')
+    );
+    expect(updates).toEqual([
+      `UPDATE public.shows SET status = 'draft' WHERE id >= ${RANGE_LOW} AND id < ${RANGE_HIGH} AND status IN ('published', 'upcoming', 'in_progress', 'completed');`,
+    ]);
     expect(restoreBody).not.toMatch(/\bDELETE\s+FROM\b/);
     expect(restoreBody).not.toMatch(/ON CONFLICT/);
     expect(restoreBody).not.toMatch(/EXECUTE\s/);

@@ -13,7 +13,7 @@ import type { OperatorAlert } from './operatorAlertsTypes';
 export const OPERATOR_ALERTS_QUERY_KEY = ['admin', 'system-health', 'operator-alerts'] as const;
 
 const ALERT_COLUMNS =
-  'id, created_at, source, severity, title, detail, dedupe_key, resolved_at, resolved_by, urgent, page_state, page_attempts, paged_at, reminded_at, page_detail' as const;
+  'id, created_at, source, severity, title, detail, dedupe_key, resolved_at, resolved_by, urgent, page_state, page_attempts, paged_at, reminded_at, reminder_attempts, page_detail' as const;
 
 async function fetchUnresolvedOperatorAlerts(): Promise<OperatorAlert[]> {
   const { data, error } = await supabase

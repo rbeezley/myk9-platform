@@ -38,6 +38,8 @@ export interface PageCounts {
 
 export interface ReminderDetail extends PageCounts {
   at: string;
+  /** Reminder attempts so far, this one included (the row's reminder_attempts). */
+  attempts?: number;
 }
 
 export interface PageDetail extends PageCounts {

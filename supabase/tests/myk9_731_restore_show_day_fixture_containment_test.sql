@@ -174,9 +174,21 @@ BEGIN
 
   SELECT string_agg(b.tbl || ' ' || b.id, ', ') INTO v_changed
   FROM snap_before b JOIN pg_temp.snapshot() a ON a.tbl = b.tbl AND a.id = b.id
-  WHERE a.rec IS DISTINCT FROM b.rec;
+  WHERE (CASE WHEN a.tbl = 'shows' AND a.id = (SELECT show_id FROM old_fixture)
+              THEN a.rec - 'status' - 'updated_at' - 'version' ELSE a.rec END)
+        IS DISTINCT FROM
+        (CASE WHEN b.tbl = 'shows' AND b.id = (SELECT show_id FROM old_fixture)
+              THEN b.rec - 'status' - 'updated_at' - 'version' ELSE b.rec END);
   IF v_changed IS NOT NULL THEN
     RAISE EXCEPTION 'FAIL 7.2 the restore changed existing rows: %', v_changed;
+  END IF;
+  -- MYK9-2651: the one intended change to an existing row is unlisting the old
+  -- fixture (status plus trigger-maintained metadata, compared out above).
+  IF (SELECT status FROM public.shows WHERE id = (SELECT show_id FROM old_fixture)) IS DISTINCT FROM 'draft' THEN
+    RAISE EXCEPTION 'FAIL 7.2b the old fixture is still publicly listed after the replacement was minted';
+  END IF;
+  IF (SELECT status FROM public.shows WHERE id = v_new) IS DISTINCT FROM 'published' THEN
+    RAISE EXCEPTION 'FAIL 7.2b the replacement fixture is not published';
   END IF;
 
   SELECT string_agg(b.tbl || ' ' || b.id, ', ') INTO v_missing

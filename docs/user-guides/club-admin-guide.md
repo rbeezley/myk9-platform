@@ -57,7 +57,7 @@ Your club profile holds the information that flows into every show your club hos
 
 1. Sign in with your Club Admin account.
 2. In the sidebar, open **My Club**. Your club's page opens.
-3. Open the **Actions** menu at the top → **Edit club**. The panel has three tabs: **Basic Info**, **Contact** and **Premium**.
+3. Open **Actions** at the top of the page and choose **Edit club**. The panel has three tabs: **Basic Info**, **Contact** and **Premium**.
 4. Review each field:
    - **Club Name** (as it appears on AKC paperwork), **Description**, **Club Type** and **Founded** on **Basic Info**
    - **AKC club number**, **UKC club number** and **ASCA club number** on **Basic Info** (enter at least one; these need an internet connection)
@@ -72,7 +72,7 @@ Changes take effect immediately on all future shows. Existing shows that have al
 
 ## Section 2 — Your Club's Shows
 
-The **Shows** page lists every show your club is hosting or has hosted. To start a new show for your club, open your club's page and use **Actions** → **Add Show for this club**.
+The **Shows** page lists every show your club is hosting or has hosted. To start a new show for your club, open your club's page and use **Actions → Add show for this club**.
 
 1. In the sidebar, open **My Club**, then **Our Shows**. (**Browse** opens every show you can see, with tabs for Shows and Dogs.) Your club's page also lists them under **Upcoming Shows** and **Past Shows**.
 2. Each show card displays the show name, dates, and entry status.
@@ -93,20 +93,20 @@ Publish is refused until every line is gone, and the refusal names what is missi
 
 **You manage your club's shows.** Opening one of your club's shows gives you the same four tabs a secretary gets, and each tab is a real page with its own address, not a panel:
 
-| Tab             | What you can do there                                                                                                                                                                 |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Overview**    | The show home: the schedule, each class's work and checklist, trials and classes (add, edit, delete); Add Trial, Select classes and the show tools are in the header **Actions** menu |
-| **Entry Forms** | Approve entries, record payments, handle pulls, refunds, move-ups and the waitlist                                                                                                    |
-| **Finish**      | What is left after the classes: judges' initials, submit results to the registry, then close the show. Classes are posted on Show Desk                                                |
-| **Reports**     | Print any of the show's reports, grouped by **Before the show**, **During the show**, **After the show**, and **Anytime**                                                             |
+| Tab             | What you can do there                                                                                                                                                                   |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Overview**    | The show home: the schedule, each class's work and checklist, trials and classes (add, edit, delete); Add trial, Select classes and the show tools are under **Actions** in the top bar |
+| **Entry Forms** | Approve entries, record payments, handle pulls, refunds, move-ups and the waitlist                                                                                                      |
+| **Finish**      | What is left after the classes: judges' initials, submit results to the registry, then close the show. Classes are posted on Show Desk                                                  |
+| **Reports**     | Print any of the show's reports, grouped by **Before the show**, **During the show**, **After the show**, and **Anytime**                                                               |
 
-The **Actions** menu in the top bar has **Edit show**, which opens the show's edit panel. It appears only for shows you manage; it does not expand your permissions.
+**Actions** in the top bar has **Edit show**, which opens the show's edit panel. It appears only for shows you manage; it does not expand your permissions.
 
 **Three jobs stay with the trial secretary:**
 
-- **Typing in entries on someone's behalf.** **Add entry** (Actions menu) and **Add late entry** (Entry Forms → More) are shown to you greyed out, with the reason **"Trial secretary access only"** — visible, so you can see they exist, but not yours to use.
+- **Typing in entries on someone's behalf.** **Add entry** and **Add late entry** (both under **Actions**) are shown to you greyed out, with the reason **"Trial secretary access only"** — visible, so you can see they exist, but not yours to use.
 - **Entering scores from paper.** **Enter results from scoresheet**, on the Overview class panel, is greyed out for the same reason. Scoring belongs to the judge and the secretary; you can read every score on the Results tab.
-- **Volunteer scheduling.** **Open volunteer scheduling** in the show's Actions menu (Show logistics → Volunteers) is greyed out for the same reason; the scheduling page itself is the secretary's.
+- **Volunteer scheduling.** **Volunteers** under **Actions**, which goes straight to volunteer scheduling, is greyed out for the same reason; the scheduling page itself is the secretary's.
 
 If you follow a link into one of those pages anyway, you land on a page that says **"Trial secretary access only"** and explains why, with a way back — not a dead end.
 

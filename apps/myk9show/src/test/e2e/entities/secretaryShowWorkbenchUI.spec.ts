@@ -52,7 +52,7 @@ test.describe('Secretary show management UI', () => {
     await expect(page.getByRole('tab')).toHaveText([
       /^Show Desk/,
       /^Entry Forms/,
-      /^Results/,
+      /^Finish/,
       /^Reports/,
       /^Details/,
     ]);
@@ -78,6 +78,8 @@ test.describe('Secretary show management UI', () => {
     const toolsMenu = await openToolsMenu(page);
     // MYK9-954: Add entries moved to the Entries tab; the launcher lists every action in one panel.
     await expect(launcherAction(page, 'show-tool-incident-log')).toBeVisible();
+    await expect(toolsMenu.getByRole('group', { name: 'Show day' })).toBeVisible();
+    await expect(toolsMenu.getByRole('group', { name: 'Show logistics' })).toBeVisible();
     await expect(toolsMenu.getByRole('option', { name: /Message Show/i })).toHaveCount(0);
     await expect(toolsMenu.getByRole('option', { name: /Add entries/i })).toHaveCount(0);
     await page.keyboard.press('Escape');

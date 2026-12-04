@@ -14375,6 +14375,7 @@ export type Database = {
           p_entry_fee: number
           p_exhibitor_id: string
           p_handler_id: string
+          p_handler_name?: string
           p_jump_height: string
           p_junior_fee_declared?: boolean
           p_payment_intent_id: string
@@ -14620,6 +14621,7 @@ export type Database = {
           p_dog_id: string
           p_exhibitor_id: string
           p_handler_id: string
+          p_handler_name?: string
           p_submission_source: string
         }
         Returns: {

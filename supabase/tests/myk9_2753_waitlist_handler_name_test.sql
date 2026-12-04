@@ -5,6 +5,8 @@
 --   C1 dog 401 joins by add_to_waitlist with a typed name, no handler id
 --   C2 dog 402 joins by add_to_waitlist with the owner as handler id and no typed name
 --   C3 dog 403 is a paid cart line with a typed name that the full class turns away
+--   C4 (limit two, one taken) and C5 (limit one, full): dog 404 is entered in both by one
+--      submit_show_entries call (a mixed non-card submission) with a typed name
 -- Then each class gets a second spot and each wait-list row is offered
 -- (promote_waitlist_entry_internal), which creates the entry the claim pays (MYK9-2681).
 --
@@ -17,7 +19,13 @@
 -- N7 owner handles: the offered entry keeps handler_id and gets no name (unchanged)
 -- N8 the paid-path wait-list row's offered entry carries the typed name
 -- N9 wiring: the 5-argument add_to_waitlist is gone; the 6-argument one is SECURITY DEFINER,
---    executable by authenticated and service_role, not anon
+--    executable by authenticated and service_role, not anon. evaluate_entry_capacity and
+--    create_online_paid_entry each have only their new signature, executable by service_role
+--    alone
+-- N10 a reused row keeps its name: a later submit_show_entries for the same exhibitor and dog,
+--    naming another handler, returns the same waiting row with its original name
+-- N11 the mixed submission enters C4 and waitlists C5; the C5 row has the typed name
+-- N12 the C5 row's offered entry carries the typed name
 --
 -- All fixtures roll back. Run with psql -X -v ON_ERROR_STOP=1 after migrations.
 -- Runs in CI (scripts/qa/run-behavioral-sql-tests.sh) or locally with `pnpm qa:sql-local`.
@@ -116,17 +124,21 @@ INSERT INTO public.classes (id, trial_id, name, element, level, status, status_s
 VALUES
   (pg_temp.id('301'), pg_temp.id('201'), 'Interior Novice A', 'Interior', 'Novice', 'upcoming', 'manual', 30, 1, true),
   (pg_temp.id('302'), pg_temp.id('201'), 'Container Novice A', 'Container', 'Novice', 'upcoming', 'manual', 30, 1, true),
-  (pg_temp.id('303'), pg_temp.id('201'), 'Exterior Novice A', 'Exterior', 'Novice', 'upcoming', 'manual', 30, 1, true);
+  (pg_temp.id('303'), pg_temp.id('201'), 'Exterior Novice A', 'Exterior', 'Novice', 'upcoming', 'manual', 30, 1, true),
+  (pg_temp.id('304'), pg_temp.id('201'), 'Buried Novice A', 'Buried', 'Novice', 'upcoming', 'manual', 30, 2, true),
+  (pg_temp.id('305'), pg_temp.id('201'), 'Handler Discrimination Novice A', 'Handler Discrimination', 'Novice', 'upcoming', 'manual', 30, 1, true);
 
 INSERT INTO public.dogs (id, name, call_name, breed, status, owner_id)
 VALUES (pg_temp.id('401'), 'MYK9-2753 Dog 1', 'Uno', 'Beagle', 'active', pg_temp.id('011')),
        (pg_temp.id('402'), 'MYK9-2753 Dog 2', 'Dos', 'Beagle', 'active', pg_temp.id('011')),
        (pg_temp.id('403'), 'MYK9-2753 Dog 3', 'Tres', 'Beagle', 'active', pg_temp.id('011')),
+       (pg_temp.id('404'), 'MYK9-2753 Dog 4', 'Cuatro', 'Beagle', 'active', pg_temp.id('011')),
        (pg_temp.id('409'), 'MYK9-2753 Dog 9', 'Nueve', 'Beagle', 'active', pg_temp.id('013'));
 INSERT INTO public.dog_registrations (dog_id, organization, registration_number, is_primary)
 VALUES (pg_temp.id('401'), 'UKC', 'UKC27530001', true),
        (pg_temp.id('402'), 'UKC', 'UKC27530002', true),
        (pg_temp.id('403'), 'UKC', 'UKC27530003', true),
+       (pg_temp.id('404'), 'UKC', 'UKC27530004', true),
        (pg_temp.id('409'), 'UKC', 'UKC27530009', true);
 
 -- Dog 409 fills every class.
@@ -134,7 +146,11 @@ INSERT INTO public.entries (id, show_id, trial_id, class_id, dog_id, handler_id,
                             payment_status, entry_fee)
 SELECT pg_temp.id('5' || right(c, 2)), pg_temp.id('101'), pg_temp.id('201'), pg_temp.id(c),
        pg_temp.id('409'), pg_temp.id('013'), 'confirmed', 'pending', 30
-FROM unnest(ARRAY['301', '302', '303']) AS c;
+FROM unnest(ARRAY['301', '302', '303', '304', '305']) AS c;
+
+-- The exhibitor's enrollment, for submit_show_entries.
+INSERT INTO public.enrollments (id, show_id, handler_id)
+VALUES (pg_temp.id('801'), pg_temp.id('101'), pg_temp.id('011'));
 
 DO $$
 BEGIN
@@ -177,6 +193,54 @@ SELECT pg_temp.expect_eq(
   (SELECT count(*)::text FROM public.waitlist_entries w WHERE w.dog_id = pg_temp.id('403')),
   '0', 'N4 the refused join wrote no row');
 
+-- ---------------------------------------------------------------------------
+-- N10-N11: submit_show_entries as the exhibitor (a non-card submission)
+-- ---------------------------------------------------------------------------
+DO $$
+DECLARE
+  v_before uuid := (pg_temp.wl('401', '301')).id;
+  v_result jsonb;
+BEGIN
+  v_result := public.submit_show_entries(
+    pg_temp.id('101'), pg_temp.id('801'),
+    jsonb_build_array(jsonb_build_object(
+      'dog_id', pg_temp.id('401'), 'class_id', pg_temp.id('301'),
+      'handler_name', 'Different Person')),
+    pg_temp.id('901'), 'check');
+  PERFORM pg_temp.expect_eq(
+    (v_result->'outcomes'->0->>'outcome') || ' / '
+      || ((v_result->'outcomes'->0->>'waitlist_entry_id')::uuid = v_before)::text,
+    'waitlisted / true', 'N10 the later submission reuses the waiting row');
+END;
+$$;
+SELECT pg_temp.expect_eq(
+  (SELECT count(*)::text || ' / ' || max(w.handler_name) FROM public.waitlist_entries w
+    WHERE w.dog_id = pg_temp.id('401') AND w.class_id = pg_temp.id('301')),
+  '1 / Johnny Smith', 'N10 the reused row keeps its original name');
+
+DO $$
+DECLARE
+  v_result jsonb;
+BEGIN
+  v_result := public.submit_show_entries(
+    pg_temp.id('101'), pg_temp.id('801'),
+    jsonb_build_array(
+      jsonb_build_object('dog_id', pg_temp.id('404'), 'class_id', pg_temp.id('304'),
+                         'handler_name', 'Mixed Typed'),
+      jsonb_build_object('dog_id', pg_temp.id('404'), 'class_id', pg_temp.id('305'),
+                         'handler_name', 'Mixed Typed')),
+    pg_temp.id('902'), 'check');
+  PERFORM pg_temp.expect_eq(
+    (SELECT string_agg(o->>'class_id' || '=' || (o->>'outcome'), ', ' ORDER BY o->>'class_id')
+       FROM jsonb_array_elements(v_result->'outcomes') o),
+    pg_temp.id('304')::text || '=created, ' || pg_temp.id('305')::text || '=waitlisted',
+    'N11 the mixed submission enters the open class and waitlists the full one');
+END;
+$$;
+SELECT pg_temp.expect_eq(
+  (SELECT w.handler_name FROM pg_temp.wl('404', '305') w),
+  'Mixed Typed', 'N11 the waitlisted line''s typed name is on the wait-list row');
+
 SELECT set_config('request.jwt.claim.sub', '', true);
 SELECT set_config('request.jwt.claims', '', true);
 
@@ -213,12 +277,13 @@ SELECT pg_temp.expect_eq(
 -- N6-N8: a spot opens and each row is offered
 -- ---------------------------------------------------------------------------
 UPDATE public.classes SET max_entries = 2
- WHERE id IN (pg_temp.id('301'), pg_temp.id('302'), pg_temp.id('303'));
+ WHERE id IN (pg_temp.id('301'), pg_temp.id('302'), pg_temp.id('303'), pg_temp.id('305'));
 
 SET LOCAL ROLE service_role;
 SELECT public.promote_waitlist_entry_internal((pg_temp.wl('401', '301')).id);
 SELECT public.promote_waitlist_entry_internal((pg_temp.wl('402', '302')).id);
 SELECT public.promote_waitlist_entry_internal((pg_temp.wl('403', '303')).id);
+SELECT public.promote_waitlist_entry_internal((pg_temp.wl('404', '305')).id);
 RESET ROLE;
 
 SELECT pg_temp.expect_eq(
@@ -242,12 +307,21 @@ SELECT pg_temp.expect_eq(
     WHERE w.dog_id = pg_temp.id('403') AND w.class_id = pg_temp.id('303')),
   'Jane Typed', 'N8 the paid-path row''s offered entry carries the typed name');
 
+SELECT pg_temp.expect_eq(
+  (SELECT e.handler
+     FROM public.entries e
+     JOIN public.waitlist_entries w ON w.promoted_entry_id = e.id
+    WHERE w.dog_id = pg_temp.id('404') AND w.class_id = pg_temp.id('305')),
+  'Mixed Typed', 'N12 the mixed submission''s offered entry carries the typed name');
+
 -- ---------------------------------------------------------------------------
 -- N9: wiring
 -- ---------------------------------------------------------------------------
 DO $$
 DECLARE
   v_add constant text := 'public.add_to_waitlist(uuid, uuid, uuid, uuid, text, text)';
+  v_eval constant text := 'public.evaluate_entry_capacity(uuid, uuid, uuid, uuid, text, boolean, text)';
+  v_paid constant text := 'public.create_online_paid_entry(uuid, uuid, uuid, numeric, text, text, text, timestamptz, uuid, uuid, uuid, boolean, text)';
 BEGIN
   IF to_regprocedure('public.add_to_waitlist(uuid, uuid, uuid, uuid, text)') IS NOT NULL THEN
     RAISE EXCEPTION 'FAIL N9 the 5-argument add_to_waitlist still exists';
@@ -261,6 +335,20 @@ BEGIN
     RAISE EXCEPTION 'FAIL N9 add_to_waitlist grants are wrong';
   END IF;
   RAISE NOTICE 'PASS N9 add_to_waitlist(6 args) runs as definer, executable by authenticated, not anon';
+
+  IF to_regprocedure('public.evaluate_entry_capacity(uuid, uuid, uuid, uuid, text, boolean)') IS NOT NULL
+     OR to_regprocedure('public.create_online_paid_entry(uuid, uuid, uuid, numeric, text, text, text, timestamptz, uuid, uuid, uuid, boolean)') IS NOT NULL THEN
+    RAISE EXCEPTION 'FAIL N9 an old evaluate_entry_capacity or create_online_paid_entry signature still exists';
+  END IF;
+  IF has_function_privilege('anon', v_eval, 'EXECUTE')
+     OR has_function_privilege('authenticated', v_eval, 'EXECUTE')
+     OR NOT has_function_privilege('service_role', v_eval, 'EXECUTE')
+     OR has_function_privilege('anon', v_paid, 'EXECUTE')
+     OR has_function_privilege('authenticated', v_paid, 'EXECUTE')
+     OR NOT has_function_privilege('service_role', v_paid, 'EXECUTE') THEN
+    RAISE EXCEPTION 'FAIL N9 evaluate_entry_capacity or create_online_paid_entry grants are wrong';
+  END IF;
+  RAISE NOTICE 'PASS N9 evaluate_entry_capacity and create_online_paid_entry: new signatures, service_role only';
 END;
 $$;
 

@@ -155,15 +155,15 @@ select pg_temp.expect('exactly one create_online_paid_entry overload exists',
   '1');
 select pg_temp.expect('anon cannot execute create_online_paid_entry',
   has_function_privilege('anon',
-    'public.create_online_paid_entry(uuid, uuid, uuid, numeric, text, text, text, timestamptz, uuid, uuid, uuid, boolean)',
+    'public.create_online_paid_entry(uuid, uuid, uuid, numeric, text, text, text, timestamptz, uuid, uuid, uuid, boolean, text)',
     'EXECUTE')::text, 'false');
 select pg_temp.expect('authenticated cannot execute create_online_paid_entry',
   has_function_privilege('authenticated',
-    'public.create_online_paid_entry(uuid, uuid, uuid, numeric, text, text, text, timestamptz, uuid, uuid, uuid, boolean)',
+    'public.create_online_paid_entry(uuid, uuid, uuid, numeric, text, text, text, timestamptz, uuid, uuid, uuid, boolean, text)',
     'EXECUTE')::text, 'false');
 select pg_temp.expect('service_role can execute create_online_paid_entry',
   has_function_privilege('service_role',
-    'public.create_online_paid_entry(uuid, uuid, uuid, numeric, text, text, text, timestamptz, uuid, uuid, uuid, boolean)',
+    'public.create_online_paid_entry(uuid, uuid, uuid, numeric, text, text, text, timestamptz, uuid, uuid, uuid, boolean, text)',
     'EXECUTE')::text, 'true');
 
 set local role service_role;

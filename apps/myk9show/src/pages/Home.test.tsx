@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from '@/test/utils/testUtils';
 import Home from './Home';
@@ -30,8 +30,9 @@ vi.mock('@/components/landing/lifecycle/ClubOnboarding', () => ({
   },
 }));
 
-// The landing page loads the fee read and the club form when their sections near the viewport
-// (MYK9-2584). `viewport.near` is whether the observed sections are near it.
+// The landing page loads the club form when its section nears the viewport (MYK9-2584), and never
+// reads the fee rate (MYK9-2765): the fee read stays mocked so a stray read would show up.
+// `viewport.near` is whether the observed sections are near it.
 const viewport = vi.hoisted(() => ({ near: true }));
 class FakeIntersectionObserver {
   constructor(private callback: IntersectionObserverCallback) {}
@@ -160,30 +161,23 @@ describe('Home', () => {
     }
   });
 
-  it('states the service fee that is charged, read live, in pricing and in the FAQ', async () => {
-    fee.rates = { percent: 9, flatCents: 0, minCents: 0 };
+  // MYK9-2765: the page names no rate, never reads it, and says nothing about check or cash.
+  it('states a small service fee with no rate, no check or cash line, and no fee read', () => {
     render(<Home />);
     const pricing = screen.getByRole('region', { name: 'What it costs' });
-    await waitFor(() => expect(pricing).toHaveTextContent('9% service fee'));
-    expect(pricing).toHaveTextContent('Exhibitors pay a 9% service fee when they enter online.');
-    expect(within(pricing).getByText('9% service fee')).toBeInTheDocument();
+    expect(pricing).toHaveTextContent('Exhibitors pay a small service fee when they enter online.');
+    expect(within(pricing).getByText('A small service fee')).toBeInTheDocument();
     expect(within(pricing).getByText('Free')).toBeInTheDocument();
     const faq = screen.getByRole('region', { name: 'Questions clubs ask' });
-    expect(faq).toHaveTextContent('Exhibitors pay a 9% service fee when they pay by card.');
-    expect(document.body.textContent).not.toMatch(/7%/);
-  });
-
-  it('prints no fee figure until the live rate has been read', async () => {
-    fee.rates = null;
-    render(<Home />);
-    await waitFor(() => expect(read.fees).toHaveBeenCalled());
-    const pricing = screen.getByRole('region', { name: 'What it costs' });
-    expect(pricing).toHaveTextContent('Exhibitors pay a service fee when they enter online.');
-    expect(within(pricing).getByText('A service fee')).toBeInTheDocument();
-    expect(pricing.textContent).not.toMatch(/\d\s*%/);
-    expect(screen.getByRole('region', { name: 'Questions clubs ask' }).textContent).not.toMatch(
-      /\d\s*%/
+    expect(faq).toHaveTextContent(
+      'Exhibitors pay a small service fee when they enter online, shown before they pay.'
     );
+    for (const section of [pricing, faq]) {
+      expect(section.textContent).not.toMatch(/%|\$\s*\d/);
+      expect(section.textContent).not.toMatch(/\b(check|cash)\b/i);
+    }
+    expect(document.body.textContent).not.toMatch(/\d\s*%/);
+    expect(read.fees).not.toHaveBeenCalled();
   });
 
   it('links pricing to the one fee explanation and answers six questions', () => {

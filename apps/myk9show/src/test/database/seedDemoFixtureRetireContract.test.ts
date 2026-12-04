@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 /**
  * Source-text pins for public.seed_demo_retire_stale_fixture_shows() as MYK9-1595 redefined it
- * (migration 20261101221700). What the function DOES on a database, including which fixtures
+ * (migration 20261204052300, from 20261101221700). What the function DOES on a database, including which fixtures
  * survive and that no refund or payment row appears, is Parts B, D and E of
  * supabase/tests/myk9_1309_seed_fixture_functions_test.sql; these pins only name the three
  * clauses a quiet rewrite could drop, so a change to them is a deliberate edit of this file.
@@ -15,7 +15,10 @@ const stripSqlComments = (text: string): string =>
   text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/--[^\n]*/g, '');
 const migration = stripSqlComments(
   readFileSync(
-    join(repoRoot, 'supabase/migrations/20261101221700_myk9_1595_fixture_retire_and_name.sql'),
+    join(
+      repoRoot,
+      'supabase/migrations/20261204052300_myk9_2651_unpublish_kept_stale_fixtures.sql'
+    ),
     'utf8'
   )
 );

@@ -83,7 +83,9 @@ $$;
 CREATE FUNCTION pg_temp.show_rows(p_show uuid) RETURNS text
 LANGUAGE sql AS $$
   SELECT md5(concat_ws('|',
-    (SELECT to_jsonb(s)::text FROM public.shows s WHERE s.id = p_show),
+    -- MYK9-2651: the mint unlists an earlier fixture (status draft, plus the
+    -- trigger-maintained updated_at / version); case 4b.4 asserts that change.
+    (SELECT (to_jsonb(s) - 'status' - 'updated_at' - 'version')::text FROM public.shows s WHERE s.id = p_show),
     (SELECT jsonb_agg(to_jsonb(t) ORDER BY t.id)::text FROM public.trials t WHERE t.show_id = p_show),
     (SELECT jsonb_agg(to_jsonb(c) ORDER BY c.id)::text FROM public.classes c
       JOIN public.trials t ON t.id = c.trial_id WHERE t.show_id = p_show),
@@ -309,7 +311,10 @@ BEGIN
     IF pg_temp.show_rows(v_old) IS DISTINCT FROM v_before THEN
       RAISE EXCEPTION 'FAIL 4b.3 the restore changed the old fixture''s rows after %', v_set;
     END IF;
-    RAISE NOTICE 'PASS 4b %: the fixture is unready, a new one is inserted, the old rows are unchanged', v_set;
+    IF (SELECT status FROM public.shows WHERE id = v_old) IS DISTINCT FROM 'draft' THEN
+      RAISE EXCEPTION 'FAIL 4b.4 the old fixture is still publicly listed after the replacement was minted (MYK9-2651)';
+    END IF;
+    RAISE NOTICE 'PASS 4b %: the fixture is unready, a new one is inserted, the old rows are unchanged and it is draft', v_set;
     UPDATE run SET show_id = (r->>'show_id')::uuid;
   END LOOP;
 END;

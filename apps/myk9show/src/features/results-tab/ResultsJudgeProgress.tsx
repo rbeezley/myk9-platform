@@ -26,6 +26,20 @@ interface ResultsJudgeProgressProps {
   onUndo: (classId: string, registryId: string) => void;
 }
 
+/** Finished classes with no judge set, grouped as their sign-off is: initials are still owed. */
+export function findUnjudgedGroups(
+  showId: string,
+  rows: readonly ResultsClassRow[]
+): JudgeSignOffGroup[] {
+  const groups = new Map<string, JudgeSignOffGroup>();
+  for (const row of rows) {
+    if (!row.takesJudgeSignOff || !row.runFinished || !isUnsetJudgeName(row.judgeName)) continue;
+    const group = buildJudgeSignOffGroup(showId, rows, row.id);
+    if (group) groups.set(group.key, group);
+  }
+  return [...groups.values()];
+}
+
 /**
  * The judges' days on Results (MYK9-1924 phase 2a, one row per judge per day since MYK9-2693):
  * which days are finished and initialled, and one button per day that follows it, from printing
@@ -43,15 +57,7 @@ export function ResultsJudgeProgress({
   const ref = useRef<HTMLElement>(null);
   const { hash, key } = useLocation();
   // A finished class with no judge has no packet or record, but its sign-off is still owed.
-  const unjudged = useMemo(() => {
-    const groups = new Map<string, JudgeSignOffGroup>();
-    for (const row of rows) {
-      if (!row.takesJudgeSignOff || !row.runFinished || !isUnsetJudgeName(row.judgeName)) continue;
-      const group = buildJudgeSignOffGroup(showId, rows, row.id);
-      if (group) groups.set(group.key, group);
-    }
-    return [...groups.values()];
-  }, [rows, showId]);
+  const unjudged = useMemo(() => findUnjudgedGroups(showId, rows), [rows, showId]);
   const hasRecords = records.length > 0 || unjudged.length > 0;
   useEffect(() => {
     if (hasRecords && hash === `#${JUDGE_DAYS_ANCHOR}`)
@@ -93,16 +99,16 @@ export function ResultsJudgeProgress({
       id={JUDGE_DAYS_ANCHOR}
       ref={ref}
       aria-labelledby="judge-days-heading"
-      className="space-y-2 rounded-lg border bg-card p-3"
+      className="space-y-2 pb-2 pl-6"
     >
-      <h2 id="judge-days-heading" className="text-sm font-semibold">
+      <h3 id="judge-days-heading" className="text-xs font-semibold text-muted-foreground">
         {`${initialled} of ${total} judge ${total === 1 ? 'day' : 'days'} ${doneWord}`}
-      </h2>
+      </h3>
       {days.map(day => (
         <div key={day[0]!.day} className="space-y-1">
-          <h3 className="text-xs font-medium uppercase text-muted-foreground">
+          <h4 className="text-xs font-medium uppercase text-muted-foreground">
             {day[0]!.dayLabel}
-          </h3>
+          </h4>
           <ul className="divide-y divide-border rounded-md border">
             {day.map(record => (
               <ResultsJudgeDayRow

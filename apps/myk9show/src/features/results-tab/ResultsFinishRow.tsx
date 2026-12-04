@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { ArrowRight, CheckCircle2, Info, Printer } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 
@@ -38,6 +38,11 @@ interface ResultsFinishRowProps {
   entriesReadable?: boolean;
   /** Opens the after-show packet for a trial (MYK9-1924 phase 2a); absent = no packet button. */
   onOpenAfterShow?: (trialId: string) => void;
+  /**
+   * The judge-day rows (MYK9-2693 D10), nested in the initials step. Pass it only when there is at
+   * least one row: the step then shows even before any class needs initials.
+   */
+  judgeDays?: ReactNode;
 }
 
 /**
@@ -56,12 +61,14 @@ export function ResultsFinishRow({
   paymentDue,
   entriesReadable,
   onOpenAfterShow,
+  judgeDays,
 }: ResultsFinishRowProps) {
   // Until the schedule is confirmed the rows may be partial: not loaded reads as "checking".
   const scheduleReady = useTrialStore(
     state => state.trialsHasConfirmedSnapshot && state.trialClassesHasConfirmedSnapshot
   );
   const sent = useResultsSentCheck(showId, scheduleReady ? rows : null);
+  const hasJudgeDayRows = Boolean(judgeDays);
   const items = useMemo(
     () =>
       buildFinishList(
@@ -75,9 +82,21 @@ export function ResultsFinishRow({
           // The entries read's own state (not the tab's other reads): a stale snapshot cannot say
           // a refund was decided or that none is waiting, so the line reads unknown.
           entriesReadable,
-        })
+        }),
+        { hasJudgeDayRows }
       ),
-    [entries, entriesTrusted, flaggedPulls, paymentDue, entriesReadable, rows, sent, showId, trials]
+    [
+      entries,
+      entriesTrusted,
+      flaggedPulls,
+      paymentDue,
+      entriesReadable,
+      rows,
+      sent,
+      showId,
+      trials,
+      hasJudgeDayRows,
+    ]
   );
   const ref = useRef<HTMLElement>(null);
   const { hash } = useLocation();
@@ -133,6 +152,7 @@ export function ResultsFinishRow({
                   <ArrowRight className="h-4 w-4 flex-none" aria-hidden="true" />
                 </Link>
               )}
+              {item.isJudgeSignOff && judgeDays}
               {item.key === 'flagged-pulls' && <FlaggedPullsOffDesk flags={flaggedPulls} />}
             </li>
           );

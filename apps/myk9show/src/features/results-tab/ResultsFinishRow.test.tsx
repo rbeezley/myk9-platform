@@ -1,7 +1,8 @@
 import { fromAny } from '@total-typescript/shoehorn';
+import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
-import { screen, within } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 
 import { getEntryListHref } from '@/components/entries/management/entryManagementViews';
 import { calculateResultsRowsLeft } from '@/features/show-closeout/fromResultsRows';
@@ -58,7 +59,8 @@ function renderList(
   rows: ResultsClassRow[],
   trials: SyncableTrial[],
   entries: SecretaryEntry[] = [],
-  entriesReadable = true
+  entriesReadable = true,
+  judgeDays?: ReactNode
 ) {
   render(
     <ResultsFinishRow
@@ -69,6 +71,7 @@ function renderList(
       entriesTrusted
       flaggedPulls={flags.current}
       entriesReadable={entriesReadable}
+      judgeDays={judgeDays}
     />
   );
   return within(screen.getByRole('region', { name: 'Finish the show' }));
@@ -115,6 +118,34 @@ describe('ResultsFinishRow', () => {
       'href',
       '/shows/show-1/results?step=close'
     );
+  });
+
+  it('nests the judge-day rows in the initials step, which is not due while every judge is still judging', () => {
+    const rows = [row('a', 'in-ring'), row('b', 'not-started')];
+    const rowsNode = <button type="button">Print results so far</button>;
+
+    const without = renderList(rows, [trialFor('AKC')]);
+    expect(without.queryByText('Judge initials at end of day')).not.toBeInTheDocument();
+    cleanup();
+
+    const list = renderList(rows, [trialFor('AKC')], [], true, rowsNode);
+    const step = list.getByText('Judge initials at end of day').closest('li')!;
+    expect(within(step).getByRole('button', { name: 'Print results so far' })).toBeInTheDocument();
+    expect(within(step).queryByRole('link')).not.toBeInTheDocument();
+    expect(within(step).queryByLabelText('Done')).not.toBeInTheDocument();
+  });
+
+  it('keeps the judge rows under the step once initials are due', () => {
+    const list = renderList(
+      SHOW_ROWS,
+      [trialFor('AKC')],
+      [],
+      true,
+      <button type="button">Record initials</button>
+    );
+    const step = list.getByRole('link', { name: "1 class needs judge's initials" }).closest('li')!;
+
+    expect(within(step).getByRole('button', { name: 'Record initials' })).toBeInTheDocument();
   });
 
   it('ticks a line with nothing left', () => {

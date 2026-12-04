@@ -12,7 +12,7 @@ import type { SyncableTrial } from '@/store/trial-store-types';
 
 import type { ResultsClassRow } from './buildResultsClassRows';
 import { ResultsFinishRow } from './ResultsFinishRow';
-import { ResultsJudgeProgress } from './ResultsJudgeProgress';
+import { findUnjudgedGroups, ResultsJudgeProgress } from './ResultsJudgeProgress';
 
 type OpenPacket =
   | { kind: 'judge-review'; judgeKey: string; day: string }
@@ -59,24 +59,27 @@ export function ResultsPackets({
     () => buildJudgeRecords({ rows, entryInfo: entries, correctionsByEntryId: NO_CORRECTIONS }),
     [rows, entries]
   );
+  const hasJudgeDays = records.length > 0 || findUnjudgedGroups(showId, rows).length > 0;
+  const judgeDays = (
+    <ResultsJudgeProgress
+      showId={showId}
+      rows={rows}
+      records={records}
+      printed={printed}
+      returnTo={`${pathname}${search}`}
+      pending={signOff.isPending}
+      onPrint={record =>
+        setPacket({ kind: 'judge-review', judgeKey: record.judgeKey, day: record.day })
+      }
+      onOpenRecord={record =>
+        setPacket({ kind: 'judge-record', judgeKey: record.judgeKey, day: record.day })
+      }
+      onRecordInitials={(classIds, registryId) => signOff.recordSignOff({ classIds, registryId })}
+      onUndo={(classId, registryId) => signOff.clearSignOff({ classIds: [classId], registryId })}
+    />
+  );
   return (
     <>
-      <ResultsJudgeProgress
-        showId={showId}
-        rows={rows}
-        records={records}
-        printed={printed}
-        returnTo={`${pathname}${search}`}
-        pending={signOff.isPending}
-        onPrint={record =>
-          setPacket({ kind: 'judge-review', judgeKey: record.judgeKey, day: record.day })
-        }
-        onOpenRecord={record =>
-          setPacket({ kind: 'judge-record', judgeKey: record.judgeKey, day: record.day })
-        }
-        onRecordInitials={(classIds, registryId) => signOff.recordSignOff({ classIds, registryId })}
-        onUndo={(classId, registryId) => signOff.clearSignOff({ classIds: [classId], registryId })}
-      />
       <ResultsFinishRow
         showId={showId}
         trials={trials}
@@ -87,6 +90,7 @@ export function ResultsPackets({
         paymentDue={paymentDue}
         entriesReadable={entriesReadable}
         onOpenAfterShow={trialId => setPacket({ kind: 'after-show', trialId })}
+        judgeDays={hasJudgeDays ? judgeDays : undefined}
       />
       {packet?.kind === 'judge-review' && (
         <TrialPacketPanel

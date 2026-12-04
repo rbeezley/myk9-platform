@@ -44,13 +44,14 @@ describe('buildEntryManagementRelatedLinks', () => {
       trialFilter: 'trial-1',
       classFilter: 'class-1',
       loadedTrialClassIds: ['class-1', 'class-2'],
+      classDay: '2026-05-10',
     });
     expect(links).toEqual([
       { key: 'trial-details', label: 'Trial on Show Desk', href: '/shows/show-1?anchor=trial-1' },
       {
         key: 'class-details',
         label: 'Class Details',
-        href: '/shows/show-1/trials/trial-1/classes/class-1',
+        href: '/shows/show-1?day=2026-05-10&focus=class-1',
       },
     ]);
   });
@@ -78,6 +79,7 @@ describe('buildEntryManagementRelatedLinks', () => {
       trialFilter: 'trial-1',
       classFilter: 'class-1',
       loadedTrialClassIds: ['class-1'],
+      classDay: '2026-05-10',
     });
     for (const link of links) {
       expect(link.href).toMatch(new RegExp(`^/shows/${currentShowId}[/?]`));

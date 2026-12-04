@@ -60,14 +60,12 @@ const BROWSE_BEFORE_THE_SHOW: Record<string, number> = {
 };
 
 /**
- * KNOWN GAP: staff doors that still open the (read-only) class page rather than Show Desk. The
- * plan (docs/plan-one-home-per-class.md, Secretary 4) wants these to open the class on Show Desk.
- * They are listed so the gap is explicit and cannot grow; remove an entry when its link moves.
+ * Shared components whose staff viewers open the class on Show Desk (MYK9-2669, `isStaff` +
+ * `getShowDeskClassHref`); the class-page URL left here is the one an exhibitor or public viewer
+ * gets.
  */
-const STAFF_DOORS_STILL_OPEN: Record<string, number> = {
-  'components/entries/management/entryManagementRelatedLinks.ts': 1,
+const NON_STAFF_FALLBACK: Record<string, number> = {
   'hooks/useBreadcrumb.ts': 2,
-  'pages/scoring/paperScoresheetHelpers.ts': 2,
 };
 
 function sourceFiles(dir: string): string[] {
@@ -97,7 +95,7 @@ describe('link audit: who may open the class page (MYK9-1942)', () => {
         ...DESTINATION,
         ...RELEASED_RESULTS,
         ...BROWSE_BEFORE_THE_SHOW,
-        ...STAFF_DOORS_STILL_OPEN,
+        ...NON_STAFF_FALLBACK,
       })
     );
     const problems: string[] = [];

@@ -42,6 +42,7 @@ describe('useScoringBreadcrumb on a cold replication store', () => {
       className: 'Exterior Excellent',
       trialId: 'trial-1',
       trialLabel: 'Trial 2',
+      trialDate: '2026-05-10',
       showId: 'show-1',
       showName: 'Spring Trial',
     });
@@ -53,6 +54,7 @@ describe('useScoringBreadcrumb on a cold replication store', () => {
     // the page can hydrate the scope that contains it.
     expect(result.current.showId).toBe('show-1');
     expect(result.current.trialId).toBe('trial-1');
+    expect(result.current.trialDate).toBe('2026-05-10');
     expect(result.current.className).toBe('Exterior Excellent');
   });
 

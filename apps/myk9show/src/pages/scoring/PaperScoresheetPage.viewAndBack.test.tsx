@@ -26,6 +26,7 @@ vi.mock('./useScoringBreadcrumb', () => ({
     classId: 'class-1',
     showName: 'Spring Show',
     trialLabel: 'Trial 1',
+    trialDate: '2026-05-10',
   }),
 }));
 vi.mock('@/hooks/useAuthContext', () => ({
@@ -166,11 +167,11 @@ describe('PaperScoresheetPage back link (MYK9-1907)', () => {
     expect((await screen.findByTestId('location')).textContent).toBe(showDeskHome);
   });
 
-  it('opened any other way, still goes back to the class', async () => {
+  it('opened any other way, still goes back to the class on Show Desk, on its day', async () => {
     renderPage('/scoring/classes/class-1/entries');
     fireEvent.click(await screen.findByRole('button', { name: /Back to Class/ }));
     expect((await screen.findByTestId('location')).textContent).toBe(
-      '/shows/show-1/trials/trial-1/classes/class-1'
+      '/shows/show-1?day=2026-05-10&focus=class-1'
     );
   });
 

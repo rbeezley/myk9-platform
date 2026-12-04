@@ -10,6 +10,7 @@ export interface ScoringBreadcrumbData {
   showName: string | undefined;
   trialId: string | undefined;
   trialLabel: string | undefined;
+  trialDate: string | undefined;
   classId: string;
   className: string | undefined;
   isLoading: boolean;
@@ -25,6 +26,7 @@ export function useScoringBreadcrumb(classId: string | undefined): ScoringBreadc
     showName: undefined,
     trialId: undefined,
     trialLabel: undefined,
+    trialDate: undefined,
     classId: classId || '',
     className: undefined,
     isLoading: true,
@@ -49,6 +51,7 @@ export function useScoringBreadcrumb(classId: string | undefined): ScoringBreadc
             showName: remote?.showName,
             trialId: remote?.trialId,
             trialLabel: remote?.trialLabel,
+            trialDate: remote?.trialDate,
             classId,
             className: remote?.className,
             isLoading: false,
@@ -70,6 +73,7 @@ export function useScoringBreadcrumb(classId: string | undefined): ScoringBreadc
           showName: show?.name,
           trialId: trialId || undefined,
           trialLabel,
+          trialDate: trial?.date,
           classId,
           className: cls.name,
           isLoading: false,
@@ -80,6 +84,7 @@ export function useScoringBreadcrumb(classId: string | undefined): ScoringBreadc
           showName: undefined,
           trialId: undefined,
           trialLabel: undefined,
+          trialDate: undefined,
           classId,
           className: undefined,
           isLoading: false,

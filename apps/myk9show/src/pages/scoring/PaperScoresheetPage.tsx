@@ -37,7 +37,7 @@ import { cn } from '@/lib/utils';
 import type { ScoringEntry } from './types';
 import type { PaperResult, PaperScoringMode } from './paper-scoring-types';
 import { logger } from '@/services/LoggingService';
-import { getClassDetailsHref, nextUnscoredAfter } from './paperScoresheetHelpers';
+import { getClassShowDeskHref, nextUnscoredAfter } from './paperScoresheetHelpers';
 import { useDeskMaxTimeGate } from './useDeskMaxTimeGate';
 
 export function PaperScoresheetPage() {
@@ -371,7 +371,7 @@ export function PaperScoresheetPage() {
   }
 
   const scoredCount = entries.filter(e => e.isScored).length;
-  const classDetailsHref = getClassDetailsHref(breadcrumb);
+  const classDetailsHref = getClassShowDeskHref(breadcrumb);
 
   return (
     <div className="flex flex-col h-full">

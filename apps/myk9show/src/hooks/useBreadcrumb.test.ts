@@ -25,3 +25,39 @@ describe('useBreadcrumb class crumb', () => {
     expect(result.current.find(item => item.id === 'c1')?.href).toBe('/classes/c1');
   });
 });
+
+describe('useBreadcrumb class crumb for staff (MYK9-2669)', () => {
+  it('opens the class on Show Desk, on its day', () => {
+    const { result } = renderHook(() =>
+      useBreadcrumb({
+        currentPage: 'entries',
+        show,
+        trial,
+        classId: 'c1',
+        className: 'Novice',
+        isStaff: true,
+        classDay: '2026-05-10',
+      })
+    );
+    expect(result.current.find(item => item.id === 'c1')?.href).toBe(
+      '/shows/s1?day=2026-05-10&focus=c1'
+    );
+  });
+
+  it('keeps the class page for a viewer who is not staff', () => {
+    const { result } = renderHook(() =>
+      useBreadcrumb({
+        currentPage: 'entries',
+        show,
+        trial,
+        classId: 'c1',
+        className: 'Novice',
+        isStaff: false,
+        classDay: '2026-05-10',
+      })
+    );
+    expect(result.current.find(item => item.id === 'c1')?.href).toBe(
+      '/shows/s1/trials/t1/classes/c1'
+    );
+  });
+});

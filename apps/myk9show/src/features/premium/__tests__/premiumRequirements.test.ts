@@ -42,7 +42,8 @@ describe('club officers (MYK9-2576)', () => {
   });
 
   it('says nothing when the officers are not known here, or for a registry that does not ask', () => {
-    const { officers: _omitted, ...unknown } = completeFacts();
+    const unknown = completeFacts();
+    delete unknown.officers;
     expect(idsFor(unknown)).not.toContain('officers');
     expect(idsFor({ ...completeFacts(), officers: [] }, 'UKC')).not.toContain('officers');
   });

@@ -213,13 +213,15 @@ export function usePremiumRequirements(
   // MYK9-2576: AKC Ch. 3 §15. The same read the premium PDF and the public page use; null on a
   // failed read, which is "could not load", never "no officers".
   const officers = useQuery({
-    queryKey: ['premium-club-officers', show.id],
+    // Starts with the key the club's Members tab invalidates on an officer add or remove.
+    queryKey: ['club-officers', show.clubId ?? '', 'premium-checklist', show.id],
     queryFn: async () => {
       const rows = await fetchShowClubOfficers(show.id);
       if (!rows) throw new Error('Could not read the club officers');
       return rows;
     },
-    enabled,
+    // Only AKC asks for officers, so no other registry waits on this read.
+    enabled: enabled && registry === 'AKC',
   });
   // MYK9-2286: only ASCA reads the club template's facts, so only an ASCA show loads them.
   const templates = useClubPremiumTemplates(

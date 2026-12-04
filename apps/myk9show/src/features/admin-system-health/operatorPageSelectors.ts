@@ -18,10 +18,17 @@ function count(detail: unknown, key: string): number {
 
 function readReminder(
   detail: unknown,
-  claims: number | null | undefined
+  claims: number | null | undefined,
+  remindedAt: string | null | undefined
 ): OperatorAlertPage['reminder'] {
   const reminder = (detail as { reminder?: unknown } | null)?.reminder;
-  if (!reminder || typeof reminder !== 'object' || Array.isArray(reminder)) return null;
+  if (!reminder || typeof reminder !== 'object' || Array.isArray(reminder)) {
+    // No recorded result, but claims were spent (a worker deployed before this column, or a
+    // failed result write): the attempts still happened, and none was confirmed.
+    return typeof claims === 'number' && claims > 0 && !remindedAt
+      ? { at: null, accepted: 0, attempts: claims }
+      : null;
+  }
   const at = (reminder as { at?: unknown }).at;
   return {
     at: typeof at === 'string' ? at : null,
@@ -75,7 +82,7 @@ export function parseOperatorAlertPage(row: OperatorAlertRow): OperatorAlertPage
     attempts: row.page_attempts ?? 0,
     pagedAt: row.paged_at ?? null,
     remindedAt: row.reminded_at ?? null,
-    reminder: readReminder(detail, row.reminder_attempts),
+    reminder: readReminder(detail, row.reminder_attempts, row.reminded_at),
     accepted: count(detail, 'accepted'),
     failed: count(detail, 'failed'),
     devices: count(detail, 'devices'),

@@ -153,6 +153,25 @@ describe('pageStatusLine', () => {
     expect(pageStatusLine(read(5)!, NOW).text).toContain('Reminder could not be sent');
   });
 
+  it('shows an exhausted reminder even when no result was ever recorded', () => {
+    const capped = parseOperatorAlertPage(
+      row({
+        urgent: true,
+        page_state: 'paged',
+        reminder_attempts: 5,
+        reminded_at: null,
+        page_detail: { accepted: 2, devices: 2 },
+      })
+    );
+    expect(capped?.reminder).toEqual({ at: null, accepted: 0, attempts: 5 });
+    expect(pageStatusLine(capped!, NOW).text).toContain('Reminder could not be sent');
+    // Never tried: no reminder clause at all.
+    expect(
+      parseOperatorAlertPage(row({ urgent: true, page_state: 'paged', reminder_attempts: 0 }))
+        ?.reminder
+    ).toBeNull();
+  });
+
   it('reads the recorded reminder out of page_detail', () => {
     expect(
       parseOperatorAlertPage(

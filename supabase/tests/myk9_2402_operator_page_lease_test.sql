@@ -181,6 +181,14 @@ BEGIN
   -- The next sweep's reminder stamps reminded_at in its result write; then it is never due.
   SELECT c.lease_token INTO v_t2 FROM public.claim_operator_page(v_id, 'reminder') c;
   PERFORM public.finish_operator_page(v_id, v_t2, NULL, NULL, now(), NULL);
+  IF (SELECT a.reminded_at FROM public.operator_alerts a WHERE a.id = v_id) IS NULL THEN
+    RAISE EXCEPTION 'FAIL MYK9-2402: the reminder write did not stamp reminded_at';
+  END IF;
+  -- Past the cooldown, so only reminded_at (not the spacing) keeps it from being due.
+  RESET ROLE;
+  UPDATE public.operator_alerts
+     SET last_reminder_attempt_at = now() - interval '11 minutes' WHERE id = v_id;
+  SET LOCAL ROLE service_role;
   IF EXISTS (SELECT 1 FROM public.claim_operator_page(v_id, 'reminder'))
      OR EXISTS (SELECT 1 FROM public.operator_pages_due(200) d WHERE d.alert_id = v_id) THEN
     RAISE EXCEPTION 'FAIL MYK9-2402: a reminded row is still due';

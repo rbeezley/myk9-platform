@@ -382,6 +382,23 @@ BEGIN
   END IF;
   RAISE NOTICE 'PASS D4c a stale fixture with an enrollment, or with an entry cart, is kept';
 
+  -- D4d. MYK9-2651: every stale fixture that is kept leaves the public listing
+  -- (draft, rows intact); today's ready fixture and the running one stay published.
+  IF EXISTS (SELECT 1 FROM public.shows
+             WHERE id IN (pg_temp.d_show(4), pg_temp.d_show(5), pg_temp.d_show(6),
+                          pg_temp.d_show(10), pg_temp.d_show(11))
+               AND status IS DISTINCT FROM 'draft') THEN
+    RAISE EXCEPTION 'FAIL D4d a kept stale fixture is still on the public listing';
+  END IF;
+  IF (SELECT count(*) FROM public.entries WHERE show_id = pg_temp.d_show(4)) <> 3 THEN
+    RAISE EXCEPTION 'FAIL D4d unpublishing a kept fixture lost its entries';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.shows
+             WHERE id IN (v_ready, pg_temp.d_show(7)) AND status IS DISTINCT FROM 'published') THEN
+    RAISE EXCEPTION 'FAIL D4d today''s fixture or a running fixture was unpublished';
+  END IF;
+  RAISE NOTICE 'PASS D4d kept stale fixtures are draft with their rows; today''s and a running fixture stay published';
+
   IF v_retired IS DISTINCT FROM 5 THEN
     RAISE EXCEPTION 'FAIL D5 expected 5 shows retired (1, 2, 3, 8, 9), the function reported %', v_retired;
   END IF;
@@ -470,6 +487,23 @@ BEGIN
   IF public.seed_demo_show_day_fixture_today() IS DISTINCT FROM v_ready THEN
     RAISE EXCEPTION 'FAIL E1 the minted fixture is not the ready one';
   END IF;
+  -- E1b. MYK9-2651: the stale fixture the mint kept is no longer publicly listed;
+  -- the minted one is published as before.
+  IF (SELECT status FROM public.shows WHERE id = pg_temp.d_show(24)) IS DISTINCT FROM 'draft' THEN
+    RAISE EXCEPTION 'FAIL E1b the kept stale fixture is still on the public listing after the mint';
+  END IF;
+  IF (SELECT status FROM public.shows WHERE id = v_ready) IS DISTINCT FROM 'published' THEN
+    RAISE EXCEPTION 'FAIL E1b the minted fixture is not published';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.shows s
+             WHERE s.id >= 'dededede-0000-0000-0731-000000000000'::uuid
+               AND s.id <  'dededede-0000-0000-0732-000000000000'::uuid
+               AND s.id <> v_ready
+               AND s.status IN ('published', 'upcoming', 'in_progress', 'completed')) THEN
+    RAISE EXCEPTION 'FAIL E1b an earlier day''s fixture is still publicly listed after the mint';
+  END IF;
+  RAISE NOTICE 'PASS E1b after a mint only the new fixture is publicly listed';
+
   RAISE NOTICE 'PASS E1 a mint leaves zero stale fixtures without money and exactly one ready fixture';
 
   -- E2. The name says it is a fixture and carries its start date.

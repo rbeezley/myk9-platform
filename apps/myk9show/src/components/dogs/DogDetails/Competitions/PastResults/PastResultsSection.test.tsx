@@ -145,6 +145,18 @@ describe('PastResultsSection — platform results release gate', () => {
     }
   });
 
+  // MYK9-263/MYK9-805: staff read through the posting mask, so the row carries a Q and a placement.
+  it('withholds the placement of a readable result and labels it preliminary before posting', () => {
+    renderSection([
+      unpostedResult({ resultStatus: 'qualified', resultText: 'Q', finalPlacement: 1 }),
+    ]);
+
+    expect(screen.getByText('Q')).toBeInTheDocument();
+    expect(screen.getByText('preliminary')).toBeInTheDocument();
+    expect(screen.queryByText('#1')).not.toBeInTheDocument();
+    expect(screen.queryByText('Results not posted yet')).not.toBeInTheDocument();
+  });
+
   // MYK9-2709: the placement shows from posting; "preliminary" lasts until the initials.
   it('shows the placement once posted, still preliminary until the judge initials', () => {
     renderSection([platformResult()]);

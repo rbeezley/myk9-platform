@@ -64,6 +64,19 @@ describe('onlyReleasedResults (MYK9-1178)', () => {
     expect(legs).toHaveLength(1);
   });
 
+  // Staff read through the posting mask (can_view_scores): a readable but unposted Q still waits.
+  it('drops a readable result whose class is not posted yet', () => {
+    const staffRead = row('staff-unposted', null, {
+      resultStatus: 'qualified',
+      resultText: 'Q',
+      finalPlacement: 1,
+    });
+    expect(onlyReleasedResults([staffRead])).toEqual([]);
+    expect(countUnreleased([staffRead])).toBe(1);
+    expect(computePerformanceStats(onlyReleasedResults([staffRead]), []).overall.total).toBe(0);
+    expect(onlyReleasedResults([staffRead]).map(mapExhibitorResultToLeg)).toEqual([]);
+  });
+
   // MYK9-2766: a status the view withholds must never count, or statistics read it as an NQ.
   it('does not count a posted row whose status the view still withholds', () => {
     const masked = row('masked', '2026-10-02T00:00:00Z', { resultStatus: null, resultText: null });

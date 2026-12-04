@@ -82,17 +82,11 @@ test.describe('Career → Past Results with a scored class not posted yet (MYK9-
 
     await signInAsExhibitor(page, `/dogs/${FIXTURE_DOG_ID}?section=career`);
 
-    const careerNav = page
-      .getByRole('tablist', { name: 'Career view' })
-      .or(page.getByLabel('Career view'))
-      .first();
-    await expect(careerNav).toBeVisible({ timeout: 20000 });
-    const pastResultsTab = careerNav.getByRole('tab', { name: /Past Results/ });
-    if (await pastResultsTab.count()) {
-      await pastResultsTab.click();
-    } else {
-      await careerNav.selectOption({ label: 'Past Results' });
-    }
+    // Career opens on Competitions; Past Results is a tab inside that card, not a Career view.
+    await expect(page.getByRole('heading', { name: 'Competitions' })).toBeVisible({
+      timeout: 20000,
+    });
+    await page.getByRole('tab', { name: 'Past Results' }).click();
 
     const unpostedCard = page
       .locator('.myk9-record-card')

@@ -64,6 +64,12 @@ export interface UseEntitlementResult {
   isLoading: boolean;
   isError: boolean;
   /**
+   * True once the account's own entitlement query has returned a result. Stays
+   * false while it is pending, paused offline or failed, so a surface that
+   * must not act on a guess (an upgrade offer) can wait for a real answer.
+   */
+  accountAnswered: boolean;
+  /**
    * The site-wide `premium_included` switch (MYK9-2598): a fresh read, else the
    * device's remembered answer; null while unknown (a failed read is unknown).
    */
@@ -193,6 +199,7 @@ export function useEntitlement(): UseEntitlementResult {
     canAuthorizePremium: isTrusted && effective?.tier === 'premium',
     isLoading: (query.isLoading && includedFallback === null) || switchPending,
     isError: query.isError,
+    accountAnswered: query.isSuccess,
     premiumIncluded,
     refetch: () => {
       void query.refetch();

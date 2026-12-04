@@ -1,19 +1,16 @@
 import { motion } from 'framer-motion';
 import { useState } from 'react';
-import { Link, Navigate, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { SubscriptionManager } from '@/components/subscription/SubscriptionManager';
 import { Card, CardContent } from '@/components/ui/card';
 import { CreditCard, Crown, Star, Award, CheckCircle } from 'lucide-react';
 import { useSubscriptionGate } from '@/hooks/useSubscriptionGate';
-import { showsPaidSurfaces } from '@/features/entitlement/premiumIncluded';
-import { CheckingAccessStatus } from '@/features/entitlement/CheckingAccessStatus';
 
 export default function SubscriptionPage() {
   // Both values come from the entitlement resolver via the gate — the founding
   // end date used to be read straight off `people.early_adopter_until`, which
   // no longer exists (task 8.2).
-  const { isEarlyAdopter, foundingUntil, premiumIncluded, hasPaidSubscription, isLoading } =
-    useSubscriptionGate();
+  const { isEarlyAdopter, foundingUntil } = useSubscriptionGate();
   const [searchParams] = useSearchParams();
   // Stripe checkout redirects here with ?checkout=success after payment.
   const justCheckedOut = searchParams.get('checkout') === 'success';
@@ -26,18 +23,6 @@ export default function SubscriptionPage() {
     sessionStorage.removeItem('postCheckoutReturnTo');
     return stored && stored.startsWith('/') ? stored : null;
   });
-
-  // MYK9-2598: the page shows only in known paid mode, or for a confirmed paid
-  // subscription (which keeps its billing controls to cancel it). While the
-  // switch is unknown, or the account lookup is still loading (a paid
-  // subscriber must not lose this page to a remembered "on"), it shows a
-  // neutral line and never redirects; once settled with no paid subscription
-  // and the switch on there is nothing to buy or manage, so it hands off.
-  if (!showsPaidSurfaces({ premiumIncluded, hasPaidSubscription })) {
-    if (premiumIncluded === null || isLoading)
-      return <CheckingAccessStatus label="Checking subscription" />;
-    return <Navigate to="/account" replace />;
-  }
 
   return (
     <motion.div

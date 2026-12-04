@@ -12,16 +12,17 @@ import { isPremiumIncludedKnownOff } from '@/features/entitlement/premiumInclude
  *
  * An upgrade path is a paid surface (MYK9-2598): it shows only while the
  * `premium_included` switch is known to be off, never while it is unknown, and
- * not until the account lookup settles: a paid or granted exhibitor must not
- * see an upgrade offer behind a remembered "off".
+ * not until the account lookup has returned a result: a paid or granted
+ * exhibitor must not see an upgrade offer behind a remembered "off", and an
+ * offline device with nothing cached has no answer to act on.
  */
 export function PremiumReadOnlyNotice() {
   const navigate = useNavigate();
   const location = useLocation();
   const { included } = usePremiumIncluded();
-  const { isLoading } = useEntitlement();
+  const { accountAnswered } = useEntitlement();
 
-  if (isLoading || !isPremiumIncludedKnownOff(included)) return null;
+  if (!accountAnswered || !isPremiumIncludedKnownOff(included)) return null;
 
   return (
     <div

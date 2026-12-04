@@ -10,9 +10,29 @@ vi.mock('@/features/entitlement/usePremiumIncluded', () => ({
   usePremiumIncluded: () => ({ included: switchState.included, readAt: null }),
 }));
 
-const entitlementState = vi.hoisted(() => ({ isLoading: false }));
-vi.mock('@/features/entitlement/useEntitlement', () => ({
-  useEntitlement: () => ({ isLoading: entitlementState.isLoading }),
+// The real useEntitlement runs; only the query layer underneath it is mocked.
+const accountRead = vi.hoisted(() => ({ mode: 'ok' as 'ok' | 'pending' | 'fail' }));
+vi.mock('@/services/database/entitlement/context', () => ({
+  fetchOwnEntitlementContext: () => {
+    if (accountRead.mode === 'pending') return new Promise(() => {});
+    if (accountRead.mode === 'fail') return Promise.reject(new Error('offline'));
+    return Promise.resolve({
+      evaluated_at: new Date().toISOString(),
+      paid_tier: 'free',
+      paid_expires_at: null,
+      grant_type: null,
+      grant_status: null,
+      grant_starts_at: null,
+      grant_ends_at: null,
+      scored_show_count: 0,
+    });
+  },
+}));
+vi.mock('@/services/database/entitlement/premiumIncluded', () => ({
+  fetchPremiumIncluded: () => Promise.resolve(switchState.included ?? false),
+}));
+vi.mock('@/hooks/useAuthContext', () => ({
+  useAuthContext: () => ({ user: { id: 'user-1' } }),
 }));
 
 vi.mock('@/components/dogs/DogDetails/HealthRecords/HealthRecordsSection', () => ({
@@ -39,11 +59,11 @@ vi.mock('@/components/dogs/DogDetails/Pedigree/PedigreeSection', () => ({
 describe('RecordsSection downgrade state', () => {
   beforeEach(() => {
     switchState.included = false;
-    entitlementState.isLoading = false;
+    accountRead.mode = 'ok';
   });
 
   it('holds back the upgrade notice while the account lookup is pending behind a remembered off', async () => {
-    entitlementState.isLoading = true;
+    accountRead.mode = 'pending';
     render(
       <RecordsSection
         dogId="dog-1"
@@ -61,6 +81,23 @@ describe('RecordsSection downgrade state', () => {
     expect(screen.queryByText('Upgrade to Premium')).not.toBeInTheDocument();
   });
 
+  it('shows no upgrade notice when the account lookup failed offline with nothing cached', async () => {
+    accountRead.mode = 'fail';
+    render(
+      <RecordsSection
+        dogId="dog-1"
+        view="health"
+        isPremium={false}
+        canWrite={false}
+        onViewChange={vi.fn()}
+      />
+    );
+
+    expect(await screen.findByTestId('health-records-section')).toBeInTheDocument();
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(screen.queryByText('Upgrade to Premium')).not.toBeInTheDocument();
+  });
+
   it('keeps Health readable for free users and marks it read-only', async () => {
     render(
       <RecordsSection
@@ -74,7 +111,9 @@ describe('RecordsSection downgrade state', () => {
 
     expect(await screen.findByTestId('health-records-section')).toHaveTextContent('read-only');
     expect(screen.queryByText('Premium Feature')).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: /records are read-only/i })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: /records are read-only/i })
+    ).toBeInTheDocument();
   });
 
   it('keeps Training and Pedigree readable for free users and marks them read-only', async () => {

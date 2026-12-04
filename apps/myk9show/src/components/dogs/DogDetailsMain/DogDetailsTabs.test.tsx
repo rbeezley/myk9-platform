@@ -39,6 +39,32 @@ vi.mock('@/features/entitlement/usePremiumIncluded', () => ({
   usePremiumIncluded: () => ({ included: switchState.included, readAt: null }),
 }));
 
+// The real useEntitlement runs; only the query layer under it is mocked, and it
+// answers, because the notice waits for a real account answer (MYK9-2598).
+vi.mock('@/services/database/entitlement/context', () => ({
+  fetchOwnEntitlementContext: () =>
+    Promise.resolve({
+      evaluated_at: new Date().toISOString(),
+      paid_tier: 'free',
+      paid_expires_at: null,
+      grant_type: null,
+      grant_status: null,
+      grant_starts_at: null,
+      grant_ends_at: null,
+      scored_show_count: 0,
+    }),
+}));
+vi.mock('@/services/database/entitlement/premiumIncluded', () => ({
+  fetchPremiumIncluded: () => Promise.resolve(false),
+}));
+vi.mock('@/hooks/useAuthContext', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/hooks/useAuthContext')>();
+  return {
+    ...actual,
+    useAuthContext: () => ({ ...actual.useAuthContext(), user: { id: 'user-1' } }),
+  };
+});
+
 // Enable all tabs so BlurGate behavior is tested regardless of release flags
 vi.mock('@/config/features', () => ({
   features: {
@@ -211,19 +237,25 @@ describe('DogDetailsTabs navigation', () => {
     it('opens Records with Health as the default secondary view', async () => {
       renderAt('/dogs/dog-1?section=records');
       expect(screen.getByRole('tab', { name: 'Records' })).toHaveAttribute('aria-selected', 'true');
-      expect(screen.getByRole('heading', { name: 'Records are read-only' })).toBeInTheDocument();
+      expect(
+        await screen.findByRole('heading', { name: 'Records are read-only' })
+      ).toBeInTheDocument();
       expect(await screen.findByText('health records section')).toBeInTheDocument();
     });
 
     it('opens the requested Records secondary view (Training)', async () => {
       renderAt('/dogs/dog-1?section=records&view=training');
-      expect(screen.getByRole('heading', { name: 'Records are read-only' })).toBeInTheDocument();
+      expect(
+        await screen.findByRole('heading', { name: 'Records are read-only' })
+      ).toBeInTheDocument();
       expect(await screen.findByText('training section')).toBeInTheDocument();
     });
 
     it('opens the requested Records secondary view (Pedigree)', async () => {
       renderAt('/dogs/dog-1?section=records&view=pedigree');
-      expect(screen.getByRole('heading', { name: 'Records are read-only' })).toBeInTheDocument();
+      expect(
+        await screen.findByRole('heading', { name: 'Records are read-only' })
+      ).toBeInTheDocument();
       expect(await screen.findByText('pedigree section')).toBeInTheDocument();
     });
   });
@@ -309,7 +341,9 @@ describe('DogDetailsTabs navigation', () => {
 
     it('free user: Records exposes one coherent locked treatment for Health', async () => {
       renderAt('/dogs/dog-1?section=records');
-      expect(screen.getByRole('heading', { name: 'Records are read-only' })).toBeInTheDocument();
+      expect(
+        await screen.findByRole('heading', { name: 'Records are read-only' })
+      ).toBeInTheDocument();
       expect(await screen.findByText('health records section')).toBeInTheDocument();
     });
 
@@ -337,7 +371,9 @@ describe('DogDetailsTabs navigation', () => {
       // controls the server rejects, so writes key on `canAuthorizePremium`.
       setUntrustedPremium();
       renderAt('/dogs/dog-1?section=records');
-      expect(screen.getByRole('heading', { name: 'Records are read-only' })).toBeInTheDocument();
+      expect(
+        await screen.findByRole('heading', { name: 'Records are read-only' })
+      ).toBeInTheDocument();
       expect(await screen.findByText('health records section')).toBeInTheDocument();
     });
 

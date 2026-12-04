@@ -18,23 +18,32 @@ Tracking: MYK9-2736 (follow-up from MYK9-2683, PR #4740). Money work: its own PR
 
 ## The shape proposed (when it is built)
 
-**One place for the money math:** `record_enrollment_payment_core`. Nothing new adds, caps or nets money anywhere else.
+**Where the money math lives:** the private SQL money core only. `record_enrollment_payment_core` adds, caps and nets; `private.enrollment_owed_cents` says what a form owes. Nothing in the app adds or nets desk money.
 
 1. **Desk refund for one class.** A new RPC, `record_entry_desk_refund(entry, amount, method, received_on, note)`.
-   - It authorizes with `private.can_record_show_payment` on the entry's show (the MYK9-2520 rule), checks the entry is removed, desk-paid and not refunded, then calls the core with a new argument, `p_for_entry_id`.
-   - With `p_for_entry_id` set, the core caps the amount at the lower of the class fee and the money held. It writes the ledger row with the form as parent and a new nullable column, `show_payments.for_entry_id`, naming the class. It adds to `enrollments.refund_amount` as today. It marks **only that entry** `refunded`, with origin `enrollment`, so "Payment Due" undoes it like any form refund. Siblings are untouched.
-   - Card-paid entries are refused (`private.entry_is_card_paid`). Explicit grants: `authenticated` and `service_role`, `anon` revoked.
-2. **"No refund" for one class.** Widen the eligibility arm of `set_entry_refund_decision` to accept a removed, desk-paid, unrefunded entry. It saves `refund_decision = 'denied'` and the reason, and moves no money. The email follows owner decision 3.
-3. **The read.** `isDeskPaidUnrefunded` also returns false once the entry itself is `refunded` or carries a decision. The count is untouched: `refundToDecideRemoval` stays paid-online only.
+   - It authorizes with `private.can_record_show_payment` on the entry's show (the MYK9-2520 rule). It then locks the entry's form (`FOR UPDATE`) and the entry, and only then checks, under that lock, that the entry is removed, desk-paid, not refunded and not denied. Two secretaries refunding the same class at once: the second waits for the lock, sees the class refunded, and is refused. It cannot spend a sibling's money.
+   - It calls the core with a new argument, `p_for_entry_id`. The core caps the amount at the lower of the class fee and the money held, adds to `enrollments.refund_amount` as today, and marks **only that entry** `refunded`, with origin `enrollment`, so "Payment Due" undoes it like any form refund. Siblings are untouched.
+   - Card-paid entries are refused (`private.entry_is_card_paid`).
+   - **An entry with no form is refused** in plain words: "This entry is not on an entry form yet. Try again once it has synced." Since MYK9-1930 (`20261119173700_myk9_1930_late_entry_gets_form.sql:1-20`) the server gives every desk late entry a form when it syncs, so this is only an entry still waiting to sync, or an old entry with its own payment row. The Pulls button is disabled for it, with the same sentence.
+   - Grants: `REVOKE EXECUTE ... FROM PUBLIC, anon`, then `GRANT EXECUTE` to `authenticated` and `service_role`.
+2. **The record, matching the MYK9-2710 plan (PR #4819, decision 9).** The refund is one `show_payments` row whose parent is the **form**, never the entry (`show_payments_one_parent` holds). The Financial Report counts it once, at the form, and only labels the dog's line. One difference from 2710's wording: the class is named in a new nullable column, `show_payments.for_entry_id`, not only in the free-text note. A note cannot be read reliably by a program; the column can. The note stays as the secretary typed it. 2710 should read the label from `for_entry_id`.
+3. **The label, and "Payment Due".** "Payment Due" nets the form's ledger by method and day (`20261114013900:572-591`), so its reversal rows name no class. The dog's line shows "Refunded $X at the desk" only while **both** hold: the entry is still `refunded`, and a refund row naming it was written after the form's latest reversal row. After "Payment Due", the entry is reopened and the label goes, so no stale label is left on the old dog's line.
+4. **A partial class refund keeps the rest as the club's fee, not credit.** If $10 of a $30 fee is refunded, the form keeps $20 for that class. `enrollment_owed_cents` today drops a refunded entry's whole fee, which would turn the $20 into credit for a later add-on. So the owed rule changes in that one function: a class refunded through `for_entry_id` still owes its fee less its refunds. The $20 then stays counted as paid for that class (owner decision 3).
+5. **"No refund" for one class.** Widen the eligibility arm of `set_entry_refund_decision` to accept a removed, desk-paid, unrefunded entry, still under its row lock. It saves `refund_decision = 'denied'` and the reason, and moves no money. The email follows owner decision 4.
+6. **The read.**
+   - **The sibling stays paid on screen.** After class A is refunded, the form is `partial_refund` while class B is still `paid`. `resolveEffectivePaymentStatus` today lets the form's status win, so B would read as refunded, and if B were removed later it would get no desk action. Change the rule so that an entry's own `paid` wins over a form refund status. A form-wide refund turns every desk entry `refunded` (`20261114013900:324-371`), so a `paid` entry under a refunded form is only ever a card entry, an add-on paid after the refund, or a class-refund sibling. In all three, `paid` is the truth. Test each.
+   - `isDeskPaidUnrefunded` returns false once the entry itself is `refunded` or carries a decision.
+   - **An unread decision is unknown, not undecided.** While saved decisions have not loaded, a desk row keeps the disabled "Waiting for saved refund decisions" state that card rows use (`PullReconciliationActions.tsx:50-64`). Both RPCs re-check the saved decision at write time, so a stale screen cannot record a refund over a denial, or a denial over a refund.
+   - The count is untouched: `refundToDecideRemoval` stays paid-online only.
 
 **What each screen shows.**
 
 - **Pulls row (desk-paid):** two buttons, **Record refund** and **No refund**. Record refund opens the existing `EnrollmentRefundDialog` in a one-class mode: title "Record refund for this class", amount pre-filled with the class fee, method Cash or Check, optional note. No refund opens the same reason box as Deny refund ("Why is there no refund?").
-- **After a decision:** the row shows "Refund recorded: $30.00 by check" or "No refund". A secretary removal or no-show leaves the list. A pull or withdrawal follows owner decision 4.
+- **After a decision:** the row shows "Refund recorded: $30.00 by check" or "No refund". A secretary removal or no-show leaves the list. A pull or withdrawal follows owner decision 5.
 - **Entry form:** its payment history shows the refund row with the class name. The form's balance is right, because the money stays on the form.
-- **Financial Report:** no change in this work. MYK9-2710's form read must sum `show_payments` as today and may use `for_entry_id` to name the class in a form footer. That is the record 2710 reads; no third place holds desk money.
+- **Financial Report:** reads the refund once at the form (MYK9-2710) and labels the dog's line by rule 3.
 
-**Order.** MYK9-2725 (allocation-aware cascade) first, since it rewrites the same cascade. Then this. Then MYK9-2710. Each is its own migration and PR, with an owner `db push`.
+**Order.** MYK9-2725 (allocation-aware cascade) first, since it rewrites the same cascade. Then MYK9-2710, so the Financial Report already reads the form ledger. Then this. Until 2710 ships, today's report leaves a class-refunded dog off: its status is `refunded` with no entry-level amount (`financialReportTotals.ts:277-300`). So the refund buttons ship only after 2710. Each step is its own migration and PR, with an owner `db push`.
 
 ## Options weighed
 
@@ -45,35 +54,40 @@ Tracking: MYK9-2736 (follow-up from MYK9-2683, PR #4740). Money work: its own PR
 | **Delete the desk listing**                                   | Revert #4740's listing; Pulls shows card rows only.                                          | Rejected. Rosie (MYK9-2683) would vanish again, with no reminder that a refund may be owed.                                            |
 | **Fold into MYK9-2303** ("Refunded by the club")              | One "club paid it back" record for card and desk.                                            | Rejected. 2303 is card money after the payout, parked post-launch, with its own open design question. Desk money already has a ledger. |
 | **"No refund" only, now**                                     | One small migration widens `set_entry_refund_decision`.                                      | Possible, but the owner already deferred both halves. It also leaves the refund half for later on the same row.                        |
-| **Both, after 2725** (this plan)                              | One class refunded or declined, on the ledger 2710 reads.                                    | **Recommended**, in the order above, after the mock shows.                                                                             |
+| **Both, after 2725 and 2710** (this plan)                     | One class refunded or declined, on the ledger 2710 reads.                                    | **Recommended**, in the order above, after the mock shows.                                                                             |
 
-**Recommendation.** Keep the 2026-12-03 deferral through the mock shows. Then build the one-class refund and "No refund" together, after MYK9-2725 and before MYK9-2710, so the Financial Report reads one ledger with the class named on each refund.
+**Recommendation.** Keep the 2026-12-03 deferral through the mock shows. Then build the one-class refund and "No refund" together, after MYK9-2725 and MYK9-2710, so the Financial Report already reads one ledger and only labels the dog.
 
 ## Testing phase
 
 **SQL behavioral tests** (`supabase/tests/`, assertion first, each run red before the fix). Fixture: one form, two $30 check classes, $60 paid; class A withdrawn.
 
-1. Refund class A $30 by check: A is `refunded`, B stays `paid`, the form is `partial_refund` with `refund_amount` 30, and the ledger has one -30 check row with `for_entry_id` = A.
+1. Refund class A $30 by check: A is `refunded`, B stays `paid`, the form is `partial_refund` with `refund_amount` 30, and the ledger has one -30 check row, form parent, `for_entry_id` = A.
 2. A $31 refund on the $30 class is refused. A refund above the money still held is refused.
-3. A second refund on class A is refused.
-4. "Payment Due" after the class refund reopens A and nets the ledger to zero.
-5. A card-paid class is refused. A caller without the record-payment right is refused (42501).
-6. "No refund" on desk class A saves `denied` and the reason, and changes no money column; the email follows decision 3.
-7. "No refund" on an unpaid desk class is refused. A card class still works as today.
-8. Grants on the applied database (`pg_class.relacl`, `pg_attribute.attacl`): `anon` has nothing.
+3. A second refund on class A is refused. **Two overlapping sessions** refunding A at once: one succeeds, the other is refused, and B's money is untouched.
+4. "Payment Due" after the class refund reopens A, nets the ledger to zero, and A's label rule (rule 3) reads no refund.
+5. Partial: refund $10 of A, then add a $20 class. The form still owes $20; the $20 kept from A is not credit.
+6. A card-paid class is refused. An entry with no form is refused. A caller without the record-payment right is refused (42501). A denied class cannot be refunded, and a refunded class cannot be denied.
+7. "No refund" on desk class A saves `denied` and the reason, and changes no money column; the email follows decision 4.
+8. "No refund" on an unpaid desk class is refused. A card class still works as today.
+9. Grants on the applied database: `pg_class.relacl` and `pg_attribute.attacl` for `show_payments.for_entry_id`, and `has_function_privilege` on the exact signatures of both RPCs: `anon` false, `authenticated` true.
 
 **Unit tests (vitest).**
 
-- `isPullsListEntry`: a desk secretary removal leaves the list after a refund or "No refund"; a desk pull or withdrawal follows decision 4.
+- `resolveEffectivePaymentStatus`: an entry's own `paid` under a `partial_refund` form reads paid (class-refund sibling, add-on, card entry).
+- After A is refunded, B is removed: B is listed with both desk actions.
+- `isPullsListEntry`: a desk secretary removal leaves the list after a refund or "No refund"; a desk pull or withdrawal follows decision 5.
+- A desk row whose decisions have not loaded shows the disabled waiting state.
 - `findEntryRefundsToDecide`: the count is the same before and after, for every desk case above.
 - `PullReconciliationActions`: a desk row shows both buttons, and no Stripe function is called.
 
-**Practice show `b46af698`.** Rosie (#104, check, In Season) gets a $30 class refund, and her other classes stay paid. Ollie (#108, pulled) gets "No refund". The refunds-to-decide count is unchanged. Full app suite run shuffled once, and `pnpm typecheck`.
+**Practice show `b46af698`.** Rosie (#104, check, In Season) gets a $30 class refund, and her other classes stay paid. Ollie (#108, pulled) gets "No refund". The refunds-to-decide count is unchanged. The Financial Report shows Rosie's refund once, at her form, with Collected and Refunded checked separately. Full app suite run shuffled once, and `pnpm typecheck`.
 
 ## Owner decisions needed
 
-1. Keep this on hold until after the mock shows, as you decided on Dec 3? (Recommend yes.)
+1. Keep this on hold until after the mock shows, as you decided on Dec 3, and build it only after the Financial Report fix (MYK9-2710)? (Recommend yes.)
 2. When it is built, can a refund for one class be no more than that class's fee? (Recommend yes.)
-3. When the secretary records "No refund" on a check or cash class, should the owner and handler get the same email with the reason that a card "Deny refund" sends? (Recommend yes.)
-4. After a decision on a pull or withdrawal paid by check or cash: A) it stays on Pulls showing the decision, like card rows do today, or B) it leaves the list? (Recommend A, so check and card rows behave the same. A secretary removal or no-show leaves the list either way.)
-5. If the secretary later clicks "Payment Due" on that form, should it also undo the one-class refund? (Recommend yes, the same as a form refund.)
+3. Can the secretary refund only part of a class fee, for example keep a $5 processing fee? If yes, the part kept stays as that class's fee, never as credit toward another class. (Recommend yes.)
+4. When the secretary records "No refund" on a check or cash class, should the owner and handler get the same email with the reason that a card "Deny refund" sends? (Recommend yes.)
+5. After a decision on a pull or withdrawal paid by check or cash: A) it stays on Pulls showing the decision, like card rows do today, or B) it leaves the list? (Recommend A, so check and card rows behave the same. A secretary removal or no-show leaves the list either way.)
+6. If the secretary later clicks "Payment Due" on that form, should it also undo the one-class refund? (Recommend yes, the same as a form refund.)

@@ -1,0 +1,37 @@
+DESCRIPTION
+  Permanently destroy a managed local stack and its owned data and Storage uploads.
+
+TARGET
+  Local only.
+
+USAGE
+  supabase stack destroy [flags]
+
+FLAGS
+  --stack string    Destroy a stack by name, else by ID or unique ID prefix; repeat to select several. A full ID, such as a container's com.supabase.stack label, also selects the containers a deleted stack left behind. Defaults to SUPABASE_STACK, else the current project stack.
+
+GLOBAL FLAGS
+  --help, -h                                                          Show help information
+  --version, -v                                                       Show version information
+  --wizard                                                            Start wizard mode for a command
+  --completions <bash|zsh|fish|sh>                                    Print shell completion script (choices: bash, zsh, fish, sh)
+  --log-level <all|trace|debug|info|warn|warning|error|fatal|none>    Sets the minimum log level (choices: all, trace, debug, info, warn, warning, error, fatal, none)
+  --output-format choice                                              Output format: text, json, or stream-json (NDJSON) (choices: text, json, stream-json) (default: text)
+  --output, -o choice                                                 output format of status variables (choices: env, pretty, json, toml, yaml, table, csv)
+  --profile string                                                    use a specific profile for connecting to Supabase API (default: supabase)
+  --debug                                                             output debug logs to stderr
+  --workdir string                                                    path to the directory containing your supabase/ folder; used exactly as given, with no ancestor directory search (defaults to searching upward from the current directory)
+  --experimental                                                      enable experimental features
+  --network-id string                                                 use the specified docker network instead of a generated one
+  --yes                                                               answer yes to all prompts; hosted changes only accept this flag or SUPABASE_YES exported in your shell, never supabase/.env or another .env file
+  --dns-resolver choice                                               lookup domain names using the specified resolver (choices: native, https) (default: native)
+  --agent choice                                                      Override agent detection: yes, no, or auto (choices: auto, yes, no) (default: auto)
+
+EXAMPLES
+  # Permanently destroy the feature-a stack
+  supabase stack destroy --stack feature-a --yes
+
+  # Permanently destroy multiple stacks by id or unique id prefix
+  supabase stack destroy --stack 019532ab --stack 019532cd --yes
+A new version of Supabase CLI is available: v3.5.0 (currently installed v3.4.0)
+We recommend updating regularly for new features and bug fixes: https://supabase.com/docs/guides/cli/getting-started#updating-the-supabase-cli

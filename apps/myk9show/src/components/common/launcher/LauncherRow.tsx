@@ -8,7 +8,9 @@ function ShortcutKeys({ keys }: { keys: string }) {
   return (
     <span className="ml-auto flex shrink-0 items-center gap-0.5">
       {keys.split(' ').map((key, i) => (
-        <Kbd key={i}>{key}</Kbd>
+        <Kbd key={i} size="lg">
+          {key}
+        </Kbd>
       ))}
     </span>
   );

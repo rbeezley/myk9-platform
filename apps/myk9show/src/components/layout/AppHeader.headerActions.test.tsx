@@ -268,7 +268,10 @@ describe('AppHeader Actions button — secretary on a show route', () => {
     }
   });
 
-  it('takes each row to the canonical route', async () => {
+  it.each([
+    ['show-add-new-trial', '/secretary/create-show/wizard', '?showId=show-1&mode=add-trials'],
+    ['show-add-mail-in-entry', '/secretary/register/show-1', ''],
+  ])('takes %s to its canonical route', async (testId, pathname, search) => {
     const user = userEvent.setup();
     render(
       <>
@@ -279,13 +282,9 @@ describe('AppHeader Actions button — secretary on a show route', () => {
     );
 
     await openActions(user);
-    await user.click(screen.getByTestId('header-action-show-add-new-trial'));
-    await waitFor(() =>
-      expect(screen.getByTestId('probe-pathname')).toHaveTextContent(
-        '/secretary/create-show/wizard'
-      )
-    );
-    expect(screen.getByTestId('probe-search')).toHaveTextContent('?showId=show-1&mode=add-trials');
+    await user.click(screen.getByTestId(`header-action-${testId}`));
+    await waitFor(() => expect(screen.getByTestId('probe-pathname')).toHaveTextContent(pathname));
+    expect(screen.getByTestId('probe-search').textContent).toBe(search);
     expect(screen.queryByTestId('launcher')).toBeNull();
   });
 });

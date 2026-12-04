@@ -4,6 +4,8 @@
  * Kept free of React so each rule is unit-tested on its own.
  */
 
+import { defaultFilter } from 'cmdk';
+
 /** The most columns the browse view uses: one per show group (This show, Show day, Show logistics). */
 export const MAX_LAUNCHER_COLUMNS = 3;
 
@@ -76,10 +78,20 @@ const KIND_ORDER: Readonly<Record<LauncherRowKind, number>> = {
   data: 2,
 };
 
-/** 3: the label starts with the query; 2: the label holds it; 1: only a keyword does; null: no match. */
+/**
+ * How well a row matches the query; higher ranks first, null: no match. Commands and places use
+ * cmdk's own matching, so the query's letters match in order with text between them ("entry
+ * payment" finds "Open Entry Forms, payment due"), as the launcher did when cmdk filtered it.
+ * Records keep the stricter rule (3: the label starts with the query; 2: the label holds it; 1:
+ * only a keyword does), so a short query does not list every dog whose name holds its letters.
+ */
 export function launcherMatchScore(row: SearchableRow, query: string): number | null {
   const term = query.trim().toLowerCase();
   if (!term) return null;
+  if (row.kind !== 'data') {
+    const score = defaultFilter(row.label, term, [...row.keywords]);
+    return score > 0 ? score : null;
+  }
   const label = row.label.toLowerCase();
   if (label.startsWith(term)) return 3;
   if (label.includes(term)) return 2;

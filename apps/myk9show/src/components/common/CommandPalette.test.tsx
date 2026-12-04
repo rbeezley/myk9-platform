@@ -274,6 +274,16 @@ describe('CommandPalette contextual commands', () => {
     expect(screen.queryByText('Open Entry Forms — all entries')).not.toBeInTheDocument();
   });
 
+  it('finds a filtered list by words in order, with text between them', () => {
+    mockAuth([UserRole.SECRETARY]);
+    registerEntryManagementContext();
+
+    render(<CommandPalette open onOpenChange={vi.fn()} />);
+    type('entry payment');
+
+    expect(screen.getByText('Open Entry Forms — payment due')).toBeInTheDocument();
+  });
+
   it('offers no Class Management command: the page is now Setup → Classes', () => {
     mockAuth([UserRole.SECRETARY]);
     registerEntryManagementContext({ trialId: 'trial-1' });

@@ -244,6 +244,116 @@ describe('the launcher browse view (MYK9-2754)', () => {
   });
 });
 
+describe('the launcher keyboard (MYK9-2754 review)', () => {
+  const searchField = () => screen.getByPlaceholderText(/search dogs, people, shows/i);
+  const closedWith = (onOpenChange: ReturnType<typeof vi.fn>) =>
+    onOpenChange.mock.calls.some(call => call[0] === false);
+
+  it.each(['{Enter}', ' '])(
+    'lets the focused Close button handle %j itself, choosing no row',
+    async key => {
+      showPage();
+      const onOpenChange = vi.fn();
+      const { user } = render(
+        <>
+          <CommandPalette open onOpenChange={onOpenChange} mode="browse" />
+          <Probe />
+        </>,
+        { initialRoute: '/shows/show-1' }
+      );
+      await waitFor(() => expect(document.activeElement).toHaveAttribute('cmdk-list'));
+      expect(option('show-settings')).toHaveAttribute('aria-selected', 'true');
+
+      screen.getByRole('button', { name: 'Close' }).focus();
+      await user.keyboard(key);
+
+      expect(closedWith(onOpenChange)).toBe(true);
+      expect(searchField()).toHaveValue('');
+      expect(screen.getByTestId('probe')).toHaveTextContent(/^\/shows\/show-1$/);
+    }
+  );
+
+  it.each(['{Enter}', ' '])(
+    'lets the focused All shortcuts button handle %j itself, choosing no row',
+    async key => {
+      showPage();
+      const onOpenChange = vi.fn();
+      const onShowShortcuts = vi.fn();
+      const { user } = render(
+        <>
+          <CommandPalette
+            open
+            onOpenChange={onOpenChange}
+            mode="browse"
+            onShowShortcuts={onShowShortcuts}
+          />
+          <Probe />
+        </>,
+        { initialRoute: '/shows/show-1' }
+      );
+      await waitFor(() => expect(document.activeElement).toHaveAttribute('cmdk-list'));
+
+      screen.getByRole('button', { name: /all shortcuts/i }).focus();
+      await user.keyboard(key);
+
+      expect(onShowShortcuts).toHaveBeenCalledTimes(1);
+      expect(searchField()).toHaveValue('');
+      expect(screen.getByTestId('probe')).toHaveTextContent(/^\/shows\/show-1$/);
+    }
+  );
+
+  it('points aria-activedescendant at the row Left and Right select, and scrolls it into view', async () => {
+    showPage();
+    const { user } = render(<CommandPalette open onOpenChange={vi.fn()} mode="browse" />);
+    await waitFor(() => expect(document.activeElement).toHaveAttribute('cmdk-list'));
+    const list = document.activeElement as HTMLElement;
+    const scrolled = vi.mocked(Element.prototype.scrollIntoView);
+
+    await user.keyboard('{ArrowDown}{ArrowRight}');
+    const accessCodes = option('show-tool-access-codes');
+    expect(accessCodes).toHaveAttribute('aria-selected', 'true');
+    expect(list).toHaveAttribute('aria-activedescendant', accessCodes.id);
+    expect(searchField()).toHaveAttribute('aria-activedescendant', accessCodes.id);
+    expect(scrolled.mock.contexts.at(-1)).toBe(accessCodes);
+
+    await user.keyboard('{ArrowLeft}');
+    const addEntry = option('show-add-mail-in-entry');
+    expect(addEntry).toHaveAttribute('aria-selected', 'true');
+    expect(list).toHaveAttribute('aria-activedescendant', addEntry.id);
+    expect(scrolled.mock.contexts.at(-1)).toBe(addEntry);
+  });
+
+  it.each(['{Control>}k{/Control}', '{Meta>}k{/Meta}'])(
+    'moves the cursor to the search field on %s, keeping the selection',
+    async keys => {
+      showPage();
+      const { user } = render(<CommandPalette open onOpenChange={vi.fn()} mode="browse" />);
+      await waitFor(() => expect(document.activeElement).toHaveAttribute('cmdk-list'));
+      await user.keyboard('{ArrowDown}{ArrowRight}');
+      expect(option('show-tool-access-codes')).toHaveAttribute('aria-selected', 'true');
+
+      await user.keyboard(keys);
+
+      expect(searchField()).toHaveFocus();
+      expect(searchField()).toHaveValue('');
+      expect(option('show-tool-access-codes')).toHaveAttribute('aria-selected', 'true');
+    }
+  );
+
+  it('draws every key hint at the 14px caption size', () => {
+    showPage();
+    render(<CommandPalette open onOpenChange={vi.fn()} mode="browse" onShowShortcuts={vi.fn()} />);
+
+    const hints = Array.from(screen.getByTestId('launcher').querySelectorAll('kbd'));
+    // The footer's four hints and the Create new rows' shortcuts.
+    expect(hints.length).toBeGreaterThan(4);
+    for (const hint of hints) {
+      expect(hint.className, hint.textContent ?? '').toContain('text-xs');
+      expect(hint.className, hint.textContent ?? '').not.toContain('text-[10px]');
+    }
+  });
+});
+
 describe('the launcher while typing (MYK9-2754)', () => {
   it('collapses the columns into one list, actions ranked above records', () => {
     showPage();
@@ -256,8 +366,10 @@ describe('the launcher while typing (MYK9-2754)', () => {
 
     expect(screen.queryByTestId('launcher-columns')).toBeNull();
     expect(screen.queryByText('Show day')).toBeNull();
+    // cmdk's matching also finds Add entry, whose aliases hold t-r-i-a-l in order; it ranks lower.
     expect(launcherRowLabels(screen.getByTestId('launcher-results'))).toEqual([
       'Add trial',
+      'Add entry',
       'Trial by Fire',
       'Spring Trial',
     ]);

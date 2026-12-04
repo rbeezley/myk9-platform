@@ -100,6 +100,20 @@ describe('rankLauncherRows: typing collapses to one ranked list', () => {
     expect(ranked.map(r => r.id)).toEqual(['c', 'a', 'b', 'd']);
   });
 
+  it('matches the words of a command or place in order, with text between them', () => {
+    const presets = [
+      row('nav-entries-payment-due', 'Open Entry Forms — payment due', 'navigation'),
+      row('nav-entries-needs-review', 'Open Entry Forms — needs review', 'navigation'),
+      row('show-add-mail-in-entry', 'Add entry', 'action', ['mail-in', 'paper']),
+    ];
+    expect(rankLauncherRows(presets, 'entry payment').map(r => r.id)).toEqual([
+      'nav-entries-payment-due',
+    ]);
+    expect(rankLauncherRows(presets, 'add paper').map(r => r.id)).toEqual([
+      'show-add-mail-in-entry',
+    ]);
+  });
+
   it('finds an action by an alias it never displays', () => {
     expect(rankLauncherRows(rows, 'new').map(r => r.id)).toEqual(['create-dog']);
   });

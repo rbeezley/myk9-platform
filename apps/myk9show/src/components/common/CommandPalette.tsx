@@ -27,6 +27,17 @@ interface CommandPaletteProps {
   onShowShortcuts?: () => void;
 }
 
+/** cmdk's own item-select event: the path its Enter and clicks take to select a row. */
+const CMDK_ITEM_SELECT = 'cmdk-item-select';
+
+/**
+ * Enter and Space belong to a focused button (Close, All shortcuts): kept from cmdk, which would
+ * choose the selected row instead, and from the type-to-search redirect below.
+ */
+const keepActivationKeys = (event: KeyboardEvent<HTMLElement>) => {
+  if (event.key === 'Enter' || event.key === ' ') event.stopPropagation();
+};
+
 /** Literal classes, so Tailwind sees each one. Index is the column count. */
 const DESKTOP_WIDTH = ['sm:max-w-md', 'sm:max-w-md', 'sm:max-w-3xl', 'sm:max-w-5xl'] as const;
 
@@ -62,7 +73,26 @@ export function CommandPalette({
   }
 
   const close = () => onOpenChange(false);
-  const { groups, results } = useLauncherRows(search, onOpenChange);
+  const { groups: rowGroups, results } = useLauncherRows(search, onOpenChange);
+  // Set while Left or Right selects a row through cmdk, whose select event also chooses it.
+  const movingOnly = useRef(false);
+  const groups = useMemo(
+    () =>
+      rowGroups.map(group => ({
+        ...group,
+        rows: group.rows.map(row => {
+          const { select } = row;
+          if (!select) return row;
+          return {
+            ...row,
+            select: () => {
+              if (!movingOnly.current) select();
+            },
+          };
+        }),
+      })),
+    [rowGroups]
+  );
   const layout = useMemo(() => launcherLayout(groups, group => group.rows.length), [groups]);
   const typing = search.trim() !== '';
   const drag = useSheetDragDismiss(close);
@@ -76,7 +106,29 @@ export function CommandPalette({
   );
   const createValues = useMemo(() => selectable(layout.create?.rows ?? []), [layout]);
 
+  // Selects a row the way cmdk's own Up and Down do, so aria-activedescendant follows it, without
+  // choosing it; then scrolls it into view (cmdk's select event leaves the scroll to the caller).
+  const moveSelection = (value: string) => {
+    const items = listRef.current?.querySelectorAll<HTMLElement>('[cmdk-item]') ?? [];
+    const item = Array.from(items).find(element => element.getAttribute('data-value') === value);
+    if (!item) return;
+    movingOnly.current = true;
+    try {
+      item.dispatchEvent(new Event(CMDK_ITEM_SELECT));
+    } finally {
+      movingOnly.current = false;
+    }
+    item.scrollIntoView({ block: 'nearest' });
+  };
+
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+      // Ctrl K / ⌘K in an open launcher moves the cursor to the search field and keeps the
+      // selection (cmdk would otherwise read Ctrl K as "previous row").
+      event.preventDefault();
+      inputRef.current?.focus();
+      return;
+    }
     if (event.key === 'Escape' && search) {
       // Stops here, before the dialog's own Escape (a document listener) closes the launcher.
       event.preventDefault();
@@ -94,7 +146,7 @@ export function CommandPalette({
       );
       if (next) {
         event.preventDefault();
-        setSelected(next);
+        moveSelection(next);
       }
       return;
     }
@@ -153,6 +205,7 @@ export function CommandPalette({
             />
             <DialogClose
               aria-label="Close"
+              onKeyDown={keepActivationKeys}
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <X className="h-5 w-5" aria-hidden="true" />
@@ -188,27 +241,28 @@ export function CommandPalette({
           {/* Footer with keyboard hints; a phone has no keyboard to hint at. */}
           <div className="hidden items-center gap-4 border-t border-border px-3 py-2 text-xs text-muted-foreground sm:flex">
             <span className="flex items-center gap-1">
-              <Kbd size="sm">↑↓←→</Kbd>
+              <Kbd size="lg">↑↓←→</Kbd>
               Navigate
             </span>
             <span className="flex items-center gap-1">
-              <Kbd size="sm">↵</Kbd>
+              <Kbd size="lg">↵</Kbd>
               Select
             </span>
             <span className="flex items-center gap-1">
-              <Kbd size="sm">esc</Kbd>
+              <Kbd size="lg">esc</Kbd>
               {search ? 'Clear' : 'Close'}
             </span>
             {onShowShortcuts && (
               <button
                 type="button"
+                onKeyDown={keepActivationKeys}
                 onClick={() => {
                   onOpenChange(false);
                   onShowShortcuts();
                 }}
                 className="ml-auto flex items-center gap-1 rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <Kbd size="sm">?</Kbd>
+                <Kbd size="lg">?</Kbd>
                 All shortcuts
               </button>
             )}

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { renderHook } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { act, renderHook } from '@testing-library/react';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useLauncherRows } from '../useLauncherRows';
@@ -133,12 +133,57 @@ describe('the launcher lists exactly the action registry (MYK9-630, MYK9-2754)',
     expect(labels(result.current.groups[0]?.rows ?? [])).toEqual(['Edit trial', 'Add classes']);
   });
 
+  it.each(['/shows/show-1', '/dogs'])(
+    'takes each Create new row to its create panel, on %s',
+    route => {
+      const { result } = renderHook(
+        () => ({ rows: useLauncherRows('', vi.fn()), location: useLocation() }),
+        { wrapper: wrapperAt(route) }
+      );
+      const create = result.current.rows.groups.find(group => group.id === 'create')?.rows ?? [];
+      const destinations = create
+        .filter(row => row.select)
+        .map(row => {
+          act(() => row.select?.());
+          const { pathname, search } = result.current.location;
+          return [row.label, pathname + search];
+        });
+
+      expect(destinations).toEqual([
+        ['Add show', '/?wizard=true'],
+        ['Add dog', '/dogs?add=true'],
+        ['Add person', '/people?add=true'],
+        ['Add club', '/clubs?create=true'],
+      ]);
+    }
+  );
+
+  it('takes the show page actions to their routes', () => {
+    const { result } = renderHook(
+      () => ({ rows: useLauncherRows('', vi.fn()), location: useLocation() }),
+      { wrapper: wrapperAt('/shows/show-1') }
+    );
+    const rows = result.current.rows.groups.flatMap(group => group.rows);
+    const go = (id: string) => {
+      act(() => rows.find(row => row.id === id)?.select?.());
+      const { pathname, search } = result.current.location;
+      return pathname + search;
+    };
+
+    expect(go('show-add-mail-in-entry')).toBe('/secretary/register/show-1');
+    expect(go('show-add-new-trial')).toBe(
+      '/secretary/create-show/wizard?showId=show-1&mode=add-trials'
+    );
+  });
+
   it('ranks typed matches: actions first, then places', () => {
     const { result } = renderHook(() => useLauncherRows('dog', vi.fn()), {
       wrapper: wrapperAt('/shows/show-1'),
     });
     expect(result.current.results.map(row => [row.kind, row.label])).toEqual([
       ['action', 'Add dog'],
+      // cmdk's matching: d-o-g in order across "Edit show" and its keywords; it ranks lower.
+      ['action', 'Edit show'],
       ['navigation', 'Dogs'],
     ]);
   });

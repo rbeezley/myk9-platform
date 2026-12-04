@@ -99,8 +99,14 @@ export function findStackIdForProjectRoot(listJson: string, projectRoot: string)
   return id;
 }
 
-export function stackDestroyArgs(stackId: string): string[] {
-  return ['stack', 'destroy', '--stack-id', stackId.slice(0, 12), '--yes'];
+/**
+ * Supabase CLI 3.3.0 dropped `stack destroy --stack-id`; from then on `--stack` takes a name or an
+ * id. Before that, `--stack` took only a name. The CLI on PATH (Homebrew) and the repo-pinned one
+ * can differ, so the flag comes from the running CLI's own `stack destroy --help`.
+ */
+export function stackDestroyArgs(stackId: string, destroyHelp: string): string[] {
+  const flag = destroyHelp.includes('stack-id') ? '--stack-id' : '--stack';
+  return ['stack', 'destroy', flag, stackId.slice(0, 12), '--yes'];
 }
 
 /** The public part of a spec run's env: what the run summary prints. No service key. */

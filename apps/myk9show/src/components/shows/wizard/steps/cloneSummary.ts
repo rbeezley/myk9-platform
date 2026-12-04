@@ -79,6 +79,8 @@ export const CLONE_SHOW_FIELD_RULES: Record<ShowKey, FieldRule> = {
   endDate: { kind: 'cleared', label: 'Show dates' },
   entryOpenDate: { kind: 'cleared', label: 'Entry period dates' },
   entryCloseDate: { kind: 'cleared', label: 'Entry period dates' },
+  entryOpenTime: { kind: 'cleared', label: 'Entry period dates' },
+  entryCloseTime: { kind: 'cleared', label: 'Entry period dates' },
   latitude: { kind: 'cleared', label: 'Venue map location' },
   longitude: { kind: 'cleared', label: 'Venue map location' },
   officials: { kind: 'cleared', label: 'Officials' },

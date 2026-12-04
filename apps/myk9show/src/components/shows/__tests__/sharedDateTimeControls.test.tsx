@@ -75,7 +75,6 @@ describe('show dates: create and edit render the same control', () => {
           clubs={[{ id: 'club-1', name: 'Club' }]}
           handleInputChange={() => vi.fn()}
           handleSelectChange={() => vi.fn()}
-          handleDateChange={() => vi.fn()}
         />
       </Tabs>
     );
@@ -86,25 +85,26 @@ describe('show dates: create and edit render the same control', () => {
     expect(screen.queryByText('Entry Open Date')).not.toBeInTheDocument();
   });
 
-  it('Edit Show never offers a time it would throw away (dates are date-only)', async () => {
+  // MYK9-2679 (plan option A): the entry window's times are saved, so Edit Show shows them.
+  it('Edit Show shows the stored entry opening and closing times', async () => {
     const { user } = render(
       <Tabs value="basic">
         <ShowEditBasicInfoTab
-          data={editData}
+          data={{ ...editData, entryOpenTime: '09:15', entryCloseTime: '17:00' }}
           availableShowTypes={['AKC']}
           clubs={[{ id: 'club-1', name: 'Club' }]}
           handleInputChange={() => vi.fn()}
           handleSelectChange={() => vi.fn()}
-          handleDateChange={() => vi.fn()}
         />
       </Tabs>
     );
     const entry = screen.getByTestId('show-entry-period-field');
-    expect(within(entry).getByRole('button', { name: /entry period/i })).not.toHaveTextContent(
-      /\d:\d\d (AM|PM)/
+    expect(within(entry).getByRole('button', { name: /entry period/i })).toHaveTextContent(
+      'Apr 27, 2026 at 9:15 AM → May 21, 2026 at 5:00 PM'
     );
     await user.click(within(entry).getByRole('button', { name: /entry period/i }));
-    expect(screen.queryByText(/start time/i)).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Opens time')).toHaveValue('9:15 AM');
+    expect(screen.getByLabelText('Closes time')).toHaveValue('5:00 PM');
   });
 });
 

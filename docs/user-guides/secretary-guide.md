@@ -5,15 +5,7 @@
 **Last verified:** 2026-11-04. The cards changed since 2026-10-21 were re-read label by label against the code on `main` (commit 084ea0e71), and the screenshots were retaken from the app built from it. The cards not touched were last checked label by label on 2026-10-03. Card 7 (the waitlist) was last walked in a real browser on 2026-10-12 (Nightly waitlist journey, run 38266836797): join from a full class, Offer Spot, the exhibitor's Claim by deadline and Decline, the automatic offer, a lapsed offer, and the one-time Mail-in dog needs an offer notice. Paying for an offer is not yet walked. The previous full browser walk was 2026-08-30.
 **Verified by:** the secretary task walk (`docs/audits/2026-08-28-secretary-task-walk.md`), its 2026-08-29 verification pass, and the 2026-11-04 code check (MYK9-1605)
 
-> **What "verified" covers here.** Paths, tabs and button labels were checked against the code, not
-> walked end to end in a browser. Submitting results to a registry is the one flow never exercised
-> end to end (that is a real submission).
-
-> **About the screenshots.** They were retaken on 2026-11-04 from the show home as it is now
-> (five tabs, header Actions menu). The demo show's data is thin, so a shot may show fewer
-> entries than a real show has. Where a screenshot and the words disagree, the words are current.
-
-> **How this guide is organised.** One card per job, in the order you'll do them. Each card tells you where to go, what to do, and what to watch for. If you only need one thing, jump to its card — they don't depend on each other.
+One card per job, in the order you'll do them. Each card tells you where to go, what to do, and what to watch for. If you only need one thing, jump to its card — they don't depend on each other.
 
 > **Watch:** [Your whole show, in one place (2 min 58 s)](https://youtu.be/BsFynPKdU7o)
 

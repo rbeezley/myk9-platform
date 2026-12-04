@@ -4,6 +4,7 @@ import { trialStartTimeIssues, trialStartTimeMessage } from '@/components/trials
  */
 import type { EditMode } from './show-creation-wizard-types';
 import { toLocalDateOnly } from '@/utils/date-format';
+import { entryOrderZone, entryPick, entryTimeOrderError } from '@/features/_shared/entryWindowPick';
 import type { WizardTrialView } from '@/utils/wizardTrialNames';
 import {
   InvalidWizardClassConfigurationError,
@@ -32,6 +33,10 @@ interface ShowData {
   clubId: string;
   entryOpenDate: string;
   entryCloseDate: string;
+  entryOpenTime?: string | undefined;
+  entryCloseTime?: string | undefined;
+  /** The draft's zone (the trials it creates); the entry-time order resolves in it. */
+  timezone?: string | undefined;
   juniorHandlerFee?: number | undefined;
   preEntryFee?: number | undefined;
   dayOfShowFee?: number | undefined;
@@ -163,12 +168,17 @@ export function getShowDetailsValidationIssues(
   // be saved. toLocalDateOnly resolves the calendar date the user actually picked.
   const start = toDatePart(show.startDate);
   const end = toDatePart(show.endDate);
-  const open = toDatePart(show.entryOpenDate);
-  const close = toDatePart(show.entryCloseDate);
+  // MYK9-2679: the entry window's ends are the days and times as picked, compared as the server's
+  // entry_dates_out_of_order compares them: a same-day window that opens before it closes passes.
+  const open = entryPick(show.entryOpenDate, show.entryOpenTime, 'open');
+  const closePick = entryPick(show.entryCloseDate, show.entryCloseTime, 'close');
+  const close = closePick?.day ?? '';
+  const timeOrder = entryTimeOrderError(show, entryOrderZone(show.timezone));
 
   if (start && end && start > end) add(SHOW_FIELD.dates, 'End date must be on or after start date');
-  if (open && close && open > close)
+  if (open && closePick && open.day > closePick.day)
     add(SHOW_FIELD.entryPeriod, 'Entry close date must be on or after entry open date');
+  else if (timeOrder) add(SHOW_FIELD.entryPeriod, timeOrder);
   if (close && start && close > start)
     add(SHOW_FIELD.entryPeriod, 'Entry close date must be on or before the show start date');
 

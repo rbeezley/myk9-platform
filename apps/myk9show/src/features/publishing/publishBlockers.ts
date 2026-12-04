@@ -99,6 +99,11 @@ export interface WizardPublishBlockersInput {
   onlineEntriesEnabled?: boolean;
   entryOpenDate: string | null | undefined;
   entryCloseDate: string | null | undefined;
+  /** `HH:MM` as picked (MYK9-2679); unset is the column default. */
+  entryOpenTime?: string | undefined;
+  entryCloseTime?: string | undefined;
+  /** The show's zone, when known: the order check resolves the window in it. */
+  timezone?: string | undefined;
 }
 
 /**
@@ -112,13 +117,22 @@ export function computeWizardPublishBlockers({
   onlineEntriesEnabled = true,
   entryOpenDate,
   entryCloseDate,
+  entryOpenTime,
+  entryCloseTime,
+  timezone,
 }: WizardPublishBlockersInput): PublishBlocker[] {
   const lines: PublishBlocker[] = [...(clubBlockers ?? [])];
   if (!onlineEntriesEnabled) {
     lines.push({ key: 'online_entries_off', waitingOn: 'secretary', eta: null });
   }
   lines.push({ key: 'premium_not_published', waitingOn: 'secretary', eta: null });
-  const windowProblem = entryWindowPublishError(entryOpenDate, entryCloseDate);
+  const windowProblem = entryWindowPublishError(
+    entryOpenDate,
+    entryCloseDate,
+    entryOpenTime,
+    entryCloseTime,
+    timezone
+  );
   if (windowProblem) {
     lines.push({
       key:

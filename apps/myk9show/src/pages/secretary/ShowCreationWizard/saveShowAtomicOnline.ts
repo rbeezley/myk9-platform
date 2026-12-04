@@ -159,8 +159,11 @@ export async function saveShowAtomicOnline(
     status: localEntities.show.status || 'draft',
     events: [],
     source: 'myK9Show',
-    entryOpenDate: show.entryOpenDate || '',
-    entryCloseDate: show.entryCloseDate || '',
+    // MYK9-2679: the window as the RPC and the local seed just wrote it (day and time as picked).
+    entryOpenDate: localEntities.show.entryOpenDate || '',
+    entryCloseDate: localEntities.show.entryCloseDate || '',
+    entryOpenTime: localEntities.show.entryOpenTime,
+    entryCloseTime: localEntities.show.entryCloseTime,
     preEntryFee: String(show.preEntryFee ?? 0),
     dayOfShowFee: String(show.dayOfShowFee ?? 0),
     // The same value the RPC and the local seed just wrote (absent for ASCA / unset / 0), so

@@ -1,5 +1,6 @@
 import { toLocalDateOnly } from '@/utils/date-format';
 import { toEntryCloseDay } from '@/features/payments/entryCloseDeadline';
+import { normalizeEntryTime } from '@/features/_shared/entryWindowMoment';
 
 /**
  * MYK9-716: the rule for writing a show's date columns.
@@ -47,4 +48,23 @@ export function withStoredDays<T extends ShowDates>(show: T): T {
     if (value) result[field] = (toEntryCloseDay(value) ?? value) as T[ShowDateField];
   }
   return result;
+}
+
+interface EntryWindowTimes {
+  entryOpenTime?: string | null | undefined;
+  entryCloseTime?: string | null | undefined;
+}
+
+/**
+ * MYK9-2679: `entry_open_time` / `entry_close_time` as `HH:MM`, each omitted when this copy
+ * never held one (the columns are NOT NULL). The server reads back `HH:MM:SS`; writing one
+ * spelling keeps a time nobody changed out of a narrowed update (narrowShowUpdatePayload).
+ */
+export function entryWindowTimeColumns(show: EntryWindowTimes): Record<string, string> {
+  const columns: Record<string, string> = {};
+  const open = normalizeEntryTime(show.entryOpenTime, '');
+  const close = normalizeEntryTime(show.entryCloseTime, '');
+  if (open) columns.entry_open_time = open;
+  if (close) columns.entry_close_time = close;
+  return columns;
 }

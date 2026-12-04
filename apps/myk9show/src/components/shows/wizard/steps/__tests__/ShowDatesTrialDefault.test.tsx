@@ -87,8 +87,9 @@ describe('show dates and trial default (MYK9-884, MYK9-892, MYK9-888)', () => {
     // One click is a one-day range: both ends are the clicked literal day.
     expect(ymd(show.startDate)).toBe('2026-08-15');
     expect(ymd(show.endDate)).toBe('2026-08-15');
-    expect(ymd(show.entryOpenDate)).toBe('2026-08-03');
-    expect(ymd(show.entryCloseDate)).toBe('2026-08-05');
+    // MYK9-2679: the entry window keeps the day clicked as `YYYY-MM-DD`, its time apart.
+    expect(show.entryOpenDate).toBe('2026-08-03');
+    expect(show.entryCloseDate).toBe('2026-08-05');
     unmount();
 
     render(<TrialsHarness />);

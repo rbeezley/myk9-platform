@@ -124,6 +124,17 @@ describe('entryWindowPublishError', () => {
     expect(entryWindowPublishError('not a date', CLOSE)).toBe(ENTRY_WINDOW_REQUIRED_MESSAGE);
   });
 
+  // MYK9-2679: the times as picked, compared as the server's entry_dates_out_of_order does.
+  it('passes a same-day window that opens before it closes and refuses the reverse', () => {
+    expect(entryWindowPublishError('2026-10-01', '2026-10-01', '08:00', '17:00')).toBeNull();
+    expect(entryWindowPublishError('2026-10-01', '2026-10-01', '17:00', '17:00')).toBeNull();
+    expect(entryWindowPublishError('2026-10-01', '2026-10-01', '17:00', '08:00')).toBe(
+      ENTRY_WINDOW_ORDER_MESSAGE
+    );
+    // A missing time is the column default, so a same-day window with none still passes.
+    expect(entryWindowPublishError('2026-10-01', '2026-10-01')).toBeNull();
+  });
+
   it('refuses a window that closes before it opens', () => {
     expect(entryWindowPublishError(CLOSE, OPEN)).toBe(ENTRY_WINDOW_ORDER_MESSAGE);
   });

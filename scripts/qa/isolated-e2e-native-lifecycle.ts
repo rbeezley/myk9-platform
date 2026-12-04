@@ -67,12 +67,15 @@ function listStacks(env: NodeJS.ProcessEnv): string {
 }
 
 function destroyStack(env: NodeJS.ProcessEnv, stackId: string) {
-  runCommand(
-    'Supabase stack destroy',
-    resolveSupabaseCliCommand(env),
-    stackDestroyArgs(stackId),
-    withRuntimeEnv(env, 'native')
+  const command = resolveSupabaseCliCommand(env);
+  const nativeEnv = withRuntimeEnv(env, 'native');
+  const help = captureCommand(
+    'Supabase stack destroy --help',
+    command,
+    ['stack', 'destroy', '--help'],
+    nativeEnv
   );
+  runCommand('Supabase stack destroy', command, stackDestroyArgs(stackId, help), nativeEnv);
 }
 
 // Always starts from a clean database: a stack this worktree already has (running, dirtied by a

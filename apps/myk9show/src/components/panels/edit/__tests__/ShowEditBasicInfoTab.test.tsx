@@ -61,7 +61,6 @@ function renderTab(status: string, initialStatus: string | undefined = status) {
         clubs={[{ id: 'club-1', name: 'Test Club' }]}
         handleInputChange={() => vi.fn()}
         handleSelectChange={() => vi.fn()}
-        handleDateChange={() => vi.fn()}
       />
     </Tabs>
   );
@@ -259,7 +258,6 @@ describe('ShowEditBasicInfoTab note to exhibitors (MYK9-2114)', () => {
           clubs={[{ id: 'club-1', name: 'Test Club' }]}
           handleInputChange={handleInputChange}
           handleSelectChange={() => vi.fn()}
-          handleDateChange={() => vi.fn()}
         />
       </Tabs>
     );
@@ -285,7 +283,6 @@ describe('ShowEditBasicInfoTab note to exhibitors (MYK9-2114)', () => {
           clubs={[{ id: 'club-1', name: 'Test Club' }]}
           handleInputChange={() => vi.fn()}
           handleSelectChange={() => vi.fn()}
-          handleDateChange={() => vi.fn()}
         />
       </Tabs>
     );
@@ -306,7 +303,6 @@ describe('ShowEditBasicInfoTab organization (MYK9-2213, MYK9-604)', () => {
           clubs={[{ id: 'club-1', name: 'Test Club' }]}
           handleInputChange={() => vi.fn()}
           handleSelectChange={() => vi.fn()}
-          handleDateChange={() => vi.fn()}
         />
       </Tabs>
     );

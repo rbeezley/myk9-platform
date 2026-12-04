@@ -56,7 +56,7 @@ export const AFTER_SHOW_REPORTS: Readonly<Record<RegistryId, AfterShowReportIds>
 
 /** "After" reports that are deliberately not part of the packet, with why. */
 export const AFTER_SHOW_EXCLUDED: Readonly<Record<string, string>> = {
-  'results-sheet': 'Prints one class at a time, on Results.',
+  'results-sheet': 'Prints one class at a time, from the class on Show Desk.',
 };
 
 /** The ids the packet holds for a registry, in print order. Unknown registries get the AKC set. */

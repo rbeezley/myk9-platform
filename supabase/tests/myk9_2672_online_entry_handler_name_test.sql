@@ -1,21 +1,19 @@
 -- MYK9-2672 (migration 20261203194700): an online entry keeps the handler's NAME.
 --
--- One paid cart, three lines in three classes, worked by fulfill_cart_line:
+-- One paid cart, several lines in separate classes, worked by fulfill_cart_line:
 --   I1 typed name   handler_id NULL, handler_name 'Johnny Smith'  -> entries.handler 'Johnny Smith', handler_id NULL
 --   I2 owner handles handler_id = owner, handler_name = owner name -> entries.handler = owner name, handler_id owner
---   I3 old cart     handler_id = owner, handler_name NULL          -> entries.handler = owner name from the person row
---   I4 blank name   handler_id = owner, handler_name '   '          -> entries.handler = owner name from the person row
+--   I3 no typed name handler_id = owner, handler_name NULL         -> entries.handler NULL, handler_id owner (no name copied)
+--   I4 blank name   handler_id = owner, handler_name '   '          -> entries.handler NULL, handler_id owner
 --
 -- H1 the typed name reaches the entry and stays distinct from the owner
 -- H2 owner handles writes the owner's name
--- H3 a line with no name falls back to the person handler_id names
+-- H3 a line with handler_id and no typed name saves handler_id and copies no name
 -- H4 begin_cart_fulfillment snapshots handler_name onto the line
 -- H5 cart_fulfillment_lines.handler_name is not readable by anon or authenticated
--- H6 a whitespace-only handler_name falls back to the person's name
+-- H6 a whitespace-only handler_name copies no name
 -- H7 a replayed line (outcome recorded) does not write the handler again
 -- H8 the snapshot's handler_name never changes (cart_fulfillment_lines_immutable)
--- H9 a handler_id naming an unrelated person copies no name (the dog's owner is the only fallback)
--- H10 a handler_id naming a soft-deleted person copies no name
 --
 -- All fixtures roll back. Run with psql -X -v ON_ERROR_STOP=1 after migrations.
 
@@ -55,12 +53,6 @@ $f$;
 INSERT INTO public.people (id, first_name, last_name, email)
 VALUES (pg_temp.id('011'), 'Test', 'Exhibitor2672', 'myk9-2672-exh@example.test');
 
-INSERT INTO public.people (id, first_name, last_name, email)
-VALUES (pg_temp.id('013'), 'Stranger', 'Unrelated2672', 'myk9-2672-stranger@example.test');
-
-INSERT INTO public.people (id, first_name, last_name, email, deleted_at)
-VALUES (pg_temp.id('014'), 'Deleted', 'Person2672', 'myk9-2672-deleted@example.test', now());
-
 INSERT INTO auth.users (
   id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
   created_at, updated_at, raw_app_meta_data, raw_user_meta_data,
@@ -93,18 +85,17 @@ VALUES
   (pg_temp.id('302'), pg_temp.id('201'), 'MYK9-2672 C2', 'Interior', 'Novice', 'upcoming', 'manual', 30, NULL, false),
   (pg_temp.id('303'), pg_temp.id('201'), 'MYK9-2672 C3', 'Exterior', 'Novice', 'upcoming', 'manual', 30, NULL, false),
   (pg_temp.id('304'), pg_temp.id('201'), 'MYK9-2672 C4', 'Buried', 'Novice', 'upcoming', 'manual', 30, NULL, false),
-  (pg_temp.id('305'), pg_temp.id('201'), 'MYK9-2672 C5', 'Container', 'Advanced', 'upcoming', 'manual', 30, NULL, true),
   (pg_temp.id('306'), pg_temp.id('201'), 'MYK9-2672 C6 full', 'Interior', 'Advanced', 'upcoming', 'manual', 30, 1, true),
   (pg_temp.id('307'), pg_temp.id('201'), 'MYK9-2672 C7 full', 'Exterior', 'Advanced', 'upcoming', 'manual', 30, 1, true);
 
 INSERT INTO public.dogs (id, name, call_name, breed, status, owner_id)
 SELECT pg_temp.id('4' || lpad(n::text, 2, '0')), 'MYK9-2672 Dog ' || n, 'D' || n, 'Beagle',
        'active', pg_temp.id('011')
-FROM unnest(ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 9]) AS n;
+FROM unnest(ARRAY[1, 2, 3, 4, 7, 8, 9]) AS n;
 INSERT INTO public.dog_registrations (dog_id, organization, registration_number, is_primary)
 SELECT d.id, 'AKC', 'SR2672' || right(d.id::text, 3), true
 FROM public.dogs d
-WHERE d.id IN (SELECT pg_temp.id('4' || lpad(n::text, 2, '0')) FROM unnest(ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 9]) AS n);
+WHERE d.id IN (SELECT pg_temp.id('4' || lpad(n::text, 2, '0')) FROM unnest(ARRAY[1, 2, 3, 4, 7, 8, 9]) AS n);
 
 SET LOCAL ROLE service_role;
 -- Dog 407 fills C6 and C7 (one spot each), so a second dog there is waitlisted.
@@ -123,22 +114,19 @@ VALUES
   (pg_temp.id('702'), pg_temp.id('601'), pg_temp.id('402'), pg_temp.id('302'), 3000, pg_temp.id('011'), 'Test Exhibitor2672', now() - interval '2 minutes'),
   (pg_temp.id('703'), pg_temp.id('601'), pg_temp.id('403'), pg_temp.id('303'), 3000, pg_temp.id('011'), NULL, now() - interval '1 minute'),
   (pg_temp.id('704'), pg_temp.id('601'), pg_temp.id('404'), pg_temp.id('304'), 3000, pg_temp.id('011'), '   ', now()),
-  (pg_temp.id('705'), pg_temp.id('601'), pg_temp.id('409'), pg_temp.id('307'), 3000, NULL, 'Jane Typed', now() + interval '1 second'),
-  (pg_temp.id('706'), pg_temp.id('601'), pg_temp.id('405'), pg_temp.id('305'), 3000, pg_temp.id('013'), NULL, now() + interval '2 seconds'),
-  (pg_temp.id('707'), pg_temp.id('601'), pg_temp.id('406'), pg_temp.id('301'), 3000, pg_temp.id('014'), NULL, now() + interval '3 seconds');
+  (pg_temp.id('705'), pg_temp.id('601'), pg_temp.id('409'), pg_temp.id('307'), 3000, NULL, 'Jane Typed', now() + interval '1 second');
 
 UPDATE public.entry_carts SET stripe_checkout_session_id = 'cs_test_2672_a'
  WHERE id = pg_temp.id('601');
 
 SELECT public.begin_cart_fulfillment(pg_temp.id('601'), 'cs_test_2672_a', 'pi_test_2672_a',
   jsonb_build_object(pg_temp.id('701')::text, 3000, pg_temp.id('702')::text, 3000,
-                     pg_temp.id('703')::text, 3000, pg_temp.id('704')::text, 3000, pg_temp.id('705')::text, 3000,
-                     pg_temp.id('706')::text, 3000, pg_temp.id('707')::text, 3000));
+                     pg_temp.id('703')::text, 3000, pg_temp.id('704')::text, 3000, pg_temp.id('705')::text, 3000));
 
 SELECT pg_temp.expect_eq(
   (SELECT string_agg(COALESCE(quote_literal(l.handler_name), '-'), ' | ' ORDER BY l.line_no)
      FROM public.cart_fulfillment_lines l WHERE l.stripe_checkout_session_id = 'cs_test_2672_a'),
-  $$'Johnny Smith' | 'Test Exhibitor2672' | - | '   ' | 'Jane Typed' | - | -$$, 'H4 begin_cart_fulfillment snapshots handler_name per line');
+  $'Johnny Smith' | 'Test Exhibitor2672' | - | '   ' | 'Jane Typed'$, 'H4 begin_cart_fulfillment snapshots handler_name per line');
 
 -- H8: the snapshot's handler_name is immutable. Checked BEFORE any line is worked, so the
 -- resolved-line guard cannot be what refuses it: only the snapshot comparison can.
@@ -152,18 +140,7 @@ SELECT public.fulfill_cart_line('cs_test_2672_a', pg_temp.id('702'));
 SELECT public.fulfill_cart_line('cs_test_2672_a', pg_temp.id('703'));
 SELECT public.fulfill_cart_line('cs_test_2672_a', pg_temp.id('704'));
 SELECT public.fulfill_cart_line('cs_test_2672_a', pg_temp.id('705'));
-SELECT public.fulfill_cart_line('cs_test_2672_a', pg_temp.id('706'));
-SELECT public.fulfill_cart_line('cs_test_2672_a', pg_temp.id('707'));
 RESET ROLE;
-
-SELECT pg_temp.expect_eq(
-  (SELECT COALESCE(e.handler, 'null') || ' / ' || e.handler_id::text
-     FROM public.entries e WHERE e.dog_id = pg_temp.id('405')),
-  'null / ' || pg_temp.id('013')::text, 'H9 an unrelated handler_id copies no name onto the entry');
-SELECT pg_temp.expect_eq(
-  (SELECT COALESCE(e.handler, 'null')
-     FROM public.entries e WHERE e.dog_id = pg_temp.id('406')),
-  'null', 'H10 a soft-deleted handler_id copies no name onto the entry');
 
 SELECT pg_temp.expect_eq(
   (SELECT e.handler || ' / ' || COALESCE(e.handler_id::text, 'null')
@@ -174,12 +151,13 @@ SELECT pg_temp.expect_eq(
      FROM public.entries e WHERE e.dog_id = pg_temp.id('402')),
   'Test Exhibitor2672 / ' || pg_temp.id('011')::text, 'H2 owner handles: the owner name and id');
 SELECT pg_temp.expect_eq(
-  (SELECT e.handler FROM public.entries e WHERE e.dog_id = pg_temp.id('403')),
-  'Test Exhibitor2672', 'H3 a line with no name falls back to the person the id names');
+  (SELECT COALESCE(e.handler, 'null') || ' / ' || e.handler_id::text
+     FROM public.entries e WHERE e.dog_id = pg_temp.id('403')),
+  'null / ' || pg_temp.id('011')::text, 'H3 handler_id with no typed name: handler_id saved, no name copied');
 
 SELECT pg_temp.expect_eq(
-  (SELECT e.handler FROM public.entries e WHERE e.dog_id = pg_temp.id('404')),
-  'Test Exhibitor2672', 'H6 a whitespace-only handler_name falls back to the person''s name');
+  (SELECT COALESCE(e.handler, 'null') FROM public.entries e WHERE e.dog_id = pg_temp.id('404')),
+  'null', 'H6 a whitespace-only handler_name copies no name');
 
 -- H7: the secretary corrects the handler, then Stripe redelivers. The line has a
 -- recorded outcome, so the replay returns it and writes nothing.

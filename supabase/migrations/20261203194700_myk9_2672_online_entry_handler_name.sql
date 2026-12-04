@@ -12,8 +12,9 @@
 --                       trace MYK9-2031 reads; a typed name has no person id,
 --                       so the two never look alike)
 --
--- fulfill_cart_line writes entries.handler from the line's handler_name, else
--- from the person handler_id names (carts snapshotted before this column).
+-- fulfill_cart_line writes entries.handler from the line's typed handler_name
+-- only. With no typed name, handler stays as on main: handler_id is stored and
+-- no name is looked up from it (owner decision: no SECURITY DEFINER lookup).
 -- No money logic changes. No backfill (pre-launch test data).
 --
 -- Grants: entry_cart_items keeps its table-level grants (a new column inherits
@@ -194,7 +195,7 @@ REVOKE ALL ON FUNCTION public.begin_cart_fulfillment(uuid, text, text, jsonb)
 GRANT EXECUTE ON FUNCTION public.begin_cart_fulfillment(uuid, text, text, jsonb) TO service_role;
 
 -- From 20261005031700_myk9_1012_hold_spots_at_pay.sql (latest definition).
--- Changed: a created entry gets its handler name.
+-- Changed: a created entry gets the typed handler name.
 CREATE OR REPLACE FUNCTION public.fulfill_cart_line(
   p_session_id text,
   p_cart_item_id uuid
@@ -296,26 +297,16 @@ BEGIN
     v_error := SQLSTATE || ': ' || SQLERRM;
   END;
 
-  -- MYK9-2672: the entry carries the handler's NAME, not only the id. The typed
-  -- name wins; otherwise the person the id names, but ONLY when that person is
-  -- the dog's owner or co-owner and not soft-deleted. The cart policy validates
-  -- the cart and dog, not handler_id, and this function is SECURITY DEFINER, so
-  -- an arbitrary client-sent id must never put another person's name (people_select
-  -- would hide it) on the exhibitor's readable entry. A failure
-  -- here never costs the paid entry: the name is a display field, so anything
-  -- but a transient error is logged and the entry stands.
-  IF v_outcome = 'created_entry' AND v_entry IS NOT NULL THEN
+  -- MYK9-2672: the entry carries the name the exhibitor TYPED. Only that: a line
+  -- with no typed name keeps handler as it was (handler_id is stored by
+  -- create_online_paid_entry and no name is looked up or copied from it). A
+  -- failure here never costs the paid entry: the name is a display field, so
+  -- anything but a transient error is logged and the entry stands.
+  IF v_outcome = 'created_entry' AND v_entry IS NOT NULL
+     AND NULLIF(btrim(v_line.handler_name), '') IS NOT NULL THEN
     BEGIN
       UPDATE public.entries e
-         SET handler = COALESCE(
-               NULLIF(btrim(v_line.handler_name), ''),
-               (SELECT NULLIF(btrim(concat_ws(' ', p.first_name, p.last_name)), '')
-                  FROM public.people p
-                  JOIN public.dogs d ON d.id = v_line.dog_id
-                 WHERE p.id = v_line.handler_id
-                   AND p.deleted_at IS NULL
-                   AND p.id IN (d.owner_id, d.co_owner_id))
-             )
+         SET handler = NULLIF(btrim(v_line.handler_name), '')
        WHERE e.id = v_entry
          AND (e.handler IS NULL OR btrim(e.handler) = '');
     EXCEPTION WHEN OTHERS THEN

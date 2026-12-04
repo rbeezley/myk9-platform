@@ -22,10 +22,10 @@ describe('online entry handler name wiring (MYK9-2672)', () => {
     expect(migration).toContain('i.handler_id, i.handler_name, i.jump_height');
   });
 
-  it('fulfill_cart_line writes entries.handler from the line name, else the person the id names', () => {
-    expect(migration).toContain("NULLIF(btrim(v_line.handler_name), '')");
-    expect(migration).toContain('WHERE p.id = v_line.handler_id');
-    expect(migration).toContain('SET handler = COALESCE(');
+  it('fulfill_cart_line writes entries.handler from the typed name only, never a people lookup', () => {
+    expect(migration).toContain("SET handler = NULLIF(btrim(v_line.handler_name), '')");
+    expect(migration).not.toContain('public.people');
+    expect(migration).not.toMatch(/FROM\s+public\.people/);
   });
 
   it('the snapshot stays immutable', () => {

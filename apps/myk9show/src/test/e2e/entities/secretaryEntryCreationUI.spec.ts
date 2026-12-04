@@ -20,7 +20,7 @@
  */
 import { test, expect } from '@playwright/test';
 import { signInAsSecretary } from '../helpers/testUsers';
-import { chooseActionById, launcherAction } from '../helpers/actionsMenu';
+import { chooseActionRow } from '../helpers/actionsMenu';
 
 // Auth: shared SmartSignInPage helper (env-backed E2E_SECRETARY_* credentials).
 const TEST_SHOW_ID = '4ad95cdc-2c04-4386-8e0b-07b9111fcac3';
@@ -36,7 +36,7 @@ test.describe('Secretary Entry Creation', () => {
     await page.waitForSelector('text=Entry Forms', { timeout: 10000 });
 
     await page.getByTestId('header-actions-trigger').click();
-    await expect(launcherAction(page, 'show-add-mail-in-entry')).toBeVisible();
+    await expect(page.getByTestId('launcher-action-show-add-mail-in-entry')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('button', { name: /refresh/i })).toBeVisible();
   });
@@ -47,7 +47,7 @@ test.describe('Secretary Entry Creation', () => {
     await page.waitForSelector('text=Entry Forms', { timeout: 10000 });
 
     // MYK9-1242: no decision popover any more.
-    await chooseActionById(page, 'show-add-mail-in-entry');
+    await chooseActionRow(page, page.getByTestId('launcher-action-show-add-mail-in-entry'));
     await expect(page.getByText('Who are you entering?')).toHaveCount(0);
     await page.waitForURL(`**/secretary/register/${TEST_SHOW_ID}`, { timeout: 10000 });
     await expect(page).toHaveURL(`/secretary/register/${TEST_SHOW_ID}`);

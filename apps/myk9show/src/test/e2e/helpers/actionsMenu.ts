@@ -32,15 +32,12 @@ export async function chooseAction(page: Page, name: string | RegExp): Promise<v
   await item.click();
 }
 
-/** One launcher action row by its action id (the registry id, e.g. `show-tool-incident-log`). */
-export function launcherAction(page: Page, id: string): Locator {
-  return page.getByTestId(`launcher-action-${id}`);
-}
-
-/** Open the launcher and activate one action by id. The launcher lists every action, so there is no group to open first. */
-export async function chooseActionById(page: Page, id: string): Promise<void> {
+/**
+ * Open the launcher and activate one action row. Callers pass `page.getByTestId('launcher-action-<id>')`
+ * so the testid audit sees the id (scripts/qa/e2e-testid-audit.allowlist).
+ */
+export async function chooseActionRow(page: Page, row: Locator): Promise<void> {
   await openActionsMenu(page);
-  const row = launcherAction(page, id);
   await expect(row).toBeVisible();
   await row.click();
 }

@@ -5,7 +5,7 @@ import {
   PHONE_AT_150_PERCENT_ZOOM,
   expectNoHorizontalScroll,
 } from '../../shared/horizontalOverflow';
-import { chooseActionById, launcherAction } from '../../helpers/actionsMenu';
+import { chooseActionRow } from '../../helpers/actionsMenu';
 
 const SEARCH_LABEL = 'Search exhibitor, dog, handler, armband, confirmation, class…';
 
@@ -183,7 +183,7 @@ for (const viewport of [
 
 test('Entry Management deep-links to the existing Check-in desk', async ({ page }) => {
   await signInAsSecretary(page, `/shows/${LIVE_SECRETARY_SHOW_ID}/entries`);
-  await chooseActionById(page, 'show-tool-entry-list-check-in');
+  await chooseActionRow(page, page.getByTestId('launcher-action-show-tool-entry-list-check-in'));
 
   await expect(page).toHaveURL(
     new RegExp(`/shows/${LIVE_SECRETARY_SHOW_ID}/entries\\?tab=exceptions&exception=check-in`)
@@ -191,5 +191,5 @@ test('Entry Management deep-links to the existing Check-in desk', async ({ page 
   await expect(page.getByRole('textbox', { name: /search name, dog, armband/i })).toBeVisible();
   // One Check-in desk row: the retired People at show row is gone.
   await page.getByTestId('header-actions-trigger').click();
-  await expect(launcherAction(page, 'show-tool-people-at-show')).toHaveCount(0);
+  await expect(page.getByTestId('launcher-action-show-tool-people-at-show')).toHaveCount(0);
 });

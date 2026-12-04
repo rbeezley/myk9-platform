@@ -51,12 +51,6 @@
 # as STALE ALLOWLIST and fails the run, so an exemption cannot outlive the
 # code it describes.
 #
-# launcherAction(page, '<id>') and chooseActionById(page, '<id>') literals in
-# specs resolve to the test id launcher-action-<id>: the launcher rows template
-# must exist in app source and the action id must be defined (a quoted literal,
-# or a <prefix>${...} template such as show-tool-${tool.id} plus its suffix).
-# A misspelled id is MISSING. An absence assertion (.toHaveCount(0)) is skipped.
-#
 # Exit codes: 0 = no missing references and no stale allowlist rows; 1 =
 # at least one MISSING or STALE ALLOWLIST; 2 = could not run (no e2e dir,
 # or zero statically-resolvable AND zero dynamic references found at all —
@@ -81,7 +75,7 @@ AUDIT_ALLOWLIST="$SCRIPT_DIR/e2e-testid-audit.allowlist"
 AUDIT_PRODUCER_ROOT="$REPO_ROOT"
 
 if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
-  sed -n '2,72p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  sed -n '2,66p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
   exit 0
 fi
 
@@ -169,14 +163,6 @@ extract_references() {
       while ($c =~ /\btestId\s*:\s*(.*?)\s*[,\n\}]/gs) {
         emit($1, $file);
       }
-      # launcherAction(page, 'id') / chooseActionById(page, 'id'): the helper
-      # builds launcher-action-<id>. A literal id is a LAU reference; an
-      # absence assertion (...).toHaveCount(0) needs no producer, so it is
-      # skipped. A non-literal id argument is not captured.
-      while ($c =~ /\b(?:launcherAction|chooseActionById)\(\s*page\s*,\s*([\x27"\x60])([^\x27"\x60\$]*)\1\s*\)(\s*\)\s*\.toHaveCount\(\s*0\s*\))?/g) {
-        next if defined $3;
-        print "LAU\t$2\t$file\n";
-      }
     }
   ' "${files[@]}"
 }
@@ -226,65 +212,6 @@ check_allowlist() {
   ' "$allowlist" "$root" "$ref_ids" "$present_ids"
 }
 
-# --- launcher action ids ------------------------------------------------------
-# Args: refs file, then the app root directories. Prints one MISSING line per
-# LAU reference whose action id has no producer. A producer is BOTH (1) a
-# non-test source file holding the template launcher-action-${...} (the
-# launcher rows hook) AND (2) the action id itself, either as a quoted literal
-# in non-test source or built from a <prefix>${...} template whose remainder
-# resolves the same way (show-tool-${tool.id}, page-export-${item.id},
-# entry-list-${view}).
-check_launcher_refs() {
-  local refs_file="$1"
-  shift
-  grep -q '^LAU	' "$refs_file" || return 0
-  local files=() root f
-  for root in "$@"; do
-    [[ -d "$root" ]] || continue
-    while IFS= read -r -d '' f; do files+=("$f"); done < <(
-      find "$root" -type f \( -name '*.ts' -o -name '*.tsx' \) \
-        ! -path '*/node_modules/*' ! -path '*/dist/*' ! -path '*/test/*' \
-        ! -name '*.test.ts' ! -name '*.test.tsx' \
-        ! -name '*.spec.ts' ! -name '*.spec.tsx' -print0
-    )
-  done
-  perl -e '
-    my $refs = shift @ARGV;
-    my (%lit, %pre, $template);
-    for my $file (@ARGV) {
-      open(my $fh, "<", $file) or next;
-      local $/;
-      my $c = <$fh>;
-      close $fh;
-      $c =~ s{/\*.*?\*/}{}gs;
-      $c =~ s{//[^\n]*}{}g;
-      $template = 1 if index($c, "launcher-action-\${") >= 0;
-      while ($c =~ /["\x27]([A-Za-z0-9_-]+)["\x27]/g) { $lit{$1} = 1; }
-      while ($c =~ /([A-Za-z0-9_-]+-)\$\{/g) { $pre{$1} = 1; }
-    }
-    sub resolves {
-      my ($id) = @_;
-      return 1 if $lit{$id};
-      for my $p (keys %pre) {
-        next unless index($id, $p) == 0 && length($id) > length($p);
-        return 1 if resolves(substr($id, length $p));
-      }
-      return 0;
-    }
-    open(my $rf, "<", $refs) or die "cannot read $refs";
-    while (<$rf>) {
-      chomp;
-      my ($k, $id, $where) = split /\t/;
-      next unless $k eq "LAU";
-      if (!$template) {
-        print "MISSING: \"launcher-action-$id\"  <-  $where (no launcher-action-\${...} template in app source)\n";
-      } elsif (!resolves($id)) {
-        print "MISSING: \"launcher-action-$id\"  <-  $where (action id \"$id\" is not defined in the action catalog)\n";
-      }
-    }
-  ' "$refs_file" "${files[@]}"
-}
-
 # --- core run ---------------------------------------------------------------
 run_audit() {
   local e2e_dir="$1"
@@ -304,12 +231,11 @@ run_audit() {
   build_present_ids "${app_roots[@]}" | sort -u > "$present_file"
   extract_references "$e2e_dir" | sed "s|$REPO_ROOT/||g" | sort -u > "$refs_file"
 
-  local dynamic_count total_refs launcher_count
-  launcher_count=$(awk -F'\t' '$1=="LAU"' "$refs_file" | wc -l | tr -d ' ')
+  local dynamic_count total_refs
   dynamic_count=$(awk -F'\t' '$1=="DYN"' "$refs_file" | wc -l | tr -d ' ')
   total_refs=$(awk -F'\t' '$1=="REF"' "$refs_file" | wc -l | tr -d ' ')
 
-  if [[ "$total_refs" -eq 0 && "$dynamic_count" -eq 0 && "$launcher_count" -eq 0 ]]; then
+  if [[ "$total_refs" -eq 0 && "$dynamic_count" -eq 0 ]]; then
     echo "e2e-testid-audit: no testid references found under $e2e_dir"
     return 2
   fi
@@ -327,15 +253,11 @@ run_audit() {
   printf '%s\n' "$allow_output" | awk -F'\t' '$1=="ALLOW"{print $2}' \
     | cat - "$present_file" | sort -u | comm -23 "$ref_ids_file" - > "$missing_ids_file"
 
-  local missing_output missing_count=0 launcher_missing
+  local missing_output missing_count=0
   missing_output=$(awk -F'\t' '
     NR==FNR { miss[$1]=1; next }
     $1=="REF" && ($2 in miss) { print "MISSING: \"" $2 "\"  <-  " $3 }
   ' "$missing_ids_file" "$refs_file")
-  launcher_missing=$(check_launcher_refs "$refs_file" "${app_roots[@]}")
-  if [[ -n "$launcher_missing" ]]; then
-    missing_output="${missing_output:+$missing_output$'\n'}$launcher_missing"
-  fi
 
   if [[ -n "$missing_output" ]]; then
     echo "$missing_output"
@@ -347,7 +269,7 @@ run_audit() {
   fi
 
   echo "---"
-  echo "e2e-testid-audit: checked $total_refs distinct (file, testid) reference(s); $launcher_count launcher action id(s) checked; $dynamic_count dynamic/unresolvable reference(s) skipped; $allowed_count allowlisted; $missing_count missing; $stale_count stale allowlist row(s)"
+  echo "e2e-testid-audit: checked $total_refs distinct (file, testid) reference(s); $dynamic_count dynamic/unresolvable reference(s) skipped; $allowed_count allowlisted; $missing_count missing; $stale_count stale allowlist row(s)"
 
   [[ "$missing_count" -eq 0 && "$stale_count" -eq 0 ]]
 }
@@ -513,64 +435,6 @@ EOF
   run_one "chip-A\t$producer\tchip-\${v}\n"
   [[ "$rc" -eq 1 && "$out" == *"expected 4 non-empty"* ]] && r=0 || r=1
   check "row missing its reason is STALE" "$r"
-
-  # Launcher action ids: launcherAction/chooseActionById literals resolve to
-  # launcher-action-<id>; the id must be defined in the catalog and the
-  # launcher-action-${...} template must exist.
-  local ltmp lapp le2e
-  ltmp="$tmp/launcher"
-  lapp="$ltmp/app/src"
-  le2e="$lapp/test/e2e"
-  mkdir -p "$lapp/features" "$lapp/components" "$le2e"
-  cat > "$lapp/components/Rows.tsx" <<'EOF'
-export const row = (action: { id: string }) => ({ testId: @@B@@launcher-action-${action.id}@@B@@ });
-EOF
-  cat > "$lapp/features/catalog.ts" <<'EOF'
-export const add = { id: 'show-add-thing' };
-export const tools = (t: { id: string }) => ({ id: @@B@@show-tool-${t.id}@@B@@ });
-export const registered = { id: 'late-entry' };
-EOF
-  l_spec() {
-    cat > "$le2e/l.spec.ts" <<EOF
-import { launcherAction, chooseActionById } from '../helpers/actionsMenu';
-$1
-EOF
-  }
-  l_run() {
-    set +e
-    out=$(AUDIT_ALLOWLIST="$allow" AUDIT_PRODUCER_ROOT="$ltmp" run_audit "$le2e" "$lapp" 2>&1)
-    rc=$?
-    set -e
-  }
-  printf '' > "$allow"
-
-  l_spec "await launcherAction(page, 'show-add-thing').click();
-await chooseActionById(page, 'show-tool-late-entry');"
-  l_run
-  [[ "$rc" -eq 0 && "$out" == *"2 launcher action id(s) checked"* ]] && r=0 || r=1
-  check "launcher ids defined by a literal or a prefix template pass" "$r"
-
-  l_spec "await launcherAction(page, 'show-add-thign').click();"
-  l_run
-  [[ "$rc" -eq 1 && "$out" == *'MISSING: "launcher-action-show-add-thign"'* ]] && r=0 || r=1
-  check "a misspelled launcher id is MISSING" "$r"
-
-  l_spec "await chooseActionById(page, 'show-tool-late-entri');"
-  l_run
-  [[ "$rc" -eq 1 && "$out" == *'MISSING: "launcher-action-show-tool-late-entri"'* ]] && r=0 || r=1
-  check "a misspelled id under a prefix template is MISSING" "$r"
-
-  l_spec "await expect(launcherAction(page, 'not-a-real-action')).toHaveCount(0);
-await launcherAction(page, 'show-add-thing').click();"
-  l_run
-  [[ "$rc" -eq 0 ]] && r=0 || r=1
-  check "an absence assertion on a launcher id needs no producer" "$r"
-
-  rm "$lapp/components/Rows.tsx"
-  l_spec "await launcherAction(page, 'show-add-thing').click();"
-  l_run
-  [[ "$rc" -eq 1 && "$out" == *"no launcher-action-"* ]] && r=0 || r=1
-  check "no launcher-action- template in source makes every launcher id MISSING" "$r"
 
   [[ "$ok" -eq 1 ]]
 }

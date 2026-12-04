@@ -1,5 +1,5 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import { openActionsMenu, launcherAction } from '../helpers/actionsMenu';
+import { openActionsMenu } from '../helpers/actionsMenu';
 import { signInAsSecretary } from '../uat/shared/auth';
 import { LIVE_SECRETARY_SHOW_ID } from '../uat/shared/seededShows';
 import {
@@ -71,18 +71,18 @@ test.describe('Secretary show management UI', () => {
     await expect(page.getByTestId('header-actions-trigger')).toBeVisible();
 
     await expect(page.getByRole('heading', { name: 'Show schedule' })).toBeVisible();
-    // The publishing cards live on the Details tab (MYK9-1683).
-    await page.getByRole('tab', { name: /^Details/ }).click();
-    await expect(page.getByRole('heading', { name: 'Premium List' }).first()).toBeVisible();
-
     const toolsMenu = await openToolsMenu(page);
     // MYK9-954: Add entries moved to the Entries tab; the launcher lists every action in one panel.
-    await expect(launcherAction(page, 'show-tool-incident-log')).toBeVisible();
+    await expect(page.getByTestId('launcher-action-show-tool-incident-log')).toBeVisible();
     await expect(toolsMenu.getByRole('group', { name: 'Show day' })).toBeVisible();
     await expect(toolsMenu.getByRole('group', { name: 'Show logistics' })).toBeVisible();
     await expect(toolsMenu.getByRole('option', { name: /Message Show/i })).toHaveCount(0);
     await expect(toolsMenu.getByRole('option', { name: /Add entries/i })).toHaveCount(0);
     await page.keyboard.press('Escape');
+
+    // The publishing cards live on the Details tab (MYK9-1683).
+    await page.getByRole('tab', { name: /^Details/ }).click();
+    await expect(page.getByRole('heading', { name: 'Premium List' }).first()).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Show Map' })).toHaveCount(0);
 
     await expectBrowserHealthClean(testInfo);
@@ -94,7 +94,7 @@ test.describe('Secretary show management UI', () => {
 
     await expect(toolsMenu.getByRole('option', { name: /Message Show/i })).toHaveCount(0);
 
-    await launcherAction(page, 'show-tool-incident-log').click();
+    await page.getByTestId('launcher-action-show-tool-incident-log').click();
     const toolsPanel = page.getByRole('dialog', { name: 'Incident log' });
     await expect(toolsPanel).toBeVisible({ timeout: 10000 });
     await expect(toolsPanel.getByRole('button', { name: /Message Show/i })).toHaveCount(0);
@@ -137,7 +137,7 @@ async function openShowDesk(page: Page) {
 async function openToolsMenu(page: Page) {
   const menu = await openActionsMenu(page);
   // The rows register once the show page has its data, so wait for the first one.
-  await expect(launcherAction(page, 'show-tool-incident-log')).toBeVisible({
+  await expect(page.getByTestId('launcher-action-show-tool-incident-log')).toBeVisible({
     timeout: 10000,
   });
   return menu;

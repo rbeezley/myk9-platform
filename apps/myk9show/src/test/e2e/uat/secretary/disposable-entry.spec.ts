@@ -13,7 +13,7 @@ import {
   seedSecretaryEntry,
   type SecretaryUatSeed,
 } from '../shared/secretaryData';
-import { chooseActionById } from '../../helpers/actionsMenu';
+import { chooseActionRow } from '../../helpers/actionsMenu';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -126,7 +126,7 @@ test.describe('Phase 1 UAT - Secretary disposable entry management', () => {
       .poll(() => readSecretaryEntryState(seed.entryId), { timeout: 20_000 })
       .toMatchObject({ entry_status: 'confirmed' });
 
-    await chooseActionById(page, 'show-tool-entry-list-check-in');
+    await chooseActionRow(page, page.getByTestId('launcher-action-show-tool-entry-list-check-in'));
     await expect(page).toHaveURL(
       new RegExp(`/shows/${seed.showId}/entries\\?tab=exceptions&exception=check-in`)
     );

@@ -211,7 +211,7 @@ afterEach(() => {
 
 /** Click the header's Actions button and return the launcher it opens. */
 async function openActions(user: ReturnType<typeof userEvent.setup>): Promise<HTMLElement> {
-  await user.click(screen.getByRole('button', { name: /^actions$/i }));
+  await user.click(screen.getByRole('button', { name: /^actions and search$/i }));
   return screen.findByTestId('launcher');
 }
 
@@ -219,7 +219,7 @@ describe('AppHeader Actions button — secretary on a show route', () => {
   it('renders one labelled Actions button immediately left of the notifications bell', () => {
     render(<AppHeader />, { initialRoute: SHOW_ROUTE });
 
-    const trigger = screen.getByRole('button', { name: /^actions$/i });
+    const trigger = screen.getByRole('button', { name: /^actions and search$/i });
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
 
     const bell = screen.getByRole('button', { name: /notifications/i });
@@ -231,7 +231,7 @@ describe('AppHeader Actions button — secretary on a show route', () => {
     const user = userEvent.setup();
     render(<AppHeader />, { initialRoute: SHOW_ROUTE });
 
-    const trigger = screen.getByRole('button', { name: /^actions$/i });
+    const trigger = screen.getByRole('button', { name: /^actions and search$/i });
     const launcher = await openActions(user);
 
     await waitFor(() => expect(trigger).toHaveAttribute('aria-expanded', 'true'));
@@ -293,7 +293,10 @@ describe('AppHeader: the one trigger and Ctrl K open the launcher (MYK9-2754, MY
     render(<AppHeader />, { initialRoute: SHOW_ROUTE });
 
     expect(screen.getAllByTestId('header-actions-trigger')).toHaveLength(1);
-    expect(screen.queryByRole('button', { name: /search/i })).toBeNull();
+    // The one button whose name holds "search" is the trigger itself (WCAG 2.5.3 label-in-name).
+    expect(screen.getAllByRole('button', { name: /search/i })).toEqual([
+      screen.getByTestId('header-actions-trigger'),
+    ]);
     expect(screen.queryByText('Search...')).toBeNull();
   });
 
@@ -394,7 +397,7 @@ describe('AppHeader Actions button — exhibitor on the same route', () => {
     render(<AppHeader />, { initialRoute: '/exhibitor/entries' });
 
     // The one trigger still searches (MYK9-2764); it just promises no actions.
-    expect(screen.queryByRole('button', { name: /^actions$/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^actions and search$/i })).toBeNull();
     const trigger = screen.getByRole('button', { name: 'Search' });
     expect(trigger).toBe(screen.getByTestId('header-actions-trigger'));
     expect(within(trigger).queryByText('Actions')).toBeNull();
@@ -486,7 +489,7 @@ describe('AppHeader Actions button — exhibitor on the same route', () => {
 
     render(<AppHeader />, { initialRoute: SHOW_ROUTE });
 
-    expect(screen.queryByRole('button', { name: /^actions$/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^actions and search$/i })).toBeNull();
     expect(screen.queryByText('Add entry')).toBeNull();
     expect(screen.queryByText('Open Show Day')).toBeNull();
   });
@@ -569,7 +572,7 @@ describe('AppHeader Actions trigger — the wordmark has to fit beside it', () =
     // The label leads; the hint and key hint after it are CSS-hidden below md (MYK9-2764).
     expect(visibleText(trigger)).toMatch(/^Actions/);
     expect(within(trigger).getByText('Actions')).not.toHaveClass('hidden');
-    expect(screen.getByRole('button', { name: /^actions$/i })).toBe(trigger);
+    expect(screen.getByRole('button', { name: /^actions and search$/i })).toBe(trigger);
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
     // The "more" glyph that gave a first-time secretary no clue is gone.
     expect(trigger.querySelector('svg.lucide-ellipsis')).toBeNull();

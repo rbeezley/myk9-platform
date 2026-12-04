@@ -57,14 +57,20 @@ export function HeaderActions({ onOpen, open = false, shortcutHint }: HeaderActi
       data-testid="header-actions-trigger"
     >
       <Search className={cn('h-4 w-4 shrink-0', hasActions && 'md:hidden')} aria-hidden="true" />
-      {/* The name comes from the content, so the attention badge's words join it. The hint and
-          key hint are aria-hidden: the dialog's own search field says what to type. */}
-      {!hasActions && <span className="sr-only">Search</span>}
+      {/* The name comes from the content, so the attention badge's words join it. The bar looks
+          like a search field, so the name says "search" too (WCAG 2.5.3): one sr-only text node
+          after the visible label, which is hidden from the name (two spans would join without a
+          space) and stays the first child for header-wordmark-fits.spec.ts. The hint and key
+          hint are aria-hidden: the dialog's own search field says what to type. */}
       {hasActions && (
-        <span className="md:flex md:h-8 md:items-center md:rounded-md md:bg-primary md:px-3 md:font-semibold md:text-primary-foreground">
+        <span
+          className="md:flex md:h-8 md:items-center md:rounded-md md:bg-primary md:px-3 md:font-semibold md:text-primary-foreground"
+          aria-hidden="true"
+        >
           Actions
         </span>
       )}
+      <span className="sr-only">{hasActions ? 'Actions and search' : 'Search'}</span>
       <span className="hidden flex-1 truncate text-left font-normal md:inline" aria-hidden="true">
         {hasActions
           ? 'search dogs, people, or pick a task'

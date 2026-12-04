@@ -42,7 +42,7 @@ test.describe('Show management workflow', () => {
     await signInAsSecretary(page, '/shows');
 
     // The launcher the header Actions button opens carries Add show (MYK9-1490, MYK9-2754).
-    await page.getByRole('button', { name: /^actions$/i }).click({ timeout: 15000 });
+    await page.getByRole('button', { name: /^actions and search$/i }).click({ timeout: 15000 });
     await Promise.all([
       page.waitForURL(/\/secretary\/create-show\/wizard/),
       page

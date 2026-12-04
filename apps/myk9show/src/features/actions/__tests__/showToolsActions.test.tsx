@@ -443,7 +443,7 @@ describe('HeaderActions trigger badge', () => {
 
   it('names the trigger Actions with the badge text inside it', () => {
     register({ count: 2, tone: 'urgent', incomplete: false });
-    const trigger = screen.getByRole('button', { name: /^Actions/ });
+    const trigger = screen.getByRole('button', { name: /^Actions and search/ });
     expect(trigger).toBe(screen.getByTestId('header-actions-trigger'));
     expect(trigger).toContainElement(screen.getByTestId('header-actions-badge'));
     expect(trigger).toHaveAccessibleName(/Actions.*2 items need attention/);

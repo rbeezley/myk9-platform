@@ -9,6 +9,9 @@ import { submitOfflineLateEntry } from './submitOfflineLateEntry';
 
 const mocks = vi.hoisted(() => ({
   createEntry: vi.fn(),
+  // Registration evidence: every dog holds an AKC number unless a test says otherwise, so the
+  // late entry is runnable rather than provisionally held (MYK9-1162).
+  registrationsForDogs: vi.fn(),
   existingEntries: [] as Array<Record<string, unknown>>,
   refreshedEntries: null as Array<Record<string, unknown>> | null,
   classRows: [
@@ -51,14 +54,28 @@ vi.mock('@/services/replication', async importOriginal => ({
     getByShowWithStatus: async () => ({ ok: true, rows: mocks.existingEntries, error: null }),
   },
   replicatedDogsTable: { getPendingMutationIdsForRow: vi.fn().mockResolvedValue([]) },
-  replicatedDogRegistrationsTable: { getPendingMutationIdsForDog: vi.fn().mockResolvedValue([]) },
+  replicatedDogRegistrationsTable: {
+    getPendingMutationIdsForDog: vi.fn().mockResolvedValue([]),
+    getRegistrationsForDogs: mocks.registrationsForDogs,
+  },
   replicatedShowsTable: { getShowById: vi.fn().mockResolvedValue({ id: 'show-1' }) },
   replicatedClassesTable: {
+    getClassById: vi.fn(async (id: string) => ({
+      id,
+      name: 'Container Novice',
+      element: 'Container',
+      level: 'Novice',
+    })),
     getAll: vi.fn().mockResolvedValue(mocks.classRows),
     getAllOrThrow: vi.fn().mockResolvedValue(mocks.classRows),
     getAllWithStatus: vi.fn().mockResolvedValue({ ok: true, rows: mocks.classRows, error: null }),
   },
   replicatedTrialsTable: {
+    getTrialById: vi.fn(async (id: string) => ({
+      id,
+      registryId: 'AKC',
+      trialType: 'Scent Work',
+    })),
     getTrialsByShow: vi.fn().mockResolvedValue([]),
     getByShowWithStatus: vi.fn().mockResolvedValue({
       ok: true,
@@ -119,6 +136,9 @@ describe('submitOfflineLateEntry run order', () => {
     vi.clearAllMocks();
     mocks.refreshedEntries = null;
     mocks.createEntry.mockImplementation(entry => Promise.resolve(entry));
+    mocks.registrationsForDogs.mockImplementation(async (dogIds: string[]) =>
+      dogIds.map(dogId => ({ dog_id: dogId, organization: 'AKC', registration_number: 'SR1' }))
+    );
     mocks.existingEntries = [
       existing('e-1', 'class-1', '101', 1),
       existing('e-2', 'class-1', '102', 2),
@@ -141,6 +161,22 @@ describe('submitOfflineLateEntry run order', () => {
     );
     expect(queue.map(row => row.id)).toEqual(['e-1', 'e-2', 'e-3', created?.id]);
     expect(queue.at(-1)?.exhibitorOrder).toBe(4);
+  });
+
+  // A dog with no number for the registry is provisionally held (MYK9-2630): it keeps its run
+  // number but holds no place in line until the number arrives.
+  it('gives a held late entry its run number but no place in line', async () => {
+    mocks.registrationsForDogs.mockResolvedValue([]);
+    await submitOfflineLateEntry(lateEntry([{ dogId: 'dog-1', classId: 'class-1' }]));
+
+    const [created] = createdRows();
+    expect(created).toMatchObject({ runOrder: 4, awaitingRegistrationNumber: true });
+    const queue = pendingByRunOrder(
+      [...(mocks.existingEntries as unknown as ReplicatedEntry[]), created as ReplicatedEntry].map(
+        toRunQueueEntry
+      )
+    );
+    expect(queue.map(row => row.id)).toEqual(['e-1', 'e-2', 'e-3']);
   });
 
   it('numbers each added entry in the same class one after the other', async () => {

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   compareByRunOrder,
   isInQueue,
+  isInRingEntry,
   notRunningReasonOf,
   type RunQueueEntry,
 } from '@myk9/ringside/run-queue';
@@ -267,6 +268,32 @@ describe('one run-order rule on every surface (MYK9-2630)', () => {
         .filter(row => row.place !== null)
         .map(row => row.armband)
     ).toEqual(RUNNERS_IN_ORDER.filter(armband => armband !== '211'));
+  });
+
+  it('a lifecycle with no check-in speaks for itself on every adapter (Codex round 3)', () => {
+    const cases = [
+      // A finished dog with no score flag is not waiting, so never "next up".
+      { entryStatus: 'completed', inLine: false, inRing: false },
+      // A lifecycle-only in-ring dog is in the ring on the list and in notifications alike.
+      { entryStatus: 'in-ring', inLine: true, inRing: true },
+      // `accepted` is runnable: no status yet.
+      { entryStatus: 'accepted', inLine: true, inRing: false },
+    ];
+    for (const { entryStatus, inLine, inRing } of cases) {
+      const replicated = toRunQueueEntry({
+        id: `r-${entryStatus}`,
+        armband: '1',
+        entryStatus,
+      } as unknown as ReplicatedEntry);
+      expect(isInQueue(replicated) || isInRingEntry(replicated), entryStatus).toBe(inLine);
+      expect(isInRingEntry(replicated), entryStatus).toBe(inRing);
+      const notification = queueCheckInStatus({
+        id: `n-${entryStatus}`,
+        entry_status: entryStatus,
+      } as NotificationEntryRow);
+      expect(notification !== 'pulled', entryStatus).toBe(inLine);
+      expect(notification === 'in-ring', entryStatus).toBe(inRing);
+    }
   });
 
   it('the word follows the sheet while counts and actions follow the facts', () => {

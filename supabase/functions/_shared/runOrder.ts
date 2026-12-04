@@ -294,9 +294,9 @@ export function toRunOrderRow(facts: RunOrderFacts): RunOrderRow {
   else if (notRunning && notRunning !== 'pending') status = notRunning;
   else if (accounted) status = 'completed';
   else if (held) status = 'held';
-  // A runnable dog with no check-in yet: the lifecycle speaks only when it is itself a waiting word
-  // (`accepted`, `paid`, … are not, and must not take the dog out of line).
-  else status = checkIn || (WAITING_STATUSES.has(lifecycle) ? lifecycle : undefined);
+  // No check-in yet: the lifecycle speaks, so a `completed` dog is not waiting. `accepted` is the one
+  // runnable lifecycle word the waiting allowlist does not name; it means "no status yet".
+  else status = checkIn || (lifecycle === 'accepted' ? undefined : lifecycle || undefined);
 
   // The queue's own rule (`isInQueue`): no status yet, or one on the waiting allowlist.
   const inLine = !awaitingApproval && (status === undefined || WAITING_STATUSES.has(status));
@@ -309,7 +309,8 @@ export function toRunOrderRow(facts: RunOrderFacts): RunOrderRow {
     status,
     awaitingApproval,
     inLine,
-    inRing: inLine && (facts.isInRing === true || checkIn === 'in-ring'),
+    // One verdict from the effective queue status, so a lifecycle-only `in-ring` row is in the ring.
+    inRing: inLine && (facts.isInRing === true || status === 'in-ring'),
     notRunning,
     held,
   };

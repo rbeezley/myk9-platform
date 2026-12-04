@@ -33,12 +33,8 @@ export function ringsideEntryRingState(re: ReplicatedEntry): {
   const checkinStatus = re.checkInStatus ?? re.check_in_status;
   const lifecycleStatus = re.entryStatus ?? re.entry_status ?? re.status;
   const notRunning = isNonRunningEntry({ entryStatus: lifecycleStatus });
-  const status: EntryStatus = (
-    checkinStatus === 'pulled' || notRunning ? 'pulled' : (checkinStatus ?? 'no-status')
-  ) as EntryStatus;
-  const awaitingApproval = isAwaitingApproval({ entryStatus: lifecycleStatus });
   // In ring: the shared run-order row's verdict (MYK9-2630), the one Show Desk and the queues use.
-  const inRing = toRunOrderRow({
+  const queue = toRunOrderRow({
     id: re.id,
     entryStatus: lifecycleStatus,
     checkInStatus: checkinStatus,
@@ -47,7 +43,26 @@ export function ringsideEntryRingState(re: ReplicatedEntry): {
     isInRing: re.isInRing ?? re.is_in_ring,
     deleted: (re.deletedAt ?? re.deleted_at) != null,
     held: re.awaitingRegistrationNumber ?? re.awaiting_registration_number,
-  }).inRing;
+  });
+  const inRing = queue.inRing;
+  const status: EntryStatus = ringStatusWord(checkinStatus, notRunning, queue) as EntryStatus;
+  const awaitingApproval = isAwaitingApproval({ entryStatus: lifecycleStatus });
   const notRunningReason = notRunningReasonOf(lifecycleStatus, checkinStatus);
   return { status, inRing, notRunning, notRunningReason, awaitingApproval };
+}
+
+/**
+ * The status word the ringside list reads. `in-ring` only when the shared row puts the dog in the
+ * ring, so the list and notifications agree (MYK9-2630); a stale `in-ring` check-in on a dog out of
+ * line reads `completed` once scored, otherwise `checked-in`.
+ */
+function ringStatusWord(
+  checkinStatus: string | undefined,
+  notRunning: boolean,
+  queue: { inRing: boolean; status: string | undefined }
+): string {
+  if (checkinStatus === 'pulled' || notRunning) return 'pulled';
+  if (queue.inRing) return 'in-ring';
+  if (checkinStatus === 'in-ring') return queue.status === 'completed' ? 'completed' : 'checked-in';
+  return checkinStatus ?? 'no-status';
 }

@@ -18,8 +18,8 @@ import type { PlatformFeeRates } from '@/store/cartStore.helpers';
  *    constants would be a fabricated fact — and where a "has this changed?"
  *    comparison against them silently inverts (MYK9 impeccable p11 / B3).
  *
- * `read` is passed in so the signed-out landing page can load the database client on demand
- * (MYK9-2584). The queryFn itself returns `PlatformFeeRates | null` so the distinction is
+ * `read` is passed in so the read module stays separate from this file (MYK9-2584; the
+ * landing page no longer reads the rate, MYK9-2765). The queryFn itself returns `PlatformFeeRates | null` so the distinction is
  * made ONCE, at the read, rather than re-derived by each caller.
  */
 export function platformFeeRatesQueryOptions(read: () => Promise<PlatformFeeRates | null>) {

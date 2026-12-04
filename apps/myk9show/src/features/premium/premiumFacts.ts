@@ -426,7 +426,7 @@ export function buildPremiumFacts(
     dateRange,
     clubName: club.name,
     club: publicClubName(club),
-    monogram: buildMonogram(publicClubName(club)),
+    monogram: buildMonogram(club.name?.trim() || show.name),
     venue: show.venue?.trim() || VENUE_TO_BE_ANNOUNCED,
     startDate: show.startDate,
     fees: {

@@ -200,7 +200,7 @@ Venue
 Venue to be announced
 Dates
 June 1, 2026
-HC
+BS
 --- page 2 ---
 Style: Banner
 Entry Information
@@ -518,6 +518,7 @@ Style: Field Guide
 AT-A-TRIAL REFERENCE
 Bare Show
 June 1, 2026
+the host club
 CONTENTS
 §00
 OVERVIEW
@@ -2104,7 +2105,7 @@ Parking is free."
 exports[`premium PDF facts parity (8 styles) > monogram prints the same facts for a show with everything empty 1`] = `
 "--- page 1 ---
 Style: Monogram
-HC
+BS
 AKC · Premium List
 the host club
 Bare Show

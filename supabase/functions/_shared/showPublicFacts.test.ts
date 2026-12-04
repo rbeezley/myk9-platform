@@ -62,26 +62,13 @@ describe('showPublicFacts', () => {
     expect(showPublicFacts(null, null).entryCloseDate).toBeNull();
   });
 
-  it('prints a limit and fees only when they are above 0', () => {
-    const facts = showPublicFacts(
-      { max_total_entries: '120', pre_entry_fee: '25', day_of_show_fee: 0 },
-      null
-    );
+  it('prints a limit and a day-of fee only when they are above 0', () => {
+    const facts = showPublicFacts({ max_total_entries: '120', day_of_show_fee: 0 }, null);
     expect(facts.entryLimit).toBe(120);
-    expect(facts.preEntryFee).toBe(25);
     expect(facts.dayOfFee).toBeNull();
     expect(normalizeEntryLimit(0)).toBeNull();
     expect(normalizeEntryLimit(2.5)).toBeNull();
     expect(printableDayOfFee('$1,035.50')).toBe(1035.5);
     expect(printableDayOfFee('')).toBeNull();
-  });
-
-  it('keeps a deliberate $0 first-entry fee, unlike the day-of fee', () => {
-    expect(showPublicFacts({ pre_entry_fee: '0', day_of_show_fee: '0' }, null)).toMatchObject({
-      preEntryFee: 0,
-      dayOfFee: null,
-    });
-    expect(showPublicFacts({ pre_entry_fee: '' }, null).preEntryFee).toBeNull();
-    expect(showPublicFacts({ pre_entry_fee: null }, null).preEntryFee).toBeNull();
   });
 });

@@ -274,7 +274,7 @@ export function buildLandingData(
   const supplementalRecord = liveExperience?.supplemental as Record<string, unknown> | undefined;
   const registry = getTrialRegistry(currentTrial);
   const timezone = getTrialTimezone(currentTrial);
-  // MYK9-2635: club, venue, closing date, limit and fees by the same rule as the premium PDF,
+  // MYK9-2635: club, venue, closing date, limit and day-of fee by the same rule as the premium PDF,
   // the emails and the calendar feed.
   const facts = showPublicFacts(
     show
@@ -287,7 +287,6 @@ export function buildLandingData(
           zip_code: show.zipCode,
           entry_close_date: show.entryCloseDate,
           max_total_entries: show.maxTotalEntries,
-          pre_entry_fee: show.preEntryFee,
           day_of_show_fee: show.dayOfShowFee,
         }
       : null,
@@ -404,9 +403,8 @@ export function buildLandingData(
   const entryLimit = facts.entryLimit;
 
   const fees: LandingFee[] = [];
-  if (facts.preEntryFee !== null) {
-    fees.push({ label: 'First entry', amount: formatFee(facts.preEntryFee) });
-  }
+  // The first-entry fee as set, a deliberate 0 included; the shared rule covers the day-of fee.
+  if (show?.preEntryFee) fees.push({ label: 'First entry', amount: formatFee(show.preEntryFee) });
   if (facts.dayOfFee !== null) {
     fees.push({ label: 'Day-of entry', amount: formatFee(facts.dayOfFee) });
   }

@@ -296,6 +296,8 @@ const PR_SMOKE_SPECS = [
   '**/my-entries-page-ui.spec.ts',
   // MYK9-2496: hermetic geometry of the results prompt block at 390 and 1366 (MYK9-2386).
   '**/myEntriesResultsPrompt.geometry.spec.ts',
+  // MYK9-2766: hermetic. Career → Past Results with a scored class not posted yet shows the waiting line, no crash.
+  '**/exhibitor/pastResultsUnposted.spec.ts',
   '**/sign-in-fits-one-screen.spec.ts',
   // Hermetic print geometry for Avery label sheets, Margins Default/None (MYK9-1771).
   '**/labels-print-geometry.spec.ts',

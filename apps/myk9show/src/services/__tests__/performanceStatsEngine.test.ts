@@ -4,10 +4,12 @@ import {
   normalizeExhibitorResult,
   normalizeManualResult,
 } from '../performanceStatsEngine';
-import type { ExhibitorResult } from '@/hooks/queries/useExhibitorResults';
+import type { PostedExhibitorResult } from '@/hooks/queries/releasedExhibitorResults';
 import type { ManualResult } from '@/types/manual-result-types';
 
-const makePlatformResult = (overrides: Partial<ExhibitorResult> = {}): ExhibitorResult => ({
+const makePlatformResult = (
+  overrides: Partial<PostedExhibitorResult> = {}
+): PostedExhibitorResult => ({
   id: 'p1',
   dogId: 'dog1',
   dogName: 'Bella',

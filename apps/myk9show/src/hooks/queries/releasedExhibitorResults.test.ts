@@ -4,7 +4,13 @@ import { countUnreleased, onlyReleasedResults } from './releasedExhibitorResults
 import { computePerformanceStats } from '@/services/performanceStatsEngine';
 import { mapExhibitorResultToLeg } from '@/services/titleEngine';
 
-function row(id: string, resultsReleasedAt: string | null): ExhibitorResult {
+/** A scored row as the view returns it: an unposted class's result fields come back null (MYK9-2766). */
+function row(
+  id: string,
+  resultsReleasedAt: string | null,
+  overrides: Partial<ExhibitorResult> = {}
+): ExhibitorResult {
+  const withheld = resultsReleasedAt == null;
   return {
     id,
     dogId: 'dog-a',
@@ -16,15 +22,16 @@ function row(id: string, resultsReleasedAt: string | null): ExhibitorResult {
     className: 'Interior Advanced',
     classLevel: 'Advanced',
     classElement: 'Interior',
-    resultText: 'Q',
-    resultStatus: 'qualified',
-    searchTimeSeconds: 30,
-    totalFaults: 0,
-    finalPlacement: 1,
+    resultText: withheld ? null : 'Q',
+    resultStatus: withheld ? null : 'qualified',
+    searchTimeSeconds: withheld ? null : 30,
+    totalFaults: withheld ? null : 0,
+    finalPlacement: withheld ? null : 1,
     scoringCompletedAt: '2026-10-01T00:00:00Z',
     showName: 'Show',
     showDate: '2026-10-01',
     resultsReleasedAt,
+    ...overrides,
   };
 }
 
@@ -55,5 +62,13 @@ describe('onlyReleasedResults (MYK9-1178)', () => {
       .map(mapExhibitorResultToLeg)
       .filter(l => l !== null);
     expect(legs).toHaveLength(1);
+  });
+
+  // MYK9-2766: a status the view withholds must never count, or statistics read it as an NQ.
+  it('does not count a posted row whose status the view still withholds', () => {
+    const masked = row('masked', '2026-10-02T00:00:00Z', { resultStatus: null, resultText: null });
+    expect(onlyReleasedResults([masked])).toEqual([]);
+    expect(countUnreleased([masked])).toBe(1);
+    expect(computePerformanceStats(onlyReleasedResults([masked]), []).overall.total).toBe(0);
   });
 });

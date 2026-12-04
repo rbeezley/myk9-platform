@@ -238,6 +238,31 @@ describe('StuckScoreReporter (MYK9-2402)', () => {
     expect(reportShowDayProblem).toHaveBeenCalledTimes(1);
   });
 
+  it('a score sent while the page is hidden is forgotten, so a new score on that dog starts from zero', async () => {
+    const { rerender } = render(<StuckScoreReporter />);
+    await tick(5 * MINUTE);
+
+    // Hidden: the score uploads, then the judge corrects the same dog in another tab.
+    setVisibility('hidden');
+    unsent = known(workOf());
+    rerender(<StuckScoreReporter />);
+    await tick(10 * MINUTE);
+    unsent = known(workOf(score('show-a', 'e1')));
+    rerender(<StuckScoreReporter />);
+    await tick(10 * MINUTE);
+
+    // Back on screen with a fresh read: the correction has waited no visible time yet.
+    setVisibility('visible');
+    unsent = known(workOf(score('show-a', 'e1')));
+    rerender(<StuckScoreReporter />);
+    await tick(6 * MINUTE);
+    expect(reportShowDayProblem).not.toHaveBeenCalled();
+
+    await tick(5 * MINUTE);
+    expect(reportShowDayProblem).toHaveBeenCalledTimes(1);
+    expect(reportShowDayProblem).toHaveBeenCalledWith('score_stuck', 'show-a');
+  });
+
   it('reports nothing from a read that failed', async () => {
     unsent = { work: workOf(score('show-a', 'e1')), status: 'failed' };
     render(<StuckScoreReporter />);

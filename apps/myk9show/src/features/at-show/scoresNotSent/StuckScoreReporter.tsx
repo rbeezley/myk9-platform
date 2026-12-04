@@ -7,7 +7,8 @@
  * the link returns. A score unsent for more than 10 minutes of online, on-screen time is
  * reported once per show per app session, with no retry (stuckScores.ts). Time while the page
  * is hidden does not count, and when it returns nothing is reported until a queue read made
- * after the return still holds the score. The report itself never throws (showDayProblem.ts).
+ * after the return still holds the score. A read while hidden still forgets a score that was
+ * sent, so a new score on the same dog starts its own clock. The report itself never throws (showDayProblem.ts).
  */
 import { useEffect, useRef, useState } from 'react';
 import type { UnsentWork } from '@/services/replication/unsentWork';
@@ -64,7 +65,14 @@ function StuckScoreWatcher() {
     // An unread or failed read is not "nothing stuck", so it neither reports nor re-arms.
     const visibleClock = visibleTime.current;
     if (status !== 'known' || !visibleClock) return;
-    // Off screen the clock is paused; the return is judged on a fresh read.
+    const stuck = showsWithStuckScores(
+      work,
+      unsentSince.current,
+      visibleTimeAt(visibleClock, Date.now())
+    );
+    // Off screen the clock is paused and nothing is reported, but a read still settles which
+    // scores are queued: one sent while hidden is forgotten, and a new score on that dog starts
+    // from the paused time. The return is judged on a fresh read.
     if (!isPageVisible()) {
       lastRead.current = work;
       return;
@@ -72,9 +80,7 @@ function StuckScoreWatcher() {
     if (staleRead.current !== null && work === staleRead.current) return;
     staleRead.current = null;
     lastRead.current = work;
-    reportStuckShows(
-      showsWithStuckScores(work, unsentSince.current, visibleTimeAt(visibleClock, Date.now()))
-    );
+    reportStuckShows(stuck);
   }, [work, status, clock]);
 
   return null;

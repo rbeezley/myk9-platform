@@ -11,7 +11,8 @@
 -- row the same day still answers already_open; the next show-local day pages again; the
 -- key's day is the show's timezone, read from live trials only (a soft-deleted trial never
 -- picks the day; a show whose only trial is deleted falls back to America/New_York). A judge
--- who can score at the show reports, whether the assignment names the show or only the class.
+-- who can score at the show reports, whether the assignment names the show or only the class; a
+-- deleted class or trial never authorizes one.
 --
 -- Posts are observed in net.http_request_queue (pg_net only enqueues; nothing leaves the
 -- rolled-back transaction). Vault secrets are created in-transaction when absent.
@@ -500,6 +501,49 @@ BEGIN
         WHERE source = 'report_show_day_problem' AND dedupe_key LIKE '%2402d4%');
   END IF;
   RAISE NOTICE 'PASS MYK9-2402 a deleted trial never picks the day; with none live the New York day is used';
+END;
+$$;
+
+-- A deleted class or trial never authorizes a judge (soft_delete_class and soft_delete_trial keep
+-- the assignment row). K's only class is deleted: refused. Then K's class is live again but its
+-- trial is deleted: K is refused, and so is J, whose assignment names the show but whose class
+-- and trial are in that deleted trial.
+UPDATE public.classes SET deleted_at = now() WHERE id = '00000000-0000-0000-0000-0000002402f2';
+SELECT pg_temp.act_as('00000000-0000-0000-0000-0000002402b5');
+SET LOCAL ROLE authenticated;
+DO $$
+BEGIN
+  PERFORM public.report_show_day_problem('score_stuck', '00000000-0000-0000-0000-0000002402d1');
+  RAISE EXCEPTION 'FAIL MYK9-2402: a judge whose only class is deleted reported for the show';
+EXCEPTION WHEN insufficient_privilege THEN NULL;
+END;
+$$;
+RESET ROLE;
+UPDATE public.classes SET deleted_at = NULL WHERE id = '00000000-0000-0000-0000-0000002402f2';
+UPDATE public.trials SET deleted_at = now() WHERE id = '00000000-0000-0000-0000-0000002402e1';
+SELECT pg_temp.act_as('00000000-0000-0000-0000-0000002402b5');
+SET LOCAL ROLE authenticated;
+DO $$
+BEGIN
+  PERFORM public.report_show_day_problem('score_stuck', '00000000-0000-0000-0000-0000002402d1');
+  RAISE EXCEPTION 'FAIL MYK9-2402: a class-only judge whose trial is deleted reported for the show';
+EXCEPTION WHEN insufficient_privilege THEN NULL;
+END;
+$$;
+RESET ROLE;
+SELECT pg_temp.act_as('00000000-0000-0000-0000-0000002402b3');
+SET LOCAL ROLE authenticated;
+DO $$
+BEGIN
+  PERFORM public.report_show_day_problem('score_stuck', '00000000-0000-0000-0000-0000002402d1');
+  RAISE EXCEPTION 'FAIL MYK9-2402: a judge whose assigned trial is deleted reported for the show';
+EXCEPTION WHEN insufficient_privilege THEN NULL;
+END;
+$$;
+RESET ROLE;
+DO $$
+BEGIN
+  RAISE NOTICE 'PASS MYK9-2402 a deleted class or trial never authorizes a judge';
 END;
 $$;
 

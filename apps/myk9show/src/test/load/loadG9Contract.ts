@@ -97,14 +97,16 @@ export function g9ContractMismatches(scenario: LoadScenario): string[] {
     );
   }
   const targets = scenario.targets;
+  // Written as negated "at least as strict" checks so a NaN or missing target
+  // counts as looser, never as matching the contract.
   if (
-    targets.throughputMin < G9_CONTRACT.throughputMinRps ||
-    targets.apiP95Ms > G9_CONTRACT.apiP95MaxMs ||
-    targets.scoringWriteP95Ms > G9_CONTRACT.scoringWriteP95MaxMs ||
-    targets.errorRateMax > G9_CONTRACT.errorRateMax
+    !(targets.throughputMin >= G9_CONTRACT.throughputMinRps) ||
+    !(targets.apiP95Ms <= G9_CONTRACT.apiP95MaxMs) ||
+    !(targets.scoringWriteP95Ms <= G9_CONTRACT.scoringWriteP95MaxMs) ||
+    !(targets.errorRateMax <= G9_CONTRACT.errorRateMax)
   ) {
     mismatches.push(
-      `Scenario targets are looser than the ${G9_CONTRACT.decidedOn} G9 contract (≥${G9_CONTRACT.throughputMinRps} req/s, API and scoring p95 ≤${G9_CONTRACT.apiP95MaxMs} ms, errors ≤${G9_CONTRACT.errorRateMax * 100}%).`
+      `Scenario targets are looser than the ${G9_CONTRACT.decidedOn} G9 contract (≥${G9_CONTRACT.throughputMinRps} req/s, API and scoring p95 under ${G9_CONTRACT.apiP95MaxMs} ms, errors under ${G9_CONTRACT.errorRateMax * 100}%).`
     );
   }
   return mismatches;

@@ -2,9 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { evaluateLoadResult, type LoadObservation } from './loadEvaluation';
 import { buildLoadEvidence, renderLoadEvidenceMarkdown } from './loadEvidence';
 import { G9_CONTRACT, g9ContractMismatches } from './loadG9Contract';
-import { G9_NORMAL_SCENARIO, type LoadScenario } from './loadScenario';
+import {
+  G9_NORMAL_SCENARIO,
+  scenarioRingsideSessionCount,
+  scenarioSessionCount,
+  type LoadScenario,
+} from './loadScenario';
 import { scaleScenarioToSessions } from './loadSessionSizing';
 import { passingG9Observation } from './loadG9Acceptance.fixtures';
+import { renderLoadStepSummary } from './loadStepSummary';
+import { verdictFailsJob } from './loadVerdict';
 
 /**
  * Top-level G9 acceptance (MYK9-109 / MYK9-126, owner contract 2026-11-17).
@@ -168,10 +175,38 @@ describe('the wrong topology withholds PASS and the ceiling', () => {
     expect(evaluation.failures.join(' ')).toMatch(/did not match 358/);
   });
 
-  it.each([50, 100, 200])('a reduced %i-session run cannot read as a G9 PASS', size => {
+  function healthyRung(size: number) {
     const scenario = scaleScenarioToSessions(G9_NORMAL_SCENARIO, size);
-    const { evaluation } = expectWithheld(passingG9Observation(), scenario);
-    expect(evaluation.failures.join(' ')).toMatch(/not comparable with the 2026-11-17 G9 contract/);
+    const shape = {
+      total: scenarioSessionCount(scenario),
+      ringside: scenarioRingsideSessionCount(scenario),
+    };
+    return { scenario, shape };
+  }
+
+  it.each([50, 100, 200])(
+    'a healthy reduced %i-session run reads NOT COMPARABLE: no PASS, no ceiling, not a FAIL',
+    size => {
+      const { scenario, shape } = healthyRung(size);
+      const { evaluation, evidence } = expectWithheld(passingG9Observation({}, shape), scenario);
+      expect(evaluation.verdict).toBe('not-comparable');
+      expect(evaluation.failures).toEqual([]);
+      expect(evaluation.notComparableReasons.join(' ')).toMatch(
+        /not comparable with the 2026-11-17 G9 contract/
+      );
+      expect(renderLoadEvidenceMarkdown(evidence)).toContain('- Result: NOT COMPARABLE');
+      expect(renderLoadStepSummary(evidence)).toContain('**NOT COMPARABLE.**');
+      // A healthy rung does not turn the job red; the ladder keeps its signal.
+      expect(verdictFailsJob(evaluation.verdict)).toBe(false);
+    }
+  );
+
+  it('a reduced run that misses a threshold still reads FAIL', () => {
+    const { scenario, shape } = healthyRung(200);
+    const { evaluation } = expectWithheld(passingG9Observation({ apiP95Ms: 900 }, shape), scenario);
+    expect(evaluation.verdict).toBe('fail');
+    expect(evaluation.failures.join(' ')).toMatch(/API p95 900 ms/);
+    expect(verdictFailsJob(evaluation.verdict)).toBe(true);
   });
 
   it('a scenario whose targets were loosened is not the contract', () => {
@@ -180,7 +215,27 @@ describe('the wrong topology withholds PASS and the ceiling', () => {
       targets: { ...G9_NORMAL_SCENARIO.targets, apiP95Ms: 100_000, throughputMin: 0 },
     };
     const { evaluation } = expectWithheld(passingG9Observation({ apiP95Ms: 5_000 }), loosened);
-    expect(evaluation.failures.join(' ')).toMatch(/looser than the 2026-11-17 G9 contract/);
+    expect(evaluation.notComparableReasons.join(' ')).toMatch(
+      /looser than the 2026-11-17 G9 contract/
+    );
+  });
+
+  it('a missing or NaN target counts as looser, never as the contract', () => {
+    for (const throughputMin of [Number.NaN, undefined as unknown as number]) {
+      const broken: LoadScenario = {
+        ...G9_NORMAL_SCENARIO,
+        targets: { ...G9_NORMAL_SCENARIO.targets, throughputMin },
+      };
+      expect(g9ContractMismatches(broken).join(' ')).toMatch(/looser than/);
+      expectWithheld(passingG9Observation(), broken);
+    }
+  });
+
+  it('only FAIL and NO VERDICT turn the job red', () => {
+    expect(verdictFailsJob('fail')).toBe(true);
+    expect(verdictFailsJob('no-verdict')).toBe(true);
+    expect(verdictFailsJob('not-comparable')).toBe(false);
+    expect(verdictFailsJob('pass')).toBe(false);
   });
 });
 

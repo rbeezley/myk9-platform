@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { buildSessionAssignments } from './loadAssignments';
-import { MAX_BROWSER_CONTEXTS_PER_RUNNER, planGeneration } from './loadGenerationPlan';
+import {
+  generationOptionsFor,
+  MAX_BROWSER_CONTEXTS_PER_RUNNER,
+  planGeneration,
+} from './loadGenerationPlan';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { G9_CONTRACT } from './loadG9Contract';
 import { G9_NORMAL_SCENARIO, scenarioSessionCount } from './loadScenario';
 import { G9_SESSION_SIZES, scaleScenarioToSessions } from './loadSessionSizing';
@@ -51,6 +57,29 @@ describe('generator headroom across the free runners', () => {
         maxBrowserSessions: MAX_BROWSER_CONTEXTS_PER_RUNNER,
       })
     ).toThrow(/Generator headroom/);
+  });
+
+  it('a distributed shard gets the budget; a local or smoke run does not', () => {
+    const shard = { index: 0, count: DISTRIBUTED_G9_SHARD_COUNT };
+    expect(generationOptionsFor(shard)).toEqual({
+      browserReaderSample: 1,
+      maxBrowserSessions: MAX_BROWSER_CONTEXTS_PER_RUNNER,
+    });
+    expect(generationOptionsFor(undefined).maxBrowserSessions).toBeUndefined();
+    // The options a shard really gets refuse an over-budget runner.
+    const crowded = selectShardAssignments(buildSessionAssignments(G9_NORMAL_SCENARIO), {
+      index: 0,
+      count: 4,
+    });
+    expect(() => planGeneration(crowded, generationOptionsFor(shard))).toThrow(
+      /Generator headroom/
+    );
+  });
+
+  it('the browser runner plans with those options, not its own', () => {
+    const runner = readFileSync(resolve(__dirname, 'loadBrowserRunner.ts'), 'utf8');
+    const calls = [...runner.matchAll(/planGeneration\(([^)]*\)?)\)/g)].map(match => match[1]);
+    expect(calls).toEqual(['assignments, generationOptionsFor(options.shard)']);
   });
 
   it('the budget sits at the density measured healthy, not above it', () => {

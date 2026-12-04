@@ -189,7 +189,10 @@ describe('manual distributed load workflow', () => {
     expect(redrain).toContain('id: redrain');
     expect(redrain).toContain('scripts/load-cleanup.ts');
     expect(redrain).toContain('LOAD_TEST_OWNED_SINCE_US');
-    expect(redrain).toContain("if: ${{ !cancelled() && steps.drain.outcome == 'success' }}");
+    // A timed-out first drain must not skip the restore: the packet clear and
+    // the redrain still run, and only the redrain authorizes the reseed.
+    expect(redrain).toContain('if: ${{ !cancelled() }}');
+    expect(step('Clear canonical trial packet snapshots')).toContain('if: ${{ !cancelled() }}');
     expect(cleanupJob.indexOf('Clear canonical trial packet snapshots')).toBeLessThan(
       cleanupJob.indexOf('Confirm scoring is still drained before reseed')
     );
@@ -197,7 +200,7 @@ describe('manual distributed load workflow', () => {
       cleanupJob.indexOf('- name: Restore canonical seed')
     );
     expect(step('Restore canonical seed')).toContain(
-      "if: ${{ !cancelled() && steps.drain.outcome == 'success' && steps.redrain.outcome == 'success' }}"
+      "if: ${{ !cancelled() && steps.redrain.outcome == 'success' }}"
     );
     expect(step('Verify restored postcondition')).toContain(
       "if: ${{ !cancelled() && steps.reseed.outcome == 'success' }}"

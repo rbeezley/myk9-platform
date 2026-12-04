@@ -103,7 +103,17 @@ function assertPlatformPayload(platform: PlatformObservation | undefined): void 
   ) {
     throw incomplete;
   }
-  if (platform.resourceSeries !== undefined && !Array.isArray(platform.resourceSeries)) {
+  if (
+    platform.resourceSeries !== undefined &&
+    (!Array.isArray(platform.resourceSeries) ||
+      !platform.resourceSeries.every(
+        sample =>
+          typeof sample === 'object' &&
+          sample !== null &&
+          Number.isFinite(sample.atMs) &&
+          Number.isFinite(sample.intervalSeconds)
+      ))
+  ) {
     throw incomplete;
   }
   // Optional for compatibility with artifacts written before it existed, but

@@ -32,6 +32,11 @@ export interface PlatformResourceSummary {
 
 const SATURATED_CPU_PERCENT = 90;
 
+/** A sample that could not be computed (NaN, or null after JSON) is n/a, never 0%. */
+function cell(value: number | null): string {
+  return typeof value === 'number' && Number.isFinite(value) ? `${round(value)}%` : 'n/a';
+}
+
 function round(value: number): number {
   return Math.round(value * 10) / 10;
 }
@@ -78,7 +83,7 @@ export function renderResourceEvidence(
   const origin = startAtMs ?? series[0].atMs;
   const rows = series.map(sample => {
     const offset = Math.round((sample.atMs - origin) / 1_000);
-    return `| ${offset >= 0 ? '+' : ''}${offset} s | ${Math.round(sample.intervalSeconds)} s | ${round(sample.cpuPercent)}% | ${round(sample.ioPercent)}% |`;
+    return `| ${offset >= 0 ? '+' : ''}${offset} s | ${Math.round(sample.intervalSeconds)} s | ${cell(sample.cpuPercent)} | ${cell(sample.ioPercent)} |`;
   });
   return [
     `- Supabase CPU mean / p95 / peak: ${summary.cpuMeanPercent} / ${summary.cpuP95Percent} / ${summary.cpuPeakPercent}% (${summary.cpuSaturatedSamples} of ${summary.samples} samples at or above ${SATURATED_CPU_PERCENT}%)`,

@@ -205,17 +205,18 @@ scoring has been aborted and has stayed quiet:
    `xact_rollback` counter stays unchanged for at least **30 s** over at least
    three samples. Any unreadable sample, or no quiet window within 180 s, fails
    the step.
-2. The packet clear removes canonical-show emergency packet objects through the
+2. The packet clear (which runs even if the first drain timed out) removes canonical-show emergency packet objects through the
    service-role Storage API, then their audit rows (the SQL seed refuses
    metadata-only deletion). It can take up to ten minutes.
 3. **Confirm scoring is still drained before reseed** runs the same drain again,
    so a quiet window observed before the packet clear cannot authorize the
-   reseed.
+   reseed. It runs even when the first drain timed out, so scoring that was slow
+   to quiet delays the restore rather than skipping it.
 4. The reseed (`seed-demo.sql` alone, which removes the load fixture, MYK9-558)
-   runs only when both drains succeeded, and the postcondition is `13|0|0`.
+   runs only when that last drain succeeded, and the postcondition is `13|0|0`.
 
 Pre-existing scoring work is never canceled; it blocks reseeding instead. If
-either quiet-window gate fails, cleanup leaves the target for operator recovery.
+the last quiet-window gate fails, cleanup leaves the target for operator recovery.
 
 ### Generator headroom (MYK9-126)
 
@@ -241,7 +242,11 @@ in `loadG9Contract.ts`; changing it needs a recorded owner decision.
 - **Informational:** page-load p95, interpreted with generator health.
 - **Fail closed:** a blocking metric that is missing or misses its target, or any
   other workload or loosened target, withholds PASS and the supported ceiling.
-  The diagnostics stay in the evidence. A reduced run (`sessions` 50, 100 or 200) is never a G9 PASS. `loadG9Acceptance.test.ts` proves each case.
+  The diagnostics stay in the evidence. `loadG9Acceptance.test.ts` proves each case.
+- **Not comparable:** a reduced run (`sessions` 50, 100 or 200) that meets its
+  own targets reads **NOT COMPARABLE**: no PASS, no ceiling, and the job stays
+  green. A reduced run that misses a target still reads **FAIL**, so the ladder
+  keeps its signal.
 
 The other gating checks are unchanged: availability at or above 99.5%, ringside
 sessions equal to the ring count, consistent session lifecycle, replication

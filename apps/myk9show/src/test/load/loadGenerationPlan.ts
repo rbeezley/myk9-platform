@@ -49,6 +49,16 @@ export interface LoadGenerationPlanOptions {
   readonly maxBrowserSessions?: number;
 }
 
+/**
+ * The generation options a runner uses. A distributed shard is held to the
+ * measured context budget; a local or smoke run (no shard) is not.
+ */
+export function generationOptionsFor(shard: unknown): LoadGenerationPlanOptions {
+  return shard
+    ? { browserReaderSample: 1, maxBrowserSessions: MAX_BROWSER_CONTEXTS_PER_RUNNER }
+    : { browserReaderSample: 1 };
+}
+
 export function isReaderWorkload(kind: LoadWorkloadKind): boolean {
   return READER_WORKLOAD_KINDS.includes(kind);
 }

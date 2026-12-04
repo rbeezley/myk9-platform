@@ -3,12 +3,18 @@ import { G9_CONTRACT } from './loadG9Contract';
 import { DISTRIBUTED_G9_SHARD_COUNT } from './loadShard';
 
 /**
- * A complete G9 run at the contract workload that meets every target, so each
- * acceptance case can break exactly one thing and observe the verdict.
+ * A complete G9 run that meets every target, so each acceptance case can break
+ * exactly one thing and observe the verdict. The shape defaults to the contract
+ * workload; pass a reduced rung's shape to model a healthy ladder run.
  */
-export function passingG9Observation(overrides: Partial<LoadObservation> = {}): LoadObservation {
-  const total = G9_CONTRACT.totalSessions;
-  const ringside = G9_CONTRACT.scoringSessions;
+export function passingG9Observation(
+  overrides: Partial<LoadObservation> = {},
+  shape: { total: number; ringside: number } = {
+    total: G9_CONTRACT.totalSessions,
+    ringside: G9_CONTRACT.scoringSessions,
+  }
+): LoadObservation {
+  const { total, ringside } = shape;
   return {
     concurrentSessions: total,
     ringsideSessions: ringside,

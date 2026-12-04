@@ -146,6 +146,8 @@ export interface LoadEvaluation {
   verdict: LoadVerdict;
   /** Why telemetry coverage was too low to judge. Empty unless `no-verdict`. */
   noVerdictReasons: string[];
+  /** Why the workload or targets are not the G9 contract. Never a pass, never a failure. */
+  notComparableReasons: string[];
   gateEligible: boolean;
   informational: boolean;
   gate: LoadScenario['gate'];
@@ -232,10 +234,11 @@ export function evaluateLoadResult(
   }
 
   const gateEligible = scenario.gate === 'G9' && !scenario.informational;
-  // The wrong topology withholds PASS and the ceiling. A reduced run (the
-  // `sessions` input) keeps gate G9 and all its diagnostics, but it is not
-  // comparable with the contract, so it can never read as a G9 PASS.
-  if (scenario.gate === 'G9') failures.push(...g9ContractMismatches(scenario));
+  // A scenario that is not the contract withholds PASS and the ceiling. A
+  // reduced run (the `sessions` input) keeps gate G9 and all its diagnostics,
+  // and reads NOT COMPARABLE rather than FAIL, so a real threshold miss on the
+  // same run still reads FAIL and the ladder keeps its signal.
+  const notComparableReasons = scenario.gate === 'G9' ? g9ContractMismatches(scenario) : [];
 
   let coverageReasons: string[] = [];
   if (scenario.gate === 'G9') {
@@ -295,9 +298,11 @@ export function evaluateLoadResult(
       : 0;
 
   return {
-    passed: failures.length === 0 && coverageReasons.length === 0,
-    verdict: verdictOf({ failures, noVerdictReasons: coverageReasons }),
+    passed:
+      failures.length === 0 && coverageReasons.length === 0 && notComparableReasons.length === 0,
+    verdict: verdictOf({ failures, noVerdictReasons: coverageReasons, notComparableReasons }),
     noVerdictReasons: coverageReasons,
+    notComparableReasons,
     gateEligible,
     informational: scenario.informational,
     gate: scenario.gate,

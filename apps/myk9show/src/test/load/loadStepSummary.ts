@@ -28,6 +28,13 @@ export function renderLoadStepSummary(evidence: LoadRunEvidence): string {
       ...evaluation.noVerdictReasons.map(reason => `- ${reason}`)
     );
   }
+  if (evaluation.verdict === 'not-comparable') {
+    lines.push(
+      '',
+      '**NOT COMPARABLE.** This run is not the 2026-11-17 G9 contract workload, so it cannot pass G9 or establish a ceiling. No threshold failed; the measures below are diagnostics.',
+      ...evaluation.notComparableReasons.map(reason => `- ${reason}`)
+    );
+  }
   lines.push(
     '',
     '| Measure | Value |',

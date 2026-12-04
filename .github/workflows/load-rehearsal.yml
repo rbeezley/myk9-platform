@@ -581,8 +581,11 @@ jobs:
       - name: Clear canonical trial packet snapshots
         # Outlives the script's own worst case (worstCaseCleanupMs, ~9 min when
         # every call times out on every attempt), so a failure always logs its
-        # reason instead of being killed mid-retry.
+        # reason instead of being killed mid-retry. Runs even when the first
+        # drain timed out: the redrain below still guards the reseed, and its
+        # ten minutes give lingering scoring time to finish.
         timeout-minutes: 10
+        if: ${{ !cancelled() }}
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: pnpm --filter @myk9/show exec tsx scripts/load-packet-cleanup.ts
@@ -591,10 +594,13 @@ jobs:
       # window is stale by the time the reseed would start. Cancel and observe
       # again, immediately before the reseed; any scoring worker or rollback
       # movement in the window refuses the reseed (MYK9-126, run 30554514528).
+      # It runs even when the first drain timed out, so slow-to-quiet scoring
+      # delays the restore instead of skipping it; the reseed is gated on THIS
+      # drain, the one taken immediately before it.
       - name: Confirm scoring is still drained before reseed
         id: redrain
         timeout-minutes: 5
-        if: ${{ !cancelled() && steps.drain.outcome == 'success' }}
+        if: ${{ !cancelled() }}
         env:
           SUPABASE_DB_URL: postgresql://postgres.${{ env.LOAD_TEST_PROJECT_REF }}@${{ env.LOAD_TEST_DB_HOST }}:${{ env.LOAD_TEST_ADMIN_DB_PORT }}/postgres
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
@@ -612,7 +618,7 @@ jobs:
       # way. It still waits on BOTH drains: a reseed under live scoring writes races.
       - name: Restore canonical seed
         id: reseed
-        if: ${{ !cancelled() && steps.drain.outcome == 'success' && steps.redrain.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.redrain.outcome == 'success' }}
         env:
           PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
         run: |

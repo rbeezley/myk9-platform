@@ -64,6 +64,18 @@ describe('Supabase CPU/IO summary', () => {
     expect(rendered).toContain('| +120 s | 60 s | 30% | 10% |');
     expect(rendered).toMatch(/1 of 2 samples at or above 90%/);
   });
+
+  it('renders an uncomputable sample as n/a, never 0%, after the JSON round trip', () => {
+    const roundTripped = JSON.parse(
+      JSON.stringify(series([40, Number.NaN], [5, Number.NaN]))
+    ) as PlatformResourceSample[];
+    const rendered = renderResourceEvidence(roundTripped, START);
+    expect(rendered).toContain('| +120 s | 60 s | n/a | n/a |');
+    expect(rendered).not.toContain('| 0% |');
+    expect(renderResourceEvidence(series([40, Number.NaN], [5, 7]), START)).toContain(
+      '| +120 s | 60 s | n/a | 7% |'
+    );
+  });
 });
 
 describe('CPU/IO in the aggregate evidence', () => {
@@ -137,5 +149,17 @@ describe('CPU/IO in the aggregate evidence', () => {
       })
     );
     expect(readUsablePlatformArtifact(path, run)).toBeUndefined();
+
+    for (const broken of [[null], [{ cpuPercent: 1, ioPercent: 1 }]]) {
+      writeFileSync(
+        path,
+        JSON.stringify({
+          schemaVersion: 1,
+          ...run,
+          platform: { ...passingG9Observation().platform!, resourceSeries: broken },
+        })
+      );
+      expect(readUsablePlatformArtifact(path, run)).toBeUndefined();
+    }
   });
 });

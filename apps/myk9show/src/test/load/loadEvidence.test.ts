@@ -105,6 +105,7 @@ const evaluation: LoadEvaluation = {
   passed: true,
   verdict: 'pass',
   noVerdictReasons: [],
+  notComparableReasons: [],
   gateEligible: true,
   informational: false,
   gate: 'G9',

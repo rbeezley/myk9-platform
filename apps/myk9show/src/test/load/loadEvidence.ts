@@ -106,6 +106,10 @@ export function renderLoadEvidenceMarkdown(evidence: LoadRunEvidence): string {
     evidence.evaluation.noVerdictReasons.length === 0
       ? ''
       : `- No verdict: ${evidence.evaluation.noVerdictReasons.join(' ')}\n`;
+  const notComparable =
+    evidence.evaluation.notComparableReasons.length === 0
+      ? ''
+      : `- Not comparable: ${evidence.evaluation.notComparableReasons.join(' ')}\n`;
   const failures =
     evidence.evaluation.failures.length === 0
       ? '- None'
@@ -146,7 +150,7 @@ export function renderLoadEvidenceMarkdown(evidence: LoadRunEvidence): string {
   return `# MYK9-109 / MYK9-126 load rehearsal evidence
 
 - Result: ${result}
-${noVerdict}- Generated: ${evidence.generatedAt}
+${noVerdict}${notComparable}- Generated: ${evidence.generatedAt}
 - Target: ${evidence.target.mode} / ${evidence.target.projectRef}
 - Compute tier: ${evidence.target.computeTier}
 - Scenario: ${evidence.scenario.id}, ${evidence.scenario.durationMs} ms, ${evidence.scenario.configuredSessions} sessions

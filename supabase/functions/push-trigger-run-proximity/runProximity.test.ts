@@ -69,6 +69,24 @@ describe('parseEntryArmband', () => {
     expect(parseEntryArmband('A12')).toBeNull();
     expect(parseEntryArmband('1.5')).toBeNull();
     expect(parseEntryArmband('99999999999999999999')).toBeNull();
+    expect(parseEntryArmband('2147483647')).toBe(2147483647);
+    expect(parseEntryArmband('2147483648')).toBeNull();
+    expect(parseEntryArmband('0')).toBeNull();
+  });
+
+  it('keeps the displayed armband text on the pending entry', () => {
+    const pending = pendingFromPlaces(
+      [row({ id: 'a', armband: 'A12' }), row({ id: 'b', armband: '007' })],
+      [
+        { entry_id: 'a', place: 1 },
+        { entry_id: 'b', place: 2 },
+      ]
+    );
+
+    expect(pending.map(p => [p.armband, p.favoriteArmband])).toEqual([
+      ['A12', null],
+      ['007', 7],
+    ]);
   });
 });
 
@@ -118,7 +136,7 @@ describe('resolveRecipients', () => {
     const entries = [row({ id: 'e1', dog_id: 'dog-1', armband: '12' })];
     const textPending = pendingFromPlaces(entries, [{ entry_id: 'e1', place: 1 }]);
 
-    expect(textPending[0].armband).toBe(12);
+    expect(textPending[0].favoriteArmband).toBe(12);
     expect(
       resolveRecipients(textPending, [
         watcher({ authUserId: 'fan', favoriteArmbands: new Set([12]) }),

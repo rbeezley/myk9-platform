@@ -20,7 +20,6 @@ import { requirePushWebhookSecret } from '../_shared/pushWebhookAuth.ts';
 import type { SmsProvider } from '../_shared/sms/smsProvider.ts';
 import { createTwilioSmsProvider, readTwilioConfig } from '../_shared/sms/twilioSmsProvider.ts';
 import {
-  parseEntryArmband,
   pendingFromPlaces,
   resolveRecipients,
   shouldAlertOnTransition,
@@ -110,18 +109,18 @@ handle<WebhookPayload>(
       pending
     );
     const dogNameByDogId = new Map<string, string>();
-    const entryById = new Map<string, { dogId: string; armband: number | null }>();
+    const entryById = new Map<string, { dogId: string; armband: string | null }>();
 
     for (const raw of entryRows) {
       const entry = raw as unknown as WatchableEntryRow;
-      entryById.set(entry.id, { dogId: entry.dog_id, armband: parseEntryArmband(entry.armband) });
+      entryById.set(entry.id, { dogId: entry.dog_id, armband: entry.armband });
       if (entry.dog?.call_name) dogNameByDogId.set(entry.dog_id, entry.dog.call_name);
     }
 
     // Favorites are keyed by (user, show, armband) — the at-show mirror that
     // lets a non-owner watch a dog. Only armbands still in this queue matter.
     const queueArmbands = pending
-      .map(p => p.armband)
+      .map(p => p.favoriteArmband)
       .filter((armband): armband is number => armband !== null);
     const favoriteArmbandsByAuthUser = new Map<string, Set<number>>();
 

@@ -184,6 +184,21 @@ describe('StuckScoreReporter (MYK9-2402)', () => {
     expect(reportShowDayProblem).toHaveBeenCalledTimes(1);
   });
 
+  it('a report that sent nothing (signed out) is attempted again at the next check', async () => {
+    reportShowDayProblem.mockResolvedValueOnce(false);
+    render(<StuckScoreReporter />);
+    await tick(11 * MINUTE);
+    expect(reportShowDayProblem).toHaveBeenCalledTimes(1);
+
+    await tick(30 * 1000);
+    expect(reportShowDayProblem).toHaveBeenCalledTimes(2);
+
+    // That attempt reached the server, so it is not repeated.
+    await tick(30 * 1000);
+    await tick(5 * MINUTE);
+    expect(reportShowDayProblem).toHaveBeenCalledTimes(2);
+  });
+
   it('reports again for the same show only after the incident closed', async () => {
     const { rerender } = render(<StuckScoreReporter />);
     await tick(11 * MINUTE);

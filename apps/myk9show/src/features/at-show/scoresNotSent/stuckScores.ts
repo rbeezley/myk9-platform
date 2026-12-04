@@ -86,17 +86,22 @@ export function setVisibleTime(clock: VisibleTimeClock, now: number, visible: bo
  * sent, or an offline spell restarted the online clock), so a later incident reports again and
  * the server answers a same-day repeat without paging.
  */
-const reportedShows = new Set<string>();
+const reportedShows = new Map<string, symbol>();
 
 /** Report each newly stuck show once. Pass the full current set from showsWithStuckScores. */
 export function reportStuckShows(stuck: ReadonlySet<string>): void {
-  for (const showId of reportedShows) {
+  for (const showId of reportedShows.keys()) {
     if (!stuck.has(showId)) reportedShows.delete(showId);
   }
   for (const showId of stuck) {
     if (reportedShows.has(showId)) continue;
-    reportedShows.add(showId);
-    void reportShowDayProblem('score_stuck', showId);
+    // Held while the report is in flight. False means nothing was sent (signed out), so the mark
+    // is released and the next check may report; a real RPC attempt is never retried.
+    const attempt = Symbol(showId);
+    reportedShows.set(showId, attempt);
+    void reportShowDayProblem('score_stuck', showId).then(attempted => {
+      if (!attempted && reportedShows.get(showId) === attempt) reportedShows.delete(showId);
+    });
   }
 }
 

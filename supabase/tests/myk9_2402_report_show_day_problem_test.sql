@@ -547,67 +547,115 @@ BEGIN
 END;
 $$;
 
--- The shared judge predicate (private.can_judge_score_show), the one ringside_update_entry and the
--- report both call. The trial is live again. A class-scoped question (ringside_update_entry's
--- shape) answers true only for an assignment to exactly that class: K yes for F2, no for F1;
--- J yes for F1, no for F2; N (no assignment) never.
+-- The shared judge predicate, exercised through the PUBLIC surfaces only (authenticated has no USAGE
+-- on schema private): ringside_update_entry (class-scoped) and report_show_day_problem (show-wide).
+-- A refusal is asserted by its exact SQLSTATE AND message, so a lookup or permission error cannot
+-- satisfy it. The trial is live again. J is assigned to F1, K to F2 (class only), N to nothing.
 UPDATE public.trials SET deleted_at = NULL WHERE id = '00000000-0000-0000-0000-0000002402e1';
+UPDATE public.ringside_containment
+   SET state = 'armed', tripped_at = NULL, trip_conflict_delta = NULL, trip_reason = NULL;
+INSERT INTO public.dogs (id, name, call_name, breed) VALUES
+  ('00000000-0000-0000-0000-0000002402aa1', 'MYK9-2402 Dog One', 'One', 'Beagle'),
+  ('00000000-0000-0000-0000-0000002402aa2', 'MYK9-2402 Dog Two', 'Two', 'Beagle');
+ALTER TABLE public.entries DISABLE TRIGGER trg_entries_require_dog_registration;
+INSERT INTO public.entries (id, dog_id, class_id, show_id, trial_id, entry_status, armband, run_order, check_in_status)
+VALUES
+  ('00000000-0000-0000-0000-0000002402ee1', '00000000-0000-0000-0000-0000002402aa1',
+   '00000000-0000-0000-0000-0000002402f1', '00000000-0000-0000-0000-0000002402d1',
+   '00000000-0000-0000-0000-0000002402e1', 'confirmed', '1', 1, 'no-status'),
+  ('00000000-0000-0000-0000-0000002402ee2', '00000000-0000-0000-0000-0000002402aa2',
+   '00000000-0000-0000-0000-0000002402f2', '00000000-0000-0000-0000-0000002402d1',
+   '00000000-0000-0000-0000-0000002402e1', 'confirmed', '2', 1, 'no-status');
+ALTER TABLE public.entries ENABLE TRIGGER trg_entries_require_dog_registration;
+
+-- Check in, then score: 'ok', or the SQLSTATE and message of the refusal.
+CREATE FUNCTION pg_temp.try_score(p_entry uuid) RETURNS text LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM public.ringside_update_entry(p_entry, jsonb_build_object('check_in_status', 'checked-in'), NULL);
+  PERFORM public.ringside_update_entry(
+    p_entry,
+    jsonb_build_object('is_scored', true, 'result_status', 'qualified', 'search_time_seconds', 30),
+    NULL);
+  RETURN 'ok';
+EXCEPTION WHEN OTHERS THEN
+  RETURN SQLSTATE || ':' || SQLERRM;
+END;
+$$;
+-- The report: 'ok', or the SQLSTATE and message of the refusal.
+CREATE FUNCTION pg_temp.try_report() RETURNS text LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM public.report_show_day_problem('score_stuck', '00000000-0000-0000-0000-0000002402d1');
+  RETURN 'ok';
+EXCEPTION WHEN OTHERS THEN
+  RETURN SQLSTATE || ':' || SQLERRM;
+END;
+$$;
+GRANT EXECUTE ON FUNCTION pg_temp.try_score(uuid), pg_temp.try_report() TO authenticated;
+
+-- K (class only, F2): scores F2's entry, refused on F1's.
 SELECT pg_temp.act_as('00000000-0000-0000-0000-0000002402b5');
 SET LOCAL ROLE authenticated;
-DO $$
-BEGIN
-  IF NOT private.can_judge_score_show('00000000-0000-0000-0000-0000002402d1', '00000000-0000-0000-0000-0000002402f2')
-     OR private.can_judge_score_show('00000000-0000-0000-0000-0000002402d1', '00000000-0000-0000-0000-0000002402f1') THEN
-    RAISE EXCEPTION 'FAIL MYK9-2402: the class-only judge is not scoped to exactly their class';
-  END IF;
-END;
-$$;
+INSERT INTO myk9_2402_report VALUES
+  ('k_f2', pg_temp.try_score('00000000-0000-0000-0000-0000002402ee2')),
+  ('k_f1', pg_temp.try_score('00000000-0000-0000-0000-0000002402ee1'));
 RESET ROLE;
+-- J (F1): scores F1's entry, refused on F2's.
 SELECT pg_temp.act_as('00000000-0000-0000-0000-0000002402b3');
 SET LOCAL ROLE authenticated;
-DO $$
-BEGIN
-  IF NOT private.can_judge_score_show('00000000-0000-0000-0000-0000002402d1', '00000000-0000-0000-0000-0000002402f1')
-     OR private.can_judge_score_show('00000000-0000-0000-0000-0000002402d1', '00000000-0000-0000-0000-0000002402f2') THEN
-    RAISE EXCEPTION 'FAIL MYK9-2402: the show judge is not scoped to exactly their class';
-  END IF;
-END;
-$$;
+INSERT INTO myk9_2402_report VALUES
+  ('j_f1', pg_temp.try_score('00000000-0000-0000-0000-0000002402ee1')),
+  ('j_f2', pg_temp.try_score('00000000-0000-0000-0000-0000002402ee2'));
 RESET ROLE;
-
--- N has no judge assignment: refused by the helper, in both shapes, and by the report. Then N gets
--- a trial-only assignment (no class, no show_id): still refused, as ringside_update_entry and
--- get_my_judge_assigned_show_ids() both refuse it.
+-- N (no assignment): refused on both entries and by the report.
 SELECT pg_temp.act_as('00000000-0000-0000-0000-0000002402b2');
 SET LOCAL ROLE authenticated;
-DO $$
-BEGIN
-  IF private.can_judge_score_show('00000000-0000-0000-0000-0000002402d1')
-     OR private.can_judge_score_show('00000000-0000-0000-0000-0000002402d1', '00000000-0000-0000-0000-0000002402f1') THEN
-    RAISE EXCEPTION 'FAIL MYK9-2402: a judge with no assignment can score';
-  END IF;
-END;
-$$;
+INSERT INTO myk9_2402_report VALUES
+  ('n_f1', pg_temp.try_score('00000000-0000-0000-0000-0000002402ee1')),
+  ('n_f2', pg_temp.try_score('00000000-0000-0000-0000-0000002402ee2')),
+  ('n_report', pg_temp.try_report());
 RESET ROLE;
+-- N now holds a trial-only assignment (no class, no show_id): still refused by both.
 INSERT INTO public.judge_assignments (person_id, show_id, trial_id, class_id, status, confirmed_at)
 VALUES ('00000000-0000-0000-0000-0000002402a2', NULL, '00000000-0000-0000-0000-0000002402e1', NULL,
         'confirmed', now());
 SELECT pg_temp.act_as('00000000-0000-0000-0000-0000002402b2');
 SET LOCAL ROLE authenticated;
-DO $$
-BEGIN
-  IF private.can_judge_score_show('00000000-0000-0000-0000-0000002402d1') THEN
-    RAISE EXCEPTION 'FAIL MYK9-2402: a trial-only assignment can score at the show';
-  END IF;
-  PERFORM public.report_show_day_problem('score_stuck', '00000000-0000-0000-0000-0000002402d1');
-  RAISE EXCEPTION 'FAIL MYK9-2402: a judge with only a trial assignment reported for the show';
-EXCEPTION WHEN insufficient_privilege THEN NULL;
-END;
-$$;
+INSERT INTO myk9_2402_report VALUES
+  ('n_trial_f1', pg_temp.try_score('00000000-0000-0000-0000-0000002402ee1')),
+  ('n_trial_report', pg_temp.try_report());
 RESET ROLE;
+-- K's class F2 is soft-deleted: K can no longer score it through ringside_update_entry.
+UPDATE public.classes SET deleted_at = now() WHERE id = '00000000-0000-0000-0000-0000002402f2';
+SELECT pg_temp.act_as('00000000-0000-0000-0000-0000002402b5');
+SET LOCAL ROLE authenticated;
+INSERT INTO myk9_2402_report VALUES
+  ('k_f2_deleted', pg_temp.try_score('00000000-0000-0000-0000-0000002402ee2'));
+RESET ROLE;
+
 DO $$
+DECLARE
+  v_step text;
 BEGIN
-  RAISE NOTICE 'PASS MYK9-2402 the shared judge predicate: class-scoped for scoring, show-wide for the report, no trial-only grant';
+  FOREACH v_step IN ARRAY ARRAY['k_f2', 'j_f1'] LOOP
+    IF (SELECT value FROM myk9_2402_report WHERE step = v_step) IS DISTINCT FROM 'ok' THEN
+      RAISE EXCEPTION 'FAIL MYK9-2402: % was not authorized to score their own class: %',
+        v_step, (SELECT value FROM myk9_2402_report WHERE step = v_step);
+    END IF;
+  END LOOP;
+  FOREACH v_step IN ARRAY ARRAY['k_f1', 'j_f2', 'n_f1', 'n_f2', 'n_trial_f1', 'k_f2_deleted'] LOOP
+    IF (SELECT value FROM myk9_2402_report WHERE step = v_step)
+       NOT LIKE '42501:Not authorized to update entry %' THEN
+      RAISE EXCEPTION 'FAIL MYK9-2402: % was not refused by ringside_update_entry: %',
+        v_step, (SELECT value FROM myk9_2402_report WHERE step = v_step);
+    END IF;
+  END LOOP;
+  FOREACH v_step IN ARRAY ARRAY['n_report', 'n_trial_report'] LOOP
+    IF (SELECT value FROM myk9_2402_report WHERE step = v_step) IS DISTINCT FROM '42501:Permission denied' THEN
+      RAISE EXCEPTION 'FAIL MYK9-2402: % was not refused by the report: %',
+        v_step, (SELECT value FROM myk9_2402_report WHERE step = v_step);
+    END IF;
+  END LOOP;
+  RAISE NOTICE 'PASS MYK9-2402 the shared judge predicate: class-scoped for scoring (a deleted class refuses), show-wide for the report, no trial-only grant';
 END;
 $$;
 

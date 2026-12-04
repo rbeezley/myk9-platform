@@ -70,7 +70,7 @@ export const AboutDialog: React.FC<AboutDialogProps> = ({ open, onOpenChange }) 
               alt="myK9Show logo"
               width="72"
               height="72"
-              className="h-full w-full object-contain dark:brightness-150 dark:saturate-50"
+              className="h-full w-full object-contain"
             />
           </div>
           <DialogTitle className="text-2xl font-bold text-center">myK9Show</DialogTitle>

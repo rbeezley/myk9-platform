@@ -351,7 +351,7 @@ const SmartSignInPage: React.FC<SmartSignInPageProps> = ({ passcodeOnly = false 
               alt="myK9Show"
               width="2076"
               height="596"
-              className="h-10 w-36 object-contain dark:brightness-150 dark:saturate-50"
+              className="h-10 w-36 object-contain"
             />
           </Link>
         </div>

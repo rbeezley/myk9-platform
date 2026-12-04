@@ -146,7 +146,14 @@ describe('StuckScoreReporter (MYK9-2402)', () => {
 
   it('reports once per show while the incident stays open, with no retry', async () => {
     render(<StuckScoreReporter />);
-    await tick(30 * MINUTE);
+    await tick(11 * MINUTE);
+    expect(reportShowDayProblem).toHaveBeenCalledTimes(1);
+
+    // Each 30 s re-check is its own act(), so the watcher re-evaluates the overdue score.
+    await tick(30 * 1000);
+    await tick(30 * 1000);
+    await tick(30 * 1000);
+    await tick(5 * MINUTE);
 
     expect(reportShowDayProblem).toHaveBeenCalledTimes(1);
   });

@@ -196,6 +196,10 @@ describe('deleted show, trial, dog, person and club rows carry searchable contex
     expect(trials.filter(t => matchesDeletedSearch(t, 'fall classic')).map(t => t.id)).toEqual([
       't-1',
     ]);
+    expect(trials[1]?.context).toBe('Club: Front Range Scent · Show: Winter Open');
+    expect(trials.filter(t => matchesDeletedSearch(t, 'winter open')).map(t => t.id)).toEqual([
+      't-2',
+    ]);
   });
 
   it('gives a dog its breed, a person their email and a club its name, all searchable', async () => {

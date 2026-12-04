@@ -101,11 +101,19 @@ beforeEach(() => {
 });
 
 const option = (testId: string) => screen.getByTestId(`launcher-action-${testId}`);
+const searchInput = () => screen.getByPlaceholderText(/search dogs, people, shows/i);
+const launcherList = () => document.querySelector('[cmdk-list]') as HTMLElement;
+
+/** The launcher opens with the cursor in its search field (MYK9-2764); move it to the list. */
+async function focusList() {
+  await waitFor(() => expect(searchInput()).toHaveFocus());
+  launcherList().focus();
+}
 
 describe('the launcher browse view (MYK9-2754)', () => {
   it("lays a show page's three show groups out as three columns, with Create new below", () => {
     showPage();
-    render(<CommandPalette open onOpenChange={vi.fn()} mode="browse" />);
+    render(<CommandPalette open onOpenChange={vi.fn()} />);
 
     const columns = screen.getByTestId('launcher-columns');
     expect(columns).toHaveAttribute('data-columns', '3');
@@ -133,7 +141,7 @@ describe('the launcher browse view (MYK9-2754)', () => {
       { kind: 'global' },
       { ...SECRETARY, canCreateShows: false, pageObject: { kind: 'dog' } }
     ).map(action => (action.command ? { ...action, run: vi.fn() } : action));
-    render(<CommandPalette open onOpenChange={vi.fn()} mode="browse" />);
+    render(<CommandPalette open onOpenChange={vi.fn()} />);
 
     expect(screen.getByTestId('launcher-columns')).toHaveAttribute('data-columns', '1');
     expect(screen.getByTestId('launcher').className).toContain('sm:max-w-md');
@@ -141,7 +149,7 @@ describe('the launcher browse view (MYK9-2754)', () => {
 
   it('draws each action with its own icon, not one generic arrow', () => {
     showPage();
-    render(<CommandPalette open onOpenChange={vi.fn()} mode="browse" />);
+    render(<CommandPalette open onOpenChange={vi.fn()} />);
 
     expect(option('show-add-mail-in-entry').querySelector('svg.lucide-ticket')).not.toBeNull();
     expect(option('show-tool-access-codes').querySelector('svg.lucide-key-round')).not.toBeNull();
@@ -150,7 +158,7 @@ describe('the launcher browse view (MYK9-2754)', () => {
 
   it('gives Access codes and Select classes their second line, and nothing else one', () => {
     showPage();
-    render(<CommandPalette open onOpenChange={vi.fn()} mode="browse" />);
+    render(<CommandPalette open onOpenChange={vi.fn()} />);
 
     expect(option('show-tool-access-codes')).toHaveTextContent('Judge and ringside entry codes');
     expect(option('show-select-classes')).toHaveTextContent('Change several classes at once');
@@ -159,7 +167,7 @@ describe('the launcher browse view (MYK9-2754)', () => {
 
   it('ends a row with its registry badge', () => {
     showPage();
-    render(<CommandPalette open onOpenChange={vi.fn()} mode="browse" />);
+    render(<CommandPalette open onOpenChange={vi.fn()} />);
 
     expect(screen.getByTestId('launcher-action-show-tool-incident-log-badge')).toHaveTextContent(
       '2 urgent'
@@ -176,7 +184,7 @@ describe('the launcher browse view (MYK9-2754)', () => {
     });
     render(
       <>
-        <CommandPalette open onOpenChange={onOpenChange} mode="browse" />
+        <CommandPalette open onOpenChange={onOpenChange} />
         <Probe />
       </>,
       { initialRoute: '/shows/show-1' }
@@ -191,18 +199,13 @@ describe('the launcher browse view (MYK9-2754)', () => {
     expect(screen.getByTestId('probe')).toHaveTextContent(/^\/shows\/show-1$/);
   });
 
-  it('opens with the cursor in the list for Actions, and in the search field for Search', async () => {
+  it("opens with the cursor in the search field and the page's actions listed (MYK9-2764)", async () => {
     showPage();
-    const { unmount } = render(<CommandPalette open onOpenChange={vi.fn()} mode="browse" />);
-    const input = screen.getByPlaceholderText(/search dogs, people, shows/i);
-    await waitFor(() => expect(document.activeElement).toHaveAttribute('cmdk-list'));
-    expect(input).not.toHaveFocus();
-    unmount();
+    render(<CommandPalette open onOpenChange={vi.fn()} />);
 
-    render(<CommandPalette open onOpenChange={vi.fn()} mode="search" />);
-    await waitFor(() =>
-      expect(screen.getByPlaceholderText(/search dogs, people, shows/i)).toHaveFocus()
-    );
+    await waitFor(() => expect(searchInput()).toHaveFocus());
+    expect(screen.getByTestId('launcher-columns')).toBeInTheDocument();
+    expect(option('show-settings')).toHaveAttribute('aria-selected', 'true');
   });
 
   it('moves across columns with Left and Right, and Enter chooses the selected row', async () => {
@@ -210,12 +213,13 @@ describe('the launcher browse view (MYK9-2754)', () => {
     const onOpenChange = vi.fn();
     const { user } = render(
       <>
-        <CommandPalette open onOpenChange={onOpenChange} mode="browse" />
+        <CommandPalette open onOpenChange={onOpenChange} />
         <Probe />
       </>,
       { initialRoute: '/shows/show-1' }
     );
-    await waitFor(() => expect(document.activeElement).toHaveAttribute('cmdk-list'));
+    // From the search field, where the launcher opens: the arrows still move the selection.
+    await waitFor(() => expect(searchInput()).toHaveFocus());
     expect(option('show-settings')).toHaveAttribute('aria-selected', 'true');
 
     await user.keyboard('{ArrowDown}{ArrowRight}');
@@ -230,10 +234,10 @@ describe('the launcher browse view (MYK9-2754)', () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
-  it('starts a search when the viewer types in the browse view', async () => {
+  it('starts a search when the viewer types with the cursor on the list', async () => {
     showPage();
-    const { user } = render(<CommandPalette open onOpenChange={vi.fn()} mode="browse" />);
-    await waitFor(() => expect(document.activeElement).toHaveAttribute('cmdk-list'));
+    const { user } = render(<CommandPalette open onOpenChange={vi.fn()} />);
+    await focusList();
 
     await user.keyboard('vol');
 
@@ -256,12 +260,12 @@ describe('the launcher keyboard (MYK9-2754 review)', () => {
       const onOpenChange = vi.fn();
       const { user } = render(
         <>
-          <CommandPalette open onOpenChange={onOpenChange} mode="browse" />
+          <CommandPalette open onOpenChange={onOpenChange} />
           <Probe />
         </>,
         { initialRoute: '/shows/show-1' }
       );
-      await waitFor(() => expect(document.activeElement).toHaveAttribute('cmdk-list'));
+      await focusList();
       expect(option('show-settings')).toHaveAttribute('aria-selected', 'true');
 
       screen.getByRole('button', { name: 'Close' }).focus();
@@ -281,17 +285,12 @@ describe('the launcher keyboard (MYK9-2754 review)', () => {
       const onShowShortcuts = vi.fn();
       const { user } = render(
         <>
-          <CommandPalette
-            open
-            onOpenChange={onOpenChange}
-            mode="browse"
-            onShowShortcuts={onShowShortcuts}
-          />
+          <CommandPalette open onOpenChange={onOpenChange} onShowShortcuts={onShowShortcuts} />
           <Probe />
         </>,
         { initialRoute: '/shows/show-1' }
       );
-      await waitFor(() => expect(document.activeElement).toHaveAttribute('cmdk-list'));
+      await focusList();
 
       screen.getByRole('button', { name: /all shortcuts/i }).focus();
       await user.keyboard(key);
@@ -304,9 +303,9 @@ describe('the launcher keyboard (MYK9-2754 review)', () => {
 
   it('points aria-activedescendant at the row Left and Right select, and scrolls it into view', async () => {
     showPage();
-    const { user } = render(<CommandPalette open onOpenChange={vi.fn()} mode="browse" />);
-    await waitFor(() => expect(document.activeElement).toHaveAttribute('cmdk-list'));
-    const list = document.activeElement as HTMLElement;
+    const { user } = render(<CommandPalette open onOpenChange={vi.fn()} />);
+    await focusList();
+    const list = launcherList();
     const scrolled = vi.mocked(Element.prototype.scrollIntoView);
 
     await user.keyboard('{ArrowDown}{ArrowRight}');
@@ -334,8 +333,8 @@ describe('the launcher keyboard (MYK9-2754 review)', () => {
         vi.unstubAllGlobals();
       });
       showPage();
-      const { user } = render(<CommandPalette open onOpenChange={vi.fn()} mode="browse" />);
-      await waitFor(() => expect(document.activeElement).toHaveAttribute('cmdk-list'));
+      const { user } = render(<CommandPalette open onOpenChange={vi.fn()} />);
+      await focusList();
       await user.keyboard('{ArrowDown}{ArrowRight}');
       expect(option('show-tool-access-codes')).toHaveAttribute('aria-selected', 'true');
 
@@ -349,7 +348,7 @@ describe('the launcher keyboard (MYK9-2754 review)', () => {
 
   it('draws every key hint at the 14px caption size', () => {
     showPage();
-    render(<CommandPalette open onOpenChange={vi.fn()} mode="browse" onShowShortcuts={vi.fn()} />);
+    render(<CommandPalette open onOpenChange={vi.fn()} onShowShortcuts={vi.fn()} />);
 
     const hints = Array.from(screen.getByTestId('launcher').querySelectorAll('kbd'));
     // The footer's four hints and the Create new rows' shortcuts.
@@ -371,10 +370,10 @@ describe('the launcher search shortcut follows the platform (MYK9-2754 review)',
       vi.unstubAllGlobals();
     });
     showPage();
-    const { user } = render(<CommandPalette open onOpenChange={vi.fn()} mode="browse" />, {
+    const { user } = render(<CommandPalette open onOpenChange={vi.fn()} />, {
       initialRoute: '/shows/show-1',
     });
-    await waitFor(() => expect(document.activeElement).toHaveAttribute('cmdk-list'));
+    await focusList();
     return user;
   }
   const searchField = () => screen.getByPlaceholderText(/search dogs, people, shows/i);
@@ -420,30 +419,79 @@ describe('the launcher search shortcut follows the platform (MYK9-2754 review)',
   });
 });
 
-describe('the launcher while typing (MYK9-2754)', () => {
-  it('collapses the columns into one list, actions ranked above records', () => {
+/** The typed results as [heading, row labels] pairs, in the order they are drawn. */
+function resultGroups(): [string, string[]][] {
+  const results = screen.getByTestId('launcher-results');
+  return Array.from(results.querySelectorAll<HTMLElement>('[cmdk-group]')).map(group => [
+    group.querySelector('[cmdk-group-heading]')?.textContent?.trim() ?? '',
+    launcherRowLabels(group),
+  ]);
+}
+
+function typeQuery(value: string) {
+  fireEvent.change(searchInput(), { target: { value } });
+}
+
+describe('the launcher while typing (MYK9-2754, MYK9-2764)', () => {
+  it('collapses the columns into one ranked list that keeps its headings', () => {
     showPage();
     state.records = [record('show-9', 'Spring Trial'), record('show-8', 'Trial by Fire')];
-    render(<CommandPalette open onOpenChange={vi.fn()} mode="browse" />);
+    render(<CommandPalette open onOpenChange={vi.fn()} />);
 
-    fireEvent.change(screen.getByPlaceholderText(/search dogs, people, shows/i), {
-      target: { value: 'trial' },
-    });
+    typeQuery('trial');
 
     expect(screen.queryByTestId('launcher-columns')).toBeNull();
-    expect(screen.queryByText('Show day')).toBeNull();
-    // cmdk's matching also finds Add entry, whose aliases hold t-r-i-a-l in order; it ranks lower.
-    expect(launcherRowLabels(screen.getByTestId('launcher-results'))).toEqual([
-      'Add trial',
-      'Add entry',
-      'Trial by Fire',
-      'Spring Trial',
+    // A label that starts with the query ranks first, under its own heading. The rest follow in
+    // rank order, actions before records, so the records heading appears again. cmdk's matching
+    // also finds Add entry, whose aliases hold t-r-i-a-l in order; it ranks below Add trial.
+    expect(resultGroups()).toEqual([
+      ['Dogs, people, shows and clubs', ['Trial by Fire']],
+      ['Fall Scent Weekend', ['Add trial', 'Add entry']],
+      ['Dogs, people, shows and clubs', ['Spring Trial']],
     ]);
+  });
+
+  it('tells a show action from a global one by its heading', () => {
+    showPage();
+    render(<CommandPalette open onOpenChange={vi.fn()} />);
+
+    typeQuery('show');
+
+    const groups = resultGroups();
+    const headingOf = (label: string) => groups.find(([, rows]) => rows.includes(label))?.[0];
+    expect(headingOf('Close the show')).toBe('Fall Scent Weekend');
+    expect(headingOf('Add show')).toBe('Create new');
+    expect(headingOf('Shows')).toBe('Go to');
+  });
+
+  it('ranks first-word prefix matches first: "s" leads with Select classes, Self check-in, Shows', () => {
+    showPage({
+      showTools: [
+        ...TOOLS,
+        { id: 'self-checkin', group: 'show-day', title: 'Self check-in', href: '/self' },
+      ],
+    });
+    render(<CommandPalette open onOpenChange={vi.fn()} />);
+
+    typeQuery('s');
+
+    // The drawn order, every heading included: every label starting with "s" comes before every
+    // label that merely holds one, and the first three are the three the issue names.
+    const drawn = resultGroups().flatMap(([, rows]) => rows);
+    const firstLoose = drawn.findIndex(label => !/^s/i.test(label));
+    expect(firstLoose).toBeGreaterThan(0);
+    expect(drawn.slice(firstLoose).some(label => /^s/i.test(label))).toBe(false);
+    expect(drawn.slice(0, 3)).toEqual(['Select classes', 'Self check-in', 'Shows']);
+    // A show row still sits under the show's heading in the loose band.
+    const groups = resultGroups();
+    expect(groups.find(([, rows]) => rows.includes('Close the show'))?.[0]).toBe(
+      'Fall Scent Weekend'
+    );
   });
 
   it('keeps a greyed action greyed, with its reason, when it matches', () => {
     showPage({ canOperateShow: false });
-    render(<CommandPalette open onOpenChange={vi.fn()} mode="search" />);
+    render(<CommandPalette open onOpenChange={vi.fn()} />);
 
     fireEvent.change(screen.getByPlaceholderText(/search dogs, people, shows/i), {
       target: { value: 'mail-in' },

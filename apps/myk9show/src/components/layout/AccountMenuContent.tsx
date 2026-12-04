@@ -175,10 +175,10 @@ export function AccountMenuContent({
       )}
       <AccountMenuSeparator />
 
-      {/* Ask for help (AskQ) and Appearance both live here as the labeled compact-width
-          access path for the same actions the desktop header exposes as icon
-          buttons. On phones the header cannot afford either icon without
-          truncating the myK9Show wordmark to "myK9S…". */}
+      {/* Ask for help (AskQ) is here for phone widths, where the header cannot afford its
+          Help button without truncating the myK9Show wordmark to "myK9S…". Light mode /
+          Dark mode lives only here, at every width: the signed-in header has no theme
+          icon (MYK9-2764). */}
       <DropdownMenuItem
         onClick={toggleAskQ}
         className="w-full flex items-center gap-2 cursor-pointer"
@@ -188,7 +188,7 @@ export function AccountMenuContent({
       </DropdownMenuItem>
       <DropdownMenuItem
         onClick={toggleTheme}
-        className="w-full flex items-center gap-2 cursor-pointer md:hidden"
+        className="w-full flex items-center gap-2 cursor-pointer"
       >
         {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
         {theme === 'dark' ? 'Light mode' : 'Dark mode'}

@@ -93,9 +93,10 @@ describe('AppHeader AskQ integration', () => {
     mockMobileSidebarViewport(false);
   });
 
-  it('renders the AskQ button in the header', () => {
+  it('renders the AskQ button in the header, labelled Help (MYK9-2764)', () => {
     render(<AppHeader />);
-    const askQButton = screen.getByLabelText('Ask for help');
+    const askQButton = screen.getByRole('button', { name: 'Help' });
+    expect(askQButton).toHaveTextContent(/^Help$/);
     expect(askQButton).toBeInTheDocument();
     expect(askQButton).toHaveAttribute('title', 'Ask for help (AskQ)');
     expect(askQButton).toHaveClass('hidden', 'md:flex');
@@ -113,7 +114,7 @@ describe('AppHeader AskQ integration', () => {
   it('opens the panel when the AskQ button is clicked', async () => {
     const { user } = render(<AppHeader />);
 
-    await user.click(screen.getByLabelText('Ask for help'));
+    await user.click(screen.getByRole('button', { name: 'Help' }));
 
     // Synchronous store toggle with the panel already mounted: no lazy chunk
     // or network wait stands between the click and the panel (300ms criterion).

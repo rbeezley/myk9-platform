@@ -11,12 +11,19 @@ export const LAUNCHER_HEADING_CLASS =
 /** Literal classes, so Tailwind sees each one. Index is the column count. */
 const GRID_COLUMNS = ['', 'sm:grid-cols-1', 'sm:grid-cols-2', 'sm:grid-cols-3'] as const;
 
-function Group({ group }: { group: LauncherGroupData }) {
+/** One headed group of rows: a browse column's group, or a typed result's (MYK9-2764). */
+export function LauncherGroup({
+  group,
+  testIdPrefix = 'header-action-group',
+}: {
+  group: LauncherGroupData;
+  testIdPrefix?: string;
+}) {
   return (
     <Command.Group
       heading={group.heading}
       className={LAUNCHER_HEADING_CLASS}
-      data-testid={`header-action-group-${group.id}`}
+      data-testid={`${testIdPrefix}-${group.id}`}
     >
       {group.rows.map(row => (
         <LauncherRow key={row.id} row={row} />
@@ -42,7 +49,7 @@ export function LauncherBrowse({ layout }: { layout: LauncherLayout<LauncherGrou
           {columns.map(column => (
             <div key={column.map(group => group.id).join('|')} className="min-w-0">
               {column.map(group => (
-                <Group key={group.id} group={group} />
+                <LauncherGroup key={group.id} group={group} />
               ))}
             </div>
           ))}

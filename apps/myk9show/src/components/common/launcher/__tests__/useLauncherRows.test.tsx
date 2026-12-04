@@ -176,15 +176,21 @@ describe('the launcher lists exactly the action registry (MYK9-630, MYK9-2754)',
     );
   });
 
-  it('ranks typed matches: actions first, then places', () => {
+  it('ranks typed matches under their headings, a label starting with the query first', () => {
     const { result } = renderHook(() => useLauncherRows('dog', vi.fn()), {
       wrapper: wrapperAt('/shows/show-1'),
     });
-    expect(result.current.results.map(row => [row.kind, row.label])).toEqual([
-      ['action', 'Add dog'],
+    expect(
+      result.current.results.map(group => [
+        group.heading,
+        group.rows.map(row => [row.kind, row.label]),
+      ])
+    ).toEqual([
+      // "Dogs" starts with the query (MYK9-2764), so Go to leads.
+      ['Go to', [['navigation', 'Dogs']]],
+      ['Create new', [['action', 'Add dog']]],
       // cmdk's matching: d-o-g in order across "Edit show" and its keywords; it ranks lower.
-      ['action', 'Edit show'],
-      ['navigation', 'Dogs'],
+      [expect.any(String), [['action', 'Edit show']]],
     ]);
   });
 });

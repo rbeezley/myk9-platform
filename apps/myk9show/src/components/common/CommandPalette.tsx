@@ -7,20 +7,12 @@ import { isApplePlatform } from './shortcutKeyLabels';
 import { cn } from '@/lib/utils';
 import { launcherArrowTarget, launcherLayout } from '@/features/command-menu/launcherModel';
 import { useLauncherRows } from './launcher/useLauncherRows';
-import { LauncherBrowse, LAUNCHER_HEADING_CLASS } from './launcher/LauncherBrowse';
-import { LauncherRow } from './launcher/LauncherRow';
+import { LauncherBrowse, LauncherGroup } from './launcher/LauncherBrowse';
 import { useSheetDragDismiss } from './launcher/useSheetDragDismiss';
-
-/**
- * How the launcher opens (MYK9-2754): `search` puts the cursor in the search field (the header's
- * Search box and Ctrl K / ⌘K); `browse` opens on the current page's actions (the Actions button).
- */
-export type LauncherMode = 'search' | 'browse';
 
 interface CommandPaletteProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  mode?: LauncherMode;
   /** Opens the keyboard-shortcuts overlay. When provided, the footer renders
    * an "All shortcuts" button (pointer-primary — the `?` shortcut is
    * suppressed while the palette's input is focused, so a button is the
@@ -43,21 +35,17 @@ const keepActivationKeys = (event: KeyboardEvent<HTMLElement>) => {
 const DESKTOP_WIDTH = ['sm:max-w-md', 'sm:max-w-md', 'sm:max-w-3xl', 'sm:max-w-5xl'] as const;
 
 /**
- * The one launcher (MYK9-2754): the header's Actions button, its Search box and Ctrl K all open
- * this panel; the old Actions dropdown is gone. Before typing it lists the page's actions from the
+ * The one launcher (MYK9-2754, MYK9-2764): the header's one Actions trigger and Ctrl K open this
+ * panel with the cursor in its search field. Before typing it lists the page's actions from the
  * action registry in columns that follow the content, with Create new along the bottom. Typing
- * collapses the columns into one ranked list: actions, then places, then dogs, people, shows and
- * clubs. Everything it lists is already on the device, so it opens and filters offline.
+ * collapses the columns into one ranked list that keeps its headings: rows whose label starts with
+ * the query first, then actions, places (Go to), and dogs, people, shows and clubs. Everything it
+ * lists is already on the device, so it opens and filters offline.
  *
  * On a phone it is a bottom sheet in one column, with a drag handle. The × always closes; Esc
  * clears a typed query first, then closes.
  */
-export function CommandPalette({
-  open,
-  onOpenChange,
-  mode = 'search',
-  onShowShortcuts,
-}: CommandPaletteProps) {
+export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandPaletteProps) {
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
@@ -165,9 +153,8 @@ export function CommandPalette({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton={false}
-        initialFocus={mode === 'browse' ? listRef : inputRef}
+        initialFocus={inputRef}
         data-testid="launcher"
-        data-mode={mode}
         style={drag.offset > 0 ? { transform: `translateY(${drag.offset}px)` } : undefined}
         className={cn(
           'grid-rows-[minmax(0,1fr)] gap-0 overflow-hidden border border-border bg-background p-0',
@@ -227,11 +214,15 @@ export function CommandPalette({
                   No results found.
                 </Command.Empty>
                 {results.length > 0 && (
-                  <Command.Group className={LAUNCHER_HEADING_CLASS} data-testid="launcher-results">
-                    {results.map(row => (
-                      <LauncherRow key={row.id} row={row} />
+                  <div data-testid="launcher-results">
+                    {results.map(group => (
+                      <LauncherGroup
+                        key={group.id}
+                        group={group}
+                        testIdPrefix="launcher-result-group"
+                      />
                     ))}
-                  </Command.Group>
+                  </div>
                 )}
               </>
             ) : layout.columns.length === 0 && !layout.create ? (

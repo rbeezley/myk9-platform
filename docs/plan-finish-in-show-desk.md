@@ -4,7 +4,7 @@
 
 Tracking: MYK9-2693 (with MYK9-2705; MYK9-2711 tab rename noted). Decisions: the owner's brainstorm of 2026-12-02, numbered as in MYK9-2693's description and quoted in its comments. They are not re-opened here. Layouts: the "Simpler · Show Desk" and "Simpler · Finish" boards on the design canvas linked from the issue. The issue names this file `plan-results-tab-organization.md`; this is that plan.
 
-**Supersedes** in [`plan-results-tab-redesign.md`](plan-results-tab-redesign.md) (2026-10-06): decision 1 ("a class lives on Overview until scoring is complete, then on Results"), Phase 4 (the Results class list, detail, "Next action" column, "Print all ready") and Phase 5 (Overview hands finished classes to Results). Its Phase 2 (the per-judge-per-day sign-off storage) and Phase 3 (the stored check) stand and are reused. That plan is flipped to `Complete` and archived in PR 3.
+**Supersedes** in [`plan-results-tab-redesign.md`](archive/plan-results-tab-redesign.md) (2026-10-06): decision 1 ("a class lives on Overview until scoring is complete, then on Results"), Phase 4 (the Results class list, detail, "Next action" column, "Print all ready") and Phase 5 (Overview hands finished classes to Results). Its Phase 2 (the per-judge-per-day sign-off storage) and Phase 3 (the stored check) stand and are reused. That plan is flipped to `Complete` and archived in PR 3.
 
 ## The existing design, and why it is that way
 

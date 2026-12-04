@@ -1,14 +1,13 @@
 import type { ShowTabId } from '@/routes/showManagementSections';
 
 /**
- * The class a secretary is working on rides in the URL, and each of the three class-aware show
- * tabs spells it differently: Show Desk `focus`, Results `classId`, Entry Forms `class`.
- * Switching tabs copies it across so the tab opens on the same class instead of its own default
- * (MYK9-1996). Only the class travels; every other param is the departing tab's own.
+ * The class a secretary is working on rides in the URL, and each class-aware show tab spells it
+ * differently: Show Desk `focus`, Entry Forms `class`. Switching tabs copies it across so the tab
+ * opens on the same class instead of its own default (MYK9-1996). Only the class travels; every
+ * other param is the departing tab's own. Finish lists no classes (MYK9-2693), so none rides there.
  */
 const CLASS_PARAM: Partial<Record<ShowTabId, string>> = {
   overview: 'focus',
-  results: 'classId',
   entries: 'class',
 };
 

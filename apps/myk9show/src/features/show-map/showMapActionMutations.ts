@@ -142,7 +142,7 @@ export async function scratchShowMapEntry(
     const isScored = Boolean(currentEntry.isScored ?? currentEntry.is_scored);
     if (isScored) {
       throw new ShowDayRefusal(
-        "This entry already has a result, so it can't be pulled. To change what happened, edit the result on Results."
+        "This entry already has a result, so it can't be pulled. To change what happened, edit the result on Show Desk."
       );
     }
     const knownStatus = Object.values(EntryStatus).includes(previousEntryStatus as EntryStatus);

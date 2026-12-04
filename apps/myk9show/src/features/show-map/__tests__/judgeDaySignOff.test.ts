@@ -273,7 +273,7 @@ describe("judge's end-of-day sign-off (MYK9-1030)", () => {
         paperwork: [],
         registryId: 'AKC',
       }).find(item => item.id === 'judge-signature')
-    ).toMatchObject({ state: 'todo', detail: 'Judge initials at end of day, on Results' });
+    ).toMatchObject({ state: 'todo', detail: 'Judge initials at end of day, on Finish' });
 
     const tree = build({
       trials: [trial('trial-1', SATURDAY)],

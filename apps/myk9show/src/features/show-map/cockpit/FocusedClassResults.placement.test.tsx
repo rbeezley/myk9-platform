@@ -1,19 +1,22 @@
 /**
- * MYK9-1230: the Results tab's Check scores table shows the same placement the Fix flow shows.
- * Rows are written to the REAL replicated entries table in the shape the sync mapper stores
- * (`finalPlacement` as a string), then read back through the real secretary read, so a placement
- * dropped at any hop between the replica and the table shows up here.
+ * MYK9-1230, on Show Desk (MYK9-2693): a finished class's score table shows the same placement the
+ * Fix flow shows. Rows are written to the REAL replicated entries table in the shape the sync
+ * mapper stores (`finalPlacement` as a string), then read back through the real secretary read, so
+ * a placement dropped at any hop between the replica and the table shows up here.
  */
+import type React from 'react';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { configure, getConfig, within } from '@testing-library/react';
-import { Route, Routes } from 'react-router-dom';
 
 import { render, screen, waitFor } from '@/test/utils/testUtils';
 import { mockSupabase } from '@/test/mocks/supabase';
 import { replicatedClassesTable, replicatedEntriesTable } from '@/services/replication';
 import type { SyncableTrial, SyncableTrialClass } from '@/store/trial-store-types';
 import { signInReplicatedTable } from '@/test/utils/signedInReplication';
-import ResultsTab from './ResultsTab';
+import { useSecretaryShowEntriesQuery } from '@/hooks/queries/useEntriesDatabase';
+import { FocusedClassResults } from './FocusedClassResults';
+import { FocusedClassResultsDataProvider } from './FocusedClassResultsData';
+import { useShowClassPaperwork } from './useShowClassPaperwork';
 
 const SYNC = {
   _version: 1,
@@ -130,25 +133,55 @@ beforeEach(async () => {
   );
 });
 
-describe('Results tab Check scores placement column (MYK9-1230)', () => {
+const NO_ENTRIES: never[] = [];
+
+/** Show Desk's own paperwork read, handed to the results provider as ShowDeskPanel does. */
+function DeskResults({ children }: { children: React.ReactNode }) {
+  const trials = (mocks.schedule.trials as SyncableTrial[]).map(t => ({
+    id: t.id,
+    trialDate: t.trialDate,
+  }));
+  const paperwork = useShowClassPaperwork({
+    showId: 'show-1',
+    trials,
+    entries: useSecretaryShowEntriesQuery('show-1', true).data ?? NO_ENTRIES,
+    returnTo: '/shows/show-1',
+  });
+  return (
+    <FocusedClassResultsDataProvider showId="show-1" paperwork={paperwork}>
+      {children}
+    </FocusedClassResultsDataProvider>
+  );
+}
+
+describe('Show Desk finished class placement (MYK9-1230)', () => {
   it.each(CLASSES)('shows each dog its place in $element $level $section', async ({ id }) => {
     render(
-      <Routes>
-        <Route path="/shows/:id/results" element={<ResultsTab />} />
-      </Routes>,
-      { initialRoute: `/shows/show-1/results?status=all&classId=${id}` }
+      <DeskResults>
+        <FocusedClassResults
+          showId="show-1"
+          classId={id}
+          className={id}
+          timeZone="America/New_York"
+          canPrintResults
+          onPrint={vi.fn()}
+        />
+      </DeskResults>
     );
-    const table = await screen.findByRole('table');
-    await waitFor(() => expect(within(table).getAllByRole('row').length).toBe(4));
-    const placeByArmband = Object.fromEntries(
-      within(table)
-        .getAllByRole('row')
-        .slice(1)
-        .map(row => {
-          const cells = within(row).getAllByRole('cell');
-          return [cells[1]!.textContent, cells[0]!.textContent];
-        })
+    await waitFor(() =>
+      expect(screen.getAllByRole('link', { name: /^Fix score for/ })).toHaveLength(3)
     );
-    expect(placeByArmband).toEqual({ '101': '2', '102': '1', '103': '—' });
+    // Each dog's own row, found through its Fix link; the Place cell is the first.
+    const cellsOf = (n: number) => {
+      const fix = screen
+        .getAllByRole('link', { name: /^Fix score for/ })
+        .find(link => link.getAttribute('href')?.includes(`e-${id}-${n}`));
+      return within(fix!.closest('tr')!)
+        .getAllByRole('cell')
+        .map(cell => cell.textContent);
+    };
+    expect(cellsOf(1)[0]).toBe('2');
+    expect(cellsOf(2)[0]).toBe('1');
+    expect(cellsOf(3)[0]).toBe('—');
   });
 });

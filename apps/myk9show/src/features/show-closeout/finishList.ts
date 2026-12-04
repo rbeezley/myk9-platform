@@ -1,17 +1,13 @@
 /**
- * The lines of the Results tab's "Finish the show" list (MYK9-1945, phase 2).
+ * The lines of the Finish tab's "Finish the show" list (MYK9-1945, phase 2).
  *
  * Every line is read from {@link WhatIsLeft}: this file words and links them, and counts nothing.
- * A line that opens the class list carries the key the list filters by, so the link lands on
- * exactly the classes the line counted.
+ * A line that counts classes links to Show Desk filtered to exactly those classes (MYK9-2693).
  */
 import { describeResultsDeadline } from '@/features/registries';
 import { judgeSignOffWording } from '@/features/show-map/judgeSignOff';
-import {
-  getFinishLineHref,
-  getJudgeDaysHref,
-  getResultsStepHref,
-} from '@/features/results-tab/resultsTabRoutes';
+import { getJudgeDaysHref, getResultsStepHref } from '@/features/results-tab/resultsTabRoutes';
+import { getShowDeskClassSetHref } from '@/features/show-map/cockpit/cockpitRoutes';
 import { serializeListParam } from '@/components/list-toolkit';
 import { writeCockpitScope } from '@/components/entries/management/entryManagementCockpitParams';
 import { getCheckInDeskHref } from '@/components/entries/management/checkInDesk/checkInDeskRoutes';
@@ -37,7 +33,7 @@ export interface FinishListItem {
   note?: string;
   /** An open registry submission only: "Due at AKC by Tue, Nov 24". Absent = no verified date. */
   deadlineText?: string;
-  /** The line opens the Results class list filtered to the classes it counted (`?left=<key>`). */
+  /** The line opens Show Desk on exactly the classes it counted (`class=`, MYK9-2693). */
   opensClassList: boolean;
 }
 
@@ -58,7 +54,11 @@ function itemFor(
   const count = line.count ?? 0;
   const state: FinishListItem['state'] =
     line.open === null ? 'unknown' : line.open ? 'open' : 'done';
-  const classListHref = getFinishLineHref(showId, line.key);
+  // MYK9-2693: a line that counts classes opens Show Desk on exactly those classes.
+  const classListHref = getShowDeskClassSetHref({
+    showId,
+    classes: line.classIds.map(id => ({ id })),
+  });
   const base = { key: line.key, state, opensClassList: true as const };
   switch (line.kind) {
     case 'handler-clash':
@@ -224,9 +224,9 @@ export function buildFinishList(showId: string, left: WhatIsLeft): FinishListIte
 }
 
 /**
- * The class list a `?left=<key>` link filters to: the line's label (the words the list shows) and
- * the classes it counted. Only an open line filters; a done or unknown line, or a key that names
- * no line, returns `null`, so a stale link shows the unfiltered list.
+ * The classes an older `?left=<key>` Finish link names, for `finishRedirect`: the line's label and
+ * the classes it counted. Only an open line has a set; a done or unknown line, or a key that names
+ * no line, returns `null`.
  */
 export function openClassListLine(
   showId: string,

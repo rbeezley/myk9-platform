@@ -1,16 +1,17 @@
 /**
- * MYK9-1473: a recorded coin flip can be corrected until the results are released, and the dialog
- * never opens empty when the show details are not read yet.
+ * MYK9-1473, moved onto Show Desk (MYK9-2693): a recorded coin flip can be corrected until the
+ * results are released, and the dialog never opens empty when the show details are not read yet.
+ * Renders the real focused class, its real control and the real coin-flip dialog; only the rows
+ * the provider would read and the mutations are stand-ins.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { Route, Routes } from 'react-router-dom';
 
 import { replicatedClassesTable } from '@/services/replication';
 import { render, screen, waitFor, within } from '@/test/utils/testUtils';
+import { buildResultsClassRows } from '@/features/results-tab/buildResultsClassRows';
 import type { SecretaryEntry } from '@/services/database/entries';
 import type { SyncableTrial, SyncableTrialClass } from '@/store/trial-store-types';
-import { buildResultsClassRows } from './buildResultsClassRows';
-import ResultsTab from './ResultsTab';
+import { FocusedClassResults } from './FocusedClassResults';
 
 const SYNC = {
   _version: 1,
@@ -85,26 +86,25 @@ function rowsFor(entries: SecretaryEntry[], opts: { released: boolean; checked: 
   });
 }
 
-const hook = vi.hoisted(() => ({
-  value: {} as Record<string, unknown>,
-  retry: vi.fn(),
+const data = vi.hoisted(() => ({ value: {} as Record<string, unknown>, retry: vi.fn() }));
+vi.mock('./FocusedClassResultsData', () => ({
+  useFocusedClassResultsData: () => data.value,
 }));
-vi.mock('./useResultsTabData', () => ({ useResultsTabData: () => hook.value }));
 
 const save = vi.hoisted(() => vi.fn());
-vi.mock('./useRecordCoinFlip', () => ({
+vi.mock('@/features/results-tab/useRecordCoinFlip', () => ({
   useRecordCoinFlip: () => ({ save, isPending: false }),
 }));
 vi.mock('@/hooks/useShowManageScope', () => ({
   useShowManageScope: () => ({ status: 'resolved', canManage: true, canOperate: true }),
 }));
 vi.mock('@/hooks/mutations/useReleaseResults', () => ({
-  useReleaseResults: () => ({ mutate: vi.fn(), isPending: false }),
+  useReleaseResults: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock('@/hooks/mutations/useUnreleaseResults', () => ({
   useUnreleaseResults: () => ({ mutate: vi.fn(), isPending: false }),
 }));
-vi.mock('./useClassUnsyncedScores', () => ({
+vi.mock('@/features/results-tab/useClassUnsyncedScores', () => ({
   useClassUnsyncedScores: () => false,
   classHasUnsyncedScores: async () => false,
 }));
@@ -116,58 +116,53 @@ vi.mock('@/features/show-map/useResultsVerifiedMutations', () => ({
     refreshClass: vi.fn(),
   }),
 }));
-vi.mock('@/features/show-map/useJudgeSignOffMutations', () => ({
-  useJudgeSignOffMutations: () => ({
-    recordSignOff: vi.fn(),
-    clearSignOff: vi.fn(),
-    isPending: false,
-  }),
-}));
 vi.mock('@/hooks/useNetworkStatus', async importOriginal => ({
   ...(await importOriginal<typeof import('@/hooks/useNetworkStatus')>()),
   useIsOnline: () => true,
 }));
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'auth-me' } }) }));
-vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => false }));
 
-function setHook(
+function setData(
   entries: SecretaryEntry[],
   opts: { released?: boolean; checked?: boolean; rankingKeyState?: string } = {}
 ) {
-  hook.value = {
+  data.value = {
     rows: rowsFor(entries, { released: opts.released ?? false, checked: opts.checked ?? true }),
-    entries,
-    trials: [trial],
     readState: 'ready',
+    refreshFailed: false,
+    retry: data.retry,
     isNationals: opts.rankingKeyState && opts.rankingKeyState !== 'ready' ? null : false,
     rankingKeyState: opts.rankingKeyState ?? 'ready',
-    refreshFailed: false,
-    paperworkAvailable: true,
-    retry: hook.retry,
+    trials: [trial],
   };
 }
 
-function renderTab() {
+function renderClass() {
   return render(
-    <Routes>
-      <Route path="/shows/:id/results" element={<ResultsTab />} />
-    </Routes>,
-    { initialRoute: '/shows/show-1/results?status=all&classId=class-1' }
+    <FocusedClassResults
+      showId="show-1"
+      classId="class-1"
+      className="Containers Novice"
+      timeZone="America/Chicago"
+      canPrintResults
+      onPrint={vi.fn()}
+    />
   );
 }
 
 beforeEach(() => {
+  // The control reads the classes replica (IndexedDB) for the sync gate; settle it in memory.
   vi.spyOn(replicatedClassesTable, 'getReplicatedRow').mockResolvedValue(null);
   vi.spyOn(replicatedClassesTable, 'hasUnsyncedLocalWork').mockResolvedValue(false);
   save.mockReset();
   save.mockResolvedValue(undefined);
-  hook.retry.mockReset();
+  data.retry.mockReset();
 });
 
-describe('ResultsTab coin flip correction', () => {
+describe('Show Desk coin flip correction', () => {
   it('offers Change coin-flip order on a checked, unreleased class and reopens the recorded order', async () => {
-    setHook(RECORDED);
-    const { user } = renderTab();
+    setData(RECORDED);
+    const { user } = renderClass();
 
     await user.click(await screen.findByRole('button', { name: 'Change coin-flip order' }));
     const dialog = await screen.findByRole('dialog');
@@ -189,25 +184,25 @@ describe('ResultsTab coin flip correction', () => {
   });
 
   it('also offers it before the check is saved', async () => {
-    setHook(RECORDED, { checked: false });
-    renderTab();
+    setData(RECORDED, { checked: false });
+    renderClass();
     expect(
       await screen.findByRole('button', { name: 'Change coin-flip order' })
     ).toBeInTheDocument();
   });
 
   it('hides it once the results are released', async () => {
-    setHook(RECORDED, { released: true });
-    renderTab();
-    await screen.findByRole('region', { name: /results/i });
+    setData(RECORDED, { released: true });
+    renderClass();
+    await screen.findByRole('region', { name: /scores/i });
     expect(screen.queryByRole('button', { name: 'Change coin-flip order' })).toBeNull();
   });
 
   // Codex round 8: the server keeps a dog pulled after it ran in its tie group, so the dialog must
   // send that dog too, or the RPC refuses the partial group (MK016).
   it('keeps a dog pulled after it ran in the group it sends', async () => {
-    setHook([RECORDED[0], { ...RECORDED[1], check_in_status: 'pulled' } as SecretaryEntry]);
-    const { user } = renderTab();
+    setData([RECORDED[0]!, { ...RECORDED[1], check_in_status: 'pulled' } as SecretaryEntry]);
+    const { user } = renderClass();
 
     await user.click(await screen.findByRole('button', { name: 'Change coin-flip order' }));
     const dialog = await screen.findByRole('dialog');
@@ -223,14 +218,14 @@ describe('ResultsTab coin flip correction', () => {
     );
   });
 
-  it('shows the retry, not an empty dialog, when the show details cannot be read', async () => {
-    setHook(UNRESOLVED, { checked: false, rankingKeyState: 'unavailable' });
-    const { user } = renderTab();
+  it('opens the recorder from Record coin flip, and shows the retry, not an empty dialog, when the show details cannot be read', async () => {
+    setData(UNRESOLVED, { checked: false, rankingKeyState: 'unavailable' });
+    const { user } = renderClass();
 
     await user.click(await screen.findByRole('button', { name: 'Record coin flip' }));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByRole('button', { name: 'Save coin flip' })).toBeDisabled();
     await user.click(within(dialog).getByRole('button', { name: 'Try again' }));
-    expect(hook.retry).toHaveBeenCalledTimes(1);
+    expect(data.retry).toHaveBeenCalledTimes(1);
   });
 });

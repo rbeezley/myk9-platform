@@ -28,8 +28,6 @@ import {
 } from '@/features/show-workbench/showDayReconciliationSummary';
 import type { ShowIncidentSummary } from '@/features/show-workbench/showIncidents';
 import type { ResultsClassPhase } from '@/features/results-tab/resultsNextAction';
-import { matchesResultsStatusFilter } from '@/features/results-tab/resultsNextAction';
-import type { ResultsStatusFilterId } from '@/features/results-tab/resultsNextAction';
 import { coveredUntil, isWithdrawnSubmission, newestSubmissionAt } from './submissionTimes';
 import {
   buildCloseConcerns,
@@ -481,12 +479,4 @@ export function calculateWhatIsLeft(input: WhatIsLeftInput): WhatIsLeft {
     concerns: concernItems.map(item => item.text),
     concernItems,
   };
-}
-
-/** The Results tab's status-filter chip counts: classes whose phase the filter lists. */
-export function countClassesForFilter(left: WhatIsLeft, filter: ResultsStatusFilterId): number {
-  return PHASES.reduce(
-    (sum, phase) => sum + (matchesResultsStatusFilter(phase, filter) ? left.phaseCounts[phase] : 0),
-    0
-  );
 }

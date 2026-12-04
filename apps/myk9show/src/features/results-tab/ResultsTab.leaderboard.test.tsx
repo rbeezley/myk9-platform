@@ -1,5 +1,5 @@
 /**
- * MYK9-1516: the nationals leaderboard is a view of the Results tab, offered only for a nationals
+ * MYK9-1516: the nationals leaderboard is a view of the Finish page, offered only for a nationals
  * show and fed only by released classes.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -138,7 +138,7 @@ describe('Results tab: Nationals leaderboard (MYK9-1516)', () => {
       mount('?view=leaderboard');
       expect(screen.getByRole('status', { name: 'Loading content' })).toBeInTheDocument();
       expect(screen.queryByRole('heading', BOARD)).not.toBeInTheDocument();
-      expect(screen.queryByRole('list', { name: 'Classes' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'Finish', level: 1 })).not.toBeInTheDocument();
     });
 
     it('shows the could-not-load alert with Retry when the flag is unavailable', async () => {
@@ -146,16 +146,16 @@ describe('Results tab: Nationals leaderboard (MYK9-1516)', () => {
       hook.rankingKeyState = 'unavailable';
       const { user } = mount('?view=leaderboard');
       expect(screen.getByText("Couldn't load the scores")).toBeInTheDocument();
-      expect(screen.queryByRole('list', { name: 'Classes' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'Finish', level: 1 })).not.toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: 'Try again' }));
       expect(hook.retry).toHaveBeenCalledTimes(1);
     });
 
-    it('falls back to the class list once the show is known not to be nationals', () => {
+    it('falls back to the Finish page once the show is known not to be nationals', () => {
       hook.isNationals = false;
       mount('?view=leaderboard');
       expect(screen.queryByRole('heading', BOARD)).not.toBeInTheDocument();
-      expect(screen.getByRole('list', { name: 'Classes' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Finish', level: 1 })).toBeInTheDocument();
     });
 
     it('opens the board once the show is known to be nationals', () => {
@@ -163,15 +163,15 @@ describe('Results tab: Nationals leaderboard (MYK9-1516)', () => {
       expect(screen.getByRole('heading', BOARD)).toBeInTheDocument();
     });
 
-    it('does not hold the class list back for the flag when the board was not asked for', () => {
+    it('does not hold the Finish page back for the flag when the board was not asked for', () => {
       hook.isNationals = null;
       hook.rankingKeyState = 'loading';
       mount('');
-      expect(screen.getByRole('list', { name: 'Classes' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Finish', level: 1 })).toBeInTheDocument();
     });
   });
 
-  it('links to the board from the class list', () => {
+  it('links to the board from the Finish page', () => {
     mount('');
     expect(screen.getByRole('link', LINK)).toHaveAttribute(
       'href',
@@ -202,7 +202,7 @@ describe('Results tab: Nationals leaderboard (MYK9-1516)', () => {
         .map(cell => cell.textContent)
     ).toEqual(['1', '8', 'Dog 8', 'Handler 8', '20', '1:20.00', '20', '–', '–', '–']);
     expect(within(rows[1]!).getAllByRole('cell')[1]).toHaveTextContent('7');
-    expect(screen.getByRole('link', { name: /Back to classes/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /Back to Finish/ })).toHaveAttribute(
       'href',
       '/shows/show-1/results'
     );

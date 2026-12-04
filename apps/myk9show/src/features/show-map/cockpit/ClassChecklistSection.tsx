@@ -294,7 +294,7 @@ export function ClassChecklistSection({
         showId={showId}
         trialId={sourceClass.trialId}
         classId={sourceClass.id}
-        classLabel={sourceClass.name}
+        classLabel={classLabel ?? sourceClass.name}
         items={panelItems}
         onClose={() => {
           setPrintIds(null);

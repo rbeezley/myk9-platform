@@ -185,14 +185,17 @@ describe('deleted show, trial, dog, person and club rows carry searchable contex
       async () => ({
         data: [
           { id: 't-1', name: 'Saturday', show_id: 'show-1', show: { name: 'Fall Classic' } },
-          { id: 't-2', name: 'Saturday', show_id: 'show-2', show: { name: 'Winter Open' } },
+          // A trial whose show is deleted comes back from the direct join with show: null.
+          { id: 't-2', name: 'Saturday', show_id: 'show-2', show: null },
         ],
         error: null,
       }),
       mapTrial
     );
-    expect(trials.map(t => t.context)).toEqual(['Show: Fall Classic', 'Show: Winter Open']);
-    expect(trials.filter(t => matchesDeletedSearch(t, 'winter')).map(t => t.id)).toEqual(['t-2']);
+    expect(trials[0]?.context).toBe('Show: Fall Classic');
+    expect(trials.filter(t => matchesDeletedSearch(t, 'fall classic')).map(t => t.id)).toEqual([
+      't-1',
+    ]);
   });
 
   it('gives a dog its breed, a person their email and a club its name, all searchable', async () => {

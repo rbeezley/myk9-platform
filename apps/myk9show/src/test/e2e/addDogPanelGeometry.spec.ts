@@ -87,8 +87,9 @@ for (const width of WIDTHS) {
     await dialogs.getByRole('combobox', { name: /^Sex/ }).click();
     await page.getByRole('option', { name: /Male/ }).first().click();
     await dialogs.getByLabel(/Date of Birth/i).fill('2020-01-15');
-    await dialogs.getByRole('combobox', { name: /^Owner/ }).click();
-    await page.getByRole('listbox').getByRole('option').first().click();
+    // Owner is already the signed-in secretary: Add Dog defaults it to the person adding the dog,
+    // and the search picker shows that choice with a Change button (MYK9-2647).
+    await expect(dialogs.getByRole('button', { name: 'Change owner' })).toBeVisible();
 
     // The check zooms in over 200ms; measuring mid-animation reads a smaller check.
     await page.waitForTimeout(500);

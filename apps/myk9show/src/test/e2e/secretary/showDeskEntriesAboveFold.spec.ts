@@ -51,6 +51,16 @@ async function openClass(
   await expect(page.getByTestId('class-entry-row').first()).toBeAttached({ timeout: 60_000 });
 }
 
+/** Scrolls the page so the schedule starts at the top, when the publish list sits above it. */
+async function scrollPastPublishList(page: Page) {
+  const list = page.getByTestId('before-you-can-publish');
+  if ((await list.count()) === 0) return;
+  // The page scrolls inside the show's own pane, below the app header, so its top is the start.
+  await page
+    .getByTestId('secretary-cockpit')
+    .evaluate(cockpit => cockpit.scrollIntoView({ block: 'start' }));
+}
+
 /** Whole entry rows on screen: inside the window and every clipping box, and not covered. */
 async function measureRows(page: Page) {
   return page.evaluate(() => {
@@ -89,7 +99,11 @@ for (const viewport of [
       'data-cockpit-layout',
       'split'
     );
-    // No scrolling: the page is where it loaded.
+    // Weeks before the show, Show Desk lists what the premium still needs above the classes
+    // (MYK9-2643); from the day before the show it is gone, and the seeded show is weeks out. The
+    // secretary meets the class panel once past that list, so the page starts there. With no
+    // list, nothing moves: the page is where it loaded.
+    await scrollPastPublishList(page);
     const firstRow = page.getByTestId('class-entry-row').first();
     await expect(firstRow).toBeInViewport();
     const box = await firstRow.boundingBox();
@@ -193,6 +207,10 @@ test('1280x800: a locked check-in is a lock icon, so a scored row is one line ta
   await openClass(page, { width: 1280, height: 800 }, SCORED_CLASS_ID, SCORED_CLASS_NAME);
   const rows = page.getByTestId('class-entry-row');
   await expect(rows.first()).toBeAttached();
+  // The class is finished, so its scores lead and the entries sit closed below them (MYK9-2693).
+  const entries = page.getByTestId('finished-class-entries');
+  await entries.getByText('Entries and run order').click();
+  await expect(entries).toHaveAttribute('open', '');
   // From lg the lock icon shows and the words are sr-only, so they take no line under the control.
   await expect(rows.first().getByTestId('locked-reason-icon')).toBeVisible();
   await expect(rows.first().getByText(/status is locked/)).toHaveCSS('position', 'absolute');

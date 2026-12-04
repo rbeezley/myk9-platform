@@ -83,7 +83,7 @@ test.describe('Number-first Add Dog: a held entry is listed, kept off Show Desk 
 
   let admin: SupabaseClient;
   const heldDog = uniqueCallName('Held');
-  let owner: { id: string; fullName: string } | undefined;
+  let owner: { id: string; fullName: string; lastFirst: string } | undefined;
 
   test.beforeAll(async () => {
     admin = waitlistAdmin();
@@ -153,11 +153,11 @@ test.describe('Number-first Add Dog: a held entry is listed, kept off Show Desk 
       await dialog.getByRole('combobox', { name: /^Sex/ }).click();
       await page.getByRole('option', { name: /^Male/ }).first().click();
       await dialog.getByLabel(/Date of Birth/i).fill('2020-01-15');
-      await dialog.getByRole('combobox', { name: /^Owner/ }).click();
-      await page
-        .getByRole('listbox')
-        .getByRole('option', { name: journeyOwner.fullName })
-        .first()
+      // The owner picker searches as you type and lists people as "Last, First" (MYK9-2647).
+      await dialog.getByRole('combobox', { name: /^Owner/ }).fill(journeyOwner.fullName);
+      await dialog
+        .getByRole('listbox', { name: 'People' })
+        .getByRole('option', { name: journeyOwner.lastFirst })
         .click();
       // Add Dog only shows on the last tab; earlier tabs stay clickable.
       await dialog.getByRole('tab', { name: /Optional details/i }).click();

@@ -78,31 +78,43 @@ const KIND_ORDER: Readonly<Record<LauncherRowKind, number>> = {
   data: 2,
 };
 
+/** A row's match: tier 0 when its visible label matches, tier 1 when only an alias or keyword does. */
+export interface LauncherMatch {
+  tier: 0 | 1;
+  /** Ranks within a tier; higher first. For tier 0 it comes from the label alone. */
+  score: number;
+}
+
 /**
- * How well a row matches the query; higher ranks first, null: no match. Commands and places use
+ * How a row matches the query, null: no match. Two fixed tiers, never blended: rows whose visible
+ * label matches come first, ranked on the label alone; rows matching only through an alias or a
+ * second line come after them, so an alias can never outrank a label. Commands and places use
  * cmdk's own matching, so the query's letters match in order with text between them ("entry
- * payment" finds "Open Entry Forms, payment due"), as the launcher did when cmdk filtered it.
- * Records keep the stricter rule (3: the label starts with the query; 2: the label holds it; 1:
- * only a keyword does), so a short query does not list every dog whose name holds its letters.
+ * payment" finds "Open Entry Forms, payment due"). Records keep the stricter label rule (3: the
+ * label starts with the query; 2: the label holds it), so a short query does not list every dog
+ * whose name holds its letters.
  */
-export function launcherMatchScore(row: SearchableRow, query: string): number | null {
+export function launcherMatch(row: SearchableRow, query: string): LauncherMatch | null {
   const term = query.trim().toLowerCase();
   if (!term) return null;
   if (row.kind !== 'data') {
-    const score = defaultFilter(row.label, term, [...row.keywords]);
-    return score > 0 ? score : null;
+    const labelScore = defaultFilter(row.label, term);
+    if (labelScore > 0) return { tier: 0, score: labelScore };
+    const aliasScore = defaultFilter(row.label, term, [...row.keywords]);
+    return aliasScore > 0 ? { tier: 1, score: aliasScore } : null;
   }
   const label = row.label.toLowerCase();
-  if (label.startsWith(term)) return 3;
-  if (label.includes(term)) return 2;
+  if (label.startsWith(term)) return { tier: 0, score: 3 };
+  if (label.includes(term)) return { tier: 0, score: 2 };
   const haystack = [label, ...row.keywords.map(word => word.toLowerCase())].join(' ');
-  return haystack.includes(term) ? 1 : null;
+  return haystack.includes(term) ? { tier: 1, score: 1 } : null;
 }
 
 /**
  * While typing, the columns collapse into one list: every matching action above every matching
- * place, above every matching record, each kind ordered by how well its label matches and then by
- * its own order. Records are capped at `maxData`; actions and places are never cut.
+ * place, above every matching record. Within each kind, label matches come before alias-only
+ * matches, each tier ordered by score and then by its own order. Records are capped at
+ * `maxData`; actions and places are never cut.
  */
 export function rankLauncherRows<T extends SearchableRow>(
   rows: readonly T[],
@@ -110,12 +122,15 @@ export function rankLauncherRows<T extends SearchableRow>(
   maxData: number = MAX_DATA_RESULTS
 ): T[] {
   const scored = rows.flatMap((row, index) => {
-    const score = launcherMatchScore(row, query);
-    return score === null ? [] : [{ row, index, score }];
+    const match = launcherMatch(row, query);
+    return match === null ? [] : [{ row, index, ...match }];
   });
   scored.sort(
     (a, b) =>
-      KIND_ORDER[a.row.kind] - KIND_ORDER[b.row.kind] || b.score - a.score || a.index - b.index
+      KIND_ORDER[a.row.kind] - KIND_ORDER[b.row.kind] ||
+      a.tier - b.tier ||
+      b.score - a.score ||
+      a.index - b.index
   );
   let dataRows = 0;
   return scored

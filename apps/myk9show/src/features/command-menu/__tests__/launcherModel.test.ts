@@ -97,7 +97,18 @@ describe('rankLauncherRows: typing collapses to one ranked list', () => {
       ],
       'entry'
     );
-    expect(ranked.map(r => r.id)).toEqual(['c', 'a', 'b', 'd']);
+    expect(ranked.map(r => r.id)).toEqual(['c', 'b', 'a', 'd']);
+  });
+
+  it('never ranks an alias match above a visible label match', () => {
+    const ranked = rankLauncherRows(
+      [
+        row('add-entry', 'Add entry', 'action', ['mail-in']),
+        row('email', 'Email delivery', 'action'),
+      ],
+      'mail'
+    );
+    expect(ranked.map(r => r.id)).toEqual(['email', 'add-entry']);
   });
 
   it('matches the words of a command or place in order, with text between them', () => {

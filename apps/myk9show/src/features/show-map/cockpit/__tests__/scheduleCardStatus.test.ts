@@ -159,6 +159,24 @@ describe('buildScheduleCardStatus', () => {
     });
   });
 
+  it('says Print results, not preliminary, once posted and initialled (MYK9-2763)', () => {
+    const base = { lifecycle: 'complete', scoredCount: 6, paperwork: PRINTED_BEFORE } as const;
+    const posted = '2026-12-04T10:00:00Z';
+    const initialled = cls({
+      ...base,
+      wrapUpStatus: 'signed-by-judge',
+      resultsReleasedAt: posted,
+      judgeSignedOffAt: '2026-12-04T11:00:00Z',
+    });
+    expect(buildScheduleCardStatus(initialled, true).nextStep).toBe('Print results');
+    const undone = cls({
+      ...base,
+      wrapUpStatus: 'needs-judge-signature',
+      resultsReleasedAt: posted,
+    });
+    expect(buildScheduleCardStatus(undone, true).nextStep).toBe('Print preliminary results');
+  });
+
   it('waits on the judge signature when every print step is done', () => {
     const complete = cls({
       lifecycle: 'complete',

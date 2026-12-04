@@ -210,7 +210,7 @@ describe('useCurrentActions — labelled sections (CRUD standard decision 6)', (
     const { result } = renderHook(() => useCurrentActions(), { wrapper });
     expect(result.current.groups.map(group => [group.id, group.heading])).toEqual([
       ['show', 'Fall Scent Weekend'],
-      ['create', 'Create'],
+      ['create', 'Create new'],
     ]);
   });
 
@@ -261,7 +261,7 @@ describe('useCurrentActions — labelled sections (CRUD standard decision 6)', (
     expect(result.current.groups.map(group => group.heading)).toEqual([
       'Saturday trial 1',
       'This show',
-      'Create',
+      'Create new',
     ]);
   });
 

@@ -73,6 +73,7 @@ vi.mock('@/services/LoggingService', () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
 }));
 
+import { logger } from '@/services/LoggingService';
 import { useCartStore } from './cartStore';
 
 const existingRow = {
@@ -171,6 +172,107 @@ describe('cartStore.addItem — duplicate tolerance (MYK9-530)', () => {
 
     expect(added).toBe(false);
     expect(useCartStore.getState().cart?.items.map(i => i.id)).toEqual(['item-new']);
+  });
+
+  describe('handler_name never reaches the logger (MYK9-2672)', () => {
+    const typedItem = {
+      dogId: 'dog-1',
+      classId: 'class-1',
+      entryFeeCents: 3000,
+      handlerName: 'Secret Handler',
+    };
+    const loggedText = () =>
+      JSON.stringify([...vi.mocked(logger.error).mock.calls, ...vi.mocked(logger.warn).mock.calls]);
+
+    beforeEach(() => {
+      vi.mocked(logger.error).mockClear();
+      vi.mocked(logger.warn).mockClear();
+    });
+
+    it('an insert error logs ids only', async () => {
+      behaviour.insertError = { code: '42501', message: 'permission denied' };
+      await useCartStore.getState().addItem(typedItem);
+      expect(logger.error).toHaveBeenCalledWith(
+        'Error adding cart item',
+        'cartStore',
+        { cartId: 'cart-1', dogId: 'dog-1', classId: 'class-1' },
+        expect.anything()
+      );
+      expect(loggedText()).not.toContain('Secret Handler');
+    });
+
+    it('a duplicate logs ids only', async () => {
+      behaviour.insertError = { code: '23505', message: 'duplicate key' };
+      await useCartStore.getState().addItem(typedItem);
+      expect(logger.warn).toHaveBeenCalledWith(
+        'Cart item already present; refreshing cart from DB',
+        'cartStore',
+        { cartId: 'cart-1', dogId: 'dog-1', classId: 'class-1' },
+        expect.anything()
+      );
+      expect(loggedText()).not.toContain('Secret Handler');
+    });
+
+    it('a dropped add with no cart logs ids only', async () => {
+      useCartStore.setState({ cart: null });
+      await useCartStore.getState().addItem(typedItem);
+      expect(loggedText()).not.toContain('Secret Handler');
+    });
+
+    it('a failed totals write logs ids only', async () => {
+      behaviour.updateError = { message: 'totals update failed' };
+      await useCartStore.getState().addItem(typedItem);
+      expect(loggedText()).not.toContain('Secret Handler');
+    });
+
+    it('a failed updateItem logs the item id and field names, not the values', async () => {
+      behaviour.updateError = { message: 'update failed' };
+      const ok = await useCartStore
+        .getState()
+        .updateItem('item-1', { handlerName: 'Secret Handler' });
+      expect(ok).toBe(false);
+      expect(logger.error).toHaveBeenCalledWith(
+        'Error updating cart item',
+        'cartStore',
+        { itemId: 'item-1', updatedFields: ['handlerName'] },
+        expect.anything()
+      );
+      expect(loggedText()).not.toContain('Secret Handler');
+    });
+  });
+
+  describe('handler_name on the cart write (MYK9-2672)', () => {
+    it('a typed name inserts trimmed with handler_id null', async () => {
+      await useCartStore.getState().addItem({
+        dogId: 'dog-1',
+        classId: 'class-1',
+        entryFeeCents: 3000,
+        handlerName: '  Johnny Smith  ',
+      });
+      const insert = calls.find(c => c.table === 'entry_cart_items' && c.insertPayload);
+      expect(insert?.insertPayload).toEqual(
+        expect.objectContaining({ handler_id: null, handler_name: 'Johnny Smith' })
+      );
+    });
+
+    it('no typed name inserts handler_name null', async () => {
+      await useCartStore
+        .getState()
+        .addItem({ dogId: 'dog-1', classId: 'class-1', entryFeeCents: 3000, handlerName: '   ' });
+      const insert = calls.find(c => c.table === 'entry_cart_items' && c.insertPayload);
+      expect(insert?.insertPayload).toEqual(expect.objectContaining({ handler_name: null }));
+    });
+
+    it('updateItem writes the trimmed handler_name to that item', async () => {
+      await useCartStore.getState().updateItem('item-1', { handlerName: '  Jane Typed ' });
+      const update = calls.find(
+        c => c.table === 'entry_cart_items' && c.updatePayload && 'handler_name' in c.updatePayload
+      );
+      expect(update?.updatePayload).toEqual(
+        expect.objectContaining({ handler_name: 'Jane Typed' })
+      );
+      expect(update?.eqs).toContainEqual({ column: 'id', value: 'item-1' });
+    });
   });
 
   it('the happy path inserts and commits normally', async () => {

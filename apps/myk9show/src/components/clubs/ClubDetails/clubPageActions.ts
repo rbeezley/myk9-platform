@@ -30,13 +30,13 @@ export function buildClubPageActions(input: ClubPageActionInput): PageExtraActio
   if (input.canAddShow) {
     actions.push({
       id: 'add-show',
-      label: 'Add Show for this club',
+      label: 'Add show for this club',
       icon: 'add-show',
       run: input.onAddShow,
     });
   }
   if (input.canEditBranding) {
-    actions.push({ id: 'photo', label: 'Change Photo', icon: 'photo', run: input.onEditPhoto });
+    actions.push({ id: 'photo', label: 'Change photo', icon: 'photo', run: input.onEditPhoto });
   }
   if (input.canAuthorizeClub && !input.isAuthorizationLoading) {
     const disabledReason = input.isAuthorizationUpdating ? 'Saving…' : undefined;
@@ -44,7 +44,7 @@ export function buildClubPageActions(input: ClubPageActionInput): PageExtraActio
       input.isClubAuthorized
         ? {
             id: 'revoke-authorization',
-            label: 'Revoke Authorization',
+            label: 'Revoke authorization',
             icon: 'revoke',
             disabledReason,
             run: input.onRequestRevoke,

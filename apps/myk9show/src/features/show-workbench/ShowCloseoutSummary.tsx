@@ -3,6 +3,7 @@ import { AlertTriangle, ArrowRight, FileText } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Chip } from '@/components/base/Chip';
 import { formatCurrency } from '@/lib/utils';
+import { countRawEntryManagementPendingBucket } from '@/utils/entryCountSelectors';
 import { describeEntryRemovals } from '@/features/payments/pullReconciliation';
 import { getCheckInDeskHref } from '@/components/entries/management/checkInDesk/checkInDeskRoutes';
 import { flaggedPullText } from '@/features/show-closeout/closeConcerns';
@@ -96,6 +97,7 @@ export function ShowCloseoutSummary({
     reconNeedsReview,
     removals: recon.removals,
     refundReviewCount: recon.refundReviewCount,
+    waitingReviewCount: countRawEntryManagementPendingBucket(entries),
     flaggedPullDogCount:
       flaggedPulls.status === 'read'
         ? flaggedPulls.dogCount
@@ -165,9 +167,10 @@ export function ShowCloseoutSummary({
               <p className="text-xs text-muted-foreground">{paymentCountText}</p>
             )}
           </div>
-          <div role="group" aria-label="Pulled or withdrawn entries">
-            <p className={STAT_LABEL_CLASS}>Pulled / withdrawn</p>
-            <p className={STAT_VALUE_CLASS}>{recon.removals.pulled + recon.removals.withdrawn}</p>
+          <div role="group" aria-label="Entries not running">
+            <p className={STAT_LABEL_CLASS}>Not running</p>
+            {/* MYK9-2752: every kind the line below lists, so the tile and its words agree. */}
+            <p className={STAT_VALUE_CLASS}>{recon.removalCount}</p>
             {removalBreakdown && (
               <p className="text-xs text-muted-foreground">{removalBreakdown}</p>
             )}

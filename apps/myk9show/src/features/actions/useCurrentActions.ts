@@ -190,7 +190,8 @@ export function useCurrentActions(): CurrentActions {
         ...SHOW_DESK_TOOL_GROUP_HEADINGS,
         [ENTRY_LISTS_GROUP.id]: ENTRY_LISTS_GROUP.label,
         list: listHeading(exportIdList),
-        create: 'Create',
+        // "Create new", so it never reads like the show's own Add entry or Add trial (MYK9-2754).
+        create: 'Create new',
       }),
     [actions, pageKind, pageTitle, showName, exportIdList]
   );

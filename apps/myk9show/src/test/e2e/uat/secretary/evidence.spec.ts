@@ -10,6 +10,7 @@ import {
   writeUatFinding,
   type BrowserHealth,
 } from '../shared/artifacts';
+import { chooseAction, launcherOption } from '../../helpers/actionsMenu';
 
 const SHOW_ID = LIVE_SECRETARY_SHOW_ID;
 const healthByTest = new Map<string, BrowserHealth>();
@@ -48,13 +49,12 @@ test.describe('Phase 1 UAT - Secretary evidence pass', () => {
       timeout: 15000,
     });
     await page.getByTestId('header-actions-trigger').click();
-    await expect(page.getByTestId('header-action-page-export-entries')).toBeVisible();
+    await expect(launcherOption(page, /^Export CSV/)).toBeVisible();
     await page.keyboard.press('Escape');
     await attachScreenshot(page, testInfo, 'secretary-entry-management');
 
     // Waitlist is an entry list in the header Actions menu (MYK9-1594).
-    await page.getByTestId('header-actions-trigger').click();
-    await page.getByTestId('header-action-show-tool-entry-list-waitlist').click();
+    await chooseAction(page, /^Waitlist/);
     await expect(page.getByText(/Waitlist settings:/)).toBeVisible();
     await attachScreenshot(page, testInfo, 'secretary-waitlist');
 

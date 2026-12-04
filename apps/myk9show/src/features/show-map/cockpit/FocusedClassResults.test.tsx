@@ -4,9 +4,10 @@
  * button does with its outcome: only a post that went through opens the results sheet, and
  * printing a posted class never posts.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fromPartial } from '@total-typescript/shoehorn';
-import { render, screen } from '@/test/utils/testUtils';
+import { render, screen, within } from '@/test/utils/testUtils';
+import { selectReservedBottom, useActionBarStore } from '@/store/actionBarStore';
 
 import type { ResultsClassRow } from '@/features/results-tab/buildResultsClassRows';
 import type { ReleaseOutcome } from '@/features/results-tab/releaseClassRow';
@@ -17,10 +18,13 @@ const state = vi.hoisted(() => ({
   refreshFailed: false,
   row: null as unknown,
   outcome: { kind: 'released' } as unknown,
+  canOperate: true,
+  control: {} as Record<string, unknown>,
 }));
 const post = vi.hoisted(() => vi.fn());
 const retry = vi.hoisted(() => vi.fn());
 const setCoinFlipOpen = vi.hoisted(() => vi.fn());
+const hide = vi.hoisted(() => vi.fn());
 
 vi.mock('./useFocusedClassResults', () => ({
   useFocusedClassResults: () => ({
@@ -41,9 +45,10 @@ vi.mock('./useFocusedClassResults', () => ({
       classRowSending: false,
       coinFlipOpen: false,
       setCoinFlipOpen,
+      ...state.control,
     },
     post,
-    hide: vi.fn(),
+    hide,
     undoCheck: vi.fn(),
   }),
 }));
@@ -53,7 +58,7 @@ vi.mock('@/features/results-tab/ClassResultsTable', () => ({
 vi.mock('@/features/results-tab/CoinFlipPanel', () => ({ CoinFlipPanel: () => null }));
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'user-1' } }) }));
 vi.mock('@/hooks/useShowManageScope', () => ({
-  useShowManageScope: () => ({ status: 'resolved', canOperate: true }),
+  useShowManageScope: () => ({ status: 'resolved', canOperate: state.canOperate }),
 }));
 
 const makeRow = (patch: Partial<ResultsClassRow> = {}) =>
@@ -80,6 +85,9 @@ beforeEach(() => {
   state.outcome = { kind: 'released' };
   retry.mockReset();
   setCoinFlipOpen.mockReset();
+  hide.mockReset();
+  state.canOperate = true;
+  state.control = {};
 });
 
 function renderResults(canPrintResults = true) {
@@ -174,5 +182,127 @@ describe('FocusedClassResults (MYK9-2693)', () => {
     await user.click(screen.getByRole('button', { name: 'Try again' }));
     expect(retry).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('button', { name: /Post/ })).toBeNull();
+  });
+});
+
+/** MYK9-1318: a posted class is hidden again from the same bar, through the same control. */
+describe('FocusedClassResults Hide results', () => {
+  const POSTED = { phase: 'released', releasedAt: '2026-10-10T16:00:00Z' } as const;
+  const hideButton = () => screen.queryByRole('button', { name: 'Hide results' });
+
+  it('asks first, and hides only on the confirm', async () => {
+    state.row = makeRow(POSTED);
+    const { user } = renderResults();
+
+    await user.click(hideButton()!);
+    const dialog = await screen.findByRole('alertdialog');
+    expect(within(dialog).getByText('Hide results for Container Novice A?')).toBeInTheDocument();
+    expect(hide).not.toHaveBeenCalled();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Hide results' }));
+    expect(hide).toHaveBeenCalledTimes(1);
+  });
+
+  it('cancelling the confirm hides nothing', async () => {
+    state.row = makeRow(POSTED);
+    const { user } = renderResults();
+    await user.click(hideButton()!);
+    await user.click(await screen.findByRole('button', { name: 'Cancel' }));
+    expect(hide).not.toHaveBeenCalled();
+  });
+
+  it('offers Hide on a posted class and no Post', () => {
+    state.row = makeRow(POSTED);
+    renderResults();
+    expect(hideButton()).toBeEnabled();
+    expect(screen.queryByRole('button', { name: /Post/ })).toBeNull();
+    expect(screen.queryByText(/Wait for the current action/)).toBeNull();
+  });
+
+  it('offers no Hide on a class that is not posted', () => {
+    state.row = makeRow({ phase: 'ready-to-release', releasedAt: null });
+    renderResults();
+    expect(hideButton()).toBeNull();
+    expect(screen.getByRole('button', { name: 'Post and print results' })).toBeInTheDocument();
+  });
+
+  it('offers neither Post nor Hide when the posting state is unknown', () => {
+    state.row = makeRow({ phase: 'release-unknown', releasedAt: undefined });
+    renderResults();
+    expect(hideButton()).toBeNull();
+    expect(screen.queryByRole('button', { name: /Post/ })).toBeNull();
+  });
+
+  it('offers no Hide to a viewer who cannot operate this show', () => {
+    state.canOperate = false;
+    state.row = makeRow(POSTED);
+    renderResults();
+    expect(hideButton()).toBeNull();
+    // Reprinting is not a hide: it stays.
+    expect(screen.getByRole('button', { name: 'Print results' })).toBeInTheDocument();
+  });
+
+  it('offline: Hide is disabled with the connection line', () => {
+    state.control = { isOnline: false };
+    state.row = makeRow(POSTED);
+    renderResults();
+    expect(hideButton()).toBeDisabled();
+    expect(screen.getByText('Needs a connection to hide results.')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['posting', { releasing: true }],
+    ['saving the check', { verifying: true }],
+  ])('while %s, Hide is disabled and says to wait', (_label, control) => {
+    state.control = control;
+    state.row = makeRow(POSTED);
+    renderResults();
+    expect(hideButton()).toBeDisabled();
+    expect(screen.getByText('Wait for the current action to finish.')).toBeInTheDocument();
+  });
+
+  it('while hiding, Hide and Post are both disabled', () => {
+    state.control = { hiding: true };
+    state.row = makeRow(POSTED);
+    const first = renderResults();
+    expect(hideButton()).toBeDisabled();
+    first.unmount();
+
+    state.row = makeRow({ phase: 'ready-to-release', releasedAt: null });
+    renderResults();
+    expect(screen.getByRole('button', { name: 'Post and print results' })).toBeDisabled();
+  });
+});
+
+/** MYK9-1217: the bar sits at the foot of the screen, so toasts rise above it. */
+describe('FocusedClassResults toast clearance', () => {
+  const reserved = () => selectReservedBottom(useActionBarStore.getState());
+  const originalRect = HTMLElement.prototype.getBoundingClientRect;
+
+  beforeEach(() => {
+    useActionBarStore.setState({ heights: {} });
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 720 });
+    // Every element reports a top 200px above the viewport bottom: inside the toast zone.
+    HTMLElement.prototype.getBoundingClientRect = () =>
+      ({ top: 520, height: 100, width: 100, left: 0, right: 0, bottom: 0, x: 0, y: 0 }) as DOMRect;
+  });
+
+  afterEach(() => {
+    HTMLElement.prototype.getBoundingClientRect = originalRect;
+    useActionBarStore.setState({ heights: {} });
+  });
+
+  it('reserves clearance for the bar while the class is shown, and gives it back on leaving', () => {
+    const view = renderResults();
+    expect(reserved()).toBe(200);
+    view.unmount();
+    expect(reserved()).toBe(0);
+  });
+
+  it('reserves nothing while there is no bar (the scores did not load)', () => {
+    state.readState = 'error';
+    state.row = null;
+    renderResults();
+    expect(reserved()).toBe(0);
   });
 });

@@ -121,7 +121,7 @@ export interface ProximitySmsInput {
   className: string;
   dogsAhead: number;
   /** Included when known — it is how an exhibitor identifies themselves. */
-  armband: number | null;
+  armband: string | number | null;
 }
 
 /**

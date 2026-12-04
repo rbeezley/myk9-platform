@@ -8,6 +8,7 @@ import { useClubRegistryNumbers } from '@/hooks/queries/useClubRegistryNumbers';
 import { formatShortDate } from '@/lib/format/dates';
 import { getSafeWebsiteLink } from '@/lib/websiteUrl';
 import { formatClubRegistryNumbers } from '@/utils/clubRegistryNumbers';
+import { buildRequesterMailto } from './waitingClubMailto';
 import type { WaitingClubRow } from './waitingClubRows';
 
 /** What the admin chose on the card beyond the one click. */
@@ -37,6 +38,7 @@ export function WaitingClubCard({ row, onApprove, onDecline }: WaitingClubCardPr
   );
   const numbersLabel = formatClubRegistryNumbers(row.clubNumbers ?? numbersQuery.data);
   const websiteLink = getSafeWebsiteLink(request?.requestedClubWebsite);
+  const requesterMailto = request ? buildRequesterMailto(request.requesterEmail, row.name) : null;
 
   const run = async (kind: 'approve' | 'decline', deleteClub = false, declineNote?: string) => {
     setBusy(kind);
@@ -72,9 +74,24 @@ export function WaitingClubCard({ row, onApprove, onDecline }: WaitingClubCardPr
         <p className="mt-1 text-sm text-muted-foreground">No club number on file</p>
       )}
       <p className="mt-1 text-sm text-muted-foreground">
-        {request
-          ? `${request.requesterName} · ${request.requesterEmail} · Requested ${formatShortDate(request.createdAt)}`
-          : `No access request is pending${row.createdAt ? ` · Created ${formatShortDate(row.createdAt)}` : ''}`}
+        {request ? (
+          <>
+            {request.requesterName} ·{' '}
+            {requesterMailto ? (
+              <a
+                href={requesterMailto}
+                className="break-all text-primary underline-offset-4 hover:underline"
+              >
+                {request.requesterEmail}
+              </a>
+            ) : (
+              request.requesterEmail
+            )}{' '}
+            · Requested {formatShortDate(request.createdAt)}
+          </>
+        ) : (
+          `No access request is pending${row.createdAt ? ` · Created ${formatShortDate(row.createdAt)}` : ''}`
+        )}
       </p>
       {websiteLink ? (
         <a

@@ -26,7 +26,7 @@ describe('Add Entry in the Create group', () => {
 
     expect(action).toMatchObject({
       group: 'create',
-      label: 'Add Entry',
+      label: 'Add entry',
       href: '/secretary/register/a',
     });
     expect(action?.command).toBeUndefined();

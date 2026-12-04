@@ -165,7 +165,7 @@ test('a person past row 1,000 is found offline on Entry Forms and in Add Person,
     expect(offline?.targetPhone).toBe('');
 
     // 4. Add Person, reached the way a secretary reaches it: Add Entry, then Create New.
-    await chooseAction(page, 'Add Entry');
+    await chooseAction(page, /^Add entry/);
     await expect(
       page.getByRole('heading', { name: 'Add entry', level: 1, exact: true })
     ).toBeVisible({ timeout: 45_000 });

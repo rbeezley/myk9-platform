@@ -41,11 +41,14 @@ test.describe('Show management workflow', () => {
   test('secretary can reach the canonical show wizard from the browse page', async ({ page }) => {
     await signInAsSecretary(page, '/shows');
 
-    // The header Actions menu carries Add Show (MYK9-1490), not a page button.
+    // The launcher the header Actions button opens carries Add show (MYK9-1490, MYK9-2754).
     await page.getByRole('button', { name: /^actions$/i }).click({ timeout: 15000 });
     await Promise.all([
       page.waitForURL(/\/secretary\/create-show\/wizard/),
-      page.getByRole('menuitem', { name: 'Add Show', exact: true }).click(),
+      page
+        .getByTestId('launcher')
+        .getByRole('option', { name: /^Add show/ })
+        .click(),
     ]);
 
     await expect(page.getByRole('heading', { name: 'Add Show', level: 2 })).toBeVisible();
@@ -69,8 +72,9 @@ test.describe('Show management workflow', () => {
     await page.getByTestId('header-actions-trigger').click();
     // The header Edit button is gone: "Edit show" is this menu's first item (MYK9-736, MYK9-928).
     // "Open Entry Forms" is not a row either: the Entry Forms tab is always on the page (MYK9-1727).
-    await expect(page.getByRole('menuitem', { name: 'Open Entry Forms' })).toHaveCount(0);
-    await expect(page.getByRole('menuitem').first()).toHaveText('Edit show');
+    const launcher = page.getByTestId('launcher');
+    await expect(launcher.getByRole('option', { name: 'Open Entry Forms' })).toHaveCount(0);
+    await expect(launcher.getByRole('option').first()).toHaveText('Edit show');
     await expect(page.getByRole('button', { name: 'Edit show', exact: true })).toHaveCount(0);
     await page.keyboard.press('Escape');
 
@@ -109,7 +113,7 @@ test.describe('Show management workflow', () => {
       page.waitForURL(
         new RegExp(`/secretary/create-show/wizard\\?showId=${showId}&mode=add-trials`)
       ),
-      chooseAction(page, 'Add Trial'),
+      chooseAction(page, /^Add trial/),
     ]);
     await expect(page.getByRole('heading', { name: 'Add Trials', level: 2 })).toBeVisible();
 

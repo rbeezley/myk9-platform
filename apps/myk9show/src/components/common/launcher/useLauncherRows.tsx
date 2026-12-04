@@ -1,0 +1,240 @@
+import { useCallback, useMemo, startTransition, type ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  ArrowRight,
+  Building,
+  Calendar,
+  ClipboardList,
+  Dog,
+  LayoutDashboard,
+  Users,
+  type LucideIcon,
+} from 'lucide-react';
+import { useAuthContext } from '@/hooks/useAuthContext';
+import { PERMISSIONS, UserRole } from '@/types/auth-types';
+import { useCurrentActions } from '@/features/actions/useCurrentActions';
+import { ACTION_ICONS } from '@/features/actions/actionIcons';
+import type { AppAction } from '@/features/actions/actionRegistry';
+import { useCommandMenuContext } from '@/features/command-menu/commandMenuContextStore';
+import { buildContextualNavigationCommands } from '@/features/command-menu/contextualCommands';
+import { rankLauncherRows } from '@/features/command-menu/launcherModel';
+import { getShortcutKeysForCommand } from '@/components/layout/appShortcuts';
+import { useCommandPaletteData } from '@/components/common/useCommandPaletteData';
+import type { LauncherGroupData, LauncherRowData } from './launcherTypes';
+
+const ICON_CLASS = 'h-5 w-5';
+
+function iconOf(Icon: LucideIcon): ReactNode {
+  return <Icon className={ICON_CLASS} aria-hidden="true" />;
+}
+
+/** The fields an optional value may add, kept out of the object when absent. */
+function optional<K extends string, V>(key: K, value: V | undefined): Partial<Record<K, V>> {
+  return value === undefined || value === '' ? {} : ({ [key]: value } as Record<K, V>);
+}
+
+interface PlaceDef {
+  id: string;
+  label: string;
+  description: string;
+  href: string;
+  icon: LucideIcon;
+  keywords: string[];
+}
+
+/**
+ * The places the side menu already lists. Found by typing only (owner, 2026-12-03): the browse view
+ * opens on the page's actions. "People", the word the side menu and ui-vocabulary use (MYK9-2755).
+ */
+const PLACES: readonly PlaceDef[] = [
+  {
+    id: 'nav-dogs',
+    label: 'Dogs',
+    description: 'View all dogs',
+    href: '/dogs',
+    icon: Dog,
+    keywords: ['dogs', 'pets', 'animals'],
+  },
+  {
+    id: 'nav-people',
+    label: 'People',
+    description: 'View all people',
+    href: '/people',
+    icon: Users,
+    keywords: ['people', 'contacts', 'owners', 'users'],
+  },
+  {
+    id: 'nav-shows',
+    label: 'Shows',
+    description: 'View all shows',
+    href: '/shows',
+    icon: Calendar,
+    keywords: ['shows', 'events', 'competitions'],
+  },
+  {
+    id: 'nav-clubs',
+    label: 'Clubs',
+    description: 'View all clubs',
+    href: '/clubs',
+    icon: Building,
+    keywords: ['clubs', 'organizations'],
+  },
+  {
+    // A place, not an action (CRUD standard decision 6).
+    id: 'nav-show-management',
+    label: 'Home',
+    description: 'Your shows as secretary',
+    href: '/secretary/dashboard',
+    icon: LayoutDashboard,
+    keywords: ['secretary', 'dashboard', 'manage', 'show management', 'my shows'],
+  },
+];
+
+export interface LauncherRows {
+  /** The page's action groups, in menu order, for the browse view. */
+  groups: LauncherGroupData[];
+  /** Typed results in one ranked list; empty while the query is empty. */
+  results: LauncherRowData[];
+}
+
+/**
+ * Every row the launcher can show. The page's actions come from `useCurrentActions`, the one list
+ * the registry resolves (MYK9-630), greyed items included with their reason (MYK9-2754). Places,
+ * a registered page's filtered lists and records are search-only.
+ */
+export function useLauncherRows(
+  search: string,
+  onOpenChange: (open: boolean) => void
+): LauncherRows {
+  const navigate = useNavigate();
+  const { userWithRoles, hasPermission } = useAuthContext();
+  const { groups: actionGroups } = useCurrentActions();
+  const context = useCommandMenuContext();
+
+  const roles = userWithRoles?.roles ?? [];
+  // /secretary/dashboard is gated on SECRETARY or SITE_ADMIN.
+  const isShowManagementStaff =
+    roles.includes(UserRole.SECRETARY) || roles.includes(UserRole.SITE_ADMIN);
+  const canBrowsePeople =
+    hasPermission(PERMISSIONS.USER_READ) ||
+    roles.includes(UserRole.SECRETARY) ||
+    roles.includes(UserRole.SITE_ADMIN);
+
+  /** Runs a row's act and closes the launcher, as one transition. */
+  const choose = useCallback(
+    (act: () => void) => () =>
+      startTransition(() => {
+        act();
+        onOpenChange(false);
+      }),
+    [onOpenChange]
+  );
+
+  const groups = useMemo<LauncherGroupData[]>(() => {
+    const toRow = (action: AppAction): LauncherRowData[] => {
+      const { href, run, disabledReason } = action;
+      // A registry item with neither a place nor an act is a bug: no dead row.
+      if (!disabledReason && href === undefined && !run) return [];
+      // The palette's create ids keep their `add-*` form, which the shortcut table is keyed by.
+      const shortcut =
+        action.group === 'create'
+          ? getShortcutKeysForCommand(action.id.replace(/^create-/, 'add-'))
+          : undefined;
+      return [
+        {
+          id: action.id,
+          kind: 'action',
+          label: action.label,
+          keywords: [
+            ...(action.aliases ?? []),
+            ...(action.description ? [action.description] : []),
+          ],
+          icon: iconOf(ACTION_ICONS[action.icon]),
+          testId: `launcher-action-${action.id}`,
+          ...optional('description', action.description),
+          ...optional('disabledReason', disabledReason),
+          ...optional('badge', action.badge),
+          ...optional('badgeTone', action.badgeTone),
+          ...optional('destructive', action.destructive),
+          ...optional('shortcut', shortcut),
+          ...(disabledReason
+            ? {}
+            : {
+                select: choose(() => {
+                  if (href !== undefined) navigate(href);
+                  else run?.();
+                }),
+              }),
+        },
+      ];
+    };
+    return actionGroups
+      .map(group => ({ id: group.id, heading: group.heading, rows: group.actions.flatMap(toRow) }))
+      .filter(group => group.rows.length > 0);
+  }, [actionGroups, choose, navigate]);
+
+  const places = useMemo<LauncherRowData[]>(
+    () =>
+      PLACES.filter(
+        place =>
+          (place.id !== 'nav-people' || canBrowsePeople) &&
+          (place.id !== 'nav-show-management' || isShowManagementStaff)
+      ).map(place => ({
+        id: place.id,
+        kind: 'navigation',
+        label: place.label,
+        description: place.description,
+        keywords: place.keywords,
+        icon: iconOf(place.icon),
+        ...optional('shortcut', getShortcutKeysForCommand(place.id)),
+        select: choose(() => navigate(place.href)),
+      })),
+    [canBrowsePeople, choose, isShowManagementStaff, navigate]
+  );
+
+  // The filtered lists a registered page offers (Entry Forms' queues), found by typing.
+  const contextual = useMemo<LauncherRowData[]>(
+    () =>
+      buildContextualNavigationCommands(context).map(command => ({
+        id: command.id,
+        kind: 'navigation',
+        label: command.label,
+        keywords: [...(command.aliases ?? []), ...(command.sublabel ? [command.sublabel] : [])],
+        icon: iconOf(command.href ? ClipboardList : ArrowRight),
+        ...optional('description', command.sublabel),
+        select: choose(() => {
+          if (command.href) navigate(command.href);
+          else void command.run?.();
+        }),
+      })),
+    [choose, context, navigate]
+  );
+
+  const records = useCommandPaletteData(canBrowsePeople, navigate, onOpenChange);
+  const recordRows = useMemo<LauncherRowData[]>(
+    () =>
+      records.map(record => ({
+        id: record.id,
+        kind: 'data',
+        label: record.title,
+        keywords: [...(record.keywords ?? []), ...(record.subtitle ? [record.subtitle] : [])],
+        icon: record.icon,
+        ...optional('description', record.subtitle),
+        select: record.action,
+      })),
+    [records]
+  );
+
+  const results = useMemo(
+    () =>
+      search.trim()
+        ? rankLauncherRows(
+            [...groups.flatMap(group => group.rows), ...contextual, ...places, ...recordRows],
+            search
+          )
+        : [],
+    [contextual, groups, places, recordRows, search]
+  );
+
+  return { groups, results };
+}

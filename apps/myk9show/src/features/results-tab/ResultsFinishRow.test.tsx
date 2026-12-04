@@ -92,16 +92,16 @@ describe('ResultsFinishRow', () => {
     expect(list.getByRole('link', { name: "1 class needs judge's initials" })).toBeInTheDocument();
   });
 
-  it('links each line to a view filtered to the classes it counted', () => {
+  it('links each line to Show Desk, listing the classes it counted', () => {
     const list = renderList(SHOW_ROWS, [trialFor('AKC')]);
 
     expect(list.getByRole('link', { name: '2 classes to post' })).toHaveAttribute(
       'href',
-      '/shows/show-1/results?left=unreleased'
+      '/shows/show-1?class=open-1%2Copen-2'
     );
     expect(list.getByRole('link', { name: '1 class with results to print' })).toHaveAttribute(
       'href',
-      '/shows/show-1/results?left=to-print'
+      '/shows/show-1?class=to-print'
     );
     expect(list.getByRole('link', { name: "1 class needs judge's initials" })).toHaveAttribute(
       'href',
@@ -137,7 +137,7 @@ describe('ResultsFinishRow', () => {
     expect(list.getByText('Every class is posted').closest('a')).toBeNull();
     expect(list.getByRole('link', { name: '1 class with results to print' })).toHaveAttribute(
       'href',
-      '/shows/show-1/results?left=to-print'
+      '/shows/show-1?class=c'
     );
   });
 

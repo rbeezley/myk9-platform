@@ -1,6 +1,6 @@
 /**
- * The verified line on its own (MYK9-2693): Show Desk's finished class renders it, and PR 3 deletes
- * the Results class detail whose `ResultsClassDetail.verifiedBy` test pinned these first.
+ * The verified line on its own (MYK9-2693): Show Desk's finished class renders it, and it keeps the
+ * pins the Results class detail's verified-by test held.
  * A check by someone other than the signed-in user names no role, because the verifier may be a
  * club admin as well as a trial secretary.
  */

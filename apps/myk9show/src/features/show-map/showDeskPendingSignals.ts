@@ -212,7 +212,7 @@ export function computeShowDeskPendingSignals({
       // list (MYK9-1945), whose judge line links on to those classes; the cockpit shows the
       // per-class links beside this and drops this chip when they cover every counted class.
       href: getCockpitFinishListHref({ showId }),
-      destinationName: 'Results',
+      destinationName: 'Finish',
       scope,
     });
   }
@@ -227,9 +227,9 @@ export function computeShowDeskPendingSignals({
       count: pendingCloseout,
       priority: 'medium',
       label: `Close out ${pendingCloseout} ${pendingCloseout === 1 ? 'result' : 'results'}`,
-      // Classes again, so the Finish the show list on Results, not the show-level close step.
+      // Classes again, so the Finish the show list on Finish, not the show-level close step.
       href: getCockpitFinishListHref({ showId }),
-      destinationName: 'Results',
+      destinationName: 'Finish',
       scope,
     });
   }

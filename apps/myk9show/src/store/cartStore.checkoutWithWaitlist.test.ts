@@ -1,0 +1,131 @@
+/**
+ * checkoutWithWaitlist files each waitlist line through add_to_waitlist (MYK9-2753).
+ *
+ * A typed handler name has no person id, so without p_handler_name the wait-list row
+ * held no name and the entry an offer creates printed no handler. The owner-handles
+ * line (a handler id, no typed name) sends exactly what it always did.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const mockRpc = vi.hoisted(() => vi.fn());
+const mockFrom = vi.hoisted(() => vi.fn());
+
+vi.mock('@/lib/supabase', () => ({ supabase: { from: mockFrom, rpc: mockRpc } }));
+vi.mock('@/services/LoggingService', () => ({
+  logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
+}));
+
+import { useCartStore } from './cartStore';
+
+const line = (
+  id: string,
+  classId: string,
+  handlerId: string | null,
+  handlerName: string | null
+) => ({
+  id,
+  cart_id: 'cart-1',
+  dog_id: 'dog-1',
+  class_id: classId,
+  entry_fee_cents: 3000,
+  handler_id: handlerId,
+  handler_name: handlerName,
+  jump_height: null,
+  special_requests: null,
+  created_at: '2026-12-03T00:00:00.000Z',
+  junior_fee_declared: false,
+});
+
+const seedCart = (items: ReturnType<typeof line>[]) =>
+  useCartStore.setState({
+    cart: {
+      id: 'cart-1',
+      show_id: 'show-1',
+      exhibitor_id: 'exhibitor-1',
+      status: 'active',
+      expires_at: '2099-01-01T00:00:00.000Z',
+      created_at: '2026-12-03T00:00:00.000Z',
+      updated_at: '2026-12-03T00:00:00.000Z',
+      subtotal_cents: 3000 * items.length,
+      platform_fee_cents: 0,
+      total_cents: 3000 * items.length,
+      stripe_checkout_session_id: null,
+      items,
+    },
+    error: null,
+  });
+
+describe('cartStore.checkoutWithWaitlist sends the typed handler name (MYK9-2753)', () => {
+  beforeEach(() => {
+    mockRpc.mockReset();
+    mockRpc.mockResolvedValue({
+      data: { id: 'wl-1', class_id: 'class-1', dog_id: 'dog-1', position: 1 },
+      error: null,
+    });
+    useCartStore.setState({ cart: null, error: null });
+  });
+
+  afterEach(() => {
+    useCartStore.setState({ cart: null, error: null });
+  });
+
+  it('a typed name goes to add_to_waitlist as p_handler_name, trimmed, with no handler id', async () => {
+    seedCart([line('item-a', 'class-1', null, '  Johnny Smith ')]);
+
+    await useCartStore.getState().checkoutWithWaitlist('exhibitor-1', new Set(['item-a']));
+
+    expect(mockRpc).toHaveBeenCalledWith('add_to_waitlist', {
+      p_class_id: 'class-1',
+      p_exhibitor_id: 'exhibitor-1',
+      p_dog_id: 'dog-1',
+      p_handler_name: 'Johnny Smith',
+    });
+  });
+
+  it('the owner handling sends the handler id and the saved owner name', async () => {
+    seedCart([line('item-a', 'class-1', 'person-owner', 'Pat Owner')]);
+
+    await useCartStore.getState().checkoutWithWaitlist('exhibitor-1', new Set(['item-a']));
+
+    expect(mockRpc).toHaveBeenCalledWith('add_to_waitlist', {
+      p_class_id: 'class-1',
+      p_exhibitor_id: 'exhibitor-1',
+      p_dog_id: 'dog-1',
+      p_handler_id: 'person-owner',
+      p_handler_name: 'Pat Owner',
+    });
+  });
+
+  it('a line with no name, or only spaces, sends no p_handler_name', async () => {
+    seedCart([
+      line('item-a', 'class-1', 'person-owner', null),
+      line('item-b', 'class-2', 'person-owner', '   '),
+    ]);
+
+    await useCartStore
+      .getState()
+      .checkoutWithWaitlist('exhibitor-1', new Set(['item-a', 'item-b']));
+
+    expect(mockRpc).toHaveBeenNthCalledWith(1, 'add_to_waitlist', {
+      p_class_id: 'class-1',
+      p_exhibitor_id: 'exhibitor-1',
+      p_dog_id: 'dog-1',
+      p_handler_id: 'person-owner',
+    });
+    expect(mockRpc).toHaveBeenNthCalledWith(2, 'add_to_waitlist', {
+      p_class_id: 'class-2',
+      p_exhibitor_id: 'exhibitor-1',
+      p_dog_id: 'dog-1',
+      p_handler_id: 'person-owner',
+    });
+  });
+
+  it('a line that is not on the wait list never calls add_to_waitlist', async () => {
+    seedCart([line('item-a', 'class-1', null, 'Johnny Smith')]);
+
+    const result = await useCartStore.getState().checkoutWithWaitlist('exhibitor-1', new Set());
+
+    expect(mockRpc).not.toHaveBeenCalled();
+    expect(result).toEqual({ confirmed: ['class-1'], waitlisted: [] });
+  });
+});

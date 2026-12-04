@@ -12,7 +12,7 @@ import {
 import { postmasterRestartFailure } from '../src/test/load/loadPostmasterRestart';
 import { loadScenarioFromEnv } from '../src/test/load/loadSessionSizing';
 import { renderLoadStepSummary } from '../src/test/load/loadStepSummary';
-import { appendGatingFailures, verdictLabel } from '../src/test/load/loadVerdict';
+import { appendGatingFailures, verdictFailsJob, verdictLabel } from '../src/test/load/loadVerdict';
 import { collectShardDiagnostics } from '../src/test/load/loadShardDiagnostics';
 
 // The workflow's `sessions` input; shards validate their own artifacts against it.
@@ -108,6 +108,7 @@ console.log(
     {
       result: verdictLabel(evaluation.verdict),
       noVerdictReasons: evaluation.noVerdictReasons,
+      notComparableReasons: evaluation.notComparableReasons,
       shardCount: artifacts.length,
       evidence: paths,
       failures: evaluation.failures,
@@ -119,4 +120,6 @@ console.log(
 if (process.env.GITHUB_STEP_SUMMARY) {
   appendFileSync(process.env.GITHUB_STEP_SUMMARY, renderLoadStepSummary(evidence));
 }
-if (!evaluation.passed) process.exitCode = 1;
+// NOT COMPARABLE (a reduced rung with no threshold miss) withholds PASS and the
+// ceiling but does not turn the job red; FAIL and NO VERDICT do.
+if (verdictFailsJob(evaluation.verdict)) process.exitCode = 1;

@@ -19,7 +19,7 @@ interface RevokeClubAuthorizationDialogProps {
 
 /**
  * P3-C: revoking immediately blocks the club from publishing any NEW show, so it asks first.
- * Opened from the header Actions menu's "Revoke Authorization" (CRUD standard decision 6).
+ * Opened from the header Actions launcher's "Revoke authorization" (CRUD standard decision 6).
  */
 export const RevokeClubAuthorizationDialog: React.FC<RevokeClubAuthorizationDialogProps> = ({
   open,

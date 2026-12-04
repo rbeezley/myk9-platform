@@ -1,4 +1,5 @@
 import type { ResultsClassRow } from '@/features/results-tab/buildResultsClassRows';
+import { pendingReviewLine } from './closeConcerns';
 import {
   calculateWhatIsLeft,
   type WhatIsLeft,
@@ -37,7 +38,7 @@ export function calculateResultsRowsLeft(
     'submissions' | 'scoreChanges' | 'handlerClashes' | 'flaggedPulls' | 'paymentDue'
   > &
     Partial<Pick<WhatIsLeftInput, 'entries'>> & {
-      /** False = the entries read is stale or failed: the refund line reads unknown, whatever it holds. */
+      /** False = the entries read is stale or failed: the refund and review lines read unknown, whatever it holds. */
       entriesReadable?: boolean | undefined;
     } = {
     submissions: null,
@@ -58,14 +59,16 @@ export function calculateResultsRowsLeft(
   return {
     ...left,
     lines: left.lines.map(line =>
-      line.kind === 'refund-review'
-        ? {
-            ...line,
-            label: 'Refunds to decide: the entries could not be refreshed',
-            count: null,
-            open: null,
-          }
-        : line
+      line.kind === 'pending-review'
+        ? pendingReviewLine(null)
+        : line.kind === 'refund-review'
+          ? {
+              ...line,
+              label: 'Refunds to decide: the entries could not be refreshed',
+              count: null,
+              open: null,
+            }
+          : line
     ),
   };
 }

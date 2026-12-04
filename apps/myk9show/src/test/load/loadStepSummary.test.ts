@@ -23,6 +23,7 @@ function evidence(overrides: Partial<LoadRunEvidence['evaluation']>): LoadRunEvi
       informational: true,
       failures: [],
       noVerdictReasons: [],
+      notComparableReasons: [],
       ...overrides,
     },
   } as unknown as LoadRunEvidence;
@@ -35,6 +36,7 @@ describe('step summary', () => {
         verdict: 'no-verdict',
         passed: false,
         noVerdictReasons: ['Resource (CPU/IO) sampling covered 14.3% of the window (2 of 14).'],
+        notComparableReasons: [],
       })
     );
     expect(summary.split('\n')[0]).toBe('## G9 load rehearsal: NO VERDICT');

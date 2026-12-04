@@ -8,6 +8,7 @@
 
 import type { ClassSelectionData, HandlerInfo } from '@/types/show-registration-types';
 import { makeHandlerKey } from '@/types/show-registration-types';
+import { realHandlerName } from '@/utils/registrationToCartItems';
 import type { ShowEntryInput } from '@/store/entry-store-types';
 import {
   getShowEntryFee,
@@ -43,7 +44,8 @@ export function registrationToEntries(
         dogId: selection.dogId,
         registrationData: {
           submittedAt: new Date().toISOString(),
-          handler: handler?.handlerName || '',
+          // MYK9-2753: the UI "Owner" placeholder is never a handler name; the id carries it.
+          handler: realHandlerName(handler) ?? '',
           handlerId: handler?.handlerId,
           entryFee: fee,
           paymentStatus: 'pending',

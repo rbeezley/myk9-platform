@@ -134,7 +134,8 @@ export const PREMIUM_FACT_CATALOG: readonly PremiumFactDefinition[] = [
     requiredBy: ['AKC'],
   },
   // MYK9-2045: the club's Officers list (Club admin > Officers), the one list the premium prints.
-  { id: 'officers', label: 'Club officers', source: 'club', requiredBy: [] },
+  // MYK9-2576: AKC Ch. 3 §15 lists "the officers of the event-giving club", so the checklist asks.
+  { id: 'officers', label: 'Club officers', source: 'club', requiredBy: ['AKC'] },
   // MYK9-2064: the club's Event Committee (Club admin > Officers > Committee), which a show may
   // change for itself. AKC needs at least five names; MYK9-2053's checklist reads minimumBy.
   {

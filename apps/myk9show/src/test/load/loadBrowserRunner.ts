@@ -16,7 +16,7 @@ import {
 } from './loadFixture';
 import { assertCanonicalFixture } from './loadFixturePreflight';
 import { LOAD_CLASS_AUTHENTICATED_COLUMN_SELECT } from './loadClassColumns';
-import { planGeneration } from './loadGenerationPlan';
+import { generationOptionsFor, planGeneration } from './loadGenerationPlan';
 import {
   assertScopedToOwnShow,
   assertStaffCredentialsComplete,
@@ -115,9 +115,9 @@ export async function runBrowserLoad(
     : allAssignments;
   // Readers are the bulk of the workload and 270 Chromium contexts do not fit on
   // sixteen runners: all-browser generation needs 22.4 contexts per runner against
-  // today's 6-7. Writers stay real; one reader per runner stays real so rendering
-  // coverage survives.
-  const generation = planGeneration(assignments, { browserReaderSample: 1 });
+  // today's 6-8. Writers stay real; one reader per runner stays real so rendering
+  // coverage survives. A shard over the context budget throws before any opens.
+  const generation = planGeneration(assignments, generationOptionsFor(options.shard));
   const contexts: BrowserContext[] = [];
   let virtualUsers: VirtualUserFleet | undefined;
   const scoredEntryIds = new Set<string>();

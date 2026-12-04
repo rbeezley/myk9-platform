@@ -802,6 +802,7 @@ export type Database = {
           error_message: string | null
           existing_entry_id: string | null
           handler_id: string | null
+          handler_name: string | null
           jump_height: string | null
           junior_fee_declared: boolean
           line_amount_cents: number
@@ -823,6 +824,7 @@ export type Database = {
           error_message?: string | null
           existing_entry_id?: string | null
           handler_id?: string | null
+          handler_name?: string | null
           jump_height?: string | null
           junior_fee_declared?: boolean
           line_amount_cents: number
@@ -843,6 +845,7 @@ export type Database = {
           error_message?: string | null
           existing_entry_id?: string | null
           handler_id?: string | null
+          handler_name?: string | null
           jump_height?: string | null
           junior_fee_declared?: boolean
           line_amount_cents?: number
@@ -3175,6 +3178,7 @@ export type Database = {
           entry_fee_cents: number
           entry_id: string | null
           handler_id: string | null
+          handler_name: string | null
           id: string
           jump_height: string | null
           junior_fee_declared: boolean
@@ -3189,6 +3193,7 @@ export type Database = {
           entry_fee_cents: number
           entry_id?: string | null
           handler_id?: string | null
+          handler_name?: string | null
           id?: string
           jump_height?: string | null
           junior_fee_declared?: boolean
@@ -3202,6 +3207,7 @@ export type Database = {
           entry_fee_cents?: number
           entry_id?: string | null
           handler_id?: string | null
+          handler_name?: string | null
           id?: string
           jump_height?: string | null
           junior_fee_declared?: boolean
@@ -12116,6 +12122,7 @@ export type Database = {
           dog_id: string
           exhibitor_id: string
           handler_id: string | null
+          handler_name: string | null
           id: string
           joined_via: string
           offer_expires_at: string | null
@@ -12134,6 +12141,7 @@ export type Database = {
           dog_id: string
           exhibitor_id: string
           handler_id?: string | null
+          handler_name?: string | null
           id?: string
           joined_via?: string
           offer_expires_at?: string | null
@@ -12151,6 +12159,7 @@ export type Database = {
           dog_id?: string
           exhibitor_id?: string
           handler_id?: string | null
+          handler_name?: string | null
           id?: string
           joined_via?: string
           offer_expires_at?: string | null
@@ -13888,6 +13897,7 @@ export type Database = {
           p_dog_id: string
           p_exhibitor_id: string
           p_handler_id?: string
+          p_handler_name?: string
           p_joined_via?: string
         }
         Returns: {
@@ -13896,6 +13906,7 @@ export type Database = {
           dog_id: string
           exhibitor_id: string
           handler_id: string | null
+          handler_name: string | null
           id: string
           joined_via: string
           offer_expires_at: string | null
@@ -14364,6 +14375,7 @@ export type Database = {
           p_entry_fee: number
           p_exhibitor_id: string
           p_handler_id: string
+          p_handler_name?: string
           p_jump_height: string
           p_junior_fee_declared?: boolean
           p_payment_intent_id: string
@@ -14609,6 +14621,7 @@ export type Database = {
           p_dog_id: string
           p_exhibitor_id: string
           p_handler_id: string
+          p_handler_name?: string
           p_submission_source: string
         }
         Returns: {

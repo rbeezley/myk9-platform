@@ -12,8 +12,8 @@ import type { SignInStatusQuery } from './signInStatusRows';
 export type SignInActionId = 'send-invitation' | 'send-sign-in-link' | 'send-password-reset';
 
 export const SIGN_IN_ACTION_LABELS: Record<SignInActionId, string> = {
-  'send-invitation': 'Send Invitation',
-  'send-sign-in-link': 'Send Sign-In Link',
+  'send-invitation': 'Send invitation',
+  'send-sign-in-link': 'Send sign-in link',
   'send-password-reset': 'Send password reset',
 };
 

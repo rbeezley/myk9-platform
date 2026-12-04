@@ -65,22 +65,25 @@ export function FocusedClassHeader({
     >
       {compact ? (
         <>
-          {/* The one row: the name, its status and the actions never wrap under; the name truncates (full name in its title). */}
+          {/* The one row: the name group and the actions; inside the group the label wraps under rather than truncating (the name truncates, full name in its title). */}
           <div className="flex flex-nowrap items-center gap-x-2">
-            <div className="flex min-w-0 flex-1 items-baseline gap-x-3">
+            {/* Wraps rather than squeezes: at a narrow width the label drops to its own line, so it never truncates into the status. */}
+            <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-0.5">
               <h2
-                className="max-w-[70%] shrink-0 truncate text-lg font-semibold tracking-tight"
+                className="max-w-full shrink-0 truncate text-lg font-semibold tracking-tight"
                 title={title}
               >
                 {title}
               </h2>
-              {/* The status badge (and, where no card says them, the values) beside the name: one line. */}
+              {/* The status badge (and, where no card says them, the values) beside the name. */}
               {summary && (
-                <div className="min-w-0 shrink self-center whitespace-nowrap">{summary}</div>
+                <div className="min-w-0 max-w-full shrink-0 self-center whitespace-nowrap">
+                  {summary}
+                </div>
               )}
               <span
                 title={eyebrow}
-                className="min-w-0 shrink-[3] truncate text-xs font-semibold uppercase tracking-[0.12em] text-primary"
+                className="max-w-full shrink-0 text-xs font-semibold uppercase tracking-[0.12em] text-primary"
               >
                 {eyebrow}
               </span>

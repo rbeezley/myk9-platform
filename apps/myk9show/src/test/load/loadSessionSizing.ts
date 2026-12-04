@@ -84,8 +84,9 @@ export function scaleWorkloadSessions(sessions: readonly number[], size: number)
  *
  * Latency and error targets are never touched. Only `throughputMin`, which is a
  * count of requests per second and therefore moves with how many sessions issue
- * them, scales (it is a pending-derivation target, not a gate). A reduced run is
- * `informational`: it can never claim the G9 gate.
+ * them, scales, so a reduced run's diagnostics stay readable. A reduced run is
+ * `informational` and is not the 358/20 contract workload, so the evaluator
+ * withholds PASS and any ceiling for it (loadG9Contract.ts).
  */
 export function scaleScenarioToSessions(base: LoadScenario, size: number): LoadScenario {
   const total = scenarioSessionCount(base);

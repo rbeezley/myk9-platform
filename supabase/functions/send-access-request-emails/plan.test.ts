@@ -18,6 +18,7 @@ function record(overrides: Partial<AccessRequestRecord> = {}): AccessRequestReco
     requesterNote: 'Long-time exhibitor.',
     reviewerNote: null,
     clubCreatedOnRequest: false,
+    clubDeleted: false,
     ...overrides,
   };
 }

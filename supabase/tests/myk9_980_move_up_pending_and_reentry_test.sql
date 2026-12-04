@@ -56,7 +56,7 @@ SELECT pg_temp.expect('move_up_entry is SECURITY DEFINER with an empty search_pa
 SELECT pg_temp.expect('evaluate_entry_capacity is SECURITY DEFINER with an empty search_path',
   (SELECT p.prosecdef::text || '|' || array_to_string(p.proconfig, ',')
      FROM pg_proc p
-    WHERE p.oid = 'public.evaluate_entry_capacity(uuid, uuid, uuid, uuid, text, boolean)'::regprocedure),
+    WHERE p.oid = 'public.evaluate_entry_capacity(uuid, uuid, uuid, uuid, text, boolean, text)'::regprocedure),
   'true|search_path=""');
 SELECT pg_temp.expect('move_up_entry EXECUTE: anon, authenticated, service_role',
   has_function_privilege('anon', 'public.move_up_entry(uuid, uuid, uuid, text)', 'EXECUTE')::text
@@ -64,9 +64,9 @@ SELECT pg_temp.expect('move_up_entry EXECUTE: anon, authenticated, service_role'
   || '|' || has_function_privilege('service_role', 'public.move_up_entry(uuid, uuid, uuid, text)', 'EXECUTE')::text,
   'false|true|true');
 SELECT pg_temp.expect('evaluate_entry_capacity EXECUTE: anon, authenticated, service_role',
-  has_function_privilege('anon', 'public.evaluate_entry_capacity(uuid, uuid, uuid, uuid, text, boolean)', 'EXECUTE')::text
-  || '|' || has_function_privilege('authenticated', 'public.evaluate_entry_capacity(uuid, uuid, uuid, uuid, text, boolean)', 'EXECUTE')::text
-  || '|' || has_function_privilege('service_role', 'public.evaluate_entry_capacity(uuid, uuid, uuid, uuid, text, boolean)', 'EXECUTE')::text,
+  has_function_privilege('anon', 'public.evaluate_entry_capacity(uuid, uuid, uuid, uuid, text, boolean, text)', 'EXECUTE')::text
+  || '|' || has_function_privilege('authenticated', 'public.evaluate_entry_capacity(uuid, uuid, uuid, uuid, text, boolean, text)', 'EXECUTE')::text
+  || '|' || has_function_privilege('service_role', 'public.evaluate_entry_capacity(uuid, uuid, uuid, uuid, text, boolean, text)', 'EXECUTE')::text,
   'false|false|true');
 
 -- ---------------------------------------------------------------------------

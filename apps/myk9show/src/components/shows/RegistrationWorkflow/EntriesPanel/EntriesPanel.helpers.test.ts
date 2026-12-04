@@ -32,6 +32,7 @@ function cartItem(
     id: `item-${overrides.dog_id}-${overrides.class_id}`,
     cart_id: 'cart-1',
     handler_id: null,
+    handler_name: null,
     entry_fee_cents: 2500,
     jump_height: null,
     special_requests: null,

@@ -200,10 +200,10 @@ describe('buildClassChecklist', () => {
         wrapUpStatus: wrapUpStatus as never,
       }).find(item => item.id === 'judge-signature')?.detail;
     expect(detailFor(SHOW_MAP_WRAP_UP_STATUS.NEEDS_JUDGE_SIGNATURE)).toBe(
-      "Recorded on Results, once for the judge's day"
+      "Recorded on Finish, once for the judge's day"
     );
     expect(detailFor(SHOW_MAP_WRAP_UP_STATUS.JUDGE_SIGN_OFF_AT_END_OF_DAY)).toBe(
-      'Judge initials at end of day, on Results'
+      'Judge initials at end of day, on Finish'
     );
   });
 

@@ -69,7 +69,7 @@ async function findDogByNumber(page: Page, number: string) {
 }
 
 async function openAddDogFromDogsPage(page: Page) {
-  await chooseAction(page, 'Add Dog');
+  await chooseAction(page, /^Add dog/);
 }
 
 test.describe('Number-first Add Dog: a held entry is listed, kept off Show Desk entries, released by its number', () => {

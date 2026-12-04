@@ -71,8 +71,8 @@ is now a deliberate, recorded gap rather than an accident.
 
 `.github/workflows/load-rehearsal.yml` is the gate-closing entry point. It is
 manual-only and uses sixteen standard public-repository `ubuntu-latest` runners.
-Each runner serves the checked-out frontend locally, prepares 6 or 7 isolated
-browser sessions, connects to the same remote Supabase project, and waits for
+Each runner serves the checked-out frontend locally, prepares 6 to 8 isolated
+browser sessions (plus its share of virtual readers), connects to the same remote Supabase project, and waits for
 one shared UTC start barrier. This does not require a paid runner or Vercel.
 Page p95 remains informational because it includes browser-runner scheduling.
 Every shard now records whole-runner CPU/memory/load, Node event-loop delay,
@@ -136,7 +136,7 @@ the 100 workflows failed on element-visibility timeouts. The single-session prob
 (`pnpm exec playwright test --config=playwright.readiness.config.ts`) settles
 what that was: the same routes are interactive in 1.5–2.4 s alone and time out at
 20–60 s under G9, so it was contention, not the application. Halving contexts per
-runner buys headroom without touching the workload — the same 100 sessions and 55
+runner buys headroom without touching the workload — the same 100 sessions and 55 (the workload until the 2026-11-17 contract)
 ringside sessions, the same thresholds, duration, fixture and safety gates.
 
 Sixteen shards plus the sampler is 17 concurrent jobs against a 20-job Free-plan
@@ -189,62 +189,81 @@ configured, prepared/open, started, completed, failed, and peak-active workflows
 an early workflow failure no longer reduces the prepared concurrency count.
 Each workflow also records a high-resolution epoch interval, so aggregation
 computes the actual cross-runner simultaneous peak instead of summing unrelated
-shard-local maxima. The separate `if: always()` cleanup job first cancels scoring
-queries that began inside the database-clock rehearsal ownership window, requires zero
-scoring workers across the target and three unchanged rollback samples, then reseeds
-with `seed-demo.sql` alone (which removes the load fixture, MYK9-558) and verifies
-`13|0|0` after success or failure. Before either reseed, the workflow
-removes canonical-show emergency packet objects through the service-role Storage API,
-then deletes their audit rows; the SQL seed refuses metadata-only deletion. Pre-existing scoring work is never
-canceled; it blocks reseeding instead. If the quiet-window gate fails, cleanup leaves
-the target for operator recovery.
+shard-local maxima.
 
-## Scenario budgets
+### Teardown: drain before reseed (MYK9-126)
 
-The G9 Normal scenario is 100 concurrent sessions over 10 minutes with a
-2-minute ramp: 55 ringside scoring, 15 secretary check-in, 15 exhibitor at-show
-reads, 10 run-order/dogs-ahead reads, and 5 show-desk reads.
-Ringside sessions 50–54 intentionally share their first scoring target to
-create a bounded contention sample; every other scoring target is disjoint.
+Run 30554514528 reseeded while timed-out scoring was still writing through
+PostgREST, which drove about 2,355 rollbacks a second until Supabase was
+restarted. The separate `if: always()` cleanup job now refuses to reseed until
+scoring has been aborted and has stayed quiet:
 
-It passes only when all of these are present and passing:
+1. **Abort and drain** (`scripts/load-cleanup.ts`, `drainScoringWork` in
+   `loadTeardown.ts`) cancels scoring queries that began inside the
+   database-clock rehearsal ownership window, then samples every 5 s. It passes
+   only when there are zero scoring workers across the target AND the
+   `xact_rollback` counter stays unchanged for at least **30 s** over at least
+   three samples. Any unreadable sample, or no quiet window within 180 s, fails
+   the step.
+2. The packet clear (which runs even if the first drain timed out) removes canonical-show emergency packet objects through the
+   service-role Storage API, then their audit rows (the SQL seed refuses
+   metadata-only deletion). It can take up to ten minutes.
+3. **Confirm scoring is still drained before reseed** runs the same drain again,
+   so a quiet window observed before the packet clear cannot authorize the
+   reseed. It runs even when the first drain timed out, so scoring that was slow
+   to quiet delays the restore rather than skipping it.
+4. The reseed (`seed-demo.sql` alone, which removes the load fixture, MYK9-558)
+   runs only when that last drain succeeded, and the postcondition is `13|0|0`.
 
-- scoring-write and API p95 at or below 200 ms;
-- page p95 recorded as informational and interpreted with generator health;
-- error rate at or below 5%;
-- throughput at or above 50 requests/second;
-- availability at or above 99.5%;
-- at least 50 ringside sessions;
-- replication queues drain to zero and scored rows reconcile;
-- CPU, IO, `pg_stat_activity` peak connections versus the verified cap, and
-  `pg_stat_statements` baseline-to-final deltas are supplied.
+Pre-existing scoring work is never canceled; it blocks reseeding instead. If
+the last quiet-window gate fails, cleanup leaves the target for operator recovery.
+
+### Generator headroom (MYK9-126)
+
+The 358 / 20 workload on 16 runners places 6-8 browser contexts on each runner
+(the rest are API-level virtual readers). Run 39390552156 measured every runner
+HEALTHY at that density: host CPU p95 43-47%, browser-control coverage about
+100%. `MAX_BROWSER_CONTEXTS_PER_RUNNER` (8, in `loadGenerationPlan.ts`) pins that
+density: a shard that would drive more refuses to open any context, so a
+topology change cannot silently pack runners back into saturation. During the
+run, any runner that is saturated or whose host or browser-control sampling
+covers under 80% fails G9 (`loadEvaluation.ts`).
+
+## Scenario budgets: the G9 contract
+
+The owner set the G9 acceptance contract on **2026-11-17** (MYK9-109). It lives
+in `loadG9Contract.ts`; changing it needs a recorded owner decision.
+
+- **Workload:** the Normal scenario, **358 sessions, 20 of them scoring** (one
+  scorer per ring), over 10 minutes with a 2-minute ramp. Earlier 100-session /
+  55-ringside runs are **not comparable**, not failed.
+- **Blocking targets:** throughput **at least 50 req/s**, API p95 **under 200
+  ms**, scoring-write p95 **under 200 ms**, error rate **under 5%**.
+- **Informational:** page-load p95, interpreted with generator health.
+- **Fail closed:** a blocking metric that is missing or misses its target, or any
+  other workload or loosened target, withholds PASS and the supported ceiling.
+  The diagnostics stay in the evidence. `loadG9Acceptance.test.ts` proves each case.
+- **Not comparable:** a reduced run (`sessions` 50, 100 or 200) that meets its
+  own targets reads **NOT COMPARABLE**: no PASS, no ceiling, and the job stays
+  green. A reduced run that misses a target still reads **FAIL**, so the ladder
+  keeps its signal.
+
+The other gating checks are unchanged: availability at or above 99.5%, ringside
+sessions equal to the ring count, consistent session lifecycle, replication
+queues drained to zero with complete queue telemetry, scored rows reconciled,
+CPU, IO, `pg_stat_activity` peak connections versus the verified cap, and
+`pg_stat_statements` deltas supplied, and generator evidence complete and
+unsaturated on every runner.
 
 ### The scenario ladder, and why only the first rung runs here
 
-| Scenario | Sessions | Ringside | Gate          | Jobs needed (shards + sampler) |
-| -------- | -------- | -------- | ------------- | ------------------------------ |
-| `normal` | 100      | 55       | **G9**        | 16 + 1 = **17** — fits         |
-| `peak`   | 250      | 125      | informational | 40 + 1 = **41** — does not fit |
-| `stress` | 500      | 250      | informational | 80 + 1 = **81** — does not fit |
+Peak and Stress (`gate: null`, informational) scale the exhibitor readers 2x and
+4x. They are defined for completeness and are not part of G9.
 
-Peak and Stress are defined, informational, and **cannot run on free runners** —
-this is arithmetic, not policy. At the 6–7 sessions per runner the topology now
-requires, 100 sessions needs 17 concurrent jobs against a **20-job ceiling that
-is account-wide, not per-workflow**. Peak needs twice that ceiling and Stress
-four times it. Packing sessions back to 12–13 per runner to fit is
-not available either: that density is precisely what produced the 100/100
-page-readiness timeouts.
-
-So running Peak means paid runners, or a generator that is not a browser.
-
-**Before reaching for either, get a passing G9 at 100.** Platform telemetry has
-failed to capture on every run to date, so there are currently no trustworthy
-utilization figures to extrapolate a ceiling from — one clean run supplies them,
-and arithmetic on real numbers is cheaper than climbing the ladder a rehearsal at
-a time. What evidence exists points the same way: at 100 sessions Supabase showed
-**4% User CPU, 3% system, 0.3% of disk IOPS and 32 of 60 connections**. The
-binding constraint has been the generator on every run so far, never the
-database.
+The 16 shards plus the sampler are 17 concurrent jobs against a **20-job
+ceiling that is account-wide, not per-workflow**. More runners do not fit on the
+free plan, which is why the readers run as virtual users and only writers plus
+one reader per runner use real browsers.
 
 **Do not rebuild a request-level generator to get around the runner ceiling.**
 The fake `/api/*`, k6, Artillery and direct-database runners were retired for
@@ -303,6 +322,14 @@ OpenSpec JSON/Markdown records include request/error/availability metrics,
 `40001` count and rate over all scoring attempts, retry outcomes, queue depth,
 persistence reconciliation, target tier, statement deltas, and platform
 evidence. Missing G9 metrics fail closed.
+
+Supabase CPU and IO are carried in the aggregate artifact as a series, not only
+as peaks (`loadPlatformResources.ts`): one sample per minute, each the average
+utilization over its interval, with mean, p95, peak and the number of samples
+at or above 90% CPU. The evidence Markdown lists every sample as an offset into
+the load window, and the step summary shows CPU and IO beside connections,
+throughput and the latency targets. The series is diagnostic: the gate still
+reads the peaks and the coverage rule above.
 
 After a forced workflow cancellation, verify that the cleanup job completed.
 If GitHub itself prevented cleanup from running, manually restore the approved

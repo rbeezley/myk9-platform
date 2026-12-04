@@ -45,7 +45,7 @@ export function resolveClassStepAction(
         ? { kind: 'blocked', label: context.secretaryOnlyReason }
         : { kind: 'link', href: context.scoringHref, label: 'Open paper scoring' };
     case 'judge-signature':
-      // Status only (MYK9-2693): initials are recorded once per judge per day on Results.
+      // Status only (MYK9-2693): initials are recorded once per judge per day on Finish.
       return null;
     default: {
       const row = context.paperwork.find(entry => entry.reportId === item.id);

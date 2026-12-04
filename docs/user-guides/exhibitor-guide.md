@@ -152,7 +152,7 @@ Go to **My Shows** in the navigation to see all your entries. The page is one co
 ![E-09: My Shows — entry with Pending review status](../screenshots/E-09.png)
 ![E-10: My Shows — entry with Accepted status](../screenshots/E-10.png)
 
-Each show on **My Shows** has its own **Actions** menu (on a phone, the **…** button), separate from **Actions** at the top of the page: **Add entry**, **Change handler or jump height**, **Receipts**, **Add to calendar**, **Message the show secretary** and **View show page**. Items that do not apply to that show are left out.
+Each show on **My Shows** has its own **Actions** menu (on a phone, the **…** button), separate from the search bar at the top of the page: **Add entry**, **Change handler or jump height**, **Receipts**, **Add to calendar**, **Message the show secretary** and **View show page**. Items that do not apply to that show are left out.
 
 **Status meanings:**
 

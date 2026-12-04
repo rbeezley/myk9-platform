@@ -50,13 +50,13 @@ The final `judge-steward-quickstart.md` should be:
 
 **Path B — Show passcode (for ringside volunteers, guest judges, stewards):**
 
-1. Get the show passcode or QR code from the trial secretary before the show starts.
+1. Get the show passcode from the trial secretary before the show starts. (The QR code on the access-code slip is the exhibitor code, so it does not open scoring.)
 2. Open myK9Show in your browser.
 3. Enter the show passcode when prompted.
 4. You are in — no account needed.
 
 **How the secretary gets the passcode:**
-Show page → **Actions** → **Access codes** (under Show day) → share the QR code or the plaintext passcode.
+Show page → **Actions** → **Access codes** (under Show day) → share the judge's or steward's plaintext passcode (not the QR code, which is the exhibitor code).
 
 **Screenshots:** SmartSignInPage showing passcode entry; the Access codes panel (Actions → Access codes).
 
@@ -145,7 +145,7 @@ Show page → **Actions** → **Access codes** (under Show day) → share the QR
 | "The passcode doesn't work"                     | Ask the secretary for the current code (they regenerate from Actions › Access codes) |
 | "My scores aren't showing up for the secretary" | Check the offline banner — scores sync when connection restores                      |
 | "The timer reset itself"                        | Restart timing; scores are saved manually (tap Save), not auto-saved                 |
-| "The app is completely unresponsive"            | Close and reopen the browser tab; if you used the QR code, scan it again             |
+| "The app is completely unresponsive"            | Close and reopen the browser tab, then type the show passcode again                  |
 
 ---
 
@@ -161,6 +161,6 @@ Show page → **Actions** → **Access codes** (under Show day) → share the QR
 | Finding                                                                                     | Section | Backlog action                                                                                                                                                           |
 | ------------------------------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | ~~`unified_ringside_enabled` is DEV-only~~                                                  | All     | Resolved 2026-06-23 — flag removed; surface open to all shows (see [`../archive/plan-remove-unified-ringside-flag.md`](../archive/plan-remove-unified-ringside-flag.md)) |
-| No nav link to `/at-show/:showId` — entry is only via ShowTodayBanner or direct link        | § 1     | Describe passcode/QR path as the primary access for non-staff                                                                                                            |
+| No nav link to `/at-show/:showId` — entry is only via ShowTodayBanner or direct link        | § 1     | Describe the passcode path as the primary access for non-staff                                                                                                           |
 | Timer reset behavior is unclear — scores are only saved on explicit Save, not on timer stop | § 4     | Confirm save behavior during live walk; add to quickstart explicitly                                                                                                     |
 | Combined A/B section URL shape (`/:classIdA/:classIdB`) needs confirmation                  | § 3     | Verify routing during live walk before publishing                                                                                                                        |

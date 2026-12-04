@@ -208,7 +208,7 @@ The sign-in/sign-up gate is triggered only by "Enter This Show" — not by brows
 
 **User outcome:** Exhibitor knows when their class runs, their ring, and their armband number.
 
-**Canonical routes:** `/exhibitor/entries` (the show section's own Actions menu, not the header Actions) → `/shows/:showId` (Classes tab)
+**Canonical routes:** `/exhibitor/entries` (the show section's own Actions menu, not the header search bar) → `/shows/:showId` (Classes tab)
 
 **Rough steps (qa-draft):**
 

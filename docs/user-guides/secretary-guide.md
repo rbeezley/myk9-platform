@@ -29,6 +29,8 @@ Open a show and you get **one row of five tabs**. Everything in this guide lives
 
 **Actions** in the top bar opens one panel where you search or pick a task. On a computer it is a bar that reads **Actions** _search dogs, people, or pick a task_, and pressing Ctrl K (⌘K on a Mac) opens it too. On a phone it is the **Actions** button with a magnifier, left of the bell. Type a dog, a person or a task to find it, or pick a task from the list. The tasks change with the page you are on. On **Show Desk** they are the show-day and show-logistics tools below. On **Entry Forms** they are the entry lists (card 4). In this guide, **Actions → Edit show** means: open **Actions**, then choose **Edit show**.
 
+On a computer, **Help** in the top bar answers questions about myK9Show. On a phone, open your account menu and choose **Ask for help**. Your account menu also switches between **Dark mode** and **Light mode**.
+
 | Show day                                                                               | Show logistics                                               |
 | -------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
 | **Check-in desk**: look up exhibitors, armbands and check-in status, and check dogs in | **Volunteers**: helper assignments and gaps                  |

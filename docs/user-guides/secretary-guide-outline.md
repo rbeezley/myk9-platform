@@ -59,7 +59,7 @@
 
 **Rough steps (qa-draft):**
 
-1. From the Dashboard, click **Add Show**. (On a club's own page, **Actions** at the top has **Add show for this club**, for club admins, appointed secretaries and site admins who have create permission for that club.)
+1. Open **Actions** at the top and choose **Add show**. (On a club's own page, **Actions** also has **Add show for this club**, for club admins, appointed secretaries and site admins who have create permission for that club.)
 2. **Step 1 — Show Details:** Enter the show name, sanctioning organization (AKC / UKC / Other), start and end dates, entry fee, and entry open/close dates. Pick the **Host Club** from the list. If you opened the wizard from that club's page it is already selected ("Hosting club: …"), so there is nothing to create; use **Not the right club? Add Club** only when the club is missing. If you are not a club admin or appointed secretary for the chosen club, a yellow notice says so and to ask a club admin to appoint you. Click **Next**.
 3. **Step 2 — Trial Configuration:** Add each trial with its date/time and event number. Click **Next**.
 4. **Step 3 — Class Selection:** For each trial, select classes and assign a judge to each. Click **Next**.
@@ -242,7 +242,7 @@
 2. For each dog: select Pass / NQ / Absent, enter time if applicable → Save.
 
 **Show tools (Actions in the top bar, under the Show day and Show logistics headings):**
-Available from Actions: under Show day, People at show, Self check-in and Access codes; under Show logistics, Volunteers, Judge hospitality, Tasks and notes and Incident log.
+Available from Actions: under Show day, Check-in desk, Self check-in, Access codes, Message exhibitors and Email delivery; under Show logistics, Volunteers, Lunch orders, Judge supplies, Tasks and notes and Incident log.
 
 **Screenshots:** Show Desk overview with Show Map; scratch dialog; change-class dialog; late entry dialog; the Actions panel with the show tools.
 

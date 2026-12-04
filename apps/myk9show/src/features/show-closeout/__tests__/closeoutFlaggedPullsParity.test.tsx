@@ -56,6 +56,7 @@ vi.mock('@/services/replication', () => ({
 vi.mock('@/features/show-map/cockpit/useShowClassPaperwork', () => ({
   useShowClassPaperwork: () => ({
     byClassId: new Map(),
+    unlinkedByClassId: new Map(),
     printedSheetEntries: [],
     available: true,
     hasPrintRecords: false,

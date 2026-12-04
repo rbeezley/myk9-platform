@@ -39,7 +39,8 @@ describe('fetchScoringHierarchy', () => {
           name: 'Saturday',
           trial_number: 2,
           show_id: 'show-1',
-          shows: { id: 'show-1', name: 'Spring Trial' },
+          date: '2026-05-10',
+          shows: { id: 'show-1', name: 'Spring Trial', club_id: 'club-1' },
         },
       },
       error: null,
@@ -50,8 +51,10 @@ describe('fetchScoringHierarchy', () => {
       className: 'Exterior Excellent',
       trialId: 'trial-1',
       trialLabel: 'Saturday',
+      trialDate: '2026-05-10',
       showId: 'show-1',
       showName: 'Spring Trial',
+      clubId: 'club-1',
     });
   });
 

@@ -24,8 +24,11 @@ export interface ScoringHierarchy {
   className: string | undefined;
   trialId: string | undefined;
   trialLabel: string | undefined;
+  /** The trial's date (YYYY-MM-DD), so a link to the class on Show Desk can open its day. */
+  trialDate: string | undefined;
   showId: string | undefined;
   showName: string | undefined;
+  clubId: string | undefined;
 }
 
 interface TrialEmbed {
@@ -33,7 +36,8 @@ interface TrialEmbed {
   name: string | null;
   trial_number: string | number | null;
   show_id: string | null;
-  shows: { id: string | null; name: string | null } | null;
+  date: string | null;
+  shows: { id: string | null; name: string | null; club_id: string | null } | null;
 }
 
 /** Breadcrumb trial label: the stored trial name, trial_number as-is as fallback (MYK9-704). */
@@ -47,7 +51,9 @@ export function toTrialLabel(trial: {
 export async function fetchScoringHierarchy(classId: string): Promise<ScoringHierarchy | null> {
   const { data, error } = await supabase
     .from('classes')
-    .select('id, name, trial_id, trial:trials(id, name, trial_number, show_id, shows(id, name))')
+    .select(
+      'id, name, trial_id, trial:trials(id, name, trial_number, show_id, date, shows(id, name, club_id))'
+    )
     .eq('id', classId)
     .maybeSingle();
 
@@ -69,7 +75,9 @@ export async function fetchScoringHierarchy(classId: string): Promise<ScoringHie
     className: row.name ?? undefined,
     trialId: trial?.id ?? row.trial_id ?? undefined,
     trialLabel: trial ? toTrialLabel(trial) : undefined,
+    trialDate: trial?.date ?? undefined,
     showId: trial?.show_id ?? show?.id ?? undefined,
     showName: show?.name ?? undefined,
+    clubId: show?.club_id ?? undefined,
   };
 }

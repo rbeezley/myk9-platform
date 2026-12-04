@@ -199,6 +199,13 @@ const REGRESSION_SPECS = [
   // dedupe). Stateful and local-only: it calls the real cron-waitlist-expiration function on the
   // isolated target's edge runtime and restores the seed's full-class fixture in afterAll.
   '**/secretary/waitlistJourney.spec.ts',
+  // MYK9-2760: the online handler-clash prompt through a real Stripe test-mode checkout. Two of
+  // one owner's dogs in one class, a typed handler for the second, Pay on hosted Checkout, the real
+  // checkout.session.completed delivered to the local stripe-webhook, and the fulfilled entry keeps
+  // the typed name. Stateful and local-only: skips without MYK9_PLAYWRIGHT_REGRESSION_ENABLED=true
+  // or STRIPE_TEST_SECRET_KEY, service-role access refuses any non-local host, and the journey's
+  // entries are removed in afterAll.
+  '**/registration/handlerClashCheckout.spec.ts',
   // MYK9-1162: number-first Add Dog (an existing dog found by its number, a no-number dog entered
   // as a held entry listed under Registration number needed, kept off the run sheet, released by
   // adding its number) and the exhibitor's phone-width "number belongs to another owner" message.

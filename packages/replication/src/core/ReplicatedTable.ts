@@ -68,6 +68,7 @@ import { isConflictSurfacingEnabled } from '../conflictConfig';
 import { evictCleanCacheRows, withQuotaEviction } from '../quota-eviction';
 import { putRowAndMutation, type QueuedWrite } from './putRowAndMutation';
 import { writeAndQueue, type WriteAndQueueResult } from './writeAndQueue';
+import { changedColumnsPayload, type ChangedColumnsInput } from './changedColumns';
 import type { SyncDeleteAuthority } from './syncDeleteAuthority';
 import {
   composeRetrySetOptions,
@@ -732,6 +733,30 @@ export abstract class ReplicatedTable<T extends { id: string }> {
       announce: async () => manager?.announceQueued(id),
       requestUpload: () => this.requestUpload(),
       logger: this.logger,
+    });
+  }
+
+  /**
+   * An edit's UPDATE, narrowed in the core (MYK9-2636): the queued payload carries the
+   * columns the caller's `updates` keys write, plus any column whose value differs from
+   * the device's copy (`before`), plus `id` and `updated_at`. Nothing else, so a column
+   * another device or a server trigger moved is never sent back at this device's stale
+   * value, with no per-table deny-list to keep up. `rpc` routes on the narrowed payload.
+   */
+  protected writeAndQueueUpdate(
+    id: string,
+    change: ChangedColumnsInput<T>,
+    queue?: {
+      dependsOn?: string[] | undefined;
+      rpc?: ((payload: Record<string, unknown>) => PendingMutation['rpc'] | undefined) | undefined;
+    }
+  ): Promise<WriteAndQueueResult> {
+    const payload = changedColumnsPayload(change);
+    return this.writeAndQueue(id, change.after, {
+      operation: 'UPDATE',
+      payload,
+      dependsOn: queue?.dependsOn,
+      rpc: queue?.rpc?.(payload),
     });
   }
 

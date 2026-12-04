@@ -62,6 +62,7 @@ function show(handlers: { bean?: string } = {}) {
   ];
 }
 const named = new Set(['e1', 'e3', 'e4', 'e5']);
+const aliceGroup = 'class-1|name:alice martin|e1,e3';
 
 describe('handler clash landing (MYK9-2704)', () => {
   it('lists only the named dogs of a mixed form, not the unrelated dog on it', () => {
@@ -106,6 +107,13 @@ describe('handler clash landing (MYK9-2704)', () => {
     expect(rows.find(e => e.entry.dogName === 'Bean')?.sharesHandler).toBe(true);
     expect(rows.find(e => e.entry.dogName === 'Poppy')?.sharesHandler).toBe(false);
     expect(rows.some(e => e.entry.dogName === 'Scout')).toBe(false);
+    // Bean and Scout are the live group, but only Bean is shown: no confirmation for the pair,
+    // a link to the updated group instead (Codex round 1, finding 1).
+    const handler = after
+      .flatMap(c => c.handlers)
+      .find(h => h.entries[0]?.entry.dogName === 'Bean');
+    expect(handler?.signature).toBeNull();
+    expect(handler?.updatedGroupHref).toBe('/shows/show-1/entries?class=class-1&dogs=e2%2Ce3');
 
     const built = buildShowRegistrationPage(groupEntriesByShowRegistration(entries), {
       queues: ['all'],
@@ -149,7 +157,9 @@ describe('handler clash landing (MYK9-2704)', () => {
         onOpenEditEntry={onOpenEditEntry}
         onConfirmShared={vi.fn().mockResolvedValue([])}
         confirming={false}
+        offline={false}
         confirmError={null}
+        confirmErrorSignature={null}
       />
     );
 
@@ -181,17 +191,19 @@ describe('handler clash landing (MYK9-2704)', () => {
           onOpenEditEntry={vi.fn()}
           onConfirmShared={onConfirmShared}
           confirming={false}
+          offline={false}
           confirmError={null}
+          confirmErrorSignature={null}
         />
       );
     const first = renderLanding(new Set());
     const buttons = screen.getAllByRole('button', { name: 'These dogs share a handler' });
     expect(buttons).toHaveLength(2);
     await user.click(buttons[0] as HTMLElement);
-    expect(onConfirmShared).toHaveBeenCalledWith('e1,e3');
+    expect(onConfirmShared).toHaveBeenCalledWith(aliceGroup);
     first.unmount();
 
-    renderLanding(new Set(['e1,e3']));
+    renderLanding(new Set([aliceGroup]));
     expect(screen.getAllByRole('button', { name: 'These dogs share a handler' })).toHaveLength(1);
     expect(screen.getByText(/Confirmed: these dogs share this handler/)).toBeInTheDocument();
     expect(screen.queryAllByText('Same handler')).toHaveLength(2);
@@ -199,7 +211,7 @@ describe('handler clash landing (MYK9-2704)', () => {
     const built = buildShowRegistrationPage(groupEntriesByShowRegistration(entries), {
       queues: ['all'],
       entryIds: [...named],
-      confirmedSharedHandlers: new Set(['e1,e3']),
+      confirmedSharedHandlers: new Set([aliceGroup]),
       pageIndex: 0,
     });
     expect(built.matchingEntryIdsByGroup.get('reg-a')).toEqual([]);
@@ -208,8 +220,78 @@ describe('handler clash landing (MYK9-2704)', () => {
 
   it('counts the group again when it changes after it was confirmed', () => {
     const entries = show({ bean: 'Jamie Lee' });
-    const classes = buildHandlerClashLanding(entries, named, new Set(['e1,e3']));
+    const classes = buildHandlerClashLanding(entries, named, new Set([aliceGroup]));
     const handler = classes.find(c => c.classKey === 'class-1')?.handlers[0];
     expect(handler?.confirmed).toBe(false);
+  });
+
+  it('shows the link, not the confirm button, when the live group holds a dog not shown', () => {
+    render(
+      <HandlerClashLanding
+        classes={buildHandlerClashLanding(show({ bean: 'Jamie Lee' }), named)}
+        groupKeyByEntryId={new Map()}
+        focusedKey={null}
+        onOpenForm={vi.fn()}
+        onOpenEditEntry={vi.fn()}
+        onConfirmShared={vi.fn()}
+        confirming={false}
+        offline={false}
+        confirmError={null}
+        confirmErrorSignature={null}
+      />
+    );
+    const section = screen.getByRole('region', { name: 'CN-A Container Novice A' });
+    expect(
+      within(section).queryByRole('button', { name: 'These dogs share a handler' })
+    ).toBeNull();
+    expect(within(section).getByRole('link', { name: 'See the updated group' })).toHaveAttribute(
+      'href',
+      '/shows/show-1/entries?class=class-1&dogs=e2%2Ce3'
+    );
+  });
+
+  it('disables confirming offline and says why', () => {
+    render(
+      <HandlerClashLanding
+        classes={buildHandlerClashLanding(show(), named)}
+        groupKeyByEntryId={new Map()}
+        focusedKey={null}
+        onOpenForm={vi.fn()}
+        onOpenEditEntry={vi.fn()}
+        onConfirmShared={vi.fn()}
+        confirming={false}
+        offline
+        confirmError={null}
+        confirmErrorSignature={null}
+      />
+    );
+    for (const button of screen.getAllByRole('button', { name: 'These dogs share a handler' })) {
+      expect(button).toBeDisabled();
+    }
+    expect(
+      screen.getAllByText('You are offline. Connect to the internet to confirm this.')
+    ).toHaveLength(2);
+  });
+
+  it('shows a save error only under the group that was submitted', () => {
+    render(
+      <HandlerClashLanding
+        classes={buildHandlerClashLanding(show(), named)}
+        groupKeyByEntryId={new Map()}
+        focusedKey={null}
+        onOpenForm={vi.fn()}
+        onOpenEditEntry={vi.fn()}
+        onConfirmShared={vi.fn()}
+        confirming={false}
+        offline={false}
+        confirmError="boom"
+        confirmErrorSignature={aliceGroup}
+      />
+    );
+    const alerts = screen.getAllByRole('alert');
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0]).toHaveTextContent('Could not save that: boom');
+    const section = screen.getByRole('region', { name: 'CN-A Container Novice A' });
+    expect(within(section).getByRole('alert')).toBeInTheDocument();
   });
 });

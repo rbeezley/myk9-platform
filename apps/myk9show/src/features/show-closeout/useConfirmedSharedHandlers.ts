@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useIsOnline } from '@/hooks/useNetworkStatus';
 import {
   confirmSharedHandlerGroup,
   loadConfirmedSharedHandlers,
@@ -19,7 +20,11 @@ export function useConfirmedSharedHandlers(showId: string | undefined) {
     queryFn: () => loadConfirmedSharedHandlers(showId as string),
     enabled: !!showId,
   });
+  const online = useIsOnline();
   const mutation = useMutation({
+    // Online-only: when the connection is gone this fails now instead of pausing and running
+    // later on reconnect (the app default is networkMode 'online').
+    networkMode: 'always',
     mutationFn: (signature: string) => confirmSharedHandlerGroup(showId as string, signature),
     onSuccess: next => queryClient.setQueryData(queryKey, next),
   });
@@ -29,6 +34,10 @@ export function useConfirmedSharedHandlers(showId: string | undefined) {
     confirmed,
     confirm,
     confirming: mutation.isPending,
+    /** True while the device has no connection; confirming needs one. */
+    offline: !online,
+    /** The group whose save failed, so only that group shows the error. */
+    errorSignature: mutation.isError ? mutation.variables : null,
     error: mutation.error instanceof Error ? mutation.error.message : null,
   };
 }

@@ -38,12 +38,24 @@ export interface FinishListItem {
 }
 
 /** The classes the line counted and the exact dogs in them (MYK9-2704). */
-function writeHandlerClashScope(line: WhatIsLeftLine): URLSearchParams {
-  const params = writeCockpitScope(new URLSearchParams(), [], line.classIds);
-  if (line.entryIds && line.entryIds.length > 0) {
-    params.set('dogs', serializeListParam(line.entryIds) ?? '');
+function writeHandlerClashScope(
+  classIds: readonly string[],
+  entryIds: readonly string[] | undefined
+): URLSearchParams {
+  const params = writeCockpitScope(new URLSearchParams(), [], classIds);
+  if (entryIds && entryIds.length > 0) {
+    params.set('dogs', serializeListParam(entryIds) ?? '');
   }
   return params;
+}
+
+/** The Entries link that lands on exactly these dogs in these classes (MYK9-2704). */
+export function handlerClashHref(
+  showId: string,
+  classIds: readonly string[],
+  entryIds: readonly string[] | undefined
+): string {
+  return `/shows/${encodeURIComponent(showId)}/entries?${writeHandlerClashScope(classIds, entryIds).toString()}`;
 }
 
 function itemFor(
@@ -69,7 +81,7 @@ function itemFor(
         key: line.key,
         state: 'info',
         opensClassList: false,
-        href: `/shows/${encodeURIComponent(showId)}/entries?${writeHandlerClashScope(line).toString()}`,
+        href: handlerClashHref(showId, line.classIds, line.entryIds),
         label: line.label,
       };
     case 'flagged-pulls':

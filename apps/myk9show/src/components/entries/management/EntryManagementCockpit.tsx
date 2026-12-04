@@ -345,7 +345,9 @@ export function EntryManagementCockpit({
             focusedKey={focusedKey}
             onConfirmShared={sharedHandlers.confirm}
             confirming={sharedHandlers.confirming}
+            offline={sharedHandlers.offline}
             confirmError={sharedHandlers.error}
+            confirmErrorSignature={sharedHandlers.errorSignature}
             onOpenForm={(groupKey, entryId) => {
               openedFromDog.current = entryId;
               cockpit.setFocus(groupKey);

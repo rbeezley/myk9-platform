@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import type { EntryManagementEntry } from '@/types/entry-management-types';
 import { EntryRowActionMenu } from './EntryRowActionMenu';
@@ -18,7 +19,11 @@ interface HandlerClashLandingProps {
   /** Records that this exact group of dogs shares a handler on purpose (MYK9-2704). */
   onConfirmShared: (signature: string) => Promise<unknown>;
   confirming: boolean;
+  /** No connection: confirming is online-only, so the button waits and says why. */
+  offline: boolean;
   confirmError: string | null;
+  /** The signature whose save failed; the error shows under that group only. */
+  confirmErrorSignature: string | null;
 }
 
 /**
@@ -34,7 +39,9 @@ export function HandlerClashLanding({
   onOpenEditEntry,
   onConfirmShared,
   confirming,
+  offline,
   confirmError,
+  confirmErrorSignature,
 }: HandlerClashLandingProps) {
   if (classes.length === 0) {
     return (
@@ -58,6 +65,14 @@ export function HandlerClashLanding({
                   Confirmed: these dogs share this handler. They are off the Finish list.
                 </p>
               )}
+              {handler.updatedGroupHref && !handler.confirmed && (
+                <p className="mb-2 text-sm text-muted-foreground">
+                  This handler now has other dogs too.{' '}
+                  <Link to={handler.updatedGroupHref} className="font-medium underline">
+                    See the updated group
+                  </Link>
+                </p>
+              )}
               {handler.signature && !handler.confirmed && (
                 <div className="mb-2 space-y-1">
                   <Button
@@ -65,14 +80,19 @@ export function HandlerClashLanding({
                     variant="outline"
                     size="sm"
                     className="min-h-11"
-                    disabled={confirming}
+                    disabled={confirming || offline}
                     onClick={() => {
                       void onConfirmShared(handler.signature as string).catch(() => undefined);
                     }}
                   >
                     These dogs share a handler
                   </Button>
-                  {confirmError && (
+                  {offline && (
+                    <p role="status" className="text-sm text-muted-foreground">
+                      You are offline. Connect to the internet to confirm this.
+                    </p>
+                  )}
+                  {confirmError && confirmErrorSignature === handler.signature && (
                     <p role="alert" className="text-sm text-destructive">
                       Could not save that: {confirmError}
                     </p>

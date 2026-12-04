@@ -97,7 +97,7 @@ describe('confirmed shared handlers (MYK9-2704)', () => {
   const other = [e('c2', 'p9', { id: 'x' }), e('c2', 'p9', { id: 'y' })];
 
   it('drops a confirmed group from the count and keeps the others', () => {
-    expect(readHandlerClashes([...pair, ...other], new Set(['a,b']))).toEqual({
+    expect(readHandlerClashes([...pair, ...other], new Set(['c1|id:p1|a,b']))).toEqual({
       count: 2,
       classIds: ['c2'],
       entryIds: ['x', 'y'],
@@ -105,7 +105,9 @@ describe('confirmed shared handlers (MYK9-2704)', () => {
   });
 
   it('clears the line once every group is confirmed, whatever order the ids arrive in', () => {
-    expect(readHandlerClashes([...pair, ...other], new Set(['a,b', 'x,y']))).toEqual({
+    expect(
+      readHandlerClashes([...pair, ...other], new Set(['c1|id:p1|a,b', 'c2|id:p9|x,y']))
+    ).toEqual({
       count: 0,
       classIds: [],
       entryIds: [],
@@ -114,8 +116,20 @@ describe('confirmed shared handlers (MYK9-2704)', () => {
 
   it('counts a group again when a dog joins it after the confirmation', () => {
     expect(
-      readHandlerClashes([...pair, e('c1', 'p1', { id: 'c' })], new Set(['a,b']))
+      readHandlerClashes([...pair, e('c1', 'p1', { id: 'c' })], new Set(['c1|id:p1|a,b']))
     ).toMatchObject({ count: 3 });
+  });
+
+  // Codex round 1: the same two dogs under a different handler are a group nobody confirmed.
+  it('counts the same dogs again when both are reassigned to another handler', () => {
+    const shown = (name: string) => ({ handler_identity: { name, source: 'assigned-text' } });
+    const confirmed = new Set(['c1|name:alice|a,b']);
+    const under = (name: string) => [
+      e('c1', 'owner', { id: 'a', ...shown(name) }),
+      e('c1', 'owner', { id: 'b', ...shown(name) }),
+    ];
+    expect(readHandlerClashes(under('Alice'), confirmed)).toMatchObject({ count: 0 });
+    expect(readHandlerClashes(under('Jamie'), confirmed)).toMatchObject({ count: 2 });
   });
 });
 

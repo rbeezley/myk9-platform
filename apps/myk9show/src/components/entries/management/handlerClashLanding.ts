@@ -5,8 +5,10 @@
  * with the Finish line's own rule (`readHandlerClashes`), so a successful Change handler clears
  * both dogs of that pair and leaves any other pair marked.
  */
+import { handlerClashHref } from '@/features/show-closeout/finishList';
 import {
   handlerClashKey,
+  type HandlerClashGroup,
   readHandlerClashGroups,
   readHandlerClashes,
   type HandlerClashEntry,
@@ -25,8 +27,14 @@ export interface HandlerClashLandingHandler {
   /** What the desk shows; never used to group. */
   handlerName: string;
   entries: HandlerClashLandingEntry[];
-  /** Names the dogs that share this handler now; null when fewer than two do (MYK9-2704). */
+  /**
+   * Names the dogs that share this handler now, offered for confirmation only when the dogs shown
+   * are exactly that group; null when fewer than two share it, or when the group holds dogs this
+   * list does not show (MYK9-2704).
+   */
   signature: string | null;
+  /** Where the live group is, when it holds dogs this list does not show; else null. */
+  updatedGroupHref: string | null;
   /** True once the secretary confirmed this exact group shares a handler on purpose. */
   confirmed: boolean;
 }
@@ -79,9 +87,14 @@ export function buildHandlerClashLanding(
 ): HandlerClashLandingClass[] {
   const named = entries.filter(entry => namedIds.has(entry.id));
   const flagged = currentHandlerClashEntryIds(entries, namedIds, confirmed);
-  const groupByEntryId = new Map<string, string>();
+  const groupByEntryId = new Map<string, HandlerClashGroup>();
   for (const group of readHandlerClashGroups(entries.map(toClashEntry)) ?? []) {
-    for (const id of group.entryIds) groupByEntryId.set(id, group.signature);
+    for (const id of group.entryIds) groupByEntryId.set(id, group);
+  }
+  const shownByHandlerKey = new Map<string, Set<string>>();
+  for (const entry of named) {
+    const key = handlerClashKey(toClashEntry(entry));
+    if (key) shownByHandlerKey.set(key, (shownByHandlerKey.get(key) ?? new Set()).add(entry.id));
   }
   const classes = new Map<string, ClassBucket>();
   for (const entry of named) {
@@ -94,13 +107,22 @@ export function buildHandlerClashLanding(
       handlers: new Map(),
     };
     const handlerKey = handlerClashKey(toClashEntry(entry)) ?? `alone\u0000${entry.id}`;
-    const signature = groupByEntryId.get(entry.id) ?? null;
+    const group = groupByEntryId.get(entry.id);
+    const shown = shownByHandlerKey.get(handlerKey);
+    // Confirm only what is on screen: a group with a dog this list does not show links instead.
+    const exact =
+      !!group &&
+      !!shown &&
+      shown.size === group.entryIds.length &&
+      group.entryIds.every(id => shown.has(id));
     const handler = bucket.handlers.get(handlerKey) ?? {
       handlerKey,
       handlerName: entry.handlerName,
       entries: [],
-      signature,
-      confirmed: signature !== null && confirmed.has(signature),
+      signature: exact ? group.signature : null,
+      updatedGroupHref:
+        group && !exact ? handlerClashHref(entry.showId, [group.classId], group.entryIds) : null,
+      confirmed: !!group && confirmed.has(group.signature),
     };
     handler.entries.push({ entry, sharesHandler: flagged.has(entry.id) });
     bucket.handlers.set(handlerKey, handler);

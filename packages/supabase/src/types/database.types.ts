@@ -14350,6 +14350,10 @@ export type Database = {
         Args: { p_test_id: string }
         Returns: string
       }
+      confirm_shared_handler_group: {
+        Args: { p_show_id: string; p_signature: string }
+        Returns: Json
+      }
       convert_manual_results_available_jobs: {
         Args: Record<PropertyKey, never>
         Returns: number

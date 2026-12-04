@@ -7,10 +7,21 @@ const harness = vi.hoisted(() => ({
   officials: { data: undefined as unknown, isLoading: false },
   committee: null as string[] | null,
   own: [] as Array<{ id: string }>,
+  officerReads: 0,
+  officers: [{ position: 'President', name: 'Pat Lee' }] as Array<{
+    position: string;
+    name: string;
+  }> | null,
 }));
 
 vi.mock('@/hooks/queries/useShowOfficials', () => ({
   useShowOfficials: () => harness.officials,
+}));
+vi.mock('@/services/database/club-memberships/officers', () => ({
+  fetchShowClubOfficers: async () => {
+    harness.officerReads += 1;
+    return harness.officers;
+  },
 }));
 vi.mock('@/services/database/club-memberships/committee', () => ({
   fetchShowCommittee: async () => harness.committee,
@@ -36,6 +47,9 @@ function Probe({ org }: { org: string }) {
     <div>
       <span data-testid="registry">{registry ?? 'none'}</span>
       <span data-testid="count">{items.length}</span>
+      <span data-testid="officers-href">
+        {items.find(i => i.id === 'officers')?.href ?? 'none'}
+      </span>
       <span data-testid="committee-href">
         {items.find(i => i.id === 'committee')?.href ?? 'none'}
       </span>
@@ -50,6 +64,8 @@ beforeEach(() => {
   };
   harness.committee = ['A', 'B', 'C', 'D', 'E'];
   harness.own = [];
+  harness.officerReads = 0;
+  harness.officers = [{ position: 'President', name: 'Pat Lee' }];
 });
 
 describe('usePremiumRequirements (MYK9-2053)', () => {
@@ -64,6 +80,35 @@ describe('usePremiumRequirements (MYK9-2053)', () => {
     await new Promise(resolve => setTimeout(resolve, 50));
     expect(screen.getByTestId('registry')).toHaveTextContent('none');
     expect(screen.getByTestId('count')).toHaveTextContent('0');
+  });
+
+  it('asks an AKC club with no officers for them, linked to the club Members tab (MYK9-2576)', async () => {
+    harness.officers = [];
+    render(<Probe org="AKC" />);
+    await waitFor(() =>
+      expect(screen.getByTestId('officers-href')).toHaveTextContent('/clubs/club-1?tab=members')
+    );
+  });
+
+  it('reads the club officers for AKC only, so ASCA and UKC never wait on them (MYK9-2576)', async () => {
+    const { unmount } = render(<Probe org="ASCA" />);
+    await waitFor(() => expect(Number(screen.getByTestId('count').textContent)).toBeGreaterThan(0));
+    expect(harness.officerReads).toBe(0);
+    unmount();
+    render(<Probe org="AKC" />);
+    await waitFor(() => expect(harness.officerReads).toBe(1));
+  });
+
+  it('does not report officers missing when the read failed or the club has them (MYK9-2576)', async () => {
+    harness.officers = null;
+    const { unmount } = render(<Probe org="AKC" />);
+    await waitFor(() => expect(Number(screen.getByTestId('count').textContent)).toBeGreaterThan(0));
+    expect(screen.getByTestId('officers-href')).toHaveTextContent('none');
+    unmount();
+    harness.officers = [{ position: 'President', name: 'Pat Lee' }];
+    render(<Probe org="AKC" />);
+    await waitFor(() => expect(Number(screen.getByTestId('count').textContent)).toBeGreaterThan(0));
+    expect(screen.getByTestId('officers-href')).toHaveTextContent('none');
   });
 
   it('holds the list while the officials are still loading', async () => {

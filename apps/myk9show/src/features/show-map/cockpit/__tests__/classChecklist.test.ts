@@ -42,6 +42,22 @@ describe('buildClassChecklist', () => {
     ]);
   });
 
+  it('reads Preliminary results until the class is posted and initialled, then Results (MYK9-2763)', () => {
+    const label = (extra: Partial<ClassChecklistInput>) =>
+      buildClassChecklist({ ...NOT_STARTED, ...extra }).find(item => item.id === 'results-sheet')
+        ?.label;
+    expect(label({})).toBe('Preliminary results');
+    expect(label({ resultsReleasedAt: '2026-12-04T10:00:00Z' })).toBe('Preliminary results');
+    expect(label({ judgeSignedOffAt: '2026-12-04T11:00:00Z' })).toBe('Preliminary results');
+    expect(
+      label({ resultsReleasedAt: '2026-12-04T10:00:00Z', judgeSignedOffAt: '2026-12-04T11:00:00Z' })
+    ).toBe('Results');
+    // Undo of the initials clears judge_signed_off_at.
+    expect(label({ resultsReleasedAt: '2026-12-04T10:00:00Z', judgeSignedOffAt: null })).toBe(
+      'Preliminary results'
+    );
+  });
+
   it('leaves armband labels out of the checklist', () => {
     const items = buildClassChecklist(NOT_STARTED);
     expect(items.map(item => item.paperwork?.reportId)).not.toContain('armband-labels');

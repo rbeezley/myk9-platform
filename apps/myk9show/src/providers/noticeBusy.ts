@@ -44,6 +44,9 @@ export async function runNoticeAction(
     await work();
   } finally {
     setBusy(noticeId, kind, false);
+    // Release the counter once nothing is running on this notice. A Try again still waiting needs
+    // it to see it went stale, so it is kept until that last action settles too.
+    if (!running.has(noticeId)) discardCounts.delete(noticeId);
   }
 }
 

@@ -15,12 +15,12 @@ vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
 function makeQueue() {
   return {
     retryFailedMutation: vi.fn<(id: string) => Promise<void>>().mockResolvedValue(undefined),
-    discardFailedMutation: vi.fn<(id: string) => Promise<void>>().mockResolvedValue(undefined),
+    discardFailedMutation: vi.fn<(id: string) => Promise<boolean>>().mockResolvedValue(true),
   };
 }
 
 /** The queue refuses the given ids and accepts the rest. */
-function refusing(fn: (id: string) => Promise<void>, refused: string[]) {
+function refusing<T>(fn: (id: string) => Promise<T>, refused: string[]) {
   return vi.fn(async (id: string) => {
     if (refused.includes(id)) throw new Error('refused');
     return fn(id);
@@ -43,7 +43,7 @@ describe('failed write notice offline past expiry', () => {
     settleFailedWriteNotice(outcome, close, 'sync-failed:m1');
 
     expect(queue.discardFailedMutation).toHaveBeenCalledTimes(2);
-    expect(outcome).toEqual({ ok: true });
+    expect(outcome).toEqual({ ok: true, discardedCount: 2 });
     expect(close).toHaveBeenCalledTimes(1);
   });
 
@@ -135,7 +135,7 @@ describe('failed write notice that groups several writes', () => {
 
   it('a partial Discard narrows the notice to the writes still failed', async () => {
     const queue = makeQueue();
-    queue.discardFailedMutation = refusing(async () => undefined, ['m3']);
+    queue.discardFailedMutation = refusing(async () => true, ['m3']);
     const close = vi.fn();
     const narrow = vi.fn();
 
@@ -148,7 +148,7 @@ describe('failed write notice that groups several writes', () => {
 
   it('when nothing worked the notice is left as it is', async () => {
     const queue = makeQueue();
-    queue.discardFailedMutation = refusing(async () => undefined, ['m1', 'm2']);
+    queue.discardFailedMutation = refusing(async () => true, ['m1', 'm2']);
     const narrow = vi.fn();
 
     settleFailedWriteNotice(
@@ -200,7 +200,7 @@ describe('Try again online with no uplink (MYK9-2609)', () => {
     void tryAgainFailedWrites(queue, ['m1']);
     const outcome = await discardFailedWrites(queue, ['m1']);
 
-    expect(outcome).toEqual({ ok: true });
+    expect(outcome).toEqual({ ok: true, discardedCount: 1 });
     expect(queue.discardFailedMutation).toHaveBeenCalledWith('m1');
   });
 
@@ -293,5 +293,69 @@ describe('Try again online with no uplink (MYK9-2609)', () => {
     expect(work).not.toHaveBeenCalled();
     finish();
     await discard;
+  });
+});
+
+describe('Discard after Try again requeued some writes (MYK9-2609)', () => {
+  it('counts only the writes it removed and closes when the rest were requeued', async () => {
+    const queue = makeQueue();
+    queue.discardFailedMutation.mockImplementation(async id => id === 'm1');
+    const close = vi.fn();
+    const narrow = vi.fn();
+
+    const outcome = await discardFailedWrites(queue, ['m1', 'm2']);
+    settleFailedWriteNotice(outcome, close, 'sync-failed:m1', narrow);
+
+    expect(outcome).toEqual({ ok: true, discardedCount: 1 });
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(narrow).not.toHaveBeenCalled();
+  });
+
+  it('with one write requeued and one still stalled in Try again, Discard reports one removal', async () => {
+    vi.stubGlobal('navigator', { onLine: true });
+    const queue = makeQueue();
+    queue.retryFailedMutation.mockImplementation(() => new Promise<void>(() => undefined));
+    queue.discardFailedMutation.mockImplementation(async id => id === 'm2');
+
+    void tryAgainFailedWrites(queue, ['m1', 'm2']);
+    const outcome = await discardFailedWrites(queue, ['m1', 'm2']);
+
+    expect(outcome).toEqual({ ok: true, discardedCount: 1 });
+  });
+
+  it('does not count a write that was requeued when another discard failed outright', async () => {
+    const queue = makeQueue();
+    queue.discardFailedMutation.mockImplementation(async id => {
+      if (id === 'm3') throw new Error('db');
+      return id === 'm1';
+    });
+
+    const outcome = await discardFailedWrites(queue, ['m1', 'm2', 'm3']);
+
+    expect(outcome).toMatchObject({ ok: false, remainingIds: ['m3'], discardedCount: 1 });
+  });
+});
+
+describe('notice counters are released (MYK9-2609)', () => {
+  it('forgets the Discard count once the last action settles', async () => {
+    await runNoticeAction('sync-failed:c1', 'cancel', async () => {
+      expect(noticeDiscardCount('sync-failed:c1')).toBe(1);
+    });
+    expect(noticeDiscardCount('sync-failed:c1')).toBe(0);
+  });
+
+  it('keeps the count while a Try again is still pending, then releases it', async () => {
+    let release: () => void = () => undefined;
+    const retry = runNoticeAction(
+      'sync-failed:c2',
+      'action',
+      () => new Promise<void>(resolve => (release = resolve))
+    );
+    await runNoticeAction('sync-failed:c2', 'cancel', async () => undefined);
+    expect(noticeDiscardCount('sync-failed:c2')).toBe(1);
+
+    release();
+    await retry;
+    expect(noticeDiscardCount('sync-failed:c2')).toBe(0);
   });
 });

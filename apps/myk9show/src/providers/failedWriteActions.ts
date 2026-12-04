@@ -12,7 +12,14 @@ import { toast } from 'sonner';
 type FailedWriteQueue = Pick<MutationManager, 'retryFailedMutation' | 'discardFailedMutation'>;
 
 export type FailedWriteOutcome =
-  { ok: true } | { ok: false; message: string; remainingIds: string[]; resolvedIds: string[] };
+  | { ok: true; discardedCount?: number }
+  | {
+      ok: false;
+      message: string;
+      remainingIds: string[];
+      resolvedIds: string[];
+      discardedCount?: number;
+    };
 
 export const TRY_AGAIN_OFFLINE_MESSAGE = "You're offline. Try again when you're back online.";
 export const TRY_AGAIN_UNREACHABLE_MESSAGE =
@@ -44,20 +51,31 @@ function isOffline(): boolean {
   return typeof navigator !== 'undefined' && navigator.onLine === false;
 }
 
-/** Run one queue call per id and split the ids by whether their call worked. */
+/**
+ * Run one queue call per id and split the ids by whether their call worked. A call that resolves
+ * `false` found the write no longer failed (already requeued): it is resolved, but not counted
+ * in `discardedCount`.
+ */
 async function perId(
   ids: string[],
-  run: (id: string) => Promise<void>,
-  failureMessage: string
+  run: (id: string) => Promise<boolean | void>,
+  failureMessage: string,
+  countDiscards = false
 ): Promise<FailedWriteOutcome> {
   const results = await Promise.allSettled(ids.map(run));
   const remainingIds = ids.filter((_id, index) => results[index]?.status === 'rejected');
-  if (remainingIds.length === 0) return { ok: true };
+  const counted = countDiscards
+    ? {
+        discardedCount: results.filter(r => r.status === 'fulfilled' && r.value !== false).length,
+      }
+    : {};
+  if (remainingIds.length === 0) return { ok: true, ...counted };
   return {
     ok: false,
     message: failureMessage,
     remainingIds,
     resolvedIds: ids.filter(id => !remainingIds.includes(id)),
+    ...counted,
   };
 }
 
@@ -110,5 +128,5 @@ export async function discardFailedWrites(
   queue: FailedWriteQueue,
   ids: string[]
 ): Promise<FailedWriteOutcome> {
-  return perId(ids, id => queue.discardFailedMutation(id), DISCARD_FAILED_MESSAGE);
+  return perId(ids, id => queue.discardFailedMutation(id), DISCARD_FAILED_MESSAGE, true);
 }

@@ -1681,12 +1681,21 @@ describe('MutationManager', () => {
         failedAt: Date.now(),
       });
 
-      await manager.discardFailedMutation('mut-discard-failed');
+      await expect(manager.discardFailedMutation('mut-discard-failed')).resolves.toBe(true);
 
       const failed = await mockDb.getAll(REPLICATION_STORES.FAILED_MUTATIONS);
       expect(failed).toHaveLength(0);
       const pending = await mockDb.getAll(REPLICATION_STORES.PENDING_MUTATIONS);
       expect(pending).toHaveLength(0);
+    });
+
+    it('discardFailedMutation resolves false for a write that is not failed (already requeued)', async () => {
+      await mockDb.put(REPLICATION_STORES.PENDING_MUTATIONS, makeMutation({ id: 'mut-requeued' }));
+
+      await expect(manager.discardFailedMutation('mut-requeued')).resolves.toBe(false);
+
+      const pending = await mockDb.getAll(REPLICATION_STORES.PENDING_MUTATIONS);
+      expect(pending).toHaveLength(1);
     });
 
     describe('discarding a failed local-only INSERT (MYK9-922)', () => {

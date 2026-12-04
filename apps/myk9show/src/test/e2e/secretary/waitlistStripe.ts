@@ -273,9 +273,22 @@ async function fillIfShown(
 /** Pays the hosted Checkout page the browser is on, then waits for Stripe's success redirect. */
 export async function payOnStripeCheckout(page: Page): Promise<string> {
   await page.waitForURL(/^https:\/\/checkout\.stripe\.com\//, { timeout: 30_000 });
-  const email = await checkoutLocator(page, 'the Email field', EMAIL);
-  await expect(email).toBeVisible({ timeout: 30_000 });
-  await email.fill(`waitlist-journey-${Date.now()}@example.com`);
+  // A session created for a Stripe customer (the cart's `stripe-checkout` sets `customer`, whose
+  // email is the exhibitor's) shows that email as read-only text, not a textbox (MYK9-2760). So
+  // the page counts as loaded once it shows an Email field OR the card form, and the email is
+  // typed only when Checkout asks for an editable one.
+  const loaded = await checkoutLocator(page, 'the Email field or the card form', root =>
+    EMAIL(root)
+      .or(CARD_NUMBER(root))
+      .or(root.getByRole('button', { name: CARD_NAME }))
+      .or(root.getByRole('radio', { name: CARD_NAME }))
+      .first()
+  );
+  await expect(loaded).toBeAttached({ timeout: 30_000 });
+  const email = await findInCheckout(page, EMAIL, 1_000);
+  if (email && (await email.isVisible()) && (await email.isEditable())) {
+    await email.fill(`waitlist-journey-${Date.now()}@example.com`);
+  }
 
   // With dynamic payment methods the card form sits behind an accordion item. Its trigger is a
   // visually hidden button named "Pay with card" (older layouts: "Card"), so the click is

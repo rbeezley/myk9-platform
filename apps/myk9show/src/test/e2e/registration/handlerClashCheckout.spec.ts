@@ -46,8 +46,13 @@ test.use({ trace: 'retain-on-failure' });
 
 /** Unique per run, so a stale row from an earlier run can never satisfy the assertion. */
 const TYPED_HANDLER = `Clash Handler ${Date.now().toString(36)}`;
-const CLASH_QUESTION =
-  /^(Willow|Ranger) and (Willow|Ranger) are both in .+\. Who handles (Willow|Ranger)\?$/;
+/**
+ * Willow is selected first and Ranger second, so the prompt must ask about Ranger (the later dog,
+ * `findHandlerClashes`). Fixed here rather than read from the prompt under test, so a wizard that
+ * asked about the wrong dog, or wrote the name to the wrong entry, fails (MYK9-2760 review).
+ */
+const SUBJECT: ClashDogName = 'Ranger';
+const CLASH_QUESTION = /^Willow and Ranger are both in .*Buried Novice A.*\. Who handles Ranger\?$/;
 
 /** Ticks this class's chip on the dog's own tab of the Classes step. */
 async function selectClassFor(page: Page, dogName: ClashDogName) {
@@ -71,14 +76,18 @@ test.describe('Online entry: handler clash -> Stripe checkout -> entry keeps the
   test.describe.configure({ mode: 'serial' });
 
   let admin: SupabaseClient;
+  // Teardown deletes entries, so it runs only once setup has proved neither dog was entered
+  // before: a failed precondition leaves the database as it found it.
+  let prepared = false;
 
   test.beforeAll(async () => {
     admin = waitlistAdmin();
     await prepareClashJourney(admin);
+    prepared = true;
   });
 
   test.afterAll(async () => {
-    if (admin) await removeClashJourney(admin);
+    if (prepared) await removeClashJourney(admin);
   });
 
   test('a handler typed for the second dog is saved on its paid entry (MYK9-2760)', async ({
@@ -98,7 +107,6 @@ test.describe('Online entry: handler clash -> Stripe checkout -> entry keeps the
     );
     await routeStripeReturnThroughAllowedOrigin(exhibitor, 'stripe-checkout');
 
-    let subject: ClashDogName = 'Ranger';
     await test.step('the exhibitor picks both dogs and the same class for each', async () => {
       await expect(exhibitor.getByRole('heading', { name: 'Select Dogs to Enter' })).toBeVisible({
         timeout: 20_000,
@@ -120,7 +128,6 @@ test.describe('Online entry: handler clash -> Stripe checkout -> entry keeps the
       const question = clashes.locator('label').filter({ hasText: /Who handles/ });
       await expect(question).toHaveCount(1);
       await expect(question).toHaveText(CLASH_QUESTION);
-      subject = CLASH_QUESTION.exec((await question.innerText()).trim())![3] as ClashDogName;
 
       const name = clashes.getByRole('textbox');
       await expect(name).toHaveAttribute('placeholder', "Handler's name");
@@ -156,23 +163,27 @@ test.describe('Online entry: handler clash -> Stripe checkout -> entry keeps the
         expect(await journeyEntries(admin)).toHaveLength(2);
       }).toPass({ timeout: 30_000 });
       const entries = await journeyEntries(admin);
-      const typed = entries.find(entry => entry.dog_id === DOGS[subject])!;
-      const other = entries.find(entry => entry.dog_id !== DOGS[subject])!;
+      const typed = entries.find(entry => entry.dog_id === DOGS[SUBJECT]);
+      const other = entries.find(entry => entry.dog_id === DOGS.Willow);
+      expect(typed, 'Ranger has a paid entry in the class').toBeTruthy();
+      expect(other, 'Willow has a paid entry in the class').toBeTruthy();
 
-      expect(typed).toMatchObject({ handler: TYPED_HANDLER, payment_status: 'paid' });
+      expect(typed!).toMatchObject({ handler: TYPED_HANDLER, payment_status: 'paid' });
       // A typed handler is a name, not an account (MYK9-2021): no person id is invented for it.
-      expect(typed.handler_id).toBeNull();
-      expect(other.handler).not.toBe(TYPED_HANDLER);
-      expect(other.payment_status).toBe('paid');
+      expect(typed!.handler_id).toBeNull();
+      expect(other!.handler).not.toBe(TYPED_HANDLER);
+      expect(other!.payment_status).toBe('paid');
     });
 
     await test.step("the trial's Entries list shows the typed handler on that dog", async () => {
-      const row = exhibitor.getByRole('row').filter({ hasText: subject });
+      const row = exhibitor.getByRole('row').filter({ hasText: SUBJECT });
+      const willowRow = exhibitor.getByRole('row').filter({ hasText: 'Willow' });
       await expect(async () => {
         await exhibitor.goto(`/shows/${SHOW_ID}/trials/${TRIAL_ID}?tab=entries`);
         await expect(row.filter({ hasText: 'Buried' })).toContainText(TYPED_HANDLER, {
           timeout: 10_000,
         });
+        await expect(willowRow.filter({ hasText: 'Buried' })).not.toContainText(TYPED_HANDLER);
       }).toPass({ timeout: 60_000 });
     });
 

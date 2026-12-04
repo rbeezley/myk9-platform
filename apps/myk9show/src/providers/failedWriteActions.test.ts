@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { isNoticeBusy, noticeDiscardCount, runNoticeAction } from './noticeBusy';
+import { isNoticeBusy, runNoticeAction, runNoticeDiscard } from './noticeBusy';
 import { toast } from 'sonner';
 import {
   TRY_AGAIN_TIMEOUT_MS,
@@ -15,12 +15,12 @@ vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
 function makeQueue() {
   return {
     retryFailedMutation: vi.fn<(id: string) => Promise<void>>().mockResolvedValue(undefined),
-    discardFailedMutation: vi.fn<(id: string) => Promise<boolean>>().mockResolvedValue(true),
+    discardFailedMutation: vi.fn<(id: string) => Promise<void>>().mockResolvedValue(undefined),
   };
 }
 
 /** The queue refuses the given ids and accepts the rest. */
-function refusing<T>(fn: (id: string) => Promise<T>, refused: string[]) {
+function refusing(fn: (id: string) => Promise<void>, refused: string[]) {
   return vi.fn(async (id: string) => {
     if (refused.includes(id)) throw new Error('refused');
     return fn(id);
@@ -43,7 +43,7 @@ describe('failed write notice offline past expiry', () => {
     settleFailedWriteNotice(outcome, close, 'sync-failed:m1');
 
     expect(queue.discardFailedMutation).toHaveBeenCalledTimes(2);
-    expect(outcome).toEqual({ ok: true, discardedCount: 2 });
+    expect(outcome).toEqual({ ok: true });
     expect(close).toHaveBeenCalledTimes(1);
   });
 
@@ -135,7 +135,7 @@ describe('failed write notice that groups several writes', () => {
 
   it('a partial Discard narrows the notice to the writes still failed', async () => {
     const queue = makeQueue();
-    queue.discardFailedMutation = refusing(async () => true, ['m3']);
+    queue.discardFailedMutation = refusing(async () => undefined, ['m3']);
     const close = vi.fn();
     const narrow = vi.fn();
 
@@ -148,7 +148,7 @@ describe('failed write notice that groups several writes', () => {
 
   it('when nothing worked the notice is left as it is', async () => {
     const queue = makeQueue();
-    queue.discardFailedMutation = refusing(async () => true, ['m1', 'm2']);
+    queue.discardFailedMutation = refusing(async () => undefined, ['m1', 'm2']);
     const narrow = vi.fn();
 
     settleFailedWriteNotice(
@@ -172,13 +172,12 @@ describe('Try again online with no uplink (MYK9-2609)', () => {
     queue.retryFailedMutation.mockImplementation(neverResolves);
     const close = vi.fn();
 
-    const run = runNoticeAction('sync-failed:m1', 'action', () =>
+    const run = runNoticeAction('sync-failed:m1', () =>
       tryAgainFailedWrites(queue, ['m1']).then(outcome =>
         settleFailedWriteNotice(outcome, close, 'sync-failed:m1')
       )
     );
     expect(isNoticeBusy('sync-failed:m1', 'action')).toBe(true);
-    expect(isNoticeBusy('sync-failed:m1', 'cancel')).toBe(false);
 
     await vi.advanceTimersByTimeAsync(TRY_AGAIN_TIMEOUT_MS);
     await run;
@@ -200,7 +199,7 @@ describe('Try again online with no uplink (MYK9-2609)', () => {
     void tryAgainFailedWrites(queue, ['m1']);
     const outcome = await discardFailedWrites(queue, ['m1']);
 
-    expect(outcome).toEqual({ ok: true, discardedCount: 1 });
+    expect(outcome).toEqual({ ok: true });
     expect(queue.discardFailedMutation).toHaveBeenCalledWith('m1');
   });
 
@@ -213,7 +212,7 @@ describe('Try again online with no uplink (MYK9-2609)', () => {
 
     // The notice lives in the global toaster, so "navigating away" is the page unmounting while
     // the action is pending; the action holds no component state and must still settle.
-    const run = runNoticeAction('sync-failed:m9', 'action', async () => {
+    const run = runNoticeAction('sync-failed:m9', async () => {
       await tryAgainFailedWrites(queue, ['m9']);
     });
     await vi.advanceTimersByTimeAsync(TRY_AGAIN_TIMEOUT_MS);
@@ -250,112 +249,66 @@ describe('Try again online with no uplink (MYK9-2609)', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it('a Try again waiting on a dead connection turns off only itself, so Discard still runs', async () => {
-    let release: () => void = () => undefined;
-    const retry = runNoticeAction(
-      'sync-failed:d1',
-      'action',
-      () => new Promise<void>(resolve => (release = resolve))
-    );
-    expect(isNoticeBusy('sync-failed:d1', 'action')).toBe(true);
-    expect(isNoticeBusy('sync-failed:d1', 'cancel')).toBe(false);
-
-    const discarded = vi.fn();
-    let finishDiscard: () => void = () => undefined;
-    const discard = runNoticeAction('sync-failed:d1', 'cancel', () => {
-      discarded();
-      return new Promise<void>(resolve => (finishDiscard = resolve));
-    });
-    expect(discarded).toHaveBeenCalledTimes(1);
-    expect(noticeDiscardCount('sync-failed:d1')).toBe(1);
-    // A running Discard turns off both buttons.
-    expect(isNoticeBusy('sync-failed:d1', 'cancel')).toBe(true);
-    expect(isNoticeBusy('sync-failed:d1', 'action')).toBe(true);
-
-    finishDiscard();
-    release();
-    await Promise.all([retry, discard]);
-    expect(isNoticeBusy('sync-failed:d1', 'cancel')).toBe(false);
-    expect(isNoticeBusy('sync-failed:d1', 'action')).toBe(false);
-  });
-
-  it('Try again cannot start while a Discard runs', async () => {
-    let finish: () => void = () => undefined;
-    const discard = runNoticeAction(
-      'sync-failed:d3',
-      'cancel',
-      () => new Promise<void>(resolve => (finish = resolve))
-    );
-    const work = vi.fn();
-
-    await runNoticeAction('sync-failed:d3', 'action', async () => work());
-
-    expect(work).not.toHaveBeenCalled();
-    finish();
-    await discard;
-  });
-});
-
-describe('Discard after Try again requeued some writes (MYK9-2609)', () => {
-  it('counts only the writes it removed and closes when the rest were requeued', async () => {
+  it('Discard pressed during a stalled Try again waits at most the bound, then discards', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('navigator', { onLine: true });
     const queue = makeQueue();
-    queue.discardFailedMutation.mockImplementation(async id => id === 'm1');
+    queue.retryFailedMutation.mockImplementation(neverResolves);
+    const close = vi.fn();
+
+    const tryAgain = runNoticeAction('sync-failed:w1', () =>
+      tryAgainFailedWrites(queue, ['w1']).then(() => undefined)
+    );
+    const discard = runNoticeDiscard('sync-failed:w1', () =>
+      discardFailedWrites(queue, ['w1']).then(outcome =>
+        settleFailedWriteNotice(outcome, close, 'sync-failed:w1')
+      )
+    );
+    expect(isNoticeBusy('sync-failed:w1', 'cancel')).toBe(true);
+    await vi.advanceTimersByTimeAsync(TRY_AGAIN_TIMEOUT_MS - 1);
+    expect(queue.discardFailedMutation).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(1);
+    await Promise.all([tryAgain, discard]);
+
+    expect(queue.discardFailedMutation).toHaveBeenCalledWith('w1');
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(isNoticeBusy('sync-failed:w1', 'cancel')).toBe(false);
+    expect(isNoticeBusy('sync-failed:w1', 'action')).toBe(false);
+  });
+
+  it('Discard after a Try again that requeued the write closes the notice like a success', async () => {
+    const queue = makeQueue();
+    queue.discardFailedMutation.mockResolvedValue(undefined);
     const close = vi.fn();
     const narrow = vi.fn();
 
-    const outcome = await discardFailedWrites(queue, ['m1', 'm2']);
-    settleFailedWriteNotice(outcome, close, 'sync-failed:m1', narrow);
+    await runNoticeAction('sync-failed:w2', () =>
+      tryAgainFailedWrites(queue, ['w2']).then(() => undefined)
+    );
+    await runNoticeDiscard('sync-failed:w2', () =>
+      discardFailedWrites(queue, ['w2']).then(outcome => {
+        expect(outcome).toEqual({ ok: true });
+        settleFailedWriteNotice(outcome, close, 'sync-failed:w2', narrow);
+      })
+    );
 
-    expect(outcome).toEqual({ ok: true, discardedCount: 1 });
     expect(close).toHaveBeenCalledTimes(1);
     expect(narrow).not.toHaveBeenCalled();
   });
 
-  it('with one write requeued and one still stalled in Try again, Discard reports one removal', async () => {
-    vi.stubGlobal('navigator', { onLine: true });
-    const queue = makeQueue();
-    queue.retryFailedMutation.mockImplementation(() => new Promise<void>(() => undefined));
-    queue.discardFailedMutation.mockImplementation(async id => id === 'm2');
-
-    void tryAgainFailedWrites(queue, ['m1', 'm2']);
-    const outcome = await discardFailedWrites(queue, ['m1', 'm2']);
-
-    expect(outcome).toEqual({ ok: true, discardedCount: 1 });
-  });
-
-  it('does not count a write that was requeued when another discard failed outright', async () => {
-    const queue = makeQueue();
-    queue.discardFailedMutation.mockImplementation(async id => {
-      if (id === 'm3') throw new Error('db');
-      return id === 'm1';
-    });
-
-    const outcome = await discardFailedWrites(queue, ['m1', 'm2', 'm3']);
-
-    expect(outcome).toMatchObject({ ok: false, remainingIds: ['m3'], discardedCount: 1 });
-  });
-});
-
-describe('notice counters are released (MYK9-2609)', () => {
-  it('forgets the Discard count once the last action settles', async () => {
-    await runNoticeAction('sync-failed:c1', 'cancel', async () => {
-      expect(noticeDiscardCount('sync-failed:c1')).toBe(1);
-    });
-    expect(noticeDiscardCount('sync-failed:c1')).toBe(0);
-  });
-
-  it('keeps the count while a Try again is still pending, then releases it', async () => {
-    let release: () => void = () => undefined;
-    const retry = runNoticeAction(
-      'sync-failed:c2',
-      'action',
-      () => new Promise<void>(resolve => (release = resolve))
+  it('Try again cannot start while a Discard is pending', async () => {
+    let finish: () => void = () => undefined;
+    const discard = runNoticeDiscard(
+      'sync-failed:w3',
+      () => new Promise<void>(resolve => (finish = resolve))
     );
-    await runNoticeAction('sync-failed:c2', 'cancel', async () => undefined);
-    expect(noticeDiscardCount('sync-failed:c2')).toBe(1);
+    const work = vi.fn(async () => undefined);
 
-    release();
-    await retry;
-    expect(noticeDiscardCount('sync-failed:c2')).toBe(0);
+    await runNoticeAction('sync-failed:w3', work);
+
+    expect(work).not.toHaveBeenCalled();
+    finish();
+    await discard;
   });
 });

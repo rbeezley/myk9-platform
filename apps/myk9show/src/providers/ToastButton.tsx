@@ -7,7 +7,7 @@ import { isNoticeBusy, subscribeNoticeBusy } from './noticeBusy';
  * after its own `cancel` button's click no matter what, and after an `action` click unless the
  * handler prevents it; a notice that must stay open after a refused or failed choice passes these
  * as elements instead, wearing sonner's own button attributes so they look the same.
- * With a `noticeId` the button is off while its own action runs, and Try again also while a Discard runs.
+ * With a `noticeId` Try again is off while any action of that notice runs; Discard is off once pressed.
  */
 export function ToastButton({
   kind,

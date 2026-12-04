@@ -464,7 +464,7 @@ describe('ReplicationSyncProvider: answering a class-status conflict (MYK9-1993)
     hoisted.resolveClassConflict.mockReset().mockResolvedValue(true);
     vi.mocked(mutationManager.sendRowNow).mockReset().mockResolvedValue([]);
     vi.mocked(mutationManager.getFailedMutations).mockReset().mockResolvedValue([]);
-    vi.mocked(mutationManager.discardFailedMutation).mockReset().mockResolvedValue(true);
+    vi.mocked(mutationManager.discardFailedMutation).mockReset().mockResolvedValue(undefined);
     vi.mocked(mutationManager.discardPendingMutationsForRow)
       .mockReset()
       .mockResolvedValue(undefined);

@@ -447,7 +447,7 @@ describe('ReplicationSyncProvider — replication:sync-failed listener', () => {
     });
   });
 
-  it('Try again is off while it runs, Discard stays on, and Try again is back on if it fails (MYK9-2359, MYK9-2609)', async () => {
+  it('Try again and Discard are both off while either runs, and back on if it fails (MYK9-2359)', async () => {
     let failRetry: (err: Error) => void = () => {};
     retryFailedMutationMock.mockImplementationOnce(
       () =>
@@ -475,6 +475,7 @@ describe('ReplicationSyncProvider — replication:sync-failed listener', () => {
       tryAgain.click();
     });
     expect(tryAgain.disabled).toBe(true);
+    // Discard stays pressable: it waits for this Try again (MYK9-2609).
     expect(discard.disabled).toBe(false);
 
     await act(async () => {

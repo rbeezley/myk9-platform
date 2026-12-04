@@ -107,11 +107,7 @@ export function ScoresNotSentRowCard({ row }: { row: ScoresNotSentRow }) {
         confirmLabel="Remove score"
         cancelLabel="Keep it"
         destructive
-        onConfirm={() =>
-          void act(row.removeIds, async id => {
-            await mutationManager.discardFailedMutation(id);
-          })
-        }
+        onConfirm={() => void act(row.removeIds, id => mutationManager.discardFailedMutation(id))}
       />
     </li>
   );

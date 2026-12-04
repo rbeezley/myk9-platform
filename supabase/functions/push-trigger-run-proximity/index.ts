@@ -109,7 +109,7 @@ handle<WebhookPayload>(
       pending
     );
     const dogNameByDogId = new Map<string, string>();
-    const entryById = new Map<string, { dogId: string; armband: number | null }>();
+    const entryById = new Map<string, { dogId: string; armband: string | null }>();
 
     for (const raw of entryRows) {
       const entry = raw as unknown as WatchableEntryRow;
@@ -120,7 +120,7 @@ handle<WebhookPayload>(
     // Favorites are keyed by (user, show, armband) — the at-show mirror that
     // lets a non-owner watch a dog. Only armbands still in this queue matter.
     const queueArmbands = pending
-      .map(p => p.armband)
+      .map(p => p.favoriteArmband)
       .filter((armband): armband is number => armband !== null);
     const favoriteArmbandsByAuthUser = new Map<string, Set<number>>();
 

@@ -5,12 +5,13 @@ import {
 } from '@/services/observability/showDayProblem';
 
 /**
- * Score unit (entry) -> when this device first saw it unsent WHILE online and reachable.
+ * Score unit (entry) -> when this device first saw the NEWEST version of that score unsent
+ * WHILE online and reachable.
  * The clock is online time only (owner decision 2026-11-28: "10 minutes while online"): a
  * judge who scored offline for an hour and reconnects starts at zero, and the owner of this
  * map drops it whenever the device goes offline, so a flaky link also restarts the clock.
  */
-export type OnlineUnsentClock = Map<string, { showId: string; since: number }>;
+export type OnlineUnsentClock = Map<string, { showId: string; mutationId: string; since: number }>;
 
 /**
  * The shows with a score unsent for more than 10 minutes of online time (MYK9-2402). Waiting and
@@ -30,8 +31,12 @@ export function showsWithStuckScores(
     if (score.state === 'superseded' || !score.showId) continue;
     live.add(score.entryId);
     let tracked = clock.get(score.entryId);
-    if (!tracked || tracked.showId !== score.showId) {
-      tracked = { showId: score.showId, since: now };
+    // The clock belongs to the newest unsent version (its mutation id), so a replacement score
+    // for the same dog never inherits the timer of the one it replaced, even when no read saw
+    // the queue empty in between (a suspended tab).
+    const mutationId = score.mutation.id;
+    if (!tracked || tracked.showId !== score.showId || tracked.mutationId !== mutationId) {
+      tracked = { showId: score.showId, mutationId, since: now };
       clock.set(score.entryId, tracked);
     }
     if (now - tracked.since > SCORE_STUCK_AFTER_MS) shows.add(score.showId);

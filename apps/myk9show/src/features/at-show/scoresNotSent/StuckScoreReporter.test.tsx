@@ -34,13 +34,14 @@ const MINUTE = 60_000;
 function score(
   showId: string | undefined,
   entryId: string,
-  state: UnsentScore['state'] = 'waiting'
+  state: UnsentScore['state'] = 'waiting',
+  mutationId = `m-${entryId}`
 ): UnsentScore {
   return {
     entryId,
     showId,
     entry: undefined,
-    mutation: { timestamp: START - 3 * 60 * MINUTE } as UnsentScore['mutation'],
+    mutation: { id: mutationId, timestamp: START - 3 * 60 * MINUTE } as UnsentScore['mutation'],
     state,
     retryIds: [],
     removeIds: [],
@@ -83,6 +84,17 @@ describe('showsWithStuckScores (MYK9-2402)', () => {
     showsWithStuckScores(work, clock, START);
 
     expect([...showsWithStuckScores(work, clock, START + 11 * MINUTE)]).toEqual(['show-a']);
+  });
+
+  it('a replacement score for the same dog starts its own clock, with no empty read between', () => {
+    const clock: OnlineUnsentClock = new Map();
+    showsWithStuckScores(workOf(score('show-a', 'e1', 'waiting', 'm-old')), clock, START);
+
+    // Eight minutes later the newest version is a different mutation; the old timer is not inherited.
+    const replaced = workOf(score('show-a', 'e1', 'waiting', 'm-new'));
+    expect([...showsWithStuckScores(replaced, clock, START + 8 * MINUTE)]).toEqual([]);
+    expect([...showsWithStuckScores(replaced, clock, START + 11 * MINUTE)]).toEqual([]);
+    expect([...showsWithStuckScores(replaced, clock, START + 18 * MINUTE + 1)]).toEqual(['show-a']);
   });
 
   it('stops counting a score that left the queue', () => {

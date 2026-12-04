@@ -547,4 +547,68 @@ BEGIN
 END;
 $$;
 
+-- The shared judge predicate (private.can_judge_score_show), the one ringside_update_entry and the
+-- report both call. The trial is live again. A class-scoped question (ringside_update_entry's
+-- shape) answers true only for an assignment to exactly that class: K yes for F2, no for F1;
+-- J yes for F1, no for F2; N (no assignment) never.
+UPDATE public.trials SET deleted_at = NULL WHERE id = '00000000-0000-0000-0000-0000002402e1';
+SELECT pg_temp.act_as('00000000-0000-0000-0000-0000002402b5');
+SET LOCAL ROLE authenticated;
+DO $$
+BEGIN
+  IF NOT private.can_judge_score_show('00000000-0000-0000-0000-0000002402d1', '00000000-0000-0000-0000-0000002402f2')
+     OR private.can_judge_score_show('00000000-0000-0000-0000-0000002402d1', '00000000-0000-0000-0000-0000002402f1') THEN
+    RAISE EXCEPTION 'FAIL MYK9-2402: the class-only judge is not scoped to exactly their class';
+  END IF;
+END;
+$$;
+RESET ROLE;
+SELECT pg_temp.act_as('00000000-0000-0000-0000-0000002402b3');
+SET LOCAL ROLE authenticated;
+DO $$
+BEGIN
+  IF NOT private.can_judge_score_show('00000000-0000-0000-0000-0000002402d1', '00000000-0000-0000-0000-0000002402f1')
+     OR private.can_judge_score_show('00000000-0000-0000-0000-0000002402d1', '00000000-0000-0000-0000-0000002402f2') THEN
+    RAISE EXCEPTION 'FAIL MYK9-2402: the show judge is not scoped to exactly their class';
+  END IF;
+END;
+$$;
+RESET ROLE;
+
+-- N has no judge assignment: refused by the helper, in both shapes, and by the report. Then N gets
+-- a trial-only assignment (no class, no show_id): still refused, as ringside_update_entry and
+-- get_my_judge_assigned_show_ids() both refuse it.
+SELECT pg_temp.act_as('00000000-0000-0000-0000-0000002402b2');
+SET LOCAL ROLE authenticated;
+DO $$
+BEGIN
+  IF private.can_judge_score_show('00000000-0000-0000-0000-0000002402d1')
+     OR private.can_judge_score_show('00000000-0000-0000-0000-0000002402d1', '00000000-0000-0000-0000-0000002402f1') THEN
+    RAISE EXCEPTION 'FAIL MYK9-2402: a judge with no assignment can score';
+  END IF;
+END;
+$$;
+RESET ROLE;
+INSERT INTO public.judge_assignments (person_id, show_id, trial_id, class_id, status, confirmed_at)
+VALUES ('00000000-0000-0000-0000-0000002402a2', NULL, '00000000-0000-0000-0000-0000002402e1', NULL,
+        'confirmed', now());
+SELECT pg_temp.act_as('00000000-0000-0000-0000-0000002402b2');
+SET LOCAL ROLE authenticated;
+DO $$
+BEGIN
+  IF private.can_judge_score_show('00000000-0000-0000-0000-0000002402d1') THEN
+    RAISE EXCEPTION 'FAIL MYK9-2402: a trial-only assignment can score at the show';
+  END IF;
+  PERFORM public.report_show_day_problem('score_stuck', '00000000-0000-0000-0000-0000002402d1');
+  RAISE EXCEPTION 'FAIL MYK9-2402: a judge with only a trial assignment reported for the show';
+EXCEPTION WHEN insufficient_privilege THEN NULL;
+END;
+$$;
+RESET ROLE;
+DO $$
+BEGIN
+  RAISE NOTICE 'PASS MYK9-2402 the shared judge predicate: class-scoped for scoring, show-wide for the report, no trial-only grant';
+END;
+$$;
+
 ROLLBACK;

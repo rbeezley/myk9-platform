@@ -235,3 +235,49 @@ describe('buildReportPaperworkDescriptor: the results sheet fingerprints only th
     );
   });
 });
+
+describe('buildReportPaperworkDescriptor: result finality (MYK9-2763)', () => {
+  const POSTED = '2026-12-04T10:00:00Z';
+  const INITIALLED = '2026-12-04T11:00:00Z';
+  const scored = mapReplicatedEntryToDbRow(
+    {
+      id: 'entry-1',
+      classId: 'class-1',
+      dogId: 'dog-1',
+      showId: 'show-1',
+      armband: '200',
+      isScored: true,
+      resultStatus: 'qualified',
+      finalPlacement: 1,
+    } as unknown as ReplicatedEntry,
+    { dog: null }
+  ) as unknown as DbEntry;
+  const fingerprint = (reportId: string, stamps: Partial<DbClass>) =>
+    buildReportPaperworkDescriptor({
+      assignedJudges: [],
+      reportId,
+      scope: SCOPE,
+      classes: [{ ...CLASS, ...stamps } as DbClass],
+      entries: [scored],
+    })?.fingerprint;
+
+  it('a results sheet printed preliminary goes stale when the judge initials, and again after Undo', () => {
+    const preliminary = fingerprint('results-sheet', { results_released_at: POSTED });
+    const final = fingerprint('results-sheet', {
+      results_released_at: POSTED,
+      judge_signed_off_at: INITIALLED,
+    });
+    const undone = fingerprint('results-sheet', {
+      results_released_at: POSTED,
+      judge_signed_off_at: null,
+    });
+    expect(final).not.toBe(preliminary);
+    expect(undone).toBe(preliminary);
+  });
+
+  it('result labels, which print no title, ignore finality', () => {
+    expect(
+      fingerprint('result-labels', { results_released_at: POSTED, judge_signed_off_at: INITIALLED })
+    ).toBe(fingerprint('result-labels', { results_released_at: POSTED }));
+  });
+});

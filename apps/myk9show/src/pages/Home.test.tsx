@@ -162,8 +162,10 @@ describe('Home', () => {
   });
 
   // MYK9-2765: the page names no rate, never reads it, and says nothing about check or cash.
-  it('states a small service fee with no rate, no check or cash line, and no fee read', () => {
+  it('states a small service fee with no rate, no check or cash line, and no fee read', async () => {
     render(<Home />);
+    // A fee read would go through a dynamic import, so let pending imports settle first.
+    await new Promise(resolve => setTimeout(resolve, 50));
     const pricing = screen.getByRole('region', { name: 'What it costs' });
     expect(pricing).toHaveTextContent('Exhibitors pay a small service fee when they enter online.');
     expect(within(pricing).getByText('A small service fee')).toBeInTheDocument();

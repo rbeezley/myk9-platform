@@ -233,13 +233,19 @@ export function useLauncherRows(
     [records]
   );
 
+  // Which heading each action row sits under, for the typed results.
+  const actionGroup = useMemo(
+    () =>
+      new Map(
+        groups.flatMap(group =>
+          group.rows.map(row => [row.id, { id: group.id, heading: group.heading }] as const)
+        )
+      ),
+    [groups]
+  );
+
   const results = useMemo<LauncherGroupData[]>(() => {
     if (!search.trim()) return [];
-    const actionGroup = new Map<string, { id: string; heading: string }>();
-    for (const group of groups) {
-      for (const row of group.rows)
-        actionGroup.set(row.id, { id: group.id, heading: group.heading });
-    }
     const ranked = rankLauncherRows(
       [...groups.flatMap(group => group.rows), ...contextual, ...places, ...recordRows],
       search
@@ -247,7 +253,7 @@ export function useLauncherRows(
     return groupRankedRows(ranked, row =>
       row.kind === 'data' ? RECORDS_GROUP : (actionGroup.get(row.id) ?? GO_TO_GROUP)
     ).map(({ group, rows }) => ({ id: group.id, heading: group.heading, rows }));
-  }, [contextual, groups, places, recordRows, search]);
+  }, [actionGroup, contextual, groups, places, recordRows, search]);
 
   return { groups, results };
 }

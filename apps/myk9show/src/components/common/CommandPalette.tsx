@@ -7,8 +7,7 @@ import { isApplePlatform } from './shortcutKeyLabels';
 import { cn } from '@/lib/utils';
 import { launcherArrowTarget, launcherLayout } from '@/features/command-menu/launcherModel';
 import { useLauncherRows } from './launcher/useLauncherRows';
-import { LauncherBrowse, LAUNCHER_HEADING_CLASS } from './launcher/LauncherBrowse';
-import { LauncherRow } from './launcher/LauncherRow';
+import { LauncherBrowse, LauncherGroup } from './launcher/LauncherBrowse';
 import { useSheetDragDismiss } from './launcher/useSheetDragDismiss';
 
 interface CommandPaletteProps {
@@ -217,16 +216,11 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandP
                 {results.length > 0 && (
                   <div data-testid="launcher-results">
                     {results.map(group => (
-                      <Command.Group
+                      <LauncherGroup
                         key={group.id}
-                        heading={group.heading}
-                        className={LAUNCHER_HEADING_CLASS}
-                        data-testid={`launcher-result-group-${group.id}`}
-                      >
-                        {group.rows.map(row => (
-                          <LauncherRow key={row.id} row={row} />
-                        ))}
-                      </Command.Group>
+                        group={group}
+                        testIdPrefix="launcher-result-group"
+                      />
                     ))}
                   </div>
                 )}

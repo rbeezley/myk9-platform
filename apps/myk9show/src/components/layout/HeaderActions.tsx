@@ -2,6 +2,7 @@ import { useLocation } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { isApplePlatform } from '@/components/common/shortcutKeyLabels';
 import { useCurrentActions } from '@/features/actions/useCurrentActions';
 import { headerShowsActions } from '@/features/actions/actionGroups';
 import { ActionableBadge } from '@/features/actions/ActionableBadge';
@@ -45,7 +46,7 @@ export function HeaderActions({ onOpen, open = false, shortcutHint }: HeaderActi
       onClick={onOpen}
       aria-haspopup="dialog"
       aria-expanded={open}
-      aria-keyshortcuts={shortcutHint.startsWith('⌘') ? 'Meta+K' : 'Control+K'}
+      aria-keyshortcuts={isApplePlatform() ? 'Meta+K' : 'Control+K'}
       className={cn(
         // A 14px magnifier and a tight gap keep the phone button under 80px (header-wordmark-fits).
         'relative min-h-11 min-w-11 gap-0.5 px-1 text-xs sm:min-h-11 sm:gap-1 sm:px-3 sm:text-sm [&_svg]:size-3.5 md:[&_svg]:size-4',

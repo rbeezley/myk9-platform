@@ -3,7 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthContext } from '@/hooks/useAuthContext';
-import { productVersion, buildReference } from '@/config/appVersion';
+import { formattedBuildLabel } from '@/config/appVersion';
 import { UserRole } from '@/types/auth-types';
 import { buildDiagnosticBundle } from '../support/supportDiagnostics';
 import { supportTicketKeys } from '../support/useSupportTickets';
@@ -154,7 +154,7 @@ export function useSaveMockNote() {
           databaseUserId: userWithRoles?.databaseUserId ?? null,
           role: userWithRoles?.roles[0] ?? UserRole.EXHIBITOR,
           route: `${location.pathname}${location.search}`,
-          appVersion: buildReference ? `${productVersion} (${buildReference})` : productVersion,
+          appVersion: formattedBuildLabel,
           online: typeof navigator === 'undefined' ? null : navigator.onLine,
           mockTest: mockMarkFor(vars.target),
         }),

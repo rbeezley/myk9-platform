@@ -1,3 +1,4 @@
+import type React from 'react';
 import { createDatabaseError } from '@/services/database/databaseError';
 import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
@@ -42,6 +43,14 @@ vi.mock('@/store/messageStore', () => ({
   ) => selector({ getOrCreateThread: vi.fn(), sendMessage: vi.fn() }),
 }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+// The finished class's shared results read (MYK9-2693) is covered by its own tests.
+vi.mock('../cockpit/FocusedClassResultsData', () => ({
+  FocusedClassResultsDataProvider: ({ children }: { children: React.ReactNode }) => children,
+}));
+// A finished class's scores and post bar (MYK9-2693) are covered in FocusedClassResults.test.tsx.
+vi.mock('../cockpit/FocusedClassResults', () => ({
+  FocusedClassResults: () => <div data-testid="focused-class-results" />,
+}));
 // jsdom has no layout: the cockpit splits on its own measured width (cockpitSplit.ts), so a test
 // sets the width it would measure. Null (unmeasured) is the stacked layout.
 const cockpitWidth = vi.hoisted(() => ({ value: null as number | null }));
@@ -505,7 +514,7 @@ describe('ShowDeskPanel cockpit', () => {
     );
   });
 
-  it('opens Results from the close-out attention pill (MYK9-1727)', () => {
+  it('opens Finish from the close-out attention pill (MYK9-1727, MYK9-2693)', () => {
     render(
       <ShowDeskPanel
         show={show}
@@ -527,7 +536,7 @@ describe('ShowDeskPanel cockpit', () => {
     );
 
     const link = screen.getAllByRole('link', { name: /close out 1 result/i })[0];
-    expect(link).toHaveAccessibleName('Close out 1 result, opens Results');
+    expect(link).toHaveAccessibleName('Close out 1 result, opens Finish');
     expect(link?.getAttribute('href')).toMatch(
       /^\/shows\/show-1\/results\?returnTo=[^#]+#finish-the-show$/
     );

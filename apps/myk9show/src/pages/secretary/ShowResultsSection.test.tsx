@@ -29,7 +29,7 @@ it('opens Show Stats from managed Results and returns to the same Results filter
   fireEvent(window, new Event('offline'));
   expect(screen.getByRole('status')).toHaveTextContent('Show Stats needs a connection');
   expect(screen.queryByText('Existing statistics view')).not.toBeInTheDocument();
-  const back = screen.getByRole('link', { name: 'Back to Results' });
+  const back = screen.getByRole('link', { name: 'Back to Finish' });
   expect(back).toHaveAttribute('href', '/shows/show-1/results?status=ready');
   await user.click(back);
   expect(await screen.findByText('Managed results')).toBeInTheDocument();

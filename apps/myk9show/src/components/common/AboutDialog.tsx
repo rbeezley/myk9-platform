@@ -7,7 +7,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from '@/components/ui/dialog/dialog';
-import { productVersion, formattedBuildLabel } from '@/config/appVersion';
+import { formattedBuildLabel } from '@/config/appVersion';
 import { applyPwaUpdate, checkForPwaUpdate, onUpdateAvailable } from '@/services/pwa/pwaUpdate';
 
 interface AboutDialogProps {
@@ -70,7 +70,7 @@ export const AboutDialog: React.FC<AboutDialogProps> = ({ open, onOpenChange }) 
               alt="myK9Show logo"
               width="72"
               height="72"
-              className="h-full w-full object-contain dark:brightness-150 dark:saturate-50"
+              className="h-full w-full object-contain"
             />
           </div>
           <DialogTitle className="text-2xl font-bold text-center">myK9Show</DialogTitle>
@@ -80,8 +80,7 @@ export const AboutDialog: React.FC<AboutDialogProps> = ({ open, onOpenChange }) 
         </DialogHeader>
 
         <div className="text-center space-y-1">
-          <p className="text-sm text-muted-foreground">Version {productVersion}</p>
-          <p className="text-xs text-muted-foreground">Build: {formattedBuildLabel}</p>
+          <p className="text-sm text-muted-foreground">Build: {formattedBuildLabel}</p>
         </div>
 
         <UpdateRow status={status} onCheck={handleCheck} onApply={handleApply} />

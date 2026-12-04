@@ -86,6 +86,22 @@ describe('submitShowRegistration', () => {
     );
   });
 
+  it('sends a null handler name, with the id kept, for the Owner placeholder (MYK9-2753)', async () => {
+    const params = makeParams({
+      handlerAssignments: {
+        'dog-1|class-1': { handlerId: 'owner-1', handlerName: 'Owner', isOwner: true },
+      },
+    });
+
+    await submitShowRegistration(params);
+
+    expect(params.deps.submitShowEntries).toHaveBeenCalledWith(
+      expect.objectContaining({
+        entries: [expect.objectContaining({ handlerId: 'owner-1', handlerName: null })],
+      })
+    );
+  });
+
   it('throws when called without a payment method', async () => {
     const params = makeParams({ paymentMethod: undefined });
 

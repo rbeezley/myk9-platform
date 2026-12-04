@@ -17,7 +17,9 @@ describe('anonGrantsCheck — exact applied ACL drift', () => {
     // 88 became 73 when MYK9-466 revoked anon's 15 entries columns; the live database
     // held classes 51, judge_assignments 10, dogs 5, people 4, platform_settings 3 on
     // 2026-10-16.
-    expect(check.detail).toContain('73 column grants');
+    // 73 -> 74: platform_settings.premium_included (MYK9-2598).
+    // 74 -> 75: classes.judge_signed_off_at (MYK9-2709, MYK9-2746).
+    expect(check.detail).toContain('75 column grants');
   });
 
   it('fails when a table not on the allowlist gains an anon grant', () => {
@@ -68,13 +70,29 @@ describe('anonGrantsCheck — exact applied ACL drift', () => {
   });
 
   it('fails when a scent-work hide column is granted to anon', () => {
-    for (const column of ['num_hides', 'has_blank', 'hides_known']) {
+    for (const column of ['num_hides', 'has_blank', 'hides_known', 'judge_signed_off_by']) {
       const grants = anonGrants();
       grants.columns.push({ name: 'classes', column, privs: 'r' });
       const check = anonGrantsCheck(grants, PROBED_AT);
       expect(check.status).toBe('fail');
       expect(check.detail).toContain(`unexpected column grant classes.${column}`);
     }
+  });
+
+  it('accepts classes.judge_signed_off_at, granted on purpose by MYK9-2709', () => {
+    const check = anonGrantsCheck(anonGrants(), PROBED_AT);
+    expect(check.status).toBe('ok');
+    expect(check.detail).not.toContain('judge_signed_off_at');
+  });
+
+  it('fails when classes.judge_signed_off_at disappears', () => {
+    const grants = anonGrants();
+    grants.columns = grants.columns.filter(
+      row => !(row.name === 'classes' && row.column === 'judge_signed_off_at')
+    );
+    const check = anonGrantsCheck(grants, PROBED_AT);
+    expect(check.status).toBe('fail');
+    expect(check.detail).toContain('missing anon column grant classes.judge_signed_off_at');
   });
 
   it('fails when an expected classes column grant disappears', () => {

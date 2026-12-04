@@ -117,7 +117,7 @@ describe("judge's end-of-day sign-off (MYK9-1030)", () => {
       a => a.id === 'collect-judge-signature'
     );
     expect(collect).toMatchObject({ label: "Collect judge's initials", createsAttention: true });
-    expect(collect?.href).toBe('/shows/show-1/results?trialId=trial-1&classId=c2');
+    expect(collect?.href).toBe('/shows/show-1/results#judge-days');
   });
 
   it("counts each class's initials once in the Needs attention strip (MYK9-1727)", () => {
@@ -273,7 +273,7 @@ describe("judge's end-of-day sign-off (MYK9-1030)", () => {
         paperwork: [],
         registryId: 'AKC',
       }).find(item => item.id === 'judge-signature')
-    ).toMatchObject({ state: 'todo', detail: 'Judge initials at end of day' });
+    ).toMatchObject({ state: 'todo', detail: 'Judge initials at end of day, on Finish' });
 
     const tree = build({
       trials: [trial('trial-1', SATURDAY)],

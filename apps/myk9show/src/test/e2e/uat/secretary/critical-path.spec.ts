@@ -13,6 +13,7 @@ import {
   watchBrowserHealth,
   writeUatFinding,
 } from '../shared/artifacts';
+import { launcherOption, launcherPageOption } from '../../helpers/actionsMenu';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -147,14 +148,15 @@ test.describe('Phase 1 UAT - Secretary critical path', () => {
 
     const actions = page.getByTestId('header-actions-trigger');
     await actions.click();
-    await expect(page.getByTestId('header-action-show-add-mail-in-entry')).toBeVisible();
-    await expect(page.getByTestId('header-action-page-export-entries')).toBeVisible();
-    await expect(page.getByTestId('header-action-show-tool-late-entry')).toBeVisible();
-    await expect(page.getByTestId('header-action-show-tool-entry-list-check-in')).toBeVisible();
+    // The show's own "Add entry": not the exhibitor's "Add entry for my dog", not Create new's.
+    await expect(launcherPageOption(page, /^Add entry$/)).toBeVisible();
+    await expect(launcherOption(page, /^Export CSV/)).toBeVisible();
+    await expect(launcherOption(page, /^Add late entry/)).toBeVisible();
+    await expect(launcherOption(page, /^Check-in desk/)).toBeVisible();
     // A link to the page you are on is not an action.
-    await expect(page.getByTestId('header-action-show-open-entry-management')).toHaveCount(0);
-    await expect(page.getByTestId('header-action-show-tool-entry-list-waitlist')).toBeVisible();
-    await page.getByTestId('header-action-show-tool-entry-list-waitlist').click();
+    await expect(launcherOption(page, /^Open Entry Forms/)).toHaveCount(0);
+    await expect(launcherOption(page, /^Waitlist/)).toBeVisible();
+    await launcherOption(page, /^Waitlist/).click();
 
     // The list opens as its own titled view, with the way back.
     await expect(page.getByText(/Waitlist settings:/)).toBeVisible();

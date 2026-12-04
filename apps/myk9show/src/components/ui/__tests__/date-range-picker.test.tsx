@@ -74,8 +74,15 @@ describe('DateRangePicker', () => {
     await user.click(screen.getByRole('button', { name: /select date range/i }));
     await user.click(screen.getByRole('button', { name: /select may to june/i }));
 
-    expect(onStartDateChange).toHaveBeenCalledWith(new Date(2026, 4, 11, 8, 0, 0, 0));
-    expect(onEndDateChange).toHaveBeenCalledWith(new Date(2026, 5, 5, 23, 59, 0, 0));
+    // MYK9-2679: each change also reports the day clicked and the time typed, apart.
+    expect(onStartDateChange).toHaveBeenCalledWith(new Date(2026, 4, 11, 8, 0, 0, 0), {
+      day: '2026-05-11',
+      time: '08:00',
+    });
+    expect(onEndDateChange).toHaveBeenCalledWith(new Date(2026, 5, 5, 23, 59, 0, 0), {
+      day: '2026-06-05',
+      time: '23:59',
+    });
   });
 
   it('keeps the start and end dates when both dates are in the same month', async () => {
@@ -93,8 +100,14 @@ describe('DateRangePicker', () => {
     await user.click(screen.getByRole('button', { name: /select date range/i }));
     await user.click(screen.getByRole('button', { name: /select may range/i }));
 
-    expect(onStartDateChange).toHaveBeenCalledWith(new Date(2026, 4, 11, 8, 0, 0, 0));
-    expect(onEndDateChange).toHaveBeenCalledWith(new Date(2026, 4, 13, 17, 0, 0, 0));
+    expect(onStartDateChange).toHaveBeenCalledWith(new Date(2026, 4, 11, 8, 0, 0, 0), {
+      day: '2026-05-11',
+      time: '08:00',
+    });
+    expect(onEndDateChange).toHaveBeenCalledWith(new Date(2026, 4, 13, 17, 0, 0, 0), {
+      day: '2026-05-13',
+      time: '17:00',
+    });
   });
 
   it('explains the range order, continuous panes, and month navigation accessibly', async () => {
@@ -265,7 +278,10 @@ describe('DateRangePicker', () => {
     await user.type(startField, '930');
     expect(onStartDateChange).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Done' }));
-    expect(onStartDateChange).toHaveBeenCalledWith(new Date(2026, 4, 11, 9, 30, 0, 0));
+    expect(onStartDateChange).toHaveBeenCalledWith(new Date(2026, 4, 11, 9, 30, 0, 0), {
+      day: '2026-05-11',
+      time: '09:30',
+    });
     expect(onEndDateChange).not.toHaveBeenCalled();
   });
 

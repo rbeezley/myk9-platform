@@ -167,10 +167,13 @@ describe('ShowCloseoutSummary labels', () => {
       />
     );
 
-    const tile = screen.getByRole('group', { name: 'Pulled or withdrawn entries' });
-    expect(within(tile).getByText('0')).toBeInTheDocument();
+    const tile = screen.getByRole('group', { name: 'Entries not running' });
+    // MYK9-2752: the tile counts what its line lists.
+    expect(within(tile).getByText('2')).toBeInTheDocument();
     expect(within(tile).getByText('2 removed by the secretary')).toBeInTheDocument();
-    expect(await screen.findByText('2 removed by the secretary · 0 review')).toBeInTheDocument();
+    expect(
+      await screen.findByText('2 removed by the secretary · 0 refund review')
+    ).toBeInTheDocument();
     expect(
       screen.getByText(/2 removed by the secretary:\s*\$60\.00 marked refunded\./)
     ).toBeInTheDocument();

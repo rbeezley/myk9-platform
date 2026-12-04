@@ -92,8 +92,8 @@ On your own, at your own pace, over a few days.
 ### Task 6. Change something
 
 - 6.1 Move one mail-in dog up to another class. _You should see_ the dog in the new class and gone from the old one.
-- 6.2 Withdraw one dog from the full class, as if the dog came into season. _You should see_ the dog marked withdrawn, and a place open in the class.
-- 6.3 Give the open place to the waitlisted dog. As the exhibitor, take the place and pay with the test card. _You should see_ the dog in the class, paid, with an armband number.
+- 6.2 Withdraw one dog from the full class, as if the dog came into season. _You should see_ the dog marked withdrawn, and the class one short of its limit, with 1 spot open on the waitlist.
+- 6.3 Give the open place to the waitlisted dog. As the exhibitor, take the place and pay with the test card. The app may have offered it already. If so, carry on as the exhibitor. _You should see_ the dog in the class, paid, with an armband number.
 - 6.4 Withdraw one of the exhibitor's paid online entries and decide its refund. _You should see_ the refund on the form, and the exhibitor's own page saying withdrawn and refunded.
 - 6.5 Change the judge on one class the online exhibitor is entered in. _You should see_ an email in the second inbox naming the new judge.
 - 6.6 Make each change that really happened at the past show, from your list. _You should see_ each one done. Write down any the app could not do.

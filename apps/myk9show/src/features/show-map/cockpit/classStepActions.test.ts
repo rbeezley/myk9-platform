@@ -18,7 +18,6 @@ const context = (
   paperwork,
   canManageShow,
   scoringHref: '/scoring/c1',
-  resultsHref: '/results/c1',
   secretaryOnlyReason,
 });
 const itemsFor = (paperwork: SecretaryCockpitPaperwork[]) =>
@@ -52,9 +51,10 @@ describe('resolveClassStepAction', () => {
     expect(byId('class-started', context(paperwork, false))).toBeNull();
   });
 
-  it('links scoring to paper scoring and the signature to Results', () => {
+  it('links scoring to paper scoring, and keeps the signature status only (MYK9-2693)', () => {
     expect(byId('scoring-complete')).toMatchObject({ kind: 'link', href: '/scoring/c1' });
-    expect(byId('judge-signature')).toMatchObject({ kind: 'link', href: '/results/c1' });
+    // Initials are recorded once per judge per day on Results, not from a class (decision 2).
+    expect(byId('judge-signature')).toBeNull();
   });
 
   it('blocks paper scoring, with the reason and no link, for a manager who is not the trial secretary (MYK9-1802)', () => {

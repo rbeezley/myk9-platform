@@ -11,6 +11,15 @@ import { LOAD_SHOWS, LOAD_TOTAL_ENTRY_COUNT } from './loadFixture';
 import { assessGeneratorShard } from './loadGeneratorSampler';
 import { formatApiErrorCounts } from './loadErrorCodes';
 import { verdictLabel } from './loadVerdict';
+import { renderResourceEvidence } from './loadPlatformResources';
+
+/** The earliest workflow start, so CPU/IO samples read as offsets into the load. */
+function loadStartMs(
+  intervals: readonly { startedAtMs: number }[] | undefined
+): number | undefined {
+  const starts = (intervals ?? []).map(interval => interval.startedAtMs).filter(Number.isFinite);
+  return starts.length > 0 ? Math.min(...starts) : undefined;
+}
 
 /**
  * Peaks are now accepted at partial coverage, so a reader must be able to see
@@ -75,7 +84,13 @@ export function buildLoadEvidence(input: {
       configuredRingsideSessions,
     },
     supportedCeiling:
-      input.evaluation.passed && input.evaluation.gateEligible && input.target.gateEligible
+      // Fail closed: only a PASS with no gating failure, on a gate-eligible
+      // scenario and target, states a ceiling (MYK9-109, 2026-11-17 contract).
+      input.evaluation.passed &&
+      input.evaluation.verdict === 'pass' &&
+      input.evaluation.failures.length === 0 &&
+      input.evaluation.gateEligible &&
+      input.target.gateEligible
         ? // One scorer per ring across concurrent shows. "a show of N entries"
           // described a single-show fixture and would now understate the shape.
           `${configuredRingsideSessions} concurrent rings across ${LOAD_SHOWS.length} shows and ${LOAD_TOTAL_ENTRY_COUNT} entries`
@@ -91,17 +106,14 @@ export function renderLoadEvidenceMarkdown(evidence: LoadRunEvidence): string {
     evidence.evaluation.noVerdictReasons.length === 0
       ? ''
       : `- No verdict: ${evidence.evaluation.noVerdictReasons.join(' ')}\n`;
+  const notComparable =
+    evidence.evaluation.notComparableReasons.length === 0
+      ? ''
+      : `- Not comparable: ${evidence.evaluation.notComparableReasons.join(' ')}\n`;
   const failures =
     evidence.evaluation.failures.length === 0
       ? '- None'
       : evidence.evaluation.failures.map(failure => `- ${failure}`).join('\n');
-  // Rendered as its own section. Folding these into Failures would make a run
-  // that passed only the still-enforced half read as a clean pass, and folding
-  // them into nothing would hide that a shape-dependent target was missed.
-  const pendingDerivation =
-    evidence.evaluation.pendingDerivation.length === 0
-      ? '- None'
-      : evidence.evaluation.pendingDerivation.map(item => `- ${item}`).join('\n');
   const platform = evidence.observation.platform;
   const lifecycle = evidence.observation.sessionLifecycle;
   const workflowFailures =
@@ -138,7 +150,7 @@ export function renderLoadEvidenceMarkdown(evidence: LoadRunEvidence): string {
   return `# MYK9-109 / MYK9-126 load rehearsal evidence
 
 - Result: ${result}
-${noVerdict}- Generated: ${evidence.generatedAt}
+${noVerdict}${notComparable}- Generated: ${evidence.generatedAt}
 - Target: ${evidence.target.mode} / ${evidence.target.projectRef}
 - Compute tier: ${evidence.target.computeTier}
 - Scenario: ${evidence.scenario.id}, ${evidence.scenario.durationMs} ms, ${evidence.scenario.configuredSessions} sessions
@@ -150,7 +162,7 @@ ${noVerdict}- Generated: ${evidence.generatedAt}
 - Sessions configured/prepared/started/completed/failed/peak-active: ${lifecycle.configuredSessions} / ${lifecycle.preparedSessions} / ${lifecycle.startedWorkflows} / ${lifecycle.completedWorkflows} / ${lifecycle.failedWorkflows} / ${lifecycle.peakActiveWorkflows}
 - Ringside configured/prepared/started/completed/failed/peak-active: ${lifecycle.configuredRingsideSessions} / ${lifecycle.preparedRingsideSessions} / ${lifecycle.startedRingsideWorkflows} / ${lifecycle.completedRingsideWorkflows} / ${lifecycle.failedRingsideWorkflows} / ${lifecycle.peakActiveRingsideWorkflows}
 - Scoring/API p95: ${evidence.observation.scoringWriteP95Ms} / ${evidence.observation.apiP95Ms} ms
-- Page p95 (interpret with generator evidence): ${evidence.observation.pageP95Ms} ms
+- Page p95 (informational, not gating; interpret with generator evidence): ${evidence.observation.pageP95Ms} ms
 - Requests/failures/workflow failures: ${evidence.observation.requestCount} / ${evidence.observation.failedRequestCount} / ${evidence.observation.workflowFailures}
 - Requests by generator (browser/API virtual user): ${evidence.observation.browserRequestCount ?? evidence.observation.requestCount} / ${evidence.observation.virtualUserRequestCount ?? 0} — an API virtual user issues the same requests but never paints, so it cannot catch a client-side rendering regression
 - Virtual-reader polls skipped (previous pass still running): ${evidence.observation.virtualUserSkippedPasses ?? 0}
@@ -174,6 +186,10 @@ ${noVerdict}- Generated: ${evidence.generatedAt}
 
 ${generator || '- Missing'}
 
+## Supabase CPU and IO
+
+${renderResourceEvidence(platform?.resourceSeries, loadStartMs(lifecycle.activityIntervals))}
+
 ## Workflow failure details
 
 ${workflowFailures}
@@ -181,14 +197,6 @@ ${workflowFailures}
 ## Failures
 
 ${failures}
-
-## Pending target derivation (reported, not gating)
-
-These targets move with workload shape, so their pre-remodel values carry no
-information about the reshaped workload. They gate again once derived from a
-valid run.
-
-${pendingDerivation}
 `;
 }
 

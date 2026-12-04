@@ -222,7 +222,7 @@ The payout is left alone. The list shows the date on the refund line.
 
 - Print packets (MYK9-1924): the "After the show" packet and the judge's record are the paperwork lines of this list. Build the list to link to them.
 - Money at the table (MYK9-1930, MYK9-1936): unpaid entries must be recordable before the list can tick its money line.
-- `docs/plan-results-tab-redesign.md` (Active): this plan extends its finish row. Read it first.
+- `docs/archive/plan-results-tab-redesign.md` (Complete): this plan extends its finish row. Read it first.
 - MYK9-1680 (lessons-learned report) and MYK9-1681 (AI roadmap) are separate.
 
 ## Non-goals

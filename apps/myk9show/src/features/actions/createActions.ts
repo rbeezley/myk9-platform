@@ -9,7 +9,7 @@ export interface EntryShowOption {
 }
 
 export const ADD_ENTRY_NO_SHOW_REASON =
-  'Add Entry needs a published show you run as trial secretary.';
+  'Add entry needs a published show you run as trial secretary.';
 
 export interface CreateViewer extends CreateGates {
   /** Holds SECRETARY or SITE_ADMIN, the roles `/secretary/register/:showId` admits. */
@@ -33,7 +33,7 @@ export interface CreateViewer extends CreateGates {
 function buildAddEntryAction(entryShows: readonly EntryShowOption[]): AppAction {
   const base = {
     id: 'create-entry',
-    label: 'Add Entry',
+    label: 'Add entry',
     aliases: ['new', 'create', 'mail-in', 'paper', 'phone', 'walk-up', 'on behalf'],
     group: 'create' as const,
     icon: 'add-entry' as const,
@@ -58,7 +58,7 @@ export function buildCreateActions(route: ActionRouteContext, viewer: CreateView
   if (viewer.canCreateShows) {
     actions.push({
       id: 'create-show',
-      label: 'Add Show',
+      label: 'Add show',
       aliases: ['new', 'create', 'event'],
       href: CREATE_HREFS.show,
       group: 'create',
@@ -75,7 +75,7 @@ export function buildCreateActions(route: ActionRouteContext, viewer: CreateView
   if (viewer.canCreateDogs) {
     actions.push({
       id: 'create-dog',
-      label: 'Add Dog',
+      label: 'Add dog',
       aliases: ['new', 'create'],
       href: CREATE_HREFS.dog,
       group: 'create',
@@ -85,7 +85,7 @@ export function buildCreateActions(route: ActionRouteContext, viewer: CreateView
   if (viewer.canCreatePeople) {
     actions.push({
       id: 'create-person',
-      label: 'Add Person',
+      label: 'Add person',
       aliases: ['new', 'create', 'contact'],
       href: CREATE_HREFS.person,
       group: 'create',
@@ -95,7 +95,7 @@ export function buildCreateActions(route: ActionRouteContext, viewer: CreateView
   if (viewer.canCreateClubs) {
     actions.push({
       id: 'create-club',
-      label: 'Add Club',
+      label: 'Add club',
       aliases: ['new', 'create'],
       href: CREATE_HREFS.club,
       group: 'create',

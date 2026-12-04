@@ -118,11 +118,11 @@ test.describe('Browse: one rail item and a tablist over the lists', () => {
 
     // Export CSV is still in the header Actions menu beside an open club.
     const menu = await openActionsMenu(page);
-    await expect(menu.getByRole('menuitem', { name: 'Export CSV' })).toBeVisible();
+    await expect(menu.getByRole('option', { name: 'Export CSV' })).toBeVisible();
     await page.keyboard.press('Escape');
 
     // Add always opens over the list, at every width; Cancel returns to that list.
-    await chooseAction(page, 'Add Club');
+    await chooseAction(page, /^Add club/);
     const panel = page.getByRole('dialog', { name: /Add Club/ });
     await expect(panel).toBeVisible();
     await expect(page).toHaveURL(/\/clubs$/);
@@ -194,8 +194,10 @@ test.describe('Browse: one rail item and a tablist over the lists', () => {
       await page.goto(path);
       await expect(details.getByRole('navigation', { name: 'Breadcrumb' })).toBeVisible();
       const menu = await openActionsMenu(page);
-      await expect(menu.getByRole('menuitem', { name: /^Select/ })).toHaveCount(0);
-      await expect(menu.getByRole('menuitem', { name: `Add ${noun}` })).toBeVisible();
+      await expect(menu.getByRole('option', { name: /^Select/ })).toHaveCount(0);
+      await expect(
+        menu.getByRole('option', { name: new RegExp(`^Add ${noun}`, 'i') })
+      ).toBeVisible();
       await page.keyboard.press('Escape');
     });
   }
@@ -300,7 +302,7 @@ test.describe('Browse: one rail item and a tablist over the lists', () => {
     });
     await expectNoSidewaysScroll(page);
     await page.setViewportSize({ width: 375, height: 844 });
-    await chooseAction(page, 'Add Club');
+    await chooseAction(page, /^Add club/);
     await expect(page).toHaveURL(/\/clubs$/);
     const panel = page.getByRole('dialog', { name: /Add Club/ });
     await expect(panel).toBeVisible();
@@ -344,8 +346,8 @@ test.describe('Browse: one rail item and a tablist over the lists', () => {
     await page.setViewportSize({ width: 375, height: 844 });
     await signInAsExhibitor(page, '/dogs');
     const menu = await openActionsMenu(page);
-    await expect(menu.getByRole('menuitem', { name: 'Add Dog', exact: true })).toBeVisible();
-    await expect(menu.getByRole('menuitem', { name: /^Select/ })).toHaveCount(0);
+    await expect(menu.getByRole('option', { name: /^Add dog/ })).toBeVisible();
+    await expect(menu.getByRole('option', { name: /^Select/ })).toHaveCount(0);
   });
 
   test('a judge browses Shows and their own dogs, and never People or Clubs', async ({ page }) => {

@@ -5,6 +5,7 @@ import { G9_NORMAL_SCENARIO, scenarioSessionCount } from './loadScenario';
 import { G9_SESSION_SIZES } from './loadSessionSizing';
 import { DEFAULT_RETRY_POLICY, worstCaseCleanupMs } from './loadPacketCleanupRetry';
 import { DISTRIBUTED_G9_SHARD_COUNT } from './loadShard';
+import { DEFAULT_DRAIN_TIMEOUT_MS } from './loadTeardown';
 
 describe('manual distributed load workflow', () => {
   const workflow = readFileSync(
@@ -173,10 +174,33 @@ describe('manual distributed load workflow', () => {
     expect(stepMinutes * 60_000).toBeGreaterThanOrEqual(
       worstCaseCleanupMs(DEFAULT_RETRY_POLICY) + 60_000
     );
+    const drainMinutes = Number(
+      /timeout-minutes: (\d+)/.exec(step('Abort and drain in-flight scoring work'))?.[1]
+    );
+    const redrain = step('Confirm scoring is still drained before reseed');
+    const redrainMinutes = Number(/timeout-minutes: (\d+)/.exec(redrain)?.[1]);
+    // Each drain step outlives the script's own deadline (DEFAULT_DRAIN_TIMEOUT_MS).
+    expect(drainMinutes * 60_000).toBeGreaterThan(DEFAULT_DRAIN_TIMEOUT_MS + 60_000);
+    expect(redrainMinutes * 60_000).toBeGreaterThan(DEFAULT_DRAIN_TIMEOUT_MS + 60_000);
     const jobMinutes = Number(/timeout-minutes: (\d+)/.exec(cleanupJob)?.[1]);
-    expect(jobMinutes).toBeGreaterThanOrEqual(stepMinutes + 8);
+    expect(jobMinutes).toBeGreaterThanOrEqual(stepMinutes + drainMinutes + redrainMinutes + 3);
+    // MYK9-126: the reseed is gated on a SECOND drain taken after the packet
+    // clear, so a quiet window observed ten minutes earlier cannot authorize it.
+    expect(redrain).toContain('id: redrain');
+    expect(redrain).toContain('scripts/load-cleanup.ts');
+    expect(redrain).toContain('LOAD_TEST_OWNED_SINCE_US');
+    // A timed-out first drain must not skip the restore: the packet clear and
+    // the redrain still run, and only the redrain authorizes the reseed.
+    expect(redrain).toContain('if: ${{ !cancelled() }}');
+    expect(step('Clear canonical trial packet snapshots')).toContain('if: ${{ !cancelled() }}');
+    expect(cleanupJob.indexOf('Clear canonical trial packet snapshots')).toBeLessThan(
+      cleanupJob.indexOf('Confirm scoring is still drained before reseed')
+    );
+    expect(cleanupJob.indexOf('Confirm scoring is still drained before reseed')).toBeLessThan(
+      cleanupJob.indexOf('- name: Restore canonical seed')
+    );
     expect(step('Restore canonical seed')).toContain(
-      "if: ${{ !cancelled() && steps.drain.outcome == 'success' }}"
+      "if: ${{ !cancelled() && steps.redrain.outcome == 'success' }}"
     );
     expect(step('Verify restored postcondition')).toContain(
       "if: ${{ !cancelled() && steps.reseed.outcome == 'success' }}"

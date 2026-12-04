@@ -100,9 +100,7 @@ describe('MYK9-2145: an unconfirmed pull flag at close', () => {
     const card = screen.getByRole('region', { name: 'Before you close the show' });
     expect(within(card).getByText(FLAG_TEXT)).toBeInTheDocument();
     expect(
-      within(within(card).getByRole('group', { name: 'Pulled or withdrawn entries' })).getByText(
-        '0'
-      )
+      within(within(card).getByRole('group', { name: 'Entries not running' })).getByText('0')
     ).toBeInTheDocument();
     expect(
       within(within(card).getByRole('group', { name: 'Manual refund review' })).getByText('0')

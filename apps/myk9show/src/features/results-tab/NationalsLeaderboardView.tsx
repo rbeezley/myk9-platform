@@ -66,7 +66,7 @@ interface NationalsLeaderboardViewProps {
   /** A background refresh failed, so the ranks shown may be stale. */
   refreshFailed: boolean;
   onRetry: () => void;
-  /** Where the back button goes; the Results class list by default, ringside's own screen elsewhere. */
+  /** Where the back button goes; Finish by default, ringside's own screen elsewhere. */
   backHref?: string;
   backState?: unknown;
   backLabel?: string;
@@ -85,7 +85,7 @@ export function NationalsLeaderboardView({
   onRetry,
   backHref,
   backState,
-  backLabel = 'Back to classes',
+  backLabel = 'Back to Finish',
 }: NationalsLeaderboardViewProps) {
   const board = useMemo(
     () => buildNationalsLeaderboard({ entries, classRows: rows, showStartDate }),

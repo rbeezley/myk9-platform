@@ -9,6 +9,7 @@ const STORED_WRITE_FIELDS = [
   'check_in_status',
   'check_in_pulled_by',
   'withdrawal_reason',
+  'withdrawal_reason_code',
   'special_requests',
   'updated_at',
 ] as const satisfies readonly (keyof SecretaryEntry)[];

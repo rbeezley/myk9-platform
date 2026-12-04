@@ -61,7 +61,6 @@ function renderTab(status: string, initialStatus: string | undefined = status) {
         clubs={[{ id: 'club-1', name: 'Test Club' }]}
         handleInputChange={() => vi.fn()}
         handleSelectChange={() => vi.fn()}
-        handleDateChange={() => vi.fn()}
       />
     </Tabs>
   );
@@ -197,7 +196,7 @@ describe('ShowEditBasicInfoTab status dropdown — public statuses (MYK9-979)', 
     expect(status).toBeDisabled();
     expect(status).toHaveTextContent(/completed/i);
     expect(
-      screen.getByText(/show secretary can reopen it with Reopen show on the Results tab/i)
+      screen.getByText(/show secretary can reopen it with Reopen show on the Finish tab/i)
     ).toBeInTheDocument();
     await user.click(status);
     expect(screen.queryByRole('option', { name: /^draft/i })).toBeNull();
@@ -259,7 +258,6 @@ describe('ShowEditBasicInfoTab note to exhibitors (MYK9-2114)', () => {
           clubs={[{ id: 'club-1', name: 'Test Club' }]}
           handleInputChange={handleInputChange}
           handleSelectChange={() => vi.fn()}
-          handleDateChange={() => vi.fn()}
         />
       </Tabs>
     );
@@ -285,7 +283,6 @@ describe('ShowEditBasicInfoTab note to exhibitors (MYK9-2114)', () => {
           clubs={[{ id: 'club-1', name: 'Test Club' }]}
           handleInputChange={() => vi.fn()}
           handleSelectChange={() => vi.fn()}
-          handleDateChange={() => vi.fn()}
         />
       </Tabs>
     );
@@ -306,7 +303,6 @@ describe('ShowEditBasicInfoTab organization (MYK9-2213, MYK9-604)', () => {
           clubs={[{ id: 'club-1', name: 'Test Club' }]}
           handleInputChange={() => vi.fn()}
           handleSelectChange={() => vi.fn()}
-          handleDateChange={() => vi.fn()}
         />
       </Tabs>
     );

@@ -4,10 +4,11 @@ import { useTheme } from '@/hooks/useTheme';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { Search, ClipboardList, Menu, Moon, Sun } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { CommandPalette } from '@/components/common/CommandPalette';
+import { CommandPalette, type LauncherMode } from '@/components/common/CommandPalette';
+import { shortcutHint } from '@/components/common/shortcutKeyLabels';
 import { KeyboardShortcutsOverlay } from '@/components/common/KeyboardShortcutsOverlay';
 import { useKeyboardShortcuts, getShortcutDisplays } from '@/hooks/useKeyboardShortcuts';
-import { buildAppShortcuts } from '@/components/layout/appShortcuts';
+import { APP_SHORTCUTS, buildAppShortcuts } from '@/components/layout/appShortcuts';
 import { useCartItemCount, useCartStore } from '@/store/cartStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useActiveCartItemCount } from '@/hooks/queries/useActiveCartItemCount';
@@ -23,6 +24,8 @@ import { useAppShellMobileNav } from './useAppShellMobileNav';
 import { useIsGuestLanding } from './useIsGuestLanding';
 
 const MOBILE_SIDEBAR_QUERY = '(max-width: 767px)';
+
+const LAUNCHER_KEYS = APP_SHORTCUTS.find(shortcut => shortcut.id === 'command-palette')?.keys ?? '';
 
 function useIsMobileSidebarViewport() {
   const [isMobileSidebarViewport, setIsMobileSidebarViewport] = useState(() =>
@@ -64,6 +67,9 @@ const AppHeader: React.FC = () => {
   // vertical space above the ringside page's own header.
   const isAtShow = location.pathname === '/at-show' || location.pathname.startsWith('/at-show/');
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [launcherMode, setLauncherMode] = useState<LauncherMode>('search');
+  // "⌘K" on a Mac, "Ctrl K" elsewhere (MYK9-2755).
+  const launcherHint = useMemo(() => shortcutHint(LAUNCHER_KEYS), []);
   const [shortcutsOverlayOpen, setShortcutsOverlayOpen] = useState(false);
   const storeCartItemCount = useCartItemCount();
   const { toggle: toggleAskQ } = useAskQPanelStore();
@@ -94,7 +100,16 @@ const AppHeader: React.FC = () => {
     toggleTheme();
   };
 
-  const openCommandPalette = useCallback(() => setCommandPaletteOpen(true), []);
+  // The Search box and Ctrl K open the launcher with the cursor in its search field; the Actions
+  // button opens the same launcher on this page's actions (MYK9-2754).
+  const openCommandPalette = useCallback(() => {
+    setLauncherMode('search');
+    setCommandPaletteOpen(true);
+  }, []);
+  const openActionsLauncher = useCallback(() => {
+    setLauncherMode('browse');
+    setCommandPaletteOpen(true);
+  }, []);
   // Shared by the `?` keyboard shortcut and the palette footer's
   // "All shortcuts" button — closes the palette (if open) first so only one
   // dialog is ever shown at once.
@@ -157,7 +172,7 @@ const AppHeader: React.FC = () => {
                 aria-hidden="true"
                 width="28"
                 height="28"
-                className="block min-[360px]:hidden sm:block h-7 w-7 shrink-0 object-contain dark:brightness-150 dark:saturate-50"
+                className="block min-[360px]:hidden sm:block h-7 w-7 shrink-0 object-contain"
               />
               <span className="max-[359px]:hidden truncate text-base sm:text-lg font-bold text-foreground tracking-tight">
                 myK9Show
@@ -177,7 +192,7 @@ const AppHeader: React.FC = () => {
                 <Search className="h-3.5 w-3.5 text-muted-foreground" />
                 <span className="text-sm text-muted-foreground">Search...</span>
                 <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 text-xs font-mono bg-background/50 rounded border text-muted-foreground">
-                  ⌘K
+                  {launcherHint}
                 </kbd>
               </Button>
             </div>
@@ -193,7 +208,7 @@ const AppHeader: React.FC = () => {
                   <Button
                     variant="ghost"
                     size="sm"
-                    onClick={() => setCommandPaletteOpen(true)}
+                    onClick={openCommandPalette}
                     className="min-h-11 min-w-11 p-2 md:hidden"
                     aria-label="Search"
                   >
@@ -201,9 +216,14 @@ const AppHeader: React.FC = () => {
                   </Button>
                 )}
 
-                {/* Actions — the one per-page action menu (MYK9-630), always
-                    immediately left of the bell, at every width. */}
-                {!isOnboardingRoute && <HeaderActions />}
+                {/* Actions: opens the one launcher on this page's actions (MYK9-630,
+                    MYK9-2754), always immediately left of the bell, at every width. */}
+                {!isOnboardingRoute && (
+                  <HeaderActions
+                    onOpen={openActionsLauncher}
+                    open={commandPaletteOpen && launcherMode === 'browse'}
+                  />
+                )}
 
                 {/* Notifications */}
                 {!isOnboardingRoute && <NotificationBell />}
@@ -329,10 +349,11 @@ const AppHeader: React.FC = () => {
         </div>
       </div>
 
-      {/* Command Palette */}
+      {/* The launcher: Actions, Search and Ctrl K all open it */}
       <CommandPalette
         open={commandPaletteOpen}
         onOpenChange={setCommandPaletteOpen}
+        mode={launcherMode}
         onShowShortcuts={openShortcutsOverlay}
       />
 

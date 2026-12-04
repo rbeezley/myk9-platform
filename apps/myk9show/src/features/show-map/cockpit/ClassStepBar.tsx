@@ -63,7 +63,7 @@ function StepFace({
 
 /**
  * The class's checklist (MYK9-2380): one summary line ("Checklist · 2 of 7 done · Next: Print
- * paperwork") with the next step's own action on it, and a "Show all steps" toggle that opens
+ * paperwork") with the next step's own action on it, and a "Show steps" toggle that opens
  * every step as a one-line row. Each openable step is a real button or link.
  */
 export function ClassStepBar({
@@ -77,6 +77,7 @@ export function ClassStepBar({
   onEditStart,
   editorTriggerRef,
   toggleRef,
+  quietNext = false,
 }: {
   steps: readonly ClassStep[];
   /** The checklist items' count (the Print paperwork card stands for several of them). */
@@ -91,16 +92,22 @@ export function ClassStepBar({
   onEditStart: () => void;
   /** Lands on the editor step's button so closing the editor returns focus to it. */
   editorTriggerRef?: Ref<HTMLButtonElement>;
-  /** The Show all steps toggle; focus falls back to it when no step holds the editor trigger. */
+  /** The Show steps toggle; focus falls back to it when no step holds the editor trigger. */
   toggleRef?: Ref<HTMLButtonElement>;
+  /**
+   * A finished class (MYK9-2693, decision 9): the line names the next step but offers no button
+   * for it, because the class's one button sits in the bar below its scores.
+   */
+  quietNext?: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
   const listId = recordsId + '-steps';
   // The first step not yet done is the one to do next; the rest stay quiet.
   const next = steps.find(item => item.state !== 'done');
   const nextId = next?.id;
-  const nextAction = next ? actionFor(next) : null;
-  const nextOpenable = next && (next.opensRecords || (nextAction && nextAction.kind !== 'blocked'));
+  const nextAction = next && !quietNext ? actionFor(next) : null;
+  const nextOpenable =
+    next && !quietNext && (next.opensRecords || (nextAction && nextAction.kind !== 'blocked'));
   const nextActionLabel = next?.opensRecords ? 'Show print records' : nextAction?.label;
   const press = (step: ClassStep, action: ClassStepAction | null) => {
     if (step.opensRecords) onOpenRecords();
@@ -170,7 +177,7 @@ export function ClassStepBar({
           aria-controls={listId}
           onClick={() => setExpanded(open => !open)}
         >
-          {expanded ? 'Hide steps' : 'Show all steps'}
+          {expanded ? 'Hide steps' : 'Show steps'}
           <ChevronDown
             className={cn('h-4 w-4 transition-transform', expanded && 'rotate-180')}
             aria-hidden="true"

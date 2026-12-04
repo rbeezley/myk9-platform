@@ -117,7 +117,7 @@ const STATUS_OPTIONS: { value: ShowStatus; label: string }[] = [
     const gated = `
 <Select>
   {initialStatus === 'completed' && (
-    <SelectItem value="completed">Closed from the Results tab</SelectItem>
+    <SelectItem value="completed">Closed from the Finish tab</SelectItem>
   )}
   <SelectItem value="cancelled">Cancelled</SelectItem>
 </Select>

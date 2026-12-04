@@ -166,7 +166,9 @@ test('combined A & B: after a section move the live entry shows once and only th
 
 // One device. A second device that already held the entry before the undo is not covered: no seeded
 // account both receives the soft-deleted row and sees the combined list (MYK9-2494, owner decision
-// 2026-11-28). Why the owning exhibitor's list lacks Not running is MYK9-2548.
+// 2026-11-28). The owning exhibitor, the only account the view sends the soft-deleted row to, never
+// reaches the list: this show runs 45 days out, and AtShowAccessGate admits an exhibitor-only
+// account on show day alone ("Ringside isn't open for this show yet"). MYK9-2548.
 test('combined A & B: after a move is undone and made again the live entry shows once and only the old one is Not running', async ({
   page,
 }) => {

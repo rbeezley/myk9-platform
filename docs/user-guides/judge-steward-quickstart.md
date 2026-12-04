@@ -60,7 +60,7 @@ After you're in, you land on the class list for the show. A judge with assigned 
 
 ## See the run order
 
-> **Watch before show day:** [How to check in dogs at the ring (1 min 42 s)](https://youtu.be/UBEsVB1ssag) For stewards. The video needs a signal. Checking dogs in at the ring does not.
+> **Watch before show day:** [How to check in dogs at the ring (1 min 51 s)](https://youtu.be/kIvEBQluTQY) For stewards. The video needs a signal. Checking dogs in at the ring does not.
 
 Tapping a class opens its entry list — the dogs in run order, on the **Pending** tab. Scored dogs move to the **Completed** tab.
 

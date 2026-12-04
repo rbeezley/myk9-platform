@@ -55,17 +55,19 @@ thing the prompt's `approach:` line decided, not the issue's suggested fix.
   running; CI runs the whole thing). "Affected" is three sets, and all three run before you
   report (on MYK9-1795 the second and third were skipped and ten tests failed a review round
   later):
+  Pass `--maxWorkers=2` on every vitest command here: the Mac has 16 GB and runs other
+  agents beside you (MYK9-2761, an overnight run ran it out of memory).
   1. every test file you added or edited;
   2. every test that imports a source file you changed, wherever it lives:
-     `pnpm vitest related <changed source files> --run`, from `apps/myk9show` with paths
+     `pnpm vitest related <changed source files> --run --maxWorkers=2`, from `apps/myk9show` with paths
      relative to it, like every test command here (seconds, not minutes; a page test
      under `src/pages/__tests__` breaks when a hook under `src/pages/<Page>/` changes);
-  3. `pnpm vitest run src/test/ci` whenever you added or edited any test file (repo-wide
+  3. `pnpm vitest run src/test/ci --maxWorkers=2` whenever you added or edited any test file (repo-wide
      guards on test shape, about four seconds).
 - Logs go to `.logs/` at the worktree root, which is gitignored and per-worktree; anchor the
   path there, because the test command `cd`s into `apps/myk9show`:
   `LOGS="$(git rev-parse --show-toplevel)/.logs"; mkdir -p "$LOGS"`, then
-  `cd apps/myk9show && pnpm vitest run <files> > "$LOGS/<name>.log" 2>&1; echo "EXIT=$?"`.
+  `cd apps/myk9show && pnpm vitest run <files> --maxWorkers=2 > "$LOGS/<name>.log" 2>&1; echo "EXIT=$?"`.
   Redirect to a file and echo the exit status; a pipe through `tail` or `grep` reports the
   filter's exit code.
 

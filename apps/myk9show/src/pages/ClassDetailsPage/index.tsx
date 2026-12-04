@@ -191,7 +191,7 @@ const ClassDetailsPage: React.FC = () => {
         ? [
             {
               id: 'manage-entries',
-              label: 'Manage Entries',
+              label: 'Manage entries',
               icon: 'entry-forms',
               run: () =>
                 navigate(

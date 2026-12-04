@@ -88,7 +88,11 @@ describe('ClubsWaitingSection', () => {
 
     expect(await screen.findByText('We are setting up our first show.')).toBeInTheDocument();
     expect(screen.getAllByText('Heartland Dog Club')).toHaveLength(1);
-    expect(screen.getByText(/Liz Beezley · liz@example.com/)).toBeInTheDocument();
+    expect(screen.getByText(/Liz Beezley/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'liz@example.com' })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/^mailto:liz@example\.com\?subject=/)
+    );
     expect(screen.getByText('Club numbers: AKC #4521')).toBeInTheDocument();
   });
 

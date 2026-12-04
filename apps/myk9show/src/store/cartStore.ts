@@ -491,7 +491,8 @@ export const useCartStore = create<CartState>()(
             // before the cart finished loading looked to the exhibitor like a
             // failed add and to us like nothing at all (MYK9-542).
             logger.warn('addItem called with no active cart; the click was dropped', 'cartStore', {
-              item,
+              dogId: item.dogId,
+              classId: item.classId,
               loadInitiated: get().loadInitiated,
               isLoading: get().isLoading,
             });
@@ -505,6 +506,7 @@ export const useCartStore = create<CartState>()(
               dog_id: item.dogId,
               class_id: item.classId,
               handler_id: item.handlerId || null,
+              handler_name: item.handlerName?.trim() || null,
               entry_fee_cents: item.entryFeeCents,
               ...(item.juniorFeeDeclared ? { junior_fee_declared: true } : {}),
               jump_height: item.jumpHeight || null,
@@ -531,7 +533,7 @@ export const useCartStore = create<CartState>()(
                 logger.warn(
                   'Cart item already present; refreshing cart from DB',
                   'cartStore',
-                  { cartId: cart.id, item },
+                  { cartId: cart.id, dogId: item.dogId, classId: item.classId },
                   insertError
                 );
                 const refreshedItems = await loadCartItemsByCartId(cart.id);
@@ -551,7 +553,7 @@ export const useCartStore = create<CartState>()(
               logger.error(
                 'Error adding cart item',
                 'cartStore',
-                { cartId: cart.id, item },
+                { cartId: cart.id, dogId: item.dogId, classId: item.classId },
                 insertError
               );
               throw insertError;
@@ -605,7 +607,12 @@ export const useCartStore = create<CartState>()(
           } catch (error) {
             const message = error instanceof Error ? error.message : 'Failed to add item';
             write({ error: message });
-            logger.error('Failed to add cart item', 'cartStore', { item }, ensureError(error));
+            logger.error(
+              'Failed to add cart item',
+              'cartStore',
+              { cartId: cart.id, dogId: item.dogId, classId: item.classId },
+              ensureError(error)
+            );
             return false;
           }
         },
@@ -699,6 +706,8 @@ export const useCartStore = create<CartState>()(
           try {
             const updateData: Partial<EntryCartItem> = {};
             if (updates.handlerId !== undefined) updateData.handler_id = updates.handlerId || null;
+            if (updates.handlerName !== undefined)
+              updateData.handler_name = updates.handlerName.trim() || null;
             if (updates.jumpHeight !== undefined)
               updateData.jump_height = updates.jumpHeight || null;
             if (updates.specialRequests !== undefined)
@@ -715,7 +724,7 @@ export const useCartStore = create<CartState>()(
               logger.error(
                 'Error updating cart item',
                 'cartStore',
-                { itemId, updates },
+                { itemId, updatedFields: Object.keys(updates) },
                 updateError
               );
               throw updateError;
@@ -776,7 +785,7 @@ export const useCartStore = create<CartState>()(
             logger.error(
               'Failed to update cart item',
               'cartStore',
-              { itemId, updates },
+              { itemId, updatedFields: Object.keys(updates) },
               ensureError(error)
             );
             return false;
@@ -971,12 +980,16 @@ export const useCartStore = create<CartState>()(
                   p_exhibitor_id: string;
                   p_dog_id: string;
                   p_handler_id?: string;
+                  p_handler_name?: string;
                 } = {
                   p_class_id: item.class_id,
                   p_exhibitor_id: exhibitorId,
                   p_dog_id: item.dog_id,
                 };
                 if (item.handler_id) rpcArgs.p_handler_id = item.handler_id;
+                // MYK9-2753: the typed handler name rides the wait list to the offered entry.
+                const handlerName = item.handler_name?.trim();
+                if (handlerName) rpcArgs.p_handler_name = handlerName;
                 const { data, error: rpcError } = await supabase.rpc('add_to_waitlist', rpcArgs);
 
                 if (rpcError) {

@@ -10,7 +10,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, waitFor, act } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, useNavigate } from 'react-router-dom';
-import { toast } from 'sonner';
+import { toast, useSonner } from 'sonner';
 import { AppToaster } from '../AppToaster';
 import { PAGE_SCOPED_TOAST_ID_PREFIX } from '../toastScope';
 import { useActionBarStore } from '@/store/actionBarStore';
@@ -43,6 +43,24 @@ async function toasterOffset(container: HTMLElement): Promise<string> {
   return container.querySelector('[data-sonner-toaster]')!.getAttribute('style') ?? '';
 }
 
+/**
+ * AppToaster stamps each toast's age in an effect keyed on its own `useSonner`
+ * state, which can commit a render after sonner's DOM shows the text. Mocking
+ * Date.now in that gap stamps the toast as brand new, so nothing is dismissed.
+ * This probe subscribes the same way, so waiting on its count means the
+ * toasts reached the same commit before the clock is moved.
+ */
+function ToastCount() {
+  const { toasts } = useSonner();
+  return <span data-testid="toast-count">{toasts.length}</span>;
+}
+
+async function toastsTracked(count: number) {
+  await waitFor(() => expect(screen.getByTestId('toast-count')).toHaveTextContent(String(count)));
+  // Let that commit's effects (the age stamping) run before the caller moves the clock.
+  await act(async () => {});
+}
+
 function Harness({ initial = '/a' }: { initial?: string }) {
   return (
     <MemoryRouter initialEntries={[initial]}>
@@ -51,6 +69,7 @@ function Harness({ initial = '/a' }: { initial?: string }) {
         <Route path="/b" element={<div>page b</div>} />
       </Routes>
       <AppToaster />
+      <ToastCount />
     </MemoryRouter>
   );
 }
@@ -114,6 +133,7 @@ describe('AppToaster', () => {
     render(<Harness />);
     toast('Enter a show');
     expect(await screen.findByText('Enter a show')).toBeInTheDocument();
+    await toastsTracked(1);
 
     // Age it past the navigation-feedback grace window: this is the audit's
     // scenario, a CTA left over from an earlier screen rather than feedback
@@ -173,6 +193,7 @@ describe('AppToaster', () => {
     ]) {
       expect(await screen.findByText(text)).toBeInTheDocument();
     }
+    await toastsTracked(5);
 
     const realNow = Date.now;
     vi.spyOn(Date, 'now').mockImplementation(() => realNow() + 5_000);
@@ -208,10 +229,12 @@ describe('AppToaster', () => {
           <Route path="/a" element={<FilterJumper />} />
         </Routes>
         <AppToaster />
+        <ToastCount />
       </MemoryRouter>
     );
     toast('Retry this filter');
     expect(await screen.findByText('Retry this filter')).toBeInTheDocument();
+    await toastsTracked(1);
 
     const realNow = Date.now;
     vi.spyOn(Date, 'now').mockImplementation(() => realNow() + 5_000);

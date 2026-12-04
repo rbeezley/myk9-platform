@@ -68,12 +68,14 @@ export function filterFactsOf(cls: SecretaryCockpitClass): CockpitFilterFacts {
       : { value: UNASSIGNED_JUDGE, label: 'Unassigned' },
     element: cls.element || null,
     level: cls.level || null,
+    classId: cls.id,
   };
 }
 
 export function hasActiveCockpitFilters(filters: CockpitClassFilters): boolean {
   return (
     (filters.statuses?.length ?? 0) > 0 ||
+    (filters.classIds?.length ?? 0) > 0 ||
     GROUPS.some(({ group }) => (filters[group]?.length ?? 0) > 0)
   );
 }
@@ -91,7 +93,8 @@ export function matchesCockpitClassFilters(
     matchesAnyCockpitStatus(facts, filters.statuses ?? [], attentionCount) &&
     anyPicked(filters.judges, [facts.judge.value]) &&
     anyPicked(filters.elements, [facts.element]) &&
-    anyPicked(filters.levels, [facts.level])
+    anyPicked(filters.levels, [facts.level]) &&
+    anyPicked(filters.classIds, [facts.classId ?? null])
   );
 }
 
@@ -172,6 +175,12 @@ export function pruneCockpitFilters<T extends CockpitClassFilters>(
     const ticked = state[group] ?? [];
     const kept = ticked.filter(value => known.has(value));
     if (kept.length !== ticked.length) next = { ...next, [group]: kept };
+  }
+  // A class set from a stale link keeps only the classes this show still has.
+  if (state.classIds && state.classIds.length > 0) {
+    const ids = new Set(snapshot.classes.map(cls => cls.id));
+    const kept = state.classIds.filter(id => ids.has(id));
+    if (kept.length !== state.classIds.length) next = { ...next, classIds: kept };
   }
   return next;
 }

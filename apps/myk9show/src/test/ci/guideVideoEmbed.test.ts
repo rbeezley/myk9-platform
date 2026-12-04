@@ -64,7 +64,7 @@ describe('the guides carry each how-to video in its own section', () => {
   };
 
   it.each([
-    ['judge-steward-quickstart.md', '## See the run order', 'UBEsVB1ssag'],
+    ['judge-steward-quickstart.md', '## See the run order', 'kIvEBQluTQY'],
     ['judge-steward-quickstart.md', '## When the signal drops', 'ObID-sB29v4'],
     ['secretary-guide.md', '## 1 · Create a show, its trials, and its classes', 'IAltmLZVG9A'],
     ['secretary-guide.md', '## 3 · Edit a show, or reassign a judge', '2Loklv39bVI'],
@@ -74,6 +74,11 @@ describe('the guides carry each how-to video in its own section', () => {
     ['secretary-guide.md', '## 7 · Manage the waitlist', 'Lq2SBubcHnE'],
     ['secretary-guide.md', '## 8 · Handle pulls, withdrawals and refunds', '6CsxLHkM_xo'],
     ['secretary-guide.md', "## 19 · Change a dog's class", '40USxxUrKqw'],
+    ['secretary-guide.md', '## 9 · Email your exhibitors', 'uyMa9jJRvGY'],
+    ['secretary-guide.md', '## 12 · Print check-in sheets', 'oE4_EAOAz14'],
+    ['secretary-guide.md', '## 13 · Print scoresheets', 'oE4_EAOAz14'],
+    ['exhibitor-guide.md', '## Section 1 — Find a Show', 'zOYfTAR1ALM'],
+    ['exhibitor-guide.md', '## Section 5 — Track Your Entry', 'pBGfCX3VTk4'],
     ['exhibitor-guide.md', '## Section 2 — Create an Account', 'pXJmCfBGYBo'],
     ['exhibitor-guide.md', '## Section 9 — Leave a Class: Withdraw or Pull', 'lqv1wwdIDmM'],
     ['exhibitor-guide.md', '## Section 3 — Add Your Dog', '3LBeFqQrNGg'],

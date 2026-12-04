@@ -57,6 +57,31 @@ export function classifyTableSyncResults(
   return { tableStatusUpdates, downloadFailures, recoveredTables, abortedTables };
 }
 
+export interface DownloadFailureTally {
+  /** Failures that already failed on the pass before: the only ones worth a toast. */
+  toastable: Array<{ name: string; error: string }>;
+  /** Tables whose latest download failed, carried to the next pass. */
+  failedTables: Set<string>;
+}
+
+/**
+ * MYK9-2748: a table's first failed download does not toast. A brand-new session can fail one
+ * pass while its identity settles, and one follow-up pass then succeeds, so
+ * the red toast stays for a table that fails on two consecutive FULL passes. Full passes only:
+ * the provider never calls this for a scoped pass, which toasts every failure at once. A pass
+ * only judges the tables it ran.
+ */
+export function tallyDownloadFailures(
+  failures: ReadonlyArray<{ name: string; error: string }>,
+  previouslyFailed: ReadonlySet<string>,
+  passTableNames: readonly string[]
+): DownloadFailureTally {
+  const failedTables = new Set(previouslyFailed);
+  for (const name of passTableNames) failedTables.delete(name);
+  for (const { name } of failures) failedTables.add(name);
+  return { toastable: failures.filter(({ name }) => previouslyFailed.has(name)), failedTables };
+}
+
 export function getPostSyncInvalidationKeys(tableNames: readonly string[]): string[][] {
   // The judge dashboard reads a denormalized judge_assignments + classes query.
   const keys = [...tableNames.map(name => [name]), ['judges', 'assignments']];

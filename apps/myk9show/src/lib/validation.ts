@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { formatDuration, isUnresolvedDuration, parseDuration } from '@myk9/core';
 import { canonicalizeWebsiteUrl } from './websiteUrl';
 import { showFormJuniorFeeLimitError } from '@/features/_shared/juniorFeeLimit';
+import { entryOrderZone, entryTimeOrderError } from '@/features/_shared/entryWindowPick';
 
 /** Longest note to exhibitors (shows.confirmation_message); the edit form box and its schema share it. */
 export const NOTE_TO_EXHIBITORS_MAX_LENGTH = 1000;
@@ -174,6 +175,9 @@ export const showSchemas = {
       chiefSteward: z.string().optional().default(''),
       entryOpenDate: z.string(),
       entryCloseDate: z.string(),
+      // MYK9-2679: `HH:MM`, kept so Save sends the times typed in the entry-period picker.
+      entryOpenTime: z.string().optional(),
+      entryCloseTime: z.string().optional(),
       preEntryFee: z.string().refine(
         val => {
           if (!val) return true;
@@ -256,6 +260,12 @@ export const showSchemas = {
         path: ['entryCloseDate'],
       }
     )
+    // MYK9-2679: a same-day window must not open after it closes (the wizard's check and words),
+    // resolved in the first trial's zone when the form holds the trials.
+    .superRefine((data, ctx) => {
+      const message = entryTimeOrderError(data, entryOrderZone(data.trials));
+      if (message) ctx.addIssue({ code: 'custom', message, path: ['entryCloseDate'] });
+    })
     .refine(data => !data.publishExperience || Boolean(data.generatedPremium), {
       message: 'Wait for shared show content to finish before publishing to exhibitors',
       path: ['generatedPremium'],

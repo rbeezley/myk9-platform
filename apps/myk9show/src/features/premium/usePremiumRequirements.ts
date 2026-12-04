@@ -9,6 +9,7 @@ import {
 import { useClubPremiumTemplates } from '@/hooks/queries/usePremiumTemplates';
 import type { ClubPremiumTemplate } from '@/types/premium-types';
 import { useShowOfficials } from '@/hooks/queries/useShowOfficials';
+import { fetchShowClubOfficers } from '@/services/database/club-memberships/officers';
 import { fetchShowCommittee, getCommittee } from '@/services/database/club-memberships/committee';
 import {
   fetchShowJudgeAffiliations,
@@ -66,6 +67,8 @@ interface PremiumRequirementInputs {
   chairEmail?: string | null | undefined;
   chairPhone?: string | null | undefined;
   committee: string[];
+  /** MYK9-2576: the club's officers; omitted when not known here. */
+  officers?: ReadonlyArray<{ position: string; name: string }> | undefined;
   /** The club template the premium reads; omitted when not known, null for a club with none. */
   template?: ClubPremiumTemplate | null | undefined;
 }
@@ -145,6 +148,7 @@ export function requirementFactsFromShow(input: PremiumRequirementInputs): Premi
           },
         }),
     committee: input.committee,
+    ...(input.officers && { officers: input.officers }),
     showTerms: buildShowTermFacts(show),
     ...(input.judgeAffiliations && { judgeAffiliations: input.judgeAffiliations }),
     recordingFeeDates: premiumRecordingFeeDates(
@@ -206,6 +210,19 @@ export function usePremiumRequirements(
     },
     enabled,
   });
+  // MYK9-2576: AKC Ch. 3 §15. The same read the premium PDF and the public page use; null on a
+  // failed read, which is "could not load", never "no officers".
+  const officers = useQuery({
+    // Starts with the key the club's Members tab invalidates on an officer add or remove.
+    queryKey: ['club-officers', show.clubId ?? '', 'premium-checklist', show.id],
+    queryFn: async () => {
+      const rows = await fetchShowClubOfficers(show.id);
+      if (!rows) throw new Error('Could not read the club officers');
+      return rows;
+    },
+    // Only AKC asks for officers, so no other registry waits on this read.
+    enabled: enabled && registry === 'AKC',
+  });
   // MYK9-2286: only ASCA reads the club template's facts, so only an ASCA show loads them.
   const templates = useClubPremiumTemplates(
     enabled && registry === 'ASCA' ? (show.clubId ?? '') : ''
@@ -230,6 +247,7 @@ export function usePremiumRequirements(
     !registry ||
     officials.isLoading ||
     committee.isLoading ||
+    officers.isLoading ||
     templates.isLoading ||
     affiliations.isLoading
   ) {
@@ -252,6 +270,7 @@ export function usePremiumRequirements(
     unavailable.add('awards');
   }
   if (!committee.data) unavailable.add('committee');
+  if (!officers.data) unavailable.add('officers');
   if (!judges) unavailable.add('judges');
   if (!judges || !affiliations.data) unavailable.add('judgeAffiliation');
 
@@ -270,6 +289,7 @@ export function usePremiumRequirements(
     chairEmail: officials.data?.chairmen[0]?.email,
     chairPhone: officials.data?.chairmen[0]?.phone,
     committee: committee.data ?? [],
+    officers: officers.data,
     // The template the premium would read: the first live trial's type, else the default.
     template: templates.data
       ? selectPremiumTemplate(templates.data, firstLiveTrialType(trials))

@@ -23,6 +23,13 @@
 
 BEGIN;
 
+-- MYK9-2598: this suite tests PAID mode (free denied, paid/granted allowed), so it
+-- sets the premium_included switch itself rather than relying on the database's
+-- value. Switch-on behaviour is myk9_2598_premium_included_switch_test.sql.
+SET LOCAL ROLE service_role;
+UPDATE public.platform_settings SET premium_included = false WHERE id = true;
+RESET ROLE;
+
 CREATE TEMP TABLE tid (k text PRIMARY KEY, v uuid) ON COMMIT DROP;
 -- The suite switches between roles with SET LOCAL ROLE; let all of them use
 -- the shared fixture-id table.

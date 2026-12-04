@@ -1,11 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  deriveDefaultResultsStatus,
   deriveResultsNextAction,
   deriveResultsPhase,
-  matchesResultsStatusFilter,
-  RESULTS_STATUS_FILTER_OPTIONS,
-  type ResultsClassPhase,
   type ResultsClassState,
 } from './resultsNextAction';
 
@@ -27,8 +23,6 @@ describe('deriveResultsNextAction', () => {
     const unknown = state({ scoredCount: 8, releasedAt: undefined });
     expect(deriveResultsPhase(unknown)).toBe('release-unknown');
     expect(deriveResultsNextAction(unknown).kind).toBe('none');
-    expect(matchesResultsStatusFilter('release-unknown', 'needs-me')).toBe(false);
-    expect(matchesResultsStatusFilter('release-unknown', 'ready-to-release')).toBe(false);
     expect(deriveResultsPhase(state({ scoredCount: 8, releasedAt: null }))).toBe(
       'ready-to-release'
     );
@@ -79,9 +73,6 @@ describe('deriveResultsNextAction', () => {
     });
     expect(deriveResultsPhase(waiting)).toBe('needs-initials');
     expect(deriveResultsNextAction(waiting)).toEqual({ kind: 'initials', label: 'Initials' });
-    expect(matchesResultsStatusFilter('needs-initials', 'needs-me')).toBe(true);
-    expect(matchesResultsStatusFilter('needs-initials', 'released')).toBe(true);
-    expect(matchesResultsStatusFilter('needs-initials', 'done')).toBe(false);
   });
 
   it('does not ask for initials while the judge still has a class to run that day', () => {
@@ -177,59 +168,6 @@ describe('deriveResultsNextAction', () => {
   });
 });
 
-describe('matchesResultsStatusFilter', () => {
-  it('Needs me holds the classes waiting on the secretary and nothing else', () => {
-    expect(matchesResultsStatusFilter('ready-to-release', 'needs-me')).toBe(true);
-    expect(matchesResultsStatusFilter('released', 'needs-me')).toBe(true);
-    expect(matchesResultsStatusFilter('needs-checking', 'needs-me')).toBe(true);
-    for (const phase of ['not-started', 'in-ring', 'done', 'cancelled', 'no-dogs'] as const) {
-      expect(matchesResultsStatusFilter(phase, 'needs-me')).toBe(false);
-    }
-  });
-
-  it('All classes matches every phase; Released includes Done', () => {
-    expect(matchesResultsStatusFilter('in-ring', 'all')).toBe(true);
-    expect(matchesResultsStatusFilter('cancelled', 'all')).toBe(true);
-    expect(matchesResultsStatusFilter('done', 'released')).toBe(true);
-    expect(matchesResultsStatusFilter('ready-to-release', 'released')).toBe(false);
-    expect(matchesResultsStatusFilter('released', 'done')).toBe(false);
-  });
-
-  it('offers the Needs checking filter now that the check is stored', () => {
-    expect(RESULTS_STATUS_FILTER_OPTIONS.map(option => option.id)).toEqual([
-      'needs-me',
-      'all',
-      'needs-checking',
-      'ready-to-release',
-      'needs-printing',
-      'released',
-      'done',
-    ]);
-    expect(matchesResultsStatusFilter('released', 'needs-printing')).toBe(true);
-    expect(matchesResultsStatusFilter('needs-initials', 'needs-printing')).toBe(false);
-    expect(matchesResultsStatusFilter('done', 'needs-printing')).toBe(false);
-    expect(matchesResultsStatusFilter('needs-checking', 'needs-checking')).toBe(true);
-  });
-});
-
-describe('deriveDefaultResultsStatus', () => {
-  const row = (phase: ResultsClassPhase) => ({ phase });
-
-  it('opens on All when the view has classes and none needs the secretary', () => {
-    expect(deriveDefaultResultsStatus([row('done'), row('not-started'), row('in-ring')])).toBe(
-      'all'
-    );
-  });
-
-  it('keeps Needs me when any class in the view needs the secretary', () => {
-    expect(deriveDefaultResultsStatus([row('done'), row('ready-to-release')])).toBe('needs-me');
-  });
-
-  it('keeps Needs me when nothing is in the view (not loaded, or no classes)', () => {
-    expect(deriveDefaultResultsStatus([])).toBe('needs-me');
-  });
-});
-
 describe('a tie for a ribbon (MYK9-1473)', () => {
   const complete = state({
     classStatus: 'Completed',
@@ -264,11 +202,5 @@ describe('a tie for a ribbon (MYK9-1473)', () => {
     expect(deriveResultsPhase({ ...complete, scoredCount: 7, coinFlipPending: true })).toBe(
       'in-ring'
     );
-  });
-
-  it('counts as work for the secretary and under Needs checking', () => {
-    expect(matchesResultsStatusFilter('needs-coin-flip', 'needs-me')).toBe(true);
-    expect(matchesResultsStatusFilter('needs-coin-flip', 'needs-checking')).toBe(true);
-    expect(matchesResultsStatusFilter('needs-coin-flip', 'ready-to-release')).toBe(false);
   });
 });

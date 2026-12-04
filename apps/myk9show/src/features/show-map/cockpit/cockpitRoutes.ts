@@ -14,6 +14,12 @@ export interface CockpitUrlState extends CockpitClassFilters {
   selectedDays?: readonly string[] | undefined;
   focusedClassId?: string | undefined;
   anchor?: string | undefined;
+  /**
+   * The class the secretary picked (MYK9-1727, MYK9-2693): unlike `focus`, which also records the
+   * automatic default, only a click writes it. A picked class stays open when her own work moves
+   * it out of the filter, including after a round trip to another page.
+   */
+  pickedClassId?: string | undefined;
 }
 
 export function getCockpitAnchorElementId(anchor: string): string {
@@ -28,14 +34,17 @@ export function normalizeCockpitUrlState(params: URLSearchParams): CockpitUrlSta
   const selectedDays = parseCockpitDays(params.get('day'));
   const focusedClassId = params.get('focus')?.trim() || undefined;
   const anchor = params.get('anchor')?.trim() || undefined;
+  const pickedClassId = params.get('pick')?.trim() || undefined;
   return {
     selectedDays,
     statuses,
     judges: parseCockpitList(params.get('judge')),
     elements: parseCockpitList(params.get('element')),
     levels: parseCockpitList(params.get('level')),
+    classIds: parseCockpitList(params.get('class')),
     ...(focusedClassId ? { focusedClassId } : {}),
     ...(anchor ? { anchor } : {}),
+    ...(pickedClassId ? { pickedClassId } : {}),
   };
 }
 
@@ -53,12 +62,14 @@ export function writeCockpitUrlState(
     ['judge', state.judges],
     ['element', state.elements],
     ['level', state.levels],
+    ['class', state.classIds],
   ] as const) {
     const serialized = serializeCockpitList(values);
     if (serialized) params.set(param, serialized);
   }
   if (state.focusedClassId) params.set('focus', state.focusedClassId);
   if (state.anchor) params.set('anchor', state.anchor);
+  if (state.pickedClassId) params.set('pick', state.pickedClassId);
 
   const requestedToolId = previous.get('tool')?.trim();
   if (requestedToolId) params.set('tool', requestedToolId);
@@ -140,26 +151,10 @@ export function getCockpitJudgeDayCatalogHref(input: {
   );
 }
 
-export function getCockpitResultsControlHref(input: {
-  showId: string;
-  trialId?: string;
-  classId?: string;
-  returnTo?: string;
-}): string {
-  const params = new URLSearchParams();
-  if (input.trialId) params.set('trialId', input.trialId);
-  if (input.classId) params.set('classId', input.classId);
-  const query = params.toString();
-  return withReturnTo(
-    `/shows/${encodeURIComponent(input.showId)}/results${query ? `?${query}` : ''}`,
-    input.returnTo
-  );
-}
-
 /** The id of the Results tab's "Finish the show" list, so a link can land on it. */
 export const FINISH_LIST_ANCHOR = 'finish-the-show';
 
-/** The "Finish the show" list at the top of the Results tab (MYK9-1945). */
+/** The "Finish the show" list at the top of the Finish tab (MYK9-1945, MYK9-2693). */
 export function getCockpitFinishListHref(input: { showId: string; returnTo?: string }): string {
   return withReturnTo(
     `/shows/${encodeURIComponent(input.showId)}/results#${FINISH_LIST_ANCHOR}`,
@@ -218,6 +213,30 @@ export function getShowDeskClassHref({
     state: {
       statuses: [],
       ...(dateOnly ? { selectedDays: [dateOnly], focusedClassId: classId } : {}),
+    },
+  });
+}
+
+/**
+ * MYK9-2693: Show Desk listing exactly the classes a Finish line counted, on every day. One class
+ * whose day is known also opens focused on that day; the list stays filtered either way, so a
+ * bookmarked line shows the same set as clicking it.
+ */
+export function getShowDeskClassSetHref({
+  showId,
+  classes,
+}: {
+  showId: string;
+  classes: readonly { id: string; day?: string | null | undefined }[];
+}): string {
+  const only = classes.length === 1 ? classes[0] : undefined;
+  const onlyDay = only?.day ? toLocalDateOnly(only.day) : null;
+  return getShowHomeHref({
+    showId,
+    state: {
+      statuses: [],
+      classIds: classes.map(c => c.id),
+      ...(only && onlyDay ? { selectedDays: [onlyDay], focusedClassId: only.id } : {}),
     },
   });
 }

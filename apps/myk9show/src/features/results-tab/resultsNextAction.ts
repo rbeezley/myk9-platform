@@ -4,7 +4,7 @@
  * One pure function owns the answer, so the list's Status chip, its Next action
  * link, the "Needs me" filter and the detail's Primary work card cannot drift
  * apart. A class lives on Overview until scoring is complete, then on Results
- * (`docs/plan-results-tab-redesign.md`).
+ * (`docs/archive/plan-results-tab-redesign.md`).
  *
  * Part 2 (MYK9-1031) feeds the two stored facts that finish the flow, both read in
  * {@link deriveResultsPhase} and nowhere else: `verifiedAt` (checked against the paper) and
@@ -140,74 +140,3 @@ export const RESULTS_PHASE_LABEL: Record<ResultsClassPhase, string> = {
   cancelled: 'Cancelled',
   'no-dogs': 'No dogs ran',
 };
-
-export type ResultsStatusFilterId =
-  | 'needs-me'
-  | 'all'
-  | 'needs-checking'
-  | 'ready-to-release'
-  | 'needs-printing'
-  | 'released'
-  | 'done';
-
-export const DEFAULT_RESULTS_STATUS_FILTER: ResultsStatusFilterId = 'needs-me';
-
-const NEEDS_ME: ReadonlySet<ResultsClassPhase> = new Set([
-  'needs-coin-flip',
-  'needs-checking',
-  'ready-to-release',
-  'released',
-  'needs-initials',
-]);
-
-const FILTER_PHASES: Record<ResultsStatusFilterId, ReadonlySet<ResultsClassPhase> | null> = {
-  'needs-me': NEEDS_ME,
-  all: null,
-  // A coin flip is the first step of checking a class, so it stays under the same filter.
-  'needs-checking': new Set(['needs-coin-flip', 'needs-checking']),
-  'ready-to-release': new Set(['ready-to-release']),
-  // Released, paperwork not yet printed: exactly what the Print all ready button counts.
-  'needs-printing': new Set(['released']),
-  released: new Set(['released', 'needs-initials', 'done']),
-  done: new Set(['done']),
-};
-
-export function matchesResultsStatusFilter(
-  phase: ResultsClassPhase,
-  filter: ResultsStatusFilterId
-): boolean {
-  const phases = FILTER_PHASES[filter];
-  return phases === null || phases.has(phase);
-}
-
-/**
- * The status the list opens on when the URL names none (MYK9-1276). Derived live, never written to
- * the URL: Needs me, unless the view (trial and search applied) has classes and none needs the
- * secretary, in which case an empty list would hide classes that exist, so it opens on All.
- * `rowsInView` is empty until the rows have loaded, which keeps the default.
- */
-export function deriveDefaultResultsStatus(
-  rowsInView: readonly { phase: ResultsClassPhase }[]
-): ResultsStatusFilterId {
-  const anyNeedsMe = rowsInView.some(row =>
-    matchesResultsStatusFilter(row.phase, DEFAULT_RESULTS_STATUS_FILTER)
-  );
-  return rowsInView.length > 0 && !anyNeedsMe ? 'all' : DEFAULT_RESULTS_STATUS_FILTER;
-}
-
-export const RESULTS_STATUS_FILTER_OPTIONS: readonly {
-  id: ResultsStatusFilterId;
-  label: string;
-}[] = [
-  { id: 'needs-me', label: 'Needs me' },
-  { id: 'all', label: 'All classes' },
-  { id: 'needs-checking', label: 'Needs checking' },
-  { id: 'ready-to-release', label: 'Ready to post' },
-  { id: 'needs-printing', label: 'Needs printing' },
-  { id: 'released', label: 'Posted' },
-  { id: 'done', label: 'Done' },
-];
-
-export function isResultsStatusFilterId(value: string | null): value is ResultsStatusFilterId {
-  return RESULTS_STATUS_FILTER_OPTIONS.some(option => option.id === value);
-}

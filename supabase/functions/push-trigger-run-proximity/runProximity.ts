@@ -19,7 +19,24 @@
 export interface ProximityEntryRow {
   id: string;
   dog_id: string;
-  armband: number | null;
+  /** `entries.armband` is text in the database; `dog_favorites.armband` is an integer. */
+  armband: string | null;
+}
+
+/** Largest value `dog_favorites.armband` (a Postgres integer) can hold. */
+const MAX_FAVORITE_ARMBAND = 2147483647;
+
+/**
+ * Entry armband text as a number, so it compares with `dog_favorites.armband` (integer).
+ * Null for a missing, non-numeric or out-of-range armband, which can then match no favorite.
+ * Used for favorite lookup only: alert copy keeps the armband text as the entry shows it.
+ */
+export function parseEntryArmband(armband: string | number | null | undefined): number | null {
+  if (armband === null || armband === undefined) return null;
+  const text = String(armband).trim();
+  if (!/^\d+$/.test(text)) return null;
+  const value = Number(text);
+  return value >= 1 && value <= MAX_FAVORITE_ARMBAND ? value : null;
 }
 
 /** One row of `entry_queue_places_for_classes`. `place` is 1-based. */
@@ -31,7 +48,10 @@ export interface QueuePlaceRow {
 export interface PendingEntry {
   entryId: string;
   dogId: string;
-  armband: number | null;
+  /** The entry's armband text, kept as displayed for alert copy. */
+  armband: string | null;
+  /** Integer form for matching `dog_favorites.armband`; null when not a valid integer. */
+  favoriteArmband: number | null;
   /** The server's place minus one: 0 = next to run. */
   dogsAhead: number;
 }
@@ -70,6 +90,7 @@ export function pendingFromPlaces(
       entryId: entry.id,
       dogId: entry.dog_id,
       armband: entry.armband,
+      favoriteArmband: parseEntryArmband(entry.armband),
       dogsAhead: place - 1,
     });
   }
@@ -84,7 +105,7 @@ export function buildProximityPayload(input: {
   dogName: string;
   className: string;
   dogsAhead: number;
-  armband: number | null;
+  armband: string | number | null;
   ringNumber?: number | null;
 }): {
   type: 'your_turn';
@@ -192,7 +213,7 @@ export function resolveRecipients(
 
       const watched =
         watcher.dogIds.has(entry.dogId) ||
-        (entry.armband !== null && watcher.favoriteArmbands.has(entry.armband));
+        (entry.favoriteArmband !== null && watcher.favoriteArmbands.has(entry.favoriteArmband));
       if (!watched) continue;
 
       seen.add(entry.entryId);

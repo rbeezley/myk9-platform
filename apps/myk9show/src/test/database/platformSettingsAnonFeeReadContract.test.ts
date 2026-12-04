@@ -85,8 +85,10 @@ describe('platform_settings — the evaluator itself', () => {
 });
 
 describe('barrier 1 — anon column privileges on platform_settings', () => {
-  it('grants SELECT on exactly the three fee columns', () => {
-    expect(anonColumnGrants().sort()).toEqual([...FEE_COLUMNS].sort());
+  it('grants SELECT on exactly the three fee columns and the Premium switch', () => {
+    // MYK9-2598: premium_included is one site-wide true-or-false the signed-out
+    // pricing address follows. It names no person, club or amount.
+    expect(anonColumnGrants().sort()).toEqual([...FEE_COLUMNS, 'premium_included'].sort());
   });
 
   it('never grants anon a column it has no business reading', () => {
@@ -206,6 +208,9 @@ describe('the column set the anonymous-session trade-off was judged against', ()
   // MYK9-1957: stripe_livemode_since, the live cutover time, re-decided the
   // same way. It says only when the platform went live, which stripe_livemode
   // already shows is the case; anon's column grant stays at the fees.
+  // MYK9-2598: premium_included, re-decided the same way, and the one column
+  // anon is also granted: it is site-wide and says only whether exhibitor
+  // Premium is included for everyone.
   const ADDED_COLUMNS = [
     'platform_fee_flat_cents',
     'platform_fee_min_cents',
@@ -214,9 +219,10 @@ describe('the column set the anonymous-session trade-off was judged against', ()
     'payouts_require_approval',
     'payouts_require_approval_changed_at',
     'payouts_require_approval_changed_by',
+    'premium_included',
   ];
 
-  it('is exactly the seven columns reviewed in MYK9-229 (plus stripe_livemode, its cutover time and the payout brake)', () => {
+  it('is exactly the columns reviewed in MYK9-229 (plus stripe_livemode, its cutover time, the payout brake and the Premium switch)', () => {
     const added = ALL_STATEMENTS.flatMap(({ statement }) => {
       if (!/^ALTER\s+TABLE\s+(?:public\.)?platform_settings\b/i.test(statement)) return [];
       return [...statement.matchAll(/ADD\s+COLUMN\s+(?:IF\s+NOT\s+EXISTS\s+)?"?([a-z_]+)"?/gi)].map(
@@ -241,6 +247,7 @@ describe('the column set the anonymous-session trade-off was judged against', ()
         'payouts_require_approval',
         'payouts_require_approval_changed_at',
         'payouts_require_approval_changed_by',
+        'premium_included',
         'stripe_livemode',
         'stripe_livemode_since',
         'updated_at',

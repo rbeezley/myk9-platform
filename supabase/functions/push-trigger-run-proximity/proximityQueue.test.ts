@@ -100,7 +100,9 @@ describe('fetchQueueAndClassName', () => {
     const result = await pending;
     expect(result.placesError).toEqual({ message: 'rpc down' });
     expect(result.places).toEqual([]);
-    expect(pendingFromPlaces([{ id: 'e1', dog_id: 'd1', armband: 1 }], result.places)).toEqual([]);
+    expect(pendingFromPlaces([{ id: 'e1', dog_id: 'd1', armband: '1' }], result.places)).toEqual(
+      []
+    );
   });
 
   it('says a class is on paper by its own flag, else the show switch (MYK9-1970)', () => {

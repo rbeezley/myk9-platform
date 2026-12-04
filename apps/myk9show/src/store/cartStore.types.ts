@@ -115,6 +115,11 @@ export interface NewCartItem {
   dogId: string;
   classId: string;
   handlerId?: string | undefined;
+  /**
+   * MYK9-2672: the handler's NAME: what the exhibitor typed, or the owner's name when the owner
+   * handles. Fulfillment writes it to entries.handler. A typed name has no handlerId.
+   */
+  handlerName?: string | undefined;
   jumpHeight?: string | undefined;
   specialRequests?: string | undefined;
   entryFeeCents: number;

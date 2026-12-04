@@ -158,7 +158,7 @@ describe('the dog page in the header Actions menu (CRUD standard decision 6)', (
 
   it('offers Edit, Change Photo and Change status, the items its card ⋮ used to hold', () => {
     render(<DogDetailsMain dog={dog} onUpdate={vi.fn()} />);
-    expect(registeredPageActions()).toEqual(['Edit dog', 'Change Photo', 'Change status']);
+    expect(registeredPageActions()).toEqual(['Edit dog', 'Change photo', 'Change status']);
   });
 
   it('opens the same status dialog the badge does', () => {

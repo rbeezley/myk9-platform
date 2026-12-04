@@ -57,8 +57,8 @@ describe('signInActionIds (MYK9-2559 state table)', () => {
 
   it('labels the three items', () => {
     expect(SIGN_IN_ACTION_LABELS).toEqual({
-      'send-invitation': 'Send Invitation',
-      'send-sign-in-link': 'Send Sign-In Link',
+      'send-invitation': 'Send invitation',
+      'send-sign-in-link': 'Send sign-in link',
       'send-password-reset': 'Send password reset',
     });
   });

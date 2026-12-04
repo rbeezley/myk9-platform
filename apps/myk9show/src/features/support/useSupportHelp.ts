@@ -3,7 +3,7 @@ import { useLocation } from 'react-router-dom';
 import type { User } from '@supabase/supabase-js';
 import { UserRole } from '@/types/auth-types';
 import type { UserWithRoles } from '@/types/auth-types';
-import { productVersion, buildReference } from '@/config/appVersion';
+import { formattedBuildLabel } from '@/config/appVersion';
 import { buildDiagnosticBundle } from './supportDiagnostics';
 import type { SupportDeflectionRoute } from './supportDeflection';
 import {
@@ -93,7 +93,7 @@ export function useSupportHelp(user: User | null, userWithRoles: UserWithRoles |
             showId: routeContext.showId,
             trialId: routeContext.trialId,
             entryId: routeContext.entryId,
-            appVersion: buildReference ? `${productVersion} (${buildReference})` : productVersion,
+            appVersion: formattedBuildLabel,
             online: typeof navigator === 'undefined' ? null : navigator.onLine,
           }),
           showId: routeContext.showId,

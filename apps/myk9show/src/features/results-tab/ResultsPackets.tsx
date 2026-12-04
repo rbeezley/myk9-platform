@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 
 import { buildJudgeRecords } from '@/features/show-map/cockpit/trialPacket/judgeRecord';
-import { buildJudgeReviews } from '@/features/show-map/cockpit/trialPacket/judgeReview';
+import { useJudgeSignOffMutations } from '@/features/show-map/useJudgeSignOffMutations';
 import { TrialPacketPanel } from '@/features/show-map/cockpit/trialPacket/TrialPacketPanel';
 import { useFastShowDetails } from '@/hooks/useFastShowDetails';
 import type { SecretaryEntry } from '@/services/database/entries';
@@ -14,17 +15,18 @@ import { ResultsFinishRow } from './ResultsFinishRow';
 import { ResultsJudgeProgress } from './ResultsJudgeProgress';
 
 type OpenPacket =
-  | { kind: 'judge-review'; judgeKey: string | null }
+  | { kind: 'judge-review'; judgeKey: string; day: string }
   | { kind: 'judge-record'; judgeKey: string; day: string }
   | { kind: 'after-show'; trialId: string };
 
 const NO_CORRECTIONS = new Map<string, never[]>();
 
 /**
- * The end-of-show paperwork on Results (MYK9-1924 phases 2a and 2b): per-judge progress with the
- * judge review packet and, once a judge's day is initialled, the judge's record, and the finish row
- * with the after-show packet. Both open the Show Desk's one
- * packet panel; nothing here builds a second print surface.
+ * The end-of-show paperwork on Results (MYK9-1924 phases 2a and 2b): one row per judge per day
+ * with the judge review packet, the initials and, once the day is initialled, the judge's record,
+ * and the finish row with the after-show packet. Both open the Show Desk's one packet panel;
+ * nothing here builds a second print surface. Which judge-days were printed in full is this page's
+ * memory (MYK9-2693 D5): it moves the day's button on to "Record initials" until a reload.
  */
 export function ResultsPackets({
   showId,
@@ -48,12 +50,11 @@ export function ResultsPackets({
   timeZone: string;
 }) {
   const { show } = useFastShowDetails(showId);
+  const { pathname, search } = useLocation();
   const [packet, setPacket] = useState<OpenPacket | null>(null);
+  const [printed, setPrinted] = useState<ReadonlySet<string>>(() => new Set());
+  const signOff = useJudgeSignOffMutations();
   // Corrections are read only when the panel opens, so the progress list builds without them.
-  const judges = useMemo(
-    () => buildJudgeReviews({ rows, entryInfo: entries, correctionsByEntryId: NO_CORRECTIONS }),
-    [rows, entries]
-  );
   const records = useMemo(
     () => buildJudgeRecords({ rows, entryInfo: entries, correctionsByEntryId: NO_CORRECTIONS }),
     [rows, entries]
@@ -62,12 +63,19 @@ export function ResultsPackets({
     <>
       <ResultsJudgeProgress
         showId={showId}
-        judges={judges}
-        onPrint={judgeKey => setPacket({ kind: 'judge-review', judgeKey })}
+        rows={rows}
         records={records}
-        onRecord={record =>
+        printed={printed}
+        returnTo={`${pathname}${search}`}
+        pending={signOff.isPending}
+        onPrint={record =>
+          setPacket({ kind: 'judge-review', judgeKey: record.judgeKey, day: record.day })
+        }
+        onOpenRecord={record =>
           setPacket({ kind: 'judge-record', judgeKey: record.judgeKey, day: record.day })
         }
+        onRecordInitials={(classIds, registryId) => signOff.recordSignOff({ classIds, registryId })}
+        onUndo={(classId, registryId) => signOff.clearSignOff({ classIds: [classId], registryId })}
       />
       <ResultsFinishRow
         showId={showId}
@@ -92,6 +100,13 @@ export function ResultsPackets({
             showName: show?.name ?? '',
             timeZone,
             judgeKey: packet.judgeKey,
+            day: packet.day,
+            onPrinted: done =>
+              setPrinted(current => {
+                const next = new Set(current);
+                for (const item of done) next.add(`${item.judgeKey}|${item.day}`);
+                return next;
+              }),
           }}
         />
       )}

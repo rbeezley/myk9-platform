@@ -207,6 +207,8 @@ const launchCriticalSqlTests = [
   'myk9_980_move_up_pending_and_reentry_test.sql',
   'myk9_1265_change_class_check_in_test.sql',
   'myk9_964_replayable_cart_fulfillment_test.sql',
+  'myk9_2672_online_entry_handler_name_test.sql',
+  'myk9_2753_waitlist_handler_name_test.sql',
   'myk9_1012_hold_spots_at_pay_test.sql',
   'myk9_1020_judge_day_in_ring_test.sql',
   'myk9_1005_manager_judge_day_capacity_test.sql',
@@ -313,6 +315,7 @@ const launchCriticalSqlTests = [
   'myk9_2292_judge_affiliation_test.sql',
   'myk9_2294_set_judge_affiliation_test.sql',
   'myk9_2604_admin_user_list_grant_expiry_test.sql',
+  'myk9_2598_premium_included_switch_test.sql',
   'schema_security_invariants_test.sql',
 ];
 

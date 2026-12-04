@@ -68,6 +68,14 @@ const SHOW_TOOL_ICONS: Readonly<Record<string, ActionIconName>> = {
   'incident-log': 'incident',
 };
 
+/**
+ * The launcher's second line for the few tools whose name does not say what they hold (MYK9-2754),
+ * shortened from the tool's own summary. Every other tool's name is enough on its own.
+ */
+const SHOW_TOOL_DESCRIPTIONS: Readonly<Record<string, string>> = {
+  'access-codes': 'Judge and ringside entry codes',
+};
+
 /** One row per registered show tool: a link that opens the tool's panel, or its own page. */
 export function buildShowToolActions(tools: readonly ShowToolItem[] | undefined): AppAction[] {
   return (tools ?? []).map(tool => ({
@@ -76,6 +84,7 @@ export function buildShowToolActions(tools: readonly ShowToolItem[] | undefined)
     href: tool.href ?? `?${SHOW_DESK_TOOL_PARAM}=${encodeURIComponent(tool.id)}`,
     group: tool.group,
     icon: SHOW_TOOL_ICONS[tool.id] ?? 'tool',
+    ...(SHOW_TOOL_DESCRIPTIONS[tool.id] ? { description: SHOW_TOOL_DESCRIPTIONS[tool.id] } : {}),
     ...(tool.attentionLabel ? { badge: tool.attentionLabel } : {}),
     ...(tool.attentionLabel && tool.attentionTone ? { badgeTone: tool.attentionTone } : {}),
     ...(tool.disabledReason ? { disabledReason: tool.disabledReason } : {}),

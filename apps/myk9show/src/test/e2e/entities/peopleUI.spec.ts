@@ -116,7 +116,7 @@ test.describe('People UI — Create (secretary)', () => {
 
   test('Create Person A — opens panel, fills, saves, navigates to detail', async ({ page }) => {
     await gotoPeopleBrowse(page);
-    await chooseAction(page, 'Add Person');
+    await chooseAction(page, /^Add person/);
 
     // The dialog opens with Basic Info tab.
     const dialog = page.getByRole('dialog', { name: 'Add Person' });
@@ -161,7 +161,7 @@ test.describe('People UI — Create (secretary)', () => {
 
   test('Create Person B (kept in directory for delete-then-confirm)', async ({ page }) => {
     await gotoPeopleBrowse(page);
-    await chooseAction(page, 'Add Person');
+    await chooseAction(page, /^Add person/);
     const dialog = page.getByRole('dialog', { name: 'Add Person' });
     await expect(dialog).toBeVisible();
     await page.getByRole('textbox', { name: /First Name/ }).fill(PERSON_B_FIRST);
@@ -188,7 +188,7 @@ test.describe('People UI — Create (secretary)', () => {
 
   test('Create rejects submission when required fields are empty', async ({ page }) => {
     await gotoPeopleBrowse(page);
-    await chooseAction(page, 'Add Person');
+    await chooseAction(page, /^Add person/);
     await expect(page.getByRole('dialog', { name: 'Add Person' })).toBeVisible();
     // Fill ONLY last name (no first name, no email). That gives the form
     // hasChanges=true so Save is enabled, but it remains schema-invalid
@@ -451,7 +451,7 @@ test.describe('People UI — Admin CRUD lifecycle', () => {
     page,
   }) => {
     await gotoPeopleBrowse(page);
-    await chooseAction(page, 'Add Person');
+    await chooseAction(page, /^Add person/);
     await expect(page.getByRole('dialog', { name: 'Add Person' })).toBeVisible();
 
     await page.getByRole('textbox', { name: /First Name/ }).fill(ADMIN_PERSON_FIRST);

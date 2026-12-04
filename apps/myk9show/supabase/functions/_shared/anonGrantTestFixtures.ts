@@ -86,6 +86,7 @@ export const anonGrants = (over: Record<string, unknown> = {}) => ({
       'status_source',
       'reopened_after_closeout_at',
       'revised_expected_start',
+      'judge_signed_off_at',
     ].map(column => ({
       name: 'classes',
       column,
@@ -119,14 +120,18 @@ export const anonGrants = (over: Record<string, unknown> = {}) => ({
       column,
       privs: 'r',
     })),
-    // Restated, not imported (see the note above): MYK9-229's three fee columns.
-    ...['platform_fee_percent', 'platform_fee_flat_cents', 'platform_fee_min_cents'].map(
-      column => ({
-        name: 'platform_settings',
-        column,
-        privs: 'r',
-      })
-    ),
+    // Restated, not imported (see the note above): MYK9-229's three fee columns,
+    // plus MYK9-2598's premium_included switch.
+    ...[
+      'platform_fee_percent',
+      'platform_fee_flat_cents',
+      'platform_fee_min_cents',
+      'premium_included',
+    ].map(column => ({
+      name: 'platform_settings',
+      column,
+      privs: 'r',
+    })),
   ],
   defaults: [{ grantor: 'supabase_admin', objtype: 'r', privs: 'arwdDxtm' }],
   ...over,

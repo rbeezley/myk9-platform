@@ -24,7 +24,7 @@ const PHOTO_AND_GAP = 96 + 16;
 
 async function openAddDog(page: Page) {
   await signInAsSecretary(page, '/dogs');
-  await chooseAction(page, 'Add Dog');
+  await chooseAction(page, /^Add dog/);
 }
 
 for (const width of WIDTHS) {

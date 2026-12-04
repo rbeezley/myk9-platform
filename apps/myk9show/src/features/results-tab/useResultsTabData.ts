@@ -38,8 +38,11 @@ const showRankingKeyQueryKey = (showId: string) =>
 
 export type ResultsTabReadState = CombinedReadState;
 
-export function useResultsTabData(showId: string) {
-  const location = useLocation();
+/** What `useShowClassPaperwork` returns: the print state the rows read. */
+export type ResultsPaperworkRead = ReturnType<typeof useShowClassPaperwork>;
+
+/** The schedule and the scores, the reads every results surface shares. */
+function useResultsTabSources(showId: string) {
   const schedule = useShowDeskScheduleRead();
   const queryClient = useQueryClient();
   // The scores are the replica's, so a local write (an offline Fix) must reach this tab: re-read on
@@ -54,18 +57,6 @@ export function useResultsTabData(showId: string) {
       { emitCurrent: false }
     );
   }, [queryClient, showId]);
-  const { entriesKnown } = getShowDeskEntriesAvailability({
-    data: entriesQuery.data,
-    isLoading: entriesQuery.isLoading,
-    isError: entriesQuery.isError,
-    isEnabled: Boolean(showId),
-  });
-  // MYK9-2180: the Finish list's pull flags, from this same read (the close step derives its own
-  // the same way), so no second observer re-reads the entries.
-  const flaggedPulls = useCloseoutFlaggedPulls(entriesQuery);
-  // MYK9-2552: entry forms with payment due, from the same read.
-  const paymentDue = useCloseoutPaymentDue(entriesQuery);
-  const returnTo = `${location.pathname}${location.search}`;
 
   const showTrials = useMemo(
     () => schedule.trials.filter(trial => trial.showId === showId),
@@ -80,7 +71,6 @@ export function useResultsTabData(showId: string) {
       })),
     [showTrials]
   );
-  const entries = entriesQuery.data ?? NO_ENTRIES;
   // Schedule classes are the print-link-only fallback while the full class rows load or fail.
   const scheduleClasses = useMemo(
     () =>
@@ -89,13 +79,63 @@ export function useResultsTabData(showId: string) {
       ),
     [schedule.trialClasses, showTrials]
   );
+  return {
+    schedule,
+    queryClient,
+    entriesQuery,
+    entries: entriesQuery.data ?? NO_ENTRIES,
+    showTrials,
+    trialDates,
+    scheduleClasses,
+  };
+}
+
+/** The Results tab: its own paperwork read, with print links back to the tab as it is now. */
+export function useResultsTabData(showId: string) {
+  const location = useLocation();
+  const returnTo = `${location.pathname}${location.search}`;
+  const sources = useResultsTabSources(showId);
   const paperwork = useShowClassPaperwork({
     showId,
-    trials: trialDates,
-    classes: scheduleClasses,
-    entries,
+    trials: sources.trialDates,
+    classes: sources.scheduleClasses,
+    entries: sources.entries,
     returnTo,
   });
+  return useResultsTabRows(showId, sources, paperwork, returnTo);
+}
+
+/**
+ * Show Desk's finished classes (MYK9-2693, plan decision D1): the same rows, built from the
+ * paperwork read Show Desk already holds, so the desk has one print-record subscription and one
+ * server refresh, not two.
+ */
+export function useResultsRowsFromPaperwork(
+  showId: string,
+  paperwork: ResultsPaperworkRead,
+  returnTo: string
+) {
+  return useResultsTabRows(showId, useResultsTabSources(showId), paperwork, returnTo);
+}
+
+function useResultsTabRows(
+  showId: string,
+  sources: ReturnType<typeof useResultsTabSources>,
+  paperwork: ResultsPaperworkRead,
+  returnTo: string
+) {
+  const { schedule, queryClient, entriesQuery, entries, showTrials } = sources;
+  const { entriesKnown } = getShowDeskEntriesAvailability({
+    data: entriesQuery.data,
+    isLoading: entriesQuery.isLoading,
+    isError: entriesQuery.isError,
+    isEnabled: Boolean(showId),
+  });
+  // MYK9-2180: the Finish list's pull flags, from this same read (the close step derives its own
+  // the same way), so no second observer re-reads the entries.
+  const flaggedPulls = useCloseoutFlaggedPulls(entriesQuery);
+  // MYK9-2552: entry forms with payment due, from the same read.
+  const paymentDue = useCloseoutPaymentDue(entriesQuery);
 
   const releasedAtByClassId = useMemo(
     () =>

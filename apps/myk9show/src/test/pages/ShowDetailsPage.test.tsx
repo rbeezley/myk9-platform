@@ -946,10 +946,10 @@ describe('ShowDetailsPage', () => {
 
     expect(
       screen.getAllByRole('tab').map(tab => tab.textContent?.replace(/\d+$/, '').trim())
-    ).toEqual(['Show Desk', 'Entry Forms', 'Results', 'Reports', 'Details']);
+    ).toEqual(['Show Desk', 'Entry Forms', 'Finish', 'Reports', 'Details']);
     expect(screen.queryByTestId('canonical-show-management-nav')).not.toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: /show management section/i })).toBeNull();
-    for (const label of ['Show Desk', 'Entry Management', 'Reports', 'Results', 'Submit Results']) {
+    for (const label of ['Show Desk', 'Entry Management', 'Reports', 'Finish', 'Submit Results']) {
       expect(screen.queryByRole('link', { name: label })).toBeNull();
     }
   });
@@ -1439,7 +1439,7 @@ describe('ShowDetailsPage', () => {
     it('gets the five-tab management strip, like a secretary', () => {
       renderPage();
 
-      for (const label of [/^Show Desk/, /^Entry Forms/, /^Results/, /^Reports/, /^Details/]) {
+      for (const label of [/^Show Desk/, /^Entry Forms/, /^Finish/, /^Reports/, /^Details/]) {
         expect(screen.getByRole('tab', { name: label })).toBeInTheDocument();
       }
     });
@@ -1477,7 +1477,7 @@ describe('ShowDetailsPage', () => {
       // this fixture has no entries, the audience resolves to 'public', no tab
       // strip is built, and a bare absence check stays green while the rule it
       // guards is broken (REV-2341 lens P, P6).
-      expect(screen.getByRole('tab', { name: /^Results/ })).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: /^Finish/ })).toBeInTheDocument();
 
       expect(screen.queryByRole('tab', { name: /^My Entries/ })).toBeNull();
       expect(screen.queryByRole('tab', { name: /^Trials/ })).toBeNull();

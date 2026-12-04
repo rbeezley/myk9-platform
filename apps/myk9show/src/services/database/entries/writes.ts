@@ -339,7 +339,7 @@ export async function submitShowEntries(params: {
     dogId: string;
     classId: string;
     handlerId?: string | undefined;
-    handlerName: string;
+    handlerName: string | null;
     /** Null only when the money already on the form is used (MYK9-2149): no channel. */
     paymentMethod: string | null;
     clientFeeCents: number;

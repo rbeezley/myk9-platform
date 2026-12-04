@@ -52,6 +52,9 @@ at 3. No size exemption: a "small" fix's agent counts like any other. Implemente
 in Claude cloud sessions (Linear run mode's cloud lane) don't count, since they use no Mac
 CPU; the agy review and any verifier run for their PRs do.
 
+Every vitest run on the Mac, yours or an agent's, passes `--maxWorkers=2` (owner, 2026-12-04,
+MYK9-2761: about 11 node processes held 9 GB of the 16 GB Mac at 01:00 that night).
+
 ## Verify, then weigh (before any worktree, state change or dispatch)
 
 An issue or task is a claim, written at one moment by one reader. Nothing is spent on it until

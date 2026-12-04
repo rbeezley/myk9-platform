@@ -21,7 +21,6 @@ interface ClassStepContext {
   paperwork: readonly SecretaryCockpitPaperwork[];
   canManageShow: boolean;
   scoringHref: string;
-  resultsHref: string;
   /**
    * Set for a manager who cannot operate the show (a club admin who is not its trial secretary).
    * Paper scoring is `ProtectedRoute(SECRETARY | JUDGE | SITE_ADMIN)`, so a link there would lead
@@ -46,7 +45,8 @@ export function resolveClassStepAction(
         ? { kind: 'blocked', label: context.secretaryOnlyReason }
         : { kind: 'link', href: context.scoringHref, label: 'Open paper scoring' };
     case 'judge-signature':
-      return { kind: 'link', href: context.resultsHref, label: 'Open on Results' };
+      // Status only (MYK9-2693): initials are recorded once per judge per day on Finish.
+      return null;
     default: {
       const row = context.paperwork.find(entry => entry.reportId === item.id);
       return row?.printHref

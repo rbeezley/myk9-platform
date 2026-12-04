@@ -11,6 +11,13 @@ import {
 } from './judgeReview';
 import type { ScoreCorrection } from './judgeReviewCorrections';
 
+/** One judge on one day: what a printed packet or a recorded sign-off names. */
+export interface JudgeDay {
+  judgeKey: string;
+  /** `YYYY-MM-DD`. */
+  day: string;
+}
+
 /** One trial's classes in the record. Each section starts on a new page of the PDF. */
 export interface JudgeRecordSection {
   trialId: string;

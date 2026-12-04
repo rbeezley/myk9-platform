@@ -117,6 +117,12 @@ export interface Handler {
 
 // Simple handler info for assignments.
 // Keyed by handler key (dogId|classId) for per-entry granularity.
+/**
+ * MYK9-2672: the placeholder a handler row carries when the owner's real name is unknown. It is a
+ * UI label, never a name: the cart sends no handler name for it, so fulfillment looks the person up.
+ */
+export const OWNER_HANDLER_FALLBACK_LABEL = 'Owner';
+
 export interface HandlerInfo {
   handlerId: string;
   handlerName: string;

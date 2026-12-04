@@ -441,11 +441,13 @@ describe('the launcher while typing (MYK9-2754, MYK9-2764)', () => {
     typeQuery('trial');
 
     expect(screen.queryByTestId('launcher-columns')).toBeNull();
-    // A label that starts with the query ranks first, so its group leads. cmdk's matching also
-    // finds Add entry, whose aliases hold t-r-i-a-l in order; it ranks below Add trial.
+    // A label that starts with the query ranks first, under its own heading. The rest follow in
+    // rank order, actions before records, so the records heading appears again. cmdk's matching
+    // also finds Add entry, whose aliases hold t-r-i-a-l in order; it ranks below Add trial.
     expect(resultGroups()).toEqual([
-      ['Dogs, people, shows and clubs', ['Trial by Fire', 'Spring Trial']],
+      ['Dogs, people, shows and clubs', ['Trial by Fire']],
       ['Fall Scent Weekend', ['Add trial', 'Add entry']],
+      ['Dogs, people, shows and clubs', ['Spring Trial']],
     ]);
   });
 
@@ -473,21 +475,18 @@ describe('the launcher while typing (MYK9-2754, MYK9-2764)', () => {
 
     typeQuery('s');
 
+    // The drawn order, every heading included: every label starting with "s" comes before every
+    // label that merely holds one, and the first three are the three the issue names.
+    const drawn = resultGroups().flatMap(([, rows]) => rows);
+    const firstLoose = drawn.findIndex(label => !/^s/i.test(label));
+    expect(firstLoose).toBeGreaterThan(0);
+    expect(drawn.slice(firstLoose).some(label => /^s/i.test(label))).toBe(false);
+    expect(drawn.slice(0, 3)).toEqual(['Select classes', 'Self check-in', 'Shows']);
+    // A show row still sits under the show's heading in the loose band.
     const groups = resultGroups();
-    const leaders = groups.map(([, rows]) => rows[0]);
-    // Every group that holds a label starting with "s" comes before every group that holds none.
-    const startsWithS = (rows: string[]) => rows.some(label => /^s/i.test(label));
-    const firstLoose = groups.findIndex(([, rows]) => !startsWithS(rows));
-    expect(groups.slice(firstLoose).some(([, rows]) => startsWithS(rows))).toBe(false);
-    // Inside each group, the prefix matches come first.
-    for (const [heading, rows] of groups) {
-      const prefixCount = rows.filter(label => /^s/i.test(label)).length;
-      expect(
-        rows.slice(0, prefixCount).every(label => /^s/i.test(label)),
-        heading
-      ).toBe(true);
-    }
-    expect(leaders.slice(0, 3)).toEqual(['Select classes', 'Self check-in', 'Shows']);
+    expect(groups.find(([, rows]) => rows.includes('Close the show'))?.[0]).toBe(
+      'Fall Scent Weekend'
+    );
   });
 
   it('keeps a greyed action greyed, with its reason, when it matches', () => {

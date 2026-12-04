@@ -17,7 +17,11 @@ import { ACTION_ICONS } from '@/features/actions/actionIcons';
 import type { AppAction } from '@/features/actions/actionRegistry';
 import { useCommandMenuContext } from '@/features/command-menu/commandMenuContextStore';
 import { buildContextualNavigationCommands } from '@/features/command-menu/contextualCommands';
-import { groupRankedRows, rankLauncherRows } from '@/features/command-menu/launcherModel';
+import {
+  groupRankedRows,
+  launcherMatch,
+  rankLauncherRows,
+} from '@/features/command-menu/launcherModel';
 import { getShortcutKeysForCommand } from '@/components/layout/appShortcuts';
 import { useCommandPaletteData } from '@/components/common/useCommandPaletteData';
 import type { LauncherGroupData, LauncherRowData } from './launcherTypes';
@@ -99,8 +103,8 @@ export interface LauncherRows {
   groups: LauncherGroupData[];
   /**
    * Typed results under their headings (MYK9-2764): each action keeps its own group, places sit
-   * under Go to, records under their own. Groups appear where their best row ranks. Empty while
-   * the query is empty.
+   * under Go to, records under their own. Labels that start with the query come first, grouped;
+   * then the rest, grouped, so a heading may appear twice. Empty while the query is empty.
    */
   results: LauncherGroupData[];
 }
@@ -250,9 +254,12 @@ export function useLauncherRows(
       [...groups.flatMap(group => group.rows), ...contextual, ...places, ...recordRows],
       search
     );
-    return groupRankedRows(ranked, row =>
-      row.kind === 'data' ? RECORDS_GROUP : (actionGroup.get(row.id) ?? GO_TO_GROUP)
-    ).map(({ group, rows }) => ({ id: group.id, heading: group.heading, rows }));
+    // Prefix matches form the first band, so they stay on top once grouped.
+    return groupRankedRows(
+      ranked,
+      row => (row.kind === 'data' ? RECORDS_GROUP : (actionGroup.get(row.id) ?? GO_TO_GROUP)),
+      row => (launcherMatch(row, search)?.prefix ? 0 : 1)
+    ).map(({ id, group, rows }) => ({ id, heading: group.heading, rows }));
   }, [actionGroup, contextual, groups, places, recordRows, search]);
 
   return { groups, results };

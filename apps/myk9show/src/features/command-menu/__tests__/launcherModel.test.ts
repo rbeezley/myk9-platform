@@ -191,9 +191,25 @@ describe('groupRankedRows: typed results keep their headings (MYK9-2764)', () =>
         id
       ]!;
     expect(groupRankedRows(ranked, groupOf)).toEqual([
-      { group: { id: 'show' }, rows: ['select', 'close'] },
-      { group: { id: 'go' }, rows: ['shows'] },
-      { group: { id: 'day' }, rows: ['self'] },
+      { id: 'show', group: { id: 'show' }, rows: ['select', 'close'] },
+      { id: 'go', group: { id: 'go' }, rows: ['shows'] },
+      { id: 'day', group: { id: 'day' }, rows: ['self'] },
+    ]);
+  });
+
+  it("never lets a group carry a loose match above another group's prefix match", () => {
+    // Ranked: the prefix band (select, shows, self) before the loose band (close).
+    const ranked = ['select', 'shows', 'self', 'close'];
+    const groupOf = (id: string) =>
+      ({ select: { id: 'show' }, close: { id: 'show' }, self: { id: 'day' }, shows: { id: 'go' } })[
+        id
+      ]!;
+    const bandOf = (id: string) => (id === 'close' ? 1 : 0);
+    expect(groupRankedRows(ranked, groupOf, bandOf)).toEqual([
+      { id: 'show', group: { id: 'show' }, rows: ['select'] },
+      { id: 'go', group: { id: 'go' }, rows: ['shows'] },
+      { id: 'day', group: { id: 'day' }, rows: ['self'] },
+      { id: 'show-1', group: { id: 'show' }, rows: ['close'] },
     ]);
   });
 

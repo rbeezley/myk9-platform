@@ -148,21 +148,32 @@ export function rankLauncherRows<T extends SearchableRow>(
 
 /**
  * Typed results keep their headings (MYK9-2764), so a show's own "Close the show" is never read as
- * a global row. Each group appears where its best row ranks, and holds its rows in ranked order;
- * `groupOf` names a row's group, and two rows with the same group id share one.
+ * a global row. Rows come ranked and in bands (`bandOf`: prefix matches first); within a band each
+ * group appears where its best row ranks and holds its rows in ranked order, so a group's loose
+ * matches never sit above another group's prefix match. A group that recurs in a later band repeats
+ * its heading, under the id `<group id>-<band>`.
  */
 export function groupRankedRows<T, G extends { id: string }>(
   rows: readonly T[],
-  groupOf: (row: T) => G
-): { group: G; rows: T[] }[] {
-  const byId = new Map<string, { group: G; rows: T[] }>();
+  groupOf: (row: T) => G,
+  bandOf: (row: T) => number = () => 0
+): { id: string; group: G; rows: T[] }[] {
+  const byKey = new Map<string, { id: string; group: G; rows: T[] }>();
+  const usedIds = new Set<string>();
   for (const row of rows) {
     const group = groupOf(row);
-    const entry = byId.get(group.id);
-    if (entry) entry.rows.push(row);
-    else byId.set(group.id, { group, rows: [row] });
+    const band = bandOf(row);
+    const key = `${band}:${group.id}`;
+    const entry = byKey.get(key);
+    if (entry) {
+      entry.rows.push(row);
+      continue;
+    }
+    const id = usedIds.has(group.id) ? `${group.id}-${band}` : group.id;
+    usedIds.add(group.id);
+    byKey.set(key, { id, group, rows: [row] });
   }
-  return [...byId.values()];
+  return [...byKey.values()];
 }
 
 /**

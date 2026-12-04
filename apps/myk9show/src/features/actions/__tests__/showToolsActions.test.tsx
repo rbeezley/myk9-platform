@@ -458,8 +458,8 @@ describe('HeaderActions trigger badge', () => {
       });
     });
     render(<ActionsLauncher />, { wrapper: wrapperAt('/dogs') });
-    // Positive control: the menu itself is there.
-    expect(screen.getByTestId('header-actions-trigger')).toBeInTheDocument();
+    // Positive control: the trigger offers actions here, so the badge could have shown.
+    expect(screen.getByTestId('header-actions-trigger')).toHaveTextContent(/^Actions/);
     expect(screen.queryByTestId('header-actions-badge')).not.toBeInTheDocument();
   });
 

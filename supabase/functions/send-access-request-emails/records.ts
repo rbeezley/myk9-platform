@@ -39,6 +39,12 @@ export interface AccessRequestRecord {
    * which made no club until approval, and for every other kind.
    */
   clubCreatedOnRequest: boolean;
+  /**
+   * New-club requests only: the club this request created has been removed (a decline with
+   * "Also delete this club", MYK9-2513), so the requester's access to it ended. False for
+   * every other kind and for a club that still exists.
+   */
+  clubDeleted: boolean;
 }
 
 export type ReviewerAudience = { role: 'site_admin' } | { role: 'club_admin'; clubId: string };
@@ -112,11 +118,12 @@ export async function loadAccessRequest(
       review_note: string | null;
       requester: Embedded<PersonRow>;
       approved_club: Embedded<{ name: string | null }>;
+      created_club: Embedded<{ deleted_at: string | null }>;
     }>(
       client
         .from('club_access_requests')
         .select(
-          `id, status, requested_club_name, approved_club_id, created_club_id, request_note, review_note, requester:people!club_access_requests_requester_person_id_fkey${PERSON_COLUMNS}, approved_club:clubs!club_access_requests_approved_club_id_fkey(name)`
+          `id, status, requested_club_name, approved_club_id, created_club_id, request_note, review_note, requester:people!club_access_requests_requester_person_id_fkey${PERSON_COLUMNS}, approved_club:clubs!club_access_requests_approved_club_id_fkey(name), created_club:clubs!club_access_requests_created_club_id_fkey(deleted_at)`
         )
         .eq('id', requestId)
     );
@@ -132,6 +139,7 @@ export async function loadAccessRequest(
       requesterNote: row.request_note,
       reviewerNote: row.review_note,
       clubCreatedOnRequest: Boolean(row.created_club_id),
+      clubDeleted: Boolean(one(row.created_club)?.deleted_at),
     };
   }
 
@@ -169,6 +177,7 @@ export async function loadAccessRequest(
     requesterNote: row.requester_note,
     reviewerNote: row.reviewer_note,
     clubCreatedOnRequest: false,
+    clubDeleted: false,
   };
 }
 

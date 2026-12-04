@@ -25,7 +25,8 @@ vi.mock('@/components/subscription/SubscriptionManager', () => ({
 }));
 
 vi.mock('@/hooks/useSubscriptionGate', () => ({
-  useSubscriptionGate: () => ({ isEarlyAdopter: false }),
+  // Paid mode, known (MYK9-2598): /subscription shows only once the switch is known off.
+  useSubscriptionGate: () => ({ isEarlyAdopter: false, premiumIncluded: false }),
 }));
 
 vi.mock('@/hooks/useExhibitorProfile', () => ({

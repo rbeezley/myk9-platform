@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  buildTimestamp,
-  formattedBuildDate,
-  getBuildReference,
-} from './appVersion';
+import { buildTimestamp, formattedBuildDate, getBuildReference } from './appVersion';
 
 describe('appVersion', () => {
   it("falls back to stable 'dev' when __BUILD_TIMESTAMP__ is undefined (vitest has no define)", () => {

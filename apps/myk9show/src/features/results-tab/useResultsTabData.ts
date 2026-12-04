@@ -23,6 +23,7 @@ import { useSecretaryShowEntriesQuery } from '@/hooks/queries/useEntriesDatabase
 import { queryKeys } from '@/lib/queryClient';
 import { replicatedEntriesTable, replicatedShowsTable } from '@/services/replication';
 import { getCockpitReportHref } from '@/features/show-map/cockpit/cockpitRoutes';
+import { linkPaperwork } from '@/features/show-map/cockpit/paperworkReturnTo';
 import { useShowClassPaperwork } from '@/features/show-map/cockpit/useShowClassPaperwork';
 import { getShowDeskEntriesAvailability } from '@/pages/secretary/showDeskEntryAvailability';
 import { useCloseoutFlaggedPulls } from '@/features/show-closeout/useCloseoutFlaggedPulls';
@@ -163,7 +164,9 @@ function useResultsTabRows(
     [paperwork.classRows]
   );
 
-  const builtRows = useMemo<ResultsClassRow[]>(
+  // The scores are projected without the page's address (MYK9-2751): picking a class or changing
+  // a filter only re-links the print hrefs below; a score, release or print change re-projects.
+  const projectedRows = useMemo<ResultsClassRow[]>(
     () =>
       buildResultsClassRows({
         trials: showTrials,
@@ -171,26 +174,32 @@ function useResultsTabRows(
         releasedAtByClassId,
         ...(verifiedByClassId ? { verifiedByClassId } : {}),
         entries,
-        paperworkByClassId: paperwork.byClassId,
+        paperworkByClassId: paperwork.unlinkedByClassId,
         paperworkAvailable: paperwork.available,
         printHrefFor: (classId, trialId, reportId) =>
           getCockpitReportHref({
             reportId,
             scope: { kind: 'class', showId, trialId, classId },
-            returnTo,
+            returnTo: '',
           }),
       }),
     [
       entries,
       paperwork.available,
-      paperwork.byClassId,
+      paperwork.unlinkedByClassId,
       releasedAtByClassId,
-      returnTo,
       schedule.trialClasses,
       showId,
       showTrials,
       verifiedByClassId,
     ]
+  );
+  const builtRows = useMemo<ResultsClassRow[]>(
+    () =>
+      returnTo
+        ? projectedRows.map(row => ({ ...row, paperwork: linkPaperwork(row.paperwork, returnTo) }))
+        : projectedRows,
+    [projectedRows, returnTo]
   );
 
   // Which key the show ranks by (points at nationals, faults otherwise): the coin flip dialog

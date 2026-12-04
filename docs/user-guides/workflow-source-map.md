@@ -157,7 +157,7 @@ redirect:
 
 **Outcome:** Secretary creates a show with trials, classes, judges, and entry dates, and publishes it.
 **Canonical route:** `/secretary/create-show/wizard` _(source-map re-verified 2026-09-01)_
-**Entry point:** Secretary Dashboard → Add Show; a club's own page (`/clubs/:id`) also offers "Add Show for this club" in the header Actions menu (`clubPageActions.ts`), shown only to viewers the wizard route admits (`CREATE_SHOW_WIZARD_ROLES` in `routes/createShowWizardAccess.ts`: secretary, club admin, site admin) who also hold create permission for that club (`canCreateShowForClub` in `components/clubs/ClubDetails/clubPermissions.ts`)
+**Entry point:** Secretary Dashboard → Add Show; a club's own page (`/clubs/:id`) also offers "Add show for this club" in the header Actions launcher (`clubPageActions.ts`), shown only to viewers the wizard route admits (`CREATE_SHOW_WIZARD_ROLES` in `routes/createShowWizardAccess.ts`: secretary, club admin, site admin) who also hold create permission for that club (`canCreateShowForClub` in `components/clubs/ClubDetails/clubPermissions.ts`)
 **Alternate route:** `/shows/new` redirects here for callers using the conventional creation URL.
 **Note:** Re-verified 2026-09-30 (MYK9-887/889/890) for `/secretary/create-show/wizard`. Step 1's Host Club field (`HostClubField.tsx`) names the selected club ("Hosting club: …") and offers "Not the right club? Add Club" as the exception; when the user holds no create grant for the chosen club it shows an advisory yellow notice (never blocks Next; the create RPC stays authoritative), silenced for a club just created via the `clubCreated=1` return flag. The route guard is sourced from `CREATE_SHOW_WIZARD_ROLES`, widened 2026-09-30 (MYK9-895) to admit club admins, matching the create RPC's `is_club_admin(club)` arm; after creation `/shows/:id` management already admits them via `useShowManageScope`, but `/secretary/dashboard` and the other `/secretary/*` routes stay secretary/site-admin only. Earlier: re-verified 2026-09-01 after adding the `/shows/new` redirect.
 **Source-map note:** Re-verified 2026-10-01 (MYK9-899). The wizard route and its create flow are unchanged; the wizard's `add-classes` mode now also opens at `?showId=&mode=add-classes&trialId=` (class step on the launching trial, Show Details and Trials unreachable) and is where every Add Classes door lands. Secretary Guide § 1/§ 2 re-read against this head; `/secretary/dashboard` (the legacy redirects' not-found fallback) is unchanged.
@@ -204,11 +204,13 @@ redirect:
 ### 17. Run the show desk on show day
 
 **Outcome:** Secretary or club admin handles check-in, scratches, and move-ups from one page; late entry and paper scoring are secretary-only.
-**Canonical route:** `/shows/:showId` (Overview; its tools are rows in the header **Actions** menu)
+**Canonical route:** `/shows/:showId` (Overview; its tools are rows in the header **Actions** launcher)
 **Entry point:** The show's Overview tab, or Secretary Dashboard when show is live today
 **Source-map note:** Re-verified 2026-10-03 (MYK9-957). The Show Day tab is folded into Overview; `/shows/:id/show-day` redirects to the home and keeps its day, filter, focus and `?tool=`. The guides now say **Overview → Tools** and **Overview → click the class**.
 
 **Source-map note:** 2026-10-21 (MYK9-1262). The Tools button is gone: each show tool is a row in the header Actions menu (Show day / Show logistics) and opens in its own panel. The guides now say **Overview → Actions**.
+
+**Source-map note:** 2026-12-04 (MYK9-2758, after MYK9-2754 and MYK9-2764). The header Actions dropdown and the separate Search field are one launcher (`HeaderActions.tsx`, `CommandPalette.tsx`): **Actions** (or Ctrl K / ⌘K) opens one panel to search or pick a task, under the same group headings, which stay when you type. The guides keep **Actions → _task_** as shorthand for "open Actions, choose _task_" and drop the group level from paths (**Entry Forms → Actions → Pulls**). Action labels are sentence case (**Add show**, **Add trial**, **Add dog**). Light/dark mode is in the account menu at every width, and the AskQ button is labelled **Help**. The exhibitor My Shows card keeps its own **Actions** menu (`MyShowActionsMenu.tsx`); that one is not the launcher.
 **Docs target:** Secretary Guide § Show Day, Club Admin Guide § 2 — Your Club's Shows, KB: `handle-a-scratch.md`, `handle-move-up.md`
 
 ### 18. Generate reports

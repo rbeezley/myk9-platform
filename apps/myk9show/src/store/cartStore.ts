@@ -980,12 +980,16 @@ export const useCartStore = create<CartState>()(
                   p_exhibitor_id: string;
                   p_dog_id: string;
                   p_handler_id?: string;
+                  p_handler_name?: string;
                 } = {
                   p_class_id: item.class_id,
                   p_exhibitor_id: exhibitorId,
                   p_dog_id: item.dog_id,
                 };
                 if (item.handler_id) rpcArgs.p_handler_id = item.handler_id;
+                // MYK9-2753: the typed handler name rides the wait list to the offered entry.
+                const handlerName = item.handler_name?.trim();
+                if (handlerName) rpcArgs.p_handler_name = handlerName;
                 const { data, error: rpcError } = await supabase.rpc('add_to_waitlist', rpcArgs);
 
                 if (rpcError) {

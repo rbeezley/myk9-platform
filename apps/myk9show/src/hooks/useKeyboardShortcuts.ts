@@ -1,4 +1,5 @@
 import { useEffect, useCallback, useRef, useMemo } from 'react';
+import { isApplePlatform } from '@/components/common/shortcutKeyLabels';
 
 /** A shortcut definition for display and execution */
 export interface ShortcutDefinition {
@@ -98,9 +99,9 @@ export function useKeyboardShortcuts(shortcuts: ShortcutDefinition[]) {
         const { parsed } = shortcut;
 
         if (parsed.type === 'modifier') {
-          // Meta is the Command key on a Mac and Ctrl elsewhere, where the hint reads "Ctrl K"
-          // (shortcutKeyLabels.ts, MYK9-2755): either key opens it.
-          const metaMatch = parsed.meta ? e.metaKey || e.ctrlKey : true;
+          // Meta is the Command key on a Mac and Ctrl elsewhere, the same split the displayed
+          // hint uses (shortcutKeyLabels.ts, MYK9-2755): Ctrl K on a Mac does nothing.
+          const metaMatch = parsed.meta ? (isApplePlatform() ? e.metaKey : e.ctrlKey) : true;
           const ctrlMatch = parsed.ctrl ? e.ctrlKey : true;
           if (e.key?.toLowerCase() === parsed.key && metaMatch && ctrlMatch) {
             e.preventDefault();

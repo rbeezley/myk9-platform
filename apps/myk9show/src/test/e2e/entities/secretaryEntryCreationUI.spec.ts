@@ -36,7 +36,8 @@ test.describe('Secretary Entry Creation', () => {
     await page.waitForSelector('text=Entry Forms', { timeout: 10000 });
 
     await page.getByTestId('header-actions-trigger').click();
-    await expect(launcherOption(page, /^Add entry/)).toBeVisible();
+    // The staff option is named exactly "Add entry"; "Add entry for my dog" must not satisfy it.
+    await expect(launcherOption(page, /^Add entry$/)).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('button', { name: /refresh/i })).toBeVisible();
   });

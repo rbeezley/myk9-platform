@@ -3,6 +3,7 @@ import { Command } from 'cmdk';
 import { Search, X } from 'lucide-react';
 import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Kbd } from '@/components/ui/kbd';
+import { isApplePlatform } from './shortcutKeyLabels';
 import { cn } from '@/lib/utils';
 import { launcherArrowTarget, launcherLayout } from '@/features/command-menu/launcherModel';
 import { useLauncherRows } from './launcher/useLauncherRows';
@@ -122,7 +123,8 @@ export function CommandPalette({
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+    const launcherModifier = isApplePlatform() ? event.metaKey : event.ctrlKey;
+    if (launcherModifier && event.key.toLowerCase() === 'k') {
       // Ctrl K / ⌘K in an open launcher moves the cursor to the search field and keeps the
       // selection (cmdk would otherwise read Ctrl K as "previous row").
       event.preventDefault();

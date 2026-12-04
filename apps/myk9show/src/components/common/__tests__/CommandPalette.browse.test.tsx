@@ -1,4 +1,4 @@
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { describe, expect, it, vi, beforeEach, onTestFinished } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { useLocation } from 'react-router-dom';
 import { Calendar } from 'lucide-react';
@@ -323,9 +323,16 @@ describe('the launcher keyboard (MYK9-2754 review)', () => {
     expect(scrolled.mock.contexts.at(-1)).toBe(addEntry);
   });
 
-  it.each(['{Control>}k{/Control}', '{Meta>}k{/Meta}'])(
+  it.each([
+    ['{Control>}k{/Control}', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0'],
+    ['{Meta>}k{/Meta}', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15'],
+  ])(
     'moves the cursor to the search field on %s, keeping the selection',
-    async keys => {
+    async (keys, userAgent) => {
+      vi.stubGlobal('navigator', { ...window.navigator, userAgent, maxTouchPoints: 0 });
+      onTestFinished(() => {
+        vi.unstubAllGlobals();
+      });
       showPage();
       const { user } = render(<CommandPalette open onOpenChange={vi.fn()} mode="browse" />);
       await waitFor(() => expect(document.activeElement).toHaveAttribute('cmdk-list'));
@@ -351,6 +358,45 @@ describe('the launcher keyboard (MYK9-2754 review)', () => {
       expect(hint.className, hint.textContent ?? '').toContain('text-xs');
       expect(hint.className, hint.textContent ?? '').not.toContain('text-[10px]');
     }
+  });
+});
+
+describe('the launcher search shortcut follows the platform (MYK9-2754 review)', () => {
+  const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605';
+  const WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0';
+
+  async function openBrowse(userAgent: string) {
+    vi.stubGlobal('navigator', { ...window.navigator, userAgent, maxTouchPoints: 0 });
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    showPage();
+    const { user } = render(<CommandPalette open onOpenChange={vi.fn()} mode="browse" />, {
+      initialRoute: '/shows/show-1',
+    });
+    await waitFor(() => expect(document.activeElement).toHaveAttribute('cmdk-list'));
+    return user;
+  }
+  const searchField = () => screen.getByPlaceholderText(/search dogs, people, shows/i);
+
+  it('moves to the search field on Ctrl K on Windows, not on Command K', async () => {
+    const user = await openBrowse(WINDOWS);
+
+    await user.keyboard('{Meta>}k{/Meta}');
+    expect(searchField()).not.toHaveFocus();
+
+    await user.keyboard('{Control>}k{/Control}');
+    expect(searchField()).toHaveFocus();
+  });
+
+  it('moves to the search field on Command K on a Mac, not on Ctrl K', async () => {
+    const user = await openBrowse(MAC);
+
+    await user.keyboard('{Control>}k{/Control}');
+    expect(searchField()).not.toHaveFocus();
+
+    await user.keyboard('{Meta>}k{/Meta}');
+    expect(searchField()).toHaveFocus();
   });
 });
 

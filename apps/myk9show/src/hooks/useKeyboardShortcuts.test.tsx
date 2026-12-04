@@ -22,7 +22,18 @@ function Harness({
   return <input aria-label="Note" />;
 }
 
-afterEach(cleanup);
+const MAC_SAFARI =
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605';
+const WINDOWS_CHROME = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0';
+
+function stubPlatform(userAgent: string) {
+  vi.stubGlobal('navigator', { ...window.navigator, userAgent, maxTouchPoints: 0 });
+}
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe('useKeyboardShortcuts printable-key suppression (round-2 regression)', () => {
   it('typing "?" into a focused text input does NOT open the shortcuts overlay', () => {
@@ -52,6 +63,7 @@ describe('useKeyboardShortcuts printable-key suppression (round-2 regression)', 
       <Harness openShortcutsOverlay={vi.fn()} openCommandPalette={openCommandPalette} />
     );
 
+    stubPlatform(MAC_SAFARI);
     const input = getByLabelText('Note');
     input.focus();
     fireEvent.keyDown(input, { key: 'k', metaKey: true });
@@ -59,12 +71,27 @@ describe('useKeyboardShortcuts printable-key suppression (round-2 regression)', 
     expect(openCommandPalette).toHaveBeenCalledTimes(1);
   });
 
-  it('Ctrl+K opens the launcher too, as the Windows hint says (MYK9-2755)', () => {
+  it('Ctrl+K opens the launcher on Windows, as the hint says, and Command+K does not (MYK9-2755)', () => {
+    stubPlatform(WINDOWS_CHROME);
+    const openCommandPalette = vi.fn();
+    render(<Harness openShortcutsOverlay={vi.fn()} openCommandPalette={openCommandPalette} />);
+
+    fireEvent.keyDown(document.body, { key: 'k', metaKey: true });
+    expect(openCommandPalette).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(document.body, { key: 'k', ctrlKey: true });
+    expect(openCommandPalette).toHaveBeenCalledTimes(1);
+  });
+
+  it('Command+K opens the launcher on a Mac, and Ctrl+K does nothing', () => {
+    stubPlatform(MAC_SAFARI);
     const openCommandPalette = vi.fn();
     render(<Harness openShortcutsOverlay={vi.fn()} openCommandPalette={openCommandPalette} />);
 
     fireEvent.keyDown(document.body, { key: 'k', ctrlKey: true });
+    expect(openCommandPalette).not.toHaveBeenCalled();
 
+    fireEvent.keyDown(document.body, { key: 'k', metaKey: true });
     expect(openCommandPalette).toHaveBeenCalledTimes(1);
   });
 });
@@ -151,6 +178,7 @@ describe('useKeyboardShortcuts while a dialog is open', () => {
     );
     await screen.findByRole('dialog');
 
+    stubPlatform(MAC_SAFARI);
     fireEvent.keyDown(document.body, { key: 'k', metaKey: true });
 
     expect(openCommandPalette).toHaveBeenCalledTimes(1);

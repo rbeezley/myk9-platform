@@ -148,7 +148,8 @@ test.describe('Phase 1 UAT - Secretary critical path', () => {
 
     const actions = page.getByTestId('header-actions-trigger');
     await actions.click();
-    await expect(launcherOption(page, /^Add entry/)).toBeVisible();
+    // Exactly "Add entry": "Add entry for my dog" is the exhibitor's option, not this one.
+    await expect(launcherOption(page, /^Add entry$/)).toBeVisible();
     await expect(launcherOption(page, /^Export CSV/)).toBeVisible();
     await expect(launcherOption(page, /^Add late entry/)).toBeVisible();
     await expect(launcherOption(page, /^Check-in desk/)).toBeVisible();

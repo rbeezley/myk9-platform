@@ -58,7 +58,9 @@ function rehome(url: unknown): unknown {
 const PAYMENT_LINK_ALLOW_HEADERS = 'authorization, x-client-info, apikey, content-type';
 
 /**
- * See (1) above. Install on the exhibitor's page before "Complete payment".
+ * See (1) above. Install on the exhibitor's page before "Complete payment". The online entry's
+ * cart Pay calls `stripe-checkout` instead (MYK9-2760), whose return-URL allow-list and CORS
+ * headers have the same shape, so the same rewrite serves it when `functionName` names it.
  *
  * The call still comes from the preview origin, which the function's `getCorsHeaders()` also does
  * not list (it answers `Access-Control-Allow-Origin: https://myk9show.com`), so the browser could
@@ -66,8 +68,11 @@ const PAYMENT_LINK_ALLOW_HEADERS = 'authorization, x-client-info, apikey, conten
  * from the test runner (`route.fetch`, which no CORS policy applies to), and hands the function's
  * real response back with the page's origin allowed. Status and body are the function's own.
  */
-export async function routeStripeReturnThroughAllowedOrigin(page: Page): Promise<void> {
-  await page.route('**/functions/v1/stripe-payment-link', async route => {
+export async function routeStripeReturnThroughAllowedOrigin(
+  page: Page,
+  functionName: 'stripe-payment-link' | 'stripe-checkout' = 'stripe-payment-link'
+): Promise<void> {
+  await page.route(`**/functions/v1/${functionName}`, async route => {
     const request = route.request();
     const headers = await request.allHeaders();
     const origin = headers.origin ?? new URL(page.url()).origin;

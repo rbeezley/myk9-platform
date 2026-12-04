@@ -39,7 +39,6 @@ const ALLOWLIST: Record<string, string> = {
   'components/reports/ResultCatalog.tsx': PRINTED_DOCUMENT,
   'components/reports/ResultsSheet.tsx': PRINTED_DOCUMENT,
   'components/reports/ShowCatalog.tsx': PRINTED_DOCUMENT,
-  'features/pipeline/print/print-templates.tsx': PRINTED_DOCUMENT,
   'components/reports/PrintableReport.tsx':
     'Printable report (print/PDF layout): a plain-text document, not an on-screen badge.',
   'components/reports/labels/ArmbandLabelChoiceControls.tsx':

@@ -7,6 +7,10 @@ import {
   type RunQueueEntry,
 } from '@myk9/ringside/run-queue';
 
+import {
+  notRunningStateOf,
+  type NotRunningState,
+} from '../../../../../../supabase/functions/_shared/runOrder';
 import { NEXT_UP_PREVIEW_LIMIT } from '@/features/at-show/atShowNextUpPreview';
 import { resultStatusLabel } from '@/components/common/resultStatusLabel';
 import {
@@ -127,17 +131,34 @@ function checkInOf(fields: EntryAccountingFields): string {
   return fields.check_in_status?.trim().toLowerCase() || 'no-status';
 }
 
+/**
+ * The row's state. Why a dog will not run is the shared precedence (R1-a, MYK9-2630): withdrawn,
+ * then absent, then pulled, then Pending, a recorded withdrawn or absent counting as the lifecycle
+ * word, as the printed sheets have it. One exception keeps the row's actions right: a dog whose
+ * only reason is a recorded Absent result holds a result, so it stays `scored` (labelled Absent by
+ * `runStatusDisplay`) and lists with the dogs that will not run.
+ */
 function stateOf(
   fields: EntryAccountingFields,
-  entryStatus: string,
+  notRunning: NotRunningState | null,
   queue: RunQueueEntry
 ): ClassEntryState {
-  if (entryStatus === 'withdrawn') return 'withdrawn';
-  if (isPendingEntryStatus(entryStatus)) return 'pending';
-  if (isPulledEntry(fields)) return 'pulled';
+  if (notRunning && !(notRunning === 'absent' && isAbsentByResultOnly(fields))) return notRunning;
   if (!isExpectedEntry(fields)) return 'absent';
   if (isAccountedFor(fields)) return 'scored';
   return isInRingEntry(queue) ? 'in-ring' : 'waiting';
+}
+
+function isAbsentByResultOnly(fields: EntryAccountingFields): boolean {
+  return fields.entry_status?.trim().toLowerCase() !== 'absent' && isAccountedFor(fields);
+}
+
+function notRunningOf(fields: EntryAccountingFields): NotRunningState | null {
+  return notRunningStateOf({
+    entryStatus: fields.entry_status,
+    checkInStatus: fields.check_in_status,
+    resultStatus: fields.result_status,
+  });
 }
 
 /** A result shows only for a dog that ran: `pending` is the unscored default, and a pulled or
@@ -209,6 +230,8 @@ export function classEntriesForClass(
   const listed: {
     queue: RunQueueEntry;
     fields: EntryAccountingFields;
+    /** Has a reason not to run (the shared precedence), so it lists below the runners. */
+    notRunning: boolean;
     entry: Omit<SecretaryCockpitClassEntry, 'place'>;
   }[] = [];
   for (const childId of childIds) {
@@ -219,7 +242,8 @@ export function classEntriesForClass(
     const entryStatus = display.entryStatus?.trim().toLowerCase();
     if (!isListed(fields, entryStatus, display.awaitingRegistrationNumber)) continue;
     const queue = queueRowOf(node.id, display, fields);
-    const state = stateOf(fields, entryStatus ?? '', queue);
+    const notRunning = notRunningOf(fields);
+    const state = stateOf(fields, notRunning, queue);
     // An entry awaiting approval is listed but never counted as entered (MYK9-2376).
     const counted = state !== 'pending' && isExpectedEntry(fields);
     const checkInValue = (display.checkInStatus ?? 'no-status') as CheckInStatus;
@@ -233,6 +257,7 @@ export function classEntriesForClass(
     listed.push({
       queue,
       fields,
+      notRunning: notRunning !== null,
       entry: {
         nodeId: node.id,
         queue,
@@ -259,16 +284,11 @@ export function classEntriesForClass(
       },
     });
   }
-  // Dogs that will not run list below the running ones, in armband order, with no place in line.
-  const NOT_RUNNING_STATES: readonly ClassEntryState[] = [
-    'pending',
-    'withdrawn',
-    'pulled',
-    'absent',
-  ];
-  const lastGroup = (row: (typeof listed)[number]) =>
-    NOT_RUNNING_STATES.includes(row.entry.state) ? 1 : 0;
-  listed.sort((a, b) => lastGroup(a) - lastGroup(b) || compareByRunOrder(a.queue, b.queue));
+  // Dogs that will not run list below the running ones, in run order, with no place in line: the
+  // check-in sheet's order (`compareCheckInEntries`).
+  listed.sort(
+    (a, b) => Number(a.notRunning) - Number(b.notRunning) || compareByRunOrder(a.queue, b.queue)
+  );
   const queue = listed.map(row => row.queue);
   return listed.map(row => ({ ...row.entry, place: placeInLine(queue, row.queue.id) }));
 }

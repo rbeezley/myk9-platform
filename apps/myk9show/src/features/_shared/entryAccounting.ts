@@ -1,3 +1,8 @@
+import {
+  ACCOUNTED_RESULT_STATUSES,
+  EXCLUDED_ENTRY_STATUSES,
+  NON_RUNNING_ENTRY_STATUSES,
+} from '../../../../../supabase/functions/_shared/runOrder';
 import { isPendingEntryStatus } from './entryPendingStatus';
 
 /**
@@ -38,40 +43,13 @@ import { isPendingEntryStatus } from './entryPendingStatus';
  * `cancelled` was dropped in the same change: `entries_entry_status_check` has
  * never permitted it, so it only made this list look longer than the rule.
  */
-/**
- * Lifecycle states where the entry is not a dog of THIS class at all: a move-up leaves the source
- * row behind as `moved`, and a declined entry is `not_accepted`. Unlike `absent`, nothing is
- * left for the judge to initial in this class (MYK9-2705).
- */
-export const SETTLED_ELSEWHERE_ENTRY_STATUSES: ReadonlySet<string> = new Set([
-  'moved',
-  'not_accepted',
-]);
-
-/** Lifecycle states that mean this entry will not run. */
-export const NON_RUNNING_ENTRY_STATUSES: ReadonlySet<string> = new Set([
-  'withdrawn',
-  'scratched',
-  'absent',
-]);
-
-/**
- * Every lifecycle state `isExpectedEntry` excludes: the non-running set plus
- * the two that settle an entry somewhere else. Exported so a surface deriving
- * per-row display from these can prove it covers all of them rather than
- * copying a subset (MYK9-582).
- */
-export const EXCLUDED_ENTRY_STATUSES: ReadonlySet<string> = new Set([
-  ...NON_RUNNING_ENTRY_STATUSES,
-  ...SETTLED_ELSEWHERE_ENTRY_STATUSES,
-]);
-
-/**
- * Result states that settle an entry without a score. Deliberately narrow:
- * anything actually scored carries `is_scored`, and `result_status` defaults to
- * `'pending'`, so a broader match would count untouched entries as done.
- */
-const ACCOUNTED_RESULT_STATUSES = new Set(['absent', 'excused', 'disqualified']);
+// The status sets live in the one run-order file (MYK9-2630); they are re-exported here so the
+// app's callers keep one import.
+export {
+  EXCLUDED_ENTRY_STATUSES,
+  NON_RUNNING_ENTRY_STATUSES,
+  SETTLED_ELSEWHERE_ENTRY_STATUSES,
+} from '../../../../../supabase/functions/_shared/runOrder';
 
 /** Fields the rules read, in either casing the mappers emit. */
 export interface EntryAccountingFields {

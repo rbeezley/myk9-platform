@@ -4,7 +4,7 @@
  * `@myk9/core`'s `formatTimeLimitSeconds`, and a contract test asserts the two
  * agree so the copy cannot drift.
  */
-import { compareArmbands } from './armband.ts';
+import { compareRunOrder } from '../../runOrder.ts';
 import { printedClassHeader } from './printedClassHeader.ts';
 import {
   EMERGENCY_PACKET_MARKER,
@@ -80,14 +80,13 @@ function compareClasses(a: EmergencyPacketClass, b: EmergencyPacketClass): numbe
   );
 }
 
+/**
+ * Run order on every sheet and the packet: the shared `compareRunOrder` (MYK9-2630), so paper lists
+ * dogs in the order Show Desk and Ringside do. A missing or 0 run order uses the armband; a dog
+ * with neither sorts last (MYK9-243).
+ */
 export function compareEntries(a: PacketReportEntry, b: PacketReportEntry): number {
-  const runOrderA = a.runOrder ?? Number.MAX_SAFE_INTEGER;
-  const runOrderB = b.runOrder ?? Number.MAX_SAFE_INTEGER;
-  // Armband ordering is the shared contract's, not a numeric subtraction:
-  // a suffixed "12A" sorts beside 12, and an unassigned dog sorts LAST
-  // rather than leading the running order as the old `0` sentinel did
-  // (MYK9-243).
-  return runOrderA - runOrderB || compareArmbands(a.armband, b.armband) || compareText(a.id, b.id);
+  return compareRunOrder(a, b);
 }
 
 /**

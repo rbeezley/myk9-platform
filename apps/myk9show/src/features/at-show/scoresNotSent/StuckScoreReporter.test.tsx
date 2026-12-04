@@ -10,12 +10,14 @@ import {
   type OnlineUnsentClock,
 } from './stuckScores';
 
-const reportShowDayProblem = vi.fn<(...args: unknown[]) => Promise<void>>();
+const reportShowDayProblem = vi.fn<(...args: unknown[]) => Promise<boolean>>();
 const useUnsentWorkState = vi.fn<() => UnsentWorkState>();
 let unsent: UnsentWorkState;
 let reachable = true;
 let online = true;
 let user: { id: string } | null = { id: 'u1' };
+let visibility: DocumentVisibilityState = 'visible';
+let visibilitySpy: ReturnType<typeof vi.spyOn>;
 
 vi.mock('@/hooks/useUnsentWork', () => ({ useUnsentWorkState: () => useUnsentWorkState() }));
 vi.mock('@/hooks/useAuthContext', () => ({ useAuthContext: () => ({ user }) }));
@@ -97,7 +99,11 @@ describe('StuckScoreReporter (MYK9-2402)', () => {
     vi.useFakeTimers({ now: START });
     resetStuckScoreReportsForTests();
     reportShowDayProblem.mockReset();
-    reportShowDayProblem.mockResolvedValue(undefined);
+    reportShowDayProblem.mockResolvedValue(true);
+    visibility = 'visible';
+    visibilitySpy = vi
+      .spyOn(document, 'visibilityState', 'get')
+      .mockImplementation(() => visibility);
     useUnsentWorkState.mockImplementation(() => unsent);
     reachable = true;
     online = true;
@@ -106,8 +112,16 @@ describe('StuckScoreReporter (MYK9-2402)', () => {
   });
 
   afterEach(() => {
+    visibilitySpy.mockRestore();
     vi.useRealTimers();
   });
+
+  const setVisibility = (next: DocumentVisibilityState) => {
+    visibility = next;
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+  };
 
   const tick = async (ms: number) => {
     await act(async () => {
@@ -183,6 +197,45 @@ describe('StuckScoreReporter (MYK9-2402)', () => {
 
     expect(reportShowDayProblem).not.toHaveBeenCalled();
     expect(useUnsentWorkState).not.toHaveBeenCalled();
+  });
+
+  it('does not count hidden time, and after the page returns waits for a fresh read', async () => {
+    const { rerender } = render(<StuckScoreReporter />);
+    await tick(5 * MINUTE);
+
+    // A locked phone or a backgrounded tab: half an hour of wall clock is not online scoring time.
+    setVisibility('hidden');
+    await tick(30 * MINUTE);
+    expect(reportShowDayProblem).not.toHaveBeenCalled();
+
+    // Back on screen. The queue read held from before the page hid is not evidence, even once
+    // the visible time alone passes ten minutes.
+    setVisibility('visible');
+    await tick(6 * MINUTE);
+    expect(reportShowDayProblem).not.toHaveBeenCalled();
+
+    // A fresh read that still holds the score: 11 visible minutes, so it is reported.
+    unsent = known(workOf(score('show-a', 'e1')));
+    rerender(<StuckScoreReporter />);
+    await tick(0);
+    expect(reportShowDayProblem).toHaveBeenCalledTimes(1);
+    expect(reportShowDayProblem).toHaveBeenCalledWith('score_stuck', 'show-a');
+  });
+
+  it('a fresh read after the page returns reports only once the visible time passes ten minutes', async () => {
+    const { rerender } = render(<StuckScoreReporter />);
+    await tick(4 * MINUTE);
+    setVisibility('hidden');
+    await tick(30 * MINUTE);
+    setVisibility('visible');
+
+    unsent = known(workOf(score('show-a', 'e1')));
+    rerender(<StuckScoreReporter />);
+    await tick(MINUTE);
+    expect(reportShowDayProblem).not.toHaveBeenCalled();
+
+    await tick(6 * MINUTE);
+    expect(reportShowDayProblem).toHaveBeenCalledTimes(1);
   });
 
   it('reports nothing from a read that failed', async () => {

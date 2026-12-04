@@ -26,8 +26,9 @@
 -- Returns 'reported' or 'already_open'.
 --
 -- The role check is the same set of people who can score at the show: a site admin, a
--- secretary or club admin of the show's club, a show official (steward), a judge assigned
--- at the show, or a ringside passcode session minted for this show.
+-- secretary or club admin of the show's club, a show official (steward), a judge who can score
+-- at the show (an assignment to any of its classes, as ringside_update_entry checks, or one
+-- naming the show), or a ringside passcode session minted for this show.
 
 BEGIN;
 
@@ -67,8 +68,29 @@ BEGIN
     RETURN true;
   END IF;
 
-  -- Judges assigned at the show, and a ringside passcode minted for this show (current
-  -- generation only): the helpers the show-visibility policies use.
+  -- A judge who can score here: ringside_update_entry's assigned-judge predicate (the caller's
+  -- person, an invited or confirmed assignment to the class), widened from one class to any
+  -- class of the show's trials. It matches class-only assignments (show_id NULL), which the
+  -- show-visibility helper get_my_judge_assigned_show_ids() skips; that helper still admits an
+  -- assignment that names the show without a class.
+  IF EXISTS (
+    SELECT 1
+      FROM public.judge_assignments ja
+      JOIN public.classes c ON c.id = ja.class_id
+      JOIN public.trials t ON t.id = c.trial_id
+     WHERE ja.person_id = (
+             SELECT p.id FROM public.people p
+              WHERE p.auth_user_id = (SELECT auth.uid())
+              LIMIT 1
+           )
+       AND ja.status IN ('confirmed', 'invited')
+       AND t.show_id = p_show_id
+  ) THEN
+    RETURN true;
+  END IF;
+
+  -- A judge assignment that names the show, and a ringside passcode minted for this show
+  -- (current generation only): the helpers the show-visibility policies use.
   RETURN coalesce(
     p_show_id IN (SELECT private.get_my_judge_assigned_show_ids())
     OR p_show_id::text = (SELECT private.get_current_ringside_staff_show_id()),
@@ -112,14 +134,15 @@ BEGIN
     RAISE EXCEPTION 'Permission denied' USING ERRCODE = '42501';
   END IF;
 
-  -- The show-local day: the primary trial's timezone, the same expression the entry guards
-  -- use, validated against public.timezone_names because trials.timezone has no CHECK and
-  -- AT TIME ZONE raises on a bad name. A platform-level report has no show and uses the
-  -- platform default.
+  -- The show-local day: the primary live trial's timezone (a soft-deleted trial never picks
+  -- it), validated against public.timezone_names because trials.timezone has no CHECK and
+  -- AT TIME ZONE raises on a bad name. A show with no live trial, and a platform-level report,
+  -- which has no show, use the platform default.
   IF p_show_id IS NOT NULL THEN
     SELECT t.timezone INTO v_tz
       FROM public.trials t
      WHERE t.show_id = p_show_id
+       AND t.deleted_at IS NULL
      ORDER BY t.date NULLS LAST, t.id
      LIMIT 1;
   END IF;

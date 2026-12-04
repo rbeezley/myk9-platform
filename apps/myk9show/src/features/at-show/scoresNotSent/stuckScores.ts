@@ -16,7 +16,8 @@ export type OnlineUnsentClock = Map<string, { showId: string; since: number }>;
  * The shows with a score unsent for more than 10 minutes of online time (MYK9-2402). Waiting and
  * refused scores both count; a superseded one is only awaiting removal and is not a score that
  * failed to save. A score with no show stamp cannot be attributed, so it is left out: the RPC
- * needs a show it can check the caller against. Call only while online and reachable.
+ * needs a show it can check the caller against. Call only while online and reachable. `now`
+ * is on the caller's clock: the reporter passes visible (on-screen) time, not the wall clock.
  */
 export function showsWithStuckScores(
   work: UnsentWork,
@@ -40,6 +41,37 @@ export function showsWithStuckScores(
     if (!live.has(entryId)) clock.delete(entryId);
   }
   return shows;
+}
+
+/**
+ * Time the page has been on screen (MYK9-2402). The stuck clock runs on this, not on the wall
+ * clock: a locked phone or a backgrounded tab is not online scoring time, and its timers and
+ * queue reads are throttled, so what it last read is not evidence either.
+ */
+export interface VisibleTimeClock {
+  /** Visible milliseconds banked before the current visible spell. */
+  banked: number;
+  /** When the current visible spell began; null while hidden. */
+  visibleSince: number | null;
+}
+
+export function startVisibleTime(now: number, visible: boolean): VisibleTimeClock {
+  return { banked: 0, visibleSince: visible ? now : null };
+}
+
+/** Visible milliseconds so far. A backward clock step never takes time away. */
+export function visibleTimeAt(clock: VisibleTimeClock, now: number): number {
+  return clock.banked + (clock.visibleSince === null ? 0 : Math.max(0, now - clock.visibleSince));
+}
+
+/** Record a visibility change. Repeating the current state changes nothing. */
+export function setVisibleTime(clock: VisibleTimeClock, now: number, visible: boolean): void {
+  if (visible) {
+    if (clock.visibleSince === null) clock.visibleSince = now;
+    return;
+  }
+  clock.banked = visibleTimeAt(clock, now);
+  clock.visibleSince = null;
 }
 
 /**

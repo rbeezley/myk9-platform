@@ -38,14 +38,24 @@ function warn(kind: ShowDayProblemKind, reason: string): void {
   logger.warn(`Could not report ${kind}: ${reason}`, 'show-day-problem');
 }
 
-/** Sends one report; nothing while signed out. Never throws. */
+/**
+ * Sends one report; nothing while signed out. Never throws. Resolves true once a signed-in
+ * attempt was made, whatever the server answered: that attempt is the incident's one report.
+ * False means nothing was sent (signed out, or the session could not be read), so the caller may
+ * report the same incident at its next observation.
+ */
 export async function reportShowDayProblem(
   kind: ShowDayProblemKind,
   showId?: string
-): Promise<void> {
+): Promise<boolean> {
   try {
     const { data: sessionData } = await supabase.auth.getSession();
-    if (!sessionData.session) return;
+    if (!sessionData.session) return false;
+  } catch (error) {
+    warn(kind, error instanceof Error ? error.message : String(error));
+    return false;
+  }
+  try {
     const { error } = await supabase.rpc('report_show_day_problem', {
       p_kind: kind,
       ...(showId ? { p_show_id: showId } : {}),
@@ -54,4 +64,5 @@ export async function reportShowDayProblem(
   } catch (error) {
     warn(kind, error instanceof Error ? error.message : String(error));
   }
+  return true;
 }

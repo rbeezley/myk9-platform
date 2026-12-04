@@ -8,6 +8,15 @@ vi.mock('./showDayProblem', async importOriginal => ({
   reportShowDayProblem: vi.fn(),
 }));
 
+const rpc = vi.fn();
+const getSession = vi.fn();
+vi.mock('@/services/database/supabaseClient', () => ({
+  supabase: {
+    rpc: (...args: unknown[]) => rpc(...args),
+    auth: { getSession: () => getSession() },
+  },
+}));
+
 const SHOW = '11111111-2222-4333-8444-555555555555';
 
 const captureMessage = vi.fn();
@@ -48,7 +57,7 @@ describe('reportShortReplica (MYK9-2254)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     resetShortReplicaReportsForTests();
-    vi.mocked(reportShowDayProblem).mockResolvedValue(undefined);
+    vi.mocked(reportShowDayProblem).mockResolvedValue(true);
     setShortReplicaReporter(null);
   });
 
@@ -137,6 +146,33 @@ describe('reportShortReplica (MYK9-2254)', () => {
     reportShortReplica(short('entries', SHOW));
 
     expect(reportShowDayProblem).toHaveBeenCalledTimes(1);
+  });
+
+  it('tells the operator on the first signed-in pass when the download was short before sign-in', async () => {
+    const actual = await vi.importActual<typeof import('./showDayProblem')>('./showDayProblem');
+    vi.mocked(reportShowDayProblem).mockImplementation(actual.reportShowDayProblem);
+    rpc.mockResolvedValue({ data: 'reported', error: null });
+    getSession.mockResolvedValue({ data: { session: null } });
+
+    reportShortReplica(short('entries', SHOW));
+    await vi.waitFor(() => expect(getSession).toHaveBeenCalledTimes(1));
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(captureMessage).toHaveBeenCalledTimes(1);
+    expect(rpc).not.toHaveBeenCalled();
+
+    getSession.mockResolvedValue({ data: { session: { user: { id: 'u1' } } } });
+    reportShortReplica(short('entries', SHOW));
+    await vi.waitFor(() => expect(rpc).toHaveBeenCalledTimes(1));
+    expect(rpc).toHaveBeenCalledWith('report_show_day_problem', {
+      p_kind: 'short_download',
+      p_show_id: SHOW,
+    });
+
+    // The signed-in attempt was the one report: later passes neither retry nor re-send Sentry.
+    reportShortReplica(short('entries', SHOW));
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(captureMessage).toHaveBeenCalledTimes(1);
   });
 
   it('sends nothing for a whole download', () => {

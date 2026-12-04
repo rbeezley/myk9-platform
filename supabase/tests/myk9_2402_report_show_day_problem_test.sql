@@ -1,5 +1,5 @@
 -- MYK9-2402 (PR2b): public.report_show_day_problem.
--- Migration: 20261203201700_myk9_2402_report_show_day_problem.sql.
+-- Migration: 20261204043900_myk9_2402_report_show_day_problem.sql.
 --
 -- Covers: anon refused; score_stuck with a NULL show refused; an unknown kind refused;
 -- a caller with no role at the show refused (both kinds); a role at the show accepted
@@ -9,7 +9,9 @@
 -- the insert trigger posts it to page-operator exactly once. One page per key per day
 -- (owner decision 2026-12-03): the same key twice pages once, from any identity; a resolved
 -- row the same day still answers already_open; the next show-local day pages again; the
--- key's day is the show's timezone.
+-- key's day is the show's timezone, read from live trials only (a soft-deleted trial never
+-- picks the day; a show whose only trial is deleted falls back to America/New_York). A judge
+-- who can score at the show reports, whether the assignment names the show or only the class.
 --
 -- Posts are observed in net.http_request_queue (pg_net only enqueues; nothing leaves the
 -- rolled-back transaction). Vault secrets are created in-transaction when absent.
@@ -66,12 +68,14 @@ $$;
 GRANT EXECUTE ON FUNCTION pg_temp.act_as(uuid) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION pg_temp.act_as_passcode(uuid, uuid, text) TO anon, authenticated;
 
--- People: A site admin; N signed in, no role anywhere; J a judge assigned at the show.
+-- People: A site admin; N signed in, no role anywhere; J a judge assigned at the show; K a judge
+-- whose assignment names only the class (show_id NULL), the shape ringside scoring accepts.
 INSERT INTO public.people (id, first_name, last_name, email, auth_user_id)
 VALUES
   ('00000000-0000-0000-0000-0000002402a1', 'Report', 'AdminA', 'myk9-2402-r-a@example.test', NULL),
   ('00000000-0000-0000-0000-0000002402a2', 'Report', 'NobodyN', 'myk9-2402-r-n@example.test', NULL),
-  ('00000000-0000-0000-0000-0000002402a3', 'Report', 'JudgeJ', 'myk9-2402-r-j@example.test', NULL);
+  ('00000000-0000-0000-0000-0000002402a3', 'Report', 'JudgeJ', 'myk9-2402-r-j@example.test', NULL),
+  ('00000000-0000-0000-0000-0000002402a4', 'Report', 'JudgeK', 'myk9-2402-r-k@example.test', NULL);
 
 INSERT INTO auth.users (
   id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -88,6 +92,9 @@ VALUES
   ('00000000-0000-0000-0000-0000002402b3', '00000000-0000-0000-0000-000000000000',
    'authenticated', 'authenticated', 'myk9-2402-r-j@example.test', '', now(), now(), now(),
    '{}', '{}', false, false, false),
+  ('00000000-0000-0000-0000-0000002402b5', '00000000-0000-0000-0000-000000000000',
+   'authenticated', 'authenticated', 'myk9-2402-r-k@example.test', '', now(), now(), now(),
+   '{}', '{}', false, false, false),
   -- A ringside passcode session: an anonymous user with no people row.
   ('00000000-0000-0000-0000-0000002402b4', '00000000-0000-0000-0000-000000000000',
    'authenticated', 'authenticated', NULL, '', NULL, now(), now(),
@@ -98,7 +105,8 @@ UPDATE public.people p
   FROM (VALUES
     ('00000000-0000-0000-0000-0000002402a1'::uuid, '00000000-0000-0000-0000-0000002402b1'::uuid),
     ('00000000-0000-0000-0000-0000002402a2'::uuid, '00000000-0000-0000-0000-0000002402b2'::uuid),
-    ('00000000-0000-0000-0000-0000002402a3'::uuid, '00000000-0000-0000-0000-0000002402b3'::uuid)
+    ('00000000-0000-0000-0000-0000002402a3'::uuid, '00000000-0000-0000-0000-0000002402b3'::uuid),
+    ('00000000-0000-0000-0000-0000002402a4'::uuid, '00000000-0000-0000-0000-0000002402b5'::uuid)
   ) AS v(person, auth_user)
  WHERE p.id = v.person;
 
@@ -115,19 +123,39 @@ INSERT INTO public.shows (id, name, organization, start_date, end_date, club_id,
   ('00000000-0000-0000-0000-0000002402d2', 'MYK9-2402 Other Show', 'AKC', current_date, current_date,
    '00000000-0000-0000-0000-0000002402c1', 'published'),
   ('00000000-0000-0000-0000-0000002402d3', 'MYK9-2402 Deleted Show', 'AKC', current_date, current_date,
-   '00000000-0000-0000-0000-0000002402c1', 'published');
+   '00000000-0000-0000-0000-0000002402c1', 'published'),
+  ('00000000-0000-0000-0000-0000002402d4', 'MYK9-2402 Deleted Trial Show', 'AKC', current_date,
+   current_date, '00000000-0000-0000-0000-0000002402c1', 'published');
 -- Show d1 runs at UTC+14, so its show-local day is often not the UTC or New York day; show d2
 -- has no trial and falls back to America/New_York.
 INSERT INTO public.trials (id, show_id, name, date, registry_id, timezone) VALUES
   ('00000000-0000-0000-0000-0000002402e1', '00000000-0000-0000-0000-0000002402d1',
    'MYK9-2402 Report Trial', current_date, 'AKC', 'Pacific/Kiritimati');
+-- Soft-deleted trials never pick the show-local day. Show d1's deleted trial sorts first (an
+-- earlier date) in Pacific/Pago_Pago, 25 hours behind Kiritimati, so it always names another
+-- day. Show d4's only trial is deleted, in whichever of Kiritimati or Pago_Pago is on a
+-- different day from New York right now, so the fallback is visible whatever the hour.
+INSERT INTO public.trials (id, show_id, name, date, registry_id, timezone, deleted_at) VALUES
+  ('00000000-0000-0000-0000-0000002402e0', '00000000-0000-0000-0000-0000002402d1',
+   'MYK9-2402 Deleted Trial', current_date - 1, 'AKC', 'Pacific/Pago_Pago', now()),
+  ('00000000-0000-0000-0000-0000002402e4', '00000000-0000-0000-0000-0000002402d4',
+   'MYK9-2402 Only Trial Deleted', current_date, 'AKC',
+   CASE WHEN (now() AT TIME ZONE 'Pacific/Kiritimati')::date
+             <> (now() AT TIME ZONE 'America/New_York')::date
+        THEN 'Pacific/Kiritimati' ELSE 'Pacific/Pago_Pago' END,
+   now());
 INSERT INTO public.classes (id, trial_id, name, status, element, level, section) VALUES
   ('00000000-0000-0000-0000-0000002402f1', '00000000-0000-0000-0000-0000002402e1',
-   'Interior Novice A', 'upcoming', 'Interior', 'Novice', 'A');
+   'Interior Novice A', 'upcoming', 'Interior', 'Novice', 'A'),
+  ('00000000-0000-0000-0000-0000002402f2', '00000000-0000-0000-0000-0000002402e1',
+   'Exterior Novice A', 'upcoming', 'Exterior', 'Novice', 'A');
 INSERT INTO public.judge_assignments (person_id, show_id, trial_id, class_id, status, confirmed_at)
 VALUES ('00000000-0000-0000-0000-0000002402a3', '00000000-0000-0000-0000-0000002402d1',
         '00000000-0000-0000-0000-0000002402e1', '00000000-0000-0000-0000-0000002402f1',
-        'confirmed', now());
+        'confirmed', now()),
+       -- K: class only, the shape ringside_update_entry authorizes a judge by.
+       ('00000000-0000-0000-0000-0000002402a4', NULL, NULL,
+        '00000000-0000-0000-0000-0000002402f2', 'confirmed', now());
 INSERT INTO public.show_passcodes (show_id, role, passcode_hash, created_at, person_id) VALUES
   ('00000000-0000-0000-0000-0000002402d1', 'steward', 'myk9-2402-r-steward-1',
    '2026-10-10T00:00:00Z', NULL),
@@ -410,12 +438,68 @@ BEGIN
        || pg_temp.day_in('Pacific/Kiritimati');
   IF NOT FOUND OR NOT v_row.urgent OR v_row.page_kind <> 'score_stuck'
      OR v_row.page_show_id IS DISTINCT FROM '00000000-0000-0000-0000-0000002402d1'::uuid THEN
-    RAISE EXCEPTION 'FAIL MYK9-2402: the score_stuck row is wrong: %', to_jsonb(v_row);
+    RAISE EXCEPTION 'FAIL MYK9-2402: the score_stuck row is wrong (a deleted trial may have picked the day): %; keys %',
+      to_jsonb(v_row),
+      (SELECT array_agg(dedupe_key) FROM public.operator_alerts
+        WHERE source = 'report_show_day_problem' AND dedupe_key LIKE 'score_stuck:%2402d1%');
   END IF;
   IF pg_temp.page_posts(v_row.id) <> 1 THEN
     RAISE EXCEPTION 'FAIL MYK9-2402: the score_stuck row posted % times', pg_temp.page_posts(v_row.id);
   END IF;
   RAISE NOTICE 'PASS MYK9-2402 a show role reports; the row names the verified show and its show-local day';
+END;
+$$;
+
+-- A judge whose assignment names only the class (show_id NULL) can score there, so can report.
+SELECT pg_temp.act_as('00000000-0000-0000-0000-0000002402b5');
+SET LOCAL ROLE authenticated;
+DO $$
+BEGIN
+  INSERT INTO myk9_2402_report VALUES
+    ('class_judge', public.report_show_day_problem('score_stuck', '00000000-0000-0000-0000-0000002402d1'));
+EXCEPTION WHEN insufficient_privilege THEN
+  RAISE EXCEPTION 'FAIL MYK9-2402: a judge assigned by class only (show_id NULL) was refused';
+END;
+$$;
+RESET ROLE;
+DO $$
+BEGIN
+  IF (SELECT value FROM myk9_2402_report WHERE step = 'class_judge') NOT IN ('reported', 'already_open') THEN
+    RAISE EXCEPTION 'FAIL MYK9-2402: the class-only judge''s report returned %',
+      (SELECT value FROM myk9_2402_report WHERE step = 'class_judge');
+  END IF;
+  RAISE NOTICE 'PASS MYK9-2402 a judge assigned by class only reports, like one assigned by show';
+END;
+$$;
+
+-- A show whose only trial is soft-deleted falls back to the New York day.
+SELECT pg_temp.act_as('00000000-0000-0000-0000-0000002402b1');
+SET LOCAL ROLE authenticated;
+DO $$
+BEGIN
+  INSERT INTO myk9_2402_report VALUES
+    ('deleted_trial_show',
+     public.report_show_day_problem('short_download', '00000000-0000-0000-0000-0000002402d4'));
+END;
+$$;
+RESET ROLE;
+DO $$
+BEGIN
+  IF (SELECT value FROM myk9_2402_report WHERE step = 'deleted_trial_show') IS DISTINCT FROM 'reported' THEN
+    RAISE EXCEPTION 'FAIL MYK9-2402: the deleted-trial show report returned %',
+      (SELECT value FROM myk9_2402_report WHERE step = 'deleted_trial_show');
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.operator_alerts
+     WHERE source = 'report_show_day_problem'
+       AND dedupe_key = 'short_download:00000000-0000-0000-0000-0000002402d4:'
+         || pg_temp.day_in('America/New_York')
+  ) THEN
+    RAISE EXCEPTION 'FAIL MYK9-2402: a show whose only trial is deleted did not fall back to the New York day: %',
+      (SELECT array_agg(dedupe_key) FROM public.operator_alerts
+        WHERE source = 'report_show_day_problem' AND dedupe_key LIKE '%2402d4%');
+  END IF;
+  RAISE NOTICE 'PASS MYK9-2402 a deleted trial never picks the day; with none live the New York day is used';
 END;
 $$;
 

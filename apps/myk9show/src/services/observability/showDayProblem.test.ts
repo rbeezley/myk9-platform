@@ -40,17 +40,32 @@ describe('reportShowDayProblem (MYK9-2402)', () => {
     expect(rpc).toHaveBeenCalledWith('report_show_day_problem', { p_kind: 'short_download' });
   });
 
-  it('sends nothing while nobody is signed in', async () => {
+  it('sends nothing while nobody is signed in, and says no attempt was made', async () => {
     getSession.mockResolvedValue({ data: { session: null } });
 
-    await reportShowDayProblem('score_stuck', SHOW);
+    await expect(reportShowDayProblem('score_stuck', SHOW)).resolves.toBe(false);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('says an attempt was made once signed in, whether or not the server accepted it', async () => {
+    await expect(reportShowDayProblem('score_stuck', SHOW)).resolves.toBe(true);
+    rpc.mockResolvedValue({ data: null, error: { message: 'Permission denied' } });
+    await expect(reportShowDayProblem('score_stuck', SHOW)).resolves.toBe(true);
+    rpc.mockRejectedValue(new Error('Failed to fetch'));
+    await expect(reportShowDayProblem('score_stuck', SHOW)).resolves.toBe(true);
+  });
+
+  it('says no attempt was made when the session could not be read', async () => {
+    getSession.mockRejectedValue(new Error('storage locked'));
+
+    await expect(reportShowDayProblem('score_stuck', SHOW)).resolves.toBe(false);
     expect(rpc).not.toHaveBeenCalled();
   });
 
   it('logs an error answer, never throwing', async () => {
     rpc.mockResolvedValue({ data: null, error: { message: 'Permission denied' } });
 
-    await expect(reportShowDayProblem('score_stuck', SHOW)).resolves.toBeUndefined();
+    await expect(reportShowDayProblem('score_stuck', SHOW)).resolves.toBe(true);
     expect(warn).toHaveBeenCalledWith(
       expect.stringContaining('Permission denied'),
       'show-day-problem'
@@ -60,7 +75,7 @@ describe('reportShowDayProblem (MYK9-2402)', () => {
   it('logs a thrown failure, never throwing', async () => {
     rpc.mockRejectedValue(new Error('Failed to fetch'));
 
-    await expect(reportShowDayProblem('short_download')).resolves.toBeUndefined();
+    await expect(reportShowDayProblem('short_download')).resolves.toBe(true);
     expect(warn).toHaveBeenCalledWith(
       expect.stringContaining('Failed to fetch'),
       'show-day-problem'

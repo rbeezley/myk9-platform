@@ -318,6 +318,35 @@ describe("judge's record panel", () => {
     }
   });
 
+  it('says a removed assignment is not a missing email for an unconfirmed send (MYK9-2737)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      vi.setSystemTime(new Date('2026-12-07T19:30:00Z'));
+      const sent = {
+        at: '2026-12-07T19:05:00.000Z',
+        to: 'pat@example.com',
+        status: 'sent',
+        error: null,
+      };
+      mocks.previewJudgeRecipient.mockResolvedValue({
+        judgeName: 'Pat',
+        email: null,
+        reason: 'not_assigned',
+        lastSentAt: sent.at,
+        lastSentTo: 'pat@example.com',
+        latestAttempt: sent,
+      });
+      renderPanel([row('a', 'Pat')]);
+
+      expect(await screen.findByText(/have not heard whether it arrived/)).toHaveTextContent(
+        'no longer assigned to this day'
+      );
+      expect(screen.queryByText(/no email on file/)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('asks the server again after a send, so a refusal shows without reopening the dialog', async () => {
     const user = userEvent.setup();
     mocks.emailJudgeRecord.mockResolvedValue({

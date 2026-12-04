@@ -68,7 +68,31 @@ describe('WaitingClubCard requester email', () => {
   });
 });
 
+describe('WaitingClubCard missing email', () => {
+  it('shows the fallback label as plain text with no email link', () => {
+    const row = makeRow('Pine Ridge Dog Club');
+    if (row.request) row.request.requesterEmail = 'No email on file';
+    render(<WaitingClubCard row={row} onApprove={vi.fn()} onDecline={vi.fn()} />);
+    expect(screen.getByText(/No email on file/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /No email on file/ })).not.toBeInTheDocument();
+  });
+});
+
 describe('buildRequesterMailto', () => {
+  it('returns null for an address that is not usable', () => {
+    expect(buildRequesterMailto('No email on file', 'Club')).toBeNull();
+    expect(buildRequesterMailto('', 'Club')).toBeNull();
+  });
+
+  it('encodes reserved characters in the recipient so it decodes to the displayed address', () => {
+    const href = buildRequesterMailto('a%20b?c#d@example.com', 'Club') ?? '';
+    expect(href).toBe(
+      'mailto:a%2520b%3Fc%23d@example.com?subject=Your%20myK9Show%20club%20request%3A%20Club'
+    );
+    const recipient = href.slice('mailto:'.length, href.indexOf('?subject='));
+    expect(decodeURIComponent(recipient)).toBe('a%20b?c#d@example.com');
+  });
+
   it('encodes the subject with encodeURIComponent', () => {
     expect(buildRequesterMailto('a@b.co', 'A&B?')).toBe(
       'mailto:a@b.co?subject=Your%20myK9Show%20club%20request%3A%20A%26B%3F'

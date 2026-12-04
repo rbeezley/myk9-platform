@@ -38,6 +38,7 @@ export function WaitingClubCard({ row, onApprove, onDecline }: WaitingClubCardPr
   );
   const numbersLabel = formatClubRegistryNumbers(row.clubNumbers ?? numbersQuery.data);
   const websiteLink = getSafeWebsiteLink(request?.requestedClubWebsite);
+  const requesterMailto = request ? buildRequesterMailto(request.requesterEmail, row.name) : null;
 
   const run = async (kind: 'approve' | 'decline', deleteClub = false, declineNote?: string) => {
     setBusy(kind);
@@ -76,12 +77,16 @@ export function WaitingClubCard({ row, onApprove, onDecline }: WaitingClubCardPr
         {request ? (
           <>
             {request.requesterName} ·{' '}
-            <a
-              href={buildRequesterMailto(request.requesterEmail, row.name)}
-              className="break-all text-primary underline-offset-4 hover:underline"
-            >
-              {request.requesterEmail}
-            </a>{' '}
+            {requesterMailto ? (
+              <a
+                href={requesterMailto}
+                className="break-all text-primary underline-offset-4 hover:underline"
+              >
+                {request.requesterEmail}
+              </a>
+            ) : (
+              request.requesterEmail
+            )}{' '}
             · Requested {formatShortDate(request.createdAt)}
           </>
         ) : (

@@ -1,16 +1,9 @@
 /**
- * App Version Configuration
+ * Build identity (MYK9-2759: there is no product version; package.json's never changes).
  *
- * Two types of versioning:
- * 1. Product Version (from package.json) - Marketing version shown to users (e.g., "0.0.1")
- * 2. Build Timestamp (from Vite) - Auto-generated for cache busting and debugging
- * 3. Build Reference (from Vercel git metadata) - PR number or commit SHA for support
+ * 1. Build Timestamp (from Vite) - Auto-generated for cache busting and debugging
+ * 2. Build Reference (from git metadata) - PR number or commit SHA for support
  */
-
-import { version } from '../../package.json';
-
-/** Product version from package.json */
-export const productVersion = version;
 
 /** Build timestamp - unique per deployment. Stable 'dev' fallback so the
  *  PWA prompt-once de-dup key doesn't change on every page load when the

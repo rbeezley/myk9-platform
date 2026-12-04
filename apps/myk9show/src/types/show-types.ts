@@ -109,7 +109,7 @@ export interface Show extends ShowAscaFacts {
   // Entry information
   entryOpenDate: string;
   entryCloseDate: string;
-  /** `HH:MM:SS`; shows.entry_open_time (default 00:00). Read-side only until the writers ship. */
+  /** `HH:MM:SS` as read (`HH:MM` as written, MYK9-2679); shows.entry_open_time (default 00:00). */
   entryOpenTime?: string | undefined;
   /** `HH:MM:SS`; shows.entry_close_time (default 23:59). */
   entryCloseTime?: string | undefined;

@@ -43,6 +43,8 @@ function usePublishBlockerDeps(showId: string | undefined) {
       show?.status ?? null,
       show?.entryOpenDate ?? null,
       show?.entryCloseDate ?? null,
+      show?.entryOpenTime ?? null,
+      show?.entryCloseTime ?? null,
       show?.onlineEntriesEnabled ?? null,
       show?.publishesOwnPremium ?? null,
       show?.publishedPremiumUrl ?? null,

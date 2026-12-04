@@ -31,6 +31,8 @@ const editData: ShowEditFormData = {
   location: 'Coliseum',
   entryOpenDate: '2026-04-27',
   entryCloseDate: '2026-05-21',
+  entryOpenTime: '09:15',
+  entryCloseTime: '17:00',
   preEntryFee: '0',
   dayOfShowFee: '0',
   assignedJudges: [],
@@ -75,7 +77,7 @@ describe('show dates: create and edit render the same control', () => {
           clubs={[{ id: 'club-1', name: 'Club' }]}
           handleInputChange={() => vi.fn()}
           handleSelectChange={() => vi.fn()}
-          handleDateChange={() => vi.fn()}
+          handleEntryMomentChange={() => vi.fn()}
         />
       </Tabs>
     );
@@ -86,7 +88,8 @@ describe('show dates: create and edit render the same control', () => {
     expect(screen.queryByText('Entry Open Date')).not.toBeInTheDocument();
   });
 
-  it('Edit Show never offers a time it would throw away (dates are date-only)', async () => {
+  // MYK9-2679: Edit Show saves the entry times now, so it shows the saved ones and lets them change.
+  it('Edit Show shows the saved entry opening and closing times and offers them for editing', async () => {
     const { user } = render(
       <Tabs value="basic">
         <ShowEditBasicInfoTab
@@ -95,16 +98,17 @@ describe('show dates: create and edit render the same control', () => {
           clubs={[{ id: 'club-1', name: 'Club' }]}
           handleInputChange={() => vi.fn()}
           handleSelectChange={() => vi.fn()}
-          handleDateChange={() => vi.fn()}
+          handleEntryMomentChange={() => vi.fn()}
         />
       </Tabs>
     );
     const entry = screen.getByTestId('show-entry-period-field');
-    expect(within(entry).getByRole('button', { name: /entry period/i })).not.toHaveTextContent(
-      /\d:\d\d (AM|PM)/
+    expect(within(entry).getByRole('button', { name: /entry period/i })).toHaveTextContent(
+      'Apr 27, 2026 at 9:15 AM → May 21, 2026 at 5:00 PM'
     );
     await user.click(within(entry).getByRole('button', { name: /entry period/i }));
-    expect(screen.queryByText(/start time/i)).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Opens time')).toHaveValue('9:15 AM');
+    expect(screen.getByLabelText('Closes time')).toHaveValue('5:00 PM');
   });
 });
 

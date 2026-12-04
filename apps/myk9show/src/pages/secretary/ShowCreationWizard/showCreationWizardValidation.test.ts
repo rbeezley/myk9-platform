@@ -82,7 +82,7 @@ describe('getShowDetailsValidationMessages — entry close vs show start', () =>
       entryCloseDate: localIso(2026, 8, 10, 23, 59),
     });
     expect(getShowDetailsValidationMessages(show)).toContain(
-      'Entry close date must be on or after entry open date'
+      "The entry window can't close before it opens."
     );
   });
 
@@ -342,7 +342,7 @@ describe('Show Details step — entry window (MYK9-716)', () => {
       entryCloseDate: localIso(2026, 8, 10, 23, 59),
     });
     expect(getShowDetailsValidationMessages(show)).toContain(
-      'Entry close date must be on or after entry open date'
+      "The entry window can't close before it opens."
     );
   });
 });

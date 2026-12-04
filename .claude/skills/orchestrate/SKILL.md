@@ -44,15 +44,16 @@ this table.
 Never dispatch migrations blind. After an implementer writes one, run the `migration-auditor`
 agent on it before your own review. Migrations are never pushed in an orchestrated run.
 
-**Concurrency cap: 2 heavy jobs at once** (owner, 2026-12-04, MYK9-2761). It was 3 from 2026-11-13;
-at 01:00 on 2026-12-04 an overnight run held about 11 node processes and 9 GB on the 16 GB Mac,
-and macOS force-quit services to recover. Every vitest run on the Mac, yours or an agent's,
-passes `--maxWorkers=2`. This counts sub-agents, resumed agents (SendMessage), verifiers that
+**Concurrency cap: 3 heavy jobs at once** (owner, 2026-11-13). It was 2 from 2026-10-13, when
+four agents plus Codex reviews needed a reboot; implementers have since moved to the cloud lane. This counts sub-agents, resumed agents (SendMessage), verifiers that
 run a suite or a browser, agy reviews and your own full test or Playwright runs. Lightweight
 `gh` watchers don't count. Count before every spawn or resume, and queue the work when you're
-at 2. No size exemption: a "small" fix's agent counts like any other. Implementers running
+at 3. No size exemption: a "small" fix's agent counts like any other. Implementers running
 in Claude cloud sessions (Linear run mode's cloud lane) don't count, since they use no Mac
 CPU; the agy review and any verifier run for their PRs do.
+
+Every vitest run on the Mac, yours or an agent's, passes `--maxWorkers=2` (owner, 2026-12-04,
+MYK9-2761: about 11 node processes held 9 GB of the 16 GB Mac at 01:00 that night).
 
 ## Verify, then weigh (before any worktree, state change or dispatch)
 

@@ -27,11 +27,6 @@ interface RecordsSectionProps {
    * server rejects. Separate from `isPremium` on purpose.
    */
   canWrite: boolean;
-  /**
-   * Write access is still being decided (switch unknown or only remembered,
-   * account read in flight): stay read-only, but without the upgrade notice.
-   */
-  writePending?: boolean;
   onViewChange?: (view: RecordsView) => void;
   /** Secretary surface: Health only, no Premium gate, vaccinations-only content. */
   vaccinationsOnly?: boolean;
@@ -49,7 +44,6 @@ const RecordsSection: React.FC<RecordsSectionProps> = ({
   view,
   isPremium,
   canWrite,
-  writePending = false,
   onViewChange,
   vaccinationsOnly = false,
   readOnly: forceReadOnly = false,
@@ -78,7 +72,7 @@ const RecordsSection: React.FC<RecordsSectionProps> = ({
 
   return (
     <div className="space-y-4">
-      {readOnly && !writePending && <PremiumReadOnlyNotice />}
+      {readOnly && <PremiumReadOnlyNotice />}
       <SecondaryViewNav
         label="Records view"
         views={views}

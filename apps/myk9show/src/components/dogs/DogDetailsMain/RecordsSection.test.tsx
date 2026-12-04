@@ -1,7 +1,14 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 import RecordsSection from './RecordsSection';
+
+// PremiumReadOnlyNotice reads the switch itself: it offers an upgrade only
+// while the switch is known to be off (MYK9-2598).
+const switchState = vi.hoisted(() => ({ included: false as boolean | null }));
+vi.mock('@/features/entitlement/usePremiumIncluded', () => ({
+  usePremiumIncluded: () => ({ included: switchState.included, readAt: null }),
+}));
 
 vi.mock('@/components/dogs/DogDetails/HealthRecords/HealthRecordsSection', () => ({
   // `user.isPremium` is surfaced too: it is the `enabled` flag for the
@@ -25,6 +32,10 @@ vi.mock('@/components/dogs/DogDetails/Pedigree/PedigreeSection', () => ({
 }));
 
 describe('RecordsSection downgrade state', () => {
+  beforeEach(() => {
+    switchState.included = false;
+  });
+
   it('keeps Health readable for free users and marks it read-only', async () => {
     render(
       <RecordsSection
@@ -95,14 +106,14 @@ describe('RecordsSection downgrade state', () => {
     expect(screen.getByTestId('health-records-section')).toHaveTextContent('premium-reads');
   });
 
-  it('while write access is still pending: read-only, but no upgrade notice', async () => {
+  it('while the switch is unknown: read-only, but no upgrade notice', async () => {
+    switchState.included = null;
     render(
       <RecordsSection
         dogId="dog-1"
         view="training"
-        isPremium
+        isPremium={false}
         canWrite={false}
-        writePending
         onViewChange={vi.fn()}
       />
     );

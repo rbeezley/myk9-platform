@@ -20,6 +20,7 @@ import { AskQAppHelpContent } from './AskQAppHelpContent';
 import { AskQTicketForm } from './AskQTicketForm';
 import { AskQSendToPerson } from './AskQSendToPerson';
 import { holdsStaffRole } from '@/pages/onboarding/onboardingSteps';
+import { isPremiumIncludedKnownOff } from '@/features/entitlement/premiumIncluded';
 
 export function AskQPanel({ portal = false }: { portal?: boolean } = {}) {
   const { isOpen, close, suggestedPrompt, promptRequestId, clearSuggestedPrompt } =
@@ -48,7 +49,7 @@ export function AskQPanel({ portal = false }: { portal?: boolean } = {}) {
   const remaining = askq.remaining ?? limit;
   // Nothing to buy while every account has Premium, and no paid-mode copy
   // while the switch is still unknown.
-  const showUpgradeLink = !isPremium && premiumIncluded === false;
+  const showUpgradeLink = !isPremium && isPremiumIncludedKnownOff(premiumIncluded);
   const signInHref = `/sign-in?returnTo=${encodeURIComponent(
     `${location.pathname}${location.search}`
   )}`;

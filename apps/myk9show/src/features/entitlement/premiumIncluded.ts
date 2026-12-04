@@ -1,6 +1,6 @@
-// The `premium_included` switch (MYK9-2598): constants and the device's
-// remembered last answer. Display only: someone who edits the remembered value
-// unlocks nothing, because the server decides every write.
+// The `premium_included` switch (MYK9-2598): constants, the device's
+// remembered last answer, and the one client rule. Someone who edits the
+// remembered value unlocks nothing, because the server decides every save.
 
 import { STORAGE_KEYS } from '@/constants/storageKeys';
 
@@ -11,11 +11,25 @@ export const PREMIUM_INCLUDED_QUERY_KEY = ['platform-settings', 'premium-include
 export const PREMIUM_INCLUDED_REFRESH_MS = 5 * 60 * 1000;
 
 /**
- * How long a fresh read of the switch may authorize writes: one refresh
- * interval plus a minute's grace, so the scheduled re-read lands before trust
- * lapses. The remembered value is display only and never authorizes.
+ * The one client rule (MYK9-2598): is the switch KNOWN to be off? True only when
+ * a successful read (this session's, or the one the device remembers) said off.
+ * Unknown (no read yet, or every read failed) is not off.
  */
-export const PREMIUM_INCLUDED_TRUST_MS = PREMIUM_INCLUDED_REFRESH_MS + 60 * 1000;
+export function isPremiumIncludedKnownOff(premiumIncluded: boolean | null | undefined): boolean {
+  return premiumIncluded === false;
+}
+
+/**
+ * Paid surfaces (Pricing plans, upgrade links, the Analytics trial banner,
+ * Plan & billing, /subscription) show only in known paid mode, or for an
+ * account with a confirmed paid subscription (it keeps its billing controls).
+ */
+export function showsPaidSurfaces(input: {
+  premiumIncluded: boolean | null | undefined;
+  hasPaidSubscription: boolean;
+}): boolean {
+  return isPremiumIncludedKnownOff(input.premiumIncluded) || input.hasPaidSubscription;
+}
 
 /** Reason code stripe-checkout sends when it refuses a subscription while the switch is on. */
 export const PREMIUM_INCLUDED_CHECKOUT_CODE = 'premium_included';

@@ -32,6 +32,13 @@ vi.mock('@/hooks/useSubscriptionGate', () => ({
   useSubscriptionGate: vi.fn(),
 }));
 
+// PremiumReadOnlyNotice reads the switch itself: it offers an upgrade only
+// while the switch is known to be off (MYK9-2598).
+const switchState = vi.hoisted(() => ({ included: false as boolean | null }));
+vi.mock('@/features/entitlement/usePremiumIncluded', () => ({
+  usePremiumIncluded: () => ({ included: switchState.included, readAt: null }),
+}));
+
 // Enable all tabs so BlurGate behavior is tested regardless of release flags
 vi.mock('@/config/features', () => ({
   features: {
@@ -73,8 +80,6 @@ function setFree() {
     foundingUntil: null,
     premiumIncluded: false,
     hasPaidSubscription: false,
-    isPaidStatusPending: false,
-    isWriteAccessPending: false,
     isLoading: false,
   });
 }
@@ -90,8 +95,6 @@ function setPremium() {
     foundingUntil: null,
     premiumIncluded: false,
     hasPaidSubscription: false,
-    isPaidStatusPending: false,
-    isWriteAccessPending: false,
     isLoading: false,
   });
 }
@@ -108,28 +111,25 @@ function setUntrustedPremium() {
     foundingUntil: null,
     premiumIncluded: false,
     hasPaidSubscription: false,
-    isPaidStatusPending: false,
-    isWriteAccessPending: false,
     isLoading: false,
   });
 }
 
-/** Remembered switch says Premium; whether this account may write is not yet known. */
-function setWriteAccessPending() {
+/** The `premium_included` switch is unknown: no successful read yet. */
+function setSwitchUnknown() {
   vi.mocked(useSubscriptionGate).mockReturnValue({
-    isPremium: true,
+    isPremium: false,
     canAuthorizePremium: false,
-    tier: 'premium',
+    tier: 'free',
     isExpired: false,
     isInTrial: false,
     isEarlyAdopter: false,
     foundingUntil: null,
-    premiumIncluded: true,
+    premiumIncluded: null,
     hasPaidSubscription: false,
-    isPaidStatusPending: false,
-    isWriteAccessPending: true,
-    isLoading: false,
+    isLoading: true,
   });
+  switchState.included = null;
 }
 
 /** Renders DogDetailsTabs behind a route so location/back/forward work. */
@@ -145,6 +145,7 @@ function renderAt(initialRoute: string, dog: Dog = mockDog) {
 describe('DogDetailsTabs navigation', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    switchState.included = false;
     setFree();
   });
 
@@ -340,8 +341,8 @@ describe('DogDetailsTabs navigation', () => {
       expect(await screen.findByText('health records section')).toBeInTheDocument();
     });
 
-    it('pending write access: Records offers no write and no upgrade copy', async () => {
-      setWriteAccessPending();
+    it('switch unknown: Records offers no write and no upgrade copy', async () => {
+      setSwitchUnknown();
       renderAt('/dogs/dog-1?section=records&view=pedigree');
       expect(await screen.findByText('pedigree section')).toBeInTheDocument();
       expect(

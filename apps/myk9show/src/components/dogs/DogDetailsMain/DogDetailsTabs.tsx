@@ -19,7 +19,7 @@ const DogDetailsTabs: React.FC<DogDetailsTabsProps> = ({
   role = 'exhibitor',
   canEditRegistrations,
 }) => {
-  const { isPremium, isLoading, canAuthorizePremium, isWriteAccessPending } = useSubscriptionGate();
+  const { isPremium, isLoading, canAuthorizePremium } = useSubscriptionGate();
   const { user } = useAuthContext();
   const { state, setSection, setView } = useDogDetailsNavigation();
   const isSecretary = role === 'secretary';
@@ -94,7 +94,6 @@ const DogDetailsTabs: React.FC<DogDetailsTabsProps> = ({
             onViewChange={setView}
             isPremium={isPremium}
             canWrite={canAuthorizePremium}
-            writePending={isWriteAccessPending}
           />
         </div>
       )}

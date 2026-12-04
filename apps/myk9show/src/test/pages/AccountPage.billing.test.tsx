@@ -4,8 +4,8 @@ import { render } from '@/test/utils/testUtils';
 import AccountPage from '@/pages/AccountPage';
 import { UserRole } from '@/types/auth-types';
 
-// MYK9-2598: the Plan & billing section is hidden while the premium_included
-// switch is on, unless the account has a paid subscription.
+// MYK9-2598: Plan & billing shows only while the premium_included switch is
+// known to be off, or for an account with a confirmed paid subscription.
 
 vi.mock('@/hooks/useProfileForm', () => ({
   useProfileForm: () => ({
@@ -71,11 +71,9 @@ vi.mock('@/hooks/useExhibitorProfile', () => ({ useExhibitorProfile: () => ({ pr
 const gate: {
   premiumIncluded: boolean | null;
   hasPaidSubscription: boolean;
-  isPaidStatusPending: boolean;
 } = {
   premiumIncluded: false,
   hasPaidSubscription: false,
-  isPaidStatusPending: false,
 };
 vi.mock('@/hooks/useSubscriptionGate', () => ({
   useSubscriptionGate: () => ({
@@ -83,7 +81,6 @@ vi.mock('@/hooks/useSubscriptionGate', () => ({
     foundingUntil: null,
     premiumIncluded: gate.premiumIncluded,
     hasPaidSubscription: gate.hasPaidSubscription,
-    isPaidStatusPending: gate.isPaidStatusPending,
     isLoading: false,
   }),
 }));
@@ -91,7 +88,6 @@ vi.mock('@/hooks/useSubscriptionGate', () => ({
 beforeEach(() => {
   gate.premiumIncluded = false;
   gate.hasPaidSubscription = false;
-  gate.isPaidStatusPending = false;
 });
 
 describe('AccountPage Plan & billing and the premium_included switch', () => {
@@ -113,24 +109,22 @@ describe('AccountPage Plan & billing and the premium_included switch', () => {
     expect(screen.getByTestId('subscription-manager')).toBeInTheDocument();
   });
 
-  it('offers no Plan & billing while the switch is unknown, and waits on a deep link', () => {
+  it('offers no Plan & billing while the switch is unknown; a deep link falls back to Profile', () => {
     gate.premiumIncluded = null;
     render(<AccountPage />, { initialRoute: '/account?section=billing' });
 
     expect(screen.queryByRole('button', { name: 'Plan & billing' })).not.toBeInTheDocument();
     expect(screen.queryByTestId('subscription-manager')).not.toBeInTheDocument();
-    expect(screen.getByRole('status', { name: /loading plan and billing/i })).toBeInTheDocument();
-    expect(screen.queryByText('Personal information')).not.toBeInTheDocument();
+    expect(screen.getByText('Personal information')).toBeInTheDocument();
   });
 
-  it('waits on a billing deep link while on and the paid result is still pending', () => {
-    gate.premiumIncluded = true;
-    gate.isPaidStatusPending = true;
+  it('shows Plan & billing for a paid account while the switch is unknown', () => {
+    gate.premiumIncluded = null;
+    gate.hasPaidSubscription = true;
     render(<AccountPage />, { initialRoute: '/account?section=billing' });
 
-    expect(screen.getByRole('status', { name: /loading plan and billing/i })).toBeInTheDocument();
-    expect(screen.queryByText('Personal information')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('subscription-manager')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Plan & billing' })).toBeInTheDocument();
+    expect(screen.getByTestId('subscription-manager')).toBeInTheDocument();
   });
 
   it('shows Plan & billing while the switch is off', () => {

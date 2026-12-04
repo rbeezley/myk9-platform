@@ -3,21 +3,17 @@ import { useState } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { SubscriptionManager } from '@/components/subscription/SubscriptionManager';
 import { Card, CardContent } from '@/components/ui/card';
-import { CreditCard, Crown, Star, Award, CheckCircle, Loader2 } from 'lucide-react';
+import { CreditCard, Crown, Star, Award, CheckCircle } from 'lucide-react';
 import { useSubscriptionGate } from '@/hooks/useSubscriptionGate';
+import { showsPaidSurfaces } from '@/features/entitlement/premiumIncluded';
+import { CheckingAccessStatus } from '@/features/entitlement/CheckingAccessStatus';
 
 export default function SubscriptionPage() {
   // Both values come from the entitlement resolver via the gate — the founding
   // end date used to be read straight off `people.early_adopter_until`, which
   // no longer exists (task 8.2).
-  const {
-    isEarlyAdopter,
-    foundingUntil,
-    premiumIncluded,
-    hasPaidSubscription,
-    isPaidStatusPending,
-    isLoading,
-  } = useSubscriptionGate();
+  const { isEarlyAdopter, foundingUntil, premiumIncluded, hasPaidSubscription } =
+    useSubscriptionGate();
   const [searchParams] = useSearchParams();
   // Stripe checkout redirects here with ?checkout=success after payment.
   const justCheckedOut = searchParams.get('checkout') === 'success';
@@ -31,25 +27,12 @@ export default function SubscriptionPage() {
     return stored && stored.startsWith('/') ? stored : null;
   });
 
-  // MYK9-2598: while the premium_included switch is on there is nothing to buy
-  // or manage, so the page hands off to /account unless the account still has
-  // a paid subscription (which keeps its billing controls to cancel it). It
-  // waits for the paid result itself, not just for enough to display Premium.
-  if (
-    premiumIncluded === null ||
-    (premiumIncluded === true && (isLoading || isPaidStatusPending))
-  ) {
-    return (
-      <div
-        role="status"
-        aria-label="Loading subscription"
-        className="flex min-h-[50vh] items-center justify-center"
-      >
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-hidden="true" />
-      </div>
-    );
-  }
-  if (premiumIncluded === true && !hasPaidSubscription) {
+  // MYK9-2598: the page shows only in known paid mode, or for a confirmed paid
+  // subscription (which keeps its billing controls to cancel it). While the
+  // switch is unknown it shows a neutral line and never redirects; while it is
+  // on there is nothing to buy or manage, so it hands off to /account.
+  if (!showsPaidSurfaces({ premiumIncluded, hasPaidSubscription })) {
+    if (premiumIncluded === null) return <CheckingAccessStatus label="Checking subscription" />;
     return <Navigate to="/account" replace />;
   }
 

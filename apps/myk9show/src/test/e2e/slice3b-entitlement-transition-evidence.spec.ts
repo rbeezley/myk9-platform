@@ -99,6 +99,14 @@ async function openDogTitleProgress(page: Page) {
  */
 async function expectIncludedEverywhere(page: Page, shotPrefix: string) {
   await expectSubscriptionHandsOffToAccount(page);
+  // A grant is not a paid subscription, so Account exposes no billing: no Plan &
+  // billing section and no Stripe management. Wait for Account to draw first, so
+  // the missing billing is a settled page and not one still loading.
+  await expect(page.getByText('Personal information').first()).toBeVisible({ timeout: 20000 });
+  await expect(page.getByRole('button', { name: 'Plan & billing' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /manage billing|customer portal/i })).toHaveCount(
+    0
+  );
   await shoot(page, `${shotPrefix}a-exhibitor-subscription-to-account`);
 
   await expectPricingHandsOffToFees(page);

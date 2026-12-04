@@ -40,7 +40,6 @@ vi.mock('@/hooks/useSubscriptionGate', () => ({
     foundingUntil: null,
     premiumIncluded: false,
     hasPaidSubscription: false,
-    isPaidStatusPending: false,
     isLoading: false,
   }),
 }));

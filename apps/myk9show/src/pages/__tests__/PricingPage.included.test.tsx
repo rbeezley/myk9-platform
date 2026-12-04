@@ -52,7 +52,7 @@ vi.mock('@/features/entitlement/useEntitlement', () => ({
   }),
 }));
 const switchHolder: { state: PremiumIncludedState } = {
-  state: { included: false, basis: 'fresh', readAt: new Date().toISOString() },
+  state: { included: false, readAt: new Date().toISOString() },
 };
 vi.mock('@/features/entitlement/usePremiumIncluded', () => ({
   usePremiumIncluded: () => switchHolder.state,
@@ -73,22 +73,24 @@ function renderPricing() {
 beforeEach(() => {
   vi.clearAllMocks();
   authHolder.user = { id: 'user-1' };
-  switchHolder.state = { included: false, basis: 'fresh', readAt: new Date().toISOString() };
+  switchHolder.state = { included: false, readAt: new Date().toISOString() };
 });
 
 describe('PricingPage and the premium_included switch', () => {
-  it('shows a neutral loading state, never the plans, while the switch is unknown', () => {
-    switchHolder.state = { included: null, basis: 'pending', readAt: null };
+  it('shows a neutral checking line, never the plans, while the switch is unknown', () => {
+    switchHolder.state = { included: null, readAt: null };
     renderPricing();
 
-    expect(screen.getByRole('status', { name: /loading/i })).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Checking pricing' })).toHaveTextContent(
+      'Checking your access…'
+    );
     expect(screen.queryByText('$4.99')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /subscribe now/i })).not.toBeInTheDocument();
     expect(screen.queryByText('Fees page')).not.toBeInTheDocument();
   });
 
   it('sends a signed-in visitor to /fees while the switch is on', async () => {
-    switchHolder.state = { included: true, basis: 'fresh', readAt: new Date().toISOString() };
+    switchHolder.state = { included: true, readAt: new Date().toISOString() };
     renderPricing();
 
     expect(await screen.findByText('Fees page')).toBeInTheDocument();
@@ -97,7 +99,7 @@ describe('PricingPage and the premium_included switch', () => {
 
   it('sends a signed-out visitor to /fees while the switch is on', async () => {
     authHolder.user = null;
-    switchHolder.state = { included: true, basis: 'remembered', readAt: new Date().toISOString() };
+    switchHolder.state = { included: true, readAt: new Date().toISOString() };
     renderPricing();
 
     expect(await screen.findByText('Fees page')).toBeInTheDocument();

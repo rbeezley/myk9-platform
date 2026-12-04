@@ -5,8 +5,9 @@
 // "Upgrade to Premium" in front of every exhibitor. Precedence:
 //   1. a fresh read from this session always wins;
 //   2. otherwise the remembered answer;
-//   3. otherwise a failed read counts as off;
-//   4. otherwise the switch is unknown (null) and callers show a neutral state.
+//   3. otherwise the switch is unknown (null), even after a failed read, and
+//      callers show a neutral state. Only a successful read is ever "off".
+// The server decides every save, so a remembered "on" only shapes what shows.
 
 import { useQuery } from '@tanstack/react-query';
 import { fetchPremiumIncluded } from '@/services/database/entitlement/premiumIncluded';
@@ -30,11 +31,9 @@ async function readAndRemember(): Promise<FreshPremiumIncluded> {
 }
 
 export interface PremiumIncludedState {
-  /** null while unknown: no fresh read, nothing remembered, and no failure yet. */
+  /** null while unknown: no fresh read and nothing remembered. */
   included: boolean | null;
-  /** Where `included` came from. */
-  basis: 'fresh' | 'remembered' | 'failed' | 'pending';
-  /** ISO time of the read behind `included`; null when failed or pending. */
+  /** ISO time of the successful read behind `included`; null while unknown. */
   readAt: string | null;
 }
 
@@ -48,9 +47,8 @@ export const premiumIncludedQueryOptions = {
   refetchIntervalInBackground: false,
   refetchOnWindowFocus: true,
   refetchOnReconnect: true,
-  // 'online' would park the read at fetchStatus 'paused' while offline, so the
-  // switch would stay unknown forever with nothing remembered. Letting it fail
-  // makes "no answer" read as off, which is today's paid behaviour.
+  // 'online' would park the read at fetchStatus 'paused' while offline; this
+  // lets it fail and retry on reconnect. A failure leaves the switch unknown.
   networkMode: 'always',
 } as const;
 
@@ -58,14 +56,11 @@ export function usePremiumIncluded(): PremiumIncludedState {
   const query = useQuery(premiumIncludedQueryOptions);
 
   if (query.data) {
-    return { included: query.data.value, basis: 'fresh', readAt: query.data.readAt };
+    return { included: query.data.value, readAt: query.data.readAt };
   }
   const remembered = readRememberedPremiumIncluded();
   if (remembered) {
-    return { included: remembered.value, basis: 'remembered', readAt: remembered.readAt };
+    return { included: remembered.value, readAt: remembered.readAt };
   }
-  if (query.isError) {
-    return { included: false, basis: 'failed', readAt: null };
-  }
-  return { included: null, basis: 'pending', readAt: null };
+  return { included: null, readAt: null };
 }

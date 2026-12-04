@@ -63,7 +63,7 @@ describe('useEntitlement with the premium_included switch', () => {
     expect(result.current.premiumIncluded).toBe(true);
   });
 
-  it('failed fresh reads with a remembered "on": Premium shows, but writes stay closed', async () => {
+  it('failed fresh reads with a remembered "on": Premium shows and controls open', async () => {
     rememberPremiumIncluded(true, new Date().toISOString());
     mockFetchContext.mockRejectedValue(new Error('offline'));
     mockFetchSwitch.mockRejectedValue(new Error('offline'));
@@ -76,15 +76,12 @@ describe('useEntitlement with the premium_included switch', () => {
     await waitFor(() => expect(mockFetchSwitch).toHaveBeenCalled());
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(result.current.effective?.tier).toBe('premium');
-    // The remembered value is display only (plan, App item 5): the server
-    // decides writes, so no write control may be offered on it.
-    expect(result.current.isTrusted).toBe(false);
-    expect(result.current.canAuthorizePremium).toBe(false);
-    // ...and no upgrade copy either: write access is pending, not refused.
-    expect(result.current.isWriteAccessPending).toBe(true);
+    // The remembered source counts like a fresh one; the server decides saves.
+    expect(result.current.isTrusted).toBe(true);
+    expect(result.current.canAuthorizePremium).toBe(true);
   });
 
-  it('a fresh free account never inherits a remembered "on" for writes', async () => {
+  it('a remembered "on" opens controls before the fresh read lands', async () => {
     rememberPremiumIncluded(true, new Date(Date.now() - 60 * 60 * 1000).toISOString());
     mockFetchContext.mockResolvedValue(freeContext());
     mockFetchSwitch.mockReturnValue(new Promise(() => {}));
@@ -93,30 +90,10 @@ describe('useEntitlement with the premium_included switch', () => {
 
     await waitFor(() => expect(result.current.effective?.source).toBe('included'));
     expect(result.current.isLoading).toBe(false);
-    expect(result.current.canAuthorizePremium).toBe(false);
-    expect(result.current.isWriteAccessPending).toBe(true);
+    expect(result.current.canAuthorizePremium).toBe(true);
   });
 
-  it('a fresh "on" stops authorizing writes once its trust window passes', async () => {
-    mockFetchContext.mockResolvedValue(freeContext());
-    mockFetchSwitch.mockResolvedValue(true);
-
-    const { result, rerender } = renderEntitlement();
-
-    await waitFor(() => expect(result.current.canAuthorizePremium).toBe(true));
-
-    vi.useFakeTimers({ toFake: ['Date'] });
-    try {
-      vi.setSystemTime(Date.now() + 60 * 60 * 1000);
-      rerender();
-      expect(result.current.effective?.source).toBe('included');
-      expect(result.current.canAuthorizePremium).toBe(false);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('a fresh "on" with an active grant authorizes, and paid status is known', async () => {
+  it('a fresh "on" with an active grant reports the grant and opens controls', async () => {
     mockFetchContext.mockResolvedValue({
       ...freeContext(),
       grant_type: 'complimentary',
@@ -130,46 +107,38 @@ describe('useEntitlement with the premium_included switch', () => {
 
     await waitFor(() => expect(result.current.effective?.source).toBe('complimentary'));
     expect(result.current.canAuthorizePremium).toBe(true);
-    expect(result.current.isPaidStatusPending).toBe(false);
   });
 
-  it('switch on, account read in flight: Premium shows while paid status is still pending', async () => {
-    let resolveContext: (value: OwnEntitlementContext) => void = () => {};
-    mockFetchContext.mockReturnValue(
-      new Promise<OwnEntitlementContext>(resolve => {
-        resolveContext = resolve;
-      })
-    );
-    mockFetchSwitch.mockResolvedValue(true);
-
-    const { result } = renderEntitlement();
-
-    await waitFor(() => expect(result.current.premiumIncluded).toBe(true));
-    expect(result.current.isLoading).toBe(false);
-    expect(result.current.isPaidStatusPending).toBe(true);
-
-    resolveContext({
-      ...freeContext(),
-      paid_tier: 'premium',
-      paid_expires_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
-    });
-
-    await waitFor(() => expect(result.current.isPaidStatusPending).toBe(false));
-    expect(result.current.effective?.source).toBe('paid');
-  });
-
-  it('failed fresh reads with nothing remembered: the lock, as today', async () => {
+  it('failed fresh reads with nothing remembered: the switch stays unknown, never "off"', async () => {
     mockFetchContext.mockRejectedValue(new Error('offline'));
     mockFetchSwitch.mockRejectedValue(new Error('offline'));
 
     const { result } = renderEntitlement();
 
     await waitFor(() => expect(result.current.isError).toBe(true));
-    await waitFor(() => expect(result.current.premiumIncluded).toBe(false));
+    await waitFor(() => expect(mockFetchSwitch).toHaveBeenCalled());
+    await new Promise(resolve => setTimeout(resolve, 0));
+    // A failed read is not a successful "off": neutral, no lock, no controls.
+    expect(result.current.premiumIncluded).toBeNull();
+    expect(result.current.isLoading).toBe(true);
     expect(result.current.effective).toBeNull();
     expect(result.current.canAuthorizePremium).toBe(false);
-    // Paid mode, known: the lock and its upgrade copy are the right answer.
-    expect(result.current.isWriteAccessPending).toBe(false);
+  });
+
+  it('switch unknown: a paid account does not wait on it', async () => {
+    mockFetchContext.mockResolvedValue({
+      ...freeContext(),
+      paid_tier: 'premium',
+      paid_expires_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+    });
+    mockFetchSwitch.mockReturnValue(new Promise(() => {}));
+
+    const { result } = renderEntitlement();
+
+    await waitFor(() => expect(result.current.effective?.source).toBe('paid'));
+    expect(result.current.premiumIncluded).toBeNull();
+    expect(result.current.isLoading).toBe(false);
+    expect(result.current.canAuthorizePremium).toBe(true);
   });
 
   it('a remembered "on" with a fresh read that says "off" shows the locks again', async () => {
@@ -196,6 +165,5 @@ describe('useEntitlement with the premium_included switch', () => {
     expect(result.current.isLoading).toBe(true);
     expect(result.current.premiumIncluded).toBeNull();
     expect(result.current.canAuthorizePremium).toBe(false);
-    expect(result.current.isWriteAccessPending).toBe(true);
   });
 });

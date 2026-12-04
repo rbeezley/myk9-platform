@@ -52,6 +52,7 @@ import type { Section, NavGroup } from './AccountPage.types';
 import type { PreferencesUpdate } from '@/types/user-preferences';
 import { FormSkeleton } from '@/components/common/SkeletonLoaders';
 import { useSubscriptionGate } from '@/hooks/useSubscriptionGate';
+import { showsPaidSurfaces } from '@/features/entitlement/premiumIncluded';
 
 const NON_PREF_SECTIONS: ReadonlySet<Section> = new Set(['profile', 'billing', 'delete']);
 
@@ -112,8 +113,8 @@ function preferenceFailureMessage(error: unknown, fixed: string): string {
 /**
  * Storage (clearing this device's saved copy) is a staff tool. An exhibitor-only account never
  * sees it, so a deep link to it falls back to the default section (MYK9-1818).
- * Plan & billing is hidden while the premium_included switch is on, unless the account has a
- * paid subscription (MYK9-2598); a deep link to it falls back the same way.
+ * Plan & billing shows only while the premium_included switch is known to be off, or for an
+ * account with a paid subscription (MYK9-2598); a deep link to it falls back the same way.
  */
 function navGroupsFor(hideStorage: boolean, hideBilling: boolean): NavGroup[] {
   if (!hideStorage && !hideBilling) return NAV_GROUPS;
@@ -137,14 +138,9 @@ export default function AccountPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { getUserRoles } = useAuthContext();
   const hideStorage = isExhibitorOnlyRoles(getUserRoles());
-  const { premiumIncluded, hasPaidSubscription, isPaidStatusPending } = useSubscriptionGate();
-  // Plan & billing shows only once it is known to apply: paid mode, or a paid subscription.
-  const hideBilling = premiumIncluded !== false && !hasPaidSubscription;
-  const billingPending =
-    !hasPaidSubscription &&
-    (premiumIncluded === null || (premiumIncluded === true && isPaidStatusPending));
-  // A billing deep link waits for that answer instead of falling back to Profile.
-  const billingLinkPending = billingPending && searchParams.get('section') === 'billing';
+  const { premiumIncluded, hasPaidSubscription } = useSubscriptionGate();
+  // Plan & billing shows only in known paid mode, or for a confirmed paid subscription.
+  const hideBilling = !showsPaidSurfaces({ premiumIncluded, hasPaidSubscription });
   const navGroups = useMemo(
     () => navGroupsFor(hideStorage, hideBilling),
     [hideStorage, hideBilling]
@@ -342,19 +338,10 @@ export default function AccountPage() {
       ? 'profile'
       : active;
 
-  const activeLabel = billingLinkPending
-    ? 'Account'
-    : (navGroups.flatMap(group => group.items).find(item => item.key === visible)?.label ??
-      'Account');
+  const activeLabel =
+    navGroups.flatMap(group => group.items).find(item => item.key === visible)?.label ?? 'Account';
 
   const renderSection = () => {
-    if (billingLinkPending) {
-      return (
-        <div role="status" aria-label="Loading plan and billing" className="py-4">
-          <FormSkeleton />
-        </div>
-      );
-    }
     if (!NON_PREF_SECTIONS.has(visible) && prefsLoading) {
       return (
         <div role="status" aria-label="Loading account preferences" className="py-4">

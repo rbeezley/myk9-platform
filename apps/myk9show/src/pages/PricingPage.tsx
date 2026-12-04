@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Check, Crown, Loader2 } from 'lucide-react';
+import { Check, Crown } from 'lucide-react';
 import { products, annualPriceId } from '../stripe-config';
 import { createCheckoutSession } from '../lib/stripe';
 import { useAuthContext } from '@/hooks/useAuthContext';
@@ -11,9 +11,11 @@ import { useEntitlement } from '@/features/entitlement/useEntitlement';
 import type { EntitlementSource } from '@/features/entitlement/types';
 import { usePremiumIncluded } from '@/features/entitlement/usePremiumIncluded';
 import {
+  isPremiumIncludedKnownOff,
   isPremiumIncludedRefusal,
   PREMIUM_INCLUDED_MESSAGE,
 } from '@/features/entitlement/premiumIncluded';
+import { CheckingAccessStatus } from '@/features/entitlement/CheckingAccessStatus';
 
 const CURRENT_ACCESS_LABEL: Record<Exclude<EntitlementSource, 'none'>, string> = {
   paid: 'You have Premium',
@@ -69,25 +71,18 @@ const tiers = [
 ];
 
 /**
- * MYK9-2598: the page follows the `premium_included` switch. While it is unknown
- * the plans never flash; while it is on, every visitor (signed in or out) goes
- * to /fees, because nothing can be bought.
+ * MYK9-2598: the plans show only while the `premium_included` switch is known
+ * to be off. While it is unknown the page shows a neutral line and never
+ * redirects; while it is on, every visitor (signed in or out) goes to /fees,
+ * because nothing can be bought.
  */
 export default function PricingPage() {
   const { included } = usePremiumIncluded();
+  if (isPremiumIncludedKnownOff(included)) return <PricingPlans />;
   if (included === null) {
-    return (
-      <div
-        role="status"
-        aria-label="Loading pricing"
-        className="flex min-h-[50vh] items-center justify-center bg-background"
-      >
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-hidden="true" />
-      </div>
-    );
+    return <CheckingAccessStatus label="Checking pricing" className="bg-background" />;
   }
-  if (included) return <Navigate to="/fees" replace />;
-  return <PricingPlans />;
+  return <Navigate to="/fees" replace />;
 }
 
 function PricingPlans() {

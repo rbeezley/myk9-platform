@@ -60,7 +60,7 @@ vi.mock('@/features/entitlement/useEntitlement', () => ({
 // Paid mode: the premium_included switch is off (MYK9-2598). The included
 // behaviour lives in PricingPage.included.test.tsx.
 vi.mock('@/features/entitlement/usePremiumIncluded', () => ({
-  usePremiumIncluded: () => ({ included: false, basis: 'fresh', readAt: new Date().toISOString() }),
+  usePremiumIncluded: () => ({ included: false, readAt: new Date().toISOString() }),
 }));
 
 const mockedCheckout = vi.mocked(createCheckoutSession);

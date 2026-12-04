@@ -58,7 +58,7 @@ describe('useSubscriptionGate with the premium_included switch', () => {
     mockFetchSwitch.mockReset();
   });
 
-  it('a failed fresh read with a remembered "on" shows no lock and offers no write', async () => {
+  it('a failed fresh read with a remembered "on" shows no lock and opens controls', async () => {
     rememberPremiumIncluded(true, new Date().toISOString());
     mockFetchContext.mockRejectedValue(new Error('offline'));
     mockFetchSwitch.mockRejectedValue(new Error('offline'));
@@ -69,8 +69,7 @@ describe('useSubscriptionGate with the premium_included switch', () => {
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     await waitFor(() => expect(mockFetchContext).toHaveBeenCalled());
     expect(result.current.isPremium).toBe(true);
-    expect(result.current.canAuthorizePremium).toBe(false);
-    expect(result.current.isWriteAccessPending).toBe(true);
+    expect(result.current.canAuthorizePremium).toBe(true);
   });
 
   it('"in trial" is false while the switch is still unknown', async () => {
@@ -84,15 +83,18 @@ describe('useSubscriptionGate with the premium_included switch', () => {
     expect(result.current.isInTrial).toBe(false);
   });
 
-  it('a failed fresh read with nothing remembered shows the lock', async () => {
+  it('a failed fresh read with nothing remembered is unknown: no trial, no controls', async () => {
     mockFetchContext.mockRejectedValue(new Error('offline'));
     mockFetchSwitch.mockRejectedValue(new Error('offline'));
 
-    const { result } = renderGate();
+    const { result } = renderGate({ trialShowCount: 1 });
 
-    await waitFor(() => expect(result.current.isLoading).toBe(false));
-    expect(result.current.premiumIncluded).toBe(false);
-    expect(result.current.isPremium).toBe(false);
+    await waitFor(() => expect(mockFetchSwitch).toHaveBeenCalled());
+    await waitFor(() => expect(mockFetchContext).toHaveBeenCalled());
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(result.current.premiumIncluded).toBeNull();
+    expect(result.current.isLoading).toBe(true);
+    expect(result.current.isInTrial).toBe(false);
     expect(result.current.canAuthorizePremium).toBe(false);
   });
 

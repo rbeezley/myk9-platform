@@ -20,6 +20,7 @@ import { requirePushWebhookSecret } from '../_shared/pushWebhookAuth.ts';
 import type { SmsProvider } from '../_shared/sms/smsProvider.ts';
 import { createTwilioSmsProvider, readTwilioConfig } from '../_shared/sms/twilioSmsProvider.ts';
 import {
+  parseEntryArmband,
   pendingFromPlaces,
   resolveRecipients,
   shouldAlertOnTransition,
@@ -113,7 +114,7 @@ handle<WebhookPayload>(
 
     for (const raw of entryRows) {
       const entry = raw as unknown as WatchableEntryRow;
-      entryById.set(entry.id, { dogId: entry.dog_id, armband: entry.armband });
+      entryById.set(entry.id, { dogId: entry.dog_id, armband: parseEntryArmband(entry.armband) });
       if (entry.dog?.call_name) dogNameByDogId.set(entry.dog_id, entry.dog.call_name);
     }
 

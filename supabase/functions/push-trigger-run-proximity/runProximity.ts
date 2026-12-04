@@ -19,7 +19,20 @@
 export interface ProximityEntryRow {
   id: string;
   dog_id: string;
-  armband: number | null;
+  /** `entries.armband` is text in the database; `dog_favorites.armband` is an integer. */
+  armband: string | null;
+}
+
+/**
+ * Entry armband text as a number, so it compares with `dog_favorites.armband` (integer).
+ * Null for a missing or non-numeric armband, which can then match no favorite.
+ */
+export function parseEntryArmband(armband: string | number | null | undefined): number | null {
+  if (armband === null || armband === undefined) return null;
+  const text = String(armband).trim();
+  if (!/^\d+$/.test(text)) return null;
+  const value = Number(text);
+  return Number.isSafeInteger(value) ? value : null;
 }
 
 /** One row of `entry_queue_places_for_classes`. `place` is 1-based. */
@@ -69,7 +82,7 @@ export function pendingFromPlaces(
     pending.push({
       entryId: entry.id,
       dogId: entry.dog_id,
-      armband: entry.armband,
+      armband: parseEntryArmband(entry.armband),
       dogsAhead: place - 1,
     });
   }

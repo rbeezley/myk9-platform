@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildProximityPayload,
+  parseEntryArmband,
   pendingFromPlaces,
   resolveRecipients,
   watcherDogIdsByAuthUser,
@@ -59,13 +60,25 @@ describe('pendingFromPlaces', () => {
   });
 });
 
+describe('parseEntryArmband', () => {
+  it('turns numeric text into a number and rejects anything else', () => {
+    expect(parseEntryArmband('12')).toBe(12);
+    expect(parseEntryArmband(' 007 ')).toBe(7);
+    expect(parseEntryArmband(null)).toBeNull();
+    expect(parseEntryArmband('')).toBeNull();
+    expect(parseEntryArmband('A12')).toBeNull();
+    expect(parseEntryArmband('1.5')).toBeNull();
+    expect(parseEntryArmband('99999999999999999999')).toBeNull();
+  });
+});
+
 describe('resolveRecipients', () => {
   const pending = pendingFromPlaces(
     [
-      row({ id: 'e1', dog_id: 'dog-1', armband: 11 }),
-      row({ id: 'e2', dog_id: 'dog-2', armband: 22 }),
-      row({ id: 'e3', dog_id: 'dog-3', armband: 33 }),
-      row({ id: 'e4', dog_id: 'dog-4', armband: 44 }),
+      row({ id: 'e1', dog_id: 'dog-1', armband: '11' }),
+      row({ id: 'e2', dog_id: 'dog-2', armband: '22' }),
+      row({ id: 'e3', dog_id: 'dog-3', armband: '33' }),
+      row({ id: 'e4', dog_id: 'dog-4', armband: '44' }),
     ],
     [
       { entry_id: 'e1', place: 1 },
@@ -99,6 +112,18 @@ describe('resolveRecipients', () => {
     ]);
 
     expect(result).toEqual([{ authUserId: 'fan', entryId: 'e1', dogsAhead: 0 }]);
+  });
+
+  it('notifies a favoriter when the entry armband is text and the favorite is an integer (MYK9-2671)', () => {
+    const entries = [row({ id: 'e1', dog_id: 'dog-1', armband: '12' })];
+    const textPending = pendingFromPlaces(entries, [{ entry_id: 'e1', place: 1 }]);
+
+    expect(textPending[0].armband).toBe(12);
+    expect(
+      resolveRecipients(textPending, [
+        watcher({ authUserId: 'fan', favoriteArmbands: new Set([12]) }),
+      ])
+    ).toEqual([{ authUserId: 'fan', entryId: 'e1', dogsAhead: 0 }]);
   });
 
   it('does not double-notify when a dog is both owned and favorited', () => {
@@ -191,8 +216,8 @@ describe('buildProximityPayload', () => {
 describe('watcherDogIdsByAuthUser (MYK9-2519 review)', () => {
   it('maps only the handler of the entry that holds a place, not the handler of a withdrawn entry for the same dog', () => {
     const rows: WatchableEntryRow[] = [
-      { id: 'old', dog_id: 'dog-1', armband: 5, handler: { auth_user_id: 'former-handler' } },
-      { id: 'new', dog_id: 'dog-1', armband: 6, handler: { auth_user_id: 'current-handler' } },
+      { id: 'old', dog_id: 'dog-1', armband: '5', handler: { auth_user_id: 'former-handler' } },
+      { id: 'new', dog_id: 'dog-1', armband: '6', handler: { auth_user_id: 'current-handler' } },
     ];
     const pending = pendingFromPlaces(rows, [{ entry_id: 'new', place: 1 }]);
 
@@ -212,7 +237,7 @@ describe('watcherDogIdsByAuthUser (MYK9-2519 review)', () => {
       {
         id: 'e1',
         dog_id: 'dog-1',
-        armband: 1,
+        armband: '1',
         dog: { owner: { auth_user_id: 'o' }, co_owner: { auth_user_id: 'c' } },
         handler: { auth_user_id: 'h' },
       },

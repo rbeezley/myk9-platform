@@ -6,10 +6,13 @@
 // (private.show_entry_window), so every writer sends them exactly as picked.
 import { format } from 'date-fns';
 import { formatClockTime, parseStoredClockTime } from '@myk9/core';
+import { getTrialTimezone } from '@/features/registries';
+import { getEntryWindowTimezone, type EntryWindowTrial } from '@/utils/entryWindowDate';
 import {
   DEFAULT_ENTRY_CLOSE_TIME,
   DEFAULT_ENTRY_OPEN_TIME,
   normalizeEntryTime,
+  resolveEntryWindow,
 } from './entryWindowMoment';
 
 export { DEFAULT_ENTRY_CLOSE_TIME, DEFAULT_ENTRY_OPEN_TIME };
@@ -80,12 +83,48 @@ export function formatEntryPick(
 }
 
 /**
- * True when the window opens after it closes, compared as the wall-clock moments typed (both ends
- * are in the show's one zone). Mirrors the server's entry_dates_out_of_order (opens_at >= the
- * closing minute plus one), so a same-day window that opens before it closes passes, and so does
- * one that opens and closes in the same minute.
+ * The zone the order check resolves a show's window in: a stored zone (the wizard draft's), or the
+ * first trial's of a show's trials, read through getTrialTimezone; undefined when the caller holds
+ * none (the check then compares the clock text).
  */
-export function entryPicksOutOfOrder(open: EntryWindowPick, close: EntryWindowPick): boolean {
+export function entryOrderZone(
+  source: string | readonly EntryWindowTrial[] | null | undefined
+): string | undefined {
+  if (!source || source.length === 0) return undefined;
+  return typeof source === 'string'
+    ? getTrialTimezone({ timezone: source })
+    : getEntryWindowTimezone(source);
+}
+
+/**
+ * True when the window opens after it closes. Mirrors the server's entry_dates_out_of_order
+ * (opens_at >= the closing minute plus one), so a same-day window that opens before it closes
+ * passes, and so does one that opens and closes in the same minute. With the show's zone both ends
+ * resolve as the server resolves them (resolveEntryWindow), so a 2:30 AM opening on a
+ * spring-forward day is after a 3:00 AM close. Without one, or with a zone the browser does not
+ * know, the wall-clock text typed is compared.
+ */
+export function entryPicksOutOfOrder(
+  open: EntryWindowPick,
+  close: EntryWindowPick,
+  timeZone?: string
+): boolean {
+  if (timeZone) {
+    try {
+      const { opensAt, closesAt } = resolveEntryWindow(
+        {
+          entryOpenDate: open.day,
+          entryOpenTime: open.time,
+          entryCloseDate: close.day,
+          entryCloseTime: close.time,
+        },
+        timeZone
+      );
+      if (opensAt && closesAt) return opensAt.getTime() >= closesAt.getTime();
+    } catch {
+      // An unknown zone: the text compare below.
+    }
+  }
   return `${open.day}T${open.time}` > `${close.day}T${close.time}`;
 }
 
@@ -109,12 +148,13 @@ const ENTRY_WINDOW_FIELDS = [
 
 /**
  * ENTRY_TIME_ORDER_MESSAGE when both ends fall on one day and the opening time is after the
- * closing time, else null. Ends on different days are the date check's to judge.
+ * closing time (resolved in `timeZone` when given), else null. Ends on different days are the
+ * date check's to judge.
  */
-export function entryTimeOrderError(window: EntryWindowFields): string | null {
+export function entryTimeOrderError(window: EntryWindowFields, timeZone?: string): string | null {
   const open = entryPick(window.entryOpenDate, window.entryOpenTime, 'open');
   const close = entryPick(window.entryCloseDate, window.entryCloseTime, 'close');
-  return open && close && open.day === close.day && entryPicksOutOfOrder(open, close)
+  return open && close && open.day === close.day && entryPicksOutOfOrder(open, close, timeZone)
     ? ENTRY_TIME_ORDER_MESSAGE
     : null;
 }

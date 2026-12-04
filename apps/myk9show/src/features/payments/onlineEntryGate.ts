@@ -1,5 +1,9 @@
 import { getErrorMessage } from '@myk9/core';
-import { entryPick, entryPicksOutOfOrder } from '@/features/_shared/entryWindowPick';
+import {
+  entryOrderZone,
+  entryPick,
+  entryPicksOutOfOrder,
+} from '@/features/_shared/entryWindowPick';
 
 // Entry fees can only be paid out to clubs with a working Stripe Connect
 // account, so every show needs the club's payouts before it is published
@@ -140,18 +144,22 @@ export function isPayoutsRefusalMessage(message: string): boolean {
  * or a picked one names) and its `HH:MM` time, a missing time being the column default (00:00
  * opening, 23:59 closing). A missing or unreadable day is "required"; an opening after the
  * closing is "order", compared as the moments typed, so a same-day window that opens before it
- * closes passes and the reverse is refused, as the server's entry_dates_out_of_order does.
+ * closes passes and the reverse is refused, as the server's entry_dates_out_of_order does, resolved
+ * in the show's `timezone` when the caller has it.
  */
 export function entryWindowPublishError(
   entryOpenDate: string | null | undefined,
   entryCloseDate: string | null | undefined,
   entryOpenTime?: string | null,
-  entryCloseTime?: string | null
+  entryCloseTime?: string | null,
+  timezone?: string | null
 ): string | null {
   const open = entryPick(entryOpenDate, entryOpenTime, 'open');
   const close = entryPick(entryCloseDate, entryCloseTime, 'close');
   if (!open || !close) return ENTRY_WINDOW_REQUIRED_MESSAGE;
-  return entryPicksOutOfOrder(open, close) ? ENTRY_WINDOW_ORDER_MESSAGE : null;
+  return entryPicksOutOfOrder(open, close, entryOrderZone(timezone))
+    ? ENTRY_WINDOW_ORDER_MESSAGE
+    : null;
 }
 
 /** Every refusal text the two publish-gate triggers raise. A replicated show

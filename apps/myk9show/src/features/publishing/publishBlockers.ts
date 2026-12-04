@@ -102,6 +102,8 @@ export interface WizardPublishBlockersInput {
   /** `HH:MM` as picked (MYK9-2679); unset is the column default. */
   entryOpenTime?: string | undefined;
   entryCloseTime?: string | undefined;
+  /** The show's zone, when known: the order check resolves the window in it. */
+  timezone?: string | undefined;
 }
 
 /**
@@ -117,6 +119,7 @@ export function computeWizardPublishBlockers({
   entryCloseDate,
   entryOpenTime,
   entryCloseTime,
+  timezone,
 }: WizardPublishBlockersInput): PublishBlocker[] {
   const lines: PublishBlocker[] = [...(clubBlockers ?? [])];
   if (!onlineEntriesEnabled) {
@@ -127,7 +130,8 @@ export function computeWizardPublishBlockers({
     entryOpenDate,
     entryCloseDate,
     entryOpenTime,
-    entryCloseTime
+    entryCloseTime,
+    timezone
   );
   if (windowProblem) {
     lines.push({

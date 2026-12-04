@@ -188,6 +188,29 @@ describe('a close-only edit of the entry window (MYK9-2679)', () => {
     await expectFreshSyncReopensBothTimes(server);
   });
 
+  it('a time-only edit sends only the time when the row holds the days as stored timestamps', async () => {
+    const opened = showToFormData(await openStoreShow());
+    expect(opened).toMatchObject({ entryCloseDate: expect.stringMatching(/^2026-12-19T/) });
+    // The picker hands the form the day it shows (YYYY-MM-DD) beside the new time.
+    const close = changedShowSaveData(opened, {
+      ...opened,
+      entryCloseDate: '2026-12-19',
+      entryCloseTime: '17:00',
+    });
+    expect(close).toEqual({ entryCloseTime: '17:00', assignedJudges: [] });
+    const open = changedShowSaveData(opened, {
+      ...opened,
+      entryOpenDate: '2026-12-05',
+      entryOpenTime: '09:15',
+    });
+    expect(open).toEqual({ entryOpenTime: '09:15', assignedJudges: [] });
+    // A real day change is still sent, as the day picked.
+    expect(changedShowSaveData(opened, { ...opened, entryCloseDate: '2026-12-20' })).toEqual({
+      entryCloseDate: '2026-12-20',
+      assignedJudges: [],
+    });
+  });
+
   it("the server's echo of this device's own closing time is no conflict", async () => {
     const opened = showToFormData(await openStoreShow());
     const changes = changedShowSaveData(opened, { ...opened, entryCloseTime: '17:00' });

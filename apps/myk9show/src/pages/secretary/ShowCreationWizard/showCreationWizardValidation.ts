@@ -4,7 +4,7 @@ import { trialStartTimeIssues, trialStartTimeMessage } from '@/components/trials
  */
 import type { EditMode } from './show-creation-wizard-types';
 import { toLocalDateOnly } from '@/utils/date-format';
-import { entryPick, entryTimeOrderError } from '@/features/_shared/entryWindowPick';
+import { entryOrderZone, entryPick, entryTimeOrderError } from '@/features/_shared/entryWindowPick';
 import type { WizardTrialView } from '@/utils/wizardTrialNames';
 import {
   InvalidWizardClassConfigurationError,
@@ -35,6 +35,8 @@ interface ShowData {
   entryCloseDate: string;
   entryOpenTime?: string | undefined;
   entryCloseTime?: string | undefined;
+  /** The draft's zone (the trials it creates); the entry-time order resolves in it. */
+  timezone?: string | undefined;
   juniorHandlerFee?: number | undefined;
   preEntryFee?: number | undefined;
   dayOfShowFee?: number | undefined;
@@ -171,7 +173,7 @@ export function getShowDetailsValidationIssues(
   const open = entryPick(show.entryOpenDate, show.entryOpenTime, 'open');
   const closePick = entryPick(show.entryCloseDate, show.entryCloseTime, 'close');
   const close = closePick?.day ?? '';
-  const timeOrder = entryTimeOrderError(show);
+  const timeOrder = entryTimeOrderError(show, entryOrderZone(show.timezone));
 
   if (start && end && start > end) add(SHOW_FIELD.dates, 'End date must be on or after start date');
   if (open && closePick && open.day > closePick.day)

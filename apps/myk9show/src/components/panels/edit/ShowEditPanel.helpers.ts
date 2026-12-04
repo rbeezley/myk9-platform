@@ -9,6 +9,7 @@ import type { Show } from '@/types/show-types';
 import type { ShowAscaFacts } from '@/services/replication/showAscaFactColumns';
 import { getShowStyle } from '@/features/registries';
 import { entryPick } from '@/features/_shared/entryWindowPick';
+import { entryWindowDay } from '@/features/_shared/entryWindowMoment';
 import { readExperienceSnapshot } from '@/features/experience/experienceSnapshot';
 import type { ShowEditFormData, ShowEditSaveData } from './ShowEditPanel.types';
 
@@ -142,6 +143,13 @@ export const formDataToShowSaveData = (formData: ShowEditFormData): ShowEditSave
 // the form shows but the user never touched is never sent, so a copy opened before another
 // device changed it cannot write the old value back. The judge list is the exception: the
 // caller diffs it against the show's own list and reads a missing list as "no judges".
+// MYK9-2679: an entry day is compared as the calendar day it names. The row holds it as a
+// midnight-UTC timestamp and the picker hands back `YYYY-MM-DD`, so a time-only edit would
+// otherwise resend the day and overwrite a day changed on another device since.
+const ENTRY_DAY_KEYS = new Set(['entryOpenDate', 'entryCloseDate']);
+const comparableValue = (key: string, value: unknown): unknown =>
+  ENTRY_DAY_KEYS.has(key) && typeof value === 'string' ? (entryWindowDay(value) ?? value) : value;
+
 export const changedShowSaveData = (
   initial: ShowEditFormData,
   current: ShowEditFormData
@@ -150,7 +158,8 @@ export const changedShowSaveData = (
   const after = formDataToShowSaveData(current) as Record<string, unknown>;
   const changed: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(after)) {
-    if (JSON.stringify(value) !== JSON.stringify(before[key])) changed[key] = value;
+    const was = comparableValue(key, before[key]);
+    if (JSON.stringify(comparableValue(key, value)) !== JSON.stringify(was)) changed[key] = value;
   }
   if ('assignedJudges' in after) changed.assignedJudges = after.assignedJudges;
   return changed as ShowEditSaveData;

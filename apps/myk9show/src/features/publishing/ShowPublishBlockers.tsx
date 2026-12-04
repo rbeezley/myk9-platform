@@ -27,6 +27,8 @@ interface ShowPublishBlockersProps {
         /** `HH:MM` as picked (MYK9-2679). */
         openTime?: string | undefined;
         closeTime?: string | undefined;
+        /** The show's zone, when known (the order check resolves the window in it). */
+        timezone?: string | undefined;
       }
     | undefined;
 }
@@ -76,7 +78,8 @@ export function ShowPublishBlockers({
             draftEntryDates.open,
             draftEntryDates.close,
             draftEntryDates.openTime,
-            draftEntryDates.closeTime
+            draftEntryDates.closeTime,
+            draftEntryDates.timezone
           )
         )
           return { fixedInDraft: true };

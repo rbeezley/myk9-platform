@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { formatDuration, isUnresolvedDuration, parseDuration } from '@myk9/core';
 import { canonicalizeWebsiteUrl } from './websiteUrl';
 import { showFormJuniorFeeLimitError } from '@/features/_shared/juniorFeeLimit';
-import { entryTimeOrderError } from '@/features/_shared/entryWindowPick';
+import { entryOrderZone, entryTimeOrderError } from '@/features/_shared/entryWindowPick';
 
 /** Longest note to exhibitors (shows.confirmation_message); the edit form box and its schema share it. */
 export const NOTE_TO_EXHIBITORS_MAX_LENGTH = 1000;
@@ -260,9 +260,10 @@ export const showSchemas = {
         path: ['entryCloseDate'],
       }
     )
-    // MYK9-2679: a same-day window must not open after it closes (the wizard's check and words).
+    // MYK9-2679: a same-day window must not open after it closes (the wizard's check and words),
+    // resolved in the first trial's zone when the form holds the trials.
     .superRefine((data, ctx) => {
-      const message = entryTimeOrderError(data);
+      const message = entryTimeOrderError(data, entryOrderZone(data.trials));
       if (message) ctx.addIssue({ code: 'custom', message, path: ['entryCloseDate'] });
     })
     .refine(data => !data.publishExperience || Boolean(data.generatedPremium), {

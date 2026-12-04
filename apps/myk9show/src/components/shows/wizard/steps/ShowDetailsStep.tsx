@@ -192,7 +192,8 @@ export const ShowDetailsStep: React.FC<ShowDetailsStepProps> = ({
     show.entryOpenDate,
     show.entryCloseDate,
     show.entryOpenTime,
-    show.entryCloseTime
+    show.entryCloseTime,
+    show.timezone
   );
 
   const handleAddJudge = (personId: string) => {

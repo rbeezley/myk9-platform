@@ -95,6 +95,21 @@ describe('getShowDetailsValidationMessages — entry close vs show start', () =>
     expect(getShowDetailsValidationMessages(closesFirst)).toContain(TIME_RULE);
   });
 
+  it("resolves the same-day window in the draft's zone across the spring-forward gap", () => {
+    const TIME_RULE = 'Entry close time must be on or after the entry open time';
+    // 2:30 AM does not exist in Chicago on 2027-03-14; the server reads it after a 3:00 AM close.
+    const gap = {
+      entryOpenDate: '2027-03-14',
+      entryCloseDate: '2027-03-14',
+      entryOpenTime: '02:30',
+      entryCloseTime: '03:00',
+    };
+    expect(
+      getShowDetailsValidationMessages(baseShow({ ...gap, timezone: 'America/Chicago' }))
+    ).toContain(TIME_RULE);
+    expect(getShowDetailsValidationMessages(baseShow(gap))).not.toContain(TIME_RULE);
+  });
+
   it('still rejects an end date before the start date', () => {
     // 9:00 AM, deliberately NOT 5:00 PM: in America/Los_Angeles 5:00 PM local is
     // exactly UTC midnight, which collides with the known limitation pinned below.

@@ -6,7 +6,11 @@ import type { User } from '@/types/user-types';
 import type { ResolvedJudge } from './ShowDetailsStep.types';
 import { isPersonQualifiedForOrganization } from '@/features/judges/qualifiedJudges';
 import { resolveConfiguredRegistryId } from '@/features/registries';
-import { entryPick, entryPicksOutOfOrder } from '@/features/_shared/entryWindowPick';
+import {
+  entryOrderZone,
+  entryPick,
+  entryPicksOutOfOrder,
+} from '@/features/_shared/entryWindowPick';
 
 export type OrganizationEditMode = 'create' | 'clone' | 'add-trials' | 'add-classes';
 
@@ -99,17 +103,18 @@ export function isValidDateRange(startDate?: string, endDate?: string): boolean 
 
 /**
  * True unless the entry window opens after it closes, compared on the days and times as picked
- * (MYK9-2679), or either end is missing.
+ * (MYK9-2679) in the show's `timezone` when there is one, or either end is missing.
  */
 export function isValidEntryDates(
   openDate?: string,
   closeDate?: string,
   openTime?: string,
-  closeTime?: string
+  closeTime?: string,
+  timezone?: string
 ): boolean {
   const open = entryPick(openDate, openTime, 'open');
   const close = entryPick(closeDate, closeTime, 'close');
-  return !open || !close || !entryPicksOutOfOrder(open, close);
+  return !open || !close || !entryPicksOutOfOrder(open, close, entryOrderZone(timezone));
 }
 
 /**

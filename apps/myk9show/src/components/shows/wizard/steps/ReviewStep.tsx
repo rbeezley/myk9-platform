@@ -156,6 +156,7 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
             entryCloseDate={show.entryCloseDate}
             entryOpenTime={show.entryOpenTime}
             entryCloseTime={show.entryCloseTime}
+            timezone={show.timezone}
             missingVenuePin={missingVenuePin}
             canEditDetails={canEditDetails}
             existingShowId={existingShowId}

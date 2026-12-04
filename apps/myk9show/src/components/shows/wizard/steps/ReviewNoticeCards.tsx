@@ -77,6 +77,8 @@ interface ReviewReadinessNoticesProps {
   /** `HH:MM` as picked (MYK9-2679). */
   entryOpenTime?: string | undefined;
   entryCloseTime?: string | undefined;
+  /** The show's zone, when known (the order check resolves the window in it). */
+  timezone?: string | undefined;
   missingVenuePin: boolean;
   /** False when the edit mode cannot reach Show Details (add-classes): the notices that only link there are omitted. */
   canEditDetails: boolean;
@@ -93,6 +95,7 @@ export function ReviewReadinessNotices({
   entryCloseDate,
   entryOpenTime,
   entryCloseTime,
+  timezone,
   missingVenuePin,
   canEditDetails,
   existingShowId,
@@ -129,6 +132,7 @@ export function ReviewReadinessNotices({
                   close: entryCloseDate,
                   openTime: entryOpenTime,
                   closeTime: entryCloseTime,
+                  timezone,
                 }
               : undefined
           }
@@ -141,6 +145,7 @@ export function ReviewReadinessNotices({
             entryCloseDate={entryCloseDate}
             entryOpenTime={entryOpenTime}
             entryCloseTime={entryCloseTime}
+            timezone={timezone}
             onEditDetails={() => onGoToStep(0)}
           />
         )

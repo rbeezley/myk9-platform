@@ -64,7 +64,7 @@ const BROWSE_BEFORE_THE_SHOW: Record<string, number> = {
  * Show Desk; a judge who cannot keeps the class page, which this one URL builds.
  */
 const NON_MANAGER_FALLBACK: Record<string, number> = {
-  'pages/scoring/paperScoresheetHelpers.ts': 1,
+  'pages/scoring/paperScoresheetHelpers.ts': 2,
 };
 
 function sourceFiles(dir: string): string[] {

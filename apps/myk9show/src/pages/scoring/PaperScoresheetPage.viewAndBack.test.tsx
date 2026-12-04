@@ -121,11 +121,14 @@ const showDeskHome = getShowHomeHref({
 });
 const fromShowDesk = getCockpitPaperScoringHref({ classId: 'class-1', returnTo: showDeskHome });
 
+beforeEach(() => {
+  manage.allowed = true;
+  manage.clubIds = [];
+});
+
 describe('PaperScoresheetPage remembered view (MYK9-1906)', () => {
   beforeEach(() => {
     localStorage.clear();
-    manage.allowed = true;
-    manage.clubIds = [];
     rows.list = [dog('e1', 'Willow', 1), dog('e2', 'Cooper', 2)];
   });
 
@@ -190,7 +193,9 @@ describe('PaperScoresheetPage back link (MYK9-1907)', () => {
     manage.allowed = false;
     renderPage('/scoring/classes/class-1/entries');
     fireEvent.click(await screen.findByRole('button', { name: /Back to Class/ }));
-    expect((await screen.findByTestId('location')).textContent).toBe('/classes/class-1');
+    expect((await screen.findByTestId('location')).textContent).toBe(
+      '/shows/show-1/trials/trial-1/classes/class-1'
+    );
     expect(manage.clubIds).toContain('club-1');
   });
 

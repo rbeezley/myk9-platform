@@ -1,4 +1,5 @@
 import { getShowDeskClassHref } from '@/features/show-map/cockpit/cockpitRoutes';
+import { getClassDetailHref } from '@/utils/classDetailHref';
 import { sortByExhibitorOrder } from './paper-scoring-types';
 import type { ScoringEntry } from './types';
 
@@ -11,16 +12,19 @@ import type { ScoringEntry } from './types';
 export function getClassBackHref({
   showId,
   classId,
+  trialId,
   trialDate,
   canManageShow,
 }: {
   showId?: string | undefined;
+  trialId?: string | undefined;
   classId?: string | undefined;
   trialDate?: string | undefined;
   canManageShow: boolean;
 }): string | null {
   if (!classId) return null;
   if (canManageShow && showId) return getShowDeskClassHref({ showId, classId, day: trialDate });
+  if (showId && trialId) return getClassDetailHref(showId, trialId, classId);
   return `/classes/${classId}`;
 }
 

@@ -19,6 +19,17 @@ describe('getClassBackHref (MYK9-2669)', () => {
     );
   });
 
+  it('gives a scorer who cannot manage the show the resolved class-detail URL', () => {
+    expect(
+      getClassBackHref({
+        showId: 'show-1',
+        trialId: 'trial-1',
+        classId: 'class-1',
+        canManageShow: false,
+      })
+    ).toBe('/shows/show-1/trials/trial-1/classes/class-1');
+  });
+
   it('keeps the class page while the show is not resolved', () => {
     expect(getClassBackHref({ classId: 'class-1', canManageShow: true })).toBe('/classes/class-1');
   });

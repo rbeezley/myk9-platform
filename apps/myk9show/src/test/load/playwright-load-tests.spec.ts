@@ -16,6 +16,7 @@ import {
   writeFailureArtifactFromTestInfo,
 } from './loadShardFailure';
 import { loadTargetFromEnv } from './loadTarget';
+import { verdictFailsJob, verdictLabel } from './loadVerdict';
 
 // Playwright requires an object pattern here; keeping it empty avoids resolving
 // browser fixtures during teardown, including when browser startup failed.
@@ -113,7 +114,12 @@ test('G9 Normal show-day load', async ({ browser }, testInfo) => {
   });
 
   expect(evaluation.failures, evaluation.failures.join('\n')).toEqual([]);
-  expect(evaluation.passed).toBe(true);
+  // Same rule as the aggregate job: FAIL and NO VERDICT are red; a healthy
+  // reduced run reads NOT COMPARABLE (no PASS, no ceiling) and is not a failure.
+  expect(
+    verdictFailsJob(evaluation.verdict),
+    [verdictLabel(evaluation.verdict), ...evaluation.noVerdictReasons].join('\n')
+  ).toBe(false);
 });
 
 test('bounded approved-target show-day load smoke', async ({ browser }, testInfo) => {

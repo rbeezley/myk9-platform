@@ -5,9 +5,11 @@
 -- a caller with no role at the show refused (both kinds); a role at the show accepted
 -- (site admin, assigned judge, steward passcode for this show, not another show's);
 -- short_download with a NULL show allowed for any signed-in caller (platform-level row
--- with no page_show_id); the row is urgent, keyed by kind and show with no date, and the
--- insert trigger posts it to page-operator exactly once; a second report keeps one row
--- and does not page again; the per-caller-and-kind rate limit.
+-- with no page_show_id); the row is urgent, keyed by kind, show and show-local day, and
+-- the insert trigger posts it to page-operator exactly once. One page per key per day
+-- (owner decision 2026-12-03): the same key twice pages once, from any identity; a resolved
+-- row the same day still answers already_open; the next show-local day pages again; the
+-- key's day is the show's timezone.
 --
 -- Posts are observed in net.http_request_queue (pg_net only enqueues; nothing leaves the
 -- rolled-back transaction). Vault secrets are created in-transaction when absent.
@@ -114,9 +116,11 @@ INSERT INTO public.shows (id, name, organization, start_date, end_date, club_id,
    '00000000-0000-0000-0000-0000002402c1', 'published'),
   ('00000000-0000-0000-0000-0000002402d3', 'MYK9-2402 Deleted Show', 'AKC', current_date, current_date,
    '00000000-0000-0000-0000-0000002402c1', 'published');
-INSERT INTO public.trials (id, show_id, name, date, registry_id) VALUES
+-- Show d1 runs at UTC+14, so its show-local day is often not the UTC or New York day; show d2
+-- has no trial and falls back to America/New_York.
+INSERT INTO public.trials (id, show_id, name, date, registry_id, timezone) VALUES
   ('00000000-0000-0000-0000-0000002402e1', '00000000-0000-0000-0000-0000002402d1',
-   'MYK9-2402 Report Trial', current_date, 'AKC');
+   'MYK9-2402 Report Trial', current_date, 'AKC', 'Pacific/Kiritimati');
 INSERT INTO public.classes (id, trial_id, name, status, element, level, section) VALUES
   ('00000000-0000-0000-0000-0000002402f1', '00000000-0000-0000-0000-0000002402e1',
    'Interior Novice A', 'upcoming', 'Interior', 'Novice', 'A');
@@ -179,9 +183,6 @@ BEGIN
   IF EXISTS (SELECT 1 FROM public.operator_alerts WHERE source = 'report_show_day_problem') THEN
     RAISE EXCEPTION 'FAIL MYK9-2402: a refused call left an alert row';
   END IF;
-  IF EXISTS (SELECT 1 FROM public.show_day_problem_reports) THEN
-    RAISE EXCEPTION 'FAIL MYK9-2402: a refused call used up the rate limit';
-  END IF;
 END;
 $$;
 
@@ -192,9 +193,16 @@ CREATE FUNCTION pg_temp.new_posts() RETURNS integer LANGUAGE sql AS $$
   SELECT pg_temp.all_page_posts() - (SELECT value::integer FROM myk9_2402_report WHERE step = 'base')
 $$;
 
+CREATE FUNCTION pg_temp.day_in(p_tz text) RETURNS text LANGUAGE sql AS $$
+  SELECT to_char((now() AT TIME ZONE p_tz)::date, 'YYYY-MM-DD')
+$$;
+CREATE FUNCTION pg_temp.platform_key() RETURNS text LANGUAGE sql AS $$
+  SELECT 'short_download:platform:' || pg_temp.day_in('America/New_York')
+$$;
+
 -- short_download with no show: any signed-in caller (here the site admin, who needs no role
--- for a platform row), one platform-level row. Then the same caller reports a show: the
--- ledger is keyed on the dedupe key, so the platform report does not swallow it.
+-- for a platform row), one platform-level row. Then the same caller reports a show: the key
+-- names the show, so the platform report does not swallow it.
 SELECT pg_temp.act_as('00000000-0000-0000-0000-0000002402b1');
 SET LOCAL ROLE authenticated;
 DO $$
@@ -220,126 +228,120 @@ BEGIN
       (SELECT value FROM myk9_2402_report WHERE step = 'show_after_platform');
   END IF;
   SELECT * INTO v_row FROM public.operator_alerts
-   WHERE source = 'report_show_day_problem' AND dedupe_key = 'short_download:platform';
-  IF NOT v_row.urgent OR v_row.page_kind <> 'short_download' OR v_row.page_show_id IS NOT NULL
-     OR v_row.page_state <> 'pending' OR v_row.resolved_at IS NOT NULL THEN
+   WHERE source = 'report_show_day_problem' AND dedupe_key = pg_temp.platform_key();
+  IF NOT FOUND OR NOT v_row.urgent OR v_row.page_kind <> 'short_download'
+     OR v_row.page_show_id IS NOT NULL OR v_row.page_state <> 'pending'
+     OR v_row.resolved_at IS NOT NULL THEN
     RAISE EXCEPTION 'FAIL MYK9-2402: platform row is wrong: %', to_jsonb(v_row);
   END IF;
   IF pg_temp.page_posts(v_row.id) <> 1 THEN
     RAISE EXCEPTION 'FAIL MYK9-2402: the insert trigger posted % times (expected 1)', pg_temp.page_posts(v_row.id);
   END IF;
-  RAISE NOTICE 'PASS MYK9-2402 platform short download: one urgent row, paged once; a show report by the same caller still reports';
+  IF NOT EXISTS (
+    SELECT 1 FROM public.operator_alerts
+     WHERE source = 'report_show_day_problem'
+       AND dedupe_key = 'short_download:00000000-0000-0000-0000-0000002402d2:'
+         || pg_temp.day_in('America/New_York')
+  ) THEN
+    RAISE EXCEPTION 'FAIL MYK9-2402: a show with no trial is not keyed by the New York day';
+  END IF;
+  RAISE NOTICE 'PASS MYK9-2402 platform short download: one urgent row keyed by day, paged once; a show report by the same caller still reports';
 END;
 $$;
 
--- Per-caller limit, isolated from the per-key window: the alert is aged past 30 minutes while
--- the caller's ledger row is fresh, so only the 5-minute caller limit can refuse the repeat.
-UPDATE public.operator_alerts SET created_at = now() - interval '1 hour'
- WHERE source = 'report_show_day_problem' AND dedupe_key = 'short_download:platform';
+-- The same key again, from the same caller and from a different identity: already_open, one
+-- row, no page.
 SELECT pg_temp.act_as('00000000-0000-0000-0000-0000002402b1');
 SET LOCAL ROLE authenticated;
 DO $$
 BEGIN
   INSERT INTO myk9_2402_report VALUES
-    ('limited', public.report_show_day_problem('short_download', NULL));
+    ('same_caller', public.report_show_day_problem('short_download', NULL));
+END;
+$$;
+RESET ROLE;
+SELECT pg_temp.act_as('00000000-0000-0000-0000-0000002402b2');
+SET LOCAL ROLE authenticated;
+DO $$
+BEGIN
+  INSERT INTO myk9_2402_report VALUES
+    ('other_caller', public.report_show_day_problem('short_download', NULL));
 END;
 $$;
 RESET ROLE;
 DO $$
 BEGIN
-  IF (SELECT value FROM myk9_2402_report WHERE step = 'limited') IS DISTINCT FROM 'rate_limited' THEN
-    RAISE EXCEPTION 'FAIL MYK9-2402: a repeat inside 5 minutes was not rate limited (%)',
-      (SELECT value FROM myk9_2402_report WHERE step = 'limited');
+  IF (SELECT count(*) FROM myk9_2402_report
+       WHERE step IN ('same_caller', 'other_caller') AND value = 'already_open') <> 2 THEN
+    RAISE EXCEPTION 'FAIL MYK9-2402: a repeat of an open key did not answer already_open';
   END IF;
-  IF pg_temp.new_posts() <> 2 THEN
-    RAISE EXCEPTION 'FAIL MYK9-2402: a caller-limited repeat paged again (% posts)', pg_temp.new_posts();
+  IF (SELECT count(*) FROM public.operator_alerts
+       WHERE source = 'report_show_day_problem' AND dedupe_key = pg_temp.platform_key()) <> 1
+     OR pg_temp.new_posts() <> 2 THEN
+    RAISE EXCEPTION 'FAIL MYK9-2402: the same key twice made a second row or page (% posts)',
+      pg_temp.new_posts();
   END IF;
-  RAISE NOTICE 'PASS MYK9-2402 a repeat from the same caller and key is rate limited';
+  RAISE NOTICE 'PASS MYK9-2402 the same key twice pages once, whoever calls';
 END;
 $$;
--- Back inside the per-key window for the steps below.
-UPDATE public.operator_alerts SET created_at = now()
- WHERE source = 'report_show_day_problem' AND dedupe_key = 'short_download:platform';
 
--- Per-key limit: after the owner resolves the alert, a second identity reporting the same
--- key within 30 minutes is limited and posts no page.
+-- The owner resolves the alert; a report the same show-local day still answers already_open
+-- and pages nobody, and the key index refuses a second row even when written directly.
 UPDATE public.operator_alerts SET resolved_at = now()
- WHERE source = 'report_show_day_problem' AND dedupe_key = 'short_download:platform';
+ WHERE source = 'report_show_day_problem' AND dedupe_key = pg_temp.platform_key();
 SELECT pg_temp.act_as('00000000-0000-0000-0000-0000002402b2');
 SET LOCAL ROLE authenticated;
 DO $$
 BEGIN
   INSERT INTO myk9_2402_report VALUES
-    ('new_identity', public.report_show_day_problem('short_download', NULL));
+    ('after_resolve', public.report_show_day_problem('short_download', NULL));
 END;
 $$;
 RESET ROLE;
 DO $$
 BEGIN
-  IF (SELECT value FROM myk9_2402_report WHERE step = 'new_identity') IS DISTINCT FROM 'rate_limited' THEN
-    RAISE EXCEPTION 'FAIL MYK9-2402: a new identity re-paged a resolved key inside 30 minutes (%)',
-      (SELECT value FROM myk9_2402_report WHERE step = 'new_identity');
+  IF (SELECT value FROM myk9_2402_report WHERE step = 'after_resolve') IS DISTINCT FROM 'already_open' THEN
+    RAISE EXCEPTION 'FAIL MYK9-2402: a resolved key re-paged the same day (%)',
+      (SELECT value FROM myk9_2402_report WHERE step = 'after_resolve');
   END IF;
   IF (SELECT count(*) FROM public.operator_alerts
-       WHERE source = 'report_show_day_problem' AND dedupe_key = 'short_download:platform') <> 1 THEN
-    RAISE EXCEPTION 'FAIL MYK9-2402: a new identity inserted a second platform row';
+       WHERE source = 'report_show_day_problem' AND dedupe_key = pg_temp.platform_key()) <> 1
+     OR pg_temp.new_posts() <> 2 THEN
+    RAISE EXCEPTION 'FAIL MYK9-2402: a resolved key made a second row or page (% posts)', pg_temp.new_posts();
   END IF;
-  IF pg_temp.new_posts() <> 2 THEN
-    RAISE EXCEPTION 'FAIL MYK9-2402: expected 2 page posts so far (platform, show d2), saw %', pg_temp.new_posts();
-  END IF;
-  RAISE NOTICE 'PASS MYK9-2402 a new identity cannot re-page a resolved key inside 30 minutes';
+  BEGIN
+    INSERT INTO public.operator_alerts (source, severity, title, dedupe_key)
+    VALUES ('report_show_day_problem', 'error', 'duplicate', pg_temp.platform_key());
+    RAISE EXCEPTION 'FAIL MYK9-2402: the key index allowed a second row for a resolved key';
+  EXCEPTION WHEN unique_violation THEN NULL;
+  END;
+  RAISE NOTICE 'PASS MYK9-2402 a resolved row the same day still answers already_open';
 END;
 $$;
 
--- After 30 minutes a report for a resolved key is a new incident and pages again.
-UPDATE public.operator_alerts SET created_at = now() - interval '1 hour'
- WHERE source = 'report_show_day_problem' AND dedupe_key = 'short_download:platform';
+-- The next show-local day is a new key and pages again. now() is fixed inside the
+-- transaction, so the existing row is moved to yesterday instead.
+UPDATE public.operator_alerts
+   SET dedupe_key = 'short_download:platform:'
+       || to_char((now() AT TIME ZONE 'America/New_York')::date - 1, 'YYYY-MM-DD')
+ WHERE source = 'report_show_day_problem' AND dedupe_key = pg_temp.platform_key();
 SELECT pg_temp.act_as('00000000-0000-0000-0000-0000002402b2');
 SET LOCAL ROLE authenticated;
 DO $$
 BEGIN
   INSERT INTO myk9_2402_report VALUES
-    ('after_window', public.report_show_day_problem('short_download', NULL));
+    ('next_day', public.report_show_day_problem('short_download', NULL));
 END;
 $$;
 RESET ROLE;
 DO $$
 BEGIN
-  IF (SELECT value FROM myk9_2402_report WHERE step = 'after_window') IS DISTINCT FROM 'reported'
+  IF (SELECT value FROM myk9_2402_report WHERE step = 'next_day') IS DISTINCT FROM 'reported'
      OR pg_temp.new_posts() <> 3 THEN
-    RAISE EXCEPTION 'FAIL MYK9-2402: a report after the window did not page (%, % posts)',
-      (SELECT value FROM myk9_2402_report WHERE step = 'after_window'), pg_temp.new_posts();
+    RAISE EXCEPTION 'FAIL MYK9-2402: the next show-local day did not page (%, % posts)',
+      (SELECT value FROM myk9_2402_report WHERE step = 'next_day'), pg_temp.new_posts();
   END IF;
-  RAISE NOTICE 'PASS MYK9-2402 a new incident after 30 minutes pages again';
-END;
-$$;
-
--- Dedupe: an alert still open past the window is kept, not duplicated, and never pages again.
-UPDATE public.operator_alerts SET created_at = now() - interval '2 hours'
- WHERE source = 'report_show_day_problem' AND dedupe_key = 'short_download:platform'
-   AND resolved_at IS NULL;
-UPDATE public.show_day_problem_reports SET last_reported_at = now() - interval '10 minutes';
-SELECT pg_temp.act_as('00000000-0000-0000-0000-0000002402b3');
-SET LOCAL ROLE authenticated;
-DO $$
-BEGIN
-  INSERT INTO myk9_2402_report VALUES
-    ('again', public.report_show_day_problem('short_download', NULL));
-END;
-$$;
-RESET ROLE;
-DO $$
-BEGIN
-  IF (SELECT value FROM myk9_2402_report WHERE step = 'again') IS DISTINCT FROM 'already_open' THEN
-    RAISE EXCEPTION 'FAIL MYK9-2402: a report on an open key returned % (expected already_open)',
-      (SELECT value FROM myk9_2402_report WHERE step = 'again');
-  END IF;
-  IF (SELECT count(*) FROM public.operator_alerts
-       WHERE source = 'report_show_day_problem' AND dedupe_key = 'short_download:platform'
-         AND resolved_at IS NULL) <> 1 OR pg_temp.new_posts() <> 3 THEN
-    RAISE EXCEPTION 'FAIL MYK9-2402: an open key was duplicated or paged again';
-  END IF;
-  RAISE NOTICE 'PASS MYK9-2402 a report on an open key keeps one row and does not page again';
+  RAISE NOTICE 'PASS MYK9-2402 the next show-local day pages again';
 END;
 $$;
 
@@ -403,7 +405,9 @@ BEGIN
     RAISE EXCEPTION 'FAIL MYK9-2402: a caller with a show role was not accepted';
   END IF;
   SELECT * INTO v_row FROM public.operator_alerts
-   WHERE source = 'report_show_day_problem' AND dedupe_key = 'score_stuck:00000000-0000-0000-0000-0000002402d1';
+   WHERE source = 'report_show_day_problem'
+     AND dedupe_key = 'score_stuck:00000000-0000-0000-0000-0000002402d1:'
+       || pg_temp.day_in('Pacific/Kiritimati');
   IF NOT FOUND OR NOT v_row.urgent OR v_row.page_kind <> 'score_stuck'
      OR v_row.page_show_id IS DISTINCT FROM '00000000-0000-0000-0000-0000002402d1'::uuid THEN
     RAISE EXCEPTION 'FAIL MYK9-2402: the score_stuck row is wrong: %', to_jsonb(v_row);
@@ -411,7 +415,7 @@ BEGIN
   IF pg_temp.page_posts(v_row.id) <> 1 THEN
     RAISE EXCEPTION 'FAIL MYK9-2402: the score_stuck row posted % times', pg_temp.page_posts(v_row.id);
   END IF;
-  RAISE NOTICE 'PASS MYK9-2402 a show role reports; the row names the verified show';
+  RAISE NOTICE 'PASS MYK9-2402 a show role reports; the row names the verified show and its show-local day';
 END;
 $$;
 

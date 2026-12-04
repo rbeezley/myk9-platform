@@ -122,7 +122,6 @@ export const AUTHENTICATED_TABLE_GRANTS: Readonly<Record<string, string>> = {
   // MYK9-1945: staff-only close notes; RLS limits rows to the show's staff, no DELETE.
   show_close_notes: 'SELECT,INSERT,UPDATE',
   // MYK9-203: service_role only; the ledger is never touched by a client role.
-  show_day_problem_reports: '',
   show_eve_nudge_log: '',
   show_incidents: 'SELECT,INSERT',
   show_committee_members: 'SELECT,INSERT,UPDATE,DELETE',

@@ -1,5 +1,8 @@
 import type { UnsentWork } from '@/services/replication/unsentWork';
-import { SCORE_STUCK_AFTER_MS } from '@/services/observability/showDayProblem';
+import {
+  reportShowDayProblem,
+  SCORE_STUCK_AFTER_MS,
+} from '@/services/observability/showDayProblem';
 
 /**
  * Score unit (entry) -> when this device first saw it unsent WHILE online and reachable.
@@ -37,4 +40,29 @@ export function showsWithStuckScores(
     if (!live.has(entryId)) clock.delete(entryId);
   }
   return shows;
+}
+
+/**
+ * Shows already reported in this app session (MYK9-2402, owner decision 2026-12-03). A show is
+ * reported once while it has a stuck score, with no retry; the server pages once per show per
+ * show-local day. A show with no score past the online criterion is forgotten (its scores were
+ * sent, or an offline spell restarted the online clock), so a later incident reports again and
+ * the server answers a same-day repeat without paging.
+ */
+const reportedShows = new Set<string>();
+
+/** Report each newly stuck show once. Pass the full current set from showsWithStuckScores. */
+export function reportStuckShows(stuck: ReadonlySet<string>): void {
+  for (const showId of reportedShows) {
+    if (!stuck.has(showId)) reportedShows.delete(showId);
+  }
+  for (const showId of stuck) {
+    if (reportedShows.has(showId)) continue;
+    reportedShows.add(showId);
+    void reportShowDayProblem('score_stuck', showId);
+  }
+}
+
+export function resetStuckScoreReportsForTests(): void {
+  reportedShows.clear();
 }

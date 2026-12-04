@@ -3,11 +3,14 @@ import { act } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 import type { UnsentScore, UnsentWork } from '@/services/replication/unsentWork';
 import type { UnsentWorkState } from '@/hooks/useUnsentWork';
-import type { ShowDayProblemOutcome } from '@/services/observability/showDayProblem';
 import { StuckScoreReporter } from './StuckScoreReporter';
-import { showsWithStuckScores, type OnlineUnsentClock } from './stuckScores';
+import {
+  resetStuckScoreReportsForTests,
+  showsWithStuckScores,
+  type OnlineUnsentClock,
+} from './stuckScores';
 
-const reportShowDayProblem = vi.fn<(...args: unknown[]) => Promise<ShowDayProblemOutcome>>();
+const reportShowDayProblem = vi.fn<(...args: unknown[]) => Promise<void>>();
 const useUnsentWorkState = vi.fn<() => UnsentWorkState>();
 let unsent: UnsentWorkState;
 let reachable = true;
@@ -92,8 +95,9 @@ describe('showsWithStuckScores (MYK9-2402)', () => {
 describe('StuckScoreReporter (MYK9-2402)', () => {
   beforeEach(() => {
     vi.useFakeTimers({ now: START });
+    resetStuckScoreReportsForTests();
     reportShowDayProblem.mockReset();
-    reportShowDayProblem.mockResolvedValue('reported');
+    reportShowDayProblem.mockResolvedValue(undefined);
     useUnsentWorkState.mockImplementation(() => unsent);
     reachable = true;
     online = true;
@@ -140,43 +144,11 @@ describe('StuckScoreReporter (MYK9-2402)', () => {
     expect(reportShowDayProblem).toHaveBeenCalledTimes(1);
   });
 
-  it('reports once per show while the incident stays open', async () => {
+  it('reports once per show while the incident stays open, with no retry', async () => {
     render(<StuckScoreReporter />);
     await tick(30 * MINUTE);
 
     expect(reportShowDayProblem).toHaveBeenCalledTimes(1);
-  });
-
-  it('an error does not suppress the incident: it reports again 5 minutes later', async () => {
-    reportShowDayProblem.mockResolvedValueOnce('error');
-    render(<StuckScoreReporter />);
-    await tick(11 * MINUTE);
-    expect(reportShowDayProblem).toHaveBeenCalledTimes(1);
-
-    await tick(4 * MINUTE);
-    expect(reportShowDayProblem).toHaveBeenCalledTimes(1);
-
-    await tick(2 * MINUTE);
-    expect(reportShowDayProblem).toHaveBeenCalledTimes(2);
-
-    await tick(60 * MINUTE);
-    expect(reportShowDayProblem).toHaveBeenCalledTimes(2);
-  });
-
-  it('rate_limited retries after the window and then stops once the server took it', async () => {
-    reportShowDayProblem
-      .mockResolvedValueOnce('rate_limited')
-      .mockResolvedValueOnce('rate_limited');
-    render(<StuckScoreReporter />);
-    await tick(11 * MINUTE);
-    await tick(6 * MINUTE);
-    expect(reportShowDayProblem).toHaveBeenCalledTimes(2);
-
-    await tick(16 * MINUTE);
-    expect(reportShowDayProblem).toHaveBeenCalledTimes(3);
-
-    await tick(120 * MINUTE);
-    expect(reportShowDayProblem).toHaveBeenCalledTimes(3);
   });
 
   it('reports again for the same show only after the incident closed', async () => {

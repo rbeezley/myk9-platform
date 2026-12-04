@@ -3,6 +3,8 @@
 -- Plan: docs/plan-operator-phone-alerts.md (proposed shape 3, "Details settled in review").
 -- Owner decisions 2026-11-28: a score stuck on an online device for 10 minutes, and a
 -- short download, are reported by one RPC. Push only; sign-in failures are out.
+-- Owner decision 2026-12-03 (PR #4787 convergence stop, option 1): one page per incident per
+-- show day. The client reports once per incident per app session with no retries.
 --
 -- public.report_show_day_problem(p_kind, p_show_id):
 --   * authenticated only (a ringside passcode session is an authenticated anonymous-user
@@ -10,16 +12,18 @@
 --   * p_kind is 'score_stuck' or 'short_download'.
 --   * score_stuck needs p_show_id and a role at that show. short_download with a show needs
 --     the role; with a NULL show any signed-in caller may report a platform-level row.
---   * rate limited twice: per caller and key (one report per 5 minutes), and per key whoever
---     calls (no new row when one with the same key was created in the last 30 minutes,
---     resolved or not). The second cap holds against throwaway identities: anyone can mint a
---     fresh anonymous user, and a null-show short_download needs no role, so the per-caller
---     limit alone would let a resolved alert be re-paged by a new identity each time.
---   * inserts one unresolved urgent operator_alerts row keyed by kind and show with NO date,
---     page_kind set, and page_show_id set only for a verified show. A second call while the
---     row is open keeps the one row. The existing insert trigger (trg_notify_operator_page)
---     pages it; this function never posts to page-operator itself.
--- Returns 'reported', 'already_open' or 'rate_limited'.
+--   * the alert is keyed by kind, show and the show-local day (the show's primary-trial
+--     timezone; a platform-level report, which has no show, uses America/New_York, the
+--     platform default). The first report for a key inserts one urgent operator_alerts row,
+--     and the existing insert trigger (trg_notify_operator_page) pages it; this function never
+--     posts to page-operator itself. Any later report for that key, while the row is open or
+--     after the owner resolved it, returns 'already_open' and pages nobody. The next
+--     show-local day is a new key and pages again.
+--   * no per-caller limit: the key alone bounds the pages, whoever calls and with however
+--     many identities, to one per kind and show (or platform) per day.
+--   * race-safe: a unique index on the key (resolved or not) turns a concurrent second
+--     insert into a no-op, and a no-op insert fires no AFTER INSERT trigger.
+-- Returns 'reported' or 'already_open'.
 --
 -- The role check is the same set of people who can score at the show: a site admin, a
 -- secretary or club admin of the show's club, a show official (steward), a judge assigned
@@ -27,24 +31,12 @@
 
 BEGIN;
 
--- Per caller and key (kind:show or kind:platform): when the caller last reported. Written only by the function below.
-CREATE TABLE public.show_day_problem_reports (
-  auth_user_id     uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
-  dedupe_key       text NOT NULL,
-  last_reported_at timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (auth_user_id, dedupe_key)
-);
-
-COMMENT ON TABLE public.show_day_problem_reports IS
-  'MYK9-2402: rate-limit ledger for report_show_day_problem, one row per caller and key. No client access.';
-
-ALTER TABLE public.show_day_problem_reports ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.show_day_problem_reports FORCE ROW LEVEL SECURITY;
-
--- Default privileges grant anon full CRUD on a new table; revoke explicitly. Only the
--- SECURITY DEFINER function (table owner) and service_role touch this table.
-REVOKE ALL ON TABLE public.show_day_problem_reports FROM PUBLIC, anon, authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.show_day_problem_reports TO service_role;
+-- One row per key for this source, open or resolved: the dedupe that makes a resolved alert
+-- stay quiet for the rest of the show-local day. The general partial index
+-- (source, dedupe_key) WHERE resolved_at IS NULL stays as it is for every other source.
+CREATE UNIQUE INDEX operator_alerts_show_day_problem_key_idx
+  ON public.operator_alerts (dedupe_key)
+  WHERE source = 'report_show_day_problem';
 
 -- Does the caller hold a role at this show? Same people who can score there.
 CREATE OR REPLACE FUNCTION private.caller_has_show_role(p_show_id uuid)
@@ -99,9 +91,9 @@ SET search_path = ''
 AS $$
 DECLARE
   v_uid uuid := (SELECT auth.uid());
-  v_dedupe_key text := p_kind || ':' || coalesce(p_show_id::text, 'platform');
+  v_tz text;
+  v_dedupe_key text;
   v_title text;
-  v_allowed boolean;
   v_alert_id uuid;
 BEGIN
   IF v_uid IS NULL THEN
@@ -120,48 +112,40 @@ BEGIN
     RAISE EXCEPTION 'Permission denied' USING ERRCODE = '42501';
   END IF;
 
-  -- At most one row per key per 30 minutes, whoever calls and whether or not the owner has
-  -- resolved the last one: a fresh anonymous identity cannot re-page a resolved alert.
-  IF EXISTS (
-    SELECT 1
-      FROM public.operator_alerts a
-     WHERE a.source = 'report_show_day_problem'
-       AND a.dedupe_key = v_dedupe_key
-       AND a.created_at > now() - interval '30 minutes'
-  ) THEN
-    RETURN 'rate_limited';
+  -- The show-local day: the primary trial's timezone, the same expression the entry guards
+  -- use, validated against public.timezone_names because trials.timezone has no CHECK and
+  -- AT TIME ZONE raises on a bad name. A platform-level report has no show and uses the
+  -- platform default.
+  IF p_show_id IS NOT NULL THEN
+    SELECT t.timezone INTO v_tz
+      FROM public.trials t
+     WHERE t.show_id = p_show_id
+     ORDER BY t.date NULLS LAST, t.id
+     LIMIT 1;
   END IF;
+  v_tz := coalesce(
+    (SELECT n.name FROM public.timezone_names n WHERE n.name = v_tz),
+    'America/New_York'
+  );
 
-  -- One report per caller and key per 5 minutes. The conditional upsert is atomic: a second
-  -- call inside the window updates nothing and returns no row.
-  INSERT INTO public.show_day_problem_reports AS r (auth_user_id, dedupe_key, last_reported_at)
-  VALUES (v_uid, v_dedupe_key, now())
-  ON CONFLICT (auth_user_id, dedupe_key) DO UPDATE
-    SET last_reported_at = now()
-    WHERE r.last_reported_at <= now() - interval '5 minutes'
-  RETURNING true INTO v_allowed;
+  v_dedupe_key := p_kind || ':' || coalesce(p_show_id::text, 'platform') || ':'
+    || to_char((now() AT TIME ZONE v_tz)::date, 'YYYY-MM-DD');
 
-  IF v_allowed IS NULL THEN
-    RETURN 'rate_limited';
-  END IF;
-
-  -- No date in the key: an incident open across midnight stays one row and one page.
   v_title := CASE p_kind
     WHEN 'score_stuck' THEN 'A score has not saved for 10 minutes'
     ELSE 'A device downloaded a short copy of the show'
   END;
 
-  -- The partial unique index (source, dedupe_key) WHERE resolved_at IS NULL turns a second
-  -- open report into a no-op, and a no-op insert fires no AFTER INSERT trigger, so it
-  -- never pages twice. The insert of a new row is what pages (trg_notify_operator_page).
+  -- operator_alerts_show_day_problem_key_idx holds one row per key, open or resolved, so any
+  -- report after the first is a no-op insert; a no-op fires no AFTER INSERT trigger and never
+  -- pages. The insert of a new row is what pages (trg_notify_operator_page).
   INSERT INTO public.operator_alerts (
     source, severity, title, dedupe_key, urgent, page_kind, page_show_id, page_state
   )
   VALUES (
     'report_show_day_problem', 'error', v_title, v_dedupe_key, true, p_kind, p_show_id, 'pending'
   )
-  ON CONFLICT (source, dedupe_key) WHERE resolved_at IS NULL AND dedupe_key IS NOT NULL
-  DO NOTHING
+  ON CONFLICT DO NOTHING
   RETURNING id INTO v_alert_id;
 
   RETURN CASE WHEN v_alert_id IS NULL THEN 'already_open' ELSE 'reported' END;
@@ -169,7 +153,7 @@ END;
 $$;
 
 COMMENT ON FUNCTION public.report_show_day_problem(text, uuid) IS
-  'MYK9-2402: a device reports a score stuck 10 minutes online or a short download. Inserts or keeps one unresolved urgent operator_alerts row (the insert trigger pages it). Authenticated only; rate limited per caller and key, and per key whoever calls.';
+  'MYK9-2402: a device reports a score stuck 10 minutes online or a short download. One urgent operator_alerts row per kind, show and show-local day (the insert trigger pages it); a later report that day, open or resolved, returns already_open and pages nobody. Authenticated only.';
 
 -- Default privileges grant EXECUTE on new functions, so the client roles are set explicitly.
 REVOKE ALL ON FUNCTION public.report_show_day_problem(text, uuid) FROM PUBLIC, anon;

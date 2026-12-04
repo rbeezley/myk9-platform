@@ -7,20 +7,11 @@ import { logger } from '@/services/LoggingService';
  * existing insert trigger pages it). Online-only RPC, like the rest of the admin alerting.
  *
  * Reporting is best effort and must never reach the work that was observed: scoring, the
- * sync engine. It never throws; a failure is logged and returned as an outcome, so the caller
- * marks an incident reported only when the server took it (incidentReports.ts).
+ * sync engine. It never throws; a failure is logged. Each caller reports an incident once per
+ * app session and never retries (owner decision 2026-12-03): the server pages once per kind,
+ * show and show-local day, and a missed report is caught by the next natural observation.
  */
 export type ShowDayProblemKind = 'score_stuck' | 'short_download';
-
-/**
- * What came of one report:
- * - `reported`, `already_open`: the server has the incident (new row, or one already open).
- * - `rate_limited`: the server refused this time; try again later.
- * - `signed_out`: nobody is signed in, so nothing was sent and nothing is owed a retry delay.
- * - `error`: the call failed or was refused (permission, network); try again later.
- */
-export type ShowDayProblemOutcome =
-  'reported' | 'already_open' | 'rate_limited' | 'signed_out' | 'error';
 
 /** A score unsent this long while the device is online is reported (owner decision 2026-11-28). */
 export const SCORE_STUCK_AFTER_MS = 10 * 60 * 1000;
@@ -47,26 +38,20 @@ function warn(kind: ShowDayProblemKind, reason: string): void {
   logger.warn(`Could not report ${kind}: ${reason}`, 'show-day-problem');
 }
 
+/** Sends one report; nothing while signed out. Never throws. */
 export async function reportShowDayProblem(
   kind: ShowDayProblemKind,
   showId?: string
-): Promise<ShowDayProblemOutcome> {
+): Promise<void> {
   try {
     const { data: sessionData } = await supabase.auth.getSession();
-    if (!sessionData.session) return 'signed_out';
-    const { data, error } = await supabase.rpc('report_show_day_problem', {
+    if (!sessionData.session) return;
+    const { error } = await supabase.rpc('report_show_day_problem', {
       p_kind: kind,
       ...(showId ? { p_show_id: showId } : {}),
     });
-    if (error) {
-      warn(kind, error.message);
-      return 'error';
-    }
-    if (data === 'reported' || data === 'already_open' || data === 'rate_limited') return data;
-    warn(kind, `unexpected answer ${String(data)}`);
-    return 'error';
+    if (error) warn(kind, error.message);
   } catch (error) {
     warn(kind, error instanceof Error ? error.message : String(error));
-    return 'error';
   }
 }

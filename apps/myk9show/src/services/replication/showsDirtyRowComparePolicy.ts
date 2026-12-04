@@ -28,6 +28,26 @@ export function normalizeShowDay(field: string, value: unknown): unknown {
   return value.slice(0, 10);
 }
 
+/**
+ * MYK9-2679: the entry window's times have two spellings too. An edit writes `17:00` and the
+ * server reads it back as `17:00:00`; both are compared as `HH:MM`.
+ */
+export const SHOW_TIME_FIELDS: ReadonlySet<string> = new Set([
+  'entry_open_time',
+  'entry_close_time',
+  'entryOpenTime',
+  'entryCloseTime',
+]);
+
+const CLOCK_START = /^\d{2}:\d{2}(?:$|:)/;
+
+export function normalizeShowTime(field: string, value: unknown): unknown {
+  if (!SHOW_TIME_FIELDS.has(field) || typeof value !== 'string' || !CLOCK_START.test(value)) {
+    return value;
+  }
+  return value.slice(0, 5);
+}
+
 export const SHOW_DIRTY_ROW_COMPARE_POLICY: DirtyRowComparePolicy = {
-  normalizeValue: normalizeShowDay,
+  normalizeValue: (field, value) => normalizeShowTime(field, normalizeShowDay(field, value)),
 };

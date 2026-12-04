@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { migrateWizardState, WIZARD_STORE_VERSION } from './wizardStore.migrations';
 
 describe('wizard store migration', () => {
@@ -114,5 +114,57 @@ describe('wizard store migration', () => {
 
       expect(migrated.show.onlineEntriesEnabled).toBe(true);
     });
+  });
+});
+
+describe('wizard store migration v5: entry window picks (MYK9-2679)', () => {
+  const ORIGINAL_TZ = process.env.TZ;
+  beforeEach(() => {
+    process.env.TZ = 'America/Los_Angeles';
+  });
+  afterEach(() => {
+    if (ORIGINAL_TZ === undefined) delete process.env.TZ;
+    else process.env.TZ = ORIGINAL_TZ;
+  });
+
+  const migrateShow = (show: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
+    (migrateWizardState({ show, ...extra }, 4) as { show: Record<string, unknown> }).show;
+
+  it('a 5:00 PM Aug 20 close picked in Los Angeles becomes that day and 17:00', () => {
+    expect(
+      migrateShow({
+        entryOpenDate: '2026-08-01T15:00:00.000Z',
+        entryCloseDate: '2026-08-21T00:00:00.000Z',
+      })
+    ).toMatchObject({
+      entryOpenDate: '2026-08-01',
+      entryOpenTime: '08:00',
+      entryCloseDate: '2026-08-20',
+      entryCloseTime: '17:00',
+    });
+  });
+
+  it('an edit draft keeps its days and takes no time', () => {
+    const show = migrateShow(
+      { entryOpenDate: '2026-08-01T07:00:00.000Z', entryCloseDate: '2026-08-20T07:00:00.000Z' },
+      { editBaselineJudgeIds: [] }
+    );
+    expect(show).toMatchObject({ entryOpenDate: '2026-08-01', entryCloseDate: '2026-08-20' });
+    expect(show).not.toHaveProperty('entryOpenTime');
+    expect(show).not.toHaveProperty('entryCloseTime');
+  });
+
+  it('leaves a picked day and an empty end alone', () => {
+    const show = migrateShow({
+      entryOpenDate: '2026-08-01',
+      entryOpenTime: '09:15',
+      entryCloseDate: '',
+    });
+    expect(show).toMatchObject({
+      entryOpenDate: '2026-08-01',
+      entryOpenTime: '09:15',
+      entryCloseDate: '',
+    });
+    expect(show).not.toHaveProperty('entryCloseTime');
   });
 });

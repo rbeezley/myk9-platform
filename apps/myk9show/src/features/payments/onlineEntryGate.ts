@@ -1,5 +1,5 @@
 import { getErrorMessage } from '@myk9/core';
-import { toLocalDateOnly } from '@/utils/date-format';
+import { entryPick, entryPicksOutOfOrder } from '@/features/_shared/entryWindowPick';
 
 // Entry fees can only be paid out to clubs with a working Stripe Connect
 // account, so every show needs the club's payouts before it is published
@@ -133,33 +133,25 @@ export function isPayoutsRefusalMessage(message: string): boolean {
   return message === PUBLISH_BLOCKED_MESSAGE || message === ONLINE_ENTRIES_BLOCKED_MESSAGE;
 }
 
-/** The calendar day the save stores for this value (YYYY-MM-DD), or null. */
-function storedEntryDate(value: string | null | undefined): string | null {
-  if (!value?.trim()) return null;
-  const day = toLocalDateOnly(value.trim());
-  return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : null;
-}
-
 /**
  * Why this show's entry window cannot be published yet, or `null` when it can.
- * The trigger's rule, applied to the dates exactly as the save stores them:
- * each value becomes its calendar day via `toLocalDateOnly`, what every show
- * write sends (buildCreateShowPayload, and ReplicatedShowsTable's writes), so a
- * wizard draft's raw picker instant and a stored midnight-UTC row both resolve
- * to the day the trigger compares. A missing or unreadable day is "required",
- * and a close day before the open day is "order". A same-day window is valid
- * whatever its times (the close day is inclusive), so no raw time is ever
- * compared. For a legacy non-midnight stored value the trigger's UTC day is
- * authoritative; if it disagrees, its MK005 reaches the same toast and link.
+ * The trigger's rule (private.show_publish_blockers_for), applied to the window exactly as the
+ * save stores it (MYK9-2679): each end is its calendar day (entryPickDay, the day a stored value
+ * or a picked one names) and its `HH:MM` time, a missing time being the column default (00:00
+ * opening, 23:59 closing). A missing or unreadable day is "required"; an opening after the
+ * closing is "order", compared as the moments typed, so a same-day window that opens before it
+ * closes passes and the reverse is refused, as the server's entry_dates_out_of_order does.
  */
 export function entryWindowPublishError(
   entryOpenDate: string | null | undefined,
-  entryCloseDate: string | null | undefined
+  entryCloseDate: string | null | undefined,
+  entryOpenTime?: string | null,
+  entryCloseTime?: string | null
 ): string | null {
-  const open = storedEntryDate(entryOpenDate);
-  const close = storedEntryDate(entryCloseDate);
-  if (open === null || close === null) return ENTRY_WINDOW_REQUIRED_MESSAGE;
-  return open <= close ? null : ENTRY_WINDOW_ORDER_MESSAGE;
+  const open = entryPick(entryOpenDate, entryOpenTime, 'open');
+  const close = entryPick(entryCloseDate, entryCloseTime, 'close');
+  if (!open || !close) return ENTRY_WINDOW_REQUIRED_MESSAGE;
+  return entryPicksOutOfOrder(open, close) ? ENTRY_WINDOW_ORDER_MESSAGE : null;
 }
 
 /** Every refusal text the two publish-gate triggers raise. A replicated show

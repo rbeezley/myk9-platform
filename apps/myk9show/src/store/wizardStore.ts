@@ -63,8 +63,12 @@ export interface WizardState {
     latitude: number | null;
     longitude: number | null;
     clubId: string;
-    entryOpenDate: string; // ISO datetime string
-    entryCloseDate: string; // ISO datetime string
+    /** The entry window's days, `YYYY-MM-DD` as picked (a draft saved before MYK9-2679 may hold the picker's ISO instant). */
+    entryOpenDate: string;
+    entryCloseDate: string;
+    /** The times typed for them, `HH:MM` (MYK9-2679); unset means the server's whole-day default. */
+    entryOpenTime?: string | undefined;
+    entryCloseTime?: string | undefined;
     preEntryFee: number;
     dayOfShowFee: number;
     /** Optional so drafts persisted before slice A2 still load. */

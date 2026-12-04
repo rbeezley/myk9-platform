@@ -109,7 +109,7 @@ export interface Show extends ShowAscaFacts {
   // Entry information
   entryOpenDate: string;
   entryCloseDate: string;
-  /** `HH:MM:SS`; shows.entry_open_time (default 00:00). Read-side only until the writers ship. */
+  /** shows.entry_open_time (default 00:00): `HH:MM:SS` as read, `HH:MM` as written (MYK9-2679). */
   entryOpenTime?: string | undefined;
   /** `HH:MM:SS`; shows.entry_close_time (default 23:59). */
   entryCloseTime?: string | undefined;
@@ -208,6 +208,9 @@ export interface ShowInput extends ShowAscaFacts {
   source: 'myK9Show' | 'external';
   entryOpenDate: string;
   entryCloseDate: string;
+  /** `HH:MM` (MYK9-2679); unset leaves the stored time. */
+  entryOpenTime?: string | undefined;
+  entryCloseTime?: string | undefined;
   preEntryFee: string;
   dayOfShowFee?: string | undefined;
   juniorHandlerFee?: string | undefined;

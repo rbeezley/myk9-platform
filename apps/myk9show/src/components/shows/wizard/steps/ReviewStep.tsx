@@ -23,6 +23,7 @@ import type { WizardTrialView } from '@/utils/wizardTrialNames';
 import { ReviewStepActions } from './ReviewStepActions';
 import { ReviewJuniorHandlerFee } from './ReviewJuniorHandlerFee';
 import { ReviewErrorCard, ReviewReadinessNotices } from './ReviewNoticeCards';
+import { entryPick, formatEntryPick } from '@/features/_shared/entryWindowPick';
 
 interface ReviewStepProps {
   className?: string;
@@ -61,6 +62,9 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
   const { show, trials, judgeDetails, markStepCompleted, setCurrentStep, allowedSteps } =
     useWizardStore();
   const dayOfFee = printableDayOfFee(show.dayOfShowFee);
+  // MYK9-2679: the entry window as picked, so Review prints the day and time that will be saved.
+  const entryOpen = entryPick(show.entryOpenDate, show.entryOpenTime, 'open');
+  const entryClose = entryPick(show.entryCloseDate, show.entryCloseTime, 'close');
   // Edit modes can lock steps (add-classes: no Show Details / Trials). Their edit links and
   // the notices that only link to them are not offered, rather than rendered as dead buttons.
   const canEditDetails = scope === 'full' && isWizardStepAllowed(allowedSteps, 0);
@@ -150,6 +154,8 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
             clubId={show.clubId || undefined}
             entryOpenDate={show.entryOpenDate}
             entryCloseDate={show.entryCloseDate}
+            entryOpenTime={show.entryOpenTime}
+            entryCloseTime={show.entryCloseTime}
             missingVenuePin={missingVenuePin}
             canEditDetails={canEditDetails}
             existingShowId={existingShowId}
@@ -199,12 +205,8 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
               <div className="relative">
                 <p className="text-sm font-medium text-muted-foreground">Entry Window</p>
                 <p className="text-lg font-bold mt-1 text-foreground">
-                  {show.entryOpenDate
-                    ? format(new Date(show.entryOpenDate), 'MMM d')
-                    : TO_BE_ANNOUNCED_LABEL}
-                  {show.entryCloseDate && (
-                    <span> – {format(new Date(show.entryCloseDate), 'MMM d')}</span>
-                  )}
+                  {entryOpen ? formatEntryPick(entryOpen, 'MMM d', false) : TO_BE_ANNOUNCED_LABEL}
+                  {entryClose && <span> – {formatEntryPick(entryClose, 'MMM d', false)}</span>}
                 </p>
               </div>
             </div>
@@ -306,16 +308,14 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
                 <div>
                   <div className="text-sm text-muted-foreground">Entry Open</div>
                   <div className="text-foreground font-medium">
-                    {show.entryOpenDate &&
-                      format(new Date(show.entryOpenDate), "MMM d, yyyy 'at' h:mm a")}
+                    {entryOpen && formatEntryPick(entryOpen, 'MMM d, yyyy')}
                   </div>
                 </div>
 
                 <div>
                   <div className="text-sm text-muted-foreground">Entry Close</div>
                   <div className="text-foreground font-medium">
-                    {show.entryCloseDate &&
-                      format(new Date(show.entryCloseDate), "MMM d, yyyy 'at' h:mm a")}
+                    {entryClose && formatEntryPick(entryClose, 'MMM d, yyyy')}
                   </div>
                 </div>
 

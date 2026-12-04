@@ -11,6 +11,8 @@ interface WizardPublishBlockersProps {
   clubId: string | undefined;
   entryOpenDate: string | null | undefined;
   entryCloseDate: string | null | undefined;
+  entryOpenTime?: string | undefined;
+  entryCloseTime?: string | undefined;
   /** Jump back to the step that holds the entry dates (Show Details). */
   onEditDetails: () => void;
 }
@@ -26,6 +28,8 @@ export function WizardPublishBlockers({
   clubId,
   entryOpenDate,
   entryCloseDate,
+  entryOpenTime,
+  entryCloseTime,
   onEditDetails,
 }: WizardPublishBlockersProps) {
   const club = useClubPublishBlockers(clubId);
@@ -34,6 +38,8 @@ export function WizardPublishBlockers({
     clubBlockers: club.state === 'ready' ? club.blockers : null,
     entryOpenDate,
     entryCloseDate,
+    entryOpenTime,
+    entryCloseTime,
   });
 
   // MYK9-2217: no show exists yet, so the club's admins are read by club.

@@ -3,12 +3,14 @@ import { DateRangePicker } from '@/components/ui/date-range-picker';
 import { Label } from '@/components/ui/label';
 import { RequiredMark } from '@/components/common/RequiredMark';
 import { FieldError, useFieldError } from '@/components/forms';
+import { entryPickToDate, type EntryWindowPick } from '@/features/_shared/entryWindowPick';
 
 interface ShowDatesFieldsProps {
   startDate?: Date | undefined;
   endDate?: Date | undefined;
-  entryOpenDate?: Date | undefined;
-  entryCloseDate?: Date | undefined;
+  /** The entry window's ends as stored: the day and the `HH:MM` time (MYK9-2679). */
+  entryOpen?: EntryWindowPick | undefined;
+  entryClose?: EntryWindowPick | undefined;
   /** Both are needed unless `showDatesSlot` replaces the show-date picker. */
   onStartDateChange?: ((date: Date | undefined) => void) | undefined;
   onEndDateChange?: ((date: Date | undefined) => void) | undefined;
@@ -17,15 +19,17 @@ interface ShowDatesFieldsProps {
    * dates are its trials' dates (MYK9-2131) and are changed on the trials.
    */
   showDatesSlot?: React.ReactNode;
-  onEntryOpenChange: (date: Date | undefined) => void;
-  onEntryCloseChange: (date: Date | undefined) => void;
+  /** The day clicked and the time typed, apart; never read off a converted Date. */
+  onEntryOpenChange: (pick: EntryWindowPick | undefined) => void;
+  onEntryCloseChange: (pick: EntryWindowPick | undefined) => void;
   /** Shown under the show dates, e.g. "Start date must be before end date". */
   datesError?: string | undefined;
   /** Shown under the entry period. */
   entryError?: string | undefined;
   /**
-   * Edit stores date-only values, so it passes false and never shows a time it would
-   * drop; it also keeps the required end date while a new range is being picked.
+   * Edit Show's show dates are date-only and its end date is required, so it keeps the end
+   * date while a new range is being picked. The entry period always shows its times, which
+   * every save keeps (MYK9-2679).
    */
   dateOnly?: boolean | undefined;
 }
@@ -40,8 +44,8 @@ const noop = () => undefined;
 export const ShowDatesFields: React.FC<ShowDatesFieldsProps> = ({
   startDate,
   endDate,
-  entryOpenDate,
-  entryCloseDate,
+  entryOpen,
+  entryClose,
   onStartDateChange,
   onEndDateChange,
   onEntryOpenChange,
@@ -93,16 +97,17 @@ export const ShowDatesFields: React.FC<ShowDatesFieldsProps> = ({
         <p className="text-sm text-muted-foreground">Needed before the show can be published.</p>
         <DateRangePicker
           id="show-entry-period"
-          startDate={entryOpenDate}
-          endDate={entryCloseDate}
-          onStartDateChange={onEntryOpenChange}
-          onEndDateChange={onEntryCloseChange}
+          startDate={entryOpen ? entryPickToDate(entryOpen) : undefined}
+          endDate={entryClose ? entryPickToDate(entryClose) : undefined}
+          startClock={entryOpen?.time}
+          endClock={entryClose?.time}
+          onStartDateChange={(date, pick) => onEntryOpenChange(date && pick ? pick : undefined)}
+          onEndDateChange={(date, pick) => onEntryCloseChange(date && pick ? pick : undefined)}
           startLabel="Opens"
           endLabel="Closes"
           placeholder="Select entry open and close dates"
           startDefaultTime="8:00 AM"
           endDefaultTime="11:59 PM"
-          showTime={!dateOnly}
           keepEndWhilePicking={dateOnly}
           {...entryField.controlProps}
         />

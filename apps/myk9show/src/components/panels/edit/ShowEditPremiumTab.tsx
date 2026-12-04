@@ -288,6 +288,8 @@ function buildLocalPremiumDraft(
       venue: data.location,
       entryOpenDate: data.entryOpenDate || null,
       entryCloseDate: data.entryCloseDate || null,
+      entryOpenTime: data.entryOpenTime || null,
+      entryCloseTime: data.entryCloseTime || null,
       preEntryFee: currencyToNumber(data.preEntryFee),
       dayOfFee: currencyToNumber(data.dayOfShowFee),
       acceptChecks: Boolean(data.acceptCheckPayments),

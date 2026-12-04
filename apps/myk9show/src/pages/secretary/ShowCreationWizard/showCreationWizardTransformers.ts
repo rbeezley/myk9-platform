@@ -4,6 +4,7 @@
 
 import type { Show } from '@/types/show-types';
 import { toLocalDateOnly } from '@/utils/date-format';
+import { entryPickDay } from '@/features/_shared/entryWindowPick';
 import type { ShowInput } from '@/store/showStore';
 import type { ClassData } from '@/components/classes/types/classTypes';
 import { resolvePremiumStyle, type PremiumStyle } from '@/types/premium-types';
@@ -23,6 +24,9 @@ export interface WizardShowData {
   clubId: string;
   entryOpenDate: string;
   entryCloseDate: string;
+  /** `HH:MM` as typed in the entry-period picker (MYK9-2679). */
+  entryOpenTime?: string | undefined;
+  entryCloseTime?: string | undefined;
   preEntryFee: number;
   dayOfShowFee: number;
   juniorHandlerFee?: number | undefined;
@@ -210,8 +214,11 @@ export function showToShowInput(show: Show): ShowInput {
     status: show.status,
     events: show.events,
     source: show.source,
-    entryOpenDate: toLocalDateOnly(show.entryOpenDate),
-    entryCloseDate: toLocalDateOnly(show.entryCloseDate),
+    // MYK9-2679: the days as picked, never derived from a converted Date.
+    entryOpenDate: entryPickDay(show.entryOpenDate) ?? '',
+    entryCloseDate: entryPickDay(show.entryCloseDate) ?? '',
+    entryOpenTime: show.entryOpenTime,
+    entryCloseTime: show.entryCloseTime,
     preEntryFee: show.preEntryFee,
     dayOfShowFee: show.dayOfShowFee,
     ...(show.juniorHandlerFee !== undefined ? { juniorHandlerFee: show.juniorHandlerFee } : {}),
@@ -293,6 +300,8 @@ export function transformWizardDataToShow(
     source: 'myK9Show' as const,
     entryOpenDate: show.entryOpenDate,
     entryCloseDate: show.entryCloseDate,
+    entryOpenTime: show.entryOpenTime,
+    entryCloseTime: show.entryCloseTime,
     preEntryFee: show.preEntryFee.toString(),
     dayOfShowFee: show.dayOfShowFee.toString(),
     ...(juniorHandlerFee !== undefined ? { juniorHandlerFee: String(juniorHandlerFee) } : {}),

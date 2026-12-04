@@ -18,6 +18,7 @@ import type { SyncableClassData } from '@/store/classStore';
 import type { EditMode } from './show-creation-wizard-types';
 import { getTrialTimezone } from '@/features/registries';
 import { toWizardShowDay } from '@/utils/wizardTrialDates';
+import { entryPick, entryPickDay } from '@/features/_shared/entryWindowPick';
 
 interface BuildEditModeDraftArgs {
   editMode: EditMode;
@@ -117,8 +118,14 @@ export function buildEditModeDraft({
       latitude: existingShow.latitude ?? null,
       longitude: existingShow.longitude ?? null,
       clubId: existingShow.clubId,
-      entryOpenDate: toWizardShowDay(existingShow.entryOpenDate),
-      entryCloseDate: toWizardShowDay(existingShow.entryCloseDate),
+      // MYK9-2679: the entry window as stored, the day and the `HH:MM` time apart, so the picker
+      // shows the saved times and a save that leaves them alone sends them back unchanged.
+      entryOpenDate: entryPickDay(existingShow.entryOpenDate) ?? '',
+      entryCloseDate: entryPickDay(existingShow.entryCloseDate) ?? '',
+      entryOpenTime: entryPick(existingShow.entryOpenDate, existingShow.entryOpenTime, 'open')
+        ?.time,
+      entryCloseTime: entryPick(existingShow.entryCloseDate, existingShow.entryCloseTime, 'close')
+        ?.time,
       preEntryFee: parseFloat(existingShow.preEntryFee) || 0,
       dayOfShowFee: parseFloat(existingShow.dayOfShowFee || '0') || 0,
       startingArmbandNumber: existingShow.startingArmbandNumber ?? 100,

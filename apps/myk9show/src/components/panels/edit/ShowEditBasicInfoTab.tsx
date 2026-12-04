@@ -22,6 +22,7 @@ import { ShowEditTrialDates } from './ShowEditTrialDates';
 import { FormField } from '@/components/common/FormField';
 import type { FormValidation } from '@/hooks/useFormValidation';
 import { toLocalDate } from '@/utils/date-format';
+import { entryPick, type EntryWindowPick } from '@/features/_shared/entryWindowPick';
 import { isPublicShowStatus } from '@/features/payments/onlineEntryGate';
 import { useClubAuthorization } from '@/features/payments/useClubStripeAccount';
 import type { ShowEditFormData } from './ShowEditPanel.types';
@@ -35,7 +36,6 @@ interface ShowEditBasicInfoTabProps {
     field: keyof ShowEditFormData
   ) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => void;
   handleSelectChange: (field: keyof ShowEditFormData) => (value: string) => void;
-  handleDateChange: (field: keyof ShowEditFormData) => (date: Date | undefined) => void;
   /** The show's status when the panel OPENED (not live form state). Decides
    * whether "Published" is offered in the Status dropdown -- see the comment
    * on that option. */
@@ -51,7 +51,6 @@ export const ShowEditBasicInfoTab: React.FC<ShowEditBasicInfoTabProps> = ({
   clubs,
   handleInputChange,
   handleSelectChange,
-  handleDateChange,
   initialStatus,
   onEditTrial,
 }) => {
@@ -59,6 +58,15 @@ export const ShowEditBasicInfoTab: React.FC<ShowEditBasicInfoTabProps> = ({
   const clubError = form?.getError('clubId');
   const entryOpenError = form?.getError('entryOpenDate');
   const entryCloseError = form?.getError('entryCloseDate');
+  // MYK9-2679: each end of the entry window keeps the day clicked and the time typed, apart.
+  const setEntryEnd = (end: 'open' | 'close') => (pick: EntryWindowPick | undefined) => {
+    const [dayField, timeField] =
+      end === 'open'
+        ? (['entryOpenDate', 'entryOpenTime'] as const)
+        : (['entryCloseDate', 'entryCloseTime'] as const);
+    form?.setValues({ [dayField]: pick?.day ?? '', [timeField]: pick?.time ?? '' });
+    form?.touchField(dayField);
+  };
   const initialIsPublic = isPublicShowStatus(initialStatus);
   // MYK9-2430: a closed show leaves Completed only through Reopen show, which reopens its
   // trials and classes and records why. Changing the status here would strand them completed.
@@ -312,10 +320,10 @@ export const ShowEditBasicInfoTab: React.FC<ShowEditBasicInfoTabProps> = ({
               dateOnly
               startDate={data.startDate ? toLocalDate(data.startDate) : undefined}
               endDate={data.endDate ? toLocalDate(data.endDate) : undefined}
-              entryOpenDate={data.entryOpenDate ? toLocalDate(data.entryOpenDate) : undefined}
-              entryCloseDate={data.entryCloseDate ? toLocalDate(data.entryCloseDate) : undefined}
-              onEntryOpenChange={handleDateChange('entryOpenDate')}
-              onEntryCloseChange={handleDateChange('entryCloseDate')}
+              entryOpen={entryPick(data.entryOpenDate, data.entryOpenTime, 'open')}
+              entryClose={entryPick(data.entryCloseDate, data.entryCloseTime, 'close')}
+              onEntryOpenChange={setEntryEnd('open')}
+              onEntryCloseChange={setEntryEnd('close')}
               showDatesSlot={
                 <ShowEditTrialDates
                   startDate={data.startDate}

@@ -35,6 +35,9 @@ export const mapShowInputToInsert = (input: ShowInput): DbShowInsert => {
     status: input.status,
     entry_open_date: input.entryOpenDate,
     entry_close_date: input.entryCloseDate,
+    // NOT NULL columns with defaults: omitted unless set (MYK9-2679).
+    ...(input.entryOpenTime ? { entry_open_time: input.entryOpenTime } : {}),
+    ...(input.entryCloseTime ? { entry_close_time: input.entryCloseTime } : {}),
     pre_entry_fee: parseFloat(input.preEntryFee) || null,
     day_of_show_fee: input.dayOfShowFee ? parseFloat(input.dayOfShowFee) : null,
     // Omitted when unset (the column defaults to NULL), so creating a show never names a
@@ -75,6 +78,8 @@ export const mapShowInputToUpdate = (input: Partial<ShowInput>): DbShowUpdate =>
   if (input.status !== undefined) update.status = input.status;
   if (input.entryOpenDate !== undefined) update.entry_open_date = input.entryOpenDate;
   if (input.entryCloseDate !== undefined) update.entry_close_date = input.entryCloseDate;
+  if (input.entryOpenTime) update.entry_open_time = input.entryOpenTime;
+  if (input.entryCloseTime) update.entry_close_time = input.entryCloseTime;
   if (input.preEntryFee !== undefined) update.pre_entry_fee = parseFloat(input.preEntryFee) || null;
   if (input.dayOfShowFee !== undefined)
     update.day_of_show_fee = input.dayOfShowFee ? parseFloat(input.dayOfShowFee) : null;
@@ -397,6 +402,8 @@ export const mapShowToShowInput = (show: Show): ShowInput => {
     source: show.source,
     entryOpenDate: show.entryOpenDate,
     entryCloseDate: show.entryCloseDate,
+    entryOpenTime: show.entryOpenTime,
+    entryCloseTime: show.entryCloseTime,
     preEntryFee: show.preEntryFee,
     dayOfShowFee: show.dayOfShowFee,
     clubId: show.clubId,

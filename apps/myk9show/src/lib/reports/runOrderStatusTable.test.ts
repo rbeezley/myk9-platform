@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   compareByRunOrder,
+  isInQueue,
   notRunningReasonOf,
   type RunQueueEntry,
 } from '@myk9/ringside/run-queue';
@@ -17,9 +18,10 @@ import { sheetEntryState } from '../../../../../supabase/functions/_shared/trial
 import { toRunQueueEntry } from '@/features/at-show/replicatedRunQueue';
 import type { ReplicatedEntry } from '@/services/replication/ReplicatedEntriesTable.mapper';
 import { toShowEntryQueueRow } from '@/utils/showEntryRunQueue';
-import type { ShowEntry } from '@/types/show-types';
+import type { ShowEntry } from '@/store/entry-store-types';
 import { sheetPositions } from '../../../../../supabase/functions/_shared/trialPacket/renderer/emergencyTrialPacket';
 import type { PacketReportEntry } from '../../../../../supabase/functions/_shared/trialPacket/renderer/types';
+import { queueCheckInStatus, type NotificationEntryRow } from '@/hooks/queueCheckInStatus';
 import { sortByRunOrder } from './reportUtils';
 import { selectPacketPages, toScoresheetModel } from './toScoresheetModel';
 import type { ReportDataSet, ReportEntry } from './types';
@@ -91,7 +93,6 @@ const TABLE: Row[] = [
   { armband: 209, runOrder: 7, entryStatus: 'scratched', expected: 'Pulled' },
   { armband: 215, runOrder: 8, entryStatus: 'paid', expected: 'Pending' },
   // A recorded result counts as the lifecycle word.
-  { armband: 210, runOrder: 9, result: 'withdrawn', expected: 'Withdrawn' },
   { armband: 212, runOrder: 10, result: 'absent', expected: 'Absent' },
 ];
 
@@ -120,7 +121,7 @@ function dbEntry(row: Row): DbEntry {
 
 const RUNNERS = TABLE.filter(row => !row.expected);
 const RUNNERS_IN_ORDER = ['202', '211', '201', '205', '203', '204'];
-const LISTED_IN_ORDER = [...RUNNERS_IN_ORDER, '206', '207', '208', '209', '215', '210', '212'];
+const LISTED_IN_ORDER = [...RUNNERS_IN_ORDER, '206', '207', '208', '209', '215', '212'];
 
 function showDeskRows(rows: Row[] = ROWS) {
   const tree = buildShowMapTree({
@@ -141,10 +142,10 @@ function showDeskRows(rows: Row[] = ROWS) {
   }));
 }
 
-function sheetRows(kind: 'check-in' | 'score-recording') {
+function sheetRows(kind: 'check-in' | 'score-recording', rows: Row[] = ROWS) {
   const dataset: ReportDataSet = {
     show,
-    pages: [{ trial, classData, entries: ROWS.map(dbEntry) }],
+    pages: [{ trial, classData, entries: rows.map(dbEntry) }],
   };
   return selectPacketPages(toScoresheetModel(dataset, 'run-order'), kind).pages.flatMap(page =>
     page.entries.map(item => ({
@@ -233,25 +234,59 @@ describe('one run-order rule on every surface (MYK9-2630)', () => {
     expect(reports.map(entry => entry.id)).toEqual(['c', 'b', 'a']);
   });
 
-  it('Show Desk gives no place in line to a dog that will not run (Codex round 1)', () => {
-    const desk = showDeskRows();
-    const notRunning = desk.filter(row => row.notRunning);
-    expect(notRunning.map(row => row.place)).toEqual(notRunning.map(() => null));
-    expect(desk.filter(row => row.place !== null).map(row => row.armband)).toEqual(
-      RUNNERS_IN_ORDER.filter(armband => armband !== '211')
-    );
+  it('every queue adapter puts the same dogs in line (one builder, MYK9-2630)', () => {
+    const held: Row = { armband: 216, runOrder: 11, expected: '' };
+    for (const row of [...TABLE, held]) {
+      const db = dbEntry(row) as unknown as Record<string, unknown>;
+      const inLine = row !== held && !row.expected && !row.scored;
+      const replicated = toRunQueueEntry({
+        id: String(db.id),
+        armband: String(row.armband),
+        runOrder: row.runOrder,
+        entryStatus: String(db.entry_status),
+        checkInStatus: String(db.check_in_status),
+        resultStatus: String(db.result_status),
+        isScored: db.is_scored === true,
+        awaitingRegistrationNumber: row === held,
+      } as ReplicatedEntry);
+      expect(isInQueue(replicated), `replicated ${row.armband}`).toBe(inLine);
+      // The notification read carries no held flag (the server's places leave held dogs out).
+      if (row === held) continue;
+      const notification = queueCheckInStatus({
+        id: String(db.id),
+        entry_status: String(db.entry_status),
+        check_in_status: String(db.check_in_status),
+        result_status: String(db.result_status),
+        is_scored: db.is_scored === true,
+      } as NotificationEntryRow);
+      expect(notification !== 'pulled', `notification ${row.armband}`).toBe(inLine);
+    }
+    // Show Desk: places for exactly the dogs in line, none for a dog with a reason not to run.
+    expect(
+      showDeskRows()
+        .filter(row => row.place !== null)
+        .map(row => row.armband)
+    ).toEqual(RUNNERS_IN_ORDER.filter(armband => armband !== '211'));
   });
 
   it('the word follows the sheet while counts and actions follow the facts', () => {
     const desk = showDeskRows([
-      // Scored, then a WD recorded: still counted and scored (Edit result), read Withdrawn.
-      { armband: 301, runOrder: 1, scored: true, result: 'withdrawn', expected: 'Withdrawn' },
+      // Absent beats Pulled in the word (R1-a); the row stays Pulled for its actions, as on main.
+      { armband: 301, runOrder: 1, entryStatus: 'absent', checkIn: 'pulled', expected: 'Absent' },
       // Awaiting approval with an Absent result: still Pending for counts and actions.
       { armband: 302, runOrder: 2, entryStatus: 'submitted', result: 'absent', expected: 'Absent' },
     ]);
     expect(desk.map(row => [row.armband, row.notRunning, row.state, row.counted])).toEqual([
-      ['301', 'Withdrawn', 'scored', true],
+      ['301', 'Absent', 'pulled', false],
       ['302', 'Absent', 'pending', false],
+    ]);
+  });
+
+  it('a recorded Withdrawn result prints Withdrawn; queues keep it as main did (owner decision open)', () => {
+    const row: Row = { armband: 210, runOrder: 9, result: 'withdrawn', expected: 'Withdrawn' };
+    expect(sheetRows('check-in', [row]).map(item => item.notRunning)).toEqual(['Withdrawn']);
+    expect(showDeskRows([row]).map(item => [item.notRunning, item.state])).toEqual([
+      ['', 'waiting'],
     ]);
   });
 
@@ -260,7 +295,7 @@ describe('one run-order rule on every surface (MYK9-2630)', () => {
     const replicated = [
       { id: 'a', armband: '12A', runOrder: null, entryStatus: 'confirmed' },
       { id: 'b', armband: '12', runOrder: null, entryStatus: 'confirmed' },
-    ] as ReplicatedEntry[];
+    ] as unknown as ReplicatedEntry[];
     expect(
       replicated
         .map(toRunQueueEntry)

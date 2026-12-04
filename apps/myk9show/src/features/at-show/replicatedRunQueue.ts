@@ -22,74 +22,33 @@ import {
   type RunQueueEntry,
 } from '@myk9/ringside';
 import type { ReplicatedEntry } from '@/services/replication/ReplicatedEntriesTable';
-import { isAwaitingApproval, isInRunningLine } from '@/features/_shared/entryAccounting';
+import { toRunOrderRow } from '../../../../../supabase/functions/_shared/runOrder';
 
 /** A replicated row plus the normalized fields the run queue sorts on. */
 export interface ReplicatedQueueEntry extends RunQueueEntry {
   entry: ReplicatedEntry;
 }
 
-function parseArmband(entry: ReplicatedEntry): number {
-  const raw = entry.armband ?? entry.armbandNumber;
-  const parsed = Number.parseInt(raw ?? '', 10);
-  return Number.isNaN(parsed) ? 0 : parsed;
-}
-
 /**
- * The status the run queue actually cares about.
- *
- * Replicated rows carry TWO status axes: `check_in_status` (the show-day flow —
- * this is where `pulled` and `in-ring` live, see CheckInStatus in @myk9/core)
- * and `entry_status` (the registration lifecycle). `isInQueue` / `isInRingEntry`
- * test for `pulled` / `in-ring`, so every state meaning "won't run" is folded
- * onto `pulled` and a single field answers queue membership.
- *
- * MEMBERSHIP IS `isInRunningLine` (`isRunnableEntry` less a recorded withdrawn result, MYK9-2630),
- * AND NOTHING ELSE DECIDES IT (MYK9-645).
- * The check-in axis is read only AFTER that predicate says yes, because the
- * two orderings are not equivalent: a withdrawn row carrying a stale
- * `check_in_status: 'in-ring'` (`entries.94db1b95` on staging) was announced as
- * the dog in the ring while listed under Not running, and an unscored row with
- * `result_status: 'absent'` was offered as "next up" after the counts had
- * already settled it. An in-ring flag on a row nobody expects to run is stale
- * data, not a ring state.
- *
- * A Pending (not yet approved) dog is runnable by that predicate but is not in line: it is flagged
- * `awaitingApproval` (the one Pending predicate, MYK9-2391) and the queue leaves it out of the
- * line and the ring, so every reader of the queue agrees. It keeps its run number.
- *
- * This module holds NO status list of its own; adding one back is how the last
- * three rounds of this bug happened.
+ * A replicated row as the run queue reads it: the shared run-order row (`toRunOrderRow`,
+ * MYK9-2630). Membership, the held test, the armband label and the not-running word are decided
+ * there, once, for this queue, Show Desk and the exhibitor's queue alike (MYK9-645). This module
+ * maps field names only; it holds no status list or rule of its own.
  */
-function queueStatus(entry: ReplicatedEntry): string | undefined {
-  if (!isInRunningLine(entry)) return 'pulled';
-
-  const checkIn = entry.checkInStatus ?? entry.check_in_status;
-  return checkIn ?? entry.status ?? entry.entryStatus;
-}
-
 export function toRunQueueEntry(entry: ReplicatedEntry): ReplicatedQueueEntry {
-  return {
+  const row = toRunOrderRow({
     id: entry.id,
-    armband: parseArmband(entry),
-    armbandLabel: entry.armband ?? entry.armbandNumber ?? null,
-    // Replicated rows carry run order under `runOrder`; ringside sorts on
-    // `exhibitorOrder`, so map it across rather than adding a second sort key.
-    exhibitorOrder: entry.runOrder ?? null,
-    isScored: entry.isScored ?? entry.is_scored ?? false,
-    status: queueStatus(entry),
-    awaitingApproval: isAwaitingApproval(entry),
-    // A dog sent into the ring on show day may be flagged only by the check-in
-    // status, with neither boolean alias set -- but only a RUNNABLE row can be
-    // in the ring at all. `isInRingEntry` ORs this flag with the status, so
-    // leaving it ungated would re-announce exactly the stale row `queueStatus`
-    // just excluded.
-    inRing:
-      isInRunningLine(entry) &&
-      ((entry.isInRing ?? entry.is_in_ring ?? false) ||
-        (entry.checkInStatus ?? entry.check_in_status) === 'in-ring'),
-    entry,
-  };
+    runOrder: entry.runOrder ?? null,
+    armband: entry.armband ?? entry.armbandNumber,
+    entryStatus: entry.entryStatus ?? entry.entry_status ?? entry.status,
+    checkInStatus: entry.checkInStatus ?? entry.check_in_status,
+    resultStatus: entry.resultStatus ?? entry.result_status,
+    isScored: entry.isScored ?? entry.is_scored,
+    isInRing: entry.isInRing ?? entry.is_in_ring,
+    deleted: (entry.deletedAt ?? entry.deleted_at) != null,
+    held: entry.awaitingRegistrationNumber ?? entry.awaiting_registration_number,
+  });
+  return { ...row, entry };
 }
 
 /** Every replicated entry still waiting to run, in run order. */

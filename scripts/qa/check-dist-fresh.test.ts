@@ -55,6 +55,20 @@ describe('findWorkspaceRoot', () => {
 });
 
 describe('findStalePackages', () => {
+  it('reports ringside stale when only the shared run-order file it bundles changed (MYK9-2630)', () => {
+    const root = repo();
+    pkg(root, 'ringside', { dist: true, srcAge: 100, distAge: 50 });
+    const shared = join(root, 'supabase', 'functions', '_shared');
+    mkdirSync(shared, { recursive: true });
+    const runOrder = join(shared, 'runOrder.ts');
+    writeFileSync(runOrder, 'export const y = 1;');
+    const now = Date.now() / 1000;
+    utimesSync(runOrder, now - 10, now - 10);
+    expect(findStalePackages(root).map(stale => stale.name)).toEqual(['ringside']);
+    utimesSync(runOrder, now - 70, now - 70);
+    expect(findStalePackages(root)).toEqual([]);
+  });
+
   it('passes when dist is newer than every src file', () => {
     const root = repo();
     pkg(root, 'fresh', { dist: true, srcAge: 100, distAge: 10 });

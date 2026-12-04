@@ -24,7 +24,6 @@ import {
   compareByRunOrder,
   isInQueue,
   isInRingEntry,
-  notRunningReasonOf,
   pendingByRunOrder,
   resolveClaim,
   runQueueStateOf,
@@ -32,7 +31,7 @@ import {
   type RunQueueEntry,
   type RunQueueState,
 } from '@myk9/ringside/run-queue';
-import { isAwaitingApproval } from '@/features/_shared/entryAccounting';
+import { toRunOrderRow } from '../../../../supabase/functions/_shared/runOrder';
 import type { ShowEntry } from '@/store/entry-store-types';
 import type { QueuePlace } from '@/hooks/queries/useMyEntryQueuePlaces';
 
@@ -41,50 +40,24 @@ export interface ShowEntryQueueRow extends RunQueueEntry {
   entry: ShowEntry;
 }
 
-function parseArmband(entry: ShowEntry): number {
-  const parsed = Number.parseInt(entry.registrationData?.armband ?? '', 10);
-  return Number.isNaN(parsed) ? 0 : parsed;
-}
-
 /**
- * The status the run queue actually cares about.
- *
- * `ShowEntry` carries TWO status axes: `checkInStatus` (the show-day flow —
- * this is where `pulled` and `in-ring` live, see `CheckInStatus` in @myk9/core)
- * and `status` (the registration lifecycle). `isInQueue` / `isInRingEntry` test
- * for `pulled` / `in-ring`, so the check-in axis must win; comparing the
- * lifecycle axis against those values silently never matches. Lifecycle states
- * that also mean "won't run" fold onto `pulled` so a single field answers queue
- * membership.
+ * An entry-store row as the run queue reads it: the shared run-order row (`toRunOrderRow`,
+ * MYK9-2630), so this queue decides membership, the not-running word and the armband order exactly
+ * as Show Desk and Ringside do. Entry-store rows carry run order under `registrationData.runOrder`
+ * (0 means unassigned, which the comparator reads as no run order). A Pending entry has no place
+ * in line (MYK9-2376, MYK9-2391); a row whose lifecycle did not load is never called Pending.
  */
-function queueStatus(entry: ShowEntry): string | undefined {
-  const checkIn = entry.checkInStatus;
-  // The shared precedence (MYK9-1940): a lifecycle absent, moved or withdrawn beats a check-in pulled.
-  const reason = notRunningReasonOf(entry.status, checkIn);
-  if (reason) return reason;
-  if (checkIn === 'in-ring') return checkIn;
-  return checkIn ?? entry.status;
-}
-
 export function toShowEntryQueueRow(entry: ShowEntry): ShowEntryQueueRow {
-  const runOrder = entry.registrationData?.runOrder ?? 0;
-  return {
+  const row = toRunOrderRow({
     id: entry.id,
-    armband: parseArmband(entry),
-    armbandLabel: entry.registrationData?.armband ?? null,
-    // Entry-store rows carry run order under `registrationData.runOrder`;
-    // ringside sorts on `exhibitorOrder`. 0 means "unassigned", and the
-    // comparator's `exhibitorOrder || armband` fallback then orders by armband.
-    exhibitorOrder: runOrder > 0 ? runOrder : null,
+    runOrder: entry.registrationData?.runOrder || null,
+    armband: entry.registrationData?.armband,
+    entryStatus: entry.lifecycleMissing === true ? undefined : entry.status,
+    checkInStatus: entry.checkInStatus,
     isScored: entry.status === 'completed' || !!entry.competitionData,
-    status: queueStatus(entry),
-    inRing: entry.checkInStatus === 'in-ring',
-    // A Pending (not yet approved) entry has no place in line (MYK9-2376, MYK9-2391): the queue
-    // honors the flag, so `dogsAheadInClass` and `ownEntryQueueState` need no rule of their own.
-    awaitingApproval:
-      entry.lifecycleMissing !== true && isAwaitingApproval({ entryStatus: entry.status }),
-    entry,
-  };
+    isInRing: entry.checkInStatus === 'in-ring',
+  });
+  return { ...row, entry };
 }
 
 /** True once the secretary has numbered this entry; the server gives no place before that. */

@@ -39,6 +39,8 @@ function toQueueEntry(detail: AtShowEntryDetail): RunQueueEntry {
   return {
     id: detail.entryId,
     armband: Number.parseInt(detail.armband ?? '', 10) || 0,
+    // The issued label orders the queue, so 12A sorts beside 12 (MYK9-2630).
+    armbandLabel: detail.armband ?? null,
     exhibitorOrder: detail.runOrder ?? null,
   };
 }

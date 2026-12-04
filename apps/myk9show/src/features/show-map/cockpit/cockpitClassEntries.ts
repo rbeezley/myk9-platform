@@ -8,18 +8,17 @@ import {
 } from '@myk9/ringside/run-queue';
 
 import {
-  notRunningStateOf,
+  toRunOrderRow,
+  type RunOrderRow,
   type NotRunningState,
 } from '../../../../../../supabase/functions/_shared/runOrder';
 import { NEXT_UP_PREVIEW_LIMIT } from '@/features/at-show/atShowNextUpPreview';
 import { resultStatusLabel } from '@/components/common/resultStatusLabel';
 import {
   isAccountedFor,
-  isAwaitingApproval,
   isExpectedEntry,
   isNonRunningEntry,
   isPulledEntry,
-  isInRunningLine,
   type EntryAccountingFields,
 } from '@/features/_shared/entryAccounting';
 import {
@@ -84,9 +83,9 @@ export interface SecretaryCockpitClassEntry {
   checkIn?: ShowMapDisplayStatus | undefined;
   state: ClassEntryState;
   /**
-   * Why the dog will not run, by the shared precedence with the recorded result counted (R1-a,
-   * MYK9-2630): the word the check-in sheet prints. Null for a dog that runs. Rows with a reason
-   * list below the runners. `state` keeps the facts the counts and actions read.
+   * Why the dog will not run, from the shared run-order row (R1-a precedence, MYK9-2630): the word
+   * the row shows. Rows with a reason list below the runners, as on the check-in sheet. `state`
+   * keeps the facts the counts and the row's actions read.
    */
   notRunning?: NotRunningState | null | undefined;
   /** In the expected set: counted as entered, and as scored or still to run. */
@@ -137,31 +136,17 @@ function checkInOf(fields: EntryAccountingFields): string {
   return fields.check_in_status?.trim().toLowerCase() || 'no-status';
 }
 
-/**
- * The row's state, from the entry's own facts: it decides the counts and the row's actions. The
- * precedence among lifecycle and check-in reasons is the shared one (R1-a, MYK9-2630). A recorded
- * result never changes the state of a scored dog (it keeps its score and Edit result); an unscored
- * dog with a recorded Withdrawn result is `withdrawn`. The word the row shows is `notRunning`.
- */
-function stateOf(fields: EntryAccountingFields, queue: RunQueueEntry): ClassEntryState {
-  const reason = notRunningStateOf({
-    entryStatus: fields.entry_status,
-    checkInStatus: fields.check_in_status,
-  });
-  if (reason) return reason;
+function stateOf(
+  fields: EntryAccountingFields,
+  entryStatus: string,
+  queue: RunQueueEntry
+): ClassEntryState {
+  if (entryStatus === 'withdrawn') return 'withdrawn';
+  if (isPendingEntryStatus(entryStatus)) return 'pending';
+  if (isPulledEntry(fields)) return 'pulled';
   if (!isExpectedEntry(fields)) return 'absent';
   if (isAccountedFor(fields)) return 'scored';
-  if (notRunningOf(fields) === 'withdrawn') return 'withdrawn';
   return isInRingEntry(queue) ? 'in-ring' : 'waiting';
-}
-
-/** Why the dog will not run, recorded result included: the word the check-in sheet prints. */
-function notRunningOf(fields: EntryAccountingFields): NotRunningState | null {
-  return notRunningStateOf({
-    entryStatus: fields.entry_status,
-    checkInStatus: fields.check_in_status,
-    resultStatus: fields.result_status,
-  });
 }
 
 /** A result shows only for a dog that ran: `pending` is the unscored default, and a pulled or
@@ -197,33 +182,21 @@ function scoredAfterRemovalOf(state: ClassEntryState, display: ShowMapEntryDispl
   return score ? `${what}: ${score}` : what;
 }
 
-/** The run queue's view of a row; anything not runnable is folded to `pulled`, as the at-show
- * adapter does, so membership stays `isInRunningLine` and nothing else. */
-function queueRowOf(
-  nodeId: string,
-  display: ShowMapEntryDisplay,
-  fields: EntryAccountingFields
-): RunQueueEntry {
-  const parsed = Number.parseInt(display.armband ?? '', 10);
-  const runnable = isInRunningLine(fields);
-  const checkIn = checkInOf(fields);
-  return {
+/** The run queue's view of a row: the shared run-order row (`toRunOrderRow`, MYK9-2630), so
+ * membership, the held test, the armband label and the not-running word are decided once. */
+function queueRowOf(nodeId: string, display: ShowMapEntryDisplay): RunOrderRow {
+  return toRunOrderRow({
     id: nodeId,
-    armband: Number.isNaN(parsed) ? 0 : parsed,
-    armbandLabel: display.armband ?? null,
-    exhibitorOrder: display.runOrder ?? null,
-    isScored: display.isScored ?? false,
-    status: runnable ? checkIn : 'pulled',
-    // Awaiting approval is runnable by the accounting rules but is not in the line: the shared
-    // Pending predicate, the same flag Ringside's queue carries (MYK9-2376, MYK9-2391).
-    awaitingApproval: isAwaitingApproval(fields),
-    // Mirrors `toRunQueueEntry`: the flag or the status, and only for a runnable row (a stale
-    // flag on a row nobody expects to run is not a ring state).
-    inRing:
-      runnable &&
-      !isAwaitingApproval(fields) &&
-      (checkIn === 'in-ring' || display.isInRing === true),
-  };
+    runOrder: display.runOrder ?? null,
+    armband: display.armband,
+    entryStatus: display.entryStatus,
+    checkInStatus: display.checkInStatus,
+    resultStatus: display.resultStatus,
+    isScored: display.isScored,
+    isInRing: display.isInRing,
+    deleted: display.deletedAt != null,
+    held: display.awaitingRegistrationNumber,
+  });
 }
 
 export function classEntriesForClass(
@@ -243,13 +216,10 @@ export function classEntriesForClass(
     const fields = accountingFields(display);
     const entryStatus = display.entryStatus?.trim().toLowerCase();
     if (!isListed(fields, entryStatus, display.awaitingRegistrationNumber)) continue;
-    const queue = queueRowOf(node.id, display, fields);
-    const notRunning = notRunningOf(fields);
-    const state = stateOf(fields, queue);
-    // An entry awaiting approval is listed but never counted as entered, and cannot be checked in,
-    // whatever else it carries (MYK9-2376).
-    const awaitingApproval = isAwaitingApproval(fields);
-    const counted = !awaitingApproval && isExpectedEntry(fields);
+    const queue = queueRowOf(node.id, display);
+    const state = stateOf(fields, entryStatus ?? '', queue);
+    // An entry awaiting approval is listed but never counted as entered (MYK9-2376).
+    const counted = state !== 'pending' && isExpectedEntry(fields);
     const checkInValue = (display.checkInStatus ?? 'no-status') as CheckInStatus;
     const deskEditable =
       deskStatusEditableFor({
@@ -257,7 +227,7 @@ export function classEntriesForClass(
         classStatus: mapClassEntryStatus(display.entryStatus),
         checkInStatus: checkInValue,
         isScored: display.isScored,
-      }) && !awaitingApproval;
+      }) && state !== 'pending';
     listed.push({
       queue,
       fields,
@@ -267,9 +237,10 @@ export function classEntriesForClass(
         entryId: node.id.slice(getShowMapNodeId('entry', '').length),
         checkInValue,
         deskEditable,
-        lockedReason: awaitingApproval
-          ? 'Awaiting approval, so it cannot be checked in yet'
-          : deskLockedReason({ isScored: display.isScored ?? null }, checkInValue, deskEditable),
+        lockedReason:
+          state === 'pending'
+            ? 'Awaiting approval, so it cannot be checked in yet'
+            : deskLockedReason({ isScored: display.isScored ?? null }, checkInValue, deskEditable),
         armband: display.armband,
         dogName: display.dogName,
         breed: display.breed,
@@ -278,7 +249,7 @@ export function classEntriesForClass(
         handlerHref: display.handlerHref,
         checkIn: node.checkInStatus,
         state,
-        notRunning,
+        notRunning: queue.notRunning,
         counted,
         notCheckedIn: state === 'waiting' && counted && checkInOf(fields) === 'no-status',
         result: recordedResult(state, display.resultStatus),
@@ -288,7 +259,7 @@ export function classEntriesForClass(
     });
   }
   // Dogs that will not run list below the running ones, in run order, with no place in line: the
-  // check-in sheet's order (`compareCheckInEntries`).
+  // check-in sheet's order (`compareCheckInEntries`, MYK9-2630).
   const group = (row: (typeof listed)[number]) => Number(row.entry.notRunning != null);
   listed.sort((a, b) => group(a) - group(b) || compareByRunOrder(a.queue, b.queue));
   const queue = listed.map(row => row.queue);
@@ -315,7 +286,7 @@ export function runStatusDisplay(entry: SecretaryCockpitClassEntry): {
   /** Drawn as a dashed outline: the dog is expected but has not turned up yet. */
   outlined?: true;
 } {
-  // A dog that will not run reads the sheet's word, whatever its state (MYK9-2630).
+  // A dog that will not run reads the shared word, whatever its state (MYK9-2630).
   if (entry.notRunning) return { label: NOT_RUNNING_LABEL[entry.notRunning], kind: 'muted' };
   switch (entry.state) {
     case 'scored':

@@ -75,6 +75,8 @@ function toQueueRow(input: PlacementInput): QueueRow {
   return {
     id: input.id,
     armband: Number.isNaN(armband) ? null : armband,
+    // The issued label orders the queue, so 12A sorts beside 12 as Show Desk shows it (MYK9-2630).
+    armbandLabel: input.armband ?? null,
     exhibitorOrder: input.runOrder,
     isScored: input.isScored,
     status: input.status,

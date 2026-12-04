@@ -2,12 +2,9 @@ import type { EntryStatus } from '@myk9/core';
 import type { NotRunningReason } from '@myk9/ringside/run-queue';
 // The run-queue subpath, not replicatedRunQueue, which would pull the ringside UI barrel into
 // the entry chunk (entryChunkSplit.test.ts).
-import { isInRingEntry, notRunningReasonOf } from '@myk9/ringside/run-queue';
-import {
-  isAwaitingApproval,
-  isNonRunningEntry,
-  isInRunningLine,
-} from '@/features/_shared/entryAccounting';
+import { notRunningReasonOf } from '@myk9/ringside/run-queue';
+import { toRunOrderRow } from '../../../../../supabase/functions/_shared/runOrder';
+import { isAwaitingApproval, isNonRunningEntry } from '@/features/_shared/entryAccounting';
 import type { ReplicatedEntry } from '@/services/replication/ReplicatedEntriesTable';
 
 /**
@@ -40,15 +37,17 @@ export function ringsideEntryRingState(re: ReplicatedEntry): {
     checkinStatus === 'pulled' || notRunning ? 'pulled' : (checkinStatus ?? 'no-status')
   ) as EntryStatus;
   const awaitingApproval = isAwaitingApproval({ entryStatus: lifecycleStatus });
-  const inRing =
-    isInRunningLine(re) &&
-    !awaitingApproval &&
-    isInRingEntry({
-      id: re.id,
-      armband: null,
-      status,
-      inRing: (re.isInRing ?? re.is_in_ring ?? false) === true,
-    });
+  // In ring: the shared run-order row's verdict (MYK9-2630), the one Show Desk and the queues use.
+  const inRing = toRunOrderRow({
+    id: re.id,
+    entryStatus: lifecycleStatus,
+    checkInStatus: checkinStatus,
+    resultStatus: re.resultStatus ?? re.result_status,
+    isScored: re.isScored ?? re.is_scored,
+    isInRing: re.isInRing ?? re.is_in_ring,
+    deleted: (re.deletedAt ?? re.deleted_at) != null,
+    held: re.awaitingRegistrationNumber ?? re.awaiting_registration_number,
+  }).inRing;
   const notRunningReason = notRunningReasonOf(lifecycleStatus, checkinStatus);
   return { status, inRing, notRunning, notRunningReason, awaitingApproval };
 }

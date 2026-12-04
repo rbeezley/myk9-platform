@@ -212,3 +212,114 @@ export function compareRunOrder(a: RunOrderSortable, b: RunOrderSortable): numbe
   if (byLabel !== 0) return byLabel;
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
+
+// ---------------------------------------------------------------------------
+// The one queue row (MYK9-2630, restructure after Codex round 2)
+// ---------------------------------------------------------------------------
+
+/** An entry's facts, as any surface reads them. Each adapter maps its own field names to these. */
+export interface RunOrderFacts {
+  id: string;
+  runOrder?: number | null | undefined;
+  /** The armband as issued (`12`, `12A`), or a number from an older read path. */
+  armband?: string | number | null | undefined;
+  entryStatus?: string | null | undefined;
+  checkInStatus?: string | null | undefined;
+  resultStatus?: string | null | undefined;
+  isScored?: boolean | null | undefined;
+  /** The boolean in-ring flag, where the row carries one. */
+  isInRing?: boolean | null | undefined;
+  deleted?: boolean | null | undefined;
+  /** The server's held verdict (`awaiting_registration_number`, MYK9-1162). */
+  held?: boolean | null | undefined;
+}
+
+/**
+ * One entry as every run queue reads it. Structurally a Ringside `RunQueueEntry`, so the shared
+ * queue helpers take it as it is.
+ */
+export interface RunOrderRow {
+  id: string;
+  exhibitorOrder: number | null;
+  /** Leading digits of the armband (ordering only); null when there is none. */
+  armband: number | null;
+  /** The armband as issued, which the comparator orders by. */
+  armbandLabel: string | null;
+  isScored: boolean;
+  /**
+   * The queue status: the check-in (or lifecycle) status while the dog is in line, otherwise the
+   * reason it is not (`withdrawn`, `absent`, `pulled`, `moved`, `not_accepted`, `completed`,
+   * `held`, `deleted`), none of which the queue's waiting allowlist admits.
+   */
+  status: string | undefined;
+  /** Not yet approved: listed, holding no place in line (MYK9-2391). */
+  awaitingApproval: boolean;
+  /** In the running line: waiting or in the ring, Pending left out. */
+  inLine: boolean;
+  /** In the ring: in line, and flagged or checked in as in the ring. */
+  inRing: boolean;
+  /** The word for a dog that will not run, as the queue and Show Desk read it; null when it runs. */
+  notRunning: NotRunningState | null;
+  held: boolean;
+}
+
+/**
+ * THE builder of a run-queue row (MYK9-2630). Every surface that puts dogs in line (Show Desk,
+ * Ringside's replicated queue, the exhibitor's entry store, queue notifications) maps its fields
+ * to `RunOrderFacts` and calls this, so membership, the held test, the armband label and the
+ * not-running word are decided once.
+ *
+ * A recorded `withdrawn` RESULT is left out of the line verdict and the word here: the sheets print
+ * it, but whether it takes a dog out of line (and out of the outstanding count) is an open owner
+ * decision. Until then the queue treats it as `main` did.
+ */
+export function toRunOrderRow(facts: RunOrderFacts): RunOrderRow {
+  const lifecycle = norm(facts.entryStatus);
+  const checkIn = norm(facts.checkInStatus);
+  const result = norm(facts.resultStatus);
+  const isScored = facts.isScored === true;
+  const held = facts.held === true;
+  const notRunning = notRunningStateOf({
+    entryStatus: lifecycle,
+    checkInStatus: checkIn,
+    resultStatus: result === 'withdrawn' ? '' : result,
+  });
+  const awaitingApproval = lifecycle !== '' && PENDING_ENTRY_STATUSES.has(lifecycle);
+  const accounted = isScored || ACCOUNTED_RESULT_STATUSES.has(result);
+
+  let status: string | undefined;
+  if (facts.deleted) status = 'deleted';
+  else if (SETTLED_ELSEWHERE_ENTRY_STATUSES.has(lifecycle)) status = lifecycle;
+  else if (NOT_ACCEPTED_ENTRY_STATUSES.has(lifecycle)) status = lifecycle;
+  else if (notRunning && notRunning !== 'pending') status = notRunning;
+  else if (accounted) status = 'completed';
+  else if (held) status = 'held';
+  // A runnable dog with no check-in yet: the lifecycle speaks only when it is itself a waiting word
+  // (`accepted`, `paid`, … are not, and must not take the dog out of line).
+  else status = checkIn || (WAITING_STATUSES.has(lifecycle) ? lifecycle : undefined);
+
+  // The queue's own rule (`isInQueue`): no status yet, or one on the waiting allowlist.
+  const inLine = !awaitingApproval && (status === undefined || WAITING_STATUSES.has(status));
+  return {
+    id: facts.id,
+    exhibitorOrder: facts.runOrder ?? null,
+    armband: armbandOrderKey(facts.armband),
+    armbandLabel: issuedArmband(facts.armband),
+    isScored,
+    status,
+    awaitingApproval,
+    inLine,
+    inRing: inLine && (facts.isInRing === true || checkIn === 'in-ring'),
+    notRunning,
+    held,
+  };
+}
+
+/** The armband as issued, or null: blank text, and the old numeric 0 sentinel, are none. */
+function issuedArmband(armband: string | number | null | undefined): string | null {
+  if (armband == null) return null;
+  if (typeof armband === 'number') {
+    return Number.isFinite(armband) && armband !== 0 ? String(armband) : null;
+  }
+  return armband.trim() || null;
+}

@@ -7,6 +7,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
+import { isInQueue } from '@myk9/ringside/run-queue';
 import type { ReplicatedEntry } from '@/services/replication/ReplicatedEntriesTable';
 import {
   inRingReplicated,
@@ -24,10 +25,10 @@ describe('toRunQueueEntry', () => {
     expect(toRunQueueEntry(row({ id: 'e1', armband: '412' })).armband).toBe(412);
   });
 
-  it('falls back to armbandNumber, then to 0 for unusable values', () => {
+  it('falls back to armbandNumber, and has no armband for unusable values (MYK9-2630)', () => {
     expect(toRunQueueEntry(row({ id: 'e1', armbandNumber: '7' })).armband).toBe(7);
-    expect(toRunQueueEntry(row({ id: 'e2', armband: 'n/a' })).armband).toBe(0);
-    expect(toRunQueueEntry(row({ id: 'e3' })).armband).toBe(0);
+    expect(toRunQueueEntry(row({ id: 'e2', armband: 'n/a' })).armband).toBeNull();
+    expect(toRunQueueEntry(row({ id: 'e3' })).armband).toBeNull();
   });
 
   it('maps runOrder onto the exhibitorOrder sort key', () => {
@@ -60,11 +61,13 @@ describe('toRunQueueEntry', () => {
     expect(normalized.status).toBe('in-ring');
   });
 
-  it('folds non-running lifecycle states onto pulled', () => {
-    for (const lifecycle of ['withdrawn', 'scratched', 'absent']) {
-      expect(toRunQueueEntry(row({ id: `e-${lifecycle}`, entryStatus: lifecycle })).status).toBe(
-        'pulled'
-      );
+  // The shared builder names the reason (MYK9-2630); none of the words is on the waiting list.
+  it('takes non-running lifecycle states out of the line under their own word', () => {
+    const expected = { withdrawn: 'withdrawn', scratched: 'pulled', absent: 'absent' };
+    for (const [lifecycle, word] of Object.entries(expected)) {
+      const entry = toRunQueueEntry(row({ id: `e-${lifecycle}`, entryStatus: lifecycle }));
+      expect(entry.status).toBe(word);
+      expect(isInQueue(entry)).toBe(false);
     }
   });
 

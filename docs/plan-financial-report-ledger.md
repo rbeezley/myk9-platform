@@ -2,7 +2,7 @@
 
 > **Status:** Active
 
-Tracking: MYK9-2723 (now). MYK9-2710 is parked until after the mock shows.
+Tracking: MYK9-2723 shipped (#4766, with the replicated-read follow-up #4773). MYK9-2710 is parked until after the mock shows.
 
 Follows MYK9-2708 (PR #4725, merged after a convergence stop). This is money work: no batching, and every PR gets an independent review.
 
@@ -87,6 +87,7 @@ The read either succeeds or the report prints this in place of the money: "Money
 6. **The Financial Report stays whole-show only.** Recommend yes: the trial views cover a single trial, and no trial selector is added.
 7. **"Paid in Full: Online" money prints as its own "Marked paid online" row, not under Online.** Recommend yes: Online must match the Stripe payout.
 8. **The money comes from one read-only server function, not three client reads stitched together.** Recommend the server function: a single read that either succeeds or fails, and covers deleted and formless entries. It is a migration, so it is its own PR.
+9. **A refund for one class on Pulls (MYK9-2736) is written to the form's payment record, tagged with that dog, and not only on the dog's entry.** Recommend yes: then the report counts it once, at the form, and can still name the dog. Decide this with MYK9-2736, before either is built.
 
 ### PR sequence when it returns (each can merge alone)
 
@@ -94,6 +95,11 @@ The read either succeeds or the report prints this in place of the money: "Money
 2. **Client module** `features/financial/formMoney.ts`: the summary, the method breakdown, trial rollups and form footers built from the read. Tests only, no screen change.
 3. **MYK9-2710:** the report uses the module. Delete `hasOwnMoney`, the cascade rule in `isLineOnFinancialReport` and the per-line money columns. Rewrite `financialReportParity.test.ts`.
 4. **Trial financials** uses the module.
+
+### How it relates to MYK9-2725 and MYK9-2736 (added 2026-12-04)
+
+- **MYK9-2725 (keep an entry paid when the form's money covers it).** This plan does not depend on it. The proposed read takes desk money from the form (`paid_amount`, `refund_amount`) and from `show_payments`. It never reads an entry's payment status for money. Either can ship first. If 2725 ships first, today's per-line report reads more entries as paid, but its totals do not change. Once 2710 lands, the cascade special cases in the report are deleted, so a later 2725 change cannot move the report's money. Both are migrations on the same money core, so they are reviewed one at a time, never batched.
+- **MYK9-2736 (a desk refund or a no-refund decision for one class on Pulls).** It is being planned in parallel, and the two share one decision: where a one-class desk refund is written. `show_payments` already has an `entry_id` column. If 2736 writes its refund as a `show_payments` refund row with `entry_id` set, and adds it to the form's `refund_amount` without stamping the form's other classes `refunded`, then this plan's read counts it with no extra work: in the form's desk net, under its method, and named on that dog's line. If 2736 instead writes the refund only on the entry, this read must add entry refunds as a second desk source, which repeats the round-2 failure. See decision 9.
 
 ### Codex round-2 points to fold in when it returns
 

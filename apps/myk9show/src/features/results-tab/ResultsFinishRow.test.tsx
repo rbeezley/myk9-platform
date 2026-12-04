@@ -1,5 +1,5 @@
 import { fromAny } from '@total-typescript/shoehorn';
-import type { ReactNode } from 'react';
+import type { ComponentProps } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { cleanup, screen, within } from '@testing-library/react';
@@ -55,12 +55,26 @@ const SHOW_ROWS = [
   row('empty', 'no-dogs'),
 ];
 
+/** Stand-in judge rows: a button per registry, marked when that step holds the anchor. */
+function judgeDaysFor(
+  due: Record<string, number>
+): ComponentProps<typeof ResultsFinishRow>['judgeDays'] {
+  return {
+    dueByRegistry: new Map(Object.entries(due)),
+    render: (registryId, anchored) => (
+      <div data-testid={anchored ? `anchored-${registryId}` : undefined}>
+        <button type="button">{`Rows for ${registryId}`}</button>
+      </div>
+    ),
+  };
+}
+
 function renderList(
   rows: ResultsClassRow[],
   trials: SyncableTrial[],
   entries: SecretaryEntry[] = [],
   entriesReadable = true,
-  judgeDays?: ReactNode
+  judgeDays?: ComponentProps<typeof ResultsFinishRow>['judgeDays']
 ) {
   render(
     <ResultsFinishRow
@@ -122,30 +136,48 @@ describe('ResultsFinishRow', () => {
 
   it('nests the judge-day rows in the initials step, which is not due while every judge is still judging', () => {
     const rows = [row('a', 'in-ring'), row('b', 'not-started')];
-    const rowsNode = <button type="button">Print results so far</button>;
 
     const without = renderList(rows, [trialFor('AKC')]);
     expect(without.queryByText('Judge initials at end of day')).not.toBeInTheDocument();
     cleanup();
 
-    const list = renderList(rows, [trialFor('AKC')], [], true, rowsNode);
+    const list = renderList(rows, [trialFor('AKC')], [], true, judgeDaysFor({ AKC: 0 }));
     const step = list.getByText('Judge initials at end of day').closest('li')!;
-    expect(within(step).getByRole('button', { name: 'Print results so far' })).toBeInTheDocument();
+    expect(within(step).getByRole('button', { name: 'Rows for AKC' })).toBeInTheDocument();
     expect(within(step).queryByRole('link')).not.toBeInTheDocument();
     expect(within(step).queryByLabelText('Done')).not.toBeInTheDocument();
   });
 
-  it('keeps the judge rows under the step once initials are due', () => {
+  it('counts judge-days, not classes, once initials are due', () => {
+    const list = renderList(SHOW_ROWS, [trialFor('AKC')], [], true, judgeDaysFor({ AKC: 1 }));
+    const step = list.getByRole('link', { name: '1 judge day needs initials' }).closest('li')!;
+
+    expect(within(step).getByRole('button', { name: 'Rows for AKC' })).toBeInTheDocument();
+    cleanup();
+    const several = renderList(SHOW_ROWS, [trialFor('UKC')], [], true, judgeDaysFor({ UKC: 3 }));
+    expect(several.getByRole('link', { name: '3 judge days need signature' })).toBeInTheDocument();
+  });
+
+  it('shows each registry its own judge rows, and one #judge-days anchor', () => {
+    const rows = [
+      row('akc-1', 'needs-initials', { trialId: 'akc-trial' }),
+      row('ukc-1', 'needs-initials', { trialId: 'ukc-trial' }),
+    ];
     const list = renderList(
-      SHOW_ROWS,
-      [trialFor('AKC')],
+      rows,
+      [trialFor('AKC', 'akc-trial'), trialFor('UKC', 'ukc-trial')],
       [],
       true,
-      <button type="button">Record initials</button>
+      judgeDaysFor({ AKC: 1, UKC: 1 })
     );
-    const step = list.getByRole('link', { name: "1 class needs judge's initials" }).closest('li')!;
+    const akc = list.getByRole('link', { name: '1 judge day needs initials' }).closest('li')!;
+    const ukc = list.getByRole('link', { name: '1 judge day needs signature' }).closest('li')!;
 
-    expect(within(step).getByRole('button', { name: 'Record initials' })).toBeInTheDocument();
+    expect(within(akc).getByRole('button', { name: 'Rows for AKC' })).toBeInTheDocument();
+    expect(within(akc).queryByRole('button', { name: 'Rows for UKC' })).not.toBeInTheDocument();
+    expect(within(ukc).getByRole('button', { name: 'Rows for UKC' })).toBeInTheDocument();
+    expect(within(ukc).queryByRole('button', { name: 'Rows for AKC' })).not.toBeInTheDocument();
+    expect(list.getAllByTestId(/^anchored-/)).toHaveLength(1);
   });
 
   it('ticks a line with nothing left', () => {

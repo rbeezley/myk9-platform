@@ -35,3 +35,15 @@ export async function chooseAction(page: Page, name: string | RegExp): Promise<v
 export function launcherOption(page: Page, name: string | RegExp): Locator {
   return page.getByTestId('launcher').getByRole('option', { name });
 }
+
+/**
+ * A launcher row outside the Create new group: the page's or show's own action. Create new also
+ * registers an "Add entry", so a check on the show's Add entry must not be satisfied by it.
+ */
+export function launcherPageOption(page: Page, name: string | RegExp): Locator {
+  return page
+    .getByTestId('launcher')
+    .locator('[cmdk-group]')
+    .filter({ hasNot: page.locator('[cmdk-group-heading]', { hasText: /^Create new$/ }) })
+    .getByRole('option', { name });
+}

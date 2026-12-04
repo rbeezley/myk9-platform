@@ -398,6 +398,26 @@ describe('the launcher search shortcut follows the platform (MYK9-2754 review)',
     await user.keyboard('{Meta>}k{/Meta}');
     expect(searchField()).toHaveFocus();
   });
+
+  it('leaves Ctrl K, Ctrl N and Ctrl P to the Mac text field (no cmdk vim bindings)', async () => {
+    const user = await openBrowse(MAC);
+    await user.keyboard('{ArrowDown}{ArrowRight}');
+    const selected = option('show-tool-access-codes');
+    expect(selected).toHaveAttribute('aria-selected', 'true');
+    searchField().focus();
+
+    for (const key of ['k', 'n', 'p']) {
+      const event = new KeyboardEvent('keydown', {
+        key,
+        ctrlKey: true,
+        bubbles: true,
+        cancelable: true,
+      });
+      searchField().dispatchEvent(event);
+      expect(event.defaultPrevented, `Ctrl ${key}`).toBe(false);
+      expect(selected, `Ctrl ${key}`).toHaveAttribute('aria-selected', 'true');
+    }
+  });
 });
 
 describe('the launcher while typing (MYK9-2754)', () => {

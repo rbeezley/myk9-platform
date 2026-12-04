@@ -13,7 +13,7 @@ import {
   watchBrowserHealth,
   writeUatFinding,
 } from '../shared/artifacts';
-import { launcherOption } from '../../helpers/actionsMenu';
+import { launcherOption, launcherPageOption } from '../../helpers/actionsMenu';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -148,8 +148,8 @@ test.describe('Phase 1 UAT - Secretary critical path', () => {
 
     const actions = page.getByTestId('header-actions-trigger');
     await actions.click();
-    // Exactly "Add entry": "Add entry for my dog" is the exhibitor's option, not this one.
-    await expect(launcherOption(page, /^Add entry$/)).toBeVisible();
+    // The show's own "Add entry": not the exhibitor's "Add entry for my dog", not Create new's.
+    await expect(launcherPageOption(page, /^Add entry$/)).toBeVisible();
     await expect(launcherOption(page, /^Export CSV/)).toBeVisible();
     await expect(launcherOption(page, /^Add late entry/)).toBeVisible();
     await expect(launcherOption(page, /^Check-in desk/)).toBeVisible();

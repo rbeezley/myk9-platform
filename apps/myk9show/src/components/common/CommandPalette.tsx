@@ -182,6 +182,9 @@ export function CommandPalette({
         <Command
           shouldFilter={false}
           disablePointerSelection
+          // cmdk's Ctrl N/J/P/K row movement takes the Mac text-editing keys (Ctrl K deletes to the
+          // end of the line); the arrows already move rows on every platform.
+          vimBindings={false}
           value={selected}
           onValueChange={setSelected}
           onKeyDown={handleKeyDown}

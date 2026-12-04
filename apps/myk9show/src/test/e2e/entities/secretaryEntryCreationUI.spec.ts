@@ -20,7 +20,7 @@
  */
 import { test, expect } from '@playwright/test';
 import { signInAsSecretary } from '../helpers/testUsers';
-import { chooseAction, launcherOption } from '../helpers/actionsMenu';
+import { chooseAction, launcherPageOption } from '../helpers/actionsMenu';
 
 // Auth: shared SmartSignInPage helper (env-backed E2E_SECRETARY_* credentials).
 const TEST_SHOW_ID = '4ad95cdc-2c04-4386-8e0b-07b9111fcac3';
@@ -36,8 +36,8 @@ test.describe('Secretary Entry Creation', () => {
     await page.waitForSelector('text=Entry Forms', { timeout: 10000 });
 
     await page.getByTestId('header-actions-trigger').click();
-    // The staff option is named exactly "Add entry"; "Add entry for my dog" must not satisfy it.
-    await expect(launcherOption(page, /^Add entry$/)).toBeVisible();
+    // The show's own "Add entry": not "Add entry for my dog", and not Create new's Add entry.
+    await expect(launcherPageOption(page, /^Add entry$/)).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('button', { name: /refresh/i })).toBeVisible();
   });

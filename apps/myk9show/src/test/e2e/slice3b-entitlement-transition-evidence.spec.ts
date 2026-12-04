@@ -28,6 +28,7 @@
  */
 import { test, expect, type Page } from '@playwright/test';
 import {
+  expectAccountHidesPlanBilling,
   expectPricingHandsOffToFees,
   expectSubscriptionSettledIncluded,
   expectTitleProgressUnlocked,
@@ -106,6 +107,9 @@ async function expectIncludedEverywhere(
   // management and no plan promotion, only the settled included or granted state.
   await expectSubscriptionSettledIncluded(page, options);
   await shoot(page, `${shotPrefix}a-exhibitor-subscription-included`);
+
+  await expectAccountHidesPlanBilling(page);
+  await shoot(page, `${shotPrefix}a2-exhibitor-account-no-plan-billing`);
 
   await expectPricingHandsOffToFees(page);
   await shoot(page, `${shotPrefix}b-exhibitor-pricing-to-fees`);

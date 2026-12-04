@@ -27,7 +27,14 @@ export async function expectSubscriptionSettledIncluded(
   page: Page,
   options: { granted?: boolean } = {}
 ) {
+  // The page can only say "included" truthfully once the account's own answer
+  // (get_own_entitlement_context) has come back, so wait for that response first.
+  const accountAnswer = page.waitForResponse(
+    response => response.url().includes('get_own_entitlement_context') && response.ok(),
+    { timeout: 20000 }
+  );
   await page.goto('/subscription');
+  await accountAnswer;
   await expect(page.getByRole('heading', { name: 'Subscription Management' })).toBeVisible({
     timeout: 20000,
   });
@@ -40,6 +47,15 @@ export async function expectSubscriptionSettledIncluded(
     });
   }
   await expectNoPaidPromotion(page);
+}
+
+/** `/account` lists its sections without "Plan & billing" while Premium is included. */
+export async function expectAccountHidesPlanBilling(page: Page) {
+  await page.goto('/account');
+  await expect(page.getByRole('navigation', { name: 'Account sections' }).first()).toBeVisible({
+    timeout: 20000,
+  });
+  await expect(page.getByText('Plan & billing')).toHaveCount(0);
 }
 
 /** No plan promotion and no billing controls on the current page. */

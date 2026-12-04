@@ -243,6 +243,7 @@ export function SubscriptionManager({
           <SubscriptionStatus
             effective={trusted}
             showPromotion={isPremiumIncludedKnownOff(premiumIncluded)}
+            switchUnknown={premiumIncluded === null}
           />
         </CardContent>
       </Card>
@@ -334,11 +335,20 @@ export function SubscriptionManager({
 function SubscriptionStatus({
   effective,
   showPromotion,
+  switchUnknown,
 }: {
   effective: EffectiveEntitlement | null;
   showPromotion: boolean;
+  switchUnknown: boolean;
 }) {
   if (!effective) return null;
+
+  // While the switch is unknown (no read yet, or every read failed), only an
+  // active plan (paid or granted) is certain. Free, ended and the Analytics
+  // trial banner all wait behind one neutral line.
+  if (switchUnknown && effective.status !== 'active') {
+    return <p className="text-sm text-muted-foreground">Checking your account access.</p>;
+  }
 
   if (effective.status === 'active') {
     const { source } = effective;

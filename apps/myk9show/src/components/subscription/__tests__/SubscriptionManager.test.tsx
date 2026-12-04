@@ -190,6 +190,37 @@ describe('SubscriptionManager', () => {
     expect(screen.queryByRole('button', { name: /view plans/i })).not.toBeInTheDocument();
   });
 
+  it('shows only the checking line for free, ended and trial states while the switch is unknown', async () => {
+    entitlementHolder.value = freeEntitlement({
+      status: 'active',
+      scoredShowCount: 1,
+      showLimit: 3,
+    });
+    entitlementHolder.premiumIncluded = null;
+    const { unmount } = render(<SubscriptionManager />);
+
+    expect(await screen.findByText(/checking your account access/i)).toBeInTheDocument();
+    expect(screen.queryByText(/premium analytics trial/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /^free$/i })).not.toBeInTheDocument();
+    unmount();
+
+    entitlementHolder.value = expiredEntitlement();
+    render(<SubscriptionManager />);
+    expect(await screen.findByText(/checking your account access/i)).toBeInTheDocument();
+    expect(screen.queryByText(/premium access ended/i)).not.toBeInTheDocument();
+  });
+
+  it('keeps granted access visible while the switch is unknown', async () => {
+    entitlementHolder.value = activeEntitlement('complimentary');
+    entitlementHolder.premiumIncluded = null;
+    render(<SubscriptionManager />);
+
+    expect(
+      await screen.findByRole('heading', { name: /complimentary premium/i })
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/checking your account access/i)).not.toBeInTheDocument();
+  });
+
   it('shows no resubscribe action for expired access unless the switch is known off', async () => {
     entitlementHolder.value = expiredEntitlement();
     entitlementHolder.premiumIncluded = true;

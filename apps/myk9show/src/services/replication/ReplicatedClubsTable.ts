@@ -24,6 +24,7 @@ import { supabase } from '@/services/database/supabaseClient';
 import { fetchKeysetPages } from './keysetPager';
 import { POSTGREST_MAX_ROWS } from './postgrestMaxRows';
 import { idScanEpoch, idScanKey, markIdScanCompleted, shouldRunIdScan } from './idScanCadence';
+import { readClubSyncPrincipal, writeClubSyncPrincipal } from './clubSyncPrincipal';
 import { getSyncErrorMessage, isAbortSyncError } from './syncErrorUtils';
 
 /**
@@ -215,7 +216,10 @@ export class ReplicatedClubsTable extends ReplicatedTable<ReplicatedClub> {
     const isAuthenticated = principalId !== null;
     // Any principal change forces a full resync — see the field comment
     // above for why, and why `_principalKnown` gates the first-ever call.
-    const principalChanged = this._principalKnown && this._lastPrincipalId !== principalId;
+    // MYK9-2158: after a reload memory is empty, so the persisted marker decides; a
+    // device that never recorded one syncs in full once.
+    const lastPrincipal = this._principalKnown ? this._lastPrincipalId : readClubSyncPrincipal();
+    const principalChanged = lastPrincipal !== principalId;
 
     const forceFullSync = this._forceFullSyncNext || principalChanged;
 
@@ -258,6 +262,7 @@ export class ReplicatedClubsTable extends ReplicatedTable<ReplicatedClub> {
       this._forceFullSyncNext = false;
       this._lastPrincipalId = principalId;
       this._principalKnown = true;
+      writeClubSyncPrincipal(principalId);
     }
 
     // MYK9-572: reconcile against RLS visibility. The incremental pull above

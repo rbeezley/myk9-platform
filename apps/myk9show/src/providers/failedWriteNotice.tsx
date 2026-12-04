@@ -3,7 +3,7 @@ import { toast } from 'sonner';
 import { announceUnsentChanged } from '@/hooks/useUnsentWork';
 import { SyncFailureReason } from './SyncFailureReason';
 import { ToastButton } from './ToastButton';
-import { runNoticeAction } from './noticeBusy';
+import { noticeDiscardCount, runNoticeAction } from './noticeBusy';
 import {
   discardFailedWrites,
   settleFailedWriteNotice,
@@ -70,11 +70,15 @@ export function showFailedWriteNotice({
         kind="action"
         noticeId={toastId}
         onClick={() =>
-          void runNoticeAction(toastId, () =>
-            tryAgainFailedWrites(queue, ids).then(outcome =>
-              settleFailedWriteNotice(outcome, () => clearToastId(toastId), toastId, narrowNotice)
-            )
-          )
+          void runNoticeAction(toastId, 'action', () => {
+            const discardsBefore = noticeDiscardCount(toastId);
+            return tryAgainFailedWrites(queue, ids).then(outcome => {
+              // A Discard chosen while this waited on a dead connection owns the notice now, so a
+              // late answer must not close, narrow or re-say anything.
+              if (noticeDiscardCount(toastId) !== discardsBefore) return;
+              settleFailedWriteNotice(outcome, () => clearToastId(toastId), toastId, narrowNotice);
+            });
+          })
         }
       >
         {hasPermanentScoreAuthorizationFailure(detail)
@@ -87,7 +91,7 @@ export function showFailedWriteNotice({
         kind="cancel"
         noticeId={toastId}
         onClick={() =>
-          void runNoticeAction(toastId, () =>
+          void runNoticeAction(toastId, 'cancel', () =>
             discardFailedWrites(queue, ids).then(outcome => {
               announceUnsentChanged();
               settleFailedWriteNotice(outcome, () => clearToastId(toastId), toastId, narrowNotice);

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { isNoticeBusy, runNoticeAction } from './noticeBusy';
+import { isNoticeBusy, noticeDiscardCount, runNoticeAction } from './noticeBusy';
 import { toast } from 'sonner';
 import {
   TRY_AGAIN_TIMEOUT_MS,
@@ -172,17 +172,18 @@ describe('Try again online with no uplink (MYK9-2609)', () => {
     queue.retryFailedMutation.mockImplementation(neverResolves);
     const close = vi.fn();
 
-    const run = runNoticeAction('sync-failed:m1', () =>
+    const run = runNoticeAction('sync-failed:m1', 'action', () =>
       tryAgainFailedWrites(queue, ['m1']).then(outcome =>
         settleFailedWriteNotice(outcome, close, 'sync-failed:m1')
       )
     );
-    expect(isNoticeBusy('sync-failed:m1')).toBe(true);
+    expect(isNoticeBusy('sync-failed:m1', 'action')).toBe(true);
+    expect(isNoticeBusy('sync-failed:m1', 'cancel')).toBe(false);
 
     await vi.advanceTimersByTimeAsync(TRY_AGAIN_TIMEOUT_MS);
     await run;
 
-    expect(isNoticeBusy('sync-failed:m1')).toBe(false);
+    expect(isNoticeBusy('sync-failed:m1', 'action')).toBe(false);
     expect(close).not.toHaveBeenCalled();
     expect(toast.error).toHaveBeenCalledWith(TRY_AGAIN_UNREACHABLE_MESSAGE, {
       id: 'sync-failed:m1:why',
@@ -212,13 +213,13 @@ describe('Try again online with no uplink (MYK9-2609)', () => {
 
     // The notice lives in the global toaster, so "navigating away" is the page unmounting while
     // the action is pending; the action holds no component state and must still settle.
-    const run = runNoticeAction('sync-failed:m9', async () => {
+    const run = runNoticeAction('sync-failed:m9', 'action', async () => {
       await tryAgainFailedWrites(queue, ['m9']);
     });
     await vi.advanceTimersByTimeAsync(TRY_AGAIN_TIMEOUT_MS);
     await run;
 
-    expect(isNoticeBusy('sync-failed:m9')).toBe(false);
+    expect(isNoticeBusy('sync-failed:m9', 'action')).toBe(false);
     expect(vi.getTimerCount()).toBe(0);
     expect(errorSpy).not.toHaveBeenCalled();
     errorSpy.mockRestore();
@@ -247,5 +248,50 @@ describe('Try again online with no uplink (MYK9-2609)', () => {
     await tryAgainFailedWrites(makeQueue(), ['m1']);
 
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('a Try again waiting on a dead connection turns off only itself, so Discard still runs', async () => {
+    let release: () => void = () => undefined;
+    const retry = runNoticeAction(
+      'sync-failed:d1',
+      'action',
+      () => new Promise<void>(resolve => (release = resolve))
+    );
+    expect(isNoticeBusy('sync-failed:d1', 'action')).toBe(true);
+    expect(isNoticeBusy('sync-failed:d1', 'cancel')).toBe(false);
+
+    const discarded = vi.fn();
+    let finishDiscard: () => void = () => undefined;
+    const discard = runNoticeAction('sync-failed:d1', 'cancel', () => {
+      discarded();
+      return new Promise<void>(resolve => (finishDiscard = resolve));
+    });
+    expect(discarded).toHaveBeenCalledTimes(1);
+    expect(noticeDiscardCount('sync-failed:d1')).toBe(1);
+    // A running Discard turns off both buttons.
+    expect(isNoticeBusy('sync-failed:d1', 'cancel')).toBe(true);
+    expect(isNoticeBusy('sync-failed:d1', 'action')).toBe(true);
+
+    finishDiscard();
+    release();
+    await Promise.all([retry, discard]);
+    expect(isNoticeBusy('sync-failed:d1', 'cancel')).toBe(false);
+    expect(isNoticeBusy('sync-failed:d1', 'action')).toBe(false);
+  });
+
+  it('Try again cannot start while a Discard runs', async () => {
+    let finish: () => void = () => undefined;
+    const discard = runNoticeAction(
+      'sync-failed:d3',
+      'cancel',
+      () => new Promise<void>(resolve => (finish = resolve))
+    );
+    const work = vi.fn();
+
+    await runNoticeAction('sync-failed:d3', 'action', async () => work());
+
+    expect(work).not.toHaveBeenCalled();
+    finish();
+    await discard;
   });
 });

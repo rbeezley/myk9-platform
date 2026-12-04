@@ -17,7 +17,7 @@ import {
   signInAsSecretary,
   type TestUser,
 } from '../helpers/testUsers';
-import { openActionsMenu } from '../helpers/actionsMenu';
+import { openActionsMenu, launcherAction } from '../helpers/actionsMenu';
 import { LIVE_SECRETARY_SHOW_ID, LIVE_REGISTRATION_SHOW_ID } from '../uat/shared/seededShows';
 
 /**
@@ -119,7 +119,7 @@ async function assertExhibitorStates(page: Page) {
 
 async function assertSecretaryStates(page: Page) {
   await openActionsMenu(page);
-  await page.getByTestId('header-action-show-tool-entry-list-waitlist').click();
+  await launcherAction(page, 'show-tool-entry-list-waitlist').click();
   await expect(page.getByRole('heading', { name: 'Waitlist', exact: true })).toBeVisible();
 
   await page.getByRole('link', { name: 'Back to entry forms' }).click();
@@ -133,9 +133,9 @@ async function assertSecretaryStates(page: Page) {
     waitUntil: 'domcontentloaded',
   });
   // The show tools are rows in the header Actions menu (MYK9-1262).
-  const toolsMenu = await openActionsMenu(page);
-  await expect(toolsMenu.getByTestId('header-action-show-tool-incident-log')).toBeVisible();
-  await toolsMenu.getByTestId('header-action-show-tool-incident-log').click();
+  await openActionsMenu(page);
+  await expect(launcherAction(page, 'show-tool-incident-log')).toBeVisible();
+  await launcherAction(page, 'show-tool-incident-log').click();
   const toolsPanel = page.getByTestId('show-desk-tool-panel');
   await expect(toolsPanel).toBeVisible();
   await page.keyboard.press('Escape');

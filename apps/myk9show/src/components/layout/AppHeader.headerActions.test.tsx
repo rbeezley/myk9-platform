@@ -282,7 +282,7 @@ describe('AppHeader Actions button — secretary on a show route', () => {
     );
 
     await openActions(user);
-    await user.click(screen.getByTestId(`header-action-${testId}`));
+    await user.click(screen.getByTestId(`launcher-action-${testId}`));
     await waitFor(() => expect(screen.getByTestId('probe-pathname')).toHaveTextContent(pathname));
     expect(screen.getByTestId('probe-search').textContent).toBe(search);
     expect(screen.queryByTestId('launcher')).toBeNull();
@@ -302,7 +302,7 @@ describe('AppHeader: the Search box, Ctrl K and Actions open one launcher (MYK9-
       expect(within(launcher).getByPlaceholderText(/search dogs, people, shows/i)).toHaveFocus()
     );
     // The same panel the Actions button opens: the page's actions are listed before typing.
-    expect(within(launcher).getByTestId('header-action-show-settings')).toBeInTheDocument();
+    expect(within(launcher).getByTestId('launcher-action-show-settings')).toBeInTheDocument();
   });
 
   it('opens it from Actions on the page actions, with the cursor off the search field', async () => {
@@ -362,7 +362,7 @@ describe('AppHeader Actions launcher — a club admin who cannot add mail-in ent
 
     const launcher = await openActions(user);
 
-    const item = within(launcher).getByTestId('header-action-show-add-mail-in-entry');
+    const item = within(launcher).getByTestId('launcher-action-show-add-mail-in-entry');
     expect(item).toHaveAttribute('data-disabled', 'true');
     expect(item).toHaveTextContent('Trial secretary access only');
     // Only the secretary's choice went away (MYK9-1242): the club admin keeps the own-dog path.
@@ -449,7 +449,7 @@ describe('AppHeader Actions button — exhibitor on the same route', () => {
     const page = within(launcher).getByTestId('header-action-group-page');
 
     expect(within(page).getByText('Alex Whitfield')).toBeInTheDocument();
-    const status = within(page).getByTestId('header-action-person-status');
+    const status = within(page).getByTestId('launcher-action-person-status');
     expect(status).toHaveAttribute('data-disabled', 'true');
     expect(status).toHaveTextContent('You cannot suspend your own account');
     await user.click(within(page).getByRole('option', { name: 'Change photo' }));
@@ -496,7 +496,7 @@ describe('AppHeader Actions launcher — off a show route', () => {
       'Add club',
     ]);
     // MYK9-1490: greyed with its reason, as this secretary has no live show to key for.
-    expect(within(launcher).getByTestId('header-action-create-entry')).toHaveTextContent(
+    expect(within(launcher).getByTestId('launcher-action-create-entry')).toHaveTextContent(
       ADD_ENTRY_NO_SHOW_REASON
     );
     await user.click(within(launcher).getByText('Add club'));
@@ -586,9 +586,9 @@ describe('AppHeader Actions launcher — the two items that are not plain destin
 
     const launcher = await openActions(user);
     // Positive control: the launcher is open and still lists the show's own items.
-    expect(within(launcher).getByTestId('header-action-show-settings')).toBeInTheDocument();
+    expect(within(launcher).getByTestId('launcher-action-show-settings')).toBeInTheDocument();
     expect(
-      within(launcher).queryByTestId('header-action-show-generate-publish-premium')
+      within(launcher).queryByTestId('launcher-action-show-generate-publish-premium')
     ).not.toBeInTheDocument();
     expect(within(launcher).queryByText(/publish premium/i)).not.toBeInTheDocument();
   });
@@ -604,7 +604,7 @@ describe('AppHeader Actions launcher — the two items that are not plain destin
     );
 
     const launcher = await openActions(user);
-    const editRow = within(launcher).getByTestId('header-action-show-settings');
+    const editRow = within(launcher).getByTestId('launcher-action-show-settings');
     expect(editRow).toHaveTextContent('Edit show');
     await user.click(editRow);
 
@@ -626,7 +626,7 @@ describe('AppHeader Actions launcher — the two items that are not plain destin
     );
 
     const launcher = await openActions(user);
-    fireEvent.click(within(launcher).getByTestId('header-action-show-settings'));
+    fireEvent.click(within(launcher).getByTestId('launcher-action-show-settings'));
 
     await waitFor(() =>
       expect(screen.getByTestId('probe-search')).toHaveTextContent(

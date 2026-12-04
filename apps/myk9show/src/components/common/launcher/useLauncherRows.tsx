@@ -150,7 +150,7 @@ export function useLauncherRows(
             ...(action.description ? [action.description] : []),
           ],
           icon: iconOf(ACTION_ICONS[action.icon]),
-          testId: `header-action-${action.id}`,
+          testId: `launcher-action-${action.id}`,
           ...optional('description', action.description),
           ...optional('disabledReason', disabledReason),
           ...optional('badge', action.badge),

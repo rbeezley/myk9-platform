@@ -13,6 +13,7 @@ import {
   watchBrowserHealth,
   writeUatFinding,
 } from '../shared/artifacts';
+import { launcherAction } from '../../helpers/actionsMenu';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -147,14 +148,14 @@ test.describe('Phase 1 UAT - Secretary critical path', () => {
 
     const actions = page.getByTestId('header-actions-trigger');
     await actions.click();
-    await expect(page.getByTestId('header-action-show-add-mail-in-entry')).toBeVisible();
-    await expect(page.getByTestId('header-action-page-export-entries')).toBeVisible();
-    await expect(page.getByTestId('header-action-show-tool-late-entry')).toBeVisible();
-    await expect(page.getByTestId('header-action-show-tool-entry-list-check-in')).toBeVisible();
+    await expect(launcherAction(page, 'show-add-mail-in-entry')).toBeVisible();
+    await expect(launcherAction(page, 'page-export-entries')).toBeVisible();
+    await expect(launcherAction(page, 'show-tool-late-entry')).toBeVisible();
+    await expect(launcherAction(page, 'show-tool-entry-list-check-in')).toBeVisible();
     // A link to the page you are on is not an action.
-    await expect(page.getByTestId('header-action-show-open-entry-management')).toHaveCount(0);
-    await expect(page.getByTestId('header-action-show-tool-entry-list-waitlist')).toBeVisible();
-    await page.getByTestId('header-action-show-tool-entry-list-waitlist').click();
+    await expect(launcherAction(page, 'show-open-entry-management')).toHaveCount(0);
+    await expect(launcherAction(page, 'show-tool-entry-list-waitlist')).toBeVisible();
+    await launcherAction(page, 'show-tool-entry-list-waitlist').click();
 
     // The list opens as its own titled view, with the way back.
     await expect(page.getByText(/Waitlist settings:/)).toBeVisible();

@@ -458,7 +458,7 @@ describe('CommandPalette shortcut badges (task 3.1)', () => {
     render(<CommandPalette open onOpenChange={vi.fn()} />);
 
     // Each shortcut renders as separate <Kbd> key segments (e.g. "C P" -> "C", "P").
-    const addPerson = screen.getByTestId('header-action-create-person');
+    const addPerson = screen.getByTestId('launcher-action-create-person');
     expect(within(addPerson).getByText('C')).toBeInTheDocument();
     expect(within(addPerson).getByText('P')).toBeInTheDocument();
     type('dogs');

@@ -5,7 +5,7 @@
  * Every page-level action (Edit show, Edit trial, Add classes, ...) lives in the one launcher the
  * header's Actions button opens (the same panel as Search and Ctrl K), not in a button on the page.
  * Its rows are `option`s named by their label (plus any second line or badge), and each keeps its
- * `header-action-<id>` test id.
+ * `launcher-action-<id>` test id.
  */
 
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -30,4 +30,17 @@ export async function chooseAction(page: Page, name: string | RegExp): Promise<v
   const item = launcher.getByRole('option', { name });
   await expect(item).toBeVisible();
   await item.click();
+}
+
+/** One launcher action row by its action id (the registry id, e.g. `show-tool-incident-log`). */
+export function launcherAction(page: Page, id: string): Locator {
+  return page.getByTestId(`launcher-action-${id}`);
+}
+
+/** Open the launcher and activate one action by id. The launcher lists every action, so there is no group to open first. */
+export async function chooseActionById(page: Page, id: string): Promise<void> {
+  await openActionsMenu(page);
+  const row = launcherAction(page, id);
+  await expect(row).toBeVisible();
+  await row.click();
 }

@@ -100,7 +100,7 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
 });
 
-const option = (testId: string) => screen.getByTestId(`header-action-${testId}`);
+const option = (testId: string) => screen.getByTestId(`launcher-action-${testId}`);
 
 describe('the launcher browse view (MYK9-2754)', () => {
   it("lays a show page's three show groups out as three columns, with Create new below", () => {
@@ -161,7 +161,7 @@ describe('the launcher browse view (MYK9-2754)', () => {
     showPage();
     render(<CommandPalette open onOpenChange={vi.fn()} mode="browse" />);
 
-    expect(screen.getByTestId('header-action-show-tool-incident-log-badge')).toHaveTextContent(
+    expect(screen.getByTestId('launcher-action-show-tool-incident-log-badge')).toHaveTextContent(
       '2 urgent'
     );
   });
@@ -185,7 +185,7 @@ describe('the launcher browse view (MYK9-2754)', () => {
     const row = option('show-tool-incident-log');
     expect(row).toHaveAttribute('aria-disabled', 'true');
     expect(row).toHaveTextContent('Trial secretary access only');
-    expect(screen.queryByTestId('header-action-show-tool-incident-log-badge')).toBeNull();
+    expect(screen.queryByTestId('launcher-action-show-tool-incident-log-badge')).toBeNull();
     fireEvent.click(row);
     expect(onOpenChange).not.toHaveBeenCalled();
     expect(screen.getByTestId('probe')).toHaveTextContent(/^\/shows\/show-1$/);

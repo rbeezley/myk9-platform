@@ -729,14 +729,14 @@ describe('ShowWorkbenchShowDeskPage', () => {
       );
       await screen.findByTestId('show-desk-panel');
       await userEvent.click(await screen.findByTestId('header-actions-trigger'));
-      await screen.findByTestId('header-action-show-tool-tasks-notes');
+      await screen.findByTestId('launcher-action-show-tool-tasks-notes');
     }
 
     const rowBadges = () =>
       ['tasks-notes', 'incident-log'].map(id => {
-        const row = screen.getByTestId(`header-action-show-tool-${id}`);
+        const row = screen.getByTestId(`launcher-action-show-tool-${id}`);
         return (
-          within(row).queryByTestId(`header-action-show-tool-${id}-badge`)?.textContent ?? null
+          within(row).queryByTestId(`launcher-action-show-tool-${id}-badge`)?.textContent ?? null
         );
       });
 
@@ -778,7 +778,7 @@ describe('ShowWorkbenchShowDeskPage', () => {
       await waitFor(() =>
         expect(screen.getByTestId('header-actions-badge')).toHaveAttribute('data-tone', 'routine')
       );
-      expect(screen.getByTestId('header-action-show-tool-tasks-notes-badge')).not.toHaveClass(
+      expect(screen.getByTestId('launcher-action-show-tool-tasks-notes-badge')).not.toHaveClass(
         'bg-destructive'
       );
     });

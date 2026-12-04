@@ -351,7 +351,7 @@ describe('HeaderActions trigger badge', () => {
   it('lists the tool rows with their attention badge, each taking the viewer to its tool', async () => {
     register(IDLE, true);
     await userEvent.click(screen.getByTestId('header-actions-trigger'));
-    const row = await screen.findByTestId('header-action-show-tool-incident-log');
+    const row = await screen.findByTestId('launcher-action-show-tool-incident-log');
     expect(row).toHaveTextContent('2 urgent');
 
     await userEvent.click(row);
@@ -363,7 +363,7 @@ describe('HeaderActions trigger badge', () => {
   it('takes a door-only tool to its own page', async () => {
     register(IDLE, true);
     await userEvent.click(screen.getByTestId('header-actions-trigger'));
-    await userEvent.click(await screen.findByTestId('header-action-show-tool-volunteers'));
+    await userEvent.click(await screen.findByTestId('launcher-action-show-tool-volunteers'));
     expect(await screen.findByTestId('probe')).toHaveTextContent(
       `/secretary/volunteers?showId=${SHOW_ID}`
     );
@@ -404,11 +404,11 @@ describe('HeaderActions trigger badge', () => {
     await userEvent.click(screen.getByTestId('header-actions-trigger'));
     const group = await screen.findByTestId('header-action-group-entry-lists');
     expect(group).toHaveTextContent('Entry lists');
-    const pulls = within(group).getByTestId('header-action-show-tool-entry-list-pulls');
+    const pulls = within(group).getByTestId('launcher-action-show-tool-entry-list-pulls');
     expect(pulls).toHaveTextContent('1');
     // Waitlist has no count today, so no badge.
     expect(
-      within(group).getByTestId('header-action-show-tool-entry-list-waitlist')
+      within(group).getByTestId('launcher-action-show-tool-entry-list-waitlist')
     ).not.toHaveTextContent(/\d/);
     await userEvent.click(pulls);
     expect(await screen.findByTestId('probe')).toHaveTextContent(
@@ -435,8 +435,8 @@ describe('HeaderActions trigger badge', () => {
     render(<ActionsLauncher />, { wrapper });
     await userEvent.click(screen.getByTestId('header-actions-trigger'));
 
-    const link = await screen.findByTestId('header-action-show-tool-self-checkin');
-    const greyed = screen.getByTestId('header-action-show-tool-late-entry');
+    const link = await screen.findByTestId('launcher-action-show-tool-self-checkin');
+    const greyed = screen.getByTestId('launcher-action-show-tool-late-entry');
     expect(link).toHaveClass('min-h-12');
     expect(greyed).toHaveClass('min-h-12');
   });
@@ -486,7 +486,7 @@ describe('HeaderActions trigger badge', () => {
     });
     render(<ActionsLauncher />, { wrapper });
     await userEvent.click(screen.getByTestId('header-actions-trigger'));
-    const row = await screen.findByTestId('header-action-show-tool-volunteers');
+    const row = await screen.findByTestId('launcher-action-show-tool-volunteers');
     expect(row).toHaveAttribute('aria-disabled', 'true');
     expect(row).toHaveTextContent('Trial secretary access only');
     expect(row).not.toHaveAttribute('href');

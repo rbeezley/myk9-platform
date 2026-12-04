@@ -126,7 +126,7 @@ SELECT public.begin_cart_fulfillment(pg_temp.id('601'), 'cs_test_2672_a', 'pi_te
 SELECT pg_temp.expect_eq(
   (SELECT string_agg(COALESCE(quote_literal(l.handler_name), '-'), ' | ' ORDER BY l.line_no)
      FROM public.cart_fulfillment_lines l WHERE l.stripe_checkout_session_id = 'cs_test_2672_a'),
-  $'Johnny Smith' | 'Test Exhibitor2672' | - | '   ' | 'Jane Typed'$, 'H4 begin_cart_fulfillment snapshots handler_name per line');
+  $exp$'Johnny Smith' | 'Test Exhibitor2672' | - | '   ' | 'Jane Typed'$exp$, 'H4 begin_cart_fulfillment snapshots handler_name per line');
 
 -- H8: the snapshot's handler_name is immutable. Checked BEFORE any line is worked, so the
 -- resolved-line guard cannot be what refuses it: only the snapshot comparison can.

@@ -241,6 +241,40 @@ describe('cartStore.addItem — duplicate tolerance (MYK9-530)', () => {
     });
   });
 
+  describe('handler_name on the cart write (MYK9-2672)', () => {
+    it('a typed name inserts trimmed with handler_id null', async () => {
+      await useCartStore.getState().addItem({
+        dogId: 'dog-1',
+        classId: 'class-1',
+        entryFeeCents: 3000,
+        handlerName: '  Johnny Smith  ',
+      });
+      const insert = calls.find(c => c.table === 'entry_cart_items' && c.insertPayload);
+      expect(insert?.insertPayload).toEqual(
+        expect.objectContaining({ handler_id: null, handler_name: 'Johnny Smith' })
+      );
+    });
+
+    it('no typed name inserts handler_name null', async () => {
+      await useCartStore
+        .getState()
+        .addItem({ dogId: 'dog-1', classId: 'class-1', entryFeeCents: 3000, handlerName: '   ' });
+      const insert = calls.find(c => c.table === 'entry_cart_items' && c.insertPayload);
+      expect(insert?.insertPayload).toEqual(expect.objectContaining({ handler_name: null }));
+    });
+
+    it('updateItem writes the trimmed handler_name to that item', async () => {
+      await useCartStore.getState().updateItem('item-1', { handlerName: '  Jane Typed ' });
+      const update = calls.find(
+        c => c.table === 'entry_cart_items' && c.updatePayload && 'handler_name' in c.updatePayload
+      );
+      expect(update?.updatePayload).toEqual(
+        expect.objectContaining({ handler_name: 'Jane Typed' })
+      );
+      expect(update?.eqs).toContainEqual({ column: 'id', value: 'item-1' });
+    });
+  });
+
   it('the happy path inserts and commits normally', async () => {
     const added = await useCartStore
       .getState()

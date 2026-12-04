@@ -1,4 +1,8 @@
 import type { CoverContext } from './coverContext';
+import {
+  HOST_CLUB_FALLBACK,
+  VENUE_TO_BE_ANNOUNCED,
+} from '../../../../../../../supabase/functions/_shared/showPublicFacts.ts';
 
 /** Single middot character used as the Gazette's inline separator. */
 export const MIDDOT = '·';
@@ -27,6 +31,11 @@ export function extractCityState(venue: string): string {
   return parts[0] ?? '';
 }
 
+/** "the host club" as the start of a sentence or headline: "The host club". */
+export function capitalizeFirst(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 /**
  * Compose a fallback feature-article paragraph when the chair's welcome
  * narrative is missing or too short to fill the masthead column.
@@ -37,9 +46,9 @@ export function composeFallbackArticle(
   venue: string,
   dateRange: string
 ): string {
-  const who = club || 'The host club';
+  const who = capitalizeFirst(club || HOST_CLUB_FALLBACK);
   const what = showName ? `the ${showName}` : 'an upcoming scent work trial';
-  const where = venue ? ` at ${venue}` : '';
+  const where = venue && venue !== VENUE_TO_BE_ANNOUNCED ? ` at ${venue}` : '';
   return `${who} is pleased to announce ${what}${where}, running ${dateRange}. Exhibitors will find the schedule, judges, and entry details on the inside pages.`;
 }
 

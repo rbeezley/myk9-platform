@@ -6,6 +6,7 @@ import { useLandingShowData } from '@/features/_shared/landing/useLandingShowDat
 import type { Show } from '@/types/show-types';
 import { buildMonogram } from '../utils/buildMonogram';
 import type { MonogramLandingData } from './types';
+import { HOST_CLUB_FALLBACK } from '../../../../../../supabase/functions/_shared/showPublicFacts.ts';
 
 export function useMonogramLandingData(
   show: Show | null | undefined,
@@ -17,7 +18,11 @@ export function useMonogramLandingData(
   return useMemo(
     () => ({
       ...shared,
-      monogramLetters: buildMonogram(shared.clubName || shared.showName, 3),
+      // No club name known: the show's initials, not those of "the host club".
+      monogramLetters: buildMonogram(
+        shared.clubName !== HOST_CLUB_FALLBACK ? shared.clubName : shared.showName,
+        3
+      ),
       judges: shared.judges.map(judge => ({
         id: judge.id,
         name: judge.name,

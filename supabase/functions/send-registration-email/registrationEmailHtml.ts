@@ -8,6 +8,7 @@
 
 import { brandedEmail } from '../_shared/brandedEmail.ts';
 import { buildEntryReceiptBody, buildEntryReceiptPreview } from '../_shared/entryReceiptBody.ts';
+import { HOST_CLUB_FALLBACK } from '../_shared/showPublicFacts.ts';
 
 /** What a check or cash entry still owes, in plain words. null for any other payment. */
 export function payAtShowLine(
@@ -15,7 +16,7 @@ export function payAtShowLine(
   clubName: string | undefined
 ): string | null {
   if (method === 'check') {
-    return `Pay at the show: check payable to ${clubName || 'the hosting club'}.`;
+    return `Pay at the show: check payable to ${clubName || HOST_CLUB_FALLBACK}.`;
   }
   if (method === 'cash') return 'Pay at the show: cash, exact amount.';
   return null;

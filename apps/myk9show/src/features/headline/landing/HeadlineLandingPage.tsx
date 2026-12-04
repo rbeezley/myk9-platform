@@ -83,7 +83,7 @@ function HeadlineNav({
       <nav className="hd-nav" aria-label="Show sections">
         <div className="hd-nav-inner">
           <a className="hd-nav-mark" href="#overview">
-            {data.clubName || 'myK9Show'}
+            {data.clubName}
             <span className="mono">{data.showName}</span>
           </a>
           {/* MYK9-633 round 2: dropped the "Enter" section-anchor — it
@@ -152,7 +152,7 @@ function Hero({
         </div>
         <div>
           <div className="l">Where</div>
-          <div className="v">{data.venueName ?? data.venueAddress ?? 'Venue to be announced'}</div>
+          <div className="v">{data.venueName ?? data.venueAddress}</div>
         </div>
         <div>
           <div className="l">Trials</div>

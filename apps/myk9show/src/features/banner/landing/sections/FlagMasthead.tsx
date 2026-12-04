@@ -77,7 +77,7 @@ export function FlagMasthead({
             letterSpacing: '-0.02em',
           }}
         >
-          {clubName || 'Kennel Club'}
+          {clubName}
         </span>
         {/* MYK9-633 round 2: the CTA here lived in the non-sticky masthead,
             so a visitor scrolled past it (or the sticky sub-bar below) had

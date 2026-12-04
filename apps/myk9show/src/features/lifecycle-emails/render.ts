@@ -1,6 +1,7 @@
 import type { LifecycleEmailStepType } from './types';
 import { buildMultiEntryDecisionLines } from './multiEntryDecision';
 import { formatResultsAvailableEmail } from '../../../../../supabase/functions/_shared/resultsAvailableEmail.ts';
+import { showPublicFacts } from '../../../../../supabase/functions/_shared/showPublicFacts.ts';
 
 export interface LifecycleEmailShowContext {
   name: string;
@@ -349,10 +350,8 @@ function buildWarnings(input: LifecycleEmailPreviewInput): string[] {
 function buildShowLine(show: LifecycleEmailShowContext): string | null {
   const parts = [
     formatDateRange(show.startDate, show.endDate),
-    [show.venueName, show.location]
-      .map(value => value?.trim())
-      .filter(Boolean)
-      .join(', '),
+    // MYK9-2635: the venue by the rule every public surface uses.
+    showPublicFacts({ location: show.location, venue_name: show.venueName }, null).venueOneLine,
   ].filter(Boolean);
   return parts.length ? parts.join(' - ') : null;
 }

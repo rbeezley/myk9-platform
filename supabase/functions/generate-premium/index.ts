@@ -11,6 +11,7 @@ import {
   type PremiumOfficialRow,
 } from './showOfficialsRow.ts';
 import { narrativesForResponse } from './premiumNarratives.ts';
+import { premiumPublicFields } from './premiumPublicFields.ts';
 import {
   PREMIUM_JUDGE_ASSIGNMENTS_SELECT,
   premiumTrialJudges,
@@ -82,11 +83,11 @@ handle<GeneratePremiumPayload>(
     // happened above; a miss here is a genuine not-found.
     const { data: show, error: showError } = await userClient
       .from('shows')
-      // venue_name, city and state feed buildPremiumNarratives' venue line (MYK9-2055), not the
-      // printed venue, which is plain location (MYK9-2230).
+      // The venue columns feed showPublicFacts (MYK9-2635): the printed venue and the
+      // narratives' venue line follow the same rule as the public page and the emails.
       .select(
         `
-        id, name, organization, start_date, end_date, location, venue_name, city, state, ${SHOW_STYLE_COLUMN},
+        id, name, organization, start_date, end_date, location, venue_name, address, city, state, zip_code, ${SHOW_STYLE_COLUMN},
         entry_open_date, entry_close_date, entry_open_time, entry_close_time, pre_entry_fee, day_of_show_fee,
         accept_check_payments, accept_cash_payments, max_total_entries, club_id, experience_published_content,
         allow_waitlist, allow_class_changes_after_close,
@@ -221,6 +222,8 @@ handle<GeneratePremiumPayload>(
     }));
 
     const clubData = show.clubs as { name: string; logo_url: string | null } | null;
+    // MYK9-2635: the club and venue every public surface prints (null when unknown).
+    const publicFields = premiumPublicFields(show, clubData);
 
     // Build vetClinic as nested object matching PremiumSupplemental.vetClinic
     const vetClinicName =
@@ -251,7 +254,7 @@ handle<GeneratePremiumPayload>(
         name: show.name,
         startDate: show.start_date,
         endDate: show.end_date,
-        venue: show.location,
+        venue: publicFields.venue,
         entryOpenDate: show.entry_open_date,
         entryCloseDate: show.entry_close_date,
         // MYK9-2678: the clock times and the zone they are read in (the first trial's, else
@@ -277,7 +280,7 @@ handle<GeneratePremiumPayload>(
         withdrawal: buildPremiumWithdrawalRow(show as Record<string, unknown>),
       },
       club: {
-        name: clubData?.name ?? null,
+        name: publicFields.clubName,
         logoUrl: clubData?.logo_url ?? null,
       },
       // From show_officials + people (Step 7b).

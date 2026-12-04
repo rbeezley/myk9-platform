@@ -55,6 +55,8 @@ export default defineConfig({
       '../../supabase/functions/_shared/stepUpReauthParity.test.ts',
       // MYK9-1999: the judge and street address helper, and its parity with the app-tree copy.
       '../../supabase/functions/_shared/exhibitorEmailDetails.test.ts',
+      // MYK9-2635: the show's public facts.
+      '../../supabase/functions/_shared/showPublicFacts.test.ts',
       '../../supabase/functions/_shared/brandedEmail.test.ts',
       '../../supabase/functions/_shared/entryReceiptBody.test.ts',
       '../../supabase/functions/push-trigger-scoring/*.test.ts',

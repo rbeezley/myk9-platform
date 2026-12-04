@@ -13,6 +13,10 @@
 import { stripPlaceholderNarrative } from './premiumNarratives';
 import { printableDayOfFee } from '@/features/_shared/dayOfFee';
 import { buildMonogram } from './premiumMonogram';
+import {
+  publicClubName,
+  VENUE_TO_BE_ANNOUNCED,
+} from '../../../../../supabase/functions/_shared/showPublicFacts.ts';
 import { formatPremiumClassLabel } from './premiumClassLabel';
 import {
   buildCommitteeFacts,
@@ -421,9 +425,9 @@ export function buildPremiumFacts(
     showName: show.name,
     dateRange,
     clubName: club.name,
-    club: club.name ?? 'Host Club',
-    monogram: buildMonogram(club.name ?? 'Host Club'),
-    venue: (show.venue ?? '').trim(),
+    club: publicClubName(club),
+    monogram: buildMonogram(publicClubName(club)),
+    venue: show.venue?.trim() || VENUE_TO_BE_ANNOUNCED,
     startDate: show.startDate,
     fees: {
       preEntry: show.preEntryFee,

@@ -72,7 +72,7 @@ export function StickyNav({
           className="text-sm font-medium tracking-widest uppercase"
           style={{ color: 'var(--hl-ink)', fontFamily: "'EB Garamond', Georgia, serif" }}
         >
-          {clubName || 'Kennel Club'}
+          {clubName}
         </span>
 
         {/* Center: section anchors — hidden on mobile */}

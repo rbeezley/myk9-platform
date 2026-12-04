@@ -29,8 +29,10 @@ export interface ExhibitorResult {
   className: string;
   classLevel: string | null;
   classElement: string | null;
-  resultText: 'Q' | 'NQ' | 'ABS' | 'EX' | 'DQ' | 'WD' | 'pending';
-  resultStatus: ResultStatus;
+  /** MYK9-2766: null while the view withholds the result (scored, class not posted yet). */
+  resultText: 'Q' | 'NQ' | 'ABS' | 'EX' | 'DQ' | 'WD' | 'pending' | null;
+  /** MYK9-2766: null while the view withholds the result (scored, class not posted yet). */
+  resultStatus: ResultStatus | null;
   searchTimeSeconds: number | null;
   totalFaults: number | null;
   finalPlacement: number | null;
@@ -137,8 +139,8 @@ async function fetchExhibitorResults(dogIds: string[]) {
     className: (row.class_name as string) || 'Unknown Class',
     classLevel: row.class_level as string | null,
     classElement: row.class_element as string | null,
-    resultText: row.result_text as ExhibitorResult['resultText'],
-    resultStatus: row.result_status as ResultStatus,
+    resultText: (row.result_text as ExhibitorResult['resultText']) ?? null,
+    resultStatus: (row.result_status as ResultStatus | null) ?? null,
     searchTimeSeconds: row.search_time_seconds as number | null,
     totalFaults: row.total_faults as number | null,
     finalPlacement: row.final_placement as number | null,

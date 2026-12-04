@@ -146,9 +146,9 @@ const PastResultsSection: React.FC<PastResultsSectionProps> = ({
       <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
         {/* Platform results (read-only) */}
         {platformResults.map(result => {
-          // MYK9-263/MYK9-805: placement is withheld until the class is
-          // released, and an unreleased result reads "preliminary" — the same
-          // rule My Shows already enforces, reused rather than re-derived here.
+          // MYK9-263/MYK9-2709: placement is withheld until the class is
+          // posted, and a posted result reads "preliminary" until the judge
+          // initials: the same rule My Shows enforces, reused here.
           const release = deriveResultReleaseDisplay({
             resultsReleasedAt: result.resultsReleasedAt,
             judgeSignedOffAt: result.judgeSignedOffAt,
@@ -174,19 +174,24 @@ const PastResultsSection: React.FC<PastResultsSectionProps> = ({
               </div>
               <div className="myk9-record-content">
                 <div className="myk9-record-meta mb-2">Class: {result.className}</div>
-                <div className="flex gap-2 flex-wrap mb-2">
-                  <ResultBadge resultStatus={result.resultStatus} />
-                  {release.placement != null && (
-                    <span className="px-2 py-1 rounded-full bg-muted text-muted-foreground text-xs font-medium">
-                      #{release.placement}
-                    </span>
-                  )}
-                  {release.isPreliminary && (
-                    <span className="px-2 py-1 rounded-full bg-muted text-muted-foreground text-xs font-medium">
-                      preliminary
-                    </span>
-                  )}
-                </div>
+                {result.resultStatus == null ? (
+                  // MYK9-2766: the view withholds a scored result until its class is posted.
+                  <div className="mb-2 text-sm text-muted-foreground">Results not posted yet</div>
+                ) : (
+                  <div className="flex gap-2 flex-wrap mb-2">
+                    <ResultBadge resultStatus={result.resultStatus} />
+                    {release.placement != null && (
+                      <span className="px-2 py-1 rounded-full bg-muted text-muted-foreground text-xs font-medium">
+                        #{release.placement}
+                      </span>
+                    )}
+                    {release.isPreliminary && (
+                      <span className="px-2 py-1 rounded-full bg-muted text-muted-foreground text-xs font-medium">
+                        preliminary
+                      </span>
+                    )}
+                  </div>
+                )}
                 <div className="myk9-record-meta">
                   {result.showDate ? formatLongDate(result.showDate) : 'Date unavailable'}
                 </div>

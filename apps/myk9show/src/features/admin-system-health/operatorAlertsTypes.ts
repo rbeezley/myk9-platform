@@ -57,6 +57,8 @@ export interface OperatorAlertRow {
   urgent?: boolean | null;
   page_state?: string | null;
   page_attempts?: number | null;
+  /** The database's count of reminder claims; the cap is enforced on this. */
+  reminder_attempts?: number | null;
   paged_at?: string | null;
   reminded_at?: string | null;
   page_detail?: unknown;

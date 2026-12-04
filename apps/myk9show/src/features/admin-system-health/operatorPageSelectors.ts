@@ -16,14 +16,18 @@ function count(detail: unknown, key: string): number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : 0;
 }
 
-function readReminder(detail: unknown): OperatorAlertPage['reminder'] {
+function readReminder(
+  detail: unknown,
+  claims: number | null | undefined
+): OperatorAlertPage['reminder'] {
   const reminder = (detail as { reminder?: unknown } | null)?.reminder;
   if (!reminder || typeof reminder !== 'object' || Array.isArray(reminder)) return null;
   const at = (reminder as { at?: unknown }).at;
   return {
     at: typeof at === 'string' ? at : null,
     accepted: count(reminder, 'accepted'),
-    attempts: count(reminder, 'attempts'),
+    // The row's claim count is what the database caps; the stored result only says what happened.
+    attempts: typeof claims === 'number' && claims >= 0 ? claims : count(reminder, 'attempts'),
   };
 }
 
@@ -71,7 +75,7 @@ export function parseOperatorAlertPage(row: OperatorAlertRow): OperatorAlertPage
     attempts: row.page_attempts ?? 0,
     pagedAt: row.paged_at ?? null,
     remindedAt: row.reminded_at ?? null,
-    reminder: readReminder(detail),
+    reminder: readReminder(detail, row.reminder_attempts),
     accepted: count(detail, 'accepted'),
     failed: count(detail, 'failed'),
     devices: count(detail, 'devices'),

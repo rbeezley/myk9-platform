@@ -138,6 +138,21 @@ describe('pageStatusLine', () => {
     );
   });
 
+  it('takes the reminder try count from the database claim count, not the stored result', () => {
+    // The old worker or a failed result write can leave page_detail behind the claims.
+    const read = (reminderAttempts: number) =>
+      parseOperatorAlertPage(
+        row({
+          urgent: true,
+          page_state: 'paged',
+          reminder_attempts: reminderAttempts,
+          page_detail: { reminder: { at: '2026-11-29T11:58:01Z', accepted: 0, attempts: 1 } },
+        })
+      );
+    expect(read(5)?.reminder?.attempts).toBe(5);
+    expect(pageStatusLine(read(5)!, NOW).text).toContain('Reminder could not be sent');
+  });
+
   it('reads the recorded reminder out of page_detail', () => {
     expect(
       parseOperatorAlertPage(

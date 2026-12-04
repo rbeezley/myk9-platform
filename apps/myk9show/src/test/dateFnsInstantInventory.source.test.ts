@@ -39,8 +39,6 @@ const DECLARED_INSTANT_CALL_SITES: Record<string, string[]> = {
   // encode local midnight, so local rendering round-trips correctly.
   'components/shows/wizard/steps/ReviewStep.tsx': [
     'show.endDate',
-    'show.entryCloseDate',
-    'show.entryOpenDate',
     'show.startDate',
   ],
   // `new Date(now)` — an instant, deliberately rendered in US/Eastern.

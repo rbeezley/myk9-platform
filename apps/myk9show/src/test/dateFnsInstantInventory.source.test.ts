@@ -37,10 +37,7 @@ const DECLARED_INSTANT_CALL_SITES: Record<string, string[]> = {
   // Wizard-local ISO strings built by `date.toISOString()` from a picked
   // local Date (see steps/sections/DatesEntrySection.tsx) — instants that
   // encode local midnight, so local rendering round-trips correctly.
-  'components/shows/wizard/steps/ReviewStep.tsx': [
-    'show.endDate',
-    'show.startDate',
-  ],
+  'components/shows/wizard/steps/ReviewStep.tsx': ['show.endDate', 'show.startDate'],
   // `new Date(now)` — an instant, deliberately rendered in US/Eastern.
   'features/admin-overview/easternDay.ts': ['now'],
   // `new Date()` — the current instant, to derive today's local key.

@@ -131,7 +131,10 @@ export interface ProximitySmsInput {
  */
 export function buildProximitySms(input: ProximitySmsInput): string {
   const dog = toGsm7Safe(input.dogName ?? '') || 'Your dog';
-  const armband = input.armband !== null ? ` (#${input.armband})` : '';
+  // Armband text can be pasted with a typographic dash; clean it like the names so it cannot
+  // flip the message to UCS-2, and leave it out when nothing usable remains.
+  const armbandText = input.armband === null ? '' : toGsm7Safe(String(input.armband));
+  const armband = armbandText ? ` (#${armbandText})` : '';
   const lead =
     input.dogsAhead <= 0
       ? `${dog}${armband} is up next`

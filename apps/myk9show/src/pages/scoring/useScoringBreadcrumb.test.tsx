@@ -45,6 +45,7 @@ describe('useScoringBreadcrumb on a cold replication store', () => {
       trialDate: '2026-05-10',
       showId: 'show-1',
       showName: 'Spring Trial',
+      clubId: 'club-1',
     });
 
     const { result } = renderHook(() => useScoringBreadcrumb('class-1'));

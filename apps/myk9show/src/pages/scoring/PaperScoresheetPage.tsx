@@ -37,7 +37,8 @@ import { cn } from '@/lib/utils';
 import type { ScoringEntry } from './types';
 import type { PaperResult, PaperScoringMode } from './paper-scoring-types';
 import { logger } from '@/services/LoggingService';
-import { getClassShowDeskHref, nextUnscoredAfter } from './paperScoresheetHelpers';
+import { useShowManageGate } from '@/pages/ShowDetailsPage.viewer';
+import { getClassBackHref, nextUnscoredAfter } from './paperScoresheetHelpers';
 import { useDeskMaxTimeGate } from './useDeskMaxTimeGate';
 
 export function PaperScoresheetPage() {
@@ -46,6 +47,7 @@ export function PaperScoresheetPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { user } = useAuthContext();
   const breadcrumb = useScoringBreadcrumb(classId);
+  const canManageShow = useShowManageGate(breadcrumb.clubId);
   const requestedEntryId = searchParams.get('entryId');
   const requestedMode = searchParams.get('mode');
   const appliedRequestRef = useRef<string | null>(null);
@@ -371,7 +373,7 @@ export function PaperScoresheetPage() {
   }
 
   const scoredCount = entries.filter(e => e.isScored).length;
-  const classDetailsHref = getClassShowDeskHref(breadcrumb);
+  const classDetailsHref = getClassBackHref({ ...breadcrumb, canManageShow });
 
   return (
     <div className="flex flex-col h-full">

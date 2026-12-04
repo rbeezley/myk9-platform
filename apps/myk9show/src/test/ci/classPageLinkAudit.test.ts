@@ -60,12 +60,11 @@ const BROWSE_BEFORE_THE_SHOW: Record<string, number> = {
 };
 
 /**
- * Shared components whose staff viewers open the class on Show Desk (MYK9-2669, `isStaff` +
- * `getShowDeskClassHref`); the class-page URL left here is the one an exhibitor or public viewer
- * gets.
+ * The paper scoresheet's back link (MYK9-2669): a viewer who can manage the show opens the class on
+ * Show Desk; a judge who cannot keeps the class page, which this one URL builds.
  */
-const NON_STAFF_FALLBACK: Record<string, number> = {
-  'hooks/useBreadcrumb.ts': 2,
+const NON_MANAGER_FALLBACK: Record<string, number> = {
+  'pages/scoring/paperScoresheetHelpers.ts': 1,
 };
 
 function sourceFiles(dir: string): string[] {
@@ -95,7 +94,7 @@ describe('link audit: who may open the class page (MYK9-1942)', () => {
         ...DESTINATION,
         ...RELEASED_RESULTS,
         ...BROWSE_BEFORE_THE_SHOW,
-        ...NON_STAFF_FALLBACK,
+        ...NON_MANAGER_FALLBACK,
       })
     );
     const problems: string[] = [];

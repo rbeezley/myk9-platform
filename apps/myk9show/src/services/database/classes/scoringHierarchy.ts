@@ -28,6 +28,7 @@ export interface ScoringHierarchy {
   trialDate: string | undefined;
   showId: string | undefined;
   showName: string | undefined;
+  clubId: string | undefined;
 }
 
 interface TrialEmbed {
@@ -36,7 +37,7 @@ interface TrialEmbed {
   trial_number: string | number | null;
   show_id: string | null;
   date: string | null;
-  shows: { id: string | null; name: string | null } | null;
+  shows: { id: string | null; name: string | null; club_id: string | null } | null;
 }
 
 /** Breadcrumb trial label: the stored trial name, trial_number as-is as fallback (MYK9-704). */
@@ -51,7 +52,7 @@ export async function fetchScoringHierarchy(classId: string): Promise<ScoringHie
   const { data, error } = await supabase
     .from('classes')
     .select(
-      'id, name, trial_id, trial:trials(id, name, trial_number, show_id, date, shows(id, name))'
+      'id, name, trial_id, trial:trials(id, name, trial_number, show_id, date, shows(id, name, club_id))'
     )
     .eq('id', classId)
     .maybeSingle();
@@ -77,5 +78,6 @@ export async function fetchScoringHierarchy(classId: string): Promise<ScoringHie
     trialDate: trial?.date ?? undefined,
     showId: trial?.show_id ?? show?.id ?? undefined,
     showName: show?.name ?? undefined,
+    clubId: show?.club_id ?? undefined,
   };
 }

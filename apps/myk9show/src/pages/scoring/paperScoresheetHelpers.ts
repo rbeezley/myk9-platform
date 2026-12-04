@@ -3,21 +3,25 @@ import { sortByExhibitorOrder } from './paper-scoring-types';
 import type { ScoringEntry } from './types';
 
 /**
- * Where "back to the class" goes from the paper scoresheet: the class on Show Desk, on its day
- * (MYK9-2669). Only staff reach this page, and a class has one home for staff. Until the show is
- * known there is nothing to link to, so the caller falls back to history.
+ * Where "back to the class" goes from the paper scoresheet (MYK9-2669). A viewer who can manage
+ * the show gets the class on Show Desk, on its trial day. A judge who cannot open the desk, or a
+ * scorer whose show is not resolved yet, keeps the class page, which `ClassDetailsRedirect`
+ * resolves on its own.
  */
-export function getClassShowDeskHref({
+export function getClassBackHref({
   showId,
   classId,
   trialDate,
+  canManageShow,
 }: {
   showId?: string | undefined;
   classId?: string | undefined;
   trialDate?: string | undefined;
+  canManageShow: boolean;
 }): string | null {
-  if (!classId || !showId) return null;
-  return getShowDeskClassHref({ showId, classId, day: trialDate });
+  if (!classId) return null;
+  if (canManageShow && showId) return getShowDeskClassHref({ showId, classId, day: trialDate });
+  return `/classes/${classId}`;
 }
 
 /** The next dog to score after `from`, in exhibitor order. */

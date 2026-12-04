@@ -14,6 +14,14 @@ import type { ScoringEntry } from './types';
  */
 const rows = vi.hoisted(() => ({ list: [] as unknown[] }));
 const gate = vi.hoisted(() => ({ blocking: false, reopen: vi.fn() }));
+const manage = vi.hoisted(() => ({ clubIds: [] as (string | undefined)[], allowed: true }));
+
+vi.mock('@/pages/ShowDetailsPage.viewer', () => ({
+  useShowManageGate: (clubId: string | undefined) => {
+    manage.clubIds.push(clubId);
+    return manage.allowed;
+  },
+}));
 
 vi.mock('./useDeskMaxTimeGate', () => ({
   useDeskMaxTimeGate: () => ({ blocking: gate.blocking, dialog: null, reopen: gate.reopen }),
@@ -25,6 +33,7 @@ vi.mock('./useScoringBreadcrumb', () => ({
     trialId: 'trial-1',
     classId: 'class-1',
     showName: 'Spring Show',
+    clubId: 'club-1',
     trialLabel: 'Trial 1',
     trialDate: '2026-05-10',
   }),
@@ -115,6 +124,8 @@ const fromShowDesk = getCockpitPaperScoringHref({ classId: 'class-1', returnTo: 
 describe('PaperScoresheetPage remembered view (MYK9-1906)', () => {
   beforeEach(() => {
     localStorage.clear();
+    manage.allowed = true;
+    manage.clubIds = [];
     rows.list = [dog('e1', 'Willow', 1), dog('e2', 'Cooper', 2)];
   });
 
@@ -173,6 +184,14 @@ describe('PaperScoresheetPage back link (MYK9-1907)', () => {
     expect((await screen.findByTestId('location')).textContent).toBe(
       '/shows/show-1?day=2026-05-10&focus=class-1'
     );
+  });
+
+  it('a scorer who cannot manage the show keeps the class page', async () => {
+    manage.allowed = false;
+    renderPage('/scoring/classes/class-1/entries');
+    fireEvent.click(await screen.findByRole('button', { name: /Back to Class/ }));
+    expect((await screen.findByTestId('location')).textContent).toBe('/classes/class-1');
+    expect(manage.clubIds).toContain('club-1');
   });
 
   it('refuses a returnTo that is not a Show Desk address', async () => {

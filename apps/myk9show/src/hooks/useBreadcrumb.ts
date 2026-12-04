@@ -3,8 +3,6 @@ import type { Show } from '@/types/show-types';
 import type { Trial } from '@/components/trials/types/trial.types';
 import type { User } from '@/types/user-types';
 import { getDogDisplayName, type Dog } from '@/types/dog-types';
-import { getClassDetailHref } from '@/utils/classDetailHref';
-import { getShowDeskClassHref } from '@/features/show-map/cockpit/cockpitRoutes';
 import { crumbFor, type Crumb } from '@/components/common/breadcrumbCrumb';
 
 /** Every crumb but the current page carries a destination; the type requires it (MYK9-2489). */
@@ -12,29 +10,14 @@ type BreadcrumbItem = Crumb;
 
 interface UseBreadcrumbProps {
   currentPage:
-    | 'club'
-    | 'show'
-    | 'trial'
-    | 'class'
-    | 'entries'
-    | 'my-entries'
-    | 'people'
-    | 'person'
-    | 'dogs'
-    | 'dog';
+    'club' | 'show' | 'trial' | 'entries' | 'my-entries' | 'people' | 'person' | 'dogs' | 'dog';
   club?: { id: string; name: string } | undefined; // Club type
   show?: Show | undefined;
   trial?: Trial | undefined;
-  classId?: string | undefined;
-  className?: string | undefined;
   person?: User | undefined;
   dog?: Dog | undefined;
   fromPerson?: User | undefined; // When viewing a dog from a person's page
   fromDog?: Dog | undefined; // When viewing a person from a dog's page
-  /** Staff run a class from Show Desk (MYK9-2669); everyone else keeps the class page. */
-  isStaff?: boolean | undefined;
-  /** The class's trial date (YYYY-MM-DD); Show Desk needs it to focus the class. */
-  classDay?: string | null | undefined;
 }
 
 export const useBreadcrumb = ({
@@ -42,14 +25,10 @@ export const useBreadcrumb = ({
   club,
   show,
   trial,
-  classId,
-  className,
   person,
   dog,
   fromPerson,
   fromDog,
-  isStaff = false,
-  classDay,
 }: UseBreadcrumbProps): BreadcrumbItem[] => {
   return useMemo(() => {
     const items: BreadcrumbItem[] = [];
@@ -79,23 +58,6 @@ export const useBreadcrumb = ({
           `/trials/${trial.id}`,
           currentPage === 'trial',
           trial.id
-        )
-      );
-    }
-
-    // Add Class level
-    if (classId && className) {
-      items.push(
-        crumbFor(
-          className,
-          isStaff && show
-            ? getShowDeskClassHref({ showId: show.id, classId, day: classDay })
-            : // The one class-detail URL; the legacy /classes/:id redirect only when a show or trial is missing.
-              show && trial
-              ? getClassDetailHref(show.id, trial.id, classId)
-              : `/classes/${classId}`,
-          currentPage === 'class',
-          classId
         )
       );
     }
@@ -202,20 +164,7 @@ export const useBreadcrumb = ({
     }
 
     return items;
-  }, [
-    currentPage,
-    club,
-    show,
-    trial,
-    classId,
-    className,
-    person,
-    dog,
-    fromPerson,
-    fromDog,
-    isStaff,
-    classDay,
-  ]);
+  }, [currentPage, club, show, trial, person, dog, fromPerson, fromDog]);
 };
 
 export default useBreadcrumb;

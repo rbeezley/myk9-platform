@@ -1,15 +1,29 @@
 import { describe, expect, it } from 'vitest';
-import { getClassShowDeskHref } from './paperScoresheetHelpers';
+import { getClassBackHref } from './paperScoresheetHelpers';
 
-describe('getClassShowDeskHref (MYK9-2669)', () => {
-  it('opens the class on Show Desk, on its trial day', () => {
+describe('getClassBackHref (MYK9-2669)', () => {
+  it('opens the class on Show Desk, on its trial day, for a show manager', () => {
     expect(
-      getClassShowDeskHref({ showId: 'show-1', classId: 'class-1', trialDate: '2026-05-10' })
+      getClassBackHref({
+        showId: 'show-1',
+        classId: 'class-1',
+        trialDate: '2026-05-10',
+        canManageShow: true,
+      })
     ).toBe('/shows/show-1?day=2026-05-10&focus=class-1');
   });
 
-  it('has no link until the show and class are known', () => {
-    expect(getClassShowDeskHref({ classId: 'class-1' })).toBeNull();
-    expect(getClassShowDeskHref({ showId: 'show-1' })).toBeNull();
+  it('keeps the class page for a scorer who cannot manage the show', () => {
+    expect(getClassBackHref({ showId: 'show-1', classId: 'class-1', canManageShow: false })).toBe(
+      '/classes/class-1'
+    );
+  });
+
+  it('keeps the class page while the show is not resolved', () => {
+    expect(getClassBackHref({ classId: 'class-1', canManageShow: true })).toBe('/classes/class-1');
+  });
+
+  it('has no link without a class', () => {
+    expect(getClassBackHref({ showId: 'show-1', canManageShow: true })).toBeNull();
   });
 });

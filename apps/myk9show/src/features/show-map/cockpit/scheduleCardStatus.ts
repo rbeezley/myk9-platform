@@ -28,15 +28,18 @@ function classChecklistItems(cls: SecretaryCockpitClass): ClassChecklistItem[] {
     scoredCount: cls.scoredCount ?? null,
     wrapUpStatus: cls.wrapUpStatus ?? null,
     registryId: cls.registryId ?? null,
+    resultsReleasedAt: cls.resultsReleasedAt ?? null,
+    judgeSignedOffAt: cls.judgeSignedOffAt ?? null,
     paperwork: cls.paperwork,
   });
 }
 
 /** What the secretary does next for a step that is not done, in the verb the checklist uses. */
-const NEXT_STEP: Record<string, string> = {
-  'results-sheet': 'preliminary results',
-  'result-labels': 'result labels',
-};
+function nextStepNoun(item: ClassChecklistItem): string | undefined {
+  if (item.id === 'results-sheet') return item.label.toLowerCase();
+  if (item.id === 'result-labels') return 'result labels';
+  return undefined;
+}
 
 /**
  * Once a class is complete only the after-scoring steps are next: a check-in sheet nobody printed
@@ -46,7 +49,7 @@ function nextStepAfterScoring(items: readonly ClassChecklistItem[]): string | nu
   for (const item of items) {
     if (item.state !== 'todo' && item.state !== 'reprint') continue;
     if (item.id === 'judge-signature') return 'Waiting on judge signature';
-    const noun = NEXT_STEP[item.id];
+    const noun = nextStepNoun(item);
     if (noun) return `${item.state === 'reprint' ? 'Reprint' : 'Print'} ${noun}`;
   }
   return null;

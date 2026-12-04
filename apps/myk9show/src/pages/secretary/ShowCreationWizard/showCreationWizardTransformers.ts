@@ -4,7 +4,11 @@
 
 import type { Show } from '@/types/show-types';
 import { toLocalDateOnly } from '@/utils/date-format';
-import { entryPickDay } from '@/features/_shared/entryWindowPick';
+import {
+  entryPickDay,
+  withoutUneditedEntryWindow,
+  type EntryWindowFields,
+} from '@/features/_shared/entryWindowPick';
 import type { ShowInput } from '@/store/showStore';
 import type { ClassData } from '@/components/classes/types/classTypes';
 import { resolvePremiumStyle, type PremiumStyle } from '@/types/premium-types';
@@ -195,6 +199,27 @@ export function createClassDataFromWizard(
   });
 
   return classes;
+}
+
+/**
+ * What an edit-mode save writes over the existing show. Never `status`: the Review buttons carry
+ * a CREATE-time status ("Add Trials (Unpublished)") that would silently unpublish a live show.
+ * Never `style`: the draft does not carry it, so the backfilled default would reset the club's
+ * premium style. Never `onlineEntriesEnabled` (MYK9-979): RPC-owned and always on (MYK9-2164).
+ * The entry window only where the secretary changed it from `entryWindowAsOpened` (MYK9-2679),
+ * so an opening another device moved before this Save is not written back.
+ */
+export function wizardEditShowUpdates(
+  show: Show,
+  entryWindowAsOpened: EntryWindowFields | null
+): Omit<ShowInput, 'status' | 'style' | 'onlineEntriesEnabled'> {
+  const {
+    status: _status,
+    style: _style,
+    onlineEntriesEnabled: _onlineEntries,
+    ...updates
+  } = showToShowInput(show);
+  return withoutUneditedEntryWindow(updates, entryWindowAsOpened);
 }
 
 /**

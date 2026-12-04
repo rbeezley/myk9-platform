@@ -4,7 +4,7 @@ import { trialStartTimeIssues, trialStartTimeMessage } from '@/components/trials
  */
 import type { EditMode } from './show-creation-wizard-types';
 import { toLocalDateOnly } from '@/utils/date-format';
-import { entryPick, entryPicksOutOfOrder } from '@/features/_shared/entryWindowPick';
+import { entryPick, entryTimeOrderError } from '@/features/_shared/entryWindowPick';
 import type { WizardTrialView } from '@/utils/wizardTrialNames';
 import {
   InvalidWizardClassConfigurationError,
@@ -171,12 +171,12 @@ export function getShowDetailsValidationIssues(
   const open = entryPick(show.entryOpenDate, show.entryOpenTime, 'open');
   const closePick = entryPick(show.entryCloseDate, show.entryCloseTime, 'close');
   const close = closePick?.day ?? '';
+  const timeOrder = entryTimeOrderError(show);
 
   if (start && end && start > end) add(SHOW_FIELD.dates, 'End date must be on or after start date');
   if (open && closePick && open.day > closePick.day)
     add(SHOW_FIELD.entryPeriod, 'Entry close date must be on or after entry open date');
-  else if (open && closePick && entryPicksOutOfOrder(open, closePick))
-    add(SHOW_FIELD.entryPeriod, 'Entry close time must be on or after the entry open time');
+  else if (timeOrder) add(SHOW_FIELD.entryPeriod, timeOrder);
   if (close && start && close > start)
     add(SHOW_FIELD.entryPeriod, 'Entry close date must be on or before the show start date');
 

@@ -16,6 +16,7 @@ import { getShowEditHref } from '@/components/shows/showEditRoutes';
 import type { ShowExperienceSnapshot } from '@/features/experience/experienceSnapshot';
 import type { GeneratedPremium, PremiumStyle } from '@/types/premium-types';
 import { normalizeEntryLimit } from '@/features/premium/premiumEntryLimit';
+import { getEntryWindowTimezone } from '@/utils/entryWindowDate';
 import { usePremiumFacts } from '@/features/premium/usePremiumFacts';
 import { usePremiumDraftCache } from '@/features/premium/premiumDraftCache';
 import { hasUnsavedNarrativeInputs } from '@/features/premium/premiumNarrativeInputs';
@@ -290,6 +291,8 @@ function buildLocalPremiumDraft(
       entryCloseDate: data.entryCloseDate || null,
       entryOpenTime: data.entryOpenTime || null,
       entryCloseTime: data.entryCloseTime || null,
+      // MYK9-2679: the zone the times print in, the first trial's (getTrialTimezone), as the server.
+      entryWindowTimeZone: getEntryWindowTimezone(data.trials),
       preEntryFee: currencyToNumber(data.preEntryFee),
       dayOfFee: currencyToNumber(data.dayOfShowFee),
       acceptChecks: Boolean(data.acceptCheckPayments),

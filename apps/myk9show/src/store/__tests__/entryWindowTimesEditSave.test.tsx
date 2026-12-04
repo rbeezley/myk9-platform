@@ -27,8 +27,8 @@ import {
 import { ShowEditBasicInfoTab } from '@/components/panels/edit/ShowEditBasicInfoTab';
 import { buildEditModeDraft } from '@/pages/secretary/ShowCreationWizard/buildEditModeDraft';
 import {
-  showToShowInput,
   transformWizardDataToShow,
+  wizardEditShowUpdates,
 } from '@/pages/secretary/ShowCreationWizard/showCreationWizardTransformers';
 import { createWizardTrialView } from '@/utils/wizardTrialNames';
 import type { ReplicatedShow } from '@/services/replication/replicatedShowTypes';
@@ -223,14 +223,10 @@ describe('a close-only edit of the entry window (MYK9-2679)', () => {
       { showId: SHOW, mode: 'edit-show' } as never,
       createWizardTrialView([], [])
     );
-    // The save path in useShowCreationWizardActions: never status, style or online entries.
-    const {
-      status: _status,
-      style: _style,
-      onlineEntriesEnabled: _online,
-      ...editUpdates
-    } = showToShowInput(wizardShow);
-    await useShowStore.getState().updateShow(SHOW, editUpdates);
+    // The save path in useShowCreationWizardActions.
+    await useShowStore
+      .getState()
+      .updateShow(SHOW, wizardEditShowUpdates(wizardShow, draft.editBaselineEntryWindow));
 
     const queued = await queuedUpdate();
     expect(queued).toMatchObject({ entry_close_time: '17:00' });
@@ -241,5 +237,47 @@ describe('a close-only edit of the entry window (MYK9-2679)', () => {
     const server = await serverMovesOpeningThenReplay();
     expect(server).toMatchObject({ entry_open_time: '09:15:00', entry_close_time: '17:00' });
     await expectFreshSyncReopensBothTimes(server);
+  });
+
+  it("the wizard's edit save leaves alone an opening that replicated in before Save", async () => {
+    const editMode = { showId: SHOW, mode: 'add-trials' } as never;
+    const draft = buildEditModeDraft({
+      editMode,
+      existingShow: await openStoreShow(),
+      showTrials: [],
+      existingClasses: [],
+      people: [],
+    });
+    // Another secretary moves the opening to 9:15 AM; this device receives it while the draft is
+    // open, so the store copy the save compares against already holds it.
+    await shows.set(
+      SHOW,
+      toLocalRow(serverShow({ entry_open_time: '09:15:00', version: 4 })),
+      false,
+      undefined,
+      4
+    );
+    await openStoreShow();
+
+    const wizardShow = transformWizardDataToShow(
+      { ...draft.show, entryCloseTime: '17:00', acceptCheckPayments: false },
+      [],
+      {},
+      [],
+      'draft',
+      editMode,
+      createWizardTrialView([], [])
+    );
+    await useShowStore
+      .getState()
+      .updateShow(SHOW, wizardEditShowUpdates(wizardShow, draft.editBaselineEntryWindow));
+
+    const queued = await queuedUpdate();
+    expect(queued).toMatchObject({ entry_close_time: '17:00' });
+    expect(queued).not.toHaveProperty('entry_open_time');
+    expect((await shows.getReplicatedRow(SHOW))!.data).toMatchObject({
+      entryOpenTime: '09:15:00',
+      entryCloseTime: '17:00',
+    });
   });
 });

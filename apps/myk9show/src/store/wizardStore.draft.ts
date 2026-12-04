@@ -12,6 +12,7 @@ export type PersistedWizardDraft = Pick<
   | 'judgeAssignments'
   | 'judgeDetails'
   | 'editBaselineJudgeIds'
+  | 'editBaselineEntryWindow'
 >;
 
 export function pickPersistedDraft(state: WizardState): PersistedWizardDraft {
@@ -26,6 +27,7 @@ export function pickPersistedDraft(state: WizardState): PersistedWizardDraft {
     // Kept with the draft it describes: a draft restored without it could only
     // add judges, never remove them.
     editBaselineJudgeIds: state.editBaselineJudgeIds,
+    editBaselineEntryWindow: state.editBaselineEntryWindow,
   };
 }
 

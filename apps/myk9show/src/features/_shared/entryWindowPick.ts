@@ -88,3 +88,57 @@ export function formatEntryPick(
 export function entryPicksOutOfOrder(open: EntryWindowPick, close: EntryWindowPick): boolean {
   return `${open.day}T${open.time}` > `${close.day}T${close.time}`;
 }
+
+/** The words the wizard and Edit Show use for a same-day window that opens after it closes. */
+export const ENTRY_TIME_ORDER_MESSAGE = 'Entry close time must be on or after the entry open time';
+
+/** The entry fields of a show, a draft or a form, as stored or picked. */
+export interface EntryWindowFields {
+  entryOpenDate?: string | null | undefined;
+  entryOpenTime?: string | null | undefined;
+  entryCloseDate?: string | null | undefined;
+  entryCloseTime?: string | null | undefined;
+}
+
+const ENTRY_WINDOW_FIELDS = [
+  'entryOpenDate',
+  'entryOpenTime',
+  'entryCloseDate',
+  'entryCloseTime',
+] as const;
+
+/**
+ * ENTRY_TIME_ORDER_MESSAGE when both ends fall on one day and the opening time is after the
+ * closing time, else null. Ends on different days are the date check's to judge.
+ */
+export function entryTimeOrderError(window: EntryWindowFields): string | null {
+  const open = entryPick(window.entryOpenDate, window.entryOpenTime, 'open');
+  const close = entryPick(window.entryCloseDate, window.entryCloseTime, 'close');
+  return open && close && open.day === close.day && entryPicksOutOfOrder(open, close)
+    ? ENTRY_TIME_ORDER_MESSAGE
+    : null;
+}
+
+/** The entry fields alone, as a draft opened with them. */
+export function entryWindowFieldsOf(window: EntryWindowFields): EntryWindowFields {
+  const fields: EntryWindowFields = {};
+  for (const field of ENTRY_WINDOW_FIELDS) fields[field] = window[field];
+  return fields;
+}
+
+/**
+ * `updates` without the entry fields that still hold what the draft opened with, so a save that
+ * left them alone never writes the opened value over a change that replicated in since. With no
+ * snapshot of the draft as opened, every field goes.
+ */
+export function withoutUneditedEntryWindow<T extends object>(
+  updates: T,
+  asOpened: EntryWindowFields | null | undefined
+): T {
+  if (!asOpened) return updates;
+  const kept = { ...updates } as Record<string, unknown>;
+  for (const field of ENTRY_WINDOW_FIELDS) {
+    if ((kept[field] ?? '') === (asOpened[field] ?? '')) delete kept[field];
+  }
+  return kept as T;
+}

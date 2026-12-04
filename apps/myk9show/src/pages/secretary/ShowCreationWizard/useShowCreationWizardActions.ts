@@ -28,6 +28,7 @@ import { useClassStoreCompat } from '@/hooks/useClassStoreCompat';
 import {
   createClassDataFromWizard,
   showToShowInput,
+  wizardEditShowUpdates,
   transformWizardDataToShow,
 } from './showCreationWizardTransformers';
 import { grantShowOfficials, officialsDeferredOfflineMessage } from './grantShowOfficials';
@@ -325,21 +326,11 @@ export function useShowCreationWizardActions({
         // Save to show store and get the real DB UUID back
         let savedShow: Show;
         if (editMode?.showId) {
-          // Never send `status` in edit mode: the Review buttons carry a
-          // CREATE-time status ("Add Trials (Unpublished)"), which would
-          // silently unpublish a live show whose entries are already open.
-          // `style` goes the same way as `status`: the draft doesn't carry it,
-          // so ensureShowDefaults backfills the DEFAULT and the write would
-          // reset a club's chosen premium style on the first "Add Trials".
-          // `onlineEntriesEnabled` likewise (MYK9-979): the column is RPC-owned and always on
-          // (MYK9-2164), so it is never written from a draft that may only hold a guess.
-          const {
-            status: _wizardStatus,
-            style: _wizardStyle,
-            onlineEntriesEnabled: _wizardOnlineEntries,
-            ...editUpdates
-          } = showToShowInput(wizardShow);
-          const updated = await updateShow(editMode.showId, editUpdates);
+          // Never status, style or online entries; the entry window only where it was edited.
+          const updated = await updateShow(
+            editMode.showId,
+            wizardEditShowUpdates(wizardShow, useWizardStore.getState().editBaselineEntryWindow)
+          );
           // null = show absent from the store (the cold-store case the wizard
           // now gates). Falling back to `wizardShow` toasted "saved
           // successfully" for a write that never happened.

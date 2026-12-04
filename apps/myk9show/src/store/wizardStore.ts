@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { DEFAULT_PREMIUM_STYLE, type PremiumStyle } from '@/types/premium-types';
 import { resolveBrowserTrialTimezone } from '@/features/registries';
+import type { EntryWindowFields } from '@/features/_shared/entryWindowPick';
 import { defaultTrialType } from './wizardStore.trialType';
 import { stepTransitionPatch } from './wizardStore.stepTransition';
 import { migrateWizardState, WIZARD_STORE_VERSION } from './wizardStore.migrations';
@@ -39,6 +40,8 @@ export interface WizardState {
    * is not "removed". Null outside edit mode (a new show only adds).
    */
   editBaselineJudgeIds: string[] | null;
+  /** Edit mode only: the entry window the draft was built from; the save writes what differs. */
+  editBaselineEntryWindow: EntryWindowFields | null;
   /**
    * Transient (never persisted): how many trial dates the last realignment
    * moved, shown once on the trial step and cleared when the user leaves it or
@@ -189,6 +192,7 @@ const initialState: WizardState = {
   cloneGeneration: 0,
   suggestedShowName: null,
   editBaselineJudgeIds: null,
+  editBaselineEntryWindow: null,
   trialsMovedCount: 0,
   parkedCreateDraft: null,
   parkedSuggestedShowName: null,

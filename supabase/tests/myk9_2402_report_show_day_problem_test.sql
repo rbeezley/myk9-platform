@@ -554,19 +554,23 @@ $$;
 UPDATE public.trials SET deleted_at = NULL WHERE id = '00000000-0000-0000-0000-0000002402e1';
 UPDATE public.ringside_containment
    SET state = 'armed', tripped_at = NULL, trip_conflict_delta = NULL, trip_reason = NULL;
+-- Scoring classes run (as 1863's fixture): a manual status keeps the recompute from re-deriving it.
+UPDATE public.classes SET status = 'in_progress', status_source = 'manual'
+ WHERE id IN ('00000000-0000-0000-0000-0000002402f1', '00000000-0000-0000-0000-0000002402f2');
 INSERT INTO public.dogs (id, name, call_name, breed) VALUES
-  ('00000000-0000-0000-0000-0000002402aa1', 'MYK9-2402 Dog One', 'One', 'Beagle'),
-  ('00000000-0000-0000-0000-0000002402aa2', 'MYK9-2402 Dog Two', 'Two', 'Beagle');
-ALTER TABLE public.entries DISABLE TRIGGER trg_entries_require_dog_registration;
+  ('00000000-0000-0000-0000-0000002402a5', 'MYK9-2402 Dog One', 'One', 'Beagle'),
+  ('00000000-0000-0000-0000-0000002402a6', 'MYK9-2402 Dog Two', 'Two', 'Beagle');
+INSERT INTO public.dog_registrations (dog_id, organization, registration_number, is_primary) VALUES
+  ('00000000-0000-0000-0000-0000002402a5', 'AKC', 'SR2402001', true),
+  ('00000000-0000-0000-0000-0000002402a6', 'AKC', 'SR2402002', true);
 INSERT INTO public.entries (id, dog_id, class_id, show_id, trial_id, entry_status, armband, run_order, check_in_status)
 VALUES
-  ('00000000-0000-0000-0000-0000002402ee1', '00000000-0000-0000-0000-0000002402aa1',
+  ('00000000-0000-0000-0000-0000002402e5', '00000000-0000-0000-0000-0000002402a5',
    '00000000-0000-0000-0000-0000002402f1', '00000000-0000-0000-0000-0000002402d1',
    '00000000-0000-0000-0000-0000002402e1', 'confirmed', '1', 1, 'no-status'),
-  ('00000000-0000-0000-0000-0000002402ee2', '00000000-0000-0000-0000-0000002402aa2',
+  ('00000000-0000-0000-0000-0000002402e6', '00000000-0000-0000-0000-0000002402a6',
    '00000000-0000-0000-0000-0000002402f2', '00000000-0000-0000-0000-0000002402d1',
    '00000000-0000-0000-0000-0000002402e1', 'confirmed', '2', 1, 'no-status');
-ALTER TABLE public.entries ENABLE TRIGGER trg_entries_require_dog_registration;
 
 -- Check in, then score: 'ok', or the SQLSTATE and message of the refusal.
 CREATE FUNCTION pg_temp.try_score(p_entry uuid) RETURNS text LANGUAGE plpgsql AS $$
@@ -596,22 +600,22 @@ GRANT EXECUTE ON FUNCTION pg_temp.try_score(uuid), pg_temp.try_report() TO authe
 SELECT pg_temp.act_as('00000000-0000-0000-0000-0000002402b5');
 SET LOCAL ROLE authenticated;
 INSERT INTO myk9_2402_report VALUES
-  ('k_f2', pg_temp.try_score('00000000-0000-0000-0000-0000002402ee2')),
-  ('k_f1', pg_temp.try_score('00000000-0000-0000-0000-0000002402ee1'));
+  ('k_f2', pg_temp.try_score('00000000-0000-0000-0000-0000002402e6')),
+  ('k_f1', pg_temp.try_score('00000000-0000-0000-0000-0000002402e5'));
 RESET ROLE;
 -- J (F1): scores F1's entry, refused on F2's.
 SELECT pg_temp.act_as('00000000-0000-0000-0000-0000002402b3');
 SET LOCAL ROLE authenticated;
 INSERT INTO myk9_2402_report VALUES
-  ('j_f1', pg_temp.try_score('00000000-0000-0000-0000-0000002402ee1')),
-  ('j_f2', pg_temp.try_score('00000000-0000-0000-0000-0000002402ee2'));
+  ('j_f1', pg_temp.try_score('00000000-0000-0000-0000-0000002402e5')),
+  ('j_f2', pg_temp.try_score('00000000-0000-0000-0000-0000002402e6'));
 RESET ROLE;
 -- N (no assignment): refused on both entries and by the report.
 SELECT pg_temp.act_as('00000000-0000-0000-0000-0000002402b2');
 SET LOCAL ROLE authenticated;
 INSERT INTO myk9_2402_report VALUES
-  ('n_f1', pg_temp.try_score('00000000-0000-0000-0000-0000002402ee1')),
-  ('n_f2', pg_temp.try_score('00000000-0000-0000-0000-0000002402ee2')),
+  ('n_f1', pg_temp.try_score('00000000-0000-0000-0000-0000002402e5')),
+  ('n_f2', pg_temp.try_score('00000000-0000-0000-0000-0000002402e6')),
   ('n_report', pg_temp.try_report());
 RESET ROLE;
 -- N now holds a trial-only assignment (no class, no show_id): still refused by both.
@@ -621,17 +625,9 @@ VALUES ('00000000-0000-0000-0000-0000002402a2', NULL, '00000000-0000-0000-0000-0
 SELECT pg_temp.act_as('00000000-0000-0000-0000-0000002402b2');
 SET LOCAL ROLE authenticated;
 INSERT INTO myk9_2402_report VALUES
-  ('n_trial_f1', pg_temp.try_score('00000000-0000-0000-0000-0000002402ee1')),
+  ('n_trial_f1', pg_temp.try_score('00000000-0000-0000-0000-0000002402e5')),
   ('n_trial_report', pg_temp.try_report());
 RESET ROLE;
--- K's class F2 is soft-deleted: K can no longer score it through ringside_update_entry.
-UPDATE public.classes SET deleted_at = now() WHERE id = '00000000-0000-0000-0000-0000002402f2';
-SELECT pg_temp.act_as('00000000-0000-0000-0000-0000002402b5');
-SET LOCAL ROLE authenticated;
-INSERT INTO myk9_2402_report VALUES
-  ('k_f2_deleted', pg_temp.try_score('00000000-0000-0000-0000-0000002402ee2'));
-RESET ROLE;
-
 DO $$
 DECLARE
   v_step text;
@@ -642,7 +638,7 @@ BEGIN
         v_step, (SELECT value FROM myk9_2402_report WHERE step = v_step);
     END IF;
   END LOOP;
-  FOREACH v_step IN ARRAY ARRAY['k_f1', 'j_f2', 'n_f1', 'n_f2', 'n_trial_f1', 'k_f2_deleted'] LOOP
+  FOREACH v_step IN ARRAY ARRAY['k_f1', 'j_f2', 'n_f1', 'n_f2', 'n_trial_f1'] LOOP
     IF (SELECT value FROM myk9_2402_report WHERE step = v_step)
        NOT LIKE '42501:Not authorized to update entry %' THEN
       RAISE EXCEPTION 'FAIL MYK9-2402: % was not refused by ringside_update_entry: %',
@@ -655,7 +651,7 @@ BEGIN
         v_step, (SELECT value FROM myk9_2402_report WHERE step = v_step);
     END IF;
   END LOOP;
-  RAISE NOTICE 'PASS MYK9-2402 the shared judge predicate: class-scoped for scoring (a deleted class refuses), show-wide for the report, no trial-only grant';
+  RAISE NOTICE 'PASS MYK9-2402 the shared judge predicate: class-scoped for scoring, show-wide for the report, no trial-only grant';
 END;
 $$;
 

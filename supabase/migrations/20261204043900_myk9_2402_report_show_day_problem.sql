@@ -47,8 +47,8 @@ CREATE UNIQUE INDEX operator_alerts_show_day_problem_key_idx
 --   * the caller is resolved from auth.uid() to a person (never people.id = auth.uid()); no person,
 --     no judge. The argument is not a person, so the helper cannot be used to probe someone else.
 --   * an assignment counts when it is invited or confirmed.
---   * p_class_id given (a score write): an assignment to exactly that class, which must be live
---     with a live trial (a soft-deleted class or trial refuses scoring too).
+--   * p_class_id given (a score write): an assignment to exactly that class, with no live-parent
+--     check, exactly the old ringside_update_entry predicate.
 --   * p_class_id NULL (a show-wide question, the problem report): an assignment to a class of a
 --     trial of the show (class-only assignments carry no show_id, which
 --     get_my_judge_assigned_show_ids() skips) or an assignment that names the show. A trial-only
@@ -80,13 +80,9 @@ BEGIN
     RETURN EXISTS (
       SELECT 1
         FROM public.judge_assignments ja
-        JOIN public.classes c ON c.id = ja.class_id
-        JOIN public.trials t ON t.id = c.trial_id
        WHERE ja.person_id = v_person_id
          AND ja.class_id = p_class_id
          AND ja.status IN ('confirmed', 'invited')
-         AND c.deleted_at IS NULL
-         AND t.deleted_at IS NULL
     );
   END IF;
 
@@ -248,7 +244,7 @@ BEGIN
     OR public.is_club_admin(v_club_id);
 
   -- The shared judge predicate (private.can_judge_score_show): an invited or confirmed
-  -- assignment to exactly this live class, resolved from auth.uid() as above.
+  -- assignment to exactly this class, resolved from auth.uid() as above.
   -- A classless entry grants nothing (the show-wide branch of the helper is for reports only).
   v_is_assigned_judge := v_caller_person_id IS NOT NULL
     AND v_class_id IS NOT NULL

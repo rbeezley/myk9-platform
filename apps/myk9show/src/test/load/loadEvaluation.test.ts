@@ -228,7 +228,7 @@ describe('load result evaluation', () => {
       observation.errorRate = 0.5;
       const evaluation = evaluateLoadResult(G9_NORMAL_SCENARIO, observation);
       expect(evaluation.verdict).toBe('fail');
-      expect(evaluation.failures).toContain('Error rate exceeded or was missing.');
+      expect(evaluation.failures.join(' ')).toMatch(/Error rate 0\.5 was missing or not under/);
     });
 
     it('does not apply to a missing platform artifact, which stays a failure', () => {
@@ -266,10 +266,8 @@ describe('load result evaluation', () => {
   });
 
   it.each([
-    // Scoring-write p95, API p95 and throughput are deliberately absent: they
-    // move with workload shape, so they report rather than gate until derived
-    // from a valid reshaped run. loadGateSplit.test.ts fixes that split in both
-    // directions.
+    // The 2026-11-17 contract metrics (API/scoring p95, throughput, error rate)
+    // are proven in loadG9Acceptance.test.ts, through to the evidence ceiling.
     ['ringside sessions', { ringsideSessions: 49 }],
     ['error rate', { errorRate: 0.051 }],
     ['availability', { availabilityPercent: 99.4 }],

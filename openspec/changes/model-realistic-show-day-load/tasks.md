@@ -63,6 +63,8 @@
 
 ## 8. Targets
 
+> **Superseded 2026-11-17 (owner decision, MYK9-109).** The pending-derivation split in 8.1–8.4 is withdrawn: throughput (≥50 req/s), API and scoring-write p95 (<200 ms) and error rate (<5%) block a pass now, and a missing or missed one withholds PASS and the ceiling. The contract is `apps/myk9show/src/test/load/loadG9Contract.ts`; `loadG9Acceptance.test.ts` proves it. 8.5–8.7 no longer apply.
+
 - [ ] 8.1 Move gate eligibility from scenario-level to per-target. `evaluateLoadResult` currently computes `gateEligible: scenario.gate === 'G9' && !scenario.informational` once for the whole run; each failure must instead carry whether it gates.
 - [ ] 8.2 Mark API p95, scoring-write p95 and throughput informational-pending-derivation. Keep every other check gating: lifecycle consistency, queue drain, queue telemetry, persistence reconciliation, platform telemetry, connection cap, generator attribution, error rate, availability.
 - [ ] 8.3 Report gating and informational failures as distinct sets in the evidence. A run that passes only the still-enforced half must not read as a clean pass.

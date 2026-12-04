@@ -9,7 +9,13 @@ import type { LoadEvaluation, PlatformObservation } from './loadEvaluation';
  */
 export const MIN_PLATFORM_COVERAGE_PERCENT = 80;
 
-export type LoadVerdict = 'pass' | 'fail' | 'no-verdict';
+/**
+ * `not-comparable` (MYK9-126): a healthy run whose workload or targets are not
+ * the 2026-11-17 G9 contract, e.g. a reduced ladder rung. It is never a pass and
+ * never earns a ceiling, but it is not a failure either: a real threshold miss on
+ * the same run still reads `fail`, so the ladder keeps its signal.
+ */
+export type LoadVerdict = 'pass' | 'fail' | 'no-verdict' | 'not-comparable';
 
 export interface SamplingCounts {
   readonly attempts: number;
@@ -56,11 +62,18 @@ export function noVerdictReasons(platform: PlatformObservation): string[] {
 export function verdictOf(input: {
   failures: readonly string[];
   noVerdictReasons: readonly string[];
+  notComparableReasons?: readonly string[];
 }): LoadVerdict {
   // A real threshold miss is a fail whatever the coverage: low coverage cannot
   // un-fail an error rate the shards measured themselves.
   if (input.failures.length > 0) return 'fail';
-  return input.noVerdictReasons.length > 0 ? 'no-verdict' : 'pass';
+  if (input.noVerdictReasons.length > 0) return 'no-verdict';
+  return (input.notComparableReasons?.length ?? 0) > 0 ? 'not-comparable' : 'pass';
+}
+
+/** Only a real failure or an unjudgeable run turns the job red; not-comparable does not. */
+export function verdictFailsJob(verdict: LoadVerdict): boolean {
+  return verdict === 'fail' || verdict === 'no-verdict';
 }
 
 /** Appends gating failures found outside evaluateLoadResult and keeps the verdict coherent. */
@@ -75,5 +88,7 @@ export function appendGatingFailures(
 }
 
 export function verdictLabel(verdict: LoadVerdict): string {
-  return verdict === 'no-verdict' ? 'NO VERDICT' : verdict.toUpperCase();
+  if (verdict === 'no-verdict') return 'NO VERDICT';
+  if (verdict === 'not-comparable') return 'NOT COMPARABLE';
+  return verdict.toUpperCase();
 }

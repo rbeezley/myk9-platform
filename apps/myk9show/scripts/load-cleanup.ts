@@ -1,14 +1,13 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import {
-  hasQuietRollbackWindow,
+  DEFAULT_QUIET_WINDOW_MS,
+  drainScoringWork,
   SCORING_WORKER_QUERY_FRAGMENT,
   type RollbackSample,
 } from '../src/test/load/loadTeardown';
 
 const execFileAsync = promisify(execFile);
-const DRAIN_TIMEOUT_MS = 180_000;
-const POLL_INTERVAL_MS = 5_000;
 
 const databaseUrl = process.env.SUPABASE_DB_URL;
 if (!databaseUrl) throw new Error('Missing SUPABASE_DB_URL for load cleanup.');
@@ -65,27 +64,18 @@ async function readRollbackSample(): Promise<RollbackSample> {
   return { scoringWorkers, rollbackCount };
 }
 
-async function delay(milliseconds: number): Promise<void> {
-  await new Promise(resolve => setTimeout(resolve, milliseconds));
-}
-
 export async function drainScoringWorkers(): Promise<void> {
-  const samples: RollbackSample[] = [];
-  const deadline = Date.now() + DRAIN_TIMEOUT_MS;
-  await cancelScoringWorkers();
-
-  while (Date.now() < deadline) {
-    samples.push(await readRollbackSample());
-    if (hasQuietRollbackWindow(samples)) {
-      console.log('Scoring workers are zero and rollback quiet window passed.');
-      return;
-    }
-    await cancelScoringWorkers();
-    await delay(POLL_INTERVAL_MS);
-  }
-
-  throw new Error(
-    'Cleanup refused to reseed: scoring workers or rollback activity did not become quiet.'
+  const samples = await drainScoringWork(
+    {
+      cancelScoringWorkers,
+      readRollbackSample,
+      now: () => Date.now(),
+      sleep: milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds)),
+    },
+    { quietWindowMs: DEFAULT_QUIET_WINDOW_MS }
+  );
+  console.log(
+    `Scoring workers are zero and the rollback counter stayed at ${samples.at(-1)?.rollbackCount} for at least ${DEFAULT_QUIET_WINDOW_MS / 1_000} s (${samples.length} samples).`
   );
 }
 

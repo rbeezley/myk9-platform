@@ -232,6 +232,7 @@ export function cartItemsFromFeeBreakdown(
       dog_id: dog.dogId,
       class_id: klass.classId,
       handler_id: null,
+      handler_name: null,
       entry_fee_cents: Math.round(klass.fee * 100),
       junior_fee_declared: false,
       jump_height: null,

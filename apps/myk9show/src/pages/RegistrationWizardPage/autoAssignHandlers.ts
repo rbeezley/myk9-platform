@@ -13,7 +13,7 @@
  * `setHandlerAssignments(prev => ...)` can no-op and avoid a needless re-render.
  */
 
-import { makeHandlerKey } from '@/types/show-registration-types';
+import { makeHandlerKey, OWNER_HANDLER_FALLBACK_LABEL } from '@/types/show-registration-types';
 import type { ClassSelectionData, HandlerInfo } from '@/types/show-registration-types';
 import type { Dog } from '@/types/dog-types';
 import { getClassReEntryBlock } from '@/services/entryDisplay/classReEntry';
@@ -114,7 +114,11 @@ export function autoAssignHandlers(
             showHandler.handlerId === dog.ownerId &&
             sameName(showHandler.handlerName, dog.ownerName),
         }
-      : { handlerId: dog!.ownerId!, handlerName: dog!.ownerName || 'Owner', isOwner: true };
+      : {
+          handlerId: dog!.ownerId!,
+          handlerName: dog!.ownerName || OWNER_HANDLER_FALLBACK_LABEL,
+          isOwner: true,
+        };
 
     selection.selectedClasses.forEach(cls => {
       const key = makeHandlerKey(selection.dogId, cls.classId);

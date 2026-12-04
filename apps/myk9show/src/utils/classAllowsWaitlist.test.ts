@@ -53,6 +53,7 @@ function fullClassLine(classId: string): CartItemWithDetails {
     class_id: classId,
     dog_id: 'dog-1',
     handler_id: null,
+    handler_name: null,
     entry_fee_cents: 3000,
     jump_height: null,
     special_requests: null,

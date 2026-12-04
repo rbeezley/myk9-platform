@@ -802,6 +802,7 @@ export type Database = {
           error_message: string | null
           existing_entry_id: string | null
           handler_id: string | null
+          handler_name: string | null
           jump_height: string | null
           junior_fee_declared: boolean
           line_amount_cents: number
@@ -823,6 +824,7 @@ export type Database = {
           error_message?: string | null
           existing_entry_id?: string | null
           handler_id?: string | null
+          handler_name?: string | null
           jump_height?: string | null
           junior_fee_declared?: boolean
           line_amount_cents: number
@@ -843,6 +845,7 @@ export type Database = {
           error_message?: string | null
           existing_entry_id?: string | null
           handler_id?: string | null
+          handler_name?: string | null
           jump_height?: string | null
           junior_fee_declared?: boolean
           line_amount_cents?: number
@@ -3175,6 +3178,7 @@ export type Database = {
           entry_fee_cents: number
           entry_id: string | null
           handler_id: string | null
+          handler_name: string | null
           id: string
           jump_height: string | null
           junior_fee_declared: boolean
@@ -3189,6 +3193,7 @@ export type Database = {
           entry_fee_cents: number
           entry_id?: string | null
           handler_id?: string | null
+          handler_name?: string | null
           id?: string
           jump_height?: string | null
           junior_fee_declared?: boolean
@@ -3202,6 +3207,7 @@ export type Database = {
           entry_fee_cents?: number
           entry_id?: string | null
           handler_id?: string | null
+          handler_name?: string | null
           id?: string
           jump_height?: string | null
           junior_fee_declared?: boolean

@@ -13,6 +13,8 @@ function leftClass(overrides: Partial<WhatIsLeftClass> & { id: string }): WhatIs
   return { expectedCount: 4, scoredCount: 4, status: 'completed', ...overrides };
 }
 
+const pendingEntries = [{ entry_status: 'submitted' }, { entry_status: 'paid' }];
+
 function calc(
   classes: WhatIsLeftClass[],
   extra: Partial<Parameters<typeof calculateWhatIsLeft>[0]> = {}
@@ -207,13 +209,17 @@ describe('the old counts read the one calculation', () => {
     const left = calc(
       [
         leftClass({ id: 'a', status: 'in_progress', scoredCount: 1 }),
-        leftClass({ id: 'b', status: 'in_progress', pendingCount: 2 }),
+        leftClass({ id: 'b', status: 'in_progress' }),
       ],
-      { incidents: { reportableCount: 2, urgentCount: 0 }, submissions: [] }
+      {
+        incidents: { reportableCount: 2, urgentCount: 0 },
+        submissions: [],
+        entries: pendingEntries,
+      }
     );
     expect(left.concerns).toEqual([
       '1 class still has unscored entries.',
-      '1 class still has entries waiting for review.',
+      '2 entries are waiting for review.',
       'No result submission has been recorded for this show.',
       '2 reportable incidents are still in the incident log.',
     ]);
@@ -221,9 +227,9 @@ describe('the old counts read the one calculation', () => {
       buildCloseoutReadiness({
         classes: [
           { id: 'a', status: 'in_progress', entryCount: 4, scoredCount: 1 },
-          { id: 'b', status: 'in_progress', entryCount: 4, scoredCount: 4, pendingCount: 2 },
+          { id: 'b', status: 'in_progress', entryCount: 4, scoredCount: 4 },
         ],
-        entries: [],
+        entries: pendingEntries,
         incidents: { reportableCount: 2, urgentCount: 0 },
         submissions: [],
       }).concerns

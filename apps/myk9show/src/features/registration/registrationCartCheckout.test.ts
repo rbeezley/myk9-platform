@@ -50,6 +50,7 @@ describe('submitRegistrationCartCheckout', () => {
       dogId: 'dog-1',
       classId: 'class-1',
       handlerId: 'handler-1',
+      handlerName: 'Pat Handler',
       jumpHeight: '16',
       entryFeeCents: 2500,
     });

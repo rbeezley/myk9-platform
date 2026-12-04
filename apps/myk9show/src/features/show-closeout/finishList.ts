@@ -11,7 +11,10 @@ import { getShowDeskClassSetHref } from '@/features/show-map/cockpit/cockpitRout
 import { serializeListParam } from '@/components/list-toolkit';
 import { writeCockpitScope } from '@/components/entries/management/entryManagementCockpitParams';
 import { getCheckInDeskHref } from '@/components/entries/management/checkInDesk/checkInDeskRoutes';
-import { getShowPaymentDueHref } from '@/features/entry-operations/entryAttentionRoutes';
+import {
+  getEntryManagementHref,
+  getShowPaymentDueHref,
+} from '@/features/entry-operations/entryAttentionRoutes';
 import { refundFinishItem } from './refundFinishItem';
 import { SENT_FILE_TEXT } from './submissionTimes';
 import type { WhatIsLeft, WhatIsLeftLine } from './whatIsLeft';
@@ -103,6 +106,27 @@ function itemFor(
         state: line.open === null ? 'unknown' : 'open',
         opensClassList: false,
         href: line.open === null ? null : getShowPaymentDueHref(showId),
+        label: line.label,
+      };
+    case 'pending-review':
+      // MYK9-2752: listed while an entry waits, linked to the Entries review queue Show Desk's
+      // "Review N entries" opens, so the three surfaces count and open the same entries.
+      // A read that did not succeed says so (like refund-review); none waiting is not listed.
+      if (line.open === false) return null;
+      if (line.open === null) {
+        return {
+          key: line.key,
+          state: 'unknown',
+          opensClassList: false,
+          href: null,
+          label: line.label,
+        };
+      }
+      return {
+        key: line.key,
+        state: 'open',
+        opensClassList: false,
+        href: getEntryManagementHref({ showId, attention: 'pending', mode: 'review' }),
         label: line.label,
       };
     case 'unreleased':

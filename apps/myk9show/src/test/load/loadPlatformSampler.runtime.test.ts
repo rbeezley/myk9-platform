@@ -340,6 +340,33 @@ describe('runtime platform evidence', () => {
     }
   );
 
+  it('records every resource sample as a CPU/IO series with a summary (MYK9-126)', async () => {
+    mockImmediateSamples();
+    let value = 100;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        value += 30;
+        return counters(value);
+      })
+    );
+    vi.useFakeTimers();
+    const sampler = await startLoadPlatformSampler(testEnv, 60);
+    await vi.advanceTimersByTimeAsync(120_000);
+    const result = await sampler.stop();
+
+    // Two interval samples, then the closing one stop() takes. The closing
+    // sample covers a zero-length window here, so its utilization is NaN and the
+    // summary leaves it out rather than counting it as 0%.
+    expect(result.resourceSeries).toHaveLength(3);
+    for (const sample of result.resourceSeries?.slice(0, 2) ?? []) {
+      expect(sample.intervalSeconds).toBe(60);
+      expect(sample.cpuPercent).toBeGreaterThan(0);
+    }
+    expect(result.resourceSummary?.samples).toBe(2);
+    expect(result.resourceSummary?.cpuPeakPercent).toBe(result.peakCpuPercent);
+  });
+
   it('retries a transient sample so one blip does not cost the peak', async () => {
     // Run 33038456110 lost 3 of 14 samples to Metrics API timeouts, and with
     // them the entire CPU/IO/connection picture. A dropped sample also widens

@@ -24,6 +24,7 @@ function line(): CartItemWithDetails {
     class_id: 'class-c1',
     dog_id: 'dog-bea',
     handler_id: null,
+    handler_name: null,
     entry_fee_cents: 3000,
     jump_height: null,
     special_requests: null,

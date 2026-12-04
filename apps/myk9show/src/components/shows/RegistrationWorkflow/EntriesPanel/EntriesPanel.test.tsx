@@ -50,6 +50,7 @@ function cartItems(count: number, dogId = 'dog-1'): CartItemWithDetails[] {
     dog_id: dogId,
     class_id: `class-${index}`,
     handler_id: null,
+    handler_name: null,
     entry_fee_cents: 3000,
     jump_height: null,
     special_requests: null,

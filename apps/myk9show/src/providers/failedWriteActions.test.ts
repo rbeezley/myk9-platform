@@ -177,12 +177,12 @@ describe('Try again online with no uplink (MYK9-2609)', () => {
         settleFailedWriteNotice(outcome, close, 'sync-failed:m1')
       )
     );
-    expect(isNoticeBusy('sync-failed:m1', 'action')).toBe(true);
+    expect(isNoticeBusy('sync-failed:m1')).toBe(true);
 
     await vi.advanceTimersByTimeAsync(TRY_AGAIN_TIMEOUT_MS);
     await run;
 
-    expect(isNoticeBusy('sync-failed:m1', 'action')).toBe(false);
+    expect(isNoticeBusy('sync-failed:m1')).toBe(false);
     expect(close).not.toHaveBeenCalled();
     expect(toast.error).toHaveBeenCalledWith(TRY_AGAIN_UNREACHABLE_MESSAGE, {
       id: 'sync-failed:m1:why',
@@ -218,7 +218,7 @@ describe('Try again online with no uplink (MYK9-2609)', () => {
     await vi.advanceTimersByTimeAsync(TRY_AGAIN_TIMEOUT_MS);
     await run;
 
-    expect(isNoticeBusy('sync-failed:m9', 'action')).toBe(false);
+    expect(isNoticeBusy('sync-failed:m9')).toBe(false);
     expect(vi.getTimerCount()).toBe(0);
     expect(errorSpy).not.toHaveBeenCalled();
     errorSpy.mockRestore();
@@ -249,32 +249,46 @@ describe('Try again online with no uplink (MYK9-2609)', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it('Discard pressed during a stalled Try again waits at most the bound, then discards', async () => {
+  it('Discard is off during a stalled Try again and on again at the bound; a click meanwhile is ignored', async () => {
     vi.useFakeTimers();
     vi.stubGlobal('navigator', { onLine: true });
     const queue = makeQueue();
     queue.retryFailedMutation.mockImplementation(neverResolves);
-    const close = vi.fn();
 
     const tryAgain = runNoticeAction('sync-failed:w1', () =>
       tryAgainFailedWrites(queue, ['w1']).then(() => undefined)
     );
-    const discard = runNoticeDiscard('sync-failed:w1', () =>
-      discardFailedWrites(queue, ['w1']).then(outcome =>
-        settleFailedWriteNotice(outcome, close, 'sync-failed:w1')
-      )
-    );
-    expect(isNoticeBusy('sync-failed:w1', 'cancel')).toBe(true);
+    expect(isNoticeBusy('sync-failed:w1')).toBe(true);
+    const work = vi.fn(async () => undefined);
+    await runNoticeDiscard('sync-failed:w1', work);
+    expect(work).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(TRY_AGAIN_TIMEOUT_MS - 1);
-    expect(queue.discardFailedMutation).not.toHaveBeenCalled();
+    expect(isNoticeBusy('sync-failed:w1')).toBe(true);
 
     await vi.advanceTimersByTimeAsync(1);
-    await Promise.all([tryAgain, discard]);
+    await tryAgain;
 
-    expect(queue.discardFailedMutation).toHaveBeenCalledWith('w1');
+    expect(isNoticeBusy('sync-failed:w1')).toBe(false);
+    expect(queue.discardFailedMutation).not.toHaveBeenCalled();
+  });
+
+  it('Discard after a Try again that failed removes the still-failed writes', async () => {
+    vi.stubGlobal('navigator', { onLine: true });
+    const queue = makeQueue();
+    queue.retryFailedMutation.mockRejectedValue(new Error('still failing'));
+    const close = vi.fn();
+
+    await runNoticeAction('sync-failed:w4', () =>
+      tryAgainFailedWrites(queue, ['w4']).then(() => undefined)
+    );
+    await runNoticeDiscard('sync-failed:w4', () =>
+      discardFailedWrites(queue, ['w4']).then(outcome =>
+        settleFailedWriteNotice(outcome, close, 'sync-failed:w4')
+      )
+    );
+
+    expect(queue.discardFailedMutation).toHaveBeenCalledWith('w4');
     expect(close).toHaveBeenCalledTimes(1);
-    expect(isNoticeBusy('sync-failed:w1', 'cancel')).toBe(false);
-    expect(isNoticeBusy('sync-failed:w1', 'action')).toBe(false);
   });
 
   it('Discard after a Try again that requeued the write closes the notice like a success', async () => {
@@ -297,7 +311,7 @@ describe('Try again online with no uplink (MYK9-2609)', () => {
     expect(narrow).not.toHaveBeenCalled();
   });
 
-  it('Try again cannot start while a Discard is pending', async () => {
+  it('Try again cannot start while a Discard runs', async () => {
     let finish: () => void = () => undefined;
     const discard = runNoticeDiscard(
       'sync-failed:w3',

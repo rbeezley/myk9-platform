@@ -7,7 +7,7 @@ import { isNoticeBusy, subscribeNoticeBusy } from './noticeBusy';
  * after its own `cancel` button's click no matter what, and after an `action` click unless the
  * handler prevents it; a notice that must stay open after a refused or failed choice passes these
  * as elements instead, wearing sonner's own button attributes so they look the same.
- * With a `noticeId` Try again is off while any action of that notice runs; Discard is off once pressed.
+ * With a `noticeId` both buttons are off while any action of that notice runs (Discard never queues behind Try again).
  */
 export function ToastButton({
   kind,
@@ -20,7 +20,7 @@ export function ToastButton({
   noticeId?: string;
   children: ReactNode;
 }) {
-  const busy = useSyncExternalStore(subscribeNoticeBusy, () => isNoticeBusy(noticeId, kind));
+  const busy = useSyncExternalStore(subscribeNoticeBusy, () => isNoticeBusy(noticeId));
   return (
     <button
       type="button"

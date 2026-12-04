@@ -475,8 +475,8 @@ describe('ReplicationSyncProvider — replication:sync-failed listener', () => {
       tryAgain.click();
     });
     expect(tryAgain.disabled).toBe(true);
-    // Discard stays pressable: it waits for this Try again (MYK9-2609).
-    expect(discard.disabled).toBe(false);
+    // Discard never queues behind Try again: it is off until Try again settles (MYK9-2609).
+    expect(discard.disabled).toBe(true);
 
     await act(async () => {
       failRetry(new Error('offline'));

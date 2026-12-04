@@ -182,7 +182,8 @@ describe('every surface prints the same public facts (MYK9-2635)', () => {
     expect(feedVenue(row)).toBe('Venue to be announced');
     expect(confirmation.venue).toBe('Venue to be announced');
     expect(changed.body).toContain('Venue:\nVenue to be announced');
-    expect(JSON.stringify(decision)).toContain('Venue to be announced');
+    // The decision emails' callers load no venue, so they say nothing rather than guess.
+    expect(JSON.stringify(decision)).not.toContain('Venue to be announced');
 
     expect(page.entryCloseDate).toBeNull();
     expect(premium.entry.closes).toBeNull();
@@ -191,5 +192,34 @@ describe('every surface prints the same public facts (MYK9-2635)', () => {
     for (const clubName of [page.clubName, premium.club, confirmation.clubName]) {
       expect(clubName).not.toMatch(/Kennel Club|^AKC$/i);
     }
+  });
+});
+
+describe('fallbacks stay prose (Codex round 1 on #4839)', () => {
+  const trial = {
+    id: 'trial-1',
+    showId: 'show-1',
+    name: 'Trial 1',
+    trialNumber: '1',
+    trialDate: '2027-02-06',
+    registryId: 'AKC',
+  } as unknown as Trial;
+
+  it('prints a deliberate $0 first-entry fee on the public page', () => {
+    const free = { id: 'show-1', name: 'Free Fun Match', preEntryFee: '0' } as Show;
+    expect(buildLandingData(free, trial, [trial], 0).fees).toEqual([
+      { label: 'First entry', amount: '$0.00' },
+    ]);
+    const unset = { id: 'show-1', name: 'No Fee Yet', preEntryFee: '' } as Show;
+    expect(buildLandingData(unset, trial, [trial], 0).fees).toEqual([]);
+  });
+
+  it('marks the fallback club name as unknown, so no initials are made from it', () => {
+    const noClub = { id: 'show-1', name: 'Prairie Classic', clubName: '' } as Show;
+    const page = buildLandingData(noClub, trial, [trial], 0);
+    expect(page.clubName).toBe('the host club');
+    expect(page.clubKnown).toBe(false);
+    const named = { id: 'show-1', name: 'Prairie Classic', clubName: 'myK9 Club' } as Show;
+    expect(buildLandingData(named, trial, [trial], 0).clubKnown).toBe(true);
   });
 });

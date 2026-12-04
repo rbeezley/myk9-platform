@@ -4,7 +4,7 @@ import { formatPremiumDate } from '../pdfStyles';
 import {
   MIDDOT,
   buildJudgeStrip,
-  capitalizeFirst,
+  clubAtSentenceStart,
   composeFallbackArticle,
   extractCityState,
 } from './gazetteHelpers';
@@ -50,7 +50,7 @@ export function renderGazetteCover(ctx: CoverContext) {
 
   const headline =
     club && facts.showName
-      ? `${capitalizeFirst(club)} to Hold ${facts.showName}`
+      ? `${clubAtSentenceStart(club)} to Hold ${facts.showName}`
       : 'Premium Information';
 
   const welcome =

@@ -75,4 +75,13 @@ describe('showPublicFacts', () => {
     expect(printableDayOfFee('$1,035.50')).toBe(1035.5);
     expect(printableDayOfFee('')).toBeNull();
   });
+
+  it('keeps a deliberate $0 first-entry fee, unlike the day-of fee', () => {
+    expect(showPublicFacts({ pre_entry_fee: '0', day_of_show_fee: '0' }, null)).toMatchObject({
+      preEntryFee: 0,
+      dayOfFee: null,
+    });
+    expect(showPublicFacts({ pre_entry_fee: '' }, null).preEntryFee).toBeNull();
+    expect(showPublicFacts({ pre_entry_fee: null }, null).preEntryFee).toBeNull();
+  });
 });

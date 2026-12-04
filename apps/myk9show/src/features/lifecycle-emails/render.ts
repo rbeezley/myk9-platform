@@ -1,7 +1,7 @@
 import type { LifecycleEmailStepType } from './types';
 import { buildMultiEntryDecisionLines } from './multiEntryDecision';
 import { formatResultsAvailableEmail } from '../../../../../supabase/functions/_shared/resultsAvailableEmail.ts';
-import { showPublicFacts } from '../../../../../supabase/functions/_shared/showPublicFacts.ts';
+import { publicVenueLines } from '../../../../../supabase/functions/_shared/showPublicFacts.ts';
 
 export interface LifecycleEmailShowContext {
   name: string;
@@ -350,8 +350,9 @@ function buildWarnings(input: LifecycleEmailPreviewInput): string[] {
 function buildShowLine(show: LifecycleEmailShowContext): string | null {
   const parts = [
     formatDateRange(show.startDate, show.endDate),
-    // MYK9-2635: the venue by the rule every public surface uses.
-    showPublicFacts({ location: show.location, venue_name: show.venueName }, null).venueOneLine,
+    // MYK9-2635: the venue by the rule every public surface uses. Callers that do not load the
+    // venue pass none, so nothing is said rather than "Venue to be announced".
+    publicVenueLines({ location: show.location, venue_name: show.venueName }).join(', '),
   ].filter(Boolean);
   return parts.length ? parts.join(' - ') : null;
 }

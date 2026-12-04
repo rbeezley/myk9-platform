@@ -61,7 +61,7 @@ export interface ShowPublicFacts {
   entryCloseDate: string | null;
   /** The show's total entry limit as a positive whole number, or null (no limit). */
   entryLimit: number | null;
-  /** The first-entry fee when above 0, else null (no line). */
+  /** The first-entry fee as set, a deliberate 0 included; null when unset (no line). */
   preEntryFee: number | null;
   /** The day-of fee when above 0, else null: blank or 0 means "follow the pre-entry fee". */
   dayOfFee: number | null;
@@ -87,6 +87,15 @@ export function publicClubName(
   return firstName([club?.name, savedClubName]) ?? HOST_CLUB_FALLBACK;
 }
 
+/**
+ * The club name for initials, monograms and show codes: '' when it is the fallback, so no
+ * identifier is invented from "the host club". Prose prints the fallback as is.
+ */
+export function clubNameForInitials(clubName: string | null | undefined): string {
+  const trimmed = clubName?.trim() ?? '';
+  return trimmed === HOST_CLUB_FALLBACK ? '' : trimmed;
+}
+
 /** The shows.max_total_entries value as a positive whole number, or null (no limit). */
 export function normalizeEntryLimit(value: unknown): number | null {
   const n = typeof value === 'string' ? Number.parseInt(value, 10) : value;
@@ -104,6 +113,16 @@ export function normalizeEntryLimit(value: unknown): number | null {
 export function printableDayOfFee(raw: number | string | null | undefined): number | null {
   const amount = typeof raw === 'string' ? Number.parseFloat(raw.replace(/[$,\s]/g, '')) : raw;
   return typeof amount === 'number' && Number.isFinite(amount) && amount > 0 ? amount : null;
+}
+
+/**
+ * The first-entry fee a show prints: any amount the club set, a deliberate 0 included (a free
+ * show says so), or null when no fee was entered. Unlike the day-of fee, 0 is not "follow".
+ */
+export function printableFirstEntryFee(raw: number | string | null | undefined): number | null {
+  if (typeof raw === 'string' && raw.trim() === '') return null;
+  const amount = typeof raw === 'string' ? Number.parseFloat(raw.replace(/[$,\s]/g, '')) : raw;
+  return typeof amount === 'number' && Number.isFinite(amount) && amount >= 0 ? amount : null;
 }
 
 /** The venue lines, or [] when the show has no venue name or address. */
@@ -141,7 +160,7 @@ export function showPublicFacts(
     venueKnown,
     entryCloseDate: show?.entry_close_date?.trim() || null,
     entryLimit: normalizeEntryLimit(show?.max_total_entries),
-    preEntryFee: printableDayOfFee(show?.pre_entry_fee),
+    preEntryFee: printableFirstEntryFee(show?.pre_entry_fee),
     dayOfFee: printableDayOfFee(show?.day_of_show_fee),
   };
 }

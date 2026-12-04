@@ -94,6 +94,11 @@ export interface LandingData<
   TAccommodation extends LandingAccommodation = LandingAccommodation,
 > {
   clubName: string;
+  /**
+   * MYK9-2635: false when clubName is the "the host club" fallback, so initials, monograms and
+   * show codes are not derived from it. Absent on a hand-built fixture (read as known).
+   */
+  clubKnown?: boolean;
   showName: string;
   showSubtitle: string;
   welcomeText: string | null;
@@ -408,6 +413,7 @@ export function buildLandingData(
 
   return {
     clubName: facts.clubName,
+    clubKnown: facts.clubKnown,
     showName: show?.name ?? '',
     showSubtitle: `${registry.licenseLanguage} · ${allTrials.length} Trial${allTrials.length === 1 ? '' : 's'}`,
     welcomeText: null,

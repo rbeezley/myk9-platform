@@ -288,7 +288,15 @@ function buildLocalPremiumDraft(
       startDate: data.startDate,
       endDate: data.endDate,
       // MYK9-2635: the venue line by the shared rule; null when none, as the server sends it.
-      venue: publicVenueLines({ location: data.location }).join(', ') || null,
+      venue:
+        publicVenueLines({
+          location: data.location,
+          venue_name: data.savedVenue?.venueName,
+          address: data.savedVenue?.address,
+          city: data.savedVenue?.city,
+          state: data.savedVenue?.state,
+          zip_code: data.savedVenue?.zipCode,
+        }).join(', ') || null,
       entryOpenDate: data.entryOpenDate || null,
       entryCloseDate: data.entryCloseDate || null,
       entryOpenTime: data.entryOpenTime || null,

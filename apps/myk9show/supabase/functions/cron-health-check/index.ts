@@ -28,7 +28,12 @@ import {
 } from '../_shared/systemHealthChecks.ts';
 import type { HealthCheckRunMode } from '../_shared/healthCheckCadence.ts';
 import { readPlatformSettingsRowCount } from '../_shared/platformSettingsChecks.ts';
-import { PUBLIC_LISTING_STATUSES, readListedShows } from '../_shared/strayShowChecks.ts';
+import {
+  LISTED_SHOWS_DEMO_FILTER,
+  LISTED_SHOWS_SELECT,
+  PUBLIC_LISTING_STATUSES,
+  readListedShows,
+} from '../_shared/strayShowChecks.ts';
 import { alertAdmin } from '../_shared/alertAdmin.ts';
 import { liveTrialDateToday, runRingsideConflictAlert } from '../_shared/ringsideConflictAlert.ts';
 import { alertWasEmailed } from '../_shared/alertAdminCore.ts';
@@ -128,9 +133,10 @@ async function fetchListedShows(mode: HealthCheckRunMode): Promise<unknown> {
   return readListedShows((from, to) =>
     supabase
       .from('shows')
-      .select('id, name, location')
+      .select(LISTED_SHOWS_SELECT)
       .in('status', [...PUBLIC_LISTING_STATUSES])
       .is('deleted_at', null)
+      .eq(LISTED_SHOWS_DEMO_FILTER.column, LISTED_SHOWS_DEMO_FILTER.value)
       .order('id', { ascending: true })
       .range(from, to)
   );

@@ -5,6 +5,8 @@ import {
   ENGINEERING_VOCABULARY,
   readListedShows,
   isSeedScopeShow,
+  LISTED_SHOWS_DEMO_FILTER,
+  LISTED_SHOWS_SELECT,
   SEED_LOAD_SHOW_RANGE,
   SEED_SCOPE_SHOW_IDS,
   strayPublishedShowsCheck,
@@ -231,5 +233,39 @@ describe('the listing the check reads (Codex review, MYK9-741)', () => {
     expect(await readListedShows(pages(100), 10, 3)).toEqual({
       error: 'more than 30 listed shows; not all were read',
     });
+  });
+});
+
+describe('the check reads the listing as the public sees it (MYK9-2769)', () => {
+  const listing = readRepo('apps/myk9show/src/services/database/shows/reads.postgrest.ts');
+  const cron = readRepo('apps/myk9show/supabase/functions/cron-health-check/index.ts');
+
+  it('the public listing drops demo-club shows through the same embed and filter', () => {
+    expect(listing).toContain('club:clubs!inner(');
+    expect(listing).toContain(
+      `.eq('${LISTED_SHOWS_DEMO_FILTER.column}', ${LISTED_SHOWS_DEMO_FILTER.value})`
+    );
+    expect(LISTED_SHOWS_SELECT).toContain('club:clubs!inner(is_demo)');
+  });
+
+  it('the cron read applies that embed and filter, so a demo-club fixture is not listed', () => {
+    expect(cron).toContain('.select(LISTED_SHOWS_SELECT)');
+    expect(cron).toContain('.eq(LISTED_SHOWS_DEMO_FILTER.column, LISTED_SHOWS_DEMO_FILTER.value)');
+  });
+
+  it('the seed marks the fixture club (Heartland) as a demo club on every run', () => {
+    const seed = readRepo('supabase/seed-demo.sql');
+    expect(seed).toContain(
+      "'dededede-0000-0000-0000-000000000001',\n  'Heartland Scent Work Club'"
+    );
+    expect(seed).toContain("'HSWC-001', 1, true, now()");
+    expect(seed).toContain('is_demo     = EXCLUDED.is_demo');
+  });
+
+  it('the restore mints the fixture under that club', () => {
+    const migration = readRepo(
+      'supabase/migrations/20261204052300_myk9_2651_unpublish_kept_stale_fixtures.sql'
+    );
+    expect(migration).toContain("c_club  constant uuid := 'dededede-0000-0000-0000-000000000001'");
   });
 });

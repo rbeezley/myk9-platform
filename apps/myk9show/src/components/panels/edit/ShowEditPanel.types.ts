@@ -52,6 +52,9 @@ export interface ShowEditFormData extends Record<string, unknown> {
   location: string;
   entryOpenDate: string;
   entryCloseDate: string;
+  /** `HH:MM`, or '' when the show holds none (MYK9-2679). */
+  entryOpenTime?: string;
+  entryCloseTime?: string;
   preEntryFee: string;
   dayOfShowFee: string;
   juniorHandlerFee?: string;

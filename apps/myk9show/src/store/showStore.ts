@@ -216,6 +216,9 @@ export interface ShowInput extends ShowAscaFacts {
   source: 'myK9Show' | 'external';
   entryOpenDate: string;
   entryCloseDate: string;
+  /** `HH:MM` (MYK9-2679); undefined leaves the column, which is never null. */
+  entryOpenTime?: string | undefined;
+  entryCloseTime?: string | undefined;
   preEntryFee: string;
   dayOfShowFee?: string | undefined;
   maxEntriesPerDog?: number | undefined;
@@ -316,6 +319,8 @@ export const useShowStore = create<ShowStore>()((set, get) => ({
         status: showData.status || undefined,
         entryOpenDate: showData.entryOpenDate || undefined,
         entryCloseDate: showData.entryCloseDate || undefined,
+        entryOpenTime: showData.entryOpenTime || undefined,
+        entryCloseTime: showData.entryCloseTime || undefined,
         preEntryFee: showData.preEntryFee ? parseFloat(showData.preEntryFee) : undefined,
         dayOfShowFee: showData.dayOfShowFee ? parseFloat(showData.dayOfShowFee) : undefined,
         juniorHandlerFee: showData.juniorHandlerFee

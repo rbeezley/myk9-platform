@@ -10,7 +10,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { isUnresolvedClockTime, parseStoredClockTime } from '@myk9/core';
+import { formatClockTime, isUnresolvedClockTime, parseStoredClockTime } from '@myk9/core';
+import type { PickedEntryMoment } from '@/features/_shared/entryWindowMoment';
+import { pickedMoment } from './date-range-picker.parts';
 import { DateRangeTimeFields } from './date-range-time-fields';
 import { CalendarIcon, X } from 'lucide-react';
 import { format } from 'date-fns';
@@ -19,8 +21,19 @@ import { cn } from '@/lib/utils';
 interface DateRangePickerProps {
   startDate?: Date | undefined;
   endDate?: Date | undefined;
-  onStartDateChange: (date: Date | undefined) => void;
-  onEndDateChange: (date: Date | undefined) => void;
+  onStartDateChange?: ((date: Date | undefined) => void) | undefined;
+  onEndDateChange?: ((date: Date | undefined) => void) | undefined;
+  /**
+   * MYK9-2679 parts mode: the picked calendar day and the typed time as `HH:MM`, handed over
+   * separately and never read back from a converted `Date` (which moves a 5:00 PM Los Angeles
+   * pick to the next UTC day and a spring-forward 2:30 AM to 3:30 AM). The dates passed in then
+   * carry only the day, and `startTimeValue` / `endTimeValue` the stored time.
+   */
+  onStartMomentChange?: ((moment: PickedEntryMoment | undefined) => void) | undefined;
+  onEndMomentChange?: ((moment: PickedEntryMoment | undefined) => void) | undefined;
+  /** Parts mode: the stored `HH:MM` shown in the time box (the default text when unset). */
+  startTimeValue?: string | undefined;
+  endTimeValue?: string | undefined;
   startLabel?: string | undefined;
   endLabel?: string | undefined;
   placeholder?: string | undefined;
@@ -41,9 +54,23 @@ interface DateRangePickerProps {
   'aria-describedby'?: string | undefined;
 }
 
-/** True when the typed time already reads as `date`'s time, so the echo must not rewrite the digits. */
-function showsTime(timeStr: string, date: Date): boolean {
-  return parseStoredClockTime(timeStr) === date.getHours() * 60 + date.getMinutes();
+/** The time text a side shows: the stored `HH:MM` in parts mode, else the date's own clock. */
+function sideTimeText(
+  date: Date | undefined,
+  timeValue: string | undefined,
+  partsMode: boolean,
+  fallback: string
+): string {
+  if (partsMode) {
+    const minutes = parseStoredClockTime(timeValue);
+    return minutes === null ? fallback : formatClockTime(minutes);
+  }
+  return date ? format(date, 'h:mm a') : fallback;
+}
+
+/** True when the typed time already reads as `shown`, so the echo must not rewrite the digits. */
+function showsTime(timeStr: string, shown: string): boolean {
+  return parseStoredClockTime(timeStr) === parseStoredClockTime(shown);
 }
 
 function applyTime(date: Date, timeStr: string): Date {
@@ -67,6 +94,10 @@ export const DateRangePicker: React.FC<DateRangePickerProps> = ({
   endDate,
   onStartDateChange,
   onEndDateChange,
+  onStartMomentChange,
+  onEndMomentChange,
+  startTimeValue,
+  endTimeValue,
   startLabel = 'Start',
   endLabel = 'End',
   placeholder = 'Select date range',
@@ -83,66 +114,88 @@ export const DateRangePicker: React.FC<DateRangePickerProps> = ({
 }) => {
   const startTimeId = id ? `${id}-start-time` : undefined;
   const endTimeId = id ? `${id}-end-time` : undefined;
+  const partsMode = onStartMomentChange !== undefined || onEndMomentChange !== undefined;
+  const shownStart = sideTimeText(startDate, startTimeValue, partsMode, startDefaultTime);
+  const shownEnd = sideTimeText(endDate, endTimeValue, partsMode, endDefaultTime);
   const [open, setOpen] = useState(false);
-  const [startTime, setStartTime] = useState(
-    startDate ? format(startDate, 'h:mm a') : startDefaultTime
-  );
-  const [endTime, setEndTime] = useState(endDate ? format(endDate, 'h:mm a') : endDefaultTime);
+  const [startTime, setStartTime] = useState(shownStart);
+  const [endTime, setEndTime] = useState(shownEnd);
   const [draftRange, setDraftRange] = useState<DateRange | undefined>({
     from: startDate,
     to: endDate,
   });
 
   // Sync time displays when props change
-  const startKey = startDate?.getTime() || 0;
-  const endKey = endDate?.getTime() || 0;
+  const startKey = `${startDate?.getTime() || 0}|${startTimeValue ?? ''}`;
+  const endKey = `${endDate?.getTime() || 0}|${endTimeValue ?? ''}`;
   const [prevStartKey, setPrevStartKey] = useState(startKey);
   const [prevEndKey, setPrevEndKey] = useState(endKey);
   if (startKey !== prevStartKey) {
     setPrevStartKey(startKey);
     // A typed time that is not yet a time (MYK9-1571) stays as typed when the date changes.
-    if (startDate && !showsTime(startTime, startDate) && !isUnresolvedClockTime(startTime)) {
-      setStartTime(format(startDate, 'h:mm a'));
+    if (startDate && !showsTime(startTime, shownStart) && !isUnresolvedClockTime(startTime)) {
+      setStartTime(shownStart);
     }
     setDraftRange(current => ({ from: startDate, to: current?.to }));
   }
   if (endKey !== prevEndKey) {
     setPrevEndKey(endKey);
-    if (endDate && !showsTime(endTime, endDate) && !isUnresolvedClockTime(endTime)) {
-      setEndTime(format(endDate, 'h:mm a'));
+    if (endDate && !showsTime(endTime, shownEnd) && !isUnresolvedClockTime(endTime)) {
+      setEndTime(shownEnd);
     }
     setDraftRange(current => ({ from: current?.from, to: endDate }));
   }
+
+  // Each side reaches the parent as a Date (time applied) and, in parts mode, as the picked day
+  // and time text; a cleared side as undefined.
+  const emitStart = useCallback(
+    (day: Date | undefined, text: string) => {
+      onStartDateChange?.(day ? applyTime(day, text) : undefined);
+      onStartMomentChange?.(day ? pickedMoment(day, text, shownStart) : undefined);
+    },
+    [onStartDateChange, onStartMomentChange, shownStart]
+  );
+  const emitEnd = useCallback(
+    (day: Date | undefined, text: string) => {
+      onEndDateChange?.(day ? applyTime(day, text) : undefined);
+      onEndMomentChange?.(day ? pickedMoment(day, text, shownEnd) : undefined);
+    },
+    [onEndDateChange, onEndMomentChange, shownEnd]
+  );
 
   const handleRangeSelect = useCallback(
     (range: DateRange | undefined) => {
       if (!range) {
         return;
       }
-      const nextRange: DateRange = {
-        from: range.from ? applyTime(range.from, startTime) : undefined,
-        to: range.to ? applyTime(range.to, endTime) : undefined,
-      };
-      setDraftRange(nextRange);
+      setDraftRange({
+        from: range.from && !partsMode ? applyTime(range.from, startTime) : range.from,
+        to: range.to && !partsMode ? applyTime(range.to, endTime) : range.to,
+      });
       if (range.from) {
-        onStartDateChange(nextRange.from);
+        emitStart(range.from, startTime);
       }
       if (range.to) {
-        onEndDateChange(nextRange.to);
+        emitEnd(range.to, endTime);
       } else if (range.from && !range.to && !keepEndWhilePicking) {
-        onEndDateChange(undefined);
+        emitEnd(undefined, endTime);
       }
     },
-    [onStartDateChange, onEndDateChange, startTime, endTime, keepEndWhilePicking]
+    [emitStart, emitEnd, partsMode, startTime, endTime, keepEndWhilePicking]
   );
 
   // Time edits stay local drafts until Done, so dismissing mid-edit leaves the parent's times alone.
   const commitTimes = () => {
     if (!showTime) return;
+    if (partsMode) {
+      if (startDate && !showsTime(startTime, shownStart)) emitStart(startDate, startTime);
+      if (endDate && !showsTime(endTime, shownEnd)) emitEnd(endDate, endTime);
+      return;
+    }
     const nextStart = changedTime(startDate, startTime);
-    if (nextStart) onStartDateChange(nextStart);
+    if (nextStart) onStartDateChange?.(nextStart);
     const nextEnd = changedTime(endDate, endTime);
-    if (nextEnd) onEndDateChange(nextEnd);
+    if (nextEnd) onEndDateChange?.(nextEnd);
   };
 
   const handleDone = () => {
@@ -153,8 +206,8 @@ export const DateRangePicker: React.FC<DateRangePickerProps> = ({
   const handleOpenChange = (next: boolean) => {
     if (!next && open) {
       // Dismissed without Done: drop the drafts and show the parent's times again.
-      setStartTime(startDate ? format(startDate, 'h:mm a') : startDefaultTime);
-      setEndTime(endDate ? format(endDate, 'h:mm a') : endDefaultTime);
+      setStartTime(shownStart);
+      setEndTime(shownEnd);
     }
     setOpen(next);
   };
@@ -168,12 +221,12 @@ export const DateRangePicker: React.FC<DateRangePickerProps> = ({
     const parts: string[] = [];
     if (startDate) {
       const dateStr = format(startDate, 'MMM d, yyyy');
-      parts.push(showTime ? `${dateStr} at ${format(startDate, 'h:mm a')}` : dateStr);
+      parts.push(showTime ? `${dateStr} at ${shownStart}` : dateStr);
     }
     parts.push('→');
     if (endDate) {
       const dateStr = format(endDate, 'MMM d, yyyy');
-      parts.push(showTime ? `${dateStr} at ${format(endDate, 'h:mm a')}` : dateStr);
+      parts.push(showTime ? `${dateStr} at ${shownEnd}` : dateStr);
     } else {
       parts.push('...');
     }
@@ -185,8 +238,8 @@ export const DateRangePicker: React.FC<DateRangePickerProps> = ({
 
   const handleClear = (e: React.MouseEvent) => {
     e.stopPropagation();
-    onStartDateChange(undefined);
-    onEndDateChange(undefined);
+    emitStart(undefined, startDefaultTime);
+    emitEnd(undefined, endDefaultTime);
     setStartTime(startDefaultTime);
     setEndTime(endDefaultTime);
     setDraftRange(undefined);

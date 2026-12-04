@@ -4,6 +4,10 @@ import { trialStartTimeIssues, trialStartTimeMessage } from '@/components/trials
  */
 import type { EditMode } from './show-creation-wizard-types';
 import { toLocalDateOnly } from '@/utils/date-format';
+import {
+  ENTRY_WINDOW_CLOSES_BEFORE_OPEN,
+  entryMomentsOutOfOrder,
+} from '@/features/_shared/entryWindowMoment';
 import type { WizardTrialView } from '@/utils/wizardTrialNames';
 import {
   InvalidWizardClassConfigurationError,
@@ -32,6 +36,9 @@ interface ShowData {
   clubId: string;
   entryOpenDate: string;
   entryCloseDate: string;
+  /** `HH:MM` as typed (MYK9-2679). */
+  entryOpenTime?: string | undefined;
+  entryCloseTime?: string | undefined;
   juniorHandlerFee?: number | undefined;
   preEntryFee?: number | undefined;
   dayOfShowFee?: number | undefined;
@@ -167,8 +174,17 @@ export function getShowDetailsValidationIssues(
   const close = toDatePart(show.entryCloseDate);
 
   if (start && end && start > end) add(SHOW_FIELD.dates, 'End date must be on or after start date');
-  if (open && close && open > close)
-    add(SHOW_FIELD.entryPeriod, 'Entry close date must be on or after entry open date');
+  // MYK9-2679: the moments, as the server's publish blocker compares them, so a same-day window
+  // opening before it closes passes and the reverse is refused.
+  if (
+    entryMomentsOutOfOrder({
+      entryOpenDate: open,
+      entryOpenTime: show.entryOpenTime,
+      entryCloseDate: close,
+      entryCloseTime: show.entryCloseTime,
+    })
+  )
+    add(SHOW_FIELD.entryPeriod, ENTRY_WINDOW_CLOSES_BEFORE_OPEN);
   if (close && start && close > start)
     add(SHOW_FIELD.entryPeriod, 'Entry close date must be on or before the show start date');
 

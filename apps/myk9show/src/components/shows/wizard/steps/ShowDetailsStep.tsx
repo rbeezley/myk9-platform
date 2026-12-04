@@ -188,7 +188,12 @@ export const ShowDetailsStep: React.FC<ShowDetailsStepProps> = ({
   // Entry close date is set manually by the secretary — no auto-populate.
 
   const dateRangeValid = isValidDateRange(show.startDate, show.endDate);
-  const entryDatesValid = isValidEntryDates(show.entryOpenDate, show.entryCloseDate);
+  const entryDatesValid = isValidEntryDates(
+    show.entryOpenDate,
+    show.entryCloseDate,
+    show.entryOpenTime,
+    show.entryCloseTime
+  );
 
   const handleAddJudge = (personId: string) => {
     const p = people.find(x => x.id === personId);

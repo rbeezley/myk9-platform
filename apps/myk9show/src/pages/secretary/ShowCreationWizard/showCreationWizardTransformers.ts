@@ -21,8 +21,12 @@ export interface WizardShowData {
   latitude?: number | null;
   longitude?: number | null;
   clubId: string;
+  /** The picked calendar day, `YYYY-MM-DD`. */
   entryOpenDate: string;
   entryCloseDate: string;
+  /** `HH:MM` as typed (MYK9-2679). */
+  entryOpenTime?: string | undefined;
+  entryCloseTime?: string | undefined;
   preEntryFee: number;
   dayOfShowFee: number;
   juniorHandlerFee?: number | undefined;
@@ -212,6 +216,9 @@ export function showToShowInput(show: Show): ShowInput {
     source: show.source,
     entryOpenDate: toLocalDateOnly(show.entryOpenDate),
     entryCloseDate: toLocalDateOnly(show.entryCloseDate),
+    // MYK9-2679: the typed times, never derived from a converted Date.
+    entryOpenTime: show.entryOpenTime,
+    entryCloseTime: show.entryCloseTime,
     preEntryFee: show.preEntryFee,
     dayOfShowFee: show.dayOfShowFee,
     ...(show.juniorHandlerFee !== undefined ? { juniorHandlerFee: show.juniorHandlerFee } : {}),
@@ -293,6 +300,8 @@ export function transformWizardDataToShow(
     source: 'myK9Show' as const,
     entryOpenDate: show.entryOpenDate,
     entryCloseDate: show.entryCloseDate,
+    entryOpenTime: show.entryOpenTime,
+    entryCloseTime: show.entryCloseTime,
     preEntryFee: show.preEntryFee.toString(),
     dayOfShowFee: show.dayOfShowFee.toString(),
     ...(juniorHandlerFee !== undefined ? { juniorHandlerFee: String(juniorHandlerFee) } : {}),

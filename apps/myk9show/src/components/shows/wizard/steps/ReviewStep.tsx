@@ -23,6 +23,7 @@ import type { WizardTrialView } from '@/utils/wizardTrialNames';
 import { ReviewStepActions } from './ReviewStepActions';
 import { ReviewJuniorHandlerFee } from './ReviewJuniorHandlerFee';
 import { ReviewErrorCard, ReviewReadinessNotices } from './ReviewNoticeCards';
+import { wizardEntryDayLabel, wizardEntryMomentLabel } from './wizardEntryWindowLabels';
 
 interface ReviewStepProps {
   className?: string;
@@ -150,6 +151,8 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
             clubId={show.clubId || undefined}
             entryOpenDate={show.entryOpenDate}
             entryCloseDate={show.entryCloseDate}
+            entryOpenTime={show.entryOpenTime}
+            entryCloseTime={show.entryCloseTime}
             missingVenuePin={missingVenuePin}
             canEditDetails={canEditDetails}
             existingShowId={existingShowId}
@@ -199,11 +202,9 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
               <div className="relative">
                 <p className="text-sm font-medium text-muted-foreground">Entry Window</p>
                 <p className="text-lg font-bold mt-1 text-foreground">
-                  {show.entryOpenDate
-                    ? format(new Date(show.entryOpenDate), 'MMM d')
-                    : TO_BE_ANNOUNCED_LABEL}
+                  {wizardEntryDayLabel(show.entryOpenDate) || TO_BE_ANNOUNCED_LABEL}
                   {show.entryCloseDate && (
-                    <span> – {format(new Date(show.entryCloseDate), 'MMM d')}</span>
+                    <span> – {wizardEntryDayLabel(show.entryCloseDate)}</span>
                   )}
                 </p>
               </div>
@@ -306,16 +307,14 @@ export const ReviewStep: React.FC<ReviewStepProps> = ({
                 <div>
                   <div className="text-sm text-muted-foreground">Entry Open</div>
                   <div className="text-foreground font-medium">
-                    {show.entryOpenDate &&
-                      format(new Date(show.entryOpenDate), "MMM d, yyyy 'at' h:mm a")}
+                    {wizardEntryMomentLabel(show.entryOpenDate, show.entryOpenTime, 'open')}
                   </div>
                 </div>
 
                 <div>
                   <div className="text-sm text-muted-foreground">Entry Close</div>
                   <div className="text-foreground font-medium">
-                    {show.entryCloseDate &&
-                      format(new Date(show.entryCloseDate), "MMM d, yyyy 'at' h:mm a")}
+                    {wizardEntryMomentLabel(show.entryCloseDate, show.entryCloseTime, 'close')}
                   </div>
                 </div>
 

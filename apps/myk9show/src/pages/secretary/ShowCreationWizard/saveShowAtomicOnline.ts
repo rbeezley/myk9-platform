@@ -161,6 +161,9 @@ export async function saveShowAtomicOnline(
     source: 'myK9Show',
     entryOpenDate: show.entryOpenDate || '',
     entryCloseDate: show.entryCloseDate || '',
+    // MYK9-2679: the times the RPC and the local seed just stored.
+    entryOpenTime: localEntities.show.entryOpenTime,
+    entryCloseTime: localEntities.show.entryCloseTime,
     preEntryFee: String(show.preEntryFee ?? 0),
     dayOfShowFee: String(show.dayOfShowFee ?? 0),
     // The same value the RPC and the local seed just wrote (absent for ASCA / unset / 0), so

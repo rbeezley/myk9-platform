@@ -99,6 +99,9 @@ export interface WizardPublishBlockersInput {
   onlineEntriesEnabled?: boolean;
   entryOpenDate: string | null | undefined;
   entryCloseDate: string | null | undefined;
+  /** `HH:MM` (MYK9-2679); missing is the whole-day default. */
+  entryOpenTime?: string | null | undefined;
+  entryCloseTime?: string | null | undefined;
 }
 
 /**
@@ -112,13 +115,18 @@ export function computeWizardPublishBlockers({
   onlineEntriesEnabled = true,
   entryOpenDate,
   entryCloseDate,
+  entryOpenTime,
+  entryCloseTime,
 }: WizardPublishBlockersInput): PublishBlocker[] {
   const lines: PublishBlocker[] = [...(clubBlockers ?? [])];
   if (!onlineEntriesEnabled) {
     lines.push({ key: 'online_entries_off', waitingOn: 'secretary', eta: null });
   }
   lines.push({ key: 'premium_not_published', waitingOn: 'secretary', eta: null });
-  const windowProblem = entryWindowPublishError(entryOpenDate, entryCloseDate);
+  const windowProblem = entryWindowPublishError(entryOpenDate, entryCloseDate, {
+    openTime: entryOpenTime,
+    closeTime: entryCloseTime,
+  });
   if (windowProblem) {
     lines.push({
       key:

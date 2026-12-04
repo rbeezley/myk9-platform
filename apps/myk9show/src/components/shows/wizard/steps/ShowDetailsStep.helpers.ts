@@ -6,6 +6,8 @@ import type { User } from '@/types/user-types';
 import type { ResolvedJudge } from './ShowDetailsStep.types';
 import { isPersonQualifiedForOrganization } from '@/features/judges/qualifiedJudges';
 import { resolveConfiguredRegistryId } from '@/features/registries';
+import { entryMomentsOutOfOrder } from '@/features/_shared/entryWindowMoment';
+import { toLocalDateOnly } from '@/utils/date-format';
 
 export type OrganizationEditMode = 'create' | 'clone' | 'add-trials' | 'add-classes';
 
@@ -97,11 +99,23 @@ export function isValidDateRange(startDate?: string, endDate?: string): boolean 
 }
 
 /**
- * Returns true if entry open date is on or before entry close date (or either is missing).
+ * Returns true if the entry window opens before it closes (or either day is missing). The days
+ * and `HH:MM` times are compared as the server's publish blocker compares them (MYK9-2679), so a
+ * same-day window opening before it closes passes.
  */
-export function isValidEntryDates(openDate?: string, closeDate?: string): boolean {
+export function isValidEntryDates(
+  openDate?: string,
+  closeDate?: string,
+  openTime?: string,
+  closeTime?: string
+): boolean {
   if (!openDate || !closeDate) return true;
-  return !isAfter(new Date(openDate), new Date(closeDate));
+  return !entryMomentsOutOfOrder({
+    entryOpenDate: toLocalDateOnly(openDate),
+    entryOpenTime: openTime,
+    entryCloseDate: toLocalDateOnly(closeDate),
+    entryCloseTime: closeTime,
+  });
 }
 
 /**

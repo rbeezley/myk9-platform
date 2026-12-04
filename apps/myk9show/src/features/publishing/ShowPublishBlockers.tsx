@@ -21,7 +21,14 @@ interface ShowPublishBlockersProps {
   onEditEntryDates?: (() => void) | undefined;
   /** Inside an edit wizard: the draft's entry dates, which may already fix what the saved row lacks. */
   draftEntryDates?:
-    { open: string | null | undefined; close: string | null | undefined } | undefined;
+    | {
+        open: string | null | undefined;
+        close: string | null | undefined;
+        /** `HH:MM` as typed (MYK9-2679). */
+        openTime?: string | undefined;
+        closeTime?: string | undefined;
+      }
+    | undefined;
 }
 
 /** A saved show's list, read from the server, with each line linked to where it is fixed. */
@@ -65,7 +72,7 @@ export function ShowPublishBlockers({
         // The list reads the saved row; the draft may already hold valid dates (MYK9-2205).
         if (
           draftEntryDates &&
-          !entryWindowPublishError(draftEntryDates.open, draftEntryDates.close)
+          !entryWindowPublishError(draftEntryDates.open, draftEntryDates.close, draftEntryDates)
         )
           return { fixedInDraft: true };
         return onEditEntryDates

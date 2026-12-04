@@ -9,6 +9,7 @@ import type { Show } from '@/types/show-types';
 import type { ShowAscaFacts } from '@/services/replication/showAscaFactColumns';
 import { getShowStyle } from '@/features/registries';
 import { readExperienceSnapshot } from '@/features/experience/experienceSnapshot';
+import { normalizeEntryTime } from '@/features/_shared/entryWindowMoment';
 import type { ShowEditFormData, ShowEditSaveData } from './ShowEditPanel.types';
 
 // MYK9-2290: a cleared choice or box saves null, which clears the column.
@@ -44,6 +45,8 @@ export const showToFormData = (show: Partial<Show>): ShowEditFormData => {
     location: show.location || '',
     entryOpenDate: show.entryOpenDate || '',
     entryCloseDate: show.entryCloseDate || '',
+    entryOpenTime: normalizeEntryTime(show.entryOpenTime, ''),
+    entryCloseTime: normalizeEntryTime(show.entryCloseTime, ''),
     preEntryFee: show.preEntryFee || '',
     dayOfShowFee: show.dayOfShowFee || '',
     ...(show.juniorHandlerFee !== undefined ? { juniorHandlerFee: show.juniorHandlerFee } : {}),
@@ -109,6 +112,9 @@ export const formDataToShow = (formData: ShowEditFormData): Partial<Show> => ({
   location: formData.location,
   entryOpenDate: formData.entryOpenDate,
   entryCloseDate: formData.entryCloseDate,
+  // MYK9-2679: the times are NOT NULL columns, so only a time is sent, and only when changed.
+  ...(formData.entryOpenTime ? { entryOpenTime: formData.entryOpenTime } : {}),
+  ...(formData.entryCloseTime ? { entryCloseTime: formData.entryCloseTime } : {}),
   preEntryFee: formData.preEntryFee,
   dayOfShowFee: formData.dayOfShowFee,
   // ASCA has no junior tier: clear a stale rate, but write nothing when there is none.

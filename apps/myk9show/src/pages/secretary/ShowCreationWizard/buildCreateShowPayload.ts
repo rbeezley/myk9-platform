@@ -3,6 +3,11 @@ import type { ReplicatedShow } from '@/services/replication/ReplicatedShowsTable
 import type { ReplicatedTrial } from '@/services/replication/ReplicatedTrialsTable';
 import type { ReplicatedClass } from '@/services/replication/ReplicatedClassesTable';
 import { toLocalDateOnly } from '@/utils/date-format';
+import {
+  DEFAULT_ENTRY_CLOSE_TIME,
+  DEFAULT_ENTRY_OPEN_TIME,
+  normalizeEntryTime,
+} from '@/features/_shared/entryWindowMoment';
 import { requireShowClubId } from '@/services/database/shows/requireShowClub';
 import { deriveRegistryId, resolveBrowserTrialTimezone } from '@/features/registries';
 import { resolvePremiumStyle, type PremiumStyle } from '@/types/premium-types';
@@ -30,6 +35,9 @@ export interface ShowRpcPayload {
   club_id: string;
   entry_open_date: string | null;
   entry_close_date: string | null;
+  /** `HH:MM` as typed (MYK9-2679); the RPC resolves it in the show's zone. */
+  entry_open_time: string;
+  entry_close_time: string;
   pre_entry_fee: number | null;
   day_of_show_fee: number | null;
   /** Omitted when unset, so an unmigrated create_show_with_children ignores it. */
@@ -216,6 +224,14 @@ export function buildCreateShowPayload(
     };
   });
 
+  // MYK9-2679: the picked day and the typed `HH:MM`, as chosen; the server resolves the moment in
+  // the show's zone. A time never comes from a converted Date, and a missing one is the default
+  // the server stores, so the local seed and the row agree.
+  const entryOpenDay = show.entryOpenDate ? toLocalDateOnly(show.entryOpenDate) : null;
+  const entryCloseDay = show.entryCloseDate ? toLocalDateOnly(show.entryCloseDate) : null;
+  const entryOpenTime = normalizeEntryTime(show.entryOpenTime, DEFAULT_ENTRY_OPEN_TIME);
+  const entryCloseTime = normalizeEntryTime(show.entryCloseTime, DEFAULT_ENTRY_CLOSE_TIME);
+
   const localShow: ReplicatedShow = {
     id: showId,
     name: show.name,
@@ -227,8 +243,10 @@ export function buildCreateShowPayload(
     longitude: show.longitude ?? null,
     status: dbStatus,
     clubId,
-    entryOpenDate: show.entryOpenDate || undefined,
-    entryCloseDate: show.entryCloseDate || undefined,
+    entryOpenDate: entryOpenDay ?? undefined,
+    entryCloseDate: entryCloseDay ?? undefined,
+    entryOpenTime,
+    entryCloseTime,
     preEntryFee: show.preEntryFee ?? undefined,
     dayOfShowFee: show.dayOfShowFee ?? undefined,
     ...(juniorHandlerFee !== undefined ? { juniorHandlerFee } : {}),
@@ -308,8 +326,10 @@ export function buildCreateShowPayload(
         longitude: show.longitude ?? null,
         status: dbStatus,
         club_id: clubId,
-        entry_open_date: show.entryOpenDate ? toLocalDateOnly(show.entryOpenDate) : null,
-        entry_close_date: show.entryCloseDate ? toLocalDateOnly(show.entryCloseDate) : null,
+        entry_open_date: entryOpenDay,
+        entry_close_date: entryCloseDay,
+        entry_open_time: entryOpenTime,
+        entry_close_time: entryCloseTime,
         pre_entry_fee: show.preEntryFee ?? null,
         day_of_show_fee: show.dayOfShowFee ?? null,
         ...(juniorHandlerFee !== undefined ? { junior_handler_fee: juniorHandlerFee } : {}),

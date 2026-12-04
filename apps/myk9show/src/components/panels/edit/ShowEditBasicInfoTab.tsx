@@ -21,7 +21,7 @@ import { ShowDatesFields } from '@/components/shows/ShowDatesFields';
 import { ShowEditTrialDates } from './ShowEditTrialDates';
 import { FormField } from '@/components/common/FormField';
 import type { FormValidation } from '@/hooks/useFormValidation';
-import { toLocalDate } from '@/utils/date-format';
+import type { PickedEntryMoment } from '@/features/_shared/entryWindowMoment';
 import { isPublicShowStatus } from '@/features/payments/onlineEntryGate';
 import { useClubAuthorization } from '@/features/payments/useClubStripeAccount';
 import type { ShowEditFormData } from './ShowEditPanel.types';
@@ -35,7 +35,9 @@ interface ShowEditBasicInfoTabProps {
     field: keyof ShowEditFormData
   ) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => void;
   handleSelectChange: (field: keyof ShowEditFormData) => (value: string) => void;
-  handleDateChange: (field: keyof ShowEditFormData) => (date: Date | undefined) => void;
+  handleEntryMomentChange: (
+    side: 'Open' | 'Close'
+  ) => (moment: PickedEntryMoment | undefined) => void;
   /** The show's status when the panel OPENED (not live form state). Decides
    * whether "Published" is offered in the Status dropdown -- see the comment
    * on that option. */
@@ -51,7 +53,7 @@ export const ShowEditBasicInfoTab: React.FC<ShowEditBasicInfoTabProps> = ({
   clubs,
   handleInputChange,
   handleSelectChange,
-  handleDateChange,
+  handleEntryMomentChange,
   initialStatus,
   onEditTrial,
 }) => {
@@ -309,13 +311,13 @@ export const ShowEditBasicInfoTab: React.FC<ShowEditBasicInfoTabProps> = ({
             </h4>
 
             <ShowDatesFields
-              dateOnly
-              startDate={data.startDate ? toLocalDate(data.startDate) : undefined}
-              endDate={data.endDate ? toLocalDate(data.endDate) : undefined}
-              entryOpenDate={data.entryOpenDate ? toLocalDate(data.entryOpenDate) : undefined}
-              entryCloseDate={data.entryCloseDate ? toLocalDate(data.entryCloseDate) : undefined}
-              onEntryOpenChange={handleDateChange('entryOpenDate')}
-              onEntryCloseChange={handleDateChange('entryCloseDate')}
+              keepEndWhilePicking
+              entryOpenDay={data.entryOpenDate}
+              entryOpenTime={data.entryOpenTime}
+              entryCloseDay={data.entryCloseDate}
+              entryCloseTime={data.entryCloseTime}
+              onEntryOpenChange={handleEntryMomentChange('Open')}
+              onEntryCloseChange={handleEntryMomentChange('Close')}
               showDatesSlot={
                 <ShowEditTrialDates
                   startDate={data.startDate}

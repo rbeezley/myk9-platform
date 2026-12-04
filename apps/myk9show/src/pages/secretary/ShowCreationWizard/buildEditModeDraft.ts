@@ -18,6 +18,8 @@ import type { SyncableClassData } from '@/store/classStore';
 import type { EditMode } from './show-creation-wizard-types';
 import { getTrialTimezone } from '@/features/registries';
 import { toWizardShowDay } from '@/utils/wizardTrialDates';
+import { toLocalDateOnly } from '@/utils/date-format';
+import { normalizeEntryTime } from '@/features/_shared/entryWindowMoment';
 
 interface BuildEditModeDraftArgs {
   editMode: EditMode;
@@ -117,8 +119,12 @@ export function buildEditModeDraft({
       latitude: existingShow.latitude ?? null,
       longitude: existingShow.longitude ?? null,
       clubId: existingShow.clubId,
-      entryOpenDate: toWizardShowDay(existingShow.entryOpenDate),
-      entryCloseDate: toWizardShowDay(existingShow.entryCloseDate),
+      // MYK9-2679: the entry window is the stored day and `HH:MM` time, kept as they are so
+      // the save writes back only what the secretary changed.
+      entryOpenDate: toLocalDateOnly(existingShow.entryOpenDate || ''),
+      entryCloseDate: toLocalDateOnly(existingShow.entryCloseDate || ''),
+      entryOpenTime: normalizeEntryTime(existingShow.entryOpenTime, '') || undefined,
+      entryCloseTime: normalizeEntryTime(existingShow.entryCloseTime, '') || undefined,
       preEntryFee: parseFloat(existingShow.preEntryFee) || 0,
       dayOfShowFee: parseFloat(existingShow.dayOfShowFee || '0') || 0,
       startingArmbandNumber: existingShow.startingArmbandNumber ?? 100,

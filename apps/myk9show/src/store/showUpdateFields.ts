@@ -65,6 +65,9 @@ export const SHOW_UPDATE_FIELDS: Record<ShowUpdateKey, ShowUpdateField> = {
   // MYK9-2433: '' is a cleared box and clears the column.
   entryOpenDate: { when: 'defined', toReplicated: blankToNull },
   entryCloseDate: { when: 'defined', toReplicated: blankToNull },
+  // MYK9-2679: `HH:MM`. NOT NULL columns, so only a value is ever written; undefined leaves it.
+  entryOpenTime: copy,
+  entryCloseTime: copy,
   preEntryFee: { when: 'defined', toReplicated: blankOrFeeToNumber },
   dayOfShowFee: { when: 'defined', toReplicated: blankOrFeeToNumber },
   // MYK9-2220/2221: present means the form decides; a cleared box clears the cap.

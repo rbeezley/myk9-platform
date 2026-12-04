@@ -63,8 +63,12 @@ export interface WizardState {
     latitude: number | null;
     longitude: number | null;
     clubId: string;
-    entryOpenDate: string; // ISO datetime string
-    entryCloseDate: string; // ISO datetime string
+    /** The picked calendar day, `YYYY-MM-DD` (a draft saved before MYK9-2679 may hold an ISO instant). */
+    entryOpenDate: string;
+    entryCloseDate: string;
+    /** `HH:MM` as typed (MYK9-2679); optional so older drafts still load. */
+    entryOpenTime?: string | undefined;
+    entryCloseTime?: string | undefined;
     preEntryFee: number;
     dayOfShowFee: number;
     /** Optional so drafts persisted before slice A2 still load. */

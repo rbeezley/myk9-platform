@@ -21,7 +21,7 @@ import { useAuthContext } from '@/hooks/useAuthContext';
 import { UserRole } from '@/types/auth-types';
 import { isQualifiedForOrganization, judgeDisplayName } from '@/features/judges/qualifiedJudges';
 import { ShowOfficialsEditor } from './ShowOfficialsEditor';
-import { toLocalDateOnly } from '@/utils/date-format';
+import type { PickedEntryMoment } from '@/features/_shared/entryWindowMoment';
 import type { ShowJudgeAssignment } from '@/types/judge-types';
 import type { ShowEditFormData } from './ShowEditPanel.types';
 import { ShowEditBasicInfoTab } from './ShowEditBasicInfoTab';
@@ -97,12 +97,12 @@ export const ShowEditForm: React.FC<ShowEditFormProps> = ({
     [form]
   );
 
-  // Persist date pickers as local YYYY-MM-DD so the round-trip through the
-  // DATE-typed columns doesn't roll the day forward in west-of-UTC zones.
-  const handleDateChange = useCallback(
-    (field: keyof ShowEditFormData) => (date: Date | undefined) => {
-      form?.setValue(field, date ? toLocalDateOnly(date.toISOString()) : '');
-      form?.touchField(field);
+  // MYK9-2679: the picked day and typed time, as chosen; a cleared side keeps its time.
+  const handleEntryMomentChange = useCallback(
+    (side: 'Open' | 'Close') => (moment: PickedEntryMoment | undefined) => {
+      form?.setValue(`entry${side}Date`, moment?.day ?? '');
+      if (moment) form?.setValue(`entry${side}Time`, moment.time);
+      form?.touchField(`entry${side}Date`);
     },
     [form]
   );
@@ -264,7 +264,7 @@ export const ShowEditForm: React.FC<ShowEditFormProps> = ({
           clubs={clubs}
           handleInputChange={handleInputChange}
           handleSelectChange={handleSelectChange}
-          handleDateChange={handleDateChange}
+          handleEntryMomentChange={handleEntryMomentChange}
           initialStatus={initialStatus}
           onEditTrial={onEditTrial}
         />

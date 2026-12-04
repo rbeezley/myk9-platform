@@ -188,3 +188,35 @@ export function entryZoneAbbreviation(instant: Date, timeZone: string): string {
     return '';
   }
 }
+
+/**
+ * A moment as the secretary picked it (MYK9-2679): the calendar day and the clock time exactly as
+ * chosen, never read back from a converted `Date`. A 5:00 PM pick in Los Angeles during daylight
+ * time is midnight UTC the next day as an instant, and a 2:30 AM pick on a spring-forward day is
+ * normalized to 3:30 AM by `Date`; carried as text, both store what was typed and the server
+ * resolves them (plan section 2).
+ */
+export interface PickedEntryMoment {
+  /** `YYYY-MM-DD`. */
+  day: string;
+  /** `HH:MM`. */
+  time: string;
+}
+
+/** The form-side refusal for a window that closes before it opens (MYK9-2679). */
+export const ENTRY_WINDOW_CLOSES_BEFORE_OPEN = "The entry window can't close before it opens.";
+
+/**
+ * True when the window opens at or after the minute it closes, the server's
+ * `entry_dates_out_of_order` (`opens_at >= closes_at`, closes_at being the close minute + 1).
+ * Both moments are wall-clock times in the same zone, so the day and time compare as text. A
+ * missing time takes the whole-day default; a missing day never blocks.
+ */
+export function entryMomentsOutOfOrder(fields: EntryWindowFields): boolean {
+  const openDay = entryWindowDay(fields.entryOpenDate);
+  const closeDay = entryWindowDay(fields.entryCloseDate);
+  if (!openDay || !closeDay) return false;
+  const open = `${openDay}T${normalizeEntryTime(fields.entryOpenTime, DEFAULT_ENTRY_OPEN_TIME)}`;
+  const close = `${closeDay}T${normalizeEntryTime(fields.entryCloseTime, DEFAULT_ENTRY_CLOSE_TIME)}`;
+  return open > close;
+}

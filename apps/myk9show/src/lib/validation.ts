@@ -2,6 +2,11 @@ import { z } from 'zod';
 import { formatDuration, isUnresolvedDuration, parseDuration } from '@myk9/core';
 import { canonicalizeWebsiteUrl } from './websiteUrl';
 import { showFormJuniorFeeLimitError } from '@/features/_shared/juniorFeeLimit';
+import {
+  ENTRY_WINDOW_CLOSES_BEFORE_OPEN,
+  entryMomentsOutOfOrder,
+} from '@/features/_shared/entryWindowMoment';
+import { toLocalDateOnly } from '@/utils/date-format';
 
 /** Longest note to exhibitors (shows.confirmation_message); the edit form box and its schema share it. */
 export const NOTE_TO_EXHIBITORS_MAX_LENGTH = 1000;
@@ -174,6 +179,9 @@ export const showSchemas = {
       chiefSteward: z.string().optional().default(''),
       entryOpenDate: z.string(),
       entryCloseDate: z.string(),
+      // MYK9-2679: `HH:MM`; kept on the parsed data so the save can send a changed time.
+      entryOpenTime: z.string().optional(),
+      entryCloseTime: z.string().optional(),
       preEntryFee: z.string().refine(
         val => {
           if (!val) return true;
@@ -232,16 +240,15 @@ export const showSchemas = {
       feesAsOpened: z.custom<import('@/features/_shared/juniorFeeLimit').ShowFormFees>().optional(),
     })
     .refine(
-      data => {
-        if (data.entryOpenDate && data.entryCloseDate) {
-          return new Date(data.entryCloseDate) >= new Date(data.entryOpenDate);
-        }
-        return true;
-      },
-      {
-        message: 'Entry close date must be after entry open date',
-        path: ['entryCloseDate'],
-      }
+      // MYK9-2679: the moments (day and time), as the server's publish blocker compares them.
+      data =>
+        !entryMomentsOutOfOrder({
+          entryOpenDate: toLocalDateOnly(data.entryOpenDate),
+          entryOpenTime: data.entryOpenTime,
+          entryCloseDate: toLocalDateOnly(data.entryCloseDate),
+          entryCloseTime: data.entryCloseTime,
+        }),
+      { message: ENTRY_WINDOW_CLOSES_BEFORE_OPEN, path: ['entryCloseDate'] }
     )
     .refine(
       data => {

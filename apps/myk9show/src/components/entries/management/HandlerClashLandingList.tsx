@@ -18,7 +18,8 @@ interface HandlerClashLandingProps {
   /** Records that this exact group of dogs shares a handler on purpose (MYK9-2704). */
   onConfirmShared: (signature: string) => Promise<unknown>;
   confirming: boolean;
-  confirmError: string | null;
+  /** The save error, and the group it belongs to (the signature that was submitted). */
+  confirmError: { signature: string; message: string } | null;
 }
 
 /**
@@ -58,6 +59,12 @@ export function HandlerClashLanding({
                   Confirmed: these dogs share this handler. They are off the Finish list.
                 </p>
               )}
+              {handler.hasUnlistedDogs && (
+                <p className="mb-2 text-sm text-muted-foreground">
+                  Other dogs in this class share this handler too. Open the Finish the show line
+                  again to see them all before confirming.
+                </p>
+              )}
               {handler.signature && !handler.confirmed && (
                 <div className="mb-2 space-y-1">
                   <Button
@@ -72,9 +79,9 @@ export function HandlerClashLanding({
                   >
                     These dogs share a handler
                   </Button>
-                  {confirmError && (
+                  {confirmError?.signature === handler.signature && (
                     <p role="alert" className="text-sm text-destructive">
-                      Could not save that: {confirmError}
+                      Could not save that: {confirmError.message}
                     </p>
                   )}
                 </div>

@@ -11,10 +11,7 @@ import type { ClosedOpenLine } from '@/features/show-workbench/showCloseNotes';
  */
 async function upsertNote(
   showId: string,
-  columns:
-    | { closed_open_lines: ClosedOpenLine[] }
-    | { reopen_reason: string }
-    | { confirmed_shared_handlers: string[] }
+  columns: { closed_open_lines: ClosedOpenLine[] } | { reopen_reason: string }
 ): Promise<void> {
   const { error } = await supabase
     .from('show_close_notes')
@@ -48,12 +45,15 @@ export async function loadConfirmedSharedHandlers(showId: string): Promise<strin
   return Array.isArray(stored) ? stored.filter((v): v is string => typeof v === 'string') : [];
 }
 
-/** Add one confirmed group to what the show already holds (read, then write the whole list). */
+/** Add one confirmed group in one atomic statement, so two devices never overwrite each other. */
 export async function confirmSharedHandlerGroup(
   showId: string,
   signature: string
 ): Promise<string[]> {
-  const next = [...new Set([...(await loadConfirmedSharedHandlers(showId)), signature])];
-  await upsertNote(showId, { confirmed_shared_handlers: next });
-  return next;
+  const { data, error } = await supabase.rpc('confirm_shared_handler_group', {
+    p_show_id: showId,
+    p_signature: signature,
+  });
+  if (error) throw new Error(error.message);
+  return Array.isArray(data) ? data.filter((v): v is string => typeof v === 'string') : [];
 }

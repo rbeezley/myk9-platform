@@ -63,9 +63,13 @@ export interface HandlerClashGroup {
   signature: string;
 }
 
-/** The signature a confirmation is stored under (MYK9-2704): the sorted entry ids. */
-export function handlerClashSignature(entryIds: readonly string[]): string {
-  return [...entryIds].sort().join(',');
+/**
+ * The signature a confirmation is stored under (MYK9-2704): the class and handler the rule groups
+ * by, then the sorted entry ids. Reassigning the dogs to someone else changes it, so a confirmed
+ * Alice never hides a Jamie. No NUL: jsonb text cannot hold one.
+ */
+export function handlerClashSignature(key: string, entryIds: readonly string[]): string {
+  return `${key.split('\u0000').join('|')}|${[...entryIds].sort().join(',')}`;
 }
 
 /**
@@ -101,7 +105,7 @@ export function readHandlerClashGroups(
     result.push({
       classId: key.split('\u0000')[0] as string,
       entryIds,
-      signature: handlerClashSignature(entryIds),
+      signature: handlerClashSignature(key, entryIds),
     });
   }
   return result;

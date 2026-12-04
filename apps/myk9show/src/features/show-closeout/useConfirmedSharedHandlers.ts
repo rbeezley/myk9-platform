@@ -20,7 +20,14 @@ export function useConfirmedSharedHandlers(showId: string | undefined) {
     enabled: !!showId,
   });
   const mutation = useMutation({
-    mutationFn: (signature: string) => confirmSharedHandlerGroup(showId as string, signature),
+    // Online-only: offline it fails at once with a message, never queues for a later reconnect.
+    networkMode: 'always',
+    mutationFn: (signature: string) => {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        throw new Error('You are offline. Confirm again once the connection is back.');
+      }
+      return confirmSharedHandlerGroup(showId as string, signature);
+    },
     onSuccess: next => queryClient.setQueryData(queryKey, next),
   });
   const confirmed = useMemo(() => new Set(query.data ?? []), [query.data]);
@@ -29,6 +36,12 @@ export function useConfirmedSharedHandlers(showId: string | undefined) {
     confirmed,
     confirm,
     confirming: mutation.isPending,
-    error: mutation.error instanceof Error ? mutation.error.message : null,
+    error:
+      mutation.isError && typeof mutation.variables === 'string'
+        ? {
+            signature: mutation.variables,
+            message: mutation.error instanceof Error ? mutation.error.message : 'Try again.',
+          }
+        : null,
   };
 }

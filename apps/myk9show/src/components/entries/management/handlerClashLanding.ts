@@ -7,9 +7,11 @@
  */
 import {
   handlerClashKey,
+  handlerClashSignature,
   readHandlerClashGroups,
   readHandlerClashes,
   type HandlerClashEntry,
+  type HandlerClashGroup,
 } from '@/features/show-closeout/handlerClash';
 import type { EntryManagementEntry } from '@/types/entry-management-types';
 
@@ -29,6 +31,8 @@ export interface HandlerClashLandingHandler {
   signature: string | null;
   /** True once the secretary confirmed this exact group shares a handler on purpose. */
   confirmed: boolean;
+  /** True when other dogs, not on this landing, also share this handler in the class. */
+  hasUnlistedDogs: boolean;
 }
 
 export interface HandlerClashLandingClass {
@@ -79,9 +83,9 @@ export function buildHandlerClashLanding(
 ): HandlerClashLandingClass[] {
   const named = entries.filter(entry => namedIds.has(entry.id));
   const flagged = currentHandlerClashEntryIds(entries, namedIds, confirmed);
-  const groupByEntryId = new Map<string, string>();
+  const groupByEntryId = new Map<string, HandlerClashGroup>();
   for (const group of readHandlerClashGroups(entries.map(toClashEntry)) ?? []) {
-    for (const id of group.entryIds) groupByEntryId.set(id, group.signature);
+    for (const id of group.entryIds) groupByEntryId.set(id, group);
   }
   const classes = new Map<string, ClassBucket>();
   for (const entry of named) {
@@ -94,17 +98,35 @@ export function buildHandlerClashLanding(
       handlers: new Map(),
     };
     const handlerKey = handlerClashKey(toClashEntry(entry)) ?? `alone\u0000${entry.id}`;
-    const signature = groupByEntryId.get(entry.id) ?? null;
     const handler = bucket.handlers.get(handlerKey) ?? {
       handlerKey,
       handlerName: entry.handlerName,
       entries: [],
-      signature,
-      confirmed: signature !== null && confirmed.has(signature),
+      signature: null,
+      confirmed: false,
+      hasUnlistedDogs: false,
     };
     handler.entries.push({ entry, sharesHandler: flagged.has(entry.id) });
     bucket.handlers.set(handlerKey, handler);
     classes.set(classKey, bucket);
+  }
+  // A confirmation covers the whole live group, so it is offered only when the dogs listed here are
+  // exactly that group; otherwise the secretary would confirm dogs she cannot see.
+  for (const bucket of classes.values()) {
+    for (const handler of bucket.handlers.values()) {
+      const group = groupByEntryId.get(handler.entries[0]?.entry.id ?? '');
+      if (!group) continue;
+      const shown = handlerClashSignature(
+        handler.handlerKey,
+        handler.entries.map(item => item.entry.id)
+      );
+      if (shown === group.signature) {
+        handler.signature = group.signature;
+        handler.confirmed = confirmed.has(group.signature);
+      } else {
+        handler.hasUnlistedDogs = true;
+      }
+    }
   }
   const stillShared = (handler: HandlerClashLandingHandler) =>
     handler.entries.some(item => item.sharesHandler);

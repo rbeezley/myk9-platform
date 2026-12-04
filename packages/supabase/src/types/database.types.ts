@@ -13828,6 +13828,10 @@ export type Database = {
       }
     }
     Functions: {
+      confirm_shared_handler_group: {
+        Args: { p_show_id: string; p_signature: string }
+        Returns: Json
+      }
       _account_ringside_show_id: { Args: { p_route: string }; Returns: string }
       _can_manage_show_passcodes: {
         Args: { p_show_id: string }

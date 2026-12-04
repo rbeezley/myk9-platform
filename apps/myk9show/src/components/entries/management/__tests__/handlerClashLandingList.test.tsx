@@ -63,6 +63,8 @@ function show(handlers: { bean?: string } = {}) {
 }
 const named = new Set(['e1', 'e3', 'e4', 'e5']);
 
+const aliceGroup = 'class-1|name:alice martin|e1,e3';
+
 describe('handler clash landing (MYK9-2704)', () => {
   it('lists only the named dogs of a mixed form, not the unrelated dog on it', () => {
     const classes = buildHandlerClashLanding(show(), named);
@@ -171,6 +173,7 @@ describe('handler clash landing (MYK9-2704)', () => {
     const user = userEvent.setup();
     const onConfirmShared = vi.fn().mockResolvedValue([]);
     const entries = show();
+    const confirmError = { signature: 'class-2|name:sam poe|e4,e5', message: 'offline' };
     const renderLanding = (confirmed: ReadonlySet<string>) =>
       render(
         <HandlerClashLanding
@@ -181,17 +184,19 @@ describe('handler clash landing (MYK9-2704)', () => {
           onOpenEditEntry={vi.fn()}
           onConfirmShared={onConfirmShared}
           confirming={false}
-          confirmError={null}
+          confirmError={confirmError}
         />
       );
     const first = renderLanding(new Set());
     const buttons = screen.getAllByRole('button', { name: 'These dogs share a handler' });
     expect(buttons).toHaveLength(2);
     await user.click(buttons[0] as HTMLElement);
-    expect(onConfirmShared).toHaveBeenCalledWith('e1,e3');
+    expect(onConfirmShared).toHaveBeenCalledWith(aliceGroup);
+    // The save error shows under the group it belongs to, not under the other one.
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
     first.unmount();
 
-    renderLanding(new Set(['e1,e3']));
+    renderLanding(new Set([aliceGroup]));
     expect(screen.getAllByRole('button', { name: 'These dogs share a handler' })).toHaveLength(1);
     expect(screen.getByText(/Confirmed: these dogs share this handler/)).toBeInTheDocument();
     expect(screen.queryAllByText('Same handler')).toHaveLength(2);
@@ -199,16 +204,27 @@ describe('handler clash landing (MYK9-2704)', () => {
     const built = buildShowRegistrationPage(groupEntriesByShowRegistration(entries), {
       queues: ['all'],
       entryIds: [...named],
-      confirmedSharedHandlers: new Set(['e1,e3']),
+      confirmedSharedHandlers: new Set([aliceGroup]),
       pageIndex: 0,
     });
     expect(built.matchingEntryIdsByGroup.get('reg-a')).toEqual([]);
     expect(built.matchingEntryIdsByGroup.get('reg-c')).toEqual(['e4', 'e5']);
   });
 
+  // A confirmation covers the whole live group, so it is offered only for the dogs shown.
+  it('offers no confirmation when the live group holds a dog the landing does not list', () => {
+    // Bean moves to Jamie Lee, who already handles Scout: Bean is listed, Scout is not.
+    const entries = show({ bean: 'Jamie Lee' });
+    const handler = buildHandlerClashLanding(entries, named)
+      .find(c => c.classKey === 'class-1')
+      ?.handlers.find(h => h.entries.some(i => i.entry.dogName === 'Bean'));
+    expect(handler?.signature).toBeNull();
+    expect(handler?.hasUnlistedDogs).toBe(true);
+  });
+
   it('counts the group again when it changes after it was confirmed', () => {
     const entries = show({ bean: 'Jamie Lee' });
-    const classes = buildHandlerClashLanding(entries, named, new Set(['e1,e3']));
+    const classes = buildHandlerClashLanding(entries, named, new Set([aliceGroup]));
     const handler = classes.find(c => c.classKey === 'class-1')?.handlers[0];
     expect(handler?.confirmed).toBe(false);
   });

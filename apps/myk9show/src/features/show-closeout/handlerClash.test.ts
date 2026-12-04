@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildFinishList } from './finishList';
 import { calculateResultsRowsLeft } from './fromResultsRows';
-import { readHandlerClashes, type HandlerClashEntry } from './handlerClash';
+import { handlerClashSignature, readHandlerClashes, type HandlerClashEntry } from './handlerClash';
 
 // MYK9-2031: one handler on two or more live entries in the same class is a clash.
 const e = (
@@ -95,9 +95,11 @@ describe('readHandlerClashes', () => {
 describe('confirmed shared handlers (MYK9-2704)', () => {
   const pair = [e('c1', 'p1', { id: 'a' }), e('c1', 'p1', { id: 'b' })];
   const other = [e('c2', 'p9', { id: 'x' }), e('c2', 'p9', { id: 'y' })];
+  const ab = 'c1|id:p1|a,b';
+  const xy = 'c2|id:p9|x,y';
 
   it('drops a confirmed group from the count and keeps the others', () => {
-    expect(readHandlerClashes([...pair, ...other], new Set(['a,b']))).toEqual({
+    expect(readHandlerClashes([...pair, ...other], new Set([ab]))).toEqual({
       count: 2,
       classIds: ['c2'],
       entryIds: ['x', 'y'],
@@ -105,17 +107,27 @@ describe('confirmed shared handlers (MYK9-2704)', () => {
   });
 
   it('clears the line once every group is confirmed, whatever order the ids arrive in', () => {
-    expect(readHandlerClashes([...pair, ...other], new Set(['a,b', 'x,y']))).toEqual({
+    expect(readHandlerClashes([...pair, ...other], new Set([ab, xy]))).toEqual({
       count: 0,
       classIds: [],
       entryIds: [],
     });
   });
 
+  // A confirmation is for this class, this handler and these dogs.
+  it('counts the pair again when both dogs are reassigned to someone else', () => {
+    const moved = [e('c1', 'p2', { id: 'a' }), e('c1', 'p2', { id: 'b' })];
+    expect(readHandlerClashes(moved, new Set([ab]))).toMatchObject({ count: 2 });
+  });
+
+  it('stores no NUL character, which jsonb text cannot hold', () => {
+    expect(handlerClashSignature('c1\u0000id:p1', ['b', 'a'])).toBe(ab);
+  });
+
   it('counts a group again when a dog joins it after the confirmation', () => {
-    expect(
-      readHandlerClashes([...pair, e('c1', 'p1', { id: 'c' })], new Set(['a,b']))
-    ).toMatchObject({ count: 3 });
+    expect(readHandlerClashes([...pair, e('c1', 'p1', { id: 'c' })], new Set([ab]))).toMatchObject({
+      count: 3,
+    });
   });
 });
 

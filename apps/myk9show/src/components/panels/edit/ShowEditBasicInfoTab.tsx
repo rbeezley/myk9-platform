@@ -178,7 +178,7 @@ export const ShowEditBasicInfoTab: React.FC<ShowEditBasicInfoTabProps> = ({
                     </SelectItem>
                   )}
                   {/* MYK9-2537: Upcoming and In Progress are not offered. Only a published show
-                      can be closed from the Results tab, so choosing either left a live show
+                      can be closed from the Finish tab, so choosing either left a live show
                       with no way to finish. A row that already holds one (none exist today) is
                       listed so the field reads right, and it can pick Published above; it is
                       already public, so that is not a way round the MYK9-979 publish gate. */}
@@ -203,14 +203,14 @@ export const ShowEditBasicInfoTab: React.FC<ShowEditBasicInfoTabProps> = ({
                     </SelectItem>
                   )}
                   {/* MYK9-1945: a show reaches Completed only through the Close step on the
-                      Results tab. Listed here only so a show that is already closed still reads
+                      Finish tab. Listed here only so a show that is already closed still reads
                       as Completed in the field; it cannot be picked on any other show. */}
                   {initialStatus === 'completed' && (
                     <SelectItem value="completed">
                       <div>
                         <div className="font-medium">Completed</div>
                         <div className="text-xs text-muted-foreground">
-                          Closed from the Results tab
+                          Closed from the Finish tab
                         </div>
                       </div>
                     </SelectItem>
@@ -226,7 +226,7 @@ export const ShowEditBasicInfoTab: React.FC<ShowEditBasicInfoTabProps> = ({
               {closedShow && (
                 <p id="status-closed-hint" className="text-xs text-muted-foreground">
                   This show is closed, so its status cannot change here. The show secretary can
-                  reopen it with Reopen show on the Results tab.
+                  reopen it with Reopen show on the Finish tab.
                 </p>
               )}
               {!initialIsPublic && (

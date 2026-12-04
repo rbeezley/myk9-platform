@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Locator, type Page } from '@playwright/test';
@@ -50,6 +50,7 @@ const DESK_SCALE = 1;
 // one the Entries open scene follows) is first, Qualified; the class is marked Complete and not
 // yet checked or released.
 const CLASS_NAME = 'Container Novice A';
+const CLASS_ID = 'dec1a55e-0000-0000-0000-000000000031';
 const DOG = 'Piper';
 const EXHIBITOR_EMAIL = 'exhibitor2@myk9t.com';
 const SETUP_SQL = join(dirname(fileURLToPath(import.meta.url)), 'landingResultsSetup.sql');
@@ -125,32 +126,11 @@ const scrollToMiddle = (target: Locator) =>
   target.first().evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
 
 /**
- * Scrolls the page so the Results panes start just under the sticky header, the way a secretary
- * leaves them, so every desktop frame shows the class list and the open class from one position.
+ * Scrolls the page so the finished class's scores sit in the middle of the screen, the way a
+ * secretary leaves them, so every desktop frame shows the class from one position (MYK9-2693).
  */
 async function alignResultsPanes(page: Page) {
-  // The show's own list-and-detail wraps the Results one, so the last in the document is the class list's.
-  await page
-    .getByTestId('master-detail-layout')
-    .last()
-    .evaluate(el => {
-      let scroller: Element | null = el.parentElement;
-      while (
-        scroller &&
-        !(
-          scroller.scrollHeight > scroller.clientHeight &&
-          /(auto|scroll)/.test(getComputedStyle(scroller).overflowY)
-        )
-      ) {
-        scroller = scroller.parentElement;
-      }
-      const target = scroller ?? document.scrollingElement;
-      if (!target) throw new Error('nothing scrolls the Results page');
-      target.scrollTo({
-        top: target.scrollTop + el.getBoundingClientRect().top - 196,
-        behavior: 'instant',
-      });
-    });
+  await scrollToMiddle(page.getByRole('region', { name: /scores$/ }));
   await page.waitForTimeout(1200);
 }
 
@@ -234,23 +214,11 @@ test('captures the Results scene on the secretaryâ€™s desktop and the exhibitorâ
     target: Page,
     shots: Shots,
     name: string,
-    regions: Regions,
-    /** A shot whose screen must be pixel-identical: its image is reused, not stored twice. */
-    sameScreenAs?: string
+    regions: Regions
   ) => {
     const measured: Record<string, Box> = {};
     for (const [key, region] of Object.entries(regions)) {
       measured[key] = Array.isArray(region) ? await box(...region) : await box(region);
-    }
-    if (sameScreenAs) {
-      const file = `${device}-${sameScreenAs}.png`;
-      const now = await target.screenshot();
-      expect(
-        now.equals(readFileSync(join(IMG_DIR, file))),
-        `${device}-${name} must show the same screen as ${file} to reuse its image`
-      ).toBe(true);
-      shots[name] = { file, regions: measured };
-      return;
     }
     // One folder holds both devices' captures, so each file names its device.
     const file = `${device}-${name}.png`;
@@ -259,27 +227,21 @@ test('captures the Results scene on the secretaryâ€™s desktop and the exhibitorâ
   };
 
   try {
-    // Line 1: the Results tab lists the finished class, with what to do next.
-    await signInAsSecretary(desk, `/shows/${SHOW_ID}/results`);
-    const classRows = desk.getByRole('list', { name: 'Classes' }).getByRole('listitem');
-    const classRow = classRows.filter({ hasText: CLASS_NAME }).first();
-    await stage('the Results tab', desk, () => reloadUntilVisible(desk, classRow));
+    // MYK9-2693 PR 3b: a finished class is checked, posted and printed on Show Desk, so the walk
+    // opens the staged class there. Line 1: the class's scores and the one button that posts.
+    await signInAsSecretary(desk, `/shows/${SHOW_ID}?focus=${CLASS_ID}`);
+    const detail = desk.getByRole('region', { name: /scores$/ });
+    const bar = desk.getByTestId('focused-class-results-bar');
+    await stage('Show Desk, the finished class', desk, () => reloadUntilVisible(desk, detail));
     await expectAppFont(desk);
-    const checkScores = classRow.getByRole('link', { name: `Check scores: ${CLASS_NAME}` });
+    const checkScores = bar.getByRole('button', { name: 'Post and print results' });
     await expect(checkScores).toBeVisible();
-    console.log('the class row reads ::', (await classRow.innerText()).replace(/\s+/g, ' '));
-    // The shows list beside the class list is the secretary's to fold away (Hide), which gives the
-    // class list its full width; it is offered only where the list is open.
-    const hideShows = desk.getByRole('button', { name: 'Hide shows list' });
-    if ((await hideShows.count()) > 0) await hideShows.click();
+    console.log('the class bar reads ::', (await bar.innerText()).replace(/\s+/g, ' '));
     await alignResultsPanes(desk);
-    await shoot('desk', desk, deskShots, 'list', { row: classRow, action: checkScores });
+    await shoot('desk', desk, deskShots, 'list', { row: detail, action: checkScores });
 
-    // Line 2: open the class; the placements are in its table.
-    const detail = desk.getByRole('region', { name: `${CLASS_NAME} results` });
+    // Line 2: the placements are in its table.
     await stage('the class', desk, async () => {
-      await classRow.locator('a').first().click();
-      await expect(detail).toBeVisible({ timeout: 30_000 });
       await expect(detail.locator('tbody tr').filter({ hasText: DOG })).toHaveCount(1, {
         timeout: 30_000,
       });
@@ -288,8 +250,23 @@ test('captures the Results scene on the secretaryâ€™s desktop and the exhibitorâ
       const places = await detail.locator('tbody tr td:first-child').allInnerTexts();
       expect(places.map(text => text.trim())).toEqual(['1', '2', '3']);
       const table = detail.locator('div.overflow-x-auto').first();
+      await expect(checkScores).toBeEnabled({ timeout: 30_000 });
       await alignResultsPanes(desk);
-      await shoot('desk', desk, deskShots, 'class', { table });
+      // The Release frame rings the Post button on this same screen, so its button and card
+      // (the smallest block around the button wider than it) are measured from this shot too:
+      // one image, no second screenshot that must match it pixel for pixel.
+      await shoot('desk', desk, deskShots, 'class', {
+        table,
+        button: checkScores,
+        card: [checkScores, 300, 60],
+      });
+      const classShot = deskShots.class!;
+      deskShots.release = {
+        file: classShot.file,
+        regions: { button: classShot.regions.button!, card: classShot.regions.card! },
+      };
+      delete classShot.regions.button;
+      delete classShot.regions.card;
     });
 
     // The exhibitor's phone, before the release: My Entries holds the dog's class and no
@@ -316,31 +293,22 @@ test('captures the Results scene on the secretaryâ€™s desktop and the exhibitorâ
       await shoot('phone', page, phoneShots, 'before', { row: classLine });
     });
 
-    // Line 3: one press releases the class. The Release button is the frame before it.
-    const release = detail.getByRole('button', { name: 'Post results' });
+    // Line 3: one press posts the class. Its frame was measured with the class's (line 2).
+    const release = bar.getByRole('button', { name: 'Post and print results' });
     await stage('the Release button', desk, async () => {
       await expect(release).toBeEnabled({ timeout: 30_000 });
       await alignResultsPanes(desk);
-      // The button's own card, the smallest block around it that is wider than the button.
-      // Nothing on screen changes between the placements and the Release button, so the frame
-      // rings the button on the same image instead of shipping a second copy of it.
-      await shoot(
-        'desk',
-        desk,
-        deskShots,
-        'release',
-        { button: release, card: [release, 300, 60] },
-        'class'
-      );
     });
-    const chips = detail.locator('header div.flex.flex-wrap').first();
+    const chips = bar.locator('[aria-live="polite"]');
     await stage('releasing', desk, async () => {
       await release.click();
-      // One Released chip: the badge yields to the phase chip (MYK9-2312).
-      await expect(chips.getByText('Posted', { exact: true })).toHaveCount(1, {
+      // Posting opens the results sheet in the class's print panel, which covers the page: close
+      // it, and the bar reads Posted with the reprint button in the post button's place.
+      await expect(chips.getByText('Posted.', { exact: true })).toHaveCount(1, {
         timeout: 60_000,
       });
-      await expect(chips.getByText('Not posted')).toHaveCount(0);
+      await desk.keyboard.press('Escape');
+      await expect(bar.getByRole('button', { name: 'Print results' })).toBeVisible();
       await waitForToastsToLeave(desk);
       await alignResultsPanes(desk);
       // The gated setting is in force, so the page never says results show as they are scored.
@@ -348,7 +316,7 @@ test('captures the Results scene on the secretaryâ€™s desktop and the exhibitorâ
       console.log('the class reads after ::', (await chips.innerText()).replace(/\s+/g, ' '));
       await shoot('desk', desk, deskShots, 'released', {
         chips,
-        header: detail.locator('header'),
+        header: bar,
       });
     });
 

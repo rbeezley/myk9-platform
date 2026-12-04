@@ -197,7 +197,7 @@ describe('ShowEditBasicInfoTab status dropdown — public statuses (MYK9-979)', 
     expect(status).toBeDisabled();
     expect(status).toHaveTextContent(/completed/i);
     expect(
-      screen.getByText(/show secretary can reopen it with Reopen show on the Results tab/i)
+      screen.getByText(/show secretary can reopen it with Reopen show on the Finish tab/i)
     ).toBeInTheDocument();
     await user.click(status);
     expect(screen.queryByRole('option', { name: /^draft/i })).toBeNull();

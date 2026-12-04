@@ -514,7 +514,7 @@ describe('ShowDeskPanel cockpit', () => {
     );
   });
 
-  it('opens Results from the close-out attention pill (MYK9-1727)', () => {
+  it('opens Finish from the close-out attention pill (MYK9-1727, MYK9-2693)', () => {
     render(
       <ShowDeskPanel
         show={show}
@@ -536,7 +536,7 @@ describe('ShowDeskPanel cockpit', () => {
     );
 
     const link = screen.getAllByRole('link', { name: /close out 1 result/i })[0];
-    expect(link).toHaveAccessibleName('Close out 1 result, opens Results');
+    expect(link).toHaveAccessibleName('Close out 1 result, opens Finish');
     expect(link?.getAttribute('href')).toMatch(
       /^\/shows\/show-1\/results\?returnTo=[^#]+#finish-the-show$/
     );

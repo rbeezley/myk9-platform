@@ -94,6 +94,7 @@ export function useJudgeRecordEmail(input: {
     lastSentTo,
     notArrived,
     unconfirmed,
+    attemptTo: recipient.data?.latestAttempt?.to ?? null,
     sending,
     send,
     offline,
@@ -128,11 +129,18 @@ export function JudgeRecordEmailStatus({
           )}{' '}
           {notArrived.reason} Save the PDF and pass it on.
         </span>
-      ) : email && lastSentAt && state.unconfirmed ? (
+      ) : lastSentAt && state.unconfirmed ? (
         <span>
-          Emailed{whenSent(lastSentAt, timeZone)} to <strong>{lastSentTo ?? email}</strong>, but we
-          have not heard whether it arrived. If the judge does not have it, save the PDF and pass it
-          on.
+          Emailed{whenSent(lastSentAt, timeZone)} to{' '}
+          <strong>{lastSentTo ?? state.attemptTo ?? 'the judge'}</strong>, but we have not heard
+          whether it arrived. If the judge does not have it, save the PDF and pass it on.
+          {!email ? (
+            <> There is no email on file for the judge now.</>
+          ) : (
+            (lastSentTo ?? state.attemptTo) !== email && (
+              <> The judge&apos;s email is now {email}, and Send again goes there.</>
+            )
+          )}
         </span>
       ) : email && lastSentAt ? (
         <span>

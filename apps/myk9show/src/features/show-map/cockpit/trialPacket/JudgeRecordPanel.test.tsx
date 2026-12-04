@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { onlineManager } from '@tanstack/react-query';
 
 import type { ResultsClassRow } from '@/features/results-tab/buildResultsClassRows';
-import { act, render, screen, waitFor } from '@/test/utils/testUtils';
+import { act, cleanup, render, screen, waitFor } from '@/test/utils/testUtils';
 
 const mocks = vi.hoisted(() => ({
   printIframeAndWait: vi.fn(),
@@ -273,6 +273,46 @@ describe("judge's record panel", () => {
 
       expect(await screen.findByText(/have not heard whether it arrived/)).toBeInTheDocument();
       expect(screen.queryByText(/only if the judge lost it/)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps an unconfirmed send visible after the judge email is cleared or changed (MYK9-2737)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      vi.setSystemTime(new Date('2026-12-07T19:30:00Z'));
+      const sent = {
+        at: '2026-12-07T19:05:00.000Z',
+        to: 'old@example.com',
+        status: 'sent',
+        error: null,
+      };
+      mocks.previewJudgeRecipient.mockResolvedValue({
+        judgeName: 'Pat',
+        email: null,
+        reason: 'no_email',
+        lastSentAt: sent.at,
+        lastSentTo: 'old@example.com',
+        latestAttempt: sent,
+      });
+      renderPanel([row('a', 'Pat')]);
+      expect(await screen.findByText(/have not heard whether it arrived/)).toHaveTextContent(
+        'old@example.com'
+      );
+      expect(screen.getByText(/no email on file for the judge now/)).toBeInTheDocument();
+      cleanup();
+
+      mocks.previewJudgeRecipient.mockResolvedValue({
+        judgeName: 'Pat',
+        email: 'new@example.com',
+        reason: null,
+        lastSentAt: sent.at,
+        lastSentTo: 'old@example.com',
+        latestAttempt: sent,
+      });
+      renderPanel([row('a', 'Pat')]);
+      expect(await screen.findByText(/Send again goes there/)).toHaveTextContent('new@example.com');
     } finally {
       vi.useRealTimers();
     }

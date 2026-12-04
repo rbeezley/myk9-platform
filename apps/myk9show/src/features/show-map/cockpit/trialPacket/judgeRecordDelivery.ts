@@ -71,7 +71,11 @@ export function useDeliveryUnconfirmed(attempt: Attempt | null | undefined): boo
     const sentAt = Date.parse(at);
     if (Number.isNaN(sentAt)) return;
     const wait = sentAt + POLL_MAX_AGE_MS - Date.now();
-    if (wait < 0) return;
+    if (wait < 0) {
+      // The deadline passed between render and effect: render once more so the note shows.
+      tick();
+      return;
+    }
     const timer = setTimeout(tick, wait + 1);
     return () => clearTimeout(timer);
   }, [status, at]);

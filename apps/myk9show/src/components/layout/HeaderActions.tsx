@@ -1,53 +1,81 @@
 import { useLocation } from 'react-router-dom';
+import { Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import { useCurrentActions } from '@/features/actions/useCurrentActions';
 import { headerShowsActions } from '@/features/actions/actionGroups';
 import { ActionableBadge } from '@/features/actions/ActionableBadge';
 
 interface HeaderActionsProps {
-  /** Opens the launcher on this page's actions (`CommandPalette`, browse mode). */
+  /** Opens the launcher (`CommandPalette`) with the cursor in its search field. */
   onOpen: () => void;
   /** Whether the launcher is open, for `aria-expanded`. */
   open?: boolean;
+  /** The launcher's key hint: "Ctrl K", or "⌘K" on a Mac (MYK9-2755). */
+  shortcutHint: string;
 }
 
 /**
- * The Actions button, in the app header left of the notifications bell, the same spot on every
- * page and at 375px (Richard, 2026-09-17: "one place to go... always visible").
+ * The header's one launcher trigger (MYK9-2764, owner's option C, 2026-12-04): the Search box and
+ * the Actions button it replaces opened the same launcher (MYK9-2754), so they are one control.
  *
- * It opens the one launcher on the current page's actions (MYK9-2754); the dropdown it used to
- * hold is gone, so the button, the Search box and Ctrl K all open the same panel. The list is
- * whatever `useCurrentActions` resolves for the route. An empty list HIDES the button -- a
- * permanently disabled control would be a promise the app cannot keep. So does a list whose only
- * item is Add dog (`headerShowsActions`): on a phone that button cost an exhibitor's wordmark its room.
+ * From `md` up it is shaped like a search field: the terracotta "Actions" label, the hint "search
+ * dogs, people, or pick a task", and the Ctrl K hint. Below `md` it is the solid Actions button with
+ * a magnifier, left of the bell. One DOM at every width; only CSS changes, so the brand wordmark
+ * keeps the room `src/test/e2e/header-wordmark-fits.spec.ts` measures at 360-414px.
  *
- * The trigger always carries the written label "Actions", at every width (MYK9-1729). Below `sm`
- * it is the compact form (14px label, tight padding) so the brand wordmark still keeps the room it
- * needs at 360-414px (`src/test/e2e/header-wordmark-fits.spec.ts` measures it).
- *
- * The trigger is the solid primary fill, the shared `default` button variant
- * (owner decision 2026-10-20, MYK9-1268): a grey outline did not stand out.
+ * The label "Actions" (MYK9-1729) is there only when the page has actions. With none, or with only
+ * Add dog off the Dogs pages (`headerShowsActions`, owner decision 2026-10-08), the trigger still
+ * searches but does not promise actions: the bar loses its label and the phone button is a quiet
+ * magnifier named "Search".
  */
-export function HeaderActions({ onOpen, open = false }: HeaderActionsProps) {
+export function HeaderActions({ onOpen, open = false, shortcutHint }: HeaderActionsProps) {
   const { groups, showToolsAttention } = useCurrentActions();
   const { pathname } = useLocation();
-
-  if (!headerShowsActions(groups, pathname === '/dogs' || pathname.startsWith('/dogs/')))
-    return null;
+  const hasActions = headerShowsActions(
+    groups,
+    pathname === '/dogs' || pathname.startsWith('/dogs/')
+  );
 
   return (
     <Button
       type="button"
-      variant="default"
+      variant={hasActions ? 'default' : 'ghost'}
       size="touch"
       onClick={onOpen}
       aria-haspopup="dialog"
       aria-expanded={open}
-      className="relative min-w-11 px-1 text-xs sm:min-h-11 sm:gap-1 sm:px-3 sm:text-sm"
+      aria-keyshortcuts={shortcutHint.startsWith('⌘') ? 'Meta+K' : 'Control+K'}
+      className={cn(
+        // A 14px magnifier and a tight gap keep the phone button under 80px (header-wordmark-fits).
+        'relative min-h-11 min-w-11 gap-0.5 px-1 text-xs sm:min-h-11 sm:gap-1 sm:px-3 sm:text-sm [&_svg]:size-3.5 md:[&_svg]:size-4',
+        // The search-field shape from md up: a quiet field, the label carries the colour.
+        'md:w-[min(32rem,45vw)] md:justify-start md:gap-3 md:border md:border-border md:bg-muted/50 md:py-0 md:pl-1 md:pr-2 md:text-muted-foreground md:shadow-none md:hover:bg-muted/80 md:hover:opacity-100',
+        !hasActions && 'px-2 md:pl-3'
+      )}
       data-testid="header-actions-trigger"
     >
-      <span>Actions</span>
-      {showToolsAttention && (
+      <Search className={cn('h-4 w-4 shrink-0', hasActions && 'md:hidden')} aria-hidden="true" />
+      {/* The name comes from the content, so the attention badge's words join it. The hint and
+          key hint are aria-hidden: the dialog's own search field says what to type. */}
+      {!hasActions && <span className="sr-only">Search</span>}
+      {hasActions && (
+        <span className="md:flex md:h-8 md:items-center md:rounded-md md:bg-primary md:px-3 md:font-semibold md:text-primary-foreground">
+          Actions
+        </span>
+      )}
+      <span className="hidden flex-1 truncate text-left font-normal md:inline" aria-hidden="true">
+        {hasActions
+          ? 'search dogs, people, or pick a task'
+          : 'search dogs, people, shows and clubs'}
+      </span>
+      <kbd
+        className="hidden items-center rounded border bg-background/50 px-1.5 py-0.5 font-mono text-xs text-muted-foreground md:inline-flex"
+        aria-hidden="true"
+      >
+        {shortcutHint}
+      </kbd>
+      {hasActions && showToolsAttention && (
         // Pinned to the corner so it adds no width: the compact trigger has no room to
         // give the wordmark back (header-wordmark-fits.spec.ts).
         <ActionableBadge

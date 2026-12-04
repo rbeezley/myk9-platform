@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  groupRankedRows,
   launcherArrowTarget,
   launcherLayout,
   rankLauncherRows,
@@ -64,7 +65,7 @@ const row = (id: string, label: string, kind: SearchableRow['kind'], keywords: s
   keywords,
 });
 
-describe('rankLauncherRows: typing collapses to one ranked list', () => {
+describe('rankLauncherRows: the order typed results rank in', () => {
   const rows = [
     row('dog-1', 'Rex', 'data', ['Golden Retriever']),
     row('nav-dogs', 'Dogs', 'navigation'),
@@ -72,19 +73,30 @@ describe('rankLauncherRows: typing collapses to one ranked list', () => {
     row('show-settings', 'Edit show', 'action'),
   ];
 
-  it('lists matching actions above places, and places above records', () => {
-    expect(rankLauncherRows(rows, 'd').map(r => r.id)).toEqual([
+  it('lists matching actions above places, and places above records, among loose matches', () => {
+    expect(rankLauncherRows(rows, 'o').map(r => r.id)).toEqual([
       'create-dog',
       'show-settings',
       'nav-dogs',
-      // Only its breed holds a "d".
+      // Rex holds no "o"; only its breed does.
       'dog-1',
     ]);
+  });
+
+  it('ranks a label that starts with the query first, whatever its kind (MYK9-2764)', () => {
+    // "Dogs" starts with "d"; Add dog and Edit show only hold one.
+    expect(rankLauncherRows(rows, 'd').map(r => r.id)).toEqual([
+      'nav-dogs',
+      'create-dog',
+      'show-settings',
+      'dog-1',
+    ]);
+    // Several prefix matches keep kind order among themselves.
     const all = rankLauncherRows(
       [row('dog-2', 'Dog Star', 'data'), row('nav-dogs', 'Dogs', 'navigation'), rows[2]!],
       'dog'
     );
-    expect(all.map(r => r.kind)).toEqual(['action', 'navigation', 'data']);
+    expect(all.map(r => r.id)).toEqual(['nav-dogs', 'dog-2', 'create-dog']);
   });
 
   it('puts a label that starts with the query above one that only contains it, then keywords', () => {
@@ -168,5 +180,24 @@ describe('launcherArrowTarget: Left and Right move across columns', () => {
 
   it('does nothing for a value it does not know', () => {
     expect(launcherArrowTarget(columns, create, 'missing', 1)).toBeUndefined();
+  });
+});
+
+describe('groupRankedRows: typed results keep their headings (MYK9-2764)', () => {
+  it('puts each group where its best row ranks, rows in ranked order', () => {
+    const ranked = ['select', 'shows', 'self', 'close'];
+    const groupOf = (id: string) =>
+      ({ select: { id: 'show' }, close: { id: 'show' }, self: { id: 'day' }, shows: { id: 'go' } })[
+        id
+      ]!;
+    expect(groupRankedRows(ranked, groupOf)).toEqual([
+      { group: { id: 'show' }, rows: ['select', 'close'] },
+      { group: { id: 'go' }, rows: ['shows'] },
+      { group: { id: 'day' }, rows: ['self'] },
+    ]);
+  });
+
+  it('returns nothing for nothing', () => {
+    expect(groupRankedRows([], () => ({ id: 'x' }))).toEqual([]);
   });
 });

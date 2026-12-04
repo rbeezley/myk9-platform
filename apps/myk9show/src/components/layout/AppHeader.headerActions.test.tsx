@@ -235,7 +235,6 @@ describe('AppHeader Actions button — secretary on a show route', () => {
     const launcher = await openActions(user);
 
     await waitFor(() => expect(trigger).toHaveAttribute('aria-expanded', 'true'));
-    expect(launcher).toHaveAttribute('data-mode', 'browse');
     expect(screen.queryByRole('menu')).toBeNull();
     // Item order (MYK9-928): Edit, Add, then navigation, then status; then Create new, which
     // is on every page (CRUD standard decision 6).
@@ -289,30 +288,40 @@ describe('AppHeader Actions button — secretary on a show route', () => {
   });
 });
 
-describe('AppHeader: the Search box, Ctrl K and Actions open one launcher (MYK9-2754)', () => {
-  it('opens it from Search with the cursor in the search field', async () => {
-    const user = userEvent.setup();
+describe('AppHeader: the one trigger and Ctrl K open the launcher (MYK9-2754, MYK9-2764)', () => {
+  it('has exactly one launcher trigger: no separate Search box or Search button', () => {
     render(<AppHeader />, { initialRoute: SHOW_ROUTE });
 
-    await user.click(screen.getByRole('button', { name: /search\.\.\./i }));
-    const launcher = await screen.findByTestId('launcher');
-
-    expect(launcher).toHaveAttribute('data-mode', 'search');
-    await waitFor(() =>
-      expect(within(launcher).getByPlaceholderText(/search dogs, people, shows/i)).toHaveFocus()
-    );
-    // The same panel the Actions button opens: the page's actions are listed before typing.
-    expect(within(launcher).getByTestId('launcher-action-show-settings')).toBeInTheDocument();
+    expect(screen.getAllByTestId('header-actions-trigger')).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: /search/i })).toBeNull();
+    expect(screen.queryByText('Search...')).toBeNull();
   });
 
-  it('opens it from Actions on the page actions, with the cursor off the search field', async () => {
+  it('shows the Actions label, the hint and the magnifier in the one trigger', () => {
+    render(<AppHeader />, { initialRoute: SHOW_ROUTE });
+
+    const trigger = screen.getByTestId('header-actions-trigger');
+    expect(within(trigger).getByText('Actions')).toBeInTheDocument();
+    expect(within(trigger).getByText('search dogs, people, or pick a task')).toBeInTheDocument();
+    // The magnifier is the phone form's icon; CSS hides it from md up, where the bar is the cue.
+    expect(trigger.querySelector('svg.lucide-search')).toHaveClass('md:hidden');
+  });
+
+  it("opens it from the trigger on the page's actions, with the cursor in the search field", async () => {
     const user = userEvent.setup();
     render(<AppHeader />, { initialRoute: SHOW_ROUTE });
 
     const launcher = await openActions(user);
 
-    await waitFor(() => expect(document.activeElement).toHaveAttribute('cmdk-list'));
-    expect(within(launcher).getByPlaceholderText(/search dogs, people, shows/i)).not.toHaveFocus();
+    await waitFor(() =>
+      expect(within(launcher).getByPlaceholderText(/search dogs, people, shows/i)).toHaveFocus()
+    );
+    expect(within(launcher).getByTestId('launcher-action-show-settings')).toBeInTheDocument();
+    // Typing filters straight away.
+    await user.keyboard('close');
+    expect(launcherRowLabels(within(launcher).getByTestId('launcher-results'))).toEqual([
+      'Close the show',
+    ]);
   });
 
   it('hints "Ctrl K" on Windows (MYK9-2755)', () => {
@@ -326,9 +335,10 @@ describe('AppHeader: the Search box, Ctrl K and Actions open one launcher (MYK9-
     });
     render(<AppHeader />, { initialRoute: SHOW_ROUTE });
 
-    const search = screen.getByRole('button', { name: /search\.\.\./i });
-    expect(within(search).getByText('Ctrl K')).toBeInTheDocument();
-    expect(within(search).queryByText('⌘K')).toBeNull();
+    const trigger = screen.getByTestId('header-actions-trigger');
+    expect(within(trigger).getByText('Ctrl K')).toBeInTheDocument();
+    expect(within(trigger).queryByText('⌘K')).toBeNull();
+    expect(trigger).toHaveAttribute('aria-keyshortcuts', 'Control+K');
   });
 
   it('hints "⌘K" on a Mac', () => {
@@ -342,9 +352,9 @@ describe('AppHeader: the Search box, Ctrl K and Actions open one launcher (MYK9-
     });
     render(<AppHeader />, { initialRoute: SHOW_ROUTE });
 
-    expect(
-      within(screen.getByRole('button', { name: /search\.\.\./i })).getByText('⌘K')
-    ).toBeInTheDocument();
+    const trigger = screen.getByTestId('header-actions-trigger');
+    expect(within(trigger).getByText('⌘K')).toBeInTheDocument();
+    expect(trigger).toHaveAttribute('aria-keyshortcuts', 'Meta+K');
   });
 });
 
@@ -374,15 +384,27 @@ describe('AppHeader Actions launcher — a club admin who cannot add mail-in ent
 });
 
 describe('AppHeader Actions button — exhibitor on the same route', () => {
-  it('hides the button for an exhibitor whose only item would be Add dog (owner, 2026-10-08)', () => {
+  it('drops the Actions label for an exhibitor whose only item would be Add dog (owner, 2026-10-08)', async () => {
     viewer.canManage = false;
     viewer.canOperate = false;
     viewer.isStaff = false;
     viewer.dogCreateOnly = true;
+    const user = userEvent.setup();
 
     render(<AppHeader />, { initialRoute: '/exhibitor/entries' });
 
-    expect(screen.queryByTestId('header-actions-trigger')).toBeNull();
+    // The one trigger still searches (MYK9-2764); it just promises no actions.
+    expect(screen.queryByRole('button', { name: /^actions$/i })).toBeNull();
+    const trigger = screen.getByRole('button', { name: 'Search' });
+    expect(trigger).toBe(screen.getByTestId('header-actions-trigger'));
+    expect(within(trigger).queryByText('Actions')).toBeNull();
+    expect(trigger.querySelector('svg.lucide-search')).not.toHaveClass('md:hidden');
+
+    await user.click(trigger);
+    const launcher = await screen.findByTestId('launcher');
+    await waitFor(() =>
+      expect(within(launcher).getByPlaceholderText(/search dogs, people, shows/i)).toHaveFocus()
+    );
   });
 
   it.each(['/dogs', '/dogs/d1'])(
@@ -457,7 +479,7 @@ describe('AppHeader Actions button — exhibitor on the same route', () => {
     usePageEditTargetStore.setState({ target: null, owner: null });
   });
 
-  it('hides the button entirely rather than offering a disabled one', () => {
+  it('offers no Actions button rather than a disabled one', () => {
     viewer.canManage = false;
     viewer.canOperate = false;
     viewer.isStaff = false;
@@ -544,7 +566,9 @@ describe('AppHeader Actions trigger — the wordmark has to fit beside it', () =
     render(<AppHeader />, { initialRoute: SHOW_ROUTE });
 
     const trigger = screen.getByTestId('header-actions-trigger');
-    expect(visibleText(trigger)).toBe('Actions');
+    // The label leads; the hint and key hint after it are CSS-hidden below md (MYK9-2764).
+    expect(visibleText(trigger)).toMatch(/^Actions/);
+    expect(within(trigger).getByText('Actions')).not.toHaveClass('hidden');
     expect(screen.getByRole('button', { name: /^actions$/i })).toBe(trigger);
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
     // The "more" glyph that gave a first-time secretary no clue is gone.

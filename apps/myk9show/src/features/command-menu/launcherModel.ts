@@ -80,6 +80,11 @@ const KIND_ORDER: Readonly<Record<LauncherRowKind, number>> = {
 
 /** A row's match: tier 0 when its visible label matches, tier 1 when only an alias or keyword does. */
 export interface LauncherMatch {
+  /**
+   * The label starts with the query ("s" and "Select classes", "self ch" and "Self check-in").
+   * Ranks above every loose match, whatever its kind (MYK9-2764).
+   */
+  prefix: boolean;
   tier: 0 | 1;
   /** Ranks within a tier; higher first. For tier 0 it comes from the label alone. */
   score: number;
@@ -97,24 +102,26 @@ export interface LauncherMatch {
 export function launcherMatch(row: SearchableRow, query: string): LauncherMatch | null {
   const term = query.trim().toLowerCase();
   if (!term) return null;
+  const label = row.label.toLowerCase();
+  const prefix = label.startsWith(term);
   if (row.kind !== 'data') {
     const labelScore = defaultFilter(row.label, term);
-    if (labelScore > 0) return { tier: 0, score: labelScore };
+    if (labelScore > 0) return { prefix, tier: 0, score: labelScore };
     const aliasScore = defaultFilter(row.label, term, [...row.keywords]);
-    return aliasScore > 0 ? { tier: 1, score: aliasScore } : null;
+    return aliasScore > 0 ? { prefix: false, tier: 1, score: aliasScore } : null;
   }
-  const label = row.label.toLowerCase();
-  if (label.startsWith(term)) return { tier: 0, score: 3 };
-  if (label.includes(term)) return { tier: 0, score: 2 };
+  if (prefix) return { prefix, tier: 0, score: 3 };
+  if (label.includes(term)) return { prefix, tier: 0, score: 2 };
   const haystack = [label, ...row.keywords.map(word => word.toLowerCase())].join(' ');
-  return haystack.includes(term) ? { tier: 1, score: 1 } : null;
+  return haystack.includes(term) ? { prefix, tier: 1, score: 1 } : null;
 }
 
 /**
- * While typing, the columns collapse into one list: every matching action above every matching
- * place, above every matching record. Within each kind, label matches come before alias-only
- * matches, each tier ordered by score and then by its own order. Records are capped at
- * `maxData`; actions and places are never cut.
+ * The order typed results rank in. Rows whose label starts with the query come first, whatever
+ * their kind (MYK9-2764: typing "s" puts Select classes, Self check-in and Shows above every row
+ * that merely holds an s). Then actions above places above records; within each kind, label
+ * matches before alias-only matches, each tier ordered by score and then by its own order.
+ * Records are capped at `maxData`; actions and places are never cut.
  */
 export function rankLauncherRows<T extends SearchableRow>(
   rows: readonly T[],
@@ -127,6 +134,7 @@ export function rankLauncherRows<T extends SearchableRow>(
   });
   scored.sort(
     (a, b) =>
+      Number(b.prefix) - Number(a.prefix) ||
       KIND_ORDER[a.row.kind] - KIND_ORDER[b.row.kind] ||
       a.tier - b.tier ||
       b.score - a.score ||
@@ -136,6 +144,25 @@ export function rankLauncherRows<T extends SearchableRow>(
   return scored
     .filter(({ row }) => row.kind !== 'data' || ++dataRows <= maxData)
     .map(({ row }) => row);
+}
+
+/**
+ * Typed results keep their headings (MYK9-2764), so a show's own "Close the show" is never read as
+ * a global row. Each group appears where its best row ranks, and holds its rows in ranked order;
+ * `groupOf` names a row's group, and two rows with the same group id share one.
+ */
+export function groupRankedRows<T, G extends { id: string }>(
+  rows: readonly T[],
+  groupOf: (row: T) => G
+): { group: G; rows: T[] }[] {
+  const byId = new Map<string, { group: G; rows: T[] }>();
+  for (const row of rows) {
+    const group = groupOf(row);
+    const entry = byId.get(group.id);
+    if (entry) entry.rows.push(row);
+    else byId.set(group.id, { group, rows: [row] });
+  }
+  return [...byId.values()];
 }
 
 /**

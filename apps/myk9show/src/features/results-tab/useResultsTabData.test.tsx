@@ -4,7 +4,8 @@ import { replicatedShowsTable } from '@/services/replication';
 import { render, screen } from '@/test/utils/testUtils';
 import type { SyncableTrial, SyncableTrialClass } from '@/store/trial-store-types';
 import { buildReportPaperworkDescriptor } from '@/features/show-map/cockpit/buildReportPaperworkDescriptor';
-import { useResultsTabData } from './useResultsTabData';
+import { useShowClassPaperwork } from '@/features/show-map/cockpit/useShowClassPaperwork';
+import { useResultsRowsFromPaperwork, useResultsTabData } from './useResultsTabData';
 
 const SYNC = {
   _version: 1,
@@ -20,6 +21,19 @@ const mocks = vi.hoisted(() => ({
   reportClasses: [] as Record<string, unknown>[],
 }));
 
+// Counts the score projections (MYK9-2751); the real builder still runs.
+const projections = vi.hoisted(() => ({ count: 0 }));
+vi.mock('./buildResultsClassRows', async importOriginal => {
+  const actual = await importOriginal<typeof import('./buildResultsClassRows')>();
+  return {
+    ...actual,
+    buildResultsClassRows: (...args: Parameters<typeof actual.buildResultsClassRows>) => {
+      projections.count += 1;
+      return actual.buildResultsClassRows(...args);
+    },
+  };
+});
+
 // The class source Reports reads (`useReportData`): full class rows, snake_case.
 const getClassesByTrialId = vi.hoisted(() => vi.fn());
 // Nationals is hidden in the app (MYK9-2488); these tests cover it as built.
@@ -30,8 +44,10 @@ vi.mock(
 vi.mock('@/services/database/classes', () => ({ getClassesByTrialId }));
 
 // The show details have loaded with no extra judge assignments (MYK9-2116).
+// One object, as the show store hands back between renders.
+const showDetails = vi.hoisted(() => ({ show: { id: 'show-1', assignedJudges: [] } }));
 vi.mock('@/hooks/useFastShowDetails', () => ({
-  useFastShowDetails: () => ({ show: { id: 'show-1', assignedJudges: [] } }),
+  useFastShowDetails: () => showDetails,
 }));
 vi.mock('@/pages/secretary/useShowDeskScheduleRead', () => ({
   useShowDeskScheduleRead: () => mocks.schedule,
@@ -351,6 +367,76 @@ describe('useResultsTabData', () => {
       await vi.waitFor(() =>
         expect(screen.getByTestId('ranking-key')).toHaveTextContent('ready:false')
       );
+    });
+  });
+
+  describe("Show Desk's finished classes, built from the desk's paperwork read (MYK9-2751)", () => {
+    // Show Desk memoizes these, so a navigation hands the read the same arrays.
+    const deskTrials = [{ id: 'trial-1', trialDate: '2026-10-10' }];
+    const deskClasses = [{ id: 'class-1', trialId: 'trial-1' }];
+
+    /** The desk's own read and the rows built from it, as `FocusedClassResultsDataProvider` does. */
+    function DeskProbe({ deskReturnTo }: { deskReturnTo: string }) {
+      const paperwork = useShowClassPaperwork({
+        showId: 'show-1',
+        trials: deskTrials,
+        classes: deskClasses,
+        entries: (mocks.entries.data as unknown[] | undefined) ?? [],
+        returnTo: deskReturnTo,
+      });
+      const data = useResultsRowsFromPaperwork('show-1', paperwork, '/shows/show-1');
+      const desk = paperwork.byClassId.get('class-1') ?? [];
+      return (
+        <div>
+          <span data-testid="desk-href">
+            {desk.find(item => item.reportId === 'check-in-sheet')?.printHref}
+          </span>
+          <span data-testid="results-href">
+            {data.rows[0]?.paperwork.find(item => item.reportId === 'results-sheet')?.printHref}
+          </span>
+          <span data-testid="rows">
+            {data.rows.map(row => `${row.id}:${row.scoredCount}/${row.expectedCount}`).join()}
+          </span>
+          <span data-testid="paperwork">{String(data.paperworkAvailable)}</span>
+        </div>
+      );
+    }
+
+    it('reuses the projected rows when a class is picked, and re-projects on a score update', async () => {
+      const { rerender } = render(<DeskProbe deskReturnTo="/shows/show-1?focus=c1" />);
+      await vi.waitFor(() => expect(screen.getByTestId('paperwork')).toHaveTextContent('true'));
+      expect(screen.getByTestId('rows')).toHaveTextContent('class-1:1/1');
+      const settled = projections.count;
+
+      // Picking another class: the desk's own links follow the new address, nothing re-projects.
+      rerender(<DeskProbe deskReturnTo="/shows/show-1?focus=c2" />);
+      expect(screen.getByTestId('desk-href').textContent).toContain(
+        `returnTo=${encodeURIComponent('/shows/show-1?focus=c2')}`
+      );
+      expect(projections.count).toBe(settled);
+      // The finished class's own print links come back to the desk's path.
+      expect(screen.getByTestId('results-href').textContent).toContain(
+        `returnTo=${encodeURIComponent('/shows/show-1')}`
+      );
+      expect(screen.getByTestId('results-href').textContent).not.toContain('focus');
+
+      // A replica score update still rebuilds them.
+      mocks.entries = {
+        ...mocks.entries,
+        data: [
+          ...(mocks.entries.data as Record<string, unknown>[]),
+          {
+            id: 'e2',
+            class_id: 'class-1',
+            entry_status: 'confirmed',
+            check_in_status: 'checked-in',
+            is_scored: false,
+          },
+        ],
+      };
+      rerender(<DeskProbe deskReturnTo="/shows/show-1?focus=c2" />);
+      await vi.waitFor(() => expect(screen.getByTestId('rows')).toHaveTextContent('class-1:1/2'));
+      expect(projections.count).toBeGreaterThan(settled);
     });
   });
 });

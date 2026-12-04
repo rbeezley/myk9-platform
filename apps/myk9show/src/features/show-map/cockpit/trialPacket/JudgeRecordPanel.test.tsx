@@ -242,7 +242,7 @@ describe("judge's record panel", () => {
     renderPanel([row('a', 'Pat')]);
 
     expect(await screen.findByText(/did not arrive/)).toHaveTextContent(
-      'The email to pat@example.com did not arrive. The email provider is blocking this address after earlier bounces, so sending it again will not reach the judge. Correct the address, or pass it on another way. Save the PDF and pass it on.'
+      'The email to pat@example.com did not arrive. The email provider is blocking this address, so sending it again will not reach the judge. Correct the address, or pass it on another way. Save the PDF and pass it on.'
     );
     expect(screen.queryByText(/Emailed on/)).toBeNull();
     expect(screen.queryByText(/only if the judge lost it/)).toBeNull();

@@ -297,6 +297,28 @@ describe('ResultsJudgeProgress', () => {
       }
     });
 
+    it('stops checking an old sent attempt and says delivery is not confirmed (MYK9-2737)', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        vi.setSystemTime(new Date('2026-12-07T19:20:00Z'));
+        preview({
+          at: '2026-12-07T19:00:00Z',
+          to: 'pat@example.com',
+          status: 'sent',
+          error: null,
+        });
+        renderRow();
+
+        expect(await screen.findByText(/have not heard whether it arrived/)).toHaveTextContent(
+          'The email to pat@example.com was sent, but we have not heard whether it arrived.'
+        );
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(mocks.previewJudgeRecipient).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('says nothing when it was delivered or never sent', async () => {
       preview({
         at: '2026-12-07T19:05:00Z',

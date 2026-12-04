@@ -7,6 +7,25 @@ import { previewJudgeRecipient, type JudgeRecipientPreview } from './emailJudgeR
 /** `email_log` statuses that mean the mail did not reach the judge (the server's own list). */
 const NOT_ARRIVED = new Set(['failed', 'bounced', 'complained', 'suppressed']);
 const POLL_MS = 10_000;
+/** MYK9-2737: stop asking this long after the send; a webhook that has not landed by then is not coming soon. */
+export const POLL_MAX_AGE_MS = 15 * 60_000;
+
+type Attempt = Pick<NonNullable<JudgeRecipientPreview['latestAttempt']>, 'at' | 'status'>;
+
+/** The newest attempt is `sent` and still young enough that a delivery answer may yet arrive. */
+export function isAwaitingDelivery(attempt: Attempt | null | undefined, now = Date.now()): boolean {
+  if (attempt?.status !== 'sent') return false;
+  const sentAt = Date.parse(attempt.at);
+  return Number.isNaN(sentAt) || now - sentAt <= POLL_MAX_AGE_MS;
+}
+
+/** The newest attempt is still `sent` after the age bound: polling has stopped without an answer. */
+export function isDeliveryUnconfirmed(
+  attempt: Attempt | null | undefined,
+  now = Date.now()
+): boolean {
+  return attempt?.status === 'sent' && !isAwaitingDelivery(attempt, now);
+}
 
 export function judgeRecordPreviewKey(showId: string, judgeId: string, day: string) {
   return ['judge-record-preview', showId, judgeId, day] as const;
@@ -16,7 +35,8 @@ export function judgeRecordPreviewKey(showId: string, judgeId: string, day: stri
  * MYK9-2713: the one answer to "did this judge's record arrive?". The `send-judge-record` preview
  * returns the newest attempt for the show, judge and day; the dialog and the Results judge row
  * both read it through this one query key, so they never disagree. A provider can refuse a send
- * seconds after accepting it, so `poll` keeps asking while the newest attempt is still `sent`.
+ * seconds after accepting it, so `poll` keeps asking while the newest attempt is still `sent`, for
+ * at most `POLL_MAX_AGE_MS` after the send (MYK9-2737).
  */
 export function useJudgeRecordPreview(input: {
   showId: string;
@@ -32,7 +52,7 @@ export function useJudgeRecordPreview(input: {
     staleTime: 0,
     retry: false,
     refetchInterval: query =>
-      poll && query.state.data?.latestAttempt?.status === 'sent' ? POLL_MS : false,
+      poll && isAwaitingDelivery(query.state.data?.latestAttempt) ? POLL_MS : false,
   });
 }
 

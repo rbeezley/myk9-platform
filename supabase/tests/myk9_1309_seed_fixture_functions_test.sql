@@ -440,6 +440,12 @@ SELECT pg_temp.d_mk(24, pg_temp.d_today() - 30, true);
 INSERT INTO public.show_payments (show_id, enrollment_id, amount, kind, method, received_on)
 VALUES (pg_temp.d_show(24), '00000000-0000-0000-1309-d00000000024', 30, 'payment', 'cash',
         pg_temp.d_today());
+-- MYK9-2651: an earlier week-long fixture, started yesterday, trials still ahead,
+-- seeded entries intact, no longer ready (no announcements): the retire keeps it as
+-- "running", the mint must still unlist it.
+SELECT pg_temp.d_mk(25, pg_temp.d_today() + 3, true);
+UPDATE public.shows SET start_date = ((pg_temp.d_today() - 1)::timestamp AT TIME ZONE 'UTC')
+WHERE id = pg_temp.d_show(25);
 SET LOCAL session_replication_role = origin;
 
 CREATE TEMP TABLE e_before ON COMMIT DROP AS
@@ -480,6 +486,7 @@ BEGIN
   WHERE s.id >= 'dededede-0000-0000-0731-000000000000'::uuid
     AND s.id <  'dededede-0000-0000-0732-000000000000'::uuid
     AND s.id <> v_ready
+    AND s.id <> pg_temp.d_show(25)
     AND NOT EXISTS (SELECT 1 FROM public.show_payments sp WHERE sp.show_id = s.id);
   IF v_stale_without_money <> 0 THEN
     RAISE EXCEPTION 'FAIL E1 % stale fixture(s) without money remain after the mint', v_stale_without_money;
@@ -501,6 +508,10 @@ BEGIN
                AND s.id <> v_ready
                AND s.status IN ('published', 'upcoming', 'in_progress', 'completed')) THEN
     RAISE EXCEPTION 'FAIL E1b an earlier day''s fixture is still publicly listed after the mint';
+  END IF;
+  IF (SELECT status FROM public.shows WHERE id = pg_temp.d_show(25)) IS DISTINCT FROM 'draft'
+     OR (SELECT count(*) FROM public.entries WHERE show_id = pg_temp.d_show(25)) <> 2 THEN
+    RAISE EXCEPTION 'FAIL E1b a not-ready fixture with trials ahead is still listed, or lost its entries';
   END IF;
   RAISE NOTICE 'PASS E1b after a mint only the new fixture is publicly listed';
 

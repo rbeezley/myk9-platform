@@ -252,7 +252,7 @@ describe('ResultsTab Finish page', () => {
     hook.value = { ...hook.value, rows: build(null) };
     const first = renderAt();
     // MYK9-2693: the Finish list's initials line opens the judge-day rows, where they are recorded.
-    expect(screen.getByRole('link', { name: "1 judge day needs initials" })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: '1 judge day needs initials' })).toHaveAttribute(
       'href',
       '/shows/show-1/results#judge-days'
     );
@@ -262,7 +262,7 @@ describe('ResultsTab Finish page', () => {
     renderAt();
     expect(screen.getByText("Judge's initials collected")).toBeInTheDocument();
     expect(
-      screen.queryByRole('link', { name: "1 judge day needs initials" })
+      screen.queryByRole('link', { name: '1 judge day needs initials' })
     ).not.toBeInTheDocument();
   });
 

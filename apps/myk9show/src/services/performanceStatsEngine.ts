@@ -4,7 +4,7 @@
  * Normalizes platform-scored results + manual results into a common shape,
  * then computes summary statistics, breakdowns, and timelines.
  */
-import type { ExhibitorResult } from '@/hooks/queries/useExhibitorResults';
+import type { PostedExhibitorResult } from '@/hooks/queries/releasedExhibitorResults';
 import type { ManualResult } from '@/types/manual-result-types';
 
 // ========================================
@@ -102,7 +102,7 @@ function normalizeStatus(status: string): NormalizedResult['status'] {
   return 'nq';
 }
 
-export function normalizeExhibitorResult(r: ExhibitorResult): NormalizedResult {
+export function normalizeExhibitorResult(r: PostedExhibitorResult): NormalizedResult {
   return {
     id: r.id,
     source: 'platform',
@@ -165,7 +165,7 @@ function computeAvgTime(results: NormalizedResult[]): number | null {
 }
 
 export function computePerformanceStats(
-  platformResults: ExhibitorResult[],
+  platformResults: PostedExhibitorResult[],
   manualResults: ManualResult[]
 ): PerformanceStats {
   const normalized = [

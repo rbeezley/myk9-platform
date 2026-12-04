@@ -251,14 +251,20 @@ describe('AccountMenuContent Restart the app offline (MYK9-1549)', () => {
   });
 });
 
-describe('AccountMenuContent appearance item (phone consolidation)', () => {
-  it('fires the same theme handler the desktop header button uses', async () => {
+describe('AccountMenuContent appearance item (the one light/dark switch, MYK9-2764)', () => {
+  it('toggles the theme', async () => {
     const { user } = renderOpenAccountMenu();
 
     const item = screen.getByRole('menuitem', { name: 'Dark mode' });
     await user.click(item);
 
     expect(toggleThemeSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows at every width: the signed-in header has no theme icon to stand in on a desktop', () => {
+    renderOpenAccountMenu();
+
+    expect(screen.getByRole('menuitem', { name: 'Dark mode' })).not.toHaveClass('md:hidden');
   });
 
   it('names the mode it switches TO, not the one in effect', () => {
@@ -294,13 +300,9 @@ describe('AccountMenuContent organization', () => {
         screen.queryByRole('menuitem', { name: 'Template Management' })
       ).not.toBeInTheDocument();
       // Appearance USED to be asserted absent here: #1521 ("fix(nav): keep theme
-      // control in header") deliberately kept it out of this menu. That call was
-      // made before the header ran out of room — on a phone the four icon
-      // buttons left the myK9Show wordmark 75px of the 114px it needs and it
-      // rendered as "myK9S…". The appearance item is now the phone-width access
-      // path, pinned above, exactly as AskQ already was. It stays desktop-hidden
-      // (md:hidden), so #1521's actual intent — one appearance control, not two —
-      // still holds and is pinned by header-wordmark-fits.spec.ts.
+      // control in header") kept it out of this menu. The header ran out of room
+      // on phones, and MYK9-2764 (owner, 2026-12-04) took the header icon away
+      // at every width, so this item is now the one appearance control.
     }
   );
 
@@ -309,10 +311,7 @@ describe('AccountMenuContent organization', () => {
 
     const itemNames = screen.getAllByRole('menuitem').map(item => item.textContent?.trim());
 
-    // Appearance sits beside AskQ: both are header icons consolidated into
-    // this menu at phone widths. jsdom evaluates no media queries, so the
-    // md:hidden item is present here; header-wordmark-fits.spec.ts is what
-    // pins that a real desktop viewport shows it in the header instead.
+    // Appearance sits beside AskQ, at every width (MYK9-2764).
     expect(itemNames).toEqual([
       'Account',
       'Ask for help',

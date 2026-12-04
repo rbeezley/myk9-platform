@@ -1,3 +1,4 @@
+import { isResultFinal } from '@myk9/core';
 import type { DbClass, DbEntry } from '@/types/database-mappings';
 import type { ShowJudgeAssignment } from '@/types/judge-types';
 import type { ReportScope } from '@/lib/reports/types';
@@ -72,7 +73,26 @@ export function buildReportPaperworkDescriptor(input: {
       : inScope;
   if (selected.length === 0) return null;
   const classById = new Map(classes.map(classItem => [classItem.id, classItem] as const));
-  const classFacts = buildPaperworkClassFacts(selected, classById);
+  const baseClassFacts = buildPaperworkClassFacts(selected, classById);
+  // MYK9-2763: the results sheet's title flips to "Results" once the judge has initialled, so a
+  // print made before that (or after an Undo) is out of date. Only the results sheet changes:
+  // the labels print no title.
+  const classFacts =
+    input.reportId === 'results-sheet'
+      ? baseClassFacts.map(item => {
+          const classItem = classById.get(item.classId);
+          return {
+            ...item,
+            facts: {
+              ...item.facts,
+              resultFinal: isResultFinal(
+                classItem?.results_released_at,
+                classItem?.judge_signed_off_at
+              ),
+            },
+          };
+        })
+      : baseClassFacts;
 
   if (input.reportId === 'results-sheet' || input.reportId === 'result-labels') {
     return buildResultPaperworkDescriptor(

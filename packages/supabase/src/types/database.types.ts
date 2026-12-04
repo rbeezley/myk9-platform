@@ -5248,6 +5248,7 @@ export type Database = {
           dedupe_key: string | null
           detail: Json | null
           id: string
+          last_reminder_attempt_at: string | null
           page_attempts: number
           page_detail: Json | null
           page_kind: string | null
@@ -5257,6 +5258,7 @@ export type Database = {
           page_state: string | null
           paged_at: string | null
           reminded_at: string | null
+          reminder_attempts: number
           resolved_at: string | null
           resolved_by: string | null
           severity: string
@@ -5270,6 +5272,7 @@ export type Database = {
           dedupe_key?: string | null
           detail?: Json | null
           id?: string
+          last_reminder_attempt_at?: string | null
           page_attempts?: number
           page_detail?: Json | null
           page_kind?: string | null
@@ -5279,6 +5282,7 @@ export type Database = {
           page_state?: string | null
           paged_at?: string | null
           reminded_at?: string | null
+          reminder_attempts?: number
           resolved_at?: string | null
           resolved_by?: string | null
           severity: string
@@ -5291,6 +5295,7 @@ export type Database = {
           dedupe_key?: string | null
           detail?: Json | null
           id?: string
+          last_reminder_attempt_at?: string | null
           page_attempts?: number
           page_detail?: Json | null
           page_kind?: string | null
@@ -5300,6 +5305,7 @@ export type Database = {
           page_state?: string | null
           paged_at?: string | null
           reminded_at?: string | null
+          reminder_attempts?: number
           resolved_at?: string | null
           resolved_by?: string | null
           severity?: string
@@ -16184,6 +16190,10 @@ export type Database = {
         Args: { p_codes: string[]; p_role_id: string }
         Returns: string[]
       }
+      report_show_day_problem: {
+        Args: { p_kind: string; p_show_id?: string }
+        Returns: string
+      }
       request_access_request_email_dispatch: {
         Args: { p_base_url: string; p_secret: string }
         Returns: undefined
@@ -16266,6 +16276,7 @@ export type Database = {
           dedupe_key: string | null
           detail: Json | null
           id: string
+          last_reminder_attempt_at: string | null
           page_attempts: number
           page_detail: Json | null
           page_kind: string | null
@@ -16275,6 +16286,7 @@ export type Database = {
           page_state: string | null
           paged_at: string | null
           reminded_at: string | null
+          reminder_attempts: number
           resolved_at: string | null
           resolved_by: string | null
           severity: string

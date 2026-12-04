@@ -4,15 +4,15 @@ import { HeaderActions } from '@/components/layout/HeaderActions';
 import { CommandPalette } from '@/components/common/CommandPalette';
 
 /**
- * The header's Actions button and the launcher, wired the way AppHeader wires them (MYK9-2754),
+ * The header's launcher trigger and the launcher, wired the way AppHeader wires them (MYK9-2764),
  * for tests that render a page beside the real Actions door without the whole header.
  */
 export function ActionsLauncher() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <HeaderActions onOpen={() => setOpen(true)} open={open} />
-      <CommandPalette open={open} onOpenChange={setOpen} mode="browse" />
+      <HeaderActions onOpen={() => setOpen(true)} open={open} shortcutHint="Ctrl K" />
+      <CommandPalette open={open} onOpenChange={setOpen} />
     </>
   );
 }

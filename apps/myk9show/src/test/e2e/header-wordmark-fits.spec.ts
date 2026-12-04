@@ -305,15 +305,18 @@ test.describe('header wordmark fits', () => {
       }
     }
 
-    // From `sm` up the chevron joins the label, so the trigger widens.
+    // From `md` up the trigger is the search-field bar (MYK9-2764), so it widens.
     await page.setViewportSize({ width: 1280, height: 900 });
-    // Poll the WIDTH: the chevron appears when the media query flips, and the box is 66px
-    // until it does.
+    // Poll the WIDTH: the bar appears when the media query flips.
     await expect
       .poll(async () => (await trigger.boundingBox())?.width ?? 0, {
         message: 'the desktop trigger is wider than the compact phone one',
       })
       .toBeGreaterThan(80);
+    await expect(trigger.getByText('search dogs, people, or pick a task')).toBeVisible();
+    await expect(
+      page.locator('nav').getByRole('button', { name: 'Help', exact: true })
+    ).toBeVisible();
     assertWordmarkFits(await measureWordmark(page), 'secretary @ 1280');
     await test.info().attach('header-desktop-secretary-actions', {
       body: await page.locator('nav').first().screenshot(),

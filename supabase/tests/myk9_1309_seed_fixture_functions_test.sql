@@ -382,6 +382,23 @@ BEGIN
   END IF;
   RAISE NOTICE 'PASS D4c a stale fixture with an enrollment, or with an entry cart, is kept';
 
+  -- D4d. MYK9-2651: every stale fixture that is kept leaves the public listing
+  -- (draft, rows intact); today's ready fixture and the running one stay published.
+  IF EXISTS (SELECT 1 FROM public.shows
+             WHERE id IN (pg_temp.d_show(4), pg_temp.d_show(5), pg_temp.d_show(6),
+                          pg_temp.d_show(10), pg_temp.d_show(11))
+               AND status IS DISTINCT FROM 'draft') THEN
+    RAISE EXCEPTION 'FAIL D4d a kept stale fixture is still on the public listing';
+  END IF;
+  IF (SELECT count(*) FROM public.entries WHERE show_id = pg_temp.d_show(4)) <> 3 THEN
+    RAISE EXCEPTION 'FAIL D4d unpublishing a kept fixture lost its entries';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.shows
+             WHERE id IN (v_ready, pg_temp.d_show(7)) AND status IS DISTINCT FROM 'published') THEN
+    RAISE EXCEPTION 'FAIL D4d today''s fixture or a running fixture was unpublished';
+  END IF;
+  RAISE NOTICE 'PASS D4d kept stale fixtures are draft with their rows; today''s and a running fixture stay published';
+
   IF v_retired IS DISTINCT FROM 5 THEN
     RAISE EXCEPTION 'FAIL D5 expected 5 shows retired (1, 2, 3, 8, 9), the function reported %', v_retired;
   END IF;
@@ -423,6 +440,12 @@ SELECT pg_temp.d_mk(24, pg_temp.d_today() - 30, true);
 INSERT INTO public.show_payments (show_id, enrollment_id, amount, kind, method, received_on)
 VALUES (pg_temp.d_show(24), '00000000-0000-0000-1309-d00000000024', 30, 'payment', 'cash',
         pg_temp.d_today());
+-- MYK9-2651: an earlier week-long fixture, started yesterday, trials still ahead,
+-- seeded entries intact, no longer ready (no announcements): the retire keeps it as
+-- "running", the mint must still unlist it.
+SELECT pg_temp.d_mk(25, pg_temp.d_today() + 3, true);
+UPDATE public.shows SET start_date = ((pg_temp.d_today() - 1)::timestamp AT TIME ZONE 'UTC')
+WHERE id = pg_temp.d_show(25);
 SET LOCAL session_replication_role = origin;
 
 CREATE TEMP TABLE e_before ON COMMIT DROP AS
@@ -463,6 +486,7 @@ BEGIN
   WHERE s.id >= 'dededede-0000-0000-0731-000000000000'::uuid
     AND s.id <  'dededede-0000-0000-0732-000000000000'::uuid
     AND s.id <> v_ready
+    AND s.id <> pg_temp.d_show(25)
     AND NOT EXISTS (SELECT 1 FROM public.show_payments sp WHERE sp.show_id = s.id);
   IF v_stale_without_money <> 0 THEN
     RAISE EXCEPTION 'FAIL E1 % stale fixture(s) without money remain after the mint', v_stale_without_money;
@@ -470,6 +494,27 @@ BEGIN
   IF public.seed_demo_show_day_fixture_today() IS DISTINCT FROM v_ready THEN
     RAISE EXCEPTION 'FAIL E1 the minted fixture is not the ready one';
   END IF;
+  -- E1b. MYK9-2651: the stale fixture the mint kept is no longer publicly listed;
+  -- the minted one is published as before.
+  IF (SELECT status FROM public.shows WHERE id = pg_temp.d_show(24)) IS DISTINCT FROM 'draft' THEN
+    RAISE EXCEPTION 'FAIL E1b the kept stale fixture is still on the public listing after the mint';
+  END IF;
+  IF (SELECT status FROM public.shows WHERE id = v_ready) IS DISTINCT FROM 'published' THEN
+    RAISE EXCEPTION 'FAIL E1b the minted fixture is not published';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.shows s
+             WHERE s.id >= 'dededede-0000-0000-0731-000000000000'::uuid
+               AND s.id <  'dededede-0000-0000-0732-000000000000'::uuid
+               AND s.id <> v_ready
+               AND s.status IN ('published', 'upcoming', 'in_progress', 'completed')) THEN
+    RAISE EXCEPTION 'FAIL E1b an earlier day''s fixture is still publicly listed after the mint';
+  END IF;
+  IF (SELECT status FROM public.shows WHERE id = pg_temp.d_show(25)) IS DISTINCT FROM 'draft'
+     OR (SELECT count(*) FROM public.entries WHERE show_id = pg_temp.d_show(25)) <> 2 THEN
+    RAISE EXCEPTION 'FAIL E1b a not-ready fixture with trials ahead is still listed, or lost its entries';
+  END IF;
+  RAISE NOTICE 'PASS E1b after a mint only the new fixture is publicly listed';
+
   RAISE NOTICE 'PASS E1 a mint leaves zero stale fixtures without money and exactly one ready fixture';
 
   -- E2. The name says it is a fixture and carries its start date.

@@ -103,12 +103,15 @@ beforeEach(() => {
   boundClass.id = undefined;
 });
 
-function renderSection(initialRoute = '/shows/show-1') {
+function renderSection(
+  initialRoute = '/shows/show-1',
+  classOverrides: Partial<SecretaryCockpitClass> = {}
+) {
   return render(
     <FocusedClassResultsDataProvider showId="show-1" paperwork={fromPartial({})}>
       <ClassChecklistSection
         showId="show-1"
-        sourceClass={completeClass}
+        sourceClass={{ ...completeClass, ...classOverrides }}
         paperwork={[
           printable('check-in-sheet', 'Check-in sheet'),
           printable('results-sheet', 'Preliminary results'),
@@ -147,6 +150,16 @@ describe('ClassChecklistSection post and print (MYK9-2693)', () => {
     await user.click(screen.getByRole('button', { name: 'Post and print results' }));
     expect(await screen.findByText('Print Preliminary results')).toBeInTheDocument();
     expect(screen.queryByText('Print Result labels')).toBeNull();
+  });
+
+  it('titles the print dialog Results once the class is posted and initialled (MYK9-2763)', async () => {
+    const { user } = renderSection('/shows/show-1', {
+      resultsReleasedAt: '2026-12-04T10:00:00Z',
+      judgeSignedOffAt: '2026-12-04T11:00:00Z',
+    });
+    await user.click(screen.getByRole('button', { name: 'Post and print results' }));
+    expect(await screen.findByText('Print Results')).toBeInTheDocument();
+    expect(screen.queryByText('Print Preliminary results')).toBeNull();
   });
 
   it('brings Fix back to the desk as it was, filters kept and this class open', () => {

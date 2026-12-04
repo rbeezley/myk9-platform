@@ -19,6 +19,8 @@ export const NOW = new Date('2026-11-29T12:00:00.000Z');
 export const LEASE_MS = 60_000;
 export const REMINDER_AFTER_MS = 30 * 60_000;
 export const MAX_PAGE_ATTEMPTS = 5;
+export const MAX_REMINDER_ATTEMPTS = 5;
+export const REMINDER_RETRY_MS = 10 * 60_000;
 
 /** An allowlisted push endpoint (FCM), unique per user and device. */
 export function endpoint(user: string, device: string): string {
@@ -39,6 +41,9 @@ export interface StoredAlert {
   page_detail: unknown;
   paged_at: string | null;
   reminded_at: string | null;
+  reminder_attempts: number;
+  /** Fake-clock ms of the last reminder claim. */
+  last_reminder_attempt_at: number | null;
   resolved_at: string | null;
   lease_token: string | null;
   lease_until: number | null;
@@ -55,6 +60,8 @@ export function urgentAlert(overrides: Partial<StoredAlert> = {}): StoredAlert {
     page_detail: null,
     paged_at: null,
     reminded_at: null,
+    reminder_attempts: 0,
+    last_reminder_attempt_at: null,
     resolved_at: null,
     lease_token: null,
     lease_until: null,
@@ -80,7 +87,10 @@ export function isDue(alert: StoredAlert, mode: PageMode, now: number): boolean 
     alert.page_state === 'paged' &&
     !!alert.paged_at &&
     Date.parse(alert.paged_at) <= now - REMINDER_AFTER_MS &&
-    !alert.reminded_at
+    !alert.reminded_at &&
+    alert.reminder_attempts < MAX_REMINDER_ATTEMPTS &&
+    (alert.last_reminder_attempt_at === null ||
+      alert.last_reminder_attempt_at <= now - REMINDER_RETRY_MS)
   );
 }
 
@@ -134,6 +144,10 @@ export function fakeDeps(world: FakeWorld): { deps: PageOperatorDeps; record: Fa
       alert.lease_token = `lease-${world.leases}`;
       alert.lease_until = world.clock + LEASE_MS;
       if (mode === 'page') alert.page_attempts += 1;
+      else {
+        alert.reminder_attempts += 1;
+        alert.last_reminder_attempt_at = world.clock;
+      }
       return claimed(alert);
     },
     finishPage: async (id, token, write) => {

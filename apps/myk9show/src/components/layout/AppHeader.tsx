@@ -2,9 +2,9 @@ import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTheme } from '@/hooks/useTheme';
 import { useAuthContext } from '@/hooks/useAuthContext';
-import { Search, ClipboardList, Menu, Moon, Sun } from 'lucide-react';
+import { ClipboardList, Menu, Moon, Sun } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { CommandPalette, type LauncherMode } from '@/components/common/CommandPalette';
+import { CommandPalette } from '@/components/common/CommandPalette';
 import { shortcutHint } from '@/components/common/shortcutKeyLabels';
 import { KeyboardShortcutsOverlay } from '@/components/common/KeyboardShortcutsOverlay';
 import { useKeyboardShortcuts, getShortcutDisplays } from '@/hooks/useKeyboardShortcuts';
@@ -67,7 +67,6 @@ const AppHeader: React.FC = () => {
   // vertical space above the ringside page's own header.
   const isAtShow = location.pathname === '/at-show' || location.pathname.startsWith('/at-show/');
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
-  const [launcherMode, setLauncherMode] = useState<LauncherMode>('search');
   // "⌘K" on a Mac, "Ctrl K" elsewhere (MYK9-2755).
   const launcherHint = useMemo(() => shortcutHint(LAUNCHER_KEYS), []);
   const [shortcutsOverlayOpen, setShortcutsOverlayOpen] = useState(false);
@@ -100,16 +99,9 @@ const AppHeader: React.FC = () => {
     toggleTheme();
   };
 
-  // The Search box and Ctrl K open the launcher with the cursor in its search field; the Actions
-  // button opens the same launcher on this page's actions (MYK9-2754).
-  const openCommandPalette = useCallback(() => {
-    setLauncherMode('search');
-    setCommandPaletteOpen(true);
-  }, []);
-  const openActionsLauncher = useCallback(() => {
-    setLauncherMode('browse');
-    setCommandPaletteOpen(true);
-  }, []);
+  // The one header trigger and Ctrl K open the launcher on this page's actions, with the cursor
+  // in its search field (MYK9-2754, MYK9-2764).
+  const openCommandPalette = useCallback(() => setCommandPaletteOpen(true), []);
   // Shared by the `?` keyboard shortcut and the palette footer's
   // "All shortcuts" button — closes the palette (if open) first so only one
   // dialog is ever shown at once.
@@ -142,7 +134,7 @@ const AppHeader: React.FC = () => {
       <div className="px-1 min-[400px]:px-4 sm:px-6 h-full">
         <div className="flex items-center justify-between h-full">
           {/* Left: Mobile navigation + logo */}
-          <div className="flex min-w-0 items-center gap-0 sm:gap-2">
+          <div className="flex min-w-0 flex-1 items-center gap-0 sm:gap-2 md:flex-none">
             {user &&
               !isOnboardingRoute &&
               openMobileNav &&
@@ -180,21 +172,15 @@ const AppHeader: React.FC = () => {
             </Link>
           </div>
 
-          {/* Center: Search (desktop) */}
+          {/* The one launcher trigger (MYK9-2764): centred search-field bar from md up, the
+              Actions button beside the bell below it. */}
           {user && !isOnboardingRoute && (
-            <div className="hidden md:flex items-center">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => openCommandPalette()}
-                className="text-primary hover:bg-primary/10 flex min-h-11 items-center gap-2 rounded-lg bg-muted/50 px-3 py-2 transition-colors hover:bg-muted/80"
-              >
-                <Search className="h-3.5 w-3.5 text-muted-foreground" />
-                <span className="text-sm text-muted-foreground">Search...</span>
-                <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 text-xs font-mono bg-background/50 rounded border text-muted-foreground">
-                  {launcherHint}
-                </kbd>
-              </Button>
+            <div className="flex shrink-0 items-center md:flex-1 md:justify-center md:px-4">
+              <HeaderActions
+                onOpen={openCommandPalette}
+                open={commandPaletteOpen}
+                shortcutHint={launcherHint}
+              />
             </div>
           )}
 
@@ -203,28 +189,6 @@ const AppHeader: React.FC = () => {
           <div className="flex items-center gap-0 min-[400px]:gap-1">
             {user ? (
               <>
-                {/* Mobile Search */}
-                {!isOnboardingRoute && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={openCommandPalette}
-                    className="min-h-11 min-w-11 p-2 md:hidden"
-                    aria-label="Search"
-                  >
-                    <Search className="h-4 w-4" />
-                  </Button>
-                )}
-
-                {/* Actions: opens the one launcher on this page's actions (MYK9-630,
-                    MYK9-2754), always immediately left of the bell, at every width. */}
-                {!isOnboardingRoute && (
-                  <HeaderActions
-                    onOpen={openActionsLauncher}
-                    open={commandPaletteOpen && launcherMode === 'browse'}
-                  />
-                )}
-
                 {/* Notifications */}
                 {!isOnboardingRoute && <NotificationBell />}
 
@@ -244,63 +208,19 @@ const AppHeader: React.FC = () => {
                   </Button>
                 )}
 
-                {/* Theme Toggle — desktop only. On phones the four icon
-                    buttons left the wordmark 75px of the 114px it needs and
-                    it rendered as "myK9S…"; the labeled Appearance item in
-                    AccountMenuContent covers phone widths with the same
-                    handler, matching how AskQ is already split. */}
-                {!isOnboardingRoute && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={toggleTheme}
-                    className="hidden md:flex min-h-11 min-w-11 rounded-lg p-2"
-                    aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-                  >
-                    {theme === 'dark' ? (
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        fill="currentColor"
-                        viewBox="0 0 24 24"
-                        className="w-4 h-4"
-                      >
-                        <path d="M21 12.79A9 9 0 0112.79 3a1 1 0 00-1.06 1.28A7 7 0 1019.72 13.85a1 1 0 001.28-1.06z" />
-                      </svg>
-                    ) : (
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        fill="currentColor"
-                        viewBox="0 0 24 24"
-                        className="w-4 h-4"
-                      >
-                        <circle cx="12" cy="12" r="5" />
-                        <g stroke="currentColor" strokeWidth="2">
-                          <line x1="12" y1="1" x2="12" y2="3" />
-                          <line x1="12" y1="21" x2="12" y2="23" />
-                          <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
-                          <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
-                          <line x1="1" y1="12" x2="3" y2="12" />
-                          <line x1="21" y1="12" x2="23" y2="12" />
-                          <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
-                          <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
-                        </g>
-                      </svg>
-                    )}
-                  </Button>
-                )}
-
-                {/* Ask for help (AskQ) — desktop only below md; the labeled item in
-                    AccountMenuContent covers phone widths with the same handler. */}
+                {/* Help (AskQ), labelled so it does not read as feedback or chat (MYK9-2764).
+                    From md up only; the account menu's "Ask for help" covers phone widths with
+                    the same handler. Light/dark lives in the account menu at every width. */}
                 {!isOnboardingRoute && (
                   <Button
                     variant="ghost"
                     size="sm"
                     onClick={toggleAskQ}
-                    className="hidden md:flex min-h-11 min-w-11 rounded-lg p-2"
-                    aria-label="Ask for help"
+                    className="hidden md:flex min-h-11 gap-1.5 rounded-lg px-3"
                     title="Ask for help (AskQ)"
                   >
-                    <AskQIcon className="h-4 w-4" />
+                    <AskQIcon className="h-4 w-4" aria-hidden="true" />
+                    Help
                   </Button>
                 )}
 
@@ -349,11 +269,10 @@ const AppHeader: React.FC = () => {
         </div>
       </div>
 
-      {/* The launcher: Actions, Search and Ctrl K all open it */}
+      {/* The launcher: the header trigger and Ctrl K open it */}
       <CommandPalette
         open={commandPaletteOpen}
         onOpenChange={setCommandPaletteOpen}
-        mode={launcherMode}
         onShowShortcuts={openShortcutsOverlay}
       />
 

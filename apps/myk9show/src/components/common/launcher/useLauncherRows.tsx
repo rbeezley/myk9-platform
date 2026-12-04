@@ -17,7 +17,11 @@ import { ACTION_ICONS } from '@/features/actions/actionIcons';
 import type { AppAction } from '@/features/actions/actionRegistry';
 import { useCommandMenuContext } from '@/features/command-menu/commandMenuContextStore';
 import { buildContextualNavigationCommands } from '@/features/command-menu/contextualCommands';
-import { rankLauncherRows } from '@/features/command-menu/launcherModel';
+import {
+  groupRankedRows,
+  launcherMatch,
+  rankLauncherRows,
+} from '@/features/command-menu/launcherModel';
 import { getShortcutKeysForCommand } from '@/components/layout/appShortcuts';
 import { useCommandPaletteData } from '@/components/common/useCommandPaletteData';
 import type { LauncherGroupData, LauncherRowData } from './launcherTypes';
@@ -90,11 +94,19 @@ const PLACES: readonly PlaceDef[] = [
   },
 ];
 
+/** Typed places and a registered page's lists share one heading; records another (MYK9-2764). */
+const GO_TO_GROUP = { id: 'go-to', heading: 'Go to' } as const;
+const RECORDS_GROUP = { id: 'records', heading: 'Dogs, people, shows and clubs' } as const;
+
 export interface LauncherRows {
   /** The page's action groups, in menu order, for the browse view. */
   groups: LauncherGroupData[];
-  /** Typed results in one ranked list; empty while the query is empty. */
-  results: LauncherRowData[];
+  /**
+   * Typed results under their headings (MYK9-2764): each action keeps its own group, places sit
+   * under Go to, records under their own. Labels that start with the query come first, grouped;
+   * then the rest, grouped, so a heading may appear twice. Empty while the query is empty.
+   */
+  results: LauncherGroupData[];
 }
 
 /**
@@ -225,16 +237,30 @@ export function useLauncherRows(
     [records]
   );
 
-  const results = useMemo(
+  // Which heading each action row sits under, for the typed results.
+  const actionGroup = useMemo(
     () =>
-      search.trim()
-        ? rankLauncherRows(
-            [...groups.flatMap(group => group.rows), ...contextual, ...places, ...recordRows],
-            search
-          )
-        : [],
-    [contextual, groups, places, recordRows, search]
+      new Map(
+        groups.flatMap(group =>
+          group.rows.map(row => [row.id, { id: group.id, heading: group.heading }] as const)
+        )
+      ),
+    [groups]
   );
+
+  const results = useMemo<LauncherGroupData[]>(() => {
+    if (!search.trim()) return [];
+    const ranked = rankLauncherRows(
+      [...groups.flatMap(group => group.rows), ...contextual, ...places, ...recordRows],
+      search
+    );
+    // Prefix matches form the first band, so they stay on top once grouped.
+    return groupRankedRows(
+      ranked,
+      row => (row.kind === 'data' ? RECORDS_GROUP : (actionGroup.get(row.id) ?? GO_TO_GROUP)),
+      row => (launcherMatch(row, search)?.prefix ? 0 : 1)
+    ).map(({ id, group, rows }) => ({ id, heading: group.heading, rows }));
+  }, [actionGroup, contextual, groups, places, recordRows, search]);
 
   return { groups, results };
 }

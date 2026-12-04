@@ -1,7 +1,10 @@
 /**
- * MYK9-263/MYK9-805: the dog Career → Past Results card must withhold an
- * unreleased class's placement and label it "preliminary" — the same rule
- * My Shows already enforces via `deriveResultReleaseDisplay`.
+ * MYK9-263/MYK9-805/MYK9-2709: the dog Career → Past Results card withholds an
+ * unposted class's result and reads "preliminary" from posting until the judge
+ * initials: the same rule My Shows enforces via `deriveResultReleaseDisplay`.
+ *
+ * MYK9-2766: fixtures follow `view_authenticated_entry_results` as it is. For a
+ * scored row in an unposted class the view returns the result fields as null.
  */
 import { describe, expect, it, vi } from 'vitest';
 import { screen } from '@testing-library/react';
@@ -26,6 +29,7 @@ vi.mock('@/hooks/useAuthContext', () => ({
   useAuthContext: () => ({ user: { id: 'user-1' } }),
 }));
 
+/** A scored row in a posted class, as the view returns it to the dog's owner. */
 function platformResult(overrides: Partial<ExhibitorResult> = {}): ExhibitorResult {
   return {
     id: 'result-1',
@@ -35,7 +39,7 @@ function platformResult(overrides: Partial<ExhibitorResult> = {}): ExhibitorResu
     showId: 'show-1',
     classId: 'class-1',
     trialId: 'trial-1',
-    className: 'Interior Advanced Preliminary',
+    className: 'Interior Advanced',
     classLevel: 'Advanced',
     classElement: 'Interior',
     resultText: 'Q',
@@ -46,9 +50,23 @@ function platformResult(overrides: Partial<ExhibitorResult> = {}): ExhibitorResu
     scoringCompletedAt: '2026-11-09T15:00:00Z',
     showName: 'Heartland Scent Work Classic',
     showDate: '2026-11-09',
-    resultsReleasedAt: null,
+    resultsReleasedAt: '2026-11-09T18:00:00Z',
+    judgeSignedOffAt: null,
     ...overrides,
   };
+}
+
+/** A scored row in a class not posted yet: the view nulls every result field (MYK9-2709). */
+function unpostedResult(overrides: Partial<ExhibitorResult> = {}): ExhibitorResult {
+  return platformResult({
+    resultText: null,
+    resultStatus: null,
+    searchTimeSeconds: null,
+    totalFaults: null,
+    finalPlacement: null,
+    resultsReleasedAt: null,
+    ...overrides,
+  });
 }
 
 function renderSection(results: ExhibitorResult[]) {
@@ -116,40 +134,49 @@ describe('PastResultsSection — platform results release gate', () => {
     );
   });
 
-  it('withholds the placement and labels the result preliminary before release', () => {
-    renderSection([platformResult()]);
+  // MYK9-2766: this row crashed the page (`resultStatusLabel(null)`) before the fix.
+  it('shows the waiting line, and no result, for a scored class not posted yet', () => {
+    renderSection([unpostedResult()]);
 
+    expect(screen.getByText('Results not posted yet')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Heartland Scent Work Classic' })).toBeInTheDocument();
+    for (const leaked of ['Q', 'NQ', '#1', 'preliminary']) {
+      expect(screen.queryByText(leaked)).not.toBeInTheDocument();
+    }
+  });
+
+  // MYK9-263/MYK9-805: staff read through the posting mask, so the row carries a Q and a placement.
+  it('withholds the placement of a readable result and labels it preliminary before posting', () => {
+    renderSection([
+      unpostedResult({ resultStatus: 'qualified', resultText: 'Q', finalPlacement: 1 }),
+    ]);
+
+    expect(screen.getByText('Q')).toBeInTheDocument();
     expect(screen.getByText('preliminary')).toBeInTheDocument();
     expect(screen.queryByText('#1')).not.toBeInTheDocument();
+    expect(screen.queryByText('Results not posted yet')).not.toBeInTheDocument();
   });
 
   // MYK9-2709: the placement shows from posting; "preliminary" lasts until the initials.
   it('shows the placement once posted, still preliminary until the judge initials', () => {
-    renderSection([
-      platformResult({ resultsReleasedAt: '2026-11-09T18:00:00Z', className: 'Interior Advanced' }),
-    ]);
+    renderSection([platformResult()]);
 
+    expect(screen.getByText('Q')).toBeInTheDocument();
     expect(screen.getByText('#1')).toBeInTheDocument();
     expect(screen.getByText('preliminary')).toBeInTheDocument();
+    expect(screen.queryByText('Results not posted yet')).not.toBeInTheDocument();
   });
 
   it('shows the placement and says nothing about "preliminary" once posted and initialled', () => {
-    renderSection([
-      platformResult({
-        resultsReleasedAt: '2026-11-09T18:00:00Z',
-        judgeSignedOffAt: '2026-11-09T21:00:00Z',
-        className: 'Interior Advanced',
-      }),
-    ]);
+    renderSection([platformResult({ judgeSignedOffAt: '2026-11-09T21:00:00Z' })]);
 
     expect(screen.getByText('#1')).toBeInTheDocument();
     expect(screen.queryByText('preliminary')).not.toBeInTheDocument();
   });
 
-  it('never shows a placement for a non-qualifying result, released or not', () => {
+  it('never shows a placement for a non-qualifying result', () => {
     renderSection([
       platformResult({
-        resultsReleasedAt: '2026-11-09T18:00:00Z',
         resultStatus: 'nq',
         resultText: 'NQ',
         finalPlacement: 2,

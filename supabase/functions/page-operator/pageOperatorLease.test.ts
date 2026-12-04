@@ -10,8 +10,10 @@ import type { PageDetail } from './pageOutcomes.ts';
 import {
   LEASE_MS,
   MAX_PAGE_ATTEMPTS,
+  MAX_REMINDER_ATTEMPTS,
   NOW,
   REMINDER_AFTER_MS,
+  REMINDER_RETRY_MS,
   SERVER_AUTH,
   endpoint,
   fakeDeps,
@@ -238,13 +240,15 @@ describe('the reminder under the lease', () => {
       )
     ).rejects.toThrow('subscription read failed');
 
-    expect(w.alert).toMatchObject({ reminded_at: null, lease_token: null });
+    expect(w.alert).toMatchObject({ reminded_at: null, lease_token: null, reminder_attempts: 1 });
+    expect(storedDetail(w).reminder).toMatchObject({ accepted: 0, attempts: 1 });
+    w.clock += REMINDER_RETRY_MS + 1;
     expect(dueNextSweep(w, 'reminder')).toBe(true);
 
     const next = await page(w, 'reminder');
     expect(next.record.sends).toHaveLength(1);
     expect(next.result).toMatchObject({ mode: 'reminder', reminded: true });
-    expect(w.alert?.reminded_at).toBe(NOW.toISOString());
+    expect(w.alert?.reminded_at).toBe(new Date(w.clock).toISOString());
 
     const again = await page(w, 'reminder');
     expect(again.result).toEqual({ mode: 'reminder', skipped: 'not_due' });
@@ -258,6 +262,10 @@ describe('the reminder under the lease', () => {
     expect(first.result).toMatchObject({ mode: 'reminder', reminded: false });
     expect(first.record.sends).toEqual([]);
     expect(none.alert).toMatchObject({ reminded_at: null, lease_token: null });
+    expect(storedDetail(none).reminder).toMatchObject({ accepted: 0, attempts: 1 });
+    // Spaced out: not due on the next 5 minute sweep, due again after 10 minutes.
+    expect(dueNextSweep(none, 'reminder')).toBe(false);
+    none.clock += REMINDER_RETRY_MS + 1;
     expect(dueNextSweep(none, 'reminder')).toBe(true);
 
     const failing = world({
@@ -267,7 +275,24 @@ describe('the reminder under the lease', () => {
     const second = await page(failing, 'reminder');
     expect(second.result).toMatchObject({ reminded: false, counts: { accepted: 0, failed: 1 } });
     expect(failing.alert?.reminded_at).toBeNull();
+    expect(storedDetail(failing).reminder).toMatchObject({ accepted: 0, failed: 1, attempts: 1 });
+    expect(dueNextSweep(failing, 'reminder')).toBe(false);
+    failing.clock += REMINDER_RETRY_MS + 1;
     expect(dueNextSweep(failing, 'reminder')).toBe(true);
+  });
+
+  it('stops retrying a reminder after the attempt cap', async () => {
+    const w = world({ alert: pagedLongAgo(), subscriptions: [] });
+    for (let i = 0; i < MAX_REMINDER_ATTEMPTS; i += 1) {
+      w.clock += REMINDER_RETRY_MS + 1;
+      const { result } = await page(w, 'reminder');
+      expect(result).toMatchObject({ mode: 'reminder', reminded: false });
+    }
+    w.clock += REMINDER_RETRY_MS + 1;
+    expect(w.alert?.reminder_attempts).toBe(MAX_REMINDER_ATTEMPTS);
+    expect(storedDetail(w).reminder).toMatchObject({ attempts: MAX_REMINDER_ATTEMPTS });
+    expect(isDue(w.alert!, 'reminder', w.clock)).toBe(false);
+    expect((await page(w, 'reminder')).result).toEqual({ mode: 'reminder', skipped: 'not_due' });
   });
 
   it('one accepted device is enough: a partial fan-out stamps the reminder', async () => {

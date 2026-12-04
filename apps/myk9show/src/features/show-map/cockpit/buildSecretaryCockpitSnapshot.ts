@@ -229,6 +229,8 @@ export function buildSecretaryCockpitSnapshot({
       closeout: closeoutFor(node?.wrapUpStatus?.value),
       wrapUpStatus: node?.wrapUpStatus?.value ?? null,
       registryId: node?.registryId ?? null,
+      resultsReleasedAt: classItem.resultsReleasedAt ?? null,
+      judgeSignedOffAt: classItem.judgeSignedOffAt ?? null,
       judgeName: classItem.judgeName ?? null,
       judgeId: classItem.judgeId ?? null,
       scoresOnPaper: classItem.scoresOnPaper ?? null,

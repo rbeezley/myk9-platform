@@ -161,6 +161,10 @@ export interface SecretaryCockpitClass {
   closeout?: CockpitCloseoutState | null;
   /** The tree's wrap-up value; `closeout` folds signed and unsigned together, the checklist cannot. */
   wrapUpStatus?: string | null;
+  /** `classes.results_released_at`; with the initials it decides Preliminary vs final wording (MYK9-2763). */
+  resultsReleasedAt?: string | null;
+  /** `classes.judge_signed_off_at`: null until the judge's initials are recorded, and after Undo. */
+  judgeSignedOffAt?: string | null;
   judgeName?: string | null;
   /** The assigned judge's person id, for the class panel's judge picker (MYK9-1323). */
   judgeId?: string | null;

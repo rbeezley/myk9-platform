@@ -1,6 +1,6 @@
 import {
-  isDeliveryUnconfirmed,
   judgeRecordNotArrived,
+  useDeliveryUnconfirmed,
   useJudgeRecordPreview,
 } from '@/features/show-map/cockpit/trialPacket/judgeRecordDelivery';
 
@@ -22,9 +22,10 @@ export function JudgeRecordDeliveryNote({
   // has closed the record, and this row is where they will look.
   const { data } = useJudgeRecordPreview({ showId, judgeId, day, poll: true });
   const notArrived = judgeRecordNotArrived(data);
+  const unconfirmed = useDeliveryUnconfirmed(data?.latestAttempt);
   if (!notArrived) {
     // MYK9-2737: polling stops 15 minutes after the send, so say the answer is still missing.
-    if (!isDeliveryUnconfirmed(data?.latestAttempt)) return null;
+    if (!unconfirmed) return null;
     return (
       <span className="block text-muted-foreground" role="status">
         The email to {data?.latestAttempt?.to ?? data?.email ?? 'the judge'} was sent, but we have

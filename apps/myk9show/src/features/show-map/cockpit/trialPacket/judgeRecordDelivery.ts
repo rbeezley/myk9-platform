@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useEffect, useReducer } from 'react';
 
 import { getEmailAdviceNextStep } from '@/features/email-delivery-history/readModel';
 
@@ -54,6 +55,27 @@ export function useJudgeRecordPreview(input: {
     refetchInterval: query =>
       poll && isAwaitingDelivery(query.state.data?.latestAttempt) ? POLL_MS : false,
   });
+}
+
+/**
+ * MYK9-2737: `isDeliveryUnconfirmed`, kept current on a mounted screen. Nothing else re-renders a
+ * row when the 15 minutes pass (the preview data is unchanged), so this schedules one render at
+ * the deadline.
+ */
+export function useDeliveryUnconfirmed(attempt: Attempt | null | undefined): boolean {
+  const [, tick] = useReducer((n: number) => n + 1, 0);
+  const status = attempt?.status;
+  const at = attempt?.at;
+  useEffect(() => {
+    if (status !== 'sent' || !at) return;
+    const sentAt = Date.parse(at);
+    if (Number.isNaN(sentAt)) return;
+    const wait = sentAt + POLL_MAX_AGE_MS - Date.now();
+    if (wait < 0) return;
+    const timer = setTimeout(tick, wait + 1);
+    return () => clearTimeout(timer);
+  }, [status, at]);
+  return isDeliveryUnconfirmed(attempt);
 }
 
 export interface JudgeRecordNotArrived {

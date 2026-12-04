@@ -273,6 +273,7 @@ describe('ResultsJudgeProgress', () => {
     it('keeps checking a send still awaiting confirmation, with no dialog open', async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
       try {
+        vi.setSystemTime(new Date('2026-12-07T19:06:00Z'));
         preview({
           at: '2026-12-07T19:05:00Z',
           to: 'pat@example.com',
@@ -314,6 +315,28 @@ describe('ResultsJudgeProgress', () => {
         );
         await vi.advanceTimersByTimeAsync(60_000);
         expect(mocks.previewJudgeRecipient).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('shows the unconfirmed note when a mounted row crosses the deadline with no new data', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        vi.setSystemTime(new Date('2026-12-07T19:06:00Z'));
+        preview({
+          at: '2026-12-07T19:05:00Z',
+          to: 'pat@example.com',
+          status: 'sent',
+          error: null,
+        });
+        renderRow();
+        await waitFor(() => expect(mocks.previewJudgeRecipient).toHaveBeenCalled());
+        expect(screen.queryByText(/have not heard/)).toBeNull();
+
+        await vi.advanceTimersByTimeAsync(15 * 60_000);
+
+        expect(await screen.findByText(/have not heard whether it arrived/)).toBeInTheDocument();
       } finally {
         vi.useRealTimers();
       }

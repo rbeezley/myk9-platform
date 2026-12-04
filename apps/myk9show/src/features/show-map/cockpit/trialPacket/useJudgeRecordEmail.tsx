@@ -9,6 +9,7 @@ import { useQueryOnlineStatus } from '@/hooks/guestServerRead';
 import { emailJudgeRecord, JudgeRecordEmailError } from './emailJudgeRecord';
 import {
   judgeRecordNotArrived,
+  useDeliveryUnconfirmed,
   judgeRecordPreviewKey,
   useJudgeRecordPreview,
 } from './judgeRecordDelivery';
@@ -57,6 +58,7 @@ export function useJudgeRecordEmail(input: {
   // Where the last send went: the address on file now, unless the preview says it went elsewhere.
   const lastSentTo = recipient.data?.lastSentTo ?? email;
   const notArrived = judgeRecordNotArrived(recipient.data);
+  const unconfirmed = useDeliveryUnconfirmed(recipient.data?.latestAttempt);
 
   const send = async () => {
     if (!bytes || !judgeId || offline || inFlight.current) return;
@@ -91,6 +93,7 @@ export function useJudgeRecordEmail(input: {
     lastSentAt,
     lastSentTo,
     notArrived,
+    unconfirmed,
     sending,
     send,
     offline,
@@ -124,6 +127,12 @@ export function JudgeRecordEmailStatus({
             </>
           )}{' '}
           {notArrived.reason} Save the PDF and pass it on.
+        </span>
+      ) : email && lastSentAt && state.unconfirmed ? (
+        <span>
+          Emailed{whenSent(lastSentAt, timeZone)} to <strong>{lastSentTo ?? email}</strong>, but we
+          have not heard whether it arrived. If the judge does not have it, save the PDF and pass it
+          on.
         </span>
       ) : email && lastSentAt ? (
         <span>

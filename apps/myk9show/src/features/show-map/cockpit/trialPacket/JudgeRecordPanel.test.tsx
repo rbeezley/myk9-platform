@@ -252,6 +252,32 @@ describe("judge's record panel", () => {
     ).toBeInTheDocument();
   });
 
+  it('says an old unanswered send is unconfirmed, without the lost-copy advice (MYK9-2737)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      vi.setSystemTime(new Date('2026-12-07T19:30:00Z'));
+      mocks.previewJudgeRecipient.mockResolvedValue({
+        judgeName: 'Pat',
+        email: 'pat@example.com',
+        reason: null,
+        lastSentAt: '2026-12-07T19:05:00.000Z',
+        lastSentTo: 'pat@example.com',
+        latestAttempt: {
+          at: '2026-12-07T19:05:00.000Z',
+          to: 'pat@example.com',
+          status: 'sent',
+          error: null,
+        },
+      });
+      renderPanel([row('a', 'Pat')]);
+
+      expect(await screen.findByText(/have not heard whether it arrived/)).toBeInTheDocument();
+      expect(screen.queryByText(/only if the judge lost it/)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('asks the server again after a send, so a refusal shows without reopening the dialog', async () => {
     const user = userEvent.setup();
     mocks.emailJudgeRecord.mockResolvedValue({

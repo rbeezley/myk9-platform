@@ -2,6 +2,7 @@ import {
   ACCOUNTED_RESULT_STATUSES,
   EXCLUDED_ENTRY_STATUSES,
   NON_RUNNING_ENTRY_STATUSES,
+  notRunningStateOf,
 } from '../../../../../supabase/functions/_shared/runOrder';
 import { isPendingEntryStatus } from './entryPendingStatus';
 
@@ -126,6 +127,23 @@ export function isAccountedFor(entry: EntryAccountingFields): boolean {
 export function isRunnableEntry(entry: EntryAccountingFields): boolean {
   const checkInStatus = normalized(entry.checkInStatus ?? entry.check_in_status);
   return isExpectedEntry(entry) && !isAccountedFor(entry) && checkInStatus !== 'pulled';
+}
+
+/**
+ * Is this dog in the running line (waiting, or in the ring)? `isRunnableEntry`, less a dog whose
+ * recorded result says Withdrawn: the sheets and Show Desk word it Withdrawn (R1-a, MYK9-2630), so
+ * no queue may still give it a place or announce it. Accounting and the badge counts keep
+ * `isRunnableEntry`, where an unscored withdrawn result is still outstanding work, as on the
+ * server. Pending is the caller's `awaitingApproval`, as before.
+ */
+export function isInRunningLine(entry: EntryAccountingFields): boolean {
+  if (!isRunnableEntry(entry)) return false;
+  const state = notRunningStateOf({
+    entryStatus: entry.entryStatus ?? entry.entry_status ?? entry.status,
+    checkInStatus: entry.checkInStatus ?? entry.check_in_status,
+    resultStatus: entry.resultStatus ?? entry.result_status,
+  });
+  return state === null || state === 'pending';
 }
 
 /**

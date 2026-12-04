@@ -71,6 +71,7 @@ export function toShowEntryQueueRow(entry: ShowEntry): ShowEntryQueueRow {
   return {
     id: entry.id,
     armband: parseArmband(entry),
+    armbandLabel: entry.registrationData?.armband ?? null,
     // Entry-store rows carry run order under `registrationData.runOrder`;
     // ringside sorts on `exhibitorOrder`. 0 means "unassigned", and the
     // comparator's `exhibitorOrder || armband` fallback then orders by armband.

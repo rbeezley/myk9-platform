@@ -137,10 +137,12 @@ export function sheetPositions(sortedEntries: readonly PacketReportEntry[]): Map
   const nextByClass = new Map<string, number>();
   const positions = new Map<string, number>();
   for (const entry of sortedEntries) {
-    if (entry.runOrder == null || !entry.classId) continue;
+    if (!entry.classId) continue;
+    // Every runner takes its place in the final order (MYK9-2630), so a dog the armband placed
+    // ahead still counts; only a dog with no run order (missing or 0) leaves its own cell blank.
     const position = (nextByClass.get(entry.classId) ?? 0) + 1;
     nextByClass.set(entry.classId, position);
-    positions.set(entry.id, position);
+    if (entry.runOrder) positions.set(entry.id, position);
   }
   return positions;
 }

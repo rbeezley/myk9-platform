@@ -14,6 +14,12 @@ import type { TVEntry } from '@/pages/TVDisplay/types';
 import type { DbClass, DbEntry, DbTrial } from '@/types/database-mappings';
 import type { Show } from '@/types/show-types';
 import { sheetEntryState } from '../../../../../supabase/functions/_shared/trialPacket/renderer/sheetEntryRule';
+import { toRunQueueEntry } from '@/features/at-show/replicatedRunQueue';
+import type { ReplicatedEntry } from '@/services/replication/ReplicatedEntriesTable.mapper';
+import { toShowEntryQueueRow } from '@/utils/showEntryRunQueue';
+import type { ShowEntry } from '@/types/show-types';
+import { sheetPositions } from '../../../../../supabase/functions/_shared/trialPacket/renderer/emergencyTrialPacket';
+import type { PacketReportEntry } from '../../../../../supabase/functions/_shared/trialPacket/renderer/types';
 import { sortByRunOrder } from './reportUtils';
 import { selectPacketPages, toScoresheetModel } from './toScoresheetModel';
 import type { ReportDataSet, ReportEntry } from './types';
@@ -116,26 +122,23 @@ const RUNNERS = TABLE.filter(row => !row.expected);
 const RUNNERS_IN_ORDER = ['202', '211', '201', '205', '203', '204'];
 const LISTED_IN_ORDER = [...RUNNERS_IN_ORDER, '206', '207', '208', '209', '215', '210', '212'];
 
-function showDeskRows() {
+function showDeskRows(rows: Row[] = ROWS) {
   const tree = buildShowMapTree({
     show: { id: 'show-1', name: 'Show', organization: 'AKC' } as never,
     trials: [{ id: 'trial-1', trialDate: '2026-04-12', trialNumber: '1' } as never],
     classes: [
       { id: 'class-1', trialId: 'trial-1', element: 'Exterior', level: 'Excellent' } as never,
     ],
-    entries: ROWS.map(dbEntry).map(row => ({ ...row, armband: String(row.armband) })) as never,
+    entries: rows.map(dbEntry).map(row => ({ ...row, armband: String(row.armband) })) as never,
     entryPreviewLimit: Number.POSITIVE_INFINITY,
   });
-  return classEntriesForClass('class-1', tree).map(row => {
-    const label = runStatusDisplay(row).label;
-    const notRunning =
-      row.state === 'withdrawn' ||
-      row.state === 'absent' ||
-      row.state === 'pulled' ||
-      row.state === 'pending' ||
-      (row.state === 'scored' && label === 'Absent');
-    return { armband: String(row.armband ?? ''), notRunning: notRunning ? label : '' };
-  });
+  return classEntriesForClass('class-1', tree).map(row => ({
+    armband: String(row.armband ?? ''),
+    notRunning: row.notRunning ? runStatusDisplay(row).label : '',
+    place: row.place,
+    state: row.state,
+    counted: row.counted,
+  }));
 }
 
 function sheetRows(kind: 'check-in' | 'score-recording') {
@@ -228,5 +231,65 @@ describe('one run-order rule on every surface (MYK9-2630)', () => {
       { id: 'c', armband: '1', runOrder: 1 },
     ] as ReportEntry[]);
     expect(reports.map(entry => entry.id)).toEqual(['c', 'b', 'a']);
+  });
+
+  it('Show Desk gives no place in line to a dog that will not run (Codex round 1)', () => {
+    const desk = showDeskRows();
+    const notRunning = desk.filter(row => row.notRunning);
+    expect(notRunning.map(row => row.place)).toEqual(notRunning.map(() => null));
+    expect(desk.filter(row => row.place !== null).map(row => row.armband)).toEqual(
+      RUNNERS_IN_ORDER.filter(armband => armband !== '211')
+    );
+  });
+
+  it('the word follows the sheet while counts and actions follow the facts', () => {
+    const desk = showDeskRows([
+      // Scored, then a WD recorded: still counted and scored (Edit result), read Withdrawn.
+      { armband: 301, runOrder: 1, scored: true, result: 'withdrawn', expected: 'Withdrawn' },
+      // Awaiting approval with an Absent result: still Pending for counts and actions.
+      { armband: 302, runOrder: 2, entryStatus: 'submitted', result: 'absent', expected: 'Absent' },
+    ]);
+    expect(desk.map(row => [row.armband, row.notRunning, row.state, row.counted])).toEqual([
+      ['301', 'Withdrawn', 'scored', true],
+      ['302', 'Absent', 'pending', false],
+    ]);
+  });
+
+  it('a suffixed armband sorts beside its number on every queue adapter (Codex round 1)', () => {
+    // Ids in the opposite order, so only the label can put 12 before 12A.
+    const replicated = [
+      { id: 'a', armband: '12A', runOrder: null, entryStatus: 'confirmed' },
+      { id: 'b', armband: '12', runOrder: null, entryStatus: 'confirmed' },
+    ] as ReplicatedEntry[];
+    expect(
+      replicated
+        .map(toRunQueueEntry)
+        .sort(compareByRunOrder)
+        .map(entry => entry.id)
+    ).toEqual(['b', 'a']);
+    const showEntries = [
+      { id: 'a', status: 'confirmed', registrationData: { armband: '12A', runOrder: 0 } },
+      { id: 'b', status: 'confirmed', registrationData: { armband: '12', runOrder: 0 } },
+    ] as unknown as ShowEntry[];
+    expect(
+      showEntries
+        .map(toShowEntryQueueRow)
+        .sort(compareByRunOrder)
+        .map(entry => entry.id)
+    ).toEqual(['b', 'a']);
+  });
+
+  it('numbers every runner on the sheet, leaving a dog with no run order blank (Codex round 1)', () => {
+    const sorted = [
+      { id: 'x', classId: 'class-1', armband: '5', runOrder: null },
+      { id: 'y', classId: 'class-1', armband: '9', runOrder: 10 },
+      { id: 'z', classId: 'class-1', armband: '7', runOrder: 0 },
+    ] as PacketReportEntry[];
+    const positions = sheetPositions(sorted);
+    expect([positions.get('x'), positions.get('y'), positions.get('z')]).toEqual([
+      undefined,
+      2,
+      undefined,
+    ]);
   });
 });

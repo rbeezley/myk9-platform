@@ -9,7 +9,7 @@ import { getStatusDescriptor } from '@/components/status';
 import { isInRingEntry } from '@myk9/ringside/run-queue';
 import {
   isExpectedEntry,
-  isRunnableEntry,
+  isInRunningLine,
   SETTLED_ELSEWHERE_ENTRY_STATUSES,
 } from '@/features/_shared/entryAccounting';
 import type {
@@ -208,7 +208,7 @@ export function classifyEntryRunStatus(entry: ShowMapEntryInput): ShowMapDisplay
     status: checkInStatus,
     inRing: readBoolean(entry, 'is_in_ring') || readBoolean(entry, 'isInRing'),
   });
-  if (inRing && isRunnableEntry(entry)) {
+  if (inRing && isInRunningLine(entry)) {
     return { value: 'in-ring', label: 'In ring', kind: 'active' };
   }
 

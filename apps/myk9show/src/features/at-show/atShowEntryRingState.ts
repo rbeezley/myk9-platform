@@ -6,7 +6,7 @@ import { isInRingEntry, notRunningReasonOf } from '@myk9/ringside/run-queue';
 import {
   isAwaitingApproval,
   isNonRunningEntry,
-  isRunnableEntry,
+  isInRunningLine,
 } from '@/features/_shared/entryAccounting';
 import type { ReplicatedEntry } from '@/services/replication/ReplicatedEntriesTable';
 
@@ -41,7 +41,7 @@ export function ringsideEntryRingState(re: ReplicatedEntry): {
   ) as EntryStatus;
   const awaitingApproval = isAwaitingApproval({ entryStatus: lifecycleStatus });
   const inRing =
-    isRunnableEntry(re) &&
+    isInRunningLine(re) &&
     !awaitingApproval &&
     isInRingEntry({
       id: re.id,

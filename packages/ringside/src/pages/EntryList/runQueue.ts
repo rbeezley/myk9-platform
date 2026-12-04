@@ -47,6 +47,12 @@ export function armbandSortKey(armband: number | null | undefined): number {
 export interface RunQueueEntry {
   id: string;
   armband: number | null;
+  /**
+   * The armband as issued (`12A`), when the host has it. The comparator orders by it, so a
+   * suffixed armband sorts beside its number and after it, as on paper and the TV board; the
+   * numeric `armband` alone would read `12A` as 12 or NaN (MYK9-2630).
+   */
+  armbandLabel?: string | null | undefined;
   exhibitorOrder?: number | null | undefined;
   isScored?: boolean | undefined;
   status?: string | undefined;
@@ -80,8 +86,8 @@ export function isInQueue(entry: RunQueueEntry): boolean {
  */
 export function compareByRunOrder(a: RunQueueEntry, b: RunQueueEntry): number {
   return compareRunOrder(
-    { id: a.id, runOrder: a.exhibitorOrder, armband: a.armband },
-    { id: b.id, runOrder: b.exhibitorOrder, armband: b.armband }
+    { id: a.id, runOrder: a.exhibitorOrder, armband: a.armbandLabel ?? a.armband },
+    { id: b.id, runOrder: b.exhibitorOrder, armband: b.armbandLabel ?? b.armband }
   );
 }
 

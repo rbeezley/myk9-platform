@@ -218,6 +218,8 @@ export function transformEntry(
     // Competitor number — genuinely numeric; coerce from the string source.
     // A missing armband stays null (never 0): ringside renders it as "—".
     armband: re.armband != null ? Number(re.armband) : null,
+    // The issued label orders the queue, so `12A` sorts beside 12 (MYK9-2630).
+    ...(re.armband != null ? { armbandLabel: String(re.armband) } : {}),
 
     callName: re.dogCallName ?? re.dog_call_name ?? '',
     breed: re.dogBreed ?? re.dog_breed ?? '',

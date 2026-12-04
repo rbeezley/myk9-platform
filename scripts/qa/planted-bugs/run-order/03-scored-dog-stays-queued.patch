@@ -1,12 +1,13 @@
 diff --git a/packages/ringside/src/pages/EntryList/runQueue.ts b/packages/ringside/src/pages/EntryList/runQueue.ts
-index 9682486ab..b498eb762 100644
+index a4258df5e..ead7f2d87 100644
 --- a/packages/ringside/src/pages/EntryList/runQueue.ts
 +++ b/packages/ringside/src/pages/EntryList/runQueue.ts
-@@ -87,7 +87,6 @@ const WAITING_STATUSES: ReadonlySet<string> = new Set([
+@@ -74,7 +74,7 @@ export function isInRingEntry(entry: RunQueueEntry): boolean {
  
  /** Entries still due to run: unscored with a status that means "still to run" (or none yet). */
  export function isInQueue(entry: RunQueueEntry): boolean {
--  if (entry.isScored) return false;
+-  if (entry.isScored || entry.awaitingApproval) return false;
++  if (entry.awaitingApproval) return false;
    return entry.status == null || WAITING_STATUSES.has(entry.status);
  }
  

@@ -9,6 +9,8 @@ export interface Entry {
   id: string;
   /** `null` when the entry has no armband assigned. Never coerced to 0. */
   armband: number | null;
+  /** The armband as issued (`12A`); the run order sorts by it (MYK9-2630). */
+  armbandLabel?: string | null | undefined;
   callName: string;
   breed: string;
   handler: string;

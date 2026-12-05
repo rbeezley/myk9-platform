@@ -5,7 +5,7 @@ import type { ReportProps } from '@/lib/reports/types';
 import type { FormMoneyRow } from '@/features/financial/formMoney';
 import { formRow } from './formMoneyFixtures';
 import { MONEY_NEEDS_CONNECTION } from '../FinancialReportMoney';
-import { NOT_ON_SERVER_YET } from '../financialReportForms';
+import { NOT_ON_SERVER_YET, STRIPE_REFUNDS_UNMATCHED } from '../financialReportForms';
 
 // Jane's form: $45 owed, paid $45 in CASH at the desk although her entries say check.
 const JANE = formRow({
@@ -257,6 +257,18 @@ describe('FinancialReport', () => {
     expect(screen.getByText(NOT_ON_SERVER_YET)).toBeInTheDocument();
     expect(screen.getByText('Buddy')).toBeInTheDocument();
     expect(screen.queryByText(/^Jane Mitchell: Collected/)).not.toBeInTheDocument();
+  });
+
+  it('prints Stripe refunds no entry form owns under their own heading, and counts them', () => {
+    const unmatched = formRow({
+      formId: null,
+      entryId: null,
+      trialIds: [],
+      cardOrderRefundedCents: 500,
+    });
+    render(<FinancialReport {...baseProps} {...withMoney([JANE, BOB, unmatched])} />);
+    expect(screen.getByText(STRIPE_REFUNDS_UNMATCHED)).toBeInTheDocument();
+    expect(screen.getByText('Net Retained: $50.00')).toBeInTheDocument();
   });
 
   // MYK9-718: there is no "Waitlisted Entries" variant to ask for. A leftover

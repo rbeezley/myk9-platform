@@ -13,6 +13,12 @@ import { PAYER_NAME_UNAVAILABLE } from './financialReportSections';
 /** Heading for entries this device holds that the money read does not list yet. */
 export const NOT_ON_SERVER_YET = 'Entries not sent to myK9Show yet';
 
+/**
+ * Heading for the read's one row with no form and no entry: Stripe refunds on a payment link
+ * covering several forms that no entry's refund records, so whose they are is not known.
+ */
+export const STRIPE_REFUNDS_UNMATCHED = 'Stripe refunds not matched to an entry form';
+
 export interface FinancialReportFormSection {
   key: string;
   payer: string;
@@ -71,8 +77,11 @@ export function buildFinancialReportFormSections(
     const rowLines = linesByRow.get(row) ?? [];
     if (rowLines.length === 0 && !holdsMoney(row)) continue;
     sections.push({
-      key: row.formId ?? `entry:${row.entryId ?? 'unknown'}`,
-      payer: row.payerName ?? PAYER_NAME_UNAVAILABLE,
+      key: row.formId ?? `entry:${row.entryId ?? 'stripe-unmatched'}`,
+      payer:
+        row.formId == null && row.entryId == null
+          ? STRIPE_REFUNDS_UNMATCHED
+          : (row.payerName ?? PAYER_NAME_UNAVAILABLE),
       confirmationNumber: row.confirmationNumber,
       lines: rowLines,
       row,

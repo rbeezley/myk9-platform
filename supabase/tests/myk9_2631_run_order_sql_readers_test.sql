@@ -1,4 +1,4 @@
--- MYK9-2631 (Rule 1, Phase 1b of docs/plan-one-rule-one-place.md): the three SQL
+-- MYK9-2631 (Rule 1, Phase 1b of docs/plan-one-rule-one-place.md): the SQL
 -- readers that list running dogs follow the shared TypeScript run-order rule,
 -- supabase/functions/_shared/runOrder.ts (toRunOrderRow, compareRunOrder).
 --
@@ -6,7 +6,9 @@
 --                                          "Nth up", show_dogs_limited_view, the
 --                                          run-proximity push)
 --   public.tv_board_entries                the public TV board
---   public.emergency_packet_input          the saved Before-trial packet
+--
+-- The saved packet's input (emergency_packet_input) is left alone: its renderer
+-- sorts with compareRunOrder itself.
 --
 -- Run with psql -X -v ON_ERROR_STOP=1 against a migrated local database; every
 -- fixture rolls back. A clean run prints PASS notices.
@@ -90,14 +92,13 @@ cross join lateral jsonb_to_record(f.row) as r(
 
 -- What each reader returns, by fixture key. `places`: every key that gets a
 -- place (others get none). `tv`: the board's rows in order, `tv_in_ring` the
--- ones it shows in the ring. `packet`: the packet's entries in order.
+-- ones it shows in the ring.
 create temp table expected as
 select $expected$
 {
   "places": {"202": 1, "201": 2, "205": 3, "res-wd": 4, "12": 5, "12A": 6, "moveup": 7, "lc-done": 8, "lc-ring": 9, "tie-lo": 10, "tie-hi": 11},
   "tv": ["202", "201", "205", "ci-ring", "flag-ring", "scored-ring", "res-wd", "12", "12A", "moveup", "lc-done", "lc-ring", "tie-lo", "tie-hi", "done-ring", "203", "204", "none", "signed"],
-  "tv_in_ring": ["ci-ring", "flag-ring", "scored-ring", "done-ring"],
-  "packet": ["202", "211", "201", "205", "206", "207", "208", "209", "215", "212", "213", "214", "excd", "dq", "ci-done", "ci-ring", "flag-ring", "scored-ring", "res-wd", "12", "12A", "moveup", "lc-done", "lc-ring", "tie-lo", "tie-hi", "done-ring", "203", "204", "none", "signed"]
+  "tv_in_ring": ["ci-ring", "flag-ring", "scored-ring", "done-ring"]
 }
 $expected$::jsonb as doc;
 
@@ -194,26 +195,7 @@ begin
 end;
 $$;
 
--- 3. Packet: every live, not-held entry (the edge builder applies the sheet rule),
--- in the shared run order.
-do $$
-declare
-  want jsonb := (select doc -> 'packet' from expected);
-  got jsonb;
-begin
-  select coalesce(jsonb_agg(f.key order by x.pos), '[]'::jsonb) into got
-    from jsonb_array_elements(
-           public.emergency_packet_input('00000000-0000-0000-0000-000002631002') -> 'entries'
-         ) with ordinality as x(entry, pos)
-    join fixture f on f.entry_id = (x.entry ->> 'id')::uuid;
-  if got is distinct from want then
-    raise exception 'FAIL packet: expected %, got %', want, got;
-  end if;
-  raise notice 'PASS packet: shared run order, held dogs left out';
-end;
-$$;
-
--- 4. Grants on the replaced functions and the new helpers.
+-- 3. Grants on the replaced functions and the new helpers.
 do $$
 declare
   fn text;
@@ -225,11 +207,6 @@ begin
   if not has_function_privilege('anon', 'public.tv_board_entries(uuid, uuid[])', 'EXECUTE')
      or not has_function_privilege('authenticated', 'public.tv_board_entries(uuid, uuid[])', 'EXECUTE') then
     raise exception 'FAIL grants: the public TV board lost tv_board_entries';
-  end if;
-  if has_function_privilege('anon', 'public.emergency_packet_input(uuid, date)', 'EXECUTE')
-     or has_function_privilege('authenticated', 'public.emergency_packet_input(uuid, date)', 'EXECUTE')
-     or not has_function_privilege('service_role', 'public.emergency_packet_input(uuid, date)', 'EXECUTE') then
-    raise exception 'FAIL grants: emergency_packet_input must stay service_role only';
   end if;
   foreach fn in array array[
     'private.run_order_armband_key(text)',

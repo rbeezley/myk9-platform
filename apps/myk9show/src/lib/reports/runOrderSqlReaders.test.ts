@@ -10,8 +10,8 @@ import {
 import { compareRunOrder } from '../../../../../supabase/functions/_shared/runOrder';
 
 /**
- * MYK9-2631: the three SQL readers that list running dogs (the server's place in line, the TV
- * board, the saved packet) follow the TypeScript run-order rule. SQL cannot import
+ * MYK9-2631: the SQL readers that put dogs in line (the server's place in line and the TV
+ * board) follow the TypeScript run-order rule. SQL cannot import
  * `runOrder.ts`, so both sides are judged on one fixture: the `$fixture$` block of the behavioural
  * SQL test, which CI loads into `entries` and runs the installed functions over. Here the same
  * rows go through the TypeScript chain and must produce that test's `$expected$` block. Change
@@ -35,7 +35,6 @@ interface Expected {
   places: Record<string, number>;
   tv: string[];
   tv_in_ring: string[];
-  packet: string[];
 }
 
 const SQL_TEST = resolve(
@@ -126,15 +125,6 @@ describe('the SQL readers follow the shared run order (MYK9-2631)', () => {
     expect(
       board.filter(row => isInRingEntry(queueRow(row)) || scoredInRing(row)).map(row => row.key)
     ).toEqual(expected.tv_in_ring);
-  });
-
-  it('packet: every entry that is not held, in the shared order', () => {
-    expect(
-      fixture
-        .filter(row => !row.held)
-        .sort(byRunOrder)
-        .map(row => row.key)
-    ).toEqual(expected.packet);
   });
 
   it('ids in the fixture are unique, so the id tie-break is real', () => {

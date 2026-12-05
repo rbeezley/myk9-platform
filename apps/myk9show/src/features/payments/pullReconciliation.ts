@@ -101,9 +101,11 @@ function paidOnlineUnrefundedRemoval(entry: RefundToDecideInput): EntryRemovalKi
  * - Saved decisions not read: not counted here, but by `refundDecisionUnknownRemoval`, so no
  *   screen presents a denied refund as one to decide.
  *
- * `set_entry_refund_decision` admits exactly these rows
- * (supabase/migrations/20261117152900_myk9_2099_refund_decision_removed_absent.sql). Change both
- * together. Money is never refunded here; a person decides each row.
+ * `set_entry_refund_decision` admits these rows
+ * (supabase/migrations/20261117152900_myk9_2099_refund_decision_removed_absent.sql) and, since
+ * MYK9-2736, a desk-paid removal too ("No refund" on Pulls). Only the card rows are counted: a
+ * desk row is listed (`isDeskPaidUnrefunded`), never counted. Money is never refunded here; a
+ * person decides each row.
  */
 export function refundToDecideRemoval(entry: RefundToDecideInput): EntryRemovalKind | null {
   if (entry.refund_decision_unknown || entry.refund_decision) return null;

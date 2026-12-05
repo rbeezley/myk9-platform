@@ -15,6 +15,19 @@ export const UNDO_CLOCK_TICK_MS = 250;
 /** Sonner's attribute on the stack (`<ol>`) that holds every toast. */
 const TOASTER_SELECTOR = '[data-sonner-toaster]';
 
+const activeClocks = new Set<() => void>();
+
+/**
+ * Test-only: stops every clock still running. A clock is a real interval, so one started under a
+ * mocked `sonner` (no toast ever reaches the page to end it) outlives its test and, 8 seconds
+ * later, calls `onExpire` in whichever file the worker is running (MYK9-2807).
+ */
+export function stopAllUndoToastClocksForTests(): number {
+  const n = activeClocks.size;
+  [...activeClocks].forEach(stop => stop());
+  return n;
+}
+
 /**
  * Counts `windowMs` of time while she is not on the toast, then calls `onExpire` once. The clock
  * holds while the pointer is over the toast stack, while focus is inside it (keyboard users
@@ -47,6 +60,7 @@ export function startUndoToastClock({
   const stop = () => {
     if (stopped) return;
     stopped = true;
+    activeClocks.delete(stop);
     clearInterval(timer);
     stack?.removeEventListener('mouseenter', enter);
     stack?.removeEventListener('mousemove', enter);
@@ -94,5 +108,6 @@ export function startUndoToastClock({
   };
 
   const timer = setInterval(tick, UNDO_CLOCK_TICK_MS);
+  activeClocks.add(stop);
   return stop;
 }

@@ -185,7 +185,6 @@ export function normalizeCanonicalEntry(row: SubmittedEntryDbRow): SyncableShowE
     ...(stringValue(row.entry_status) === undefined ? { lifecycleMissing: true as const } : {}),
     ...(checkInStatus ? { checkInStatus } : {}),
     // The run queue reads these as Ringside's replicated queue does (MYK9-2772).
-    ...(resultStatus ? { resultStatus } : {}),
     ...(hasHeldFlag(row as HeldFlagFields) ? { awaitingRegistrationNumber: true as const } : {}),
     ...(stringValue(row.deleted_at) ? { deletedAt: stringValue(row.deleted_at) } : {}),
     registrationData: {
@@ -221,9 +220,8 @@ export function mergeCanonicalEntry(
     // Travels with the status, including undefined: a cached flag must not outlive the row
     // that set it (MYK9-2391).
     lifecycleMissing: canonical.lifecycleMissing,
-    // The canonical read decides these too, including undefined: a held flag, a result or a
-    // deletion cached on the store row must not outlive the server clearing it (MYK9-2772).
-    resultStatus: canonical.resultStatus,
+    // The canonical read decides these too, including undefined: a held flag or a deletion
+    // cached on the store row must not outlive the server clearing it (MYK9-2772).
     awaitingRegistrationNumber: canonical.awaitingRegistrationNumber,
     deletedAt: canonical.deletedAt,
     deleted_at: canonical.deletedAt,

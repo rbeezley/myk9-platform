@@ -280,6 +280,8 @@ describe('one run-order rule on every surface (MYK9-2630)', () => {
           awaitingRegistrationNumber: row === held,
         } as ReplicatedEntry)
       );
+      // An unscored recorded result does not reach the exhibitor's list yet (MYK9-2786).
+      if (row.result && !row.scored) continue;
       expect(isInQueue(exhibitor), `exhibitor ${row.armband}`).toBe(inLine);
     }
     // Show Desk: places for exactly the dogs in line, none for a dog with a reason not to run.

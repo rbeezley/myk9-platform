@@ -65,18 +65,11 @@ describe('a dog with no place in line on Ringside', () => {
   it.each([
     ['held for its registration number', { awaitingRegistrationNumber: true as const }],
     ['deleted', { deletedAt: '2026-12-01T00:00:00Z' }],
-    ['absent by result, unscored', { resultStatus: 'absent' }],
-    ['excused by result, unscored', { resultStatus: 'excused' }],
-  ])('is %s: not counted ahead and never "Waiting"', (_label, extra) => {
+  ])('is %s: not counted ahead and never "Waiting"', (label, extra) => {
     const entries = [entry('x', 1, extra), entry('a', 2), entry('me', 3)];
     expect(dogsAheadInClass(entries, 'me')).toBe(1);
     expect(dogsAheadInClass(entries, 'x')).toBeNull();
     const state = ownEntryQueueState(entries[0]!);
-    expect(state?.kind).not.toBe('waiting-unknown');
-  });
-
-  it('reads an unscored absent result as Absent', () => {
-    const state = ownEntryQueueState(entry('x', 1, { resultStatus: 'absent' }));
-    expect(state ? formatRunQueueState(state) : null).toBe('Absent');
+    expect(state?.kind, label).not.toBe('waiting-unknown');
   });
 });

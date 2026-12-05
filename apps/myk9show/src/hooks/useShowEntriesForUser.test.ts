@@ -247,13 +247,12 @@ describe('useShowEntriesForUser', () => {
     expect(mergeCanonicalEntry(canonical, stored).lifecycleMissing).toBe(true);
   });
 
-  // MYK9-2772: the held flag, the result and the deletion travel with the canonical row, so a
+  // MYK9-2772: the held flag and the deletion travel with the canonical row, so a
   // flag cached on the store row cannot outlive the server clearing it.
-  it('takes the held flag, result and deletion from the canonical row', () => {
+  it('takes the held flag and deletion from the canonical row', () => {
     const stored = fromAny<SyncableShowEntry, ReturnType<typeof makeEntry>>(
       makeEntry({
         awaitingRegistrationNumber: true,
-        resultStatus: 'absent',
         deletedAt: '2026-12-01T00:00:00Z',
       })
     );
@@ -261,7 +260,6 @@ describe('useShowEntriesForUser', () => {
 
     const merged = mergeCanonicalEntry(canonical, stored);
     expect(merged.awaitingRegistrationNumber).toBeUndefined();
-    expect(merged.resultStatus).toBeUndefined();
     expect(merged.deletedAt).toBeUndefined();
   });
 

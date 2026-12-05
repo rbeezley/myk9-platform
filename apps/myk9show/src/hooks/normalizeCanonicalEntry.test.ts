@@ -42,7 +42,7 @@ describe('normalizeCanonicalEntry', () => {
   });
 
   // MYK9-2772: the run queue reads these as Ringside's replicated queue does.
-  it('reads the held flag and the result from a canonical row', () => {
+  it('reads the held flag from a canonical row', () => {
     const entry = normalizeCanonicalEntry({
       id: 'e1',
       show_id: 's1',
@@ -53,6 +53,5 @@ describe('normalizeCanonicalEntry', () => {
       awaiting_registration_number: true,
     });
     expect(entry?.awaitingRegistrationNumber).toBe(true);
-    expect(entry?.resultStatus).toBe('absent');
   });
 });

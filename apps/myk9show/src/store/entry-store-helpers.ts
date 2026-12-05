@@ -59,8 +59,7 @@ export function replicatedToEntry(replicated: ReplicatedEntry): SyncableShowEntr
     // The show-day axis (in-ring / pulled / completed) lives on its own column;
     // dropping it here made every exhibitor row read "waiting" (MYK9-992).
     ...(checkIn && isCheckInStatus(checkIn) ? { checkInStatus: checkIn } : {}),
-    // The run queue reads these as Ringside's replicated queue does (MYK9-2772).
-    ...(resultStatus ? { resultStatus } : {}),
+    // The run queue reads the held flag as Ringside's replicated queue does (MYK9-2772).
     ...(hasHeldFlag(replicated) ? { awaitingRegistrationNumber: true as const } : {}),
     ...(competitionData ? { competitionData } : {}),
     registrationData: {

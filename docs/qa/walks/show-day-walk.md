@@ -67,7 +67,7 @@ This runs against SHARED STAGING. The walk makes exactly these writes, and no ot
 3. **Scoring that entry**, by the judge: one online score, then one offline edit.
 4. **Teardown** of that entry (below).
 
-**The secretary-to-exhibitor scoring handoff is not walked here (MYK9-2509).** Do not use Show Desk's **Score this class** or the paper scoresheet on shared staging, and do not complete a class. The handoff (secretary scores from Show Desk, returns by the scoresheet's own back control, Show Desk reopens on that class, she posts the class there, and an open exhibitor phone sees its place in line change and the preliminary result arrive) is proven by `apps/myk9show/src/test/e2e/verification/twoBrowserHandoff.spec.ts` on the isolated stack with disposable entries. This walk's own writes stay exactly the list above, with its single authorized check-in.
+**The secretary-to-exhibitor scoring handoff is not walked here (MYK9-2509).** The only scores this walk writes are the ones in the list above (one online score and one offline edit of the walk's own entry, torn down after). Do not score or complete any other class or seeded entry, and do not run the secretary handoff (Show Desk's **Score this class**, return by the scoresheet's own back control, post the class) on shared staging: it is proven by `apps/myk9show/src/test/e2e/verification/twoBrowserHandoff.spec.ts` on the isolated stack with disposable entries.
 
 It never touches the seeded Willow or Cooper entries, never completes or releases the class (that would place the seeded entries too), never sends a message or announcement, never takes a payment, and writes no SQL beyond the one restore call: every other write goes through the UI, and the MCP connection is for reading.
 

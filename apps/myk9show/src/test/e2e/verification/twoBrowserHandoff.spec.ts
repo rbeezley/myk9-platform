@@ -27,13 +27,15 @@ const PHONE = { width: 375, height: 812 } as const;
 const LAPTOP = { width: 1440, height: 900 } as const;
 const ARRIVES_WITHIN_MS = 60_000;
 
-/** The class page: `/classes/:id` (a redirect for old links) or `.../trials/:trial/classes/:id`. */
-function classPagePattern(classId: string) {
-  return new RegExp(`^(?:/shows/[^/]+/trials/[^/]+)?/classes/${classId}(?:/|$)`);
-}
+/**
+ * The class page of ANY class: `/classes/:id` (a redirect for old links) or
+ * `.../trials/:trial/classes/:id`. The disposable class sits in the shared fixture show beside
+ * its other classes, so the rule is not narrowed to the walk's own class id.
+ */
+const CLASS_PAGE = /^(?:\/shows\/[^/]+\/trials\/[^/]+)?\/classes\/[^/]+(?:\/|$)/;
 
 /** Anchors on the page that point at the class page. Empty is the whole claim. */
-async function classPageLinks(page: Page, classId: string) {
+async function classPageLinks(page: Page) {
   return page.evaluate(
     ({ source }) => {
       const pattern = new RegExp(source);
@@ -41,7 +43,7 @@ async function classPageLinks(page: Page, classId: string) {
         .map(a => new URL(a.href, window.location.href).pathname)
         .filter(path => pattern.test(path));
     },
-    { source: classPagePattern(classId).source }
+    { source: CLASS_PAGE.source }
   );
 }
 
@@ -95,6 +97,13 @@ test('exhibitor phone follows a secretary scoring from Show Desk, and Back retur
     const place = ownRow.getByTestId('at-show-my-entry-place');
     const result = ownRow.getByRole('group', { name: 'Result', exact: true });
 
+    // The phone's document must survive the whole walk: a reload would clear this marker.
+    const marker = await phone.evaluate(() => {
+      const id = crypto.randomUUID();
+      (window as unknown as { __handoffDoc?: string }).__handoffDoc = id;
+      return id;
+    });
+
     // 1. The exhibitor checks in on the phone and is second in line behind Cooper.
     await expect(ownRow).toBeVisible({ timeout: 60_000 });
     await ownRow.getByRole('button', { name: /^Check in Willow/ }).click();
@@ -103,17 +112,17 @@ test('exhibitor phone follows a secretary scoring from Show Desk, and Back retur
       .toBe('checked-in');
     await expect(place).toContainText(/2nd/, { timeout: ARRIVES_WITHIN_MS });
     await expect(result).toHaveCount(0);
-    expect(await classPageLinks(phone, f.classId)).toEqual([]);
+    expect(await classPageLinks(phone)).toEqual([]);
     await screenshot(phone, info, 'handoff-phone-checked-in');
 
     // 2. The secretary opens Score this class from the class's own Actions menu on Show Desk.
     await expect(pressedRow(desk, f.classId)).toBeVisible({
       timeout: 60_000,
     });
-    expect(await classPageLinks(desk, f.classId)).toEqual([]);
+    expect(await classPageLinks(desk)).toEqual([]);
     await desk.getByRole('button', { name: actionsName(f.classId), exact: true }).click();
     const scoreThisClass = desk.getByRole('menuitem', { name: 'Score this class' });
-    expect(await classPageLinks(desk, f.classId)).toEqual([]);
+    expect(await classPageLinks(desk)).toEqual([]);
     await scoreThisClass.click();
     await expect(desk).toHaveURL(new RegExp(`/scoring/classes/${f.classId}/entries`));
     await expect(
@@ -122,7 +131,7 @@ test('exhibitor phone follows a secretary scoring from Show Desk, and Back retur
       timeout: 60_000,
     });
     await expect(desk.getByRole('button', { name: /Cooper/ })).toBeVisible();
-    expect(await classPageLinks(desk, f.classId)).toEqual([]);
+    expect(await classPageLinks(desk)).toEqual([]);
 
     // 3. Cooper is scored: the exhibitor's open page moves Willow up, with no reload.
     await scoreEntry(desk, 'Cooper', '10001');
@@ -132,7 +141,7 @@ test('exhibitor phone follows a secretary scoring from Show Desk, and Back retur
     await expect(place).not.toContainText(/2nd/, { timeout: ARRIVES_WITHIN_MS });
     await expect(place).toContainText(/Next up|1st/);
     await expect(result).toHaveCount(0);
-    expect(await classPageLinks(phone, f.classId)).toEqual([]);
+    expect(await classPageLinks(phone)).toEqual([]);
     await screenshot(phone, info, 'handoff-phone-next-up');
 
     // 4. Willow is scored. The result is withheld from the exhibitor until the class is posted.
@@ -142,7 +151,7 @@ test('exhibitor phone follows a secretary scoring from Show Desk, and Back retur
       .toBe('qualified');
     await expect(ownRow).toContainText('Results not posted yet', { timeout: ARRIVES_WITHIN_MS });
     await expect(result).toHaveCount(0);
-    expect(await classPageLinks(desk, f.classId)).toEqual([]);
+    expect(await classPageLinks(desk)).toEqual([]);
 
     // 5. The secretary returns through the scoresheet's own back control: Show Desk, same class.
     await desk.getByRole('button', { name: 'Back to show' }).click();
@@ -153,8 +162,13 @@ test('exhibitor phone follows a secretary scoring from Show Desk, and Back retur
     await expect(
       desk.getByRole('button', { name: actionsName(f.classId), exact: true })
     ).toBeVisible();
-    expect(await classPageLinks(desk, f.classId)).toEqual([]);
+    expect(await classPageLinks(desk)).toEqual([]);
     await screenshot(desk, info, 'handoff-desk-back');
+
+    // Until the post, neither role was offered the class page, by link or by navigation. After it
+    // the class is released, and a link to its results page is allowed.
+    expect(exhibitorUrls.filter(path => CLASS_PAGE.test(path))).toEqual([]);
+    expect(secretaryUrls.filter(path => CLASS_PAGE.test(path))).toEqual([]);
 
     // 6. Still on Show Desk, she posts the class: the exhibitor's open page shows the preliminary result.
     await desk.getByRole('button', { name: /^Post( and print)? results$/ }).click();
@@ -175,15 +189,13 @@ test('exhibitor phone follows a secretary scoring from Show Desk, and Back retur
       timeout: ARRIVES_WITHIN_MS,
     });
     await expect(result.getByText('preliminary', { exact: true })).toBeVisible();
-    expect(await classPageLinks(phone, f.classId)).toEqual([]);
-    expect(await classPageLinks(desk, f.classId)).toEqual([]);
+    // The exhibitor's document was never reloaded: the marker set before check-in is still there.
+    expect(
+      await phone.evaluate(() => (window as unknown as { __handoffDoc?: string }).__handoffDoc)
+    ).toBe(marker);
     await screenshot(phone, info, 'handoff-phone-result');
     await screenshot(desk, info, 'handoff-desk-posted');
 
-    // Neither role was sent to the class page on the way, by link or by navigation.
-    const classPage = classPagePattern(f.classId);
-    expect(exhibitorUrls.filter(path => classPage.test(path))).toEqual([]);
-    expect(secretaryUrls.filter(path => classPage.test(path))).toEqual([]);
     expect(phone.url()).toContain(`/at-show/${f.showId}`);
     for (const role of [exhibitor, secretary]) expect(role.nonLocalSocketUrls).toEqual([]);
     await evidence(info, 'two-browser-handoff', {

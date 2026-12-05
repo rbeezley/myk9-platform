@@ -51,14 +51,26 @@ function declaredChildren(): Declared[] {
     /-- BEGIN DECLARED CASCADE CHILDREN\n([\s\S]*?)-- END DECLARED CASCADE CHILDREN/
   );
   if (!block) throw new Error('declared cascade children marker block not found');
-  return [
-    ...block[1].matchAll(/\('(public\.\w+)', '(public\.\w+)', '(\w+)', (NULL|'[^']+')\)/g),
-  ].map(m => ({
-    parent: m[1],
-    child: m[2],
-    fkColumn: m[3],
-    scope: m[4] === 'NULL' ? null : m[4].slice(1, -1),
-  }));
+  // Every row line must parse: a line the pattern skips would drop that child from
+  // this contract while the SQL half still counts it as declared. A row this
+  // pattern cannot read (another schema, a composite key, a quote in the scope)
+  // fails here so the pattern is extended, never silently ignored.
+  const row =
+    /^\(\s*'(public\.\w+)'\s*,\s*'(public\.\w+)'\s*,\s*'(\w+)'\s*,\s*(NULL|'[^']*')\s*\),?$/i;
+  return block[1]
+    .split('\n')
+    .map(line => line.trim())
+    .filter(line => line !== '' && !line.startsWith('--'))
+    .map(line => {
+      const m = line.match(row);
+      if (!m) throw new Error(`unparsed declared cascade child row: ${line}`);
+      return {
+        parent: m[1],
+        child: m[2],
+        fkColumn: m[3],
+        scope: m[4].toUpperCase() === 'NULL' ? null : m[4].slice(1, -1),
+      };
+    });
 }
 
 describe('seed-demo handles every declared cascade child (MYK9-2793)', () => {

@@ -177,17 +177,17 @@ describe('My Shows lifecycle — a result recorded as withdrawn', () => {
     ).toBeInTheDocument();
   });
 
-  // A WD result is a ROW-level outcome, never a lifecycle: the server's
-  // accounting (`isExpectedEntry` / `isAccountedFor`) still expects an unscored
-  // WD row and does not count it accounted for, so My Shows must not file the
-  // order as done while the class is incomplete everywhere else (Codex round 2).
-  it('keeps an unscored WD in Upcoming, with one class outstanding', () => {
+  // A WD result is a ROW-level outcome, never a lifecycle, but it settles the
+  // class like an Absent result: the server's accounting counts an unscored WD
+  // row accounted for (owner decision, MYK9-2770), so My Shows no longer holds
+  // the class as one still to run.
+  it('counts an unscored WD as settled, not as a class still to run (MYK9-2770)', () => {
     const orders = toOrders([
       mapleRow('maple-wd', 'Container Novice', 'confirmed', { resultStatus: 'withdrawn' }),
     ]);
 
-    expect(TAB_PREDICATES.upcoming(orders[0]!, NOW)).toBe(true);
-    expect(countUpcomingClassesByDog(orders, NOW)['dog-maple']).toBe(1);
+    expect(TAB_PREDICATES.upcoming(orders[0]!, NOW)).toBe(false);
+    expect(countUpcomingClassesByDog(orders, NOW)['dog-maple'] ?? 0).toBe(0);
   });
 
   // A WD the judge recorded AS a result (`is_scored` true) is a result; the

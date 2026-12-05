@@ -103,6 +103,8 @@ const TABLE: Row[] = [
   { armband: 215, runOrder: 8, entryStatus: 'paid', expected: 'Pending' },
   // A recorded result counts as the lifecycle word.
   { armband: 212, runOrder: 10, result: 'absent', expected: 'Absent' },
+  // A recorded Withdrawn result settles the dog like Absent: out of line and the count (MYK9-2770).
+  { armband: 210, runOrder: 9, result: 'withdrawn', expected: 'Withdrawn' },
 ];
 
 /** Never listed: the source half of a move-up, and a declined entry. */
@@ -130,7 +132,7 @@ function dbEntry(row: Row): DbEntry {
 
 const RUNNERS = TABLE.filter(row => !row.expected);
 const RUNNERS_IN_ORDER = ['202', '211', '201', '205', '203', '204'];
-const LISTED_IN_ORDER = [...RUNNERS_IN_ORDER, '206', '207', '208', '209', '215', '212'];
+const LISTED_IN_ORDER = [...RUNNERS_IN_ORDER, '206', '207', '208', '209', '215', '210', '212'];
 
 function showDeskRows(rows: Row[] = ROWS) {
   const tree = buildShowMapTree({
@@ -393,11 +395,15 @@ describe('one run-order rule on every surface (MYK9-2630)', () => {
     ]);
   });
 
-  it('a recorded Withdrawn result prints Withdrawn; queues keep it as main did (owner decision open)', () => {
-    const row: Row = { armband: 210, runOrder: 9, result: 'withdrawn', expected: 'Withdrawn' };
-    expect(sheetRows('check-in', [row]).map(item => item.notRunning)).toEqual(['Withdrawn']);
-    expect(showDeskRows([row]).map(item => [item.notRunning, item.state])).toEqual([
-      ['', 'waiting'],
+  it('a recorded Withdrawn result reads as a recorded Absent one on Show Desk (MYK9-2770)', () => {
+    const desk = showDeskRows([
+      { armband: 210, runOrder: 9, result: 'withdrawn', expected: 'Withdrawn' },
+      { armband: 212, runOrder: 10, result: 'absent', expected: 'Absent' },
+    ]);
+    // Settled, so out of the waiting line and the outstanding count, with the sheet's word.
+    expect(desk.map(row => [row.armband, row.notRunning, row.state, row.place])).toEqual([
+      ['210', 'Withdrawn', 'scored', null],
+      ['212', 'Absent', 'scored', null],
     ]);
   });
 

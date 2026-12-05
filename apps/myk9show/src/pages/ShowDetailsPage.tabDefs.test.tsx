@@ -8,7 +8,7 @@ import {
   resolveResultsTabCount,
   type ShowDetailTabDefsInput,
 } from './ShowDetailsPage.tabDefs';
-import { SHOW_TABS } from '@/routes/showManagementSections';
+import { MANAGER_SHOW_TABS } from '@/routes/showManagementSections';
 import type { ClassResult } from '@/hooks/queries/useShowResults';
 
 function classResult(classId: string, placementCount: number): ClassResult {
@@ -131,7 +131,7 @@ describe("buildShowManagementTabDefs — the secretary's one row of five", () =>
         managerEntryDataUnavailable: false,
         resultsCount: undefined,
       }).map(tab => tab.id)
-    ).toEqual(SHOW_TABS.map(tab => tab.id));
+    ).toEqual(MANAGER_SHOW_TABS.map(tab => tab.id));
   });
 
   it('badges Entries with the show entry count the page already read', () => {

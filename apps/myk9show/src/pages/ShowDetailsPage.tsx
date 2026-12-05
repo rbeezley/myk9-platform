@@ -36,6 +36,7 @@ import { useHasRingsideStaffAccess } from '@/features/at-show/useHasRingsideStaf
 import {
   buildShowDetailTabDefs,
   buildShowManagementTabDefs,
+  allowedExhibitorTabIds,
   resolveResultsTabCount,
 } from './ShowDetailsPage.tabDefs';
 import { useShowResults } from '@/hooks/queries/useShowResults';
@@ -51,7 +52,7 @@ import { ShowPresenceProvider } from '@/features/show-presence/ShowPresenceProvi
 import {
   SHOW_MANAGEMENT_SECTIONS,
   LEGACY_SHOW_SECTION_REDIRECTS,
-  LEGACY_SHOW_TAB_PARAM_REDIRECTS,
+  resolveLegacyTabTarget,
 } from '@/routes/showManagementSections';
 import { useSubmittedEntryProjection } from '@/features/exhibitor-entry/useSubmittedEntryProjection';
 import { markCurrentUserEntryClasses } from './ShowDetailsPage.publicClasses';
@@ -279,10 +280,7 @@ const ShowDetailsPage: React.FC = () => {
   // 1 added one and round 2 found it unreachable: `viewerRolesUnresolved` is
   // exactly what makes the audience `'pending'`, and the page early-returns a
   // skeleton on `'pending'` before a tab is ever built. One gate, one place.
-  const allowedTabs = useMemo(() => {
-    if (!isAuthenticated) return ['overview', 'trials', 'classes', 'results'];
-    return ['overview', 'trials', 'my-entries', 'classes', 'results'];
-  }, [isAuthenticated]);
+  const allowedTabs = useMemo(() => allowedExhibitorTabIds(isAuthenticated), [isAuthenticated]);
   const defaultTab =
     isAuthenticated && !canManageShow && !isWaitingForExhibitorEntryDefault && hasUserEntries
       ? 'my-entries'
@@ -403,8 +401,8 @@ const ShowDetailsPage: React.FC = () => {
   // Exhibitors keep their `?tab=` strip untouched — the guard is
   // `audience === 'management'`, which is also false under `?preview=public`.
   const legacyTabTarget =
-    audience === 'management' && !activeManagementSection && requestedTab
-      ? LEGACY_SHOW_TAB_PARAM_REDIRECTS[requestedTab]
+    audience === 'management' && !activeManagementSection
+      ? resolveLegacyTabTarget('manager', requestedTab)
       : undefined;
   useEffect(() => {
     if (!id || !legacyTabTarget) return;

@@ -28,7 +28,9 @@ import {
   SHOW_MANAGEMENT_SECTIONS,
   LEGACY_SHOW_SECTION_REDIRECTS,
   type ShowManagementSectionPath,
+  type ShowTabAudience,
 } from './showManagementSections';
+import { resolveShowSectionAdmission } from './showSectionAdmission';
 import { LegacyShowSectionRedirect } from './LegacyShowSectionRedirect';
 import { useShowManageScope } from '@/hooks/useShowManageScope';
 
@@ -100,9 +102,12 @@ const SHOW_MANAGEMENT_SECTION_ELEMENTS: Record<ShowManagementSectionPath, ReactN
 
 function ShowManagementSectionRoute({
   section,
+  audience,
   children,
 }: {
   section: ShowManagementSectionPath;
+  /** Who the section names (`SHOW_TABS`); admission is by viewer, then path. */
+  audience: ShowTabAudience;
   children: ReactNode;
 }) {
   const { id } = useParams<{ id?: string }>();
@@ -117,8 +122,13 @@ function ShowManagementSectionRoute({
   if (!user) {
     // MYK9-2697 (owner, 2026-12-01): a signed-out visitor at the results link sees the public,
     // anonymised results (view_public_entry_results), not the show's front page. Every other
-    // management tab still sends them to the front page.
-    if (section === 'results' && id) {
+    // section still sends them to the front page.
+    const signedOut = resolveShowSectionAdmission({
+      section,
+      audience,
+      viewer: { signedIn: false, canManage: false, exhibitorAdmitted: false },
+    });
+    if (signedOut === 'public-results' && id) {
       return (
         <SuspenseWrapper>
           <PublicShowResultsTab showId={id} />
@@ -162,7 +172,15 @@ function ShowManagementSectionRoute({
   // means RBAC has SETTLED with zero roles — an RPC error, or a cold offline
   // boot with no cache. That is terminal, not transient, and holding on it left
   // all seven management URLs showing a hero and nothing else, forever.
-  if (!manageScope.canManage) {
+  // Phase 1a: every section names the manager audience, so the exhibitor
+  // admission (entries, history or ringside access) is not consulted yet; the
+  // section's audience is what decides, not a path list in this component.
+  const admission = resolveShowSectionAdmission({
+    section,
+    audience,
+    viewer: { signedIn: true, canManage: manageScope.canManage, exhibitorAdmitted: false },
+  });
+  if (admission !== 'admit') {
     return rbacLoading ? null : <Navigate to={canonicalShowPath} replace state={linkState} />;
   }
 
@@ -222,12 +240,12 @@ export const PublicRoutes = () => (
           </SuspenseWrapper>
         }
       >
-        {SHOW_MANAGEMENT_SECTIONS.map(({ path }) => (
+        {SHOW_MANAGEMENT_SECTIONS.map(({ path, audience }) => (
           <Route
             key={path}
             path={path}
             element={
-              <ShowManagementSectionRoute section={path}>
+              <ShowManagementSectionRoute section={path} audience={audience}>
                 <SuspenseWrapper>{SHOW_MANAGEMENT_SECTION_ELEMENTS[path]}</SuspenseWrapper>
               </ShowManagementSectionRoute>
             }

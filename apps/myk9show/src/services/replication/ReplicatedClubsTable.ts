@@ -206,6 +206,20 @@ export class ReplicatedClubsTable extends ReplicatedTable<ReplicatedClub> {
     // engine captures the same account for its writes; the prune below is
     // pinned to it, so it can never remove another account's rows.
     const owner = await this.getCurrentAuthUserId();
+    // MYK9-2168 (Codex round 4): download only with a live session for that
+    // same account. An expired token leaves the persisted account (fine for
+    // offline reads) while the client reads as anon; a pull then would stamp
+    // the account's replica complete with only the public clubs in it.
+    if (owner === null || session?.user?.id !== owner) {
+      return {
+        tableName: this.getTableName(),
+        success: false,
+        operation: 'incremental-sync',
+        rowsAffected: 0,
+        duration: 0,
+        error: 'No live session for the signed-in account; clubs were not refreshed.',
+      };
+    }
     // A visibility prune last pass leaves a club this account may see again
     // (re-authorized, or membership restored) with no `updated_at` signal; the
     // next pass downloads in full. A change of account needs no flag here: the

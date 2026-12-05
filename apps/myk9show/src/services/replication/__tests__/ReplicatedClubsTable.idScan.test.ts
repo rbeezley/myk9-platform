@@ -16,7 +16,7 @@ vi.mock('@/services/database/supabaseClient', () => ({
     from: vi.fn(),
     auth: {
       getSession: vi.fn().mockResolvedValue({
-        data: { session: { user: { id: 'secretary-1' } } },
+        data: { session: { user: { id: 'user-test' } } },
       }),
     },
   },

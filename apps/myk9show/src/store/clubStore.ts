@@ -434,11 +434,9 @@ async function resolveClubViewer(): Promise<string | null> {
  * previous account's clubs to the next one (MYK9-2168).
  */
 export function handleClubAccountChange(userId: string | null): void {
-  if (clubAccountId === undefined) {
-    clubAccountId = userId;
-    return;
-  }
-  if (clubAccountId === userId) return;
+  // The first notification starts an epoch too: a read begun at boot, before
+  // anyone was named, publishes nothing once the viewer is known (Codex round 4).
+  if (clubAccountId !== undefined && clubAccountId === userId) return;
   clubAccountId = userId;
   clubAccountEpoch += 1;
   clubFreshEpoch = null;
@@ -461,10 +459,14 @@ supabase.auth?.onAuthStateChange?.((event, session) => {
   handleClubAccountChange(resolveSessionUser(event, session)?.id ?? null);
 });
 
-/** Reset the session marker between isolated tests and browser sessions. */
-export function resetClubReadinessForTests(): void {
+/**
+ * Reset the session marker between isolated tests and browser sessions.
+ * `viewer` starts the store as if auth had already named that account (or
+ * signed-out `null`); omitted, no notification has arrived yet.
+ */
+export function resetClubReadinessForTests(viewer?: string | null): void {
   clubAccountEpoch += 1;
-  clubAccountId = undefined;
+  clubAccountId = viewer;
   clubFreshEpoch = null;
   clubSyncInFlight = null;
   useClubStore.setState({ clubReadiness: 'loading' });

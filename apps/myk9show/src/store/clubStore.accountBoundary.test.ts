@@ -42,8 +42,7 @@ describe('clubStore account boundary (MYK9-2168)', () => {
     replication.getAllClubs.mockImplementation(async () => rows);
     replication.sync.mockResolvedValue({ success: true });
     useClubStore.setState({ clubs: [], isLoading: false, error: null, clubReadiness: 'loading' });
-    resetClubReadinessForTests();
-    handleClubAccountChange('account-a'); // the baseline, as auth first answers
+    resetClubReadinessForTests('account-a'); // auth has named A
   });
 
   it("empties the list synchronously when the account changes, before any render shows A's clubs to B", async () => {
@@ -141,5 +140,24 @@ describe('clubStore account boundary (MYK9-2168)', () => {
     expect(clubIds()).toEqual([]);
     const result = await useClubStore.getState().ensureClubsReady();
     expect(result).toEqual({ status: 'unavailable', clubs: [] });
+  });
+
+  it('a read begun at boot, before auth names anyone, publishes nothing once auth names someone else', async () => {
+    const { supabase } = await import('@/services/database/supabaseClient');
+    resetClubReadinessForTests(); // no notification yet
+    vi.mocked(supabase.auth.getSession).mockResolvedValueOnce({
+      data: { session: { user: { id: 'account-a' } } },
+      error: null,
+    } as never);
+    const slowRead = deferred<ReturnType<typeof club>[]>();
+    replication.getAllClubs.mockReturnValueOnce(slowRead.promise);
+    const loading = useClubStore.getState().loadClubs();
+    await vi.waitFor(() => expect(replication.getAllClubs).toHaveBeenCalledWith('account-a'));
+
+    replication.getAllClubs.mockImplementation(async () => [club('only-b')]);
+    handleClubAccountChange('account-b'); // the first notification
+    slowRead.resolve([club('pending-a')]);
+    await loading;
+    await vi.waitFor(() => expect(clubIds()).toEqual(['only-b']));
   });
 });

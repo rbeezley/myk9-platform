@@ -33,7 +33,7 @@ import { isCheckInStatus, type CheckInStatus } from '@myk9/core';
 import { dbSecondsToInputFormat } from '@/utils/scoringMappings';
 import {
   hasHeldFlag,
-  isFinishedWhileWithheld,
+  isFinishedEntry,
   type FinishedFlagFields,
   type HeldFlagFields,
   type ResultStatusFields,
@@ -193,7 +193,7 @@ export function normalizeCanonicalEntry(row: SubmittedEntryDbRow): SyncableShowE
     // The run queue reads these as Ringside's replicated queue does (MYK9-2772).
     ...(hasHeldFlag(row as HeldFlagFields) ? { awaitingRegistrationNumber: true as const } : {}),
     // MYK9-2786: done in this class, readable while the result is withheld.
-    ...(isFinishedWhileWithheld(row as FinishedFlagFields & ResultStatusFields)
+    ...(isFinishedEntry(row as FinishedFlagFields & ResultStatusFields & { is_scored?: boolean })
       ? { isFinished: true as const }
       : {}),
     ...(stringValue(row.deleted_at) ? { deletedAt: stringValue(row.deleted_at) } : {}),

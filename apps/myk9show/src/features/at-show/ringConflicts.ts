@@ -18,7 +18,7 @@
 import { computeDogsAheadInList, type Entry, type DogsAheadResult } from '@myk9/ringside';
 import { resolveClaim, type ClaimState } from '@myk9/ringside/run-queue';
 import { isAwaitingApproval, isNonRunningEntry } from '@/features/_shared/entryAccounting';
-import { isFinishedWhileWithheld } from '../../../../../supabase/functions/_shared/runOrder';
+import { isFinishedEntry } from '../../../../../supabase/functions/_shared/runOrder';
 
 /** Minimal structural slice of a ReplicatedEntry the detector reads. */
 export interface RingConflictEntry {
@@ -128,7 +128,7 @@ export function detectMyRingConflicts(
     if (
       entry.isScored ||
       // Done by a recorded result (absent, excused, disqualified) the exhibitor cannot see yet.
-      isFinishedWhileWithheld(entry) ||
+      isFinishedEntry(entry) ||
       entry.checkInStatus === 'pulled' ||
       isNonRunningEntry({
         entryStatus: entry.entryStatus ?? entry.entry_status ?? entry.status,

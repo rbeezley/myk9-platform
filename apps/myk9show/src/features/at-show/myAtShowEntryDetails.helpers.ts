@@ -11,7 +11,7 @@
  */
 import type { CheckInStatus } from '@myk9/core';
 import { isAwaitingApproval, isPulledEntry } from '@/features/_shared/entryAccounting';
-import { isFinishedWhileWithheld } from '../../../../../supabase/functions/_shared/runOrder';
+import { isFinishedEntry } from '../../../../../supabase/functions/_shared/runOrder';
 import type { ReplicatedEntry } from '@/services/replication';
 import { UserRole } from '@/types/auth-types';
 import { isTrialDayToday } from '@/pages/MyEntriesPage/modules/dayCheckIn';
@@ -214,6 +214,25 @@ export interface AtShowTrialSummary {
  * entry rather than a wrong one, and `hasRunOrder`/`className` still gate
  * check-in normally in that case (MYK9-800).
  */
+/**
+ * Done without a score (MYK9-2786, MYK9-2788), by the one finished test. The result it reads is
+ * the exhibitor's own masked read, never this replica's result as a verdict (see the INTENT in
+ * the builder); the replica's result only tells a withheld row (no result: the server's flag
+ * speaks) from one reset on this device (`pending`: the flag is stale and ignored).
+ */
+function isSettledEntry(entry: ReplicatedEntry, own: OwnShowResult | undefined): boolean {
+  const replicaResult = entry.resultStatus ?? entry.result_status;
+  const flagSpeaks = isFinishedEntry({
+    isFinished: entry.isFinished ?? entry.is_finished,
+    resultStatus: replicaResult,
+  });
+  const replicaHasResult = replicaResult != null && replicaResult.trim() !== '';
+  return (
+    (!replicaHasResult && flagSpeaks) ||
+    isFinishedEntry({ resultStatus: own?.resultStatus ?? null })
+  );
+}
+
 export function buildMyAtShowEntryDetails(
   entries: ReplicatedEntry[],
   ownEntryIds: ReadonlySet<string>,
@@ -279,7 +298,7 @@ export function buildMyAtShowEntryDetails(
       // The server's flag, never this replica's result_status as a verdict: a staff session on
       // this device can leave unmasked results here (see the INTENT above). A row that carries a
       // result (a reset reads 'pending') does not take the flag at all.
-      ...(!pulled && !entry.isScored && isFinishedWhileWithheld(entry) ? { isSettled: true } : {}),
+      ...(!pulled && !entry.isScored && isSettledEntry(entry, own) ? { isSettled: true } : {}),
       ...(isAwaitingApproval(entry) ? { awaitingApproval: true } : {}),
       resultStatus: hasVisibleResult ? status : null,
       resultTimeSeconds:

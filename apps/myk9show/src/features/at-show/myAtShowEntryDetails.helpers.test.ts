@@ -741,5 +741,29 @@ describe('place in line on a paper class (MYK9-1970)', () => {
       noTrials
     );
     expect(cleared?.isSettled).toBeUndefined();
+    // Once released, the own read names the result and the dog stays settled (Codex round 4).
+    const released = { ...entries[0], isFinished: true, resultStatus: 'absent' } as ReplicatedEntry;
+    const ownAbsent = new Map([
+      [
+        released.id,
+        {
+          isScored: false,
+          resultStatus: 'absent',
+          searchTimeSeconds: null,
+          totalFaults: null,
+          finalPlacement: null,
+          resultsReleasedAt: '2026-12-05T12:00:00Z',
+          serverConfirmed: true,
+        },
+      ],
+    ]);
+    const [stillSettled] = buildMyAtShowEntryDetails(
+      [released],
+      new Set([released.id]),
+      classesById,
+      noTrials,
+      ownAbsent
+    );
+    expect(stillSettled?.isSettled).toBe(true);
   });
 });

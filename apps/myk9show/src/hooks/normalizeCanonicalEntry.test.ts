@@ -71,5 +71,10 @@ describe('normalizeCanonicalEntry', () => {
     expect(cleared?.isFinished).toBeUndefined();
     if (!cleared || !finished) throw new Error('both rows normalize');
     expect(mergeCanonicalEntry(cleared, finished).isFinished).toBeUndefined();
+    // Released: the visible result keeps it finished; a reset to pending clears a stale flag.
+    expect(normalizeCanonicalEntry({ ...base, result_status: 'absent' })?.isFinished).toBe(true);
+    expect(
+      normalizeCanonicalEntry({ ...base, result_status: 'pending', is_finished: true })?.isFinished
+    ).toBeUndefined();
   });
 });

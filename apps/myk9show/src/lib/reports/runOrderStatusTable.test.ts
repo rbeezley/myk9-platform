@@ -514,6 +514,8 @@ describe('one run-order rule on every surface (MYK9-2630)', () => {
         const verdicts = [
           isInQueue(toRunQueueEntry(replicated)),
           ringsideEntryRingState(replicated).inLine,
+          // Codex round 4: the entry store keeps a released absent dog out, as the flag did.
+          isInQueue(toShowEntryQueueRow(replicatedToEntry(replicated))),
           queueCheckInStatus({
             id: replicated.id,
             entry_status: 'confirmed',

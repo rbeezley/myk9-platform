@@ -156,12 +156,24 @@ export interface ResultStatusFields {
 }
 
 /**
- * The server's finished flag on a row whose result is withheld (MYK9-2786). A row that carries a
- * result decides from it instead, so a flag synced before an offline score reset (result back to
- * 'pending') never keeps the dog out of line.
+ * THE finished test (MYK9-2786): is this dog done in its class? Scored, or a visible result in
+ * ACCOUNTED_RESULT_STATUSES, or (only for a row that carries no result, i.e. one whose result is
+ * withheld) the server's finished flag. A row with its result decides from it, so a flag synced
+ * before an offline score reset (result back to 'pending') never keeps the dog out of line, and
+ * a released absent / excused / disqualified result keeps it out. `toRunOrderRow` and every
+ * exhibitor surface ask this one function.
  */
-export function isFinishedWhileWithheld(entry: FinishedFlagFields & ResultStatusFields): boolean {
-  return hasFinishedFlag(entry) && norm(entry.resultStatus ?? entry.result_status) === '';
+export function isFinishedEntry(
+  entry: FinishedFlagFields &
+    ResultStatusFields & {
+      isScored?: boolean | null | undefined;
+      is_scored?: boolean | null | undefined;
+    }
+): boolean {
+  const result = norm(entry.resultStatus ?? entry.result_status);
+  if ((entry.isScored ?? entry.is_scored) === true) return true;
+  if (ACCOUNTED_RESULT_STATUSES.has(result)) return true;
+  return result === '' && hasFinishedFlag(entry);
 }
 
 // ---------------------------------------------------------------------------
@@ -331,8 +343,7 @@ export function toRunOrderRow(facts: RunOrderFacts): RunOrderRow {
   // ACCOUNTED_RESULT_STATUSES). It speaks only for a row that carries no result: a row with its
   // result (staff, or a score reset offline to 'pending') decides from that, so a flag synced
   // before a local reset cannot keep the dog out of line (MYK9-2786, Codex round 3).
-  const finishedWithheld = facts.finished === true && result === '';
-  const accounted = isScored || finishedWithheld || ACCOUNTED_RESULT_STATUSES.has(result);
+  const accounted = isFinishedEntry({ isScored, isFinished: facts.finished, resultStatus: result });
 
   let status: string | undefined;
   if (facts.deleted) status = 'deleted';

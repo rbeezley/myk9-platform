@@ -9,10 +9,7 @@ import { isCheckInStatus, type CheckInStatus } from '@myk9/core';
 import type { ReplicatedEntry } from '@/services/replication';
 import type { EntryStatus, SyncableShowEntry } from './entry-store-types';
 import { dbSecondsToInputFormat } from '@/utils/scoringMappings';
-import {
-  hasHeldFlag,
-  isFinishedWhileWithheld,
-} from '../../../../supabase/functions/_shared/runOrder';
+import { hasHeldFlag, isFinishedEntry } from '../../../../supabase/functions/_shared/runOrder';
 
 export const generateEntryId = () =>
   `entry-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
@@ -65,7 +62,8 @@ export function replicatedToEntry(replicated: ReplicatedEntry): SyncableShowEntr
     // The run queue reads the held flag as Ringside's replicated queue does (MYK9-2772).
     ...(hasHeldFlag(replicated) ? { awaitingRegistrationNumber: true as const } : {}),
     // The server's finished verdict, readable while the result is withheld (MYK9-2786).
-    ...(isFinishedWhileWithheld(replicated) ? { isFinished: true as const } : {}),
+    // The one finished test, so a released absent result keeps the dog out as the flag did.
+    ...(isFinishedEntry(replicated) ? { isFinished: true as const } : {}),
     ...(competitionData ? { competitionData } : {}),
     registrationData: {
       submittedAt: replicated.submittedAt || new Date().toISOString(),

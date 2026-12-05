@@ -160,23 +160,65 @@ describe('RESEND_STUB_SOURCE (MYK9-2779)', () => {
     vi.unstubAllGlobals();
   });
 
-  it('accepts a single send with an id, as Resend does', async () => {
-    const response = await serveStub()(post('/emails', { to: 'a@example.test' }));
+  const message = {
+    from: 'myK9 <noreply@example.test>',
+    to: 'exhibitor@example.test',
+    subject: 'Entry received',
+    html: '<p>Thanks</p>',
+  };
+
+  it('accepts a sendable single message with an id, as Resend does', async () => {
+    const response = await serveStub()(post('/emails', message));
     expect(response.status).toBe(200);
     expect((await response.json()).id).toEqual(expect.any(String));
   });
 
-  it('answers a batch with one id per message', async () => {
-    const response = await serveStub()(post('/emails/batch', [{}, {}, {}]));
+  it('accepts an array of recipients and a text-only body', async () => {
+    const response = await serveStub()(
+      post('/emails', {
+        from: message.from,
+        to: ['a@example.test'],
+        subject: message.subject,
+        text: 'Thanks',
+      })
+    );
+    expect(response.status).toBe(200);
+  });
+
+  it.each([
+    ['no recipient', { ...message, to: undefined }],
+    ['an empty recipient list', { ...message, to: [] }],
+    ['a blank recipient', { ...message, to: ' ' }],
+    ['no sender', { ...message, from: '' }],
+    ['no subject', { ...message, subject: undefined }],
+    ['no content', { ...message, html: '' }],
+    ['no body at all', null],
+  ])('rejects a single message with %s as unsendable (422)', async (_label, body) => {
+    const response = await serveStub()(post('/emails', body));
+    expect(response.status).toBe(422);
+    expect((await response.json()).name).toBe('validation_error');
+  });
+
+  it('answers a sendable batch with one id per message', async () => {
+    const response = await serveStub()(post('/emails/batch', [message, message, message]));
     expect(response.status).toBe(200);
     const { data } = await response.json();
     expect(data).toHaveLength(3);
     expect(data[0].id).toEqual(expect.any(String));
   });
 
+  it.each([
+    ['an empty batch', []],
+    ['one unsendable item', [message, { ...message, to: undefined }]],
+    ['more than 100 messages', Array.from({ length: 101 }, () => message)],
+    ['a non-array body', message],
+  ])('rejects %s as unsendable (422)', async (_label, body) => {
+    expect((await serveStub()(post('/emails/batch', body))).status).toBe(422);
+  });
+
   it('rejects a wrong key with 401 and anything but POST with 405', async () => {
     const handler = serveStub();
-    expect((await handler(post('/emails', {}, 'other-key'))).status).toBe(401);
+    expect((await handler(post('/emails', message, 'other-key'))).status).toBe(401);
     expect((await handler(new Request('http://kong:8000/x/emails'))).status).toBe(405);
   });
 });

@@ -64,9 +64,24 @@ export const RESEND_STUB_FUNCTION = 'isolated-e2e-resend-stub';
 /**
  * MYK9-2779: answers the two Resend calls the functions make, in Resend's shapes: `POST /emails`
  * with `{ id }`, `POST /emails/batch` with `{ data: [{ id }] }`, one id per message. It checks the
- * bearer key as Resend does, so a sender that drops its key still fails here. It sends nothing.
+ * bearer key, and that each message is one Resend would accept (a `from`, at least one non-empty
+ * `to`, a `subject`, and an `html` or `text` body; a batch of 1 to 100 of them), answering 401 or
+ * 422 otherwise as Resend does. So a sender that drops its key, recipient or content still fails
+ * here, and a stamped receipt still means a sendable message. It sends nothing.
  */
 export const RESEND_STUB_SOURCE = `// Staged by scripts/qa/isolated-e2e-functions.ts (MYK9-2779). Test-only; never deployed.
+const filled = value => typeof value === 'string' && value.trim() !== '';
+const sendable = message =>
+  message !== null &&
+  typeof message === 'object' &&
+  filled(message.from) &&
+  (filled(message.to) ||
+    (Array.isArray(message.to) && message.to.length > 0 && message.to.every(filled))) &&
+  filled(message.subject) &&
+  (filled(message.html) || filled(message.text));
+const invalid = () =>
+  Response.json({ name: 'validation_error', message: 'unsendable message' }, { status: 422 });
+
 Deno.serve(async req => {
   if (req.method !== 'POST') return Response.json({ message: 'method not allowed' }, { status: 405 });
   if (req.headers.get('Authorization') !== \`Bearer \${Deno.env.get('RESEND_API_KEY')}\`) {
@@ -75,10 +90,14 @@ Deno.serve(async req => {
   const path = new URL(req.url).pathname;
   const body = await req.json().catch(() => null);
   if (path.endsWith('/emails/batch')) {
-    const messages = Array.isArray(body) ? body : [];
-    return Response.json({ data: messages.map(() => ({ id: crypto.randomUUID() })) });
+    if (!Array.isArray(body) || body.length === 0 || body.length > 100 || !body.every(sendable)) {
+      return invalid();
+    }
+    return Response.json({ data: body.map(() => ({ id: crypto.randomUUID() })) });
   }
-  if (path.endsWith('/emails')) return Response.json({ id: crypto.randomUUID() });
+  if (path.endsWith('/emails')) {
+    return sendable(body) ? Response.json({ id: crypto.randomUUID() }) : invalid();
+  }
   return Response.json({ message: 'not found' }, { status: 404 });
 });
 `;

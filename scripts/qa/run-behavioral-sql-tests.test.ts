@@ -212,6 +212,7 @@ const launchCriticalSqlTests = [
   'myk9_2672_online_entry_handler_name_test.sql',
   'myk9_2753_waitlist_handler_name_test.sql',
   'myk9_2632_show_operator_rule_test.sql',
+  'myk9_2790_free_entry_waived_test.sql',
   'myk9_1012_hold_spots_at_pay_test.sql',
   'myk9_1020_judge_day_in_ring_test.sql',
   'myk9_1005_manager_judge_day_capacity_test.sql',

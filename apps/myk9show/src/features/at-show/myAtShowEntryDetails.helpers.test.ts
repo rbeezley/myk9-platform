@@ -732,5 +732,14 @@ describe('place in line on a paper class (MYK9-1970)', () => {
       noTrials
     );
     expect(ignored?.isSettled).toBeUndefined();
+    // A score reset on this device (result back to 'pending') wins over a flag synced before it.
+    const reset = { ...entries[0], isFinished: true, resultStatus: 'pending' } as ReplicatedEntry;
+    const [cleared] = buildMyAtShowEntryDetails(
+      [reset],
+      new Set([reset.id]),
+      classesById,
+      noTrials
+    );
+    expect(cleared?.isSettled).toBeUndefined();
   });
 });

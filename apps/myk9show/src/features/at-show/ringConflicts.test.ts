@@ -280,4 +280,25 @@ describe('detectMyRingConflicts', () => {
     });
     expect(conflicts.get('b1')).toBe('Ditto 1 away in Container Novice');
   });
+
+  it('counts a dog ahead again once its score is reset on this device (Codex round 3)', () => {
+    const entries: RingConflictEntry[] = [
+      entry({
+        id: 'a0',
+        classId: 'class-a',
+        runOrder: 1,
+        isFinished: true,
+        resultStatus: 'pending',
+      }),
+      entry({ id: 'a2', classId: 'class-a', runOrder: 2, dogCallName: 'Ditto' }),
+      entry({ id: 'b1', classId: 'class-b', runOrder: 1, dogCallName: 'Sparky' }),
+    ];
+    const conflicts = detectMyRingConflicts({
+      entries,
+      classes,
+      ownEntryIds: new Set(['a2', 'b1']),
+      leadDogs: 1,
+    });
+    expect(conflicts.get('b1')).toBe('Ditto 1 away in Container Novice');
+  });
 });

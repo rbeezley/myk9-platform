@@ -11,7 +11,7 @@
  */
 import type { CheckInStatus } from '@myk9/core';
 import { isAwaitingApproval, isPulledEntry } from '@/features/_shared/entryAccounting';
-import { hasFinishedFlag } from '../../../../../supabase/functions/_shared/runOrder';
+import { isFinishedWhileWithheld } from '../../../../../supabase/functions/_shared/runOrder';
 import type { ReplicatedEntry } from '@/services/replication';
 import { UserRole } from '@/types/auth-types';
 import { isTrialDayToday } from '@/pages/MyEntriesPage/modules/dayCheckIn';
@@ -276,9 +276,10 @@ export function buildMyAtShowEntryDetails(
       isRevisedStart: classSummary?.isRevisedStart ?? false,
       hasRunOrder: entry.runOrder != null,
       isScored: (entry.isScored ?? false) && !pulled,
-      // The server's flag only, never this replica's result_status: a staff session on this
-      // device can leave unmasked results here (see the INTENT above).
-      ...(!pulled && !entry.isScored && hasFinishedFlag(entry) ? { isSettled: true } : {}),
+      // The server's flag, never this replica's result_status as a verdict: a staff session on
+      // this device can leave unmasked results here (see the INTENT above). A row that carries a
+      // result (a reset reads 'pending') does not take the flag at all.
+      ...(!pulled && !entry.isScored && isFinishedWhileWithheld(entry) ? { isSettled: true } : {}),
       ...(isAwaitingApproval(entry) ? { awaitingApproval: true } : {}),
       resultStatus: hasVisibleResult ? status : null,
       resultTimeSeconds:

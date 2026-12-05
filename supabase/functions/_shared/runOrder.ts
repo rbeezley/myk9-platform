@@ -149,6 +149,21 @@ export function hasFinishedFlag(entry: FinishedFlagFields): boolean {
   return (entry.isFinished ?? entry.is_finished) === true;
 }
 
+/** A row's result fields, either casing, as the withheld test reads them. */
+export interface ResultStatusFields {
+  resultStatus?: string | null | undefined;
+  result_status?: string | null | undefined;
+}
+
+/**
+ * The server's finished flag on a row whose result is withheld (MYK9-2786). A row that carries a
+ * result decides from it instead, so a flag synced before an offline score reset (result back to
+ * 'pending') never keeps the dog out of line.
+ */
+export function isFinishedWhileWithheld(entry: FinishedFlagFields & ResultStatusFields): boolean {
+  return hasFinishedFlag(entry) && norm(entry.resultStatus ?? entry.result_status) === '';
+}
+
 // ---------------------------------------------------------------------------
 // Not-running precedence (owner decision R1-a, MYK9-2629, 2026-12-01)
 // ---------------------------------------------------------------------------
@@ -254,8 +269,9 @@ export interface RunOrderFacts {
   held?: boolean | null | undefined;
   /**
    * The server's finished verdict (`is_finished`, MYK9-2786): scored, or a result in
-   * ACCOUNTED_RESULT_STATUSES. It agrees with a visible result and decides a withheld one, so a
-   * dog's place in line never depends on whether its result is visible.
+   * ACCOUNTED_RESULT_STATUSES. Read only when the row carries no result (it was withheld); a row
+   * with its result decides from that, so visibility never flips a dog and a local score reset
+   * wins over a flag synced before it.
    */
   finished?: boolean | null | undefined;
 }
@@ -312,9 +328,11 @@ export function toRunOrderRow(facts: RunOrderFacts): RunOrderRow {
   });
   const awaitingApproval = lifecycle !== '' && PENDING_ENTRY_STATUSES.has(lifecycle);
   // The finished flag is the server's spelling of this same test (scored, or a result in
-  // ACCOUNTED_RESULT_STATUSES), so it agrees with a visible result and decides a withheld one
-  // (MYK9-2786).
-  const accounted = isScored || facts.finished === true || ACCOUNTED_RESULT_STATUSES.has(result);
+  // ACCOUNTED_RESULT_STATUSES). It speaks only for a row that carries no result: a row with its
+  // result (staff, or a score reset offline to 'pending') decides from that, so a flag synced
+  // before a local reset cannot keep the dog out of line (MYK9-2786, Codex round 3).
+  const finishedWithheld = facts.finished === true && result === '';
+  const accounted = isScored || finishedWithheld || ACCOUNTED_RESULT_STATUSES.has(result);
 
   let status: string | undefined;
   if (facts.deleted) status = 'deleted';

@@ -466,6 +466,35 @@ describe('one run-order rule on every surface (MYK9-2630)', () => {
     expect(ownEntryQueueState(cached)).toEqual({ kind: 'waiting-unknown' });
   });
 
+  it('a score reset offline puts the dog back in line despite a finished flag synced before it (Codex round 3)', () => {
+    // The judge cleared the score on this device: the row reads unscored and pending, while the
+    // flag the server sent before the reset still says finished until the next sync.
+    const reset = {
+      id: 'entry-reset',
+      armband: '223',
+      runOrder: 1,
+      entryStatus: 'confirmed',
+      checkInStatus: 'checked-in',
+      resultStatus: 'pending',
+      isScored: false,
+      isFinished: true,
+    } as unknown as ReplicatedEntry;
+    expect(isInQueue(toRunQueueEntry(reset)), 'replicated').toBe(true);
+    expect(ringsideEntryRingState(reset).inLine, 'entry list').toBe(true);
+    expect(isInQueue(toShowEntryQueueRow(replicatedToEntry(reset))), 'entry store').toBe(true);
+    expect(
+      queueCheckInStatus({
+        id: reset.id,
+        entry_status: 'confirmed',
+        check_in_status: 'checked-in',
+        result_status: 'pending',
+        is_scored: false,
+        is_finished: true,
+      } as NotificationEntryRow),
+      'notification'
+    ).toBe('checked-in');
+  });
+
   it('a dog keeps its place in line, or stays out, whether its result is visible or withheld (Codex round 2)', () => {
     for (const result of ['pending', 'absent', 'excused', 'disqualified', 'withdrawn', 'nq']) {
       const scored = result === 'nq';

@@ -121,7 +121,7 @@ export function usePersonnelDraftState(showId: string): PersonnelDraftApi {
         queryClient.invalidateQueries({ queryKey: publishInfoQueryKey(showId) })
       );
     }
-    if (result.wroteCommittee) {
+    if (result.wroteCommittee || result.committeeStale) {
       refreshes.push(
         queryClient.invalidateQueries({ queryKey: [COMMITTEE_QUERY_KEY] }),
         queryClient.invalidateQueries({ queryKey: ['public-show-committee'] })

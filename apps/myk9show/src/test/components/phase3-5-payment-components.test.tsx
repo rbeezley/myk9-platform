@@ -233,7 +233,7 @@ describe('Phase 3.5: Payment Component Tests', () => {
       ).toBeInTheDocument();
     });
 
-    it('should show the secretary desk card without tabs (MYK9-1822)', () => {
+    it('offers the desk choices in the payment list only, with no second card (MYK9-1822)', () => {
       render(
         <PaymentStep
           paymentResolution={makePaymentResolution({
@@ -245,12 +245,11 @@ describe('Phase 3.5: Payment Component Tests', () => {
         />
       );
 
-      // One card, two plain actions and no total; SecretaryPaymentManagement.test.tsx
-      // pins each one's handler.
-      expect(screen.getByText('Payment at the desk')).toBeInTheDocument();
-      expect(screen.queryByLabelText('Change the total')).toBeNull();
-      expect(screen.getByRole('button', { name: 'Paid by cash or check' })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Make free' })).toBeInTheDocument();
+      // The leftover "Payment at the desk" card repeated the list's own choices.
+      expect(screen.queryByText('Payment at the desk')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Make free' })).toBeNull();
+      expect(screen.getByText('Secretary Payment (Already Received)')).toBeInTheDocument();
+      expect(screen.getByText('Free entry')).toBeInTheDocument();
       expect(screen.queryAllByRole('tab')).toHaveLength(0);
     });
 

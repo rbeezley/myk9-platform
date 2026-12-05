@@ -27,6 +27,7 @@ export const PaymentMethodSelector: React.FC<PaymentMethodSelectorProps> = ({
   juniorFee = null,
   allowFreeEntry = false,
   allowDeskPayment = false,
+  show,
   getInitialDetails,
 }) => {
   const {
@@ -151,8 +152,9 @@ export const PaymentMethodSelector: React.FC<PaymentMethodSelectorProps> = ({
               </div>
             )}
 
-            {allowDeskPayment && (
+            {show && allowDeskPayment && (
               <PermissionGuard
+                show={show}
                 permission={REGISTRATION_PERMISSIONS.MARK_PAYMENT}
                 showFallback={false}
                 roles={[UserRole.SECRETARY, UserRole.CLUB_ADMIN, UserRole.SITE_ADMIN]}
@@ -241,8 +243,9 @@ export const PaymentMethodSelector: React.FC<PaymentMethodSelectorProps> = ({
               </div>
             )}
 
-            {allowDeskPayment && (
+            {show && allowDeskPayment && (
               <PermissionGuard
+                show={show}
                 permission={REGISTRATION_PERMISSIONS.MARK_PAYMENT}
                 showFallback={false}
                 roles={[UserRole.SECRETARY, UserRole.CLUB_ADMIN, UserRole.SITE_ADMIN]}
@@ -277,8 +280,12 @@ export const PaymentMethodSelector: React.FC<PaymentMethodSelectorProps> = ({
               </div>
             )}
 
-            {allowFreeEntry && (
-              <PermissionGuard permission="registration:override_fees" showFallback={false}>
+            {show && allowFreeEntry && (
+              <PermissionGuard
+                show={show}
+                permission="registration:override_fees"
+                showFallback={false}
+              >
                 <PaymentOptionCard
                   value="waived"
                   selected={paymentMethod === 'waived'}

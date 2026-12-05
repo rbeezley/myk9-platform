@@ -4,6 +4,7 @@ import {
   type LifecycleEmailSupabaseClient,
 } from './lifecycle-email-handler';
 import { baseTables, makeSupabase, readyJob } from './lifecycle-email-handler.testUtils';
+import { showRuleClient } from '../_shared/testing/showStaffRule';
 
 // MYK9-1974: the send re-reads the entry and sends a decision email only while the entry
 // still has the decision the email announces. Every Resend call here is a mock.
@@ -34,6 +35,7 @@ function setup(tables: Record<string, Array<Record<string, unknown>>>) {
     handler({
       body: { action: 'send', show_id: 'show-1', job_ids: ['job-1'] },
       user: { id: 'secretary-1' },
+      callerClient: showRuleClient(true),
       supabase,
     });
   return { ...fake, fetch, send };

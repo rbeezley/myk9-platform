@@ -7,6 +7,10 @@ import { resolveArmbandLabelEntry } from '@/lib/labels/armbandLabelEligibility';
 import { useShowVenueWifi } from './useShowVenueWifi';
 import { useArmbandReplicaVerdicts } from './useArmbandReplicaVerdicts';
 import { loadServerHeldEntryIds } from '@/services/database/entries/serverHeldFlags';
+import {
+  readAllEntryPages,
+  type KeysetPageQuery,
+} from '@/services/database/entries/entryPagedRead';
 import { resolveDogIdentityForOrganization } from '@/features/dogs/identity';
 import type { DogRegistrationLike } from '@/features/dogs/identity';
 import { getTrialRegistry } from '@/features/registries';
@@ -87,18 +91,22 @@ export function useArmbandLabelData(showId: string | undefined): ArmbandLabelDat
     queryKey: [...ARMBAND_LABEL_ENTRIES_KEY, showId],
     queryFn: async () => {
       if (!showId) return [];
-      const { data, error } = await supabase
-        .from('entries')
-        .select(
-          'id, dog_id, armband, is_day_of_show, entry_status, check_in_status, handler, handler_id, handler_person:people!entries_handler_id_fkey(first_name, last_name), dog:dogs!inner(call_name, owner:people!dogs_owner_id_fkey(first_name, last_name), registrations:dog_registrations(id, organization, breed, is_primary, created_at)), class:classes!left(id, trial:trials!left(id, date, registry_id))'
-        )
-        .eq('show_id', showId)
-        .is('deleted_at', null)
-        .not('armband', 'is', null);
-      // MYK9-2739: a failed read is not an empty show. Throwing keeps the prior cached rows
-      // and puts the query in the error state, which the labels report as "could not check".
-      if (error) throw error;
-      return data ?? [];
+      // MYK9-2778: every page, not one request. PostgREST caps a response at `max_rows` (1000),
+      // so a show with more numbered entries than that would silently lose labels. A failed
+      // page throws (MYK9-2739: a failed read is not an empty show), which keeps the prior
+      // cached rows and puts the query in the error state the labels report as "could not check".
+      return readAllEntryPages(
+        () =>
+          supabase
+            .from('entries')
+            .select(
+              'id, dog_id, armband, is_day_of_show, entry_status, check_in_status, handler, handler_id, handler_person:people!entries_handler_id_fkey(first_name, last_name), dog:dogs!inner(call_name, owner:people!dogs_owner_id_fkey(first_name, last_name), registrations:dog_registrations(id, organization, breed, is_primary, created_at)), class:classes!left(id, trial:trials!left(id, date, registry_id))'
+            )
+            .eq('show_id', showId)
+            .is('deleted_at', null)
+            .not('armband', 'is', null) as unknown as KeysetPageQuery,
+        'select_armband_labels'
+      );
     },
     enabled: !!showId,
     retry: 1,

@@ -86,6 +86,7 @@ export async function resolvePayoutsReturned(
 export function createPayoutsReturnedDeps(
   supabase: SupabaseClient,
   stripeAccountId: string,
+  livemode: boolean,
   eventCreatedAt: Date,
   resolveAlerts: ResolveAlerts
 ): PayoutsReturnedDeps {
@@ -94,7 +95,8 @@ export function createPayoutsReturnedDeps(
       const { data, error } = await supabase
         .from('club_stripe_accounts')
         .select('club_id')
-        .eq('stripe_account_id', stripeAccountId);
+        .eq('stripe_account_id', stripeAccountId)
+        .eq('livemode', livemode);
       if (error) throw new Error(`club lookup for ${stripeAccountId}: ${error.message}`);
       return ((data ?? []) as Array<{ club_id: string }>).map(row => row.club_id);
     },

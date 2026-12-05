@@ -96,6 +96,7 @@ type StaffPaymentChoicesProps = Pick<
   | 'juniorFee'
   | 'allowFreeEntry'
   | 'allowDeskPayment'
+  | 'show'
 > & {
   /** MYK9-2149: money a confirmed read says the exhibitor's form already holds, or null. */
   formHeldCents?: number | null | undefined;
@@ -132,6 +133,7 @@ export const StaffPaymentChoices: React.FC<StaffPaymentChoicesProps> = ({
   juniorFee = null,
   allowFreeEntry = false,
   allowDeskPayment = false,
+  show,
   formHeldCents = null,
 }) => {
   const { fields, update } = usePaymentDetailsFields(getInitialDetails, onPaymentDetailsChange);
@@ -235,8 +237,9 @@ export const StaffPaymentChoices: React.FC<StaffPaymentChoicesProps> = ({
             )}
           </ChoiceGroup>
         )}
-        {allowDeskPayment && (
+        {show && allowDeskPayment && (
           <PermissionGuard
+            show={show}
             permission={REGISTRATION_PERMISSIONS.MARK_PAYMENT}
             roles={STAFF_ROLES}
             showFallback={false}
@@ -310,8 +313,8 @@ export const StaffPaymentChoices: React.FC<StaffPaymentChoicesProps> = ({
           </ChoiceGroup>
         )}
 
-        {allowFreeEntry && (
-          <PermissionGuard permission="registration:override_fees" showFallback={false}>
+        {show && allowFreeEntry && (
+          <PermissionGuard show={show} permission="registration:override_fees" showFallback={false}>
             <ChoiceGroup id="staff-payment-free" title="No fee">
               {card('waived', Tag, 'Free entry', 'No entry fees are charged.')}
               {isSelected('waived') && (
@@ -340,8 +343,8 @@ export const StaffPaymentChoices: React.FC<StaffPaymentChoicesProps> = ({
           />
         )}
 
-        {allowFreeEntry && (
-          <PermissionGuard permission="registration:override_fees" showFallback={false}>
+        {show && allowFreeEntry && (
+          <PermissionGuard show={show} permission="registration:override_fees" showFallback={false}>
             <p className="text-xs text-muted-foreground">
               To accept an entry or move it to the waitlist, set it back to unpaid, or mark several
               entries paid at once, use Entry management after you save.

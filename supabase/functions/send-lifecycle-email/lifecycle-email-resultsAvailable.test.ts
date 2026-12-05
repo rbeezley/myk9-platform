@@ -6,6 +6,7 @@ import { createSendLifecycleEmailHandler } from './lifecycle-email-handler';
 import { baseTables, makeSupabase, readyJob } from './lifecycle-email-handler.testUtils';
 import { renderResultsAvailableEmail } from './lifecycle-email-resultsAvailable';
 import { buildLifecycleEmailDraft } from '../../../apps/myk9show/src/features/lifecycle-emails/render';
+import { showRuleClient } from '../_shared/testing/showStaffRule';
 
 const WITH_ENTRY = { liveEntryPeople: ['person-1'] };
 const RESULTS_KEY = 'show-lifecycle-email:show-1:results_available:person:person-1';
@@ -241,6 +242,7 @@ describe('a manual send of an automatic results job (a panel on an older bundle)
       handler({
         body: { action: 'send', show_id: 'show-1', job_ids: ['job-1', 'job-results'] },
         user: { id: 'secretary-1' },
+        callerClient: showRuleClient(true),
         supabase: supabase as Parameters<typeof handler>[0]['supabase'],
       })
     ).rejects.toMatchObject({ status: 409, message: 'This email now sends by itself' });

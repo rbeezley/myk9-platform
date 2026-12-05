@@ -41,7 +41,6 @@ const CLUB = {
   email: 'club@example.com',
   phone: '555-123-4567',
   address: { street: '1 Main St', city: 'Austin', state: 'TX', zipCode: '75001', country: 'US' },
-  clubType: 'local' as const,
 };
 
 function renderPanel(

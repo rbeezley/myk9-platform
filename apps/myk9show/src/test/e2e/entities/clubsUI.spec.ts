@@ -62,8 +62,6 @@ async function openCreateClubDialog(page: Page) {
 interface ClubFormData {
   name: string;
   description: string;
-  founded?: string;
-  type?: 'Specialty Club' | 'All-Breed Club' | 'Local Club' | 'Regional Club' | 'National Club';
   brandColor?:
     | 'Blue'
     | 'Red'
@@ -94,15 +92,6 @@ async function fillCreateClubForm(page: Page, data: ClubFormData) {
 
   if (data.brandColor) {
     await page.getByRole('radio', { name: data.brandColor }).click();
-  }
-
-  if (data.type) {
-    await page.getByRole('combobox', { name: 'Club Type' }).click();
-    await page.getByRole('option', { name: data.type }).click();
-  }
-
-  if (data.founded) {
-    await page.getByRole('textbox', { name: 'Founded' }).fill(data.founded);
   }
 
   // Contact tab
@@ -198,8 +187,6 @@ test.describe('Clubs UI — Create', () => {
     await fillCreateClubForm(page, {
       name: CLUB_A_NAME,
       description: 'Club A — automated UI test club, persists across runs',
-      founded: '1985-06-15',
-      type: 'Specialty Club',
       brandColor: 'Blue',
       email: 'club-a@e2etest.com',
       phone: '555-0101',
@@ -221,7 +208,6 @@ test.describe('Clubs UI — Create', () => {
     await fillCreateClubForm(page, {
       name: CLUB_B_NAME,
       description: 'Club B — all-breed test club',
-      type: 'All-Breed Club',
       brandColor: 'Red',
       email: 'club-b@e2etest.com',
       phone: '555-0202',
@@ -241,7 +227,6 @@ test.describe('Clubs UI — Create', () => {
     await fillCreateClubForm(page, {
       name: CLUB_C_NAME,
       description: 'Club C — minimal test club, deleted at end of run',
-      type: 'Local Club',
       email: 'club-c@e2etest.com',
       phone: '555-0303',
       street: '300 Local Street',

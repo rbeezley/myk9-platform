@@ -13,20 +13,11 @@ import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent } from '@/components/ui/tabs';
 import { WithdrawalPolicyCard } from '@/components/shows/WithdrawalPolicyCard';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Separator } from '@/components/ui/separator';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { Building, Camera } from 'lucide-react';
 import ClubPhotoDialog from '@/components/clubs/ClubPhotoDialog';
 import { AccentColorPicker } from '@/components/ui/accent-color-picker';
 import type { Club } from '@/types/club-types';
-import { CLUB_TYPES } from '@/types/club-types';
 import { PremiumTemplatesTab } from './ClubEditPanel/PremiumTemplatesTab';
 import { ClubTabsList } from './ClubEditPanel/ClubTabsList';
 import {
@@ -255,39 +246,6 @@ const ClubEditForm: React.FC<{
                   value={data.accentColor || null}
                   onChange={color => form?.setValue('accentColor', color ?? '')}
                 />
-              </div>
-
-              <Separator />
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <FormField label="Club Type" fieldId="clubType">
-                  <Select
-                    value={data.clubType || ''}
-                    onValueChange={handleSelectChange('clubType')}
-                  >
-                    <SelectTrigger id="clubType">
-                      <SelectValue placeholder="Select club type" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {CLUB_TYPES.map(type => (
-                        <SelectItem key={type.value} value={type.value}>
-                          {type.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </FormField>
-
-                <FormField label="Founded" fieldId="founded" error={form?.getError('founded')}>
-                  <Input
-                    id="founded"
-                    type="date"
-                    value={data.founded || ''}
-                    onChange={handleInputChange('founded')}
-                    onBlur={handleBlur('founded')}
-                    {...form?.getFieldProps('founded')}
-                  />
-                </FormField>
               </div>
             </CardContent>
           </Card>

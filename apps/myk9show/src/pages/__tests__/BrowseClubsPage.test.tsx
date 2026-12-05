@@ -49,7 +49,6 @@ const makeClub = (overrides: Partial<Club> = {}): Club => ({
   logo: '',
   coverImage: '',
   accentColor: '',
-  clubType: 'all-breed',
   upcomingShows: [],
   pastShows: [],
   ...overrides,

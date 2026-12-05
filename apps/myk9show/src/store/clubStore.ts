@@ -44,7 +44,7 @@ function isOnline(): boolean {
 /**
  * Convert ReplicatedClub to app Club type
  */
-function replicatedToClub(rc: ReplicatedClub): Club {
+export function replicatedToClub(rc: ReplicatedClub): Club {
   // Parse address if it's a combined string
   const addressParts = rc.address?.split(', ') || [];
 
@@ -84,7 +84,7 @@ function replicatedToClub(rc: ReplicatedClub): Club {
 /**
  * Convert app Club type to ReplicatedClub
  */
-function clubToReplicated(club: Club): ReplicatedClub {
+export function clubToReplicated(club: Club): ReplicatedClub {
   const fullAddress = `${club.address.street}, ${club.address.city}, ${club.address.state} ${club.address.zipCode}, ${club.address.country}`;
 
   return {

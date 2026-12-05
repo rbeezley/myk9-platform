@@ -93,7 +93,12 @@ describe('server rules that treat excused as accounted-for also cover disqualifi
   // The waiting-queue rule (entry_queue_places_for_classes, MYK9-1578) reads
   // private.run_order_line_state since MYK9-2631. A DQ's place in line is pinned
   // behaviourally, not by migration text: the `dq` row of
-  // supabase/tests/myk9_2631_run_order_sql_readers_test.sql, run in CI.
+  // supabase/tests/myk9_2631_run_order_sql_readers_test.sql, run in CI. The
+  // exhibitor's RPC must keep delegating to that one rule.
+  it('get_my_entry_queue_places reads the shared queue rule', () => {
+    const fn = definitions.get('get_my_entry_queue_places')!;
+    expect(fn.body).toContain('public.entry_queue_places_for_classes(');
+  });
 
   it('get_own_entitlement_context counts a DQ as a scored result', () => {
     const fn = definitions.get('get_own_entitlement_context')!;

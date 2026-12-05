@@ -69,7 +69,7 @@ describe('clubStore account boundary (MYK9-2168)', () => {
     await vi.waitFor(() => expect(clubIds()).toEqual(['only-b']));
   });
 
-  it('a change notice re-reads for the current account instead of publishing the rows it carries', () => {
+  it('a change notice re-reads for the current account instead of publishing the rows it carries', async () => {
     const unsubscribe = vi.fn();
     replication.subscribe.mockReturnValue(unsubscribe);
     useClubStore.getState().subscribeToChanges();
@@ -77,7 +77,7 @@ describe('clubStore account boundary (MYK9-2168)', () => {
 
     replication.getAllClubs.mockClear();
     onChange([club('pending-a')]);
-    expect(replication.getAllClubs).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(replication.getAllClubs).toHaveBeenCalledWith('account-a'));
     expect(clubIds()).toEqual([]);
   });
 
@@ -125,5 +125,21 @@ describe('clubStore account boundary (MYK9-2168)', () => {
     expect(result.status).toBe('unavailable');
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(replication.sync).not.toHaveBeenCalled();
+  });
+
+  it("reads the store's own account, whatever the replica's ambient account is", async () => {
+    await useClubStore.getState().loadClubs();
+    expect(replication.getAllClubs).toHaveBeenLastCalledWith('account-a');
+    handleClubAccountChange('account-b');
+    await vi.waitFor(() => expect(replication.getAllClubs).toHaveBeenLastCalledWith('account-b'));
+  });
+
+  it('a signed-out viewer is shown no clubs, even with rows in the replica', async () => {
+    rows = [club('left-behind')];
+    handleClubAccountChange(null);
+    await useClubStore.getState().loadClubs();
+    expect(clubIds()).toEqual([]);
+    const result = await useClubStore.getState().ensureClubsReady();
+    expect(result).toEqual({ status: 'unavailable', clubs: [] });
   });
 });

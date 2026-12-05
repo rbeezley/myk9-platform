@@ -7,8 +7,9 @@ import { REPLICATION_STORES } from './DatabaseManager';
  * work on them (MYK9-2168, Codex round 2). A row stored before its table kept
  * owners (MYK9-1133) is invisible to every reader, its author included, so an
  * unsent edit made before the upgrade could never be read, rebased or shown in
- * conflict. `rowIds` are the rows `owner`'s own pending or failed mutations
- * name. A row moves only if it is still ownerless and no other account (and no
+ * conflict. Candidates are the rows `owner`'s own pending or failed mutations
+ * on this table name, read through each queue's `tableName` index so other
+ * tables' backlogs are never read. A row moves only if it is still ownerless and no other account (and no
  * legacy, ownerless mutation) has queued work on it, checked in one transaction
  * over the rows and both queues. Ownerless rows nobody queued work for stay
  * as they are: the account's next full download replaces them.
@@ -18,8 +19,7 @@ import { REPLICATION_STORES } from './DatabaseManager';
 export async function adoptOwnerlessRowsWithQueuedWork(
   db: IDBPDatabase,
   tableName: string,
-  owner: string,
-  rowIds: Iterable<string>
+  owner: string
 ): Promise<number> {
   const tx = db.transaction(
     [
@@ -30,20 +30,20 @@ export async function adoptOwnerlessRowsWithQueuedWork(
     'readwrite'
   );
   const rows = tx.objectStore(REPLICATION_STORES.REPLICATED_TABLES);
-  const failedForTable = (await tx
-    .objectStore(REPLICATION_STORES.FAILED_MUTATIONS)
-    .index('tableName')
-    .getAll(tableName)) as PendingMutation[];
+  const queuedOn = async (
+    store: typeof REPLICATION_STORES.PENDING_MUTATIONS | typeof REPLICATION_STORES.FAILED_MUTATIONS
+  ) => (await tx.objectStore(store).index('tableName').getAll(tableName)) as PendingMutation[];
+  const queued = [
+    ...(await queuedOn(REPLICATION_STORES.PENDING_MUTATIONS)),
+    ...(await queuedOn(REPLICATION_STORES.FAILED_MUTATIONS)),
+  ];
+  const candidates = new Set(queued.filter(m => m.authUserId === owner).map(m => String(m.rowId)));
   let adopted = 0;
-  for (const id of new Set(Array.from(rowIds, String))) {
+  for (const id of candidates) {
     const row = (await rows.get([tableName, id])) as ReplicatedRow<unknown> | undefined;
     if (!row || row.ownerAuthUserId !== undefined) continue;
-    const pending = (await tx
-      .objectStore(REPLICATION_STORES.PENDING_MUTATIONS)
-      .index('tableName_rowId')
-      .getAll([tableName, id])) as PendingMutation[];
-    const queued = [...pending, ...failedForTable.filter(m => String(m.rowId) === id)];
-    if (queued.length === 0 || queued.some(m => m.authUserId !== owner)) continue;
+    // Unambiguous only: every queued mutation on the row is this account's.
+    if (queued.some(m => String(m.rowId) === id && m.authUserId !== owner)) continue;
     await rows.put({ ...row, ownerAuthUserId: owner });
     adopted++;
   }

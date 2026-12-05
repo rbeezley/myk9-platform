@@ -167,7 +167,12 @@ export const useClubStore = create<ClubStoreState>()((set, get) => ({
 
     const epoch = clubAccountEpoch;
     try {
-      const replicatedClubs = await replicatedClubsTable.getAllClubs();
+      // Read for the account this store shows clubs to, named explicitly: the
+      // replica's own notion of "signed in" follows the device-wide persisted
+      // session, which another tab can move first (MYK9-2168, Codex round 3).
+      const account = await resolveClubViewer();
+      const replicatedClubs =
+        account === null ? [] : await replicatedClubsTable.getAllClubs(account);
       // Read for an account that has since signed out: publish nothing.
       if (epoch !== clubAccountEpoch) return;
       const clubs = replicatedClubs.map(replicatedToClub);
@@ -257,8 +262,8 @@ export const useClubStore = create<ClubStoreState>()((set, get) => ({
     // Known signed out: a signed-out reader sees no rows, and a sync with no
     // account is refused, so settle here instead of logging a failed refresh.
     if (clubAccountId === null) {
-      set({ clubReadiness: 'unavailable' });
-      return { status: 'unavailable', clubs: cachedClubs };
+      set({ clubs: [], clubReadiness: 'unavailable' });
+      return { status: 'unavailable', clubs: [] };
     }
     if (!isOnline()) {
       const status = cachedClubs.length > 0 ? 'offline' : 'unavailable';
@@ -406,6 +411,22 @@ export const useClubStore = create<ClubStoreState>()((set, get) => ({
     }
   },
 }));
+
+/**
+ * Whom this store shows clubs to: the account its auth notifications last named,
+ * or, before the first one arrives, the session as AuthContext reads it at boot
+ * (only SIGNED_OUT ends a session, MYK9-1992). Null is signed out or unresolved:
+ * no clubs are shown for it.
+ */
+async function resolveClubViewer(): Promise<string | null> {
+  if (clubAccountId !== undefined) return clubAccountId;
+  try {
+    const { data } = await supabase.auth.getSession();
+    return resolveSessionUser('GET_SESSION', data.session)?.id ?? null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * A new signed-in account (or none). Runs synchronously inside Supabase's auth

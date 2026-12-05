@@ -384,11 +384,24 @@ export class ReplicatedClubsTable extends ReplicatedTable<ReplicatedClub> {
   }
 
   /**
-   * Get all clubs sorted by name
+   * Get all clubs sorted by name: the signed-in account's, or `ownerAuthUserId`'s
    */
-  async getAllClubs(): Promise<ReplicatedClub[]> {
-    const allClubs = await this.getAllOrThrow();
+  async getAllClubs(ownerAuthUserId?: string): Promise<ReplicatedClub[]> {
+    // MYK9-2168: a caller that knows whom it shows clubs to names that account,
+    // so the read never follows another tab's sign-in to a different account.
+    const allClubs =
+      ownerAuthUserId === undefined
+        ? await this.getAllOrThrow()
+        : await this.ownedRowsOrThrow(ownerAuthUserId);
     return allClubs.sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  private async ownedRowsOrThrow(ownerAuthUserId: string): Promise<ReplicatedClub[]> {
+    const result = await this.getAllWithStatusOwnedBy(ownerAuthUserId);
+    if (!result.ok) {
+      throw result.error instanceof Error ? result.error : new Error('Saved clubs unreadable');
+    }
+    return result.rows;
   }
 
   /**

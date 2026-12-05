@@ -37,6 +37,7 @@ class OwnedTable extends ReplicatedTable<Row> {
 }
 
 const who = { current: 'user-a' as string | null };
+const stampAs = { current: 'user-a' };
 
 describe('a queued edit is owned by its mutation author (MYK9-2168)', () => {
   let table: OwnedTable;
@@ -45,6 +46,7 @@ describe('a queued edit is owned by its mutation author (MYK9-2168)', () => {
     const { databaseManager } = await import('./DatabaseManager');
     await databaseManager.reset();
     who.current = 'user-a';
+    stampAs.current = 'user-a';
     table = new OwnedTable(`rows_${Date.now()}_${Math.random().toString(36).slice(2)}`);
     table.setMutationManager({
       resolveCurrentUserId: async () => who.current,
@@ -52,7 +54,7 @@ describe('a queued edit is owned by its mutation author (MYK9-2168)', () => {
       prepareMutation: async (tableName: string, operation: string, rowId: string) => {
         const mutation = {
           id: `m-${rowId}`,
-          authUserId: 'user-a',
+          authUserId: stampAs.current,
           tableName,
           operation,
           rowId,
@@ -61,7 +63,7 @@ describe('a queued edit is owned by its mutation author (MYK9-2168)', () => {
           retryCount: 0,
           status: 'pending',
         } as unknown as PendingMutation;
-        who.current = 'user-b';
+        if (stampAs.current === 'user-a') who.current = 'user-b';
         return mutation;
       },
       getPendingMutationsForRow: async () => [],
@@ -86,5 +88,25 @@ describe('a queued edit is owned by its mutation author (MYK9-2168)', () => {
     expect(await table.get('r1')).toBeNull(); // B reads nothing
     who.current = 'user-a';
     expect((await table.get('r1'))?.name).toBe('A private edit');
+  });
+
+  it("refuses an edit of A's row stamped for B, and saves nothing", async () => {
+    who.current = 'user-a';
+    await table.set('r2', { id: 'r2', name: "A's club" });
+    const before = await table.getReplicatedRowIncludingOtherAccounts('r2');
+    expect(before?.ownerAuthUserId).toBe('user-a');
+
+    // The mutation is stamped for B: another tab switched before the stamp.
+    stampAs.current = 'user-b';
+    await expect(table.edit('r2', 'edited after the switch')).rejects.toThrow(/account changed/);
+
+    const after = await table.getReplicatedRowIncludingOtherAccounts('r2');
+    expect(after?.ownerAuthUserId).toBe('user-a');
+    expect(after?.data.name).toBe("A's club");
+    expect(after?.isDirty).toBe(false);
+    const { databaseManager, REPLICATION_STORES } = await import('./DatabaseManager');
+    const db = await databaseManager.getDatabase('test');
+    const queued = (await db.getAll(REPLICATION_STORES.PENDING_MUTATIONS)) as { rowId: string }[];
+    expect(queued.filter(m => m.rowId === 'r2')).toEqual([]);
   });
 });

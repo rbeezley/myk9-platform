@@ -860,6 +860,22 @@ export abstract class ReplicatedTable<T extends { id: string }> {
       if (attempt) attempt.rowExisted = true;
     }
 
+    // MYK9-2168: a queued edit is refused, whole, when the row it edits belongs
+    // to another account than the one its mutation was stamped for: another tab
+    // switched accounts between the edit's read and its stamp. Relabelling the
+    // row would hand one account's data to the other.
+    if (
+      queued &&
+      this.usesAccountOwnedRows() &&
+      existingRow?.ownerAuthUserId !== undefined &&
+      existingRow.ownerAuthUserId !== queued.mutation.authUserId
+    ) {
+      await tx.done;
+      throw new Error(
+        `[${this.tableName}] The signed-in account changed during this edit of row ${normalizedId}; nothing was saved.`
+      );
+    }
+
     // MYK9-575: a show-scoped table refuses a single-row INSERT unless the
     // caller names its reason. Decided INSIDE this transaction, on the same
     // `existingRow` read the write uses, so no sync landing mid-call can
@@ -1637,20 +1653,13 @@ export abstract class ReplicatedTable<T extends { id: string }> {
    * that keeps no owners, with no manager, or with no settled account.
    */
   async adoptOwnerlessRowsWithQueuedWork(): Promise<number> {
-    const manager = this.mutationManager;
-    if (!this.usesAccountOwnedRows() || !manager) return 0;
+    if (!this.usesAccountOwnedRows()) return 0;
     const owner = await this.getCurrentAuthUserId();
     if (owner === null) return 0;
-    const queued = [
-      ...(await manager.getPendingMutationsForTable(this.tableName)),
-      ...(await manager.getFailedMutations()),
-    ].filter(m => m.tableName === this.tableName && m.authUserId === owner);
-    if (queued.length === 0) return 0;
     const adopted = await adoptOwnerlessRowsWithQueuedWork(
       await this.init(),
       this.tableName,
-      owner,
-      queued.map(m => String(m.rowId))
+      owner
     );
     if (adopted > 0) await this.notifyListeners();
     return adopted;

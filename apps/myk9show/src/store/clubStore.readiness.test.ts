@@ -16,7 +16,12 @@ const logging = vi.hoisted(() => ({
 vi.mock('@/services/replication', () => ({ replicatedClubsTable: replication }));
 vi.mock('@/services/LoggingService', () => ({ logger: logging }));
 
-import { resetClubReadinessForTests, useClubStore, type ClubReadinessResult } from './clubStore';
+import {
+  handleClubAccountChange,
+  resetClubReadinessForTests,
+  useClubStore,
+  type ClubReadinessResult,
+} from './clubStore';
 
 const clubRow = {
   id: 'club-a',
@@ -55,6 +60,8 @@ describe('clubStore.ensureClubsReady', () => {
       clubReadiness: 'loading',
     });
     resetClubReadinessForTests();
+    // A signed-in viewer: the store shows clubs only to a named account (MYK9-2168).
+    handleClubAccountChange('user-test');
     setOnline(true);
   });
 

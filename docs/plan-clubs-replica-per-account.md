@@ -53,9 +53,13 @@ How each earlier Codex finding is covered:
 | Other tabs share IndexedDB but not the fence (#4210)            | The filter is per read, from that tab's own session        |
 | Restricted rows written into the device-wide replica (#4111)    | They are, but only their owner can read them               |
 
-### 1b. Core: a queued edit's row belongs to its mutation's author
+### 1b. One rule: every club read and edit names its account, and a mismatch is refused
 
-`writeAndQueue` stamps the mutation with the signed-in account, then writes the row. Another tab can switch accounts in between, so the row now takes its owner from the queued mutation (`persistRow`), not from a second lookup. Without this the next account could read an edit whose upload is held for its author. This applies to every account-owned table, and changes nothing when the account does not change mid-write.
+Codex round 3 hit the convergence stop on one flow: another tab switching accounts while this tab reads or saves a club. The restructure replaces the round-2 patch with one rule.
+
+- **Reads.** The clubs store reads `getAllClubs(account)` for the account it shows clubs to (its own auth notifications, or at boot the session as `AuthContext` reads it). It never follows the replica's device-wide persisted session, which another tab can move first. A signed-out or unresolved viewer is shown no clubs, even with rows in the replica.
+- **Edits (core, every account-owned table).** A queued edit's row takes its owner from the queued mutation. If the row it edits belongs to another account than the mutation's author (the edit read one account's row, and the stamp landed after another tab signed someone else in), the write is refused whole: no row change, nothing queued, and the caller sees the save fail.
+- **Pre-upgrade recovery** reads only this table's entries in each queue (the `tableName` index), so a ringside backlog of other tables is never read.
 
 ### 2. `clubStore`
 
@@ -104,8 +108,8 @@ A ringside passcode session is a Supabase anonymous user with its own id, so to 
 Unit (vitest, `apps/myk9show`):
 
 - `ReplicatedClubsTable.accountBoundary.test.ts`: A syncs a shared club and A's pending club; after a reload (new table instance, same IndexedDB) B reads neither, B's first sync is full and fetches a B-only club older than A's watermark, and A's pending club never appears to B. B's visibility prune removes none of A's rows. An account change during the id read prunes nothing. A's unsent local edit is not readable by B. No settled account reads no clubs. (Three of these fail with the opt-in turned off.)
-- `clubStore.accountBoundary.test.ts`: an account change empties the list synchronously; a read started for A that finishes after B signed in publishes nothing; a change notice re-reads instead of publishing its rows; fresh for A does not skip B's refresh; A's in-flight sync does not mark B fresh, and its waiting caller gets B's clubs; a token refresh for the same account changes nothing.
-- Core (`packages/replication`): `ReplicatedTable.queuedOwner.test.ts` (an account switch between the mutation stamp and the row write leaves the row with the mutation's author; fails without the fix) and `ReplicatedTable.adoptOwnerless.test.ts` (an ownerless row with only this account's pending or failed edit is handed back; one with another account's or a legacy mutation, or with none, is not).
+- `clubStore.accountBoundary.test.ts`: reads name the store's own account; a signed-out viewer is shown no clubs even with rows in the replica; an account change empties the list synchronously; a read started for A that finishes after B signed in publishes nothing; a change notice re-reads instead of publishing its rows; fresh for A does not skip B's refresh; A's in-flight sync does not mark B fresh, and its waiting caller gets B's clubs; a token refresh for the same account changes nothing.
+- Core (`packages/replication`): `ReplicatedTable.queuedOwner.test.ts` (an account switch between the mutation stamp and the row write leaves the row with the mutation's author; an edit of A's row stamped for B is refused and saves nothing) and `ReplicatedTable.adoptOwnerless.test.ts` (an ownerless row with only this account's pending or failed edit is handed back; one with another account's or a legacy mutation, or with none, is not).
 - The existing transition tests in `ReplicatedClubsTable.test.ts` and `ReplicatedClubsTable.idScan.test.ts` now switch the account the table reads (they used to switch only the session the old in-memory check read) and still expect a full download.
 
 Existing suites that must stay green: every test that imports the clubs table or store (`pnpm vitest related src/store/clubStore.ts src/services/replication/ReplicatedClubsTable.ts --run`) and the replication package's account-ownership suites.

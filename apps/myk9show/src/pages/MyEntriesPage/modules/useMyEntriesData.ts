@@ -44,7 +44,7 @@ import { getEntryWindowTimezone } from '@/utils/entryWindowDate';
 import { parseShowDate } from './myEntriesStats.helpers';
 import { normalizeCheckInStatus } from './myEntriesUtils';
 import { groupEntriesByOrder } from './groupEntriesByOrder';
-import { shouldRenderOwnEntry, type OwnEntryResultRow } from './ownEntryVisibility';
+import { shouldRenderOwnEntry } from './ownEntryVisibility';
 import type { MyEntry, EntryClass } from './my-entries-types';
 import { SHOW_NOT_PUBLISHED_LABEL } from '@/lib/showNotPublished';
 import {
@@ -111,6 +111,16 @@ interface UseMyEntriesDataOptions {
   /** Resolves to the entry version the write produced, when the writer reports one. */
   persistCheckInStatus: (input: PersistCheckInStatusInput) => Promise<number | undefined | void>;
 }
+
+type OwnEntryResultRow = Record<string, unknown> & {
+  class_results_released_at?: string | null;
+  dog_image_url?: string | null;
+  deleted_at?: string | null;
+  refund_amount?: number | null;
+  refunded_at?: string | null;
+  /** Present on BOTH read paths (USER_ENTRIES_SELECT and the replication mapper). */
+  show_id?: string | null;
+};
 
 function getOwnEntryStatusKind(
   rawStatus: string | null | undefined,

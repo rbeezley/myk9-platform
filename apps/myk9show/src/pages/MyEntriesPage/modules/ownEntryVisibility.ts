@@ -6,23 +6,15 @@
 
 import type { MyEntry } from './my-entries-types';
 
-export type OwnEntryResultRow = Record<string, unknown> & {
-  class_results_released_at?: string | null;
-  dog_image_url?: string | null;
-  deleted_at?: string | null;
-  refund_amount?: number | null;
-  refunded_at?: string | null;
-  /** Present on BOTH read paths (USER_ENTRIES_SELECT and the replication mapper). */
-  show_id?: string | null;
-};
-
 /**
  * Keep the historical financial record for a deleted show, but do not expose
  * an individually removed entry as if it were still active. The show
  * tombstone is carried by the nested show relation on the online path and by
  * the replicated show mapper when that relation is available.
  */
-export function shouldRenderOwnEntry(row: OwnEntryResultRow): boolean {
+export function shouldRenderOwnEntry(
+  row: Record<string, unknown> & { deleted_at?: string | null }
+): boolean {
   if (!row.deleted_at) return true;
   const show = row.show as { deleted_at?: string | null } | null | undefined;
   return Boolean(show?.deleted_at);

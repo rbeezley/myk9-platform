@@ -1,5 +1,5 @@
 -- MYK9-2790: a club admin's "Free entry" (waived) submission no longer rolls back.
--- Behavioural contract for 20261205204900_myk9_2790_free_entry_waived_guard.sql.
+-- Behavioural contract for 20261205213900_myk9_2790_free_entry_waived_guard.sql.
 --
 -- People (Club X runs the show, Club Y runs no show here):
 --   adminX   club admin of X, no secretary role anywhere (failed before MYK9-2632 too)

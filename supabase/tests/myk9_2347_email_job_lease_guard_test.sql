@@ -9,6 +9,8 @@
 --   E. a refused job released while a newer job waits is skipped, and the newer job takes its
 --      changes (the older "was" judge wins)
 --   F. a release by an attempt that no longer holds the job changes nothing
+--   E2. the same hand-over when the OLDER job was released first (a drain reclaimed both and
+--      both were refused): changes merge by creation order, the older "was" still wins
 --   G. the release is service_role only; an API role cannot write retry_at
 --   H. the sender deployed before this change (a refused send writes a future claimed_until
 --      with no attempt, as service_role) gets the same rule: the wait moves to retry_at, or
@@ -162,8 +164,9 @@ begin
   v_result := public.release_refused_auto_email_job(v_job.id, v_job.attempt_id, now() + interval '5 minutes');
   select * into v_after from public.show_lifecycle_email_jobs where id = v_job.id;
   if v_result <> 'released' or v_after.status <> 'ready' or v_after.attempt_id is not null
-     or v_after.claimed_until is not null or v_after.retry_at <> now() + interval '5 minutes'
-     or v_after.due_at <> v_job.due_at then
+     or v_after.claimed_until is not null
+     or v_after.retry_at is distinct from now() + interval '5 minutes'
+     or v_after.due_at is distinct from v_job.due_at then
     raise exception 'FAIL C.0 the release is wrong (%): %', v_result, row_to_json(v_after);
   end if;
   if exists (select 1 from pg_temp.claim('show_changed')) then
@@ -190,7 +193,8 @@ begin
   if exists (select 1 from public.show_lifecycle_email_jobs
               where step_type = 'show_changed' and status = 'ready'
                 and show_id = '00000000-0000-0000-0000-000002347002'
-                and (due_at <> now() + interval '5 minutes' or retry_at <> now() + interval '15 minutes')) then
+                and (due_at is distinct from now() + interval '5 minutes'
+                     or retry_at is distinct from now() + interval '15 minutes')) then
     raise exception 'FAIL D the merge should push due_at out and keep the retry wait';
   end if;
   raise notice 'PASS D a retrying job takes new edits again';
@@ -208,8 +212,10 @@ begin
   select * into v_leased from public.show_lifecycle_email_jobs
    where step_type = 'judge_changed' and status = 'ready' and claimed_until is not null
      and show_id = '00000000-0000-0000-0000-000002347002';
+  -- Created by an earlier edit (one transaction here, so now() would tie them).
   update public.show_lifecycle_email_jobs
-     set judge_changes = judge_changes || jsonb_build_object('00000000-0000-0000-0000-000002347005', '00000000-0000-0000-0000-000002347099')
+     set judge_changes = judge_changes || jsonb_build_object('00000000-0000-0000-0000-000002347005', '00000000-0000-0000-0000-000002347099'),
+         created_at = now() - interval '1 minute'
    where id = v_leased.id;
   v_result := public.release_refused_auto_email_job(v_leased.id, v_leased.attempt_id, now() + interval '5 minutes');
   if v_result <> 'superseded' then
@@ -248,6 +254,64 @@ begin
     raise exception 'FAIL F.1 a stale release changed the job';
   end if;
   raise notice 'PASS F a stale release changes nothing';
+end $$;
+
+-- E2
+do $$
+declare
+  v_c4 text := '00000000-0000-0000-0000-000002347004';
+  v_c5 text := '00000000-0000-0000-0000-000002347005';
+  v_older record;
+  v_newer record;
+  v_result text;
+begin
+  delete from public.show_lifecycle_email_jobs
+   where step_type = 'judge_changed' and show_id = '00000000-0000-0000-0000-000002347002';
+  perform pg_temp.replace_judge(v_c4::uuid, '00000000-0000-0000-0000-000002347051');
+  update public.show_lifecycle_email_jobs set due_at = now() - interval '1 minute'
+   where step_type = 'judge_changed' and show_id = '00000000-0000-0000-0000-000002347002';
+  perform pg_temp.claim('judge_changed');
+  -- An edit during that send: a job of its own, created after the first.
+  perform pg_temp.replace_judge(v_c5::uuid, '00000000-0000-0000-0000-000002347051');
+  select * into v_older from public.show_lifecycle_email_jobs
+   where step_type = 'judge_changed' and claimed_until is not null and show_id = '00000000-0000-0000-0000-000002347002';
+  select * into v_newer from public.show_lifecycle_email_jobs
+   where step_type = 'judge_changed' and claimed_until is null and show_id = '00000000-0000-0000-0000-000002347002';
+  -- The first send died (its lease ran out) and the newer job came due: one drain claims both.
+  update public.show_lifecycle_email_jobs
+     set created_at = now() - interval '1 minute', claimed_until = now() - interval '1 second'
+   where id = v_older.id;
+  update public.show_lifecycle_email_jobs set due_at = now() - interval '1 minute' where id = v_newer.id;
+  if (select count(*) from pg_temp.claim('judge_changed')) <> 2 then
+    raise exception 'FAIL E2.0 the drain should claim both jobs';
+  end if;
+  -- Overlapping changes, so the order shows: the newer job also names class 4 with a later "was".
+  update public.show_lifecycle_email_jobs set entry_changes = '["older"]'::jsonb where id = v_older.id;
+  update public.show_lifecycle_email_jobs
+     set entry_changes = '["newer"]'::jsonb,
+         judge_changes = judge_changes || jsonb_build_object(v_c4, '00000000-0000-0000-0000-000002347099')
+   where id = v_newer.id;
+  select * into v_older from public.show_lifecycle_email_jobs where id = v_older.id;
+  select * into v_newer from public.show_lifecycle_email_jobs where id = v_newer.id;
+
+  -- Both refused; the OLDER one is released first.
+  v_result := public.release_refused_auto_email_job(v_older.id, v_older.attempt_id, now() + interval '5 minutes');
+  if v_result <> 'released' then
+    raise exception 'FAIL E2.1 the older job should be released, got %', v_result;
+  end if;
+  v_result := public.release_refused_auto_email_job(v_newer.id, v_newer.attempt_id, now() + interval '5 minutes');
+  if v_result <> 'superseded' then
+    raise exception 'FAIL E2.2 the newer job should give way, got %', v_result;
+  end if;
+  select * into v_older from public.show_lifecycle_email_jobs where id = v_older.id;
+  if v_older.status <> 'ready'
+     or v_older.entry_changes is distinct from '["older", "newer"]'::jsonb
+     or v_older.judge_changes is distinct from jsonb_build_object(
+          v_c4, '00000000-0000-0000-0000-000002347052',
+          v_c5, '00000000-0000-0000-0000-000002347053') then
+    raise exception 'FAIL E2.3 the merge reversed the edit history: %', row_to_json(v_older);
+  end if;
+  raise notice 'PASS E2 a hand-over in either release order keeps the edit history in order';
 end $$;
 
 -- G
@@ -289,7 +353,7 @@ begin
   reset role;
   select * into v_after from public.show_lifecycle_email_jobs where id = v_job.id;
   if v_after.status <> 'ready' or v_after.claimed_until is not null
-     or v_after.retry_at <> now() + interval '5 minutes' then
+     or v_after.retry_at is distinct from now() + interval '5 minutes' then
     raise exception 'FAIL H.0 an old-style release kept its wait in claimed_until: %', row_to_json(v_after);
   end if;
 

@@ -96,10 +96,10 @@ GRANT EXECUTE ON FUNCTION public.claim_due_auto_email_jobs(integer, timestamptz)
 -- This trigger moves the wait to retry_at as the row is written, so claimed_until on a waiting
 -- job only ever means a live lease (a real lease always carries an attempt_id).
 --
--- If a newer job for the same person already waits unleased (an edit that arrived during the
--- send), this job gives way instead: the newer job takes its changes, older "was" values first
--- (entry_changes keeps the first "from" of each field; on judge_changes the existing, older,
--- value wins), and this job is skipped. One email, with every change, and no collision on the
+-- If another job for the same person already waits unleased (an edit that arrived during the
+-- send), this job gives way instead: the waiting job takes its changes, the OLDER job's "was"
+-- values first by creation order (entry_changes keeps the first "from" of each field; on
+-- judge_changes the older value wins), and this job is skipped. One email, with every change, and no collision on the
 -- one-waiting-job indexes.
 --
 -- It fires only when attempt_id or claimed_until is written, which only the sender (service
@@ -110,7 +110,8 @@ LANGUAGE plpgsql
 SET search_path = ''
 AS $$
 DECLARE
-  v_newer uuid;
+  v_newer public.show_lifecycle_email_jobs%ROWTYPE;
+  v_new_is_older boolean;
 BEGIN
   -- Automatic jobs only: the drain is the only writer of a retry wait. A manual job's lease
   -- from before attempt ownership (MYK9-1212) has no attempt either, and stays a lease.
@@ -123,7 +124,7 @@ BEGIN
   -- indexes): entry_changed, pulled_out, show_changed, judge_changed.
   IF new.step_type IN ('show_changed', 'judge_changed', 'entry_changed', 'pulled_out')
      AND new.recipient_person_id IS NOT NULL THEN
-    SELECT n.id INTO v_newer
+    SELECT n.* INTO v_newer
       FROM public.show_lifecycle_email_jobs n
      WHERE n.show_id = new.show_id
        AND n.step_type = new.step_type
@@ -135,11 +136,18 @@ BEGIN
        FOR UPDATE;
   END IF;
 
-  IF v_newer IS NOT NULL THEN
+  IF v_newer.id IS NOT NULL THEN
+    -- Edit order is creation order: a job is created by the first edit it carries, and a job of
+    -- its own is only ever created after the one it stands beside. Never assume the job being
+    -- written is the older one: a drain can reclaim a job and its successor and see both
+    -- refused, in either order.
+    v_new_is_older := (new.created_at, new.id) < (v_newer.created_at, v_newer.id);
     UPDATE public.show_lifecycle_email_jobs n
-       SET entry_changes = new.entry_changes || n.entry_changes,
-           judge_changes = n.judge_changes || new.judge_changes
-     WHERE n.id = v_newer;
+       SET entry_changes = CASE WHEN v_new_is_older THEN new.entry_changes || n.entry_changes
+                                ELSE n.entry_changes || new.entry_changes END,
+           judge_changes = CASE WHEN v_new_is_older THEN n.judge_changes || new.judge_changes
+                                ELSE new.judge_changes || n.judge_changes END
+     WHERE n.id = v_newer.id;
     new.status := 'skipped';
     new.skipped_at := now();
     new.retry_at := NULL;
@@ -216,8 +224,8 @@ CREATE UNIQUE INDEX show_lifecycle_email_jobs_one_ready_judge_changed
   WHERE step_type = 'judge_changed' AND status = 'ready' AND claimed_until IS NULL
     AND recipient_person_id IS NOT NULL;
 
--- Jobs refused before this migration: newest first, so an older job finds the newer one already
--- converted and gives way to it (the trigger's merge assumes the job being written is the older).
+-- Jobs refused before this migration, one row at a time so each sees the one before it (the
+-- trigger merges by creation order, so the order of this loop does not matter).
 DO $$
 DECLARE
   v_id uuid;

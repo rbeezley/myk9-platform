@@ -78,7 +78,8 @@ from jsonb_array_elements($fixture$
   {"n": 30, "key": "tie-hi", "armband": null,  "run_order": 24},
   {"n": 29, "key": "tie-lo", "armband": null,  "run_order": 24},
   {"n": 31, "key": "signed", "armband": "+5",  "run_order": null},
-  {"n": 32, "key": "held-pend", "armband": "232", "run_order": 25, "entry_status": "submitted", "held": true}
+  {"n": 32, "key": "held-pend", "armband": "232", "run_order": 25, "entry_status": "submitted", "held": true},
+  {"n": 33, "key": "done-ring", "armband": "233", "run_order": 26, "is_scored": true, "is_in_ring": true, "check_in_status": "completed", "result_status": "qualified"}
 ]
 $fixture$::jsonb) as f(row)
 cross join lateral jsonb_to_record(f.row) as r(
@@ -94,9 +95,9 @@ create temp table expected as
 select $expected$
 {
   "places": {"202": 1, "201": 2, "205": 3, "res-wd": 4, "12": 5, "12A": 6, "moveup": 7, "lc-done": 8, "lc-ring": 9, "tie-lo": 10, "tie-hi": 11},
-  "tv": ["202", "201", "205", "ci-ring", "flag-ring", "scored-ring", "res-wd", "12", "12A", "moveup", "lc-done", "lc-ring", "tie-lo", "tie-hi", "203", "204", "none", "signed"],
-  "tv_in_ring": ["ci-ring", "flag-ring", "scored-ring"],
-  "packet": ["202", "211", "201", "205", "206", "207", "208", "209", "215", "212", "213", "214", "excd", "dq", "ci-done", "ci-ring", "flag-ring", "scored-ring", "res-wd", "12", "12A", "moveup", "lc-done", "lc-ring", "tie-lo", "tie-hi", "203", "204", "none", "signed"]
+  "tv": ["202", "201", "205", "ci-ring", "flag-ring", "scored-ring", "res-wd", "12", "12A", "moveup", "lc-done", "lc-ring", "tie-lo", "tie-hi", "done-ring", "203", "204", "none", "signed"],
+  "tv_in_ring": ["ci-ring", "flag-ring", "scored-ring", "done-ring"],
+  "packet": ["202", "211", "201", "205", "206", "207", "208", "209", "215", "212", "213", "214", "excd", "dq", "ci-done", "ci-ring", "flag-ring", "scored-ring", "res-wd", "12", "12A", "moveup", "lc-done", "lc-ring", "tie-lo", "tie-hi", "done-ring", "203", "204", "none", "signed"]
 }
 $expected$::jsonb as doc;
 

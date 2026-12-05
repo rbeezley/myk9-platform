@@ -17,8 +17,9 @@
 --   tv_board_entries  now lists only the dogs in line (waiting or in the ring),
 --       so Pending, held, finished and excused dogs leave the board; sorts in
 --       the shared order; and reports a dog checked in as in the ring as in the
---       ring. A dog scored while still flagged in the ring stays on the board as
---       the in-ring dog, as before (a display row; it holds no place in line).
+--       ring. A dog scored while still flagged in the ring (check-in completed,
+--       the next dog not yet called) stays on the board as the in-ring dog, as
+--       before (a display row; it holds no place in line).
 --   emergency_packet_input  unchanged except its order: the shared comparator in
 --       place of run_order NULLS LAST. The edge builder still applies the sheet
 --       rule to every entry it returns.
@@ -233,7 +234,7 @@ AS $$
     e.armband,
     e.handler,
     e.run_order,
-    ls.unscored_state = 'in_ring',
+    ls.state = 'in_ring' OR ls.ring_hold,
     COALESCE(e.is_scored, false),
     d.name,
     d.call_name,
@@ -251,18 +252,25 @@ AS $$
     SELECT private.run_order_line_state(
              e.entry_status, e.check_in_status, e.result_status, e.is_scored, e.is_in_ring, h.held
            ) AS state,
-           -- the same dog as if not yet scored: a dog scored while still flagged in
-           -- the ring stays on the board as the in-ring dog until the next is called
-           private.run_order_line_state(
-             e.entry_status, e.check_in_status, e.result_status, false, e.is_in_ring, h.held
-           ) AS unscored_state
+           -- The ring has not released it: scoring a dog marks it scored and its
+           -- check-in completed (transitionToCompleted) but leaves is_in_ring set
+           -- until the next dog is called, and the board keeps showing it in the
+           -- ring until then. Only the score and that completed check-in are set
+           -- aside; any other reason not to run still takes it off the board.
+           (COALESCE(e.is_scored, false)
+            AND COALESCE(e.is_in_ring, false)
+            AND private.run_order_line_state(
+                  e.entry_status,
+                  CASE WHEN lower(btrim(e.check_in_status)) = 'completed' THEN NULL
+                       ELSE e.check_in_status END,
+                  e.result_status, false, true, h.held
+                ) IS NOT NULL) AS ring_hold
   ) ls
   WHERE e.show_id = p_show_id
     AND e.class_id = ANY (p_class_ids)
     AND e.deleted_at IS NULL
     -- in the running line (waiting or in the ring), or the scored dog still in the ring
-    AND (ls.state IS NOT NULL
-         OR (COALESCE(e.is_scored, false) AND ls.unscored_state = 'in_ring'))
+    AND (ls.state IS NOT NULL OR ls.ring_hold)
     AND EXISTS (
       SELECT 1
       FROM public.shows AS s

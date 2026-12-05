@@ -83,11 +83,20 @@ const queueRow = (row: FixtureRow, overrides?: Partial<FixtureRow>) =>
   toRunQueueEntry(rowToEntry(toEntryRow(row, overrides)));
 
 /**
- * The TV board's own display row: a dog scored while still flagged in the ring stays on the board
- * in the ring until the next dog is called. It is a display row only; it holds no place in line.
+ * The TV board's own display row: scoring a dog marks it scored and its check-in completed
+ * (`transitionToCompleted`) but leaves it flagged in the ring until the next dog is called, and the
+ * board keeps it as the in-ring dog until then. Only the score and that completed check-in are set
+ * aside; any other reason not to run still takes it off. It holds no place in line.
  */
 const scoredInRing = (row: FixtureRow) =>
-  row.is_scored === true && isInRingEntry(queueRow(row, { is_scored: false }));
+  row.is_scored === true &&
+  row.is_in_ring === true &&
+  isInQueue(
+    queueRow(row, {
+      is_scored: false,
+      check_in_status: row.check_in_status === 'completed' ? 'no-status' : row.check_in_status,
+    })
+  );
 
 describe('the SQL readers follow the shared run order (MYK9-2631)', () => {
   it('loads the 1a status table and the server-only cases', () => {

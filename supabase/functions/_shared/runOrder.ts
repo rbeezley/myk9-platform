@@ -254,8 +254,9 @@ export interface RunOrderFacts {
   held?: boolean | null | undefined;
   /**
    * The server's finished verdict (`is_finished`, MYK9-2786), for a row whose result is withheld:
-   * the dog is done, the outcome unknown. It counts as accounted (the dog leaves the line as
-   * `completed`); a visible result still names the not-running word.
+   * the dog is done, the outcome unknown. With no result on the row it counts as accounted (the
+   * dog leaves the line as `completed`); a row that carries its result is decided by the result,
+   * as before.
    */
   finished?: boolean | null | undefined;
 }
@@ -311,7 +312,10 @@ export function toRunOrderRow(facts: RunOrderFacts): RunOrderRow {
     resultStatus: result === 'withdrawn' ? '' : result,
   });
   const awaitingApproval = lifecycle !== '' && PENDING_ENTRY_STATUSES.has(lifecycle);
-  const accounted = isScored || facts.finished === true || ACCOUNTED_RESULT_STATUSES.has(result);
+  // The finished flag speaks only where the result is withheld (no result on the row); a visible
+  // result keeps deciding, so a staff row reads exactly as before (MYK9-2786).
+  const finishedWithheld = facts.finished === true && result === '';
+  const accounted = isScored || finishedWithheld || ACCOUNTED_RESULT_STATUSES.has(result);
 
   let status: string | undefined;
   if (facts.deleted) status = 'deleted';

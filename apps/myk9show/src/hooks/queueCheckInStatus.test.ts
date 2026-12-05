@@ -59,4 +59,10 @@ describe('queueCheckInStatus', () => {
     expect(queueCheckInStatus(row({ entry_status: 'confirmed' }))).toBe('checked-in');
     expect(queueCheckInStatus(row({ entry_status: null }))).toBe('checked-in');
   });
+
+  // MYK9-2786: another exhibitor's dog recorded absent arrives with its result withheld.
+  it('is pulled for a row the server calls finished while its result is withheld', () => {
+    expect(queueCheckInStatus(row({ is_finished: true, result_status: null }))).toBe('pulled');
+    expect(queueCheckInStatus(row({ is_finished: false, result_status: null }))).toBe('checked-in');
+  });
 });

@@ -26,6 +26,7 @@ import {
 } from '@/services/replication/ReplicatedEntriesTable.mapper';
 import { transformEntry } from '@/features/at-show/atShowDataAdapter';
 import { ownEntryQueueState, toShowEntryQueueRow } from '@/utils/showEntryRunQueue';
+import { ringsideEntryRingState } from '@/features/at-show/atShowEntryRingState';
 import { replicatedToEntry } from '@/store/entry-store-helpers';
 import type { ShowEntry } from '@/store/entry-store-types';
 import { sheetPositions } from '../../../../../supabase/functions/_shared/trialPacket/renderer/emergencyTrialPacket';
@@ -279,6 +280,34 @@ describe('one run-order rule on every surface (MYK9-2630)', () => {
         awaiting_registration_number: row === held,
       } as NotificationEntryRow);
       expect(notification !== 'pulled', `notification ${row.armband}`).toBe(inLine);
+      // MYK9-2786: an exhibitor's replicated row and notification read arrive with the result
+      // withheld and the server's finished flag beside it, and put the same dogs in line.
+      const maskedReplicated = toRunQueueEntry({
+        id: String(db.id),
+        armband: String(row.armband),
+        runOrder: row.runOrder,
+        entryStatus: String(db.entry_status),
+        checkInStatus: String(db.check_in_status),
+        resultStatus: null,
+        isScored: db.is_scored === true,
+        awaitingRegistrationNumber: row === held,
+        isFinished: serverIsFinished(row),
+      } as unknown as ReplicatedEntry);
+      expect(isInQueue(maskedReplicated), `masked replicated ${row.armband}`).toBe(inLine);
+      expect(
+        ringsideEntryRingState(maskedReplicated.entry).inLine,
+        `masked entry list ${row.armband}`
+      ).toBe(inLine);
+      const maskedNotification = queueCheckInStatus({
+        id: String(db.id),
+        entry_status: String(db.entry_status),
+        check_in_status: String(db.check_in_status),
+        result_status: null,
+        is_scored: db.is_scored === true,
+        awaiting_registration_number: row === held,
+        is_finished: serverIsFinished(row),
+      } as NotificationEntryRow);
+      expect(maskedNotification !== 'pulled', `masked notification ${row.armband}`).toBe(inLine);
       // MYK9-2786: the exhibitor's row arrives with the result withheld (result_status NULL until
       // release) and the server's unmasked finished flag beside it.
       const exhibitor = toShowEntryQueueRow(

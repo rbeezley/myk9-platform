@@ -701,4 +701,36 @@ describe('place in line on a paper class (MYK9-1970)', () => {
     const [built] = buildMyAtShowEntryDetails([row], new Set([row.id]), classesById, noTrials);
     expect(built?.awaitingApproval).toBe(true);
   });
+
+  it('says nothing about a place, and offers no check-in, for a settled dog (MYK9-2788)', () => {
+    const settled = { ...detail, isSettled: true };
+    expect(deriveAtShowQueueLine(settled, { place: 2, claimState: 'live' })).toBeNull();
+    expect(deriveAtShowQueueLine({ ...settled, scoresOnPaper: true }, undefined)).toBeNull();
+    expect(isAwaitingPlaceInLine(settled)).toBe(false);
+    expect(deriveAtShowNextAction({ ...settled, checkInStatus: 'no-status' as const })).toEqual({
+      kind: 'view-class',
+    });
+  });
+
+  it("flags a dog the server calls finished as settled, never from the replica's result", () => {
+    const finished = { ...entries[0], isFinished: true } as ReplicatedEntry;
+    const [built] = buildMyAtShowEntryDetails(
+      [finished],
+      new Set([finished.id]),
+      classesById,
+      noTrials
+    );
+    expect(built?.isSettled).toBe(true);
+    // The result itself still shows only from the exhibitor's masked own read.
+    expect(built?.resultStatus).toBeNull();
+    // A result left in this replica by a staff session is not read (INTENT, MYK9-1026).
+    const staffLeftover = { ...entries[0], resultStatus: 'withdrawn' } as ReplicatedEntry;
+    const [ignored] = buildMyAtShowEntryDetails(
+      [staffLeftover],
+      new Set([staffLeftover.id]),
+      classesById,
+      noTrials
+    );
+    expect(ignored?.isSettled).toBeUndefined();
+  });
 });

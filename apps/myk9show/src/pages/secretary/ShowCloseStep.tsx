@@ -8,6 +8,7 @@ import {
   ShowDeskScheduleRefreshWarning,
   ShowDeskScheduleUnavailable,
 } from './ShowDeskScheduleReadState';
+import { useResultsTabData } from '@/features/results-tab/useResultsTabData';
 import { useShowCloseoutInputs } from './useShowCloseoutInputs';
 
 /**
@@ -21,6 +22,9 @@ export default function ShowCloseStep() {
   const params = useParams<{ showId?: string; id?: string }>();
   const inputs = useShowCloseoutInputs(params.showId ?? params.id);
   const { flaggedPulls } = inputs;
+  // The Finish list's own rows (posted, printed, initials), so this step lists the same lines
+  // (MYK9-2810).
+  const results = useResultsTabData(params.showId ?? params.id ?? '');
   const { show, schedule } = inputs;
   const retrySchedule = () => void schedule.retry();
 
@@ -75,6 +79,8 @@ export default function ShowCloseStep() {
         scoreChanges={inputs.scoreChanges}
         flaggedPulls={flaggedPulls}
         paymentDue={inputs.paymentDue}
+        resultsRows={results.rows}
+        resultsState={results.readState}
       />
     </div>
   );

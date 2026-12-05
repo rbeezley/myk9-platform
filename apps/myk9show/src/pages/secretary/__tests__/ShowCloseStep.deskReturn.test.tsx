@@ -25,6 +25,9 @@ vi.mock('@/services/database/entries', () => ({
 vi.mock('@/hooks/queries/useRefreshShowEntriesOnOpen', () => ({
   useRefreshShowEntriesOnOpen: () => undefined,
 }));
+vi.mock('@/features/results-tab/useResultsTabData', () => ({
+  useResultsTabData: () => ({ rows: [] }),
+}));
 vi.mock('@/services/replication', () => ({
   replicatedEntriesTable: { subscribe: () => () => {} },
   replicatedShowsTable: { updateShow: vi.fn() },

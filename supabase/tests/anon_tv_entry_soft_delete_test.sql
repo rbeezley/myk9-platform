@@ -371,6 +371,48 @@ BEGIN
 END;
 $$;
 
+-- MYK9-2777 (folded into MYK9-2631): the TV board RPC follows the same class and
+-- trial tombstones. It is SECURITY DEFINER, so its WHERE clause is the only
+-- guard; read it as anon, the public board's caller, against the same positive
+-- control in both directions.
+DO $$
+DECLARE
+  live_entry CONSTANT uuid := '00000000-0000-0000-0000-000000149007';
+  the_show   CONSTANT uuid := '00000000-0000-0000-0000-000000149002';
+  the_class  CONSTANT uuid := '00000000-0000-0000-0000-000000149004';
+  the_trial  CONSTANT uuid := '00000000-0000-0000-0000-000000149003';
+  step text;
+  on_board boolean;
+BEGIN
+  FOREACH step IN ARRAY ARRAY[
+    'live', 'class deleted', 'class restored', 'trial deleted', 'trial restored'
+  ] LOOP
+    IF step = 'class deleted' THEN
+      UPDATE public.classes SET deleted_at = now() WHERE id = the_class;
+    ELSIF step = 'class restored' THEN
+      UPDATE public.classes SET deleted_at = NULL WHERE id = the_class;
+    ELSIF step = 'trial deleted' THEN
+      UPDATE public.trials SET deleted_at = now() WHERE id = the_trial;
+    ELSIF step = 'trial restored' THEN
+      UPDATE public.trials SET deleted_at = NULL WHERE id = the_trial;
+    END IF;
+
+    PERFORM set_config('role', 'anon', true);
+    SELECT EXISTS (
+      SELECT 1 FROM public.tv_board_entries(the_show, ARRAY[the_class]::uuid[]) AS board
+       WHERE board.id = live_entry
+    ) INTO on_board;
+    PERFORM set_config('role', 'service_role', true);
+
+    IF on_board IS DISTINCT FROM (step NOT IN ('class deleted', 'trial deleted')) THEN
+      RAISE EXCEPTION 'FAIL TV board after "%": live entry on board = %', step, on_board;
+    END IF;
+  END LOOP;
+
+  RAISE NOTICE 'PASS the TV board follows class and trial tombstones, both directions';
+END;
+$$;
+
 -- The guard above is only the guard while the view stays owner-run. A bare
 -- CREATE OR REPLACE VIEW wipes reloptions and security_invoker silently reverts
 -- to its default — which is the value this view wants, so the mistake would look

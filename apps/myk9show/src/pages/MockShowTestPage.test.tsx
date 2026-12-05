@@ -148,6 +148,9 @@ describe('mock show test access (MYK9-2022)', { timeout: 30_000 }, () => {
     expect(screen.getByText(/Do not type real email addresses/)).toBeInTheDocument();
     expect(screen.getByText(/Send nothing to the registry/)).toBeInTheDocument();
     expect(screen.getByText(/Keep this page open in its own tab/)).toBeInTheDocument();
+    const video = screen.getByRole('link', { name: /How the mock show test works/ });
+    expect(video).toHaveAttribute('href', 'https://youtu.be/fq2WyLGooLQ');
+    expect(video).toHaveAttribute('target', '_blank');
     // 9 before you start, 4 asking for your club, 45 + 19 + 6 steps in the three stages.
     expect(screen.getAllByRole('checkbox')).toHaveLength(83);
     expect(screen.getByText(/Stage 1: Set up the show, at home/)).toBeInTheDocument();

@@ -90,13 +90,14 @@ describe('server rules that treat excused as accounted-for also cover disqualifi
     expect(fn.body).toContain("NEW.result_status IS DISTINCT FROM 'disqualified'");
   });
 
-  // MYK9-1578 moved the waiting-queue rule into entry_queue_places_for_classes,
-  // shared by get_my_entry_queue_places and show_dogs_limited_view.run_position.
-  it('get_my_entry_queue_places does not queue a DQ', () => {
+  // The waiting-queue rule (entry_queue_places_for_classes, MYK9-1578) reads
+  // private.run_order_line_state since MYK9-2631. A DQ's place in line is pinned
+  // behaviourally, not by migration text: the `dq` row of
+  // supabase/tests/myk9_2631_run_order_sql_readers_test.sql, run in CI. The
+  // exhibitor's RPC must keep delegating to that one rule.
+  it('get_my_entry_queue_places reads the shared queue rule', () => {
     const fn = definitions.get('get_my_entry_queue_places')!;
     expect(fn.body).toContain('public.entry_queue_places_for_classes(');
-    const shared = definitions.get('entry_queue_places_for_classes')!;
-    expect(shared.body).toContain("NOT IN ('absent', 'excused', 'disqualified')");
   });
 
   it('get_own_entitlement_context counts a DQ as a scored result', () => {

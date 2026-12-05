@@ -4,7 +4,11 @@ import type { Logger } from './dependencies';
 import { removeOrphanedLocalOnlyRow } from './mutation-row-sync';
 import { DiscardRevertRegistry } from './mutation-discard-revert';
 import { requeueFailedMutation } from './mutation-requeue';
-import { requeueIfStillFailed } from './mutation-retry-commit';
+import {
+  deleteIfStillFailed,
+  requeueIfStillFailed,
+  type DiscardResult,
+} from './mutation-retry-commit';
 import {
   isMutationEmpty,
   rebaseQueuedMutation,
@@ -218,7 +222,8 @@ export class MutationQueueStore {
   async retryFailedMutation(
     mutationId: string,
     authUserId: string,
-    confirmOwner: () => Promise<void>
+    confirmOwner: () => Promise<void>,
+    signal?: AbortSignal
   ): Promise<PendingMutation | undefined> {
     const db = await databaseManager.getDatabase('MutationManager');
     const failed = (await db.get(REPLICATION_STORES.FAILED_MUTATIONS, mutationId)) as
@@ -228,7 +233,7 @@ export class MutationQueueStore {
     const requeued = requeueFailedMutation(failed);
 
     await confirmOwner();
-    if (!(await requeueIfStillFailed(db, mutationId, requeued))) return undefined;
+    if (!(await requeueIfStillFailed(db, mutationId, requeued, signal))) return undefined;
     this.logger.log(
       `[MutationManager] Re-queued failed mutation ${mutationId} (${failed.tableName}/${failed.rowId})`
     );
@@ -239,16 +244,17 @@ export class MutationQueueStore {
     mutationId: string,
     authUserId: string,
     confirmOwner: () => Promise<void>
-  ): Promise<boolean> {
+  ): Promise<DiscardResult> {
     const db = await databaseManager.getDatabase('MutationManager');
     const failed = (await db.get(REPLICATION_STORES.FAILED_MUTATIONS, mutationId)) as
       PendingMutation | undefined;
-    if (!failed || failed.authUserId !== authUserId) return false;
+    if (failed && failed.authUserId !== authUserId) return 'gone';
     await confirmOwner();
-    await db.delete(REPLICATION_STORES.FAILED_MUTATIONS, mutationId);
+    const result = await deleteIfStillFailed(db, mutationId, authUserId);
+    if (result !== 'discarded' || !failed) return result;
     const rowRemoved = await removeOrphanedLocalOnlyRow(db, failed);
     await this.discardReverters.afterDiscard(db, failed, rowRemoved);
-    return true;
+    return result;
   }
 
   async discardPendingMutationsForRow(

@@ -32,7 +32,7 @@ vi.mock('@/hooks/useStoreSubscriptions', () => ({
 const { retryFailedMutationMock, discardFailedMutationMock, getFailedMutationsMock } = vi.hoisted(
   () => ({
     retryFailedMutationMock: vi.fn().mockResolvedValue(undefined),
-    discardFailedMutationMock: vi.fn().mockResolvedValue(undefined),
+    discardFailedMutationMock: vi.fn().mockResolvedValue('discarded'),
     getFailedMutationsMock: vi.fn().mockResolvedValue([]),
   })
 );
@@ -218,8 +218,8 @@ describe('ReplicationSyncProvider — replication:sync-failed listener', () => {
     act(() => {
       (retryableCall?.[1] as ToastOptions).action?.props.onClick();
     });
-    expect(retryFailedMutationMock).toHaveBeenCalledWith('show-mut-1');
-    expect(retryFailedMutationMock).not.toHaveBeenCalledWith('score-mut-1');
+    expect(retryFailedMutationMock).toHaveBeenCalledWith('show-mut-1', expect.any(AbortSignal));
+    expect(retryFailedMutationMock).not.toHaveBeenCalledWith('score-mut-1', expect.anything());
   });
 
   it('uses distinct fallback toast IDs when split failures have no mutation IDs', () => {
@@ -292,7 +292,7 @@ describe('ReplicationSyncProvider — replication:sync-failed listener', () => {
 
     // The notice stays until the action has worked (MYK9-2359).
     expect(toast.dismiss).not.toHaveBeenCalled();
-    expect(retryFailedMutationMock).toHaveBeenCalledWith('mut-1');
+    expect(retryFailedMutationMock).toHaveBeenCalledWith('mut-1', expect.any(AbortSignal));
     await vi.waitFor(() => expect(toast.dismiss).toHaveBeenCalledWith('sync-failed:mut-1'));
   });
 
@@ -441,13 +441,13 @@ describe('ReplicationSyncProvider — replication:sync-failed listener', () => {
         lastNotice().options.action!.props.onClick();
       });
       await vi.waitFor(() => expect(retryFailedMutationMock).toHaveBeenCalledTimes(2));
-      expect(retryFailedMutationMock).toHaveBeenCalledWith('mut-1');
-      expect(retryFailedMutationMock).toHaveBeenCalledWith('mut-3');
-      expect(retryFailedMutationMock).not.toHaveBeenCalledWith('mut-2');
+      expect(retryFailedMutationMock).toHaveBeenCalledWith('mut-1', expect.any(AbortSignal));
+      expect(retryFailedMutationMock).toHaveBeenCalledWith('mut-3', expect.any(AbortSignal));
+      expect(retryFailedMutationMock).not.toHaveBeenCalledWith('mut-2', expect.anything());
     });
   });
 
-  it('Try again and Discard are both off while either runs, and back on if it fails (MYK9-2359)', async () => {
+  it('Try again is off while it runs but Discard stays on, and Try again comes back if it fails (MYK9-2359, MYK9-2609)', async () => {
     let failRetry: (err: Error) => void = () => {};
     retryFailedMutationMock.mockImplementationOnce(
       () =>
@@ -475,7 +475,8 @@ describe('ReplicationSyncProvider — replication:sync-failed listener', () => {
       tryAgain.click();
     });
     expect(tryAgain.disabled).toBe(true);
-    expect(discard.disabled).toBe(true);
+    // MYK9-2609: a pending Try again never holds Discard.
+    expect(discard.disabled).toBe(false);
 
     await act(async () => {
       failRetry(new Error('offline'));
@@ -483,6 +484,44 @@ describe('ReplicationSyncProvider — replication:sync-failed listener', () => {
     await vi.waitFor(() => expect(tryAgain.disabled).toBe(false));
     expect(discard.disabled).toBe(false);
     expect(toast.dismiss).not.toHaveBeenCalledWith('sync-failed:mut-1');
+  });
+
+  it('Discard pressed during a stalled Try again cancels it and closes the notice (MYK9-2609)', async () => {
+    let retrySignal: AbortSignal | undefined;
+    retryFailedMutationMock.mockImplementationOnce(
+      (_id: string, signal: AbortSignal) =>
+        new Promise<void>((_resolve, reject) => {
+          retrySignal = signal;
+          signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+        })
+    );
+    renderProvider();
+    act(() => {
+      dispatchSyncFailed();
+    });
+    const options = vi.mocked(toast.error).mock.calls[0]?.[1] as ToastOptions;
+    const notice = render(
+      <>
+        {options.action}
+        {options.cancel}
+      </>
+    );
+    const tryAgain = notice.getByRole('button', { name: 'Try again' }) as HTMLButtonElement;
+    const discard = notice.getByRole('button', { name: 'Discard' }) as HTMLButtonElement;
+
+    act(() => {
+      tryAgain.click();
+    });
+    await act(async () => {
+      discard.click();
+    });
+
+    await vi.waitFor(() => expect(toast.dismiss).toHaveBeenCalledWith('sync-failed:mut-1'));
+    expect(retrySignal?.aborted).toBe(true);
+    expect(discardFailedMutationMock).toHaveBeenCalledWith('mut-1');
+    // The cancelled Try again leaves the notice to Discard: no "can't reach" message.
+    expect(vi.mocked(toast.error)).toHaveBeenCalledTimes(1);
+    expect(tryAgain.disabled).toBe(false);
   });
 
   it('a Discard that fails keeps the notice open (MYK9-2359)', async () => {

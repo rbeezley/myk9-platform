@@ -5,7 +5,6 @@ import { toFormMoneyRead } from './formMoneyRead';
 function form(overrides: Record<string, unknown> = {}) {
   return {
     form_id: 'form-1',
-    entry_id: null,
     confirmation_number: null,
     payer_id: null,
     payer_name: null,
@@ -33,7 +32,7 @@ function payload(overrides: Record<string, unknown> = {}) {
     forms: [form()],
     unmatched_refund_cents: 0,
     service_fee_refunded_cents: 0,
-    formless_desk_entry_ids: [],
+    formless_entry_ids: [],
     ...overrides,
   };
 }
@@ -44,7 +43,6 @@ describe('toFormMoneyRead (MYK9-2710)', () => {
     expect(read.rows).toHaveLength(1);
     expect(read.rows[0]).toMatchObject({
       formId: 'form-1',
-      entryId: null,
       confirmationNumber: null,
       payerName: null,
       entryIds: [],
@@ -56,7 +54,6 @@ describe('toFormMoneyRead (MYK9-2710)', () => {
     expect(read.rows).toHaveLength(2);
     expect(read.rows[1]).toMatchObject({
       formId: null,
-      entryId: null,
       cardOrderRefundedCents: 500,
     });
     expect(buildFormMoneySummary(read.rows)).toMatchObject({ collected: 30, refunded: 5, net: 25 });
@@ -71,12 +68,12 @@ describe('toFormMoneyRead (MYK9-2710)', () => {
     expect(online).toMatchObject({ net: -5, forms: 0 });
   });
 
-  it('keeps the service-fee refund and old formless entries apart from the forms', () => {
+  it('keeps the service-fee refund and entries with no form apart from the forms', () => {
     const read = toFormMoneyRead(
-      payload({ service_fee_refunded_cents: 200, formless_desk_entry_ids: ['old-1'] })
+      payload({ service_fee_refunded_cents: 200, formless_entry_ids: ['old-1'] })
     );
     expect(read.serviceFeeRefundedCents).toBe(200);
-    expect(read.formlessDeskEntryIds).toEqual(['old-1']);
+    expect(read.formlessEntryIds).toEqual(['old-1']);
     expect(buildFormMoneySummary(read.rows).net).toBe(30);
   });
 
@@ -85,13 +82,13 @@ describe('toFormMoneyRead (MYK9-2710)', () => {
     ['no forms list', { ...payload(), forms: undefined }],
     ['a non-text payer_name', payload({ forms: [form({ payer_name: 7 })] })],
     ['a null entry list', payload({ forms: [form({ entry_ids: null })] })],
-    ['a form with neither id', payload({ forms: [form({ form_id: null })] })],
+    ['a form with no form id', payload({ forms: [form({ form_id: null })] })],
     ['a non-integer total', payload({ unmatched_refund_cents: 1.5 })],
     ['a missing form amount', payload({ forms: [form({ owed_cents: undefined })] })],
     ['a null form amount', payload({ forms: [form({ card_held_cents: null })] })],
     ['a boolean form amount', payload({ forms: [form({ desk_cash_cents: false })] })],
     ['a blank form amount', payload({ forms: [form({ outstanding_cents: '' })] })],
-    ['a missing formless list', { ...payload(), formless_desk_entry_ids: undefined }],
+    ['a missing formless list', { ...payload(), formless_entry_ids: undefined }],
   ])('refuses %s instead of printing $0', (_label, value) => {
     expect(() => toFormMoneyRead(value)).toThrow(/financial_report_forms returned/);
   });

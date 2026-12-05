@@ -2,8 +2,8 @@
 -- Behavioural contract for 20261205031900_myk9_2710_financial_report_forms.sql.
 -- Plan: docs/plan-financial-report-ledger.md (owner decisions 1-8, 2026-12-05).
 --
--- One jsonb payload: forms (one object per entry form, and one per card entry with no form
--- yet), unmatched_refund_cents, service_fee_refunded_cents and formless_desk_entry_ids. Desk money comes from the
+-- One jsonb payload: forms (one object per entry form), unmatched_refund_cents,
+-- service_fee_refunded_cents and formless_entry_ids. Desk money comes from the
 -- form's ledger (show_payments) by method, checked against the form's paid_amount -
 -- refund_amount; card money from the entries settled Stripe orders list; owed is the form's
 -- total; outstanding is owed less money received, floored at zero per form.
@@ -18,8 +18,7 @@
 --   G  card, partial Stripe refund: collected 60, refunded 10;
 --   H  card, full Stripe refund (order 'refunded'): collected 30, refunded 30, order refund 30;
 --   I  a deleted card-paid entry is still collected;
---   J  a card entry with no form yet is its own row; its payer is unknown, even though the
---      checkout stored a handler on it;
+--   J  a card entry with no form yet is listed in formless_entry_ids, with no row and no money;
 --   K  "Paid in Full: Online" is flagged, with no amount invented, and is not outstanding;
 --   L  payment, a refund on a later date, then Payment Due: every desk figure is 0;
 --   M  partial payment: $20 on $60 reads $40 outstanding;
@@ -31,7 +30,7 @@
 --      $5 more refunded in the dashboard: each form keeps its own stamp, and the $5 is
 --      returned apart (unmatched_refund_cents), given to no form;
 --   S  an old desk entry with no form and ledger rows: its id is listed in
---      formless_desk_entry_ids, and its money is in no form;
+--      formless_entry_ids, and its money is in no form;
 --   T  a form with no entries reads zero, with an empty entry list;
 --   U  a $30 entry charged with a $2 service fee, fully refunded in the dashboard: the form
 --      reads $30 collected, $30 refunded, $0 held; the $2 is service_fee_refunded_cents.
@@ -41,12 +40,16 @@
 --   W  an old order marked refunded with no refund amount and no stamp ($30 + $2 fee): the
 --      form reads $30 refunded, $0 held; the $2 joins service_fee_refunded_cents;
 --   X  a group payment (no ledger row) and a refund with no method: one figure, +20;
---   Y  card entries with no form that are comped, or marked refunded, owe nothing;
+--   Y  card entries with no form, comped or marked refunded, are listed the same way;
 --   Z  a refunded order that is not for entries is not an entry or service-fee refund;
 --   R  an old card order with no show_id counts when every entry it lists is this show's;
---   LINK a form or card order of this show linked to another show's entry fails the read.
+--   LINK a link the read cannot trust fails it (23514), from either side: a form holding
+--      another show's entry; an entry on another show's form; an order of this show listing
+--      another show's entry; another show's order listing this show's entry; an order
+--      naming another show's form; an entry listed by two orders; an order listing an entry
+--      with no recorded fee; an order mixing entries with and without a form.
 -- Codex rounds 1 and 2 (PR #4851): K, P, Q, S, T, U, the held figure on G and H, J's handler.
--- Codex rounds 1-3 (PR #4855): V-Z, R, LINK. Trial and per-method splits dropped (owner, 2026-12-05).
+-- Codex rounds 1-4 (PR #4855): V-Z, R, LINK; J and Y listed, not accounted (round 4). Trial and per-method splits dropped (owner, 2026-12-05).
 --
 --   psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f supabase/tests/myk9_2710_financial_report_forms_test.sql
 -- All fixtures roll back.
@@ -329,7 +332,7 @@ CREATE TEMP TABLE t2710_rows ON COMMIT DROP AS
 SELECT r.*
   FROM t2710_payload t,
        jsonb_to_recordset(t.p->'forms') AS r(
-         form_id uuid, entry_id uuid, confirmation_number text, payer_id uuid, payer_name text,
+         form_id uuid, confirmation_number text, payer_id uuid, payer_name text,
          payment_status text, payment_method text, entry_ids uuid[],
          owed_cents bigint, desk_paid_cents bigint, desk_refunded_cents bigint,
          desk_cash_cents bigint, desk_check_cents bigint, desk_no_method_cents bigint,
@@ -397,10 +400,9 @@ SELECT 'Q, U and W refunds no form owns are returned apart',
 INSERT INTO t2710_expect
 SELECT 'S an old desk entry with no form is named, and its money is in no form',
        (SELECT format('listed=%s in_forms=%s',
-                      t.p->'formless_desk_entry_ids' ? '00000000-0000-0000-0000-000002710202',
+                      t.p->'formless_entry_ids' ? '00000000-0000-0000-0000-000002710202',
                       EXISTS (SELECT 1 FROM t2710_rows r
-                               WHERE r.entry_id = '00000000-0000-0000-0000-000002710202'
-                                  OR r.entry_ids @> ARRAY['00000000-0000-0000-0000-000002710202'::uuid]))
+                               WHERE r.entry_ids @> ARRAY['00000000-0000-0000-0000-000002710202'::uuid]))
           FROM t2710_payload t),
        'listed=t in_forms=f';
 
@@ -411,15 +413,20 @@ SELECT 'U service fee refund is not taken from the form', pg_temp.f2710('ae'),
        'owed=3000 cash=0 check=0 nomethod=0 card=3000/0/3000 held=0 out=3000 online=f payer=Payer ae';
 
 INSERT INTO t2710_expect
-SELECT 'J a card entry with no form is its own row',
-       (SELECT format('form=%s entry=%s card=%s owed=%s out=%s payer=%s', r.form_id, r.entry_id,
-                      r.card_collected_cents, r.owed_cents, r.outstanding_cents,
-                      COALESCE(r.payer_name, '-'))
-          FROM t2710_rows r WHERE r.entry_id = '00000000-0000-0000-0000-000002710201'),
-       'form= entry=00000000-0000-0000-0000-000002710201 card=3000 owed=3000 out=0 payer=-';
+SELECT 'J and Y card entries with no form are listed, with no row',
+       (SELECT format('listed=%s,%s,%s in_forms=%s',
+                      t.p->'formless_entry_ids' ? '00000000-0000-0000-0000-000002710201',
+                      t.p->'formless_entry_ids' ? '00000000-0000-0000-0000-000002710203',
+                      t.p->'formless_entry_ids' ? '00000000-0000-0000-0000-000002710204',
+                      EXISTS (SELECT 1 FROM t2710_rows r
+                               WHERE r.entry_ids && ARRAY['00000000-0000-0000-0000-000002710201',
+                                                         '00000000-0000-0000-0000-000002710203',
+                                                         '00000000-0000-0000-0000-000002710204']::uuid[]))
+          FROM t2710_payload t),
+       'listed=t,t,t in_forms=f';
 
 INSERT INTO t2710_expect
-SELECT 'N only this show''s forms', (SELECT count(*)::text FROM t2710_rows), '24';
+SELECT 'N only this show''s forms', (SELECT count(*)::text FROM t2710_rows), '21';
 
 INSERT INTO t2710_expect
 SELECT 'R an old card order with no show is this show''s when its entries are',
@@ -432,41 +439,56 @@ INSERT INTO t2710_expect VALUES
   ('W an old refunded order with no amount reads as refunded', pg_temp.f2710('ba'),
    'owed=3000 cash=0 check=0 nomethod=0 card=3000/0/3000 held=0 out=3000 online=f payer=Payer ba'),
   ('X a group payment and a refund with no method read as one figure', pg_temp.f2710('bb'),
-   'owed=0 cash=0 check=0 nomethod=2000 card=0/0/0 held=0 out=0 online=f payer=Payer bb'),
-  ('Y a comped card entry with no form owes nothing',
-   (SELECT format('owed=%s out=%s', owed_cents, outstanding_cents) FROM t2710_rows
-     WHERE entry_id = '00000000-0000-0000-0000-000002710203'), 'owed=0 out=0'),
-  ('Y a refunded card entry with no form owes nothing',
-   (SELECT format('owed=%s out=%s', owed_cents, outstanding_cents) FROM t2710_rows
-     WHERE entry_id = '00000000-0000-0000-0000-000002710204'), 'owed=0 out=0');
+   'owed=0 cash=0 check=0 nomethod=2000 card=0/0/0 held=0 out=0 online=f payer=Payer bb');
 
 INSERT INTO t2710_expect
 SELECT 'N entry ids per form', (SELECT cardinality(r.entry_ids)::text FROM t2710_rows r
                                  WHERE r.form_id = '00000000-0000-0000-0000-0000027101a0'), '2';
 
--- LINK. A form of this show holding another show's entry fails the read; so does this
--- show's card order listing one. Each change is undone by the block's own rollback.
--- Run as the owner so the fixture edits pass; the secretary's claim is still set.
-DO $$
+-- LINK. Each change below is made and undone inside its own block; the read must fail with
+-- 23514. Run as the owner so the fixture edits pass; the secretary's claim is still set.
+CREATE OR REPLACE FUNCTION pg_temp.f2710_link(p_label text, p_change text) RETURNS void
+LANGUAGE plpgsql AS $$
 BEGIN
   BEGIN
-    UPDATE public.entries SET registration_id = '00000000-0000-0000-0000-00000271010a'
-     WHERE id = '00000000-0000-0000-0000-0000027102f1';
+    EXECUTE p_change;
     PERFORM public.financial_report_forms('00000000-0000-0000-0000-000002710011');
-    INSERT INTO t2710_expect VALUES ('LINK a form holding another show''s entry', 'read', 'refused');
-  EXCEPTION WHEN check_violation THEN
-    INSERT INTO t2710_expect VALUES ('LINK a form holding another show''s entry', 'refused', 'refused');
-  END;
-  BEGIN
-    UPDATE public.stripe_orders
-       SET entry_ids = entry_ids || '00000000-0000-0000-0000-0000027102f1'::uuid
-     WHERE id = '00000000-0000-0000-0000-000002710305';
-    PERFORM public.financial_report_forms('00000000-0000-0000-0000-000002710011');
-    INSERT INTO t2710_expect VALUES ('LINK an order listing another show''s entry', 'read', 'refused');
-  EXCEPTION WHEN check_violation THEN
-    INSERT INTO t2710_expect VALUES ('LINK an order listing another show''s entry', 'refused', 'refused');
+    RAISE EXCEPTION 'read' USING ERRCODE = 'P2710';
+  EXCEPTION
+    WHEN check_violation THEN
+      INSERT INTO t2710_expect VALUES (p_label, 'refused', 'refused');
+    WHEN SQLSTATE 'P2710' THEN
+      INSERT INTO t2710_expect VALUES (p_label, 'read', 'refused');
   END;
 END $$;
+
+SELECT pg_temp.f2710_link('LINK a form holding another show''s entry',
+  $q$UPDATE public.entries SET registration_id = '00000000-0000-0000-0000-00000271010a'
+      WHERE id = '00000000-0000-0000-0000-0000027102f1'$q$);
+SELECT pg_temp.f2710_link('LINK an entry of this show on another show''s form',
+  $q$UPDATE public.entries SET registration_id = '00000000-0000-0000-0000-0000027101ff'
+      WHERE id = '00000000-0000-0000-0000-000002710261'$q$);
+SELECT pg_temp.f2710_link('LINK an order of this show listing another show''s entry',
+  $q$UPDATE public.stripe_orders
+        SET entry_ids = entry_ids || '00000000-0000-0000-0000-0000027102f1'::uuid
+      WHERE id = '00000000-0000-0000-0000-000002710305'$q$);
+SELECT pg_temp.f2710_link('LINK another show''s order listing this show''s entry',
+  $q$UPDATE public.stripe_orders SET show_id = '00000000-0000-0000-0000-000002710012'
+      WHERE id = '00000000-0000-0000-0000-000002710305'$q$);
+SELECT pg_temp.f2710_link('LINK an order naming another show''s form',
+  $q$UPDATE public.stripe_orders SET enrollment_id = '00000000-0000-0000-0000-0000027101ff'
+      WHERE id = '00000000-0000-0000-0000-000002710305'$q$);
+SELECT pg_temp.f2710_link('LINK an entry listed by two orders',
+  $q$UPDATE public.stripe_orders
+        SET entry_ids = entry_ids || '00000000-0000-0000-0000-000002710275'::uuid
+      WHERE id = '00000000-0000-0000-0000-000002710301'$q$);
+SELECT pg_temp.f2710_link('LINK an order listing an entry with no recorded fee',
+  $q$UPDATE public.entries SET entry_fee = NULL
+      WHERE id = '00000000-0000-0000-0000-000002710275'$q$);
+SELECT pg_temp.f2710_link('LINK an order mixing entries with and without a form',
+  $q$UPDATE public.stripe_orders
+        SET entry_ids = entry_ids || '00000000-0000-0000-0000-000002710201'::uuid
+      WHERE id = '00000000-0000-0000-0000-000002710305'$q$);
 
 -- O. An exhibitor of no office is refused; anon cannot execute.
 SET LOCAL ROLE authenticated;

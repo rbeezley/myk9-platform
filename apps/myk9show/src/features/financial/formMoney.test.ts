@@ -12,7 +12,6 @@ import {
 function raw(overrides: Partial<FinancialReportFormRowRaw> = {}): FinancialReportFormRowRaw {
   return {
     form_id: 'form-1',
-    entry_id: null,
     confirmation_number: 'MK9-000001',
     payer_id: 'person-1',
     payer_name: 'Pat Payer',
@@ -221,10 +220,9 @@ describe('buildFormMoneySummary', () => {
 });
 
 describe('indexFormMoneyByEntry', () => {
-  it('finds the form for an entry, and a formless entry its own row', () => {
-    const formless = row({ form_id: null, entry_id: 'lone', entry_ids: ['lone'] });
-    const index = indexFormMoneyByEntry([partRefund, formless]);
+  it('finds the form for an entry, and nothing for an entry on no form', () => {
+    const index = indexFormMoneyByEntry([partRefund]);
     expect(index.get('e1')).toBe(partRefund);
-    expect(index.get('lone')).toBe(formless);
+    expect(index.get('lone')).toBeUndefined();
   });
 });

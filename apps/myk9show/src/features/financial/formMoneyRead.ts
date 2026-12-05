@@ -7,23 +7,24 @@ import { toFormMoneyRow, type FinancialReportFormRowRaw, type FormMoneyRow } fro
  * instead of printing $0.
  */
 export interface FormMoneyRead {
-  /** One row per entry form (and per card entry with no form yet). */
+  /** One row per entry form, and the row of Stripe refunds no form owns (formId null). */
   rows: FormMoneyRow[];
   /**
    * Stripe dashboard refunds of entry fees on an order spanning forms that no entry stamp
-   * accounts for. Whose they are is not known, so they are a row of their own with no form,
-   * no entry and no payer, which every total includes.
+   * accounts for. Whose they are is not known, so they are a row of their own with no form
+   * and no payer, which every total includes.
    */
   unmatchedRefundCents: number;
   /** Refunded beyond the entry fees (the service fee). Never part of entry money. */
   serviceFeeRefundedCents: number;
-  /** Old entries with no form and no card order. Their money is in no row: never inferred. */
-  formlessDeskEntryIds: string[];
+  /**
+   * Entries with no form (old desk late entries, and card entries whose form was not made).
+   * Their money, desk or card, is in no row: never accounted for.
+   */
+  formlessEntryIds: string[];
 }
 
 const TEXT_FIELDS = [
-  'form_id',
-  'entry_id',
   'confirmation_number',
   'payer_id',
   'payer_name',
@@ -62,9 +63,7 @@ function toRaw(form: unknown, index: number): FinancialReportFormRowRaw {
   if (typeof form.marked_paid_online !== 'boolean') {
     broken(`a non-boolean marked_paid_online (forms[${index}])`);
   }
-  if (form.form_id === null && form.entry_id === null) {
-    broken(`a form with neither a form id nor an entry id (forms[${index}])`);
-  }
+  if (typeof form.form_id !== 'string') broken(`a form with no form_id (forms[${index}])`);
   return form as unknown as FinancialReportFormRowRaw;
 }
 
@@ -72,7 +71,6 @@ function toRaw(form: unknown, index: number): FinancialReportFormRowRaw {
 function unmatchedRefundRow(cents: number): FormMoneyRow {
   return toFormMoneyRow({
     form_id: null,
-    entry_id: null,
     confirmation_number: null,
     payer_id: null,
     payer_name: null,
@@ -100,10 +98,10 @@ export function toFormMoneyRead(payload: unknown): FormMoneyRead {
   if (!Array.isArray(forms)) broken('no forms list');
   const unmatchedRefundCents = readCents(payload, 'unmatched_refund_cents');
   const serviceFeeRefundedCents = readCents(payload, 'service_fee_refunded_cents');
-  const formlessDeskEntryIds = payload.formless_desk_entry_ids;
-  if (!isStringList(formlessDeskEntryIds)) broken('no formless_desk_entry_ids list');
+  const formlessEntryIds = payload.formless_entry_ids;
+  if (!isStringList(formlessEntryIds)) broken('no formless_entry_ids list');
 
   const rows = forms.map((form, index) => toFormMoneyRow(toRaw(form, index)));
   if (unmatchedRefundCents > 0) rows.push(unmatchedRefundRow(unmatchedRefundCents));
-  return { rows, unmatchedRefundCents, serviceFeeRefundedCents, formlessDeskEntryIds };
+  return { rows, unmatchedRefundCents, serviceFeeRefundedCents, formlessEntryIds };
 }

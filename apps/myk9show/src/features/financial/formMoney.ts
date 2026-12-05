@@ -20,7 +20,6 @@
 /** One object of `financial_report_forms`'s `forms` list (see formMoneyRead.ts). */
 export interface FinancialReportFormRowRaw {
   form_id: string | null;
-  entry_id: string | null;
   confirmation_number: string | null;
   payer_id: string | null;
   payer_name: string | null;
@@ -42,9 +41,8 @@ export interface FinancialReportFormRowRaw {
 }
 
 export interface FormMoneyRow {
-  /** The entry form, or null for an entry with no form (then `entryId` is set). */
+  /** The entry form; null only on the row of Stripe refunds no form owns. */
   formId: string | null;
-  entryId: string | null;
   confirmationNumber: string | null;
   payerId: string | null;
   payerName: string | null;
@@ -89,7 +87,6 @@ function cents(value: unknown, column: string): number {
 export function toFormMoneyRow(raw: FinancialReportFormRowRaw): FormMoneyRow {
   return {
     formId: raw.form_id,
-    entryId: raw.entry_id,
     confirmationNumber: raw.confirmation_number,
     payerId: raw.payer_id,
     payerName: raw.payer_name,
@@ -175,11 +172,11 @@ const METHOD_ORDER: FormMoneyMethodKey[] = [
 ];
 
 /**
- * A row that is a form, or a card entry with no form. The row of Stripe refunds no form owns
- * has neither: its money counts in every total, but it is not a form.
+ * A row that is an entry form. The row of Stripe refunds no form owns is not: its money counts
+ * in every total, but it is not a form.
  */
 function isForm(row: FormMoneyRow): boolean {
-  return row.formId !== null || row.entryId !== null;
+  return row.formId !== null;
 }
 
 /** Each form's net per method, in cents. "Marked paid online" carries no amount. */
@@ -253,7 +250,6 @@ export function indexFormMoneyByEntry(rows: FormMoneyRow[]): Map<string, FormMon
   const byEntry = new Map<string, FormMoneyRow>();
   for (const row of rows) {
     for (const entryId of row.entryIds) byEntry.set(entryId, row);
-    if (row.entryId) byEntry.set(row.entryId, row);
   }
   return byEntry;
 }

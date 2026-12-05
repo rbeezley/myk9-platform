@@ -118,4 +118,9 @@ describe('desk choices in the Payment Method list (MYK9-1822)', () => {
     expect(screen.queryByText(/Add to Waitlist/i)).toBeNull();
     expect(screen.queryByText(/Reason for Status Change/i)).toBeNull();
   });
+
+  it('has no "Change the total" control on the default path', () => {
+    renderStep();
+    expect(screen.queryByLabelText(/Change the total/i)).toBeNull();
+  });
 });

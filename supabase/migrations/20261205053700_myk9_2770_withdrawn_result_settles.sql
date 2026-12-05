@@ -11,7 +11,10 @@
 --   refresh_class_scoring_state         accounted count (class completion)
 --                                       copied from 20261017014900
 --   handle_entry_scoring_state_change   the unscore-reopen filter skips a
---                                       settled dog; copied from 20261011003700
+--                                       settled dog, and clearing a Withdrawn
+--                                       result reopens a manual Complete class
+--                                       like a score reset; copied from
+--                                       20261011003700
 --   ringside_complete_stale_class       the stale-class set must match the
 --                                       client's isRunnableEntry, or the RPC
 --                                       answers 'changed'; copied from
@@ -292,7 +295,9 @@ BEGIN
      AND NEW.result_status IS DISTINCT FROM 'excused'
      AND NEW.result_status IS DISTINCT FROM 'disqualified'
      AND NEW.result_status IS DISTINCT FROM 'withdrawn'
-     AND OLD.is_scored = true
+     -- MYK9-2770: clearing a recorded Withdrawn result also puts the dog back
+     -- in line, so it reopens like a score reset (accounted -> owed a run).
+     AND (OLD.is_scored = true OR OLD.result_status = 'withdrawn')
      AND NEW.is_scored IS DISTINCT FROM true THEN
     UPDATE public.classes
     SET

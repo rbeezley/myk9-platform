@@ -59,8 +59,6 @@ export function replicatedToEntry(replicated: ReplicatedEntry): SyncableShowEntr
     // dropping it here made every exhibitor row read "waiting" (MYK9-992).
     ...(checkIn && isCheckInStatus(checkIn) ? { checkInStatus: checkIn } : {}),
     ...(competitionData ? { competitionData } : {}),
-    // The running line reads it, scored or not (MYK9-2770).
-    ...(resultStatus && resultStatus !== 'pending' ? { resultStatus } : {}),
     registrationData: {
       submittedAt: replicated.submittedAt || new Date().toISOString(),
       handler: replicated.handler || '',

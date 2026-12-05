@@ -4,7 +4,8 @@
 --   A. refresh_class_scoring_state: a class whose only unscored dog has a
 --      withdrawn result is complete.
 --   B. handle_entry_scoring_state_change: clearing a score on a dog with a
---      withdrawn result does not reopen a class completed by hand.
+--      withdrawn result does not reopen a class completed by hand; clearing
+--      the withdrawn result itself does.
 --   C. private.run_order_line_state: a withdrawn result is out of line.
 --   D. ringside_complete_stale_class: the stale set leaves a withdrawn-result
 --      dog out (so it matches the client's isRunnableEntry) and does not mark
@@ -122,6 +123,22 @@ begin
     raise exception 'FAIL B the manual Complete class reopened (% / %)', v_status, v_source;
   end if;
   raise notice 'PASS B unscoring a withdrawn-result dog does not reopen a manual Complete class';
+
+  -- B2. Clearing the Withdrawn result itself puts the dog back in line: the
+  -- class reopens, as a score reset does (MYK9-1086).
+  update public.entries set result_status = 'pending'
+   where id = '00000000-0000-0000-0000-000002770133';
+  select status_source into v_source
+    from public.classes where id = '00000000-0000-0000-0000-000002770022';
+  if v_source is distinct from 'derived' then
+    raise exception 'FAIL B2 clearing a withdrawn result left the class %', v_source;
+  end if;
+  select status into v_status
+    from public.classes where id = '00000000-0000-0000-0000-000002770022';
+  if v_status is not distinct from 'completed' then
+    raise exception 'FAIL B2 the class is still completed with a dog owed a run';
+  end if;
+  raise notice 'PASS B2 clearing a withdrawn result reopens a manual Complete class (status=%)', v_status;
 end $$;
 
 -- C. The running line's one SQL verdict.

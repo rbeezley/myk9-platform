@@ -4,7 +4,11 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { UNDO_CLOCK_TICK_MS, startUndoToastClock } from './undoToastClock';
+import {
+  UNDO_CLOCK_TICK_MS,
+  startUndoToastClock,
+  stopAllUndoToastClocksForTests,
+} from './undoToastClock';
 
 let now = 0;
 let tick: (() => void) | null = null;
@@ -31,6 +35,20 @@ function runFor(ms: number) {
     tick?.();
   }
 }
+
+describe('stopAllUndoToastClocksForTests (MYK9-2807)', () => {
+  it('stops every running clock, so none expires into a later test file', () => {
+    const onExpire = vi.fn();
+    startUndoToastClock({ toastClass: 'no-such-toast', windowMs: 8000, onExpire });
+    startUndoToastClock({ toastClass: 'no-such-toast-2', windowMs: 8000, onExpire });
+
+    expect(stopAllUndoToastClocksForTests()).toBe(2);
+    expect(stopAllUndoToastClocksForTests()).toBe(0);
+    runFor(9000);
+
+    expect(onExpire).not.toHaveBeenCalled();
+  });
+});
 
 describe('startUndoToastClock', () => {
   it('expires once the window has passed on an awake page', () => {

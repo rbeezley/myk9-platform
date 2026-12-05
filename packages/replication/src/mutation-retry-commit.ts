@@ -76,7 +76,10 @@ export async function deleteIfStillFailed(
     tx.onabort = () => reject(tx.error ?? new Error('Discard transaction aborted'));
     const read = failedStore.get(mutationId);
     read.onsuccess = () => {
-      if (read.result) {
+      const failed = read.result as PendingMutation | undefined;
+      if (failed) {
+        // Someone else's write is not this Discard's to remove.
+        if (failed.authUserId !== authUserId) return;
         result = 'discarded';
         failedStore.delete(mutationId);
         return;

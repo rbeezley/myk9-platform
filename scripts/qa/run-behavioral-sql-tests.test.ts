@@ -77,6 +77,7 @@ const launchCriticalSqlTests = [
   'myk9_1634_submission_status_test.sql',
   'myk9_1637_card_money_received_test.sql',
   'myk9_1961_refunded_fee_not_owed_test.sql',
+  'myk9_2710_financial_report_forms_test.sql',
   'myk9_1966_desk_addon_onto_held_money_test.sql',
   'myk9_2520_desk_payment_refusal_test.sql',
   'myk9_1930_late_entry_gets_form_test.sql',

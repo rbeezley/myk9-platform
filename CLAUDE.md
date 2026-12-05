@@ -170,11 +170,11 @@ Single-context — root `CONTEXT.md` + `docs/adr/`, extended with `docs/INTENT.m
 
 When I correct you or you catch yourself making a mistake, before continuing, guard the lesson in this order:
 
-1. **Build the check** in the same change when it is small (a lint, a test, a hook rule). The program is the guard; no LESSONS line.
+1. **Build the check** in the same change when it is small: a test or lint in required CI, or an unavoidable hook. The program is the guard; the narrative in `docs/lessons/README.md` names it, and no LESSONS line is added.
 2. Otherwise **file the check** as a Linear issue, add a one-line rule under LESSONS, and make its Guard `MYK9-<n> (check not built yet)`. Retire the line when the check lands.
-3. **`human-only: <why>`** only when no check is possible, with a LESSONS line. The why names the check considered and why it fails, as `tsc-solution-tsconfig` does: "the hook rule for it was dropped as too fragile to parse from a command line."
+3. **`human-only: <why>`** only when no check is possible, with a LESSONS line. The why names the check considered and why it fails, as `tsc-solution-tsconfig`'s does: the hook rule for it was dropped as too fragile to parse from a command line.
 
-Every lesson's narrative in `docs/lessons/README.md` carries one `**Guard:**` line; `lessonGuards.test.ts` fails without it.
+Every narrative a LESSONS or skill pointer names carries one `**Guard:**` line; `lessonGuards.test.ts` fails without it.
 
 A LESSON may be **retired** once the trap is structurally impossible — a guard, test, lint rule, or type now catches it, or the code path no longer exists. Delete the line and cite the PR that made it unreachable in the commit message. LESSONS is for traps only a human could have known about; anything a check already enforces is noise.
 

@@ -304,7 +304,7 @@ Both are the same shape: the test's setup never reaches the condition the guard 
 
 ## tsc-solution-tsconfig
 
-**Guard:** human-only: a tool behavior; the typecheck commands already exist and the trap is choosing the wrong one
+**Guard:** human-only: the trap is choosing the wrong typecheck command, and the hook rule that would refuse it was dropped as too fragile to parse from a command line (MYK9-2660)
 
 **`tsc --noEmit -p tsconfig.json` typechecks NOTHING in `apps/myk9show` and exits 0.** That file is solution-style — `"files": []` plus `references` to `tsconfig.app.json` and `tsconfig.node.json` — so pointing `-p` at it compiles an empty program and reports success without reading a source file; building references needs `--build`. It is a perfect silent pass: no output, exit 0, indistinguishable from a real clean run. On 2026-08-30 it certified three `TS2304: Cannot find name` errors in a change that `tsc -p tsconfig.app.json` rejected instantly, and earlier in the same session it passed an undefined identifier that only the TEST suite caught at runtime — which read as "types can't see JSX identifiers" when the truth was that nothing had been typechecked at all. Vitest transpiles without typechecking, so a green suite does not cover for it either. Use `pnpm typecheck` (turbo → the real projects) for the gate, and `pnpm --filter @myk9/show typecheck:app` for a fast scoped check (the same `tsconfig.app.json` program, run incrementally since MYK9-1482). Never `-p tsconfig.json`. The general shape: when a check is suspiciously fast and silent, verify it FAILS on a deliberate error before trusting that it passes.
 

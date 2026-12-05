@@ -15,7 +15,7 @@
  * Units: the read returns cents; everything here returns dollars.
  */
 
-/** One row of `financial_report_forms`, as PostgREST returns it. */
+/** One object of `financial_report_forms`'s `forms` list (see formMoneyRead.ts). */
 export interface FinancialReportFormRowRaw {
   form_id: string | null;
   entry_id: string | null;

@@ -16,23 +16,6 @@ export function resultsRowToLeftClass(row: ResultsClassRow): WhatIsLeftClass {
     // No stored status: the row's phase already says a class is cancelled.
     expectedCount: row.expectedCount,
     scoredCount: row.scoredCount,
-    ...resultsRowReleaseFacts(row),
-  };
-}
-
-/**
- * The release facts a row knows (MYK9-2810), shared by the Finish list and the close step so the
- * two read a row the same way. A class with no release record has `phase === 'release-unknown'`
- * (its `releasedAt` is null only because nothing was read): it carries no release fact, so it is
- * neither unposted nor posted. With the print history unreadable, a printed sheet looks unprinted:
- * only the posting stamp is passed, never the print or sign-off phase.
- */
-export function resultsRowReleaseFacts(
-  row: ResultsClassRow
-): Pick<WhatIsLeftClass, 'releasedAt' | 'phase' | 'takesJudgeSignOff' | 'judgeSignedOffAt'> {
-  if (row.phase === 'release-unknown') return {};
-  if (row.paperworkAvailable === false) return { releasedAt: row.releasedAt };
-  return {
     releasedAt: row.releasedAt,
     phase: row.phase,
     takesJudgeSignOff: row.takesJudgeSignOff,

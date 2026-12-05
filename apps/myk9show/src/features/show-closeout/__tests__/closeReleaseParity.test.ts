@@ -13,12 +13,7 @@ import { calculateResultsRowsLeft } from '../fromResultsRows';
 
 const RELEASED = '2026-11-01T20:00:00Z';
 
-function row(
-  id: string,
-  phase: ResultsClassPhase,
-  releasedAt: string | null,
-  overrides: Partial<ResultsClassRow> = {}
-): ResultsClassRow {
+function row(id: string, phase: ResultsClassPhase, releasedAt: string | null): ResultsClassRow {
   return fromAny<ResultsClassRow, unknown>({
     id,
     trialId: 't1',
@@ -30,7 +25,6 @@ function row(
     judgeSignedOffAt: null,
     takesJudgeSignOff: true,
     state: { classStatus: 'Completed' },
-    ...overrides,
   });
 }
 
@@ -87,49 +81,5 @@ describe('the close step reads the Finish list release data', () => {
   it('records every open Finish line in what the close step saves', () => {
     const openKeys = finish.lines.filter(line => line.open === true).map(line => line.key);
     expect(close.openLines.map(line => line.key)).toEqual(openKeys);
-  });
-});
-
-describe('the Finish list and the close step agree on facts the rows do not know', () => {
-  const lineKeys = ['unreleased', 'to-print', 'akc-judge-initials'];
-  const openOf = (lines: readonly { key: string; count: number | null; open: boolean | null }[]) =>
-    lines
-      .filter(line => lineKeys.includes(line.key) && line.open === true)
-      .map(line => ({ key: line.key, count: line.count }));
-  const closeOf = (rowsIn: ResultsClassRow[]) =>
-    buildCloseoutReadiness({
-      classes: rowsIn.map(r => ({
-        id: r.id,
-        trialId: 't1',
-        status: 'completed',
-        entryCount: 4,
-        scoredCount: 4,
-      })),
-      trials,
-      entries: [],
-      incidents: { reportableCount: 0, urgentCount: 0 },
-      submissions,
-      resultsRows: rowsIn,
-    });
-
-  it('reads a class with no release record as unknown in both, not as unposted', () => {
-    const set = [row('norecord', 'release-unknown', null), row('open', 'ready-to-release', null)];
-    const finish = calculateResultsRowsLeft(set, trials, { submissions });
-    expect(openOf(finish.lines)).toEqual([{ key: 'unreleased', count: 1 }]);
-    expect(openOf(finish.lines)).toEqual(
-      closeOf(set).openLines.filter(line => lineKeys.includes(line.key))
-    );
-  });
-
-  it('reads print and initials as unknown in both while the print history is unreadable', () => {
-    const set = [
-      row('printed', 'released', RELEASED, { paperworkAvailable: false }),
-      row('signed', 'needs-initials', RELEASED, { paperworkAvailable: false }),
-    ];
-    const finish = calculateResultsRowsLeft(set, trials, { submissions });
-    expect(openOf(finish.lines)).toEqual([]);
-    expect(openOf(finish.lines)).toEqual(
-      closeOf(set).openLines.filter(line => lineKeys.includes(line.key))
-    );
   });
 });

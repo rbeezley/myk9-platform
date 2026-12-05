@@ -39,6 +39,7 @@ import { CLASS_ROW_TEXT, classRowDisplay } from './classRowStatusText';
 import type { DayCheckInContext } from './dayCheckIn';
 import type { MyShowClass } from './groupEntriesByShow';
 import type { MyEntry } from './my-entries-types';
+import { findOwningDog, toDogEntryView } from './myEntryDogView';
 
 /**
  * Kinds of a class the dog has yet to run: the running order means something for these only. A
@@ -90,11 +91,6 @@ export interface MyShowClassRowProps {
   /** The class's judge, when known; nothing renders otherwise. */
   judgeName?: string | undefined;
   dogName: string;
-  /**
-   * The dog's own armband (MYK9-2776). Never the order's: `MyEntry.armband` mirrors the
-   * order's first dog, so a second dog's card and dialogs would carry the wrong number.
-   */
-  armband?: string | undefined;
   /** MYK9-1970: the class is scored on paper, so its running order carries the paper note. */
   onPaper?: boolean | undefined;
   /** The order that owns this class row — the dialogs and result card key off it. */
@@ -129,22 +125,19 @@ export interface MyShowClassRowProps {
 const NO_CLASS_IDS: ReadonlySet<string> = new Set();
 
 /**
- * The order seen as THIS dog's: the check-in dialog, its Pull toast and the result card name
- * the dog that ran. The order's own `dogName` / `armband` mirror its first dog (MYK9-2776).
+ * The order seen as the dog that owns this class row: the check-in dialog, its Pull toast and
+ * the result card name that dog and its armband. The order's own `dogName` / `armband` mirror
+ * its FIRST dog, so a second dog's card read the first dog's number (MYK9-2776).
  */
-function asDogOrder(
-  order: MyEntry | undefined,
-  dogName: string,
-  armband: string | undefined
-): MyEntry | undefined {
-  return order ? { ...order, dogName, armband } : undefined;
+function asDogOrder(order: MyEntry | undefined, classRowId: string): MyEntry | undefined {
+  const dog = order ? findOwningDog(order, classRowId) : undefined;
+  return order && dog ? toDogEntryView(order, dog) : order;
 }
 
 export const MyShowClassRow: React.FC<MyShowClassRowProps> = ({
   cls,
   judgeName,
   dogName,
-  armband,
   onPaper = false,
   order,
   refundNote,
@@ -161,7 +154,7 @@ export const MyShowClassRow: React.FC<MyShowClassRowProps> = ({
 }) => {
   const [requirementsOpen, setRequirementsOpen] = useState(false);
   const state = classRowDisplay(cls, checkInContext);
-  const dogOrder = asDogOrder(order, dogName, armband);
+  const dogOrder = asDogOrder(order, cls.id);
   const word = state.word;
 
   const when = [

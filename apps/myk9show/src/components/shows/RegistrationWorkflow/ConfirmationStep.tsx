@@ -392,6 +392,7 @@ export const ConfirmationStep: React.FC<ConfirmationStepProps> = ({
       {/* Secretary Management Tools */}
       <RegistrationManagementPanel
         allowManage={canManageThisShow}
+        show={show}
         registrationNumber={registrationNumber}
         selectedDogs={receiptSelectedDogs}
         classSelectionsCount={classSelectionsCount}

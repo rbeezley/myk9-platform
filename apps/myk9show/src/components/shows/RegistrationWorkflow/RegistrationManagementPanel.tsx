@@ -24,6 +24,7 @@ import {
 } from './ConfirmationStep.helpers';
 import { StatusBadge } from '@/components/status';
 import type { ArmbandAssignment } from './ConfirmationStep.types';
+import type { GuardShow } from '@/components/rbac/showStaffPermissions';
 
 interface RegistrationManagementPanelProps {
   registrationNumber: string;
@@ -40,6 +41,8 @@ interface RegistrationManagementPanelProps {
   onArmbandAssign?: ((dogId: string, armband: string) => void) | undefined;
   /** MYK9-2520: shown only to officials of this show's club. Defaults to false. */
   allowManage?: boolean | undefined;
+  /** MYK9-2634: the show this entry is for; `registration:manage_status` is checked against it. */
+  show?: GuardShow | undefined;
 }
 
 export const RegistrationManagementPanel: React.FC<RegistrationManagementPanelProps> = ({
@@ -56,6 +59,7 @@ export const RegistrationManagementPanel: React.FC<RegistrationManagementPanelPr
   onSendEmail,
   onStatusChange,
   onArmbandAssign,
+  show,
 }) => {
   const { dogs } = useDogStoreCompat();
   const [activeTab, setActiveTab] = useState('summary');
@@ -65,10 +69,10 @@ export const RegistrationManagementPanel: React.FC<RegistrationManagementPanelPr
     return armbandAssignments.find(a => a.dogId === dogId);
   };
 
-  if (!allowManage) return null;
+  if (!allowManage || !show) return null;
 
   return (
-    <PermissionGuard permission="registration:manage_status" showFallback={false}>
+    <PermissionGuard show={show} permission="registration:manage_status" showFallback={false}>
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Registration Management</CardTitle>

@@ -1,5 +1,5 @@
 import { HttpError } from '../_shared/http/responses.ts';
-import { applyActiveRoleValidity } from '../_shared/roleValidity.ts';
+import { assertShowStaff, type CallerRpcClient } from '../_shared/showStaffAuthz.ts';
 import {
   buildShowMessageEmailHtml,
   buildShowMessageEmailSubject,
@@ -11,8 +11,6 @@ import {
   ACCOUNT_PUSH_SUBSCRIPTION_SELECT,
   buildAccountPushTargets,
   buildGroupLabel,
-  CALLER_ROLE_SELECT,
-  callerRoleAuthorizesShow,
   mergePushTargetsBySubscriptionId,
   normalizeTargetType,
   resolveEmailAudience,
@@ -21,7 +19,6 @@ import {
   countPeopleReached,
   targetArmbands,
   uniqueAccountRecipients,
-  type CallerRoleSource,
   type EmailRecipient,
   type RingsideSessionSource,
   type TargetType,
@@ -143,6 +140,8 @@ export interface TargetedMessageHandlerContext {
   body: SendTargetedMessagePayload;
   user?: { id: string };
   supabase: TargetedMessageSupabaseClient;
+  /** Carries the caller's JWT; the show rule reads auth.uid(). */
+  callerClient: CallerRpcClient;
 }
 
 function subscriptionFromSession(row: RingsideSessionRow): PushSubscriptionRow | null {
@@ -268,7 +267,7 @@ export function createSendTargetedMessageHandler(deps: {
   sendPasscodePushes: SendPasscodePushes;
   sendShowMessageEmails?: SendShowMessageEmails;
 }) {
-  return async ({ body: payload, user, supabase }: TargetedMessageHandlerContext) => {
+  return async ({ body: payload, user, supabase, callerClient }: TargetedMessageHandlerContext) => {
     if (!user) throw new HttpError(401, 'Unauthorized');
 
     const showId = payload.show_id;
@@ -293,19 +292,11 @@ export function createSendTargetedMessageHandler(deps: {
 
     if (!show) throw new HttpError(404, 'Show not found');
 
-    const { data: callerRoles, error: callerRolesError } = await applyActiveRoleValidity(
-      supabase.from('user_roles').select(CALLER_ROLE_SELECT).eq('auth_user_id', user.id)
-    );
-
-    if (callerRolesError) throw new HttpError(500, 'Failed to verify sender role');
-
-    const canSendForShow = ((callerRoles ?? []) as CallerRoleSource[]).some(role =>
-      callerRoleAuthorizesShow(role, show)
-    );
-
-    if (!canSendForShow) {
-      throw new HttpError(403, 'Forbidden: secretary or admin role required');
-    }
+    // MYK9-2633: the server's show rule decides, so the show's club admin may send too.
+    await assertShowStaff(callerClient, show.id, {
+      forbidden: 'Forbidden: secretary or admin role required',
+      checkFailed: 'Failed to verify sender role',
+    });
 
     await assertClassBelongsToShow(supabase, payload.class_id, showId);
     const [entries, classInfo] = await Promise.all([

@@ -1,5 +1,5 @@
 import { HttpError } from '../_shared/http/responses.ts';
-import { applyActiveRoleValidity } from '../_shared/roleValidity.ts';
+import { assertShowStaff, type CallerRpcClient } from '../_shared/showStaffAuthz.ts';
 import { sendRegistrationNumberNeeded } from './lifecycle-email-numberNeeded.ts';
 import {
   findSupersededDecisionJobs,
@@ -36,12 +36,6 @@ interface ShowRow {
   club_id: string | null;
 }
 
-interface RoleRow {
-  club_id: string | null;
-  show_id?: string | null;
-  roles?: { name?: string | null } | null;
-}
-
 interface SaveReadyEntryRow {
   id: string;
   show_id: string | null;
@@ -61,10 +55,12 @@ export interface SendLifecycleEmailContext {
   body: SendLifecycleEmailPayload;
   user?: { id: string };
   supabase: LifecycleEmailSupabaseClient;
+  /** Carries the caller's JWT; the show rule reads auth.uid(). */
+  callerClient: CallerRpcClient;
 }
 
 export function createSendLifecycleEmailHandler(deps: SendLifecycleEmailDeps) {
-  return async ({ body: payload, user, supabase }: SendLifecycleEmailContext) => {
+  return async ({ body: payload, user, supabase, callerClient }: SendLifecycleEmailContext) => {
     if (!user) throw new HttpError(401, 'Unauthorized');
     if (
       payload.action !== 'preview' &&
@@ -77,7 +73,11 @@ export function createSendLifecycleEmailHandler(deps: SendLifecycleEmailDeps) {
     if (!payload.show_id) throw new HttpError(400, 'show_id is required');
 
     const show = await fetchShow(supabase, payload.show_id);
-    await assertCanSendForShow(supabase, user.id, show);
+    // MYK9-2633: the server's show rule decides who is staff on this show.
+    await assertShowStaff(callerClient, show.id, {
+      forbidden: 'Forbidden: show official role required',
+      checkFailed: 'Failed to verify sender role',
+    });
 
     if (payload.action === 'save_ready') {
       return saveReadyJob({ payload, supabase, userId: user.id });
@@ -241,15 +241,6 @@ async function resolveSaveReadyRecipient(args: {
   };
 }
 
-function callerRoleAuthorizesLifecycleShow(role: RoleRow, show: ShowRow): boolean {
-  const roleName = role.roles?.name;
-  if (roleName === 'platform_admin' || roleName === 'site_admin') return true;
-  if (roleName !== 'secretary' && roleName !== 'trial_secretary' && roleName !== 'club_admin') {
-    return false;
-  }
-  return role.show_id === show.id || (!!show.club_id && role.club_id === show.club_id);
-}
-
 async function fetchShow(supabase: LifecycleEmailSupabaseClient, showId: string): Promise<ShowRow> {
   const { data, error } = (await supabase
     .from('shows')
@@ -259,23 +250,6 @@ async function fetchShow(supabase: LifecycleEmailSupabaseClient, showId: string)
   if (error) throw new HttpError(500, 'Failed to load show');
   if (!data) throw new HttpError(404, 'Show not found');
   return data;
-}
-
-async function assertCanSendForShow(
-  supabase: LifecycleEmailSupabaseClient,
-  userId: string,
-  show: ShowRow
-) {
-  const { data, error } = (await applyActiveRoleValidity(
-    supabase
-      .from('user_roles')
-      .select('id, club_id, show_id, auth_user_id, is_active, expires_at, roles!inner(name)')
-      .eq('auth_user_id', userId)
-  )) as QueryResult<RoleRow[]>;
-  if (error) throw new HttpError(500, 'Failed to verify sender role');
-
-  const canSend = (data ?? []).some(role => callerRoleAuthorizesLifecycleShow(role, show));
-  if (!canSend) throw new HttpError(403, 'Forbidden: show official role required');
 }
 
 async function sendOneJob(args: {

@@ -103,6 +103,7 @@ const launchCriticalSqlTests = [
   'club_members_own_row_test.sql',
   'myk9_2045_club_officers_typed_name_test.sql',
   'myk9_2064_event_committee_test.sql',
+  'myk9_2650_replace_show_committee_test.sql',
   'myk9_2067_show_judges_city_test.sql',
   'entries_manager_policy_hashable_test.sql',
   'myk9_1008_show_requires_club_test.sql',
@@ -317,6 +318,7 @@ const launchCriticalSqlTests = [
   'myk9_2292_judge_affiliation_test.sql',
   'myk9_2294_set_judge_affiliation_test.sql',
   'myk9_2604_admin_user_list_grant_expiry_test.sql',
+  'myk9_2633_send_functions_show_rule_test.sql',
   'myk9_2598_premium_included_switch_test.sql',
   'schema_security_invariants_test.sql',
 ];

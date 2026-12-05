@@ -16194,6 +16194,10 @@ export type Database = {
         Args: { p_codes: string[]; p_role_id: string }
         Returns: string[]
       }
+      replace_show_committee: {
+        Args: { p_from_club?: boolean; p_members: Json; p_show_id: string }
+        Returns: number
+      }
       report_show_day_problem: {
         Args: { p_kind: string; p_show_id?: string }
         Returns: string

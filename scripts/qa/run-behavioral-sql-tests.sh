@@ -101,6 +101,7 @@ TEST_FILES=(
   "$TEST_DIR/club_members_own_row_test.sql"
   "$TEST_DIR/myk9_2045_club_officers_typed_name_test.sql"
   "$TEST_DIR/myk9_2064_event_committee_test.sql"
+  "$TEST_DIR/myk9_2650_replace_show_committee_test.sql"
   "$TEST_DIR/myk9_2067_show_judges_city_test.sql"
   "$TEST_DIR/entries_manager_policy_hashable_test.sql"
   "$TEST_DIR/entry_requires_dog_registration_test.sql"
@@ -320,6 +321,7 @@ TEST_FILES=(
   "$TEST_DIR/myk9_2432_result_submission_withdraw_test.sql"
   "$TEST_DIR/golden_replay_trial_27835_test.sql"
   "$TEST_DIR/myk9_2604_admin_user_list_grant_expiry_test.sql"
+  "$TEST_DIR/myk9_2633_send_functions_show_rule_test.sql"
   "$TEST_DIR/myk9_2598_premium_included_switch_test.sql"
   "$TEST_DIR/schema_security_invariants_test.sql"
 )

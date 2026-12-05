@@ -1,6 +1,7 @@
 import type { PaymentMethodResolution } from './usePaymentMethodResolution';
 import type { JuniorHandlerDeclaration } from './JuniorHandlerDeclaration';
 import type { PaymentMethod, PaymentDetails } from '@/types/show-registration-types';
+import type { GuardShow } from '@/components/rbac/showStaffPermissions';
 
 /** Props for the top-level PaymentStep component. */
 export interface PaymentStepProps {
@@ -137,6 +138,11 @@ export interface PaymentMethodSelectorProps {
    * (a code held at another club records nothing here). Defaults to false.
    */
   allowDeskPayment?: boolean | undefined;
+  /**
+   * MYK9-2634: the show this entry is for. Every staff permission below is checked
+   * against it (held in its club or on it), so a code from another club shows nothing.
+   */
+  show?: GuardShow | undefined;
 }
 
 /** Shared payment messaging for the wizard's Stripe handoff. */

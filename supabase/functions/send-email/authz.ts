@@ -1,12 +1,9 @@
 import type { User } from 'npm:@supabase/supabase-js@2.49.1';
 
 import { HttpError } from '../_shared/http/responses.ts';
-import { applyActiveRoleValidity } from '../_shared/roleValidity.ts';
+import { assertShowStaff, type CallerRpcClient } from '../_shared/showStaffAuthz.ts';
 import { resolveNamedEntriesOwner, type OwnedEntry } from '../_shared/exhibitorRecipient.ts';
 import type { EntryDecisionRecipientSource } from './recipientResolution.ts';
-
-export const SEND_EMAIL_CALLER_ROLE_SELECT =
-  'id, club_id, show_id, auth_user_id, is_active, roles!inner(name)';
 
 export interface SendEmailAuthData {
   type?: string;
@@ -15,12 +12,6 @@ export interface SendEmailAuthData {
   to?: unknown;
   /** entry_decision: the entries the email lists; all must be one owner's (MYK9-2506). */
   entries?: Array<{ entryId?: unknown; [field: string]: unknown }>;
-}
-
-export interface CallerRoleSource {
-  club_id: string | null;
-  show_id?: string | null;
-  roles?: { name?: string | null } | null;
 }
 
 interface ShowScope {
@@ -45,20 +36,12 @@ interface SupabaseQuery<T = unknown> extends PromiseLike<SupabaseQueryResult<T>>
   select(columns: string): SupabaseQuery<T>;
   eq(column: string, value: unknown): SupabaseQuery<T>;
   in(column: string, values: readonly unknown[]): SupabaseQuery<T>;
-  or(filters: string): SupabaseQuery<T>;
   maybeSingle(): Promise<SupabaseQueryResult<T>>;
 }
 
 export interface SendEmailSupabaseClient {
   from(table: string): SupabaseQuery;
   rpc(name: string, args: Record<string, unknown>): Promise<SupabaseQueryResult<unknown>>;
-}
-
-export function callerRoleAuthorizesEmailShow(role: CallerRoleSource, show: ShowScope): boolean {
-  const roleName = role.roles?.name;
-  if (roleName === 'platform_admin' || roleName === 'site_admin') return true;
-  if (roleName !== 'secretary' && roleName !== 'trial_secretary') return false;
-  return role.club_id === show.club_id || role.show_id === show.id;
 }
 
 function normalizeJoinedShow(show: RegistrationRow['show']): ShowScope | null {
@@ -97,6 +80,8 @@ export async function assertSendEmailRateLimit(args: {
 
 export async function assertSendEmailAuthorization(args: {
   supabase: SendEmailSupabaseClient;
+  /** Carries the caller's JWT; the show rule reads auth.uid(). */
+  callerClient: CallerRpcClient;
   user: User | { id: string } | undefined;
   data: SendEmailAuthData;
 }): Promise<SendEmailAuthorizationResult> {
@@ -129,24 +114,11 @@ export async function assertSendEmailAuthorization(args: {
     throw new HttpError(404, 'Registration not found');
   }
 
-  const { data: callerRoles, error: callerRolesError } = await applyActiveRoleValidity(
-    args.supabase
-      .from('user_roles')
-      .select(SEND_EMAIL_CALLER_ROLE_SELECT)
-      .eq('auth_user_id', args.user.id)
-  );
-
-  if (callerRolesError) {
-    throw new HttpError(500, 'Failed to verify email authorization');
-  }
-
-  const canSend = ((callerRoles ?? []) as CallerRoleSource[]).some(role =>
-    callerRoleAuthorizesEmailShow(role, show)
-  );
-
-  if (!canSend) {
-    throw new HttpError(403, 'Forbidden: show official role required');
-  }
+  // MYK9-2633: the server's show rule, so the show's club admin may send too.
+  await assertShowStaff(args.callerClient, show.id, {
+    forbidden: 'Forbidden: show official role required',
+    checkFailed: 'Failed to verify email authorization',
+  });
 
   // MYK9-2506: every listed entry names its entryId, and the list is not empty. A request
   // without ids comes from a tab opened before this change; its body may describe entries the

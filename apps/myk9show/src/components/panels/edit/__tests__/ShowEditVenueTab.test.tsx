@@ -36,7 +36,8 @@ function fakeFrom(table: string) {
   return {
     select: (cols?: string) => {
       const chain: Record<string, unknown> = {};
-      for (const method of ['is', 'not', 'filter']) chain[method] = () => chain;
+      for (const method of ['is', 'not', 'filter', 'order', 'lt', 'range'])
+        chain[method] = () => chain;
       chain.eq = (_col: string, id: string) => {
         // Column list included, so a card's own read can be told from its neighbours'.
         db.reads.push(`${table}:${(cols ?? '').split(',')[0]?.trim()}:${id}`);

@@ -98,6 +98,31 @@ function sectionsFor(list: ReportEntry[], rows = FORMS) {
 
 // MYK9-2723, MYK9-2710 decision 3: a section is an entry form, headed by the form's person.
 describe('Financial Report sections by entry form', () => {
+  // Codex 4869 r1: every line prints exactly once, and the footers add up to the show.
+  it('prints every line once and the form footers add up to Net Retained', () => {
+    const sections = sectionsFor(entries);
+    const ids = sections.flatMap(section => section.lines.map(line => line.entry.id));
+    expect(new Set(ids).size).toBe(ids.length);
+    expect([...ids].sort()).toEqual(entries.map(e => e.id).sort());
+
+    render(
+      <FinancialReport
+        showName="Show"
+        organization="AKC"
+        sortOrder="current"
+        entries={entries}
+        {...money}
+      />
+    );
+    const footerNets = screen
+      .getAllByText(/: Collected .* · Net /)
+      .map(node => Number(/Net \$([\d.,]+)/.exec(node.textContent ?? '')![1]!.replace(',', '')));
+    const total = Number(
+      /Net Retained: \$([\d.,]+)/.exec(screen.getByText(/^Net Retained:/).textContent ?? '')![1]
+    );
+    expect(footerNets.reduce((sum, value) => sum + value, 0)).toBeCloseTo(total, 2);
+  });
+
   it("puts a line under the form's person, not the handler", () => {
     const gina = sectionsFor(entries).find(section => section.payer === 'Gina Jones');
     expect(gina?.lines.map(line => line.entry.callName)).toEqual(['Tucker']);
@@ -256,7 +281,9 @@ describe('Financial Report Class column (MYK9-2743)', () => {
     expect(rows.map(formatFinancialLineClass)).toEqual(['Vehicle Novice A', 'Vehicle Novice B']);
     const sections = sectionsFor(rows, [formRow({ formId: 'f', entryIds: ['a-dog', 'b-dog'] })]);
     expect(sections).toHaveLength(1);
-    expect(sections[0]?.lines).toHaveLength(2);
+    expect(sections[0]?.lines.map(line => line.entry.id)).toEqual(['a-dog', 'b-dog']);
+    // No money moves: the two $30 fees are still $60 gross.
+    expect(sections[0]?.lines.reduce((sum, line) => sum + line.gross, 0)).toBe(60);
   });
 
   it('keeps the stored name when it agrees with element, level and section', () => {

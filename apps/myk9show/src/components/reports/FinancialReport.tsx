@@ -3,7 +3,7 @@ import { getRegistrySportName } from '@/features/registries';
 import { formatTrialLabel } from '@myk9/core';
 import type { ReportProps } from '@/lib/reports/types';
 import { formatFinancialLineClass } from './financialReportSections';
-import { buildFinancialReportFormSections } from './financialReportForms';
+import { buildFinancialReportFormSections, NO_ENTRY_FORM_SECTION } from './financialReportForms';
 import {
   FormFooter,
   MethodBreakdownTable,
@@ -105,11 +105,24 @@ export const FinancialReport: React.FC<ReportProps> = ({
     </p>
   );
 
+  // Codex 4869 r1: the server's count, not the printed lines, says money was left out; a
+  // deleted formless entry has no line to print, and the notice shows in the empty state too.
+  const notIncluded = (
+    <MoneyNotIncluded
+      formlessEntries={formlessEntryIds.length}
+      formlessListed={
+        sections.find(section => section.key === NO_ENTRY_FORM_SECTION)?.lines.length ?? 0
+      }
+      serviceFeeRefundedCents={serviceFeeRefundedCents}
+    />
+  );
+
   if (sections.length === 0) {
     return (
       <div className="report-page">
         {header}
         {unresolvedWarning}
+        {notIncluded}
         <p className="report-empty-state">No entries match the selected filter.</p>
       </div>
     );
@@ -128,10 +141,7 @@ export const FinancialReport: React.FC<ReportProps> = ({
         </p>
       )}
 
-      <MoneyNotIncluded
-        formlessEntries={formlessEntryIds.length}
-        serviceFeeRefundedCents={serviceFeeRefundedCents}
-      />
+      {notIncluded}
 
       <FinancialSummaryTable fees={fees} money={money} />
 

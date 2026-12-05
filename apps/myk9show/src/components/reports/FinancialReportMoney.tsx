@@ -1,9 +1,10 @@
 import { formatFee } from '@/utils/format';
 import { NO_ENTRY_FORM } from './financialReportForms';
-import type {
-  FormMoneyFooter,
-  FormMoneyMethodBucket,
-  FormMoneyRow,
+import {
+  formMethodDetail,
+  type FormMoneyFooter,
+  type FormMoneyMethodBucket,
+  type FormMoneyRow,
 } from '@/features/financial/formMoney';
 
 /** Owner decision 5: never print $0 for money that could not be read. */
@@ -28,9 +29,13 @@ export function MoneyUnavailable({ refused = false }: { refused?: boolean }) {
  */
 export function MoneyNotIncluded({
   formlessEntries,
+  formlessListed,
   serviceFeeRefundedCents,
 }: {
+  /** The server's count of entries with no form, deleted ones included. */
   formlessEntries: number;
+  /** How many of them print as lines under NO_ENTRY_FORM (a deleted entry has no line). */
+  formlessListed: number;
   serviceFeeRefundedCents: number;
 }) {
   if (formlessEntries === 0 && serviceFeeRefundedCents === 0) return null;
@@ -41,7 +46,16 @@ export function MoneyNotIncluded({
           {formlessEntries === 1
             ? '1 entry has no entry form, so any money recorded on it is not in these totals.'
             : `${formlessEntries} entries have no entry form, so any money recorded on them is not in these totals.`}{' '}
-          They are listed under &ldquo;{NO_ENTRY_FORM}&rdquo;.
+          {formlessListed >= formlessEntries ? (
+            <>They are listed under &ldquo;{NO_ENTRY_FORM}&rdquo;.</>
+          ) : formlessListed > 0 ? (
+            <>
+              {formlessListed} of them {formlessListed === 1 ? 'is' : 'are'} listed under &ldquo;
+              {NO_ENTRY_FORM}&rdquo;; the rest were deleted.
+            </>
+          ) : (
+            <>{formlessEntries === 1 ? 'It was' : 'They were'} deleted, so no line prints.</>
+          )}
         </p>
       )}
       {serviceFeeRefundedCents > 0 && (
@@ -82,18 +96,9 @@ export function MethodBreakdownTable({ rows }: { rows: FormMoneyMethodBucket[] }
 }
 
 function methodParts(row: FormMoneyRow): string[] {
-  const parts: string[] = [];
-  if (row.deskCashCents !== 0) parts.push(`Cash ${formatFee(row.deskCashCents / 100)}`);
-  if (row.deskCheckCents !== 0) parts.push(`Check ${formatFee(row.deskCheckCents / 100)}`);
-  const card = row.cardCollectedCents - row.cardRefundedCents;
-  if (row.cardCollectedCents !== 0 || row.cardRefundedCents !== 0) {
-    parts.push(`Online ${formatFee(card / 100)}`);
-  }
-  if (row.deskNoMethodCents !== 0) {
-    parts.push(`Not recorded by method ${formatFee(row.deskNoMethodCents / 100)}`);
-  }
-  if (row.markedPaidOnline) parts.push('Marked paid online (amount not recorded)');
-  return parts;
+  return formMethodDetail(row).map(part =>
+    part.net === null ? part.label : `${part.label} ${formatFee(part.net)}`
+  );
 }
 
 /** Owner decision 1: the form's money, once, under its lines. */

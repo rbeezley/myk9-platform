@@ -47,9 +47,11 @@ export function useFormMoneyReport(
     () =>
       active
         ? {
-            data: data ?? EMPTY_READ,
+            // A failed, refused or paused refresh never prints the last answer: React Query keeps
+            // the previous data, but the server did not certify it now (Codex 4869 r1).
+            data: failed ? EMPTY_READ : (data ?? EMPTY_READ),
             isLoading: isLoading && !failed,
-            isError: failed && data === undefined,
+            isError: failed,
             refused,
           }
         : undefined,

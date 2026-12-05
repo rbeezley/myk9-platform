@@ -4,6 +4,13 @@ import type { MockShowStep } from './types';
 export const MOCK_SHOW_KEEP_OPEN =
   'Keep this page open in its own tab, or on a tablet, while you work.';
 
+/** The owner's video about this sheet (Unlisted on YouTube). The page and the sheet both link it. */
+export const MOCK_SHOW_VIDEO = {
+  lead: 'Watch first:',
+  label: 'How the mock show test works (4 min 15 s)',
+  href: 'https://youtu.be/fq2WyLGooLQ',
+} as const;
+
 export const MOCK_SHOW_RULES: readonly string[] = [
   'Do not type real email addresses, for exhibitors or for judges. The app sends real emails. Leave the email blank, or use your own.',
   'Pay only with the test card: 4242 4242 4242 4242, any future date, any three digits, any ZIP code.',

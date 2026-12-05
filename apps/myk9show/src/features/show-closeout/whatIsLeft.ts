@@ -32,7 +32,7 @@ import { coveredUntil, isWithdrawnSubmission, newestSubmissionAt } from './submi
 import {
   buildCloseConcerns,
   flaggedPullsLine,
-  judgeInitialsConcern,
+  judgeSignOffConcern,
   pendingReviewLine,
   type CloseConcern,
 } from './closeConcerns';
@@ -372,7 +372,7 @@ export function calculateWhatIsLeft(input: WhatIsLeftInput): WhatIsLeft {
           open: phased.length > 0 ? classesOfRegistry.length > 0 : null,
           registryId,
           ...(classesOfRegistry.length > 0
-            ? { closeConcern: judgeInitialsConcern(classesOfRegistry.length) }
+            ? { closeConcern: judgeSignOffConcern(registryId, classesOfRegistry.length) }
             : {}),
         });
       } else {

@@ -21,6 +21,7 @@ function row(id: string, phase: ResultsClassPhase, releasedAt: string | null): R
     expectedCount: 4,
     scoredCount: 4,
     releasedAt,
+    paperworkAvailable: true,
     judgeSignedOffAt: null,
     takesJudgeSignOff: true,
     state: { classStatus: 'Completed' },
@@ -72,7 +73,7 @@ describe('the close step reads the Finish list release data', () => {
       expect.arrayContaining([
         '1 class is not posted yet.',
         '1 class has results to print.',
-        "1 class still needs the judge's initials.",
+        "1 class needs judge's initials.",
       ])
     );
   });

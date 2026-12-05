@@ -84,6 +84,7 @@ const UNPOSTED_ROW = {
   expectedCount: 1,
   scoredCount: 1,
   releasedAt: null,
+  paperworkAvailable: true,
   judgeSignedOffAt: null,
   takesJudgeSignOff: true,
 };

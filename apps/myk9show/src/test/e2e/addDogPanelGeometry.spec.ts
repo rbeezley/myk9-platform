@@ -25,6 +25,8 @@ const PHOTO_AND_GAP = 96 + 16;
 async function openAddDog(page: Page) {
   await signInAsSecretary(page, '/dogs');
   await chooseAction(page, /^Add dog/);
+  // The launcher is a dialog too, and stays in the page while it animates closed.
+  await expect(page.getByTestId('launcher')).toBeHidden();
 }
 
 for (const width of WIDTHS) {

@@ -58,15 +58,8 @@ export const mapPaymentStatus = (status?: string | null): PaymentStatus => {
  * the resolver never returns null.
  */
 export function getEffectivePaymentStatus(
-  entry: Pick<
-    EntryManagementEntry,
-    'paymentStatus' | 'enrollmentPaymentStatus' | 'cardPaid' | 'classRefunded'
-  >
+  entry: Pick<EntryManagementEntry, 'paymentStatus' | 'enrollmentPaymentStatus' | 'cardPaid'>
 ): PaymentStatus {
-  // MYK9-2736: a class refunded on its own is Refunded, whatever the form's Partial Refund says.
-  if (entry.classRefunded === true && entry.paymentStatus === PaymentStatus.REFUNDED) {
-    return PaymentStatus.REFUNDED;
-  }
   return (
     resolveEffectivePaymentStatus(
       entry.paymentStatus,

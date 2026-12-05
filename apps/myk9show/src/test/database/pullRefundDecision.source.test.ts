@@ -22,7 +22,7 @@ const shape = readFileSync(
   'utf8'
 );
 const behaviour = readFileSync(
-  resolve(migrationsDir, '20261205062700_myk9_2736_desk_refund_one_class.sql'),
+  resolve(migrationsDir, '20261205062700_myk9_2736_desk_no_refund.sql'),
   'utf8'
 );
 

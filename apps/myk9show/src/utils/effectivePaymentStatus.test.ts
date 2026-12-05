@@ -66,18 +66,9 @@ describe('resolveEffectivePaymentStatus (MYK9-495)', () => {
     expect(resolveEffectivePaymentStatus(PaymentStatus.PAID_ONLINE, PaymentStatus.WAIVED)).toBe(
       PaymentStatus.WAIVED
     );
-  });
-
-  // MYK9-2736 (plan docs/plan-pulls-desk-refund-per-class.md, section 6): a form refund turns
-  // every desk entry refunded, so an entry still paid under a refunded form is the sibling of a
-  // one-class desk refund. It stays paid on screen; before 2736 the order won this pair.
-  it('keeps a paid entry paid under a form that refunded its sibling', () => {
     expect(
       resolveEffectivePaymentStatus(PaymentStatus.PAID_ONLINE, PaymentStatus.PARTIAL_REFUND)
-    ).toBe(PaymentStatus.PAID_ONLINE);
-    expect(resolveEffectivePaymentStatus(PaymentStatus.PAID_ONLINE, PaymentStatus.REFUNDED)).toBe(
-      PaymentStatus.PAID_ONLINE
-    );
+    ).toBe(PaymentStatus.PARTIAL_REFUND);
   });
 
   it('falls back to whichever side has a status at all', () => {

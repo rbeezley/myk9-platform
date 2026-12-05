@@ -4,7 +4,9 @@
 
 Tracking: MYK9-2736 (follow-up from MYK9-2683, PR #4740). Money work: its own PR, never batched, independent review, and no code calls `refunds.create` or Stripe.
 
-**Where this stands.** On 2026-12-03 the owner chose option 1 on MYK9-2736: fold this into the MYK9-2710 / MYK9-2725 form-ledger redesign after the mock shows. This plan is that per-class piece, written so it can be decided before anyone builds. It does not reopen that decision.
+**Update, 2026-12-05.** The owner lifted the deferral, and after Codex round 3 on PR #4877 narrowed MYK9-2736 to **"No refund" only** (item 5 below, and the `isDeskPaidUnrefunded` read in item 6). The one-class desk refund (items 1 to 4, and the Record refund button) is refiled as its own issue, after MYK9-2710, and still follows this plan.
+
+**Where this stood.** On 2026-12-03 the owner chose option 1 on MYK9-2736: fold this into the MYK9-2710 / MYK9-2725 form-ledger redesign after the mock shows. This plan is that per-class piece, written so it can be decided before anyone builds. It does not reopen that decision.
 
 ## The existing design, and why it is that way
 

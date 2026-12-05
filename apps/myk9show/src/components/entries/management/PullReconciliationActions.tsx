@@ -35,7 +35,7 @@ export function PullReconciliationActions({
 
   if (!isStripeRefundable(entry)) {
     // MYK9-2683 / 2736: paid by check or cash, so nothing goes through Stripe. The desk row
-    // records a refund or "No refund" for this one class (never the form-wide refund).
+    // records "No refund" for this one class; no money moves from Pulls.
     return <DeskPullActions entry={entry} onResolved={onResolved} />;
   }
 

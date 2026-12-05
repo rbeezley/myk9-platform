@@ -108,16 +108,6 @@ export function resolveEffectivePaymentStatus(
     return entryPaymentStatus;
   }
 
-  // 3b. (MYK9-2736) The entry is paid and the order says refunded. A form refund turns every
-  //    desk entry refunded, so an entry still paid under a refunded form was not refunded: its
-  //    sibling was (a one-class desk refund on Pulls). The entry stands.
-  if (
-    dispositionOf(entryPaymentStatus) === 'paid' &&
-    dispositionOf(enrollmentPaymentStatus) === 'refunded'
-  ) {
-    return entryPaymentStatus;
-  }
-
   // 4. Either side saying "unpaid" now survives, because branch 3 has already
   //    taken every settled entry out of the contest.
   //

@@ -1,19 +1,21 @@
-# Security review: MYK9-2736 (one-class desk refund and desk "No refund")
+# Security review: MYK9-2736 (desk "No refund" on Pulls)
 
 **Mode:** Diff Review (branch: `claude/myk9-2736-desk-refund-one-class`)
 **Date:** 2026-12-05
-**Categories run:** 1 (RLS), 3 (RBAC and privilege), 5 (data exposure), 6 (payment, by analogy: desk money), 7 (input validation)
+**Categories run:** 1 (RLS), 3 (RBAC and privilege), 5 (data exposure), 6 (payment), 7 (input validation)
+
+## Scope
+
+After Codex round 3 the owner narrowed this PR to "No refund" only (2026-12-05). The one-class desk refund (a money write, a new RPC and a new ledger column) is taken out and refiled; nothing in this PR moves money.
 
 ## Findings
 
-None blocking after Codex round 1. Codex found one authorization gap, now fixed: the entry point authorized on the entry's show but moved money on its form, without checking that the form belongs to the same show. A class linked to another show's form could have refunded that show's money. The entry point now reads the form's show under the form lock and refuses a mismatch with 42501 (SQL tests 5f, 5g). It also refuses a move-up destination, whose money is on the entry it moved from (test 5h).
+None.
 
 ## What was checked
 
-- **New column `show_payments.for_entry_id`.** No new table. The table already has RLS enabled and its select policy (MYK9-677); the column inherits the table grants (SELECT to authenticated, nothing to anon). The migration restates them, and the SQL test checks `has_column_privilege` on the applied database (authenticated yes, anon no). A CHECK limits the column to refund rows on a form.
-- **`public.record_entry_desk_refund`.** `SECURITY DEFINER`, `search_path = ''`. It authorizes with `private.can_record_show_payment` on the entry's own show (the same predicate as `record_enrollment_payment`) before touching money, then locks the form and the entry and re-checks the class under the locks. `REVOKE ... FROM PUBLIC, anon`, `GRANT EXECUTE` to authenticated and service_role. Test 5e: a signed-in caller with no role gets 42501.
-- **Amount.** The client sends the class fee, but the core refuses any amount other than the entry's own `entry_fee`, and the existing cap (money still held) still applies. A client cannot choose the amount.
-- **`private.record_enrollment_payment_core`.** Still `SECURITY INVOKER`; the old signature is dropped and the new one is revoked from PUBLIC, anon and authenticated (test 8b, 8d). Callers without the new argument behave as before (the related money SQL tests pass).
-- **`public.set_entry_refund_decision`.** Only its status arm changed (any payment method). The authorization block (site admin, show secretary, the show's club admin) and the row lock are unchanged; it moves no money.
-- **No Stripe.** No `refunds.create`, no refund_requests row, no edge function. The client test asserts the card refund dialog is never opened from a desk row.
-- **Errors.** The client maps refusals by hint to fixed sentences; no SQL text reaches the screen.
+- **`public.set_entry_refund_decision`** (migration `20261205062700_myk9_2736_desk_no_refund.sql`). One change from its latest definition (`20261120223700`): the status arm no longer requires `payment_method = 'online'`, so a removed, paid, unrefunded class paid by check or cash may record "No refund". Everything else is byte-for-byte the same: `SECURITY DEFINER`, `search_path = ''`, the authorization block (site admin, show secretary, the show's club admin) before any read of the row's state, the `FOR UPDATE` lock, the non-blank reason, the idempotent second call and the denial email. `REVOKE EXECUTE ... FROM PUBLIC, anon`, `GRANT EXECUTE` to authenticated and service_role, confirmed on the applied local database (`pg_proc.proacl`: postgres, service_role, authenticated).
+- **No money moves.** The function writes only `refund_decision`, its reason, time and decider on the entry, and queues the held `refund_denied` email. SQL test 1c compares the form's totals, its classes' statuses and its ledger before and after: unchanged. No Stripe call, no `refund_requests` row, no edge function.
+- **Refusals.** A class still entered, a refunded class and an unpaid class are refused (22023) and keep no decision; a signed-in caller with no role gets 42501 (SQL tests 3a to 3d, 5). The existing column trigger that keeps clients from writing `refund_decision` directly is unchanged.
+- **Email content.** The reason is typed by the secretary and sent to the owner and handler, as for a card denial; the form's help text says not to include card details. No new recipients.
+- **Errors.** The client shows fixed sentences; no SQL text reaches the screen.

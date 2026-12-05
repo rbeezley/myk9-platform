@@ -8970,7 +8970,6 @@ export type Database = {
           created_at: string
           enrollment_id: string | null
           entry_id: string | null
-          for_entry_id: string | null
           id: string
           kind: string
           method: string
@@ -8987,7 +8986,6 @@ export type Database = {
           created_at?: string
           enrollment_id?: string | null
           entry_id?: string | null
-          for_entry_id?: string | null
           id?: string
           kind: string
           method: string
@@ -9003,7 +9001,6 @@ export type Database = {
           created_at?: string
           enrollment_id?: string | null
           entry_id?: string | null
-          for_entry_id?: string | null
           id?: string
           kind?: string
           method?: string
@@ -16073,16 +16070,6 @@ export type Database = {
           p_note?: string
           p_received_on?: string
           p_reference?: string
-        }
-        Returns: Json
-      }
-      record_entry_desk_refund: {
-        Args: {
-          p_amount: number
-          p_entry_id: string
-          p_method: string
-          p_note?: string
-          p_received_on?: string
         }
         Returns: Json
       }

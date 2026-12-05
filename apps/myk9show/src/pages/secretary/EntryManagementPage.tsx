@@ -553,7 +553,6 @@ const EntryManagementPage: React.FC = () => {
             entriesUnknown={Boolean(loadError)}
             entriesLoading={isLoading}
             registrationNeeded={registrationNeeded}
-            paymentLedger={paymentLedger}
             onRefreshEntries={refreshAfterWrite}
             onMoveUpsChanged={() => {
               loadEntries(selectedShowId);

@@ -3,8 +3,8 @@ import { renderHook } from '@/test/utils/testUtils';
 import { ScopeType, UserRole } from '@/types/auth-types';
 
 /**
- * MYK9-1875: who is offered the desk payment actions ("Paid by cash or check", "Make
- * free", "Free entry"). The server accepts them only from this show's officials
+ * MYK9-1875: who is offered the desk payment actions ("Secretary Payment", "Group/Club
+ * Payment", "Free entry"). The server accepts them only from this show's officials
  * (`v_is_official` in submit_show_entries), so a global role is not enough: a club A
  * secretary entering a dog at a club B show must not be offered them.
  */

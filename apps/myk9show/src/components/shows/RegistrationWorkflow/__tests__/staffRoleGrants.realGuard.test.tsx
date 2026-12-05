@@ -17,7 +17,6 @@ import React from 'react';
 import { render, screen } from '@/test/utils/testUtils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { makePaymentResolution } from '@/test/utils/paymentResolution';
-import { SecretaryPaymentManagement } from '../PaymentStep/SecretaryPaymentManagement';
 import { PaymentStep } from '../PaymentStep';
 import { PaymentMethodSelector } from '../PaymentStep/PaymentMethodSelector';
 import { RegistrationManagementPanel } from '../RegistrationManagementPanel';
@@ -171,41 +170,28 @@ describe('staff roles keep the mail-in payment and status controls (MYK9-2440)',
     expect(screen.queryByText('Registration Management')).not.toBeInTheDocument();
   });
 
-  it('the secretary-paid hint needs the mark_payment code, not just override_fees', () => {
-    rbac.grants = ['registration:override_fees'];
-    render(
-      <SecretaryPaymentManagement
-        paymentMethod="secretary_paid"
-        onPaymentMethodChange={vi.fn()}
-        allowDeskPayment
-      />
-    );
-    expect(screen.queryByText(/Now choose cash or check/)).not.toBeInTheDocument();
-  });
+  it('the payment list gives each desk choice only to the code that guards it (MYK9-2520)', () => {
+    const renderSelector = () =>
+      render(
+        <PaymentMethodSelector
+          paymentMethod=""
+          onPaymentMethodChange={vi.fn()}
+          acceptedMethods={{ check: true, cash: true }}
+          allowDeskPayment
+          allowFreeEntry
+        />
+      );
 
-  it('the desk card gives each shortcut only to the code that guards it (MYK9-2520)', () => {
     rbac.grants = ['registration:mark_payment'];
-    const paidOnly = render(
-      <SecretaryPaymentManagement
-        paymentMethod=""
-        onPaymentMethodChange={vi.fn()}
-        allowDeskPayment
-      />
-    );
-    expect(screen.getByRole('button', { name: /Paid by cash or check/ })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Make free/ })).not.toBeInTheDocument();
+    const paidOnly = renderSelector();
+    expect(screen.getByText('Secretary Payment (Already Received)')).toBeInTheDocument();
+    expect(screen.queryByText('Free entry')).not.toBeInTheDocument();
     paidOnly.unmount();
 
     rbac.grants = ['registration:override_fees'];
-    render(
-      <SecretaryPaymentManagement
-        paymentMethod=""
-        onPaymentMethodChange={vi.fn()}
-        allowDeskPayment
-      />
-    );
-    expect(screen.getByRole('button', { name: /Make free/ })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Paid by cash or check/ })).not.toBeInTheDocument();
+    renderSelector();
+    expect(screen.getByText('Free entry')).toBeInTheDocument();
+    expect(screen.queryByText('Secretary Payment (Already Received)')).not.toBeInTheDocument();
   });
 
   it('an exhibitor with no registration grants sees none of them', () => {

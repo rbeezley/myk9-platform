@@ -4,13 +4,18 @@ import type { Logger } from './dependencies';
 import { removeOrphanedLocalOnlyRow } from './mutation-row-sync';
 import { DiscardRevertRegistry } from './mutation-discard-revert';
 import { requeueFailedMutation } from './mutation-requeue';
-import { requeueIfStillFailed } from './mutation-retry-commit';
+import {
+  deleteIfStillFailed,
+  requeueIfStillFailed,
+  type DiscardResult,
+} from './mutation-retry-commit';
 import {
   isMutationEmpty,
   rebaseQueuedMutation,
   rewriteQueuedMutations,
   stripQueuedFields,
 } from './mutation-queue-rewrite';
+import { abortableWait } from './abortable';
 import { evictCleanCacheRows, withQuotaEviction } from './quota-eviction';
 import { type PendingMutation, type ReplicatedRow } from './types';
 
@@ -218,17 +223,22 @@ export class MutationQueueStore {
   async retryFailedMutation(
     mutationId: string,
     authUserId: string,
-    confirmOwner: () => Promise<void>
+    confirmOwner: () => Promise<void>,
+    signal?: AbortSignal
   ): Promise<PendingMutation | undefined> {
-    const db = await databaseManager.getDatabase('MutationManager');
-    const failed = (await db.get(REPLICATION_STORES.FAILED_MUTATIONS, mutationId)) as
-      PendingMutation | undefined;
+    // MYK9-2609: a cancelled Try again stops waiting on a slow database open or read too; the
+    // requeue transaction below rechecks the signal, so nothing is written after a cancel.
+    const db = await abortableWait(databaseManager.getDatabase('MutationManager'), signal);
+    const failed = (await abortableWait(
+      db.get(REPLICATION_STORES.FAILED_MUTATIONS, mutationId),
+      signal
+    )) as PendingMutation | undefined;
     if (!failed || failed.authUserId !== authUserId) return undefined;
 
     const requeued = requeueFailedMutation(failed);
 
     await confirmOwner();
-    if (!(await requeueIfStillFailed(db, mutationId, requeued))) return undefined;
+    if (!(await requeueIfStillFailed(db, mutationId, requeued, signal))) return undefined;
     this.logger.log(
       `[MutationManager] Re-queued failed mutation ${mutationId} (${failed.tableName}/${failed.rowId})`
     );
@@ -239,16 +249,19 @@ export class MutationQueueStore {
     mutationId: string,
     authUserId: string,
     confirmOwner: () => Promise<void>
-  ): Promise<boolean> {
+  ): Promise<DiscardResult> {
     const db = await databaseManager.getDatabase('MutationManager');
     const failed = (await db.get(REPLICATION_STORES.FAILED_MUTATIONS, mutationId)) as
       PendingMutation | undefined;
-    if (!failed || failed.authUserId !== authUserId) return false;
+    if (failed && failed.authUserId !== authUserId) return 'gone';
     await confirmOwner();
-    await db.delete(REPLICATION_STORES.FAILED_MUTATIONS, mutationId);
-    const rowRemoved = await removeOrphanedLocalOnlyRow(db, failed);
-    await this.discardReverters.afterDiscard(db, failed, rowRemoved);
-    return true;
+    // Clean up after the record the transaction deleted, not the earlier read: a retried write
+    // can fail again (and come back) while the owner check runs.
+    const { result, deleted } = await deleteIfStillFailed(db, mutationId, authUserId);
+    if (!deleted) return result;
+    const rowRemoved = await removeOrphanedLocalOnlyRow(db, deleted);
+    await this.discardReverters.afterDiscard(db, deleted, rowRemoved);
+    return result;
   }
 
   async discardPendingMutationsForRow(

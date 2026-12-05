@@ -20,11 +20,10 @@ const h = vi.hoisted(() => ({
   },
   club: [] as string[],
   own: [] as Array<{ id: string; personId: null; name: string; sortOrder: number }>,
+  replaceShowCommittee: vi.fn(),
+  getCommittee: vi.fn(),
   addCommitteeMember: vi.fn(),
   removeCommitteeMember: vi.fn(),
-  clearShowCommittee: vi.fn(),
-  copyClubCommitteeToShow: vi.fn(),
-  setCommitteeSortOrders: vi.fn(),
   order: [] as string[],
 }));
 
@@ -45,13 +44,12 @@ vi.mock('@/store/userStore', async importOriginal => {
 });
 vi.mock('@/services/database/club-memberships/committee', () => ({
   SHOW_HAS_OWN_COMMITTEE: 'This show already has its own committee.',
-  getCommittee: vi.fn(async () => h.own.map(m => ({ ...m }))),
+  getCommittee: h.getCommittee,
   fetchShowCommittee: vi.fn(async () => (h.own.length > 0 ? h.own.map(m => m.name) : h.club)),
+  COMMITTEE_CHANGED: 'This committee was changed by someone else.',
+  replaceShowCommittee: h.replaceShowCommittee,
   addCommitteeMember: h.addCommitteeMember,
   removeCommitteeMember: h.removeCommitteeMember,
-  clearShowCommittee: h.clearShowCommittee,
-  copyClubCommitteeToShow: h.copyClubCommitteeToShow,
-  setCommitteeSortOrders: h.setCommitteeSortOrders,
   moveCommitteeMember: vi.fn(),
 }));
 vi.mock('@/components/shows/wizard/steps/OfficialPicker', () => ({
@@ -110,11 +108,9 @@ const setup = () => {
 const saveButton = () => screen.getByRole('button', { name: 'Save Changes' });
 const writes = () => h.rpc.mock.calls.map(call => call[0] as string);
 const noCommitteeWrites = () => {
+  expect(h.replaceShowCommittee).not.toHaveBeenCalled();
   expect(h.addCommitteeMember).not.toHaveBeenCalled();
   expect(h.removeCommitteeMember).not.toHaveBeenCalled();
-  expect(h.clearShowCommittee).not.toHaveBeenCalled();
-  expect(h.copyClubCommitteeToShow).not.toHaveBeenCalled();
-  expect(h.setCommitteeSortOrders).not.toHaveBeenCalled();
 };
 
 describe('Edit Show Personnel holds drafts until Save Changes (MYK9-2642)', () => {
@@ -135,9 +131,8 @@ describe('Edit Show Personnel holds drafts until Save Changes (MYK9-2642)', () =
       { id: 'r1', personId: null, name: 'Olive', sortOrder: 0 },
       { id: 'r2', personId: null, name: 'Pat', sortOrder: 1 },
     ];
-    h.removeCommitteeMember.mockResolvedValue(undefined);
-    h.clearShowCommittee.mockResolvedValue(undefined);
-    h.setCommitteeSortOrders.mockResolvedValue(undefined);
+    h.replaceShowCommittee.mockResolvedValue(undefined);
+    h.getCommittee.mockImplementation(async () => h.own.map(m => ({ ...m })));
     vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(true);
   });
 
@@ -293,30 +288,47 @@ describe('Edit Show Personnel holds drafts until Save Changes (MYK9-2642)', () =
       await user.click(saveButton());
 
       await waitFor(() => expect(onClose).toHaveBeenCalled());
-      expect(h.removeCommitteeMember).toHaveBeenCalledWith(
-        { kind: 'show', showId: 'show-1' },
-        'r1'
+      expect(h.replaceShowCommittee).toHaveBeenCalledTimes(1);
+      expect(h.replaceShowCommittee).toHaveBeenCalledWith(
+        'show-1',
+        h.own.filter(m => m.id !== 'r1').map(m => ({ id: m.id })),
+        false
       );
-      expect(h.removeCommitteeMember).toHaveBeenCalledTimes(1);
     });
 
     it("Save Changes switches back to the club's committee", async () => {
       const { user, onClose } = setup();
       await user.click(await screen.findByRole('button', { name: "Use the club's committee" }));
-      expect(h.clearShowCommittee).not.toHaveBeenCalled();
+      expect(h.replaceShowCommittee).not.toHaveBeenCalled();
       await user.click(saveButton());
 
       await waitFor(() => expect(onClose).toHaveBeenCalled());
-      expect(h.clearShowCommittee).toHaveBeenCalledWith('show-1');
+      expect(h.replaceShowCommittee).toHaveBeenCalledWith('show-1', null);
     });
 
     it('a failed committee write keeps the panel open and says so', async () => {
-      h.removeCommitteeMember.mockRejectedValue(new Error('nope'));
+      h.replaceShowCommittee.mockRejectedValue(new Error('nope'));
       const { user, onClose } = setup();
       await user.click(await screen.findByRole('button', { name: 'Remove Olive' }));
       await user.click(saveButton());
 
       expect(await screen.findByText(/couldn.t save the committee/i)).toBeInTheDocument();
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it('refetches the committee when the server list changed, so reopening shows it', async () => {
+      h.replaceShowCommittee.mockRejectedValue(
+        new Error('This committee was changed by someone else.')
+      );
+      const { user, onClose } = setup();
+      await user.click(await screen.findByRole('button', { name: 'Remove Olive' }));
+      const readsBefore = h.getCommittee.mock.calls.length;
+      await user.click(saveButton());
+
+      expect(
+        await screen.findByText(/changed by someone else\. Close this dialog and reopen it/i)
+      ).toBeInTheDocument();
+      await waitFor(() => expect(h.getCommittee.mock.calls.length).toBeGreaterThan(readsBefore));
       expect(onClose).not.toHaveBeenCalled();
     });
   });

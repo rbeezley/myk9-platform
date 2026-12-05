@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createShowMessageEmailSender, writeEmailLog } from './emailDelivery';
 import { createSendTargetedMessageHandler } from './targeted-message-handler';
 import { resolveEmailAudience, type EntryRecipientSource } from './targeting';
+import { showRuleClient } from '../_shared/testing/showStaffRule';
 
 type SettledResult = { data: unknown; error: unknown };
 
@@ -59,9 +60,6 @@ function makeSupabase(entries: unknown[] = ENTRIES) {
     from: vi.fn((table: string) => {
       if (table === 'shows')
         return chain({ data: { id: 'show-1', club_id: 'c', name: 'Fall Trial' } });
-      if (table === 'user_roles') {
-        return chain({ data: [{ club_id: 'c', roles: { name: 'secretary' } }] });
-      }
       if (table === 'entries') return chain({ data: entries });
       if (table === 'show_message_threads') {
         return chain({
@@ -159,6 +157,7 @@ describe('send-targeted-message email delivery', () => {
     const result = await handler({
       body: { show_id: 'show-1', target_type: 'all_show', body: 'Venue changed', send_email: true },
       user: { id: 'sender-1' },
+      callerClient: showRuleClient(true),
       supabase,
     });
 
@@ -197,6 +196,7 @@ describe('send-targeted-message email delivery', () => {
     const result = await handler({
       body: { show_id: 'show-1', target_type: 'all_show', body: 'Hi', send_email: true },
       user: { id: 'sender-1' },
+      callerClient: showRuleClient(true),
       supabase,
     });
 
@@ -240,6 +240,7 @@ describe('send-targeted-message email delivery', () => {
     const result = await handler({
       body: { show_id: 'show-1', target_type: 'all_show', body: 'Hi', send_email: true },
       user: { id: 'sender-1' },
+      callerClient: showRuleClient(true),
       supabase,
     });
 
@@ -262,6 +263,7 @@ describe('send-targeted-message email delivery', () => {
     const result = await handler({
       body: { show_id: 'show-1', target_type: 'all_show', body: 'Hi' },
       user: { id: 'sender-1' },
+      callerClient: showRuleClient(true),
       supabase,
     });
 
@@ -281,6 +283,7 @@ describe('send-targeted-message email delivery', () => {
       handler({
         body: { show_id: 'show-1', target_type: 'all_show', send_email: true },
         user: { id: 'sender-1' },
+        callerClient: showRuleClient(true),
         supabase,
       })
     ).rejects.toMatchObject({ status: 400 });
@@ -299,6 +302,7 @@ describe('send-targeted-message email delivery', () => {
     const result = await handler({
       body: { show_id: 'show-1', target_type: 'all_show', send_email: true, dry_run: true },
       user: { id: 'sender-1' },
+      callerClient: showRuleClient(true),
       supabase,
     });
 
@@ -325,6 +329,7 @@ describe('send-targeted-message email delivery', () => {
         dry_run: true,
       },
       user: { id: 'sender-1' },
+      callerClient: showRuleClient(true),
       supabase,
     });
 
@@ -352,6 +357,7 @@ describe('send-targeted-message email delivery', () => {
         email_only: true,
       },
       user: { id: 'sender-1' },
+      callerClient: showRuleClient(true),
       supabase,
     });
 

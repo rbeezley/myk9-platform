@@ -16,6 +16,8 @@ export interface NotificationEntryRow {
   entry_status?: string | null;
   is_in_ring?: boolean | null;
   deleted_at?: string | null;
+  /** The server's held verdict (MYK9-1162): waiting for a registration number, no place in line. */
+  awaiting_registration_number?: boolean | null;
 }
 
 /**
@@ -36,6 +38,7 @@ export function queueCheckInStatus(
     isScored: row.is_scored,
     isInRing: row.is_in_ring,
     deleted: row.deleted_at != null,
+    held: row.awaiting_registration_number,
   });
   if (!queue.inLine) return 'pulled';
   if (queue.inRing) return 'in-ring';

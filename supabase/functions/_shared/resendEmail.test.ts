@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { sendResendEmailWithRetry } from './resendEmail.ts';
+import {
+  RESEND_BATCH_EMAILS_URL,
+  resolveResendEmailsUrl,
+  sendResendEmailWithRetry,
+} from './resendEmail.ts';
 
 describe('sendResendEmailWithRetry', () => {
   it('returns a first-attempt success without sleeping or emitting retry telemetry', async () => {
@@ -501,5 +505,27 @@ describe('sendResendEmailWithRetry', () => {
     ).rejects.toBe(finalError);
 
     expect(fetchImpl).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('resolveResendEmailsUrl (MYK9-2779)', () => {
+  it('uses Resend when RESEND_EMAILS_URL is unset or blank, as in production', () => {
+    expect(resolveResendEmailsUrl(undefined)).toBe('https://api.resend.com/emails');
+    expect(resolveResendEmailsUrl('  ')).toBe('https://api.resend.com/emails');
+    expect(RESEND_BATCH_EMAILS_URL).toBe('https://api.resend.com/emails/batch');
+  });
+
+  it('uses an http(s) override without its trailing slash', () => {
+    expect(resolveResendEmailsUrl('http://kong:8000/functions/v1/stub/emails/')).toBe(
+      'http://kong:8000/functions/v1/stub/emails'
+    );
+  });
+
+  it('ignores a value that is not an http(s) URL, loudly', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect(resolveResendEmailsUrl('not a url')).toBe('https://api.resend.com/emails');
+    expect(resolveResendEmailsUrl('file:///etc/passwd')).toBe('https://api.resend.com/emails');
+    expect(error).toHaveBeenCalledTimes(2);
+    error.mockRestore();
   });
 });

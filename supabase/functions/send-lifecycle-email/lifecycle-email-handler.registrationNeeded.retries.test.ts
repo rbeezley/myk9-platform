@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createSendLifecycleEmailHandler } from './lifecycle-email-handler';
 import { makeStatefulSupabase } from './lifecycle-email-handler.statefulSupabase';
 import { baseTables, readyJob } from './lifecycle-email-handler.testUtils';
+import { showRuleClient } from '../_shared/testing/showStaffRule';
 
 const REQUEST_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const REQUEST_KEY = `show-lifecycle-email:show-1:registration_number_needed:entry:request-${REQUEST_ID}:entry-1`;
@@ -64,6 +65,7 @@ describe('a retry after a lost response (stateful, one atomic claim)', () => {
           request_id: REQUEST_ID,
         },
         user: { id: 'secretary-1' },
+        callerClient: showRuleClient(true),
         supabase: supabase as unknown as Parameters<typeof handler>[0]['supabase'],
       });
     const recipients = () =>

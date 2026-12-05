@@ -50,6 +50,8 @@ export default defineConfig({
       '../../supabase/functions/_shared/showEveNudge.test.ts',
       '../../supabase/functions/_shared/roleValidity.test.ts',
       '../../supabase/functions/_shared/roleValidityCoverage.test.ts',
+      // MYK9-2633: the one show rule the four send functions ask.
+      '../../supabase/functions/_shared/showStaffAuthz.test.ts',
       '../../supabase/functions/_shared/userRolePerson.test.ts',
       // MYK9-1208: the root-tree copy of the step-up helper must match the app-tree copy.
       '../../supabase/functions/_shared/stepUpReauthParity.test.ts',

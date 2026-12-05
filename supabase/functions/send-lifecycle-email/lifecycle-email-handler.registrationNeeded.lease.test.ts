@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSendLifecycleEmailHandler } from './lifecycle-email-handler';
 import { makeStatefulSupabase } from './lifecycle-email-handler.statefulSupabase';
 import { baseTables, readyJob } from './lifecycle-email-handler.testUtils';
+import { showRuleClient } from '../_shared/testing/showStaffRule';
 
 const FIRST_REQUEST = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const SECOND_REQUEST = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -95,12 +96,14 @@ describe('registration number needed: one owned attempt per job', () => {
           request_id: requestId,
         },
         user: { id: 'secretary-1' },
+        callerClient: showRuleClient(true),
         supabase: asSupabase,
       });
     const genericSend = (jobId: string) =>
       handler({
         body: { action: 'send', show_id: 'show-1', job_ids: [jobId] },
         user: { id: 'secretary-1' },
+        callerClient: showRuleClient(true),
         supabase: asSupabase,
       });
     const recipients = () =>

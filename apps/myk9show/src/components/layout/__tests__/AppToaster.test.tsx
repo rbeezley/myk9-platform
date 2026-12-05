@@ -14,6 +14,7 @@ import { toast, useSonner } from 'sonner';
 import { AppToaster } from '../AppToaster';
 import { PAGE_SCOPED_TOAST_ID_PREFIX } from '../toastScope';
 import { useActionBarStore } from '@/store/actionBarStore';
+import { showUndoToast } from '@/lib/undoToast';
 
 beforeEach(() => {
   useActionBarStore.setState({ heights: {} });
@@ -150,6 +151,27 @@ describe('AppToaster', () => {
     vi.mocked(Date.now).mockRestore();
   });
 
+  // MYK9-2773: the Undo toast runs on its own clock with no sonner timer, but it still belongs
+  // to the page that raised it, and leaving that page is when the change stands.
+  it('clears a stale Undo on a page change, and the change stands', async () => {
+    const onStood = vi.fn();
+    render(<Harness />);
+    showUndoToast({ message: 'Juni marked absent', onUndo: vi.fn(), onStood });
+    expect(await screen.findByText('Juni marked absent')).toBeInTheDocument();
+    await toastsTracked(1);
+
+    const realNow = Date.now;
+    vi.spyOn(Date, 'now').mockImplementation(() => realNow() + 5_000);
+
+    screen.getByRole('button', { name: 'go' }).click();
+
+    await waitFor(() => {
+      expect(screen.queryByText('Juni marked absent')).not.toBeInTheDocument();
+    });
+    expect(onStood).toHaveBeenCalledTimes(1);
+    vi.mocked(Date.now).mockRestore();
+  });
+
   it('keeps a toast raised as part of the navigating action', async () => {
     // Deleting a record raises "Deleted" and then navigates away in the same
     // tick. A blanket dismiss on route change swallows the only confirmation
@@ -178,12 +200,12 @@ describe('AppToaster', () => {
     render(<Harness />);
     toast.error('Entry could not be sent', { id: 'sync-failed:m1', duration: Infinity });
     toast.warning('Score conflict', { id: 'conflict:e1', duration: Infinity });
-    toast.error('Still offline', { id: 'sync-failed:m1:why' });
+    toast.error('Still offline', { id: 'sync-failed:m1:why', duration: 60_000 });
     toast.warning('Checkout warning', {
       id: `${PAGE_SCOPED_TOAST_ID_PREFIX}waitlist-spot-opened`,
       duration: Infinity,
     });
-    toast('Ordinary note');
+    toast('Ordinary note', { duration: 60_000 });
     for (const text of [
       'Entry could not be sent',
       'Score conflict',
@@ -197,18 +219,21 @@ describe('AppToaster', () => {
 
     const realNow = Date.now;
     vi.spyOn(Date, 'now').mockImplementation(() => realNow() + 5_000);
-    const dismiss = vi.spyOn(toast, 'dismiss');
 
     screen.getByRole('button', { name: 'go' }).click();
     await screen.findByText('page b');
 
-    expect(dismiss).toHaveBeenCalledTimes(3);
-    expect(dismiss).toHaveBeenCalledWith(`${PAGE_SCOPED_TOAST_ID_PREFIX}waitlist-spot-opened`);
-    expect(dismiss).toHaveBeenCalledWith('sync-failed:m1:why');
-    expect(dismiss).not.toHaveBeenCalledWith('sync-failed:m1');
-    expect(dismiss).not.toHaveBeenCalledWith('conflict:e1');
-    await waitFor(() => expect(screen.queryByText('Ordinary note')).not.toBeInTheDocument());
-    await waitFor(() => expect(screen.queryByText('Checkout warning')).not.toBeInTheDocument());
+    // Outcome, not mechanics: which notices are still on screen once the page
+    // has changed. Sonner animates a dismissed toast out on a timer, so wait
+    // for the swept ones to leave (generous limit for a loaded machine); the
+    // notices waiting on a choice must still be there once the others are gone.
+    const gone = { timeout: 5_000 };
+    await waitFor(() => expect(screen.queryByText('Ordinary note')).not.toBeInTheDocument(), gone);
+    await waitFor(() => expect(screen.queryByText('Still offline')).not.toBeInTheDocument(), gone);
+    await waitFor(
+      () => expect(screen.queryByText('Checkout warning')).not.toBeInTheDocument(),
+      gone
+    );
     expect(screen.getByText('Entry could not be sent')).toBeInTheDocument();
     expect(screen.getByText('Score conflict')).toBeInTheDocument();
   });

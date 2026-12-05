@@ -101,6 +101,8 @@ const DESK_SETTLED_STATUSES: ReadonlySet<PaymentStatus> = new Set([
  */
 export function isDeskPaidUnrefunded(entry: EntryManagementEntry): boolean {
   if ((entry.refundAmount ?? 0) > 0 || entry.refundedAt) return false;
+  // MYK9-2736: "No refund" recorded on Pulls decides it.
+  if (entry.refundDecision) return false;
   const status = getEffectivePaymentStatus(entry);
   if (!PAID_STATUSES.has(status)) return false;
   if (DESK_SETTLED_STATUSES.has(status)) return true;
@@ -119,7 +121,9 @@ export function isDeskPaidUnrefunded(entry: EntryManagementEntry): boolean {
  *
  * MYK9-2683: and every removal paid at the desk with nothing refunded yet, whatever its kind, so a
  * check-paid dog removed by the secretary is on the list beside the card-paid ones. It is not
- * counted: its refund is recorded on the entry form, not decided here.
+ * counted: its refund is recorded on the entry form. MYK9-2736: Pulls can record "No refund" for
+ * it; then a secretary removal or no-show leaves the list, and a pull or withdrawal stays, showing
+ * the decision (owner decision 4), exactly as a card row does.
  */
 export function isPullsListEntry(entry: EntryManagementEntry): boolean {
   const input = entryRefundInput(entry);

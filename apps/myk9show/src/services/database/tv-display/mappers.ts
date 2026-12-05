@@ -1,3 +1,4 @@
+import { compareRunOrder } from '../../../../../../supabase/functions/_shared/runOrder';
 import {
   TV_ACTIVE_STATUSES as TV_ACTIVE_STATUS_LIST,
   mapDogInfo,
@@ -27,10 +28,11 @@ export function mapJoinedDog(
   return mapDogInfo(raw);
 }
 
+/** In-ring first, then the shared run order (MYK9-2630), the one rule every surface sorts by. */
 function sortTVEntries(a: TVEntry, b: TVEntry): number {
   if (a.isInRing && !b.isInRing) return -1;
   if (!a.isInRing && b.isInRing) return 1;
-  return (a.runOrder ?? 999) - (b.runOrder ?? 999);
+  return compareRunOrder(a, b);
 }
 
 export function groupEntriesByClass(

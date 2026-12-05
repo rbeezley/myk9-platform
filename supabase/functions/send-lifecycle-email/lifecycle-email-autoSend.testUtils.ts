@@ -4,10 +4,14 @@ type Row = Record<string, unknown>;
 
 const JOBS = 'show_lifecycle_email_jobs';
 
+/** The steps whose producers keep one unleased waiting job per person (MYK9-2347). */
+const COALESCED_STEPS = ['show_changed', 'judge_changed', 'entry_changed', 'pulled_out'];
+
 /**
- * An in-memory Supabase fake whose writes stick, with the two RPCs the automatic drain
- * calls: `claim_due_auto_email_jobs` (ready jobs with no live lease, a fresh attempt_id
- * minted per claim, like the SQL function) and `show_person_has_live_entry`.
+ * An in-memory Supabase fake whose writes stick, with the RPCs the automatic drain calls:
+ * `claim_due_auto_email_jobs` (ready jobs with no live lease and no pending retry, a fresh
+ * attempt_id minted per claim, like the SQL function), `release_refused_auto_email_job` and
+ * `show_person_has_live_entry`.
  */
 export function makeAutoSendSupabase(
   initial: Record<string, Row[]>,
@@ -116,15 +120,44 @@ export function makeAutoSendSupabase(
           job.auto_send &&
           !job.attempt_id &&
           String(job.due_at) <= at &&
+          (!job.retry_at || String(job.retry_at) <= at) &&
           (!job.claimed_until || String(job.claimed_until) <= at)
       )
         .slice(0, Number(args.p_limit))
         .map(job => {
           job.attempt_id = `attempt-${(nextAttempt += 1)}`;
           job.claimed_until = args.p_lease_until;
+          job.retry_at = null;
           return { ...job, job_id: job.id };
         });
       return { data: claimed, error: null };
+    }
+    if (fn === 'release_refused_auto_email_job') {
+      const job = tables[JOBS].find(
+        row =>
+          row.id === args.p_job_id && row.attempt_id === args.p_attempt_id && row.status === 'ready'
+      );
+      if (!job) return { data: 'stale', error: null };
+      const newer = COALESCED_STEPS.includes(String(job.step_type))
+        ? tables[JOBS].find(
+            row =>
+              row !== job &&
+              row.show_id === job.show_id &&
+              row.step_type === job.step_type &&
+              row.recipient_person_id === job.recipient_person_id &&
+              (row.status === 'held' || row.status === 'ready') &&
+              !row.claimed_until
+          )
+        : undefined;
+      const clear = { attempt_id: null, claimed_until: null };
+      // Which job gives way, and nothing more: how their changes merge (by creation order) is
+      // the SQL trigger's, pinned by myk9_2347_email_job_lease_guard_test.sql (E, E2).
+      if (newer) {
+        Object.assign(job, { ...clear, status: 'skipped', retry_at: null });
+        return { data: 'superseded', error: null };
+      }
+      Object.assign(job, { ...clear, retry_at: args.p_retry_at });
+      return { data: 'released', error: null };
     }
     if (fn === 'show_person_has_live_entry') {
       return {

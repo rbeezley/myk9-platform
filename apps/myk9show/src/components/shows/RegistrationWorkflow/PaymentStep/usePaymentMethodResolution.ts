@@ -47,7 +47,7 @@ export interface PaymentMethodResolution {
    */
   canChargeJuniorFee: boolean;
   /**
-   * MYK9-1875: may use the desk payment actions ("Paid by cash or check", "Make free",
+   * MYK9-1875: may use the desk payment actions ("Secretary Payment", "Group/Club Payment",
    * "Free entry"). Scoped like the server's `v_is_official` in `submit_show_entries`: a
    * secretary appointed at the show's club, a club admin of the show's club (or this show),
    * or a site admin. A global role alone says nothing about THIS show.

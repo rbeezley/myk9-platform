@@ -200,7 +200,7 @@ vi.mock(import('@myk9/replication'), async importOriginal => {
       getFailedMutations = vi.fn().mockResolvedValue([]);
       discardPendingMutationsForRow = vi.fn().mockResolvedValue(undefined);
       sendRowNow = vi.fn().mockResolvedValue([]);
-      discardFailedMutation = vi.fn().mockResolvedValue(undefined);
+      discardFailedMutation = vi.fn().mockResolvedValue('discarded');
     } as unknown as typeof actual.MutationManager,
   };
 });
@@ -464,7 +464,7 @@ describe('ReplicationSyncProvider: answering a class-status conflict (MYK9-1993)
     hoisted.resolveClassConflict.mockReset().mockResolvedValue(true);
     vi.mocked(mutationManager.sendRowNow).mockReset().mockResolvedValue([]);
     vi.mocked(mutationManager.getFailedMutations).mockReset().mockResolvedValue([]);
-    vi.mocked(mutationManager.discardFailedMutation).mockReset().mockResolvedValue(undefined);
+    vi.mocked(mutationManager.discardFailedMutation).mockReset().mockResolvedValue('discarded');
     vi.mocked(mutationManager.discardPendingMutationsForRow)
       .mockReset()
       .mockResolvedValue(undefined);

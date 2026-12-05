@@ -13,7 +13,12 @@ import { calculateResultsRowsLeft } from '../fromResultsRows';
 
 const RELEASED = '2026-11-01T20:00:00Z';
 
-function row(id: string, phase: ResultsClassPhase, releasedAt: string | null): ResultsClassRow {
+function row(
+  id: string,
+  phase: ResultsClassPhase,
+  releasedAt: string | null,
+  overrides: Partial<ResultsClassRow> = {}
+): ResultsClassRow {
   return fromAny<ResultsClassRow, unknown>({
     id,
     trialId: 't1',
@@ -25,6 +30,7 @@ function row(id: string, phase: ResultsClassPhase, releasedAt: string | null): R
     judgeSignedOffAt: null,
     takesJudgeSignOff: true,
     state: { classStatus: 'Completed' },
+    ...overrides,
   });
 }
 
@@ -81,5 +87,57 @@ describe('the close step reads the Finish list release data', () => {
   it('records every open Finish line in what the close step saves', () => {
     const openKeys = finish.lines.filter(line => line.open === true).map(line => line.key);
     expect(close.openLines.map(line => line.key)).toEqual(openKeys);
+  });
+});
+
+describe('close step lines and counts equal the Finish list by construction', () => {
+  const cancelled = (id: string) =>
+    row(id, 'cancelled', null, { expectedCount: 0, scoredCount: 0 });
+  const withoutUnknown = (lines: readonly { key: string; count: number | null }[]) =>
+    lines.filter(line => line.key !== 'release-unknown');
+  const cases: [string, ResultsClassRow[], boolean][] = [
+    ['the three open lines', rows, false],
+    [
+      'a cancelled class beside an unposted one',
+      [cancelled('c'), row('u', 'ready-to-release', null)],
+      false,
+    ],
+    [
+      'a class with no release record',
+      [row('n', 'release-unknown', null), row('u', 'ready-to-release', null)],
+      true,
+    ],
+    [
+      'an unreadable print history',
+      [
+        row('p', 'released', RELEASED, { paperworkAvailable: false }),
+        row('s', 'needs-initials', RELEASED, { paperworkAvailable: false }),
+      ],
+      true,
+    ],
+  ];
+
+  it.each(cases)('%s', (_name, set, unknown) => {
+    const finish = calculateResultsRowsLeft(set, trials, { submissions });
+    const close = buildCloseoutReadiness({
+      classes: set.map(r => ({
+        id: r.id,
+        trialId: 't1',
+        status: 'completed',
+        entryCount: 4,
+        scoredCount: 4,
+      })),
+      trials,
+      entries: [],
+      incidents: { reportableCount: 0, urgentCount: 0 },
+      submissions,
+      resultsRows: set,
+    });
+    const expected = finish.lines
+      .filter(line => line.open === true)
+      .map(line => ({ key: line.key, count: line.count }));
+    expect(withoutUnknown(close.openLines)).toEqual(expected);
+    expect(close.openLines.some(line => line.key === 'release-unknown')).toBe(unknown);
+    expect(close.concernItems.some(item => item.kind === 'release-unknown')).toBe(unknown);
   });
 });

@@ -53,32 +53,26 @@ function close(
 }
 
 describe('close step: release facts the rows do not know', () => {
-  it('keeps a class with no release record unknown, not unposted', () => {
+  it('counts a class with no release record as the Finish list does, and says it is unknown', () => {
     const readiness = close([row('norecord', 'release-unknown')]);
-    expect(readiness.openLines).toEqual([{ key: 'release-unknown', count: null }]);
-    expect(readiness.concerns.join(' ')).toContain(UNKNOWN);
-    expect(readiness.concerns).not.toContain('1 class is not posted yet.');
-  });
-
-  it('still counts the classes it does know beside one with no record', () => {
-    const readiness = close([row('norecord', 'release-unknown'), row('open', 'ready-to-release')]);
     expect(readiness.openLines).toEqual([
       { key: 'unreleased', count: 1 },
       { key: 'release-unknown', count: null },
     ]);
+    expect(readiness.concerns.join(' ')).toContain(UNKNOWN);
   });
 
-  it('keeps to-print and initials unknown while the print history is unreadable', () => {
+  it('adds one unknown concern when the print history is unreadable', () => {
     const readiness = close([
-      row('unposted', 'ready-to-release', { paperworkAvailable: false }),
       row('printed', 'released', { paperworkAvailable: false }),
       row('signed', 'needs-initials', { paperworkAvailable: false }),
     ]);
     expect(readiness.openLines).toEqual([
-      { key: 'unreleased', count: 1 },
+      { key: 'to-print', count: 1 },
+      { key: 'akc-judge-initials', count: 1 },
       { key: 'release-unknown', count: null },
     ]);
-    expect(readiness.concerns.join(' ')).toContain(UNKNOWN);
+    expect(readiness.concernItems.filter(item => item.kind === 'release-unknown')).toHaveLength(1);
   });
 });
 

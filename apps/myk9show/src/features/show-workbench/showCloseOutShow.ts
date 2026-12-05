@@ -10,6 +10,7 @@ import {
   type CloseConcern,
 } from '@/features/show-closeout/closeConcerns';
 import type { ResultsTabReadState } from '@/features/results-tab/useResultsTabData';
+import { resultsRowToLeftClass } from '@/features/show-closeout/fromResultsRows';
 import type { ResultsClassRow } from '@/features/results-tab/buildResultsClassRows';
 import { closedOpenLinesFrom, type ClosedOpenLine } from './showCloseNotes';
 import type { ShowDayReconciliationEntry } from './showDayReconciliationSummary';
@@ -97,28 +98,19 @@ export function buildCloseoutReadiness(input: CloseoutReadinessInput): CloseoutR
   // the screens that count the same classes (MYK9-1945).
   const releaseRead = input.resultsState ?? 'ready';
   const rows = releaseRead === 'ready' ? (input.resultsRows ?? []) : [];
-  // The Finish list's rows can be "ready" and still not know a fact: a class with no release
-  // record reads `release-unknown`, and with the print history unreadable a printed sheet looks
-  // like an unprinted one. Neither is "nothing left" or "left": it is unknown (MYK9-2810).
-  const paperworkUnreadable = rows.some(row => !row.paperworkAvailable);
-  const releaseUnknownIds = new Set(
-    rows.filter(row => row.phase === 'release-unknown').map(row => row.id)
-  );
+  // A class the Finish list has a row for is mapped by the Finish list's own mapping, so the lines
+  // and counts are its by construction (MYK9-2810). A row can be "ready" and still not know a fact
+  // (no release record, print history unreadable): the counts stay the Finish list's and one
+  // `release-unknown` concern says they may be incomplete.
   const rowById = new Map(rows.map(row => [row.id, row] as const));
+  const releaseFactsUnknown = rows.some(
+    row => row.phase === 'release-unknown' || row.paperworkAvailable === false
+  );
   const left = calculateWhatIsLeft({
     classes: input.classes.map(cls => {
       const row = rowById.get(cls.id);
+      if (row) return resultsRowToLeftClass(row);
       return {
-        ...(row && !releaseUnknownIds.has(cls.id)
-          ? paperworkUnreadable
-            ? { releasedAt: row.releasedAt }
-            : {
-                releasedAt: row.releasedAt,
-                phase: row.phase,
-                takesJudgeSignOff: row.takesJudgeSignOff,
-                judgeSignedOffAt: row.judgeSignedOffAt,
-              }
-          : {}),
         id: cls.id,
         trialId: cls.trialId,
         status: cls.status,
@@ -137,7 +129,7 @@ export function buildCloseoutReadiness(input: CloseoutReadinessInput): CloseoutR
   // Same shape as the flagged-pull and payment lines: a read that has not produced data lists
   // its own "checking" or "could not check" concern and is recorded with no count (MYK9-2810).
   const unknownText =
-    releaseRead === 'ready' && !paperworkUnreadable && releaseUnknownIds.size === 0
+    releaseRead === 'ready' && !releaseFactsUnknown
       ? null
       : releaseRead === 'loading'
         ? RELEASE_LOADING_TEXT

@@ -166,17 +166,25 @@ describe('MoveUpRequestsTab recovers from the error card by itself (MYK9-2781)',
     expect(await screen.findByText(ERROR_CARD)).toBeInTheDocument();
     expect(mocks.pending).toHaveBeenCalledTimes(1);
 
-    // The show's data arrives later, by the tab's own next sync.
-    mocks.sync.mockResolvedValue({ success: true });
+    // The show's data arrives later, by the tab's own next sync. Hold that sync
+    // open to see what the secretary sees while the quiet re-read waits.
+    let finishSync: (result: { success: boolean }) => void = () => {};
+    mocks.sync.mockReturnValue(new Promise(resolve => (finishSync = resolve)));
     mocks.pending
       .mockResolvedValueOnce({ data: [], error: NOT_LOADED })
       .mockResolvedValue({ data: [REQUEST], error: null });
     await vi.advanceTimersByTimeAsync(LIST_RECOVERY_DELAYS_MS[0]);
+    expect(mocks.sync).toHaveBeenCalledTimes(2);
+
+    // While the re-read is waiting, the card and Try again stay, with no skeleton.
+    expect(screen.getByText(ERROR_CARD)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(screen.queryByRole('status', { name: 'Loading class changes' })).not.toBeInTheDocument();
+
+    finishSync({ success: true });
 
     expect(await screen.findByTestId('class-change-line')).toHaveTextContent('Novice A');
     expect(screen.queryByText(ERROR_CARD)).not.toBeInTheDocument();
-    // The quiet re-read keeps the card up until the list is there: no skeleton flash.
-    expect(screen.queryByRole('status', { name: 'Loading class changes' })).not.toBeInTheDocument();
   });
 
   it('keeps the card and keeps trying, further apart, while reads still fail', async () => {

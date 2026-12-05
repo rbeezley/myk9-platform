@@ -378,6 +378,8 @@ const ClassDetailsPage: React.FC = () => {
           organization={parentShow?.organization || null}
           element={currentClass?.element || ''}
           level={currentClass?.level || ''}
+          classId={currentClass?.id}
+          timeZone={parentTrial ? getTrialTimezone(parentTrial) : undefined}
         />
       </>
     </ShowPresenceProvider>

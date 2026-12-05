@@ -27,6 +27,7 @@ import React, { Dispatch, SetStateAction, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { ComponentType } from 'react';
 import type { Entry } from '../../../stores/entryStore';
+import { issuedArmband } from '../../../utils/armband';
 import type { ClassInfo } from '../hooks/useEntryListData';
 import type { EntryListPermission } from '../permissions';
 import type {
@@ -253,6 +254,7 @@ export const EntryListDialogs: React.FC<EntryListDialogsProps> = ({
   // hoisting needs a nullable intermediate, and the only way to spend one at
   // the call site is a `?? <raw length>` or `?? 0` arm -- which is the silent
   // fallback this change exists to delete.
+  const popupEntry = localEntries.find(e => e.id === activeStatusPopup);
 
   return (
     <>
@@ -265,7 +267,7 @@ export const EntryListDialogs: React.FC<EntryListDialogsProps> = ({
           }
         }}
         dogInfo={{
-          armband: localEntries.find(e => e.id === activeStatusPopup)?.armband ?? null,
+          armband: popupEntry ? issuedArmband(popupEntry) : null,
           callName: localEntries.find(e => e.id === activeStatusPopup)?.callName || '',
           handler: localEntries.find(e => e.id === activeStatusPopup)?.handler || '',
         }}

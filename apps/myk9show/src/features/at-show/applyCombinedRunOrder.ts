@@ -17,6 +17,7 @@
  * preset path only.
  */
 
+import { issuedArmband } from '@myk9/ringside';
 import type { Entry, RunOrderPreset, RunOrderScope, RenumberMode } from '@myk9/ringside';
 import {
   calculateCombinedRunOrder,
@@ -34,7 +35,7 @@ export async function applyCombinedRunOrder(
   const results = calculateCombinedRunOrder(
     entries.map(e => ({
       id: e.id,
-      armband: e.armband != null ? String(e.armband) : null,
+      armband: issuedArmband(e),
       section: e.section ?? null,
       runOrder: storedRunOrder(e),
     })),

@@ -20,6 +20,7 @@
 import { checkInStateLabel } from '@myk9/ui/check-in-words';
 import { ordinal } from './ordinal';
 import {
+  armbandOrderKey,
   compareRunOrder,
   notRunningStateOf,
   PULLED_STATUSES,
@@ -33,8 +34,9 @@ import {
  * `formatArmband`, and compare entries by `id`. (Lives here, not in
  * utils/armband, because this module must stay free of runtime imports.)
  */
-export function armbandSortKey(armband: number | null | undefined): number {
-  return armband ?? 0;
+export function armbandSortKey(armband: number | string | null | undefined): number {
+  // The leading digits, so an issued `12A` sorts beside 12 rather than as NaN (MYK9-2800).
+  return armbandOrderKey(armband) ?? 0;
 }
 
 /**

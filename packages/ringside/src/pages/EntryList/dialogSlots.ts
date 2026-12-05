@@ -267,8 +267,8 @@ export interface CheckinStatusDialogProps {
   onClose: () => void;
   onStatusChange: (status: CheckInStatus) => void;
   dogInfo: {
-    /** `null` when the entry has no armband. */
-    armband: number | null;
+    /** The armband as issued (`12A`); `null` when the entry has none. */
+    armband: number | string | null;
     callName: string;
     handler: string;
   };

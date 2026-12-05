@@ -91,6 +91,15 @@ function entryRows() {
       runOrder: 2,
     },
     { ...baseRow, id: 'wd-missing', dogCallName: 'Ranger', entryStatus: 'withdrawn', runOrder: 3 },
+    // A late entry's suffixed armband (MYK9-2800).
+    {
+      ...baseRow,
+      id: 'late-12a',
+      armband: '12A',
+      dogCallName: 'Latecomer',
+      entryStatus: 'confirmed',
+      runOrder: 4,
+    },
   ];
 }
 
@@ -176,5 +185,14 @@ describe('AtShowEntryListPage — a missing armband is never shown as 0 (MYK9-97
 
     const card = screen.getByText('Runner').closest('[data-testid="dog-card"]') as HTMLElement;
     expect(within(card).getByTestId('dog-card-armband')).toHaveTextContent(/^101$/);
+  });
+
+  it('shows a suffixed armband as issued, never NaN (MYK9-2800)', async () => {
+    renderPage();
+    await screen.findByText('Not running (2)');
+
+    const card = screen.getByText('Latecomer').closest('[data-testid="dog-card"]') as HTMLElement;
+    expect(within(card).getByTestId('dog-card-armband')).toHaveTextContent(/^12A$/);
+    expect(document.body).not.toHaveTextContent('NaN');
   });
 });

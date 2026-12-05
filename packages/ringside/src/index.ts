@@ -29,7 +29,7 @@ export type {
 export { getEffectiveClassStatus } from './utils/classStatus';
 
 // Armband formatting (moved from apps/myk9q in PR E1a)
-export { formatArmband, NO_ARMBAND_LABEL } from './utils/armband';
+export { formatArmband, issuedArmband, NO_ARMBAND_LABEL } from './utils/armband';
 
 // ── Stores ───────────────────────────────────────────────────────────────
 export type { Entry, EntryStatus } from './stores/entryStore';

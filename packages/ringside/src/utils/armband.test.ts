@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatArmband } from './armband';
+import { formatArmband, issuedArmband } from './armband';
 import { armbandSortKey, compareByRunOrder } from '../pages/EntryList/runQueue';
 
 describe('formatArmband', () => {
@@ -27,5 +27,23 @@ describe('armbandSortKey / compareByRunOrder', () => {
     const a = { id: 'a', armband: null };
     const b = { id: 'b', armband: 5 };
     expect(compareByRunOrder(a, b)).toBeGreaterThan(0);
+  });
+});
+
+describe('issuedArmband (MYK9-2800)', () => {
+  it('prefers the armband as issued, so a suffixed one is never NaN', () => {
+    expect(issuedArmband({ armband: null, armbandLabel: '12A' })).toBe('12A');
+    expect(issuedArmband({ armband: 12, armbandLabel: '12' })).toBe('12');
+  });
+
+  it('falls back to the number, and is null when there is neither', () => {
+    expect(issuedArmband({ armband: 7 })).toBe('7');
+    expect(issuedArmband({ armband: null })).toBeNull();
+    expect(issuedArmband({ armband: null, armbandLabel: '' })).toBeNull();
+  });
+
+  it('sorts a suffixed armband by its number, not as NaN', () => {
+    expect(armbandSortKey('12A')).toBe(12);
+    expect(armbandSortKey(Number('12A'))).toBe(0);
   });
 });

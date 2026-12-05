@@ -47,9 +47,11 @@
 --      another show's entry; an entry on another show's form; an order of this show listing
 --      another show's entry; another show's order listing this show's entry; an order
 --      naming another show's form; an entry listed by two orders; an order listing an entry
---      with no recorded fee; an order mixing entries with and without a form.
+--      with no recorded fee; an order mixing entries with and without a form; an order with
+--      no entry list (NULL); an order naming one form while its entries are on another.
+--      An order that accepted no entry (empty list, refunded make-whole) still reads.
 -- Codex rounds 1 and 2 (PR #4851): K, P, Q, S, T, U, the held figure on G and H, J's handler.
--- Codex rounds 1-4 (PR #4855): V-Z, R, LINK; J and Y listed, not accounted (round 4). Trial and per-method splits dropped (owner, 2026-12-05).
+-- Codex rounds 1-5 (PR #4855): V-Z, R, LINK; J and Y listed, not accounted (round 4). Trial and per-method splits dropped (owner, 2026-12-05).
 --
 --   psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f supabase/tests/myk9_2710_financial_report_forms_test.sql
 -- All fixtures roll back.
@@ -447,18 +449,25 @@ SELECT 'N entry ids per form', (SELECT cardinality(r.entry_ids)::text FROM t2710
 
 -- LINK. Each change below is made and undone inside its own block; the read must fail with
 -- 23514. Run as the owner so the fixture edits pass; the secretary's claim is still set.
-CREATE OR REPLACE FUNCTION pg_temp.f2710_link(p_label text, p_change text) RETURNS void
+-- Only the read's own 23514 counts as refused: a setup statement that fails fails the test.
+-- The outer block always ends in P2710, which undoes the change and carries the verdict.
+CREATE OR REPLACE FUNCTION pg_temp.f2710_link(p_label text, p_change text,
+                                              p_want text DEFAULT 'refused') RETURNS void
 LANGUAGE plpgsql AS $$
+DECLARE
+  v_got text;
 BEGIN
   BEGIN
     EXECUTE p_change;
-    PERFORM public.financial_report_forms('00000000-0000-0000-0000-000002710011');
-    RAISE EXCEPTION 'read' USING ERRCODE = 'P2710';
-  EXCEPTION
-    WHEN check_violation THEN
-      INSERT INTO t2710_expect VALUES (p_label, 'refused', 'refused');
-    WHEN SQLSTATE 'P2710' THEN
-      INSERT INTO t2710_expect VALUES (p_label, 'read', 'refused');
+    BEGIN
+      PERFORM public.financial_report_forms('00000000-0000-0000-0000-000002710011');
+      v_got := 'read';
+    EXCEPTION WHEN check_violation THEN
+      v_got := 'refused';
+    END;
+    RAISE EXCEPTION '%', v_got USING ERRCODE = 'P2710';
+  EXCEPTION WHEN SQLSTATE 'P2710' THEN
+    INSERT INTO t2710_expect VALUES (p_label, SQLERRM, p_want);
   END;
 END $$;
 
@@ -485,6 +494,19 @@ SELECT pg_temp.f2710_link('LINK an entry listed by two orders',
 SELECT pg_temp.f2710_link('LINK an order listing an entry with no recorded fee',
   $q$UPDATE public.entries SET entry_fee = NULL
       WHERE id = '00000000-0000-0000-0000-000002710275'$q$);
+SELECT pg_temp.f2710_link('LINK an order with no entry list (NULL)',
+  $q$UPDATE public.stripe_orders SET entry_ids = NULL
+      WHERE id = '00000000-0000-0000-0000-000002710305'$q$);
+SELECT pg_temp.f2710_link('LINK an order naming one form, listing another form''s entry',
+  $q$UPDATE public.stripe_orders SET enrollment_id = '00000000-0000-0000-0000-0000027101ab'
+      WHERE id = '00000000-0000-0000-0000-000002710305'$q$);
+SELECT pg_temp.f2710_link('LINK an order that accepted no entry (empty list) still reads',
+  $q$INSERT INTO public.stripe_orders (id, stripe_payment_intent_id, amount_cents, status,
+                                      order_type, show_id, entry_ids, enrollment_id,
+                                      make_whole_refunded_cents)
+     VALUES ('00000000-0000-0000-0000-000002710313', 'pi_2710_empty', 3200, 'refunded',
+             'entry', '00000000-0000-0000-0000-000002710011', '{}'::uuid[], NULL, 3200)$q$,
+  'read');
 SELECT pg_temp.f2710_link('LINK an order mixing entries with and without a form',
   $q$UPDATE public.stripe_orders
         SET entry_ids = entry_ids || '00000000-0000-0000-0000-000002710201'::uuid

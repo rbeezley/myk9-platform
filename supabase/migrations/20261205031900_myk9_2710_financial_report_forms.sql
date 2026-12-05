@@ -61,10 +61,14 @@
 --   * a form of this show holding another show's entry, or an entry of this show on
 --     another show's form;
 --   * a settled entry order touching this show (by show_id, by an entry it lists, or by
---     the form it names) that belongs to another show, lists another show's entry or an
---     entry that does not exist, lists no entry, names another show's form, lists an
---     entry with no recorded fee, or mixes entries with and without a form;
+--     the form it names) that belongs to another show, has no entry list (NULL), lists
+--     another show's entry or an entry that does not exist, names another show's form or
+--     a form other than the one its entries are on, lists an entry with no recorded fee,
+--     or mixes entries with and without a form;
 --   * an entry listed by two such orders.
+-- An order whose entry list is empty is a recorded outcome, not a broken link: the webhook
+-- writes one when a cart overflows completely or a payment link has no entry left, and
+-- refunds it whole (make-whole). It holds no entry money, so the read passes over it.
 -- An old order with no show_id is this show's when every entry it lists is this show's.
 -- No order's amounts are compared with its entries' fees: that is an inference with
 -- legitimate residues (chargeVerification.ts), so only recorded facts are checked.
@@ -120,10 +124,15 @@ BEGIN
     SELECT 1
       FROM touching o
      WHERE (o.show_id IS NOT NULL AND o.show_id <> p_show_id)
-        OR cardinality(o.entry_ids) = 0
+        OR o.entry_ids IS NULL
         OR (o.enrollment_id IS NOT NULL
             AND NOT EXISTS (SELECT 1 FROM public.enrollments en
                              WHERE en.id = o.enrollment_id AND en.show_id = p_show_id))
+        OR (o.enrollment_id IS NOT NULL
+            AND EXISTS (SELECT 1 FROM public.entries e
+                         WHERE e.id = ANY (o.entry_ids)
+                           AND e.registration_id IS NOT NULL
+                           AND e.registration_id <> o.enrollment_id))
         OR EXISTS (SELECT 1 FROM unnest(o.entry_ids) AS x(id)
                      LEFT JOIN public.entries e ON e.id = x.id
                     WHERE e.id IS NULL

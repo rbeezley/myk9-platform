@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { AlertTriangle } from 'lucide-react';
 
 import { getTrialTimezone } from '@/features/registries';
 import { usePremiumRequirements } from '@/features/premium/usePremiumRequirements';
@@ -26,7 +27,7 @@ interface BeforeYouCanPublishSectionProps {
 }
 
 type ContentProps = Omit<BeforeYouCanPublishSectionProps, 'now'> & {
-  /** From the start date on the list is folded away until the header's note opens it. */
+  /** From the start date on, the list is folded until it is asked for (MYK9-2775). */
   folded: boolean;
 };
 
@@ -54,20 +55,47 @@ function BeforeYouCanPublishContent({
   const hasBlockerContent =
     blockers.state === 'offline' || blockers.state === 'failed' || blockers.blockers.length > 0;
   const hasContent = hasItems || hasBlockerContent;
+  const noteShowing = usePublishListFoldStore(state => state.premiumNoteShowId === show.id);
   const setFolded = usePublishListFoldStore(state => state.setFolded);
-  const opened = usePublishListFoldStore(state => state.openShowId === show.id);
+  const openedFromNote = usePublishListFoldStore(state => state.openShowId === show.id);
+  const [openedHere, setOpenedHere] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
-  // Only a list with something in it is folded, so the note never opens an empty list.
+  // Folded away behind the header's note only while that note is there to open it, and only with
+  // something in the list, so nothing is ever hidden without a way back to it.
+  const behindNote = folded && hasContent && noteShowing;
   useEffect(() => {
-    if (!folded || !hasContent) return undefined;
+    if (!behindNote) return undefined;
     setFolded(show.id, true);
     return () => setFolded(show.id, false);
-  }, [folded, hasContent, setFolded, show.id]);
+  }, [behindNote, setFolded, show.id]);
   useEffect(() => {
-    if (folded && opened) listRef.current?.scrollIntoView?.({ block: 'start' });
-  }, [folded, opened]);
+    if (behindNote && openedFromNote) listRef.current?.scrollIntoView?.({ block: 'start' });
+  }, [behindNote, openedFromNote]);
 
-  if (!hasContent || (folded && !opened)) return null;
+  if (!hasContent) return null;
+  if (behindNote && !openedFromNote) return null;
+  if (folded && !behindNote && !openedHere) {
+    // No header note to open it (a club that publishes its own premium, or both pages live):
+    // one line of its own, so the list stays reachable without taking the entries' room.
+    return (
+      <div
+        data-testid="before-you-can-publish"
+        data-collapsed="true"
+        className="flex flex-wrap items-center gap-x-2 rounded-xl border border-warning/40 bg-warning/10 px-4 py-1 text-sm"
+      >
+        <AlertTriangle className="h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
+        <span className="font-medium text-warning">Publishing still has items to fix.</span>
+        <button
+          type="button"
+          aria-expanded={false}
+          onClick={() => setOpenedHere(true)}
+          className="min-h-11 font-medium text-primary underline-offset-4 hover:underline"
+        >
+          See what&rsquo;s needed
+        </button>
+      </div>
+    );
+  }
 
   return (
     // No heading of its own: each list carries its label ("Before you can publish", "Before you

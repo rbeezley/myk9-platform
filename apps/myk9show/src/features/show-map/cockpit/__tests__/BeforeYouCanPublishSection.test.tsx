@@ -87,7 +87,11 @@ function renderOutside(registryId: string, now = '2026-09-01T16:00:00Z') {
 }
 
 beforeEach(() => {
-  usePublishListFoldStore.setState({ foldedShowId: null, openShowId: null });
+  usePublishListFoldStore.setState({
+    premiumNoteShowId: null,
+    foldedShowId: null,
+    openShowId: null,
+  });
   harness.officials = {
     data: {
       secretaries: [{ personId: 'p1', firstName: 'Jane', lastName: 'Smith' }],
@@ -177,39 +181,66 @@ describe('BeforeYouCanPublishSection (MYK9-2643)', () => {
     expect(await screen.findByText(/Before you publish, AKC still needs:/)).toBeInTheDocument();
   });
 
-  // MYK9-2775: from the start date the list folds away, and the header's premium note opens it.
-  it('on the start date the list is folded away and reported folded', async () => {
+  // MYK9-2775: from the start date the list folds away behind the header's premium note, which
+  // opens it; with no note to open it, it keeps a one-line disclosure of its own.
+  const withPremiumNote = () => usePublishListFoldStore.getState().setPremiumNote('show-1', true);
+
+  it('on the start date, with the premium note showing, the list folds away and says so', async () => {
+    withPremiumNote();
     const { container } = renderOutside('AKC', '2026-10-20T16:00:00Z');
     await waitFor(() => expect(usePublishListFoldStore.getState().foldedShowId).toBe('show-1'));
     expect(container).toBeEmptyDOMElement();
   });
 
   it('after the start date it stays folded too', async () => {
+    withPremiumNote();
     renderOutside('AKC', '2026-10-21T16:00:00Z');
     await waitFor(() => expect(usePublishListFoldStore.getState().foldedShowId).toBe('show-1'));
     expect(screen.queryByTestId('before-you-can-publish')).toBeNull();
   });
 
   it('opens in full once the note asks for it', async () => {
+    withPremiumNote();
     renderOutside('AKC', '2026-10-20T16:00:00Z');
     await waitFor(() => expect(usePublishListFoldStore.getState().foldedShowId).toBe('show-1'));
     act(() => usePublishListFoldStore.getState().open('show-1'));
     expect(await screen.findByText(/Before you publish, AKC still needs:/)).toBeInTheDocument();
   });
 
+  it('with no premium note to open it, keeps one line of its own that opens the list', async () => {
+    renderOutside('AKC', '2026-10-20T16:00:00Z');
+    const line = await screen.findByTestId('before-you-can-publish');
+    expect(line).toHaveAttribute('data-collapsed', 'true');
+    expect(screen.getByText('Publishing still has items to fix.')).toBeInTheDocument();
+    expect(screen.queryByText(/Before you publish, AKC still needs:/)).toBeNull();
+    expect(usePublishListFoldStore.getState().foldedShowId).toBeNull();
+    act(() => screen.getByRole('button', { name: /See what.s needed/ }).click());
+    expect(await screen.findByText(/Before you publish, AKC still needs:/)).toBeInTheDocument();
+  });
+
+  it('a premium note on another show does not fold this one away', async () => {
+    usePublishListFoldStore.getState().setPremiumNote('show-2', true);
+    renderOutside('AKC', '2026-10-20T16:00:00Z');
+    expect(await screen.findByText('Publishing still has items to fix.')).toBeInTheDocument();
+    expect(usePublishListFoldStore.getState().foldedShowId).toBeNull();
+  });
+
   it('is not reported folded when nothing is missing, so the note keeps its own target', async () => {
+    withPremiumNote();
     const { container } = renderOutside('UKC', '2026-10-20T16:00:00Z');
     await waitFor(() => expect(container).toBeEmptyDOMElement());
     expect(usePublishListFoldStore.getState().foldedShowId).toBeNull();
   });
 
   it('weeks before the show it is not folded', async () => {
+    withPremiumNote();
     renderOutside('AKC');
     expect(await screen.findByText(/Before you publish, AKC still needs:/)).toBeInTheDocument();
     expect(usePublishListFoldStore.getState().foldedShowId).toBeNull();
   });
 
   it('unmounting clears the fold, so the note goes back to the premium card', async () => {
+    withPremiumNote();
     const { unmount } = renderOutside('AKC', '2026-10-20T16:00:00Z');
     await waitFor(() => expect(usePublishListFoldStore.getState().foldedShowId).toBe('show-1'));
     unmount();

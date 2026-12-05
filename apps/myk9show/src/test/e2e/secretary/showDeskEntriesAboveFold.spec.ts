@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { createClient } from '@supabase/supabase-js';
 import { installSharedStagingWriteGuard } from '../helpers/sharedStagingWriteGuard';
 import { signInAsSecretary } from '../helpers/testUsers';
 import { LIVE_SECRETARY_SHOW_ID } from '../uat/shared/seededShows';
@@ -22,9 +23,28 @@ import { LIVE_SECRETARY_SHOW_ID } from '../uat/shared/seededShows';
  */
 
 const CLASS_ID = 'dec1a55e-0000-0000-0000-000000000033';
-// Midday in Chicago on the seeded Heartland show's start date (shows.start_date 2027-01-19).
-// The clock moves on from there (setSystemTime), so the app's own timers still run.
-const SHOW_DAY = new Date('2027-01-19T18:00:00Z');
+/**
+ * Midday in Chicago on the seeded Heartland show's start date. Each reseed moves that date
+ * (`CURRENT_DATE + 45` in supabase/seed-demo.sql), so it is read from the database, never pinned.
+ * Read-only, and only from a Supabase on this machine. 18:00 UTC is midday in Chicago in either
+ * offset, so the clock lands inside the show's first day.
+ */
+async function showDayClock(): Promise<Date> {
+  const url = process.env.VITE_SUPABASE_URL ?? '';
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY ?? '';
+  if (!url || !key) throw new Error('Needs VITE_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.');
+  if (!['127.0.0.1', 'localhost', '::1', '[::1]'].includes(new URL(url).hostname)) {
+    throw new Error('Refusing to read the show date from a non-local Supabase.');
+  }
+  const db = createClient(url, key, { auth: { persistSession: false } });
+  const { data, error } = await db
+    .from('shows')
+    .select('start_date')
+    .eq('id', LIVE_SECRETARY_SHOW_ID)
+    .single();
+  if (error || !data?.start_date) throw new Error(`Seeded show start date: ${error?.message}`);
+  return new Date(`${String(data.start_date).slice(0, 10)}T18:00:00Z`);
+}
 
 /**
  * Show Desk on the seeded show's start date (MYK9-2775). Signed in with real time first, then the
@@ -35,7 +55,8 @@ async function openClassOnShowDay(page: Page, viewport: { width: number; height:
   await installSharedStagingWriteGuard(page);
   await page.setViewportSize(viewport);
   await signInAsSecretary(page, '/', { reuseSession: false });
-  await page.clock.setSystemTime(SHOW_DAY);
+  // setSystemTime, not setFixedTime: the clock moves on, so the app's own timers still run.
+  await page.clock.setSystemTime(await showDayClock());
   await page.goto(`/shows/${LIVE_SECRETARY_SHOW_ID}?focus=${CLASS_ID}`);
   await expectClassOpen(page);
 }
@@ -132,7 +153,9 @@ for (const viewport of [
     await expect(page.getByRole('button', { name: 'Class settings' })).toHaveCount(0);
     await page.getByRole('button', { name: `Edit class ${CLASS_NAME}` }).click();
     const settings = page.getByTestId('class-live-settings');
-    await expect(settings).toBeVisible();
+    // A session of its own starts with a cold replica: Edit class may sync the trial's classes
+    // before it opens, so it gets the same cold-load allowance as the class itself.
+    await expect(settings).toBeVisible({ timeout: 60_000 });
     for (const label of ['Status', 'Judge', 'Scoring', 'Expected start']) {
       await expect(settings.getByText(label, { exact: true })).toBeVisible();
     }

@@ -1,11 +1,13 @@
 import { mkdirSync, mkdtempSync, readFileSync, existsSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   APP_FUNCTIONS_DIR,
   ISOLATED_FUNCTION_SECRETS,
+  RESEND_STUB_FUNCTION,
+  RESEND_STUB_SOURCE,
   ROOT_FUNCTIONS_DIR,
   SUPABASE_CONFIG_FILE,
   functionSecretsEnvFile,
@@ -104,6 +106,120 @@ describe('stageAppEdgeFunctions', () => {
     expect(config.startsWith('[api]\nenabled = true\n')).toBe(true);
     // MYK9-1467: workers stay alive between requests, as in production.
     expect(config).toMatch(/^\[edge_runtime\]\npolicy = "per_worker"$/m);
+  });
+
+  it('serves the Resend stub and points every email at it with a dummy key (MYK9-2779)', () => {
+    const repo = fixtureRepo();
+    stageAppEdgeFunctions(repo, { CI: 'true' });
+    const root = join(repo, ROOT_FUNCTIONS_DIR);
+    expect(readFileSync(join(root, RESEND_STUB_FUNCTION, 'index.ts'), 'utf8')).toBe(
+      RESEND_STUB_SOURCE
+    );
+    const envFile = readFileSync(join(root, '.env'), 'utf8');
+    expect(envFile).toMatch(/^RESEND_API_KEY=re_isolated_e2e_stub_only$/m);
+    expect(envFile).toContain(
+      `RESEND_EMAILS_URL=http://kong:8000/functions/v1/${RESEND_STUB_FUNCTION}/emails\n`
+    );
+    const config = readFileSync(join(repo, SUPABASE_CONFIG_FILE), 'utf8');
+    expect(config).toContain(`[functions.${RESEND_STUB_FUNCTION}]\nverify_jwt = false`);
+  });
+
+  it('refuses to stage the stub over a real function of the same name', () => {
+    const repo = fixtureRepo({ extraRootFunction: RESEND_STUB_FUNCTION });
+    expect(() => stageAppEdgeFunctions(repo, { CI: 'true' })).toThrow(
+      /A real function is named isolated-e2e-resend-stub/
+    );
+    expect(existsSync(join(repo, ROOT_FUNCTIONS_DIR, '.env'))).toBe(false);
+  });
+});
+
+describe('RESEND_STUB_SOURCE (MYK9-2779)', () => {
+  type Handler = (req: Request) => Promise<Response>;
+
+  function serveStub(): Handler {
+    let handler: Handler | undefined;
+    vi.stubGlobal('Deno', {
+      serve: (fn: Handler) => {
+        handler = fn;
+      },
+      env: { get: (name: string) => (name === 'RESEND_API_KEY' ? 'stub-key' : undefined) },
+    });
+    new Function(RESEND_STUB_SOURCE)();
+    if (!handler) throw new Error('stub did not call Deno.serve');
+    return handler;
+  }
+
+  const post = (path: string, body: unknown, key = 'stub-key') =>
+    new Request(`http://kong:8000/${RESEND_STUB_FUNCTION}${path}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const message = {
+    from: 'myK9 <noreply@example.test>',
+    to: 'exhibitor@example.test',
+    subject: 'Entry received',
+    html: '<p>Thanks</p>',
+  };
+
+  it('accepts a sendable single message with an id, as Resend does', async () => {
+    const response = await serveStub()(post('/emails', message));
+    expect(response.status).toBe(200);
+    expect((await response.json()).id).toEqual(expect.any(String));
+  });
+
+  it('accepts an array of recipients and a text-only body', async () => {
+    const response = await serveStub()(
+      post('/emails', {
+        from: message.from,
+        to: ['a@example.test'],
+        subject: message.subject,
+        text: 'Thanks',
+      })
+    );
+    expect(response.status).toBe(200);
+  });
+
+  it.each([
+    ['no recipient', { ...message, to: undefined }],
+    ['an empty recipient list', { ...message, to: [] }],
+    ['a blank recipient', { ...message, to: ' ' }],
+    ['no sender', { ...message, from: '' }],
+    ['no subject', { ...message, subject: undefined }],
+    ['no content', { ...message, html: '' }],
+    ['no body at all', null],
+  ])('rejects a single message with %s as unsendable (422)', async (_label, body) => {
+    const response = await serveStub()(post('/emails', body));
+    expect(response.status).toBe(422);
+    expect((await response.json()).name).toBe('validation_error');
+  });
+
+  it('answers a sendable batch with one id per message', async () => {
+    const response = await serveStub()(post('/emails/batch', [message, message, message]));
+    expect(response.status).toBe(200);
+    const { data } = await response.json();
+    expect(data).toHaveLength(3);
+    expect(data[0].id).toEqual(expect.any(String));
+  });
+
+  it.each([
+    ['an empty batch', []],
+    ['one unsendable item', [message, { ...message, to: undefined }]],
+    ['more than 100 messages', Array.from({ length: 101 }, () => message)],
+    ['a non-array body', message],
+  ])('rejects %s as unsendable (422)', async (_label, body) => {
+    expect((await serveStub()(post('/emails/batch', body))).status).toBe(422);
+  });
+
+  it('rejects a wrong key with 401 and anything but POST with 405', async () => {
+    const handler = serveStub();
+    expect((await handler(post('/emails', message, 'other-key'))).status).toBe(401);
+    expect((await handler(new Request('http://kong:8000/x/emails'))).status).toBe(405);
   });
 });
 

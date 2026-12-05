@@ -181,9 +181,9 @@ On show day, a **Go to show day** button appears. Tap it, then **See all classes
 1. Go to **My Shows**.
 2. Open the show's **Actions** menu → **View show page**.
 3. Choose **My Entries**. Tap a class to open it.
-4. The class page opens with a box titled _Your dog in this class_ (or _Your 2 dogs in this class_ with two dogs entered), showing your place and your armband number.
+4. The class page opens with a box titled _Your dog in this class_ (or _Your 2 dogs in this class_ with two dogs entered), showing your place and your armband number. Once your dog has a result in that class, the box is replaced by your dog's result card, with Q or NQ, search time and placement.
 
-![E-12: Class detail — the "Your dogs in this class" box with each dog's armband number](../screenshots/E-12.png)
+![E-12: Class detail — after the class, the dog's result card with Qualified, search time, faults and placement](../screenshots/E-12.png)
 
 **Armband numbers** are assigned for you when the secretary accepts your entry, with no extra step on their side. Until then an entry has no armband.
 
@@ -227,9 +227,9 @@ Once you check in, the class row reads **checked in** and the dog's card shows *
 
 > **Watch:** [How to see your results (1 min 17 s)](https://youtu.be/QHuL0m1iJqw)
 
-After the class is scored and the secretary posts results, they appear on your class row. A result reads **preliminary** until the judge initials it.
+After the class is scored and the secretary posts results, the class row on My Shows shows a **New result** button. Tap it to reveal the result. After that, the row reads the result, such as Qualified, 0:38.50, 1st of 3, and a **Result card** button opens the card again. A result reads **preliminary** until the judge initials it.
 
-![E-16: My Shows — entry card showing a Q result badge and search time on the class row](../screenshots/E-16.png)
+![E-16: My Shows — a class row reading Qualified, 0:38.50, 1st of 3, preliminary, with the Result card button](../screenshots/E-16.png)
 
 Each scored class shows:
 
@@ -237,7 +237,7 @@ Each scored class shows:
 - Your placement (1st, 2nd, 3rd, …)
 - Your search time
 
-A result you have not opened yet shows a **New result** button. Tap it to reveal the result. After that, a **Result card** button opens it again. To see the whole class, open the class from the show page's **Results** tab.
+To see the whole class, open the class from the show page's **Results** tab.
 
 After a class's results are posted and one of your dogs places, My Shows and **Your dogs today** may ask once whether to show your results publicly: **Show publicly** or **Keep private**. It asks only while you are online, only if you have not answered before, and not for a show whose club keeps results private. Your answer is your account's setting for all your dogs at every show; to change it later, go to your account. If you keep results private, other people see your dog as **Private entry** at its place on the show's **Results** tab, so the standings still add up. You, any co-owner and the dog's handler still see its name. A result appears publicly only if everyone linked to the entry and the show allow it.
 
@@ -404,9 +404,9 @@ All shots from `docs/training/screenshot-shot-list.md`. Status as of 2026-10-28 
 | E-09    | § 5     | My Shows — Pending entry card                                 | captured 2026-10-28 (MYK9-1462) |
 | E-10    | § 5     | My Shows — Accepted entry card                                | captured 2026-10-28 (MYK9-1462) |
 | E-11    | § 5     | My Shows — show card                                          | captured 2026-10-28 (MYK9-1462) |
-| E-12    | § 6     | Class detail — run order with armband number                  | captured 2026-10-28 (MYK9-1462) |
+| E-12    | § 6     | Class detail — the dog's result card after the class          | captured 2026-10-28 (MYK9-1462) |
 | E-13    | § 7     | Show Today banner                                             | captured 2026-10-28 (MYK9-1462) |
 | E-14    | § 7     | Entry card — "Not Checked In" status pill                     | captured 2026-10-28 (MYK9-1462) |
 | E-15    | § 7     | Entry card — Checked In state                                 | captured 2026-10-28 (MYK9-1462) |
-| E-16    | § 8     | Entry card — Q result badge                                   | captured 2026-10-28 (MYK9-1462) |
+| E-16    | § 8     | Entry card — class row with the result and Result card        | captured 2026-10-28 (MYK9-1462) |
 | E-17    | § 8     | Class results page                                            | captured 2026-06-19             |

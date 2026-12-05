@@ -1,7 +1,41 @@
-import { render, screen } from '@/test/utils/testUtils';
+import { render, screen, within } from '@/test/utils/testUtils';
 import { FinancialReport } from '../FinancialReport';
 import { PaymentStatus } from '@/types/show-registration-types';
 import type { ReportProps } from '@/lib/reports/types';
+import type { FormMoneyRow } from '@/features/financial/formMoney';
+import { formRead, formRow } from './formMoneyFixtures';
+import { MONEY_LINKS_REFUSED, MONEY_NEEDS_CONNECTION } from '../FinancialReportMoney';
+import {
+  NO_ENTRY_FORM,
+  NOT_ON_SERVER_YET,
+  STRIPE_REFUNDS_UNMATCHED,
+} from '../financialReportForms';
+
+// Jane's form: $45 owed, paid $45 in CASH at the desk although her entries say check.
+const JANE = formRow({
+  formId: 'form-jane',
+  confirmationNumber: 'A-100',
+  payerName: 'Jane Mitchell',
+  entryIds: ['e1', 'e2'],
+  owedCents: 4500,
+  deskPaidCents: 4500,
+  deskCashCents: 4500,
+});
+// Bob's form: $30 owed, $10 paid by check, $20 outstanding, trial 2.
+const BOB = formRow({
+  formId: 'form-bob',
+  confirmationNumber: 'A-200',
+  payerName: 'Bob Smith',
+  entryIds: ['e3', 'e4'],
+  owedCents: 3000,
+  deskPaidCents: 1000,
+  deskCheckCents: 1000,
+  outstandingCents: 2000,
+});
+
+function withMoney(rows: FormMoneyRow[]): Pick<ReportProps, 'formMoney'> {
+  return { formMoney: { data: formRead(rows), isLoading: false, isError: false } };
+}
 
 const baseProps: ReportProps = {
   showName: 'Spring Scent Trial 2026',
@@ -98,6 +132,7 @@ const baseProps: ReportProps = {
       trialNumber: '2',
     },
   ],
+  ...withMoney([JANE, BOB]),
 };
 
 describe('FinancialReport', () => {
@@ -106,30 +141,288 @@ describe('FinancialReport', () => {
     expect(screen.getByText(/Financial Report/i)).toBeInTheDocument();
   });
 
-  it('groups entries by exhibitor', () => {
+  it('prints one section per entry form, headed by its person and confirmation number', () => {
     render(<FinancialReport {...baseProps} />);
-    expect(screen.getByText('Jane Mitchell')).toBeInTheDocument();
-    expect(screen.getByText('Bob Smith')).toBeInTheDocument();
+    expect(screen.getByText('Jane Mitchell · Entry form A-100')).toBeInTheDocument();
+    expect(screen.getByText('Bob Smith · Entry form A-200')).toBeInTheDocument();
   });
 
   it('shows per-entry gross fee', () => {
     render(<FinancialReport {...baseProps} />);
-    const feeCells = screen.getAllByText('$25.00');
-    expect(feeCells.length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText('$25.00').length).toBeGreaterThanOrEqual(2);
   });
 
-  it('shows exhibitor net retained subtotal', () => {
+  // MYK9-2710 decision 1: the money is the form's, under its lines, never per dog.
+  it("prints the form's money in its footer, from the ledger and not the entries", () => {
     render(<FinancialReport {...baseProps} />);
-    expect(screen.getByText('Jane Mitchell Net Retained: $45.00')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /^Jane Mitchell: Collected \$45\.00 · Refunded \$0\.00 · Outstanding \$0\.00 · Net \$45\.00/
+      )
+    ).toBeInTheDocument();
+    expect(screen.getByText('Cash $45.00')).toBeInTheDocument();
+    const lineHeaders = [...screen.getByText('Buddy').closest('table')!.querySelectorAll('th')].map(
+      cell => cell.textContent
+    );
+    expect(lineHeaders).toEqual([
+      'Dog',
+      'Armband',
+      'Trial',
+      'Class',
+      'Status',
+      'Gross',
+      'Discount',
+    ]);
   });
 
-  it('shows closeout totals', () => {
+  it('reads the method breakdown from the ledger: cash paid against entries that say check', () => {
     render(<FinancialReport {...baseProps} />);
-    expect(screen.getByText('Current Entries')).toBeInTheDocument();
-    expect(screen.getByText('Payment Method Breakdown')).toBeInTheDocument();
-    expect(screen.getByText('Trial Breakdown')).toBeInTheDocument();
+    const table = screen.getByText('Payment Method Breakdown').nextElementSibling as HTMLElement;
+    const rows = [...table.querySelectorAll('tbody tr')].map(row =>
+      [...row.querySelectorAll('td')].map(cell => cell.textContent)
+    );
+    expect(rows).toEqual([
+      ['Cash', '1', '$45.00'],
+      ['Check', '1', '$10.00'],
+    ]);
+  });
+
+  it('sums the summary from the forms: partial payment leaves the balance outstanding', () => {
+    render(<FinancialReport {...baseProps} />);
+    const cells = [...document.querySelectorAll('.report-table')[0].querySelectorAll('td')].map(
+      cell => cell.textContent
+    );
+    // Entries, Gross, Discounts, Free, Collected, Refunded, Outstanding, Net
+    expect(cells).toEqual([
+      '3',
+      '$105.00',
+      '$5.00',
+      '$0.00',
+      '$55.00',
+      '$0.00',
+      '$20.00',
+      '$55.00',
+    ]);
+    expect(screen.getByText('Net Retained: $55.00')).toBeInTheDocument();
+  });
+
+  // Codex 4869 r1: a real cross-trial form, one entry in each trial.
+  it('prints a form with entries in two trials once, with both lines and no trial breakdown', () => {
+    const span = formRow({
+      formId: 'form-span',
+      payerName: 'Cara Evans',
+      entryIds: ['s1', 's2'],
+      owedCents: 6000,
+      deskPaidCents: 6000,
+      deskCheckCents: 6000,
+    });
+    const s1 = { ...baseProps.entries[0], id: 's1', callName: 'Scout', trialNumber: '1' };
+    const s2 = { ...baseProps.entries[0], id: 's2', callName: 'Scout2', trialNumber: '2' };
+    render(
+      <FinancialReport
+        {...baseProps}
+        entries={[...baseProps.entries, s1, s2]}
+        {...withMoney([JANE, BOB, span])}
+      />
+    );
+    expect(screen.queryByText('Trial Breakdown')).not.toBeInTheDocument();
+    const footers = screen.getAllByText(/^Cara Evans: Collected \$60\.00/);
+    expect(footers).toHaveLength(1);
+    const group = footers[0]!.closest('.catalog-exhibitor-group') as HTMLElement;
+    expect(within(group).getByText('Scout')).toBeInTheDocument();
+    expect(within(group).getByText('Scout2')).toBeInTheDocument();
+  });
+
+  it('prints a form that holds money with no line in scope', () => {
+    const empty = formRow({ formId: 'form-x', payerName: 'Dee Fox', deskPaidCents: 6000 });
+    render(<FinancialReport {...baseProps} {...withMoney([JANE, BOB, empty])} />);
+    expect(screen.getByText(/^Dee Fox: Collected \$60\.00/)).toBeInTheDocument();
+  });
+
+  // Codex 4869 r1: the report renders on a show whose last entry was deleted.
+  it('prints the forms and their money with no live entries', () => {
+    render(<FinancialReport {...baseProps} entries={[]} {...withMoney([JANE])} />);
+    expect(screen.getByText(/^Jane Mitchell: Collected \$45\.00/)).toBeInTheDocument();
     expect(screen.getByText('Net Retained: $45.00')).toBeInTheDocument();
-    expect(screen.getAllByText('$30.00').length).toBeGreaterThanOrEqual(1);
+  });
+
+  // Codex 4869 r1: a form's method detail uses the show breakdown's buckets, so it adds up.
+  it("puts a Stripe refund the entries do not carry in the form's method detail", () => {
+    const card = formRow({
+      formId: 'form-card',
+      payerName: 'Eve Card',
+      entryIds: ['e1'],
+      owedCents: 3000,
+      cardCollectedCents: 3000,
+      cardOrderRefundedCents: 500,
+    });
+    render(<FinancialReport {...baseProps} {...withMoney([card])} />);
+    const footer = screen.getByText(/^Eve Card: Collected \$30\.00/);
+    expect(footer).toHaveTextContent('Net $25.00');
+    expect(footer).toHaveTextContent(
+      /Online \$30\.00 · Refunded in Stripe, not matched to an entry -\$5\.00/
+    );
+  });
+
+  // Codex 4869 r1: the server's count says money was left out, even with no line to print.
+  it('says a formless entry with no line was left out, in the empty state too', () => {
+    render(
+      <FinancialReport
+        {...baseProps}
+        entries={[]}
+        formMoney={{
+          data: { ...formRead([]), formlessEntryIds: ['gone'] },
+          isLoading: false,
+          isError: false,
+        }}
+      />
+    );
+    expect(screen.getByText(/1 entry has no entry form/)).toHaveTextContent(
+      'It is not printed in this report.'
+    );
+    expect(screen.getByText('No entries match the selected filter.')).toBeInTheDocument();
+  });
+
+  it('says how many formless entries are listed when some have no line', () => {
+    const loose = { ...baseProps.entries[0], id: 'loose', callName: 'Loose' };
+    render(
+      <FinancialReport
+        {...baseProps}
+        entries={[loose]}
+        formMoney={{
+          data: { ...formRead([]), formlessEntryIds: ['loose', 'gone'] },
+          isLoading: false,
+          isError: false,
+        }}
+      />
+    );
+    expect(screen.getByText(/2 entries have no entry form/)).toHaveTextContent(
+      `1 of them is listed under “${NO_ENTRY_FORM}”; the other 1 is not printed in this report.`
+    );
+  });
+
+  // Codex 4869 r2: the line never names a method the ledger may contradict. Jane's entries say
+  // check, her form was paid cash: the line says Paid, the footer says Cash.
+  it('prints a method-neutral status on dog lines and the method only in the footer', () => {
+    render(<FinancialReport {...baseProps} />);
+    const cells = [...screen.getByText('Buddy').parentElement!.querySelectorAll('td')].map(
+      cell => cell.textContent
+    );
+    expect(cells[4]).toBe('Paid');
+    expect(screen.queryByText(/Paid By Check/)).not.toBeInTheDocument();
+    expect(screen.getByText(/^Jane Mitchell: Collected \$45\.00/)).toHaveTextContent('Cash $45.00');
+  });
+
+  // MYK9-2708, restored after Codex 4869 r1: a pull prints as Pulled.
+  it('marks a paid pulled entry Pulled on its line', () => {
+    const pulled = {
+      ...baseProps.entries[0],
+      id: 'pulled',
+      callName: 'Ollie',
+      entryStatus: 'scratched',
+    };
+    const form = formRow({
+      formId: 'form-ollie',
+      payerName: 'Ollie Owner',
+      entryIds: ['pulled'],
+      deskPaidCents: 3000,
+      deskCashCents: 3000,
+    });
+    render(<FinancialReport {...baseProps} entries={[pulled]} {...withMoney([form])} />);
+    expect(screen.getByText('Ollie')).toBeInTheDocument();
+    expect(screen.getByText(/· Pulled$/)).toBeInTheDocument();
+  });
+
+  // Owner decision 5: never $0 for money that was not read.
+  it('says the money needs a connection when the read failed, and prints no money', () => {
+    render(
+      <FinancialReport
+        {...baseProps}
+        formMoney={{ data: formRead([]), isLoading: false, isError: true }}
+      />
+    );
+    expect(screen.getByText(MONEY_NEEDS_CONNECTION)).toBeInTheDocument();
+    expect(screen.queryByText(/\$0\.00/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Buddy')).not.toBeInTheDocument();
+  });
+
+  it('says why when the read refused a link it cannot trust, and prints no money', () => {
+    render(
+      <FinancialReport
+        {...baseProps}
+        formMoney={{ data: formRead([]), isLoading: false, isError: true, refused: true }}
+      />
+    );
+    expect(screen.getByText(MONEY_LINKS_REFUSED)).toBeInTheDocument();
+    expect(screen.queryByText(MONEY_NEEDS_CONNECTION)).not.toBeInTheDocument();
+    expect(screen.queryByText(/\$0\.00/)).not.toBeInTheDocument();
+  });
+
+  it('says the money needs a connection when no read was supplied', () => {
+    render(<FinancialReport {...baseProps} formMoney={undefined} />);
+    expect(screen.getByText(MONEY_NEEDS_CONNECTION)).toBeInTheDocument();
+  });
+
+  it('says it is loading while the read is in flight', () => {
+    render(
+      <FinancialReport
+        {...baseProps}
+        formMoney={{ data: formRead([]), isLoading: true, isError: false }}
+      />
+    );
+    expect(screen.getByText('Loading money totals...')).toBeInTheDocument();
+    expect(screen.queryByText(MONEY_NEEDS_CONNECTION)).not.toBeInTheDocument();
+  });
+
+  it('lists entries the read does not have yet in their own section, with no money', () => {
+    render(<FinancialReport {...baseProps} {...withMoney([BOB])} />);
+    expect(screen.getByText(NOT_ON_SERVER_YET)).toBeInTheDocument();
+    expect(screen.getByText('Buddy')).toBeInTheDocument();
+    expect(screen.queryByText(/^Jane Mitchell: Collected/)).not.toBeInTheDocument();
+  });
+
+  it('prints Stripe refunds no entry form owns under their own heading, and counts them', () => {
+    const unmatched = formRow({
+      formId: null,
+      cardOrderRefundedCents: 500,
+    });
+    render(<FinancialReport {...baseProps} {...withMoney([JANE, BOB, unmatched])} />);
+    expect(screen.getByText(STRIPE_REFUNDS_UNMATCHED)).toBeInTheDocument();
+    expect(screen.getByText('Net Retained: $50.00')).toBeInTheDocument();
+  });
+
+  it('names old entries with no entry form apart, and says their money is not included', () => {
+    render(
+      <FinancialReport
+        {...baseProps}
+        formMoney={{
+          data: formRead([BOB], { formlessEntryIds: ['e1'] }),
+          isLoading: false,
+          isError: false,
+        }}
+      />
+    );
+    expect(screen.getByText(NO_ENTRY_FORM)).toBeInTheDocument();
+    expect(screen.getByText(/1 entry has no entry form/)).toBeInTheDocument();
+    // Buddy (e1) sits under that heading, not under "not sent yet".
+    expect(screen.getByText('Buddy').closest('.catalog-exhibitor-group')).toHaveTextContent(
+      NO_ENTRY_FORM
+    );
+  });
+
+  it('says a service-fee refund is not in the totals, and leaves the totals alone', () => {
+    render(
+      <FinancialReport
+        {...baseProps}
+        formMoney={{
+          data: formRead([JANE, BOB], { serviceFeeRefundedCents: 200 }),
+          isLoading: false,
+          isError: false,
+        }}
+      />
+    );
+    expect(screen.getByText(/Stripe also refunded \$2\.00 of service fees/)).toBeInTheDocument();
+    expect(screen.getByText('Net Retained: $55.00')).toBeInTheDocument();
   });
 
   // MYK9-718: there is no "Waitlisted Entries" variant to ask for. A leftover
@@ -139,22 +432,20 @@ describe('FinancialReport', () => {
     expect(screen.getByText('Current Entries')).toBeInTheDocument();
     expect(screen.queryByText('Waitlisted Entries')).not.toBeInTheDocument();
     expect(screen.getByText('Buddy')).toBeInTheDocument();
-    expect(screen.queryByText('Daisy')).not.toBeInTheDocument();
   });
 
-  it('shows empty state when every entry is excluded', () => {
+  it('shows empty state when no form holds money and every entry is excluded', () => {
     render(
       <FinancialReport
         {...baseProps}
         entries={baseProps.entries.filter(e => e.entryStatus === 'withdrawn')}
+        {...withMoney([formRow({ formId: 'empty', entryIds: ['e4'] })])}
       />
     );
     expect(screen.getByText(/No entries match/i)).toBeInTheDocument();
   });
 
-  // MYK9-639: the 2026-10-21 controlled replay rendered Status = Pending on
-  // every paid move-up while the summary above it said $35 collected. The run
-  // is the destination row; the money and its status are the root's.
+  // MYK9-639: the run is the destination row; its fee and status are the root's.
   it("prints the root's status on a moved-up run, never the destination's own pending", () => {
     render(
       <FinancialReport
@@ -179,14 +470,23 @@ describe('FinancialReport', () => {
             movedFromEntryId: 'source-moved',
           },
         ]}
+        {...withMoney([
+          formRow({
+            formId: 'form-acorn',
+            payerName: 'Jane Mitchell',
+            entryIds: ['source-moved', 'destination'],
+            deskPaidCents: 3500,
+            deskCheckCents: 3500,
+          }),
+        ])}
       />
     );
 
     const row = screen.getByText('Acorn').parentElement!;
     const cells = [...row.querySelectorAll('td')].map(cell => cell.textContent);
-    expect(cells[4]).toBe('Paid By Check');
-    expect(cells[5]).toBe('Check');
-    expect(screen.queryByText('Pending')).not.toBeInTheDocument();
+    expect(cells[4]).toBe('Paid');
+    expect(cells[5]).toBe('$35.00');
+    expect(screen.queryByText('Unpaid')).not.toBeInTheDocument();
     expect(screen.getByText('Net Retained: $35.00')).toBeInTheDocument();
   });
 
@@ -197,7 +497,7 @@ describe('FinancialReport', () => {
         entries={[
           {
             ...baseProps.entries[0],
-            id: 'e-unassigned',
+            id: 'e1',
             armband: '0',
             callName: 'NoArm',
             handler: 'Unassigned Handler',
@@ -229,22 +529,25 @@ describe('FinancialReport', () => {
     );
   });
 
-  // MYK9-2708: a pulled or withdrawn dog's money is printed, marked, and not counted.
-  it('marks a paid pulled entry on its line and explains the count', () => {
-    const pulled = {
-      ...baseProps.entries[0],
-      id: 'pulled',
-      callName: 'Ollie',
-      entryStatus: 'scratched',
-    };
-    render(<FinancialReport {...baseProps} entries={[baseProps.entries[1], pulled]} />);
-    expect(screen.getByText('Ollie')).toBeInTheDocument();
-    expect(screen.getByText(/· Pulled$/)).toBeInTheDocument();
+  // MYK9-2708 / 2710: a withdrawn dog prints when its form holds money, marked and not counted.
+  it('prints a withdrawn dog on a form that holds money, and explains the count', () => {
+    render(<FinancialReport {...baseProps} />);
+    expect(screen.getByText('Daisy')).toBeInTheDocument();
+    expect(screen.getByText(/· Withdrawn$/)).toBeInTheDocument();
     expect(screen.getByText(/Entry counts include only dogs still entered/)).toBeInTheDocument();
   });
 
-  it('shows no count note when every line is an entry', () => {
-    render(<FinancialReport {...baseProps} entries={baseProps.entries.slice(0, 2)} />);
+  it('leaves a withdrawn dog off when its form holds no money', () => {
+    render(
+      <FinancialReport
+        {...baseProps}
+        {...withMoney([
+          JANE,
+          formRow({ formId: 'form-bob', payerName: 'Bob Smith', entryIds: ['e3', 'e4'] }),
+        ])}
+      />
+    );
+    expect(screen.queryByText('Daisy')).not.toBeInTheDocument();
     expect(
       screen.queryByText(/Entry counts include only dogs still entered/)
     ).not.toBeInTheDocument();

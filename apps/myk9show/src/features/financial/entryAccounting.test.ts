@@ -3,7 +3,6 @@ import {
   buildEntryAccountingLine,
   calculateEntryAccounting,
   dollarsToCents,
-  sumEntryAccountingLines,
 } from './entryAccounting';
 import { PaymentStatus } from '@/types/show-registration-types';
 import type { ReportEntry } from '@/lib/reports/types';

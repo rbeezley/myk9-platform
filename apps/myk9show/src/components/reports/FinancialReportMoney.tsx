@@ -10,10 +10,14 @@ import type {
 export const MONEY_NEEDS_CONNECTION =
   'Money totals need a connection. Reconnect and open the report again.';
 
-export function MoneyUnavailable() {
+/** MYK9-2710: the read refused a link it cannot trust; a connection would not help. */
+export const MONEY_LINKS_REFUSED =
+  "Money totals can't be printed: some of this show's entries or card orders are linked to another show or don't line up. No total is shown rather than a wrong one.";
+
+export function MoneyUnavailable({ refused = false }: { refused?: boolean }) {
   return (
     <p role="status" className="report-warning">
-      {MONEY_NEEDS_CONNECTION}
+      {refused ? MONEY_LINKS_REFUSED : MONEY_NEEDS_CONNECTION}
     </p>
   );
 }

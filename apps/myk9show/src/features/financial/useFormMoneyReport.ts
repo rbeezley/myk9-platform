@@ -4,14 +4,14 @@ import { queryKeys } from '@/lib/queryClient';
 import type { ReportAsyncData } from '@/lib/reports/types';
 import { readinessOf, type ReadinessQuery } from '@/hooks/queries/reportReadiness';
 import type { FormMoneyRead } from './formMoneyRead';
-import { fetchFinancialReportForms } from './financialReportForms';
+import { fetchFinancialReportForms, MoneyLinksRefusedError } from './financialReportForms';
 
 /** Placeholder while nothing was read; `isLoading` or `isError` always says so. */
 const EMPTY_READ: FormMoneyRead = {
   rows: [],
   unmatchedRefundCents: 0,
   serviceFeeRefundedCents: 0,
-  formlessDeskEntryIds: [],
+  formlessEntryIds: [],
 };
 
 /**
@@ -23,7 +23,7 @@ export function useFormMoneyReport(
   enabled: boolean
 ): {
   /** `{ formMoney }` for the report props, or `{}` when the report does not print money. */
-  hosted: { formMoney?: ReportAsyncData<FormMoneyRead> };
+  hosted: { formMoney?: ReportAsyncData<FormMoneyRead> & { refused?: boolean } };
   /** Empty when the report does not print money. */
   readiness: ReadinessQuery[];
   refetch: () => void;
@@ -42,16 +42,18 @@ export function useFormMoneyReport(
 
   const { data, isLoading, refetch } = query;
   const failed = query.isError || query.fetchStatus === 'paused';
-  const formMoney = useMemo<ReportAsyncData<FormMoneyRead> | undefined>(
+  const refused = query.error instanceof MoneyLinksRefusedError;
+  const formMoney = useMemo<(ReportAsyncData<FormMoneyRead> & { refused?: boolean }) | undefined>(
     () =>
       active
         ? {
             data: data ?? EMPTY_READ,
             isLoading: isLoading && !failed,
             isError: failed && data === undefined,
+            refused,
           }
         : undefined,
-    [active, data, isLoading, failed]
+    [active, data, isLoading, failed, refused]
   );
 
   return {

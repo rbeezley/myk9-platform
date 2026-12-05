@@ -78,14 +78,14 @@ export const FinancialReport: React.FC<ReportProps> = ({
     return (
       <div className="report-page">
         {header}
-        <MoneyUnavailable />
+        <MoneyUnavailable refused={formMoney?.refused === true} />
       </div>
     );
   }
 
-  const { rows, serviceFeeRefundedCents, formlessDeskEntryIds } = formMoney.data;
+  const { rows, serviceFeeRefundedCents, formlessEntryIds } = formMoney.data;
   const { lines, attribution } = buildFinancialReportLines(entries);
-  const sections = buildFinancialReportFormSections(lines, rows, formlessDeskEntryIds);
+  const sections = buildFinancialReportFormSections(lines, rows, formlessEntryIds);
   const printed = sections.flatMap(section => section.lines);
   const fees = sumFees(printed);
   const money = buildFormMoneySummary(rows);
@@ -129,7 +129,7 @@ export const FinancialReport: React.FC<ReportProps> = ({
       )}
 
       <MoneyNotIncluded
-        formlessEntries={formlessDeskEntryIds.length}
+        formlessEntries={formlessEntryIds.length}
         serviceFeeRefundedCents={serviceFeeRefundedCents}
       />
 

@@ -5,7 +5,6 @@ import type { FormMoneyRead } from '@/features/financial/formMoneyRead';
 export function formRow(overrides: Partial<FormMoneyRow>): FormMoneyRow {
   return {
     formId: 'form',
-    entryId: null,
     confirmationNumber: null,
     payerId: null,
     payerName: null,
@@ -37,7 +36,7 @@ export function formRead(
     rows,
     unmatchedRefundCents: 0,
     serviceFeeRefundedCents: 0,
-    formlessDeskEntryIds: [],
+    formlessEntryIds: [],
     ...overrides,
   };
 }

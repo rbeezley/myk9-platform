@@ -78,6 +78,18 @@ describe('financial RPCs are invoked on their receiver', () => {
     expect(calls).toEqual([{ fn: 'financial_report_forms', args: { p_show_id: 'show-7' } }]);
   });
 
+  it('report forms: a refused link is its own error, not a connection failure', async () => {
+    const { supabase } = await import('@/lib/supabase');
+    const { MoneyLinksRefusedError } = await import('./financialReportForms');
+    vi.spyOn(supabase, 'rpc').mockResolvedValueOnce({
+      data: null,
+      error: { code: '23514', message: 'links' },
+    } as never);
+    await expect(fetchFinancialReportForms('show-7')).rejects.toBeInstanceOf(
+      MoneyLinksRefusedError
+    );
+  });
+
   it('passes the scope arguments through to the RPC', async () => {
     await fetchFinancialReconciliationOrders({ scope: 'club', clubId: 'club-9' });
     expect(calls[0].args).toMatchObject({ p_scope: 'club', p_club_id: 'club-9', p_show_id: null });

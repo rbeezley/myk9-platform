@@ -4,7 +4,7 @@ import { PaymentStatus } from '@/types/show-registration-types';
 import type { ReportProps } from '@/lib/reports/types';
 import type { FormMoneyRow } from '@/features/financial/formMoney';
 import { formRead, formRow } from './formMoneyFixtures';
-import { MONEY_NEEDS_CONNECTION } from '../FinancialReportMoney';
+import { MONEY_LINKS_REFUSED, MONEY_NEEDS_CONNECTION } from '../FinancialReportMoney';
 import {
   NO_ENTRY_FORM,
   NOT_ON_SERVER_YET,
@@ -232,6 +232,18 @@ describe('FinancialReport', () => {
     expect(screen.queryByText('Buddy')).not.toBeInTheDocument();
   });
 
+  it('says why when the read refused a link it cannot trust, and prints no money', () => {
+    render(
+      <FinancialReport
+        {...baseProps}
+        formMoney={{ data: formRead([]), isLoading: false, isError: true, refused: true }}
+      />
+    );
+    expect(screen.getByText(MONEY_LINKS_REFUSED)).toBeInTheDocument();
+    expect(screen.queryByText(MONEY_NEEDS_CONNECTION)).not.toBeInTheDocument();
+    expect(screen.queryByText(/\$0\.00/)).not.toBeInTheDocument();
+  });
+
   it('says the money needs a connection when no read was supplied', () => {
     render(<FinancialReport {...baseProps} formMoney={undefined} />);
     expect(screen.getByText(MONEY_NEEDS_CONNECTION)).toBeInTheDocument();
@@ -258,7 +270,6 @@ describe('FinancialReport', () => {
   it('prints Stripe refunds no entry form owns under their own heading, and counts them', () => {
     const unmatched = formRow({
       formId: null,
-      entryId: null,
       cardOrderRefundedCents: 500,
     });
     render(<FinancialReport {...baseProps} {...withMoney([JANE, BOB, unmatched])} />);
@@ -271,7 +282,7 @@ describe('FinancialReport', () => {
       <FinancialReport
         {...baseProps}
         formMoney={{
-          data: formRead([BOB], { formlessDeskEntryIds: ['e1'] }),
+          data: formRead([BOB], { formlessEntryIds: ['e1'] }),
           isLoading: false,
           isError: false,
         }}

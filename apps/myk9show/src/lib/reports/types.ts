@@ -322,9 +322,10 @@ export interface ReportProps {
   hospitalityPlan?: ReportAsyncData<HospitalityPlanDay[]>;
   /**
    * MYK9-2710: the Financial Report's money, one row per entry form, resolved by the host
-   * from `financial_report_forms`. `isError` prints the connection message, never $0.
+   * from `financial_report_forms`. `isError` prints the connection message, never $0;
+   * `refused` (the read refused a link it cannot trust) prints why instead.
    */
-  formMoney?: ReportAsyncData<FormMoneyRead>;
+  formMoney?: ReportAsyncData<FormMoneyRead> & { refused?: boolean };
   /** See `UKCTrialReportContext` — populated only for the UKC Trial Report. */
   ukcTrialReportContext?: UKCTrialReportContext | null;
   /** See `TrialOfficials` — populated only for the AKC Trial Chair's / Secretary's reports. */

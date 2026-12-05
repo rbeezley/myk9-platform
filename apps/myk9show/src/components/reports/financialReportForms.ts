@@ -14,12 +14,15 @@ import { PAYER_NAME_UNAVAILABLE } from './financialReportSections';
 export const NOT_ON_SERVER_YET = 'Entries not sent to myK9Show yet';
 
 /**
- * Heading for the read's one row with no form and no entry: Stripe refunds on a payment link
- * covering several forms that no entry's refund records, so whose they are is not known.
+ * Heading for entries with no entry form (old desk late entries, and card entries whose form
+ * was not made): the read includes none of their money, desk or card.
  */
-/** Heading for old entries with no entry form: the read includes none of their money. */
 export const NO_ENTRY_FORM = 'Entries with no entry form (money not included)';
 
+/**
+ * Heading for the read's one row with no form: Stripe refunds on a payment link covering
+ * several forms that no entry's refund records, so whose they are is not known.
+ */
 export const STRIPE_REFUNDS_UNMATCHED = 'Stripe refunds not matched to an entry form';
 
 export interface FinancialReportFormSection {
@@ -56,9 +59,9 @@ function holdsMoney(row: FormMoneyRow): boolean {
 export function buildFinancialReportFormSections(
   lines: readonly FinancialReportLine[],
   rows: readonly FormMoneyRow[],
-  formlessDeskEntryIds: readonly string[] = []
+  formlessEntryIds: readonly string[] = []
 ): FinancialReportFormSection[] {
-  const formless = new Set(formlessDeskEntryIds);
+  const formless = new Set(formlessEntryIds);
   const byEntry = indexFormMoneyByEntry([...rows]);
   const linesByRow = new Map<FormMoneyRow, FinancialReportLine[]>();
   const unlisted: FinancialReportLine[] = [];
@@ -84,11 +87,9 @@ export function buildFinancialReportFormSections(
     const rowLines = linesByRow.get(row) ?? [];
     if (rowLines.length === 0 && !holdsMoney(row)) continue;
     sections.push({
-      key: row.formId ?? `entry:${row.entryId ?? 'stripe-unmatched'}`,
+      key: row.formId ?? 'stripe-unmatched',
       payer:
-        row.formId == null && row.entryId == null
-          ? STRIPE_REFUNDS_UNMATCHED
-          : (row.payerName ?? PAYER_NAME_UNAVAILABLE),
+        row.formId == null ? STRIPE_REFUNDS_UNMATCHED : (row.payerName ?? PAYER_NAME_UNAVAILABLE),
       confirmationNumber: row.confirmationNumber,
       lines: rowLines,
       row,

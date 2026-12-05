@@ -2,7 +2,7 @@ import { render, screen, within } from '@/test/utils/testUtils';
 import { FinancialReport } from '../FinancialReport';
 import { buildFinancialReportLines } from '../financialReportTotals';
 import { formatFinancialLineClass, PAYER_NAME_UNAVAILABLE } from '../financialReportSections';
-import { buildFinancialReportFormSections } from '../financialReportForms';
+import { buildFinancialReportFormSections, NO_ENTRY_FORM } from '../financialReportForms';
 import { formRead, formRow } from './formMoneyFixtures';
 import { PaymentStatus } from '@/types/show-registration-types';
 import type { ReportEntry } from '@/lib/reports/types';
@@ -73,7 +73,7 @@ const entries: ReportEntry[] = [
 ];
 
 // Gina's form holds Tucker (handled by Hal). Cara's form holds both of Mabel's runs, one
-// handled by Dan. Kim's entry has no form: the read returns it as its own one-entry form.
+// handled by Dan. Kim's entry has no form: the read lists it, with no money.
 const FORMS = [
   formRow({
     formId: 'f-gina',
@@ -88,13 +88,6 @@ const FORMS = [
     entryIds: ['mabel-container', 'mabel-interior'],
     deskPaidCents: 6000,
     deskCashCents: 6000,
-  }),
-  formRow({
-    formId: null,
-    entryId: 'formless',
-    payerName: 'Kim Green',
-    deskPaidCents: 3000,
-    deskCashCents: 3000,
   }),
 ];
 const money = { formMoney: { data: formRead(FORMS), isLoading: false, isError: false } };
@@ -118,10 +111,16 @@ describe('Financial Report sections by entry form', () => {
     expect(sections.some(section => section.payer === 'Dan Fox')).toBe(false);
   });
 
-  it('gives an entry with no form its own section', () => {
-    const kim = sectionsFor(entries).find(section => section.payer === 'Kim Green');
-    expect(kim?.lines.map(line => line.entry.id)).toEqual(['formless']);
-    expect(kim?.key).toBe('entry:formless');
+  it('puts an entry with no form under the no-form heading, with no money', () => {
+    const sections = buildFinancialReportFormSections(
+      buildFinancialReportLines(entries).lines,
+      FORMS,
+      ['formless']
+    );
+    const noForm = sections.find(section => section.payer === NO_ENTRY_FORM);
+    expect(noForm?.lines.map(line => line.entry.id)).toEqual(['formless']);
+    expect(noForm?.footer).toBeNull();
+    expect(sections.some(section => section.payer === 'Kim Green')).toBe(false);
   });
 
   it('keeps two forms with one person name apart', () => {
@@ -174,7 +173,8 @@ describe('Financial Report sections by entry form', () => {
     expect(caraGroup).not.toBeNull();
     expect(within(caraGroup as HTMLElement).getAllByText('Mabel')).toHaveLength(2);
     expect(screen.getByText(/^Cara Evans: Collected \$60\.00/)).toBeInTheDocument();
-    expect(screen.getByText('Net Retained: $120.00')).toBeInTheDocument();
+    // Kim's entry has no form: listed with no money, so it is not in the net.
+    expect(screen.getByText('Net Retained: $90.00')).toBeInTheDocument();
   });
 
   it('puts a moved-up run under the form that holds both halves', () => {

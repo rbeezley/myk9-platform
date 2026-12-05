@@ -10,6 +10,7 @@ const fetchFormsMock = vi.fn();
 
 vi.mock('@/features/financial/financialReportForms', () => ({
   fetchFinancialReportForms: (...args: unknown[]) => fetchFormsMock(...args),
+  MoneyLinksRefusedError: class MoneyLinksRefusedError extends Error {},
 }));
 vi.mock('@/hooks/queries/useTrialOfficials', () => ({
   useTrialOfficials: () => ({ data: undefined, isError: false, fetchStatus: 'idle' }),
@@ -48,7 +49,12 @@ describe('useHostedReportData form money (MYK9-2710)', () => {
     expect(result.current.formMoney?.isLoading).toBe(true);
     await waitFor(() => expect(result.current.hostedState).toBe('ready'));
     expect(fetchFormsMock).toHaveBeenCalledWith('show-1');
-    expect(result.current.formMoney).toEqual({ data: read, isLoading: false, isError: false });
+    expect(result.current.formMoney).toEqual({
+      data: read,
+      isLoading: false,
+      isError: false,
+      refused: false,
+    });
   });
 
   it('settles a failed read as an error, so the report says it needs a connection', async () => {
@@ -60,6 +66,7 @@ describe('useHostedReportData form money (MYK9-2710)', () => {
       data: formRead([]),
       isLoading: false,
       isError: true,
+      refused: false,
     });
   });
 

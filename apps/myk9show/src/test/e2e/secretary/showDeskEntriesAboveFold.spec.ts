@@ -193,6 +193,10 @@ test('1280x800: a locked check-in is a lock icon, so a scored row is one line ta
   await openClass(page, { width: 1280, height: 800 }, SCORED_CLASS_ID, SCORED_CLASS_NAME);
   const rows = page.getByTestId('class-entry-row');
   await expect(rows.first()).toBeAttached();
+  // The class is finished, so its scores lead and the entries sit closed below them (MYK9-2693).
+  const entries = page.getByTestId('finished-class-entries');
+  await entries.getByText('Entries and run order').click();
+  await expect(entries).toHaveAttribute('open', '');
   // From lg the lock icon shows and the words are sr-only, so they take no line under the control.
   await expect(rows.first().getByTestId('locked-reason-icon')).toBeVisible();
   await expect(rows.first().getByText(/status is locked/)).toHaveCSS('position', 'absolute');

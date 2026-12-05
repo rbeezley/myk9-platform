@@ -9,6 +9,7 @@
 --   pinned    secretary of X pinned to show X1 (R3-b: does not count)
 --   expired   secretary of X whose grant expired
 --   site      site admin
+--   trialX    club-wide trial_secretary of X (owner decision 2026-12-05: does not operate)
 --
 --   1. mixed manages X1 (can_manage_show, is_show_office_manager) but does not operate it:
 --      is_show_operator and can_record_show_payment are false, record_enrollment_payment and
@@ -35,7 +36,8 @@ begin;
 insert into public.roles (id, name, description, is_system) values
   ('00000000-0000-0000-0000-000002632901', 'secretary', 'MYK9-2632 fixture', true),
   ('00000000-0000-0000-0000-000002632902', 'club_admin', 'MYK9-2632 fixture', true),
-  ('00000000-0000-0000-0000-000002632903', 'site_admin', 'MYK9-2632 fixture', true)
+  ('00000000-0000-0000-0000-000002632903', 'site_admin', 'MYK9-2632 fixture', true),
+  ('00000000-0000-0000-0000-000002632904', 'trial_secretary', 'MYK9-2632 fixture', true)
 on conflict (name) do nothing;
 
 insert into public.clubs (id, name) values
@@ -57,6 +59,7 @@ insert into public.people (id, first_name, last_name, auth_user_id) values
   ('00000000-0000-0000-0000-000002632054', 'Pinned', 'Sec', '00000000-0000-0000-0000-000002632154'),
   ('00000000-0000-0000-0000-000002632055', 'Expired', 'Sec', '00000000-0000-0000-0000-000002632155'),
   ('00000000-0000-0000-0000-000002632056', 'Site', 'Admin', '00000000-0000-0000-0000-000002632156'),
+  ('00000000-0000-0000-0000-000002632057', 'Trial', 'Sec', '00000000-0000-0000-0000-000002632157'),
   ('00000000-0000-0000-0000-000002632061', 'Exhib', 'One', null),
   ('00000000-0000-0000-0000-000002632062', 'Exhib', 'Two', null);
 
@@ -76,7 +79,9 @@ from (values
   ('00000000-0000-0000-0000-000002632055', 'secretary', '00000000-0000-0000-0000-000002632001',
    null, now() - interval '1 day', '00000000-0000-0000-0000-000002632155'),
   ('00000000-0000-0000-0000-000002632056', 'site_admin', null,
-   null, null, '00000000-0000-0000-0000-000002632156')
+   null, null, '00000000-0000-0000-0000-000002632156'),
+  ('00000000-0000-0000-0000-000002632057', 'trial_secretary', '00000000-0000-0000-0000-000002632001',
+   null, null, '00000000-0000-0000-0000-000002632157')
 ) as g(uid, role_name, club_id, show_id, expires_at, auth_id)
 join public.roles r on r.name = g.role_name;
 
@@ -152,6 +157,7 @@ select pg_temp.answers('adminX',  '00000000-0000-0000-0000-000002632153');
 select pg_temp.answers('pinned',  '00000000-0000-0000-0000-000002632154');
 select pg_temp.answers('expired', '00000000-0000-0000-0000-000002632155');
 select pg_temp.answers('site',    '00000000-0000-0000-0000-000002632156');
+select pg_temp.answers('trialX',  '00000000-0000-0000-0000-000002632157');
 
 -- 1. mixed on X1: refused every money write, in plain codes.
 select pg_temp.act_as('00000000-0000-0000-0000-000002632151');
@@ -237,7 +243,10 @@ from (values
   ('expired manage X1', 'false'), ('expired operate X1', 'false'),
   ('expired manage Y1', 'false'), ('expired operate Y1', 'false'),
   ('site manage X1', 'true'), ('site operate X1', 'true'),
-  ('site manage Y1', 'true'), ('site operate Y1', 'true')
+  ('site manage Y1', 'true'), ('site operate Y1', 'true'),
+  -- staff on X1 through is_trial_secretary, but not an operator
+  ('trialX manage X1', 'true'), ('trialX operate X1', 'false'),
+  ('trialX manage Y1', 'false'), ('trialX operate Y1', 'false')
 ) as v(label, want)
 where results.label = v.label;
 

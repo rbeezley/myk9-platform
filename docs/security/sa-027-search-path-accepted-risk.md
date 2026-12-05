@@ -28,7 +28,7 @@ converts each body to `SET search_path = ''` with fully qualified references.
 | `record_login_attempt(text, boolean, text, uuid, text)` | Accepted dependency; convert when next edited                                                                               |
 | `refresh_class_scoring_state(uuid)`                     | **Converted** to `SET search_path = ''` by `20260817140000_clear_placement_on_soft_deleted_entries.sql` (2026-08-17)        |
 | `resolve_class_result_visibility(uuid)`                 | Accepted dependency; convert when next edited                                                                               |
-| `restrict_payment_status_update()`                      | Accepted dependency; convert when next edited                                                                               |
+| `restrict_payment_status_update()`                      | **Converted** to `SET search_path = ''` by `20261205050300_myk9_2632_show_operator_rule.sql` (2026-12-05)                   |
 | `restrict_subscription_column_updates()`                | Accepted dependency; convert when next edited                                                                               |
 | `soft_delete_class(uuid)`                               | Accepted dependency; convert when next edited                                                                               |
 | `soft_delete_dog(uuid)`                                 | Accepted dependency; convert when next edited                                                                               |

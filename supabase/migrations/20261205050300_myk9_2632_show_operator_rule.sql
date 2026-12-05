@@ -15,11 +15,14 @@
 --      the same rule (is_platform_admin() is is_site_admin()), so no answer changes; the copy is
 --      gone, so the two can no longer drift.
 --   2. New public.is_show_operator(show): staff on the show AND a secretary of the show's club,
---      or a site admin. Staff on the show is implied by the secretary grant
---      (is_trial_secretary(club) is one arm of can_manage_show), so the body is the site-admin
---      test OR is_trial_secretary(show's club): an active, unexpired, CLUB-WIDE
---      (user_roles.show_id IS NULL) secretary grant on the show's club. Owner decision R3-b
---      (2026-12-01): a secretary pinned to one show does not count.
+--      or a site admin. Staff on the show is implied by the secretary grant (a club-wide
+--      secretary grant satisfies is_trial_secretary(club), one arm of can_manage_show), so the
+--      body is the site-admin test OR an active, unexpired, CLUB-WIDE (user_roles.show_id IS
+--      NULL) `secretary` grant on the show's club. Owner decision R3-b (2026-12-01): a secretary
+--      pinned to one show does not count. Owner decision (2026-12-05, after Codex round 2): the
+--      literal `secretary` role only, not `trial_secretary`, which has no row in public.roles
+--      and which the rest of the desk-payment flow (the paid choices, submit_show_entries'
+--      is_show_secretary) does not admit either.
 --   3. private.can_record_show_payment(show) is is_show_operator(show). Every money path reads it:
 --      record_enrollment_payment, mark_enrollment_paid_online, desk_form_due_cents,
 --      submit_show_entries (MYK9-2520 refusal), entries_desk_payment_ledger and
@@ -31,7 +34,9 @@
 --      new. The refusal is now 42501 in plain words (was P0001 with a developer message), so an
 --      offline-queued change refused on upload dead-letters at once into "could not be sent"
 --      as a permission refusal instead of retrying to the cap. Every derived move it allows
---      (MYK9-1634/1637/1961) is copied verbatim.
+--      (MYK9-1634/1637/1961) is copied verbatim. SA-027: its search_path becomes '' and its one
+--      unqualified call (is_platform_admin) is qualified, as the accepted-risk decision requires
+--      when the function is edited.
 --   5. The same trigger refuses moving a form to another show (a show_id change) unless the
 --      caller operates BOTH shows, whatever else the update changes. No app path moves a form
 --      between shows; without this, a secretary who may update a form at another club (her own,
@@ -218,16 +223,26 @@ SECURITY DEFINER
 SET search_path = ''
 AS $$
   -- Staff on this show (public.can_manage_show) AND a secretary of this show's club, or a site
-  -- admin. A club-wide secretary grant on the show's club is itself one arm of can_manage_show,
-  -- so that conjunction is just the grant. shows.club_id is NOT NULL (20261004181900); the
-  -- IS NOT NULL test keeps is_trial_secretary's "NULL club means any club" branch unreachable.
+  -- admin. A club-wide secretary grant on the show's club is itself staff on the show (it
+  -- satisfies is_trial_secretary(club)), so that conjunction is just the grant: the `secretary`
+  -- role, active, unexpired, club-wide (show_id IS NULL), on the show's club.
   SELECT EXISTS (
     SELECT 1
     FROM public.shows s
     WHERE s.id = check_show_id
       AND (
         (SELECT public.is_site_admin())
-        OR (s.club_id IS NOT NULL AND (SELECT public.is_trial_secretary(s.club_id)))
+        OR EXISTS (
+          SELECT 1
+          FROM public.user_roles ur
+          JOIN public.roles r ON r.id = ur.role_id
+          WHERE ur.auth_user_id = (SELECT auth.uid())
+            AND r.name = 'secretary'
+            AND ur.is_active = true
+            AND ur.show_id IS NULL
+            AND ur.club_id = s.club_id
+            AND (ur.expires_at IS NULL OR ur.expires_at > now())
+        )
       )
   );
 $$;
@@ -266,7 +281,7 @@ CREATE OR REPLACE FUNCTION public.restrict_payment_status_update()
 RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path TO 'public', 'pg_temp'
+SET search_path = ''
 AS $function$
 BEGIN
     -- Allow service_role (edge functions, Stripe webhooks) to bypass
@@ -275,7 +290,7 @@ BEGIN
     END IF;
 
     -- Allow platform_admin and site_admin to bypass
-    IF (SELECT is_platform_admin()) THEN
+    IF (SELECT public.is_platform_admin()) THEN
         RETURN NEW;
     END IF;
 

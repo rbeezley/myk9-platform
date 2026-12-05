@@ -219,7 +219,7 @@ describe('ReplicationSyncProvider — replication:sync-failed listener', () => {
       (retryableCall?.[1] as ToastOptions).action?.props.onClick();
     });
     expect(retryFailedMutationMock).toHaveBeenCalledWith('show-mut-1', expect.any(AbortSignal));
-    expect(retryFailedMutationMock).not.toHaveBeenCalledWith('score-mut-1', expect.anything());
+    expect(retryFailedMutationMock.mock.calls.map(([id]) => id)).not.toContain('score-mut-1');
   });
 
   it('uses distinct fallback toast IDs when split failures have no mutation IDs', () => {
@@ -443,7 +443,7 @@ describe('ReplicationSyncProvider — replication:sync-failed listener', () => {
       await vi.waitFor(() => expect(retryFailedMutationMock).toHaveBeenCalledTimes(2));
       expect(retryFailedMutationMock).toHaveBeenCalledWith('mut-1', expect.any(AbortSignal));
       expect(retryFailedMutationMock).toHaveBeenCalledWith('mut-3', expect.any(AbortSignal));
-      expect(retryFailedMutationMock).not.toHaveBeenCalledWith('mut-2', expect.anything());
+      expect(retryFailedMutationMock.mock.calls.map(([id]) => id)).not.toContain('mut-2');
     });
   });
 

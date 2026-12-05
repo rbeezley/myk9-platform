@@ -107,6 +107,27 @@ describe('MutationManager cancellable Try again and local Discard (MYK9-2609)', 
     expect(await db.get(REPLICATION_STORES.PENDING_MUTATIONS, 'm1')).toBeUndefined();
   });
 
+  it('a retry cancelled while the database is still opening stops at once and never requeues', async () => {
+    await db.put(REPLICATION_STORES.FAILED_MUTATIONS, failed('m1'));
+    let openDb!: (value: IDBPDatabase) => void;
+    vi.mocked(databaseManager.getDatabase).mockReturnValueOnce(
+      new Promise<IDBPDatabase>(resolve => {
+        openDb = resolve;
+      })
+    );
+    const controller = new AbortController();
+
+    const retry = manager.retryFailedMutation('m1', controller.signal);
+    await vi.waitFor(() => expect(databaseManager.getDatabase).toHaveBeenCalled());
+    controller.abort();
+    await expect(retry).rejects.toBeDefined();
+
+    openDb(db);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(await db.get(REPLICATION_STORES.FAILED_MUTATIONS, 'm1')).toBeDefined();
+    expect(await db.get(REPLICATION_STORES.PENDING_MUTATIONS, 'm1')).toBeUndefined();
+  });
+
   it('a retry that is not cancelled still requeues', async () => {
     await db.put(REPLICATION_STORES.FAILED_MUTATIONS, failed('m1'));
 
@@ -135,6 +156,26 @@ describe('MutationManager cancellable Try again and local Discard (MYK9-2609)', 
     await expect(manager.discardFailedMutation('m1')).resolves.toBe('queued');
 
     expect(await db.get(REPLICATION_STORES.PENDING_MUTATIONS, 'm1')).toBeDefined();
+  });
+
+  it('Discard cleans up after the record it deleted, even one that failed again during the owner check', async () => {
+    const afterDiscard = vi.spyOn(manager.discardReverters, 'afterDiscard');
+    cachedUserId
+      .mockImplementationOnce(() => 'user-a')
+      .mockImplementationOnce(() => {
+        // The write fails again (lands in the failed store) while the owner check runs.
+        void db.put(REPLICATION_STORES.FAILED_MUTATIONS, failed('m1'));
+        return 'user-a';
+      });
+
+    await expect(manager.discardFailedMutation('m1')).resolves.toBe('discarded');
+
+    expect(await db.get(REPLICATION_STORES.FAILED_MUTATIONS, 'm1')).toBeUndefined();
+    expect(afterDiscard).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ id: 'm1' }),
+      expect.any(Boolean)
+    );
   });
 
   it('Discard says gone when the write is neither failed nor queued', async () => {

@@ -55,13 +55,13 @@ export type DiscardResult = 'discarded' | 'queued' | 'gone';
 /**
  * MYK9-2609: Discard's counterpart. Re-read and delete in one transaction, so a Try again that
  * requeued the write in between is reported as `queued` (it will still be sent), never as
- * discarded.
+ * discarded. `deleted` is the record this transaction removed, for the caller's cleanup.
  */
 export async function deleteIfStillFailed(
   db: IDBPDatabase,
   mutationId: string,
   authUserId: string
-): Promise<DiscardResult> {
+): Promise<{ result: DiscardResult; deleted?: PendingMutation }> {
   const tx = (unwrap(db) as IDBDatabase).transaction(
     [REPLICATION_STORES.PENDING_MUTATIONS, REPLICATION_STORES.FAILED_MUTATIONS],
     'readwrite'
@@ -69,6 +69,7 @@ export async function deleteIfStillFailed(
   const pendingStore = tx.objectStore(REPLICATION_STORES.PENDING_MUTATIONS);
   const failedStore = tx.objectStore(REPLICATION_STORES.FAILED_MUTATIONS);
   let result: DiscardResult = 'gone';
+  let deleted: PendingMutation | undefined;
 
   await new Promise<void>((resolve, reject) => {
     tx.oncomplete = () => resolve();
@@ -81,6 +82,7 @@ export async function deleteIfStillFailed(
         // Someone else's write is not this Discard's to remove.
         if (failed.authUserId !== authUserId) return;
         result = 'discarded';
+        deleted = failed;
         failedStore.delete(mutationId);
         return;
       }
@@ -91,5 +93,5 @@ export async function deleteIfStillFailed(
       };
     };
   });
-  return result;
+  return { result, ...(deleted && { deleted }) };
 }

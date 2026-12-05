@@ -4,6 +4,7 @@ import { isNoticeBusy, runDiscard, runTryAgain } from './noticeBusy';
 import { toast } from 'sonner';
 import {
   DISCARD_ALREADY_SENT_MESSAGE,
+  DISCARD_FAILED_MESSAGE,
   DISCARD_SOME_ALREADY_SENT_MESSAGE,
   TRY_AGAIN_TIMEOUT_MS,
   TRY_AGAIN_UNREACHABLE_MESSAGE,
@@ -270,6 +271,23 @@ describe('Try again online with no uplink (MYK9-2609)', () => {
     expect(await discardFailedWrites(queue, ['m1', 'm2'])).toEqual({
       ok: true,
       note: DISCARD_SOME_ALREADY_SENT_MESSAGE,
+    });
+  });
+
+  it('a Discard that partly fails still says which edits will be sent', async () => {
+    const queue = makeQueue();
+    queue.discardFailedMutation.mockImplementation(async id => {
+      if (id === 'm3') throw new Error('db');
+      return id === 'm2' ? 'queued' : 'discarded';
+    });
+
+    const outcome = await discardFailedWrites(queue, ['m1', 'm2', 'm3']);
+
+    expect(outcome).toEqual({
+      ok: false,
+      message: `${DISCARD_FAILED_MESSAGE} ${DISCARD_SOME_ALREADY_SENT_MESSAGE}`,
+      remainingIds: ['m3'],
+      resolvedIds: ['m1', 'm2'],
     });
   });
 

@@ -132,7 +132,11 @@ export async function discardFailedWrites(
     },
     DISCARD_FAILED_MESSAGE
   );
-  if (!outcome.ok || notRemoved.length === 0) return outcome;
+  if (notRemoved.length === 0) return outcome;
+  // Say which edits will still be sent even when another write could not be discarded.
+  if (!outcome.ok) {
+    return { ...outcome, message: `${outcome.message} ${DISCARD_SOME_ALREADY_SENT_MESSAGE}` };
+  }
   return {
     ok: true,
     note:

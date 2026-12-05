@@ -1,5 +1,5 @@
 -- MYK9-2770: a recorded Withdrawn RESULT settles the dog, like Absent.
--- Behavioral test for 20261205211300_myk9_2770_withdrawn_result_settles.sql.
+-- Behavioral test for 20261205222700_myk9_2770_withdrawn_result_settles.sql.
 --
 --   A. refresh_class_scoring_state: a class whose only unscored dog has a
 --      withdrawn result is complete.

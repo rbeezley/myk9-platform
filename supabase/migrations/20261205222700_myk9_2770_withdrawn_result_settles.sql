@@ -23,7 +23,7 @@
 --   ringside_complete_stale_class       the stale-class set must match the
 --                                       client's isRunnableEntry, or the RPC
 --                                       answers 'changed'; copied from
---                                       20261205204900 (MYK9-2785's live-judge
+--                                       20261205214100 (MYK9-2785's live-judge
 --                                       check, kept as it is)
 --   private.run_order_line_state        place in line and the TV board;
 --                                       copied from 20261205161900 (MYK9-2631).

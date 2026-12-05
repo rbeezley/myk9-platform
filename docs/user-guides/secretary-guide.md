@@ -68,7 +68,7 @@ Once you use the paperwork tracking (print a sheet from the app, or record a jud
 
 > **Watch:** [How to create a show (2 min 11 s)](https://youtu.be/IAltmLZVG9A)
 
-The wizard creates all three in one pass. **Actions → Add show** (**Actions** is in the top bar, on any page).
+The wizard creates all three in one pass. From **Home**, choose **Actions → Add show** (**Actions** is in the top bar).
 
 ![Add Show wizard on Step 1, showing the four steps and the starred required fields](../screenshots/S-02.png)
 
@@ -145,8 +145,6 @@ The toolbar is **Search** and **Filter**. Search finds an exhibitor, dog, handle
 - **Add late entry**, under the **Show day** heading (card 6).
 - **Export CSV**, the whole entry list, under the **Entry forms** heading.
 - The show's own items at the top: **Edit show**, **Add entry**, **Add trial**, **Add classes**, **Select classes** and **Close the show**.
-
-![The Actions panel open on Entry Forms, with the Entry lists group](../screenshots/S-23.png)
 
 Click a form to open it. At the top is the exhibitor's name and a **⋯** menu beside it, with **Add entry for**, **Email exhibitor…** and **Add private note…** when the form allows them. Some forms from an online checkout have none of them; use **Actions → Add entry** instead. **Email exhibitor…** also needs the dog's owner on record and your permission to message exhibitors.
 

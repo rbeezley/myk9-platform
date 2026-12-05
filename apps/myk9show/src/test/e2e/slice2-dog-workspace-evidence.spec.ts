@@ -5,10 +5,12 @@
  * Details workspace (Overview / Career / Records) at the four audited
  * viewport classes in light and dark modes, asserting: section nav visible
  * and operable, no horizontal overflow, aria-selected tracking, legacy tab
- * deep links resolving, and locked Premium views exposing an upgrade path.
- * Set EVIDENCE_DIR to also capture the screenshot matrix.
+ * deep links resolving, and Premium views open with no lock (Premium is
+ * included for every account while `platform_settings.premium_included` is on,
+ * MYK9-2598). Set EVIDENCE_DIR to also capture the screenshot matrix.
  */
 import { test, expect, type Page } from '@playwright/test';
+import { expectNoPremiumLock, expectTitleProgressUnlocked } from './helpers/premiumIncluded';
 import { signInAsTestUser } from './helpers/testUsers';
 import { expectNoHorizontalOverflow } from './helpers/horizontalOverflow';
 import { installBrowserDiagnostics } from './shared/browserDiagnostics';
@@ -87,7 +89,7 @@ test.describe('Slice 2 dog workspace evidence (demo exhibitor)', () => {
           fullPage: false,
         });
 
-        // Career — secondary nav operable; locked views show upgrade path.
+        // Career — secondary nav operable.
         // Sections lazy-load: wait for the section's own secondary nav (its
         // chunk) before shooting, or the screenshot races the transition and
         // captures the previous section's still-visible UI.
@@ -101,7 +103,7 @@ test.describe('Slice 2 dog workspace evidence (demo exhibitor)', () => {
         await expectNoHorizontalOverflow(page, `${vp.name}/${theme}/career`);
         await page.screenshot({ path: `${SHOTS}/${vp.name}-${theme}-career.png` });
 
-        // Records — grouped/locked treatment.
+        // Records — grouped treatment.
         await sectionNav.getByRole('tab', { name: 'Records' }).click();
         await expect(page).toHaveURL(/section=records/);
         await expect(recordsNavOrSelect(page)).toBeVisible({ timeout: 15000 });
@@ -136,19 +138,20 @@ test.describe('Slice 2 dog workspace evidence (demo exhibitor)', () => {
         ).toBeVisible({ timeout: 15000 });
       }
     }
-    // Correct secondary view for a specific legacy id, and the locked
-    // treatment: the demo exhibitor is a free account, so Records/Pedigree
-    // must render the read-only Premium notice with a working upgrade action.
+    // Correct secondary view for a specific legacy id, and the included
+    // treatment (MYK9-2598): the demo exhibitor has no subscription and no
+    // grant, yet Records/Pedigree offers add with no read-only notice and no
+    // upgrade prompt, because Premium is included for every account.
     await page.goto(`${dogPath}?tab=pedigree`);
     await expect(
-      page.getByText(
-        'Your existing records remain available to view, export, and delete. Upgrade to add or edit records.',
-        { exact: true }
-      )
+      page.getByRole('button', { name: /^Add (Sire|Dam|Grandsire|Granddam)$/i }).first()
     ).toBeVisible({ timeout: 15000 });
-    const upgrade = page.getByRole('button', { name: /Upgrade to Premium/i }).first();
-    await expect(upgrade).toBeVisible();
-    await upgrade.click();
-    await expect(page).toHaveURL(/pricing-page/);
+    await expectNoPremiumLock(page);
+
+    // Title Progress is unlocked: its own Log Result action is reachable, with
+    // no blur or upgrade prompt.
+    await page.goto(`${dogPath}?tab=title-progress`);
+    await expect(careerNavOrSelect(page)).toBeVisible({ timeout: 15000 });
+    await expectTitleProgressUnlocked(page);
   });
 });

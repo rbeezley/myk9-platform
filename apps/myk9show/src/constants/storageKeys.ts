@@ -85,6 +85,12 @@ export const STORAGE_KEYS = {
   /** When the spots held for the last Stripe checkout page are released (MYK9-1012) */
   CHECKOUT_HOLD: 'checkout-hold',
 
+  /**
+   * Last known `platform_settings.premium_included` switch (MYK9-2598). Display only:
+   * one site-wide true-or-false, not account data, so safe to keep across sign-out.
+   */
+  PREMIUM_INCLUDED: 'myk9:premium-included',
+
   // ==========================================================================
   // Security (Handled by SecureStorage, not direct localStorage)
   // ==========================================================================

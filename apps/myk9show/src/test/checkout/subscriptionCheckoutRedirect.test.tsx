@@ -25,7 +25,8 @@ vi.mock('@/components/subscription/SubscriptionManager', () => ({
 }));
 
 vi.mock('@/hooks/useSubscriptionGate', () => ({
-  useSubscriptionGate: () => ({ isEarlyAdopter: false }),
+  // Paid mode, known (MYK9-2598): /subscription shows only once the switch is known off.
+  useSubscriptionGate: () => ({ isEarlyAdopter: false, premiumIncluded: false }),
 }));
 
 vi.mock('@/hooks/useExhibitorProfile', () => ({
@@ -57,6 +58,34 @@ describe('createCheckoutSession success redirect', () => {
         }),
       })
     );
+  });
+});
+
+describe('createCheckoutSession refusal reason', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('keeps the server reason code when the switch refuses a subscription (MYK9-2598)', async () => {
+    mockInvoke.mockResolvedValue({
+      data: null,
+      error: {
+        message: 'Edge Function returned a non-2xx status code',
+        context: {
+          status: 409,
+          json: async () => ({
+            error: 'Everything is included with your account. There is nothing to pay for.',
+            code: 'premium_included',
+          }),
+        },
+      },
+    });
+
+    const priceId = Object.values(products)[0]!.priceId;
+    await expect(createCheckoutSession(priceId, 'subscription')).rejects.toMatchObject({
+      code: 'premium_included',
+      status: 409,
+    });
   });
 });
 

@@ -14,13 +14,15 @@
  *     features/entitlement/resolveEntitlement.test.ts, which covers free,
  *     paid, founding, complimentary, scheduled, expired, revoked and
  *     superseded against the server's own context shape;
- *   - the live entitlement state the seeded account actually holds
- *     (complimentary) is asserted end-to-end in
- *     slice5-cross-surface-reconciliation.spec.ts.
+ *   - the live entitlement state the seeded account actually holds is
+ *     'included' (MYK9-2598: `platform_settings.premium_included` is on, so
+ *     every account has Premium). This walk asserts no Premium lock on the dog
+ *     stops; slice5-cross-surface-reconciliation.spec.ts asserts it across
+ *     surfaces.
  *
- * What that leaves genuinely uncovered in a browser is 'paid', which needs a
- * real Stripe subscription. That gap is recorded rather than faked — see the
- * PAID note below.
+ * What that leaves uncovered in a browser is every paid-mode state, by the
+ * owner's decision (plan-premium-free-at-launch.md, shape A). See the note
+ * below.
  *
  * Run pinned to its own port; `reuseExistingServer` will otherwise attach to
  * another worktree's dev server on 5173 and walk that branch's markup:
@@ -34,6 +36,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { signInAsTestUser } from './helpers/testUsers';
 import { expectNoHorizontalOverflow } from './helpers/horizontalOverflow';
+import { expectNoPremiumLock, expectNoPaidPromotion } from './helpers/premiumIncluded';
 
 const EVIDENCE_DIR = process.env.SLICE5_EVIDENCE_DIR ?? 'test-results/slice5-evidence';
 
@@ -49,17 +52,40 @@ const VIEWPORTS = [
 
 const THEMES = ['light', 'dark'] as const;
 
-/** The journey's stops, including each Records view — Slice 2's consolidation. */
-const STOPS = [
+/**
+ * The journey's stops, including each Records view — Slice 2's consolidation.
+ * `unlocked` names the button that only renders when that dog capability is
+ * genuinely open (MYK9-2598: Premium is included), so a stop that never drew
+ * its content cannot pass on missing lock text alone. Overview carries no
+ * Premium write and deliberately no upgrade teaser, so it has none.
+ */
+const STOPS: ReadonlyArray<{ name: string; path: string; unlocked?: string | RegExp }> = [
   { name: 'my-shows', path: '/my-entries' },
   { name: 'dog-overview', path: `/dogs/${SEED_DOG_ID}` },
-  { name: 'dog-health', path: `/dogs/${SEED_DOG_ID}?section=records&view=health` },
-  { name: 'dog-training', path: `/dogs/${SEED_DOG_ID}?section=records&view=training` },
-  { name: 'dog-pedigree', path: `/dogs/${SEED_DOG_ID}?section=records&view=pedigree` },
-  { name: 'dog-titles', path: `/dogs/${SEED_DOG_ID}?section=career&view=titles` },
+  {
+    name: 'dog-health',
+    path: `/dogs/${SEED_DOG_ID}?section=records&view=health`,
+    unlocked: 'Add Event',
+  },
+  {
+    name: 'dog-training',
+    path: `/dogs/${SEED_DOG_ID}?section=records&view=training`,
+    unlocked: 'New Training Session',
+  },
+  {
+    name: 'dog-pedigree',
+    path: `/dogs/${SEED_DOG_ID}?section=records&view=pedigree`,
+    unlocked: /^Add (Sire|Dam|Grandsire|Granddam)$/i,
+  },
+  {
+    name: 'dog-titles',
+    path: `/dogs/${SEED_DOG_ID}?section=career&view=titles`,
+    unlocked: 'Log Result',
+  },
   { name: 'payments', path: '/exhibitor/payments' },
-  { name: 'subscription', path: '/subscription' },
-] as const;
+  // No paid subscription: /subscription renders its included state (MYK9-2598).
+  { name: 'subscription-included', path: '/subscription' },
+];
 
 async function settle(page: Page) {
   await page.waitForLoadState('networkidle').catch(() => undefined);
@@ -104,6 +130,22 @@ test.describe('Slice 5: journey matrix', () => {
           const label = `${stop.name} @ ${viewport.name}/${theme}`;
           await expectThemeApplied(page, theme, label);
           await expectNoHorizontalOverflow(page, label);
+          // Premium is included: each dog capability is open (positive control)
+          // and no dog stop shows a lock or upgrade prompt.
+          if (stop.unlocked) {
+            await expect(
+              page.getByRole('button', { name: stop.unlocked }).first(),
+              `${label}: expected the unlocked "${String(stop.unlocked)}" action`
+            ).toBeVisible({ timeout: 20000 });
+          }
+          if (stop.name.startsWith('dog-')) await expectNoPremiumLock(page);
+          if (stop.name === 'subscription-included') {
+            await expect(
+              page.getByText('Premium is included with your account.'),
+              `${label}: expected the included state`
+            ).toBeVisible({ timeout: 20000 });
+            await expectNoPaidPromotion(page);
+          }
         }
 
         // One screenshot per combination, from the densest stop.
@@ -119,22 +161,17 @@ test.describe('Slice 5: journey matrix', () => {
 });
 
 /**
- * PAID state gap.
+ * Paid-mode gap (MYK9-2598, shape A).
  *
- * 'paid' is the one entitlement state no amount of test wiring reaches
- * honestly: it requires a real Stripe subscription on the seeded account, and
- * fabricating one by writing `subscription_tier` directly would assert against
- * a state the server's own helper does not agree with (it also requires a
- * non-null future `subscription_expires_at`).
+ * While Premium is included, no browser spec walks paid mode: the switch is one
+ * row for the whole database, so a spec cannot hold it off while others run,
+ * and no spec sets it off. Paid, founding, complimentary, scheduled, expired,
+ * revoked and superseded resolution is unit-covered in resolveEntitlement.test.ts;
+ * the server's agreement is SQL-covered in
+ * supabase/tests/subscription_entitlement_grants_test.sql and
+ * myk9_2598_premium_included_switch_test.sql, which set the switch themselves
+ * inside a rolled-back transaction. Turning Premium back on as a paid tier gets
+ * its own plan with its own browser walk.
  *
- * The resolver's paid branch is covered by unit tests; the SERVER's agreement
- * with it is covered by the paid/complimentary matrix in
- * supabase/tests/subscription_entitlement_grants_test.sql, which exercises a
- * real paid-tier fixture inside a rolled-back transaction. What remains
- * unproven in a browser is only the rendering of the paid state, which shares
- * its code path with founding and complimentary — both of which ARE walked.
- *
- * Browser-walked: complimentary (live, this suite + the reconciliation walk)
- * and expired (the account's prior state, walked before the grant).
- * Unit- and SQL-covered only: paid, founding, scheduled, revoked, superseded.
+ * Browser-walked: included (this suite and the reconciliation walk).
  */

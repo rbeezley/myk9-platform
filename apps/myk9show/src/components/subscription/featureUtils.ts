@@ -1,5 +1,7 @@
 // INTENT: Two tiers only — Free (results log) and Premium ($4.99/mo, all 5 capabilities).
 // Per-person subscription, not per-dog. Matches exhibitor_profiles.subscription_tier in DB.
+// This applies while the `premium_included` switch is off; while it is on, every account
+// has Premium and nothing can be bought (MYK9-2598).
 export type PlanType = 'free' | 'premium';
 
 export type FeatureType =

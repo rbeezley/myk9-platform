@@ -43,7 +43,10 @@ const PUBLIC_PAGES = [
   { name: 'Browse Shows', path: '/shows' },
   { name: 'Sign In', path: '/sign-in' },
   { name: 'Sign Up', path: '/sign-up' },
-  { name: 'Pricing', path: '/pricing-page' },
+  // MYK9-2598: while Premium is included, /pricing-page hands off to /fees, so
+  // the public pricing surface a visitor actually sees is Fees. Scanned at its
+  // own address so the scan never depends on the switch.
+  { name: 'Fees', path: '/fees' },
 ];
 
 // Authenticated role landings. Each entry names the role whose credentials

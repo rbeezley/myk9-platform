@@ -20,11 +20,12 @@ import { AskQAppHelpContent } from './AskQAppHelpContent';
 import { AskQTicketForm } from './AskQTicketForm';
 import { AskQSendToPerson } from './AskQSendToPerson';
 import { holdsStaffRole } from '@/pages/onboarding/onboardingSteps';
+import { isPremiumIncludedKnownOff } from '@/features/entitlement/premiumIncluded';
 
 export function AskQPanel({ portal = false }: { portal?: boolean } = {}) {
   const { isOpen, close, suggestedPrompt, promptRequestId, clearSuggestedPrompt } =
     useAskQPanelStore();
-  const { isPremium } = useSubscriptionGate();
+  const { isPremium, premiumIncluded } = useSubscriptionGate();
   const location = useLocation();
   const { user, userWithRoles } = useAuthContext();
   const support = useSupportHelp(user, userWithRoles);
@@ -38,8 +39,17 @@ export function AskQPanel({ portal = false }: { portal?: boolean } = {}) {
   );
   const askq = useAskQ(undefined, { userId: user?.id ?? null, scope: showId ?? 'app' });
 
-  const limit = isPremium ? RATE_LIMIT_DEFAULTS.premium : RATE_LIMIT_DEFAULTS.free;
+  // The server (reserve_askq_query) decides the daily limit; once it has
+  // answered, its number is the one shown. Before the first answer this is
+  // only a guess: the standard limit while premium_included is on (every
+  // account gets 10, MYK9-2598), otherwise today's paid-or-free guess.
+  const expectedLimit =
+    isPremium && premiumIncluded !== true ? RATE_LIMIT_DEFAULTS.premium : RATE_LIMIT_DEFAULTS.free;
+  const limit = askq.limit ?? expectedLimit;
   const remaining = askq.remaining ?? limit;
+  // Nothing to buy while every account has Premium, and no paid-mode copy
+  // while the switch is still unknown.
+  const showUpgradeLink = !isPremium && isPremiumIncludedKnownOff(premiumIncluded);
   const signInHref = `/sign-in?returnTo=${encodeURIComponent(
     `${location.pathname}${location.search}`
   )}`;
@@ -254,7 +264,7 @@ export function AskQPanel({ portal = false }: { portal?: boolean } = {}) {
       {askq.status === 'rate-limited' && (
         <div className="bg-warning/10 text-warning text-sm rounded-lg px-3.5 py-2.5">
           <p>Daily limit reached. Resets at midnight.</p>
-          {!isPremium && (
+          {showUpgradeLink && (
             <a href="/subscription" className="mt-1 text-xs underline block">
               Upgrade for more queries
             </a>

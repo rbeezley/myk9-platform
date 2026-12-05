@@ -96,28 +96,28 @@ Entry checkout is not touched. The customer portal, plan changes and the subscri
 
 ### App
 
-1. **One read of the switch.** A small hook reads `premium_included` from `platform_settings`, signed in or signed out. A failed read counts as "off".
+1. **One read of the switch.** A small hook reads `premium_included` from `platform_settings`, signed in or signed out. Only a successful read is ever "off"; a failed read with nothing remembered leaves the switch unknown, and paid surfaces stay hidden behind a neutral "checking" line (owner decision 2026-12-03, PR #4790).
 2. **The resolver gains a source.** `resolveEntitlement` (`apps/myk9show/src/features/entitlement/`) takes the switch as an input. Order: active paid subscription, then active grant, then `included`, then expired or free. `included` is Premium, active, with no end date and no billing. `EntitlementSource` gains `'included'`, so the compiler lists every screen that must handle it.
 3. **The locks need no change.** `BlurGate` and `PremiumReadOnlyNotice` already disappear for any Premium account. With the switch on, every account is one.
 4. **Remember the last answer on the device.** The entitlement read is online-only. Today a failed read shows the lock. With the switch on, that would put "Upgrade to Premium" in front of every exhibitor with a weak signal at a show. So the app stores the last known value of the switch on the device and uses it when a fresh read is not available. Saving a record still needs a connection, as it does today.
-5. **[ADDED] The remembered value is for display only.** It is one site-wide true-or-false, not account data, so it is safe to keep across sign-out. Someone who edits it on their own device unlocks nothing: the server still decides every write.
+5. **[ADDED] The remembered value cannot unlock a save.** It is one site-wide true-or-false, not account data, so it is safe to keep across sign-out. Premium display and controls follow it like a fresh read; someone who edits it on their own device unlocks nothing, because the server decides every save and a refused save shows the form's existing "could not be saved" error (owner decision 2026-12-03).
 6. **[ADDED] While the read is in flight.** The Pricing page shows a neutral loading state until the switch is known, so the paid plans never flash. The dog page already waits for the entitlement read before it draws a lock, and it waits for the switch the same way.
 7. **[ADDED] The Analytics trial.** `useSubscriptionGate` reports "in trial" for any account that is not paying. While the switch is on it must report false, or the Analytics page would show "You're exploring Premium Analytics free" with a pricing link on the day Analytics is turned on.
 
 ### What each screen does while the switch is on
 
-| Screen                                        | Behaviour                                                                                        |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Dog page: Title Progress, Statistics          | Shown. No blur, no crown, no "Premium Feature".                                                  |
-| Dog page: Health, Training, Pedigree          | Add and edit work. No read-only notice.                                                          |
-| Dog page: past results                        | Manual results can be added and edited.                                                          |
-| `/pricing-page`                               | Sends the visitor to `/fees`, signed in or signed out.                                           |
-| Account, Billing section                      | Hidden unless the account has a paid subscription.                                               |
-| `/subscription`                               | Sends the visitor to `/account` unless the account has a paid subscription.                      |
-| AskQ panel                                    | Shows the standard limit. No "Upgrade for more queries" link.                                    |
-| Analytics                                     | Still switched off for everyone (`features.analytics`). No trial banner when it is turned on.    |
-| Site admin: Complimentary Premium on a person | Unchanged. Granting still works and still records who and why; it has no visible effect for now. |
-| Landing page and `/fees`                      | Unchanged. They already say "An account is free." and never mention Premium.                     |
+| Screen                                        | Behaviour                                                                                                 |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Dog page: Title Progress, Statistics          | Shown. No blur, no crown, no "Premium Feature".                                                           |
+| Dog page: Health, Training, Pedigree          | Add and edit work. No read-only notice.                                                                   |
+| Dog page: past results                        | Manual results can be added and edited.                                                                   |
+| `/pricing-page`                               | Sends the visitor to `/fees`, signed in or signed out.                                                    |
+| Account, Billing section                      | Hidden unless the account has a paid subscription.                                                        |
+| `/subscription`                               | Never redirects. Paid promotion shows only when the switch is known off; a paid subscriber keeps billing. |
+| AskQ panel                                    | Shows the standard limit. No "Upgrade for more queries" link.                                             |
+| Analytics                                     | Still switched off for everyone (`features.analytics`). No trial banner when it is turned on.             |
+| Site admin: Complimentary Premium on a person | Unchanged. Granting still works and still records who and why; it has no visible effect for now.          |
+| Landing page and `/fees`                      | Unchanged. They already say "An account is free." and never mention Premium.                              |
 
 ### Does this duplicate an existing page?
 
@@ -236,7 +236,7 @@ Write the assertion first and watch it fail before touching the implementation, 
 **Unit (vitest, custom render).**
 
 - `resolveEntitlement`: included alone; included with an active paid subscription resolves to paid; included with an active grant resolves to the grant; included with an expired grant resolves to included, not expired.
-- `useSubscriptionGate` and `useEntitlement`: a failed fresh read with a remembered "on" shows no lock; with nothing remembered it shows the lock.
+- `useSubscriptionGate` and `useEntitlement`: a failed fresh read with a remembered "on" shows no lock; with nothing remembered the switch is unknown: no lock, no upgrade copy, no trial banner.
 - `PricingPage`: redirects to `/fees` signed in and signed out while on; renders the plans while off.
 - **[ADDED]** `PricingPage`: shows the neutral loading state, never the plans, while the switch is unknown. A checkout refusal with the included reason code sends the person to `/fees` with the message.
 - **[ADDED]** `useSubscriptionGate`: "in trial" is false while the switch is on.
@@ -253,7 +253,7 @@ Write the assertion first and watch it fail before touching the implementation, 
 - Title Progress and Statistics are visible.
 - No screen shows "Upgrade to Premium", "Premium Feature", a blurred panel or the read-only notice.
 - `/pricing-page` lands on `/fees`, signed in and signed out.
-- Account has no Billing section. `/subscription` lands on `/account`.
+- Account has no Billing section. `/subscription` stays on `/subscription` and shows "Premium is included with your account." with no plan promotion.
 - AskQ shows the standard limit and no upgrade link.
 
 **Offline (`verify:offline`).** Load a dog page online, go offline, reload. Title Progress and Statistics show no lock and no upgrade prompt.

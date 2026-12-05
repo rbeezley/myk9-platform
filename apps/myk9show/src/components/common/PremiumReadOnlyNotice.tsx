@@ -1,15 +1,28 @@
 import { Crown } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { PremiumButton } from './PremiumButton';
+import { usePremiumIncluded } from '@/features/entitlement/usePremiumIncluded';
+import { useEntitlement } from '@/features/entitlement/useEntitlement';
+import { isPremiumIncludedKnownOff } from '@/features/entitlement/premiumIncluded';
 
 /**
  * Downgraded users keep access to their existing records, but mutations remain
  * a Premium capability. Keep this explanation and upgrade path consistent
  * across the Health, Training, and Pedigree views.
+ *
+ * An upgrade path is a paid surface (MYK9-2598): it shows only while the
+ * `premium_included` switch is known to be off, never while it is unknown, and
+ * not until the account lookup has returned a result: a paid or granted
+ * exhibitor must not see an upgrade offer behind a remembered "off", and an
+ * offline device with nothing cached has no answer to act on.
  */
 export function PremiumReadOnlyNotice() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { included } = usePremiumIncluded();
+  const { accountAnswered } = useEntitlement();
+
+  if (!accountAnswered || !isPremiumIncludedKnownOff(included)) return null;
 
   return (
     <div

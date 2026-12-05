@@ -5,12 +5,16 @@ import { SubscriptionManager } from '@/components/subscription/SubscriptionManag
 import { Card, CardContent } from '@/components/ui/card';
 import { CreditCard, Crown, Star, Award, CheckCircle } from 'lucide-react';
 import { useSubscriptionGate } from '@/hooks/useSubscriptionGate';
+import { isPremiumIncludedKnownOff } from '@/features/entitlement/premiumIncluded';
 
 export default function SubscriptionPage() {
   // Both values come from the entitlement resolver via the gate — the founding
   // end date used to be read straight off `people.early_adopter_until`, which
   // no longer exists (task 8.2).
-  const { isEarlyAdopter, foundingUntil } = useSubscriptionGate();
+  const { isEarlyAdopter, foundingUntil, premiumIncluded } = useSubscriptionGate();
+  // Plan promotion shows only when the switch is known off. Billing controls live
+  // in SubscriptionManager and follow a confirmed paid subscription instead.
+  const showPromotion = isPremiumIncludedKnownOff(premiumIncluded);
   const [searchParams] = useSearchParams();
   // Stripe checkout redirects here with ?checkout=success after payment.
   const justCheckedOut = searchParams.get('checkout') === 'success';
@@ -81,7 +85,9 @@ export default function SubscriptionPage() {
         )}
 
         {/* Feature Highlights */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+        <div
+          className={`grid grid-cols-1 gap-4 mb-8 ${showPromotion ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}
+        >
           <Card>
             <CardContent className="p-6 text-center">
               <Star className="h-8 w-8 mx-auto mb-3 text-amber-500" />
@@ -102,15 +108,17 @@ export default function SubscriptionPage() {
             </CardContent>
           </Card>
 
-          <Card>
-            <CardContent className="p-6 text-center">
-              <CreditCard className="h-8 w-8 mx-auto mb-3 text-green-500" />
-              <h3 className="font-semibold">Flexible Billing</h3>
-              <p className="text-sm text-muted-foreground">
-                Monthly or annual plans with easy cancellation
-              </p>
-            </CardContent>
-          </Card>
+          {showPromotion && (
+            <Card>
+              <CardContent className="p-6 text-center">
+                <CreditCard className="h-8 w-8 mx-auto mb-3 text-green-500" />
+                <h3 className="font-semibold">Flexible Billing</h3>
+                <p className="text-sm text-muted-foreground">
+                  Monthly or annual plans with easy cancellation
+                </p>
+              </CardContent>
+            </Card>
+          )}
         </div>
 
         {/* Main Subscription Manager */}

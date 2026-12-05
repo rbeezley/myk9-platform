@@ -40,12 +40,26 @@ The Dog Details page SHALL NOT include Activity in the tab strip; activity conte
 
 ### Requirement: Upgrade teaser navigates to pricing
 
-The "Upgrade to unlock" button in the Title Progress teaser SHALL navigate to `/pricing-page`, the same destination as the existing locked-tab upgrade action.
+While `platform_settings.premium_included` is off (MYK9-2598), the "Upgrade to unlock" button in the Title Progress teaser SHALL navigate to `/pricing-page`, the same destination as the existing locked-tab upgrade action.
 
 #### Scenario: Teaser button works
 
-- **WHEN** a non-premium exhibitor clicks "Upgrade to unlock" in the dog detail sidebar
+- **WHEN** the switch is off and a non-premium exhibitor clicks "Upgrade to unlock" in the dog detail sidebar
 - **THEN** the app navigates to `/pricing-page`
+
+### Requirement: Premium features are included while the switch is on
+
+While `platform_settings.premium_included` is on (MYK9-2598), every signed-in exhibitor SHALL have Premium with no subscription and no grant: the dog detail page SHALL show Title Progress and Statistics with no blur, crown or "Upgrade to Premium" prompt, SHALL allow adding and editing health records, training entries, pedigree ancestors and manual results with no read-only notice, and `/pricing-page` SHALL send the visitor to `/fees`, signed in or signed out.
+
+#### Scenario: Plain exhibitor sees no lock
+
+- **WHEN** the switch is on and an exhibitor with no subscription and no grant opens a dog's detail page
+- **THEN** Title Progress and Statistics are shown, no "Upgrade to Premium" or "Upgrade to unlock" prompt appears, and the Health, Training, Pedigree and past-results sections offer add and edit
+
+#### Scenario: Pricing address hands off to fees
+
+- **WHEN** the switch is on and any visitor opens `/pricing-page`
+- **THEN** the app lands on `/fees`
 
 ### Requirement: Add-a-Dog wizard field placement
 

@@ -2,6 +2,37 @@ import { render, screen } from '@/test/utils/testUtils';
 import { FinancialReport } from '../FinancialReport';
 import { PaymentStatus } from '@/types/show-registration-types';
 import type { ReportProps } from '@/lib/reports/types';
+import type { FormMoneyRow } from '@/features/financial/formMoney';
+import { formRow } from './formMoneyFixtures';
+import { MONEY_NEEDS_CONNECTION } from '../FinancialReportMoney';
+import { NOT_ON_SERVER_YET } from '../financialReportForms';
+
+// Jane's form: $45 owed, paid $45 in CASH at the desk although her entries say check.
+const JANE = formRow({
+  formId: 'form-jane',
+  confirmationNumber: 'A-100',
+  payerName: 'Jane Mitchell',
+  entryIds: ['e1', 'e2'],
+  owedCents: 4500,
+  deskPaidCents: 4500,
+  deskCashCents: 4500,
+});
+// Bob's form: $30 owed, $10 paid by check, $20 outstanding, trial 2.
+const BOB = formRow({
+  formId: 'form-bob',
+  confirmationNumber: 'A-200',
+  payerName: 'Bob Smith',
+  trialIds: ['t2'],
+  entryIds: ['e3', 'e4'],
+  owedCents: 3000,
+  deskPaidCents: 1000,
+  deskCheckCents: 1000,
+  outstandingCents: 2000,
+});
+
+function withMoney(rows: FormMoneyRow[]): Pick<ReportProps, 'formMoney'> {
+  return { formMoney: { data: rows, isLoading: false, isError: false } };
+}
 
 const baseProps: ReportProps = {
   showName: 'Spring Scent Trial 2026',
@@ -98,6 +129,11 @@ const baseProps: ReportProps = {
       trialNumber: '2',
     },
   ],
+  allTrials: [
+    { id: 't1', date: '2026-03-07', trialNumber: '1' },
+    { id: 't2', date: '2026-03-08', trialNumber: '2' },
+  ],
+  ...withMoney([JANE, BOB]),
 };
 
 describe('FinancialReport', () => {
@@ -106,30 +142,121 @@ describe('FinancialReport', () => {
     expect(screen.getByText(/Financial Report/i)).toBeInTheDocument();
   });
 
-  it('groups entries by exhibitor', () => {
+  it('prints one section per entry form, headed by its person and confirmation number', () => {
     render(<FinancialReport {...baseProps} />);
-    expect(screen.getByText('Jane Mitchell')).toBeInTheDocument();
-    expect(screen.getByText('Bob Smith')).toBeInTheDocument();
+    expect(screen.getByText('Jane Mitchell · Entry form A-100')).toBeInTheDocument();
+    expect(screen.getByText('Bob Smith · Entry form A-200')).toBeInTheDocument();
   });
 
   it('shows per-entry gross fee', () => {
     render(<FinancialReport {...baseProps} />);
-    const feeCells = screen.getAllByText('$25.00');
-    expect(feeCells.length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText('$25.00').length).toBeGreaterThanOrEqual(2);
   });
 
-  it('shows exhibitor net retained subtotal', () => {
+  // MYK9-2710 decision 1: the money is the form's, under its lines, never per dog.
+  it("prints the form's money in its footer, from the ledger and not the entries", () => {
     render(<FinancialReport {...baseProps} />);
-    expect(screen.getByText('Jane Mitchell Net Retained: $45.00')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /^Jane Mitchell: Collected \$45\.00 · Refunded \$0\.00 · Outstanding \$0\.00 · Net \$45\.00/
+      )
+    ).toBeInTheDocument();
+    expect(screen.getByText('Cash $45.00')).toBeInTheDocument();
+    const lineHeaders = [...screen.getByText('Buddy').closest('table')!.querySelectorAll('th')].map(
+      cell => cell.textContent
+    );
+    expect(lineHeaders).toEqual([
+      'Dog',
+      'Armband',
+      'Trial',
+      'Class',
+      'Status',
+      'Gross',
+      'Discount',
+    ]);
   });
 
-  it('shows closeout totals', () => {
+  it('reads the method breakdown from the ledger: cash paid against entries that say check', () => {
     render(<FinancialReport {...baseProps} />);
-    expect(screen.getByText('Current Entries')).toBeInTheDocument();
-    expect(screen.getByText('Payment Method Breakdown')).toBeInTheDocument();
-    expect(screen.getByText('Trial Breakdown')).toBeInTheDocument();
-    expect(screen.getByText('Net Retained: $45.00')).toBeInTheDocument();
-    expect(screen.getAllByText('$30.00').length).toBeGreaterThanOrEqual(1);
+    const table = screen.getByText('Payment Method Breakdown').nextElementSibling as HTMLElement;
+    const rows = [...table.querySelectorAll('tbody tr')].map(row =>
+      [...row.querySelectorAll('td')].map(cell => cell.textContent)
+    );
+    expect(rows).toEqual([
+      ['Cash', '1', '$45.00'],
+      ['Check', '1', '$10.00'],
+    ]);
+  });
+
+  it('sums the summary from the forms: partial payment leaves the balance outstanding', () => {
+    render(<FinancialReport {...baseProps} />);
+    const cells = [...document.querySelectorAll('.report-table')[0].querySelectorAll('td')].map(
+      cell => cell.textContent
+    );
+    // Entries, Gross, Discounts, Free, Collected, Refunded, Outstanding, Net
+    expect(cells).toEqual([
+      '3',
+      '$105.00',
+      '$5.00',
+      '$0.00',
+      '$55.00',
+      '$0.00',
+      '$20.00',
+      '$55.00',
+    ]);
+    expect(screen.getByText('Net Retained: $55.00')).toBeInTheDocument();
+  });
+
+  it('labels the trial rollup from the show trials and counts a spanning form once, apart', () => {
+    const span = formRow({
+      formId: 'form-span',
+      payerName: 'Cara Evans',
+      trialIds: ['t1', 't2'],
+      deskPaidCents: 6000,
+      deskCheckCents: 6000,
+    });
+    render(<FinancialReport {...baseProps} {...withMoney([JANE, BOB, span])} />);
+    const table = screen.getByText('Trial Breakdown').nextElementSibling as HTMLElement;
+    const labels = [...table.querySelectorAll('tbody tr')].map(
+      row => row.querySelector('td')?.textContent
+    );
+    expect(labels).toEqual([
+      expect.stringMatching(/1.*3\/7\/2026/),
+      expect.stringMatching(/2.*3\/8\/2026/),
+      'Covers more than one trial',
+    ]);
+    // A form holding money prints even with no line in scope.
+    expect(screen.getByText(/^Cara Evans: Collected \$60\.00/)).toBeInTheDocument();
+  });
+
+  // Owner decision 5: never $0 for money that was not read.
+  it('says the money needs a connection when the read failed, and prints no money', () => {
+    render(
+      <FinancialReport {...baseProps} formMoney={{ data: [], isLoading: false, isError: true }} />
+    );
+    expect(screen.getByText(MONEY_NEEDS_CONNECTION)).toBeInTheDocument();
+    expect(screen.queryByText(/\$0\.00/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Buddy')).not.toBeInTheDocument();
+  });
+
+  it('says the money needs a connection when no read was supplied', () => {
+    render(<FinancialReport {...baseProps} formMoney={undefined} />);
+    expect(screen.getByText(MONEY_NEEDS_CONNECTION)).toBeInTheDocument();
+  });
+
+  it('says it is loading while the read is in flight', () => {
+    render(
+      <FinancialReport {...baseProps} formMoney={{ data: [], isLoading: true, isError: false }} />
+    );
+    expect(screen.getByText('Loading money totals...')).toBeInTheDocument();
+    expect(screen.queryByText(MONEY_NEEDS_CONNECTION)).not.toBeInTheDocument();
+  });
+
+  it('lists entries the read does not have yet in their own section, with no money', () => {
+    render(<FinancialReport {...baseProps} {...withMoney([BOB])} />);
+    expect(screen.getByText(NOT_ON_SERVER_YET)).toBeInTheDocument();
+    expect(screen.getByText('Buddy')).toBeInTheDocument();
+    expect(screen.queryByText(/^Jane Mitchell: Collected/)).not.toBeInTheDocument();
   });
 
   // MYK9-718: there is no "Waitlisted Entries" variant to ask for. A leftover
@@ -139,22 +266,20 @@ describe('FinancialReport', () => {
     expect(screen.getByText('Current Entries')).toBeInTheDocument();
     expect(screen.queryByText('Waitlisted Entries')).not.toBeInTheDocument();
     expect(screen.getByText('Buddy')).toBeInTheDocument();
-    expect(screen.queryByText('Daisy')).not.toBeInTheDocument();
   });
 
-  it('shows empty state when every entry is excluded', () => {
+  it('shows empty state when no form holds money and every entry is excluded', () => {
     render(
       <FinancialReport
         {...baseProps}
         entries={baseProps.entries.filter(e => e.entryStatus === 'withdrawn')}
+        {...withMoney([formRow({ formId: 'empty', entryIds: ['e4'] })])}
       />
     );
     expect(screen.getByText(/No entries match/i)).toBeInTheDocument();
   });
 
-  // MYK9-639: the 2026-10-21 controlled replay rendered Status = Pending on
-  // every paid move-up while the summary above it said $35 collected. The run
-  // is the destination row; the money and its status are the root's.
+  // MYK9-639: the run is the destination row; its fee and status are the root's.
   it("prints the root's status on a moved-up run, never the destination's own pending", () => {
     render(
       <FinancialReport
@@ -179,13 +304,22 @@ describe('FinancialReport', () => {
             movedFromEntryId: 'source-moved',
           },
         ]}
+        {...withMoney([
+          formRow({
+            formId: 'form-acorn',
+            payerName: 'Jane Mitchell',
+            entryIds: ['source-moved', 'destination'],
+            deskPaidCents: 3500,
+            deskCheckCents: 3500,
+          }),
+        ])}
       />
     );
 
     const row = screen.getByText('Acorn').parentElement!;
     const cells = [...row.querySelectorAll('td')].map(cell => cell.textContent);
     expect(cells[4]).toBe('Paid By Check');
-    expect(cells[5]).toBe('Check');
+    expect(cells[5]).toBe('$35.00');
     expect(screen.queryByText('Pending')).not.toBeInTheDocument();
     expect(screen.getByText('Net Retained: $35.00')).toBeInTheDocument();
   });
@@ -197,7 +331,7 @@ describe('FinancialReport', () => {
         entries={[
           {
             ...baseProps.entries[0],
-            id: 'e-unassigned',
+            id: 'e1',
             armband: '0',
             callName: 'NoArm',
             handler: 'Unassigned Handler',
@@ -229,22 +363,25 @@ describe('FinancialReport', () => {
     );
   });
 
-  // MYK9-2708: a pulled or withdrawn dog's money is printed, marked, and not counted.
-  it('marks a paid pulled entry on its line and explains the count', () => {
-    const pulled = {
-      ...baseProps.entries[0],
-      id: 'pulled',
-      callName: 'Ollie',
-      entryStatus: 'scratched',
-    };
-    render(<FinancialReport {...baseProps} entries={[baseProps.entries[1], pulled]} />);
-    expect(screen.getByText('Ollie')).toBeInTheDocument();
-    expect(screen.getByText(/· Pulled$/)).toBeInTheDocument();
+  // MYK9-2708 / 2710: a withdrawn dog prints when its form holds money, marked and not counted.
+  it('prints a withdrawn dog on a form that holds money, and explains the count', () => {
+    render(<FinancialReport {...baseProps} />);
+    expect(screen.getByText('Daisy')).toBeInTheDocument();
+    expect(screen.getByText(/· Withdrawn$/)).toBeInTheDocument();
     expect(screen.getByText(/Entry counts include only dogs still entered/)).toBeInTheDocument();
   });
 
-  it('shows no count note when every line is an entry', () => {
-    render(<FinancialReport {...baseProps} entries={baseProps.entries.slice(0, 2)} />);
+  it('leaves a withdrawn dog off when its form holds no money', () => {
+    render(
+      <FinancialReport
+        {...baseProps}
+        {...withMoney([
+          JANE,
+          formRow({ formId: 'form-bob', payerName: 'Bob Smith', entryIds: ['e3', 'e4'] }),
+        ])}
+      />
+    );
+    expect(screen.queryByText('Daisy')).not.toBeInTheDocument();
     expect(
       screen.queryByText(/Entry counts include only dogs still entered/)
     ).not.toBeInTheDocument();

@@ -43,6 +43,7 @@ const {
   fetchFinancialReconciliationPayouts,
   fetchFinancialReconciliationSummary,
 } = await import('./financialReconciliation');
+const { fetchFinancialReportForms } = await import('./financialReportForms');
 
 describe('financial RPCs are invoked on their receiver', () => {
   beforeEach(() => {
@@ -69,6 +70,11 @@ describe('financial RPCs are invoked on their receiver', () => {
     // down the club page AND the platform financial views together.
     await expect(fetchFinancialReconciliationSummary({ scope: 'platform' })).resolves.toBeTruthy();
     expect(calls.map(c => c.fn)).toEqual(['financial_reconciliation_summary']);
+  });
+
+  it('report forms (MYK9-2710): reaches the client with the show id', async () => {
+    await expect(fetchFinancialReportForms('show-7')).resolves.toEqual([]);
+    expect(calls).toEqual([{ fn: 'financial_report_forms', args: { p_show_id: 'show-7' } }]);
   });
 
   it('passes the scope arguments through to the RPC', async () => {

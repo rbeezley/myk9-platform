@@ -1,7 +1,9 @@
 import { render, screen, within } from '@/test/utils/testUtils';
 import { FinancialReport } from '../FinancialReport';
-import { calculateFinancialReportTotals } from '../financialReportTotals';
-import { formatFinancialLineClass, groupFinancialLinesByPayer } from '../financialReportSections';
+import { buildFinancialReportLines } from '../financialReportTotals';
+import { formatFinancialLineClass, PAYER_NAME_UNAVAILABLE } from '../financialReportSections';
+import { buildFinancialReportFormSections } from '../financialReportForms';
+import { formRow } from './formMoneyFixtures';
 import { PaymentStatus } from '@/types/show-registration-types';
 import type { ReportEntry } from '@/lib/reports/types';
 
@@ -70,55 +72,96 @@ const entries: ReportEntry[] = [
   }),
 ];
 
-describe('Financial Report sections by payer (MYK9-2723)', () => {
-  it('puts a line under the payer, not the handler', () => {
-    const sections = groupFinancialLinesByPayer(calculateFinancialReportTotals(entries).lines);
+// Gina's form holds Tucker (handled by Hal). Cara's form holds both of Mabel's runs, one
+// handled by Dan. Kim's entry has no form: the read returns it as its own one-entry form.
+const FORMS = [
+  formRow({
+    formId: 'f-gina',
+    payerName: 'Gina Jones',
+    entryIds: ['tucker'],
+    deskPaidCents: 3000,
+    deskCashCents: 3000,
+  }),
+  formRow({
+    formId: 'f-cara',
+    payerName: 'Cara Evans',
+    entryIds: ['mabel-container', 'mabel-interior'],
+    deskPaidCents: 6000,
+    deskCashCents: 6000,
+  }),
+  formRow({
+    formId: null,
+    entryId: 'formless',
+    payerName: 'Kim Green',
+    deskPaidCents: 3000,
+    deskCashCents: 3000,
+  }),
+];
+const money = { formMoney: { data: FORMS, isLoading: false, isError: false } };
 
-    const gina = sections.find(section => section.payer === 'Gina Jones');
+function sectionsFor(list: ReportEntry[], rows = FORMS) {
+  return buildFinancialReportFormSections(buildFinancialReportLines(list).lines, rows);
+}
+
+// MYK9-2723, MYK9-2710 decision 3: a section is an entry form, headed by the form's person.
+describe('Financial Report sections by entry form', () => {
+  it("puts a line under the form's person, not the handler", () => {
+    const gina = sectionsFor(entries).find(section => section.payer === 'Gina Jones');
     expect(gina?.lines.map(line => line.entry.callName)).toEqual(['Tucker']);
-    expect(sections.some(section => section.payer === 'Hal Jones')).toBe(false);
+    expect(sectionsFor(entries).some(section => section.payer === 'Hal Jones')).toBe(false);
   });
 
-  it('keeps both of one payer dog classes together and gives the other handler no section', () => {
-    const sections = groupFinancialLinesByPayer(calculateFinancialReportTotals(entries).lines);
-
+  it('keeps both of one form dog classes together and gives the other handler no section', () => {
+    const sections = sectionsFor(entries);
     const cara = sections.find(section => section.payer === 'Cara Evans');
     expect(cara?.lines.map(line => line.entry.id)).toEqual(['mabel-container', 'mabel-interior']);
     expect(sections.some(section => section.payer === 'Dan Fox')).toBe(false);
   });
 
-  it('keeps every total identical to the handler grouping', () => {
-    const totals = calculateFinancialReportTotals(entries);
-    const sections = groupFinancialLinesByPayer(totals.lines);
-
-    const handlerNet = new Map<string, number>();
-    for (const line of totals.lines) {
-      handlerNet.set(
-        line.entry.handler,
-        (handlerNet.get(line.entry.handler) ?? 0) + line.netRetained
-      );
-    }
-    const handlerTotal = [...handlerNet.values()].reduce((sum, net) => sum + net, 0);
-    const payerTotal = sections.reduce((sum, section) => sum + section.netRetained, 0);
-
-    expect(payerTotal).toBe(handlerTotal);
-    expect(payerTotal).toBe(totals.summary.netRetained);
-    expect(sections.flatMap(section => section.lines)).toHaveLength(totals.lines.length);
-    expect(totals.summary.collected).toBe(120);
-    expect(totals.summary.netRetained).toBe(120);
+  it('gives an entry with no form its own section', () => {
+    const kim = sectionsFor(entries).find(section => section.payer === 'Kim Green');
+    expect(kim?.lines.map(line => line.entry.id)).toEqual(['formless']);
+    expect(kim?.key).toBe('entry:formless');
   });
 
-  it('sections by id, so two payers with one name stay apart', () => {
-    const twins = [
-      entry({ id: 'a', callName: 'A', payerId: 'p1', payerName: 'Pat Lee' }),
-      entry({ id: 'b', callName: 'B', payerId: 'p2', payerName: 'Pat Lee' }),
+  it('keeps two forms with one person name apart', () => {
+    const twins = [entry({ id: 'a', callName: 'A' }), entry({ id: 'b', callName: 'B' })];
+    const rows = [
+      formRow({ formId: 'p1', payerName: 'Pat Lee', entryIds: ['a'] }),
+      formRow({ formId: 'p2', payerName: 'Pat Lee', entryIds: ['b'] }),
     ];
-    expect(groupFinancialLinesByPayer(calculateFinancialReportTotals(twins).lines)).toHaveLength(2);
+    expect(sectionsFor(twins, rows)).toHaveLength(2);
   });
 
-  it('renders a Class column and each payer subtotal', () => {
+  it("prints the neutral label, never the handler, for a form whose person's name is unknown", () => {
     render(
-      <FinancialReport showName="Show" organization="AKC" sortOrder="current" entries={entries} />
+      <FinancialReport
+        showName="Show"
+        organization="AKC"
+        sortOrder="current"
+        entries={[entry({ id: 'x', callName: 'Tucker', handler: 'Hal Jones' })]}
+        formMoney={{
+          data: [
+            formRow({ formId: 'f', entryIds: ['x'], deskPaidCents: 3000, deskCashCents: 3000 }),
+          ],
+          isLoading: false,
+          isError: false,
+        }}
+      />
+    );
+    expect(screen.queryByText('Hal Jones')).not.toBeInTheDocument();
+    expect(screen.getByText(PAYER_NAME_UNAVAILABLE)).toBeInTheDocument();
+  });
+
+  it('renders a Class column and each form footer', () => {
+    render(
+      <FinancialReport
+        showName="Show"
+        organization="AKC"
+        sortOrder="current"
+        entries={entries}
+        {...money}
+      />
     );
 
     expect(screen.getAllByRole('columnheader', { name: 'Class' }).length).toBeGreaterThan(0);
@@ -126,57 +169,30 @@ describe('Financial Report sections by payer (MYK9-2723)', () => {
     expect(screen.getByText('Container Novice A')).toBeInTheDocument();
     expect(screen.queryByText('Hal Jones')).not.toBeInTheDocument();
     expect(screen.queryByText('Dan Fox')).not.toBeInTheDocument();
-    expect(screen.getByText('Gina Jones Net Retained: $30.00')).toBeInTheDocument();
+    expect(screen.getByText(/^Gina Jones: Collected \$30\.00/)).toBeInTheDocument();
     const caraGroup = screen.getByText('Cara Evans').closest('.catalog-exhibitor-group');
     expect(caraGroup).not.toBeNull();
     expect(within(caraGroup as HTMLElement).getAllByText('Mabel')).toHaveLength(2);
-    expect(screen.getByText('Cara Evans Net Retained: $60.00')).toBeInTheDocument();
+    expect(screen.getByText(/^Cara Evans: Collected \$60\.00/)).toBeInTheDocument();
+    expect(screen.getByText('Net Retained: $120.00')).toBeInTheDocument();
   });
 
-  it('prints a neutral label, never the handler, for a payer whose name is unknown', () => {
-    render(
-      <FinancialReport
-        showName="Show"
-        organization="AKC"
-        sortOrder="current"
-        entries={[
-          entry({ id: 'x', callName: 'Tucker', handler: 'Hal Jones', payerId: 'gina' }),
-          entry({ id: 'y', callName: 'Pip', handler: 'Zed Park', payerId: 'registration:f1' }),
-        ]}
-      />
-    );
-
-    expect(screen.queryByText('Hal Jones')).not.toBeInTheDocument();
-    expect(screen.queryByText('Zed Park')).not.toBeInTheDocument();
-    expect(screen.getByText('Payer name not available')).toBeInTheDocument();
-    expect(screen.getByText('Payer not loaded')).toBeInTheDocument();
-    expect(screen.getByText('Payer name not available Net Retained: $30.00')).toBeInTheDocument();
-  });
-
-  it('groups a moved-up run under the payer of the entry that holds the money', () => {
-    const source = entry({
-      id: 'src',
-      callName: 'Acorn',
-      handler: 'Amy Old',
-      payerId: 'amy',
-      payerName: 'Amy Old',
-      entryStatus: 'moved',
-    });
+  it('puts a moved-up run under the form that holds both halves', () => {
+    const source = entry({ id: 'src', callName: 'Acorn', entryStatus: 'moved' });
     const destination = entry({
       id: 'dst',
       callName: 'Acorn',
       handler: 'Ben New',
-      payerId: 'ben',
-      payerName: 'Ben New',
       paymentStatus: PaymentStatus.PENDING,
       entryFee: 0,
       movedFromEntryId: 'src',
     });
-    const sections = groupFinancialLinesByPayer(
-      calculateFinancialReportTotals([source, destination]).lines
+    const sections = sectionsFor(
+      [source, destination],
+      [formRow({ formId: 'f-amy', payerName: 'Amy Old', entryIds: ['src', 'dst'] })]
     );
-
     expect(sections.map(section => section.payer)).toEqual(['Amy Old']);
+    expect(sections[0]?.lines.map(line => line.entry.id)).toEqual(['dst']);
   });
 
   it('prints the stored class name, else element, level and section', () => {
@@ -186,19 +202,10 @@ describe('Financial Report sections by payer (MYK9-2723)', () => {
         organization="AKC"
         sortOrder="current"
         entries={[
-          entry({
-            id: 'n',
-            callName: 'Named',
-            payerId: 'p',
-            payerName: 'Pat',
-            classId: 'c0',
-            className: 'Mystery Class',
-          }),
+          entry({ id: 'n', callName: 'Named', classId: 'c0', className: 'Mystery Class' }),
           entry({
             id: 'a',
             callName: 'A',
-            payerId: 'p',
-            payerName: 'Pat',
             trialId: 't1',
             classId: 'c1',
             className: 'Interior Advanced',
@@ -208,8 +215,6 @@ describe('Financial Report sections by payer (MYK9-2723)', () => {
           entry({
             id: 'b',
             callName: 'B',
-            payerId: 'p',
-            payerName: 'Pat',
             trialId: 't1',
             classId: 'c2',
             className: 'Interior Advanced Preliminary',
@@ -217,32 +222,17 @@ describe('Financial Report sections by payer (MYK9-2723)', () => {
             classLevel: 'Advanced',
           }),
         ]}
+        formMoney={{
+          data: [formRow({ formId: 'f', payerName: 'Pat', entryIds: ['n', 'a', 'b'] })],
+          isLoading: false,
+          isError: false,
+        }}
       />
     );
 
     expect(screen.getByText('Mystery Class')).toBeInTheDocument();
     expect(screen.getByText('Interior Advanced')).toBeInTheDocument();
     expect(screen.getByText('Interior Advanced Preliminary')).toBeInTheDocument();
-  });
-
-  it('names a section from any of its lines, even when the unnamed line comes first', () => {
-    const sections = groupFinancialLinesByPayer(
-      calculateFinancialReportTotals([
-        entry({ id: 'u', callName: 'U', handler: 'Zed Park', payerId: 'gina' }),
-        entry({ id: 'v', callName: 'V', payerId: 'gina', payerName: 'Gina Jones' }),
-      ]).lines
-    );
-
-    expect(sections.map(section => section.payer)).toEqual(['Gina Jones']);
-    expect(sections[0]?.lines).toHaveLength(2);
-  });
-
-  it('prints the neutral label for a line with no payer id, never the handler', () => {
-    const sections = groupFinancialLinesByPayer(
-      calculateFinancialReportTotals([entry({ id: 'w', callName: 'W', handler: 'Zed Park' })]).lines
-    );
-
-    expect(sections.map(section => section.payer)).toEqual(['Payer name not available']);
   });
 });
 
@@ -264,10 +254,9 @@ describe('Financial Report Class column (MYK9-2743)', () => {
     const rows = [ukc('a-dog', 'A'), ukc('b-dog', 'B')];
 
     expect(rows.map(formatFinancialLineClass)).toEqual(['Vehicle Novice A', 'Vehicle Novice B']);
-    const totals = calculateFinancialReportTotals(rows);
-    expect(totals.lines).toHaveLength(2);
-    expect(groupFinancialLinesByPayer(totals.lines)).toHaveLength(1);
-    expect(totals.lines.reduce((sum, line) => sum + line.netRetained, 0)).toBe(60);
+    const sections = sectionsFor(rows, [formRow({ formId: 'f', entryIds: ['a-dog', 'b-dog'] })]);
+    expect(sections).toHaveLength(1);
+    expect(sections[0]?.lines).toHaveLength(2);
   });
 
   it('keeps the stored name when it agrees with element, level and section', () => {

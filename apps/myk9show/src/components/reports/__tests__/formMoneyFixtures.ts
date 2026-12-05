@@ -1,0 +1,29 @@
+import type { FormMoneyRow } from '@/features/financial/formMoney';
+
+/** A form money row with every amount zero, for report tests. */
+export function formRow(overrides: Partial<FormMoneyRow>): FormMoneyRow {
+  return {
+    formId: 'form',
+    entryId: null,
+    confirmationNumber: null,
+    payerId: null,
+    payerName: null,
+    paymentStatus: 'paid',
+    paymentMethod: null,
+    trialIds: ['t1'],
+    entryIds: [],
+    owedCents: 0,
+    deskPaidCents: 0,
+    deskRefundedCents: 0,
+    deskCashCents: 0,
+    deskCheckCents: 0,
+    deskUnsplitCents: 0,
+    cardCollectedCents: 0,
+    cardRefundedCents: 0,
+    cardOrderRefundedCents: 0,
+    cardHeldCents: 0,
+    markedPaidOnline: false,
+    outstandingCents: 0,
+    ...overrides,
+  };
+}

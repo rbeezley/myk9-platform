@@ -1,0 +1,93 @@
+import {
+  formMoneyFooter,
+  indexFormMoneyByEntry,
+  type FormMoneyFooter,
+  type FormMoneyRow,
+} from '@/features/financial/formMoney';
+import {
+  isEntryIncludedInFinancialReport,
+  type FinancialReportLine,
+} from './financialReportTotals';
+import { PAYER_NAME_UNAVAILABLE } from './financialReportSections';
+
+/** Heading for entries this device holds that the server's money read does not list yet. */
+export const NOT_ON_SERVER_YET = 'Entries not yet on the server';
+
+export interface FinancialReportFormSection {
+  key: string;
+  payer: string;
+  confirmationNumber: string | null;
+  lines: FinancialReportLine[];
+  /** The form's money. Null for entries the money read does not list. */
+  row: FormMoneyRow | null;
+  footer: FormMoneyFooter | null;
+}
+
+function holdsMoney(row: FormMoneyRow): boolean {
+  return (
+    row.deskPaidCents !== 0 ||
+    row.deskRefundedCents !== 0 ||
+    row.cardCollectedCents !== 0 ||
+    row.cardRefundedCents !== 0 ||
+    row.cardOrderRefundedCents !== 0 ||
+    row.outstandingCents !== 0 ||
+    row.markedPaidOnline
+  );
+}
+
+/**
+ * MYK9-2710 (owner decisions 1 and 3): one section per entry form, headed by the form's person,
+ * with its money in a footer. A dog's line lists the run and its fee; the money is the form's.
+ *
+ * A line prints when the dog is still entered, or when a pulled, withdrawn or not-accepted dog
+ * sits on a form that holds money (its fee may be what was kept or refunded). The superseded
+ * half of a move-up never prints; its live descendant does. A form that holds money with no
+ * line in scope still prints, so the footers always sum to the summary.
+ */
+export function buildFinancialReportFormSections(
+  lines: readonly FinancialReportLine[],
+  rows: readonly FormMoneyRow[]
+): FinancialReportFormSection[] {
+  const byEntry = indexFormMoneyByEntry([...rows]);
+  const linesByRow = new Map<FormMoneyRow, FinancialReportLine[]>();
+  const unlisted: FinancialReportLine[] = [];
+
+  for (const line of lines) {
+    if (line.entry.entryStatus?.trim().toLowerCase() === 'moved') continue;
+    const row = byEntry.get(line.entry.id) ?? null;
+    const counts = isEntryIncludedInFinancialReport(line.entry);
+    if (!row) {
+      if (counts) unlisted.push(line);
+      continue;
+    }
+    if (!counts && !holdsMoney(row)) continue;
+    const list = linesByRow.get(row) ?? [];
+    list.push(line);
+    linesByRow.set(row, list);
+  }
+
+  const sections: FinancialReportFormSection[] = [];
+  for (const row of rows) {
+    const rowLines = linesByRow.get(row) ?? [];
+    if (rowLines.length === 0 && !holdsMoney(row)) continue;
+    sections.push({
+      key: row.formId ?? `entry:${row.entryId ?? 'unknown'}`,
+      payer: row.payerName ?? PAYER_NAME_UNAVAILABLE,
+      confirmationNumber: row.confirmationNumber,
+      lines: rowLines,
+      row,
+      footer: formMoneyFooter(row),
+    });
+  }
+  if (unlisted.length > 0) {
+    sections.push({
+      key: 'not-on-server',
+      payer: NOT_ON_SERVER_YET,
+      confirmationNumber: null,
+      lines: unlisted,
+      row: null,
+      footer: null,
+    });
+  }
+  return sections;
+}

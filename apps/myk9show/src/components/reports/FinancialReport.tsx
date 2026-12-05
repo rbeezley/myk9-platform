@@ -2,35 +2,61 @@ import React from 'react';
 import { getRegistrySportName } from '@/features/registries';
 import { formatTrialLabel } from '@myk9/core';
 import type { ReportProps } from '@/lib/reports/types';
-import { formatFinancialLineClass, groupFinancialLinesByPayer } from './financialReportSections';
+import { formatReportDate } from '@/lib/reports/reportUtils';
+import { formatFinancialLineClass } from './financialReportSections';
+import { buildFinancialReportFormSections } from './financialReportForms';
+import {
+  FormFooter,
+  MethodBreakdownTable,
+  MoneyUnavailable,
+  TrialRollupTable,
+} from './FinancialReportMoney';
 import { formatFee } from '@/utils/format';
 import { formatArmbandDisplay } from '@/utils/armbandUtils';
-// Wired to the shared financial source of truth (unified-financial-dashboard,
-// MYK9-54, task 2.5). The barrel re-exports the SAME closeout math from
-// financialReportTotals; the renderer stays synchronous and pure. Since MYK9-2708
-// it also prints pulled and withdrawn entries whose own row settles their money
-// (desk refunds recorded on the entry form are MYK9-2710); parity is guarded
-// by financialReportParity.test.ts.
 import {
-  calculateFinancialReportTotals,
-  type FinancialReportBucket,
+  buildFormMoneyMethodBreakdown,
+  buildFormMoneySummary,
+  buildFormMoneyTrialRollup,
+  type FormMoneySummary,
+} from '@/features/financial/formMoney';
+// MYK9-2710: a dog's line lists its run and its fee; the money (collected, refunded,
+// outstanding, net) is the entry form's, read once from the server by
+// `financial_report_forms` and printed in each form's footer and the summary.
+import {
+  buildFinancialReportLines,
+  listUnresolvedMoneyRoots,
   type FinancialReportLine,
-} from '@/features/financial';
+} from './financialReportTotals';
+
+interface FeeTotals {
+  count: number;
+  gross: number;
+  discount: number;
+  waived: number;
+}
+
+function sumFees(lines: readonly FinancialReportLine[]): FeeTotals {
+  const totals: FeeTotals = { count: 0, gross: 0, discount: 0, waived: 0 };
+  for (const line of lines) {
+    if (line.countsAsEntry) totals.count += 1;
+    totals.gross += line.gross;
+    totals.discount += line.discount;
+    totals.waived += line.waived;
+  }
+  return totals;
+}
 
 export const FinancialReport: React.FC<ReportProps> = ({
   showName,
   organization,
   showDates,
   entries,
+  allTrials = [],
+  formMoney,
 }) => {
-  const totals = calculateFinancialReportTotals(entries);
-
   const orgTitle = organization
     ? `${organization} ${getRegistrySportName(organization)}`
     : getRegistrySportName(organization);
-
-  // MYK9-2723: sections follow who paid (the entry form's person), not the handler.
-  const sections = groupFinancialLinesByPayer(totals.lines);
 
   const header = (
     <div className="report-header">
@@ -42,17 +68,55 @@ export const FinancialReport: React.FC<ReportProps> = ({
     </div>
   );
 
-  const unresolvedWarning = totals.unresolvedMoneyRoots.length > 0 && (
+  if (formMoney?.isLoading) {
+    return (
+      <div className="report-page">
+        {header}
+        <p role="status">Loading money totals...</p>
+      </div>
+    );
+  }
+  // Owner decision 5: no read, no money. Never print $0 for money that was not read.
+  if (!formMoney || formMoney.isError) {
+    return (
+      <div className="report-page">
+        {header}
+        <MoneyUnavailable />
+      </div>
+    );
+  }
+
+  const rows = formMoney.data;
+  const { lines, attribution } = buildFinancialReportLines(entries);
+  const sections = buildFinancialReportFormSections(lines, rows);
+  const printed = sections.flatMap(section => section.lines);
+  const fees = sumFees(printed);
+  const money = buildFormMoneySummary(rows);
+  const unresolved = listUnresolvedMoneyRoots(
+    attribution,
+    new Set(printed.map(line => line.entry.id))
+  );
+
+  const trialById = new Map(allTrials.map(trial => [trial.id, trial]));
+  const trialLabel = (trialId: string) => {
+    const trial = trialById.get(trialId);
+    if (!trial) return 'Trial';
+    const name = formatTrialLabel({ name: trial.name, trialNumber: trial.trialNumber });
+    return trial.date ? `${name} (${formatReportDate(trial.date)})` : name;
+  };
+
+  const unresolvedWarning = unresolved.length > 0 && (
     <p role="status" className="report-warning">
-      {totals.unresolvedMoneyRoots.length === 1
-        ? "1 entry's fee and payment could not be matched to the run that earned them, so they are not included below."
-        : `${totals.unresolvedMoneyRoots.length} entries' fees and payments could not be matched to the runs that earned them, so they are not included below.`}{' '}
-      This happens when a dog was moved up from a class outside this report — run it at show scope —
-      or when a superseded entry has no live entry to carry it.
+      {unresolved.length === 1
+        ? "1 entry's fee could not be matched to the run that earned it."
+        : `${unresolved.length} entries' fees could not be matched to the runs that earned them.`}{' '}
+      This happens when a dog was moved up from a class outside this report, or when a superseded
+      entry has no live entry to carry it. The money totals come from the entry forms and are not
+      affected.
     </p>
   );
 
-  if (totals.lines.length === 0) {
+  if (sections.length === 0) {
     return (
       <div className="report-page">
         {header}
@@ -68,85 +132,76 @@ export const FinancialReport: React.FC<ReportProps> = ({
 
       {unresolvedWarning}
 
-      {totals.lines.some(line => !line.countsAsEntry) && (
+      {printed.some(line => !line.countsAsEntry) && (
         <p className="report-subtitle">
-          Entry counts include only dogs still entered. The money columns also include fees kept or
-          refunded for pulled, withdrawn and not accepted dogs.
+          Entry counts include only dogs still entered. Pulled, withdrawn and not accepted dogs
+          print when their entry form holds money.
         </p>
       )}
 
-      <FinancialSummaryTable summary={totals.summary} />
+      <FinancialSummaryTable fees={fees} money={money} />
 
-      <BreakdownTable
-        title="Payment Method Breakdown"
-        rows={totals.paymentBreakdown}
-        showOutstanding
-      />
+      <MethodBreakdownTable rows={buildFormMoneyMethodBreakdown(rows)} />
 
-      {totals.trialBreakdown.length > 1 && (
-        <BreakdownTable title="Trial Breakdown" rows={totals.trialBreakdown} showOutstanding />
-      )}
+      <TrialRollupTable rows={buildFormMoneyTrialRollup(rows)} trialLabel={trialLabel} />
 
-      {sections.map(({ key, payer, lines: exhibitorEntries, netRetained: subtotal }) => {
-        return (
-          <div key={key} className="catalog-exhibitor-group">
-            <div className="catalog-exhibitor-header">{payer}</div>
-            <table className="report-table">
-              <thead>
-                <tr>
-                  <th>Dog</th>
-                  <th>Armband</th>
-                  <th>Trial</th>
-                  <th>Class</th>
-                  <th>Status</th>
-                  <th>Method</th>
-                  <th>Gross</th>
-                  <th>Discount</th>
-                  <th>Refund</th>
-                  <th>Outstanding</th>
-                  <th>Net</th>
-                </tr>
-              </thead>
-              <tbody>
-                {exhibitorEntries.map(line => (
-                  <tr key={line.entry.id}>
-                    <td>{line.entry.callName}</td>
-                    <td>{formatArmbandDisplay(line.entry.armband)}</td>
-                    <td>
-                      {line.entry.trialName || line.entry.trialNumber
-                        ? formatTrialLabel({
-                            name: line.entry.trialName,
-                            trialNumber: line.entry.trialNumber,
-                          })
-                        : '—'}
-                    </td>
-                    <td>{formatFinancialLineClass(line.entry)}</td>
-                    <td>{formatLineStatus(line)}</td>
-                    <td>{line.paymentLabel}</td>
-                    <td>{formatFee(line.gross)}</td>
-                    <td>{line.discount > 0 ? formatFee(line.discount) : '—'}</td>
-                    <td>{line.refunded > 0 ? formatFee(line.refunded) : '—'}</td>
-                    <td>{line.outstanding > 0 ? formatFee(line.outstanding) : '—'}</td>
-                    <td>{formatFee(line.netRetained)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <div className="catalog-exhibitor-subtotal">
-              {payer} Net Retained: {formatFee(subtotal)}
-            </div>
+      {sections.map(section => (
+        <div key={section.key} className="catalog-exhibitor-group">
+          <div className="catalog-exhibitor-header">
+            {section.payer}
+            {section.confirmationNumber && ` · Entry form ${section.confirmationNumber}`}
           </div>
-        );
-      })}
+          {section.lines.length > 0 && <FeeLinesTable lines={section.lines} />}
+          {section.row && section.footer && (
+            <FormFooter payer={section.payer} footer={section.footer} row={section.row} />
+          )}
+        </div>
+      ))}
 
-      <div className="report-grand-total">
-        Net Retained: {formatFee(totals.summary.netRetained)}
-      </div>
+      <div className="report-grand-total">Net Retained: {formatFee(money.net)}</div>
     </div>
   );
 };
 
-function FinancialSummaryTable({ summary }: { summary: FinancialReportBucket }) {
+function FeeLinesTable({ lines }: { lines: FinancialReportLine[] }) {
+  return (
+    <table className="report-table">
+      <thead>
+        <tr>
+          <th>Dog</th>
+          <th>Armband</th>
+          <th>Trial</th>
+          <th>Class</th>
+          <th>Status</th>
+          <th>Gross</th>
+          <th>Discount</th>
+        </tr>
+      </thead>
+      <tbody>
+        {lines.map(line => (
+          <tr key={line.entry.id}>
+            <td>{line.entry.callName}</td>
+            <td>{formatArmbandDisplay(line.entry.armband)}</td>
+            <td>
+              {line.entry.trialName || line.entry.trialNumber
+                ? formatTrialLabel({
+                    name: line.entry.trialName,
+                    trialNumber: line.entry.trialNumber,
+                  })
+                : '—'}
+            </td>
+            <td>{formatFinancialLineClass(line.entry)}</td>
+            <td>{formatLineStatus(line)}</td>
+            <td>{formatFee(line.gross)}</td>
+            <td>{line.discount > 0 ? formatFee(line.discount) : '—'}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function FinancialSummaryTable({ fees, money }: { fees: FeeTotals; money: FormMoneySummary }) {
   return (
     <table className="report-table">
       <thead>
@@ -163,69 +218,21 @@ function FinancialSummaryTable({ summary }: { summary: FinancialReportBucket }) 
       </thead>
       <tbody>
         <tr>
-          <td>{summary.count}</td>
-          <td>{formatFee(summary.gross)}</td>
-          <td>{formatFee(summary.discount)}</td>
-          <td>{formatFee(summary.waived)}</td>
-          <td>{formatFee(summary.collected)}</td>
-          <td>{formatFee(summary.refunded)}</td>
-          <td>{formatFee(summary.outstanding)}</td>
-          <td>{formatFee(summary.netRetained)}</td>
+          <td>{fees.count}</td>
+          <td>{formatFee(fees.gross)}</td>
+          <td>{formatFee(fees.discount)}</td>
+          <td>{formatFee(fees.waived)}</td>
+          <td>{formatFee(money.collected)}</td>
+          <td>{formatFee(money.refunded)}</td>
+          <td>{formatFee(money.outstanding)}</td>
+          <td>{formatFee(money.net)}</td>
         </tr>
       </tbody>
     </table>
   );
 }
 
-function BreakdownTable({
-  title,
-  rows,
-  showOutstanding = false,
-}: {
-  title: string;
-  rows: FinancialReportBucket[];
-  showOutstanding?: boolean;
-}) {
-  if (rows.length === 0) return null;
-
-  return (
-    <div className="catalog-exhibitor-group">
-      <div className="catalog-exhibitor-header">{title}</div>
-      <table className="report-table">
-        <thead>
-          <tr>
-            <th>Group</th>
-            <th>Entries</th>
-            <th>Gross</th>
-            <th>Discount</th>
-            <th>Free entries</th>
-            <th>Collected</th>
-            <th>Refunded</th>
-            {showOutstanding && <th>Outstanding</th>}
-            <th>Net</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(row => (
-            <tr key={row.label}>
-              <td>{row.label}</td>
-              <td>{row.count}</td>
-              <td>{formatFee(row.gross)}</td>
-              <td>{row.discount > 0 ? formatFee(row.discount) : '—'}</td>
-              <td>{row.waived > 0 ? formatFee(row.waived) : '—'}</td>
-              <td>{formatFee(row.collected)}</td>
-              <td>{row.refunded > 0 ? formatFee(row.refunded) : '—'}</td>
-              {showOutstanding && <td>{row.outstanding > 0 ? formatFee(row.outstanding) : '—'}</td>}
-              <td>{formatFee(row.netRetained)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-// MYK9-2708: a line that carries money but is not an entry says why.
+// MYK9-2708: a line that is not an entry says why.
 const NOT_COUNTED_LABELS: Record<string, string> = {
   scratched: 'Pulled',
   withdrawn: 'Withdrawn',

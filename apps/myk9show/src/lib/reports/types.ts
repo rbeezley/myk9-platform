@@ -9,6 +9,7 @@ import type { PaymentStatus } from '@/types/show-registration-types';
 import type { Show } from '@/types/show-types';
 import type { DogRegistrationLike, MappedDogRegistrationLike } from '@/features/dogs/identity';
 import type { HospitalityPlanDay } from '@/features/lunch-orders/hospitalityPlan';
+import type { FormMoneyRow } from '@/features/financial/formMoney';
 import type { RegistryId } from '@/features/registries';
 import type { ProjectedEntryHandler } from '@/services/database/entries/entryHandlerProjection';
 
@@ -319,6 +320,11 @@ export interface ReportProps {
   waitlist?: ReportAsyncData<ReportWaitlistRow[]>;
   /** Hospitality plan days (MYK9-1695), resolved by the host. */
   hospitalityPlan?: ReportAsyncData<HospitalityPlanDay[]>;
+  /**
+   * MYK9-2710: the Financial Report's money, one row per entry form, resolved by the host
+   * from `financial_report_forms`. `isError` prints the connection message, never $0.
+   */
+  formMoney?: ReportAsyncData<FormMoneyRow[]>;
   /** See `UKCTrialReportContext` — populated only for the UKC Trial Report. */
   ukcTrialReportContext?: UKCTrialReportContext | null;
   /** See `TrialOfficials` — populated only for the AKC Trial Chair's / Secretary's reports. */

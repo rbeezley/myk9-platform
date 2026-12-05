@@ -4,6 +4,11 @@ import { WITHHELD_SCORED_COLUMNS, withholdScoredResultColumns } from './resultVi
 const RESULT_BATCH_SIZE = 100;
 const RESULTS_WAIT_MS = 3000;
 
+/** No result recorded yet: the column's default, or none at all. */
+function isPendingResult(value: unknown): boolean {
+  return value == null || value === '' || value === 'pending';
+}
+
 /**
  * The authenticated result view supplies the release state for exhibitor
  * reads. Replication already carries the cascade-aware result projection, so
@@ -16,7 +21,17 @@ export async function withReleasedShowResults<T extends Record<string, unknown>>
   const scoredIds = entries
     .filter(entry => entry.is_scored === true && typeof entry.id === 'string')
     .map(entry => String(entry.id));
-  if (scoredIds.length === 0) return { entries, resultsReadComplete: true };
+  // MYK9-2772: an unscored final result (absent, excused, disqualified) takes the dog out of line,
+  // so it is read through the view too: once anything is withheld, a row's own `result_status`
+  // is cleared with the rest, and the online fallback's rows do not carry the column at all.
+  const unscoredResultIds = entries
+    .filter(entry => entry.is_scored !== true && typeof entry.id === 'string')
+    .filter(entry => !('result_status' in entry) || !isPendingResult(entry.result_status))
+    .map(entry => String(entry.id));
+  if (scoredIds.length === 0 && unscoredResultIds.length === 0) {
+    return { entries, resultsReadComplete: true };
+  }
+  const readIds = [...scoredIds, ...unscoredResultIds];
 
   const safeEntries = entries.map(entry => {
     const row = { ...entry };
@@ -41,8 +56,8 @@ export async function withReleasedShowResults<T extends Record<string, unknown>>
 
   async function loadResults() {
     const batches = Array.from(
-      { length: Math.ceil(scoredIds.length / RESULT_BATCH_SIZE) },
-      (_, index) => scoredIds.slice(index * RESULT_BATCH_SIZE, (index + 1) * RESULT_BATCH_SIZE)
+      { length: Math.ceil(readIds.length / RESULT_BATCH_SIZE) },
+      (_, index) => readIds.slice(index * RESULT_BATCH_SIZE, (index + 1) * RESULT_BATCH_SIZE)
     );
     const responses = await Promise.all(
       batches.map(async ids => {

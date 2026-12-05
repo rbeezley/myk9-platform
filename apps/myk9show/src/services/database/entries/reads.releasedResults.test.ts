@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createDatabaseError } from '../databaseError';
 import { getEntriesByShow } from './reads';
+import { normalizeCanonicalEntry } from '@/hooks/useShowEntriesForUser';
+import { ownEntryQueueState } from '@/utils/showEntryRunQueue';
 
 const mocks = vi.hoisted(() => ({ read: vi.fn(), from: vi.fn() }));
 vi.mock('@/services/replication/ReplicatedEntriesTable', () => ({
@@ -108,6 +110,43 @@ describe('getEntriesByShow released result hydration', () => {
     mocks.read.mockResolvedValue({ data: [{ ...entry, is_scored: false }], error: null });
     await getEntriesByShow('show-1');
     expect(mocks.from).not.toHaveBeenCalled();
+  });
+
+  // MYK9-2772 (Codex round 1): an unscored final result takes the dog out of line, so it is read
+  // through the view too, not cleared with the scored columns.
+  it('reads an unscored absent result through the view beside a scored dog, through to the queue', async () => {
+    const scored = { ...entry, entry_status: 'confirmed', class_id: 'class-1', dog_id: 'dog-1' };
+    const absent = {
+      ...scored,
+      id: 'entry-absent',
+      is_scored: false,
+      result_status: 'absent',
+      dog_id: 'dog-2',
+      run_order: 4,
+    };
+    const waiting = { ...absent, id: 'entry-waiting', result_status: 'pending', dog_id: 'dog-3' };
+    mocks.read.mockResolvedValue({ data: [scored, absent, waiting], error: null });
+    const query = view([
+      { id: entry.id, result_status: 'qualified' },
+      { id: absent.id, result_status: 'absent' },
+    ]);
+    const { data, resultsReadComplete } = await getEntriesByShow('show-1');
+    expect(query.in).toHaveBeenCalledWith('id', ['entry-1', 'entry-absent']);
+    expect(resultsReadComplete).toBe(true);
+    const states = data.map(row => {
+      const shown = normalizeCanonicalEntry(row as Record<string, unknown>);
+      return shown ? ownEntryQueueState(shown)?.kind : undefined;
+    });
+    expect(states).toEqual(['done', 'absent', 'waiting-unknown']);
+  });
+
+  it('reads results through the view for fallback rows that carry no result column', async () => {
+    const fallbackRow: Record<string, unknown> = { ...entry, is_scored: false };
+    delete fallbackRow.result_status;
+    mocks.read.mockResolvedValue({ data: [fallbackRow], error: null });
+    view([{ id: entry.id, result_status: 'excused' }]);
+    const { data } = await getEntriesByShow('show-1');
+    expect(data[0]).toMatchObject({ id: entry.id, result_status: 'excused' });
   });
 
   it('bounds ID batches so large shows do not lose released results to response limits', async () => {

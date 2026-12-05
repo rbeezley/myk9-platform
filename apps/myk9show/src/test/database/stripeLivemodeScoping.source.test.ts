@@ -92,14 +92,16 @@ describe('Stripe persisted-id mode scoping', () => {
 
   it('stamps connected account webhook rows with Stripe livemode', () => {
     // MYK9-2187: from the event, never the account payload (which has none).
-    // MYK9-2436: both account handlers pass the event's mode to syncConnectAccount,
+    // MYK9-2436: each account handler passes the event's mode to syncConnectAccount,
     // which re-reads the account and writes it with that mode.
-    expect(webhookSource).toMatch(
-      /async function handleAccountUpdated[\s\S]*?trigger: 'updated',[\s\S]*?livemode: event\.livemode\b/
-    );
-    expect(webhookSource).toMatch(
-      /async function handleAccountDeauthorized[\s\S]*?trigger: 'deauthorized',[\s\S]*?livemode: event\.livemode\b/
-    );
+    for (const [handler, next] of [
+      ['async function handleAccountUpdated', 'async function handleAccountDeauthorized'],
+      ['async function handleAccountDeauthorized', 'function connectAccountSyncDeps'],
+    ]) {
+      const body = requireSlice(webhookSource, handler, next);
+      expect(body).toContain('syncConnectAccount(');
+      expect(body).toMatch(/livemode: event\.livemode\b/);
+    }
     expect(webhookSource).toContain('accountToRowPatch(account, livemode)');
   });
 

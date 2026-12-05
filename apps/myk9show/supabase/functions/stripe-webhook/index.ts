@@ -971,7 +971,7 @@ async function applyCurrentAccountState(
   );
   // MYK9-2540: payouts on resolves the open payouts-off alerts of this account's clubs.
   await resolvePayoutsReturned(
-    createPayoutsReturnedDeps(supabase, account.id, observedAt, resolveOperatorAlerts),
+    createPayoutsReturnedDeps(supabase, account.id, livemode, observedAt, resolveOperatorAlerts),
     patch
   );
   const { data, error } = await supabase

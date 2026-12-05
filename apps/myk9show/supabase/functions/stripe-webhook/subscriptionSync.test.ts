@@ -209,13 +209,22 @@ describe('syncSubscription: failures retry', () => {
 });
 
 describe('syncSubscription: Stripe mode', () => {
-  it('an event in the other mode is acknowledged without a read or a write', async () => {
+  it('a test-mode event at a live key is acknowledged without a read or a write', async () => {
     const w = world([sub('sub_1', 'active')]);
     await expect(
       syncSubscription(w.deps, { stripeCustomerId: CUSTOMER, livemode: false })
-    ).resolves.toEqual({ kind: 'other-mode-ignored' });
+    ).resolves.toEqual({ kind: 'test-event-ignored' });
     expect(w.deps.loadCustomer).not.toHaveBeenCalled();
     expect(w.deps.listSubscriptionsPage).not.toHaveBeenCalled();
+  });
+
+  it('a live-mode event at a test key throws, so Stripe retries it', async () => {
+    const w = world([sub('sub_1', 'active')]);
+    const deps = { ...w.deps, keyLivemode: false };
+    await expect(
+      syncSubscription(deps, { stripeCustomerId: CUSTOMER, livemode: true })
+    ).rejects.toThrow('live-mode event but this function holds a test key');
+    expect(w.deps.loadCustomer).not.toHaveBeenCalled();
   });
 
   it('looks the customer up in the event mode', async () => {

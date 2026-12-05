@@ -132,28 +132,35 @@ describe('syncConnectAccount: failures retry', () => {
 });
 
 describe('syncConnectAccount: Stripe mode', () => {
-  it('a deauthorization in the other mode turns payouts off for the EVENT mode, without a read', async () => {
-    const w = world({ keyLivemode: true, stripe: enabled });
+  it.each(['updated', 'deauthorized'] as const)(
+    'a test-mode %s at a live key writes nothing (production Connect endpoints get test events)',
+    async trigger => {
+      const w = world({ keyLivemode: true, stripe: 'access-lost' });
 
-    await expect(
-      syncConnectAccount(w.deps, { trigger: 'deauthorized', accountId: ACCOUNT, livemode: false })
-    ).resolves.toBe('disabled-other-mode');
+      await expect(
+        syncConnectAccount(w.deps, { trigger, accountId: ACCOUNT, livemode: false })
+      ).resolves.toBe('test-event-ignored');
 
-    expect(w.deps.retrieveAccount).not.toHaveBeenCalled();
-    expect(w.deps.disableAccount).toHaveBeenCalledWith(ACCOUNT, false);
-  });
+      expect(w.deps.retrieveAccount).not.toHaveBeenCalled();
+      expect(w.deps.applyCurrentState).not.toHaveBeenCalled();
+      expect(w.deps.disableAccount).not.toHaveBeenCalled();
+    }
+  );
 
-  it('an account.updated in the other mode cannot be re-read and writes nothing', async () => {
-    const w = world({ keyLivemode: false, stripe: enabled });
+  it.each(['updated', 'deauthorized'] as const)(
+    'a live-mode %s at a test key throws, so Stripe retries it once the key is corrected',
+    async trigger => {
+      const w = world({ keyLivemode: false, stripe: enabled });
 
-    await expect(
-      syncConnectAccount(w.deps, { trigger: 'updated', accountId: ACCOUNT, livemode: true })
-    ).resolves.toBe('other-mode-ignored');
+      await expect(
+        syncConnectAccount(w.deps, { trigger, accountId: ACCOUNT, livemode: true })
+      ).rejects.toThrow('live-mode event but this function holds a test key');
 
-    expect(w.deps.retrieveAccount).not.toHaveBeenCalled();
-    expect(w.deps.applyCurrentState).not.toHaveBeenCalled();
-    expect(w.deps.disableAccount).not.toHaveBeenCalled();
-  });
+      expect(w.deps.retrieveAccount).not.toHaveBeenCalled();
+      expect(w.deps.applyCurrentState).not.toHaveBeenCalled();
+      expect(w.deps.disableAccount).not.toHaveBeenCalled();
+    }
+  );
 
   it('writes in the event mode when it matches the key', async () => {
     const w = world({ keyLivemode: false, stripe: 'access-lost' });

@@ -8,13 +8,14 @@
 // wrong for a club that has disconnected. Any other read or write failure
 // throws, so the webhook answers 5xx and Stripe redelivers the event.
 //
-// This function holds one Stripe key, which reads only its own mode. An event
-// from the other mode cannot be re-read: it is acknowledged without a write,
-// except a deauthorization, which turns payouts off for the EVENT's mode (off
-// is always safe). This deployment's payout run never uses the other mode's
-// rows (cron-process-payouts skips them with a mode-mismatch alert).
+// An event in the other Stripe mode follows eventMode.ts: a test event at a
+// live key is acknowledged without a write (this deployment never pays out
+// from test rows), and a live event at a test key throws so Stripe retries
+// once the key is corrected.
 //
 // Kept free of Deno and npm imports so vitest can run it.
+
+import { eventModeDisposition } from './eventMode.ts';
 
 /** The account fields the row mirrors (connectAccountMapper.ts). */
 export interface ConnectAccountState {
@@ -43,7 +44,7 @@ export interface ConnectAccountEvent {
 }
 
 export type ConnectAccountSyncOutcome =
-  'no-account' | 'other-mode-ignored' | 'disabled-other-mode' | 'disabled-access-lost' | 'applied';
+  'no-account' | 'test-event-ignored' | 'disabled-access-lost' | 'applied';
 
 /**
  * Stripe's answer when the key cannot reach a connected account: it no longer
@@ -67,18 +68,14 @@ export async function syncConnectAccount(
     return 'no-account';
   }
 
-  if (livemode !== deps.keyLivemode) {
-    if (trigger === 'deauthorized') {
-      await deps.disableAccount(accountId, livemode);
-      console.log(
-        `Connect account ${accountId} deauthorized in the other Stripe mode: payouts off for that mode`
-      );
-      return 'disabled-other-mode';
-    }
-    console.log(
-      `account.updated for ${accountId} is in the other Stripe mode; this key cannot re-read it, so nothing is written`
-    );
-    return 'other-mode-ignored';
+  const mode = eventModeDisposition(
+    deps.keyLivemode,
+    livemode,
+    `account ${trigger} for ${accountId}`
+  );
+  if (mode === 'ignore-test-event') {
+    console.log(`Test-mode account ${trigger} for ${accountId} at a live key: nothing is written`);
+    return 'test-event-ignored';
   }
 
   let account: ConnectAccountState;

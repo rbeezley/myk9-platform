@@ -10,6 +10,7 @@
 //
 // Kept free of Deno and npm imports so vitest can run it.
 
+import { eventModeDisposition } from './eventMode.ts';
 import { throwIfSingleReadFailed, type DbError } from './transientDbError.ts';
 
 /** The subscription fields this sync reads (Stripe.Subscription). */
@@ -70,7 +71,7 @@ export interface SubscriptionSyncRequest {
 }
 
 export type SubscriptionSyncOutcome =
-  | { kind: 'other-mode-ignored' }
+  | { kind: 'test-event-ignored' }
   | { kind: 'customer-not-found' }
   | { kind: 'no-subscription' }
   | { kind: 'synced'; tier: SubscriptionTier; expiresAt: string | null };
@@ -141,11 +142,16 @@ export async function syncSubscription(
   request: SubscriptionSyncRequest
 ): Promise<SubscriptionSyncOutcome> {
   const { stripeCustomerId, knownSubscriptionId, livemode } = request;
-  if (livemode !== deps.keyLivemode) {
+  const mode = eventModeDisposition(
+    deps.keyLivemode,
+    livemode,
+    `Subscription event for ${stripeCustomerId}`
+  );
+  if (mode === 'ignore-test-event') {
     console.log(
-      `Subscription event for ${stripeCustomerId} is in the other Stripe mode; this key cannot re-read it, so nothing is written`
+      `Test-mode subscription event for ${stripeCustomerId} at a live key: nothing is written`
     );
-    return { kind: 'other-mode-ignored' };
+    return { kind: 'test-event-ignored' };
   }
 
   const lookup = await deps.loadCustomer(stripeCustomerId, livemode);

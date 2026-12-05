@@ -1,82 +1,55 @@
 import { describe, expect, it } from 'vitest';
 import type { ReplicatedEntry } from '@/services/replication/ReplicatedEntriesTable';
 import {
-  labelStatusConflicts,
   replicaLabelVerdicts,
   replicaLabelVerdictsKey,
-  replicaStatusWins,
   resolveArmbandLabelEntry,
-  type LabelStatusContext,
 } from '../armbandLabelEligibility';
-
-const OLD = '2026-12-01T10:00:00Z';
-const NEW = '2026-12-01T11:00:00Z';
 
 function row(fields: Record<string, unknown> & { id: string }): ReplicatedEntry {
   return { showId: 'show-1', entryStatus: 'entered', ...fields } as ReplicatedEntry;
 }
 
-function context(rows: ReplicatedEntry[], extra: Partial<LabelStatusContext> = {}) {
-  return {
-    verdicts: replicaLabelVerdicts(rows, 'show-1'),
-    serverUpdatedAt: new Map<string, string | null>(),
-    localWorkIds: new Set<string>(),
-    vanishedAt: new Map<string, number>(),
-    serverReadAt: 1000,
-    serverHeldIds: new Set<string>(),
-    ...extra,
-  };
-}
+const NONE = new Set<string>();
 
 describe('armband label eligibility (MYK9-2691)', () => {
-  it('lets a change this device has not sent win, in both directions', () => {
-    const ctx = context(
+  it("takes the status from this device's copy when it holds the entry, both ways", () => {
+    const verdicts = replicaLabelVerdicts(
       [
         row({ id: 'back', checkInStatus: 'no-status' }),
         row({ id: 'pull', checkInStatus: 'pulled' }),
       ],
-      { localWorkIds: new Set(['back', 'pull']) }
-    );
-    expect(resolveArmbandLabelEntry({ id: 'back', checkInStatus: 'pulled' }, ctx)).toEqual({
-      id: 'back',
-      entryStatus: 'entered',
-      checkInStatus: 'no-status',
-    });
-    expect(resolveArmbandLabelEntry({ id: 'pull', checkInStatus: null }, ctx)).toBeNull();
-  });
-
-  it('otherwise lets the newer row win', () => {
-    const verdict = replicaLabelVerdicts([row({ id: 'a', updated_at: OLD })], 'show-1').get('a')!;
-    expect(replicaStatusWins(verdict, NEW, false)).toBe(false);
-    expect(replicaStatusWins({ ...verdict, updatedAt: NEW }, OLD, false)).toBe(true);
-    expect(replicaStatusWins({ ...verdict, updatedAt: null }, OLD, false)).toBe(false);
-  });
-
-  it('uses the server status for an entry the replica does not hold', () => {
-    const ctx = context([]);
-    expect(resolveArmbandLabelEntry({ id: 'x', entryStatus: 'withdrawn' }, ctx)).toBeNull();
-    expect(resolveArmbandLabelEntry({ id: 'y', entryStatus: 'entered' }, ctx)).not.toBeNull();
-  });
-
-  it('lists only the entries the two sources disagree on', () => {
-    const verdicts = replicaLabelVerdicts(
-      [row({ id: 'same' }), row({ id: 'diff', checkInStatus: 'pulled' })],
       'show-1'
     );
     expect(
-      labelStatusConflicts([{ id: 'same' }, { id: 'diff' }, { id: 'none' }], verdicts)
-    ).toEqual(['diff']);
+      resolveArmbandLabelEntry({ id: 'back', checkInStatus: 'pulled' }, verdicts, NONE)
+    ).toEqual({ id: 'back', entryStatus: 'entered', checkInStatus: 'no-status' });
+    expect(
+      resolveArmbandLabelEntry({ id: 'pull', checkInStatus: null }, verdicts, NONE)
+    ).toBeNull();
   });
 
-  it('refuses a held entry from either source and a vanished one until a newer server read', () => {
-    const ctx = context([row({ id: 'held', awaitingRegistrationNumber: true })], {
-      serverHeldIds: new Set(['srv']),
-      vanishedAt: new Map([['gone', 1500]]),
-    });
-    expect(resolveArmbandLabelEntry({ id: 'held' }, ctx)).toBeNull();
-    expect(resolveArmbandLabelEntry({ id: 'srv' }, ctx)).toBeNull();
-    expect(resolveArmbandLabelEntry({ id: 'gone' }, ctx)).toBeNull();
-    expect(resolveArmbandLabelEntry({ id: 'gone' }, { ...ctx, serverReadAt: 2000 })).not.toBeNull();
+  it('uses the server status for an entry the replica does not hold', () => {
+    const verdicts = replicaLabelVerdicts([], 'show-1');
+    expect(
+      resolveArmbandLabelEntry({ id: 'x', entryStatus: 'withdrawn' }, verdicts, NONE)
+    ).toBeNull();
+    expect(
+      resolveArmbandLabelEntry({ id: 'y', entryStatus: 'entered' }, verdicts, NONE)
+    ).not.toBeNull();
+  });
+
+  it('refuses a deleted entry and a held one from either source', () => {
+    const verdicts = replicaLabelVerdicts(
+      [
+        row({ id: 'gone', deletedAt: '2026-12-01T00:00:00Z' }),
+        row({ id: 'held', awaitingRegistrationNumber: true }),
+      ],
+      'show-1'
+    );
+    expect(resolveArmbandLabelEntry({ id: 'gone' }, verdicts, NONE)).toBeNull();
+    expect(resolveArmbandLabelEntry({ id: 'held' }, verdicts, NONE)).toBeNull();
+    expect(resolveArmbandLabelEntry({ id: 'srv' }, verdicts, new Set(['srv']))).toBeNull();
   });
 
   it('keys only this show and only the fields the rule reads', () => {

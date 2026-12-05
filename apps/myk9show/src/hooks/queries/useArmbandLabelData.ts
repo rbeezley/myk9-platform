@@ -3,14 +3,10 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { ARMBAND_LABEL_ENTRIES_KEY, type ArmbandLabelEntry } from '@/lib/labels/armbandLabelTypes';
 import { formatReportDate } from '@/lib/reports/reportUtils';
-import {
-  labelStatusConflicts,
-  resolveArmbandLabelEntry,
-} from '@/lib/labels/armbandLabelEligibility';
+import { resolveArmbandLabelEntry } from '@/lib/labels/armbandLabelEligibility';
 import { useShowVenueWifi } from './useShowVenueWifi';
 import { useArmbandReplicaVerdicts } from './useArmbandReplicaVerdicts';
 import { loadServerHeldEntryIds } from '@/services/database/entries/serverHeldFlags';
-import { replicatedEntriesTable } from '@/services/replication/ReplicatedEntriesTable';
 import { resolveDogIdentityForOrganization } from '@/features/dogs/identity';
 import type { DogRegistrationLike } from '@/features/dogs/identity';
 import { getTrialRegistry } from '@/features/registries';
@@ -23,8 +19,6 @@ import {
 
 /** Query-key prefix of the held-entry lookup; registration changes invalidate it (MYK9-1162). */
 export const ARMBAND_LABEL_HELD_ENTRIES_KEY = ['armband-label-held-entries'] as const;
-/** Query-key prefix of the "does the replica hold an unsent change?" check (MYK9-2691). */
-const ARMBAND_LABEL_LOCAL_WORK_KEY = ['armband-label-local-work'] as const;
 export function mapEntryToArmbandLabelEntry(
   raw: Record<string, unknown>
 ): ArmbandLabelEntry | null {
@@ -86,7 +80,6 @@ export interface ArmbandLabelDataResult {
 export function useArmbandLabelData(showId: string | undefined): ArmbandLabelDataResult {
   const {
     data: entriesRaw,
-    dataUpdatedAt: entriesReadAt,
     isPending: entriesPending,
     isFetching: entriesFetching,
     isError: entriesError,
@@ -97,7 +90,7 @@ export function useArmbandLabelData(showId: string | undefined): ArmbandLabelDat
       const { data, error } = await supabase
         .from('entries')
         .select(
-          'id, dog_id, armband, is_day_of_show, entry_status, check_in_status, updated_at, handler, handler_id, handler_person:people!entries_handler_id_fkey(first_name, last_name), dog:dogs!inner(call_name, owner:people!dogs_owner_id_fkey(first_name, last_name), registrations:dog_registrations(id, organization, breed, is_primary, created_at)), class:classes!left(id, trial:trials!left(id, date, registry_id))'
+          'id, dog_id, armband, is_day_of_show, entry_status, check_in_status, handler, handler_id, handler_person:people!entries_handler_id_fkey(first_name, last_name), dog:dogs!inner(call_name, owner:people!dogs_owner_id_fkey(first_name, last_name), registrations:dog_registrations(id, organization, breed, is_primary, created_at)), class:classes!left(id, trial:trials!left(id, date, registry_id))'
         )
         .eq('show_id', showId)
         .is('deleted_at', null)
@@ -150,63 +143,12 @@ export function useArmbandLabelData(showId: string | undefined): ArmbandLabelDat
   // Same for the entries read itself: on reopen the cached rows may predate a pull, so
   // nothing is built from them until this open's read has settled (MYK9-2739).
   const entriesSettling = !!showId && (entriesPending || entriesFetching);
-  // MYK9-2691: the replica's statuses, kept current while the labels are open; nothing is
-  // built before its first read.
-  const {
-    verdicts: replicaVerdicts,
-    vanishedAt,
-    ready: replicaReady,
-  } = useArmbandReplicaVerdicts(showId);
+  // MYK9-2691: the replica decides withdrawn, pulled and deleted for every entry it holds, and
+  // updates while the labels are open; nothing is built before its first snapshot.
+  const { verdicts: replicaVerdicts, ready: replicaReady } = useArmbandReplicaVerdicts(showId);
   const replicaPending = !!showId && !replicaReady;
+  const entriesWithheld = heldPending || entriesSettling || replicaPending;
   const hasCachedRows = entriesRaw !== undefined;
-
-  const serverEntries = useMemo(
-    () =>
-      (entriesRaw ?? [])
-        .map(e => mapEntryToArmbandLabelEntry(e as Record<string, unknown>))
-        .filter((e): e is ArmbandLabelEntry => e !== null),
-    [entriesRaw]
-  );
-  const serverUpdatedAt = useMemo(
-    () =>
-      new Map(
-        (entriesRaw ?? []).map(e => {
-          const row = e as Record<string, unknown>;
-          return [row.id as string, (row.updated_at as string | null | undefined) ?? null];
-        })
-      ),
-    [entriesRaw]
-  );
-
-  // Where the server row and the replica disagree, ask the replica whether it holds a change
-  // this device has not sent: that change wins (MYK9-2691). Usually there are none to ask about.
-  const conflictIds = useMemo(
-    () => labelStatusConflicts(serverEntries, replicaVerdicts),
-    [serverEntries, replicaVerdicts]
-  );
-  const {
-    data: localWorkIds,
-    isPending: localWorkQueryPending,
-    isFetching: localWorkQueryFetching,
-  } = useQuery({
-    queryKey: [...ARMBAND_LABEL_LOCAL_WORK_KEY, showId, conflictIds.join(',')],
-    queryFn: async () => {
-      const ids: string[] = [];
-      for (const id of conflictIds) {
-        // An unreadable queue may hide this device's change, so the replica wins then.
-        const local = await replicatedEntriesTable.hasUnsyncedLocalWork(id).catch(() => true);
-        if (local) ids.push(id);
-      }
-      return ids;
-    },
-    enabled: !!showId && conflictIds.length > 0,
-    staleTime: 0,
-    networkMode: 'always',
-  });
-  const localWorkPending =
-    conflictIds.length > 0 && (localWorkQueryPending || localWorkQueryFetching);
-
-  const entriesWithheld = heldPending || entriesSettling || replicaPending || localWorkPending;
 
   const { data: venueWifi, isLoading: wifiLoading } = useShowVenueWifi(showId ?? null);
 
@@ -215,29 +157,17 @@ export function useArmbandLabelData(showId: string | undefined): ArmbandLabelDat
   // slow or cached lookup can never let a held entry's label through.
   const entries = useMemo(() => {
     if (entriesWithheld) return [];
-    const context = {
-      verdicts: replicaVerdicts,
-      serverUpdatedAt,
-      localWorkIds: new Set(localWorkIds ?? []),
-      vanishedAt,
-      serverReadAt: entriesReadAt,
-      serverHeldIds: new Set(heldEntryIds ?? []),
-    };
-    // MYK9-2684: withdrawn, pulled, `moved` and held entries are dropped at the source, so the
-    // day list, dog picker and preset all see only entries that can print a label.
-    return serverEntries
-      .map(e => resolveArmbandLabelEntry(e, context))
-      .filter((e): e is ArmbandLabelEntry => e !== null);
-  }, [
-    entriesWithheld,
-    replicaVerdicts,
-    serverUpdatedAt,
-    localWorkIds,
-    vanishedAt,
-    entriesReadAt,
-    heldEntryIds,
-    serverEntries,
-  ]);
+    const serverHeld = new Set(heldEntryIds ?? []);
+    return (
+      (entriesRaw ?? [])
+        .map(e => mapEntryToArmbandLabelEntry(e as Record<string, unknown>))
+        .filter((e): e is ArmbandLabelEntry => e !== null)
+        // MYK9-2684: withdrawn, pulled, `moved` and held entries are dropped at the source, so
+        // the day list, dog picker and preset all see only entries that can print a label.
+        .map(e => resolveArmbandLabelEntry(e, replicaVerdicts, serverHeld))
+        .filter((e): e is ArmbandLabelEntry => e !== null)
+    );
+  }, [entriesRaw, heldEntryIds, entriesWithheld, replicaVerdicts]);
 
   return {
     entries,

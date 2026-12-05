@@ -4,7 +4,8 @@
 -- contract) from 20261117152900_myk9_2099_refund_decision_removed_absent.sql:
 --   * a paid-online 'withdrawn' row with no reason code (a secretary removal)
 --     and a paid-online 'absent' row (a no-show) can be marked denied;
---   * the paid-online, unresolved and authorization guards still refuse;
+--   * the paid, unresolved and authorization guards still refuse (MYK9-2736: a cash-paid
+--     no-show may now record "No refund");
 --   * a no-show that is marked present again loses its denial.
 --
 --   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
@@ -140,7 +141,6 @@ DECLARE
 BEGIN
   FOR v_id, v_label IN
     VALUES
-      ('00000000-0000-0000-0000-000002099043'::uuid, 'a no-show paid by cash'),
       ('00000000-0000-0000-0000-000002099044'::uuid, 'an unpaid no-show'),
       ('00000000-0000-0000-0000-000002099045'::uuid, 'a refunded no-show'),
       ('00000000-0000-0000-0000-000002099046'::uuid, 'an entry still running')
@@ -149,12 +149,21 @@ BEGIN
       PERFORM public.set_entry_refund_decision(v_id, 'denied', 'No refund.');
       RAISE EXCEPTION 'FAIL % was accepted for a refund decision', v_label;
     EXCEPTION WHEN invalid_parameter_value THEN
-      IF SQLERRM NOT LIKE 'entry % is not an unresolved paid-online pull, withdrawal, removal or no-show' THEN
+      IF SQLERRM NOT LIKE 'entry % is not an unresolved paid pull, withdrawal, removal or no-show' THEN
         RAISE EXCEPTION 'FAIL % refused with the wrong message: %', v_label, SQLERRM;
       END IF;
     END;
   END LOOP;
-  RAISE NOTICE 'PASS cash, unpaid, refunded and running entries are still refused';
+  RAISE NOTICE 'PASS unpaid, refunded and running entries are still refused';
+END;
+$$;
+
+-- MYK9-2736 (owner, 2026-12-04): a no-show paid by cash may now record "No refund".
+DO $$
+BEGIN
+  PERFORM public.set_entry_refund_decision(
+    '00000000-0000-0000-0000-000002099043', 'denied', 'No refund.');
+  RAISE NOTICE 'PASS a no-show paid by cash can record No refund (MYK9-2736)';
 END;
 $$;
 
@@ -164,8 +173,7 @@ DO $$
 BEGIN
   IF EXISTS (
     SELECT 1 FROM public.entries
-     WHERE id IN ('00000000-0000-0000-0000-000002099043',
-                  '00000000-0000-0000-0000-000002099044',
+     WHERE id IN ('00000000-0000-0000-0000-000002099044',
                   '00000000-0000-0000-0000-000002099045',
                   '00000000-0000-0000-0000-000002099046')
        AND refund_decision IS NOT NULL

@@ -16,7 +16,8 @@
 -- Who and what (review round 1): a manual waitlist offer ('pending-payment', paid by card later)
 -- stays formless, in the live path and the backfill; a paid entry with another method or none
 -- records nothing (the form owes); submit_show_entries with no form gives its desk entries a
--- form and records secretary_paid once; a club admin without the secretary role gets the form
+-- form and records secretary_paid once; a club admin without the secretary role is refused a
+-- paid cash entry (MYK9-2789) and her pay-at-show entry gets the form
 -- owing the fee and no money, resolved by a later Paid in Full: Cash; a signed-in person who
 -- cannot manage the show gets only the RLS refusal and takes no confirmation number; a client's
 -- NULL registration_id keeps the form while service_role and owner-run code can change it.
@@ -508,11 +509,21 @@ SELECT public.submit_show_entries(
     'handler_name', 'MYK9-1930 Exhibitor', 'client_fee_cents', 3000)),
   '00000000-0000-0000-0000-000001930c78', 'secretary_paid');
 
--- The club admin (no secretary role) keys a cash entry as paid.
+-- The club admin (no secretary role) keys a cash entry as paid. Since MYK9-2789 that is refused
+-- (supabase/tests/myk9_2789_refuse_unrecordable_desk_money_test.sql covers the refusal), so
+-- she keys it as pay at show: the form owes the fee.
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000001930b03', true);
 SELECT set_config('request.jwt.claims',
   '{"sub":"00000000-0000-0000-0000-000001930b03","role":"authenticated","app_metadata":{}}', true);
-SELECT pg_temp.desk_insert(15, 15, '31', 'paid', 'cash', 30, NULL, 'R-1930-CA');
+DO $$
+BEGIN
+  PERFORM pg_temp.desk_insert(15, 15, '31', 'paid', 'cash', 30, NULL, 'R-1930-CA');
+  RAISE EXCEPTION 'FAIL a club admin without the secretary role inserted a paid cash entry';
+EXCEPTION WHEN insufficient_privilege THEN
+  RAISE NOTICE 'PASS a paid cash entry from a club admin who may not record money is refused';
+END;
+$$;
+SELECT pg_temp.desk_insert(15, 15, '31', 'pending', 'cash', 30, NULL, 'R-1930-CA');
 
 -- A signed-in person who cannot manage the show gets the RLS refusal, and nothing else.
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000001930b04', true);
@@ -562,13 +573,13 @@ BEGIN
   END IF;
   RAISE NOTICE 'PASS submit_show_entries with no form: desk entries get a form, money once';
 
-  -- The club admin's paid cash entry: on its form, which owes; no money anywhere.
+  -- The club admin's pay-at-show cash entry: on its form, which owes; no money anywhere.
   IF pg_temp.form1930(15) IS DISTINCT FROM
        'status=pending total=3000 paid=0.00 refund=0.00 method=cash payments=none'
      OR NOT pg_temp.on_own_form(15, 15)
      OR EXISTS (SELECT 1 FROM public.show_payments sp
                  WHERE sp.entry_id = pg_temp.en(15) OR sp.client_payment_id = pg_temp.en(15)) THEN
-    RAISE EXCEPTION 'FAIL the club admin''s paid entry: [%]', pg_temp.form1930(15);
+    RAISE EXCEPTION 'FAIL the club admin''s pay-at-show entry: [%]', pg_temp.form1930(15);
   END IF;
   RAISE NOTICE 'PASS a caller who may not record money: the form owes the fee, no money invented';
 END;

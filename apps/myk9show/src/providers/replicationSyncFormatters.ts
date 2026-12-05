@@ -1,5 +1,6 @@
 import type { PendingMutation } from '@myk9/replication';
 import { PUBLISH_GATE_MESSAGES } from '@/features/payments/onlineEntryGate';
+import { DESK_PAYMENT_NOT_ALLOWED_MESSAGE } from '@/features/registration/entrySubmitErrorCopy';
 
 export interface SyncFailedEventDetail {
   count: number;
@@ -123,9 +124,26 @@ function actionLabel(operation: string | undefined): string {
   return OPERATION_LABELS[operation.toUpperCase()] ?? 'save';
 }
 
+/**
+ * MYK9-2789: a late entry saved offline as already paid, refused on upload because the person
+ * syncing it may not record money on the show. The server's sentence is the MYK9-2520 one; the
+ * headline says what to do, since Try again can never succeed for this person.
+ */
+const DESK_PAYMENT_REFUSED_HEADLINE = `We couldn't save this paid late entry. ${DESK_PAYMENT_NOT_ALLOWED_MESSAGE} Discard it, then enter it again as pay at show, or ask the club's secretary to take the payment.`;
+
+function isDeskPaymentRefusal(detail: SyncFailedEventDetail): boolean {
+  const first = detail.mutations[0];
+  return (
+    detail.count === 1 &&
+    first?.tableName === 'entries' &&
+    first.error?.includes(DESK_PAYMENT_NOT_ALLOWED_MESSAGE) === true
+  );
+}
+
 export function formatSyncFailureToast(detail: SyncFailedEventDetail): string {
   const classJudgeRefusal = formatClassJudgeRefusal(detail.mutations);
   if (classJudgeRefusal) return classJudgeRefusal;
+  if (isDeskPaymentRefusal(detail)) return DESK_PAYMENT_REFUSED_HEADLINE;
   if (hasPermanentScoreAuthorizationFailure(detail)) {
     return "Score not saved. You're not authorized to score this class. Get a judge passcode or ask the secretary to fix access, then retry.";
   }
@@ -167,7 +185,7 @@ const QUEUE_PREFIX_PATTERN = /^(?:non-retryable error|max retries exceeded):\s*/
  */
 export function formatSyncFailureReason(detail: SyncFailedEventDetail): string | undefined {
   // The headline already says it all; a "Reason:" line would repeat the server's sentence.
-  if (formatClassJudgeRefusal(detail.mutations)) return undefined;
+  if (formatClassJudgeRefusal(detail.mutations) || isDeskPaymentRefusal(detail)) return undefined;
   const first = detail.mutations.find(mutation => mutation.error?.trim());
   const error = first?.error?.trim().replace(QUEUE_PREFIX_PATTERN, '');
   if (!first || !error) return undefined;

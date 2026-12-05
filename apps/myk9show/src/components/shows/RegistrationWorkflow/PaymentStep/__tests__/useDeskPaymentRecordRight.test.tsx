@@ -99,6 +99,19 @@ describe('useCanRecordDeskPayment (MYK9-2632, mirrors is_show_operator)', () => 
     expect(canRecord('club-a')).toBe(false);
   });
 
+  it('admits a club-wide trial_secretary of this club, as the server does', () => {
+    viewer({
+      scopes: [
+        {
+          ...scope(UserRole.SECRETARY, ScopeType.CLUB, 'club-a'),
+          roleId: 'trial_secretary' as UserRole,
+        },
+      ],
+    });
+    expect(canRecord('club-a')).toBe(true);
+    expect(canRecord('club-b')).toBe(false);
+  });
+
   it('admits a site admin on any club', () => {
     viewer({ scopes: [] }, { isSiteAdmin: true });
     expect(canRecord('club-a')).toBe(true);

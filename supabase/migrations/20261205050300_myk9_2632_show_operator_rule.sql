@@ -32,6 +32,17 @@
 --      offline-queued change refused on upload dead-letters at once into "could not be sent"
 --      as a permission refusal instead of retrying to the cap. Every derived move it allows
 --      (MYK9-1634/1637/1961) is copied verbatim.
+--   5. The same trigger refuses moving a form to another show (a show_id change) unless the
+--      caller operates BOTH shows, whatever else the update changes. No app path moves a form
+--      between shows; without this, a secretary who may update a form at another club (her own,
+--      as an exhibitor) could carry its paid or waived status to a show of her club.
+--   6. restrict_enrollment_money_columns (paid_amount, discount_amount, refund columns, INSERT
+--      and UPDATE): its "any secretary" bypass (has_role('secretary')) becomes the same operator
+--      rule, on the form's show (and its old show, if a move). Before, a secretary of another
+--      club could write those columns on a form she manages but may not record money on, and a
+--      club-wide trial_secretary whom can_record_show_payment admits was refused the amount
+--      update the ledger RPC makes. Its postgres-session, service_role and site-admin bypasses
+--      are unchanged; the refusal stays 42501, now in plain words.
 --
 -- Not changed, by owner decision (2026-12-05, on MYK9-2632): private.can_administer_club keeps
 -- requiring a club-wide club_admin grant. R3-a (a show-pinned club_admin grant counts club-wide,
@@ -55,9 +66,10 @@
 --
 -- Behavioural test: supabase/tests/myk9_2632_show_operator_rule_test.sql.
 --
--- ROLLBACK: a new migration that restores these three bodies (taken from the live database,
--- 2026-12-05, identical to 20261113222900 / 20261201183700 / 20261114013900), and drops
--- public.is_show_operator once nothing calls it.
+-- ROLLBACK: a new migration that restores these four bodies (taken from the live database,
+-- 2026-12-05, identical to 20261113222900 / 20261201183700 / 20261114013900 / 20260717120000)
+-- and the show_payments_select policy (20260925181937), and drops public.is_show_operator once
+-- nothing calls it.
 --
 --   CREATE OR REPLACE FUNCTION public.is_show_office_manager(check_show_id uuid)
 --    RETURNS boolean
@@ -171,6 +183,33 @@
 --
 --
 
+--   CREATE OR REPLACE FUNCTION public.restrict_enrollment_money_columns()
+--    RETURNS trigger
+--    LANGUAGE plpgsql
+--    SECURITY DEFINER
+--    SET search_path TO ''
+--   AS $function$
+--   begin
+--     -- Reaching here means a guarded money column is being written (trigger
+--     -- WHEN clauses do the change detection).
+--     if session_user = 'postgres'
+--       or (select current_setting('role', true)) = 'service_role'
+--     then
+--       return new;
+--     end if;
+--     if (select public.is_platform_admin()) then
+--       return new;
+--     end if;
+--     if (select public.has_role('secretary'::text)) then
+--       return new;
+--     end if;
+--     raise exception
+--       'paid_amount, discount_amount, and refund columns on enrollments can only be modified by the service role, a platform admin, or a secretary'
+--       using errcode = '42501';
+--   end;
+--   $function$
+--
+
 CREATE OR REPLACE FUNCTION public.is_show_operator(check_show_id uuid)
 RETURNS boolean
 LANGUAGE sql
@@ -240,13 +279,24 @@ BEGIN
         RETURN NEW;
     END IF;
 
+    -- MYK9-2632: a form moves to another show only in the hands of someone who operates both
+    -- shows, whatever else the update changes, so a paid or waived status cannot be carried
+    -- across clubs by a move alone. No app path moves a form between shows. Code that runs with
+    -- no signed-in caller (migrations, seeds, cron) is not a person moving a form, and is
+    -- exempt; an anonymous request has no UPDATE path on enrollments.
+    IF NEW.show_id IS DISTINCT FROM OLD.show_id
+       AND (SELECT auth.uid()) IS NOT NULL
+       AND NOT ((SELECT public.is_show_operator(OLD.show_id))
+                AND (SELECT public.is_show_operator(NEW.show_id))) THEN
+        RAISE EXCEPTION 'You can''t move an entry form to another show.'
+            USING ERRCODE = '42501',
+                  HINT = 'enrollment_show_move_not_allowed';
+    END IF;
+
     IF NEW.payment_status IS DISTINCT FROM OLD.payment_status THEN
-        -- MYK9-2632: a secretary of THIS form's show's club (public.is_show_operator), on the
-        -- show the form is on and the show it ends on. Was has_role('secretary'): a secretary
-        -- of any club.
-        IF (SELECT public.is_show_operator(NEW.show_id))
-           AND (NEW.show_id IS NOT DISTINCT FROM OLD.show_id
-                OR (SELECT public.is_show_operator(OLD.show_id))) THEN
+        -- MYK9-2632: a secretary of THIS form's show's club (public.is_show_operator). Was
+        -- has_role('secretary'): a secretary of any club. A move was checked on both shows above.
+        IF (SELECT public.is_show_operator(NEW.show_id)) THEN
             RETURN NEW;
         END IF;
 
@@ -312,6 +362,44 @@ $function$;
 -- Restated from 20261114013900: a trigger function, service_role only.
 REVOKE ALL ON FUNCTION public.restrict_payment_status_update() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.restrict_payment_status_update() TO service_role;
+
+CREATE OR REPLACE FUNCTION public.restrict_enrollment_money_columns()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+begin
+  -- Reaching here means a guarded money column is being written (trigger
+  -- WHEN clauses do the change detection).
+  if session_user = 'postgres'
+    or (select current_setting('role', true)) = 'service_role'
+  then
+    return new;
+  end if;
+  if (select public.is_platform_admin()) then
+    return new;
+  end if;
+  -- MYK9-2632: a secretary of THIS form's show's club (public.is_show_operator), on its show
+  -- and, for a move, on the show it leaves. Was the role test with no club: a secretary of any
+  -- club.
+  if (select public.is_show_operator(new.show_id))
+     and (tg_op = 'INSERT'
+          or new.show_id is not distinct from old.show_id
+          or (select public.is_show_operator(old.show_id)))
+  then
+    return new;
+  end if;
+  raise exception
+    'You can''t change the money on an entry form for this club''s show.'
+    using errcode = '42501',
+          hint = 'enrollment_money_not_allowed';
+end;
+$function$;
+
+-- Restated from 20260718140000: a trigger function, service_role only.
+REVOKE ALL ON FUNCTION public.restrict_enrollment_money_columns() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.restrict_enrollment_money_columns() TO service_role;
 
 -- MYK9-2632 speed (plan step 7). show_payments_select called is_show_office_manager(show_id) once
 -- per row; the alias above adds one more function call to each. Timed locally as a club

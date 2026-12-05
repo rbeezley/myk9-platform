@@ -14,8 +14,12 @@
 --      is_show_operator and can_record_show_payment are false, record_enrollment_payment and
 --      mark_enrollment_paid_online refuse 42501, and a hand change of an X1 form's
 --      payment_status refuses 42501 with HINT payment_status_not_allowed. On Y1 mixed operates.
---   2. Moving a form between shows with a status change needs the operator right on BOTH
---      shows: mixed moving an X1 form to Y1 is refused.
+--   2. Moving a form to another show needs the operator right on BOTH shows, with or without
+--      a status change: mixed moving an X1 form to Y1 is refused, and so is secX moving her own
+--      Y1 form to X1.
+--   7. The money columns (paid_amount and the refund columns) follow the same rule: the guard's
+--      body uses is_show_operator, not has_role('secretary'). Its postgres-session bypass means
+--      psql cannot exercise the refusal itself here; the source check pins it.
 --   3. secX and site keep every right on X1; adminX keeps staff rights but does not record money
 --      (as before this migration); pinned and expired get neither operator nor money rights.
 --   4. is_show_office_manager answers as can_manage_show for every person and show.
@@ -105,12 +109,16 @@ create function pg_temp.act_as(p_auth uuid) returns void language sql as $$
            json_build_object('sub', p_auth, 'role', 'authenticated')::text, true);
 $$;
 
--- try(sql): run one statement as the current caller; 'ok' or SQLSTATE/HINT.
+-- try(sql): run one statement as the current caller; 'ok' when it touched at least one row,
+-- 'no rows' when it touched none (RLS hid the row), else SQLSTATE/HINT.
 create function pg_temp.try(p_sql text) returns text language plpgsql as $$
-declare v_hint text;
+declare
+  v_hint text;
+  v_rows bigint;
 begin
   execute p_sql;
-  return 'ok';
+  get diagnostics v_rows = row_count;
+  return case when v_rows > 0 then 'ok' else 'no rows' end;
 exception when others then
   get stacked diagnostics v_hint = pg_exception_hint;
   return sqlstate || coalesce('/' || nullif(v_hint, ''), '');
@@ -160,10 +168,13 @@ insert into results values
   -- on her own club's show she operates
   ('mixed status Y1', pg_temp.try($q$update public.enrollments set payment_status = 'waived'
      where id = '00000000-0000-0000-0000-000002632073'$q$), 'ok'),
-  -- 2. carrying an X1 form to Y1 with a status change needs the right on X1 too
+  -- 2. carrying an X1 form to Y1 needs the right on X1 too, status change or not
   ('mixed move X1->Y1 with status', pg_temp.try($q$update public.enrollments
      set show_id = '00000000-0000-0000-0000-000002632012', payment_status = 'waived'
-     where id = '00000000-0000-0000-0000-000002632072'$q$), '42501/payment_status_not_allowed'),
+     where id = '00000000-0000-0000-0000-000002632072'$q$), '42501/enrollment_show_move_not_allowed'),
+  ('mixed move X1->Y1 alone', pg_temp.try($q$update public.enrollments
+     set show_id = '00000000-0000-0000-0000-000002632012'
+     where id = '00000000-0000-0000-0000-000002632072'$q$), '42501/enrollment_show_move_not_allowed'),
   -- 6. reads X1's ledger as staff on X1
   ('mixed reads X1 ledger', (select count(*) from public.show_payments
      where show_id = '00000000-0000-0000-0000-000002632011')::text, '1');
@@ -178,6 +189,10 @@ insert into results values
   -- 5. her own form at another club's show
   ('secX own form status Y1', pg_temp.try($q$update public.enrollments set payment_status = 'waived'
      where id = '00000000-0000-0000-0000-000002632074'$q$), '42501/payment_status_not_allowed'),
+  -- ... nor carry it to her own club's show
+  ('secX own form move Y1->X1', pg_temp.try($q$update public.enrollments
+     set show_id = '00000000-0000-0000-0000-000002632011'
+     where id = '00000000-0000-0000-0000-000002632074'$q$), '42501/enrollment_show_move_not_allowed'),
   ('secX reads Y1 ledger', (select count(*) from public.show_payments
      where show_id = '00000000-0000-0000-0000-000002632012')::text, '0');
 
@@ -230,6 +245,7 @@ do $$
 declare
   r record;
   n int;
+  v_src text;
 begin
   select count(*) into n from results where want is null;
   if n > 0 then
@@ -241,6 +257,34 @@ begin
   if (select show_id from public.enrollments where id = '00000000-0000-0000-0000-000002632072')
      <> '00000000-0000-0000-0000-000002632011' then
     raise exception 'MYK9-2632 FAIL: the refused move left the form on another show';
+  end if;
+  if (select show_id from public.enrollments where id = '00000000-0000-0000-0000-000002632074')
+     <> '00000000-0000-0000-0000-000002632012' then
+    raise exception 'MYK9-2632 FAIL: secX''s refused move left her form on another show';
+  end if;
+  -- The allowed writes landed: secX waived 072, then the site admin set it back to pending;
+  -- mixed waived 073 on her own club's show and wrote 071's note.
+  if (select payment_status from public.enrollments where id = '00000000-0000-0000-0000-000002632072')
+     <> 'pending' then
+    raise exception 'MYK9-2632 FAIL: 072 is not pending after the site admin''s change';
+  end if;
+  if (select payment_status from public.enrollments where id = '00000000-0000-0000-0000-000002632073')
+     <> 'waived' then
+    raise exception 'MYK9-2632 FAIL: mixed''s status change on Y1 did not land';
+  end if;
+  -- (secX's recorded payment may settle 071; mixed's refused 'waived' must not be on it)
+  if (select payment_status from public.enrollments where id = '00000000-0000-0000-0000-000002632071')
+     = 'waived'
+     or (select notes from public.enrollments where id = '00000000-0000-0000-0000-000002632071')
+        is distinct from 'desk note' then
+    raise exception 'MYK9-2632 FAIL: 071 took the refused waive, or lost the desk note';
+  end if;
+  -- 7. the money guard reads the operator rule
+  v_src := pg_get_functiondef('public.restrict_enrollment_money_columns()'::regprocedure);
+  if v_src not like '%is_show_operator(new.show_id)%'
+     or v_src not like '%is_show_operator(old.show_id)%'
+     or v_src like '%has_role(%' then
+    raise exception 'MYK9-2632 FAIL: restrict_enrollment_money_columns does not use is_show_operator';
   end if;
   raise notice 'PASS MYK9-2632 (% checks)', (select count(*) from results);
 end

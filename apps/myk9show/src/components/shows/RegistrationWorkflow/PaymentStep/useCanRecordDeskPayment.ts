@@ -11,9 +11,11 @@ import { hasClubSecretaryGrant } from '@/utils/roleScopes';
  * the payment step and the wizard's submit, which refuses a held paid-at-desk method with it.
  */
 export function useCanRecordDeskPayment(clubId: string | undefined): boolean {
-  const { isSecretary, isSiteAdmin } = useRegistrationPermissions();
+  const { isSiteAdmin } = useRegistrationPermissions();
   const { userWithRoles } = useAuthContext();
-  return isSiteAdmin || (isSecretary && hasClubSecretaryGrant(userWithRoles, clubId));
+  // The club-scoped grant IS the secretary test, as on the server: it also admits a club-wide
+  // trial_secretary, whom the global isSecretary (the literal secretary role) leaves out.
+  return isSiteAdmin || hasClubSecretaryGrant(userWithRoles, clubId);
 }
 
 /**

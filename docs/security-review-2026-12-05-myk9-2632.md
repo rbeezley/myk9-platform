@@ -15,7 +15,7 @@
 
 Auto-fixable: 0 of 1 findings
 
-The change narrows two money checks that asked "is this person a secretary anywhere?" to "a club-wide secretary of this show's club" (`public.is_show_operator`), makes `is_show_office_manager` an alias of `can_manage_show`, and swaps `show_payments_select`'s per-row call for the same set computed once.
+The change narrows three money checks (the payment RPC predicate, the payment-status trigger and the enrollment money-column trigger) that asked "is this person a secretary anywhere?" to "a club-wide secretary of this show's club" (`public.is_show_operator`), makes `is_show_office_manager` an alias of `can_manage_show`, and swaps `show_payments_select`'s per-row call for the same set computed once.
 
 ## Findings
 
@@ -31,7 +31,7 @@ The change narrows two money checks that asked "is this person a secretary anywh
 ## Categories Checked
 
 - **1. RLS Policy Integrity.** `show_payments_select` keeps `TO authenticated`, the site-admin arm and the same admitted set; a NULL `show_id` is admitted by neither form. No new table.
-- **3. RBAC & Privilege Escalation.** Every new or changed predicate is `SECURITY DEFINER`, `search_path = ''` (the trigger keeps its `public, pg_temp` and qualifies the new call), reads `auth.uid()` through the existing helpers, and honours `is_active` and `expires_at`. Nothing widens: `is_show_office_manager` gives the same answer as before (its body equalled `can_manage_show`'s); `can_record_show_payment` and the payment-status trigger only narrow. `private.can_administer_club` is unchanged by owner decision. A form moved between shows with a status change needs the operator right on both shows. Grants: `is_show_operator` EXECUTE to authenticated and service_role only; the two replaced public functions restate their live ACLs.
+- **3. RBAC & Privilege Escalation.** Every new or changed predicate is `SECURITY DEFINER`, `search_path = ''` (the trigger keeps its `public, pg_temp` and qualifies the new call), reads `auth.uid()` through the existing helpers, and honours `is_active` and `expires_at`. Nothing widens: `is_show_office_manager` gives the same answer as before (its body equalled `can_manage_show`'s); `can_record_show_payment` and the payment-status trigger only narrow. `private.can_administer_club` is unchanged by owner decision. Moving a form to another show (a `show_id` change, status change or not) needs the operator right on both shows; code with no signed-in caller (migrations, seeds) is exempt, and an anonymous request has no UPDATE path on enrollments. The money-column guard keeps its postgres-session, service_role and site-admin bypasses (verified as an `authenticator` session locally: another club's secretary is refused, the show's secretary is admitted). Grants: `is_show_operator` EXECUTE to authenticated and service_role only; the two replaced public functions restate their live ACLs.
 - **5. Data Exposure.** The trigger's refusal is a plain sentence with code 42501 and HINT `payment_status_not_allowed`; no table or column names.
 - **7. Input Validation.** No new inputs; the client change is a predicate over the signed-in user's own role scopes.
 - **2, 4, 6.** No edge function, route guard or Stripe file changed.

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createLifecycleEmailRoute } from './lifecycle-email-route';
+import { showRuleClient } from '../_shared/testing/showStaffRule';
 import { autoJob, makeAutoSendSupabase, publishedShow } from './lifecycle-email-autoSend.testUtils';
 
 function route(env: Record<string, string> = { HERITAGE_CONFIRMATION_SECRET: 'cron-secret' }) {
@@ -39,6 +40,7 @@ describe('send-lifecycle-email route', () => {
       req: request({ 'x-function-secret': 'cron-secret', Authorization: 'Bearer service-key' }),
       body: { action: 'drain_auto' },
       supabase: fixture(),
+      callerClient: showRuleClient(true),
     });
     expect(result).toMatchObject({ claimed: 1, sent: 1 });
   });
@@ -47,7 +49,12 @@ describe('send-lifecycle-email route', () => {
     const wrongOrMissing: Array<Record<string, string>> = [{ 'x-function-secret': 'nope' }, {}];
     for (const headers of wrongOrMissing) {
       await expect(
-        route()({ req: request(headers), body: { action: 'drain_auto' }, supabase: fixture() })
+        route()({
+          req: request(headers),
+          body: { action: 'drain_auto' },
+          supabase: fixture(),
+          callerClient: showRuleClient(true),
+        })
       ).rejects.toMatchObject({ status: 401 });
     }
   });
@@ -58,6 +65,7 @@ describe('send-lifecycle-email route', () => {
         req: request({ 'x-function-secret': 'cron-secret' }),
         body: { action: 'drain_auto' },
         supabase: fixture(),
+        callerClient: showRuleClient(true),
       })
     ).rejects.toMatchObject({ status: 503 });
   });
@@ -65,7 +73,12 @@ describe('send-lifecycle-email route', () => {
   it('keeps every other action behind a signed-in user', async () => {
     const supabase = fixture();
     await expect(
-      route()({ req: request({}), body: { action: 'send', show_id: 'show-1' }, supabase })
+      route()({
+        req: request({}),
+        body: { action: 'send', show_id: 'show-1' },
+        supabase,
+        callerClient: showRuleClient(true),
+      })
     ).rejects.toMatchObject({ status: 401 });
     // The cron secret alone does not let a caller run a secretary's action.
     await expect(
@@ -73,8 +86,31 @@ describe('send-lifecycle-email route', () => {
         req: request({ 'x-function-secret': 'cron-secret', Authorization: 'Bearer service-key' }),
         body: { action: 'send', show_id: 'show-1' },
         supabase,
+        callerClient: showRuleClient(true),
       })
     ).rejects.toMatchObject({ status: 401 });
     expect(supabase.auth.getUser).toHaveBeenCalledWith('service-key');
+  });
+
+  // MYK9-2633: a signed-in user's action carries their own client to the show rule.
+  it("asks the show rule with the caller's own client", async () => {
+    const supabase = {
+      ...fixture(),
+      auth: {
+        getUser: vi.fn(async () => ({ data: { user: { id: 'user-1' } }, error: null })),
+      },
+    };
+    const callerClient = showRuleClient(false);
+    await expect(
+      route()({
+        req: request({ Authorization: 'Bearer user-jwt' }),
+        body: { action: 'send', show_id: 'show-1', job_ids: ['job-1'] },
+        supabase,
+        callerClient,
+      })
+    ).rejects.toMatchObject({ status: 403 });
+    expect(callerClient.calls).toEqual([
+      { fn: 'can_manage_show', args: { check_show_id: 'show-1' } },
+    ]);
   });
 });

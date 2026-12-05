@@ -2,6 +2,7 @@ import { render, screen } from '@/test/utils/testUtils';
 import { fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import { PaymentMethodSelector } from '../PaymentMethodSelector';
+import { TEST_GUARD_SHOW } from '@/test/utils/paymentResolution';
 
 const baseProps = {
   paymentMethod: '' as const,
@@ -12,6 +13,7 @@ describe('PaymentMethodSelector — check payee (MYK9-2673 batch)', () => {
   it('names the hosting club on the check option and its instructions', () => {
     render(
       <PaymentMethodSelector
+        show={TEST_GUARD_SHOW}
         {...baseProps}
         paymentMethod="check"
         hostingClubName="Prairie Dog Club"
@@ -29,57 +31,86 @@ describe('PaymentMethodSelector — check payee (MYK9-2673 batch)', () => {
 
 describe('PaymentMethodSelector — acceptedMethods filtering', () => {
   it('shows check card when acceptedMethods.check is true', () => {
-    render(<PaymentMethodSelector {...baseProps} acceptedMethods={{ check: true, cash: false }} />);
+    render(
+      <PaymentMethodSelector
+        show={TEST_GUARD_SHOW}
+        {...baseProps}
+        acceptedMethods={{ check: true, cash: false }}
+      />
+    );
     expect(screen.getByText('Check (pay at show)')).toBeInTheDocument();
   });
 
   it('hides check card when acceptedMethods.check is false', () => {
     render(
-      <PaymentMethodSelector {...baseProps} acceptedMethods={{ check: false, cash: false }} />
+      <PaymentMethodSelector
+        show={TEST_GUARD_SHOW}
+        {...baseProps}
+        acceptedMethods={{ check: false, cash: false }}
+      />
     );
     expect(screen.queryByText('Check (pay at show)')).not.toBeInTheDocument();
   });
 
   it('shows cash card when acceptedMethods.cash is true', () => {
-    render(<PaymentMethodSelector {...baseProps} acceptedMethods={{ check: false, cash: true }} />);
+    render(
+      <PaymentMethodSelector
+        show={TEST_GUARD_SHOW}
+        {...baseProps}
+        acceptedMethods={{ check: false, cash: true }}
+      />
+    );
     expect(screen.getByText('Cash (pay at show)')).toBeInTheDocument();
   });
 
   it('hides cash card when acceptedMethods.cash is false', () => {
     render(
-      <PaymentMethodSelector {...baseProps} acceptedMethods={{ check: false, cash: false }} />
+      <PaymentMethodSelector
+        show={TEST_GUARD_SHOW}
+        {...baseProps}
+        acceptedMethods={{ check: false, cash: false }}
+      />
     );
     expect(screen.queryByText('Cash (pay at show)')).not.toBeInTheDocument();
   });
 
   it('shows all methods when acceptedMethods is not provided (default behaviour)', () => {
-    render(<PaymentMethodSelector {...baseProps} />);
+    render(<PaymentMethodSelector show={TEST_GUARD_SHOW} {...baseProps} />);
     expect(screen.getByText('Check (pay at show)')).toBeInTheDocument();
     expect(screen.getByText('Cash (pay at show)')).toBeInTheDocument();
   });
 
   it('shows Credit/Debit Card regardless of acceptedMethods (default allowCardCheckout)', () => {
     render(
-      <PaymentMethodSelector {...baseProps} acceptedMethods={{ check: false, cash: false }} />
+      <PaymentMethodSelector
+        show={TEST_GUARD_SHOW}
+        {...baseProps}
+        acceptedMethods={{ check: false, cash: false }}
+      />
     );
     expect(screen.getByText('Credit/Debit Card')).toBeInTheDocument();
   });
 
   it('shows Credit/Debit Card when allowCardCheckout is true (exhibitor self-service)', () => {
-    render(<PaymentMethodSelector {...baseProps} allowCardCheckout={true} />);
+    render(
+      <PaymentMethodSelector show={TEST_GUARD_SHOW} {...baseProps} allowCardCheckout={true} />
+    );
     expect(screen.getByText('Credit/Debit Card')).toBeInTheDocument();
   });
 
   it('hides Credit/Debit Card when allowCardCheckout is false (on-behalf modes)', () => {
     // stripe-checkout 403s a cart the logged-in organizer doesn't own, so card
     // checkout must not be offered for secretary/admin on-behalf entries.
-    render(<PaymentMethodSelector {...baseProps} allowCardCheckout={false} />);
+    render(
+      <PaymentMethodSelector show={TEST_GUARD_SHOW} {...baseProps} allowCardCheckout={false} />
+    );
     expect(screen.queryByText('Credit/Debit Card')).not.toBeInTheDocument();
   });
 
   it('explains when online card payment is unavailable', () => {
     render(
       <PaymentMethodSelector
+        show={TEST_GUARD_SHOW}
         {...baseProps}
         allowCardCheckout={false}
         cardCheckoutUnavailableReason="Online card payment isn't available for this club. Choose check or cash instead."
@@ -95,7 +126,12 @@ describe('PaymentMethodSelector — acceptedMethods filtering', () => {
 
   it('hides the secure-checkout redirect notice when allowCardCheckout is false', () => {
     render(
-      <PaymentMethodSelector {...baseProps} paymentMethod="credit_card" allowCardCheckout={false} />
+      <PaymentMethodSelector
+        show={TEST_GUARD_SHOW}
+        {...baseProps}
+        paymentMethod="credit_card"
+        allowCardCheckout={false}
+      />
     );
     expect(
       screen.queryByText(/You'll be taken to our secure checkout to complete payment/)
@@ -103,7 +139,9 @@ describe('PaymentMethodSelector — acceptedMethods filtering', () => {
   });
 
   it('tells card payers they will continue to secure checkout', () => {
-    render(<PaymentMethodSelector {...baseProps} paymentMethod="credit_card" />);
+    render(
+      <PaymentMethodSelector show={TEST_GUARD_SHOW} {...baseProps} paymentMethod="credit_card" />
+    );
 
     expect(
       screen.getByText(/You'll be taken to our secure checkout to complete payment/)
@@ -113,7 +151,9 @@ describe('PaymentMethodSelector — acceptedMethods filtering', () => {
 
   // MYK9-1896: paying does not accept an entry ("paid stays pending").
   it('tells card payers their entry goes to the secretary for review, not that it is confirmed', () => {
-    render(<PaymentMethodSelector {...baseProps} paymentMethod="credit_card" />);
+    render(
+      <PaymentMethodSelector show={TEST_GUARD_SHOW} {...baseProps} paymentMethod="credit_card" />
+    );
 
     expect(
       screen.getByText(
@@ -126,7 +166,9 @@ describe('PaymentMethodSelector — acceptedMethods filtering', () => {
   // an unselected option reads as "already selected" (entry-wizard-guidance —
   // payment-method options do not use a selection glyph as their icon).
   it('renders no check-mark glyph on the unselected check option', () => {
-    render(<PaymentMethodSelector {...baseProps} paymentMethod="credit_card" />);
+    render(
+      <PaymentMethodSelector show={TEST_GUARD_SHOW} {...baseProps} paymentMethod="credit_card" />
+    );
 
     const checkOption = screen.getByText('Check (pay at show)').closest('button');
     expect(checkOption).not.toBeNull();
@@ -147,6 +189,7 @@ describe('PaymentMethodSelector — secretary payment received as (MYK9-677)', (
     const onPaymentDetailsChange = vi.fn();
     render(
       <PaymentMethodSelector
+        show={TEST_GUARD_SHOW}
         paymentMethod="secretary_paid"
         allowDeskPayment
         onPaymentMethodChange={vi.fn()}
@@ -173,6 +216,7 @@ describe('PaymentMethodSelector — secretary payment received as (MYK9-677)', (
     const onPaymentDetailsChange = vi.fn();
     render(
       <PaymentMethodSelector
+        show={TEST_GUARD_SHOW}
         paymentMethod="secretary_paid"
         allowDeskPayment
         onPaymentMethodChange={vi.fn()}
@@ -197,6 +241,7 @@ describe('PaymentMethodSelector — desk payment details follow allowDeskPayment
   it('does not show the "Received as" group for a held secretary_paid when desk payment is not allowed', () => {
     render(
       <PaymentMethodSelector
+        show={TEST_GUARD_SHOW}
         {...baseProps}
         paymentMethod="secretary_paid"
         allowDeskPayment={false}
@@ -207,7 +252,12 @@ describe('PaymentMethodSelector — desk payment details follow allowDeskPayment
 
   it('shows the "Received as" group for secretary_paid when desk payment is allowed', () => {
     render(
-      <PaymentMethodSelector {...baseProps} paymentMethod="secretary_paid" allowDeskPayment />
+      <PaymentMethodSelector
+        show={TEST_GUARD_SHOW}
+        {...baseProps}
+        paymentMethod="secretary_paid"
+        allowDeskPayment
+      />
     );
     expect(screen.getByText('Received as')).toBeInTheDocument();
   });
@@ -215,6 +265,7 @@ describe('PaymentMethodSelector — desk payment details follow allowDeskPayment
   it('does not show the group reference for a held group_payment when desk payment is not allowed', () => {
     render(
       <PaymentMethodSelector
+        show={TEST_GUARD_SHOW}
         {...baseProps}
         paymentMethod="group_payment"
         allowDeskPayment={false}
@@ -224,7 +275,14 @@ describe('PaymentMethodSelector — desk payment details follow allowDeskPayment
   });
 
   it('shows the group reference for group_payment when desk payment is allowed', () => {
-    render(<PaymentMethodSelector {...baseProps} paymentMethod="group_payment" allowDeskPayment />);
+    render(
+      <PaymentMethodSelector
+        show={TEST_GUARD_SHOW}
+        {...baseProps}
+        paymentMethod="group_payment"
+        allowDeskPayment
+      />
+    );
     expect(screen.getByLabelText('Group/Organization Reference')).toBeInTheDocument();
   });
 });

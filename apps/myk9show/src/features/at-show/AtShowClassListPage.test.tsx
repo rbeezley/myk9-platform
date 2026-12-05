@@ -47,6 +47,8 @@ vi.mock('@/services/database/judges', () => ({
 // not (and is routed back to ringside rather than ejected to the public page).
 const mockAuthState = vi.hoisted(() => ({
   hasRole: (_role: unknown): boolean => false,
+  isSecretary: false,
+  isAdmin: false,
   userWithRoles: null as UserWithRoles | null,
   user: null as { is_anonymous?: boolean } | null,
 }));
@@ -164,6 +166,8 @@ describe('AtShowClassListPage (Phase 1h class picker)', () => {
     window.localStorage.clear();
     seed();
     mockAuthState.hasRole = () => false;
+    mockAuthState.isSecretary = false;
+    mockAuthState.isAdmin = false;
     mockAuthState.userWithRoles = null;
     mockAuthState.user = null;
   });
@@ -311,6 +315,27 @@ describe('AtShowClassListPage (Phase 1h class picker)', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Ringside' }));
     expect(await screen.findByText('RINGSIDE HOME')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['this show’s club', 'club-1', 'Show', 'SHOW HOME'],
+    ['ANOTHER club (MYK9-2634)', 'club-OTHER', 'Ringside', 'RINGSIDE HOME'],
+  ])('sends a secretary of %s to the matching home', async (_label, clubId, button, home) => {
+    vi.mocked(replicatedShowsTable.getShowById).mockResolvedValue({
+      name: 'Spring Trial',
+      organization: 'AKC Scent Work',
+      clubId: 'club-1',
+    } as never);
+    mockAuthState.hasRole = role => role === UserRole.SECRETARY;
+    mockAuthState.isSecretary = true;
+    mockAuthState.userWithRoles = {
+      scopes: [{ roleId: UserRole.SECRETARY, scopeType: ScopeType.CLUB, scopeId: clubId }],
+    } as UserWithRoles;
+
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: button }));
+    expect(await screen.findByText(home)).toBeInTheDocument();
   });
 
   it('routes a Novice A/B card to the combined EntryList', async () => {

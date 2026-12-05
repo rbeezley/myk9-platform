@@ -3,11 +3,11 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { ARMBAND_LABEL_ENTRIES_KEY, type ArmbandLabelEntry } from '@/lib/labels/armbandLabelTypes';
 import { formatReportDate } from '@/lib/reports/reportUtils';
-import { isLiveEntry } from '@/lib/reports/akcReportAccounting';
+import { isArmbandLabelEligible, withReplicaStatus } from '@/lib/labels/armbandLabelEligibility';
 import { useShowVenueWifi } from './useShowVenueWifi';
+import { useArmbandReplicaVerdicts } from './useArmbandReplicaVerdicts';
 import { loadServerHeldEntryIds } from '@/services/database/entries/serverHeldFlags';
-import { replicatedEntriesTable } from '@/services/replication/ReplicatedEntriesTable';
-import { isHeldEntry, resolveDogIdentityForOrganization } from '@/features/dogs/identity';
+import { resolveDogIdentityForOrganization } from '@/features/dogs/identity';
 import type { DogRegistrationLike } from '@/features/dogs/identity';
 import { getTrialRegistry } from '@/features/registries';
 import {
@@ -114,31 +114,16 @@ export function useArmbandLabelData(showId: string | undefined): ArmbandLabelDat
 
   // MYK9-1162: no label for an entry awaiting a registration number. The flag is
   // computed server-side in the entry-results view and read every page at a time;
-  // if that read fails (or the view predates the column) nothing is excluded.
+  // if that read fails (or the view predates the column) nothing is excluded. Holds
+  // the replica knows are added by the eligibility rule, so an offline failure here
+  // never erases them.
   const {
     data: heldEntryIds,
     isPending: heldQueryPending,
     isFetching: heldQueryFetching,
   } = useQuery({
     queryKey: [...ARMBAND_LABEL_HELD_ENTRIES_KEY, showId],
-    // The replica's held verdicts first, so a lookup that fails offline can never
-    // erase holds this device already knows; the online lookup adds any newer one.
-    queryFn: async () => {
-      if (!showId) return [];
-      const [held, replicaRows] = await Promise.all([
-        loadServerHeldEntryIds([showId]),
-        Promise.resolve()
-          .then(() => replicatedEntriesTable.getEntriesByShow(showId))
-          .catch(() => []),
-      ]);
-      for (const row of replicaRows) {
-        if (isHeldEntry(row)) held.add(row.id);
-        // MYK9-2739: the label read goes to the server, so a pull or withdrawal queued offline
-        // is only in the replica (the queued write lands there first). Exclude it like a hold.
-        if (row.deletedAt || !isLiveEntry(row)) held.add(row.id);
-      }
-      return [...held];
-    },
+    queryFn: async () => (showId ? [...(await loadServerHeldEntryIds([showId]))] : []),
     enabled: !!showId,
     // Always re-asked when labels open: a number added or removed since the last
     // look changes which labels may print. Registration changes also invalidate it
@@ -158,7 +143,11 @@ export function useArmbandLabelData(showId: string | undefined): ArmbandLabelDat
   // Same for the entries read itself: on reopen the cached rows may predate a pull, so
   // nothing is built from them until this open's read has settled (MYK9-2739).
   const entriesSettling = !!showId && (entriesPending || entriesFetching);
-  const entriesWithheld = heldPending || entriesSettling;
+  // MYK9-2691: the replica decides withdrawn, pulled and deleted for every entry it holds, and
+  // updates while the labels are open; nothing is built before its first snapshot.
+  const { verdicts: replicaVerdicts, ready: replicaReady } = useArmbandReplicaVerdicts(showId);
+  const replicaPending = !!showId && !replicaReady;
+  const entriesWithheld = heldPending || entriesSettling || replicaPending;
   const hasCachedRows = entriesRaw !== undefined;
 
   const { data: venueWifi, isLoading: wifiLoading } = useShowVenueWifi(showId ?? null);
@@ -166,25 +155,25 @@ export function useArmbandLabelData(showId: string | undefined): ArmbandLabelDat
   // Labels are built only once the current held lookup has settled (answered, or
   // failed and fallen back to "nothing held"), first fetch or refetch alike, so a
   // slow or cached lookup can never let a held entry's label through.
-  const entries = useMemo(
-    () =>
-      entriesWithheld
-        ? []
-        : (entriesRaw ?? [])
-            .map(e => mapEntryToArmbandLabelEntry(e as Record<string, unknown>))
-            .filter((e): e is ArmbandLabelEntry => e !== null)
-            // MYK9-2684: withdrawn, pulled and `moved` entries are dropped at the source, so the
-            // day list, dog picker and preset all see only entries that can print a label.
-            .filter(isLiveEntry)
-            .filter(e => !heldEntryIds?.includes(e.id)),
-    [entriesRaw, heldEntryIds, entriesWithheld]
-  );
+  const entries = useMemo(() => {
+    if (entriesWithheld) return [];
+    const serverHeld = new Set(heldEntryIds ?? []);
+    return (
+      (entriesRaw ?? [])
+        .map(e => mapEntryToArmbandLabelEntry(e as Record<string, unknown>))
+        .filter((e): e is ArmbandLabelEntry => e !== null)
+        .map(e => withReplicaStatus(e, replicaVerdicts))
+        // MYK9-2684: withdrawn, pulled, `moved` and held entries are dropped at the source, so
+        // the day list, dog picker and preset all see only entries that can print a label.
+        .filter(e => isArmbandLabelEligible(e, replicaVerdicts, serverHeld))
+    );
+  }, [entriesRaw, heldEntryIds, entriesWithheld, replicaVerdicts]);
 
   return {
     entries,
     wifiNetwork: venueWifi?.venueWifiNetwork ?? null,
     wifiPassword: venueWifi?.venueWifiPassword ?? null,
-    isLoading: wifiLoading || heldPending || entriesSettling,
+    isLoading: wifiLoading || entriesWithheld,
     isError: entriesError && !hasCachedRows,
     usingCachedCopy: entriesError && hasCachedRows,
   };

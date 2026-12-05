@@ -67,6 +67,16 @@ describe('the close step reads the Finish list release data', () => {
     expect(pick(close.openLines)).toEqual(pick(open));
   });
 
+  it('warns about the unposted, unprinted and uninitialed classes', () => {
+    expect(close.concerns).toEqual(
+      expect.arrayContaining([
+        '1 class is not posted yet.',
+        '1 class has results to print.',
+        "1 class still needs the judge's initials.",
+      ])
+    );
+  });
+
   it('records every open Finish line in what the close step saves', () => {
     const openKeys = finish.lines.filter(line => line.open === true).map(line => line.key);
     expect(close.openLines.map(line => line.key)).toEqual(openKeys);

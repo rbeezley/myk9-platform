@@ -128,7 +128,15 @@ describe('ShowCloseStep release lines (MYK9-2810)', () => {
   it('records a class that is not posted when the show closes, from the Finish list rows', async () => {
     results.value = { rows: [UNPOSTED_ROW], readState: 'ready' };
     const { user } = renderStep();
-    await closeFromDialog(user);
+    const action = await screen.findByRole('region', { name: 'Close the show' });
+    expect(await within(action).findByText('1 class is not posted yet.')).toBeInTheDocument();
+    await user.click(within(action).getByRole('button', { name: 'Close the show' }));
+    expect(
+      within(await screen.findByRole('alertdialog')).getByText('1 class is not posted yet.')
+    ).toBeInTheDocument();
+    await user.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Close anyway' })
+    );
     await waitFor(() =>
       expect(saveOpenLines).toHaveBeenCalledWith('show-1', [{ key: 'unreleased', count: 1 }])
     );

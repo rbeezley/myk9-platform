@@ -32,6 +32,7 @@ import { coveredUntil, isWithdrawnSubmission, newestSubmissionAt } from './submi
 import {
   buildCloseConcerns,
   flaggedPullsLine,
+  judgeInitialsConcern,
   pendingReviewLine,
   type CloseConcern,
 } from './closeConcerns';
@@ -335,6 +336,11 @@ export function calculateWhatIsLeft(input: WhatIsLeftInput): WhatIsLeft {
     count: unreleased.length,
     classIds: ids(unreleased),
     open: classes.some(cls => cls.releasedAt !== undefined) ? unreleased.length > 0 : null,
+    // MYK9-2810: a warning only when the line is known open; a caller that does not track release
+    // has `open: null` and says nothing.
+    ...(unreleased.length > 0 && classes.some(cls => cls.releasedAt !== undefined)
+      ? { closeConcern: `${plural(unreleased.length, 'class is', 'classes are')} not posted yet.` }
+      : {}),
   });
   lines.push({
     key: 'to-print',
@@ -343,6 +349,9 @@ export function calculateWhatIsLeft(input: WhatIsLeftInput): WhatIsLeft {
     count: toPrint.length,
     classIds: ids(toPrint),
     open: phased.length > 0 ? toPrint.length > 0 : null,
+    ...(toPrint.length > 0
+      ? { closeConcern: `${plural(toPrint.length, 'class has', 'classes have')} results to print.` }
+      : {}),
   });
 
   for (const registryId of registryIds) {
@@ -362,6 +371,9 @@ export function calculateWhatIsLeft(input: WhatIsLeftInput): WhatIsLeft {
           classIds: ids(classesOfRegistry),
           open: phased.length > 0 ? classesOfRegistry.length > 0 : null,
           registryId,
+          ...(classesOfRegistry.length > 0
+            ? { closeConcern: judgeInitialsConcern(classesOfRegistry.length) }
+            : {}),
         });
       } else {
         const sentAt =

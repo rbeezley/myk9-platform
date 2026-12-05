@@ -13,6 +13,11 @@ import type { WhatIsLeftInput, WhatIsLeftLine, WhatIsLeftLineKey } from './whatI
 export type CloseConcernKind =
   WhatIsLeftLineKey | 'no-submission' | 'sent-file' | 'release-unknown';
 
+/** MYK9-2810: the sentence for classes still owing the judge's initials. */
+export function judgeInitialsConcern(count: number): string {
+  return `${count} ${count === 1 ? 'class still needs' : 'classes still need'} the judge's initials.`;
+}
+
 /** MYK9-2810: the posted, printed and initials facts are being read, or could not be. */
 export const RELEASE_LOADING_TEXT =
   'Checking which classes are posted, printed and initialed. Wait a moment before closing.';
@@ -123,10 +128,19 @@ export function buildCloseConcerns(input: {
     const line = lines.find(candidate => candidate.kind === kind);
     return line?.closeConcern && line.open !== false ? [{ kind, text: line.closeConcern }] : [];
   };
+  // One sentence for the judge's initials, however many registries owe them (MYK9-2810).
+  const initialsOwed = lines
+    .filter(line => line.kind === 'judge-sign-off' && line.open === true)
+    .reduce((sum, line) => sum + (line.count ?? 0), 0);
   return [
     ...concernOf('unknown-counts'),
     ...concernOf('unscored'),
     ...concernOf('pending-review'),
+    ...concernOf('unreleased'),
+    ...concernOf('to-print'),
+    ...(initialsOwed > 0
+      ? [{ kind: 'judge-sign-off' as const, text: judgeInitialsConcern(initialsOwed) }]
+      : []),
     ...(submissionConcern ? [{ kind: 'no-submission' as const, text: submissionConcern }] : []),
     ...(sentFileConcern ? [{ kind: 'sent-file' as const, text: sentFileConcern }] : []),
     ...concernOf('refund-review'),

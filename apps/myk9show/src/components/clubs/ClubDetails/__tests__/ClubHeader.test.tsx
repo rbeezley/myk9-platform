@@ -70,25 +70,19 @@ describe('club page-level actions (MYK9-928; CRUD standard decision 6)', () => {
 });
 
 describe('club hero (MYK9-930)', () => {
-  const heroClub: Club = {
-    ...baseClub,
-    founded: new Date(2008, 5, 1),
-    clubType: 'scent' as Club['clubType'],
-  };
+  const heroClub: Club = baseClub;
 
   it('owns the page h1 with the club name', () => {
     render(<ClubHeader club={heroClub} onEditPhoto={noop} />);
     expect(screen.getByRole('heading', { level: 1, name: 'Heartland Club' })).toBeInTheDocument();
   });
 
-  it('carries the facts row: location, every club number, club type and founding year', async () => {
+  it('carries the facts row: location and every club number', async () => {
     vi.mocked(getClubRegistryNumbers).mockResolvedValueOnce({ UKC: 'U-9', AKC: 'HC-1' });
     render(<ClubHeader club={heroClub} onEditPhoto={noop} />);
     expect(screen.getByText('Tulsa, OK')).toBeInTheDocument();
     expect(await screen.findByText('AKC #HC-1 · UKC #U-9')).toBeInTheDocument();
     expect(getClubRegistryNumbers).toHaveBeenCalledWith('club-1');
-    expect(screen.getByText(/scent club/i)).toBeInTheDocument();
-    expect(screen.getByText('Founded 2008')).toBeInTheDocument();
   });
 
   it('shows a lone AKC number as "AKC #..." and hides facts the club has not filled in', async () => {

@@ -59,12 +59,14 @@ Your club profile holds the information that flows into every show your club hos
 2. In the sidebar, open **My Club**. Your club's page opens.
 3. Open **Actions** at the top of the page and choose **Edit club**. The panel has three tabs: **Basic Info**, **Contact** and **Premium**.
 4. Review each field:
-   - **Club Name** (as it appears on AKC paperwork), **Description**, **Club Type** and **Founded** on **Basic Info**
+   - **Club Logo**, **Club Name** (as it appears on AKC paperwork), **Description** and **Brand Color** on **Basic Info**
    - **AKC club number**, **UKC club number** and **ASCA club number** on **Basic Info** (enter at least one; these need an internet connection)
    - **Email Address**, **Phone Number**, **Website**, **Street Address**, **City**, **State/Province**, **ZIP Code** and **Country** on **Contact**
 5. Update any field that is out of date → click **Save Changes**. If the club numbers cannot be saved, the panel tells you which part was saved and stays open so you can try again.
 
-![Edit Club panel — Basic Info tab with club name, description and club type](../screenshots/C-01.png)
+**Withdrawal Refund Policy.** At the bottom of **Basic Info** is your club's default refund policy for withdrawn entries. Every show your club hosts uses it unless the show sets its own. Choose what the club keeps after a show's full-refund cutoff (a flat office fee or a percentage of the entry fee), enter the amount, and add notes if you like. Exhibitors see the policy before they pay. This block has its own **Save policy** button: **Save Changes** does not save it. Leave the amount blank and withdrawals after the cutoff go to manual review.
+
+![Edit Club panel — Basic Info tab with club name and description](../screenshots/C-01.png)
 
 Changes take effect immediately on all future shows. Existing shows that have already been submitted to AKC are not retroactively changed.
 

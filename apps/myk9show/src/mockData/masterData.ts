@@ -404,8 +404,6 @@ export const masterClubs: Club[] = [
     },
     description:
       'Dedicated to the promotion, preservation, and responsible breeding of Border Collies. We organize events, competitions, and educational programs for Border Collie enthusiasts.',
-    founded: new Date('1985-03-15'),
-    clubType: 'specialty',
     // Membership data
     memberIds: ['person-john-smith', 'person-sarah-johnson'],
     upcomingShows: [
@@ -451,8 +449,6 @@ export const masterClubs: Club[] = [
       country: 'DE',
     },
     description: 'A club for German Shepherd enthusiasts and breeders.',
-    founded: new Date('1978-09-20'),
-    clubType: 'specialty',
     // Membership data
     memberIds: ['person-mike-brown'],
     upcomingShows: [],
@@ -475,8 +471,6 @@ export const masterClubs: Club[] = [
       country: 'US',
     },
     description: 'Promoting the Golden Retriever breed through events and education.',
-    founded: new Date('1992-11-08'),
-    clubType: 'specialty',
     // Membership data
     memberIds: ['person-emily-davis', 'person-admin-user'],
     upcomingShows: [],

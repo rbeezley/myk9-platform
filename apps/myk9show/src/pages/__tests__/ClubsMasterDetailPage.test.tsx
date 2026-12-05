@@ -262,7 +262,7 @@ describe('Clubs list with a detail pane', () => {
     try {
       registered[0]!.run();
       const lines = download.csv().split('\n');
-      expect(lines[0]).toBe('Club,Type,Location,Members,Upcoming Shows');
+      expect(lines[0]).toBe('Club,Location,Members,Upcoming Shows');
       expect(lines).toHaveLength(3);
       expect(lines[2]).toContain('"Bay Scent Club"');
       expect(lines[2]).toContain('"2"');

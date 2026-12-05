@@ -160,8 +160,6 @@ export const mapClubToClubInput = (club: Club): ClubInput => {
     state: club.address.state,
     zipCode: club.address.zipCode,
     country: club.address.country,
-    founded: club.founded,
-    clubType: club.clubType,
     memberIds: club.memberIds,
   };
 };
@@ -284,7 +282,6 @@ export const createDefaultClubInput = (): Partial<ClubInput> => {
     state: '',
     zipCode: '',
     country: 'US',
-    clubType: 'local',
     memberIds: [],
   };
 };

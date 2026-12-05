@@ -10,7 +10,14 @@ import {
 } from './flaggedPulls';
 import type { WhatIsLeftInput, WhatIsLeftLine, WhatIsLeftLineKey } from './whatIsLeft';
 
-export type CloseConcernKind = WhatIsLeftLineKey | 'no-submission' | 'sent-file';
+export type CloseConcernKind =
+  WhatIsLeftLineKey | 'no-submission' | 'sent-file' | 'release-unknown';
+
+/** MYK9-2810: the posted, printed and initials facts are being read, or could not be. */
+export const RELEASE_LOADING_TEXT =
+  'Checking which classes are posted, printed and initialed. Wait a moment before closing.';
+export const RELEASE_FAILED_TEXT =
+  'Which classes are posted, printed and initialed could not be checked, so what is left to post, print or initial is unknown.';
 
 export interface CloseConcern {
   kind: CloseConcernKind;

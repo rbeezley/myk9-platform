@@ -80,6 +80,7 @@ export default function ShowCloseStep() {
         flaggedPulls={flaggedPulls}
         paymentDue={inputs.paymentDue}
         resultsRows={results.rows}
+        resultsState={results.readState}
       />
     </div>
   );

@@ -28,6 +28,7 @@ import {
   type CloseoutTrialSummary,
   type ResultSubmissionSummary,
 } from './showCloseOutShow';
+import type { ResultsTabReadState } from '@/features/results-tab/useResultsTabData';
 import type { ResultsClassRow } from '@/features/results-tab/buildResultsClassRows';
 import type { ScoreChangeRead } from '@/features/show-closeout/whatIsLeft';
 import type { CloseConcern } from '@/features/show-closeout/closeConcerns';
@@ -55,6 +56,8 @@ interface CloseOutShowActionProps {
   paymentDue?: PaymentDueRead | undefined;
   /** The Finish list's rows, for its release lines (MYK9-2810). */
   resultsRows?: readonly ResultsClassRow[] | undefined;
+  /** Whether `resultsRows` could be read (loading and failed list their own concern). */
+  resultsState?: ResultsTabReadState | undefined;
 }
 
 /**
@@ -107,6 +110,7 @@ export function CloseOutShowAction({
   flaggedPulls,
   paymentDue,
   resultsRows,
+  resultsState,
 }: CloseOutShowActionProps) {
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
@@ -124,6 +128,7 @@ export function CloseOutShowAction({
         flaggedPulls,
         paymentDue,
         resultsRows,
+        resultsState,
       }),
     [
       classes,
@@ -132,6 +137,7 @@ export function CloseOutShowAction({
       incidents,
       paymentDue,
       resultsRows,
+      resultsState,
       scoreChanges,
       submissions,
       trials,

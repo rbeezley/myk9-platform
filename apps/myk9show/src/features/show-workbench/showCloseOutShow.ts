@@ -4,7 +4,12 @@ import {
   type ScoreChangeRead,
   type WhatIsLeftInput,
 } from '@/features/show-closeout/whatIsLeft';
-import type { CloseConcern } from '@/features/show-closeout/closeConcerns';
+import {
+  RELEASE_FAILED_TEXT,
+  RELEASE_LOADING_TEXT,
+  type CloseConcern,
+} from '@/features/show-closeout/closeConcerns';
+import type { ResultsTabReadState } from '@/features/results-tab/useResultsTabData';
 import type { ResultsClassRow } from '@/features/results-tab/buildResultsClassRows';
 import { closedOpenLinesFrom, type ClosedOpenLine } from './showCloseNotes';
 import type { ShowDayReconciliationEntry } from './showDayReconciliationSummary';
@@ -61,6 +66,11 @@ export interface CloseoutReadinessInput {
    * those lines are not checked.
    */
   resultsRows?: readonly ResultsClassRow[] | undefined;
+  /**
+   * The rows' combined read state. Anything but `ready` (absent counts as ready) means the rows
+   * are not evidence of anything: the release lines read unknown, never "nothing left".
+   */
+  resultsState?: ResultsTabReadState | undefined;
 }
 
 export interface CloseoutReadiness {
@@ -85,7 +95,10 @@ export function isShowClosedOut(status: string | null | undefined): boolean {
 export function buildCloseoutReadiness(input: CloseoutReadinessInput): CloseoutReadiness {
   // The concerns are the one calculation's, so this step cannot count a show differently from
   // the screens that count the same classes (MYK9-1945).
-  const rowById = new Map((input.resultsRows ?? []).map(row => [row.id, row] as const));
+  const releaseRead = input.resultsState ?? 'ready';
+  const rowById = new Map(
+    (releaseRead === 'ready' ? (input.resultsRows ?? []) : []).map(row => [row.id, row] as const)
+  );
   const left = calculateWhatIsLeft({
     classes: input.classes.map(cls => {
       const row = rowById.get(cls.id);
@@ -113,11 +126,25 @@ export function buildCloseoutReadiness(input: CloseoutReadinessInput): CloseoutR
     flaggedPulls: input.flaggedPulls,
     paymentDue: input.paymentDue,
   });
+  // Same shape as the flagged-pull and payment lines: a read that has not produced data lists
+  // its own "checking" or "could not check" concern and is recorded with no count (MYK9-2810).
+  const unknownText =
+    releaseRead === 'ready'
+      ? null
+      : releaseRead === 'loading'
+        ? RELEASE_LOADING_TEXT
+        : RELEASE_FAILED_TEXT;
+  const concernItems = unknownText
+    ? [...left.concernItems, { kind: 'release-unknown' as const, text: unknownText }]
+    : left.concernItems;
   return {
-    concerns: [...left.concerns],
-    concernItems: left.concernItems,
-    hasConcerns: left.concerns.length > 0,
-    openLines: closedOpenLinesFrom(left.lines),
+    concerns: unknownText ? [...left.concerns, unknownText] : [...left.concerns],
+    concernItems,
+    hasConcerns: concernItems.length > 0,
+    openLines: [
+      ...closedOpenLinesFrom(left.lines),
+      ...(unknownText ? [{ key: 'release-unknown', count: null }] : []),
+    ],
   };
 }
 

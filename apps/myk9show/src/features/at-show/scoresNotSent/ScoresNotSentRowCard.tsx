@@ -19,7 +19,7 @@ export function ScoresNotSentRowCard({ row }: { row: ScoresNotSentRow }) {
   const refused = row.state === 'refused';
   const needsPerson = row.state !== 'waiting';
 
-  const act = async (ids: readonly string[], run: (id: string) => Promise<void>) => {
+  const act = async (ids: readonly string[], run: (id: string) => Promise<unknown>) => {
     setBusy(true);
     try {
       await Promise.allSettled(ids.map(run));

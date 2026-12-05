@@ -3,7 +3,7 @@ import { toast } from 'sonner';
 import { announceUnsentChanged } from '@/hooks/useUnsentWork';
 import { SyncFailureReason } from './SyncFailureReason';
 import { ToastButton } from './ToastButton';
-import { runNoticeAction } from './noticeBusy';
+import { runDiscard, runTryAgain } from './noticeBusy';
 import {
   discardFailedWrites,
   settleFailedWriteNotice,
@@ -70,10 +70,12 @@ export function showFailedWriteNotice({
         kind="action"
         noticeId={toastId}
         onClick={() =>
-          void runNoticeAction(toastId, () =>
-            tryAgainFailedWrites(queue, ids).then(outcome =>
-              settleFailedWriteNotice(outcome, () => clearToastId(toastId), toastId, narrowNotice)
-            )
+          void runTryAgain(toastId, cancel =>
+            tryAgainFailedWrites(queue, ids, cancel).then(outcome => {
+              // Overtaken by Discard: Discard says how the notice ended.
+              if (cancel.aborted) return;
+              settleFailedWriteNotice(outcome, () => clearToastId(toastId), toastId, narrowNotice);
+            })
           )
         }
       >
@@ -87,7 +89,7 @@ export function showFailedWriteNotice({
         kind="cancel"
         noticeId={toastId}
         onClick={() =>
-          void runNoticeAction(toastId, () =>
+          void runDiscard(toastId, () =>
             discardFailedWrites(queue, ids).then(outcome => {
               announceUnsentChanged();
               settleFailedWriteNotice(outcome, () => clearToastId(toastId), toastId, narrowNotice);

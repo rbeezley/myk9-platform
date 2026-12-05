@@ -14745,6 +14745,10 @@ export type Database = {
           snapshot_missing_count: number
         }[]
       }
+      financial_report_forms: {
+        Args: { p_show_id: string }
+        Returns: Json
+      }
       find_live_club_by_normalized_name: {
         Args: { p_exclude_id?: string; p_name: string }
         Returns: {

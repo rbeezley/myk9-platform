@@ -65,7 +65,7 @@ describe('the guides carry each how-to video in its own section', () => {
 
   it.each([
     ['judge-steward-quickstart.md', '## See the run order', 'kIvEBQluTQY'],
-    ['judge-steward-quickstart.md', '## When the signal drops', 'ObID-sB29v4'],
+    ['judge-steward-quickstart.md', '## When the internet drops', 'ObID-sB29v4'],
     ['secretary-guide.md', '## 1 · Create a show, its trials, and its classes', 'IAltmLZVG9A'],
     ['secretary-guide.md', '## 3 · Edit a show, or reassign a judge', '2Loklv39bVI'],
     ['secretary-guide.md', '## 11 · Set the run order', 'mKj5PIHfAmY'],
@@ -126,7 +126,7 @@ describe('the guides carry each how-to video in its own section', () => {
     expect(section.slice(0, section.indexOf('\n### '))).toContain('youtu.be/1d6sVXNVDak');
   });
 
-  // A video about show day cannot play at a ring with no signal, so its own Watch line says so.
+  // A video about show day cannot play at a ring with no internet, so its own Watch line says so.
   it.each([
     ['judge-steward-quickstart.md', 'p9M9B5H0MFs'],
     ['judge-steward-quickstart.md', 'CsHZN1TiX-A'],
@@ -137,7 +137,7 @@ describe('the guides carry each how-to video in its own section', () => {
       .split('\n')
       .find(l => l.includes(`youtu.be/${id}`));
     expect(line).toMatch(/^> \*\*Watch before show day:\*\*/);
-    expect(line).toContain('The video needs a signal.');
+    expect(line).toContain('The video needs an internet connection.');
   });
 
   // MYK9-2374: each role's overview video sits above its guide's first section.
@@ -181,6 +181,8 @@ describe('the guides carry each how-to video in its own section', () => {
   it('tells a judge the scoring video is for before show day', () => {
     const section = sectionOf(guide('judge-steward-quickstart.md'), '## Score a dog');
     expect(section).toContain('**Watch before show day:**');
-    expect(section).toContain('The video needs a signal. Scoring at the ring does not.');
+    expect(section).toContain(
+      'The video needs an internet connection. Scoring at the ring does not.'
+    );
   });
 });

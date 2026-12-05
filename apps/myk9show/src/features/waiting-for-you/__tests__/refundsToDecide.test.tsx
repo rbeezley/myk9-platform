@@ -90,11 +90,13 @@ const entries: EntryManagementEntry[] = [
     paymentStatus: PaymentStatus.PAID_ONLINE,
     paymentMethod: 'cash',
   }),
-  // A desk refund recorded on the form: decided, off the list.
+  // A desk refund recorded on the form: decided, off the list. The form's refund cascade stamps
+  // the entry itself refunded (MYK9-773); MYK9-2736 reads a still-paid entry under a refunded
+  // form as the sibling of a one-class refund, so the fixture carries the entry's own status.
   entry('AbsentCashRefunded', {
     rawEntryStatus: 'absent',
-    rawPaymentStatus: 'paid_by_cash',
-    paymentStatus: PaymentStatus.PAID_BY_CASH,
+    rawPaymentStatus: 'refunded',
+    paymentStatus: PaymentStatus.REFUNDED,
     enrollmentPaymentStatus: PaymentStatus.REFUNDED,
     paymentMethod: 'cash',
   }),
@@ -171,11 +173,10 @@ describe('refunds to decide: the pill, the menu and the Pulls list agree (MYK9-2
     // Three no-show summaries, plus the dog whose name is "Absent".
     expect(screen.getAllByText(/^Absent$/)).toHaveLength(4);
     expect(screen.queryByText(/refund at the club's discretion/)).not.toBeInTheDocument();
-    // MYK9-2683: a desk-paid row says so and offers no Stripe action. It does not link to the
-    // entry form, whose refund is form-wide and would refund the form's other classes.
-    expect(
-      screen.getAllByText('Paid at the desk, so there is no card refund to issue here')
-    ).toHaveLength(4);
+    // MYK9-2683 / 2736: a desk-paid row offers its own one-class Record refund and No refund,
+    // never a Stripe action, and does not link to the entry form, whose refund is form-wide.
+    expect(screen.getAllByRole('button', { name: 'Record refund' })).toHaveLength(4);
+    expect(screen.getAllByRole('button', { name: 'No refund' })).toHaveLength(4);
     expect(screen.queryByRole('link', { name: /entry form/i })).not.toBeInTheDocument();
   });
 

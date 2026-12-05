@@ -1,0 +1,37 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const rpc = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/supabase', () => ({ supabase: { rpc } }));
+
+import { deskRefundErrorMessage, recordEntryDeskRefund } from './recordEntryDeskRefund';
+
+describe('recordEntryDeskRefund (MYK9-2736)', () => {
+  beforeEach(() => {
+    rpc.mockReset().mockResolvedValue({ error: null });
+  });
+
+  it('calls the one-class desk refund with the class fee, and never a Stripe function', async () => {
+    await recordEntryDeskRefund({ entryId: 'e1', amount: 30, method: 'cash', note: '  ' });
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(rpc).toHaveBeenCalledWith('record_entry_desk_refund', {
+      p_entry_id: 'e1',
+      p_amount: 30,
+      p_method: 'cash',
+    });
+  });
+
+  it('throws the server refusal', async () => {
+    rpc.mockResolvedValue({ error: { code: '22023', hint: 'card_paid' } });
+    await expect(
+      recordEntryDeskRefund({ entryId: 'e1', amount: 30, method: 'check', note: '' })
+    ).rejects.toMatchObject({ hint: 'card_paid' });
+  });
+
+  it('words each refusal for the secretary', () => {
+    expect(deskRefundErrorMessage({ hint: 'no_entry_form' })).toMatch(/not on an entry form/);
+    expect(deskRefundErrorMessage({ hint: 'card_paid' })).toMatch(/paid by card/);
+    expect(deskRefundErrorMessage(new Error('x'))).toBe(
+      "We couldn't record that refund. Try again."
+    );
+  });
+});

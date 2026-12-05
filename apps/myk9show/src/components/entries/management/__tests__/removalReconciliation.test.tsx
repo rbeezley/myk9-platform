@@ -346,8 +346,8 @@ describe('Deny refund reaches a server that accepts it', () => {
 
   // The other half of the contract. If the transcribed guard ever stops refusing
   // this, it has drifted from the migration and the cases above are worthless.
-  it('is refused by that same guard for an entry paid by cash', async () => {
-    serveRow({ ...CODELESS_WITHDRAWAL, entry_status: 'absent', payment_method: 'cash' });
+  it('is refused by that same guard for an unpaid entry', async () => {
+    serveRow({ ...CODELESS_WITHDRAWAL, entry_status: 'absent', payment_status: 'pending' });
     const onResolved = vi.fn();
     render(
       <PullReconciliationCard
@@ -374,7 +374,9 @@ describe('Deny refund reaches a server that accepts it', () => {
     expect(sqlGuardAdmits(CODELESS_WITHDRAWAL)).toBe(true);
     expect(sqlGuardAdmits({ ...CODED_WITHDRAWAL, entry_status: 'absent' })).toBe(true);
     expect(sqlGuardAdmits({ ...CODED_WITHDRAWAL, entry_status: 'confirmed' })).toBe(false);
-    expect(sqlGuardAdmits({ ...CODED_WITHDRAWAL, payment_method: null })).toBe(false);
+    // MYK9-2736: a desk-paid class may record "No refund" too, so the method no longer matters.
+    expect(sqlGuardAdmits({ ...CODED_WITHDRAWAL, payment_method: null })).toBe(true);
+    expect(sqlGuardAdmits({ ...CODED_WITHDRAWAL, payment_method: 'cash' })).toBe(true);
     expect(sqlGuardAdmits({ ...CODED_WITHDRAWAL, payment_status: 'pending' })).toBe(false);
     expect(sqlGuardAdmits({ ...CODED_WITHDRAWAL, refund_amount: 25 })).toBe(false);
     // The COALESCE the migration carries: a NULL status must not fall through.

@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import { createTestQueryClient } from '@/test/utils/testUtils';
 import { formRead, formRow } from '@/components/reports/__tests__/formMoneyFixtures';
+import { MoneyLinksRefusedError } from '@/features/financial/financialReportForms';
 import { useHostedReportData } from '../useHostedReportData';
 
 const fetchFormsMock = vi.fn();
@@ -68,6 +69,30 @@ describe('useHostedReportData form money (MYK9-2710)', () => {
       isError: true,
       refused: false,
     });
+  });
+
+  // Codex 4869 r1: React Query keeps the last answer when a refresh fails; it must not print.
+  it.each([
+    ['a failed refresh', new Error('offline'), false],
+    ['a refused refresh', new MoneyLinksRefusedError('links'), true],
+  ])('never prints the last answer after %s', async (_label, error, refused) => {
+    fetchFormsMock.mockResolvedValueOnce(
+      formRead([formRow({ formId: 'f1', deskPaidCents: 2000 })])
+    );
+    const { result } = run('financial-report');
+    await waitFor(() => expect(result.current.formMoney?.data.rows).toHaveLength(1));
+
+    fetchFormsMock.mockRejectedValueOnce(error);
+    act(() => result.current.refetch());
+
+    await waitFor(() => expect(result.current.formMoney?.isError).toBe(true));
+    expect(result.current.formMoney).toEqual({
+      data: formRead([]),
+      isLoading: false,
+      isError: true,
+      refused,
+    });
+    expect(result.current.hostedState).toBe('ready');
   });
 
   it('does not read money for a report that does not print it', () => {

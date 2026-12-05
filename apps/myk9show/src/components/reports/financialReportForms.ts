@@ -18,6 +18,8 @@ export const NOT_ON_SERVER_YET = 'Entries not sent to myK9Show yet';
  * was not made): the read includes none of their money, desk or card.
  */
 export const NO_ENTRY_FORM = 'Entries with no entry form (money not included)';
+/** The key of the NO_ENTRY_FORM section. */
+export const NO_ENTRY_FORM_SECTION = 'no-entry-form';
 
 /**
  * Heading for the read's one row with no form: Stripe refunds on a payment link covering
@@ -98,7 +100,7 @@ export function buildFinancialReportFormSections(
   }
   if (noForm.length > 0) {
     sections.push({
-      key: 'no-entry-form',
+      key: NO_ENTRY_FORM_SECTION,
       payer: NO_ENTRY_FORM,
       confirmationNumber: null,
       lines: noForm,

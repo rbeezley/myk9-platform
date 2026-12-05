@@ -8,7 +8,7 @@ import {
 const akcFormatter = {
   organization: 'AKC',
   sportType: 'scent_work',
-  submissionEmail: 'results@akc.org',
+  submissionEmail: 'eresults@akc.org',
   formatXml: () => '<xml />',
 } satisfies ResultFormatter;
 

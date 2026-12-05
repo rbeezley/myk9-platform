@@ -18,6 +18,9 @@ import { noopLogger } from './dependencies';
 import { getMutationQueueCapacity } from './mutation-queue-capacity';
 import { MutationQueueStore } from './MutationQueueStore';
 import { MutationIdentity } from './mutation-identity';
+import { abortableWait } from './abortable';
+import { abortReason } from './mutation-utils';
+import type { DiscardResult } from './mutation-retry-commit';
 import { MutationUploadRunner } from './MutationUploadRunner';
 import { DiscardRevertRegistry } from './mutation-discard-revert';
 import { RowRefetchRegistry } from './mutation-row-refetch';
@@ -395,10 +398,15 @@ export class MutationManager {
    * or a secretary fixes the underlying permission problem). Resets the retry
    * counter so the mutation gets a full set of attempts.
    */
-  async retryFailedMutation(mutationId: string): Promise<void> {
-    const authUserId = await this.requireCurrentUserId();
-    const failed = await this.queueStore.retryFailedMutation(mutationId, authUserId, () =>
-      this.requireSameCurrentUserId(authUserId)
+  async retryFailedMutation(mutationId: string, signal?: AbortSignal): Promise<void> {
+    // MYK9-2609: an aborted retry stops waiting on the sign-in lookup and never requeues.
+    if (signal?.aborted) throw abortReason(signal);
+    const authUserId = await abortableWait(this.requireCurrentUserId(), signal);
+    const failed = await this.queueStore.retryFailedMutation(
+      mutationId,
+      authUserId,
+      () => abortableWait(this.requireSameCurrentUserId(authUserId), signal),
+      signal
     );
     if (!failed) return;
     this.scheduleUpload();
@@ -407,14 +415,18 @@ export class MutationManager {
   /**
    * Permanently discard a failed mutation after user review. Local work only, so it
    * resolves through the queue owner and holds offline past sign-in expiry (MYK9-2359).
+   * @returns `queued` when a Try again had already put it back in the upload queue (it will still
+   * be sent), `gone` when there was nothing of this user's to remove.
    */
-  async discardFailedMutation(mutationId: string): Promise<void> {
-    const authUserId = await this.requireQueueOwnerUserId();
+  async discardFailedMutation(mutationId: string): Promise<DiscardResult> {
+    // MYK9-2609: the saved owner answers first, so a sign-in refresh never holds Discard.
+    const authUserId = await this.identity.requireLocalQueueOwnerUserId();
     const discarded = await this.queueStore.discardFailedMutation(mutationId, authUserId, () =>
-      this.requireSameQueueOwnerUserId(authUserId)
+      this.identity.requireSameLocalQueueOwnerUserId(authUserId)
     );
-    if (!discarded) return;
-    this.logger.log(`[MutationManager] Discarded failed mutation ${mutationId}`);
+    if (discarded === 'discarded')
+      this.logger.log(`[MutationManager] Discarded failed mutation ${mutationId}`);
+    return discarded;
   }
 
   /**

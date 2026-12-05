@@ -354,7 +354,12 @@ export function buildShowReportProps({
   sortOrder: string;
 } & Pick<
   ReportProps,
-  'entryFormData' | 'judgeSupplies' | 'waitlist' | 'hospitalityPlan' | 'catalogProfilesReadComplete'
+  | 'entryFormData'
+  | 'judgeSupplies'
+  | 'waitlist'
+  | 'hospitalityPlan'
+  | 'formMoney'
+  | 'catalogProfilesReadComplete'
 >): ReportProps {
   const targetTrialIds = trialId === 'all' ? trials.map(t => t.id) : [trialId];
   const shouldFilterClass = report.scopes.includes('class') && classId !== 'all';

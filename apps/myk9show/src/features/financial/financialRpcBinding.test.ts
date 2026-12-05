@@ -43,6 +43,7 @@ const {
   fetchFinancialReconciliationPayouts,
   fetchFinancialReconciliationSummary,
 } = await import('./financialReconciliation');
+const { fetchFinancialReportForms } = await import('./financialReportForms');
 
 describe('financial RPCs are invoked on their receiver', () => {
   beforeEach(() => {
@@ -69,6 +70,24 @@ describe('financial RPCs are invoked on their receiver', () => {
     // down the club page AND the platform financial views together.
     await expect(fetchFinancialReconciliationSummary({ scope: 'platform' })).resolves.toBeTruthy();
     expect(calls.map(c => c.fn)).toEqual(['financial_reconciliation_summary']);
+  });
+
+  it('report forms (MYK9-2710): reaches the client with the show id', async () => {
+    // The mock answers [] for every RPC: not a money payload, so the read refuses it.
+    await expect(fetchFinancialReportForms('show-7')).rejects.toThrow(/returned no payload/);
+    expect(calls).toEqual([{ fn: 'financial_report_forms', args: { p_show_id: 'show-7' } }]);
+  });
+
+  it('report forms: a refused link is its own error, not a connection failure', async () => {
+    const { supabase } = await import('@/lib/supabase');
+    const { MoneyLinksRefusedError } = await import('./financialReportForms');
+    vi.spyOn(supabase, 'rpc').mockResolvedValueOnce({
+      data: null,
+      error: { code: '23514', message: 'links' },
+    } as never);
+    await expect(fetchFinancialReportForms('show-7')).rejects.toBeInstanceOf(
+      MoneyLinksRefusedError
+    );
   });
 
   it('passes the scope arguments through to the RPC', async () => {

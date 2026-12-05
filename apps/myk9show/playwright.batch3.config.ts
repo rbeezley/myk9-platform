@@ -20,6 +20,7 @@ export default defineConfig({
     '**/ringsidePhoneWalk.spec.ts',
     '**/nationalsLeaderboardWalk.spec.ts',
     '**/showDayLiveSync.spec.ts',
+    '**/twoBrowserHandoff.spec.ts',
   ],
   projects: [{ name: 'isolated-batch3-proof' }],
   timeout: 6 * 60_000,

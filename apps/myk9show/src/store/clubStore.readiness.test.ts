@@ -4,6 +4,7 @@ const replication = vi.hoisted(() => ({
   getAllClubs: vi.fn(),
   sync: vi.fn(),
   subscribe: vi.fn(),
+  requestFullSync: vi.fn(),
   createClub: vi.fn(),
   updateClub: vi.fn(),
   deleteClubLocal: vi.fn(),
@@ -54,7 +55,8 @@ describe('clubStore.ensureClubsReady', () => {
       error: null,
       clubReadiness: 'loading',
     });
-    resetClubReadinessForTests();
+    // A signed-in viewer: the store shows clubs only to a named account (MYK9-2168).
+    resetClubReadinessForTests('user-test');
     setOnline(true);
   });
 

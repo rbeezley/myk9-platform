@@ -302,30 +302,35 @@ describe('createPayoutsReturnedDeps', () => {
         calls.push(['select', columns]);
         return builder;
       },
-      async eq(column: string, value: unknown) {
+      eq(column: string, value: unknown) {
         calls.push(['eq', column, value]);
-        return { data: [{ club_id: CLUB_A }], error: null };
+        return builder;
       },
+      then: (resolve: (value: unknown) => unknown) =>
+        resolve({ data: [{ club_id: CLUB_A }], error: null }),
     };
     const client = { from: vi.fn(() => builder) } as unknown as SupabaseClient;
-    const deps = createPayoutsReturnedDeps(client, 'acct_1', NOW, async () => 0);
+    const deps = createPayoutsReturnedDeps(client, 'acct_1', true, NOW, async () => 0);
 
     await expect(deps.clubIdsForAccount()).resolves.toEqual([CLUB_A]);
     expect(client.from).toHaveBeenCalledWith('club_stripe_accounts');
     expect(calls).toEqual([
       ['select', 'club_id'],
       ['eq', 'stripe_account_id', 'acct_1'],
+      ['eq', 'livemode', true],
     ]);
   });
 
   it('a failed lookup throws, so resolvePayoutsReturned logs it', async () => {
     const builder = {
       select: () => builder,
-      eq: async () => ({ data: null, error: { message: 'boom' } }),
+      eq: () => builder,
+      then: (resolve: (value: unknown) => unknown) =>
+        resolve({ data: null, error: { message: 'boom' } }),
     };
     const client = { from: () => builder } as unknown as SupabaseClient;
     await expect(
-      createPayoutsReturnedDeps(client, 'acct_1', NOW, async () => 0).clubIdsForAccount()
+      createPayoutsReturnedDeps(client, 'acct_1', true, NOW, async () => 0).clubIdsForAccount()
     ).rejects.toThrow('boom');
   });
 });

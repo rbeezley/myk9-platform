@@ -166,7 +166,9 @@ describe('ReplicatedEntriesTable cold-insert guard (MYK9-575)', () => {
       const prepareMutation = vi.fn(
         async (tableName: string, operation: string, rowId: string) => ({
           id: 'mutation-1',
-          authUserId: 'auth-1',
+          // The account the suite signs every table in as (src/test/setup.ts):
+          // a queued edit's row belongs to its mutation's author (MYK9-2168).
+          authUserId: 'user-test',
           tableName,
           operation,
           rowId,

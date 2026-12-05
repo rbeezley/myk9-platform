@@ -37,7 +37,7 @@ vi.mock('@/services/database/supabaseClient', () => ({
     // per-test.
     auth: {
       getSession: vi.fn().mockResolvedValue({
-        data: { session: { user: { id: 'test-user' } } },
+        data: { session: { user: { id: 'user-test' } } },
       }),
     },
   },
@@ -863,7 +863,10 @@ describe('ReplicatedClubsTable', () => {
         vi.mocked(supabaseMock.from).mockReturnValue({ select: mockSelect });
       }
 
-      it('does not prune when there is no authenticated session', async () => {
+      // MYK9-2168 (Codex round 4): with no live session for the account the
+      // replica belongs to, nothing is downloaded at all (an expired token
+      // reads as anon and would stamp the replica complete).
+      it('downloads and prunes nothing when there is no live session', async () => {
         const { supabase } = await import('@/services/database/supabaseClient');
         vi.mocked(supabase.auth.getSession).mockResolvedValueOnce({
           data: { session: null },
@@ -874,14 +877,15 @@ describe('ReplicatedClubsTable', () => {
 
         const result = await table.sync();
 
-        expect(result.success).toBe(true);
+        expect(result.success).toBe(false);
+        expect(supabaseMock.from).not.toHaveBeenCalled();
         expect(reconcileSpy).not.toHaveBeenCalled();
       });
 
       it('does prune when there IS an authenticated session', async () => {
         const { supabase } = await import('@/services/database/supabaseClient');
         vi.mocked(supabase.auth.getSession).mockResolvedValueOnce({
-          data: { session: { user: { id: 'u1' } } },
+          data: { session: { user: { id: 'user-test' } } },
         } as never);
         mockRemoteRows();
 
@@ -898,6 +902,7 @@ describe('ReplicatedClubsTable', () => {
       // null session, not just a missing user.
       it('does not prune when the session is anonymous (is_anonymous: true)', async () => {
         const { supabase } = await import('@/services/database/supabaseClient');
+        vi.spyOn(table, 'getCurrentAuthUserId').mockResolvedValue('anon-device-1');
         vi.mocked(supabase.auth.getSession).mockResolvedValueOnce({
           data: { session: { user: { id: 'anon-device-1', is_anonymous: true } } },
         } as never);
@@ -938,7 +943,7 @@ describe('ReplicatedClubsTable', () => {
       it('passes forceFullSync on the sync AFTER one that pruned a row', async () => {
         const { supabase } = await import('@/services/database/supabaseClient');
         vi.mocked(supabase.auth.getSession).mockResolvedValue({
-          data: { session: { user: { id: 'u1' } } },
+          data: { session: { user: { id: 'user-test' } } },
         } as never);
 
         // A local row that is about to fall out of the (mocked) live id set.
@@ -980,18 +985,26 @@ describe('ReplicatedClubsTable', () => {
           email: 'kept@club.com',
           phone: '555-1111',
         });
-        await table.updateSyncMetadata({ lastIncrementalSyncAt: Date.now() - 60000 });
+        // The replica was last filled, whole, by another account.
+        await table.updateSyncMetadata({
+          lastIncrementalSyncAt: Date.now() - 60000,
+          totalRows: 1,
+          syncedByAuthUserId: 'someone-else',
+        });
 
-        // Call 1: anon.
+        // Call 1: no settled account. Nothing is downloaded (MYK9-1133, MYK9-2168).
+        const account = vi.spyOn(table, 'getCurrentAuthUserId').mockResolvedValue(null);
         vi.mocked(supabase.auth.getSession).mockResolvedValueOnce({
           data: { session: null },
         } as never);
         mockSyncAndReconcile([], []);
-        await table.sync();
+        expect((await table.sync()).success).toBe(false);
 
-        // Call 2: now signed in — this is the transition.
+        // Call 2: now signed in — this is the transition. The replica carries no
+        // stamp from u1, so the engine downloads in full (MYK9-2168).
+        account.mockResolvedValue('user-test');
         vi.mocked(supabase.auth.getSession).mockResolvedValueOnce({
-          data: { session: { user: { id: 'u1' } } },
+          data: { session: { user: { id: 'user-test' } } },
         } as never);
         const { mockGt } = mockSyncAndReconcile([], [{ id: 'club-kept' }]);
         await table.sync();
@@ -1013,7 +1026,8 @@ describe('ReplicatedClubsTable', () => {
         });
         await table.updateSyncMetadata({ lastIncrementalSyncAt: Date.now() - 60000 });
 
-        // Call 1: anonymous session (at-show passcode flow).
+        // Call 1: anonymous session (at-show passcode flow), its own account.
+        const account = vi.spyOn(table, 'getCurrentAuthUserId').mockResolvedValue('anon-device-1');
         vi.mocked(supabase.auth.getSession).mockResolvedValueOnce({
           data: { session: { user: { id: 'anon-device-1', is_anonymous: true } } },
         } as never);
@@ -1021,6 +1035,7 @@ describe('ReplicatedClubsTable', () => {
         await table.sync();
 
         // Call 2: now signed in for real — this is the transition.
+        account.mockResolvedValue('u1');
         vi.mocked(supabase.auth.getSession).mockResolvedValueOnce({
           data: { session: { user: { id: 'u1' } } },
         } as never);
@@ -1045,6 +1060,7 @@ describe('ReplicatedClubsTable', () => {
         await table.updateSyncMetadata({ lastIncrementalSyncAt: Date.now() - 60000 });
 
         // Call 1: userA.
+        const account = vi.spyOn(table, 'getCurrentAuthUserId').mockResolvedValue('userA');
         vi.mocked(supabase.auth.getSession).mockResolvedValueOnce({
           data: { session: { user: { id: 'userA' } } },
         } as never);
@@ -1052,6 +1068,7 @@ describe('ReplicatedClubsTable', () => {
         await table.sync();
 
         // Call 2: userB signs in on the same device — this is the transition.
+        account.mockResolvedValue('userB');
         vi.mocked(supabase.auth.getSession).mockResolvedValueOnce({
           data: { session: { user: { id: 'userB' } } },
         } as never);
@@ -1067,7 +1084,7 @@ describe('ReplicatedClubsTable', () => {
       it('keeps _forceFullSyncNext pending across a failed sync', async () => {
         const { supabase } = await import('@/services/database/supabaseClient');
         vi.mocked(supabase.auth.getSession).mockResolvedValue({
-          data: { session: { user: { id: 'u1' } } },
+          data: { session: { user: { id: 'user-test' } } },
         } as never);
 
         await table.set('club-revoked', {

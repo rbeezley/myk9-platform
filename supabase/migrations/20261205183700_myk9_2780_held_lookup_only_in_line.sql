@@ -1,7 +1,7 @@
 -- =============================================================================
 -- MYK9-2780: look up registration only for dogs still in line
 -- =============================================================================
--- 20261205031900_myk9_2631_sql_readers_shared_run_order.sql moved the place in
+-- 20261205161900_myk9_2631_sql_readers_shared_run_order.sql moved the place in
 -- line and the TV board onto private.run_order_line_state, passing it the
 -- server's held verdict (public.entry_awaiting_registration_number). Both
 -- readers called that lookup for EVERY entry of the class, including scored,
@@ -35,7 +35,7 @@
 BEGIN;
 
 -- -----------------------------------------------------------------------------
--- Place in line (replaces 20261205031900_myk9_2631_sql_readers_shared_run_order.sql)
+-- Place in line (replaces 20261205161900_myk9_2631_sql_readers_shared_run_order.sql)
 -- -----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.entry_queue_places_for_classes(p_class_ids uuid[])
 RETURNS TABLE (entry_id uuid, place integer, claim_state text)
@@ -116,7 +116,7 @@ REVOKE ALL ON FUNCTION public.entry_queue_places_for_classes(uuid[]) FROM anon;
 REVOKE ALL ON FUNCTION public.entry_queue_places_for_classes(uuid[]) FROM authenticated;
 
 -- -----------------------------------------------------------------------------
--- TV board (replaces 20261205031900_myk9_2631_sql_readers_shared_run_order.sql)
+-- TV board (replaces 20261205161900_myk9_2631_sql_readers_shared_run_order.sql)
 -- -----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.tv_board_entries(
   p_show_id uuid,

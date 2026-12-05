@@ -116,10 +116,7 @@ const ROWS = [...TABLE, ...OFF_THE_CLASS];
 
 /** The view's `is_finished` (migration 20261205211300, MYK9-2786), as the server computes it. */
 function serverIsFinished(row: Row): boolean {
-  return (
-    row.scored === true ||
-    ['absent', 'excused', 'disqualified', 'withdrawn'].includes(row.result ?? '')
-  );
+  return row.scored === true || ['absent', 'excused', 'disqualified'].includes(row.result ?? '');
 }
 
 function dbEntry(row: Row): DbEntry {
@@ -440,7 +437,7 @@ describe('one run-order rule on every surface (MYK9-2630)', () => {
   });
 
   it("an unscored recorded result takes the exhibitor's dog out of line while the result is withheld (MYK9-2786)", () => {
-    for (const result of ['absent', 'excused', 'disqualified', 'withdrawn']) {
+    for (const result of ['absent', 'excused', 'disqualified']) {
       const row: Row = { armband: 220, runOrder: 1, result, expected: '' };
       const entry = replicatedToEntry({
         id: `entry-${result}`,
@@ -467,6 +464,41 @@ describe('one run-order rule on every surface (MYK9-2630)', () => {
       isScored: false,
     } as unknown as ReplicatedEntry);
     expect(ownEntryQueueState(cached)).toEqual({ kind: 'waiting-unknown' });
+  });
+
+  it('a dog keeps its place in line, or stays out, whether its result is visible or withheld (Codex round 2)', () => {
+    for (const result of ['pending', 'absent', 'excused', 'disqualified', 'withdrawn', 'nq']) {
+      const scored = result === 'nq';
+      const row: Row = { armband: 222, runOrder: 1, result, scored, expected: '' };
+      const isFinished = serverIsFinished(row);
+      const inLine = (resultStatus: string | null) => {
+        const replicated = {
+          id: `entry-${result}`,
+          armband: '222',
+          runOrder: 1,
+          entryStatus: 'confirmed',
+          checkInStatus: 'checked-in',
+          resultStatus,
+          isScored: scored,
+          isFinished,
+        } as unknown as ReplicatedEntry;
+        const verdicts = [
+          isInQueue(toRunQueueEntry(replicated)),
+          ringsideEntryRingState(replicated).inLine,
+          queueCheckInStatus({
+            id: replicated.id,
+            entry_status: 'confirmed',
+            check_in_status: 'checked-in',
+            result_status: resultStatus,
+            is_scored: scored,
+            is_finished: isFinished,
+          } as NotificationEntryRow) !== 'pulled',
+        ];
+        expect(new Set(verdicts).size, `${result} adapters agree`).toBe(1);
+        return verdicts[0];
+      };
+      expect(inLine(null), result).toBe(inLine(result));
+    }
   });
 
   it('a suffixed armband sorts beside its number on every queue adapter (Codex round 1)', () => {

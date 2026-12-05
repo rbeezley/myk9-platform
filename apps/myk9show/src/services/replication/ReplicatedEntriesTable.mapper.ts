@@ -20,7 +20,7 @@ function awaitingRegistrationNumberColumn(row: unknown): boolean | undefined {
 
 /**
  * `is_finished` (MYK9-2786) from a view row: the server says the dog is done in this class
- * (scored, or a recorded absent / excused / disqualified / withdrawn result) without saying
+ * (scored, or a recorded absent / excused / disqualified result) without saying
  * which outcome. Undefined when the view lacks it (a row cached before the migration), which
  * reads as "not known to be finished", today's behaviour.
  */

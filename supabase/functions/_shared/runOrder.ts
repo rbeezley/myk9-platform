@@ -141,7 +141,7 @@ export interface FinishedFlagFields {
 
 /**
  * The server says this dog is done in its class (`is_finished`, MYK9-2786): scored, or a recorded
- * absent, excused, disqualified or withdrawn result. It never says which outcome, so the views
+ * result in ACCOUNTED_RESULT_STATUSES (the view spells the same set; keep them in step). It never says which outcome, so the views
  * leave it unmasked and an exhibitor's row carries it while `result_status` is still withheld. A
  * row with no flag is not known to be finished (today's behaviour).
  */
@@ -253,10 +253,9 @@ export interface RunOrderFacts {
   /** The server's held verdict (`awaiting_registration_number`, MYK9-1162). */
   held?: boolean | null | undefined;
   /**
-   * The server's finished verdict (`is_finished`, MYK9-2786), for a row whose result is withheld:
-   * the dog is done, the outcome unknown. With no result on the row it counts as accounted (the
-   * dog leaves the line as `completed`); a row that carries its result is decided by the result,
-   * as before.
+   * The server's finished verdict (`is_finished`, MYK9-2786): scored, or a result in
+   * ACCOUNTED_RESULT_STATUSES. It agrees with a visible result and decides a withheld one, so a
+   * dog's place in line never depends on whether its result is visible.
    */
   finished?: boolean | null | undefined;
 }
@@ -312,10 +311,10 @@ export function toRunOrderRow(facts: RunOrderFacts): RunOrderRow {
     resultStatus: result === 'withdrawn' ? '' : result,
   });
   const awaitingApproval = lifecycle !== '' && PENDING_ENTRY_STATUSES.has(lifecycle);
-  // The finished flag speaks only where the result is withheld (no result on the row); a visible
-  // result keeps deciding, so a staff row reads exactly as before (MYK9-2786).
-  const finishedWithheld = facts.finished === true && result === '';
-  const accounted = isScored || finishedWithheld || ACCOUNTED_RESULT_STATUSES.has(result);
+  // The finished flag is the server's spelling of this same test (scored, or a result in
+  // ACCOUNTED_RESULT_STATUSES), so it agrees with a visible result and decides a withheld one
+  // (MYK9-2786).
+  const accounted = isScored || facts.finished === true || ACCOUNTED_RESULT_STATUSES.has(result);
 
   let status: string | undefined;
   if (facts.deleted) status = 'deleted';

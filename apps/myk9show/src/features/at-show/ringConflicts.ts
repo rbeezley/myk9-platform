@@ -124,7 +124,7 @@ export function detectMyRingConflicts(
   for (const entry of entries) {
     if (
       entry.isScored ||
-      // Done by a recorded result (absent, excused, withdrawn…) the exhibitor cannot see yet.
+      // Done by a recorded result (absent, excused, disqualified) the exhibitor cannot see yet.
       hasFinishedFlag(entry) ||
       entry.checkInStatus === 'pulled' ||
       isNonRunningEntry({

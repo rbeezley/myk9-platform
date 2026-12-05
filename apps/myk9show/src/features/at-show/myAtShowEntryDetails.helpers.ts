@@ -136,7 +136,7 @@ export interface AtShowEntryDetail {
   hasRunOrder: boolean;
   isScored: boolean;
   /**
-   * Done without a score by a recorded result (absent, excused, disqualified, withdrawn): out of
+   * Done without a score by a recorded result (absent, excused, disqualified): out of
    * the running line, so no place, waiting line or check-in (MYK9-2788). Read from the server's
    * finished flag on the replica row (MYK9-2786), which never names the outcome; the result
    * itself still shows only from the masked own read.

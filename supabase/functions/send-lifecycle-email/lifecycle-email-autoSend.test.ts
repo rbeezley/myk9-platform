@@ -180,17 +180,17 @@ describe('drainAutoEmailJobs', () => {
 
   it('gives a refused job to the newer job that an edit queued during the send (MYK9-2347)', async () => {
     const fixture = makeAutoSendSupabase(
-      {
-        shows: [publishedShow],
-        show_lifecycle_email_jobs: [
-          autoJob(),
-          // The edit made while job-1 was going out: not yet due, so this drain leaves it.
-          autoJob({ id: 'job-2', due_at: '2026-11-17T12:05:00.000Z', idempotency_key: 'k-2' }),
-        ],
-      },
+      { shows: [publishedShow], show_lifecycle_email_jobs: [autoJob()] },
       { liveEntryPeople: ['person-1'] }
     );
-    const fetch = vi.fn(async () => ({ ok: false, status: 422, text: async () => 'refused' }));
+    // The secretary edits the show while job-1 is going out: the producer queues job-2 beside
+    // the leased job (not yet due, so this drain leaves it), and the provider refuses job-1.
+    const fetch = vi.fn(async () => {
+      fixture.tables.show_lifecycle_email_jobs.push(
+        autoJob({ id: 'job-2', due_at: '2026-11-17T12:05:00.000Z', idempotency_key: 'k-2' })
+      );
+      return { ok: false, status: 422, text: async () => 'refused' };
+    });
 
     expect(await drain(fixture, fetch)).toMatchObject({ claimed: 1, retry: 0, skipped: 1 });
 

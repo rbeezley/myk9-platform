@@ -150,15 +150,9 @@ export function makeAutoSendSupabase(
           )
         : undefined;
       const clear = { attempt_id: null, claimed_until: null };
+      // Which job gives way, and nothing more: how their changes merge (by creation order) is
+      // the SQL trigger's, pinned by myk9_2347_email_job_lease_guard_test.sql (E, E2).
       if (newer) {
-        newer.entry_changes = [
-          ...((job.entry_changes as unknown[]) ?? []),
-          ...((newer.entry_changes as unknown[]) ?? []),
-        ];
-        newer.judge_changes = {
-          ...((newer.judge_changes as Row) ?? {}),
-          ...((job.judge_changes as Row) ?? {}),
-        };
         Object.assign(job, { ...clear, status: 'skipped', retry_at: null });
         return { data: 'superseded', error: null };
       }

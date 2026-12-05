@@ -6,7 +6,6 @@ import {
   rolePage,
   row,
   screenshot,
-  secretaryPath,
   setState,
 } from './showDayProof.helpers';
 
@@ -68,7 +67,12 @@ test('exhibitor phone follows a secretary scoring from Show Desk, and Back retur
   await setState(client, willowId, { run_order: 2, check_in_status: 'no-status' });
 
   const exhibitor = await rolePage(browser, 'DEMO_EXHIBITOR', `/at-show/${f.showId}`, PHONE);
-  const secretary = await rolePage(browser, 'SECRETARY', secretaryPath(f), LAPTOP);
+  const secretary = await rolePage(
+    browser,
+    'SECRETARY',
+    `/shows/${f.showId}?focus=${f.classId}`,
+    LAPTOP
+  );
   const exhibitorUrls = recordNavigations(exhibitor.page);
   const secretaryUrls = recordNavigations(secretary.page);
   const phone = exhibitor.page;
@@ -95,12 +99,17 @@ test('exhibitor phone follows a secretary scoring from Show Desk, and Back retur
       timeout: 60_000,
     });
     expect(await classPageLinks(desk, f.classId)).toEqual([]);
-    await desk.getByRole('button', { name: /^Actions for / }).click();
+    await desk.getByRole('button', { name: /^Actions for Container Novice/ }).click();
     const scoreThisClass = desk.getByRole('menuitem', { name: 'Score this class' });
     expect(await classPageLinks(desk, f.classId)).toEqual([]);
     await scoreThisClass.click();
     await expect(desk).toHaveURL(new RegExp(`/scoring/classes/${f.classId}/entries`));
-    await expect(desk.getByRole('button', { name: /Cooper/ })).toBeVisible({ timeout: 60_000 });
+    await expect(
+      desk.getByRole('heading', { name: 'Container Novice A', exact: true })
+    ).toBeVisible({
+      timeout: 60_000,
+    });
+    await expect(desk.getByRole('button', { name: /Cooper/ })).toBeVisible();
     expect(await classPageLinks(desk, f.classId)).toEqual([]);
 
     // 3. Cooper is scored: the exhibitor's open page moves Willow up, with no reload.
@@ -114,27 +123,47 @@ test('exhibitor phone follows a secretary scoring from Show Desk, and Back retur
     expect(await classPageLinks(phone, f.classId)).toEqual([]);
     await screenshot(phone, info, 'handoff-phone-next-up');
 
-    // 4. Willow is scored: the exhibitor's open page shows the result, marked preliminary.
+    // 4. Willow is scored. The result is withheld from the exhibitor until the class is posted.
     await scoreEntry(desk, 'Willow', '10203');
     await expect
       .poll(async () => (await row(client, willowId)).result_status, { timeout: 60_000 })
       .toBe('qualified');
-    await expect(result).toContainText(/Q/, { timeout: ARRIVES_WITHIN_MS });
-    await expect(result).toContainText('1:02.03');
-    await expect(result).toContainText('preliminary');
-    expect(await classPageLinks(phone, f.classId)).toEqual([]);
-    await screenshot(phone, info, 'handoff-phone-result');
+    await expect(ownRow).toContainText('Results not posted yet', { timeout: ARRIVES_WITHIN_MS });
+    await expect(result).toHaveCount(0);
+    expect(await classPageLinks(desk, f.classId)).toEqual([]);
 
     // 5. The secretary returns through the scoresheet's own back control: Show Desk, same class.
-    expect(await classPageLinks(desk, f.classId)).toEqual([]);
     await desk.getByRole('button', { name: 'Back to show' }).click();
     await expect(desk).toHaveURL(new RegExp(`/shows/${f.showId}\\?.*focus=${f.classId}`));
     await expect(desk.locator('button[data-selects-row][aria-pressed="true"]')).toBeVisible({
       timeout: 60_000,
     });
-    await expect(desk.getByRole('button', { name: /^Actions for / })).toBeVisible();
+    await expect(desk.getByRole('button', { name: /^Actions for Container Novice/ })).toBeVisible();
     expect(await classPageLinks(desk, f.classId)).toEqual([]);
     await screenshot(desk, info, 'handoff-desk-back');
+
+    // 6. Still on Show Desk, she posts the class: the exhibitor's open page shows the preliminary result.
+    await desk.getByRole('button', { name: /^Post( and print)? results$/ }).click();
+    await expect
+      .poll(
+        async () => {
+          const { data } = await client
+            .from('classes')
+            .select('results_released_at')
+            .eq('id', f.classId)
+            .single();
+          return data?.results_released_at ?? null;
+        },
+        { timeout: 60_000 }
+      )
+      .not.toBeNull();
+    await expect(result).toContainText(/Q/, { timeout: ARRIVES_WITHIN_MS });
+    await expect(result).toContainText('1:02.03');
+    await expect(result).toContainText('preliminary');
+    expect(await classPageLinks(phone, f.classId)).toEqual([]);
+    expect(await classPageLinks(desk, f.classId)).toEqual([]);
+    await screenshot(phone, info, 'handoff-phone-result');
+    await screenshot(desk, info, 'handoff-desk-posted');
 
     // Neither role was sent to the class page on the way, by link or by navigation.
     const classPage = classPagePattern(f.classId);

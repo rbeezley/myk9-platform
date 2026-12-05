@@ -62,6 +62,10 @@
 --   server gives every new one a form). Their money is NOT included anywhere in this
 --   payload: the report names them and says so, rather than guess an amount.
 --
+-- LINKS. A form of this show holding another show's entry, or a card order of this show
+-- listing one, fails the read (23514): no partial or foreign totals. An old card order
+-- with no show_id counts for this show when every entry it lists is this show's.
+--
 -- ACCESS. The caller must be allowed to read the show's payments ledger: a site admin or an
 -- office manager of the show (the show_payments read rule). Anyone else gets 42501.
 --
@@ -84,12 +88,40 @@ BEGIN
     RAISE EXCEPTION 'You can''t see this show''s money.' USING ERRCODE = '42501';
   END IF;
 
+  -- A form of this show holding another show's entry, or this show's card order listing
+  -- another show's entry, is a broken link (hard_delete_show refuses the same). The read
+  -- fails rather than print another show's money or a total missing part of its own.
+  IF EXISTS (SELECT 1
+               FROM public.enrollments en
+               JOIN public.entries e ON e.registration_id = en.id
+              WHERE en.show_id = p_show_id
+                AND e.show_id IS DISTINCT FROM p_show_id)
+     OR EXISTS (SELECT 1
+                  FROM public.stripe_orders o
+                  JOIN public.entries e ON e.id = ANY (o.entry_ids)
+                 WHERE o.show_id = p_show_id
+                   AND o.order_type = 'entry'
+                   AND o.status IN ('succeeded', 'refunded')
+                   AND e.show_id IS DISTINCT FROM p_show_id) THEN
+    RAISE EXCEPTION 'This show''s entry forms or card orders are linked to another show''s entries.'
+      USING ERRCODE = '23514',
+            HINT = 'Fix the links before reading the money; nothing was reported.';
+  END IF;
+
   WITH settled AS (
+    -- The show's settled entry orders. An old order with no show_id is the show's when every
+    -- entry it lists is this show's (as My Payments recovers it).
     SELECT o.*
       FROM public.stripe_orders o
-     WHERE o.show_id = p_show_id
-       AND o.status IN ('succeeded', 'refunded')
+     WHERE o.status IN ('succeeded', 'refunded')
        AND o.order_type = 'entry'
+       AND (o.show_id = p_show_id
+            OR (o.show_id IS NULL
+                AND cardinality(o.entry_ids) > 0
+                AND NOT EXISTS (SELECT 1 FROM unnest(o.entry_ids) AS x(id)
+                                 WHERE NOT EXISTS (SELECT 1 FROM public.entries e
+                                                    WHERE e.id = x.id
+                                                      AND e.show_id = p_show_id))))
   ),
   sp AS (
     SELECT p.* FROM public.show_payments p WHERE p.show_id = p_show_id

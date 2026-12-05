@@ -42,9 +42,11 @@
 --      form reads $30 refunded, $0 held; the $2 joins service_fee_refunded_cents;
 --   X  a group payment (no ledger row) and a refund with no method: one figure, +20;
 --   Y  card entries with no form that are comped, or marked refunded, owe nothing;
---   Z  a refunded order that is not for entries is not an entry or service-fee refund.
+--   Z  a refunded order that is not for entries is not an entry or service-fee refund;
+--   R  an old card order with no show_id counts when every entry it lists is this show's;
+--   LINK a form or card order of this show linked to another show's entry fails the read.
 -- Codex rounds 1 and 2 (PR #4851): K, P, Q, S, T, U, the held figure on G and H, J's handler.
--- Codex rounds 1 and 2 (PR #4855): V-Z. Trial and per-method splits dropped (owner, 2026-12-05).
+-- Codex rounds 1-3 (PR #4855): V-Z, R, LINK. Trial and per-method splits dropped (owner, 2026-12-05).
 --
 --   psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f supabase/tests/myk9_2710_financial_report_forms_test.sql
 -- All fixtures roll back.
@@ -84,7 +86,7 @@ INSERT INTO public.people (id, first_name, last_name)
 SELECT ('00000000-0000-0000-0000-0000027105' || x.f)::uuid, 'Payer', x.f
   FROM (VALUES ('0a'), ('0b'), ('0c'), ('0d'), ('0e'), ('0f'), ('a0'), ('b0'), ('c0'),
                ('d0'), ('e0'), ('f0'), ('ff'), ('aa'), ('ab'), ('ac'), ('ad'), ('ae'),
-               ('af'), ('ba'), ('bb')) AS x(f);
+               ('af'), ('ba'), ('bb'), ('bc')) AS x(f);
 
 INSERT INTO auth.users (
   id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -122,7 +124,7 @@ SELECT ('00000000-0000-0000-0000-0000027101' || x.f)::uuid,
                ('c0', 'online'), ('d0', 'cash'), ('e0', 'cash'), ('f0', 'cash'),
                ('ff', 'cash'), ('aa', 'online'), ('ab', 'online'), ('ac', 'online'),
                ('ad', 'cash'), ('ae', 'online'), ('af', 'cash'), ('ba', 'online'),
-               ('bb', 'cash')) AS x(f, m);
+               ('bb', 'cash'), ('bc', 'online')) AS x(f, m);
 
 -- Entries ...2710e<form><n>, $30 each; trial Sunday unless the third column says Monday.
 INSERT INTO public.entries (id, show_id, trial_id, registration_id, entry_status,
@@ -152,7 +154,7 @@ SELECT ('00000000-0000-0000-0000-0000027102' || x.e)::uuid,
                ('77', 'ac', false, 'online'), ('78', 'ae', false, 'online'),
                ('d1', 'af', false, 'cash'),
                ('d3', 'ba', false, 'online'),
-               ('d5', 'bb', false, 'cash')) AS x(e, f, mon, m);
+               ('d5', 'bb', false, 'cash'), ('d6', 'bc', false, 'online')) AS x(e, f, mon, m);
 
 -- J: a card entry with no form yet (the checkout has not synced), as the payment service
 -- writes it.
@@ -232,6 +234,12 @@ VALUES
    ARRAY['00000000-0000-0000-0000-000002710204']::uuid[], NULL),
   ('00000000-0000-0000-0000-000002710310', 'pi_2710_z', 500, 'refunded', 'catalog',
    '00000000-0000-0000-0000-000002710011', '{}'::uuid[], NULL);
+-- R: an old card order with no show_id; its one entry is this show's.
+INSERT INTO public.stripe_orders (id, stripe_payment_intent_id, amount_cents, status,
+                                  order_type, show_id, entry_ids, enrollment_id)
+VALUES ('00000000-0000-0000-0000-000002710312', 'pi_2710_r', 3000, 'succeeded', 'entry', NULL,
+        ARRAY['00000000-0000-0000-0000-0000027102d6']::uuid[],
+        '00000000-0000-0000-0000-0000027101bc');
 -- W: an old order marked refunded that records no refund amount and stamps no entry: $30
 -- entry plus a $2 service fee.
 INSERT INTO public.stripe_orders (id, stripe_payment_intent_id, amount_cents, status,
@@ -411,7 +419,12 @@ SELECT 'J a card entry with no form is its own row',
        'form= entry=00000000-0000-0000-0000-000002710201 card=3000 owed=3000 out=0 payer=-';
 
 INSERT INTO t2710_expect
-SELECT 'N only this show''s forms', (SELECT count(*)::text FROM t2710_rows), '23';
+SELECT 'N only this show''s forms', (SELECT count(*)::text FROM t2710_rows), '24';
+
+INSERT INTO t2710_expect
+SELECT 'R an old card order with no show is this show''s when its entries are',
+       pg_temp.f2710('bc'),
+       'owed=3000 cash=0 check=0 nomethod=0 card=3000/0/0 held=3000 out=0 online=f payer=Payer bc';
 
 INSERT INTO t2710_expect VALUES
   ('V Payment Due after a same-day refund nets to zero', pg_temp.f2710('af'),
@@ -430,6 +443,30 @@ INSERT INTO t2710_expect VALUES
 INSERT INTO t2710_expect
 SELECT 'N entry ids per form', (SELECT cardinality(r.entry_ids)::text FROM t2710_rows r
                                  WHERE r.form_id = '00000000-0000-0000-0000-0000027101a0'), '2';
+
+-- LINK. A form of this show holding another show's entry fails the read; so does this
+-- show's card order listing one. Each change is undone by the block's own rollback.
+-- Run as the owner so the fixture edits pass; the secretary's claim is still set.
+DO $$
+BEGIN
+  BEGIN
+    UPDATE public.entries SET registration_id = '00000000-0000-0000-0000-00000271010a'
+     WHERE id = '00000000-0000-0000-0000-0000027102f1';
+    PERFORM public.financial_report_forms('00000000-0000-0000-0000-000002710011');
+    INSERT INTO t2710_expect VALUES ('LINK a form holding another show''s entry', 'read', 'refused');
+  EXCEPTION WHEN check_violation THEN
+    INSERT INTO t2710_expect VALUES ('LINK a form holding another show''s entry', 'refused', 'refused');
+  END;
+  BEGIN
+    UPDATE public.stripe_orders
+       SET entry_ids = entry_ids || '00000000-0000-0000-0000-0000027102f1'::uuid
+     WHERE id = '00000000-0000-0000-0000-000002710305';
+    PERFORM public.financial_report_forms('00000000-0000-0000-0000-000002710011');
+    INSERT INTO t2710_expect VALUES ('LINK an order listing another show''s entry', 'read', 'refused');
+  EXCEPTION WHEN check_violation THEN
+    INSERT INTO t2710_expect VALUES ('LINK an order listing another show''s entry', 'refused', 'refused');
+  END;
+END $$;
 
 -- O. An exhibitor of no office is refused; anon cannot execute.
 SET LOCAL ROLE authenticated;

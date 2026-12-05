@@ -96,6 +96,11 @@ describe('Mark absent Undo held while a score is queued (MYK9-2773)', () => {
   });
 
   afterEach(async () => {
+    // Sonner keeps its toasts in module state; one left there would show up in the next test's
+    // Toaster with its own Undo button.
+    act(() => {
+      toast.dismiss();
+    });
     vi.useRealTimers();
     const { databaseManager } = await import('@myk9/replication');
     await databaseManager.reset();

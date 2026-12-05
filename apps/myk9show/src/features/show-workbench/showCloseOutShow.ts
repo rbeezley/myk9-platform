@@ -10,6 +10,7 @@ import {
   type CloseConcern,
 } from '@/features/show-closeout/closeConcerns';
 import type { ResultsTabReadState } from '@/features/results-tab/useResultsTabData';
+import { resultsRowReleaseFacts } from '@/features/show-closeout/fromResultsRows';
 import type { ResultsClassRow } from '@/features/results-tab/buildResultsClassRows';
 import { closedOpenLinesFrom, type ClosedOpenLine } from './showCloseNotes';
 import type { ShowDayReconciliationEntry } from './showDayReconciliationSummary';
@@ -109,16 +110,7 @@ export function buildCloseoutReadiness(input: CloseoutReadinessInput): CloseoutR
     classes: input.classes.map(cls => {
       const row = rowById.get(cls.id);
       return {
-        ...(row && !releaseUnknownIds.has(cls.id)
-          ? paperworkUnreadable
-            ? { releasedAt: row.releasedAt }
-            : {
-                releasedAt: row.releasedAt,
-                phase: row.phase,
-                takesJudgeSignOff: row.takesJudgeSignOff,
-                judgeSignedOffAt: row.judgeSignedOffAt,
-              }
-          : {}),
+        ...(row ? resultsRowReleaseFacts(row) : {}),
         id: cls.id,
         trialId: cls.trialId,
         status: cls.status,

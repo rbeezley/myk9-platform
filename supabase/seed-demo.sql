@@ -942,6 +942,13 @@ DELETE FROM public.secretary_tasks    WHERE club_id IN (
 -- here removes exactly the undeclared grants the cascade used to remove.
 DELETE FROM public.user_roles         WHERE club_id IN (
   'dededede-0000-0000-0000-000000000001','dededede-0000-0000-0000-000000000002');
+-- club_committee_members and club_membership_requests (MYK9-2793): the cascade
+-- children supabase/tests/seed_demo_cascade_children_test.sql found this block
+-- had never replicated.
+DELETE FROM public.club_committee_members WHERE club_id IN (
+  'dededede-0000-0000-0000-000000000001','dededede-0000-0000-0000-000000000002');
+DELETE FROM public.club_membership_requests WHERE club_id IN (
+  'dededede-0000-0000-0000-000000000001','dededede-0000-0000-0000-000000000002');
 -- club_stripe_accounts too. An earlier version of this block exempted it because
 -- section 1 upserts the declared row on (club_id, livemode) -- but that restores the
 -- DECLARED row and says nothing about UNDECLARED ones. A Prairie Trail account, or a

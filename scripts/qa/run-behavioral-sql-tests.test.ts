@@ -257,6 +257,7 @@ const launchCriticalSqlTests = [
   'update_entry_handler_for_entry_management_test.sql',
   'seed_demo_paid_stray_guard_test.sql',
   'seed_demo_paid_stray_guard_scopes_test.sql',
+  'seed_demo_cascade_children_test.sql',
   'myk9_731_restore_show_day_fixture_test.sql',
   'myk9_731_restore_show_day_fixture_containment_test.sql',
   'myk9_1162_registry_identity_taken_test.sql',

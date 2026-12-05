@@ -139,10 +139,17 @@ describe('drainAutoEmailJobs', () => {
       fixture.clock.at = new Date(at);
       expect(await drain(fixture, fetch)).toMatchObject({ claimed: 1, retry: 1, failed: 0 });
       // The job waits out the delay, so nothing takes it before then, this run's loop included.
+      // MYK9-2347: the wait is retry_at; claimed_until on a ready job is only a live lease.
       expect(job(fixture)).toMatchObject({
         status: 'ready',
         attempt_id: null,
-        claimed_until: new Date(at + wait * minute).toISOString(),
+        claimed_until: null,
+        retry_at: new Date(at + wait * minute).toISOString(),
+      });
+      expect(fixture.rpc).toHaveBeenCalledWith('release_refused_auto_email_job', {
+        p_job_id: 'job-1',
+        p_attempt_id: expect.any(String),
+        p_retry_at: new Date(at + wait * minute).toISOString(),
       });
       fixture.clock.at = new Date(at + wait * minute - 1000);
       expect(
@@ -169,6 +176,27 @@ describe('drainAutoEmailJobs', () => {
     // A failed job is never claimed again.
     fixture.clock.at = new Date(at + 24 * 60 * minute);
     expect(await drain(fixture, fetch)).toMatchObject({ claimed: 0 });
+  });
+
+  it('gives a refused job to the newer job that an edit queued during the send (MYK9-2347)', async () => {
+    const fixture = makeAutoSendSupabase(
+      { shows: [publishedShow], show_lifecycle_email_jobs: [autoJob()] },
+      { liveEntryPeople: ['person-1'] }
+    );
+    // The secretary edits the show while job-1 is going out: the producer queues job-2 beside
+    // the leased job (not yet due, so this drain leaves it), and the provider refuses job-1.
+    const fetch = vi.fn(async () => {
+      fixture.tables.show_lifecycle_email_jobs.push(
+        autoJob({ id: 'job-2', due_at: '2026-11-17T12:05:00.000Z', idempotency_key: 'k-2' })
+      );
+      return { ok: false, status: 422, text: async () => 'refused' };
+    });
+
+    expect(await drain(fixture, fetch)).toMatchObject({ claimed: 1, retry: 0, skipped: 1 });
+
+    const [older, newer] = fixture.tables.show_lifecycle_email_jobs;
+    expect(older).toMatchObject({ status: 'skipped', attempt_id: null, claimed_until: null });
+    expect(newer).toMatchObject({ status: 'ready', attempt_id: null, claimed_until: null });
   });
 
   it('counts only refusals since the job last became due', async () => {

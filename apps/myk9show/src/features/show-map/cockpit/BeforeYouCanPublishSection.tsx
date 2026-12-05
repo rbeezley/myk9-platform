@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { ChevronRight } from 'lucide-react';
 
+import { SHOW_STICKY_SCROLL_MARGIN_CLASS } from '@/components/shows/ShowDetails/showStickyLayout';
 import { getTrialTimezone } from '@/features/registries';
 import { usePremiumRequirements } from '@/features/premium/usePremiumRequirements';
 import { PremiumRequirementsNotice } from '@/features/premium/PremiumRequirementsNotice';
@@ -63,9 +64,10 @@ function BeforeYouCanPublishContent({
   const summaryRef = useRef<HTMLElement>(null);
   // "See what blocks publishing" in the status pill lands here with a fresh request: open the
   // section and put focus on it, so the next keystroke reaches the fixes.
-  const request = (useLocation().state as SeePublishBlockersState | null)?.[
-    SEE_PUBLISH_BLOCKERS_STATE
-  ];
+  const location = useLocation();
+  const navigate = useNavigate();
+  const locationState = location.state as SeePublishBlockersState | null;
+  const request = locationState?.[SEE_PUBLISH_BLOCKERS_STATE];
   // Each request opens the list once, as soon as there is a list to open (adjusted while
   // rendering, so no effect sets state); the effect then brings it into view and focuses it.
   const [seenRequest, setSeenRequest] = useState<number | undefined>(undefined);
@@ -76,8 +78,25 @@ function BeforeYouCanPublishContent({
   useEffect(() => {
     if (seenRequest === undefined) return;
     summaryRef.current?.scrollIntoView?.({ block: 'start' });
-    summaryRef.current?.focus();
+    summaryRef.current?.focus({ preventScroll: true });
   }, [seenRequest]);
+  // Consume the request in the history entry, so a reload or a remount does not open the list
+  // again; a fresh click on the pill carries a new one.
+  useEffect(() => {
+    if (seenRequest === undefined || request !== seenRequest) return;
+    navigate(
+      { pathname: location.pathname, search: location.search, hash: location.hash },
+      { replace: true, state: { ...locationState, [SEE_PUBLISH_BLOCKERS_STATE]: undefined } }
+    );
+  }, [
+    seenRequest,
+    request,
+    navigate,
+    location.pathname,
+    location.search,
+    location.hash,
+    locationState,
+  ]);
 
   if (!hasContent) return null;
 
@@ -101,11 +120,11 @@ function BeforeYouCanPublishContent({
         data-collapsed={open ? 'false' : 'true'}
         open={open}
         onToggle={event => setOpen(event.currentTarget.open)}
-        className="group scroll-mt-20 rounded-xl border bg-card px-4"
+        className="group rounded-xl border bg-card px-4"
       >
         <summary
           ref={summaryRef}
-          className={`flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-medium [&::-webkit-details-marker]:hidden ${
+          className={`${SHOW_STICKY_SCROLL_MARGIN_CLASS} flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-medium [&::-webkit-details-marker]:hidden ${
             hasKnownItems ? 'text-warning' : 'text-muted-foreground'
           }`}
         >

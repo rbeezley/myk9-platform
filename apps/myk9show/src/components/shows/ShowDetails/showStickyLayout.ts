@@ -44,6 +44,13 @@ export const FOCUSED_CLASS_SCROLL_MARGIN_CLASS =
   '[&_:is(a,button,input,select,textarea,summary,[tabindex])]:scroll-mt-[calc(var(--app-top-inset,3rem)+var(--show-header-h,4.25rem)+3rem+var(--focused-class-header-h,0px)+0.5rem)]';
 
 /**
+ * Anything on a show page that scrolls into view (focus, scrollIntoView) outside the focused class:
+ * below the app header on a phone, and below the pinned show header and tab strip from `lg` up.
+ */
+export const SHOW_STICKY_SCROLL_MARGIN_CLASS =
+  'scroll-mt-[calc(var(--app-top-inset,3rem)+0.5rem)] lg:scroll-mt-[calc(var(--app-top-inset,3rem)+var(--show-header-h,4.25rem)+3rem+0.5rem)]';
+
+/**
  * The split layout's focused column (schedule left, class right), from `lg` up: a sticky panel with
  * its OWN scroll, so a short class follows the long schedule beside it and a class taller than the
  * window scrolls inside the panel instead of leaving its lower half unreachable. It starts under

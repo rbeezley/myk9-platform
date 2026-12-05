@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { fromAny } from '@total-typescript/shoehorn';
 import { useEffect, type ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 
 import { render } from '@/test/utils/testUtils';
 import type { Show } from '@/types/show-types';
@@ -82,6 +82,12 @@ function SeeBlockersClick() {
   useEffect(() => {
     navigate('/shows/show-1', { replace: true, state: seePublishBlockersState() });
   }, [navigate]);
+  return null;
+}
+
+const seenState = { current: undefined as unknown };
+function LocationStateProbe() {
+  seenState.current = useLocation().state;
   return null;
 }
 
@@ -218,6 +224,24 @@ describe('BeforeYouCanPublishSection (MYK9-2643)', () => {
     renderOutside('AKC', SHOW_DAY, <SeeBlockersClick />);
     await waitFor(() => expect(section()).toHaveAttribute('open'));
     expect(screen.getByText('Before you publish: items to fix').closest('summary')).toHaveFocus();
+  });
+
+  it('consumes the request, so a reload does not open the list again', async () => {
+    renderOutside(
+      'AKC',
+      SHOW_DAY,
+      <>
+        <SeeBlockersClick />
+        <LocationStateProbe />
+      </>
+    );
+    await waitFor(() => expect(section()).toHaveAttribute('open'));
+    await waitFor(() =>
+      expect(
+        (seenState.current as Record<string, unknown> | null)?.seePublishBlockers
+      ).toBeUndefined()
+    );
+    expect(section()).toHaveAttribute('open');
   });
 
   it('with only an unavailable check, says so quietly instead of claiming items to fix', async () => {

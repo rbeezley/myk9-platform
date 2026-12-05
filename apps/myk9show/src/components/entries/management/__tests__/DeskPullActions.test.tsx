@@ -4,7 +4,7 @@ import { render } from '@/test/utils/testUtils';
 import { EntryStatus, PaymentStatus } from '@/types/show-registration-types';
 import type { EntryManagementEntry } from '@/types/entry-management-types';
 import { PullReconciliationActions } from '../PullReconciliationActions';
-import { DESK_PAID_NOTE } from '../DeskPullActions';
+import { DESK_PAID_NOTE, MOVED_UP_NOTE, REFUNDED_ON_FORM } from '../DeskPullActions';
 
 const denyPullRefundDecision = vi.hoisted(() => vi.fn());
 vi.mock('@/features/payments/denyPullRefundDecision', async importOriginal => ({
@@ -149,4 +149,33 @@ describe('Pulls desk-paid row (MYK9-2736)', () => {
     renderRow(rosie({ paymentStatus: PaymentStatus.REFUNDED, rawPaymentStatus: 'refunded' }));
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
+
+  it('shows a later form refund over an earlier No refund', () => {
+    // Codex 4877 r4: the form refund cascades `refunded` to the class, with no entry amount.
+    renderRow(
+      rosie({
+        refundDecision: 'denied',
+        paymentStatus: PaymentStatus.REFUNDED,
+        rawPaymentStatus: 'refunded',
+        enrollmentPaymentStatus: PaymentStatus.REFUNDED,
+      })
+    );
+    expect(screen.getByText(REFUNDED_ON_FORM)).toBeInTheDocument();
+    expect(screen.queryByText('No refund')).not.toBeInTheDocument();
+  });
+
+  it('offers no No refund on a move-up, whose payment is on the class it moved from', () => {
+    renderRow(rosie({ movedFromEntryId: 'rosie-0', moneyRootEntryId: 'rosie-0' }));
+    expect(screen.getByText(MOVED_UP_NOTE)).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it.each(['group_payment', 'secretary_paid'])(
+    'offers no No refund on a class paid by %s, on a form settled by check',
+    paymentMethod => {
+      renderRow(rosie({ paymentMethod }));
+      expect(screen.getByText(DESK_PAID_NOTE)).toBeInTheDocument();
+      expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    }
+  );
 });

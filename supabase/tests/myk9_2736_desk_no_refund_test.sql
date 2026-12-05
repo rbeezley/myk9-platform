@@ -7,7 +7,11 @@
 --      (the form and its ledger are unchanged), and queues the denial email to the owner and
 --      the handler;
 --   2. a second call is a no-op: the first reason stands and no second email is queued;
---   3. refused (22023): a class still entered, a refunded class, an unpaid class;
+--   3. refused (22023): a class still entered, a refunded class, an unpaid class, a class paid
+--      by a group payment or marked paid by the secretary (no card, check or cash behind it,
+--      even on a form settled by check), and a class with no method whose form is not settled
+--      at the desk;
+--   3h. a class with no method on a form settled by check may be denied;
 --   4. a card-paid class can still be denied (MYK9-2249 unchanged);
 --   5. a caller without the right is refused (42501);
 --   6. grants: authenticated may execute, anon may not.
@@ -43,7 +47,7 @@ UPDATE public.people SET auth_user_id = '00000000-0000-0000-0000-000000273691'
 -- One form per person per show: each form's payer (...7<form digit>) has no email.
 INSERT INTO public.people (id, first_name, last_name)
 SELECT ('00000000-0000-0000-0000-00000027367' || d)::uuid, 'Payer', d
-  FROM (VALUES ('1'), ('2'), ('3')) AS x(d);
+  FROM (VALUES ('1'), ('2'), ('3'), ('4')) AS x(d);
 
 INSERT INTO public.user_roles (user_id, role_id, club_id, is_active, auth_user_id)
 SELECT '00000000-0000-0000-0000-000000273611', id, '00000000-0000-0000-0000-000000273601',
@@ -56,11 +60,11 @@ VALUES ('00000000-0000-0000-0000-000000273621', 'Rosie Dog', 'Rosie', 'Beagle',
 
 ALTER TABLE public.entries DISABLE TRIGGER trg_entries_require_dog_registration;
 
--- Forms A (...31), B (...32), C (...33, never paid); Pat handles every class.
+-- Forms A (...31), B (...32), C (...33, never paid), D (...34); Pat handles every class.
 INSERT INTO public.enrollments (id, show_id, handler_id, payment_status, payment_method)
 SELECT ('00000000-0000-0000-0000-0000002736' || f)::uuid, '00000000-0000-0000-0000-000000273602',
        ('00000000-0000-0000-0000-00000027367' || right(f, 1))::uuid, 'pending', 'check'
-  FROM (VALUES ('31'), ('32'), ('33')) AS x(f);
+  FROM (VALUES ('31'), ('32'), ('33'), ('34')) AS x(f);
 
 -- a1 a2 on A, b1 b2 on B, c1 on C; d1 (...50) on no form, paid by card and withdrawn
 -- (a paid online entry is created only by the payment service, 20260611270000).
@@ -72,6 +76,19 @@ SELECT ('00000000-0000-0000-0000-0000002736' || x.e)::uuid,
        '00000000-0000-0000-0000-000000273621', '00000000-0000-0000-0000-000000273613',
        'submitted', 'pending', 'check', 30
   FROM (VALUES ('41', '31'), ('42', '31'), ('43', '32'), ('44', '32'), ('45', '33')) AS x(e, f);
+
+-- On form D: g1 (...46) by group payment, s1 (...47) marked paid by the secretary, n1 (...48)
+-- with no method; n2 (...49) with no method on no form.
+INSERT INTO public.entries (id, show_id, trial_id, registration_id, dog_id, handler_id,
+                            entry_status, payment_status, payment_method, entry_fee)
+SELECT ('00000000-0000-0000-0000-0000002736' || x.e)::uuid,
+       '00000000-0000-0000-0000-000000273602', '00000000-0000-0000-0000-000000273603',
+       x.f::uuid, '00000000-0000-0000-0000-000000273621',
+       '00000000-0000-0000-0000-000000273613', 'submitted', x.p, x.m, 30
+  FROM (VALUES ('46', '00000000-0000-0000-0000-000000273634', 'pending', 'group_payment'),
+               ('47', '00000000-0000-0000-0000-000000273634', 'pending', 'secretary_paid'),
+               ('48', '00000000-0000-0000-0000-000000273634', 'pending', NULL),
+               ('49', NULL, 'paid', NULL)) AS x(e, f, p, m);
 
 SET LOCAL ROLE service_role;
 INSERT INTO public.entries (id, show_id, trial_id, dog_id, handler_id, entry_status,
@@ -120,7 +137,7 @@ SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000273691', true);
 SELECT public.record_enrollment_payment(('00000000-0000-0000-0000-0000002736' || f)::uuid,
                                         'payment', NULL, 'check', NULL, '2736', NULL)
-  FROM (VALUES ('31'), ('32')) AS x(f);
+  FROM (VALUES ('31'), ('32'), ('34')) AS x(f);
 SELECT public.record_enrollment_payment('00000000-0000-0000-0000-000000273632', 'refund', 60,
                                         'check', NULL, NULL, 'Whole form');
 RESET ROLE;
@@ -128,12 +145,18 @@ RESET ROLE;
 -- The removals (fixture writes, as the table owner).
 UPDATE public.entries SET entry_status = 'withdrawn'
  WHERE id IN ('00000000-0000-0000-0000-000000273641', '00000000-0000-0000-0000-000000273643',
-              '00000000-0000-0000-0000-000000273645');
+              '00000000-0000-0000-0000-000000273645', '00000000-0000-0000-0000-000000273646',
+              '00000000-0000-0000-0000-000000273647', '00000000-0000-0000-0000-000000273648',
+              '00000000-0000-0000-0000-000000273649');
 
 CREATE TEMP TABLE before2736 ON COMMIT DROP AS SELECT pg_temp.form2736('31') AS form_a;
 
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000273691', true);
+
+-- 0. The fixture: form D is settled by check and its classes are paid.
+INSERT INTO t2736 SELECT '0 form D settled by check', split_part(pg_temp.form2736('34'), ' ledger', 1),
+  'total=9000 paid=90.00 refund=0.00 status=paid_by_check 46=paid 47=paid 48=paid';
 
 -- 1. "No refund" on a desk class.
 INSERT INTO t2736 SELECT '1a No refund on a removed desk class', pg_temp.deny2736('41'), 'ok';
@@ -145,6 +168,11 @@ INSERT INTO t2736 SELECT '2a a second call succeeds', pg_temp.deny2736('41', 'Se
 INSERT INTO t2736 SELECT '3a a class still entered', pg_temp.deny2736('42'), '22023';
 INSERT INTO t2736 SELECT '3b a refunded class', pg_temp.deny2736('43'), '22023';
 INSERT INTO t2736 SELECT '3c an unpaid class', pg_temp.deny2736('45'), '22023';
+
+INSERT INTO t2736 SELECT '3e a group-paid class', pg_temp.deny2736('46'), '22023';
+INSERT INTO t2736 SELECT '3f a secretary-marked class', pg_temp.deny2736('47'), '22023';
+INSERT INTO t2736 SELECT '3g no method and no desk-settled form', pg_temp.deny2736('49'), '22023';
+INSERT INTO t2736 SELECT '3h no method on a form settled by check', pg_temp.deny2736('48'), 'ok';
 
 -- 4. Card-paid.
 INSERT INTO t2736 SELECT '4 a card-paid class can still be denied', pg_temp.deny2736('50'), 'ok';
@@ -172,7 +200,8 @@ INSERT INTO t2736 SELECT '1e the owner and handler are emailed once each',
 INSERT INTO t2736 SELECT '3d refused classes keep no decision',
   (SELECT count(*)::text FROM public.entries
     WHERE id IN ('00000000-0000-0000-0000-000000273642', '00000000-0000-0000-0000-000000273643',
-                 '00000000-0000-0000-0000-000000273645')
+                 '00000000-0000-0000-0000-000000273645', '00000000-0000-0000-0000-000000273646',
+                 '00000000-0000-0000-0000-000000273647', '00000000-0000-0000-0000-000000273649')
       AND refund_decision IS NOT NULL), '0';
 
 -- 6. Grants on the applied database.

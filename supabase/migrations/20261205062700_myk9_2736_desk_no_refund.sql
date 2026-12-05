@@ -8,9 +8,12 @@
 -- desk refund (money) is taken out and refiled to follow the Financial Report work.
 --
 -- Changes only the status arm of public.set_entry_refund_decision (latest definition
--- 20261120223700): the `payment_method <> 'online'` test is dropped, so a removed, paid,
--- unrefunded class may be denied whatever its method. Authorization, the row lock, the
--- idempotent second call and the denial email are unchanged. Moves no money.
+-- 20261120223700): besides a card payment (`payment_method = 'online'`), a removed, paid,
+-- unrefunded class may be denied when it was settled at the desk: its own method is check or
+-- cash, or it has no method and its entry form is settled by check or cash. A class paid by a
+-- group payment, marked paid by the secretary, or waived is still refused (Codex round 4: no
+-- card, check or cash payment stands behind it). Authorization, the row lock, the idempotent
+-- second call and the denial email are unchanged. Moves no money.
 
 CREATE OR REPLACE FUNCTION public.set_entry_refund_decision(
   p_entry_id uuid,
@@ -30,6 +33,7 @@ DECLARE
   v_payment_status text;
   v_refund_amount numeric;
   v_refund_decision text;
+  v_form_status text;
   v_reason text := btrim(coalesce(p_reason, ''), E' \t\r\n');
 BEGIN
   IF p_decision <> 'denied' THEN
@@ -48,16 +52,19 @@ BEGIN
          e.payment_method,
          e.payment_status,
          e.refund_amount,
-         e.refund_decision
+         e.refund_decision,
+         en.payment_status
     INTO v_show_id,
          v_club_id,
          v_entry_status,
          v_payment_method,
          v_payment_status,
          v_refund_amount,
-         v_refund_decision
+         v_refund_decision,
+         v_form_status
     FROM public.entries e
     JOIN public.shows s ON s.id = e.show_id
+    LEFT JOIN public.enrollments en ON en.id = e.registration_id
    WHERE e.id = p_entry_id
      AND e.deleted_at IS NULL
      FOR UPDATE OF e;
@@ -76,14 +83,18 @@ BEGIN
       USING ERRCODE = '42501';
   END IF;
 
-  -- MYK9-2736: a removed class that is paid and unrefunded, by card OR at the desk. The card
-  -- arm is still `refundToDecideRemoval`'s (the count reads only that); a desk-paid class
-  -- (check or cash) may now record "No refund" too (owner, 2026-12-04). A refunded class is
-  -- 'refunded', so the paid test refuses it. Every arm COALESCEs because
-  -- three-valued logic fails OPEN here.
+  -- A removed class that is paid and unrefunded (every arm COALESCEs because three-valued logic
+  -- fails OPEN here), and whose payment was by card (the arm `refundToDecideRemoval` counts) or,
+  -- MYK9-2736, settled at the desk: check or cash on the class, or no method on the class and a
+  -- form settled by check or cash. Group, secretary-marked and waived classes stay refused.
   IF COALESCE(v_payment_status, '') <> 'paid'
      OR COALESCE(v_refund_amount, 0) > 0
-     OR COALESCE(v_entry_status, '') NOT IN ('scratched', 'withdrawn', 'absent') THEN
+     OR COALESCE(v_entry_status, '') NOT IN ('scratched', 'withdrawn', 'absent')
+     OR NOT (
+       COALESCE(v_payment_method, '') IN ('online', 'check', 'cash')
+       OR (v_payment_method IS NULL
+           AND COALESCE(v_form_status, '') IN ('paid_by_check', 'paid_by_cash'))
+     ) THEN
     RAISE EXCEPTION 'entry % is not an unresolved paid pull, withdrawal, removal or no-show', p_entry_id
       USING ERRCODE = '22023';
   END IF;
@@ -112,7 +123,7 @@ END;
 $$;
 
 COMMENT ON FUNCTION public.set_entry_refund_decision(uuid, text, text) IS
-  'MYK9-2249/2736: records a person''s explicit "Deny refund" (card) or "No refund" (check or cash) WITH the reason typed (required, non-blank) for a removed, paid, unrefunded class, and queues one held refund_denied email each for the dog''s owner and the entry''s handler (never the caller). Moves no money.';
+  'MYK9-2249/2736: records a person''s explicit "Deny refund" (card) or "No refund" (settled by check or cash; never a group, secretary-marked or waived payment) WITH the reason typed (required, non-blank) for a removed, paid, unrefunded class, and queues one held refund_denied email each for the dog''s owner and the entry''s handler (never the caller). Moves no money.';
 
 REVOKE EXECUTE ON FUNCTION public.set_entry_refund_decision(uuid, text, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.set_entry_refund_decision(uuid, text, text)

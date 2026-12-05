@@ -231,6 +231,8 @@ interface ServerRow {
   refund_amount: number | null;
   refund_decision: string | null;
   withdrawal_reason_code: string | null;
+  /** MYK9-2736: the entry form's `payment_status` (absent: no form). */
+  form_payment_status?: string | null;
 }
 
 /**
@@ -253,11 +255,17 @@ interface ServerRow {
  */
 function sqlGuardAdmits(row: ServerRow): boolean {
   const status = row.entry_status ?? '';
-  // MYK9-2736: any payment method; a desk-paid class may record "No refund" too.
+  // MYK9-2736: by card, or settled at the desk (check or cash on the class, or no method and a
+  // form settled by check or cash). Group, secretary-marked and waived stay refused.
+  const method = row.payment_method;
+  const settled =
+    ['online', 'check', 'cash'].includes(method ?? '') ||
+    (method === null && ['paid_by_check', 'paid_by_cash'].includes(row.form_payment_status ?? ''));
   return (
     (row.payment_status ?? '') === 'paid' &&
     (row.refund_amount ?? 0) <= 0 &&
-    ['scratched', 'withdrawn', 'absent'].includes(status)
+    ['scratched', 'withdrawn', 'absent'].includes(status) &&
+    settled
   );
 }
 
@@ -374,9 +382,25 @@ describe('Deny refund reaches a server that accepts it', () => {
     expect(sqlGuardAdmits(CODELESS_WITHDRAWAL)).toBe(true);
     expect(sqlGuardAdmits({ ...CODED_WITHDRAWAL, entry_status: 'absent' })).toBe(true);
     expect(sqlGuardAdmits({ ...CODED_WITHDRAWAL, entry_status: 'confirmed' })).toBe(false);
-    // MYK9-2736: a desk-paid class may record "No refund" too, so the method no longer matters.
-    expect(sqlGuardAdmits({ ...CODED_WITHDRAWAL, payment_method: null })).toBe(true);
+    // MYK9-2736: a class settled at the desk may record "No refund" too; an unknown method alone
+    // is not evidence of a payment, and neither is a group or secretary-marked one.
     expect(sqlGuardAdmits({ ...CODED_WITHDRAWAL, payment_method: 'cash' })).toBe(true);
+    expect(sqlGuardAdmits({ ...CODED_WITHDRAWAL, payment_method: null })).toBe(false);
+    expect(
+      sqlGuardAdmits({
+        ...CODED_WITHDRAWAL,
+        payment_method: null,
+        form_payment_status: 'paid_by_check',
+      })
+    ).toBe(true);
+    expect(sqlGuardAdmits({ ...CODED_WITHDRAWAL, payment_method: 'group_payment' })).toBe(false);
+    expect(
+      sqlGuardAdmits({
+        ...CODED_WITHDRAWAL,
+        payment_method: 'secretary_paid',
+        form_payment_status: 'paid_by_check',
+      })
+    ).toBe(false);
     expect(sqlGuardAdmits({ ...CODED_WITHDRAWAL, payment_status: 'pending' })).toBe(false);
     expect(sqlGuardAdmits({ ...CODED_WITHDRAWAL, refund_amount: 25 })).toBe(false);
     // The COALESCE the migration carries: a NULL status must not fall through.

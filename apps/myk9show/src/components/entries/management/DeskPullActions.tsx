@@ -4,6 +4,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import type { EntryManagementEntry } from '@/types/entry-management-types';
 import { isDeskPaidUnrefunded } from '@/features/waiting-for-you';
+import { getEffectivePaymentStatus } from '@/utils/entryManagementUtils';
+import { PaymentStatus } from '@/types/show-registration-types';
 import {
   REFUND_DECISION_APP_UPDATED_MESSAGE,
   denyPullRefundDecision,
@@ -13,6 +15,24 @@ import { refreshApp } from '@/services/pwa/refreshApp';
 import { RefundReasonForm } from './RefundReasonForm';
 
 export const DESK_PAID_NOTE = 'Paid at the desk, so there is no card refund to issue here';
+export const REFUNDED_ON_FORM = 'Refunded on the entry form';
+export const MOVED_UP_NOTE = 'Moved up, so its payment is on the class it moved from';
+
+// Codex 4877 r4: "No refund" needs a card, check or cash payment behind it. A class paid by a
+// group payment or marked paid by the secretary has none, and the server refuses it.
+const NO_DECISION_METHODS: ReadonlySet<string> = new Set([
+  'group_payment',
+  'secretary_paid',
+  'waived',
+]);
+
+/** Why this desk row offers no "No refund", or null when it may. */
+function noRefundBlocker(entry: EntryManagementEntry): string | null {
+  // Codex 4877 r4: a move-up's own row is unpaid; its money is on the class it moved from.
+  if (entry.moneyRootEntryId && entry.moneyRootEntryId !== entry.id) return MOVED_UP_NOTE;
+  if (NO_DECISION_METHODS.has((entry.paymentMethod ?? '').toLowerCase())) return DESK_PAID_NOTE;
+  return null;
+}
 
 /**
  * MYK9-2736: a Pulls row paid by check or cash. "No refund" records the decision and its reason
@@ -31,11 +51,22 @@ export function DeskPullActions({
   const [reason, setReason] = useState('');
   const [saving, setSaving] = useState(false);
 
+  // Codex 4877 r4: a form refund after a "No refund" cascades `refunded` to the class but sets
+  // no entry refund amount, so the refund must win over the earlier denial.
+  const effective = getEffectivePaymentStatus(entry);
+  if (effective === PaymentStatus.REFUNDED || effective === PaymentStatus.PARTIAL_REFUND) {
+    return <span className="text-sm text-muted-foreground">{REFUNDED_ON_FORM}</span>;
+  }
   if (entry.refundDecision === 'denied') {
     return <Badge variant="secondary">No refund</Badge>;
   }
   if (!isDeskPaidUnrefunded(entry)) {
     return <span className="text-sm text-muted-foreground">No online payment</span>;
+  }
+
+  const blocker = noRefundBlocker(entry);
+  if (blocker) {
+    return <span className="text-sm text-muted-foreground">{blocker}</span>;
   }
 
   // MYK9-2099: the saved decision was not read, so "No refund" may already be recorded.

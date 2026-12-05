@@ -12,7 +12,11 @@
 --   5. "Payment Due" nets the desk money to zero, so no entry is covered: all pending;
 --   6. a paid entry the money no longer covers is pending again: two paid $30 entries on a
 --      form holding $30 keep the older one paid and set the newer one pending;
---   7. the changed functions keep their grants (no client role executes them).
+--   7. the changed functions keep their grants (no client role executes them);
+--   8. Add entry with Cash received after "Paid in Full: Online" marked an older class paid
+--      (no desk money behind it): the money goes to the new class, which is paid, and the
+--      older class is pending (Codex round 1, P1);
+--   9. "Payment Due" sets a paid $0 class pending too: it covers nothing (Codex round 1, P2).
 --
 --   psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f supabase/tests/myk9_2725_allocation_aware_cascade_test.sql
 -- All fixtures roll back.
@@ -48,13 +52,17 @@ VALUES
   ('00000000-0000-0000-0000-000002725a33', '00000000-0000-0000-0000-000002725a21',
    'Exterior Novice A', 'Exterior', 'Novice', 'upcoming', 'manual', 30),
   ('00000000-0000-0000-0000-000002725a34', '00000000-0000-0000-0000-000002725a21',
-   'Buried Novice A', 'Buried', 'Novice', 'upcoming', 'manual', 30);
+   'Buried Novice A', 'Buried', 'Novice', 'upcoming', 'manual', 30),
+  ('00000000-0000-0000-0000-000002725a35', '00000000-0000-0000-0000-000002725a21',
+   'Interior Advanced A', 'Interior', 'Advanced', 'upcoming', 'manual', 30);
 
 INSERT INTO public.people (id, first_name, last_name, email)
 VALUES
   ('00000000-0000-0000-0000-000002725a01', 'MYK9-2725', 'Exhibitor', 'myk9-2725-exhibitor@example.test'),
   ('00000000-0000-0000-0000-000002725a02', 'MYK9-2725', 'Secretary', 'myk9-2725-secretary@example.test'),
-  ('00000000-0000-0000-0000-000002725a03', 'MYK9-2725', 'Second', 'myk9-2725-second@example.test');
+  ('00000000-0000-0000-0000-000002725a03', 'MYK9-2725', 'Second', 'myk9-2725-second@example.test'),
+  ('00000000-0000-0000-0000-000002725a04', 'MYK9-2725', 'Third', 'myk9-2725-third@example.test'),
+  ('00000000-0000-0000-0000-000002725a05', 'MYK9-2725', 'Fourth', 'myk9-2725-fourth@example.test');
 
 INSERT INTO auth.users (
   id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -83,8 +91,14 @@ INSERT INTO public.dog_registrations (dog_id, organization, registration_number,
 VALUES ('00000000-0000-0000-0000-000002725a41', 'UKC', 'UKC27250001', true);
 
 -- Form A: the acceptance fixture. Form B: case 6 (two paid entries, money for one).
+-- Form C: case 8 (an older entry marked paid online, then Add entry with Cash received).
+-- Form D: case 9 (a paid $0 entry, then Payment Due).
 INSERT INTO public.enrollments (id, show_id, handler_id, payment_status, payment_method)
 VALUES
+  ('00000000-0000-0000-0000-000002725a53', '00000000-0000-0000-0000-000002725a11',
+   '00000000-0000-0000-0000-000002725a04', 'pending', 'cash'),
+  ('00000000-0000-0000-0000-000002725a54', '00000000-0000-0000-0000-000002725a11',
+   '00000000-0000-0000-0000-000002725a05', 'pending', 'cash'),
   ('00000000-0000-0000-0000-000002725a51', '00000000-0000-0000-0000-000002725a11',
    '00000000-0000-0000-0000-000002725a01', 'pending', 'cash'),
   ('00000000-0000-0000-0000-000002725a52', '00000000-0000-0000-0000-000002725a11',
@@ -112,6 +126,24 @@ VALUES
    'submitted', 'pending', 'cash', 30, now() - interval '2 days'),
   ('00000000-0000-0000-0000-000002725f02', '00000000-0000-0000-0000-000002725a11',
    '00000000-0000-0000-0000-000002725a21', '00000000-0000-0000-0000-000002725a52',
+   'submitted', 'pending', 'cash', 30, now() - interval '1 day');
+
+-- Form C: one $30 class, entered first. Form D: a $0 class and a $30 class.
+INSERT INTO public.entries (id, show_id, trial_id, class_id, dog_id, registration_id,
+                            entry_status, payment_status, payment_method, entry_fee, created_at)
+VALUES
+  ('00000000-0000-0000-0000-000002725c01', '00000000-0000-0000-0000-000002725a11',
+   '00000000-0000-0000-0000-000002725a21', '00000000-0000-0000-0000-000002725a34',
+   '00000000-0000-0000-0000-000002725a41', '00000000-0000-0000-0000-000002725a53',
+   'submitted', 'pending', 'cash', 30, now() - interval '2 days');
+INSERT INTO public.entries (id, show_id, trial_id, registration_id,
+                            entry_status, payment_status, payment_method, entry_fee, created_at)
+VALUES
+  ('00000000-0000-0000-0000-000002725d01', '00000000-0000-0000-0000-000002725a11',
+   '00000000-0000-0000-0000-000002725a21', '00000000-0000-0000-0000-000002725a54',
+   'submitted', 'pending', 'cash', 0, now() - interval '2 days'),
+  ('00000000-0000-0000-0000-000002725d02', '00000000-0000-0000-0000-000002725a11',
+   '00000000-0000-0000-0000-000002725a21', '00000000-0000-0000-0000-000002725a54',
    'submitted', 'pending', 'cash', 30, now() - interval '1 day');
 
 CREATE TEMP TABLE t2725_expect (label text, got text, want text) ON COMMIT DROP;
@@ -204,6 +236,32 @@ INSERT INTO t2725_expect
 SELECT '6 a paid entry the money no longer covers is pending; the covered one stays paid',
        pg_temp.state2725('00000000-0000-0000-0000-000002725a52'),
        'total=6000 paid=30.00 status=pending entries=paid,pending';
+
+-- 8. Form C: "Paid in Full: Online" marks the older class paid with no desk money. Add entry
+-- with Cash received then pays the new class, never the older one.
+SELECT public.mark_enrollment_paid_online('00000000-0000-0000-0000-000002725a53');
+SELECT public.submit_show_entries(
+  '00000000-0000-0000-0000-000002725a11', '00000000-0000-0000-0000-000002725a53',
+  jsonb_build_array(jsonb_build_object(
+    'dog_id', '00000000-0000-0000-0000-000002725a41',
+    'class_id', '00000000-0000-0000-0000-000002725a35',
+    'handler_name', 'MYK9-2725 Third', 'client_fee_cents', 3000)),
+  '00000000-0000-0000-0000-000002725a62', 'cash',
+  jsonb_build_object('method', 'cash'));
+INSERT INTO t2725_expect
+SELECT '8 a received payment covers the entries it was taken for first',
+       pg_temp.state2725('00000000-0000-0000-0000-000002725a53'),
+       'total=6000 paid=30.00 status=pending entries=pending,paid';
+
+-- 9. Form D: Paid in Full ($30), then Payment Due. The $0 class is not kept paid.
+SELECT public.record_enrollment_payment(
+  '00000000-0000-0000-0000-000002725a54', 'payment', NULL, 'cash', NULL, NULL, NULL);
+SELECT public.record_enrollment_payment(
+  '00000000-0000-0000-0000-000002725a54', 'reversal', NULL, NULL, NULL, NULL, NULL);
+INSERT INTO t2725_expect
+SELECT '9 Payment Due sets a $0 paid entry pending too',
+       pg_temp.state2725('00000000-0000-0000-0000-000002725a54'),
+       'total=3000 paid=0.00 status=pending entries=pending,pending';
 
 RESET ROLE;
 

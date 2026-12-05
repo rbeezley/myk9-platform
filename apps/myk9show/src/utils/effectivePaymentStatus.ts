@@ -129,3 +129,31 @@ export function resolveEffectivePaymentStatus(
   //    it wins, exactly as it did before MYK9-495.
   return enrollmentPaymentStatus;
 }
+
+/**
+ * MYK9-2725: the secretary's rule (Entry Management, its attention list, and the Financial
+ * Report, which must agree with them per entry, MYK9-495). The server's
+ * entries cascade keeps a desk entry `paid` under a `pending` form only while the form's desk
+ * money covers it (`private.cascade_enrollment_entry_payment_status`; the migration backfilled
+ * older stamps to that rule). So here an entry's own paid disposition stands over its form's
+ * `pending`: only the siblings the money does not cover read pending, and the form still owes
+ * through them.
+ *
+ * The exhibitor's balance keeps `resolveEffectivePaymentStatus`. The Financial Report's
+ * per-line money moves to the form ledger in MYK9-2710 (docs/plan-financial-report-ledger.md);
+ * until then a covered line reads collected, which the form's desk money backs.
+ */
+export function resolveSecretaryPaymentStatus(
+  entryPaymentStatus: PaymentStatus | null | undefined,
+  enrollmentPaymentStatus: PaymentStatus | null | undefined,
+  entryCardPaid?: boolean | null
+): PaymentStatus | null {
+  if (
+    entryPaymentStatus != null &&
+    enrollmentPaymentStatus === PaymentStatus.PENDING &&
+    dispositionOf(entryPaymentStatus) === 'paid'
+  ) {
+    return entryPaymentStatus;
+  }
+  return resolveEffectivePaymentStatus(entryPaymentStatus, enrollmentPaymentStatus, entryCardPaid);
+}

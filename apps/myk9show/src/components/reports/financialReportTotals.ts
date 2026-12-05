@@ -6,7 +6,7 @@ import {
   resolvePaymentChannel,
 } from '@/features/payments/paymentChannel';
 import { mapPaymentStatus } from '@/utils/entryManagementUtils';
-import { resolveEffectivePaymentStatus } from '@/utils/effectivePaymentStatus';
+import { resolveSecretaryPaymentStatus } from '@/utils/effectivePaymentStatus';
 import {
   buildMoneyAttribution,
   isSupersededMoveUpEntry,
@@ -138,7 +138,7 @@ function getEffectivePaymentStatus(entry: ReportEntry): string {
   if (!enrollmentStatus) return entryStatus;
 
   const mappedEntryStatus = mapPaymentStatus(entryStatus);
-  const resolved = resolveEffectivePaymentStatus(
+  const resolved = resolveSecretaryPaymentStatus(
     mappedEntryStatus,
     mapPaymentStatus(enrollmentStatus),
     entry.cardPaid

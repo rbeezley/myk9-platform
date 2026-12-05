@@ -52,7 +52,7 @@ describe('attention count-to-filter agreement', () => {
         'unpaid',
         'class-1',
         EntryStatus.ACCEPTED,
-        PaymentStatus.PAID_ONLINE,
+        PaymentStatus.PENDING,
         PaymentStatus.PENDING
       ),
       makeEntry('terminal', 'class-1', EntryStatus.SCRATCHED, PaymentStatus.PENDING),

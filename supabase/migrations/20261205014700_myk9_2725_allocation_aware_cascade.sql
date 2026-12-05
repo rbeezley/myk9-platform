@@ -20,8 +20,15 @@
 -- cascade never touches them.
 --
 -- Add entry with Cash received: submit_show_entries now inserts the entries a received
--- payment is for as 'paid' (it inserted them 'pending'), so the payment's cascade keeps them.
--- The payment is exactly their fees, so the money covers them.
+-- payment is for as 'paid' (it inserted them 'pending') and names them to the cascade, which
+-- covers them before any older paid entry. The payment is exactly their fees, so the money
+-- covers them.
+--
+-- BACKFILL. After this migration a paid desk entry on a pending form means the form's desk
+-- money covers it, which Entry Management now shows as paid. Stamps written before it carry
+-- no such promise, so every pending form runs the 'pending' cascade once: a paid desk entry
+-- its money does not cover is set pending. No money column moves, and no status a screen
+-- showed changes (Entry Management read every such entry as pending through its form).
 --
 -- MONEY. Nothing here creates or queues a refund, calls Stripe, or writes paid_amount,
 -- refund_amount, refund_requests or a payout. Only entries.payment_status moves.
@@ -43,15 +50,26 @@ AS $$
 DECLARE
   v_desk_cents numeric := 0;
   v_covered uuid[] := '{}';
+  v_reserved uuid[] := '{}';
 BEGIN
   IF p_entry_status IS NULL OR p_entry_status NOT IN ('paid', 'pending', 'refunded') THEN
     RAISE EXCEPTION 'unsupported entry payment status: %', p_entry_status USING ERRCODE = '22023';
   END IF;
 
   -- MYK9-2725: a cascade to 'pending' keeps the paid desk entries the form's desk money
-  -- covers, oldest first. The callers hold the form's row lock, so the money read here is
-  -- the money the cascade's own write is judged on.
-  IF p_entry_status = 'pending' THEN
+  -- covers. The entries a payment taken with a submission was for
+  -- (myk9.cascade_reserved_entry_ids, set by submit_show_entries for this call only) are
+  -- covered first, then the rest oldest first, so an older entry marked paid with no desk
+  -- money behind it ("Paid in Full: Online") never takes the money just received for a new
+  -- one. The callers hold the form's row lock, so the money read here is the money the
+  -- cascade's own write is judged on. "Payment Due" (p_reopen_refunded) has just netted the
+  -- desk money to zero and covers nothing, not even a $0 entry: every desk entry is
+  -- pending, as before.
+  IF p_entry_status = 'pending' AND NOT p_reopen_refunded THEN
+    v_reserved := COALESCE(
+      string_to_array(NULLIF(current_setting('myk9.cascade_reserved_entry_ids', true), ''), ',')::uuid[],
+      '{}');
+
     SELECT GREATEST((COALESCE(en.paid_amount, 0) - COALESCE(en.refund_amount, 0)) * 100, 0)
       INTO v_desk_cents
       FROM public.enrollments en
@@ -62,7 +80,8 @@ BEGIN
       FROM (
         SELECT e.id,
                sum(CASE WHEN e.comped IS TRUE THEN 0 ELSE round(e.entry_fee * 100) END)
-                 OVER (ORDER BY e.created_at, e.id) AS running_cents
+                 OVER (ORDER BY (e.id = ANY (v_reserved)) DESC, e.created_at, e.id)
+                 AS running_cents
           FROM public.entries e
          WHERE e.registration_id = p_enrollment_id
            AND e.deleted_at IS NULL
@@ -770,10 +789,15 @@ BEGIN
                updated_at = now()
          WHERE id = p_registration_id;
 
+        -- MYK9-2725: the payment is for the entries just created, so the core's cascade
+        -- covers them first (for this call only).
+        PERFORM set_config('myk9.cascade_reserved_entry_ids',
+          (SELECT string_agg(pair->>'entry_id', ',') FROM unnest(v_entry_pairs) AS pair), true);
         PERFORM private.record_enrollment_payment_core(
           p_registration_id, 'payment', v_created_cents / 100.0, v_pay_method, v_pay_received_on,
           NULLIF(btrim(p_payment->>'reference'), ''), NULL, p_submission_id
         );
+        PERFORM set_config('myk9.cascade_reserved_entry_ids', '', true);
       END IF;
     ELSIF p_payment_method IN ('secretary_paid', 'group_payment') THEN
       -- Paid outside the desk ledger (the entries above went in as 'paid'): the form
@@ -831,3 +855,16 @@ $function$;
 
 REVOKE ALL ON FUNCTION public.submit_show_entries(uuid, uuid, jsonb, uuid, text, jsonb) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.submit_show_entries(uuid, uuid, jsonb, uuid, text, jsonb) TO authenticated, service_role;
+
+-- Backfill (see the header): every pending form's paid desk entries follow the new rule once.
+DO $$
+DECLARE
+  v_form uuid;
+BEGIN
+  FOR v_form IN
+    SELECT en.id FROM public.enrollments en WHERE en.payment_status = 'pending'
+  LOOP
+    PERFORM private.cascade_enrollment_entry_payment_status(v_form, 'pending');
+  END LOOP;
+END;
+$$;

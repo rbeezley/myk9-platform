@@ -6,7 +6,7 @@ import type { EntryStatus as CanonicalEntryStatus } from '@/types/entry-lifecycl
 import type { EntryManagementEntry } from '@/types/entry-management-types';
 import { getEntryStatusKind } from '@/services/entryDisplay/entryDisplaySelectors';
 import { mapEntryStatus } from '@/services/entryDisplay/entryStatusUiAdapter';
-import { resolveEffectivePaymentStatus } from '@/utils/effectivePaymentStatus';
+import { resolveSecretaryPaymentStatus } from '@/utils/effectivePaymentStatus';
 
 /**
  * Entry management utility functions
@@ -52,16 +52,16 @@ export const mapPaymentStatus = (status?: string | null): PaymentStatus => {
 };
 
 /**
- * The entry's payment status combined with its order's, under the one rule in
- * `@/utils/effectivePaymentStatus` — an order's `paid` can never mask an
- * entry's `pending` (MYK9-495). `entry.paymentStatus` is always set here, so
- * the resolver never returns null.
+ * The entry's payment status combined with its order's, under the secretary's rule in
+ * `@/utils/effectivePaymentStatus` — an order's `paid` can never mask an entry's `pending`
+ * (MYK9-495), and a paid entry its form's desk money covers stays paid under a part-paid form
+ * (MYK9-2725). `entry.paymentStatus` is always set here, so the resolver never returns null.
  */
 export function getEffectivePaymentStatus(
   entry: Pick<EntryManagementEntry, 'paymentStatus' | 'enrollmentPaymentStatus' | 'cardPaid'>
 ): PaymentStatus {
   return (
-    resolveEffectivePaymentStatus(
+    resolveSecretaryPaymentStatus(
       entry.paymentStatus,
       entry.enrollmentPaymentStatus,
       entry.cardPaid

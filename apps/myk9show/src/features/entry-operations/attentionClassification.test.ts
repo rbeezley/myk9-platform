@@ -90,7 +90,29 @@ describe('classifyEntryAttention', () => {
     expect(
       classifyEntryAttention(
         input({
+          paymentStatus: PaymentStatus.PENDING,
+          enrollmentPaymentStatus: PaymentStatus.PENDING,
+        })
+      )
+    ).toEqual(['payment_due']);
+  });
+
+  it('does not flag a paid entry its part-paid form covers (MYK9-2725)', () => {
+    // The server keeps a desk entry paid under a pending form only while the form's desk
+    // money covers it (Add entry with Cash received on a part-paid form). The form still
+    // owes through its pending siblings, which stay flagged.
+    expect(
+      classifyEntryAttention(
+        input({
           paymentStatus: PaymentStatus.PAID_ONLINE,
+          enrollmentPaymentStatus: PaymentStatus.PENDING,
+        })
+      )
+    ).toEqual([]);
+    expect(
+      classifyEntryAttention(
+        input({
+          paymentStatus: PaymentStatus.PENDING,
           enrollmentPaymentStatus: PaymentStatus.PENDING,
         })
       )
@@ -181,7 +203,12 @@ describe('classifyRawEntryAttention: card_paid (MYK9-1637)', () => {
     );
   });
 
-  it('still raises payment_due when the entry is not card-paid', () => {
-    expect(classifyRawEntryAttention(reopened)).toContain('payment_due');
+  it('does not raise payment_due for a desk entry the server keeps paid (MYK9-2725)', () => {
+    // The entries cascade keeps a desk entry paid under a pending form only while the
+    // form's desk money covers it; the uncovered siblings are pending and stay flagged.
+    expect(classifyRawEntryAttention(reopened)).not.toContain('payment_due');
+    expect(classifyRawEntryAttention({ ...reopened, payment_status: 'pending' })).toContain(
+      'payment_due'
+    );
   });
 });

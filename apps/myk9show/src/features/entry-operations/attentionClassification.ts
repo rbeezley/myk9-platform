@@ -1,7 +1,7 @@
 import { mapEntryStatus } from '@/services/entryDisplay/entryStatusUiAdapter';
 import { EntryStatus, PaymentStatus } from '@/types/show-registration-types';
 import { mapPaymentStatus } from '@/utils/entryManagementUtils';
-import { resolveEffectivePaymentStatus } from '@/utils/effectivePaymentStatus';
+import { resolveSecretaryPaymentStatus } from '@/utils/effectivePaymentStatus';
 
 export const ENTRY_ATTENTION_REASONS = [
   'pending_review',
@@ -151,15 +151,16 @@ export function resolveRawMoneyEntry(
 }
 
 /**
- * Secretary-facing half of the same rule as the exhibitor balance — see
+ * Secretary-facing rule — see `resolveSecretaryPaymentStatus` in
  * `@/utils/effectivePaymentStatus`. An order's `paid` must not drop an entry
- * that is still `pending` off the attention list (MYK9-495), and an order's
- * `pending` must still raise an entry row that reads paid.
+ * that is still `pending` off the attention list (MYK9-495). An order's
+ * `pending` raises the entries its money does not cover; a paid entry the
+ * server keeps paid under it is covered and is not raised (MYK9-2725).
  */
 export function getEffectivePaymentStatus(
   entry: Pick<OperationalEntryInput, 'paymentStatus' | 'enrollmentPaymentStatus' | 'cardPaid'>
 ): PaymentStatus | null {
-  return resolveEffectivePaymentStatus(
+  return resolveSecretaryPaymentStatus(
     entry.paymentStatus,
     entry.enrollmentPaymentStatus,
     entry.cardPaid

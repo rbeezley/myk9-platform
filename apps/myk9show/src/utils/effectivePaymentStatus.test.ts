@@ -81,6 +81,19 @@ describe('resolveEffectivePaymentStatus (MYK9-495)', () => {
 });
 
 describe('getEffectivePaymentStatus (entry management / card badges)', () => {
+  it('badges a paid entry its part-paid form covers as paid (MYK9-2725)', () => {
+    expect(
+      getEffectivePaymentStatus({
+        paymentStatus: PaymentStatus.PAID_ONLINE,
+        enrollmentPaymentStatus: PaymentStatus.PENDING,
+      })
+    ).toBe(PaymentStatus.PAID_ONLINE);
+    // The exhibitor's balance keeps the shared rule.
+    expect(resolveEffectivePaymentStatus(PaymentStatus.PAID_ONLINE, PaymentStatus.PENDING)).toBe(
+      PaymentStatus.PENDING
+    );
+  });
+
   it('badges a pending entry under a paid order as pending, not paid', () => {
     expect(
       getEffectivePaymentStatus({
@@ -174,6 +187,8 @@ describe('resolveEffectivePaymentStatus: card_paid (MYK9-1637)', () => {
     };
     expect(getEntryPaidAmount({ ...entry, cardPaid: true })).toBe(50);
     expect(getEffectivePaymentStatus({ ...entry, cardPaid: true })).toBe(PaymentStatus.PAID_ONLINE);
-    expect(getEntryPaidAmount(entry)).toBe(0);
+    // MYK9-2725: a desk entry the server keeps paid under a pending form is covered by the
+    // form's desk money, so Entry Management credits it too.
+    expect(getEntryPaidAmount(entry)).toBe(50);
   });
 });

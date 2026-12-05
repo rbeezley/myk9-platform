@@ -403,6 +403,13 @@ describe('computeShowDeskPendingSignals', () => {
         {
           entry_status: 'accepted',
           check_in_status: 'checked-in',
+          payment_status: 'pending',
+          registration: { payment_status: 'pending' },
+        },
+        // MYK9-2725: a paid entry the server keeps paid under a part-paid form is covered.
+        {
+          entry_status: 'accepted',
+          check_in_status: 'checked-in',
           payment_status: 'paid_online',
           registration: { payment_status: 'pending' },
         },

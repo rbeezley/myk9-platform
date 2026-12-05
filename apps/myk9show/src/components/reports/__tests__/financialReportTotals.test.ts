@@ -339,22 +339,31 @@ describe('financialReportTotals', () => {
   });
 
   it('agrees with the attention list when the ORDER is the unpaid side (MYK9-495)', () => {
-    // Entry row settled by check, order still `pending`. The report used to read
-    // only the entry side of the pair and call this collected while the
-    // secretary's attention list called the same entry payment due. Both now
-    // route through `@/utils/effectivePaymentStatus`.
-    const shape = {
+    // The report and the secretary's attention list read one rule
+    // (`@/utils/effectivePaymentStatus`), so they never disagree about an entry.
+    const unpaid = {
+      paymentStatus: PaymentStatus.PENDING,
+      enrollmentPaymentStatus: PaymentStatus.PENDING,
+    };
+    const unpaidTotals = calculateFinancialReportTotals([
+      entry({ id: 'order-pending', entryFee: 50, paymentMethod: 'check', ...unpaid }),
+    ]);
+    expect(unpaidTotals.summary).toMatchObject({ collected: 0, outstanding: 50 });
+    expect(classifyEntryAttention({ entryStatus: EntryStatus.ACCEPTED, ...unpaid })).toEqual([
+      'payment_due',
+    ]);
+
+    // MYK9-2725: an entry the server keeps paid under a part-paid form is covered by the
+    // form's desk money: both read it settled.
+    const covered = {
       paymentStatus: PaymentStatus.PAID_BY_CHECK,
       enrollmentPaymentStatus: PaymentStatus.PENDING,
     };
-    const totals = calculateFinancialReportTotals([
-      entry({ id: 'order-pending', entryFee: 50, paymentMethod: 'check', ...shape }),
+    const coveredTotals = calculateFinancialReportTotals([
+      entry({ id: 'covered', entryFee: 50, paymentMethod: 'check', ...covered }),
     ]);
-
-    expect(totals.summary).toMatchObject({ collected: 0, outstanding: 50 });
-    expect(classifyEntryAttention({ entryStatus: EntryStatus.ACCEPTED, ...shape })).toEqual([
-      'payment_due',
-    ]);
+    expect(coveredTotals.summary).toMatchObject({ collected: 50, outstanding: 0 });
+    expect(classifyEntryAttention({ entryStatus: EntryStatus.ACCEPTED, ...covered })).toEqual([]);
   });
 
   it('keeps entry-level refunds authoritative over enrollment payment status', () => {
@@ -395,10 +404,17 @@ describe('financialReportTotals: card_paid (MYK9-1637)', () => {
     expect(totals.summary.outstanding).toBe(0);
   });
 
-  it('still reads the entry as outstanding when it is not card-paid', () => {
-    const totals = calculateFinancialReportTotals([entry(reopened)]);
-    expect(totals.summary.collected).toBe(0);
-    expect(totals.summary.outstanding).toBe(50);
+  it('reads a paid entry that is not card-paid as covered by the desk money (MYK9-2725)', () => {
+    // The server keeps a non-card entry paid under a pending form only while the form's
+    // desk money covers it; an uncovered one is pending and reads outstanding.
+    const covered = calculateFinancialReportTotals([entry(reopened)]);
+    expect(covered.summary.collected).toBe(50);
+    expect(covered.summary.outstanding).toBe(0);
+    const uncovered = calculateFinancialReportTotals([
+      entry({ ...reopened, paymentStatus: PaymentStatus.PENDING }),
+    ]);
+    expect(uncovered.summary.collected).toBe(0);
+    expect(uncovered.summary.outstanding).toBe(50);
   });
 });
 

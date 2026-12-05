@@ -247,6 +247,7 @@ const launchCriticalSqlTests = [
   'myk9_719_scratch_requested_retired_test.sql',
   'update_own_entry_jump_height_test.sql',
   'myk9_995_my_entry_queue_places_test.sql',
+  'myk9_2631_run_order_sql_readers_test.sql',
   'myk9_1969_place_in_line_claim_state_test.sql',
   'myk9_1963_entry_receipt_marker_test.sql',
   'myk9_2088_confirmation_claim_lease_test.sql',

@@ -65,8 +65,11 @@ BEGIN
   IF v_status IS DISTINCT FROM 'completed' OR v_count IS DISTINCT FROM 2 THEN
     RAISE EXCEPTION 'MYK9-356 active result absent: status %, count %', v_status, v_count;
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM public.tv_board_entries(v_show, ARRAY[v_class]) WHERE id = v_absent) THEN
-    RAISE EXCEPTION 'MYK9-356 TV board must retain active result absent';
+  -- MYK9-2631: counted, but not on the board. The board lists the dogs in the
+  -- running line (runOrder.ts), and an absent result settles a dog without a
+  -- score, so it is never offered as next up.
+  IF EXISTS (SELECT 1 FROM public.tv_board_entries(v_show, ARRAY[v_class]) WHERE id = v_absent) THEN
+    RAISE EXCEPTION 'MYK9-2631 TV board must not list a dog settled by an absent result';
   END IF;
 
   INSERT INTO public.entries

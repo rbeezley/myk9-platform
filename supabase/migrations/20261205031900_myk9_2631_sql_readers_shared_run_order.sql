@@ -231,71 +231,83 @@ STABLE
 SECURITY DEFINER
 SET search_path = ''
 AS $$
+  -- One pass per entry: the rows are narrowed to the requested show and classes
+  -- first, and each entry's held lookup and line verdict are computed once
+  -- (MATERIALIZED), then reused to filter and to display.
+  WITH scoped AS MATERIALIZED (
+    SELECT
+      e.id, e.class_id, e.dog_id, e.armband, e.handler, e.run_order,
+      e.entry_status, e.check_in_status, e.result_status,
+      COALESCE(e.is_scored, false) AS is_scored,
+      COALESCE(e.is_in_ring, false) AS is_in_ring,
+      public.entry_awaiting_registration_number(e.dog_id, e.class_id, e.entry_status, e.deleted_at)
+        AS held
+    FROM public.entries AS e
+    -- MYK9-2777: a live class whose live trial belongs to the requested show. This
+    -- SECURITY DEFINER reader's WHERE clause is the only guard for anon, so the
+    -- tombstones between the entry and the show are checked here too.
+    JOIN public.classes AS c
+      ON c.id = e.class_id
+     AND c.deleted_at IS NULL
+    JOIN public.trials AS t
+      ON t.id = c.trial_id
+     AND t.show_id = p_show_id
+     AND t.deleted_at IS NULL
+    WHERE e.show_id = p_show_id
+      AND e.class_id = ANY (p_class_ids)
+      AND e.deleted_at IS NULL
+      AND EXISTS (
+        SELECT 1
+        FROM public.shows AS s
+        WHERE s.id = p_show_id
+          AND s.status IN ('published', 'upcoming', 'in_progress', 'completed')
+          AND s.deleted_at IS NULL
+      )
+  ),
+  judged AS MATERIALIZED (
+    SELECT
+      sc.*,
+      private.run_order_armband_key(sc.armband) AS armband_key,
+      private.run_order_line_state(
+        sc.entry_status, sc.check_in_status, sc.result_status, sc.is_scored, sc.is_in_ring, sc.held
+      ) AS state,
+      -- The ring has not released it: scoring a dog marks it scored and its
+      -- check-in completed (transitionToCompleted) but leaves is_in_ring set
+      -- until the next dog is called, and the board keeps showing it in the
+      -- ring until then. Only the score and that completed check-in are set
+      -- aside; any other reason not to run still takes it off the board.
+      (sc.is_scored
+       AND sc.is_in_ring
+       AND private.run_order_line_state(
+             sc.entry_status,
+             CASE WHEN lower(btrim(sc.check_in_status)) = 'completed' THEN NULL
+                  ELSE sc.check_in_status END,
+             sc.result_status, false, true, sc.held
+           ) IS NOT NULL) AS ring_hold
+    FROM scoped AS sc
+  )
   SELECT
-    e.id,
-    e.class_id,
-    e.armband,
-    e.handler,
-    e.run_order,
-    ls.state = 'in_ring' OR ls.ring_hold,
-    COALESCE(e.is_scored, false),
+    j.id,
+    j.class_id,
+    j.armband,
+    j.handler,
+    j.run_order,
+    j.state = 'in_ring' OR j.ring_hold,
+    j.is_scored,
     d.name,
     d.call_name,
     d.image_url
-  FROM public.entries AS e
-  -- MYK9-2777: a live class whose live trial belongs to the requested show. This
-  -- SECURITY DEFINER reader's WHERE clause is the only guard for anon, so the
-  -- tombstones between the entry and the show are checked here too.
-  JOIN public.classes AS c
-    ON c.id = e.class_id
-   AND c.deleted_at IS NULL
-  JOIN public.trials AS t
-    ON t.id = c.trial_id
-   AND t.show_id = p_show_id
-   AND t.deleted_at IS NULL
+  FROM judged AS j
   LEFT JOIN public.dogs AS d
-    ON d.id = e.dog_id
+    ON d.id = j.dog_id
    AND d.deleted_at IS NULL
-  CROSS JOIN LATERAL (
-    SELECT public.entry_awaiting_registration_number(e.dog_id, e.class_id, e.entry_status, e.deleted_at)
-             AS held,
-           private.run_order_armband_key(e.armband) AS armband_key
-  ) h
-  CROSS JOIN LATERAL (
-    SELECT private.run_order_line_state(
-             e.entry_status, e.check_in_status, e.result_status, e.is_scored, e.is_in_ring, h.held
-           ) AS state,
-           -- The ring has not released it: scoring a dog marks it scored and its
-           -- check-in completed (transitionToCompleted) but leaves is_in_ring set
-           -- until the next dog is called, and the board keeps showing it in the
-           -- ring until then. Only the score and that completed check-in are set
-           -- aside; any other reason not to run still takes it off the board.
-           (COALESCE(e.is_scored, false)
-            AND COALESCE(e.is_in_ring, false)
-            AND private.run_order_line_state(
-                  e.entry_status,
-                  CASE WHEN lower(btrim(e.check_in_status)) = 'completed' THEN NULL
-                       ELSE e.check_in_status END,
-                  e.result_status, false, true, h.held
-                ) IS NOT NULL) AS ring_hold
-  ) ls
-  WHERE e.show_id = p_show_id
-    AND e.class_id = ANY (p_class_ids)
-    AND e.deleted_at IS NULL
-    -- in the running line (waiting or in the ring), or the scored dog still in the ring
-    AND (ls.state IS NOT NULL OR ls.ring_hold)
-    AND EXISTS (
-      SELECT 1
-      FROM public.shows AS s
-      WHERE s.id = p_show_id
-        AND s.status IN ('published', 'upcoming', 'in_progress', 'completed')
-        AND s.deleted_at IS NULL
-    )
+  -- in the running line (waiting or in the ring), or the scored dog still in the ring
+  WHERE j.state IS NOT NULL OR j.ring_hold
   -- the shared run order (runOrder.ts compareRunOrder)
-  ORDER BY coalesce(nullif(e.run_order, 0), h.armband_key) NULLS LAST,
-           h.armband_key NULLS LAST,
-           coalesce(e.armband, '') COLLATE "und-x-icu",
-           e.id;
+  ORDER BY coalesce(nullif(j.run_order, 0), j.armband_key) NULLS LAST,
+           j.armband_key NULLS LAST,
+           coalesce(j.armband, '') COLLATE "und-x-icu",
+           j.id;
 $$;
 
 COMMENT ON FUNCTION public.tv_board_entries(uuid, uuid[]) IS

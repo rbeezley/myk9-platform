@@ -90,28 +90,10 @@ describe('server rules that treat excused as accounted-for also cover disqualifi
     expect(fn.body).toContain("NEW.result_status IS DISTINCT FROM 'disqualified'");
   });
 
-  // MYK9-1578 moved the waiting-queue rule into entry_queue_places_for_classes,
-  // shared by get_my_entry_queue_places and show_dogs_limited_view.run_position.
-  it('get_my_entry_queue_places does not queue a DQ', () => {
-    const fn = definitions.get('get_my_entry_queue_places')!;
-    expect(fn.body).toContain('public.entry_queue_places_for_classes(');
-    const shared = definitions.get('entry_queue_places_for_classes')!;
-    // MYK9-2631 moved its membership rule into private.run_order_line_state, the one SQL
-    // statement of runOrder.ts toRunOrderRow. private.* functions are invisible to
-    // latestDefinitions(), so read the LATEST migration that defines it.
-    expect(shared.body).toContain('private.run_order_line_state(');
-    const header = 'CREATE OR REPLACE FUNCTION private.run_order_line_state';
-    const latest = migrationFiles()
-      .filter(file => read(file).includes(header))
-      .at(-1);
-    expect(latest).toBeDefined();
-    const sql = read(latest!);
-    const start = sql.lastIndexOf(header);
-    expect(start).toBeGreaterThan(-1);
-    expect(sql.slice(start, sql.indexOf('$$;', start))).toContain(
-      "result IN ('absent', 'excused', 'disqualified')"
-    );
-  });
+  // The waiting-queue rule (entry_queue_places_for_classes, MYK9-1578) reads
+  // private.run_order_line_state since MYK9-2631. A DQ's place in line is pinned
+  // behaviourally, not by migration text: the `dq` row of
+  // supabase/tests/myk9_2631_run_order_sql_readers_test.sql, run in CI.
 
   it('get_own_entitlement_context counts a DQ as a scored result', () => {
     const fn = definitions.get('get_own_entitlement_context')!;

@@ -11,7 +11,11 @@ import type { Club } from '@/types/club-types';
 import { logger } from '@/services/LoggingService';
 import { DEFAULT_TIMEOUT_MS, withTimeout } from '@myk9/core';
 import { supabase } from '@/services/database/supabaseClient';
-import { resolveSessionUser } from '@/hooks/authSessionUser';
+import {
+  isNetworkClassAuthError,
+  resolveGetSessionUser,
+  resolveSessionUser,
+} from '@/hooks/authSessionUser';
 
 export type ClubReadinessStatus = 'loading' | 'fresh' | 'offline' | 'unavailable';
 
@@ -188,6 +192,8 @@ export const useClubStore = create<ClubStoreState>()((set, get) => ({
       const errorMessage = error instanceof Error ? error.message : 'Failed to load clubs';
       logger.error('Failed to load clubs', 'clubs', {}, error as Error);
       set({ error: errorMessage, isLoading: false });
+      // A list that could not be read is not fresh, whatever an earlier read said.
+      if (epoch === clubAccountEpoch && clubFreshEpoch === epoch) clubFreshEpoch = null;
       return false;
     }
   },
@@ -253,8 +259,9 @@ export const useClubStore = create<ClubStoreState>()((set, get) => ({
     // above with no timer behind it, so a local read that never returns (a
     // blocked IndexedDB) or a sync call that throws before a promise exists
     // used to strand every club-context page on "Checking your club access".
+    let readSucceeded: boolean;
     try {
-      await withTimeout(get().loadClubs(), DEFAULT_TIMEOUT_MS, 'Saved club read');
+      readSucceeded = await withTimeout(get().loadClubs(), DEFAULT_TIMEOUT_MS, 'Saved club read');
     } catch {
       logger.warn('Saved club read unavailable', 'clubs');
       set({ clubReadiness: 'unavailable' });
@@ -277,7 +284,9 @@ export const useClubStore = create<ClubStoreState>()((set, get) => ({
     const requestedClubIsMissing =
       requestedClubId !== undefined && !cachedClubs.some(club => club.id === requestedClubId);
     const epoch = clubAccountEpoch;
-    if (!force && clubFreshEpoch === epoch && !requestedClubIsMissing) {
+    // Fresh only on this epoch's good read: a failed read just now falls through
+    // to a refresh rather than reporting an unread list as current.
+    if (!force && readSucceeded && clubFreshEpoch === epoch && !requestedClubIsMissing) {
       set({ clubReadiness: 'fresh' });
       return { status: 'fresh', clubs: cachedClubs };
     }
@@ -429,11 +438,15 @@ export const useClubStore = create<ClubStoreState>()((set, get) => ({
  */
 async function resolveClubViewer(): Promise<string | null> {
   if (clubAccountId !== undefined) return clubAccountId;
+  // The same boot identity useAuth renders (MYK9-1992): a network-class failure
+  // keeps the persisted user, a definitive auth error is nobody.
   try {
-    const { data } = await supabase.auth.getSession();
-    return resolveSessionUser('GET_SESSION', data.session)?.id ?? null;
-  } catch {
-    return null;
+    const { data, error } = await supabase.auth.getSession();
+    return resolveGetSessionUser(data.session, error)?.id ?? null;
+  } catch (error) {
+    return isNetworkClassAuthError(error)
+      ? (resolveSessionUser('GET_SESSION', null)?.id ?? null)
+      : null;
   }
 }
 
@@ -446,13 +459,14 @@ export function handleClubAccountChange(userId: string | null): void {
   // The first notification starts an epoch too: a read begun at boot, before
   // anyone was named, publishes nothing once the viewer is known (Codex round 4).
   if (clubAccountId !== undefined && clubAccountId === userId) return;
-  const isChange = clubAccountId !== undefined;
   clubAccountId = userId;
   clubAccountEpoch += 1;
   clubFreshEpoch = null;
-  // A returning account still owns the replica's stamp, but what it may see can
-  // have changed while it was away (a membership grant moves no updated_at).
-  if (isChange) replicatedClubsTable.requestFullSync();
+  // Every sign-in downloads the whole list, the first notification of a page load
+  // included (an OAuth return is a fresh page): what an account may see can change
+  // while it is away, and a membership grant moves no updated_at. Clubs are a small
+  // table, so one full read per sign-in is cheaper than tracking who was here last.
+  if (userId !== null) replicatedClubsTable.requestFullSync();
   if (userId === null) {
     // Signed out: nobody's clubs to show and no account to sync for.
     useClubStore.setState({ clubs: [], clubReadiness: 'unavailable', error: null });

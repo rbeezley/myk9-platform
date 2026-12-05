@@ -168,10 +168,28 @@ describe('clubStore account boundary (MYK9-2168)', () => {
     expect(replication.requestFullSync).toHaveBeenCalledTimes(2);
   });
 
-  it('the first auth notification asks for no full download', () => {
+  it('every sign-in asks for a full download, the first notification of a page load included', () => {
     resetClubReadinessForTests();
     handleClubAccountChange('account-a');
-    expect(replication.requestFullSync).not.toHaveBeenCalled();
+    expect(replication.requestFullSync).toHaveBeenCalledTimes(1);
+
+    handleClubAccountChange(null);
+    expect(replication.requestFullSync).toHaveBeenCalledTimes(1);
+
+    handleClubAccountChange('account-a'); // the same account coming back
+    expect(replication.requestFullSync).toHaveBeenCalledTimes(2);
+  });
+
+  it('a failed read after a fresh refresh is not fresh: the next caller refreshes again', async () => {
+    rows = [club('mine')];
+    expect((await useClubStore.getState().ensureClubsReady()).status).toBe('fresh');
+    expect(replication.sync).toHaveBeenCalledTimes(1);
+
+    replication.getAllClubs.mockRejectedValueOnce(new Error('IndexedDB read failed'));
+    const afterFailure = await useClubStore.getState().ensureClubsReady();
+    expect(replication.sync).toHaveBeenCalledTimes(2);
+    expect(afterFailure.status).toBe('fresh');
+    expect(clubIds()).toEqual(['mine']);
   });
 
   it('a good download followed by a failed local read is not fresh', async () => {

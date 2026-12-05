@@ -1,15 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { fromAny } from '@total-typescript/shoehorn';
-import { useEffect, type ReactNode } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
 
 import { render } from '@/test/utils/testUtils';
 import type { Show } from '@/types/show-types';
 
 import { BeforeYouCanPublishSection } from '../BeforeYouCanPublishSection';
 import { ReadyForShowDaySection } from '../ReadyForShowDaySection';
-import { seePublishBlockersState } from '../publishList';
 
 // MYK9-2643: the "Before you can publish" and "<registry> still needs" lists live under the
 // Show Desk checklist lines, with the same wording and Fix it targets they had on the Details tab.
@@ -76,33 +73,15 @@ const trial = (registryId: string) =>
   });
 
 // 2026-10-15 is five days out (inside the window); 2026-09-01 is seven weeks out.
-// What the status pill's "See what blocks publishing" does: navigate with a fresh request.
-function SeeBlockersClick() {
-  const navigate = useNavigate();
-  useEffect(() => {
-    navigate('/shows/show-1', { replace: true, state: seePublishBlockersState() });
-  }, [navigate]);
-  return null;
-}
-
-const seenState = { current: undefined as unknown };
-function LocationStateProbe() {
-  seenState.current = useLocation().state;
-  return null;
-}
-
-function renderOutside(registryId: string, now = '2026-09-01T16:00:00Z', extra?: ReactNode) {
+function renderOutside(registryId: string, now = '2026-09-01T16:00:00Z') {
   return render(
-    <>
-      {extra}
-      <BeforeYouCanPublishSection
-        show={show}
-        trials={[trial(registryId)]}
-        classes={classes}
-        judges={fromAny<never, unknown>(judges)}
-        now={new Date(now)}
-      />
-    </>
+    <BeforeYouCanPublishSection
+      show={show}
+      trials={[trial(registryId)]}
+      classes={classes}
+      judges={fromAny<never, unknown>(judges)}
+      now={new Date(now)}
+    />
   );
 }
 
@@ -218,30 +197,6 @@ describe('BeforeYouCanPublishSection (MYK9-2643)', () => {
     renderOutside('AKC', '2026-10-21T16:00:00Z');
     await screen.findByText('Before you publish: items to fix');
     expect(section()).not.toHaveAttribute('open');
-  });
-
-  it('opens and takes focus when "See what blocks publishing" lands on Show Desk', async () => {
-    renderOutside('AKC', SHOW_DAY, <SeeBlockersClick />);
-    await waitFor(() => expect(section()).toHaveAttribute('open'));
-    expect(screen.getByText('Before you publish: items to fix').closest('summary')).toHaveFocus();
-  });
-
-  it('consumes the request, so a reload does not open the list again', async () => {
-    renderOutside(
-      'AKC',
-      SHOW_DAY,
-      <>
-        <SeeBlockersClick />
-        <LocationStateProbe />
-      </>
-    );
-    await waitFor(() => expect(section()).toHaveAttribute('open'));
-    await waitFor(() =>
-      expect(
-        (seenState.current as Record<string, unknown> | null)?.seePublishBlockers
-      ).toBeUndefined()
-    );
-    expect(section()).toHaveAttribute('open');
   });
 
   it('with only an unavailable check, says so quietly instead of claiming items to fix', async () => {

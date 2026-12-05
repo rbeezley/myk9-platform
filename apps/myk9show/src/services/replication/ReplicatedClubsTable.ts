@@ -136,6 +136,16 @@ export class ReplicatedClubsTable extends ReplicatedTable<ReplicatedClub> {
     return true;
   }
 
+  /**
+   * Make the next sync a full download (MYK9-2168, Codex round 5). The clubs
+   * store calls it on every change of signed-in account: a returning account
+   * still owns the replica's stamp, but a membership granted while it was away
+   * need not move the club's `updated_at`, so an incremental pass would miss it.
+   */
+  requestFullSync(): void {
+    this._forceFullSyncNext = true;
+  }
+
   /** Get the mutation ID from the last create/update operation */
   get lastMutationId(): string | null {
     return this._lastMutationId;

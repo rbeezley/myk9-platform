@@ -4,6 +4,7 @@ const replication = vi.hoisted(() => ({
   getAllClubs: vi.fn(),
   sync: vi.fn(),
   subscribe: vi.fn(),
+  requestFullSync: vi.fn(),
   createClub: vi.fn(),
   updateClub: vi.fn(),
   deleteClubLocal: vi.fn(),

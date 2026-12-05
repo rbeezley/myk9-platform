@@ -58,6 +58,9 @@ How each earlier Codex finding is covered:
 Rounds 2 to 4 kept finding gaps when **another tab** signs a different account in while this tab is part way through a read or a save. The round-3 restructure added a core check that refused a queued edit across accounts; round 4 showed it also refused a legitimate seeded entries status change. The owner chose to narrow the scope:
 
 - **Accepted limit:** a sign-in in another tab during a club save in this tab is not guarded. The core check is removed. A queued edit's row still takes its owner from its mutation's author (round 2), so a switch after the stamp cannot relabel the row.
+- **Accepted limit (widened after Codex round 5, owner decision):** another tab switching accounts and back (A to B to A) during one slow clubs download. Each download page uses the shared client, so a page could be read as B and cached for A. It needs two switches in another tab inside one pull.
+- **A returning account downloads in full.** Every account change (not the first notification) asks the replica for a full download (`requestFullSync`), since a membership granted while the account was away need not move the club's `updated_at`.
+- **"Fresh" needs a successful reload.** A good download followed by a failed local read reports `unavailable`, not `fresh`.
 - **Kept:** the clubs store reads `getAllClubs(account)` for the account it shows clubs to, and a signed-out or unresolved viewer is shown no clubs.
 - **Downloads need a live session for the same account.** `ReplicatedClubsTable.sync` refuses to download when the live session's user is not the account the replica would stamp. An expired token leaves the persisted account for offline reads, but the client then reads as anon, and a pull would stamp the account's replica complete with only public clubs.
 - **The first auth notification starts an epoch,** so a read begun at boot, before auth named anyone, publishes nothing once the viewer is known.

@@ -10,6 +10,7 @@ const replication = vi.hoisted(() => ({
   getAllClubs: vi.fn(),
   sync: vi.fn(),
   subscribe: vi.fn(),
+  requestFullSync: vi.fn(),
   createClub: vi.fn(),
   updateClub: vi.fn(),
 }));
@@ -159,5 +160,30 @@ describe('clubStore account boundary (MYK9-2168)', () => {
     slowRead.resolve([club('pending-a')]);
     await loading;
     await vi.waitFor(() => expect(clubIds()).toEqual(['only-b']));
+  });
+
+  it('asks the replica for a full download on every account change, a returning account included', () => {
+    handleClubAccountChange('account-b');
+    handleClubAccountChange('account-a');
+    expect(replication.requestFullSync).toHaveBeenCalledTimes(2);
+  });
+
+  it('the first auth notification asks for no full download', () => {
+    resetClubReadinessForTests();
+    handleClubAccountChange('account-a');
+    expect(replication.requestFullSync).not.toHaveBeenCalled();
+  });
+
+  it('a good download followed by a failed local read is not fresh', async () => {
+    replication.getAllClubs
+      .mockResolvedValueOnce([]) // the read before the refresh
+      .mockRejectedValueOnce(new Error('IndexedDB read failed'));
+    const result = await useClubStore.getState().ensureClubsReady();
+    expect(result.status).toBe('unavailable');
+
+    replication.getAllClubs.mockImplementation(async () => [club('mine')]);
+    const retry = await useClubStore.getState().ensureClubsReady();
+    expect(replication.sync).toHaveBeenCalledTimes(2);
+    expect(retry.status).toBe('fresh');
   });
 });

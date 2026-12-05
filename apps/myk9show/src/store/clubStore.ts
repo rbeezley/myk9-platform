@@ -127,7 +127,8 @@ export interface ClubStoreState {
   clubReadiness: ClubReadinessStatus;
 
   // Actions
-  loadClubs: () => Promise<void>;
+  /** Resolves true when it published this account's clubs, false otherwise. */
+  loadClubs: () => Promise<boolean>;
   syncClubs: () => Promise<void>;
   ensureClubsReady: (options?: {
     requestedClubId?: string | undefined;
@@ -174,7 +175,7 @@ export const useClubStore = create<ClubStoreState>()((set, get) => ({
       const replicatedClubs =
         account === null ? [] : await replicatedClubsTable.getAllClubs(account);
       // Read for an account that has since signed out: publish nothing.
-      if (epoch !== clubAccountEpoch) return;
+      if (epoch !== clubAccountEpoch) return false;
       const clubs = replicatedClubs.map(replicatedToClub);
 
       set({
@@ -182,10 +183,12 @@ export const useClubStore = create<ClubStoreState>()((set, get) => ({
         isLoading: false,
         error: null,
       });
+      return true;
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Failed to load clubs';
       logger.error('Failed to load clubs', 'clubs', {}, error as Error);
       set({ error: errorMessage, isLoading: false });
+      return false;
     }
   },
 
@@ -290,7 +293,13 @@ export const useClubStore = create<ClubStoreState>()((set, get) => ({
           .then(() => replicatedClubsTable.sync())
           .then(async result => {
             if (result.success) {
-              await get().loadClubs();
+              // Fresh only once this account's clubs are actually on screen: a
+              // failed local read after a good download is not a usable list.
+              const published = await get().loadClubs();
+              if (!published) {
+                logger.warn('Club data reload failed after refresh', 'clubs');
+                return { success: false };
+              }
               if (epoch === clubAccountEpoch) clubFreshEpoch = epoch;
             } else {
               if (clubFreshEpoch === epoch) clubFreshEpoch = null;
@@ -437,9 +446,13 @@ export function handleClubAccountChange(userId: string | null): void {
   // The first notification starts an epoch too: a read begun at boot, before
   // anyone was named, publishes nothing once the viewer is known (Codex round 4).
   if (clubAccountId !== undefined && clubAccountId === userId) return;
+  const isChange = clubAccountId !== undefined;
   clubAccountId = userId;
   clubAccountEpoch += 1;
   clubFreshEpoch = null;
+  // A returning account still owns the replica's stamp, but what it may see can
+  // have changed while it was away (a membership grant moves no updated_at).
+  if (isChange) replicatedClubsTable.requestFullSync();
   if (userId === null) {
     // Signed out: nobody's clubs to show and no account to sync for.
     useClubStore.setState({ clubs: [], clubReadiness: 'unavailable', error: null });

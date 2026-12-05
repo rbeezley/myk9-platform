@@ -150,4 +150,18 @@ describe('ReplicatedClubsTable account boundary (MYK9-2168)', () => {
     vi.spyOn(table, 'getCurrentAuthUserId').mockResolvedValue(null);
     expect(await ids(table)).toEqual([]);
   });
+
+  it('a returning account downloads in full after requestFullSync, though it still owns the stamp', async () => {
+    signIn(table, 'account-a');
+    await table.sync();
+    // While A was away it was granted a club whose updated_at did not move.
+    visibleTo['account-a']!.push({ id: 'granted', updated_at: '2025-12-01T00:00:00.000Z' });
+
+    expect((await table.sync()).operation).toBe('incremental-sync');
+    expect(await table.get('granted')).toBeNull();
+
+    table.requestFullSync();
+    expect((await table.sync()).operation).toBe('full-sync');
+    expect(await table.get('granted')).not.toBeNull();
+  });
 });

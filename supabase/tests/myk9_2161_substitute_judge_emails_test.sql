@@ -6,11 +6,11 @@
 --   C. another club's secretary and a plain user get P0002 (offer, queue, dismiss); anon has no EXECUTE
 --   D. the tap queues one ready, automatic judge_changed job per person naming the judge who left;
 --      a second tap is refused (offer resolved); a changed judge is refused with P0001
---   E. a job the sender has claimed is never changed: that person is skipped, the offer stays up,
---      and the next tap (after the lease ends) covers them
+--   E. a job the sender has claimed is never changed: that person gets a job of their own
+--      (MYK9-2347), so one tap covers everyone and the offer is done
 --   F. dismissing hides the offer for that judge only; a later judge change offers again
 --   H. remove A, the vacancy notice is SENT, then B is named: everyone is offered; a tap with one person
---      leased queues the rest, a re-tap queues only the leased one, nobody gets two substitute emails
+--      leased queues everyone (the leased one a job of their own), nobody gets two substitute emails
 --   I. a one-step swap (set_class_judge) is never offered: its automatic email already said it; tap = 0
 --   J. a second tap after the offer was resolved for the same judge answers 0, not an error
 --   K. hard-deleting the confirmed judge's person is not blocked by the departure the delete records
@@ -281,24 +281,23 @@ DECLARE
   v_class uuid := '00000000-0000-0000-0000-000002161004';
   v_sec text := '00000000-0000-0000-0000-000002161101';
 BEGIN
-  IF pg_temp.t2161_call(v_sec, 'queue', v_class) IS DISTINCT FROM '2'::jsonb THEN
-    RAISE EXCEPTION 'FAIL E.0 expected 2 queued (Ivy, Nan), got %', pg_temp.t2161_call(v_sec, 'queue', v_class);
+  IF pg_temp.t2161_call(v_sec, 'queue', v_class) IS DISTINCT FROM '3'::jsonb THEN
+    RAISE EXCEPTION 'FAIL E.0 expected 3 queued (Ada beside her claimed job, Ivy, Nan)';
   END IF;
   IF EXISTS (SELECT 1 FROM public.show_lifecycle_email_jobs j JOIN t2161_claimed c ON c.id = j.id
               WHERE j.judge_changes IS DISTINCT FROM c.judge_changes OR j.due_at IS DISTINCT FROM c.due_at) THEN
     RAISE EXCEPTION 'FAIL E.1 a claimed job was changed';
   END IF;
-  IF pg_temp.t2161_call(v_sec, 'offer', v_class) ->> 'judge_id' IS NULL THEN
-    RAISE EXCEPTION 'FAIL E.2 the offer should stay up while a claimed job was skipped';
+  IF (SELECT count(*) FROM public.show_lifecycle_email_jobs
+       WHERE step_type = 'judge_changed' AND status = 'ready' AND claimed_until IS NULL
+         AND recipient_person_id = '00000000-0000-0000-0000-000002161021'
+         AND judge_changes = jsonb_build_object(v_class::text, '00000000-0000-0000-0000-000002161051')) <> 1 THEN
+    RAISE EXCEPTION 'FAIL E.2 Ada has no job of her own naming the judge who left';
   END IF;
-  UPDATE public.show_lifecycle_email_jobs SET claimed_until = now() - interval '1 minute'
-   WHERE id IN (SELECT id FROM t2161_claimed);
-  -- Ivy and Nan already have this email queued by the first tap: only Ada is left.
-  IF pg_temp.t2161_call(v_sec, 'queue', v_class) IS DISTINCT FROM '1'::jsonb
-     OR pg_temp.t2161_call(v_sec, 'offer', v_class) IS DISTINCT FROM '{}'::jsonb THEN
-    RAISE EXCEPTION 'FAIL E.3 the second tap should cover only Ada and resolve the offer';
+  IF pg_temp.t2161_call(v_sec, 'offer', v_class) IS DISTINCT FROM '{}'::jsonb THEN
+    RAISE EXCEPTION 'FAIL E.3 one tap covered everyone, so the offer should be done';
   END IF;
-  RAISE NOTICE 'PASS E a claimed job is untouched and the offer waits for another tap';
+  RAISE NOTICE 'PASS E a claimed job is untouched and its person gets a job of their own';
 END $$;
 
 -- F: dismiss hides the offer for this judge; a later change offers again.
@@ -374,27 +373,25 @@ BEGIN
      jsonb_build_object('judge_id', '00000000-0000-0000-0000-000002161052', 'recipient_count', 3) THEN
     RAISE EXCEPTION 'FAIL H.0 a sent vacancy notice must not hide the offer: %', pg_temp.t2161_call(v_sec, 'offer', v_class);
   END IF;
-  -- Tap 1: Ada and Ivy queued, Nan (leased) skipped and still offered.
-  IF pg_temp.t2161_call(v_sec, 'queue', v_class) IS DISTINCT FROM '2'::jsonb
-     OR (pg_temp.t2161_call(v_sec, 'offer', v_class) ->> 'recipient_count') IS DISTINCT FROM '1' THEN
-    RAISE EXCEPTION 'FAIL H.1 tap 1 should queue 2 and leave 1 offered, offer is %', pg_temp.t2161_call(v_sec, 'offer', v_class);
-  END IF;
-  UPDATE public.show_lifecycle_email_jobs SET status = 'sent', sent_at = now()
-   WHERE step_type = 'judge_changed' AND recipient_person_id = v_ada AND status = 'ready';
-  UPDATE public.show_lifecycle_email_jobs SET claimed_until = now() - interval '1 minute'
-   WHERE step_type = 'judge_changed' AND recipient_person_id = '00000000-0000-0000-0000-000002161024';
-  -- Tap 2: only Nan.
-  IF pg_temp.t2161_call(v_sec, 'queue', v_class) IS DISTINCT FROM '1'::jsonb
+  -- One tap: Ada, Ivy and Nan queued; Nan's leased job is left alone and she gets one of her own.
+  IF pg_temp.t2161_call(v_sec, 'queue', v_class) IS DISTINCT FROM '3'::jsonb
      OR pg_temp.t2161_call(v_sec, 'offer', v_class) IS DISTINCT FROM '{}'::jsonb THEN
-    RAISE EXCEPTION 'FAIL H.2 tap 2 should queue only Nan and resolve the offer';
+    RAISE EXCEPTION 'FAIL H.1 one tap should queue 3 and resolve the offer, offer is %', pg_temp.t2161_call(v_sec, 'offer', v_class);
+  END IF;
+  -- A second tap emails nobody.
+  IF pg_temp.t2161_call(v_sec, 'queue', v_class) IS DISTINCT FROM '0'::jsonb THEN
+    RAISE EXCEPTION 'FAIL H.2 a second tap queued more email';
   END IF;
   IF (SELECT count(*) FROM public.show_lifecycle_email_jobs
        WHERE step_type = 'judge_changed' AND recipient_person_id = v_ada
          AND id NOT IN (SELECT id FROM t2161_vacancy)) <> 1
      OR (SELECT count(*) FROM public.show_lifecycle_email_jobs
           WHERE step_type = 'judge_changed' AND recipient_person_id = '00000000-0000-0000-0000-000002161022'
+            AND id NOT IN (SELECT id FROM t2161_vacancy)) <> 1
+     OR (SELECT count(*) FROM public.show_lifecycle_email_jobs
+          WHERE step_type = 'judge_changed' AND recipient_person_id = '00000000-0000-0000-0000-000002161024'
             AND id NOT IN (SELECT id FROM t2161_vacancy)) <> 1 THEN
-    RAISE EXCEPTION 'FAIL H.3 Ada or Ivy has more than one substitute email';
+    RAISE EXCEPTION 'FAIL H.3 Ada, Ivy or Nan does not have exactly one substitute email';
   END IF;
   RAISE NOTICE 'PASS H a sent vacancy notice does not hide the offer; a re-tap emails nobody twice';
 END $$;

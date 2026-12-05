@@ -13,6 +13,7 @@ import {
   runStatusDisplay,
 } from '@/features/show-map/cockpit/cockpitClassEntries';
 import { tvNextUp } from '@/pages/TVDisplay/tvNextUp';
+import { groupEntriesByClass } from '@/services/database/tv-display/mappers';
 import type { TVEntry } from '@/pages/TVDisplay/types';
 import type { DbClass, DbEntry, DbTrial } from '@/types/database-mappings';
 import type { Show } from '@/types/show-types';
@@ -25,6 +26,7 @@ import {
 } from '@/services/replication/ReplicatedEntriesTable.mapper';
 import { transformEntry } from '@/features/at-show/atShowDataAdapter';
 import { toShowEntryQueueRow } from '@/utils/showEntryRunQueue';
+import { replicatedToEntry } from '@/store/entry-store-helpers';
 import type { ShowEntry } from '@/store/entry-store-types';
 import { sheetPositions } from '../../../../../supabase/functions/_shared/trialPacket/renderer/emergencyTrialPacket';
 import type { PacketReportEntry } from '../../../../../supabase/functions/_shared/trialPacket/renderer/types';
@@ -204,16 +206,18 @@ describe('one run-order rule on every surface (MYK9-2630)', () => {
         runOrder: row.runOrder,
       })) as ReportEntry[]
     ).map(entry => entry.armband);
-    const tv = tvNextUp(
-      RUNNERS.map(row => ({
-        id: `entry-${row.armband}`,
-        armband: String(row.armband),
-        runOrder: row.runOrder,
-        isInRing: false,
-        isScored: false,
-      })) as TVEntry[],
-      RUNNERS.length
-    ).map(entry => entry.armband);
+    // The board's own path: the data layer groups and orders a class, the card takes the next few.
+    const tvRows = RUNNERS.map(row => ({
+      id: `entry-${row.armband}`,
+      armband: String(row.armband),
+      runOrder: row.runOrder,
+      isInRing: false,
+      isScored: false,
+    })) as TVEntry[];
+    const tvClass =
+      groupEntriesByClass(tvRows, new Map(tvRows.map(row => [row.id, 'class-1']))).get('class-1') ??
+      [];
+    const tv = tvNextUp(tvClass, RUNNERS.length).map(entry => entry.armband);
     const queue = RUNNERS.map((row): RunQueueEntry => ({
       id: `entry-${row.armband}`,
       armband: row.armband,
@@ -257,16 +261,31 @@ describe('one run-order rule on every surface (MYK9-2630)', () => {
         awaitingRegistrationNumber: row === held,
       } as ReplicatedEntry);
       expect(isInQueue(replicated), `replicated ${row.armband}`).toBe(inLine);
-      // The notification read carries no held flag (the server's places leave held dogs out).
-      if (row === held) continue;
+      // MYK9-2772: the notification read and the exhibitor's entry store carry the held flag too.
       const notification = queueCheckInStatus({
         id: String(db.id),
         entry_status: String(db.entry_status),
         check_in_status: String(db.check_in_status),
         result_status: String(db.result_status),
         is_scored: db.is_scored === true,
+        awaiting_registration_number: row === held,
       } as NotificationEntryRow);
       expect(notification !== 'pulled', `notification ${row.armband}`).toBe(inLine);
+      const exhibitor = toShowEntryQueueRow(
+        replicatedToEntry({
+          id: String(db.id),
+          armband: String(row.armband),
+          runOrder: row.runOrder,
+          entryStatus: String(db.entry_status),
+          checkInStatus: String(db.check_in_status),
+          resultStatus: String(db.result_status),
+          isScored: db.is_scored === true,
+          awaitingRegistrationNumber: row === held,
+        } as ReplicatedEntry)
+      );
+      // An unscored recorded result does not reach the exhibitor's list yet (MYK9-2786).
+      if (row.result && !row.scored) continue;
+      expect(isInQueue(exhibitor), `exhibitor ${row.armband}`).toBe(inLine);
     }
     // Show Desk: places for exactly the dogs in line, none for a dog with a reason not to run.
     expect(

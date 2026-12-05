@@ -46,6 +46,16 @@ describe('transformEntry notRunningReason (MYK9-1940)', () => {
     expect(entry.notRunningReason).toBe(reason);
   });
 
+  // Codex review of e564b364b: a recorded Absent result reads Absent here, as on Show Desk and paper.
+  it.each(['checked-in', 'pulled'])('a recorded Absent result with check-in %s reads absent', c => {
+    const entry = row({
+      entry_status: 'confirmed',
+      check_in_status: c as ReplicatedEntry['check_in_status'],
+      result_status: 'absent',
+    });
+    expect(entry.notRunningReason).toBe('absent');
+  });
+
   it('gives a running dog no reason', () => {
     expect(row({ entry_status: 'confirmed', check_in_status: 'at-gate' }).notRunningReason).toBe(
       undefined

@@ -192,6 +192,27 @@ function methodCents(row: FormMoneyRow): Partial<Record<FormMoneyMethodKey, numb
   return out;
 }
 
+export interface FormMethodPart {
+  label: string;
+  /** Net dollars; null for "Marked paid online", which records no amount. */
+  net: number | null;
+}
+
+/**
+ * One form's method detail, from the same buckets as the show's breakdown, so a form's lines
+ * add up to its footer's net the way the breakdown adds up to the show's (Codex 4869 r1).
+ */
+export function formMethodDetail(row: FormMoneyRow): FormMethodPart[] {
+  const cents = methodCents(row);
+  return METHOD_ORDER.flatMap((key): FormMethodPart[] => {
+    if (key === 'marked_paid_online') {
+      return row.markedPaidOnline ? [{ label: METHOD_LABELS[key], net: null }] : [];
+    }
+    const value = cents[key];
+    return value === undefined ? [] : [{ label: METHOD_LABELS[key], net: value / 100 }];
+  });
+}
+
 /**
  * The Payment Method Breakdown. Every bucket's net sums to the show's net
  * (`buildFormMoneySummary(...).net`), except "Marked paid online", which has no amount.

@@ -145,24 +145,6 @@ export interface PaymentMethodSelectorProps {
   show?: GuardShow | undefined;
 }
 
-/** Props for the SecretaryPaymentManagement sub-component. */
-export interface SecretaryPaymentManagementProps {
-  /** The effective payment method, so the card can show which shortcut is on. */
-  paymentMethod: PaymentMethod | '';
-  /** The Payment Method list's own handler: one way to record a payment. */
-  onPaymentMethodChange: (method: PaymentMethod) => void;
-  /**
-   * MYK9-2520: may this person record money taken at the desk? The server refuses
-   * "Paid by cash or check" from anyone else, so the shortcut is not offered.
-   */
-  allowDeskPayment?: boolean | undefined;
-  /**
-   * MYK9-2634: the show this entry is for. Every staff permission below is checked
-   * against it (held in its club or on it), so a code from another club shows nothing.
-   */
-  show?: GuardShow | undefined;
-}
-
 /** Shared payment messaging for the wizard's Stripe handoff. */
 export const PAYMENT_MESSAGES = {
   CARD_CHECKOUT_REDIRECT:

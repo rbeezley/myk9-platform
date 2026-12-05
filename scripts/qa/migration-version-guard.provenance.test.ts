@@ -86,6 +86,49 @@ describe('migration provenance through real git trees', () => {
       /20260905000100.*competing.*20260905000100_new.sql/
     );
   });
+  it("allows a stacked branch that carries the parent PR's migration, in both directions", () => {
+    const f = fixture();
+    const next = 'supabase/migrations/20260905000100_new.sql';
+    f.commit('SELECT 3;\n', next);
+    f.git('switch', '-qc', 'child', 'refs/remotes/origin/main');
+    f.commit('SELECT 4;\n', 'supabase/migrations/20260905000200_child.sql');
+    f.git('merge', '-q', '--no-edit', 'feature');
+    f.git('switch', '-q', 'feature');
+    expect(f.check('0', [next])).toEqual([]);
+    f.git('switch', '-q', 'child');
+    expect(f.check('0', [next], { GITHUB_HEAD_REF: 'child' })).toEqual([]);
+  });
+  it('allows a stacked branch when parent and child each fix the header afterwards', () => {
+    const f = fixture();
+    const next = 'supabase/migrations/20260905000100_new.sql';
+    f.commit('SELECT 3;\n', next);
+    f.git('switch', '-qc', 'child');
+    f.commit('-- child header\nSELECT 3;\n', next);
+    f.git('switch', '-q', 'feature');
+    f.commit('-- parent header\nSELECT 3;\n', next);
+    expect(f.check('0', [next])).toEqual([]);
+    f.git('switch', '-q', 'child');
+    expect(f.check('0', [next], { GITHUB_HEAD_REF: 'child' })).toEqual([]);
+  });
+  it('rejects an identical body at the same path committed independently', () => {
+    const f = fixture();
+    const next = 'supabase/migrations/20260905000100_new.sql';
+    f.git('switch', '-qc', 'twin');
+    f.commit('twin\n', 'twin.txt');
+    f.commit('SELECT 3;\n', next);
+    f.git('switch', '-q', 'feature');
+    f.commit('SELECT 3;\n', next);
+    expect(f.check('0', [next]).join('\n')).toMatch(/20260905000100.*conflicts with.*twin/);
+  });
+  it('rejects a stacked branch that changed the inherited migration body', () => {
+    const f = fixture();
+    const next = 'supabase/migrations/20260905000100_new.sql';
+    f.commit('SELECT 3;\n', next);
+    f.git('switch', '-qc', 'child');
+    f.commit('SELECT 33;\n', next);
+    f.git('switch', '-q', 'feature');
+    expect(f.check('0', [next]).join('\n')).toMatch(/20260905000100.*conflicts with.*child/);
+  });
   it('allows a new unapplied version but rejects a deployed unaccepted claim', () => {
     const f = fixture();
     const next = 'supabase/migrations/20260905000100_new.sql';

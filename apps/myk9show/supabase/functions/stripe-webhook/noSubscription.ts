@@ -1,3 +1,5 @@
+import { throwIfDbError, type DbError } from './transientDbError.ts';
+
 type WriteResult = PromiseLike<{ error: unknown }>;
 
 interface NoSubscriptionClient {
@@ -9,7 +11,11 @@ interface NoSubscriptionClient {
   };
 }
 
-/** Persist the existing no-subscription state before downgrading the profile. */
+/**
+ * Persist the no-subscription state before downgrading the profile. Each write
+ * that fails throws (MYK9-2436), so the webhook answers 5xx and Stripe retries;
+ * every write here is idempotent, so a retry repeats nothing harmful.
+ */
 export async function persistNoSubscription(
   supabase: NoSubscriptionClient,
   stripeCustomer: { id: string; person_id: string },
@@ -20,10 +26,10 @@ export async function persistNoSubscription(
     .from('stripe_subscriptions')
     .update({ status: 'none' })
     .eq('customer_id', stripeCustomer.id);
-  if (staleSubscriptionError) {
-    console.error('Error clearing stale subscriptions:', staleSubscriptionError);
-    return;
-  }
+  throwIfDbError(
+    staleSubscriptionError as DbError | null,
+    `Could not clear the stale subscriptions of ${stripeCustomerId}`
+  );
 
   const { error: noSubscriptionError } = await supabase.from('stripe_subscriptions').upsert(
     {
@@ -36,17 +42,21 @@ export async function persistNoSubscription(
     }
   );
 
-  if (noSubscriptionError) {
-    console.error('Error recording missing subscription:', noSubscriptionError);
-    return;
-  }
+  throwIfDbError(
+    noSubscriptionError as DbError | null,
+    `Could not record that ${stripeCustomerId} has no subscription`
+  );
 
   // Reset exhibitor profile subscription
-  await supabase
+  const { error: profileError } = await supabase
     .from('exhibitor_profiles')
     .update({
       subscription_tier: 'free',
       subscription_expires_at: null,
     })
     .eq('person_id', stripeCustomer.person_id);
+  throwIfDbError(
+    profileError as DbError | null,
+    `Could not reset the profile tier for ${stripeCustomerId}`
+  );
 }

@@ -22,8 +22,8 @@ import {
 import { logger } from '@myk9/core';
 import { supabase } from '@/services/database/supabaseClient';
 import { fetchKeysetPages } from './keysetPager';
-import { POSTGREST_MAX_ROWS } from './postgrestMaxRows';
 import { idScanEpoch, idScanKey, markIdScanCompleted, shouldRunIdScan } from './idScanCadence';
+import { readVisibleClubIds } from './clubVisibleIds';
 import { getSyncErrorMessage, isAbortSyncError } from './syncErrorUtils';
 
 /**
@@ -121,19 +121,29 @@ export class ReplicatedClubsTable extends ReplicatedTable<ReplicatedClub> {
   // since`), so without this a pruned club would not come back until a
   // background full sync happened to run anyway (up to 24h later).
   private _forceFullSyncNext = false;
-  // Tracks the LAST sync() call's principal (the non-anonymous user id, or
-  // null for anon/signed-out), so ANY principal change — null->user
-  // (sign-in), or userA->userB (a device shared between accounts) — can
-  // force a full re-sync too. A device that pruned clubs while a prior bug
-  // let anon reads prune (or that simply cached a narrow anon view before
-  // sign-in) needs the same healing as a fresh prune. `_principalKnown`
-  // guards the first-ever call, which never counts as a "change" even
-  // though `_lastPrincipalId` starts at null (a legitimate anon value).
-  private _lastPrincipalId: string | null = null;
-  private _principalKnown = false;
-
   constructor() {
     super('clubs', { logger });
+  }
+
+  /**
+   * Rows are kept per signed-in account (MYK9-2168, using MYK9-1133): every
+   * reader sees only its own account's rows, and a sync by an account that did
+   * not stamp the replica downloads it in full. This replaces an in-memory
+   * principal check a reload lost, and keeps one account's restricted clubs
+   * (pending, member-only) away from the next account on a shared browser.
+   */
+  override usesAccountOwnedRows(): boolean {
+    return true;
+  }
+
+  /**
+   * Make the next sync a full download (MYK9-2168, Codex round 5). The clubs
+   * store calls it on every change of signed-in account: a returning account
+   * still owns the replica's stamp, but a membership granted while it was away
+   * need not move the club's `updated_at`, so an incremental pass would miss it.
+   */
+  requestFullSync(): void {
+    this._forceFullSyncNext = true;
   }
 
   /** Get the mutation ID from the last create/update operation */
@@ -196,28 +206,44 @@ export class ReplicatedClubsTable extends ReplicatedTable<ReplicatedClub> {
   async sync(_syncScopeId?: string, options?: Partial<SyncOptions>): Promise<SyncResult> {
     logger.log(`[${this.getTableName()}] Starting sync`);
 
-    // MYK9-572 round 2: read the session ONCE up front — both the
-    // anon-skip-prune decision below and the sign-in-transition force-full
-    // decision need to know it, and it must be known BEFORE the sync call so
-    // a fresh sign-in's forceFullSync actually reaches syncReplicatedTable.
+    // MYK9-572 round 4 (P1-2): a Supabase ANONYMOUS session (the at-show
+    // passcode flow) never prunes; see the reconcile block below.
     const {
       data: { session },
     } = await supabase.auth.getSession();
-    // MYK9-572 round 4 (P1-2): a Supabase ANONYMOUS session (the at-show
-    // passcode flow — see features/at-show/useOfflineReadiness.ts,
-    // dogFavoritesSync.ts) is not a signed-in principal. Treating it as one
-    // let reconcileVisibility prune this device's cached clubs down to
-    // anon-level visibility (deleting a secretary's own unauthorized club),
-    // and the boolean-only `_wasAuthenticated` this replaced never flipped
-    // back to heal on the way OUT of it either.
-    const principalId =
-      session?.user && session.user.is_anonymous !== true ? session.user.id : null;
-    const isAuthenticated = principalId !== null;
-    // Any principal change forces a full resync — see the field comment
-    // above for why, and why `_principalKnown` gates the first-ever call.
-    const principalChanged = this._principalKnown && this._lastPrincipalId !== principalId;
+    const isAuthenticated = Boolean(session?.user) && session?.user?.is_anonymous !== true;
+    // The account whose rows this sync writes and may prune (MYK9-2168). The
+    // engine captures the same account for its writes; the prune below is
+    // pinned to it, so it can never remove another account's rows.
+    const owner = await this.getCurrentAuthUserId();
+    // MYK9-2168 (Codex round 4): download only with a live session for that
+    // same account. An expired token leaves the persisted account (fine for
+    // offline reads) while the client reads as anon; a pull then would stamp
+    // the account's replica complete with only the public clubs in it.
+    if (owner === null || session?.user?.id !== owner) {
+      return {
+        tableName: this.getTableName(),
+        success: false,
+        operation: 'incremental-sync',
+        rowsAffected: 0,
+        duration: 0,
+        error: 'No live session for the signed-in account; clubs were not refreshed.',
+      };
+    }
+    // A visibility prune last pass leaves a club this account may see again
+    // (re-authorized, or membership restored) with no `updated_at` signal; the
+    // next pass downloads in full. A change of account needs no flag here: the
+    // engine downloads in full for any account that did not stamp the replica.
+    const forceFullSync = this._forceFullSyncNext;
 
-    const forceFullSync = this._forceFullSyncNext || principalChanged;
+    // An unsent club edit made before clubs kept owners is ownerless, so even its
+    // author could not read it; hand it back to the account that queued it
+    // before the download (which skips another account's dirty row) runs.
+    try {
+      await this.adoptOwnerlessRowsWithQueuedWork();
+    } catch (err) {
+      logger.warn(`[${this.getTableName()}] ownerless-row recovery skipped`, err);
+    }
 
     const adapter: SyncReplicatedTableAdapter<ClubRow, ReplicatedClub> = {
       ...this.getRowRefetchAdapter(),
@@ -249,15 +275,10 @@ export class ReplicatedClubsTable extends ReplicatedTable<ReplicatedClub> {
       return { ...result, error: getSyncErrorMessage(result.error) };
     }
 
-    // MYK9-572 round 4 (P3-4): only consume the pending-force flag and
-    // update the principal marker once the sync has actually SUCCEEDED — a
-    // failed sync must leave both exactly as they were, so the next attempt
-    // still forces a full resync instead of silently reverting to
-    // incremental against a principal change (or prune) it never healed.
+    // MYK9-572 round 4 (P3-4): only consume the pending-force flag once the
+    // sync has actually SUCCEEDED, so a failed sync still forces the next one.
     if (result.success) {
       this._forceFullSyncNext = false;
-      this._lastPrincipalId = principalId;
-      this._principalKnown = true;
     }
 
     // MYK9-572: reconcile against RLS visibility. The incremental pull above
@@ -281,13 +302,13 @@ export class ReplicatedClubsTable extends ReplicatedTable<ReplicatedClub> {
     // (UnifiedAppLayout, ClubDetailPage) runs signed in, so this only ever
     // skips the guest path — exactly the one that must not prune.
     if (result.success) {
-      if (!isAuthenticated) {
+      if (!isAuthenticated || owner === null) {
         return result;
       }
       try {
         // MYK9-1302: the count and id read run when due, not after every pass.
         const removed = shouldRunIdScan(idScanKey(this.getTableName()), { result })
-          ? await this.reconcileVisibility(new SyncCacheWriter(this, options?.signal))
+          ? await this.reconcileVisibility(new SyncCacheWriter(this, options?.signal), owner)
           : 0;
         if (removed > 0) {
           logger.log(`[${this.getTableName()}] reconcileVisibility removed ${removed} stale rows`);
@@ -319,54 +340,22 @@ export class ReplicatedClubsTable extends ReplicatedTable<ReplicatedClub> {
    * @returns number of stale rows removed.
    */
   async reconcileVisibility(
-    cache: SyncCacheWriter<ReplicatedClub> = new SyncCacheWriter(this)
+    cache: SyncCacheWriter<ReplicatedClub> = new SyncCacheWriter(this),
+    owner?: string
   ): Promise<number> {
+    // MYK9-2168: the prune removes only the rows of the account whose session
+    // read the visible ids. Settled before the read and re-checked after it, so
+    // a sign-in mid-scan never prunes one account's rows against another's ids.
+    const ownerAuthUserId = owner ?? (await this.getCurrentAuthUserId());
+    if (ownerAuthUserId === null) return 0;
     const { signal } = cache;
     const startedEpoch = idScanEpoch();
 
-    let countQuery = supabase.from('clubs').select('id', { count: 'exact', head: true });
-    if (signal) countQuery = countQuery.abortSignal(signal);
-    const { count, error: countError } = await countQuery.is('deleted_at', null);
-    if (countError || count == null) {
-      // Any fetch failure → prune nothing. Pruning against a partial/absent
-      // set could wipe rows that are still perfectly visible.
-      return 0;
-    }
+    const liveIds = await readVisibleClubIds(this.getTableName(), signal);
+    if (liveIds === null) return 0;
 
-    // MYK9-2252: the visible ids are paged by keyset on `id` until an empty page,
-    // so a set past one response (or a hosted max_rows below 1,000) is read whole.
-    const liveIds = new Set<string>();
-    let lastId: string | undefined;
-    for (;;) {
-      let idsQuery = supabase.from('clubs').select('id');
-      if (signal) idsQuery = idsQuery.abortSignal(signal);
-      idsQuery = idsQuery.is('deleted_at', null);
-      if (lastId !== undefined) idsQuery = idsQuery.gt('id', lastId);
-      const { data, error } = await idsQuery
-        .order('id', { ascending: true })
-        .limit(POSTGREST_MAX_ROWS);
-      if (error || !data) return 0;
-      if (data.length === 0) break;
-      for (const row of data) liveIds.add(String((row as { id: string }).id));
-      const pageLastId = String((data[data.length - 1] as { id: string }).id);
-      // A page ending on the id the cursor already sits on means the server ignored it;
-      // the count check below then refuses to prune against whatever was read.
-      if (pageLastId === lastId) break;
-      lastId = pageLastId;
-    }
-
-    // A set smaller than the server's count is partial: pruning against it would
-    // wipe every still-visible club that was not read. (Clubs added during the read
-    // only make the set larger, which is safe.) The count column is named, never
-    // `*`: see the count-column LESSON (docs/lessons/README.md#postgrest-count-column).
-    if (liveIds.size < count) {
-      logger.warn(
-        `[${this.getTableName()}] reconcileVisibility: read ${liveIds.size} of ${count} ids, skipping prune`
-      );
-      return 0;
-    }
-
-    const removed = await cache.removeStale(liveIds);
+    if ((await this.getCurrentAuthUserId()) !== ownerAuthUserId) return 0;
+    const removed = await cache.removeStale(liveIds, { ownerAuthUserId });
     if (!cache.aborted) markIdScanCompleted(idScanKey(this.getTableName()), startedEpoch);
     return removed;
   }
@@ -380,11 +369,24 @@ export class ReplicatedClubsTable extends ReplicatedTable<ReplicatedClub> {
   }
 
   /**
-   * Get all clubs sorted by name
+   * Get all clubs sorted by name: the signed-in account's, or `ownerAuthUserId`'s
    */
-  async getAllClubs(): Promise<ReplicatedClub[]> {
-    const allClubs = await this.getAllOrThrow();
+  async getAllClubs(ownerAuthUserId?: string): Promise<ReplicatedClub[]> {
+    // MYK9-2168: a caller that knows whom it shows clubs to names that account,
+    // so the read never follows another tab's sign-in to a different account.
+    const allClubs =
+      ownerAuthUserId === undefined
+        ? await this.getAllOrThrow()
+        : await this.ownedRowsOrThrow(ownerAuthUserId);
     return allClubs.sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  private async ownedRowsOrThrow(ownerAuthUserId: string): Promise<ReplicatedClub[]> {
+    const result = await this.getAllWithStatusOwnedBy(ownerAuthUserId);
+    if (!result.ok) {
+      throw result.error instanceof Error ? result.error : new Error('Saved clubs unreadable');
+    }
+    return result.rows;
   }
 
   /**

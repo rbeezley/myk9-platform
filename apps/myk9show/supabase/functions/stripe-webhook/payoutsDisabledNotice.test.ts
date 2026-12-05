@@ -221,6 +221,7 @@ describe('notifyPayoutsTurnedOff', () => {
     );
     expect(db.accountFilters).toEqual([
       ['stripe_account_id', 'acct_test_1'],
+      ['livemode', true],
       ['payouts_enabled', true],
     ]);
 

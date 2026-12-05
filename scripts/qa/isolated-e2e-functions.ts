@@ -19,6 +19,7 @@ import {
   appendFileSync,
   cpSync,
   existsSync,
+  mkdirSync,
   readFileSync,
   readdirSync,
   statSync,
@@ -49,7 +50,57 @@ export const ISOLATED_FUNCTION_SECRETS = {
   STRIPE_WEBHOOK_SECRET: 'whsec_isolated_e2e_local_only',
   STRIPE_CONNECT_WEBHOOK_SECRET: 'whsec_isolated_e2e_connect_local_only',
   SENTRY_ENVIRONMENT: 'isolated-e2e',
+  // MYK9-2779: every email goes to the local Resend stub below, never to Resend. Without a key
+  // the senders record `email_not_configured`, and the payment-link receipt then answers 5xx by
+  // design, so the wait-list paid claim could never settle here. `kong` is the gateway's name
+  // inside the stack's Docker network (the edge runtime's own SUPABASE_URL is http://kong:8000).
+  RESEND_API_KEY: 're_isolated_e2e_stub_only',
+  RESEND_EMAILS_URL: 'http://kong:8000/functions/v1/isolated-e2e-resend-stub/emails',
 } as const;
+
+/** The stub's function name; staged only on the throwaway isolated stack, never committed. */
+export const RESEND_STUB_FUNCTION = 'isolated-e2e-resend-stub';
+
+/**
+ * MYK9-2779: answers the two Resend calls the functions make, in Resend's shapes: `POST /emails`
+ * with `{ id }`, `POST /emails/batch` with `{ data: [{ id }] }`, one id per message. It checks the
+ * bearer key, and that each message is one Resend would accept (a `from`, at least one non-empty
+ * `to`, a `subject`, and an `html` or `text` body; a batch of 1 to 100 of them), answering 401 or
+ * 422 otherwise as Resend does. So a sender that drops its key, recipient or content still fails
+ * here, and a stamped receipt still means a sendable message. It sends nothing.
+ */
+export const RESEND_STUB_SOURCE = `// Staged by scripts/qa/isolated-e2e-functions.ts (MYK9-2779). Test-only; never deployed.
+const filled = value => typeof value === 'string' && value.trim() !== '';
+const sendable = message =>
+  message !== null &&
+  typeof message === 'object' &&
+  filled(message.from) &&
+  (filled(message.to) ||
+    (Array.isArray(message.to) && message.to.length > 0 && message.to.every(filled))) &&
+  filled(message.subject) &&
+  (filled(message.html) || filled(message.text));
+const invalid = () =>
+  Response.json({ name: 'validation_error', message: 'unsendable message' }, { status: 422 });
+
+Deno.serve(async req => {
+  if (req.method !== 'POST') return Response.json({ message: 'method not allowed' }, { status: 405 });
+  if (req.headers.get('Authorization') !== \`Bearer \${Deno.env.get('RESEND_API_KEY')}\`) {
+    return Response.json({ message: 'invalid api key' }, { status: 401 });
+  }
+  const path = new URL(req.url).pathname;
+  const body = await req.json().catch(() => null);
+  if (path.endsWith('/emails/batch')) {
+    if (!Array.isArray(body) || body.length === 0 || body.length > 100 || !body.every(sendable)) {
+      return invalid();
+    }
+    return Response.json({ data: body.map(() => ({ id: crypto.randomUUID() })) });
+  }
+  if (path.endsWith('/emails')) {
+    return sendable(body) ? Response.json({ id: crypto.randomUUID() }) : invalid();
+  }
+  return Response.json({ message: 'not found' }, { status: 404 });
+});
+`;
 
 const STRIPE_TEST_KEY_PREFIX = 'sk_test_';
 
@@ -173,7 +224,8 @@ export function functionSecretsEnvFile(env: NodeJS.ProcessEnv = {}): string {
 }
 
 /**
- * Copies the app's functions into the root tree, writes the test-only `functions/.env`, and turns
+ * Copies the app's functions into the root tree, adds the Resend stub, writes the test-only
+ * `functions/.env`, and turns
  * off gateway JWT verification for every served function, as production's deploy does.
  * Refuses outside CI unless explicitly allowed, because it writes into the checkout.
  */
@@ -192,6 +244,11 @@ export function stageAppEdgeFunctions(
   const plan = planAppFunctionStaging(repoRoot);
   const rootDir = join(repoRoot, ROOT_FUNCTIONS_DIR);
   const appDir = join(repoRoot, APP_FUNCTIONS_DIR);
+  if ([rootDir, appDir].some(dir => existsSync(join(dir, RESEND_STUB_FUNCTION)))) {
+    throw new Error(
+      `A real function is named ${RESEND_STUB_FUNCTION}; refusing to stage the stub.`
+    );
+  }
   for (const name of plan.functionDirs) {
     cpSync(join(appDir, name), join(rootDir, name), {
       recursive: true,
@@ -205,6 +262,8 @@ export function stageAppEdgeFunctions(
       errorOnExist: true,
     });
   }
+  mkdirSync(join(rootDir, RESEND_STUB_FUNCTION));
+  writeFileSync(join(rootDir, RESEND_STUB_FUNCTION, 'index.ts'), RESEND_STUB_SOURCE, 'utf8');
   writeFileSync(join(rootDir, '.env'), secretsFile, 'utf8');
   const configPath = join(repoRoot, SUPABASE_CONFIG_FILE);
   const served = listDirs(rootDir).filter(name => name !== SHARED_DIR);

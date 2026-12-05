@@ -98,6 +98,18 @@ describe('migration provenance through real git trees', () => {
     f.git('switch', '-q', 'child');
     expect(f.check('0', [next], { GITHUB_HEAD_REF: 'child' })).toEqual([]);
   });
+  it('allows a stacked branch when parent and child each fix the header afterwards', () => {
+    const f = fixture();
+    const next = 'supabase/migrations/20260905000100_new.sql';
+    f.commit('SELECT 3;\n', next);
+    f.git('switch', '-qc', 'child');
+    f.commit('-- child header\nSELECT 3;\n', next);
+    f.git('switch', '-q', 'feature');
+    f.commit('-- parent header\nSELECT 3;\n', next);
+    expect(f.check('0', [next])).toEqual([]);
+    f.git('switch', '-q', 'child');
+    expect(f.check('0', [next], { GITHUB_HEAD_REF: 'child' })).toEqual([]);
+  });
   it('rejects an identical body at the same path committed independently', () => {
     const f = fixture();
     const next = 'supabase/migrations/20260905000100_new.sql';

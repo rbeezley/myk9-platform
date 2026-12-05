@@ -45,10 +45,25 @@ export function runGuard(files: string[], options: GuardOptions = {}): string[] 
   const same = (a: string, b: string, path: string) =>
     migrationBody(source(a, path)) === migrationBody(source(b, path));
   // A stacked PR carries its parent's migration through a merge: the copy is
-  // inherited when the commit that last wrote it on one ref is in the other's
-  // history. A failed check (unrelated histories) counts as not inherited.
-  const lastWrite = (ref: string, path: string) => git('log', '-1', '--format=%H', ref, '--', path);
-  const isAncestor = (commit: string, ref: string) => {
+  // inherited when the commit that introduced its current SQL on one ref is in
+  // the other's history. Header-only edits are skipped, so a later header fix on
+  // either side keeps the link. A failed check counts as not inherited.
+  const bodyOrigin = (ref: string, path: string) => {
+    const body = migrationBody(source(ref, path));
+    const writes = git('log', '--format=%H', ref, '--', path).split('\n').filter(Boolean);
+    let origin = writes[0];
+    for (const commit of writes.slice(1)) {
+      try {
+        if (migrationBody(source(commit, path)) !== body) break;
+      } catch {
+        break;
+      }
+      origin = commit;
+    }
+    return origin;
+  };
+  const isAncestor = (commit: string | undefined, ref: string) => {
+    if (!commit) return false;
     try {
       git('merge-base', '--is-ancestor', commit, ref);
       return true;
@@ -56,8 +71,8 @@ export function runGuard(files: string[], options: GuardOptions = {}): string[] 
       return false;
     }
   };
-  const sharesWrite = (ref: string, path: string) =>
-    isAncestor(lastWrite(ref, path), 'HEAD') || isAncestor(lastWrite('HEAD', path), ref);
+  const sharesOrigin = (ref: string, path: string) =>
+    isAncestor(bodyOrigin(ref, path), 'HEAD') || isAncestor(bodyOrigin('HEAD', path), ref);
   const versions = changedMigrationVersions(files);
   if (!versions.length) return [];
   // Missing main or base provenance is a hard error, never an allow fallback.
@@ -107,7 +122,7 @@ export function runGuard(files: string[], options: GuardOptions = {}): string[] 
             same('HEAD', other.ref, path) &&
             (accepted ||
               (baseFiles.includes(path) && same('HEAD', base, path)) ||
-              sharesWrite(other.ref, path));
+              sharesOrigin(other.ref, path));
           if (!inherited)
             errors.push(
               `migration version ${version} conflicts with ${other.ref}: ${otherPath} (candidate ${path})`

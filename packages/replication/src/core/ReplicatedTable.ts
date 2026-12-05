@@ -67,6 +67,7 @@ import type { ScopeStampDirective } from './scopeStamp';
 import { isConflictSurfacingEnabled } from '../conflictConfig';
 import { evictCleanCacheRows, withQuotaEviction } from '../quota-eviction';
 import { putRowAndMutation, type QueuedWrite } from './putRowAndMutation';
+import { adoptOwnerlessRowsWithQueuedWork } from './adoptOwnerlessRows';
 import { writeAndQueue, type WriteAndQueueResult } from './writeAndQueue';
 import { changedColumnsPayload, type ChangedColumnsInput } from './changedColumns';
 import type { SyncDeleteAuthority } from './syncDeleteAuthority';
@@ -780,7 +781,11 @@ export abstract class ReplicatedTable<T extends { id: string }> {
     queued?: QueuedWrite
   ): Promise<{ result: ReplicatedSetResult; revision: number | undefined }> {
     const attempt: SetAttempt = { rowExisted: false };
-    const ownerAuthUserId = await this.rowOwnerFor();
+    // A queued edit's row belongs to the account its mutation was stamped with,
+    // not whoever is signed in when the row is written: another tab can switch
+    // accounts in between, and the edit's upload is held for its author
+    // (MYK9-2168, Codex round 2).
+    const ownerAuthUserId = await this.rowOwnerFor(queued?.mutation.authUserId);
     const result = await withQuotaEviction(
       () =>
         this.setOnce(
@@ -1623,6 +1628,32 @@ export abstract class ReplicatedTable<T extends { id: string }> {
 
   protected async notifyListeners(): Promise<void> {
     return this.cacheManager.notifyListeners();
+  }
+
+  /**
+   * Recover OWNERLESS rows this account has unsent work on, after the table
+   * starts keeping owners (see {@link adoptOwnerlessRowsWithQueuedWork}). Safe to
+   * call on every sync: a row already owned is never touched. A no-op on a table
+   * that keeps no owners, with no manager, or with no settled account.
+   */
+  async adoptOwnerlessRowsWithQueuedWork(): Promise<number> {
+    const manager = this.mutationManager;
+    if (!this.usesAccountOwnedRows() || !manager) return 0;
+    const owner = await this.getCurrentAuthUserId();
+    if (owner === null) return 0;
+    const queued = [
+      ...(await manager.getPendingMutationsForTable(this.tableName)),
+      ...(await manager.getFailedMutations()),
+    ].filter(m => m.tableName === this.tableName && m.authUserId === owner);
+    if (queued.length === 0) return 0;
+    const adopted = await adoptOwnerlessRowsWithQueuedWork(
+      await this.init(),
+      this.tableName,
+      owner,
+      queued.map(m => String(m.rowId))
+    );
+    if (adopted > 0) await this.notifyListeners();
+    return adopted;
   }
 
   /**

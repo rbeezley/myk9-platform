@@ -254,6 +254,12 @@ export const useClubStore = create<ClubStoreState>()((set, get) => ({
     }
 
     const cachedClubs = get().clubs;
+    // Known signed out: a signed-out reader sees no rows, and a sync with no
+    // account is refused, so settle here instead of logging a failed refresh.
+    if (clubAccountId === null) {
+      set({ clubReadiness: 'unavailable' });
+      return { status: 'unavailable', clubs: cachedClubs };
+    }
     if (!isOnline()) {
       const status = cachedClubs.length > 0 ? 'offline' : 'unavailable';
       set({ clubReadiness: status });
@@ -415,17 +421,21 @@ export function handleClubAccountChange(userId: string | null): void {
   clubAccountId = userId;
   clubAccountEpoch += 1;
   clubFreshEpoch = null;
+  if (userId === null) {
+    // Signed out: nobody's clubs to show and no account to sync for.
+    useClubStore.setState({ clubs: [], clubReadiness: 'unavailable', error: null });
+    return;
+  }
   useClubStore.setState({ clubs: [], clubReadiness: 'loading', error: null });
   // Deferred: the refresh reads the session, and a Supabase call made inside an
   // auth notification can wait on the lock that notification holds.
   setTimeout(() => void useClubStore.getState().ensureClubsReady(), 0);
 }
 
-// Optional chaining: a test that mocks the client without auth events loads
-// this module too.
 // The same identity AuthContext renders: only SIGNED_OUT ends a session, and a
 // null session on any other event (an offline refresh) keeps the persisted user
-// (MYK9-1992), so an offline token refresh never empties the list.
+// (MYK9-1992), so an offline token refresh never empties the list. Optional
+// chaining: a test that mocks the client without auth events loads this module.
 supabase.auth?.onAuthStateChange?.((event, session) => {
   handleClubAccountChange(resolveSessionUser(event, session)?.id ?? null);
 });

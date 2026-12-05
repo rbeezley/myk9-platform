@@ -113,4 +113,17 @@ describe('clubStore account boundary (MYK9-2168)', () => {
     expect(clubIds()).toEqual(['mine']);
     expect(useClubStore.getState().clubReadiness).toBe('fresh');
   });
+
+  it('signing out settles readiness locally and starts no sync', async () => {
+    await useClubStore.getState().ensureClubsReady();
+    replication.sync.mockClear();
+
+    handleClubAccountChange(null);
+    expect(clubIds()).toEqual([]);
+    expect(useClubStore.getState().clubReadiness).toBe('unavailable');
+    const result = await useClubStore.getState().ensureClubsReady({ force: true });
+    expect(result.status).toBe('unavailable');
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(replication.sync).not.toHaveBeenCalled();
+  });
 });

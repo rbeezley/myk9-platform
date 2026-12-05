@@ -212,6 +212,15 @@ export class ReplicatedClubsTable extends ReplicatedTable<ReplicatedClub> {
     // engine downloads in full for any account that did not stamp the replica.
     const forceFullSync = this._forceFullSyncNext;
 
+    // An unsent club edit made before clubs kept owners is ownerless, so even its
+    // author could not read it; hand it back to the account that queued it
+    // before the download (which skips another account's dirty row) runs.
+    try {
+      await this.adoptOwnerlessRowsWithQueuedWork();
+    } catch (err) {
+      logger.warn(`[${this.getTableName()}] ownerless-row recovery skipped`, err);
+    }
+
     const adapter: SyncReplicatedTableAdapter<ClubRow, ReplicatedClub> = {
       ...this.getRowRefetchAdapter(),
       // MYK9-2252: paged by keyset on (updated_at, id) until an empty page. One

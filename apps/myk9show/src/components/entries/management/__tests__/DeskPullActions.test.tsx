@@ -4,8 +4,15 @@ import { render } from '@/test/utils/testUtils';
 import { EntryStatus, PaymentStatus } from '@/types/show-registration-types';
 import type { EntryManagementEntry } from '@/types/entry-management-types';
 import { PullReconciliationActions } from '../PullReconciliationActions';
+import { useState } from 'react';
 import { QueryClient } from '@tanstack/react-query';
-import { MOVED_UP_REFUND_NOTE, NOT_ON_FORM_YET } from '../DeskPullActions';
+import { useEnrollmentLedgerActions } from '@/hooks/useEnrollmentLedgerActions';
+import {
+  MOVED_UP_REFUND_NOTE,
+  NOT_ON_FORM_YET,
+  SECRETARY_RECORDS_REFUNDS,
+} from '../DeskPullActions';
+import { DeskRefundLedgerContext } from '../deskRefundLedgerContext';
 
 const recordEntryDeskRefund = vi.hoisted(() => vi.fn());
 vi.mock('@/features/payments/recordEntryDeskRefund', async importOriginal => ({
@@ -62,18 +69,74 @@ function rosie(overrides: Partial<EntryManagementEntry> = {}): EntryManagementEn
   };
 }
 
-function renderRow(entry: EntryManagementEntry) {
+/**
+ * The Pulls row as Entry Management mounts it: the page's entries in state, its real form ledger,
+ * and the context Pulls records through. The row re-renders from the page's entries, so what it
+ * shows after a refund is the server's answer applied, never a reload.
+ */
+function Harness({
+  initial,
+  canRecordPayments,
+  onResolved,
+  onOpenRefund,
+}: {
+  initial: EntryManagementEntry;
+  canRecordPayments: boolean | undefined;
+  onResolved: () => void;
+  onOpenRefund: (entry: EntryManagementEntry) => void;
+}) {
+  const [entries, setEntries] = useState([initial]);
+  const ledger = useEnrollmentLedgerActions({ setEntries, showTimeZone: 'America/Chicago' });
+  const entry = entries[0]!;
+  return (
+    <DeskRefundLedgerContext.Provider
+      value={{ recordClassRefund: ledger.recordClassRefund, canRecordPayments }}
+    >
+      <PullReconciliationActions
+        entry={entry}
+        onOpenRefund={onOpenRefund}
+        onResolved={onResolved}
+      />
+    </DeskRefundLedgerContext.Provider>
+  );
+}
+
+function renderRow(
+  entry: EntryManagementEntry,
+  options: { canRecordPayments: boolean | undefined } = { canRecordPayments: true }
+) {
+  const { canRecordPayments } = options;
   const onResolved = vi.fn();
   const onOpenRefund = vi.fn();
   const view = render(
-    <PullReconciliationActions entry={entry} onOpenRefund={onOpenRefund} onResolved={onResolved} />
+    <Harness
+      initial={entry}
+      canRecordPayments={canRecordPayments}
+      onResolved={onResolved}
+      onOpenRefund={onOpenRefund}
+    />
   );
   return { ...view, onResolved, onOpenRefund };
 }
 
+// The server's answer to Rosie's class refund: the form part-refunded, Rosie's class refunded.
+const RECORDED = {
+  id: 'form-rosie',
+  payment_status: 'partial_refund',
+  paid_amount: 60,
+  payment_reference: null,
+  refund_amount: 30,
+  refund_notes: 'Check 1042 mailed',
+  refunded_at: '2026-12-05T15:00:00Z',
+  entries: [
+    { id: 'rosie-1', payment_status: 'refunded' },
+    { id: 'rosie-2', payment_status: 'paid' },
+  ],
+};
+
 describe('Pulls desk-paid row (MYK9-2736)', () => {
   beforeEach(() => {
-    recordEntryDeskRefund.mockReset().mockResolvedValue(undefined);
+    recordEntryDeskRefund.mockReset().mockResolvedValue(RECORDED);
     denyPullRefundDecision.mockReset().mockResolvedValue(undefined);
     toast.success.mockReset();
     toast.error.mockReset();
@@ -86,7 +149,7 @@ describe('Pulls desk-paid row (MYK9-2736)', () => {
     await user.type(screen.getByLabelText(/Note/), 'Check 1042 mailed');
     await user.click(screen.getByRole('button', { name: 'Record refund' }));
 
-    await waitFor(() => expect(onResolved).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Refund recorded'));
     expect(recordEntryDeskRefund).toHaveBeenCalledTimes(1);
     expect(recordEntryDeskRefund).toHaveBeenCalledWith({
       entryId: 'rosie-1',
@@ -94,33 +157,62 @@ describe('Pulls desk-paid row (MYK9-2736)', () => {
       method: 'check',
       note: 'Check 1042 mailed',
     });
-    // The card refund dialog (Stripe) is never opened from a desk row.
+    // The card refund dialog (Stripe) is never opened from a desk row, and nothing reloads.
     expect(onOpenRefund).not.toHaveBeenCalled();
+    expect(onResolved).not.toHaveBeenCalled();
   });
 
-  it('refreshes the form ledger after the refund is recorded', async () => {
+  it("shows the server's answer at once: the class refunded, never offered again, no reload", async () => {
+    // Codex 4877 r2: a reload from the device's copy could still say paid and offer it again.
     const invalidate = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
     const { user, onResolved } = renderRow(rosie());
     await user.click(screen.getByRole('button', { name: 'Record refund' }));
     await user.click(screen.getByRole('button', { name: 'Record refund' }));
-    await waitFor(() => expect(onResolved).toHaveBeenCalledTimes(1));
+
+    expect(
+      await screen.findByText('Refund recorded', { selector: 'div,span' })
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Record refund' })).not.toBeInTheDocument();
+    expect(onResolved).not.toHaveBeenCalled();
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['show-payments'] });
     invalidate.mockRestore();
   });
 
-  it('says why when the server refuses the refund', async () => {
+  it('says why when the server refuses the refund, and keeps the class offered', async () => {
     recordEntryDeskRefund.mockRejectedValue({
       code: '22023',
       hint: 'already_decided',
       message: 'x',
     });
-    const { user, onResolved } = renderRow(rosie());
+    const { user } = renderRow(rosie());
     await user.click(screen.getByRole('button', { name: 'Record refund' }));
     await user.click(screen.getByRole('button', { name: 'Record refund' }));
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith('"No refund" is already recorded for this class.')
     );
-    expect(onResolved).not.toHaveBeenCalled();
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it('tells a caller without the payment right why, and offers only No refund', async () => {
+    // Codex 4877 r2: a club admin may decide "No refund" but may not record money.
+    const { unmount } = renderRow(rosie(), { canRecordPayments: false });
+    expect(screen.queryByRole('button', { name: 'Record refund' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'No refund' })).toBeEnabled();
+    expect(screen.getByText(SECRETARY_RECORDS_REFUNDS)).toBeInTheDocument();
+    unmount();
+
+    renderRow(rosie(), { canRecordPayments: undefined });
+    expect(screen.getByRole('button', { name: 'Record refund' })).toBeDisabled();
+  });
+
+  it('words a server-side permission refusal, not "try again"', async () => {
+    recordEntryDeskRefund.mockRejectedValue({ code: '42501', message: 'not authorized' });
+    const { user } = renderRow(rosie());
+    await user.click(screen.getByRole('button', { name: 'Record refund' }));
+    await user.click(screen.getByRole('button', { name: 'Record refund' }));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/Only the show secretary/))
+    );
   });
 
   it('records No refund with the typed reason', async () => {

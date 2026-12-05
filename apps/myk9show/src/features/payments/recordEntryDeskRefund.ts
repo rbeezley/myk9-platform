@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import { isRefundDecisionRpcMissing } from './denyPullRefundDecision';
+import type { RecordedEnrollmentPayment } from './showPaymentLedger';
 
 export type DeskRefundMethod = 'cash' | 'check';
 
@@ -14,14 +15,18 @@ export async function recordEntryDeskRefund(input: {
   amount: number;
   method: DeskRefundMethod;
   note: string;
-}): Promise<void> {
-  const { error } = await supabase.rpc('record_entry_desk_refund', {
+}): Promise<RecordedEnrollmentPayment> {
+  const { data, error } = await supabase.rpc('record_entry_desk_refund', {
     p_entry_id: input.entryId,
     p_amount: input.amount,
     p_method: input.method,
     ...(input.note.trim() ? { p_note: input.note.trim() } : {}),
   });
   if (error) throw error;
+  if (!data) throw new Error('The refund was not confirmed.');
+  // The form and each of its entries as the server left them (the same answer as
+  // record_enrollment_payment), so the screen shows what was saved, not a stale copy.
+  return data as unknown as RecordedEnrollmentPayment;
 }
 
 /**
@@ -31,9 +36,15 @@ export async function recordEntryDeskRefund(input: {
 export const DESK_REFUND_NOT_AVAILABLE_MESSAGE =
   'This refund was not recorded: class refunds are not available on the server yet. Nothing changed. Try again after myK9Show is updated.';
 
+/** Raised before anything is written: the caller may not record money on this show. */
+export const DESK_REFUND_NOT_AUTHORIZED_MESSAGE =
+  'Refund not recorded. Only the show secretary can record a refund. You can still record "No refund".';
+
 /** What to tell the secretary when the server refuses, by the refusal's hint. */
 export function deskRefundErrorMessage(error: unknown): string {
   if (isRefundDecisionRpcMissing(error)) return DESK_REFUND_NOT_AVAILABLE_MESSAGE;
+  const code = error && typeof error === 'object' ? (error as { code?: unknown }).code : undefined;
+  if (code === '42501') return DESK_REFUND_NOT_AUTHORIZED_MESSAGE;
   const hint = error && typeof error === 'object' ? (error as { hint?: unknown }).hint : undefined;
   switch (hint) {
     case 'no_entry_form':

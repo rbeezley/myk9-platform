@@ -4,18 +4,23 @@ const rpc = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/supabase', () => ({ supabase: { rpc } }));
 
 import {
+  DESK_REFUND_NOT_AUTHORIZED_MESSAGE,
   DESK_REFUND_NOT_AVAILABLE_MESSAGE,
   deskRefundErrorMessage,
   recordEntryDeskRefund,
 } from './recordEntryDeskRefund';
 
+const ANSWER = { id: 'form-1', payment_status: 'partial_refund', entries: [] };
+
 describe('recordEntryDeskRefund (MYK9-2736)', () => {
   beforeEach(() => {
-    rpc.mockReset().mockResolvedValue({ error: null });
+    rpc.mockReset().mockResolvedValue({ data: ANSWER, error: null });
   });
 
   it('calls the one-class desk refund with the class fee, and never a Stripe function', async () => {
-    await recordEntryDeskRefund({ entryId: 'e1', amount: 30, method: 'cash', note: '  ' });
+    await expect(
+      recordEntryDeskRefund({ entryId: 'e1', amount: 30, method: 'cash', note: '  ' })
+    ).resolves.toBe(ANSWER);
     expect(rpc).toHaveBeenCalledTimes(1);
     expect(rpc).toHaveBeenCalledWith('record_entry_desk_refund', {
       p_entry_id: 'e1',
@@ -35,6 +40,7 @@ describe('recordEntryDeskRefund (MYK9-2736)', () => {
     expect(deskRefundErrorMessage({ hint: 'no_entry_form' })).toMatch(/not on an entry form/);
     expect(deskRefundErrorMessage({ hint: 'card_paid' })).toMatch(/paid by card/);
     expect(deskRefundErrorMessage({ hint: 'moved_up' })).toMatch(/moved up/);
+    expect(deskRefundErrorMessage({ code: '42501' })).toBe(DESK_REFUND_NOT_AUTHORIZED_MESSAGE);
     // The app is newer than the server: restarting cannot help, and nothing was recorded.
     expect(deskRefundErrorMessage({ code: 'PGRST202' })).toBe(DESK_REFUND_NOT_AVAILABLE_MESSAGE);
     expect(deskRefundErrorMessage(new Error('x'))).toBe(

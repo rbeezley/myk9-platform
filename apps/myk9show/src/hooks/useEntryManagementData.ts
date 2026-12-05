@@ -1,3 +1,4 @@
+import { withClassRefundAttribution } from '@/features/payments/classRefundAttribution';
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { supabase } from '@/services/database/supabaseClient';
 import { useAuthContext } from '@/hooks/useAuthContext';
@@ -393,13 +394,15 @@ export function useEntryManagementData(initialShowId?: string): UseEntryManageme
       // MYK9-639: resolve each run's money root ONCE, here, so every predicate,
       // badge, gate and total downstream reads the fee and payment the exhibitor
       // actually made rather than the money-neutral row a move-up created.
-      const transformedEntries: EntryManagementEntry[] = withEntryManagementMoneyRoots(
-        ((data || []) as SecretaryEntry[]).map(entry =>
-          mapSecretaryEntryToEntryManagementEntry(
-            entry,
-            entryCloseDate,
-            entryCloseTime,
-            entryWindowTimeZone
+      const transformedEntries: EntryManagementEntry[] = withClassRefundAttribution(
+        withEntryManagementMoneyRoots(
+          ((data || []) as SecretaryEntry[]).map(entry =>
+            mapSecretaryEntryToEntryManagementEntry(
+              entry,
+              entryCloseDate,
+              entryCloseTime,
+              entryWindowTimeZone
+            )
           )
         )
       );

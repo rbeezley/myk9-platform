@@ -8,6 +8,9 @@ import type { EntryManagementEntry } from '@/types/entry-management-types';
 import { CheckInDesk } from '@/components/entries/management/checkInDesk/CheckInDesk';
 import WaitlistManagementPage from './WaitlistManagementPage/index';
 import type { EntriesRefresh } from '@/components/entries/management/checkInDesk/entriesRefresh';
+import { DeskRefundLedgerProvider } from '@/components/entries/management/DeskRefundLedgerProvider';
+import type { EnrollmentLedgerControls } from '@/hooks/useEnrollmentLedgerActions';
+import { useShowStore } from '@/store/showStore';
 
 interface EntryManagementExceptionPanesProps {
   showId: string;
@@ -25,6 +28,8 @@ interface EntryManagementExceptionPanesProps {
     isError: boolean;
     retry: () => void;
   };
+  /** The page's form ledger: Pulls records a one-class desk refund through it (MYK9-2736). */
+  paymentLedger: EnrollmentLedgerControls;
   onRefreshEntries: EntriesRefresh;
   onMoveUpsChanged: () => void;
   onOpenEntry: (entry: EntryManagementEntry) => void;
@@ -44,10 +49,12 @@ export function EntryManagementExceptionPanes({
   entriesUnknown,
   entriesLoading,
   registrationNeeded,
+  paymentLedger,
   onRefreshEntries,
   onMoveUpsChanged,
   onOpenEntry,
 }: EntryManagementExceptionPanesProps) {
+  const clubId = useShowStore(state => state.shows.find(show => show.id === showId)?.clubId);
   return (
     <div className="mt-6">
       {exception === 'move-ups' && (
@@ -60,12 +67,14 @@ export function EntryManagementExceptionPanes({
       {exception === 'pulls' && (
         <Card>
           <CardContent className="pt-6">
-            <PullManagementTab
-              processedEntries={pulledEntries}
-              processedEntriesUnknown={entriesUnknown}
-              processedEntriesLoading={entriesLoading}
-              onRefresh={onRefreshEntries}
-            />
+            <DeskRefundLedgerProvider ledger={paymentLedger} clubId={clubId || undefined}>
+              <PullManagementTab
+                processedEntries={pulledEntries}
+                processedEntriesUnknown={entriesUnknown}
+                processedEntriesLoading={entriesLoading}
+                onRefresh={onRefreshEntries}
+              />
+            </DeskRefundLedgerProvider>
           </CardContent>
         </Card>
       )}

@@ -8,8 +8,6 @@ import {
 } from '@/features/payments/pullReconciliation';
 import type { EntryManagementEntry } from '@/types/entry-management-types';
 import { PaymentStatus } from '@/types/show-registration-types';
-import { getEffectivePaymentStatus } from '@/utils/entryManagementUtils';
-import { resolvePaymentChannel } from '@/features/payments/paymentChannel';
 import type { WaitingList } from './types';
 
 /** One paid entry that is no longer running, waiting for a person to decide its refund. */
@@ -81,51 +79,22 @@ export function findEntryRefundsToDecide(
   return collect(entries, entryRefundInput);
 }
 
-const PAID_STATUSES: ReadonlySet<PaymentStatus> = new Set([
-  PaymentStatus.PAID_ONLINE,
-  PaymentStatus.PAID_BY_CHECK,
-  PaymentStatus.PAID_BY_CASH,
-]);
-
-const DESK_SETTLED_STATUSES: ReadonlySet<PaymentStatus> = new Set([
-  PaymentStatus.PAID_BY_CHECK,
-  PaymentStatus.PAID_BY_CASH,
-]);
-
-const FORM_REFUNDED_STATUSES: ReadonlySet<PaymentStatus> = new Set([
-  PaymentStatus.REFUNDED,
-  PaymentStatus.PARTIAL_REFUND,
-]);
-
 /**
- * MYK9-2683: the entry was paid at the desk (check or cash), nothing has been refunded on it, and
- * no "No refund" is recorded. It is not a refund to decide (no card payment), but Pulls offers
- * "Record refund" and "No refund" for this one class (MYK9-2736).
- * A check or cash settlement says so itself; a generic `paid` (shown as `PAID_ONLINE`) falls back
- * to the method recorded at signup. Which of check or cash is not named: the signup method and the
- * settlement can differ, and the desk row needs only "not a card".
+ * MYK9-2683 / MYK9-2736: a removed class paid at the desk that Pulls may refund or deny. The
+ * server decides (`record_entry_desk_refund`); this mirrors its checks on the entry's OWN
+ * columns, the ones the server reads, and never guesses from the signup method or the form's
+ * status: the entry's own status is `paid`, nothing is refunded on it, it is not comped, no
+ * "No refund" is recorded, and the server's card verdict (`entries.card_paid`) does not say card.
+ * A sibling's refund turns the form Partial Refund but leaves this entry's own `paid` alone, so
+ * the class keeps its desk actions. Anything the device cannot see, the server refuses by name.
+ * It is not a refund to decide (no card payment), so it is listed on Pulls but never counted.
  */
 export function isDeskPaidUnrefunded(entry: EntryManagementEntry): boolean {
+  if (entryRefundInput(entry).payment_status !== 'paid') return false;
   if ((entry.refundAmount ?? 0) > 0 || entry.refundedAt) return false;
-  // MYK9-2736: "No refund" recorded on Pulls decides it.
+  if (entry.comped === true) return false;
   if (entry.refundDecision) return false;
-  const status = getEffectivePaymentStatus(entry);
-  if (!PAID_STATUSES.has(status)) return false;
-  if (DESK_SETTLED_STATUSES.has(status)) return true;
-  const channel = resolvePaymentChannel({
-    paymentMethod: entry.paymentMethod,
-    paymentStatus: status,
-  });
-  if (channel === 'check' || channel === 'cash') return true;
-  // MYK9-2736: once one class on a desk-paid form is refunded the form reads Partial Refund, so a
-  // sibling with no signup method no longer inherits "check". The server's card verdict still
-  // says it is not card money, and the form still holds desk money, so it stays a desk row.
-  return (
-    entry.cardPaid === false &&
-    (entry.enrollmentPaidAmount ?? 0) > 0 &&
-    entry.enrollmentPaymentStatus != null &&
-    FORM_REFUNDED_STATUSES.has(entry.enrollmentPaymentStatus)
-  );
+  return entry.cardPaid !== true;
 }
 
 /**

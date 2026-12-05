@@ -63,16 +63,17 @@ const entries: EntryManagementEntry[] = [
   entry('RemovedDenied', { rawEntryStatus: 'withdrawn', refundDecision: 'denied' }),
   entry('AbsentRefunded', { rawEntryStatus: 'absent', refundAmount: 25 }),
   // MYK9-2683: paid at the desk. Not a refund to decide (no card payment to refund or deny), but
-  // listed until a refund is recorded on its form, whatever the removal.
+  // listed until a refund is recorded on its form, whatever the removal. An entry's own column is
+  // the coarse 'paid' (entries.payment_status has no paid_by_check); the form carries the method.
   entry('RemovedCheck', {
     rawEntryStatus: 'withdrawn',
-    rawPaymentStatus: 'paid_by_check',
+    rawPaymentStatus: 'paid',
     paymentStatus: PaymentStatus.PAID_BY_CHECK,
     paymentMethod: 'check',
   }),
   entry('AbsentCash', {
     rawEntryStatus: 'absent',
-    rawPaymentStatus: 'paid_by_cash',
+    rawPaymentStatus: 'paid',
     paymentStatus: PaymentStatus.PAID_BY_CASH,
     paymentMethod: 'cash',
   }),
@@ -244,32 +245,35 @@ describe('isDeskPaidUnrefunded (MYK9-2683)', () => {
     expect(isDeskPaidUnrefunded(cardSignupPaidAtDesk)).toBe(true);
   });
 
-  it('reads a generic paid from the recorded method, and leaves card payments out', () => {
+  it("reads the entry's own columns and the server's card verdict, not the signup method", () => {
     const check = entry('desk-3', {
       paymentMethod: 'check',
       paymentStatus: PaymentStatus.PAID_ONLINE,
     });
-    const card = entry('desk-4', {
-      paymentMethod: 'credit_card',
-      paymentStatus: PaymentStatus.PAID_ONLINE,
-    });
+    // A card signup the server says was not card money (paid at the desk) is a desk row; one the
+    // server says was paid by card is not, whatever was chosen at signup.
+    const cardSignupDeskMoney = entry('desk-4', { paymentMethod: 'credit_card' });
+    const card = entry('desk-5', { paymentMethod: 'credit_card', cardPaid: true });
     expect(isDeskPaidUnrefunded(check)).toBe(true);
+    expect(isDeskPaidUnrefunded(cardSignupDeskMoney)).toBe(true);
     expect(isDeskPaidUnrefunded(card)).toBe(false);
   });
 
-  it('keeps a sibling with no signup method a desk row after a class on its form is refunded', () => {
+  it('keeps a sibling a desk row after a class on its form is refunded, and refuses what the server refuses', () => {
+    // Codex 4877 r2: the sibling's own status stays 'paid' when the form turns Partial Refund.
     const sibling = (over: Partial<EntryManagementEntry>) =>
-      entry('desk-5', {
+      entry('desk-6', {
         paymentMethod: null,
+        rawPaymentStatus: 'paid',
         paymentStatus: PaymentStatus.PAID_ONLINE,
         enrollmentPaymentStatus: PaymentStatus.PARTIAL_REFUND,
-        enrollmentPaidAmount: 60,
-        cardPaid: false,
         ...over,
       });
     expect(isDeskPaidUnrefunded(sibling({}))).toBe(true);
     expect(isDeskPaidUnrefunded(sibling({ cardPaid: true }))).toBe(false);
-    expect(isDeskPaidUnrefunded(sibling({ cardPaid: undefined }))).toBe(false);
-    expect(isDeskPaidUnrefunded(sibling({ enrollmentPaidAmount: 0 }))).toBe(false);
+    expect(isDeskPaidUnrefunded(sibling({ rawPaymentStatus: 'refunded' }))).toBe(false);
+    expect(isDeskPaidUnrefunded(sibling({ rawPaymentStatus: 'pending' }))).toBe(false);
+    expect(isDeskPaidUnrefunded(sibling({ comped: true }))).toBe(false);
+    expect(isDeskPaidUnrefunded(sibling({ refundDecision: 'denied' }))).toBe(false);
   });
 });

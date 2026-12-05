@@ -14,9 +14,13 @@ import {
 import { refreshApp } from '@/services/pwa/refreshApp';
 import { RefundReasonForm } from './RefundReasonForm';
 import { ClassDeskRefundDialog } from './ClassDeskRefundDialog';
+import { useDeskRefundLedger } from './deskRefundLedgerContext';
 
 export const NOT_ON_FORM_YET =
   'This entry is not on an entry form yet. Try again once it has synced.';
+
+export const SECRETARY_RECORDS_REFUNDS =
+  'Only the show secretary can record a refund. You can still record "No refund".';
 
 export const MOVED_UP_REFUND_NOTE =
   'This run moved up from another class, and its money stays with that class. Record its refund on the entry form.';
@@ -25,6 +29,11 @@ export const MOVED_UP_REFUND_NOTE =
  * MYK9-2736: a Pulls row paid by check or cash. "Record refund" refunds this one class at the
  * desk; "No refund" records the decision and emails the owner and handler, like a card denial.
  * After either, the row shows the decision (owner decision 4). No Stripe call.
+ *
+ * The server decides: the row offers the actions when the entry's own columns say a paid,
+ * unrefunded, non-card class (`isDeskPaidUnrefunded`), and the server refuses anything else by
+ * name. A recorded refund lands on the page's entries from the server's answer (the page's
+ * ledger), never from a reload of the device's copy, which may not have caught up yet.
  */
 export function DeskPullActions({
   entry,
@@ -37,6 +46,7 @@ export function DeskPullActions({
   const [askingReason, setAskingReason] = useState(false);
   const [reason, setReason] = useState('');
   const [saving, setSaving] = useState(false);
+  const ledger = useDeskRefundLedger();
 
   const status = getEffectivePaymentStatus(entry);
   if (status === PaymentStatus.REFUNDED || status === PaymentStatus.PARTIAL_REFUND) {
@@ -57,6 +67,8 @@ export function DeskPullActions({
   // A move-up destination holds no money of its own (MYK9-639); the server refuses it too.
   const movedUp = Boolean(entry.movedFromEntryId);
   const disabled = waiting || noForm || movedUp || saving;
+  // The money action follows the server's record-payment rule; "No refund" is a show official's.
+  const canRecord = ledger?.canRecordPayments;
 
   const saveNoRefund = async () => {
     setSaving(true);
@@ -79,16 +91,18 @@ export function DeskPullActions({
 
   return (
     <div className="flex flex-wrap items-center gap-2" onClick={event => event.stopPropagation()}>
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        className="min-h-11"
-        disabled={disabled}
-        onClick={() => setRefunding(true)}
-      >
-        Record refund
-      </Button>
+      {canRecord !== false && (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="min-h-11"
+          disabled={disabled || !ledger || canRecord === undefined}
+          onClick={() => setRefunding(true)}
+        >
+          Record refund
+        </Button>
+      )}
       <Button
         type="button"
         size="sm"
@@ -109,6 +123,9 @@ export function DeskPullActions({
       {!waiting && !noForm && movedUp && (
         <span className="text-xs text-muted-foreground">{MOVED_UP_REFUND_NOTE}</span>
       )}
+      {!disabled && canRecord === false && (
+        <span className="text-xs text-muted-foreground">{SECRETARY_RECORDS_REFUNDS}</span>
+      )}
       {askingReason && !disabled && (
         <RefundReasonForm
           entryId={entry.id}
@@ -120,15 +137,13 @@ export function DeskPullActions({
           onCancel={() => setAskingReason(false)}
         />
       )}
-      {refunding && (
+      {refunding && ledger && (
         <ClassDeskRefundDialog
           entry={entry}
           open={refunding}
           onClose={() => setRefunding(false)}
-          onRecorded={() => {
-            setRefunding(false);
-            onResolved();
-          }}
+          onRecord={refund => ledger.recordClassRefund(entry, refund)}
+          onRecorded={() => setRefunding(false)}
         />
       )}
     </div>

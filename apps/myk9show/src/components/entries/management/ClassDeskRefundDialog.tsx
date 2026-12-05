@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -21,11 +20,8 @@ import {
 } from '@/components/ui/select';
 import type { EntryManagementEntry } from '@/types/entry-management-types';
 import { formatFee } from '@/utils/format';
-import {
-  deskRefundErrorMessage,
-  recordEntryDeskRefund,
-  type DeskRefundMethod,
-} from '@/features/payments/recordEntryDeskRefund';
+import type { DeskRefundMethod } from '@/features/payments/recordEntryDeskRefund';
+import type { EnrollmentLedgerControls } from '@/hooks/useEnrollmentLedgerActions';
 
 const METHODS: { value: DeskRefundMethod; label: string }[] = [
   { value: 'check', label: 'Check' },
@@ -36,6 +32,10 @@ interface ClassDeskRefundDialogProps {
   entry: EntryManagementEntry;
   open: boolean;
   onClose: () => void;
+  /** The page's ledger write: it applies the server's answer and says why a refusal failed. */
+  onRecord: (
+    refund: Parameters<EnrollmentLedgerControls['recordClassRefund']>[1]
+  ) => ReturnType<EnrollmentLedgerControls['recordClassRefund']>;
   onRecorded: () => void;
 }
 
@@ -48,24 +48,22 @@ export function ClassDeskRefundDialog({
   entry,
   open,
   onClose,
+  onRecord,
   onRecorded,
 }: ClassDeskRefundDialogProps) {
   const [method, setMethod] = useState<DeskRefundMethod>('check');
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
-  const queryClient = useQueryClient();
   const className = entry.classes[0]?.name;
 
   const record = async () => {
     setSaving(true);
     try {
-      await recordEntryDeskRefund({ entryId: entry.id, amount: entry.totalFee, method, note });
-      toast.success('Refund recorded');
-      // The form's ledger gained a refund row; onRecorded reloads the entries themselves.
-      void queryClient.invalidateQueries({ queryKey: ['show-payments'] });
-      onRecorded();
-    } catch (error) {
-      toast.error(deskRefundErrorMessage(error));
+      // The ledger toasts a refusal itself, worded by the server's reason.
+      if ((await onRecord({ amount: entry.totalFee, method, note })) === 'saved') {
+        toast.success('Refund recorded');
+        onRecorded();
+      }
     } finally {
       setSaving(false);
     }

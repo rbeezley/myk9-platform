@@ -202,7 +202,7 @@ BEGIN
     UPDATE public.enrollments SET payment_status = 'paid_by_check'
      WHERE id = '00000000-0000-0000-0000-000001634a53';
     INSERT INTO t1634s_expect VALUES ('G1 an exhibitor cannot set a status', 'allowed', 'refused');
-  EXCEPTION WHEN raise_exception THEN
+  EXCEPTION WHEN insufficient_privilege THEN  -- MYK9-2632: the guard raises 42501
     INSERT INTO t1634s_expect VALUES ('G1 an exhibitor cannot set a status', 'refused', 'refused');
   END;
   -- The waived form owes nothing, so reopening it is not the derived change.
@@ -211,7 +211,7 @@ BEGIN
      WHERE id = '00000000-0000-0000-0000-000001634a52';
     INSERT INTO t1634s_expect
     VALUES ('G2 nor reopen a form that owes nothing more', 'allowed', 'refused');
-  EXCEPTION WHEN raise_exception THEN
+  EXCEPTION WHEN insufficient_privilege THEN  -- MYK9-2632: the guard raises 42501
     INSERT INTO t1634s_expect
     VALUES ('G2 nor reopen a form that owes nothing more', 'refused', 'refused');
   END;

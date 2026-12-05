@@ -34,13 +34,13 @@ vi.mock('@/components/rbac/PermissionGuard', () => ({
 const onPaymentMethodChange = vi.fn();
 const onPaymentDetailsChange = vi.fn();
 
-function renderStep(paymentMethod: PaymentMethod | '' = 'check') {
+function renderStep(paymentMethod: PaymentMethod | '' = 'check', canRecordDeskPayment = true) {
   return render(
     <PaymentStep
       paymentResolution={makePaymentResolution({
         paymentMethod,
         canUseDeskPaymentActions: true,
-        canRecordDeskPayment: true,
+        canRecordDeskPayment,
       })}
       selectedDogs={['dog-1']}
       paymentMethod={paymentMethod}
@@ -97,5 +97,25 @@ describe('desk choices in the Payment Method list (MYK9-1822)', () => {
     const reported = onPaymentDetailsChange.mock.lastCall?.[0];
     expect(reported).toMatchObject({ receivedMethod: 'cash' });
     expect(() => assertReceivedMethodChosen('secretary_paid', reported, 35)).not.toThrow();
+  });
+
+  // MYK9-2520: a club admin of this show's club may make an entry free but may not
+  // record money, so the page must pass the two flags through separately.
+  it('offers Free entry but not Secretary Payment to someone who may not record money', () => {
+    renderStep('secretary_paid', false);
+
+    expect(screen.getByText('Free entry')).toBeInTheDocument();
+    expect(screen.queryByText('Secretary Payment (Already Received)')).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Received as' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Cash' })).toBeNull();
+  });
+
+  it('offers nothing the owner kept off this step', () => {
+    renderStep('waived');
+
+    expect(screen.queryByText(/Change the total/i)).toBeNull();
+    expect(screen.queryByText(/Reset to Pending/i)).toBeNull();
+    expect(screen.queryByText(/Add to Waitlist/i)).toBeNull();
+    expect(screen.queryByText(/Reason for Status Change/i)).toBeNull();
   });
 });

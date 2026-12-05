@@ -25,6 +25,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  // While `clearInterval` is still the mock: a clock stopped after the restore would clear a real timer.
+  stopAllUndoToastClocksForTests();
   vi.restoreAllMocks();
 });
 

@@ -1,6 +1,7 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import webpush from 'npm:web-push@3.6.7';
 
+import { createCallerClient } from '../_shared/http/callerClient.ts';
 import { handle } from '../_shared/http/handler.ts';
 import { sendGuardedNotification } from '../_shared/pushSend.ts';
 import { MYK9SHOW_ORIGINS } from '../_shared/http/cors.ts';
@@ -129,12 +130,13 @@ const sendPasscodePushes: SendPasscodePushes = async args => {
   };
 };
 
-handle<SendTargetedMessagePayload>(
-  { auth: 'jwt', origins: MYK9SHOW_ORIGINS },
-  createSendTargetedMessageHandler({
-    sendPasscodePushes,
-    sendShowMessageEmails: createShowMessageEmailSender({
-      apiKey: Deno.env.get('RESEND_API_KEY'),
-    }),
-  })
+const sendTargetedMessage = createSendTargetedMessageHandler({
+  sendPasscodePushes,
+  sendShowMessageEmails: createShowMessageEmailSender({
+    apiKey: Deno.env.get('RESEND_API_KEY'),
+  }),
+});
+
+handle<SendTargetedMessagePayload>({ auth: 'jwt', origins: MYK9SHOW_ORIGINS }, ctx =>
+  sendTargetedMessage({ ...ctx, callerClient: createCallerClient(ctx.req) })
 );

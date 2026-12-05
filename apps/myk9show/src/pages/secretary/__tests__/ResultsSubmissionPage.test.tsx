@@ -56,14 +56,14 @@ vi.mock('@myk9/secretary', async () => {
       {
         organization: 'AKC',
         sportType: 'scent_work',
-        submissionEmail: 'results@akc.org',
+        submissionEmail: 'eresults@akc.org',
         formatXml: () => '<?xml version="1.0"?><sender xmlns="http://www.akc.org"></sender>',
       },
     ],
     AKCScentWorkFormatter: {
       organization: 'AKC',
       sportType: 'scent_work',
-      submissionEmail: 'results@akc.org',
+      submissionEmail: 'eresults@akc.org',
       formatXml: () => '<?xml version="1.0"?><sender xmlns="http://www.akc.org"></sender>',
     },
   };
@@ -378,7 +378,10 @@ describe('ResultsSubmissionPage', () => {
     const { rerender } = render(routes(), { initialRoute: '/shows/show-1/submit-results' });
 
     fireEvent.click(await screen.findByTestId('send-btn'));
-    expect(await screen.findByTestId('send-confirm-dialog')).toBeInTheDocument();
+    // MYK9-2095: the dialog names the address the send function emails.
+    expect(await screen.findByTestId('send-confirm-dialog')).toHaveTextContent(
+      'This emails the XML file to AKC at eresults@akc.org'
+    );
 
     mockAKCData.data = makeAKCSubmissionData({
       entries: [{ className: 'Detective', element: 'Unknown', level: 'Unknown', section: null }],

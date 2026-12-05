@@ -97,8 +97,8 @@ describe('AKCScentWorkFormatter', () => {
     expect(AKCScentWorkFormatter.sportType).toBe('scent_work');
   });
 
-  it('has submissionEmail set', () => {
-    expect(AKCScentWorkFormatter.submissionEmail).toBeTruthy();
+  it('shows the AKC regulations results address (MYK9-2095)', () => {
+    expect(AKCScentWorkFormatter.submissionEmail).toBe('eresults@akc.org');
   });
 
   describe('sender element', () => {

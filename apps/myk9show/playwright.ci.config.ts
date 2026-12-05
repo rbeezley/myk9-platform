@@ -61,8 +61,9 @@ const REGRESSION_SPECS = [
   // rows (disposable entries, a disposable steward, planted cart lines) and skips
   // unless the target is the isolated stack. The channel flap runs ~6 minutes.
   '**/show/uplinkOutageQueue.spec.ts',
-  // MYK9-2747: a refused-for-good "could not be sent" notice survives in-app page changes until
-  // Discard. Writes nothing (the refusal is answered by the spec); skips unless isolated.
+  // MYK9-2747: a failed-write notice survives in-app page changes until Discard, and Discard removes
+  // only its own write. The spec's route refuses every ringside_update_entry call, so no entry write
+  // reaches a database; skips unless isolated.
   '**/show/failedWriteNoticePageChange.spec.ts',
   '**/show/stewardOfficeWrites.spec.ts',
   '**/registration/fullClassCheckoutRefused.spec.ts',

@@ -1,7 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signInAsSecretary } from '../uat/shared/auth';
 import { installSharedStagingWriteGuard } from '../helpers/sharedStagingWriteGuard';
-import { isIsolatedTarget, readReplicationStoreCount } from '../helpers/isolatedFixtures';
+import {
+  REPLICATION_DB_NAME,
+  isIsolatedTarget,
+  readReplicationStoreCount,
+} from '../helpers/isolatedFixtures';
 import { fillEveryAreaTime } from '../helpers/scoresheetTimes';
 
 /**
@@ -15,18 +19,19 @@ import { fillEveryAreaTime } from '../helpers/scoresheetTimes';
  *   1. A score is saved while offline, so its writes queue (the score and a check-in change, all
  *      through ringside_update_entry).
  *   2. The device reconnects and this spec's own route refuses every ringside_update_entry call
- *      for good (HTTP 403, code 42501), so nothing is sent to the database; the shared-staging
- *      write guard answers or blocks every other write.
+ *      for good (HTTP 403, code 42501), so the entry writes never reach a database. Other
+ *      traffic (telemetry and the like) is not controlled here and may reach the isolated database.
  *   3. Both writes fail. The refused SCORE goes to the Scores not sent list and its toast (a
  *      "1 score not sent" notice, which has no Discard), never a `sync-failed:` notice
  *      (withoutListedScores in ReplicationSyncProvider). The one `sync-failed:` notice is the
  *      check-in write: "We couldn't update this entry", with Try again and Discard.
  *   4. That notice stays through client-side page changes (in-app link, a button, browser Back),
  *      proven not to be a reload by a window marker that must survive every step.
- *   5. Discard closes it.
+ *   5. Discard closes it and removes only the check-in write: the refused score stays in the
+ *      failed queue and on the Scores not sent page.
  *
  * Needs the demo seed and an isolated Supabase target: fixture sign-in is refused against the
- * shared project (MYK9-1454). The demo class's entry is only read, never written.
+ * shared project (MYK9-1454).
  */
 
 const SHOW_ID = 'dededede-0000-0000-0000-000000000010';
@@ -53,6 +58,49 @@ function scoreNotSentToast(page: Page) {
 }
 
 const MARKER = `no-reload-${Date.now()}`;
+
+interface FailedWrite {
+  id: string;
+  isScore: boolean;
+}
+
+/** The failed writes on this device: each id, and whether it is the saved score. */
+async function readFailedWrites(page: Page): Promise<FailedWrite[]> {
+  return page.evaluate(
+    dbName =>
+      new Promise<FailedWrite[]>(resolve => {
+        const open = indexedDB.open(dbName);
+        open.onerror = () => resolve([]);
+        open.onsuccess = () => {
+          const db = open.result;
+          if (!db.objectStoreNames.contains('failed_mutations')) {
+            db.close();
+            resolve([]);
+            return;
+          }
+          const all = db
+            .transaction('failed_mutations', 'readonly')
+            .objectStore('failed_mutations')
+            .getAll();
+          all.onsuccess = () => {
+            db.close();
+            const rows = all.result as Array<{
+              id: string;
+              rpc?: { fields?: { is_scored?: boolean } };
+            }>;
+            resolve(
+              rows.map(row => ({ id: row.id, isScore: row.rpc?.fields?.is_scored === true }))
+            );
+          };
+          all.onerror = () => {
+            db.close();
+            resolve([]);
+          };
+        };
+      }),
+    REPLICATION_DB_NAME
+  );
+}
 
 /** A reload or full navigation replaces the window, so the marker would be gone. */
 async function expectNotReloaded(page: Page) {
@@ -101,7 +149,7 @@ test('a failed-write notice stays across page changes until Discard', async ({ p
   const confirm = page.getByRole('button', { name: /Confirm & Submit/i });
   await expect(confirm).toBeEnabled();
   await confirm.evaluate(button => (button as HTMLButtonElement).click());
-  await expect(page).toHaveURL(new RegExp(CLASS_PATH), { timeout: 15_000 });
+  await expect(page).toHaveURL(new RegExp(`${CLASS_PATH}/?$`), { timeout: 15_000 });
   await expect
     .poll(() => readReplicationStoreCount(page, 'pending_mutations'), { timeout: 10_000 })
     .toBeGreaterThan(0);
@@ -141,12 +189,21 @@ test('a failed-write notice stays across page changes until Discard', async ({ p
   await scoreNotSentToast(page).getByRole('button', { name: 'Close toast' }).click();
   await expect(scoreNotSentToast(page)).toHaveCount(0);
 
-  // Only a choice closes it: Discard drops the notice's failed write and the notice with it. A
-  // failed check-in is kept separately, so compare counts rather than expecting none.
-  const failedBefore = await readReplicationStoreCount(page, 'failed_mutations');
+  // Only a choice closes it: Discard drops the notice's write, the check-in change, and nothing
+  // else. The refused score stays queued as failed and stays listed on Scores not sent.
+  const before = await readFailedWrites(page);
+  const checkIns = before.filter(write => !write.isScore);
+  const scores = before.filter(write => write.isScore);
+  expect(checkIns).toHaveLength(1);
+  expect(scores).toHaveLength(1);
   await failedWriteNotice(page).getByRole('button', { name: 'Discard' }).click();
   await expect(failedWriteNotice(page)).toHaveCount(0);
   await expect
-    .poll(() => readReplicationStoreCount(page, 'failed_mutations'), { timeout: 10_000 })
-    .toBeLessThan(failedBefore);
+    .poll(() => readFailedWrites(page).then(writes => writes.map(write => write.id)), {
+      timeout: 10_000,
+    })
+    .toEqual([scores[0]!.id]);
+  await expectNotReloaded(page);
+  await expect(page.getByRole('heading', { name: 'Scores not sent' })).toBeVisible();
+  await expect(page.getByText('101 Ranger')).toBeVisible();
 });

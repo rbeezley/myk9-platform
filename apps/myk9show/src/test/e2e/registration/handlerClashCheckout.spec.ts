@@ -15,6 +15,7 @@ import { applyRegistrationClock } from './seedRoster';
 import { chipById, clickClearOfStickyChrome } from './wizardChips';
 import {
   CLASS_ID,
+  CLASS_NAME,
   DOGS,
   journeyEntries,
   prepareClashJourney,
@@ -22,6 +23,7 @@ import {
   SHOW_ID,
   TRIAL_ID,
   type ClashDogName,
+  type ClashJourneySnapshot,
 } from './handlerClashCheckoutFixture';
 
 /**
@@ -52,7 +54,8 @@ const TYPED_HANDLER = `Clash Handler ${Date.now().toString(36)}`;
  * asked about the wrong dog, or wrote the name to the wrong entry, fails (MYK9-2760 review).
  */
 const SUBJECT: ClashDogName = 'Ranger';
-const CLASH_QUESTION = /^Willow and Ranger are both in .*Buried Novice A.*\. Who handles Ranger\?$/;
+const CLASH_QUESTION =
+  /^Willow and Ranger are both in .*Handler Discrimination Advanced.*\. Who handles Ranger\?$/;
 
 /** Ticks this class's chip on the dog's own tab of the Classes step. */
 async function selectClassFor(page: Page, dogName: ClashDogName) {
@@ -78,16 +81,15 @@ test.describe('Online entry: handler clash -> Stripe checkout -> entry keeps the
   let admin: SupabaseClient;
   // Teardown deletes entries, so it runs only once setup has proved neither dog was entered
   // before: a failed precondition leaves the database as it found it.
-  let prepared = false;
+  let snapshot: ClashJourneySnapshot | null = null;
 
   test.beforeAll(async () => {
     admin = waitlistAdmin();
-    await prepareClashJourney(admin);
-    prepared = true;
+    snapshot = await prepareClashJourney(admin);
   });
 
   test.afterAll(async () => {
-    if (prepared) await removeClashJourney(admin);
+    if (snapshot) await removeClashJourney(admin, snapshot);
   });
 
   test('a handler typed for the second dog is saved on its paid entry (MYK9-2760)', async ({
@@ -180,10 +182,10 @@ test.describe('Online entry: handler clash -> Stripe checkout -> entry keeps the
       const willowRow = exhibitor.getByRole('row').filter({ hasText: 'Willow' });
       await expect(async () => {
         await exhibitor.goto(`/shows/${SHOW_ID}/trials/${TRIAL_ID}?tab=entries`);
-        await expect(row.filter({ hasText: 'Buried' })).toContainText(TYPED_HANDLER, {
+        await expect(row.filter({ hasText: CLASS_NAME })).toContainText(TYPED_HANDLER, {
           timeout: 10_000,
         });
-        await expect(willowRow.filter({ hasText: 'Buried' })).not.toContainText(TYPED_HANDLER);
+        await expect(willowRow.filter({ hasText: CLASS_NAME })).not.toContainText(TYPED_HANDLER);
       }).toPass({ timeout: 60_000 });
     });
 

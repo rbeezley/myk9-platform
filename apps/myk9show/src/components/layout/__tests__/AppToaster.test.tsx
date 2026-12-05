@@ -200,12 +200,12 @@ describe('AppToaster', () => {
     render(<Harness />);
     toast.error('Entry could not be sent', { id: 'sync-failed:m1', duration: Infinity });
     toast.warning('Score conflict', { id: 'conflict:e1', duration: Infinity });
-    toast.error('Still offline', { id: 'sync-failed:m1:why' });
+    toast.error('Still offline', { id: 'sync-failed:m1:why', duration: 60_000 });
     toast.warning('Checkout warning', {
       id: `${PAGE_SCOPED_TOAST_ID_PREFIX}waitlist-spot-opened`,
       duration: Infinity,
     });
-    toast('Ordinary note');
+    toast('Ordinary note', { duration: 60_000 });
     for (const text of [
       'Entry could not be sent',
       'Score conflict',

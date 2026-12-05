@@ -56,6 +56,8 @@ export function toShowEntryQueueRow(entry: ShowEntry): ShowEntryQueueRow {
     checkInStatus: entry.checkInStatus,
     isScored: entry.status === 'completed' || !!entry.competitionData,
     isInRing: entry.checkInStatus === 'in-ring',
+    deleted: (entry.deletedAt ?? entry.deleted_at) != null,
+    held: entry.awaitingRegistrationNumber,
   });
   return { ...row, entry };
 }

@@ -71,6 +71,11 @@ export interface ShowEntry {
 
   // Show-day check-in status (separate from lifecycle status)
   checkInStatus?: CheckInStatus | undefined;
+  /**
+   * The server holds this entry for its dog's registration number (MYK9-1162): it is listed but has
+   * no place in line until the number arrives (MYK9-2772). The server decides, never the device.
+   */
+  awaitingRegistrationNumber?: true | undefined;
 
   // Registration phase data
   registrationData: RegistrationData;

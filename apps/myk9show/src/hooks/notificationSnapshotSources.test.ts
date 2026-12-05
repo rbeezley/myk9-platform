@@ -25,7 +25,13 @@ describe('fetchEntryRowsByClass', () => {
       .split(',')
       .map(column => column.trim());
     expect(columns).toEqual(
-      expect.arrayContaining(['run_order', 'entry_status', 'is_in_ring', 'deleted_at'])
+      expect.arrayContaining([
+        'run_order',
+        'entry_status',
+        'is_in_ring',
+        'deleted_at',
+        'awaiting_registration_number',
+      ])
     );
     expect(chain.inFn).toHaveBeenCalledWith('class_id', ['c1', 'c2']);
     expect(rows).toEqual([{ id: 'e1' }]);

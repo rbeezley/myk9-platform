@@ -80,6 +80,16 @@ export function countGates(source: string): number {
 type Allowance = { reason: string; count: number };
 
 const ALLOWED: Record<string, Allowance> = {
+  'hooks/useShowManageScope.ts': {
+    reason:
+      'The ONE canonical show-ownership gate (MYK9-464). This occurrence is not a manage gate: ' +
+      'it is a short-circuit deciding whether the show ownership read is needed AT ALL, so a ' +
+      'viewer holding no club-staff role anywhere pays for no query and is never held on a ' +
+      'resolving state. The grant itself is canManageShowSurface({ ..., clubId }) further down, ' +
+      'and every consumer (ClassDetailsPage, its data hook, ShowManagementSectionRoute) now ' +
+      'reads that single result instead of re-deriving one.',
+    count: 1,
+  },
   'features/messages/hooks/useCanSendTargetedShowMessages.ts': {
     reason:
       'Genuinely global, verified: decides the CAPABILITY (secretary or admin may send a targeted ' +

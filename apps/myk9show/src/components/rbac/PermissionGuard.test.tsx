@@ -483,7 +483,7 @@ describe('PermissionGuard — a staff permission is checked against this show (M
     ]);
   });
 
-  describe('a show-pinned grant (MYK9-1886: a club admin pinned to one show is club-wide)', () => {
+  describe('a grant pinned to another show (R3-a open: fails closed)', () => {
     const SISTER = { id: 'show-b', clubId: 'club-x' };
 
     /** `role` pinned to show A of club-x, holding override_fees there. */
@@ -520,10 +520,16 @@ describe('PermissionGuard — a staff permission is checked against this show (M
       );
     }
 
-    it('counts a pinned club admin’s code on a sister show of the same club', () => {
+    it('counts on its own show', () => {
+      pinnedToShowA('club_admin');
+      renderOn({ id: 'show-a', clubId: 'club-x' });
+      expect(screen.getByTestId('content')).toBeInTheDocument();
+    });
+
+    it('does not count a pinned club admin’s code on a sister show of the same club', () => {
       pinnedToShowA('club_admin');
       renderOn(SISTER);
-      expect(screen.getByTestId('content')).toBeInTheDocument();
+      expect(screen.queryByTestId('content')).not.toBeInTheDocument();
     });
 
     it('does not carry it to a show of another club', () => {
@@ -532,7 +538,7 @@ describe('PermissionGuard — a staff permission is checked against this show (M
       expect(screen.queryByTestId('content')).not.toBeInTheDocument();
     });
 
-    it('does not widen any other pinned role', () => {
+    it('does not count any other pinned role there either', () => {
       pinnedToShowA('secretary');
       renderOn(SISTER);
       expect(screen.queryByTestId('content')).not.toBeInTheDocument();

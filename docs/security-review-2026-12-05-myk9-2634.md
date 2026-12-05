@@ -36,7 +36,9 @@ No findings. Every gate this branch changes answers the same or narrower than be
 
 ## Residual risk
 
-- A show-pinned club admin's codes count on every show of that club, mirroring `is_show_club_admin` (MYK9-1886); no other show-pinned role is widened. Added after Codex round 1. The live database holds no show-pinned staff grants (read 2026-12-05).
-- A club `trial_secretary` (not a `UserRole`) operates her own club's shows, as `is_trial_secretary(club)` allows. Added after Codex round 1.
-- With no show, `PermissionGuard` accepts only a known non-staff code (or `admin:manage`); a code widened to `string` no longer compiles. Added after Codex round 1.
+- A grant pinned to one show counts on that show only, for every role, so a show-pinned club admin does not see guarded desk controls on a sister show, although the server's `is_show_club_admin` counts that grant club-wide. This fails closed until plan decision R3-a. Codex round 1 asked to widen it; round 2 found the widening lost codes inherited from `:manage`; it is narrowed back to fail closed (convergence stop, MYK9-2634).
+- A club `trial_secretary` with no global secretary role is not an operator, matching the routes behind the operator controls, which admit by the global role. This fails closed until plan decision R3-b.
+- The live database holds neither kind of grant (read 2026-12-05).
+- With no show, `PermissionGuard` accepts only a known non-staff code (or `admin:manage`); a code widened to `string` no longer compiles.
+- The Create → Add entry picker reads the same operate rule (`canOperateShowSurface`) as `useShowManageScope.canOperate`.
 - The mixed-club person (club admin of X, secretary of Y) still sees the paid-at-desk choices on X's show, because `useCanRecordDeskPayment` mirrors today's server rule `can_record_show_payment` (MYK9-2520 option 1). Phase 3a (MYK9-2632) narrows the server rule and that hook together.

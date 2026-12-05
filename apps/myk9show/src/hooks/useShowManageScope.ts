@@ -2,11 +2,8 @@ import { useMemo } from 'react';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { useShowStore } from '@/store/showStore';
 import { useShowQuery } from '@/hooks/queries/useShowsDatabase';
-import { canManageShowSurface, hasClubSecretaryGrant } from '@/utils/roleScopes';
-import { ScopeType, UserRole } from '@/types/auth-types';
-
-/** The legacy club secretary role name `is_trial_secretary` also accepts. */
-const TRIAL_SECRETARY = 'trial_secretary';
+import { canManageShowSurface, canOperateShowSurface } from '@/utils/roleScopes';
+import { UserRole } from '@/types/auth-types';
 
 /**
  * Where the "may this viewer manage this show?" question currently stands.
@@ -45,8 +42,8 @@ export interface ShowManageScope {
    */
   canOperate: boolean;
   /**
-   * Holds a secretary role ANYWHERE (the global role, or a club `trial_secretary`
-   * scope) — unscoped, so never a grant on its own. Exposed only so a caller can keep showing the staff
+   * Holds a global secretary / site-admin role ANYWHERE — unscoped, so never a
+   * grant on its own. Exposed only so a caller can keep showing the staff
    * surface to operational staff while {@link status} is still settling, which
    * is the one decision that needs the role before the scope is known.
    */
@@ -84,12 +81,6 @@ export function useShowManageScope(showId: string | undefined): ShowManageScope 
   // (context/AuthContext.tsx:322-323); taking both inputs let them drift.
   const isAdmin = hasRole(UserRole.SITE_ADMIN);
   const isSecretary = hasRole(UserRole.SECRETARY);
-  // `trial_secretary` is not a UserRole, so `hasRole` never sees it; the server's
-  // `is_trial_secretary(club)` counts it, on its club scope alone (MYK9-2634).
-  const hasTrialSecretaryScope = (userWithRoles?.scopes ?? []).some(
-    scope => scope.scopeType === ScopeType.CLUB && scope.roleId === TRIAL_SECRETARY
-  );
-  const isOperationalStaff = isSecretary || hasTrialSecretaryScope;
   const { shows } = useShowStore();
 
   // Offline-durable source first: the replicated show store. A management deep
@@ -99,7 +90,7 @@ export function useShowManageScope(showId: string | undefined): ShowManageScope 
     [shows, showId]
   );
 
-  const couldManageSomeShow = isAdmin || isOperationalStaff || hasRole(UserRole.CLUB_ADMIN);
+  const couldManageSomeShow = isAdmin || isSecretary || hasRole(UserRole.CLUB_ADMIN);
   // Only viewers who could possibly manage a show need the ownership read.
   // `useShowQuery` no-ops on an empty id, which keeps this hook unconditional.
   const needsShowRead = couldManageSomeShow && !isAdmin && !!showId && !storedShow;
@@ -157,10 +148,8 @@ export function useShowManageScope(showId: string | undefined): ShowManageScope 
         // operate predicates (`is_trial_secretary(club)`) refuse a secretary of
         // another club, so a club admin here who is secretary elsewhere is a
         // club admin on this show, not its operator.
-        canOperate:
-          (isSecretary && hasClubSecretaryGrant(userWithRoles, clubId)) ||
-          hasClubSecretaryGrant(userWithRoles, clubId, [TRIAL_SECRETARY]),
-        hasOperationalStaffRole: isOperationalStaff,
+        canOperate: canOperateShowSurface({ isAdmin, isSecretary, userWithRoles, clubId }),
+        hasOperationalStaffRole: isSecretary,
         clubId,
       };
     }
@@ -178,7 +167,7 @@ export function useShowManageScope(showId: string | undefined): ShowManageScope 
         status: 'resolving',
         canManage: false,
         canOperate: false,
-        hasOperationalStaffRole: isOperationalStaff,
+        hasOperationalStaffRole: isSecretary,
         clubId: undefined,
       };
     }
@@ -187,13 +176,12 @@ export function useShowManageScope(showId: string | undefined): ShowManageScope 
       status: 'unavailable',
       canManage: false,
       canOperate: false,
-      hasOperationalStaffRole: isOperationalStaff,
+      hasOperationalStaffRole: isSecretary,
       clubId: undefined,
     };
   }, [
     isAdmin,
     isSecretary,
-    isOperationalStaff,
     hasRole,
     userWithRoles,
     couldManageSomeShow,

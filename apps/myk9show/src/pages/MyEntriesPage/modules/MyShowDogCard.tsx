@@ -146,6 +146,7 @@ const MyShowDogCardComponent: React.FC<MyShowDogCardProps> = ({
             cls={cls}
             judgeName={cls.classId ? judgeByClassId?.[cls.classId] : undefined}
             dogName={dog.dogName}
+            armband={dog.armband}
             onPaper={cls.classId ? paperClassIds?.has(cls.classId) === true : false}
             order={ordersById[cls.orderId]}
             refundNote={classRefunds?.[cls.id]}

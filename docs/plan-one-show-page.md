@@ -112,7 +112,7 @@ Each phase (1a and 1b included) is its own PR on one surface branch (not money, 
 ## Testing phase
 
 - **Phase 1a tests, written red first** (no content moves yet):
-  - The audience per tab: the exhibitor sees today's five tabs (Overview, Trials, My Entries, Classes, Results) and no manager tabs; the secretary five (Show Desk, Entry Forms, Finish, Reports, Details); the judge two.
+  - The audience per tab: every role sees exactly the tabs it sees today, so no card or schedule moves out of reach before phase 1b. The exhibitor: Overview, Trials, My Entries, Classes, Results, and no manager tabs. The secretary: Show Desk, Entry Forms, Finish, Reports, Details. The judge and a ringside passcode holder: their current tabs, including the access-codes card and the schedule. Only the audience metadata and the route guard change.
   - An exhibitor on `/shows/:id/reports` and `/entries` is bounced; the `?preview=public` and management-section `<Outlet/>` bounce still work.
   - Admission: a signed-out visitor on `/shows/:id/results` keeps the public results page; a direct `/shows/:id/about` link opens the styled landing for a signed-out visitor and for a signed-in visitor with no entries, history or staff access; a ringside passcode holder with no entry reaches Results; a visitor whose only entry was withdrawn reaches My Entries and its history; a signed-out visitor still opens a released class's public results page.
   - Every legacy `?tab=` value lands on today's tab or destination: `?tab=classes` stays on the Classes tab for an exhibitor and goes to Show Desk with `select=classes` for a manager.

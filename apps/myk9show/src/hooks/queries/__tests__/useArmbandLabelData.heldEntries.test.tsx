@@ -333,6 +333,22 @@ describe('useArmbandLabelData entries awaiting a registration number', () => {
       await waitFor(() => expect(result.current.entries.map(e => e.id)).toEqual(['ok']));
     });
 
+    it('re-reads the server when a row leaves this device copy (a confirmed deletion)', async () => {
+      state.extraRows = [{ id: 'del', dog_id: 'd7', armband: 109, dog }];
+      state.replicaRows = [{ id: 'del', entryStatus: 'entered' }];
+      const { result } = renderHook(() => useArmbandLabelData('show-1'), { wrapper });
+      await waitFor(() =>
+        expect(result.current.entries.map(e => e.id)).toEqual(['ok', 'held', 'del'])
+      );
+
+      // The deletion is confirmed: the row is evicted here and gone from the server.
+      state.replicaRows = [];
+      state.extraRows = [];
+      emitReplica();
+      await waitFor(() => expect(result.current.entries.map(e => e.id)).toEqual(['ok', 'held']));
+      expect(result.current.isLoading).toBe(false);
+    });
+
     it('drops an entry deleted on this device', async () => {
       state.replicaRows = [{ id: 'held', entryStatus: 'confirmed', deletedAt: '2026-12-01' }];
       expect(await labelIds()).toEqual(['ok']);

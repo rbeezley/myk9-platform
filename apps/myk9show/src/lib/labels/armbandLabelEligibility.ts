@@ -10,7 +10,10 @@ import type { ReplicatedEntry } from '@/services/replication/ReplicatedEntriesTa
  * holds (owner decision, 2026-12-05): the replica is where a pull or put-back made here lands
  * first, online or offline, and it updates while the labels are open. The server row's status
  * is used only for an entry the replica does not hold. Accepted trade: a change made on another
- * device reaches the labels once this device has synced it.
+ * device reaches the labels once this device has synced it. A row that leaves the replica (a
+ * confirmed deletion evicts it) makes the label rows re-read from the server; offline, that
+ * re-read fails and the cached row stays printable until the labels are reopened online (owner
+ * decision, 2026-12-05).
  *
  * Registration holds (an entry awaiting a registration number) are a separate rule: an entry
  * is held if either the server or the replica says so (MYK9-1162).

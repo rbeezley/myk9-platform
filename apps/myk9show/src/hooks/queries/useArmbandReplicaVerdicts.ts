@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { replicatedEntriesTable } from '@/services/replication/ReplicatedEntriesTable';
+import { ARMBAND_LABEL_ENTRIES_KEY } from '@/lib/labels/armbandLabelTypes';
 import {
   replicaLabelVerdicts,
   replicaLabelVerdictsKey,
@@ -23,9 +25,11 @@ export interface ArmbandReplicaVerdicts {
 /**
  * MYK9-2691: this device's entry statuses for the show, kept current while the labels are open.
  * Read through the replica's show index, and read again on every replica change in this tab and
- * whenever the tab comes back into view (a write in another tab notifies only that tab).
+ * whenever the tab comes back into view (a write in another tab notifies only that tab). A row
+ * that leaves the replica makes the label rows re-read from the server.
  */
 export function useArmbandReplicaVerdicts(showId: string | undefined): ArmbandReplicaVerdicts {
+  const queryClient = useQueryClient();
   const [state, setState] = useState<VerdictState>({
     showId,
     verdicts: NO_VERDICTS,
@@ -38,6 +42,7 @@ export function useArmbandReplicaVerdicts(showId: string | undefined): ArmbandRe
     let reading = false;
     let readAgain = false;
     let lastKey: string | undefined;
+    let held = new Set<string>();
 
     const read = async () => {
       if (reading) {
@@ -50,6 +55,14 @@ export function useArmbandReplicaVerdicts(showId: string | undefined): ArmbandRe
           await replicatedEntriesTable.getEntriesByShow(showId),
           showId
         );
+        // A confirmed deletion or a reversed move-up removes the row instead of leaving a
+        // tombstone, and the label would fall back to the cached server row. Re-read the label
+        // rows from the server, which drops a deleted entry (MYK9-2691).
+        const vanished = [...held].some(id => !verdicts.has(id));
+        held = new Set(verdicts.keys());
+        if (active && vanished) {
+          void queryClient.invalidateQueries({ queryKey: [...ARMBAND_LABEL_ENTRIES_KEY, showId] });
+        }
         const key = replicaLabelVerdictsKey(verdicts);
         if (active && key !== lastKey) {
           lastKey = key;
@@ -89,7 +102,7 @@ export function useArmbandReplicaVerdicts(showId: string | undefined): ArmbandRe
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('focus', onVisible);
     };
-  }, [showId]);
+  }, [showId, queryClient]);
 
   // A snapshot of another show is not this show's.
   if (state.showId !== showId) return { verdicts: NO_VERDICTS, ready: false };

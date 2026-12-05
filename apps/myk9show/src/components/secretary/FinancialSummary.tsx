@@ -274,7 +274,6 @@ export const FinancialSummary: React.FC<FinancialSummaryProps> = ({ trialId }) =
                 <p className="text-sm font-medium text-info ">Free entry</p>
                 <p className="text-lg font-bold text-info ">{summary.compedCount}</p>
               </div>
-              <p className="text-sm font-semibold text-info ">${summary.totalComped.toFixed(2)}</p>
             </div>
           </div>
         </CardContent>

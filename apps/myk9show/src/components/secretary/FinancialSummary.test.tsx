@@ -155,11 +155,19 @@ describe('FinancialSummary (per trial)', () => {
     renderSummary([
       rawEntry({ id: 'a', payment_status: 'paid' }),
       rawEntry({ id: 'b', payment_status: 'refunded' }),
+      rawEntry({ id: 'c', payment_status: 'pending' }),
+      rawEntry({ id: 'd', payment_status: 'paid', comped: true }),
     ]);
 
     expect(screen.getByText('Entries by payment status')).toBeInTheDocument();
-    const refunded = screen.getByText('Refunded', { selector: 'p' }).closest('div.flex');
-    expect(refunded?.textContent).toBe('Refunded1');
+    // Codex 4870: every tile is a count alone, Free entry included (the waived fee is in the fee
+    // summary above, not under a payment status).
+    const tile = (label: string) =>
+      screen.getByText(label, { selector: 'p' }).closest('div.flex')?.textContent;
+    expect(tile('Paid')).toBe('Paid1');
+    expect(tile('Pending')).toBe('Pending1');
+    expect(tile('Refunded')).toBe('Refunded1');
+    expect(tile('Free entry')).toBe('Free entry1');
   });
 
   it('names an owner whose name has not hydrated Unknown, never an empty cell (MYK9-1320)', () => {

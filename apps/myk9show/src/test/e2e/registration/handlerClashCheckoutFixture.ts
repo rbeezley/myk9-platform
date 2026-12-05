@@ -12,11 +12,20 @@ import { authUserId, exhibitorProfileId, must, ok } from '../secretary/waitlistJ
 
 export const SHOW_ID = 'dededede-0000-0000-0000-000000000010';
 /**
- * Trial 4 (...024) Buried Novice A. No seeded entry for any of the exhibitor's dogs, and the
- * trial carries no confirmed judge assignment, so judge-day capacity cannot mark it full.
+ * Trial 4 (...024) Handler Discrimination Advanced, the seed's full-class fixture (MYK9-515).
+ * It is the one class the load fixture never touches: `seed-load-fixture.sql` enters dozens of
+ * exhibitor@myk9t.com's generated dogs in ...032-...039, so in any of those every one of them
+ * clashes with Willow and Ranger and the prompt asks 127 questions (first Regression run,
+ * 2026-12-05). Its only entry is Cooper, owned by secretary@myk9t.com, so no other dog of this
+ * owner is in it. It is capped at that one entry, so setup raises the cap for the journey's two
+ * and teardown puts it back; the wait-list journey reads the same class and restores it too.
+ * The trial carries no confirmed judge assignment, so judge-day capacity cannot mark it full.
  */
 export const TRIAL_ID = 'dededede-0000-0000-0000-000000000024';
-export const CLASS_ID = 'dec1a55e-0000-0000-0000-000000000039';
+export const CLASS_ID = 'dec1a55e-0000-0000-0000-000000000045';
+export const CLASS_NAME = 'Handler Discrimination Advanced';
+/** The seed's one entry in the class (MYK9-515). */
+const COOPER_ID = 'dededede-0000-0000-0000-000000000046';
 /** Two dogs with one owner (exhibitor@myk9t.com): entering both in one class asks who handles. */
 export const DOGS = {
   Willow: 'dededede-0000-0000-0000-000000000041',
@@ -46,17 +55,37 @@ export async function journeyEntries(admin: SupabaseClient): Promise<JourneyEntr
   ) as Promise<JourneyEntry[]>;
 }
 
+/** What setup changed, for teardown to put back. */
+export interface ClashJourneySnapshot {
+  maxEntries: number | null;
+}
+
 /**
- * Starts from a clean slate: neither dog is entered in the class (a leftover would make the
- * wizard mark the chip "already entered" and no clash would be asked), and the exhibitor has no
- * unsubmitted cart for the show (the wizard would restore it and toggle selections).
+ * Starts from a clean slate: the class holds only Cooper (so Willow and Ranger are not already
+ * entered, and no other dog of their owner is there to raise a second question), it has room for
+ * two more, and the exhibitor has no unsubmitted cart for the show (the wizard would restore it
+ * and toggle selections).
  */
-export async function prepareClashJourney(admin: SupabaseClient): Promise<void> {
+export async function prepareClashJourney(admin: SupabaseClient): Promise<ClashJourneySnapshot> {
+  const entries = await must(
+    'read class entries',
+    admin.from('entries').select('dog_id').eq('class_id', CLASS_ID).is('deleted_at', null)
+  );
   expect(
-    await journeyEntries(admin),
-    'the seed enters neither Willow nor Ranger in Buried Novice A'
-  ).toEqual([]);
+    entries.map(entry => entry.dog_id),
+    `the seed enters only Cooper in ${CLASS_NAME}`
+  ).toEqual([COOPER_ID]);
+  const cls = await must(
+    'read class cap',
+    admin.from('classes').select('max_entries').eq('id', CLASS_ID).single()
+  );
   await discardActiveCarts(admin);
+  // Last, so a setup that fails earlier leaves the cap as the seed had it.
+  await ok(
+    'make room for two',
+    admin.from('classes').update({ max_entries: 3 }).eq('id', CLASS_ID)
+  );
+  return { maxEntries: cls.max_entries as number | null };
 }
 
 async function discardActiveCarts(admin: SupabaseClient): Promise<void> {
@@ -82,16 +111,29 @@ async function discardActiveCarts(admin: SupabaseClient): Promise<void> {
  * The ledger rows go first because `show_payments.entry_id` restricts the entry delete; an entry
  * some other row still references is retired with `deleted_at` instead.
  */
-export async function removeClashJourney(admin: SupabaseClient): Promise<void> {
-  await discardActiveCarts(admin);
-  const ids = (await journeyEntries(admin)).map(entry => entry.id);
-  if (ids.length === 0) return;
-  await ok('delete journey payments', admin.from('show_payments').delete().in('entry_id', ids));
-  const { error } = await admin.from('entries').delete().in('id', ids);
-  if (error) {
+export async function removeClashJourney(
+  admin: SupabaseClient,
+  snapshot: ClashJourneySnapshot
+): Promise<void> {
+  // The cap is shared with the wait-list journey, so it is put back even when entry cleanup
+  // fails; that failure still fails the run.
+  try {
+    await discardActiveCarts(admin);
+    const ids = (await journeyEntries(admin)).map(entry => entry.id);
+    if (ids.length > 0) {
+      await ok('delete journey payments', admin.from('show_payments').delete().in('entry_id', ids));
+      const { error } = await admin.from('entries').delete().in('id', ids);
+      if (error) {
+        await ok(
+          'retire journey entries',
+          admin.from('entries').update({ deleted_at: new Date().toISOString() }).in('id', ids)
+        );
+      }
+    }
+  } finally {
     await ok(
-      'retire journey entries',
-      admin.from('entries').update({ deleted_at: new Date().toISOString() }).in('id', ids)
+      'restore class cap',
+      admin.from('classes').update({ max_entries: snapshot.maxEntries }).eq('id', CLASS_ID)
     );
   }
 }

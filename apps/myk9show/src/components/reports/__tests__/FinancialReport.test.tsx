@@ -3,9 +3,13 @@ import { FinancialReport } from '../FinancialReport';
 import { PaymentStatus } from '@/types/show-registration-types';
 import type { ReportProps } from '@/lib/reports/types';
 import type { FormMoneyRow } from '@/features/financial/formMoney';
-import { formRow } from './formMoneyFixtures';
+import { formRead, formRow } from './formMoneyFixtures';
 import { MONEY_NEEDS_CONNECTION } from '../FinancialReportMoney';
-import { NOT_ON_SERVER_YET, STRIPE_REFUNDS_UNMATCHED } from '../financialReportForms';
+import {
+  NO_ENTRY_FORM,
+  NOT_ON_SERVER_YET,
+  STRIPE_REFUNDS_UNMATCHED,
+} from '../financialReportForms';
 
 // Jane's form: $45 owed, paid $45 in CASH at the desk although her entries say check.
 const JANE = formRow({
@@ -31,7 +35,7 @@ const BOB = formRow({
 });
 
 function withMoney(rows: FormMoneyRow[]): Pick<ReportProps, 'formMoney'> {
-  return { formMoney: { data: rows, isLoading: false, isError: false } };
+  return { formMoney: { data: formRead(rows), isLoading: false, isError: false } };
 }
 
 const baseProps: ReportProps = {
@@ -232,7 +236,10 @@ describe('FinancialReport', () => {
   // Owner decision 5: never $0 for money that was not read.
   it('says the money needs a connection when the read failed, and prints no money', () => {
     render(
-      <FinancialReport {...baseProps} formMoney={{ data: [], isLoading: false, isError: true }} />
+      <FinancialReport
+        {...baseProps}
+        formMoney={{ data: formRead([]), isLoading: false, isError: true }}
+      />
     );
     expect(screen.getByText(MONEY_NEEDS_CONNECTION)).toBeInTheDocument();
     expect(screen.queryByText(/\$0\.00/)).not.toBeInTheDocument();
@@ -246,7 +253,10 @@ describe('FinancialReport', () => {
 
   it('says it is loading while the read is in flight', () => {
     render(
-      <FinancialReport {...baseProps} formMoney={{ data: [], isLoading: true, isError: false }} />
+      <FinancialReport
+        {...baseProps}
+        formMoney={{ data: formRead([]), isLoading: true, isError: false }}
+      />
     );
     expect(screen.getByText('Loading money totals...')).toBeInTheDocument();
     expect(screen.queryByText(MONEY_NEEDS_CONNECTION)).not.toBeInTheDocument();
@@ -269,6 +279,40 @@ describe('FinancialReport', () => {
     render(<FinancialReport {...baseProps} {...withMoney([JANE, BOB, unmatched])} />);
     expect(screen.getByText(STRIPE_REFUNDS_UNMATCHED)).toBeInTheDocument();
     expect(screen.getByText('Net Retained: $50.00')).toBeInTheDocument();
+  });
+
+  it('names old entries with no entry form apart, and says their money is not included', () => {
+    render(
+      <FinancialReport
+        {...baseProps}
+        formMoney={{
+          data: formRead([BOB], { formlessDeskEntryIds: ['e1'] }),
+          isLoading: false,
+          isError: false,
+        }}
+      />
+    );
+    expect(screen.getByText(NO_ENTRY_FORM)).toBeInTheDocument();
+    expect(screen.getByText(/1 entry has no entry form/)).toBeInTheDocument();
+    // Buddy (e1) sits under that heading, not under "not sent yet".
+    expect(screen.getByText('Buddy').closest('.catalog-exhibitor-group')).toHaveTextContent(
+      NO_ENTRY_FORM
+    );
+  });
+
+  it('says a service-fee refund is not in the totals, and leaves the totals alone', () => {
+    render(
+      <FinancialReport
+        {...baseProps}
+        formMoney={{
+          data: formRead([JANE, BOB], { serviceFeeRefundedCents: 200 }),
+          isLoading: false,
+          isError: false,
+        }}
+      />
+    );
+    expect(screen.getByText(/Stripe also refunded \$2\.00 of service fees/)).toBeInTheDocument();
+    expect(screen.getByText('Net Retained: $55.00')).toBeInTheDocument();
   });
 
   // MYK9-718: there is no "Waitlisted Entries" variant to ask for. A leftover

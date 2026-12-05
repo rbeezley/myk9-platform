@@ -1,4 +1,5 @@
 import { formatFee } from '@/utils/format';
+import { NO_ENTRY_FORM } from './financialReportForms';
 import {
   NO_TRIAL_KEY,
   SPANS_TRIALS_KEY,
@@ -17,6 +18,38 @@ export function MoneyUnavailable() {
     <p role="status" className="report-warning">
       {MONEY_NEEDS_CONNECTION}
     </p>
+  );
+}
+
+/**
+ * MYK9-2710: money the totals leave out, said once above them: old entries with no entry form
+ * (their desk money is never inferred), and Stripe service-fee refunds (not entry money).
+ */
+export function MoneyNotIncluded({
+  formlessEntries,
+  serviceFeeRefundedCents,
+}: {
+  formlessEntries: number;
+  serviceFeeRefundedCents: number;
+}) {
+  if (formlessEntries === 0 && serviceFeeRefundedCents === 0) return null;
+  return (
+    <div role="status" className="report-warning">
+      {formlessEntries > 0 && (
+        <p>
+          {formlessEntries === 1
+            ? '1 entry has no entry form, so any money recorded on it is not in these totals.'
+            : `${formlessEntries} entries have no entry form, so any money recorded on them is not in these totals.`}{' '}
+          They are listed under &ldquo;{NO_ENTRY_FORM}&rdquo;.
+        </p>
+      )}
+      {serviceFeeRefundedCents > 0 && (
+        <p>
+          Stripe also refunded {formatFee(serviceFeeRefundedCents / 100)} of service fees. Service
+          fees are not entry money, so they are not in these totals.
+        </p>
+      )}
+    </div>
   );
 }
 

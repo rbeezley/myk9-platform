@@ -1,4 +1,5 @@
 import type { FormMoneyRow } from '@/features/financial/formMoney';
+import type { FormMoneyRead } from '@/features/financial/formMoneyRead';
 
 /** A form money row with every amount zero, for report tests. */
 export function formRow(overrides: Partial<FormMoneyRow>): FormMoneyRow {
@@ -24,6 +25,20 @@ export function formRow(overrides: Partial<FormMoneyRow>): FormMoneyRow {
     cardHeldCents: 0,
     markedPaidOnline: false,
     outstandingCents: 0,
+    ...overrides,
+  };
+}
+
+/** A whole money read holding these rows and nothing apart. */
+export function formRead(
+  rows: FormMoneyRow[],
+  overrides: Partial<FormMoneyRead> = {}
+): FormMoneyRead {
+  return {
+    rows,
+    unmatchedRefundCents: 0,
+    serviceFeeRefundedCents: 0,
+    formlessDeskEntryIds: [],
     ...overrides,
   };
 }

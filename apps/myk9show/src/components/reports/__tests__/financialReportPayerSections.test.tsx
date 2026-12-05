@@ -3,7 +3,7 @@ import { FinancialReport } from '../FinancialReport';
 import { buildFinancialReportLines } from '../financialReportTotals';
 import { formatFinancialLineClass, PAYER_NAME_UNAVAILABLE } from '../financialReportSections';
 import { buildFinancialReportFormSections } from '../financialReportForms';
-import { formRow } from './formMoneyFixtures';
+import { formRead, formRow } from './formMoneyFixtures';
 import { PaymentStatus } from '@/types/show-registration-types';
 import type { ReportEntry } from '@/lib/reports/types';
 
@@ -97,7 +97,7 @@ const FORMS = [
     deskCashCents: 3000,
   }),
 ];
-const money = { formMoney: { data: FORMS, isLoading: false, isError: false } };
+const money = { formMoney: { data: formRead(FORMS), isLoading: false, isError: false } };
 
 function sectionsFor(list: ReportEntry[], rows = FORMS) {
   return buildFinancialReportFormSections(buildFinancialReportLines(list).lines, rows);
@@ -141,9 +141,9 @@ describe('Financial Report sections by entry form', () => {
         sortOrder="current"
         entries={[entry({ id: 'x', callName: 'Tucker', handler: 'Hal Jones' })]}
         formMoney={{
-          data: [
+          data: formRead([
             formRow({ formId: 'f', entryIds: ['x'], deskPaidCents: 3000, deskCashCents: 3000 }),
-          ],
+          ]),
           isLoading: false,
           isError: false,
         }}
@@ -223,7 +223,7 @@ describe('Financial Report sections by entry form', () => {
           }),
         ]}
         formMoney={{
-          data: [formRow({ formId: 'f', payerName: 'Pat', entryIds: ['n', 'a', 'b'] })],
+          data: formRead([formRow({ formId: 'f', payerName: 'Pat', entryIds: ['n', 'a', 'b'] })]),
           isLoading: false,
           isError: false,
         }}

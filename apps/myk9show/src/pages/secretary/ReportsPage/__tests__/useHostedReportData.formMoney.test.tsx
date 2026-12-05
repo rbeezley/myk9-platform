@@ -3,7 +3,7 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import { createTestQueryClient } from '@/test/utils/testUtils';
-import { formRow } from '@/components/reports/__tests__/formMoneyFixtures';
+import { formRead, formRow } from '@/components/reports/__tests__/formMoneyFixtures';
 import { useHostedReportData } from '../useHostedReportData';
 
 const fetchFormsMock = vi.fn();
@@ -40,15 +40,15 @@ describe('useHostedReportData form money (MYK9-2710)', () => {
   });
 
   it('reads the show money for the Financial Report and is ready once it arrives', async () => {
-    const rows = [formRow({ formId: 'f1', deskPaidCents: 2000 })];
-    fetchFormsMock.mockResolvedValue(rows);
+    const read = formRead([formRow({ formId: 'f1', deskPaidCents: 2000 })]);
+    fetchFormsMock.mockResolvedValue(read);
     const { result } = run('financial-report');
 
     expect(result.current.hostedState).toBe('loading');
     expect(result.current.formMoney?.isLoading).toBe(true);
     await waitFor(() => expect(result.current.hostedState).toBe('ready'));
     expect(fetchFormsMock).toHaveBeenCalledWith('show-1');
-    expect(result.current.formMoney).toEqual({ data: rows, isLoading: false, isError: false });
+    expect(result.current.formMoney).toEqual({ data: read, isLoading: false, isError: false });
   });
 
   it('settles a failed read as an error, so the report says it needs a connection', async () => {
@@ -56,7 +56,11 @@ describe('useHostedReportData form money (MYK9-2710)', () => {
     const { result } = run('financial-report');
 
     await waitFor(() => expect(result.current.hostedState).toBe('ready'));
-    expect(result.current.formMoney).toEqual({ data: [], isLoading: false, isError: true });
+    expect(result.current.formMoney).toEqual({
+      data: formRead([]),
+      isLoading: false,
+      isError: true,
+    });
   });
 
   it('does not read money for a report that does not print it', () => {

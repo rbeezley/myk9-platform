@@ -73,7 +73,8 @@ describe('financial RPCs are invoked on their receiver', () => {
   });
 
   it('report forms (MYK9-2710): reaches the client with the show id', async () => {
-    await expect(fetchFinancialReportForms('show-7')).resolves.toEqual([]);
+    // The mock answers [] for every RPC: not a money payload, so the read refuses it.
+    await expect(fetchFinancialReportForms('show-7')).rejects.toThrow(/returned no payload/);
     expect(calls).toEqual([{ fn: 'financial_report_forms', args: { p_show_id: 'show-7' } }]);
   });
 

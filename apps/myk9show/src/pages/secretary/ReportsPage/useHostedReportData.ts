@@ -48,7 +48,7 @@ import {
   type HospitalityTrialRef,
 } from '@/features/lunch-orders/useHospitalityPlan';
 import type { HospitalityPlanDay } from '@/features/lunch-orders/hospitalityPlan';
-import type { FormMoneyRow } from '@/features/financial/formMoney';
+import type { FormMoneyRead } from '@/features/financial/formMoneyRead';
 import { useFormMoneyReport } from '@/features/financial/useFormMoneyReport';
 import { useWaitlistReportQuery } from './useWaitlistReportQuery';
 import { fetchShowAccessCodes } from '@/components/secretary/fetchShowAccessCodes';
@@ -88,7 +88,7 @@ export interface HostedReportData {
   judgeSupplies?: ReportAsyncData<unknown[]>;
   waitlist?: ReportAsyncData<ReportWaitlistRow[]>;
   hospitalityPlan?: ReportAsyncData<HospitalityPlanDay[]>;
-  formMoney?: ReportAsyncData<FormMoneyRow[]>;
+  formMoney?: ReportAsyncData<FormMoneyRead>;
   officials?: TrialOfficials;
   /**
    * Readiness of the hosted reads the selected report needs; `ready` when it

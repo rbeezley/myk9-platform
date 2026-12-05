@@ -8,6 +8,7 @@ import { buildFinancialReportFormSections } from './financialReportForms';
 import {
   FormFooter,
   MethodBreakdownTable,
+  MoneyNotIncluded,
   MoneyUnavailable,
   TrialRollupTable,
 } from './FinancialReportMoney';
@@ -86,9 +87,9 @@ export const FinancialReport: React.FC<ReportProps> = ({
     );
   }
 
-  const rows = formMoney.data;
+  const { rows, serviceFeeRefundedCents, formlessDeskEntryIds } = formMoney.data;
   const { lines, attribution } = buildFinancialReportLines(entries);
-  const sections = buildFinancialReportFormSections(lines, rows);
+  const sections = buildFinancialReportFormSections(lines, rows, formlessDeskEntryIds);
   const printed = sections.flatMap(section => section.lines);
   const fees = sumFees(printed);
   const money = buildFormMoneySummary(rows);
@@ -138,6 +139,11 @@ export const FinancialReport: React.FC<ReportProps> = ({
           print when their entry form holds money.
         </p>
       )}
+
+      <MoneyNotIncluded
+        formlessEntries={formlessDeskEntryIds.length}
+        serviceFeeRefundedCents={serviceFeeRefundedCents}
+      />
 
       <FinancialSummaryTable fees={fees} money={money} />
 

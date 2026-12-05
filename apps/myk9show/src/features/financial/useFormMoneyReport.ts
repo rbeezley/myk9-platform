@@ -3,8 +3,16 @@ import { useQuery } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/queryClient';
 import type { ReportAsyncData } from '@/lib/reports/types';
 import { readinessOf, type ReadinessQuery } from '@/hooks/queries/reportReadiness';
-import type { FormMoneyRow } from './formMoney';
+import type { FormMoneyRead } from './formMoneyRead';
 import { fetchFinancialReportForms } from './financialReportForms';
+
+/** Placeholder while nothing was read; `isLoading` or `isError` always says so. */
+const EMPTY_READ: FormMoneyRead = {
+  rows: [],
+  unmatchedRefundCents: 0,
+  serviceFeeRefundedCents: 0,
+  formlessDeskEntryIds: [],
+};
 
 /**
  * MYK9-2710 (owner decision 5): the Financial Report's money is one online read. A failed or
@@ -15,7 +23,7 @@ export function useFormMoneyReport(
   enabled: boolean
 ): {
   /** `{ formMoney }` for the report props, or `{}` when the report does not print money. */
-  hosted: { formMoney?: ReportAsyncData<FormMoneyRow[]> };
+  hosted: { formMoney?: ReportAsyncData<FormMoneyRead> };
   /** Empty when the report does not print money. */
   readiness: ReadinessQuery[];
   refetch: () => void;
@@ -34,11 +42,11 @@ export function useFormMoneyReport(
 
   const { data, isLoading, refetch } = query;
   const failed = query.isError || query.fetchStatus === 'paused';
-  const formMoney = useMemo<ReportAsyncData<FormMoneyRow[]> | undefined>(
+  const formMoney = useMemo<ReportAsyncData<FormMoneyRead> | undefined>(
     () =>
       active
         ? {
-            data: data ?? [],
+            data: data ?? EMPTY_READ,
             isLoading: isLoading && !failed,
             isError: failed && data === undefined,
           }

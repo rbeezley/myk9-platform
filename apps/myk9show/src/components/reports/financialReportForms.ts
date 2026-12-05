@@ -17,6 +17,9 @@ export const NOT_ON_SERVER_YET = 'Entries not sent to myK9Show yet';
  * Heading for the read's one row with no form and no entry: Stripe refunds on a payment link
  * covering several forms that no entry's refund records, so whose they are is not known.
  */
+/** Heading for old entries with no entry form: the read includes none of their money. */
+export const NO_ENTRY_FORM = 'Entries with no entry form (money not included)';
+
 export const STRIPE_REFUNDS_UNMATCHED = 'Stripe refunds not matched to an entry form';
 
 export interface FinancialReportFormSection {
@@ -52,18 +55,22 @@ function holdsMoney(row: FormMoneyRow): boolean {
  */
 export function buildFinancialReportFormSections(
   lines: readonly FinancialReportLine[],
-  rows: readonly FormMoneyRow[]
+  rows: readonly FormMoneyRow[],
+  formlessDeskEntryIds: readonly string[] = []
 ): FinancialReportFormSection[] {
+  const formless = new Set(formlessDeskEntryIds);
   const byEntry = indexFormMoneyByEntry([...rows]);
   const linesByRow = new Map<FormMoneyRow, FinancialReportLine[]>();
   const unlisted: FinancialReportLine[] = [];
+  const noForm: FinancialReportLine[] = [];
 
   for (const line of lines) {
     if (line.entry.entryStatus?.trim().toLowerCase() === 'moved') continue;
     const row = byEntry.get(line.entry.id) ?? null;
     const counts = isEntryIncludedInFinancialReport(line.entry);
     if (!row) {
-      if (counts) unlisted.push(line);
+      if (formless.has(line.entry.id)) noForm.push(line);
+      else if (counts) unlisted.push(line);
       continue;
     }
     if (!counts && !holdsMoney(row)) continue;
@@ -86,6 +93,16 @@ export function buildFinancialReportFormSections(
       lines: rowLines,
       row,
       footer: formMoneyFooter(row),
+    });
+  }
+  if (noForm.length > 0) {
+    sections.push({
+      key: 'no-entry-form',
+      payer: NO_ENTRY_FORM,
+      confirmationNumber: null,
+      lines: noForm,
+      row: null,
+      footer: null,
     });
   }
   if (unlisted.length > 0) {

@@ -348,6 +348,7 @@ describe('savePersonnel', () => {
       );
       expect(result.remaining.committee).toEqual(committee);
       expect(result.wroteCommittee).toBe(false);
+      expect(result.committeeStale).toBe(true);
     });
 
     it('says to reopen when the list changed on the server', async () => {
@@ -364,6 +365,7 @@ describe('savePersonnel', () => {
         'This committee was changed by someone else. Close this dialog and reopen it to see it.'
       );
       expect(result.remaining.committee).toEqual(committee);
+      expect(result.committeeStale).toBe(true);
     });
 
     it('keeps the whole draft unchanged when the save fails, so a retry sends it again', async () => {
@@ -379,6 +381,8 @@ describe('savePersonnel', () => {
       const first = await savePersonnel(SHOW, draftOf({ committee }));
       expect(first.errors.committee).toMatch(/couldn.t save the committee/i);
       expect(first.remaining.committee).toEqual(committee);
+      expect(first.wroteCommittee).toBe(false);
+      expect(first.committeeStale).toBe(false);
 
       const second = await savePersonnel(SHOW, draftOf({ committee: first.remaining.committee }));
       expect(second.errors).toEqual({});

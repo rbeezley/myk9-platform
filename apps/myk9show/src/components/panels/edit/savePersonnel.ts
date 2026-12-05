@@ -43,6 +43,12 @@ export interface SavePersonnelResult {
   /** True when anything was written, so the officials and premium reads must be refetched. */
   wroteOfficials: boolean;
   wroteCommittee: boolean;
+  /**
+   * The committee save was refused because the server's list changed after the editor loaded
+   * (P0001/P0002). Nothing was written, but the committee reads must be refetched so the
+   * reopened dialog shows that list.
+   */
+  committeeStale: boolean;
 }
 
 function errorMessage(err: unknown): string {
@@ -181,6 +187,7 @@ export async function savePersonnel(
   const errors: PersonnelErrors = {};
   let wroteOfficials = false;
   let wroteCommittee = false;
+  let committeeStale = false;
 
   // The holders the addresses belong to: a pick, else the official the field showed when the
   // address was typed (so the server refuses if someone replaced them since), else whoever the
@@ -252,8 +259,10 @@ export async function savePersonnel(
       // One transaction: nothing was written, so the whole draft stays for the next Save.
       remaining.committee = draft.committee;
       errors.committee = committeeErrorMessage(err);
+      const message = errorMessage(err);
+      committeeStale = message === SHOW_HAS_OWN_COMMITTEE || message === COMMITTEE_CHANGED;
     }
   }
 
-  return { remaining, errors, wroteOfficials, wroteCommittee };
+  return { remaining, errors, wroteOfficials, wroteCommittee, committeeStale };
 }

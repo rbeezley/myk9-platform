@@ -6,9 +6,11 @@
 --   3. a failed save writes nothing: a duplicate name (23505), a row someone else removed
 --      (P0002), a club member whose name no longer matches (P0002), a malformed list (22023)
 --   4. "use the club's committee" (NULL) drops the show's rows and the club's list prints again
---   5. RLS/authorization: a club member and another club's admin get 42501 and change nothing;
+--   5. another show of the same club keeps its own list through a replace and a clear
+--   6. RLS/authorization: a club member and another club's admin get 42501 and change nothing;
 --      the club admin may save; anon has no EXECUTE
--- All fixtures roll back.
+-- Every FAIL raises SQLSTATE MYK9F, so a handler for an expected refusal (P0001, P0002, 22023)
+-- can never swallow a failed assertion. All fixtures roll back.
 
 BEGIN;
 
@@ -20,7 +22,9 @@ VALUES
 INSERT INTO public.shows (id, name, organization, start_date, end_date, club_id, status)
 VALUES
   ('00000000-0000-0000-0000-000000265003', 'Replace Committee Show', 'Replace Committee Club',
-   CURRENT_DATE + 30, CURRENT_DATE + 31, '00000000-0000-0000-0000-000000265001', 'published');
+   CURRENT_DATE + 30, CURRENT_DATE + 31, '00000000-0000-0000-0000-000000265001', 'published'),
+  ('00000000-0000-0000-0000-000000265004', 'Replace Committee Other Show', 'Replace Committee Club',
+   CURRENT_DATE + 60, CURRENT_DATE + 61, '00000000-0000-0000-0000-000000265001', 'published');
 
 -- People go in before auth.users so handle_new_user adopts each one by email.
 INSERT INTO public.people (id, first_name, last_name, email)
@@ -81,6 +85,10 @@ VALUES
   ('00000000-0000-0000-0000-000000265001', '00000000-0000-0000-0000-000000265014', NULL, 1),
   ('00000000-0000-0000-0000-000000265001', NULL, 'Sam Typed', 2);
 
+-- The other show's own list, which no call below may touch.
+INSERT INTO public.show_committee_members (show_id, display_name, sort_order)
+VALUES ('00000000-0000-0000-0000-000000265004', 'Other Show Member', 0);
+
 -- The show's own list as "name:sort_order,..." in order, read as the postgres owner.
 CREATE FUNCTION pg_temp.show_list() RETURNS text LANGUAGE sql AS $$
   SELECT COALESCE(string_agg(
@@ -109,27 +117,27 @@ BEGIN
     true
   );
   IF n <> 3 THEN
-    RAISE EXCEPTION 'FAIL the copy returned % rows, expected 3', n;
+    RAISE EXCEPTION 'FAIL the copy returned % rows, expected 3', n USING ERRCODE = 'MYK9F';
   END IF;
   IF pg_temp.show_list() IS DISTINCT FROM 'Sam Typed:0,Kim Typed:1,Linda Linked:2' THEN
-    RAISE EXCEPTION 'FAIL the copied list is %', pg_temp.show_list();
+    RAISE EXCEPTION 'FAIL the copied list is %', pg_temp.show_list() USING ERRCODE = 'MYK9F';
   END IF;
   IF NOT EXISTS (
     SELECT 1 FROM public.show_committee_members
     WHERE show_id = shw AND person_id = '00000000-0000-0000-0000-000000265014'
       AND display_name IS NULL
   ) THEN
-    RAISE EXCEPTION 'FAIL the linked club member lost their person_id';
+    RAISE EXCEPTION 'FAIL the linked club member lost their person_id' USING ERRCODE = 'MYK9F';
   END IF;
 
   BEGIN
     PERFORM public.replace_show_committee(
       shw, '[{"club_position": 0, "name": "Linda Linked"}]'::jsonb, true);
-    RAISE EXCEPTION 'FAIL a second copy from the club was accepted';
+    RAISE EXCEPTION 'FAIL a second copy from the club was accepted' USING ERRCODE = 'MYK9F';
   EXCEPTION WHEN SQLSTATE 'P0001' THEN NULL;
   END;
   IF pg_temp.show_list() IS DISTINCT FROM 'Sam Typed:0,Kim Typed:1,Linda Linked:2' THEN
-    RAISE EXCEPTION 'FAIL a refused copy changed the list to %', pg_temp.show_list();
+    RAISE EXCEPTION 'FAIL a refused copy changed the list to %', pg_temp.show_list() USING ERRCODE = 'MYK9F';
   END IF;
   RAISE NOTICE 'PASS the club copy keeps order, person_id and typed names; a second copy is refused';
 END;
@@ -156,12 +164,12 @@ BEGIN
     )
   );
   IF pg_temp.show_list() IS DISTINCT FROM 'Linda Linked:0,Olive Override:1,Sam Typed:2' THEN
-    RAISE EXCEPTION 'FAIL the replaced list is %', pg_temp.show_list();
+    RAISE EXCEPTION 'FAIL the replaced list is %', pg_temp.show_list() USING ERRCODE = 'MYK9F';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM public.show_committee_members WHERE id = linda AND sort_order = 0)
      OR NOT EXISTS (SELECT 1 FROM public.show_committee_members WHERE id = sam AND sort_order = 2)
   THEN
-    RAISE EXCEPTION 'FAIL a kept member did not keep its row';
+    RAISE EXCEPTION 'FAIL a kept member did not keep its row' USING ERRCODE = 'MYK9F';
   END IF;
   RAISE NOTICE 'PASS one call reorders, removes and adds, keeping the kept rows';
 END;
@@ -187,11 +195,11 @@ BEGIN
         jsonb_build_object('display_name', 'new one')
       )
     );
-    RAISE EXCEPTION 'FAIL the same typed name twice was accepted';
+    RAISE EXCEPTION 'FAIL the same typed name twice was accepted' USING ERRCODE = 'MYK9F';
   EXCEPTION WHEN unique_violation THEN NULL;
   END;
   IF pg_temp.show_list() IS DISTINCT FROM before THEN
-    RAISE EXCEPTION 'FAIL a failed save left % (was %)', pg_temp.show_list(), before;
+    RAISE EXCEPTION 'FAIL a failed save left % (was %)', pg_temp.show_list(), before USING ERRCODE = 'MYK9F';
   END IF;
 
   BEGIN
@@ -202,37 +210,37 @@ BEGIN
         jsonb_build_object('id', '00000000-0000-0000-0000-000000265999')
       )
     );
-    RAISE EXCEPTION 'FAIL a row that is not the show''s was accepted';
+    RAISE EXCEPTION 'FAIL a row that is not the show''s was accepted' USING ERRCODE = 'MYK9F';
   EXCEPTION WHEN SQLSTATE 'P0002' THEN NULL;
   END;
 
   BEGIN
     PERFORM public.replace_show_committee(
       shw, '[{"club_position": 0, "name": "Linda Linked"}]'::jsonb, false);
-    RAISE EXCEPTION 'FAIL club_position was accepted outside a copy';
+    RAISE EXCEPTION 'FAIL club_position was accepted outside a copy' USING ERRCODE = 'MYK9F';
   EXCEPTION WHEN SQLSTATE '22023' THEN NULL;
   END;
 
   BEGIN
     PERFORM public.replace_show_committee(shw, '[{"display_name": "A", "id": "x"}]'::jsonb);
-    RAISE EXCEPTION 'FAIL an element naming two kinds was accepted';
+    RAISE EXCEPTION 'FAIL an element naming two kinds was accepted' USING ERRCODE = 'MYK9F';
   EXCEPTION WHEN SQLSTATE '22023' THEN NULL;
   END;
 
   BEGIN
     PERFORM public.replace_show_committee(shw, '{"display_name": "A"}'::jsonb);
-    RAISE EXCEPTION 'FAIL a non-array list was accepted';
+    RAISE EXCEPTION 'FAIL a non-array list was accepted' USING ERRCODE = 'MYK9F';
   EXCEPTION WHEN SQLSTATE '22023' THEN NULL;
   END;
 
   IF pg_temp.show_list() IS DISTINCT FROM before THEN
-    RAISE EXCEPTION 'FAIL a refused save left % (was %)', pg_temp.show_list(), before;
+    RAISE EXCEPTION 'FAIL a refused save left % (was %)', pg_temp.show_list(), before USING ERRCODE = 'MYK9F';
   END IF;
   RAISE NOTICE 'PASS a failed or refused save leaves the list exactly as it was';
 END;
 $$;
 
--- 5. RLS: a plain club member and another club's admin cannot save; nothing changes.
+-- 6. RLS: a plain club member and another club's admin cannot save; nothing changes.
 DO $$
 DECLARE
   shw constant uuid := '00000000-0000-0000-0000-000000265003';
@@ -243,12 +251,12 @@ BEGIN
     PERFORM set_config('request.jwt.claim.sub', who, true);
     BEGIN
       PERFORM public.replace_show_committee(shw, NULL);
-      RAISE EXCEPTION 'FAIL % cleared a committee of a show they do not manage', who;
+      RAISE EXCEPTION 'FAIL % cleared a committee of a show they do not manage', who USING ERRCODE = 'MYK9F';
     EXCEPTION WHEN insufficient_privilege THEN NULL;
     END;
     BEGIN
       PERFORM public.replace_show_committee(shw, '[{"display_name": "Intruder"}]'::jsonb);
-      RAISE EXCEPTION 'FAIL % replaced a committee of a show they do not manage', who;
+      RAISE EXCEPTION 'FAIL % replaced a committee of a show they do not manage', who USING ERRCODE = 'MYK9F';
     EXCEPTION WHEN insufficient_privilege THEN NULL;
     END;
   END LOOP;
@@ -261,11 +269,11 @@ RESET ROLE;
 DO $$
 BEGIN
   IF pg_temp.show_list() IS DISTINCT FROM 'Linda Linked:0,Olive Override:1,Sam Typed:2' THEN
-    RAISE EXCEPTION 'FAIL a refused non-manager call changed the list to %', pg_temp.show_list();
+    RAISE EXCEPTION 'FAIL a refused non-manager call changed the list to %', pg_temp.show_list() USING ERRCODE = 'MYK9F';
   END IF;
   IF has_function_privilege('anon', 'public.replace_show_committee(uuid, jsonb, boolean)', 'EXECUTE')
   THEN
-    RAISE EXCEPTION 'FAIL anon can execute replace_show_committee';
+    RAISE EXCEPTION 'FAIL anon can execute replace_show_committee' USING ERRCODE = 'MYK9F';
   END IF;
   RAISE NOTICE 'PASS non-manager calls changed nothing; anon has no EXECUTE';
 END;
@@ -281,30 +289,43 @@ DECLARE
   names text;
 BEGIN
   IF public.replace_show_committee(shw, NULL) <> 0 THEN
-    RAISE EXCEPTION 'FAIL "use the club''s committee" did not return 0';
+    RAISE EXCEPTION 'FAIL "use the club''s committee" did not return 0' USING ERRCODE = 'MYK9F';
   END IF;
   IF pg_temp.show_list() <> '' THEN
-    RAISE EXCEPTION 'FAIL the show still has rows: %', pg_temp.show_list();
+    RAISE EXCEPTION 'FAIL the show still has rows: %', pg_temp.show_list() USING ERRCODE = 'MYK9F';
   END IF;
   SELECT string_agg(c.name, ',' ORDER BY c.sort_order) INTO names
   FROM public.get_show_committee(shw) c;
   IF names IS DISTINCT FROM 'Linda Linked,Sam Typed' THEN
-    RAISE EXCEPTION 'FAIL the club list did not print again: %', names;
+    RAISE EXCEPTION 'FAIL the club list did not print again: %', names USING ERRCODE = 'MYK9F';
   END IF;
 
   -- A copy whose club member no longer has that name is refused, and writes nothing.
   BEGIN
     PERFORM public.replace_show_committee(
       shw, '[{"display_name": "Kim"}, {"club_position": 1, "name": "Someone Else"}]'::jsonb, true);
-    RAISE EXCEPTION 'FAIL a copy with a stale club name was accepted';
+    RAISE EXCEPTION 'FAIL a copy with a stale club name was accepted' USING ERRCODE = 'MYK9F';
   EXCEPTION WHEN SQLSTATE 'P0002' THEN NULL;
   END;
   IF pg_temp.show_list() <> '' THEN
-    RAISE EXCEPTION 'FAIL a refused copy left rows: %', pg_temp.show_list();
+    RAISE EXCEPTION 'FAIL a refused copy left rows: %', pg_temp.show_list() USING ERRCODE = 'MYK9F';
   END IF;
   RAISE NOTICE 'PASS "use the club''s committee" drops the show list; a stale copy is refused';
 END;
 $$;
 
+-- 5. The other show's list survived the replacements and the clear above.
 RESET ROLE;
+DO $$
+BEGIN
+  IF (SELECT string_agg(display_name || ':' || sort_order, ',')
+      FROM public.show_committee_members
+      WHERE show_id = '00000000-0000-0000-0000-000000265004') IS DISTINCT FROM 'Other Show Member:0'
+  THEN
+    RAISE EXCEPTION 'FAIL replacing or clearing one show touched another show''s committee' USING ERRCODE = 'MYK9F';
+  END IF;
+  RAISE NOTICE 'PASS another show''s committee is untouched by a replace and a clear';
+END;
+$$;
+
 ROLLBACK;

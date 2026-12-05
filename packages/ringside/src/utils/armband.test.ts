@@ -20,10 +20,12 @@ describe('formatArmband', () => {
 });
 
 describe('armbandSortKey / compareByRunOrder', () => {
-  it('orders an entry with no armband ahead of numbered ones without throwing', () => {
+  it('orders an entry with no armband and no run order after numbered ones without throwing', () => {
+    // MYK9-2630: the shared run order puts a dog nobody can identify last, as paper always has
+    // (MYK9-243), rather than at the head of the line. `armbandSortKey` itself is unchanged.
     expect(armbandSortKey(null)).toBe(0);
     const a = { id: 'a', armband: null };
     const b = { id: 'b', armband: 5 };
-    expect(compareByRunOrder(a, b)).toBeLessThan(0);
+    expect(compareByRunOrder(a, b)).toBeGreaterThan(0);
   });
 });

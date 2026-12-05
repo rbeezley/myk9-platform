@@ -1,0 +1,12 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      // The run queue bundles the shared run-order file from outside this package (MYK9-2630),
+      // so a change to it alone must invalidate a cached build. Keep in step with
+      // EXTERNAL_BUILD_INPUTS in scripts/qa/check-dist-fresh.ts.
+      "inputs": ["$TURBO_DEFAULT$", ".env*", "$TURBO_ROOT$/supabase/functions/_shared/runOrder.ts"]
+    }
+  }
+}

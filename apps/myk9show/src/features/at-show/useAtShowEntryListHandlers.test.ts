@@ -5,6 +5,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
+import { pendingByRunOrder } from '@myk9/ringside/run-queue';
 import type { Entry, EntryListActions } from '@myk9/ringside';
 import type { EntryStatus } from '@myk9/core';
 
@@ -259,6 +260,37 @@ describe('useAtShowEntryListHandlers - optimistic check-in', () => {
     expect(mirror[0]?.status).toBe('checked-in');
     expect(mirror[0]?.checkedIn).toBe(true);
     expect(actions.handleStatusChange).toHaveBeenCalledWith('e1', 'checked-in');
+  });
+
+  // Codex round 5 (MYK9-2630): the queue reads the line verdict, so the optimistic update must not
+  // reopen a line the entry's other facts closed. Checked before the write resolves.
+  it('a held dog checked in stays out of line until the server answers', async () => {
+    const write = new Promise<void>(() => {});
+    vi.mocked(actions.handleStatusChange).mockReturnValue(write);
+    mirror = [
+      makeEntry({ id: 'held', armband: 1, inLine: false, lineClosed: true }),
+      makeEntry({ id: 'next', armband: 2, inLine: true }),
+    ];
+    const { result } = renderHandlers(mirror, actions, applyToMirror);
+
+    act(() => {
+      void result.current.handleStatusChange('held', 'checked-in');
+    });
+
+    expect(mirror[0]?.status).toBe('checked-in');
+    expect(pendingByRunOrder(mirror).map(entry => entry.id)).toEqual(['next']);
+  });
+
+  it('a dog out only by its check-in comes back in line when checked in', async () => {
+    vi.mocked(actions.handleStatusChange).mockReturnValue(new Promise<void>(() => {}));
+    mirror = [makeEntry({ id: 'e1', status: 'pulled' as EntryStatus, inLine: false })];
+    const { result } = renderHandlers(mirror, actions, applyToMirror);
+
+    act(() => {
+      void result.current.handleStatusChange('e1', 'checked-in');
+    });
+
+    expect(pendingByRunOrder(mirror).map(entry => entry.id)).toEqual(['e1']);
   });
 
   it('rolls the card back when the write is rejected', async () => {

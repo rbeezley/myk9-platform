@@ -1,8 +1,5 @@
-import {
-  armbandSortKey,
-  compareArmbands,
-  normalizePacketArmband,
-} from '@/features/emergency-trial-packet/armband';
+import { compareRunOrder } from '../../../../../supabase/functions/_shared/runOrder';
+import { compareArmbands, normalizePacketArmband } from '@/features/emergency-trial-packet/armband';
 import { splitSecondsToCentis } from '@/lib/format/searchTime';
 import { reportEntryOutcome } from './akcReportAccounting';
 import type { ReportEntry } from './types';
@@ -37,14 +34,9 @@ export function formatTimeLimit(seconds: number | null | undefined): string {
   return secs > 0 ? `${mins}:${String(secs).padStart(2, '0')}` : `${mins} min`;
 }
 
+/** Run order on every report: the shared `compareRunOrder` (MYK9-2630, MYK9-243). */
 export function sortByRunOrder(entries: ReportEntry[]): ReportEntry[] {
-  // An entry with no run order falls back to its armband's sort key, and one
-  // with neither sorts LAST rather than leading (MYK9-243).
-  return [...entries].sort((a, b) => {
-    const aOrder = a.runOrder ?? armbandSortKey(a.armband) ?? Number.MAX_SAFE_INTEGER;
-    const bOrder = b.runOrder ?? armbandSortKey(b.armband) ?? Number.MAX_SAFE_INTEGER;
-    return aOrder - bOrder || compareArmbands(a.armband, b.armband);
-  });
+  return [...entries].sort(compareRunOrder);
 }
 
 export function sortByArmband(entries: ReportEntry[]): ReportEntry[] {

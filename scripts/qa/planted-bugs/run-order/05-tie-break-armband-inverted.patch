@@ -1,13 +1,13 @@
-diff --git a/packages/ringside/src/pages/EntryList/runQueue.ts b/packages/ringside/src/pages/EntryList/runQueue.ts
-index 9682486ab..c0c714541 100644
---- a/packages/ringside/src/pages/EntryList/runQueue.ts
-+++ b/packages/ringside/src/pages/EntryList/runQueue.ts
-@@ -105,7 +105,7 @@ export function compareByRunOrder(a: RunQueueEntry, b: RunQueueEntry): number {
-     (a.exhibitorOrder || armbandSortKey(a.armband)) -
-     (b.exhibitorOrder || armbandSortKey(b.armband));
+diff --git a/supabase/functions/_shared/runOrder.ts b/supabase/functions/_shared/runOrder.ts
+index 57b2ef4ae..f16cd7f6d 100644
+--- a/supabase/functions/_shared/runOrder.ts
++++ b/supabase/functions/_shared/runOrder.ts
+@@ -206,7 +206,7 @@ export function compareRunOrder(a: RunOrderSortable, b: RunOrderSortable): numbe
+   const armbandB = armbandOrderKey(b.armband);
+   const byKey = compareKeys(a.runOrder || armbandA, b.runOrder || armbandB);
    if (byKey !== 0) return byKey;
--  const byArmband = armbandSortKey(a.armband) - armbandSortKey(b.armband);
-+  const byArmband = armbandSortKey(b.armband) - armbandSortKey(a.armband);
+-  const byArmband = compareKeys(armbandA, armbandB);
++  const byArmband = compareKeys(armbandB, armbandA);
    if (byArmband !== 0) return byArmband;
-   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
- }
+   const byLabel = String(a.armband ?? '').localeCompare(String(b.armband ?? ''));
+   if (byLabel !== 0) return byLabel;

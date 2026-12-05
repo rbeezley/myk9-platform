@@ -33,6 +33,15 @@ function newestMtime(dir: string): number {
   return newest;
 }
 
+/**
+ * Files outside a package's `src/` that its build bundles. Ringside's run queue imports the shared
+ * run-order file from `supabase/functions/_shared` (MYK9-2630), so a change there alone makes its
+ * `dist/` stale. Keep in step with that package's `turbo.json` build inputs.
+ */
+export const EXTERNAL_BUILD_INPUTS: Readonly<Record<string, readonly string[]>> = {
+  ringside: ['supabase/functions/_shared/runOrder.ts'],
+};
+
 /** `packages` may be restricted (the app's workspace deps); default is every dir under packages/. */
 export function findStalePackages(root: string, packages?: readonly string[]): StalePackage[] {
   const pkgRoot = join(root, 'packages');
@@ -65,6 +74,13 @@ export function findStalePackages(root: string, packages?: readonly string[]): S
       srcNewest = newestMtime(join(dir, 'src'));
     } catch {
       continue;
+    }
+    for (const external of EXTERNAL_BUILD_INPUTS[name] ?? []) {
+      try {
+        srcNewest = Math.max(srcNewest, statSync(join(root, external)).mtimeMs);
+      } catch {
+        // A missing external input is the build's error to report, not staleness.
+      }
     }
     if (srcNewest > distMtime) {
       stale.push({

@@ -64,17 +64,24 @@ describe('entries.result_status CHECK constraint (MYK9-1011)', () => {
   });
 });
 
+/** private.entry_is_accounted (MYK9-2770): private.* is invisible to latestDefinitions(). */
+function accountedHelper(): string {
+  const sql = read('20261205053700_myk9_2770_withdrawn_result_settles.sql');
+  const start = sql.indexOf('CREATE OR REPLACE FUNCTION private.entry_is_accounted');
+  expect(start).toBeGreaterThan(-1);
+  return sql.slice(start, sql.indexOf('$$;', start));
+}
+
 describe('server rules that treat excused as accounted-for also cover disqualified', () => {
   const definitions = latestDefinitions();
 
   it('refresh_class_scoring_state counts a DQ as accounted for', () => {
     const fn = definitions.get('refresh_class_scoring_state')!;
-    // Redefined by MYK9-1230 (manual classes are placed), then MYK9-2770 (a withdrawn result is
-    // accounted too); the DQ rule carried over verbatim.
+    // Redefined by MYK9-1230 (manual classes are placed), then MYK9-2770, which reads the one SQL
+    // statement of "accounted for" (private.entry_is_accounted, whose set names disqualified).
     expect(fn.file).toBe('20261205053700_myk9_2770_withdrawn_result_settles.sql');
-    expect(fn.body).toContain(
-      "AND (is_scored = true OR result_status IN ('absent', 'excused', 'disqualified', 'withdrawn'))"
-    );
+    expect(fn.body).toContain('AND private.entry_is_accounted(is_scored, result_status)');
+    expect(accountedHelper()).toContain("IN ('absent', 'excused', 'disqualified', 'withdrawn')");
   });
 
   it('refresh_class_scoring_state keeps its definer settings and non-deleted scope', () => {
@@ -87,9 +94,11 @@ describe('server rules that treat excused as accounted-for also cover disqualifi
   it('handle_entry_scoring_state_change does not reopen a class for a DQ', () => {
     const fn = definitions.get('handle_entry_scoring_state_change')!;
     expect(fn.file).toBe('20261205053700_myk9_2770_withdrawn_result_settles.sql');
-    expect(fn.body).toContain("NEW.result_status IS DISTINCT FROM 'excused'");
-    expect(fn.body).toContain("NEW.result_status IS DISTINCT FROM 'disqualified'");
-    expect(fn.body).toContain("NEW.result_status IS DISTINCT FROM 'withdrawn'");
+    // Reopens only on accounted -> owed a run, by the shared rule (MYK9-2770).
+    expect(fn.body).toContain('AND private.entry_is_accounted(OLD.is_scored, OLD.result_status)');
+    expect(fn.body).toContain(
+      'AND NOT private.entry_is_accounted(NEW.is_scored, NEW.result_status) THEN'
+    );
   });
 
   // The waiting-queue rule (entry_queue_places_for_classes, MYK9-1578) reads

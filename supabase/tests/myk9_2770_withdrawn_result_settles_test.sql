@@ -5,7 +5,8 @@
 --      withdrawn result is complete.
 --   B. handle_entry_scoring_state_change: clearing a score on a dog with a
 --      withdrawn result does not reopen a class completed by hand; clearing
---      the withdrawn result itself does.
+--      the withdrawn (or any absent/excused/DQ) result itself does.
+--   E. private.entry_is_accounted, the one SQL statement of the rule.
 --   C. private.run_order_line_state: a withdrawn result is out of line.
 --   D. ringside_complete_stale_class: the stale set leaves a withdrawn-result
 --      dog out (so it matches the client's isRunnableEntry) and does not mark
@@ -139,6 +140,60 @@ begin
     raise exception 'FAIL B2 the class is still completed with a dog owed a run';
   end if;
   raise notice 'PASS B2 clearing a withdrawn result reopens a manual Complete class (status=%)', v_status;
+end $$;
+
+-- B3. The same edge for every unscored settling result (one rule,
+-- private.entry_is_accounted): clearing Absent, Excused or Disqualified also
+-- puts the dog back in line and reopens a class completed by hand.
+do $$
+declare
+  v_result text;
+  v_source text;
+begin
+  foreach v_result in array array['absent', 'excused', 'disqualified'] loop
+    update public.entries set is_scored = false, result_status = v_result
+     where id = '00000000-0000-0000-0000-000002770133';
+    update public.classes set status = 'completed', status_source = 'manual'
+     where id = '00000000-0000-0000-0000-000002770022';
+    update public.entries set result_status = 'pending'
+     where id = '00000000-0000-0000-0000-000002770133';
+    select status_source into v_source
+      from public.classes where id = '00000000-0000-0000-0000-000002770022';
+    if v_source is distinct from 'derived' then
+      raise exception 'FAIL B3 clearing a % result left the class %', v_result, v_source;
+    end if;
+  end loop;
+  -- Control: moving between two settling results is not a dog owed a run.
+  update public.entries set result_status = 'absent'
+   where id = '00000000-0000-0000-0000-000002770133';
+  update public.classes set status = 'completed', status_source = 'manual'
+   where id = '00000000-0000-0000-0000-000002770022';
+  update public.entries set result_status = 'withdrawn'
+   where id = '00000000-0000-0000-0000-000002770133';
+  select status_source into v_source
+    from public.classes where id = '00000000-0000-0000-0000-000002770022';
+  if v_source is distinct from 'manual' then
+    raise exception 'FAIL B3 control: absent -> withdrawn reopened the class (%)', v_source;
+  end if;
+  raise notice 'PASS B3 clearing any settling result reopens; settled -> settled does not';
+end $$;
+
+-- E. The one statement of "accounted for", and its access.
+do $$
+begin
+  if not private.entry_is_accounted(true, 'pending')
+     or not private.entry_is_accounted(false, 'withdrawn')
+     or not private.entry_is_accounted(null, 'disqualified')
+     or private.entry_is_accounted(false, 'pending')
+     or private.entry_is_accounted(null, null)
+     or private.entry_is_accounted(false, 'qualified') then
+    raise exception 'FAIL E entry_is_accounted truth table';
+  end if;
+  if has_function_privilege('anon', 'private.entry_is_accounted(boolean, text)', 'EXECUTE')
+     or has_function_privilege('authenticated', 'private.entry_is_accounted(boolean, text)', 'EXECUTE') then
+    raise exception 'FAIL E entry_is_accounted is executable by anon or authenticated';
+  end if;
+  raise notice 'PASS E entry_is_accounted: truth table and no client EXECUTE';
 end $$;
 
 -- C. The running line's one SQL verdict.

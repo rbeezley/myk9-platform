@@ -8,12 +8,17 @@
 -- gains 'withdrawn' in the same PR; this restates it in every server reader
 -- of the accounted set:
 --
+--   private.entry_is_accounted          NEW: the one SQL statement of
+--                                       "accounted for"; everything below
+--                                       reads it
 --   refresh_class_scoring_state         accounted count (class completion)
 --                                       copied from 20261017014900
 --   handle_entry_scoring_state_change   the unscore-reopen filter skips a
---                                       settled dog, and clearing a Withdrawn
---                                       result reopens a manual Complete class
---                                       like a score reset; copied from
+--                                       settled dog, and any accounted -> owed
+--                                       a run change (a cleared score or a
+--                                       cleared absent/excused/disqualified/
+--                                       withdrawn result) reopens a manual
+--                                       Complete class; copied from
 --                                       20261011003700
 --   ringside_complete_stale_class       the stale-class set must match the
 --                                       client's isRunnableEntry, or the RPC
@@ -34,6 +39,30 @@
 -- =============================================================================
 
 BEGIN;
+
+-- -----------------------------------------------------------------------------
+-- 0. "Accounted for", stated once (runOrder.ts ACCOUNTED_RESULT_STATUSES +
+-- isAccountedFor): scored, or settled without a score by an absent, excused,
+-- disqualified or withdrawn result. Every function below reads this, so class
+-- completion, the reopen check, the stale-class sweep and the running line
+-- cannot drift apart (Codex rounds 2-3 on #4868).
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION private.entry_is_accounted(p_is_scored boolean, p_result_status text)
+RETURNS boolean
+LANGUAGE sql
+IMMUTABLE
+PARALLEL SAFE
+SET search_path = ''
+AS $$
+  SELECT coalesce(p_is_scored, false)
+      OR lower(btrim(coalesce(p_result_status, '')))
+         IN ('absent', 'excused', 'disqualified', 'withdrawn');
+$$;
+
+COMMENT ON FUNCTION private.entry_is_accounted(boolean, text) IS
+  'MYK9-2770: an entry is accounted for (no longer owes a run) when scored or settled by an absent, excused, disqualified or withdrawn result. The one SQL statement of supabase/functions/_shared/runOrder.ts ACCOUNTED_RESULT_STATUSES / isAccountedFor.';
+
+REVOKE ALL ON FUNCTION private.entry_is_accounted(boolean, text) FROM PUBLIC, anon, authenticated;
 
 -- -----------------------------------------------------------------------------
 -- 1. Class completion counts a withdrawn result as accounted
@@ -69,7 +98,7 @@ BEGIN
         'scratched', 'withdrawn', 'moved', 'not_accepted', 'absent'
       )
         AND check_in_status IS DISTINCT FROM 'pulled'
-        AND (is_scored = true OR result_status IN ('absent', 'excused', 'disqualified', 'withdrawn'))
+        AND private.entry_is_accounted(is_scored, result_status)
     )::integer,
     COUNT(*) FILTER (WHERE is_scored = true)::integer
   INTO v_expected_count, v_accounted_count, v_scored_count
@@ -280,8 +309,10 @@ BEGIN
   -- late expected entry above. Without this a class the secretary marked
   -- Complete by hand (status_source = 'manual') stayed Complete with a dog
   -- unscored, because the derivation skips manual classes. Only the
-  -- scored -> unscored edge reopens: scoring more dogs into a manually closed
-  -- class still leaves it closed (class_status_auto_derivation_test 3.2).
+  -- accounted -> owed-a-run edge reopens (MYK9-2770: a cleared score, or a
+  -- cleared absent/excused/disqualified/withdrawn result): scoring more dogs
+  -- into a manually closed class still leaves it closed
+  -- (class_status_auto_derivation_test 3.2).
   IF NEW.class_id IS NOT NULL
      AND NEW.class_id IS NOT DISTINCT FROM OLD.class_id
      AND NEW.deleted_at IS NULL
@@ -291,14 +322,8 @@ BEGIN
        'scratched', 'withdrawn', 'moved', 'not_accepted', 'absent'
      )
      AND NEW.check_in_status IS DISTINCT FROM 'pulled'
-     AND NEW.result_status IS DISTINCT FROM 'absent'
-     AND NEW.result_status IS DISTINCT FROM 'excused'
-     AND NEW.result_status IS DISTINCT FROM 'disqualified'
-     AND NEW.result_status IS DISTINCT FROM 'withdrawn'
-     -- MYK9-2770: clearing a recorded Withdrawn result also puts the dog back
-     -- in line, so it reopens like a score reset (accounted -> owed a run).
-     AND (OLD.is_scored = true OR OLD.result_status = 'withdrawn')
-     AND NEW.is_scored IS DISTINCT FROM true THEN
+     AND private.entry_is_accounted(OLD.is_scored, OLD.result_status)
+     AND NOT private.entry_is_accounted(NEW.is_scored, NEW.result_status) THEN
     UPDATE public.classes
     SET
       status_source = 'derived',
@@ -417,8 +442,7 @@ BEGIN
       AND coalesce(e.entry_status, '') NOT IN
           ('withdrawn', 'scratched', 'absent', 'moved', 'not_accepted')
       AND e.check_in_status IS DISTINCT FROM 'pulled'
-      AND e.is_scored IS NOT TRUE
-      AND coalesce(e.result_status, '') NOT IN ('absent', 'excused', 'disqualified', 'withdrawn')
+      AND NOT private.entry_is_accounted(e.is_scored, e.result_status)
       FOR UPDATE OF e;
 
   SELECT c.status_source, c.status
@@ -443,8 +467,7 @@ BEGIN
          AND coalesce(e.entry_status, '') NOT IN
              ('withdrawn', 'scratched', 'absent', 'moved', 'not_accepted')
          AND e.check_in_status IS DISTINCT FROM 'pulled'
-         AND e.is_scored IS NOT TRUE
-         AND coalesce(e.result_status, '') NOT IN ('absent', 'excused', 'disqualified', 'withdrawn')
+         AND NOT private.entry_is_accounted(e.is_scored, e.result_status)
     ) s;
 
   -- A class a secretary cancelled or reset, or one with a dog in the ring, is
@@ -531,8 +554,7 @@ AS $$
                                 'pending-payment', 'paid', 'promotion-expired') THEN NULL
              -- accounted: scored, or an absent/excused/disqualified/withdrawn result
              -- (a withdrawn result settles the dog like absent, MYK9-2770)
-             WHEN coalesce(p_is_scored, false)
-                  OR result IN ('absent', 'excused', 'disqualified', 'withdrawn') THEN NULL
+             WHEN private.entry_is_accounted(p_is_scored, result) THEN NULL
              -- held for a registration number (MYK9-1162)
              WHEN coalesce(p_held, false) THEN NULL
              -- the queue status: the check-in, else the lifecycle word ('' = none yet)

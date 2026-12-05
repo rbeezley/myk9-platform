@@ -1,5 +1,7 @@
 import { toast } from 'sonner';
 
+import { startUndoToastClock } from './undoToastClock';
+
 /** How long every day-of Undo is offered before it closes itself (owner decision, MYK9-2062). */
 export const STATUS_UNDO_WINDOW_MS = 8000;
 
@@ -29,8 +31,9 @@ export interface ShowUndoToastOptions {
   /**
    * Called once when the toast goes away WITHOUT Undo having been pressed: it timed out, was
    * closed, or was dismissed by a page change. This is the moment the action can no longer
-   * be taken back, on the toast's own clock (which pauses while she hovers over it or the
-   * tab is hidden), so work that must not outrun Undo hangs off this, never a separate timer.
+   * be taken back, on the toast's own clock (which holds while she points at it, while focus is
+   * in it, or while the tab is hidden), so work that must not outrun Undo hangs off this, never
+   * a separate timer.
    */
   onStood?: (() => void) | undefined;
 }
@@ -51,16 +54,29 @@ export function showUndoToast({
     settled = true;
     onStood?.();
   };
-  toast.success(message, {
+  // The window runs on our own clock, not sonner's, so resting the pointer on Undo holds it
+  // however the rest of the page uses toasts (MYK9-2773). Sonner is told never to close it.
+  const toastClass = `myk9-undo-toast-${Math.random().toString(36).slice(2)}`;
+  const id = toast.success(message, {
     action: {
       label: undoLabel,
       onClick: () => {
         settled = true;
+        stopClock();
         onUndo();
       },
     },
-    duration,
+    duration: Infinity,
+    className: toastClass,
     ...(description ? { description } : {}),
-    ...(onStood ? { onAutoClose: stood, onDismiss: stood } : {}),
+    ...(onStood ? { onDismiss: stood } : {}),
+  });
+  const stopClock = startUndoToastClock({
+    toastClass,
+    windowMs: duration,
+    onExpire: () => {
+      stood();
+      toast.dismiss(id);
+    },
   });
 }

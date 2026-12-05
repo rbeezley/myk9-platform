@@ -15,12 +15,6 @@ export const UNDO_CLOCK_TICK_MS = 250;
 /** Sonner's attribute on the stack (`<ol>`) that holds every toast. */
 const TOASTER_SELECTOR = '[data-sonner-toaster]';
 
-/**
- * Counts `windowMs` of time while she is not on the toast, then calls `onExpire` once. The clock
- * holds while the pointer is over the toast stack, while focus is inside it (keyboard users
- * tabbing to Undo), and while the tab is hidden. It stops for good once the toast, having been
- * on the page, leaves it. Returns a function that stops it.
- */
 const activeClocks = new Set<() => void>();
 
 /**
@@ -34,6 +28,12 @@ export function stopAllUndoToastClocksForTests(): number {
   return n;
 }
 
+/**
+ * Counts `windowMs` of time while she is not on the toast, then calls `onExpire` once. The clock
+ * holds while the pointer is over the toast stack, while focus is inside it (keyboard users
+ * tabbing to Undo), and while the tab is hidden. It stops for good once the toast, having been
+ * on the page, leaves it. Returns a function that stops it.
+ */
 export function startUndoToastClock({
   toastClass,
   windowMs,

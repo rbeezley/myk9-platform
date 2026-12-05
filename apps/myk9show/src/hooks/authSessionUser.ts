@@ -52,6 +52,11 @@ export function readPersistedAuthUser(
   }
 }
 
+/** The browser says it has no network (airplane mode, Wi-Fi off). `true` is not proof of a link. */
+export function isBrowserOffline(): boolean {
+  return typeof navigator !== 'undefined' && navigator.onLine === false;
+}
+
 /**
  * The user an auth notification stands for. A session wins; SIGNED_OUT is the only definitive
  * "nobody"; any other null is "not resolved yet" and keeps the persisted user (see above).

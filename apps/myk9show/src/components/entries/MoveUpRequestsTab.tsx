@@ -8,7 +8,7 @@
  * still gets the class picker.
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { ListFilterBar, ListResultLine } from '@/components/list-toolkit';
@@ -55,6 +55,7 @@ import {
   type MoveUpRequest,
 } from './classChangeListData';
 import { useClassChangeFeeQuotes } from './useClassChangeFeeQuotes';
+import { useListLoadRecovery } from './useListLoadRecovery';
 
 interface MoveUpRequestsTabProps {
   showId: string;
@@ -122,36 +123,43 @@ export const MoveUpRequestsTab: React.FC<MoveUpRequestsTabProps> = ({ showId, on
     setRequestedClasses(data.requestedClasses);
   };
 
-  // Load requests and classes
-  useEffect(() => {
-    const fetchData = async () => {
-      setIsLoading(true);
-      setError(null);
-      try {
-        apply(await readListDataWhenSynced(showId));
-      } catch (_err) {
-        setError(MOVE_UP_COPY.loadFailed);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    if (showId) {
-      fetchData();
-    }
-  }, [showId]);
+  /**
+   * Each load takes a number; only the newest one's answer is applied, so a
+   * quiet re-read that lands late never overwrites a newer list.
+   */
+  const loadSeq = useRef(0);
 
   const loadData = async () => {
+    const seq = ++loadSeq.current;
     setIsLoading(true);
     setError(null);
     try {
-      apply(await readListDataWhenSynced(showId));
+      const data = await readListDataWhenSynced(showId);
+      if (seq === loadSeq.current) apply(data);
     } catch (_err) {
-      setError(MOVE_UP_COPY.loadFailed);
+      if (seq === loadSeq.current) setError(MOVE_UP_COPY.loadFailed);
     } finally {
-      setIsLoading(false);
+      if (seq === loadSeq.current) setIsLoading(false);
     }
   };
+
+  // Load requests and classes
+  useEffect(() => {
+    if (showId) void loadData();
+  }, [showId]);
+
+  // INTENT: the error card recovers by itself once the show's data can be read
+  // (MYK9-2781). The card and Try again stay; the re-read is quiet, with no
+  // skeleton flash, and only a loaded list replaces the card.
+  useListLoadRecovery(error !== null, async () => {
+    const seq = ++loadSeq.current;
+    const data = await readListDataWhenSynced(showId);
+    if (seq !== loadSeq.current) return false;
+    if (!data.requests) return false;
+    setError(null);
+    apply(data);
+    return true;
+  });
 
   // The Refresh buttons ask for the fee quotes again too; no card shows an amount
   // until the new answer lands (MYK9-2571).

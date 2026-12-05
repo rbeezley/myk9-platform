@@ -7,15 +7,18 @@ import {
   type RunQueueEntry,
 } from '@myk9/ringside/run-queue';
 
+import {
+  toRunOrderRow,
+  type RunOrderRow,
+  type NotRunningState,
+} from '../../../../../../supabase/functions/_shared/runOrder';
 import { NEXT_UP_PREVIEW_LIMIT } from '@/features/at-show/atShowNextUpPreview';
 import { resultStatusLabel } from '@/components/common/resultStatusLabel';
 import {
   isAccountedFor,
-  isAwaitingApproval,
   isExpectedEntry,
   isNonRunningEntry,
   isPulledEntry,
-  isRunnableEntry,
   type EntryAccountingFields,
 } from '@/features/_shared/entryAccounting';
 import {
@@ -79,6 +82,12 @@ export interface SecretaryCockpitClassEntry {
   handlerHref?: string | undefined;
   checkIn?: ShowMapDisplayStatus | undefined;
   state: ClassEntryState;
+  /**
+   * Why the dog will not run, from the shared run-order row (R1-a precedence, MYK9-2630): the word
+   * the row shows. Rows with a reason list below the runners, as on the check-in sheet. `state`
+   * keeps the facts the counts and the row's actions read.
+   */
+  notRunning?: NotRunningState | null | undefined;
   /** In the expected set: counted as entered, and as scored or still to run. */
   counted: boolean;
   /** Runnable, not yet in the ring, and not checked in. */
@@ -173,32 +182,23 @@ function scoredAfterRemovalOf(state: ClassEntryState, display: ShowMapEntryDispl
   return score ? `${what}: ${score}` : what;
 }
 
-/** The run queue's view of a row; anything not runnable is folded to `pulled`, as the at-show
- * adapter does, so membership stays `isRunnableEntry` and nothing else. */
-function queueRowOf(
-  nodeId: string,
-  display: ShowMapEntryDisplay,
-  fields: EntryAccountingFields
-): RunQueueEntry {
-  const parsed = Number.parseInt(display.armband ?? '', 10);
-  const runnable = isRunnableEntry(fields);
-  const checkIn = checkInOf(fields);
-  return {
+/** The run queue's view of a row: the shared run-order row (`toRunOrderRow`, MYK9-2630), so
+ * membership, the held test, the armband label and the not-running word are decided once. */
+function queueRowOf(nodeId: string, display: ShowMapEntryDisplay): RunOrderRow {
+  return toRunOrderRow({
     id: nodeId,
-    armband: Number.isNaN(parsed) ? 0 : parsed,
-    exhibitorOrder: display.runOrder ?? null,
-    isScored: display.isScored ?? false,
-    status: runnable ? checkIn : 'pulled',
-    // Awaiting approval is runnable by the accounting rules but is not in the line: the shared
-    // Pending predicate, the same flag Ringside's queue carries (MYK9-2376, MYK9-2391).
-    awaitingApproval: isAwaitingApproval(fields),
-    // Mirrors `toRunQueueEntry`: the flag or the status, and only for a runnable row (a stale
-    // flag on a row nobody expects to run is not a ring state).
-    inRing:
-      runnable &&
-      !isAwaitingApproval(fields) &&
-      (checkIn === 'in-ring' || display.isInRing === true),
-  };
+    runOrder: display.runOrder ?? null,
+    armband: display.armband,
+    entryStatus: display.entryStatus,
+    // NULL is the column default, as the replicated mapper, notifications and the server read it
+    // (MYK9-995), so the cold-replica PostgREST fallback agrees with the replica.
+    checkInStatus: display.checkInStatus ?? 'no-status',
+    resultStatus: display.resultStatus,
+    isScored: display.isScored,
+    isInRing: display.isInRing,
+    deleted: display.deletedAt != null,
+    held: display.awaitingRegistrationNumber,
+  });
 }
 
 export function classEntriesForClass(
@@ -218,7 +218,7 @@ export function classEntriesForClass(
     const fields = accountingFields(display);
     const entryStatus = display.entryStatus?.trim().toLowerCase();
     if (!isListed(fields, entryStatus, display.awaitingRegistrationNumber)) continue;
-    const queue = queueRowOf(node.id, display, fields);
+    const queue = queueRowOf(node.id, display);
     const state = stateOf(fields, entryStatus ?? '', queue);
     // An entry awaiting approval is listed but never counted as entered (MYK9-2376).
     const counted = state !== 'pending' && isExpectedEntry(fields);
@@ -251,6 +251,7 @@ export function classEntriesForClass(
         handlerHref: display.handlerHref,
         checkIn: node.checkInStatus,
         state,
+        notRunning: queue.notRunning,
         counted,
         notCheckedIn: state === 'waiting' && counted && checkInOf(fields) === 'no-status',
         result: recordedResult(state, display.resultStatus),
@@ -259,16 +260,10 @@ export function classEntriesForClass(
       },
     });
   }
-  // Dogs that will not run list below the running ones, in armband order, with no place in line.
-  const NOT_RUNNING_STATES: readonly ClassEntryState[] = [
-    'pending',
-    'withdrawn',
-    'pulled',
-    'absent',
-  ];
-  const lastGroup = (row: (typeof listed)[number]) =>
-    NOT_RUNNING_STATES.includes(row.entry.state) ? 1 : 0;
-  listed.sort((a, b) => lastGroup(a) - lastGroup(b) || compareByRunOrder(a.queue, b.queue));
+  // Dogs that will not run list below the running ones, in run order, with no place in line: the
+  // check-in sheet's order (`compareCheckInEntries`, MYK9-2630).
+  const group = (row: (typeof listed)[number]) => Number(row.entry.notRunning != null);
+  listed.sort((a, b) => group(a) - group(b) || compareByRunOrder(a.queue, b.queue));
   const queue = listed.map(row => row.queue);
   return listed.map(row => ({ ...row.entry, place: placeInLine(queue, row.queue.id) }));
 }
@@ -293,28 +288,31 @@ export function runStatusDisplay(entry: SecretaryCockpitClassEntry): {
   /** Drawn as a dashed outline: the dog is expected but has not turned up yet. */
   outlined?: true;
 } {
+  // A dog that will not run reads the shared word, whatever its state (MYK9-2630).
+  if (entry.notRunning) return { label: NOT_RUNNING_LABEL[entry.notRunning], kind: 'muted' };
   switch (entry.state) {
     case 'scored':
-      // A dog marked absent is done for the class (counted with the scored), but it never ran.
-      return entry.result === 'ABS'
-        ? { label: 'Absent', kind: 'muted' }
-        : { label: 'Scored', kind: 'complete' };
+      return { label: 'Scored', kind: 'complete' };
     case 'in-ring':
       return { label: 'In ring', kind: 'active' };
     case 'pulled':
-      return { label: 'Pulled', kind: 'muted' };
     case 'withdrawn':
-      return { label: 'Withdrawn', kind: 'muted' };
     case 'pending':
-      return { label: 'Pending', kind: 'muted' };
     case 'absent':
-      return { label: 'Absent', kind: 'muted' };
+      return { label: NOT_RUNNING_LABEL[entry.state], kind: 'muted' };
     case 'waiting':
       return entry.notCheckedIn
         ? { label: 'Not checked in', kind: 'neutral', outlined: true }
         : { label: 'Waiting', kind: 'neutral' };
   }
 }
+
+const NOT_RUNNING_LABEL: Record<NotRunningState, string> = {
+  withdrawn: 'Withdrawn',
+  absent: 'Absent',
+  pulled: 'Pulled',
+  pending: 'Pending',
+};
 
 /** Why a class's run list is empty (`populated` when it is not). */
 export type ClassEntriesEmptyReason = 'populated' | 'not-loaded' | 'all-held' | 'filtered' | 'none';

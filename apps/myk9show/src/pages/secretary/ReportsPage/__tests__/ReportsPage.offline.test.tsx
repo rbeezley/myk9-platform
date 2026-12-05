@@ -138,9 +138,9 @@ async function seedSyncedReplica(): Promise<void> {
   ] as never);
   // Armbands deliberately NOT in run order, so the sheet's order is the run order.
   await replicatedEntriesTable.batchSet([
-    entry('entry-c', 'dog-c', '103', 3),
-    entry('entry-a', 'dog-a', '101', 1),
-    entry('entry-b', 'dog-b', '102', 2),
+    entry('entry-c', 'dog-c', '103', 30),
+    entry('entry-a', 'dog-a', '101', 10),
+    entry('entry-b', 'dog-b', '102', 20),
   ] as never);
   // MYK9-1162: an entry whose dog has no number for the trial's registry is held
   // and left off the sheet, so the online read must answer with real numbers.
@@ -237,9 +237,10 @@ async function expectReplicaWriteBlocksPrintUntilReread(offline: boolean): Promi
     return realRead(classId);
   });
 
-  // The mutation: Clover moves to the front of the running order.
+  // The mutation: Clover moves to the front of the running order (a run order of 0 is no run
+  // order, so it would fall back to the armband: MYK9-2630).
   await act(async () => {
-    await replicatedEntriesTable.batchSet([entry('entry-c', 'dog-c', '103', 0)] as never);
+    await replicatedEntriesTable.batchSet([entry('entry-c', 'dog-c', '103', 5)] as never);
   });
 
   // The preview says so, and hides the previous answer rather than show it as current.

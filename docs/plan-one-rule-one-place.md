@@ -55,6 +55,8 @@ The canonical pieces are `runQueue.ts` (`WAITING_STATUSES`, `isInQueue`, `compar
 
 Issues this rule produced: MYK9-2376, 2387, 2388, 2389, 2391, 2412, 2453.
 
+[ADDED 2026-12-04, Phase 0 for 1a] Re-read on `main` at dbc88794: the run-proximity push no longer orders or filters (it reads `entry_queue_places_for_classes` since MYK9-2519), and the catalog prints a withdrawn dog with no reason as WD (MYK9-2719, already R1-b). `features/pipeline/print/` was a dead fifth copy and is deleted in 1a. The print fingerprint already includes each dog's row, so step 6 needs no change. Findings: MYK9-2629.
+
 ### The change
 
 1. **One Deno-safe file**, `supabase/functions/_shared/runOrder.ts`, holds the status sets, the held test, the state precedence and the comparator. It imports nothing, following `registrySelectors.ts`.

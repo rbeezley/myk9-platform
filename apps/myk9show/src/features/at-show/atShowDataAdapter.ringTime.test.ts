@@ -23,6 +23,19 @@ describe('transformEntry in-ring versus ring_entry_time (MYK9-1892)', () => {
     expect(entry.ringEntryTime).toBe('2026-09-18T12:00:00Z');
   });
 
+  // One verdict for the list and notifications (MYK9-2630, Codex round 3): a stale in-ring check-in
+  // on a dog the shared row puts out of line never brings it back into the ring.
+  it('a stale in-ring check-in on a scored or held dog is not in the ring', () => {
+    const scored = transformEntry(makeEntry({ check_in_status: 'in-ring', is_scored: true }), null);
+    expect(isInRingEntry(scored)).toBe(false);
+    expect(scored.status).toBe('completed');
+    const held = transformEntry(
+      makeEntry({ check_in_status: 'in-ring', awaiting_registration_number: true }),
+      null
+    );
+    expect(isInRingEntry(held)).toBe(false);
+  });
+
   it('a genuine in-ring dog is still in the ring', () => {
     const entry = transformEntry(
       makeEntry({ check_in_status: 'in-ring', ring_entry_time: '2026-09-18T12:00:00Z' }),

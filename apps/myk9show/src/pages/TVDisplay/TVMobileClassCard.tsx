@@ -1,6 +1,7 @@
 import { StatusBadge } from '@/components/status';
 import { TVClass, TVEntry, getTVStatusLabel, getDisplayName, formatArmband } from './types';
 import { isUnsetJudgeName } from '@/utils/classJudgeDisplay';
+import { tvNextUp } from './tvNextUp';
 
 interface TVMobileClassCardProps {
   tvClass: TVClass;
@@ -44,7 +45,7 @@ function MobileEntry({
 export function TVMobileClassCard({ tvClass }: TVMobileClassCardProps) {
   const statusLabel = getTVStatusLabel(tvClass.status, tvClass.startTime);
   const inRingEntry = tvClass.entries.find(e => e.isInRing);
-  const pendingEntries = tvClass.entries.filter(e => !e.isInRing && !e.isScored).slice(0, 3);
+  const pendingEntries = tvNextUp(tvClass.entries, 3);
 
   return (
     <div className="bg-zinc-900 rounded-lg border border-zinc-700 mx-2 mb-2">

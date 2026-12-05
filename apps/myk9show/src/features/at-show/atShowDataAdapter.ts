@@ -192,7 +192,7 @@ export function transformEntry(
   movedToClassName?: string
 ): Entry {
   const checkinStatus = re.checkInStatus ?? re.check_in_status;
-  const { status, inRing, notRunning, notRunningReason, awaitingApproval } =
+  const { status, inRing, inLine, lineClosed, notRunning, notRunningReason, awaitingApproval } =
     ringsideEntryRingState(re);
   const finalPlacement = re.finalPlacement ?? re.final_placement;
   const searchTimeSeconds = re.searchTimeSeconds ?? re.search_time_seconds;
@@ -218,6 +218,8 @@ export function transformEntry(
     // Competitor number — genuinely numeric; coerce from the string source.
     // A missing armband stays null (never 0): ringside renders it as "—".
     armband: re.armband != null ? Number(re.armband) : null,
+    // The issued label orders the queue, so `12A` sorts beside 12 (MYK9-2630).
+    ...(re.armband != null ? { armbandLabel: String(re.armband) } : {}),
 
     callName: re.dogCallName ?? re.dog_call_name ?? '',
     breed: re.dogBreed ?? re.dog_breed ?? '',
@@ -228,6 +230,9 @@ export function transformEntry(
     // Deprecated compat fields.
     // The shared in-ring rule (MYK9-1892), never ring_entry_time: atShowEntryRingState.ts.
     inRing,
+    // The queue reads the shared line verdict, not the status word (MYK9-2630).
+    inLine,
+    ...(lineClosed ? { lineClosed: true } : {}),
     checkedIn: checkinStatus === 'checked-in',
     // Pending: no place in line, so the queue leaves the dog out of "Up next" and dogs-ahead (MYK9-2391).
     ...(awaitingApproval ? { awaitingApproval: true } : {}),

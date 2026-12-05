@@ -297,11 +297,13 @@ describe('classEntriesForClass', () => {
       'Scored',
       'In ring',
       'Not checked in',
-      'Absent',
       'In ring',
       'Waiting',
+      // Dogs that will not run list last, in run order, as on the check-in sheet: F's recorded
+      // Absent result puts it in that group (MYK9-2630).
       'Pulled',
       'Withdrawn',
+      'Absent',
       'Pending',
     ]);
     // Only the dog that has not turned up is drawn as an outline.

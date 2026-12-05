@@ -2,7 +2,6 @@ import React from 'react';
 import { getRegistrySportName } from '@/features/registries';
 import { formatTrialLabel } from '@myk9/core';
 import type { ReportProps } from '@/lib/reports/types';
-import { formatReportDate } from '@/lib/reports/reportUtils';
 import { formatFinancialLineClass } from './financialReportSections';
 import { buildFinancialReportFormSections } from './financialReportForms';
 import {
@@ -10,14 +9,12 @@ import {
   MethodBreakdownTable,
   MoneyNotIncluded,
   MoneyUnavailable,
-  TrialRollupTable,
 } from './FinancialReportMoney';
 import { formatFee } from '@/utils/format';
 import { formatArmbandDisplay } from '@/utils/armbandUtils';
 import {
   buildFormMoneyMethodBreakdown,
   buildFormMoneySummary,
-  buildFormMoneyTrialRollup,
   type FormMoneySummary,
 } from '@/features/financial/formMoney';
 // MYK9-2710: a dog's line lists its run and its fee; the money (collected, refunded,
@@ -52,7 +49,6 @@ export const FinancialReport: React.FC<ReportProps> = ({
   organization,
   showDates,
   entries,
-  allTrials = [],
   formMoney,
 }) => {
   const orgTitle = organization
@@ -98,14 +94,6 @@ export const FinancialReport: React.FC<ReportProps> = ({
     new Set(printed.map(line => line.entry.id))
   );
 
-  const trialById = new Map(allTrials.map(trial => [trial.id, trial]));
-  const trialLabel = (trialId: string) => {
-    const trial = trialById.get(trialId);
-    if (!trial) return 'Trial';
-    const name = formatTrialLabel({ name: trial.name, trialNumber: trial.trialNumber });
-    return trial.date ? `${name} (${formatReportDate(trial.date)})` : name;
-  };
-
   const unresolvedWarning = unresolved.length > 0 && (
     <p role="status" className="report-warning">
       {unresolved.length === 1
@@ -148,8 +136,6 @@ export const FinancialReport: React.FC<ReportProps> = ({
       <FinancialSummaryTable fees={fees} money={money} />
 
       <MethodBreakdownTable rows={buildFormMoneyMethodBreakdown(rows)} />
-
-      <TrialRollupTable rows={buildFormMoneyTrialRollup(rows)} trialLabel={trialLabel} />
 
       {sections.map(section => (
         <div key={section.key} className="catalog-exhibitor-group">

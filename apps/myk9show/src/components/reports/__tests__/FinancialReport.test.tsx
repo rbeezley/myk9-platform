@@ -26,7 +26,6 @@ const BOB = formRow({
   formId: 'form-bob',
   confirmationNumber: 'A-200',
   payerName: 'Bob Smith',
-  trialIds: ['t2'],
   entryIds: ['e3', 'e4'],
   owedCents: 3000,
   deskPaidCents: 1000,
@@ -133,10 +132,6 @@ const baseProps: ReportProps = {
       trialNumber: '2',
     },
   ],
-  allTrials: [
-    { id: 't1', date: '2026-03-07', trialNumber: '1' },
-    { id: 't2', date: '2026-03-08', trialNumber: '2' },
-  ],
   ...withMoney([JANE, BOB]),
 };
 
@@ -211,24 +206,15 @@ describe('FinancialReport', () => {
     expect(screen.getByText('Net Retained: $55.00')).toBeInTheDocument();
   });
 
-  it('labels the trial rollup from the show trials and counts a spanning form once, apart', () => {
+  it('prints a form with entries in two trials once, with no trial breakdown', () => {
     const span = formRow({
       formId: 'form-span',
       payerName: 'Cara Evans',
-      trialIds: ['t1', 't2'],
       deskPaidCents: 6000,
       deskCheckCents: 6000,
     });
     render(<FinancialReport {...baseProps} {...withMoney([JANE, BOB, span])} />);
-    const table = screen.getByText('Trial Breakdown').nextElementSibling as HTMLElement;
-    const labels = [...table.querySelectorAll('tbody tr')].map(
-      row => row.querySelector('td')?.textContent
-    );
-    expect(labels).toEqual([
-      expect.stringMatching(/1.*3\/7\/2026/),
-      expect.stringMatching(/2.*3\/8\/2026/),
-      'Covers more than one trial',
-    ]);
+    expect(screen.queryByText('Trial Breakdown')).not.toBeInTheDocument();
     // A form holding money prints even with no line in scope.
     expect(screen.getByText(/^Cara Evans: Collected \$60\.00/)).toBeInTheDocument();
   });
@@ -273,7 +259,6 @@ describe('FinancialReport', () => {
     const unmatched = formRow({
       formId: null,
       entryId: null,
-      trialIds: [],
       cardOrderRefundedCents: 500,
     });
     render(<FinancialReport {...baseProps} {...withMoney([JANE, BOB, unmatched])} />);

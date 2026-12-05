@@ -331,10 +331,10 @@ Every active admin of the club gets these, and so does the club's own email addr
 
 ### Show day and support
 
-| Subject                                                               | When it comes                                                                                         | What to do                                                                                               |
-| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| _Print for the trial box — (show name) emergency packet (trial date)_ | The evening before each trial day of your club's shows, while the show uses the paper fallback packet | Usually nothing: the show's secretary prints it. It is a copy in case devices or signal fail on the day. |
-| _Support update:_ followed by your request's subject                  | Someone answered your support request                                                                 | Choose Open ticket in the email to read the answer and reply.                                            |
+| Subject                                                               | When it comes                                                                                         | What to do                                                                                                     |
+| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| _Print for the trial box — (show name) emergency packet (trial date)_ | The evening before each trial day of your club's shows, while the show uses the paper fallback packet | Usually nothing: the show's secretary prints it. It is a copy in case devices or the internet fail on the day. |
+| _Support update:_ followed by your request's subject                  | Someone answered your support request                                                                 | Choose Open ticket in the email to read the answer and reply.                                                  |
 
 ---
 

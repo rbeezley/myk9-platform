@@ -54,6 +54,8 @@ export function toShowEntryQueueRow(entry: ShowEntry): ShowEntryQueueRow {
     armband: entry.registrationData?.armband,
     entryStatus: entry.lifecycleMissing === true ? undefined : entry.status,
     checkInStatus: entry.checkInStatus,
+    // An unscored settling result (absent, excused, disqualified, withdrawn) takes it out of line.
+    resultStatus: entry.resultStatus,
     isScored: entry.status === 'completed' || !!entry.competitionData,
     isInRing: entry.checkInStatus === 'in-ring',
   });

@@ -693,6 +693,31 @@ describe('place in line on a paper class (MYK9-1970)', () => {
     expect(isAwaitingPlaceInLine(detail)).toBe(true);
   });
 
+  it('says nothing about a place, and offers no check-in, for a settled dog (MYK9-2770)', () => {
+    const settled = { ...detail, isSettled: true };
+    expect(deriveAtShowQueueLine(settled, { place: 2, claimState: 'live' })).toBeNull();
+    expect(deriveAtShowQueueLine({ ...settled, scoresOnPaper: true }, undefined)).toBeNull();
+    expect(isAwaitingPlaceInLine(settled)).toBe(false);
+    expect(deriveAtShowNextAction({ ...settled, checkInStatus: 'no-status' as const })).toEqual({
+      kind: 'view-class',
+    });
+  });
+
+  it('flags an unscored recorded Withdrawn result as settled when the details are built', () => {
+    const row = { ...entries[0], resultStatus: 'withdrawn' } as ReplicatedEntry;
+    const [built] = buildMyAtShowEntryDetails([row], new Set([row.id]), classesById, noTrials);
+    expect(built?.isSettled).toBe(true);
+    // The result itself still shows only from the exhibitor's masked own read.
+    expect(built?.resultStatus).toBeNull();
+    const [live] = buildMyAtShowEntryDetails(
+      [entries[0]!],
+      new Set(['entry-1']),
+      classesById,
+      noTrials
+    );
+    expect(live?.isSettled).toBeUndefined();
+  });
+
   it('flags a Pending entry as awaiting approval when the details are built', () => {
     const row = {
       ...entries[0],

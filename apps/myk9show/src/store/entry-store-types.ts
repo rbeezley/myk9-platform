@@ -72,6 +72,13 @@ export interface ShowEntry {
   // Show-day check-in status (separate from lifecycle status)
   checkInStatus?: CheckInStatus | undefined;
 
+  /**
+   * The recorded `result_status` when it is not `pending`, scored or not. The running line reads
+   * it: an unscored absent, excused, disqualified or withdrawn result settles the dog (MYK9-2770).
+   * Display reads `competitionData`, never this.
+   */
+  resultStatus?: string | undefined;
+
   // Registration phase data
   registrationData: RegistrationData;
 

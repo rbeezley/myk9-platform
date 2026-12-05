@@ -50,3 +50,23 @@ describe('a Pending entry in the class queue', () => {
     }
   );
 });
+
+// MYK9-2770: an unscored recorded Withdrawn result settles the dog, like Absent, so the exhibitor's
+// own row stops reading "Waiting" and the dog is not counted ahead of anyone.
+describe('a recorded Withdrawn result in the class queue', () => {
+  const entry = (id: string, runOrder: number, resultStatus?: string) =>
+    ({
+      id,
+      status: 'confirmed',
+      checkInStatus: 'checked-in',
+      ...(resultStatus ? { resultStatus } : {}),
+      registrationData: { armband: String(runOrder), runOrder },
+    }) as unknown as ShowEntry;
+
+  it('is not counted ahead of the dogs behind it, and is not waiting itself', () => {
+    const entries = [entry('wd', 1, 'withdrawn'), entry('a', 2), entry('me', 3)];
+    expect(dogsAheadInClass(entries, 'me')).toBe(1);
+    expect(dogsAheadInClass(entries, 'wd')).toBeNull();
+    expect(ownEntryQueueState(entries[0]!)?.kind).not.toBe('waiting');
+  });
+});

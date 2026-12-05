@@ -55,10 +55,16 @@ const gateMigration = readFileSync(resolve(migrationsDir, latestGateMigrationFil
 // Body only — from `AS $$` to its closing `$$;`. The header comment of
 // 20260817140000 quotes SQL while explaining a rejected alternative, so
 // matching over the whole file picks up prose as if it were a statement.
-const gateBody = gateMigration.slice(
-  gateMigration.indexOf('AS $$'),
-  gateMigration.indexOf('$$;', gateMigration.indexOf('AS $$'))
+// The function's own definition: a migration may define other functions too (MYK9-2770's
+// carries ringside_complete_stale_class, whose search_path is `public`).
+const gateDefinitionStart = gateMigration.indexOf(
+  'CREATE OR REPLACE FUNCTION public.refresh_class_scoring_state'
 );
+const gateDefinition = gateMigration.slice(
+  gateDefinitionStart,
+  gateMigration.indexOf('$$;', gateMigration.indexOf('AS $$', gateDefinitionStart))
+);
+const gateBody = gateDefinition.slice(gateDefinition.indexOf('AS $$'));
 
 // Every placement-clearing UPDATE in the body, statement text only. They split
 // into two kinds and the difference is the whole safety argument:
@@ -225,7 +231,7 @@ describe('completion gate — refresh_class_scoring_state (latest definition)', 
   it('asserts against the newest migration that redefines the function', () => {
     // Same rule as the ranking pin above: repoint it at the new file and
     // re-check every assertion below, rather than deleting it.
-    expect(latestGateMigrationFile).toBe('20261017014900_myk9_1230_manual_class_placements.sql');
+    expect(latestGateMigrationFile).toBe('20261205053700_myk9_2770_withdrawn_result_settles.sql');
   });
 
   it('excludes absent lifecycle rows from the expected denominator', () => {
@@ -375,8 +381,8 @@ describe('completion gate — refresh_class_scoring_state (latest definition)', 
   });
 
   it('runs with an empty search_path (SA-027 conversion)', () => {
-    expect(gateMigration).toContain("SET search_path = ''");
-    expect(gateMigration).not.toContain('SET search_path = public');
+    expect(gateDefinition).toContain("SET search_path = ''");
+    expect(gateDefinition).not.toContain('SET search_path = public');
   });
 });
 

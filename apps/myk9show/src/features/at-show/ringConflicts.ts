@@ -17,7 +17,11 @@
 
 import { computeDogsAheadInList, type Entry, type DogsAheadResult } from '@myk9/ringside';
 import { resolveClaim, type ClaimState } from '@myk9/ringside/run-queue';
-import { isAwaitingApproval, isNonRunningEntry } from '@/features/_shared/entryAccounting';
+import {
+  isAccountedFor,
+  isAwaitingApproval,
+  isNonRunningEntry,
+} from '@/features/_shared/entryAccounting';
 
 /** Minimal structural slice of a ReplicatedEntry the detector reads. */
 export interface RingConflictEntry {
@@ -26,6 +30,8 @@ export interface RingConflictEntry {
   armband?: string | undefined;
   runOrder?: number | undefined;
   isScored?: boolean | undefined;
+  /** The recorded result: an unscored settling one (withdrawn, absent...) is out of line. */
+  resultStatus?: string | undefined;
   checkInStatus?: string | undefined;
   entryStatus?: string | undefined;
   entry_status?: string | undefined;
@@ -119,7 +125,8 @@ export function detectMyRingConflicts(
   const entriesByClass = new Map<string, RingConflictEntry[]>();
   for (const entry of entries) {
     if (
-      entry.isScored ||
+      // Scored, or settled by a result such as a recorded Withdrawn (MYK9-2770).
+      isAccountedFor(entry) ||
       entry.checkInStatus === 'pulled' ||
       isNonRunningEntry({
         entryStatus: entry.entryStatus ?? entry.entry_status ?? entry.status,

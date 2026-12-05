@@ -69,10 +69,11 @@ describe('server rules that treat excused as accounted-for also cover disqualifi
 
   it('refresh_class_scoring_state counts a DQ as accounted for', () => {
     const fn = definitions.get('refresh_class_scoring_state')!;
-    // Redefined by MYK9-1230 (manual classes are placed); the DQ rule carried over verbatim.
-    expect(fn.file).toBe('20261017014900_myk9_1230_manual_class_placements.sql');
+    // Redefined by MYK9-1230 (manual classes are placed), then MYK9-2770 (a withdrawn result is
+    // accounted too); the DQ rule carried over verbatim.
+    expect(fn.file).toBe('20261205053700_myk9_2770_withdrawn_result_settles.sql');
     expect(fn.body).toContain(
-      "AND (is_scored = true OR result_status IN ('absent', 'excused', 'disqualified'))"
+      "AND (is_scored = true OR result_status IN ('absent', 'excused', 'disqualified', 'withdrawn'))"
     );
   });
 
@@ -85,9 +86,10 @@ describe('server rules that treat excused as accounted-for also cover disqualifi
 
   it('handle_entry_scoring_state_change does not reopen a class for a DQ', () => {
     const fn = definitions.get('handle_entry_scoring_state_change')!;
-    expect(fn.file).toBe('20261011003700_myk9_1011_disqualified_result.sql');
+    expect(fn.file).toBe('20261205053700_myk9_2770_withdrawn_result_settles.sql');
     expect(fn.body).toContain("NEW.result_status IS DISTINCT FROM 'excused'");
     expect(fn.body).toContain("NEW.result_status IS DISTINCT FROM 'disqualified'");
+    expect(fn.body).toContain("NEW.result_status IS DISTINCT FROM 'withdrawn'");
   });
 
   // The waiting-queue rule (entry_queue_places_for_classes, MYK9-1578) reads

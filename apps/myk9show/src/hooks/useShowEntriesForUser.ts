@@ -183,6 +183,7 @@ export function normalizeCanonicalEntry(row: SubmittedEntryDbRow): SyncableShowE
     // The stand-in above is not a stated Pending: the queue leaves a missing status runnable (MYK9-2391).
     ...(stringValue(row.entry_status) === undefined ? { lifecycleMissing: true as const } : {}),
     ...(checkInStatus ? { checkInStatus } : {}),
+    ...(resultStatus && resultStatus !== 'pending' ? { resultStatus } : {}),
     registrationData: {
       submittedAt,
       handler: stringValue(row.handler) ?? '',
@@ -222,6 +223,8 @@ export function mergeCanonicalEntry(
     // The canonical per-show read is authoritative. A null status explicitly
     // clears a stale local status such as `pulled`.
     checkInStatus: canonical.checkInStatus ?? 'no-status',
+    // Authoritative too, including undefined: a cleared result puts the dog back in line.
+    resultStatus: canonical.resultStatus,
     registrationData: {
       ...stored.registrationData,
       ...canonical.registrationData,

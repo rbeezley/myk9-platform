@@ -10,7 +10,11 @@
  * @module at-show/myAtShowEntryDetails.helpers
  */
 import type { CheckInStatus } from '@myk9/core';
-import { isAwaitingApproval, isPulledEntry } from '@/features/_shared/entryAccounting';
+import {
+  isAccountedFor,
+  isAwaitingApproval,
+  isPulledEntry,
+} from '@/features/_shared/entryAccounting';
 import type { ReplicatedEntry } from '@/services/replication';
 import { UserRole } from '@/types/auth-types';
 import { isTrialDayToday } from '@/pages/MyEntriesPage/modules/dayCheckIn';
@@ -134,6 +138,12 @@ export interface AtShowEntryDetail {
   /** Whether the exhibitor's row has a run-order position assigned. */
   hasRunOrder: boolean;
   isScored: boolean;
+  /**
+   * Settled without a score by a recorded result (absent, excused, disqualified, withdrawn): out of
+   * the running line, so no place, waiting line or check-in (MYK9-2770). Read from the same replica
+   * row as `isScored`; the result itself still shows only from the masked own read.
+   */
+  isSettled?: boolean | undefined;
   /** Not yet approved (Pending): the dog is outside the line, so no place or waiting line (MYK9-2391). */
   awaitingApproval?: boolean | undefined;
   /** The exhibitor's own masked result (MYK9-1026). Null when withheld or not scored. */
@@ -268,6 +278,7 @@ export function buildMyAtShowEntryDetails(
       isRevisedStart: classSummary?.isRevisedStart ?? false,
       hasRunOrder: entry.runOrder != null,
       isScored: (entry.isScored ?? false) && !pulled,
+      ...(!pulled && !entry.isScored && isAccountedFor(entry) ? { isSettled: true } : {}),
       ...(isAwaitingApproval(entry) ? { awaitingApproval: true } : {}),
       resultStatus: hasVisibleResult ? status : null,
       resultTimeSeconds:
@@ -313,6 +324,8 @@ export function buildMyAtShowEntryDetails(
  */
 export function deriveAtShowNextAction(detail: AtShowEntryDetail): AtShowEntryNextAction {
   if (detail.isScored) return { kind: 'scored' };
+  // Settled by a recorded result (MYK9-2770): nothing to check in for; the class page says why.
+  if (detail.isSettled === true) return { kind: 'view-class' };
   // MYK9-1847: a cancelled class takes no check-in; the row says Cancelled and links the class.
   if (detail.isCancelled === true) return { kind: 'view-class' };
   if (detail.checkInStatus !== 'no-status') return { kind: 'view-class' };
@@ -344,6 +357,7 @@ const NO_PLACE_STATUSES: ReadonlySet<CheckInStatus> = new Set([
 export function isAwaitingPlaceInLine(detail: AtShowEntryDetail): boolean {
   return (
     !detail.isScored &&
+    detail.isSettled !== true &&
     detail.awaitingApproval !== true &&
     !NO_PLACE_STATUSES.has(detail.checkInStatus) &&
     detail.hasRunOrder
@@ -362,6 +376,8 @@ export function deriveAtShowQueueLine(
   place: QueuePlace | undefined
 ): RunQueueState | { kind: 'pending' } | null {
   if (detail.isScored) return null;
+  // MYK9-2770: settled by a recorded result (a Withdrawn, say), so out of line.
+  if (detail.isSettled === true) return null;
   // MYK9-2391: a Pending dog is outside the line; saying "waiting" or "paper" would claim a place.
   if (detail.awaitingApproval === true) return null;
   // MYK9-1970 (owner, 2026-11-25): a paper class says so before check-in too. Its position is

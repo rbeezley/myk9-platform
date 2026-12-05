@@ -89,7 +89,7 @@ export function MethodBreakdownTable({ rows }: { rows: FormMoneyMethodBucket[] }
           {rows.map(row => (
             <tr key={row.key}>
               <td>{row.label}</td>
-              <td>{row.forms > 0 ? row.forms : '—'}</td>
+              <td>{row.forms > 0 ? row.forms : 'None'}</td>
               <td>{row.net == null ? 'Not recorded' : formatFee(row.net)}</td>
             </tr>
           ))}

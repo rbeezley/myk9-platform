@@ -22,6 +22,23 @@ import { LIVE_SECRETARY_SHOW_ID } from '../uat/shared/seededShows';
  */
 
 const CLASS_ID = 'dec1a55e-0000-0000-0000-000000000033';
+// Midday in Chicago on the seeded Heartland show's start date (shows.start_date 2027-01-19).
+// The clock moves on from there (setSystemTime), so the app's own timers still run.
+const SHOW_DAY = new Date('2027-01-19T18:00:00Z');
+
+/**
+ * Show Desk on the seeded show's start date (MYK9-2775). Signed in with real time first, then the
+ * browser's clock moves to show day. The session is this test's own: a token refreshed under the
+ * moved clock must never reach the run's shared saved session (MYK9-1056).
+ */
+async function openClassOnShowDay(page: Page, viewport: { width: number; height: number }) {
+  await installSharedStagingWriteGuard(page);
+  await page.setViewportSize(viewport);
+  await signInAsSecretary(page, '/', { reuseSession: false });
+  await page.clock.setSystemTime(SHOW_DAY);
+  await page.goto(`/shows/${LIVE_SECRETARY_SHOW_ID}?focus=${CLASS_ID}`);
+  await expectClassOpen(page);
+}
 const CLASS_NAME = 'Exterior Excellent';
 // Three scored rows (Willow, Scout, Cooper) in the demo seed: their check-in is locked.
 const SCORED_CLASS_ID = 'dec1a55e-0000-0000-0000-000000000031';
@@ -45,6 +62,10 @@ async function openClass(
   await page.setViewportSize(viewport);
   await signInAsSecretary(page, '/');
   await page.goto(`/shows/${LIVE_SECRETARY_SHOW_ID}?focus=${classId}`);
+  await expectClassOpen(page, className);
+}
+
+async function expectClassOpen(page: Page, className = CLASS_NAME) {
   await expect(page.getByRole('heading', { level: 2, name: className })).toBeVisible({
     timeout: 60_000,
   });
@@ -84,7 +105,10 @@ for (const viewport of [
   test(`${viewport.width}x${viewport.height}: six entry rows show on load, no scrolling (MYK9-1989)`, async ({
     page,
   }) => {
-    await openClass(page, viewport);
+    // Measured on show day, as the secretary meets it (MYK9-2775): the browser's date is the
+    // seeded show's start date, so the pre-show publish list is folded into the header's note.
+    await openClassOnShowDay(page, viewport);
+    await expect(page.getByTestId('before-you-can-publish')).toHaveCount(0);
     await expect(page.locator('[data-cockpit-layout]')).toHaveAttribute(
       'data-cockpit-layout',
       'split'
@@ -114,6 +138,20 @@ for (const viewport of [
     }
   });
 }
+
+// MYK9-2775: on show day the list is folded away, and the header's premium note opens it.
+test('1280x800: on show day the premium note opens the folded publish list (MYK9-2775)', async ({
+  page,
+}) => {
+  await openClassOnShowDay(page, { width: 1280, height: 800 });
+  const list = page.getByTestId('before-you-can-publish');
+  await expect(list).toHaveCount(0);
+  await page.getByRole('button', { name: 'premium list not yet published' }).click();
+  await expect(list).toBeInViewport();
+  await expect(list.getByText(/still needs:/)).toBeVisible();
+  // It opened in place: Show Desk, not the Details tab.
+  await expect(page).not.toHaveURL(/\/about/);
+});
 
 // MYK9-2379: the header is one line, so opening Requirements leaves the class panel its height.
 test('1280x720: with Requirements open the scroll area keeps most of the window (MYK9-2379)', async ({

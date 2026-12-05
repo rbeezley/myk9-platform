@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import { fromAny } from '@total-typescript/shoehorn';
 
 import { render } from '@/test/utils/testUtils';
@@ -7,6 +7,7 @@ import type { Show } from '@/types/show-types';
 
 import { BeforeYouCanPublishSection } from '../BeforeYouCanPublishSection';
 import { ReadyForShowDaySection } from '../ReadyForShowDaySection';
+import { usePublishListFoldStore } from '../publishListFoldStore';
 
 // MYK9-2643: the "Before you can publish" and "<registry> still needs" lists live under the
 // Show Desk checklist lines, with the same wording and Fix it targets they had on the Details tab.
@@ -86,6 +87,7 @@ function renderOutside(registryId: string, now = '2026-09-01T16:00:00Z') {
 }
 
 beforeEach(() => {
+  usePublishListFoldStore.setState({ foldedShowId: null, openShowId: null });
   harness.officials = {
     data: {
       secretaries: [{ personId: 'p1', firstName: 'Jane', lastName: 'Smith' }],
@@ -173,5 +175,44 @@ describe('BeforeYouCanPublishSection (MYK9-2643)', () => {
       />
     );
     expect(await screen.findByText(/Before you publish, AKC still needs:/)).toBeInTheDocument();
+  });
+
+  // MYK9-2775: from the start date the list folds away, and the header's premium note opens it.
+  it('on the start date the list is folded away and reported folded', async () => {
+    const { container } = renderOutside('AKC', '2026-10-20T16:00:00Z');
+    await waitFor(() => expect(usePublishListFoldStore.getState().foldedShowId).toBe('show-1'));
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('after the start date it stays folded too', async () => {
+    renderOutside('AKC', '2026-10-21T16:00:00Z');
+    await waitFor(() => expect(usePublishListFoldStore.getState().foldedShowId).toBe('show-1'));
+    expect(screen.queryByTestId('before-you-can-publish')).toBeNull();
+  });
+
+  it('opens in full once the note asks for it', async () => {
+    renderOutside('AKC', '2026-10-20T16:00:00Z');
+    await waitFor(() => expect(usePublishListFoldStore.getState().foldedShowId).toBe('show-1'));
+    act(() => usePublishListFoldStore.getState().open('show-1'));
+    expect(await screen.findByText(/Before you publish, AKC still needs:/)).toBeInTheDocument();
+  });
+
+  it('is not reported folded when nothing is missing, so the note keeps its own target', async () => {
+    const { container } = renderOutside('UKC', '2026-10-20T16:00:00Z');
+    await waitFor(() => expect(container).toBeEmptyDOMElement());
+    expect(usePublishListFoldStore.getState().foldedShowId).toBeNull();
+  });
+
+  it('weeks before the show it is not folded', async () => {
+    renderOutside('AKC');
+    expect(await screen.findByText(/Before you publish, AKC still needs:/)).toBeInTheDocument();
+    expect(usePublishListFoldStore.getState().foldedShowId).toBeNull();
+  });
+
+  it('unmounting clears the fold, so the note goes back to the premium card', async () => {
+    const { unmount } = renderOutside('AKC', '2026-10-20T16:00:00Z');
+    await waitFor(() => expect(usePublishListFoldStore.getState().foldedShowId).toBe('show-1'));
+    unmount();
+    expect(usePublishListFoldStore.getState().foldedShowId).toBeNull();
   });
 });

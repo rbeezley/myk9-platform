@@ -11,6 +11,7 @@ const replica = vi.hoisted(() => {
   const rows = new Map<string, Record<string, unknown>>();
   return {
     rows,
+    trialMissing: false,
     getClassById: vi.fn(async (id: string) => rows.get(id) ?? null),
     subscribe: vi.fn(() => () => undefined),
   };
@@ -18,7 +19,7 @@ const replica = vi.hoisted(() => {
 vi.mock('@/services/replication', () => ({
   replicatedClassesTable: { getClassById: replica.getClassById, subscribe: replica.subscribe },
   replicatedTrialsTable: {
-    getTrialById: vi.fn(async () => ({ id: 't1', showId: 's1' })),
+    getTrialById: vi.fn(async () => (replica.trialMissing ? null : { id: 't1', showId: 's1' })),
     subscribe: vi.fn(() => () => undefined),
   },
   replicatedShowsTable: {
@@ -108,6 +109,7 @@ async function timeValue(): Promise<string | null | undefined> {
 describe('Class details Requirements time card (MYK9-2429)', () => {
   beforeEach(() => {
     replica.rows.clear();
+    replica.trialMissing = false;
     rules.requirements = ruleRequirements();
     rules.loading = false;
     sheet.key = 'AKC_SCENT_WORK';
@@ -153,9 +155,7 @@ describe('Class details Requirements time card (MYK9-2429)', () => {
     sheet.key = 'UKC_NOSEWORK';
     seed({ areaCount: 3, timeLimitSeconds: 90 });
     renderPanel();
-    expect(await timeValue()).toBe('1:30');
-    await new Promise(resolve => setTimeout(resolve, 20));
-    expect(await timeValue()).toBe('1:30');
+    await waitFor(async () => expect(await timeValue()).toBe('1:30'));
   });
 
   it('shows the saved time without waiting for the rulebook', async () => {
@@ -167,14 +167,20 @@ describe('Class details Requirements time card (MYK9-2429)', () => {
     expect(screen.getByText('Loading requirements...')).toBeInTheDocument();
   });
 
-  it("uses the fetched rule's range when the cached rule is stale", async () => {
-    rules.requirements = ruleRequirements({ thirty_second_warning: false });
-    seed({ timeLimitRule: { ...rangeRule, forLevel: 'Excellent' } });
+  it("keeps the rulebook's card when the class's cached rule is stale", async () => {
+    seed({ timeLimitSeconds: 150, timeLimitRule: { ...rangeRule, forLevel: 'Excellent' } });
     renderPanel();
-    expect(await timeValue()).toBe('Not set');
-    expect(
-      screen.getByText('Judge sets within 1:00–3:00 · No 30-second warning')
-    ).toBeInTheDocument();
+    expect(await timeValue()).toBe('1:00–3:00');
+    expect(screen.getByText('Judge sets within range')).toBeInTheDocument();
+  });
+
+  it("keeps the rulebook's card while the class's scoresheet is unknown", async () => {
+    replica.trialMissing = true;
+    seed({ areaCount: 3, timeLimitSeconds: 90, timeLimitArea2Seconds: 120 });
+    renderPanel();
+    await waitFor(() => expect(replica.getClassById).toHaveBeenCalled());
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(await timeValue()).toBe('1:00–3:00');
   });
 
   it('shows the time card even when the rulebook has no row for the class', async () => {

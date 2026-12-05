@@ -7,6 +7,7 @@ import { getRegistrySportName, getSearchAreaSize } from '@/features/registries';
 import { ClassTimeCard } from '@/features/at-show/slots/ClassTimeCard';
 import { useLiveClasses } from '@/features/at-show/useLiveClasses';
 import { usePerAreaMaxTimes } from '@/features/at-show/usePerAreaMaxTimes';
+import { isRuleCurrent } from '@/services/replication/resolveClassTimeLimitRules';
 import { hasNoThirtySecondWarning } from './hasNoThirtySecondWarning';
 import { RequirementCard } from './RequirementCard';
 
@@ -18,8 +19,10 @@ interface ClassRequirementsPanelProps {
   level: string;
   /**
    * The class, read live from this device's replica: its Time Limit card then shows the time the
-   * class runs with (MYK9-2429), as Ringside and Show Desk do. Without it, or for a class not on
-   * this device, the card shows the rule's time.
+   * class runs with (MYK9-2429), as Ringside and Show Desk do. Pass it only for an account session
+   * (a guest never reads the device's stores). The shared card shows only once this device holds
+   * the class's current rule and knows its scoresheet; until then, and without it, the card shows
+   * the rulebook's time as before. The two sources are never mixed in one card.
    */
   classId?: string | undefined;
   /** The show's zone, for when the max time was set. */
@@ -199,15 +202,15 @@ export const ClassRequirementsPanel: React.FC<ClassRequirementsPanelProps> = ({
     cls ? (cls.areaCount ?? 1) : undefined
   );
   // The time card is local: it shows as soon as the replica answers, without the rulebook.
-  const timeCard = cls ? (
-    <ClassTimeCard
-      cls={cls}
-      registry={organization ?? ''}
-      perAreaTimes={perArea.status === 'ready' && perArea.perArea}
-      timeZone={timeZone}
-      fetchedRules={requirements}
-    />
-  ) : undefined;
+  const timeCard =
+    cls && isRuleCurrent(cls.timeLimitRule, cls) && perArea.status === 'ready' ? (
+      <ClassTimeCard
+        cls={cls}
+        registry={organization ?? ''}
+        perAreaTimes={perArea.perArea}
+        timeZone={timeZone}
+      />
+    ) : undefined;
   const isLoading = (!!classId && live === null) || (rulesLoading && !timeCard);
 
   const headerActions = (

@@ -31,6 +31,7 @@ import {
 } from './ClassStates';
 import { classDeleteDetail } from '@/features/delete';
 import { getTrialTimezone } from '@/features/registries';
+import { isAccountSession } from '@/hooks/guestServerRead';
 import { ExhibitorClassCallout } from './ExhibitorClassCallout';
 import { ClassReadinessStrip } from './ClassReadinessStrip';
 // Shared primitives
@@ -378,7 +379,8 @@ const ClassDetailsPage: React.FC = () => {
           organization={parentShow?.organization || null}
           element={currentClass?.element || ''}
           level={currentClass?.level || ''}
-          classId={currentClass?.id}
+          // A guest's class is the server's answer only; the device's replica is never read.
+          classId={isAccountSession(user) ? currentClass?.id : undefined}
           timeZone={parentTrial ? getTrialTimezone(parentTrial) : undefined}
         />
       </>

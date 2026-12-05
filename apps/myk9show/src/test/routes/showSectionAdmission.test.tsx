@@ -69,6 +69,9 @@ vi.mock('@/components/results/ShowResultsTab', () => ({
     <div data-testid="public-results">{showId}</div>
   ),
 }));
+vi.mock('@/pages/ClassDetailsPage', () => ({
+  default: () => <div data-testid="class-details" />,
+}));
 vi.mock('@/pages/secretary/EntryManagementPage', () => ({
   default: () => <div data-testid="section-entries" />,
 }));
@@ -104,6 +107,12 @@ describe('a signed-out visitor', () => {
     renderAt('/shows/show-1/results');
     expect(await screen.findByTestId('public-results')).toHaveTextContent('show-1');
     expect(screen.queryByTestId('section-results')).not.toBeInTheDocument();
+  });
+
+  it("still opens a released class's public results page", async () => {
+    renderAt('/shows/show-1/trials/trial-1/classes/class-1/results');
+    expect(await screen.findByTestId('class-details')).toBeInTheDocument();
+    expect(screen.queryByTestId('public-results')).not.toBeInTheDocument();
   });
 
   it.each(['about', 'entries', 'reports'])(

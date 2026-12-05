@@ -9,7 +9,8 @@ import { describe, expect, it } from 'vitest';
  * the audit index — and nothing has superseded those. It no longer owns the
  * BEHAVIOUR: MYK9-632 replaced `set_entry_refund_decision` and the reinstate
  * trigger in `20260917214300`, and MYK9-2099 replaced both again in
- * `20261117152900` (the latest definition), and a source test that keeps reading the older
+ * `20261117152900`, MYK9-2249 added the reason, and MYK9-2736 widened the status arm in
+ * `20261205062700` (the latest definition), and a source test that keeps reading the older
  * file certifies a guard that is not what ships. It also stays green while it
  * does so, which is the worst version of that mistake (LESSONS
  * replace-function-latest).
@@ -20,7 +21,7 @@ const shape = readFileSync(
   'utf8'
 );
 const behaviour = readFileSync(
-  resolve(migrationsDir, '20261117152900_myk9_2099_refund_decision_removed_absent.sql'),
+  resolve(migrationsDir, '20261205062700_myk9_2736_desk_refund_one_class.sql'),
   'utf8'
 );
 
@@ -43,11 +44,13 @@ describe('pull refund decision persistence', () => {
     expect(shape).toContain('refund_decided_by');
   });
 
-  it('allows only show officials to deny an unresolved paid-online removal', () => {
+  // MYK9-2736 (owner, 2026-12-04): a removed class paid at the desk may record "No refund" too, so
+  // the arm no longer requires an online payment.
+  it('allows only show officials to deny an unresolved paid removal, card or desk', () => {
     expect(behaviour).toContain('public.is_site_admin()');
     expect(behaviour).toContain('public.is_show_secretary(v_show_id)');
     expect(behaviour).toContain('v_club_id IS NOT NULL AND public.is_club_admin(v_club_id)');
-    expect(behaviour).toContain("COALESCE(v_payment_method, '') <> 'online'");
+    expect(behaviour).not.toContain("COALESCE(v_payment_method, '') <> 'online'");
     expect(behaviour).toContain("COALESCE(v_payment_status, '') <> 'paid'");
     expect(behaviour).toContain('FOR UPDATE OF e');
   });
@@ -61,7 +64,7 @@ describe('pull refund decision persistence', () => {
       "COALESCE(v_entry_status, '') NOT IN ('scratched', 'withdrawn', 'absent')"
     );
     expect(behaviour).toContain(
-      "RAISE EXCEPTION 'entry % is not an unresolved paid-online pull, withdrawal, removal or no-show'"
+      "RAISE EXCEPTION 'entry % is not an unresolved paid pull, withdrawal, removal or no-show'"
     );
     expect(behaviour).toContain('COALESCE(v_refund_amount, 0) > 0');
     // The superseded coded-withdrawal-only arm must not survive in the shipped file.

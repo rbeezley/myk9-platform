@@ -246,14 +246,15 @@ interface ServerRow {
  *
  * KEPT IN STEP BY HAND. Nothing links the two, so a change to that guard must be
  * copied here in the same commit. The behavioural proof that the REAL function
- * agrees lives in `supabase/tests/myk9_2099_refund_decision_removed_absent_test.sql`
+ * agrees lives in `supabase/tests/myk9_2099_refund_decision_removed_absent_test.sql`,
+ * `supabase/tests/myk9_2736_desk_refund_one_class_test.sql`
  * and `supabase/tests/withdraw_or_pull_own_entry_test.sql`; this only proves the
  * client reaches a server that would accept it.
  */
 function sqlGuardAdmits(row: ServerRow): boolean {
   const status = row.entry_status ?? '';
+  // MYK9-2736: any payment method; a desk-paid class may record "No refund" too.
   return (
-    (row.payment_method ?? '') === 'online' &&
     (row.payment_status ?? '') === 'paid' &&
     (row.refund_amount ?? 0) <= 0 &&
     ['scratched', 'withdrawn', 'absent'].includes(status)
@@ -281,7 +282,7 @@ describe('Deny refund reaches a server that accepts it', () => {
         return Promise.resolve({
           error: {
             code: '22023',
-            message: `entry ${args.p_entry_id} is not an unresolved paid-online pull, withdrawal, removal or no-show`,
+            message: `entry ${args.p_entry_id} is not an unresolved paid pull, withdrawal, removal or no-show`,
           },
         });
       }

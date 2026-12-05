@@ -25,6 +25,7 @@ import {
 } from '@/services/replication/ReplicatedEntriesTable.mapper';
 import { transformEntry } from '@/features/at-show/atShowDataAdapter';
 import { toShowEntryQueueRow } from '@/utils/showEntryRunQueue';
+import { replicatedToEntry } from '@/store/entry-store-helpers';
 import type { ShowEntry } from '@/store/entry-store-types';
 import { sheetPositions } from '../../../../../supabase/functions/_shared/trialPacket/renderer/emergencyTrialPacket';
 import type { PacketReportEntry } from '../../../../../supabase/functions/_shared/trialPacket/renderer/types';
@@ -257,16 +258,29 @@ describe('one run-order rule on every surface (MYK9-2630)', () => {
         awaitingRegistrationNumber: row === held,
       } as ReplicatedEntry);
       expect(isInQueue(replicated), `replicated ${row.armband}`).toBe(inLine);
-      // The notification read carries no held flag (the server's places leave held dogs out).
-      if (row === held) continue;
+      // MYK9-2772: the notification read and the exhibitor's entry store carry the held flag too.
       const notification = queueCheckInStatus({
         id: String(db.id),
         entry_status: String(db.entry_status),
         check_in_status: String(db.check_in_status),
         result_status: String(db.result_status),
         is_scored: db.is_scored === true,
+        awaiting_registration_number: row === held,
       } as NotificationEntryRow);
       expect(notification !== 'pulled', `notification ${row.armband}`).toBe(inLine);
+      const exhibitor = toShowEntryQueueRow(
+        replicatedToEntry({
+          id: String(db.id),
+          armband: String(row.armband),
+          runOrder: row.runOrder,
+          entryStatus: String(db.entry_status),
+          checkInStatus: String(db.check_in_status),
+          resultStatus: String(db.result_status),
+          isScored: db.is_scored === true,
+          awaitingRegistrationNumber: row === held,
+        } as ReplicatedEntry)
+      );
+      expect(isInQueue(exhibitor), `exhibitor ${row.armband}`).toBe(inLine);
     }
     // Show Desk: places for exactly the dogs in line, none for a dog with a reason not to run.
     expect(

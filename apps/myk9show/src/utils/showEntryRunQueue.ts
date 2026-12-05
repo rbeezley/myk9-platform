@@ -54,8 +54,11 @@ export function toShowEntryQueueRow(entry: ShowEntry): ShowEntryQueueRow {
     armband: entry.registrationData?.armband,
     entryStatus: entry.lifecycleMissing === true ? undefined : entry.status,
     checkInStatus: entry.checkInStatus,
+    resultStatus: entry.resultStatus,
     isScored: entry.status === 'completed' || !!entry.competitionData,
     isInRing: entry.checkInStatus === 'in-ring',
+    deleted: (entry.deletedAt ?? entry.deleted_at) != null,
+    held: entry.awaitingRegistrationNumber,
   });
   return { ...row, entry };
 }

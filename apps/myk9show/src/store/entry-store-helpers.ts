@@ -9,6 +9,7 @@ import { isCheckInStatus, type CheckInStatus } from '@myk9/core';
 import type { ReplicatedEntry } from '@/services/replication';
 import type { EntryStatus, SyncableShowEntry } from './entry-store-types';
 import { dbSecondsToInputFormat } from '@/utils/scoringMappings';
+import { hasHeldFlag } from '../../../../supabase/functions/_shared/runOrder';
 
 export const generateEntryId = () =>
   `entry-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
@@ -58,6 +59,9 @@ export function replicatedToEntry(replicated: ReplicatedEntry): SyncableShowEntr
     // The show-day axis (in-ring / pulled / completed) lives on its own column;
     // dropping it here made every exhibitor row read "waiting" (MYK9-992).
     ...(checkIn && isCheckInStatus(checkIn) ? { checkInStatus: checkIn } : {}),
+    // The run queue reads these as Ringside's replicated queue does (MYK9-2772).
+    ...(resultStatus ? { resultStatus } : {}),
+    ...(hasHeldFlag(replicated) ? { awaitingRegistrationNumber: true as const } : {}),
     ...(competitionData ? { competitionData } : {}),
     registrationData: {
       submittedAt: replicated.submittedAt || new Date().toISOString(),

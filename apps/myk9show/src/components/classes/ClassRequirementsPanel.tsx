@@ -6,6 +6,7 @@ import { useClassRequirements, type ClassRequirements } from '@/hooks/queries/us
 import { getRegistrySportName, getSearchAreaSize } from '@/features/registries';
 import { ClassTimeCard } from '@/features/at-show/slots/ClassTimeCard';
 import { useLiveClasses } from '@/features/at-show/useLiveClasses';
+import { usePerAreaMaxTimes } from '@/features/at-show/usePerAreaMaxTimes';
 import { hasNoThirtySecondWarning } from './hasNoThirtySecondWarning';
 import { RequirementCard } from './RequirementCard';
 
@@ -189,15 +190,25 @@ export const ClassRequirementsPanel: React.FC<ClassRequirementsPanelProps> = ({
   });
   const live = useLiveClasses(classId ? [classId] : [], open && !!classId);
   const cls = live?.[0] ?? null;
-  const isLoading = rulesLoading || (!!classId && live === null);
+  // Per-area times follow the class's scoresheet, as Ringside's do (AKC Scent Work, ASCA).
+  const perArea = usePerAreaMaxTimes(
+    cls?.trialId,
+    cls?.name,
+    open && !!cls,
+    0,
+    cls ? (cls.areaCount ?? 1) : undefined
+  );
+  // The time card is local: it shows as soon as the replica answers, without the rulebook.
   const timeCard = cls ? (
     <ClassTimeCard
       cls={cls}
       registry={organization ?? ''}
-      perAreaTimes={(cls.areaCount ?? 1) > 1}
+      perAreaTimes={perArea.status === 'ready' && perArea.perArea}
       timeZone={timeZone}
+      fetchedRules={requirements}
     />
   ) : undefined;
+  const isLoading = (!!classId && live === null) || (rulesLoading && !timeCard);
 
   const headerActions = (
     <div className="flex items-center gap-1.5">
@@ -240,7 +251,10 @@ export const ClassRequirementsPanel: React.FC<ClassRequirementsPanelProps> = ({
           </div>
         </div>
       ) : timeCard && !requirements ? (
-        <div className="space-y-3 p-6">{timeCard}</div>
+        <div className="space-y-3 p-6">
+          {timeCard}
+          {rulesLoading && <p className="text-sm text-muted-foreground">Loading requirements...</p>}
+        </div>
       ) : !requirements || (!timeCard && !hasAnyDisplayableData(requirements)) ? (
         <div className="flex flex-col items-center justify-center gap-3 px-6 py-12 text-center">
           <Layers className="h-10 w-10 text-muted-foreground/50" />

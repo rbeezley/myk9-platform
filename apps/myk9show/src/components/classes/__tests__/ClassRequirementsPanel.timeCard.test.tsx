@@ -4,7 +4,7 @@
  * do, and keeps the rule's time for a class not on this device.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@/test/utils/testUtils';
+import { render, screen, waitFor } from '@/test/utils/testUtils';
 import type { ClassRequirements } from '@/hooks/queries/useClassRequirements';
 
 const replica = vi.hoisted(() => {
@@ -17,14 +17,33 @@ const replica = vi.hoisted(() => {
 });
 vi.mock('@/services/replication', () => ({
   replicatedClassesTable: { getClassById: replica.getClassById, subscribe: replica.subscribe },
+  replicatedTrialsTable: {
+    getTrialById: vi.fn(async () => ({ id: 't1', showId: 's1' })),
+    subscribe: vi.fn(() => () => undefined),
+  },
+  replicatedShowsTable: {
+    get: vi.fn(async () => ({ id: 's1' })),
+    subscribe: vi.fn(() => () => undefined),
+  },
+}));
+
+const sheet = vi.hoisted(() => ({ key: 'AKC_SCENT_WORK' }));
+vi.mock('@/pages/scoring/types', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/pages/scoring/types')>()),
+  scoresheetKeyForClass: vi.fn(async () => sheet.key),
 }));
 
 const rules = vi.hoisted(() => ({
   requirements: null as ClassRequirements | null,
+  loading: false,
 }));
 vi.mock('@/hooks/queries/useClassRequirements', async importOriginal => ({
   ...(await importOriginal<typeof import('@/hooks/queries/useClassRequirements')>()),
-  useClassRequirements: () => ({ requirements: rules.requirements, isLoading: false, error: null }),
+  useClassRequirements: () => ({
+    requirements: rules.requirements,
+    isLoading: rules.loading,
+    error: null,
+  }),
 }));
 
 import { ClassRequirementsPanel } from '../ClassRequirementsPanel';
@@ -58,6 +77,8 @@ const rangeRule = {
 function seed(over: Record<string, unknown> = {}) {
   replica.rows.set('c1', {
     id: 'c1',
+    trialId: 't1',
+    name: 'Interior Master',
     element: 'Interior',
     level: 'Master',
     areaCount: 1,
@@ -88,6 +109,8 @@ describe('Class details Requirements time card (MYK9-2429)', () => {
   beforeEach(() => {
     replica.rows.clear();
     rules.requirements = ruleRequirements();
+    rules.loading = false;
+    sheet.key = 'AKC_SCENT_WORK';
   });
 
   it('shows the time the judge set, not the rule range', async () => {
@@ -113,7 +136,7 @@ describe('Class details Requirements time card (MYK9-2429)', () => {
     expect(screen.queryByText(/Judge sets within/)).not.toBeInTheDocument();
   });
 
-  it('shows each area of a multi-area class', async () => {
+  it('shows each area of a multi-area class whose scoresheet times each area', async () => {
     seed({
       areaCount: 3,
       timeLimitSeconds: 90,
@@ -121,7 +144,37 @@ describe('Class details Requirements time card (MYK9-2429)', () => {
       timeLimitArea3Seconds: 150,
     });
     renderPanel();
-    expect(await timeValue()).toBe('Area 1 1:30 · Area 2 2:00 · Area 3 2:30');
+    await waitFor(async () =>
+      expect(await timeValue()).toBe('Area 1 1:30 · Area 2 2:00 · Area 3 2:30')
+    );
+  });
+
+  it('shows one time for a multi-area class scored with one overall limit', async () => {
+    sheet.key = 'UKC_NOSEWORK';
+    seed({ areaCount: 3, timeLimitSeconds: 90 });
+    renderPanel();
+    expect(await timeValue()).toBe('1:30');
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(await timeValue()).toBe('1:30');
+  });
+
+  it('shows the saved time without waiting for the rulebook', async () => {
+    rules.requirements = null;
+    rules.loading = true;
+    seed({ timeLimitSeconds: 150 });
+    renderPanel();
+    expect(await timeValue()).toBe('2:30');
+    expect(screen.getByText('Loading requirements...')).toBeInTheDocument();
+  });
+
+  it("uses the fetched rule's range when the cached rule is stale", async () => {
+    rules.requirements = ruleRequirements({ thirty_second_warning: false });
+    seed({ timeLimitRule: { ...rangeRule, forLevel: 'Excellent' } });
+    renderPanel();
+    expect(await timeValue()).toBe('Not set');
+    expect(
+      screen.getByText('Judge sets within 1:00–3:00 · No 30-second warning')
+    ).toBeInTheDocument();
   });
 
   it('shows the time card even when the rulebook has no row for the class', async () => {

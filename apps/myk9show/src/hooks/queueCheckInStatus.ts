@@ -30,7 +30,8 @@ export function queueCheckInStatus(
   const queue = toRunOrderRow({
     id: row.id,
     entryStatus: row.entry_status,
-    checkInStatus: row.check_in_status,
+    // NULL is the column default, as the replicated mapper and the server read it (MYK9-995).
+    checkInStatus: row.check_in_status ?? 'no-status',
     resultStatus: row.result_status,
     isScored: row.is_scored,
     isInRing: row.is_in_ring,

@@ -224,6 +224,10 @@ export function useAtShowEntryListHandlers(
                 ...entry,
                 status,
                 checkedIn: status !== 'no-status',
+                // The queue reads the line verdict (MYK9-2630), so the optimistic word sets it too
+                // until the next transform brings the shared row's answer.
+                inLine: status !== 'pulled' && status !== 'completed',
+                inRing: status === 'in-ring',
                 ...(status === 'completed' ? { isScored: true } : {}),
               }
             : entry

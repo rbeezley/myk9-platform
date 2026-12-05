@@ -29,6 +29,11 @@ export interface Entry {
 
   /** Not yet approved (Pending): holds no place in the running line (MYK9-2391). */
   awaitingApproval?: boolean;
+  /**
+   * The host's shared line verdict (`toRunOrderRow`, MYK9-2630). When set, the run queue reads it
+   * and `inRing` rather than `status`, so anything that changes `status` locally sets both too.
+   */
+  inLine?: boolean | undefined;
 
   resultText?: string;
   searchTime?: string;

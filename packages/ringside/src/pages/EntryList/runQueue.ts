@@ -65,16 +65,24 @@ export interface RunQueueEntry {
    * check-in status says. It keeps its run number and its accounting row.
    */
   awaitingApproval?: boolean | undefined;
+  /**
+   * The shared run-order row's verdict (`toRunOrderRow`, MYK9-2630): in the running line, waiting
+   * or in the ring. When a host sets it, the queue reads it and `inRing` instead of re-reading the
+   * `status` word, which is then for display only. Hosts that leave it unset keep the word rule.
+   */
+  inLine?: boolean | undefined;
 }
 
 export function isInRingEntry(entry: RunQueueEntry): boolean {
   if (entry.awaitingApproval) return false;
+  if (entry.inLine !== undefined) return entry.inLine && entry.inRing === true;
   return entry.inRing === true || entry.status === 'in-ring';
 }
 
 /** Entries still due to run: unscored with a status that means "still to run" (or none yet). */
 export function isInQueue(entry: RunQueueEntry): boolean {
   if (entry.isScored || entry.awaitingApproval) return false;
+  if (entry.inLine !== undefined) return entry.inLine;
   return entry.status == null || WAITING_STATUSES.has(entry.status);
 }
 

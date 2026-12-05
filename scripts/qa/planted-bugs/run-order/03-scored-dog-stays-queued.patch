@@ -1,13 +1,12 @@
 diff --git a/packages/ringside/src/pages/EntryList/runQueue.ts b/packages/ringside/src/pages/EntryList/runQueue.ts
-index a4258df5e..ead7f2d87 100644
 --- a/packages/ringside/src/pages/EntryList/runQueue.ts
 +++ b/packages/ringside/src/pages/EntryList/runQueue.ts
-@@ -74,7 +74,7 @@ export function isInRingEntry(entry: RunQueueEntry): boolean {
+@@ -81,7 +81,7 @@
  
  /** Entries still due to run: unscored with a status that means "still to run" (or none yet). */
  export function isInQueue(entry: RunQueueEntry): boolean {
 -  if (entry.isScored || entry.awaitingApproval) return false;
 +  if (entry.awaitingApproval) return false;
+   if (entry.inLine !== undefined) return entry.inLine;
    return entry.status == null || WAITING_STATUSES.has(entry.status);
  }
- 

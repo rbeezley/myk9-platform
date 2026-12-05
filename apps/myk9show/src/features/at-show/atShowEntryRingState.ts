@@ -19,6 +19,8 @@ import type { ReplicatedEntry } from '@/services/replication/ReplicatedEntriesTa
 export function ringsideEntryRingState(re: ReplicatedEntry): {
   status: EntryStatus;
   inRing: boolean;
+  /** The shared row's line verdict; the queue reads it, the status word is display (MYK9-2630). */
+  inLine: boolean;
   /**
    * The entry lifecycle (scratched, withdrawn, absent) says the dog will not run. `status` reads
    * Pulled for it whatever the check-in column holds, so a check-in change cannot bring it back;
@@ -48,7 +50,7 @@ export function ringsideEntryRingState(re: ReplicatedEntry): {
   const status: EntryStatus = ringStatusWord(checkinStatus, notRunning, queue) as EntryStatus;
   const awaitingApproval = isAwaitingApproval({ entryStatus: lifecycleStatus });
   const notRunningReason = notRunningReasonOf(lifecycleStatus, checkinStatus);
-  return { status, inRing, notRunning, notRunningReason, awaitingApproval };
+  return { status, inRing, inLine: queue.inLine, notRunning, notRunningReason, awaitingApproval };
 }
 
 /**

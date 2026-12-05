@@ -294,9 +294,10 @@ export function toRunOrderRow(facts: RunOrderFacts): RunOrderRow {
   else if (notRunning && notRunning !== 'pending') status = notRunning;
   else if (accounted) status = 'completed';
   else if (held) status = 'held';
-  // No check-in yet: the lifecycle speaks, so a `completed` dog is not waiting. `accepted` is the one
-  // runnable lifecycle word the waiting allowlist does not name; it means "no status yet".
-  else status = checkIn || (lifecycle === 'accepted' ? undefined : lifecycle || undefined);
+  // No check-in at all (NULL): the lifecycle speaks, so a `completed` dog is not waiting. A recorded
+  // `no-status` is a check-in, as on the server (`coalesce(check_in_status, 'no-status')`, MYK9-995
+  // parity fixture); the replicated mapper and the notification read both default NULL to it.
+  else status = checkIn || lifecycleWaitingWord(lifecycle);
 
   // The queue's own rule (`isInQueue`): no status yet, or one on the waiting allowlist.
   const inLine = !awaitingApproval && (status === undefined || WAITING_STATUSES.has(status));
@@ -310,10 +311,19 @@ export function toRunOrderRow(facts: RunOrderFacts): RunOrderRow {
     awaitingApproval,
     inLine,
     // One verdict from the effective queue status, so a lifecycle-only `in-ring` row is in the ring.
-    inRing: inLine && (facts.isInRing === true || status === 'in-ring'),
+    inRing: inLine && (facts.isInRing === true || status === 'in-ring' || status === 'competing'),
     notRunning,
     held,
   };
+}
+
+/**
+ * The queue word for a lifecycle with no check-in. `accepted` is the one runnable word the waiting
+ * allowlist does not name ("no status yet"); every other lifecycle speaks for itself, so a
+ * `completed` dog is not waiting and an `in-ring` / `competing` (synonyms) dog is in the ring.
+ */
+function lifecycleWaitingWord(lifecycle: string): string | undefined {
+  return lifecycle === 'accepted' || lifecycle === '' ? undefined : lifecycle;
 }
 
 /** The armband as issued, or null: blank text, and the old numeric 0 sentinel, are none. */

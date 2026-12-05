@@ -3,6 +3,7 @@ import {
   compareByRunOrder,
   isInQueue,
   isInRingEntry,
+  pendingByRunOrder,
   notRunningReasonOf,
   type RunQueueEntry,
 } from '@myk9/ringside/run-queue';
@@ -17,7 +18,12 @@ import type { DbClass, DbEntry, DbTrial } from '@/types/database-mappings';
 import type { Show } from '@/types/show-types';
 import { sheetEntryState } from '../../../../../supabase/functions/_shared/trialPacket/renderer/sheetEntryRule';
 import { toRunQueueEntry } from '@/features/at-show/replicatedRunQueue';
-import type { ReplicatedEntry } from '@/services/replication/ReplicatedEntriesTable.mapper';
+import {
+  rowToEntry,
+  type EntryRow,
+  type ReplicatedEntry,
+} from '@/services/replication/ReplicatedEntriesTable.mapper';
+import { transformEntry } from '@/features/at-show/atShowDataAdapter';
 import { toShowEntryQueueRow } from '@/utils/showEntryRunQueue';
 import type { ShowEntry } from '@/store/entry-store-types';
 import { sheetPositions } from '../../../../../supabase/functions/_shared/trialPacket/renderer/emergencyTrialPacket';
@@ -270,30 +276,58 @@ describe('one run-order rule on every surface (MYK9-2630)', () => {
     ).toEqual(RUNNERS_IN_ORDER.filter(armband => armband !== '211'));
   });
 
-  it('a lifecycle with no check-in speaks for itself on every adapter (Codex round 3)', () => {
-    const cases = [
-      // A finished dog with no score flag is not waiting, so never "next up".
-      { entryStatus: 'completed', inLine: false, inRing: false },
-      // A lifecycle-only in-ring dog is in the ring on the list and in notifications alike.
-      { entryStatus: 'in-ring', inLine: true, inRing: true },
-      // `accepted` is runnable: no status yet.
-      { entryStatus: 'accepted', inLine: true, inRing: false },
-    ];
-    for (const { entryStatus, inLine, inRing } of cases) {
-      const replicated = toRunQueueEntry({
+  it('a NULL check-in reads the same on every adapter, as the server reads it (Codex rounds 3-4)', () => {
+    // The server coalesces a NULL check-in to `no-status` and never reads the lifecycle words
+    // `completed`, `in-ring` or `competing` (MYK9-995 parity fixture, row a21); MYK9-2631 owns any
+    // change there. The mapper and the notification read default NULL the same way, so the three
+    // surfaces agree: each of these dogs is waiting, none is in the ring.
+    for (const entryStatus of ['completed', 'in-ring', 'competing', 'accepted']) {
+      const mapped = rowToEntry({
         id: `r-${entryStatus}`,
         armband: '1',
-        entryStatus,
-      } as unknown as ReplicatedEntry);
-      expect(isInQueue(replicated) || isInRingEntry(replicated), entryStatus).toBe(inLine);
-      expect(isInRingEntry(replicated), entryStatus).toBe(inRing);
+        entry_status: entryStatus,
+        check_in_status: null,
+      } as unknown as EntryRow);
+      expect(mapped.checkInStatus).toBe('no-status');
+      for (const [surface, entry] of [
+        ['replicated queue', toRunQueueEntry(mapped)],
+        ['Ringside list', transformEntry(mapped, null)],
+      ] as const) {
+        expect(isInQueue(entry), `${surface} ${entryStatus}`).toBe(true);
+        expect(isInRingEntry(entry), `${surface} ${entryStatus}`).toBe(false);
+      }
       const notification = queueCheckInStatus({
         id: `n-${entryStatus}`,
         entry_status: entryStatus,
+        check_in_status: null,
       } as NotificationEntryRow);
-      expect(notification !== 'pulled', entryStatus).toBe(inLine);
-      expect(notification === 'in-ring', entryStatus).toBe(inRing);
+      // Waiting, not in the ring: the read passes the raw (unset) check-in through.
+      expect(notification, entryStatus).toBeUndefined();
     }
+  });
+
+  it('with no check-in field at all, the lifecycle speaks: completed has run, competing is in the ring', () => {
+    const row = (entryStatus: string) =>
+      toRunQueueEntry({ id: entryStatus, armband: '1', entryStatus } as unknown as ReplicatedEntry);
+    expect(isInQueue(row('completed'))).toBe(false);
+    expect(isInRingEntry(row('in-ring'))).toBe(true);
+    expect(isInRingEntry(row('competing'))).toBe(true);
+  });
+
+  it('Ringside never offers a dog the shared row leaves out as next up (Codex round 4)', () => {
+    const rows = [
+      { id: 'held', armband: '1', entry_status: 'confirmed', check_in_status: 'in-ring' },
+      { id: 'done', armband: '2', entry_status: 'confirmed', check_in_status: 'completed' },
+      { id: 'next', armband: '3', entry_status: 'confirmed', check_in_status: null },
+    ].map(row => {
+      const mapped = rowToEntry(row as unknown as EntryRow);
+      return transformEntry(
+        row.id === 'held' ? { ...mapped, awaitingRegistrationNumber: true } : mapped,
+        null
+      );
+    });
+    expect(rows.filter(isInRingEntry).map(row => row.id)).toEqual([]);
+    expect(pendingByRunOrder(rows).map(row => row.id)).toEqual(['next']);
   });
 
   it('the word follows the sheet while counts and actions follow the facts', () => {

@@ -39,7 +39,7 @@ import {
 } from '@/components/shows/showEditRoutes';
 import { useShowStore, type ShowInput } from '@/store/showStore';
 import { showQueryKeys } from '@/hooks/queries/useShowsDatabase';
-import { SHOW_TABS, type ShowTabId } from '@/routes/showManagementSections';
+import { MANAGER_SHOW_TABS, type ShowTabId } from '@/routes/showManagementSections';
 import { publishAnchorFromHash } from '@/features/show-workbench/setupReadinessSignals';
 import type { Show } from '@/types/show-types';
 import type { GeneratedPremium } from '@/types/premium-types';
@@ -221,12 +221,12 @@ function AuthorizedShowManagementShell({
   // Any other child route (a legacy redirect rendering its one frame) lights Show Desk, the
   // show home it lands on.
   const activeTabId: ShowTabId =
-    SHOW_TABS.find(tab => tab.path === activeManagementSection)?.id ?? 'overview';
+    MANAGER_SHOW_TABS.find(tab => tab.path === activeManagementSection)?.id ?? 'overview';
   const location = useLocation();
   const { hash, search } = location;
   const classSelectedOnLaptop = useClassSelectedOnLaptop();
   const goToTab = (id: string) => {
-    const tab = SHOW_TABS.find(item => item.id === id);
+    const tab = MANAGER_SHOW_TABS.find(item => item.id === id);
     if (!tab) return;
     // The class being worked on travels with the secretary (MYK9-1996).
     const classSearch = carriedClassSearch(activeTabId, tab.id, location.search);

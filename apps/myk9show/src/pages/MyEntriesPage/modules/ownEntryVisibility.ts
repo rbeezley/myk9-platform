@@ -4,13 +4,12 @@
  * @module MyEntriesPage/modules/ownEntryVisibility
  */
 
-import { isOpenWaitlistOfferEntry } from '@/services/entryDisplay/entryDisplaySelectors';
+import type { MyEntry } from './my-entries-types';
 
 export type OwnEntryResultRow = Record<string, unknown> & {
   class_results_released_at?: string | null;
   dog_image_url?: string | null;
   deleted_at?: string | null;
-  entry_status?: string | null;
   refund_amount?: number | null;
   refunded_at?: string | null;
   /** Present on BOTH read paths (USER_ENTRIES_SELECT and the replication mapper). */
@@ -22,17 +21,39 @@ export type OwnEntryResultRow = Record<string, unknown> & {
  * an individually removed entry as if it were still active. The show
  * tombstone is carried by the nested show relation on the online path and by
  * the replicated show mapper when that relation is available.
- *
- * An open wait-list offer's unpaid entry row is not listed either (MYK9-2811):
- * the "My Waitlist Positions" card is the one place it appears until it is paid,
- * with its claim deadline, Complete payment and Decline. Listed here as well, it
- * read "Paid" and "Pending review" over money nobody had paid, and offered
- * "Pull or withdraw" beside the card's Decline. The row still reaches the money
- * math, which reads every row, so My Payments is unchanged.
  */
 export function shouldRenderOwnEntry(row: OwnEntryResultRow): boolean {
-  if (isOpenWaitlistOfferEntry(row.entry_status)) return false;
   if (!row.deleted_at) return true;
   const show = row.show as { deleted_at?: string | null } | null | undefined;
   return Boolean(show?.deleted_at);
+}
+
+/**
+ * Leave out an open wait-list offer's unpaid entry when its wait-list card is on
+ * the page (MYK9-2811). The card is the one place the offer appears until it is
+ * paid, with its claim deadline, Complete payment and Decline; listed as an
+ * entry as well, it read "Paid" and "Pending review" over money nobody had
+ * paid, and offered "Pull or withdraw" beside the card's Decline.
+ *
+ * Only when the card is there: offline, after a failed wait-list read, or for
+ * a co-owner who did not join the wait list, there is no card, and the row
+ * stays listed rather than the offer vanishing. Each offer is its own order
+ * (`groupEntriesByOrder`), so hiding it never changes another order's money.
+ */
+export function hideOffersShownOnWaitlistCards(
+  entries: MyEntry[],
+  waitlistCards: ReadonlyArray<{ promotedEntryId: string | null }>
+): MyEntry[] {
+  const cardEntryIds = new Set(
+    waitlistCards.flatMap(card => (card.promotedEntryId ? [card.promotedEntryId] : []))
+  );
+  if (cardEntryIds.size === 0) return entries;
+  const visible = entries.filter(
+    entry =>
+      !(
+        entry.classes.length > 0 &&
+        entry.classes.every(cls => cls.isOpenWaitlistOffer && cardEntryIds.has(cls.id))
+      )
+  );
+  return visible.length === entries.length ? entries : visible;
 }

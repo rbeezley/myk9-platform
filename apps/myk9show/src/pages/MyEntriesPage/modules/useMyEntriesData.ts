@@ -49,6 +49,7 @@ import type { MyEntry, EntryClass } from './my-entries-types';
 import { SHOW_NOT_PUBLISHED_LABEL } from '@/lib/showNotPublished';
 import {
   getEntryStatusKindForDisplay,
+  isOpenWaitlistOfferEntry,
   type EntryStatusKind,
 } from '@/services/entryDisplay/entryDisplaySelectors';
 
@@ -302,6 +303,7 @@ export function useMyEntriesData({
         ...(entry.refunded_at ? { refundedAt: new Date(entry.refunded_at) } : {}),
         entryStatus: mapEntryStatus(entry.entry_status as string),
         entryStatusKind,
+        isOpenWaitlistOffer: isOpenWaitlistOfferEntry(rawEntryStatus),
         classId: classData?.id,
         // Money flows through even when the class join hasn't replicated yet,
         // but class-scoped actions (check-in) must not — see EntryClass.unresolved.

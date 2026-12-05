@@ -162,6 +162,9 @@ function mergeRefund(order: OrderAccum, row: MyEntry): void {
  *  to the row's own id — an empty `dog::` key would otherwise collide across
  *  unrelated rows and silently merge them into one card. */
 function orderKeyFor(row: MyEntry): string {
+  // An open wait-list offer is never part of another order: the wait-list card
+  // may stand in for it, and it must leave nothing behind when it does (MYK9-2811).
+  if (row.classes.some(cls => cls.isOpenWaitlistOffer)) return `offer:${row.id}`;
   if (row.registrationId) return `reg:${row.registrationId}`;
   if (row.showId && row.dogId) return `dog:${row.showId}:${row.dogId}`;
   return `row:${row.id}`;

@@ -40,4 +40,18 @@ describe('normalizeCanonicalEntry', () => {
 
     expect(entry?.competitionData).toBeUndefined();
   });
+
+  // MYK9-2772: the run queue reads these as Ringside's replicated queue does.
+  it('reads the held flag from a canonical row', () => {
+    const entry = normalizeCanonicalEntry({
+      id: 'e1',
+      show_id: 's1',
+      class_id: 'c1',
+      dog_id: 'd1',
+      entry_status: 'confirmed',
+      result_status: 'absent',
+      awaiting_registration_number: true,
+    });
+    expect(entry?.awaitingRegistrationNumber).toBe(true);
+  });
 });

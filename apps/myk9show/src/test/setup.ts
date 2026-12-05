@@ -1,5 +1,6 @@
 import '@myk9/test-utils/src/setup/jest-dom';
 import { afterEach, beforeAll, beforeEach, vi } from 'vitest';
+import { stopAllUndoToastClocksForTests } from '@/lib/undoToastClock';
 import { cleanup } from '@testing-library/react';
 import { testCleanup } from './config/testOptimization';
 import { mockPublicSupabase, mockSupabase, resetMockSupabase } from './mocks/supabase';
@@ -142,6 +143,9 @@ installResponseCloneKeepAlive();
 // Cleanup after each test case with optimizations
 afterEach(() => {
   releaseKeptResponseClones();
+  // MYK9-2807: a clock started under a mocked `sonner` never sees its toast leave the page, so it
+  // would fire `onExpire` in a later test file run by the same worker.
+  stopAllUndoToastClocksForTests();
   cleanup();
   testCleanup.cleanup(); // Enhanced cleanup with render loop detection
 });

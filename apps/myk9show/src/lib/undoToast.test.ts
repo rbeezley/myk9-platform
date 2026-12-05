@@ -1,15 +1,21 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 vi.mock('sonner', () => ({
-  toast: { success: vi.fn() },
+  toast: { success: vi.fn(() => 'toast-1'), dismiss: vi.fn() },
 }));
 
 import { toast } from 'sonner';
+import { survivesPageChange } from '@/components/layout/toastScope';
 import { STATUS_UNDO_WINDOW_MS, showUndoToast } from './undoToast';
 
 describe('showUndoToast', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('renders an Undo action that invokes onUndo', () => {
@@ -30,16 +36,49 @@ describe('showUndoToast', () => {
     expect(STATUS_UNDO_WINDOW_MS).toBe(8000);
   });
 
-  it('uses the shared window by default, never sonner default', () => {
+  // The window runs on the helper's own clock (MYK9-2773), so sonner is told never to close it.
+  it('keeps sonner from closing it on its own timer', () => {
     showUndoToast({ message: 'x', onUndo: vi.fn() });
     const options = vi.mocked(toast.success).mock.calls[0]?.[1] as { duration?: number };
-    expect(options.duration).toBe(STATUS_UNDO_WINDOW_MS);
+    expect(options.duration).toBe(Infinity);
   });
 
-  it('forwards an explicit duration (time-boxed window) when provided', () => {
+  // A no-timer toast escapes AppToaster's page-change sweep unless its id is page-scoped. An
+  // Undo belongs to the page that raised it, so it must still be swept (MYK9-2773 review).
+  it('is still cleared by a page change', () => {
+    showUndoToast({ message: 'x', onUndo: vi.fn() });
+    const options = vi.mocked(toast.success).mock.calls[0]?.[1] as {
+      id?: string;
+      duration?: number;
+    };
+    expect(options.id).toMatch(/^page:undo-/);
+    expect(survivesPageChange({ id: options.id ?? '', duration: options.duration })).toBe(false);
+  });
+
+  it('closes after the shared window by default, never sonner default', () => {
+    showUndoToast({ message: 'x', onUndo: vi.fn() });
+    vi.advanceTimersByTime(STATUS_UNDO_WINDOW_MS - 500);
+    expect(toast.dismiss).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(500);
+    expect(toast.dismiss).toHaveBeenCalledWith('toast-1');
+  });
+
+  it('closes after an explicit duration (time-boxed window) when provided', () => {
     showUndoToast({ message: 'x', onUndo: vi.fn(), duration: 15_000 });
-    const options = vi.mocked(toast.success).mock.calls[0]?.[1] as { duration?: number };
-    expect(options.duration).toBe(15_000);
+    vi.advanceTimersByTime(STATUS_UNDO_WINDOW_MS);
+    expect(toast.dismiss).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(15_000 - STATUS_UNDO_WINDOW_MS);
+    expect(toast.dismiss).toHaveBeenCalledWith('toast-1');
+  });
+
+  it('does not close a toast that was undone', () => {
+    showUndoToast({ message: 'x', onUndo: vi.fn() });
+    const options = vi.mocked(toast.success).mock.calls[0]?.[1] as unknown as {
+      action: { onClick: () => void };
+    };
+    options.action.onClick();
+    vi.advanceTimersByTime(STATUS_UNDO_WINDOW_MS * 2);
+    expect(toast.dismiss).not.toHaveBeenCalled();
   });
 
   it('supports a custom undo label', () => {
@@ -53,7 +92,6 @@ describe('showUndoToast', () => {
   describe('onStood: the change was not undone (MYK9-1800)', () => {
     type Options = {
       action: { onClick: () => void };
-      onAutoClose?: () => void;
       onDismiss?: () => void;
     };
     const shown = () => vi.mocked(toast.success).mock.calls[0]?.[1] as unknown as Options;
@@ -61,7 +99,7 @@ describe('showUndoToast', () => {
     it('fires when the toast times out', () => {
       const onStood = vi.fn();
       showUndoToast({ message: 'x', onUndo: vi.fn(), onStood });
-      shown().onAutoClose?.();
+      vi.advanceTimersByTime(STATUS_UNDO_WINDOW_MS);
       expect(onStood).toHaveBeenCalledTimes(1);
     });
 
@@ -72,11 +110,11 @@ describe('showUndoToast', () => {
       expect(onStood).toHaveBeenCalledTimes(1);
     });
 
-    it('fires once even when sonner reports both a dismiss and a close', () => {
+    it('fires once when the window ends and sonner then reports the dismiss', () => {
       const onStood = vi.fn();
       showUndoToast({ message: 'x', onUndo: vi.fn(), onStood });
+      vi.advanceTimersByTime(STATUS_UNDO_WINDOW_MS);
       shown().onDismiss?.();
-      shown().onAutoClose?.();
       expect(onStood).toHaveBeenCalledTimes(1);
     });
 
@@ -86,12 +124,12 @@ describe('showUndoToast', () => {
       showUndoToast({ message: 'x', onUndo, onStood });
       shown().action.onClick();
       shown().onDismiss?.();
-      shown().onAutoClose?.();
+      vi.advanceTimersByTime(STATUS_UNDO_WINDOW_MS);
       expect(onUndo).toHaveBeenCalledTimes(1);
       expect(onStood).not.toHaveBeenCalled();
     });
 
-    it('adds no close handlers when nobody is waiting on the outcome', () => {
+    it('adds no close handler when nobody is waiting on the outcome', () => {
       showUndoToast({ message: 'x', onUndo: vi.fn() });
       expect('onAutoClose' in shown()).toBe(false);
       expect('onDismiss' in shown()).toBe(false);

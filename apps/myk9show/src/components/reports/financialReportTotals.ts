@@ -398,8 +398,19 @@ export function calculateFinancialReportTotals(entries: ReportEntry[]): Financia
         (left.isoDate < right.isoDate ? -1 : left.isoDate > right.isoDate ? 1 : 0)
       );
     }),
-    unresolvedMoneyRoots: attribution.unresolved
-      .filter(item => item.problem === 'orphaned-supersession' || countedIds.has(item.entryId))
-      .map(({ entryId, problem }) => ({ entryId, problem })),
+    unresolvedMoneyRoots: listUnresolvedMoneyRoots(attribution, countedIds),
   };
+}
+
+/**
+ * The money roots that could not be reached for the printed lines: a broken supersession
+ * chain always, any other problem only when its entry prints.
+ */
+export function listUnresolvedMoneyRoots(
+  attribution: ReturnType<typeof buildMoneyAttribution>,
+  printedIds: ReadonlySet<string>
+): FinancialReportTotals['unresolvedMoneyRoots'] {
+  return attribution.unresolved
+    .filter(item => item.problem === 'orphaned-supersession' || printedIds.has(item.entryId))
+    .map(({ entryId, problem }) => ({ entryId, problem }));
 }

@@ -431,6 +431,9 @@ export const reportRegistry: ReportDefinition[] = [
     defaultSort: '',
     component: FinancialReport,
     enabled: true,
+    // Codex 4869 r1: the money is read per entry form, so a show whose last paid entry was
+    // deleted still has collections and refunds to print.
+    rendersWithoutEntries: true,
   },
   // Phase 2 Extended Scope
   {

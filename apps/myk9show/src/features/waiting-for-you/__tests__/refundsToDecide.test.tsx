@@ -98,6 +98,23 @@ const entries: EntryManagementEntry[] = [
     enrollmentPaymentStatus: PaymentStatus.REFUNDED,
     paymentMethod: 'cash',
   }),
+  // MYK9-2736: "No refund" recorded for a desk-paid class. A secretary removal leaves the list;
+  // an exhibitor pull stays, showing the decision, like a card row.
+  entry('RemovedCheckDenied', {
+    rawEntryStatus: 'withdrawn',
+    rawPaymentStatus: 'paid_by_check',
+    paymentStatus: PaymentStatus.PAID_BY_CHECK,
+    paymentMethod: 'check',
+    refundDecision: 'denied',
+  }),
+  entry('PulledCashDenied', {
+    rawEntryStatus: 'scratched',
+    entryStatus: EntryStatus.SCRATCHED,
+    rawPaymentStatus: 'paid_by_cash',
+    paymentStatus: PaymentStatus.PAID_BY_CASH,
+    paymentMethod: 'cash',
+    refundDecision: 'denied',
+  }),
   // Unpaid: no money, nothing to decide or record.
   entry('RemovedUnpaid', {
     rawEntryStatus: 'withdrawn',
@@ -137,6 +154,7 @@ describe('refunds to decide: the pill, the menu and the Pulls list agree (MYK9-2
       'AbsentCash',
       'RemovedCheckGenericPaid',
       'AbsentCashGenericPaid',
+      'PulledCashDenied',
     ]);
     for (const row of findEntryRefundsToDecide(entries).rows) {
       expect(listed).toContain(row.entry.id);
@@ -254,5 +272,14 @@ describe('isDeskPaidUnrefunded (MYK9-2683)', () => {
     });
     expect(isDeskPaidUnrefunded(check)).toBe(true);
     expect(isDeskPaidUnrefunded(card)).toBe(false);
+  });
+
+  it('is decided once "No refund" is recorded (MYK9-2736)', () => {
+    const denied = entry('desk-5', {
+      paymentMethod: 'check',
+      paymentStatus: PaymentStatus.PAID_BY_CHECK,
+      refundDecision: 'denied',
+    });
+    expect(isDeskPaidUnrefunded(denied)).toBe(false);
   });
 });

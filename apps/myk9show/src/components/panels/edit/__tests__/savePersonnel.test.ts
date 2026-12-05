@@ -8,13 +8,7 @@ const h = vi.hoisted(() => ({
   rpc: vi.fn(),
   officials: { secretaries: [] as unknown[], chairmen: [] as unknown[], stewards: [] as unknown[] },
   fetchError: null as Error | null,
-  rows: [] as Array<{ id: string; personId: null; name: string; sortOrder: number }>,
-  getCommittee: vi.fn(),
-  addCommitteeMember: vi.fn(),
-  removeCommitteeMember: vi.fn(),
-  clearShowCommittee: vi.fn(),
-  copyClubCommitteeToShow: vi.fn(),
-  setCommitteeSortOrders: vi.fn(),
+  replaceShowCommittee: vi.fn(),
 }));
 
 vi.mock('@/services/database/supabaseClient', () => ({ supabase: { rpc: h.rpc } }));
@@ -26,16 +20,16 @@ vi.mock('@/hooks/queries/useShowOfficials', () => ({
 }));
 vi.mock('@/services/database/club-memberships/committee', () => ({
   SHOW_HAS_OWN_COMMITTEE: 'This show already has its own committee.',
-  getCommittee: h.getCommittee,
-  addCommitteeMember: h.addCommitteeMember,
-  removeCommitteeMember: h.removeCommitteeMember,
-  clearShowCommittee: h.clearShowCommittee,
-  copyClubCommitteeToShow: h.copyClubCommitteeToShow,
-  setCommitteeSortOrders: h.setCommitteeSortOrders,
+  COMMITTEE_CHANGED: 'This committee was changed by someone else.',
+  replaceShowCommittee: h.replaceShowCommittee,
 }));
 
 import { savePersonnel } from '../savePersonnel';
-import { EMPTY_PERSONNEL_DRAFT, type PersonnelDraft } from '../personnelDraft';
+import {
+  EMPTY_PERSONNEL_DRAFT,
+  OFFLINE_SAVE_MESSAGE,
+  type PersonnelDraft,
+} from '../personnelDraft';
 
 const SHOW = 'show-1';
 const holder = (personId: string, firstName: string, lastName: string) => ({
@@ -57,13 +51,7 @@ describe('savePersonnel', () => {
     h.rpc.mockResolvedValue({ error: null });
     h.officials = { secretaries: [], chairmen: [], stewards: [] };
     h.fetchError = null;
-    h.rows = [];
-    h.getCommittee.mockImplementation(async () => h.rows.map(row => ({ ...row })));
-    h.addCommitteeMember.mockResolvedValue(undefined);
-    h.removeCommitteeMember.mockResolvedValue(undefined);
-    h.clearShowCommittee.mockResolvedValue(undefined);
-    h.copyClubCommitteeToShow.mockResolvedValue(undefined);
-    h.setCommitteeSortOrders.mockResolvedValue(undefined);
+    h.replaceShowCommittee.mockResolvedValue(undefined);
     vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(true);
   });
 
@@ -291,22 +279,16 @@ describe('savePersonnel', () => {
     });
   });
 
-  describe('committee', () => {
-    const row = (id: string, name: string, sortOrder: number) => ({
-      id,
-      personId: null,
-      name,
-      sortOrder,
+  describe('committee (MYK9-2650: one server call)', () => {
+    it('drops the show\'s own list for "Use the club\'s committee"', async () => {
+      const result = await savePersonnel(SHOW, draftOf({ committee: { kind: 'club' } }));
+      expect(h.replaceShowCommittee).toHaveBeenCalledTimes(1);
+      expect(h.replaceShowCommittee).toHaveBeenCalledWith(SHOW, null);
+      expect(result.wroteCommittee).toBe(true);
+      expect(result.remaining.committee).toBeNull();
     });
 
-    it('drops the show\'s own rows for "Use the club\'s committee"', async () => {
-      h.rows = [row('a', 'Olive', 0)];
-      await savePersonnel(SHOW, draftOf({ committee: { kind: 'club' } }));
-      expect(h.clearShowCommittee).toHaveBeenCalledWith(SHOW);
-    });
-
-    it('removes, reorders and adds to reach the draft list', async () => {
-      h.rows = [row('a', 'Olive', 0), row('b', 'Pat', 1), row('c', 'Sam', 2)];
+    it('sends the whole ordered list: kept rows by id, new members by person or name', async () => {
       await savePersonnel(
         SHOW,
         draftOf({
@@ -315,156 +297,107 @@ describe('savePersonnel', () => {
             copiedFromClub: false,
             members: [
               { id: 'c', name: 'Sam' },
-              { id: 'new:1', name: 'Kim', target: { displayName: 'Kim' } },
+              { id: 'new:1', name: 'Kim', target: { displayName: ' Kim ' } },
+              { id: 'new:2', name: 'Lee Ray', target: { personId: 'person-lee' } },
               { id: 'a', name: 'Olive' },
             ],
           },
         })
       );
-      const scope = { kind: 'show', showId: SHOW };
-      expect(h.removeCommitteeMember).toHaveBeenCalledWith(scope, 'b');
-      expect(h.setCommitteeSortOrders).toHaveBeenCalledWith(scope, [
-        { id: 'c', sortOrder: 0 },
-        { id: 'a', sortOrder: 2 },
-      ]);
-      expect(h.addCommitteeMember).toHaveBeenCalledWith(scope, { displayName: 'Kim' }, 1);
+      expect(h.replaceShowCommittee).toHaveBeenCalledTimes(1);
+      expect(h.replaceShowCommittee).toHaveBeenCalledWith(
+        SHOW,
+        [{ id: 'c' }, { display_name: 'Kim' }, { person_id: 'person-lee' }, { id: 'a' }],
+        false
+      );
     });
 
-    it('copies the club list first, then applies the edits to the copied rows', async () => {
-      h.copyClubCommitteeToShow.mockImplementation(async () => {
-        h.rows = [row('r0', 'Pat Chair', 0), row('r1', 'Sam Typed', 1)];
-      });
+    it("names the club's members by position and name when the list was copied from the club", async () => {
       await savePersonnel(
         SHOW,
         draftOf({
           committee: {
             kind: 'own',
             copiedFromClub: true,
-            members: [{ id: 'club:1', name: 'Sam Typed' }],
+            members: [
+              { id: 'club:1', name: 'Sam Typed' },
+              { id: 'new:1', name: 'Kim', target: { displayName: 'Kim' } },
+            ],
           },
         })
       );
-      expect(h.copyClubCommitteeToShow).toHaveBeenCalledWith(SHOW);
-      expect(h.removeCommitteeMember).toHaveBeenCalledWith(expect.anything(), 'r0');
-      expect(h.removeCommitteeMember).not.toHaveBeenCalledWith(expect.anything(), 'r1');
-      expect(h.setCommitteeSortOrders).toHaveBeenCalledWith(expect.anything(), [
-        { id: 'r1', sortOrder: 0 },
-      ]);
+      expect(h.replaceShowCommittee).toHaveBeenCalledWith(
+        SHOW,
+        [{ club_position: 1, name: 'Sam Typed' }, { display_name: 'Kim' }],
+        true
+      );
     });
 
     it('refuses to copy over a list someone else just made, and keeps the draft', async () => {
-      h.rows = [row('a', 'Olive', 0)];
+      h.replaceShowCommittee.mockRejectedValue(
+        new Error('This show already has its own committee.')
+      );
       const committee = {
         kind: 'own' as const,
         copiedFromClub: true,
         members: [{ id: 'club:0', name: 'Pat Chair' }],
       };
       const result = await savePersonnel(SHOW, draftOf({ committee }));
-      expect(h.copyClubCommitteeToShow).not.toHaveBeenCalled();
-      expect(result.errors.committee).toContain('already has its own committee');
+      expect(result.errors.committee).toBe(
+        'This show already has its own committee. Close this dialog and reopen it to see it.'
+      );
       expect(result.remaining.committee).toEqual(committee);
+      expect(result.wroteCommittee).toBe(false);
+      expect(result.committeeStale).toBe(true);
     });
 
-    describe('retry after a partial failure', () => {
-      let nextId = 0;
-      let failOn: string | null = null;
-      beforeEach(() => {
-        nextId = 0;
-        failOn = null;
-        h.addCommitteeMember.mockImplementation(async (_scope: unknown, target: unknown) => {
-          nextId += 1;
-          const name = (target as { displayName: string }).displayName;
-          if (name === failOn) throw new Error('network');
-          h.rows.push(row(`row-${nextId}`, name, h.rows.length));
-        });
-      });
-      const added = (name: string) =>
-        h.addCommitteeMember.mock.calls.filter(c => c[1].displayName === name);
-      const member = (n: number, name: string) => ({
-        id: `new:${n}`,
-        name,
-        target: { displayName: name },
-      });
-
-      it("adds each new member exactly once to the show's own list", async () => {
-        h.rows = [row('a', 'Olive', 0)];
-        const committee = {
-          kind: 'own' as const,
-          copiedFromClub: false,
-          members: [
-            { id: 'a', name: 'Olive' },
-            member(1, 'Ann'),
-            member(2, 'Bob'),
-            member(3, 'Cy'),
-          ],
-        };
-        failOn = 'Cy';
-
-        const first = await savePersonnel(SHOW, draftOf({ committee }));
-        expect(first.errors.committee).toMatch(/couldn.t save the committee/i);
-        expect(first.remaining.committee).toEqual({
-          kind: 'own',
-          copiedFromClub: false,
-          members: [
-            { id: 'a', name: 'Olive' },
-            { id: 'row-1', name: 'Ann' },
-            { id: 'row-2', name: 'Bob' },
-            member(3, 'Cy'),
-          ],
-        });
-
-        failOn = null;
-        const second = await savePersonnel(SHOW, draftOf({ committee: first.remaining.committee }));
-        expect(second.errors).toEqual({});
-        expect(added('Ann')).toHaveLength(1);
-        expect(added('Bob')).toHaveLength(1);
-        expect(added('Cy')).toHaveLength(2);
-        expect(h.rows.map(r => r.name)).toEqual(['Olive', 'Ann', 'Bob', 'Cy']);
-      });
-
-      it('finishes a copied-from-club list on retry instead of refusing it', async () => {
-        h.copyClubCommitteeToShow.mockImplementation(async () => {
-          h.rows = [row('r0', 'Pat Chair', 0), row('r1', 'Sam Typed', 1)];
-        });
-        const committee = {
-          kind: 'own' as const,
-          copiedFromClub: true,
-          members: [
-            { id: 'club:0', name: 'Pat Chair' },
-            { id: 'club:1', name: 'Sam Typed' },
-            member(1, 'Ann'),
-            member(2, 'Bob'),
-          ],
-        };
-        failOn = 'Bob';
-
-        const first = await savePersonnel(SHOW, draftOf({ committee }));
-        expect(first.remaining.committee).toEqual({
-          kind: 'own',
-          copiedFromClub: false,
-          members: [
-            { id: 'r0', name: 'Pat Chair' },
-            { id: 'r1', name: 'Sam Typed' },
-            { id: 'row-1', name: 'Ann' },
-            member(2, 'Bob'),
-          ],
-        });
-
-        failOn = null;
-        const second = await savePersonnel(SHOW, draftOf({ committee: first.remaining.committee }));
-        expect(second.errors).toEqual({});
-        expect(h.copyClubCommitteeToShow).toHaveBeenCalledTimes(1);
-        expect(added('Ann')).toHaveLength(1);
-        expect(added('Bob')).toHaveLength(2);
-        expect(h.rows.map(r => r.name)).toEqual(['Pat Chair', 'Sam Typed', 'Ann', 'Bob']);
-      });
+    it('says to reopen when the list changed on the server', async () => {
+      h.replaceShowCommittee.mockRejectedValue(
+        new Error('This committee was changed by someone else.')
+      );
+      const committee = {
+        kind: 'own' as const,
+        copiedFromClub: false,
+        members: [{ id: 'gone', name: 'Olive' }],
+      };
+      const result = await savePersonnel(SHOW, draftOf({ committee }));
+      expect(result.errors.committee).toBe(
+        'This committee was changed by someone else. Close this dialog and reopen it to see it.'
+      );
+      expect(result.remaining.committee).toEqual(committee);
+      expect(result.committeeStale).toBe(true);
     });
 
-    it('keeps the draft and says so when a write fails', async () => {
-      h.rows = [row('a', 'Olive', 0)];
-      h.clearShowCommittee.mockRejectedValue(new Error('nope'));
+    it('keeps the whole draft unchanged when the save fails, so a retry sends it again', async () => {
+      h.replaceShowCommittee.mockRejectedValueOnce(new Error('network'));
+      const committee = {
+        kind: 'own' as const,
+        copiedFromClub: false,
+        members: [
+          { id: 'a', name: 'Olive' },
+          { id: 'new:1', name: 'Ann', target: { displayName: 'Ann' } },
+        ],
+      };
+      const first = await savePersonnel(SHOW, draftOf({ committee }));
+      expect(first.errors.committee).toMatch(/couldn.t save the committee/i);
+      expect(first.remaining.committee).toEqual(committee);
+      expect(first.wroteCommittee).toBe(false);
+      expect(first.committeeStale).toBe(false);
+
+      const second = await savePersonnel(SHOW, draftOf({ committee: first.remaining.committee }));
+      expect(second.errors).toEqual({});
+      expect(h.replaceShowCommittee).toHaveBeenLastCalledWith(
+        SHOW,
+        [{ id: 'a' }, { display_name: 'Ann' }],
+        false
+      );
+    });
+
+    it('says to reconnect when offline', async () => {
+      vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+      h.replaceShowCommittee.mockRejectedValue(new Error('Failed to fetch'));
       const result = await savePersonnel(SHOW, draftOf({ committee: { kind: 'club' } }));
-      expect(result.errors.committee).toMatch(/couldn.t save the committee/i);
+      expect(result.errors.committee).toBe(OFFLINE_SAVE_MESSAGE);
       expect(result.remaining.committee).toEqual({ kind: 'club' });
     });
   });

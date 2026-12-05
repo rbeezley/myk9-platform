@@ -12,7 +12,7 @@ import type { SyncableTrial } from '@/store/trial-store-types';
 
 import type { ResultsClassRow } from './buildResultsClassRows';
 import { ResultsFinishRow } from './ResultsFinishRow';
-import { ResultsJudgeProgress } from './ResultsJudgeProgress';
+import { findUnjudgedGroups, ResultsJudgeProgress } from './ResultsJudgeProgress';
 
 type OpenPacket =
   | { kind: 'judge-review'; judgeKey: string; day: string }
@@ -59,24 +59,33 @@ export function ResultsPackets({
     () => buildJudgeRecords({ rows, entryInfo: entries, correctionsByEntryId: NO_CORRECTIONS }),
     [rows, entries]
   );
+  const unjudged = useMemo(() => findUnjudgedGroups(showId, rows), [showId, rows]);
+  // One block for the whole show, under the first initials step; every registry's step links to it.
+  const dayKeyByClassId = useMemo(
+    () => new Map(rows.map(row => [row.id, row.judgeDayKey])),
+    [rows]
+  );
+  const judgeDayRows = (
+    <ResultsJudgeProgress
+      showId={showId}
+      rows={rows}
+      records={records}
+      unjudged={unjudged}
+      printed={printed}
+      returnTo={`${pathname}${search}`}
+      pending={signOff.isPending}
+      onPrint={record =>
+        setPacket({ kind: 'judge-review', judgeKey: record.judgeKey, day: record.day })
+      }
+      onOpenRecord={record =>
+        setPacket({ kind: 'judge-record', judgeKey: record.judgeKey, day: record.day })
+      }
+      onRecordInitials={(classIds, id) => signOff.recordSignOff({ classIds, registryId: id })}
+      onUndo={(classId, id) => signOff.clearSignOff({ classIds: [classId], registryId: id })}
+    />
+  );
   return (
     <>
-      <ResultsJudgeProgress
-        showId={showId}
-        rows={rows}
-        records={records}
-        printed={printed}
-        returnTo={`${pathname}${search}`}
-        pending={signOff.isPending}
-        onPrint={record =>
-          setPacket({ kind: 'judge-review', judgeKey: record.judgeKey, day: record.day })
-        }
-        onOpenRecord={record =>
-          setPacket({ kind: 'judge-record', judgeKey: record.judgeKey, day: record.day })
-        }
-        onRecordInitials={(classIds, registryId) => signOff.recordSignOff({ classIds, registryId })}
-        onUndo={(classId, registryId) => signOff.clearSignOff({ classIds: [classId], registryId })}
-      />
       <ResultsFinishRow
         showId={showId}
         trials={trials}
@@ -87,6 +96,11 @@ export function ResultsPackets({
         paymentDue={paymentDue}
         entriesReadable={entriesReadable}
         onOpenAfterShow={trialId => setPacket({ kind: 'after-show', trialId })}
+        judgeDays={
+          records.length > 0 || unjudged.length > 0
+            ? { dayKeyByClassId, rows: judgeDayRows }
+            : undefined
+        }
       />
       {packet?.kind === 'judge-review' && (
         <TrialPacketPanel

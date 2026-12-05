@@ -1,7 +1,8 @@
 import { fromAny } from '@total-typescript/shoehorn';
+import type { ComponentProps } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
-import { screen, within } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 
 import { getEntryListHref } from '@/components/entries/management/entryManagementViews';
 import { calculateResultsRowsLeft } from '@/features/show-closeout/fromResultsRows';
@@ -54,11 +55,22 @@ const SHOW_ROWS = [
   row('empty', 'no-dogs'),
 ];
 
+/** Stand-in judge rows: one block, plus each class's judge-day key as the page builds it. */
+function judgeDaysFor(
+  rows: ResultsClassRow[]
+): ComponentProps<typeof ResultsFinishRow>['judgeDays'] {
+  return {
+    dayKeyByClassId: new Map(rows.map(item => [item.id, item.judgeDayKey])),
+    rows: <button type="button">Judge day rows</button>,
+  };
+}
+
 function renderList(
   rows: ResultsClassRow[],
   trials: SyncableTrial[],
   entries: SecretaryEntry[] = [],
-  entriesReadable = true
+  entriesReadable = true,
+  judgeDays?: ComponentProps<typeof ResultsFinishRow>['judgeDays']
 ) {
   render(
     <ResultsFinishRow
@@ -69,6 +81,7 @@ function renderList(
       entriesTrusted
       flaggedPulls={flags.current}
       entriesReadable={entriesReadable}
+      judgeDays={judgeDays}
     />
   );
   return within(screen.getByRole('region', { name: 'Finish the show' }));
@@ -114,6 +127,62 @@ describe('ResultsFinishRow', () => {
     expect(list.getByRole('link', { name: 'Close the show' })).toHaveAttribute(
       'href',
       '/shows/show-1/results?step=close'
+    );
+  });
+
+  it('keeps the initials step, with the rows, while every judge is still judging', () => {
+    const rows = [row('a', 'in-ring'), row('b', 'not-started')];
+
+    const without = renderList(rows, [trialFor('AKC')]);
+    expect(without.queryByText('Judge initials at end of day')).not.toBeInTheDocument();
+    cleanup();
+
+    const list = renderList(rows, [trialFor('AKC')], [], true, judgeDaysFor(rows));
+    const step = list.getByText('Judge initials at end of day').closest('li')!;
+    expect(within(step).getByRole('button', { name: 'Judge day rows' })).toBeInTheDocument();
+    expect(within(step).queryByRole('link')).not.toBeInTheDocument();
+    expect(within(step).queryByLabelText('Done')).not.toBeInTheDocument();
+  });
+
+  it('counts judge-days over the classes that open the step, not classes or judges still judging', () => {
+    const rows = [
+      row('ready-1', 'needs-initials', { judgeDayKey: 'judge:ready|2026-12-04' }),
+      row('ready-2', 'needs-initials', { judgeDayKey: 'judge:ready|2026-12-04' }),
+      row('judging', 'in-ring', { judgeDayKey: 'judge:busy|2026-12-04' }),
+    ];
+    const list = renderList(rows, [trialFor('AKC')], [], true, judgeDaysFor(rows));
+    expect(list.getByRole('link', { name: '1 judge day needs initials' })).toBeInTheDocument();
+    cleanup();
+
+    const two = [
+      row('x', 'needs-initials', { judgeDayKey: 'judge:a|d1' }),
+      row('y', 'needs-initials', { judgeDayKey: 'judge:b|d1' }),
+      row('z', 'needs-initials', { judgeDayKey: 'judge:a|d2' }),
+    ];
+    const several = renderList(two, [trialFor('UKC')], [], true, judgeDaysFor(two));
+    expect(several.getByRole('link', { name: '3 judge days need signature' })).toBeInTheDocument();
+  });
+
+  it('renders one judge-day block for a mixed-registry show, and both steps link to it', () => {
+    const rows = [
+      row('akc-1', 'needs-initials', { trialId: 'akc-trial', judgeDayKey: 'judge:a|d1' }),
+      row('ukc-1', 'needs-initials', { trialId: 'ukc-trial', judgeDayKey: 'judge:b|d1' }),
+    ];
+    const list = renderList(
+      rows,
+      [trialFor('AKC', 'akc-trial'), trialFor('UKC', 'ukc-trial')],
+      [],
+      true,
+      judgeDaysFor(rows)
+    );
+    const akc = list.getByRole('link', { name: '1 judge day needs initials' });
+    const ukc = list.getByRole('link', { name: '1 judge day needs signature' });
+
+    expect(akc).toHaveAttribute('href', '/shows/show-1/results#judge-days');
+    expect(ukc).toHaveAttribute('href', '/shows/show-1/results#judge-days');
+    expect(list.getAllByRole('button', { name: 'Judge day rows' })).toHaveLength(1);
+    expect(akc.closest('li')).toContainElement(
+      list.getByRole('button', { name: 'Judge day rows' })
     );
   });
 

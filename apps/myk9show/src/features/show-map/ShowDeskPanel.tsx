@@ -5,6 +5,7 @@ import { SecretaryCockpit } from './cockpit/SecretaryCockpit';
 import { buildSecretaryCockpitSnapshot } from './cockpit/buildSecretaryCockpitSnapshot';
 import { ReadyForShowDaySection } from './cockpit/ReadyForShowDaySection';
 import { BeforeYouCanPublishSection } from './cockpit/BeforeYouCanPublishSection';
+import { isPublishListCollapsed } from './cockpit/publishList';
 import { useShowClassPaperwork } from './cockpit/useShowClassPaperwork';
 import { FocusedClassResultsDataProvider } from './cockpit/FocusedClassResultsData';
 import { ShowDeskToolPanel, type ShowDeskToolSection } from './ShowDeskToolsSheet';
@@ -226,6 +227,17 @@ export default function ShowDeskPanel({
       })}
     />
   );
+  const publishList = canManageShow && (
+    <BeforeYouCanPublishSection
+      show={show}
+      trials={trials}
+      classes={classes}
+      now={effectiveScopeNow}
+      judges={judges}
+    />
+  );
+  // On show day the publish list is one closed line after the class work (MYK9-2775).
+  const publishListLast = isPublishListCollapsed(show, trials, effectiveScopeNow);
   return (
     <div className="space-y-4">
       {/* INTENT: no button row here (MYK9-1317). Add Trial and Select classes are Actions-menu
@@ -242,15 +254,7 @@ export default function ShowDeskPanel({
           on Show Desk.
         </div>
       )}
-      {canManageShow && (
-        <BeforeYouCanPublishSection
-          show={show}
-          trials={trials}
-          classes={classes}
-          now={effectiveScopeNow}
-          judges={judges}
-        />
-      )}
+      {!publishListLast && publishList}
       {canManageShow && (
         <ReadyForShowDaySection
           show={show}
@@ -271,6 +275,7 @@ export default function ShowDeskPanel({
       ) : (
         cockpit
       )}
+      {publishListLast && publishList}
 
       {canManageShow && (
         <>

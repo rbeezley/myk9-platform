@@ -66,16 +66,18 @@ function BeforeYouCanPublishContent({
   const request = (useLocation().state as SeePublishBlockersState | null)?.[
     SEE_PUBLISH_BLOCKERS_STATE
   ];
-  // Each request is handled once, as soon as there is a list to open.
-  const handledRequest = useRef<number | undefined>(undefined);
-  useEffect(() => {
-    if (!collapsible || !hasContent || request === undefined) return;
-    if (handledRequest.current === request) return;
-    handledRequest.current = request;
+  // Each request opens the list once, as soon as there is a list to open (adjusted while
+  // rendering, so no effect sets state); the effect then brings it into view and focuses it.
+  const [seenRequest, setSeenRequest] = useState<number | undefined>(undefined);
+  if (collapsible && hasContent && request !== undefined && request !== seenRequest) {
+    setSeenRequest(request);
     setOpen(true);
+  }
+  useEffect(() => {
+    if (seenRequest === undefined) return;
     summaryRef.current?.scrollIntoView?.({ block: 'start' });
     summaryRef.current?.focus();
-  }, [collapsible, hasContent, request]);
+  }, [seenRequest]);
 
   if (!hasContent) return null;
 

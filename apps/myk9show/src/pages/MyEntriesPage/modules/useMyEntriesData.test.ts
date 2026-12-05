@@ -1,6 +1,7 @@
 import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor, act } from '@testing-library/react';
-import { shouldRenderOwnEntry, useMyEntriesData } from './useMyEntriesData';
+import { shouldRenderOwnEntry } from './ownEntryVisibility';
+import { useMyEntriesData } from './useMyEntriesData';
 import { getUserEntries } from '@/services/database/entries';
 import { useAuthContext } from '@/hooks/useAuthContext';
 
@@ -84,6 +85,67 @@ describe('shouldRenderOwnEntry', () => {
     expect(
       shouldRenderOwnEntry({ deleted_at: '2026-06-01T00:00:00Z', show: { deleted_at: null } })
     ).toBe(false);
+  });
+});
+
+// MYK9-2811: a wait-list offer creates a `pending-payment` entry row with no
+// registration. The hook still lists it (the wait-list card may be missing:
+// offline, a failed wait-list read, a co-owner), but marks it and keeps it out
+// of every other order, so the page can leave it to the card when the card is
+// there (`hideOffersShownOnWaitlistCards`).
+describe('useMyEntriesData — an open wait-list offer', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    (useAuthContext as ReturnType<typeof vi.fn>).mockReturnValue({
+      user: { id: 'user-1', email: 'exhibitor@test.com' },
+      userWithRoles: { databaseUserId: 'person-1' },
+      personId: 'person-1',
+      personIdentityState: 'resolved',
+      hasUsablePersonId: true,
+      isAuthenticated: true,
+    });
+  });
+
+  const offerRow = () => ({
+    ...entryRow(),
+    id: 'offer-entry',
+    registration_id: null,
+    class_id: 'class-2',
+    entry_status: 'pending-payment',
+    payment_status: 'pending',
+    entry_fee: 30,
+    class: { id: 'class-2', name: 'Novice B', class_number: '102' },
+    registration: null,
+  });
+
+  it('is its own order, marked as an open offer, beside a mail-in entry for the same dog', async () => {
+    const mailIn = { ...entryRow(), registration_id: null, registration: null };
+    (getUserEntries as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      source: 'confirmed',
+      data: [mailIn, offerRow()],
+      error: null,
+    });
+
+    const { result } = renderData();
+    await waitFor(() => expect(result.current.entries).toHaveLength(2));
+
+    const byClass = result.current.entries.map(entry =>
+      entry.classes.map(c => [c.id, Boolean(c.isOpenWaitlistOffer)])
+    );
+    expect(byClass).toEqual([[['entry-1', false]], [['offer-entry', true]]]);
+  });
+
+  it('is an ordinary entry once it is paid', async () => {
+    (getUserEntries as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      source: 'confirmed',
+      data: [{ ...offerRow(), entry_status: 'submitted', payment_status: 'paid_online' }],
+      error: null,
+    });
+
+    const { result } = renderData();
+    await waitFor(() => expect(result.current.entries).toHaveLength(1));
+
+    expect(result.current.entries[0]?.classes[0]?.isOpenWaitlistOffer).toBe(false);
   });
 });
 

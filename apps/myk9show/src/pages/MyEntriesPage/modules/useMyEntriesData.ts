@@ -44,10 +44,12 @@ import { getEntryWindowTimezone } from '@/utils/entryWindowDate';
 import { parseShowDate } from './myEntriesStats.helpers';
 import { normalizeCheckInStatus } from './myEntriesUtils';
 import { groupEntriesByOrder } from './groupEntriesByOrder';
+import { shouldRenderOwnEntry } from './ownEntryVisibility';
 import type { MyEntry, EntryClass } from './my-entries-types';
 import { SHOW_NOT_PUBLISHED_LABEL } from '@/lib/showNotPublished';
 import {
   getEntryStatusKindForDisplay,
+  isOpenWaitlistOfferEntry,
   type EntryStatusKind,
 } from '@/services/entryDisplay/entryDisplaySelectors';
 
@@ -119,18 +121,6 @@ type OwnEntryResultRow = Record<string, unknown> & {
   /** Present on BOTH read paths (USER_ENTRIES_SELECT and the replication mapper). */
   show_id?: string | null;
 };
-
-/**
- * Keep the historical financial record for a deleted show, but do not expose
- * an individually removed entry as if it were still active. The show
- * tombstone is carried by the nested show relation on the online path and by
- * the replicated show mapper when that relation is available.
- */
-export function shouldRenderOwnEntry(row: OwnEntryResultRow): boolean {
-  if (!row.deleted_at) return true;
-  const show = row.show as { deleted_at?: string | null } | null | undefined;
-  return Boolean(show?.deleted_at);
-}
 
 function getOwnEntryStatusKind(
   rawStatus: string | null | undefined,
@@ -323,6 +313,7 @@ export function useMyEntriesData({
         ...(entry.refunded_at ? { refundedAt: new Date(entry.refunded_at) } : {}),
         entryStatus: mapEntryStatus(entry.entry_status as string),
         entryStatusKind,
+        isOpenWaitlistOffer: isOpenWaitlistOfferEntry(rawEntryStatus),
         classId: classData?.id,
         // Money flows through even when the class join hasn't replicated yet,
         // but class-scoped actions (check-in) must not — see EntryClass.unresolved.

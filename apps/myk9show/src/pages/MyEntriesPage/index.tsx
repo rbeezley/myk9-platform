@@ -53,6 +53,7 @@ import {
 } from './modules';
 import type { MyEntriesPresentation } from './modules/entriesIdentityState';
 import { useMyEntriesPresentation } from './modules/useMyEntriesPresentation';
+import { hideOffersShownOnWaitlistCards } from './modules/ownEntryVisibility';
 import {
   countDistinctShows,
   useEntryFilterStripVisible,
@@ -72,7 +73,7 @@ const MyEntriesPage: React.FC = () => {
     persistCheckInStatus: trackCheckIn,
   });
   const {
-    entries,
+    entries: allEntries,
     balanceSummary,
     source: entriesSource,
     identityState,
@@ -106,6 +107,11 @@ const MyEntriesPage: React.FC = () => {
     decline,
     refetchWaitlistOffers,
   } = useMyWaitlistEntries(exhibitorProfile?.id, focusedWaitlistOfferId);
+  // MYK9-2811: an offer whose wait-list card is on the page is not listed twice.
+  const entries = useMemo(
+    () => hideOffersShownOnWaitlistCards(allEntries, waitlistEntries),
+    [allEntries, waitlistEntries]
+  );
 
   const {
     filteredEntries,

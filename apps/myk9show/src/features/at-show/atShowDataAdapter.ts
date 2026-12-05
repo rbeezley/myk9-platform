@@ -192,7 +192,7 @@ export function transformEntry(
   movedToClassName?: string
 ): Entry {
   const checkinStatus = re.checkInStatus ?? re.check_in_status;
-  const { status, inRing, inLine, notRunning, notRunningReason, awaitingApproval } =
+  const { status, inRing, inLine, lineClosed, notRunning, notRunningReason, awaitingApproval } =
     ringsideEntryRingState(re);
   const finalPlacement = re.finalPlacement ?? re.final_placement;
   const searchTimeSeconds = re.searchTimeSeconds ?? re.search_time_seconds;
@@ -232,6 +232,7 @@ export function transformEntry(
     inRing,
     // The queue reads the shared line verdict, not the status word (MYK9-2630).
     inLine,
+    ...(lineClosed ? { lineClosed: true } : {}),
     checkedIn: checkinStatus === 'checked-in',
     // Pending: no place in line, so the queue leaves the dog out of "Up next" and dogs-ahead (MYK9-2391).
     ...(awaitingApproval ? { awaitingApproval: true } : {}),

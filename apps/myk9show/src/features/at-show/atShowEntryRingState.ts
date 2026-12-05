@@ -21,6 +21,8 @@ export function ringsideEntryRingState(re: ReplicatedEntry): {
   inRing: boolean;
   /** The shared row's line verdict; the queue reads it, the status word is display (MYK9-2630). */
   inLine: boolean;
+  /** Out of line for a reason no check-in change can undo; see `Entry.lineClosed`. */
+  lineClosed: boolean;
   /**
    * The entry lifecycle (scratched, withdrawn, absent) says the dog will not run. `status` reads
    * Pulled for it whatever the check-in column holds, so a check-in change cannot bring it back;
@@ -36,7 +38,7 @@ export function ringsideEntryRingState(re: ReplicatedEntry): {
   const lifecycleStatus = re.entryStatus ?? re.entry_status ?? re.status;
   const notRunning = isNonRunningEntry({ entryStatus: lifecycleStatus });
   // In ring: the shared run-order row's verdict (MYK9-2630), the one Show Desk and the queues use.
-  const queue = toRunOrderRow({
+  const facts = {
     id: re.id,
     entryStatus: lifecycleStatus,
     checkInStatus: checkinStatus,
@@ -45,12 +47,25 @@ export function ringsideEntryRingState(re: ReplicatedEntry): {
     isInRing: re.isInRing ?? re.is_in_ring,
     deleted: (re.deletedAt ?? re.deleted_at) != null,
     held: re.awaitingRegistrationNumber ?? re.awaiting_registration_number,
-  });
+  };
+  const queue = toRunOrderRow(facts);
+  // Out of line whatever its check-in says (held, scored, withdrawn, deleted, …): a local check-in
+  // change cannot bring the dog back, so the optimistic update keeps it out (Codex round 5).
+  const lineClosed = !toRunOrderRow({ ...facts, checkInStatus: 'checked-in', isInRing: false })
+    .inLine;
   const inRing = queue.inRing;
   const status: EntryStatus = ringStatusWord(checkinStatus, notRunning, queue) as EntryStatus;
   const awaitingApproval = isAwaitingApproval({ entryStatus: lifecycleStatus });
   const notRunningReason = notRunningReasonOf(lifecycleStatus, checkinStatus);
-  return { status, inRing, inLine: queue.inLine, notRunning, notRunningReason, awaitingApproval };
+  return {
+    status,
+    inRing,
+    inLine: queue.inLine,
+    lineClosed,
+    notRunning,
+    notRunningReason,
+    awaitingApproval,
+  };
 }
 
 /**

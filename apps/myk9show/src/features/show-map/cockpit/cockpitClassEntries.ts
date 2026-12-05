@@ -190,7 +190,9 @@ function queueRowOf(nodeId: string, display: ShowMapEntryDisplay): RunOrderRow {
     runOrder: display.runOrder ?? null,
     armband: display.armband,
     entryStatus: display.entryStatus,
-    checkInStatus: display.checkInStatus,
+    // NULL is the column default, as the replicated mapper, notifications and the server read it
+    // (MYK9-995), so the cold-replica PostgREST fallback agrees with the replica.
+    checkInStatus: display.checkInStatus ?? 'no-status',
     resultStatus: display.resultStatus,
     isScored: display.isScored,
     isInRing: display.isInRing,

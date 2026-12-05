@@ -34,6 +34,11 @@ export interface Entry {
    * and `inRing` rather than `status`, so anything that changes `status` locally sets both too.
    */
   inLine?: boolean | undefined;
+  /**
+   * Out of the line for a reason no check-in change can undo (held, scored, withdrawn, deleted),
+   * so a local status change never puts the dog back in line (MYK9-2630).
+   */
+  lineClosed?: boolean | undefined;
 
   resultText?: string;
   searchTime?: string;

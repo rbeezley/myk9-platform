@@ -306,6 +306,37 @@ describe('one run-order rule on every surface (MYK9-2630)', () => {
     }
   });
 
+  it('Show Desk reads a NULL check-in the same way, on the PostgREST fallback too (Codex round 5)', () => {
+    const lifecycles = ['completed', 'in-ring', 'competing', 'accepted'];
+    const tree = buildShowMapTree({
+      show: { id: 'show-1', name: 'Show', organization: 'AKC' } as never,
+      trials: [{ id: 'trial-1', trialDate: '2026-04-12', trialNumber: '1' } as never],
+      classes: [
+        { id: 'class-1', trialId: 'trial-1', element: 'Exterior', level: 'Excellent' } as never,
+      ],
+      // Raw database rows, as the cold-replica fallback reads them: check_in_status is NULL.
+      entries: lifecycles.map((entryStatus, index) => ({
+        id: `desk-${entryStatus}`,
+        class_id: 'class-1',
+        armband: String(index + 1),
+        run_order: index + 1,
+        entry_status: entryStatus,
+        check_in_status: null,
+        is_scored: false,
+        is_in_ring: false,
+      })) as never,
+      entryPreviewLimit: Number.POSITIVE_INFINITY,
+    });
+    const rows = classEntriesForClass('class-1', tree);
+    // Every one waits in line with a place, as on Ringside, in notifications and on the server.
+    expect(rows.map(row => [row.armband, row.place])).toEqual([
+      ['1', 1],
+      ['2', 2],
+      ['3', 3],
+      ['4', 4],
+    ]);
+  });
+
   it('with no check-in field at all, the lifecycle speaks: completed has run, competing is in the ring', () => {
     const row = (entryStatus: string) =>
       toRunQueueEntry({ id: entryStatus, armband: '1', entryStatus } as unknown as ReplicatedEntry);

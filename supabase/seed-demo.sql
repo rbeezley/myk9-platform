@@ -1741,12 +1741,14 @@ VALUES
    'dededede-0000-0000-0000-000000000041', 'dec1a55e-0000-0000-0000-000000000040',
    'dededede-0000-0000-0000-000000000010', 'dededede-0000-0000-0000-000000000021',
    (SELECT id FROM public.people WHERE lower(email)='exhibitor@myk9t.com'), 'Casey Morgan',
-   'confirmed', 'paid', 30.00, 106, 1, false, 1),
+   'confirmed', 'paid', 30.00, 100, 1, false, 1),
   ('dededede-0000-0000-0000-000000000068',
    'dededede-0000-0000-0000-000000000042', 'dec1a55e-0000-0000-0000-000000000040',
    'dededede-0000-0000-0000-000000000010', 'dededede-0000-0000-0000-000000000021',
    (SELECT id FROM public.people WHERE lower(email)='exhibitor@myk9t.com'), 'Casey Morgan',
-   'confirmed', 'paid', 30.00, 107, 2, false, 1);
+   'confirmed', 'paid', 30.00, 101, 2, false, 1);
+-- A dog keeps one armband for the whole show (section 7): Willow is 100 and Ranger 101
+-- here too. These rows once carried 106/107, so Willow showed two numbers (MYK9-2776).
 
 -- MYK9-515 full-class entry (...069): Cooper, owned by secretary@myk9t.com and
 -- HANDLED by exhibitor@myk9t.com, in ...045 (capped at 1, section 4). The
@@ -1835,6 +1837,25 @@ VALUES
   ('dededede-0000-0000-0000-000000000064', 'dededede-0000-0000-0000-000000000010', 'dededede-0000-0000-0000-000000000044', '103', false, ((CURRENT_DATE + 28)::timestamp AT TIME ZONE 'UTC'), 1),
   ('dededede-0000-0000-0000-000000000065', 'dededede-0000-0000-0000-000000000010', 'dededede-0000-0000-0000-000000000045', '104', false, ((CURRENT_DATE + 28)::timestamp AT TIME ZONE 'UTC'), 1),
   ('dededede-0000-0000-0000-000000000066', 'dededede-0000-0000-0000-000000000010', 'dededede-0000-0000-0000-000000000046', '105', false, ((CURRENT_DATE + 28)::timestamp AT TIME ZONE 'UTC'), 1);
+
+-- Postcondition (MYK9-2776): every numbered entry at the demo show carries its dog's
+-- show armband from the table above. An entry that disagrees shows the exhibitor two
+-- numbers for one dog.
+DO $$
+DECLARE
+  v_bad text;
+BEGIN
+  SELECT string_agg(e.id::text || ' has ' || e.armband || ', dog holds ' || a.armband_number, '; ')
+  INTO v_bad
+  FROM public.entries e
+  JOIN public.armbands a ON a.show_id = e.show_id AND a.dog_id = e.dog_id
+  WHERE e.show_id = 'dededede-0000-0000-0000-000000000010'
+    AND e.armband IS NOT NULL
+    AND e.armband::text <> a.armband_number;
+  IF v_bad IS NOT NULL THEN
+    RAISE EXCEPTION 'seed-demo postcondition: entry armband differs from the dog''s show armband: %', v_bad;
+  END IF;
+END $$;
 
 -- ---------------------------------------------------------------------------
 -- 8. GAP FIXTURE #2 (released results): Container Novice A (class ...031) is

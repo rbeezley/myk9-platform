@@ -21,15 +21,26 @@
 --   * card money: card_collected_cents is the fee of every entry, deleted or not, that a
 --     settled Stripe order lists ('succeeded', or 'refunded' once Stripe refunded it all);
 --     card_refunded_cents is the entries' Stripe refund stamps (entries.refund_amount);
---     card_order_refunded_cents is what the orders say Stripe refunded, so a refund made in
---     the Stripe dashboard and never stamped on an entry can be shown apart;
+--     card_order_refunded_cents is the stamps plus the part of an order's Stripe refund that
+--     no entry stamp accounts for (a refund made in the Stripe dashboard), reconciled within
+--     each order first, so it can be shown apart. An order covering entries of more than one
+--     form (a secretary's payment link) that has such a remainder cannot say whose it is: it
+--     comes back on its own row, with no form and no entry;
+--     card_held_cents is the card money still held: collected less all of that refunded;
+--   * desk_paid_cents and desk_refunded_cents: the form's paid_amount and refund_amount; for
+--     an entry with no form, the same two figures from its own ledger rows (a reversal of a
+--     payment lowers paid, a reversal of a refund lowers refunded);
 --   * marked_paid_online: "Paid in Full: Online" (payment_status 'paid_online') records no
---     amount, and none is invented here (Codex round 2, point 3);
+--     amount, and none is invented here (Codex round 2, point 3). The secretary marked the
+--     form settled, so it is never outstanding;
 --   * owed_cents (the form's total_amount, the database's own rule) and outstanding_cents,
---     owed less money received (desk net + card money held), floored at zero for this form
---     alone so one form's surplus never cancels another's debt;
+--     owed less money received (desk net + the fees the database counts card-paid,
+--     private.entry_is_card_paid), floored at zero for this form alone so one form's
+--     surplus never cancels another's debt;
 --   * the payer (the form's person) and the trials of its live entries (all its entries when
---     none is live), so a form spanning trials is known whatever is printed.
+--     none is live), so a form spanning trials is known whatever is printed. An entry with
+--     no form that a card order lists has no payer yet: the checkout stores the dog's
+--     handler on the entry, who may not be who paid.
 --
 -- ACCESS. The caller must be allowed to read the show's payments ledger: a site admin or an
 -- office manager of the show (the show_payments read rule). Anyone else gets 42501.
@@ -115,8 +126,13 @@ BEGIN
                AND EXISTS (SELECT 1 FROM public.stripe_orders o
                             WHERE o.status IN ('succeeded', 'refunded')
                               AND o.entry_ids @> ARRAY[ue.id])), 0)::bigint AS card_refunded,
+           -- The fees the database counts card-paid (whole entries, unrefunded), for what is
+           -- still owed; the money actually held is card_held_cents in the result.
            COALESCE(sum(round(ue.entry_fee * 100)) FILTER (
-             WHERE private.entry_is_card_paid(ue.id, ue.refund_amount)), 0)::bigint AS card_held,
+             WHERE private.entry_is_card_paid(ue.id, ue.refund_amount)), 0)::bigint AS card_covered,
+           bool_or(EXISTS (SELECT 1 FROM public.stripe_orders o
+                            WHERE o.status IN ('succeeded', 'refunded')
+                              AND o.entry_ids @> ARRAY[ue.id])) AS any_card,
            -- A formless entry owes its own fee by the form rule (private.enrollment_owed_cents).
            COALESCE(sum(round(ue.entry_fee * 100)) FILTER (
              WHERE ue.deleted_at IS NULL
@@ -132,7 +148,12 @@ BEGIN
     SELECT u.u_form, u.u_entry,
            COALESCE(sum(round(sp.amount * 100)) FILTER (WHERE sp.method = 'cash'), 0)::bigint AS cash,
            COALESCE(sum(round(sp.amount * 100)) FILTER (WHERE sp.method = 'check'), 0)::bigint AS chk,
-           COALESCE(sum(round(sp.amount * 100)), 0)::bigint AS net
+           COALESCE(sum(round(sp.amount * 100)), 0)::bigint AS net,
+           -- Gross figures, for an entry with no form (a form has paid_amount, refund_amount).
+           COALESCE(sum(round(sp.amount * 100)) FILTER (
+             WHERE sp.kind = 'payment' OR (sp.kind = 'reversal' AND sp.amount < 0)), 0)::bigint AS paid,
+           COALESCE(-sum(round(sp.amount * 100)) FILTER (
+             WHERE sp.kind = 'refund' OR (sp.kind = 'reversal' AND sp.amount > 0)), 0)::bigint AS refunded
       FROM units u
       JOIN public.show_payments sp
         ON (u.u_form IS NOT NULL
@@ -142,66 +163,104 @@ BEGIN
         OR (u.u_entry IS NOT NULL AND sp.entry_id = u.u_entry)
      GROUP BY u.u_form, u.u_entry
   ),
-  orders AS (
-    -- What Stripe says it refunded, per form: an order counts toward the form it names, or,
-    -- naming none, the form (or formless entry) of the first entry it lists.
-    SELECT COALESCE(o.enrollment_id, first_entry.registration_id) AS o_form,
-           CASE WHEN o.enrollment_id IS NULL AND first_entry.registration_id IS NULL
-                THEN first_entry.id END AS o_entry,
-           sum(o.refunded_cents)::bigint AS refunded
+  order_parts AS (
+    -- Each settled order of the show: what Stripe says it refunded, less the refund stamps of
+    -- the entries it lists, so a refund is counted once whichever way it was recorded.
+    SELECT o.id,
+           o.enrollment_id,
+           GREATEST(o.refunded_cents
+                    - COALESCE(sum(round(e.refund_amount * 100)) FILTER (
+                        WHERE e.refund_amount IS NOT NULL), 0), 0)::bigint AS unmatched,
+           count(DISTINCT COALESCE(e.registration_id, e.id)) AS unit_count,
+           (array_agg(e.registration_id ORDER BY e.created_at, e.id))[1] AS first_form,
+           (array_agg(e.id ORDER BY e.created_at, e.id))[1] AS first_entry
       FROM public.stripe_orders o
-      LEFT JOIN LATERAL (
-        SELECT e.id, e.registration_id
-          FROM public.entries e
-         WHERE e.id = ANY (o.entry_ids)
-         ORDER BY e.created_at, e.id
-         LIMIT 1
-      ) first_entry ON true
+      LEFT JOIN public.entries e ON e.id = ANY (o.entry_ids)
      WHERE o.show_id = p_show_id
        AND o.status IN ('succeeded', 'refunded')
        AND o.refunded_cents > 0
-     GROUP BY 1, 2
-  )
-  SELECT u.u_form,
+     GROUP BY o.id, o.enrollment_id, o.refunded_cents
+  ),
+  orders AS (
+    -- The unmatched remainder goes to the form the order names, or, naming none, to the one
+    -- form (or formless entry) all its entries share. Otherwise it is nobody's: o_lost.
+    SELECT CASE WHEN op.enrollment_id IS NOT NULL THEN op.enrollment_id
+                WHEN op.unit_count = 1 THEN op.first_form END AS o_form,
+           CASE WHEN op.enrollment_id IS NULL AND op.unit_count = 1 AND op.first_form IS NULL
+                THEN op.first_entry END AS o_entry,
+           (op.enrollment_id IS NULL AND op.unit_count <> 1) AS o_lost,
+           sum(op.unmatched)::bigint AS unmatched
+      FROM order_parts op
+     WHERE op.unmatched > 0
+     GROUP BY 1, 2, 3
+  ),
+  result AS (
+  SELECT p.last_name AS r_last, p.first_name AS r_first,
+         u.u_form,
          u.u_entry,
          en.confirmation_number,
-         COALESCE(en.handler_id, fe.handler_id),
-         NULLIF(btrim(concat_ws(' ', p.first_name, p.last_name)), ''),
-         COALESCE(en.payment_status, fe.payment_status),
-         COALESCE(en.payment_method, fe.payment_method),
-         CASE WHEN cardinality(em.live_trials) > 0 THEN em.live_trials ELSE em.all_trials END,
-         COALESCE(em.ids, '{}'),
+         p.id AS r_payer,
+         NULLIF(btrim(concat_ws(' ', p.first_name, p.last_name)), '') AS r_payer_name,
+         COALESCE(en.payment_status, fe.payment_status) AS r_status,
+         COALESCE(en.payment_method, fe.payment_method) AS r_method,
+         COALESCE(CASE WHEN cardinality(em.live_trials) > 0 THEN em.live_trials
+                       ELSE em.all_trials END, '{}') AS r_trials,
+         COALESCE(em.ids, '{}') AS r_entries,
          CASE WHEN u.u_form IS NOT NULL THEN COALESCE(en.total_amount, 0)::bigint
-              ELSE COALESCE(em.own_owed, 0) END,
-         round(COALESCE(en.paid_amount, 0) * 100)::bigint,
-         round(COALESCE(en.refund_amount, 0) * 100)::bigint,
-         COALESCE(l.cash, 0),
-         COALESCE(l.chk, 0),
+              ELSE COALESCE(em.own_owed, 0) END AS r_owed,
+         CASE WHEN u.u_form IS NOT NULL THEN round(COALESCE(en.paid_amount, 0) * 100)::bigint
+              ELSE COALESCE(l.paid, 0) END AS r_desk_paid,
+         CASE WHEN u.u_form IS NOT NULL THEN round(COALESCE(en.refund_amount, 0) * 100)::bigint
+              ELSE COALESCE(l.refunded, 0) END AS r_desk_refunded,
+         COALESCE(l.cash, 0) AS r_cash,
+         COALESCE(l.chk, 0) AS r_check,
          round((COALESCE(en.paid_amount, 0) - COALESCE(en.refund_amount, 0)) * 100)::bigint
-           - CASE WHEN u.u_form IS NOT NULL THEN COALESCE(l.net, 0) ELSE 0 END,
-         COALESCE(em.card_collected, 0),
-         COALESCE(em.card_refunded, 0),
-         COALESCE(o.refunded, 0),
-         COALESCE(em.card_held, 0),
-         COALESCE(en.payment_status = 'paid_online', false),
-         GREATEST(
+           - CASE WHEN u.u_form IS NOT NULL THEN COALESCE(l.net, 0) ELSE 0 END AS r_unsplit,
+         COALESCE(em.card_collected, 0) AS r_card_collected,
+         COALESCE(em.card_refunded, 0) AS r_card_refunded,
+         COALESCE(em.card_refunded, 0) + COALESCE(o.unmatched, 0) AS r_card_order_refunded,
+         COALESCE(em.card_collected, 0) - COALESCE(em.card_refunded, 0) - COALESCE(o.unmatched, 0) AS r_card_held,
+         COALESCE(en.payment_status = 'paid_online', false) AS r_online,
+         CASE WHEN en.payment_status = 'paid_online' THEN 0::bigint ELSE GREATEST(
            CASE WHEN u.u_form IS NOT NULL THEN COALESCE(en.total_amount, 0)::bigint
                 ELSE COALESCE(em.own_owed, 0) END
            - round((COALESCE(en.paid_amount, 0) - COALESCE(en.refund_amount, 0)) * 100)::bigint
            - CASE WHEN u.u_form IS NULL THEN COALESCE(l.net, 0) ELSE 0 END
-           - COALESCE(em.card_held, 0),
-           0)
+           - COALESCE(em.card_covered, 0),
+           0) END AS r_outstanding
     FROM units u
     LEFT JOIN public.enrollments en ON en.id = u.u_form
     LEFT JOIN public.entries fe ON fe.id = u.u_entry
-    LEFT JOIN public.people p ON p.id = COALESCE(en.handler_id, fe.handler_id)
     LEFT JOIN entry_money em
       ON em.u_form IS NOT DISTINCT FROM u.u_form AND em.u_entry IS NOT DISTINCT FROM u.u_entry
+    LEFT JOIN public.people p
+      ON p.id = CASE WHEN u.u_form IS NOT NULL THEN en.handler_id
+                     WHEN em.any_card THEN NULL
+                     ELSE fe.handler_id END
     LEFT JOIN ledger l
       ON l.u_form IS NOT DISTINCT FROM u.u_form AND l.u_entry IS NOT DISTINCT FROM u.u_entry
     LEFT JOIN orders o
-      ON o.o_form IS NOT DISTINCT FROM u.u_form AND o.o_entry IS NOT DISTINCT FROM u.u_entry
-   ORDER BY p.last_name NULLS LAST, p.first_name NULLS LAST, en.confirmation_number, u.u_entry;
+      ON NOT o.o_lost
+     AND o.o_form IS NOT DISTINCT FROM u.u_form AND o.o_entry IS NOT DISTINCT FROM u.u_entry
+  UNION ALL
+  -- Stripe refunds on orders spanning forms that no entry stamp accounts for: one row, no
+  -- form, no entry, no payer, so the money is shown and never given to the wrong person.
+  SELECT NULL::text, NULL::text,
+         NULL::uuid, NULL::uuid, NULL::text, NULL::uuid, NULL::text, NULL::text, NULL::text,
+         '{}'::uuid[], '{}'::uuid[], 0::bigint, 0::bigint, 0::bigint, 0::bigint, 0::bigint,
+         0::bigint, 0::bigint, 0::bigint, sum(o.unmatched)::bigint, -sum(o.unmatched)::bigint,
+         false, 0::bigint
+    FROM orders o
+   WHERE o.o_lost
+  HAVING sum(o.unmatched) > 0
+  )
+  SELECT r.u_form, r.u_entry, r.confirmation_number, r.r_payer, r.r_payer_name, r.r_status,
+         r.r_method, r.r_trials, r.r_entries, r.r_owed, r.r_desk_paid, r.r_desk_refunded,
+         r.r_cash, r.r_check, r.r_unsplit, r.r_card_collected, r.r_card_refunded,
+         r.r_card_order_refunded, r.r_card_held, r.r_online, r.r_outstanding
+    FROM result r
+   ORDER BY (r.u_form IS NULL AND r.u_entry IS NULL), r.r_last NULLS LAST, r.r_first NULLS LAST,
+            r.confirmation_number, r.u_entry;
 END;
 $$;
 

@@ -10,8 +10,8 @@ import {
 } from './financialReportTotals';
 import { PAYER_NAME_UNAVAILABLE } from './financialReportSections';
 
-/** Heading for entries this device holds that the server's money read does not list yet. */
-export const NOT_ON_SERVER_YET = 'Entries not yet on the server';
+/** Heading for entries this device holds that the money read does not list yet. */
+export const NOT_ON_SERVER_YET = 'Entries not sent to myK9Show yet';
 
 export interface FinancialReportFormSection {
   key: string;

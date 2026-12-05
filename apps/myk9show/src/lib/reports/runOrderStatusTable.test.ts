@@ -25,7 +25,7 @@ import {
   type ReplicatedEntry,
 } from '@/services/replication/ReplicatedEntriesTable.mapper';
 import { transformEntry } from '@/features/at-show/atShowDataAdapter';
-import { toShowEntryQueueRow } from '@/utils/showEntryRunQueue';
+import { ownEntryQueueState, toShowEntryQueueRow } from '@/utils/showEntryRunQueue';
 import { replicatedToEntry } from '@/store/entry-store-helpers';
 import type { ShowEntry } from '@/store/entry-store-types';
 import { sheetPositions } from '../../../../../supabase/functions/_shared/trialPacket/renderer/emergencyTrialPacket';
@@ -112,6 +112,14 @@ const OFF_THE_CLASS: Row[] = [
 ];
 
 const ROWS = [...TABLE, ...OFF_THE_CLASS];
+
+/** The view's `is_finished` (migration 20261205211300, MYK9-2786), as the server computes it. */
+function serverIsFinished(row: Row): boolean {
+  return (
+    row.scored === true ||
+    ['absent', 'excused', 'disqualified', 'withdrawn'].includes(row.result ?? '')
+  );
+}
 
 function dbEntry(row: Row): DbEntry {
   return {
@@ -271,6 +279,8 @@ describe('one run-order rule on every surface (MYK9-2630)', () => {
         awaiting_registration_number: row === held,
       } as NotificationEntryRow);
       expect(notification !== 'pulled', `notification ${row.armband}`).toBe(inLine);
+      // MYK9-2786: the exhibitor's row arrives with the result withheld (result_status NULL until
+      // release) and the server's unmasked finished flag beside it.
       const exhibitor = toShowEntryQueueRow(
         replicatedToEntry({
           id: String(db.id),
@@ -278,13 +288,12 @@ describe('one run-order rule on every surface (MYK9-2630)', () => {
           runOrder: row.runOrder,
           entryStatus: String(db.entry_status),
           checkInStatus: String(db.check_in_status),
-          resultStatus: String(db.result_status),
+          resultStatus: null,
           isScored: db.is_scored === true,
           awaitingRegistrationNumber: row === held,
-        } as ReplicatedEntry)
+          isFinished: serverIsFinished(row),
+        } as unknown as ReplicatedEntry)
       );
-      // An unscored recorded result does not reach the exhibitor's list yet (MYK9-2786).
-      if (row.result && !row.scored) continue;
       expect(isInQueue(exhibitor), `exhibitor ${row.armband}`).toBe(inLine);
     }
     // Show Desk: places for exactly the dogs in line, none for a dog with a reason not to run.
@@ -399,6 +408,36 @@ describe('one run-order rule on every surface (MYK9-2630)', () => {
     expect(showDeskRows([row]).map(item => [item.notRunning, item.state])).toEqual([
       ['', 'waiting'],
     ]);
+  });
+
+  it("an unscored recorded result takes the exhibitor's dog out of line while the result is withheld (MYK9-2786)", () => {
+    for (const result of ['absent', 'excused', 'disqualified', 'withdrawn']) {
+      const row: Row = { armband: 220, runOrder: 1, result, expected: '' };
+      const entry = replicatedToEntry({
+        id: `entry-${result}`,
+        armband: '220',
+        runOrder: 1,
+        entryStatus: 'confirmed',
+        checkInStatus: 'checked-in',
+        resultStatus: null,
+        isScored: false,
+        isFinished: serverIsFinished(row),
+      } as unknown as ReplicatedEntry);
+      expect(isInQueue(toShowEntryQueueRow(entry)), result).toBe(false);
+      // "Done", never the outcome: the word that would name it is still withheld.
+      expect(ownEntryQueueState(entry), result).toEqual({ kind: 'done' });
+    }
+    // Without the flag (a row cached before the migration) the dog still reads as waiting.
+    const cached = replicatedToEntry({
+      id: 'entry-cached',
+      armband: '221',
+      runOrder: 2,
+      entryStatus: 'confirmed',
+      checkInStatus: 'checked-in',
+      resultStatus: null,
+      isScored: false,
+    } as unknown as ReplicatedEntry);
+    expect(ownEntryQueueState(cached)).toEqual({ kind: 'waiting-unknown' });
   });
 
   it('a suffixed armband sorts beside its number on every queue adapter (Codex round 1)', () => {

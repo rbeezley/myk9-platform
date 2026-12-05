@@ -327,6 +327,7 @@ TEST_FILES=(
   "$TEST_DIR/myk9_2604_admin_user_list_grant_expiry_test.sql"
   "$TEST_DIR/myk9_2633_send_functions_show_rule_test.sql"
   "$TEST_DIR/myk9_2598_premium_included_switch_test.sql"
+  "$TEST_DIR/myk9_2786_entry_is_finished_test.sql"
   "$TEST_DIR/schema_security_invariants_test.sql"
 )
 

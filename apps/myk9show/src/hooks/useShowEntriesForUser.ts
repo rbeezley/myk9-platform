@@ -31,7 +31,12 @@ import type {
 } from '@/features/exhibitor-entry/submittedEntryProjection';
 import { isCheckInStatus, type CheckInStatus } from '@myk9/core';
 import { dbSecondsToInputFormat } from '@/utils/scoringMappings';
-import { hasHeldFlag, type HeldFlagFields } from '../../../../supabase/functions/_shared/runOrder';
+import {
+  hasFinishedFlag,
+  hasHeldFlag,
+  type FinishedFlagFields,
+  type HeldFlagFields,
+} from '../../../../supabase/functions/_shared/runOrder';
 import { compareClassSchedule } from '@/features/_shared/classScheduleOrder';
 
 export interface EnrichedShowEntry {
@@ -186,6 +191,8 @@ export function normalizeCanonicalEntry(row: SubmittedEntryDbRow): SyncableShowE
     ...(checkInStatus ? { checkInStatus } : {}),
     // The run queue reads these as Ringside's replicated queue does (MYK9-2772).
     ...(hasHeldFlag(row as HeldFlagFields) ? { awaitingRegistrationNumber: true as const } : {}),
+    // MYK9-2786: done in this class, readable while the result is withheld.
+    ...(hasFinishedFlag(row as FinishedFlagFields) ? { isFinished: true as const } : {}),
     ...(stringValue(row.deleted_at) ? { deletedAt: stringValue(row.deleted_at) } : {}),
     registrationData: {
       submittedAt,
@@ -220,9 +227,11 @@ export function mergeCanonicalEntry(
     // Travels with the status, including undefined: a cached flag must not outlive the row
     // that set it (MYK9-2391).
     lifecycleMissing: canonical.lifecycleMissing,
-    // The canonical read decides these too, including undefined: a held flag or a deletion
-    // cached on the store row must not outlive the server clearing it (MYK9-2772).
+    // The canonical read decides these too, including undefined: a held or finished flag or a
+    // deletion cached on the store row must not outlive the server clearing it (MYK9-2772,
+    // MYK9-2786).
     awaitingRegistrationNumber: canonical.awaitingRegistrationNumber,
+    isFinished: canonical.isFinished,
     deletedAt: canonical.deletedAt,
     deleted_at: canonical.deletedAt,
     // Replace the complete released result, including undefined when withheld.

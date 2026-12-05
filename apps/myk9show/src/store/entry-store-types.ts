@@ -76,6 +76,12 @@ export interface ShowEntry {
    * no place in line until the number arrives (MYK9-2772). The server decides, never the device.
    */
   awaitingRegistrationNumber?: true | undefined;
+  /**
+   * The server says this dog is done in its class (MYK9-2786): scored, or a recorded absent,
+   * excused, disqualified or withdrawn result. It never says which outcome, so it is present
+   * while the result itself is still withheld. The server decides, never the device.
+   */
+  isFinished?: true | undefined;
 
   // Registration phase data
   registrationData: RegistrationData;

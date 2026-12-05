@@ -19,6 +19,17 @@ function awaitingRegistrationNumberColumn(row: unknown): boolean | undefined {
 }
 
 /**
+ * `is_finished` (MYK9-2786) from a view row: the server says the dog is done in this class
+ * (scored, or a recorded absent / excused / disqualified / withdrawn result) without saying
+ * which outcome. Undefined when the view lacks it (a row cached before the migration), which
+ * reads as "not known to be finished", today's behaviour.
+ */
+function isFinishedColumn(row: unknown): boolean | undefined {
+  const value = (row as Record<string, unknown>).is_finished;
+  return typeof value === 'boolean' ? value : undefined;
+}
+
+/**
  * Database row type from Supabase schema.
  */
 
@@ -154,6 +165,13 @@ export interface ReplicatedEntry {
    */
   awaitingRegistrationNumber?: boolean | undefined;
   awaiting_registration_number?: boolean | undefined;
+  /**
+   * MYK9-2786: the server's "this dog is done in this class" verdict from the entry-results
+   * views, unmasked because it never says which outcome. View-only, like the held flag above.
+   * Absent on rows cached before migration 20261205211300, which reads as not finished.
+   */
+  isFinished?: boolean | undefined;
+  is_finished?: boolean | undefined;
 
   // MYK9-1473: read-only tie state, derived by the server's placement recalculation. Never part of
   // `entryToSupabaseRow`: a write carrying either column is refused by the direct-write guard.
@@ -487,6 +505,8 @@ export function rowToEntry(row: EntryRow): ReplicatedEntry {
     results_private: resultsPrivateColumn(row),
     awaitingRegistrationNumber: awaitingRegistrationNumberColumn(row),
     awaiting_registration_number: awaitingRegistrationNumberColumn(row),
+    isFinished: isFinishedColumn(row),
+    is_finished: isFinishedColumn(row),
     // MYK9-1473. `optionalColumn` on purpose: until the migration is pushed the view does not
     // return these, and the generated row type cannot know them. Absent reads as no tie.
     placementTie: optionalColumn(row, 'placement_tie'),

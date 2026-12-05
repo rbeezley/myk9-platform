@@ -58,6 +58,7 @@ export function toShowEntryQueueRow(entry: ShowEntry): ShowEntryQueueRow {
     isInRing: entry.checkInStatus === 'in-ring',
     deleted: (entry.deletedAt ?? entry.deleted_at) != null,
     held: entry.awaitingRegistrationNumber,
+    finished: entry.isFinished,
   });
   return { ...row, entry };
 }

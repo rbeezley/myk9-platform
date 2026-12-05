@@ -130,6 +130,26 @@ export function hasHeldFlag(entry: HeldFlagFields): boolean {
 }
 
 // ---------------------------------------------------------------------------
+// Finished
+// ---------------------------------------------------------------------------
+
+/** The server's finished verdict, as an entry row carries it (either casing). */
+export interface FinishedFlagFields {
+  isFinished?: boolean | null | undefined;
+  is_finished?: boolean | null | undefined;
+}
+
+/**
+ * The server says this dog is done in its class (`is_finished`, MYK9-2786): scored, or a recorded
+ * absent, excused, disqualified or withdrawn result. It never says which outcome, so the views
+ * leave it unmasked and an exhibitor's row carries it while `result_status` is still withheld. A
+ * row with no flag is not known to be finished (today's behaviour).
+ */
+export function hasFinishedFlag(entry: FinishedFlagFields): boolean {
+  return (entry.isFinished ?? entry.is_finished) === true;
+}
+
+// ---------------------------------------------------------------------------
 // Not-running precedence (owner decision R1-a, MYK9-2629, 2026-12-01)
 // ---------------------------------------------------------------------------
 
@@ -232,6 +252,12 @@ export interface RunOrderFacts {
   deleted?: boolean | null | undefined;
   /** The server's held verdict (`awaiting_registration_number`, MYK9-1162). */
   held?: boolean | null | undefined;
+  /**
+   * The server's finished verdict (`is_finished`, MYK9-2786), for a row whose result is withheld:
+   * the dog is done, the outcome unknown. It counts as accounted (the dog leaves the line as
+   * `completed`); a visible result still names the not-running word.
+   */
+  finished?: boolean | null | undefined;
 }
 
 /**
@@ -285,7 +311,7 @@ export function toRunOrderRow(facts: RunOrderFacts): RunOrderRow {
     resultStatus: result === 'withdrawn' ? '' : result,
   });
   const awaitingApproval = lifecycle !== '' && PENDING_ENTRY_STATUSES.has(lifecycle);
-  const accounted = isScored || ACCOUNTED_RESULT_STATUSES.has(result);
+  const accounted = isScored || facts.finished === true || ACCOUNTED_RESULT_STATUSES.has(result);
 
   let status: string | undefined;
   if (facts.deleted) status = 'deleted';

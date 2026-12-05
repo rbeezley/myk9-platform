@@ -74,8 +74,8 @@ export const AUTO_SEND_MAX_FAILED_ATTEMPTS = 5;
 /** One invocation keeps claiming batches until nothing is due or this much wall clock is spent. */
 export const AUTO_SEND_TIME_BUDGET_MS = 60_000;
 /**
- * How long a job waits after its 1st, 2nd, 3rd and 4th refusal. It is held through
- * claimed_until, so neither this run's loop nor an earlier cron run takes it sooner.
+ * How long a job waits after its 1st, 2nd, 3rd and 4th refusal. It is held through retry_at
+ * (MYK9-2347), so neither this run's loop nor an earlier cron run takes it sooner.
  */
 export const AUTO_SEND_RETRY_DELAYS_MS = [
   5 * 60 * 1000,
@@ -413,7 +413,12 @@ async function finishJob(
   if (error) throw new Error('Failed to record the email outcome');
 }
 
-/** Free the attempt but keep the job waiting out the retry delay, so no loop pass takes it again. */
+/**
+ * Free the attempt and the lease, and keep the job waiting out the retry delay in retry_at, so
+ * no loop pass takes it again (MYK9-2347: claimed_until on a ready job is only a live lease). If a
+ * newer job for the same person waits (an edit during this send), the RPC gives it this job's
+ * changes and skips this one. Compare-and-set on attempt_id, like finishJob.
+ */
 async function releaseLease(args: {
   supabase: LifecycleEmailSupabaseClient;
   job: ClaimedJob;
@@ -422,13 +427,10 @@ async function releaseLease(args: {
 }) {
   const delay =
     AUTO_SEND_RETRY_DELAYS_MS[Math.min(args.refusals, AUTO_SEND_RETRY_DELAYS_MS.length) - 1];
-  const { error } = await args.supabase
-    .from('show_lifecycle_email_jobs')
-    .update({
-      attempt_id: null,
-      claimed_until: new Date(args.now().getTime() + delay).toISOString(),
-    })
-    .eq('id', args.job.job_id)
-    .eq('attempt_id', args.job.attempt_id);
+  const { error } = await args.supabase.rpc('release_refused_auto_email_job', {
+    p_job_id: args.job.job_id,
+    p_attempt_id: args.job.attempt_id,
+    p_retry_at: new Date(args.now().getTime() + delay).toISOString(),
+  });
   if (error) throw new Error('Failed to release the email lease');
 }

@@ -115,20 +115,25 @@ export async function removeClashJourney(
   admin: SupabaseClient,
   snapshot: ClashJourneySnapshot
 ): Promise<void> {
-  await discardActiveCarts(admin);
-  const ids = (await journeyEntries(admin)).map(entry => entry.id);
-  if (ids.length > 0) {
-    await ok('delete journey payments', admin.from('show_payments').delete().in('entry_id', ids));
-    const { error } = await admin.from('entries').delete().in('id', ids);
-    if (error) {
-      await ok(
-        'retire journey entries',
-        admin.from('entries').update({ deleted_at: new Date().toISOString() }).in('id', ids)
-      );
+  // The cap is shared with the wait-list journey, so it is put back even when entry cleanup
+  // fails; that failure still fails the run.
+  try {
+    await discardActiveCarts(admin);
+    const ids = (await journeyEntries(admin)).map(entry => entry.id);
+    if (ids.length > 0) {
+      await ok('delete journey payments', admin.from('show_payments').delete().in('entry_id', ids));
+      const { error } = await admin.from('entries').delete().in('id', ids);
+      if (error) {
+        await ok(
+          'retire journey entries',
+          admin.from('entries').update({ deleted_at: new Date().toISOString() }).in('id', ids)
+        );
+      }
     }
+  } finally {
+    await ok(
+      'restore class cap',
+      admin.from('classes').update({ max_entries: snapshot.maxEntries }).eq('id', CLASS_ID)
+    );
   }
-  await ok(
-    'restore class cap',
-    admin.from('classes').update({ max_entries: snapshot.maxEntries }).eq('id', CLASS_ID)
-  );
 }

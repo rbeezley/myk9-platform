@@ -12,6 +12,8 @@ import {
 } from './FinancialReportMoney';
 import { formatFee } from '@/utils/format';
 import { formatArmbandDisplay } from '@/utils/armbandUtils';
+import { dispositionOf } from '@/utils/effectivePaymentStatus';
+import type { PaymentStatus } from '@/types/show-registration-types';
 import {
   buildFormMoneyMethodBreakdown,
   buildFormMoneySummary,
@@ -240,18 +242,24 @@ const NOT_COUNTED_LABELS: Record<string, string> = {
   withdrawn: 'Withdrawn',
 };
 
+/**
+ * Codex 4869 r2: a dog line says what happened to its fee, never how it was paid. The entry's
+ * own method can disagree with the form's ledger (paid cash on a form whose entries say check);
+ * the method belongs to the form footer and the breakdown, which read the ledger.
+ */
+const DISPOSITION_LABELS: Record<ReturnType<typeof dispositionOf>, string> = {
+  paid: 'Paid',
+  refunded: 'Refunded',
+  waived: 'Free',
+  unpaid: 'Unpaid',
+};
+
 function formatLineStatus(line: FinancialReportLine): string {
-  const payment = formatStatus(line.paymentStatus);
+  const payment = line.paymentStatus
+    ? DISPOSITION_LABELS[dispositionOf(line.paymentStatus as PaymentStatus)]
+    : 'Unknown';
   if (line.countsAsEntry) return payment;
   const why =
     NOT_COUNTED_LABELS[line.entry.entryStatus?.trim().toLowerCase() ?? ''] ?? 'Not accepted';
   return `${payment} · ${why}`;
-}
-
-function formatStatus(status: string | null | undefined): string {
-  if (!status) return 'Unknown';
-  return status
-    .split('_')
-    .map(part => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(' ');
 }

@@ -34,7 +34,10 @@ export function MoneyNotIncluded({
 }: {
   /** The server's count of entries with no form, deleted ones included. */
   formlessEntries: number;
-  /** How many of them print as lines under NO_ENTRY_FORM (a deleted entry has no line). */
+  /**
+   * How many of them print as lines under NO_ENTRY_FORM. The rest have no line here (deleted,
+   * or a superseded move-up source); the read does not say which, so neither does the notice.
+   */
   formlessListed: number;
   serviceFeeRefundedCents: number;
 }) {
@@ -51,10 +54,11 @@ export function MoneyNotIncluded({
           ) : formlessListed > 0 ? (
             <>
               {formlessListed} of them {formlessListed === 1 ? 'is' : 'are'} listed under &ldquo;
-              {NO_ENTRY_FORM}&rdquo;; the rest were deleted.
+              {NO_ENTRY_FORM}&rdquo;; the other {formlessEntries - formlessListed}{' '}
+              {formlessEntries - formlessListed === 1 ? 'is' : 'are'} not printed in this report.
             </>
           ) : (
-            <>{formlessEntries === 1 ? 'It was' : 'They were'} deleted, so no line prints.</>
+            <>{formlessEntries === 1 ? 'It is' : 'They are'} not printed in this report.</>
           )}
         </p>
       )}

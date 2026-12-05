@@ -81,6 +81,8 @@ export interface HostedReportDataOptions {
   classIds?: readonly string[] | undefined;
   /** The show's trials; those sharing a date are one hospitality day. */
   trials?: readonly HospitalityTrialRef[] | undefined;
+  /** The report's own entry rows; a change re-reads the Financial Report's money (MYK9-2710). */
+  sourceEntries?: unknown;
 }
 
 export interface HostedReportData {
@@ -111,6 +113,7 @@ export function useHostedReportData({
   dogId,
   classIds,
   trials,
+  sourceEntries,
 }: HostedReportDataOptions): HostedReportData {
   const queryClient = useQueryClient();
   const needsEntryForm = ENTRY_FORM_REPORT_IDS.has(reportType) && Boolean(showId);
@@ -153,7 +156,11 @@ export function useHostedReportData({
   const needsHospitality = HOSPITALITY_REPORT_IDS.has(reportType) && Boolean(showId);
   const hospitalityQuery = useHospitalityPlan(showId, trials ?? [], needsHospitality);
 
-  const formMoneyRead = useFormMoneyReport(showId, FORM_MONEY_REPORT_IDS.has(reportType));
+  const formMoneyRead = useFormMoneyReport(
+    showId,
+    FORM_MONEY_REPORT_IDS.has(reportType),
+    sourceEntries
+  );
 
   // One trial's report: 'all' (trialId undefined) prints no officials, so it reads none.
   const needsOfficials =

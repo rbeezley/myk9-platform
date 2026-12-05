@@ -95,6 +95,37 @@ describe('useHostedReportData form money (MYK9-2710)', () => {
     expect(result.current.hostedState).toBe('ready');
   });
 
+  // Codex 4869 r2: another desk changed the show, so the lines refreshed; the money must too,
+  // and Print waits for it.
+  it('reads the money again when the report entries change, and holds Print until it lands', async () => {
+    fetchFormsMock.mockResolvedValueOnce(
+      formRead([formRow({ formId: 'f1', deskPaidCents: 2000 })])
+    );
+    const queryClient = createTestQueryClient();
+    const wrapper = ({ children }: { children: React.ReactNode }) =>
+      React.createElement(QueryClientProvider, { client: queryClient }, children);
+    const { result, rerender } = renderHook(
+      ({ sourceEntries }: { sourceEntries: unknown }) =>
+        useHostedReportData({ reportType: 'financial-report', showId: 'show-1', sourceEntries }),
+      { wrapper, initialProps: { sourceEntries: [{ id: 'e1' }] as unknown } }
+    );
+    await waitFor(() => expect(result.current.hostedState).toBe('ready'));
+    expect(fetchFormsMock).toHaveBeenCalledTimes(1);
+
+    let release: (value: unknown) => void = () => {};
+    fetchFormsMock.mockImplementationOnce(() => new Promise(resolve => (release = resolve)));
+    rerender({ sourceEntries: [{ id: 'e1' }, { id: 'e2' }] });
+
+    await waitFor(() => expect(fetchFormsMock).toHaveBeenCalledTimes(2));
+    expect(result.current.hostedState).toBe('loading');
+    expect(result.current.formMoney?.isLoading).toBe(true);
+
+    const updated = formRead([formRow({ formId: 'f1', deskPaidCents: 5000 })]);
+    act(() => release(updated));
+    await waitFor(() => expect(result.current.hostedState).toBe('ready'));
+    expect(result.current.formMoney?.data).toEqual(updated);
+  });
+
   it('does not read money for a report that does not print it', () => {
     const { result } = run('results-sheet');
 

@@ -84,10 +84,8 @@ vi.mock('@/services/database/entries/serverHeldFlags', () => ({
 vi.mock('@/services/replication/ReplicatedEntriesTable', () => ({
   // An empty replica: the label statuses come from the server rows.
   replicatedEntriesTable: {
-    subscribe: (listener: (rows: unknown[]) => void) => {
-      void Promise.resolve().then(() => listener([]));
-      return () => undefined;
-    },
+    getEntriesByShow: async () => [],
+    subscribe: () => () => undefined,
   },
 }));
 vi.mock('@/components/shows/overview/QuickInfoCards', () => ({ QuickInfoCards: () => null }));

@@ -25,26 +25,42 @@ const state = vi.hoisted(() => ({
     entryStatus: string;
     checkInStatus?: string;
     deletedAt?: string;
+    updated_at?: string;
     awaitingRegistrationNumber?: boolean;
   }>,
+  /** Replica rows holding a change this device has not sent yet (queued or in flight). */
+  localWork: new Set<string>(),
   /** The mounted labels' replica listeners; `emitReplica` calls them as a replica write does. */
-  replicaListeners: new Set<(rows: unknown[]) => void>(),
-  /** When true, subscribing does not hand over the current snapshot (a slow replica read). */
-  replicaSilent: false,
+  replicaListeners: new Set<() => void>(),
+  /** When set, the replica's show read does not answer until this promise resolves. */
+  replicaGate: null as Promise<void> | null,
+  /** How many times the label rows were read from the server. */
+  entriesReads: 0,
 }));
 
-/** The replica rows as the table hands them to subscribers (rows default to show-1). */
-function replicaSnapshot() {
-  return state.replicaRows.map(row => ({ showId: 'show-1', ...row }));
-}
-
+/** A replica write: every subscriber is told, and re-reads the show. */
 function emitReplica() {
-  for (const listener of state.replicaListeners) listener(replicaSnapshot());
+  for (const listener of state.replicaListeners) listener();
 }
 
+const SERVER_AT = '2026-12-01T10:00:00Z';
 const entryRows = [
-  { id: 'ok', dog_id: 'd1', armband: 101, dog: { call_name: 'Ok', owner: null }, class: null },
-  { id: 'held', dog_id: 'd2', armband: 102, dog: { call_name: 'Held', owner: null }, class: null },
+  {
+    id: 'ok',
+    dog_id: 'd1',
+    armband: 101,
+    updated_at: SERVER_AT,
+    dog: { call_name: 'Ok', owner: null },
+    class: null,
+  },
+  {
+    id: 'held',
+    dog_id: 'd2',
+    armband: 102,
+    updated_at: SERVER_AT,
+    dog: { call_name: 'Held', owner: null },
+    class: null,
+  },
 ];
 
 vi.mock('@/lib/supabase', () => ({
@@ -54,14 +70,16 @@ vi.mock('@/lib/supabase', () => ({
       for (const method of ['select', 'eq', 'is', 'not', 'filter']) {
         chain[method] = () => chain;
       }
-      chain.then = (resolve: (value: unknown) => unknown) =>
-        (state.entriesGate ?? Promise.resolve())
+      chain.then = (resolve: (value: unknown) => unknown) => {
+        state.entriesReads++;
+        return (state.entriesGate ?? Promise.resolve())
           .then(() =>
             state.entriesError
               ? { data: null, error: state.entriesError }
               : { data: [...entryRows, ...state.extraRows], error: null }
           )
           .then(resolve);
+      };
       return chain;
     },
   },
@@ -70,16 +88,16 @@ vi.mock('@/lib/supabase', () => ({
 // here it answers as that function does: the held ids, or none when it failed.
 vi.mock('@/services/replication/ReplicatedEntriesTable', () => ({
   replicatedEntriesTable: {
-    // Like the real table: the current snapshot right after subscribing, then every change.
-    subscribe: (listener: (rows: unknown[]) => void) => {
+    // Every row, whatever its show (rows default to show-1): the hook must keep only its own.
+    getEntriesByShow: async () => {
+      await (state.replicaGate ?? Promise.resolve());
+      return state.replicaRows.map(row => ({ showId: 'show-1', ...row }));
+    },
+    subscribe: (listener: () => void) => {
       state.replicaListeners.add(listener);
-      void Promise.resolve().then(() => {
-        if (!state.replicaSilent && state.replicaListeners.has(listener)) {
-          listener(replicaSnapshot());
-        }
-      });
       return () => state.replicaListeners.delete(listener);
     },
+    hasUnsyncedLocalWork: async (id: string) => state.localWork.has(id),
   },
 }));
 vi.mock('@/services/database/entries/serverHeldFlags', () => ({
@@ -118,7 +136,8 @@ describe('useArmbandLabelData entries awaiting a registration number', () => {
     state.replicaRows = [];
     state.extraRows = [];
     state.replicaListeners.clear();
-    state.replicaSilent = false;
+    state.replicaGate = null;
+    state.localWork.clear();
   });
 
   afterEach(() => {
@@ -236,6 +255,7 @@ describe('useArmbandLabelData entries awaiting a registration number', () => {
 
     state.entriesError = { message: 'Failed to fetch' };
     state.replicaRows = [{ id: 'held', entryStatus: 'confirmed', checkInStatus: 'pulled' }];
+    state.localWork.add('held');
     const second = renderHook(() => useArmbandLabelData('show-1'), { wrapper: shared });
     await waitFor(() => expect(second.result.current.usingCachedCopy).toBe(true), {
       timeout: 4000,
@@ -248,6 +268,7 @@ describe('useArmbandLabelData entries awaiting a registration number', () => {
   it('drops a label whose pull is only in the replica (queued offline)', async () => {
     // The server read still says live; the device already applied the pull.
     state.replicaRows = [{ id: 'held', entryStatus: 'confirmed', checkInStatus: 'pulled' }];
+    state.localWork.add('held');
     expect(await labelIds()).toEqual(['ok']);
   });
 
@@ -301,53 +322,125 @@ describe('useArmbandLabelData entries awaiting a registration number', () => {
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect(result.current.entries.map(entry => entry.id)).toEqual(['ok']);
   });
-  describe('MYK9-2691: the replica decides withdrawn, pulled and deleted', () => {
-    it('offers a dog put back on this device even while the server row still says pulled', async () => {
-      const dog = { call_name: 'Rosie', owner: null };
-      state.extraRows = [{ id: 'p', dog_id: 'd4', armband: 105, check_in_status: 'pulled', dog }];
+  describe('MYK9-2691: one status per entry, from the replica or the server', () => {
+    const dog = { call_name: 'Rosie', owner: null };
+
+    it('offers a dog put back on this device while the server row still says pulled', async () => {
+      state.extraRows = [
+        {
+          id: 'p',
+          dog_id: 'd4',
+          armband: 105,
+          check_in_status: 'pulled',
+          updated_at: SERVER_AT,
+          dog,
+        },
+      ];
       state.replicaRows = [{ id: 'p', entryStatus: 'entered', checkInStatus: 'no-status' }];
+      state.localWork.add('p');
       const { result } = renderHook(() => useArmbandLabelData('show-1'), { wrapper });
       await waitFor(() => expect(result.current.isLoading).toBe(false));
       expect(result.current.entries.map(e => e.id)).toEqual(['ok', 'held', 'p']);
-      // Every consumer sees the replica's status, not the server row's.
+      // Every consumer sees the winning status, not the server row's.
       expect(result.current.entries.find(e => e.id === 'p')?.checkInStatus).toBe('no-status');
     });
 
-    it('drops a dog pulled while the labels are open, with no reload', async () => {
+    it('keeps a newer pull from another device over an older replica row', async () => {
+      state.extraRows = [
+        {
+          id: 'p',
+          dog_id: 'd4',
+          armband: 105,
+          check_in_status: 'pulled',
+          updated_at: '2026-12-01T11:00:00Z',
+          dog,
+        },
+      ];
+      state.replicaRows = [
+        { id: 'p', entryStatus: 'entered', checkInStatus: 'no-status', updated_at: SERVER_AT },
+      ];
+      expect(await labelIds()).toEqual(['ok', 'held']);
+    });
+
+    it('takes a replica row newer than the server row', async () => {
+      state.replicaRows = [
+        {
+          id: 'held',
+          entryStatus: 'confirmed',
+          checkInStatus: 'pulled',
+          updated_at: '2026-12-01T11:00:00Z',
+        },
+      ];
+      expect(await labelIds()).toEqual(['ok']);
+    });
+
+    it('drops a dog pulled while the labels are open, and brings it back when put back', async () => {
       const { result } = renderHook(() => useArmbandLabelData('show-1'), { wrapper });
       await waitFor(() => expect(result.current.entries.map(e => e.id)).toEqual(['ok', 'held']));
 
       state.replicaRows = [{ id: 'held', entryStatus: 'confirmed', checkInStatus: 'pulled' }];
+      state.localWork.add('held');
       emitReplica();
       await waitFor(() => expect(result.current.entries.map(e => e.id)).toEqual(['ok']));
       expect(result.current.isLoading).toBe(false);
 
-      // Put back: the label comes back the same way.
       state.replicaRows = [{ id: 'held', entryStatus: 'confirmed', checkInStatus: 'no-status' }];
       emitReplica();
       await waitFor(() => expect(result.current.entries.map(e => e.id)).toEqual(['ok', 'held']));
     });
 
-    it('drops an entry deleted on this device', async () => {
+    it('drops an entry deleted on this device (tombstone)', async () => {
       state.replicaRows = [{ id: 'held', entryStatus: 'confirmed', deletedAt: '2026-12-01' }];
+      state.localWork.add('held');
       expect(await labelIds()).toEqual(['ok']);
+    });
+
+    it('drops an entry whose row leaves the replica while open, when the server cannot be re-read', async () => {
+      state.replicaRows = [{ id: 'held', entryStatus: 'confirmed' }];
+      const { result } = renderHook(() => useArmbandLabelData('show-1'), { wrapper });
+      await waitFor(() => expect(result.current.entries.map(e => e.id)).toEqual(['ok', 'held']));
+
+      // A confirmed deletion evicts the row; the re-read the labels ask for fails (offline).
+      state.replicaRows = [];
+      state.entriesError = { message: 'Failed to fetch' };
+      emitReplica();
+      await waitFor(() => expect(result.current.usingCachedCopy).toBe(true), { timeout: 4000 });
+      expect(result.current.entries.map(e => e.id)).toEqual(['ok']);
+    });
+
+    it('re-reads the server when a row leaves the replica, and trusts that newer read', async () => {
+      state.replicaRows = [{ id: 'held', entryStatus: 'confirmed' }];
+      const { result } = renderHook(() => useArmbandLabelData('show-1'), { wrapper });
+      await waitFor(() => expect(result.current.entries.map(e => e.id)).toEqual(['ok', 'held']));
+
+      // Evicted for another reason: the server still lists it, so the label stays.
+      const readsBefore = state.entriesReads;
+      state.replicaRows = [];
+      emitReplica();
+      await waitFor(() => expect(state.entriesReads).toBeGreaterThan(readsBefore));
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+      expect(result.current.entries.map(e => e.id)).toEqual(['ok', 'held']);
     });
 
     it('ignores replica rows of another show', async () => {
       state.replicaRows = [
         { id: 'held', showId: 'show-2', entryStatus: 'withdrawn', checkInStatus: 'pulled' },
       ];
+      state.localWork.add('held');
       expect(await labelIds()).toEqual(['ok', 'held']);
     });
 
-    it('builds no labels before the first replica snapshot', async () => {
-      state.replicaSilent = true;
+    it('builds no labels before the first replica read', async () => {
+      let release: () => void = () => undefined;
+      state.replicaGate = new Promise<void>(resolve => {
+        release = resolve;
+      });
       const { result } = renderHook(() => useArmbandLabelData('show-1'), { wrapper });
       await new Promise(resolve => setTimeout(resolve, 30));
       expect(result.current.isLoading).toBe(true);
       expect(result.current.entries).toEqual([]);
 
-      emitReplica();
+      release();
       await waitFor(() => expect(result.current.isLoading).toBe(false));
       expect(result.current.entries.map(e => e.id)).toEqual(['ok', 'held']);
     });

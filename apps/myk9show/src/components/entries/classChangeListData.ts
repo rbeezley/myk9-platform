@@ -101,17 +101,27 @@ export const COLD_SYNC_WAIT_MS = 30_000;
 
 /**
  * A never-synced show's first read can lose the 3 s race against its own sync
- * (MYK9-2668). That is still loading, not a failure: when a first read fails
- * while the show has not synced on this device and the browser is online,
- * `sync` joins the sync already running for the show, so wait for it (at most
- * COLD_SYNC_WAIT_MS) and read once more. Offline, an already-synced show, a
- * failed or slow sync, and a failed second read all keep the error card with
- * Try again. One wait and one re-read, never a loop.
+ * (MYK9-2668). That is still loading, not a failure, so a failed first read on a
+ * show that had not synced before it is given one more read:
+ *
+ * - The sync finished while the first read was still settling (it waits 3 s for
+ *   the sync, then the classes and trials reads finish): read again now
+ *   (MYK9-2781, Regression run 47470847433, where the show showed as saved on
+ *   the device while the tab kept the error card).
+ * - Online and still not synced: `sync` joins the sync already running for the
+ *   show, so wait for it (at most COLD_SYNC_WAIT_MS) and read once more.
+ *
+ * Offline, a show that had already synced, a failed or slow sync, and a failed
+ * second read all keep the error card with Try again; the tab then re-reads
+ * quietly by itself (`useListLoadRecovery`). One wait and one re-read here,
+ * never a loop.
  */
 export async function readListDataWhenSynced(showId: string): Promise<ListData> {
+  const syncedBefore = await hasShowEntriesSynced(showId);
   const first = await readListData(showId);
-  if (first.requests !== null) return first;
-  if (!onlineManager.isOnline() || (await hasShowEntriesSynced(showId))) return first;
+  if (first.requests !== null || syncedBefore) return first;
+  if (await hasShowEntriesSynced(showId)) return readListData(showId);
+  if (!onlineManager.isOnline()) return first;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const deadline = new Promise<false>(resolve => {
     timer = setTimeout(() => resolve(false), COLD_SYNC_WAIT_MS);

@@ -172,7 +172,7 @@ When your entry is accepted, you get a confirmation email, if the show sends ema
 
 ## Section 6 — See Your Place in the Run Order
 
-> **Watch before show day:** [Show day: find your run order and check in (1 min 13 s)](https://youtu.be/fqcUTN1DS2I) The video needs a signal.
+> **Watch before show day:** [Show day: find your run order and check in (1 min 13 s)](https://youtu.be/fqcUTN1DS2I) The video needs an internet connection.
 
 Before show day, open the show page (**Actions → View show page**) and choose the **My Entries** tab. **Where to be & when** lists each of your classes by day, with the start time, your armband number, and your place.
 

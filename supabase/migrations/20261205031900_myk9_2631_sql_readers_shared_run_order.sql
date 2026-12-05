@@ -19,7 +19,9 @@
 --       the shared order; and reports a dog checked in as in the ring as in the
 --       ring. A dog scored while still flagged in the ring (check-in completed,
 --       the next dog not yet called) stays on the board as the in-ring dog, as
---       before (a display row; it holds no place in line).
+--       before (a display row; it holds no place in line). It also checks
+--       the class and trial tombstones, not only the entry's and the show's
+--       (MYK9-2777).
 --
 -- emergency_packet_input is NOT replaced: the packet renderer re-sorts its
 -- entries with compareRunOrder itself (emergencyTrialPacket.ts, MYK9-2630), so
@@ -241,6 +243,16 @@ AS $$
     d.call_name,
     d.image_url
   FROM public.entries AS e
+  -- MYK9-2777: a live class whose live trial belongs to the requested show. This
+  -- SECURITY DEFINER reader's WHERE clause is the only guard for anon, so the
+  -- tombstones between the entry and the show are checked here too.
+  JOIN public.classes AS c
+    ON c.id = e.class_id
+   AND c.deleted_at IS NULL
+  JOIN public.trials AS t
+    ON t.id = c.trial_id
+   AND t.show_id = p_show_id
+   AND t.deleted_at IS NULL
   LEFT JOIN public.dogs AS d
     ON d.id = e.dog_id
    AND d.deleted_at IS NULL
@@ -287,7 +299,7 @@ AS $$
 $$;
 
 COMMENT ON FUNCTION public.tv_board_entries(uuid, uuid[]) IS
-  'MYK9-65 / MYK9-2631: the public TV board''s dogs for the given classes of a published show, read independently of the viewer. Only dogs in the running line (private.run_order_line_state), plus a scored dog still flagged in the ring; is_in_ring is the in-ring verdict. Ordered by the shared run order of supabase/functions/_shared/runOrder.ts.';
+  'MYK9-65 / MYK9-2631: the public TV board''s dogs for the given classes of a published show, read independently of the viewer. Only live classes of live trials of that show (MYK9-2777); only dogs in the running line (private.run_order_line_state), plus a scored dog still flagged in the ring; is_in_ring is the in-ring verdict. Ordered by the shared run order of supabase/functions/_shared/runOrder.ts.';
 
 -- ACL restated, unchanged: the public board calls it as anon.
 REVOKE ALL ON FUNCTION public.tv_board_entries(uuid, uuid[]) FROM PUBLIC;

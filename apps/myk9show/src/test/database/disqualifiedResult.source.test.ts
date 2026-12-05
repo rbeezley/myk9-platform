@@ -98,10 +98,15 @@ describe('server rules that treat excused as accounted-for also cover disqualifi
     const shared = definitions.get('entry_queue_places_for_classes')!;
     // MYK9-2631 moved its membership rule into private.run_order_line_state, the one SQL
     // statement of runOrder.ts toRunOrderRow. private.* functions are invisible to
-    // latestDefinitions(), so read the file that defines it.
+    // latestDefinitions(), so read the LATEST migration that defines it.
     expect(shared.body).toContain('private.run_order_line_state(');
-    const sql = read('20261205031900_myk9_2631_sql_readers_shared_run_order.sql');
-    const start = sql.indexOf('CREATE OR REPLACE FUNCTION private.run_order_line_state');
+    const header = 'CREATE OR REPLACE FUNCTION private.run_order_line_state';
+    const latest = migrationFiles()
+      .filter(file => read(file).includes(header))
+      .at(-1);
+    expect(latest).toBeDefined();
+    const sql = read(latest!);
+    const start = sql.lastIndexOf(header);
     expect(start).toBeGreaterThan(-1);
     expect(sql.slice(start, sql.indexOf('$$;', start))).toContain(
       "result IN ('absent', 'excused', 'disqualified')"

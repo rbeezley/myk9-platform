@@ -149,6 +149,19 @@ describe('FinancialSummary (per trial)', () => {
     });
   });
 
+  // MYK9-2710: a refunded entry's status is not its money (a desk refund cascades the status
+  // with no amount). The tiles count entries; the money is the entry form's (Financial Report).
+  it('counts entries by payment status and prints no money against a status', () => {
+    renderSummary([
+      rawEntry({ id: 'a', payment_status: 'paid' }),
+      rawEntry({ id: 'b', payment_status: 'refunded' }),
+    ]);
+
+    expect(screen.getByText('Entries by payment status')).toBeInTheDocument();
+    const refunded = screen.getByText('Refunded', { selector: 'p' }).closest('div.flex');
+    expect(refunded?.textContent).toBe('Refunded1');
+  });
+
   it('names an owner whose name has not hydrated Unknown, never an empty cell (MYK9-1320)', () => {
     renderSummary([
       rawEntry({

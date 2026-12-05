@@ -113,11 +113,8 @@ export const FinancialSummary: React.FC<FinancialSummaryProps> = ({ trialId }) =
       totalComped: 0,
       netAmount: 0,
       paidCount: 0,
-      paidAmount: 0,
       pendingCount: 0,
-      pendingAmount: 0,
       refundedCount: 0,
-      refundedAmount: 0,
       compedCount: 0,
     };
 
@@ -136,13 +133,10 @@ export const FinancialSummary: React.FC<FinancialSummaryProps> = ({ trialId }) =
         acc.totalComped += feeCents;
       } else if (e.paymentStatus === 'paid') {
         acc.paidCount++;
-        acc.paidAmount += feeCents - discountCents;
       } else if (e.paymentStatus === 'pending') {
         acc.pendingCount++;
-        acc.pendingAmount += feeCents - discountCents;
       } else if (e.paymentStatus === 'refunded') {
         acc.refundedCount++;
-        acc.refundedAmount += feeCents;
       }
     }
 
@@ -151,9 +145,6 @@ export const FinancialSummary: React.FC<FinancialSummaryProps> = ({ trialId }) =
     acc.totalDiscounts /= 100;
     acc.totalComped /= 100;
     acc.netAmount /= 100;
-    acc.paidAmount /= 100;
-    acc.pendingAmount /= 100;
-    acc.refundedAmount /= 100;
     return acc;
   }, [entries]);
 
@@ -245,17 +236,18 @@ export const FinancialSummary: React.FC<FinancialSummaryProps> = ({ trialId }) =
           <CardContent className="pt-4 pb-4">
             <div className="flex items-center gap-2 text-sm text-muted-foreground mb-1">
               <DollarSign className="h-4 w-4" />
-              Net Amount
+              Net fees
             </div>
             <p className="text-2xl font-bold text-green-600">${summary.netAmount.toFixed(2)}</p>
           </CardContent>
         </Card>
       </div>
 
-      {/* Payment Status Breakdown */}
+      {/* Entries by payment status. MYK9-2710: money is the entry form's (the Financial
+          Report); an entry's status is not its money, so these tiles count entries only. */}
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="text-base">Payment Status Breakdown</CardTitle>
+          <CardTitle className="text-base">Entries by payment status</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -264,27 +256,18 @@ export const FinancialSummary: React.FC<FinancialSummaryProps> = ({ trialId }) =
                 <p className="text-sm font-medium text-success ">Paid</p>
                 <p className="text-lg font-bold text-success ">{summary.paidCount}</p>
               </div>
-              <p className="text-sm font-semibold text-success ">
-                ${summary.paidAmount.toFixed(2)}
-              </p>
             </div>
             <div className="flex items-center justify-between p-3 rounded-lg bg-warning/10 ">
               <div>
                 <p className="text-sm font-medium text-warning ">Pending</p>
                 <p className="text-lg font-bold text-warning ">{summary.pendingCount}</p>
               </div>
-              <p className="text-sm font-semibold text-warning ">
-                ${summary.pendingAmount.toFixed(2)}
-              </p>
             </div>
             <div className="flex items-center justify-between p-3 rounded-lg bg-destructive/10 ">
               <div>
                 <p className="text-sm font-medium text-destructive ">Refunded</p>
                 <p className="text-lg font-bold text-destructive ">{summary.refundedCount}</p>
               </div>
-              <p className="text-sm font-semibold text-destructive ">
-                ${summary.refundedAmount.toFixed(2)}
-              </p>
             </div>
             <div className="flex items-center justify-between p-3 rounded-lg bg-info/10 ">
               <div>

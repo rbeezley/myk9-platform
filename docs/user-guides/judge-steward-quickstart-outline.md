@@ -56,7 +56,7 @@ The final `judge-steward-quickstart.md` should be:
 4. You are in — no account needed.
 
 **How the secretary gets the passcode:**
-Show page → **Actions** → **Access codes** (under Show day) → share the judge's or steward's plaintext passcode (not the QR code, which is the exhibitor code).
+Show page → **Actions** → **Access codes** (under Show day) → share the judge's or steward's plaintext passcode (not the QR code, which is the exhibitor code). No **Access codes** row means **Judges score on devices** is off: turn it on in **Edit show → Venue & policies → This show uses…**.
 
 **Screenshots:** SmartSignInPage showing passcode entry; the Access codes panel (Actions → Access codes).
 

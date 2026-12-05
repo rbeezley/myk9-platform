@@ -253,9 +253,10 @@ export function paidInFullDollars(group: FormMoneyGroup): number {
 
 /**
  * MYK9-2724: the form's own money covers what it owes, so nothing is due however its entries are
- * stamped. The server cascade stamps every entry on a part-paid form `pending`
- * (`cascade_enrollment_entry_payment_status`), so entry statuses over-count: a $60 form holding
- * $30 reads two entries pending when one form owes $30 once.
+ * stamped. The server cascade stamps the entries of a part-paid form `pending`, keeping only the
+ * paid ones its desk money covers (`cascade_enrollment_entry_payment_status`, MYK9-2725), so entry
+ * statuses over-count: a $60 form holding $30 can read two entries pending when one form owes
+ * $30 once.
  *
  * Only a form whose enrollment row loaded can say so (`totalAmountUnit` is `'cents'`); without
  * one the entry statuses are all there is, and this is false.

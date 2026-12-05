@@ -7,6 +7,7 @@ import {
   EDGE_FUNCTION_WALL_CLOCK_LIMIT_MS,
   NUMBER_NEEDED_STALE_SEND_MS,
 } from './lifecycle-email-numberNeeded';
+import { showRuleClient } from '../_shared/testing/showStaffRule';
 
 const numberNeededJob = {
   ...readyJob,
@@ -32,13 +33,12 @@ const entryRow = {
  * send path, because only the claim mints the attempt that may record the outcome.
  * A generic send of such a job reports it skipped (send_on_demand) and writes nothing.
  */
-function setup(options: { userRoles?: Array<Record<string, unknown>> } = {}) {
+function setup() {
   const fetch = vi.fn(async () => ({ ok: true, json: async () => ({ id: 'resend-1' }) }));
   const { supabase, calls } = makeSupabase(
     baseTables({
       show_lifecycle_email_jobs: [numberNeededJob],
       entries: [entryRow],
-      ...(options.userRoles ? { user_roles: options.userRoles } : {}),
     }),
     { entry_awaiting_registration_number: true }
   );
@@ -57,6 +57,7 @@ const send = (
   handler({
     body: { action: 'send', show_id: 'show-1', job_ids: ['job-number'] },
     user: { id: userId },
+    callerClient: showRuleClient(userId === 'secretary-1'),
     supabase: supabase as Parameters<typeof handler>[0]['supabase'],
   });
 
@@ -98,6 +99,7 @@ describe('generic send of a registration_number_needed job', () => {
       handler({
         body: { action: 'send', show_id: 'show-1', job_ids: ['job-auto'] },
         user: { id: 'secretary-1' },
+        callerClient: showRuleClient(true),
         supabase: supabase as Parameters<typeof handler>[0]['supabase'],
       })
     ).rejects.toMatchObject({ status: 409, message: 'This email now sends by itself' });
@@ -106,7 +108,7 @@ describe('generic send of a registration_number_needed job', () => {
   });
 
   it('refuses an unauthorized caller before anything else', async () => {
-    const { fetch, supabase, handler } = setup({ userRoles: [] });
+    const { fetch, supabase, handler } = setup();
 
     await expect(send(handler, supabase, 'user-1')).rejects.toThrow(
       'Forbidden: show official role required'
@@ -126,6 +128,7 @@ describe('generic send of a registration_number_needed job', () => {
     await handler({
       body: { action: 'send', show_id: 'show-1', job_ids: ['job-1'] },
       user: { id: 'secretary-1' },
+      callerClient: showRuleClient(true),
       supabase,
     });
 
@@ -151,7 +154,6 @@ describe('send_registration_number_needed action', () => {
       jobs?: Array<Record<string, unknown>>;
       step?: Record<string, unknown> | null;
       people?: Array<Record<string, unknown>>;
-      userRoles?: Array<Record<string, unknown>>;
       claim?: unknown;
       entries?: Array<Record<string, unknown>>;
     } = {}
@@ -163,7 +165,6 @@ describe('send_registration_number_needed action', () => {
         show_lifecycle_email_steps: options.step === null ? [] : [options.step ?? stepRow],
         entries: options.entries ?? [entryRow],
         ...(options.people ? { people: options.people } : {}),
-        ...(options.userRoles ? { user_roles: options.userRoles } : {}),
       }),
       {
         entry_awaiting_registration_number: options.held === undefined ? true : options.held,
@@ -188,6 +189,7 @@ describe('send_registration_number_needed action', () => {
           request_id: REQUEST_ID,
         },
         user: { id: userId },
+        callerClient: showRuleClient(userId === 'secretary-1'),
         supabase: supabase as unknown as Parameters<typeof handler>[0]['supabase'],
       });
     const claimArgs = () =>
@@ -341,6 +343,7 @@ describe('send_registration_number_needed action', () => {
       handler({
         body: { action: 'send_registration_number_needed', show_id: 'show-1', entry_id: 'entry-1' },
         user: { id: 'secretary-1' },
+        callerClient: showRuleClient(true),
         supabase: supabase as unknown as Parameters<typeof handler>[0]['supabase'],
       })
     ).rejects.toThrow('request_id is required');
@@ -505,7 +508,7 @@ describe('send_registration_number_needed action', () => {
   });
 
   it('refuses an unauthorized caller before the step, the entry or Resend are touched', async () => {
-    const { fetch, supabase, run } = arrange({ userRoles: [] });
+    const { fetch, supabase, run } = arrange();
 
     await expect(run('user-1')).rejects.toThrow('Forbidden: show official role required');
     expect(fetch).not.toHaveBeenCalled();

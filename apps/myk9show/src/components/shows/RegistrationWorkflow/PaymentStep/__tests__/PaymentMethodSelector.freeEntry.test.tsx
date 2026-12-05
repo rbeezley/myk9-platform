@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@/test/utils/testUtils';
 import { PaymentMethodSelector } from '../PaymentMethodSelector';
+import { TEST_GUARD_SHOW } from '@/test/utils/paymentResolution';
 
 /**
  * MYK9-1875: "Free entry" is offered only to this show's officials (the server accepts
@@ -19,12 +20,12 @@ const baseProps = {
 
 describe('PaymentMethodSelector Free entry (MYK9-1875)', () => {
   it('is hidden unless the caller allows it', () => {
-    render(<PaymentMethodSelector {...baseProps} />);
+    render(<PaymentMethodSelector show={TEST_GUARD_SHOW} {...baseProps} />);
     expect(screen.queryByText('Free entry')).not.toBeInTheDocument();
   });
 
   it('is offered when the caller allows it', () => {
-    render(<PaymentMethodSelector {...baseProps} allowFreeEntry />);
+    render(<PaymentMethodSelector show={TEST_GUARD_SHOW} {...baseProps} allowFreeEntry />);
     expect(screen.getByText('Free entry')).toBeInTheDocument();
   });
 });

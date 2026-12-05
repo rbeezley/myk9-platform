@@ -12,7 +12,20 @@ import { useRBAC } from '@/hooks/useRBAC';
 
 type MockRBACReturn = {
   hasPermission: (permission: string, scope?: { type: string; id: string }) => boolean;
-  userRoles: Array<{ is_active: boolean; expires_at?: string | null; role?: { name?: string } }>;
+  userRoles: Array<{
+    is_active: boolean;
+    expires_at?: string | null;
+    role?: { name?: string };
+    scope_type?: string;
+    scope_id?: string;
+    club_id?: string | null;
+  }>;
+  userPermissions?: Array<{
+    permission_code: string;
+    role_name: string;
+    scope_type: string;
+    scope_id: string | null;
+  }>;
   isLoading: boolean;
 };
 
@@ -98,9 +111,9 @@ describe('PermissionGuard (rbac) — single permission', () => {
 
 describe('PermissionGuard (rbac) — requireAll / requireAny', () => {
   it('requireAll: grants only when every permission is held', async () => {
-    mockRBAC({ hasPermission: perm => perm === 'a' || perm === 'b' });
+    mockRBAC({ hasPermission: perm => perm === 'dog:read' || perm === 'dog:create' });
     render(
-      <PermissionGuard requireAll={['a', 'b']}>
+      <PermissionGuard requireAll={['dog:read', 'dog:create']}>
         <div data-testid="content">content</div>
       </PermissionGuard>
     );
@@ -108,9 +121,9 @@ describe('PermissionGuard (rbac) — requireAll / requireAny', () => {
   });
 
   it('requireAll: denies when any one permission is missing', async () => {
-    mockRBAC({ hasPermission: perm => perm === 'a' });
+    mockRBAC({ hasPermission: perm => perm === 'dog:read' });
     render(
-      <PermissionGuard requireAll={['a', 'b']}>
+      <PermissionGuard requireAll={['dog:read', 'dog:create']}>
         <div data-testid="content">content</div>
       </PermissionGuard>
     );
@@ -118,9 +131,9 @@ describe('PermissionGuard (rbac) — requireAll / requireAny', () => {
   });
 
   it('requireAny: grants when at least one permission is held', async () => {
-    mockRBAC({ hasPermission: perm => perm === 'b' });
+    mockRBAC({ hasPermission: perm => perm === 'dog:create' });
     render(
-      <PermissionGuard requireAny={['a', 'b']}>
+      <PermissionGuard requireAny={['dog:read', 'dog:create']}>
         <div data-testid="content">content</div>
       </PermissionGuard>
     );
@@ -130,7 +143,7 @@ describe('PermissionGuard (rbac) — requireAll / requireAny', () => {
   it('requireAny: denies when none of the permissions are held', async () => {
     mockRBAC({ hasPermission: () => false });
     render(
-      <PermissionGuard requireAny={['a', 'b']}>
+      <PermissionGuard requireAny={['dog:read', 'dog:create']}>
         <div data-testid="content">content</div>
       </PermissionGuard>
     );
@@ -251,7 +264,7 @@ describe('PermissionGuard — checks combine with AND', () => {
       userRoles: [{ is_active: true, role: { name: 'exhibitor' } }],
     });
     render(
-      <PermissionGuard permission="x:y" roles={['secretary']} showFallback={false}>
+      <PermissionGuard permission="dog:delete" roles={['secretary']} showFallback={false}>
         {content}
       </PermissionGuard>
     );
@@ -267,7 +280,7 @@ describe('PermissionGuard — checks combine with AND', () => {
       userRoles: [{ is_active: true, role: { name: 'secretary' } }],
     });
     render(
-      <PermissionGuard permission="x:y" showFallback={false} {...emptyList}>
+      <PermissionGuard permission="dog:delete" showFallback={false} {...emptyList}>
         {content}
       </PermissionGuard>
     );
@@ -280,7 +293,7 @@ describe('PermissionGuard — checks combine with AND', () => {
       userRoles: [{ is_active: true, role: { name: 'secretary' } }],
     });
     render(
-      <PermissionGuard permission="x:y" roles={['secretary']} showFallback={false}>
+      <PermissionGuard permission="dog:delete" roles={['secretary']} showFallback={false}>
         {content}
       </PermissionGuard>
     );
@@ -288,9 +301,13 @@ describe('PermissionGuard — checks combine with AND', () => {
   });
 
   it('denies when requireAny passes but a later requireAll fails', () => {
-    mockRBAC({ hasPermission: perm => perm === 'a' });
+    mockRBAC({ hasPermission: perm => perm === 'dog:read' });
     render(
-      <PermissionGuard requireAny={['a']} requireAll={['a', 'b']} showFallback={false}>
+      <PermissionGuard
+        requireAny={['dog:read']}
+        requireAll={['dog:read', 'dog:create']}
+        showFallback={false}
+      >
         {content}
       </PermissionGuard>
     );
@@ -303,7 +320,7 @@ describe('PermissionGuard — checks combine with AND', () => {
       userRoles: [{ is_active: true, role: { name: 'secretary' } }],
     });
     render(
-      <PermissionGuard permission="x:y" requireAny={['a']} roles={['secretary']}>
+      <PermissionGuard permission="dog:delete" requireAny={['dog:read']} roles={['secretary']}>
         {content}
       </PermissionGuard>
     );
@@ -316,24 +333,37 @@ describe('PermissionGuard — checks combine with AND', () => {
     expect(screen.queryByTestId('content')).not.toBeInTheDocument();
   });
 
-  it('passes the scope to every permission check', () => {
-    const hasPermission = vi.fn(() => true);
+  it('checks every code against the show: its club, then the show itself', () => {
+    const hasPermission = vi.fn(() => false);
     mockRBAC({ hasPermission });
-    const scope = { type: 'show', id: 's1' };
     render(
-      <PermissionGuard permission="a" requireAll={['b']} requireAny={['c']} scope={scope}>
+      <PermissionGuard
+        show={{ id: 's1', clubId: 'c1' }}
+        permission="dog:read"
+        requireAll={['dog:create']}
+        requireAny={['dog:update']}
+      >
         {content}
       </PermissionGuard>
     );
-    expect(hasPermission).toHaveBeenCalledWith('a', scope);
-    expect(hasPermission).toHaveBeenCalledWith('b', scope);
-    expect(hasPermission).toHaveBeenCalledWith('c', scope);
+    // Every lookup is denied, so each code is asked at both scopes, and never unscoped.
+    const club = { type: 'club', id: 'c1' };
+    const onShow = { type: 'show', id: 's1' };
+    expect(hasPermission.mock.calls).toEqual([
+      ['dog:read', club],
+      ['dog:read', onShow],
+      ['dog:create', club],
+      ['dog:create', onShow],
+      ['dog:update', club],
+      ['dog:update', onShow],
+    ]);
+    expect(screen.queryByTestId('content')).not.toBeInTheDocument();
   });
 
   it('renders nothing while loading when showFallback is false', () => {
     mockRBAC({ isLoading: true });
     const { container } = render(
-      <PermissionGuard permission="a" showFallback={false}>
+      <PermissionGuard permission="dog:read" showFallback={false}>
         {content}
       </PermissionGuard>
     );
@@ -396,5 +426,152 @@ describe('PermissionGuard — role expiry', () => {
       </IfRole>
     );
     expect(screen.queryByTestId('content')).not.toBeInTheDocument();
+  });
+});
+
+describe('PermissionGuard — a staff permission is checked against this show (MYK9-2634)', () => {
+  const content = <div data-testid="content">content</div>;
+  const SHOW = { id: 'show-x', clubId: 'club-x' };
+
+  /** Holds `registration:mark_payment` only at the given scope, as useRBAC answers it. */
+  function heldAt(scope: { type: string; id: string } | 'global') {
+    mockRBAC({
+      hasPermission: (perm, asked) =>
+        perm === 'registration:mark_payment' &&
+        (scope === 'global' || (asked?.type === scope.type && asked.id === scope.id)),
+    });
+  }
+
+  it('denies a code held only in ANOTHER club', () => {
+    heldAt({ type: 'club', id: 'club-y' });
+    render(
+      <PermissionGuard show={SHOW} permission="registration:mark_payment" showFallback={false}>
+        {content}
+      </PermissionGuard>
+    );
+    expect(screen.queryByTestId('content')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['in the show’s club', { type: 'club', id: 'club-x' }],
+    ['on the show itself', { type: 'show', id: 'show-x' }],
+    ['globally', 'global' as const],
+  ])('grants a code held %s', (_label, scope) => {
+    heldAt(scope);
+    render(
+      <PermissionGuard show={SHOW} permission="registration:mark_payment" showFallback={false}>
+        {content}
+      </PermissionGuard>
+    );
+    expect(screen.getByTestId('content')).toBeInTheDocument();
+  });
+
+  it('checks only the show itself while its club is still unknown', () => {
+    const hasPermission = vi.fn(() => false);
+    mockRBAC({ hasPermission });
+    render(
+      <PermissionGuard
+        show={{ id: 'show-x', clubId: undefined }}
+        permission="registration:mark_payment"
+        showFallback={false}
+      >
+        {content}
+      </PermissionGuard>
+    );
+    expect(hasPermission.mock.calls).toEqual([
+      ['registration:mark_payment', { type: 'show', id: 'show-x' }],
+    ]);
+  });
+
+  describe('a grant pinned to another show (R3-a open: fails closed)', () => {
+    const SISTER = { id: 'show-b', clubId: 'club-x' };
+
+    /** `role` pinned to show A of club-x, holding override_fees there. */
+    function pinnedToShowA(role: string, clubId: string | null = 'club-x') {
+      mockRBAC({
+        hasPermission: (perm, asked) =>
+          perm === 'registration:override_fees' && asked?.type === 'show' && asked.id === 'show-a',
+        userRoles: [
+          {
+            is_active: true,
+            expires_at: null,
+            role: { name: role },
+            scope_type: 'show',
+            scope_id: 'show-a',
+            club_id: clubId,
+          },
+        ],
+        userPermissions: [
+          {
+            permission_code: 'registration:override_fees',
+            role_name: role,
+            scope_type: 'show',
+            scope_id: 'show-a',
+          },
+        ],
+      });
+    }
+
+    function renderOn(show: { id: string; clubId: string | undefined }) {
+      return render(
+        <PermissionGuard show={show} permission="registration:override_fees" showFallback={false}>
+          {content}
+        </PermissionGuard>
+      );
+    }
+
+    it('counts on its own show', () => {
+      pinnedToShowA('club_admin');
+      renderOn({ id: 'show-a', clubId: 'club-x' });
+      expect(screen.getByTestId('content')).toBeInTheDocument();
+    });
+
+    it('does not count a pinned club admin’s code on a sister show of the same club', () => {
+      pinnedToShowA('club_admin');
+      renderOn(SISTER);
+      expect(screen.queryByTestId('content')).not.toBeInTheDocument();
+    });
+
+    it('does not carry it to a show of another club', () => {
+      pinnedToShowA('club_admin');
+      renderOn({ id: 'show-z', clubId: 'club-z' });
+      expect(screen.queryByTestId('content')).not.toBeInTheDocument();
+    });
+
+    it('does not count any other pinned role there either', () => {
+      pinnedToShowA('secretary');
+      renderOn(SISTER);
+      expect(screen.queryByTestId('content')).not.toBeInTheDocument();
+    });
+  });
+
+  it('does not compile a code widened to string without a show', () => {
+    mockRBAC({ hasPermission: () => true });
+    const fromProp: string = 'show:create';
+    const fromList: string[] = ['show:create'];
+    render(
+      <>
+        {/* @ts-expect-error MYK9-2634: a string could be a staff code. */}
+        <PermissionGuard permission={fromProp}>{content}</PermissionGuard>
+        {/* @ts-expect-error requireAll widened to string[]. */}
+        <PermissionGuard requireAll={fromList}>{content}</PermissionGuard>
+        {/* @ts-expect-error requireAny widened to string[]. */}
+        <PermissionGuard requireAny={fromList}>{content}</PermissionGuard>
+      </>
+    );
+  });
+
+  it('does not compile a staff permission without a show', () => {
+    mockRBAC({ hasPermission: () => true });
+    render(
+      <>
+        {/* @ts-expect-error MYK9-2634: a staff code needs the show it is checked against. */}
+        <PermissionGuard permission="registration:mark_payment">{content}</PermissionGuard>
+        {/* @ts-expect-error requireAny is a check too. */}
+        <PermissionGuard requireAny={['registration:override_fees']}>{content}</PermissionGuard>
+        {/* A non-staff code needs no show. */}
+        <PermissionGuard permission="show:create">{content}</PermissionGuard>
+      </>
+    );
   });
 });

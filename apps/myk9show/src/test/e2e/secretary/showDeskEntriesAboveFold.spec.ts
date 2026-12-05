@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { createClient } from '@supabase/supabase-js';
 import { installSharedStagingWriteGuard } from '../helpers/sharedStagingWriteGuard';
 import { signInAsSecretary } from '../helpers/testUsers';
 import { LIVE_SECRETARY_SHOW_ID } from '../uat/shared/seededShows';
@@ -22,6 +23,43 @@ import { LIVE_SECRETARY_SHOW_ID } from '../uat/shared/seededShows';
  */
 
 const CLASS_ID = 'dec1a55e-0000-0000-0000-000000000033';
+/**
+ * Midday in Chicago on the seeded Heartland show's start date. Each reseed moves that date
+ * (`CURRENT_DATE + 45` in supabase/seed-demo.sql), so it is read from the database, never pinned.
+ * Read-only, and only from a Supabase on this machine. 18:00 UTC is midday in Chicago in either
+ * offset, so the clock lands inside the show's first day.
+ */
+async function showDayClock(): Promise<Date> {
+  const url = process.env.VITE_SUPABASE_URL ?? '';
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY ?? '';
+  if (!url || !key) throw new Error('Needs VITE_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.');
+  if (!['127.0.0.1', 'localhost', '::1', '[::1]'].includes(new URL(url).hostname)) {
+    throw new Error('Refusing to read the show date from a non-local Supabase.');
+  }
+  const db = createClient(url, key, { auth: { persistSession: false } });
+  const { data, error } = await db
+    .from('shows')
+    .select('start_date')
+    .eq('id', LIVE_SECRETARY_SHOW_ID)
+    .single();
+  if (error || !data?.start_date) throw new Error(`Seeded show start date: ${error?.message}`);
+  return new Date(`${String(data.start_date).slice(0, 10)}T18:00:00Z`);
+}
+
+/**
+ * Show Desk on the seeded show's start date (MYK9-2775). Signed in with real time first, then the
+ * browser's clock moves to show day. The session is this test's own: a token refreshed under the
+ * moved clock must never reach the run's shared saved session (MYK9-1056).
+ */
+async function openClassOnShowDay(page: Page, viewport: { width: number; height: number }) {
+  await installSharedStagingWriteGuard(page);
+  await page.setViewportSize(viewport);
+  await signInAsSecretary(page, '/', { reuseSession: false });
+  // setSystemTime, not setFixedTime: the clock moves on, so the app's own timers still run.
+  await page.clock.setSystemTime(await showDayClock());
+  await page.goto(`/shows/${LIVE_SECRETARY_SHOW_ID}?focus=${CLASS_ID}`);
+  await expectClassOpen(page);
+}
 const CLASS_NAME = 'Exterior Excellent';
 // Three scored rows (Willow, Scout, Cooper) in the demo seed: their check-in is locked.
 const SCORED_CLASS_ID = 'dec1a55e-0000-0000-0000-000000000031';
@@ -45,6 +83,10 @@ async function openClass(
   await page.setViewportSize(viewport);
   await signInAsSecretary(page, '/');
   await page.goto(`/shows/${LIVE_SECRETARY_SHOW_ID}?focus=${classId}`);
+  await expectClassOpen(page, className);
+}
+
+async function expectClassOpen(page: Page, className = CLASS_NAME) {
   await expect(page.getByRole('heading', { level: 2, name: className })).toBeVisible({
     timeout: 60_000,
   });
@@ -84,7 +126,13 @@ for (const viewport of [
   test(`${viewport.width}x${viewport.height}: six entry rows show on load, no scrolling (MYK9-1989)`, async ({
     page,
   }) => {
-    await openClass(page, viewport);
+    // Measured on show day, as the secretary meets it (MYK9-2775): the browser's date is the
+    // seeded show's start date, so the pre-show publish list is one closed line after the class.
+    await openClassOnShowDay(page, viewport);
+    await expect(page.getByTestId('before-you-can-publish')).toHaveAttribute(
+      'data-collapsed',
+      'true'
+    );
     await expect(page.locator('[data-cockpit-layout]')).toHaveAttribute(
       'data-cockpit-layout',
       'split'
@@ -92,9 +140,12 @@ for (const viewport of [
     // No scrolling: the page is where it loaded.
     const firstRow = page.getByTestId('class-entry-row').first();
     await expect(firstRow).toBeInViewport();
-    const box = await firstRow.boundingBox();
-    expect(box, 'the first entry row has a box').not.toBeNull();
-    expect(box?.y ?? Number.POSITIVE_INFINITY).toBeLessThan(viewport.height / 2);
+    // Polled: a sync pass can replace the row element between two reads.
+    await expect
+      .poll(async () => (await firstRow.boundingBox())?.y ?? Number.POSITIVE_INFINITY, {
+        message: 'the first entry row starts in the upper half',
+      })
+      .toBeLessThan(viewport.height / 2);
 
     const rows = await measureRows(page);
     // Positive control: the class has far more entries than fit, so six is the window's answer.
@@ -108,12 +159,32 @@ for (const viewport of [
     await expect(page.getByRole('button', { name: 'Class settings' })).toHaveCount(0);
     await page.getByRole('button', { name: `Edit class ${CLASS_NAME}` }).click();
     const settings = page.getByTestId('class-live-settings');
-    await expect(settings).toBeVisible();
+    // A session of its own starts with a cold replica: Edit class may sync the trial's classes
+    // before it opens, so it gets the same cold-load allowance as the class itself.
+    await expect(settings).toBeVisible({ timeout: 60_000 });
     for (const label of ['Status', 'Judge', 'Scoring', 'Expected start']) {
       await expect(settings.getByText(label, { exact: true })).toBeVisible();
     }
   });
 }
+
+// MYK9-2775: on show day the publish list is one closed line that opens and closes in place.
+test('1280x800: on show day the publish list opens and closes in place (MYK9-2775)', async ({
+  page,
+}) => {
+  await openClassOnShowDay(page, { width: 1280, height: 800 });
+  const list = page.getByTestId('before-you-can-publish');
+  const summary = list.getByText('Before you publish: items to fix');
+  await expect(list).toHaveAttribute('data-collapsed', 'true');
+  await expect(list.getByText(/still needs:/)).toBeHidden();
+  await summary.click();
+  await expect(list.getByText(/still needs:/)).toBeVisible();
+  await summary.click();
+  await expect(list).toHaveAttribute('data-collapsed', 'true');
+  await expect(list.getByText(/still needs:/)).toBeHidden();
+  // It stayed on Show Desk: the class is still open beside it.
+  await expect(page.getByRole('heading', { level: 2, name: CLASS_NAME })).toBeVisible();
+});
 
 // MYK9-2379: the header is one line, so opening Requirements leaves the class panel its height.
 test('1280x720: with Requirements open the scroll area keeps most of the window (MYK9-2379)', async ({
@@ -193,6 +264,10 @@ test('1280x800: a locked check-in is a lock icon, so a scored row is one line ta
   await openClass(page, { width: 1280, height: 800 }, SCORED_CLASS_ID, SCORED_CLASS_NAME);
   const rows = page.getByTestId('class-entry-row');
   await expect(rows.first()).toBeAttached();
+  // The class is finished, so its scores lead and the entries sit closed below them (MYK9-2693).
+  const entries = page.getByTestId('finished-class-entries');
+  await entries.getByText('Entries and run order').click();
+  await expect(entries).toHaveAttribute('open', '');
   // From lg the lock icon shows and the words are sr-only, so they take no line under the control.
   await expect(rows.first().getByTestId('locked-reason-icon')).toBeVisible();
   await expect(rows.first().getByText(/status is locked/)).toHaveCSS('position', 'absolute');

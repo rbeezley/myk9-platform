@@ -103,7 +103,7 @@ describe('ReplicationSyncProvider: the failed-write notice on the real toaster (
 
     await clickAndLetSonnerExit('Try again');
 
-    expect(retryFailedMutationMock).toHaveBeenCalledWith('mut-notice-1');
+    expect(retryFailedMutationMock).toHaveBeenCalledWith('mut-notice-1', expect.any(AbortSignal));
     expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Discard' })).toBeEnabled();
   });

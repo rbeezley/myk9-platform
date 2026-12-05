@@ -19,6 +19,7 @@ import {
   IfAdmin,
   PermissionDebugger,
 } from '@/components/rbac/PermissionGuard';
+import type { GlobalPermission } from '@/components/rbac/showStaffPermissions';
 import { rbacService } from '@/services/rbac/RBACService';
 import { logger } from '@/services/LoggingService';
 import { notifications } from '@/lib/notifications';
@@ -481,7 +482,8 @@ export const RBACTestPage: React.FC = () => {
                       site admins). If you see a message saying "You should NOT see this", the guard
                       is leaking access.
                     </p>
-                    <PermissionGuard permission="nonexistent:permission">
+                    {/* Deliberately not a known code: the cast is the point of this negative test. */}
+                    <PermissionGuard permission={'nonexistent:permission' as GlobalPermission}>
                       <Alert variant="destructive">
                         <AlertDescription>You should NOT see this message</AlertDescription>
                       </Alert>

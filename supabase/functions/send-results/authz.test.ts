@@ -2,17 +2,15 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   assertSendResultsAuthorization,
-  callerRoleAuthorizesResults,
   deriveResultsAddresses,
-  SEND_RESULTS_CALLER_ROLE_SELECT,
   type SendResultsSupabaseClient,
 } from './authz';
+import { SHOW_RULE_CASES, showRuleClient } from '../_shared/testing/showStaffRule';
 
 function chain<T>(data: T, error: unknown = null) {
   const query = {
     select: vi.fn(() => query),
     eq: vi.fn(() => query),
-    or: vi.fn(() => query),
     maybeSingle: vi.fn(async () => ({ data, error })),
     then: undefined as never,
   };
@@ -21,67 +19,18 @@ function chain<T>(data: T, error: unknown = null) {
   return query;
 }
 
-// A `from` mock that answers shows / user_roles / people for the happy path.
+// A `from` mock that answers shows / people. Any user_roles read is a failure: the show rule
+// is the database's (MYK9-2633).
 function makeFrom(opts: {
   show: { id: string; club_id: string | null; secretary_email: string | null };
-  roles: unknown[];
   callerEmail?: string | null;
 }) {
   return vi.fn((table: string) => {
     if (table === 'shows') return chain(opts.show);
-    if (table === 'user_roles') return chain(opts.roles);
     if (table === 'people') return chain({ email: opts.callerEmail ?? null });
     throw new Error(`unexpected table ${table}`);
   });
 }
-
-describe('send-results authorization predicate', () => {
-  const show = { id: 'show-1', club_id: 'club-1' };
-
-  it('queries the denormalized user_roles auth_user_id role surface', () => {
-    expect(SEND_RESULTS_CALLER_ROLE_SELECT).toContain('auth_user_id');
-    expect(SEND_RESULTS_CALLER_ROLE_SELECT).toContain('roles!inner(name)');
-    expect(SEND_RESULTS_CALLER_ROLE_SELECT).not.toContain('people!inner');
-  });
-
-  it('denies a caller with no official role on the results show', () => {
-    expect(callerRoleAuthorizesResults({ club_id: null, roles: { name: 'exhibitor' } }, show)).toBe(
-      false
-    );
-    // A secretary scoped to a different club is not an official for this show.
-    expect(
-      callerRoleAuthorizesResults({ club_id: 'club-2', roles: { name: 'secretary' } }, show)
-    ).toBe(false);
-    // A club admin scoped to a different club is not an official for this show.
-    expect(
-      callerRoleAuthorizesResults({ club_id: 'club-2', roles: { name: 'club_admin' } }, show)
-    ).toBe(false);
-    // No role name at all fails closed.
-    expect(callerRoleAuthorizesResults({ club_id: 'club-1' }, show)).toBe(false);
-  });
-
-  it('allows site/platform admins, show-scoped secretaries, and the club admin', () => {
-    expect(
-      callerRoleAuthorizesResults({ club_id: null, roles: { name: 'site_admin' } }, show)
-    ).toBe(true);
-    expect(
-      callerRoleAuthorizesResults({ club_id: null, roles: { name: 'platform_admin' } }, show)
-    ).toBe(true);
-    expect(
-      callerRoleAuthorizesResults({ club_id: 'club-1', roles: { name: 'secretary' } }, show)
-    ).toBe(true);
-    expect(
-      callerRoleAuthorizesResults(
-        { show_id: 'show-1', club_id: 'club-2', roles: { name: 'trial_secretary' } },
-        show
-      )
-    ).toBe(true);
-    // club_admin scoped to the show's club is authorized — matches the route guard.
-    expect(
-      callerRoleAuthorizesResults({ club_id: 'club-1', roles: { name: 'club_admin' } }, show)
-    ).toBe(true);
-  });
-});
 
 describe('send-results address derivation', () => {
   it('derives cc/reply-to from the show record, ignoring body-supplied values', () => {
@@ -120,6 +69,45 @@ describe('send-results address derivation', () => {
 });
 
 describe('assertSendResultsAuthorization', () => {
+  const show = { id: 'show-1', club_id: 'club-1', secretary_email: 'sec@club.org' };
+
+  it.each(SHOW_RULE_CASES)(
+    "obeys the server's show rule for $who (allowed: $allowed)",
+    async ({ allowed }) => {
+      const callerClient = showRuleClient(allowed);
+      const result = assertSendResultsAuthorization({
+        supabase: {
+          from: makeFrom({ show, callerEmail: 'caller@club.org' }),
+        } as unknown as SendResultsSupabaseClient,
+        callerClient,
+        user: { id: 'caller' },
+        showId: 'show-1',
+      });
+
+      if (allowed) {
+        await expect(result).resolves.toEqual({ show, callerEmail: 'caller@club.org' });
+      } else {
+        await expect(result).rejects.toThrow('Forbidden: secretary or admin role required');
+      }
+      expect(callerClient.calls).toEqual([
+        { fn: 'can_manage_show', args: { check_show_id: 'show-1' } },
+      ]);
+    }
+  );
+
+  it('fails closed when the show rule cannot be checked', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await expect(
+      assertSendResultsAuthorization({
+        supabase: { from: makeFrom({ show }) } as unknown as SendResultsSupabaseClient,
+        callerClient: showRuleClient({ error: { message: 'down' } }),
+        user: { id: 'caller' },
+        showId: 'show-1',
+      })
+    ).rejects.toThrow('Failed to verify results authorization');
+    spy.mockRestore();
+  });
+
   it('reads and returns the show club is_demo flag for the test-club refusal', async () => {
     const showQuery = chain({
       id: 'show-1',
@@ -127,15 +115,11 @@ describe('assertSendResultsAuthorization', () => {
       secretary_email: null,
       clubs: { is_demo: true },
     });
-    const from = vi.fn((table: string) => {
-      if (table === 'shows') return showQuery;
-      if (table === 'user_roles')
-        return chain([{ club_id: 'club-1', roles: { name: 'secretary' } }]);
-      return chain({ email: null });
-    });
+    const from = vi.fn((table: string) => (table === 'shows' ? showQuery : chain({ email: null })));
 
     const result = await assertSendResultsAuthorization({
       supabase: { from } as unknown as SendResultsSupabaseClient,
+      callerClient: showRuleClient(true),
       user: { id: 'sec-user' },
       showId: 'show-1',
     });
@@ -144,88 +128,29 @@ describe('assertSendResultsAuthorization', () => {
     expect(result.show.clubs).toEqual({ is_demo: true });
   });
 
-  it('denies a non-official caller before Resend can be invoked', async () => {
-    const from = makeFrom({
-      show: { id: 'show-1', club_id: 'club-1', secretary_email: 'sec@club.org' },
-      roles: [],
-    });
-
+  it('returns 404 for an unknown show without asking the rule', async () => {
+    const callerClient = showRuleClient(true);
     await expect(
       assertSendResultsAuthorization({
-        supabase: { from } as unknown as SendResultsSupabaseClient,
-        user: { id: 'exhibitor-user' },
-        showId: 'show-1',
+        supabase: {
+          from: vi.fn(() => chain(null)),
+        } as unknown as SendResultsSupabaseClient,
+        callerClient,
+        user: { id: 'caller' },
+        showId: 'missing',
       })
-    ).rejects.toThrow('Forbidden: secretary or admin role required');
-  });
-
-  it('allows a secretary of the show and returns the show + caller email', async () => {
-    const from = makeFrom({
-      show: { id: 'show-1', club_id: 'club-1', secretary_email: 'sec@club.org' },
-      roles: [{ club_id: 'club-1', roles: { name: 'secretary' } }],
-      callerEmail: 'secretary@club.org',
-    });
-
-    await expect(
-      assertSendResultsAuthorization({
-        supabase: { from } as unknown as SendResultsSupabaseClient,
-        user: { id: 'secretary-user' },
-        showId: 'show-1',
-      })
-    ).resolves.toEqual({
-      show: { id: 'show-1', club_id: 'club-1', secretary_email: 'sec@club.org' },
-      callerEmail: 'secretary@club.org',
-    });
-  });
-
-  it('allows a club admin scoped to the show club', async () => {
-    const from = makeFrom({
-      show: { id: 'show-1', club_id: 'club-1', secretary_email: null },
-      roles: [{ club_id: 'club-1', roles: { name: 'club_admin' } }],
-      callerEmail: 'admin@club.org',
-    });
-
-    await expect(
-      assertSendResultsAuthorization({
-        supabase: { from } as unknown as SendResultsSupabaseClient,
-        user: { id: 'club-admin-user' },
-        showId: 'show-1',
-      })
-    ).resolves.toEqual({
-      show: { id: 'show-1', club_id: 'club-1', secretary_email: null },
-      callerEmail: 'admin@club.org',
-    });
+    ).rejects.toThrow('Show not found');
+    expect(callerClient.calls).toEqual([]);
   });
 
   it('rejects an unauthenticated caller (fail closed)', async () => {
     await expect(
       assertSendResultsAuthorization({
         supabase: { from: vi.fn() } as unknown as SendResultsSupabaseClient,
+        callerClient: showRuleClient(true),
         user: undefined,
         showId: 'show-1',
       })
     ).rejects.toThrow('Unauthorized');
-  });
-
-  it('excludes expired role assignments from the authorization query', async () => {
-    const userRolesQuery = chain([{ club_id: 'club-1', roles: { name: 'secretary' } }]);
-    const from = vi.fn((table: string) => {
-      if (table === 'shows') {
-        return chain({ id: 'show-1', club_id: 'club-1', secretary_email: 'sec@club.org' });
-      }
-      if (table === 'user_roles') return userRolesQuery;
-      if (table === 'people') return chain({ email: 'secretary@club.org' });
-      throw new Error(`unexpected table ${table}`);
-    });
-
-    await assertSendResultsAuthorization({
-      supabase: { from } as unknown as SendResultsSupabaseClient,
-      user: { id: 'secretary-user' },
-      showId: 'show-1',
-    });
-
-    // A role can stay is_active=true past its expiry — the query must also
-    // filter on expires_at so a former temporary official cannot submit results.
-    expect(userRolesQuery.or).toHaveBeenCalledWith('expires_at.is.null,expires_at.gt.now()');
   });
 });

@@ -14745,6 +14745,10 @@ export type Database = {
           snapshot_missing_count: number
         }[]
       }
+      financial_report_forms: {
+        Args: { p_show_id: string }
+        Returns: Json
+      }
       find_live_club_by_normalized_name: {
         Args: { p_exclude_id?: string; p_name: string }
         Returns: {
@@ -16189,6 +16193,10 @@ export type Database = {
       replace_role_permission_codes: {
         Args: { p_codes: string[]; p_role_id: string }
         Returns: string[]
+      }
+      replace_show_committee: {
+        Args: { p_from_club?: boolean; p_members: Json; p_show_id: string }
+        Returns: number
       }
       report_show_day_problem: {
         Args: { p_kind: string; p_show_id?: string }

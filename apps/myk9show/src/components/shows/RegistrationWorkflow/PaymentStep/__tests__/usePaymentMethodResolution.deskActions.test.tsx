@@ -3,8 +3,8 @@ import { renderHook } from '@/test/utils/testUtils';
 import { ScopeType, UserRole } from '@/types/auth-types';
 
 /**
- * MYK9-1875: who is offered the desk payment actions ("Paid by cash or check", "Make
- * free", "Free entry"). The server accepts them only from this show's officials
+ * MYK9-1875: who is offered the desk payment actions ("Secretary Payment", "Group/Club
+ * Payment", "Free entry"). The server accepts them only from this show's officials
  * (`v_is_official` in submit_show_entries), so a global role is not enough: a club A
  * secretary entering a dog at a club B show must not be offered them.
  */
@@ -197,14 +197,14 @@ describe('usePaymentMethodResolution canRecordDeskPayment, mixed roles', () => {
     vi.clearAllMocks();
   });
 
-  // The server checks office-manager authority on THIS show and has_role('secretary')
-  // with no club, so this person is accepted there and must be offered the choices here.
-  it("is offered to a club admin of the show's club who is a secretary at another club", () => {
+  // MYK9-2632: the server records money only for a secretary of THIS show's club
+  // (public.is_show_operator), so this person is refused there and is not offered it here.
+  it("is not offered to a club admin of the show's club who is a secretary at another club", () => {
     const result = setup({
       roles: [UserRole.CLUB_ADMIN, UserRole.SECRETARY],
       scopes: [scope(UserRole.CLUB_ADMIN, CLUB_B), scope(UserRole.SECRETARY, CLUB_A)],
     });
-    expect(result.canRecordDeskPayment).toBe(true);
+    expect(result.canRecordDeskPayment).toBe(false);
     // Junior fee eligibility keeps its own club-scoped rule.
     expect(result.canChargeJuniorFee).toBe(false);
   });

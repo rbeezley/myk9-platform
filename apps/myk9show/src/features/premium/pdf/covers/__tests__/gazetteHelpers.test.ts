@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   buildJudgeStrip,
+  clubAtSentenceStart,
   composeFallbackArticle,
   extractCityState,
   JUDGES_STRIP_MAX,
@@ -97,5 +98,19 @@ describe('composeFallbackArticle', () => {
     const out = composeFallbackArticle('', '', '', 'Mar 1–2');
     expect(out).toContain('The host club');
     expect(out).toContain('an upcoming scent work trial');
+  });
+
+  it('capitalizes only the fallback, never a club name as registered (MYK9-2635)', () => {
+    expect(composeFallbackArticle('the host club', 'Trial', '', 'Mar 1')).toMatch(
+      /^The host club /
+    );
+    expect(composeFallbackArticle('myK9 Club', 'Trial', '', 'Mar 1')).toMatch(/^myK9 Club /);
+    expect(clubAtSentenceStart('myK9 Club')).toBe('myK9 Club');
+  });
+
+  it('says no "at Venue to be announced" in the article', () => {
+    expect(
+      composeFallbackArticle('Club X', 'Trial', 'Venue to be announced', 'Mar 1')
+    ).not.toContain(' at ');
   });
 });

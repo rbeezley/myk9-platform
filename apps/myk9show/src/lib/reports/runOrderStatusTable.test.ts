@@ -13,6 +13,7 @@ import {
   runStatusDisplay,
 } from '@/features/show-map/cockpit/cockpitClassEntries';
 import { tvNextUp } from '@/pages/TVDisplay/tvNextUp';
+import { groupEntriesByClass } from '@/services/database/tv-display/mappers';
 import type { TVEntry } from '@/pages/TVDisplay/types';
 import type { DbClass, DbEntry, DbTrial } from '@/types/database-mappings';
 import type { Show } from '@/types/show-types';
@@ -205,16 +206,18 @@ describe('one run-order rule on every surface (MYK9-2630)', () => {
         runOrder: row.runOrder,
       })) as ReportEntry[]
     ).map(entry => entry.armband);
-    const tv = tvNextUp(
-      RUNNERS.map(row => ({
-        id: `entry-${row.armband}`,
-        armband: String(row.armband),
-        runOrder: row.runOrder,
-        isInRing: false,
-        isScored: false,
-      })) as TVEntry[],
-      RUNNERS.length
-    ).map(entry => entry.armband);
+    // The board's own path: the data layer groups and orders a class, the card takes the next few.
+    const tvRows = RUNNERS.map(row => ({
+      id: `entry-${row.armband}`,
+      armband: String(row.armband),
+      runOrder: row.runOrder,
+      isInRing: false,
+      isScored: false,
+    })) as TVEntry[];
+    const tvClass =
+      groupEntriesByClass(tvRows, new Map(tvRows.map(row => [row.id, 'class-1']))).get('class-1') ??
+      [];
+    const tv = tvNextUp(tvClass, RUNNERS.length).map(entry => entry.armband);
     const queue = RUNNERS.map((row): RunQueueEntry => ({
       id: `entry-${row.armband}`,
       armband: row.armband,

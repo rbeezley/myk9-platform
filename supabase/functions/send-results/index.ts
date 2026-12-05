@@ -2,6 +2,7 @@
 
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 
+import { createCallerClient } from '../_shared/http/callerClient.ts';
 import { handle } from '../_shared/http/handler.ts';
 import { MYK9SHOW_ORIGINS } from '../_shared/http/cors.ts';
 import { HttpError } from '../_shared/http/responses.ts';
@@ -14,13 +15,7 @@ import {
   type SendResultsSupabaseClient,
 } from './authz.ts';
 import { refuseTestClubSend, type TestClubLogClient } from './testClub.ts';
-
-// Server-side map: organization:sportType → submission email
-// Client cannot override this — prevents email redirection abuse.
-const SUBMISSION_EMAILS: Record<string, string> = {
-  // AKC electronic scent work results submission address, confirmed 2026-07-13.
-  'AKC:scent_work': 'eresults@akc.org',
-};
+import { SUBMISSION_EMAILS } from './submissionEmails.ts';
 
 const FROM_EMAIL = 'myK9Show <results@myk9show.com>';
 
@@ -46,7 +41,7 @@ interface SendResultsPayload {
 
 handle<SendResultsPayload>(
   { auth: 'jwt', origins: MYK9SHOW_ORIGINS },
-  async ({ body, user, supabase }) => {
+  async ({ req, body, user, supabase }) => {
     const { xml, filename, organization, sportType, showId } = body;
 
     if (!xml || !filename || !organization || !sportType || !showId) {
@@ -69,6 +64,7 @@ handle<SendResultsPayload>(
     // follow-up and intentionally out of scope for this authz remediation.
     const { show, callerEmail } = await assertSendResultsAuthorization({
       supabase: supabase as unknown as SendResultsSupabaseClient,
+      callerClient: createCallerClient(req),
       user,
       showId,
     });

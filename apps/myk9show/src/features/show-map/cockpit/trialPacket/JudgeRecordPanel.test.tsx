@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { onlineManager } from '@tanstack/react-query';
 
 import type { ResultsClassRow } from '@/features/results-tab/buildResultsClassRows';
-import { act, render, screen, waitFor } from '@/test/utils/testUtils';
+import { act, cleanup, render, screen, waitFor } from '@/test/utils/testUtils';
 
 const mocks = vi.hoisted(() => ({
   printIframeAndWait: vi.fn(),
@@ -242,7 +242,7 @@ describe("judge's record panel", () => {
     renderPanel([row('a', 'Pat')]);
 
     expect(await screen.findByText(/did not arrive/)).toHaveTextContent(
-      'The email to pat@example.com did not arrive. The email provider is blocking this address after earlier bounces, so sending it again will not reach the judge. Correct the address, or pass it on another way. Save the PDF and pass it on.'
+      'The email to pat@example.com did not arrive. The email provider is blocking this address, so sending it again will not reach the judge. Correct the address, or pass it on another way. Save the PDF and pass it on.'
     );
     expect(screen.queryByText(/Emailed on/)).toBeNull();
     expect(screen.queryByText(/only if the judge lost it/)).toBeNull();
@@ -250,6 +250,101 @@ describe("judge's record panel", () => {
     expect(
       await screen.findByRole('button', { name: 'Email the judge their record' })
     ).toBeInTheDocument();
+  });
+
+  it('says an old unanswered send is unconfirmed, without the lost-copy advice (MYK9-2737)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      vi.setSystemTime(new Date('2026-12-07T19:30:00Z'));
+      mocks.previewJudgeRecipient.mockResolvedValue({
+        judgeName: 'Pat',
+        email: 'pat@example.com',
+        reason: null,
+        lastSentAt: '2026-12-07T19:05:00.000Z',
+        lastSentTo: 'pat@example.com',
+        latestAttempt: {
+          at: '2026-12-07T19:05:00.000Z',
+          to: 'pat@example.com',
+          status: 'sent',
+          error: null,
+        },
+      });
+      renderPanel([row('a', 'Pat')]);
+
+      expect(await screen.findByText(/have not heard whether it arrived/)).toBeInTheDocument();
+      expect(screen.queryByText(/only if the judge lost it/)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps an unconfirmed send visible after the judge email is cleared or changed (MYK9-2737)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      vi.setSystemTime(new Date('2026-12-07T19:30:00Z'));
+      const sent = {
+        at: '2026-12-07T19:05:00.000Z',
+        to: 'old@example.com',
+        status: 'sent',
+        error: null,
+      };
+      mocks.previewJudgeRecipient.mockResolvedValue({
+        judgeName: 'Pat',
+        email: null,
+        reason: 'no_email',
+        lastSentAt: sent.at,
+        lastSentTo: 'old@example.com',
+        latestAttempt: sent,
+      });
+      renderPanel([row('a', 'Pat')]);
+      expect(await screen.findByText(/have not heard whether it arrived/)).toHaveTextContent(
+        'old@example.com'
+      );
+      expect(screen.getByText(/no email on file for the judge now/)).toBeInTheDocument();
+      cleanup();
+
+      mocks.previewJudgeRecipient.mockResolvedValue({
+        judgeName: 'Pat',
+        email: 'new@example.com',
+        reason: null,
+        lastSentAt: sent.at,
+        lastSentTo: 'old@example.com',
+        latestAttempt: sent,
+      });
+      renderPanel([row('a', 'Pat')]);
+      expect(await screen.findByText(/Send again goes there/)).toHaveTextContent('new@example.com');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('says a removed assignment is not a missing email for an unconfirmed send (MYK9-2737)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      vi.setSystemTime(new Date('2026-12-07T19:30:00Z'));
+      const sent = {
+        at: '2026-12-07T19:05:00.000Z',
+        to: 'pat@example.com',
+        status: 'sent',
+        error: null,
+      };
+      mocks.previewJudgeRecipient.mockResolvedValue({
+        judgeName: 'Pat',
+        email: null,
+        reason: 'not_assigned',
+        lastSentAt: sent.at,
+        lastSentTo: 'pat@example.com',
+        latestAttempt: sent,
+      });
+      renderPanel([row('a', 'Pat')]);
+
+      expect(await screen.findByText(/have not heard whether it arrived/)).toHaveTextContent(
+        'no longer assigned to this day'
+      );
+      expect(screen.queryByText(/no email on file/)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('asks the server again after a send, so a refusal shows without reopening the dialog', async () => {

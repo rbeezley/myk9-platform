@@ -50,7 +50,8 @@ export function useMagazineLandingData(
   return useMemo(
     () => ({
       ...shared,
-      monogramLetters: deriveMonogram(shared.clubName),
+      // MYK9-2635: no initials from the "the host club" fallback.
+      monogramLetters: deriveMonogram(shared.clubKnown === false ? '' : shared.clubName),
       trials: shared.trials.map(trial => ({
         ...trial,
         ...(trial.judgeName ? { judge: trial.judgeName } : {}),

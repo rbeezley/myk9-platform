@@ -29,21 +29,8 @@ vi.mock('@/services/database/club-memberships/committee', () => ({
           : backend.club
     )
   ),
-  copyClubCommitteeToShow: vi.fn(() => {
-    backend.own = backend.club.map((name, i) => ({
-      id: `s-${i}`,
-      personId: null,
-      name,
-      sortOrder: i,
-    }));
-    return Promise.resolve();
-  }),
-  clearShowCommittee: vi.fn(() => {
-    backend.own = [];
-    return Promise.resolve();
-  }),
+  replaceShowCommittee: vi.fn(),
   addCommitteeMember: vi.fn(),
-  setCommitteeSortOrders: vi.fn(),
   removeCommitteeMember: vi.fn((_scope: unknown, id: string) => {
     backend.own = backend.own.filter(m => m.id !== id);
     return Promise.resolve();
@@ -66,11 +53,9 @@ function Editor() {
 
 /** No committee write ran: every change here is a draft until Save Changes (MYK9-2642). */
 function expectNothingWritten() {
-  expect(committeeService.copyClubCommitteeToShow).not.toHaveBeenCalled();
-  expect(committeeService.clearShowCommittee).not.toHaveBeenCalled();
+  expect(committeeService.replaceShowCommittee).not.toHaveBeenCalled();
   expect(committeeService.addCommitteeMember).not.toHaveBeenCalled();
   expect(committeeService.removeCommitteeMember).not.toHaveBeenCalled();
-  expect(committeeService.setCommitteeSortOrders).not.toHaveBeenCalled();
   expect(committeeService.moveCommitteeMember).not.toHaveBeenCalled();
 }
 

@@ -44,6 +44,13 @@ export const showToFormData = (show: Partial<Show>): ShowEditFormData => {
     startDate: show.startDate || '',
     endDate: show.endDate || '',
     location: show.location || '',
+    savedVenue: {
+      venueName: show.venueName ?? null,
+      address: show.address ?? null,
+      city: show.city ?? null,
+      state: show.state ?? null,
+      zipCode: show.zipCode ?? null,
+    },
     entryOpenDate: show.entryOpenDate || '',
     entryCloseDate: show.entryCloseDate || '',
     // MYK9-2679: the stored times, `HH:MM` (the column default when this copy never read one).

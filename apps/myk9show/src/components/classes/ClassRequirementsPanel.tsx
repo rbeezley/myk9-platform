@@ -4,7 +4,12 @@ import { SlideOverPanel } from '@/components/panels/SlideOverPanel';
 import { Badge } from '@/components/ui/badge';
 import { useClassRequirements, type ClassRequirements } from '@/hooks/queries/useClassRequirements';
 import { getRegistrySportName, getSearchAreaSize } from '@/features/registries';
-import { cn } from '@/lib/utils';
+import { ClassTimeCard } from '@/features/at-show/slots/ClassTimeCard';
+import { useLiveClasses } from '@/features/at-show/useLiveClasses';
+import { usePerAreaMaxTimes } from '@/features/at-show/usePerAreaMaxTimes';
+import { isRuleCurrent } from '@/services/replication/resolveClassTimeLimitRules';
+import { hasNoThirtySecondWarning } from './hasNoThirtySecondWarning';
+import { RequirementCard } from './RequirementCard';
 
 interface ClassRequirementsPanelProps {
   open: boolean;
@@ -12,6 +17,16 @@ interface ClassRequirementsPanelProps {
   organization: string | null;
   element: string;
   level: string;
+  /**
+   * The class, read live from this device's replica: its Time Limit card then shows the time the
+   * class runs with (MYK9-2429), as Ringside and Show Desk do. Pass it only for an account session
+   * (a guest never reads the device's stores). The shared card shows only once this device holds
+   * the class's current rule and knows its scoresheet; until then, and without it, the card shows
+   * the rulebook's time as before. The two sources are never mixed in one card.
+   */
+  classId?: string | undefined;
+  /** The show's zone, for when the max time was set. */
+  timeZone?: string | undefined;
 }
 
 /** Icon color mappings for requirement cards. */
@@ -23,44 +38,6 @@ const iconColors = {
   purple: 'bg-purple-500/15 text-purple-500',
   slate: 'bg-slate-500/15 text-slate-500',
 } as const;
-
-interface RequirementCardProps {
-  icon: React.ReactNode;
-  colorClass: string;
-  label: string;
-  value: string | number;
-  subtitle?: string | undefined;
-}
-
-export function RequirementCard({
-  icon,
-  colorClass,
-  label,
-  value,
-  subtitle,
-}: RequirementCardProps) {
-  return (
-    <div className="rounded-lg border bg-card p-3 flex items-start gap-3">
-      <div
-        className={cn(
-          'flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-lg',
-          colorClass
-        )}
-      >
-        {icon}
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
-        <p className="text-lg font-semibold leading-tight">{value}</p>
-        {subtitle && <p className="text-sm text-muted-foreground">{subtitle}</p>}
-      </div>
-    </div>
-  );
-}
-
-export function hasNoThirtySecondWarning(req: ClassRequirements): boolean {
-  return req.thirty_second_warning === false;
-}
 
 function buildTimeSubtitle(req: ClassRequirements): string | undefined {
   const parts = [
@@ -205,13 +182,36 @@ export const ClassRequirementsPanel: React.FC<ClassRequirementsPanelProps> = ({
   organization,
   element,
   level,
+  classId,
+  timeZone,
 }) => {
-  const { requirements, isLoading } = useClassRequirements({
+  const { requirements, isLoading: rulesLoading } = useClassRequirements({
     organization,
     element,
     level,
     enabled: open,
   });
+  const live = useLiveClasses(classId ? [classId] : [], open && !!classId);
+  const cls = live?.[0] ?? null;
+  // Per-area times follow the class's scoresheet, as Ringside's do (AKC Scent Work, ASCA).
+  const perArea = usePerAreaMaxTimes(
+    cls?.trialId,
+    cls?.name,
+    open && !!cls,
+    0,
+    cls ? (cls.areaCount ?? 1) : undefined
+  );
+  // The time card is local: it shows as soon as the replica answers, without the rulebook.
+  const timeCard =
+    cls && isRuleCurrent(cls.timeLimitRule, cls) && perArea.status === 'ready' ? (
+      <ClassTimeCard
+        cls={cls}
+        registry={organization ?? ''}
+        perAreaTimes={perArea.perArea}
+        timeZone={timeZone}
+      />
+    ) : undefined;
+  const isLoading = (!!classId && live === null) || (rulesLoading && !timeCard);
 
   const headerActions = (
     <div className="flex items-center gap-1.5">
@@ -253,7 +253,12 @@ export const ClassRequirementsPanel: React.FC<ClassRequirementsPanelProps> = ({
             ))}
           </div>
         </div>
-      ) : !requirements || !hasAnyDisplayableData(requirements) ? (
+      ) : timeCard && !requirements ? (
+        <div className="space-y-3 p-6">
+          {timeCard}
+          {rulesLoading && <p className="text-sm text-muted-foreground">Loading requirements...</p>}
+        </div>
+      ) : !requirements || (!timeCard && !hasAnyDisplayableData(requirements)) ? (
         <div className="flex flex-col items-center justify-center gap-3 px-6 py-12 text-center">
           <Layers className="h-10 w-10 text-muted-foreground/50" />
           <p className="text-sm text-muted-foreground">
@@ -261,7 +266,7 @@ export const ClassRequirementsPanel: React.FC<ClassRequirementsPanelProps> = ({
           </p>
         </div>
       ) : (
-        <ClassRequirementsCards requirements={requirements} />
+        <ClassRequirementsCards requirements={requirements} leading={timeCard} />
       )}
     </SlideOverPanel>
   );

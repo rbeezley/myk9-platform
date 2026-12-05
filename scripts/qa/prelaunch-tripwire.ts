@@ -45,7 +45,7 @@ export interface Approvals {
 export interface TripwireFacts {
   /** platform_settings.stripe_livemode; null when unreadable. */
   livemode: boolean | null;
-  /** Every public.clubs id, soft-deleted included; null when unreadable. */
+  /** Every live public.clubs id (deleted_at is null, MYK9-2767); null when unreadable. */
   clubIds: string[] | null;
   /** Versions on main absent from schema_migrations; null when unreadable, undefined when not checked. */
   unappliedMigrations?: string[] | null;
@@ -247,7 +247,9 @@ export function runTripwire(options: RunOptions): TripwireResult {
     : 'f';
   const livemode =
     live === null ? null : live.trim() === 't' ? true : live.trim() === 'f' ? false : null;
-  const clubs = approvals?.active ? query('select id from public.clubs;') : '';
+  const clubs = approvals?.active
+    ? query('select id from public.clubs where deleted_at is null;')
+    : '';
   const clubIds =
     clubs === null
       ? null

@@ -62,7 +62,7 @@ export function PosterFooter({
               marginBottom: 12,
             }}
           >
-            {(clubName || 'Kennel Club').toUpperCase()}
+            {clubName.toUpperCase()}
             <span style={{ color: posterColors.red }}>.</span>
           </div>
           {subline && (
@@ -141,7 +141,7 @@ export function PosterFooter({
         }}
       >
         <span>
-          © {new Date().getFullYear()} {(clubName || 'BCKC').toUpperCase()}
+          © {new Date().getFullYear()} {clubName.toUpperCase()}
         </span>
         <span>PUBLISHED VIA myK9Show</span>
       </div>

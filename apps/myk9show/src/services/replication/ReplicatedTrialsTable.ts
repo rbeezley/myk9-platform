@@ -79,10 +79,11 @@ export interface ReplicatedTrial {
 /**
  * MYK9-2450: DB columns only a deliberate act writes (close-out, reopen, a secretary setting the
  * status or the actual times, or flipping the stale-class switch, MYK9-2499), paired with the
- * `ReplicatedTrial` key a caller sets to change them. An UPDATE sends one only when its caller
- * set that key, so an unrelated edit from a device holding an old copy (a rename after another
- * device closed the show or turned the switch off) cannot put the old value back. Same shape as
- * classes (`SERVER_OWNED_CLASS_COLUMNS`); replaces the single-column strip from MYK9-2431.
+ * `ReplicatedTrial` key a caller sets to change them. Since MYK9-2636 `updateTrial` sends only
+ * the columns its edit changes (the replication core's `writeAndQueueUpdate`), so this list no
+ * longer guards what an edit sends. It serves the rebase path only: `rebuildUpdatePayload` leaves
+ * these out so a queued deliberate change keeps its queued value, and a queue written before
+ * explicit keys existed drains without them. Same shape as classes (`SERVER_OWNED_CLASS_COLUMNS`).
  */
 const SERVER_OWNED_TRIAL_COLUMNS: ReadonlyArray<readonly [string, keyof ReplicatedTrial]> = [
   ['status', 'status'],
@@ -95,18 +96,6 @@ const SERVER_OWNED_TRIAL_COLUMNS: ReadonlyArray<readonly [string, keyof Replicat
 const LEGACY_OMITTED_TRIAL_KEYS_SERVER_WINS: readonly string[] = SERVER_OWNED_TRIAL_COLUMNS.map(
   ([dbKey]) => dbKey
 );
-
-/** Drop each server-owned column from an UPDATE payload unless the caller set its source key. */
-export function stripUnsetServerOwnedTrialKeys(
-  payload: Record<string, unknown>,
-  updates: Partial<ReplicatedTrial>
-): Record<string, unknown> {
-  const next = { ...payload };
-  for (const [dbKey, sourceKey] of SERVER_OWNED_TRIAL_COLUMNS) {
-    if (!(sourceKey in updates)) delete next[dbKey];
-  }
-  return next;
-}
 
 function statusBeforeCloseFromRow(row: object): Pick<ReplicatedTrial, 'statusBeforeClose'> {
   if (!('status_before_close' in row)) return {};
@@ -454,17 +443,19 @@ export class ReplicatedTrialsTable extends ReplicatedTable<ReplicatedTrial> {
       _syncStatus: 'pending',
     };
 
-    // MYK9-2450: the merge above carries this device's cached status, actual times and close
-    // record. Unless the caller set one, leave the server's value alone: a stale copy would
-    // reopen a trial another device closed, or wipe what close recorded. Same rule as classes
-    // (stripUnsetServerOwnedKeys) and shows (stripUnsetCloseRecordColumns).
-    const payload = stripUnsetServerOwnedTrialKeys(this.toSupabaseRow(updatedTrial), updates);
-
-    const { mutationId } = await this.writeAndQueue(trialId, updatedTrial, {
-      operation: 'UPDATE',
-      payload,
-      dependsOn: dependsOn && dependsOn.length > 0 ? dependsOn : undefined,
-    });
+    // MYK9-2636 (was MYK9-2450's deny-list): the merge above carries this device's cached
+    // status, actual times and close record. The core sends only what this edit changes, so a
+    // stale copy cannot reopen a trial another device closed, or wipe what close recorded.
+    const { mutationId } = await this.writeAndQueueUpdate(
+      trialId,
+      {
+        before: currentTrial,
+        updates,
+        after: updatedTrial,
+        toRow: trial => this.toSupabaseRow(trial),
+      },
+      { dependsOn: dependsOn && dependsOn.length > 0 ? dependsOn : undefined }
+    );
     this._lastMutationId = mutationId;
     logger.log(`[${this.getTableName()}] Updated trial ${trialId}`);
     return mutationId;

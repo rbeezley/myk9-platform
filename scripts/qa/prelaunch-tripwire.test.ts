@@ -125,6 +125,16 @@ describe('runTripwire (the CLI core)', () => {
     return { approvalsPath, command, calls, psqlEnvs, run };
   }
 
+  it('reads only live clubs: a removed (soft-deleted) club never stops it (MYK9-2767)', () => {
+    const { approvalsPath, run, calls } = setup();
+    writeFileSync(approvalsPath, block('ACTIVE'));
+    expect(run().code).toBe(0);
+    const clubQuery = calls.find(
+      c => c[0] === 'psql' && (c[c.length - 1] ?? '').includes('public.clubs')
+    );
+    expect(clubQuery?.[clubQuery.length - 1]).toMatch(/where\s+deleted_at\s+is\s+null/i);
+  });
+
   it('re-reads the approvals file on every run', () => {
     const { approvalsPath, run } = setup();
     writeFileSync(approvalsPath, block('ACTIVE'));

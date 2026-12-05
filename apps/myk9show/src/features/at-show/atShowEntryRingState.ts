@@ -1,8 +1,5 @@
 import type { EntryStatus } from '@myk9/core';
 import type { NotRunningReason } from '@myk9/ringside/run-queue';
-// The run-queue subpath, not replicatedRunQueue, which would pull the ringside UI barrel into
-// the entry chunk (entryChunkSplit.test.ts).
-import { notRunningReasonOf } from '@myk9/ringside/run-queue';
 import { toRunOrderRow } from '../../../../../supabase/functions/_shared/runOrder';
 import { isAwaitingApproval, isNonRunningEntry } from '@/features/_shared/entryAccounting';
 import type { ReplicatedEntry } from '@/services/replication/ReplicatedEntriesTable';
@@ -56,7 +53,9 @@ export function ringsideEntryRingState(re: ReplicatedEntry): {
   const inRing = queue.inRing;
   const status: EntryStatus = ringStatusWord(checkinStatus, notRunning, queue) as EntryStatus;
   const awaitingApproval = isAwaitingApproval({ entryStatus: lifecycleStatus });
-  const notRunningReason = notRunningReasonOf(lifecycleStatus, checkinStatus);
+  // The shared row's word, so a recorded Absent result reads Absent here as on Show Desk and paper
+  // (Codex review of e564b364b); `moved` keeps its own label, as `notRunningReasonOf` orders it.
+  const notRunningReason = ringsideNotRunningReason(queue.notRunning, lifecycleStatus);
   return {
     status,
     inRing,
@@ -66,6 +65,15 @@ export function ringsideEntryRingState(re: ReplicatedEntry): {
     notRunningReason,
     awaitingApproval,
   };
+}
+
+function ringsideNotRunningReason(
+  shared: string | null,
+  lifecycleStatus: string | undefined
+): NotRunningReason | undefined {
+  if (shared === 'withdrawn' || shared === 'absent') return shared;
+  if (lifecycleStatus === 'moved') return 'moved';
+  return shared === 'pulled' ? 'pulled' : undefined;
 }
 
 /**

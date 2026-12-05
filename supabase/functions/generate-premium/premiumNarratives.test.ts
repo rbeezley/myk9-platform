@@ -59,7 +59,7 @@ const show: NarrativeShowRow = {
 describe('buildPremiumNarratives (MYK9-2055)', () => {
   it('builds Show Hours from dates, venue and start times, in schedule order', () => {
     expect(buildPremiumNarratives(show).showHours).toBe(
-      'Fall Specialty runs March 3, 2027 to March 4, 2027 at Riverside Arena, Tulsa, OK. ' +
+      'Fall Specialty runs March 3, 2027 to March 4, 2027 at Riverside Arena, Old Barn. ' +
         'Friday Trial (March 3, 2027) starts at 8:30 AM. ' +
         'The start time for Saturday Trial will be announced.'
     );

@@ -9,7 +9,7 @@
 
 > **For volunteers:** This page is meant to print on a single sheet. Steps only. Keep your eyes on the dog — the app stays out of your way.
 
-> **Watch before show day:** [Score on your phone (2 min 17 s)](https://youtu.be/ArI51_l_2pg) The video needs a signal. Scoring at the ring does not.
+> **Watch before show day:** [Score on your phone (2 min 17 s)](https://youtu.be/ArI51_l_2pg) The video needs an internet connection. Scoring at the ring does not.
 
 ---
 
@@ -60,14 +60,14 @@ After you're in, you land on the class list for the show. A judge with assigned 
 
 ## See the run order
 
-> **Watch before show day:** [How to check in dogs at the ring (1 min 51 s)](https://youtu.be/kIvEBQluTQY) For stewards. The video needs a signal. Checking dogs in at the ring does not.
+> **Watch before show day:** [How to check in dogs at the ring (1 min 51 s)](https://youtu.be/kIvEBQluTQY) For stewards. The video needs an internet connection. Checking dogs in at the ring does not.
 
 Tapping a class opens its entry list — the dogs in run order, on the **Pending** tab. Scored dogs move to the **Completed** tab.
 
 1. Each entry shows the **armband number**, the **dog's call name**, the **breed**, and the **handler**.
 2. **Stewards:** use this list to call dogs to the line and check them in. Stewards do not score, so tapping the card itself does nothing. Use the check-in control on the right of the card. It reads **Not checked in** until someone changes it, and it opens **Change Status**:
    - A handler reports to you: tap **Checked-in**. The card then reads **Checked in**.
-   - To call the next dog: tap **Come to Gate**. The card reads **Come to gate**. The handler sees it on their **My Shows** page once your phone has sent it, which needs a signal. Call the handler out loud as well.
+   - To call the next dog: tap **Come to Gate**. The card reads **Come to gate**. The handler sees it on their **My Shows** page once your phone has sent it, which needs the internet. Call the handler out loud as well.
    - **At Gate** marks a handler who is at the gate and ready. **Conflict** marks a handler with a schedule conflict.
    - **Pulled** asks you to confirm first. The dog then moves to **Not running**, a closed group at the bottom of the list, and the judge skips it. Pulled the wrong dog? Tap **Undo** on the message that appears, or open **Not running** and change that dog's status.
    - Chose the wrong one? Tap the control again and choose the right tile.
@@ -80,7 +80,7 @@ Tapping a class opens its entry list — the dogs in run order, on the **Pending
 
 ## Score a dog
 
-> **Watch before show day:** [How to score a dog (1 min 40 s)](https://youtu.be/1d6sVXNVDak) It starts at signing in with a passcode. The video needs a signal. Scoring at the ring does not.
+> **Watch before show day:** [How to score a dog (1 min 40 s)](https://youtu.be/1d6sVXNVDak) It starts at signing in with a passcode. The video needs an internet connection. Scoring at the ring does not.
 
 This section is for the judge, or anyone the secretary has given scoring access. Record the result as soon as the dog finishes. It saves on your device first, then sends to the secretary.
 
@@ -108,13 +108,13 @@ The entry list updates to show the saved result. The secretary sees it once it s
 
 ### Record an NQ, Absent, Excused or DQ
 
-> **Watch before show day:** [How to record an NQ, Absent, Excused or DQ (1 min 59 s)](https://youtu.be/CsHZN1TiX-A) The video needs a signal. Scoring at the ring does not.
+> **Watch before show day:** [How to record an NQ, Absent, Excused or DQ (1 min 59 s)](https://youtu.be/CsHZN1TiX-A) The video needs an internet connection. Scoring at the ring does not.
 
 Each of these four results is chosen in step 4 above, then saved the same way. When a result needs a reason (a DQ always does), the sheet asks for it, and **Save** stays off until you give one.
 
 ### Classes with more than one area
 
-> **Watch before show day:** [How to time a class with two or three search areas (1 min 37 s)](https://youtu.be/9Ye1rObsRRo) The video needs a signal. Scoring at the ring does not.
+> **Watch before show day:** [How to time a class with two or three search areas (1 min 37 s)](https://youtu.be/9Ye1rObsRRo) The video needs an internet connection. Scoring at the ring does not.
 
 A class with two or three areas shows one time field per area under the timer, labelled with the area's name. Time each area on its own:
 
@@ -125,27 +125,27 @@ A class with two or three areas shows one time field per area under the timer, l
 
 ### Fix a score you already saved
 
-> **Watch before show day:** [How to fix a score (1 min 36 s)](https://youtu.be/p9M9B5H0MFs) The video needs a signal. Fixing a score at the ring does not.
+> **Watch before show day:** [How to fix a score (1 min 36 s)](https://youtu.be/p9M9B5H0MFs) The video needs an internet connection. Fixing a score at the ring does not.
 
 Right after you save, tap **Correct** on the **Saved:** line to reopen the sheet with what you entered. Change it, then **Save** and **Confirm & Submit** again. The line goes once you open another dog.
 
 ---
 
-## When the signal drops
+## When the internet drops
 
-> **Watch before show day:** [How to score with no signal (1 min 23 s)](https://youtu.be/ObID-sB29v4) The video needs a signal. Scoring at the ring does not.
+> **Watch before show day:** [How to score with no signal (1 min 23 s)](https://youtu.be/ObID-sB29v4) The video needs an internet connection. Scoring at the ring does not.
 
-Show venues often have weak signal. The app is built for it. Open your class while you still have a signal, before the first dog.
+Show venues often have weak or no internet. The app is built for it. Open your class while you still have internet, before the first dog.
 
 - Scoring and viewing the run order **keep working offline**.
-- When the signal drops, a short message says you're offline, and that your changes are saved on this device and will be sent when you are back online.
+- When the internet drops, a short message says you're offline, and that your changes are saved on this device and will be sent when you are back online.
 - The sync label at the top reads **Offline**, then **Not sent yet** with a number beside it, while work on this device is waiting to be sent. This is normal at most venues. On a phone the label shrinks to an icon: the words are still there for a screen reader, so look for the icon rather than the words.
-- After you save with no signal, the **Saved:** line at the top of the dog list ends with **on this device, not sent yet**.
+- After you save with no internet, the **Saved:** line at the top of the dog list ends with **on this device, not sent yet**.
 - A chip at the top reads **Offline ready** once the show is saved on the device, and **Preparing offline copy…** until then. On a phone the **Offline ready** chip is hidden; on a tablet or larger screen it shows.
-- Your work is saved on the device and **is sent automatically** when signal returns. You do not need to tap anything. A **Scores sent** message shows on the class's dog list when they go through, and **not sent yet** drops off the **Saved:** line. The **Not sent yet** label at the top of the dog list goes away once nothing is waiting.
+- Your work is saved on the device and **is sent automatically** when the internet comes back. You do not need to tap anything. A **Scores sent** message shows on the class's dog list when they go through, and **not sent yet** drops off the **Saved:** line. The **Not sent yet** label at the top of the dog list goes away once nothing is waiting.
 - On the class list, **Offline copy: saved on this device** means the show is stored on your device. A class with scores waiting on this device shows **Offline Scoring** and a line such as **1 score not sent yet**, which means that score has not reached the secretary yet. The line goes away once the scores are sent. **Offline Scoring** can also be the class's own status, so it may stay.
 
-**Scores not showing for the secretary after signal returns?** Reload the page once you have a solid connection. If entries are still missing, find the trial secretary.
+**Scores not showing for the secretary after the internet comes back?** Reload the page once you have a solid connection. If entries are still missing, find the trial secretary.
 
 ---
 

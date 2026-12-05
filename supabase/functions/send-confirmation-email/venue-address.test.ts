@@ -72,3 +72,21 @@ describe('visibleText', () => {
     expect(visibleText(html)).toBe('Map');
   });
 });
+
+describe('a confirmation with no readable club (MYK9-2635)', () => {
+  it('says "the host club" and makes no initials or show code from it', () => {
+    const theShow = show({ style: 'fieldGuide', clubs: null });
+    const data = buildConfirmationEmailData({
+      show: theShow,
+      entries: [entry()],
+      recipient: null,
+      judgeByClass: new Map(),
+      confirmationNumber: 'R-1',
+      siteUrl: null,
+    });
+    expect(data.clubName).toBe('the host club');
+    const text = visibleText(renderConfirmationEmail(data, theShow, registryEmailLanguage('AKC')));
+    expect(text).toContain('the host club');
+    expect(text).not.toMatch(/\bTHC\b|\bHC\.\d{4}/);
+  });
+});

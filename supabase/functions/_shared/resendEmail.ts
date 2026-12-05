@@ -1,5 +1,36 @@
-const RESEND_EMAILS_URL = 'https://api.resend.com/emails';
-export const RESEND_BATCH_EMAILS_URL = 'https://api.resend.com/emails/batch';
+const PRODUCTION_RESEND_EMAILS_URL = 'https://api.resend.com/emails';
+
+/**
+ * MYK9-2779: the single-send endpoint every email goes to. Production leaves `RESEND_EMAILS_URL`
+ * unset and talks to Resend. The isolated Playwright Regression stack points it at a local stub
+ * function (scripts/qa/isolated-e2e-functions.ts), so the receipt paths run end to end there
+ * without Resend. A value that is not an http(s) URL is ignored, loudly, rather than breaking
+ * every send.
+ */
+export function resolveResendEmailsUrl(override: string | undefined): string {
+  const value = override?.trim();
+  if (!value) return PRODUCTION_RESEND_EMAILS_URL;
+  let protocol: string | null = null;
+  try {
+    protocol = new URL(value).protocol;
+  } catch {
+    protocol = null;
+  }
+  if (protocol !== 'https:' && protocol !== 'http:') {
+    console.error('resend_emails_url_ignored: RESEND_EMAILS_URL is not an http(s) URL');
+    return PRODUCTION_RESEND_EMAILS_URL;
+  }
+  return value.replace(/\/+$/, '');
+}
+
+// The edge runtime is Deno; under vitest there is no Deno, and the production endpoint applies.
+function readEnv(name: string): string | undefined {
+  const runtime = globalThis as { Deno?: { env: { get(key: string): string | undefined } } };
+  return runtime.Deno?.env.get(name);
+}
+
+const RESEND_EMAILS_URL = resolveResendEmailsUrl(readEnv('RESEND_EMAILS_URL'));
+export const RESEND_BATCH_EMAILS_URL = `${RESEND_EMAILS_URL}/batch`;
 const MAX_RETRY_DELAY_MS = 2000;
 
 export interface ResendEmailRequestInit extends Omit<RequestInit, 'body'> {

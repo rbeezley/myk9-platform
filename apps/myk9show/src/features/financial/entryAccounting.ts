@@ -1,30 +1,20 @@
 // Cent-based accounting projection for every financially active entry
 // (unified-financial-dashboard, MYK9-54, task 2.1).
 //
-// This is the primary record of club revenue. It includes EVERY financially
-// active entry: paid-then-withdrawn, refunded, waived, cash, and check records
-// all keep their money facts. The printable Financial Report prints a pulled,
-// withdrawn or not-accepted entry only when its own row settles its money
-// (MYK9-2708). It leaves off unpaid ones, the superseded half of a move-up, and
-// ones whose status came from an entry form's desk-refund cascade: desk money
-// lives on the form, and reporting it is MYK9-2710.
+// It includes EVERY financially active entry: paid-then-withdrawn, refunded, waived, cash, and
+// check records all keep their per-entry money facts. It is NOT the printable Financial Report:
+// since MYK9-2710 that report reads money per entry form (`financial_report_forms`), so nothing
+// here claims to match its totals (Codex 4869 r2).
 //
-// DRY / single source of truth: the per-line money math is NOT re-derived here.
-// Each line delegates to `buildFinancialReportLine` (the exact rule set the
-// printable report uses) and then converts to integer cents. The
-// printable-report-included subset delegates to `calculateFinancialReportTotals`
-// so it is, by construction, the same math the report renders — the parity test
-// (task 2.4) proves that overlap cent-for-cent by an independent line-sum path.
+// DRY / single source of truth: the per-line money math is NOT re-derived here. Each line
+// delegates to `buildFinancialReportLine` and then converts to integer cents.
 //
 // Pure TypeScript only: no React, no hooks, no I/O. Money is integer cents.
 import type { ReportEntry } from '@/lib/reports/types';
 import {
   buildFinancialReportLine,
   buildFinancialReportLines,
-  calculateFinancialReportTotals,
   isEntryIncludedInFinancialReport,
-  isLineOnFinancialReport,
-  type FinancialReportBucket,
   type FinancialReportLine,
 } from '@/components/reports/financialReportTotals';
 
@@ -48,11 +38,6 @@ export interface EntryAccountingLine {
   outstandingCents: number;
   waivedCents: number;
   netRetainedCents: number;
-  /**
-   * True when this line is printed on the Financial Report. A paid-then-withdrawn
-   * entry is printed for its money (MYK9-2708); an unpaid one is not.
-   */
-  includedInPrintableReport: boolean;
   /** False for a pulled, withdrawn or not-accepted entry: it adds nothing to the
    *  report's entry count even when its money is printed. */
   countsAsEntry: boolean;
@@ -74,15 +59,10 @@ export interface EntryAccountingProjection {
   lines: EntryAccountingLine[];
   /** Totals across EVERY financially active entry (no lifecycle exclusion). */
   totals: EntryAccountingTotals;
-  /**
-   * Totals across only the printable-report-included subset, derived from
-   * `calculateFinancialReportTotals` so they match the printable closeout.
-   */
-  printableReportTotals: EntryAccountingTotals;
 }
 
 /** Project one entry into a cent-based accounting line, delegating the money
- *  rules to the printable report's `buildFinancialReportLine`. */
+ *  rules to `buildFinancialReportLine`. */
 export function buildEntryAccountingLine(
   entry: ReportEntry,
   // MYK9-639: where this run's money is recorded. Defaults to the entry, which
@@ -105,7 +85,6 @@ function toAccountingLine(line: FinancialReportLine): EntryAccountingLine {
     outstandingCents: dollarsToCents(line.outstanding),
     waivedCents: dollarsToCents(line.waived),
     netRetainedCents: dollarsToCents(line.netRetained),
-    includedInPrintableReport: isLineOnFinancialReport(line),
     countsAsEntry: isEntryIncludedInFinancialReport(entry),
   };
 }
@@ -139,26 +118,10 @@ export function sumEntryAccountingLines(lines: EntryAccountingLine[]): EntryAcco
   return totals;
 }
 
-/** Convert a printable-report dollar bucket into cent-based accounting totals. */
-export function centifyReportBucket(bucket: FinancialReportBucket): EntryAccountingTotals {
-  return {
-    entryCount: bucket.count,
-    grossCents: dollarsToCents(bucket.gross),
-    discountCents: dollarsToCents(bucket.discount),
-    waivedCents: dollarsToCents(bucket.waived),
-    collectedCents: dollarsToCents(bucket.collected),
-    refundedCents: dollarsToCents(bucket.refunded),
-    outstandingCents: dollarsToCents(bucket.outstanding),
-    netRetainedCents: dollarsToCents(bucket.netRetained),
-  };
-}
-
 /**
  * Build the full cent-based accounting projection.
  *
- * `totals` covers every financially active entry; `printableReportTotals` covers
- * only the lines the printable report prints (delegated to the report function
- * so closeout parity holds by construction).
+ * `totals` covers every financially active entry.
  */
 export function calculateEntryAccounting(entries: ReportEntry[]): EntryAccountingProjection {
   // MYK9-639: one line per RUN, dollars from the root, so a move-up pair is
@@ -167,8 +130,5 @@ export function calculateEntryAccounting(entries: ReportEntry[]): EntryAccountin
   // MYK9-2708: the same lines the report builds, before it filters them.
   const lines = buildFinancialReportLines(entries).lines.map(toAccountingLine);
   const totals = sumEntryAccountingLines(lines);
-  const printableReportTotals = centifyReportBucket(
-    calculateFinancialReportTotals(entries).summary
-  );
-  return { lines, totals, printableReportTotals };
+  return { lines, totals };
 }

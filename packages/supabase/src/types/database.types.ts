@@ -8221,6 +8221,7 @@ export type Database = {
           rendered_body: string | null
           rendered_secretary_note: string | null
           rendered_subject: string | null
+          retry_at: string | null
           secretary_note: string | null
           sent_at: string | null
           show_id: string
@@ -8260,6 +8261,7 @@ export type Database = {
           rendered_body?: string | null
           rendered_secretary_note?: string | null
           rendered_subject?: string | null
+          retry_at?: string | null
           secretary_note?: string | null
           sent_at?: string | null
           show_id: string
@@ -8298,6 +8300,7 @@ export type Database = {
           rendered_body?: string | null
           rendered_secretary_note?: string | null
           rendered_subject?: string | null
+          retry_at?: string | null
           secretary_note?: string | null
           sent_at?: string | null
           show_id?: string
@@ -14745,6 +14748,10 @@ export type Database = {
           snapshot_missing_count: number
         }[]
       }
+      financial_report_forms: {
+        Args: { p_show_id: string }
+        Returns: Json
+      }
       find_live_club_by_normalized_name: {
         Args: { p_exclude_id?: string; p_name: string }
         Returns: {
@@ -16174,6 +16181,10 @@ export type Database = {
         Args: { p_organization: string; p_registration_number: string }
         Returns: boolean
       }
+      release_refused_auto_email_job: {
+        Args: { p_attempt_id: string; p_job_id: string; p_retry_at: string }
+        Returns: string
+      }
       release_sms_proximity_send: {
         Args: { p_auth_user_id: string; p_entry_id: string }
         Returns: boolean
@@ -16189,6 +16200,10 @@ export type Database = {
       replace_role_permission_codes: {
         Args: { p_codes: string[]; p_role_id: string }
         Returns: string[]
+      }
+      replace_show_committee: {
+        Args: { p_from_club?: boolean; p_members: Json; p_show_id: string }
+        Returns: number
       }
       report_show_day_problem: {
         Args: { p_kind: string; p_show_id?: string }
@@ -16276,6 +16291,7 @@ export type Database = {
           dedupe_key: string | null
           detail: Json | null
           id: string
+          last_reminder_attempt_at: string | null
           page_attempts: number
           page_detail: Json | null
           page_kind: string | null
@@ -16285,6 +16301,7 @@ export type Database = {
           page_state: string | null
           paged_at: string | null
           reminded_at: string | null
+          reminder_attempts: number
           resolved_at: string | null
           resolved_by: string | null
           severity: string

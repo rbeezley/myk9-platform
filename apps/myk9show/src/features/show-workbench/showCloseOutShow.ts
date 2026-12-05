@@ -5,6 +5,7 @@ import {
   type WhatIsLeftInput,
 } from '@/features/show-closeout/whatIsLeft';
 import type { CloseConcern } from '@/features/show-closeout/closeConcerns';
+import type { ResultsClassRow } from '@/features/results-tab/buildResultsClassRows';
 import { closedOpenLinesFrom, type ClosedOpenLine } from './showCloseNotes';
 import type { ShowDayReconciliationEntry } from './showDayReconciliationSummary';
 import type { ShowIncidentSummary } from './showIncidents';
@@ -54,6 +55,12 @@ export interface CloseoutReadinessInput {
   flaggedPulls?: WhatIsLeftInput['flaggedPulls'];
   /** Entry forms with payment due, from `useCloseoutPaymentDue` (MYK9-2552). Absent: not listed. */
   paymentDue?: WhatIsLeftInput['paymentDue'];
+  /**
+   * The Results tab's rows (`useResultsTabData`): the release facts (posted, printed, judge's
+   * initials) the Finish list reads, so the close step lists the same lines (MYK9-2810). Absent:
+   * those lines are not checked.
+   */
+  resultsRows?: readonly ResultsClassRow[] | undefined;
 }
 
 export interface CloseoutReadiness {
@@ -78,14 +85,26 @@ export function isShowClosedOut(status: string | null | undefined): boolean {
 export function buildCloseoutReadiness(input: CloseoutReadinessInput): CloseoutReadiness {
   // The concerns are the one calculation's, so this step cannot count a show differently from
   // the screens that count the same classes (MYK9-1945).
+  const rowById = new Map((input.resultsRows ?? []).map(row => [row.id, row] as const));
   const left = calculateWhatIsLeft({
-    classes: input.classes.map(cls => ({
-      id: cls.id,
-      trialId: cls.trialId,
-      status: cls.status,
-      expectedCount: cls.entryCount == null ? null : Number(cls.entryCount),
-      scoredCount: cls.scoredCount == null ? null : Number(cls.scoredCount),
-    })),
+    classes: input.classes.map(cls => {
+      const row = rowById.get(cls.id);
+      return {
+        ...(row
+          ? {
+              releasedAt: row.releasedAt,
+              phase: row.phase,
+              takesJudgeSignOff: row.takesJudgeSignOff,
+              judgeSignedOffAt: row.judgeSignedOffAt,
+            }
+          : {}),
+        id: cls.id,
+        trialId: cls.trialId,
+        status: cls.status,
+        expectedCount: cls.entryCount == null ? null : Number(cls.entryCount),
+        scoredCount: cls.scoredCount == null ? null : Number(cls.scoredCount),
+      };
+    }),
     trials: input.trials ?? [],
     entries: input.entries,
     incidents: input.incidents,

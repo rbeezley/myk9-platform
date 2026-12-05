@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { fromAny } from '@total-typescript/shoehorn';
 
 import { render } from '@/test/utils/testUtils';
@@ -173,5 +173,53 @@ describe('BeforeYouCanPublishSection (MYK9-2643)', () => {
       />
     );
     expect(await screen.findByText(/Before you publish, AKC still needs:/)).toBeInTheDocument();
+  });
+
+  // MYK9-2775: from the start date the lists are one collapsed line, opened and closed in place.
+  const SHOW_DAY = '2026-10-20T16:00:00Z';
+  const section = () => screen.getByTestId('before-you-can-publish');
+
+  it('on the start date the lists are one closed line that opens and closes in place', async () => {
+    renderOutside('AKC', SHOW_DAY);
+    const summary = await screen.findByText('Before you publish: items to fix');
+    expect(section().tagName).toBe('DETAILS');
+    expect(section()).not.toHaveAttribute('open');
+    expect(section()).toHaveAttribute('data-collapsed', 'true');
+    fireEvent.click(summary);
+    await waitFor(() => expect(section()).toHaveAttribute('open'));
+    expect(section()).toHaveAttribute('data-collapsed', 'false');
+    expect(screen.getByText(/Before you publish, AKC still needs:/)).toBeVisible();
+    fireEvent.click(summary);
+    await waitFor(() => expect(section()).not.toHaveAttribute('open'));
+  });
+
+  it('after the start date it is collapsed too', async () => {
+    renderOutside('AKC', '2026-10-21T16:00:00Z');
+    await screen.findByText('Before you publish: items to fix');
+    expect(section()).not.toHaveAttribute('open');
+  });
+
+  it('with only an unavailable check, says so quietly instead of claiming items to fix', async () => {
+    harness.blockers = { state: 'offline', blockers: [] };
+    renderOutside('UKC', SHOW_DAY);
+    expect(await screen.findByText('Publishing check waits for a connection')).toBeInTheDocument();
+    expect(screen.queryByText('Before you publish: items to fix')).toBeNull();
+  });
+
+  it('a failed check says it could not run', async () => {
+    harness.blockers = { state: 'failed', blockers: [] };
+    renderOutside('UKC', SHOW_DAY);
+    expect(await screen.findByText('Publishing check could not run')).toBeInTheDocument();
+  });
+
+  it('renders nothing on the start date when nothing is missing', async () => {
+    const { container } = renderOutside('UKC', SHOW_DAY);
+    await waitFor(() => expect(container).toBeEmptyDOMElement());
+  });
+
+  it('weeks before the show it is the full card, not collapsed', async () => {
+    renderOutside('AKC');
+    expect(await screen.findByText(/Before you publish, AKC still needs:/)).toBeVisible();
+    expect(section().tagName).toBe('DIV');
   });
 });

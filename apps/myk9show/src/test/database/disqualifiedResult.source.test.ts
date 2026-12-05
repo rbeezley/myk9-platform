@@ -96,7 +96,16 @@ describe('server rules that treat excused as accounted-for also cover disqualifi
     const fn = definitions.get('get_my_entry_queue_places')!;
     expect(fn.body).toContain('public.entry_queue_places_for_classes(');
     const shared = definitions.get('entry_queue_places_for_classes')!;
-    expect(shared.body).toContain("NOT IN ('absent', 'excused', 'disqualified')");
+    // MYK9-2631 moved its membership rule into private.run_order_line_state, the one SQL
+    // statement of runOrder.ts toRunOrderRow. private.* functions are invisible to
+    // latestDefinitions(), so read the file that defines it.
+    expect(shared.body).toContain('private.run_order_line_state(');
+    const sql = read('20261205031900_myk9_2631_sql_readers_shared_run_order.sql');
+    const start = sql.indexOf('CREATE OR REPLACE FUNCTION private.run_order_line_state');
+    expect(start).toBeGreaterThan(-1);
+    expect(sql.slice(start, sql.indexOf('$$;', start))).toContain(
+      "result IN ('absent', 'excused', 'disqualified')"
+    );
   });
 
   it('get_own_entitlement_context counts a DQ as a scored result', () => {

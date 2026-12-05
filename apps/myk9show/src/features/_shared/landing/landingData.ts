@@ -5,7 +5,6 @@ import { getTrialRegistry, getTrialTimezone } from '@/features/registries';
 import type { ConfirmedJudgeAssignment } from '@/services/database/_shared/judgeNamesByClass';
 import type { Show } from '@/types/show-types';
 import { formatFee } from '@/utils/format';
-import { printableDayOfFee } from '@/features/_shared/dayOfFee';
 import { formatJudgeResidence } from '@/utils/formatJudgeResidence';
 import { formatWeekdayMonthDay } from '@/lib/format/dates';
 import { canonicalizeWebsiteUrl } from '@/lib/websiteUrl';
@@ -17,7 +16,7 @@ import {
   type PremiumOfficerFact,
   type PremiumRegistryStatementFact,
 } from '@/features/premium/premiumFacts';
-import { normalizeEntryLimit } from '@/features/premium/premiumEntryLimit';
+import { showPublicFacts } from '../../../../../../supabase/functions/_shared/showPublicFacts.ts';
 import type { EntryWindow } from '@/features/_shared/entryWindowMoment';
 import { showEntryWindow } from './entryWindowContext';
 import { hasShowHappened } from './showResults';
@@ -95,6 +94,11 @@ export interface LandingData<
   TAccommodation extends LandingAccommodation = LandingAccommodation,
 > {
   clubName: string;
+  /**
+   * MYK9-2635: false when clubName is the "the host club" fallback, so initials, monograms and
+   * show codes are not derived from it. Absent on a hand-built fixture (read as known).
+   */
+  clubKnown?: boolean;
   showName: string;
   showSubtitle: string;
   welcomeText: string | null;
@@ -270,9 +274,27 @@ export function buildLandingData(
   const supplementalRecord = liveExperience?.supplemental as Record<string, unknown> | undefined;
   const registry = getTrialRegistry(currentTrial);
   const timezone = getTrialTimezone(currentTrial);
+  // MYK9-2635: club, venue, closing date, limit and day-of fee by the same rule as the premium PDF,
+  // the emails and the calendar feed.
+  const facts = showPublicFacts(
+    show
+      ? {
+          location: show.location,
+          venue_name: show.venueName,
+          address: show.address,
+          city: show.city,
+          state: show.state,
+          zip_code: show.zipCode,
+          entry_close_date: show.entryCloseDate,
+          max_total_entries: show.maxTotalEntries,
+          day_of_show_fee: show.dayOfShowFee,
+        }
+      : null,
+    { name: show?.clubName }
+  );
   // The show's window, never a trial's close date (MYK9-2686): the server gates on the show's,
   // and a show with no close day has no closing instant to advertise.
-  const entryCloseDate = show?.entryCloseDate || null;
+  const entryCloseDate = facts.entryCloseDate;
   const entryWindow = buildLandingEntryWindow(entryWindowInput ?? showEntryWindow(show));
   const trialStartDate = show?.startDate ?? null;
   const trialEndDate = show?.endDate ?? null;
@@ -378,15 +400,18 @@ export function buildLandingData(
 
   // The show's own total limit, the same value the premium PDF prints (a trial's own limit has
   // no screen that sets it, MYK9-2229).
-  const entryLimit = normalizeEntryLimit(show?.maxTotalEntries);
+  const entryLimit = facts.entryLimit;
 
   const fees: LandingFee[] = [];
+  // The first-entry fee as set, a deliberate 0 included; the shared rule covers the day-of fee.
   if (show?.preEntryFee) fees.push({ label: 'First entry', amount: formatFee(show.preEntryFee) });
-  const dayOfFee = printableDayOfFee(show?.dayOfShowFee);
-  if (dayOfFee !== null) fees.push({ label: 'Day-of entry', amount: formatFee(dayOfFee) });
+  if (facts.dayOfFee !== null) {
+    fees.push({ label: 'Day-of entry', amount: formatFee(facts.dayOfFee) });
+  }
 
   return {
-    clubName: show?.clubName?.trim() ?? '',
+    clubName: facts.clubName,
+    clubKnown: facts.clubKnown,
     showName: show?.name ?? '',
     showSubtitle: `${registry.licenseLanguage} · ${allTrials.length} Trial${allTrials.length === 1 ? '' : 's'}`,
     welcomeText: null,
@@ -399,7 +424,8 @@ export function buildLandingData(
     trialEndDate,
     timezone,
     venueName: null,
-    venueAddress: show?.location ?? null,
+    // One line ("Venue to be announced" when none), the line the premium cover prints.
+    venueAddress: facts.venueOneLine,
     venueCity: null,
     trials,
     judges,

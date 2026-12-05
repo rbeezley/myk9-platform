@@ -36,7 +36,7 @@ describe('payAtShowLine', () => {
       'Pay at the show: check payable to Oak Valley Kennel Club.'
     );
     expect(payAtShowLine('check', undefined)).toBe(
-      'Pay at the show: check payable to the hosting club.'
+      'Pay at the show: check payable to the host club.'
     );
     expect(payAtShowLine('cash', 'Oak Valley Kennel Club')).toBe(
       'Pay at the show: cash, exact amount.'

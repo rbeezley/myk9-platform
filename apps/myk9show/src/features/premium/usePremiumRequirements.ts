@@ -26,6 +26,7 @@ import {
   type PremiumRequirementFacts,
   type PremiumRequirementItem,
 } from './premiumRequirements';
+import { publicVenueLines } from '../../../../../supabase/functions/_shared/showPublicFacts.ts';
 
 /** The trial fields the checks read; the replicated trial and the domain Trial both fit. */
 interface RequirementTrial {
@@ -112,7 +113,16 @@ export function requirementFactsFromShow(input: PremiumRequirementInputs): Premi
   );
   return {
     clubName: show.clubName?.trim() || null,
-    venue: show.location?.trim() ?? '',
+    // MYK9-2635: known only (the shared rule, never the printed fallback), so a show whose venue
+    // is on file in the address columns is not asked for it again.
+    venue: publicVenueLines({
+      location: show.location,
+      venue_name: show.venueName,
+      address: show.address,
+      city: show.city,
+      state: show.state,
+      zip_code: show.zipCode,
+    }).join(', '),
     startDate: show.startDate ?? '',
     fees: { hasAny: positive(show.preEntryFee) || positive(show.dayOfShowFee) },
     entry: {

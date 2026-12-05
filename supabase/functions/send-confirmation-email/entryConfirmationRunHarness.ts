@@ -49,7 +49,9 @@ export function show(overrides: Partial<ConfirmationShow> = {}): ConfirmationSho
     zip_code: '62701',
     latitude: null,
     longitude: null,
-    organization: 'Heartland Kennel Club',
+    // The registry, as production stores it; the club's name comes from its record (MYK9-2635).
+    organization: 'AKC',
+    clubs: { name: 'Heartland Kennel Club' },
     confirmation_message: 'Park in the north lot.',
     style: 'heritage',
     trials: [

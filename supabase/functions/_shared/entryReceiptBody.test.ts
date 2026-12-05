@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vitest';
 
 import { renderStripeEntryConfirmationEmail } from '../../../apps/myk9show/supabase/functions/stripe-webhook/entryConfirmationEmail.ts';
 import { buildRegistrationEmailHtml } from '../send-registration-email/registrationEmailHtml.ts';
+import { RECEIPT_VENUE_TO_BE_ANNOUNCED } from './entryReceiptBody.ts';
+import { VENUE_TO_BE_ANNOUNCED } from './showPublicFacts.ts';
 
 const APP_SHARED = resolve(__dirname, '../../../apps/myk9show/supabase/functions/_shared');
 
@@ -101,5 +103,16 @@ describe('entryReceiptBody (MYK9-2653)', () => {
     expect(html).not.toContain('Service fee');
     expect(html).not.toContain('Total charged');
     expect(html).toContain('we have your entry for');
+  });
+});
+
+describe('a show with no venue yet (MYK9-2635)', () => {
+  it('says "Venue to be announced" on the card and the pay-at-show receipt alike', () => {
+    expect(card({ showLocation: undefined })).toContain('Venue to be announced');
+    expect(check({ showLocation: '' })).toContain('Venue to be announced');
+  });
+
+  it('uses the wording every other surface prints', () => {
+    expect(RECEIPT_VENUE_TO_BE_ANNOUNCED).toBe(VENUE_TO_BE_ANNOUNCED);
   });
 });

@@ -36,6 +36,7 @@
     "../../supabase/functions/_shared/userRolePerson.test.ts",
     "../../supabase/functions/_shared/stepUpReauthParity.test.ts",
     "../../supabase/functions/_shared/exhibitorEmailDetails.test.ts",
+    "../../supabase/functions/_shared/showPublicFacts.test.ts",
     "../../supabase/functions/_shared/brandedEmail.test.ts",
     "../../supabase/functions/_shared/entryReceiptBody.test.ts",
     "../../supabase/functions/_shared/emailLogContent.test.ts",

@@ -195,12 +195,12 @@ exports[`premium PDF facts parity (8 styles) > banner prints the same facts for 
 Style: Banner
 AKC Premium · June 1, 2026
 Bare Show
-Hosted by Host Club
+Hosted by the host club
 Venue
-To be announced
+Venue to be announced
 Dates
 June 1, 2026
-HC
+BS
 --- page 2 ---
 Style: Banner
 Entry Information
@@ -518,6 +518,7 @@ Style: Field Guide
 AT-A-TRIAL REFERENCE
 Bare Show
 June 1, 2026
+the host club
 CONTENTS
 §00
 OVERVIEW
@@ -552,7 +553,11 @@ Online entries via myK9Show
 Recording fee
 AKC recording fee: $4.50 per entry
 Scouting the Trial Location
-It is not appropriate to scout the trial location prior to the trial date. Many search locations are real-life environments and such visits may risk the host losing the opportunity to use the location in the future."
+It is not appropriate to scout the trial location prior to the trial date. Many search locations are real-life environments and such visits may risk the host losing the opportunity to use the location in the future.
+§06
+Location
+Venue
+Venue to be announced"
 `;
 
 exports[`premium PDF facts parity (8 styles) > fieldGuide prints the same facts with ink saver on 1`] = `
@@ -822,11 +827,11 @@ Lunch on Saturday."
 exports[`premium PDF facts parity (8 styles) > gazette prints the same facts for a show with everything empty 1`] = `
 "--- page 1 ---
 Style: Gazette
-Host Club
-VOL. I · June 1, 2026
-Host Club to Hold Bare Show
+the host club
+VOL. I · June 1, 2026 · Venue to be announced
+The host club to Hold Bare Show
 June 1, 2026
-Host Club is pleased to announce the Bare Show, running June 1, 2026. Exhibitors will find the schedule, judges, and entry details on the inside pages.
+The host club is pleased to announce the Bare Show, running June 1, 2026. Exhibitors will find the schedule, judges, and entry details on the inside pages.
 At a Glance
 Sanctioning
 AKC
@@ -1114,11 +1119,13 @@ Parking is free."
 exports[`premium PDF facts parity (8 styles) > headline prints the same facts for a show with everything empty 1`] = `
 "--- page 1 ---
 Style: Headline
-Host Club
+the host club
 AKC Premium List
 Bare Show
 Dates
 June 1, 2026
+Venue
+Venue to be announced
 --- page 2 ---
 Style: Headline
 Entry Information
@@ -1448,8 +1455,9 @@ Premium List
 §
 Bare Show
 §
-By way of Welcome to Host Club
+By way of Welcome to the host club
 June 1, 2026
+Venue to be announced
 I
 --- page 2 ---
 Style: Heritage
@@ -1783,9 +1791,9 @@ exports[`premium PDF facts parity (8 styles) > magazine prints the same facts fo
 "--- page 1 ---
 Style: Magazine
 AKC · Premium List
-Host Club
+the host club
 Bare Show
-June 1, 2026
+June 1, 2026 · Venue to be announced
 At a Glance
 Details coming soon
 --- page 2 ---
@@ -2097,11 +2105,12 @@ Parking is free."
 exports[`premium PDF facts parity (8 styles) > monogram prints the same facts for a show with everything empty 1`] = `
 "--- page 1 ---
 Style: Monogram
-HC
+BS
 AKC · Premium List
-Host Club
+the host club
 Bare Show
 June 1, 2026
+Venue to be announced
 --- page 2 ---
 Style: Monogram
 Entry Information
@@ -2347,13 +2356,13 @@ Friday, May 15, 2026, 5:00 PM Central"
 exports[`premium PDF facts parity (8 styles) > poster prints the same facts for a show with everything empty 1`] = `
 "--- page 1 ---
 Style: Poster
-Host Club
+the host club
 AKC · Premium List
 Bare
 Show
 '26
 AKC PREMIUM LIST
-June 1, 2026
+June 1, 2026 · Venue to be announced
 --- page 2 ---
 Style: Poster
 Entry Information

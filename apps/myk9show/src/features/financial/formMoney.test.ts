@@ -2,10 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   buildFormMoneyMethodBreakdown,
   buildFormMoneySummary,
-  buildFormMoneyTrialRollup,
   formMoneyFooter,
   indexFormMoneyByEntry,
-  SPANS_TRIALS_KEY,
   toFormMoneyRow,
   type FinancialReportFormRowRaw,
   type FormMoneyRow,
@@ -20,15 +18,13 @@ function raw(overrides: Partial<FinancialReportFormRowRaw> = {}): FinancialRepor
     payer_name: 'Pat Payer',
     payment_status: 'pending',
     payment_method: 'cash',
-    trial_ids: ['sun'],
     entry_ids: ['e1'],
     owed_cents: 0,
     desk_paid_cents: 0,
     desk_refunded_cents: 0,
     desk_cash_cents: 0,
     desk_check_cents: 0,
-    desk_unsplit_paid_cents: 0,
-    desk_unsplit_refunded_cents: 0,
+    desk_no_method_cents: 0,
     card_collected_cents: 0,
     card_refunded_cents: 0,
     card_order_refunded_cents: 0,
@@ -65,7 +61,6 @@ const unpaidSibling = row({
 });
 const spanning = row({
   form_id: 'D',
-  trial_ids: ['sun', 'mon'],
   owed_cents: 6000,
   desk_paid_cents: 6000,
   desk_cash_cents: 6000,
@@ -75,7 +70,7 @@ const noMethodRefund = row({
   desk_paid_cents: 3000,
   desk_refunded_cents: 1000,
   desk_cash_cents: 3000,
-  desk_unsplit_refunded_cents: 1000,
+  desk_no_method_cents: -1000,
 });
 const stripePartial = row({
   form_id: 'G',
@@ -163,7 +158,7 @@ describe('buildFormMoneyMethodBreakdown', () => {
       ['Cash', 120],
       ['Check', 60],
       ['Online', 50],
-      ['Refunded another way', -10],
+      ['Not recorded by method', -10],
       ['Marked paid online (amount not recorded)', null],
     ]);
   });
@@ -176,30 +171,26 @@ describe('buildFormMoneyMethodBreakdown', () => {
 
   it('shows money the ledger cannot split, and a dashboard refund, apart', () => {
     const buckets = buildFormMoneyMethodBreakdown([
-      row({ desk_paid_cents: 2500, desk_unsplit_paid_cents: 2500 }),
+      row({ desk_paid_cents: 2500, desk_no_method_cents: 2500 }),
       row({ card_collected_cents: 3000, card_order_refunded_cents: 500 }),
     ]);
     expect(buckets.map(b => [b.key, b.net])).toEqual([
       ['online', 30],
       ['online_unmatched_refund', -5],
-      ['not_split', 25],
+      ['no_method', 25],
     ]);
   });
 
-  it('keeps a group payment and a refund with no method apart, not one net', () => {
+  it('a group payment and a refund with no method read as one signed figure', () => {
     const buckets = buildFormMoneyMethodBreakdown([
       row({
         form_id: 'X',
         desk_paid_cents: 3000,
         desk_refunded_cents: 1000,
-        desk_unsplit_paid_cents: 3000,
-        desk_unsplit_refunded_cents: 1000,
+        desk_no_method_cents: 2000,
       }),
     ]);
-    expect(buckets.map(b => [b.key, b.net, b.forms])).toEqual([
-      ['refunded_another_way', -10, 1],
-      ['not_split', 30, 1],
-    ]);
+    expect(buckets.map(b => [b.key, b.net, b.forms])).toEqual([['no_method', 20, 1]]);
   });
 
   it('a payment, a later refund and Payment Due leave no bucket', () => {
@@ -226,17 +217,6 @@ describe('buildFormMoneySummary', () => {
       0
     );
     expect(buildFormMoneySummary(rows).net).toBe(expected / 100);
-  });
-});
-
-describe('buildFormMoneyTrialRollup (owner decision 2)', () => {
-  it('counts a spanning form once, whole, in its own row', () => {
-    const rollup = buildFormMoneyTrialRollup([partRefund, spanning, unpaidSibling]);
-    const byKey = Object.fromEntries(rollup.map(b => [b.key, b]));
-    expect(byKey[SPANS_TRIALS_KEY]).toMatchObject({ forms: 1, collected: 60, net: 60 });
-    expect(byKey.sun).toMatchObject({ forms: 2, collected: 90, refunded: 30 });
-    const total = rollup.reduce((sum, b) => sum + b.net, 0);
-    expect(total).toBe(buildFormMoneySummary([partRefund, spanning, unpaidSibling]).net);
   });
 });
 

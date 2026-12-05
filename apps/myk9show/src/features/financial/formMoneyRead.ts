@@ -30,7 +30,7 @@ const TEXT_FIELDS = [
   'payment_status',
   'payment_method',
 ] as const;
-const LIST_FIELDS = ['trial_ids', 'entry_ids'] as const;
+const LIST_FIELDS = ['entry_ids'] as const;
 
 function broken(what: string): never {
   throw new Error(`financial_report_forms returned ${what}`);
@@ -78,15 +78,13 @@ function unmatchedRefundRow(cents: number): FormMoneyRow {
     payer_name: null,
     payment_status: null,
     payment_method: null,
-    trial_ids: [],
     entry_ids: [],
     owed_cents: 0,
     desk_paid_cents: 0,
     desk_refunded_cents: 0,
     desk_cash_cents: 0,
     desk_check_cents: 0,
-    desk_unsplit_paid_cents: 0,
-    desk_unsplit_refunded_cents: 0,
+    desk_no_method_cents: 0,
     card_collected_cents: 0,
     card_refunded_cents: 0,
     card_order_refunded_cents: cents,

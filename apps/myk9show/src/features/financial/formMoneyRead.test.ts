@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  buildFormMoneyMethodBreakdown,
-  buildFormMoneySummary,
-  buildFormMoneyTrialRollup,
-} from './formMoney';
+import { buildFormMoneyMethodBreakdown, buildFormMoneySummary } from './formMoney';
 import { toFormMoneyRead } from './formMoneyRead';
 
 function form(overrides: Record<string, unknown> = {}) {
@@ -15,15 +11,13 @@ function form(overrides: Record<string, unknown> = {}) {
     payer_name: null,
     payment_status: null,
     payment_method: null,
-    trial_ids: [],
     entry_ids: [],
     owed_cents: 3000,
     desk_paid_cents: 3000,
     desk_refunded_cents: 0,
     desk_cash_cents: 3000,
     desk_check_cents: 0,
-    desk_unsplit_paid_cents: 0,
-    desk_unsplit_refunded_cents: 0,
+    desk_no_method_cents: 0,
     card_collected_cents: 0,
     card_refunded_cents: 0,
     card_order_refunded_cents: 0,
@@ -53,7 +47,7 @@ describe('toFormMoneyRead (MYK9-2710)', () => {
       entryId: null,
       confirmationNumber: null,
       payerName: null,
-      trialIds: [],
+      entryIds: [],
     });
   });
 
@@ -71,7 +65,6 @@ describe('toFormMoneyRead (MYK9-2710)', () => {
   it('counts that row in every total but never as a form', () => {
     const read = toFormMoneyRead(payload({ unmatched_refund_cents: 500 }));
     expect(buildFormMoneySummary(read.rows).forms).toBe(1);
-    expect(buildFormMoneyTrialRollup(read.rows).reduce((n, b) => n + b.forms, 0)).toBe(1);
     const online = buildFormMoneyMethodBreakdown(read.rows).find(
       b => b.key === 'online_unmatched_refund'
     );
@@ -91,7 +84,7 @@ describe('toFormMoneyRead (MYK9-2710)', () => {
     ['no payload', null],
     ['no forms list', { ...payload(), forms: undefined }],
     ['a non-text payer_name', payload({ forms: [form({ payer_name: 7 })] })],
-    ['a null trial list', payload({ forms: [form({ trial_ids: null })] })],
+    ['a null entry list', payload({ forms: [form({ entry_ids: null })] })],
     ['a form with neither id', payload({ forms: [form({ form_id: null })] })],
     ['a non-integer total', payload({ unmatched_refund_cents: 1.5 })],
     ['a missing form amount', payload({ forms: [form({ owed_cents: undefined })] })],

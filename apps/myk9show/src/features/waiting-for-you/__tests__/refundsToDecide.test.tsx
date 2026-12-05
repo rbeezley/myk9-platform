@@ -256,4 +256,20 @@ describe('isDeskPaidUnrefunded (MYK9-2683)', () => {
     expect(isDeskPaidUnrefunded(check)).toBe(true);
     expect(isDeskPaidUnrefunded(card)).toBe(false);
   });
+
+  it('keeps a sibling with no signup method a desk row after a class on its form is refunded', () => {
+    const sibling = (over: Partial<EntryManagementEntry>) =>
+      entry('desk-5', {
+        paymentMethod: null,
+        paymentStatus: PaymentStatus.PAID_ONLINE,
+        enrollmentPaymentStatus: PaymentStatus.PARTIAL_REFUND,
+        enrollmentPaidAmount: 60,
+        cardPaid: false,
+        ...over,
+      });
+    expect(isDeskPaidUnrefunded(sibling({}))).toBe(true);
+    expect(isDeskPaidUnrefunded(sibling({ cardPaid: true }))).toBe(false);
+    expect(isDeskPaidUnrefunded(sibling({ cardPaid: undefined }))).toBe(false);
+    expect(isDeskPaidUnrefunded(sibling({ enrollmentPaidAmount: 0 }))).toBe(false);
+  });
 });

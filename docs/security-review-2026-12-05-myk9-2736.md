@@ -6,7 +6,7 @@
 
 ## Findings
 
-None blocking.
+None blocking after Codex round 1. Codex found one authorization gap, now fixed: the entry point authorized on the entry's show but moved money on its form, without checking that the form belongs to the same show. A class linked to another show's form could have refunded that show's money. The entry point now reads the form's show under the form lock and refuses a mismatch with 42501 (SQL tests 5f, 5g). It also refuses a move-up destination, whose money is on the entry it moved from (test 5h).
 
 ## What was checked
 

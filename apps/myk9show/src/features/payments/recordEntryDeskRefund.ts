@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { isRefundDecisionRpcMissing } from './denyPullRefundDecision';
 
 export type DeskRefundMethod = 'cash' | 'check';
 
@@ -23,8 +24,16 @@ export async function recordEntryDeskRefund(input: {
   if (error) throw error;
 }
 
+/**
+ * The server does not have the class refund yet (the app is newer than the database). Restarting
+ * the app cannot fix that, so the message says the refund was not recorded and when to retry.
+ */
+export const DESK_REFUND_NOT_AVAILABLE_MESSAGE =
+  'This refund was not recorded: class refunds are not available on the server yet. Nothing changed. Try again after myK9Show is updated.';
+
 /** What to tell the secretary when the server refuses, by the refusal's hint. */
 export function deskRefundErrorMessage(error: unknown): string {
+  if (isRefundDecisionRpcMissing(error)) return DESK_REFUND_NOT_AVAILABLE_MESSAGE;
   const hint = error && typeof error === 'object' ? (error as { hint?: unknown }).hint : undefined;
   switch (hint) {
     case 'no_entry_form':
@@ -33,6 +42,8 @@ export function deskRefundErrorMessage(error: unknown): string {
       return '"No refund" is already recorded for this class.';
     case 'not_refundable':
       return 'This class is not paid, or its refund is already recorded. Refresh to see it.';
+    case 'moved_up':
+      return 'This run moved up from another class, and its money stays with that class. Record its refund on the entry form.';
     case 'card_paid':
       return 'This class was paid by card. Refund it through the card instead.';
     default:

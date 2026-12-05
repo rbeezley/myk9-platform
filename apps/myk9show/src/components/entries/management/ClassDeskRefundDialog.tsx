@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -25,11 +26,6 @@ import {
   recordEntryDeskRefund,
   type DeskRefundMethod,
 } from '@/features/payments/recordEntryDeskRefund';
-import {
-  REFUND_DECISION_APP_UPDATED_MESSAGE,
-  isRefundDecisionRpcMissing,
-} from '@/features/payments/denyPullRefundDecision';
-import { refreshApp } from '@/services/pwa/refreshApp';
 
 const METHODS: { value: DeskRefundMethod; label: string }[] = [
   { value: 'check', label: 'Check' },
@@ -57,6 +53,7 @@ export function ClassDeskRefundDialog({
   const [method, setMethod] = useState<DeskRefundMethod>('check');
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
+  const queryClient = useQueryClient();
   const className = entry.classes[0]?.name;
 
   const record = async () => {
@@ -64,14 +61,10 @@ export function ClassDeskRefundDialog({
     try {
       await recordEntryDeskRefund({ entryId: entry.id, amount: entry.totalFee, method, note });
       toast.success('Refund recorded');
+      // The form's ledger gained a refund row; onRecorded reloads the entries themselves.
+      void queryClient.invalidateQueries({ queryKey: ['show-payments'] });
       onRecorded();
     } catch (error) {
-      if (isRefundDecisionRpcMissing(error)) {
-        toast.error(REFUND_DECISION_APP_UPDATED_MESSAGE, {
-          action: { label: 'Restart the app', onClick: () => void refreshApp() },
-        });
-        return;
-      }
       toast.error(deskRefundErrorMessage(error));
     } finally {
       setSaving(false);

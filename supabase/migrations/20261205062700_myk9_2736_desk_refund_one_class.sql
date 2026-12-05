@@ -2,7 +2,9 @@
 -- Plan: docs/plan-pulls-desk-refund-per-class.md (PR #4820); owner decisions 2026-12-04 on
 -- MYK9-2736: (2) whole class fee only, a part refund stays on the form's Partial Refund;
 -- (3) "No refund" on a desk class sends the same email with the reason as a card denial;
--- (4) after a decision the row stays on Pulls showing it; (5) "Payment Due" on the form
+-- (4) after a decision a pull or withdrawal stays on Pulls showing it, like a card row; a
+-- secretary removal or no-show leaves the list either way (the plan's question 5 says so in
+-- both options, and card rows behave the same); (5) "Payment Due" on the form
 -- undoes the one-class refund too. Storage per MYK9-2710 decision 9: the refund is a
 -- show_payments row whose parent is the FORM, with the class named in its own column.
 --
@@ -361,6 +363,7 @@ DECLARE
   v_show_id uuid;
   v_form_id uuid;
   v_entry public.entries%ROWTYPE;
+  v_form_show_id uuid;
 BEGIN
   SELECT e.show_id, e.registration_id INTO v_show_id, v_form_id
     FROM public.entries e
@@ -382,18 +385,34 @@ BEGIN
   END IF;
 
   -- The form first, then the entry: the order the core and the entries trigger take them.
-  PERFORM 1 FROM public.enrollments en WHERE en.id = v_form_id FOR UPDATE;
+  SELECT en.show_id INTO v_form_show_id
+    FROM public.enrollments en WHERE en.id = v_form_id FOR UPDATE;
   SELECT * INTO v_entry FROM public.entries e WHERE e.id = p_entry_id FOR UPDATE;
 
   -- Re-checked under the locks: the entry may have moved form or been deleted meanwhile.
-  IF v_entry.deleted_at IS NOT NULL OR v_entry.registration_id IS DISTINCT FROM v_form_id THEN
+  IF v_entry.deleted_at IS NOT NULL OR v_entry.registration_id IS DISTINCT FROM v_form_id
+     OR v_entry.show_id IS DISTINCT FROM v_show_id THEN
     RAISE EXCEPTION 'entry % changed while the refund was saved; try again', p_entry_id
       USING ERRCODE = '40001';
+  END IF;
+
+  -- The money moves on the form's show, so the form must belong to the show the caller was
+  -- authorized for: a class linked to another show's form is refused, never refunded there.
+  IF v_form_show_id IS DISTINCT FROM v_show_id THEN
+    RAISE EXCEPTION 'entry % is on an entry form for another show', p_entry_id
+      USING ERRCODE = '42501';
   END IF;
 
   IF COALESCE(v_entry.entry_status, '') NOT IN ('scratched', 'withdrawn', 'absent') THEN
     RAISE EXCEPTION 'entry % is not a pull, withdrawal, removal or no-show', p_entry_id
       USING ERRCODE = '22023';
+  END IF;
+
+  -- A move-up destination is money-neutral: its run's money is on the entry it moved from
+  -- (MYK9-639), so a class refund here would refund money this row never held.
+  IF v_entry.moved_from_entry_id IS NOT NULL THEN
+    RAISE EXCEPTION 'entry % is a move-up; its money is on the entry it moved from', p_entry_id
+      USING ERRCODE = '22023', HINT = 'moved_up';
   END IF;
 
   IF v_entry.refund_decision = 'denied' THEN
@@ -421,7 +440,7 @@ END;
 $$;
 
 COMMENT ON FUNCTION public.record_entry_desk_refund(uuid, numeric, text, date, text) IS
-  'MYK9-2736: Pulls "Record refund" for one check or cash class. Refunds exactly the class fee from its entry form''s desk money (one show_payments row on the form, for_entry_id = the class), turns only that class refunded, and leaves its siblings alone. Refuses a class that is not removed, not paid, already refunded, denied, comped, card-paid, or on no form. No Stripe call.';
+  'MYK9-2736: Pulls "Record refund" for one check or cash class. Refunds exactly the class fee from its entry form''s desk money (one show_payments row on the form, for_entry_id = the class), turns only that class refunded, and leaves its siblings alone. Refuses a class that is not removed, a move-up destination, not paid, already refunded, denied, comped, card-paid, on no form, or on another show''s form. No Stripe call.';
 
 REVOKE ALL ON FUNCTION public.record_entry_desk_refund(uuid, numeric, text, date, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.record_entry_desk_refund(uuid, numeric, text, date, text) TO authenticated, service_role;

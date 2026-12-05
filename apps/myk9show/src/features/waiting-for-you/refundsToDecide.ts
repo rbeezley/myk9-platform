@@ -92,6 +92,11 @@ const DESK_SETTLED_STATUSES: ReadonlySet<PaymentStatus> = new Set([
   PaymentStatus.PAID_BY_CASH,
 ]);
 
+const FORM_REFUNDED_STATUSES: ReadonlySet<PaymentStatus> = new Set([
+  PaymentStatus.REFUNDED,
+  PaymentStatus.PARTIAL_REFUND,
+]);
+
 /**
  * MYK9-2683: the entry was paid at the desk (check or cash), nothing has been refunded on it, and
  * no "No refund" is recorded. It is not a refund to decide (no card payment), but Pulls offers
@@ -111,7 +116,16 @@ export function isDeskPaidUnrefunded(entry: EntryManagementEntry): boolean {
     paymentMethod: entry.paymentMethod,
     paymentStatus: status,
   });
-  return channel === 'check' || channel === 'cash';
+  if (channel === 'check' || channel === 'cash') return true;
+  // MYK9-2736: once one class on a desk-paid form is refunded the form reads Partial Refund, so a
+  // sibling with no signup method no longer inherits "check". The server's card verdict still
+  // says it is not card money, and the form still holds desk money, so it stays a desk row.
+  return (
+    entry.cardPaid === false &&
+    (entry.enrollmentPaidAmount ?? 0) > 0 &&
+    entry.enrollmentPaymentStatus != null &&
+    FORM_REFUNDED_STATUSES.has(entry.enrollmentPaymentStatus)
+  );
 }
 
 /**

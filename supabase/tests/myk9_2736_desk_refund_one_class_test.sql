@@ -11,7 +11,9 @@
 --   4. "Payment Due" undoes it (the class reopens, the ledger nets to zero); paying again and
 --      refunding the class again leaves it refunded and its sibling paid;
 --   5. refused: a class still entered, a card-paid class, an entry with no form, a caller
---      without the record-payment right (42501), a class with "No refund" recorded;
+--      without the record-payment right (42501), a class with "No refund" recorded, a class
+--      linked to another show's form (42501, and that form's ledger is untouched), a move-up
+--      destination (its money is on the entry it moved from);
 --   6. "No refund" on a desk class saves the decision and reason, moves no money, and queues
 --      the denial email to the owner and handler; on a refunded or unpaid class it is refused;
 --      a card-paid class can still be denied;
@@ -83,6 +85,31 @@ SELECT ('00000000-0000-0000-0000-0000002736' || x.e)::uuid,
        'submitted', 'pending', 'check', 30
   FROM (VALUES ('41', '31'), ('42', '31'), ('43', '32'), ('44', '32'), ('45', '33'),
                ('46', '33'), ('47', '34'), ('48', '34'), ('49', '35'), ('50', NULL)) AS x(e, f);
+
+-- Another club's show, and its form F (...36); g1 (...51) is a removed, paid class on this
+-- show whose form link points at that other show's form.
+INSERT INTO public.clubs (id, name) VALUES ('00000000-0000-0000-0000-000000273604', 'MYK9-2736 Other Club');
+INSERT INTO public.shows (id, name, organization, start_date, end_date, club_id, status)
+VALUES ('00000000-0000-0000-0000-000000273605', 'MYK9-2736 Other Show', 'AKC', current_date,
+        current_date + 1, '00000000-0000-0000-0000-000000273604', 'published');
+INSERT INTO public.enrollments (id, show_id, handler_id, payment_status, payment_method)
+VALUES ('00000000-0000-0000-0000-000000273636', '00000000-0000-0000-0000-000000273605',
+        '00000000-0000-0000-0000-000000273671', 'paid', 'check');
+INSERT INTO public.entries (id, show_id, trial_id, registration_id, dog_id, handler_id,
+                            entry_status, payment_status, payment_method, entry_fee)
+VALUES ('00000000-0000-0000-0000-000000273651', '00000000-0000-0000-0000-000000273602',
+        '00000000-0000-0000-0000-000000273603', '00000000-0000-0000-0000-000000273636',
+        '00000000-0000-0000-0000-000000273621', '00000000-0000-0000-0000-000000273613',
+        'withdrawn', 'paid', 'check', 30);
+
+-- e2 (...52) on form E: a withdrawn move-up destination whose run moved from e1.
+INSERT INTO public.entries (id, show_id, trial_id, registration_id, dog_id, handler_id,
+                            entry_status, payment_status, payment_method, entry_fee,
+                            moved_from_entry_id)
+VALUES ('00000000-0000-0000-0000-000000273652', '00000000-0000-0000-0000-000000273602',
+        '00000000-0000-0000-0000-000000273603', '00000000-0000-0000-0000-000000273635',
+        '00000000-0000-0000-0000-000000273621', '00000000-0000-0000-0000-000000273613',
+        'withdrawn', 'paid', 'check', 30, '00000000-0000-0000-0000-000000273649');
 
 CREATE TEMP TABLE t2736 (label text, got text, want text) ON COMMIT DROP;
 GRANT ALL ON t2736 TO authenticated;
@@ -198,6 +225,11 @@ INSERT INTO t2736 SELECT '5a a class still entered', pg_temp.refund2736('42'), '
 INSERT INTO t2736 SELECT '5b a card-paid class', pg_temp.refund2736('48'), '22023:card_paid';
 INSERT INTO t2736 SELECT '5c an entry with no form', pg_temp.refund2736('50'), '22023:no_entry_form';
 INSERT INTO t2736 SELECT '5d an unpaid class', pg_temp.refund2736('49'), '22023:not_refundable';
+INSERT INTO t2736 SELECT '5h a move-up destination', pg_temp.refund2736('52'), '22023:moved_up';
+INSERT INTO t2736 SELECT '5f a class linked to another show''s form', pg_temp.refund2736('51'), '42501';
+INSERT INTO t2736 SELECT '5g the other show''s form is untouched',
+  (SELECT count(*)::text FROM public.show_payments
+    WHERE enrollment_id = '00000000-0000-0000-0000-000000273636'), '0';
 
 -- 6. "No refund" on a desk class.
 INSERT INTO t2736 SELECT '6a No refund on a desk class', pg_temp.deny2736('43'), 'ok';

@@ -4,7 +4,8 @@ import { render } from '@/test/utils/testUtils';
 import { EntryStatus, PaymentStatus } from '@/types/show-registration-types';
 import type { EntryManagementEntry } from '@/types/entry-management-types';
 import { PullReconciliationActions } from '../PullReconciliationActions';
-import { NOT_ON_FORM_YET } from '../DeskPullActions';
+import { QueryClient } from '@tanstack/react-query';
+import { MOVED_UP_REFUND_NOTE, NOT_ON_FORM_YET } from '../DeskPullActions';
 
 const recordEntryDeskRefund = vi.hoisted(() => vi.fn());
 vi.mock('@/features/payments/recordEntryDeskRefund', async importOriginal => ({
@@ -97,6 +98,16 @@ describe('Pulls desk-paid row (MYK9-2736)', () => {
     expect(onOpenRefund).not.toHaveBeenCalled();
   });
 
+  it('refreshes the form ledger after the refund is recorded', async () => {
+    const invalidate = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
+    const { user, onResolved } = renderRow(rosie());
+    await user.click(screen.getByRole('button', { name: 'Record refund' }));
+    await user.click(screen.getByRole('button', { name: 'Record refund' }));
+    await waitFor(() => expect(onResolved).toHaveBeenCalledTimes(1));
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['show-payments'] });
+    invalidate.mockRestore();
+  });
+
   it('says why when the server refuses the refund', async () => {
     recordEntryDeskRefund.mockRejectedValue({
       code: '22023',
@@ -127,7 +138,7 @@ describe('Pulls desk-paid row (MYK9-2736)', () => {
     const { unmount } = renderRow(
       rosie({ paymentStatus: PaymentStatus.REFUNDED, rawPaymentStatus: 'refunded' })
     );
-    expect(screen.getByText('Refunded at the desk')).toBeInTheDocument();
+    expect(screen.getByText('Refund recorded')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Record refund' })).not.toBeInTheDocument();
     unmount();
 
@@ -152,6 +163,13 @@ describe('Pulls desk-paid row (MYK9-2736)', () => {
     renderRow(rosie({ registrationId: '' }));
     expect(screen.getByRole('button', { name: 'Record refund' })).toBeDisabled();
     expect(screen.getByText(NOT_ON_FORM_YET)).toBeInTheDocument();
+  });
+
+  it('offers neither action on a move-up, whose money is on the class it moved from', () => {
+    renderRow(rosie({ movedFromEntryId: 'rosie-0' }));
+    expect(screen.getByRole('button', { name: 'Record refund' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'No refund' })).toBeDisabled();
+    expect(screen.getByText(MOVED_UP_REFUND_NOTE)).toBeInTheDocument();
   });
 
   it('offers nothing on an unpaid desk row', () => {

@@ -18,6 +18,9 @@ import { ClassDeskRefundDialog } from './ClassDeskRefundDialog';
 export const NOT_ON_FORM_YET =
   'This entry is not on an entry form yet. Try again once it has synced.';
 
+export const MOVED_UP_REFUND_NOTE =
+  'This run moved up from another class, and its money stays with that class. Record its refund on the entry form.';
+
 /**
  * MYK9-2736: a Pulls row paid by check or cash. "Record refund" refunds this one class at the
  * desk; "No refund" records the decision and emails the owner and handler, like a card denial.
@@ -37,7 +40,7 @@ export function DeskPullActions({
 
   const status = getEffectivePaymentStatus(entry);
   if (status === PaymentStatus.REFUNDED || status === PaymentStatus.PARTIAL_REFUND) {
-    return <Badge variant="secondary">Refunded at the desk</Badge>;
+    return <Badge variant="secondary">Refund recorded</Badge>;
   }
   if (entry.refundDecision === 'denied') {
     return <Badge variant="secondary">No refund</Badge>;
@@ -51,7 +54,9 @@ export function DeskPullActions({
   // An entry made at the desk gets its form when it syncs (MYK9-1930); until then there is no
   // form whose money a refund could come from.
   const noForm = !entry.registrationId;
-  const disabled = waiting || noForm || saving;
+  // A move-up destination holds no money of its own (MYK9-639); the server refuses it too.
+  const movedUp = Boolean(entry.movedFromEntryId);
+  const disabled = waiting || noForm || movedUp || saving;
 
   const saveNoRefund = async () => {
     setSaving(true);
@@ -100,6 +105,9 @@ export function DeskPullActions({
       )}
       {!waiting && noForm && (
         <span className="text-xs text-muted-foreground">{NOT_ON_FORM_YET}</span>
+      )}
+      {!waiting && !noForm && movedUp && (
+        <span className="text-xs text-muted-foreground">{MOVED_UP_REFUND_NOTE}</span>
       )}
       {askingReason && !disabled && (
         <RefundReasonForm

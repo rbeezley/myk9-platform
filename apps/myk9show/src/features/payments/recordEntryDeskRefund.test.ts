@@ -3,7 +3,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const rpc = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/supabase', () => ({ supabase: { rpc } }));
 
-import { deskRefundErrorMessage, recordEntryDeskRefund } from './recordEntryDeskRefund';
+import {
+  DESK_REFUND_NOT_AVAILABLE_MESSAGE,
+  deskRefundErrorMessage,
+  recordEntryDeskRefund,
+} from './recordEntryDeskRefund';
 
 describe('recordEntryDeskRefund (MYK9-2736)', () => {
   beforeEach(() => {
@@ -30,6 +34,9 @@ describe('recordEntryDeskRefund (MYK9-2736)', () => {
   it('words each refusal for the secretary', () => {
     expect(deskRefundErrorMessage({ hint: 'no_entry_form' })).toMatch(/not on an entry form/);
     expect(deskRefundErrorMessage({ hint: 'card_paid' })).toMatch(/paid by card/);
+    expect(deskRefundErrorMessage({ hint: 'moved_up' })).toMatch(/moved up/);
+    // The app is newer than the server: restarting cannot help, and nothing was recorded.
+    expect(deskRefundErrorMessage({ code: 'PGRST202' })).toBe(DESK_REFUND_NOT_AVAILABLE_MESSAGE);
     expect(deskRefundErrorMessage(new Error('x'))).toBe(
       "We couldn't record that refund. Try again."
     );

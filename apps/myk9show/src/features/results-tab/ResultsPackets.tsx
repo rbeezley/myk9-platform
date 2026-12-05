@@ -12,19 +12,12 @@ import type { SyncableTrial } from '@/store/trial-store-types';
 
 import type { ResultsClassRow } from './buildResultsClassRows';
 import { ResultsFinishRow } from './ResultsFinishRow';
-import {
-  buildRecordGroups,
-  findUnjudgedGroups,
-  judgeDayOwes,
-  ResultsJudgeProgress,
-} from './ResultsJudgeProgress';
+import { findUnjudgedGroups, ResultsJudgeProgress } from './ResultsJudgeProgress';
 
 type OpenPacket =
   | { kind: 'judge-review'; judgeKey: string; day: string }
   | { kind: 'judge-record'; judgeKey: string; day: string }
   | { kind: 'after-show'; trialId: string };
-
-const registryKey = (registryId: string) => registryId.trim().toUpperCase();
 
 const NO_CORRECTIONS = new Map<string, never[]>();
 
@@ -67,42 +60,30 @@ export function ResultsPackets({
     [rows, entries]
   );
   const unjudged = useMemo(() => findUnjudgedGroups(showId, rows), [showId, rows]);
-  const groups = useMemo(() => buildRecordGroups(showId, rows, records), [showId, rows, records]);
-  // Per registry: judge-days still owing initials. A registry listed here has judge-day rows.
-  const dueByRegistry = useMemo(() => {
-    const due = new Map<string, number>();
-    const add = (registryId: string, owes: boolean) => {
-      const key = registryKey(registryId);
-      due.set(key, (due.get(key) ?? 0) + (owes ? 1 : 0));
-    };
-    for (const record of records) add(record.registryId, judgeDayOwes(groups.get(record.key)));
-    for (const group of unjudged) add(group.registryId, judgeDayOwes(group));
-    return due;
-  }, [records, groups, unjudged]);
-  const renderJudgeDays = (registryId: string, anchored: boolean) => {
-    const key = registryKey(registryId);
-    return (
-      <ResultsJudgeProgress
-        showId={showId}
-        rows={rows}
-        records={records.filter(record => registryKey(record.registryId) === key)}
-        unjudged={unjudged.filter(group => registryKey(group.registryId) === key)}
-        groups={groups}
-        anchored={anchored}
-        printed={printed}
-        returnTo={`${pathname}${search}`}
-        pending={signOff.isPending}
-        onPrint={record =>
-          setPacket({ kind: 'judge-review', judgeKey: record.judgeKey, day: record.day })
-        }
-        onOpenRecord={record =>
-          setPacket({ kind: 'judge-record', judgeKey: record.judgeKey, day: record.day })
-        }
-        onRecordInitials={(classIds, id) => signOff.recordSignOff({ classIds, registryId: id })}
-        onUndo={(classId, id) => signOff.clearSignOff({ classIds: [classId], registryId: id })}
-      />
-    );
-  };
+  // One block for the whole show, under the first initials step; every registry's step links to it.
+  const dayKeyByClassId = useMemo(
+    () => new Map(rows.map(row => [row.id, row.judgeDayKey])),
+    [rows]
+  );
+  const judgeDayRows = (
+    <ResultsJudgeProgress
+      showId={showId}
+      rows={rows}
+      records={records}
+      unjudged={unjudged}
+      printed={printed}
+      returnTo={`${pathname}${search}`}
+      pending={signOff.isPending}
+      onPrint={record =>
+        setPacket({ kind: 'judge-review', judgeKey: record.judgeKey, day: record.day })
+      }
+      onOpenRecord={record =>
+        setPacket({ kind: 'judge-record', judgeKey: record.judgeKey, day: record.day })
+      }
+      onRecordInitials={(classIds, id) => signOff.recordSignOff({ classIds, registryId: id })}
+      onUndo={(classId, id) => signOff.clearSignOff({ classIds: [classId], registryId: id })}
+    />
+  );
   return (
     <>
       <ResultsFinishRow
@@ -115,7 +96,11 @@ export function ResultsPackets({
         paymentDue={paymentDue}
         entriesReadable={entriesReadable}
         onOpenAfterShow={trialId => setPacket({ kind: 'after-show', trialId })}
-        judgeDays={dueByRegistry.size > 0 ? { dueByRegistry, render: renderJudgeDays } : undefined}
+        judgeDays={
+          records.length > 0 || unjudged.length > 0
+            ? { dayKeyByClassId, rows: judgeDayRows }
+            : undefined
+        }
       />
       {packet?.kind === 'judge-review' && (
         <TrialPacketPanel

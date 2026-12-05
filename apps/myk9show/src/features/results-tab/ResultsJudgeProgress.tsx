@@ -24,11 +24,8 @@ interface ResultsJudgeProgressProps {
   onOpenRecord: (record: JudgeRecord) => void;
   onRecordInitials: (classIds: readonly string[], registryId: string) => void;
   onUndo: (classId: string, registryId: string) => void;
-  /** Built once by the page (shared with the step's count); absent = built here from `rows`. */
+  /** Built once by the page (shared with the Finish list); absent = built here from `rows`. */
   unjudged?: readonly JudgeSignOffGroup[];
-  groups?: ReadonlyMap<string, JudgeSignOffGroup | null>;
-  /** False when another registry's step already holds `#judge-days`. */
-  anchored?: boolean;
 }
 
 /** Finished classes with no judge set, grouped as their sign-off is: initials are still owed. */
@@ -45,25 +42,6 @@ export function findUnjudgedGroups(
   return [...groups.values()];
 }
 
-/** The sign-off group behind each judge-day record, by record key. */
-export function buildRecordGroups(
-  showId: string,
-  rows: readonly ResultsClassRow[],
-  records: readonly JudgeRecord[]
-): Map<string, JudgeSignOffGroup | null> {
-  return new Map(
-    records.map(record => [
-      record.key,
-      buildJudgeSignOffGroup(showId, rows, record.review.classes[0]!.classId),
-    ])
-  );
-}
-
-/** A judge-day still owes initials: a class of it is finished and not yet initialled. */
-export function judgeDayOwes(group: JudgeSignOffGroup | null | undefined): boolean {
-  return group?.classes.some(item => item.runFinished && item.signedOffAt === null) ?? false;
-}
-
 /**
  * The judges' days on Results (MYK9-1924 phase 2a, one row per judge per day since MYK9-2693):
  * which days are finished and initialled, and one button per day that follows it, from printing
@@ -77,8 +55,6 @@ export function ResultsJudgeProgress({
   records,
   printed,
   unjudged: givenUnjudged,
-  groups: givenGroups,
-  anchored = true,
   ...rowProps
 }: ResultsJudgeProgressProps) {
   const ref = useRef<HTMLElement>(null);
@@ -91,10 +67,10 @@ export function ResultsJudgeProgress({
   );
   const hasRecords = records.length > 0 || unjudged.length > 0;
   useEffect(() => {
-    if (anchored && hasRecords && hash === `#${JUDGE_DAYS_ANCHOR}`)
+    if (hasRecords && hash === `#${JUDGE_DAYS_ANCHOR}`)
       ref.current?.scrollIntoView?.({ block: 'start' });
     // The location key changes on every navigation, so a second click on the same link scrolls too.
-  }, [hash, key, hasRecords, anchored]);
+  }, [hash, key, hasRecords]);
   const days = useMemo(() => {
     const byDay = new Map<string, JudgeRecord[]>();
     for (const record of records) {
@@ -105,8 +81,14 @@ export function ResultsJudgeProgress({
     return [...byDay.values()];
   }, [records]);
   const groups = useMemo(
-    () => givenGroups ?? buildRecordGroups(showId, rows, records),
-    [givenGroups, records, rows, showId]
+    () =>
+      new Map(
+        records.map(record => [
+          record.key,
+          buildJudgeSignOffGroup(showId, rows, record.review.classes[0]!.classId),
+        ])
+      ),
+    [records, rows, showId]
   );
   if (!hasRecords) return null;
   const { returnTo, pending, onRecordInitials, onUndo } = rowProps;
@@ -121,7 +103,7 @@ export function ResultsJudgeProgress({
     unjudged.filter(group => group.classes.every(item => item.signedOffAt !== null)).length;
   return (
     <section
-      id={anchored ? JUDGE_DAYS_ANCHOR : undefined}
+      id={JUDGE_DAYS_ANCHOR}
       ref={ref}
       aria-labelledby={headingId}
       className="space-y-2 pb-2 pl-6"

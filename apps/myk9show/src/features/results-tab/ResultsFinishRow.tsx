@@ -39,15 +39,14 @@ interface ResultsFinishRowProps {
   /** Opens the after-show packet for a trial (MYK9-1924 phase 2a); absent = no packet button. */
   onOpenAfterShow?: (trialId: string) => void;
   /**
-   * The judge-day rows (MYK9-2693 D10), nested in each registry's initials step. A registry with
-   * rows keeps its step even before any class needs initials.
+   * The judge-day rows (MYK9-2693 D10); present = the show has them. They render once, under the
+   * first initials step (the `#judge-days` anchor); other registries' steps link to that block.
    */
   judgeDays?:
     | {
-        /** Judge-days still owing initials, per registry (upper case); present = that registry has rows. */
-        dueByRegistry: ReadonlyMap<string, number>;
-        /** One registry's rows; only the first step is `anchored` (`#judge-days`), so the anchor is unique. */
-        render: (registryId: string, anchored: boolean) => ReactNode;
+        /** Each class's judge-day key, so a step counts judge-days over the classes it lists. */
+        dayKeyByClassId: ReadonlyMap<string, string>;
+        rows: ReactNode;
       }
     | undefined;
 }
@@ -89,7 +88,7 @@ export function ResultsFinishRow({
           // a refund was decided or that none is waiting, so the line reads unknown.
           entriesReadable,
         }),
-        { judgeDays: judgeDays?.dueByRegistry }
+        { judgeDayKeys: judgeDays?.dayKeyByClassId }
       ),
     [
       entries,
@@ -101,9 +100,10 @@ export function ResultsFinishRow({
       sent,
       showId,
       trials,
-      judgeDays?.dueByRegistry,
+      judgeDays?.dayKeyByClassId,
     ]
   );
+  const firstJudgeStep = items.find(candidate => candidate.isJudgeSignOff);
   const ref = useRef<HTMLElement>(null);
   const { hash } = useLocation();
   useEffect(() => {
@@ -158,12 +158,7 @@ export function ResultsFinishRow({
                   <ArrowRight className="h-4 w-4 flex-none" aria-hidden="true" />
                 </Link>
               )}
-              {item.isJudgeSignOff &&
-                item.registryId !== undefined &&
-                judgeDays?.render(
-                  item.registryId,
-                  items.find(candidate => candidate.isJudgeSignOff) === item
-                )}
+              {item.isJudgeSignOff && item === firstJudgeStep && judgeDays?.rows}
               {item.key === 'flagged-pulls' && <FlaggedPullsOffDesk flags={flaggedPulls} />}
             </li>
           );

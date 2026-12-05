@@ -37,8 +37,6 @@ export interface FinishListItem {
   opensClassList: boolean;
   /** The judges' initials step: the judge-day rows are nested under it (MYK9-2693 D10). */
   isJudgeSignOff?: true;
-  /** The judge-sign-off step's registry, so the rows nested under it are that registry's own. */
-  registryId?: string | undefined;
 }
 
 /** The classes the line counted and the exact dogs in them (MYK9-2704). */
@@ -49,8 +47,6 @@ function writeHandlerClashScope(line: WhatIsLeftLine): URLSearchParams {
   }
   return params;
 }
-
-const registryKey = (registryId: string | undefined) => (registryId ?? '').trim().toUpperCase();
 
 /** MYK9-2693 D10: with judge-day rows the step counts judge-days (one initial each), else classes. */
 function judgeDayLabel(
@@ -67,7 +63,7 @@ function itemFor(
   showId: string,
   line: WhatIsLeftLine,
   releasedAndInitialed: boolean,
-  judgeDays: ReadonlyMap<string, number> | undefined
+  judgeDayKeys: ReadonlyMap<string, string> | undefined
 ): FinishListItem | null {
   const count = line.count ?? 0;
   const state: FinishListItem['state'] =
@@ -165,16 +161,19 @@ function itemFor(
       // "Collected" is only true once every class that ran is through, not while some are unreleased.
       if (line.open === null) return null;
       const wording = judgeSignOffWording(line.registryId);
-      const dueDays = judgeDays?.get(registryKey(line.registryId)) ?? 0;
+      // Distinct judge-days among the classes that open the step: a judge still judging adds none.
+      const dueDays =
+        judgeDayKeys === undefined
+          ? 0
+          : new Set(line.classIds.map(id => judgeDayKeys?.get(id) ?? `class:${id}`)).size;
       if (line.open === false && !releasedAndInitialed) {
         // MYK9-2693: with judge-day rows nested in it the step stays, so "Print results so far" is
         // reachable while a judge is still judging. Nothing is due yet, so it is never `open`.
-        if (!judgeDays?.has(registryKey(line.registryId))) return null;
+        if (!judgeDayKeys) return null;
         return {
           ...base,
           state: 'info',
           isJudgeSignOff: true,
-          registryId: line.registryId,
           opensClassList: false,
           href: null,
           label: wording.checklistEndOfDayDetail,
@@ -184,7 +183,6 @@ function itemFor(
       return {
         ...base,
         isJudgeSignOff: true,
-        registryId: line.registryId,
         opensClassList: false,
         href: line.open ? getJudgeDaysHref(showId) : null,
         label: line.open ? judgeDayLabel(wording, count, dueDays) : line.label,
@@ -247,11 +245,11 @@ function itemFor(
 export function buildFinishList(
   showId: string,
   left: WhatIsLeft,
-  /** Per registry (upper case): judge-days still owing initials. A registry present here has rows. */
-  options: { judgeDays?: ReadonlyMap<string, number> | undefined } = {}
+  /** Each class's judge-day key; present = the show has judge-day rows (MYK9-2693). */
+  options: { judgeDayKeys?: ReadonlyMap<string, string> | undefined } = {}
 ): FinishListItem[] {
   const items = left.lines
-    .map(line => itemFor(showId, line, left.releasedAndInitialed, options.judgeDays))
+    .map(line => itemFor(showId, line, left.releasedAndInitialed, options.judgeDayKeys))
     .filter((item): item is FinishListItem => item !== null);
   items.push({
     key: 'close',

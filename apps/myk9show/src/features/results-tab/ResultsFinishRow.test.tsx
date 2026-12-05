@@ -55,17 +55,13 @@ const SHOW_ROWS = [
   row('empty', 'no-dogs'),
 ];
 
-/** Stand-in judge rows: a button per registry, marked when that step holds the anchor. */
+/** Stand-in judge rows: one block, plus each class's judge-day key as the page builds it. */
 function judgeDaysFor(
-  due: Record<string, number>
+  rows: ResultsClassRow[]
 ): ComponentProps<typeof ResultsFinishRow>['judgeDays'] {
   return {
-    dueByRegistry: new Map(Object.entries(due)),
-    render: (registryId, anchored) => (
-      <div data-testid={anchored ? `anchored-${registryId}` : undefined}>
-        <button type="button">{`Rows for ${registryId}`}</button>
-      </div>
-    ),
+    dayKeyByClassId: new Map(rows.map(item => [item.id, item.judgeDayKey])),
+    rows: <button type="button">Judge day rows</button>,
   };
 }
 
@@ -134,50 +130,60 @@ describe('ResultsFinishRow', () => {
     );
   });
 
-  it('nests the judge-day rows in the initials step, which is not due while every judge is still judging', () => {
+  it('keeps the initials step, with the rows, while every judge is still judging', () => {
     const rows = [row('a', 'in-ring'), row('b', 'not-started')];
 
     const without = renderList(rows, [trialFor('AKC')]);
     expect(without.queryByText('Judge initials at end of day')).not.toBeInTheDocument();
     cleanup();
 
-    const list = renderList(rows, [trialFor('AKC')], [], true, judgeDaysFor({ AKC: 0 }));
+    const list = renderList(rows, [trialFor('AKC')], [], true, judgeDaysFor(rows));
     const step = list.getByText('Judge initials at end of day').closest('li')!;
-    expect(within(step).getByRole('button', { name: 'Rows for AKC' })).toBeInTheDocument();
+    expect(within(step).getByRole('button', { name: 'Judge day rows' })).toBeInTheDocument();
     expect(within(step).queryByRole('link')).not.toBeInTheDocument();
     expect(within(step).queryByLabelText('Done')).not.toBeInTheDocument();
   });
 
-  it('counts judge-days, not classes, once initials are due', () => {
-    const list = renderList(SHOW_ROWS, [trialFor('AKC')], [], true, judgeDaysFor({ AKC: 1 }));
-    const step = list.getByRole('link', { name: '1 judge day needs initials' }).closest('li')!;
-
-    expect(within(step).getByRole('button', { name: 'Rows for AKC' })).toBeInTheDocument();
+  it('counts judge-days over the classes that open the step, not classes or judges still judging', () => {
+    const rows = [
+      row('ready-1', 'needs-initials', { judgeDayKey: 'judge:ready|2026-12-04' }),
+      row('ready-2', 'needs-initials', { judgeDayKey: 'judge:ready|2026-12-04' }),
+      row('judging', 'in-ring', { judgeDayKey: 'judge:busy|2026-12-04' }),
+    ];
+    const list = renderList(rows, [trialFor('AKC')], [], true, judgeDaysFor(rows));
+    expect(list.getByRole('link', { name: '1 judge day needs initials' })).toBeInTheDocument();
     cleanup();
-    const several = renderList(SHOW_ROWS, [trialFor('UKC')], [], true, judgeDaysFor({ UKC: 3 }));
+
+    const two = [
+      row('x', 'needs-initials', { judgeDayKey: 'judge:a|d1' }),
+      row('y', 'needs-initials', { judgeDayKey: 'judge:b|d1' }),
+      row('z', 'needs-initials', { judgeDayKey: 'judge:a|d2' }),
+    ];
+    const several = renderList(two, [trialFor('UKC')], [], true, judgeDaysFor(two));
     expect(several.getByRole('link', { name: '3 judge days need signature' })).toBeInTheDocument();
   });
 
-  it('shows each registry its own judge rows, and one #judge-days anchor', () => {
+  it('renders one judge-day block for a mixed-registry show, and both steps link to it', () => {
     const rows = [
-      row('akc-1', 'needs-initials', { trialId: 'akc-trial' }),
-      row('ukc-1', 'needs-initials', { trialId: 'ukc-trial' }),
+      row('akc-1', 'needs-initials', { trialId: 'akc-trial', judgeDayKey: 'judge:a|d1' }),
+      row('ukc-1', 'needs-initials', { trialId: 'ukc-trial', judgeDayKey: 'judge:b|d1' }),
     ];
     const list = renderList(
       rows,
       [trialFor('AKC', 'akc-trial'), trialFor('UKC', 'ukc-trial')],
       [],
       true,
-      judgeDaysFor({ AKC: 1, UKC: 1 })
+      judgeDaysFor(rows)
     );
-    const akc = list.getByRole('link', { name: '1 judge day needs initials' }).closest('li')!;
-    const ukc = list.getByRole('link', { name: '1 judge day needs signature' }).closest('li')!;
+    const akc = list.getByRole('link', { name: '1 judge day needs initials' });
+    const ukc = list.getByRole('link', { name: '1 judge day needs signature' });
 
-    expect(within(akc).getByRole('button', { name: 'Rows for AKC' })).toBeInTheDocument();
-    expect(within(akc).queryByRole('button', { name: 'Rows for UKC' })).not.toBeInTheDocument();
-    expect(within(ukc).getByRole('button', { name: 'Rows for UKC' })).toBeInTheDocument();
-    expect(within(ukc).queryByRole('button', { name: 'Rows for AKC' })).not.toBeInTheDocument();
-    expect(list.getAllByTestId(/^anchored-/)).toHaveLength(1);
+    expect(akc).toHaveAttribute('href', '/shows/show-1/results#judge-days');
+    expect(ukc).toHaveAttribute('href', '/shows/show-1/results#judge-days');
+    expect(list.getAllByRole('button', { name: 'Judge day rows' })).toHaveLength(1);
+    expect(akc.closest('li')).toContainElement(
+      list.getByRole('button', { name: 'Judge day rows' })
+    );
   });
 
   it('ticks a line with nothing left', () => {

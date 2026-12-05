@@ -181,7 +181,7 @@ On show day, a **Go to show day** button appears. Tap it, then **See all classes
 1. Go to **My Shows**.
 2. Open the show's **Actions** menu → **View show page**.
 3. Choose **My Entries**. Tap a class to open it.
-4. The class page opens with a box titled _Your dog in this class_ (or _Your 2 dogs in this class_ with two dogs entered), showing your place and your armband number. Once your dog has a result in that class, the box is replaced by your dog's result card, with Q or NQ, search time and placement.
+4. The class page opens with a box titled _Your dog in this class_ (or _Your 2 dogs in this class_ with two dogs entered), showing your place and your armband number. Once a dog has a result in that class, that dog moves out of the box into its own result card, which shows whether it qualified and, when recorded, its search time and placement. A dog still waiting stays in the box.
 
 ![E-12: Class detail — after the class, the dog's result card with Qualified, search time, faults and placement](../screenshots/E-12.png)
 
@@ -227,7 +227,7 @@ Once you check in, the class row reads **checked in** and the dog's card shows *
 
 > **Watch:** [How to see your results (1 min 17 s)](https://youtu.be/QHuL0m1iJqw)
 
-After the class is scored and the secretary posts results, the class row on My Shows shows a **New result** button. Tap it to reveal the result. After that, the row reads the result, such as Qualified, 0:38.50, 1st of 3, and a **Result card** button opens the card again. A result reads **preliminary** until the judge initials it.
+After the class is scored and the secretary posts results, the class row on My Shows shows it. For a qualifying result, the row first shows a **New result** button. Tap it to reveal the result. After that, the row reads the result, such as Qualified, 0:38.50, 1st of 3, and a **Result card** button opens the card again. A result that did not qualify shows on the row straight away, with no button. A result reads **preliminary** until the judge initials it.
 
 ![E-16: My Shows — a class row reading Qualified, 0:38.50, 1st of 3, preliminary, with the Result card button](../screenshots/E-16.png)
 

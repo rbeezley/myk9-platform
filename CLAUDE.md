@@ -180,7 +180,7 @@ A LESSON may be **retired** once the trap is structurally impossible — a guard
 
 ## LESSONS
 
-One to three lines per lesson: the rule, the mechanism, and a pointer to the incident in [`docs/lessons/README.md`](docs/lessons/README.md). A lesson whose trap is now caught by a program is a one-line pointer at that program. `apps/myk9show/src/test/ci/instructionFileBudget.test.ts` enforces the shape and the word ceilings; the budget and retirement rules are [`docs/lessons/README.md`](docs/lessons/README.md) § Budget.
+One to three lines per lesson: the rule, the mechanism, and a pointer to the incident in [`docs/lessons/README.md`](docs/lessons/README.md). `apps/myk9show/src/test/ci/instructionFileBudget.test.ts` enforces the shape and the word ceilings; the budget and retirement rules are [`docs/lessons/README.md`](docs/lessons/README.md) § Budget.
 
 Domain lessons load with the skill that does the work: SQL and migrations in `db-push`, deploys in `deploy`, tests and commits in `commit`, browser walks in `playwright-cli`, review and merge in `ship-pr` (each skill's `## Lessons`). The lessons below apply everywhere.
 

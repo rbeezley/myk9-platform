@@ -152,6 +152,7 @@ test('exhibitor phone follows a secretary scoring from Show Desk, and Back retur
     await expect(ownRow).toContainText('Results not posted yet', { timeout: ARRIVES_WITHIN_MS });
     await expect(result).toHaveCount(0);
     expect(await classPageLinks(desk)).toEqual([]);
+    expect(await classPageLinks(phone)).toEqual([]);
 
     // 5. The secretary returns through the scoresheet's own back control: Show Desk, same class.
     await desk.getByRole('button', { name: 'Back to show' }).click();
@@ -163,6 +164,7 @@ test('exhibitor phone follows a secretary scoring from Show Desk, and Back retur
       desk.getByRole('button', { name: actionsName(f.classId), exact: true })
     ).toBeVisible();
     expect(await classPageLinks(desk)).toEqual([]);
+    expect(await classPageLinks(phone)).toEqual([]);
     await screenshot(desk, info, 'handoff-desk-back');
 
     // Until the post, neither role was offered the class page, by link or by navigation. After it

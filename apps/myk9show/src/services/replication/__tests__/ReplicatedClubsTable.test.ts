@@ -982,14 +982,17 @@ describe('ReplicatedClubsTable', () => {
         });
         await table.updateSyncMetadata({ lastIncrementalSyncAt: Date.now() - 60000 });
 
-        // Call 1: anon.
+        // Call 1: no settled account. The engine writes nothing (MYK9-1133).
+        const account = vi.spyOn(table, 'getCurrentAuthUserId').mockResolvedValue(null);
         vi.mocked(supabase.auth.getSession).mockResolvedValueOnce({
           data: { session: null },
         } as never);
         mockSyncAndReconcile([], []);
         await table.sync();
 
-        // Call 2: now signed in — this is the transition.
+        // Call 2: now signed in — this is the transition. The replica carries no
+        // stamp from u1, so the engine downloads in full (MYK9-2168).
+        account.mockResolvedValue('u1');
         vi.mocked(supabase.auth.getSession).mockResolvedValueOnce({
           data: { session: { user: { id: 'u1' } } },
         } as never);
@@ -1013,7 +1016,8 @@ describe('ReplicatedClubsTable', () => {
         });
         await table.updateSyncMetadata({ lastIncrementalSyncAt: Date.now() - 60000 });
 
-        // Call 1: anonymous session (at-show passcode flow).
+        // Call 1: anonymous session (at-show passcode flow), its own account.
+        const account = vi.spyOn(table, 'getCurrentAuthUserId').mockResolvedValue('anon-device-1');
         vi.mocked(supabase.auth.getSession).mockResolvedValueOnce({
           data: { session: { user: { id: 'anon-device-1', is_anonymous: true } } },
         } as never);
@@ -1021,6 +1025,7 @@ describe('ReplicatedClubsTable', () => {
         await table.sync();
 
         // Call 2: now signed in for real — this is the transition.
+        account.mockResolvedValue('u1');
         vi.mocked(supabase.auth.getSession).mockResolvedValueOnce({
           data: { session: { user: { id: 'u1' } } },
         } as never);
@@ -1045,6 +1050,7 @@ describe('ReplicatedClubsTable', () => {
         await table.updateSyncMetadata({ lastIncrementalSyncAt: Date.now() - 60000 });
 
         // Call 1: userA.
+        const account = vi.spyOn(table, 'getCurrentAuthUserId').mockResolvedValue('userA');
         vi.mocked(supabase.auth.getSession).mockResolvedValueOnce({
           data: { session: { user: { id: 'userA' } } },
         } as never);
@@ -1052,6 +1058,7 @@ describe('ReplicatedClubsTable', () => {
         await table.sync();
 
         // Call 2: userB signs in on the same device — this is the transition.
+        account.mockResolvedValue('userB');
         vi.mocked(supabase.auth.getSession).mockResolvedValueOnce({
           data: { session: { user: { id: 'userB' } } },
         } as never);

@@ -1,0 +1,116 @@
+/**
+ * MYK9-2168: the clubs store's in-memory list, freshness and in-flight sync
+ * follow the signed-in account. An account change empties the list at once, a
+ * read or sync started for the previous account publishes nothing, and "fresh"
+ * for one account never lets the next skip its own refresh.
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const replication = vi.hoisted(() => ({
+  getAllClubs: vi.fn(),
+  sync: vi.fn(),
+  subscribe: vi.fn(),
+  createClub: vi.fn(),
+  updateClub: vi.fn(),
+}));
+
+vi.mock('@/services/replication', () => ({ replicatedClubsTable: replication }));
+vi.mock('@/services/LoggingService', () => ({ logger: { warn: vi.fn(), error: vi.fn() } }));
+
+import { handleClubAccountChange, resetClubReadinessForTests, useClubStore } from './clubStore';
+
+const club = (id: string) => ({ id, name: `Club ${id}`, email: '', phone: '' });
+
+/** A promise the test settles by hand. */
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>(r => {
+    resolve = r;
+  });
+  return { promise, resolve };
+}
+
+const clubIds = () => useClubStore.getState().clubs.map(c => c.id);
+
+describe('clubStore account boundary (MYK9-2168)', () => {
+  let rows: ReturnType<typeof club>[];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: true });
+    rows = [];
+    replication.getAllClubs.mockImplementation(async () => rows);
+    replication.sync.mockResolvedValue({ success: true });
+    useClubStore.setState({ clubs: [], isLoading: false, error: null, clubReadiness: 'loading' });
+    resetClubReadinessForTests();
+    handleClubAccountChange('account-a'); // the baseline, as auth first answers
+  });
+
+  it("empties the list synchronously when the account changes, before any render shows A's clubs to B", async () => {
+    rows = [club('pending-a')];
+    await useClubStore.getState().ensureClubsReady();
+    expect(clubIds()).toEqual(['pending-a']);
+
+    rows = [];
+    handleClubAccountChange('account-b');
+    expect(clubIds()).toEqual([]);
+    expect(useClubStore.getState().clubReadiness).toBe('loading');
+  });
+
+  it('drops a read that started for A and finished after B signed in', async () => {
+    const slowRead = deferred<ReturnType<typeof club>[]>();
+    replication.getAllClubs.mockReturnValueOnce(slowRead.promise);
+    const loading = useClubStore.getState().loadClubs();
+
+    replication.getAllClubs.mockImplementation(async () => [club('only-b')]);
+    handleClubAccountChange('account-b');
+    slowRead.resolve([club('pending-a')]);
+    await loading;
+    await vi.waitFor(() => expect(clubIds()).toEqual(['only-b']));
+  });
+
+  it('a change notice re-reads for the current account instead of publishing the rows it carries', () => {
+    const unsubscribe = vi.fn();
+    replication.subscribe.mockReturnValue(unsubscribe);
+    useClubStore.getState().subscribeToChanges();
+    const onChange = replication.subscribe.mock.calls[0]![0] as (rows: unknown[]) => void;
+
+    replication.getAllClubs.mockClear();
+    onChange([club('pending-a')]);
+    expect(replication.getAllClubs).toHaveBeenCalledTimes(1);
+    expect(clubIds()).toEqual([]);
+  });
+
+  it('fresh for A does not let B skip its own refresh', async () => {
+    await useClubStore.getState().ensureClubsReady();
+    await useClubStore.getState().ensureClubsReady();
+    expect(replication.sync).toHaveBeenCalledTimes(1);
+
+    handleClubAccountChange('account-b');
+    await vi.waitFor(() => expect(replication.sync).toHaveBeenCalledTimes(2));
+  });
+
+  it("A's in-flight sync does not mark B fresh, and B's caller waits for B's own refresh", async () => {
+    const syncA = deferred<{ success: boolean }>();
+    replication.sync.mockReturnValueOnce(syncA.promise);
+    const callerA = useClubStore.getState().ensureClubsReady();
+    await vi.waitFor(() => expect(replication.sync).toHaveBeenCalledTimes(1));
+
+    rows = [club('only-b')];
+    handleClubAccountChange('account-b');
+    syncA.resolve({ success: true });
+
+    const result = await callerA;
+    expect(result.status).toBe('fresh');
+    expect(result.clubs.map(c => c.id)).toEqual(['only-b']);
+    expect(replication.sync).toHaveBeenCalledTimes(2);
+  });
+
+  it('a token refresh for the same account changes nothing', async () => {
+    rows = [club('mine')];
+    await useClubStore.getState().ensureClubsReady();
+    handleClubAccountChange('account-a');
+    expect(clubIds()).toEqual(['mine']);
+    expect(useClubStore.getState().clubReadiness).toBe('fresh');
+  });
+});

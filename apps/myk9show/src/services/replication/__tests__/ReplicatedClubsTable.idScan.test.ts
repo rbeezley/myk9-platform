@@ -148,7 +148,9 @@ describe('ReplicatedClubsTable visibility reconcile cadence (MYK9-1302)', () => 
     installServer({ liveIds: ['c1'] });
     await table.sync();
 
-    // A principal change makes the clubs table force a full resync (MYK9-572).
+    // Another account's sync downloads in full: the replica carries no stamp
+    // from it (MYK9-2168, MYK9-1133).
+    vi.spyOn(table, 'getCurrentAuthUserId').mockResolvedValue('secretary-2');
     vi.mocked(supabase.auth.getSession).mockResolvedValueOnce({
       data: { session: { user: { id: 'secretary-2' } } },
     } as never);

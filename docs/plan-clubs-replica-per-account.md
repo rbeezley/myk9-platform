@@ -4,7 +4,7 @@
 
 Tracking: MYK9-2168 (items 1 and 3 of MYK9-2158). Item 2 of MYK9-2158, the slow Retry on a stalled club lookup, is already on `main` (`apps/myk9show/src/hooks/clubLookupDeadline.ts`, MYK9-2167).
 
-This is a design for the owner to approve before any code. Four earlier patches on this path hit convergence stops (#4111, #4176, #4210, #4796). The owner's note of 2026-12-03 asked for a replication-core design (owner filtering on reads, cancelling in-flight syncs at sign-out, separate anonymous metadata) instead of another patch.
+The owner approved this design and its decisions on 2026-12-05 (decision cards in the project thread, recorded on MYK9-2168). Four earlier patches on this path hit convergence stops (#4111, #4176, #4210, #4796). The owner's note of 2026-12-03 asked for a replication-core design (owner filtering on reads, cancelling in-flight syncs at sign-out, separate anonymous metadata) instead of another patch.
 
 ## The problem, in one paragraph
 
@@ -35,7 +35,7 @@ Opt the clubs replica into account-owned rows, and make the clubs store's in-mem
 
 - Override `usesAccountOwnedRows()` to return `true`.
 - Delete the in-memory principal tracking (`_lastPrincipalId`, `_principalKnown`, the `principalChanged` force). The account stamp replaces it, and it survives a reload, which the in-memory check did not.
-- `reconcileVisibility` passes the syncing account to `cache.removeStale(liveIds, { ownerAuthUserId })`, so a prune only removes that account's rows.
+- `reconcileVisibility` passes the syncing account to `cache.removeStale(liveIds, { ownerAuthUserId })`, so a prune only removes that account's rows. The account is settled before the id read and checked again after it; if it changed, nothing is pruned.
 - Keep the "no prune while anonymous" rule for now. Ownership makes it harmless either way, and removing it is not needed for these criteria.
 
 How each earlier Codex finding is covered:
@@ -54,33 +54,34 @@ How each earlier Codex finding is covered:
 
 ### 2. `clubStore`
 
-The store keeps two module-level flags and a list in memory. They must follow the account too.
+The store keeps a copy of the clubs in memory, and a freshness flag and an in-flight sync beside it. They follow the account through an **account epoch**:
 
-- `clubSessionIsFresh` becomes "fresh for account X". `ensureClubsReady` reads the current account and treats a different account as not fresh.
-- `clubSyncInFlight` is keyed by the account that started it. A result for a different account than the current one does not mark anything fresh.
-- On an account change, the store clears `clubs`, sets `clubReadiness` to `'loading'`, and reloads from the replica (which now returns only the new account's rows). This uses the same boundary hook pattern as `useClearQueryCacheOnAccountChange` and `useResetSavedViewsOnAccountChange`: compare `user.id` after `authReady`, the first value is a baseline, a token refresh is not a change.
-- An unsettled account is its own state: `ensureClubsReady` returns `'unavailable'` with no clubs, never an empty "you have no clubs".
+- The store listens to Supabase's auth notifications itself, at module load, with the same identity `AuthContext` renders (`resolveSessionUser`: only `SIGNED_OUT` ends a session, MYK9-1992). The first answer is a baseline; a token refresh for the same id is not a change.
+- On a change it starts a new epoch and empties `clubs` and sets `clubReadiness` to `'loading'` synchronously, inside the notification. React renders the new identity only after that, so no render hands the previous account's list to the next one. The refresh for the new account is deferred one tick, because a Supabase call made inside an auth notification can wait on the lock that notification holds.
+- `loadClubs` captures the epoch before its read and publishes nothing if the epoch changed by the time the read returns.
+- A replica change notice no longer publishes the rows it carries (they were read for whoever was signed in when it was raised). It re-reads through `loadClubs`.
+- "Fresh" is stored as the epoch it is fresh for. The in-flight sync is tagged with its epoch: a sync started for an earlier account marks nothing fresh, and a caller that waited on it waits again for the current account's own refresh.
+- An unsettled account reads no rows and cannot sync (the engine refuses), so `ensureClubsReady` ends `'unavailable'` with no clubs, never "you have no clubs".
 
 ### 3. Browse (item 3)
 
-Guests already read Browse from the server only (MYK9-747). A signed-in viewer reads the replica, which after this holds only rows that viewer's own sync wrote, so Browse shows only clubs that viewer can see. No change to `useBrowseClubsData` beyond what the store does.
+Guests already read Browse from the server only (MYK9-747). A signed-in viewer reads the replica, which after this holds only rows that viewer's own syncs wrote, so another account's clubs never appear.
 
-## Decisions for the owner
+**Bounded exposure, documented (criterion 2's second branch).** A returning account that loses access to a club (its membership lapses, or the club's authorization is revoked) can still see that club's row it cached while it had access, until its next visibility scan: at most one hour online (the id-scan cadence, MYK9-1302), and while offline until the next online scan. Only that same account sees it, and only what it already saw. An incremental pass has no signal for a row that left `clubs_select`; the scan is what removes it.
 
-**D1. A club two accounts can both see is stored once.** Rows are keyed by club id, not by account and id. When account B syncs a club A also sees, B takes the row. Account A loses that club **offline** until A syncs online again (A's next online sync downloads in full, because B's stamp is on the metadata).
+### 4. Passcode (anonymous) sessions
 
-- (a) **Accept it (recommended).** Shared browsers are staff and demo machines; online, nothing is lost. It is how entries and armbands already behave.
-- (b) Key rows by account and id in the core. A storage-layout change for every owned table, much bigger than this issue.
+A ringside passcode session is a Supabase anonymous user with its own id, so to this replica it is one more account. Moving between a passcode session and a signed-in account on one browser is an account switch: the next account downloads in full, and a clean club row both can see moves to whichever synced last (D1). The "no prune while anonymous" rule stays; ownership makes it harmless either way.
 
-**D2. Club rows already on devices have no owner.** After the deploy they are invisible to everyone until that device's first online sync, which downloads them again in full. Show pages that print a club's name from the replica (show-day data, the landing page) would show no club name offline until then.
+## Owner decisions (2026-12-05)
 
-- (a) **Deploy after the mock shows (recommended),** and make sure each show-day device opens the app online once before going offline. Pre-launch there are no real users.
-- (b) Deploy now and accept the gap on any device that goes offline before syncing.
+**D1. A club two accounts can both see is stored once. Accepted.** Rows are keyed by club id, not by account and id. When account B syncs a club A also sees, B takes the row, and A loses that club offline until A syncs online again (A's next online sync downloads in full, because B's stamp is on the metadata). Keying rows by account and id would change storage for every owned table.
 
-**D3. A previous account's unsent club edits.** The queue already holds them for their author, and they upload when that account signs in again.
+**D2. Deploy with the next regular deploy.** Club rows already on devices have no owner, so they are invisible to everyone until that device's first online sync, which downloads them again in full. Show pages that print a club's name from the replica show none offline until then.
 
-- (a) **Rely on that (recommended).**
-- (b) Also block the account switch while club edits are unsent, as the 2026-11-19 design proposed. That adds a sign-out guard for one table, which the other owned tables do not have.
+**D3. A previous account's unsent club edits stay queued for their author.** The queue holds them (`holdForPassOwner`) and uploads them when that account signs in again. No sign-out block.
+
+**D4. A club one account edited offline is missing for the next account until that edit uploads. Accepted.** The engine does not overwrite another account's unsent row (`existing.isDirty && !ownRow`), and with one row per club there is no slot for B's server copy. So if A edits a shared club offline and B signs in before it uploads, B's lists lack that one club until A signs back in and the edit uploads.
 
 ## Not in scope
 
@@ -89,25 +90,20 @@ Guests already read Browse from the server only (MYK9-747). A signed-in viewer r
 
 ## Phases
 
-**Phase 1: table and store (one PR, after approval).**
+**Phase 1: table and store (PR #4859).**
 `ReplicatedClubsTable`, `clubStore`, the account-change hook. No other file should need to change; if one does, stop and say why.
 
 **Phase 2: testing.**
 
 Unit (vitest, `apps/myk9show`):
 
-- Account A syncs clubs X and P (P pending, visible to A only). Sign in as B, reload (new table instance, same IndexedDB): B reads neither X nor P before its sync, then reads X after it. P never appears to B.
-- B's first sync is full even though A's watermark is newer than X's `updated_at` (the watermark case of criterion 1).
-- A sync started by A that finishes after B signs in: B reads none of its rows, and the store is not marked fresh for B.
-- An anonymous passcode sync does not change what a signed-in account reads or how it syncs next.
-- A's unsent club edit is not visible to B and is not uploaded under B.
-- `reconcileVisibility` under B removes none of A's rows.
-- Offline cold boot with a persisted session reads that account's rows; with no settled account, `ensureClubsReady` is `'unavailable'` with no clubs.
-- `clubStore`: freshness and the in-flight sync are per account; an account change empties `clubs` and reloads.
+- `ReplicatedClubsTable.accountBoundary.test.ts`: A syncs a shared club and A's pending club; after a reload (new table instance, same IndexedDB) B reads neither, B's first sync is full and fetches a B-only club older than A's watermark, and A's pending club never appears to B. B's visibility prune removes none of A's rows. An account change during the id read prunes nothing. A's unsent local edit is not readable by B. No settled account reads no clubs. (Three of these fail with the opt-in turned off.)
+- `clubStore.accountBoundary.test.ts`: an account change empties the list synchronously; a read started for A that finishes after B signed in publishes nothing; a change notice re-reads instead of publishing its rows; fresh for A does not skip B's refresh; A's in-flight sync does not mark B fresh, and its waiting caller gets B's clubs; a token refresh for the same account changes nothing.
+- The existing transition tests in `ReplicatedClubsTable.test.ts` and `ReplicatedClubsTable.idScan.test.ts` now switch the account the table reads (they used to switch only the session the old in-memory check read) and still expect a full download.
 
-Existing suites that must stay green: `ReplicatedClubsTable*.test.ts`, `ReplicatedClubs.paging.test.ts`, `clubStore.readiness.test.ts`, `useClubDetailData*`, `useBrowseClubsData*`, the replication package's account-ownership suites.
+Existing suites that must stay green: every test that imports the clubs table or store (`pnpm vitest related src/store/clubStore.ts src/services/replication/ReplicatedClubsTable.ts --run`) and the replication package's account-ownership suites.
 
-End to end: one Playwright spec in the existing clubs area. Club admin with a pending club signs in, signs out, and a second account signs in on the same browser after a reload. The second account's My Club and host-club picker list its own clubs, and the pending club appears nowhere. Added to `playwright.ci.config.ts` and `docs/qa/e2e-suite-map.md`.
+No new Playwright spec in this PR: the boundary is in the table and the store, which the unit tests drive with a real IndexedDB.
 
 Review: Codex (independent tier) on the PR, round cap and convergence rule as usual.
 

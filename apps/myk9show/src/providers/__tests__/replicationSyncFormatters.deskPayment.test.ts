@@ -34,6 +34,16 @@ describe('a paid late entry refused because the syncer may not record money (MYK
     expect(formatSyncFailureReason(refusedEntry())).toBeUndefined();
   });
 
+  it('keeps the instructions when one registration queued several refused paid entries', () => {
+    const detail = refusedEntry();
+    detail.count = 3;
+    detail.mutations = ['mut-1', 'mut-2', 'mut-3'].map(id => ({ ...detail.mutations[0]!, id }));
+    expect(formatSyncFailureToast(detail)).toBe(
+      "We couldn't save these 3 paid late entries. You can't record a payment for this club's show. Discard them, then enter them again as pay at show, or ask the club's secretary to take the payment."
+    );
+    expect(formatSyncFailureReason(detail)).toBeUndefined();
+  });
+
   it('keeps the generic count headline when other refused changes are grouped with it', () => {
     const detail = refusedEntry();
     detail.count = 2;

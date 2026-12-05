@@ -129,21 +129,29 @@ function actionLabel(operation: string | undefined): string {
  * syncing it may not record money on the show. The server's sentence is the MYK9-2520 one; the
  * headline says what to do, since Try again can never succeed for this person.
  */
-const DESK_PAYMENT_REFUSED_HEADLINE = `We couldn't save this paid late entry. ${DESK_PAYMENT_NOT_ALLOWED_MESSAGE} Discard it, then enter it again as pay at show, or ask the club's secretary to take the payment.`;
+function deskPaymentRefusedHeadline(count: number): string {
+  return count === 1
+    ? `We couldn't save this paid late entry. ${DESK_PAYMENT_NOT_ALLOWED_MESSAGE} Discard it, then enter it again as pay at show, or ask the club's secretary to take the payment.`
+    : `We couldn't save these ${count} paid late entries. ${DESK_PAYMENT_NOT_ALLOWED_MESSAGE} Discard them, then enter them again as pay at show, or ask the club's secretary to take the payment.`;
+}
 
+/** Every refused change in the group is this refusal (one offline entry queues one row per class). */
 function isDeskPaymentRefusal(detail: SyncFailedEventDetail): boolean {
-  const first = detail.mutations[0];
   return (
-    detail.count === 1 &&
-    first?.tableName === 'entries' &&
-    first.error?.includes(DESK_PAYMENT_NOT_ALLOWED_MESSAGE) === true
+    detail.mutations.length > 0 &&
+    detail.mutations.length === detail.count &&
+    detail.mutations.every(
+      mutation =>
+        mutation.tableName === 'entries' &&
+        mutation.error?.includes(DESK_PAYMENT_NOT_ALLOWED_MESSAGE) === true
+    )
   );
 }
 
 export function formatSyncFailureToast(detail: SyncFailedEventDetail): string {
   const classJudgeRefusal = formatClassJudgeRefusal(detail.mutations);
   if (classJudgeRefusal) return classJudgeRefusal;
-  if (isDeskPaymentRefusal(detail)) return DESK_PAYMENT_REFUSED_HEADLINE;
+  if (isDeskPaymentRefusal(detail)) return deskPaymentRefusedHeadline(detail.count);
   if (hasPermanentScoreAuthorizationFailure(detail)) {
     return "Score not saved. You're not authorized to score this class. Get a judge passcode or ask the secretary to fix access, then retry.";
   }

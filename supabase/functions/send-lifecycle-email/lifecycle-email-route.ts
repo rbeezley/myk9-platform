@@ -1,4 +1,5 @@
 import { HttpError } from '../_shared/http/responses.ts';
+import type { CallerRpcClient } from '../_shared/showStaffAuthz.ts';
 import { timingSafeEqual } from '../_shared/timingSafeEqual.ts';
 import { drainAutoEmailJobs } from './lifecycle-email-autoSend.ts';
 import { createSendLifecycleEmailHandler } from './lifecycle-email-handler.ts';
@@ -29,6 +30,8 @@ export function createLifecycleEmailRoute(
     req: Request;
     body: SendLifecycleEmailPayload;
     supabase: LifecycleEmailSupabaseClient & AuthClient;
+    /** The caller's own client, for the show rule; unused by the cron's drain_auto. */
+    callerClient: CallerRpcClient;
   }) => {
     if (ctx.body?.action === 'drain_auto') {
       requireCronSecret(ctx.req, getEnv);
@@ -40,7 +43,12 @@ export function createLifecycleEmailRoute(
     if (!token) throw new HttpError(401, 'Unauthorized');
     const { data, error } = await ctx.supabase.auth.getUser(token);
     if (error || !data?.user) throw new HttpError(401, 'Unauthorized');
-    return userHandler({ body: ctx.body, user: data.user, supabase: ctx.supabase });
+    return userHandler({
+      body: ctx.body,
+      user: data.user,
+      supabase: ctx.supabase,
+      callerClient: ctx.callerClient,
+    });
   };
 }
 

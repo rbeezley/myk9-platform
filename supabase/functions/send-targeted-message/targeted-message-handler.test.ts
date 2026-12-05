@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createSendTargetedMessageHandler } from './targeted-message-handler';
+import { SHOW_RULE_CASES, showRuleClient } from '../_shared/testing/showStaffRule';
 
 type QueryResult = { data?: unknown; error?: unknown };
 
@@ -48,10 +49,6 @@ function makeSupabase() {
     from: vi.fn((table: string) => {
       if (table === 'shows') {
         return chain({ data: { id: 'show-1', club_id: 'club-1' } });
-      }
-
-      if (table === 'user_roles') {
-        return chain({ data: [{ club_id: 'club-1', roles: { name: 'secretary' } }] });
       }
 
       if (table === 'classes') {
@@ -152,6 +149,7 @@ async function sendTargetedMessage(sendPush: boolean) {
       send_push: sendPush,
     },
     user: { id: 'sender-1' },
+    callerClient: showRuleClient(true),
     supabase,
   });
 
@@ -166,9 +164,6 @@ function makePresenceSupabase() {
     from: vi.fn((table: string) => {
       if (table === 'shows') {
         return chain({ data: { id: 'show-1', club_id: 'club-1' } });
-      }
-      if (table === 'user_roles') {
-        return chain({ data: [{ club_id: 'club-1', roles: { name: 'secretary' } }] });
       }
       if (table === 'classes') {
         return chain({ data: { id: 'class-1', class_number: 7, name: 'Open' } });
@@ -273,8 +268,6 @@ function makeChunkSupabase(recipientCount: number) {
   const supabase = {
     from: vi.fn((table: string) => {
       if (table === 'shows') return recordingChain({ data: { id: 'show-1', club_id: 'club-1' } });
-      if (table === 'user_roles')
-        return recordingChain({ data: [{ club_id: 'club-1', roles: { name: 'secretary' } }] });
       if (table === 'entries') return recordingChain({ data: entries });
       if (table === 'show_message_threads')
         return recordingChain({
@@ -358,6 +351,7 @@ describe('send-targeted-message handler push contract', () => {
         send_push: true,
       },
       user: { id: 'sender-1' },
+      callerClient: showRuleClient(true),
       supabase,
     });
 
@@ -392,10 +386,56 @@ describe('send-targeted-message handler push contract', () => {
         send_push: true,
       },
       user: { id: 'sender-1' },
+      callerClient: showRuleClient(true),
       supabase,
     });
 
     // 150 recipients → 100 + 50, never one oversized IN(...) that overflows the URL.
     expect(inUserIdChunkSizes).toEqual([100, 50]);
+  });
+});
+
+// MYK9-2633: the handler asks the server's show rule and obeys it; the club admin (R3-a)
+// may send, and a refused caller reads no audience.
+describe("send-targeted-message asks the server's show rule", () => {
+  it.each(SHOW_RULE_CASES)('$who (allowed: $allowed)', async ({ allowed }) => {
+    const { supabase } = makeSupabase();
+    const callerClient = showRuleClient(allowed);
+    const handler = createSendTargetedMessageHandler({ sendPasscodePushes: vi.fn() });
+
+    const result = handler({
+      body: { show_id: 'show-1', class_id: 'class-1', target_type: 'class', dry_run: true },
+      user: { id: 'sender-1' },
+      callerClient,
+      supabase,
+    });
+
+    if (allowed) {
+      await expect(result).resolves.toMatchObject({ dry_run: true });
+    } else {
+      await expect(result).rejects.toMatchObject({
+        status: 403,
+        message: 'Forbidden: secretary or admin role required',
+      });
+      expect(supabase.from).not.toHaveBeenCalledWith('entries');
+    }
+    expect(callerClient.calls).toEqual([
+      { fn: 'can_manage_show', args: { check_show_id: 'show-1' } },
+    ]);
+  });
+
+  it('fails closed when the show rule cannot be checked', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { supabase } = makeSupabase();
+    const handler = createSendTargetedMessageHandler({ sendPasscodePushes: vi.fn() });
+    await expect(
+      handler({
+        body: { show_id: 'show-1', target_type: 'all_show', dry_run: true },
+        user: { id: 'sender-1' },
+        callerClient: showRuleClient({ error: { message: 'down' } }),
+        supabase,
+      })
+    ).rejects.toMatchObject({ status: 500, message: 'Failed to verify sender role' });
+    spy.mockRestore();
   });
 });

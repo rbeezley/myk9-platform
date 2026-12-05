@@ -82,7 +82,11 @@ vi.mock('@/services/database/entries/serverHeldFlags', () => ({
   loadServerHeldEntryIds: async () => new Set<string>(),
 }));
 vi.mock('@/services/replication/ReplicatedEntriesTable', () => ({
-  replicatedEntriesTable: { getEntriesByShow: async () => [] },
+  // An empty replica: the label statuses come from the server rows.
+  replicatedEntriesTable: {
+    getEntriesByShow: async () => [],
+    subscribe: () => () => undefined,
+  },
 }));
 vi.mock('@/components/shows/overview/QuickInfoCards', () => ({ QuickInfoCards: () => null }));
 vi.mock('@/features/premium/PremiumDownloadCard', () => ({ PremiumDownloadCard: () => null }));

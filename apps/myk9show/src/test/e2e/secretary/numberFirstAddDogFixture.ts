@@ -103,7 +103,7 @@ export async function createForeignDog(
 export async function createJourneyExhibitor(
   admin: SupabaseClient,
   suffix: string
-): Promise<{ id: string; fullName: string }> {
+): Promise<{ id: string; fullName: string; lastFirst: string }> {
   const lastName = `Owner ${suffix}`;
   const row = await must(
     'create journey exhibitor',
@@ -122,7 +122,7 @@ export async function createJourneyExhibitor(
       .select('id')
       .single()
   );
-  return { id: row.id as string, fullName: `Held ${lastName}` };
+  return { id: row.id as string, fullName: `Held ${lastName}`, lastFirst: `${lastName}, Held` };
 }
 
 /**

@@ -1,18 +1,7 @@
 import type { User } from 'npm:@supabase/supabase-js@2.49.1';
 
 import { HttpError } from '../_shared/http/responses.ts';
-import { applyActiveRoleValidity } from '../_shared/roleValidity.ts';
-
-// Denormalized user_roles surface, mirroring send-targeted-message / send-email:
-// authorize against the DB role table, not JWT app_metadata claims.
-export const SEND_RESULTS_CALLER_ROLE_SELECT =
-  'id, club_id, show_id, auth_user_id, is_active, roles!inner(name)';
-
-export interface CallerRoleSource {
-  club_id: string | null;
-  show_id?: string | null;
-  roles?: { name?: string | null } | null;
-}
+import { assertShowStaff, type CallerRpcClient } from '../_shared/showStaffAuthz.ts';
 
 export interface ResultsShowScope {
   id: string;
@@ -36,32 +25,11 @@ interface SupabaseQueryResult<T = unknown> {
 interface SupabaseQuery<T = unknown> extends PromiseLike<SupabaseQueryResult<T>> {
   select(columns: string): SupabaseQuery<T>;
   eq(column: string, value: unknown): SupabaseQuery<T>;
-  or(filters: string): SupabaseQuery<T>;
   maybeSingle(): Promise<SupabaseQueryResult<T>>;
 }
 
 export interface SendResultsSupabaseClient {
   from(table: string): SupabaseQuery;
-}
-
-/**
- * Pure authorization predicate: does this caller role authorize acting on the
- * results' show? Mirrors send-targeted-message's callerRoleAuthorizesShow —
- * platform/site admins always pass; secretary/trial_secretary/club_admin pass
- * only when scoped to the show's club or the show itself. club_admin is
- * included to match `ShowManagementSectionRoute`, which grants a club-scoped
- * club admin access to the submit-results surface.
- */
-export function callerRoleAuthorizesResults(
-  role: CallerRoleSource,
-  show: { id: string; club_id: string | null }
-): boolean {
-  const roleName = role.roles?.name;
-  if (roleName === 'platform_admin' || roleName === 'site_admin') return true;
-  if (roleName !== 'secretary' && roleName !== 'trial_secretary' && roleName !== 'club_admin') {
-    return false;
-  }
-  return role.club_id === show.club_id || role.show_id === show.id;
 }
 
 /**
@@ -84,12 +52,14 @@ export function deriveResultsAddresses(
 
 /**
  * Fail-closed authorization for send-results. Resolves the results' show, then
- * requires a show-official (secretary/club-admin/admin) role on it, throwing
- * before the caller can invoke Resend. Returns the resolved show plus the
+ * asks the server's show rule (`can_manage_show`, MYK9-2633) whether the caller
+ * is staff on it, throwing before the caller can invoke Resend. Returns the resolved show plus the
  * caller's own email so the handler can derive server-side addresses.
  */
 export async function assertSendResultsAuthorization(args: {
   supabase: SendResultsSupabaseClient;
+  /** Carries the caller's JWT; the predicate reads auth.uid(). */
+  callerClient: CallerRpcClient;
   user: User | { id: string } | undefined;
   showId: string;
 }): Promise<SendResultsAuthorization> {
@@ -110,24 +80,10 @@ export async function assertSendResultsAuthorization(args: {
     throw new HttpError(404, 'Show not found');
   }
 
-  const { data: callerRoles, error: callerRolesError } = await applyActiveRoleValidity(
-    args.supabase
-      .from('user_roles')
-      .select(SEND_RESULTS_CALLER_ROLE_SELECT)
-      .eq('auth_user_id', args.user.id)
-  );
-
-  if (callerRolesError) {
-    throw new HttpError(500, 'Failed to verify results authorization');
-  }
-
-  const canSend = ((callerRoles ?? []) as CallerRoleSource[]).some(role =>
-    callerRoleAuthorizesResults(role, show)
-  );
-
-  if (!canSend) {
-    throw new HttpError(403, 'Forbidden: secretary or admin role required');
-  }
+  await assertShowStaff(args.callerClient, show.id, {
+    forbidden: 'Forbidden: secretary or admin role required',
+    checkFailed: 'Failed to verify results authorization',
+  });
 
   const { data: caller } = (await args.supabase
     .from('people')

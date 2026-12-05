@@ -10,6 +10,7 @@ import {
   type EntryRow,
   type SettledResult,
 } from './capped-entries.testUtils';
+import { showRuleClient } from '../_shared/testing/showStaffRule';
 
 const SENDER = person('p-sender', 'sender@example.com', 'sender-1');
 const DUP = person('p-dup', 'dup@example.com');
@@ -52,8 +53,6 @@ function makeSupabase(table: ReturnType<typeof cappedEntriesTable>, dogIds: stri
       if (name === 'entries') return table.query();
       if (name === 'shows')
         return simpleChain({ data: { id: 'show-1', club_id: 'c', name: 'Fall Trial' } });
-      if (name === 'user_roles')
-        return simpleChain({ data: [{ club_id: 'c', roles: { name: 'secretary' } }] });
       if (name === 'classes')
         return simpleChain({ data: { id: 'class-1', class_number: 4, name: 'Novice' } });
       if (name === 'dogs') return simpleChain({ data: dogIds.map(id => ({ id })) });
@@ -132,6 +131,7 @@ describe('send-targeted-message audience past the PostgREST row cap (MYK9-1692)'
     const result = await handler({
       body: { show_id: 'show-1', target_type: 'all_show', send_email: true, dry_run: true },
       user,
+      callerClient: showRuleClient(true),
       supabase,
     });
 
@@ -161,6 +161,7 @@ describe('send-targeted-message audience past the PostgREST row cap (MYK9-1692)'
         send_email: true,
       },
       user,
+      callerClient: showRuleClient(true),
       supabase,
     });
 
@@ -191,6 +192,7 @@ describe('send-targeted-message audience past the PostgREST row cap (MYK9-1692)'
       handler({
         body: { show_id: 'show-1', target_type: 'all_show', body: 'Hi', send_email: true },
         user,
+        callerClient: showRuleClient(true),
         supabase,
       })
     ).rejects.toMatchObject({ status: 500, message: 'Failed to resolve message recipients' });
@@ -220,6 +222,7 @@ describe('send-targeted-message audience past the PostgREST row cap (MYK9-1692)'
         dry_run: true,
       },
       user,
+      callerClient: showRuleClient(true),
       supabase,
     });
 
@@ -248,6 +251,7 @@ describe('send-targeted-message audience past the PostgREST row cap (MYK9-1692)'
     const result = await handler({
       body: { show_id: 'show-1', target_type: 'checked_in', send_email: true, dry_run: true },
       user,
+      callerClient: showRuleClient(true),
       supabase,
     });
 
@@ -277,6 +281,7 @@ describe('send-targeted-message audience past the PostgREST row cap (MYK9-1692)'
         dry_run: true,
       },
       user,
+      callerClient: showRuleClient(true),
       supabase,
     });
     expect(preview).toMatchObject({
@@ -294,6 +299,7 @@ describe('send-targeted-message audience past the PostgREST row cap (MYK9-1692)'
         send_email: true,
       },
       user,
+      callerClient: showRuleClient(true),
       supabase,
     });
     expect(emails(sender)).toEqual(['handler@example.com']);
@@ -311,6 +317,7 @@ describe('send-targeted-message audience past the PostgREST row cap (MYK9-1692)'
     const result = await handler({
       body: { show_id: 'show-1', target_type: 'all_show', send_email: true, dry_run: true },
       user,
+      callerClient: showRuleClient(true),
       supabase,
     });
 
@@ -328,6 +335,7 @@ describe('send-targeted-message audience past the PostgREST row cap (MYK9-1692)'
     const result = await handler({
       body: { show_id: 'show-1', target_type: 'all_show', send_email: true, dry_run: true },
       user,
+      callerClient: showRuleClient(true),
       supabase,
     });
 

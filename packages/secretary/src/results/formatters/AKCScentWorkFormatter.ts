@@ -156,7 +156,8 @@ function generateAKCXml(data: AKCSubmissionData): string {
 export const AKCScentWorkFormatter: ResultFormatter = {
   organization: 'AKC',
   sportType: 'scent_work',
-  submissionEmail: 'results@akc.org', // confirm with AKC before launch
+  // Must match send-results' server map; submissionEmail.parity.test.ts pins them (MYK9-2095).
+  submissionEmail: 'eresults@akc.org',
   formatXml(data: SubmissionData): string {
     return generateAKCXml(data as unknown as AKCSubmissionData);
   },

@@ -21,12 +21,17 @@ export const SecretaryPaymentManagement: React.FC<SecretaryPaymentManagementProp
   paymentMethod,
   onPaymentMethodChange,
   allowDeskPayment = false,
+  show,
 }) => {
   const isFree = paymentMethod === 'waived';
   const isPaidAtDesk = paymentMethod === 'secretary_paid';
 
+  // MYK9-2634: every code on this card is a staff code, checked against this show.
+  if (!show) return null;
+
   return (
     <PermissionGuard
+      show={show}
       requireAny={[REGISTRATION_PERMISSIONS.MARK_PAYMENT, REGISTRATION_PERMISSIONS.OVERRIDE_FEES]}
       showFallback={false}
     >
@@ -41,6 +46,7 @@ export const SecretaryPaymentManagement: React.FC<SecretaryPaymentManagementProp
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {allowDeskPayment && (
               <PermissionGuard
+                show={show}
                 permission={REGISTRATION_PERMISSIONS.MARK_PAYMENT}
                 showFallback={false}
               >
@@ -57,6 +63,7 @@ export const SecretaryPaymentManagement: React.FC<SecretaryPaymentManagementProp
               </PermissionGuard>
             )}
             <PermissionGuard
+              show={show}
               permission={REGISTRATION_PERMISSIONS.OVERRIDE_FEES}
               showFallback={false}
             >
@@ -75,6 +82,7 @@ export const SecretaryPaymentManagement: React.FC<SecretaryPaymentManagementProp
 
           {isPaidAtDesk && allowDeskPayment && (
             <PermissionGuard
+              show={show}
               permission={REGISTRATION_PERMISSIONS.MARK_PAYMENT}
               showFallback={false}
             >

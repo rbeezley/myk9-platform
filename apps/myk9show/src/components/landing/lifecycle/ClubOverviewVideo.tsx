@@ -4,8 +4,11 @@ import './clubOverviewVideo.css';
 /** The one minute coming-soon trailer (MYK9-2511), the video this block plays (MYK9-2523). */
 const TRAILER_VIDEO_ID = '9V0LV2r5C0M';
 const WATCH_URL = `https://youtu.be/${TRAILER_VIDEO_ID}`;
-/** The narrated 2 min 28 s club tour, public on YouTube (MYK9-2374); a link under the trailer. */
-const TOUR_URL = 'https://youtu.be/bAQBMxBGSkw';
+/**
+ * The narrated 2 min 28 s club tour, public on YouTube (MYK9-2374); a link under the trailer.
+ * This is the "without the retyping" take (MYK9-2517), which replaced the "paperwork" one.
+ */
+const TOUR_URL = 'https://youtu.be/dW_Qd-ETZQg';
 // INTENT: "retyping", never "paperwork" or "paperless" (owner, 2026-11-27, MYK9-2517). A show
 // run on myK9Show still has paper: the gate's printed run sheet, and the judge's scoresheets,
 // which a judge keeps for a year. What the app removes is typing entries and scores in again.

@@ -33,6 +33,7 @@
     "../../supabase/functions/_shared/pushWebhookAuth.test.ts",
     "../../supabase/functions/_shared/roleValidity.test.ts",
     "../../supabase/functions/_shared/roleValidityCoverage.test.ts",
+    "../../supabase/functions/_shared/showStaffAuthz.test.ts",
     "../../supabase/functions/_shared/userRolePerson.test.ts",
     "../../supabase/functions/_shared/stepUpReauthParity.test.ts",
     "../../supabase/functions/_shared/exhibitorEmailDetails.test.ts",

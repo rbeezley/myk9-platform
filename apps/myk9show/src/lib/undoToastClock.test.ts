@@ -4,7 +4,11 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { UNDO_CLOCK_TICK_MS, startUndoToastClock } from './undoToastClock';
+import {
+  UNDO_CLOCK_TICK_MS,
+  startUndoToastClock,
+  stopAllUndoToastClocksForTests,
+} from './undoToastClock';
 
 let now = 0;
 let tick: (() => void) | null = null;
@@ -21,6 +25,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  // While `clearInterval` is still the mock: a clock stopped after the restore would clear a real timer.
+  stopAllUndoToastClocksForTests();
   vi.restoreAllMocks();
 });
 
@@ -31,6 +37,36 @@ function runFor(ms: number) {
     tick?.();
   }
 }
+
+describe('stopAllUndoToastClocksForTests (MYK9-2807)', () => {
+  it('stops every running clock, so none expires into a later test file', () => {
+    // The file's hand-driven setInterval mock would hide a live interval, so use real fake timers.
+    vi.restoreAllMocks();
+    vi.useFakeTimers();
+    try {
+      const before = vi.getTimerCount();
+      const firstExpire = vi.fn();
+      const secondExpire = vi.fn();
+      startUndoToastClock({ toastClass: 'no-such-toast', windowMs: 8000, onExpire: firstExpire });
+      startUndoToastClock({
+        toastClass: 'no-such-toast-2',
+        windowMs: 8000,
+        onExpire: secondExpire,
+      });
+      expect(vi.getTimerCount()).toBe(before + 2);
+
+      expect(stopAllUndoToastClocksForTests()).toBe(2);
+      expect(vi.getTimerCount()).toBe(before);
+      expect(stopAllUndoToastClocksForTests()).toBe(0);
+
+      vi.advanceTimersByTime(8000 + UNDO_CLOCK_TICK_MS * 4);
+      expect(firstExpire).not.toHaveBeenCalled();
+      expect(secondExpire).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
 
 describe('startUndoToastClock', () => {
   it('expires once the window has passed on an awake page', () => {

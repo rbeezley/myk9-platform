@@ -26,12 +26,12 @@ import type { Entry } from '../../../stores/entryStore';
 import type { DogCardProps } from '../pageProps';
 import { EntryListContent, type EntryListContentProps } from './EntryListContent';
 
-const renders = new Map<number, number>();
-const mounts = new Map<number, number>();
+const renders = new Map<string, number>();
+const mounts = new Map<string, number>();
 
-const bump = (map: Map<number, number>, armband: number | null) => {
+const bump = (map: Map<string, number>, armband: DogCardProps['armband']) => {
   if (armband == null) return;
-  map.set(armband, (map.get(armband) ?? 0) + 1);
+  map.set(String(armband), (map.get(String(armband)) ?? 0) + 1);
 };
 
 const CountingDogCard: ComponentType<DogCardProps> = ({ armband, dragHandle, trailing }) => {
@@ -66,8 +66,8 @@ const entry = (n: number, overrides: Partial<Entry> = {}): Entry =>
 const sixty = (): Entry[] => Array.from({ length: 60 }, (_, i) => entry(i + 1));
 
 const totalRenders = () => [...renders.values()].reduce((sum, n) => sum + n, 0);
-const rendersFor = (armband: number) => renders.get(armband) ?? 0;
-const mountsFor = (armband: number) => mounts.get(armband) ?? 0;
+const rendersFor = (armband: number) => renders.get(String(armband)) ?? 0;
+const mountsFor = (armband: number) => mounts.get(String(armband)) ?? 0;
 
 // Fresh callback identities on every call: the page re-creates several of
 // them (an inline arrow for `onSelfCheckinDisabled`) on every render.

@@ -1,5 +1,6 @@
 import React from 'react';
 import { Entry } from '../../../stores/entryStore';
+import { issuedArmband } from '../../../utils/armband';
 import { RingsideModal, modalButtonClass } from './RingsideModal';
 
 export interface ResetConfirmDialogProps {
@@ -61,7 +62,7 @@ export const ResetConfirmDialog: React.FC<ResetConfirmDialogProps> = ({
         Reset the score for{' '}
         <strong className="text-foreground">
           {entry.callName}
-          {entry.armband != null && ` (${entry.armband})`}
+          {issuedArmband(entry) != null && ` (${issuedArmband(entry)})`}
         </strong>
         ?
       </p>

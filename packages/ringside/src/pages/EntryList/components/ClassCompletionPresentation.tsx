@@ -3,6 +3,7 @@ import confetti from 'canvas-confetti';
 import { Trophy, X } from 'lucide-react';
 import { isResultFinal } from '@myk9/core';
 import type { Entry } from '../../../stores/entryStore';
+import { issuedArmband } from '../../../utils/armband';
 import type { ClassInfo } from '../types';
 import { claimClassCompletionCelebration } from './classCompletionStorage';
 
@@ -177,8 +178,10 @@ export function ClassPodium({ entries, section, isPreliminary }: ClassPodiumProp
                       {entry.handler}
                     </p>
                     <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{entry.breed}</p>
-                    {entry.armband != null && (
-                      <p className="mt-2 text-sm font-semibold text-foreground">#{entry.armband}</p>
+                    {issuedArmband(entry) != null && (
+                      <p className="mt-2 text-sm font-semibold text-foreground">
+                        #{issuedArmband(entry)}
+                      </p>
                     )}
                   </div>
                   <div

@@ -6,13 +6,9 @@ const ROLE_VALIDITY_PATHS = [
   '../admin-generate-reset-link/generateResetLinkHandler.ts',
   '../admin-delete-user/deleteUserHandler.ts',
   '../admin-invite-user/inviteUserHandler.ts',
-  '../send-lifecycle-email/lifecycle-email-handler.ts',
-  '../send-targeted-message/targeted-message-handler.ts',
   '../push-trigger-chat-message/recipients.ts',
   '../push-trigger-support-message/recipients.ts',
-  '../send-email/authz.ts',
   '../send-access-request-emails/records.ts',
-  '../send-results/authz.ts',
   '../push-trigger-announcement/index.ts',
 ];
 
@@ -23,6 +19,32 @@ describe('privileged Edge role-validity coverage', () => {
     const source = readFileSync(join(__dirname, '../send-registration-email/index.ts'), 'utf8');
     expect(source).not.toContain("from('user_roles')");
     expect(source).toContain('resolveShowManager');
+  });
+
+  // MYK9-2633: the four send functions read no user_roles row either. Each asks the server's
+  // show rule (can_manage_show) through the shared helper, which applies is_active and
+  // expires_at in SQL, so no edge copy of the role list is left to drift.
+  it.each([
+    '../send-lifecycle-email/lifecycle-email-handler.ts',
+    '../send-targeted-message/targeted-message-handler.ts',
+    '../send-targeted-message/targeting.ts',
+    '../send-email/authz.ts',
+    '../send-results/authz.ts',
+  ])('asks the server show rule, not user_roles: %s', relativePath => {
+    const source = readFileSync(join(__dirname, relativePath), 'utf8');
+    expect(source).not.toContain("from('user_roles')");
+    expect(source).not.toMatch(/roles!inner|'site_admin'|'club_admin'|'secretary'/);
+  });
+
+  it.each([
+    '../send-lifecycle-email/lifecycle-email-handler.ts',
+    '../send-targeted-message/targeted-message-handler.ts',
+    '../send-email/authz.ts',
+    '../send-results/authz.ts',
+  ])('decides through assertShowStaff: %s', relativePath => {
+    const source = readFileSync(join(__dirname, relativePath), 'utf8');
+    expect(source).toContain("from '../_shared/showStaffAuthz.ts'");
+    expect(source).toContain('assertShowStaff(');
   });
 
   it.each(ROLE_VALIDITY_PATHS)('uses the shared role-validity helper: %s', relativePath => {

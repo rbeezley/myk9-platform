@@ -1,12 +1,8 @@
 // @vitest-environment node
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { persistNoSubscription } from './noSubscription.ts';
 
 describe('persistNoSubscription', () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
   it('upserts the exact sentinel payload using the unique subscription ID', async () => {
     const db = makeDatabase();
 
@@ -53,32 +49,39 @@ describe('persistNoSubscription', () => {
     expect(db.downgrade).toHaveBeenCalledTimes(1);
   });
 
-  it('logs a stale-update error and stops before upsert or profile downgrade', async () => {
+  it('throws on a stale-update error and stops before upsert or profile downgrade', async () => {
     const db = makeDatabase();
-    const error = { message: 'stale update failed' };
-    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-    db.retireWhere.mockResolvedValueOnce({ error });
+    db.retireWhere.mockResolvedValueOnce({ error: { message: 'stale update failed' } });
 
-    await expect(persistNoSubscription(db.client, customer, 'cus_stripe')).resolves.toBeUndefined();
+    await expect(persistNoSubscription(db.client, customer, 'cus_stripe')).rejects.toThrow(
+      'Could not clear the stale subscriptions of cus_stripe: stale update failed'
+    );
 
-    expect(log).toHaveBeenCalledWith('Error clearing stale subscriptions:', error);
     expect(db.upsert).not.toHaveBeenCalled();
     expect(db.downgrade).not.toHaveBeenCalled();
     expect(db.client.from).not.toHaveBeenCalledWith('exhibitor_profiles');
   });
 
-  it('logs an upsert error and stops before profile downgrade', async () => {
+  it('throws on an upsert error and stops before profile downgrade', async () => {
     const db = makeDatabase();
-    const error = { message: 'upsert failed', code: '42P10' };
-    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-    db.upsert.mockResolvedValueOnce({ error });
+    db.upsert.mockResolvedValueOnce({ error: { message: 'upsert failed', code: '42P10' } });
 
-    await expect(persistNoSubscription(db.client, customer, 'cus_stripe')).resolves.toBeUndefined();
+    await expect(persistNoSubscription(db.client, customer, 'cus_stripe')).rejects.toThrow(
+      'Could not record that cus_stripe has no subscription: upsert failed'
+    );
 
     expect(db.retireWhere).toHaveBeenCalledTimes(1);
-    expect(log).toHaveBeenCalledWith('Error recording missing subscription:', error);
     expect(db.downgrade).not.toHaveBeenCalled();
     expect(db.client.from).not.toHaveBeenCalledWith('exhibitor_profiles');
+  });
+
+  it('throws when the profile downgrade fails, so Stripe retries the event', async () => {
+    const db = makeDatabase();
+    db.profileWhere.mockResolvedValueOnce({ error: { message: 'profile write failed' } });
+
+    await expect(persistNoSubscription(db.client, customer, 'cus_stripe')).rejects.toThrow(
+      'Could not reset the profile tier for cus_stripe: profile write failed'
+    );
   });
 });
 

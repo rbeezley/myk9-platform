@@ -111,37 +111,38 @@ export async function moveCommitteeMember(
   if (failed?.error) throw failed.error;
 }
 
-/** Writes explicit positions for the given rows (the draft's final order); equal values are skipped by the caller. */
-export async function setCommitteeSortOrders(
-  scope: CommitteeScope,
-  positions: ReadonlyArray<{ id: string; sortOrder: number }>
-): Promise<void> {
-  const { table } = scopeTarget(scope);
-  const results = await Promise.all(
-    positions.map(({ id, sortOrder }) =>
-      supabase.from(table).update({ sort_order: sortOrder }).eq('id', id)
-    )
-  );
-  const failed = results.find(r => r.error);
-  if (failed?.error) throw failed.error;
-}
+/** One member of a show's list as replace_show_committee takes it (MYK9-2650). */
+export type ShowCommitteeEntry =
+  /** A row the show already has. */
+  | { id: string }
+  /** The club's nth member as get_show_committee listed it; `name` must still match. */
+  | { club_position: number; name: string }
+  | { person_id: string }
+  | { display_name: string };
+
+/** Shown when a kept row or the club's list changed on the server after the editor loaded. */
+export const COMMITTEE_CHANGED = 'This committee was changed by someone else.';
 
 /**
- * "Change for this show": copies the club's list into the show's own rows on the server, in one
- * locked insert (copy_club_committee_to_show). Linked members keep their person, typed names keep
- * their name, and a show that already has its own list is refused (P0001).
+ * Saves one show's own committee in one transaction (replace_show_committee): `null` drops the
+ * show's own list so the club's applies again; a list becomes the show's list, in that order.
+ * A failure writes nothing. `fromClub` is the "Change for this show" copy: refused when the show
+ * already has its own list.
  */
-export async function copyClubCommitteeToShow(showId: string): Promise<void> {
-  const { error } = await supabase.rpc('copy_club_committee_to_show', { p_show_id: showId });
+export async function replaceShowCommittee(
+  showId: string,
+  members: readonly ShowCommitteeEntry[] | null,
+  fromClub = false
+): Promise<void> {
+  const { error } = await supabase.rpc('replace_show_committee', {
+    p_show_id: showId,
+    p_members: members ? [...members] : null,
+    p_from_club: fromClub,
+  });
   if (!error) return;
   if (error.code === 'P0001') throw new Error(SHOW_HAS_OWN_COMMITTEE);
+  if (error.code === 'P0002') throw new Error(COMMITTEE_CHANGED);
   throw error;
-}
-
-/** "Use the club's committee": the show's own rows go, so the club's list applies again. */
-export async function clearShowCommittee(showId: string): Promise<void> {
-  const { error } = await supabase.from('show_committee_members').delete().eq('show_id', showId);
-  if (error) throw error;
 }
 
 /**

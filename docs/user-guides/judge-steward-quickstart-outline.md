@@ -34,7 +34,7 @@ The final `judge-steward-quickstart.md` should be:
 - Numbered steps only — no prose paragraphs
 - Bold all UI elements
 - No technical terms (no "passcode grant", no "replication", no "RLS")
-- Specific answer to "what do I do if I lose signal?"
+- Specific answer to "what do I do if I lose the internet?"
 
 ---
 
@@ -56,7 +56,7 @@ The final `judge-steward-quickstart.md` should be:
 4. You are in — no account needed.
 
 **How the secretary gets the passcode:**
-Show page → **Actions** → **Access codes** (under Show day) → share the judge's or steward's plaintext passcode (not the QR code, which is the exhibitor code).
+Show page, **Show Desk** tab → **Actions** → **Access codes** (under Show day) → share the judge's or steward's plaintext passcode (not the QR code, which is the exhibitor code). No **Access codes** row on **Show Desk** means **Judges score on devices** is off: turn it on in **Edit show → Venue & policies → This show uses…**.
 
 **Screenshots:** SmartSignInPage showing passcode entry; the Access codes panel (Actions → Access codes).
 
@@ -123,14 +123,14 @@ Show page → **Actions** → **Access codes** (under Show day) → share the ju
 
 ## Section 5 — Offline Expectations
 
-**What happens when signal is lost at the venue:**
+**What happens when the internet is lost at the venue:**
 
 - The app continues to work — scoring, favoriting, and viewing the run order all work offline.
-- Changes are saved locally and sync to the server automatically when signal returns.
+- Changes are saved locally and sync to the server automatically when the internet comes back.
 - An **Offline** banner appears at the top — this is expected at most show venues.
 - Do not refresh the page while offline — the local data is safe as long as you stay in the app.
 
-**What if data does not appear after signal returns:**
+**What if data does not appear after the internet comes back:**
 
 - Tap the sync indicator or reload the page once you have a solid connection.
 - If entries are still missing after reconnecting, contact the trial secretary.

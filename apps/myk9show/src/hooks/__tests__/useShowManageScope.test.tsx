@@ -290,4 +290,71 @@ describe('useShowManageScope', () => {
       expect(result.current).toMatchObject({ status: 'resolved', canManage: false });
     });
   });
+
+  describe('club admin of this club who is secretary of ANOTHER club (MYK9-2634)', () => {
+    // `hasRole(SECRETARY)` is true for her anywhere, but the server's operate
+    // predicates need the secretary grant in the show's own club. She is this
+    // show's club admin, not its operator.
+    const mixedRole = {
+      hasRole: (r: string) => r === 'club_admin' || r === 'secretary',
+      userWithRoles: {
+        scopes: [
+          { scopeType: 'club', scopeId: OWNING_CLUB, roleId: 'club_admin' },
+          { scopeType: 'club', scopeId: 'club-2', roleId: 'secretary' },
+        ],
+      },
+    };
+
+    it('manages the show but does NOT operate it', () => {
+      const result = setup({
+        auth: mixedRole,
+        storedShows: [{ id: SHOW_ID, clubId: OWNING_CLUB }],
+      });
+
+      expect(result.current).toMatchObject({
+        status: 'resolved',
+        canManage: true,
+        canOperate: false,
+      });
+    });
+
+    it('operates the show of the club she is secretary of', () => {
+      const result = setup({
+        auth: mixedRole,
+        storedShows: [{ id: SHOW_ID, clubId: 'club-2' }],
+      });
+
+      expect(result.current).toMatchObject({ canManage: true, canOperate: true });
+    });
+  });
+
+  describe('club trial_secretary with no global secretary role (R3-b open: not an operator)', () => {
+    // `trial_secretary` is not a UserRole, so `hasRole` is false for every role.
+    // The routes behind the operator controls admit by the global secretary
+    // role, so she is not an operator until R3-b settles the legacy role.
+    const trialSecretary = (clubId: string) => ({
+      hasRole: () => false,
+      userWithRoles: {
+        scopes: [{ scopeType: 'club', scopeId: clubId, roleId: 'trial_secretary' }],
+      },
+    });
+
+    it('does not operate her own club’s show', () => {
+      const result = setup({
+        auth: trialSecretary(OWNING_CLUB),
+        storedShows: [{ id: SHOW_ID, clubId: OWNING_CLUB }],
+      });
+
+      expect(result.current).toMatchObject({ canOperate: false, hasOperationalStaffRole: false });
+    });
+
+    it('does not operate another club’s show', () => {
+      const result = setup({
+        auth: trialSecretary('club-2'),
+        storedShows: [{ id: SHOW_ID, clubId: OWNING_CLUB }],
+      });
+
+      expect(result.current).toMatchObject({ canManage: false, canOperate: false });
+    });
+  });
 });

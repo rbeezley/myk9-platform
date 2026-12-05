@@ -14,6 +14,7 @@ import { toast, useSonner } from 'sonner';
 import { AppToaster } from '../AppToaster';
 import { PAGE_SCOPED_TOAST_ID_PREFIX } from '../toastScope';
 import { useActionBarStore } from '@/store/actionBarStore';
+import { showUndoToast } from '@/lib/undoToast';
 
 beforeEach(() => {
   useActionBarStore.setState({ heights: {} });
@@ -147,6 +148,27 @@ describe('AppToaster', () => {
     await waitFor(() => {
       expect(screen.queryByText('Enter a show')).not.toBeInTheDocument();
     });
+    vi.mocked(Date.now).mockRestore();
+  });
+
+  // MYK9-2773: the Undo toast runs on its own clock with no sonner timer, but it still belongs
+  // to the page that raised it, and leaving that page is when the change stands.
+  it('clears a stale Undo on a page change, and the change stands', async () => {
+    const onStood = vi.fn();
+    render(<Harness />);
+    showUndoToast({ message: 'Juni marked absent', onUndo: vi.fn(), onStood });
+    expect(await screen.findByText('Juni marked absent')).toBeInTheDocument();
+    await toastsTracked(1);
+
+    const realNow = Date.now;
+    vi.spyOn(Date, 'now').mockImplementation(() => realNow() + 5_000);
+
+    screen.getByRole('button', { name: 'go' }).click();
+
+    await waitFor(() => {
+      expect(screen.queryByText('Juni marked absent')).not.toBeInTheDocument();
+    });
+    expect(onStood).toHaveBeenCalledTimes(1);
     vi.mocked(Date.now).mockRestore();
   });
 

@@ -4,17 +4,15 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   assertSendEmailAuthorization,
   assertSendEmailRateLimit,
-  callerRoleAuthorizesEmailShow,
-  SEND_EMAIL_CALLER_ROLE_SELECT,
   type SendEmailSupabaseClient,
 } from './authz';
+import { SHOW_RULE_CASES, showRuleClient } from '../_shared/testing/showStaffRule';
 
 function chain<T>(data: T, error: unknown = null) {
   const query = {
     select: vi.fn(() => query),
     eq: vi.fn(() => query),
     in: vi.fn(() => query),
-    or: vi.fn(() => query),
     maybeSingle: vi.fn(async () => ({ data, error })),
     then: undefined as never,
   };
@@ -31,6 +29,7 @@ describe('send-email authorization helpers', () => {
       await expect(
         assertSendEmailAuthorization({
           supabase: { from, rpc: vi.fn() } as unknown as SendEmailSupabaseClient,
+          callerClient: showRuleClient(true),
           user: { id: 'caller-user' },
           data: { type },
         })
@@ -39,29 +38,66 @@ describe('send-email authorization helpers', () => {
     }
   );
 
-  it('uses the denormalized user_roles auth_user_id role surface', () => {
-    expect(SEND_EMAIL_CALLER_ROLE_SELECT).toContain('auth_user_id');
-    expect(SEND_EMAIL_CALLER_ROLE_SELECT).not.toContain('people!inner');
-  });
+  const oneOwnerRegistration = {
+    id: 'registration-1',
+    show: { id: 'show-1', club_id: 'club-1' },
+    entries: [
+      { id: 'entry-1', dog: { owner_id: 'p-1', owner: { id: 'p-1', email: 'ex@example.com' } } },
+    ],
+  };
 
-  it('authorizes site admins and scoped secretary roles for a show', () => {
-    const show = { id: 'show-1', club_id: 'club-1' };
+  // MYK9-2633: the server's show rule decides, so the club admin (R3-a) may send too.
+  it.each(SHOW_RULE_CASES)(
+    "obeys the server's show rule for $who (allowed: $allowed)",
+    async ({ allowed }) => {
+      const callerClient = showRuleClient(allowed);
+      const result = assertSendEmailAuthorization({
+        supabase: {
+          from: vi.fn((table: string) => {
+            if (table === 'enrollments') return chain(oneOwnerRegistration);
+            throw new Error(`unexpected table ${table}`);
+          }),
+          rpc: vi.fn(),
+        } as unknown as SendEmailSupabaseClient,
+        callerClient,
+        user: { id: 'caller' },
+        data: {
+          type: 'entry_decision',
+          registrationId: 'registration-1',
+          to: 'ex@example.com',
+          entries: [{ entryId: 'entry-1' }],
+        },
+      });
+      if (allowed) {
+        await expect(result).resolves.toMatchObject({
+          registration: { exhibitorEmail: 'ex@example.com' },
+        });
+      } else {
+        await expect(result).rejects.toMatchObject({
+          status: 403,
+          message: 'Forbidden: show official role required',
+        });
+      }
+      expect(callerClient.calls).toEqual([
+        { fn: 'can_manage_show', args: { check_show_id: 'show-1' } },
+      ]);
+    }
+  );
 
-    expect(
-      callerRoleAuthorizesEmailShow({ club_id: null, roles: { name: 'site_admin' } }, show)
-    ).toBe(true);
-    expect(
-      callerRoleAuthorizesEmailShow({ club_id: 'club-1', roles: { name: 'secretary' } }, show)
-    ).toBe(true);
-    expect(
-      callerRoleAuthorizesEmailShow(
-        { show_id: 'show-1', club_id: 'club-2', roles: { name: 'trial_secretary' } },
-        show
-      )
-    ).toBe(true);
-    expect(
-      callerRoleAuthorizesEmailShow({ club_id: 'club-2', roles: { name: 'secretary' } }, show)
-    ).toBe(false);
+  it('fails closed when the show rule cannot be checked', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await expect(
+      assertSendEmailAuthorization({
+        supabase: {
+          from: vi.fn(() => chain(oneOwnerRegistration)),
+          rpc: vi.fn(),
+        } as unknown as SendEmailSupabaseClient,
+        callerClient: showRuleClient({ error: { message: 'down' } }),
+        user: { id: 'caller' },
+        data: { type: 'entry_decision', registrationId: 'registration-1' },
+      })
+    ).rejects.toMatchObject({ status: 500, message: 'Failed to verify email authorization' });
+    spy.mockRestore();
   });
 
   it('denies an exhibitor with no show role before Resend can be invoked', async () => {
@@ -69,15 +105,13 @@ describe('send-email authorization helpers', () => {
       if (table === 'enrollments') {
         return chain({ id: 'registration-1', show: { id: 'show-1', club_id: 'club-1' } });
       }
-      if (table === 'user_roles') {
-        return chain([]);
-      }
       throw new Error(`unexpected table ${table}`);
     });
 
     await expect(
       assertSendEmailAuthorization({
         supabase: { from, rpc: vi.fn() } as unknown as SendEmailSupabaseClient,
+        callerClient: showRuleClient(false),
         user: { id: 'exhibitor-user' },
         data: { type: 'entry_decision', registrationId: 'registration-1' },
       })
@@ -103,15 +137,13 @@ describe('send-email authorization helpers', () => {
           ],
         });
       }
-      if (table === 'user_roles') {
-        return chain([{ club_id: 'club-1', roles: { name: 'secretary' } }]);
-      }
       throw new Error(`unexpected table ${table}`);
     });
 
     await expect(
       assertSendEmailAuthorization({
         supabase: { from, rpc: vi.fn() } as unknown as SendEmailSupabaseClient,
+        callerClient: showRuleClient(true),
         user: { id: 'secretary-user' },
         data: {
           type: 'entry_decision',
@@ -140,12 +172,11 @@ describe('send-email authorization helpers', () => {
   ) {
     const from = vi.fn((table: string) => {
       if (table === 'enrollments') return chain(registration);
-      if (table === 'user_roles')
-        return chain([{ club_id: 'club-1', roles: { name: 'secretary' } }]);
       throw new Error(`unexpected table ${table}`);
     });
     return await assertSendEmailAuthorization({
       supabase: { from, rpc: vi.fn() } as unknown as SendEmailSupabaseClient,
+      callerClient: showRuleClient(true),
       user: { id: 'secretary-user' },
       data: {
         type: 'entry_decision',
@@ -225,12 +256,11 @@ describe('send-email authorization helpers', () => {
   async function authorizeOldRequest(registration: unknown, entries?: Array<{ dogName: string }>) {
     const from = vi.fn((table: string) => {
       if (table === 'enrollments') return chain(registration);
-      if (table === 'user_roles')
-        return chain([{ club_id: 'club-1', roles: { name: 'secretary' } }]);
       throw new Error(`unexpected table ${table}`);
     });
     return await assertSendEmailAuthorization({
       supabase: { from, rpc: vi.fn() } as unknown as SendEmailSupabaseClient,
+      callerClient: showRuleClient(true),
       user: { id: 'secretary-user' },
       data: {
         type: 'entry_decision',
@@ -269,13 +299,12 @@ describe('send-email authorization helpers', () => {
   it('refuses a list where only some entries carry an entryId', async () => {
     const from = vi.fn((table: string) => {
       if (table === 'enrollments') return chain(twoOwnerForm);
-      if (table === 'user_roles')
-        return chain([{ club_id: 'club-1', roles: { name: 'secretary' } }]);
       throw new Error(`unexpected table ${table}`);
     });
     await expect(
       assertSendEmailAuthorization({
         supabase: { from, rpc: vi.fn() } as unknown as SendEmailSupabaseClient,
+        callerClient: showRuleClient(true),
         user: { id: 'secretary-user' },
         data: {
           type: 'entry_decision',

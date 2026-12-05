@@ -47,7 +47,7 @@ vi.mock('@/lib/supabase', () => ({
   supabase: {
     from: () => {
       const chain: Record<string, unknown> = {};
-      for (const method of ['select', 'eq', 'is', 'not', 'filter']) {
+      for (const method of ['select', 'eq', 'is', 'not', 'filter', 'order', 'lt', 'range']) {
         chain[method] = () => chain;
       }
       chain.then = (resolve: (value: unknown) => unknown) =>

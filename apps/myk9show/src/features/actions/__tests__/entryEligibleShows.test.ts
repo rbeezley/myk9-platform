@@ -31,6 +31,19 @@ describe('filterEntryEligibleShows', () => {
     expect(out).toEqual([]);
   });
 
+  it('offers a secretary of club-2 who is club admin of club-1 only club-2 (MYK9-2634)', () => {
+    const out = filterEntryEligibleShows(shows, {
+      hasRole: rolesOf(UserRole.SECRETARY, UserRole.CLUB_ADMIN),
+      userWithRoles: {
+        scopes: [
+          { scopeType: ScopeType.CLUB, scopeId: 'club-1', roleId: UserRole.CLUB_ADMIN },
+          { scopeType: ScopeType.CLUB, scopeId: 'club-2', roleId: UserRole.SECRETARY },
+        ],
+      } as unknown as UserWithRoles,
+    });
+    expect(out.map(s => s.id)).toEqual(['other-club']);
+  });
+
   it('gives a site admin every show', () => {
     const out = filterEntryEligibleShows(shows, {
       hasRole: rolesOf(UserRole.SITE_ADMIN),

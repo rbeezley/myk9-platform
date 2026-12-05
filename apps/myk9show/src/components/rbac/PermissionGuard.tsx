@@ -9,22 +9,13 @@ import { useRBAC } from '@/hooks/useRBAC';
 import { isRoleAssignmentCurrent } from '@/services/rbac/roleAssignment';
 import { Lock, Loader2 } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { type GuardShow, type NotShowStaff, showPermissionScopes } from './showStaffPermissions';
 
-interface PermissionGuardProps {
+interface PermissionGuardBaseProps {
   children: ReactNode;
-  /** Single permission code. Empty or omitted means no single-permission check. */
-  permission?: string | undefined;
-  scope?:
-    | {
-        type: string;
-        id: string;
-      }
-    | undefined;
   fallback?: ReactNode | undefined;
   /** When false, a denied (or still loading) guard renders nothing. */
   showFallback?: boolean | undefined;
-  requireAll?: string[] | undefined; // Require all these permissions
-  requireAny?: string[] | undefined; // Require any of these permissions
   roles?: string[] | undefined; // Require any one of these (current) roles
   onPermissionDenied?: (() => void) | undefined;
   loading?: ReactNode | undefined;
@@ -32,15 +23,39 @@ interface PermissionGuardProps {
 }
 
 /**
+ * A staff permission is checked against a show (MYK9-2634). With `show`, any
+ * code may be named; without it, a staff code is `never` and does not compile.
+ */
+type PermissionGuardChecks<P extends string> =
+  | {
+      /** The show this check is about: the code must be held in its club or on the show. */
+      show: GuardShow;
+      /** Single permission code. Empty or omitted means no single-permission check. */
+      permission?: P | undefined;
+      requireAll?: P[] | undefined; // Require all these permissions
+      requireAny?: P[] | undefined; // Require any of these permissions
+    }
+  | {
+      show?: undefined;
+      permission?: NotShowStaff<P> | undefined;
+      requireAll?: NotShowStaff<P>[] | undefined;
+      requireAny?: NotShowStaff<P>[] | undefined;
+    };
+
+export type PermissionGuardProps<P extends string = string> = PermissionGuardBaseProps &
+  PermissionGuardChecks<P>;
+
+/**
  * The one PermissionGuard. Every check that is given must pass (AND): the
  * single permission, all of requireAll, any of requireAny, and any of roles.
- * Permission checks go through useRBAC (scope-aware); role checks ignore
+ * Permission checks go through useRBAC; with a `show` each code must be held
+ * globally, in the show's club or on the show itself. Role checks ignore
  * inactive and expired assignments. With no check given, access is denied.
  */
-export const PermissionGuard: React.FC<PermissionGuardProps> = ({
+export function PermissionGuard<P extends string = never>({
   children,
   permission,
-  scope,
+  show,
   fallback,
   showFallback = true,
   requireAll,
@@ -49,20 +64,24 @@ export const PermissionGuard: React.FC<PermissionGuardProps> = ({
   onPermissionDenied,
   loading,
   className,
-}) => {
-  const { hasPermission, userRoles, isLoading } = useRBAC();
+}: PermissionGuardProps<P>) {
+  const { hasPermission: hasAnyScopePermission, userRoles, isLoading } = useRBAC();
+  const hasPermission = (code: string): boolean =>
+    show
+      ? showPermissionScopes(show).some(scope => hasAnyScopePermission(code, scope))
+      : hasAnyScopePermission(code);
 
   let hasAccess = false;
   if (!isLoading) {
     const checks: boolean[] = [];
-    if (permission) checks.push(hasPermission(permission, scope));
+    if (permission) checks.push(hasPermission(permission));
     // A list that is given counts even when empty: nothing matches an empty
     // requireAny or roles list, so it denies. An empty requireAll asks nothing.
     if (requireAll && requireAll.length > 0) {
-      checks.push(requireAll.every(perm => hasPermission(perm, scope)));
+      checks.push(requireAll.every(perm => hasPermission(perm)));
     }
     if (requireAny) {
-      checks.push(requireAny.some(perm => hasPermission(perm, scope)));
+      checks.push(requireAny.some(perm => hasPermission(perm)));
     }
     if (roles) {
       const current = new Set(
@@ -112,7 +131,7 @@ export const PermissionGuard: React.FC<PermissionGuardProps> = ({
       </Alert>
     </div>
   );
-};
+}
 
 /**
  * Simple permission wrapper for inline checks

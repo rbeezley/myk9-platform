@@ -290,4 +290,41 @@ describe('useShowManageScope', () => {
       expect(result.current).toMatchObject({ status: 'resolved', canManage: false });
     });
   });
+
+  describe('club admin of this club who is secretary of ANOTHER club (MYK9-2634)', () => {
+    // `hasRole(SECRETARY)` is true for her anywhere, but the server's operate
+    // predicates need the secretary grant in the show's own club. She is this
+    // show's club admin, not its operator.
+    const mixedRole = {
+      hasRole: (r: string) => r === 'club_admin' || r === 'secretary',
+      userWithRoles: {
+        scopes: [
+          { scopeType: 'club', scopeId: OWNING_CLUB, roleId: 'club_admin' },
+          { scopeType: 'club', scopeId: 'club-2', roleId: 'secretary' },
+        ],
+      },
+    };
+
+    it('manages the show but does NOT operate it', () => {
+      const result = setup({
+        auth: mixedRole,
+        storedShows: [{ id: SHOW_ID, clubId: OWNING_CLUB }],
+      });
+
+      expect(result.current).toMatchObject({
+        status: 'resolved',
+        canManage: true,
+        canOperate: false,
+      });
+    });
+
+    it('operates the show of the club she is secretary of', () => {
+      const result = setup({
+        auth: mixedRole,
+        storedShows: [{ id: SHOW_ID, clubId: 'club-2' }],
+      });
+
+      expect(result.current).toMatchObject({ canManage: true, canOperate: true });
+    });
+  });
 });

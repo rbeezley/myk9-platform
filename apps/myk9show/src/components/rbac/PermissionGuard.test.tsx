@@ -316,18 +316,25 @@ describe('PermissionGuard — checks combine with AND', () => {
     expect(screen.queryByTestId('content')).not.toBeInTheDocument();
   });
 
-  it('passes the scope to every permission check', () => {
-    const hasPermission = vi.fn(() => true);
+  it('checks every code against the show: its club, then the show itself', () => {
+    const hasPermission = vi.fn(() => false);
     mockRBAC({ hasPermission });
-    const scope = { type: 'show', id: 's1' };
     render(
-      <PermissionGuard permission="a" requireAll={['b']} requireAny={['c']} scope={scope}>
+      <PermissionGuard
+        show={{ id: 's1', clubId: 'c1' }}
+        permission="a"
+        requireAll={['b']}
+        requireAny={['c']}
+      >
         {content}
       </PermissionGuard>
     );
-    expect(hasPermission).toHaveBeenCalledWith('a', scope);
-    expect(hasPermission).toHaveBeenCalledWith('b', scope);
-    expect(hasPermission).toHaveBeenCalledWith('c', scope);
+    expect(hasPermission).toHaveBeenCalledWith('a', { type: 'club', id: 'c1' });
+    expect(hasPermission).toHaveBeenCalledWith('a', { type: 'show', id: 's1' });
+    expect(hasPermission).toHaveBeenCalledWith('b', { type: 'club', id: 'c1' });
+    expect(hasPermission).toHaveBeenCalledWith('c', { type: 'show', id: 's1' });
+    expect(hasPermission).not.toHaveBeenCalledWith('a');
+    expect(screen.queryByTestId('content')).not.toBeInTheDocument();
   });
 
   it('renders nothing while loading when showFallback is false', () => {
@@ -396,5 +403,74 @@ describe('PermissionGuard — role expiry', () => {
       </IfRole>
     );
     expect(screen.queryByTestId('content')).not.toBeInTheDocument();
+  });
+});
+
+describe('PermissionGuard — a staff permission is checked against this show (MYK9-2634)', () => {
+  const content = <div data-testid="content">content</div>;
+  const SHOW = { id: 'show-x', clubId: 'club-x' };
+
+  /** Holds `registration:mark_payment` only at the given scope, as useRBAC answers it. */
+  function heldAt(scope: { type: string; id: string } | 'global') {
+    mockRBAC({
+      hasPermission: (perm, asked) =>
+        perm === 'registration:mark_payment' &&
+        (scope === 'global' || (asked?.type === scope.type && asked.id === scope.id)),
+    });
+  }
+
+  it('denies a code held only in ANOTHER club', () => {
+    heldAt({ type: 'club', id: 'club-y' });
+    render(
+      <PermissionGuard show={SHOW} permission="registration:mark_payment" showFallback={false}>
+        {content}
+      </PermissionGuard>
+    );
+    expect(screen.queryByTestId('content')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['in the show’s club', { type: 'club', id: 'club-x' }],
+    ['on the show itself', { type: 'show', id: 'show-x' }],
+    ['globally', 'global' as const],
+  ])('grants a code held %s', (_label, scope) => {
+    heldAt(scope);
+    render(
+      <PermissionGuard show={SHOW} permission="registration:mark_payment" showFallback={false}>
+        {content}
+      </PermissionGuard>
+    );
+    expect(screen.getByTestId('content')).toBeInTheDocument();
+  });
+
+  it('checks only the show itself while its club is still unknown', () => {
+    const hasPermission = vi.fn(() => false);
+    mockRBAC({ hasPermission });
+    render(
+      <PermissionGuard
+        show={{ id: 'show-x', clubId: undefined }}
+        permission="registration:mark_payment"
+        showFallback={false}
+      >
+        {content}
+      </PermissionGuard>
+    );
+    expect(hasPermission.mock.calls).toEqual([
+      ['registration:mark_payment', { type: 'show', id: 'show-x' }],
+    ]);
+  });
+
+  it('does not compile a staff permission without a show', () => {
+    mockRBAC({ hasPermission: () => true });
+    render(
+      <>
+        {/* @ts-expect-error MYK9-2634: a staff code needs the show it is checked against. */}
+        <PermissionGuard permission="registration:mark_payment">{content}</PermissionGuard>
+        {/* @ts-expect-error requireAny is a check too. */}
+        <PermissionGuard requireAny={['registration:override_fees']}>{content}</PermissionGuard>
+        {/* A non-staff code needs no show. */}
+        <PermissionGuard permission="show:create">{content}</PermissionGuard>
+      </>
+    );
   });
 });

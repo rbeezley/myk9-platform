@@ -39,7 +39,6 @@ const MIGRATED_RENDERERS = [
   'components/checkin/CheckInProgressBar.tsx',
   'components/classes/EntriesStatisticsPanel.tsx',
   'components/classes/ClassResultsTable/StatusBadge.tsx',
-  'components/scoring/ResultEntryNavigation.tsx',
   'components/entries/EntryStatusLine.tsx',
   'components/entries/EntryStatusHistory.tsx',
   'components/entries/EntryStatusStepper.tsx',

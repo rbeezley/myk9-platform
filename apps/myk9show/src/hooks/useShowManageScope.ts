@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { useShowStore } from '@/store/showStore';
 import { useShowQuery } from '@/hooks/queries/useShowsDatabase';
-import { canManageShowSurface } from '@/utils/roleScopes';
+import { canManageShowSurface, hasClubSecretaryGrant } from '@/utils/roleScopes';
 import { UserRole } from '@/types/auth-types';
 
 /**
@@ -33,8 +33,8 @@ export interface ShowManageScope {
    * May use the show-day OPERATIONAL surface: the secretary run sheet and the
    * show-wide entry read.
    *
-   * STRICTLY NARROWER than {@link canManage}. It additionally requires a global
-   * staff role, because a club admin manages their club's classes WITHOUT being
+   * STRICTLY NARROWER than {@link canManage}. It additionally requires a
+   * secretary grant in this show's club, because a club admin manages their club's classes WITHOUT being
    * show-day operational staff — they keep lifecycle controls and read the
    * public class entries, not the secretary cache. Collapsing the two grants a
    * club admin the run sheet and a show-wide entry query they never had
@@ -143,8 +143,12 @@ export function useShowManageScope(showId: string | undefined): ShowManageScope 
         status: 'resolved',
         canManage,
         // The narrowing conjunct: a club admin reaches `canManage` here but is
-        // not operational staff, so they keep the public entry source.
-        canOperate: isSecretary && canManage,
+        // not operational staff, so they keep the public entry source. The
+        // secretary grant must be in THIS show's club (MYK9-2634): the server's
+        // operate predicates (`is_trial_secretary(club)`) refuse a secretary of
+        // another club, so a club admin here who is secretary elsewhere is a
+        // club admin on this show, not its operator.
+        canOperate: isSecretary && hasClubSecretaryGrant(userWithRoles, clubId),
         hasOperationalStaffRole: isSecretary,
         clubId,
       };

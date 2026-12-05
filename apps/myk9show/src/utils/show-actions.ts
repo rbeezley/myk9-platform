@@ -2,6 +2,7 @@ import { Show } from '@/types/show-types';
 import { UserWithRoles, Permission } from '@/types/auth-types';
 import { ShowRelationship } from '@/types/unified-shows-types';
 import { logger } from '@/services/LoggingService';
+import type { NotShowStaff } from '@/components/rbac/showStaffPermissions';
 import { features } from '@/config/features';
 
 /**
@@ -12,7 +13,8 @@ export interface ShowAction {
   label: string;
   icon: string;
   variant: 'default' | 'destructive';
-  permission?: Permission;
+  /** A header action has no show, so a staff code cannot gate it (MYK9-2634). */
+  permission?: NotShowStaff<Permission>;
   requiresRelationship?: ShowRelationship[];
   onClick: (show: Show) => void;
 }

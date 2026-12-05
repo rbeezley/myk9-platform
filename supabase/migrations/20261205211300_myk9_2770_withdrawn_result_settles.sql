@@ -23,7 +23,8 @@
 --   ringside_complete_stale_class       the stale-class set must match the
 --                                       client's isRunnableEntry, or the RPC
 --                                       answers 'changed'; copied from
---                                       20261113224300
+--                                       20261205204900 (MYK9-2785's live-judge
+--                                       check, kept as it is)
 --   private.run_order_line_state        place in line and the TV board;
 --                                       copied from 20261205161900 (MYK9-2631).
 --                                       The held branch stays last, as
@@ -355,7 +356,6 @@ AS $$
 DECLARE
   v_show_id uuid;
   v_club_id uuid;
-  v_caller_person_id uuid;
   v_is_manager boolean;
   v_is_assigned_judge boolean;
   v_claim_kind text;
@@ -386,24 +386,16 @@ BEGIN
     RAISE EXCEPTION 'Class % has no show/club context', p_class_id USING errcode = '42501';
   END IF;
 
-  -- 2. Caller identity (NULL person for a passcode/anon session).
-  SELECT p.id INTO v_caller_person_id
-    FROM public.people p
-   WHERE p.auth_user_id = (SELECT auth.uid())
-   LIMIT 1;
-
-  -- 3. Authorization tiers, as ringside_update_entry (no steward tier).
+  -- 2. Authorization tiers, as ringside_update_entry (no steward tier).
   v_is_manager :=
     public.is_site_admin()
     OR public.is_trial_secretary(v_club_id)
     OR public.is_club_admin(v_club_id);
 
-  v_is_assigned_judge := v_caller_person_id IS NOT NULL AND EXISTS (
-    SELECT 1 FROM public.judge_assignments ja
-     WHERE ja.person_id = v_caller_person_id
-       AND ja.class_id = p_class_id
-       AND ja.status IN ('confirmed', 'invited')
-  );
+  -- The shared judge predicate (private.can_judge_score_show), as ringside_update_entry: an
+  -- invited or confirmed assignment to this class, held by the caller's LIVE person record. A
+  -- passcode/anon session resolves to no person and is false here.
+  v_is_assigned_judge := private.can_judge_score_show(v_show_id, p_class_id);
 
   v_claim_kind := (SELECT auth.jwt()) -> 'app_metadata' ->> 'kind';
   v_claim_show_id := nullif(((SELECT auth.jwt()) -> 'app_metadata' ->> 'show_id'), '');

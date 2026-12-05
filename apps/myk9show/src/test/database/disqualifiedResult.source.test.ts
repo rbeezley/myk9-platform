@@ -66,7 +66,7 @@ describe('entries.result_status CHECK constraint (MYK9-1011)', () => {
 
 /** private.entry_is_accounted (MYK9-2770): private.* is invisible to latestDefinitions(). */
 function accountedHelper(): string {
-  const sql = read('20261205201300_myk9_2770_withdrawn_result_settles.sql');
+  const sql = read('20261205211300_myk9_2770_withdrawn_result_settles.sql');
   const start = sql.indexOf('CREATE OR REPLACE FUNCTION private.entry_is_accounted');
   expect(start).toBeGreaterThan(-1);
   return sql.slice(start, sql.indexOf('$$;', start));
@@ -79,7 +79,7 @@ describe('server rules that treat excused as accounted-for also cover disqualifi
     const fn = definitions.get('refresh_class_scoring_state')!;
     // Redefined by MYK9-1230 (manual classes are placed), then MYK9-2770, which reads the one SQL
     // statement of "accounted for" (private.entry_is_accounted, whose set names disqualified).
-    expect(fn.file).toBe('20261205201300_myk9_2770_withdrawn_result_settles.sql');
+    expect(fn.file).toBe('20261205211300_myk9_2770_withdrawn_result_settles.sql');
     expect(fn.body).toContain('AND private.entry_is_accounted(is_scored, result_status)');
     expect(accountedHelper()).toContain("IN ('absent', 'excused', 'disqualified', 'withdrawn')");
   });
@@ -93,7 +93,7 @@ describe('server rules that treat excused as accounted-for also cover disqualifi
 
   it('handle_entry_scoring_state_change does not reopen a class for a DQ', () => {
     const fn = definitions.get('handle_entry_scoring_state_change')!;
-    expect(fn.file).toBe('20261205201300_myk9_2770_withdrawn_result_settles.sql');
+    expect(fn.file).toBe('20261205211300_myk9_2770_withdrawn_result_settles.sql');
     // Reopens only on accounted -> owed a run, by the shared rule (MYK9-2770).
     expect(fn.body).toContain('AND private.entry_is_accounted(OLD.is_scored, OLD.result_status)');
     expect(fn.body).toContain(

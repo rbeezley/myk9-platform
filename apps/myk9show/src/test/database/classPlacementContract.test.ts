@@ -231,7 +231,7 @@ describe('completion gate — refresh_class_scoring_state (latest definition)', 
   it('asserts against the newest migration that redefines the function', () => {
     // Same rule as the ranking pin above: repoint it at the new file and
     // re-check every assertion below, rather than deleting it.
-    expect(latestGateMigrationFile).toBe('20261205201300_myk9_2770_withdrawn_result_settles.sql');
+    expect(latestGateMigrationFile).toBe('20261205211300_myk9_2770_withdrawn_result_settles.sql');
   });
 
   it('excludes absent lifecycle rows from the expected denominator', () => {

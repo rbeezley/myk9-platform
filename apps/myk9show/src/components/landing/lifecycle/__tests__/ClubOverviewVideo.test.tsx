@@ -33,7 +33,7 @@ describe('ClubOverviewVideo', () => {
     render(<ClubOverviewVideo />);
     expect(screen.getByRole('link', { name: 'Take the club tour (2 min 28 s)' })).toHaveAttribute(
       'href',
-      'https://youtu.be/bAQBMxBGSkw'
+      'https://youtu.be/dW_Qd-ETZQg'
     );
     expect(screen.getByRole('button', { name: /Play the trailer/ })).toHaveTextContent(
       'Play the trailer (1 min)'

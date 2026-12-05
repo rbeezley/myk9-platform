@@ -457,8 +457,9 @@ export default function ResultsSubmissionPage() {
                           can&rsquo;t tell whether these results were already sent.
                         </span>
                       )}
-                      This emails the XML file to {activeFormatter.organization} and CCs your
-                      secretary address, so you keep a copy.
+                      This emails the XML file to {activeFormatter.organization} at{' '}
+                      {activeFormatter.submissionEmail} and CCs your secretary address, so you keep
+                      a copy.
                       {submittableAKCEntries.length > 0 && (
                         <> {submittableAKCEntries.length} entries will be included.</>
                       )}

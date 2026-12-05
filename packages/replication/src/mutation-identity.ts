@@ -68,6 +68,23 @@ export class MutationIdentity {
     }
   }
 
+  /**
+   * Owner for an action that only changes this device's queue (Discard, MYK9-2609): the saved
+   * account answers first, online or not. On a hotspot with no uplink `navigator.onLine` stays
+   * true and the live lookup waits out a token refresh with backoff, which must not hold a local
+   * action. The live lookup answers only when nothing is saved.
+   */
+  async requireLocalQueueOwnerUserId(): Promise<string> {
+    return this.readCachedUserId() ?? this.requireQueueOwnerUserId();
+  }
+
+  /** The same-user guard for `requireLocalQueueOwnerUserId`. */
+  async requireSameLocalQueueOwnerUserId(expectedAuthUserId: string): Promise<void> {
+    if ((await this.requireLocalQueueOwnerUserId()) !== expectedAuthUserId) {
+      throw new Error('[MutationManager] Authenticated user changed during queue operation');
+    }
+  }
+
   /** The anonymous-owner stamp for a new entry. A throwing reader means "not adoptable". */
   readOwnerIsAnonymous(authUserId: string): boolean {
     try {

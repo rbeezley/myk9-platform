@@ -156,7 +156,7 @@ function printStep(page: Page, label: string, state: 'done' | 'not done'): Locat
   });
 }
 
-/** Counts the report iframes' print() calls, on the top window (see `stubPreviewPrint`). */
+/** Counts the report iframes' print() calls, on the top window (see `stubFramePrint`). */
 declare global {
   interface Window {
     __myk9PrintCalls?: number;
@@ -169,34 +169,47 @@ function printCalls(page: Page): Promise<number> {
 }
 
 /**
- * Stub print() on every preview iframe on the page. The system dialog is not testable, and the
- * panel records a print only once the dialog CLOSES (`printIframeAndWait` listens for
- * `afterprint` on the frame), so the stub counts the call and reports the dialog closed from the
- * frame that printed. Nothing else signals a close: a regression that never reaches the frame's
- * print() records nothing and fails the step (MYK9-2757, Codex round 1). Installed right before
- * each tap, because the preview frame is built after the panel opens.
+ * Init script: stub print() on every iframe window at the moment the app reads it. The system
+ * dialog is not testable, and the panel records a print only once the dialog CLOSES
+ * (`printIframeAndWait` listens for `afterprint` on the frame), so the stub counts the call on
+ * the top window and reports the dialog closed from the frame that printed. Nothing else signals
+ * a close: a regression that never reaches the frame's print() records nothing and fails the
+ * step (MYK9-2757, Codex round 1).
+ *
+ * Patching `HTMLIFrameElement.prototype.contentWindow` rather than stubbing the frames once
+ * before the tap: the preview frame mounts and rebuilds on its own schedule, and a frame the
+ * stub missed calls a print() that never closes, leaving the panel on "Printing…" for good
+ * (Regression run 47447833580). The app reads `contentWindow` right before it prints, so the
+ * stub is always the one it calls.
  */
-async function stubPreviewPrint(page: Page) {
-  await page.locator('iframe').evaluateAll(frames => {
-    for (const frame of frames as HTMLIFrameElement[]) {
-      const frameWindow = frame.contentWindow;
-      if (!frameWindow) continue;
-      try {
-        frameWindow.print = () => {
-          window.__myk9PrintCalls = (window.__myk9PrintCalls ?? 0) + 1;
-          frameWindow.dispatchEvent(new Event('afterprint'));
-        };
-      } catch {
-        // A cross-origin frame (not a report preview) refuses the stub; skip it.
+function stubFramePrint() {
+  const descriptor = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, 'contentWindow');
+  const read = descriptor?.get;
+  if (!read) return;
+  const topWindow = window;
+  Object.defineProperty(HTMLIFrameElement.prototype, 'contentWindow', {
+    configurable: true,
+    get(this: HTMLIFrameElement) {
+      const frameWindow = read.call(this) as Window | null;
+      if (frameWindow) {
+        try {
+          frameWindow.print = () => {
+            topWindow.__myk9PrintCalls = (topWindow.__myk9PrintCalls ?? 0) + 1;
+            frameWindow.dispatchEvent(new Event('afterprint'));
+          };
+        } catch {
+          // A cross-origin frame (not a report preview) refuses the stub; leave it.
+        }
       }
-    }
+      return frameWindow;
+    },
   });
 }
 
 /**
  * Print one sheet from its step on the class checklist, through the class print panel, and wait
  * for the step to read done. The report frame's print() must be called (counted by
- * `stubPreviewPrint`), and the step reads done only from the print the panel recorded. A tap
+ * `stubFramePrint`), and the step reads done only from the print the panel recorded. A tap
  * while the report is still building records nothing (the panel says so), so the tap is retried.
  */
 async function printFromStep(page: Page, label: string) {
@@ -207,7 +220,6 @@ async function printFromStep(page: Page, label: string) {
   const before = await printCalls(page);
   await expect(async () => {
     if ((await print.isVisible()) && (await print.isEnabled())) {
-      await stubPreviewPrint(page);
       await print.click({ timeout: 5_000 });
     }
     expect(await printCalls(page), `${label}: the report frame's print() was called`).toBe(
@@ -236,12 +248,13 @@ test.describe('Show Desk and Finish: scored -> posted -> hidden -> posted -> pri
     test.setTimeout(300_000);
     // A second net behind the DATA_REQUIRED skip: nothing here may reach shared staging.
     await installSharedStagingWriteGuard(page, { strictRpcWrites: true });
-    // The system print dialog is not testable; stub it in every frame so a headed run never
-    // stops on it. This stub signals nothing: the print steps stub the report frame themselves
-    // and assert its print() was called (`printFromStep`).
+    // The system print dialog is not testable: stub it in every frame so a headed run never
+    // stops on it, and stub every report frame's print() as the app reads it (`stubFramePrint`),
+    // which `printFromStep` counts.
     await page.addInitScript(() => {
       window.print = () => undefined;
     });
+    await page.addInitScript(stubFramePrint);
 
     const capture = captureRestAuth(page);
     let showId = '';

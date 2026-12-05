@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signInAsSecretary } from '../uat/shared/auth';
 import { installSharedStagingWriteGuard } from '../helpers/sharedStagingWriteGuard';
-import { readReplicationStoreCount } from '../helpers/isolatedFixtures';
+import { isIsolatedTarget, readReplicationStoreCount } from '../helpers/isolatedFixtures';
 import { fillEveryAreaTime } from '../helpers/scoresheetTimes';
 
 /**
@@ -45,6 +45,8 @@ async function expectNoticeStays(page: Page, path: string) {
   await expect(failedWriteNotice(page).getByRole('button', { name: /^Try again/ })).toBeVisible();
   await expect(failedWriteNotice(page).getByRole('button', { name: 'Discard' })).toBeVisible();
 }
+
+test.skip(!isIsolatedTarget(), 'needs the demo seed: isolated Supabase target only');
 
 test('a could not be sent notice stays across page changes until Discard', async ({
   page,

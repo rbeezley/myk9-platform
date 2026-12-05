@@ -9,13 +9,10 @@ import { supabase } from '@/services/database/supabaseClient';
 import { fetchShowOfficials } from '@/hooks/queries/useShowOfficials';
 import { OfficialAlreadyHoldsRoleError } from '@/components/shows/wizard/steps/useCreateOfficialPerson';
 import {
-  addCommitteeMember,
-  clearShowCommittee,
-  copyClubCommitteeToShow,
-  getCommittee,
-  removeCommitteeMember,
-  setCommitteeSortOrders,
+  COMMITTEE_CHANGED,
+  replaceShowCommittee,
   SHOW_HAS_OWN_COMMITTEE,
+  type ShowCommitteeEntry,
 } from '@/services/database/club-memberships/committee';
 import { logger } from '@/services/LoggingService';
 import { replaceShowOfficial } from './replaceShowOfficial';
@@ -23,6 +20,7 @@ import { deviceIsOffline } from './panelSaveErrors';
 import {
   addressFieldOf,
   CLUB_MEMBER_PREFIX,
+  NEW_MEMBER_PREFIX,
   OFFLINE_SAVE_MESSAGE,
   type AddressRole,
   type CommitteeDraft,
@@ -36,8 +34,6 @@ const ROLE_LABEL: Record<PersonnelRole, string> = {
   secretary: 'Secretary',
   steward: 'Steward',
 };
-
-const SCOPE = (showId: string) => ({ kind: 'show', showId }) as const;
 
 export interface SavePersonnelResult {
   /** What still has to be saved: the parts that failed. */
@@ -138,61 +134,38 @@ async function saveMailingAddress(
   }
 }
 
-/**
- * Brings the show's own committee rows to the draft's list: removes, reorders, then adds.
- * Resumable: `onProgress` gets the draft as it stands after each step that wrote, so a Save that
- * fails midway keeps a draft that a retry can finish without redoing (and so duplicating) it.
- */
-async function saveCommittee(
-  showId: string,
-  draft: CommitteeDraft,
-  onProgress: (next: CommitteeDraft) => void
-): Promise<void> {
-  const scope = SCOPE(showId);
-  let rows = await getCommittee(scope);
-  if (draft.kind === 'club') {
-    if (rows.length > 0) await clearShowCommittee(showId);
-    return;
-  }
-
-  let members = draft.members;
-  if (draft.copiedFromClub) {
-    if (rows.length > 0) throw new Error(SHOW_HAS_OWN_COMMITTEE);
-    await copyClubCommitteeToShow(showId);
-    rows = await getCommittee(scope);
-    // The copy keeps the club's order, so the nth placeholder is the nth new row.
-    members = members.flatMap(member => {
-      if (!member.id.startsWith(CLUB_MEMBER_PREFIX)) return [member];
-      const row = rows[Number(member.id.slice(CLUB_MEMBER_PREFIX.length))];
-      return row ? [{ ...member, id: row.id }] : [];
-    });
-    // The copy is written: a retry must not copy again (it would find the rows and refuse).
-    onProgress({ kind: 'own', members, copiedFromClub: false });
-  }
-
-  const keep = new Set(members.map(member => member.id));
-  for (const row of rows) {
-    if (!keep.has(row.id)) await removeCommitteeMember(scope, row.id);
-  }
-  const byId = new Map(rows.map(row => [row.id, row]));
-  const moves = members.flatMap((member, position) => {
-    const row = byId.get(member.id);
-    return row && row.sortOrder !== position ? [{ id: row.id, sortOrder: position }] : [];
+/** The draft's list as replace_show_committee takes it: one entry per member, in order. */
+function committeeEntries(draft: Extract<CommitteeDraft, { kind: 'own' }>): ShowCommitteeEntry[] {
+  return draft.members.map(member => {
+    if (member.id.startsWith(CLUB_MEMBER_PREFIX)) {
+      return {
+        club_position: Number(member.id.slice(CLUB_MEMBER_PREFIX.length)),
+        name: member.name,
+      };
+    }
+    if (member.id.startsWith(NEW_MEMBER_PREFIX)) {
+      if (!member.target) throw new Error(`Committee member ${member.name} has nothing to save.`);
+      return 'personId' in member.target
+        ? { person_id: member.target.personId }
+        : { display_name: member.target.displayName.trim() };
+    }
+    return { id: member.id };
   });
-  if (moves.length > 0) await setCommitteeSortOrders(scope, moves);
+}
 
-  // addCommitteeMember returns no id, so each add is followed by a read to learn the new row's id.
-  // The same person may be on the list twice, so the new row is the one id not seen before.
-  const known = new Set(rows.map(row => row.id));
-  for (const [position, member] of members.entries()) {
-    if (!member.target || byId.has(member.id)) continue;
-    await addCommitteeMember(scope, member.target, position);
-    const added = (await getCommittee(scope)).find(row => !known.has(row.id));
-    if (!added) continue;
-    known.add(added.id);
-    members = members.map(m => (m === member ? { id: added.id, name: member.name } : m));
-    onProgress({ kind: 'own', members, copiedFromClub: false });
+/** MYK9-2650: the whole committee draft in one server call, so a failure writes nothing. */
+async function saveCommittee(showId: string, draft: CommitteeDraft): Promise<void> {
+  if (draft.kind === 'club') return replaceShowCommittee(showId, null);
+  return replaceShowCommittee(showId, committeeEntries(draft), draft.copiedFromClub);
+}
+
+function committeeErrorMessage(err: unknown): string {
+  if (deviceIsOffline()) return OFFLINE_SAVE_MESSAGE;
+  const message = errorMessage(err);
+  if (message === SHOW_HAS_OWN_COMMITTEE || message === COMMITTEE_CHANGED) {
+    return `${message} Close this dialog and reopen it to see it.`;
   }
+  return "We couldn't save the committee. Check it below, then press Save Changes again.";
 }
 
 export async function savePersonnel(
@@ -269,24 +242,16 @@ export async function savePersonnel(
   }
 
   if (draft.committee) {
-    // What a failed Save keeps: the draft with every step that did write already recorded.
-    let progress: CommitteeDraft = draft.committee;
     try {
-      await saveCommittee(showId, draft.committee, next => {
-        progress = next;
-      });
+      await saveCommittee(showId, draft.committee);
       wroteCommittee = true;
     } catch (err) {
       logger.warn('Failed to save show committee', 'officials-editor', {
         error: errorMessage(err),
       });
-      wroteCommittee = true;
-      remaining.committee = progress;
-      errors.committee = deviceIsOffline()
-        ? OFFLINE_SAVE_MESSAGE
-        : errorMessage(err) === SHOW_HAS_OWN_COMMITTEE
-          ? `${SHOW_HAS_OWN_COMMITTEE} Close this dialog and reopen it to see it.`
-          : "We couldn't save the committee. Check it below, then press Save Changes again.";
+      // One transaction: nothing was written, so the whole draft stays for the next Save.
+      remaining.committee = draft.committee;
+      errors.committee = committeeErrorMessage(err);
     }
   }
 

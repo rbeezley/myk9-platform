@@ -9,21 +9,23 @@
 --
 -- One rule now (the owner's option 2, 2026-12-05): on a ready job, claimed_until is only ever a
 -- live lease.
---   1. A refused send no longer keeps claimed_until. release_refused_auto_email_job clears the
---      lease and puts the retry delay in the new retry_at column. due_at stays as it was: the
---      drain counts refusals since due_at, and a delay there would reset the count every retry.
+--   1. A refused send no longer keeps claimed_until. The retry delay lives in the new retry_at
+--      column. due_at stays as it was: the drain counts refusals since due_at, and a delay there
+--      would reset the count every retry. A trigger applies the rule to every write (the new
+--      sender's release_refused_auto_email_job, the sender deployed today, and jobs refused
+--      before this migration), so no waiting job keeps a retry wait in claimed_until.
 --   2. claim_due_auto_email_jobs also waits for retry_at, and clears it on claim.
 --   3. show_changed and judge_changed join entry_changed and pulled_out: their one-waiting-job
 --      indexes cover only unleased jobs, so an edit during a send becomes a job of its own.
---   4. When the refused job comes back and a newer job for the same person already waits (an
+--   4. When a refused job is released and a newer job for the same person already waits (an
 --      edit that arrived during the send), the newer job takes over the older one's changes and
 --      the older one is skipped: one email, with every change, and no unique-index collision.
 --   5. queue_substitute_judge_emails names the new judge_changed index predicate (its ON
 --      CONFLICT must match it), so a person whose email is going out gets a job of their own.
 --
 -- Deploy order: this migration first, then send-lifecycle-email (it calls the release RPC). The
--- sender deployed today keeps working on this schema: its release still writes a future
--- claimed_until, which the claim honours as before.
+-- sender deployed today keeps working on this schema: its release writes a future
+-- claimed_until with no attempt, which the trigger turns into retry_at.
 --
 -- Copied from the latest definitions: claim_due_auto_email_jobs and
 -- queue_show_changed_email_for_show (20261117094700), queue_judge_changed_email_for_class
@@ -88,11 +90,80 @@ REVOKE ALL ON FUNCTION public.claim_due_auto_email_jobs(integer, timestamptz)
 GRANT EXECUTE ON FUNCTION public.claim_due_auto_email_jobs(integer, timestamptz)
   TO service_role;
 
--- 3. The release after a refused send. Compare-and-set on attempt_id, like the sender's other
--- writes: an abandoned attempt finishing late changes nothing ('stale').
---   'released'   the job waits until p_retry_at, then the claim takes it again
+-- 3. One rule for "waiting to retry", wherever the write comes from. A waiting (held or ready)
+-- automatic job with no attempt and a claimed_until is a retry wait, not a lease: the sender deployed
+-- today writes exactly that after a refusal, and jobs it refused before this migration hold it.
+-- This trigger moves the wait to retry_at as the row is written, so claimed_until on a waiting
+-- job only ever means a live lease (a real lease always carries an attempt_id).
+--
+-- If a newer job for the same person already waits unleased (an edit that arrived during the
+-- send), this job gives way instead: the newer job takes its changes, older "was" values first
+-- (entry_changes keeps the first "from" of each field; on judge_changes the existing, older,
+-- value wins), and this job is skipped. One email, with every change, and no collision on the
+-- one-waiting-job indexes.
+--
+-- It fires only when attempt_id or claimed_until is written, which only the sender (service
+-- role) and the RPCs can do: authenticated has no column UPDATE on either (MYK9-1254).
+CREATE OR REPLACE FUNCTION private.show_lifecycle_email_job_retry_wait()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+DECLARE
+  v_newer uuid;
+BEGIN
+  -- Automatic jobs only: the drain is the only writer of a retry wait. A manual job's lease
+  -- from before attempt ownership (MYK9-1212) has no attempt either, and stays a lease.
+  IF NOT new.auto_send OR new.status NOT IN ('held', 'ready') OR new.attempt_id IS NOT NULL
+     OR new.claimed_until IS NULL THEN
+    RETURN new;
+  END IF;
+
+  -- The steps whose producers keep one unleased waiting job per person (their partial unique
+  -- indexes): entry_changed, pulled_out, show_changed, judge_changed.
+  IF new.step_type IN ('show_changed', 'judge_changed', 'entry_changed', 'pulled_out')
+     AND new.recipient_person_id IS NOT NULL THEN
+    SELECT n.id INTO v_newer
+      FROM public.show_lifecycle_email_jobs n
+     WHERE n.show_id = new.show_id
+       AND n.step_type = new.step_type
+       AND n.recipient_person_id = new.recipient_person_id
+       AND n.id <> new.id
+       AND n.status IN ('held', 'ready')
+       AND n.claimed_until IS NULL
+     LIMIT 1
+       FOR UPDATE;
+  END IF;
+
+  IF v_newer IS NOT NULL THEN
+    UPDATE public.show_lifecycle_email_jobs n
+       SET entry_changes = new.entry_changes || n.entry_changes,
+           judge_changes = n.judge_changes || new.judge_changes
+     WHERE n.id = v_newer;
+    new.status := 'skipped';
+    new.skipped_at := now();
+    new.retry_at := NULL;
+  ELSE
+    new.retry_at := greatest(new.claimed_until, new.retry_at);
+  END IF;
+  new.claimed_until := NULL;
+  RETURN new;
+END;
+$$;
+REVOKE ALL ON FUNCTION private.show_lifecycle_email_job_retry_wait()
+  FROM PUBLIC, anon, authenticated, service_role;
+
+CREATE TRIGGER show_lifecycle_email_jobs_retry_wait
+  BEFORE UPDATE OF attempt_id, claimed_until ON public.show_lifecycle_email_jobs
+  FOR EACH ROW
+  EXECUTE FUNCTION private.show_lifecycle_email_job_retry_wait();
+
+-- 4. The release after a refused send: the sender's write, through the rule above.
+-- Compare-and-set on attempt_id, like the sender's other writes.
+--   'released'   the job waits in retry_at, then the claim takes it again
 --   'superseded' a newer job for the same person was waiting: it took this job's changes and
 --                this job is skipped
+--   'stale'      the attempt no longer holds the job (it finished late): nothing changed
 CREATE OR REPLACE FUNCTION public.release_refused_auto_email_job(
   p_job_id uuid,
   p_attempt_id uuid,
@@ -104,64 +175,23 @@ SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE
-  v_job public.show_lifecycle_email_jobs%ROWTYPE;
-  v_newer uuid;
+  v_status text;
 BEGIN
-  SELECT * INTO v_job
-    FROM public.show_lifecycle_email_jobs j
-   WHERE j.id = p_job_id
-     AND j.attempt_id = p_attempt_id
-     AND j.status = 'ready'
-     FOR UPDATE;
-  IF NOT FOUND THEN
-    RETURN 'stale';
-  END IF;
-
   LOOP
-    -- The steps whose producers keep one unleased waiting job per person (their partial unique
-    -- indexes): entry_changed, pulled_out, show_changed, judge_changed.
-    v_newer := NULL;
-    IF v_job.step_type IN ('show_changed', 'judge_changed', 'entry_changed', 'pulled_out')
-       AND v_job.recipient_person_id IS NOT NULL THEN
-      SELECT n.id INTO v_newer
-        FROM public.show_lifecycle_email_jobs n
-       WHERE n.show_id = v_job.show_id
-         AND n.step_type = v_job.step_type
-         AND n.recipient_person_id = v_job.recipient_person_id
-         AND n.id <> v_job.id
-         AND n.status IN ('held', 'ready')
-         AND n.claimed_until IS NULL
-       LIMIT 1
-         FOR UPDATE;
-    END IF;
-
-    IF v_newer IS NOT NULL THEN
-      -- The older job's changes come first: its "from" values are the ones before the first
-      -- edit (entry_changes keeps the first "from" of each field; on judge_changes the existing,
-      -- older, value wins).
-      UPDATE public.show_lifecycle_email_jobs n
-         SET entry_changes = v_job.entry_changes || n.entry_changes,
-             judge_changes = n.judge_changes || v_job.judge_changes
-       WHERE n.id = v_newer;
-      UPDATE public.show_lifecycle_email_jobs j
-         SET status = 'skipped',
-             skipped_at = now(),
-             attempt_id = NULL,
-             claimed_until = NULL,
-             retry_at = NULL
-       WHERE j.id = v_job.id;
-      RETURN 'superseded';
-    END IF;
-
     BEGIN
       UPDATE public.show_lifecycle_email_jobs j
          SET attempt_id = NULL,
-             claimed_until = NULL,
-             retry_at = p_retry_at
-       WHERE j.id = v_job.id;
-      RETURN 'released';
+             claimed_until = p_retry_at
+       WHERE j.id = p_job_id
+         AND j.attempt_id = p_attempt_id
+         AND j.status = 'ready'
+      RETURNING j.status INTO v_status;
+      IF v_status IS NULL THEN
+        RETURN 'stale';
+      END IF;
+      RETURN CASE WHEN v_status = 'skipped' THEN 'superseded' ELSE 'released' END;
     EXCEPTION WHEN unique_violation THEN
-      -- A producer queued a newer job after the look above: merge into it instead.
+      -- A producer queued a newer job after the trigger looked: try again, and give way to it.
       NULL;
     END;
   END LOOP;
@@ -172,7 +202,7 @@ REVOKE ALL ON FUNCTION public.release_refused_auto_email_job(uuid, uuid, timesta
 GRANT EXECUTE ON FUNCTION public.release_refused_auto_email_job(uuid, uuid, timestamptz)
   TO service_role;
 
--- 4. show_changed and judge_changed keep one UNLEASED waiting job per person. The new
+-- 5. show_changed and judge_changed keep one UNLEASED waiting job per person. The new
 -- predicates are narrower than the old ones, so building them cannot fail on existing rows.
 DROP INDEX IF EXISTS public.show_lifecycle_email_jobs_one_ready_show_changed;
 CREATE UNIQUE INDEX show_lifecycle_email_jobs_one_ready_show_changed
@@ -186,7 +216,27 @@ CREATE UNIQUE INDEX show_lifecycle_email_jobs_one_ready_judge_changed
   WHERE step_type = 'judge_changed' AND status = 'ready' AND claimed_until IS NULL
     AND recipient_person_id IS NOT NULL;
 
--- 5. The producers, with the lease-guarded conflict targets.
+-- Jobs refused before this migration: newest first, so an older job finds the newer one already
+-- converted and gives way to it (the trigger's merge assumes the job being written is the older).
+DO $$
+DECLARE
+  v_id uuid;
+BEGIN
+  FOR v_id IN
+    SELECT j.id
+      FROM public.show_lifecycle_email_jobs j
+     WHERE j.auto_send
+       AND j.status IN ('held', 'ready')
+       AND j.attempt_id IS NULL
+       AND j.claimed_until IS NOT NULL
+     ORDER BY j.created_at DESC, j.id DESC
+  LOOP
+    UPDATE public.show_lifecycle_email_jobs SET claimed_until = claimed_until WHERE id = v_id;
+  END LOOP;
+END;
+$$;
+
+-- 6. The producers, with the lease-guarded conflict targets.
 CREATE OR REPLACE FUNCTION public.queue_show_changed_email_for_show(p_show_id uuid)
 RETURNS void
 LANGUAGE plpgsql
@@ -351,7 +401,7 @@ $$;
 REVOKE ALL ON FUNCTION public.queue_judge_changed_email_for_class(uuid, uuid)
   FROM PUBLIC, anon, authenticated, service_role;
 
--- 6. The substitute tap names the new judge_changed predicate.
+-- 7. The substitute tap names the new judge_changed predicate.
 CREATE OR REPLACE FUNCTION public.queue_substitute_judge_emails(p_class_id uuid, p_judge_id uuid)
 RETURNS integer
 LANGUAGE plpgsql

@@ -370,8 +370,9 @@ async function processClaimedJob(args: {
       return 'failed';
     }
     await insertAttempt(ctx, null, null, 'failed', delivery.error);
-    await releaseLease({ ...args, refusals: failedBefore + 1 });
-    return 'retry';
+    const released = await releaseLease({ ...args, refusals: failedBefore + 1 });
+    // A newer job for the same person took this one's changes, and this one is skipped.
+    return released === 'superseded' ? 'skipped' : 'retry';
   }
 
   // Record the provider's acceptance FIRST: if anything after this is interrupted, the next
@@ -424,13 +425,14 @@ async function releaseLease(args: {
   job: ClaimedJob;
   now: () => Date;
   refusals: number;
-}) {
+}): Promise<'released' | 'superseded' | 'stale'> {
   const delay =
     AUTO_SEND_RETRY_DELAYS_MS[Math.min(args.refusals, AUTO_SEND_RETRY_DELAYS_MS.length) - 1];
-  const { error } = await args.supabase.rpc('release_refused_auto_email_job', {
+  const { data, error } = await args.supabase.rpc('release_refused_auto_email_job', {
     p_job_id: args.job.job_id,
     p_attempt_id: args.job.attempt_id,
     p_retry_at: new Date(args.now().getTime() + delay).toISOString(),
   });
   if (error) throw new Error('Failed to release the email lease');
+  return data === 'superseded' || data === 'stale' ? data : 'released';
 }

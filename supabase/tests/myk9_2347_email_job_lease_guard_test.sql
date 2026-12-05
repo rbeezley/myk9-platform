@@ -10,6 +10,9 @@
 --      changes (the older "was" judge wins)
 --   F. a release by an attempt that no longer holds the job changes nothing
 --   G. the release is service_role only; an API role cannot write retry_at
+--   H. the sender deployed before this change (a refused send writes a future claimed_until
+--      with no attempt, as service_role) gets the same rule: the wait moves to retry_at, or
+--      the job gives way to a newer waiting job
 --
 -- Fixtures roll back. Every now() below is the transaction start.
 
@@ -260,6 +263,56 @@ begin
     raise exception 'FAIL G.1 an API role can write retry_at';
   end if;
   raise notice 'PASS G the release and retry_at are server-only';
+end $$;
+
+-- H
+do $$
+declare
+  v_job record;
+  v_after record;
+  v_newer uuid;
+begin
+  delete from public.show_lifecycle_email_jobs
+   where step_type = 'show_changed' and show_id = '00000000-0000-0000-0000-000002347002';
+  update public.trials set date = current_date + 11 where id = '00000000-0000-0000-0000-000002347003';
+  update public.show_lifecycle_email_jobs set due_at = now() - interval '1 minute'
+   where step_type = 'show_changed' and show_id = '00000000-0000-0000-0000-000002347002';
+  perform pg_temp.claim('show_changed');
+  select * into v_job from public.show_lifecycle_email_jobs
+   where step_type = 'show_changed' and status = 'ready' and show_id = '00000000-0000-0000-0000-000002347002';
+
+  -- The old sender's release, as it runs: service_role, compare-and-set on attempt_id.
+  set local role service_role;
+  update public.show_lifecycle_email_jobs
+     set attempt_id = null, claimed_until = now() + interval '5 minutes'
+   where id = v_job.id and attempt_id = v_job.attempt_id;
+  reset role;
+  select * into v_after from public.show_lifecycle_email_jobs where id = v_job.id;
+  if v_after.status <> 'ready' or v_after.claimed_until is not null
+     or v_after.retry_at <> now() + interval '5 minutes' then
+    raise exception 'FAIL H.0 an old-style release kept its wait in claimed_until: %', row_to_json(v_after);
+  end if;
+
+  -- Claimed again, an edit arrives during the send, and the old sender is refused again.
+  update public.show_lifecycle_email_jobs set retry_at = now() - interval '1 second' where id = v_job.id;
+  perform pg_temp.claim('show_changed');
+  select * into v_job from public.show_lifecycle_email_jobs where id = v_job.id;
+  update public.shows set address = '9 Other Road' where id = '00000000-0000-0000-0000-000002347002';
+  select id into v_newer from public.show_lifecycle_email_jobs
+   where step_type = 'show_changed' and status = 'ready' and id <> v_job.id
+     and show_id = '00000000-0000-0000-0000-000002347002';
+  set local role service_role;
+  update public.show_lifecycle_email_jobs
+     set attempt_id = null, claimed_until = now() + interval '15 minutes'
+   where id = v_job.id and attempt_id = v_job.attempt_id;
+  reset role;
+  if (select status from public.show_lifecycle_email_jobs where id = v_job.id) <> 'skipped'
+     or v_newer is null
+     or (select status from public.show_lifecycle_email_jobs where id = v_newer) <> 'ready'
+     or pg_temp.jobs('show_changed') <> 1 then
+    raise exception 'FAIL H.1 an old-style release beside a newer job should give way to it';
+  end if;
+  raise notice 'PASS H the sender deployed before this change gets the same rule';
 end $$;
 
 rollback;

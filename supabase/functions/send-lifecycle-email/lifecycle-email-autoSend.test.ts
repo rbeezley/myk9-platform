@@ -192,7 +192,7 @@ describe('drainAutoEmailJobs', () => {
     );
     const fetch = vi.fn(async () => ({ ok: false, status: 422, text: async () => 'refused' }));
 
-    expect(await drain(fixture, fetch)).toMatchObject({ claimed: 1, retry: 1 });
+    expect(await drain(fixture, fetch)).toMatchObject({ claimed: 1, retry: 0, skipped: 1 });
 
     const [older, newer] = fixture.tables.show_lifecycle_email_jobs;
     expect(older).toMatchObject({ status: 'skipped', attempt_id: null, claimed_until: null });

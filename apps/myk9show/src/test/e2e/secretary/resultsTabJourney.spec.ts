@@ -131,7 +131,108 @@ async function gotoReadyOrChunkReload(page: Page, url: string, ready: Locator) {
   }
 }
 
-test.describe('Show Desk and Finish: scored -> checked -> posted -> hidden -> posted', () => {
+/** The two sheets the journey prints, by their class checklist step labels (MYK9-2757). */
+const PRINTED_STEPS = ['Preliminary results', 'Result labels'] as const;
+
+/**
+ * Open the class checklist's steps if they are folded. The checklist renders after the class
+ * reads in, not at `domcontentloaded`, so this waits for the toggle before deciding.
+ */
+async function openSteps(page: Page) {
+  const toggle = page.getByRole('button', { name: /^(Show|Hide) steps$/ });
+  await expect(toggle).toBeVisible({ timeout: 30_000 });
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+}
+
+/**
+ * A print step of the class checklist, by its accessible name (`classStepAccessibleName`:
+ * "Preliminary results, not done. Open print preview"), in the given state.
+ */
+function printStep(page: Page, label: string, state: 'done' | 'not done'): Locator {
+  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return page.getByRole('button', {
+    name: new RegExp(`^${escaped}, ${state}\\b.*Open print preview$`),
+  });
+}
+
+/** Counts the report iframes' print() calls, on the top window (see `stubFramePrint`). */
+declare global {
+  interface Window {
+    __myk9PrintCalls?: number;
+  }
+}
+
+/** How many times a report iframe has called print() on this page so far. */
+function printCalls(page: Page): Promise<number> {
+  return page.evaluate(() => window.__myk9PrintCalls ?? 0);
+}
+
+/**
+ * Init script: stub print() on every iframe window at the moment the app reads it. The system
+ * dialog is not testable, and the panel records a print only once the dialog CLOSES
+ * (`printIframeAndWait` listens for `afterprint` on the frame), so the stub counts the call on
+ * the top window and reports the dialog closed from the frame that printed. Nothing else signals
+ * a close: a regression that never reaches the frame's print() records nothing and fails the
+ * step (MYK9-2757, Codex round 1).
+ *
+ * Patching `HTMLIFrameElement.prototype.contentWindow` rather than stubbing the frames once
+ * before the tap: the preview frame mounts and rebuilds on its own schedule, and a frame the
+ * stub missed calls a print() that never closes, leaving the panel on "Printing…" for good
+ * (Regression run 47447833580). The app reads `contentWindow` right before it prints, so the
+ * stub is always the one it calls.
+ */
+function stubFramePrint() {
+  const descriptor = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, 'contentWindow');
+  const read = descriptor?.get;
+  if (!read) return;
+  const topWindow = window;
+  Object.defineProperty(HTMLIFrameElement.prototype, 'contentWindow', {
+    configurable: true,
+    get(this: HTMLIFrameElement) {
+      const frameWindow = read.call(this) as Window | null;
+      if (frameWindow) {
+        try {
+          frameWindow.print = () => {
+            topWindow.__myk9PrintCalls = (topWindow.__myk9PrintCalls ?? 0) + 1;
+            frameWindow.dispatchEvent(new Event('afterprint'));
+          };
+        } catch {
+          // A cross-origin frame (not a report preview) refuses the stub; leave it.
+        }
+      }
+      return frameWindow;
+    },
+  });
+}
+
+/**
+ * Print one sheet from its step on the class checklist, through the class print panel, and wait
+ * for the step to read done. The report frame's print() must be called (counted by
+ * `stubFramePrint`), and the step reads done only from the print the panel recorded. A tap
+ * while the report is still building records nothing (the panel says so), so the tap is retried.
+ */
+async function printFromStep(page: Page, label: string) {
+  await openSteps(page);
+  await printStep(page, label, 'not done').click();
+  const print = page.getByRole('button', { name: 'Print', exact: true });
+  await expect(print).toBeVisible({ timeout: 30_000 });
+  const before = await printCalls(page);
+  await expect(async () => {
+    if ((await print.isVisible()) && (await print.isEnabled())) {
+      await print.click({ timeout: 5_000 });
+    }
+    expect(await printCalls(page), `${label}: the report frame's print() was called`).toBe(
+      before + 1
+    );
+    // A recorded print closes the panel, which hands the checklist back.
+    await expect(print).toBeHidden({ timeout: 5_000 });
+    await openSteps(page);
+    await expect(printStep(page, label, 'done')).toBeVisible({ timeout: 5_000 });
+  }).toPass({ timeout: 60_000 });
+}
+
+test.describe('Show Desk and Finish: scored -> posted -> hidden -> posted -> printed -> initialled', () => {
   // MYK9-1114: attaches console/network/toast text on failure (traces are not uploaded).
   installBrowserDiagnostics(test);
 
@@ -141,18 +242,19 @@ test.describe('Show Desk and Finish: scored -> checked -> posted -> hidden -> po
       'Runs only on the seeded isolated Playwright Regression target.'
   );
 
-  test('a secretary takes the fixture class from scores to posted (MYK9-1031)', async ({
+  test('a secretary takes the fixture class from scores to a signed-off day (MYK9-1031)', async ({
     page,
   }) => {
     test.setTimeout(300_000);
     // A second net behind the DATA_REQUIRED skip: nothing here may reach shared staging.
     await installSharedStagingWriteGuard(page, { strictRpcWrites: true });
-    // The system print dialog is not testable; stub it in every frame (the report prints from an
-    // iframe) so a headed run never stops on it. The app's own "Print dialog opened." toast and
-    // the recorded print are what this spec asserts.
+    // The system print dialog is not testable: stub it in every frame so a headed run never
+    // stops on it, and stub every report frame's print() as the app reads it (`stubFramePrint`),
+    // which `printFromStep` counts.
     await page.addInitScript(() => {
       window.print = () => undefined;
     });
+    await page.addInitScript(stubFramePrint);
 
     const capture = captureRestAuth(page);
     let showId = '';
@@ -166,6 +268,9 @@ test.describe('Show Desk and Finish: scored -> checked -> posted -> hidden -> po
     const postButton = bar.getByRole('button', { name: 'Post and print results' });
     const hideButton = bar.getByRole('button', { name: 'Hide results' });
     const today = todayInFixtureZone();
+    // The judge-day row on Finish. The fixture has one class a day, so today's row is the class's
+    // whole judge-day.
+    const signOff = page.locator(`section#judge-days li[data-judge-day="${today}"]`);
 
     await test.step('1. sign in and find the fixture class', async () => {
       await signInAsSecretary(page);
@@ -284,7 +389,55 @@ test.describe('Show Desk and Finish: scored -> checked -> posted -> hidden -> po
       await expect(bar.getByText('Posted.', { exact: true })).toBeVisible();
     });
 
-    await test.step('7. the same class and the Finish page on a 375px phone fit the screen', async () => {
+    await test.step('7. print the preliminary results and result labels from the class checklist', async () => {
+      // MYK9-2757: class printing moved to Show Desk (MYK9-2693). Neither sheet has been printed
+      // yet; each prints from its own step and reads done once the panel records it.
+      await page.goto(deskUrl, { waitUntil: 'domcontentloaded' });
+      await openSteps(page);
+      for (const label of PRINTED_STEPS) {
+        await expect(printStep(page, label, 'not done')).toBeVisible({ timeout: 30_000 });
+      }
+      for (const label of PRINTED_STEPS) {
+        // Toasts from the last step clear first, so none sits over the panel's Print button.
+        await page.mouse.move(0, 0);
+        await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 15_000 });
+        await printFromStep(page, label);
+      }
+    });
+
+    await test.step('8. after a reload both steps still read done', async () => {
+      await page.goto(deskUrl, { waitUntil: 'domcontentloaded' });
+      await openSteps(page);
+      for (const label of PRINTED_STEPS) {
+        await expect(printStep(page, label, 'done')).toBeVisible({ timeout: 30_000 });
+      }
+    });
+
+    await test.step('9. on Finish, record the judge initials for the day', async () => {
+      await page.goto(finishUrl, { waitUntil: 'domcontentloaded' });
+      await expect(signOff).toBeVisible({ timeout: 30_000 });
+      const record = signOff.getByRole('button', { name: /^Record initials/ });
+      await expect(record).toBeEnabled({ timeout: 20_000 });
+      await record.click();
+      await expect(page.getByText('Initials recorded on 1 class').first()).toBeVisible({
+        timeout: 20_000,
+      });
+    });
+
+    await test.step('10. reload: the day reads all initialled, with Undo on the class', async () => {
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await expect(signOff.getByText(/^All initialled$/).first()).toBeVisible({
+        timeout: 30_000,
+      });
+      // The per-class state and its Undo sit in the row's class list, folded by default.
+      await signOff.locator('summary').first().click();
+      await expect(signOff.getByText('Initialed by judge').first()).toBeVisible();
+      await expect(
+        signOff.getByRole('button', { name: `Undo initials: ${CLASS_NAME}` })
+      ).toBeVisible();
+    });
+
+    await test.step('11. the same class and the Finish page on a 375px phone fit the screen', async () => {
       await page.setViewportSize(PHONE);
       await gotoReadyOrChunkReload(page, deskUrl, scores);
       await expectNoHorizontalOverflow(page, 'Show Desk finished class at 375px');
@@ -292,8 +445,4 @@ test.describe('Show Desk and Finish: scored -> checked -> posted -> hidden -> po
       await expectNoHorizontalOverflow(page, 'Finish page at 375px');
     });
   });
-
-  // MYK9-2757: printing a posted class from Show Desk and recording the judge's initials on
-  // Finish, rewritten against the Show Desk print panel and verified on the seeded target.
-  test.fixme('prints the class from Show Desk and records the judge initials on Finish', () => {});
 });

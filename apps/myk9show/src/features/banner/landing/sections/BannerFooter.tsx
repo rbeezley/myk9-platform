@@ -42,7 +42,7 @@ export function BannerFooter({
               marginBottom: 8,
             }}
           >
-            {clubName || 'Kennel Club'}
+            {clubName}
           </div>
           <p
             style={{

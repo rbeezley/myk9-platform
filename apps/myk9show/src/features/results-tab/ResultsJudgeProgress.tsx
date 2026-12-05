@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useId, useMemo, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 
 import type { JudgeRecord } from '@/features/show-map/cockpit/trialPacket/judgeRecord';
@@ -24,6 +24,22 @@ interface ResultsJudgeProgressProps {
   onOpenRecord: (record: JudgeRecord) => void;
   onRecordInitials: (classIds: readonly string[], registryId: string) => void;
   onUndo: (classId: string, registryId: string) => void;
+  /** Built once by the page (shared with the Finish list); absent = built here from `rows`. */
+  unjudged?: readonly JudgeSignOffGroup[];
+}
+
+/** Finished classes with no judge set, grouped as their sign-off is: initials are still owed. */
+export function findUnjudgedGroups(
+  showId: string,
+  rows: readonly ResultsClassRow[]
+): JudgeSignOffGroup[] {
+  const groups = new Map<string, JudgeSignOffGroup>();
+  for (const row of rows) {
+    if (!row.takesJudgeSignOff || !row.runFinished || !isUnsetJudgeName(row.judgeName)) continue;
+    const group = buildJudgeSignOffGroup(showId, rows, row.id);
+    if (group) groups.set(group.key, group);
+  }
+  return [...groups.values()];
 }
 
 /**
@@ -38,20 +54,17 @@ export function ResultsJudgeProgress({
   rows,
   records,
   printed,
+  unjudged: givenUnjudged,
   ...rowProps
 }: ResultsJudgeProgressProps) {
   const ref = useRef<HTMLElement>(null);
+  const headingId = useId();
   const { hash, key } = useLocation();
   // A finished class with no judge has no packet or record, but its sign-off is still owed.
-  const unjudged = useMemo(() => {
-    const groups = new Map<string, JudgeSignOffGroup>();
-    for (const row of rows) {
-      if (!row.takesJudgeSignOff || !row.runFinished || !isUnsetJudgeName(row.judgeName)) continue;
-      const group = buildJudgeSignOffGroup(showId, rows, row.id);
-      if (group) groups.set(group.key, group);
-    }
-    return [...groups.values()];
-  }, [rows, showId]);
+  const unjudged = useMemo(
+    () => givenUnjudged ?? findUnjudgedGroups(showId, rows),
+    [givenUnjudged, rows, showId]
+  );
   const hasRecords = records.length > 0 || unjudged.length > 0;
   useEffect(() => {
     if (hasRecords && hash === `#${JUDGE_DAYS_ANCHOR}`)
@@ -92,17 +105,17 @@ export function ResultsJudgeProgress({
     <section
       id={JUDGE_DAYS_ANCHOR}
       ref={ref}
-      aria-labelledby="judge-days-heading"
-      className="space-y-2 rounded-lg border bg-card p-3"
+      aria-labelledby={headingId}
+      className="space-y-2 pb-2 pl-6"
     >
-      <h2 id="judge-days-heading" className="text-sm font-semibold">
+      <h3 id={headingId} className="text-xs font-semibold text-muted-foreground">
         {`${initialled} of ${total} judge ${total === 1 ? 'day' : 'days'} ${doneWord}`}
-      </h2>
+      </h3>
       {days.map(day => (
         <div key={day[0]!.day} className="space-y-1">
-          <h3 className="text-xs font-medium uppercase text-muted-foreground">
+          <h4 className="text-xs font-medium uppercase text-muted-foreground">
             {day[0]!.dayLabel}
-          </h3>
+          </h4>
           <ul className="divide-y divide-border rounded-md border">
             {day.map(record => (
               <ResultsJudgeDayRow

@@ -60,13 +60,10 @@ const BROWSE_BEFORE_THE_SHOW: Record<string, number> = {
 };
 
 /**
- * KNOWN GAP: staff doors that still open the (read-only) class page rather than Show Desk. The
- * plan (docs/plan-one-home-per-class.md, Secretary 4) wants these to open the class on Show Desk.
- * They are listed so the gap is explicit and cannot grow; remove an entry when its link moves.
+ * The paper scoresheet's back link (MYK9-2669): a viewer who can manage the show opens the class on
+ * Show Desk; a judge who cannot keeps the class page, which this one URL builds.
  */
-const STAFF_DOORS_STILL_OPEN: Record<string, number> = {
-  'components/entries/management/entryManagementRelatedLinks.ts': 1,
-  'hooks/useBreadcrumb.ts': 2,
+const NON_MANAGER_FALLBACK: Record<string, number> = {
   'pages/scoring/paperScoresheetHelpers.ts': 2,
 };
 
@@ -97,7 +94,7 @@ describe('link audit: who may open the class page (MYK9-1942)', () => {
         ...DESTINATION,
         ...RELEASED_RESULTS,
         ...BROWSE_BEFORE_THE_SHOW,
-        ...STAFF_DOORS_STILL_OPEN,
+        ...NON_MANAGER_FALLBACK,
       })
     );
     const problems: string[] = [];

@@ -1,10 +1,9 @@
 import type { GeneratedPremium } from '@/types/premium-types';
 
-/** The shows.max_total_entries value as a positive whole number, or null (no limit). */
-export function normalizeEntryLimit(value: unknown): number | null {
-  const n = typeof value === 'string' ? Number.parseInt(value, 10) : value;
-  return typeof n === 'number' && Number.isInteger(n) && n > 0 ? n : null;
-}
+// The shows.max_total_entries rule is one of the show's public facts (MYK9-2635).
+import { normalizeEntryLimit } from '../../../../../supabase/functions/_shared/showPublicFacts.ts';
+
+export { normalizeEntryLimit };
 
 /**
  * MYK9-2220: the one plain line a UKC or ASCA (§1.5.12, 1.5.14) premium prints about the show's total entry limit, or null

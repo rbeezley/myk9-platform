@@ -11,6 +11,7 @@ import { buildGazetteHtml } from './gazette-email.ts';
 import { buildMagazineHtml } from './magazine-email.ts';
 import { buildPosterHtml } from './poster-email.ts';
 import { buildHeritageHtml, type HeritageEmailData } from './heritage-email.ts';
+import { clubNameForInitials } from '../_shared/showPublicFacts.ts';
 import {
   deriveGazetteEditionLabel,
   deriveMagazineEditionLabel,
@@ -40,9 +41,10 @@ export function renderConfirmationEmail(
   // Mirrors apps/myk9show/src/features/monogram/utils/buildMonogram.ts (canonical app-side
   // helper) and the older premium/pdf/pdfStyles.ts helper. Inline here because Deno edge
   // functions cannot import from workspace packages. Keep the three copies semantically aligned.
+  // MYK9-2635: initials and the show code come only from a known club name.
+  const clubForInitials = clubNameForInitials(emailData.clubName);
   const monogramLetters =
-    (emailData.clubName || '')
-      .trim()
+    clubForInitials
       .split(/\s+/)
       .filter(Boolean)
       .slice(0, 3)
@@ -69,7 +71,7 @@ export function renderConfirmationEmail(
     case 'fieldGuide':
       return buildFieldGuideHtml({
         ...emailData,
-        showCode: deriveShowCode(emailData.clubName, emailData.showTitle, show.start_date),
+        showCode: deriveShowCode(clubForInitials, emailData.showTitle, show.start_date),
         armbandNumber: primaryArmband,
       });
     case 'gazette':

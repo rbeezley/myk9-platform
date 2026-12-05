@@ -115,8 +115,14 @@ export function useLandingShowData(
   );
 
   return useMemo(() => {
-    const data = buildLandingData(
-      show,
+    // The club name goes in before the facts are built, so a show with no club name of its own
+    // prints the replica's, and only then "the host club" (MYK9-2635).
+    const showWithClub =
+      show && !show.clubName?.trim() && replicaClubName
+        ? { ...show, clubName: replicaClubName }
+        : show;
+    return buildLandingData(
+      showWithClub,
       currentTrial,
       allTrials,
       entryCount,
@@ -127,7 +133,6 @@ export function useLandingShowData(
       committee,
       entryWindow
     );
-    return data.clubName || !replicaClubName ? data : { ...data, clubName: replicaClubName };
   }, [
     replicaClubName,
     show,

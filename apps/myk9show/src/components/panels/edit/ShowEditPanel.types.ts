@@ -50,6 +50,17 @@ export interface ShowEditFormData extends Record<string, unknown> {
   startDate: string;
   endDate: string;
   location: string;
+  /**
+   * MYK9-2635: the saved venue name and address columns Edit show cannot change, so the offline
+   * premium draft prints the venue by the same rule as the server. Read-only; never saved.
+   */
+  savedVenue?: {
+    venueName: string | null;
+    address: string | null;
+    city: string | null;
+    state: string | null;
+    zipCode: string | null;
+  };
   entryOpenDate: string;
   entryCloseDate: string;
   /** `HH:MM` as stored or picked (MYK9-2679); '' while the end has no day. */

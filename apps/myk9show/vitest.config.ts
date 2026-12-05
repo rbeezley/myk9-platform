@@ -50,11 +50,15 @@ export default defineConfig({
       '../../supabase/functions/_shared/showEveNudge.test.ts',
       '../../supabase/functions/_shared/roleValidity.test.ts',
       '../../supabase/functions/_shared/roleValidityCoverage.test.ts',
+      // MYK9-2633: the one show rule the four send functions ask.
+      '../../supabase/functions/_shared/showStaffAuthz.test.ts',
       '../../supabase/functions/_shared/userRolePerson.test.ts',
       // MYK9-1208: the root-tree copy of the step-up helper must match the app-tree copy.
       '../../supabase/functions/_shared/stepUpReauthParity.test.ts',
       // MYK9-1999: the judge and street address helper, and its parity with the app-tree copy.
       '../../supabase/functions/_shared/exhibitorEmailDetails.test.ts',
+      // MYK9-2635: the show's public facts.
+      '../../supabase/functions/_shared/showPublicFacts.test.ts',
       '../../supabase/functions/_shared/brandedEmail.test.ts',
       '../../supabase/functions/_shared/entryReceiptBody.test.ts',
       '../../supabase/functions/push-trigger-scoring/*.test.ts',

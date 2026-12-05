@@ -43,7 +43,8 @@ function show(overrides: Partial<ConfirmationShow> = {}): ConfirmationShow {
     zip_code: '62701',
     latitude: null,
     longitude: null,
-    organization: 'Heartland Kennel Club',
+    organization: 'AKC',
+    clubs: { name: 'Heartland Kennel Club' },
     confirmation_message: 'Park in the north lot.',
     style: 'heritage',
     trials: [

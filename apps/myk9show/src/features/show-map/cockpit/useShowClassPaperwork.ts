@@ -31,6 +31,7 @@ import { useShowClassRows } from '@/hooks/queries/useShowClassRows';
 import { usePrintedSheetEntries } from '@/hooks/queries/usePrintedSheetEntries';
 import type { DbClass, DbEntry } from '@/types/database-mappings';
 import { buildClassPaperworkMap } from './buildClassPaperworkMap';
+import { linkPaperworkMap } from './paperworkReturnTo';
 import type { SecretaryCockpitPaperwork } from './secretaryCockpitTypes';
 import { useShowPaperworkPrints } from './useShowPaperworkPrints';
 
@@ -95,7 +96,12 @@ export function useShowClassPaperwork(input: {
   const available =
     classesAvailable && prints.data !== undefined && !prints.isError && !prints.syncFailed;
 
-  const byClassId = useMemo<ReadonlyMap<string, readonly SecretaryCockpitPaperwork[]>>(() => {
+  // Built without the page's address (MYK9-2751): picking a class or changing a filter only
+  // re-links the print hrefs below, so neither the fingerprints nor anything projected from this
+  // map is rebuilt for a navigation.
+  const unlinkedByClassId = useMemo<
+    ReadonlyMap<string, readonly SecretaryCockpitPaperwork[]>
+  >(() => {
     return buildClassPaperworkMap({
       showId,
       classes: (classesAvailable
@@ -112,7 +118,7 @@ export function useShowClassPaperwork(input: {
       printedSheets,
       printedSheetsSettled,
       registrationsUnknown,
-      returnTo,
+      returnTo: '',
       assignedJudges,
     });
   }, [
@@ -126,10 +132,13 @@ export function useShowClassPaperwork(input: {
     printedSheets,
     printedSheetsSettled,
     registrationsUnknown,
-    returnTo,
     showId,
     trials,
   ]);
+  const byClassId = useMemo(
+    () => linkPaperworkMap(unlinkedByClassId, returnTo),
+    [returnTo, unlinkedByClassId]
+  );
 
   // Reported for `combineReads` so a caller can say which part is unavailable (MYK9-1031).
   const reads: ReadStatus[] = [
@@ -151,6 +160,11 @@ export function useShowClassPaperwork(input: {
 
   return {
     byClassId,
+    /**
+     * The same paperwork with print links that carry no `returnTo`: stable across navigation, for
+     * a caller that projects from it and links its own output (MYK9-2751, `linkPaperwork`).
+     */
+    unlinkedByClassId,
     printedSheetEntries,
     available,
     /**

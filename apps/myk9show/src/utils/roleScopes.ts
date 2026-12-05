@@ -156,6 +156,25 @@ export function canManageShowSurface({
   return hasClubSecretaryGrant(userWithRoles, clubId, ['trial_secretary']);
 }
 
+/**
+ * THE one "may operate this show" rule (MYK9-2634): the show-day operational
+ * surface (run sheet, show-wide entry read, Add entry). A site admin, or a
+ * holder of the global secretary role with a secretary grant in THIS show's
+ * club. A club admin of this club who is secretary of another club manages
+ * the show but does not operate it, as the server's `is_trial_secretary(club)`
+ * says. A club `trial_secretary` with no global secretary role, and a secretary
+ * pinned to one show, are refused until the plan's R3-b decision.
+ */
+export function canOperateShowSurface({
+  isAdmin,
+  isSecretary,
+  userWithRoles,
+  clubId,
+}: Pick<ShowSurfaceViewer, 'isAdmin' | 'isSecretary' | 'userWithRoles' | 'clubId'>): boolean {
+  if (isAdmin) return true;
+  return isSecretary && hasClubSecretaryGrant(userWithRoles, clubId);
+}
+
 /** The staff roles that carry show-management rights over their club's shows. */
 const CLUB_STAFF_ROLES: readonly UserRole[] = [UserRole.SECRETARY, UserRole.CLUB_ADMIN];
 

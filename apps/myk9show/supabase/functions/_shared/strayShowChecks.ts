@@ -65,6 +65,17 @@ export function isSeedScopeShow(id: string): boolean {
   );
 }
 
+/**
+ * The public listing drops every show a demo club hosts (`clubs.is_demo`,
+ * MYK9-952; `postgrestGetPublicShows` embeds the club `!inner` and filters
+ * `club.is_demo = false`). The check reads through the same embed and filter, so
+ * a seed fixture under a demo club is not listed and reads OK because it is not
+ * listed, not because the check skips it (MYK9-2769). A test pins both halves
+ * against the listing's own query.
+ */
+export const LISTED_SHOWS_SELECT = 'id, name, location, club:clubs!inner(is_demo)';
+export const LISTED_SHOWS_DEMO_FILTER = { column: 'club.is_demo', value: false } as const;
+
 /** PostgREST caps a response at `max_rows` (1000 here), so the listing is read in pages. */
 export const SHOW_PAGE_SIZE = 1000;
 /** A listing larger than this is reported as unprovable rather than half-read. */

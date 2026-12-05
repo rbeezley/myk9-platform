@@ -49,7 +49,7 @@ describe('useLandingShowData club name', () => {
     await waitFor(() => expect(result.current.clubName).toBe('Prairie Dog Club'));
   });
 
-  it('keeps the show own club name and leaves a club the replica lacks empty', async () => {
+  it('keeps the show own club name and says "the host club" for one the replica lacks', async () => {
     queryState.current = { data: [], isError: false };
     const named = { ...show, clubId: 'club-1', clubName: 'Joined Club' } as Show;
     const { result: namedResult } = renderHook(() => useLandingShowData(named, null, []), {
@@ -61,7 +61,7 @@ describe('useLandingShowData club name', () => {
     const { result: unknownResult } = renderHook(() => useLandingShowData(unknown, null, []), {
       wrapper,
     });
-    await waitFor(() => expect(unknownResult.current.clubName).toBe(''));
+    await waitFor(() => expect(unknownResult.current.clubName).toBe('the host club'));
   });
 });
 

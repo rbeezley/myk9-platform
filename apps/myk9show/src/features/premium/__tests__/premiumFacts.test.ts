@@ -79,13 +79,13 @@ describe('premiumFacts', () => {
     });
   });
 
-  it('falls back to Host Club and an empty venue when the show has neither', () => {
+  it('falls back to "the host club" and "Venue to be announced" (MYK9-2635)', () => {
     const premium = generatedPremium();
     premium.club.name = null;
     premium.show.venue = null;
     const facts = buildPremiumFacts(premium);
-    expect(facts.club).toBe('Host Club');
-    expect(facts.venue).toBe('');
+    expect(facts.club).toBe('the host club');
+    expect(facts.venue).toBe('Venue to be announced');
   });
 
   it('normalises a missing supplemental slice to empty facts', () => {

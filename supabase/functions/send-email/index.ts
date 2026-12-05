@@ -1,5 +1,6 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 
+import { createCallerClient } from '../_shared/http/callerClient.ts';
 import { handle } from '../_shared/http/handler.ts';
 import { MYK9SHOW_ORIGINS } from '../_shared/http/cors.ts';
 import { HttpError } from '../_shared/http/responses.ts';
@@ -17,7 +18,7 @@ type EmailData = EntryDecisionData;
 
 handle<EmailData>(
   { auth: 'jwt', origins: MYK9SHOW_ORIGINS },
-  async ({ body: data, user, supabase }) => {
+  async ({ req, body: data, user, supabase }) => {
     // Check for API key
     const resendApiKey = Deno.env.get('RESEND_API_KEY');
     if (!resendApiKey) {
@@ -35,7 +36,12 @@ handle<EmailData>(
     }
 
     await assertSendEmailRateLimit({ supabase, userId: user.id });
-    const authzResult = await assertSendEmailAuthorization({ supabase, user, data });
+    const authzResult = await assertSendEmailAuthorization({
+      supabase,
+      callerClient: createCallerClient(req),
+      user,
+      data,
+    });
 
     // Generate email content based on type
     let subject: string;

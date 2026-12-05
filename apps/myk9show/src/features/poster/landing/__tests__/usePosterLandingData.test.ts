@@ -73,7 +73,7 @@ function makeShow(overrides: Partial<Show> = {}): Show {
 describe('usePosterLandingData', () => {
   it('returns empty shells when show is null', () => {
     const { result } = renderHook(() => usePosterLandingData(null, null, []));
-    expect(result.current.clubName).toBe('');
+    expect(result.current.clubName).toBe('the host club');
     expect(result.current.showName).toBe('');
     expect(result.current.trials).toEqual([]);
     expect(result.current.judges).toEqual([]);

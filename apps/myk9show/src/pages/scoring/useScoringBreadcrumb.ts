@@ -8,8 +8,11 @@ import { fetchScoringHierarchy } from '@/services/database/classes/scoringHierar
 export interface ScoringBreadcrumbData {
   showId: string | undefined;
   showName: string | undefined;
+  /** The show's club, for the show-scoped manage gate. */
+  clubId: string | undefined;
   trialId: string | undefined;
   trialLabel: string | undefined;
+  trialDate: string | undefined;
   classId: string;
   className: string | undefined;
   isLoading: boolean;
@@ -23,8 +26,10 @@ export function useScoringBreadcrumb(classId: string | undefined): ScoringBreadc
   const [data, setData] = useState<ScoringBreadcrumbData>({
     showId: undefined,
     showName: undefined,
+    clubId: undefined,
     trialId: undefined,
     trialLabel: undefined,
+    trialDate: undefined,
     classId: classId || '',
     className: undefined,
     isLoading: true,
@@ -47,8 +52,10 @@ export function useScoringBreadcrumb(classId: string | undefined): ScoringBreadc
           setData({
             showId: remote?.showId,
             showName: remote?.showName,
+            clubId: remote?.clubId,
             trialId: remote?.trialId,
             trialLabel: remote?.trialLabel,
+            trialDate: remote?.trialDate,
             classId,
             className: remote?.className,
             isLoading: false,
@@ -68,8 +75,10 @@ export function useScoringBreadcrumb(classId: string | undefined): ScoringBreadc
         setData({
           showId: showId || undefined,
           showName: show?.name,
+          clubId: show?.clubId,
           trialId: trialId || undefined,
           trialLabel,
+          trialDate: trial?.date,
           classId,
           className: cls.name,
           isLoading: false,
@@ -78,8 +87,10 @@ export function useScoringBreadcrumb(classId: string | undefined): ScoringBreadc
         setData({
           showId: undefined,
           showName: undefined,
+          clubId: undefined,
           trialId: undefined,
           trialLabel: undefined,
+          trialDate: undefined,
           classId,
           className: undefined,
           isLoading: false,

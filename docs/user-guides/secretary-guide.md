@@ -68,7 +68,7 @@ Once you use the paperwork tracking (print a sheet from the app, or record a jud
 
 > **Watch:** [How to create a show (2 min 11 s)](https://youtu.be/IAltmLZVG9A)
 
-The wizard creates all three in one pass. **Actions → Add show** (**Actions** is in the top bar, on any page).
+The wizard creates all three in one pass. From **Home**, choose **Actions → Add show** (**Actions** is in the top bar).
 
 ![Add Show wizard on Step 1, showing the four steps and the starred required fields](../screenshots/S-02.png)
 
@@ -145,8 +145,6 @@ The toolbar is **Search** and **Filter**. Search finds an exhibitor, dog, handle
 - **Add late entry**, under the **Show day** heading (card 6).
 - **Export CSV**, the whole entry list, under the **Entry forms** heading.
 - The show's own items at the top: **Edit show**, **Add entry**, **Add trial**, **Add classes**, **Select classes** and **Close the show**.
-
-![The Actions panel open on Entry Forms, with the Entry lists group](../screenshots/S-23.png)
 
 Click a form to open it. At the top is the exhibitor's name and a **⋯** menu beside it, with **Add entry for**, **Email exhibitor…** and **Add private note…** when the form allows them. Some forms from an online checkout have none of them; use **Actions → Add entry** instead. **Email exhibitor…** also needs the dog's owner on record and your permission to message exhibitors.
 
@@ -243,7 +241,7 @@ Whether open spots are offered automatically, the judge's daily capacity, how lo
 
 > **When an offer lapses.** If an offer is not paid in time it lapses and no money is taken. With automatic offers on, the next dog in line is offered at the same 15-minute check and you are notified; with them off, the spot waits for you to offer it.
 
-> **Needs a connection.** Offer Spot, Withdraw offer and Remove need a signal; at the show with none, they read **Online only**.
+> **Needs a connection.** Offer Spot, Withdraw offer and Remove need the internet; at the show without it, they read **Online only**.
 
 ## 8 · Handle pulls, withdrawals and refunds
 
@@ -315,7 +313,7 @@ Payment status shows on every exhibitor's form in **Entry Forms**; **Filter → 
 
 In the week before the show (from seven days out to the day before), **Show Desk** carries a **Ready for show day** list. Each line is green when done and links to the fix when it is not: show details, trials and classes complete, judges assigned to every class, premium published and current, show visible to exhibitors, entries reviewed, check-in sheets and score sheets printed (only once you have started tracking paperwork, see card 14), and this device ready to work offline. When every line passes it shrinks to "Everything is handled."
 
-**Save an offline copy on the device you will use.** **Save for show day**, at the top of the show page beside "All changes saved", puts the show and your permissions on that device so it keeps working with no signal. From three days before the show until its last day ends, a device with no copy shows an amber "Offline copy: not saved on this device" with the **Save for show day** button. Earlier than that the amber stays away and the button is quiet, so save it on the show-day device in the days before. Once saved, the line reads "Offline copy: saved on this device".
+**Save an offline copy on the device you will use.** **Save for show day**, at the top of the show page beside "All changes saved", puts the show and your permissions on that device so it keeps working with no internet. From three days before the show until its last day ends, a device with no copy shows an amber "Offline copy: not saved on this device" with the **Save for show day** button. Earlier than that the amber stays away and the button is quiet, so save it on the show-day device in the days before. Once saved, the line reads "Offline copy: saved on this device".
 
 ## 11 · Set the run order
 
@@ -381,7 +379,7 @@ All under **Show Desk → Actions**:
 - **Judge supplies**: every judge at the show, once, with the trials they judge. Open a judge to set what they are handed. The list applies to every trial that judge is on, so a judge on two trials is set up once. **Reports → Judge Supply Checklists** prints them.
 - **Hospitality plan**: **Reports → Hospitality plan** prints the headcount by role for each show day, with the lunch orders and dietary notes. Print it before the show, once volunteers and lunch orders are in, and hand it to whoever runs hospitality.
 - **Tasks and notes**: reminders for this show.
-- **Paper fallback**: while **Paper fallback packet** is on (card 3), the before-trial packet has a **Saved copy** section. It saves a trial day's packet as a PDF, emails it to the show's managers, lists the copies sent and marks one printed, in case devices or signal fail on the day.
+- **Paper fallback**: while **Paper fallback packet** is on (card 3), the before-trial packet has a **Saved copy** section. It saves a trial day's packet as a PDF, emails it to the show's managers, lists the copies sent and marks one printed, in case devices or the internet fail on the day.
 
 Volunteers only shows here while its **This show uses…** switch is on (card 3; **Volunteer tracking**). It starts off on a new show.
 

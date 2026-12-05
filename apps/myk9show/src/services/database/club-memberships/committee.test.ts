@@ -6,11 +6,10 @@ vi.mock('../supabaseClient', () => ({ supabase: { from, rpc } }));
 
 import {
   addCommitteeMember,
-  clearShowCommittee,
-  copyClubCommitteeToShow,
   fetchShowCommittee,
   getCommittee,
   moveCommitteeMember,
+  replaceShowCommittee,
 } from './committee';
 
 const CLUB = { kind: 'club', clubId: 'club-1' } as const;
@@ -103,13 +102,37 @@ describe('Event Committee service (MYK9-2064)', () => {
     expect(from).not.toHaveBeenCalled();
   });
 
-  it('copies the club list into the show on the server', async () => {
+  it('saves the whole show list in one replace_show_committee call', async () => {
     rpc.mockResolvedValueOnce({ data: 3, error: null });
 
-    await copyClubCommitteeToShow('show-1');
+    await replaceShowCommittee(
+      'show-1',
+      [{ id: 'row-a' }, { club_position: 0, name: 'Pat Chair' }, { display_name: 'Kim' }],
+      true
+    );
 
-    expect(rpc).toHaveBeenCalledWith('copy_club_committee_to_show', { p_show_id: 'show-1' });
+    expect(rpc).toHaveBeenCalledWith('replace_show_committee', {
+      p_show_id: 'show-1',
+      p_members: [
+        { id: 'row-a' },
+        { club_position: 0, name: 'Pat Chair' },
+        { display_name: 'Kim' },
+      ],
+      p_from_club: true,
+    });
     expect(from).not.toHaveBeenCalled();
+  });
+
+  it('sends null members for "use the club\'s committee"', async () => {
+    rpc.mockResolvedValueOnce({ data: 0, error: null });
+
+    await replaceShowCommittee('show-1', null);
+
+    expect(rpc).toHaveBeenCalledWith('replace_show_committee', {
+      p_show_id: 'show-1',
+      p_members: null,
+      p_from_club: false,
+    });
   });
 
   it('maps the already-has-its-own-list error to the user message', async () => {
@@ -118,26 +141,27 @@ describe('Event Committee service (MYK9-2064)', () => {
       error: { code: 'P0001', message: 'show already has its own committee' },
     });
 
-    await expect(copyClubCommitteeToShow('show-1')).rejects.toThrow(
+    await expect(replaceShowCommittee('show-1', [], true)).rejects.toThrow(
       'This show already has its own committee.'
     );
   });
 
-  it('rethrows any other copy failure unchanged', async () => {
+  it('maps a list changed on the server to the user message', async () => {
+    rpc.mockResolvedValueOnce({
+      data: null,
+      error: { code: 'P0002', message: 'the committee was changed by someone else' },
+    });
+
+    await expect(replaceShowCommittee('show-1', [{ id: 'gone' }])).rejects.toThrow(
+      'This committee was changed by someone else.'
+    );
+  });
+
+  it('rethrows any other failure unchanged', async () => {
     const failure = { code: '42501', message: 'not allowed to manage this show' };
     rpc.mockResolvedValueOnce({ data: null, error: failure });
 
-    await expect(copyClubCommitteeToShow('show-1')).rejects.toBe(failure);
-  });
-
-  it("clears only this show's own list", async () => {
-    const eq = vi.fn().mockResolvedValue({ error: null });
-    from.mockReturnValue({ delete: () => ({ eq }) });
-
-    await clearShowCommittee('show-1');
-
-    expect(from).toHaveBeenCalledWith('show_committee_members');
-    expect(eq).toHaveBeenCalledWith('show_id', 'show-1');
+    await expect(replaceShowCommittee('show-1', null)).rejects.toBe(failure);
   });
 
   it('reads a show committee through get_show_committee, null on failure', async () => {

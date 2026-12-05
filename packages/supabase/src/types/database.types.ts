@@ -14745,6 +14745,10 @@ export type Database = {
           snapshot_missing_count: number
         }[]
       }
+      financial_report_forms: {
+        Args: { p_show_id: string }
+        Returns: Json
+      }
       find_live_club_by_normalized_name: {
         Args: { p_exclude_id?: string; p_name: string }
         Returns: {
@@ -16190,6 +16194,10 @@ export type Database = {
         Args: { p_codes: string[]; p_role_id: string }
         Returns: string[]
       }
+      replace_show_committee: {
+        Args: { p_from_club?: boolean; p_members: Json; p_show_id: string }
+        Returns: number
+      }
       report_show_day_problem: {
         Args: { p_kind: string; p_show_id?: string }
         Returns: string
@@ -16276,6 +16284,7 @@ export type Database = {
           dedupe_key: string | null
           detail: Json | null
           id: string
+          last_reminder_attempt_at: string | null
           page_attempts: number
           page_detail: Json | null
           page_kind: string | null
@@ -16285,6 +16294,7 @@ export type Database = {
           page_state: string | null
           paged_at: string | null
           reminded_at: string | null
+          reminder_attempts: number
           resolved_at: string | null
           resolved_by: string | null
           severity: string

@@ -16,7 +16,7 @@
 import React from 'react';
 import { render, screen } from '@/test/utils/testUtils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { makePaymentResolution } from '@/test/utils/paymentResolution';
+import { makePaymentResolution, TEST_GUARD_SHOW } from '@/test/utils/paymentResolution';
 import { SecretaryPaymentManagement } from '../PaymentStep/SecretaryPaymentManagement';
 import { PaymentStep } from '../PaymentStep';
 import { PaymentMethodSelector } from '../PaymentStep/PaymentMethodSelector';
@@ -96,6 +96,7 @@ function renderStaffChoices(canUseDeskPaymentActions = true) {
 function renderStatusPanel(allowManage = true) {
   return render(
     <RegistrationManagementPanel
+      show={TEST_GUARD_SHOW}
       allowManage={allowManage}
       registrationNumber="R-1"
       selectedDogs={['dog-1']}
@@ -129,6 +130,7 @@ describe('staff roles keep the mail-in payment and status controls (MYK9-2440)',
     rbac.role = role;
     render(
       <PaymentMethodSelector
+        show={TEST_GUARD_SHOW}
         paymentMethod=""
         onPaymentMethodChange={vi.fn()}
         acceptedMethods={{ check: true, cash: true }}
@@ -157,6 +159,7 @@ describe('staff roles keep the mail-in payment and status controls (MYK9-2440)',
 
     const selector = render(
       <PaymentMethodSelector
+        show={TEST_GUARD_SHOW}
         paymentMethod=""
         onPaymentMethodChange={vi.fn()}
         acceptedMethods={{ check: true, cash: true }}
@@ -175,6 +178,7 @@ describe('staff roles keep the mail-in payment and status controls (MYK9-2440)',
     rbac.grants = ['registration:override_fees'];
     render(
       <SecretaryPaymentManagement
+        show={TEST_GUARD_SHOW}
         paymentMethod="secretary_paid"
         onPaymentMethodChange={vi.fn()}
         allowDeskPayment
@@ -187,6 +191,7 @@ describe('staff roles keep the mail-in payment and status controls (MYK9-2440)',
     rbac.grants = ['registration:mark_payment'];
     const paidOnly = render(
       <SecretaryPaymentManagement
+        show={TEST_GUARD_SHOW}
         paymentMethod=""
         onPaymentMethodChange={vi.fn()}
         allowDeskPayment
@@ -199,6 +204,7 @@ describe('staff roles keep the mail-in payment and status controls (MYK9-2440)',
     rbac.grants = ['registration:override_fees'];
     render(
       <SecretaryPaymentManagement
+        show={TEST_GUARD_SHOW}
         paymentMethod=""
         onPaymentMethodChange={vi.fn()}
         allowDeskPayment
@@ -217,6 +223,7 @@ describe('staff roles keep the mail-in payment and status controls (MYK9-2440)',
 
     const selector = render(
       <PaymentMethodSelector
+        show={TEST_GUARD_SHOW}
         paymentMethod=""
         onPaymentMethodChange={vi.fn()}
         acceptedMethods={{ check: true, cash: true }}

@@ -265,7 +265,7 @@ describe('FinancialReport', () => {
   });
 
   // Codex 4869 r1: the server's count says money was left out, even with no line to print.
-  it('says a deleted formless entry was left out, in the empty state too', () => {
+  it('says a formless entry with no line was left out, in the empty state too', () => {
     render(
       <FinancialReport
         {...baseProps}
@@ -278,12 +278,12 @@ describe('FinancialReport', () => {
       />
     );
     expect(screen.getByText(/1 entry has no entry form/)).toHaveTextContent(
-      'It was deleted, so no line prints.'
+      'It is not printed in this report.'
     );
     expect(screen.getByText('No entries match the selected filter.')).toBeInTheDocument();
   });
 
-  it('says how many formless entries are listed when some were deleted', () => {
+  it('says how many formless entries are listed when some have no line', () => {
     const loose = { ...baseProps.entries[0], id: 'loose', callName: 'Loose' };
     render(
       <FinancialReport
@@ -297,8 +297,20 @@ describe('FinancialReport', () => {
       />
     );
     expect(screen.getByText(/2 entries have no entry form/)).toHaveTextContent(
-      `1 of them is listed under “${NO_ENTRY_FORM}”; the rest were deleted.`
+      `1 of them is listed under “${NO_ENTRY_FORM}”; the other 1 is not printed in this report.`
     );
+  });
+
+  // Codex 4869 r2: the line never names a method the ledger may contradict. Jane's entries say
+  // check, her form was paid cash: the line says Paid, the footer says Cash.
+  it('prints a method-neutral status on dog lines and the method only in the footer', () => {
+    render(<FinancialReport {...baseProps} />);
+    const cells = [...screen.getByText('Buddy').parentElement!.querySelectorAll('td')].map(
+      cell => cell.textContent
+    );
+    expect(cells[4]).toBe('Paid');
+    expect(screen.queryByText(/Paid By Check/)).not.toBeInTheDocument();
+    expect(screen.getByText(/^Jane Mitchell: Collected \$45\.00/)).toHaveTextContent('Cash $45.00');
   });
 
   // MYK9-2708, restored after Codex 4869 r1: a pull prints as Pulled.
@@ -472,9 +484,9 @@ describe('FinancialReport', () => {
 
     const row = screen.getByText('Acorn').parentElement!;
     const cells = [...row.querySelectorAll('td')].map(cell => cell.textContent);
-    expect(cells[4]).toBe('Paid By Check');
+    expect(cells[4]).toBe('Paid');
     expect(cells[5]).toBe('$35.00');
-    expect(screen.queryByText('Pending')).not.toBeInTheDocument();
+    expect(screen.queryByText('Unpaid')).not.toBeInTheDocument();
     expect(screen.getByText('Net Retained: $35.00')).toBeInTheDocument();
   });
 

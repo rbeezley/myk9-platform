@@ -73,18 +73,16 @@ test.describe('Reports UI — secretary', () => {
     // The card reflects the financial-report selection.
     await expect(card.getByRole('button').first()).toHaveAttribute('aria-pressed', 'true');
 
-    // The page lands on one of three reachable end-states:
-    //   1. Grand Total row (seed has accepted fee-bearing entries)
-    //   2. FinancialReport's own filter empty-state (entries exist but none match)
-    //   3. ReportPreview's page-level empty (the show has no entries at all)
-    // Any of the three proves the report was reached — what we'd never see
-    // before this fix is the dropdown letting the user pick "Financial Report"
-    // in the first place.
-    const grandTotal = page.getByText(/Grand Total: \$\d+\.\d{2}/);
-    const financialEmpty = page.getByText(/No entries match/i);
-    const pageLevelEmpty = page.getByText(/No entries found for this selection/i);
-    await expect(grandTotal.or(financialEmpty).or(pageLevelEmpty).first()).toBeVisible({
+    // Codex 4869 r2 (MYK9-2710): the Financial Report renders without entries, so every result
+    // is inside the preview frame: the net total (the show holds money), the money notice (the
+    // read failed or was refused), or the report's own empty state.
+    const frame = page.frameLocator('iframe[title="Report Preview"]');
+    await expect(frame.getByRole('heading', { level: 1 })).toContainText('Financial Report', {
       timeout: 10000,
     });
+    const netRetained = frame.getByText(/Net Retained: \$\d[\d,]*\.\d{2}/);
+    const moneyNotice = frame.getByText(/Money totals (need a connection|can't be printed)/);
+    const financialEmpty = frame.getByText(/No entries match/i);
+    await expect(netRetained.or(moneyNotice).or(financialEmpty).first()).toBeVisible();
   });
 });

@@ -72,6 +72,8 @@ import {
   type JudgeAssignmentNameRow,
 } from '../_shared/exhibitorEmailDetails.ts';
 import { persistNoSubscription } from './noSubscription.ts';
+import { syncConnectAccount, type ConnectAccountState } from './connectAccountSync.ts';
+import { syncSubscription, type StripeSubscriptionState } from './subscriptionSync.ts';
 import {
   loadPaymentReconciliationEntries as loadPaymentReconciliationEntriesFrom,
   PAYMENT_RECONCILIATION_ENTRY_COLUMNS,
@@ -319,17 +321,13 @@ async function handleEvent(event: Stripe.Event) {
       break;
 
     case 'account.updated':
-      await handleAccountUpdated(
-        event.data.object as Stripe.Account,
-        event.id,
-        event.livemode,
-        new Date(event.created * 1000)
-      );
+      // MYK9-2436: the payload is never written; Stripe's current account is.
+      await handleAccountUpdated((event.data.object as Stripe.Account).id, event);
       break;
 
     case 'account.application.deauthorized':
       // data.object is the Application; the connected account id rides on event.account
-      await handleAccountDeauthorized(event.account ?? undefined);
+      await handleAccountDeauthorized(event.account ?? undefined, event);
       break;
 
     default:
@@ -907,17 +905,59 @@ async function alertIfShowRefundEntriesUnstamped(charge: Stripe.Charge, showId: 
   );
 }
 
+/** account.updated: write the account as Stripe reports it now (connectAccountSync.ts). */
+async function handleAccountUpdated(accountId: string, event: Stripe.Event) {
+  await syncConnectAccount(connectAccountSyncDeps(event.id), {
+    trigger: 'updated',
+    accountId,
+    livemode: event.livemode,
+  });
+}
+
+/** A club disconnected the platform: re-read the account, payouts off once access is lost. */
+async function handleAccountDeauthorized(accountId: string | undefined, event: Stripe.Event) {
+  await syncConnectAccount(connectAccountSyncDeps(event.id), {
+    trigger: 'deauthorized',
+    accountId,
+    livemode: event.livemode,
+  });
+}
+
 /**
- * Mirror a connected account's onboarding/payout flags onto club_stripe_accounts.
+ * The database and Stripe side of syncConnectAccount (connectAccountSync.ts) for
+ * one event. Every failed read or write throws, so Stripe redelivers the event.
  */
-async function handleAccountUpdated(
-  account: Stripe.Account,
-  eventId: string,
+function connectAccountSyncDeps(eventId: string) {
+  return {
+    keyLivemode: stripeLivemode,
+    retrieveAccount: async (accountId: string): Promise<ConnectAccountState> =>
+      await stripe.accounts.retrieve(accountId),
+    applyCurrentState: (account: ConnectAccountState, livemode: boolean) =>
+      applyCurrentAccountState(account, livemode, eventId),
+    disableAccount: async (accountId: string, livemode: boolean) => {
+      const { error } = await supabase
+        .from('club_stripe_accounts')
+        .update({ onboarding_complete: false, payouts_enabled: false })
+        .eq('stripe_account_id', accountId)
+        .eq('livemode', livemode);
+      throwIfDbError(error, `Could not turn payouts off for ${accountId}`);
+    },
+  };
+}
+
+/**
+ * Mirror a connected account's onboarding/payout flags, as Stripe reports them
+ * now, onto club_stripe_accounts.
+ */
+async function applyCurrentAccountState(
+  account: ConnectAccountState,
   livemode: boolean,
-  eventCreatedAt: Date
+  eventId: string
 ) {
-  // The event's own livemode, never a default (MYK9-2187).
   const patch = accountToRowPatch(account, livemode);
+  // The state was read now, so alert ordering uses the read time, not the
+  // (possibly older) event's: a current "on" closes any earlier off alert.
+  const observedAt = new Date();
   // MYK9-1986/2191: claims the true -> false transition before the patch below: one club email, one operator alert.
   await notifyPayoutsTurnedOff(
     createPayoutsDisabledDeps(
@@ -925,25 +965,22 @@ async function handleAccountUpdated(
       account.id,
       createResendSender(resendApiKey, FROM_EMAIL),
       Deno.env.get('SITE_URL'),
-      { alert: alertAdmin, eventId, eventCreatedAt, livemode }
+      { alert: alertAdmin, eventId, eventCreatedAt: observedAt, livemode }
     ),
     patch
   );
   // MYK9-2540: payouts on resolves the open payouts-off alerts of this account's clubs.
   await resolvePayoutsReturned(
-    createPayoutsReturnedDeps(supabase, account.id, eventCreatedAt, resolveOperatorAlerts),
+    createPayoutsReturnedDeps(supabase, account.id, observedAt, resolveOperatorAlerts),
     patch
   );
   const { data, error } = await supabase
     .from('club_stripe_accounts')
     .update(patch)
     .eq('stripe_account_id', account.id)
+    .eq('livemode', livemode)
     .select('id');
-
-  if (error) {
-    console.error(`Error updating club_stripe_accounts for ${account.id}:`, error);
-    return;
-  }
+  throwIfDbError(error, `Could not update club_stripe_accounts for ${account.id}`);
   if (!data || data.length === 0) {
     console.log(`account.updated for ${account.id} matched no club — ignoring`);
     return;
@@ -951,27 +988,6 @@ async function handleAccountUpdated(
   console.log(
     `Connect account ${account.id}: onboarding_complete=${patch.onboarding_complete}, payouts_enabled=${patch.payouts_enabled}`
   );
-}
-
-/**
- * A club disconnected the platform from their Stripe account: stop payouts.
- */
-async function handleAccountDeauthorized(accountId: string | undefined) {
-  if (!accountId) {
-    console.error('account.application.deauthorized without event.account — cannot map to a club');
-    return;
-  }
-  const { error } = await supabase
-    .from('club_stripe_accounts')
-    .update({ onboarding_complete: false, payouts_enabled: false })
-    .eq('stripe_account_id', accountId)
-    .eq('livemode', stripeLivemode);
-
-  if (error) {
-    console.error(`Error disabling deauthorized account ${accountId}:`, error);
-    return;
-  }
-  console.log(`Connect account ${accountId} deauthorized — payouts disabled`);
 }
 
 /**
@@ -3106,7 +3122,7 @@ async function handleSubscriptionCheckoutCompleted(session: Stripe.Checkout.Sess
       ? session.subscription
       : (session.subscription as { id?: string } | null)?.id;
 
-  await syncSubscriptionFromStripe(customerId, subscriptionId ?? undefined);
+  await syncSubscriptionFromStripe(customerId, subscriptionId ?? undefined, session.livemode);
 }
 
 /**
@@ -3116,9 +3132,9 @@ async function handleSubscriptionChange(subscription: Stripe.Subscription) {
   const customerId = subscription.customer as string;
   console.log(`Subscription ${subscription.status} for customer: ${customerId}`);
 
-  // Pass the exact subscription ID so syncSubscriptionFromStripe retrieves it
-  // directly instead of listing by customer (limit:1 could return the wrong sub).
-  await syncSubscriptionFromStripe(customerId, subscription.id);
+  // Stripe's current copy of this subscription is written; the tier comes from
+  // all of the customer's live subscriptions, never this payload (MYK9-2436).
+  await syncSubscriptionFromStripe(customerId, subscription.id, subscription.livemode);
 }
 
 /**
@@ -3133,7 +3149,7 @@ async function handleInvoicePaid(invoice: Stripe.Invoice) {
     typeof invoice.subscription === 'string'
       ? invoice.subscription
       : (invoice.subscription as { id?: string } | null)?.id;
-  await syncSubscriptionFromStripe(customerId, subscriptionId ?? undefined);
+  await syncSubscriptionFromStripe(customerId, subscriptionId ?? undefined, invoice.livemode);
 }
 
 /**
@@ -3148,105 +3164,57 @@ async function handleInvoicePaymentFailed(invoice: Stripe.Invoice) {
     typeof invoice.subscription === 'string'
       ? invoice.subscription
       : (invoice.subscription as { id?: string } | null)?.id;
-  await syncSubscriptionFromStripe(customerId, subscriptionId ?? undefined);
+  await syncSubscriptionFromStripe(customerId, subscriptionId ?? undefined, invoice.livemode);
 }
 
 /**
- * Sync subscription data from Stripe to database
- * Updates both stripe_subscriptions and exhibitor_profiles
+ * Sync the customer's subscriptions from Stripe's current state
+ * (subscriptionSync.ts, MYK9-2436). Every failed read or write throws, so
+ * Stripe redelivers the event.
  */
-async function syncSubscriptionFromStripe(stripeCustomerId: string, knownSubscriptionId?: string) {
-  try {
-    // Get stripe_customers record
-    const { data: stripeCustomer, error: customerError } = await supabase
-      .from('stripe_customers')
-      .select('id, person_id')
-      .eq('stripe_customer_id', stripeCustomerId)
-      .single();
-
-    if (customerError || !stripeCustomer) {
-      console.error('Stripe customer not found in database:', customerError);
-      return;
-    }
-
-    // When the specific subscription ID is known (e.g. from checkout.session.completed),
-    // retrieve it directly — avoids the limit:1 ordering ambiguity that could
-    // pick a newer canceled/incomplete sub over an older active one.
-    let subscriptions: { data: Stripe.Subscription[] };
-    if (knownSubscriptionId) {
-      const sub = await stripe.subscriptions.retrieve(knownSubscriptionId, {
-        expand: ['default_payment_method'],
-      });
-      subscriptions = { data: [sub] };
-    } else {
-      subscriptions = await stripe.subscriptions.list({
-        customer: stripeCustomerId,
-        limit: 1,
-        status: 'all',
-        expand: ['data.default_payment_method'],
-      });
-    }
-
-    if (subscriptions.data.length === 0) {
-      console.log(`No subscriptions found for customer: ${stripeCustomerId}`);
-
-      await persistNoSubscription(supabase, stripeCustomer, stripeCustomerId);
-      return;
-    }
-
-    const subscription = subscriptions.data[0];
-    const priceId = subscription.items.data[0]?.price.id;
-
-    // Map price ID to subscription tier
-    const subscriptionTier = mapPriceToTier(priceId);
-
-    // Upsert stripe_subscriptions
-    const { error: subError } = await supabase.from('stripe_subscriptions').upsert(
-      {
-        customer_id: stripeCustomer.id,
-        stripe_subscription_id: subscription.id,
-        stripe_price_id: priceId,
-        status: subscription.status,
-        current_period_start: new Date(subscription.current_period_start * 1000).toISOString(),
-        current_period_end: new Date(subscription.current_period_end * 1000).toISOString(),
-        cancel_at_period_end: subscription.cancel_at_period_end,
-        cancelled_at: subscription.canceled_at
-          ? new Date(subscription.canceled_at * 1000).toISOString()
-          : null,
+async function syncSubscriptionFromStripe(
+  stripeCustomerId: string,
+  knownSubscriptionId: string | undefined,
+  livemode: boolean
+) {
+  await syncSubscription(
+    {
+      keyLivemode: stripeLivemode,
+      loadCustomer: async (customerId, mode) =>
+        await supabase
+          .from('stripe_customers')
+          .select('id, person_id')
+          .eq('stripe_customer_id', customerId)
+          .eq('livemode', mode)
+          .single(),
+      retrieveSubscription: async id =>
+        (await stripe.subscriptions.retrieve(id)) as unknown as StripeSubscriptionState,
+      listSubscriptionsPage: async params => {
+        const page = await stripe.subscriptions.list(params);
+        return {
+          data: page.data as unknown as StripeSubscriptionState[],
+          has_more: page.has_more,
+        };
       },
-      {
-        onConflict: 'stripe_subscription_id',
-      }
-    );
-
-    if (subError) {
-      console.error('Error syncing subscription:', subError);
-      return;
-    }
-
-    // Update exhibitor_profiles subscription tier
-    const isActive = ['active', 'trialing'].includes(subscription.status);
-    const { error: profileError } = await supabase
-      .from('exhibitor_profiles')
-      .update({
-        subscription_tier: isActive ? subscriptionTier : 'free',
-        subscription_expires_at: isActive
-          ? new Date(subscription.current_period_end * 1000).toISOString()
-          : null,
-      })
-      .eq('person_id', stripeCustomer.person_id);
-
-    if (profileError) {
-      console.error('Error updating exhibitor profile:', profileError);
-    }
-
-    console.log(
-      `Synced subscription for customer ${stripeCustomerId}: ${subscription.status}, tier: ${subscriptionTier}`
-    );
-  } catch (error) {
-    console.error(`Failed to sync subscription for customer ${stripeCustomerId}:`, error);
-    throw error;
-  }
+      upsertSubscription: async row => {
+        const { error } = await supabase
+          .from('stripe_subscriptions')
+          .upsert(row, { onConflict: 'stripe_subscription_id' });
+        throwIfDbError(error, `Could not sync subscription ${String(row.stripe_subscription_id)}`);
+      },
+      updateProfile: async (personId, patch) => {
+        const { error } = await supabase
+          .from('exhibitor_profiles')
+          .update(patch)
+          .eq('person_id', personId);
+        throwIfDbError(error, `Could not update the subscription tier for ${stripeCustomerId}`);
+      },
+      persistNoSubscription: (customer, customerId) =>
+        persistNoSubscription(supabase, customer, customerId),
+      tierForPrice: mapPriceToTier,
+    },
+    { stripeCustomerId, knownSubscriptionId, livemode }
+  );
 }
 
 /**

@@ -233,8 +233,8 @@ export interface FilterPanelProps {
  * directly — only through `SortableEntryCard`.
  */
 export interface DogCardProps {
-  /** `null` renders "—", never "0". */
-  armband: number | null;
+  /** The armband as issued (`12A`); `null` renders "—", never "0". */
+  armband: number | string | null;
   callName: string;
   breed: string;
   handler: string;

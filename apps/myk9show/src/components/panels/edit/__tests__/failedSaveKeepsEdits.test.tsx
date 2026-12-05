@@ -113,7 +113,6 @@ describe('a failed save keeps the edits on screen', () => {
         zipCode: '75001',
         country: 'US',
       },
-      clubType: 'local',
     });
     const user = userEvent.setup();
     render(

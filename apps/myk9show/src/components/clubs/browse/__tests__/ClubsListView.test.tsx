@@ -21,7 +21,6 @@ const clubs: Club[] = [
     logo: '',
     coverImage: '',
     accentColor: '',
-    clubType: 'all-breed',
     upcomingShows: [],
     pastShows: [],
     memberIds: ['person-1', 'person-2'],
@@ -47,13 +46,12 @@ describe('ClubsListView', () => {
 });
 
 describe('ClubsListView empty cells', () => {
-  it('shows an em dash, not a hyphen, for a missing type and location', () => {
+  it('shows an em dash, not a hyphen, for a missing location', () => {
     localStorage.clear();
     const bare = {
       ...clubs[0],
       id: 'club-2',
       name: 'Bare Club',
-      clubType: undefined,
       address: undefined,
     } as unknown as Club;
     render(<ClubsListView clubs={[bare]} clubShowCounts={new Map()} />);

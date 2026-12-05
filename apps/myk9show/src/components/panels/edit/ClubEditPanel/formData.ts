@@ -23,8 +23,6 @@ export const clubToFormData = (club: Partial<Club>): ClubEditFormData => {
     state: club.address?.state || '',
     zipCode: club.address?.zipCode || '',
     country: club.address?.country || DEFAULT_COUNTRY,
-    founded: club.founded ? new Date(club.founded).toISOString().slice(0, 10) : '',
-    clubType: club.clubType || '',
     accentColor: club.accentColor || '',
   };
 };
@@ -44,7 +42,5 @@ export const formDataToClub = (formData: ClubEditFormData): Partial<Club> => ({
     zipCode: formData.zipCode,
     country: formData.country,
   },
-  founded: formData.founded ? new Date(formData.founded) : undefined,
-  clubType: (formData.clubType as Club['clubType']) || undefined,
   accentColor: formData.accentColor ?? '',
 });

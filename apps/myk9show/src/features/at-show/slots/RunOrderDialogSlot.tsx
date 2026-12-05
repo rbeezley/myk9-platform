@@ -6,6 +6,7 @@
  * scope string to ringside's `'all' | 'A' | 'B'`.
  */
 import React from 'react';
+import { issuedArmband } from '@myk9/ringside';
 import type { RunOrderDialogProps, RunOrderScope } from '@myk9/ringside';
 import { RunOrderDialog } from '@/components/classes/RunOrderDialog';
 import type { RunOrderEntry } from '@/lib/runOrderUtils';
@@ -25,7 +26,7 @@ export const RunOrderDialogSlot: React.FC<RunOrderDialogProps> = ({
     () =>
       entries.map(e => ({
         id: e.id,
-        armband: e.armband != null ? String(e.armband) : null,
+        armband: issuedArmband(e),
         section: e.section ?? null,
         runOrder: e.exhibitorOrder ?? null,
       })),

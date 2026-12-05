@@ -23,6 +23,7 @@ export {
   MOCK_SHOW_KEEP_OPEN,
   MOCK_SHOW_NOTE_PROMPTS,
   MOCK_SHOW_RULES,
+  MOCK_SHOW_VIDEO,
 } from './mockShowScript/intro';
 
 export const MOCK_SHOW_STAGES: readonly MockShowStage[] = [STAGE_1, STAGE_2, STAGE_3];

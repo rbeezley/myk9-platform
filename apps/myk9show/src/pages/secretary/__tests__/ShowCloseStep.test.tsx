@@ -29,6 +29,9 @@ vi.mock('@/services/database/entries/scoreAudit', () => ({
 vi.mock('@/features/results-tab/useClassUnsyncedScores', () => ({
   classHasUnsyncedScores: async () => false,
 }));
+vi.mock('@/features/results-tab/useResultsTabData', () => ({
+  useResultsTabData: () => ({ rows: [] }),
+}));
 vi.mock('@/services/replication', () => ({
   replicatedEntriesTable: { subscribe: () => () => {} },
 }));

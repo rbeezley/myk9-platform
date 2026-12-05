@@ -27,8 +27,6 @@ const mockClubInput: ClubInput = {
   state: 'CA',
   zipCode: '95814',
   country: 'US',
-  founded: new Date('2010-01-15'),
-  clubType: 'regional',
   memberIds: ['user1', 'user2', 'user3'],
 };
 
@@ -141,7 +139,6 @@ describe('Club Mappers', () => {
       expect(result.website).toBe('https://gsdc.org');
       expect(result.description).toBe('A premier dog club serving the Golden State region');
       expect(result.logo).toBe('https://example.com/logo.png');
-      expect(result.clubType).toBeUndefined(); // No club_type in basic schema
 
       // Check address parsing
       expect(result.address.street).toBe('123 Dog Park Lane');
@@ -149,9 +146,6 @@ describe('Club Mappers', () => {
       expect(result.address.state).toBe('CA');
       expect(result.address.zipCode).toBe('95814');
       expect(result.address.country).toBe('US');
-
-      // Check date parsing - no founded in basic schema
-      expect(result.founded).toBeUndefined();
 
       // Check sync metadata
       expect(result._version).toBe(1);
@@ -225,8 +219,6 @@ describe('Club Mappers', () => {
       expect(result.state).toBe(club.address.state);
       expect(result.zipCode).toBe(club.address.zipCode);
       expect(result.country).toBe(club.address.country);
-      expect(result.founded).toBe(club.founded);
-      expect(result.clubType).toBe(club.clubType);
     });
   });
 
@@ -269,7 +261,6 @@ describe('Club Mappers', () => {
 
       expect(defaultInput.name).toBe('');
       expect(defaultInput.country).toBe('US');
-      expect(defaultInput.clubType).toBe('local');
       expect(defaultInput.memberIds).toEqual([]);
     });
 

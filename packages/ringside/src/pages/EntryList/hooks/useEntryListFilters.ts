@@ -1,6 +1,7 @@
 import { useState, useMemo, useCallback } from 'react';
 import type { Entry } from '../../../stores/entryStore';
 import { gateRank } from '../gateRank';
+import { issuedArmband } from '../../../utils/armband';
 import { armbandSortKey, compareByRunOrder, isInRingEntry } from '../runQueue';
 
 /**
@@ -35,6 +36,10 @@ export type SectionFilter = 'all' | 'A' | 'B';
 
 type SortComparator = (a: Entry, b: Entry) => number;
 
+/** Orders by the armband as issued, so `12A` sits beside 12 (MYK9-2800). */
+const byArmband: SortComparator = (a, b) =>
+  armbandSortKey(issuedArmband(a)) - armbandSortKey(issuedArmband(b));
+
 /**
  * Sort comparators for each sort type.
  * Extracted for cleaner code and easier testing.
@@ -44,7 +49,7 @@ const sortComparators: Record<SortType, SortComparator> = {
     if (a.section && b.section && a.section !== b.section) {
       return a.section.localeCompare(b.section);
     }
-    return armbandSortKey(a.armband) - armbandSortKey(b.armband);
+    return byArmband(a, b);
   },
 
   // The shared run-order rule (exhibitorOrder, armband fallback, then armband and id as
@@ -68,10 +73,10 @@ const sortComparators: Record<SortType, SortComparator> = {
       return aPlacement - bPlacement;
     }
     // Tie-breaker: armband
-    return armbandSortKey(a.armband) - armbandSortKey(b.armband);
+    return byArmband(a, b);
   },
 
-  armband: (a, b) => armbandSortKey(a.armband) - armbandSortKey(b.armband),
+  armband: (a, b) => byArmband(a, b),
 };
 
 /**
@@ -247,7 +252,7 @@ export const useEntryListFilters = ({
     if (!term) return true;
     const searchLower = term.toLowerCase();
     return (
-      entry.armband?.toString().includes(searchLower) ||
+      issuedArmband(entry)?.toLowerCase().includes(searchLower) ||
       entry.callName?.toLowerCase().includes(searchLower) ||
       entry.breed?.toLowerCase().includes(searchLower) ||
       entry.handler?.toLowerCase().includes(searchLower)

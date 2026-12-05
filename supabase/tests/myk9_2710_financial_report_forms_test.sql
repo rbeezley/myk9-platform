@@ -1,0 +1,305 @@
+-- MYK9-2710: public.financial_report_forms(show_id), the Financial Report's one money read.
+-- Behavioural contract for 20261205031900_myk9_2710_financial_report_forms.sql.
+-- Plan: docs/plan-financial-report-ledger.md (owner decisions 1-8, 2026-12-05).
+--
+-- One row per entry form, and one per entry that has no form. Desk money comes from the
+-- form's ledger (show_payments) by method, checked against the form's paid_amount -
+-- refund_amount; card money from the entries settled Stripe orders list; owed is the form's
+-- total; outstanding is owed less money received, floored at zero per form.
+--
+-- Asserts (each a form on one show, $30 classes, Sunday trial unless noted):
+--   A  part refund: $60 cash, $30 cash back: cash $30 net, nothing outstanding;
+--   B  refund then repay: $30 cash, $30 cash back, a $30 add-on paid by check: cash 0, check 30;
+--   C  unpaid sibling: $30 check on $60: check 30, outstanding 30;
+--   D  a form spanning Sunday and Monday names both trials;
+--   E  cash paid against entries that say check reads as cash;
+--   F  a refund with no method: cash 30, unsplit -10 (refunded another way);
+--   G  card, partial Stripe refund: collected 60, refunded 10;
+--   H  card, full Stripe refund (order 'refunded'): collected 30, refunded 30, order refund 30;
+--   I  a deleted card-paid entry is still collected;
+--   J  a card entry with no form yet is its own row, payer unknown to the form;
+--   K  "Paid in Full: Online" is flagged, with no amount invented;
+--   L  payment, a refund on a later date, then Payment Due: every desk figure is 0;
+--   M  partial payment: $20 on $60 reads $40 outstanding;
+--   N  the read covers this show only;
+--   O  a caller who may not see the show's money is refused (42501); anon cannot execute.
+--
+--   psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f supabase/tests/myk9_2710_financial_report_forms_test.sql
+-- All fixtures roll back.
+
+BEGIN;
+
+INSERT INTO public.roles (id, name, description, is_system)
+VALUES ('00000000-0000-0000-0000-000002710801', 'secretary', 'MYK9-2710 fixture', true)
+ON CONFLICT (name) DO NOTHING;
+
+INSERT INTO public.clubs (id, name)
+VALUES ('00000000-0000-0000-0000-000002710001', 'MYK9-2710 Club'),
+       ('00000000-0000-0000-0000-000002710002', 'MYK9-2710 Other Club');
+
+INSERT INTO public.shows (id, name, organization, start_date, end_date, club_id)
+VALUES ('00000000-0000-0000-0000-000002710011', 'MYK9-2710 Show', 'AKC',
+        current_date, current_date + 1, '00000000-0000-0000-0000-000002710001'),
+       ('00000000-0000-0000-0000-000002710012', 'MYK9-2710 Other Show', 'AKC',
+        current_date, current_date + 1, '00000000-0000-0000-0000-000002710002');
+
+INSERT INTO public.trials (id, show_id, name, date, registry_id, trial_type, timezone)
+VALUES ('00000000-0000-0000-0000-000002710021', '00000000-0000-0000-0000-000002710011',
+        'Sunday', current_date, 'AKC', 'Scent Work', 'America/Chicago'),
+       ('00000000-0000-0000-0000-000002710022', '00000000-0000-0000-0000-000002710011',
+        'Monday', current_date + 1, 'AKC', 'Scent Work', 'America/Chicago'),
+       ('00000000-0000-0000-0000-000002710023', '00000000-0000-0000-0000-000002710012',
+        'Other', current_date, 'AKC', 'Scent Work', 'America/Chicago');
+
+INSERT INTO public.people (id, first_name, last_name, email)
+VALUES
+  ('00000000-0000-0000-0000-000002710051', 'Club', 'Secretary', 'myk9-2710-sec@example.test'),
+  ('00000000-0000-0000-0000-000002710052', 'Some', 'Exhibitor', 'myk9-2710-exh@example.test'),
+  ('00000000-0000-0000-0000-000002710599', 'Unused', 'Fixture', NULL);
+
+-- One payer per form (a show holds one form per person): ...27105<form>, named "Payer <form>".
+INSERT INTO public.people (id, first_name, last_name)
+SELECT ('00000000-0000-0000-0000-0000027105' || x.f)::uuid, 'Payer', x.f
+  FROM (VALUES ('0a'), ('0b'), ('0c'), ('0d'), ('0e'), ('0f'), ('a0'), ('b0'), ('c0'),
+               ('d0'), ('e0'), ('f0'), ('ff')) AS x(f);
+
+INSERT INTO auth.users (
+  id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
+  created_at, updated_at, raw_app_meta_data, raw_user_meta_data,
+  is_super_admin, is_sso_user, is_anonymous
+)
+VALUES
+  ('00000000-0000-0000-0000-000002710151', '00000000-0000-0000-0000-000000000000',
+   'authenticated', 'authenticated', 'myk9-2710-sec@example.test', '', now(), now(), now(),
+   '{}', '{}', false, false, false),
+  ('00000000-0000-0000-0000-000002710152', '00000000-0000-0000-0000-000000000000',
+   'authenticated', 'authenticated', 'myk9-2710-exh@example.test', '', now(), now(), now(),
+   '{}', '{}', false, false, false);
+
+UPDATE public.people SET auth_user_id = fixture.auth_id
+  FROM (VALUES
+    ('00000000-0000-0000-0000-000002710051'::uuid, '00000000-0000-0000-0000-000002710151'::uuid),
+    ('00000000-0000-0000-0000-000002710052'::uuid, '00000000-0000-0000-0000-000002710152'::uuid)
+  ) AS fixture(person_id, auth_id)
+ WHERE public.people.id = fixture.person_id;
+
+INSERT INTO public.user_roles (user_id, role_id, club_id, is_active, auth_user_id)
+SELECT '00000000-0000-0000-0000-000002710051', id, '00000000-0000-0000-0000-000002710001',
+       true, '00000000-0000-0000-0000-000002710151'
+  FROM public.roles WHERE name = 'secretary';
+
+-- Twelve forms on the show, one (ff) on the other show. Form id ...27101<form>.
+INSERT INTO public.enrollments (id, show_id, handler_id, payment_status, payment_method)
+SELECT ('00000000-0000-0000-0000-0000027101' || x.f)::uuid,
+       CASE WHEN x.f = 'ff' THEN '00000000-0000-0000-0000-000002710012'
+            ELSE '00000000-0000-0000-0000-000002710011' END::uuid,
+       ('00000000-0000-0000-0000-0000027105' || x.f)::uuid, 'pending', x.m
+  FROM (VALUES ('0a', 'cash'), ('0b', 'cash'), ('0c', 'check'), ('0d', 'cash'),
+               ('0e', 'check'), ('0f', 'cash'), ('a0', 'online'), ('b0', 'online'),
+               ('c0', 'online'), ('d0', 'cash'), ('e0', 'cash'), ('f0', 'cash'),
+               ('ff', 'cash')) AS x(f, m);
+
+-- Entries ...2710e<form><n>, $30 each; trial Sunday unless the third column says Monday.
+INSERT INTO public.entries (id, show_id, trial_id, registration_id, entry_status,
+                            payment_status, payment_method, entry_fee, created_at)
+SELECT ('00000000-0000-0000-0000-0000027102' || x.e)::uuid,
+       CASE WHEN x.f = 'ff' THEN '00000000-0000-0000-0000-000002710012'
+            ELSE '00000000-0000-0000-0000-000002710011' END::uuid,
+       CASE WHEN x.f = 'ff' THEN '00000000-0000-0000-0000-000002710023'
+            WHEN x.mon THEN '00000000-0000-0000-0000-000002710022'
+            ELSE '00000000-0000-0000-0000-000002710021' END::uuid,
+       ('00000000-0000-0000-0000-0000027101' || x.f)::uuid, 'submitted', 'pending', x.m, 30,
+       now() - interval '1 day'
+  FROM (VALUES ('11', '0a', false, 'cash'), ('12', '0a', false, 'cash'),
+               ('21', '0b', false, 'cash'),
+               ('31', '0c', false, 'check'), ('32', '0c', false, 'check'),
+               ('41', '0d', false, 'cash'), ('42', '0d', true, 'cash'),
+               ('51', '0e', false, 'check'),
+               ('61', '0f', false, 'cash'),
+               ('71', 'a0', false, 'online'), ('72', 'a0', false, 'online'),
+               ('81', 'b0', false, 'online'),
+               ('91', 'c0', false, 'online'),
+               ('a1', 'd0', false, 'cash'),
+               ('b1', 'e0', false, 'cash'),
+               ('c1', 'f0', false, 'cash'), ('c2', 'f0', false, 'cash'),
+               ('f1', 'ff', false, 'cash')) AS x(e, f, mon, m);
+
+-- J: a card entry with no form yet (the checkout has not synced), as the payment service
+-- writes it.
+SET LOCAL ROLE service_role;
+INSERT INTO public.entries (id, show_id, trial_id, registration_id, handler_id, entry_status,
+                            payment_status, payment_method, entry_fee)
+VALUES ('00000000-0000-0000-0000-000002710201', '00000000-0000-0000-0000-000002710011',
+        '00000000-0000-0000-0000-000002710021', NULL, NULL, 'submitted', 'paid', 'online', 30);
+RESET ROLE;
+
+-- Card orders: G both entries; H one entry, then fully refunded; I one entry, then deleted;
+-- J the formless entry.
+INSERT INTO public.stripe_orders (id, stripe_payment_intent_id, amount_cents, status,
+                                  order_type, show_id, entry_ids, enrollment_id)
+VALUES
+  ('00000000-0000-0000-0000-000002710301', 'pi_2710_g', 6000, 'succeeded', 'entry',
+   '00000000-0000-0000-0000-000002710011',
+   ARRAY['00000000-0000-0000-0000-000002710271', '00000000-0000-0000-0000-000002710272']::uuid[],
+   '00000000-0000-0000-0000-0000027101a0'),
+  ('00000000-0000-0000-0000-000002710302', 'pi_2710_h', 3000, 'succeeded', 'entry',
+   '00000000-0000-0000-0000-000002710011',
+   ARRAY['00000000-0000-0000-0000-000002710281']::uuid[], '00000000-0000-0000-0000-0000027101b0'),
+  ('00000000-0000-0000-0000-000002710303', 'pi_2710_i', 3000, 'succeeded', 'entry',
+   '00000000-0000-0000-0000-000002710011',
+   ARRAY['00000000-0000-0000-0000-000002710291']::uuid[], '00000000-0000-0000-0000-0000027101c0'),
+  ('00000000-0000-0000-0000-000002710304', 'pi_2710_j', 3000, 'succeeded', 'entry',
+   '00000000-0000-0000-0000-000002710011',
+   ARRAY['00000000-0000-0000-0000-000002710201']::uuid[], NULL);
+
+-- Stripe refund stamps, as the refund flows write them (service role).
+SET LOCAL ROLE service_role;
+UPDATE public.entries SET refund_amount = 10, refunded_at = now(), payment_status = 'refunded'
+ WHERE id = '00000000-0000-0000-0000-000002710271';
+UPDATE public.entries SET refund_amount = 30, refunded_at = now(), payment_status = 'refunded'
+ WHERE id = '00000000-0000-0000-0000-000002710281';
+UPDATE public.stripe_orders SET status = 'refunded', refunded_cents = 3000, refunded_at = now()
+ WHERE id = '00000000-0000-0000-0000-000002710302';
+RESET ROLE;
+UPDATE public.entries SET deleted_at = now()
+ WHERE id = '00000000-0000-0000-0000-000002710291';
+
+-- Desk money, through the secretary's RPC.
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000002710151', true);
+
+-- A: $60 cash, $30 cash back.
+SELECT public.record_enrollment_payment('00000000-0000-0000-0000-00000271010a', 'payment', NULL, 'cash', NULL, NULL, NULL);
+SELECT public.record_enrollment_payment('00000000-0000-0000-0000-00000271010a', 'refund', 30, 'cash', NULL, NULL, 'back');
+-- B: $30 cash, $30 cash back, then a $30 add-on paid in full by check.
+SELECT public.record_enrollment_payment('00000000-0000-0000-0000-00000271010b', 'payment', NULL, 'cash', NULL, NULL, NULL);
+SELECT public.record_enrollment_payment('00000000-0000-0000-0000-00000271010b', 'refund', 30, 'cash', NULL, NULL, 'back');
+RESET ROLE;
+INSERT INTO public.entries (id, show_id, trial_id, registration_id, entry_status,
+                            payment_status, payment_method, entry_fee)
+VALUES ('00000000-0000-0000-0000-000002710222', '00000000-0000-0000-0000-000002710011',
+        '00000000-0000-0000-0000-000002710021', '00000000-0000-0000-0000-00000271010b',
+        'submitted', 'pending', 'check', 30);
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000002710151', true);
+SELECT public.record_enrollment_payment('00000000-0000-0000-0000-00000271010b', 'payment', NULL, 'check', NULL, '101', NULL);
+-- C: $30 check on $60.
+SELECT public.record_enrollment_payment('00000000-0000-0000-0000-00000271010c', 'payment', 30, 'check', NULL, '102', NULL);
+-- D: paid in full, cash.
+SELECT public.record_enrollment_payment('00000000-0000-0000-0000-00000271010d', 'payment', NULL, 'cash', NULL, NULL, NULL);
+-- E: entries say check; the form is paid in cash.
+SELECT public.record_enrollment_payment('00000000-0000-0000-0000-00000271010e', 'payment', NULL, 'cash', NULL, NULL, NULL);
+-- F: $30 cash, $10 refunded some other way (no method).
+SELECT public.record_enrollment_payment('00000000-0000-0000-0000-00000271010f', 'payment', NULL, 'cash', NULL, NULL, NULL);
+SELECT public.record_enrollment_payment('00000000-0000-0000-0000-00000271010f', 'refund', 10, NULL, NULL, NULL, 'other');
+-- K: Paid in Full: Online.
+SELECT public.mark_enrollment_paid_online('00000000-0000-0000-0000-0000027101d0');
+-- L: $30 cash two days ago, $10 cash back today, then Payment Due.
+SELECT public.record_enrollment_payment('00000000-0000-0000-0000-0000027101e0', 'payment', NULL, 'cash', current_date - 2, NULL, NULL);
+SELECT public.record_enrollment_payment('00000000-0000-0000-0000-0000027101e0', 'refund', 10, 'cash', NULL, NULL, 'back');
+SELECT public.record_enrollment_payment('00000000-0000-0000-0000-0000027101e0', 'reversal', NULL, NULL, NULL, NULL, NULL);
+-- M: $20 cash on $60.
+SELECT public.record_enrollment_payment('00000000-0000-0000-0000-0000027101f0', 'payment', 20, 'cash', NULL, NULL, NULL);
+-- Other show's form: paid, so it would show if the read leaked.
+RESET ROLE;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000002710151', true);
+
+CREATE TEMP TABLE t2710_rows ON COMMIT DROP AS
+SELECT * FROM public.financial_report_forms('00000000-0000-0000-0000-000002710011');
+
+RESET ROLE;
+
+CREATE TEMP TABLE t2710_expect (label text, got text, want text) ON COMMIT DROP;
+GRANT ALL ON t2710_expect TO authenticated;
+
+-- One form's money as text. Desk: cash, check, unsplit. Card: collected, refunded, order refund.
+CREATE OR REPLACE FUNCTION pg_temp.f2710(p_form text) RETURNS text
+LANGUAGE sql AS $$
+  SELECT format('owed=%s cash=%s check=%s unsplit=%s card=%s/%s/%s out=%s online=%s trials=%s payer=%s',
+                r.owed_cents, r.desk_cash_cents, r.desk_check_cents, r.desk_unsplit_cents,
+                r.card_collected_cents, r.card_refunded_cents, r.card_order_refunded_cents,
+                r.outstanding_cents, r.marked_paid_online, cardinality(r.trial_ids),
+                COALESCE(r.payer_name, '-'))
+    FROM t2710_rows r
+   WHERE r.form_id = ('00000000-0000-0000-0000-0000027101' || p_form)::uuid $$;
+
+INSERT INTO t2710_expect VALUES
+  ('A part refund', pg_temp.f2710('0a'),
+   'owed=0 cash=3000 check=0 unsplit=0 card=0/0/0 out=0 online=f trials=1 payer=Payer 0a'),
+  ('B refund then repay', pg_temp.f2710('0b'),
+   'owed=3000 cash=0 check=3000 unsplit=0 card=0/0/0 out=0 online=f trials=1 payer=Payer 0b'),
+  ('C unpaid sibling', pg_temp.f2710('0c'),
+   'owed=6000 cash=0 check=3000 unsplit=0 card=0/0/0 out=3000 online=f trials=1 payer=Payer 0c'),
+  ('D spanning form', pg_temp.f2710('0d'),
+   'owed=6000 cash=6000 check=0 unsplit=0 card=0/0/0 out=0 online=f trials=2 payer=Payer 0d'),
+  ('E cash against check entries', pg_temp.f2710('0e'),
+   'owed=3000 cash=3000 check=0 unsplit=0 card=0/0/0 out=0 online=f trials=1 payer=Payer 0e'),
+  ('F refund with no method', pg_temp.f2710('0f'),
+   'owed=0 cash=3000 check=0 unsplit=-1000 card=0/0/0 out=0 online=f trials=1 payer=Payer 0f'),
+  ('G partial Stripe refund', pg_temp.f2710('a0'),
+   'owed=3000 cash=0 check=0 unsplit=0 card=6000/1000/0 out=0 online=f trials=1 payer=Payer a0'),
+  ('H full Stripe refund', pg_temp.f2710('b0'),
+   'owed=0 cash=0 check=0 unsplit=0 card=3000/3000/3000 out=0 online=f trials=1 payer=Payer b0'),
+  ('I deleted card entry still collected', pg_temp.f2710('c0'),
+   'owed=0 cash=0 check=0 unsplit=0 card=3000/0/0 out=0 online=f trials=1 payer=Payer c0'),
+  ('K Paid in Full: Online flagged, no amount', pg_temp.f2710('d0'),
+   'owed=3000 cash=0 check=0 unsplit=0 card=0/0/0 out=3000 online=t trials=1 payer=Payer d0'),
+  ('L Payment Due after a later refund nets to zero', pg_temp.f2710('e0'),
+   'owed=3000 cash=0 check=0 unsplit=0 card=0/0/0 out=3000 online=f trials=1 payer=Payer e0'),
+  ('M partial payment outstanding', pg_temp.f2710('f0'),
+   'owed=6000 cash=2000 check=0 unsplit=0 card=0/0/0 out=4000 online=f trials=1 payer=Payer f0');
+
+INSERT INTO t2710_expect
+SELECT 'J a card entry with no form is its own row',
+       (SELECT format('form=%s entry=%s card=%s owed=%s out=%s payer=%s', r.form_id, r.entry_id,
+                      r.card_collected_cents, r.owed_cents, r.outstanding_cents,
+                      COALESCE(r.payer_name, '-'))
+          FROM t2710_rows r WHERE r.form_id IS NULL),
+       'form= entry=00000000-0000-0000-0000-000002710201 card=3000 owed=3000 out=0 payer=-';
+
+INSERT INTO t2710_expect
+SELECT 'N only this show''s forms', (SELECT count(*)::text FROM t2710_rows), '13';
+
+INSERT INTO t2710_expect
+SELECT 'N entry ids per form', (SELECT cardinality(r.entry_ids)::text FROM t2710_rows r
+                                 WHERE r.form_id = '00000000-0000-0000-0000-0000027101a0'), '2';
+
+-- O. An exhibitor of no office is refused; anon cannot execute.
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000002710152', true);
+DO $$
+BEGIN
+  PERFORM * FROM public.financial_report_forms('00000000-0000-0000-0000-000002710011');
+  INSERT INTO t2710_expect VALUES ('O exhibitor refused', 'read', 'refused');
+EXCEPTION WHEN insufficient_privilege THEN
+  INSERT INTO t2710_expect VALUES ('O exhibitor refused', 'refused', 'refused');
+END $$;
+RESET ROLE;
+
+INSERT INTO t2710_expect
+SELECT 'O grants',
+       concat_ws(',',
+         has_function_privilege('anon', 'public.financial_report_forms(uuid)', 'EXECUTE'),
+         has_function_privilege('authenticated', 'public.financial_report_forms(uuid)', 'EXECUTE'),
+         has_function_privilege('service_role', 'public.financial_report_forms(uuid)', 'EXECUTE')),
+       'f,t,t';
+
+DO $$
+DECLARE r record; v_fail int := 0;
+BEGIN
+  FOR r IN SELECT * FROM t2710_expect ORDER BY label LOOP
+    IF r.got IS DISTINCT FROM r.want THEN
+      RAISE WARNING 'FAIL %: got %, want %', r.label, r.got, r.want;
+      v_fail := v_fail + 1;
+    ELSE
+      RAISE NOTICE 'PASS %', r.label;
+    END IF;
+  END LOOP;
+  IF v_fail > 0 THEN
+    RAISE EXCEPTION 'FAIL MYK9-2710: % form money case(s) wrong', v_fail;
+  END IF;
+END;
+$$;
+
+ROLLBACK;

@@ -14745,6 +14745,32 @@ export type Database = {
           snapshot_missing_count: number
         }[]
       }
+      financial_report_forms: {
+        Args: { p_show_id: string }
+        Returns: {
+          card_collected_cents: number
+          card_held_cents: number
+          card_order_refunded_cents: number
+          card_refunded_cents: number
+          confirmation_number: string
+          desk_cash_cents: number
+          desk_check_cents: number
+          desk_paid_cents: number
+          desk_refunded_cents: number
+          desk_unsplit_cents: number
+          entry_id: string
+          entry_ids: string[]
+          form_id: string
+          marked_paid_online: boolean
+          outstanding_cents: number
+          owed_cents: number
+          payer_id: string
+          payer_name: string
+          payment_method: string
+          payment_status: string
+          trial_ids: string[]
+        }[]
+      }
       find_live_club_by_normalized_name: {
         Args: { p_exclude_id?: string; p_name: string }
         Returns: {

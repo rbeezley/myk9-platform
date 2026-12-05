@@ -1,0 +1,165 @@
+import { expect, test, type Page } from '@playwright/test';
+import { disposableClass, registerDisposableProofHooks } from './disposableClass';
+import {
+  evidence,
+  isolatedClient,
+  rolePage,
+  row,
+  screenshot,
+  secretaryPath,
+  setState,
+} from './showDayProof.helpers';
+
+/**
+ * MYK9-2509 (MYK9-1942 Phase 5): the two-browser handoff. A secretary on Show Desk at laptop
+ * width and an exhibitor on Ringside at 375 px, on the isolated stack, with disposable entries.
+ *
+ * The exhibitor checks in. The secretary opens Score this class from Show Desk's class menu,
+ * scores the dogs, and returns through the scoresheet's own back control, which must reopen Show
+ * Desk with the same class focused. Meanwhile the exhibitor's open page (no reload) must show the
+ * place in line change and then the preliminary result arrive. Neither role is offered a link to
+ * the class page on the way: it is for released results, not for running the day.
+ *
+ * Kept off shared staging on purpose: it scores and completes a class, which other suites rely on.
+ */
+registerDisposableProofHooks();
+
+const PHONE = { width: 375, height: 812 } as const;
+const LAPTOP = { width: 1440, height: 900 } as const;
+const ARRIVES_WITHIN_MS = 60_000;
+
+/** The class page: `/classes/:id` (a redirect for old links) or `.../trials/:trial/classes/:id`. */
+function classPagePattern(classId: string) {
+  return new RegExp(`^(?:/shows/[^/]+/trials/[^/]+)?/classes/${classId}(?:/|$)`);
+}
+
+/** Anchors on the page that point at the class page. Empty is the whole claim. */
+async function classPageLinks(page: Page, classId: string) {
+  return page.evaluate(
+    ({ source }) => {
+      const pattern = new RegExp(source);
+      return Array.from(document.querySelectorAll<HTMLAnchorElement>('a[href]'))
+        .map(a => new URL(a.href, window.location.href).pathname)
+        .filter(path => pattern.test(path));
+    },
+    { source: classPagePattern(classId).source }
+  );
+}
+
+/** Every URL the page lands on, so a button that navigates (not just a link) is caught too. */
+function recordNavigations(page: Page) {
+  const urls: string[] = [];
+  page.on('framenavigated', frame => {
+    if (frame === page.mainFrame()) urls.push(new URL(frame.url()).pathname);
+  });
+  return urls;
+}
+
+test('exhibitor phone follows a secretary scoring from Show Desk, and Back returns to the class (MYK9-2509)', async ({
+  browser,
+}, info) => {
+  test.setTimeout(8 * 60_000);
+  const client = isolatedClient();
+  const f = await disposableClass(client, 2);
+  const [willowId, cooperId] = f.ids as [string, string];
+  // Cooper runs first and is already waiting; Willow, the exhibitor's dog, is second and not yet
+  // checked in. So her place changes twice: when she checks in, and when Cooper is scored.
+  await setState(client, cooperId, { run_order: 1 });
+  await setState(client, willowId, { run_order: 2, check_in_status: 'no-status' });
+
+  const exhibitor = await rolePage(browser, 'DEMO_EXHIBITOR', `/at-show/${f.showId}`, PHONE);
+  const secretary = await rolePage(browser, 'SECRETARY', secretaryPath(f), LAPTOP);
+  const exhibitorUrls = recordNavigations(exhibitor.page);
+  const secretaryUrls = recordNavigations(secretary.page);
+  const phone = exhibitor.page;
+  const desk = secretary.page;
+
+  try {
+    const ownRow = phone.getByTestId(`at-show-my-entry-${willowId}`);
+    const place = ownRow.getByTestId('at-show-my-entry-place');
+    const result = ownRow.getByRole('group', { name: 'Result', exact: true });
+
+    // 1. The exhibitor checks in on the phone and is second in line behind Cooper.
+    await expect(ownRow).toBeVisible({ timeout: 60_000 });
+    await ownRow.getByRole('button', { name: /^Check in Willow/ }).click();
+    await expect
+      .poll(async () => (await row(client, willowId)).check_in_status, { timeout: 30_000 })
+      .toBe('checked-in');
+    await expect(place).toContainText(/2nd/, { timeout: ARRIVES_WITHIN_MS });
+    await expect(result).toHaveCount(0);
+    expect(await classPageLinks(phone, f.classId)).toEqual([]);
+    await screenshot(phone, info, 'handoff-phone-checked-in');
+
+    // 2. The secretary opens Score this class from the class's own Actions menu on Show Desk.
+    await expect(desk.locator('button[data-selects-row][aria-pressed="true"]')).toBeVisible({
+      timeout: 60_000,
+    });
+    expect(await classPageLinks(desk, f.classId)).toEqual([]);
+    await desk.getByRole('button', { name: /^Actions for / }).click();
+    const scoreThisClass = desk.getByRole('menuitem', { name: 'Score this class' });
+    expect(await classPageLinks(desk, f.classId)).toEqual([]);
+    await scoreThisClass.click();
+    await expect(desk).toHaveURL(new RegExp(`/scoring/classes/${f.classId}/entries`));
+    await expect(desk.getByRole('button', { name: /Cooper/ })).toBeVisible({ timeout: 60_000 });
+    expect(await classPageLinks(desk, f.classId)).toEqual([]);
+
+    // 3. Cooper is scored: the exhibitor's open page moves Willow up, with no reload.
+    await scoreEntry(desk, 'Cooper', '10001');
+    await expect
+      .poll(async () => (await row(client, cooperId)).is_scored, { timeout: 60_000 })
+      .toBe(true);
+    await expect(place).not.toContainText(/2nd/, { timeout: ARRIVES_WITHIN_MS });
+    await expect(place).toContainText(/Next up|1st/);
+    await expect(result).toHaveCount(0);
+    expect(await classPageLinks(phone, f.classId)).toEqual([]);
+    await screenshot(phone, info, 'handoff-phone-next-up');
+
+    // 4. Willow is scored: the exhibitor's open page shows the result, marked preliminary.
+    await scoreEntry(desk, 'Willow', '10203');
+    await expect
+      .poll(async () => (await row(client, willowId)).result_status, { timeout: 60_000 })
+      .toBe('qualified');
+    await expect(result).toContainText(/Q/, { timeout: ARRIVES_WITHIN_MS });
+    await expect(result).toContainText('1:02.03');
+    await expect(result).toContainText('preliminary');
+    expect(await classPageLinks(phone, f.classId)).toEqual([]);
+    await screenshot(phone, info, 'handoff-phone-result');
+
+    // 5. The secretary returns through the scoresheet's own back control: Show Desk, same class.
+    expect(await classPageLinks(desk, f.classId)).toEqual([]);
+    await desk.getByRole('button', { name: 'Back to show' }).click();
+    await expect(desk).toHaveURL(new RegExp(`/shows/${f.showId}\\?.*focus=${f.classId}`));
+    await expect(desk.locator('button[data-selects-row][aria-pressed="true"]')).toBeVisible({
+      timeout: 60_000,
+    });
+    await expect(desk.getByRole('button', { name: /^Actions for / })).toBeVisible();
+    expect(await classPageLinks(desk, f.classId)).toEqual([]);
+    await screenshot(desk, info, 'handoff-desk-back');
+
+    // Neither role was sent to the class page on the way, by link or by navigation.
+    const classPage = classPagePattern(f.classId);
+    expect(exhibitorUrls.filter(path => classPage.test(path))).toEqual([]);
+    expect(secretaryUrls.filter(path => classPage.test(path))).toEqual([]);
+    expect(phone.url()).toContain(`/at-show/${f.showId}`);
+    for (const role of [exhibitor, secretary]) expect(role.nonLocalSocketUrls).toEqual([]);
+    await evidence(info, 'two-browser-handoff', {
+      showId: f.showId,
+      classId: f.classId,
+      exhibitorUrls,
+      secretaryUrls,
+      willow: await row(client, willowId),
+      cooper: await row(client, cooperId),
+    });
+  } finally {
+    await exhibitor.context.close();
+    await secretary.context.close();
+  }
+});
+
+/** Paper scoresheet, split view: pick the dog, mark it Qualified, type the time, save. */
+async function scoreEntry(page: Page, dog: string, time: string) {
+  await page.getByRole('button', { name: new RegExp(dog) }).click();
+  await page.locator('button[aria-label="Q"]').filter({ hasText: 'Qualified' }).click();
+  await page.getByLabel('Search Time', { exact: true }).fill(time);
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+}

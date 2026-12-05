@@ -67,6 +67,8 @@ This runs against SHARED STAGING. The walk makes exactly these writes, and no ot
 3. **Scoring that entry**, by the judge: one online score, then one offline edit.
 4. **Teardown** of that entry (below).
 
+**The secretary-to-exhibitor scoring handoff is not walked here (MYK9-2509).** Do not use Show Desk's **Score this class** or the paper scoresheet on shared staging, and do not complete a class. The handoff (secretary scores from Show Desk, returns by the scoresheet's own back control, Show Desk reopens on that class, and an open exhibitor phone sees its place in line change and the preliminary result arrive) is proven by `apps/myk9show/src/test/e2e/verification/twoBrowserHandoff.spec.ts` on the isolated stack with disposable entries. This walk's own writes stay exactly the list above, with its single authorized check-in.
+
 It never touches the seeded Willow or Cooper entries, never completes or releases the class (that would place the seeded entries too), never sends a message or announcement, never takes a payment, and writes no SQL beyond the one restore call: every other write goes through the UI, and the MCP connection is for reading.
 
 - **Anchor every destructive click to the row that owns it** — the row holding Ranger's armband and name, never `.last()` or an index into a list whose length you did not assert. Scope every confirm click to `[role="dialog"]`, assert the dialog appeared before looking inside it, and assert the count you expect afterwards (LESSONS `confirm-click-destructive`).

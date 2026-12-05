@@ -74,12 +74,15 @@ export const EXCLUDED_ENTRY_STATUSES: ReadonlySet<string> = new Set([
 
 /**
  * Result states that settle an entry without a score. Deliberately narrow: anything scored
- * carries `is_scored`, and `result_status` defaults to `'pending'`.
+ * carries `is_scored`, and `result_status` defaults to `'pending'`. A recorded `withdrawn` result
+ * settles the dog like `absent` does (owner decision, MYK9-2770): out of the running line and the
+ * outstanding count, with no separate entry-status change.
  */
 export const ACCOUNTED_RESULT_STATUSES: ReadonlySet<string> = new Set([
   'absent',
   'excused',
   'disqualified',
+  'withdrawn',
 ]);
 
 /** Lifecycle spellings of "withdrawn" (`cancelled` is a legacy alias the sheets have read). */
@@ -269,9 +272,8 @@ export interface RunOrderRow {
  * to `RunOrderFacts` and calls this, so membership, the held test, the armband label and the
  * not-running word are decided once.
  *
- * A recorded `withdrawn` RESULT is left out of the line verdict and the word here: the sheets print
- * it, but whether it takes a dog out of line (and out of the outstanding count) is an open owner
- * decision. Until then the queue treats it as `main` did.
+ * A recorded `withdrawn` RESULT reads as the sheets print it: the dog is Withdrawn, out of line and
+ * out of the outstanding count (owner decision, MYK9-2770).
  */
 export function toRunOrderRow(facts: RunOrderFacts): RunOrderRow {
   const lifecycle = norm(facts.entryStatus);
@@ -282,7 +284,7 @@ export function toRunOrderRow(facts: RunOrderFacts): RunOrderRow {
   const notRunning = notRunningStateOf({
     entryStatus: lifecycle,
     checkInStatus: checkIn,
-    resultStatus: result === 'withdrawn' ? '' : result,
+    resultStatus: result,
   });
   const awaitingApproval = lifecycle !== '' && PENDING_ENTRY_STATUSES.has(lifecycle);
   const accounted = isScored || ACCOUNTED_RESULT_STATUSES.has(result);

@@ -15,7 +15,8 @@ import { isPendingEntryStatus } from './entryPendingStatus';
  *   expected  = entry_status NOT IN ('scratched','withdrawn','moved',
  *                                   'not_accepted','absent')
  *               AND check_in_status IS DISTINCT FROM 'pulled'
- *   accounted = is_scored = true OR result_status IN ('absent','excused','disqualified')
+ *   accounted = is_scored = true OR result_status IN ('absent','excused','disqualified',
+ *                                                      'withdrawn')  -- MYK9-2770
  *   complete  = expected > 0 AND accounted = expected
  *
  * Any surface that reports outstanding scoring work must use these, not its own

@@ -7,7 +7,7 @@
 
 > **Note:** This is a QA-draft guide — written against the live app as a testing instrument. Ready screenshots are embedded; shots marked `blocked:` in the checklist below require specific seed data or conditions before they can be captured. Do not publish to customers until status is `verified`.
 
-> **Watch:** [Run your trials without the paperwork (2 min 28 s)](https://youtu.be/bAQBMxBGSkw)
+> **Watch:** [Run your trials without the retyping (2 min 28 s)](https://youtu.be/dW_Qd-ETZQg)
 
 ---
 

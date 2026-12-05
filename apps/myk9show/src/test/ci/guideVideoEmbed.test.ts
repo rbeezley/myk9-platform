@@ -145,7 +145,7 @@ describe('the guides carry each how-to video in its own section', () => {
     ['secretary-guide.md', 'BsFynPKdU7o'],
     ['judge-steward-quickstart.md', 'ArI51_l_2pg'],
     ['exhibitor-guide.md', 'oPArgY21hw4'],
-    ['club-admin-guide.md', 'bAQBMxBGSkw'],
+    ['club-admin-guide.md', 'dW_Qd-ETZQg'],
   ])('%s opens with its overview video', (file, id) => {
     const markdown = guide(file);
     const top = markdown.slice(0, markdown.indexOf('\n## '));

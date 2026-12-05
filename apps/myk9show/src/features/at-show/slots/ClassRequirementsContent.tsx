@@ -4,15 +4,10 @@
  * is not on this device yet. Ringside's dialog and Show Desk's class panel both
  * render this, so the two can never show different facts.
  */
-import { Clock } from 'lucide-react';
-import {
-  ClassRequirementsCards,
-  hasNoThirtySecondWarning,
-  RequirementCard,
-} from '@/components/classes/ClassRequirementsPanel';
+import { ClassRequirementsCards } from '@/components/classes/ClassRequirementsPanel';
 import type { ReplicatedClass } from '@/services/replication/ReplicatedClassesTable';
-import { formatTimeLimitSetAt } from '@/features/show-map/cockpit/timeLimitSetAt';
-import { classRequirementsFromClass, classTimeDisplay } from './classRequirementsFromClass';
+import { classRequirementsFromClass } from './classRequirementsFromClass';
+import { ClassTimeCard } from './ClassTimeCard';
 
 export function ClassRequirementsContent({
   cls,
@@ -33,36 +28,14 @@ export function ClassRequirementsContent({
   timeZone?: string | undefined;
 }) {
   const requirements = cls ? classRequirementsFromClass(cls, registry) : null;
-  const time = classTimeDisplay(cls, perAreaTimes, registry);
-  const setAt = timeZone && time.saved ? formatTimeLimitSetAt(cls?.timeLimitSetAt, timeZone) : null;
-  const subtitle = [
-    setAt,
-    time.range ? `Judge sets within ${time.range}` : null,
-    requirements && hasNoThirtySecondWarning(requirements) ? 'No 30-second warning' : null,
-    onSetMaxTime ? 'Tap to set' : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
-  const maxTime = (
-    <RequirementCard
-      icon={<Clock className="h-4 w-4" />}
-      colorClass="bg-blue-500/15 text-blue-500"
-      label="Time Limit"
-      value={time.value}
-      subtitle={subtitle || undefined}
+  const maxTimeCard = (
+    <ClassTimeCard
+      cls={cls}
+      registry={registry}
+      perAreaTimes={perAreaTimes}
+      onSetMaxTime={onSetMaxTime}
+      timeZone={timeZone}
     />
-  );
-  const maxTimeCard = onSetMaxTime ? (
-    <button
-      type="button"
-      className="block w-full text-left"
-      onClick={onSetMaxTime}
-      aria-label="Set Max Time"
-    >
-      {maxTime}
-    </button>
-  ) : (
-    maxTime
   );
 
   if (loading) return <p className="text-sm text-muted-foreground">Loading requirements…</p>;

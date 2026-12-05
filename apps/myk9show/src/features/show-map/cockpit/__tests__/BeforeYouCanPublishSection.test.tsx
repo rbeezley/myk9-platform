@@ -1,13 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { fromAny } from '@total-typescript/shoehorn';
+import { useEffect, type ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
 
 import { render } from '@/test/utils/testUtils';
 import type { Show } from '@/types/show-types';
 
 import { BeforeYouCanPublishSection } from '../BeforeYouCanPublishSection';
 import { ReadyForShowDaySection } from '../ReadyForShowDaySection';
-import { usePublishListFoldStore } from '../publishListFoldStore';
+import { seePublishBlockersState } from '../publishList';
 
 // MYK9-2643: the "Before you can publish" and "<registry> still needs" lists live under the
 // Show Desk checklist lines, with the same wording and Fix it targets they had on the Details tab.
@@ -74,24 +76,31 @@ const trial = (registryId: string) =>
   });
 
 // 2026-10-15 is five days out (inside the window); 2026-09-01 is seven weeks out.
-function renderOutside(registryId: string, now = '2026-09-01T16:00:00Z') {
+// What the status pill's "See what blocks publishing" does: navigate with a fresh request.
+function SeeBlockersClick() {
+  const navigate = useNavigate();
+  useEffect(() => {
+    navigate('/shows/show-1', { replace: true, state: seePublishBlockersState() });
+  }, [navigate]);
+  return null;
+}
+
+function renderOutside(registryId: string, now = '2026-09-01T16:00:00Z', extra?: ReactNode) {
   return render(
-    <BeforeYouCanPublishSection
-      show={show}
-      trials={[trial(registryId)]}
-      classes={classes}
-      judges={fromAny<never, unknown>(judges)}
-      now={new Date(now)}
-    />
+    <>
+      {extra}
+      <BeforeYouCanPublishSection
+        show={show}
+        trials={[trial(registryId)]}
+        classes={classes}
+        judges={fromAny<never, unknown>(judges)}
+        now={new Date(now)}
+      />
+    </>
   );
 }
 
 beforeEach(() => {
-  usePublishListFoldStore.setState({
-    premiumNoteShowId: null,
-    foldedShowId: null,
-    openShowId: null,
-  });
   harness.officials = {
     data: {
       secretaries: [{ personId: 'p1', firstName: 'Jane', lastName: 'Smith' }],
@@ -181,69 +190,57 @@ describe('BeforeYouCanPublishSection (MYK9-2643)', () => {
     expect(await screen.findByText(/Before you publish, AKC still needs:/)).toBeInTheDocument();
   });
 
-  // MYK9-2775: from the start date the list folds away behind the header's premium note, which
-  // opens it; with no note to open it, it keeps a one-line disclosure of its own.
-  const withPremiumNote = () => usePublishListFoldStore.getState().setPremiumNote('show-1', true);
+  // MYK9-2775: from the start date the lists are one collapsed line, opened and closed in place.
+  const SHOW_DAY = '2026-10-20T16:00:00Z';
+  const section = () => screen.getByTestId('before-you-can-publish');
 
-  it('on the start date, with the premium note showing, the list folds away and says so', async () => {
-    withPremiumNote();
-    const { container } = renderOutside('AKC', '2026-10-20T16:00:00Z');
-    await waitFor(() => expect(usePublishListFoldStore.getState().foldedShowId).toBe('show-1'));
-    expect(container).toBeEmptyDOMElement();
+  it('on the start date the lists are one closed line that opens and closes in place', async () => {
+    renderOutside('AKC', SHOW_DAY);
+    const summary = await screen.findByText('Before you publish: items to fix');
+    expect(section().tagName).toBe('DETAILS');
+    expect(section()).not.toHaveAttribute('open');
+    expect(section()).toHaveAttribute('data-collapsed', 'true');
+    fireEvent.click(summary);
+    await waitFor(() => expect(section()).toHaveAttribute('open'));
+    expect(section()).toHaveAttribute('data-collapsed', 'false');
+    expect(screen.getByText(/Before you publish, AKC still needs:/)).toBeVisible();
+    fireEvent.click(summary);
+    await waitFor(() => expect(section()).not.toHaveAttribute('open'));
   });
 
-  it('after the start date it stays folded too', async () => {
-    withPremiumNote();
+  it('after the start date it is collapsed too', async () => {
     renderOutside('AKC', '2026-10-21T16:00:00Z');
-    await waitFor(() => expect(usePublishListFoldStore.getState().foldedShowId).toBe('show-1'));
-    expect(screen.queryByTestId('before-you-can-publish')).toBeNull();
+    await screen.findByText('Before you publish: items to fix');
+    expect(section()).not.toHaveAttribute('open');
   });
 
-  it('opens in full once the note asks for it', async () => {
-    withPremiumNote();
-    renderOutside('AKC', '2026-10-20T16:00:00Z');
-    await waitFor(() => expect(usePublishListFoldStore.getState().foldedShowId).toBe('show-1'));
-    act(() => usePublishListFoldStore.getState().open('show-1'));
-    expect(await screen.findByText(/Before you publish, AKC still needs:/)).toBeInTheDocument();
+  it('opens and takes focus when "See what blocks publishing" lands on Show Desk', async () => {
+    renderOutside('AKC', SHOW_DAY, <SeeBlockersClick />);
+    await waitFor(() => expect(section()).toHaveAttribute('open'));
+    expect(screen.getByText('Before you publish: items to fix').closest('summary')).toHaveFocus();
   });
 
-  it('with no premium note to open it, keeps one line of its own that opens the list', async () => {
-    renderOutside('AKC', '2026-10-20T16:00:00Z');
-    const line = await screen.findByTestId('before-you-can-publish');
-    expect(line).toHaveAttribute('data-collapsed', 'true');
-    expect(screen.getByText('Publishing still has items to fix.')).toBeInTheDocument();
-    expect(screen.queryByText(/Before you publish, AKC still needs:/)).toBeNull();
-    expect(usePublishListFoldStore.getState().foldedShowId).toBeNull();
-    act(() => screen.getByRole('button', { name: /See what.s needed/ }).click());
-    expect(await screen.findByText(/Before you publish, AKC still needs:/)).toBeInTheDocument();
+  it('with only an unavailable check, says so quietly instead of claiming items to fix', async () => {
+    harness.blockers = { state: 'offline', blockers: [] };
+    renderOutside('UKC', SHOW_DAY);
+    expect(await screen.findByText('Publishing check waits for a connection')).toBeInTheDocument();
+    expect(screen.queryByText('Before you publish: items to fix')).toBeNull();
   });
 
-  it('a premium note on another show does not fold this one away', async () => {
-    usePublishListFoldStore.getState().setPremiumNote('show-2', true);
-    renderOutside('AKC', '2026-10-20T16:00:00Z');
-    expect(await screen.findByText('Publishing still has items to fix.')).toBeInTheDocument();
-    expect(usePublishListFoldStore.getState().foldedShowId).toBeNull();
+  it('a failed check says it could not run', async () => {
+    harness.blockers = { state: 'failed', blockers: [] };
+    renderOutside('UKC', SHOW_DAY);
+    expect(await screen.findByText('Publishing check could not run')).toBeInTheDocument();
   });
 
-  it('is not reported folded when nothing is missing, so the note keeps its own target', async () => {
-    withPremiumNote();
-    const { container } = renderOutside('UKC', '2026-10-20T16:00:00Z');
+  it('renders nothing on the start date when nothing is missing', async () => {
+    const { container } = renderOutside('UKC', SHOW_DAY);
     await waitFor(() => expect(container).toBeEmptyDOMElement());
-    expect(usePublishListFoldStore.getState().foldedShowId).toBeNull();
   });
 
-  it('weeks before the show it is not folded', async () => {
-    withPremiumNote();
+  it('weeks before the show it is the full card, not collapsed', async () => {
     renderOutside('AKC');
-    expect(await screen.findByText(/Before you publish, AKC still needs:/)).toBeInTheDocument();
-    expect(usePublishListFoldStore.getState().foldedShowId).toBeNull();
-  });
-
-  it('unmounting clears the fold, so the note goes back to the premium card', async () => {
-    withPremiumNote();
-    const { unmount } = renderOutside('AKC', '2026-10-20T16:00:00Z');
-    await waitFor(() => expect(usePublishListFoldStore.getState().foldedShowId).toBe('show-1'));
-    unmount();
-    expect(usePublishListFoldStore.getState().foldedShowId).toBeNull();
+    expect(await screen.findByText(/Before you publish, AKC still needs:/)).toBeVisible();
+    expect(section().tagName).toBe('DIV');
   });
 });

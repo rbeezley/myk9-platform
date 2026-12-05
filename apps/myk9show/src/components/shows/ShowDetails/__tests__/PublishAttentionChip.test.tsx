@@ -1,8 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen, fireEvent } from '@testing-library/react';
-import { render } from '@/test/utils/testUtils';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { PublishAttentionChip } from '../PublishAttentionChip';
-import { usePublishListFoldStore } from '@/features/show-map/cockpit/publishListFoldStore';
 
 const control = vi.hoisted(() => ({
   value: {
@@ -28,58 +26,6 @@ describe('PublishAttentionChip', () => {
   beforeEach(() => {
     control.value = { infoState: 'ready', hasPublishedPremium: false, landingUnpublished: false };
     store.shows = [{ id: 'show-1', publishesOwnPremium: false }];
-    usePublishListFoldStore.setState({
-      premiumNoteShowId: null,
-      foldedShowId: null,
-      openShowId: null,
-    });
-  });
-
-  const note = (name: string) => screen.getByRole('button', { name });
-
-  it('says while it shows the premium note, and stops saying so when it goes (MYK9-2775)', () => {
-    const { unmount } = render(
-      <PublishAttentionChip showId="show-1" canManageShow onOpen={vi.fn()} />
-    );
-    expect(usePublishListFoldStore.getState().premiumNoteShowId).toBe('show-1');
-    unmount();
-    expect(usePublishListFoldStore.getState().premiumNoteShowId).toBeNull();
-  });
-
-  it('does not claim the premium note while it shows the landing note', () => {
-    control.value = { infoState: 'ready', hasPublishedPremium: true, landingUnpublished: true };
-    render(<PublishAttentionChip showId="show-1" canManageShow onOpen={vi.fn()} />);
-    expect(usePublishListFoldStore.getState().premiumNoteShowId).toBeNull();
-  });
-
-  it('on show day, while Show Desk folds the publish list, opens that list first, then the card', () => {
-    usePublishListFoldStore.getState().setFolded('show-1', true);
-    const onOpen = vi.fn();
-    render(<PublishAttentionChip showId="show-1" canManageShow onOpen={onOpen} />);
-    fireEvent.click(note('premium list not yet published'));
-    expect(usePublishListFoldStore.getState().openShowId).toBe('show-1');
-    expect(onOpen).not.toHaveBeenCalled();
-    fireEvent.click(note('premium list not yet published'));
-    expect(onOpen).toHaveBeenCalledWith('setup-publish-premium');
-  });
-
-  it('the landing note keeps going to the premium card even while the list is folded', () => {
-    control.value = { infoState: 'ready', hasPublishedPremium: true, landingUnpublished: true };
-    usePublishListFoldStore.getState().setFolded('show-1', true);
-    const onOpen = vi.fn();
-    render(<PublishAttentionChip showId="show-1" canManageShow onOpen={onOpen} />);
-    fireEvent.click(note('landing page not yet published'));
-    expect(onOpen).toHaveBeenCalledWith('setup-publish-premium');
-    expect(usePublishListFoldStore.getState().openShowId).toBeNull();
-  });
-
-  it("a list folded on another show leaves this show's note going to the premium card", () => {
-    usePublishListFoldStore.getState().setFolded('show-2', true);
-    const onOpen = vi.fn();
-    render(<PublishAttentionChip showId="show-1" canManageShow onOpen={onOpen} />);
-    fireEvent.click(note('premium list not yet published'));
-    expect(onOpen).toHaveBeenCalledWith('setup-publish-premium');
-    expect(usePublishListFoldStore.getState().openShowId).toBeNull();
   });
 
   it('says the premium list is not published, and opens About on the premium card on click', () => {

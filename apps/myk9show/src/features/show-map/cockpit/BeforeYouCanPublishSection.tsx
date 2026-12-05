@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { AlertTriangle } from 'lucide-react';
+import { useLocation } from 'react-router-dom';
+import { ChevronRight } from 'lucide-react';
 
 import { getTrialTimezone } from '@/features/registries';
 import { usePremiumRequirements } from '@/features/premium/usePremiumRequirements';
@@ -12,10 +13,12 @@ import type { ShowJudgeAssignment } from '@/types/judge-types';
 import type { Show } from '@/types/show-types';
 import type { ShowMapClassInput, ShowMapTrialInput } from '../showMapTypes';
 
-import { calendarDateInTimeZone } from '@/utils/calendarDate';
-
-import { usePublishListFoldStore } from './publishListFoldStore';
-import { daysUntilShowStart, isReadyForShowDayWindow } from './readyForShowDay';
+import { isReadyForShowDayWindow } from './readyForShowDay';
+import {
+  isPublishListCollapsed,
+  SEE_PUBLISH_BLOCKERS_STATE,
+  type SeePublishBlockersState,
+} from './publishList';
 
 interface BeforeYouCanPublishSectionProps {
   show: Show;
@@ -27,8 +30,8 @@ interface BeforeYouCanPublishSectionProps {
 }
 
 type ContentProps = Omit<BeforeYouCanPublishSectionProps, 'now'> & {
-  /** From the start date on, the list is folded until it is asked for (MYK9-2775). */
-  folded: boolean;
+  /** From the start date on, the list is a collapsed section until it is opened (MYK9-2775). */
+  collapsible: boolean;
 };
 
 function BeforeYouCanPublishContent({
@@ -36,7 +39,7 @@ function BeforeYouCanPublishContent({
   trials,
   classes,
   judges,
-  folded,
+  collapsible,
 }: ContentProps) {
   const show = useShowWithLiveUses(routeShow);
   const premiumRequirements = usePremiumRequirements(
@@ -51,49 +54,71 @@ function BeforeYouCanPublishContent({
   const blockers = usePublishBlockers(show.id, show.status === 'draft');
 
   const hasItems = premiumRequirements.items.length > 0;
+  // Known things to fix, as opposed to a check that could not run.
+  const hasKnownItems = hasItems || blockers.blockers.length > 0;
   // A check still running has not found anything yet; do not flash an empty card for it.
-  const hasBlockerContent =
-    blockers.state === 'offline' || blockers.state === 'failed' || blockers.blockers.length > 0;
-  const hasContent = hasItems || hasBlockerContent;
-  const noteShowing = usePublishListFoldStore(state => state.premiumNoteShowId === show.id);
-  const setFolded = usePublishListFoldStore(state => state.setFolded);
-  const openedFromNote = usePublishListFoldStore(state => state.openShowId === show.id);
-  const [openedHere, setOpenedHere] = useState(false);
-  const listRef = useRef<HTMLDivElement>(null);
-  // Folded away behind the header's note only while that note is there to open it, and only with
-  // something in the list, so nothing is ever hidden without a way back to it.
-  const behindNote = folded && hasContent && noteShowing;
+  const hasContent = hasKnownItems || blockers.state === 'offline' || blockers.state === 'failed';
+
+  const [open, setOpen] = useState(false);
+  const summaryRef = useRef<HTMLElement>(null);
+  // "See what blocks publishing" in the status pill lands here with a fresh request: open the
+  // section and put focus on it, so the next keystroke reaches the fixes.
+  const request = (useLocation().state as SeePublishBlockersState | null)?.[
+    SEE_PUBLISH_BLOCKERS_STATE
+  ];
+  // Each request is handled once, as soon as there is a list to open.
+  const handledRequest = useRef<number | undefined>(undefined);
   useEffect(() => {
-    if (!behindNote) return undefined;
-    setFolded(show.id, true);
-    return () => setFolded(show.id, false);
-  }, [behindNote, setFolded, show.id]);
-  useEffect(() => {
-    if (behindNote && openedFromNote) listRef.current?.scrollIntoView?.({ block: 'start' });
-  }, [behindNote, openedFromNote]);
+    if (!collapsible || !hasContent || request === undefined) return;
+    if (handledRequest.current === request) return;
+    handledRequest.current = request;
+    setOpen(true);
+    summaryRef.current?.scrollIntoView?.({ block: 'start' });
+    summaryRef.current?.focus();
+  }, [collapsible, hasContent, request]);
 
   if (!hasContent) return null;
-  if (behindNote && !openedFromNote) return null;
-  if (folded && !behindNote && !openedHere) {
-    // No header note to open it (a club that publishes its own premium, or both pages live):
-    // one line of its own, so the list stays reachable without taking the entries' room.
+
+  const lists = (
+    <>
+      <PremiumRequirementsNotice
+        items={premiumRequirements.items}
+        registry={premiumRequirements.registry}
+      />
+      <ShowPublishBlockers showId={show.id} clubId={show.clubId} status={show.status} />
+    </>
+  );
+
+  if (collapsible) {
+    // On show day the class entries come first (MYK9-1989): one line that opens the lists and
+    // closes them again. Without known items it only says the check could not run, quietly
+    // (docs/INTENT.md, Offline Is Normal).
     return (
-      <div
+      <details
         data-testid="before-you-can-publish"
-        data-collapsed="true"
-        className="flex flex-wrap items-center gap-x-2 rounded-xl border border-warning/40 bg-warning/10 px-4 py-1 text-sm"
+        data-collapsed={open ? 'false' : 'true'}
+        open={open}
+        onToggle={event => setOpen(event.currentTarget.open)}
+        className="group scroll-mt-20 rounded-xl border bg-card px-4"
       >
-        <AlertTriangle className="h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
-        <span className="font-medium text-warning">Publishing still has items to fix.</span>
-        <button
-          type="button"
-          aria-expanded={false}
-          onClick={() => setOpenedHere(true)}
-          className="min-h-11 font-medium text-primary underline-offset-4 hover:underline"
+        <summary
+          ref={summaryRef}
+          className={`flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-medium [&::-webkit-details-marker]:hidden ${
+            hasKnownItems ? 'text-warning' : 'text-muted-foreground'
+          }`}
         >
-          See what&rsquo;s needed
-        </button>
-      </div>
+          <ChevronRight
+            className="h-4 w-4 shrink-0 transition-transform group-open:rotate-90"
+            aria-hidden="true"
+          />
+          {hasKnownItems
+            ? 'Before you publish: items to fix'
+            : blockers.state === 'offline'
+              ? 'Publishing check waits for a connection'
+              : 'Publishing check could not run'}
+        </summary>
+        <div className="space-y-3 pb-4">{lists}</div>
+      </details>
     );
   }
 
@@ -101,15 +126,10 @@ function BeforeYouCanPublishContent({
     // No heading of its own: each list carries its label ("Before you can publish", "Before you
     // publish, <registry> still needs").
     <div
-      ref={listRef}
       data-testid="before-you-can-publish"
-      className="scroll-mt-20 space-y-3 rounded-xl border bg-card px-4 py-4"
+      className="space-y-3 rounded-xl border bg-card px-4 py-4"
     >
-      <PremiumRequirementsNotice
-        items={premiumRequirements.items}
-        registry={premiumRequirements.registry}
-      />
-      <ShowPublishBlockers showId={show.id} clubId={show.clubId} status={show.status} />
+      {lists}
     </div>
   );
 }
@@ -118,17 +138,17 @@ function BeforeYouCanPublishContent({
  * MYK9-2643: weeks before the show, outside the Ready for show day window, the registry's
  * missing facts and the publish blockers still need ONE home. Manager-only (the caller gates
  * it); nothing renders inside the window, where the same two lists sit under their checklist
- * lines, or when nothing is missing. From the start date on it is folded (MYK9-2775).
+ * lines, or when nothing is missing. From the start date on it is a collapsed section
+ * (MYK9-2775).
  */
 export function BeforeYouCanPublishSection({ now, ...rest }: BeforeYouCanPublishSectionProps) {
   const timeZone = getTrialTimezone(rest.trials[0]);
-  const { startDate } = rest.show;
-  if (isReadyForShowDayWindow({ startDate, now, timeZone })) return null;
-  // From the start date on the secretary is running the show: the list folds away so the class
-  // entries stay above the fold, and the header's premium note opens it (MYK9-2775, MYK9-1989).
-  const days = startDate
-    ? daysUntilShowStart(startDate, calendarDateInTimeZone(now, timeZone))
-    : null;
-  const folded = days !== null && days <= 0;
-  return <BeforeYouCanPublishContent key={rest.show.id} {...rest} folded={folded} />;
+  if (isReadyForShowDayWindow({ startDate: rest.show.startDate, now, timeZone })) return null;
+  return (
+    <BeforeYouCanPublishContent
+      key={rest.show.id}
+      {...rest}
+      collapsible={isPublishListCollapsed(rest.show, rest.trials, now)}
+    />
+  );
 }

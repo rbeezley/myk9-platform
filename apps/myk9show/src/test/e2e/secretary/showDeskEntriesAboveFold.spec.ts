@@ -127,9 +127,12 @@ for (const viewport of [
     page,
   }) => {
     // Measured on show day, as the secretary meets it (MYK9-2775): the browser's date is the
-    // seeded show's start date, so the pre-show publish list is folded into the header's note.
+    // seeded show's start date, so the pre-show publish list is one closed line after the class.
     await openClassOnShowDay(page, viewport);
-    await expect(page.getByTestId('before-you-can-publish')).toHaveCount(0);
+    await expect(page.getByTestId('before-you-can-publish')).toHaveAttribute(
+      'data-collapsed',
+      'true'
+    );
     await expect(page.locator('[data-cockpit-layout]')).toHaveAttribute(
       'data-cockpit-layout',
       'split'
@@ -137,9 +140,12 @@ for (const viewport of [
     // No scrolling: the page is where it loaded.
     const firstRow = page.getByTestId('class-entry-row').first();
     await expect(firstRow).toBeInViewport();
-    const box = await firstRow.boundingBox();
-    expect(box, 'the first entry row has a box').not.toBeNull();
-    expect(box?.y ?? Number.POSITIVE_INFINITY).toBeLessThan(viewport.height / 2);
+    // Polled: a sync pass can replace the row element between two reads.
+    await expect
+      .poll(async () => (await firstRow.boundingBox())?.y ?? Number.POSITIVE_INFINITY, {
+        message: 'the first entry row starts in the upper half',
+      })
+      .toBeLessThan(viewport.height / 2);
 
     const rows = await measureRows(page);
     // Positive control: the class has far more entries than fit, so six is the window's answer.
@@ -162,18 +168,22 @@ for (const viewport of [
   });
 }
 
-// MYK9-2775: on show day the list is folded away, and the header's premium note opens it.
-test('1280x800: on show day the premium note opens the folded publish list (MYK9-2775)', async ({
+// MYK9-2775: on show day the publish list is one closed line that opens and closes in place.
+test('1280x800: on show day the publish list opens and closes in place (MYK9-2775)', async ({
   page,
 }) => {
   await openClassOnShowDay(page, { width: 1280, height: 800 });
   const list = page.getByTestId('before-you-can-publish');
-  await expect(list).toHaveCount(0);
-  await page.getByRole('button', { name: 'premium list not yet published' }).click();
-  await expect(list).toBeInViewport();
+  const summary = list.getByText('Before you publish: items to fix');
+  await expect(list).toHaveAttribute('data-collapsed', 'true');
+  await expect(list.getByText(/still needs:/)).toBeHidden();
+  await summary.click();
   await expect(list.getByText(/still needs:/)).toBeVisible();
-  // It opened in place: Show Desk, not the Details tab.
-  await expect(page).not.toHaveURL(/\/about/);
+  await summary.click();
+  await expect(list).toHaveAttribute('data-collapsed', 'true');
+  await expect(list.getByText(/still needs:/)).toBeHidden();
+  // It stayed on Show Desk: the class is still open beside it.
+  await expect(page.getByRole('heading', { level: 2, name: CLASS_NAME })).toBeVisible();
 });
 
 // MYK9-2379: the header is one line, so opening Requirements leaves the class panel its height.

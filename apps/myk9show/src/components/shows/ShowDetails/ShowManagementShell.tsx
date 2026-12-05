@@ -1,4 +1,5 @@
 import React, { Suspense, lazy, useMemo, useState, useEffect } from 'react';
+import { seePublishBlockersState } from '@/features/show-map/cockpit/publishList';
 import { Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
@@ -282,7 +283,9 @@ function AuthorizedShowManagementShell({
                 canManageShow={canManageShow}
                 showPublishing={isShowDesk}
                 onOpenPublishing={openPublishing}
-                onSeeBlockers={() => navigate(canonicalShowHref, { replace: true })}
+                onSeeBlockers={() =>
+                  navigate(canonicalShowHref, { replace: true, state: seePublishBlockersState() })
+                }
               />
             }
           />

@@ -9,7 +9,8 @@ import { useRBAC } from '@/hooks/useRBAC';
 import { isRoleAssignmentCurrent } from '@/services/rbac/roleAssignment';
 import { Lock, Loader2 } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { type GuardShow, type NotShowStaff, showPermissionScopes } from './showStaffPermissions';
+import type { Permission } from '@/types/auth-types';
+import { type GlobalPermission, type GuardShow, holdsShowPermission } from './showStaffPermissions';
 
 interface PermissionGuardBaseProps {
   children: ReactNode;
@@ -24,26 +25,26 @@ interface PermissionGuardBaseProps {
 
 /**
  * A staff permission is checked against a show (MYK9-2634). With `show`, any
- * code may be named; without it, a staff code is `never` and does not compile.
+ * code may be named; without it, only a known non-staff code compiles, so a
+ * staff code, or a code widened to `string`, needs the show.
  */
-type PermissionGuardChecks<P extends string> =
+type PermissionGuardChecks =
   | {
-      /** The show this check is about: the code must be held in its club or on the show. */
+      /** The show this check is about: the code must be held for this show. */
       show: GuardShow;
       /** Single permission code. Empty or omitted means no single-permission check. */
-      permission?: P | undefined;
-      requireAll?: P[] | undefined; // Require all these permissions
-      requireAny?: P[] | undefined; // Require any of these permissions
+      permission?: Permission | undefined;
+      requireAll?: Permission[] | undefined; // Require all these permissions
+      requireAny?: Permission[] | undefined; // Require any of these permissions
     }
   | {
       show?: undefined;
-      permission?: NotShowStaff<P> | undefined;
-      requireAll?: NotShowStaff<P>[] | undefined;
-      requireAny?: NotShowStaff<P>[] | undefined;
+      permission?: GlobalPermission | undefined;
+      requireAll?: GlobalPermission[] | undefined;
+      requireAny?: GlobalPermission[] | undefined;
     };
 
-export type PermissionGuardProps<P extends string = string> = PermissionGuardBaseProps &
-  PermissionGuardChecks<P>;
+export type PermissionGuardProps = PermissionGuardBaseProps & PermissionGuardChecks;
 
 /**
  * The one PermissionGuard. Every check that is given must pass (AND): the
@@ -52,7 +53,7 @@ export type PermissionGuardProps<P extends string = string> = PermissionGuardBas
  * globally, in the show's club or on the show itself. Role checks ignore
  * inactive and expired assignments. With no check given, access is denied.
  */
-export function PermissionGuard<P extends string = never>({
+export function PermissionGuard({
   children,
   permission,
   show,
@@ -64,12 +65,11 @@ export function PermissionGuard<P extends string = never>({
   onPermissionDenied,
   loading,
   className,
-}: PermissionGuardProps<P>) {
-  const { hasPermission: hasAnyScopePermission, userRoles, isLoading } = useRBAC();
+}: PermissionGuardProps) {
+  const rbac = useRBAC();
+  const { userRoles, isLoading } = rbac;
   const hasPermission = (code: string): boolean =>
-    show
-      ? showPermissionScopes(show).some(scope => hasAnyScopePermission(code, scope))
-      : hasAnyScopePermission(code);
+    show ? holdsShowPermission(code, show, rbac) : rbac.hasPermission(code);
 
   let hasAccess = false;
   if (!isLoading) {

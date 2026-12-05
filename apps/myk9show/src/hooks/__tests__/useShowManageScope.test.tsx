@@ -327,4 +327,38 @@ describe('useShowManageScope', () => {
       expect(result.current).toMatchObject({ canManage: true, canOperate: true });
     });
   });
+
+  describe('club trial_secretary with no global secretary role (MYK9-2634)', () => {
+    // `trial_secretary` is not a UserRole, so `hasRole` is false for every role;
+    // the server's `is_trial_secretary(club)` counts the club scope alone.
+    const trialSecretary = (clubId: string) => ({
+      hasRole: () => false,
+      userWithRoles: {
+        scopes: [{ scopeType: 'club', scopeId: clubId, roleId: 'trial_secretary' }],
+      },
+    });
+
+    it('operates her own club’s show', () => {
+      const result = setup({
+        auth: trialSecretary(OWNING_CLUB),
+        storedShows: [{ id: SHOW_ID, clubId: OWNING_CLUB }],
+      });
+
+      expect(result.current).toMatchObject({
+        status: 'resolved',
+        canManage: true,
+        canOperate: true,
+        hasOperationalStaffRole: true,
+      });
+    });
+
+    it('does not operate another club’s show', () => {
+      const result = setup({
+        auth: trialSecretary('club-2'),
+        storedShows: [{ id: SHOW_ID, clubId: OWNING_CLUB }],
+      });
+
+      expect(result.current).toMatchObject({ canManage: false, canOperate: false });
+    });
+  });
 });

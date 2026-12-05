@@ -45,6 +45,18 @@ async function classPageLinks(page: Page, classId: string) {
   );
 }
 
+/** The class's own schedule row, by the anchor id Show Desk gives it, when it is the focused one. */
+function pressedRow(page: Page, classId: string) {
+  return page.locator(
+    `[id="cockpit-anchor-${classId}"] button[data-selects-row][aria-pressed="true"]`
+  );
+}
+
+/** The class's Actions button: its name is element, level and section, and the section is the id. */
+function actionsName(classId: string) {
+  return `Actions for Container Novice D${classId}`;
+}
+
 /** Every URL the page lands on, so a button that navigates (not just a link) is caught too. */
 function recordNavigations(page: Page) {
   const urls: string[] = [];
@@ -95,11 +107,11 @@ test('exhibitor phone follows a secretary scoring from Show Desk, and Back retur
     await screenshot(phone, info, 'handoff-phone-checked-in');
 
     // 2. The secretary opens Score this class from the class's own Actions menu on Show Desk.
-    await expect(desk.locator('button[data-selects-row][aria-pressed="true"]')).toBeVisible({
+    await expect(pressedRow(desk, f.classId)).toBeVisible({
       timeout: 60_000,
     });
     expect(await classPageLinks(desk, f.classId)).toEqual([]);
-    await desk.getByRole('button', { name: /^Actions for Container Novice/ }).click();
+    await desk.getByRole('button', { name: actionsName(f.classId), exact: true }).click();
     const scoreThisClass = desk.getByRole('menuitem', { name: 'Score this class' });
     expect(await classPageLinks(desk, f.classId)).toEqual([]);
     await scoreThisClass.click();
@@ -135,10 +147,12 @@ test('exhibitor phone follows a secretary scoring from Show Desk, and Back retur
     // 5. The secretary returns through the scoresheet's own back control: Show Desk, same class.
     await desk.getByRole('button', { name: 'Back to show' }).click();
     await expect(desk).toHaveURL(new RegExp(`/shows/${f.showId}\\?.*focus=${f.classId}`));
-    await expect(desk.locator('button[data-selects-row][aria-pressed="true"]')).toBeVisible({
+    await expect(pressedRow(desk, f.classId)).toBeVisible({
       timeout: 60_000,
     });
-    await expect(desk.getByRole('button', { name: /^Actions for Container Novice/ })).toBeVisible();
+    await expect(
+      desk.getByRole('button', { name: actionsName(f.classId), exact: true })
+    ).toBeVisible();
     expect(await classPageLinks(desk, f.classId)).toEqual([]);
     await screenshot(desk, info, 'handoff-desk-back');
 
@@ -157,9 +171,10 @@ test('exhibitor phone follows a secretary scoring from Show Desk, and Back retur
         { timeout: 60_000 }
       )
       .not.toBeNull();
-    await expect(result).toContainText(/Q/, { timeout: ARRIVES_WITHIN_MS });
-    await expect(result).toContainText('1:02.03');
-    await expect(result).toContainText('preliminary');
+    await expect(result.getByTestId('own-result-line')).toHaveText(/^Qualified, 1:02\.03/, {
+      timeout: ARRIVES_WITHIN_MS,
+    });
+    await expect(result.getByText('preliminary', { exact: true })).toBeVisible();
     expect(await classPageLinks(phone, f.classId)).toEqual([]);
     expect(await classPageLinks(desk, f.classId)).toEqual([]);
     await screenshot(phone, info, 'handoff-phone-result');

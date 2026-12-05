@@ -18,18 +18,22 @@
 --   (a checkout that has not synced). Each carries:
 --     * form_id (null for a card entry with no form), entry_id (null for a form),
 --       confirmation_number, payer_id, payer_name, payment_status, payment_method (each may
---       be null), trial_ids and entry_ids (always lists, possibly empty);
+--       be null), trial_ids and entry_ids (always lists, possibly empty). trial_ids are the
+--       trials whose money the row reports: live entries, and removed entries that carried
+--       money;
 --     * desk money by method: the form's show_payments amounts summed with their signs
 --       (payments +, refunds -, reversals either way), cash and check apart. Rows parented
 --       to one of the form's entries count too (a late entry's payment before it had a
 --       form). desk_paid_cents and desk_refunded_cents are the form's paid_amount and
---       refund_amount. desk_unsplit_cents is the form's desk net less that ledger net:
---       negative is a refund recorded with no method ("refunded another way"), positive is
---       money with no ledger row (paid before the ledger, or secretary_paid /
---       group_payment). A card entry with no form has no desk money;
+--       refund_amount. desk_unsplit_paid_cents is paid_amount less the ledger's net
+--       receipts: money with no ledger row (paid before the ledger, or secretary_paid /
+--       group_payment). desk_unsplit_refunded_cents is refund_amount less the ledger's net
+--       refunds: a refund recorded with no method ("refunded another way"). The two are
+--       kept apart so one never hides the other. A card entry with no form has no desk
+--       money;
 --     * card money: card_collected_cents is the fee of every entry, deleted or not, that a
---       settled Stripe order lists ('succeeded', or 'refunded' once Stripe refunded it
---       all); card_refunded_cents is the entries' Stripe refund stamps; and
+--       settled Stripe entry order lists (order_type 'entry'; 'succeeded', or 'refunded'
+--       once Stripe refunded it all); card_refunded_cents is the entries' Stripe refund stamps; and
 --       card_order_refunded_cents is those stamps plus the part of an order's entry-fee
 --       refund no stamp accounts for (a refund made in the Stripe dashboard), when the
 --       order names this form or all its entries share it; card_held_cents is collected
@@ -84,6 +88,7 @@ BEGIN
       FROM public.stripe_orders o
      WHERE o.show_id = p_show_id
        AND o.status IN ('succeeded', 'refunded')
+       AND o.order_type = 'entry'
   ),
   formless AS (
     SELECT e.id,
@@ -112,11 +117,19 @@ BEGIN
   entry_money AS (
     SELECT ue.u_form, ue.u_entry,
            array_agg(ue.id ORDER BY ue.created_at, ue.id) AS ids,
-           COALESCE(array_agg(DISTINCT ue.trial_id) FILTER (WHERE ue.deleted_at IS NULL
-                                                             AND ue.trial_id IS NOT NULL),
-                    '{}') AS live_trials,
-           COALESCE(array_agg(DISTINCT ue.trial_id) FILTER (WHERE ue.trial_id IS NOT NULL),
-                    '{}') AS all_trials,
+           -- The trials whose money the row reports: live entries, and removed entries that
+           -- carried money (on a settled card order, on ledger rows of their own, or on a
+           -- form that took desk money). A removed entry that never carried any is left out.
+           COALESCE(array_agg(DISTINCT ue.trial_id) FILTER (
+             WHERE ue.trial_id IS NOT NULL
+               AND (ue.deleted_at IS NULL
+                    OR EXISTS (SELECT 1 FROM settled o WHERE o.entry_ids @> ARRAY[ue.id])
+                    OR EXISTS (SELECT 1 FROM public.show_payments sp WHERE sp.entry_id = ue.id)
+                    OR EXISTS (SELECT 1 FROM public.enrollments fen
+                                WHERE fen.id = ue.u_form
+                                  AND (COALESCE(fen.paid_amount, 0) > 0
+                                       OR COALESCE(fen.refund_amount, 0) > 0)))),
+             '{}') AS trials,
            COALESCE(sum(round(ue.entry_fee * 100)) FILTER (
              WHERE EXISTS (SELECT 1 FROM settled o WHERE o.entry_ids @> ARRAY[ue.id])),
              0)::bigint AS card_collected,
@@ -128,10 +141,14 @@ BEGIN
            -- longer owed. The money actually held is card_held_cents.
            COALESCE(sum(round(ue.entry_fee * 100)) FILTER (
              WHERE private.entry_is_card_paid(ue.id, ue.refund_amount)), 0)::bigint AS card_covered,
-           -- A card entry with no form owes its own fee by the form rule.
+           -- A card entry with no form owes its own fee by the form rule
+           -- (private.enrollment_owed_cents).
            COALESCE(sum(round(ue.entry_fee * 100)) FILTER (
              WHERE ue.deleted_at IS NULL
                AND ue.payment_status IS DISTINCT FROM 'waived'
+               AND ue.payment_status IS DISTINCT FROM 'refunded'
+               AND ue.payment_status IS DISTINCT FROM 'partial_refund'
+               AND ue.comped IS NOT TRUE
                AND ue.refund_amount IS NULL), 0)::bigint AS own_owed
       FROM unit_entries ue
      GROUP BY ue.u_form, ue.u_entry
@@ -140,7 +157,13 @@ BEGIN
     SELECT u.u_form,
            COALESCE(sum(round(sp.amount * 100)) FILTER (WHERE sp.method = 'cash'), 0)::bigint AS cash,
            COALESCE(sum(round(sp.amount * 100)) FILTER (WHERE sp.method = 'check'), 0)::bigint AS chk,
-           COALESCE(sum(round(sp.amount * 100)), 0)::bigint AS net
+           -- Net receipts and net refunds, as the form's paid_amount and refund_amount count
+           -- them. "Payment Due" writes reversals that net each method and day to zero: a
+           -- negative one undoes a payment, a positive one undoes a refund.
+           COALESCE(sum(round(sp.amount * 100)) FILTER (
+             WHERE sp.kind = 'payment' OR (sp.kind = 'reversal' AND sp.amount < 0)), 0)::bigint AS paid,
+           COALESCE(-sum(round(sp.amount * 100)) FILTER (
+             WHERE sp.kind = 'refund' OR (sp.kind = 'reversal' AND sp.amount > 0)), 0)::bigint AS refunded
       FROM units u
       JOIN public.show_payments sp
         ON sp.enrollment_id = u.u_form
@@ -199,16 +222,17 @@ BEGIN
              'payer_name', NULLIF(btrim(concat_ws(' ', p.first_name, p.last_name)), ''),
              'payment_status', COALESCE(en.payment_status, fe.payment_status),
              'payment_method', COALESCE(en.payment_method, fe.payment_method),
-             'trial_ids', to_jsonb(COALESCE(
-                CASE WHEN cardinality(em.live_trials) > 0 THEN em.live_trials
-                     ELSE em.all_trials END, '{}')),
+             'trial_ids', to_jsonb(COALESCE(em.trials, '{}')),
              'entry_ids', to_jsonb(COALESCE(em.ids, '{}')),
              'owed_cents', v.owed,
              'desk_paid_cents', round(COALESCE(en.paid_amount, 0) * 100)::bigint,
              'desk_refunded_cents', round(COALESCE(en.refund_amount, 0) * 100)::bigint,
              'desk_cash_cents', COALESCE(l.cash, 0),
              'desk_check_cents', COALESCE(l.chk, 0),
-             'desk_unsplit_cents', v.desk_net - COALESCE(l.net, 0),
+             'desk_unsplit_paid_cents',
+               round(COALESCE(en.paid_amount, 0) * 100)::bigint - COALESCE(l.paid, 0),
+             'desk_unsplit_refunded_cents',
+               round(COALESCE(en.refund_amount, 0) * 100)::bigint - COALESCE(l.refunded, 0),
              'card_collected_cents', COALESCE(em.card_collected, 0),
              'card_refunded_cents', COALESCE(em.card_refunded, 0),
              'card_order_refunded_cents', COALESCE(em.card_refunded, 0) + COALESCE(o.unmatched, 0),

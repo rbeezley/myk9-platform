@@ -27,7 +27,8 @@ function raw(overrides: Partial<FinancialReportFormRowRaw> = {}): FinancialRepor
     desk_refunded_cents: 0,
     desk_cash_cents: 0,
     desk_check_cents: 0,
-    desk_unsplit_cents: 0,
+    desk_unsplit_paid_cents: 0,
+    desk_unsplit_refunded_cents: 0,
     card_collected_cents: 0,
     card_refunded_cents: 0,
     card_order_refunded_cents: 0,
@@ -74,7 +75,7 @@ const noMethodRefund = row({
   desk_paid_cents: 3000,
   desk_refunded_cents: 1000,
   desk_cash_cents: 3000,
-  desk_unsplit_cents: -1000,
+  desk_unsplit_refunded_cents: 1000,
 });
 const stripePartial = row({
   form_id: 'G',
@@ -104,6 +105,15 @@ describe('toFormMoneyRow', () => {
   it('refuses a broken figure instead of printing $0', () => {
     expect(() => row({ owed_cents: 'abc' })).toThrow(/owed_cents/);
     expect(() => row({ owed_cents: 12.5 })).toThrow(/owed_cents/);
+  });
+
+  it.each([
+    ['null', null],
+    ['missing', undefined],
+    ['a boolean', true],
+    ['blank', ' '],
+  ])('refuses a %s amount instead of reading it as $0', (_label, value) => {
+    expect(() => row({ desk_cash_cents: value as never })).toThrow(/desk_cash_cents/);
   });
 });
 
@@ -166,13 +176,29 @@ describe('buildFormMoneyMethodBreakdown', () => {
 
   it('shows money the ledger cannot split, and a dashboard refund, apart', () => {
     const buckets = buildFormMoneyMethodBreakdown([
-      row({ desk_paid_cents: 2500, desk_unsplit_cents: 2500 }),
+      row({ desk_paid_cents: 2500, desk_unsplit_paid_cents: 2500 }),
       row({ card_collected_cents: 3000, card_order_refunded_cents: 500 }),
     ]);
     expect(buckets.map(b => [b.key, b.net])).toEqual([
       ['online', 30],
       ['online_unmatched_refund', -5],
       ['not_split', 25],
+    ]);
+  });
+
+  it('keeps a group payment and a refund with no method apart, not one net', () => {
+    const buckets = buildFormMoneyMethodBreakdown([
+      row({
+        form_id: 'X',
+        desk_paid_cents: 3000,
+        desk_refunded_cents: 1000,
+        desk_unsplit_paid_cents: 3000,
+        desk_unsplit_refunded_cents: 1000,
+      }),
+    ]);
+    expect(buckets.map(b => [b.key, b.net, b.forms])).toEqual([
+      ['refunded_another_way', -10, 1],
+      ['not_split', 30, 1],
     ]);
   });
 

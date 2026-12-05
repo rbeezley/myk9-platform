@@ -31,7 +31,8 @@ export interface FinancialReportFormRowRaw {
   desk_refunded_cents: number | string | null;
   desk_cash_cents: number | string | null;
   desk_check_cents: number | string | null;
-  desk_unsplit_cents: number | string | null;
+  desk_unsplit_paid_cents: number | string | null;
+  desk_unsplit_refunded_cents: number | string | null;
   card_collected_cents: number | string | null;
   card_refunded_cents: number | string | null;
   card_order_refunded_cents: number | string | null;
@@ -56,8 +57,10 @@ export interface FormMoneyRow {
   deskRefundedCents: number;
   deskCashCents: number;
   deskCheckCents: number;
-  /** Desk net the ledger does not split by method: < 0 refunded another way, > 0 not split. */
-  deskUnsplitCents: number;
+  /** Desk receipts with no ledger row, so no method (paid before the ledger, group payment). */
+  deskUnsplitPaidCents: number;
+  /** Desk refunds with no ledger row: refunded another way. Positive. */
+  deskUnsplitRefundedCents: number;
   cardCollectedCents: number;
   cardRefundedCents: number;
   cardOrderRefundedCents: number;
@@ -66,11 +69,18 @@ export interface FormMoneyRow {
   outstandingCents: number;
 }
 
-/** bigint columns arrive as numbers or numeric strings; anything else is a broken read. */
-function cents(value: number | string | null | undefined, column: string): number {
-  if (value == null) return 0;
-  const n = typeof value === 'number' ? value : Number(value);
-  if (!Number.isFinite(n) || !Number.isInteger(n)) {
+/**
+ * Amounts arrive as integers (or integer strings). Anything else, missing or null included,
+ * is a broken read: it throws rather than print $0.
+ */
+function cents(value: unknown, column: string): number {
+  const n =
+    typeof value === 'number'
+      ? value
+      : typeof value === 'string' && value.trim() !== ''
+        ? Number(value)
+        : Number.NaN;
+  if (!Number.isInteger(n)) {
     throw new Error(`financial_report_forms returned a non-integer ${column}: ${String(value)}`);
   }
   return n;
@@ -92,7 +102,8 @@ export function toFormMoneyRow(raw: FinancialReportFormRowRaw): FormMoneyRow {
     deskRefundedCents: cents(raw.desk_refunded_cents, 'desk_refunded_cents'),
     deskCashCents: cents(raw.desk_cash_cents, 'desk_cash_cents'),
     deskCheckCents: cents(raw.desk_check_cents, 'desk_check_cents'),
-    deskUnsplitCents: cents(raw.desk_unsplit_cents, 'desk_unsplit_cents'),
+    deskUnsplitPaidCents: cents(raw.desk_unsplit_paid_cents, 'desk_unsplit_paid_cents'),
+    deskUnsplitRefundedCents: cents(raw.desk_unsplit_refunded_cents, 'desk_unsplit_refunded_cents'),
     cardCollectedCents: cents(raw.card_collected_cents, 'card_collected_cents'),
     cardRefundedCents: cents(raw.card_refunded_cents, 'card_refunded_cents'),
     cardOrderRefundedCents: cents(raw.card_order_refunded_cents, 'card_order_refunded_cents'),
@@ -174,6 +185,14 @@ const METHOD_ORDER: FormMoneyMethodKey[] = [
 ];
 
 /** Each form's net per method, in cents. "Marked paid online" carries no amount. */
+/**
+ * A row that is a form, or a card entry with no form. The row of Stripe refunds no form owns
+ * has neither: its money counts in every total, but it is not a form.
+ */
+function isForm(row: FormMoneyRow): boolean {
+  return row.formId !== null || row.entryId !== null;
+}
+
 function methodCents(row: FormMoneyRow): Partial<Record<FormMoneyMethodKey, number>> {
   const out: Partial<Record<FormMoneyMethodKey, number>> = {};
   if (row.deskCashCents !== 0) out.cash = row.deskCashCents;
@@ -182,8 +201,8 @@ function methodCents(row: FormMoneyRow): Partial<Record<FormMoneyMethodKey, numb
   if (row.cardCollectedCents !== 0 || row.cardRefundedCents !== 0) out.online = card;
   const unmatched = unmatchedStripeRefundCents(row);
   if (unmatched > 0) out.online_unmatched_refund = -unmatched;
-  if (row.deskUnsplitCents < 0) out.refunded_another_way = row.deskUnsplitCents;
-  if (row.deskUnsplitCents > 0) out.not_split = row.deskUnsplitCents;
+  if (row.deskUnsplitRefundedCents !== 0) out.refunded_another_way = -row.deskUnsplitRefundedCents;
+  if (row.deskUnsplitPaidCents !== 0) out.not_split = row.deskUnsplitPaidCents;
   return out;
 }
 
@@ -197,7 +216,7 @@ export function buildFormMoneyMethodBreakdown(rows: FormMoneyRow[]): FormMoneyMe
     for (const [key, value] of Object.entries(methodCents(row)) as [FormMoneyMethodKey, number][]) {
       const bucket = totals.get(key) ?? { cents: 0, forms: 0 };
       bucket.cents += value;
-      bucket.forms += 1;
+      if (isForm(row)) bucket.forms += 1;
       totals.set(key, bucket);
     }
     if (row.markedPaidOnline) {
@@ -232,7 +251,7 @@ export function buildFormMoneySummary(rows: FormMoneyRow[]): FormMoneySummary {
     outstanding += Math.max(0, row.outstandingCents);
   }
   return {
-    forms: rows.length,
+    forms: rows.filter(isForm).length,
     collected: collected / 100,
     refunded: refunded / 100,
     net: (collected - refunded) / 100,

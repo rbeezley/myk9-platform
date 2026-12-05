@@ -237,6 +237,7 @@ export function createPayoutsDisabledDeps(
         .from('club_stripe_accounts')
         .update({ payouts_enabled: false })
         .eq('stripe_account_id', stripeAccountId)
+        .eq('livemode', operator.livemode)
         .eq('payouts_enabled', true)
         .select('club_id');
       if (error) {

@@ -5,7 +5,7 @@
  * Real <Toaster/>, real Undo helper, real replica; only the network edges are stubbed.
  */
 import { Toaster, toast } from 'sonner';
-import { act, fireEvent, renderHook, screen } from '@testing-library/react';
+import { act, fireEvent, renderHook, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { render } from '@/test/utils/testUtils';
@@ -101,7 +101,24 @@ describe('Mark absent Undo held while a score is queued (MYK9-2773)', () => {
     await databaseManager.reset();
   });
 
-  it('keeps Undo under the pointer until the score lands, then keeps the score', async () => {
+  /**
+   * The toast's clock (an interval on `performance.now()`) and sonner's animation frames run on
+   * fake time from before Absent is pressed, so the clock is under test from its first tick. The
+   * replica's and sonner's timeouts stay real, so writes and unmounts happen as they would.
+   */
+  function useToastClockFakeTime() {
+    vi.useFakeTimers({
+      toFake: [
+        'setInterval',
+        'clearInterval',
+        'performance',
+        'requestAnimationFrame',
+        'cancelAnimationFrame',
+      ],
+    });
+  }
+
+  async function markJuniAbsent() {
     render(<Toaster />);
     const { result } = renderHook(() =>
       useMarkEntryAbsent({ classId: 'class-1', className: 'Exterior Excellent' })
@@ -109,24 +126,29 @@ describe('Mark absent Undo held while a score is queued (MYK9-2773)', () => {
     act(() => result.current.request(ENTRY));
     const undo = await screen.findByRole('button', { name: 'Undo' });
     expect((await h.table.getEntryById('entry-1'))?.resultStatus).toBe('absent');
+    return undo;
+  }
 
-    // Fake clocks only while she waits, so the replica's own timers run for real around it.
-    vi.useFakeTimers({
-      toFake: [
-        'setTimeout',
-        'clearTimeout',
-        'setInterval',
-        'clearInterval',
-        'Date',
-        'requestAnimationFrame',
-        'cancelAnimationFrame',
-      ],
-    });
+  it('closes Undo after the window when nobody points at it (control)', async () => {
+    useToastClockFakeTime();
+    const undo = await markJuniAbsent();
+
+    await waitOnTheToastWhileSyncing(STATUS_UNDO_WINDOW_MS + 500);
+
+    await waitFor(() => expect(undo).not.toBeInTheDocument());
+  });
+
+  it('keeps Undo under the pointer until the score lands, then keeps the score', async () => {
+    useToastClockFakeTime();
+    const undo = await markJuniAbsent();
     fireEvent.mouseEnter(undo.closest('[data-sonner-toaster]')!);
 
     // The phone is still offline: several windows' worth of waiting.
     await waitOnTheToastWhileSyncing(STATUS_UNDO_WINDOW_MS * 3);
+    // Real time for a closing toast to unmount (sonner's 200ms), had the hold failed.
+    await act(() => new Promise(resolve => setTimeout(resolve, 500)));
     expect(screen.getByRole('button', { name: 'Undo' })).toBe(undo);
+    expect(undo.closest('[data-sonner-toast]')).toHaveAttribute('data-removed', 'false');
 
     vi.useRealTimers();
 

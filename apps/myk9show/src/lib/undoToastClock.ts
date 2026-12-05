@@ -32,7 +32,7 @@ export function startUndoToastClock({
   onExpire: () => void;
 }): () => void {
   let remaining = windowMs;
-  let last = Date.now();
+  let last = performance.now();
   let stack: HTMLElement | null = null;
   let pointerOn = false;
   let stopped = false;
@@ -62,8 +62,13 @@ export function startUndoToastClock({
   };
 
   const tick = () => {
-    const now = Date.now();
-    const elapsed = now - last;
+    // A tick already queued when the clock stopped must not act on it.
+    if (stopped) return;
+    const now = performance.now();
+    // A gap much longer than a tick means the browser suspended the page (a backgrounded app, a
+    // locked device). She was away from the screen, not looking at Undo, so that gap is not hers
+    // to lose: count at most two ticks of it and give her the rest of the window on return.
+    const elapsed = Math.min(now - last, UNDO_CLOCK_TICK_MS * 2);
     last = now;
     const element =
       typeof document === 'undefined'

@@ -38,6 +38,13 @@ async function showOne(onUndo = vi.fn()) {
   return document.querySelector<HTMLElement>('[data-sonner-toaster]')!;
 }
 
+/** Undo is on screen and offered: not a toast sonner is still animating out. */
+async function expectUndoOffered() {
+  await settle();
+  const undo = screen.getByRole('button', { name: 'Undo' });
+  expect(undo.closest('[data-sonner-toast]')).toHaveAttribute('data-removed', 'false');
+}
+
 /** What the replication sync does after every good download: dismiss a notice that is not up. */
 async function syncCompletes() {
   act(() => {
@@ -57,6 +64,7 @@ describe('Undo toast hold (MYK9-2773)', () => {
         'Date',
         'requestAnimationFrame',
         'cancelAnimationFrame',
+        'performance',
       ],
     });
   });
@@ -81,7 +89,7 @@ describe('Undo toast hold (MYK9-2773)', () => {
     await advance(2000);
     await syncCompletes();
     await advance(STATUS_UNDO_WINDOW_MS * 4);
-    expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument();
+    await expectUndoOffered();
   });
 
   it('counts only the time she was away from it', async () => {
@@ -90,8 +98,8 @@ describe('Undo toast hold (MYK9-2773)', () => {
     fireEvent.mouseEnter(stack);
     await advance(60_000);
     fireEvent.mouseLeave(stack);
-    await advance(STATUS_UNDO_WINDOW_MS - 5000 - 500);
-    expect(screen.getByText(MESSAGE)).toBeInTheDocument();
+    await advance(STATUS_UNDO_WINDOW_MS - 5000 - 1000);
+    await expectUndoOffered();
     await advance(500);
     await settle();
     expect(screen.queryByText(MESSAGE)).not.toBeInTheDocument();
@@ -104,7 +112,7 @@ describe('Undo toast hold (MYK9-2773)', () => {
     });
     await syncCompletes();
     await advance(STATUS_UNDO_WINDOW_MS * 4);
-    expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument();
+    await expectUndoOffered();
   });
 
   it('runs Undo once when pressed after a long hold', async () => {

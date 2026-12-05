@@ -5,6 +5,7 @@ vi.mock('sonner', () => ({
 }));
 
 import { toast } from 'sonner';
+import { survivesPageChange } from '@/components/layout/toastScope';
 import { STATUS_UNDO_WINDOW_MS, showUndoToast } from './undoToast';
 
 describe('showUndoToast', () => {
@@ -40,6 +41,18 @@ describe('showUndoToast', () => {
     showUndoToast({ message: 'x', onUndo: vi.fn() });
     const options = vi.mocked(toast.success).mock.calls[0]?.[1] as { duration?: number };
     expect(options.duration).toBe(Infinity);
+  });
+
+  // A no-timer toast escapes AppToaster's page-change sweep unless its id is page-scoped. An
+  // Undo belongs to the page that raised it, so it must still be swept (MYK9-2773 review).
+  it('is still cleared by a page change', () => {
+    showUndoToast({ message: 'x', onUndo: vi.fn() });
+    const options = vi.mocked(toast.success).mock.calls[0]?.[1] as {
+      id?: string;
+      duration?: number;
+    };
+    expect(options.id).toMatch(/^page:undo-/);
+    expect(survivesPageChange({ id: options.id ?? '', duration: options.duration })).toBe(false);
   });
 
   it('closes after the shared window by default, never sonner default', () => {

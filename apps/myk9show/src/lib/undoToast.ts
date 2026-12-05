@@ -1,5 +1,7 @@
 import { toast } from 'sonner';
 
+import { PAGE_SCOPED_TOAST_ID_PREFIX } from '@/components/layout/toastScope';
+
 import { startUndoToastClock } from './undoToastClock';
 
 /** How long every day-of Undo is offered before it closes itself (owner decision, MYK9-2062). */
@@ -55,9 +57,13 @@ export function showUndoToast({
     onStood?.();
   };
   // The window runs on our own clock, not sonner's, so resting the pointer on Undo holds it
-  // however the rest of the page uses toasts (MYK9-2773). Sonner is told never to close it.
-  const toastClass = `myk9-undo-toast-${Math.random().toString(36).slice(2)}`;
+  // however the rest of the page uses toasts (MYK9-2773). Sonner is told never to close it, and
+  // the `page:` id keeps it in AppToaster's page-change sweep, which a no-timer toast otherwise
+  // escapes: an Undo still belongs to the page that raised it.
+  const key = Math.random().toString(36).slice(2);
+  const toastClass = `myk9-undo-toast-${key}`;
   const id = toast.success(message, {
+    id: `${PAGE_SCOPED_TOAST_ID_PREFIX}undo-${key}`,
     action: {
       label: undoLabel,
       onClick: () => {

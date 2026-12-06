@@ -1,4 +1,5 @@
 import React, { useRef } from 'react';
+import { Link } from 'react-router-dom';
 import { Badge } from '@/components/ui/badge';
 import { formatDateRange } from '@/utils/date-format';
 import type { HeroParent } from '@/components/common/DetailHero';
@@ -13,12 +14,19 @@ interface ShowHeaderProps {
   startDate?: string | undefined;
   endDate?: string | undefined;
   parent?: HeroParent | undefined;
+  /**
+   * Render the host club as a link when the viewer may follow it (the exhibitor's header, MYK9-930).
+   * The secretary's stays plain text: a link needs a 44px target, which her one line has no room for.
+   */
+  linkParent?: boolean;
   /** `null` while entry counts are unavailable, so no false zero shows. */
   entryCount: number | null;
   /** The device line (offline copy), live status and presence. */
   controls: React.ReactNode;
   /** The show's one status line (status, plus a publishing nudge), under the name. */
   status?: React.ReactNode;
+  /** Let the name wrap on every width, so a long name is readable on a phone (no hover there). */
+  wrapName?: boolean;
 }
 
 /**
@@ -35,9 +43,11 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
   startDate,
   endDate,
   parent,
+  linkParent = false,
   entryCount,
   controls,
   status,
+  wrapName = false,
 }) => {
   const headerRef = useRef<HTMLDivElement>(null);
   usePublishedHeightVar(headerRef, SHOW_HEADER_HEIGHT_VAR);
@@ -52,6 +62,7 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
   return (
     <div
       ref={headerRef}
+      data-testid="show-header"
       className={cn(
         // Phones: the name (one line, truncated) and facts on top, the device line and presence on one
         // row under them, so Show Desk starts in the top half of a 375x812 screen (MYK9-1729). From lg
@@ -66,14 +77,30 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
         <div className="flex min-w-0 items-center gap-2">
           <h1
             title={name}
-            className="min-w-0 truncate text-lg font-semibold leading-tight sm:overflow-visible sm:whitespace-normal lg:overflow-hidden lg:whitespace-nowrap"
+            className={cn(
+              'min-w-0 text-lg font-semibold leading-tight',
+              wrapName
+                ? 'break-words'
+                : 'truncate sm:overflow-visible sm:whitespace-normal lg:overflow-hidden lg:whitespace-nowrap'
+            )}
           >
             {name}
           </h1>
           {organization && <Badge variant="default">{organization}</Badge>}
         </div>
         <p className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-          {parent && <span>{parent.label}</span>}
+          {parent &&
+            (linkParent && parent.href ? (
+              // 44x44 at every width (docs/INTENT.md).
+              <Link
+                to={parent.href}
+                className="inline-flex min-h-11 min-w-11 items-center rounded-sm underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {parent.label}
+              </Link>
+            ) : (
+              <span>{parent.label}</span>
+            ))}
           {facts.map(fact => (
             <span key={fact}>{fact}</span>
           ))}

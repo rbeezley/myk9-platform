@@ -477,7 +477,7 @@ Per dog, record the result (Q, NQ, ABS, EX or DQ), the search time, and any faul
 
 ## 23 · Post results to exhibitors
 
-> **Watch:** [How to post results to exhibitors (1 min 42 s)](https://youtu.be/INYaO2cTmgw)
+> **Watch:** [How to post results to exhibitors (1 min 26 s)](https://youtu.be/54jdeJxkvvI)
 
 **Show Desk → click the class.** A class is posted where it was run. Once every dog is scored and the class is marked complete, its scores show in the panel with the question "Do the scores match the judge's sheets?":
 

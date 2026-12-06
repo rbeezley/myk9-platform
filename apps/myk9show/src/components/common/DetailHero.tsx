@@ -1,6 +1,7 @@
 import type { Ref } from 'react';
 import { Link } from 'react-router-dom';
 import { cn } from '@/lib/utils';
+import { badgeStyles } from './heroBadgeStyles';
 
 interface MetadataItem {
   label: string;
@@ -56,13 +57,6 @@ interface DetailHeroProps {
   footer?: React.ReactNode;
   className?: string;
 }
-
-const badgeStyles: Record<string, string> = {
-  success: 'bg-success/10 text-success border-success/20',
-  warning: 'bg-warning/10 text-warning border-warning/20',
-  destructive: 'bg-destructive/10 text-destructive border-destructive/20',
-  default: 'bg-muted text-muted-foreground border-border',
-};
 
 export function DetailHero({
   eyebrow,

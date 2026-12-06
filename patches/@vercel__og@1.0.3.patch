@@ -1,0 +1,18 @@
+diff --git a/dist/index.edge.js b/dist/index.edge.js
+index ee0cd4fd75bc5f00135de3170a98fce4134a2fc8..a9981caf0b67c1420e47f2529f396251f24cb3cb 100644
+--- a/dist/index.edge.js
++++ b/dist/index.edge.js
+@@ -15022,13 +15022,7 @@ var opentype = /* @__PURE__ */ Object.freeze({
+ var opentype_module_default = opentype;
+ 
+ // node_modules/.pnpm/fflate@0.7.3/node_modules/fflate/esm/index.mjs
+-import { createRequire } from "module";
+-var require2 = createRequire("/");
+ var Worker;
+-try {
+-  Worker = require2("worker_threads").Worker;
+-} catch (e) {
+-}
+ var u82 = Uint8Array;
+ var u162 = Uint16Array;
+ var u322 = Uint32Array;

@@ -93,7 +93,7 @@ describe('one place in line for one dog (MYK9-2092)', () => {
   it("the exhibitor's dog page shows the server's run_position as it is", () => {
     const [dog] = buildExhibitorDogs([
       {
-        armband: 2,
+        armband: '2',
         call_name: 'Me',
         breed: 'Beagle',
         handler_name: 'H',
@@ -129,7 +129,7 @@ describe('one place in line for one dog (MYK9-2092)', () => {
 
   it("the exhibitor's dog page makes no place claim before the trial day", () => {
     const base = {
-      armband: 2,
+      armband: '2',
       call_name: 'Me',
       breed: 'Beagle',
       handler_name: 'H',

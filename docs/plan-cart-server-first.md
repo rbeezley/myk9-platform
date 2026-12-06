@@ -130,10 +130,10 @@ Non-goals: no change to fee rules, the service fee, spot holds, the wizard's flo
 Stripe page, or what the exhibitor sees in a cart that is not being edited quickly. No
 per-cart write queue.
 
-## Decision for the owner
+## Owner decision
 
-**D1. What the cart row says the fee and total are before Pay.** Recommended: **blank
-(NULL) until Pay**. The database knows the subtotal for certain; the service fee depends on
+**D1. What the cart row says the fee and total are before Pay.** Decided 2026-12-06
+(Richard): **blank (NULL) until Pay**. The database knows the subtotal for certain; the service fee depends on
 `platform_settings` and is computed in one place, the checkout function, which writes it
 when it opens the Stripe page. Nothing shown to an exhibitor reads the stored fee today (the
 cart page uses the live rate), and the stored fee is already wrong whenever the live rate is

@@ -241,6 +241,9 @@ async function triggerAuth(session: Session | null) {
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
+/** What `makeConflictSnapshot` shows: the token a choice on its notice must carry. */
+const SHOWN_TOKEN = { localVersion: 2, detectedAt: 0, remoteServerVersion: 7 };
+
 function makeConflictSnapshot(tableName: string) {
   return {
     tableName,
@@ -427,6 +430,7 @@ describe('ReplicationSyncProvider: the conflict notice (MYK9-1995)', () => {
 
   it('tells the header a choice was saved, after the resolve lands', async () => {
     renderProvider();
+    render(<Toaster />);
     const settled = vi.fn();
     window.addEventListener('replication:conflict-settled', settled);
     try {
@@ -435,14 +439,9 @@ describe('ReplicationSyncProvider: the conflict notice (MYK9-1995)', () => {
           new CustomEvent('replication:conflict', { detail: makeConflictSnapshot('unknown') })
         );
       });
-      const options = vi.mocked(toast.warning).mock.calls.at(-1)?.[1];
+      const keep = await screen.findByRole('button', { name: 'Keep my change' });
       await act(async () => {
-        const cancel = options?.cancel;
-        if (cancel && typeof cancel === 'object' && 'onClick' in cancel) {
-          cancel.onClick({} as never);
-        }
-      });
-      await act(async () => {
+        keep.click();
         await new Promise(resolve => setTimeout(resolve, 0));
       });
       expect(settled).toHaveBeenCalledTimes(1);
@@ -492,7 +491,10 @@ describe('ReplicationSyncProvider: answering a class-status conflict (MYK9-1993)
     await showClassConflict();
     await click('Keep my change');
 
-    expect(hoisted.resolveClassConflict).toHaveBeenCalledWith('row-1', 'keep-local');
+    // MYK9-2357: the choice names the prompt it answers.
+    expect(hoisted.resolveClassConflict).toHaveBeenCalledWith('row-1', 'keep-local', {
+      expected: SHOWN_TOKEN,
+    });
     await waitFor(() =>
       expect(mutationManager.sendRowNow).toHaveBeenCalledWith('classes', 'row-1')
     );
@@ -538,19 +540,62 @@ describe('ReplicationSyncProvider: answering a class-status conflict (MYK9-1993)
     expect(mutationManager.discardFailedMutation).toHaveBeenCalledWith('m1');
   });
 
-  it('Keep the other change drops the queued write before showing the server copy', async () => {
-    const order: string[] = [];
-    vi.mocked(mutationManager.discardPendingMutationsForRow).mockImplementation(async () => {
-      order.push('discard');
+  it('Keep the other change is one step: nothing is discarded before the choice is saved', async () => {
+    hoisted.resolveClassConflict.mockResolvedValue(true);
+    await showClassConflict();
+    await click('Keep the other change');
+
+    expect(hoisted.resolveClassConflict).toHaveBeenCalledWith('row-1', 'take-remote', {
+      expected: SHOWN_TOKEN,
     });
-    hoisted.resolveClassConflict.mockImplementation(async (_id: string, choice: string) => {
-      order.push(choice);
+    expect(mutationManager.discardPendingMutationsForRow).not.toHaveBeenCalled();
+    expect(mutationManager.sendRowNow).not.toHaveBeenCalled();
+    expect(toast.dismiss).toHaveBeenCalledWith('conflict:classes:row-1');
+  });
+
+  it('a choice refused because the row changed shows the current prompt, still answerable (MYK9-2357)', async () => {
+    const edited = {
+      ...makeConflictSnapshot('classes'),
+      localData: { id: 'row-1', status: 'completed' },
+      localVersion: 3,
+    };
+    hoisted.resolveClassConflict.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    conflictSpies.classes.mockReset().mockResolvedValue([edited]);
+    await showClassConflict();
+    await click('Keep my change');
+
+    expect(
+      await screen.findByText(
+        'That changed again while you were choosing, so nothing was saved. Please choose again.'
+      )
+    ).toBeInTheDocument();
+    expect(mutationManager.sendRowNow).not.toHaveBeenCalled();
+    expect(toast.dismiss).not.toHaveBeenCalledWith('conflict:classes:row-1');
+    // The notice stayed, now for the current row, and answers for it.
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Keep my change' })).toBeEnabled()
+    );
+    await click('Keep my change');
+    expect(hoisted.resolveClassConflict).toHaveBeenLastCalledWith('row-1', 'keep-local', {
+      expected: { localVersion: 3, detectedAt: 0, remoteServerVersion: 7 },
+    });
+    await waitFor(() =>
+      expect(mutationManager.sendRowNow).toHaveBeenCalledWith('classes', 'row-1')
+    );
+  });
+
+  it('a newer prompt that arrives while a choice is saved stays open (MYK9-2357)', async () => {
+    const replacement = { ...makeConflictSnapshot('classes'), detectedAt: 5 };
+    hoisted.resolveClassConflict.mockImplementation(async () => {
+      window.dispatchEvent(new CustomEvent('replication:conflict', { detail: replacement }));
       return true;
     });
     await showClassConflict();
     await click('Keep the other change');
 
-    await waitFor(() => expect(order).toEqual(['discard', 'take-remote']));
-    expect(mutationManager.sendRowNow).not.toHaveBeenCalled();
+    expect(toast.dismiss).not.toHaveBeenCalledWith('conflict:classes:row-1');
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Keep the other change' })).toBeEnabled()
+    );
   });
 });

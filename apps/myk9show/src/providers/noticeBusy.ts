@@ -6,7 +6,7 @@
  * Discard is off only while a Discard runs.
  */
 type RunningAction = {
-  kind: 'tryAgain' | 'discard';
+  kind: 'tryAgain' | 'discard' | 'choice';
   cancel: AbortController;
   settled: Promise<void>;
 };
@@ -62,15 +62,22 @@ export async function runDiscard(noticeId: string, work: () => Promise<void>): P
   await run(noticeId, 'discard', pending?.settled, () => work());
 }
 
+/** Run a conflict notice's choice (MYK9-2357); both buttons are off until it settles. */
+export async function runChoice(noticeId: string, work: () => Promise<void>): Promise<void> {
+  if (running.has(noticeId)) return;
+  await run(noticeId, 'choice', undefined, () => work());
+}
+
 export function subscribeNoticeBusy(listener: () => void): () => void {
   busyListeners.add(listener);
   return () => busyListeners.delete(listener);
 }
 
-/** Whether the notice's Try again (`action`) or Discard (`cancel`) button is off. */
+/** Whether the notice's `action` (Try again) or `cancel` (Discard) button is off; a conflict
+ *  choice turns both off. */
 export function isNoticeBusy(noticeId: string | undefined, kind: 'action' | 'cancel'): boolean {
   if (noticeId === undefined) return false;
   const current = running.get(noticeId);
   if (!current) return false;
-  return kind === 'action' || current.kind === 'discard';
+  return kind === 'action' || current.kind !== 'tryAgain';
 }

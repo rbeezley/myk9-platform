@@ -10,12 +10,13 @@ import * as mutationOwner from './mutation-owner';
 import { getMutationQueueCapacity, QUEUE_MAX_SIZE } from './mutation-queue-capacity';
 import { classifyMutationFailure } from './mutation-retry';
 import { createUplinkProbe } from './uplink-probe';
+import { readQueuedWithRow } from './readQueuedWithRow';
 import * as rowSync from './mutation-row-sync';
 import type { InFlightWriteRegistry } from './inflight-written-base';
 import type { WrittenFieldOverlayRegistry } from './mutation-written-overlay';
 import * as uploadEvents from './mutation-upload-events';
 import { markPerf, measurePerf } from './perf';
-import type { PendingMutation, ReplicatedRow, SyncResult, UploadedMutation } from './types';
+import type { PendingMutation, SyncResult, UploadedMutation } from './types';
 import type { MutationQueueStore } from './MutationQueueStore';
 import type { MutationUploadAuthContext } from './mutation-manager-options';
 
@@ -282,8 +283,11 @@ export class MutationUploadRunner {
           continue;
         }
 
-        const queuedMutation = (await db.get(REPLICATION_STORES.PENDING_MUTATIONS, mutation.id)) as
-          PendingMutation | undefined;
+        // One transaction for both, so a conflict choice is seen wholly or not at all (MYK9-2357).
+        const { mutation: queuedMutation, row: replicatedRow } = await readQueuedWithRow(
+          db,
+          mutation.id
+        );
         if (!queuedMutation) {
           skipped.vanished++;
           continue;
@@ -293,10 +297,6 @@ export class MutationUploadRunner {
         // be immediately OCC-rejected (noisy retry loop) or, if OCC were somehow
         // bypassed, silently overwrite the remote value the user just accepted via
         // "Take theirs". The mutation stays in the queue until the user resolves.
-        const replicatedRow = (await db.get(REPLICATION_STORES.REPLICATED_TABLES, [
-          queuedMutation.tableName,
-          String(queuedMutation.rowId),
-        ])) as ReplicatedRow<unknown> | undefined;
         if (replicatedRow?.syncStatus === 'conflict') {
           skipped.conflict++;
           blockedDependencyIds.add(queuedMutation.id);

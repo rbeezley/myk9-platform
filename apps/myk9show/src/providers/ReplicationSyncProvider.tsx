@@ -35,9 +35,8 @@ import {
   type UploadCompleteEventDetail,
 } from '@myk9/replication';
 import { toast } from 'sonner';
-import { keepMyChange, keepOtherChange } from './conflictChoices';
+import { showConflictNotice } from './conflictNotice';
 import { showFailedWriteNotice } from './failedWriteNotice';
-import { CONFLICT_SETTLED_EVENT } from '@/features/replication-conflicts/conflictEvents';
 import { showConflictSurfacingEnabled } from '@/features/show-presence/conflictSurfacingFlag';
 import { features } from '@/config/features';
 import { supabase } from '@/services/database/supabaseClient';
@@ -74,13 +73,6 @@ import {
 } from './replicationSyncFormatters';
 import { markOnline } from './syncCadence';
 import { useSyncPassScheduler } from './useSyncPassScheduler';
-import {
-  CONFLICT_KEEP_LOCAL_LABEL,
-  CONFLICT_TAKE_REMOTE_LABEL,
-  CONFLICT_TOAST_DESCRIPTION,
-  CONFLICT_TOAST_TITLE,
-} from '@/lib/offlineCopy';
-import { entryConflictCopy } from '@/lib/entryConflictCopy';
 import { useDiscardRevertCacheSync } from './useDiscardRevertCacheSync';
 import { useRegistrationsReplicaCacheSync } from './useRegistrationsReplicaCacheSync';
 import {
@@ -122,9 +114,6 @@ interface ReplicationSyncProviderProps {
   /** Whether to sync when coming back online */
   syncOnReconnect?: boolean;
 }
-
-// The header's count of held conflicts re-reads after the saved choice, not before it lands.
-const announceConflictSettled = () => window.dispatchEvent(new CustomEvent(CONFLICT_SETTLED_EVENT));
 
 // All replicated tables with their names
 export const REPLICATED_TABLES = [
@@ -886,72 +875,11 @@ export const ReplicationSyncProvider: React.FC<ReplicationSyncProviderProps> = (
   // The toast ID deduplicates re-fires from repeated sync cycles on the same row.
   useEffect(() => {
     const handleConflict = (event: Event) => {
-      const detail = (event as CustomEvent<ReplicationConflictEventDetail>).detail;
-      const conflictId = `conflict:${detail.tableName}:${detail.rowId}`;
-
-      logger.warn('Replication conflict detected', 'replication', {
-        tableName: detail.tableName,
-        rowId: detail.rowId,
-        fields: detail.fields,
-      });
-
-      const tableConfig = REPLICATED_TABLES.find(t => t.name === detail.tableName);
-      const anyTable = tableConfig?.table as ReplicatedTable<{ id: string }> | undefined;
-
-      // MYK9-2010: a dog's conflict names the dog and shows both scores on the notice and buttons.
-      const copy =
-        detail.tableName === 'entries'
-          ? entryConflictCopy(
-              (detail.localData ?? {}) as Record<string, unknown>,
-              (detail.remoteData ?? {}) as Record<string, unknown>,
-              detail.fields
-            )
-          : {
-              title: CONFLICT_TOAST_TITLE,
-              description: CONFLICT_TOAST_DESCRIPTION,
-              takeRemoteLabel: CONFLICT_TAKE_REMOTE_LABEL,
-              keepLocalLabel: CONFLICT_KEEP_LOCAL_LABEL,
-            };
-
-      toast.warning(copy.title, {
-        id: conflictId,
-        // INTENT: Conflict toasts persist until the user makes an explicit choice.
-        // See docs/plan-show-presence.md §7 conflict-state lifecycle.
-        duration: Infinity,
-        description: copy.description,
-        action: {
-          label: copy.takeRemoteLabel,
-          onClick: () => {
-            // Drop the queued write, then show the server's copy (conflictChoices.ts).
-            toast.dismiss(conflictId);
-            if (!anyTable) {
-              announceConflictSettled();
-              return;
-            }
-            void keepOtherChange(anyTable, mutationManager, detail.tableName, detail.rowId)
-              .catch(err => {
-                // Nothing was released: ask again rather than leave the rows different.
-                logger.warn('Keep the other change failed', 'replication', { err });
-                window.dispatchEvent(new CustomEvent('replication:conflict', { detail }));
-              })
-              .finally(announceConflictSettled);
-          },
-        },
-        cancel: {
-          label: copy.keepLocalLabel,
-          onClick: () => {
-            // MYK9-1993: send the kept write now, not at the next poll (conflictChoices.ts).
-            toast.dismiss(conflictId);
-            if (!anyTable) {
-              announceConflictSettled();
-              return;
-            }
-            // A refusal gets the queue's own "could not be sent" notice (handleSyncFailed).
-            void keepMyChange(anyTable, mutationManager, detail.tableName, detail.rowId)
-              .catch(err => logger.warn('Keep my change failed', 'replication', { err }))
-              .finally(announceConflictSettled);
-          },
-        },
+      showConflictNotice((event as CustomEvent<ReplicationConflictEventDetail>).detail, {
+        tableFor: name =>
+          REPLICATED_TABLES.find(t => t.name === name)?.table as
+            ReplicatedTable<{ id: string }> | undefined,
+        queue: mutationManager,
       });
     };
 

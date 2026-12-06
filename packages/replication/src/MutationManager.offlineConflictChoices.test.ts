@@ -219,15 +219,16 @@ describe('conflict choices offline past session expiry (MYK9-2337)', () => {
     expect(await manager.getFailedMutations()).toEqual([]);
   });
 
-  it('a failed reconcile leaves the conflict snapshot and the queued write untouched', async () => {
+  it('a failed choice leaves the conflict snapshot and the queued write untouched', async () => {
     const before = (await queued())[0];
-    vi.spyOn(manager, 'reconcilePendingMutationsForRow').mockRejectedValueOnce(
-      new Error('queue unavailable')
-    );
+    // A throw while the choice is written aborts its one transaction (MYK9-2357).
+    const rebuildUpdatePayload = () => {
+      throw new Error('queue unavailable');
+    };
 
-    await expect(table.resolveReplicationConflict('c1', 'keep-local')).rejects.toThrow(
-      'queue unavailable'
-    );
+    await expect(
+      table.resolveReplicationConflict('c1', 'keep-local', { rebuildUpdatePayload })
+    ).rejects.toThrow('queue unavailable');
 
     const row = await deviceRow();
     expect(row.syncStatus).toBe('conflict');

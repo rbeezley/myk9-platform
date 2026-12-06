@@ -25,3 +25,6 @@ export const CONFLICT_TOAST_DESCRIPTION =
   'Choose which change to keep. The other one is thrown away.';
 export const CONFLICT_TAKE_REMOTE_LABEL = 'Keep the other change';
 export const CONFLICT_KEEP_LOCAL_LABEL = 'Keep my change';
+/** A choice refused because the row changed while the person chose (MYK9-2357). */
+export const CONFLICT_CHANGED_WHILE_CHOOSING =
+  'That changed again while you were choosing, so nothing was saved. Please choose again.';

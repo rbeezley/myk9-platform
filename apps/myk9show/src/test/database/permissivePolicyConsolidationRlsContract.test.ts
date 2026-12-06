@@ -218,6 +218,15 @@ const reviewedLaterPolicyDdl: Readonly<Record<string, string>> = {
     'once per statement. The visible rows are pinned by its behavioral SQL test. ' +
     'judge_assignments_anon_select, every write policy, and every other table are untouched, ' +
     'with no new function or grant change. It also rewrites the body of entry_enrollment_select_show_ids() in place (same set, driven by the caller own role rows, not a scan of every show), so the consolidation counts this test pins are unaffected.',
+  '20261206224300_myk9_2333_volunteer_rows_same_show.sql':
+    'MYK9-2333. From this inventory it touches volunteer_class_assignments ' +
+    '(volunteer_class_assignments_manage_insert/update) only. Drops and recreates both with the ' +
+    'same names, the same INSERT/UPDATE commands and the same TO authenticated role; the ' +
+    'existing can_manage_show(volunteer_show_id(volunteer_id)) arm is kept verbatim and ANDed ' +
+    "with an EXISTS over classes/trials that the class is in the volunteer's show. Narrowing " +
+    'only. The manage_delete and select policies, volunteers and volunteer_general_assignments ' +
+    'are untouched, and there is no grant or RLS-mode change, so the consolidation counts and ' +
+    'overlap groups this test pins are unaffected. Pinned by its behavioral SQL test.',
 };
 
 const tableCases: TableCase[] = [

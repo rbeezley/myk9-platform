@@ -78,6 +78,8 @@ REPO="${MYK9_PR_REPO:-rbeezley/myk9-platform}"
 RULESET_NAME="${MYK9_PR_RULESET:-main-required-checks}"
 # shellcheck source=scripts/qa/watch-pr-checks-mergeable.sh
 . "$(dirname "${BASH_SOURCE[0]}")/watch-pr-checks-mergeable.sh"
+# shellcheck source=scripts/qa/watch-pr-checks-timeout.sh
+. "$(dirname "${BASH_SOURCE[0]}")/watch-pr-checks-timeout.sh"
 
 # Classification is an ALLOWLIST OF PASSING, not a denylist of failing.
 #
@@ -195,7 +197,7 @@ JQ_REST_ROLLUP='
       ([$checks[]
         | {name, status: ((.status // "") | ascii_upcase),
            conclusion: ((.conclusion // "") | ascii_upcase),
-           startedAt: (.started_at // ""), detailsUrl: (.details_url // .html_url // "")}
+           startedAt: (.started_at // ""), completedAt: (.completed_at // ""), detailsUrl: (.details_url // .html_url // "")}
         | .workflowName = ($wf[(.detailsUrl | capture("/runs/(?<n>[0-9]+)")? | .n) // ""] // "")]
        + [$statuses[] | {context, state: ((.state // "") | ascii_upcase), createdAt: (.created_at // "")}])}
 '
@@ -355,6 +357,7 @@ self_test() {
   [ "$got" = "Docs" ] || { echo "SELF-TEST FAIL [outstanding]: expected 'Docs', got '$got'"; ok=1; }
 
   extra_self_test "$req" || ok=1  # mergeable classifier + REST fixtures (watch-pr-checks-mergeable.sh)
+  timeout_self_test || ok=1       # "timed out" label fixtures (watch-pr-checks-timeout.sh)
 
   # 20. The Vercel quota note applies only when every failure is a Vercel one.
   preview_note_applies "Vercel - app, Vercel - docs" || { echo "SELF-TEST FAIL [note-vercel]"; ok=1; }
@@ -429,7 +432,7 @@ gh_pages() {
 # filter keeps only the fields JQ_REST_ROLLUP reads.
 fetch_rollup() {
   local checks statuses runs
-  checks=$(gh_pages "repos/$REPO/commits/$1/check-runs?filter=all" '.check_runs[] | {name, status, conclusion, started_at, details_url, html_url}') || return 1
+  checks=$(gh_pages "repos/$REPO/commits/$1/check-runs?filter=all" '.check_runs[] | {name, status, conclusion, started_at, completed_at, details_url, html_url}') || return 1
   statuses=$(gh_pages "repos/$REPO/commits/$1/status" '.statuses[] | {context, state, created_at}') || return 1
   runs=$(gh_pages "repos/$REPO/actions/runs?head_sha=$1" '.workflow_runs[] | {id, name}') || return 1
   rest_rollup "$checks" "$statuses" "$runs"
@@ -520,10 +523,12 @@ while :; do
       # Report the moment it answers. Nothing is learned by waiting out the rest
       # of a fan-out for a verdict already decided.
       echo "REQUIRED CHECK FAILED on $PINNED: ${RESULT#required-failed:}"
+      timeout_notes "$RESPONSE" "$(job_limits)"
       exit 1
       ;;
     preview-failed:*)
       echo "REQUIRED CHECKS GREEN, non-required failed on $PINNED: ${RESULT#preview-failed:}"
+      timeout_notes "$RESPONSE" "$(job_limits)"
       if preview_note_applies "${RESULT#preview-failed:}"; then
         echo "Vercel previews are deliberately not required (AGENTS.md § Vercel Hobby quota"
         echo "/ preview deploy discipline). Non-blocking IF this is the daily deployment"

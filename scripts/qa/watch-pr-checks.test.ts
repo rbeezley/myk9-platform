@@ -8,6 +8,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 const repositoryRoot = resolve(import.meta.dirname, '../..');
 const watcher = resolve(repositoryRoot, 'scripts/qa/watch-pr-checks.sh');
 const helper = resolve(repositoryRoot, 'scripts/qa/watch-pr-checks-mergeable.sh');
+const timeoutHelper = resolve(repositoryRoot, 'scripts/qa/watch-pr-checks-timeout.sh');
 const source = readFileSync(watcher, 'utf8');
 
 const scratchDirs: string[] = [];
@@ -26,6 +27,7 @@ function runMutated(replace: string, withText: string) {
   scratchDirs.push(dir);
   const copy = join(dir, 'watch-pr-checks.sh');
   copyFileSync(helper, join(dir, 'watch-pr-checks-mergeable.sh'));
+  copyFileSync(timeoutHelper, join(dir, 'watch-pr-checks-timeout.sh'));
   writeFileSync(copy, source.replace(replace, withText));
   chmodSync(copy, 0o755);
 
@@ -46,7 +48,12 @@ function verdict(rollup: unknown, required: string[]) {
   return spawnSync('bash', ['-c', shim], { encoding: 'utf8' }).stdout.trim();
 }
 
-type CheckRun = { name: string; conclusion: string | null };
+type CheckRun = {
+  name: string;
+  conclusion: string | null;
+  startedAt?: string;
+  completedAt?: string;
+};
 type Status = { context: string; state: string };
 
 /**
@@ -75,7 +82,8 @@ function restStub(
     name: run.name,
     status: run.conclusion === null ? 'in_progress' : 'completed',
     conclusion: run.conclusion,
-    started_at: '2026-10-25T19:00:00Z',
+    started_at: run.startedAt ?? '2026-10-25T19:00:00Z',
+    completed_at: run.completedAt ?? null,
     details_url: `https://github.com/o/r/actions/runs/100/job/${index + 1}`,
     ...(pad ? { output: { text: 'x'.repeat(pad) } } : {}),
   }));
@@ -265,6 +273,31 @@ describe('watch-pr-checks harness', () => {
     expect(calls.every(call => call.startsWith('api ') && !call.includes('graphql'))).toBe(true);
     expect(calls.some(call => call.includes('/pulls/2053'))).toBe(true);
     expect(calls.some(call => call.includes('/commits/deadbeef/check-runs?filter=all'))).toBe(true);
+  });
+
+  // MYK9-2799: GitHub records a job that hits its own timeout-minutes as `cancelled`.
+  // `Quality Checks` carries a 15-minute limit in ci.yml; the watcher reads it from the
+  // workflow file. The exit code is 1 either way: only the explanation differs.
+  it.each([
+    ['ran its full limit', '2026-10-25T19:15:00Z', 'Quality Checks: timed out at 15 minutes'],
+    [
+      'was cancelled early',
+      '2026-10-25T19:03:00Z',
+      'Quality Checks: cancelled after 3m0s of its 15-minute limit',
+    ],
+  ])('labels a cancelled job that %s', (_label, completedAt, note) => {
+    const { dir } = restStub(
+      [
+        { name: 'Quality Checks', conclusion: 'cancelled', completedAt },
+        { name: 'Test', conclusion: 'success' },
+        { name: 'A11y smoke', conclusion: 'success' },
+        { name: 'E2E PR Smoke', conclusion: 'success' },
+      ],
+      []
+    );
+    const result = pollOnce(dir);
+    expect(result.status, result.stdout + result.stderr).toBe(1);
+    expect(result.stdout).toContain(note);
   });
 
   // Codex, review of #3272: passing a whole REST page to `jq --argjson` dies with

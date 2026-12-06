@@ -18,6 +18,8 @@ import {
 import { acquireShowMoneyLock } from '../_shared/showMoneyLock.ts';
 import { decideRefundStampGuard, entryHasRefundStamp } from '../_shared/entryRefundStampGuard.ts';
 import { stepUpRefusal } from '../_shared/stepUpReauth.ts';
+import { corsHeaders as buildCorsHeaders, MYK9SHOW_ORIGINS } from '../_shared/http/cors.ts';
+import { corsResponse, readJsonBody } from '../_shared/http/requestHelpers.ts';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
 const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -33,41 +35,6 @@ const stripe = new Stripe(stripeSecret, {
   appInfo: { name: 'myK9Show', version: '1.0.0' },
 });
 
-// CORS configuration — same origins as the other stripe functions
-const ALLOWED_ORIGINS = [
-  'https://myk9show.com',
-  'https://www.myk9show.com',
-  'https://app.myk9show.com',
-  'https://myk9-platform-myk9show.vercel.app',
-  'http://localhost:5173',
-  'http://localhost:5174',
-  'http://127.0.0.1:5173',
-];
-
-function getCorsHeaders(requestOrigin: string | null): Record<string, string> {
-  const origin =
-    requestOrigin && ALLOWED_ORIGINS.includes(requestOrigin) ? requestOrigin : ALLOWED_ORIGINS[0];
-  return {
-    'Access-Control-Allow-Origin': origin,
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  };
-}
-
-function corsResponse(
-  corsHeaders: Record<string, string>,
-  body: string | object | null,
-  status = 200
-) {
-  if (status === 204) {
-    return new Response(null, { status, headers: corsHeaders });
-  }
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-  });
-}
-
 interface RefundRequest {
   entry_id: string;
   /** Omitted = full refund of the entry fee. */
@@ -78,7 +45,7 @@ interface RefundRequest {
 }
 
 Deno.serve(async req => {
-  const corsHeaders = getCorsHeaders(req.headers.get('origin'));
+  const corsHeaders = buildCorsHeaders(req, MYK9SHOW_ORIGINS);
 
   try {
     if (req.method === 'OPTIONS') {
@@ -103,7 +70,9 @@ Deno.serve(async req => {
       return corsResponse(corsHeaders, { error: 'Authentication failed' }, 401);
     }
 
-    const body: RefundRequest = await req.json();
+    const parsed = await readJsonBody<RefundRequest>(req, corsHeaders);
+    if (!parsed.ok) return parsed.response;
+    const body = parsed.body;
     const { entry_id, amount_cents, notes } = body;
     if (!entry_id) {
       return corsResponse(corsHeaders, { error: 'Missing required parameter: entry_id' }, 400);

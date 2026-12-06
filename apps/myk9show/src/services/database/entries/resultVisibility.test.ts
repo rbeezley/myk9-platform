@@ -178,4 +178,53 @@ describe('buildReplicatedUserEntryRows result-leak guard', () => {
     // class_results_released_at is still surfaced (it is not a scored value).
     expect(row.class_results_released_at).toBe('2026-05-02T00:00:00Z');
   });
+
+  // MYK9-2826: masking erases "this row carries a result", so the finished answer is settled first.
+  describe('finished verdict resolved before masking', () => {
+    const base = { id: 'e1', is_scored: false };
+
+    it('stamps a visible accounted result as finished, then masks it', () => {
+      const row: Record<string, unknown> = { ...base, result_status: 'absent' };
+      withholdScoredResultColumns(row);
+      expect(row.result_status).toBeNull();
+      expect(row.is_finished).toBe(true);
+    });
+
+    it('drops a stale server flag when the visible result was reset to pending', () => {
+      const row: Record<string, unknown> = { ...base, result_status: 'pending', is_finished: true };
+      withholdScoredResultColumns(row);
+      expect(row.is_finished).toBe(false);
+    });
+
+    it('keeps the server flag for a row whose result was already withheld', () => {
+      const row: Record<string, unknown> = { ...base, result_status: null, is_finished: true };
+      withholdScoredResultColumns(row);
+      expect(row.is_finished).toBe(true);
+    });
+
+    it('gives the same answer when masking runs a second time', () => {
+      const reset: Record<string, unknown> = {
+        ...base,
+        result_status: 'pending',
+        is_finished: true,
+      };
+      withholdScoredResultColumns(reset);
+      withholdScoredResultColumns(reset);
+      expect(reset.is_finished).toBe(false);
+      const done: Record<string, unknown> = { ...base, result_status: 'excused' };
+      withholdScoredResultColumns(done);
+      withholdScoredResultColumns(done);
+      expect(done.is_finished).toBe(true);
+    });
+
+    it('treats a scored row as finished', () => {
+      const row: Record<string, unknown> = {
+        id: 'e1',
+        is_scored: true,
+        result_status: 'qualified',
+      };
+      withholdScoredResultColumns(row);
+      expect(row.is_finished).toBe(true);
+    });
+  });
 });

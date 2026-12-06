@@ -12486,6 +12486,7 @@ export type Database = {
           has_video_review: boolean | null
           id: string | null
           is_day_of_show: boolean | null
+          is_finished: boolean | null
           is_in_ring: boolean | null
           is_own_entry: boolean | null
           is_scored: boolean | null
@@ -12811,6 +12812,7 @@ export type Database = {
           has_video_review: boolean | null
           id: string | null
           is_day_of_show: boolean | null
+          is_finished: boolean | null
           is_in_ring: boolean | null
           is_own_entry: boolean | null
           is_scored: boolean | null
@@ -16762,7 +16764,7 @@ export type Database = {
       show_dogs_limited_view: {
         Args: { p_limit?: number; p_offset?: number; p_show_id: string }
         Returns: {
-          armband: number
+          armband: string
           breed: string
           call_name: string
           check_in_status: string

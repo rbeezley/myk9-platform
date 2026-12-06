@@ -47,7 +47,6 @@ function baseArgs(registrationEntries: EntryManagementEntry[]) {
     registrationId: 'r1',
     registrationEntries,
     showId: '',
-    show: { name: 'Fall Trial', start_date: '2026-12-01' },
     amountDue: 120,
   };
 }

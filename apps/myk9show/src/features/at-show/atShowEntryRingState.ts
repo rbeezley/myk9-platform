@@ -44,6 +44,8 @@ export function ringsideEntryRingState(re: ReplicatedEntry): {
     isInRing: re.isInRing ?? re.is_in_ring,
     deleted: (re.deletedAt ?? re.deleted_at) != null,
     held: re.awaitingRegistrationNumber ?? re.awaiting_registration_number,
+    // MYK9-2786: done in this class while the result is withheld from this caller.
+    finished: re.isFinished ?? re.is_finished,
   };
   const queue = toRunOrderRow(facts);
   // Out of line whatever its check-in says (held, scored, withdrawn, deleted, …): a local check-in

@@ -4,6 +4,9 @@ import { resolveDerivedRecipient } from './recipientResolution';
 
 const showCc = (ccSecretaryOnExhibitorEmails: boolean | null, secretaryEmail: string | null) => ({
   id: 'show-1',
+  name: 'Fall Trial',
+  startDate: null,
+  endDate: null,
   ccSecretaryOnExhibitorEmails,
   secretaryEmail,
 });

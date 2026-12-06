@@ -36,6 +36,7 @@ import { refuseUnknownKeyMode } from './payoutAlerts.ts';
 import type { PayoutAlertOptions } from './payoutTypes.ts';
 import { remindAwaitingApprovals, reportReminderFailures } from './approvalReminders.ts';
 import { createReminderStore } from './approvalReminderStore.ts';
+import { secretMatches } from '../_shared/http/secretMatches.ts';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
 const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -91,25 +92,11 @@ function alertAdmin(subject: string, html: string, opts: PayoutAlertOptions = {}
 
 // Constant-time secret check: hash both sides so the comparison cost is
 // independent of how many leading bytes match (SA-002).
-async function secretMatches(provided: string | null): Promise<boolean> {
-  if (!provided) return false;
-  const enc = new TextEncoder();
-  const [a, b] = await Promise.all([
-    crypto.subtle.digest('SHA-256', enc.encode(provided)),
-    crypto.subtle.digest('SHA-256', enc.encode(cronSecret)),
-  ]);
-  const av = new Uint8Array(a);
-  const bv = new Uint8Array(b);
-  let diff = 0;
-  for (let i = 0; i < av.length; i++) diff |= av[i] ^ bv[i];
-  return diff === 0;
-}
-
 Deno.serve(async req => {
   if (req.method !== 'POST') {
     return new Response('Method not allowed', { status: 405 });
   }
-  if (!(await secretMatches(req.headers.get('x-function-secret')))) {
+  if (!(await secretMatches(req.headers.get('x-function-secret'), cronSecret))) {
     return new Response('Forbidden', { status: 403 });
   }
 

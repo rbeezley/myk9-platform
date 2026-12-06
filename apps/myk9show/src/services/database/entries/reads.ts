@@ -7,6 +7,7 @@
  */
 import { supabase, createDatabaseError, logQuery, type DatabaseError } from '../supabaseClient';
 import { withServerHeldFlags } from './serverHeldFlags';
+import { withServerFinishedFlags } from './serverFinishedFlags';
 import {
   compareDateDesc,
   compareNumberAscNullsLast,
@@ -738,7 +739,9 @@ export const getEntriesByShow = async (showId: string) => {
         unsavedLocalWrites: !scopeSynced && (await hasUnsavedWritesAmong(entries)),
       };
     },
-    postgrest: () => withServerHeldFlags(postgrestGetEntriesByShow(showId)),
+    // MYK9-2786: the exhibitor's list reads the finished flag on this fallback too.
+    postgrest: () =>
+      withServerFinishedFlags(withServerHeldFlags(postgrestGetEntriesByShow(showId))),
     table: 'entries',
     operation: 'select_by_show',
     errorData: [],

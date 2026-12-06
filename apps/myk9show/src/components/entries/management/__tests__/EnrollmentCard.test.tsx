@@ -595,7 +595,7 @@ describe('EnrollmentCard decision email history (MYK9-1800)', () => {
         }}
       />
     );
-    expect(screen.getByText(/Decision emailed/)).toBeInTheDocument();
+    expect(screen.getByText(/Emailed /)).toBeInTheDocument();
     expect(screen.queryByText('No decision email sent yet')).not.toBeInTheDocument();
   });
 });

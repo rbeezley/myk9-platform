@@ -20,15 +20,31 @@ export async function fetchClassRows(showIds: string[]): Promise<unknown[]> {
   return data ?? [];
 }
 
-/** Every entry in the given classes, from the authenticated entry-results view. */
+const ENTRY_SNAPSHOT_COLUMNS = `id, dog_id, class_id, show_id, check_in_status, armband, is_scored, result_status,
+         dog_call_name, run_order, entry_status, is_in_ring, deleted_at,
+         awaiting_registration_number`;
+
+/** Postgres "undefined column": the view predates a column this read names. */
+const UNDEFINED_COLUMN = '42703';
+
+/**
+ * Every entry in the given classes, from the authenticated entry-results view.
+ *
+ * MYK9-2786: `is_finished` says a dog is done while its result is withheld, so another
+ * exhibitor's absent dog is not counted ahead. A database the migration has not reached answers
+ * 42703 for it; the read then repeats without the column (today's snapshot), never failing the
+ * monitor.
+ */
 export async function fetchEntryRowsByClass(classIds: string[]): Promise<unknown[]> {
+  const withFinished = await supabase
+    .from('view_authenticated_entry_results')
+    .select(`${ENTRY_SNAPSHOT_COLUMNS}, is_finished`)
+    .in('class_id', classIds);
+  if (!withFinished.error) return withFinished.data ?? [];
+  if (withFinished.error.code !== UNDEFINED_COLUMN) throw withFinished.error;
   const { data, error } = await supabase
     .from('view_authenticated_entry_results')
-    .select(
-      `id, dog_id, class_id, show_id, check_in_status, armband, is_scored, result_status,
-         dog_call_name, run_order, entry_status, is_in_ring, deleted_at,
-         awaiting_registration_number`
-    )
+    .select(ENTRY_SNAPSHOT_COLUMNS)
     .in('class_id', classIds);
   if (error) throw error;
   return data ?? [];

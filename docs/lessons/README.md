@@ -346,7 +346,7 @@ Both are the same shape: the test's setup never reaches the condition the guard 
 
 ## review-after-merge
 
-**Guard:** human-only: timing of a review against a merge is a process judgment
+**Guard:** `scripts/qa/review-gate.ts` (required `Review gate` status, pinned to the head SHA; retired from the ship-pr skill, MYK9-2658)
 
 **A review that finishes AFTER the merge is not a gate, it is an audit — and the findings land on `main` instead of blocking.** The Codex gate is listed as required for every PR, which quietly reads as "the review must happen", not "the review must happen FIRST". On 2026-09-05 I opened #2040, started `codex review --base origin/main`, and reported the PR as ready while the review was still running; it merged at 13:10:50Z (squashed, so the branch SHA is not in `main` — `git branch -r --contains` returns nothing and that is not evidence it failed to merge). The review then returned two real P2 findings, both defects in the fix itself, and both were already shipped. Nothing anywhere was red: 14/14 CI checks green, `mergeable: true`, and the review exited 0 _with_ findings — a passing exit code from `codex review` means "I ran", never "I approved" (see the usage-limit rule above for the other half of that same lie). The cost is a second PR, a second CI cycle, and a window where `main` carries a defect you already know about. Finish the review and act on its findings BEFORE announcing a PR as ready, and treat "review running" as a blocking state you say out loud, not a background task. Corollary: `--base origin/main` on a squash-merged branch still works after the fact, so a late review is worth reading — just do not confuse reading it with having gated on it (#2040 → #2042).
 

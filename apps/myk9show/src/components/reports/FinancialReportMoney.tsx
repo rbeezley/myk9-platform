@@ -110,10 +110,13 @@ export function FormFooter({
   payer,
   footer,
   row,
+  classRefunds = [],
 }: {
   payer: string;
   footer: FormMoneyFooter;
   row: FormMoneyRow;
+  /** MYK9-2828: which class each one-class desk refund was for. */
+  classRefunds?: readonly string[];
 }) {
   const methods = methodParts(row);
   return (
@@ -121,6 +124,9 @@ export function FormFooter({
       {payer}: Collected {formatFee(footer.collected)} · Refunded {formatFee(footer.refunded)} ·
       Outstanding {formatFee(footer.outstanding)} · Net {formatFee(footer.net)}
       {methods.length > 0 && <div>{methods.join(' · ')}</div>}
+      {classRefunds.map((label, index) => (
+        <div key={`${index}:${label}`}>{label}</div>
+      ))}
     </div>
   );
 }

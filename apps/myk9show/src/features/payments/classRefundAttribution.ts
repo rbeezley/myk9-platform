@@ -29,3 +29,13 @@ export function classRefundedIdsOf(
   if (justRefundedId) ids.add(justRefundedId);
   return ids;
 }
+
+/**
+ * MYK9-2828: "Refund: Bravo, Container Novice A", naming the class a one-class desk refund was
+ * for, wherever the form's refund is listed. The trial goes in brackets only when the form spans
+ * more than one trial, so the same class in two trials is never ambiguous.
+ */
+export function classRefundLabel(dogName: string, className: string, trialLabel?: string): string {
+  const where = trialLabel ? `${className} (${trialLabel})` : className;
+  return `Refund: ${dogName}, ${where}`;
+}

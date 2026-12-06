@@ -8,7 +8,10 @@ import {
   isEntryIncludedInFinancialReport,
   type FinancialReportLine,
 } from './financialReportTotals';
-import { PAYER_NAME_UNAVAILABLE } from './financialReportSections';
+import { formatFinancialLineClass, PAYER_NAME_UNAVAILABLE } from './financialReportSections';
+import { classRefundLabel } from '@/features/payments/classRefundAttribution';
+import { PaymentStatus } from '@/types/show-registration-types';
+import { formatTrialLabel } from '@myk9/core';
 
 /** Heading for entries this device holds that the money read does not list yet. */
 export const NOT_ON_SERVER_YET = 'Entries not sent to myK9Show yet';
@@ -35,6 +38,36 @@ export interface FinancialReportFormSection {
   /** The form's money. Null for entries the money read does not list. */
   row: FormMoneyRow | null;
   footer: FormMoneyFooter | null;
+  /** MYK9-2828: "Refund: Bravo, Container Novice A", one per class a desk refund named. */
+  classRefunds: string[];
+}
+
+/**
+ * MYK9-2828: which class each one-class desk refund on a form was for, by plan rule 3: the
+ * ledger names the entry (`for_entry_id`) and the entry itself is still refunded, so "Payment
+ * Due", which reopens it, clears the label. The trial is named only when the form's lines span
+ * more than one trial.
+ */
+export function formClassRefundLabels(
+  lines: readonly FinancialReportLine[],
+  classRefundEntryIds: ReadonlySet<string>
+): string[] {
+  const multiTrial = new Set(lines.map(line => line.entry.trialId ?? '')).size > 1;
+  return lines
+    .filter(
+      line =>
+        classRefundEntryIds.has(line.entry.id) &&
+        line.entry.paymentStatus === PaymentStatus.REFUNDED
+    )
+    .map(line =>
+      classRefundLabel(
+        line.entry.callName,
+        formatFinancialLineClass(line.entry),
+        multiTrial
+          ? formatTrialLabel({ name: line.entry.trialName, trialNumber: line.entry.trialNumber })
+          : undefined
+      )
+    );
 }
 
 function holdsMoney(row: FormMoneyRow): boolean {
@@ -61,9 +94,11 @@ function holdsMoney(row: FormMoneyRow): boolean {
 export function buildFinancialReportFormSections(
   lines: readonly FinancialReportLine[],
   rows: readonly FormMoneyRow[],
-  formlessEntryIds: readonly string[] = []
+  formlessEntryIds: readonly string[] = [],
+  classRefundEntryIds: readonly string[] = []
 ): FinancialReportFormSection[] {
   const formless = new Set(formlessEntryIds);
+  const classRefunded = new Set(classRefundEntryIds);
   const byEntry = indexFormMoneyByEntry([...rows]);
   const linesByRow = new Map<FormMoneyRow, FinancialReportLine[]>();
   const unlisted: FinancialReportLine[] = [];
@@ -96,6 +131,7 @@ export function buildFinancialReportFormSections(
       lines: rowLines,
       row,
       footer: formMoneyFooter(row),
+      classRefunds: formClassRefundLabels(rowLines, classRefunded),
     });
   }
   if (noForm.length > 0) {
@@ -106,6 +142,7 @@ export function buildFinancialReportFormSections(
       lines: noForm,
       row: null,
       footer: null,
+      classRefunds: [],
     });
   }
   if (unlisted.length > 0) {
@@ -116,6 +153,7 @@ export function buildFinancialReportFormSections(
       lines: unlisted,
       row: null,
       footer: null,
+      classRefunds: [],
     });
   }
   return sections;

@@ -37,6 +37,7 @@ export function formRead(
     unmatchedRefundCents: 0,
     serviceFeeRefundedCents: 0,
     formlessEntryIds: [],
+    classRefundEntryIds: [],
     ...overrides,
   };
 }

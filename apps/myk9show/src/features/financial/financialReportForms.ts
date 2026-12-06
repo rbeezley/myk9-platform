@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { listClassRefundEntryIds } from '@/services/database/show-payments';
 import { toFormMoneyRead, type FormMoneyRead } from './formMoneyRead';
 
 /**
@@ -16,5 +17,11 @@ export async function fetchFinancialReportForms(showId: string): Promise<FormMon
   const { data, error } = await supabase.rpc('financial_report_forms', { p_show_id: showId });
   if (error?.code === '23514') throw new MoneyLinksRefusedError(error.message);
   if (error) throw new Error(error.message);
-  return toFormMoneyRead(data);
+  const read = toFormMoneyRead(data);
+  // MYK9-2828: which class each one-class desk refund was for. The same online ledger read
+  // Entry Management labels from, under the same read rule as the money. It labels lines and
+  // never changes a figure; if it fails, the report fails whole, like the money read, rather
+  // than print a desk refund with its class left off.
+  const classRefundEntryIds = await listClassRefundEntryIds(showId);
+  return { ...read, classRefundEntryIds: [...classRefundEntryIds] };
 }

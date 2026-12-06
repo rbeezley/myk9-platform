@@ -45,18 +45,18 @@ describe('blanket REVOKE inside a DO block', () => {
     expect(violations).toEqual([`${FIXTURE_FILE}: ${BLANKET_REVOKE_FIX}`]);
   });
 
-  it('rejects a blanket revoke split across adjacent or concatenated string literals', () => {
+  it.each([
+    [
+      'adjacent string literals',
+      `EXECUTE 'REVOKE ALL ON ALL TABLES'\n                    ' IN SCHEMA public FROM anon';`,
+    ],
+    [
+      '|| concatenated literals',
+      `EXECUTE 'REVOKE ALL ON ALL TABLES ' || 'IN SCHEMA public FROM anon';`,
+    ],
+  ])('rejects a blanket revoke split across %s', (_form, execute) => {
     const violations = findBlanketRevokesInDoBlocks([
-      {
-        filename: FIXTURE_FILE,
-        sql: `
-          DO $$ BEGIN
-            EXECUTE 'REVOKE ALL ON ALL TABLES'
-                    ' IN SCHEMA public FROM anon';
-            EXECUTE 'REVOKE ALL ON ALL TABLES ' || 'IN SCHEMA public FROM anon';
-          END $$;
-        `,
-      },
+      { filename: FIXTURE_FILE, sql: `DO $$ BEGIN ${execute} END $$;` },
     ]);
 
     expect(violations).toEqual([`${FIXTURE_FILE}: ${BLANKET_REVOKE_FIX}`]);

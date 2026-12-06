@@ -15,6 +15,11 @@ import {
   resolveWithdrawalRefundCents,
   type WithdrawalPolicy,
 } from '../_shared/withdrawalPolicy.ts';
+import {
+  resolveWithdrawalAnchor,
+  WITHDRAWAL_ANCHOR_COLUMNS,
+  type WithdrawalAnchorRow,
+} from '../_shared/withdrawalAnchor.ts';
 import { acquireShowMoneyLock } from '../_shared/showMoneyLock.ts';
 import { decideRefundStampGuard, entryHasRefundStamp } from '../_shared/entryRefundStampGuard.ts';
 import { stepUpRefusal } from '../_shared/stepUpReauth.ts';
@@ -41,6 +46,13 @@ interface RefundRequest {
   amount_cents?: number;
   /** True = derive the amount from entries.withdrawal_policy_snapshot. */
   use_policy_snapshot?: boolean;
+  /**
+   * MYK9-2441: the row that was withdrawn, when it is not `entry_id`. A moved-up
+   * dog's withdrawal is stamped on the destination while the payment sits on the
+   * root. Read only with `use_policy_snapshot`, and only after it is shown to
+   * descend from `entry_id`.
+   */
+  withdrawn_entry_id?: string;
   notes?: string;
 }
 
@@ -76,6 +88,9 @@ Deno.serve(async req => {
     const { entry_id, amount_cents, notes } = body;
     if (!entry_id) {
       return corsResponse(corsHeaders, { error: 'Missing required parameter: entry_id' }, 400);
+    }
+    if (body.withdrawn_entry_id !== undefined && typeof body.withdrawn_entry_id !== 'string') {
+      return corsResponse(corsHeaders, { error: 'Invalid parameter: withdrawn_entry_id' }, 400);
     }
 
     // entries carry show_id directly (denormalized alongside class_id/trial_id).
@@ -173,10 +188,30 @@ Deno.serve(async req => {
       const rawTrial = entry.trial as
         { timezone?: string | null } | { timezone?: string | null }[] | null;
       const trial = Array.isArray(rawTrial) ? rawTrial[0] : rawTrial;
-      if (!entry.withdrawn_at) {
+      const anchor = await resolveWithdrawalAnchor({
+        moneyRootId: entry_id,
+        rootWithdrawnAt: (entry.withdrawn_at as string | null) ?? null,
+        withdrawnEntryId: body.withdrawn_entry_id,
+        fetchRow: async id => {
+          const { data, error } = await supabase
+            .from('entries')
+            .select(WITHDRAWAL_ANCHOR_COLUMNS)
+            .eq('id', id)
+            .maybeSingle();
+          return { data: (data as WithdrawalAnchorRow | null) ?? null, error };
+        },
+      });
+      if (!anchor.ok) {
+        if (anchor.error === 'withdrawn_entry_lookup_failed') {
+          console.error(`Withdrawn-entry lookup failed for refund of entry ${entry_id}`);
+          return corsResponse(corsHeaders, { error: 'refund_failed' }, 500);
+        }
+        return corsResponse(corsHeaders, { error: anchor.error }, 422);
+      }
+      if (!anchor.withdrawnAt) {
         return corsResponse(corsHeaders, { error: 'policy_snapshot_manual_review' }, 422);
       }
-      const withdrawnAt = new Date(entry.withdrawn_at as string);
+      const withdrawnAt = new Date(anchor.withdrawnAt);
       if (Number.isNaN(withdrawnAt.getTime())) {
         return corsResponse(corsHeaders, { error: 'policy_snapshot_manual_review' }, 422);
       }

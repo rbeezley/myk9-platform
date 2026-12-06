@@ -15,7 +15,7 @@ const EMPTY_STATS: TrialStats = {
 
 function dateLabel(dateStr: string): string {
   const date = parseLocalDateString(dateStr);
-  if (!date) return '—';
+  if (!date) return 'Date not set';
   return date.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
 }
 

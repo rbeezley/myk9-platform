@@ -716,8 +716,26 @@ describe('AtShowEntryListPage (Phase 1a shim)', () => {
 
     fireEvent.click(favoriteButton);
 
-    expect(JSON.parse(localStorage.getItem('dog_favorites_show-1') ?? '[]')).toEqual([5]);
+    expect(JSON.parse(localStorage.getItem('dog_favorites_show-1') ?? '[]')).toEqual(['5']);
     expect(replicatedEntriesTable.updateEntry).not.toHaveBeenCalled();
+
+    fireEvent.click(favoriteButton);
+
+    expect(JSON.parse(localStorage.getItem('dog_favorites_show-1') ?? '[]')).toEqual([]);
+  });
+
+  it('favorites a dog with a suffixed armband (12A) by its issued label (MYK9-2820)', async () => {
+    authRoles.current = ['exhibitor'];
+    vi.mocked(replicatedEntriesTable.getEntriesByClass).mockResolvedValue([
+      { ...PENDING_ENTRY, armband: '12A' },
+    ] as never);
+    renderPage();
+    const favoriteButton = await screen.findByRole('button', { name: 'Favorite Rex' });
+
+    fireEvent.click(favoriteButton);
+
+    expect(JSON.parse(localStorage.getItem('dog_favorites_show-1') ?? '[]')).toEqual(['12A']);
+    expect(favoriteButton).toHaveAttribute('aria-pressed', 'true');
 
     fireEvent.click(favoriteButton);
 

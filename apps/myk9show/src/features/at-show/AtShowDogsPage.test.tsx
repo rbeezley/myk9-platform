@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
   rehydrated: null as string | null,
   dogs: [] as StaffDog[],
   toggle: vi.fn(),
-  favorites: new Set<number>(),
+  favorites: new Set<string>(),
   loadFailed: false,
   isComplete: true,
   retry: vi.fn(),
@@ -66,7 +66,7 @@ function dog(over: Partial<StaffDog> & { key: string; dogName: string }): StaffD
   return {
     breed: 'Beagle',
     handler: 'Amy',
-    armband: 1,
+    armband: '1',
     entries: [],
     ...over,
   };
@@ -95,8 +95,8 @@ beforeEach(() => {
   mocks.exhibitorFailed = false;
   sessionStorage.clear();
   mocks.dogs = [
-    dog({ key: 'd1', dogName: 'Zip', armband: 12, handler: 'Amy' }),
-    dog({ key: 'd2', dogName: 'Bo', armband: 3, handler: 'Zed' }),
+    dog({ key: 'd1', dogName: 'Zip', armband: '12', handler: 'Amy' }),
+    dog({ key: 'd2', dogName: 'Bo', armband: '3', handler: 'Zed' }),
   ];
 });
 
@@ -127,13 +127,13 @@ describe('AtShowDogsPage', () => {
   });
 
   it('lists favorited dogs and toggles through the synced favorites', () => {
-    mocks.favorites = new Set([3]);
+    mocks.favorites = new Set(['3']);
     renderRoutes('/at-show/s1/dogs');
     fireEvent.click(screen.getByRole('tab', { name: /Favorites/ }));
     expect(screen.getByText('Bo')).toBeInTheDocument();
     expect(screen.queryByText('Zip')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Remove Bo from favorites/ }));
-    expect(mocks.toggle).toHaveBeenCalledWith(3);
+    expect(mocks.toggle).toHaveBeenCalledWith('3');
   });
 
   it('sends an unresolved role back to the class picker', () => {
@@ -150,7 +150,7 @@ describe('AtShowDogsPage as an exhibitor (MYK9-1517)', () => {
     dogName: 'Friend',
     breed: 'Poodle',
     handler: 'Pat',
-    armband: 7,
+    armband: '7',
     entries: [
       {
         entryId: '7:c1',
@@ -201,7 +201,7 @@ describe('AtShowDogsPage as an exhibitor (MYK9-1517)', () => {
       exhibitorDog({ entries: [{ ...base, runPosition: 3, runClaimState: 'live' }] }),
       exhibitorDog({
         key: 'armband:8',
-        armband: 8,
+        armband: '8',
         entries: [{ ...base, entryId: '8:c1', runPosition: null }],
       }),
     ];
@@ -216,7 +216,7 @@ describe('AtShowDogsPage as an exhibitor (MYK9-1517)', () => {
       exhibitorDog({ entries: [{ ...base, runPosition: 7, runClaimState: 'paper' }] }),
       exhibitorDog({
         key: 'armband:8',
-        armband: 8,
+        armband: '8',
         entries: [{ ...base, entryId: '8:c1', runPosition: 4, runClaimState: 'stale' }],
       }),
     ];
@@ -243,13 +243,13 @@ describe('AtShowDogsPage as an exhibitor (MYK9-1517)', () => {
   it("searches, and favorites a friend's dog through the synced favorites", () => {
     mocks.exhibitorDogs = [
       exhibitorDog(),
-      exhibitorDog({ key: 'armband:8', dogName: 'Other', armband: 8, handler: 'Quinn' }),
+      exhibitorDog({ key: 'armband:8', dogName: 'Other', armband: '8', handler: 'Quinn' }),
     ];
     renderRoutes('/at-show/s1/dogs');
     fireEvent.change(screen.getByLabelText('Search dogs'), { target: { value: 'quinn' } });
     expect(screen.getByText('1 of 2 dogs')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Add Other to favorites/ }));
-    expect(mocks.toggle).toHaveBeenCalledWith(8);
+    expect(mocks.toggle).toHaveBeenCalledWith('8');
   });
 
   it('explains an empty roster instead of claiming the show has no dogs', () => {

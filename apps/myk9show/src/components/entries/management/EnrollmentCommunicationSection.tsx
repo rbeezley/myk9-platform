@@ -51,7 +51,7 @@ export function EnrollmentCommunicationSection({
           </h3>
           {lastDecisionEmailedAt && (
             <p className="text-sm text-muted-foreground">
-              {`Decision emailed ${formatRelativeTime(new Date(lastDecisionEmailedAt))}`}
+              {`Emailed ${formatRelativeTime(new Date(lastDecisionEmailedAt))}`}
             </p>
           )}
         </div>
@@ -61,7 +61,7 @@ export function EnrollmentCommunicationSection({
             variant="outline"
             className="min-h-11 gap-2"
             onClick={onEmail}
-            title="Send decision email to exhibitor"
+            title="Send an email to the exhibitor"
           >
             <Mail className="h-4 w-4" aria-hidden />
             Email Exhibitor

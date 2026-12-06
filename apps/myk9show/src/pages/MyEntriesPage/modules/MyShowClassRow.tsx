@@ -181,6 +181,7 @@ export const MyShowClassRow: React.FC<MyShowClassRowProps> = ({
     isShowClosedOut: Boolean(order?.isShowClosedOut),
     unresolved: Boolean(cls.unresolved),
     hasShowId: showId !== '',
+    isOpenWaitlistOffer: Boolean(cls.isOpenWaitlistOffer),
   });
   const canChange = canChangeClass({
     kind: state.kind,

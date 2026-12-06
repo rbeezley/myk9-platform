@@ -248,6 +248,14 @@ describe('deriveDogChip', () => {
     return deriveDogChip(dog, { ...ctx, isShowCancelled: group.isShowCancelled });
   }
 
+  it('says an open wait-list offer needs payment, not that it is under review (MYK9-2816)', () => {
+    const chip = chipFor(
+      [makeClass({ entryStatus: EntryStatus.PENDING, isOpenWaitlistOffer: true })],
+      { entryStatus: EntryStatus.PENDING }
+    );
+    expect(chip).toEqual({ kind: 'status', label: 'Payment needed', status: 'pending' });
+  });
+
   it('reports a cancelled show above everything else', () => {
     expect(chipFor([makeClass({ checkInStatus: 'in-ring' })], { isShowCancelled: true })).toEqual({
       kind: 'cancelled',

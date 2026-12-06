@@ -272,15 +272,14 @@ test.describe('offline past token expiry', () => {
       await expect
         .poll(async () => (await sessionIdentity(bSaved.page)).expiresAt, { timeout: 120_000 })
         .toBeGreaterThan(expiredSaved.expiresAt);
-      // A learns of B's write on its next download pass; the visibility trigger forces one.
+      // A learns of B's write on its own sync cadence (MYK9-2535): nothing is dispatched, because a
+      // visibilitychange would force the very download this checks. A is online with a show channel,
+      // so realtime nudges it and the backstop poll is 3-5 minutes (syncCadence.SLOW_POLL_MAX_MS =
+      // 300 s); wait at most that plus a margin. A may already have the row by realtime, which is
+      // the same cadence; the empty-queue reconnect download is proven in idleReconnectDownload.spec.ts.
+      expect((await row(client, mineId)).version).toBeGreaterThan(wonVersion);
       await expect
-        .poll(
-          async () => {
-            await aMine.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-            return localResult(aMine.page, mineId);
-          },
-          { timeout: 90_000, intervals: [1_000, 2_000, 5_000] }
-        )
+        .poll(() => localResult(aMine.page, mineId), { timeout: 300_000 + 60_000 })
         .toBe('nq');
       expect(await localResult(aSaved.page, savedId)).toBe('qualified');
       for (const device of devices) expect(device.nonLocalSocketUrls).toEqual([]);

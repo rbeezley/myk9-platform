@@ -28,6 +28,8 @@ import {
   type ClaimExhibitorRow,
   type OfferExhibitorRow,
 } from './claimCustomer.ts';
+import { corsHeaders as buildCorsHeaders, MYK9SHOW_ORIGINS } from '../_shared/http/cors.ts';
+import { corsResponse, readJsonBody } from '../_shared/http/requestHelpers.ts';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
 const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -53,44 +55,10 @@ const stripeLivemode = requireStripeLivemode(stripeSecret);
 const LINK_LIFETIME_SECONDS = 23 * 60 * 60;
 const PAYMENT_LINK_NOT_CREATED_MESSAGE = 'Could not create the payment link. Please try again.';
 
-const ALLOWED_ORIGINS = [
-  'https://myk9show.com',
-  'https://www.myk9show.com',
-  'https://app.myk9show.com',
-  'https://myk9-platform-myk9show.vercel.app',
-  'http://localhost:5173',
-  'http://localhost:5174',
-  'http://127.0.0.1:5173',
-];
-
-function getCorsHeaders(requestOrigin: string | null): Record<string, string> {
-  const origin =
-    requestOrigin && ALLOWED_ORIGINS.includes(requestOrigin) ? requestOrigin : ALLOWED_ORIGINS[0];
-  return {
-    'Access-Control-Allow-Origin': origin,
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  };
-}
-
-function corsResponse(
-  corsHeaders: Record<string, string>,
-  body: string | object | null,
-  status = 200
-) {
-  if (status === 204) {
-    return new Response(null, { status, headers: corsHeaders });
-  }
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-  });
-}
-
 /** Prevent open-redirect: success/cancel must point at one of our origins. */
 function isAllowedRedirectUrl(url: string): boolean {
   try {
-    return ALLOWED_ORIGINS.includes(new URL(url).origin);
+    return MYK9SHOW_ORIGINS.includes(new URL(url).origin);
   } catch {
     return false;
   }
@@ -173,7 +141,7 @@ const claimCustomerDeps: ClaimCustomerDeps = {
 };
 
 Deno.serve(async req => {
-  const corsHeaders = getCorsHeaders(req.headers.get('origin'));
+  const corsHeaders = buildCorsHeaders(req, MYK9SHOW_ORIGINS);
 
   try {
     if (req.method === 'OPTIONS') return corsResponse(corsHeaders, {}, 204);
@@ -197,7 +165,9 @@ Deno.serve(async req => {
     }
     const userId = user.id;
 
-    const body: PaymentLinkRequest = await req.json();
+    const parsed = await readJsonBody<PaymentLinkRequest>(req, corsHeaders);
+    if (!parsed.ok) return parsed.response;
+    const body = parsed.body;
     const { entry_ids, success_url, cancel_url } = body;
     if (!Array.isArray(entry_ids) || entry_ids.length === 0) {
       return corsResponse(corsHeaders, { error: 'Missing required parameter: entry_ids' }, 400);

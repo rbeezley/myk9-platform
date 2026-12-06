@@ -74,6 +74,25 @@ describe('Show Desk scoring controls (MYK9-1971, drafts MYK9-2805)', () => {
     expect(noPick.onPick).toHaveBeenCalledWith(undefined);
   });
 
+  it("shows the judge's drafted choice on the class, and a tap against it is the class's own pick", async () => {
+    const { user } = render(
+      <ClassScoringSwitch
+        className="N"
+        scoresOnPaper={null}
+        showUsesDeviceScoring
+        pick={undefined}
+        inherited
+        onPick={noPick.onPick}
+      />
+    );
+    expect(screen.getByRole('button', { name: 'Scores on paper' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    await user.click(screen.getByRole('button', { name: 'Scores on a phone' }));
+    expect(noPick.onPick).toHaveBeenCalledWith(false);
+  });
+
   it('lets both choice buttons wrap on a narrow phone and keeps the 44px target (MYK9-2318)', () => {
     render(
       <ClassScoringSwitch className="N" scoresOnPaper={null} showUsesDeviceScoring {...noPick} />

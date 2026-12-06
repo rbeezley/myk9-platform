@@ -44,6 +44,7 @@ export function FocusedClassScoringField({
       scoresOnPaper={sourceClass.scoresOnPaper}
       showUsesDeviceScoring={usesDeviceScoring}
       pick={draft.draft.classOnPaper}
+      inherited={draft.draft.judgeOnPaper}
       onPick={draft.setClassOnPaper}
     />
   );

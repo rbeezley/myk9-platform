@@ -76,7 +76,15 @@ export function ShowDayHarness({
   return (
     <>
       {children(draft)}
-      <button type="button" onClick={() => void draft.save().catch(() => undefined)}>
+      <button
+        type="button"
+        onClick={() =>
+          void draft
+            .confirm()
+            .then(draft.save)
+            .catch(() => undefined)
+        }
+      >
         Save Changes
       </button>
       {draft.statusDialog}

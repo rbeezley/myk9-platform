@@ -9,6 +9,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 import { ClassEditPanel } from '../ClassEditPanel';
 import { withoutLiveSettings } from '../ClassEditPanel.helpers';
+import type { ShowDayDraftHandle } from '../ClassEditPanel.types';
 import type { ClassData } from '@/components/classes/types/classTypes';
 
 vi.mock('@/store/showStore', () => ({ useShowStore: () => ({ shows: [] }) }));
@@ -48,7 +49,7 @@ function renderPanel(
   liveSettings?: React.ReactNode,
   initial: Partial<ClassData> = fullClass(),
   liveJudge = false,
-  showDay?: { dirty: boolean; save: () => Promise<void> }
+  showDay?: ShowDayDraftHandle
 ) {
   const onSave = vi.fn().mockResolvedValue(undefined);
   const view = render(
@@ -157,7 +158,11 @@ describe('ClassEditPanel with a Show day draft (MYK9-2805)', () => {
     ({ ...simpleClass(), allowsWaitlist: false }) as unknown as Partial<ClassData>;
 
   it('keeps Save Changes off until the draft changes', async () => {
-    renderPanel(<span>Settings</span>, simple(), true, { dirty: false, save: vi.fn() });
+    renderPanel(<span>Settings</span>, simple(), true, {
+      dirty: false,
+      confirm: vi.fn(),
+      save: vi.fn(),
+    });
 
     expect(await screen.findByRole('button', { name: 'Save Changes' })).toBeDisabled();
   });
@@ -166,6 +171,7 @@ describe('ClassEditPanel with a Show day draft (MYK9-2805)', () => {
     const save = vi.fn().mockResolvedValue(undefined);
     const { user, onSave } = renderPanel(<span>Settings</span>, simple(), true, {
       dirty: true,
+      confirm: vi.fn().mockResolvedValue(undefined),
       save,
     });
 
@@ -181,6 +187,7 @@ describe('ClassEditPanel with a Show day draft (MYK9-2805)', () => {
     const save = vi.fn().mockResolvedValue(undefined);
     const { user, onSave } = renderPanel(<span>Settings</span>, simple(), true, {
       dirty: true,
+      confirm: vi.fn().mockResolvedValue(undefined),
       save,
     });
     await user.click(await screen.findByRole('switch', { name: 'Allow waitlist' }));
@@ -188,6 +195,23 @@ describe('ClassEditPanel with a Show day draft (MYK9-2805)', () => {
 
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ allowsWaitlist: true }));
+  });
+
+  it('asks what needs confirming before writing the class details, and writes nothing on a "no"', async () => {
+    const { PanelSaveHandledError } = await import('../panelSaveErrors');
+    const save = vi.fn();
+    const confirm = vi.fn().mockRejectedValue(new PanelSaveHandledError());
+    const { user, onSave } = renderPanel(<span>Settings</span>, simple(), true, {
+      dirty: true,
+      confirm,
+      save,
+    });
+    await user.click(await screen.findByRole('switch', { name: 'Allow waitlist' }));
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+
+    await waitFor(() => expect(confirm).toHaveBeenCalled());
+    expect(onSave).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
   });
 
   it('asks "Discard changes?" on Cancel with only the draft changed', async () => {
@@ -202,7 +226,7 @@ describe('ClassEditPanel with a Show day draft (MYK9-2805)', () => {
         initialClassData={simple()}
         onSave={vi.fn()}
         liveSettings={<span>Settings</span>}
-        showDay={{ dirty: true, save }}
+        showDay={{ dirty: true, confirm: vi.fn(), save }}
         liveJudge
       />
     );
@@ -225,7 +249,7 @@ describe('ClassEditPanel with a Show day draft (MYK9-2805)', () => {
         initialClassData={simple()}
         onSave={vi.fn()}
         liveSettings={<span>Settings</span>}
-        showDay={{ dirty: false, save: vi.fn() }}
+        showDay={{ dirty: false, confirm: vi.fn(), save: vi.fn() }}
         liveJudge
       />
     );

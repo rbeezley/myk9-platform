@@ -40,7 +40,9 @@ export function FocusedClassDialogs({
             />
           ) : undefined
         }
-        showDay={showDay ? { dirty: draft.dirty, save: draft.save } : undefined}
+        showDay={
+          showDay ? { dirty: draft.dirty, confirm: draft.confirm, save: draft.save } : undefined
+        }
       />
       {draft.statusDialog}
     </>

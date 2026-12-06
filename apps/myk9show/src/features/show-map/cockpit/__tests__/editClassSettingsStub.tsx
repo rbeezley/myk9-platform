@@ -38,7 +38,7 @@ export function SetupClassDialogsStub({
   liveJudge,
 }: {
   liveSettings?: ReactNode;
-  showDay?: { dirty: boolean; save: () => Promise<void> } | undefined;
+  showDay?: { dirty: boolean; confirm: () => Promise<void>; save: () => Promise<void> } | undefined;
   liveJudge?: boolean;
 }) {
   return (
@@ -46,7 +46,11 @@ export function SetupClassDialogsStub({
       {liveSettings}
       {/* The real panel's Save Changes writes the Show day draft (MYK9-2805). */}
       {showDay && (
-        <button type="button" disabled={!showDay.dirty} onClick={() => void showDay.save()}>
+        <button
+          type="button"
+          disabled={!showDay.dirty}
+          onClick={() => void showDay.confirm().then(showDay.save)}
+        >
           Save Changes
         </button>
       )}

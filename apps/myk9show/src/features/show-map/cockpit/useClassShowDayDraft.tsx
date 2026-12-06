@@ -74,7 +74,8 @@ export function useClassShowDayDraft(showId: string, settings: ClassShowDaySetti
     [patch]
   );
   const setJudgeOnPaper = useCallback(
-    (judgeOnPaper: boolean | undefined) => patch({ judgeOnPaper }),
+    // The judge's choice covers this class too, so an earlier pick for the class alone is replaced.
+    (judgeOnPaper: boolean | undefined) => patch({ judgeOnPaper, classOnPaper: undefined }),
     [patch]
   );
   const setClassOnPaper = useCallback(
@@ -123,21 +124,25 @@ export function useClassShowDayDraft(showId: string, settings: ClassShowDaySetti
     [settings, effectiveJudgeId]
   );
 
+  /**
+   * Asked before anything is written, class details included: a "no" leaves the whole dialog as it
+   * was. Rejects with a `PanelSaveHandledError` on "no".
+   */
+  const confirm = useCallback(async () => {
+    if (!settings || !draft.status) return;
+    const progress = settings.focused.progress.value;
+    const question = statusConfirmation(draft.status, {
+      unenteredScoreCount:
+        progress === null ? null : Math.max(0, progress.total - progress.completed),
+      className: settings.focused.name,
+    });
+    if (question && !(await askStatus(question))) throw new PanelSaveHandledError();
+  }, [settings, draft.status, askStatus]);
+
   const save = useCallback(async () => {
     if (!settings || !isShowDayDirty(draft)) return;
-    const { focused, sourceClass, trial, timeZone, judges } = settings;
+    const { sourceClass, trial, timeZone, judges } = settings;
     const classId = sourceClass.id;
-
-    // Asked before anything is written: a "no" leaves the whole draft as it was.
-    if (draft.status) {
-      const progress = focused.progress.value;
-      const question = statusConfirmation(draft.status, {
-        unenteredScoreCount:
-          progress === null ? null : Math.max(0, progress.total - progress.completed),
-        className: focused.name,
-      });
-      if (question && !(await askStatus(question))) throw new PanelSaveHandledError();
-    }
 
     const remaining: ClassShowDayDraft = { ...draft };
     const failed: string[] = [];
@@ -266,6 +271,7 @@ export function useClassShowDayDraft(showId: string, settings: ClassShowDaySetti
   return {
     draft,
     dirty,
+    confirm,
     save,
     statusDialog,
     storedStatus,

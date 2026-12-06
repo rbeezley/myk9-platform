@@ -63,16 +63,20 @@ export function ClassScoringSwitch({
   scoresOnPaper,
   showUsesDeviceScoring,
   pick,
+  inherited,
   onPick,
 }: {
   className: string;
   scoresOnPaper: boolean | null | undefined;
   showUsesDeviceScoring: boolean | null | undefined;
   pick: boolean | undefined;
+  /** The judge's drafted choice, which reaches this class too until the class gets one of its own. */
+  inherited?: boolean | undefined;
   onPick: (onPaper: boolean | undefined) => void;
 }) {
   const stored = isClassOnPaper(scoresOnPaper, showUsesDeviceScoring);
-  const onPaper = pick ?? stored;
+  const base = inherited ?? stored;
+  const onPaper = pick ?? base;
   return (
     <ScoringChoice
       label={`${SCORING_COPY.fieldLabel} for ${className}`}
@@ -82,7 +86,7 @@ export function ClassScoringSwitch({
         pick === undefined && scoresOnPaper == null ? showUsualWay(showUsesDeviceScoring) : null
       }
       // Back to what is stored is no change at all.
-      onChoose={next => onPick(next === stored ? undefined : next)}
+      onChoose={next => onPick(next === base ? undefined : next)}
     />
   );
 }

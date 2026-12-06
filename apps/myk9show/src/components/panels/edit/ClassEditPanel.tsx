@@ -319,6 +319,7 @@ export const ClassEditPanel: React.FC<ClassEditPanelProps> = ({
     const initialFormData = trialClassToFormData(initialRecord);
 
     const handleSave = async (formData: TrialClassEditFormData) => {
+      await showDay?.confirm();
       const classData = formDataToTrialClass(formData);
       // The Show day draft writes status and judge: only a judge picked in this form is still unsaved.
       const judgeEdited = formData.judgeId !== initialFormData.judgeId;
@@ -353,6 +354,7 @@ export const ClassEditPanel: React.FC<ClassEditPanelProps> = ({
   const initialFormData = classToFormData(initialRecord);
 
   const handleSave = async (formData: ClassEditFormData) => {
+    await showDay?.confirm();
     const classData = formDataToClass(formData);
     // The Show day draft writes status and judge: only a judge picked in this form is still unsaved.
     const judgeEdited = formData.judgeId !== initialFormData.judgeId;

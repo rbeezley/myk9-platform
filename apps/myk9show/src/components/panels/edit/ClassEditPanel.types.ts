@@ -40,6 +40,8 @@ export interface ClassEditPanelProps {
 
 export interface ShowDayDraftHandle {
   dirty: boolean;
+  /** Asks what must be confirmed before anything is written; rejects (`PanelSaveHandledError`) on "no". */
+  confirm: () => Promise<void>;
   /** Writes the draft. Rejects (a `PanelSaveHandledError` once it has said why) when a part did not save. */
   save: () => Promise<void>;
 }

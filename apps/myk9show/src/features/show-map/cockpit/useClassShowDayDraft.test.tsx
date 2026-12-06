@@ -106,6 +106,18 @@ describe('useClassShowDayDraft (MYK9-2805)', () => {
     );
   });
 
+  it("lets the judge's scoring choice cover this class, and a later class pick override it", async () => {
+    renderDraft();
+    await act(() => latest.setClassOnPaper(false));
+    await act(() => latest.setJudgeOnPaper(true));
+    // The judge's choice replaced the earlier pick for this class alone.
+    expect(latest.draft.classOnPaper).toBeUndefined();
+
+    await act(() => latest.setClassOnPaper(false));
+    expect(latest.draft.judgeOnPaper).toBe(true);
+    expect(latest.draft.classOnPaper).toBe(false);
+  });
+
   it('drops a judge scoring choice made for the judge that was picked before', async () => {
     renderDraft();
     await act(() => latest.setJudgeOnPaper(true));

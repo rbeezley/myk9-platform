@@ -159,9 +159,9 @@ A `GRANT` can never narrow a broader `GRANT` an earlier migration already made �
 
 ## replace-function-latest
 
-**Guard:** human-only: which migration is latest is a judgment about intent
+**Guard:** `scripts/qa/function-dropped-lines.ts`
 
-Before re-`CREATE OR REPLACE`-ing a Postgres function, `grep -l "CREATE OR REPLACE FUNCTION public.<fn>" supabase/migrations/` and copy from the LATEST hit, never from the file whose name looks canonical — rebuilding `create_show_with_children` off `20260510143000` silently reverted `registry_id` (20260630120000) and the `person_id` judge-assignment shape (20260618120000), which typecheck and tests cannot catch (#1484).
+Before re-`CREATE OR REPLACE`-ing a Postgres function, `grep -l "CREATE OR REPLACE FUNCTION public.<fn>" supabase/migrations/` and copy from the LATEST hit, never from the file whose name looks canonical — rebuilding `create_show_with_children` off `20260510143000` silently reverted `registry_id` (20260630120000) and the `person_id` judge-assignment shape (20260618120000), which typecheck and tests cannot catch (#1484). `pnpm qa:review-tier --base origin/main` now prints the lines the latest earlier definition has and the new one drops (MYK9-2798). It is a printed list, not a block: a program cannot know which removals are intended, so the lesson stays.
 
 ## stale-red-check
 
@@ -406,9 +406,9 @@ Both are the same shape: the test's setup never reaches the condition the guard 
 
 ## cancelled-may-be-timeout
 
-**Guard:** human-only: a diagnosis habit for CI conclusions
+**Guard:** `scripts/qa/watch-pr-checks-timeout.sh`
 
-After #2110 stopped `main` runs being cancelled by the next merge, `gh run list --branch main` still showed eight consecutive runs with conclusion `cancelled` (261734e17 through e3ca44d1d). The first reading was that the concurrency fix had failed. It had not: `gh run view <id> --json jobs` showed every gating job `success` and only `Test myK9Show (coverage)` `cancelled`, with `startedAt` to `completedAt` spanning exactly 30 minutes on each run. That is the job's own `timeout-minutes: 30`; GitHub records a job timeout as `cancelled`, and the run inherits it. The job takes 20 to 29 minutes when it completes, and once every main push ran to completion the runner pool was shared by several runs at once and it crossed the cap. The old cancel-on-push behaviour had been cancelling these runs earlier for a different reason, so the timeout had never surfaced. #2120 raised the cap to 45 minutes; the first run under it completed the job in 31. On 2026-10-05 it timed out at 45 and blocked `pick-deploy-commit.sh` twice, so the job was deleted: the sharded `test-show` plus `test-show-coverage-gate` already collect, merge and ratchet the same coverage on push.
+After #2110 stopped `main` runs being cancelled by the next merge, `gh run list --branch main` still showed eight consecutive runs with conclusion `cancelled` (261734e17 through e3ca44d1d). The first reading was that the concurrency fix had failed. It had not: `gh run view <id> --json jobs` showed every gating job `success` and only `Test myK9Show (coverage)` `cancelled`, with `startedAt` to `completedAt` spanning exactly 30 minutes on each run. That is the job's own `timeout-minutes: 30`; GitHub records a job timeout as `cancelled`, and the run inherits it. The job takes 20 to 29 minutes when it completes, and once every main push ran to completion the runner pool was shared by several runs at once and it crossed the cap. The old cancel-on-push behaviour had been cancelling these runs earlier for a different reason, so the timeout had never surfaced. #2120 raised the cap to 45 minutes; the first run under it completed the job in 31. On 2026-10-05 it timed out at 45 and blocked `pick-deploy-commit.sh` twice, so the job was deleted: the sharded `test-show` plus `test-show-coverage-gate` already collect, merge and ratchet the same coverage on push. MYK9-2799: `watch-pr-checks.sh` now compares a cancelled job's `startedAt` to `completedAt` with that job's `timeout-minutes` (default 360 when unset) and prints `timed out at N minutes` or `cancelled after Xm of its N-minute limit`, with known-answer fixtures in both directions; its verdict and exit codes are unchanged. That covers PR checks only. `gh run list` on `main` and `pick-deploy-commit.sh` still show a bare `cancelled`, so the `ship-pr` bullet stays for them.
 
 ## zsh-read-path
 

@@ -40,6 +40,7 @@ import type { FlaggedPullsRead } from './flaggedPulls';
 import { paymentDueLine, type PaymentDueRead } from './paymentDue';
 import { countRawEntryManagementPendingBucket } from '@/utils/entryCountSelectors';
 import { isCancelledStatus, needsCascade, normalizeCloseoutStatus } from './closeoutStatus';
+import { isCancelledClass as isCancelled, readUnreleased } from './unreleasedLine';
 
 const SUBMITTED_STATUSES = new Set(['sent', 'submitted']);
 
@@ -168,7 +169,7 @@ export interface WhatIsLeftLine {
 export interface WhatIsLeft {
   unknownCountClassIds: readonly string[];
   unscoredClassIds: readonly string[];
-  /** Not cancelled, with a dog to release, and not released. */
+  /** Not cancelled, with a dog to release, and known not released (MYK9-2817). */
   unreleasedClassIds: readonly string[];
   /** Released, paperwork not printed (`phase === 'released'`). */
   toPrintClassIds: readonly string[];
@@ -214,10 +215,6 @@ function ids(classes: readonly WhatIsLeftClass[]): string[] {
   return classes.map(cls => cls.id);
 }
 
-function isCancelled(cls: WhatIsLeftClass): boolean {
-  return cls.phase === 'cancelled' || isCancelledStatus(cls.status);
-}
-
 /** The Results finish row's rule, unchanged: every class that ran is released and initialed. */
 function isReleasedAndInitialed(classes: readonly WhatIsLeftClass[]): boolean {
   const withPhase = classes.filter(cls => cls.phase !== undefined);
@@ -241,8 +238,12 @@ export function calculateWhatIsLeft(input: WhatIsLeftInput): WhatIsLeft {
   const { classes } = input;
 
   // A class whose counts could not be READ is not a class with nothing outstanding.
+  // A cancelled class did not run, whatever its counts say (MYK9-2817): the row's phase says so.
   const unknown = classes.filter(
-    cls => (cls.expectedCount == null || cls.scoredCount == null) && needsCascade(cls.status)
+    cls =>
+      (cls.expectedCount == null || cls.scoredCount == null) &&
+      needsCascade(cls.status) &&
+      !isCancelled(cls)
   );
   const unscored = classes.filter(
     cls =>
@@ -250,18 +251,13 @@ export function calculateWhatIsLeft(input: WhatIsLeftInput): WhatIsLeft {
       cls.scoredCount != null &&
       Number(cls.expectedCount) > 0 &&
       Number(cls.scoredCount) < Number(cls.expectedCount) &&
-      needsCascade(cls.status)
+      needsCascade(cls.status) &&
+      !isCancelled(cls)
   );
   // A pending entry is out of the scoring count (#2712) but is not resolved. One rule, Show Desk's
   // (MYK9-2752): counted over the show's entries, not summed per class.
   const waitingReview = countRawEntryManagementPendingBucket(input.entries);
-  const unreleased = classes.filter(
-    cls =>
-      cls.releasedAt !== undefined &&
-      !isCancelled(cls) &&
-      cls.expectedCount !== 0 &&
-      !cls.releasedAt
-  );
+  const { unreleased, line: unreleasedLine } = readUnreleased(classes);
   const phased = classes.filter(cls => cls.phase !== undefined);
   const byPhase = (phase: ResultsClassPhase) => phased.filter(cls => cls.phase === phase);
   const toPrint = byPhase('released');
@@ -329,19 +325,7 @@ export function calculateWhatIsLeft(input: WhatIsLeftInput): WhatIsLeft {
     ...(clashes?.entryIds ? { entryIds: clashes.entryIds } : {}),
     open: clashes ? false : null,
   });
-  lines.push({
-    key: 'unreleased',
-    kind: 'unreleased',
-    label: `${plural(unreleased.length, 'class', 'classes')} to post`,
-    count: unreleased.length,
-    classIds: ids(unreleased),
-    open: classes.some(cls => cls.releasedAt !== undefined) ? unreleased.length > 0 : null,
-    // MYK9-2810: a warning only when the line is known open; a caller that does not track release
-    // has `open: null` and says nothing.
-    ...(unreleased.length > 0 && classes.some(cls => cls.releasedAt !== undefined)
-      ? { closeConcern: `${plural(unreleased.length, 'class is', 'classes are')} not posted yet.` }
-      : {}),
-  });
+  lines.push(unreleasedLine);
   lines.push({
     key: 'to-print',
     kind: 'to-print',

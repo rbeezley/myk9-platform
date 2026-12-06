@@ -32,10 +32,13 @@ const STATUS_FOR: Record<ReviewChoiceId, EntryStatus> = {
 export function ReviewEntriesChoice({
   showId,
   showName,
+  live,
   fallback,
 }: {
   showId: string;
   showName: string;
+  /** The dashboard's own list still has this item. A retained card whose item left it was never answered here is gone. */
+  live: boolean;
   fallback: ReactNode;
 }) {
   // A card for a show in the background must not become the Entries page's remembered show.
@@ -138,9 +141,9 @@ export function ReviewEntriesChoice({
           detail={`${showName} · nothing left to review.`}
           choices={[{ id: 'open', label: 'Open entries', href: openHref }]}
         />
-      ) : (
+      ) : live ? (
         fallback
-      )}
+      ) : null}
       {/* Outside the card: deciding the last form removes the buttons, not the email preview. */}
       {lifecycleEmails.dialog}
     </>

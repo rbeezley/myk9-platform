@@ -87,12 +87,13 @@ function loaded(entries: EntryManagementEntry[]) {
   };
 }
 
-function renderChoice() {
+function renderChoice(live = true) {
   return render(
     <MemoryRouter>
       <ReviewEntriesChoice
         showId="show-1"
         showName="Spring Classic"
+        live={live}
         fallback={<a href="/fallback">3 pending entries</a>}
       />
     </MemoryRouter>
@@ -185,7 +186,7 @@ describe('ReviewEntriesChoice', () => {
       loaded([]);
       view.rerender(
         <MemoryRouter>
-          <ReviewEntriesChoice showId="show-1" showName="Spring Classic" fallback={<span />} />
+          <ReviewEntriesChoice showId="show-1" showName="Spring Classic" live fallback={<span />} />
         </MemoryRouter>
       );
       return view;
@@ -220,5 +221,11 @@ describe('ReviewEntriesChoice', () => {
       expect(screen.queryByTestId('review-entries-done')).toBeNull();
       expect(screen.getByRole('link', { name: '3 pending entries' })).toBeInTheDocument();
     });
+  });
+
+  it('drops a retained link whose item has left the dashboard list when nothing was decided here', () => {
+    loaded([]);
+    const { container } = renderChoice(false);
+    expect(container).toBeEmptyDOMElement();
   });
 });

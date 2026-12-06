@@ -24,8 +24,16 @@ vi.mock('react-router-dom', async () => {
 });
 
 vi.mock('../ReviewEntriesChoice', () => ({
-  ReviewEntriesChoice: ({ showId, fallback }: { showId: string; fallback: React.ReactNode }) => (
-    <div data-testid="review-choice" data-show-id={showId}>
+  ReviewEntriesChoice: ({
+    showId,
+    live,
+    fallback,
+  }: {
+    showId: string;
+    live: boolean;
+    fallback: React.ReactNode;
+  }) => (
+    <div data-testid="review-choice" data-show-id={showId} data-live={String(live)}>
       {fallback}
     </div>
   ),
@@ -260,5 +268,8 @@ describe('AttentionNeededStrip', () => {
       </MemoryRouter>
     );
     expect(screen.getByTestId('review-choice')).toBe(before);
+    // The retained card is not outstanding work, so the header does not count it.
+    expect(screen.getByText(/^0 items need attention/)).toBeInTheDocument();
+    expect(screen.getByTestId('review-choice')).toHaveAttribute('data-live', 'false');
   });
 });

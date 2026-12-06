@@ -62,8 +62,10 @@ export function AttentionNeededStrip({
 
   if (items.length === 0 && !countFailed) return null;
 
-  const itemLabel = items.length === 1 ? 'item' : 'items';
-  const visibleCount = countFailed ? '\u2014' : String(items.length);
+  // Only what is still outstanding counts: a retained review card that has been answered does not.
+  const outstanding = liveItems.length;
+  const itemLabel = outstanding === 1 ? 'item' : 'items';
+  const visibleCount = countFailed ? '\u2014' : String(outstanding);
   const toggleLabel = `${open ? 'Hide' : 'Show'} ${visibleCount} attention ${itemLabel}`;
 
   function toggleOpen() {
@@ -134,6 +136,7 @@ export function AttentionNeededStrip({
               key={`${item.showId}-review-entries`}
               showId={item.showId}
               showName={item.showName ?? 'this show'}
+              live={liveIds.has(item.showId + (item.choice ?? item.text))}
               fallback={row}
             />
           ) : (

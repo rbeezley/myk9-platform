@@ -33,11 +33,31 @@ function persistOpen(open: boolean) {
 }
 
 export function AttentionNeededStrip({
-  items,
+  items: liveItems,
   countFailed = false,
   scopeLabel = 'across your shows',
 }: AttentionNeededStripProps) {
   const contentId = useId();
+  // A review card stays for the whole visit, even once its count reads zero or the list is
+  // re-read: deciding the last form must not unmount the card under an Undo or an email preview
+  // (MYK9-2833). Adjusted while rendering; the dashboard drops it on its next visit.
+  const [pinned, setPinned] = useState<ReadonlyMap<string, AttentionItem>>(new Map());
+  const liveReview = liveItems.filter(item => item.choice === 'review-entries');
+  if (liveReview.some(item => !pinned.has(item.showId))) {
+    setPinned(
+      new Map([
+        ...pinned,
+        ...liveReview
+          .filter(item => !pinned.has(item.showId))
+          .map(item => [item.showId, item] as const),
+      ])
+    );
+  }
+  const liveIds = new Set(liveItems.map(item => item.showId + (item.choice ?? item.text)));
+  const items = [
+    ...liveItems,
+    ...[...pinned.values()].filter(item => !liveIds.has(item.showId + (item.choice ?? item.text))),
+  ];
   const [open, setOpen] = useState(() => getInitialOpen(items.length));
 
   if (items.length === 0 && !countFailed) return null;

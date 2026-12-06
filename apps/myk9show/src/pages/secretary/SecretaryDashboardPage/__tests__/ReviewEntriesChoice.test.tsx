@@ -179,8 +179,7 @@ describe('ReviewEntriesChoice', () => {
   });
 
   describe('dashboard count', () => {
-    function twoThenNone() {
-      vi.useFakeTimers();
+    function decideTheLastForm() {
       loaded([pending('e1', 'reg-1')]);
       const view = renderChoice();
       loaded([]);
@@ -192,42 +191,34 @@ describe('ReviewEntriesChoice', () => {
       return view;
     }
 
-    it('is re-read once the Undo window has passed, not before', () => {
-      twoThenNone();
+    it('keeps an All reviewed card on screen after the last form, and does not re-read mid-visit', () => {
+      vi.useFakeTimers();
+      decideTheLastForm();
+      expect(screen.getByTestId('review-entries-done')).toHaveTextContent('All entries reviewed');
+      expect(screen.getByRole('link', { name: 'Open entries' })).toBeInTheDocument();
       act(() => {
-        vi.advanceTimersByTime(8000);
-      });
-      expect(mocks.invalidate).not.toHaveBeenCalled();
-      act(() => {
-        vi.advanceTimersByTime(1000);
-      });
-      expect(mocks.invalidate).toHaveBeenCalledWith({ queryKey: ['pending-entries'] });
-    });
-
-    it('waits while a decision-email preview is open', () => {
-      mocks.dialog = true;
-      twoThenNone();
-      act(() => {
-        vi.advanceTimersByTime(20000);
+        vi.advanceTimersByTime(60000);
       });
       expect(mocks.invalidate).not.toHaveBeenCalled();
     });
 
-    it('is re-read when the card leaves the page with a change not yet re-read', () => {
-      const view = twoThenNone();
-      view.unmount();
+    it('re-reads the count when the card goes away with a change not yet read', () => {
+      decideTheLastForm().unmount();
+      expect(mocks.invalidate).toHaveBeenCalledTimes(1);
       expect(mocks.invalidate).toHaveBeenCalledWith({ queryKey: ['pending-entries'] });
     });
 
     it('is left alone when nothing was decided', () => {
-      vi.useFakeTimers();
       loaded([pending('e1', 'reg-1')]);
-      const view = renderChoice();
-      act(() => {
-        vi.advanceTimersByTime(20000);
-      });
-      view.unmount();
+      renderChoice().unmount();
       expect(mocks.invalidate).not.toHaveBeenCalled();
+    });
+
+    it('does not say All reviewed when nothing was ever waiting', () => {
+      loaded([]);
+      renderChoice();
+      expect(screen.queryByTestId('review-entries-done')).toBeNull();
+      expect(screen.getByRole('link', { name: '3 pending entries' })).toBeInTheDocument();
     });
   });
 });

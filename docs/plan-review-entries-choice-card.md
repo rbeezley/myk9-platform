@@ -35,8 +35,11 @@ No new page. The card is a shortcut onto the review screen's own status changes;
 - Undo is the review screen's toast, not a second one on the card.
 - The email preview is rendered outside the card, so deciding the last form does not unmount it; the
   strip keys the card by show, not by its count text.
-- The dashboard's pending count is re-read after the Undo window (and never while a preview is open),
-  and on unmount if a change is unread.
+- The dashboard's pending count is NOT re-read during the visit (Codex round 2: a timer cannot know
+  the Undo toast's pause, and one show's refresh could remove another show's card under an open
+  preview). The card stays on screen after the last form as "All entries reviewed", the strip keeps
+  review cards for the whole visit, and the count is re-read when the card goes away, if a decision
+  or Undo changed it.
 - The card reads the show with `rememberShow: false`, so it never changes the Entries page's last show.
 - The detail line starts with the show's name.
 

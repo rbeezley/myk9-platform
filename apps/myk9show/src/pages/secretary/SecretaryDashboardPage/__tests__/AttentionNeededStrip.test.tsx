@@ -242,4 +242,23 @@ describe('AttentionNeededStrip', () => {
     );
     expect(screen.getByTestId('review-choice')).toBe(before);
   });
+
+  it('keeps a review card on screen after its item leaves the list (Undo and email preview stay alive)', () => {
+    const review = {
+      showId: 'show-1',
+      showName: 'Spring Classic',
+      kind: 'info' as const,
+      text: '1 pending entry',
+      href: '/x',
+      choice: 'review-entries' as const,
+    };
+    const view = renderStrip([review]);
+    const before = screen.getByTestId('review-choice');
+    view.rerender(
+      <MemoryRouter>
+        <AttentionNeededStrip items={[]} />
+      </MemoryRouter>
+    );
+    expect(screen.getByTestId('review-choice')).toBe(before);
+  });
 });

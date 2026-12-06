@@ -9,10 +9,10 @@ import { showSendsDecisionEmailsUnasked } from '@/features/lifecycle-emails/deci
 import { useEntryManagementActions } from '@/hooks/useEntryManagementActions';
 import { useEntryManagementData } from '@/hooks/useEntryManagementData';
 import { PENDING_ENTRIES_KEY } from '@/hooks/queries/usePendingEntries';
-import { STATUS_UNDO_WINDOW_MS } from '@/lib/undoToast';
 import { useIsOnline } from '@/hooks/useNetworkStatus';
 import { useShowStore } from '@/store/showStore';
 import { EntryStatus } from '@/types/show-registration-types';
+import { InlineChoiceCard } from '@/components/common/InlineChoiceCard';
 import { ReviewEntriesCard, type ReviewChoiceId } from './ReviewEntriesCard';
 import { buildReviewCardModel, pendingEntryIds } from './reviewCardModel';
 
@@ -83,17 +83,17 @@ export function ReviewEntriesChoice({
 
   const ready = loadedEntriesShowId === showId && !isLoading && !loadError;
 
-  // The dashboard's own count is a separate read. Re-read it once the decisions have settled: after
-  // the Undo toast's window, and not while a decision-email preview is open (the item may leave the
-  // strip when the count reaches zero, and the preview lives in this component). An Undo changes the
-  // waiting count again, so it restarts the wait.
+  // The dashboard's own count is a separate read, and it is NOT re-read during the visit: the card
+  // stays on screen after the last form ("All reviewed") so an Undo and a decision-email preview
+  // keep working, whichever show they belong to. The count is re-read when the card goes away
+  // (leaving the dashboard), if a decision or Undo changed it.
   const queryClient = useQueryClient();
-  const refreshPendingCount = useCallback(
-    () => queryClient.invalidateQueries({ queryKey: [PENDING_ENTRIES_KEY] }),
-    [queryClient]
-  );
-  const dialogOpen = Boolean(lifecycleEmails.dialog);
-  const countChanged = useRef(false);
+  const refreshRef = useRef(() => {});
+  useEffect(() => {
+    refreshRef.current = () => {
+      void queryClient.invalidateQueries({ queryKey: [PENDING_ENTRIES_KEY] });
+    };
+  }, [queryClient]);
   // Adjusted while rendering (React's derive-state pattern): the first count read is the baseline,
   // every later difference is a decision or an Undo.
   const [seen, setSeen] = useState<{ waiting: number | null; changes: number }>({
@@ -106,46 +106,42 @@ export function ReviewEntriesChoice({
       changes: seen.waiting === null ? 0 : seen.changes + 1,
     });
   }
-  const { changes } = seen;
+  const countChanged = useRef(false);
   useEffect(() => {
-    if (changes > 0) countChanged.current = true;
-  }, [changes]);
-  useEffect(() => {
-    if (changes === 0 || dialogOpen) return;
-    const timer = setTimeout(() => {
-      countChanged.current = false;
-      void refreshPendingCount();
-    }, STATUS_UNDO_WINDOW_MS + 500);
-    return () => clearTimeout(timer);
-  }, [changes, dialogOpen, refreshPendingCount]);
-  const refreshRef = useRef(refreshPendingCount);
-  useEffect(() => {
-    refreshRef.current = refreshPendingCount;
-  }, [refreshPendingCount]);
-  // Leaving the page (or the item leaving the strip) must not leave a change unread.
+    if (seen.changes > 0) countChanged.current = true;
+  }, [seen.changes]);
   useEffect(
     () => () => {
-      if (countChanged.current) void refreshRef.current();
+      if (countChanged.current) refreshRef.current();
     },
     []
   );
 
+  const reviewedAll = ready && seen.changes > 0 && model.waiting === 0;
   const showCard = ready && !isShowClosed && model.next !== null;
+  const openHref = getEntryManagementHref({ showId, attention: 'pending', mode: 'review' });
   return (
     <>
       {showCard ? (
         <ReviewEntriesCard
           showName={showName}
           model={model}
-          openHref={getEntryManagementHref({ showId, attention: 'pending', mode: 'review' })}
+          openHref={openHref}
           offline={!online}
           busy={actions.isProcessing}
           onChoose={onChoose}
         />
+      ) : reviewedAll ? (
+        <InlineChoiceCard
+          testId="review-entries-done"
+          heading="All entries reviewed"
+          detail={`${showName} · nothing left to review.`}
+          choices={[{ id: 'open', label: 'Open entries', href: openHref }]}
+        />
       ) : (
         fallback
       )}
-      {/* Outside the card: accepting the last form removes the card, not the email preview. */}
+      {/* Outside the card: deciding the last form removes the buttons, not the email preview. */}
       {lifecycleEmails.dialog}
     </>
   );

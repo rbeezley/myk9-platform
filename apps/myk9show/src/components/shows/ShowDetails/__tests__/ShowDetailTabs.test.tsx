@@ -1,4 +1,4 @@
-import { render as rtlRender, screen, fireEvent } from '@testing-library/react';
+import { render as rtlRender, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, vi } from 'vitest';
@@ -6,35 +6,24 @@ import { ShowDetailTabs, type ShowDetailTabsProps } from '../ShowDetailTabs';
 
 const render = (ui: ReactElement) => rtlRender(<MemoryRouter>{ui}</MemoryRouter>);
 import type { Show } from '@/types/show-types';
-import type { Trial } from '@/components/trials/types/trial.types';
 import { LayoutDashboard } from 'lucide-react';
 
 // Stub the tab content components — this suite verifies ShowDetailTabs' OWN
 // branching (which content each tab shows, gating), not the children themselves.
-vi.mock('@/components/shows/tabs/ShowOverviewTab', () => ({
-  ShowOverviewTab: ({
-    onViewClasses,
+vi.mock('@/components/shows/tabs/ExhibitorDetailsTab', () => ({
+  ExhibitorDetailsTab: ({
     isAuthenticated,
+    hasUserEntries,
   }: {
-    onViewClasses: () => void;
     isAuthenticated: boolean;
+    hasUserEntries: boolean;
   }) => (
-    <button
-      data-testid="overview-tab"
+    <div
+      data-testid="details-tab"
       data-authenticated={String(isAuthenticated)}
-      onClick={onViewClasses}
+      data-has-entries={String(hasUserEntries)}
     >
-      overview
-    </button>
-  ),
-}));
-vi.mock('@/components/shows/tabs/TrialsTab', () => ({
-  TrialsTab: () => <div data-testid="trials-tab">trials</div>,
-}));
-vi.mock('@/components/shows/tabs/ClassesTab', () => ({
-  ClassesTab: ({ hideRing }: { hideRing: boolean }) => (
-    <div data-testid="classes-tab" data-hide-ring={String(hideRing)}>
-      classes
+      details
     </div>
   ),
 }));
@@ -49,15 +38,11 @@ function makeShow(): Show {
   return { id: 'show-1', name: 'Test Show' } as Show;
 }
 
-function makeTrial(overrides: Partial<Trial> = {}): Trial {
-  return { id: 't1', showId: 'show-1', ...overrides } as unknown as Trial;
-}
-
 function renderTabs(overrides: Partial<ShowDetailTabsProps> = {}) {
   const props: ShowDetailTabsProps = {
     show: makeShow(),
-    tabs: [{ id: 'overview', label: 'Overview', icon: LayoutDashboard }],
-    activeTab: 'overview',
+    tabs: [{ id: 'details', label: 'Details', icon: LayoutDashboard }],
+    activeTab: 'details',
     onTabChange: vi.fn(),
     canManageShow: false,
     isAuthenticated: true,
@@ -108,25 +93,20 @@ describe('ShowDetailTabs', () => {
   // panel's own read-only INTENT moved to Setup with it; see
   // `ShowWorkbenchSetupPage.test.tsx` ("renders the Show Map read-only").
 
-  it('passes hideRing=true to ClassesTab when a scent-work trial is present', () => {
-    renderTabs({ activeTab: 'classes', trials: [makeTrial({ trialType: 'Scent Work' })] });
-    expect(screen.getByTestId('classes-tab')).toHaveAttribute('data-hide-ring', 'true');
+  it('routes the Details tab to the one Details body', () => {
+    renderTabs({ activeTab: 'details', isAuthenticated: false });
+    expect(screen.getByTestId('details-tab')).toHaveAttribute('data-authenticated', 'false');
   });
 
-  it('passes hideRing=false when no scent-work trial is present', () => {
-    renderTabs({ activeTab: 'classes', trials: [makeTrial({ trialType: 'Agility' })] });
-    expect(screen.getByTestId('classes-tab')).toHaveAttribute('data-hide-ring', 'false');
+  it('passes authenticated audience and entry context to Details', () => {
+    renderTabs({ activeTab: 'details', isAuthenticated: true, hasUserEntries: true });
+    expect(screen.getByTestId('details-tab')).toHaveAttribute('data-authenticated', 'true');
+    expect(screen.getByTestId('details-tab')).toHaveAttribute('data-has-entries', 'true');
   });
 
-  it('wires the overview "view classes" action to onTabChange', () => {
-    const onTabChange = vi.fn();
-    renderTabs({ activeTab: 'overview', onTabChange });
-    fireEvent.click(screen.getByTestId('overview-tab'));
-    expect(onTabChange).toHaveBeenCalledWith('classes');
-  });
-
-  it('passes authenticated audience context to the Overview', () => {
-    renderTabs({ activeTab: 'overview', isAuthenticated: true });
-    expect(screen.getByTestId('overview-tab')).toHaveAttribute('data-authenticated', 'true');
+  it('has no Overview, Trials or Classes body any more', () => {
+    renderTabs({ activeTab: 'trials' });
+    renderTabs({ activeTab: 'classes' });
+    expect(screen.queryByTestId('details-tab')).toBeNull();
   });
 });

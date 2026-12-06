@@ -6,7 +6,7 @@ import { useUrlTab } from '@/hooks/useUrlTab';
 import { useEntryOpenBoundaryTick } from '@/hooks/useEntryOpenBoundaryTick';
 import { showEntryWindow } from '@/features/_shared/landing/entryWindowContext';
 import { resolveOverviewJudgesWithRoster } from '@/components/shows/overview/overviewJudges';
-import { type TrialStats } from '@/components/shows/tabs/TrialsTab';
+import { type TrialStats } from '@/components/shows/tabs/trialStats';
 import type { ShowJudgeAssignment } from '@/types/judge-types';
 import { useShowsQuery } from '@/hooks/queries/useShowsDatabase';
 import { useFastShowDetails } from '@/hooks/useFastShowDetails';
@@ -53,6 +53,7 @@ import {
   SHOW_MANAGEMENT_SECTIONS,
   LEGACY_SHOW_SECTION_REDIRECTS,
   resolveLegacyTabTarget,
+  EXHIBITOR_RETIRED_TAB_TARGETS,
 } from '@/routes/showManagementSections';
 import { useSubmittedEntryProjection } from '@/features/exhibitor-entry/useSubmittedEntryProjection';
 import { markCurrentUserEntryClasses } from './ShowDetailsPage.publicClasses';
@@ -284,7 +285,7 @@ const ShowDetailsPage: React.FC = () => {
   const defaultTab =
     isAuthenticated && !canManageShow && !isWaitingForExhibitorEntryDefault && hasUserEntries
       ? 'my-entries'
-      : 'overview';
+      : 'details';
   const [activeTab, setTab] = useUrlTab(allowedTabs, defaultTab);
 
   // Entries each class is still expected to run, counted once (O(entries)) with the
@@ -421,6 +422,22 @@ const ShowDetailsPage: React.FC = () => {
     );
   }, [hash, id, legacyTabTarget, navigate, searchParams]);
 
+  // The exhibitor's retired `?tab=overview|trials|classes` land on Details (and
+  // its `#trials` / `#classes` section) instead of silently opening the default tab.
+  const retiredExhibitorTarget =
+    audience === 'exhibitor' && requestedTab
+      ? EXHIBITOR_RETIRED_TAB_TARGETS[requestedTab]
+      : undefined;
+  useEffect(() => {
+    if (!retiredExhibitorTarget) return;
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.set('tab', retiredExhibitorTarget.tab);
+    navigate(
+      { search: `?${nextParams.toString()}`, hash: retiredExhibitorTarget.hash ?? hash },
+      { replace: true }
+    );
+  }, [hash, navigate, retiredExhibitorTarget, searchParams]);
+
   function handleRegisterForShow(): void {
     if (showId) {
       // Preserve any `?dogId=` the exhibitor arrived with so the wizard can
@@ -440,16 +457,12 @@ const ShowDetailsPage: React.FC = () => {
     () =>
       buildShowDetailTabDefs({
         isAuthenticated,
-        trialCount: effectiveTrials.length,
-        classCount: effectiveShowClasses.length,
         submittedEntryHistoryCount: submittedEntryProjection.historyCount,
         submittedEntryProjectionIsReady: submittedEntryProjection.isReady,
         resultsCount,
       }),
     [
       isAuthenticated,
-      effectiveTrials.length,
-      effectiveShowClasses.length,
       submittedEntryProjection.historyCount,
       submittedEntryProjection.isReady,
       resultsCount,

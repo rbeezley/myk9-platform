@@ -46,7 +46,7 @@ const MIGRATED_RENDERERS = [
   'components/schedule/ElementCard.tsx',
   'components/shows/tabs/classesTabColumns.tsx',
   'components/shows/tabs/ClassCard.tsx',
-  'components/shows/tabs/TrialsTab.tsx',
+  'components/shows/tabs/ShowTrialsSection.tsx',
   'components/trials/TrialDetail/TrialClassesCards.tsx',
   'features/at-show/AtShowClassRow.tsx',
   'features/at-show/MyEntryRow.tsx',

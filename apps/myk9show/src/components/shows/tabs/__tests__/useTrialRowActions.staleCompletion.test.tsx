@@ -1,7 +1,7 @@
 import { render, screen } from '@/test/utils/testUtils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
-import { TrialsTab } from '../TrialsTab';
+import { useTrialRowActions } from '../useTrialRowActions';
 import { useTrialStore } from '@/store/trialStore';
 import type { SyncableTrial } from '@/store/trial-store-types';
 
@@ -12,16 +12,6 @@ vi.mock('react-router-dom', async () => {
   const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom');
   return { ...actual, useNavigate: () => vi.fn() };
 });
-vi.mock('@/hooks/useShowManageScope', () => ({
-  useShowManageScope: () => ({ status: 'resolved', canManage: true }),
-}));
-vi.mock('@/hooks/useViewPreference', () => ({
-  useViewPreference: () => ['cards', vi.fn()],
-  CARD_TABLE_MODES: [
-    { key: 'cards', label: 'Cards', icon: 'grid' },
-    { key: 'table', label: 'Table', icon: 'table' },
-  ],
-}));
 
 type Props = {
   currentTrial: { id: string; name: string };
@@ -52,19 +42,27 @@ const trial = (id: string, name: string): SyncableTrial =>
   }) as SyncableTrial;
 
 const trials = [trial('t1', 'Trial One'), trial('t2', 'Trial Two')];
-const stats = {
-  t1: { classCount: 1, entryCount: 0, completedClasses: 0 },
-  t2: { classCount: 1, entryCount: 0, completedClasses: 0 },
-};
 
-describe('TrialsTab stale completion', () => {
+function Harness() {
+  const { trialRowMenu, trialDialogs } = useTrialRowActions('s1', true);
+  return (
+    <div>
+      {trials.map(row => (
+        <div key={row.id}>{trialRowMenu(row.id, row.name ?? '')}</div>
+      ))}
+      {trialDialogs}
+    </div>
+  );
+}
+
+describe('useTrialRowActions stale completion', () => {
   beforeEach(() => {
     captured.length = 0;
     useTrialStore.setState({ trials });
   });
 
   it('a late completion from an earlier action leaves the newer action mounted', async () => {
-    const { user } = render(<TrialsTab trials={trials} showId="s1" trialStats={stats} />);
+    const { user } = render(<Harness />);
 
     // Action 1 on Trial One, then it finishes normally.
     await user.click(screen.getByRole('button', { name: 'Trial actions for Trial One' }));

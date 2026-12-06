@@ -1,13 +1,12 @@
 import { TabsContent } from '@/components/ui/tabs';
 import { PrimaryTabs, type PrimaryTabDef } from '@/components/common/PrimaryTabs';
-import { ShowOverviewTab } from '@/components/shows/tabs/ShowOverviewTab';
-import { TrialsTab, type TrialStats } from '@/components/shows/tabs/TrialsTab';
-import { ClassesTab, type ClassInfo } from '@/components/shows/tabs/ClassesTab';
+import { ExhibitorDetailsTab } from '@/components/shows/tabs/ExhibitorDetailsTab';
+import type { ClassInfo } from '@/components/shows/tabs/ClassesTab';
+import type { TrialStats } from '@/components/shows/tabs/trialStats';
 import { MyEntriesTab } from '@/components/shows/tabs/MyEntriesTab';
 import { EntryDataUnavailablePanel } from '@/components/shows/ShowDetails/EntryDataUnavailablePanel';
 import { ShowResultsTab } from '@/components/results/ShowResultsTab';
 import type { Show } from '@/types/show-types';
-import { isScentTrialType } from '@/types/template.types';
 
 import type { Trial } from '@/components/trials/types/trial.types';
 import type { ShowJudgeAssignment } from '@/types/judge-types';
@@ -70,34 +69,18 @@ export function ShowDetailTabs({
 
   return (
     <PrimaryTabs tabs={tabs} value={activeTab} onValueChange={onTabChange}>
-      <TabsContent value="overview">
-        <ShowOverviewTab
-          show={show}
-          isAuthenticated={isAuthenticated}
-          canManageShow={canManageShow}
-          judges={judges}
-          classes={classes}
-          onViewClasses={() => onTabChange('classes')}
-        />
-      </TabsContent>
-
-      <TabsContent value="trials">
+      <TabsContent value="details">
         {managerEntryDataUnavailable ? (
           <EntryDataUnavailablePanel state={entryDataState} onRetry={onRetryEntryData} />
         ) : (
-          <TrialsTab trials={trials} showId={show.id} trialStats={trialStats} />
-        )}
-      </TabsContent>
-
-      <TabsContent value="classes">
-        {managerEntryDataUnavailable ? (
-          <EntryDataUnavailablePanel state={entryDataState} onRetry={onRetryEntryData} />
-        ) : (
-          <ClassesTab
+          <ExhibitorDetailsTab
+            show={show}
+            isAuthenticated={isAuthenticated}
+            judges={judges}
             classes={classes}
-            showId={show.id}
-            userHasEntries={hasUserEntries}
-            hideRing={trials.some(t => isScentTrialType(t.trialType))}
+            trials={trials}
+            trialStats={trialStats}
+            hasUserEntries={hasUserEntries}
           />
         )}
       </TabsContent>

@@ -1,7 +1,7 @@
 import { CLASS_STATUS, normalizeClassStatus } from '@myk9/core';
 import type { Trial } from '@/components/trials/types/trial.types';
 import type { ClassInfo } from '@/components/shows/tabs/ClassesTab';
-import type { TrialStats } from '@/components/shows/tabs/TrialsTab';
+import type { TrialStats } from '@/components/shows/tabs/trialStats';
 import { getTrialTimezone } from '@/features/registries';
 import { classTimeLabel, countExpectedEntriesByClass } from './ShowDetailsPage.classRows';
 

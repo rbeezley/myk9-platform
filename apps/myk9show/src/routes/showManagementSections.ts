@@ -20,13 +20,7 @@ export type ShowTabId = (typeof SHOW_TAB_IDS)[number];
  * them (`overview`, `results`) share a word with a manager id: that is why a
  * tab is identified by audience AND id, never by id alone (MYK9-634).
  */
-export const EXHIBITOR_TAB_IDS = [
-  'overview',
-  'trials',
-  'my-entries',
-  'classes',
-  'results',
-] as const;
+export const EXHIBITOR_TAB_IDS = ['my-entries', 'results', 'details'] as const;
 
 export type ExhibitorTabId = (typeof EXHIBITOR_TAB_IDS)[number];
 
@@ -58,9 +52,8 @@ export type ShowTabDef = ManagerTabDef | ExhibitorTabDef;
 /**
  * Every tab, each with its audience. Within one audience the order is the strip's
  * order (owner, 2026-10-02: Setup and Show Day folded into Show Desk; 2026-11-03:
- * About). Phase 1a of `docs/plan-one-show-page.md`: each role keeps exactly the
- * tabs it has today; phase 1b folds the exhibitor's Overview, Trials and Classes
- * into Details.
+ * About). Phase 1b of `docs/plan-one-show-page.md`: the exhibitor's Overview,
+ * Trials and Classes are sections of her one Details tab.
  */
 export const SHOW_TABS: readonly ShowTabDef[] = [
   { audience: 'manager', id: 'overview', label: 'Show Desk', path: '' },
@@ -69,8 +62,6 @@ export const SHOW_TABS: readonly ShowTabDef[] = [
   { audience: 'manager', id: 'results', label: 'Finish', path: 'results' },
   { audience: 'manager', id: 'reports', label: 'Reports', path: 'reports' },
   { audience: 'manager', id: 'about', label: 'Details', path: 'about' },
-  { audience: 'exhibitor', id: 'overview', label: 'Overview', path: null },
-  { audience: 'exhibitor', id: 'trials', label: 'Trials', path: null },
   {
     audience: 'exhibitor',
     id: 'my-entries',
@@ -78,9 +69,22 @@ export const SHOW_TABS: readonly ShowTabDef[] = [
     path: null,
     requiresSignIn: true,
   },
-  { audience: 'exhibitor', id: 'classes', label: 'Classes', path: null },
   { audience: 'exhibitor', id: 'results', label: 'Results', path: null },
+  { audience: 'exhibitor', id: 'details', label: 'Details', path: null },
 ];
+
+/**
+ * The exhibitor's retired `?tab=` ids and where each one lands now
+ * (`docs/plan-one-show-page.md` phase 1b): Overview, Trials and Classes are
+ * sections of Details, and Classes keeps its own anchor.
+ */
+export const EXHIBITOR_RETIRED_TAB_TARGETS: Readonly<
+  Record<string, { tab: ExhibitorTabId; hash?: string }>
+> = {
+  overview: { tab: 'details' },
+  trials: { tab: 'details', hash: '#trials' },
+  classes: { tab: 'details', hash: '#classes' },
+};
 
 /** The tabs of one audience, in strip order. */
 export function showTabsFor<A extends ShowTabAudience>(
@@ -154,8 +158,8 @@ export const LEGACY_SHOW_TAB_PARAM_REDIRECTS: Readonly<
 
 /**
  * Where a `?tab=` link lands, by audience. A manager is redirected into the
- * matching page; an exhibitor stays on the `?tab=` strip (phase 1a: today's
- * destination is the same tab), so this returns `undefined` for her.
+ * matching page; an exhibitor stays on the `?tab=` strip (her retired ids go through
+ * `EXHIBITOR_RETIRED_TAB_TARGETS`), so this returns `undefined` for her.
  */
 export function resolveLegacyTabTarget(
   audience: ShowTabAudience,

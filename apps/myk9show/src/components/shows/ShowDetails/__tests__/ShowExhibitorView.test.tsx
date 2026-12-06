@@ -1,6 +1,6 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
-import { MemoryRouter, Routes, Route } from 'react-router-dom';
+import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { ShowExhibitorView, type ShowExhibitorViewProps } from '../ShowExhibitorView';
 import type { ShowDetailTabsProps } from '../ShowDetailTabs';
 import type { Show } from '@/types/show-types';
@@ -94,6 +94,11 @@ function makeTabs(overrides: Partial<ShowDetailTabsProps> = {}): ShowDetailTabsP
   };
 }
 
+function LocationProbe() {
+  const { search, hash } = useLocation();
+  return <span data-testid="location">{`${search}${hash}`}</span>;
+}
+
 function renderView(overrides: Partial<ShowExhibitorViewProps> = {}) {
   const props: ShowExhibitorViewProps = {
     show: makeShow(),
@@ -110,7 +115,15 @@ function renderView(overrides: Partial<ShowExhibitorViewProps> = {}) {
   render(
     <MemoryRouter initialEntries={['/shows/show-1']}>
       <Routes>
-        <Route path="/shows/:id" element={<ShowExhibitorView {...props} />}>
+        <Route
+          path="/shows/:id"
+          element={
+            <>
+              <ShowExhibitorView {...props} />
+              <LocationProbe />
+            </>
+          }
+        >
           <Route index element={<div data-testid="outlet-child">section</div>} />
         </Route>
       </Routes>
@@ -163,11 +176,11 @@ describe('ShowExhibitorView', () => {
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
   });
 
-  it('shows the "See classes" deep-link when the show has classes', () => {
+  it('shows the "See classes" deep-link to the Details Classes section when the show has classes', () => {
     const tabs = makeTabs({ classes: [{ id: 'c1' }] as ShowDetailTabsProps['classes'] });
     renderView({ tabs });
     fireEvent.click(screen.getByRole('button', { name: /see classes/i }));
-    expect(tabs.onTabChange).toHaveBeenCalledWith('classes');
+    expect(screen.getByTestId('location')).toHaveTextContent('?tab=details#classes');
   });
 
   it('omits the "See classes" link when the show has no classes', () => {

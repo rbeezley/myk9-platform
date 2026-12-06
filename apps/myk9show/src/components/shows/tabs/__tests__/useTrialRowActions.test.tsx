@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from '@/test/utils/testUtils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { TrialsTab } from '../TrialsTab';
+import { useTrialRowActions } from '../useTrialRowActions';
 import { useTrialStore } from '@/store/trialStore';
 import type { SyncableTrial } from '@/store/trial-store-types';
 import type { Trial } from '@/components/trials/types/trial.types';
@@ -58,32 +58,6 @@ const NOTHING_BLOCKS = {
   blocking: 0,
 };
 
-let mockCanManage = true;
-let mockScopeStatus: 'resolved' | 'resolving' | 'unavailable' = 'resolved';
-vi.mock('@/hooks/useRBAC', () => ({
-  useRBAC: () => ({ hasPermission: (p: string) => p === 'show:manage' }),
-}));
-vi.mock('@/hooks/useShowManageScope', () => ({
-  useShowManageScope: () => ({
-    status: mockScopeStatus,
-    canManage: mockCanManage && mockScopeStatus === 'resolved',
-  }),
-}));
-
-let mockViewMode = 'cards';
-vi.mock('@/hooks/useViewPreference', () => ({
-  useViewPreference: () => [
-    mockViewMode,
-    (mode: string) => {
-      mockViewMode = mode;
-    },
-  ],
-  CARD_TABLE_MODES: [
-    { key: 'cards', label: 'Cards', icon: 'grid' },
-    { key: 'table', label: 'Table', icon: 'table' },
-  ],
-}));
-
 const trials: Trial[] = [
   {
     id: 't1',
@@ -106,10 +80,6 @@ const trials: Trial[] = [
     plannedStartTime: '8:00 AM',
   },
 ];
-const stats = {
-  t1: { classCount: 6, entryCount: 12, completedClasses: 0 },
-  t2: { classCount: 4, entryCount: 8, completedClasses: 0 },
-};
 
 const syncable = (trial: Trial): SyncableTrial => ({
   eventNumber: '1',
@@ -122,16 +92,29 @@ const syncable = (trial: Trial): SyncableTrial => ({
 });
 const seedStore = () => useTrialStore.setState({ trials: trials.map(syncable) });
 
-const renderTab = () => render(<TrialsTab trials={trials} showId="s1" trialStats={stats} />);
+/** One row menu per trial plus the dialogs, exactly as the show home's trial headings use the hook. */
+function Harness({ trials: rows }: { trials: Trial[] }) {
+  const { trialRowMenu, trialDialogs } = useTrialRowActions('s1', true);
+  return (
+    <div>
+      {rows.map(trial => (
+        <div key={trial.id}>
+          <span>{trial.name}</span>
+          {trialRowMenu(trial.id, trial.name ?? '')}
+        </div>
+      ))}
+      {trialDialogs}
+    </div>
+  );
+}
 
-describe.each(['cards', 'table'])('TrialsTab row actions (%s view)', view => {
+const renderTab = () => render(<Harness trials={trials} />);
+
+describe('useTrialRowActions row menu', () => {
   beforeEach(() => {
     mockNavigate.mockClear();
     deleteMocks.preview.mockReset().mockResolvedValue(NOTHING_BLOCKS);
     deleteMocks.remove.mockReset().mockResolvedValue(undefined);
-    mockCanManage = true;
-    mockScopeStatus = 'resolved';
-    mockViewMode = view;
     seedStore();
   });
 
@@ -143,34 +126,6 @@ describe.each(['cards', 'table'])('TrialsTab row actions (%s view)', view => {
     expect(screen.getByRole('button', { name: 'Trial actions for Sunday Trial 2' })).toBeVisible();
   });
 
-  it('has no Add Trial toolbar button for anyone: it is a header Actions menu item (MYK9-928)', () => {
-    const first = renderTab();
-    // Positive control: this viewer manages the show, so the row menus rendered.
-    expect(screen.getByRole('button', { name: 'Trial actions for Sunday Trial 2' })).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Add Trial' })).not.toBeInTheDocument();
-    first.unmount();
-
-    mockCanManage = false;
-    renderTab();
-    expect(screen.queryByRole('button', { name: 'Add Trial' })).not.toBeInTheDocument();
-  });
-
-  it('shows no menu while the show scope is still resolving or unavailable', () => {
-    mockScopeStatus = 'resolving';
-    const first = renderTab();
-    expect(screen.queryByRole('button', { name: /^Trial actions for/ })).not.toBeInTheDocument();
-    first.unmount();
-    mockScopeStatus = 'unavailable';
-    renderTab();
-    expect(screen.queryByRole('button', { name: /^Trial actions for/ })).not.toBeInTheDocument();
-  });
-
-  it('shows no menu when the viewer holds the global permission but does not manage THIS show', () => {
-    mockCanManage = false;
-    renderTab();
-    expect(screen.queryByRole('button', { name: /^Trial actions for/ })).not.toBeInTheDocument();
-  });
-
   // Codex review of #2691: extracting useTrialRowActions rebuilt the menu each
   // render, so the table's actions column was replaced and an unrelated parent
   // render (a live update) closed an open menu.
@@ -180,7 +135,7 @@ describe.each(['cards', 'table'])('TrialsTab row actions (%s view)', view => {
     await user.click(screen.getByRole('button', { name: 'Trial actions for Sunday Trial 2' }));
     await screen.findByRole('menuitem', { name: 'Edit Trial' });
 
-    rerender(<TrialsTab trials={trials} showId="s1" trialStats={stats} />);
+    rerender(<Harness trials={trials} />);
 
     expect(screen.getByRole('menuitem', { name: 'Edit Trial' })).toBeInTheDocument();
   });
@@ -223,28 +178,13 @@ describe.each(['cards', 'table'])('TrialsTab row actions (%s view)', view => {
     expect(deleteMocks.remove).not.toHaveBeenCalled();
     expect(mockNavigate).not.toHaveBeenCalled();
   });
-
-  it('opening the menu does not navigate, and the row still opens the trial', async () => {
-    const { user } = renderTab();
-
-    await user.click(screen.getByRole('button', { name: 'Trial actions for Saturday Trial 1' }));
-    await screen.findByRole('menuitem', { name: 'Edit Trial' });
-    expect(mockNavigate).not.toHaveBeenCalled();
-
-    await user.keyboard('{Escape}');
-    await user.click(screen.getByText('Saturday Trial 1'));
-    expect(mockNavigate).toHaveBeenCalledWith('/shows/s1?day=2026-05-09&anchor=t1');
-  });
 });
 
 // Codex P2: the trial dialogs mount per selection WITH the trial, so the first Edit initializes
 // the Scheduling tab's calendar from the saved date instead of showing "Pick a date".
-describe('TrialsTab Edit trial initializes from the selected trial', () => {
+describe('useTrialRowActions Edit trial initializes from the selected trial', () => {
   beforeEach(() => {
     mockNavigate.mockClear();
-    mockCanManage = true;
-    mockScopeStatus = 'resolved';
-    mockViewMode = 'cards';
     seedStore();
   });
 
@@ -272,7 +212,7 @@ describe('TrialsTab Edit trial initializes from the selected trial', () => {
   });
 });
 
-describe('TrialsTab trial delete', () => {
+describe('useTrialRowActions trial delete', () => {
   beforeEach(() => {
     toastError.mockClear();
     deleteMocks.preview.mockReset().mockResolvedValue(NOTHING_BLOCKS);
@@ -282,9 +222,6 @@ describe('TrialsTab trial delete', () => {
       .mockImplementation(async (_kind: string, target: { id: string }) => {
         useTrialStore.setState(state => ({ trials: state.trials.filter(t => t.id !== target.id) }));
       });
-    mockCanManage = true;
-    mockScopeStatus = 'resolved';
-    mockViewMode = 'cards';
     seedStore();
   });
 
@@ -313,12 +250,9 @@ describe('TrialsTab trial delete', () => {
   });
 });
 
-describe('TrialsTab trial save and delete failures', () => {
+describe('useTrialRowActions trial save and delete failures', () => {
   beforeEach(() => {
     toastError.mockClear();
-    mockCanManage = true;
-    mockScopeStatus = 'resolved';
-    mockViewMode = 'cards';
     seedStore();
   });
 
@@ -381,14 +315,11 @@ describe('TrialsTab trial save and delete failures', () => {
   });
 });
 
-describe('TrialsTab trial delete in flight', () => {
+describe('useTrialRowActions trial delete in flight', () => {
   beforeEach(() => {
     toastError.mockClear();
     deleteMocks.preview.mockReset().mockResolvedValue(NOTHING_BLOCKS);
     deleteMocks.purge.mockReset().mockResolvedValue(undefined);
-    mockCanManage = true;
-    mockScopeStatus = 'resolved';
-    mockViewMode = 'cards';
     seedStore();
   });
 
@@ -443,13 +374,10 @@ describe('TrialsTab trial delete in flight', () => {
 
 // Codex round 5: with a cold trial store (rows fed by the server read) the actions hydrate the
 // store first, and an unresolvable trial errors instead of opening a dialog that silently no-ops.
-describe('TrialsTab row actions with a cold trial store', () => {
+describe('useTrialRowActions row actions with a cold trial store', () => {
   beforeEach(() => {
     toastError.mockClear();
     replicatedTrialsSync.mockReset().mockResolvedValue(undefined);
-    mockCanManage = true;
-    mockScopeStatus = 'resolved';
-    mockViewMode = 'cards';
     useTrialStore.setState({ trials: [] });
   });
 

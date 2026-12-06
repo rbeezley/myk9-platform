@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { corsResponse, readJsonBody } from './requestHelpers';
 import { secretMatches } from './secretMatches';
@@ -58,5 +58,24 @@ describe('secretMatches', () => {
     ['undefined', undefined],
   ])('rejects %j against %j', async (provided, expected) => {
     expect(await secretMatches(provided, expected)).toBe(false);
+  });
+});
+
+describe('secretMatches comparison method', () => {
+  it('hashes both the provided and the configured secret with SHA-256', async () => {
+    const digest = vi.spyOn(crypto.subtle, 'digest');
+    try {
+      await secretMatches('provided-value', 'configured-value');
+      const hashed = digest.mock.calls.map(([algorithm, data]) => [
+        algorithm,
+        new TextDecoder().decode(data as BufferSource),
+      ]);
+      expect(hashed).toEqual([
+        ['SHA-256', 'provided-value'],
+        ['SHA-256', 'configured-value'],
+      ]);
+    } finally {
+      digest.mockRestore();
+    }
   });
 });

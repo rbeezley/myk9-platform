@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayTrialNumberText, fallbackTrialName, nextDisplayOrder } from '../newTrialNumbering';
+import { dayTrialNumbers, fallbackTrialName, nextDisplayOrder } from '../newTrialNumbering';
 
 describe('MYK9-2824 newTrialNumbering', () => {
   it('numbers an added trial after the existing ones', () => {
@@ -8,9 +8,23 @@ describe('MYK9-2824 newTrialNumbering', () => {
     expect(nextDisplayOrder([])).toBe(1);
   });
 
-  it('numbers a trial by its place that day', () => {
-    expect(dayTrialNumberText(0)).toBe('1');
-    expect(dayTrialNumberText(1)).toBe('2');
+  it('numbers new trials in start-time order, not list order', () => {
+    expect(
+      dayTrialNumbers(
+        [
+          { date: '2026-12-13', startMinutes: 540 },
+          { date: '2026-12-13', startMinutes: 420 },
+          { date: '2026-12-14', startMinutes: 540 },
+        ],
+        new Map()
+      )
+    ).toEqual(['2', '1', '1']);
+  });
+
+  it('counts on from the highest number the day already holds', () => {
+    expect(
+      dayTrialNumbers([{ date: '2026-12-13', startMinutes: 420 }], new Map([['2026-12-13', [2]]]))
+    ).toEqual(['3']);
   });
 
   it('never repeats an existing trial name', () => {

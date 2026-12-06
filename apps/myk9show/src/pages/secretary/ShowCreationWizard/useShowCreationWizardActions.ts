@@ -3,7 +3,12 @@
  * Handles save, create, and publish operations
  */
 
-import { dayTrialNumberText, fallbackTrialName, nextDisplayOrder } from './newTrialNumbering';
+import {
+  dayTrialNumbers,
+  fallbackTrialName,
+  nextDisplayOrder,
+  wizardStartMinutes,
+} from './newTrialNumbering';
 import { useCallback, useRef } from 'react';
 import { useNavigate, type NavigateFunction } from 'react-router-dom';
 import type { SelfNavigationRef } from '@/components/navigation/UnsavedChangesRouteGuard';
@@ -158,16 +163,25 @@ export function useShowCreationWizardActions({
       const showTrials = existingTrials.filter(t => t.showId === showId);
       const orderBase = nextDisplayOrder(showTrials.map(t => t.order)) - 1;
       const takenNames = new Set(showTrials.flatMap(t => (t.name ? [t.name] : [])));
-      const dayCounts = new Map<string, number>();
-      for (const t of showTrials) dayCounts.set(t.trialDate, (dayCounts.get(t.trialDate) ?? 0) + 1);
+      const heldNumbers = new Map<string, number[]>();
+      for (const t of showTrials) {
+        const held = /^\d+$/.test((t.trialNumber ?? '').trim()) ? Number(t.trialNumber) : 0;
+        heldNumbers.set(t.trialDate, [...(heldNumbers.get(t.trialDate) ?? []), held]);
+      }
+      // A day's trials that hold no number still count, so the new one lands after them all.
+      for (const [date, held] of heldNumbers) {
+        heldNumbers.set(date, [...held, held.length]);
+      }
+      const dayNumbers = dayTrialNumbers(
+        trialsToAdd.map(t => ({ date: t.trialDate, startMinutes: wizardStartMinutes(t) })),
+        heldNumbers
+      );
 
       for (const [index, wizardTrial] of trialsToAdd.entries()) {
         const trialName =
           trialView.effectiveNamesByTrialId.get(wizardTrial.id) ??
           fallbackTrialName(showTrials.length + index + 1, takenNames);
         const trialDate = requireTrialDate(wizardTrial, trialName);
-        const onThatDay = dayCounts.get(trialDate) ?? 0;
-        dayCounts.set(trialDate, onThatDay + 1);
         takenNames.add(trialName);
         const newTrial: TrialInput = {
           showId,
@@ -176,7 +190,7 @@ export function useShowCreationWizardActions({
           registryId,
           timezone,
           trialDate,
-          trialNumber: dayTrialNumberText(onThatDay),
+          trialNumber: dayNumbers[index]!,
           status: 'Upcoming',
           eventNumber: wizardTrial.eventNumber || '',
           type: trialName,

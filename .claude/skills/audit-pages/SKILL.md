@@ -84,81 +84,18 @@ For each route:
 
 Also log confirmed durable issues in `docs/qa/findings.md` using the shared template. Use Linear (team **MyK9-platform**) for sprint/task tracking and `docs/qa/findings.md` for reusable QA evidence and proof requirements.
 
-## Route Inventory Support
+## Route Inventory
 
-If a generated route inventory exists at `docs/qa/generated/route-inventory.md`, use it to choose parameterized IDs and nearest tests. If it does not exist yet, continue manually with the route groups below and record missing route/test coverage as findings when it affects confidence.
+The route list is not kept in this skill. Read it where it is kept:
 
-## Route Groups
+- `apps/myk9show/src/features/admin-help/data/pageDirectory.ts`: every registered page with its roles, status and links. `pageDirectory.test.ts` fails when a route is added without an entry, so it is the current list. Filter it by role to get a role group.
+- `docs/user-guides/workflow-source-map.md`: user outcomes mapped to routes, and the routes that are redirects or internal.
 
-### Public (no login required)
+Walk each role's entries from `pageDirectory.ts`. An entry with `status` other than `working`, or a redirect, is noted, not audited as a page. Use `docs/qa/e2e-suite-map.md` for the nearest test.
 
-```
-/               /sign-in        /registration
-/browse-shows   /shows          /shows/:id
-/clubs          /clubs/:id
-/terms          /privacy
-```
+The directory is exhaustive over registered routes, not over the app. Routed pages it lacks (`/account`, `/secretary/register/:showId`, `/secretary/volunteers`, `/judge/stats`, `/admin/onboarding`, `/terms` and others at the time of writing) are found by reading the router: list every `path=` in `apps/myk9show/src/routes/*Routes.tsx`, subtract the directory's paths, and audit what remains under the role that reaches it. Do not keep a copy of that list here. A route whose element is `<Navigate>` or a `*Redirect` component is a redirect, not a page to audit.
 
-> Notes:
->
-> - `/login` exists only as a backwards-compat redirect to `/sign-in`. Audit `/sign-in` directly.
-> - `/calendar`, `/dogs`, `/dogs/:id` are authenticated routes (wrapped in `<ProtectedRoute>`). They redirect guests to `/sign-in`. Audit them under the relevant logged-in role group, not Public.
-
-### Exhibitor (login as exhibitor)
-
-```
-/exhibitor/dashboard    /exhibitor/entries      /exhibitor/entries/history
-/exhibitor/profile      /exhibitor/account      /my-entries
-/cart
-/checkout/success       /checkout/cancel        /subscription
-/preferences            /profile                /messages/:showId
-/shows/:showId/register /shows/:showId/trials/:trialId
-/shows/:showId/trials/:trialId/classes/:classId
-/shows/:showId/trials/:trialId/classes/:classId/results
-```
-
-### Secretary (login as secretary)
-
-```
-/secretary/dashboard        /secretary/pipeline/:trialId
-/secretary/create-show      /secretary/create-show/wizard
-/secretary/entries/:showId  /secretary/register/:showId
-/secretary/waitlist         /secretary/day-of
-/secretary/check-in         /secretary/run-order
-/secretary/results-control  /secretary/results-submission
-/secretary/reports          /secretary/settings
-/secretary/volunteers
-/trials/:trialId/classes    /trials/:trialId/classes/create
-/shows/:showId/trials/:trialId/classes/:classId/secretary
-/scoring/classes/:classId/entries
-/people                     /users/:id
-```
-
-### Judge (login as judge)
-
-```
-/judge/dashboard    /judge/stats    /results/dashboard
-```
-
-### Club Admin (login as club admin)
-
-```
-/club-admin/members
-```
-
-### Admin (login as site admin)
-
-```
-/admin/dashboard    /admin/analytics    /admin/users
-/admin/permissions  /admin/permissions/audit
-/admin/permissions/roles    /admin/settings
-/admin/templates    /admin/sync         /admin/alerts
-/admin/onboarding   /admin/performance  /admin/judges/analytics
-```
-
-### Parameterised routes
-
-For routes with `:id` / `:showId` / `:trialId` / `:classId` — use real IDs from the dev database. Skip if no data exists; note it as "no data to test".
+For parameterised routes (`:id`, `:showId`, `:trialId`, `:classId`), use real IDs from the dev database. Skip if no data exists; note it as "no data to test". If a route you meet is missing from both the directory and the list above, record that as a finding.
 
 ## Output Format
 

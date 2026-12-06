@@ -76,6 +76,8 @@ It never touches the seeded Willow or Cooper entries, never completes or release
 
 ## What to walk
 
+Routes by role: `apps/myk9show/src/features/admin-help/data/pageDirectory.ts` (pages, roles, status). User outcomes by route: `docs/user-guides/workflow-source-map.md`. Start there before working out where something lives.
+
 **Cancelled class hand-off (MYK9-1847).** Separately from the shared-staging chain below, use an isolated test environment and a disposable class with an entry. Confirm its deployed build includes the fix. Cancel it on Show Desk; on a phone as judge and exhibitor, verify the ringside list and class card say Cancelled, and scoring and check-in cannot be performed, including an already-open scoresheet. Restore the original status and verify the normal card and actions return. Record each role and result. Never cancel the shared fixture; if an isolated environment or fixture is unavailable, record this check as blocked, not passed.
 
 Record the SQL row for the walk's entry after every step: `check_in_status, is_scored, result_status, search_time_seconds, total_faults, run_order, armband, version, updated_at`.

@@ -96,6 +96,8 @@ If nothing is open when you run: **do not fake it and do not create a show** (an
 
 ## What to walk
 
+Routes by role: `apps/myk9show/src/features/admin-help/data/pageDirectory.ts` (pages, roles, status). User outcomes by route: `docs/user-guides/workflow-source-map.md`. Start there before working out where something lives.
+
 `docs/roles/exhibitor.md` defines the job. Walk it as a job, not a route list. Its nine "must accomplish" items are the spine:
 
 1. **Manage dog records** — add a dog, edit it, add a registration. Do this on `exhibitor2` (empty) as well as `exhibitor@` (established), because add-a-first-dog and add-to-an-existing-roster are different products.

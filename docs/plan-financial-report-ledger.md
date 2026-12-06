@@ -2,7 +2,7 @@
 
 > **Status:** Active
 
-Tracking: MYK9-2723 (now). MYK9-2710 is parked until after the mock shows.
+Tracking: MYK9-2723 shipped (#4766, with the replicated-read follow-up #4773). MYK9-2710 is parked until after the mock shows.
 
 Follows MYK9-2708 (PR #4725, merged after a convergence stop). This is money work: no batching, and every PR gets an independent review.
 
@@ -87,6 +87,7 @@ The read either succeeds or the report prints this in place of the money: "Money
 6. **The Financial Report stays whole-show only.** Recommend yes: the trial views cover a single trial, and no trial selector is added.
 7. **"Paid in Full: Online" money prints as its own "Marked paid online" row, not under Online.** Recommend yes: Online must match the Stripe payout.
 8. **The money comes from one read-only server function, not three client reads stitched together.** Recommend the server function: a single read that either succeeds or fails, and covers deleted and formless entries. It is a migration, so it is its own PR.
+9. **A refund for one class on Pulls (MYK9-2736) is written to the form's payment record, with a note of which dog it was for, and not only on the dog's entry.** Recommend yes: then the report counts it once, at the form, and still names the dog. Decide this with MYK9-2736, before either is built. It needs a small database change in 2736.
 
 ### PR sequence when it returns (each can merge alone)
 
@@ -94,6 +95,18 @@ The read either succeeds or the report prints this in place of the money: "Money
 2. **Client module** `features/financial/formMoney.ts`: the summary, the method breakdown, trial rollups and form footers built from the read. Tests only, no screen change.
 3. **MYK9-2710:** the report uses the module. Delete `hasOwnMoney`, the cascade rule in `isLineOnFinancialReport` and the per-line money columns. Rewrite `financialReportParity.test.ts`.
 4. **Trial financials** uses the module.
+
+### How it relates to MYK9-2725 and MYK9-2736 (added 2026-12-04)
+
+- **MYK9-2725 (keep an entry paid when the form's money covers it).** This plan does not depend on it. The proposed read takes desk money from the form (`paid_amount`, `refund_amount`) and from `show_payments`. It never reads an entry's payment status for money. Either can ship first.
+  - If 2725 ships first, today's report does not change. For a desk entry, the report lets a pending form's status win over the entry's own (`resolveEffectivePaymentStatus`, `components/reports/financialReportTotals.ts:141`). So a covered entry on a part-paid form still prints as outstanding until 2710 lands.
+  - 2725 must not change that rule to "fix" the report. Doing so would move fees from outstanding to collected per line, which is the per-entry patching this plan replaces.
+  - Both are migrations on the same money core, so they are reviewed one at a time, never batched.
+- **MYK9-2736 (a desk refund or a no-refund decision for one class on Pulls).** It is being planned in parallel, and the two share one decision: where a one-class desk refund is written.
+  - Today a `show_payments` row has exactly one parent, the form or the entry (`show_payments_one_parent`, `20260925181937_myk9_677_show_payments_ledger.sql:115`). "Payment Due" reverses only the rows whose parent is the form. So `entry_id` alone cannot tag the dog: a row parented to the entry would survive a Payment Due and leave the ledger negative.
+  - Proposed for 2736: the refund row stays parented to the form (so it is in `refund_amount` and in the reversal) and gains a separate "refund for this class" field. The form's other classes are not stamped `refunded`.
+  - Then this plan's read returns two things: the form's money by method, as before, and a list of class refunds (entry, amount, method). The list only labels the dog's line. It never adds to the form's total a second time.
+  - If 2736 instead writes the refund only on the entry, this read must add entry refunds as a second desk source, which repeats the round-2 failure. See decision 9.
 
 ### Codex round-2 points to fold in when it returns
 
@@ -124,6 +137,8 @@ The read either succeeds or the report prints this in place of the money: "Money
   - Formless entries: a card entry before its checkout sync, and a desk late entry.
   - "Paid in Full: Online", with and without a Stripe order.
   - A form spanning Sunday and Monday.
+  - A one-class refund (MYK9-2736) on a two-dog form: only that dog's line is labelled, and the form total counts the refund once.
+  - A one-class refund, then "Payment Due": the ledger nets to zero.
   - A failed read shows the connection message.
 - **Parked: the report uses the module (practice show):**
   - Cash $240 and Check $150 (not $210 and $180).

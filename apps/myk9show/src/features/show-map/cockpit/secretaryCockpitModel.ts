@@ -35,6 +35,7 @@ import {
   operationalMinutes,
 } from './cockpitClock';
 import { buildScheduleCardStatus } from './scheduleCardStatus';
+import { orderTrials } from './trialStanding';
 import { SHOW_MAP_WRAP_UP_STATUS } from '../showMapTypes';
 
 const ATTENTION_LIMIT = 3;
@@ -55,7 +56,16 @@ export function formatTrialIdentity(trial: Pick<SecretaryCockpitTrial, 'name' | 
 }
 
 function sortedTrials(snapshot: SecretaryCockpitSnapshot): SecretaryCockpitTrial[] {
-  return [...snapshot.trials].sort((a, b) => a.order - b.order || a.date.localeCompare(b.date));
+  // MYK9-2824: the ONE trial order (trialStanding.ts), so Show Desk, the packet panel and the
+  // night-before checklist can't disagree.
+  return orderTrials(snapshot.trials, trial => ({
+    id: trial.id,
+    date: trial.date,
+    number: trial.storedNumber,
+    plannedStartTime: trial.plannedStartTime,
+    displayOrder: trial.displayOrder,
+    name: trial.name,
+  }));
 }
 
 /**

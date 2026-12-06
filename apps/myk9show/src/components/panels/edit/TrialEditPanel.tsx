@@ -148,7 +148,10 @@ const trialToFormData = (trial: Partial<Trial>): TrialEditFormData => {
     showId: trial.showId || '',
     showName: trial.showName || '',
     trialDate: trial.trialDate || '',
-    trialNumber: trial.trialNumber || '',
+    // MYK9-2824: only a stored number shows; an old name-valued one reads as empty, to be set.
+    trialNumber: /^\d+$/.test((trial.trialNumber ?? '').trim())
+      ? (trial.trialNumber ?? '').trim()
+      : '',
     status: trial.status || 'Upcoming',
     plannedStartTime: trial.plannedStartTime || '',
     timeStarted: isoToClock(trial.timeStarted, timeZone),
@@ -363,7 +366,7 @@ const TrialEditForm: React.FC<TrialEditFormProps> = ({
                     value={form.data.trialNumber}
                     onChange={handleInputChange('trialNumber')}
                     onBlur={() => form.touchField('trialNumber')}
-                    placeholder="1"
+                    placeholder="Set trial number"
                     className={cn(trialNumberError && 'border-destructive')}
                     {...form.getFieldProps('trialNumber')}
                   />

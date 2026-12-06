@@ -11,6 +11,7 @@ import { resolvePremiumStyle, type PremiumStyle } from '@/types/premium-types';
 import type { WizardTrialView } from '@/utils/wizardTrialNames';
 import type { JudgeDetailsMap, ShowStatus } from './show-creation-wizard-types';
 import { plannedStartTimeForSave, requireTrialDate } from './trialPlannedStartTime';
+import { dayTrialNumberText } from './newTrialNumbering';
 import { normalizeWizardClassSelections } from './classConfigurationValidation';
 import { assertJuniorHandlerFee, wizardJuniorHandlerFee } from './wizardJuniorHandlerFee';
 import {
@@ -166,17 +167,21 @@ export function buildCreateShowPayload(
   // the whole show (MYK9-831). Falls back to the browser's zone for a draft
   // saved before that field existed, rather than the RPC's own NY default.
   const timezone = show.timezone || resolveBrowserTrialTimezone();
+  const dayCounts = new Map<string, number>();
   const trialPayloads: TrialRpcPayload[] = trials.map((wizardTrial, index) => {
     const trialId = crypto.randomUUID();
     trialIdMap[wizardTrial.id] = trialId;
     const trialName = trialView.effectiveNamesByTrialId.get(wizardTrial.id) ?? `Trial ${index + 1}`;
+    const trialDate = requireTrialDate(wizardTrial, trialName);
+    const onThatDay = dayCounts.get(trialDate) ?? 0;
+    dayCounts.set(trialDate, onThatDay + 1);
     return {
       registry_id: registryId,
       timezone,
       id: trialId,
       name: trialName,
-      date: requireTrialDate(wizardTrial, trialName),
-      trial_number: trialName,
+      date: trialDate,
+      trial_number: dayTrialNumberText(onThatDay),
       status: 'upcoming',
       trial_type: wizardTrial.trialType || show.organization || null,
       planned_start_time: plannedStartTimeForSave(wizardTrial, trialName),

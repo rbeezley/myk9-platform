@@ -184,7 +184,11 @@ export function buildFormChecklist(
             kind: 'payment',
             id: 'payment',
             title: 'Entries still marked unpaid',
-            detail: `${unpaidLine}, but the money received covers the total. Use Change payment below to update the status.`,
+            detail: `${unpaidLine}, but the money received covers the total. ${
+              canRecordPayment
+                ? 'Use Change payment below to update the status.'
+                : "Ask the show's secretary to update the status."
+            }`,
             canRecord: false,
           }
     );

@@ -57,6 +57,10 @@ const REGRESSION_SPECS = [
   // MYK9-2494: combined A & B Ringside list after a section move, and after a move undone and made
   // again; disposable dog and Section B class, skips unless isolated.
   '**/show/atShowCombinedSectionMove.spec.ts',
+  // MYK9-2832: the exhibitor's Waiting queue on At Show drops a dog recorded absent, excused or
+  // disqualified while its result is withheld, online and offline, and a score reset offline puts
+  // it back. Disposable dogs in today's show-day class; skips unless isolated.
+  '**/isolated/exhibitorWaitingQueueFinished.spec.ts',
   // MYK9-1498: walks promoted from the 2026-10-29 evidence sweep. Each writes real
   // rows (disposable entries, a disposable steward, planted cart lines) and skips
   // unless the target is the isolated stack. The channel flap runs ~6 minutes.

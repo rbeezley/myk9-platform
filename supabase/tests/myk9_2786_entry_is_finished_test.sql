@@ -61,7 +61,7 @@ select ('00000000-0000-0000-0000-00000027863' || n)::uuid,
 from generate_series(1, 7) n;
 
 -- 1 waiting; 2 absent, 3 excused, 4 disqualified, none scored; 5 a withdrawn result, which
--- stays in line until MYK9-2770 changes the run order; 6 scored.
+-- is finished too since MYK9-2770; 6 scored.
 update public.entries set result_status = 'absent'
  where id = '00000000-0000-0000-0000-000000278632';
 update public.entries set result_status = 'excused'
@@ -90,7 +90,7 @@ begin
 end;
 $$;
 
--- The dog's own exhibitor, on both views: finished for 2-4 and 6, not for 1 or 5.
+-- The dog's own exhibitor, on both views: finished for 2-6, not for 1.
 do $$
 declare
   v_inner text;
@@ -108,7 +108,7 @@ begin
    where show_id = '00000000-0000-0000-0000-000000278602'
      and handler_id = '00000000-0000-0000-0000-000000278611';
   reset role;
-  perform pg_temp.fail_if(v_inner is distinct from '1:false,2:true,3:true,4:true,5:false,6:true',
+  perform pg_temp.fail_if(v_inner is distinct from '1:false,2:true,3:true,4:true,5:true,6:true',
     'the inner view read ' || coalesce(v_inner, 'NULL'));
   perform pg_temp.fail_if(v_replica is distinct from v_inner,
     'the replication view read ' || coalesce(v_replica, 'NULL'));

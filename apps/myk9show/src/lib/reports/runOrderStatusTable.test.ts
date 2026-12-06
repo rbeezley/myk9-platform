@@ -116,9 +116,12 @@ const OFF_THE_CLASS: Row[] = [
 
 const ROWS = [...TABLE, ...OFF_THE_CLASS];
 
-/** The view's `is_finished` (migration 20261205211300, MYK9-2786), as the server computes it. */
+/** The view's `is_finished` (migrations 20261205211300 and 20261205222700, MYK9-2786, MYK9-2770), as the server computes it. */
 function serverIsFinished(row: Row): boolean {
-  return row.scored === true || ['absent', 'excused', 'disqualified'].includes(row.result ?? '');
+  return (
+    row.scored === true ||
+    ['absent', 'excused', 'disqualified', 'withdrawn'].includes(row.result ?? '')
+  );
 }
 
 function dbEntry(row: Row): DbEntry {

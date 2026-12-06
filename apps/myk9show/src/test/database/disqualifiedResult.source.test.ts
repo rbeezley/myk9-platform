@@ -151,9 +151,9 @@ describe('result_text on every results view reads DQ for a disqualified entry', 
     // from the 1011 body, MYK9-1326 rebuilt it again without promo_code_id,
     // MYK9-1369 hoisted is_show_exhibitor out of the per-row lateral, and
     // MYK9-1473 appended placement_tie/placement_tiebreak, MYK9-1476 added the
-    // caller access epoch and MYK9-1637 appended card_paid and MYK9-1757 appended check_in_pulled_by and MYK9-2068 appended area5_time_seconds/element_time_seconds and MYK9-2786 appended is_finished, so the DQ arm below
+    // caller access epoch and MYK9-1637 appended card_paid and MYK9-1757 appended check_in_pulled_by and MYK9-2068 appended area5_time_seconds/element_time_seconds and MYK9-2786 appended is_finished and MYK9-2770 reads the shared accounted rule there, so the DQ arm below
     // must survive every rebuild.
-    expect(view.file).toBe('20261205211300_myk9_2786_entry_is_finished.sql');
+    expect(view.file).toBe('20261205222700_myk9_2770_withdrawn_result_settles.sql');
     expect(view.body).toContain('AS awaiting_registration_number');
     expect(view.body).toContain('AS is_finished');
     expect(view.body).toContain(

@@ -190,10 +190,10 @@ begin
     raise exception 'FAIL E entry_is_accounted truth table';
   end if;
   if has_function_privilege('anon', 'private.entry_is_accounted(boolean, text)', 'EXECUTE')
-     or has_function_privilege('authenticated', 'private.entry_is_accounted(boolean, text)', 'EXECUTE') then
-    raise exception 'FAIL E entry_is_accounted is executable by anon or authenticated';
+     or not has_function_privilege('authenticated', 'private.entry_is_accounted(boolean, text)', 'EXECUTE') then
+    raise exception 'FAIL E entry_is_accounted must be executable by authenticated (the entry views) and not by anon';
   end if;
-  raise notice 'PASS E entry_is_accounted: truth table and no client EXECUTE';
+  raise notice 'PASS E entry_is_accounted: truth table and grants';
 end $$;
 
 -- C. The running line's one SQL verdict.

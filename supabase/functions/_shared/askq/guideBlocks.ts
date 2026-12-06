@@ -25,6 +25,7 @@ const WATCH_LINE_RE = /^\s*>\s*\*\*Watch[^*]*\*\*/;
 const HEADING_RE = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/;
 const RULE_RE = /^\s{0,3}([-*_])(\s*\1){2,}\s*$/;
 const LIST_ITEM_RE = /^(\s*)([-*+]|\d{1,3}[.)])\s+(.*)$/;
+const TASK_LABEL_RE = /^\*\*[^*]{2,80}:\*\*/;
 const TABLE_SEPARATOR_RE = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
 
 // Single-delimiter emphasis only where it wraps text at word boundaries, so snake_case survives.
@@ -79,6 +80,26 @@ function listDisplay(lines: string[]): string {
     sawBlank = false;
   }
   return out.join('\n');
+}
+
+/**
+ * MYK9-2823: a bulleted list is one block per top-level item (with its own sub-items), so picking
+ * the item that answers a question does not print its neighbours. A numbered list stays whole:
+ * its steps are one procedure and read wrong apart.
+ */
+function listItemRanges(lines: string[], start: number, end: number): Array<[number, number]> {
+  const first = LIST_ITEM_RE.exec(lines[start])!;
+  if (/^\d/.test(first[2])) return [[start, end]];
+  const starts: number[] = [];
+  for (let n = start; n <= end; n++) {
+    const item = LIST_ITEM_RE.exec(lines[n]);
+    if (item && item[1].length === first[1].length && !/^\d/.test(item[2])) starts.push(n);
+  }
+  // Only a list of labelled tasks ("- **Do this:** ...") is independent items. A policy or
+  // checklist list (refund exceptions, onboarding steps) is one answer and must print whole.
+  const labelled = starts.every(n => TASK_LABEL_RE.test(LIST_ITEM_RE.exec(lines[n])![3]));
+  if (!labelled || starts.length < 2) return [[start, end]];
+  return starts.map((from, k): [number, number] => [from, (starts[k + 1] ?? end + 1) - 1]);
 }
 
 function proseDisplay(lines: string[]): string {
@@ -152,8 +173,10 @@ export function splitGuideIntoBlocks(guide: AskQGuideAsset): GuideBlock[] {
         end = i;
         i++;
       }
-      const body = lines.slice(start, end + 1).filter(l => !IMAGE_LINE_RE.test(l));
-      push(start, end, listDisplay(body));
+      for (const [from, to] of listItemRanges(lines, start, end)) {
+        const body = lines.slice(from, to + 1).filter(l => !IMAGE_LINE_RE.test(l));
+        push(from, to, listDisplay(body));
+      }
     } else {
       const start = i;
       const quote = line.trimStart().startsWith('>');

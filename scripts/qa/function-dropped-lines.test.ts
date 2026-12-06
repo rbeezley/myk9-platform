@@ -253,4 +253,26 @@ describe('collectDroppedLines (real git, path with a space)', () => {
     expect(result?.file).toBe('20260301000000_c.sql');
     expect(result?.dropped.map(l => l.text)).toEqual(['registry_id := p_registry;']);
   });
+
+  it('sees a newer definition that only the base branch has (diverged refs)', () => {
+    const repo = join(mkdtempSync(join(tmpdir(), 'dropped-lines-')), 'my repo');
+    dirs.push(join(repo, '..'));
+    mkdirSync(join(repo, 'supabase/migrations'), { recursive: true });
+    git(repo, 'init', '-q', '-b', 'main');
+    writeFileSync(join(repo, 'supabase/migrations/20260101000000_a.sql'), V1);
+    git(repo, 'add', '-A');
+    git(repo, 'commit', '-q', '-m', 'original');
+    git(repo, 'checkout', '-q', '-b', 'feature');
+    git(repo, 'checkout', '-q', 'main');
+    writeFileSync(join(repo, 'supabase/migrations/20260201000000_b.sql'), V2);
+    git(repo, 'add', '-A');
+    git(repo, 'commit', '-q', '-m', 'base adds the newer definition');
+    git(repo, 'checkout', '-q', 'feature');
+    writeFileSync(join(repo, 'supabase/migrations/20260301000000_c.sql'), V3_FROM_V1);
+    git(repo, 'add', '-A');
+    git(repo, 'commit', '-q', '-m', 'rebuild from the old copy');
+    const [result] = collectDroppedLines('main', repo);
+    expect(result?.comparedWith).toBe('20260201000000_b.sql');
+    expect(result?.dropped.map(l => l.text)).toEqual(['registry_id := p_registry;']);
+  });
 });

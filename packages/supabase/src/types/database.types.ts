@@ -2049,7 +2049,7 @@ export type Database = {
       }
       dog_favorites: {
         Row: {
-          armband: number
+          armband: string
           created_at: string
           id: string
           show_id: string
@@ -2057,14 +2057,14 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          armband: number
+          armband: string
           created_at?: string
           id?: string
           show_id: string
           user_id: string
         }
         Update: {
-          armband?: number
+          armband?: string
           created_at?: string
           id?: string
           show_id?: string
@@ -16762,7 +16762,7 @@ export type Database = {
       show_dogs_limited_view: {
         Args: { p_limit?: number; p_offset?: number; p_show_id: string }
         Returns: {
-          armband: number
+          armband: string
           breed: string
           call_name: string
           check_in_status: string

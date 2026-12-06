@@ -27,7 +27,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import {
+  compareFavoriteArmbands,
   migrateAnonymousDogFavorites,
+  normalizeFavoriteArmband,
   readDogFavoriteArmbands,
   replaceDogFavoriteArmbands,
   useAtShowDogFavorites,
@@ -43,7 +45,7 @@ export function getAccountUserId(
 
 export interface DogFavoriteRow {
   show_id: string;
-  armband: number;
+  armband: string;
 }
 
 /**
@@ -77,7 +79,7 @@ interface DogFavoritesTable {
         column: string,
         value: string
       ) => {
-        eq: (column: string, value: number) => Promise<{ error: unknown }>;
+        eq: (column: string, value: string) => Promise<{ error: unknown }>;
       };
     };
   };
@@ -112,12 +114,13 @@ function markSeeded(userId: string, showId: string): void {
 /** Group server rows into the per-show armband sets the monitor watches. */
 export function toFavoriteArmbandsByShow(
   rows: readonly DogFavoriteRow[]
-): Map<string, Set<number>> {
-  const byShow = new Map<string, Set<number>>();
+): Map<string, Set<string>> {
+  const byShow = new Map<string, Set<string>>();
   for (const row of rows) {
-    if (!row.show_id || !Number.isInteger(row.armband)) continue;
-    const armbands = byShow.get(row.show_id) ?? new Set<number>();
-    armbands.add(row.armband);
+    const armband = normalizeFavoriteArmband(row.armband);
+    if (!row.show_id || armband === null) continue;
+    const armbands = byShow.get(row.show_id) ?? new Set<string>();
+    armbands.add(armband);
     byShow.set(row.show_id, armbands);
   }
   return byShow;
@@ -129,26 +132,26 @@ export function toFavoriteArmbandsByShow(
  */
 export interface FavoritesReconciliation {
   /** Armbands the device should hold once the sync lands. */
-  resolved: number[];
+  resolved: string[];
   /** Armbands missing server-side that this sync must insert. */
-  toInsert: number[];
+  toInsert: string[];
 }
 
 export function reconcileFavorites(
-  local: readonly number[],
-  server: readonly number[],
+  local: readonly string[],
+  server: readonly string[],
   alreadySeeded: boolean
 ): FavoritesReconciliation {
   const serverSet = new Set(server);
 
   if (alreadySeeded) {
     // Server wins: an unstar on another device must not be resurrected.
-    return { resolved: [...serverSet].sort((a, b) => a - b), toInsert: [] };
+    return { resolved: [...serverSet].sort(compareFavoriteArmbands), toInsert: [] };
   }
 
   const union = new Set([...server, ...local]);
   return {
-    resolved: [...union].sort((a, b) => a - b),
+    resolved: [...union].sort(compareFavoriteArmbands),
     toInsert: local.filter(armband => !serverSet.has(armband)),
   };
 }
@@ -167,7 +170,7 @@ async function fetchFavoriteRows(userId: string, showIds: string[]): Promise<Dog
 export async function persistFavorite(
   userId: string,
   showId: string,
-  armband: number
+  armband: string
 ): Promise<boolean> {
   try {
     const { error } = await dogFavoritesTable().upsert(
@@ -184,7 +187,7 @@ export async function persistFavorite(
 export async function removeFavorite(
   userId: string,
   showId: string,
-  armband: number
+  armband: string
 ): Promise<boolean> {
   try {
     const { error } = await dogFavoritesTable()
@@ -220,7 +223,7 @@ function enqueueFavoriteWrite<T>(
   return next;
 }
 
-function sameFavoriteArmbands(left: readonly number[], right: readonly number[]): boolean {
+function sameFavoriteArmbands(left: readonly string[], right: readonly string[]): boolean {
   if (left.length !== right.length) return false;
   const rightSet = new Set(right);
   return left.every(armband => rightSet.has(armband));
@@ -234,7 +237,7 @@ export const dogFavoritesQueryKey = (showIds: readonly string[]) =>
  * the watch set. Returns an empty map when signed out, so an anonymous session
  * never widens the watch set and never triggers a push attempt.
  */
-export function useFavoriteArmbandsByShow(showIds: string[]): Map<string, Set<number>> {
+export function useFavoriteArmbandsByShow(showIds: string[]): Map<string, Set<string>> {
   const { user } = useAuthContext();
   const userId = getAccountUserId(user);
   const showIdsKey = useMemo(() => [...showIds].sort().join(','), [showIds]);
@@ -323,7 +326,7 @@ export function useAtShowDogFavoritesSynced(showId: string | undefined) {
   useDogFavoritesServerSync(showId);
 
   const toggle = useCallback(
-    (armband: number) => {
+    (armband: string) => {
       const wasFavorited = favoriteArmbands.has(armband);
       toggleFavoriteArmband(armband);
       if (!userId || !showId) return;

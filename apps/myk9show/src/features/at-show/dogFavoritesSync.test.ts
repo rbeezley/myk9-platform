@@ -16,7 +16,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 const authState: { user: { id: string; is_anonymous?: boolean } | null } = { user: null };
 const supabaseCalls: { op: string; args: unknown }[] = [];
 let failServerWrites = false;
-let serverRows: { show_id: string; armband: number }[] = [];
+let serverRows: { show_id: string; armband: string }[] = [];
 let failServerRead = false;
 let holdServerWrites = false;
 let releaseServerWrites: (() => void) | null = null;
@@ -48,7 +48,7 @@ vi.mock('@/lib/supabase', () => {
     delete: () => ({
       eq: () => ({
         eq: () => ({
-          eq: async (_column: string, armband: number) => {
+          eq: async (_column: string, armband: string) => {
             supabaseCalls.push({ op: 'delete', args: armband });
             return { error: failServerWrites ? new Error('offline') : null };
           },
@@ -68,6 +68,7 @@ import {
   buildFavoritesSeededKey,
 } from './dogFavoritesSync';
 import {
+  buildDogFavoritesKey,
   migrateAnonymousDogFavorites,
   readDogFavoriteArmbands,
   writeDogFavoriteArmbands,
@@ -121,24 +122,52 @@ describe('reconcileFavorites', () => {
 describe('toFavoriteArmbandsByShow', () => {
   it('groups rows into per-show armband sets and drops malformed rows', () => {
     const byShow = toFavoriteArmbandsByShow([
-      { show_id: 'a', armband: 1 },
-      { show_id: 'a', armband: 2 },
-      { show_id: 'b', armband: 1 },
-      { show_id: '', armband: 9 },
-      { show_id: 'a', armband: Number.NaN },
+      { show_id: 'a', armband: '1' },
+      { show_id: 'a', armband: '2' },
+      { show_id: 'b', armband: '1' },
+      { show_id: '', armband: '9' },
+      { show_id: 'a', armband: '  ' },
     ]);
 
-    expect([...(byShow.get('a') ?? [])]).toEqual([1, 2]);
-    expect([...(byShow.get('b') ?? [])]).toEqual([1]);
+    expect([...(byShow.get('a') ?? [])]).toEqual(['1', '2']);
+    expect([...(byShow.get('b') ?? [])]).toEqual(['1']);
     expect(byShow.has('')).toBe(false);
+  });
+});
+
+describe('suffixed armbands (MYK9-2820)', () => {
+  it('keeps 12A as issued, reads old numeric storage as text, and orders 12 before 12A', () => {
+    localStorage.setItem(
+      buildDogFavoritesKey(SHOW_ID),
+      JSON.stringify([12, '12A', ' 12A ', '007', 0, '', null])
+    );
+    expect(readDogFavoriteArmbands(SHOW_ID)).toEqual(['12', '12A', '7']);
+    expect(reconcileFavorites(['12A'], ['13', '12'], false).resolved).toEqual(['12', '12A', '13']);
+  });
+
+  it('mirrors a suffixed favorite to the server and groups server rows by show', async () => {
+    authState.user = { id: USER_ID };
+    const { result } = renderFavorites();
+
+    act(() => result.current.toggleFavoriteArmband('12A'));
+
+    await waitFor(() =>
+      expect(supabaseCalls).toContainEqual({
+        op: 'upsert',
+        args: [{ user_id: USER_ID, show_id: SHOW_ID, armband: '12A' }],
+      })
+    );
+    expect([
+      ...(toFavoriteArmbandsByShow([{ show_id: 'a', armband: '12A' }]).get('a') ?? []),
+    ]).toEqual(['12A']);
   });
 });
 
 describe('best-effort server writes', () => {
   it('reports failure instead of throwing when the write fails', async () => {
     failServerWrites = true;
-    await expect(persistFavorite(USER_ID, SHOW_ID, 10)).resolves.toBe(false);
-    await expect(removeFavorite(USER_ID, SHOW_ID, 10)).resolves.toBe(false);
+    await expect(persistFavorite(USER_ID, SHOW_ID, '10')).resolves.toBe(false);
+    await expect(removeFavorite(USER_ID, SHOW_ID, '10')).resolves.toBe(false);
   });
 });
 
@@ -147,9 +176,9 @@ describe('useAtShowDogFavoritesSynced', () => {
     authState.user = null;
     const { result } = renderFavorites();
 
-    act(() => result.current.toggleFavoriteArmband(42));
+    act(() => result.current.toggleFavoriteArmband('42'));
 
-    await waitFor(() => expect(readDogFavoriteArmbands(SHOW_ID)).toEqual([42]));
+    await waitFor(() => expect(readDogFavoriteArmbands(SHOW_ID)).toEqual(['42']));
     expect(supabaseCalls).toEqual([]);
   });
 
@@ -157,9 +186,9 @@ describe('useAtShowDogFavoritesSynced', () => {
     authState.user = { id: 'anonymous-user', is_anonymous: true };
     const { result } = renderFavorites();
 
-    act(() => result.current.toggleFavoriteArmband(42));
+    act(() => result.current.toggleFavoriteArmband('42'));
 
-    await waitFor(() => expect(readDogFavoriteArmbands(SHOW_ID)).toEqual([42]));
+    await waitFor(() => expect(readDogFavoriteArmbands(SHOW_ID)).toEqual(['42']));
     expect(readDogFavoriteArmbands(SHOW_ID, 'anonymous-user')).toEqual([]);
     expect(supabaseCalls).toEqual([]);
   });
@@ -181,7 +210,7 @@ describe('useAtShowDogFavoritesSynced', () => {
     });
 
     const invalidate = vi.spyOn(client, 'invalidateQueries');
-    act(() => result.current.toggleFavoriteArmband(42));
+    act(() => result.current.toggleFavoriteArmband('42'));
 
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ['dog-favorites'] }));
     expect(supabaseCalls.some(call => call.op === 'upsert')).toBe(true);
@@ -192,81 +221,81 @@ describe('useAtShowDogFavoritesSynced', () => {
     failServerWrites = true;
     const { result } = renderFavorites();
 
-    act(() => result.current.toggleFavoriteArmband(42));
+    act(() => result.current.toggleFavoriteArmband('42'));
 
     await waitFor(() => expect(supabaseCalls.some(call => call.op === 'upsert')).toBe(true));
-    expect(readDogFavoriteArmbands(SHOW_ID, USER_ID)).toEqual([42]);
+    expect(readDogFavoriteArmbands(SHOW_ID, USER_ID)).toEqual(['42']);
     expect(localStorage.getItem(buildFavoritesSeededKey(USER_ID, SHOW_ID))).toBeNull();
   });
 
   it('leaves local favorites untouched when the initial server read fails', async () => {
     authState.user = { id: USER_ID };
     failServerRead = true;
-    writeDogFavoriteArmbands(SHOW_ID, [7, 8]);
+    writeDogFavoriteArmbands(SHOW_ID, ['7', '8']);
 
     renderFavorites();
 
     await waitFor(() => expect(supabaseCalls.some(call => call.op === 'select')).toBe(true));
-    expect(readDogFavoriteArmbands(SHOW_ID, USER_ID)).toEqual([7, 8]);
+    expect(readDogFavoriteArmbands(SHOW_ID, USER_ID)).toEqual(['7', '8']);
     expect(readDogFavoriteArmbands(SHOW_ID)).toEqual([]);
     expect(localStorage.getItem(buildFavoritesSeededKey(USER_ID, SHOW_ID))).toBeNull();
   });
 
   it('seeds the server on first sync and marks the pair seeded', async () => {
     authState.user = { id: USER_ID };
-    serverRows = [{ show_id: SHOW_ID, armband: 30 }];
-    writeDogFavoriteArmbands(SHOW_ID, [10]);
+    serverRows = [{ show_id: SHOW_ID, armband: '30' }];
+    writeDogFavoriteArmbands(SHOW_ID, ['10']);
 
     renderFavorites();
 
     await waitFor(() =>
       expect(localStorage.getItem(buildFavoritesSeededKey(USER_ID, SHOW_ID))).toBe('1')
     );
-    expect(readDogFavoriteArmbands(SHOW_ID, USER_ID)).toEqual([10, 30]);
+    expect(readDogFavoriteArmbands(SHOW_ID, USER_ID)).toEqual(['10', '30']);
     expect(readDogFavoriteArmbands(SHOW_ID)).toEqual([]);
     expect(supabaseCalls.filter(call => call.op === 'upsert')).toHaveLength(1);
   });
 
   it('merges anonymous favorites into an existing user scope before cleanup', () => {
-    writeDogFavoriteArmbands(SHOW_ID, [10]);
-    writeDogFavoriteArmbands(SHOW_ID, [20], USER_ID);
+    writeDogFavoriteArmbands(SHOW_ID, ['10']);
+    writeDogFavoriteArmbands(SHOW_ID, ['20'], USER_ID);
 
     migrateAnonymousDogFavorites(SHOW_ID, USER_ID);
 
-    expect(readDogFavoriteArmbands(SHOW_ID, USER_ID)).toEqual([20, 10]);
+    expect(readDogFavoriteArmbands(SHOW_ID, USER_ID)).toEqual(['20', '10']);
     expect(readDogFavoriteArmbands(SHOW_ID)).toEqual([]);
   });
 
   it("keeps one account from inheriting another account's device favorites", async () => {
     authState.user = { id: 'user-a' };
-    writeDogFavoriteArmbands(SHOW_ID, [10]);
+    writeDogFavoriteArmbands(SHOW_ID, ['10']);
     const { rerender } = renderFavorites();
 
-    await waitFor(() => expect(readDogFavoriteArmbands(SHOW_ID, 'user-a')).toEqual([10]));
+    await waitFor(() => expect(readDogFavoriteArmbands(SHOW_ID, 'user-a')).toEqual(['10']));
     expect(readDogFavoriteArmbands(SHOW_ID)).toEqual([]);
 
     authState.user = { id: 'user-b' };
     rerender();
 
     await waitFor(() => expect(readDogFavoriteArmbands(SHOW_ID, 'user-b')).toEqual([]));
-    expect(readDogFavoriteArmbands(SHOW_ID, 'user-a')).toEqual([10]);
+    expect(readDogFavoriteArmbands(SHOW_ID, 'user-a')).toEqual(['10']);
     expect(supabaseCalls.filter(call => call.op === 'upsert')).toHaveLength(1);
   });
 
   it('does not overwrite a toggle made while reconciliation is awaiting a server write', async () => {
     authState.user = { id: USER_ID };
     holdServerWrites = true;
-    writeDogFavoriteArmbands(SHOW_ID, [10], USER_ID);
+    writeDogFavoriteArmbands(SHOW_ID, ['10'], USER_ID);
     const { result } = renderFavorites();
 
     await waitFor(() => expect(supabaseCalls.filter(call => call.op === 'upsert')).toHaveLength(1));
-    act(() => result.current.toggleFavoriteArmband(20));
-    expect(readDogFavoriteArmbands(SHOW_ID, USER_ID)).toEqual([10, 20]);
+    act(() => result.current.toggleFavoriteArmband('20'));
+    expect(readDogFavoriteArmbands(SHOW_ID, USER_ID)).toEqual(['10', '20']);
 
     holdServerWrites = false;
     releaseServerWrites?.();
 
     await waitFor(() => expect(supabaseCalls.filter(call => call.op === 'upsert')).toHaveLength(2));
-    expect(readDogFavoriteArmbands(SHOW_ID, USER_ID)).toEqual([10, 20]);
+    expect(readDogFavoriteArmbands(SHOW_ID, USER_ID)).toEqual(['10', '20']);
   });
 });

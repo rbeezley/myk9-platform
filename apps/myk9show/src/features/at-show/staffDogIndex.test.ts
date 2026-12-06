@@ -146,7 +146,28 @@ describe('buildStaffDogs eligibility and armbands', () => {
       classes,
       EMPTY_MAPS
     );
-    expect(built[0]?.armband).toBe(9);
+    expect(built[0]?.armband).toBe('9');
+  });
+
+  it('keeps a suffixed armband as issued so it can be favorited and sorts beside its number (MYK9-2820)', () => {
+    const built = buildStaffDogs(
+      [
+        entry({ id: 'b1', dogId: 'da', armband: '12A', dogCallName: 'Late' }),
+        entry({ id: 'b2', dogId: 'db', armband: '13', dogCallName: 'Next' }),
+        entry({ id: 'b3', dogId: 'dc', armband: '12', dogCallName: 'First' }),
+      ],
+      classes,
+      EMPTY_MAPS
+    );
+    expect(built.find(d => d.dogName === 'Late')?.armband).toBe('12A');
+    expect(sortStaffDogs(built, 'armband').map(d => d.armband)).toEqual(['12', '12A', '13']);
+    expect(
+      filterStaffDogs(built, {
+        tab: 'favorites',
+        query: '',
+        favoriteArmbands: new Set(['12A']),
+      }).map(d => d.dogName)
+    ).toEqual(['Late']);
   });
 
   it('resolves a missing armband from the show assignment table', () => {
@@ -156,7 +177,7 @@ describe('buildStaffDogs eligibility and armbands', () => {
       classes,
       maps
     );
-    expect(built[0]?.armband).toBe(77);
+    expect(built[0]?.armband).toBe('77');
   });
 });
 
@@ -174,7 +195,7 @@ describe('filterStaffDogs', () => {
     const shown = filterStaffDogs(dogs, {
       tab: 'favorites',
       query: '',
-      favoriteArmbands: new Set([3]),
+      favoriteArmbands: new Set(['3']),
     });
     expect(shown.map(d => d.dogName)).toEqual(['Bo']);
   });

@@ -9,7 +9,28 @@ export function buildDogFavoritesKey(showId: string, userId?: string): string {
     : `${DOG_FAVORITES_KEY_PREFIX}_${showId}`;
 }
 
-export function readDogFavoriteArmbands(showId: string, userId?: string): number[] {
+/**
+ * Favorites hold the armband as issued (`12`, `12A`), so a suffixed late entry can be
+ * favorited (MYK9-2820). Older devices stored plain numbers; they read back as text.
+ */
+export function normalizeFavoriteArmband(value: unknown): string | null {
+  const text = typeof value === 'number' && Number.isFinite(value) ? String(value) : value;
+  if (typeof text !== 'string') return null;
+  const trimmed = text.trim();
+  if (!trimmed) return null;
+  if (/^\d+$/.test(trimmed)) return trimmed.replace(/^0+/, '') || null;
+  return trimmed;
+}
+
+/** Numeric order by leading digits, then the full label, so `12` precedes `12A`. */
+export function compareFavoriteArmbands(a: string, b: string): number {
+  const na = Number.parseInt(a, 10);
+  const nb = Number.parseInt(b, 10);
+  if (Number.isFinite(na) && Number.isFinite(nb) && na !== nb) return na - nb;
+  return a.localeCompare(b);
+}
+
+export function readDogFavoriteArmbands(showId: string, userId?: string): string[] {
   try {
     const stored = localStorage.getItem(buildDogFavoritesKey(showId, userId));
     if (!stored) return [];
@@ -17,18 +38,12 @@ export function readDogFavoriteArmbands(showId: string, userId?: string): number
     const parsed = JSON.parse(stored);
     if (!Array.isArray(parsed)) return [];
 
-    const seen = new Set<number>();
-    const armbands: number[] = [];
+    const seen = new Set<string>();
+    const armbands: string[] = [];
 
     for (const value of parsed) {
-      const trimmed = typeof value === 'string' ? value.trim() : '';
-      const armband =
-        typeof value === 'number' && Number.isFinite(value)
-          ? value
-          : trimmed
-            ? Number(trimmed)
-            : NaN;
-      if (!Number.isInteger(armband) || armband <= 0 || seen.has(armband)) continue;
+      const armband = normalizeFavoriteArmband(value);
+      if (armband === null || seen.has(armband)) continue;
       seen.add(armband);
       armbands.push(armband);
     }
@@ -41,7 +56,7 @@ export function readDogFavoriteArmbands(showId: string, userId?: string): number
 
 export function writeDogFavoriteArmbands(
   showId: string,
-  armbands: Iterable<number>,
+  armbands: Iterable<string>,
   userId?: string
 ): void {
   localStorage.setItem(buildDogFavoritesKey(showId, userId), JSON.stringify(Array.from(armbands)));
@@ -58,7 +73,7 @@ export function emitDogFavoritesChanged(showId: string): void {
  */
 export function replaceDogFavoriteArmbands(
   showId: string,
-  armbands: Iterable<number>,
+  armbands: Iterable<string>,
   userId?: string
 ): void {
   writeDogFavoriteArmbands(showId, armbands, userId);
@@ -111,17 +126,17 @@ export function useAtShowDogFavorites(showId: string | undefined, userId?: strin
   );
 
   const getSnapshot = useCallback(
-    () => (showId ? readDogFavoriteArmbands(showId, userId).join(',') : ''),
+    () => (showId ? JSON.stringify(readDogFavoriteArmbands(showId, userId)) : ''),
     [showId, userId]
   );
   const favoriteSnapshot = useSyncExternalStore(subscribe, getSnapshot, () => '');
   const favoriteArmbands = useMemo(
-    () => new Set(favoriteSnapshot ? favoriteSnapshot.split(',').map(Number) : []),
+    () => new Set(favoriteSnapshot ? (JSON.parse(favoriteSnapshot) as string[]) : []),
     [favoriteSnapshot]
   );
 
   const toggleFavoriteArmband = useCallback(
-    (armband: number) => {
+    (armband: string) => {
       if (!showId) return;
 
       const next = new Set(readDogFavoriteArmbands(showId, userId));

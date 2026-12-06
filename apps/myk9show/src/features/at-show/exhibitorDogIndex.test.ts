@@ -32,7 +32,7 @@ describe('buildExhibitorDogs', () => {
       dogName: 'Zip',
       breed: 'Beagle',
       handler: 'Amy',
-      armband: 101,
+      armband: '101',
     });
     expect(zip.entries.map(e => [e.className, e.checkInStatus])).toEqual([
       ['Container Novice', 'checked-in'],

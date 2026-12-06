@@ -66,7 +66,7 @@ describe('useAtShowExhibitorDogs', () => {
       p_offset: 0,
       p_limit: 1000,
     });
-    expect(result.current.dogs[0]).toMatchObject({ dogName: 'Friend', armband: 7 });
+    expect(result.current.dogs[0]).toMatchObject({ dogName: 'Friend', armband: '7' });
   });
 
   it('pages until a short page so a big show is not truncated', async () => {

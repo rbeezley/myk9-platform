@@ -1,7 +1,7 @@
 /**
  * Lines a re-created function drops (MYK9-2798). For each `CREATE [OR REPLACE] FUNCTION`
  * in a migration this branch adds, finds the latest EARLIER migration that defines the
- * same function (same name, same argument types) and lists the lines that definition has
+ * same function (same name, same number of arguments) and lists the lines that definition has
  * and the new one does not. Information for the reviewer: nothing here fails a gate or
  * raises a tier. A program cannot know which removals are intended; it can make a revert
  * visible before merge (LESSON replace-function-latest, #1484).
@@ -20,7 +20,7 @@ const MIGRATIONS_DIR = 'supabase/migrations';
 export interface FunctionDef {
   /** Lower-case name without `public.` or quotes. */
   name: string;
-  /** Input argument types, normalised; `''` for no arguments. */
+  /** Overload key from `normalizeSignature`, e.g. `2 args`. */
   signature: string;
   /** The whole statement, `CREATE` through the closing `;`. */
   text: string;
@@ -73,67 +73,39 @@ function statementEnd(sql: string, from: number): number {
   return sql.length;
 }
 
-const ARG_MODES = /^(?:in|inout|variadic)\s+/i;
 const OUT_MODES = /^(?:out|table)\s+/i;
-
-const TYPE_ALIASES: [RegExp, string][] = [
-  [/\btimestamp with time zone\b/g, 'timestamptz'],
-  [/\btimestamp without time zone\b/g, 'timestamp'],
-  [/\btime with time zone\b/g, 'timetz'],
-  [/\btime without time zone\b/g, 'time'],
-  [/\bdouble precision\b/g, 'float8'],
-  [/\bcharacter varying\b/g, 'varchar'],
-  [/\bcharacter\b/g, 'char'],
-  [/\b(?:integer|int)\b/g, 'int4'],
-  [/\bint8\b|\bbigint\b/g, 'int8'],
-  [/\bint2\b|\bsmallint\b/g, 'int2'],
-  [/\bboolean\b/g, 'bool'],
-  [/\breal\b/g, 'float4'],
-  [/\bdecimal\b/g, 'numeric'],
-];
 
 /** `--` and block comments removed from an argument list. */
 function stripComments(sql: string): string {
   return sql.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/--[^\n]*/g, '');
 }
 
-function canonicalType(type: string): string {
-  let out = type
-    .toLowerCase()
-    .replace(/\bpublic\./g, '')
-    .replace(/"/g, '');
-  for (const [pattern, to] of TYPE_ALIASES) out = out.replace(pattern, to);
-  return out
-    .replace(/\s+/g, ' ')
-    .replace(/\s*([(),[\]])\s*/g, '$1')
-    .trim();
-}
-
-/** Input argument types of the text between the parentheses, e.g. `uuid, text`. Aliases and comments do not change it. */
+/**
+ * The overload key: how many input arguments the function takes (`0 args`, `2 args`). Types are
+ * deliberately NOT compared: spellings (`timestamptz`), unnamed multi-word types and defaults
+ * each broke a type-based key in review, and a count still separates real overloads. Two
+ * overloads with the same count share a key; the latest definition of either is compared.
+ */
 export function normalizeSignature(rawArgs: string): string {
   const args = stripComments(rawArgs);
-  const parts: string[] = [];
+  let count = 0;
   let depth = 0;
+  let quoted = false;
   let current = '';
+  const flush = () => {
+    const part = current.trim();
+    if (part && !OUT_MODES.test(part)) count++;
+    current = '';
+  };
   for (const c of args) {
-    if (c === '(') depth++;
-    if (c === ')') depth--;
-    if (c === ',' && depth === 0) {
-      parts.push(current);
-      current = '';
-    } else current += c;
+    if (c === "'") quoted = !quoted;
+    if (!quoted && (c === '(' || c === '[')) depth++;
+    if (!quoted && (c === ')' || c === ']')) depth--;
+    if (c === ',' && depth === 0 && !quoted) flush();
+    else current += c;
   }
-  parts.push(current);
-  const types: string[] = [];
-  for (const raw of parts) {
-    let part = raw.replace(/\s+/g, ' ').trim();
-    if (!part || OUT_MODES.test(part)) continue;
-    part = part.replace(/\s+(?:default\b|=\s).*$/i, '').replace(ARG_MODES, '');
-    const tokens = part.split(' ');
-    // `p_show_id uuid` drops the name; a lone token is an unnamed type.
-    types.push(canonicalType(tokens.length > 1 ? tokens.slice(1).join(' ') : part));
-  }
-  return types.join(', ');
+  flush();
+  return `${count} arg${count === 1 ? '' : 's'}`;
 }
 
 export function parseFunctionDefs(sql: string): FunctionDef[] {
@@ -239,7 +211,7 @@ export function compareAdded(
       for (const p of earlier)
         for (const d of p.defs) {
           if (d.name !== def.name) continue;
-          sameName.push(`${p.file} (${d.signature || 'no arguments'})`);
+          sameName.push(`${p.file} (${d.signature})`);
           if (d.signature === def.signature) match = { file: p.file, def: d };
         }
       const base = { file: migration.file, fn: def.name, signature: def.signature };
@@ -248,7 +220,7 @@ export function compareAdded(
           results.push({
             ...base,
             dropped: [],
-            unmatched: `no earlier definition with the argument types (${def.signature || 'none'}); earlier overloads: ${[...new Set(sameName)].slice(-3).join('; ')}`,
+            unmatched: `no earlier definition with ${def.signature}; earlier overloads: ${[...new Set(sameName)].slice(-3).join('; ')}`,
           });
         continue;
       }

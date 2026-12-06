@@ -119,31 +119,33 @@ describe('overloads (criterion 3)', () => {
     expect(result?.dropped.map(l => l.text)).toEqual(['extra := 2;']);
   });
 
-  it('says it could not match when no earlier definition has the same argument types', () => {
+  it('says it could not match when no earlier definition has the same number of arguments', () => {
     const all = [
       m('20260101000000_a.sql', V1),
       m('20260301000000_c.sql', fn('f', 'p_id uuid, p_n integer', ['a := 1;'])),
     ];
     const [result] = compareAdded([all[1]!], all);
     expect(result?.comparedWith).toBeUndefined();
-    expect(formatReport([result!])).toContain(
-      'could not match: no earlier definition with the argument types (uuid, int4)'
-    );
+    expect(formatReport([result!])).toContain('could not match: no earlier definition with 2 args');
   });
 
-  it('normalises names, defaults, modes and OUT arguments out of a signature', () => {
+  it('keys an overload by its number of input arguments', () => {
+    expect(normalizeSignature('')).toBe('0 args');
+    expect(normalizeSignature('p_a uuid')).toBe('1 arg');
+    expect(normalizeSignature("p_a uuid, IN p_b text DEFAULT 'x', OUT p_c integer")).toBe('2 args');
+  });
+
+  it('is not thrown by unnamed multi-word types, commas in defaults, or arrays', () => {
+    expect(normalizeSignature('timestamp with time zone, double precision, uuid')).toBe('3 args');
+    expect(normalizeSignature("p_a text DEFAULT 'a, b', p_b integer[] DEFAULT ARRAY[1, 2]")).toBe(
+      '2 args'
+    );
     expect(
-      normalizeSignature(
-        "p_a uuid, IN p_b text DEFAULT 'x', OUT p_c integer, p_d timestamp with time zone = now()"
-      )
-    ).toBe('uuid, text, timestamptz');
-    expect(normalizeSignature('')).toBe('');
+      normalizeSignature('p_a numeric(10, 2) DEFAULT 1, p_b jsonb DEFAULT \'{"k": [1, 2]}\'::jsonb')
+    ).toBe('2 args');
   });
 
-  it('treats equivalent type spellings as one overload', () => {
-    expect(normalizeSignature('p_a timestamp with time zone, p_b integer, p_c boolean')).toBe(
-      normalizeSignature('p_a timestamptz, p_b int4, p_c bool')
-    );
+  it('treats a renamed type spelling as the same overload', () => {
     const all = [
       m('20260101000000_a.sql', fn('f', 'p_t timestamptz', ['a := 1;', 'old := 2;'])),
       m('20260201000000_b.sql', fn('f', 'p_t timestamp with time zone', ['a := 1;'])),
@@ -155,9 +157,9 @@ describe('overloads (criterion 3)', () => {
 
   it('ignores comments inside the argument list, even ones holding parentheses', () => {
     const commented = 'p_id uuid, -- the show (not the trial)\n  /* second ) */ p_n integer';
-    expect(normalizeSignature(commented)).toBe('uuid, int4');
+    expect(normalizeSignature(commented)).toBe('2 args');
     const sql = `CREATE OR REPLACE FUNCTION public.f(\n  ${commented}\n)\nRETURNS void LANGUAGE sql AS $$ SELECT 1 $$;`;
-    expect(parseFunctionDefs(sql).map(d => d.signature)).toEqual(['uuid, int4']);
+    expect(parseFunctionDefs(sql).map(d => d.signature)).toEqual(['2 args']);
   });
 });
 
@@ -166,8 +168,8 @@ describe('parseFunctionDefs', () => {
     const sql = `-- CREATE OR REPLACE FUNCTION public.ghost(a int)\nCREATE FUNCTION "public"."q"(a int) RETURNS int AS $f$ SELECT ';' $f$ LANGUAGE sql;\nCREATE OR REPLACE FUNCTION g() RETURNS int AS 'select 1; ' LANGUAGE sql;\nSELECT 2;`;
     const defs = parseFunctionDefs(sql);
     expect(defs.map(d => [d.name, d.signature])).toEqual([
-      ['q', 'int4'],
-      ['g', ''],
+      ['q', '1 arg'],
+      ['g', '0 args'],
     ]);
     expect(defs[0]?.text.endsWith('LANGUAGE sql;')).toBe(true);
     expect(defs[0]?.startLine).toBe(2);
@@ -180,7 +182,7 @@ describe('report', () => {
     const text = formatReport(compareAdded([all[1]!], all));
     expect(text).toContain(REPORT_HEADING);
     expect(text).toContain(
-      '20260301000000_c.sql: f(uuid) drops 1 line(s) from 20260101000000_a.sql:'
+      '20260301000000_c.sql: f(1 arg) drops 1 line(s) from 20260101000000_a.sql:'
     );
     expect(text).toContain('    7: registry_id := p_registry;');
   });

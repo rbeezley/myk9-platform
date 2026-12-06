@@ -54,14 +54,14 @@ Phase served (INTENT.md, six phases): **The day**, home **Overview cockpit**.
 
 ## What already exists (verified in code)
 
-| Need                         | Existing piece                                                                                                                             |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Offline-safe check-in write  | `useCheckInDeskActions().setStatus(subject, entryIds, status)`, over `updateReplicatedCheckInStatus`, bounded by `dispatchBulk`            |
-| The class panel's use of it  | `useClassCheckIn` in `FocusedClassEntries.tsx`, which already holds the class's entries, `canChange` and each row's `deskEditable`         |
-| Who counts as waiting        | `countEntriesWaitingCheckIn` in `showDeskPendingSignals.ts` (run-order-eligible, no status, trial is today)                                |
-| Which rows may be changed    | `deskEditable` / `lockedReason` on `SecretaryCockpitClassEntry`, decided by the desk's own rules                                           |
-| The link                     | `getCheckInDeskHref({ showId, notCheckedIn: true })`                                                                                       |
-| Partial failure wording      | `setStatus` already reports "Checked in 3 of 5"                                                                                            |
+| Need                        | Existing piece                                                                                                                     |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Offline-safe check-in write | `useCheckInDeskActions().setStatus(subject, entryIds, status)`, over `updateReplicatedCheckInStatus`, bounded by `dispatchBulk`    |
+| The class panel's use of it | `useClassCheckIn` in `FocusedClassEntries.tsx`, which already holds the class's entries, `canChange` and each row's `deskEditable` |
+| Who counts as waiting       | `countEntriesWaitingCheckIn` in `showDeskPendingSignals.ts` (run-order-eligible, no status, trial is today)                        |
+| Which rows may be changed   | `deskEditable` / `lockedReason` on `SecretaryCockpitClassEntry`, decided by the desk's own rules                                   |
+| The link                    | `getCheckInDeskHref({ showId, notCheckedIn: true })`                                                                               |
+| Partial failure wording     | `setStatus` already reports "Checked in 3 of 5"                                                                                    |
 
 There is no Undo for a bulk check-in today. Undo here is `setStatus(…, appliedIds, 'no-status')`
 on exactly the ids the write applied, through the same path.

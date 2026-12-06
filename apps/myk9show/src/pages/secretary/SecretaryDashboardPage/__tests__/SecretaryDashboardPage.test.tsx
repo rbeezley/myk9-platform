@@ -24,6 +24,10 @@ let mockPendingEntries: Array<{
 
 // The Home entries card has its own test and reads My Shows' data hooks.
 vi.mock('../YourEntriesTodayCard', () => ({ YourEntriesTodayCard: () => null }));
+// The review card reads the show's entries through the Entries page hooks; its own tests cover it.
+vi.mock('../ReviewEntriesChoice', () => ({
+  ReviewEntriesChoice: ({ fallback }: { fallback: React.ReactNode }) => <>{fallback}</>,
+}));
 
 const mockScopes = vi.hoisted(() => ({
   value: [{ scopeType: 'club', scopeId: 'club-1' }] as Array<Record<string, string>>,

@@ -82,6 +82,7 @@ export function SecretaryDashboardPage() {
         kind: 'info' | 'urgent';
         text: string;
         href: string;
+        choice?: 'review-entries';
       }> = [];
       if (counts.pending_review > 0) {
         rows.push({
@@ -92,6 +93,7 @@ export function SecretaryDashboardPage() {
             counts.pending_review === 1 ? 'pending entry' : 'pending entries'
           }`,
           href: getEntryManagementHref({ showId, attention: 'pending', mode: 'review' }),
+          choice: 'review-entries',
         });
       }
       return rows;

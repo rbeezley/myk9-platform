@@ -28,33 +28,6 @@ vi.mock('@/components/common/PageHeader', () => ({
     </nav>
   ),
 }));
-vi.mock('@/components/common/DetailHero', () => ({
-  DetailHero: ({
-    badges,
-    secondaryActions,
-    closedMessage,
-    parent,
-    headingLevel,
-  }: {
-    badges: { label: string }[];
-    secondaryActions?: React.ReactNode;
-    closedMessage?: string;
-    parent?: { label: string; href: string };
-    headingLevel?: number;
-  }) => (
-    <div data-testid="detail-hero" data-heading-level={headingLevel}>
-      {parent && <a href={parent.href}>{parent.label}</a>}
-      {badges.map(b => (
-        <span key={b.label} data-testid="hero-badge">
-          {b.label}
-        </span>
-      ))}
-      {closedMessage && <div data-testid="closed-message">{closedMessage}</div>}
-      <div data-testid="secondary-actions">{secondaryActions}</div>
-    </div>
-  ),
-}));
-vi.mock('@/components/shows/ShowDateBlock', () => ({ ShowDateBlock: () => null }));
 vi.mock('@/components/shows/overview/QuickInfoCards', () => ({ QuickInfoCards: () => null }));
 vi.mock('@/components/common/LoadingSkeleton', () => ({
   LoadingSkeleton: () => <div data-testid="loading-skeleton" />,
@@ -154,13 +127,21 @@ describe('ShowExhibitorView detail-page header (MYK9-930)', () => {
     expect(screen.getByText('Bergen KC')).toBeInTheDocument();
   });
 
-  it('lets the hero own the page h1', () => {
+  it('lets the one show header own the page h1, with no second heading', () => {
     renderView();
-    expect(screen.getByTestId('detail-hero')).toHaveAttribute('data-heading-level', '1');
+    expect(screen.getByRole('heading', { level: 1, name: 'Test Show' })).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toHaveAttribute(
       'data-omit-title',
       'true'
     );
+  });
+
+  it('lets a long show name wrap on a phone instead of truncating it', () => {
+    renderView();
+    const h1 = screen.getByRole('heading', { level: 1, name: 'Test Show' });
+    expect(h1).not.toHaveClass('truncate');
+    expect(h1).not.toHaveClass('whitespace-nowrap');
   });
 
   it('shows no club link for a show with no host club', () => {
@@ -218,9 +199,15 @@ describe('ShowExhibitorView', () => {
     ).toBeNull();
   });
 
-  it('renders the entry-status badge', () => {
-    renderView({ entryStatus: makeEntryStatus({ label: 'Closing Soon' }) });
-    expect(screen.getByText('Closing Soon')).toBeInTheDocument();
+  it('renders the entry status in the header', () => {
+    renderView({ entryStatus: makeEntryStatus({ label: 'Closing Soon', status: 'closing_soon' }) });
+    expect(screen.getByTestId('entry-status')).toHaveTextContent('Closing Soon');
+  });
+
+  it('uses the same ShowHeader as the secretary: no entry count, no big date block', () => {
+    renderView({ catalogEntryCount: 12 });
+    expect(screen.queryByText(/12 entries/)).toBeNull();
+    expect(screen.queryByTestId('detail-hero')).toBeNull();
   });
 
   it('surfaces the closed message when entries cannot be entered', () => {

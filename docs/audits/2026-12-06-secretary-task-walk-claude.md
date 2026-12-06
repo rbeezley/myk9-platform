@@ -12,22 +12,22 @@
 
 ## Results
 
-| Step | Result | What the screen said |
-|---|---|---|
-| 1-2 score, post | not exercised in the UI | set in SQL (see above) |
-| 3 Mark as submitted | pass | dialog "Mark results as submitted to AKC?"; history row "Marked submitted"; "Results are in. Next, close the show."; list line reads "Results file sent to AKC" (accepted wording, owner 2026-12-05) |
-| 4 unpaid line | not exercised | no unpaid form on this stack |
-| 5 refund line | not exercised | absent, as expected |
-| 6 list top to bottom | pass | handler line, "Every class is posted", "3 classes with results to print", "Judge initials at end of day / 0 of 3 judge days initialled", Submit to AKC with "Due at AKC by Thu, Jan 28", Close the show |
-| 7 close | pass | dialog lists the same open lines as the list, **Close anyway**; show, both trials and classes read completed |
-| 8 closed-open-lines note | pass | `[{"key":"to-print","count":3},{"key":"akc-results-file","count":null}]`, `reopen_reason` null, `closed_at` set, trials `status_before_close` = upcoming |
-| 9 score correction | pass | each result row keeps a **Fix** control on the closed show |
-| 9 entry edit | pass | **Change handler…** enabled |
-| 9 late entry | pass | register page says "Reopen the show to add a late entry." |
-| 9 class change | pass | **Change class…** disabled, "This entry has already run." |
-| 10 submission history from a closed show | not exercised | the show was reopened before this check |
-| 11 reopen | pass | Reopen button disabled until a reason is typed; `status` published, `closed_at` null, `reopened_at` set, `reopen_reason` = "walk 1206a / Reopened by secretary@myk9t.com at ..." |
-| 12 undo | pass | button disabled until a reason; row keeps its place, "Undone by you ... Reason: walk 1206a"; list line returns to "Submit to AKC" |
+| Step                                     | Result                  | What the screen said                                                                                                                                                                                    |
+| ---------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1-2 score, post                          | not exercised in the UI | set in SQL (see above)                                                                                                                                                                                  |
+| 3 Mark as submitted                      | pass                    | dialog "Mark results as submitted to AKC?"; history row "Marked submitted"; "Results are in. Next, close the show."; list line reads "Results file sent to AKC" (accepted wording, owner 2026-12-05)    |
+| 4 unpaid line                            | not exercised           | no unpaid form on this stack                                                                                                                                                                            |
+| 5 refund line                            | not exercised           | absent, as expected                                                                                                                                                                                     |
+| 6 list top to bottom                     | pass                    | handler line, "Every class is posted", "3 classes with results to print", "Judge initials at end of day / 0 of 3 judge days initialled", Submit to AKC with "Due at AKC by Thu, Jan 28", Close the show |
+| 7 close                                  | pass                    | dialog lists the same open lines as the list, **Close anyway**; show, both trials and classes read completed                                                                                            |
+| 8 closed-open-lines note                 | pass                    | `[{"key":"to-print","count":3},{"key":"akc-results-file","count":null}]`, `reopen_reason` null, `closed_at` set, trials `status_before_close` = upcoming                                                |
+| 9 score correction                       | pass                    | each result row keeps a **Fix** control on the closed show                                                                                                                                              |
+| 9 entry edit                             | pass                    | **Change handler…** enabled                                                                                                                                                                             |
+| 9 late entry                             | pass                    | register page says "Reopen the show to add a late entry."                                                                                                                                               |
+| 9 class change                           | pass                    | **Change class…** disabled, "This entry has already run."                                                                                                                                               |
+| 10 submission history from a closed show | not exercised           | the show was reopened before this check                                                                                                                                                                 |
+| 11 reopen                                | pass                    | Reopen button disabled until a reason is typed; `status` published, `closed_at` null, `reopened_at` set, `reopen_reason` = "walk 1206a / Reopened by secretary@myk9t.com at ..."                        |
+| 12 undo                                  | pass                    | button disabled until a reason; row keeps its place, "Undone by you ... Reason: walk 1206a"; list line returns to "Submit to AKC"                                                                       |
 
 Parity check for MYK9-2810: with three classes posted but not printed, the Finish list ("3 classes with results to print") and the close step ("3 classes have results to print.") agree, and the close note records `to-print` 3. With classes not yet posted, both said "3 classes to post" / "3 classes are not posted yet." The initials line stays out of the close step until a class is printed, matching the list, where the line is informational until then.
 

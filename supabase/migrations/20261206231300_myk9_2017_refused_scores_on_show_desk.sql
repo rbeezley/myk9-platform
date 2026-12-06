@@ -36,7 +36,9 @@ CREATE TABLE public.ringside_refused_scores (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   mutation_id text NOT NULL,
   entry_id uuid NOT NULL REFERENCES public.entries (id) ON DELETE CASCADE,
-  show_id uuid NOT NULL REFERENCES public.shows (id) ON DELETE CASCADE,
+  -- No foreign key: the entry's own cascade removes the row with its show, and a key to
+  -- shows would be an edge hard_delete_show's reviewed manifest does not list.
+  show_id uuid NOT NULL,
   class_id uuid NOT NULL,
   fields jsonb NOT NULL DEFAULT '{}'::jsonb,
   reason text,

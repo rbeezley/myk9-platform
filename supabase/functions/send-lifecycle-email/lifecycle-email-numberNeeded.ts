@@ -1,6 +1,7 @@
 import { HttpError } from '../_shared/http/responses.ts';
 import {
   deliverViaResend,
+  loadSecretaryEmail,
   fetchDogOwner,
   fetchJobs,
   findExistingDelivery,
@@ -255,7 +256,12 @@ async function sendNumberNeededAttempt(args: {
   }
 
   const result: Awaited<ReturnType<typeof deliverViaResend>> = job.recipient_email
-    ? await deliverViaResend(args.deps, job, text)
+    ? await deliverViaResend(
+        args.deps,
+        job,
+        text,
+        await loadSecretaryEmail(args.supabase, job.show_id)
+      )
     : { ok: false, error: 'Missing recipient email' };
   const status = result.ok ? 'sent' : 'failed';
   const messageId = result.ok ? result.messageId : null;

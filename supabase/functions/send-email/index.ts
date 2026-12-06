@@ -10,6 +10,11 @@ import { generateEntryDecisionEmail, type EntryDecisionData } from './entryDecis
 import { sendResendEmailWithRetry } from '../_shared/resendEmail.ts';
 import { requireEmailLogWrite } from '../_shared/emailLog.ts';
 import { storeEmailContent } from '../_shared/emailLogContent.ts';
+import { secretaryReplyTo } from '../_shared/secretaryReplyTo.ts';
+import {
+  resolveSecretaryEmail,
+  type SecretaryLookupClient,
+} from '../_shared/resolveSecretaryEmail.ts';
 
 // Email sender configuration
 const FROM_EMAIL = 'myK9Show <notifications@myk9show.com>';
@@ -96,6 +101,14 @@ handle<EmailData>(
       subject,
       html,
       ...(cc ? { cc } : {}),
+      // MYK9-2802: a reply goes to the show's secretary, resolved from the show, not the body.
+      ...secretaryReplyTo(
+        await resolveSecretaryEmail(
+          supabase as unknown as SecretaryLookupClient,
+          authzResult.registration.show.id,
+          authzResult.registration.show.secretaryEmail
+        )
+      ),
     };
 
     // Send email via Resend

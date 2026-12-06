@@ -18,6 +18,8 @@ export interface ShowChangedShow {
   name: string | null;
   status: string | null;
   deleted_at?: string | null;
+  /** Where an exhibitor's reply goes (MYK9-2802). */
+  secretary_email?: string | null;
   venue_name: string | null;
   /** The address the show wizard saves; the separate columns are the fallback. */
   location?: string | null;

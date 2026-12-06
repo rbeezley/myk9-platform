@@ -1,5 +1,6 @@
 import { brandedEmail, brandedEmailCallout } from '../_shared/brandedEmail.ts';
 import { RESEND_BATCH_EMAILS_URL, sendResendEmailWithRetry } from '../_shared/resendEmail.ts';
+import { secretaryReplyTo } from '../_shared/secretaryReplyTo.ts';
 import { storeEmailContents, type EmailContentClient } from '../_shared/emailLogContent.ts';
 import type { EmailAudience, EmailRecipient } from './targeting.ts';
 
@@ -13,6 +14,8 @@ export const SHOW_MESSAGE_EMAIL_TYPE = 'show_message';
 export interface SendShowMessageEmailsArgs {
   showId: string;
   showName: string;
+  /** The show's secretary_email: a reply to the message goes there (MYK9-2802). */
+  secretaryEmail: string | null;
   body: string;
   messageId: string | null;
   recipients: EmailRecipient[];
@@ -122,6 +125,7 @@ export function createShowMessageEmailSender(deps: {
           body: args.body,
           name: recipient.name,
         }),
+        ...secretaryReplyTo(args.secretaryEmail),
       });
       try {
         const response = await post(batch.map(emailFor), RESEND_BATCH_EMAILS_URL);

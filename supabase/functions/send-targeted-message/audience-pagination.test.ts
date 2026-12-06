@@ -52,7 +52,9 @@ function makeSupabase(table: ReturnType<typeof cappedEntriesTable>, dogIds: stri
     from: vi.fn((name: string) => {
       if (name === 'entries') return table.query();
       if (name === 'shows')
-        return simpleChain({ data: { id: 'show-1', club_id: 'c', name: 'Fall Trial' } });
+        return simpleChain({
+          data: { id: 'show-1', club_id: 'c', name: 'Fall Trial', secretary_email: 'sec@club.org' },
+        });
       if (name === 'classes')
         return simpleChain({ data: { id: 'class-1', class_number: 4, name: 'Novice' } });
       if (name === 'dogs') return simpleChain({ data: dogIds.map(id => ({ id })) });

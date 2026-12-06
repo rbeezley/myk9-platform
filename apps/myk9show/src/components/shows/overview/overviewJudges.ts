@@ -47,13 +47,34 @@ export function buildJudgesFromClasses(
   return Array.from(judgeMap.values());
 }
 
+/**
+ * Carries each class's judge onto the matching judge's `assignedClasses`. A judge named only by
+ * the show roster has no class ids, which made every trial read as having no judge (MYK9-2825).
+ */
+function withClassAssignments(
+  judges: readonly ShowJudgeAssignment[],
+  classes: readonly { id: string; judgeName?: string | null }[]
+): ShowJudgeAssignment[] {
+  const classIdsByJudge = new Map(
+    buildJudgesFromClasses(classes).map(judge => [judge.judgeName, judge.assignedClasses ?? []])
+  );
+  return judges.map(judge => {
+    const fromClasses = classIdsByJudge.get(judge.judgeName.trim());
+    if (!fromClasses) return judge;
+    return {
+      ...judge,
+      assignedClasses: Array.from(new Set([...(judge.assignedClasses ?? []), ...fromClasses])),
+    };
+  });
+}
+
 export function resolveOverviewJudges(
   assignedJudges: readonly ShowJudgeAssignment[] | null | undefined,
   classes: readonly { id: string; judgeName?: string | null }[]
 ): ShowJudgeAssignment[] {
   const displayableAssignedJudges = getDisplayableJudges(assignedJudges);
   return displayableAssignedJudges.length > 0
-    ? displayableAssignedJudges
+    ? withClassAssignments(displayableAssignedJudges, classes)
     : buildJudgesFromClasses(classes);
 }
 

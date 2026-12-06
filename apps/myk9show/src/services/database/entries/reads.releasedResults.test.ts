@@ -104,6 +104,38 @@ describe('getEntriesByShow released result hydration', () => {
     }
   );
 
+  // MYK9-2826: a dog reset offline (visible `pending`, stale server flag) while another dog in
+  // the show is scored must stay in line once the scored dog forces masking; a released absent
+  // result with the view unreachable must stay out.
+  it('settles finished before masking when other dogs in the show are scored', async () => {
+    mocks.read.mockResolvedValue({
+      data: [
+        { ...entry, id: 'scored-dog', is_scored: true, result_status: 'qualified' },
+        {
+          ...entry,
+          id: 'reset-dog',
+          is_scored: false,
+          result_status: 'pending',
+          is_finished: true,
+        },
+        {
+          ...entry,
+          id: 'absent-dog',
+          is_scored: false,
+          result_status: 'absent',
+          is_finished: true,
+        },
+      ],
+      error: null,
+    });
+    view([], new Error('unavailable'));
+    const { data } = await getEntriesByShow('show-1');
+    const byId = Object.fromEntries(data.map((row: { id: string }) => [row.id, row]));
+    expect(byId['scored-dog']).toMatchObject({ is_finished: true });
+    expect(byId['reset-dog']).toMatchObject({ result_status: null, is_finished: false });
+    expect(byId['absent-dog']).toMatchObject({ is_finished: true });
+  });
+
   it('does not fetch results for an unscored show', async () => {
     mocks.read.mockResolvedValue({ data: [{ ...entry, is_scored: false }], error: null });
     await getEntriesByShow('show-1');

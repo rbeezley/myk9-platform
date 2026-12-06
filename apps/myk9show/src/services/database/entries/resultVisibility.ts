@@ -1,3 +1,5 @@
+import { isFinishedEntry } from '../../../../../../supabase/functions/_shared/runOrder';
+
 /**
  * Client-side guard for withheld scored result columns on the replication path.
  *
@@ -46,6 +48,12 @@ export const WITHHELD_SCORED_COLUMNS = [
  * (and route to the cascade-aware server view) without exposing its value.
  */
 export function withholdScoredResultColumns(row: Record<string, unknown>): Record<string, unknown> {
+  // MYK9-2826: nulling the result erases "this row carries a result", the only thing that tells a
+  // finished dog from a score reset on this device (a visible `pending` beats a stale server
+  // flag). So the finished answer is settled here, from the unmasked row, and carried as one
+  // boolean; every screen after this point reads the boolean and never re-derives it from a
+  // result that masking may have changed. Running twice gives the same answer.
+  row.is_finished = isFinishedEntry(row);
   for (const column of WITHHELD_SCORED_COLUMNS) {
     if (column in row) {
       row[column] = null;

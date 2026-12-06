@@ -4,7 +4,10 @@ import { buildContextualNavigationCommands } from '@/features/command-menu/conte
 import { computeSetupReadinessSignals } from '@/features/show-workbench/setupReadinessSignals';
 import { buildClassDetailsRelatedLinks } from '@/pages/ClassDetailsPage/classDetailsRelatedLinks';
 import { getSelectClassesHref } from '@/pages/secretary/selectClassesRoutes';
-import { LEGACY_SHOW_TAB_PARAM_REDIRECTS, SHOW_TABS } from '@/routes/showManagementSections';
+import {
+  LEGACY_SHOW_TAB_PARAM_REDIRECTS,
+  MANAGER_SHOW_TABS,
+} from '@/routes/showManagementSections';
 import type { Show } from '@/types/show-types';
 import type { SyncableTrial } from '@/store/trial-store-types';
 
@@ -42,7 +45,7 @@ function collectHrefs(): string[] {
       if (action.href) hrefs.push(action.href);
     }
   }
-  for (const tab of SHOW_TABS) hrefs.push(`/shows/s1${tab.path ? `/${tab.path}` : ''}`);
+  for (const tab of MANAGER_SHOW_TABS) hrefs.push(`/shows/s1${tab.path ? `/${tab.path}` : ''}`);
   for (const target of Object.values(LEGACY_SHOW_TAB_PARAM_REDIRECTS)) {
     const search = new URLSearchParams(target.search).toString();
     hrefs.push(`/shows/s1${target.path ? `/${target.path}` : ''}${search ? `?${search}` : ''}`);

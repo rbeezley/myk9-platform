@@ -10,36 +10,101 @@
  * a seventh tab cannot appear in one of them and not the others.
  */
 
+/** Manager tab ids: the secretary's five, which are real child routes of `/shows/:id`. */
 export const SHOW_TAB_IDS = ['overview', 'entries', 'results', 'reports', 'about'] as const;
 
 export type ShowTabId = (typeof SHOW_TAB_IDS)[number];
 
+/**
+ * The exhibitor's `?tab=` strip ids. They are NOT routes (no path), and two of
+ * them (`overview`, `results`) share a word with a manager id: that is why a
+ * tab is identified by audience AND id, never by id alone (MYK9-634).
+ */
+export const EXHIBITOR_TAB_IDS = [
+  'overview',
+  'trials',
+  'my-entries',
+  'classes',
+  'results',
+] as const;
+
+export type ExhibitorTabId = (typeof EXHIBITOR_TAB_IDS)[number];
+
 export type ShowManagementSectionPath = 'entries' | 'results' | 'reports' | 'about';
 
-export interface ShowTabDef {
+/** Who a tab, and the section route behind it, is for. Admission is decided by the viewer. */
+export type ShowTabAudience = 'manager' | 'exhibitor';
+
+export interface ManagerTabDef {
+  audience: 'manager';
   id: ShowTabId;
   label: string;
   /** Path segment under `/shows/:id`; empty string for Show Desk. */
   path: '' | ShowManagementSectionPath;
 }
 
-/** The five tabs, in order (owner, 2026-10-02: Setup and Show Day folded into Show Desk; 2026-11-03: About). */
+export interface ExhibitorTabDef {
+  audience: 'exhibitor';
+  id: ExhibitorTabId;
+  label: string;
+  /** The exhibitor strip is `?tab=`, not a route. */
+  path: null;
+  /** Hidden from a signed-out visitor (My Entries). */
+  requiresSignIn?: true;
+}
+
+export type ShowTabDef = ManagerTabDef | ExhibitorTabDef;
+
+/**
+ * Every tab, each with its audience. Within one audience the order is the strip's
+ * order (owner, 2026-10-02: Setup and Show Day folded into Show Desk; 2026-11-03:
+ * About). Phase 1a of `docs/plan-one-show-page.md`: each role keeps exactly the
+ * tabs it has today; phase 1b folds the exhibitor's Overview, Trials and Classes
+ * into Details.
+ */
 export const SHOW_TABS: readonly ShowTabDef[] = [
-  { id: 'overview', label: 'Show Desk', path: '' },
-  { id: 'entries', label: 'Entry Forms', path: 'entries' },
+  { audience: 'manager', id: 'overview', label: 'Show Desk', path: '' },
+  { audience: 'manager', id: 'entries', label: 'Entry Forms', path: 'entries' },
   // MYK9-2693: labelled Finish; the id and the `results` address stay.
-  { id: 'results', label: 'Finish', path: 'results' },
-  { id: 'reports', label: 'Reports', path: 'reports' },
-  { id: 'about', label: 'Details', path: 'about' },
+  { audience: 'manager', id: 'results', label: 'Finish', path: 'results' },
+  { audience: 'manager', id: 'reports', label: 'Reports', path: 'reports' },
+  { audience: 'manager', id: 'about', label: 'Details', path: 'about' },
+  { audience: 'exhibitor', id: 'overview', label: 'Overview', path: null },
+  { audience: 'exhibitor', id: 'trials', label: 'Trials', path: null },
+  {
+    audience: 'exhibitor',
+    id: 'my-entries',
+    label: 'My Entries',
+    path: null,
+    requiresSignIn: true,
+  },
+  { audience: 'exhibitor', id: 'classes', label: 'Classes', path: null },
+  { audience: 'exhibitor', id: 'results', label: 'Results', path: null },
 ];
 
-/** The tabs that are child routes of `/shows/:id` (Show Desk is the index). */
+/** The tabs of one audience, in strip order. */
+export function showTabsFor<A extends ShowTabAudience>(
+  audience: A
+): readonly Extract<ShowTabDef, { audience: A }>[] {
+  return SHOW_TABS.filter(
+    (tab): tab is Extract<ShowTabDef, { audience: A }> => tab.audience === audience
+  );
+}
+
+/** The manager's row. */
+export const MANAGER_SHOW_TABS = showTabsFor('manager');
+
+/** The exhibitor's `?tab=` strip. */
+export const EXHIBITOR_SHOW_TABS = showTabsFor('exhibitor');
+
+/** The manager tabs that are child routes of `/shows/:id` (Show Desk is the index). */
 export const SHOW_MANAGEMENT_SECTIONS: readonly {
   id: ShowTabId;
   label: string;
   path: ShowManagementSectionPath;
-}[] = SHOW_TABS.filter(
-  (tab): tab is ShowTabDef & { path: ShowManagementSectionPath } => tab.path !== ''
+  audience: ShowTabAudience;
+}[] = MANAGER_SHOW_TABS.filter(
+  (tab): tab is ManagerTabDef & { path: ShowManagementSectionPath } => tab.path !== ''
 );
 
 /**
@@ -86,6 +151,19 @@ export const LEGACY_SHOW_TAB_PARAM_REDIRECTS: Readonly<
   'my-entries': { path: 'entries' },
   results: { path: 'results' },
 };
+
+/**
+ * Where a `?tab=` link lands, by audience. A manager is redirected into the
+ * matching page; an exhibitor stays on the `?tab=` strip (phase 1a: today's
+ * destination is the same tab), so this returns `undefined` for her.
+ */
+export function resolveLegacyTabTarget(
+  audience: ShowTabAudience,
+  tab: string | null
+): { path: '' | ShowManagementSectionPath; search?: Record<string, string> } | undefined {
+  if (audience !== 'manager' || !tab) return undefined;
+  return LEGACY_SHOW_TAB_PARAM_REDIRECTS[tab];
+}
 
 /**
  * Every child route path `publicRoutes.tsx` mounts under `/shows/:id` — the

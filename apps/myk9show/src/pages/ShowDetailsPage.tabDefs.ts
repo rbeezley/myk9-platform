@@ -27,7 +27,12 @@ import {
   Info,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { SHOW_TABS, type ShowTabId } from '@/routes/showManagementSections';
+import {
+  EXHIBITOR_SHOW_TABS,
+  MANAGER_SHOW_TABS,
+  type ExhibitorTabId,
+  type ShowTabId,
+} from '@/routes/showManagementSections';
 import { type PrimaryTabDef } from '@/components/common/PrimaryTabs';
 import type { ClassResult } from '@/hooks/queries/useShowResults';
 
@@ -64,6 +69,24 @@ const SHOW_TAB_ICONS: Record<ShowTabId, LucideIcon> = {
   about: Info,
 };
 
+const EXHIBITOR_TAB_ICONS: Record<ExhibitorTabId, LucideIcon> = {
+  overview: LayoutDashboard,
+  trials: Trophy,
+  'my-entries': ClipboardList,
+  classes: ListChecks,
+  results: Medal,
+};
+
+/**
+ * The exhibitor's `?tab=` ids a viewer may open, from the one audience-annotated
+ * tab list (`SHOW_TABS`). `useUrlTab` falls back to the default for any other.
+ */
+export function allowedExhibitorTabIds(isAuthenticated: boolean): ExhibitorTabId[] {
+  return EXHIBITOR_SHOW_TABS.filter(tab => isAuthenticated || !tab.requiresSignIn).map(
+    tab => tab.id
+  );
+}
+
 export interface ShowDetailTabDefsInput {
   isAuthenticated: boolean;
   trialCount: number;
@@ -75,29 +98,31 @@ export interface ShowDetailTabDefsInput {
 }
 
 export function buildShowDetailTabDefs(input: ShowDetailTabDefsInput): PrimaryTabDef[] {
-  return [
-    { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-    { id: 'trials', label: 'Trials', icon: Trophy, count: input.trialCount },
-    ...(input.isAuthenticated
-      ? [
-          {
-            id: 'my-entries',
-            label: 'My Entries',
-            icon: ClipboardList,
+  return EXHIBITOR_SHOW_TABS.filter(tab => input.isAuthenticated || !tab.requiresSignIn).map(
+    (tab): PrimaryTabDef => {
+      const base = { id: tab.id, label: tab.label, icon: EXHIBITOR_TAB_ICONS[tab.id] };
+      switch (tab.id) {
+        case 'trials':
+          return { ...base, count: input.trialCount };
+        case 'my-entries':
+          return {
+            ...base,
             ...(input.submittedEntryProjectionIsReady
               ? { count: input.submittedEntryHistoryCount }
               : {}),
-          },
-        ]
-      : []),
-    { id: 'classes', label: 'Classes', icon: ListChecks, count: input.classCount },
-    {
-      id: 'results',
-      label: 'Results',
-      icon: Medal,
-      ...(input.resultsCount === undefined ? {} : { count: input.resultsCount }),
-    },
-  ];
+          };
+        case 'classes':
+          return { ...base, count: input.classCount };
+        case 'results':
+          return {
+            ...base,
+            ...(input.resultsCount === undefined ? {} : { count: input.resultsCount }),
+          };
+        default:
+          return base;
+      }
+    }
+  );
 }
 
 export interface ShowManagementTabDefsInput {
@@ -117,7 +142,7 @@ export interface ShowManagementTabDefsInput {
  * counts, and those counts live on its own segmented control.
  */
 export function buildShowManagementTabDefs(input: ShowManagementTabDefsInput): PrimaryTabDef[] {
-  return SHOW_TABS.map(tab => {
+  return MANAGER_SHOW_TABS.map(tab => {
     if (tab.id === 'entries') {
       return {
         id: tab.id,

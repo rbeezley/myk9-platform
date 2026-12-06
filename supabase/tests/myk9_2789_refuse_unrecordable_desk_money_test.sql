@@ -1,6 +1,6 @@
 -- MYK9-2789: an offline desk late entry that arrives paid is refused, in plain words, when the
 -- person syncing it may not record money on the show.
--- Behavioural contract for 20261206004700_myk9_2789_refuse_unrecordable_desk_money.sql.
+-- Behavioural contract for 20261206021300_myk9_2789_refuse_unrecordable_desk_money.sql.
 --
 -- The INSERT is shaped like submitOfflineLateEntry's replicated row (no registration_id).
 --   (1) a club admin with no secretary grant, paid cash $30: refused 42501 with the MYK9-2520

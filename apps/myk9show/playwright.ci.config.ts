@@ -66,6 +66,8 @@ const REGRESSION_SPECS = [
   // reaches a database; skips unless isolated.
   '**/show/failedWriteNoticePageChange.spec.ts',
   '**/show/stewardOfficeWrites.spec.ts',
+  // MYK9-2415: walks the secretary screens and records the text they render; read-only, skips unless isolated.
+  '**/guides/renderedTextWalk.spec.ts',
   '**/registration/fullClassCheckoutRefused.spec.ts',
   '**/show/channelFlapCadence.spec.ts',
   // Offline cold boot (MYK9-200 AC 1 / MYK9-203 AC 2). Secretary-authed, so it

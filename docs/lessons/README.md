@@ -104,7 +104,7 @@ A "missing" column is NOT automatically drift — before writing a repair migrat
 
 ## untracked-migration-sql
 
-**Guard:** `apps/myk9show/src/test/database/untrackedMigrations.test.ts` (`assertNoUntrackedMigrations`, called first by `anonEntriesGrantContract`, `migrationGrantDecisionContract`, `aclRegistryCoverage`, `forceRlsInvariant` and `migrationTextScanners`)
+**Guard:** `apps/myk9show/src/test/database/untrackedMigrations.test.ts` (`assertNoUntrackedMigrations`, run by the setup file `src/test/untrackedMigrationsSetup.ts` before every test file that reads `supabase/migrations/`)
 
 Migration-parsing tests read the whole `supabase/migrations/` directory, so an UNTRACKED scratch `.sql` left there used to fail them with a confusing ACL error. They now fail first with "untracked file X in supabase/migrations: add it to git if it is a migration, or move it out." The check skips when git is unavailable. Keep experiments out of that directory anyway.
 

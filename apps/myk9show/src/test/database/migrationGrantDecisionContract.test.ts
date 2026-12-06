@@ -2,10 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { findUndecidedPublicObjects } from './migrationGrantDecisionContract';
-import { assertNoUntrackedMigrations } from './untrackedMigrations';
 
 const MIGRATIONS_DIR = resolve(__dirname, '../../../../../supabase/migrations');
-assertNoUntrackedMigrations();
 
 function readMigrationCorpus() {
   return readdirSync(MIGRATIONS_DIR)

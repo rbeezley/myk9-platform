@@ -1,6 +1,5 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { assertNoUntrackedMigrations } from './untrackedMigrations';
 
 /**
  * Migration-text scanners shared by nullClubShowAuthorizationContract.test.ts.
@@ -11,7 +10,6 @@ import { assertNoUntrackedMigrations } from './untrackedMigrations';
  */
 
 export const migrationsDir = resolve(process.cwd(), '../../supabase/migrations');
-assertNoUntrackedMigrations();
 
 /** Every `is_club_admin(x)` / `is_trial_secretary(x)` call with an argument. */
 export const CLUB_HELPER_CALL = /(is_club_admin|is_trial_secretary)\s*\(\s*([^)\s]+)\s*\)/g;

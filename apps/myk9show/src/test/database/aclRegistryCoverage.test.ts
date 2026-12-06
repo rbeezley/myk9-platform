@@ -4,7 +4,6 @@ import { readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 import { parseContractGrantRows } from './tableGrantContract';
-import { assertNoUntrackedMigrations } from './untrackedMigrations';
 import { AUTHENTICATED_TABLE_GRANTS } from '../../../supabase/functions/_shared/appliedAclChecks';
 
 /**
@@ -29,7 +28,6 @@ import { AUTHENTICATED_TABLE_GRANTS } from '../../../supabase/functions/_shared/
 
 const REPO_ROOT = resolve(__dirname, '../../../../..');
 const MIGRATIONS_DIR = resolve(REPO_ROOT, 'supabase/migrations');
-assertNoUntrackedMigrations();
 
 const CONTRACT_SQL = resolve(REPO_ROOT, 'supabase/tests/pre_rule_table_grants_test.sql');
 

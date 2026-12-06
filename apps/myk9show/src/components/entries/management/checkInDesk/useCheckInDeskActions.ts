@@ -20,10 +20,20 @@ export function useCheckInDeskActions(onRefreshEntries?: EntriesRefresh) {
   const [errorIds, setErrorIds] = useState<ReadonlySet<string>>(new Set());
   const [notice, setNotice] = useState<string | null>(null);
 
-  /** Sets `status` on each entry; `subject` names who or what in the messages ("Alice Martin"). */
+  /**
+   * Sets `status` on each entry; `subject` names who or what in the messages ("Alice Martin").
+   * Resolves to the ids whose write was stored, so a caller can undo exactly those (MYK9-2829).
+   * `noticeText` replaces the screen-reader notice when every write was stored, for a caller whose
+   * ids are dogs in one class rather than one dog's classes.
+   */
   const setStatus = useCallback(
-    async (subject: string, entryIds: readonly string[], status: CheckInStatus) => {
-      if (entryIds.length === 0) return;
+    async (
+      subject: string,
+      entryIds: readonly string[],
+      status: CheckInStatus,
+      noticeText?: string
+    ): Promise<readonly string[]> => {
+      if (entryIds.length === 0) return [];
       setError(null);
       setErrorIds(new Set());
       setNotice(null);
@@ -45,9 +55,10 @@ export function useCheckInDeskActions(onRefreshEntries?: EntriesRefresh) {
       } else {
         const count = `${applied.length} ${applied.length === 1 ? 'class' : 'classes'}`;
         setNotice(
-          checkingIn
-            ? `Checked in ${count} for ${subject}.`
-            : `${subject}: ${deskStatusLabel(status)}.`
+          noticeText ??
+            (checkingIn
+              ? `Checked in ${count} for ${subject}.`
+              : `${subject}: ${deskStatusLabel(status)}.`)
         );
       }
       setBusyIds(current => {
@@ -55,6 +66,7 @@ export function useCheckInDeskActions(onRefreshEntries?: EntriesRefresh) {
         entryIds.forEach(id => next.delete(id));
         return next;
       });
+      return applied;
     },
     [onRefreshEntries]
   );

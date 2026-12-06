@@ -30,6 +30,7 @@ import { StatusPill } from './StatusPill';
 import { ArmbandBadge } from '@/components/common/ArmbandBadge';
 import { ClassEntryResultCell } from './ClassEntryResultCell';
 import { ClassCheckInCell } from './ClassCheckInCell';
+import { ClassCheckInChoice } from './ClassCheckInChoice';
 import { useClassCheckIn } from './useClassCheckIn';
 import { ClassEntryRowMenu } from './ClassEntryRowMenu';
 import { ChangeHandlerSheet } from './ChangeHandlerSheet';
@@ -59,6 +60,7 @@ import {
 } from './cockpitClassEntries';
 import type { EntryManagementEntry } from '@/types/entry-management-types';
 import type { EntriesRefresh } from '@/components/entries/management/checkInDesk/entriesRefresh';
+import { getCheckInDeskHref } from '@/components/entries/management/checkInDesk/checkInDeskRoutes';
 import { armbandAccessibleName } from '@/utils/armbandUtils';
 
 // Tight cells and wrapping Dog and Handler keep the table inside the ~600px focus column; the
@@ -386,6 +388,16 @@ export function ClassEntriesTable({
   return (
     <>
       {loadError}
+      {/* The class's Needs attention question, answered here (MYK9-2829). Only before it starts:
+          the schedule card's "not checked in" line is shown for the same classes. */}
+      {canChangeCheckIn && rowMenu?.classLifecycle === 'not-started' && (
+        <ClassCheckInChoice
+          entries={entries}
+          classId={rowMenu.classId}
+          checkInDeskHref={getCheckInDeskHref({ showId: rowMenu.showId, notCheckedIn: true })}
+          checkIn={checkIn}
+        />
+      )}
       {canReorder ? (
         <DndContext
           sensors={sensors}

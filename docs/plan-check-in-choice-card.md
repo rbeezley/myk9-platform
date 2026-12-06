@@ -20,12 +20,11 @@ https://claude.ai/artifact/BEzQiqdGSJsmFkWTMmehb9
 
 ## What the secretary sees
 
-On the class card (`CockpitScheduleRow.tsx`), on the line that already carries "N pending":
+On the class card (`CockpitScheduleRow.tsx`), nothing changes: it already says "N of M not checked
+in" for a class that has not started (see Phase 0 and 1 below).
 
-- `5 not checked in` when the class's trial is today and it has run-order-eligible entries with no
-  check-in status. Nothing on other days, and nothing once the count is zero.
-
-At the top of the selected class's panel, above "Entries in run order":
+At the top of the selected class's panel, above the entries table, for a class that has not
+started and only for someone who can change check-in:
 
 - Heading: `5 dogs aren't checked in`, or `1 dog isn't checked in`. **[EXPANDED]** The mockup's
   ", and this class is next" is dropped from the pilot: the cockpit has no "next class" value today
@@ -87,18 +86,13 @@ on exactly the ids the write applied, through the same path.
 
 Each phase is independently verifiable. One PR; this is not money work and adds no migration.
 
-### Phase 0: one rule for "waiting"
+### Phase 0 and 1: dropped, already built [CORRECTED while implementing]
 
-- Extract the per-entry predicate inside `countEntriesWaitingCheckIn` so the show-wide pill, the
-  card line and the choice card all read one function. The pill's count must not change.
-- Test first: the existing pending-signal tests stay green unchanged.
-
-### Phase 1: the count line on the class card
-
-- Add `notCheckedIn` to the schedule card's model beside `pendingCount`; render it on the existing
-  status line in `CockpitScheduleRow.tsx`. It is text that selects the class, not a second link.
-- Tests: shows on a today class with waiting dogs; absent on another day, at zero, and when the
-  entries are unread (an unknown count is never spelled as zero, MYK9-637).
+Reading the cockpit again before coding: the class card already says "N of M not checked in" for a
+class that has not started (`nextStep` in `scheduleCardStatus.ts`, from `countClassEntries`). So
+no count line is added, and the show-wide pill's predicate is left alone: the card and the panel
+read the cockpit's own `notCheckedIn` flag, which is the same set the card line counts.
+Adding a second line would have been the duplicate this phase set out to avoid.
 
 ### Phase 2: the shared choice component
 

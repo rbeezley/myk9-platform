@@ -15,6 +15,8 @@ import {
   type DeskPullRow,
 } from '@/components/entries/management/checkInDesk/useDeskPull';
 
+import type { CheckInStatus } from '@myk9/core';
+
 import type { SecretaryCockpitClassEntry } from './cockpitClassEntries';
 import type { EntriesRefresh } from '@/components/entries/management/checkInDesk/entriesRefresh';
 
@@ -39,6 +41,18 @@ export function useClassCheckIn(
   // The panel is reused across classes, so an alert shows only beside the class whose dog it is
   // about.
   const errorHere = error !== null && entries.some(entry => errorIds.has(entry.entryId));
+  // The class's choice card (MYK9-2829) shows the failure of its own write beside itself, so the
+  // alert under the table is for the picker's writes only: one failure, said once.
+  const [bulkWrite, setBulkWrite] = useState(false);
+  const pickerSetStatus: typeof setStatus = (...args) => {
+    setBulkWrite(false);
+    return setStatus(...args);
+  };
+  /** Sets `status` on several dogs of this class in one go; resolves to the ids it stored. */
+  const setMany = (entryIds: readonly string[], status: CheckInStatus, noticeText: string) => {
+    setBulkWrite(true);
+    return setStatus(className, entryIds, status, noticeText);
+  };
   const rowOf = (entryId: string): DeskPullRow | undefined => {
     const entry = entries.find(candidate => candidate.entryId === entryId);
     if (!entry) return undefined;
@@ -70,7 +84,7 @@ export function useClassCheckIn(
       <span role="status" aria-live="polite" className="sr-only">
         {notice ?? ''}
       </span>
-      {errorHere && (
+      {errorHere && !bulkWrite && (
         <p
           role="alert"
           className="mt-2 rounded-md border border-destructive/30 bg-destructive/5 px-2 py-1.5 text-sm text-destructive"
@@ -93,7 +107,7 @@ export function useClassCheckIn(
           currentStatus={pickerEntry.checkInValue}
           onStatusChange={(_, status) => {
             const row = rowOf(pickerEntry.entryId);
-            if (row) changeDeskRowStatus(row, status, { setStatus }, pull);
+            if (row) changeDeskRowStatus(row, status, { setStatus: pickerSetStatus }, pull);
           }}
           isStaff
           allowedStatuses={DESK_CHECK_IN_STATUSES}
@@ -106,6 +120,9 @@ export function useClassCheckIn(
 
   return {
     canChange,
+    setMany,
+    /** The failure of the last `setMany`, while one of this class's dogs is what failed. */
+    bulkError: errorHere && bulkWrite ? error : null,
     isBusy: (entryId: string) => busyIds.has(entryId),
     open: (entryId: string) => setPickerId(entryId),
     /** The row's Put back (MYK9-2038): whether it is offered, and why not when it is a locked Pull. */

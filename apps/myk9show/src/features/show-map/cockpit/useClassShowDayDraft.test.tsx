@@ -140,6 +140,23 @@ describe('useClassShowDayDraft (MYK9-2805)', () => {
     expect(updateClass).not.toHaveBeenCalledWith('class-1', { scoresOnPaper: true });
   });
 
+  it('names the scoring as not saved when the judge failed and the scoring had to wait', async () => {
+    assignJudgeAsync.mockRejectedValueOnce(new Error('offline'));
+    const { user } = renderDraft();
+    await act(() => latest.setJudge('judge-2'));
+    await act(() => latest.setJudgeOnPaper(true));
+    await act(() => latest.setClassOnPaper(false));
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+
+    await waitFor(() =>
+      expect(notifications.error).toHaveBeenCalledWith(expect.stringContaining('the scoring'))
+    );
+    expect(notifications.error).toHaveBeenCalledWith(expect.stringContaining('the judge'));
+    expect(updateClass).not.toHaveBeenCalled();
+    expect(latest.draft.classOnPaper).toBe(false);
+    expect(latest.draft.judgeOnPaper).toBe(true);
+  });
+
   it('drops a judge scoring choice made for the judge that was picked before', async () => {
     renderDraft();
     await act(() => latest.setJudgeOnPaper(true));

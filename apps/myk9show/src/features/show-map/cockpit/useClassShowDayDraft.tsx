@@ -169,10 +169,10 @@ export function useClassShowDayDraft(showId: string, settings: ClassShowDaySetti
     // pick on top. One step, so a failure keeps both picks and a retry writes the same result.
     // The judge's classes follow the judge actually saved; a judge that did not save keeps this in the draft.
     const scoringWaitsOnJudge = draft.judgeOnPaper !== undefined && failed.includes('the judge');
-    if (
-      (draft.judgeOnPaper !== undefined || draft.classOnPaper !== undefined) &&
-      !scoringWaitsOnJudge
-    ) {
+    const hasScoring = draft.judgeOnPaper !== undefined || draft.classOnPaper !== undefined;
+    // Skipped, not written: say so, or the "Not saved" message would claim the scoring went through.
+    if (hasScoring && scoringWaitsOnJudge) failed.push('the scoring');
+    if (hasScoring && !scoringWaitsOnJudge) {
       const finalScoring = resolveScoring({
         judgeTargets:
           draft.judgeOnPaper !== undefined && effectiveJudgeId

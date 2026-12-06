@@ -49,3 +49,8 @@ export function hideOffersShownOnWaitlistCards(
   );
   return visible.length === entries.length ? entries : visible;
 }
+
+/** True when any of these orders holds an open wait-list offer, which is unpaid whatever its balance says (MYK9-2816). */
+export function hasOpenWaitlistOffer(orders: MyEntry[]): boolean {
+  return orders.some(order => order.classes.some(cls => cls.isOpenWaitlistOffer));
+}

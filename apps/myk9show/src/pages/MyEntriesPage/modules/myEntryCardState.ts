@@ -92,6 +92,7 @@ export function deriveMyEntryCardState(
   const isPendingReview =
     entry.entryStatus === EntryStatus.PENDING &&
     (entry.entryStatusKind ?? 'pending') === 'pending' &&
+    !entry.classes.some(cls => cls.isOpenWaitlistOffer) &&
     !isPastShow;
   const nextAction = deriveEntryNextAction(entry, {
     now: currentTime,

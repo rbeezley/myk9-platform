@@ -33,6 +33,8 @@ import type { MyShowGroup as MyShowGroupModel } from './groupEntriesByShow';
 import { MyShowActionsMenu } from './MyShowActionsMenu';
 import { MyShowDogCard } from './MyShowDogCard';
 import { findResultsPromptTarget } from './firstResultsPromptClass';
+import { hasOpenWaitlistOffer } from './ownEntryVisibility';
+import { SettledMoneyMeta } from './SettledMoneyMeta';
 import type { LeaveClassTarget, MyEntry } from './my-entries-types';
 import { deriveMyEntryCardState } from './myEntryCardState';
 import { formatDogNamesPossessive, formatShowHeaderDateRange } from './myShowHeaderFormat';
@@ -132,6 +134,8 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
   const resultsPrompt = findResultsPromptTarget(group, resultsPromptClassId);
   const money = deriveShowMoneyState(group.orders, now, source);
   const moneyUnknown = money.kind === 'unknown';
+  const hasOpenOffer = hasOpenWaitlistOffer(group.orders); // unpaid whatever the balances say
+
   const refunds = refundNotesByDog(group.orders, source);
   const classRefunds = refundNotesByClass(group.orders, source);
   // The paid strip quotes a dollar amount and a date, so it is money under the
@@ -228,14 +232,7 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
                 )}
               </>
             )}
-            {money.kind === 'settled' && (
-              <>
-                <span className="inline-flex items-center gap-1">
-                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                  Paid
-                </span>
-              </>
-            )}
+            {money.kind === 'settled' && <SettledMoneyMeta hasOpenOffer={hasOpenOffer} />}
             {money.kind === 'pay-at-show' && (
               <>
                 <span>Pay at show</span>
@@ -445,6 +442,7 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
                 classRefunds={classRefunds}
                 isPendingReview={
                   !isPastShow &&
+                  !dog.classes.some(cls => cls.isOpenWaitlistOffer) &&
                   dog.entryStatus === EntryStatus.PENDING &&
                   (dog.entryStatusKind ?? 'pending') === 'pending'
                 }

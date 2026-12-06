@@ -89,14 +89,21 @@ export interface LeaveClassRowContext {
    * exhibitor into forfeiting the rulebook.
    */
   hasShowId: boolean;
+  /**
+   * An open wait-list offer's unpaid entry (MYK9-2816). Nothing is entered yet
+   * to pull or withdraw; the exhibitor pays or declines the offer, which the
+   * wait-list card carries. Optional so a caller with no offer needs no term.
+   */
+  isOpenWaitlistOffer?: boolean | undefined;
 }
 
-/** True when this row may offer "Pull or withdraw…". One place, all five terms. */
+/** True when this row may offer "Pull or withdraw…". One place, all six terms. */
 export function canLeaveClass(context: LeaveClassRowContext): boolean {
   return (
     !context.isPastShow &&
     !context.isShowClosedOut &&
     !context.unresolved &&
+    !context.isOpenWaitlistOffer &&
     context.hasShowId &&
     canLeaveClassRow(context.kind)
   );

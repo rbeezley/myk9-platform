@@ -184,6 +184,9 @@ export function deriveClassRowState(cls: MyShowClass, ctx: DayCheckInContext): C
 
 /* ------------------------------------------------------------------ chip -- */
 
+/** The exhibitor wording for `pending-payment` (`entryPresentation.ts`), for an offer with no wait-list card. */
+export const OFFER_PAYMENT_NEEDED_LABEL = 'Payment needed';
+
 export type DogChipKind =
   | 'cancelled'
   | 'pulled'
@@ -294,6 +297,13 @@ export function deriveDogChip(dog: MyShowDog, ctx: DogChipContext): DogChipState
   // status here, which put "Accepted" over rows that all read withdrawn
   // (MYK9-621), so the chip speaks for the settled rows instead.
   if (live.length === 0 && dog.classes.length > 0) return settledChip(dog.classes, ctx);
+
+  // An open wait-list offer holds the seat at `pending-payment`: nobody is
+  // reviewing it, the exhibitor owes money (MYK9-2816). Its wait-list card is
+  // not always on the page, so the chip says so itself.
+  if (live.length > 0 && live.every(cls => cls.isOpenWaitlistOffer)) {
+    return { kind: 'status', label: OFFER_PAYMENT_NEEDED_LABEL, status: 'pending' };
+  }
 
   return {
     kind: 'status',

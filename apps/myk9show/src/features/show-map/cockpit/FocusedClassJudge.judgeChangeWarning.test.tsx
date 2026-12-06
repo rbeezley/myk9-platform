@@ -1,7 +1,8 @@
 /**
- * MYK9-2015: the Show Desk judge picker saves on tap, and stays open while dogs are checked in
- * but none is scored yet (the outgoing judge's scores may all be offline on their phone). After
- * a change on a started class, the field names the judge it replaced; not otherwise.
+ * MYK9-2015: the Show Desk judge picker stays open while dogs are checked in but none is scored
+ * yet (the outgoing judge's scores may all be offline on their phone). Once a different judge is
+ * picked (a draft until Save Changes, MYK9-2805), the field names the judge it would replace on a
+ * started class; not otherwise.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@/test/utils/testUtils';
@@ -27,11 +28,13 @@ const JUDGES = [
 function Picker({
   assignedJudgeId,
   judgeName,
+  selectedJudgeId,
   onJudgeChange,
 }: {
   assignedJudgeId: string;
   judgeName: string;
-  onJudgeChange: (classId: string, judgeId: string) => void;
+  selectedJudgeId: string;
+  onJudgeChange: (judgeId: string) => void;
 }) {
   return (
     <FocusedClassJudge
@@ -40,6 +43,7 @@ function Picker({
       classLabel="Container Novice A"
       judgeName={judgeName}
       assignedJudgeId={assignedJudgeId}
+      selectedJudgeId={selectedJudgeId}
       availableJudges={JUDGES}
       judgeListStatus="ready"
       lockReason={null}
@@ -52,15 +56,25 @@ function Picker({
 async function changeToJudgeB() {
   const onJudgeChange = vi.fn();
   const view = render(
-    <Picker assignedJudgeId="judge-a" judgeName="Pat Rivera" onJudgeChange={onJudgeChange} />
+    <Picker
+      assignedJudgeId="judge-a"
+      judgeName="Pat Rivera"
+      selectedJudgeId="judge-a"
+      onJudgeChange={onJudgeChange}
+    />
   );
   expect(screen.queryByText(WARNING)).not.toBeInTheDocument();
   await view.user.click(screen.getByRole('combobox', { name: /judge for container novice a/i }));
   await view.user.click(await screen.findByRole('option', { name: /Lee Okafor/ }));
-  expect(onJudgeChange).toHaveBeenCalledWith('class-1', 'judge-b');
-  // The replicated write lands: the class now reads judge B.
+  expect(onJudgeChange).toHaveBeenCalledWith('judge-b');
+  // The pick is held as a draft: the class still has judge A, the field shows judge B.
   view.rerender(
-    <Picker assignedJudgeId="judge-b" judgeName="Lee Okafor" onJudgeChange={onJudgeChange} />
+    <Picker
+      assignedJudgeId="judge-a"
+      judgeName="Pat Rivera"
+      selectedJudgeId="judge-b"
+      onJudgeChange={onJudgeChange}
+    />
   );
   return view;
 }
@@ -71,7 +85,7 @@ describe('FocusedClassJudge judge-change warning (MYK9-2015)', () => {
     snapshot.reads = [];
   });
 
-  it('names the outgoing judge after changing the judge of a class with a dog checked in', async () => {
+  it('names the outgoing judge once a different judge is picked for a class with a dog checked in', async () => {
     snapshot.rows = [
       { entry_status: 'confirmed', check_in_status: 'no-status' },
       { entry_status: 'confirmed', check_in_status: 'checked-in' },
@@ -91,7 +105,14 @@ describe('FocusedClassJudge judge-change warning (MYK9-2015)', () => {
     snapshot.rows = [{ entry_status: 'confirmed', check_in_status: 'checked-in' }];
     const { rerender } = await changeToJudgeB();
     expect(await screen.findByText(WARNING)).toBeInTheDocument();
-    rerender(<Picker assignedJudgeId="judge-a" judgeName="Pat Rivera" onJudgeChange={vi.fn()} />);
+    rerender(
+      <Picker
+        assignedJudgeId="judge-a"
+        judgeName="Pat Rivera"
+        selectedJudgeId="judge-a"
+        onJudgeChange={vi.fn()}
+      />
+    );
     expect(screen.queryByText(WARNING)).not.toBeInTheDocument();
   });
 });

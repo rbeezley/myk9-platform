@@ -34,14 +34,22 @@ function stubAction(snapshot?: Record<string, unknown>): SetupClassAction {
 
 export function SetupClassDialogsStub({
   liveSettings,
+  showDay,
   liveJudge,
 }: {
   liveSettings?: ReactNode;
+  showDay?: { dirty: boolean; save: () => Promise<void> } | undefined;
   liveJudge?: boolean;
 }) {
   return (
     <div role="dialog" aria-label="Edit Class" data-live-judge={String(liveJudge ?? false)}>
       {liveSettings}
+      {/* The real panel's Save Changes writes the Show day draft (MYK9-2805). */}
+      {showDay && (
+        <button type="button" disabled={!showDay.dirty} onClick={() => void showDay.save()}>
+          Save Changes
+        </button>
+      )}
     </div>
   );
 }

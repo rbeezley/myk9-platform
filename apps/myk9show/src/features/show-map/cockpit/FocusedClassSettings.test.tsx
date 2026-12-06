@@ -3,11 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { render } from '@/test/utils/testUtils';
 import { FocusedClassSettings } from './FocusedClassSettings';
-import type {
-  FocusedClassModel,
-  SecretaryCockpitClass,
-  SecretaryCockpitTrial,
-} from './secretaryCockpitTypes';
+import { ShowDayHarness, harnessSettings } from './__tests__/showDayHarness';
 
 vi.mock('./FocusedClassJudge', () => ({
   FocusedClassJudge: () => <div>live judge picker</div>,
@@ -20,41 +16,35 @@ vi.mock('./FocusedClassScoringControls', () => ({
   FocusedClassScoringField: () => <div>class scoring</div>,
 }));
 vi.mock('./FocusedClassStewards', () => ({ FocusedClassStewards: () => <div>stewards</div> }));
-vi.mock('./ClassOperationalControls', async importOriginal => ({
-  ...(await importOriginal<typeof import('./ClassOperationalControls')>()),
-  useClassStatusChange: () => ({ isSaving: false, update: vi.fn(), confirmDialog: null }),
-}));
 
-const trial: SecretaryCockpitTrial = { id: 'trial-1', date: '2026-07-20', number: '1', order: 0 };
-const focused = {
-  id: 'class-1',
-  name: 'Exterior Excellent',
-  lifecycle: { evidence: 'recorded', value: 'in-progress' },
-  progress: { evidence: 'computed', value: { completed: 1, total: 4 } },
-  actualStart: { evidence: 'unknown', value: null },
-  actualFinish: { evidence: 'unknown', value: null },
-} as unknown as FocusedClassModel;
-const source = {
-  id: 'class-1',
-  scheduledStart: '9:00 AM',
-  lifecycle: 'in-progress',
-  judgeId: 'judge-1',
-  judgeName: 'Jane Judge',
-} as unknown as SecretaryCockpitClass;
-const judges = {} as never;
+const settings = harnessSettings({
+  focused: {
+    name: 'Exterior Excellent',
+    lifecycle: { evidence: 'recorded', value: 'in-progress' },
+    progress: { evidence: 'computed', value: { completed: 1, total: 4 } },
+  } as never,
+  source: {
+    lifecycle: 'in-progress',
+    judgeId: 'judge-1',
+    judgeName: 'Jane Judge',
+  },
+});
 
 const renderSettings = (showJudge: boolean) =>
   render(
-    <FocusedClassSettings
-      showId="show-1"
-      focused={focused}
-      sourceClass={source}
-      trial={trial}
-      timeZone="America/Chicago"
-      classes={[source]}
-      judges={judges}
-      showJudge={showJudge}
-    />
+    <ShowDayHarness settings={settings}>
+      {draft => (
+        <FocusedClassSettings
+          showId="show-1"
+          focused={settings.focused}
+          sourceClass={settings.sourceClass}
+          timeZone="America/Chicago"
+          judges={settings.judges}
+          showJudge={showJudge}
+          draft={draft}
+        />
+      )}
+    </ShowDayHarness>
   );
 
 describe('FocusedClassSettings once the class has started (MYK9-2379)', () => {

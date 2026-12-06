@@ -1,9 +1,7 @@
-import type { ReactNode } from 'react';
-
 import type { CurrentClassJudge } from '@/components/panels/edit/ClassEditPanel.types';
-import { SetupClassDialogs } from '@/components/shows/tabs/SetupClassDialogs';
 import { useClassRowActions } from '@/components/shows/tabs/useClassRowActions';
 import type { FocusedClassEditAction } from './FocusedClassActionsMenu';
+import { FocusedClassDialogs, type FocusedClassShowDay } from './FocusedClassDialogs';
 
 /**
  * Edit class on the show home's class panel (MYK9-956): resolve the class,
@@ -16,6 +14,7 @@ import type { FocusedClassEditAction } from './FocusedClassActionsMenu';
  * (Codex review of #2691). The Edit class button renders in the panel; the pending
  * action and the dialogs stay with the cockpit. `classDialogs` takes the class settings the
  * panel shows (MYK9-2379), for the class they belong to, and whether they hold the Judge control.
+ * The settings' draft lives in `FocusedClassDialogs`, with the dialog, so Cancel drops it.
  */
 export function useFocusedClassSetupActions(showId: string) {
   const { pendingAction, setPendingAction, hydratingClassId, openClassAction } =
@@ -30,13 +29,13 @@ export function useFocusedClassSetupActions(showId: string) {
 
   const pendingClassId = pendingAction?.classSnapshot.id ?? null;
   const classDialogs = (
-    liveSettings?: ReactNode,
+    showDay?: FocusedClassShowDay,
     liveJudge = false,
     currentJudge?: CurrentClassJudge
   ) =>
     pendingAction ? (
-      <SetupClassDialogs
-        liveSettings={liveSettings}
+      <FocusedClassDialogs
+        showDay={showDay}
         liveJudge={liveJudge}
         currentJudge={currentJudge}
         key={pendingAction.requestId}

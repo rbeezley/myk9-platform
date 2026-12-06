@@ -7,6 +7,7 @@ import {
   judgeScoringModel,
 } from './classScoringModel';
 import type { SecretaryCockpitClass } from './secretaryCockpitTypes';
+import type { ClassShowDayDraftApi } from './useClassShowDayDraft';
 
 /**
  * The show's device-scoring switch, read from the live replica so a flip in Edit show reaches the
@@ -21,10 +22,12 @@ export function FocusedClassScoringField({
   showId,
   sourceClass,
   className,
+  draft,
 }: {
   showId: string;
   sourceClass: SecretaryCockpitClass;
   className: string;
+  draft: ClassShowDayDraftApi;
 }) {
   const usesDeviceScoring = useShowUsesDeviceScoring(showId);
   if (!canSwitchScoring(sourceClass.lifecycle)) {
@@ -37,34 +40,41 @@ export function FocusedClassScoringField({
   }
   return (
     <ClassScoringSwitch
-      classId={sourceClass.id}
       className={className}
       scoresOnPaper={sourceClass.scoresOnPaper}
       showUsesDeviceScoring={usesDeviceScoring}
+      pick={draft.draft.classOnPaper}
+      onPick={draft.setClassOnPaper}
     />
   );
 }
 
-/** Under the class's Judge picker: one choice for every class that judge has. Nothing without a judge or a class to switch. */
+/**
+ * Under the class's Judge picker: one choice for every class that judge has, counted with this
+ * class under the judge drafted for it. Nothing without a judge or a class to switch.
+ */
 export function FocusedClassJudgeScoring({
   showId,
-  sourceClass,
-  classes,
+  judgeName,
+  draft,
 }: {
   showId: string;
-  sourceClass: SecretaryCockpitClass;
-  classes: readonly SecretaryCockpitClass[];
+  /** The name of the judge the class will have once saved. */
+  judgeName: string | null | undefined;
+  draft: ClassShowDayDraftApi;
 }) {
   const usesDeviceScoring = useShowUsesDeviceScoring(showId);
-  const judgeId = sourceClass.judgeId;
+  const judgeId = draft.effectiveJudgeId;
   if (!judgeId) return null;
-  const model = judgeScoringModel(classes, judgeId, usesDeviceScoring);
+  const model = judgeScoringModel(draft.projectedClasses, judgeId, usesDeviceScoring);
   if (!model.state) return null;
   return (
     <JudgeScoringChoice
-      judgeName={sourceClass.judgeName || 'this judge'}
+      judgeName={judgeName || 'this judge'}
       model={model}
       showUsesDeviceScoring={usesDeviceScoring}
+      pick={draft.draft.judgeOnPaper}
+      onPick={draft.setJudgeOnPaper}
     />
   );
 }

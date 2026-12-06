@@ -21,10 +21,13 @@ export interface ClassEditPanelProps {
   /** "Delete class" in the footer. Omit for a viewer who cannot delete. */
   onDelete?: EditPanelDeleteOption | undefined;
   /**
-   * Show Desk's class settings (MYK9-2379): live-saving controls that replace the panel's own
-   * Status and Judge fields and are never part of Save Changes.
+   * Show Desk's class settings (MYK9-2379): controls that replace the panel's own Status and
+   * Judge fields. They hold their changes as a draft (`showDay`) that Save Changes writes, so
+   * the form's own save never sends status or judge from its older copy (MYK9-2805).
    */
   liveSettings?: ReactNode;
+  /** The draft behind `liveSettings`: unsaved while `dirty`; `save` rejects when a part did not save. */
+  showDay?: ShowDayDraftHandle | undefined;
   /** The settings hold the live Judge control, so the panel's own Judge field is hidden. */
   liveJudge?: boolean;
   /**
@@ -33,6 +36,12 @@ export interface ClassEditPanelProps {
    * leave the form's Judge field, the judge-change warning or the save on the old judge.
    */
   currentJudge?: CurrentClassJudge | undefined;
+}
+
+export interface ShowDayDraftHandle {
+  dirty: boolean;
+  /** Writes the draft. Rejects (a `PanelSaveHandledError` once it has said why) when a part did not save. */
+  save: () => Promise<void>;
 }
 
 export interface CurrentClassJudge {

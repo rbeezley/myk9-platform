@@ -108,7 +108,7 @@ describe('useWaitlistWaiting: spots to offer', () => {
     await waitFor(() => expect(result.current?.openSpots[0]?.nextDogName).toBe('Call d1'));
     expect(result.current).toMatchObject({
       count: 1,
-      openSpots: [{ classId: 'c1', className: 'Container Novice A' }],
+      openSpots: [{ classId: 'c1', className: 'Container Novice A', nextEntryId: 'w1' }],
     });
   });
 

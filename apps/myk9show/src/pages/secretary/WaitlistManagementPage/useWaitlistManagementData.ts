@@ -9,21 +9,16 @@ import { toast } from 'sonner';
 import { judgeDaysIfCurrent } from '@/hooks/queries/judgeDaysIfCurrent';
 import { judgeDayCapacityKey, useJudgeDayCapacity } from '@/hooks/queries/useJudgeDayCapacity';
 import { useIsOnline } from '@/hooks/useNetworkStatus';
-import { supabase } from '@/lib/supabase';
 import { logger } from '@/services/LoggingService';
-import { readPaymentLinkServerMessage } from '@/components/entries/management/paymentLinkMessages';
-import { WITHDRAWAL_DISCLOSURE_TOO_LONG_MESSAGE } from '@/features/payments/withdrawalPolicyText';
 import {
   getClassesWithWaitlistCounts,
   getWaitlistByClass,
-  promoteWaitlistEntry,
   removeFromWaitlist,
-  sendWaitlistOfferMessage,
   withdrawWaitlistOffer,
   WaitlistOfferNotWithdrawnError,
 } from '@/services/database/waitlists';
 import { WaitlistEntryNotDeletedError } from '@/services/database/waitlists/deleteWaitlistEntryErrors';
-import { findOpenWaitlistSpots, toSpotClass } from '@/features/waiting-for-you';
+import { findOpenWaitlistSpots, offerWaitlistSpot, toSpotClass } from '@/features/waiting-for-you';
 import { WAITLIST_READ_TABLES } from '@/services/database/waitlists/replicaDependencies';
 import { toSpotEntry } from './spotEntry';
 import { useWaitlistOffers } from './useWaitlistOffers';
@@ -196,63 +191,6 @@ export function useWaitlistManagementData(showId: string) {
   }, [showId, reload]);
 
   // Actions
-  // Send the offered exhibitor the in-app offer message. The database writes
-  // it (send_waitlist_offer_message), through the same function an automatic
-  // offer uses, so both paths send the same message (MYK9-1003). A failure
-  // here never blocks the offer — the row is already `offered` and its email
-  // and push are queued by the database — but the secretary IS told (toast):
-  // the offer is time-boxed, and a silent failure would let it tick toward
-  // expiry while they believe the exhibitor heard.
-  const notifyOfferedExhibitor = useCallback(
-    async (entry: WaitlistEntry, paymentLinkUrl: string | null) => {
-      try {
-        const outcome = await sendWaitlistOfferMessage(entry.id, paymentLinkUrl);
-        if (outcome === 'sent') return;
-        logger.error('Waitlist offer: in-app message not sent', 'secretary', {
-          waitlistEntryId: entry.id,
-          outcome,
-        });
-        toast.warning(
-          outcome === 'no_account'
-            ? 'Spot offered. This exhibitor has no app account yet, so contact them another way.'
-            : "Spot offered, but the in-app notification didn't send."
-        );
-      } catch (err) {
-        logger.error(
-          'Waitlist offer: failed to notify exhibitor',
-          'secretary',
-          { waitlistEntryId: entry.id },
-          err as Error
-        );
-        toast.warning("Spot offered, but the in-app notification didn't send.");
-      }
-    },
-    []
-  );
-
-  const createWaitlistPaymentLink = useCallback(
-    async (entryId: string, offerShowId: string): Promise<string> => {
-      const origin = window.location.origin;
-      const { data, error: invokeError } = await supabase.functions.invoke('stripe-payment-link', {
-        body: {
-          entry_ids: [entryId],
-          success_url: `${origin}/shows/${offerShowId}?payment=success`,
-          cancel_url: `${origin}/shows/${offerShowId}?payment=cancelled`,
-        },
-      });
-
-      if (invokeError) {
-        throw invokeError;
-      }
-      if (!data?.url || typeof data.url !== 'string') {
-        throw new Error('Payment link response did not include a URL');
-      }
-
-      return data.url;
-    },
-    []
-  );
-
   const handleOfferSpot = useCallback(async () => {
     if (!actionDialog.entry) return;
 
@@ -260,32 +198,11 @@ export function useWaitlistManagementData(showId: string) {
     setActionError(null);
 
     try {
-      const promotedEntryId = await promoteWaitlistEntry(actionDialog.entry.id);
-
-      let paymentLinkUrl: string | null = null;
-      if (actionDialog.entry.joined_via !== 'mail_in') {
-        try {
-          paymentLinkUrl = await createWaitlistPaymentLink(promotedEntryId, showId);
-        } catch (err) {
-          logger.error(
-            'Waitlist offer: failed to create payment link',
-            'secretary',
-            { waitlistEntryId: actionDialog.entry.id, promotedEntryId },
-            err as Error
-          );
-          // MYK9-1976: a policy too long for the payment page is refused on purpose, and
-          // retrying from the entry list would be refused the same way; say what to change.
-          const serverMessage = await readPaymentLinkServerMessage(err);
-          toast.warning(
-            serverMessage === WITHDRAWAL_DISCLOSURE_TOO_LONG_MESSAGE
-              ? `Spot offered, but no payment link was made. ${WITHDRAWAL_DISCLOSURE_TOO_LONG_MESSAGE}`
-              : 'Spot offered, but the payment link could not be created. Request payment from the entry list.'
-          );
-        }
-      }
-
-      // The exhibitor's inbox message (its insert sends the chat push).
-      await notifyOfferedExhibitor(actionDialog.entry, paymentLinkUrl);
+      await offerWaitlistSpot({
+        showId,
+        waitlistEntryId: actionDialog.entry.id,
+        joinedVia: actionDialog.entry.joined_via,
+      });
 
       await reload();
     } catch (err) {
@@ -300,14 +217,7 @@ export function useWaitlistManagementData(showId: string) {
       setIsProcessing(false);
       setActionDialog({ open: false, action: null, entry: null });
     }
-  }, [
-    actionDialog.entry,
-    showId,
-    reload,
-    setActionError,
-    notifyOfferedExhibitor,
-    createWaitlistPaymentLink,
-  ]);
+  }, [actionDialog.entry, showId, reload, setActionError]);
 
   const handleRemoveFromWaitlist = useCallback(async () => {
     if (!actionDialog.entry) return;

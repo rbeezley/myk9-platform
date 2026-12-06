@@ -14,6 +14,10 @@ export interface OpenSpotInClass {
   classId: string;
   className: string;
   nextDogName: string | null;
+  /** The waiting row the offer goes to (MYK9-2834); null when no dog is in line. */
+  nextEntryId: string | null;
+  /** How that dog joined: a mail-in dog gets no payment link. */
+  nextJoinedVia: 'online' | 'mail_in' | null;
 }
 
 /**
@@ -63,6 +67,8 @@ export function summarizeWaitlistWaiting(input: {
           nextDogName: row.nextInLine
             ? (input.dogNameById?.get(row.nextInLine.dogId) ?? null)
             : null,
+          nextEntryId: row.nextInLine?.id ?? null,
+          nextJoinedVia: row.nextInLine?.joinedVia ?? null,
         }))
       : [];
   return {

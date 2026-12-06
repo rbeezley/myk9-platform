@@ -20,10 +20,12 @@ const h = vi.hoisted(() => ({
   online: true,
   // The replica: what each entry holds right now, whatever the screen last showed.
   stored: new Map<string, string>(),
+  // Entries the replica holds as scored, by id.
+  scored: new Set<string>(),
 }));
 vi.mock('@/services/show-day/checkInStatus', () => ({
   updateReplicatedCheckInStatus: h.write,
-  readStoredCheckInStatus: h.read,
+  readStoredCheckInFacts: h.read,
 }));
 vi.mock('@/hooks/useNetworkStatus', async importOriginal => ({
   ...(await importOriginal<typeof import('@/hooks/useNetworkStatus')>()),
@@ -92,12 +94,17 @@ describe('the check-in question on a class that has not started (MYK9-2829)', ()
     vi.clearAllMocks();
     h.online = true;
     h.stored.clear();
+    h.scored.clear();
     useCheckInDismissalStore.getState().reset();
     h.write.mockImplementation(async (id: string, status: string) => {
       h.stored.set(id, status);
       return null;
     });
-    h.read.mockImplementation(async (id: string) => h.stored.get(id) ?? 'no-status');
+    h.read.mockImplementation(async (id: string) => ({
+      checkInStatus: h.stored.get(id) ?? 'no-status',
+      entryStatus: 'accepted',
+      isScored: h.scored.has(id),
+    }));
   });
 
   it('names the waiting dogs and lists the choices, the recommended one first', () => {
@@ -333,5 +340,20 @@ describe('the check-in question on a class that has not started (MYK9-2829)', ()
 
     render(table(waiting));
     expect(screen.queryByTestId('class-check-in-choice')).toBeNull();
+  });
+
+  it('Undo keeps a dog that has been scored since, though its check-in status was never touched', async () => {
+    render(table(waiting));
+    await userEvent.click(screen.getByRole('button', { name: 'All 3 are here' }));
+    await screen.findByText('3 dogs checked in.');
+    h.write.mockClear();
+
+    h.scored.add('e2');
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+
+    expect(h.write.mock.calls).toEqual([
+      ['e1', 'no-status'],
+      ['e3', 'no-status'],
+    ]);
   });
 });

@@ -7,12 +7,29 @@ import { useIsOnline } from '@/hooks/useNetworkStatus';
 import { ArmbandBadge } from '@/components/common/ArmbandBadge';
 
 import type { SecretaryCockpitClassEntry } from './cockpitClassEntries';
-import { readStoredCheckInStatus } from '@/services/show-day/checkInStatus';
+import { readStoredCheckInFacts, type StoredCheckInFacts } from '@/services/show-day/checkInStatus';
+import { deskStatusEditableFor } from '@/components/entries/management/checkInDesk/deskEditable';
+import { mapEntryStatus } from '@/services/entryDisplay/entryStatusUiAdapter';
+import { mapClassEntryStatus } from '@/utils/entryManagementUtils';
 
 import { useCheckInDismissalStore } from './checkInDismissalStore';
 import type { ClassCheckIn } from './useClassCheckIn';
 
 const NAMES_SHOWN = 5;
+
+/**
+ * Whether Undo may put this dog back: it is still checked in, and the Check-in desk would still let
+ * its status change. A score does not touch the check-in status, so a dog scored since is kept.
+ */
+function canUndoCheckIn(stored: StoredCheckInFacts | null): boolean {
+  if (!stored || stored.checkInStatus !== 'checked-in') return false;
+  return deskStatusEditableFor({
+    entryStatus: mapEntryStatus(stored.entryStatus),
+    classStatus: mapClassEntryStatus(stored.entryStatus),
+    checkInStatus: stored.checkInStatus,
+    isScored: stored.isScored,
+  });
+}
 const LIST_SCROLLS_AT = 'max-h-80 overflow-y-auto';
 
 function dogs(count: number): string {
@@ -90,13 +107,13 @@ export function ClassCheckInChoice({
     // What each dog holds in the replica right now, not what the screen last showed: the entries
     // re-read lags the write, and another steward may have set a newer status. Only a dog still
     // checked in goes back. A dog that cannot be read stays offered, so Undo can be tried again.
-    const reads = await Promise.allSettled(here.entryIds.map(id => readStoredCheckInStatus(id)));
+    const reads = await Promise.allSettled(here.entryIds.map(id => readStoredCheckInFacts(id)));
     const undoable: string[] = [];
     const unread: string[] = [];
     here.entryIds.forEach((id, index) => {
       const read = reads[index]!;
       if (read.status === 'rejected') unread.push(id);
-      else if (read.value === 'checked-in' && !checkIn.isBusy(id)) undoable.push(id);
+      else if (canUndoCheckIn(read.value) && !checkIn.isBusy(id)) undoable.push(id);
     });
     if (undoable.length === 0) {
       setBusy(false);

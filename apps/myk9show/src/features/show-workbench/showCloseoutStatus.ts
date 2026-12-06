@@ -28,6 +28,11 @@ export interface CloseoutStatusInput {
    * `undefined` = not read yet, or the caller does not look.
    */
   paymentDueFormCount?: number | null | undefined;
+  /**
+   * Lines the close card below lists as still open (`buildCloseoutReadiness().concerns`). The chip
+   * never says "Ready to close" over them (MYK9-1945).
+   */
+  openLineCount?: number | undefined;
   hasEntries: boolean;
   incidents: IncidentState;
 }
@@ -68,6 +73,13 @@ export function summarizeCloseoutStatus(input: CloseoutStatusInput): CloseoutSta
   }
   if (input.incidents.state === 'error') {
     return { label: 'Check incidents', color: 'amber' };
+  }
+  const openLines = input.openLineCount ?? 0;
+  if (openLines > 0) {
+    return {
+      label: `${openLines} ${openLines === 1 ? 'thing' : 'things'} to check below`,
+      color: 'amber',
+    };
   }
   if (input.incidents.state === 'loading') {
     return { label: 'Checking incidents', color: 'stone' };

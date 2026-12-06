@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { render, screen, waitFor, within } from '@/test/utils/testUtils';
+import { render, screen, within } from '@/test/utils/testUtils';
 
 const { getClassById, updateClass } = vi.hoisted(() => ({
   getClassById: vi.fn(),

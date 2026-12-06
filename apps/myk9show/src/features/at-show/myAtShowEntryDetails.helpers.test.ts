@@ -723,7 +723,7 @@ describe('place in line on a paper class (MYK9-1970)', () => {
     expect(built?.isSettled).toBe(true);
     // The result itself still shows only from the exhibitor's masked own read.
     expect(built?.resultStatus).toBeNull();
-    // A result left in this replica by a staff session is not read (INTENT, MYK9-1026).
+    // A recorded Withdrawn result is not in the finished set yet (MYK9-2770 adds it).
     const staffLeftover = { ...entries[0], resultStatus: 'withdrawn' } as ReplicatedEntry;
     const [ignored] = buildMyAtShowEntryDetails(
       [staffLeftover],
@@ -765,5 +765,14 @@ describe('place in line on a paper class (MYK9-1970)', () => {
       ownAbsent
     );
     expect(stillSettled?.isSettled).toBe(true);
+    // Offline the own read masks the released result; the replica's flag still settles it (round 5).
+    const [offline] = buildMyAtShowEntryDetails(
+      [released],
+      new Set([released.id]),
+      classesById,
+      noTrials
+    );
+    expect(offline?.isSettled).toBe(true);
+    expect(offline?.resultStatus).toBeNull();
   });
 });

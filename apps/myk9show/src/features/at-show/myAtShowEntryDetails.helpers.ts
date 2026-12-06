@@ -215,21 +215,18 @@ export interface AtShowTrialSummary {
  * check-in normally in that case (MYK9-800).
  */
 /**
- * Done without a score (MYK9-2786, MYK9-2788), by the one finished test. The result it reads is
- * the exhibitor's own masked read, never this replica's result as a verdict (see the INTENT in
- * the builder); the replica's result only tells a withheld row (no result: the server's flag
- * speaks) from one reset on this device (`pending`: the flag is stale and ignored).
+ * Done without a score (MYK9-2786, MYK9-2788), by the one finished test on this replica row plus
+ * the exhibitor's own masked read. It decides only "settled": the outcome shown on the row still
+ * comes from the own read alone (see the INTENT in the builder). A reset on this device reads
+ * `pending` on the replica, which `isFinishedEntry` takes over a stale flag; a result released and
+ * then masked by the own read offline still reads finished from the replica's flag and result.
  */
 function isSettledEntry(entry: ReplicatedEntry, own: OwnShowResult | undefined): boolean {
-  const replicaResult = entry.resultStatus ?? entry.result_status;
-  const flagSpeaks = isFinishedEntry({
-    isFinished: entry.isFinished ?? entry.is_finished,
-    resultStatus: replicaResult,
-  });
-  const replicaHasResult = replicaResult != null && replicaResult.trim() !== '';
   return (
-    (!replicaHasResult && flagSpeaks) ||
-    isFinishedEntry({ resultStatus: own?.resultStatus ?? null })
+    isFinishedEntry({
+      isFinished: entry.isFinished ?? entry.is_finished,
+      resultStatus: entry.resultStatus ?? entry.result_status,
+    }) || isFinishedEntry({ resultStatus: own?.resultStatus ?? null })
   );
 }
 

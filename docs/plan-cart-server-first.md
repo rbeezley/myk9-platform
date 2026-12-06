@@ -54,11 +54,15 @@ Three parts. Each is its own PR, because money and migration work never batch.
 One migration, `YYYYMMDDHHMMSS_myk9_2340_cart_totals_from_items.sql`.
 
 1. **`private.derive_cart_totals(cart_id)`**, `SECURITY DEFINER`, `search_path = ''`.
-   - Locks the cart row first (`SELECT … FOR UPDATE`), then, in a **separate statement**,
-     sums `entry_cart_items.entry_fee_cents`. Two inserts into the same cart then serialize
-     on the cart row, and the second one's sum sees the first one's committed line. (A single
-     `UPDATE … SET subtotal = (SELECT sum …)` would read the old snapshot after the lock wait
-     and lose a line: the same race as today, moved into SQL.)
+   - Locks the cart row first with `SELECT … FOR NO KEY UPDATE`, then, in a **separate
+     statement**, sums `entry_cart_items.entry_fee_cents`. `NO KEY UPDATE` is the lock an
+     ordinary `UPDATE` of non-key columns takes; it does not conflict with the `KEY SHARE`
+     lock each item insert already holds on the cart through its foreign key, so two inserts
+     queue behind each other instead of deadlocking (`FOR UPDATE` would conflict with both
+     `KEY SHARE` locks and abort one insert). The second insert's sum, read after the lock
+     wait, sees the first one's committed line. (A single `UPDATE … SET subtotal = (SELECT
+sum …)` would read the old snapshot after the lock wait and lose a line: the same race as
+     today, moved into SQL.)
    - Writes `subtotal_cents := sum`, `platform_fee_cents := NULL`, `total_cents := NULL`
      (see decision D1), which also moves `updated_at` through the existing
      `entry_carts_updated_at` trigger.
@@ -68,7 +72,11 @@ One migration, `YYYYMMDDHHMMSS_myk9_2340_cart_totals_from_items.sql`.
 2. **Statement-level `AFTER INSERT`, `AFTER DELETE` and `AFTER UPDATE` triggers** on
    `entry_cart_items`, with transition tables, that call the function once per distinct
    `cart_id` in the statement. A clear that deletes ten lines recomputes once. The update
-   trigger recomputes only when `entry_fee_cents`, `dog_id`, `class_id` or `cart_id` changed.
+   trigger runs when any column that checkout prices or stamps on the entry changed:
+   `entry_fee_cents`, `dog_id`, `class_id`, `cart_id`, `entry_id`, `handler_id`,
+   `handler_name`, `jump_height`, `special_requests`, `junior_fee_declared`. Today's sever
+   triggers cover the same fields but move nothing when no page is linked, so these must
+   move the version too.
    Every insert and delete moves `updated_at` even when the sum is unchanged, so a
    same-priced swap still reads as "the cart changed" to the lease RPCs.
 3. **The owner can no longer write the totals.** A `BEFORE UPDATE` trigger on `entry_carts`
@@ -102,16 +110,21 @@ No other checkout change: pricing already reads the rows.
 2. After the write, each one applies **only its own change** to the **current** store state
    with a functional `set`: add the new row if its id is not there, remove by id. Nothing is
    computed from a copy read before the await, so two fast clicks both land.
-3. The store counts writes in flight. When the count returns to zero it re-reads the
-   cart's items from the database once (the same select `loadCart` uses) and replaces the
-   list, so the screen settles on the server's rows even after a failure or another tab.
-   The re-read is dropped if the cart or account changed meanwhile (`captureCartWriteGuard`).
+3. The store keeps a per-cart **revision**, bumped when each `addItem` / `removeItem`
+   starts, and a count of writes in flight. When the count returns to zero it notes the
+   revision and re-reads the cart's items from the database once (the same select `loadCart`
+   uses). The result replaces the list only if the revision is unchanged, no write is in
+   flight, and the cart and account are the same (`captureCartWriteGuard`). Otherwise it is
+   dropped, and the newer write's own settle re-reads. So a click made while the re-read is
+   pending is never overwritten by it, and the screen still settles on the server's rows
+   after a failure or another tab.
 4. Totals on screen are computed from the list and the live fee rate, as the cart page
    already does. The store no longer keeps its own copy of the three numbers.
 5. Pay is disabled while writes are in flight, and Pay sends the ids it shows as
    `expected_item_ids`.
 6. `updateItem` is deleted (no caller). `clearCart`, the recovery and the reconcile paths
-   stop writing totals.
+   stop writing totals. `clearCart` keeps its lifecycle write: a cart that links a Stripe
+   page is still marked `abandoned`, so a late payment on that page is refunded.
 
 Non-goals: no change to fee rules, the service fee, spot holds, the wizard's flow, the
 Stripe page, or what the exhibitor sees in a cart that is not being edited quickly. No
@@ -145,8 +158,11 @@ Supabase stack, and in CI.
 1. Insert, delete and fee update each set `subtotal_cents` to the sum of the rows and move
    `updated_at`.
 2. Delete one line and insert a same-priced line: subtotal unchanged, `updated_at` moved.
+   With no page linked, a change to `handler_id`, `handler_name`, `jump_height`,
+   `special_requests`, `junior_fee_declared` or `entry_id` moves `updated_at`.
 3. Two sessions insert into the same cart at once (two `psql` connections, the first held
-   open with `pg_sleep`): the subtotal counts both lines.
+   open with `pg_sleep` after its insert): **both inserts succeed** (no deadlock error) and
+   the subtotal counts both lines.
 4. As `authenticated` owner, `UPDATE entry_carts SET subtotal_cents = 1, total_cents = 1`:
    the values stay as derived and the statement succeeds.
 5. As `service_role`, `link_cart_checkout` and `heal_cart_fees` still write the priced fee
@@ -170,10 +186,12 @@ Supabase stack, and in CI.
 12. `removeItem` twice while the first delete is held: neither line comes back.
 13. Add then remove the same line while the insert is held: the line ends absent.
 14. A failed insert followed by the settle re-read shows exactly the database rows.
-15. The settle re-read is dropped after an account switch.
+15. The settle re-read is dropped after an account switch, and when a new `addItem` starts
+    while the re-read is pending (hold the re-read, click, release it): the new line stays.
 16. Pay is disabled while a write is in flight, and the request carries the ids on screen.
-17. No `entry_carts` update is sent by `addItem`, `removeItem` or `clearCart` (spy on the
-    client).
+17. No `entry_carts` write from `addItem`, `removeItem` or `clearCart` carries
+    `subtotal_cents`, `platform_fee_cents` or `total_cents` (spy on the client). `clearCart`
+    on a cart that links a page still writes `status: 'abandoned'`.
 
 **End to end (Playwright, cloud)**
 

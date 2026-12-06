@@ -8,8 +8,10 @@
  * into an empty list, which would claim every score is sent.
  */
 import { useCallback, useEffect, useState } from 'react';
+import { showIsNationals } from '@/features/registries/akcNationals';
 import { UNSENT_WORK_REFRESH_EVENTS } from '@/hooks/useUnsentWork';
 import { replicatedClassesTable } from '@/services/replication/ReplicatedClassesTable';
+import { replicatedShowsTable } from '@/services/replication/ReplicatedShowsTable';
 import { mutationManager } from '@/services/replication/sharedMutationManager';
 import { readDeviceUnsentWork, type UnsentWork } from '@/services/replication/unsentWork';
 import { isScoreForShow } from './scoresNotSentFilter';
@@ -56,10 +58,15 @@ export async function buildScoresNotSentRows(
       if (cls?.name) classNames.set(classId, cls.name);
     })
   );
+  // MYK9-2813: the show decides whether the Nationals-only fields are shown. A failed read
+  // only hides those rows; every score field a club trial records still shows.
+  const show = await replicatedShowsTable.getShowById(showId).catch(() => null);
+  const isNationals = showIsNationals(show);
   const mine = await readMyFailedIds();
   return scores.map(score => {
     const classId = score.entry?.classId;
-    const row = toUnsentScoreRow(score, classId ? (classNames.get(classId) ?? null) : null);
+    const className = classId ? (classNames.get(classId) ?? null) : null;
+    const row = toUnsentScoreRow(score, className, isNationals);
     const ids = [...row.retryIds, ...row.removeIds];
     return { ...row, canAct: ids.length > 0 && ids.every(id => mine.has(id)) };
   });

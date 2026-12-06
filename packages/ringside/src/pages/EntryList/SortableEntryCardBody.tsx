@@ -15,7 +15,7 @@ import { haptic } from '@myk9/scoring-ui';
 import type { ComponentType } from 'react';
 import type { useSortable } from '@dnd-kit/sortable';
 import type { Entry } from '../../stores/entryStore';
-import { formatArmband } from '../../utils/armband';
+import { formatArmband, issuedArmband } from '../../utils/armband';
 import type { DogCardProps, EntryStatusControl } from './pageProps';
 import type { EntryListPermission } from './permissions';
 import type { DogsAheadResult } from './dogsAheadInList';
@@ -258,7 +258,7 @@ const SortableEntryCardBodyImpl: React.FC<SortableEntryCardBodyProps> = ({
   return (
     <DogCard
       key={entry.id}
-      armband={entry.armband}
+      armband={issuedArmband(entry)}
       callName={entry.callName}
       breed={entry.breed}
       handler={entry.handler}
@@ -327,7 +327,7 @@ const SortableEntryCardBodyImpl: React.FC<SortableEntryCardBodyProps> = ({
           <div
             {...attributes}
             {...listeners}
-            aria-label={`Reorder ${entry.callName}, armband ${formatArmband(entry.armband)}`}
+            aria-label={`Reorder ${entry.callName}, armband ${formatArmband(issuedArmband(entry))}`}
             className="inline-flex min-h-11 min-w-11 cursor-grab items-center justify-center rounded-md text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
           >
             <GripVertical size={20} aria-hidden="true" />

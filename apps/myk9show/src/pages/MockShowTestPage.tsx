@@ -23,6 +23,7 @@ import {
   MOCK_SHOW_KEEP_OPEN,
   MOCK_SHOW_RULES,
   MOCK_SHOW_STAGES,
+  MOCK_SHOW_VIDEO,
   countSteps,
 } from '@/features/mockShow/mockShowSheet';
 import { EMPTY_TASK_MINUTES } from '@/features/mockShow/mockShowProgress';
@@ -100,6 +101,17 @@ export default function MockShowTestPage() {
       />
 
       <p className="font-medium">{MOCK_SHOW_KEEP_OPEN}</p>
+      <p className="mt-2">
+        {MOCK_SHOW_VIDEO.lead}{' '}
+        <a
+          href={MOCK_SHOW_VIDEO.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4"
+        >
+          {MOCK_SHOW_VIDEO.label}
+        </a>
+      </p>
       <p className="mt-2 text-muted-foreground">
         Thank you for testing. Tick each step as you do it, write down how long each task took, and
         tell us what happened. Your notes go straight to us.

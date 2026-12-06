@@ -56,6 +56,24 @@ vi.mock('@/services/replication/ReplicatedClassesTable', () => ({
   },
 }));
 
+// MYK9-2813: the show decides whether Nationals-only score fields show.
+const nationals = vi.hoisted(() => ({ switchOn: false, flagged: false }));
+vi.mock('@/services/replication/ReplicatedShowsTable', () => ({
+  replicatedShowsTable: {
+    getShowById: vi.fn(async (id: string) => ({ id, isNationals: nationals.flagged })),
+  },
+}));
+// While the switch is off (as shipped) the real helper decides; a test turns it on to see a
+// Nationals show.
+vi.mock('@/features/registries/akcNationals', async importOriginal => {
+  const real = await importOriginal<typeof import('@/features/registries/akcNationals')>();
+  return {
+    ...real,
+    showIsNationals: (show: Parameters<typeof real.showIsNationals>[0]) =>
+      nationals.switchOn ? show?.isNationals === true : real.showIsNationals(show),
+  };
+});
+
 const RAW = 'Non-retryable error: new row violates check constraint "entries_chk_42"';
 const ERRORS = [
   'Non-retryable error: This class is cancelled. Scores and check-ins are closed.',
@@ -134,6 +152,8 @@ beforeEach(async () => {
   await clearQueue();
   replica.dogs = { ...DOGS };
   replica.fail = false;
+  nationals.switchOn = false;
+  nationals.flagged = false;
   queue.mine = ['f1', 'f2', 'f3', 'f4'];
   queue.retry.mockClear();
   queue.discard.mockClear();
@@ -218,8 +238,66 @@ describe('AtShowScoresNotSentPage', () => {
     expect(within(row).queryByRole('button', { name: 'Try again' })).toBeNull();
   });
 
+  /** A refused score carrying every field the scoresheet writes, Nationals-only ones as given. */
+  function everyFieldScore(nationalsFields: Record<string, number>): PendingMutation {
+    const score = refusedScore(0);
+    score.rpc = {
+      name: RINGSIDE_RPC_FUNCTION,
+      fields: {
+        is_scored: true,
+        result_status: 'qualified',
+        search_time_seconds: 95.5,
+        area1_time_seconds: 40.25,
+        area2_time_seconds: 55.25,
+        area3_time_seconds: null,
+        area4_time_seconds: null,
+        total_faults: 2,
+        ...nationalsFields,
+      },
+    };
+    return score;
+  }
+
+  // MYK9-2813: a club trial's write carries the Nationals-only fields as 0; they are noise there.
+  it('shows a club trial score without the Nationals-only fields', async () => {
+    await seed([
+      everyFieldScore({
+        total_correct_finds: 0,
+        total_incorrect_finds: 0,
+        no_finish_count: 0,
+        points_earned: 0,
+      }),
+    ]);
+    renderPage();
+    const row = await screen.findByTestId('score-not-sent-row');
+    expect(field(row, 'Area 1')).toBe('0:40.25');
+    expect(field(row, 'Total time')).toBe('1:35.50');
+    expect(field(row, 'Faults')).toBe('2');
+    for (const label of ['Correct finds', 'Incorrect finds', 'Finish-call errors', 'Points']) {
+      expect(field(row, label)).toBeNull();
+    }
+
+    fireEvent.click(within(row).getByRole('button', { name: 'Remove' }));
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog).toHaveTextContent('Faults 2');
+    expect(dialog).not.toHaveTextContent(/Correct finds|Incorrect finds|Finish-call|Points/);
+  });
+
+  // Owner, 2026-12-05: Nationals stays behind its switch; a flagged show is a club trial while off.
+  it('keeps the Nationals-only fields hidden on a flagged show while Nationals is switched off', async () => {
+    nationals.flagged = true;
+    await seed([everyFieldScore({ total_correct_finds: 3, points_earned: 85 })]);
+    renderPage();
+    const row = await screen.findByTestId('score-not-sent-row');
+    expect(field(row, 'Faults')).toBe('2');
+    expect(field(row, 'Correct finds')).toBeNull();
+    expect(field(row, 'Points')).toBeNull();
+  });
+
   // Review finding 1: every saved score field, so the secretary can key the whole score.
-  it('shows each area time, the total, finds, faults, finish-call errors and points', async () => {
+  it('shows each area time, the total, finds, faults, finish-call errors and points at a Nationals show', async () => {
+    nationals.switchOn = true;
+    nationals.flagged = true;
     const multiArea = refusedScore(0);
     multiArea.rpc = {
       name: RINGSIDE_RPC_FUNCTION,

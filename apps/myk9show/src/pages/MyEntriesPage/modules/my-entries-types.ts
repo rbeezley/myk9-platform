@@ -41,6 +41,12 @@ export interface EntryClass {
    * money math (`buildOrderBalance`) is unaffected by this flag.
    */
   unresolved?: boolean | undefined;
+  /**
+   * The unpaid entry row an open wait-list offer created (`pending-payment`).
+   * My Shows leaves it to the wait-list card when that card is on the page
+   * (`hideOffersShownOnWaitlistCards`, MYK9-2811).
+   */
+  isOpenWaitlistOffer?: boolean | undefined;
   name: string;
   number: string;
   fee: number;

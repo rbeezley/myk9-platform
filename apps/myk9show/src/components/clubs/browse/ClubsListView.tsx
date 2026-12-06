@@ -1,10 +1,9 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Badge } from '@/components/ui/badge';
 import { type ColumnDef } from '@tanstack/react-table';
 import { DataTable } from '@/components/ui/data-table';
 import { getClubInitials } from '@/components/clubs/ClubDetails/utils';
-import { getClubLocation, getClubTypeLabel } from './clubsExport';
+import { getClubLocation } from './clubsExport';
 import type { Club } from '@/types/club-types';
 import { ClubNeedsLines } from './ClubNeedsLines';
 import type { ClubNeed } from './clubNeeds';
@@ -19,7 +18,6 @@ interface ClubsListViewProps {
 interface ClubTableRow extends Club {
   upcomingShowCount: number;
   memberCount: number;
-  typeLabel: string | null;
   location: string;
 }
 
@@ -36,7 +34,6 @@ export const ClubsListView: React.FC<ClubsListViewProps> = ({
         ...club,
         upcomingShowCount: clubShowCounts.get(club.id) || 0,
         memberCount: club.memberIds?.length || 0,
-        typeLabel: getClubTypeLabel(club.clubType),
         location: getClubLocation(club),
       })),
     [clubs, clubShowCounts]
@@ -76,22 +73,6 @@ export const ClubsListView: React.FC<ClubsListViewProps> = ({
             </div>
           );
         },
-      },
-      {
-        id: 'typeLabel',
-        accessorFn: club => club.typeLabel || '',
-        header: 'Type',
-        meta: {
-          responsiveHide: 'md',
-        },
-        cell: ({ row }) =>
-          row.original.typeLabel ? (
-            <Badge variant="secondary" className="text-xs">
-              {row.original.typeLabel}
-            </Badge>
-          ) : (
-            <span className="text-muted-foreground">—</span>
-          ),
       },
       {
         accessorKey: 'location',

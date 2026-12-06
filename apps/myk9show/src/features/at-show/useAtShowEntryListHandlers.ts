@@ -15,6 +15,7 @@
 
 import { useCallback, useEffect, useRef } from 'react';
 import type { Dispatch, SetStateAction, MouseEvent as ReactMouseEvent } from 'react';
+import { issuedArmband } from '@myk9/ringside';
 import type {
   EntryListHandlers,
   EntryListActions,
@@ -333,7 +334,7 @@ export function useAtShowEntryListHandlers(
       const results = calculateRunOrder(
         localEntries.map(e => ({
           id: e.id,
-          armband: e.armband != null ? String(e.armband) : null,
+          armband: issuedArmband(e),
           section: e.section ?? null,
           runOrder: storedRunOrder(e),
         })),

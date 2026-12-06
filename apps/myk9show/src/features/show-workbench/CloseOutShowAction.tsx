@@ -28,6 +28,8 @@ import {
   type CloseoutTrialSummary,
   type ResultSubmissionSummary,
 } from './showCloseOutShow';
+import type { ResultsTabReadState } from '@/features/results-tab/useResultsTabData';
+import type { ResultsClassRow } from '@/features/results-tab/buildResultsClassRows';
 import type { ScoreChangeRead } from '@/features/show-closeout/whatIsLeft';
 import type { CloseConcern } from '@/features/show-closeout/closeConcerns';
 import type { CloseoutFlaggedPulls } from '@/features/show-closeout/useCloseoutFlaggedPulls';
@@ -52,6 +54,10 @@ interface CloseOutShowActionProps {
   flaggedPulls: CloseoutFlaggedPulls;
   /** Entry forms with payment due, from the same entries read (MYK9-2552). Absent: not listed. */
   paymentDue?: PaymentDueRead | undefined;
+  /** The Finish list's rows, for its release lines (MYK9-2810). */
+  resultsRows?: readonly ResultsClassRow[] | undefined;
+  /** Whether `resultsRows` could be read (loading and failed list their own concern). */
+  resultsState?: ResultsTabReadState | undefined;
 }
 
 /**
@@ -103,6 +109,8 @@ export function CloseOutShowAction({
   scoreChanges,
   flaggedPulls,
   paymentDue,
+  resultsRows,
+  resultsState,
 }: CloseOutShowActionProps) {
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
@@ -119,8 +127,21 @@ export function CloseOutShowAction({
         scoreChanges,
         flaggedPulls,
         paymentDue,
+        resultsRows,
+        resultsState,
       }),
-    [classes, entries, flaggedPulls, incidents, paymentDue, scoreChanges, submissions, trials]
+    [
+      classes,
+      entries,
+      flaggedPulls,
+      incidents,
+      paymentDue,
+      resultsRows,
+      resultsState,
+      scoreChanges,
+      submissions,
+      trials,
+    ]
   );
   const targets = useMemo(
     () => selectCloseoutCascadeTargets({ show, trials, classes }),

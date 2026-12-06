@@ -20,10 +20,6 @@ export interface Club {
   // Enhanced address structure
   address: ClubAddress;
 
-  // Additional metadata
-  founded?: Date | undefined;
-  clubType?: 'specialty' | 'all-breed' | 'local' | 'regional' | 'national' | undefined;
-
   // Membership data
   memberIds?: string[] | undefined; // Array of person IDs
   // Note: Club admins are now managed through RBAC system instead of clubAdminId
@@ -80,8 +76,6 @@ export interface ClubInput {
   country: string;
 
   // Additional fields
-  founded?: Date | undefined;
-  clubType?: 'specialty' | 'all-breed' | 'local' | 'regional' | 'national' | undefined;
   memberIds?: string[] | undefined;
 }
 
@@ -100,19 +94,7 @@ export interface ClubFormData {
   state: string;
   zipCode: string;
   country: string;
-
-  // Additional fields
-  founded?: string | undefined; // ISO date string for forms
-  clubType?: string | undefined;
 }
-
-export const CLUB_TYPES = [
-  { value: 'specialty', label: 'Specialty Club' },
-  { value: 'all-breed', label: 'All-Breed Club' },
-  { value: 'local', label: 'Local Club' },
-  { value: 'regional', label: 'Regional Club' },
-  { value: 'national', label: 'National Club' },
-] as const;
 
 export const COUNTRIES = [
   { value: 'US', label: 'United States' },

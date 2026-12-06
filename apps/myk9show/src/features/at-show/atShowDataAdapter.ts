@@ -11,7 +11,8 @@ import { isUnsetJudgeName } from '@/utils/classJudgeDisplay';
  * Post id-migration (#424): ringside `Entry.id`/`classId`/`actualClassId` and
  * `ClassInfo.trialId`/`actualClassId` are now `string` (UUID-native), so
  * myK9Show's string UUIDs pass straight through — NO parseInt. Only `armband`
- * and `placement` are genuine `number` targets and coerce via `Number(...)`.
+ * and `placement` are genuine `number` targets; a suffixed armband (`12A`) has
+ * no number and travels as `armbandLabel` (MYK9-2800).
  *
  * Field mapping is the VERIFIED data-transform spec in
  * docs/plans/phase-1-execution-package.md (Tables 1 & 2), citing both schemas.
@@ -178,6 +179,13 @@ function buildClassName(cls: ReplicatedClass | null): string {
   });
 }
 
+/** The armband as a number when it is a plain number (`12`); otherwise null (`12A`, blank). */
+function numericArmband(armband: string | number | null | undefined): number | null {
+  if (armband == null) return null;
+  const text = String(armband).trim();
+  return /^\d+$/.test(text) ? Number(text) : null;
+}
+
 /**
  * Transform a myK9Show `ReplicatedEntry` (+ its class for header fields) into a
  * ringside `Entry`. See data-transform spec Table 1.
@@ -215,10 +223,10 @@ export function transformEntry(
     classId: re.classId ?? re.class_id ?? '',
     actualClassId: re.classId ?? re.class_id ?? '',
 
-    // Competitor number — genuinely numeric; coerce from the string source.
-    // A missing armband stays null (never 0): ringside renders it as "—".
-    armband: re.armband != null ? Number(re.armband) : null,
-    // The issued label orders the queue, so `12A` sorts beside 12 (MYK9-2630).
+    // Competitor number. A missing armband stays null (never 0): ringside renders it as "—".
+    // A suffixed one (`12A`) has no number, so it is null here too, never NaN (MYK9-2800).
+    armband: numericArmband(re.armband),
+    // The issued label orders the queue (`12A` beside 12, MYK9-2630) and is what the card shows.
     ...(re.armband != null ? { armbandLabel: String(re.armband) } : {}),
 
     callName: re.dogCallName ?? re.dog_call_name ?? '',

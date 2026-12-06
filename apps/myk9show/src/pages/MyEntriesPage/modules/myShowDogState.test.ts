@@ -352,6 +352,24 @@ describe('deriveDogChip', () => {
     ).toEqual({ kind: 'absent', label: 'Absent', status: 'absent' });
   });
 
+  it('reports withdrawn, not absent, when every run is a WD result (MYK9-2770)', () => {
+    expect(
+      chipFor([
+        makeClass({ id: 'c1', resultStatus: 'withdrawn' }),
+        makeClass({ id: 'c2', classId: 'class-2', resultStatus: 'withdrawn' }),
+      ])
+    ).toMatchObject({ kind: 'status', label: 'Withdrawn' });
+  });
+
+  it('keeps Absent for a mix of absent and WD runs (MYK9-2770)', () => {
+    expect(
+      chipFor([
+        makeClass({ id: 'c1', resultStatus: 'absent' }),
+        makeClass({ id: 'c2', classId: 'class-2', resultStatus: 'withdrawn' }),
+      ])
+    ).toEqual({ kind: 'absent', label: 'Absent', status: 'absent' });
+  });
+
   it('falls back to the entry status for an accepted dog with nothing recorded', () => {
     const chip = chipFor([makeClass()]);
     expect(chip.kind).toBe('status');

@@ -38,7 +38,9 @@ export function buildExhibitorDogs(
   now = new Date()
 ): StaffDog[] {
   const byArmband = new Map<string, StaffDog>();
-  for (const row of rows) {
+  for (const raw of rows) {
+    // Until the MYK9-2821 migration is pushed the server still sends a number.
+    const row = { ...raw, armband: String(raw.armband) };
     let dog = byArmband.get(row.armband);
     if (!dog) {
       dog = {

@@ -27,6 +27,7 @@ overrides:
   sharp: ^0.35.5
   tar: 7.5.21
   cross-spawn@>=7 <7.1.1: 7.1.1
+  fflate@>=0.7.0 <0.7.5: 0.7.5
   glob@<14.0.6: 14.0.7
   minimatch@>=10 <11.0.8: 11.0.10
   '@hono/node-server': ^2.1.6
@@ -5469,9 +5470,6 @@ packages:
     peerDependenciesMeta:
       picomatch:
         optional: true
-
-  fflate@0.7.3:
-    resolution: {integrity: sha512-0Zz1jOzJWERhyhsimS54VTqOteCNwRtIlh8isdL0AXLo0g7xNTfTL7oWrkmCnPhZGocKIkWHBistBrrpoNH3aw==}
 
   fflate@0.7.5:
     resolution: {integrity: sha512-QieYf//cis6ywHNi5qW1+PXPQ4bC+XVJAtS4AXIML8P76GroEiOxm/oQtn1f02UkJY1+KsXMJcC+R2v/Eg4G3g==}
@@ -13246,8 +13244,6 @@ snapshots:
     optionalDependencies:
       picomatch: 4.0.7
 
-  fflate@0.7.3: {}
-
   fflate@0.7.5: {}
 
   fflate@0.8.3: {}
@@ -15117,7 +15113,7 @@ snapshots:
       css-to-react-native: 3.2.0
       emoji-regex-xs: 2.0.1
       escape-html: 1.0.3
-      fflate: 0.7.3
+      fflate: 0.7.5
       harfbuzzjs: 0.10.0
       linebreak: 1.1.0
       parse-css-color: 0.2.1

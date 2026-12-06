@@ -14,18 +14,19 @@
  */
 
 import { pendingShowEntriesByRunOrder } from '@/utils/showEntryRunQueue';
+import { normalizeFavoriteArmband } from '@/features/at-show/ringsideDogFavorites';
 import type { ShowEntry } from '@/store/entry-store-types';
 
 export interface NotificationWatchSet {
   /** Dog ids the user owns. */
   ownedDogIds: ReadonlySet<string>;
   /** Favorited armbands, keyed by show id. Empty for signed-out users. */
-  favoriteArmbandsByShow: ReadonlyMap<string, ReadonlySet<number>>;
+  favoriteArmbandsByShow: ReadonlyMap<string, ReadonlySet<string>>;
 }
 
 export const EMPTY_WATCH_SET: NotificationWatchSet = {
   ownedDogIds: new Set<string>(),
-  favoriteArmbandsByShow: new Map<string, ReadonlySet<number>>(),
+  favoriteArmbandsByShow: new Map<string, ReadonlySet<string>>(),
 };
 
 export function watchSetSize(watch: NotificationWatchSet): number {
@@ -34,9 +35,8 @@ export function watchSetSize(watch: NotificationWatchSet): number {
   return watch.ownedDogIds.size + favorites;
 }
 
-function entryArmband(entry: ShowEntry): number | null {
-  const parsed = Number.parseInt(entry.registrationData?.armband ?? '', 10);
-  return Number.isInteger(parsed) ? parsed : null;
+function entryArmband(entry: ShowEntry): string | null {
+  return normalizeFavoriteArmband(entry.registrationData?.armband);
 }
 
 /** True when the user owns this dog OR has favorited its armband at this show. */

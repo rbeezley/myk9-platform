@@ -19,24 +19,19 @@
 export interface ProximityEntryRow {
   id: string;
   dog_id: string;
-  /** `entries.armband` is text in the database; `dog_favorites.armband` is an integer. */
+  /** `entries.armband` is text in the database; `dog_favorites.armband` is text too (MYK9-2820). */
   armband: string | null;
 }
 
-/** Largest value `dog_favorites.armband` (a Postgres integer) can hold. */
-const MAX_FAVORITE_ARMBAND = 2147483647;
-
 /**
- * Entry armband text as a number, so it compares with `dog_favorites.armband` (integer).
- * Null for a missing, non-numeric or out-of-range armband, which can then match no favorite.
- * Used for favorite lookup only: alert copy keeps the armband text as the entry shows it.
+ * Entry armband text as `dog_favorites.armband` stores it: the issued label (`12`, `12A`), trimmed,
+ * nothing else, so a favorite and its entry always compare equal. Null for a missing or empty armband.
+ * Mirrors `normalizeFavoriteArmband` in the app, so a favorite and an entry always compare equal.
  */
-export function parseEntryArmband(armband: string | number | null | undefined): number | null {
+export function parseEntryArmband(armband: string | number | null | undefined): string | null {
   if (armband === null || armband === undefined) return null;
   const text = String(armband).trim();
-  if (!/^\d+$/.test(text)) return null;
-  const value = Number(text);
-  return value >= 1 && value <= MAX_FAVORITE_ARMBAND ? value : null;
+  return text || null;
 }
 
 /** One row of `entry_queue_places_for_classes`. `place` is 1-based. */
@@ -50,8 +45,8 @@ export interface PendingEntry {
   dogId: string;
   /** The entry's armband text, kept as displayed for alert copy. */
   armband: string | null;
-  /** Integer form for matching `dog_favorites.armband`; null when not a valid integer. */
-  favoriteArmband: number | null;
+  /** Form for matching `dog_favorites.armband`; null when the entry has no armband. */
+  favoriteArmband: string | null;
   /** The server's place minus one: 0 = next to run. */
   dogsAhead: number;
 }
@@ -148,7 +143,7 @@ export interface WatcherRow {
   /** Dogs this account owns / handles. */
   dogIds: ReadonlySet<string>;
   /** Armbands this account favorited at this show. */
-  favoriteArmbands: ReadonlySet<number>;
+  favoriteArmbands: ReadonlySet<string>;
   /** Per-user threshold from notification_preferences.lead_dogs. */
   leadDogs: number;
 }

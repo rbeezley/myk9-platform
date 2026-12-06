@@ -28,6 +28,7 @@ import {
 import { SortableContext, rectSortingStrategy } from '@dnd-kit/sortable';
 import { SortableEntryCard } from '../SortableEntryCard';
 import type { Entry } from '../../../stores/entryStore';
+import { issuedArmband } from '../../../utils/armband';
 import type { EntryListPermission } from '../permissions';
 import type {
   DogCardProps,
@@ -38,6 +39,11 @@ import type {
 import type { ClassInfo } from '../hooks/useEntryListData';
 import { findInRingEntry, pendingByRunOrder } from '../runQueue';
 import { useOptionalStableCallback, useStableCallback } from '../hooks/useStableCallback';
+
+function isFavoriteEntry(entry: Entry, favorites: ReadonlySet<string>): boolean {
+  const issued = issuedArmband(entry)?.trim();
+  return Boolean(issued) && favorites.has(issued as string);
+}
 
 export interface EntryListContentProps {
   /** Filtered and sorted entries to display */
@@ -195,7 +201,7 @@ export const EntryListContent: React.FC<EntryListContentProps> = ({
       {...(statusControlFor ? { statusControl: statusControlFor(entry) } : {})}
       {...(favorites
         ? {
-            isFavorite: entry.armband != null && favorites.favoriteArmbands.has(entry.armband),
+            isFavorite: isFavoriteEntry(entry, favorites.favoriteArmbands),
             onToggleFavorite: stableToggleFavorite,
           }
         : {})}

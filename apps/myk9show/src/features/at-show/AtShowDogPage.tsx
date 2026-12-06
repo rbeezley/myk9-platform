@@ -97,7 +97,7 @@ export const AtShowDogPage: React.FC = () => {
             type="button"
             aria-pressed={favorited}
             aria-label={`${favorited ? 'Remove' : 'Add'} ${dog.dogName} ${favorited ? 'from' : 'to'} favorites`}
-            onClick={() => toggleFavoriteArmband(dog.armband as number)}
+            onClick={() => toggleFavoriteArmband(dog.armband as string)}
             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full"
           >
             <Heart

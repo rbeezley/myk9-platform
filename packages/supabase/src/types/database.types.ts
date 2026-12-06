@@ -2049,7 +2049,7 @@ export type Database = {
       }
       dog_favorites: {
         Row: {
-          armband: number
+          armband: string
           created_at: string
           id: string
           show_id: string
@@ -2057,14 +2057,14 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          armband: number
+          armband: string
           created_at?: string
           id?: string
           show_id: string
           user_id: string
         }
         Update: {
-          armband?: number
+          armband?: string
           created_at?: string
           id?: string
           show_id?: string

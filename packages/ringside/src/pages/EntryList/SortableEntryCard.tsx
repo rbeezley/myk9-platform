@@ -62,7 +62,7 @@ export interface SortableEntryCardProps {
   /** Whether this armband is one of the exhibitor's favorites. */
   isFavorite?: boolean;
   /** Toggle the exhibitor's favorite state for this armband. */
-  onToggleFavorite?: (armband: number) => void;
+  onToggleFavorite?: (armband: string) => void;
   /** Whether this entry belongs to the signed-in exhibitor (own-dog highlight). */
   isOwnEntry?: boolean;
   /** Live queue position for an own entry; renders the "N dogs ahead" pill. */

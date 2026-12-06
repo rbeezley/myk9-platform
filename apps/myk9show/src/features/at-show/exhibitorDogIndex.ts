@@ -45,7 +45,7 @@ export function buildExhibitorDogs(
         dogName: row.call_name ?? '',
         breed: row.breed ?? '',
         handler: row.handler_name ?? '',
-        armband: row.armband,
+        armband: String(row.armband),
         entries: [],
       };
       byArmband.set(row.armband, dog);

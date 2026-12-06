@@ -338,32 +338,6 @@ vi.mock('@/components/common/PageShell', () => ({
 vi.mock('@/components/common/PageHeader', () => ({
   PageHeader: () => <div data-testid="page-header" />,
 }));
-vi.mock('@/components/common/DetailHero', () => ({
-  DetailHero: ({
-    name,
-    headerActions,
-    primaryAction,
-    secondaryActions,
-    closedMessage,
-    footer,
-  }: {
-    name: string;
-    headerActions?: React.ReactNode;
-    primaryAction?: { label: string; onClick: () => void };
-    secondaryActions?: React.ReactNode;
-    closedMessage?: string;
-    footer?: React.ReactNode;
-  }) => (
-    <div data-testid="detail-hero">
-      {name}
-      {closedMessage && <div>{closedMessage}</div>}
-      <div data-testid="hero-header-actions">{headerActions}</div>
-      {primaryAction && <button data-testid="hero-action">{primaryAction.label}</button>}
-      <div data-testid="hero-secondary-actions">{secondaryActions}</div>
-      <div data-testid="hero-footer">{footer}</div>
-    </div>
-  ),
-}));
 vi.mock('@/components/common/NotFoundState', () => ({
   NotFoundState: () => <div data-testid="not-found">Show Not Found</div>,
 }));
@@ -525,7 +499,7 @@ describe('ShowDetailsPage', () => {
     showEditPanelMock.impl = () => null;
   });
 
-  it('renders DetailHero with show name', () => {
+  it('renders the show header with the show name', () => {
     seedOwnedEntry();
     renderPage();
     expect(screen.getByText('Bluegrass Classic')).toBeInTheDocument();
@@ -779,7 +753,7 @@ describe('ShowDetailsPage', () => {
     // A management URL is the one place a guest meets the tabbed body (the
     // route then sends them back); the server returns this show no classes.
     renderPage('show-1', '/entries');
-    expect(screen.getByTestId('detail-hero')).toBeInTheDocument();
+    expect(screen.getByTestId('show-header')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /see classes/i })).not.toBeInTheDocument();
   });
 
@@ -816,7 +790,7 @@ describe('ShowDetailsPage', () => {
       'trial-stale': [{ id: 'class-stale', element: 'Container', level: 'Novice' }],
     };
     renderPage('show-1', '/entries');
-    expect(screen.getByTestId('detail-hero')).toBeInTheDocument();
+    expect(screen.getByTestId('show-header')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /see classes/i })).not.toBeInTheDocument();
   });
 
@@ -854,7 +828,7 @@ describe('ShowDetailsPage', () => {
     renderPage();
 
     expect(screen.getByTestId('monogram-landing')).toBeInTheDocument();
-    expect(screen.queryByTestId('detail-hero')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('show-header')).not.toBeInTheDocument();
   });
 
   it('surfaces a "See classes" deep-link in the hero when the show has classes (UX-P2-04)', () => {
@@ -872,7 +846,7 @@ describe('ShowDetailsPage', () => {
 
     renderPage();
 
-    const secondary = screen.getByTestId('hero-secondary-actions');
+    const secondary = screen.getByTestId('show-header');
     expect(within(secondary).getByRole('button', { name: /see classes/i })).toBeInTheDocument();
     // Still alongside the primary entry action — the deep-link is additive.
     expect(within(secondary).getByRole('button', { name: 'Add Entry' })).toBeInTheDocument();
@@ -1069,7 +1043,6 @@ describe('ShowDetailsPage', () => {
     expect(await screen.findAllByText("Couldn't load entry counts.")).toHaveLength(1);
     // The Entries tab carries the one-line header, not the hero with its quick-info cards; with the
     // counts unavailable it names no count at all, so there is no false zero either.
-    expect(screen.queryByTestId('hero-footer')).not.toBeInTheDocument();
     expect(screen.queryByText(/^\d+ entr(y|ies)$/)).not.toBeInTheDocument();
     expect(screen.queryByText('Total Entries0')).not.toBeInTheDocument();
     expect(screen.queryByTestId('show-map-tab')).not.toBeInTheDocument();
@@ -1158,7 +1131,7 @@ describe('ShowDetailsPage', () => {
     renderPage();
 
     expect(screen.queryByTestId('headline-landing')).toBeNull();
-    expect(screen.getByTestId('detail-hero')).toBeInTheDocument();
+    expect(screen.getByTestId('show-header')).toBeInTheDocument();
   });
 
   it('renders the tabbed UI for an authenticated exhibitor with entries on a default-style show', () => {
@@ -1172,7 +1145,7 @@ describe('ShowDetailsPage', () => {
     renderPage();
 
     expect(screen.queryByTestId('monogram-landing')).toBeNull();
-    expect(screen.getByTestId('detail-hero')).toBeInTheDocument();
+    expect(screen.getByTestId('show-header')).toBeInTheDocument();
   });
 
   it('leaves the saved toast to the edit panel so a save confirms once', async () => {

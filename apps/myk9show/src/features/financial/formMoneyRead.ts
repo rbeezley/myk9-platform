@@ -22,6 +22,12 @@ export interface FormMoneyRead {
    * Their money, desk or card, is in no row: never accounted for.
    */
   formlessEntryIds: string[];
+  /**
+   * MYK9-2828: the entries a one-class desk refund named (`show_payments.for_entry_id`), so the
+   * report can say which class a form's refund was for. A label only: no money is read from it.
+   * Filled by `fetchFinancialReportForms`, never by the money payload.
+   */
+  classRefundEntryIds: string[];
 }
 
 const TEXT_FIELDS = [
@@ -103,5 +109,11 @@ export function toFormMoneyRead(payload: unknown): FormMoneyRead {
 
   const rows = forms.map((form, index) => toFormMoneyRow(toRaw(form, index)));
   if (unmatchedRefundCents > 0) rows.push(unmatchedRefundRow(unmatchedRefundCents));
-  return { rows, unmatchedRefundCents, serviceFeeRefundedCents, formlessEntryIds };
+  return {
+    rows,
+    unmatchedRefundCents,
+    serviceFeeRefundedCents,
+    formlessEntryIds,
+    classRefundEntryIds: [],
+  };
 }

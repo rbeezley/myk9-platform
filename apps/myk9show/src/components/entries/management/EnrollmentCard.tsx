@@ -33,6 +33,7 @@ import {
 import { EnrollmentFullPaymentDialog } from './EnrollmentFullPaymentDialog';
 import { EnrollmentPartialPaymentDialog } from './EnrollmentPartialPaymentDialog';
 import { EnrollmentRefundDialog } from './EnrollmentRefundDialog';
+import { EntryFormClassRefunds } from './entryFormClassRefunds';
 import { EnrollmentEmailDialog } from './EnrollmentEmailDialog';
 import { EnrollmentLedgerConfirmDialog } from './EnrollmentLedgerConfirmDialog';
 import { formatConfirmationNumberLabel } from '@/features/registration/confirmationNumberDisplay';
@@ -375,6 +376,7 @@ export const EnrollmentCard: React.FC<EnrollmentCardProps> = ({
             </div>
           </div>
         </div>
+        <EntryFormClassRefunds entries={group.entries} />
       </CardHeader>
 
       <EnrollmentCommunicationSection

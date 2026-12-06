@@ -12,6 +12,7 @@ const EMPTY_READ: FormMoneyRead = {
   unmatchedRefundCents: 0,
   serviceFeeRefundedCents: 0,
   formlessEntryIds: [],
+  classRefundEntryIds: [],
 };
 
 /**

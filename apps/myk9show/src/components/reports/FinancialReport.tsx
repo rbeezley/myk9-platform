@@ -85,9 +85,14 @@ export const FinancialReport: React.FC<ReportProps> = ({
     );
   }
 
-  const { rows, serviceFeeRefundedCents, formlessEntryIds } = formMoney.data;
+  const { rows, serviceFeeRefundedCents, formlessEntryIds, classRefundEntryIds } = formMoney.data;
   const { lines, attribution } = buildFinancialReportLines(entries);
-  const sections = buildFinancialReportFormSections(lines, rows, formlessEntryIds);
+  const sections = buildFinancialReportFormSections(
+    lines,
+    rows,
+    formlessEntryIds,
+    classRefundEntryIds
+  );
   const printed = sections.flatMap(section => section.lines);
   const fees = sumFees(printed);
   const money = buildFormMoneySummary(rows);
@@ -157,7 +162,12 @@ export const FinancialReport: React.FC<ReportProps> = ({
           </div>
           {section.lines.length > 0 && <FeeLinesTable lines={section.lines} />}
           {section.row && section.footer && (
-            <FormFooter payer={section.payer} footer={section.footer} row={section.row} />
+            <FormFooter
+              payer={section.payer}
+              footer={section.footer}
+              row={section.row}
+              classRefunds={section.classRefunds}
+            />
           )}
         </div>
       ))}

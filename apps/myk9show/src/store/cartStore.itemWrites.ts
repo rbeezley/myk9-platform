@@ -1,0 +1,47 @@
+/**
+ * MYK9-2340, Part 3 of docs/plan-cart-server-first.md: which cart line writes are
+ * still in flight, and whether a settle re-read is still the newest word.
+ *
+ * `addItem`, `removeItem` and `clearCart` each start a write here (bumping the
+ * cart's revision and its in-flight count) and finish it when their PostgREST
+ * call returns. When the count returns to zero, the store re-reads the cart's
+ * lines once and replaces its list with them only if no write started since
+ * (`isSettleCurrent`). A click made while that re-read is pending bumps the
+ * revision, so the stale re-read is dropped and that click's own settle reads
+ * again. The database is the truth; this only decides when to ask it.
+ */
+
+const revisions = new Map<string, number>();
+const inFlight = new Map<string, number>();
+
+/** A line write on `cartId` starts. Returns the cart's writes now in flight. */
+export function startCartWrite(cartId: string): number {
+  revisions.set(cartId, (revisions.get(cartId) ?? 0) + 1);
+  const count = (inFlight.get(cartId) ?? 0) + 1;
+  inFlight.set(cartId, count);
+  return count;
+}
+
+/** A line write on `cartId` returned (success or failure). Returns the writes still in flight. */
+export function finishCartWrite(cartId: string): number {
+  const count = Math.max(0, (inFlight.get(cartId) ?? 0) - 1);
+  if (count === 0) inFlight.delete(cartId);
+  else inFlight.set(cartId, count);
+  return count;
+}
+
+/** The cart's revision: bumped by every line write that starts. */
+export function cartRevision(cartId: string): number {
+  return revisions.get(cartId) ?? 0;
+}
+
+/** True when nothing has started on the cart since `revision` and nothing is in flight. */
+export function isSettleCurrent(cartId: string, revision: number): boolean {
+  return cartRevision(cartId) === revision && !inFlight.has(cartId);
+}
+
+/** Forget every cart's writes (sign-out, account switch). Writes still in flight are dropped by their guard. */
+export function resetCartWriteTracking(): void {
+  revisions.clear();
+  inFlight.clear();
+}

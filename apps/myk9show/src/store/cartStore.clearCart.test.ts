@@ -102,7 +102,7 @@ describe('clearCart with an open checkout session (MYK9-975)', () => {
     expect(held?.id).toBe(active[0]?.id);
     expect(held?.status).toBe('active');
     expect(held?.items).toEqual([]);
-    expect(held?.total_cents).toBe(0);
+    expect(useCartStore.getState().getTotalEntryFees()).toBe(0);
     expect(held?.stripe_checkout_session_id ?? null).toBeNull();
   });
 
@@ -145,19 +145,13 @@ describe('clearCart with no checkout session (MYK9-975)', () => {
     holder.db.log.length = 0;
   });
 
-  it('keeps clearing the same cart: items deleted, totals zeroed, still active, no new cart', async () => {
+  it('keeps clearing the same cart: items deleted, no cart write, still active, no new cart', async () => {
     expect(await useCartStore.getState().clearCart()).toBe(true);
 
-    expect(cartWrites().map(write => write.payload)).toEqual([
-      {
-        subtotal_cents: 0,
-        platform_fee_cents: 0,
-        total_cents: 0,
-        stripe_checkout_session_id: null,
-      },
-    ]);
+    // MYK9-2340: the database derives the totals from the (now no) lines.
+    expect(cartWrites()).toEqual([]);
     expect(holder.db.carts).toHaveLength(1);
-    expect(holder.db.carts[0]).toMatchObject({ id: 'cart-1', status: 'active', total_cents: 0 });
+    expect(holder.db.carts[0]).toMatchObject({ id: 'cart-1', status: 'active' });
     expect(holder.db.items).toEqual([]);
     expect(useCartStore.getState().cart).toMatchObject({ id: 'cart-1', items: [] });
   });

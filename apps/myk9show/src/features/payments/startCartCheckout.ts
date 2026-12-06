@@ -199,9 +199,14 @@ export async function startCartCheckout({
       };
     }
 
-    // Redirects to Stripe Checkout for the remaining confirmed entries.
+    // Redirects to Stripe Checkout for the remaining confirmed entries. The
+    // lines on screen less those just moved to a wait list are the cart Pay
+    // agreed to; the server refuses a cart that is not exactly them (MYK9-2340).
     await createEntryCheckoutSession(cart.id, {
       showId: cart.show_id,
+      expectedItemIds: items
+        .filter(item => !splitDecision.waitlistItemIds.has(item.id))
+        .map(item => item.id),
       ...(splitCheckoutId ? { splitCheckoutId } : {}),
     });
     return { kind: 'redirecting' };

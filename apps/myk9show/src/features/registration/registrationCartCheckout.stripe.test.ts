@@ -171,11 +171,15 @@ describe('startWizardCardCheckout', () => {
       removeItem: vi.fn().mockResolvedValue(true),
     });
 
-  it("creates the session /cart creates: the cart's id and show, never an amount", async () => {
+  it("creates the session /cart creates: the cart's id, show and lines on screen, never an amount", async () => {
     await expect(run(cartFor('show-1'))).resolves.toEqual({ kind: 'redirecting' });
     expect(fetchCartCapacityMock).toHaveBeenCalledWith('show-1');
     expect(createEntryCheckoutSessionMock).toHaveBeenCalledTimes(1);
-    expect(createEntryCheckoutSessionMock).toHaveBeenCalledWith('cart-1', { showId: 'show-1' });
+    // MYK9-2340: the server refuses a cart that is not exactly these lines.
+    expect(createEntryCheckoutSessionMock).toHaveBeenCalledWith('cart-1', {
+      showId: 'show-1',
+      expectedItemIds: ['item-1'],
+    });
   });
 
   it('fails closed when availability cannot be read', async () => {
@@ -328,6 +332,7 @@ describe('a mixed entry whose payment does not start after a wait list is saved'
     expect(createEntryCheckoutSessionMock).toHaveBeenCalledWith('cart-1', {
       showId: 'show-1',
       splitCheckoutId: expect.any(String),
+      expectedItemIds: [expect.any(String)],
     });
     expect(entry.getItems()).toEqual([]);
 
@@ -343,6 +348,7 @@ describe('a mixed entry whose payment does not start after a wait list is saved'
     expect(createEntryCheckoutSessionMock).toHaveBeenLastCalledWith('cart-1', {
       showId: 'show-1',
       splitCheckoutId: expect.any(String),
+      expectedItemIds: [expect.any(String)],
     });
     // Only the open class is left to pay for.
     expect(entry.getItems().map(item => item.class_id)).toEqual(['class-open']);
@@ -365,6 +371,7 @@ describe('a mixed entry whose payment does not start after a wait list is saved'
     expect(createEntryCheckoutSessionMock).toHaveBeenCalledWith('cart-1', {
       showId: 'show-1',
       splitCheckoutId: expect.any(String),
+      expectedItemIds: [expect.any(String)],
     });
     // The healed cart is left for /cart: only the open class, not cleared.
     expect(entry.getItems().map(item => item.class_id)).toEqual(['class-open']);

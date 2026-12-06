@@ -415,9 +415,7 @@ describe('cartStore payment recovery', () => {
     });
 
     expect(cart?.items).toHaveLength(1);
-    expect(cart?.subtotal_cents).toBe(2500);
-    expect(cart?.platform_fee_cents).toBe(175);
-    expect(cart?.total_cents).toBe(2675);
+    expect(useCartStore.getState().getTotalEntryFees()).toBe(2500);
 
     const lookupCall = queryCalls[0];
     expect(lookupCall?.eqs).toEqual([
@@ -514,9 +512,7 @@ describe('cartStore payment recovery', () => {
     const cart = await useCartStore.getState().loadCart('show-1', 'exhibitor-1');
 
     expect(cart?.items.map(item => item.id)).toEqual(['item-pending']);
-    expect(cart?.subtotal_cents).toBe(1800);
-    expect(cart?.platform_fee_cents).toBe(126);
-    expect(cart?.total_cents).toBe(1926);
+    expect(useCartStore.getState().getTotalEntryFees()).toBe(1800);
 
     const entriesCall = queryCalls.find(call => call.table === 'entries');
     expect(entriesCall?.eqs).toEqual([{ column: 'show_id', value: 'show-1' }]);
@@ -531,15 +527,10 @@ describe('cartStore payment recovery', () => {
     );
     expect(deleteCall?.ins).toEqual([{ column: 'id', values: ['item-paid'] }]);
 
-    const totalsUpdate = queryCalls.find(
-      call => call.table === 'entry_carts' && call.updatePayload?.subtotal_cents === 1800
+    // MYK9-2340: the delete derives the cart's totals; the client writes none.
+    expect(queryCalls.filter(call => call.table === 'entry_carts' && call.updatePayload)).toEqual(
+      []
     );
-    expect(totalsUpdate?.updatePayload).toMatchObject({
-      subtotal_cents: 1800,
-      platform_fee_cents: 126,
-      total_cents: 1926,
-      stripe_checkout_session_id: null,
-    });
   });
 
   it('preserves cart lines whose matching live entry is still pending payment', async () => {
@@ -692,9 +683,6 @@ describe('cartStore payment recovery', () => {
       exhibitor_id: 'exhibitor-1',
       status: 'active',
       expires_at: '2026-06-14T20:30:00.000Z',
-      subtotal_cents: 0,
-      platform_fee_cents: 0,
-      total_cents: 0,
     });
   });
 });

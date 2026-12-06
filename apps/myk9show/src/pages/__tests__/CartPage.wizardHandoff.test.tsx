@@ -173,7 +173,10 @@ describe('wizard hand-off opens the submitted show cart (MYK9-1661)', () => {
     // One session, for show A's cart, with only the ids /cart's Pay sends: the
     // amount is priced by stripe-checkout from the cart row, never sent.
     expect(createEntryCheckoutSessionMock).toHaveBeenCalledTimes(1);
-    expect(createEntryCheckoutSessionMock).toHaveBeenCalledWith('cart-a', { showId: SHOW_A });
+    expect(createEntryCheckoutSessionMock).toHaveBeenCalledWith('cart-a', {
+      showId: SHOW_A,
+      expectedItemIds: [expect.any(String)],
+    });
     expect(result).toEqual({ kind: 'redirecting' });
     expect(navigate).not.toHaveBeenCalled();
 
@@ -215,7 +218,10 @@ describe('wizard hand-off opens the submitted show cart (MYK9-1661)', () => {
     // ...and paying from there opens the same session for the same cart.
     await user.click(await screen.findByRole('button', { name: 'Checkout' }));
     await waitFor(() => expect(createEntryCheckoutSessionMock).toHaveBeenCalledTimes(2));
-    expect(createEntryCheckoutSessionMock).toHaveBeenLastCalledWith('cart-a', { showId: SHOW_A });
+    expect(createEntryCheckoutSessionMock).toHaveBeenLastCalledWith('cart-a', {
+      showId: SHOW_A,
+      expectedItemIds: [expect.any(String)],
+    });
   });
 
   it('a session that will not open leaves no lines in the cart (MYK9-1964)', async () => {

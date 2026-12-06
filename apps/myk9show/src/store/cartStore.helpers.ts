@@ -4,7 +4,6 @@
  * Constants and utility functions for cart calculations, extracted from cartStore.ts.
  */
 
-import type { CartItemWithDetails } from './cartStore.types';
 import { formatCents } from '@/lib/format/cents';
 
 // ── PLATFORM FEE: THE CLIENT HALF OF A DUPLICATED EXPRESSION ──────────────
@@ -14,9 +13,9 @@ import { formatCents } from '@/lib/format/cents';
 //
 // What a divergence costs (corrected by the MYK9-197 adversarial review, S3):
 // NOT a checkout loop. stripe-checkout's drift healer only compares per-item
-// entry fees against authoritative pricing, and the server overwrites the
-// cart's `platform_fee_cents` / `total_cents` outright rather than reading the
-// client's value back. A 1¢ divergence is therefore a silent mismatch between
+// entry fees against authoritative pricing, and the server writes the cart's
+// `platform_fee_cents` / `total_cents` itself (the client writes no totals,
+// MYK9-2340). A 1¢ divergence is therefore a silent mismatch between
 // the total shown in the cart and the total on the Stripe page — nothing in the
 // system notices, which is its own kind of bad.
 //
@@ -132,24 +131,6 @@ export const CART_EXPIRATION_MINUTES = 30;
 export const EXPIRATION_WARNING_MINUTES = 5;
 
 /**
- * Calculate cart totals from a list of items.
- * Returns subtotal, platform fee, and total in cents.
- */
-export function calculateCartTotals(items: CartItemWithDetails[]): {
-  subtotal: number;
-  platformFee: number;
-  total: number;
-} {
-  const subtotal = items.reduce((sum, i) => sum + i.entry_fee_cents, 0);
-  // Store-baked preview uses the fallback defaults; the live rates are applied
-  // for display by the cart components (usePlatformFeeRates +
-  // calculatePlatformFeeCents).
-  const platformFee = calculatePlatformFeeCents(subtotal, DEFAULT_PLATFORM_FEE_RATES);
-  const total = subtotal + platformFee;
-  return { subtotal, platformFee, total };
-}
-
-/**
  * Format cart money for display. Lived twice, verbatim, in CartItemCard and
  * CartSummary - and money formatting is exactly the thing that should have one
  * home, next to the fee math it has to agree with.
@@ -163,5 +144,9 @@ export function formatCartCurrency(cents: number): string {
  * cart gate resolve the show's closing moment in its entry-window zone, the first trial's
  * (MYK9-2688).
  */
+/** A cart line with what the cart shows of its dog, class and handler. */
+export const CART_ITEM_SELECT =
+  '*, dog:dogs(id, name, call_name, registrations:dog_registrations(id, created_at, breed)), class:classes(id, name, level, trial_id), handler:people(id, first_name, last_name)';
+
 export const CART_SHOW_SELECT =
   '*, show:shows(id, name, start_date, entry_close_date, entry_close_time, trials(id, date, timezone))';

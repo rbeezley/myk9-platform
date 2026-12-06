@@ -129,7 +129,11 @@ export function ClassPodium({ entries, section, isPreliminary }: ClassPodiumProp
   const placedEntries = entries
     .filter(
       (entry): entry is Entry & { placement: PodiumPlacement } =>
-        entry.isScored && isQualified(entry) && isPodiumPlacement(entry.placement)
+        entry.isScored &&
+        isQualified(entry) &&
+        // An unresolved ribbon tie has no decided order to stand on a podium (MYK9-2803).
+        entry.tiedFor == null &&
+        isPodiumPlacement(entry.placement)
     )
     .sort((a, b) => a.placement - b.placement);
 

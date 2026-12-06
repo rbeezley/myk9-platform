@@ -1,3 +1,4 @@
+import { unresolvedTieLabel } from '@myk9/core';
 import { PlacementPill } from '@/components/base/PlacementPill';
 import { formatRunFaults } from '@/features/_shared/runResultFacts';
 import type { SecretaryCockpitClassEntry } from './cockpitClassEntries';
@@ -5,7 +6,7 @@ import type { SecretaryCockpitClassEntry } from './cockpitClassEntries';
 /**
  * One compact result cell: "Q  0 faults  1:01.23  Element 0:30.10  1st". Time, faults and element
  * time show only for a dog that ran; the placement is the stored, server-calculated one and shows
- * only once it exists. The facts wrap, so the cell never widens the table in the compact panel.
+ * only once it exists; an unresolved ribbon tie shows as a tie, not as 1st/2nd (MYK9-2803). The facts wrap, so the cell never widens the table in the compact panel.
  */
 export function ClassEntryResultCell({ entry }: { entry: SecretaryCockpitClassEntry }) {
   const facts = entry.runFacts;
@@ -24,7 +25,16 @@ export function ClassEntryResultCell({ entry }: { entry: SecretaryCockpitClassEn
           Element {facts.elementTimeStr}
         </span>
       )}
-      {facts?.placement != null && <PlacementPill placement={facts.placement} size="sm" />}
+      {facts?.tiedFor != null ? (
+        <span
+          className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900"
+          data-testid="class-entry-tie"
+        >
+          {unresolvedTieLabel(facts.tiedFor)}
+        </span>
+      ) : (
+        facts?.placement != null && <PlacementPill placement={facts.placement} size="sm" />
+      )}
     </div>
   );
 }

@@ -101,6 +101,10 @@ export interface ShowMapEntryDisplay {
   elementTimeSeconds?: number | undefined;
   totalFaults?: number | undefined;
   finalPlacement?: number | undefined;
+  /** `placement_tie`: `'unresolved'` while a ribbon tie has no recorded coin flip (MYK9-2803). */
+  placementTie?: string | undefined;
+  /** `points_earned`: the ranking key at nationals, so a tie group is found on it (MYK9-2803). */
+  pointsEarned?: number | undefined;
 }
 
 export interface ShowMapDogEntryDisplay {

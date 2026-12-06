@@ -13,6 +13,7 @@ import {
   type NotRunningState,
 } from '../../../../../../supabase/functions/_shared/runOrder';
 import { NEXT_UP_PREVIEW_LIMIT } from '@/features/at-show/atShowNextUpPreview';
+import { unresolvedTieRanks } from '@myk9/core';
 import { resultStatusLabel } from '@/components/common/resultStatusLabel';
 import {
   isAccountedFor,
@@ -51,6 +52,11 @@ export interface ClassEntryRunFacts {
   elementTimeStr: string;
   /** The server-calculated placement, or null while the class is not fully scored. */
   placement: number | null;
+  /**
+   * The place an unresolved ribbon tie is tied for (MYK9-2803): set while the coin flip is
+   * unrecorded, and then `placement` is only an arbitrary order that must not show as decided.
+   */
+  tiedFor?: number | undefined;
 }
 
 /**
@@ -210,6 +216,7 @@ export function classEntriesForClass(
     queue: RunQueueEntry;
     fields: EntryAccountingFields;
     entry: Omit<SecretaryCockpitClassEntry, 'place'>;
+    display: ShowMapEntryDisplay;
   }[] = [];
   for (const childId of childIds) {
     const node = tree.nodesById[childId];
@@ -233,6 +240,7 @@ export function classEntriesForClass(
     listed.push({
       queue,
       fields,
+      display,
       entry: {
         nodeId: node.id,
         queue,
@@ -265,7 +273,22 @@ export function classEntriesForClass(
   const group = (row: (typeof listed)[number]) => Number(row.entry.notRunning != null);
   listed.sort((a, b) => group(a) - group(b) || compareByRunOrder(a.queue, b.queue));
   const queue = listed.map(row => row.queue);
-  return listed.map(row => ({ ...row.entry, place: placeInLine(queue, row.queue.id) }));
+  const tiedFor = unresolvedTieRanks(
+    listed.map(row => ({
+      id: row.queue.id,
+      placement: storedPlacement(row.display.finalPlacement),
+      placementTie: row.display.placementTie,
+      scoreKey: `${row.display.totalFaults ?? ''}|${row.display.pointsEarned ?? ''}|${row.display.searchTimeSeconds ?? ''}`,
+    }))
+  );
+  return listed.map(row => {
+    const rank = tiedFor.get(row.queue.id);
+    const runFacts =
+      rank !== undefined && row.entry.runFacts
+        ? { ...row.entry.runFacts, tiedFor: rank }
+        : row.entry.runFacts;
+    return { ...row.entry, runFacts, place: placeInLine(queue, row.queue.id) };
+  });
 }
 
 /**

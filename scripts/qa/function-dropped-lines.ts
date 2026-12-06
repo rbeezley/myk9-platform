@@ -275,7 +275,7 @@ function git(cwd: string, args: string[]): string {
   return execFileSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 }
 
-/** Compare the migrations `base...HEAD` adds against every migration in the HEAD tree. */
+/** Compare the migrations `base...HEAD` adds against every migration in the HEAD and base trees. */
 export function collectDroppedLines(base: string, cwd = process.cwd()): DroppedLines[] {
   const addedNames = git(cwd, [
     'diff',
@@ -289,14 +289,24 @@ export function collectDroppedLines(base: string, cwd = process.cwd()): DroppedL
     .split('\0')
     .filter(f => f.endsWith('.sql'));
   if (addedNames.length === 0) return [];
-  const read = (file: string): MigrationSource => ({
+  const read = (ref: string, file: string): MigrationSource => ({
     file: file.split('/').pop() ?? file,
-    sql: git(cwd, ['show', `HEAD:${file}`]),
+    sql: git(cwd, ['show', `${ref}:${file}`]),
   });
-  const allNames = git(cwd, ['ls-tree', '-r', '--name-only', '-z', 'HEAD', '--', MIGRATIONS_DIR])
-    .split('\0')
-    .filter(f => f.endsWith('.sql'));
-  return compareAdded(addedNames.map(read), allNames.map(read));
+  const list = (ref: string): string[] =>
+    git(cwd, ['ls-tree', '-r', '--name-only', '-z', ref, '--', MIGRATIONS_DIR])
+      .split('\0')
+      .filter(f => f.endsWith('.sql'));
+  // A branch that diverged before the base gained a newer definition has not seen it yet, but
+  // the merge will bring it in: predecessors come from the HEAD tree AND the base tree (HEAD's
+  // copy wins when a file is on both).
+  const all = new Map<string, MigrationSource>();
+  for (const file of list(base)) all.set(file, read(base, file));
+  for (const file of list('HEAD')) all.set(file, read('HEAD', file));
+  return compareAdded(
+    addedNames.map(f => read('HEAD', f)),
+    [...all.values()]
+  );
 }
 
 /** The bounded report review-tier prints. */

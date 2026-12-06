@@ -73,9 +73,18 @@ COMMENT ON TABLE public.ringside_refused_scores IS
 
 ALTER TABLE public.ringside_refused_scores ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.ringside_refused_scores FORCE ROW LEVEL SECURITY;
--- No policies: no client role reaches the table. Default privileges would grant anon full CRUD.
+-- No client role reaches the table. Default privileges would grant anon full CRUD.
 REVOKE ALL ON public.ringside_refused_scores FROM PUBLIC, anon, authenticated;
 GRANT ALL ON public.ringside_refused_scores TO service_role;
+
+-- Deny-all disposition: no API role may read or write a report; the SECURITY DEFINER
+-- functions (owner) and service_role (BYPASSRLS) are the only users.
+CREATE POLICY ringside_refused_scores_deny_all
+  ON public.ringside_refused_scores
+  FOR ALL
+  TO anon, authenticated
+  USING (false)
+  WITH CHECK (false);
 
 CREATE FUNCTION public.report_refused_score(
   p_mutation_id text,

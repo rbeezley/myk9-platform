@@ -106,6 +106,8 @@ export const AUTHENTICATED_TABLE_GRANTS: Readonly<Record<string, string>> = {
   result_submissions: 'SELECT,INSERT',
   ringside_containment: '',
   ringside_containment_audit: '',
+  // MYK9-2017: reached only through SECURITY DEFINER functions.
+  ringside_refused_scores: '',
   ringside_sessions: '',
   role_permissions: 'SELECT,INSERT,UPDATE,DELETE',
   role_requests: 'SELECT,UPDATE',

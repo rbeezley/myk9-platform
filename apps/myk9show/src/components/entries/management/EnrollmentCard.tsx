@@ -75,6 +75,7 @@ export const EnrollmentCard: React.FC<EnrollmentCardProps> = ({
   const ownControls = useEnrollmentDialogControls(group, paymentLedger);
   const {
     enrollmentId,
+    canRecordPayment,
     totalDollars,
     paidDollars,
     refundableDollars,
@@ -271,7 +272,7 @@ export const EnrollmentCard: React.FC<EnrollmentCardProps> = ({
                   read like a real card refund; their status follows Stripe via the
                   per-entry Withdrawn → refund flow. A desk entry gets its form from the
                   server when it syncs (MYK9-1930); until then it says so. */}
-              {!group.enrollmentId ? (
+              {!group.enrollmentId || !canRecordPayment ? (
                 <>
                   {getPaymentStatusBadge(group.paymentStatus)}
                   {awaitingFormOnDevice && (

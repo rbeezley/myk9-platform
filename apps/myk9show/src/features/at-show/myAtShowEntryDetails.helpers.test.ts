@@ -723,15 +723,15 @@ describe('place in line on a paper class (MYK9-1970)', () => {
     expect(built?.isSettled).toBe(true);
     // The result itself still shows only from the exhibitor's masked own read.
     expect(built?.resultStatus).toBeNull();
-    // A recorded Withdrawn result is not in the finished set yet (MYK9-2770 adds it).
+    // A recorded Withdrawn result is accounted for, like Absent (MYK9-2770).
     const staffLeftover = { ...entries[0], resultStatus: 'withdrawn' } as ReplicatedEntry;
-    const [ignored] = buildMyAtShowEntryDetails(
+    const [withdrawnResult] = buildMyAtShowEntryDetails(
       [staffLeftover],
       new Set([staffLeftover.id]),
       classesById,
       noTrials
     );
-    expect(ignored?.isSettled).toBeUndefined();
+    expect(withdrawnResult?.isSettled).toBe(true);
     // A score reset on this device (result back to 'pending') wins over a flag synced before it.
     const reset = { ...entries[0], isFinished: true, resultStatus: 'pending' } as ReplicatedEntry;
     const [cleared] = buildMyAtShowEntryDetails(

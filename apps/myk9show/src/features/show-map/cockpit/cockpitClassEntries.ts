@@ -13,7 +13,7 @@ import {
   type NotRunningState,
 } from '../../../../../../supabase/functions/_shared/runOrder';
 import { NEXT_UP_PREVIEW_LIMIT } from '@/features/at-show/atShowNextUpPreview';
-import { unresolvedTieRanks } from '@myk9/core';
+import { isUnresolvedTie } from '@myk9/core';
 import { resultStatusLabel } from '@/components/common/resultStatusLabel';
 import {
   isAccountedFor,
@@ -53,10 +53,10 @@ export interface ClassEntryRunFacts {
   /** The server-calculated placement, or null while the class is not fully scored. */
   placement: number | null;
   /**
-   * The place an unresolved ribbon tie is tied for (MYK9-2803): set while the coin flip is
-   * unrecorded, and then `placement` is only an arbitrary order that must not show as decided.
+   * An unresolved ribbon tie (MYK9-2803): the coin flip is unrecorded, so `placement` is only an
+   * arbitrary order that must not show as decided.
    */
-  tiedFor?: number | undefined;
+  tied?: true | undefined;
 }
 
 /**
@@ -175,6 +175,7 @@ function runFactsOf(
     timeStr: formatStoredRunTime(display.searchTimeSeconds),
     elementTimeStr: formatStoredRunTime(display.elementTimeSeconds),
     placement: storedPlacement(display.finalPlacement),
+    ...(isUnresolvedTie(display.placementTie) && { tied: true as const }),
   };
 }
 
@@ -216,7 +217,6 @@ export function classEntriesForClass(
     queue: RunQueueEntry;
     fields: EntryAccountingFields;
     entry: Omit<SecretaryCockpitClassEntry, 'place'>;
-    node: { id: string };
   }[] = [];
   for (const childId of childIds) {
     const node = tree.nodesById[childId];
@@ -240,7 +240,6 @@ export function classEntriesForClass(
     listed.push({
       queue,
       fields,
-      node,
       entry: {
         nodeId: node.id,
         queue,
@@ -273,33 +272,7 @@ export function classEntriesForClass(
   const group = (row: (typeof listed)[number]) => Number(row.entry.notRunning != null);
   listed.sort((a, b) => group(a) - group(b) || compareByRunOrder(a.queue, b.queue));
   const queue = listed.map(row => row.queue);
-  // Every ranked dog of the class counts, including one pulled after it ran: the server keeps its
-  // placement, so leaving it out would mis-rank the tie (MYK9-2803).
-  const tiedFor = unresolvedTieRanks(
-    childIds.flatMap(childId => {
-      const node = tree.nodesById[childId];
-      const display = node?.type === 'entry' ? node.entryDisplay : undefined;
-      if (!node || !display) return [];
-      return [
-        {
-          id: node.id,
-          placement: storedPlacement(display.finalPlacement),
-          placementTie: display.placementTie,
-          faults: display.totalFaults,
-          points: display.pointsEarned,
-          time: display.searchTimeSeconds,
-        },
-      ];
-    })
-  );
-  return listed.map(row => {
-    const rank = tiedFor.get(row.node.id);
-    const runFacts =
-      rank !== undefined && row.entry.runFacts
-        ? { ...row.entry.runFacts, tiedFor: rank }
-        : row.entry.runFacts;
-    return { ...row.entry, runFacts, place: placeInLine(queue, row.queue.id) };
-  });
+  return listed.map(row => ({ ...row.entry, place: placeInLine(queue, row.queue.id) }));
 }
 
 /**

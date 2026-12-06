@@ -1,4 +1,4 @@
-import { unresolvedTieRanks } from '@myk9/core';
+import { isUnresolvedTie } from '@myk9/core';
 import { isUnsetJudgeName } from '@/utils/classJudgeDisplay';
 /**
  * Phase 1a data-dependency adapter — myK9Show replication → ringside.
@@ -271,6 +271,8 @@ export function transformEntry(
     ...(elementTimeSeconds != null && { elementTime: String(elementTimeSeconds) }),
     ...(faultCount != null && { faultCount }),
     ...(finalPlacement != null && { placement: Number(finalPlacement) }),
+    // MYK9-2803: an unresolved ribbon tie has no decided order until the flip is recorded.
+    ...(isUnresolvedTie(re.placementTie ?? re.placement_tie) && { placementTied: true }),
     ...(totalPoints != null && { totalPoints }),
     ...(scoredAt != null && { scoredAt }),
     // ring_entry_time is passed through as a TIMESTAMP only (ringside derives the class's actual
@@ -381,33 +383,6 @@ export function buildClassInfo(
   };
 }
 
-/**
- * MYK9-2803: a dog in a ribbon tie with no recorded coin flip carries the place it is tied for, so
- * the Completed list reads "Tied for 1st · coin flip needed" instead of an order nobody decided.
- * Read from the class's own replicated rows, so it works offline and clears when the flip lands.
- */
-function markUnresolvedTies(entries: Entry[], rawEntries: readonly ReplicatedEntry[]): Entry[] {
-  const byId = new Map(rawEntries.map(re => [re.id, re]));
-  const ranks = unresolvedTieRanks(
-    entries.map(entry => {
-      const re = byId.get(entry.id);
-      return {
-        id: entry.id,
-        placement: entry.placement,
-        placementTie: re?.placementTie ?? re?.placement_tie,
-        faults: entry.faultCount,
-        points: re?.points_earned,
-        time: re?.search_time_seconds ?? re?.searchTimeSeconds,
-      };
-    })
-  );
-  if (ranks.size === 0) return entries;
-  return entries.map(entry => {
-    const rank = ranks.get(entry.id);
-    return rank === undefined ? entry : { ...entry, tiedFor: rank };
-  });
-}
-
 async function fetchClassData(
   classId: string,
   showId: string
@@ -431,14 +406,13 @@ async function fetchClassData(
   const movedTo = await resolveMovedDestinationNames(rawEntries, showId).catch(
     () => new Map<string, string>()
   );
-  const transformed = rawEntries.map(re =>
+  const entries = rawEntries.map(re =>
     transformEntry(
       { ...re, armband: resolveEntryArmband(re, armbandMaps) ?? undefined },
       cls,
       movedTo.get(re.id)
     )
   );
-  const entries = markUnresolvedTies(transformed, rawEntries);
   const trial =
     (cls?.trialId ?? cls?.trial_id)
       ? await replicatedTrialsTable.getTrialById((cls?.trialId ?? cls?.trial_id) as string)

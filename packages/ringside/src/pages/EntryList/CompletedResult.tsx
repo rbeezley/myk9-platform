@@ -8,7 +8,7 @@
  */
 
 import React from 'react';
-import { formatTimeForDisplay, unresolvedTieLabel } from '@myk9/core';
+import { formatTimeForDisplay, UNRESOLVED_TIE_LABEL } from '@myk9/core';
 import type { Entry } from '../../stores/entryStore';
 import { getPlacementText, normalizeResultText } from './sortableEntryCardUtils';
 import { getRibbonColor } from './ribbonColors';
@@ -46,7 +46,7 @@ export const CompletedResult: React.FC<{
   const qualified = code === 'Q';
   const showQual = entry.showQualification !== false;
   const placement = entry.placement ?? 0;
-  const tied = qualified && entry.showPlacement !== false && (entry.tiedFor ?? 0) > 0;
+  const tied = qualified && entry.showPlacement !== false && entry.placementTied === true;
   const showPlace = !tied && qualified && entry.showPlacement !== false && placement > 0;
   const faults = entry.faultCount ?? 0;
   const reason = showQual && !qualified ? reasonFor(entry, code, showReason) : null;
@@ -64,7 +64,7 @@ export const CompletedResult: React.FC<{
         data-testid="placement-tie"
         className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900"
       >
-        {unresolvedTieLabel(entry.tiedFor ?? 0)}
+        {UNRESOLVED_TIE_LABEL}
       </span>
     );
   } else if (showPlace) {

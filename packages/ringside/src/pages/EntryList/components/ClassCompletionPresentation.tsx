@@ -132,7 +132,7 @@ export function ClassPodium({ entries, section, isPreliminary }: ClassPodiumProp
         entry.isScored &&
         isQualified(entry) &&
         // An unresolved ribbon tie has no decided order to stand on a podium (MYK9-2803).
-        entry.tiedFor == null &&
+        !entry.placementTied &&
         isPodiumPlacement(entry.placement)
     )
     .sort((a, b) => a.placement - b.placement);

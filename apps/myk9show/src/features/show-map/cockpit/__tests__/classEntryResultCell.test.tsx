@@ -112,9 +112,9 @@ describe('MYK9-2803: an unresolved ribbon tie on the Show Desk result cell', () 
     );
   }
 
-  it('shows both dogs as tied for 1st, never as 1st and 2nd', () => {
+  it('shows both dogs as tied, never as 1st and 2nd', () => {
     renderClass('unresolved');
-    expect(screen.getAllByText('Tied for 1st · coin flip needed')).toHaveLength(2);
+    expect(screen.getAllByText('Tied · coin flip needed')).toHaveLength(2);
     expect(screen.queryByText('1st')).toBeNull();
     expect(screen.queryByText('2nd')).toBeNull();
   });

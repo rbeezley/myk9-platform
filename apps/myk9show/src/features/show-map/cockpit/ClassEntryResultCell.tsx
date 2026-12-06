@@ -1,4 +1,4 @@
-import { unresolvedTieLabel } from '@myk9/core';
+import { UNRESOLVED_TIE_LABEL } from '@myk9/core';
 import { PlacementPill } from '@/components/base/PlacementPill';
 import { formatRunFaults } from '@/features/_shared/runResultFacts';
 import type { SecretaryCockpitClassEntry } from './cockpitClassEntries';
@@ -25,12 +25,12 @@ export function ClassEntryResultCell({ entry }: { entry: SecretaryCockpitClassEn
           Element {facts.elementTimeStr}
         </span>
       )}
-      {facts?.tiedFor != null ? (
+      {facts?.tied ? (
         <span
           className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900"
           data-testid="class-entry-tie"
         >
-          {unresolvedTieLabel(facts.tiedFor)}
+          {UNRESOLVED_TIE_LABEL}
         </span>
       ) : (
         facts?.placement != null && <PlacementPill placement={facts.placement} size="sm" />

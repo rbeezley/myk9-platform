@@ -47,10 +47,10 @@ export interface Entry {
   faultCount?: number;
   placement?: number;
   /**
-   * The place an unresolved ribbon tie is tied for (MYK9-2803): set only while the coin flip is
-   * unrecorded, and then `placement` is an arbitrary order that must not show as decided.
+   * An unresolved ribbon tie (MYK9-2803): the coin flip is unrecorded, so `placement` is an
+   * arbitrary order that must not show as decided.
    */
-  tiedFor?: number;
+  placementTied?: boolean;
   classId: string;
   className: string;
   section?: string;

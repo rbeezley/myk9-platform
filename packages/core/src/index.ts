@@ -134,12 +134,7 @@ export { redactSecretLikeString, redactSecretLikeValue } from './utils/redaction
 export { isObject, isArray, assert, assertNever } from './utils/typeGuards';
 
 // Search and filter utilities
-export {
-  ordinalPlace,
-  unresolvedTieLabel,
-  unresolvedTieRanks,
-  type TieCandidate,
-} from './utils/unresolvedTie';
+export { UNRESOLVED_TIE_LABEL, isUnresolvedTie } from './utils/unresolvedTie';
 export { matchesSearch, matchesAny, createDebouncedSearch } from './utils/search';
 
 // Device detection utilities

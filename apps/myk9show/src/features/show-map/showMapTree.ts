@@ -142,7 +142,6 @@ function entryDisplay(entry: ShowMapEntryInput, organization?: string): ShowMapE
     totalFaults: readNumber(entry, 'total_faults'),
     finalPlacement: readNumber(entry, 'final_placement'),
     placementTie: readString(entry, 'placement_tie'),
-    pointsEarned: readNumber(entry, 'points_earned'),
   };
 }
 

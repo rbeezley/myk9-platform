@@ -113,7 +113,7 @@ const tiedRow = (id: string, entries: ResultsEntryRow[]) =>
   fromPartial<ResultsClassRow>({ id, entries, tieEntries: entries });
 
 describe('ClassResultsTable unresolved ribbon tie (MYK9-2803)', () => {
-  it('shows tied dogs as tied for 1st until the flip is recorded', () => {
+  it('shows tied dogs as tied until the flip is recorded', () => {
     render(
       <ClassResultsTable
         showId="show-1"
@@ -123,26 +123,7 @@ describe('ClassResultsTable unresolved ribbon tie (MYK9-2803)', () => {
         ])}
       />
     );
-    expect(screen.getAllByText('Tied for 1st · coin flip needed')).toHaveLength(2);
-  });
-
-  it('ranks the tie from the whole class, so a dog pulled after it ran still counts', () => {
-    const pulled = dog(3, { placement: 1, placementTie: 'unresolved' });
-    const shown = [
-      dog(1, { placement: 2, placementTie: 'unresolved' }),
-      dog(2, { placement: 3, placementTie: 'unresolved' }),
-    ];
-    render(
-      <ClassResultsTable
-        showId="show-1"
-        row={fromPartial<ResultsClassRow>({
-          id: 'class-pulled',
-          entries: shown,
-          tieEntries: [pulled, ...shown],
-        })}
-      />
-    );
-    expect(screen.getAllByText('Tied for 1st · coin flip needed')).toHaveLength(2);
+    expect(screen.getAllByText('Tied · coin flip needed')).toHaveLength(2);
   });
 
   it('shows the decided places once the flip is recorded', () => {

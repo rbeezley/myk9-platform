@@ -15,6 +15,9 @@ export interface EntryDecisionRecipientSource {
     // silently dropped when the (untrusted) body-supplied cc is ignored.
     show: {
       id: string;
+      name: string;
+      startDate: string | null;
+      endDate: string | null;
       ccSecretaryOnExhibitorEmails: boolean | null;
       secretaryEmail: string | null;
     };

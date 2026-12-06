@@ -51,7 +51,6 @@ interface UseEntryManagementActionsProps {
   entries: EntryManagementEntry[];
   setEntries: React.Dispatch<React.SetStateAction<EntryManagementEntry[]>>;
   selectedShowId: string;
-  selectedShow: { name?: string | null; start_date?: string | null } | null;
   setError: (error: string | null) => void;
   user: { id?: string; email?: string } | null;
   /** The show is closed (MYK9-2622): an undo that would put a dog back is refused. */
@@ -122,7 +121,6 @@ export function useEntryManagementActions({
   entries,
   setEntries,
   selectedShowId,
-  selectedShow,
   setError,
   user,
   isShowClosed,
@@ -620,12 +618,11 @@ export function useEntryManagementActions({
         registrationId,
         registrationEntries,
         showId: selectedShowId,
-        show: selectedShow,
         message,
         amountDue,
       });
     },
-    [entries, selectedShow, selectedShowId]
+    [entries, selectedShowId]
   );
 
   return {

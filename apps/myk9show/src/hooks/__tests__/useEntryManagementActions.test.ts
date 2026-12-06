@@ -115,7 +115,6 @@ describe('useEntryManagementActions', () => {
         entries: [pending, scored, pulled],
         setEntries: vi.fn(),
         selectedShowId: 'show-1',
-        selectedShow: null,
         setError: vi.fn(),
         user: { id: 'secretary-1' },
       })
@@ -143,7 +142,6 @@ describe('useEntryManagementActions', () => {
         entries: [scored],
         setEntries: vi.fn(),
         selectedShowId: 'show-1',
-        selectedShow: null,
         setError: vi.fn(),
         user: { id: 'secretary-1' },
       })
@@ -171,7 +169,6 @@ describe('useEntryManagementActions', () => {
         entries: [entry],
         setEntries,
         selectedShowId: 'show-1',
-        selectedShow: null,
         setError: vi.fn(),
         user: { id: 'secretary-1' },
       })
@@ -198,7 +195,6 @@ describe('useEntryManagementActions', () => {
           entries: [entry],
           setEntries,
           selectedShowId: 'show-1',
-          selectedShow: null,
           setError: vi.fn(),
           user: { id: 'secretary-1' },
         })
@@ -233,7 +229,6 @@ describe('useEntryManagementActions', () => {
         entries: [entry],
         setEntries: vi.fn(),
         selectedShowId: 'show-1',
-        selectedShow: null,
         setError: vi.fn(),
         user: { id: 'secretary-1' },
       })
@@ -260,7 +255,6 @@ describe('useEntryManagementActions', () => {
             entries,
             setEntries: vi.fn(),
             selectedShowId: 'show-1',
-            selectedShow: null,
             setError: vi.fn(),
             user: { id: 'secretary-1' },
           }),
@@ -310,7 +304,6 @@ describe('useEntryManagementActions', () => {
             entries,
             setEntries: vi.fn(),
             selectedShowId: showId,
-            selectedShow: null,
             setError: vi.fn(),
             user: { id: 'secretary-1' },
           }),
@@ -348,7 +341,6 @@ describe('useEntryManagementActions', () => {
             entries,
             setEntries: vi.fn(),
             selectedShowId: showId,
-            selectedShow: null,
             setError: vi.fn(),
             user: { id: 'secretary-1' },
           }),
@@ -397,7 +389,6 @@ describe('useEntryManagementActions', () => {
           entries: [makeEntry()],
           setEntries: vi.fn(),
           selectedShowId: 'show-1',
-          selectedShow: null,
           setError: vi.fn(),
           user: { id: 'secretary-1' },
         })
@@ -434,7 +425,6 @@ describe('useEntryManagementActions', () => {
             entries: [current],
             setEntries,
             selectedShowId: 'show-1',
-            selectedShow: null,
             setError: vi.fn(),
             user: { id: 'secretary-1' },
           }),
@@ -481,7 +471,6 @@ describe('useEntryManagementActions', () => {
         entries: [entry],
         setEntries,
         selectedShowId: 'show-1',
-        selectedShow: null,
         setError,
         user: { id: 'secretary-1', email: 'secretary@example.test' },
       })
@@ -523,7 +512,6 @@ describe('useEntryManagementActions', () => {
         entries: [entry],
         setEntries,
         selectedShowId: 'show-1',
-        selectedShow: null,
         setError,
         user: { id: 'secretary-1', email: 'secretary@example.test' },
       })
@@ -561,7 +549,6 @@ describe('useEntryManagementActions', () => {
         entries: [entry],
         setEntries,
         selectedShowId: 'show-1',
-        selectedShow: null,
         setError,
         user: { id: 'secretary-1', email: 'secretary@example.test' },
       })
@@ -603,7 +590,6 @@ describe('useEntryManagementActions', () => {
         entries: [source, destination],
         setEntries: vi.fn(),
         selectedShowId: 'show-1',
-        selectedShow: null,
         setError: vi.fn(),
         user: { id: 'secretary-1' },
       })
@@ -630,7 +616,6 @@ describe('useEntryManagementActions', () => {
         entries: [destination],
         setEntries: vi.fn(),
         selectedShowId: 'show-1',
-        selectedShow: null,
         setError: vi.fn(),
         user: { id: 'secretary-1' },
       })
@@ -655,7 +640,6 @@ describe('useEntryManagementActions', () => {
         entries: [makeEntry()],
         setEntries: vi.fn(),
         selectedShowId: 'show-1',
-        selectedShow: null,
         setError: vi.fn(),
         user: { id: 'secretary-1' },
       })
@@ -681,7 +665,6 @@ describe('useEntryManagementActions', () => {
         entries: [makeEntry()],
         setEntries: vi.fn(),
         selectedShowId: 'show-1',
-        selectedShow: null,
         setError: vi.fn(),
         user: { id: 'secretary-1' },
       })

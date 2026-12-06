@@ -87,6 +87,7 @@
     "../../supabase/functions/send-lifecycle-email/lifecycle-email-replyTo.test.ts",
     "../../supabase/functions/_shared/secretaryReplyTo.test.ts",
     "../../supabase/functions/_shared/resolveSecretaryEmail.test.ts",
+    "../../supabase/functions/_shared/resolveSecretaryName.test.ts",
     "../../supabase/functions/send-results/authz.test.ts",
     "../../supabase/functions/send-results/testClub.test.ts",
     "../../supabase/functions/push-trigger-support-message/supportEmail.test.ts",

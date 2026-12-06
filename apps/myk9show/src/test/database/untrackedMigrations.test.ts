@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   assertNoUntrackedMigrations,
   listUntrackedMigrationFiles,
+  readsMigrationsDirectory,
   untrackedMigrationMessage,
 } from './untrackedMigrations';
 
@@ -76,5 +77,23 @@ describe('untracked migration files', () => {
 
   it('finds no untracked files in the real migrations directory', () => {
     expect(() => assertNoUntrackedMigrations()).not.toThrow();
+  });
+
+  describe('readsMigrationsDirectory', () => {
+    it('matches tests that name the migrations path or import a shared scanner', () => {
+      expect(readsMigrationsDirectory("resolve(root, 'supabase/migrations')")).toBe(true);
+      expect(readsMigrationsDirectory("join(cwd, '..', 'supabase', 'migrations')")).toBe(true);
+      expect(readsMigrationsDirectory("import { x } from './migrationTextScanners';")).toBe(true);
+      expect(readsMigrationsDirectory("import { y } from './blanketRevokeInDoBlock';")).toBe(true);
+    });
+
+    it('ignores comments and unrelated tests that only say "migrations"', () => {
+      expect(
+        readsMigrationsDirectory("// reads supabase/migrations\nit('persist migrations', () => {})")
+      ).toBe(false);
+      expect(readsMigrationsDirectory('/* supabase/migrations */\nconst migrations = [];')).toBe(
+        false
+      );
+    });
   });
 });

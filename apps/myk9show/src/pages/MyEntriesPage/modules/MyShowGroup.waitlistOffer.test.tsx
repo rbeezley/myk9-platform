@@ -9,11 +9,11 @@ import { EntryStatus, PaymentStatus } from '@/types/show-registration-types';
 import { render } from '@/test/utils/testUtils';
 import { day, makeClass, makeRow, NOW, toOrders } from '@/test/fixtures/myShowsFixtures';
 import { MyShowsList } from './MyShowsList';
-import type { MyEntry } from './my-entries-types';
+import type { EntryClass, MyEntry } from './my-entries-types';
 
 vi.mock('@/features/payments/useMyPayments', () => ({ useMyPayments: () => ({ data: [] }) }));
 
-function renderOffer(paymentStatus: PaymentStatus) {
+function renderOffer(paymentStatus: PaymentStatus, extraClasses: EntryClass[] = []) {
   const rows: MyEntry[] = [
     makeRow({
       id: 'e-offer',
@@ -33,6 +33,7 @@ function renderOffer(paymentStatus: PaymentStatus) {
           paymentStatus,
           isOpenWaitlistOffer: true,
         }),
+        ...extraClasses,
       ],
     }),
   ];
@@ -70,3 +71,20 @@ describe.each([PaymentStatus.PENDING, PaymentStatus.PAID_ONLINE])(
     });
   }
 );
+
+describe('a dog with an open wait-list offer and an ordinary entry awaiting review', () => {
+  it('keeps the review note and chip, since the dog is not only an offer', () => {
+    renderOffer(PaymentStatus.PENDING, [
+      makeClass({
+        id: 'c-ordinary',
+        classId: 'class-2',
+        name: 'Interior Novice A',
+        trialDate: day('2026-11-14'),
+        entryStatus: EntryStatus.PENDING,
+        paymentStatus: PaymentStatus.PAID_ONLINE,
+      }),
+    ]);
+    expect(screen.getByText('Pending review')).toBeInTheDocument();
+    expect(screen.getByText('The show secretary is reviewing this entry.')).toBeInTheDocument();
+  });
+});

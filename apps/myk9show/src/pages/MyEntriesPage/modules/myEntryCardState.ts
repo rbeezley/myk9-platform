@@ -15,6 +15,7 @@ import {
 } from './entryNextAction';
 import { isPastShowEntry } from './myEntriesStats.helpers';
 import { getContextualStatusMessage } from './myEntriesUtils';
+import { isOpenOfferOnly } from './ownEntryVisibility';
 import { findOwningDog } from './myEntryDogView';
 import type { EntryClass, MyEntry, MyEntryDogGroup } from './my-entries-types';
 
@@ -92,7 +93,7 @@ export function deriveMyEntryCardState(
   const isPendingReview =
     entry.entryStatus === EntryStatus.PENDING &&
     (entry.entryStatusKind ?? 'pending') === 'pending' &&
-    !entry.classes.some(cls => cls.isOpenWaitlistOffer) &&
+    !isOpenOfferOnly(entry.classes) &&
     !isPastShow;
   const nextAction = deriveEntryNextAction(entry, {
     now: currentTime,

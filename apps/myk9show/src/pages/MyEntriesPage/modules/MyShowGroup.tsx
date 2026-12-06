@@ -33,7 +33,7 @@ import type { MyShowGroup as MyShowGroupModel } from './groupEntriesByShow';
 import { MyShowActionsMenu } from './MyShowActionsMenu';
 import { MyShowDogCard } from './MyShowDogCard';
 import { findResultsPromptTarget } from './firstResultsPromptClass';
-import { hasOpenWaitlistOffer } from './ownEntryVisibility';
+import { hasOpenWaitlistOffer, isOpenOfferOnly } from './ownEntryVisibility';
 import { SettledMoneyMeta } from './SettledMoneyMeta';
 import type { LeaveClassTarget, MyEntry } from './my-entries-types';
 import { deriveMyEntryCardState } from './myEntryCardState';
@@ -442,7 +442,7 @@ export const MyShowGroupCard: React.FC<MyShowGroupProps> = ({
                 classRefunds={classRefunds}
                 isPendingReview={
                   !isPastShow &&
-                  !dog.classes.some(cls => cls.isOpenWaitlistOffer) &&
+                  !isOpenOfferOnly(dog.classes) &&
                   dog.entryStatus === EntryStatus.PENDING &&
                   (dog.entryStatusKind ?? 'pending') === 'pending'
                 }

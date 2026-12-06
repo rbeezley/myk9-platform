@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeCanonicalEntry } from './useShowEntriesForUser';
+import { mergeCanonicalEntry, normalizeCanonicalEntry } from './useShowEntriesForUser';
 
 describe('normalizeCanonicalEntry', () => {
   it('maps released scored fields into competition data', () => {
@@ -53,5 +53,28 @@ describe('normalizeCanonicalEntry', () => {
       awaiting_registration_number: true,
     });
     expect(entry?.awaitingRegistrationNumber).toBe(true);
+  });
+
+  // MYK9-2786: the server's finished flag, readable while the result is withheld.
+  it('reads the finished flag, and the canonical read clears a stale one', () => {
+    const base = {
+      id: 'e1',
+      show_id: 's1',
+      class_id: 'c1',
+      dog_id: 'd1',
+      entry_status: 'confirmed',
+      result_status: null,
+    };
+    const finished = normalizeCanonicalEntry({ ...base, is_finished: true });
+    expect(finished?.isFinished).toBe(true);
+    const cleared = normalizeCanonicalEntry({ ...base, is_finished: false });
+    expect(cleared?.isFinished).toBeUndefined();
+    if (!cleared || !finished) throw new Error('both rows normalize');
+    expect(mergeCanonicalEntry(cleared, finished).isFinished).toBeUndefined();
+    // Released: the visible result keeps it finished; a reset to pending clears a stale flag.
+    expect(normalizeCanonicalEntry({ ...base, result_status: 'absent' })?.isFinished).toBe(true);
+    expect(
+      normalizeCanonicalEntry({ ...base, result_status: 'pending', is_finished: true })?.isFinished
+    ).toBeUndefined();
   });
 });

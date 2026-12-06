@@ -701,4 +701,78 @@ describe('place in line on a paper class (MYK9-1970)', () => {
     const [built] = buildMyAtShowEntryDetails([row], new Set([row.id]), classesById, noTrials);
     expect(built?.awaitingApproval).toBe(true);
   });
+
+  it('says nothing about a place, and offers no check-in, for a settled dog (MYK9-2788)', () => {
+    const settled = { ...detail, isSettled: true };
+    expect(deriveAtShowQueueLine(settled, { place: 2, claimState: 'live' })).toBeNull();
+    expect(deriveAtShowQueueLine({ ...settled, scoresOnPaper: true }, undefined)).toBeNull();
+    expect(isAwaitingPlaceInLine(settled)).toBe(false);
+    expect(deriveAtShowNextAction({ ...settled, checkInStatus: 'no-status' as const })).toEqual({
+      kind: 'view-class',
+    });
+  });
+
+  it("flags a dog the server calls finished as settled, never from the replica's result", () => {
+    const finished = { ...entries[0], isFinished: true } as ReplicatedEntry;
+    const [built] = buildMyAtShowEntryDetails(
+      [finished],
+      new Set([finished.id]),
+      classesById,
+      noTrials
+    );
+    expect(built?.isSettled).toBe(true);
+    // The result itself still shows only from the exhibitor's masked own read.
+    expect(built?.resultStatus).toBeNull();
+    // A recorded Withdrawn result is not in the finished set yet (MYK9-2770 adds it).
+    const staffLeftover = { ...entries[0], resultStatus: 'withdrawn' } as ReplicatedEntry;
+    const [ignored] = buildMyAtShowEntryDetails(
+      [staffLeftover],
+      new Set([staffLeftover.id]),
+      classesById,
+      noTrials
+    );
+    expect(ignored?.isSettled).toBeUndefined();
+    // A score reset on this device (result back to 'pending') wins over a flag synced before it.
+    const reset = { ...entries[0], isFinished: true, resultStatus: 'pending' } as ReplicatedEntry;
+    const [cleared] = buildMyAtShowEntryDetails(
+      [reset],
+      new Set([reset.id]),
+      classesById,
+      noTrials
+    );
+    expect(cleared?.isSettled).toBeUndefined();
+    // Once released, the own read names the result and the dog stays settled (Codex round 4).
+    const released = { ...entries[0], isFinished: true, resultStatus: 'absent' } as ReplicatedEntry;
+    const ownAbsent = new Map([
+      [
+        released.id,
+        {
+          isScored: false,
+          resultStatus: 'absent',
+          searchTimeSeconds: null,
+          totalFaults: null,
+          finalPlacement: null,
+          resultsReleasedAt: '2026-12-05T12:00:00Z',
+          serverConfirmed: true,
+        },
+      ],
+    ]);
+    const [stillSettled] = buildMyAtShowEntryDetails(
+      [released],
+      new Set([released.id]),
+      classesById,
+      noTrials,
+      ownAbsent
+    );
+    expect(stillSettled?.isSettled).toBe(true);
+    // Offline the own read masks the released result; the replica's flag still settles it (round 5).
+    const [offline] = buildMyAtShowEntryDetails(
+      [released],
+      new Set([released.id]),
+      classesById,
+      noTrials
+    );
+    expect(offline?.isSettled).toBe(true);
+    expect(offline?.resultStatus).toBeNull();
+  });
 });

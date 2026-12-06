@@ -14,6 +14,19 @@ import { readAllEntryPages, type KeysetPageQuery } from './entryPagedRead';
  * read.
  */
 export async function loadServerHeldEntryIds(showIds: readonly string[]): Promise<Set<string>> {
+  return loadServerFlaggedEntryIds(showIds, 'awaiting_registration_number', 'select_held_ids');
+}
+
+/**
+ * The ids of the entries in these shows whose server-computed boolean `column` is TRUE, read
+ * from the entry-results view, every page of them. Fails open to an empty set: a lookup that
+ * errors, including against a database the column has not reached yet, flags nothing.
+ */
+export async function loadServerFlaggedEntryIds(
+  showIds: readonly string[],
+  column: 'awaiting_registration_number' | 'is_finished',
+  operation: string
+): Promise<Set<string>> {
   if (showIds.length === 0) return new Set();
   try {
     const rows = await readAllEntryPages(
@@ -22,13 +35,13 @@ export async function loadServerHeldEntryIds(showIds: readonly string[]): Promis
           .from('view_authenticated_entry_results')
           .select('id')
           .in('show_id', [...showIds])
-          // `filter`, not `eq`: the generated types predate the column.
-          .filter('awaiting_registration_number', 'eq', true) as unknown as KeysetPageQuery,
-      'select_held_ids'
+          // `filter`, not `eq`: the generated types may predate the column.
+          .filter(column, 'eq', true) as unknown as KeysetPageQuery,
+      operation
     );
     return new Set(rows.map(row => String(row.id)));
   } catch {
-    // A failed page, or a network failure, is a failed lookup: it holds nothing.
+    // A failed page, or a network failure, is a failed lookup: it flags nothing.
     return new Set();
   }
 }

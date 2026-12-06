@@ -11,6 +11,7 @@
  */
 import type { CheckInStatus } from '@myk9/core';
 import { isAwaitingApproval, isPulledEntry } from '@/features/_shared/entryAccounting';
+import { isFinishedEntry } from '../../../../../supabase/functions/_shared/runOrder';
 import type { ReplicatedEntry } from '@/services/replication';
 import { UserRole } from '@/types/auth-types';
 import { isTrialDayToday } from '@/pages/MyEntriesPage/modules/dayCheckIn';
@@ -134,6 +135,13 @@ export interface AtShowEntryDetail {
   /** Whether the exhibitor's row has a run-order position assigned. */
   hasRunOrder: boolean;
   isScored: boolean;
+  /**
+   * Done without a score by a recorded result (absent, excused, disqualified): out of
+   * the running line, so no place, waiting line or check-in (MYK9-2788). Read from the server's
+   * finished flag on the replica row (MYK9-2786), which never names the outcome; the result
+   * itself still shows only from the masked own read.
+   */
+  isSettled?: boolean | undefined;
   /** Not yet approved (Pending): the dog is outside the line, so no place or waiting line (MYK9-2391). */
   awaitingApproval?: boolean | undefined;
   /** The exhibitor's own masked result (MYK9-1026). Null when withheld or not scored. */
@@ -206,6 +214,22 @@ export interface AtShowTrialSummary {
  * entry rather than a wrong one, and `hasRunOrder`/`className` still gate
  * check-in normally in that case (MYK9-800).
  */
+/**
+ * Done without a score (MYK9-2786, MYK9-2788), by the one finished test on this replica row plus
+ * the exhibitor's own masked read. It decides only "settled": the outcome shown on the row still
+ * comes from the own read alone (see the INTENT in the builder). A reset on this device reads
+ * `pending` on the replica, which `isFinishedEntry` takes over a stale flag; a result released and
+ * then masked by the own read offline still reads finished from the replica's flag and result.
+ */
+function isSettledEntry(entry: ReplicatedEntry, own: OwnShowResult | undefined): boolean {
+  return (
+    isFinishedEntry({
+      isFinished: entry.isFinished ?? entry.is_finished,
+      resultStatus: entry.resultStatus ?? entry.result_status,
+    }) || isFinishedEntry({ resultStatus: own?.resultStatus ?? null })
+  );
+}
+
 export function buildMyAtShowEntryDetails(
   entries: ReplicatedEntry[],
   ownEntryIds: ReadonlySet<string>,
@@ -268,6 +292,10 @@ export function buildMyAtShowEntryDetails(
       isRevisedStart: classSummary?.isRevisedStart ?? false,
       hasRunOrder: entry.runOrder != null,
       isScored: (entry.isScored ?? false) && !pulled,
+      // The server's flag, never this replica's result_status as a verdict: a staff session on
+      // this device can leave unmasked results here (see the INTENT above). A row that carries a
+      // result (a reset reads 'pending') does not take the flag at all.
+      ...(!pulled && !entry.isScored && isSettledEntry(entry, own) ? { isSettled: true } : {}),
       ...(isAwaitingApproval(entry) ? { awaitingApproval: true } : {}),
       resultStatus: hasVisibleResult ? status : null,
       resultTimeSeconds:
@@ -313,6 +341,8 @@ export function buildMyAtShowEntryDetails(
  */
 export function deriveAtShowNextAction(detail: AtShowEntryDetail): AtShowEntryNextAction {
   if (detail.isScored) return { kind: 'scored' };
+  // Done by a recorded result (MYK9-2788): nothing to check in for; the class page says why.
+  if (detail.isSettled === true) return { kind: 'view-class' };
   // MYK9-1847: a cancelled class takes no check-in; the row says Cancelled and links the class.
   if (detail.isCancelled === true) return { kind: 'view-class' };
   if (detail.checkInStatus !== 'no-status') return { kind: 'view-class' };
@@ -344,6 +374,7 @@ const NO_PLACE_STATUSES: ReadonlySet<CheckInStatus> = new Set([
 export function isAwaitingPlaceInLine(detail: AtShowEntryDetail): boolean {
   return (
     !detail.isScored &&
+    detail.isSettled !== true &&
     detail.awaitingApproval !== true &&
     !NO_PLACE_STATUSES.has(detail.checkInStatus) &&
     detail.hasRunOrder
@@ -362,6 +393,8 @@ export function deriveAtShowQueueLine(
   place: QueuePlace | undefined
 ): RunQueueState | { kind: 'pending' } | null {
   if (detail.isScored) return null;
+  // MYK9-2788: done by a recorded result (a Withdrawn, say), so out of line.
+  if (detail.isSettled === true) return null;
   // MYK9-2391: a Pending dog is outside the line; saying "waiting" or "paper" would claim a place.
   if (detail.awaitingApproval === true) return null;
   // MYK9-1970 (owner, 2026-11-25): a paper class says so before check-in too. Its position is

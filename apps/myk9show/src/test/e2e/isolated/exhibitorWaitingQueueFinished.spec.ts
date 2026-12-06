@@ -165,8 +165,17 @@ function replicaHolds(page: Page, table: string, id: string): Promise<boolean> {
   );
 }
 
-/** Waits until this device's replica row says the dog is finished (it lands just after the page does). */
-async function expectReplicaFinished(page: Page, entry: DisposableEntry) {
+/**
+ * Waits until this device's replica row says the dog is finished (it lands just after the page
+ * does), with the result still withheld: no result status, and scored only for the scored dog.
+ * Without the second half a visible terminal result could carry the dog out of Waiting and the
+ * finished flag would never be exercised.
+ */
+async function expectReplicaFinished(
+  page: Page,
+  entry: DisposableEntry,
+  expected: { scored: boolean } = { scored: false }
+) {
   await expect
     .poll(
       () =>
@@ -189,8 +198,13 @@ async function expectReplicaFinished(page: Page, entry: DisposableEntry) {
                     id?: string;
                     data?: Record<string, unknown>;
                   }>;
+                  const data = rows.find(r => r.tableName === 'entries' && r.id === id)?.data;
                   resolve(
-                    rows.find(r => r.tableName === 'entries' && r.id === id)?.data?.is_finished
+                    data && {
+                      finished: data.is_finished,
+                      result: data.result_status ?? data.resultStatus ?? null,
+                      scored: data.is_scored === true,
+                    }
                   );
                 };
               };
@@ -199,7 +213,7 @@ async function expectReplicaFinished(page: Page, entry: DisposableEntry) {
         ),
       { timeout: 60_000 }
     )
-    .toBe(true);
+    .toEqual({ finished: true, result: null, scored: expected.scored });
 }
 
 /** Backend unreachable and the page told so, across a reload; counts what it refused. */
@@ -298,7 +312,7 @@ test('a score reset offline puts the dog back in Waiting while another dog stays
   await expect(ownRow(page, scored).getByTestId(PLACE)).toHaveCount(0);
 
   await expectReplicaFinished(page, reset);
-  await expectReplicaFinished(page, scored);
+  await expectReplicaFinished(page, scored, { scored: true });
 
   // Offline, the score is reset on this device: pending and unscored, the old flag still true.
   const refused = await cutOff(context);
@@ -307,6 +321,7 @@ test('a score reset offline puts the dog back in Waiting while another dog stays
 
   await expect(ownRow(page, reset)).toBeVisible({ timeout: 45_000 });
   await expect(ownRow(page, reset).getByTestId(PLACE)).toBeVisible();
+  await expect(ownRow(page, scored)).toBeVisible();
   await expect(ownRow(page, scored).getByTestId(PLACE)).toHaveCount(0);
   expect(refused(), 'the backend must really have been unreachable').toBeGreaterThan(0);
 });

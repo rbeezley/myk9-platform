@@ -32,6 +32,7 @@ export default defineConfig({
       'api/*.test.ts',
       // Pure (Deno-free) helper modules colocated with edge functions
       'supabase/functions/_shared/*.test.ts',
+      'supabase/functions/_shared/http/*.test.ts',
       // MYK9-2170: the payout run's per-show flow with the transfer calls observed.
       'supabase/functions/cron-process-payouts/*.test.ts',
       // MYK9-2344: the plan-upgrade ownership check, scoped by Stripe mode.

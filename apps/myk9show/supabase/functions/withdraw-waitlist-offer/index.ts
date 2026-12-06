@@ -21,6 +21,7 @@ import {
   type DatabaseWithdrawal,
   type WithdrawableOffer,
 } from '../_shared/withdrawWaitlistOffer.ts';
+import { corsHeaders as buildCorsHeaders, MYK9SHOW_ORIGINS } from '../_shared/http/cors.ts';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
 const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -38,26 +39,6 @@ const stripe = new Stripe(stripeSecret, {
   appInfo: { name: 'myK9Show', version: '1.0.0' },
 });
 
-const ALLOWED_ORIGINS = [
-  'https://myk9show.com',
-  'https://www.myk9show.com',
-  'https://app.myk9show.com',
-  'https://myk9-platform-myk9show.vercel.app',
-  'http://localhost:5173',
-  'http://localhost:5174',
-  'http://127.0.0.1:5173',
-];
-
-function getCorsHeaders(requestOrigin: string | null): Record<string, string> {
-  const origin =
-    requestOrigin && ALLOWED_ORIGINS.includes(requestOrigin) ? requestOrigin : ALLOWED_ORIGINS[0];
-  return {
-    'Access-Control-Allow-Origin': origin,
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  };
-}
-
 interface OfferRow {
   id: string;
   status: string | null;
@@ -66,7 +47,7 @@ interface OfferRow {
 }
 
 Deno.serve(async request => {
-  const corsHeaders = getCorsHeaders(request.headers.get('origin'));
+  const corsHeaders = buildCorsHeaders(request, MYK9SHOW_ORIGINS);
   const response = (body: object | null, status = 200): Response => {
     if (status === 204) return new Response(null, { status, headers: corsHeaders });
     return new Response(JSON.stringify(body), {

@@ -101,6 +101,10 @@ export default defineConfig({
       '../../supabase/functions/send-lifecycle-email/lifecycle-email-showCancelled.test.ts',
       '../../supabase/functions/send-lifecycle-email/lifecycle-email-resultsAvailable.test.ts',
       '../../supabase/functions/send-lifecycle-email/lifecycle-email-route.test.ts',
+      // MYK9-2802: where a reply to an exhibitor email goes.
+      '../../supabase/functions/send-lifecycle-email/lifecycle-email-replyTo.test.ts',
+      '../../supabase/functions/_shared/secretaryReplyTo.test.ts',
+      '../../supabase/functions/_shared/resolveSecretaryEmail.test.ts',
       '../../supabase/functions/send-results/authz.test.ts',
       '../../supabase/functions/send-results/testClub.test.ts',
       '../../supabase/functions/push-trigger-support-message/supportEmail.test.ts',

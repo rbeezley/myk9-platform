@@ -62,7 +62,9 @@ function makeSupabase() {
   const supabase = {
     from: vi.fn((table: string) => {
       if (table === 'shows') {
-        return chain({ data: { id: 'show-1', club_id: 'c', name: 'Fall Trial' } });
+        return chain({
+          data: { id: 'show-1', club_id: 'c', name: 'Fall Trial', secretary_email: 'sec@club.org' },
+        });
       }
       if (table === 'dogs') return chain({ data: [{ id: 'dog-1' }, { id: 'dog-2' }] });
       if (table === 'entries') {
@@ -146,6 +148,7 @@ describe('send-targeted-message person scope', () => {
     expect(sender).toHaveBeenCalledWith({
       showId: 'show-1',
       showName: 'Fall Trial',
+      secretaryEmail: 'sec@club.org',
       body: 'Please bring your vet papers',
       messageId: 'msg-1',
       recipients: [{ email: 'ann@example.com', name: 'Ann Smith' }],

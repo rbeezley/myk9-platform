@@ -1,3 +1,7 @@
+import {
+  resolveSecretaryEmail,
+  type SecretaryLookupClient,
+} from '../_shared/resolveSecretaryEmail.ts';
 import { HttpError } from '../_shared/http/responses.ts';
 import { assertShowStaff, type CallerRpcClient } from '../_shared/showStaffAuthz.ts';
 import {
@@ -90,6 +94,7 @@ interface ShowRow {
   id: string;
   club_id: string | null;
   name?: string | null;
+  secretary_email?: string | null;
 }
 
 interface ClassInfoRow {
@@ -286,7 +291,7 @@ export function createSendTargetedMessageHandler(deps: {
 
     const { data: show } = (await supabase
       .from('shows')
-      .select('id, club_id, name')
+      .select('id, club_id, name, secretary_email')
       .eq('id', showId)
       .single()) as SupabaseQueryResult<ShowRow>;
 
@@ -404,6 +409,11 @@ export function createSendTargetedMessageHandler(deps: {
       const emailResult = await deps.sendShowMessageEmails({
         showId,
         showName: show.name?.trim() || 'your show',
+        secretaryEmail: await resolveSecretaryEmail(
+          supabase as unknown as SecretaryLookupClient,
+          show.id,
+          show.secretary_email
+        ),
         body,
         messageId: insertedMessageIds[0] ?? null,
         recipients: emailAudience.recipients,

@@ -20,6 +20,19 @@ import {
 beforeEach(resetEntrySeq);
 
 describe('runEntryConfirmations (MYK9-1999)', () => {
+  it("hands the send the show's secretary email, so a reply reaches her (MYK9-2802)", async () => {
+    const withSecretary = makeDeps({
+      shows: [show({ secretary_email: 'sec@club.org' })],
+      entries: [entry()],
+    });
+    await runEntryConfirmations(withSecretary.deps, 'new');
+    expect(withSecretary.sends[0].secretaryEmail).toBe('sec@club.org');
+
+    const without = makeDeps({ shows: [show()], entries: [entry()] });
+    await runEntryConfirmations(without.deps, 'new');
+    expect(without.sends[0].secretaryEmail).toBeNull();
+  });
+
   it('sends one email per exhibitor per show, not one per dog or class, and only once', async () => {
     const entries = [
       entry(),

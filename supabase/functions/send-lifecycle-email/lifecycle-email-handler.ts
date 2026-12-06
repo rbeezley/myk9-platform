@@ -1,3 +1,7 @@
+import {
+  resolveSecretaryEmail,
+  type SecretaryLookupClient,
+} from '../_shared/resolveSecretaryEmail.ts';
 import { HttpError } from '../_shared/http/responses.ts';
 import { assertShowStaff, type CallerRpcClient } from '../_shared/showStaffAuthz.ts';
 import { sendRegistrationNumberNeeded } from './lifecycle-email-numberNeeded.ts';
@@ -34,6 +38,7 @@ export type {
 interface ShowRow {
   id: string;
   club_id: string | null;
+  secretary_email: string | null;
 }
 
 interface SaveReadyEntryRow {
@@ -118,6 +123,13 @@ export function createSendLifecycleEmailHandler(deps: SendLifecycleEmailDeps) {
     // failure throws here, so no email goes out on a guess and every job stays ready.
     const superseded = await findSupersededDecisionJobs(supabase, jobs);
 
+    // MYK9-2802: where a reply goes, read once for the whole send.
+    const secretaryEmail = await resolveSecretaryEmail(
+      supabase as unknown as SecretaryLookupClient,
+      show.id,
+      show.secretary_email
+    );
+
     const results = [];
     for (const job of jobs) {
       // MYK9-1212: this step is sent only through send_registration_number_needed,
@@ -136,7 +148,16 @@ export function createSendLifecycleEmailHandler(deps: SendLifecycleEmailDeps) {
         results.push({ jobId: job.id, status: 'skipped' as const, reason: 'superseded' });
         continue;
       }
-      results.push(await sendOneJob({ deps, job, payload, supabase, userId: user.id }));
+      results.push(
+        await sendOneJob({
+          deps,
+          job,
+          payload,
+          supabase,
+          userId: user.id,
+          secretaryEmail,
+        })
+      );
     }
 
     return {
@@ -244,7 +265,7 @@ async function resolveSaveReadyRecipient(args: {
 async function fetchShow(supabase: LifecycleEmailSupabaseClient, showId: string): Promise<ShowRow> {
   const { data, error } = (await supabase
     .from('shows')
-    .select('id, club_id')
+    .select('id, club_id, secretary_email')
     .eq('id', showId)
     .single()) as QueryResult<ShowRow>;
   if (error) throw new HttpError(500, 'Failed to load show');
@@ -258,6 +279,7 @@ async function sendOneJob(args: {
   payload: SendLifecycleEmailPayload;
   supabase: LifecycleEmailSupabaseClient;
   userId: string;
+  secretaryEmail: string | null;
 }): Promise<{ jobId: string; status: 'sent' | 'failed'; emailLogId?: string; error?: string }> {
   // A non-empty payload subject/body/note is an explicit BROADCAST override: it
   // replaces the stored text on every job in this send. Callers that did not
@@ -295,7 +317,12 @@ async function sendOneJob(args: {
     return { jobId: args.job.id, status: 'failed', error: 'Email delivery failed' };
   }
 
-  const result = await deliverViaResend(args.deps, args.job, { subject, body, secretaryNote });
+  const result = await deliverViaResend(
+    args.deps,
+    args.job,
+    { subject, body, secretaryNote },
+    args.secretaryEmail
+  );
   if (!result.ok) {
     await recordFailure(args, subject, body, secretaryNote, result.error);
     return { jobId: args.job.id, status: 'failed', error: 'Email delivery failed' };

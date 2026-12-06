@@ -15,6 +15,11 @@ import { formatUsShowDateRange } from './dateFormat.ts';
 import { buildRegistrationEmailHtml, payAtShowMethod } from './registrationEmailHtml.ts';
 import { REGISTRATION_ENTRIES_SELECT, mapRegistrationEntries } from './registrationEntries.ts';
 import { showPublicFacts } from '../_shared/showPublicFacts.ts';
+import { secretaryReplyTo } from '../_shared/secretaryReplyTo.ts';
+import {
+  resolveSecretaryEmail,
+  type SecretaryLookupClient,
+} from '../_shared/resolveSecretaryEmail.ts';
 import {
   JUDGE_ASSIGNMENT_NAME_SELECT,
   judgeNamesByClass,
@@ -258,11 +263,19 @@ handle<SendRegistrationEmailPayload>(
         subject: string;
         html: string;
         cc?: string[];
+        reply_to?: string;
       } = {
         from: FROM_EMAIL,
         to: recipientEmail,
         subject: `Entry received - ${show?.name || 'myK9Show'}`,
         html,
+        ...secretaryReplyTo(
+          await resolveSecretaryEmail(
+            supabase as unknown as SecretaryLookupClient,
+            registration.show_id,
+            show?.secretary_email
+          )
+        ),
       };
 
       if (secretaryCc.length > 0) {

@@ -117,6 +117,8 @@ export interface EntryConfirmationDeps {
     subject: string;
     html: string;
     idempotencyKey: string;
+    /** The show's secretary_email: replies go there (MYK9-2802). */
+    secretaryEmail: string | null;
   }): Promise<ConfirmationSendResult>;
   log(row: ConfirmationLogRow): Promise<void>;
 }
@@ -270,7 +272,13 @@ export async function runEntryConfirmations(
       const subject = confirmationSubject(show.name, entries.length);
       content = { subject, html };
       idempotencyKey = await confirmationIdempotencyKey(group, claimed, generations);
-      result = await deps.send({ to: recipient.email, subject, html, idempotencyKey });
+      result = await deps.send({
+        to: recipient.email,
+        subject,
+        html,
+        idempotencyKey,
+        secretaryEmail: show.secretary_email ?? null,
+      });
     } catch {
       result = { ok: false, error: 'email_delivery_error' };
     }

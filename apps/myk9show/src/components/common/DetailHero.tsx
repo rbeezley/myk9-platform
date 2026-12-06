@@ -58,7 +58,6 @@ interface DetailHeroProps {
   className?: string;
 }
 
-
 export function DetailHero({
   eyebrow,
   cover,

@@ -32,12 +32,15 @@ export function WaitlistSpotChoice({
   showId,
   waitlist,
   timeZone,
+  trialLabelById,
   /** The reason offers are blocked on a closed show; null when they are not. */
   closedBlock,
 }: {
   showId: string;
   waitlist: WaitlistWaiting | null;
   timeZone: string | null;
+  /** Trial label by trial id: a show repeats a class across trials, so the card names which. */
+  trialLabelById: ReadonlyMap<string, string>;
   closedBlock: string | null;
 }) {
   const online = useIsOnline();
@@ -50,7 +53,9 @@ export function WaitlistSpotChoice({
   });
   const windowHours = resolveOfferWindowHours(settings.data?.config.waitlistPaymentDeadlineHours);
 
-  const [confirmingAt, setConfirmingAt] = useState<Date | null>(null);
+  // The confirmation belongs to the dog it was opened for; if the queue moves to another dog it
+  // stops applying, so a send can never go to someone the secretary did not see.
+  const [confirming, setConfirming] = useState<{ at: Date; entryId: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const [sent, setSent] = useState<SentOffer | null>(null);
@@ -62,23 +67,24 @@ export function WaitlistSpotChoice({
   const spot: OpenSpot | undefined = answerable[0];
   const waitlistHref = getEntryListHref(showId, 'waitlist');
 
-  if (!spot || spot.nextEntryId === null) {
-    if (!sent) return null;
-    return (
-      <InlineChoiceCard
-        testId="waitlist-spot-sent"
-        heading={`Offer sent to ${sent.dogName}`}
-        detail={`${sent.className}. The exhibitor was emailed. Withdraw the offer from the Waitlist if plans change.`}
-        choices={[{ id: 'open', label: 'Open waitlist', href: waitlistHref }]}
-        onDismiss={() => setSent(null)}
-        dismissLabel="Done"
-      />
-    );
-  }
+  const sentCard = sent ? (
+    <InlineChoiceCard
+      testId="waitlist-spot-sent"
+      heading={`Offer sent to ${sent.dogName}`}
+      detail={`${sent.className}. The exhibitor was emailed. Withdraw the offer from the Waitlist if plans change.`}
+      choices={[{ id: 'open', label: 'Open waitlist', href: waitlistHref }]}
+      onDismiss={() => setSent(null)}
+      dismissLabel="Done"
+    />
+  ) : null;
+
+  if (!spot || spot.nextEntryId === null) return sentCard;
 
   const nextEntryId = spot.nextEntryId;
   const dogName = spot.nextDogName ?? 'the next dog';
-  const heading = `A spot opened in ${spot.className}. Next in line: ${dogName}`;
+  const trialLabel = spot.trialId ? trialLabelById.get(spot.trialId) : undefined;
+  const where = trialLabel ? `${spot.className} (${trialLabel})` : spot.className;
+  const heading = `A spot opened in ${where}. Next in line: ${dogName}`;
   const place = answerable.length > 1 ? `1 of ${answerable.length} classes with a spot` : null;
 
   const send = async () => {
@@ -90,8 +96,8 @@ export function WaitlistSpotChoice({
         waitlistEntryId: nextEntryId,
         joinedVia: spot.nextJoinedVia,
       });
-      setSent({ dogName, className: spot.className });
-      setConfirmingAt(null);
+      setSent({ dogName, className: where });
+      setConfirming(null);
       void queryClient.invalidateQueries({ queryKey: ['waitlist', showId] });
       void queryClient.invalidateQueries({ queryKey: judgeDayCapacityKey(showId) });
     } catch (err) {
@@ -100,51 +106,57 @@ export function WaitlistSpotChoice({
       setFailed(
         refusal.code === '22023' && refusal.message ? refusal.message : WAITLIST_COPY.offerFailed
       );
-      setConfirmingAt(null);
+      setConfirming(null);
       logger.error('Error offering spot from Show Desk:', 'secretary', {}, err as Error);
     } finally {
       setBusy(false);
     }
   };
 
-  if (confirmingAt) {
+  if (confirming?.entryId === nextEntryId) {
     const choices: InlineChoice[] = [
       { id: 'send', label: busy ? 'Sending...' : 'Send offer', disabled: busy, onSelect: send },
-      { id: 'cancel', label: 'Cancel', disabled: busy, onSelect: () => setConfirmingAt(null) },
+      { id: 'cancel', label: 'Cancel', disabled: busy, onSelect: () => setConfirming(null) },
     ];
     return (
-      <InlineChoiceCard
-        testId="waitlist-spot-confirm"
-        heading={heading}
-        detail={offerConfirmLine({
-          dogName,
-          joinedVia: spot.nextJoinedVia,
-          windowHours,
-          timeZone,
-          now: confirmingAt,
-        })}
-        choices={choices}
-      />
+      <>
+        {sentCard}
+        <InlineChoiceCard
+          testId="waitlist-spot-confirm"
+          heading={heading}
+          detail={offerConfirmLine({
+            dogName,
+            joinedVia: spot.nextJoinedVia,
+            windowHours,
+            timeZone,
+            now: confirming.at,
+          })}
+          choices={choices}
+        />
+      </>
     );
   }
 
   const blocked = !online || closedBlock !== null || busy;
   const reason = closedBlock ?? (online ? null : "You're offline. Offers need a connection.");
   return (
-    <InlineChoiceCard
-      testId="waitlist-spot-card"
-      heading={heading}
-      detail={[place, failed, reason].filter(Boolean).join(' · ') || undefined}
-      choices={[
-        {
-          id: 'offer',
-          label: `Offer to ${dogName}`,
-          disabled: blocked,
-          onSelect: () => setConfirmingAt(new Date()),
-        },
-        { id: 'open', label: 'Open waitlist', href: waitlistHref },
-      ]}
-      onDismiss={() => dismiss(waitlistSpotKey(spot.classId, nextEntryId))}
-    />
+    <>
+      {sentCard}
+      <InlineChoiceCard
+        testId="waitlist-spot-card"
+        heading={heading}
+        detail={[place, failed, reason].filter(Boolean).join(' · ') || undefined}
+        choices={[
+          {
+            id: 'offer',
+            label: `Offer to ${dogName}`,
+            disabled: blocked,
+            onSelect: () => setConfirming({ at: new Date(), entryId: nextEntryId }),
+          },
+          { id: 'open', label: 'Open waitlist', href: waitlistHref },
+        ]}
+        onDismiss={() => dismiss(waitlistSpotKey(spot.classId, nextEntryId))}
+      />
+    </>
   );
 }

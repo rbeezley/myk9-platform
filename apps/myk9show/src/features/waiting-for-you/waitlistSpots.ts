@@ -39,6 +39,8 @@ export type ClassSpotReason =
 export interface ClassSpotState {
   classId: string;
   className: string;
+  /** The trial the class belongs to; shows repeat a class across trials. */
+  trialId: string | null;
   reason: ClassSpotReason;
   /** Spots a secretary could offer now: the smaller of the two limits' room. 0 unless `open`. */
   spotsOpen: number;
@@ -105,7 +107,14 @@ export function findOpenWaitlistSpots(input: {
 
     const offeredDogs = new Set(openOffers.map(offer => offer.dogId));
     const nextInLine = queued.find(entry => !offeredDogs.has(entry.dogId)) ?? null;
-    const base = { classId: cls.id, className: cls.name, queued, nextInLine, openOffers };
+    const base = {
+      classId: cls.id,
+      className: cls.name,
+      trialId: cls.trialId ?? null,
+      queued,
+      nextInLine,
+      openOffers,
+    };
 
     const classRoom = cls.maxEntries
       ? Math.max(0, cls.maxEntries - cls.seatHoldingCount)

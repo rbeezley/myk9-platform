@@ -19,6 +19,7 @@ import { getTrialTimezone } from '@/features/registries';
 import { computeShowDeskStatus } from './showDeskStatus';
 import { getRankedActions } from './showMapActions';
 import { getClosedShowEntryBlock, isShowClosedForEntries } from './closedShowEntryBlock';
+import { formatTrialLabel } from '@/pages/secretary/WaitlistManagementPage/trialLabel';
 import { WaitlistSpotChoice } from './cockpit/WaitlistSpotChoice';
 import { resolveShowMapActionExecution } from './showMapActionExecution';
 import { useShowMapWorkbenchState } from './useShowMapWorkbenchState';
@@ -111,6 +112,16 @@ export default function ShowDeskPanel({
     [canManageShow, effectiveScopeNow, entries, show.id, tree, trials, waiting]
   );
   const returnTo = `${location.pathname}${location.search}`;
+  const trialLabelById = useMemo(
+    () =>
+      new Map(
+        trials.map(trialItem => [
+          trialItem.id,
+          formatTrialLabel({ name: `Trial ${trialItem.trialNumber}`, date: trialItem.trialDate }),
+        ])
+      ),
+    [trials]
+  );
   const trialRefs = useMemo(
     () =>
       trials.map(trialItem => ({
@@ -275,6 +286,7 @@ export default function ShowDeskPanel({
           showId={show.id}
           waitlist={waiting.waitlist}
           timeZone={trials.length > 0 ? getTrialTimezone(trials[0]) : null}
+          trialLabelById={trialLabelById}
           closedBlock={getClosedShowEntryBlock(isShowClosedForEntries(show.status), 'accept')}
         />
       )}

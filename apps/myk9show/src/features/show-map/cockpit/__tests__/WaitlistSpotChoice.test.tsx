@@ -27,15 +27,23 @@ vi.mock('@/components/shows/waitListSettingsQuery', () => ({
   }),
 }));
 
-const SPOT = {
+type Spot = WaitlistWaiting['openSpots'][number];
+
+const SPOT: Spot = {
   classId: 'c1',
   className: 'Novice A',
+  trialId: 't1',
   nextDogName: 'Biscuit',
   nextEntryId: 'w1',
-  nextJoinedVia: 'online' as const,
+  nextJoinedVia: 'online',
 };
 
-const waiting = (spots: Partial<typeof SPOT>[] = [SPOT]): WaitlistWaiting => ({
+const TRIAL_LABELS = new Map([
+  ['t1', 'Trial 1 · Sat, Oct 10'],
+  ['t2', 'Trial 2 · Sun, Oct 11'],
+]);
+
+const waiting = (spots: Partial<Spot>[] = [SPOT]): WaitlistWaiting => ({
   count: spots.length,
   runOut: [],
   openSpots: spots.map(spot => ({ ...SPOT, ...spot })),
@@ -50,6 +58,7 @@ function renderCard(props: Partial<Parameters<typeof WaitlistSpotChoice>[0]> = {
           showId="show-1"
           waitlist={waiting()}
           timeZone="America/New_York"
+          trialLabelById={TRIAL_LABELS}
           closedBlock={null}
           {...props}
           {...extra}
@@ -73,7 +82,7 @@ describe('WaitlistSpotChoice', () => {
   it('asks about the next dog in line, with the offer first and the waitlist link kept', () => {
     renderCard();
     expect(
-      screen.getByText('A spot opened in Novice A. Next in line: Biscuit')
+      screen.getByText('A spot opened in Novice A (Trial 1 · Sat, Oct 10). Next in line: Biscuit')
     ).toBeInTheDocument();
     expect(screen.getAllByRole('button').map(button => button.textContent)).toEqual([
       'Offer to Biscuit',
@@ -167,6 +176,32 @@ describe('WaitlistSpotChoice', () => {
     expect(screen.queryByTestId('waitlist-spot-card')).toBeNull();
     view.again({ waitlist: waiting([{ nextEntryId: 'w2', nextDogName: 'Rex' }]) });
     expect(screen.getByText(/Next in line: Rex/)).toBeInTheDocument();
+  });
+
+  it('names the trial, since a show repeats a class across trials', () => {
+    renderCard({ waitlist: waiting([{ trialId: 't2' }]) });
+    expect(screen.getByText(/Novice A \(Trial 2 · Sun, Oct 11\)/)).toBeInTheDocument();
+  });
+
+  it('drops the confirmation when the dog in line changes, so it never offers to a different dog', async () => {
+    const view = renderCard();
+    await userEvent.click(screen.getByRole('button', { name: 'Offer to Biscuit' }));
+    expect(screen.getByTestId('waitlist-spot-confirm')).toBeInTheDocument();
+    view.again({ waitlist: waiting([{ nextEntryId: 'w2', nextDogName: 'Scout' }]) });
+    expect(screen.queryByTestId('waitlist-spot-confirm')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Offer to Scout' })).toBeInTheDocument();
+    expect(mocks.offer).not.toHaveBeenCalled();
+  });
+
+  it('keeps the sent line beside the next question when another class still has a spot', async () => {
+    const view = renderCard({
+      waitlist: waiting([SPOT, { classId: 'c2', className: 'Open B', nextEntryId: 'w9' }]),
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Offer to Biscuit' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Send offer' }));
+    view.again({ waitlist: waiting([{ classId: 'c2', className: 'Open B', nextEntryId: 'w9' }]) });
+    expect(await screen.findByText('Offer sent to Biscuit')).toBeInTheDocument();
+    expect(screen.getByTestId('waitlist-spot-card')).toBeInTheDocument();
   });
 
   it('shows nothing without a spot, or without a dog to offer it to', () => {

@@ -7,10 +7,7 @@ import { OPTIMISTIC_ID_PREFIX } from '@/hooks/queries/volunteerStewardQueries';
 import { useAssignToClass, useUnassignFromClass } from '@/hooks/queries/volunteerQueries';
 import { notifications } from '@/lib/notifications';
 import { applyManualClassStatus } from '@/services/show-day/classStatusMutations';
-import {
-  setClassScoresOnPaper,
-  setClassesScoreOnPaper,
-} from '@/services/show-day/classScoringMutations';
+import { setClassesScoreOnPaper } from '@/services/show-day/classScoringMutations';
 import { setRevisedExpectedStart } from '@/services/show-day/classTimingMutations';
 import { useShowStore } from '@/store/showStore';
 
@@ -20,6 +17,7 @@ import {
   classesWithDraftJudge,
   isShowDayDirty,
   lifecycleOfStatus,
+  resolveScoring,
   statusOfLifecycle,
   type ClassShowDayDraft,
 } from './classShowDayDraft';
@@ -167,32 +165,35 @@ export function useClassShowDayDraft(showId: string, settings: ClassShowDaySetti
         }
       );
     }
+    // Scoring is resolved once: the judge's choice for each of their classes, then this class's own
+    // pick on top. One step, so a failure keeps both picks and a retry writes the same result.
     // The judge's classes follow the judge actually saved; a judge that did not save keeps this in the draft.
-    if (draft.judgeOnPaper !== undefined && !failed.includes('the judge') && effectiveJudgeId) {
-      const onPaper = draft.judgeOnPaper;
-      const targets = judgeScoringModel(
-        projectedClasses,
-        effectiveJudgeId,
-        usesDeviceScoring
-      ).targets;
+    const scoringWaitsOnJudge = draft.judgeOnPaper !== undefined && failed.includes('the judge');
+    if (
+      (draft.judgeOnPaper !== undefined || draft.classOnPaper !== undefined) &&
+      !scoringWaitsOnJudge
+    ) {
+      const finalScoring = resolveScoring({
+        judgeTargets:
+          draft.judgeOnPaper !== undefined && effectiveJudgeId
+            ? judgeScoringModel(projectedClasses, effectiveJudgeId, usesDeviceScoring).targets.map(
+                cls => cls.id
+              )
+            : [],
+        judgeOnPaper: draft.judgeOnPaper,
+        classId,
+        classOnPaper: draft.classOnPaper,
+      });
       await attempt(
-        'the judge’s scoring',
-        () =>
-          setClassesScoreOnPaper(
-            targets.map(cls => cls.id),
-            onPaper
-          ),
+        'the scoring',
+        async () => {
+          for (const onPaper of [true, false]) {
+            const ids = [...finalScoring].filter(([, way]) => way === onPaper).map(([id]) => id);
+            if (ids.length > 0) await setClassesScoreOnPaper(ids, onPaper);
+          }
+        },
         () => {
           delete remaining.judgeOnPaper;
-        }
-      );
-    }
-    if (draft.classOnPaper !== undefined) {
-      const onPaper = draft.classOnPaper;
-      await attempt(
-        'the class scoring',
-        () => setClassScoresOnPaper(classId, onPaper),
-        () => {
           delete remaining.classOnPaper;
         }
       );

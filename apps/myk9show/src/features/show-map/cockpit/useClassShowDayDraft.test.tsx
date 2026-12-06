@@ -118,6 +118,28 @@ describe('useClassShowDayDraft (MYK9-2805)', () => {
     expect(latest.draft.classOnPaper).toBe(false);
   });
 
+  it("keeps both scoring picks when the write fails, and a retry gives the class its own pick over the judge's", async () => {
+    const { user } = renderDraft([
+      { ...harnessSettings().sourceClass, judgeId: 'judge-1' } as SecretaryCockpitClass,
+      cls({ id: 'class-2', judgeId: 'judge-1' }),
+    ]);
+    await act(() => latest.setJudgeOnPaper(true));
+    await act(() => latest.setClassOnPaper(false));
+    updateClass.mockRejectedValueOnce(new Error('offline'));
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+
+    await waitFor(() => expect(notifications.error).toHaveBeenCalled());
+    expect(latest.draft.judgeOnPaper).toBe(true);
+    expect(latest.draft.classOnPaper).toBe(false);
+
+    updateClass.mockReset();
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await waitFor(() => expect(latest.dirty).toBe(false));
+    expect(updateClass).toHaveBeenCalledWith('class-1', { scoresOnPaper: false });
+    expect(updateClass).toHaveBeenCalledWith('class-2', { scoresOnPaper: true });
+    expect(updateClass).not.toHaveBeenCalledWith('class-1', { scoresOnPaper: true });
+  });
+
   it('drops a judge scoring choice made for the judge that was picked before', async () => {
     renderDraft();
     await act(() => latest.setJudgeOnPaper(true));

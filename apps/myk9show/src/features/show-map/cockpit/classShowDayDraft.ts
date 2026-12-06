@@ -85,3 +85,25 @@ export function classesWithDraftJudge(
 ): SecretaryCockpitClass[] {
   return classes.map(cls => (cls.id === classId ? { ...cls, judgeId } : cls));
 }
+
+/**
+ * Where each class ends up scored once the draft is saved: the judge's choice for each of their
+ * classes, then this class's own pick over it (true is paper). One map, so the two picks never
+ * race and a retry after a failure writes the same result.
+ */
+export function resolveScoring({
+  judgeTargets,
+  judgeOnPaper,
+  classId,
+  classOnPaper,
+}: {
+  judgeTargets: readonly string[];
+  judgeOnPaper: boolean | undefined;
+  classId: string;
+  classOnPaper: boolean | undefined;
+}): Map<string, boolean> {
+  const result = new Map<string, boolean>();
+  if (judgeOnPaper !== undefined) for (const id of judgeTargets) result.set(id, judgeOnPaper);
+  if (classOnPaper !== undefined) result.set(classId, classOnPaper);
+  return result;
+}

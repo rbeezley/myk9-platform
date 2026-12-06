@@ -15,15 +15,20 @@ describe('splitGuideIntoBlocks (MYK9-2823)', () => {
   it('makes one block per top-level bullet, with its own sub-items', () => {
     const blocks = splitGuideIntoBlocks(
       guideOf(
-        ['- **A:** one.', '  - sub a', '- **B:** two.', '', '  more B.', '- **C:** three.'].join(
-          '\n'
-        )
+        [
+          '- **Alpha:** one.',
+          '  - sub a',
+          '- **Bravo:** two.',
+          '',
+          '  more B.',
+          '- **Charlie:** three.',
+        ].join('\n')
       )
     );
     expect(blocks.map(b => b.display)).toEqual([
-      '- A: one.\n  - sub a',
-      '- B: two.\n\n  more B.',
-      '- C: three.',
+      '- Alpha: one.\n  - sub a',
+      '- Bravo: two.\n\n  more B.',
+      '- Charlie: three.',
     ]);
     expect(blocks.map(b => b.id)).toEqual(['g#1', 'g#2', 'g#3']);
   });

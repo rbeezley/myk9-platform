@@ -108,7 +108,7 @@ interface QueueRow {
   stripe_checkout_session_id: string | null;
 }
 
-/** The stored alert's first sentence for each not-queued reason. */
+/** What the stored alert says first for each not-queued reason. */
 const NOT_QUEUED_TEXT: Record<DuplicateNotQueuedReason, string> = {
   nothing_charged: 'Nothing was charged on the duplicate yet (a trial), so no refund is owed.',
   missing_charge:
@@ -200,7 +200,10 @@ async function alertNotQueued(
     detail: {
       kind: KIND,
       reason,
-      summary: `${NOT_QUEUED_TEXT[reason]} ${duplicateSubscriptionCancelText(ids)}`,
+      // Two prose values, each under System Health's 240-character cap:
+      // what happened first, then the cancel step (Codex round 2 on #4959).
+      summary: NOT_QUEUED_TEXT[reason],
+      message: duplicateSubscriptionCancelText(ids),
       duplicate_subscription_id: ids.duplicateSubscriptionId,
       kept_subscription_id: ids.keptSubscriptionId,
       stripe_customer_id: ids.customerId,

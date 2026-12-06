@@ -315,11 +315,13 @@ export function duplicateSubscriptionQueuedSummary(ids: DuplicateSubscriptionIds
 }
 
 /**
- * The cancel step in plain text, stored on the alert's detail as `summary` so
- * System Health shows it, not only the email (Codex round 1 on #4959).
+ * The cancel step in plain text, stored on the alert's detail so System Health
+ * shows it, not only the email (Codex round 1 on #4959). System Health cuts
+ * each prose value at 240 characters (alertDetailPlain.ts), so this stays one
+ * short value of its own, never joined to another sentence (Codex round 2).
  */
 export function duplicateSubscriptionCancelText(ids: DuplicateSubscriptionIds): string {
-  return `Customer ${ids.customerId} holds two live premium subscriptions. Keep ${ids.keptSubscriptionId}. Cancel ${ids.duplicateSubscriptionId} in the Stripe dashboard with no prorated refund or credit, or it bills again at renewal.`;
+  return `Cancel ${ids.duplicateSubscriptionId} in the Stripe dashboard with no prorated refund or credit, or it bills again at renewal. Keep ${ids.keptSubscriptionId}.`;
 }
 
 /**

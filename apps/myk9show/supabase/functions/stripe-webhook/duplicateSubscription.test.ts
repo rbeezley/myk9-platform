@@ -6,6 +6,7 @@
 // to subscriptionSync.ts. The SQL half (the per-duplicate unique key) is
 // supabase/tests/myk9_2497_duplicate_subscription_refund_test.sql.
 import { describe, expect, it, vi } from 'vitest';
+import { describeAlertDetail } from '@/features/admin-system-health/alertDetailText';
 import { runAlertAdmin } from '../_shared/alertAdminCore';
 import { instructsManualRefund } from '../_shared/refundAlertCopy';
 import { QUEUE_WRITE_ATTEMPTS, type RefundQueueDeps } from '../_shared/refundRequests';
@@ -194,7 +195,7 @@ describe('queueDuplicateSubscriptions', () => {
       duplicate_subscription_id: 'sub_dup',
       kept_subscription_id: 'sub_kept',
       summary:
-        'Customer cus_1 holds two live premium subscriptions. Keep sub_kept. Cancel sub_dup in the Stripe dashboard with no prorated refund or credit, or it bills again at renewal.',
+        'Cancel sub_dup in the Stripe dashboard with no prorated refund or credit, or it bills again at renewal. Keep sub_kept.',
     });
     expect(instructsManualRefund(h.storedAlerts[0].html)).toBe(false);
   });
@@ -253,7 +254,7 @@ describe('queueDuplicateSubscriptions', () => {
     expect(String(h.storedAlerts[0].detail?.summary)).toContain(
       'Nothing was charged on the duplicate yet (a trial)'
     );
-    expect(String(h.storedAlerts[0].detail?.summary)).toContain('Cancel sub_dup');
+    expect(String(h.storedAlerts[0].detail?.message)).toContain('Cancel sub_dup');
     expect(h.emails).toHaveLength(1);
   });
 
@@ -343,6 +344,42 @@ describe('queueDuplicateSubscriptions', () => {
       status: 'all',
       limit: 100,
       starting_after: 'sub_kept',
+    });
+  });
+
+  describe('what System Health shows, with real-length Stripe ids (Codex round 2 on #4959)', () => {
+    const REAL = {
+      customer: 'cus_QwErTyUiOpAsDf',
+      kept: 'sub_1QwErTyUiOpAsDfGhJkLzXcV',
+      dup: 'sub_1ZxCvBnMqWeRtYuIoPaSdFgH',
+    };
+    const cancelStep = `Cancel ${REAL.dup} in the Stripe dashboard with no prorated refund or credit, or it bills again at renewal. Keep ${REAL.kept}.`;
+
+    async function shown(invoice: FirstInvoice): Promise<string> {
+      const h = harness();
+      const { stripe } = fakeStripe(
+        [
+          { ...KEPT, id: REAL.kept },
+          { ...DUP, id: REAL.dup },
+        ],
+        { in_dup: invoice }
+      );
+      await queueDuplicateSubscriptions({ stripe, queue: h.deps }, REAL.customer, {
+        ...DUP_SESSION,
+        subscription: REAL.dup,
+      });
+      expect(h.storedAlerts).toHaveLength(1);
+      return describeAlertDetail(h.storedAlerts[0].detail ?? null);
+    }
+
+    it.each([
+      ['queued', PAID_DUP],
+      ['nothing charged', { status: 'paid', amount_paid: 0, payment_intent: null }],
+      ['missing charge', { status: 'paid', amount_paid: 499, payment_intent: null }],
+    ] as const)('%s: the whole cancel step, uncut', async (_label, invoice) => {
+      const text = await shown(invoice);
+      expect(text).toContain(cancelStep);
+      expect(text).not.toContain('…');
     });
   });
 });

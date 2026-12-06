@@ -25,18 +25,13 @@ export interface ProximityEntryRow {
 
 /**
  * Entry armband text as `dog_favorites.armband` stores it: the issued label (`12`, `12A`), trimmed,
- * with leading zeros dropped from a plain number. Null for a missing or empty armband.
+ * nothing else, so a favorite and its entry always compare equal. Null for a missing or empty armband.
  * Mirrors `normalizeFavoriteArmband` in the app, so a favorite and an entry always compare equal.
  */
 export function parseEntryArmband(armband: string | number | null | undefined): string | null {
   if (armband === null || armband === undefined) return null;
   const text = String(armband).trim();
-  if (!text) return null;
-  if (/^\d+$/.test(text)) {
-    const digits = text.replace(/^0+/, '');
-    return digits === '' ? null : digits;
-  }
-  return text;
+  return text || null;
 }
 
 /** One row of `entry_queue_places_for_classes`. `place` is 1-based. */

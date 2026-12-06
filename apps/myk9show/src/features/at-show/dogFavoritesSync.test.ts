@@ -139,10 +139,26 @@ describe('suffixed armbands (MYK9-2820)', () => {
   it('keeps 12A as issued, reads old numeric storage as text, and orders 12 before 12A', () => {
     localStorage.setItem(
       buildDogFavoritesKey(SHOW_ID),
-      JSON.stringify([12, '12A', ' 12A ', '007', 0, '', null])
+      JSON.stringify([12, '12A', ' 12A ', '007', '', null])
     );
-    expect(readDogFavoriteArmbands(SHOW_ID)).toEqual(['12', '12A', '7']);
+    expect(readDogFavoriteArmbands(SHOW_ID)).toEqual(['12', '12A', '007']);
     expect(reconcileFavorites(['12A'], ['13', '12'], false).resolved).toEqual(['12', '12A', '13']);
+  });
+
+  it('uses one key for a zero-padded armband: toggle, storage and server agree (007)', async () => {
+    authState.user = { id: USER_ID };
+    const { result } = renderFavorites();
+
+    act(() => result.current.toggleFavoriteArmband(' 007 '));
+
+    await waitFor(() => expect(result.current.favoriteArmbands.has('007')).toBe(true));
+    expect(readDogFavoriteArmbands(SHOW_ID, USER_ID)).toEqual(['007']);
+    await waitFor(() =>
+      expect(supabaseCalls).toContainEqual({
+        op: 'upsert',
+        args: [{ user_id: USER_ID, show_id: SHOW_ID, armband: '007' }],
+      })
+    );
   });
 
   it('mirrors a suffixed favorite to the server and groups server rows by show', async () => {

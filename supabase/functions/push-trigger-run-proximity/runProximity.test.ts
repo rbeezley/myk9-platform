@@ -61,15 +61,14 @@ describe('pendingFromPlaces', () => {
 });
 
 describe('parseEntryArmband', () => {
-  it('keeps the armband as issued, dropping only leading zeros', () => {
+  it('keeps the armband as issued, trimmed', () => {
     expect(parseEntryArmband('12')).toBe('12');
-    expect(parseEntryArmband(' 007 ')).toBe('7');
+    expect(parseEntryArmband(' 007 ')).toBe('007');
     expect(parseEntryArmband('12A')).toBe('12A');
     expect(parseEntryArmband(' 12a ')).toBe('12a');
     expect(parseEntryArmband(null)).toBeNull();
     expect(parseEntryArmband('')).toBeNull();
     expect(parseEntryArmband('A12')).toBe('A12');
-    expect(parseEntryArmband('0')).toBeNull();
   });
 
   it('keeps the displayed armband text on the pending entry', () => {
@@ -83,7 +82,7 @@ describe('parseEntryArmband', () => {
 
     expect(pending.map(p => [p.armband, p.favoriteArmband])).toEqual([
       ['A12', 'A12'],
-      ['007', '7'],
+      ['007', '007'],
     ]);
   });
 });

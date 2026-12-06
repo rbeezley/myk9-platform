@@ -112,13 +112,13 @@ export function buildStaffDogs(
         dogName: view.callName,
         breed: view.breed,
         handler: view.handler,
-        armband: issuedArmband(view),
+        armband: issuedArmband(view)?.trim() || null,
         entries: [],
       };
       byDog.set(key, dog);
-    } else if (dog.armband == null && issuedArmband(view) != null) {
+    } else if (dog.armband == null && issuedArmband(view)?.trim()) {
       // The first row may have no number while a later entry of the same dog has one.
-      dog.armband = issuedArmband(view);
+      dog.armband = issuedArmband(view)?.trim() || null;
     }
     const pulled = isPulledEntry(re);
     const isMoved = lifecycleOf(re) === 'moved';

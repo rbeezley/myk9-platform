@@ -16762,7 +16762,7 @@ export type Database = {
       show_dogs_limited_view: {
         Args: { p_limit?: number; p_offset?: number; p_show_id: string }
         Returns: {
-          armband: string
+          armband: number
           breed: string
           call_name: string
           check_in_status: string

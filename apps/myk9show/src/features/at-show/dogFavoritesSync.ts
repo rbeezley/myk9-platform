@@ -326,7 +326,9 @@ export function useAtShowDogFavoritesSynced(showId: string | undefined) {
   useDogFavoritesServerSync(showId);
 
   const toggle = useCallback(
-    (armband: string) => {
+    (rawArmband: string) => {
+      const armband = normalizeFavoriteArmband(rawArmband);
+      if (armband === null) return;
       const wasFavorited = favoriteArmbands.has(armband);
       toggleFavoriteArmband(armband);
       if (!userId || !showId) return;

@@ -18,7 +18,6 @@ export function normalizeFavoriteArmband(value: unknown): string | null {
   if (typeof text !== 'string') return null;
   const trimmed = text.trim();
   if (!trimmed) return null;
-  if (/^\d+$/.test(trimmed)) return trimmed.replace(/^0+/, '') || null;
   return trimmed;
 }
 
@@ -136,8 +135,9 @@ export function useAtShowDogFavorites(showId: string | undefined, userId?: strin
   );
 
   const toggleFavoriteArmband = useCallback(
-    (armband: string) => {
-      if (!showId) return;
+    (rawArmband: string) => {
+      const armband = normalizeFavoriteArmband(rawArmband);
+      if (!showId || armband === null) return;
 
       const next = new Set(readDogFavoriteArmbands(showId, userId));
       if (next.has(armband)) next.delete(armband);

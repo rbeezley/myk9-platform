@@ -13,7 +13,7 @@ ALTER TABLE public.dog_favorites
 
 ALTER TABLE public.dog_favorites
   ADD CONSTRAINT dog_favorites_armband_check
-  CHECK (armband = btrim(armband) AND armband <> '' AND armband <> '0');
+  CHECK (armband = btrim(armband) AND armband <> '');
 
 COMMENT ON COLUMN public.dog_favorites.armband IS
-  'Armband as issued (12, 12A), trimmed. Matches entries.armband text; a plain number has no leading zeros.';
+  'Armband as issued (12, 12A), trimmed, otherwise exactly entries.armband text.';

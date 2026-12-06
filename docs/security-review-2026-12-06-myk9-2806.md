@@ -6,7 +6,7 @@
 
 ## Scope
 
-Migration `20261206043700_myk9_2806_desk_refund_one_class.sql` (a new `show_payments.for_entry_id` column, `private.record_enrollment_payment_core` with `p_for_entry_id`, `private.enrollment_payment_answer` with the form's total, and the new `public.record_entry_desk_refund`), and the Pulls desk row that calls it.
+Migration `20261206052900_myk9_2806_desk_refund_one_class.sql` (a new `show_payments.for_entry_id` column, `private.record_enrollment_payment_core` with `p_for_entry_id`, `private.enrollment_payment_answer` with the form's total, and the new `public.record_entry_desk_refund`), and the Pulls desk row that calls it.
 
 ## Findings
 

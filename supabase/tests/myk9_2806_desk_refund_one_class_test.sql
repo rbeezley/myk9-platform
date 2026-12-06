@@ -1,5 +1,5 @@
 -- MYK9-2806: Pulls records a desk refund for ONE check or cash class.
--- Behavioural contract for 20261206043700_myk9_2806_desk_refund_one_class.sql.
+-- Behavioural contract for 20261206052900_myk9_2806_desk_refund_one_class.sql.
 --
 -- Fixture: forms of two $30 check classes, paid in full at the desk; one class removed.
 -- Asserts:

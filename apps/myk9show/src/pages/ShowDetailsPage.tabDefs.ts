@@ -17,15 +17,7 @@
  * `view_public_entry_results` so unreleased placements never arrive (MYK9-419).
  */
 
-import {
-  LayoutDashboard,
-  Trophy,
-  ListChecks,
-  ClipboardList,
-  Medal,
-  FileText,
-  Info,
-} from 'lucide-react';
+import { LayoutDashboard, ClipboardList, Medal, FileText, Info } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import {
   EXHIBITOR_SHOW_TABS,
@@ -70,11 +62,9 @@ const SHOW_TAB_ICONS: Record<ShowTabId, LucideIcon> = {
 };
 
 const EXHIBITOR_TAB_ICONS: Record<ExhibitorTabId, LucideIcon> = {
-  overview: LayoutDashboard,
-  trials: Trophy,
   'my-entries': ClipboardList,
-  classes: ListChecks,
   results: Medal,
+  details: Info,
 };
 
 /**
@@ -89,8 +79,6 @@ export function allowedExhibitorTabIds(isAuthenticated: boolean): ExhibitorTabId
 
 export interface ShowDetailTabDefsInput {
   isAuthenticated: boolean;
-  trialCount: number;
-  classCount: number;
   submittedEntryHistoryCount: number;
   submittedEntryProjectionIsReady: boolean;
   /** `undefined` while the results read is unresolved — the badge is omitted. */
@@ -102,8 +90,6 @@ export function buildShowDetailTabDefs(input: ShowDetailTabDefsInput): PrimaryTa
     (tab): PrimaryTabDef => {
       const base = { id: tab.id, label: tab.label, icon: EXHIBITOR_TAB_ICONS[tab.id] };
       switch (tab.id) {
-        case 'trials':
-          return { ...base, count: input.trialCount };
         case 'my-entries':
           return {
             ...base,
@@ -111,8 +97,6 @@ export function buildShowDetailTabDefs(input: ShowDetailTabDefsInput): PrimaryTa
               ? { count: input.submittedEntryHistoryCount }
               : {}),
           };
-        case 'classes':
-          return { ...base, count: input.classCount };
         case 'results':
           return {
             ...base,

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  EXHIBITOR_RETIRED_TAB_TARGETS,
   EXHIBITOR_SHOW_TABS,
   LEGACY_SHOW_TAB_PARAM_REDIRECTS,
   MANAGER_SHOW_TABS,
@@ -15,14 +16,12 @@ import {
 } from '@/pages/ShowDetailsPage.tabDefs';
 
 /**
- * Phase 1a of docs/plan-one-show-page.md: one audience-annotated tab list drives
- * both strips and the route guard, and every role keeps exactly the tabs it has
- * today.
+ * Phases 1a and 1b of docs/plan-one-show-page.md: one audience-annotated tab list
+ * drives both strips and the route guard; the exhibitor's strip is My Entries,
+ * Results and Details.
  */
 const tabInput = {
   isAuthenticated: true,
-  trialCount: 1,
-  classCount: 2,
   submittedEntryHistoryCount: 3,
   submittedEntryProjectionIsReady: true,
   resultsCount: 4,
@@ -33,24 +32,12 @@ describe('SHOW_TABS audience', () => {
     for (const tab of SHOW_TABS) expect(['manager', 'exhibitor']).toContain(tab.audience);
   });
 
-  it('the exhibitor sees Overview, Trials, My Entries, Classes, Results and no manager tab', () => {
+  it('the exhibitor sees My Entries, Results, Details and no manager tab', () => {
     const tabs = buildShowDetailTabDefs(tabInput);
-    expect(tabs.map(tab => tab.label)).toEqual([
-      'Overview',
-      'Trials',
-      'My Entries',
-      'Classes',
-      'Results',
-    ]);
-    expect(tabs.map(tab => tab.id)).toEqual([
-      'overview',
-      'trials',
-      'my-entries',
-      'classes',
-      'results',
-    ]);
+    expect(tabs.map(tab => tab.label)).toEqual(['My Entries', 'Results', 'Details']);
+    expect(tabs.map(tab => tab.id)).toEqual(['my-entries', 'results', 'details']);
     expect(tabs.map(tab => tab.label)).not.toEqual(
-      expect.arrayContaining(['Show Desk', 'Entry Forms', 'Finish', 'Reports', 'Details'])
+      expect.arrayContaining(['Show Desk', 'Entry Forms', 'Finish', 'Reports'])
     );
   });
 
@@ -65,14 +52,16 @@ describe('SHOW_TABS audience', () => {
   });
 
   it('a signed-out visitor is not offered My Entries', () => {
-    expect(allowedExhibitorTabIds(false)).toEqual(['overview', 'trials', 'classes', 'results']);
-    expect(allowedExhibitorTabIds(true)).toEqual([
-      'overview',
-      'trials',
-      'my-entries',
-      'classes',
-      'results',
-    ]);
+    expect(allowedExhibitorTabIds(false)).toEqual(['results', 'details']);
+    expect(allowedExhibitorTabIds(true)).toEqual(['my-entries', 'results', 'details']);
+  });
+
+  it('the retired Overview, Trials and Classes ids land on Details, Classes on its anchor', () => {
+    expect(EXHIBITOR_RETIRED_TAB_TARGETS).toEqual({
+      overview: { tab: 'details' },
+      trials: { tab: 'details', hash: '#trials' },
+      classes: { tab: 'details', hash: '#classes' },
+    });
   });
 
   it('both strips come from the one list', () => {

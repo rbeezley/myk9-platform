@@ -69,7 +69,7 @@ export function MyEntriesTab({
         description="You haven't entered any classes in this show yet."
         action={{
           label: 'Browse Classes',
-          onClick: () => navigate(`/shows/${showId}?tab=classes`),
+          onClick: () => navigate(`/shows/${showId}?tab=details#classes`),
         }}
       />
     );
@@ -113,7 +113,7 @@ export function MyEntriesTab({
         <Button
           variant="outline"
           size="sm"
-          onClick={() => navigate(`/shows/${showId}?tab=classes`)}
+          onClick={() => navigate(`/shows/${showId}?tab=details#classes`)}
           className="mt-4 gap-1.5 sm:mt-0 sm:shrink-0"
         >
           <ListChecks className="h-4 w-4" />

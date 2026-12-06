@@ -103,7 +103,7 @@ These supersede part of decisions 1 and 4 above.
 
 0. **Done (2026-12-05 local walk).** Findings under "Phase 0 findings". Run `pnpm qa:inflight` on the paths before each phase.
    1a. **One tab list per audience, route guard, admission.** Extend `SHOW_TABS` with an audience per tab; `ShowManagementSectionRoute` admits the audience each section names; admission resolves before the path, and `/results` keeps the public page for a signed-out visitor; exhibitor `?tab=` redirects; exhibitor strip and ids come from the one list. No content moves: Overview, Trials and Classes stay where they are until 1b. One PR.
-   1b. **Fold the content into Details.** Fold Overview and Classes into Details with the facts `TrialsTab` alone shows; delete `TrialsTab` and the dead manager branches. One PR, after 1a.
+   1b. **(Built as MYK9-2819; the exhibitor's Details is the Overview content, a linked Trials list with the facts only `TrialsTab` showed, and the Classes list at `#classes`. The fee strip stays above the tabs, as decision 3 says; trials are one flat list, not grouped by day.)** **Fold the content into Details.** Fold Overview and Classes into Details with the facts `TrialsTab` alone shows; delete `TrialsTab` and the dead manager branches. One PR, after 1a.
 1. **One header.** `ShowHeader` takes role slots; the exhibitor view stops using `DetailHero`.
 2. **Delete** `ShowExhibitorView` and `ShowDetailTabs`, once grep (code and `*.md`) and typecheck prove nothing else uses them.
 

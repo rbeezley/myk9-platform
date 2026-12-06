@@ -1,5 +1,5 @@
 import React from 'react';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { PageShell } from '@/components/common/PageShell';
 import { PageHeader } from '@/components/common/PageHeader';
@@ -68,6 +68,14 @@ export function ShowExhibitorView({
   heroViewer = 'public',
 }: ShowExhibitorViewProps) {
   const hasClasses = tabs.classes.length > 0;
+  const navigate = useNavigate();
+  const { search } = useLocation();
+  // "See classes" opens Details at its Classes section (phase 1b: Classes is no longer a tab).
+  const seeClasses = () => {
+    const params = new URLSearchParams(search);
+    params.set('tab', 'details');
+    navigate({ search: `?${params.toString()}`, hash: '#classes' }, { replace: true });
+  };
 
   return (
     <PageShell>
@@ -95,14 +103,14 @@ export function ShowExhibitorView({
           <div className="flex flex-wrap items-center justify-end gap-3">
             {/* INTENT: let an exhibitor confirm their dog fits the offered
                 classes/levels BEFORE committing to registration. Deep-links
-                the existing Classes tab — no new eligibility surface
+                the Classes section of Details — no new eligibility surface
                 (UX-P2-04). */}
             {hasClasses && (
               <Button
                 variant="outline"
                 size="sm"
                 className="min-h-[44px] sm:min-h-8"
-                onClick={() => tabs.onTabChange('classes')}
+                onClick={seeClasses}
               >
                 See classes
               </Button>

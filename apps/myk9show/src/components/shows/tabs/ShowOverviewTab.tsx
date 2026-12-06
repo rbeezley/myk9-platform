@@ -25,6 +25,8 @@ interface ShowOverviewTabProps {
   /** Manager-only, and only once entries have loaded; see `CompactScheduleTimeline`. */
   entryBreakdownByClassId?: ReadonlyMap<string, ClassEntryBreakdown> | undefined;
   onViewClasses?: () => void;
+  /** The exhibitor's Details tab lists every class itself, so the summary card would repeat it. */
+  omitClassesSummary?: boolean;
 }
 
 export function ShowOverviewTab({
@@ -35,6 +37,7 @@ export function ShowOverviewTab({
   classes,
   entryBreakdownByClassId,
   onViewClasses,
+  omitClassesSummary = false,
 }: ShowOverviewTabProps) {
   const shareData = useMemo(
     () => ({
@@ -45,7 +48,7 @@ export function ShowOverviewTab({
     [show.id, show.name, show.organization, show.location, show.clubName]
   );
   const classSummary = summarizeShowClasses(classes ?? []);
-  const hasClasses = classSummary.totalClasses > 0;
+  const hasClasses = !omitClassesSummary && classSummary.totalClasses > 0;
   const visibleClassLabels = [...classSummary.elementLabels, ...classSummary.levelLabels].slice(
     0,
     6

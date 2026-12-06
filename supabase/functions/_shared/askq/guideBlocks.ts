@@ -25,6 +25,7 @@ const WATCH_LINE_RE = /^\s*>\s*\*\*Watch[^*]*\*\*/;
 const HEADING_RE = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/;
 const RULE_RE = /^\s{0,3}([-*_])(\s*\1){2,}\s*$/;
 const LIST_ITEM_RE = /^(\s*)([-*+]|\d{1,3}[.)])\s+(.*)$/;
+const TASK_LABEL_RE = /^\*\*[^*]{2,80}:\*\*/;
 const TABLE_SEPARATOR_RE = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
 
 // Single-delimiter emphasis only where it wraps text at word boundaries, so snake_case survives.
@@ -94,6 +95,10 @@ function listItemRanges(lines: string[], start: number, end: number): Array<[num
     const item = LIST_ITEM_RE.exec(lines[n]);
     if (item && item[1].length === first[1].length && !/^\d/.test(item[2])) starts.push(n);
   }
+  // Only a list of labelled tasks ("- **Do this:** ...") is independent items. A policy or
+  // checklist list (refund exceptions, onboarding steps) is one answer and must print whole.
+  const labelled = starts.every(n => TASK_LABEL_RE.test(LIST_ITEM_RE.exec(lines[n])![3]));
+  if (!labelled || starts.length < 2) return [[start, end]];
   return starts.map((from, k): [number, number] => [from, (starts[k + 1] ?? end + 1) - 1]);
 }
 

@@ -22,8 +22,8 @@ fs.readdirSync = function readdirSyncWithPreflight(
   ...args: Parameters<typeof fs.readdirSync>
 ): ReturnType<typeof fs.readdirSync> {
   if (!checked && isMigrationsDir(args[0])) {
-    checked = true;
     assertNoUntrackedMigrations(migrationsDir);
+    checked = true;
   }
   return originalReaddirSync.apply(fs, args);
 } as typeof fs.readdirSync;

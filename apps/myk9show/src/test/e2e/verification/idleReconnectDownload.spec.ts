@@ -33,11 +33,11 @@ async function storedVersion(page: Parameters<typeof replica>[0], entryId: strin
   return (stored as { serverVersion?: number } | null)?.serverVersion ?? null;
 }
 
-// The stored record's `data` is the raw server row (snake_case), like `result_status` in the
-// conflict spec's localResult; `runOrder` is the mapped entity (ReplicatedEntriesTable.mapper).
+// The stored record's `data` is the mapped entity (camelCase `runOrder`; the proof run showed no
+// `run_order` key), unlike the snake_case `result_status` that also appears there.
 async function storedRunOrder(page: Parameters<typeof replica>[0], entryId: string) {
   const { row: stored } = await replica(page, entryId);
-  return (stored?.data as { run_order?: number } | undefined)?.run_order ?? null;
+  return (stored?.data as { runOrder?: number } | undefined)?.runOrder ?? null;
 }
 
 test.describe('idle device reconnect download', () => {

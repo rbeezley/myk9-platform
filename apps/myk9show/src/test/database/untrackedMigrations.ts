@@ -45,17 +45,3 @@ export function assertNoUntrackedMigrations(dir: string = MIGRATIONS_DIR): void 
     throw new Error(untrackedMigrationMessage(untracked));
   }
 }
-
-const MIGRATIONS_PATH = /supabase\/migrations|supabase['"`]\s*,\s*['"`]migrations/;
-const MIGRATION_HELPER_IMPORT =
-  /from\s+['"][^'"]*(migrationTextScanners|blanketRevokeInDoBlock)['"]/;
-
-/**
- * True when a test file's CODE (comments stripped) names the migrations path or
- * imports a shared scanner that does. A comment or an unrelated test that only
- * says "migrations" (a store migration, say) does not count.
- */
-export function readsMigrationsDirectory(source: string): boolean {
-  const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-  return MIGRATIONS_PATH.test(code) || MIGRATION_HELPER_IMPORT.test(code);
-}

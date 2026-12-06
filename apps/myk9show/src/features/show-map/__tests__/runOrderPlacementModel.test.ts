@@ -270,3 +270,48 @@ describe('Completed labels', () => {
     expect(notes(entries)).toEqual({ ran: null, done: null, pull: 'Pulled', abs: null });
   });
 });
+
+// MYK9-2783: a Pending (not yet approved) dog is not in line on Show Desk, so no preset and no
+// hand move may give it a new run number. It keeps the number it holds.
+describe('a Pending dog is never renumbered (MYK9-2783)', () => {
+  const entries = [e('p', '5', 1, { entryStatus: 'pending' }), e('a', '30', 2), e('b', '10', 3)];
+
+  it('is in no placement list, and its number counts toward the base', () => {
+    const model = modelOf(entries);
+    expect(model.waiting.map(r => r.id)).toEqual(['a', 'b']);
+    expect(model.inRing).toEqual([]);
+    expect(model.finished).toEqual([]);
+    expect(model.baseRunOrder).toBe(1);
+  });
+
+  it.each(['pending', 'submitted', 'draft', 'paid', 'promotion-expired'])(
+    'armband-asc with a %s dog writes only the waiting dogs',
+    entryStatus => {
+      const rows = [e('p', '1', 1, { entryStatus }), entries[1]!, entries[2]!];
+      const moves = planPresetPlacement(modelOf(rows), 'armband-asc');
+      expect(writes(moves)).toEqual({ b: 2, a: 3 });
+      expect(moves.map(m => m.id)).not.toContain('p');
+    }
+  );
+
+  it('armband-desc and random never write it', () => {
+    for (const kind of ['armband-desc', 'random'] as const) {
+      const moves = planPresetPlacement(modelOf(entries), kind);
+      expect(moves.map(m => m.id)).not.toContain('p');
+    }
+  });
+
+  it('a hand move leaves it alone and the panel does not list it', () => {
+    const moves = movePlacement(modelOf(entries), 'b', 1);
+    expect(moves.map(m => m.id)).not.toContain('p');
+    const sections = buildHandPlacementSections(buildClassPlacement(entries, []));
+    expect(sections.waiting.map(r => r.id)).toEqual(['a', 'b']);
+    expect(sections.inRing).toEqual([]);
+    expect(sections.completed).toEqual([]);
+  });
+
+  it('a Pending dog the queue would otherwise call in the ring is not in the ring', () => {
+    const rows = [e('p', '5', 1, { entryStatus: 'pending', isInRing: true }), entries[1]!];
+    expect(modelOf(rows).inRing).toEqual([]);
+  });
+});

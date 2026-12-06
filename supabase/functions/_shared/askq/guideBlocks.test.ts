@@ -11,6 +11,43 @@ const guideOf = (content: string): AskQGuideAsset => ({
   content,
 });
 
+describe('splitGuideIntoBlocks (MYK9-2823)', () => {
+  it('makes one block per top-level bullet, with its own sub-items', () => {
+    const blocks = splitGuideIntoBlocks(
+      guideOf(
+        ['- **A:** one.', '  - sub a', '- **B:** two.', '', '  more B.', '- **C:** three.'].join(
+          '\n'
+        )
+      )
+    );
+    expect(blocks.map(b => b.display)).toEqual([
+      '- A: one.\n  - sub a',
+      '- B: two.\n\n  more B.',
+      '- C: three.',
+    ]);
+    expect(blocks.map(b => b.id)).toEqual(['g#1', 'g#2', 'g#3']);
+  });
+
+  it('keeps a numbered list whole: its steps are one procedure', () => {
+    const blocks = splitGuideIntoBlocks(guideOf('1. One\n2. Two\n3. Three'));
+    expect(blocks.map(b => b.display)).toEqual(['1. One\n2. Two\n3. Three']);
+  });
+
+  it('answers "how do i put another trial into an existing show" with Add trial alone', () => {
+    const guide = ASKQ_GUIDES.find(g => g.id === 'secretary-guide')!;
+    const hit = getGuideBlocks(guide).filter(b => b.display.includes('Add trial'));
+    const answer = hit.find(b =>
+      b.display.startsWith('- Add a trial to a show that already exists')
+    )!;
+    expect(answer.display).toBe(
+      '- Add a trial to a show that already exists: open the show, then Actions → Add trial (Actions is in the top bar).'
+    );
+    for (const other of ['Judge Qualifications', 'Delete trial', 'Assign judge (1 of 2)']) {
+      expect(answer.display).not.toContain(other);
+    }
+  });
+});
+
 describe('splitGuideIntoBlocks', () => {
   it('keeps a whole list, nested items and a blank line between items, as one block', () => {
     const blocks = splitGuideIntoBlocks(

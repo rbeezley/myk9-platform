@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertCircle, ChevronDown, ChevronUp, Info } from 'lucide-react';
 import type { AttentionItem } from '@/hooks/useMyShows';
+import { ReviewEntriesChoice } from './ReviewEntriesChoice';
 
 interface AttentionNeededStripProps {
   items: AttentionItem[];
@@ -32,17 +33,39 @@ function persistOpen(open: boolean) {
 }
 
 export function AttentionNeededStrip({
-  items,
+  items: liveItems,
   countFailed = false,
   scopeLabel = 'across your shows',
 }: AttentionNeededStripProps) {
   const contentId = useId();
+  // A review card stays for the whole visit, even once its count reads zero or the list is
+  // re-read: deciding the last form must not unmount the card under an Undo or an email preview
+  // (MYK9-2833). Adjusted while rendering; the dashboard drops it on its next visit.
+  const [pinned, setPinned] = useState<ReadonlyMap<string, AttentionItem>>(new Map());
+  const liveReview = liveItems.filter(item => item.choice === 'review-entries');
+  if (liveReview.some(item => !pinned.has(item.showId))) {
+    setPinned(
+      new Map([
+        ...pinned,
+        ...liveReview
+          .filter(item => !pinned.has(item.showId))
+          .map(item => [item.showId, item] as const),
+      ])
+    );
+  }
+  const liveIds = new Set(liveItems.map(item => item.showId + (item.choice ?? item.text)));
+  const items = [
+    ...liveItems,
+    ...[...pinned.values()].filter(item => !liveIds.has(item.showId + (item.choice ?? item.text))),
+  ];
   const [open, setOpen] = useState(() => getInitialOpen(items.length));
 
   if (items.length === 0 && !countFailed) return null;
 
-  const itemLabel = items.length === 1 ? 'item' : 'items';
-  const visibleCount = countFailed ? '\u2014' : String(items.length);
+  // Only what is still outstanding counts: a retained review card that has been answered does not.
+  const outstanding = liveItems.length;
+  const itemLabel = outstanding === 1 ? 'item' : 'items';
+  const visibleCount = countFailed ? '\u2014' : String(outstanding);
   const toggleLabel = `${open ? 'Hide' : 'Show'} ${visibleCount} attention ${itemLabel}`;
 
   function toggleOpen() {
@@ -82,29 +105,44 @@ export function AttentionNeededStrip({
         hidden={!open}
         className={`${open ? 'flex' : 'hidden'} flex-col divide-y divide-border`}
       >
-        {items.map(item => (
-          <Link
-            key={`${item.showId}-${item.text}`}
-            to={item.href}
-            className="flex items-center gap-3 px-4 py-3 hover:bg-muted/40 transition-colors"
-          >
-            {item.kind === 'urgent' ? (
-              <AlertCircle className="h-4 w-4 text-destructive shrink-0" />
-            ) : (
-              <Info className="h-4 w-4 text-muted-foreground shrink-0" />
-            )}
-            <div className="flex-1 min-w-0">
-              <p
-                className={`text-sm font-medium ${item.kind === 'urgent' ? 'text-destructive' : 'text-foreground'}`}
-              >
-                {item.text}
-              </p>
-              {item.showName && (
-                <p className="text-xs text-muted-foreground truncate">{item.showName}</p>
+        {items.map(item => {
+          const row = (
+            <Link
+              key={`${item.showId}-${item.text}`}
+              to={item.href}
+              className="flex items-center gap-3 px-4 py-3 hover:bg-muted/40 transition-colors"
+            >
+              {item.kind === 'urgent' ? (
+                <AlertCircle className="h-4 w-4 text-destructive shrink-0" />
+              ) : (
+                <Info className="h-4 w-4 text-muted-foreground shrink-0" />
               )}
-            </div>
-          </Link>
-        ))}
+              <div className="flex-1 min-w-0">
+                <p
+                  className={`text-sm font-medium ${item.kind === 'urgent' ? 'text-destructive' : 'text-foreground'}`}
+                >
+                  {item.text}
+                </p>
+                {item.showName && (
+                  <p className="text-xs text-muted-foreground truncate">{item.showName}</p>
+                )}
+              </div>
+            </Link>
+          );
+          return item.choice === 'review-entries' ? (
+            <ReviewEntriesChoice
+              // Not the text: it carries the count, and a count change must not remount the card
+              // (and drop an open decision-email preview).
+              key={`${item.showId}-review-entries`}
+              showId={item.showId}
+              showName={item.showName ?? 'this show'}
+              live={liveIds.has(item.showId + (item.choice ?? item.text))}
+              fallback={row}
+            />
+          ) : (
+            row
+          );
+        })}
       </div>
     </div>
   );

@@ -39,14 +39,17 @@ export function ClassResultsTable({
   const tiedFor = useMemo(
     () =>
       unresolvedTieRanks(
-        row.entries.map(entry => ({
+        // `tieEntries` holds the whole ranked class, including a dog pulled after it ran.
+        row.tieEntries.map(entry => ({
           id: entry.entryId,
           placement: entry.placement,
           placementTie: entry.placementTie,
-          scoreKey: `${entry.faults ?? ''}|${entry.pointsEarned ?? ''}|${entry.timeSeconds ?? ''}`,
+          faults: entry.faults,
+          points: entry.pointsEarned,
+          time: entry.timeSeconds,
         }))
       ),
-    [row.entries]
+    [row.tieEntries]
   );
   if (row.entries.length === 0) {
     return (

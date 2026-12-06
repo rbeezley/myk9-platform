@@ -11,15 +11,20 @@ export interface TieCandidate {
   placement: number | null | undefined;
   /** The entry's `placement_tie`; only `'unresolved'` owes a coin flip. */
   placementTie: string | null | undefined;
-  /** Equal for dogs that finished identically (score and time), so separate ties stay separate. */
-  scoreKey: string;
+  /** Faults at an ordinary show: the ranking score there. */
+  faults: number | null | undefined;
+  /** Points at nationals: the ranking score there (null or 0 elsewhere). */
+  points: number | null | undefined;
+  /** Search time in seconds. */
+  time: number | null | undefined;
 }
 
 /** English ordinal: 1st, 2nd, 3rd, 4th, 11th, 21st. */
 export function ordinalPlace(n: number): string {
   const rem100 = n % 100;
   if (rem100 >= 11 && rem100 <= 13) return `${n}th`;
-  const suffix = { 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] ?? 'th';
+  const last = n % 10;
+  const suffix = last === 1 ? 'st' : last === 2 ? 'nd' : last === 3 ? 'rd' : 'th';
   return `${n}${suffix}`;
 }
 
@@ -29,22 +34,43 @@ export function unresolvedTieLabel(rank: number): string {
 }
 
 /**
+ * Two dogs are in one unresolved tie when they ran the same time and share the score the show
+ * ranks by: faults at an ordinary show, points at nationals. Callers here do not always know which
+ * kind of show it is, so either match joins them; points count only when non-zero, so an ordinary
+ * show (no points) never joins on them.
+ */
+function sameTie(a: TieCandidate, b: TieCandidate): boolean {
+  if ((a.time ?? null) !== (b.time ?? null)) return false;
+  if ((a.faults ?? null) === (b.faults ?? null) && a.faults != null) return true;
+  return a.points != null && a.points !== 0 && a.points === b.points;
+}
+
+/**
  * The rank each unresolved-tie dog is tied for (the best placement its tie group holds), keyed by
  * entry id. A dog that is not in an unresolved tie has no entry, so its normal placement shows.
- * A recorded flip drops `unresolved`, which is what brings the decided placements back.
+ * A recorded flip drops `unresolved`, which is what brings the decided placements back. Pass every
+ * ranked dog of the class, including one pulled after it ran: the server keeps its placement.
  */
 export function unresolvedTieRanks(entries: readonly TieCandidate[]): Map<string, number> {
-  const best = new Map<string, number>();
   const tied = entries.filter(e => e.placementTie === 'unresolved');
-  for (const e of tied) {
-    if (e.placement == null || e.placement <= 0) continue;
-    const current = best.get(e.scoreKey);
-    if (current === undefined || e.placement < current) best.set(e.scoreKey, e.placement);
+  const group = tied.map((_, i) => i);
+  const find = (i: number): number => (group[i] === i ? i : (group[i] = find(group[i]!)));
+  for (let i = 0; i < tied.length; i++) {
+    for (let j = i + 1; j < tied.length; j++) {
+      if (sameTie(tied[i]!, tied[j]!)) group[find(j)] = find(i);
+    }
   }
+  const best = new Map<number, number>();
+  tied.forEach((e, i) => {
+    if (e.placement == null || e.placement <= 0) return;
+    const root = find(i);
+    const current = best.get(root);
+    if (current === undefined || e.placement < current) best.set(root, e.placement);
+  });
   const ranks = new Map<string, number>();
-  for (const e of tied) {
-    const rank = best.get(e.scoreKey);
+  tied.forEach((e, i) => {
+    const rank = best.get(find(i));
     if (rank !== undefined) ranks.set(e.id, rank);
-  }
+  });
   return ranks;
 }

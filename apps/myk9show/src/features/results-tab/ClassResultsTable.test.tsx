@@ -35,7 +35,7 @@ const dog = (n: number, fields: Partial<ResultsEntryRow> = {}): ResultsEntryRow 
 });
 
 const classRow = (id: string, entries: ResultsEntryRow[]) =>
-  fromPartial<ResultsClassRow>({ id, entries });
+  fromPartial<ResultsClassRow>({ id, entries, tieEntries: entries });
 
 beforeEach(() => {
   scope.value = { status: 'resolved', canOperate: true };
@@ -109,15 +109,37 @@ describe('ClassResultsTable Fix link', () => {
   });
 });
 
+const tiedRow = (id: string, entries: ResultsEntryRow[]) =>
+  fromPartial<ResultsClassRow>({ id, entries, tieEntries: entries });
+
 describe('ClassResultsTable unresolved ribbon tie (MYK9-2803)', () => {
   it('shows tied dogs as tied for 1st until the flip is recorded', () => {
     render(
       <ClassResultsTable
         showId="show-1"
-        row={classRow('class-tie', [
+        row={tiedRow('class-tie', [
           dog(1, { placement: 1, placementTie: 'unresolved' }),
           dog(2, { placement: 2, placementTie: 'unresolved' }),
         ])}
+      />
+    );
+    expect(screen.getAllByText('Tied for 1st · coin flip needed')).toHaveLength(2);
+  });
+
+  it('ranks the tie from the whole class, so a dog pulled after it ran still counts', () => {
+    const pulled = dog(3, { placement: 1, placementTie: 'unresolved' });
+    const shown = [
+      dog(1, { placement: 2, placementTie: 'unresolved' }),
+      dog(2, { placement: 3, placementTie: 'unresolved' }),
+    ];
+    render(
+      <ClassResultsTable
+        showId="show-1"
+        row={fromPartial<ResultsClassRow>({
+          id: 'class-pulled',
+          entries: shown,
+          tieEntries: [pulled, ...shown],
+        })}
       />
     );
     expect(screen.getAllByText('Tied for 1st · coin flip needed')).toHaveLength(2);
@@ -127,7 +149,7 @@ describe('ClassResultsTable unresolved ribbon tie (MYK9-2803)', () => {
     render(
       <ClassResultsTable
         showId="show-1"
-        row={classRow('class-flip', [
+        row={tiedRow('class-flip', [
           dog(1, { placement: 1, placementTiebreak: 1 }),
           dog(2, { placement: 2, placementTiebreak: 2 }),
         ])}

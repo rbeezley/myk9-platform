@@ -13,12 +13,11 @@ describe('unresolvedTieLabel', () => {
 });
 
 describe('unresolvedTieRanks', () => {
-  const dog = (id: string, placement: number | null, tie: string | null, scoreKey: string) => ({
-    id,
-    placement,
-    placementTie: tie,
-    scoreKey,
-  });
+  // `key` is "faults|time" for the ordinary-show cases below.
+  const dog = (id: string, placement: number | null, tie: string | null, key: string) => {
+    const [faults, time] = key.split('|').map(Number);
+    return { id, placement, placementTie: tie, faults, points: null, time };
+  };
 
   it('ranks both dogs of an unresolved tie at the best place they hold', () => {
     const ranks = unresolvedTieRanks([
@@ -33,10 +32,10 @@ describe('unresolvedTieRanks', () => {
 
   it('keeps two separate ties separate', () => {
     const ranks = unresolvedTieRanks([
-      dog('a', 1, 'unresolved', 'x'),
-      dog('b', 2, 'unresolved', 'x'),
-      dog('c', 3, 'unresolved', 'y'),
-      dog('d', 4, 'unresolved', 'y'),
+      dog('a', 1, 'unresolved', '0|45'),
+      dog('b', 2, 'unresolved', '0|45'),
+      dog('c', 3, 'unresolved', '2|45'),
+      dog('d', 4, 'unresolved', '2|45'),
     ]);
     expect([...ranks.values()]).toEqual([1, 1, 3, 3]);
   });
@@ -45,9 +44,22 @@ describe('unresolvedTieRanks', () => {
     expect(unresolvedTieRanks([dog('a', 1, null, '0|45'), dog('b', 2, null, '0|45')]).size).toBe(0);
   });
 
+  it('keeps a nationals tie together when the unused faults differ', () => {
+    const pts = (id: string, placement: number, faults: number) => ({
+      id,
+      placement,
+      placementTie: 'unresolved',
+      faults,
+      points: 120,
+      time: 45,
+    });
+    const ranks = unresolvedTieRanks([pts('a', 1, 0), pts('b', 2, 1)]);
+    expect([...ranks.values()]).toEqual([1, 1]);
+  });
+
   it('ignores a shared tie, which needs no flip', () => {
-    expect(unresolvedTieRanks([dog('a', 5, 'shared', 'k'), dog('b', 5, 'shared', 'k')]).size).toBe(
-      0
-    );
+    expect(
+      unresolvedTieRanks([dog('a', 5, 'shared', '0|50'), dog('b', 5, 'shared', '0|50')]).size
+    ).toBe(0);
   });
 });

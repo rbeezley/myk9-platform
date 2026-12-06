@@ -395,7 +395,9 @@ function markUnresolvedTies(entries: Entry[], rawEntries: readonly ReplicatedEnt
         id: entry.id,
         placement: entry.placement,
         placementTie: re?.placementTie ?? re?.placement_tie,
-        scoreKey: `${entry.faultCount ?? ''}|${re?.points_earned ?? ''}|${entry.searchTime ?? ''}`,
+        faults: entry.faultCount,
+        points: re?.points_earned,
+        time: re?.search_time_seconds ?? re?.searchTimeSeconds,
       };
     })
   );

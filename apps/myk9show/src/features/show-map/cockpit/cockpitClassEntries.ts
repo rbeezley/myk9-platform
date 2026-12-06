@@ -216,7 +216,7 @@ export function classEntriesForClass(
     queue: RunQueueEntry;
     fields: EntryAccountingFields;
     entry: Omit<SecretaryCockpitClassEntry, 'place'>;
-    display: ShowMapEntryDisplay;
+    node: { id: string };
   }[] = [];
   for (const childId of childIds) {
     const node = tree.nodesById[childId];
@@ -240,7 +240,7 @@ export function classEntriesForClass(
     listed.push({
       queue,
       fields,
-      display,
+      node,
       entry: {
         nodeId: node.id,
         queue,
@@ -273,16 +273,27 @@ export function classEntriesForClass(
   const group = (row: (typeof listed)[number]) => Number(row.entry.notRunning != null);
   listed.sort((a, b) => group(a) - group(b) || compareByRunOrder(a.queue, b.queue));
   const queue = listed.map(row => row.queue);
+  // Every ranked dog of the class counts, including one pulled after it ran: the server keeps its
+  // placement, so leaving it out would mis-rank the tie (MYK9-2803).
   const tiedFor = unresolvedTieRanks(
-    listed.map(row => ({
-      id: row.queue.id,
-      placement: storedPlacement(row.display.finalPlacement),
-      placementTie: row.display.placementTie,
-      scoreKey: `${row.display.totalFaults ?? ''}|${row.display.pointsEarned ?? ''}|${row.display.searchTimeSeconds ?? ''}`,
-    }))
+    childIds.flatMap(childId => {
+      const node = tree.nodesById[childId];
+      const display = node?.type === 'entry' ? node.entryDisplay : undefined;
+      if (!node || !display) return [];
+      return [
+        {
+          id: node.id,
+          placement: storedPlacement(display.finalPlacement),
+          placementTie: display.placementTie,
+          faults: display.totalFaults,
+          points: display.pointsEarned,
+          time: display.searchTimeSeconds,
+        },
+      ];
+    })
   );
   return listed.map(row => {
-    const rank = tiedFor.get(row.queue.id);
+    const rank = tiedFor.get(row.node.id);
     const runFacts =
       rank !== undefined && row.entry.runFacts
         ? { ...row.entry.runFacts, tiedFor: rank }

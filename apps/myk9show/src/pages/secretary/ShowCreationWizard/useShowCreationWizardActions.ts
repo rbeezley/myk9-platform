@@ -9,6 +9,7 @@ import {
   nextDisplayOrder,
   wizardStartMinutes,
 } from './newTrialNumbering';
+import { parseExplicitTrialNumber } from '../ReportsPage/dayTrialNumber';
 import { useCallback, useRef } from 'react';
 import { useNavigate, type NavigateFunction } from 'react-router-dom';
 import type { SelfNavigationRef } from '@/components/navigation/UnsavedChangesRouteGuard';
@@ -165,7 +166,7 @@ export function useShowCreationWizardActions({
       const takenNames = new Set(showTrials.flatMap(t => (t.name ? [t.name] : [])));
       const heldNumbers = new Map<string, number[]>();
       for (const t of showTrials) {
-        const held = /^\d+$/.test((t.trialNumber ?? '').trim()) ? Number(t.trialNumber) : 0;
+        const held = parseExplicitTrialNumber(t.trialNumber) ?? 0;
         heldNumbers.set(t.trialDate, [...(heldNumbers.get(t.trialDate) ?? []), held]);
       }
       // A day's trials that hold no number still count, so the new one lands after them all.

@@ -188,8 +188,8 @@ export type ProviderResult = { ok: true; messageId: string | null } | { ok: fals
 
 /**
  * Where a reply to this show's email goes (MYK9-2802), read on the server: the show's
- * secretary_email, else its named secretary. A failed read throws: a send that cannot tell where
- * replies go is retried, not sent with the wrong reply address.
+ * secretary_email, else its named secretary. A failed read never fails the send: it goes out with
+ * no reply-to (a throw part-way could repeat what already went out).
  */
 export async function loadSecretaryEmail(
   supabase: LifecycleEmailSupabaseClient,
@@ -200,7 +200,7 @@ export async function loadSecretaryEmail(
     .select('secretary_email')
     .eq('id', showId)
     .single()) as QueryResult<{ secretary_email: string | null }>;
-  if (error && !data) throw new Error('Failed to load show secretary email');
+  if (error && !data) console.error('secretary_lookup_failed: sending without a reply-to');
   return resolveSecretaryEmail(
     supabase as unknown as SecretaryLookupClient,
     showId,

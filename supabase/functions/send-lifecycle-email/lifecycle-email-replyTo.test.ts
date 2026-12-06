@@ -100,7 +100,7 @@ describe('deliverViaResend and loadSecretaryEmail', () => {
     expect(sentBody(without)).not.toHaveProperty('reply_to');
   });
 
-  it('reads the show secretary email on the server, and throws when the read fails', async () => {
+  it('reads the show secretary email on the server, and sends without a reply-to when the read fails', async () => {
     const client = (result: unknown) =>
       ({
         from: () => ({ select: () => ({ eq: () => ({ single: async () => result }) }) }),
@@ -114,6 +114,6 @@ describe('deliverViaResend and loadSecretaryEmail', () => {
     ).resolves.toBeNull();
     await expect(
       loadSecretaryEmail(client({ data: null, error: { message: 'boom' } }), 's')
-    ).rejects.toThrow('Failed to load show secretary email');
+    ).resolves.toBeNull();
   });
 });

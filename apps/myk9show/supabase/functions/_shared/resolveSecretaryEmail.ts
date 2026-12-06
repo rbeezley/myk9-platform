@@ -4,7 +4,8 @@
 // first-named secretary with a usable address is used, the same pick the premium makes. Nothing
 // found means no reply-to: no guess at a club or admin address.
 //
-// A failed lookup throws, so the send is retried instead of going out with the wrong reply address.
+// A failed lookup never blocks or fails a send: it is logged, and the email goes out with no
+// reply-to (a send that throws part-way would be retried and could repeat what already went out).
 
 import { PLAIN_ADDRESS } from './secretaryReplyTo.ts';
 
@@ -47,12 +48,19 @@ export async function resolveSecretaryEmails(
   }
   if (missing.length === 0) return result;
 
-  const { data, error } = await supabase
-    .from('show_officials')
-    .select('show_id, created_at, people:people!person_id(email, deleted_at)')
-    .in('show_id', missing)
-    .eq('role', 'secretary');
-  if (error) throw new Error('Failed to look up the show secretary');
+  let data: unknown;
+  try {
+    const found = await supabase
+      .from('show_officials')
+      .select('show_id, created_at, people:people!person_id(email, deleted_at)')
+      .in('show_id', missing)
+      .eq('role', 'secretary');
+    if (found.error) throw found.error;
+    data = found.data;
+  } catch {
+    console.error('secretary_lookup_failed: sending without a reply-to');
+    return result;
+  }
 
   const rows = ((data ?? []) as OfficialRow[])
     .slice()

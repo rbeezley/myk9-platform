@@ -72,9 +72,9 @@ describe('resolveSecretaryEmail (MYK9-2802)', () => {
     expect(calls).toEqual(['show_officials']);
   });
 
-  it('throws when the lookup fails, so the send is retried', async () => {
-    await expect(
-      resolveSecretaryEmail(client({ error: { message: 'boom' } }).supabase, 's1', null)
-    ).rejects.toThrow('Failed to look up the show secretary');
+  it('never fails the send when the lookup fails: no reply-to, and the column still wins', async () => {
+    const failing = client({ error: { message: 'boom' } }).supabase;
+    expect(await resolveSecretaryEmail(failing, 's1', null)).toBeNull();
+    expect(await resolveSecretaryEmail(failing, 's1', 'sec@club.org')).toBe('sec@club.org');
   });
 });

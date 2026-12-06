@@ -220,6 +220,7 @@ TEST_FILES=(
   "$TEST_DIR/myk9_2672_online_entry_handler_name_test.sql"
   "$TEST_DIR/myk9_2753_waitlist_handler_name_test.sql"
   "$TEST_DIR/myk9_2632_show_operator_rule_test.sql"
+  "$TEST_DIR/myk9_2789_refuse_unrecordable_desk_money_test.sql"
   "$TEST_DIR/myk9_2790_free_entry_waived_test.sql"
   "$TEST_DIR/myk9_1012_hold_spots_at_pay_test.sql"
   "$TEST_DIR/myk9_1020_judge_day_in_ring_test.sql"

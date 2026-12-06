@@ -204,9 +204,6 @@ export function ClassEntriesTable({
     onRefreshEntries,
     putBackEntries
   );
-  // Classes whose check-in question was put away: held here, so it stays put while the panel moves
-  // between classes (MYK9-2829).
-  const [dismissedCheckIn, setDismissedCheckIn] = useState<ReadonlySet<string>>(new Set());
   const [labelEntryId, setLabelEntryId] = useState<string | null>(null);
   const [handlerEntryId, setHandlerEntryId] = useState<string | null>(null);
   const markAbsent = useMarkEntryAbsent({
@@ -399,8 +396,6 @@ export function ClassEntriesTable({
           classId={rowMenu.classId}
           checkInDeskHref={getCheckInDeskHref({ showId: rowMenu.showId, notCheckedIn: true })}
           checkIn={checkIn}
-          dismissed={dismissedCheckIn}
-          onDismiss={classId => setDismissedCheckIn(current => new Set(current).add(classId))}
         />
       )}
       {canReorder ? (

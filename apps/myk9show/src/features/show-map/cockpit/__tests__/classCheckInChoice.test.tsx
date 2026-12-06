@@ -6,6 +6,7 @@ import { render } from '@/test/utils/testUtils';
 import { ClassEntriesTable } from '../FocusedClassEntries';
 import type { CockpitLifecycle } from '../secretaryCockpitTypes';
 import type { SecretaryCockpitClassEntry } from '../cockpitClassEntries';
+import { useCheckInDismissalStore } from '../checkInDismissalStore';
 import { queueFor } from './queueFixture';
 
 /*
@@ -15,9 +16,15 @@ import { queueFor } from './queueFixture';
  */
 const h = vi.hoisted(() => ({
   write: vi.fn(),
+  read: vi.fn(),
   online: true,
+  // The replica: what each entry holds right now, whatever the screen last showed.
+  stored: new Map<string, string>(),
 }));
-vi.mock('@/services/show-day/checkInStatus', () => ({ updateReplicatedCheckInStatus: h.write }));
+vi.mock('@/services/show-day/checkInStatus', () => ({
+  updateReplicatedCheckInStatus: h.write,
+  readStoredCheckInStatus: h.read,
+}));
 vi.mock('@/hooks/useNetworkStatus', async importOriginal => ({
   ...(await importOriginal<typeof import('@/hooks/useNetworkStatus')>()),
   useIsOnline: () => h.online,
@@ -84,7 +91,13 @@ describe('the check-in question on a class that has not started (MYK9-2829)', ()
   beforeEach(() => {
     vi.clearAllMocks();
     h.online = true;
-    h.write.mockResolvedValue(null);
+    h.stored.clear();
+    useCheckInDismissalStore.getState().reset();
+    h.write.mockImplementation(async (id: string, status: string) => {
+      h.stored.set(id, status);
+      return null;
+    });
+    h.read.mockImplementation(async (id: string) => h.stored.get(id) ?? 'no-status');
   });
 
   it('names the waiting dogs and lists the choices, the recommended one first', () => {
@@ -137,26 +150,19 @@ describe('the check-in question on a class that has not started (MYK9-2829)', ()
     expect(screen.getByRole('button', { name: 'Check in 3 dogs' })).toBeEnabled();
   });
 
-  it('Undo puts back exactly the dogs it checked in, and only those still checked in', async () => {
-    const { rerender } = render(table(waiting));
+  it('Undo puts back only the dogs the replica still holds as checked in', async () => {
+    render(table(waiting));
     await userEvent.click(screen.getByRole('button', { name: 'All 3 are here' }));
     await screen.findByText('3 dogs checked in.');
     h.write.mockClear();
 
-    // The entries re-read: Bella and Ranger are checked in; Juniper has since gone in the ring.
-    rerender(
-      table([
-        checkedIn(bella),
-        checkedIn(ranger),
-        { ...checkedIn(juniper), deskEditable: false, state: 'in-ring' },
-      ])
-    );
+    // The screen has not caught up: it still shows all three as not checked in. In the replica
+    // Juniper has since gone in the ring and another steward set Ranger to Conflict.
+    h.stored.set('e3', 'in-ring');
+    h.stored.set('e2', 'conflict');
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
 
-    expect(h.write.mock.calls).toEqual([
-      ['e1', 'no-status'],
-      ['e2', 'no-status'],
-    ]);
+    expect(h.write.mock.calls).toEqual([['e1', 'no-status']]);
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull());
   });
 
@@ -232,8 +238,9 @@ describe('the check-in question on a class that has not started (MYK9-2829)', ()
     render(table(waiting));
     await userEvent.click(screen.getByRole('button', { name: 'All 3 are here' }));
     await screen.findByText('3 dogs checked in.');
-    h.write.mockImplementation(async (id: string) => {
+    h.write.mockImplementation(async (id: string, status: string) => {
       if (id === 'e2') throw new Error('boom');
+      h.stored.set(id, status);
       return null;
     });
 
@@ -241,7 +248,10 @@ describe('the check-in question on a class that has not started (MYK9-2829)', ()
 
     expect(await screen.findByText('1 dog checked in.')).toBeInTheDocument();
     h.write.mockClear();
-    h.write.mockResolvedValue(null);
+    h.write.mockImplementation(async (id: string, status: string) => {
+      h.stored.set(id, status);
+      return null;
+    });
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     expect(h.write.mock.calls).toEqual([['e2', 'no-status']]);
   });
@@ -297,6 +307,31 @@ describe('the check-in question on a class that has not started (MYK9-2829)', ()
     await userEvent.click(screen.getByRole('button', { name: 'Not now' }));
     rerender(view(waiting, 'class-1', 'in-progress'));
     rerender(view(waiting, 'class-1'));
+    expect(screen.queryByTestId('class-check-in-choice')).toBeNull();
+  });
+
+  it('keeps Undo offered when a dog cannot be read, rather than guessing', async () => {
+    render(table(waiting));
+    await userEvent.click(screen.getByRole('button', { name: 'All 3 are here' }));
+    await screen.findByText('3 dogs checked in.');
+    h.write.mockClear();
+    h.read.mockRejectedValueOnce(new Error('replica busy'));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+
+    expect(h.write.mock.calls).toEqual([
+      ['e2', 'no-status'],
+      ['e3', 'no-status'],
+    ]);
+    expect(await screen.findByText('1 dog checked in.')).toBeInTheDocument();
+  });
+
+  it('"Not now" outlasts the table being rebuilt, as when a completed class is visited', async () => {
+    const first = render(table(waiting));
+    await userEvent.click(screen.getByRole('button', { name: 'Not now' }));
+    first.unmount();
+
+    render(table(waiting));
     expect(screen.queryByTestId('class-check-in-choice')).toBeNull();
   });
 });

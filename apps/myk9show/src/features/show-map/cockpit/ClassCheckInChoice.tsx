@@ -7,6 +7,9 @@ import { useIsOnline } from '@/hooks/useNetworkStatus';
 import { ArmbandBadge } from '@/components/common/ArmbandBadge';
 
 import type { SecretaryCockpitClassEntry } from './cockpitClassEntries';
+import { readStoredCheckInStatus } from '@/services/show-day/checkInStatus';
+
+import { useCheckInDismissalStore } from './checkInDismissalStore';
 import type { ClassCheckIn } from './useClassCheckIn';
 
 const NAMES_SHOWN = 5;
@@ -42,17 +45,14 @@ export function ClassCheckInChoice({
   classId,
   checkInDeskHref,
   checkIn,
-  dismissed,
-  onDismiss,
 }: {
   entries: readonly SecretaryCockpitClassEntry[];
   classId: string;
   checkInDeskHref?: string | undefined;
   checkIn: ClassCheckIn;
-  /** Classes whose question was put away; held by the table, which outlives this card. */
-  dismissed: ReadonlySet<string>;
-  onDismiss: (classId: string) => void;
 }) {
+  const dismissed = useCheckInDismissalStore(state => state.dismissed);
+  const dismiss = useCheckInDismissalStore(state => state.dismiss);
   const isOnline = useIsOnline();
   const [picking, setPicking] = useState(false);
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
@@ -86,23 +86,23 @@ export function ClassCheckInChoice({
 
   async function undo() {
     if (!here || busy) return;
-    // The entries re-read lags the write, so a dog still reads "not checked in" for a moment: it
-    // counts. A dog the secretary or the ring has since moved on (another status, in the ring,
-    // scored, no longer changeable) keeps what it has. A dog being written elsewhere waits.
-    const undoable = entries
-      .filter(
-        entry =>
-          here.entryIds.includes(entry.entryId) &&
-          entry.deskEditable &&
-          (entry.checkInValue === 'checked-in' || entry.checkInValue === 'no-status') &&
-          !checkIn.isBusy(entry.entryId)
-      )
-      .map(entry => entry.entryId);
+    setBusy(true);
+    // What each dog holds in the replica right now, not what the screen last showed: the entries
+    // re-read lags the write, and another steward may have set a newer status. Only a dog still
+    // checked in goes back. A dog that cannot be read stays offered, so Undo can be tried again.
+    const reads = await Promise.allSettled(here.entryIds.map(id => readStoredCheckInStatus(id)));
+    const undoable: string[] = [];
+    const unread: string[] = [];
+    here.entryIds.forEach((id, index) => {
+      const read = reads[index]!;
+      if (read.status === 'rejected') unread.push(id);
+      else if (read.value === 'checked-in' && !checkIn.isBusy(id)) undoable.push(id);
+    });
     if (undoable.length === 0) {
-      setStored(null);
+      setBusy(false);
+      setStored(unread.length > 0 ? { classId, entryIds: unread } : null);
       return;
     }
-    setBusy(true);
     const putBack = await checkIn.setMany(
       undoable,
       'no-status',
@@ -110,7 +110,7 @@ export function ClassCheckInChoice({
     );
     setBusy(false);
     // What did not go back stays offered, so a failure can be tried again.
-    const left = here.entryIds.filter(id => undoable.includes(id) && !putBack.includes(id));
+    const left = [...unread, ...undoable.filter(id => !putBack.includes(id))];
     setStored(left.length > 0 ? { classId, entryIds: left } : null);
   }
 
@@ -193,7 +193,7 @@ export function ClassCheckInChoice({
         heading={heading}
         detail={detail}
         choices={choices}
-        onDismiss={() => onDismiss(classId)}
+        onDismiss={() => dismiss(classId)}
       >
         {picking && (
           <div className="space-y-2" data-testid="class-check-in-pick">

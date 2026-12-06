@@ -7,7 +7,11 @@ import {
   DEFAULT_SHOW_EDIT_TAB,
   SHOW_EDIT_TABS,
   SHOW_EDIT_TAB_PARAM,
+  SHOW_EDIT_FOCUS_TARGETS,
   getShowEditHref,
+  getShowEntryDatesHref,
+  getShowOwnPremiumHref,
+  normalizeShowEditFocus,
   getShowJudgesHref,
   normalizeShowEditTab,
 } from '../showEditRoutes';
@@ -56,5 +60,32 @@ describe('normalizeShowEditTab', () => {
   it('names a tab that ShowEditForm actually renders', () => {
     // A typo here would produce a link that opens the panel on nothing at all.
     expect(SHOW_EDIT_TABS).toContain('judges');
+  });
+});
+
+describe('focus deep links (MYK9-2836, MYK9-2837)', () => {
+  it('opens Basic Info at the entry dates', () => {
+    expect(getShowEntryDatesHref('show-1')).toBe('/shows/show-1?edit=true&editFocus=entry-dates');
+  });
+
+  it('opens Venue & policies at the "We publish our own premium list" switch', () => {
+    expect(getShowOwnPremiumHref('show-1')).toBe(
+      '/shows/show-1?edit=true&editTab=venue&editFocus=own-premium'
+    );
+  });
+
+  it('keeps a link with no focus byte-identical', () => {
+    expect(getShowEditHref('show-1', 'venue')).toBe('/shows/show-1?edit=true&editTab=venue');
+  });
+
+  it.each([null, undefined, '', 'nope', 'toString', '__proto__'])(
+    'ignores an unknown focus %s',
+    raw => {
+      expect(normalizeShowEditFocus(raw)).toBeNull();
+    }
+  );
+
+  it.each(Object.keys(SHOW_EDIT_FOCUS_TARGETS))('accepts %s', key => {
+    expect(normalizeShowEditFocus(key)).toBe(key);
   });
 });

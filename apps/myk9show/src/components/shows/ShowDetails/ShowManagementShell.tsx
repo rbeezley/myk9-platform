@@ -32,11 +32,15 @@ import { PREMIUM_JUDGE_AFFILIATIONS_KEY } from '@/services/database/judges/judge
 import { waitForShowSync } from '@/features/premium/waitForShowSync';
 import { refreshShowBeforeSave } from './refreshShowBeforeSave';
 import {
+  SHOW_EDIT_FOCUS_PARAM,
   SHOW_EDIT_TAB_PARAM,
+  normalizeShowEditFocus,
   normalizeShowEditTab,
   DEFAULT_SHOW_EDIT_TAB,
+  type ShowEditFocus,
   type ShowEditTab,
 } from '@/components/shows/showEditRoutes';
+import { useScrollToEditFocus } from './useScrollToEditFocus';
 import { useShowStore, type ShowInput } from '@/store/showStore';
 import { showQueryKeys } from '@/hooks/queries/useShowsDatabase';
 import { MANAGER_SHOW_TABS, type ShowTabId } from '@/routes/showManagementSections';
@@ -160,6 +164,11 @@ function AuthorizedShowManagementShell({
   const [editPanelTab, setEditPanelTab] = useState<ShowEditTab>(() =>
     normalizeShowEditTab(searchParams.get(SHOW_EDIT_TAB_PARAM))
   );
+  // A one-shot control to scroll to once the panel is open (MYK9-2836, MYK9-2837); cleared by
+  // `useScrollToEditFocus` when it has arrived.
+  const [editFocus, setEditFocus] = useState<ShowEditFocus | null>(() =>
+    normalizeShowEditFocus(searchParams.get(SHOW_EDIT_FOCUS_PARAM))
+  );
   const editParam = searchParams.get('edit');
   useEffect(() => {
     // Strip both so a refresh or a shared URL does not reopen the editor. Keyed
@@ -167,9 +176,11 @@ function AuthorizedShowManagementShell({
     // back on a page that is already mounted.
     const hadEdit = searchParams.get('edit') === 'true';
     const hadTab = searchParams.get(SHOW_EDIT_TAB_PARAM) !== null;
-    if (hadEdit || hadTab) {
+    const hadFocus = searchParams.get(SHOW_EDIT_FOCUS_PARAM) !== null;
+    if (hadEdit || hadTab || hadFocus) {
       searchParams.delete('edit');
       searchParams.delete(SHOW_EDIT_TAB_PARAM);
+      searchParams.delete(SHOW_EDIT_FOCUS_PARAM);
       setSearchParams(searchParams, { replace: true });
     }
   }, [editParam]);
@@ -197,6 +208,7 @@ function AuthorizedShowManagementShell({
     // Basic Info when the link names none: a tab from an earlier load is a one-shot instruction,
     // not a standing preference.
     if (editParam === 'true') {
+      setEditFocus(normalizeShowEditFocus(searchParams.get(SHOW_EDIT_FOCUS_PARAM)));
       const requestedTab = searchParams.get(SHOW_EDIT_TAB_PARAM);
       if (requestedTab !== null) {
         setEditPanelTab(normalizeShowEditTab(requestedTab));
@@ -207,6 +219,8 @@ function AuthorizedShowManagementShell({
       }
     }
   }
+
+  useScrollToEditFocus(showEditPanel ? editFocus : null, editPanelTab, () => setEditFocus(null));
 
   // Show Edit's "Change day" buttons open the trial's own Edit Trial here, on this page (MYK9-2375).
   const { trialDialogs, editTrial } = useTrialRowActions(show.id || '', canManageShow);

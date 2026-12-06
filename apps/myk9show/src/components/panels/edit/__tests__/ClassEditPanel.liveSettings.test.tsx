@@ -1,13 +1,15 @@
 /**
  * MYK9-2379: Edit class opened from Show Desk holds the class settings (status, judge, scoring,
- * expected start, stewards). Those save themselves, so the panel's own Status gives way to them
- * and Save Changes never writes status or judge back from the form's older copy.
+ * expected start, stewards). The panel's own Status gives way to them, and Save Changes never
+ * writes status or judge back from the form's older copy. MYK9-2805: those settings are a draft
+ * (`showDay`) that Save Changes writes and Cancel asks about, like every other field.
  */
 import { describe, it, expect, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import { render } from '@/test/utils/testUtils';
 import { ClassEditPanel } from '../ClassEditPanel';
 import { withoutLiveSettings } from '../ClassEditPanel.helpers';
+import type { ShowDayDraftHandle } from '../ClassEditPanel.types';
 import type { ClassData } from '@/components/classes/types/classTypes';
 
 vi.mock('@/store/showStore', () => ({ useShowStore: () => ({ shows: [] }) }));
@@ -46,7 +48,8 @@ const simpleClass = () => ({
 function renderPanel(
   liveSettings?: React.ReactNode,
   initial: Partial<ClassData> = fullClass(),
-  liveJudge = false
+  liveJudge = false,
+  showDay?: ShowDayDraftHandle
 ) {
   const onSave = vi.fn().mockResolvedValue(undefined);
   const view = render(
@@ -58,6 +61,7 @@ function renderPanel(
       initialClassData={initial}
       onSave={onSave}
       liveSettings={liveSettings}
+      showDay={showDay}
       liveJudge={liveJudge}
     />
   );
@@ -116,12 +120,12 @@ describe('ClassEditPanel with Show Desk class settings, simple form', () => {
   const simple = (extra: Record<string, unknown> = {}) =>
     ({ ...simpleClass(), ...extra }) as unknown as Partial<ClassData>;
 
-  it('says "Show day" and that changes save right away, in place of the form own Status', async () => {
+  it('says "Show day", and no longer that changes save right away (MYK9-2805)', async () => {
     renderPanel(<span>Settings from Show Desk</span>, simple(), true);
 
     const card = await screen.findByTestId('class-live-settings');
     expect(within(card).getByText('Show day')).toBeInTheDocument();
-    expect(within(card).getByText('Changes here save right away.')).toBeInTheDocument();
+    expect(screen.queryByText(/save right away/i)).not.toBeInTheDocument();
     expect(within(card).getByText('Settings from Show Desk')).toBeInTheDocument();
     expect(screen.queryByText('Status')).not.toBeInTheDocument();
   });
@@ -149,10 +153,118 @@ describe('ClassEditPanel with Show Desk class settings, simple form', () => {
   });
 });
 
+describe('ClassEditPanel with a Show day draft (MYK9-2805)', () => {
+  const simple = () =>
+    ({ ...simpleClass(), allowsWaitlist: false }) as unknown as Partial<ClassData>;
+
+  it('keeps Save Changes off until the draft changes', async () => {
+    renderPanel(<span>Settings</span>, simple(), true, {
+      dirty: false,
+      confirm: vi.fn(),
+      save: vi.fn(),
+    });
+
+    expect(await screen.findByRole('button', { name: 'Save Changes' })).toBeDisabled();
+  });
+
+  it('enables Save Changes for a draft alone, and Save writes the draft and no class patch', async () => {
+    const save = vi.fn().mockResolvedValue(undefined);
+    const { user, onSave } = renderPanel(<span>Settings</span>, simple(), true, {
+      dirty: true,
+      confirm: vi.fn().mockResolvedValue(undefined),
+      save,
+    });
+
+    const button = await screen.findByRole('button', { name: 'Save Changes' });
+    expect(button).toBeEnabled();
+    await user.click(button);
+
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('writes the class details too when the form changed beside the draft', async () => {
+    const save = vi.fn().mockResolvedValue(undefined);
+    const { user, onSave } = renderPanel(<span>Settings</span>, simple(), true, {
+      dirty: true,
+      confirm: vi.fn().mockResolvedValue(undefined),
+      save,
+    });
+    await user.click(await screen.findByRole('switch', { name: 'Allow waitlist' }));
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ allowsWaitlist: true }));
+  });
+
+  it('asks what needs confirming before writing the class details, and writes nothing on a "no"', async () => {
+    const { PanelSaveHandledError } = await import('../panelSaveErrors');
+    const save = vi.fn();
+    const confirm = vi.fn().mockRejectedValue(new PanelSaveHandledError());
+    const { user, onSave } = renderPanel(<span>Settings</span>, simple(), true, {
+      dirty: true,
+      confirm,
+      save,
+    });
+    await user.click(await screen.findByRole('switch', { name: 'Allow waitlist' }));
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+
+    await waitFor(() => expect(confirm).toHaveBeenCalled());
+    expect(onSave).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('asks "Discard changes?" on Cancel with only the draft changed', async () => {
+    const onClose = vi.fn();
+    const save = vi.fn();
+    const { user } = render(
+      <ClassEditPanel
+        open
+        onClose={onClose}
+        classId="cls-1"
+        className="Exterior Excellent"
+        initialClassData={simple()}
+        onSave={vi.fn()}
+        liveSettings={<span>Settings</span>}
+        showDay={{ dirty: true, confirm: vi.fn(), save }}
+        liveJudge
+      />
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Cancel' }));
+
+    expect(await screen.findByText('Discard changes?')).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('closes without asking when nothing is drafted', async () => {
+    const onClose = vi.fn();
+    const { user } = render(
+      <ClassEditPanel
+        open
+        onClose={onClose}
+        classId="cls-1"
+        className="Exterior Excellent"
+        initialClassData={simple()}
+        onSave={vi.fn()}
+        liveSettings={<span>Settings</span>}
+        showDay={{ dirty: false, confirm: vi.fn(), save: vi.fn() }}
+        liveJudge
+      />
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Cancel' }));
+
+    expect(onClose).toHaveBeenCalled();
+    expect(screen.queryByText('Discard changes?')).not.toBeInTheDocument();
+  });
+});
+
 describe('withoutLiveSettings', () => {
   const patch = { status: 'Scheduled', judge: 'Jane', judgeId: 'j1', judgeName: 'Jane', x: 1 };
 
-  it('drops status and the judge, which saved themselves', () => {
+  it('drops status and the judge, which the Show day draft writes', () => {
     expect(withoutLiveSettings(patch, { keepJudge: false })).toEqual({ x: 1 });
   });
 

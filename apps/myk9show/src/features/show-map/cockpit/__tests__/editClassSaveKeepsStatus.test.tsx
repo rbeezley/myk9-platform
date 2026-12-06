@@ -76,14 +76,14 @@ const snapshot: SecretaryCockpitSnapshot = {
   ],
 };
 
-describe('Edit class from Show Desk: a live change survives Save Changes (MYK9-2379)', () => {
+describe('Edit class from Show Desk: Show day is a draft until Save Changes (MYK9-2379, MYK9-2805)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     showQuery.mockReturnValue({ data: { id: 'show-1', organization: 'AKC' } });
     judgesQuery.mockReturnValue({ data: [] });
   });
 
-  it('does not send the panel status back after the status was changed live', async () => {
+  async function openPanel() {
     render(<SecretaryCockpit snapshot={snapshot} canManageShow onCommand={vi.fn()} />, {
       initialRoute: '/shows/show-1',
     });
@@ -92,13 +92,38 @@ describe('Edit class from Show Desk: a live change survives Save Changes (MYK9-2
       .click(screen.getByRole('button', { name: 'Edit class Exterior Excellent' }));
     const panel = await screen.findByRole('dialog', { name: 'Edit Class' });
     const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const pickStatus = async () => {
+      await user.click(
+        within(panel).getByRole('button', {
+          name: /^Status: .*Change status of Exterior Excellent$/,
+        })
+      );
+      await user.click(await screen.findByRole('menuitem', { name: 'In progress' }));
+    };
+    return { panel, user, pickStatus };
+  }
 
-    await user.click(
-      within(panel).getByRole('button', { name: /^Status: .*Change status of Exterior Excellent$/ })
+  it('writes nothing on the pick, enables Save Changes, then writes the status at Save and not in the class patch', async () => {
+    const { panel, user, pickStatus } = await openPanel();
+    expect(within(panel).getByRole('button', { name: 'Save Changes' })).toBeDisabled();
+    expect(within(panel).queryByText(/save right away/i)).not.toBeInTheDocument();
+
+    await pickStatus();
+
+    expect(applyManualClassStatus).not.toHaveBeenCalled();
+    expect(within(panel).getByRole('button', { name: 'Save Changes' })).toBeEnabled();
+    await user.click(within(panel).getByRole('button', { name: 'Save Changes' }));
+
+    await waitFor(() =>
+      expect(applyManualClassStatus).toHaveBeenCalledWith('class-1', CLASS_STATUS.IN_PROGRESS)
     );
-    await user.click(await screen.findByRole('menuitem', { name: 'In progress' }));
-    expect(applyManualClassStatus).toHaveBeenCalledWith('class-1', CLASS_STATUS.IN_PROGRESS);
+    // Nothing in the form changed, so there is no class patch to send at all.
+    expect(saveClass).not.toHaveBeenCalled();
+  });
 
+  it('does not send the panel status back with a class detail edited beside the draft', async () => {
+    const { panel, user, pickStatus } = await openPanel();
+    await pickStatus();
     await user.click(within(panel).getByRole('switch', { name: 'Allow waitlist' }));
     await user.click(within(panel).getByRole('button', { name: 'Save Changes' }));
 
@@ -107,5 +132,48 @@ describe('Edit class from Show Desk: a live change survives Save Changes (MYK9-2
     expect(patch).toEqual(expect.objectContaining({ allowsWaitlist: true }));
     expect(patch).not.toHaveProperty('status');
     expect(patch).not.toHaveProperty('judgeId');
+    await waitFor(() =>
+      expect(applyManualClassStatus).toHaveBeenCalledWith('class-1', CLASS_STATUS.IN_PROGRESS)
+    );
+  });
+
+  it('asks "Discard changes?" on Cancel and writes nothing when they are discarded', async () => {
+    const { panel, user, pickStatus } = await openPanel();
+    await pickStatus();
+
+    await user.click(within(panel).getByRole('button', { name: 'Cancel' }));
+    const ask = await screen.findByRole('alertdialog');
+    expect(within(ask).getByText('Discard changes?')).toBeInTheDocument();
+    await user.click(within(ask).getByRole('button', { name: 'Discard changes' }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Edit Class' })).not.toBeInTheDocument()
+    );
+    expect(applyManualClassStatus).not.toHaveBeenCalled();
+    expect(saveClass).not.toHaveBeenCalled();
+  });
+
+  it('shows the stored status again after the changes are discarded and the class is reopened', async () => {
+    const { panel, user, pickStatus } = await openPanel();
+    await pickStatus();
+    await user.click(within(panel).getByRole('button', { name: 'Cancel' }));
+    await user.click(
+      await within(await screen.findByRole('alertdialog')).findByRole('button', {
+        name: 'Discard changes',
+      })
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Edit Class' })).not.toBeInTheDocument()
+    );
+
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: 'Edit class Exterior Excellent' }));
+    const reopened = await screen.findByRole('dialog', { name: 'Edit Class' });
+
+    expect(
+      within(reopened).getByRole('button', { name: /^Status: Not started\. Change status/ })
+    ).toBeInTheDocument();
+    expect(within(reopened).getByRole('button', { name: 'Save Changes' })).toBeDisabled();
   });
 });

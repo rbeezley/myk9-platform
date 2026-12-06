@@ -97,5 +97,8 @@ export function useClassJudgeAssignment(
     judgeNamesFor,
     assignJudge: (cls: JudgeAssignableClass, judgeId: string) =>
       assignJudge.mutate({ cls, judgeId }),
+    /** The same write, awaited: Edit class saves its judge draft with the rest of the dialog (MYK9-2805). */
+    assignJudgeAsync: (cls: JudgeAssignableClass, judgeId: string) =>
+      assignJudge.mutateAsync({ cls, judgeId }),
   };
 }

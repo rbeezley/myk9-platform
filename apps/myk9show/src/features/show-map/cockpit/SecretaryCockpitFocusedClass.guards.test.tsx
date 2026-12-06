@@ -1,3 +1,4 @@
+import { ShowDayHarness, harnessSettings } from './__tests__/showDayHarness';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -129,19 +130,27 @@ describe('SecretaryCockpitFocusedClass guards', () => {
   });
 
   it('asks before marking a class Complete when its entry counts are unknown (MYK9-1801)', async () => {
+    const focused = focusedClass('class-1', 'Container Novice', {
+      progress: { evidence: 'unknown', value: null },
+    });
+    const sourceClass = sourceOf('class-1', 'Container Novice', {
+      entryCount: null,
+      scoredCount: null,
+    });
     render(
-      <FocusedClassFields
-        focused={focusedClass('class-1', 'Container Novice', {
-          progress: { evidence: 'unknown', value: null },
-        })}
-        sourceClass={sourceOf('class-1', 'Container Novice', {
-          entryCount: null,
-          scoredCount: null,
-        })}
-        trial={{ id: 'trial-1', date: '2026-07-20', number: '1', order: 0 }}
-        timeZone="America/Chicago"
-        canManageShow
-      />
+      <ShowDayHarness
+        settings={{ ...harnessSettings(), focused, sourceClass, classes: [sourceClass] }}
+      >
+        {draft => (
+          <FocusedClassFields
+            focused={focused}
+            sourceClass={sourceClass}
+            timeZone="America/Chicago"
+            canManageShow
+            draft={draft}
+          />
+        )}
+      </ShowDayHarness>
     );
     // A submenu parks pointer-events: none on its parent while open, which user-event would refuse.
     const user = userEvent.setup({ pointerEventsCheck: 0 });
@@ -149,6 +158,8 @@ describe('SecretaryCockpitFocusedClass guards', () => {
       screen.getByRole('button', { name: /^Status: .*Change status of Container Novice$/ })
     );
     await user.click(await screen.findByRole('menuitem', { name: 'Complete' }));
+    // Asked at Save Changes, just before anything is written.
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
 
     const dialog = await screen.findByRole('alertdialog');
     expect(within(dialog).getByText(/^Entry data is unavailable/)).toBeInTheDocument();

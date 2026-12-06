@@ -23,7 +23,8 @@
 -- public.list_open_refused_scores(p_show_id): show managers only (public.can_manage_show).
 --   The newest open report per dog. A report is open until a manager marks it handled, or a
 --   score for that dog is saved on the server after it was reported (an entry_score_audit row
---   by a person, not the 'system' placement recalculation): the judge's Try again, a correction,
+--   by a person, not the 'system' placement recalculation, that changes a score column; a
+--   check-in, run-order or ring-status write does not): the judge's Try again, a correction,
 --   or the secretary keying it all close it.
 --
 -- public.mark_refused_score_handled(p_report_id): show managers only. Closes that report and
@@ -226,12 +227,29 @@ BEGIN
    WHERE r.show_id = p_show_id
      AND r.handled_at IS NULL
      AND e.deleted_at IS NULL
-     -- A score a person saved for this dog after the report closes it.
+     -- A score a person saved for this dog after the report closes it. Only a change to the
+     -- score itself counts: ringside_update_entry also audits check-ins, run order and ring
+     -- status, and a placement is the system's (or a hand ranking), never the judge's score.
      AND NOT EXISTS (
        SELECT 1 FROM public.entry_score_audit a
         WHERE a.entry_id = r.entry_id
           AND a.changed_at > r.reported_at
           AND a.actor_tier <> 'system'
+          AND a.changes ?| ARRAY[
+            'is_scored', 'result_status',
+            'search_time_seconds',
+            'area1_time_seconds', 'area2_time_seconds', 'area3_time_seconds', 'area4_time_seconds',
+            'area5_time_seconds', 'element_time_seconds',
+            'total_correct_finds', 'total_incorrect_finds', 'total_faults', 'no_finish_count',
+            'area1_correct', 'area1_incorrect', 'area1_faults',
+            'area2_correct', 'area2_incorrect', 'area2_faults',
+            'area3_correct', 'area3_incorrect', 'area3_faults',
+            'total_score', 'points_earned', 'points_possible',
+            'bonus_points', 'penalty_points',
+            'time_over_limit', 'time_limit_exceeded_seconds',
+            'disqualification_reason',
+            'scoring_completed_at'
+          ]
      )
    ORDER BY r.entry_id, r.reported_at DESC, r.id;
 END;

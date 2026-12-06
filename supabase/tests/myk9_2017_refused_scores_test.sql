@@ -9,7 +9,8 @@
 --   C. a judge passcode reports: show, class and reporter come from the server, only scoring
 --      columns are kept, the same change twice is one row
 --   D. a manager lists the newest open report per dog, with the dog, class and judge's name
---   E. a score a person saves for the dog after the report closes it; a 'system' row does not
+--   E. a score a person saves for the dog after the report closes it; a 'system' row, or a
+--      person's run-order change (audited, but not a score), does not
 --   F. only a manager marks a report handled, and that closes the older reports for the dog too
 --
 -- Fixtures roll back.
@@ -237,7 +238,19 @@ select pg_temp.as_passcode('00000000-0000-0000-0000-000002017021');
 set local role authenticated;
 select public.ringside_update_entry('00000000-0000-0000-0000-000002017042',
   '{"is_scored": true, "result_status": "nq"}'::jsonb, null, null);
+-- A steward-style run-order change for dog 3 is audited too, but it is not a score.
+select public.ringside_update_entry('00000000-0000-0000-0000-000002017043',
+  '{"run_order": 9}'::jsonb, null, null);
 reset role;
+do $$
+begin
+  if not exists (select 1 from public.entry_score_audit
+                  where entry_id = '00000000-0000-0000-0000-000002017043'
+                    and actor_tier <> 'system' and changes ? 'run_order') then
+    raise exception 'FAIL MYK9-2017 E: fixture: the run-order write was not audited';
+  end if;
+end;
+$$;
 insert into public.entry_score_audit (entry_id, class_id, show_id, changes, actor_tier)
 values ('00000000-0000-0000-0000-000002017043', '00000000-0000-0000-0000-000002017031',
         '00000000-0000-0000-0000-000002017021', '{}'::jsonb, 'system');
@@ -268,7 +281,7 @@ begin
   end if;
   if not exists (select 1 from public.list_open_refused_scores('00000000-0000-0000-0000-000002017021')
                   where entry_id = '00000000-0000-0000-0000-000002017043') then
-    raise exception 'FAIL MYK9-2017 E: a system recalculation closed a report';
+    raise exception 'FAIL MYK9-2017 E: a system recalculation or a run-order change closed a report';
   end if;
   raise notice 'PASS MYK9-2017 D/E: the newest open report per dog, closed by a later score';
 end;

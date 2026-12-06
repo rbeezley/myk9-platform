@@ -82,19 +82,16 @@ export function RefusedScoresSection({ showId, isNationals }: RefusedScoresSecti
     [data, isNationals]
   );
 
-  if (!data) {
-    if (!isError) return null;
-    // Unread is not "nothing refused".
-    return (
-      <p role="status" className="rounded-xl border px-4 py-3 text-sm text-muted-foreground">
-        Could not check for scores refused on judges' devices.{' '}
-        <button type="button" className="underline" onClick={() => void refetch()}>
-          Try again
-        </button>
-      </p>
-    );
-  }
-  if (groups.length === 0) return null;
+  // Unread is not "nothing refused": a failed read says so, even over an earlier answer.
+  const failed = isError && (
+    <p role="status" className="rounded-xl border px-4 py-3 text-sm text-muted-foreground">
+      Could not check for scores refused on judges' devices.{' '}
+      <button type="button" className="underline" onClick={() => void refetch()}>
+        Try again
+      </button>
+    </p>
+  );
+  if (groups.length === 0) return failed || null;
 
   return (
     <section
@@ -104,6 +101,7 @@ export function RefusedScoresSection({ showId, isNationals }: RefusedScoresSecti
       <h2 id="refused-scores-title" className="text-sm font-semibold">
         Scores refused on a judge's device
       </h2>
+      {failed}
       {groups.map(group => (
         <div key={group.heading} className="space-y-2">
           <p className="text-sm text-muted-foreground">{group.heading}</p>

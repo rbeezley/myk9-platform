@@ -5,9 +5,17 @@ vi.mock('@/services/database/supabaseClient', () => ({
   supabase: { rpc: (...args: unknown[]) => rpc(...args) },
 }));
 
-import { render, screen, userEvent, waitFor } from '@/test/utils/testUtils';
+import {
+  act,
+  createTestQueryClient,
+  render,
+  screen,
+  userEvent,
+  waitFor,
+} from '@/test/utils/testUtils';
 import { RefusedScoresSection } from './RefusedScoresSection';
 import type { RefusedScoreRecord } from './refusedScoreRows';
+import { refusedScoresKey } from './useRefusedScores';
 
 const ROW: RefusedScoreRecord = {
   id: 'r-1',
@@ -77,6 +85,20 @@ describe('RefusedScoresSection (MYK9-2017)', () => {
   it('says so when the list could not be read, never "nothing refused"', async () => {
     rpc.mockResolvedValue({ data: null, error: { message: 'offline' } });
     render(<RefusedScoresSection showId="show-1" isNationals={false} />);
+
+    expect(
+      await screen.findByText(/Could not check for scores refused on judges' devices/)
+    ).toBeInTheDocument();
+  });
+
+  it('says so when a later read fails, even after an earlier empty answer', async () => {
+    listAnswers([]);
+    const queryClient = createTestQueryClient();
+    render(<RefusedScoresSection showId="show-1" isNationals={false} />, { queryClient });
+    await waitFor(() => expect(rpc).toHaveBeenCalled());
+
+    rpc.mockResolvedValue({ data: null, error: { message: 'offline' } });
+    await act(() => queryClient.refetchQueries({ queryKey: refusedScoresKey('show-1') }));
 
     expect(
       await screen.findByText(/Could not check for scores refused on judges' devices/)

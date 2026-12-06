@@ -40,6 +40,9 @@ function entry(id: string, over: Partial<EntryManagementEntry> = {}): EntryManag
     paymentMethod: 'online',
     refundAmount: null,
     refundedAt: null,
+    // The server's card verdict (entries.card_paid): a card signup is card-paid unless a fixture
+    // says how else it was paid (Codex 4933 r2: Pulls offers Stripe only on that verdict).
+    cardPaid: 'paymentMethod' in over ? over.paymentMethod === 'online' : true,
     refundDecision: null,
     pullTiming: null,
     submittedAt: new Date(2026, 6, 1),

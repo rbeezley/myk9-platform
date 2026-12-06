@@ -4,6 +4,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import type { EntryManagementEntry } from '@/types/entry-management-types';
 import { isDeskPaidUnrefunded } from '@/features/waiting-for-you';
+import { hasNoDeskDecision } from '@/features/payments/pullReconciliation';
 import { getEffectivePaymentStatus } from '@/utils/entryManagementUtils';
 import { PaymentStatus } from '@/types/show-registration-types';
 import {
@@ -24,21 +25,12 @@ export const NOT_ON_FORM_YET =
 export const SECRETARY_RECORDS_REFUNDS =
   'Only the show secretary can record a refund. You can still record "No refund".';
 
-// Codex 4877 r4: a desk decision needs a card, check or cash payment behind it. A class paid by
-// a group payment or marked paid by the secretary has none, and the server refuses it (MYK9-2806:
-// the one-class refund refuses it too).
-const NO_DECISION_METHODS: ReadonlySet<string> = new Set([
-  'group_payment',
-  'secretary_paid',
-  'waived',
-]);
-
 /** Why this desk row offers no refund action, or null when it may. */
 function deskActionBlocker(entry: EntryManagementEntry): string | null {
   // Codex 4877 r4: a move-up's own row is unpaid; its money is on the class it moved from.
   if (entry.moneyRootEntryId && entry.moneyRootEntryId !== entry.id) return MOVED_UP_NOTE;
   if (entry.movedFromEntryId) return MOVED_UP_NOTE;
-  if (NO_DECISION_METHODS.has((entry.paymentMethod ?? '').toLowerCase())) return DESK_PAID_NOTE;
+  if (hasNoDeskDecision(entry.paymentMethod)) return DESK_PAID_NOTE;
   return null;
 }
 
@@ -78,13 +70,14 @@ export function DeskPullActions({
   if (entry.refundDecision === 'denied') {
     return <Badge variant="secondary">No refund</Badge>;
   }
-  if (!isDeskPaidUnrefunded(entry)) {
-    return <span className="text-sm text-muted-foreground">No online payment</span>;
-  }
-
+  // Before the paid check: a group-paid or secretary-paid class is not a desk-paid one either
+  // (Codex 4933 r2), and its row says why rather than "No online payment".
   const blocker = deskActionBlocker(entry);
   if (blocker) {
     return <span className="text-sm text-muted-foreground">{blocker}</span>;
+  }
+  if (!isDeskPaidUnrefunded(entry)) {
+    return <span className="text-sm text-muted-foreground">No online payment</span>;
   }
 
   // MYK9-2099: the saved decision was not read, so "No refund" may already be recorded.

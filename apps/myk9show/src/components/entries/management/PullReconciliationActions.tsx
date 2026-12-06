@@ -33,9 +33,12 @@ export function PullReconciliationActions({
     return <Badge variant="secondary">Refund issued</Badge>;
   }
 
-  if (!isStripeRefundable(entry)) {
-    // MYK9-2683 / 2736: paid by check or cash, so nothing goes through Stripe. The desk row
-    // records a refund or "No refund" for this one class (never the form-wide refund).
+  // MYK9-2683 / 2736: paid by check or cash, so nothing goes through Stripe. The desk row
+  // records a refund or "No refund" for this one class (never the form-wide refund).
+  // MYK9-2806 (Codex 4933 r2): the signup method says how the exhibitor meant to pay, not how the
+  // class was paid. A card signup the secretary settled by check has no card payment to refund,
+  // so the Stripe controls need the server's card verdict (`entries.card_paid`) as well.
+  if (!isStripeRefundable(entry) || entry.cardPaid !== true) {
     return <DeskPullActions entry={entry} onResolved={onResolved} />;
   }
 

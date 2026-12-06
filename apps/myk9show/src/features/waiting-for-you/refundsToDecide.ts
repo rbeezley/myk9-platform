@@ -1,5 +1,6 @@
 import {
   classifyEntryRemoval,
+  hasNoDeskDecision,
   isExhibitorRemoval,
   refundDecisionUnknownRemoval,
   refundToDecideRemoval,
@@ -86,7 +87,9 @@ export function findEntryRefundsToDecide(
  * status: the entry's own status is `paid`, nothing is refunded on it, it is not comped, no
  * "No refund" is recorded, and the server's card verdict (`entries.card_paid`) does not say card.
  * A sibling's refund turns the form Partial Refund but leaves this entry's own `paid` alone, so
- * the class keeps its desk actions. Anything the device cannot see, the server refuses by name.
+ * the class keeps its desk actions. A class paid by a group payment, marked paid by the secretary
+ * or waived has no desk money of its own and no action, so it is not listed (Codex 4933 r2).
+ * Anything the device cannot see, the server refuses by name.
  * It is not a refund to decide (no card payment), so it is listed on Pulls but never counted.
  */
 export function isDeskPaidUnrefunded(entry: EntryManagementEntry): boolean {
@@ -94,6 +97,7 @@ export function isDeskPaidUnrefunded(entry: EntryManagementEntry): boolean {
   if ((entry.refundAmount ?? 0) > 0 || entry.refundedAt) return false;
   if (entry.comped === true) return false;
   if (entry.refundDecision) return false;
+  if (hasNoDeskDecision(entry.paymentMethod)) return false;
   return entry.cardPaid !== true;
 }
 

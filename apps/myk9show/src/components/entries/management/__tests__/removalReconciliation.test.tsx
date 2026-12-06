@@ -59,6 +59,8 @@ function makeEntry(overrides: Partial<EntryManagementEntry> = {}): EntryManageme
     rawEntryStatus: 'scratched',
     paymentStatus: PaymentStatus.PAID_ONLINE,
     paymentMethod: 'online',
+    // Paid by card: the server's verdict Pulls needs before it offers Stripe (MYK9-2806).
+    cardPaid: true,
     submittedAt: new Date('2026-01-01'),
     lastUpdated: new Date('2026-01-02'),
     pullTiming: 'before_close',

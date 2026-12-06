@@ -90,7 +90,9 @@ export async function waitForScreenText(page: Page, timeoutMs = 20_000): Promise
     const state = await page.evaluate(() => ({
       text: document.body.innerText,
       busy:
-        document.querySelector('[aria-busy="true"], [role="progressbar"], .animate-pulse') !== null,
+        document.querySelector(
+          '[aria-busy="true"], [role="progressbar"]:not([aria-valuenow]), .animate-pulse'
+        ) !== null,
     }));
     const loading = /\bLoading\b|\bLoading…|Please wait/i.test(state.text);
     steady = !state.busy && !loading && state.text === last ? steady + 1 : 0;

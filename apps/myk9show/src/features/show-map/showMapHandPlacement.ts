@@ -52,6 +52,9 @@ function toPlacementInput(
     status: queue.status,
     pulled: checkIn === 'pulled',
     inRing: Boolean(queue.inRing),
+    // The shared run-order row's Pending verdict (MYK9-2391), so a preset or hand move leaves a
+    // not-yet-approved dog unnumbered, as Show Desk leaves it out of line (MYK9-2783).
+    awaitingApproval: queue.awaitingApproval === true,
   };
 }
 

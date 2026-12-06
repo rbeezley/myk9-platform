@@ -19,7 +19,8 @@
 --   7. a form-wide refund still turns every desk class refunded and names no class;
 --   8. grants: the entry point is executable by authenticated, not anon; the core by no
 --      client role; the new column is readable by authenticated, not anon;
---   9. Codex 4877 r3, WHOSE MONEY: refused when the form's money has no ledger row (paid
+--   9. Codex 4877 r3, WHOSE MONEY (and r1 of PR 4933: "No refund" still works on the paid
+--      sibling, with no method, of a class refund, 9g): refused when the form's money has no ledger row (paid
 --      before the ledger, no_desk_money); when the class was paid by a group payment or on a
 --      form marked paid with no method (not_desk_paid); and, on a form paid half at the desk
 --      and half without a ledger row, the second class once the desk half is spent;
@@ -122,7 +123,7 @@ VALUES ('00000000-0000-0000-0000-000000280652', '00000000-0000-0000-0000-0000002
 -- G (...37): $60 recorded on the form before the ledger existed; "Paid in Full" below adds no
 -- ledger row. g1 (...53) withdrawn, g2 (...54) entered.
 -- J (...39): $30 recorded without a ledger row, then "Paid in Full" by check adds the other $30
--- to the ledger. j1 (...57) and j2 (...58) both withdrawn.
+-- to the ledger. j1 (...57, check) and j2 (...58, no method) both withdrawn.
 INSERT INTO public.enrollments (id, show_id, handler_id, payment_status, payment_method, paid_amount)
 VALUES ('00000000-0000-0000-0000-000000280637', '00000000-0000-0000-0000-000000280602',
         '00000000-0000-0000-0000-000000280677', 'pending', 'check', 60),
@@ -142,7 +143,7 @@ SELECT ('00000000-0000-0000-0000-0000002806' || x.e)::uuid,
        'submitted', x.ps, x.m, 30
   FROM (VALUES ('53', '37', 'pending', 'check'), ('54', '37', 'pending', 'check'),
                ('55', '38', 'paid', NULL), ('56', '38', 'paid', 'group_payment'),
-               ('57', '39', 'pending', 'check'), ('58', '39', 'pending', 'check'))
+               ('57', '39', 'pending', 'check'), ('58', '39', 'pending', NULL))
        AS x(e, f, ps, m);
 
 CREATE TEMP TABLE t2806 (label text, got text, want text) ON COMMIT DROP;
@@ -326,6 +327,9 @@ INSERT INTO t2806 SELECT '9f form J: one class refunded from its desk $30',
   pg_temp.form2806('39') || ' ' || pg_temp.ledger2806('39'),
   'total=3000 paid=60.00 refund=30.00 status=partial_refund 57=refunded 58=paid '
   || 'net=0.00 refunds=-30.00/cash/57';
+-- Codex 4877 r1 (P1): the sibling a class refund left paid on a partial_refund form, with no
+-- method of its own, can still record "No refund".
+INSERT INTO t2806 SELECT '9g No refund on the sibling of a class refund', pg_temp.deny2806('58'), 'ok';
 
 -- 7. A form-wide refund is unchanged.
 SELECT public.record_enrollment_payment('00000000-0000-0000-0000-000000280633', 'refund', 60,

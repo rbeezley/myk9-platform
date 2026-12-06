@@ -11,7 +11,10 @@ import {
   recordEnrollmentPayment,
 } from '@/services/database/show-payments';
 import { logger } from '@/services/LoggingService';
-import { withClassRefundAttribution } from '@/features/payments/classRefundAttribution';
+import {
+  classRefundedIdsOf,
+  withClassRefundAttribution,
+} from '@/features/payments/classRefundAttribution';
 import { isRefundDecisionRpcMissing } from '@/features/payments/denyPullRefundDecision';
 import {
   deskRefundErrorMessage,
@@ -218,7 +221,8 @@ export function useEnrollmentLedgerActions({
     async (
       enrollmentId: string,
       write: () => Promise<RecordedEnrollmentPayment>,
-      describeFailure: typeof ledgerFailure = ledgerFailure
+      describeFailure: typeof ledgerFailure = ledgerFailure,
+      classEntryId?: string
     ): Promise<LedgerWriteOutcome> => {
       try {
         const recorded = await write();
@@ -228,7 +232,10 @@ export function useEnrollmentLedgerActions({
               entry.registrationId === enrollmentId
                 ? applyRecordedEnrollmentPayment(entry, recorded)
                 : entry
-            )
+            ),
+            // MYK9-2806: the class this write refunded is named by its ledger row; the marks
+            // already on the page stay, and any class "Payment Due" reopened loses its mark.
+            classRefundedIdsOf(prev, classEntryId)
           )
         );
         void queryClient.invalidateQueries({ queryKey: ['show-payments'] });
@@ -260,7 +267,8 @@ export function useEnrollmentLedgerActions({
       apply(
         entry.registrationId,
         () => recordEntryDeskRefund({ entryId: entry.id, ...refund }),
-        classRefundFailure
+        classRefundFailure,
+        entry.id
       ),
     [apply]
   );

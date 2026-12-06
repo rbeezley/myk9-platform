@@ -1,31 +1,31 @@
 import type { EntryManagementEntry } from '@/types/entry-management-types';
-import { PaymentStatus } from '@/types/show-registration-types';
 
 /**
- * MYK9-2736: mark each class that a one-class desk refund refunded, so its badge says Refunded
- * and not the form's Partial Refund.
+ * MYK9-2806: mark each class a one-class desk refund refunded, so its badge says Refunded and the
+ * Pulls row says "Refund recorded", not the form's Partial Refund.
  *
- * A form-wide refund turns every desk class on the form `refunded`. A one-class refund turns only
- * its class `refunded` and leaves the others `paid`. So a `refunded` class on a Partial Refund form
- * that still has a `paid` class was refunded on its own. A real form-wide partial refund has no
- * `paid` class left, and keeps its Partial Refund badges. Reads the entries' own server columns.
+ * The record is the ledger's: a refund row names its class in `show_payments.for_entry_id`
+ * (Codex 4877 r1: never inferred from the form's other classes). A class carries the mark only
+ * while its own status is `refunded`, so "Payment Due", which reopens it, clears the mark even
+ * though the old refund row still names it (plan rule 3).
  */
 export function withClassRefundAttribution(
-  entries: EntryManagementEntry[]
+  entries: EntryManagementEntry[],
+  classRefundedIds: ReadonlySet<string>
 ): EntryManagementEntry[] {
-  const formsWithPaidClass = new Set<string>();
-  for (const entry of entries) {
-    if (entry.registrationId && entry.rawPaymentStatus === 'paid') {
-      formsWithPaidClass.add(entry.registrationId);
-    }
-  }
   return entries.map(entry => {
-    const classRefunded =
-      entry.rawPaymentStatus === 'refunded' &&
-      entry.enrollmentPaymentStatus === PaymentStatus.PARTIAL_REFUND &&
-      Boolean(entry.registrationId) &&
-      formsWithPaidClass.has(entry.registrationId);
+    const classRefunded = entry.rawPaymentStatus === 'refunded' && classRefundedIds.has(entry.id);
     if ((entry.classRefunded === true) === classRefunded) return entry;
     return { ...entry, classRefunded };
   });
+}
+
+/** The classes already marked, plus the one just refunded: what a ledger write keeps. */
+export function classRefundedIdsOf(
+  entries: readonly EntryManagementEntry[],
+  justRefundedId?: string
+): Set<string> {
+  const ids = new Set(entries.filter(entry => entry.classRefunded === true).map(entry => entry.id));
+  if (justRefundedId) ids.add(justRefundedId);
+  return ids;
 }

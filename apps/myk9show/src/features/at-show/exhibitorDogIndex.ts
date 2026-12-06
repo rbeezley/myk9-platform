@@ -12,7 +12,8 @@ import { isBeforeTrialDay } from './placeInLineDayGate';
 
 /** One row of the server function, exactly its approved columns. */
 export interface ShowDogLimitedRow {
-  armband: number;
+  /** The armband as issued (`12`, `12A`, `007`), text since MYK9-2821. */
+  armband: string;
   call_name: string | null;
   breed: string | null;
   handler_name: string | null;
@@ -36,7 +37,7 @@ export function buildExhibitorDogs(
   rows: readonly ShowDogLimitedRow[],
   now = new Date()
 ): StaffDog[] {
-  const byArmband = new Map<number, StaffDog>();
+  const byArmband = new Map<string, StaffDog>();
   for (const row of rows) {
     let dog = byArmband.get(row.armband);
     if (!dog) {
@@ -45,7 +46,7 @@ export function buildExhibitorDogs(
         dogName: row.call_name ?? '',
         breed: row.breed ?? '',
         handler: row.handler_name ?? '',
-        armband: String(row.armband),
+        armband: row.armband,
         entries: [],
       };
       byArmband.set(row.armband, dog);

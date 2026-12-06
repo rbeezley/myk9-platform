@@ -46,7 +46,7 @@ describe('useAtShowExhibitorDogs', () => {
     rpc.mockResolvedValue({
       data: [
         {
-          armband: 7,
+          armband: '7',
           call_name: 'Friend',
           breed: 'Poodle',
           handler_name: 'Pat',
@@ -70,7 +70,7 @@ describe('useAtShowExhibitorDogs', () => {
   });
 
   it('pages until a short page so a big show is not truncated', async () => {
-    const row = (armband: number) => ({
+    const row = (armband: string) => ({
       armband,
       call_name: `Dog${armband}`,
       breed: 'Poodle',
@@ -81,10 +81,10 @@ describe('useAtShowExhibitorDogs', () => {
       trial_date: '2026-11-01',
       check_in_status: null,
     });
-    const full = Array.from({ length: 1000 }, (_, i) => row(i + 1));
+    const full = Array.from({ length: 1000 }, (_, i) => row(String(i + 1)));
     rpc
       .mockResolvedValueOnce({ data: full, error: null })
-      .mockResolvedValueOnce({ data: [row(1001)], error: null });
+      .mockResolvedValueOnce({ data: [row('1001')], error: null });
     const { result } = renderHook(() => useAtShowExhibitorDogs('s1'), { wrapper });
     await waitFor(() => expect(result.current.dogs).toHaveLength(1001));
     expect(rpc).toHaveBeenCalledTimes(2);

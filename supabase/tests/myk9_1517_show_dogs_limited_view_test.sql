@@ -131,11 +131,16 @@ VALUES ('00000000-0000-0000-0000-000001517207', '00000000-0000-0000-0000-0000015
    '00000000-0000-0000-0000-000001517105', '00000000-0000-0000-0000-000001517002',
    '00000000-0000-0000-0000-000001517004', '00000000-0000-0000-0000-000001517111', 'Seven Handler',
    '107', 8, 'confirmed', 'pending', 25, 'no-status'),
- -- A free-text armband ('12A') must be left out without failing the call (22P02).
+ -- A suffixed armband ('12A') is listed as issued, without failing the call (MYK9-2821).
  ('00000000-0000-0000-0000-000001517212', '00000000-0000-0000-0000-000001517132',
    '00000000-0000-0000-0000-000001517104', '00000000-0000-0000-0000-000001517002',
    '00000000-0000-0000-0000-000001517004', '00000000-0000-0000-0000-000001517112', 'Yuri Handler',
-   '12A', 10, 'confirmed', 'pending', 25, 'no-status');
+   '12A', 10, 'confirmed', 'pending', 25, 'no-status'),
+ -- A zero-padded armband ('007') is returned as issued, never as 7 (MYK9-2821).
+ ('00000000-0000-0000-0000-000001517299', '00000000-0000-0000-0000-000001517132',
+   '00000000-0000-0000-0000-000001517105', '00000000-0000-0000-0000-000001517002',
+   '00000000-0000-0000-0000-000001517004', '00000000-0000-0000-0000-000001517112', 'Yuri Handler',
+   '007', 11, 'confirmed', 'pending', 25, 'no-status');
 INSERT INTO public.armbands (show_id, dog_id, entry_id, armband_number, is_available)
 VALUES ('00000000-0000-0000-0000-000001517002', '00000000-0000-0000-0000-000001517136',
    '00000000-0000-0000-0000-000001517207', '104', false);
@@ -318,15 +323,15 @@ SELECT pg_temp.as_account('00000000-0000-0000-0000-000001517121');
 DO $$
 DECLARE
   r record;
-  v_armbands integer[];
+  v_armbands text[];
 BEGIN
-  SELECT array_agg(armband ORDER BY armband) INTO v_armbands
+  SELECT array_agg(armband) INTO v_armbands
   FROM public.show_dogs_limited_view('00000000-0000-0000-0000-000001517002');
-  IF v_armbands IS DISTINCT FROM ARRAY[101, 102, 107] THEN
-    RAISE EXCEPTION 'FAIL 1/2 exhibitor must read exactly armbands 101,102,107 (number only in the armbands table, withdrawn, deleted, unnumbered and non-numeric left out), got %', v_armbands;
+  IF v_armbands IS DISTINCT FROM ARRAY['007', '12A', '101', '102', '107'] THEN
+    RAISE EXCEPTION 'FAIL 1/2 exhibitor must read exactly armbands 007,12A,101,102,107 in numeric-prefix order (number only in the armbands table, withdrawn, deleted and unnumbered left out), got %', v_armbands;
   END IF;
   SELECT * INTO r FROM public.show_dogs_limited_view('00000000-0000-0000-0000-000001517002')
-  WHERE armband = 102;
+  WHERE armband = '102';
   IF r.call_name IS DISTINCT FROM 'Call2' OR r.breed IS DISTINCT FROM 'Breed2'
      OR r.handler_name IS DISTINCT FROM 'Yuri Handler'
      OR r.class_name IS DISTINCT FROM 'Container Novice 1'
@@ -335,7 +340,7 @@ BEGIN
     RAISE EXCEPTION 'FAIL 1 approved values wrong: %', r;
   END IF;
   IF NOT EXISTS (SELECT 1 FROM public.show_dogs_limited_view('00000000-0000-0000-0000-000001517002')
-                 WHERE armband = 107 AND call_name = 'Registered Seven') THEN
+                 WHERE armband = '107' AND call_name = 'Registered Seven') THEN
     RAISE EXCEPTION 'FAIL 1 a dog with no call name must fall back to its registered name';
   END IF;
   RAISE NOTICE 'PASS 1/2 exhibitor reads the show''s dogs, approved fields only';
@@ -377,7 +382,7 @@ END $$;
 SELECT pg_temp.as_passcode('00000000-0000-0000-0000-000001517002', '2026-10-10T00:00:00Z');
 DO $$
 BEGIN
-  IF (SELECT count(*) FROM public.show_dogs_limited_view('00000000-0000-0000-0000-000001517002')) <> 3 THEN
+  IF (SELECT count(*) FROM public.show_dogs_limited_view('00000000-0000-0000-0000-000001517002')) <> 5 THEN
     RAISE EXCEPTION 'FAIL 5 a current passcode session must read its show';
   END IF;
   IF EXISTS (SELECT 1 FROM public.show_dogs_limited_view('00000000-0000-0000-0000-000001517003')) THEN
@@ -402,7 +407,7 @@ BEGIN
     RAISE EXCEPTION 'FAIL 9 a soft-deleted show must return nothing to a caller with a live entry';
   END IF;
   IF EXISTS (SELECT 1 FROM public.show_dogs_limited_view('00000000-0000-0000-0000-000001517002')
-             WHERE armband IN (108, 109) OR class_name = 'Deleted Class' OR call_name = 'DeletedCall') THEN
+             WHERE armband IN ('108', '109') OR class_name = 'Deleted Class' OR call_name = 'DeletedCall') THEN
     RAISE EXCEPTION 'FAIL 9 a soft-deleted class or dog must not be returned';
   END IF;
   RAISE NOTICE 'PASS 9 soft-deleted show, class and dog expose nothing';
@@ -444,14 +449,14 @@ END $$;
 SELECT pg_temp.as_account('00000000-0000-0000-0000-000001517128');
 DO $$
 BEGIN
-  IF (SELECT count(*) FROM public.show_dogs_limited_view('00000000-0000-0000-0000-000001517002')) <> 3 THEN
+  IF (SELECT count(*) FROM public.show_dogs_limited_view('00000000-0000-0000-0000-000001517002')) <> 5 THEN
     RAISE EXCEPTION 'FAIL 10 control: an active entrant (person 8) must read the roster';
   END IF;
 END $$;
 SELECT pg_temp.as_account('00000000-0000-0000-0000-000001517129');
 DO $$
 BEGIN
-  IF (SELECT count(*) FROM public.show_dogs_limited_view('00000000-0000-0000-0000-000001517002')) <> 3 THEN
+  IF (SELECT count(*) FROM public.show_dogs_limited_view('00000000-0000-0000-0000-000001517002')) <> 5 THEN
     RAISE EXCEPTION 'FAIL 10 control: an active handler-only person (person 9) must read the roster';
   END IF;
 END $$;
@@ -482,7 +487,7 @@ END $$;
 SELECT pg_temp.as_passcode('00000000-0000-0000-0000-000001517002', '2026-10-10T00:00:00Z');
 DO $$
 BEGIN
-  IF (SELECT count(*) FROM public.show_dogs_limited_view('00000000-0000-0000-0000-000001517002')) <> 3 THEN
+  IF (SELECT count(*) FROM public.show_dogs_limited_view('00000000-0000-0000-0000-000001517002')) <> 5 THEN
     RAISE EXCEPTION 'FAIL 10 the passcode arm must still read the roster';
   END IF;
   RAISE NOTICE 'PASS 10 passcode arm unaffected';
@@ -511,15 +516,15 @@ SELECT pg_temp.as_account('00000000-0000-0000-0000-000001517121');
 DO $$
 DECLARE
   v_show constant uuid := '00000000-0000-0000-0000-000001517002';
-  v_a integer[];
-  v_b integer[];
+  v_a text[];
+  v_b text[];
 BEGIN
   SELECT array_agg(armband) INTO v_a FROM public.show_dogs_limited_view(v_show, 0, 1);
   SELECT array_agg(armband) INTO v_b FROM public.show_dogs_limited_view(v_show, 1, 1);
-  IF v_a IS DISTINCT FROM ARRAY[101] OR v_b IS DISTINCT FROM ARRAY[102] THEN
-    RAISE EXCEPTION 'FAIL 7 pages must walk 101 then 102, got % then %', v_a, v_b;
+  IF v_a IS DISTINCT FROM ARRAY['007'] OR v_b IS DISTINCT FROM ARRAY['12A'] THEN
+    RAISE EXCEPTION 'FAIL 7 pages must walk 007 then 12A, got % then %', v_a, v_b;
   END IF;
-  IF EXISTS (SELECT 1 FROM public.show_dogs_limited_view(v_show, 3, 1)) THEN
+  IF EXISTS (SELECT 1 FROM public.show_dogs_limited_view(v_show, 5, 1)) THEN
     RAISE EXCEPTION 'FAIL 7 a page past the end must be empty';
   END IF;
   RAISE NOTICE 'PASS 7 paging walks the list without gaps or repeats';

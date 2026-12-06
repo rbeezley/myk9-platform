@@ -325,6 +325,7 @@ TEST_FILES=(
   "$TEST_DIR/myk9_1975_junior_fee_limit_test.sql"
   "$TEST_DIR/myk9_1931_class_fee_wins_test.sql"
   "$TEST_DIR/myk9_2455_heal_cart_fees_test.sql"
+  "$TEST_DIR/myk9_2340_cart_totals_from_items_test.sql"
   "$TEST_DIR/myk9_2541_stripe_fee_backfill_test.sql"
   "$TEST_DIR/myk9_2559_person_sign_in_status_test.sql"
   "$TEST_DIR/myk9_1957_stripe_nightly_reconcile_test.sql"
@@ -391,6 +392,17 @@ elif [ "${MYK9_SKIP_HARD_DELETE_CONCURRENCY:-0}" = "1" ]; then
 else
   MYK9_BEHAVIORAL_SQL_DATABASE_URL="$DATABASE_URL" \
     bash "$REPO_ROOT/scripts/qa/club-admin-recheck-concurrency.sh"
+fi
+
+# MYK9-2340: two sessions inserting into one cart in a forced lock order; both must land and
+# count in the derived subtotal (no deadlock, no lost line). Same gating as the harnesses above.
+if [ "$FILTERED" = "1" ]; then
+  echo "SKIP: cart-totals concurrency harness (named test files only)"
+elif [ "${MYK9_SKIP_HARD_DELETE_CONCURRENCY:-0}" = "1" ]; then
+  echo "SKIP: local cart-totals concurrency harness (source-contract test mode)"
+else
+  MYK9_BEHAVIORAL_SQL_DATABASE_URL="$DATABASE_URL" \
+    bash "$REPO_ROOT/scripts/qa/cart-totals-concurrency.sh"
 fi
 
 echo "BEHAVIORAL SQL TESTS PASSED (${#TEST_FILES[@]} files)"

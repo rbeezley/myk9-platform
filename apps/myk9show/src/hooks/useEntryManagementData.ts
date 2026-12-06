@@ -284,7 +284,11 @@ interface EntryManagementShowRow {
  * Custom hook for managing entry data loading
  * Extracted from EntryManagementPage.tsx as part of DEBT-002 refactoring
  */
-export function useEntryManagementData(initialShowId?: string): UseEntryManagementDataReturn {
+export function useEntryManagementData(
+  initialShowId?: string,
+  /** False for a card that reads a show in the background: it must not become the Entries page's remembered show. */
+  { rememberShow = true }: { rememberShow?: boolean } = {}
+): UseEntryManagementDataReturn {
   const { user, hasRole } = useAuthContext();
   const { status: syncStatus, triggerSync } = useReplicationSync();
   const entriesSyncStatusRef = useRef(syncStatus.tablesStatus.entries);
@@ -510,10 +514,10 @@ export function useEntryManagementData(initialShowId?: string): UseEntryManageme
 
   // Persist selection to localStorage so sidebar navigation remembers it
   useEffect(() => {
-    if (selectedShowId) {
+    if (rememberShow && selectedShowId) {
       localStorage.setItem(LAST_SHOW_KEY, selectedShowId);
     }
-  }, [selectedShowId]);
+  }, [rememberShow, selectedShowId]);
 
   // Load entries when show changes
   useEffect(() => {

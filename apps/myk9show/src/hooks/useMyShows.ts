@@ -13,6 +13,8 @@ export interface AttentionItem {
   text: string;
   /** Route to navigate to when clicked */
   href: string;
+  /** The in-place card that answers this item where it is shown (MYK9-2833); `href` stays its fallback. */
+  choice?: 'review-entries';
 }
 
 export interface MyShowsBuckets {

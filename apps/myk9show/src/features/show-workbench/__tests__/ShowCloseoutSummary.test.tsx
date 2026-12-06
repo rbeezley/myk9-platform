@@ -68,6 +68,24 @@ describe('summarizeCloseoutStatus', () => {
     ).toEqual({ label: 'Ready to close', color: 'stone' });
   });
 
+  it('is not "Ready to close" while the close card lists lines still open (MYK9-1945)', () => {
+    const clean = {
+      reconNeedsReview: false,
+      removals: { pulled: 0, withdrawn: 0, removed: 0, absent: 0 },
+      refundReviewCount: 0,
+      hasEntries: true,
+      incidents: { state: 'ready', reportableCount: 0 },
+    } as const;
+    expect(summarizeCloseoutStatus({ ...clean, openLineCount: 2 })).toEqual({
+      label: '2 things to check below',
+      color: 'amber',
+    });
+    expect(summarizeCloseoutStatus({ ...clean, openLineCount: 1 }).label).toBe(
+      '1 thing to check below'
+    );
+    expect(summarizeCloseoutStatus({ ...clean, openLineCount: 0 }).label).toBe('Ready to close');
+  });
+
   it('signals nothing to reconcile when there are no entries', () => {
     expect(
       summarizeCloseoutStatus({

@@ -35,7 +35,7 @@ import {
   operationalMinutes,
 } from './cockpitClock';
 import { buildScheduleCardStatus } from './scheduleCardStatus';
-import { orderTrials } from './trialStanding';
+import { orderCockpitTrials } from './trialStanding';
 import { SHOW_MAP_WRAP_UP_STATUS } from '../showMapTypes';
 
 const ATTENTION_LIMIT = 3;
@@ -53,19 +53,6 @@ const ATTENTION_PRIORITY: Record<CockpitAttentionKind, number> = {
 /** Cockpit trial label: the trial's stored name (MYK9-704), never a prefixed number. */
 export function formatTrialIdentity(trial: Pick<SecretaryCockpitTrial, 'name' | 'number'>): string {
   return formatTrialLabel({ name: trial.name, trialNumber: trial.number });
-}
-
-function sortedTrials(snapshot: SecretaryCockpitSnapshot): SecretaryCockpitTrial[] {
-  // MYK9-2824: the ONE trial order (trialStanding.ts), so Show Desk, the packet panel and the
-  // night-before checklist can't disagree.
-  return orderTrials(snapshot.trials, trial => ({
-    id: trial.id,
-    date: trial.date,
-    number: trial.storedNumber,
-    plannedStartTime: trial.plannedStartTime,
-    displayOrder: trial.displayOrder,
-    name: trial.name,
-  }));
 }
 
 /**
@@ -402,7 +389,7 @@ export function buildSecretaryCockpitModel(
   snapshot: SecretaryCockpitSnapshot,
   state: SecretaryCockpitState
 ): SecretaryCockpitModel {
-  const trials = sortedTrials(snapshot);
+  const trials = orderCockpitTrials(snapshot.trials);
   const available = [...new Set(trials.map(trial => trial.date))].sort();
   // Ticks that name no day of this show are ignored; none left (or every day ticked) is All days.
   const days = (state.selectedDays ?? []).filter(day => available.includes(day)).sort();

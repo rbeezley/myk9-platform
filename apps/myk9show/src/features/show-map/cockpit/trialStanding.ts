@@ -4,6 +4,7 @@ import { computeDayTrialNumber } from '@/pages/secretary/ReportsPage/dayTrialNum
 import type { DbTrial } from '@/types/database-mappings';
 
 import { isClassConfirmedEmpty } from '../showMapStatus';
+import type { SecretaryCockpitTrial } from './secretaryCockpitTypes';
 
 /**
  * The ONE trial order and the ONE "trial finished" rule (MYK9-2075), shared by the packet panel's
@@ -66,6 +67,20 @@ export function orderTrials<T>(items: readonly T[], read: (item: T) => Orderable
         left.index - right.index
     )
     .map(row => row.item);
+}
+
+/** The cockpit's trials in show order (MYK9-2824): Show Desk lists them the way every other surface does. */
+export function orderCockpitTrials(
+  trials: readonly SecretaryCockpitTrial[]
+): SecretaryCockpitTrial[] {
+  return orderTrials(trials, trial => ({
+    id: trial.id,
+    date: trial.date,
+    number: trial.storedNumber,
+    plannedStartTime: trial.plannedStartTime,
+    displayOrder: trial.displayOrder,
+    name: trial.name,
+  }));
 }
 
 /**

@@ -24,3 +24,9 @@ export function trialEditTypeOptions(
     : GENERIC_TRIAL_TYPES;
   return currentValue && !base.includes(currentValue) ? [currentValue, ...base] : base;
 }
+
+/** MYK9-2824: the Trial Number box shows a stored number only; an old name-valued one reads as empty, to be set. */
+export function storedTrialNumberForEdit(stored: string | null | undefined): string {
+  const trimmed = (stored ?? '').trim();
+  return /^\d+$/.test(trimmed) ? trimmed : '';
+}

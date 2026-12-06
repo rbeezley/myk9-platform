@@ -1,13 +1,12 @@
 // MYK9-2802 (owner decision 2026-12-05): a reply to any exhibitor email goes to the show's
-// secretary, not to notifications@. This is the one place that rule lives; every exhibitor-facing
+// secretary, not to notifications@. Who that is: `resolveSecretaryEmail` (./resolveSecretaryEmail.ts). This is the one place that rule lives; every exhibitor-facing
 // sender spreads `secretaryReplyTo(show.secretary_email)` into its Resend payload.
 //
-// The address is the show's own `shows.secretary_email`, read on the server by each sender, never
-// anything the client supplied. With none on file (or one that is not a plain single address) the
+// The address is read on the server by each sender, never anything the client supplied. With none on file (or one that is not a plain single address) the
 // payload carries no reply-to at all: no guess at a club or admin address, and a malformed value
 // never makes Resend refuse the whole send.
 
-const PLAIN_ADDRESS = /^[^\s@,;<>"()[\]\\]+@[^\s@,;<>"()[\]\\]+\.[^\s@,;<>"()[\]\\]+$/;
+export const PLAIN_ADDRESS = /^[^\s@,;<>"()[\]\\]+@[^\s@,;<>"()[\]\\]+\.[^\s@,;<>"()[\]\\]+$/;
 
 export function secretaryReplyTo(
   secretaryEmail: string | null | undefined

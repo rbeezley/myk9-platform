@@ -54,7 +54,11 @@ const ENTRIES = [
   },
 ];
 
-function makeSupabase(entries: unknown[] = ENTRIES, secretaryEmail: string | null = null) {
+function makeSupabase(
+  entries: unknown[] = ENTRIES,
+  secretaryEmail: string | null = 'sec@club.org',
+  officials: unknown[] = []
+) {
   const insertedEmailLog: unknown[][] = [];
   const supabase = {
     from: vi.fn((table: string) => {
@@ -62,6 +66,7 @@ function makeSupabase(entries: unknown[] = ENTRIES, secretaryEmail: string | nul
         return chain({
           data: { id: 'show-1', club_id: 'c', name: 'Fall Trial', secretary_email: secretaryEmail },
         });
+      if (table === 'show_officials') return chain({ data: officials });
       if (table === 'entries') return chain({ data: entries });
       if (table === 'show_message_threads') {
         return chain({
@@ -166,7 +171,7 @@ describe('send-targeted-message email delivery', () => {
     expect(sendShowMessageEmails).toHaveBeenCalledWith({
       showId: 'show-1',
       showName: 'Fall Trial',
-      secretaryEmail: null,
+      secretaryEmail: 'sec@club.org',
       body: 'Venue changed',
       messageId: 'msg-1',
       recipients: [{ email: 'ann@example.com', name: 'Ann Smith' }],
@@ -412,6 +417,30 @@ describe('createShowMessageEmailSender', () => {
 
     expect(sendShowMessageEmails).toHaveBeenCalledWith(
       expect.objectContaining({ secretaryEmail: 'sec@club.org' })
+    );
+  });
+
+  it('falls back to the named secretary when the show column is empty (MYK9-2802)', async () => {
+    const named = [
+      { show_id: 'show-1', created_at: '2026-01-02', people: { email: 'late@club.org' } },
+      { show_id: 'show-1', created_at: '2026-01-01', people: { email: 'first@club.org' } },
+    ];
+    const { supabase } = makeSupabase(ENTRIES, null, named);
+    const sendShowMessageEmails = emailSenderStub();
+    const handler = createSendTargetedMessageHandler({
+      sendPasscodePushes: noPush,
+      sendShowMessageEmails,
+    });
+
+    await handler({
+      body: { show_id: 'show-1', target_type: 'all_show', body: 'Hi', send_email: true },
+      user: { id: 'sender-1' },
+      callerClient: showRuleClient(true),
+      supabase,
+    });
+
+    expect(sendShowMessageEmails).toHaveBeenCalledWith(
+      expect.objectContaining({ secretaryEmail: 'first@club.org' })
     );
   });
 

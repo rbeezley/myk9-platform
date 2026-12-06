@@ -35,6 +35,10 @@
  *                                             Review is reconciled against an earlier delivery
  */
 import {
+  resolveSecretaryEmail,
+  type SecretaryLookupClient,
+} from '../_shared/resolveSecretaryEmail.ts';
+import {
   deliverViaResend,
   findExistingDelivery,
   getErrorMessage,
@@ -356,7 +360,11 @@ async function processClaimedJob(args: {
     args.deps,
     row,
     { ...text, secretaryNote: '' },
-    show.secretary_email ?? null
+    await resolveSecretaryEmail(
+      supabase as unknown as SecretaryLookupClient,
+      job.show_id,
+      show.secretary_email
+    )
   );
 
   if (!delivery.ok) {

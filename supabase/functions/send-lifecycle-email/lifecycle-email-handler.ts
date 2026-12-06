@@ -1,3 +1,7 @@
+import {
+  resolveSecretaryEmail,
+  type SecretaryLookupClient,
+} from '../_shared/resolveSecretaryEmail.ts';
 import { HttpError } from '../_shared/http/responses.ts';
 import { assertShowStaff, type CallerRpcClient } from '../_shared/showStaffAuthz.ts';
 import { sendRegistrationNumberNeeded } from './lifecycle-email-numberNeeded.ts';
@@ -119,6 +123,13 @@ export function createSendLifecycleEmailHandler(deps: SendLifecycleEmailDeps) {
     // failure throws here, so no email goes out on a guess and every job stays ready.
     const superseded = await findSupersededDecisionJobs(supabase, jobs);
 
+    // MYK9-2802: where a reply goes, read once for the whole send.
+    const secretaryEmail = await resolveSecretaryEmail(
+      supabase as unknown as SecretaryLookupClient,
+      show.id,
+      show.secretary_email
+    );
+
     const results = [];
     for (const job of jobs) {
       // MYK9-1212: this step is sent only through send_registration_number_needed,
@@ -144,7 +155,7 @@ export function createSendLifecycleEmailHandler(deps: SendLifecycleEmailDeps) {
           payload,
           supabase,
           userId: user.id,
-          secretaryEmail: show.secretary_email,
+          secretaryEmail,
         })
       );
     }

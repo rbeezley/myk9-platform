@@ -6,6 +6,10 @@ import {
 import { HttpError } from '../_shared/http/responses.ts';
 import { sendResendEmailWithRetry } from '../_shared/resendEmail.ts';
 import { secretaryReplyTo } from '../_shared/secretaryReplyTo.ts';
+import {
+  resolveSecretaryEmail,
+  type SecretaryLookupClient,
+} from '../_shared/resolveSecretaryEmail.ts';
 import { requireEmailLogWrite } from '../_shared/emailLog.ts';
 import { storeEmailContent, type EmailContentClient } from '../_shared/emailLogContent.ts';
 
@@ -183,8 +187,9 @@ export interface EmailText {
 export type ProviderResult = { ok: true; messageId: string | null } | { ok: false; error: string };
 
 /**
- * The show's own secretary_email (MYK9-2802), read on the server. A failed read throws: a send
- * that cannot tell where replies go is retried, not sent with the wrong reply address.
+ * Where a reply to this show's email goes (MYK9-2802), read on the server: the show's
+ * secretary_email, else its named secretary. A failed read throws: a send that cannot tell where
+ * replies go is retried, not sent with the wrong reply address.
  */
 export async function loadSecretaryEmail(
   supabase: LifecycleEmailSupabaseClient,
@@ -196,7 +201,11 @@ export async function loadSecretaryEmail(
     .eq('id', showId)
     .single()) as QueryResult<{ secretary_email: string | null }>;
   if (error && !data) throw new Error('Failed to load show secretary email');
-  return data?.secretary_email ?? null;
+  return resolveSecretaryEmail(
+    supabase as unknown as SecretaryLookupClient,
+    showId,
+    data?.secretary_email
+  );
 }
 
 /**

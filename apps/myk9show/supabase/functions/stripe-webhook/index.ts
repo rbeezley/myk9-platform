@@ -49,6 +49,10 @@ import { decideFreshSessionGate } from '../_shared/freshSessionGate.ts';
 import { buildReceiptStampPayload } from '../_shared/entryReceiptStamp.ts';
 import { sendResendEmailWithRetry } from '../_shared/resendEmail.ts';
 import { secretaryReplyTo } from '../_shared/secretaryReplyTo.ts';
+import {
+  resolveSecretaryEmail,
+  type SecretaryLookupClient,
+} from '../_shared/resolveSecretaryEmail.ts';
 import { createWebhookRequestHandler } from './webhookHandler.ts';
 import { createPayoutsDisabledDeps, notifyPayoutsTurnedOff } from './payoutsDisabledNotice.ts';
 import { createPayoutsReturnedDeps, resolvePayoutsReturned } from './payoutsReturnedNotice.ts';
@@ -3044,7 +3048,13 @@ async function sendEntryConfirmationEmail(
         to: person.email,
         subject: receipt.subject,
         html: receipt.html,
-        ...secretaryReplyTo(show.secretary_email),
+        ...secretaryReplyTo(
+          await resolveSecretaryEmail(
+            supabase as unknown as SecretaryLookupClient,
+            cart.show_id,
+            show.secretary_email
+          )
+        ),
       }),
     });
 

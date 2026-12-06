@@ -57,6 +57,10 @@ import { claimableFilter } from './confirmationFilter.ts';
 import { insertEmailLogOnce } from './emailLogOnce.ts';
 import { readAllPages, type PageResult } from './pagedRead.ts';
 import { secretaryReplyTo } from '../_shared/secretaryReplyTo.ts';
+import {
+  resolveSecretaryEmails,
+  type SecretaryLookupClient,
+} from '../_shared/resolveSecretaryEmail.ts';
 
 const FROM_EMAIL = 'myK9Show <notifications@myk9show.com>';
 
@@ -122,8 +126,14 @@ function confirmationDeps(supabase: ServiceClient, resendApiKey: string): EntryC
         .is('deleted_at', null)
         .gte('end_date', yesterday);
       if (error) throw new Error(`Could not read shows: ${error.message}`);
+      // MYK9-2802: a reply goes to the show's secretary: the column, else the named secretary.
+      const secretaries = await resolveSecretaryEmails(
+        supabase as unknown as SecretaryLookupClient,
+        (data ?? []) as ConfirmationShow[]
+      );
       return (data ?? []).map((show: ConfirmationShow) => ({
         ...show,
+        secretary_email: secretaries.get(show.id) ?? null,
         trials: (show.trials ?? []).filter(
           trial => trial && !(trial as { deleted_at?: string | null }).deleted_at
         ),

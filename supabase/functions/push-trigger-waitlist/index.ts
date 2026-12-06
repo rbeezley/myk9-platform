@@ -2,6 +2,8 @@ import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import webpush from 'npm:web-push@3.6.7';
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.49.1';
 
+import { secretaryReplyTo } from '../_shared/secretaryReplyTo.ts';
+import { resolveSecretaryEmail } from '../_shared/resolveSecretaryEmail.ts';
 import { handle } from '../_shared/http/handler.ts';
 import { isPushEndpointRefused, sendGuardedNotification } from '../_shared/pushSend.ts';
 import { HttpError } from '../_shared/http/responses.ts';
@@ -274,6 +276,22 @@ async function deliverEmail(input: {
     throw new Error('email_not_configured');
   }
 
+  // MYK9-2802: a reply goes to the show's secretary. A failed lookup is retried, not sent blind.
+  let secretaryEmail: string | null = null;
+  if (input.showId) {
+    const { data: showRow, error: showError } = await input.supabase
+      .from('shows')
+      .select('secretary_email')
+      .eq('id', input.showId)
+      .single();
+    if (showError) throw new Error('show_lookup_failed');
+    secretaryEmail = await resolveSecretaryEmail(
+      input.supabase as unknown as Parameters<typeof resolveSecretaryEmail>[0],
+      input.showId,
+      showRow?.secretary_email
+    );
+  }
+
   let response: Response;
   try {
     response = await sendResendEmailWithRetry({
@@ -288,6 +306,7 @@ async function deliverEmail(input: {
         to: input.recipient,
         subject: input.content.subject,
         html: input.content.emailHtml,
+        ...secretaryReplyTo(secretaryEmail),
       }),
     });
   } catch {

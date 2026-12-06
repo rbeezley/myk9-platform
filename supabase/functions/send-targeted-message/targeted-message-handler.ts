@@ -1,3 +1,7 @@
+import {
+  resolveSecretaryEmail,
+  type SecretaryLookupClient,
+} from '../_shared/resolveSecretaryEmail.ts';
 import { HttpError } from '../_shared/http/responses.ts';
 import { assertShowStaff, type CallerRpcClient } from '../_shared/showStaffAuthz.ts';
 import {
@@ -405,7 +409,11 @@ export function createSendTargetedMessageHandler(deps: {
       const emailResult = await deps.sendShowMessageEmails({
         showId,
         showName: show.name?.trim() || 'your show',
-        secretaryEmail: show.secretary_email ?? null,
+        secretaryEmail: await resolveSecretaryEmail(
+          supabase as unknown as SecretaryLookupClient,
+          show.id,
+          show.secretary_email
+        ),
         body,
         messageId: insertedMessageIds[0] ?? null,
         recipients: emailAudience.recipients,

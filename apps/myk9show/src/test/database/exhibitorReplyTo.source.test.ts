@@ -11,14 +11,18 @@ describe('exhibitor emails set reply_to through secretaryReplyTo', () => {
   it('the mail-in and secretary-keyed receipt', () => {
     const text = source('supabase/functions/send-registration-email/index.ts');
     expect(text).toContain("from '../_shared/secretaryReplyTo.ts'");
-    expect(text).toContain('...secretaryReplyTo(show?.secretary_email)');
+    expect(text).toContain('...secretaryReplyTo(');
+    expect(text).toContain('show?.secretary_email');
+    expect(text).toContain('resolveSecretaryEmail(');
     expect(text).toContain('secretary_email, cc_secretary_on_exhibitor_emails');
   });
 
   it('the card-payment receipt from the Stripe webhook', () => {
     const text = source('apps/myk9show/supabase/functions/stripe-webhook/index.ts');
     expect(text).toContain("from '../_shared/secretaryReplyTo.ts'");
-    expect(text).toContain('...secretaryReplyTo(show.secretary_email)');
+    expect(text).toContain('...secretaryReplyTo(');
+    expect(text).toContain('show.secretary_email');
+    expect(text).toContain('resolveSecretaryEmail(');
     expect(text).toMatch(/zip_code, secretary_email'/);
   });
 
@@ -29,9 +33,20 @@ describe('exhibitor emails set reply_to through secretaryReplyTo', () => {
     expect(text).toMatch(/const SHOW_SELECT =\s*'[^']*\bsecretary_email\b/);
   });
 
-  it('the two function roots carry the same helper', () => {
-    expect(source('apps/myk9show/supabase/functions/_shared/secretaryReplyTo.ts')).toBe(
-      source('supabase/functions/_shared/secretaryReplyTo.ts')
-    );
+  it('the entry-decision email and the waitlist notification', () => {
+    const decision = source('supabase/functions/send-email/index.ts');
+    expect(decision).toContain('...secretaryReplyTo(');
+    expect(decision).toContain('resolveSecretaryEmail(');
+    const waitlist = source('supabase/functions/push-trigger-waitlist/index.ts');
+    expect(waitlist).toContain('...secretaryReplyTo(secretaryEmail)');
+    expect(waitlist).toContain('resolveSecretaryEmail(');
+  });
+
+  it('the two function roots carry the same helpers', () => {
+    for (const file of ['secretaryReplyTo.ts', 'resolveSecretaryEmail.ts']) {
+      expect(source(`apps/myk9show/supabase/functions/_shared/${file}`)).toBe(
+        source(`supabase/functions/_shared/${file}`)
+      );
+    }
   });
 });

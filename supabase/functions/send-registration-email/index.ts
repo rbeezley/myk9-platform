@@ -17,6 +17,10 @@ import { REGISTRATION_ENTRIES_SELECT, mapRegistrationEntries } from './registrat
 import { showPublicFacts } from '../_shared/showPublicFacts.ts';
 import { secretaryReplyTo } from '../_shared/secretaryReplyTo.ts';
 import {
+  resolveSecretaryEmail,
+  type SecretaryLookupClient,
+} from '../_shared/resolveSecretaryEmail.ts';
+import {
   JUDGE_ASSIGNMENT_NAME_SELECT,
   judgeNamesByClass,
   myShowsUrl,
@@ -265,7 +269,13 @@ handle<SendRegistrationEmailPayload>(
         to: recipientEmail,
         subject: `Entry received - ${show?.name || 'myK9Show'}`,
         html,
-        ...secretaryReplyTo(show?.secretary_email),
+        ...secretaryReplyTo(
+          await resolveSecretaryEmail(
+            supabase as unknown as SecretaryLookupClient,
+            registration.show_id,
+            show?.secretary_email
+          )
+        ),
       };
 
       if (secretaryCc.length > 0) {

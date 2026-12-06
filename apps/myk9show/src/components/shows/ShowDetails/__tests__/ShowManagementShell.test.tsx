@@ -742,7 +742,7 @@ describe('ShowManagementShell', () => {
     const scrollIntoView = vi.fn();
     Element.prototype.scrollIntoView = scrollIntoView as unknown as Element['scrollIntoView'];
     const target = document.createElement('div');
-    target.id = 'show-edit-entry-dates';
+    target.id = 'show-entry-period';
     document.body.append(target);
     try {
       renderShell(

@@ -24,7 +24,7 @@ describe('useScrollToEditFocus', () => {
     expect(scrollIntoView).not.toHaveBeenCalled();
 
     const target = document.createElement('div');
-    target.id = 'show-edit-entry-dates';
+    target.id = 'show-entry-period';
     document.body.append(target);
     vi.advanceTimersByTime(40);
 
@@ -35,7 +35,7 @@ describe('useScrollToEditFocus', () => {
   it('does nothing while the panel shows a different tab', () => {
     const onDone = vi.fn();
     const target = document.createElement('div');
-    target.id = 'show-edit-entry-dates';
+    target.id = 'show-entry-period';
     document.body.append(target);
     renderHook(() => useScrollToEditFocus('entry-dates', 'venue', onDone));
 

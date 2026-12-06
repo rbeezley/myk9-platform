@@ -44,8 +44,8 @@ export const SHOW_EDIT_FOCUS_PARAM = 'editFocus';
 
 /** Controls the Edit panel can be deep-linked to, each mapped to the element id it lives on. */
 export const SHOW_EDIT_FOCUS_TARGETS = {
-  /** Basic Info: the "Important Dates" block holding when entries open and close. */
-  'entry-dates': 'show-edit-entry-dates',
+  /** Basic Info: the Entry Period control (when entries open and close). */
+  'entry-dates': 'show-entry-period',
   /** Venue & policies: the "We publish our own premium list" switch. */
   'own-premium': 'show-uses-publishesOwnPremium',
 } as const;

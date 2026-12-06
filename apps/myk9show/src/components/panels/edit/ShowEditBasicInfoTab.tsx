@@ -25,7 +25,6 @@ import { toLocalDate } from '@/utils/date-format';
 import { entryPick, type EntryWindowPick } from '@/features/_shared/entryWindowPick';
 import { isPublicShowStatus } from '@/features/payments/onlineEntryGate';
 import { useClubAuthorization } from '@/features/payments/useClubStripeAccount';
-import { SHOW_EDIT_FOCUS_TARGETS } from '@/components/shows/showEditRoutes';
 import type { ShowEditFormData } from './ShowEditPanel.types';
 
 interface ShowEditBasicInfoTabProps {
@@ -312,7 +311,7 @@ export const ShowEditBasicInfoTab: React.FC<ShowEditBasicInfoTabProps> = ({
 
           <Separator />
 
-          <div id={SHOW_EDIT_FOCUS_TARGETS['entry-dates']} className="space-y-4">
+          <div className="space-y-4">
             <h4 className="text-sm font-medium text-muted-foreground uppercase tracking-wide">
               Important Dates
             </h4>

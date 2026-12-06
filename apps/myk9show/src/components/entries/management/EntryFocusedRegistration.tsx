@@ -78,7 +78,8 @@ export function EntryFocusedRegistration({
     registration,
     controls,
     checkIn.eligibleIds,
-    birthDateDoor?.missing
+    birthDateDoor?.missing,
+    controls.canRecordPayment
   );
   // The checklist owns "Assign armband" for each dog it lists (MYK9-1672); the entry cards below
   // keep only "Change armband". A dog the checklist does not list keeps the card's Assign.

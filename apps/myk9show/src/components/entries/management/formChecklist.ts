@@ -107,7 +107,9 @@ export function buildFormChecklist(
   /** Entries eligible for check-in right now (`eligibleCheckInEntryIds`); empty off a show day. */
   eligibleCheckInIds: ReadonlySet<string> = new Set(),
   /** Ids of the dogs the roster holds without a date of birth; empty while it is unknown. */
-  dogIdsWithoutBirthDate: ReadonlySet<string> = new Set()
+  dogIdsWithoutBirthDate: ReadonlySet<string> = new Set(),
+  /** MYK9-2791: may this person record money on the show? No: the ledger is shown, no action. */
+  canRecordPayment = true
 ): FormChecklist {
   const { entries } = registration;
   const withReason = (reason: 'pending_review' | 'missing_information' | 'payment_due') =>
@@ -173,7 +175,7 @@ export function buildFormChecklist(
             id: 'payment',
             title: `${dollars(money.remainingDollars)} due`,
             detail: 'The payment record shows a balance.',
-            canRecord: Boolean(registration.enrollmentId),
+            canRecord: canRecordPayment && Boolean(registration.enrollmentId),
           }
         : {
             // The money received already covers the total, yet entries are still

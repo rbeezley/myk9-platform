@@ -215,6 +215,9 @@ function AuthorizedShowManagementShell({
         setEditPanelOpenedByLink(true);
         setShowEditPanel(true);
       } else {
+        // The panel opens on Basic Info, so the stored tab must say so too: the focus scroll
+        // waits for its target's tab, and a tab left over from an earlier link would skip it.
+        setEditPanelTab(DEFAULT_SHOW_EDIT_TAB);
         openEditPanel();
       }
     }

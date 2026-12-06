@@ -110,8 +110,8 @@ No other checkout change: pricing already reads the rows.
 2. After the write, each one applies **only its own change** to the **current** store state
    with a functional `set`: add the new row if its id is not there, remove by id. Nothing is
    computed from a copy read before the await, so two fast clicks both land.
-3. The store keeps a per-cart **revision**, bumped when each `addItem` / `removeItem`
-   starts, and a count of writes in flight. When the count returns to zero it notes the
+3. The store keeps a per-cart **revision**, bumped when each `addItem`, `removeItem` or
+   `clearCart` starts, and a count of writes in flight. When the count returns to zero it notes the
    revision and re-reads the cart's items from the database once (the same select `loadCart`
    uses). The result replaces the list only if the revision is unchanged, no write is in
    flight, and the cart and account are the same (`captureCartWriteGuard`). Otherwise it is
@@ -160,9 +160,13 @@ Supabase stack, and in CI.
 2. Delete one line and insert a same-priced line: subtotal unchanged, `updated_at` moved.
    With no page linked, a change to `handler_id`, `handler_name`, `jump_height`,
    `special_requests`, `junior_fee_declared` or `entry_id` moves `updated_at`.
-3. Two sessions insert into the same cart at once (two `psql` connections, the first held
-   open with `pg_sleep` after its insert): **both inserts succeed** (no deadlock error) and
-   the subtotal counts both lines.
+3. Two sessions insert into the same cart, with the lock order forced (two `psql`
+   connections, steps in this order): A and B each `BEGIN` and take
+   `SELECT 1 FROM entry_carts WHERE id = $cart FOR KEY SHARE`, the lock an item insert takes
+   through its foreign key; then A inserts a line; then B inserts a line; then A commits, then
+   B commits. **Both inserts succeed** and the subtotal counts both lines. With `FOR UPDATE`
+   in the function, A's insert waits on B's `KEY SHARE`, B's then waits on A's, and Postgres
+   raises a deadlock, so this test fails on the regression it guards.
 4. As `authenticated` owner, `UPDATE entry_carts SET subtotal_cents = 1, total_cents = 1`:
    the values stay as derived and the statement succeeds.
 5. As `service_role`, `link_cart_checkout` and `heal_cart_fees` still write the priced fee
@@ -188,6 +192,7 @@ Supabase stack, and in CI.
 14. A failed insert followed by the settle re-read shows exactly the database rows.
 15. The settle re-read is dropped after an account switch, and when a new `addItem` starts
     while the re-read is pending (hold the re-read, click, release it): the new line stays.
+    The same with `clearCart` on a cart that links no page: the cleared lines stay gone.
 16. Pay is disabled while a write is in flight, and the request carries the ids on screen.
 17. No `entry_carts` write from `addItem`, `removeItem` or `clearCart` carries
     `subtotal_cents`, `platform_fee_cents` or `total_cents` (spy on the client). `clearCart`

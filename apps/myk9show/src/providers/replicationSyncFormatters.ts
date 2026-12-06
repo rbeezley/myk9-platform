@@ -1,6 +1,5 @@
 import type { PendingMutation } from '@myk9/replication';
 import { PUBLISH_GATE_MESSAGES } from '@/features/payments/onlineEntryGate';
-import { DESK_PAYMENT_NOT_ALLOWED_MESSAGE } from '@/features/registration/entrySubmitErrorCopy';
 
 export interface SyncFailedEventDetail {
   count: number;
@@ -124,34 +123,9 @@ function actionLabel(operation: string | undefined): string {
   return OPERATION_LABELS[operation.toUpperCase()] ?? 'save';
 }
 
-/**
- * MYK9-2789: a late entry saved offline as already paid, refused on upload because the person
- * syncing it may not record money on the show. The server's sentence is the MYK9-2520 one; the
- * headline says what to do, since Try again can never succeed for this person.
- */
-function deskPaymentRefusedHeadline(count: number): string {
-  return count === 1
-    ? `We couldn't save this paid late entry. ${DESK_PAYMENT_NOT_ALLOWED_MESSAGE} Discard it, then enter it again as pay at show, or ask the club's secretary to take the payment.`
-    : `We couldn't save these ${count} paid late entries. ${DESK_PAYMENT_NOT_ALLOWED_MESSAGE} Discard them, then enter them again as pay at show, or ask the club's secretary to take the payment.`;
-}
-
-/** Every refused change in the group is this refusal (one offline entry queues one row per class). */
-function isDeskPaymentRefusal(detail: SyncFailedEventDetail): boolean {
-  return (
-    detail.mutations.length > 0 &&
-    detail.mutations.length === detail.count &&
-    detail.mutations.every(
-      mutation =>
-        mutation.tableName === 'entries' &&
-        mutation.error?.includes(DESK_PAYMENT_NOT_ALLOWED_MESSAGE) === true
-    )
-  );
-}
-
 export function formatSyncFailureToast(detail: SyncFailedEventDetail): string {
   const classJudgeRefusal = formatClassJudgeRefusal(detail.mutations);
   if (classJudgeRefusal) return classJudgeRefusal;
-  if (isDeskPaymentRefusal(detail)) return deskPaymentRefusedHeadline(detail.count);
   if (hasPermanentScoreAuthorizationFailure(detail)) {
     return "Score not saved. You're not authorized to score this class. Get a judge passcode or ask the secretary to fix access, then retry.";
   }
@@ -193,7 +167,7 @@ const QUEUE_PREFIX_PATTERN = /^(?:non-retryable error|max retries exceeded):\s*/
  */
 export function formatSyncFailureReason(detail: SyncFailedEventDetail): string | undefined {
   // The headline already says it all; a "Reason:" line would repeat the server's sentence.
-  if (formatClassJudgeRefusal(detail.mutations) || isDeskPaymentRefusal(detail)) return undefined;
+  if (formatClassJudgeRefusal(detail.mutations)) return undefined;
   const first = detail.mutations.find(mutation => mutation.error?.trim());
   const error = first?.error?.trim().replace(QUEUE_PREFIX_PATTERN, '');
   if (!first || !error) return undefined;

@@ -19,17 +19,19 @@ TIMEOUT_DEFAULT_MINUTES=360
 # cancel landing within this window of the cap is indistinguishable from it.
 TIMEOUT_TOLERANCE_SECONDS=90
 
-# job_limits [workflows-dir]: a JSON array of {name, minutes} for every job in
-# the workflow files. `name` is the job's `name:` or, without one, its key; a
+# job_limits [workflows-dir]: a JSON array of {workflow, name, minutes} for every
+# job in the workflow files. `workflow` is the file's top-level `name:` (the
+# check row's workflowName): two files can each define a job called `proof`. `name` is the job's `name:` or, without one, its key; a
 # `${{ ... }}` in a name (a matrix) stays in it and is matched as a wildcard.
 # `minutes` is null when the job sets no `timeout-minutes`.
 job_limits() {
   local dir="${1:-$(dirname "${BASH_SOURCE[0]}")/../../.github/workflows}"
   # Job keys sit at two spaces under `jobs:`; `name:` and `timeout-minutes:` at four.
   awk '
-    function flush() { if (key != "") printf "%s\t%s\n", (nm != "" ? nm : key), mins; key = ""; nm = ""; mins = "" }
+    function flush() { if (key != "") printf "%s\t%s\t%s\n", wf, (nm != "" ? nm : key), mins; key = ""; nm = ""; mins = "" }
     function clean(s) { sub(/[ \t]+#.*$/, "", s); gsub(/^[ \t]+|[ \t]+$/, "", s); if (s ~ /^".*"$/ || s ~ /^\047.*\047$/) s = substr(s, 2, length(s) - 2); return s }
-    FNR == 1 { flush(); injobs = 0 }
+    FNR == 1 { flush(); injobs = 0; wf = "" }
+    /^name:/ { s = $0; sub(/^name:/, "", s); wf = clean(s); next }
     /^jobs:/ { injobs = 1; next }
     /^[^ #]/ { flush(); injobs = 0 }
     injobs && /^  [A-Za-z0-9_-]+:/ { flush(); key = $0; sub(/^  /, "", key); sub(/:.*/, "", key); next }
@@ -38,12 +40,12 @@ job_limits() {
     END { flush() }
   ' "$dir"/*.yml "$dir"/*.yaml 2>/dev/null |
     jq -Rsc '[split("\n")[] | select(length > 0) | split("\t")
-              | {name: .[0], minutes: ((.[1] // "") | if test("^[0-9]+$") then tonumber else null end)}]'
+              | {workflow: .[0], name: .[1], minutes: ((.[2] // "") | if test("^[0-9]+$") then tonumber else null end)}]'
 }
 
 # timeout_notes <rollup-json> <limits-json>: one line per CURRENT attempt whose
 # conclusion is CANCELLED and whose name matches a known job. Pure. Echoes
-# nothing when there is nothing to say.
+# nothing when there is nothing to say. A job is matched on workflow AND name.
 timeout_notes() {
   printf '%s' "$1" | jq -r --argjson limits "$2" --argjson dflt "$TIMEOUT_DEFAULT_MINUTES" \
     --argjson tol "$TIMEOUT_TOLERANCE_SECONDS" "$JQ_DEFS"'
@@ -53,7 +55,7 @@ timeout_notes() {
     | ($r | current)[]
     | select((.conclusion // "") == "CANCELLED" and ((.startedAt // "") != "") and ((.completedAt // "") != ""))
     | . as $row
-    | ([$limits[] | select(.name as $n | $row.name | test($n | pattern))] | first) as $job
+    | ([$limits[] | select(.workflow == ($row.workflowName // "") and (.name as $n | $row.name | test($n | pattern)))] | first) as $job
     | select($job != null)
     | ($job.minutes // $dflt) as $cap
     | ((secs($row.completedAt) - secs($row.startedAt))) as $ran
@@ -65,9 +67,9 @@ timeout_notes() {
 
 # timeout_self_test: prints each failure, returns 1 if any.
 timeout_self_test() {
-  local ok=0 got limits='[{"name":"Test","minutes":30},{"name":"Test myK9Show (${{ matrix.shard }}/6)","minutes":30},{"name":"Slow","minutes":null}]'
+  local ok=0 got limits='[{"workflow":"CI","name":"Test","minutes":30},{"workflow":"CI","name":"Test myK9Show (${{ matrix.shard }}/6)","minutes":30},{"workflow":"CI","name":"Slow","minutes":null},{"workflow":"Batch","name":"proof","minutes":30},{"workflow":"Show day","name":"proof","minutes":200}]'
   tn() { # tn <label> <expected-substring|""> <name> <start> <end> [conclusion]
-    got=$(timeout_notes "{\"statusCheckRollup\":[{\"name\":\"$3\",\"conclusion\":\"${6:-CANCELLED}\",\"startedAt\":\"$4\",\"completedAt\":\"$5\",\"detailsUrl\":\"https://github.com/o/r/actions/runs/1/job/1\"}]}" "$limits")
+    got=$(timeout_notes "{\"statusCheckRollup\":[{\"name\":\"$3\",\"workflowName\":\"${7:-CI}\",\"conclusion\":\"${6:-CANCELLED}\",\"startedAt\":\"$4\",\"completedAt\":\"$5\",\"detailsUrl\":\"https://github.com/o/r/actions/runs/1/job/1\"}]}" "$limits")
     if [ -z "$2" ]; then
       [ -z "$got" ] || { echo "SELF-TEST FAIL [timeout-$1]: expected no note, got '$got'"; ok=1; }
     else
@@ -82,6 +84,11 @@ timeout_self_test() {
   tn default-limit-cancelled-early 'of its 360-minute limit' Slow 2026-10-02T20:00:00Z 2026-10-02T20:30:00Z
   tn default-limit-timeout 'timed out at 360 minutes' Slow 2026-10-02T20:00:00Z 2026-10-03T02:00:00Z
   tn unknown-job '' Mystery 2026-10-02T20:00:00Z 2026-10-02T20:30:00Z
+  # Two workflows each define a job called `proof` (30 and 200 minutes).
+  tn same-name-long-workflow 'proof: cancelled after 31m0s of its 200-minute limit' proof 2026-10-02T20:00:00Z 2026-10-02T20:31:00Z CANCELLED 'Show day'
+  tn same-name-short-workflow 'proof: timed out at 30 minutes' proof 2026-10-02T20:00:00Z 2026-10-02T20:30:00Z CANCELLED Batch
+  tn same-name-long-timeout 'proof: timed out at 200 minutes' proof 2026-10-02T20:00:00Z 2026-10-02T23:20:00Z CANCELLED 'Show day'
+  tn unknown-workflow '' Test 2026-10-02T20:00:00Z 2026-10-02T20:30:00Z CANCELLED Other
   tn not-completed '' Test 2026-10-02T20:00:00Z ''
   return "$ok"
 }

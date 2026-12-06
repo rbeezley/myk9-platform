@@ -41,7 +41,7 @@ There are three ways in. Use whichever fits you.
 
 ![Three ways into ringside. Signed in, and the show is on your account: tap Ringside in the sidebar. Signed in, with a passcode from the secretary: tap Join a show with a passcode on the sign-in page. Not signed in, with a passcode: type it and tap Continue.](../diagrams/at-show-access-paths.svg)
 
-**Don't have a passcode?** Ask the trial secretary before the show starts. Each judge has their own code, listed under their name in **Show Access Codes** on the show's **Overview** and printed on their Judge Supply Checklist. A judge's code opens only the classes assigned to that judge. If you try to score another judge's class, myK9Show tells you whose class it is.
+**Don't have a passcode?** Ask the trial secretary before the show starts. Each judge has their own code, listed under their name in **Show Access Codes** (on the show's **Show Desk**, open **Actions** → **Access codes**) and printed on their Judge Supply Checklist. No **Access codes** row under **Actions** means **Judges score on devices** is off; the secretary turns it on in **Edit show → Venue & policies**. A judge's code opens only the classes assigned to that judge. If you try to score another judge's class, myK9Show tells you whose class it is.
 
 ---
 

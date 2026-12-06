@@ -8,7 +8,7 @@ import {
   SHOW_HEADER_HEIGHT_VAR,
   SHOW_TAB_STRIP_CLASS,
 } from '../showStickyLayout';
-import type { ShowDetailTabsProps } from '../ShowDetailTabs';
+import type { ShowPageTabsProps } from '../showPageTabsProps';
 import { buildShowManagementTabDefs } from '@/pages/ShowDetailsPage.tabDefs';
 import type { Show } from '@/types/show-types';
 import { generatedPremium } from '@/features/premium/__tests__/fixtures/generatedPremium';
@@ -238,7 +238,7 @@ function makeShow(): Show {
   } as Show;
 }
 
-function makeTabs(): ShowDetailTabsProps {
+function makeTabs(): ShowPageTabsProps {
   return {
     show: makeShow(),
     tabs: [],

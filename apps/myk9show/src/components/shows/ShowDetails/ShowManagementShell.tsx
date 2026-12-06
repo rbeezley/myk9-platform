@@ -15,7 +15,7 @@ import { useTrialRowActions } from '@/components/shows/tabs/useTrialRowActions';
 import { showDeleteDetail } from '@/features/delete';
 import { useAuthContext } from '@/hooks/useAuthContext';
 import { canDeleteShowForClub } from '@/components/clubs/ClubDetails/clubPermissions';
-import { type ShowDetailTabsProps } from '@/components/shows/ShowDetails/ShowDetailTabs';
+import type { ShowPageTabsProps } from '@/components/shows/ShowDetails/showPageTabsProps';
 import { PrimaryTabs, type PrimaryTabDef } from '@/components/common/PrimaryTabs';
 import { TabsContent } from '@/components/ui/tabs';
 import {
@@ -68,8 +68,8 @@ export interface ShowManagementShellProps {
   canonicalShowHref: string;
   activeManagementSection: string | undefined;
   /** The fully-built tab data, handed to every tab page through the outlet. */
-  tabs: ShowDetailTabsProps;
-  /** The six show tabs with their badges (`buildShowManagementTabDefs`). */
+  tabs: ShowPageTabsProps;
+  /** The show tabs with their badges (`buildShowManagementTabDefs`). */
   sectionTabs: PrimaryTabDef[];
   entryDataState?: 'ready' | 'loading' | 'error';
   onRetryEntryData?: (() => void) | undefined;
@@ -315,7 +315,7 @@ function AuthorizedShowManagementShell({
 
         {/* INTENT: ONE horizontal row on this page, and it is the tabs
             (MYK9-630 phase 2). The five standalone page links that used to sit
-            above a six-tab strip are gone: every tab below IS one of those
+            above the tab strip are gone: every tab below IS one of those
             pages. Anything else that navigates from here is an inline link
             inside the body, or a verb in the header Actions menu. */}
         {show?.id && (
@@ -334,7 +334,7 @@ function AuthorizedShowManagementShell({
                 // MYK9-955: the manager Show Desk IS the secretary's home -- the Show Day
                 // cockpit, one consistent view before, during and after the show; Select
                 // classes is a mode of its schedule (MYK9-1324). Exhibitors keep
-                // ShowOverviewTab (ShowDetailTabs).
+                // ShowOverviewTab (the exhibitor view).
                 <Suspense fallback={<LoadingSkeleton variant="cards" count={2} />}>
                   <ShowHomeCockpit />
                 </Suspense>

@@ -4,7 +4,7 @@
  *
  * TWO strips live here, for two different audiences:
  * - `buildShowDetailTabDefs` — the public / exhibitor `?tab=` strip.
- * - `buildShowManagementTabDefs` — the manager's ONE row of six tabs, each of
+ * - `buildShowManagementTabDefs` — the manager's ONE row of tabs, each of
  *   which is a real page (MYK9-630 phase 2). A manager has no `?tab=` strip at
  *   all, so the manager-only Entries and Show Map tabs are gone from the first
  *   builder. Phase 3 removed the last of them: club admins are managers now,
@@ -119,7 +119,7 @@ export interface ShowManagementTabDefsInput {
 }
 
 /**
- * The secretary's six tabs. Badges keep the sources they had: Entries counts
+ * The secretary's tabs. Badges keep the sources they had: Entries counts
  * the manager entry read the page already performed (so the badge and the body
  * below it cannot disagree — MYK9-630 AC3), Results counts released result
  * groups. Setup carries no badge: it absorbs three views with three different

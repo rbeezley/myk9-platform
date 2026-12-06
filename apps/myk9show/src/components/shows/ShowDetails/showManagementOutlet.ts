@@ -1,5 +1,5 @@
 import { useOutletContext } from 'react-router-dom';
-import type { ShowDetailTabsProps } from '@/components/shows/ShowDetails/ShowDetailTabs';
+import type { ShowPageTabsProps } from '@/components/shows/ShowDetails/showPageTabsProps';
 
 /**
  * What `ShowManagementShell` hands its `<Outlet/>`. Every tab is a real page
@@ -9,7 +9,7 @@ import type { ShowDetailTabsProps } from '@/components/shows/ShowDetails/ShowDet
  * disagree with the badges above them), the shell passes down the data the
  * page has ALREADY loaded. Links, not re-implementations; one read, one number.
  */
-export type ShowManagementOutletContext = ShowDetailTabsProps;
+export type ShowManagementOutletContext = ShowPageTabsProps;
 
 export function useShowManagementOutlet(): ShowManagementOutletContext {
   return useOutletContext<ShowManagementOutletContext>();

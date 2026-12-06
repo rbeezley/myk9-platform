@@ -3,7 +3,7 @@ import { Routes, Route, useNavigate } from 'react-router-dom';
 import { render, screen, waitFor } from '@/test/utils/testUtils';
 import { ShowManagementShell, type ShowManagementShellProps } from '../ShowManagementShell';
 import { buildShowManagementTabDefs } from '@/pages/ShowDetailsPage.tabDefs';
-import type { ShowDetailTabsProps } from '../ShowDetailTabs';
+import type { ShowPageTabsProps } from '../showPageTabsProps';
 import type { Show } from '@/types/show-types';
 import type { SyncableTrial } from '@/store/trial-store-types';
 import { useTrialStore } from '@/store/trialStore';
@@ -110,7 +110,7 @@ const syncable = (row: (typeof ROWS)[number]): SyncableTrial =>
   }) as SyncableTrial;
 
 function props(): ShowManagementShellProps {
-  const tabs: ShowDetailTabsProps = {
+  const tabs: ShowPageTabsProps = {
     show,
     tabs: [],
     activeTab: 'overview',

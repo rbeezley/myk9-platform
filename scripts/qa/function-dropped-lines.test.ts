@@ -127,7 +127,7 @@ describe('overloads (criterion 3)', () => {
     const [result] = compareAdded([all[1]!], all);
     expect(result?.comparedWith).toBeUndefined();
     expect(formatReport([result!])).toContain(
-      'could not match: no earlier definition with the argument types (uuid, integer)'
+      'could not match: no earlier definition with the argument types (uuid, int4)'
     );
   });
 
@@ -136,8 +136,28 @@ describe('overloads (criterion 3)', () => {
       normalizeSignature(
         "p_a uuid, IN p_b text DEFAULT 'x', OUT p_c integer, p_d timestamp with time zone = now()"
       )
-    ).toBe('uuid, text, timestamp with time zone');
+    ).toBe('uuid, text, timestamptz');
     expect(normalizeSignature('')).toBe('');
+  });
+
+  it('treats equivalent type spellings as one overload', () => {
+    expect(normalizeSignature('p_a timestamp with time zone, p_b integer, p_c boolean')).toBe(
+      normalizeSignature('p_a timestamptz, p_b int4, p_c bool')
+    );
+    const all = [
+      m('20260101000000_a.sql', fn('f', 'p_t timestamptz', ['a := 1;', 'old := 2;'])),
+      m('20260201000000_b.sql', fn('f', 'p_t timestamp with time zone', ['a := 1;'])),
+    ];
+    const [result] = compareAdded([all[1]!], all);
+    expect(result?.comparedWith).toBe('20260101000000_a.sql');
+    expect(result?.dropped.map(l => l.text)).toContain('old := 2;');
+  });
+
+  it('ignores comments inside the argument list, even ones holding parentheses', () => {
+    const commented = 'p_id uuid, -- the show (not the trial)\n  /* second ) */ p_n integer';
+    expect(normalizeSignature(commented)).toBe('uuid, int4');
+    const sql = `CREATE OR REPLACE FUNCTION public.f(\n  ${commented}\n)\nRETURNS void LANGUAGE sql AS $$ SELECT 1 $$;`;
+    expect(parseFunctionDefs(sql).map(d => d.signature)).toEqual(['uuid, int4']);
   });
 });
 
@@ -146,7 +166,7 @@ describe('parseFunctionDefs', () => {
     const sql = `-- CREATE OR REPLACE FUNCTION public.ghost(a int)\nCREATE FUNCTION "public"."q"(a int) RETURNS int AS $f$ SELECT ';' $f$ LANGUAGE sql;\nCREATE OR REPLACE FUNCTION g() RETURNS int AS 'select 1; ' LANGUAGE sql;\nSELECT 2;`;
     const defs = parseFunctionDefs(sql);
     expect(defs.map(d => [d.name, d.signature])).toEqual([
-      ['q', 'int'],
+      ['q', 'int4'],
       ['g', ''],
     ]);
     expect(defs[0]?.text.endsWith('LANGUAGE sql;')).toBe(true);

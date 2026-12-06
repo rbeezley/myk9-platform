@@ -30,12 +30,21 @@ export interface FunctionDef {
 
 const HEADER = /\bcreate\s+(?:or\s+replace\s+)?function\s+((?:"?[\w]+"?\.)?"?[\w]+"?)\s*\(/gi;
 
-/** Index of the `)` matching the `(` at `open`, or -1. */
+/** Index of the `)` matching the `(` at `open`, or -1; parentheses inside comments do not count. */
 function matchingParen(sql: string, open: number): number {
   let depth = 0;
   for (let i = open; i < sql.length; i++) {
-    if (sql[i] === '(') depth++;
-    else if (sql[i] === ')' && --depth === 0) return i;
+    const c = sql[i];
+    if (c === '-' && sql[i + 1] === '-') {
+      const nl = sql.indexOf('\n', i);
+      if (nl === -1) return -1;
+      i = nl;
+    } else if (c === '/' && sql[i + 1] === '*') {
+      const end = sql.indexOf('*/', i + 2);
+      if (end === -1) return -1;
+      i = end + 1;
+    } else if (c === '(') depth++;
+    else if (c === ')' && --depth === 0) return i;
   }
   return -1;
 }
@@ -67,8 +76,42 @@ function statementEnd(sql: string, from: number): number {
 const ARG_MODES = /^(?:in|inout|variadic)\s+/i;
 const OUT_MODES = /^(?:out|table)\s+/i;
 
-/** Input argument types of the text between the parentheses, e.g. `uuid, text`. */
-export function normalizeSignature(args: string): string {
+const TYPE_ALIASES: [RegExp, string][] = [
+  [/\btimestamp with time zone\b/g, 'timestamptz'],
+  [/\btimestamp without time zone\b/g, 'timestamp'],
+  [/\btime with time zone\b/g, 'timetz'],
+  [/\btime without time zone\b/g, 'time'],
+  [/\bdouble precision\b/g, 'float8'],
+  [/\bcharacter varying\b/g, 'varchar'],
+  [/\bcharacter\b/g, 'char'],
+  [/\b(?:integer|int)\b/g, 'int4'],
+  [/\bint8\b|\bbigint\b/g, 'int8'],
+  [/\bint2\b|\bsmallint\b/g, 'int2'],
+  [/\bboolean\b/g, 'bool'],
+  [/\breal\b/g, 'float4'],
+  [/\bdecimal\b/g, 'numeric'],
+];
+
+/** `--` and block comments removed from an argument list. */
+function stripComments(sql: string): string {
+  return sql.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/--[^\n]*/g, '');
+}
+
+function canonicalType(type: string): string {
+  let out = type
+    .toLowerCase()
+    .replace(/\bpublic\./g, '')
+    .replace(/"/g, '');
+  for (const [pattern, to] of TYPE_ALIASES) out = out.replace(pattern, to);
+  return out
+    .replace(/\s+/g, ' ')
+    .replace(/\s*([(),[\]])\s*/g, '$1')
+    .trim();
+}
+
+/** Input argument types of the text between the parentheses, e.g. `uuid, text`. Aliases and comments do not change it. */
+export function normalizeSignature(rawArgs: string): string {
+  const args = stripComments(rawArgs);
   const parts: string[] = [];
   let depth = 0;
   let current = '';
@@ -88,8 +131,7 @@ export function normalizeSignature(args: string): string {
     part = part.replace(/\s+(?:default\b|=\s).*$/i, '').replace(ARG_MODES, '');
     const tokens = part.split(' ');
     // `p_show_id uuid` drops the name; a lone token is an unnamed type.
-    const type = (tokens.length > 1 ? tokens.slice(1).join(' ') : part).toLowerCase();
-    types.push(type.replace(/\bpublic\./g, '').replace(/"/g, ''));
+    types.push(canonicalType(tokens.length > 1 ? tokens.slice(1).join(' ') : part));
   }
   return types.join(', ');
 }

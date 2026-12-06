@@ -176,8 +176,12 @@ VALUES
   (pg_temp.id('702'), pg_temp.id('601'), pg_temp.id('402'), pg_temp.id('302'), 2500),
   (pg_temp.id('709'), pg_temp.id('611'), pg_temp.id('403'), pg_temp.id('303'), 1000);
 
--- The page goes on AFTER the lines: every line insert severs it.
-UPDATE public.entry_carts SET stripe_checkout_session_id = 'cs_test_2455_a'
+-- The page goes on AFTER the lines: every line insert severs it, and (MYK9-2340)
+-- derives the subtotal from the rows and blanks the fee and total. Checkout
+-- writes the priced totals with the page, as link_cart_checkout does.
+UPDATE public.entry_carts
+   SET stripe_checkout_session_id = 'cs_test_2455_a',
+       subtotal_cents = 4500, platform_fee_cents = 315, total_cents = 4815
  WHERE id = pg_temp.id('601');
 RESET ROLE;
 

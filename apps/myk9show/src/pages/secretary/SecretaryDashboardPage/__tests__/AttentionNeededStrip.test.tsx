@@ -23,6 +23,22 @@ vi.mock('react-router-dom', async () => {
   };
 });
 
+vi.mock('../ReviewEntriesChoice', () => ({
+  ReviewEntriesChoice: ({
+    showId,
+    live,
+    fallback,
+  }: {
+    showId: string;
+    live: boolean;
+    fallback: React.ReactNode;
+  }) => (
+    <div data-testid="review-choice" data-show-id={showId} data-live={String(live)}>
+      {fallback}
+    </div>
+  ),
+}));
+
 beforeEach(() => {
   linkPropCaptures.length = 0;
   localStorage.clear();
@@ -197,5 +213,63 @@ describe('AttentionNeededStrip', () => {
       { showId: 's2', showName: 'Fall Classic', kind: 'info', text: 'Item B', href: '/shows/s2' },
     ]);
     expect(screen.queryAllByRole('button')).toHaveLength(1);
+  });
+
+  it('hands a review item to the in-place card and keeps its link as the fallback (MYK9-2833)', () => {
+    renderStrip([
+      {
+        showId: 'show-1',
+        showName: 'Spring Classic',
+        kind: 'info',
+        text: '3 pending entries',
+        href: '/shows/show-1/entries?attention=pending&mode=review',
+        choice: 'review-entries',
+      },
+      { showId: 'show-1', kind: 'info', text: 'Draft', href: '/shows/show-1' },
+    ]);
+    const choice = screen.getByTestId('review-choice');
+    expect(choice).toHaveAttribute('data-show-id', 'show-1');
+    expect(choice).toHaveTextContent('3 pending entries');
+    expect(screen.getAllByTestId('review-choice')).toHaveLength(1);
+  });
+
+  it('keeps the card mounted when the review count changes', () => {
+    const item = (text: string) => ({
+      showId: 'show-1',
+      kind: 'info' as const,
+      text,
+      href: '/x',
+      choice: 'review-entries' as const,
+    });
+    const view = renderStrip([item('3 pending entries')]);
+    const before = screen.getByTestId('review-choice');
+    view.rerender(
+      <MemoryRouter>
+        <AttentionNeededStrip items={[item('2 pending entries')]} />
+      </MemoryRouter>
+    );
+    expect(screen.getByTestId('review-choice')).toBe(before);
+  });
+
+  it('keeps a review card on screen after its item leaves the list (Undo and email preview stay alive)', () => {
+    const review = {
+      showId: 'show-1',
+      showName: 'Spring Classic',
+      kind: 'info' as const,
+      text: '1 pending entry',
+      href: '/x',
+      choice: 'review-entries' as const,
+    };
+    const view = renderStrip([review]);
+    const before = screen.getByTestId('review-choice');
+    view.rerender(
+      <MemoryRouter>
+        <AttentionNeededStrip items={[]} />
+      </MemoryRouter>
+    );
+    expect(screen.getByTestId('review-choice')).toBe(before);
+    // The retained card is not outstanding work, so the header does not count it.
+    expect(screen.getByText(/^0 items need attention/)).toBeInTheDocument();
+    expect(screen.getByTestId('review-choice')).toHaveAttribute('data-live', 'false');
   });
 });

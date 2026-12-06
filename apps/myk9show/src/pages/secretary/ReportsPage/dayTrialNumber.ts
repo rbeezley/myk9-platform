@@ -8,14 +8,19 @@ import type { DbTrial } from '@/types/database-mappings';
 // RPC path, which defaults it to the trial's name rather than a sequence.
 const EXPLICIT_TRIAL_NUMBER_MAX = 20;
 
-function explicitTrialNumber(trial: DbTrial): number | undefined {
-  const raw = trial.trial_number?.trim();
+/** The stored `trial_number` as a sequence number, or undefined when it isn't one (a name, an event number). */
+export function parseExplicitTrialNumber(stored: string | null | undefined): number | undefined {
+  const raw = stored?.trim();
   if (!raw || !/^\d+$/.test(raw)) return undefined;
   const value = Number(raw);
   if (!Number.isSafeInteger(value) || value < 1 || value > EXPLICIT_TRIAL_NUMBER_MAX) {
     return undefined;
   }
   return value;
+}
+
+function explicitTrialNumber(trial: DbTrial): number | undefined {
+  return parseExplicitTrialNumber(trial.trial_number);
 }
 
 type SortKey = readonly [number, number, string];

@@ -1,4 +1,6 @@
+import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
+import { unresolvedTieLabel, unresolvedTieRanks } from '@myk9/core';
 
 import { ArmbandBadge } from '@/components/common/ArmbandBadge';
 import {
@@ -33,6 +35,19 @@ export function ClassResultsTable({
   // the paper page's own route guard is the safety net.
   const manageScope = useShowManageScope(showId);
   const canOperate = !(manageScope.status === 'resolved' && !manageScope.canOperate);
+  // MYK9-2803: an unresolved ribbon tie shows as a tie until the flip is recorded.
+  const tiedFor = useMemo(
+    () =>
+      unresolvedTieRanks(
+        row.entries.map(entry => ({
+          id: entry.entryId,
+          placement: entry.placement,
+          placementTie: entry.placementTie,
+          scoreKey: `${entry.faults ?? ''}|${entry.pointsEarned ?? ''}|${entry.timeSeconds ?? ''}`,
+        }))
+      ),
+    [row.entries]
+  );
   if (row.entries.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">No dogs are expected to run in this class.</p>
@@ -57,7 +72,11 @@ export function ClassResultsTable({
         <TableBody>
           {row.entries.map(entry => (
             <TableRow key={entry.entryId}>
-              <TableCell>{entry.placement ?? '—'}</TableCell>
+              <TableCell>
+                {tiedFor.has(entry.entryId)
+                  ? unresolvedTieLabel(tiedFor.get(entry.entryId)!)
+                  : (entry.placement ?? '—')}
+              </TableCell>
               <TableCell>
                 <ArmbandBadge armband={entry.armband} className="h-6 min-w-6 text-xs" />
               </TableCell>

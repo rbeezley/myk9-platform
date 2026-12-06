@@ -108,3 +108,31 @@ describe('ClassResultsTable Fix link', () => {
     expect(fix().getAttribute('href')).toBe('/scoring/classes/class-1/entries?entryId=e-1');
   });
 });
+
+describe('ClassResultsTable unresolved ribbon tie (MYK9-2803)', () => {
+  it('shows tied dogs as tied for 1st until the flip is recorded', () => {
+    render(
+      <ClassResultsTable
+        showId="show-1"
+        row={classRow('class-tie', [
+          dog(1, { placement: 1, placementTie: 'unresolved' }),
+          dog(2, { placement: 2, placementTie: 'unresolved' }),
+        ])}
+      />
+    );
+    expect(screen.getAllByText('Tied for 1st · coin flip needed')).toHaveLength(2);
+  });
+
+  it('shows the decided places once the flip is recorded', () => {
+    render(
+      <ClassResultsTable
+        showId="show-1"
+        row={classRow('class-flip', [
+          dog(1, { placement: 1, placementTiebreak: 1 }),
+          dog(2, { placement: 2, placementTiebreak: 2 }),
+        ])}
+      />
+    );
+    expect(screen.queryByText(/coin flip needed/)).toBeNull();
+  });
+});

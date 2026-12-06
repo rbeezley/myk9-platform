@@ -15802,6 +15802,23 @@ export type Database = {
           secret_name: string
         }[]
       }
+      list_open_refused_scores: {
+        Args: { p_show_id: string }
+        Returns: {
+          armband: string
+          class_id: string
+          class_name: string
+          dog_call_name: string
+          entry_id: string
+          failure_kind: string
+          fields: Json
+          id: string
+          reason: string
+          reported_at: string
+          reporter_name: string
+          reporter_role: string
+        }[]
+      }
       list_retryable_waitlist_notification_events: {
         Args: { p_limit?: number }
         Returns: {
@@ -15860,6 +15877,10 @@ export type Database = {
       mark_enrollment_paid_online: {
         Args: { p_enrollment_id: string }
         Returns: Json
+      }
+      mark_refused_score_handled: {
+        Args: { p_report_id: string }
+        Returns: number
       }
       merge_user_preferences: {
         Args: {
@@ -16273,6 +16294,16 @@ export type Database = {
       replace_show_committee: {
         Args: { p_from_club?: boolean; p_members: Json; p_show_id: string }
         Returns: number
+      }
+      report_refused_score: {
+        Args: {
+          p_entry_id: string
+          p_failure_kind?: string
+          p_fields: Json
+          p_mutation_id: string
+          p_reason?: string
+        }
+        Returns: string
       }
       report_show_day_problem: {
         Args: { p_kind: string; p_show_id?: string }

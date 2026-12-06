@@ -48,6 +48,7 @@ import { NewRoleStepBanner } from './components/exhibitor/NewRoleStepBanner';
 import { GlobalErrorHandler } from './services/error/GlobalErrorHandler';
 import { ScoresNotSentNotice } from '@/features/at-show/scoresNotSent/ScoresNotSentNotice';
 import { StuckScoreReporter } from '@/features/at-show/scoresNotSent/StuckScoreReporter';
+import { RefusedScoreReporter } from '@/features/at-show/scoresNotSent/RefusedScoreReporter';
 
 // Debug utilities - only load in development
 if (import.meta.env.DEV) {
@@ -226,6 +227,7 @@ function App() {
                       <AppToaster />
                       <ScoresNotSentNotice />
                       <StuckScoreReporter />
+                      <RefusedScoreReporter />
                       <ToastContainer />
                       <StepUpReauthHost />
                       <Outlet />

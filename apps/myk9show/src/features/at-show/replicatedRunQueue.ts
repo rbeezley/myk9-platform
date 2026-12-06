@@ -47,6 +47,8 @@ export function toRunQueueEntry(entry: ReplicatedEntry): ReplicatedQueueEntry {
     isInRing: entry.isInRing ?? entry.is_in_ring,
     deleted: (entry.deletedAt ?? entry.deleted_at) != null,
     held: entry.awaitingRegistrationNumber ?? entry.awaiting_registration_number,
+    // MYK9-2786: done in this class while the result is withheld from this caller.
+    finished: entry.isFinished ?? entry.is_finished,
   });
   return { ...row, entry };
 }

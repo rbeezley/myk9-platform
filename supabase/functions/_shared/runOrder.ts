@@ -133,6 +133,53 @@ export function hasHeldFlag(entry: HeldFlagFields): boolean {
 }
 
 // ---------------------------------------------------------------------------
+// Finished
+// ---------------------------------------------------------------------------
+
+/** The server's finished verdict, as an entry row carries it (either casing). */
+export interface FinishedFlagFields {
+  isFinished?: boolean | null | undefined;
+  is_finished?: boolean | null | undefined;
+}
+
+/**
+ * The server says this dog is done in its class (`is_finished`, MYK9-2786): scored, or a recorded
+ * result in ACCOUNTED_RESULT_STATUSES (the view spells the same set; keep them in step). It never says which outcome, so the views
+ * leave it unmasked and an exhibitor's row carries it while `result_status` is still withheld. A
+ * row with no flag is not known to be finished (today's behaviour).
+ */
+export function hasFinishedFlag(entry: FinishedFlagFields): boolean {
+  return (entry.isFinished ?? entry.is_finished) === true;
+}
+
+/** A row's result fields, either casing, as the withheld test reads them. */
+export interface ResultStatusFields {
+  resultStatus?: string | null | undefined;
+  result_status?: string | null | undefined;
+}
+
+/**
+ * THE finished test (MYK9-2786): is this dog done in its class? Scored, or a visible result in
+ * ACCOUNTED_RESULT_STATUSES, or (only for a row that carries no result, i.e. one whose result is
+ * withheld) the server's finished flag. A row with its result decides from it, so a flag synced
+ * before an offline score reset (result back to 'pending') never keeps the dog out of line, and
+ * a released absent / excused / disqualified result keeps it out. `toRunOrderRow` and every
+ * exhibitor surface ask this one function.
+ */
+export function isFinishedEntry(
+  entry: FinishedFlagFields &
+    ResultStatusFields & {
+      isScored?: boolean | null | undefined;
+      is_scored?: boolean | null | undefined;
+    }
+): boolean {
+  const result = norm(entry.resultStatus ?? entry.result_status);
+  if ((entry.isScored ?? entry.is_scored) === true) return true;
+  if (ACCOUNTED_RESULT_STATUSES.has(result)) return true;
+  return result === '' && hasFinishedFlag(entry);
+}
+
+// ---------------------------------------------------------------------------
 // Not-running precedence (owner decision R1-a, MYK9-2629, 2026-12-01)
 // ---------------------------------------------------------------------------
 
@@ -235,6 +282,13 @@ export interface RunOrderFacts {
   deleted?: boolean | null | undefined;
   /** The server's held verdict (`awaiting_registration_number`, MYK9-1162). */
   held?: boolean | null | undefined;
+  /**
+   * The server's finished verdict (`is_finished`, MYK9-2786): scored, or a result in
+   * ACCOUNTED_RESULT_STATUSES. Read only when the row carries no result (it was withheld); a row
+   * with its result decides from that, so visibility never flips a dog and a local score reset
+   * wins over a flag synced before it.
+   */
+  finished?: boolean | null | undefined;
 }
 
 /**
@@ -287,7 +341,11 @@ export function toRunOrderRow(facts: RunOrderFacts): RunOrderRow {
     resultStatus: result,
   });
   const awaitingApproval = lifecycle !== '' && PENDING_ENTRY_STATUSES.has(lifecycle);
-  const accounted = isScored || ACCOUNTED_RESULT_STATUSES.has(result);
+  // The finished flag is the server's spelling of this same test (scored, or a result in
+  // ACCOUNTED_RESULT_STATUSES). It speaks only for a row that carries no result: a row with its
+  // result (staff, or a score reset offline to 'pending') decides from that, so a flag synced
+  // before a local reset cannot keep the dog out of line (MYK9-2786, Codex round 3).
+  const accounted = isFinishedEntry({ isScored, isFinished: facts.finished, resultStatus: result });
 
   let status: string | undefined;
   if (facts.deleted) status = 'deleted';

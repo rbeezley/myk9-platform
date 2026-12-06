@@ -192,3 +192,18 @@ export function describeEntryRemovals(counts: EntryRemovalCounts): string {
     .map(kind => `${counts[kind]} ${REMOVAL_LABELS[kind]}`)
     .join(', ');
 }
+
+/**
+ * Codex 4877 r4 / MYK9-2806: a class paid by a group payment, marked paid by the secretary or
+ * waived has no card, check or cash payment of its own behind it, so the desk can record neither a
+ * refund nor "No refund" for it (the server refuses both). Pulls shows it with a note instead.
+ */
+const NO_DESK_DECISION_METHODS: ReadonlySet<string> = new Set([
+  'group_payment',
+  'secretary_paid',
+  'waived',
+]);
+
+export function hasNoDeskDecision(paymentMethod: string | null | undefined): boolean {
+  return NO_DESK_DECISION_METHODS.has((paymentMethod ?? '').toLowerCase());
+}

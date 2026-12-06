@@ -1,11 +1,4 @@
-import { useState } from 'react';
-import { toast } from 'sonner';
-
 import { Button } from '@/components/ui/button';
-import {
-  setClassScoresOnPaper,
-  setClassesScoreOnPaper,
-} from '@/services/show-day/classScoringMutations';
 import {
   SCORING_COPY,
   isClassOnPaper,
@@ -22,7 +15,6 @@ function ScoringChoice({
   paper,
   phone,
   usualWay,
-  busy,
   onChoose,
 }: {
   label: string;
@@ -31,7 +23,6 @@ function ScoringChoice({
   phone: boolean;
   /** Which choice is only the show's usual way, not the class's own: it says so. */
   usualWay?: 'paper' | 'phone' | null;
-  busy: boolean;
   onChoose: (onPaper: boolean) => void;
 }) {
   return (
@@ -40,7 +31,6 @@ function ScoringChoice({
         type="button"
         variant={paper ? 'default' : 'outline'}
         aria-pressed={paper}
-        disabled={busy}
         className={SCORING_BUTTON_CLASS}
         onClick={() => onChoose(true)}
       >
@@ -51,7 +41,6 @@ function ScoringChoice({
         type="button"
         variant={phone ? 'default' : 'outline'}
         aria-pressed={phone}
-        disabled={busy}
         className={SCORING_BUTTON_CLASS}
         onClick={() => onChoose(false)}
       >
@@ -63,86 +52,73 @@ function ScoringChoice({
 }
 
 /**
- * The Show Desk class panel's scoring switch (MYK9-1971): one tap, no confirmation, writes the
- * class's own `scores_on_paper` through the replicated classes table. The class's claim state
- * follows on this device at once and on others after sync. While the show's switch is unknown
- * and the class has no choice of its own, neither button is pressed; both still write.
+ * The Edit class dialog's scoring switch (MYK9-1971): two choices, the pick a draft that Save
+ * Changes writes (MYK9-2805) to the class's own `scores_on_paper` through the replicated classes
+ * table. The class's claim state follows on this device at once and on others after sync. While the
+ * show's switch is unknown and the class has no choice of its own, neither button is pressed; both
+ * still draft. `pick` undefined is nothing drafted.
  */
 export function ClassScoringSwitch({
-  classId,
   className,
   scoresOnPaper,
   showUsesDeviceScoring,
+  pick,
+  inherited,
+  onPick,
 }: {
-  classId: string;
   className: string;
   scoresOnPaper: boolean | null | undefined;
   showUsesDeviceScoring: boolean | null | undefined;
+  pick: boolean | undefined;
+  /** The judge's drafted choice, which reaches this class too until the class gets one of its own. */
+  inherited?: boolean | undefined;
+  onPick: (onPaper: boolean | undefined) => void;
 }) {
-  const [busy, setBusy] = useState(false);
-  const onPaper = isClassOnPaper(scoresOnPaper, showUsesDeviceScoring);
-  const choose = async (next: boolean) => {
-    if (next === onPaper) return;
-    setBusy(true);
-    try {
-      await setClassScoresOnPaper(classId, next);
-    } catch {
-      toast.error(SCORING_COPY.failed);
-    } finally {
-      setBusy(false);
-    }
-  };
+  const stored = isClassOnPaper(scoresOnPaper, showUsesDeviceScoring);
+  const base = inherited ?? stored;
+  const onPaper = pick ?? base;
   return (
     <ScoringChoice
       label={`${SCORING_COPY.fieldLabel} for ${className}`}
       paper={onPaper === true}
       phone={onPaper === false}
-      usualWay={scoresOnPaper == null ? showUsualWay(showUsesDeviceScoring) : null}
-      busy={busy}
-      onChoose={next => void choose(next)}
+      usualWay={
+        pick === undefined && scoresOnPaper == null ? showUsualWay(showUsesDeviceScoring) : null
+      }
+      // Back to what is stored is no change at all.
+      onChoose={next => onPick(next === base ? undefined : next)}
     />
   );
 }
 
 /**
  * Where the secretary assigns a judge (the class panel's Judge field), one choice for every class
- * that judge has in the show, on every day (MYK9-1971). It writes each class's `scores_on_paper`;
- * nothing is stored on the judge, so a class assigned later is scored the show's usual way, and
- * the hint says so.
+ * that judge has in the show, on every day (MYK9-1971). Saving it writes each class's
+ * `scores_on_paper`; nothing is stored on the judge, so a class assigned later is scored the
+ * show's usual way, and the hint says so. The pick is a draft until Save Changes (MYK9-2805).
  */
 export function JudgeScoringChoice({
   judgeName,
   model,
   showUsesDeviceScoring,
+  pick,
+  onPick,
 }: {
   judgeName: string;
   model: JudgeScoringModel;
   showUsesDeviceScoring: boolean | null | undefined;
+  pick: boolean | undefined;
+  onPick: (onPaper: boolean | undefined) => void;
 }) {
-  const [busy, setBusy] = useState(false);
   const { state, targets, skipped, paperCount, phoneCount } = model;
-  const choose = async (onPaper: boolean) => {
-    if (state === (onPaper ? 'paper' : 'phone')) return;
-    setBusy(true);
-    try {
-      await setClassesScoreOnPaper(
-        targets.map(cls => cls.id),
-        onPaper
-      );
-    } catch {
-      toast.error(SCORING_COPY.failed);
-    } finally {
-      setBusy(false);
-    }
-  };
+  const shown = pick === undefined ? state : pick ? 'paper' : 'phone';
   return (
     <div className="mt-2 space-y-1">
       <ScoringChoice
         label={SCORING_COPY.judgeGroupLabel(judgeName)}
-        paper={state === 'paper'}
-        phone={state === 'phone'}
-        busy={busy}
-        onChoose={next => void choose(next)}
+        paper={shown === 'paper'}
+        phone={shown === 'phone'}
+        onChoose={next => onPick(state === (next ? 'paper' : 'phone') ? undefined : next)}
       />
       <p className="text-xs text-muted-foreground">
         {SCORING_COPY.judgeReach(targets.length, judgeName)}

@@ -579,7 +579,7 @@ describe('SortableEntryCard', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Favorite Rex' }));
 
-    expect(onToggleFavorite).toHaveBeenCalledWith(42);
+    expect(onToggleFavorite).toHaveBeenCalledWith('42');
     expect(onEntryClick).not.toHaveBeenCalled();
   });
 

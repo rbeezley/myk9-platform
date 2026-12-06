@@ -100,10 +100,10 @@ describe('waitlist expiration cron offer wiring', () => {
   });
 
   it('uses a constant-time cron secret comparison', () => {
-    expect(cronSource).toContain('async function secretMatches');
-    expect(cronSource).toContain("crypto.subtle.digest('SHA-256', enc.encode(provided))");
-    expect(cronSource).toContain("crypto.subtle.digest('SHA-256', enc.encode(cronSecret))");
-    expect(cronSource).toContain('if (!(await secretMatches(providedSecret)))');
+    expect(cronSource).toContain(
+      "import { secretMatches } from '../_shared/http/secretMatches.ts'"
+    );
+    expect(cronSource).toContain('if (!(await secretMatches(providedSecret, cronSecret)))');
     expect(cronSource).not.toContain('providedSecret !== cronSecret');
   });
 });

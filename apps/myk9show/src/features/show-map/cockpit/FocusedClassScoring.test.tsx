@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { render, screen, waitFor, within } from '@/test/utils/testUtils';
+import { render, screen, within } from '@/test/utils/testUtils';
 
 const { getClassById, updateClass } = vi.hoisted(() => ({
   getClassById: vi.fn(),
@@ -29,33 +29,73 @@ const judgeModel = (
   usesDeviceScoring: boolean | undefined = true
 ) => judgeScoringModel(classes, 'j1', usesDeviceScoring);
 
-describe('Show Desk scoring controls (MYK9-1971)', () => {
+const noPick = { pick: undefined, onPick: vi.fn() };
+
+describe('Show Desk scoring controls (MYK9-1971, drafts MYK9-2805)', () => {
   beforeEach(() => {
     getClassById.mockReset();
     updateClass.mockReset();
-    getClassById.mockResolvedValue({ id: 'c1', scoresOnPaper: null });
+    noPick.onPick.mockReset();
   });
 
-  it('switches one class to paper in one tap, with no confirmation', async () => {
+  it('drafts a switch to paper in one tap and writes nothing itself', async () => {
     const { user } = render(
       <ClassScoringSwitch
-        classId="c1"
         className="Container Novice"
         scoresOnPaper={null}
         showUsesDeviceScoring
+        {...noPick}
       />
     );
     expect(
       screen.getByRole('button', { name: "Scores on a phone (the show's usual way)" })
     ).toHaveAttribute('aria-pressed', 'true');
     await user.click(screen.getByRole('button', { name: 'Scores on paper' }));
-    await waitFor(() => expect(updateClass).toHaveBeenCalledWith('c1', { scoresOnPaper: true }));
+    expect(noPick.onPick).toHaveBeenCalledWith(true);
+    expect(updateClass).not.toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('presses the drafted choice, and drops the draft when the stored one is picked again', async () => {
+    const { user } = render(
+      <ClassScoringSwitch
+        className="N"
+        scoresOnPaper={null}
+        showUsesDeviceScoring
+        pick
+        onPick={noPick.onPick}
+      />
+    );
+    expect(screen.getByRole('button', { name: 'Scores on paper' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    await user.click(screen.getByRole('button', { name: /^Scores on a phone/ }));
+    expect(noPick.onPick).toHaveBeenCalledWith(undefined);
+  });
+
+  it("shows the judge's drafted choice on the class, and a tap against it is the class's own pick", async () => {
+    const { user } = render(
+      <ClassScoringSwitch
+        className="N"
+        scoresOnPaper={null}
+        showUsesDeviceScoring
+        pick={undefined}
+        inherited
+        onPick={noPick.onPick}
+      />
+    );
+    expect(screen.getByRole('button', { name: 'Scores on paper' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    await user.click(screen.getByRole('button', { name: 'Scores on a phone' }));
+    expect(noPick.onPick).toHaveBeenCalledWith(false);
   });
 
   it('lets both choice buttons wrap on a narrow phone and keeps the 44px target (MYK9-2318)', () => {
     render(
-      <ClassScoringSwitch classId="c1" className="N" scoresOnPaper={null} showUsesDeviceScoring />
+      <ClassScoringSwitch className="N" scoresOnPaper={null} showUsesDeviceScoring {...noPick} />
     );
     const group = screen.getByRole('group');
     const buttons = within(group).getAllByRole('button');
@@ -69,53 +109,58 @@ describe('Show Desk scoring controls (MYK9-1971)', () => {
   });
 
   it('marks a class with its own choice without the usual-way note', () => {
-    render(<ClassScoringSwitch classId="c1" className="N" scoresOnPaper showUsesDeviceScoring />);
+    render(<ClassScoringSwitch className="N" scoresOnPaper showUsesDeviceScoring {...noPick} />);
     expect(screen.getByRole('button', { name: 'Scores on paper' })).toHaveAttribute(
       'aria-pressed',
       'true'
     );
   });
 
-  it('reads a class that follows a paper show as paper, and switching to a phone writes false', async () => {
+  it('reads a class that follows a paper show as paper, and a tap on phone drafts false', async () => {
     const { user } = render(
       <ClassScoringSwitch
-        classId="c1"
         className="Container Novice"
         scoresOnPaper={null}
         showUsesDeviceScoring={false}
+        {...noPick}
       />
     );
     expect(
       screen.getByRole('button', { name: "Scores on paper (the show's usual way)" })
     ).toHaveAttribute('aria-pressed', 'true');
     await user.click(screen.getByRole('button', { name: 'Scores on a phone' }));
-    await waitFor(() => expect(updateClass).toHaveBeenCalledWith('c1', { scoresOnPaper: false }));
+    expect(noPick.onPick).toHaveBeenCalledWith(false);
   });
 
-  it('presses neither button while the show switch is unknown, and both still write', async () => {
+  it('presses neither button while the show switch is unknown, and both still draft', async () => {
     const { user } = render(
       <ClassScoringSwitch
-        classId="c1"
         className="Container Novice"
         scoresOnPaper={null}
         showUsesDeviceScoring={undefined}
+        {...noPick}
       />
     );
     for (const name of ['Scores on paper', 'Scores on a phone']) {
       expect(screen.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'false');
     }
     await user.click(screen.getByRole('button', { name: 'Scores on paper' }));
-    await waitFor(() => expect(updateClass).toHaveBeenCalledWith('c1', { scoresOnPaper: true }));
+    expect(noPick.onPick).toHaveBeenCalledWith(true);
   });
 
-  it('sets every open class of the judge, says how far that reaches and what a later class gets', async () => {
+  it('says how far the judge choice reaches and what a later class gets, and drafts one choice', async () => {
     const classes = [
       cls({ id: 'c1' }),
       cls({ id: 'c2' }),
       cls({ id: 'c3', lifecycle: 'complete' }),
     ];
     const { user } = render(
-      <JudgeScoringChoice judgeName="Pat Lee" model={judgeModel(classes)} showUsesDeviceScoring />
+      <JudgeScoringChoice
+        judgeName="Pat Lee"
+        model={judgeModel(classes)}
+        showUsesDeviceScoring
+        {...noPick}
+      />
     );
     expect(screen.getByRole('group', { name: 'Every class Pat Lee judges' })).toBeInTheDocument();
     expect(
@@ -124,9 +169,8 @@ describe('Show Desk scoring controls (MYK9-1971)', () => {
     expect(screen.getByText(/1 finished or cancelled class stays as it is\./)).toBeInTheDocument();
     expect(screen.getByText(/scored the show's usual way \(on a phone\)\./)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Scores on paper' }));
-    await waitFor(() => expect(updateClass).toHaveBeenCalledTimes(2));
-    expect(updateClass).toHaveBeenCalledWith('c1', { scoresOnPaper: true });
-    expect(updateClass).toHaveBeenCalledWith('c2', { scoresOnPaper: true });
+    expect(noPick.onPick).toHaveBeenCalledWith(true);
+    expect(updateClass).not.toHaveBeenCalled();
   });
 
   it('gives counts when the judge classes are mixed and presses neither', () => {
@@ -136,7 +180,12 @@ describe('Show Desk scoring controls (MYK9-1971)', () => {
       cls({ id: 'c' }),
     ];
     render(
-      <JudgeScoringChoice judgeName="Pat Lee" model={judgeModel(classes)} showUsesDeviceScoring />
+      <JudgeScoringChoice
+        judgeName="Pat Lee"
+        model={judgeModel(classes)}
+        showUsesDeviceScoring
+        {...noPick}
+      />
     );
     expect(screen.getByText(/2 on paper, 1 on a phone\./)).toBeInTheDocument();
     for (const name of ['Scores on paper', 'Scores on a phone']) {
@@ -150,6 +199,7 @@ describe('Show Desk scoring controls (MYK9-1971)', () => {
         judgeName="Pat Lee"
         model={judgeModel([cls({ id: 'a' })], undefined)}
         showUsesDeviceScoring={undefined}
+        {...noPick}
       />
     );
     expect(screen.getByRole('button', { name: 'Scores on paper' })).toHaveAttribute(

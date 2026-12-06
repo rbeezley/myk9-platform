@@ -13,6 +13,7 @@ import {
   type NotRunningState,
 } from '../../../../../../supabase/functions/_shared/runOrder';
 import { NEXT_UP_PREVIEW_LIMIT } from '@/features/at-show/atShowNextUpPreview';
+import { isUnresolvedTie } from '@myk9/core';
 import { resultStatusLabel } from '@/components/common/resultStatusLabel';
 import {
   isAccountedFor,
@@ -51,6 +52,11 @@ export interface ClassEntryRunFacts {
   elementTimeStr: string;
   /** The server-calculated placement, or null while the class is not fully scored. */
   placement: number | null;
+  /**
+   * An unresolved ribbon tie (MYK9-2803): the coin flip is unrecorded, so `placement` is only an
+   * arbitrary order that must not show as decided.
+   */
+  tied?: true | undefined;
 }
 
 /**
@@ -169,6 +175,7 @@ function runFactsOf(
     timeStr: formatStoredRunTime(display.searchTimeSeconds),
     elementTimeStr: formatStoredRunTime(display.elementTimeSeconds),
     placement: storedPlacement(display.finalPlacement),
+    ...(isUnresolvedTie(display.placementTie) && { tied: true as const }),
   };
 }
 

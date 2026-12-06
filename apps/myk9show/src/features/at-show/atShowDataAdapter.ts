@@ -1,3 +1,4 @@
+import { isUnresolvedTie } from '@myk9/core';
 import { isUnsetJudgeName } from '@/utils/classJudgeDisplay';
 /**
  * Phase 1a data-dependency adapter — myK9Show replication → ringside.
@@ -270,6 +271,8 @@ export function transformEntry(
     ...(elementTimeSeconds != null && { elementTime: String(elementTimeSeconds) }),
     ...(faultCount != null && { faultCount }),
     ...(finalPlacement != null && { placement: Number(finalPlacement) }),
+    // MYK9-2803: an unresolved ribbon tie has no decided order until the flip is recorded.
+    ...(isUnresolvedTie(re.placementTie ?? re.placement_tie) && { placementTied: true }),
     ...(totalPoints != null && { totalPoints }),
     ...(scoredAt != null && { scoredAt }),
     // ring_entry_time is passed through as a TIMESTAMP only (ringside derives the class's actual

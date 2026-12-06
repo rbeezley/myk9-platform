@@ -44,7 +44,7 @@ export interface SortableEntryCardBodyProps {
   onPrefetch?: ((entry: Entry) => void) | undefined;
   sectionBadge?: 'A' | 'B' | null | undefined;
   isFavorite: boolean;
-  onToggleFavorite?: ((armband: number) => void) | undefined;
+  onToggleFavorite?: ((armband: string) => void) | undefined;
   isOwnEntry: boolean;
   dogsAhead: DogsAheadResult;
   conflictLabel: string | null;
@@ -139,7 +139,8 @@ const SortableEntryCardBodyImpl: React.FC<SortableEntryCardBodyProps> = ({
     e.nativeEvent.stopImmediatePropagation();
     haptic.light();
     // Favorites are keyed by armband; an entry with none cannot be favorited.
-    if (entry.armband != null) onToggleFavorite?.(entry.armband);
+    const issued = issuedArmband(entry);
+    if (issued != null) onToggleFavorite?.(issued);
   };
 
   const stopCardGesture = (e: React.MouseEvent | React.TouchEvent) => {

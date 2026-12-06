@@ -34,7 +34,6 @@ const args = {
   registrationId: 'r1',
   registrationEntries: [],
   showId: '',
-  show: { name: 'Fall Trial', start_date: '2026-12-01' },
 };
 
 function refusal(code: string) {
@@ -55,19 +54,19 @@ describe('sendDecisionEmailsByOwner (MYK9-2506)', () => {
     invoke.mockResolvedValue(refusal('stale_request'));
     await sendDecisionEmailsByOwner(args);
     expect(toastError).toHaveBeenCalledWith(
-      'Entry decision is saved, but no email went to olive@example.com: this page is out of date. Restart the app and send the email again.'
+      'The change is saved, but no email went to olive@example.com: this page is out of date. Restart the app and send the email again.'
     );
   });
 
   it('keeps the plain message for any other failure', async () => {
     invoke.mockResolvedValue(refusal('several_owners'));
     await sendDecisionEmailsByOwner(args);
-    expect(toastError).toHaveBeenCalledWith('Entry decision is saved. The email did not send yet.');
+    expect(toastError).toHaveBeenCalledWith('The change is saved. The email did not send yet.');
   });
 
   it('confirms a sent email', async () => {
     invoke.mockResolvedValue({ data: {}, error: null });
     await sendDecisionEmailsByOwner(args);
-    expect(toastSuccess).toHaveBeenCalledWith('Decision email sent to olive@example.com');
+    expect(toastSuccess).toHaveBeenCalledWith('Email sent to olive@example.com');
   });
 });

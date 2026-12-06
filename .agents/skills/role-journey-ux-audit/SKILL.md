@@ -9,6 +9,8 @@ Use `quality-finding-lifecycle` for findings. Reuse `UX-Audit` for usability met
 `audit-pages` for the current route inventory, and the browser-control skill available in the
 session. This skill never fixes source during the walk.
 
+Routes by role: `apps/myk9show/src/features/admin-help/data/pageDirectory.ts` (pages, roles, status). User outcomes by route: `docs/user-guides/workflow-source-map.md`.
+
 ## Inputs
 
 Establish the role, persona, requested viewports, required CRUD/actions, recent-PR window, safe

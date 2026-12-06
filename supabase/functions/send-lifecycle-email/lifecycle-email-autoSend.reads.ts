@@ -7,7 +7,7 @@ import type {
 import type { ShowChangedShow } from './lifecycle-email-showChanged.ts';
 
 const SHOW_SELECT =
-  'id, name, status, deleted_at, venue_name, location, address, city, state, zip_code, trials(name, date, deleted_at)';
+  'id, name, status, deleted_at, secretary_email, venue_name, location, address, city, state, zip_code, trials(name, date, deleted_at)';
 
 export interface AttemptRow {
   attempted_at: string;

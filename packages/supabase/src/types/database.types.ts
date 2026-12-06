@@ -2049,7 +2049,7 @@ export type Database = {
       }
       dog_favorites: {
         Row: {
-          armband: number
+          armband: string
           created_at: string
           id: string
           show_id: string
@@ -2057,14 +2057,14 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          armband: number
+          armband: string
           created_at?: string
           id?: string
           show_id: string
           user_id: string
         }
         Update: {
-          armband?: number
+          armband?: string
           created_at?: string
           id?: string
           show_id?: string
@@ -8970,6 +8970,7 @@ export type Database = {
           created_at: string
           enrollment_id: string | null
           entry_id: string | null
+          for_entry_id: string | null
           id: string
           kind: string
           method: string
@@ -8986,6 +8987,7 @@ export type Database = {
           created_at?: string
           enrollment_id?: string | null
           entry_id?: string | null
+          for_entry_id?: string | null
           id?: string
           kind: string
           method: string
@@ -9001,6 +9003,7 @@ export type Database = {
           created_at?: string
           enrollment_id?: string | null
           entry_id?: string | null
+          for_entry_id?: string | null
           id?: string
           kind?: string
           method?: string
@@ -9070,6 +9073,62 @@ export type Database = {
           {
             foreignKeyName: "show_payments_entry_id_fkey"
             columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "view_stats_summary"
+            referencedColumns: ["entry_id"]
+          },
+          {
+            foreignKeyName: "show_payments_for_entry_id_fkey"
+            columns: ["for_entry_id"]
+            isOneToOne: false
+            referencedRelation: "entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "show_payments_for_entry_id_fkey"
+            columns: ["for_entry_id"]
+            isOneToOne: false
+            referencedRelation: "view_authenticated_entry_results"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "show_payments_for_entry_id_fkey"
+            columns: ["for_entry_id"]
+            isOneToOne: false
+            referencedRelation: "view_authenticated_entry_results_replication"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "show_payments_for_entry_id_fkey"
+            columns: ["for_entry_id"]
+            isOneToOne: false
+            referencedRelation: "view_entry_with_results"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "show_payments_for_entry_id_fkey"
+            columns: ["for_entry_id"]
+            isOneToOne: false
+            referencedRelation: "view_fastest_times"
+            referencedColumns: ["entry_id"]
+          },
+          {
+            foreignKeyName: "show_payments_for_entry_id_fkey"
+            columns: ["for_entry_id"]
+            isOneToOne: false
+            referencedRelation: "view_myk9q_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "show_payments_for_entry_id_fkey"
+            columns: ["for_entry_id"]
+            isOneToOne: false
+            referencedRelation: "view_own_entry_results"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "show_payments_for_entry_id_fkey"
+            columns: ["for_entry_id"]
             isOneToOne: false
             referencedRelation: "view_stats_summary"
             referencedColumns: ["entry_id"]
@@ -12486,6 +12545,7 @@ export type Database = {
           has_video_review: boolean | null
           id: string | null
           is_day_of_show: boolean | null
+          is_finished: boolean | null
           is_in_ring: boolean | null
           is_own_entry: boolean | null
           is_scored: boolean | null
@@ -12811,6 +12871,7 @@ export type Database = {
           has_video_review: boolean | null
           id: string | null
           is_day_of_show: boolean | null
+          is_finished: boolean | null
           is_in_ring: boolean | null
           is_own_entry: boolean | null
           is_scored: boolean | null
@@ -14748,10 +14809,7 @@ export type Database = {
           snapshot_missing_count: number
         }[]
       }
-      financial_report_forms: {
-        Args: { p_show_id: string }
-        Returns: Json
-      }
+      financial_report_forms: { Args: { p_show_id: string }; Returns: Json }
       find_live_club_by_normalized_name: {
         Args: { p_exclude_id?: string; p_name: string }
         Returns: {
@@ -15676,6 +15734,7 @@ export type Database = {
         Returns: boolean
       }
       is_show_official: { Args: { check_show_id: string }; Returns: boolean }
+      is_show_operator: { Args: { check_show_id: string }; Returns: boolean }
       is_show_secretary:
         | { Args: Record<PropertyKey, never>; Returns: boolean }
         | { Args: { check_show_id: string }; Returns: boolean }
@@ -16070,6 +16129,16 @@ export type Database = {
           p_note?: string
           p_received_on?: string
           p_reference?: string
+        }
+        Returns: Json
+      }
+      record_entry_desk_refund: {
+        Args: {
+          p_amount: number
+          p_entry_id: string
+          p_method: string
+          p_note?: string
+          p_received_on?: string
         }
         Returns: Json
       }
@@ -16762,7 +16831,7 @@ export type Database = {
       show_dogs_limited_view: {
         Args: { p_limit?: number; p_offset?: number; p_show_id: string }
         Returns: {
-          armband: number
+          armband: string
           breed: string
           call_name: string
           check_in_status: string

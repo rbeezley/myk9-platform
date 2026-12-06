@@ -17,7 +17,7 @@ import {
 } from './useAtShowStoragePersistence';
 
 export function useAtShowFavoriteAlertNudge(
-  favoriteArmbands: ReadonlySet<number>
+  favoriteArmbands: ReadonlySet<string>
 ): AtShowStoragePersistence {
   const { user } = useAuthContext();
   const preferences = useNotificationStore(state => state.preferences);

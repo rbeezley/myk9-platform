@@ -1,6 +1,7 @@
 // The entry decision email's HTML (send-email). Deno-free so vitest can import it.
 
-import { brandedEmail, brandedEmailNote } from '../_shared/brandedEmail.ts';
+import { brandedEmail } from '../_shared/brandedEmail.ts';
+import { formatUsShowDateRange } from '../send-registration-email/dateFormat.ts';
 
 // Types for email data
 // Optional CC field shared by all email types
@@ -12,8 +13,6 @@ export interface EntryDecisionData extends WithCc {
   type: 'entry_decision';
   to: string;
   exhibitorName: string;
-  showName: string;
-  showDate: string;
   registrationId?: string;
   message?: string;
   amountDue?: number;
@@ -34,11 +33,45 @@ export interface EntryDecisionData extends WithCc {
   }>;
 }
 
-/**
- * Generate entry decision email HTML
- */
+/** What the server knows about the show and its secretary; the client never sends these. */
+export interface EntryDecisionShow {
+  name: string;
+  startDate?: string | null;
+  endDate?: string | null;
+  /** The show's listed trial secretary, else the sender's profile name, else null (MYK9-2801). */
+  secretaryName: string | null;
+}
 
-export function generateEntryDecisionEmail(data: EntryDecisionData): string {
+/**
+ * The subject: a message from the secretary, by name when we have one (MYK9-2801).
+ */
+export function entryDecisionSubject(
+  show: Pick<EntryDecisionShow, 'name' | 'secretaryName'>
+): string {
+  return show.secretaryName
+    ? `A message from ${show.secretaryName}, ${show.name}`
+    : `A message from the ${show.name} secretary`;
+}
+
+/** The subject and HTML the secretary's email goes out with. Dates are formatted here. */
+export function buildEntryDecisionEmail(
+  data: EntryDecisionData,
+  show: EntryDecisionShow
+): { subject: string; html: string } {
+  return {
+    subject: entryDecisionSubject(show),
+    html: generateEntryDecisionEmail(data, show),
+  };
+}
+
+/**
+ * The secretary's own message to one exhibitor (MYK9-2801): her note first, signed, then the
+ * entries for reference. It is a message, not a ruling; the automatic confirmation carries that.
+ */
+export function generateEntryDecisionEmail(
+  data: EntryDecisionData,
+  show: EntryDecisionShow
+): string {
   const statusStyles: Record<string, { bg: string; color: string; label: string }> = {
     accepted: { bg: '#d1fae5', color: '#065f46', label: 'Accepted' },
     not_accepted: { bg: '#fee2e2', color: '#7f1d1d', label: 'Not Accepted' },
@@ -64,15 +97,22 @@ export function generateEntryDecisionEmail(data: EntryDecisionData): string {
     })
     .join('');
 
+  const dates = formatUsShowDateRange(show.startDate, show.endDate);
+  const signature = escapeHtml(
+    show.secretaryName ? `${show.secretaryName}, show secretary` : 'The show secretary'
+  );
   const hasWaitlisted = data.entries.some(e => e.status === 'waitlisted');
   const hasNotAccepted = data.entries.some(e => e.status === 'not_accepted');
   const hasMissingInfo = data.entries.some(e => e.status === 'missing_info');
 
   return brandedEmail({
-    title: 'Your entry decision',
-    preview: entryDecisionPreview(data, statusStyles),
-    body: `<p style="margin: 0 0 8px;">Hi ${escapeHtml(data.exhibitorName)},</p>
-        <p style="margin: 0 0 24px;">Here is the decision for your entries at <strong>${escapeHtml(data.showName)}</strong>${data.showDate ? ` on ${escapeHtml(data.showDate)}` : ''}.</p>
+    title: show.secretaryName
+      ? `A message from ${escapeHtml(show.secretaryName)}`
+      : 'A message from the show secretary',
+    preview: entryDecisionPreview(data, show.name, statusStyles),
+    body: `<p style="margin: 0 0 16px;">Hi ${escapeHtml(data.exhibitorName)},</p>
+        ${data.message ? `<p style="margin: 0 0 8px; white-space: pre-wrap;">${escapeHtml(data.message)}</p><p style="margin: 0 0 24px; color: #6b7280;">— ${signature}</p>` : ''}
+        <p style="margin: 0 0 12px;">Your entries at <strong>${escapeHtml(show.name)}</strong>${dates ? ` on ${escapeHtml(dates)}` : ''}:</p>
         <table style="width: 100%; border-collapse: collapse; margin-bottom: 24px;">
           <thead>
             <tr>
@@ -93,10 +133,9 @@ export function generateEntryDecisionEmail(data: EntryDecisionData): string {
         </div>`
             : ''
         }
-        ${data.message ? brandedEmailNote('From the show secretary', escapeHtml(data.message)) : ''}
         ${hasWaitlisted ? `<p style="color: #6b7280; font-size: 14px; margin-top: 16px;">Waitlisted entries: you'll be notified if a spot opens up.</p>` : ''}
         ${hasNotAccepted ? `<p style="color: #6b7280; font-size: 14px; margin-top: 8px;">If you have questions about an entry that was not accepted, please contact the show secretary.</p>` : ''}
-        ${hasMissingInfo ? `<p style="color: #78350f; font-size: 14px; margin-top: 8px;">One or more entries require additional information — please see the secretary's message above.</p>` : ''}`,
+        ${hasMissingInfo ? `<p style="color: #78350f; font-size: 14px; margin-top: 8px;">One or more entries require additional information — please see the note above.</p>` : ''}`,
     footerNote: 'This email was sent by myK9Show',
   });
 }
@@ -107,6 +146,7 @@ export function generateEntryDecisionEmail(data: EntryDecisionData): string {
  */
 function entryDecisionPreview(
   data: EntryDecisionData,
+  showName: string,
   styles: Record<string, { label: string }>
 ): string {
   const label = (status: string) => (styles[status] ?? styles.pending).label.toLowerCase();
@@ -118,7 +158,7 @@ function entryDecisionPreview(
   const counts = new Map<string, number>();
   for (const e of data.entries) counts.set(e.status, (counts.get(e.status) ?? 0) + 1);
   const summary = [...counts].map(([status, n]) => `${n} ${label(status)}`).join(', ');
-  return escapeHtml(`Your entry decision for ${data.showName}: ${summary}.`);
+  return escapeHtml(`Your entries at ${showName}: ${summary}.`);
 }
 
 /**

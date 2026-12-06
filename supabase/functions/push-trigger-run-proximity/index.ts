@@ -121,8 +121,8 @@ handle<WebhookPayload>(
     // lets a non-owner watch a dog. Only armbands still in this queue matter.
     const queueArmbands = pending
       .map(p => p.favoriteArmband)
-      .filter((armband): armband is number => armband !== null);
-    const favoriteArmbandsByAuthUser = new Map<string, Set<number>>();
+      .filter((armband): armband is string => armband !== null);
+    const favoriteArmbandsByAuthUser = new Map<string, Set<string>>();
 
     if (queueArmbands.length > 0) {
       const { data: favorites, error: favoritesError } = await supabase
@@ -136,8 +136,8 @@ handle<WebhookPayload>(
         console.error('push-trigger-run-proximity: favorites query failed', favoritesError.message);
       } else {
         for (const favorite of favorites ?? []) {
-          const row = favorite as { user_id: string; armband: number };
-          const armbands = favoriteArmbandsByAuthUser.get(row.user_id) ?? new Set<number>();
+          const row = favorite as { user_id: string; armband: string };
+          const armbands = favoriteArmbandsByAuthUser.get(row.user_id) ?? new Set<string>();
           armbands.add(row.armband);
           favoriteArmbandsByAuthUser.set(row.user_id, armbands);
         }
@@ -184,7 +184,7 @@ handle<WebhookPayload>(
       watchers.push({
         authUserId,
         dogIds: dogIdsByAuthUser.get(authUserId) ?? new Set<string>(),
-        favoriteArmbands: favoriteArmbandsByAuthUser.get(authUserId) ?? new Set<number>(),
+        favoriteArmbands: favoriteArmbandsByAuthUser.get(authUserId) ?? new Set<string>(),
         leadDogs: channels.leadDogs,
       });
     }

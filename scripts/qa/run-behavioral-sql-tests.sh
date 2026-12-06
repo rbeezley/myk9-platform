@@ -220,6 +220,8 @@ TEST_FILES=(
   "$TEST_DIR/myk9_2672_online_entry_handler_name_test.sql"
   "$TEST_DIR/myk9_2753_waitlist_handler_name_test.sql"
   "$TEST_DIR/myk9_2632_show_operator_rule_test.sql"
+  "$TEST_DIR/myk9_2789_refuse_unrecordable_desk_money_test.sql"
+  "$TEST_DIR/myk9_2790_free_entry_waived_test.sql"
   "$TEST_DIR/myk9_1012_hold_spots_at_pay_test.sql"
   "$TEST_DIR/myk9_1020_judge_day_in_ring_test.sql"
   "$TEST_DIR/myk9_1005_manager_judge_day_capacity_test.sql"
@@ -299,6 +301,7 @@ TEST_FILES=(
   "$TEST_DIR/myk9_2001_pull_out_money_emails_test.sql"
   "$TEST_DIR/myk9_2249_refund_denied_email_test.sql"
   "$TEST_DIR/myk9_2736_desk_no_refund_test.sql"
+  "$TEST_DIR/myk9_2806_desk_refund_one_class_test.sql"
   "$TEST_DIR/myk9_2120_class_time_limit_set_at_test.sql"
   "$TEST_DIR/myk9_2378_no_duplicate_classes_in_trial_test.sql"
   "$TEST_DIR/myk9_2608_missing_expiry_notice_test.sql"
@@ -329,6 +332,7 @@ TEST_FILES=(
   "$TEST_DIR/myk9_2604_admin_user_list_grant_expiry_test.sql"
   "$TEST_DIR/myk9_2633_send_functions_show_rule_test.sql"
   "$TEST_DIR/myk9_2598_premium_included_switch_test.sql"
+  "$TEST_DIR/myk9_2786_entry_is_finished_test.sql"
   "$TEST_DIR/schema_security_invariants_test.sql"
 )
 

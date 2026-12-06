@@ -195,7 +195,64 @@ begin
 end;
 $$;
 
--- 3. Grants on the replaced functions and the new helpers.
+-- 3. MYK9-2780: each reader asks for the registration lookup only for a dog
+-- still in line; a dog already out of line (scored, absent, withdrawn, Pending)
+-- cannot be held out of it again. Counted with the transaction's own function
+-- statistics (entry_awaiting_registration_number is SECURITY DEFINER, so never
+-- inlined). The in-line counts come from the line rule itself with held = false,
+-- so a change to who is in line moves them with it.
+set local track_functions = 'all';
+do $$
+declare
+  fn constant regprocedure :=
+    'public.entry_awaiting_registration_number(uuid, uuid, text, timestamptz)'::regprocedure;
+  total integer := (select count(*) from fixture);
+  want_places integer;
+  want_tv integer;
+  before bigint;
+  got bigint;
+begin
+  select count(*) filter (where private.run_order_line_state(
+           e.entry_status, e.check_in_status, e.result_status, e.is_scored, e.is_in_ring, false
+         ) = 'waiting'),
+         count(*) filter (where private.run_order_line_state(
+           e.entry_status, e.check_in_status, e.result_status, e.is_scored, e.is_in_ring, false
+         ) is not null
+         or (e.is_scored and e.is_in_ring and private.run_order_line_state(
+           e.entry_status,
+           case when lower(btrim(e.check_in_status)) = 'completed' then null else e.check_in_status end,
+           e.result_status, false, true, false
+         ) is not null))
+    into want_places, want_tv
+    from fixture f join public.entries e on e.id = f.entry_id;
+  if want_places >= total or want_tv >= total then
+    raise exception 'FAIL lookups: the fixture has no dog out of line (% / % of %)',
+      want_places, want_tv, total;
+  end if;
+
+  before := coalesce(pg_stat_get_xact_function_calls(fn), 0);
+  perform count(*) from public.entry_queue_places_for_classes(
+    array['00000000-0000-0000-0000-000002631004']::uuid[]);
+  got := coalesce(pg_stat_get_xact_function_calls(fn), 0) - before;
+  if got <> want_places then
+    raise exception 'FAIL lookups: place in line looked up % entries, expected % of %',
+      got, want_places, total;
+  end if;
+
+  before := coalesce(pg_stat_get_xact_function_calls(fn), 0);
+  perform count(*) from public.tv_board_entries('00000000-0000-0000-0000-000002631002',
+    array['00000000-0000-0000-0000-000002631004']::uuid[]);
+  got := coalesce(pg_stat_get_xact_function_calls(fn), 0) - before;
+  if got <> want_tv then
+    raise exception 'FAIL lookups: TV board looked up % entries, expected % of %',
+      got, want_tv, total;
+  end if;
+  raise notice 'PASS lookups: registration checked for % (place) and % (TV) of % dogs, the ones in line',
+    want_places, want_tv, total;
+end;
+$$;
+
+-- 4. Grants on the replaced functions and the new helpers.
 do $$
 declare
   fn text;

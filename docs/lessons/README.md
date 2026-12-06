@@ -19,8 +19,8 @@ Nothing that is still a live trap only a human could have known about is removed
 
 **2026-11-09 slimming (MYK9-1790).** The always-loaded files were cut by more than 40%: `CLAUDE.md` 50,900 to about 24,200 bytes, `AGENTS.md` 34,043 to about 20,400. The shared rulebook became a summary whose full text is `docs/agents/rules-reference.md` (equally binding, PR-only), and the ceilings dropped to `CLAUDE.md` < 4,000 words, `AGENTS.md` < 3,300, LESSONS < 1,000. LESSONS went from 52 bullets to 14, by a third reason beside the two above:
 
-- **Moved to skill** — the trap belongs to one kind of work, so the bullet now loads with the skill that does it instead of with every session. `lessonGuards.test.ts` reads those sections too. `db-push`: `missing-column-not-drift`, `untracked-migration-sql`, `grant-contract-splitter`, `replace-function-latest`, `view-predicate-audit`, `definer-deliberate-edge`, `cascade-delete-vs-upsert`, `label-rule-vs-real-columns`. `deploy`: `stale-health-check`, `deploy-probe-unique-string`. `commit`: `timeout-class-flake`, `stale-package-dist`, `source-text-tests`, `vitest-timeout-names-it`, `last-hop-drop`, `comment-satisfies-grep`, `mutation-actually-mutated`, `dead-suite-reds`. `playwright-cli`: `confirm-click-destructive`, `measurement-harness`. `ship-pr`: `review-after-merge`, `cancelled-may-be-timeout`, `review-scope-boundary`.
-- **Retired (15)**, each on the program its `**Guard:**` line already named: `functions-deploy-workdir` (`functionsDeployProjectRef.test.ts`), `edge-tests-jsdom` (`cryptoSubtleNodePragma.test.ts`), `postgrest-count-column` (`postgrestCountColumn.test.ts`), `postgrest-embed-grants` (`postgrestEmbedGrants.test.ts`), `sequence-privileges` and `grant-never-narrows` (`supabase/tests/pre_rule_table_grants_test.sql`), `headrefname-not-merged` (`scripts/reap-merged-branches.sh`), `select-star-reexpands` and `replace-view-reloptions` (`viewMigrationLint.test.ts`), `conflicting-pr-no-runs` (`scripts/qa/watch-pr-checks.sh` exit 6), `pr-smoke-network` (`ci.yml` E2E PR Smoke), `local-self-reference` (`scripts/qa/shellcheck-sc2318.sh`), `vitest-hook-returns-teardown` (`vitestHookBlockBody.test.ts`), `docs-push-head-main` (`scripts/qa/push-main-docs-only.ts`), `squash-against-merge-base` (`scripts/qa/push-squash-base.ts`). Their narratives stay below.
+- **Moved to skill** — the trap belongs to one kind of work, so the bullet now loads with the skill that does it instead of with every session. `lessonGuards.test.ts` reads those sections too. `db-push`: `missing-column-not-drift`, `replace-function-latest`, `view-predicate-audit`, `definer-deliberate-edge`, `cascade-delete-vs-upsert`, `label-rule-vs-real-columns`. `deploy`: `stale-health-check`, `deploy-probe-unique-string`. `commit`: `timeout-class-flake`, `stale-package-dist`, `source-text-tests`, `vitest-timeout-names-it`, `last-hop-drop`, `comment-satisfies-grep`, `mutation-actually-mutated`, `dead-suite-reds`. `playwright-cli`: `confirm-click-destructive`, `measurement-harness`. `ship-pr`: `review-after-merge`, `cancelled-may-be-timeout`, `review-scope-boundary`.
+- **Retired (17)**, each on the program its `**Guard:**` line already named: `functions-deploy-workdir` (`functionsDeployProjectRef.test.ts`), `edge-tests-jsdom` (`cryptoSubtleNodePragma.test.ts`), `postgrest-count-column` (`postgrestCountColumn.test.ts`), `postgrest-embed-grants` (`postgrestEmbedGrants.test.ts`), `sequence-privileges` and `grant-never-narrows` (`supabase/tests/pre_rule_table_grants_test.sql`), `headrefname-not-merged` (`scripts/reap-merged-branches.sh`), `select-star-reexpands` and `replace-view-reloptions` (`viewMigrationLint.test.ts`), `conflicting-pr-no-runs` (`scripts/qa/watch-pr-checks.sh` exit 6), `pr-smoke-network` (`ci.yml` E2E PR Smoke), `local-self-reference` (`scripts/qa/shellcheck-sc2318.sh`), `vitest-hook-returns-teardown` (`vitestHookBlockBody.test.ts`), `docs-push-head-main` (`scripts/qa/push-main-docs-only.ts`), `squash-against-merge-base` (`scripts/qa/push-squash-base.ts`), `grant-contract-splitter` (`blanketRevokeInDoBlock.test.ts`, MYK9-2796), `untracked-migration-sql` (`untrackedMigrations.test.ts`). Their narratives stay below.
 
 **2026-12-01 (MYK9-2663).** `heredoc-backslashes` and `zsh-read-path` left `CLAUDE.md` § LESSONS as Retired: the Claude Code PreToolUse hook `scripts/qa/shell-shape-guard.ts` refuses both shapes, with known-answer fixtures in `shell-shape-guard.test.ts` (CI step `pnpm qa:shell-shape-guard:test`). `tsc-solution-tsconfig` (MYK9-2660) stays in `CLAUDE.md` as prose with a `human-only` guard: the hook rule for it was dropped as too fragile to parse from a command line. Their narratives stay below.
 
@@ -104,9 +104,9 @@ A "missing" column is NOT automatically drift — before writing a repair migrat
 
 ## untracked-migration-sql
 
-**Guard:** human-only: the symptom is a confusing test failure; no program can tell scratch SQL from intended SQL
+**Guard:** `apps/myk9show/src/test/database/untrackedMigrations.test.ts` (`assertNoUntrackedMigrations`, run by the setup file `src/test/untrackedMigrationsSetup.ts` before every test file that reads `supabase/migrations/`)
 
-Migration-parsing tests (e.g. `anonEntriesGrantContract`) read the whole `supabase/migrations/` directory, so an UNTRACKED scratch `.sql` left there fails them with a confusing ACL error. Keep experiments out of that directory.
+Migration-parsing tests read the whole `supabase/migrations/` directory, so an UNTRACKED scratch `.sql` left there used to fail them with a confusing ACL error. They now fail first with "untracked file X in supabase/migrations: add it to git if it is a migration, or move it out." The check skips when git is unavailable. Keep experiments out of that directory anyway.
 
 ## slideover-size-band
 
@@ -141,7 +141,7 @@ An ACL audit that covers only tables and columns is incomplete. When this was fo
 
 ## grant-contract-splitter
 
-**Guard:** human-only: the splitter semantics are the test's own behavior; authoring order is a judgment
+**Guard:** `apps/myk9show/src/test/database/blanketRevokeInDoBlock.test.ts`
 
 `anonEntriesGrantContract` replays every migration to fold anon's effective grants, and its statement splitter hoists `EXECUTE '...'` payloads out of `DO $$` blocks to the END of the file. A version-guarded `REVOKE ... ON ALL TABLES IN SCHEMA public FROM anon` inside a `DO` block therefore reads as running last and wiping every column allowlist, even though live Postgres runs it in place. Keep blanket revokes as plain statements, ordered BEFORE the grants they precede (#1533).
 
@@ -159,9 +159,9 @@ A `GRANT` can never narrow a broader `GRANT` an earlier migration already made �
 
 ## replace-function-latest
 
-**Guard:** human-only: which migration is latest is a judgment about intent
+**Guard:** `scripts/qa/function-dropped-lines.ts`
 
-Before re-`CREATE OR REPLACE`-ing a Postgres function, `grep -l "CREATE OR REPLACE FUNCTION public.<fn>" supabase/migrations/` and copy from the LATEST hit, never from the file whose name looks canonical — rebuilding `create_show_with_children` off `20260510143000` silently reverted `registry_id` (20260630120000) and the `person_id` judge-assignment shape (20260618120000), which typecheck and tests cannot catch (#1484).
+Before re-`CREATE OR REPLACE`-ing a Postgres function, `grep -l "CREATE OR REPLACE FUNCTION public.<fn>" supabase/migrations/` and copy from the LATEST hit, never from the file whose name looks canonical — rebuilding `create_show_with_children` off `20260510143000` silently reverted `registry_id` (20260630120000) and the `person_id` judge-assignment shape (20260618120000), which typecheck and tests cannot catch (#1484). `pnpm qa:review-tier --base origin/main` now prints the lines the latest earlier definition has and the new one drops (MYK9-2798). It is a printed list, not a block: a program cannot know which removals are intended, so the lesson stays.
 
 ## stale-red-check
 
@@ -346,7 +346,7 @@ Both are the same shape: the test's setup never reaches the condition the guard 
 
 ## review-after-merge
 
-**Guard:** human-only: timing of a review against a merge is a process judgment
+**Guard:** `scripts/qa/review-gate.ts` (required `Review gate` status, pinned to the head SHA; retired from the ship-pr skill, MYK9-2658)
 
 **A review that finishes AFTER the merge is not a gate, it is an audit — and the findings land on `main` instead of blocking.** The Codex gate is listed as required for every PR, which quietly reads as "the review must happen", not "the review must happen FIRST". On 2026-09-05 I opened #2040, started `codex review --base origin/main`, and reported the PR as ready while the review was still running; it merged at 13:10:50Z (squashed, so the branch SHA is not in `main` — `git branch -r --contains` returns nothing and that is not evidence it failed to merge). The review then returned two real P2 findings, both defects in the fix itself, and both were already shipped. Nothing anywhere was red: 14/14 CI checks green, `mergeable: true`, and the review exited 0 _with_ findings — a passing exit code from `codex review` means "I ran", never "I approved" (see the usage-limit rule above for the other half of that same lie). The cost is a second PR, a second CI cycle, and a window where `main` carries a defect you already know about. Finish the review and act on its findings BEFORE announcing a PR as ready, and treat "review running" as a blocking state you say out loud, not a background task. Corollary: `--base origin/main` on a squash-merged branch still works after the fact, so a late review is worth reading — just do not confuse reading it with having gated on it (#2040 → #2042).
 
@@ -406,9 +406,9 @@ Both are the same shape: the test's setup never reaches the condition the guard 
 
 ## cancelled-may-be-timeout
 
-**Guard:** human-only: a diagnosis habit for CI conclusions
+**Guard:** `scripts/qa/watch-pr-checks-timeout.sh`
 
-After #2110 stopped `main` runs being cancelled by the next merge, `gh run list --branch main` still showed eight consecutive runs with conclusion `cancelled` (261734e17 through e3ca44d1d). The first reading was that the concurrency fix had failed. It had not: `gh run view <id> --json jobs` showed every gating job `success` and only `Test myK9Show (coverage)` `cancelled`, with `startedAt` to `completedAt` spanning exactly 30 minutes on each run. That is the job's own `timeout-minutes: 30`; GitHub records a job timeout as `cancelled`, and the run inherits it. The job takes 20 to 29 minutes when it completes, and once every main push ran to completion the runner pool was shared by several runs at once and it crossed the cap. The old cancel-on-push behaviour had been cancelling these runs earlier for a different reason, so the timeout had never surfaced. #2120 raised the cap to 45 minutes; the first run under it completed the job in 31. On 2026-10-05 it timed out at 45 and blocked `pick-deploy-commit.sh` twice, so the job was deleted: the sharded `test-show` plus `test-show-coverage-gate` already collect, merge and ratchet the same coverage on push.
+After #2110 stopped `main` runs being cancelled by the next merge, `gh run list --branch main` still showed eight consecutive runs with conclusion `cancelled` (261734e17 through e3ca44d1d). The first reading was that the concurrency fix had failed. It had not: `gh run view <id> --json jobs` showed every gating job `success` and only `Test myK9Show (coverage)` `cancelled`, with `startedAt` to `completedAt` spanning exactly 30 minutes on each run. That is the job's own `timeout-minutes: 30`; GitHub records a job timeout as `cancelled`, and the run inherits it. The job takes 20 to 29 minutes when it completes, and once every main push ran to completion the runner pool was shared by several runs at once and it crossed the cap. The old cancel-on-push behaviour had been cancelling these runs earlier for a different reason, so the timeout had never surfaced. #2120 raised the cap to 45 minutes; the first run under it completed the job in 31. On 2026-10-05 it timed out at 45 and blocked `pick-deploy-commit.sh` twice, so the job was deleted: the sharded `test-show` plus `test-show-coverage-gate` already collect, merge and ratchet the same coverage on push. MYK9-2799: `watch-pr-checks.sh` now compares a cancelled job's `startedAt` to `completedAt` with that job's `timeout-minutes` (default 360 when unset) and prints `timed out at N minutes` or `cancelled after Xm of its N-minute limit`, with known-answer fixtures in both directions; its verdict and exit codes are unchanged. That covers PR checks only. `gh run list` on `main` and `pick-deploy-commit.sh` still show a bare `cancelled`, so the `ship-pr` bullet stays for them.
 
 ## zsh-read-path
 

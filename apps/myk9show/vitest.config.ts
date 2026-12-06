@@ -18,7 +18,7 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'jsdom',
-    setupFiles: ['./src/test/setup.ts'],
+    setupFiles: ['./src/test/setup.ts', './src/test/untrackedMigrationsSetup.ts'],
     env: {
       VITE_SUPABASE_URL: 'https://test.supabase.co',
       VITE_SUPABASE_ANON_KEY: 'eyJ0ZXN0IjoidGVzdCJ9.test-anon-key',
@@ -32,6 +32,7 @@ export default defineConfig({
       'api/*.test.ts',
       // Pure (Deno-free) helper modules colocated with edge functions
       'supabase/functions/_shared/*.test.ts',
+      'supabase/functions/_shared/http/*.test.ts',
       // MYK9-2170: the payout run's per-show flow with the transfer calls observed.
       'supabase/functions/cron-process-payouts/*.test.ts',
       // MYK9-2344: the plan-upgrade ownership check, scoped by Stripe mode.
@@ -101,6 +102,11 @@ export default defineConfig({
       '../../supabase/functions/send-lifecycle-email/lifecycle-email-showCancelled.test.ts',
       '../../supabase/functions/send-lifecycle-email/lifecycle-email-resultsAvailable.test.ts',
       '../../supabase/functions/send-lifecycle-email/lifecycle-email-route.test.ts',
+      // MYK9-2802: where a reply to an exhibitor email goes.
+      '../../supabase/functions/send-lifecycle-email/lifecycle-email-replyTo.test.ts',
+      '../../supabase/functions/_shared/secretaryReplyTo.test.ts',
+      '../../supabase/functions/_shared/resolveSecretaryEmail.test.ts',
+      '../../supabase/functions/_shared/resolveSecretaryName.test.ts',
       '../../supabase/functions/send-results/authz.test.ts',
       '../../supabase/functions/send-results/testClub.test.ts',
       '../../supabase/functions/push-trigger-support-message/supportEmail.test.ts',

@@ -194,18 +194,26 @@ describe('DatabaseManager lifecycle', () => {
   // -------------------------------------------------------------------------
   // 6. A damaged database is never deleted (MYK9-2360): it may hold the queue
   // -------------------------------------------------------------------------
-  it('refuses a database missing its cache store, and keeps it and its queued scores', async () => {
-    const name = `lifecycle-missing-store-${Date.now()}-${Math.random()}`;
-    // A database at the current version that has the queue stores but lost the cache store.
-    const broken = await openDB(name, DB_VERSION, {
+  /** A database at the current version holding queued scores, created with only `stores`. */
+  async function seedDatabase(name: string, stores: string[]) {
+    const seeded = await openDB(name, DB_VERSION, {
       upgrade(db) {
-        db.createObjectStore(REPLICATION_STORES.PENDING_MUTATIONS, { keyPath: 'id' });
-        db.createObjectStore(REPLICATION_STORES.FAILED_MUTATIONS, { keyPath: 'id' });
+        for (const store of stores) db.createObjectStore(store, { keyPath: 'id' });
       },
     });
-    await broken.put(REPLICATION_STORES.PENDING_MUTATIONS, { id: 'queued-score' });
-    await broken.put(REPLICATION_STORES.FAILED_MUTATIONS, { id: 'failed-score' });
-    broken.close();
+    await seeded.put(REPLICATION_STORES.PENDING_MUTATIONS, { id: 'queued-score' });
+    await seeded.put(REPLICATION_STORES.FAILED_MUTATIONS, { id: 'failed-score' });
+    seeded.close();
+  }
+
+  const ALL_STORES = Object.values(REPLICATION_STORES) as string[];
+
+  it('refuses a database missing a store the queue needs, and keeps it and its queued scores', async () => {
+    const name = `lifecycle-missing-store-${Date.now()}-${Math.random()}`;
+    await seedDatabase(
+      name,
+      ALL_STORES.filter(store => store !== REPLICATION_STORES.SYNC_METADATA)
+    );
     const deleteSpy = vi.spyOn(indexedDB, 'deleteDatabase');
     const manager = new DatabaseManager({}, name, DB_VERSION);
 
@@ -218,5 +226,66 @@ describe('DatabaseManager lifecycle', () => {
     expect(await kept.getAllKeys(REPLICATION_STORES.FAILED_MUTATIONS)).toEqual(['failed-score']);
     kept.close();
     deleteSpy.mockRestore();
+  });
+
+  // MYK9-2435: nothing uses prefetch_cache, so losing it must not block uploads
+  it('opens a database missing only the unused cache store, with its queue intact', async () => {
+    const name = `lifecycle-missing-cache-${Date.now()}-${Math.random()}`;
+    await seedDatabase(
+      name,
+      ALL_STORES.filter(store => store !== REPLICATION_STORES.PREFETCH_CACHE)
+    );
+    const manager = new DatabaseManager({}, name, DB_VERSION);
+
+    const db = await manager.getDatabase('test');
+    expect(await db.getAllKeys(REPLICATION_STORES.PENDING_MUTATIONS)).toEqual(['queued-score']);
+    await manager.reset();
+  });
+
+  // MYK9-2435: a damaged database cannot be fixed by reopening it
+  it('does not count a damaged database toward the breaker or announce a recovery', async () => {
+    const name = `lifecycle-damaged-breaker-${Date.now()}-${Math.random()}`;
+    await seedDatabase(
+      name,
+      ALL_STORES.filter(store => store !== REPLICATION_STORES.SYNC_METADATA)
+    );
+    const manager = new DatabaseManager({}, name, DB_VERSION);
+    const { CIRCUIT_BREAKER_THRESHOLD } = await import('../constants');
+    const recovered = vi.fn();
+    window.addEventListener('replication:recovery', recovered);
+
+    for (let i = 0; i < CIRCUIT_BREAKER_THRESHOLD + 1; i++) {
+      const error = await manager.getDatabase('test').catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(DamagedDatabaseError);
+      manager.recordFailure(error);
+    }
+    await new Promise(resolve => setTimeout(resolve, 100));
+
+    window.removeEventListener('replication:recovery', recovered);
+    expect(manager.getStatus().consecutiveFailures).toBe(0);
+    expect(manager.isCircuitOpen()).toBe(false);
+    expect(recovered).not.toHaveBeenCalled();
+  });
+
+  it('sends no recovery event when the reopen after a tripped breaker fails', async () => {
+    const name = `lifecycle-failed-reopen-${Date.now()}-${Math.random()}`;
+    await seedDatabase(name, ALL_STORES);
+    const manager = new DatabaseManager({}, name, DB_VERSION);
+    await manager.getDatabase('test');
+    // The reopen inside recover() fails.
+    vi.spyOn(
+      manager as unknown as { openDatabaseWithTimeout: () => Promise<unknown> },
+      'openDatabaseWithTimeout'
+    ).mockRejectedValue(new Error('reopen failed'));
+    const { CIRCUIT_BREAKER_THRESHOLD } = await import('../constants');
+    const recovered = vi.fn();
+    window.addEventListener('replication:recovery', recovered);
+
+    for (let i = 0; i < CIRCUIT_BREAKER_THRESHOLD; i++) manager.recordFailure(new Error('read'));
+    await new Promise(resolve => setTimeout(resolve, 300));
+
+    window.removeEventListener('replication:recovery', recovered);
+    expect(recovered).not.toHaveBeenCalled();
+    await manager.reset();
   });
 });

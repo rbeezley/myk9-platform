@@ -13,6 +13,7 @@ import { ensureError } from '@myk9/core';
 import { logger } from '@/services/LoggingService';
 import { isTransientBrowserFetchError } from '@/services/rbac/PermissionChecker';
 import { useAuthEventRefresh } from './useAuthEventRefresh';
+import { isBrowserOffline } from '@/hooks/authSessionUser';
 import { rbacRetryDelayMs } from './rbacLoadRetry';
 import { rbacService } from '@/services/rbac/RBACService';
 import { onAccountBoundary } from '@/lib/accountBoundary';
@@ -40,6 +41,18 @@ import {
   toWarmSeededState,
   type RbacState,
 } from './rbacLifecycleState';
+
+/**
+ * MYK9-2814: the browser reports no network, so the load does not ask. Asking would wait out
+ * auth-js's token-refresh backoff (~25 s past the token's expiry) before failing like any offline
+ * read; this settles the same way at once. The `online` listener loads as soon as it returns.
+ */
+class KnownOfflineError extends Error {
+  constructor() {
+    super('Offline: permissions were not requested');
+    this.name = 'KnownOfflineError';
+  }
+}
 
 function isAbortError(error: unknown): boolean {
   if (error instanceof DOMException && error.name === 'AbortError') return true;
@@ -158,6 +171,7 @@ export function useRbacLifecycle(userId: string | undefined) {
               ? toWarmSeededState(userId, warm)
               : { ...EMPTY_STATE, userId, isLoading: true }
         );
+        if (isBrowserOffline()) throw new KnownOfflineError();
         const data = bypassCache
           ? await rbacService.getUserPermissions(userId, undefined, { bypassCache })
           : await rbacService.getUserPermissions(userId);
@@ -169,19 +183,19 @@ export function useRbacLifecycle(userId: string | undefined) {
         }
       } catch (error) {
         if (!isCurrentRequest()) return;
-        const retryAfterMs = rbacRetryDelayMs(
-          error,
-          attempt,
-          isAbortError(error) || isTransientBrowserFetchError(error)
-        );
+        const knownOffline = error instanceof KnownOfflineError;
+        const isOffline =
+          knownOffline || isAbortError(error) || isTransientBrowserFetchError(error);
+        const retryAfterMs = knownOffline ? null : rbacRetryDelayMs(error, attempt, isOffline);
         if (retryAfterMs !== null) {
           await delay(retryAfterMs);
           if (isCurrentRequest()) await load(attempt + 1, requestGeneration, bypassCache);
           return;
         }
-        logger.error('Failed to load RBAC data:', 'app', {}, ensureError(error));
-        const failedOffline = isAbortError(error) || isTransientBrowserFetchError(error);
-        if (failedOffline) {
+        if (!knownOffline) {
+          logger.error('Failed to load RBAC data:', 'app', {}, ensureError(error));
+        }
+        if (isOffline) {
           unverified = false;
         } else if (unverified && revalidations < RBAC_REVALIDATE_DELAYS_MS.length) {
           const delayMs = RBAC_REVALIDATE_DELAYS_MS[revalidations++];
@@ -199,7 +213,6 @@ export function useRbacLifecycle(userId: string | undefined) {
           const hasLoadedData = previous.userId === userId && previous.lastRefreshed !== null;
           // Only a connectivity failure means "offline" — a server/RPC error
           // must surface as an error, not masquerade as offline cache mode.
-          const isOffline = isAbortError(error) || isTransientBrowserFetchError(error);
           if (!hasLoadedData && isOffline) {
             // Cold boot (e.g. page reload offline at a venue): fall back to the
             // last persisted permissions instead of settling at zero roles.

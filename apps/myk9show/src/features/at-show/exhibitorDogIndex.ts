@@ -12,7 +12,8 @@ import { isBeforeTrialDay } from './placeInLineDayGate';
 
 /** One row of the server function, exactly its approved columns. */
 export interface ShowDogLimitedRow {
-  armband: number;
+  /** The armband as issued (`12`, `12A`, `007`), text since MYK9-2821. */
+  armband: string;
   call_name: string | null;
   breed: string | null;
   handler_name: string | null;
@@ -36,8 +37,10 @@ export function buildExhibitorDogs(
   rows: readonly ShowDogLimitedRow[],
   now = new Date()
 ): StaffDog[] {
-  const byArmband = new Map<number, StaffDog>();
-  for (const row of rows) {
+  const byArmband = new Map<string, StaffDog>();
+  for (const raw of rows) {
+    // Until the MYK9-2821 migration is pushed the server still sends a number.
+    const row = { ...raw, armband: String(raw.armband) };
     let dog = byArmband.get(row.armband);
     if (!dog) {
       dog = {

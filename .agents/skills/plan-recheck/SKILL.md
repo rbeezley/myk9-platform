@@ -9,6 +9,8 @@ The task walks in `docs/qa/walks/` ask whether a job still works. This asks whet
 what the owner decided, and whether the journey got shorter. Use `verify-plan` before a plan is
 built, `role-journey-ux-audit` for an open-ended audit, and `qa-feature` to fix what this finds.
 
+Routes by role: `apps/myk9show/src/features/admin-help/data/pageDirectory.ts` (pages, roles, status). User outcomes by route: `docs/user-guides/workflow-source-map.md`.
+
 ## 1. Read what was decided
 
 Read the plan in full and its Linear issue with `get_issue` (never from a list result), plus the

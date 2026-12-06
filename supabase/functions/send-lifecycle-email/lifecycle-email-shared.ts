@@ -5,6 +5,11 @@ import {
 } from '../_shared/brandedEmail.ts';
 import { HttpError } from '../_shared/http/responses.ts';
 import { sendResendEmailWithRetry } from '../_shared/resendEmail.ts';
+import { secretaryReplyTo } from '../_shared/secretaryReplyTo.ts';
+import {
+  resolveSecretaryEmail,
+  type SecretaryLookupClient,
+} from '../_shared/resolveSecretaryEmail.ts';
 import { requireEmailLogWrite } from '../_shared/emailLog.ts';
 import { storeEmailContent, type EmailContentClient } from '../_shared/emailLogContent.ts';
 
@@ -181,11 +186,37 @@ export interface EmailText {
 
 export type ProviderResult = { ok: true; messageId: string | null } | { ok: false; error: string };
 
-/** One provider call under the job's Idempotency-Key. Never throws for a delivery failure. */
+/**
+ * Where a reply to this show's email goes (MYK9-2802), read on the server: the show's
+ * secretary_email, else its named secretary. A failed read never fails the send: it goes out with
+ * no reply-to (a throw part-way could repeat what already went out).
+ */
+export async function loadSecretaryEmail(
+  supabase: LifecycleEmailSupabaseClient,
+  showId: string
+): Promise<string | null> {
+  const { data, error } = (await supabase
+    .from('shows')
+    .select('secretary_email')
+    .eq('id', showId)
+    .single()) as QueryResult<{ secretary_email: string | null }>;
+  if (error && !data) console.error('secretary_lookup_failed: sending without a reply-to');
+  return resolveSecretaryEmail(
+    supabase as unknown as SecretaryLookupClient,
+    showId,
+    data?.secretary_email
+  );
+}
+
+/**
+ * One provider call under the job's Idempotency-Key. Never throws for a delivery failure. A reply
+ * goes to the show's secretary (MYK9-2802); `secretaryEmail` is required so no caller forgets it.
+ */
 export async function deliverViaResend(
   deps: SendLifecycleEmailDeps,
   job: LifecycleEmailJobRow,
-  text: EmailText
+  text: EmailText,
+  secretaryEmail: string | null
 ): Promise<ProviderResult> {
   let response: Response;
   try {
@@ -202,6 +233,7 @@ export async function deliverViaResend(
           to: job.recipient_email,
           subject: text.subject,
           html: renderHtmlEmail(text.subject, text.body, text.secretaryNote),
+          ...secretaryReplyTo(secretaryEmail),
         }),
       },
       { fetchImpl: deps.fetch }

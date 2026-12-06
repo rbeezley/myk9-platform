@@ -10,6 +10,8 @@ import type { ReplicatedEntry } from '@/services/replication';
 import { isExpectedEntry, isPulledEntry } from '@/features/_shared/entryAccounting';
 import { resolveEntryArmband, type ShowArmbandMaps } from '@/features/_shared/entryArmband';
 import { notRunningLabel, type ClaimState } from '@myk9/ringside/run-queue';
+import { issuedArmband } from '@myk9/ringside';
+import { armbandOrderKey } from '../../../../../supabase/functions/_shared/runOrder';
 import { transformEntry } from './atShowDataAdapter';
 
 /** What the page needs to know about a class an entry sits in. */
@@ -58,7 +60,8 @@ export interface StaffDog {
   dogName: string;
   breed: string;
   handler: string;
-  armband: number | null;
+  /** The armband as issued (`12`, `12A`), so a suffixed one can be favorited. */
+  armband: string | null;
   entries: StaffDogClassEntry[];
 }
 
@@ -109,13 +112,13 @@ export function buildStaffDogs(
         dogName: view.callName,
         breed: view.breed,
         handler: view.handler,
-        armband: view.armband,
+        armband: issuedArmband(view)?.trim() || null,
         entries: [],
       };
       byDog.set(key, dog);
-    } else if (dog.armband == null && view.armband != null) {
+    } else if (dog.armband == null && issuedArmband(view)?.trim()) {
       // The first row may have no number while a later entry of the same dog has one.
-      dog.armband = view.armband;
+      dog.armband = issuedArmband(view)?.trim() || null;
     }
     const pulled = isPulledEntry(re);
     const isMoved = lifecycleOf(re) === 'moved';
@@ -137,7 +140,9 @@ export function buildStaffDogs(
       searchTime: view.searchTime ?? null,
       elementTime: view.elementTime ?? null,
       faultCount: view.faultCount ?? null,
-      placement: view.placement ?? null,
+      // An unresolved ribbon tie has no decided place until the coin flip is recorded (MYK9-2803).
+      placement:
+        (re.placementTie ?? re.placement_tie) === 'unresolved' ? null : (view.placement ?? null),
       resultsFinal: isResultFinal(classInfo?.resultsReleasedAt, classInfo?.judgeSignedOffAt),
     });
   }
@@ -146,15 +151,15 @@ export function buildStaffDogs(
 
 function matches(dog: StaffDog, needle: string): boolean {
   if (!needle) return true;
-  return [dog.dogName, dog.breed, dog.handler, dog.armband == null ? '' : String(dog.armband)].some(
-    field => field.toLowerCase().includes(needle)
+  return [dog.dogName, dog.breed, dog.handler, dog.armband ?? ''].some(field =>
+    field.toLowerCase().includes(needle)
   );
 }
 
 /** Tab, then search (dog, breed, handler, armband). */
 export function filterStaffDogs(
   dogs: readonly StaffDog[],
-  options: { tab: StaffDogTab; query: string; favoriteArmbands: ReadonlySet<number> }
+  options: { tab: StaffDogTab; query: string; favoriteArmbands: ReadonlySet<string> }
 ): StaffDog[] {
   const needle = options.query.trim().toLowerCase();
   return dogs.filter(
@@ -169,7 +174,7 @@ const byText = (a: string, b: string) => a.localeCompare(b, undefined, { sensiti
 
 /** A dog with no armband sorts last by armband; ties fall back to the dog's name. */
 export function sortStaffDogs(dogs: readonly StaffDog[], sort: StaffDogSort): StaffDog[] {
-  const rank = (dog: StaffDog) => dog.armband ?? Number.POSITIVE_INFINITY;
+  const rank = (dog: StaffDog) => armbandOrderKey(dog.armband) ?? Number.POSITIVE_INFINITY;
   return [...dogs].sort((a, b) => {
     const primary =
       sort === 'armband'

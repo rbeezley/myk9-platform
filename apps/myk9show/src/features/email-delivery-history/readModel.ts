@@ -194,7 +194,7 @@ function getEmailTypeLabel(sourceKind: string, lifecycleStepType: string | null)
     case 'show_reminder':
       return 'Reminder';
     case 'entry_decision':
-      return 'Entry decision';
+      return 'Message from the secretary';
     case 'waitlist_notification':
       return 'Waitlist notification';
     case 'registry_results_submission':

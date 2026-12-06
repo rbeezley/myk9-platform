@@ -35,6 +35,8 @@ Before starting, establish:
 
 If any of these are unclear, ask once before recording.
 
+Routes by role: `apps/myk9show/src/features/admin-help/data/pageDirectory.ts` (pages, roles, status). User outcomes by route: `docs/user-guides/workflow-source-map.md`.
+
 ## Workflow
 
 ### Step 0 — Pre-flight

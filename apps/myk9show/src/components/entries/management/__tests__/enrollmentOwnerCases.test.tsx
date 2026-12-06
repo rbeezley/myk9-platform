@@ -9,6 +9,12 @@ import { paidInFullDollars } from '../enrollmentPayment';
 import { entryAttentionReasons } from '../showRegistrationProjection';
 import { entryAmountOwed } from '@/utils/entryAmountOwed';
 
+// MYK9-2791: these tests exercise the money menu as someone who may record payments; the
+// role matrix is in EnrollmentCard.paymentRight.test.tsx.
+vi.mock('@/components/shows/RegistrationWorkflow/PaymentStep/useCanRecordDeskPayment', () => ({
+  useCanRecordDeskPayment: () => true,
+}));
+
 vi.mock('@/features/messages/hooks/useCanSendTargetedShowMessages', () => ({
   useCanSendTargetedShowMessages: () => false,
 }));

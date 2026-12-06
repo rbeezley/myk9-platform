@@ -12,9 +12,11 @@ import { replicatedClassesTable } from '@/services/replication';
 import { ringsideClaimMatchesUser } from '@/features/at-show/ringsideClaimCache';
 import { useRingsideGrantStore } from '@/store/ringsideGrantStore';
 import { bumpSignOutGeneration, setRedactionPending } from '@/store/userStoreContactRedaction';
-import type { User } from '@supabase/supabase-js';
+import type { Session, User } from '@supabase/supabase-js';
 import {
+  isBrowserOffline,
   isNetworkClassAuthError,
+  readPersistedAuthUser,
   resolveGetSessionUser,
   resolveSessionUser,
 } from './authSessionUser';
@@ -114,6 +116,15 @@ async function createOAuthPeopleRecord(userId: string, sessionUser: User) {
   }
 }
 
+/**
+ * The saved-session fallback for the user already shown keeps that object (MYK9-2814): the offline
+ * start shows it at once, and the late auth-js answer re-reads the same stored user, which must
+ * not count as a new identity. A live session's user always replaces it.
+ */
+function keepSavedUser(prev: User | null, session: Session | null, next: User | null) {
+  return !session?.user && prev && next && prev.id === next.id ? prev : next;
+}
+
 export function useAuth() {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
@@ -135,18 +146,30 @@ export function useAuth() {
 
     let authEventReceived = false;
     let disposed = false;
+    // MYK9-2814: reopened offline past the token's expiry, auth-js spends ~25 s retrying the
+    // refresh (200 ms doubling backoff) before getSession() or INITIAL_SESSION answer, and the
+    // app sat on a skeleton the whole time. Known offline, that wait can only end in the saved
+    // session's user (MYK9-1992), so take it now. The listeners below still run: a session that
+    // auth-js later confirms, refreshes or signs out replaces this answer.
+    const offlineUser = isBrowserOffline() ? readPersistedAuthUser() : null;
+    if (offlineUser) {
+      setUser(offlineUser);
+      setLoading(false);
+    }
     // Get initial session
     supabase.auth
       .getSession()
       .then(({ data: { session }, error }) => {
         if (disposed || authEventReceived) return;
         // A null here may only be a refresh that failed offline (MYK9-1992).
-        setUser(resolveGetSessionUser(session, error));
+        setUser(prev => keepSavedUser(prev, session, resolveGetSessionUser(session, error)));
         setLoading(false);
       })
       .catch((error: unknown) => {
         if (disposed || authEventReceived) return;
-        if (isNetworkClassAuthError(error)) setUser(resolveSessionUser('GET_SESSION', null));
+        if (isNetworkClassAuthError(error)) {
+          setUser(prev => keepSavedUser(prev, null, resolveSessionUser('GET_SESSION', null)));
+        }
         setLoading(false);
       });
 
@@ -159,7 +182,7 @@ export function useAuth() {
       clearLegacyClubOnboardingDrafts();
       // Only SIGNED_OUT is a verdict; a null INITIAL_SESSION is an unresolved refresh (MYK9-1992).
       const nextUser = resolveSessionUser(_event, session);
-      setUser(nextUser);
+      setUser(prev => keepSavedUser(prev, session, nextUser));
       setLoading(false);
 
       // Create people + exhibitor_profiles for first-time OAuth users

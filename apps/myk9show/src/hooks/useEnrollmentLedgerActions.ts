@@ -11,6 +11,16 @@ import {
   recordEnrollmentPayment,
 } from '@/services/database/show-payments';
 import { logger } from '@/services/LoggingService';
+import {
+  classRefundedIdsOf,
+  withClassRefundAttribution,
+} from '@/features/payments/classRefundAttribution';
+import { isRefundDecisionRpcMissing } from '@/features/payments/denyPullRefundDecision';
+import {
+  deskRefundErrorMessage,
+  recordEntryDeskRefund,
+  type DeskRefundMethod,
+} from '@/features/payments/recordEntryDeskRefund';
 import type { EntryManagementEntry } from '@/types/entry-management-types';
 import type { PaymentStatus } from '@/types/show-registration-types';
 import {
@@ -48,6 +58,8 @@ export function applyRecordedEnrollmentPayment(
         : mapEnrollmentStatusToEntryPaymentStatus(status);
   return {
     ...entry,
+    // The raw column follows the server too: Pulls' desk actions read it (MYK9-2736).
+    ...(serverEntryStatus != null ? { rawPaymentStatus: serverEntryStatus } : {}),
     enrollmentPaymentStatus: status,
     paymentStatus,
     paidAmount: getEntryPaidAmount({ ...entry, paymentStatus, enrollmentPaymentStatus: status }),
@@ -56,6 +68,13 @@ export function applyRecordedEnrollmentPayment(
     enrollmentRefundAmount: toNumberOrNull(recorded.refund_amount),
     enrollmentRefundNotes: recorded.refund_notes,
     enrollmentRefundedAt: recorded.refunded_at,
+    // MYK9-2806: what the form owes and the card money it holds, as the server left them.
+    ...(recorded.total_amount !== undefined
+      ? { enrollmentTotalAmount: toNumberOrNull(recorded.total_amount) }
+      : {}),
+    ...(recorded.card_covered_cents !== undefined
+      ? { enrollmentCardCoveredCents: toNumberOrNull(recorded.card_covered_cents) }
+      : {}),
   };
 }
 
@@ -140,6 +159,22 @@ function ledgerFailure(err: unknown): {
   return { outcome: 'unconfirmed', message: LEDGER_UNCONFIRMED };
 }
 
+/**
+ * MYK9-2736: a one-class refund's failure, worded by the server's refusal (its hint, 42501, or a
+ * server without the function). Each of those is raised before anything is written; anything
+ * else may have been saved, and a retry is refused if it was (the class is no longer paid).
+ */
+function classRefundFailure(err: unknown): ReturnType<typeof ledgerFailure> {
+  const code =
+    typeof err === 'object' && err !== null ? (err as { code?: unknown }).code : undefined;
+  const refused =
+    code === RPC_REFUSAL_CODE ||
+    code === NOT_AUTHORIZED_CODE ||
+    code === '40001' ||
+    isRefundDecisionRpcMissing(err);
+  return { outcome: refused ? 'failed' : 'unconfirmed', message: deskRefundErrorMessage(err) };
+}
+
 export interface EnrollmentLedgerControls {
   /** Records one cash/check payment, refund or "Payment Due" reset (MYK9-2156: says how it ended). */
   record: (enrollmentId: string, action: EnrollmentLedgerAction) => Promise<LedgerWriteOutcome>;
@@ -147,6 +182,18 @@ export interface EnrollmentLedgerControls {
   markPaidOnline: (enrollmentId: string) => Promise<boolean>;
   /** Today on the show's calendar: what a received-date input starts at. */
   todayInShowZone: string;
+}
+
+/** The page's ledger, with the one write only Pulls uses (MYK9-2806). */
+export interface EnrollmentLedgerWithClassRefund extends EnrollmentLedgerControls {
+  /**
+   * Pulls "Record refund" for ONE desk-paid class. The server's answer is applied to the form's
+   * entries at once, as for a form payment, so the class never looks unrefunded.
+   */
+  recordClassRefund: (
+    entry: Pick<EntryManagementEntry, 'id' | 'registrationId'>,
+    refund: { amount: number; method: DeskRefundMethod; note: string }
+  ) => Promise<LedgerWriteOutcome>;
 }
 
 /**
@@ -166,28 +213,35 @@ export function useEnrollmentLedgerActions({
 }: {
   setEntries: React.Dispatch<React.SetStateAction<EntryManagementEntry[]>>;
   showTimeZone: string;
-}): EnrollmentLedgerControls {
+}): EnrollmentLedgerWithClassRefund {
   const queryClient = useQueryClient();
   const todayInShowZone = currentCalendarDate(new Date(), showTimeZone);
 
   const apply = useCallback(
     async (
       enrollmentId: string,
-      write: () => Promise<RecordedEnrollmentPayment>
+      write: () => Promise<RecordedEnrollmentPayment>,
+      describeFailure: typeof ledgerFailure = ledgerFailure,
+      classEntryId?: string
     ): Promise<LedgerWriteOutcome> => {
       try {
         const recorded = await write();
         setEntries(prev =>
-          prev.map(entry =>
-            entry.registrationId === enrollmentId
-              ? applyRecordedEnrollmentPayment(entry, recorded)
-              : entry
+          withClassRefundAttribution(
+            prev.map(entry =>
+              entry.registrationId === enrollmentId
+                ? applyRecordedEnrollmentPayment(entry, recorded)
+                : entry
+            ),
+            // MYK9-2806: the class this write refunded is named by its ledger row; the marks
+            // already on the page stay, and any class "Payment Due" reopened loses its mark.
+            classRefundedIdsOf(prev, classEntryId)
           )
         );
         void queryClient.invalidateQueries({ queryKey: ['show-payments'] });
         return 'saved';
       } catch (err) {
-        const failure = ledgerFailure(err);
+        const failure = describeFailure(err);
         toast.error(failure.message);
         logger.error('Error recording enrollment payment:', 'secretary', {}, err as Error);
         return failure.outcome;
@@ -208,8 +262,19 @@ export function useEnrollmentLedgerActions({
     [apply]
   );
 
+  const recordClassRefund = useCallback<EnrollmentLedgerWithClassRefund['recordClassRefund']>(
+    (entry, refund) =>
+      apply(
+        entry.registrationId,
+        () => recordEntryDeskRefund({ entryId: entry.id, ...refund }),
+        classRefundFailure,
+        entry.id
+      ),
+    [apply]
+  );
+
   return useMemo(
-    () => ({ record, markPaidOnline, todayInShowZone }),
-    [record, markPaidOnline, todayInShowZone]
+    () => ({ record, markPaidOnline, recordClassRefund, todayInShowZone }),
+    [record, markPaidOnline, recordClassRefund, todayInShowZone]
   );
 }

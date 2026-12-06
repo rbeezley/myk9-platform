@@ -33,7 +33,7 @@ function visibleText(html: string): string {
 describe('the paid-cart receipt reads the show address the wizard saved', () => {
   it("selects every column the venue lines are built from in the receipt's show query", () => {
     expect(webhookSource).toContain('formatVenueLines(show)');
-    const showQuery = /\.from\('shows'\)\s*\.select\('([^']*venue_name[^']*)'\)/.exec(
+    const showQuery = /\.from\('shows'\)\s*\.select\(\s*'([^']*venue_name[^']*)'\s*,?\s*\)/.exec(
       webhookSource
     );
 

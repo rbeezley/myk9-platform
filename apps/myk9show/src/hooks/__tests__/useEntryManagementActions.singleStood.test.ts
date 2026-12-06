@@ -59,7 +59,6 @@ async function acceptOnShowA(onStood: (entry: EntryManagementEntry) => void) {
         entries: list,
         setEntries: vi.fn(),
         selectedShowId: showId,
-        selectedShow: null,
         setError: vi.fn(),
         user: { id: 'secretary-1' },
       }),

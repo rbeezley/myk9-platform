@@ -107,9 +107,13 @@ describe('class panel judge picker (MYK9-1323, in Edit class since MYK9-2379)', 
     await user.click(screen.getByRole('combobox', { name: 'Judge for Container Novice' }));
     await user.click(await screen.findByRole('option', { name: 'Jane Judge' }));
 
+    // A pick is a draft: nothing is written until Save Changes (MYK9-2805).
+    expect(upsertClassJudgeAssignment).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+
     // The name rides with the id onto the local class row (MYK9-1327): the row never reads
     // "Judge not set" or the previous judge while it waits for the server.
-    expect(upsertClassJudgeAssignment).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(upsertClassJudgeAssignment).toHaveBeenCalledTimes(1));
     expect(upsertClassJudgeAssignment).toHaveBeenCalledWith(
       'show-1',
       'class-1',
@@ -164,7 +168,10 @@ describe('class panel judge picker (MYK9-1323, in Edit class since MYK9-2379)', 
 
     await user.click(picker());
     await user.click(await screen.findByRole('option', { name: 'Unassigned' }));
-    expect(upsertClassJudgeAssignment).toHaveBeenCalledWith('show-1', 'class-1', 'TBD', undefined);
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await vi.waitFor(() =>
+      expect(upsertClassJudgeAssignment).toHaveBeenCalledWith('show-1', 'class-1', 'TBD', undefined)
+    );
     // The write clears the local class row (MYK9-1327); the cockpit is handed that row.
     rerender(rowWith({ judgeId: null, judgeName: null }));
     expect(picker()).toHaveTextContent('Unassigned');
@@ -186,6 +193,7 @@ describe('class panel judge picker (MYK9-1323, in Edit class since MYK9-2379)', 
     try {
       await user.click(screen.getByRole('combobox', { name: 'Judge for Container Novice' }));
       await user.click(await screen.findByRole('option', { name: 'Jane Judge' }));
+      await user.click(screen.getByRole('button', { name: 'Save Changes' }));
 
       await vi.waitFor(() =>
         expect(upsertClassJudgeAssignment).toHaveBeenCalledWith(
@@ -226,8 +234,11 @@ describe('class panel judge picker (MYK9-1323, in Edit class since MYK9-2379)', 
 
     await user.click(screen.getByRole('combobox', { name: 'Judge for Container Novice' }));
     await user.click(await screen.findByRole('option', { name: 'Unassigned' }));
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
 
-    expect(upsertClassJudgeAssignment).toHaveBeenCalledWith('show-1', 'class-1', 'TBD', undefined);
+    await vi.waitFor(() =>
+      expect(upsertClassJudgeAssignment).toHaveBeenCalledWith('show-1', 'class-1', 'TBD', undefined)
+    );
   });
 
   it('does not repeat the judge in the header facts: the schedule card says it', () => {

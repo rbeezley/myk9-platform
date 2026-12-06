@@ -20,6 +20,8 @@ State the computed week number and chosen role at the top of the report so the r
 
 ## What this walk asks
 
+Routes by role: `apps/myk9show/src/features/admin-help/data/pageDirectory.ts` (pages, roles, status). User outcomes by route: `docs/user-guides/workflow-source-map.md`. Start there before working out where something lives.
+
 `secretary-task-walk` and `exhibitor-task-walk` ask whether the job WORKS. This one asks whether it FEELS the way it is supposed to. Read `docs/INTENT.md` and the matching `docs/roles/<role>.md` first and establish the target feeling before you walk anything:
 
 - **Judge** — "Invisible technology"

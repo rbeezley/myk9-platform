@@ -117,6 +117,17 @@ describe('CompletedResult', () => {
     expect(ribbon.getAttribute('style')).toContain('rgb(47, 125, 50)');
   });
 
+  it('MYK9-2803: shows an unresolved tie as a tie, not as a decided place', () => {
+    render(
+      <CompletedResult
+        entry={entry({ isScored: true, resultText: 'Q', placement: 2, placementTied: true })}
+        registry="UKC"
+      />
+    );
+    expect(screen.getByTestId('placement-tie').textContent).toBe('Tied · coin flip needed');
+    expect(screen.queryByTestId('placement-ribbon')).toBeNull();
+  });
+
   it('hides time and placement when their release flags are off', () => {
     render(
       <CompletedResult

@@ -34,6 +34,7 @@ import {
   type OwnerAddressGateLine,
 } from '../_shared/cartOwnerAddressGate.ts';
 import { checkoutLeasedCart } from '../_shared/leasedCheckoutCart.ts';
+import { parseExpectedItemIds } from '../_shared/expectedCartItems.ts';
 import { openSubscriptionCheckout } from './subscriptionSessionExpiry.ts';
 import { decideSubscriptionCheckout } from './premiumIncludedGate.ts';
 import { formatStatementDescriptorSuffix } from '../_shared/statementDescriptor.ts';
@@ -100,6 +101,8 @@ interface SubscriptionCheckoutRequest {
 interface EntryCheckoutRequest {
   mode: 'entry';
   cart_id: string;
+  /** MYK9-2340: the line ids on screen at Pay (absent from an older app). */
+  expected_item_ids?: unknown;
   success_url: string;
   cancel_url: string;
 }
@@ -266,6 +269,10 @@ async function handleEntryCheckout(
   if (!cart_id) {
     return corsResponse(corsHeaders, { error: 'Missing cart_id for entry checkout' }, 400);
   }
+  const expected = parseExpectedItemIds(request.expected_item_ids);
+  if (!expected.ok) {
+    return corsResponse(corsHeaders, { error: expected.error }, 400);
+  }
 
   // Fetch cart with items and verify ownership
   const { data: owned, error: ownedError } = await loadCheckoutCart(cart_id);
@@ -313,6 +320,7 @@ async function handleEntryCheckout(
     // changed. The owner-address gate judges THIS snapshot (Codex round 2).
     return await checkoutLeasedCart<CheckoutCart>({
       reload: () => loadCheckoutCart(cart_id),
+      expectedItemIds: expected.ids,
       proceed: cart =>
         checkoutUnderLease(corsHeaders, cart, lease, customerId, successUrl, cancelUrl),
       respond: (body, status) => corsResponse(corsHeaders, body, status),

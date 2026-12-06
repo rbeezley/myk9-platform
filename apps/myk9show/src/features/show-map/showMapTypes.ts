@@ -101,6 +101,8 @@ export interface ShowMapEntryDisplay {
   elementTimeSeconds?: number | undefined;
   totalFaults?: number | undefined;
   finalPlacement?: number | undefined;
+  /** `placement_tie`: `'unresolved'` while a ribbon tie has no recorded coin flip (MYK9-2803). */
+  placementTie?: string | undefined;
 }
 
 export interface ShowMapDogEntryDisplay {

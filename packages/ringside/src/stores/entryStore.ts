@@ -46,6 +46,11 @@ export interface Entry {
   elementTime?: string;
   faultCount?: number;
   placement?: number;
+  /**
+   * An unresolved ribbon tie (MYK9-2803): the coin flip is unrecorded, so `placement` is an
+   * arbitrary order that must not show as decided.
+   */
+  placementTied?: boolean;
   classId: string;
   className: string;
   section?: string;

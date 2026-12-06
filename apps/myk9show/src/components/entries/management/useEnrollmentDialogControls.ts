@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { useShowStore } from '@/store/showStore';
+import { useCanRecordDeskPayment } from '@/components/shows/RegistrationWorkflow/PaymentStep/useCanRecordDeskPayment';
 import type { EnrollmentLedgerControls } from '@/hooks/useEnrollmentLedgerActions';
 import type { EnrollmentGroup } from '@/utils/enrollmentGrouping';
 import {
@@ -44,6 +46,13 @@ export function useEnrollmentDialogControls(
   const partialAttempt = usePaymentAttemptId();
 
   const enrollmentId = group.enrollmentId ?? '';
+  // MYK9-2791: who may RECORD money on this show, the server's is_show_operator (a site admin or
+  // a club-wide secretary of the show's club). A club admin without that grant still reads the
+  // ledger, but is offered no payment action: every save would be refused. Fails closed while
+  // the show's club is unknown.
+  const showId = group.entries[0]?.showId;
+  const showClubId = useShowStore(state => state.shows.find(show => show.id === showId)?.clubId);
+  const canRecordPayment = useCanRecordDeskPayment(showClubId);
   const totalDollars = formTotalDollars(group);
   // Money received, desk and card (MYK9-1637): what "Paid in Full" charges the rest of.
   const paidDollars = receivedDollars(group);
@@ -138,6 +147,7 @@ export function useEnrollmentDialogControls(
 
   return {
     enrollmentId,
+    canRecordPayment,
     totalDollars,
     paidDollars,
     refundableDollars,

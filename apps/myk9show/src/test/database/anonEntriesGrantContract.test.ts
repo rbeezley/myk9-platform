@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { assertNoUntrackedMigrations } from './untrackedMigrations';
 
 /**
  * MYK9-93 regression guard for anon's effective grants on public tables.
@@ -20,6 +21,8 @@ import { describe, expect, it } from 'vitest';
  * safe, it treats as unsafe.
  */
 const MIGRATIONS_DIR = resolve(__dirname, '../../../../../supabase/migrations');
+assertNoUntrackedMigrations();
+
 const CLASS_READS_SOURCE = readFileSync(
   resolve(__dirname, '../../../../../apps/myk9show/src/services/database/classes/reads.ts'),
   'utf8'

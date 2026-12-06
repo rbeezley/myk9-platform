@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { assertNoUntrackedMigrations } from './untrackedMigrations';
 
 type TableSecurityState = {
   rlsEnabled: boolean;
@@ -14,6 +15,8 @@ type MigrationSource = {
 
 const repoRoot = resolve(__dirname, '../../../../..');
 const migrationsDir = resolve(repoRoot, 'supabase/migrations');
+assertNoUntrackedMigrations();
+
 const remediationMigration = resolve(migrationsDir, '20260711170000_force_rls_go_live_gap.sql');
 const liveVerifier = resolve(repoRoot, 'scripts/qa/db-security/force-rls-live.sql');
 

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   EnrollmentPaymentError,
+  listClassRefundEntryIds,
   listShowPayments,
   markEnrollmentPaidOnline,
   recordEnrollmentPayment,
@@ -198,5 +199,35 @@ describe('listShowPayments', () => {
     selectChain([{ data: null, error: { message: 'permission denied' } }]);
 
     await expect(listShowPayments('show-1')).rejects.toThrow('permission denied');
+  });
+});
+
+describe('listClassRefundEntryIds (MYK9-2806)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("reads the show's refund rows and keeps the classes they name", async () => {
+    const chain = selectChain([
+      {
+        data: [
+          { id: 'p1', for_entry_id: 'entry-a' },
+          { id: 'p2', for_entry_id: null },
+          { id: 'p3', for_entry_id: 'entry-b' },
+        ],
+        error: null,
+      },
+    ]);
+    await expect(listClassRefundEntryIds('show-1')).resolves.toEqual(
+      new Set(['entry-a', 'entry-b'])
+    );
+    expect(mocks.from).toHaveBeenCalledWith('show_payments');
+    expect(chain.eq).toHaveBeenCalledWith('show_id', 'show-1');
+    expect(chain.eq).toHaveBeenCalledWith('kind', 'refund');
+  });
+
+  it('throws when the read fails, so the caller can say it does not know', async () => {
+    selectChain([{ data: null, error: { message: 'offline' } }]);
+    await expect(listClassRefundEntryIds('show-1')).rejects.toThrow('offline');
   });
 });

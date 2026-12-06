@@ -60,6 +60,27 @@ const LEDGER_COLUMNS = 'id, enrollment_id, entry_id, kind, amount, method, recei
 /** PostgREST caps a response at max_rows (1000); money is never half-read. */
 const PAGE_SIZE = 1000;
 
+/**
+ * MYK9-2806: the classes a one-class desk refund named (`show_payments.for_entry_id`), so Entry
+ * Management labels them from the ledger's record. Online, like the rest of this module.
+ */
+export async function listClassRefundEntryIds(showId: string): Promise<Set<string>> {
+  const ids = new Set<string>();
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await db
+      .from('show_payments')
+      .select('id, for_entry_id')
+      .eq('show_id', showId)
+      .eq('kind', 'refund')
+      .order('id', { ascending: true })
+      .range(from, from + PAGE_SIZE - 1);
+    if (error) throw new Error(error.message);
+    const page = (data ?? []) as unknown as { for_entry_id: string | null }[];
+    for (const row of page) if (row.for_entry_id) ids.add(row.for_entry_id);
+    if (page.length < PAGE_SIZE) return ids;
+  }
+}
+
 export const showPaymentsQueryKey = (showId: string) => ['show-payments', showId] as const;
 
 export async function listShowPayments(showId: string): Promise<ShowPaymentLedgerRow[]> {

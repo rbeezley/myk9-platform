@@ -138,6 +138,11 @@ export interface EntryManagementEntry {
   enrollmentPaymentStatus?: PaymentStatus | null;
   /** MYK9-1637: server-derived `entries.card_paid`; see `resolveEffectivePaymentStatus`. */
   cardPaid?: boolean;
+  /**
+   * MYK9-2736: this class alone was refunded at the desk while the form's other classes stay paid
+   * (`withClassRefundAttribution`), so its badge reads Refunded, not the form's Partial Refund.
+   */
+  classRefunded?: boolean;
   enrollmentPaymentReference?: string | null;
   /** The person who placed the entry form (`enrollments.handler_id`), whose money the form is (MYK9-1937). */
   enrollmentPayerId?: string | null;

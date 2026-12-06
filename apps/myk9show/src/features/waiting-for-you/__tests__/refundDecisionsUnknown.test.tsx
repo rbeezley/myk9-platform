@@ -63,6 +63,9 @@ function entry(id: string, over: Partial<EntryManagementEntry>): EntryManagement
     paymentMethod: 'online',
     refundAmount: null,
     refundedAt: null,
+    // The server's card verdict (entries.card_paid): these were paid by card (Codex 4933 r2:
+    // Pulls offers Stripe only on that verdict).
+    cardPaid: true,
     // The server holds 'denied' for each of these; the read that would say so failed.
     refundDecision: null,
     refundDecisionUnknown: true,

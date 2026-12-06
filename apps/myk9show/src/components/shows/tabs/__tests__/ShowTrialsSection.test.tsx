@@ -46,11 +46,13 @@ describe('ShowTrialsSection', () => {
     expect(within(row).getByText('In progress')).toBeInTheDocument();
   });
 
-  it('never shows a false zero for an unknown entry count', () => {
+  it('says entries are unavailable instead of a false zero when the count is unknown', () => {
     renderSection([trial({ id: 't1' })], {
       t1: { classCount: 1, entryCount: null, completedClasses: 0 },
     });
-    expect(screen.getByRole('link').textContent).not.toMatch(/0 entries/);
+    const text = screen.getByRole('link').textContent ?? '';
+    expect(text).toMatch(/entries unavailable/);
+    expect(text).not.toMatch(/0 entries/);
   });
 
   it('says so when the show has no trials', () => {

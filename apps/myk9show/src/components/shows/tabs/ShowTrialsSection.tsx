@@ -62,7 +62,7 @@ export function ShowTrialsSection({ trials, showId, trialStats }: ShowTrialsSect
               trial.plannedStartTime ? `Starts ${trial.plannedStartTime}` : null,
               `${stats.classCount} ${stats.classCount === 1 ? 'class' : 'classes'}`,
               stats.entryCount === null
-                ? null
+                ? 'entries unavailable'
                 : `${stats.entryCount} ${stats.entryCount === 1 ? 'entry' : 'entries'}`,
               stats.completedClasses > 0
                 ? `${stats.completedClasses}/${stats.classCount} scored`

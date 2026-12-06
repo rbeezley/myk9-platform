@@ -11,6 +11,7 @@ import { buildScopedCartHref } from '@/features/payments/finishPaymentHref';
 import { fetchCartCapacity } from '@/hooks/queries/useCartCapacity';
 import { CART_ERROR } from '@/pages/cartErrorCopy';
 import type {
+  CartItemWithDetails,
   CartWithDetails,
   EnsureCartResult,
   NewCartItem,
@@ -35,7 +36,7 @@ interface RegistrationCartCheckoutDeps {
    * MYK9-1964: opens Stripe for the cart just filled, through the same
    * `startCartCheckout` /cart's Pay runs (see `startWizardCardCheckout`).
    */
-  startCheckout: () => Promise<CartCheckoutOutcome>;
+  startCheckout: (filled: readonly NewCartItem[]) => Promise<CartCheckoutOutcome>;
   navigate: (path: string) => void;
 }
 
@@ -141,7 +142,7 @@ export async function submitRegistrationCartCheckout({
   //
   // MYK9-1964: straight to Stripe, not through a second review of the same
   // lines on /cart. Cancelling on Stripe still lands on /cart.
-  const outcome = await deps.startCheckout();
+  const outcome = await deps.startCheckout(items);
   if (outcome.kind === 'redirecting') return { kind: 'redirecting' };
   if (outcome.kind === 'waitlistOnly') {
     deps.navigate(outcome.path);
@@ -211,6 +212,8 @@ interface WizardCardCheckoutParams {
   exhibitorProfileId: string;
   /** The store's cart as it is now, read AFTER the fill. */
   getCart: () => CartWithDetails | null;
+  /** The lines this hand-off just added: the only lines the exhibitor chose here. */
+  filled: readonly Pick<NewCartItem, 'dogId' | 'classId'>[];
   checkoutWithWaitlist: StartCartCheckoutInput['checkoutWithWaitlist'];
   removeItem: StartCartCheckoutInput['removeItem'];
   /** MYK9-2685: a "Join waitlist" press; a now-payable line stops before anything is filed. */
@@ -226,6 +229,7 @@ export async function startWizardCardCheckout({
   showId,
   exhibitorProfileId,
   getCart,
+  filled,
   checkoutWithWaitlist,
   removeItem,
   nothingPayableExpected = false,
@@ -234,6 +238,13 @@ export async function startWizardCardCheckout({
   // The fill opened this show's cart; anything else on the store now is not it.
   if (!cart || cart.show_id !== showId) {
     return { kind: 'failed', message: CART_ERROR.checkoutFailed, status: null };
+  }
+  // MYK9-2340, Codex round 1 on #4972: each add settles on the server's lines,
+  // so a line another window added shows up here though the wizard never
+  // showed it. Stripe opens only for exactly what she chose; anything else is
+  // reviewed on /cart (a 409 opens it, with the cart left as it is).
+  if (!sameLines(cart.items, filled)) {
+    return { kind: 'failed', message: CART_ERROR.cartHasOtherLines, status: 409 };
   }
   return startCartCheckout({
     cart,
@@ -244,4 +255,23 @@ export async function startWizardCardCheckout({
     removeItem,
     nothingPayableExpected,
   });
+}
+
+/** True when the cart holds exactly the chosen dog-and-class lines, no more and no fewer. */
+function sameLines(
+  cartLines: readonly Pick<CartItemWithDetails, 'dog_id' | 'class_id'>[],
+  chosen: readonly Pick<NewCartItem, 'dogId' | 'classId'>[]
+): boolean {
+  const counts = new Map<string, number>();
+  for (const line of chosen) {
+    const key = `${line.dogId}|${line.classId}`;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  for (const line of cartLines) {
+    const key = `${line.dog_id}|${line.class_id}`;
+    const left = counts.get(key) ?? 0;
+    if (left === 0) return false;
+    counts.set(key, left - 1);
+  }
+  return [...counts.values()].every(left => left === 0);
 }

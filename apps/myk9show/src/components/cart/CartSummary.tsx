@@ -72,6 +72,9 @@ export function CartSummary({
   const getTotalEntryFees = useCartStore(state => state.getTotalEntryFees);
   const getItemCount = useCartStore(state => state.getItemCount);
   const feeRates = usePlatformFeeRates();
+  // MYK9-2340: a line add or remove still saving means the list on screen may
+  // not be the cart the server will charge, so Pay waits for the save to land.
+  const cartWritesPending = useCartStore(state => state.pendingCartWrites > 0);
 
   // INTENT: Entry carts are a calm flow, not a time-pressured checkout: no
   // ticking countdown, and nothing strands the user by redirecting to /shows
@@ -268,7 +271,12 @@ export function CartSummary({
         <Button
           onClick={handleCheckout}
           disabled={
-            isCheckingOut || itemCount === 0 || entriesClosed || blockedCount > 0 || capacityUnknown
+            isCheckingOut ||
+            cartWritesPending ||
+            itemCount === 0 ||
+            entriesClosed ||
+            blockedCount > 0 ||
+            capacityUnknown
           }
           // The label is the longest in the app ("Pay $1,234.50 and confirm
           // entries", plus a waitlist suffix at its fullest) and it renders in

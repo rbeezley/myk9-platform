@@ -3,7 +3,7 @@ import { getTrialTimezone } from '@/features/registries';
 import { supabase } from '@/lib/supabase';
 import { logger } from '@/services/LoggingService';
 
-import { calculateCartTotals } from './cartStore.helpers';
+import { CART_ITEM_SELECT } from './cartStore.helpers';
 import type { CartItemWithDetails, EntryCartItemInsert } from './cartStore.types';
 
 export interface RecoverableEntryRow {
@@ -213,9 +213,7 @@ export const findRecoverableEntries = async ({
 export const loadCartItemsByCartId = async (cartId: string): Promise<CartItemWithDetails[]> => {
   const { data, error } = await supabase
     .from('entry_cart_items')
-    .select(
-      `*, dog:dogs(id, name, call_name, registrations:dog_registrations(id, created_at, breed)), class:classes(id, name, level, trial_id), handler:people(id, first_name, last_name)`
-    )
+    .select(CART_ITEM_SELECT)
     .eq('cart_id', cartId);
 
   if (error) {
@@ -271,28 +269,8 @@ export const recoverCartItemsFromEntryIds = async ({
     return FAILED;
   }
 
+  // The inserts derived the cart's totals and severed any open page (MYK9-2340).
   const recoveredItems = await loadCartItemsByCartId(cartId);
-  const { subtotal, platformFee, total } = calculateCartTotals(recoveredItems);
-
-  const { error: updateError } = await supabase
-    .from('entry_carts')
-    .update({
-      subtotal_cents: subtotal,
-      platform_fee_cents: platformFee,
-      total_cents: total,
-      stripe_checkout_session_id: null,
-    })
-    .eq('id', cartId)
-    .in('status', ['active', 'expired']);
-
-  if (updateError) {
-    logger.error(
-      'Error updating exact recovered cart totals',
-      'cartStore',
-      { cartId },
-      updateError
-    );
-  }
 
   return ok(recoveredItems);
 };

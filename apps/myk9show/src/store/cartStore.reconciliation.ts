@@ -1,6 +1,5 @@
 import { supabase } from '@/lib/supabase';
 import { logger } from '@/services/LoggingService';
-import { calculateCartTotals } from './cartStore.helpers';
 import {
   classReEntryReason,
   getClassReEntryBlock,
@@ -111,23 +110,8 @@ export async function reconcileCartItemsAgainstExistingEntries({
     throw deleteError;
   }
 
+  // The delete derived the cart's totals and severed any open page (MYK9-2340).
   const reconciledItems = items.filter(item => !staleItemIds.includes(item.id));
-  const { subtotal, platformFee, total } = calculateCartTotals(reconciledItems);
-
-  const { error: updateError } = await supabase
-    .from('entry_carts')
-    .update({
-      subtotal_cents: subtotal,
-      platform_fee_cents: platformFee,
-      total_cents: total,
-      stripe_checkout_session_id: null,
-    })
-    .eq('id', cartId)
-    .in('status', ['active', 'expired']);
-
-  if (updateError) {
-    logger.warn('Error updating reconciled cart totals', 'cartStore', { cartId }, updateError);
-  }
 
   const dropped: DroppedCartItem[] = items
     .filter(item => blockByItemId.has(item.id))

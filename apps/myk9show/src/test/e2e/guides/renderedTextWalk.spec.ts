@@ -7,6 +7,7 @@ import { LIVE_SECRETARY_SHOW_ID } from '../uat/shared/seededShows';
 import {
   readScreenLines,
   upsertScreen,
+  waitForScreenText,
   type RenderedTextRecord,
 } from '../../e2e-helpers/renderedText';
 
@@ -30,7 +31,7 @@ test.setTimeout(240_000);
 
 async function settle(page: Page) {
   await page.waitForLoadState('networkidle').catch(() => undefined);
-  await page.waitForTimeout(500);
+  await waitForScreenText(page);
 }
 
 test('records the text the secretary screens render', async ({ page }) => {

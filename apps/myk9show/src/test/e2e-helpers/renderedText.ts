@@ -53,12 +53,19 @@ export async function readScreenLines(page: Page): Promise<string[]> {
         style.display !== 'none'
       );
     };
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      const parent = node.parentElement;
-      if (!parent || !visible(parent)) continue;
-      if (/^(SCRIPT|STYLE|NOSCRIPT)$/.test(parent.tagName)) continue;
-      out.push(node.textContent ?? '');
+    // A phrase is the text of the smallest element whose children are all inline (a label with a
+    // bold number in it stays whole). Single text nodes would split "5 classes assigned".
+    const inlineLevel = (el: Element) => getComputedStyle(el).display.startsWith('inline');
+    for (const el of document.body.querySelectorAll('*')) {
+      if (/^(SCRIPT|STYLE|NOSCRIPT|SVG)$/i.test(el.tagName) || !visible(el)) continue;
+      if (![...el.children].every(inlineLevel)) {
+        // Mixed block children: text sitting directly in this element is still a phrase.
+        for (const node of el.childNodes) {
+          if (node.nodeType === Node.TEXT_NODE) out.push(node.textContent ?? '');
+        }
+        continue;
+      }
+      out.push(el.textContent ?? '');
     }
     for (const el of document.body.querySelectorAll('[aria-label],[title],[placeholder],[alt]')) {
       if (!visible(el)) continue;
@@ -69,4 +76,26 @@ export async function readScreenLines(page: Page): Promise<string[]> {
     }
     return out;
   });
+}
+
+/**
+ * Waits until the page has stopped changing: no loading text or busy marker, and the same
+ * text on three reads in a row. Gives up after `timeoutMs` and returns what is there.
+ */
+export async function waitForScreenText(page: Page, timeoutMs = 20_000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  let last = '';
+  let steady = 0;
+  while (Date.now() < deadline) {
+    const state = await page.evaluate(() => ({
+      text: document.body.innerText,
+      busy:
+        document.querySelector('[aria-busy="true"], [role="progressbar"], .animate-pulse') !== null,
+    }));
+    const loading = /\bLoading\b|\bLoading…|Please wait/i.test(state.text);
+    steady = !state.busy && !loading && state.text === last ? steady + 1 : 0;
+    last = state.text;
+    if (steady >= 3) return;
+    await page.waitForTimeout(400);
+  }
 }

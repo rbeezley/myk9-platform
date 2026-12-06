@@ -130,7 +130,7 @@ describe('getEntriesByShow released result hydration', () => {
     });
     view([], new Error('unavailable'));
     const { data } = await getEntriesByShow('show-1');
-    const byId = Object.fromEntries(data.map((row: { id: string }) => [row.id, row]));
+    const byId = Object.fromEntries(data.map(row => [String(row.id), row]));
     expect(byId['scored-dog']).toMatchObject({ is_finished: true });
     expect(byId['reset-dog']).toMatchObject({ result_status: null, is_finished: false });
     expect(byId['absent-dog']).toMatchObject({ is_finished: true });

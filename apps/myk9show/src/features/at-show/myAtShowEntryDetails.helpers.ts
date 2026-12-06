@@ -215,22 +215,17 @@ export interface AtShowTrialSummary {
  * check-in normally in that case (MYK9-800).
  */
 /**
- * Done without a score (MYK9-2786, MYK9-2788), by the one finished test on this replica row plus
- * the exhibitor's own masked read. It decides only "settled": the outcome shown on the row still
- * comes from the own read alone (see the INTENT in the builder). A reset on this device reads
- * `pending` on the replica, which `isFinishedEntry` takes over a stale flag; a result released and
- * then masked by the own read offline still reads finished from the replica's flag and result.
+ * Done without a score (MYK9-2786, MYK9-2788, MYK9-2826), by the one finished test on this replica
+ * row alone. The replica's resolved finished flag (settled before results are masked) covers a
+ * withheld result and a released one; the exhibitor's own read is never a second source, because
+ * neither source carries a freshness marker and either order of arrival could flip the verdict.
+ * The outcome shown on the row still comes from the own read alone (see the INTENT in the builder).
  */
-function isSettledEntry(entry: ReplicatedEntry, own: OwnShowResult | undefined): boolean {
-  const replicaResult = entry.resultStatus ?? entry.result_status;
-  const replica = isFinishedEntry({
+function isSettledEntry(entry: ReplicatedEntry): boolean {
+  return isFinishedEntry({
     isFinished: entry.isFinished ?? entry.is_finished,
-    resultStatus: replicaResult,
+    resultStatus: entry.resultStatus ?? entry.result_status,
   });
-  // A result on the replica row (a reset reads `pending`) is the freshest word on this device, so
-  // it beats the own read's cached outcome, which can predate the reset (MYK9-2826).
-  if ((replicaResult ?? '') !== '') return replica;
-  return replica || isFinishedEntry({ resultStatus: own?.resultStatus ?? null });
 }
 
 export function buildMyAtShowEntryDetails(
@@ -298,7 +293,7 @@ export function buildMyAtShowEntryDetails(
       // The server's flag, never this replica's result_status as a verdict: a staff session on
       // this device can leave unmasked results here (see the INTENT above). A row that carries a
       // result (a reset reads 'pending') does not take the flag at all.
-      ...(!pulled && !entry.isScored && isSettledEntry(entry, own) ? { isSettled: true } : {}),
+      ...(!pulled && !entry.isScored && isSettledEntry(entry) ? { isSettled: true } : {}),
       ...(isAwaitingApproval(entry) ? { awaitingApproval: true } : {}),
       resultStatus: hasVisibleResult ? status : null,
       resultTimeSeconds:

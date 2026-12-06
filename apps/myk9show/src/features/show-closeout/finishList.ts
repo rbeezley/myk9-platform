@@ -144,11 +144,13 @@ function itemFor(
         label: line.label,
       };
     case 'unreleased':
-      if (line.open === null) return null;
+      // MYK9-2817: no class named and open unknown = this caller does not track release. Classes
+      // named with open unknown = their posting could not be checked: listed as unknown, never ticked.
+      if (line.open === null && line.classIds.length === 0) return null;
       return {
         ...base,
-        href: line.open ? classListHref : null,
-        label: line.open ? line.label : 'Every class is posted',
+        href: line.open !== false ? classListHref : null,
+        label: line.open === false ? 'Every class is posted' : line.label,
       };
     case 'to-print':
       if (line.open === null) return null;

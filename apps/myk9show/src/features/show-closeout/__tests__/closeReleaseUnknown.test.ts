@@ -53,12 +53,9 @@ function close(
 }
 
 describe('close step: release facts the rows do not know', () => {
-  it('counts a class with no release record as the Finish list does, and says it is unknown', () => {
+  it('does not count a class with no release record as unposted, and says it is unknown (MYK9-2817)', () => {
     const readiness = close([row('norecord', 'release-unknown')]);
-    expect(readiness.openLines).toEqual([
-      { key: 'unreleased', count: 1 },
-      { key: 'release-unknown', count: null },
-    ]);
+    expect(readiness.openLines).toEqual([{ key: 'release-unknown', count: null }]);
     expect(readiness.concerns.join(' ')).toContain(UNKNOWN);
   });
 

@@ -1046,6 +1046,9 @@ describe('ShowDetailsPage', () => {
     expect(screen.queryByText(/^\d+ entr(y|ies)$/)).not.toBeInTheDocument();
     expect(screen.queryByText('Total Entries0')).not.toBeInTheDocument();
     expect(screen.queryByTestId('show-map-tab')).not.toBeInTheDocument();
+    // The exhibitor's fee strip (QuickInfoCards) never shows on the secretary's Entry Forms page.
+    expect(screen.queryByText('Payment Methods')).not.toBeInTheDocument();
+    expect(screen.queryByText('Entry Fee')).not.toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /^Entry Forms$/ })).toBeInTheDocument();
   });
 

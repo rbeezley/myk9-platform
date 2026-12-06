@@ -85,6 +85,7 @@ export function ShowExhibitorView({
       {/* ONE header for both roles (docs/plan-one-show-page.md, owner decision 2): the secretary's
           ShowHeader, with the exhibitor's entry status and entry buttons in its slots. */}
       <ShowHeader
+        wrapName
         name={show.name || 'Untitled Show'}
         organization={show.organization}
         startDate={show.startDate}

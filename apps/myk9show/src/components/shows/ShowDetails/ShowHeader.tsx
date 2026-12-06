@@ -25,6 +25,8 @@ interface ShowHeaderProps {
   controls: React.ReactNode;
   /** The show's one status line (status, plus a publishing nudge), under the name. */
   status?: React.ReactNode;
+  /** Let the name wrap on every width, so a long name is readable on a phone (no hover there). */
+  wrapName?: boolean;
 }
 
 /**
@@ -45,6 +47,7 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
   entryCount,
   controls,
   status,
+  wrapName = false,
 }) => {
   const headerRef = useRef<HTMLDivElement>(null);
   usePublishedHeightVar(headerRef, SHOW_HEADER_HEIGHT_VAR);
@@ -74,7 +77,12 @@ export const ShowHeader: React.FC<ShowHeaderProps> = ({
         <div className="flex min-w-0 items-center gap-2">
           <h1
             title={name}
-            className="min-w-0 truncate text-lg font-semibold leading-tight sm:overflow-visible sm:whitespace-normal lg:overflow-hidden lg:whitespace-nowrap"
+            className={cn(
+              'min-w-0 text-lg font-semibold leading-tight',
+              wrapName
+                ? 'break-words'
+                : 'truncate sm:overflow-visible sm:whitespace-normal lg:overflow-hidden lg:whitespace-nowrap'
+            )}
           >
             {name}
           </h1>

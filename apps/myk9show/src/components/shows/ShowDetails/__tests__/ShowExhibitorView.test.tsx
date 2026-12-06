@@ -137,6 +137,13 @@ describe('ShowExhibitorView detail-page header (MYK9-930)', () => {
     );
   });
 
+  it('lets a long show name wrap on a phone instead of truncating it', () => {
+    renderView();
+    const h1 = screen.getByRole('heading', { level: 1, name: 'Test Show' });
+    expect(h1).not.toHaveClass('truncate');
+    expect(h1).not.toHaveClass('whitespace-nowrap');
+  });
+
   it('shows no club link for a show with no host club', () => {
     renderView({ show: { id: 'show-1', name: 'Test Show' } as Show });
     expect(screen.queryByRole('link', { name: 'Bergen KC' })).toBeNull();

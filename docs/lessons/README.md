@@ -159,9 +159,9 @@ A `GRANT` can never narrow a broader `GRANT` an earlier migration already made �
 
 ## replace-function-latest
 
-**Guard:** human-only: which migration is latest is a judgment about intent
+**Guard:** `scripts/qa/function-dropped-lines.ts`
 
-Before re-`CREATE OR REPLACE`-ing a Postgres function, `grep -l "CREATE OR REPLACE FUNCTION public.<fn>" supabase/migrations/` and copy from the LATEST hit, never from the file whose name looks canonical — rebuilding `create_show_with_children` off `20260510143000` silently reverted `registry_id` (20260630120000) and the `person_id` judge-assignment shape (20260618120000), which typecheck and tests cannot catch (#1484).
+Before re-`CREATE OR REPLACE`-ing a Postgres function, `grep -l "CREATE OR REPLACE FUNCTION public.<fn>" supabase/migrations/` and copy from the LATEST hit, never from the file whose name looks canonical — rebuilding `create_show_with_children` off `20260510143000` silently reverted `registry_id` (20260630120000) and the `person_id` judge-assignment shape (20260618120000), which typecheck and tests cannot catch (#1484). `pnpm qa:review-tier --base origin/main` now prints the lines the latest earlier definition has and the new one drops (MYK9-2798). It is a printed list, not a block: a program cannot know which removals are intended, so the lesson stays.
 
 ## stale-red-check
 

@@ -249,7 +249,7 @@ interface ServerRow {
  * KEPT IN STEP BY HAND. Nothing links the two, so a change to that guard must be
  * copied here in the same commit. The behavioural proof that the REAL function
  * agrees lives in `supabase/tests/myk9_2099_refund_decision_removed_absent_test.sql`,
- * `supabase/tests/myk9_2736_desk_no_refund_test.sql`
+ * `supabase/tests/myk9_2736_desk_refund_one_class_test.sql`
  * and `supabase/tests/withdraw_or_pull_own_entry_test.sql`; this only proves the
  * client reaches a server that would accept it.
  */

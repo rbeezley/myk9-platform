@@ -20,7 +20,7 @@ export const DESK_PAID_NOTE = 'Paid at the desk, so there is no card refund to i
 export const REFUNDED_ON_FORM = 'Refunded on the entry form';
 export const MOVED_UP_NOTE = 'Moved up, so its payment is on the class it moved from';
 export const NOT_ON_FORM_YET =
-  'This entry is not on an entry form yet. Try again once it has synced.';
+  'This entry is not on an entry form yet. Try again once it has been sent.';
 export const SECRETARY_RECORDS_REFUNDS =
   'Only the show secretary can record a refund. You can still record "No refund".';
 

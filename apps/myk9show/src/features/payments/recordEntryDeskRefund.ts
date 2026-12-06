@@ -34,7 +34,7 @@ export async function recordEntryDeskRefund(input: {
  * the app cannot fix that, so the message says the refund was not recorded and when to retry.
  */
 export const DESK_REFUND_NOT_AVAILABLE_MESSAGE =
-  'This refund was not recorded: class refunds are not available on the server yet. Nothing changed. Try again after myK9Show is updated.';
+  'This refund was not recorded: myK9Show cannot record class refunds yet. Nothing changed. Try again after myK9Show is updated.';
 
 /** Raised before anything is written: the caller may not record money on this show. */
 export const DESK_REFUND_NOT_AUTHORIZED_MESSAGE =

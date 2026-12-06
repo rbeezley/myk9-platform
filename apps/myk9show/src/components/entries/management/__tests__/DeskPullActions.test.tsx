@@ -147,7 +147,13 @@ const RECORDED = {
   ],
 };
 
-describe('Pulls desk-paid row (MYK9-2736)', () => {
+async function saveNoRefund(user: ReturnType<typeof renderRow>['user'], reason: string) {
+  await user.click(screen.getByRole('button', { name: 'No refund' }));
+  await user.type(screen.getByLabelText('Why is there no refund?'), reason);
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+}
+
+describe('Pulls desk-paid row (MYK9-2736, MYK9-2806)', () => {
   beforeEach(() => {
     recordEntryDeskRefund.mockReset().mockResolvedValue(RECORDED);
     denyPullRefundDecision.mockReset().mockResolvedValue(undefined);
@@ -228,6 +234,47 @@ describe('Pulls desk-paid row (MYK9-2736)', () => {
     );
   });
 
+  it('cannot save No refund without a reason', async () => {
+    const { user } = renderRow(rosie());
+    await user.click(screen.getByRole('button', { name: 'No refund' }));
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await user.type(screen.getByLabelText('Why is there no refund?'), '   ');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  });
+
+  it('keeps the row open and says try again when saving No refund fails', async () => {
+    denyPullRefundDecision.mockRejectedValue({ code: '22023', message: 'x' });
+    const { user, onResolved } = renderRow(rosie());
+    await saveNoRefund(user, 'In Season after close.');
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith("We couldn't save that refund decision. Try again.")
+    );
+    expect(onResolved).not.toHaveBeenCalled();
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it('asks for an app restart when the server does not have the decision yet', async () => {
+    denyPullRefundDecision.mockRejectedValue({ code: 'PGRST202', message: 'not found' });
+    const { user } = renderRow(rosie());
+    await saveNoRefund(user, 'In Season after close.');
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
+    expect(toast.error.mock.calls[0]![1]).toMatchObject({
+      action: { label: 'Restart the app' },
+    });
+  });
+
+  it('shows No refund once recorded, with nothing to press', () => {
+    renderRow(rosie({ refundDecision: 'denied' }));
+    expect(screen.getByText('No refund')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('offers nothing on a row refunded on its form', () => {
+    renderRow(rosie({ paymentStatus: PaymentStatus.REFUNDED, rawPaymentStatus: 'refunded' }));
+    expect(screen.getByText(REFUNDED_ON_FORM)).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
   it('records No refund with the typed reason', async () => {
     const { user, onResolved } = renderRow(rosie());
     await user.click(screen.getByRole('button', { name: 'No refund' }));
@@ -235,7 +282,9 @@ describe('Pulls desk-paid row (MYK9-2736)', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(onResolved).toHaveBeenCalledTimes(1));
+    expect(denyPullRefundDecision).toHaveBeenCalledTimes(1);
     expect(denyPullRefundDecision).toHaveBeenCalledWith('rosie-1', 'In Season after close.');
+    expect(toast.success).toHaveBeenCalledWith('No refund recorded');
     expect(recordEntryDeskRefund).not.toHaveBeenCalled();
   });
 

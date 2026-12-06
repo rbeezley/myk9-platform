@@ -35,7 +35,7 @@ const dog = (n: number, fields: Partial<ResultsEntryRow> = {}): ResultsEntryRow 
 });
 
 const classRow = (id: string, entries: ResultsEntryRow[]) =>
-  fromPartial<ResultsClassRow>({ id, entries });
+  fromPartial<ResultsClassRow>({ id, entries, tieEntries: entries });
 
 beforeEach(() => {
   scope.value = { status: 'resolved', canOperate: true };
@@ -106,5 +106,36 @@ describe('ClassResultsTable Fix link', () => {
     render(<ClassResultsTable showId="show-1" row={row} />);
 
     expect(fix().getAttribute('href')).toBe('/scoring/classes/class-1/entries?entryId=e-1');
+  });
+});
+
+const tiedRow = (id: string, entries: ResultsEntryRow[]) =>
+  fromPartial<ResultsClassRow>({ id, entries, tieEntries: entries });
+
+describe('ClassResultsTable unresolved ribbon tie (MYK9-2803)', () => {
+  it('shows tied dogs as tied until the flip is recorded', () => {
+    render(
+      <ClassResultsTable
+        showId="show-1"
+        row={tiedRow('class-tie', [
+          dog(1, { placement: 1, placementTie: 'unresolved' }),
+          dog(2, { placement: 2, placementTie: 'unresolved' }),
+        ])}
+      />
+    );
+    expect(screen.getAllByText('Tied · coin flip needed')).toHaveLength(2);
+  });
+
+  it('shows the decided places once the flip is recorded', () => {
+    render(
+      <ClassResultsTable
+        showId="show-1"
+        row={tiedRow('class-flip', [
+          dog(1, { placement: 1, placementTiebreak: 1 }),
+          dog(2, { placement: 2, placementTiebreak: 2 }),
+        ])}
+      />
+    );
+    expect(screen.queryByText(/coin flip needed/)).toBeNull();
   });
 });

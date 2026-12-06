@@ -37,6 +37,7 @@ function makeEntry(overrides: Partial<EntryManagementEntry> = {}): EntryManageme
     rawEntryStatus: 'scratched',
     paymentStatus: PaymentStatus.PAID_ONLINE,
     paymentMethod: 'online',
+    cardPaid: true,
     submittedAt: new Date('2026-01-01'),
     lastUpdated: new Date('2026-01-02'),
     pullTiming: 'before_close',
@@ -199,6 +200,23 @@ describe('PullReconciliationActions', () => {
 
     expect(screen.queryByLabelText('Why is there no refund?')).not.toBeInTheDocument();
     expect(denyPullRefundDecision).not.toHaveBeenCalled();
+  });
+
+  // MYK9-2806 (Codex 4933 r2): a card signup the secretary settled by check has no card payment.
+  // It gets the desk actions, never the Stripe "Issue refund" that would refund nothing.
+  it('offers the desk actions, not Stripe, for a card signup paid by check', () => {
+    const onOpenRefund = vi.fn();
+    render(
+      <PullReconciliationActions
+        entry={makeEntry({ cardPaid: false })}
+        onOpenRefund={onOpenRefund}
+        onResolved={vi.fn()}
+      />
+    );
+
+    expect(screen.queryByRole('button', { name: 'Issue refund' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Record refund' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'No refund' })).toBeInTheDocument();
   });
 
   it('shows a saved denial read-only instead of offering to save another reason', () => {

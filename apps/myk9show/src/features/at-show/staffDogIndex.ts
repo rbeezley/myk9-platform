@@ -140,7 +140,9 @@ export function buildStaffDogs(
       searchTime: view.searchTime ?? null,
       elementTime: view.elementTime ?? null,
       faultCount: view.faultCount ?? null,
-      placement: view.placement ?? null,
+      // An unresolved ribbon tie has no decided place until the coin flip is recorded (MYK9-2803).
+      placement:
+        (re.placementTie ?? re.placement_tie) === 'unresolved' ? null : (view.placement ?? null),
       resultsFinal: isResultFinal(classInfo?.resultsReleasedAt, classInfo?.judgeSignedOffAt),
     });
   }

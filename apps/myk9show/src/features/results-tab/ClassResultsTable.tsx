@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { UNRESOLVED_TIE_LABEL, isUnresolvedTie } from '@myk9/core';
 
 import { ArmbandBadge } from '@/components/common/ArmbandBadge';
 import {
@@ -57,7 +58,11 @@ export function ClassResultsTable({
         <TableBody>
           {row.entries.map(entry => (
             <TableRow key={entry.entryId}>
-              <TableCell>{entry.placement ?? '—'}</TableCell>
+              <TableCell>
+                {isUnresolvedTie(entry.placementTie)
+                  ? UNRESOLVED_TIE_LABEL
+                  : (entry.placement ?? '—')}
+              </TableCell>
               <TableCell>
                 <ArmbandBadge armband={entry.armband} className="h-6 min-w-6 text-xs" />
               </TableCell>

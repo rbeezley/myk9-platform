@@ -8970,6 +8970,7 @@ export type Database = {
           created_at: string
           enrollment_id: string | null
           entry_id: string | null
+          for_entry_id: string | null
           id: string
           kind: string
           method: string
@@ -8986,6 +8987,7 @@ export type Database = {
           created_at?: string
           enrollment_id?: string | null
           entry_id?: string | null
+          for_entry_id?: string | null
           id?: string
           kind: string
           method: string
@@ -9001,6 +9003,7 @@ export type Database = {
           created_at?: string
           enrollment_id?: string | null
           entry_id?: string | null
+          for_entry_id?: string | null
           id?: string
           kind?: string
           method?: string
@@ -9070,6 +9073,62 @@ export type Database = {
           {
             foreignKeyName: "show_payments_entry_id_fkey"
             columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "view_stats_summary"
+            referencedColumns: ["entry_id"]
+          },
+          {
+            foreignKeyName: "show_payments_for_entry_id_fkey"
+            columns: ["for_entry_id"]
+            isOneToOne: false
+            referencedRelation: "entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "show_payments_for_entry_id_fkey"
+            columns: ["for_entry_id"]
+            isOneToOne: false
+            referencedRelation: "view_authenticated_entry_results"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "show_payments_for_entry_id_fkey"
+            columns: ["for_entry_id"]
+            isOneToOne: false
+            referencedRelation: "view_authenticated_entry_results_replication"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "show_payments_for_entry_id_fkey"
+            columns: ["for_entry_id"]
+            isOneToOne: false
+            referencedRelation: "view_entry_with_results"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "show_payments_for_entry_id_fkey"
+            columns: ["for_entry_id"]
+            isOneToOne: false
+            referencedRelation: "view_fastest_times"
+            referencedColumns: ["entry_id"]
+          },
+          {
+            foreignKeyName: "show_payments_for_entry_id_fkey"
+            columns: ["for_entry_id"]
+            isOneToOne: false
+            referencedRelation: "view_myk9q_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "show_payments_for_entry_id_fkey"
+            columns: ["for_entry_id"]
+            isOneToOne: false
+            referencedRelation: "view_own_entry_results"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "show_payments_for_entry_id_fkey"
+            columns: ["for_entry_id"]
             isOneToOne: false
             referencedRelation: "view_stats_summary"
             referencedColumns: ["entry_id"]
@@ -14750,10 +14809,7 @@ export type Database = {
           snapshot_missing_count: number
         }[]
       }
-      financial_report_forms: {
-        Args: { p_show_id: string }
-        Returns: Json
-      }
+      financial_report_forms: { Args: { p_show_id: string }; Returns: Json }
       find_live_club_by_normalized_name: {
         Args: { p_exclude_id?: string; p_name: string }
         Returns: {
@@ -15678,6 +15734,7 @@ export type Database = {
         Returns: boolean
       }
       is_show_official: { Args: { check_show_id: string }; Returns: boolean }
+      is_show_operator: { Args: { check_show_id: string }; Returns: boolean }
       is_show_secretary:
         | { Args: Record<PropertyKey, never>; Returns: boolean }
         | { Args: { check_show_id: string }; Returns: boolean }
@@ -16072,6 +16129,16 @@ export type Database = {
           p_note?: string
           p_received_on?: string
           p_reference?: string
+        }
+        Returns: Json
+      }
+      record_entry_desk_refund: {
+        Args: {
+          p_amount: number
+          p_entry_id: string
+          p_method: string
+          p_note?: string
+          p_received_on?: string
         }
         Returns: Json
       }

@@ -141,6 +141,7 @@ function entryDisplay(entry: ShowMapEntryInput, organization?: string): ShowMapE
     elementTimeSeconds: readNumber(entry, 'element_time_seconds'),
     totalFaults: readNumber(entry, 'total_faults'),
     finalPlacement: readNumber(entry, 'final_placement'),
+    placementTie: readString(entry, 'placement_tie'),
   };
 }
 

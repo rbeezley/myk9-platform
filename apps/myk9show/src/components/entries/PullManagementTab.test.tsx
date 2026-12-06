@@ -30,6 +30,8 @@ const reconciledPull: EntryManagementEntry = {
   rawEntryStatus: 'scratched',
   paymentStatus: PaymentStatus.PAID_ONLINE,
   paymentMethod: 'online',
+  // Paid by card: the server's verdict Pulls needs before it offers Stripe (MYK9-2806).
+  cardPaid: true,
   submittedAt: new Date('2026-06-18T10:00:00Z'),
   lastUpdated: new Date('2026-06-18T11:00:00Z'),
   pullReason: 'Dog injured',

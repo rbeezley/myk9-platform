@@ -93,7 +93,11 @@ The route list is not kept in this skill. Read it where it is kept:
 
 Walk each role's entries from `pageDirectory.ts`. An entry with `status` other than `working`, or a redirect, is noted, not audited as a page. Use `docs/qa/e2e-suite-map.md` for the nearest test.
 
-The directory is exhaustive over registered routes, not over the app. Routed pages it lacks (`/account`, `/secretary/register/:showId`, `/secretary/volunteers`, `/judge/stats`, `/admin/onboarding`, `/terms` and others at the time of writing) are found by reading the router: list every `path=` in `apps/myk9show/src/routes/*Routes.tsx`, subtract the directory's paths, and audit what remains under the role that reaches it. Do not keep a copy of that list here. A route whose element is `<Navigate>` or a `*Redirect` component is a redirect, not a page to audit.
+The directory is exhaustive over registered routes, not over the app. Routed pages it lacks (`/account`, `/secretary/register/:showId`, `/secretary/volunteers`, `/judge/stats`, `/admin/onboarding`, `/terms` and others at the time of writing) are found by reading the router: list every `path=` in `apps/myk9show/src/router.tsx` (the root router declares `/sign-in`, `/sign-up`, `/forgot-password`, `/reset-password`, `/pricing-page`, `/onboarding` and `/at-show` itself) and in `apps/myk9show/src/routes/*Routes.tsx`, subtract the directory's paths, and audit what remains under the role that reaches it. Do not keep a copy of that list here. A route whose element is `<Navigate>` or a `*Redirect` component is a redirect, not a page to audit.
+
+### Signed-out group
+
+Audit this group with no session (a fresh browser profile or after signing out), not by filtering the directory by role. The deliberate anonymous routes are `ANONYMOUS_PUBLIC_ROUTE_POLICY` in `apps/myk9show/src/routes/anonymousAccessBoundary.ts` (show and club discovery, released public results, `/tv/:showId`, sign-in, sign-up, legal and help pages), pinned by `anonymousAccessBoundary.test.ts`; read the list there and do not copy it here. Also visit `/forgot-password`, `/reset-password` and `/pricing-page` from `router.tsx`, which are open to guests. Then open one route from each role group signed out and confirm it redirects to `/sign-in` rather than rendering data or an error.
 
 For parameterised routes (`:id`, `:showId`, `:trialId`, `:classId`), use real IDs from the dev database. Skip if no data exists; note it as "no data to test". If a route you meet is missing from both the directory and the list above, record that as a finding.
 

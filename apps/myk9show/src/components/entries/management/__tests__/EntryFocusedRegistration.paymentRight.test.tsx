@@ -20,7 +20,7 @@ vi.mock('@/hooks/useAuthContext', () => ({ useAuthContext: mocks.useAuthContext 
 vi.mock('@/hooks/useRegistrationPermissions', () => ({
   useRegistrationPermissions: mocks.useRegistrationPermissions,
 }));
-vi.mock('@/features/entry-form-notes/EntryFormNotes', () => ({ EntryFormNotes: () => null }));
+vi.mock('@/hooks/useNetworkStatus', () => ({ useIsOnline: () => false }));
 vi.mock('@/features/messages/hooks/useCanSendTargetedShowMessages', () => ({
   useCanSendTargetedShowMessages: () => true,
 }));
@@ -41,7 +41,12 @@ function viewer(
   scopes: ReturnType<typeof scope>[],
   roles: { isSecretary?: boolean; isSiteAdmin?: boolean }
 ) {
-  mocks.useAuthContext.mockReturnValue({ userWithRoles: { scopes } });
+  mocks.useAuthContext.mockReturnValue({
+    userWithRoles: { scopes },
+    personId: 'person-me',
+    personIdentityState: 'resolved',
+    hasRole: () => false,
+  });
   mocks.useRegistrationPermissions.mockReturnValue({
     isSecretary: roles.isSecretary ?? false,
     isSiteAdmin: roles.isSiteAdmin ?? false,

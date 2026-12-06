@@ -125,6 +125,9 @@ describe('send-email authorization helpers', () => {
           id: 'registration-1',
           show: {
             id: 'show-1',
+            name: 'Fall Trial',
+            start_date: '2026-12-07T00:00:00+00:00',
+            end_date: '2026-12-07T00:00:00+00:00',
             club_id: 'club-1',
             cc_secretary_on_exhibitor_emails: true,
             secretary_email: 'sec@example.com',
@@ -158,6 +161,9 @@ describe('send-email authorization helpers', () => {
         exhibitorEmail: 'exhibitor@example.com',
         show: {
           id: 'show-1',
+          name: 'Fall Trial',
+          startDate: '2026-12-07T00:00:00+00:00',
+          endDate: '2026-12-07T00:00:00+00:00',
           ccSecretaryOnExhibitorEmails: true,
           secretaryEmail: 'sec@example.com',
         },

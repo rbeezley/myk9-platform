@@ -17,6 +17,9 @@ export interface SendEmailAuthData {
 interface ShowScope {
   id: string;
   club_id: string | null;
+  name?: string | null;
+  start_date?: string | null;
+  end_date?: string | null;
   cc_secretary_on_exhibitor_emails?: boolean | null;
   secretary_email?: string | null;
 }
@@ -100,7 +103,7 @@ export async function assertSendEmailAuthorization(args: {
   const { data: registration, error: registrationError } = (await args.supabase
     .from('enrollments')
     .select(
-      'id, show:shows(id, club_id, cc_secretary_on_exhibitor_emails, secretary_email), entries(id, deleted_at, dog:dogs(owner_id, owner:people!dogs_owner_id_fkey(id, email)))'
+      'id, show:shows(id, name, start_date, end_date, club_id, cc_secretary_on_exhibitor_emails, secretary_email), entries(id, deleted_at, dog:dogs(owner_id, owner:people!dogs_owner_id_fkey(id, email)))'
     )
     .eq('id', args.data.registrationId)
     .maybeSingle()) as SupabaseQueryResult<RegistrationRow>;
@@ -159,6 +162,9 @@ export async function assertSendEmailAuthorization(args: {
       exhibitorEmail: owner.email,
       show: {
         id: show.id,
+        name: show.name?.trim() || 'the show',
+        startDate: show.start_date ?? null,
+        endDate: show.end_date ?? null,
         ccSecretaryOnExhibitorEmails: show.cc_secretary_on_exhibitor_emails ?? null,
         secretaryEmail: show.secretary_email ?? null,
       },

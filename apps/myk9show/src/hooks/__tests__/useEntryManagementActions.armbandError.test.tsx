@@ -54,7 +54,6 @@ function Harness() {
     entries,
     setEntries,
     selectedShowId: 'show-1',
-    selectedShow: null,
     setError: vi.fn(),
     user: { id: 'secretary-1' },
   } as unknown as ActionProps);

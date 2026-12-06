@@ -58,7 +58,6 @@ function useActions(entries: EntryManagementEntry[]) {
     entries,
     setEntries: vi.fn(),
     selectedShowId: 'show-1',
-    selectedShow: null,
     setError: vi.fn(),
     user: { id: 'secretary-1' },
   });

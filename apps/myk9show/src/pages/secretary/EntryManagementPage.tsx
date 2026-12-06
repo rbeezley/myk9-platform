@@ -247,7 +247,6 @@ const EntryManagementPage: React.FC = () => {
     entries,
     setEntries,
     selectedShowId,
-    selectedShow,
     setError,
     user,
     isShowClosed,

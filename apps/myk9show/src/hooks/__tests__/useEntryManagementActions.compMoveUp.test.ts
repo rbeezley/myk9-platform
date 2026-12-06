@@ -49,7 +49,6 @@ function renderWithEntries(initial: EntryManagementEntry[]) {
       entries,
       setEntries,
       selectedShowId: 'show-1',
-      selectedShow: null,
       showTimeZone: 'America/Chicago',
       setError: vi.fn(),
       user: { id: 'secretary-1' },

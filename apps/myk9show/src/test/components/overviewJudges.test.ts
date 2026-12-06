@@ -116,4 +116,23 @@ describe('overview judge resolution', () => {
       },
     ]);
   });
+
+  it('keeps two same-named judges apart by judge id (MYK9-2825)', () => {
+    const result = resolveOverviewJudgesWithRoster(
+      [],
+      [
+        { id: 'person-1', name: 'Pat Lee' },
+        { id: 'person-2', name: 'Pat Lee' },
+      ],
+      [
+        { id: 'class-1', judgeName: 'Pat Lee', judgeId: 'person-1' },
+        { id: 'class-2', judgeName: 'Pat Lee', judgeId: 'person-2' },
+      ]
+    );
+
+    expect(result.map(j => [j.judgeId, j.assignedClasses])).toEqual([
+      ['person-1', ['class-1']],
+      ['person-2', ['class-2']],
+    ]);
+  });
 });

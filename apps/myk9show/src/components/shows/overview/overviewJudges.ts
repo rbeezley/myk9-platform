@@ -53,14 +53,18 @@ export function buildJudgesFromClasses(
  */
 function withClassAssignments(
   judges: readonly ShowJudgeAssignment[],
-  classes: readonly { id: string; judgeName?: string | null }[]
+  classes: readonly { id: string; judgeName?: string | null; judgeId?: string | null | undefined }[]
 ): ShowJudgeAssignment[] {
-  const classIdsByJudge = new Map(
-    buildJudgesFromClasses(classes).map(judge => [judge.judgeName, judge.assignedClasses ?? []])
-  );
   return judges.map(judge => {
-    const fromClasses = classIdsByJudge.get(judge.judgeName.trim());
-    if (!fromClasses) return judge;
+    const name = judge.judgeName.trim();
+    // A class that carries a judge id belongs to that judge alone, so two judges who share a
+    // name never take each other's classes. Name matches only classes with no id to compare.
+    const fromClasses = classes
+      .filter(cls =>
+        cls.judgeId ? cls.judgeId === judge.judgeId : !!name && cls.judgeName?.trim() === name
+      )
+      .map(cls => cls.id);
+    if (fromClasses.length === 0) return judge;
     return {
       ...judge,
       assignedClasses: Array.from(new Set([...(judge.assignedClasses ?? []), ...fromClasses])),
@@ -70,7 +74,7 @@ function withClassAssignments(
 
 export function resolveOverviewJudges(
   assignedJudges: readonly ShowJudgeAssignment[] | null | undefined,
-  classes: readonly { id: string; judgeName?: string | null }[]
+  classes: readonly { id: string; judgeName?: string | null; judgeId?: string | null | undefined }[]
 ): ShowJudgeAssignment[] {
   const displayableAssignedJudges = getDisplayableJudges(assignedJudges);
   return displayableAssignedJudges.length > 0
@@ -81,7 +85,7 @@ export function resolveOverviewJudges(
 export function resolveOverviewJudgesWithRoster(
   assignedJudges: readonly ShowJudgeAssignment[] | null | undefined,
   rosterJudges: readonly { id: string; name: string }[] | null | undefined,
-  classes: readonly { id: string; judgeName?: string | null }[]
+  classes: readonly { id: string; judgeName?: string | null; judgeId?: string | null | undefined }[]
 ): ShowJudgeAssignment[] {
   const rosterNameById = new Map((rosterJudges ?? []).map(judge => [judge.id, judge.name]));
   const assignedById = new Set((assignedJudges ?? []).map(judge => judge.judgeId));

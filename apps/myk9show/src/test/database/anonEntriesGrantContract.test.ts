@@ -20,6 +20,7 @@ import { describe, expect, it } from 'vitest';
  * safe, it treats as unsafe.
  */
 const MIGRATIONS_DIR = resolve(__dirname, '../../../../../supabase/migrations');
+
 const CLASS_READS_SOURCE = readFileSync(
   resolve(__dirname, '../../../../../apps/myk9show/src/services/database/classes/reads.ts'),
   'utf8'

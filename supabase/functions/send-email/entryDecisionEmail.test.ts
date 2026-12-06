@@ -106,6 +106,15 @@ describe('the secretary message (MYK9-2801)', () => {
     expect(html).toContain('December 7, 2026 to December 8, 2026');
   });
 
+  it('escapes the secretary name in the heading and the signature', () => {
+    const { html } = buildEntryDecisionEmail(withNote, {
+      ...show,
+      secretaryName: 'Jo <i>&</i> Co',
+    });
+    expect(html).not.toContain('<i>');
+    expect(html.match(/Jo &lt;i&gt;&amp;&lt;\/i&gt; Co/g)?.length).toBeGreaterThanOrEqual(2);
+  });
+
   it('escapes the note', () => {
     const { html } = buildEntryDecisionEmail({ ...withNote, message: '<b>hi</b>' }, show);
     expect(html).toContain('&lt;b&gt;hi&lt;/b&gt;');

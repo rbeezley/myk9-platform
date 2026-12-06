@@ -107,7 +107,7 @@ export function generateEntryDecisionEmail(
 
   return brandedEmail({
     title: show.secretaryName
-      ? `A message from ${show.secretaryName}`
+      ? `A message from ${escapeHtml(show.secretaryName)}`
       : 'A message from the show secretary',
     preview: entryDecisionPreview(data, show.name, statusStyles),
     body: `<p style="margin: 0 0 16px;">Hi ${escapeHtml(data.exhibitorName)},</p>

@@ -212,4 +212,91 @@ describe('the check-in question on a class that has not started (MYK9-2829)', ()
     render(table([checkedIn(bella)]));
     expect(screen.queryByTestId('class-check-in-choice')).toBeNull();
   });
+
+  it('Undo works before the entries re-read arrives: the dogs still read as not checked in', async () => {
+    render(table(waiting));
+    await userEvent.click(screen.getByRole('button', { name: 'All 3 are here' }));
+    await screen.findByText('3 dogs checked in.');
+    h.write.mockClear();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+
+    expect(h.write.mock.calls).toEqual([
+      ['e1', 'no-status'],
+      ['e2', 'no-status'],
+      ['e3', 'no-status'],
+    ]);
+  });
+
+  it('keeps Undo, for the dogs that did not go back, when part of it fails', async () => {
+    render(table(waiting));
+    await userEvent.click(screen.getByRole('button', { name: 'All 3 are here' }));
+    await screen.findByText('3 dogs checked in.');
+    h.write.mockImplementation(async (id: string) => {
+      if (id === 'e2') throw new Error('boom');
+      return null;
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+
+    expect(await screen.findByText('1 dog checked in.')).toBeInTheDocument();
+    h.write.mockClear();
+    h.write.mockResolvedValue(null);
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(h.write.mock.calls).toEqual([['e2', 'no-status']]);
+  });
+
+  it('leaves a dog alone while its own status write is still in flight', async () => {
+    let finish: () => void = () => {};
+    h.write.mockImplementationOnce(
+      () => new Promise<null>(resolve => (finish = () => resolve(null)))
+    );
+    render(table(waiting));
+    await userEvent.click(screen.getByRole('button', { name: /Change check-in for Bella/ }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: /^checked.in/i }));
+    await waitFor(() => expect(h.write).toHaveBeenCalledWith('e1', 'checked-in'));
+    h.write.mockClear();
+
+    await userEvent.click(screen.getByRole('button', { name: 'All 3 are here' }));
+
+    expect(h.write.mock.calls).toEqual([
+      ['e2', 'checked-in'],
+      ['e3', 'checked-in'],
+    ]);
+    finish();
+  });
+
+  it('does not carry an open tick list into another class, and keeps "Not now" across a visit to a started one', async () => {
+    const other = [entry('e9', '120', 'Scout')];
+    const view = (
+      rows: readonly SecretaryCockpitClassEntry[],
+      classId: string,
+      lifecycle: CockpitLifecycle = 'not-started'
+    ) => (
+      <ClassEntriesTable
+        entries={rows}
+        className="Any class"
+        canChangeCheckIn
+        rowMenu={{
+          actions: new Map(),
+          showId: 'show-1',
+          classId,
+          trialId: 'trial-1',
+          classLifecycle: lifecycle,
+          onCommand: vi.fn(),
+        }}
+      />
+    );
+    const { rerender } = render(view(waiting, 'class-1'));
+    await userEvent.click(screen.getByRole('button', { name: "Pick who's here" }));
+    rerender(view(other, 'class-2'));
+    expect(screen.queryByTestId('class-check-in-pick')).toBeNull();
+
+    rerender(view(waiting, 'class-1'));
+    await userEvent.click(screen.getByRole('button', { name: 'Not now' }));
+    rerender(view(waiting, 'class-1', 'in-progress'));
+    rerender(view(waiting, 'class-1'));
+    expect(screen.queryByTestId('class-check-in-choice')).toBeNull();
+  });
 });

@@ -42,19 +42,29 @@ export function ClassCheckInChoice({
   classId,
   checkInDeskHref,
   checkIn,
+  dismissed,
+  onDismiss,
 }: {
   entries: readonly SecretaryCockpitClassEntry[];
   classId: string;
   checkInDeskHref?: string | undefined;
   checkIn: ClassCheckIn;
+  /** Classes whose question was put away; held by the table, which outlives this card. */
+  dismissed: ReadonlySet<string>;
+  onDismiss: (classId: string) => void;
 }) {
   const isOnline = useIsOnline();
   const [picking, setPicking] = useState(false);
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
-  // Put away for the page's life, by class: coming back to the class does not ask again.
-  const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
   const [stored, setStored] = useState<Stored | null>(null);
   const [busy, setBusy] = useState(false);
+  // The panel is reused across classes: what is open or undoable belongs to one class.
+  const [openFor, setOpenFor] = useState(classId);
+  if (openFor !== classId) {
+    setOpenFor(classId);
+    setPicking(false);
+    setTicked(new Set());
+  }
   if (stored && stored.classId !== classId) setStored(null);
 
   const waiting = entries.filter(entry => entry.notCheckedIn && entry.deskEditable);
@@ -63,9 +73,11 @@ export function ClassCheckInChoice({
   const here = stored && stored.classId === classId ? stored : null;
 
   async function write(entryIds: readonly string[], noticeFor: (count: number) => string) {
-    if (entryIds.length === 0 || busy) return;
+    // A dog whose own status write is still in flight is left to it, not written over.
+    const ids = entryIds.filter(id => !checkIn.isBusy(id));
+    if (ids.length === 0 || busy) return;
     setBusy(true);
-    const applied = await checkIn.setMany(entryIds, 'checked-in', noticeFor(entryIds.length));
+    const applied = await checkIn.setMany(ids, 'checked-in', noticeFor(ids.length));
     setBusy(false);
     setPicking(false);
     setTicked(new Set());
@@ -74,24 +86,32 @@ export function ClassCheckInChoice({
 
   async function undo() {
     if (!here || busy) return;
-    // Only a dog still checked in and still changeable: one that has since gone in the ring or
-    // been scored keeps its status.
-    const stillOurs = entries
+    // The entries re-read lags the write, so a dog still reads "not checked in" for a moment: it
+    // counts. A dog the secretary or the ring has since moved on (another status, in the ring,
+    // scored, no longer changeable) keeps what it has. A dog being written elsewhere waits.
+    const undoable = entries
       .filter(
         entry =>
           here.entryIds.includes(entry.entryId) &&
-          entry.checkInValue === 'checked-in' &&
-          entry.deskEditable
+          entry.deskEditable &&
+          (entry.checkInValue === 'checked-in' || entry.checkInValue === 'no-status') &&
+          !checkIn.isBusy(entry.entryId)
       )
       .map(entry => entry.entryId);
+    if (undoable.length === 0) {
+      setStored(null);
+      return;
+    }
     setBusy(true);
-    await checkIn.setMany(
-      stillOurs,
+    const putBack = await checkIn.setMany(
+      undoable,
       'no-status',
-      `Put ${dogs(stillOurs.length)} back to not checked in.`
+      `Put ${dogs(undoable.length)} back to not checked in.`
     );
     setBusy(false);
-    setStored(null);
+    // What did not go back stays offered, so a failure can be tried again.
+    const left = here.entryIds.filter(id => undoable.includes(id) && !putBack.includes(id));
+    setStored(left.length > 0 ? { classId, entryIds: left } : null);
   }
 
   const result = here && (
@@ -173,7 +193,7 @@ export function ClassCheckInChoice({
         heading={heading}
         detail={detail}
         choices={choices}
-        onDismiss={() => setDismissed(current => new Set(current).add(classId))}
+        onDismiss={() => onDismiss(classId)}
       >
         {picking && (
           <div className="space-y-2" data-testid="class-check-in-pick">

@@ -29,11 +29,7 @@ import { showOnlineEntryRefusal } from '../_shared/showOnlineEntryGate.ts';
 import { clubPayoutsRefusal, type ClubAccountLookup } from '../_shared/clubPayoutsGate.ts';
 import { showTimeZoneFromTrials, type ShowTrialZoneRow } from '../_shared/showTimeZone.ts';
 import { entryWindowRefusal, type ShowEntryWindowFields } from './entryWindowGate.ts';
-import {
-  cartOwnerAddressRefusal,
-  type OwnerAddressGateLine,
-} from '../_shared/cartOwnerAddressGate.ts';
-import { checkoutLeasedCart } from '../_shared/leasedCheckoutCart.ts';
+import { cartSnapshotRefusal, checkoutLeasedCart } from '../_shared/leasedCheckoutCart.ts';
 import { parseExpectedItemIds } from '../_shared/expectedCartItems.ts';
 import { openSubscriptionCheckout } from './subscriptionSessionExpiry.ts';
 import { decideSubscriptionCheckout } from './premiumIncludedGate.ts';
@@ -291,9 +287,11 @@ async function handleEntryCheckout(
   // would be a charge with no entry (MYK9-963). This early check only saves a
   // lease round trip; the AUTHORITATIVE gate is on the leased snapshot below
   // (checkoutLeasedCart), which is the cart that is priced and paid.
-  const addressRefusal = cartOwnerAddressRefusal(owned.items as OwnerAddressGateLine[]);
-  if (addressRefusal) {
-    return corsResponse(corsHeaders, addressRefusal, 422);
+  // MYK9-2340: a cart that differs from the screen is refused first, so a
+  // stale tab reloads instead of seeing an address error for an unseen line.
+  const earlyRefusal = cartSnapshotRefusal(owned.items, expected.ids);
+  if (earlyRefusal) {
+    return corsResponse(corsHeaders, earlyRefusal.body, earlyRefusal.status);
   }
 
   // MYK9-1012: one checkout per cart at a time. Everything below (retiring or

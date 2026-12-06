@@ -32,14 +32,31 @@ export async function checkoutLeasedCart<Cart extends { items: unknown }>(deps: 
     console.error('Cart not found under lease:', error);
     return deps.respond({ error: 'Your entry was not found or has expired' }, 404);
   }
-  if (deps.expectedItemIds !== null) {
-    const rowIds = (cart.items as { id: string }[]).map(item => item.id);
-    if (!cartMatchesScreen(deps.expectedItemIds, rowIds)) {
+  const refusal = cartSnapshotRefusal(cart.items, deps.expectedItemIds);
+  if (refusal) return deps.respond(refusal.body, refusal.status);
+  return deps.proceed(cart);
+}
+
+/**
+ * The refusals a cart snapshot gets before checkout prices it, in order: a cart
+ * whose lines differ from the screen first (409 CART_CHANGED, the app reloads
+ * it), then the owner-address gate (422). stripe-checkout runs this on its
+ * early read too, so a stale tab whose server cart holds an addressless line
+ * still gets the reload rather than an address error for a line it never
+ * showed (MYK9-2340, Codex round 1 on #4969).
+ */
+export function cartSnapshotRefusal(
+  items: unknown,
+  expectedItemIds: readonly string[] | null
+): { body: object; status: number } | null {
+  if (expectedItemIds !== null) {
+    const rowIds = (items as { id: string }[]).map(item => item.id);
+    if (!cartMatchesScreen(expectedItemIds, rowIds)) {
       console.log('Cart lines differ from the lines on screen at Pay');
-      return deps.respond({ error: CART_CHANGED_MESSAGE, code: CART_CHANGED_CODE }, 409);
+      return { body: { error: CART_CHANGED_MESSAGE, code: CART_CHANGED_CODE }, status: 409 };
     }
   }
-  const addressRefusal = cartOwnerAddressRefusal(cart.items as OwnerAddressGateLine[]);
-  if (addressRefusal) return deps.respond(addressRefusal, 422);
-  return deps.proceed(cart);
+  const addressRefusal = cartOwnerAddressRefusal(items as OwnerAddressGateLine[]);
+  if (addressRefusal) return { body: addressRefusal, status: 422 };
+  return null;
 }

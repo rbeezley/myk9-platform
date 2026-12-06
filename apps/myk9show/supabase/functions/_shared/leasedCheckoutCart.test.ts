@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
-import { checkoutLeasedCart } from './leasedCheckoutCart';
+import { cartSnapshotRefusal, checkoutLeasedCart } from './leasedCheckoutCart';
 import { OWNER_ADDRESS_REQUIRED_CODE, type OwnerAddressGateLine } from './cartOwnerAddressGate';
 import { CART_CHANGED_MESSAGE } from './cartSpotHold';
 import { CART_CHANGED_CODE } from './expectedCartItems';
@@ -123,5 +123,31 @@ describe('checkoutLeasedCart', () => {
       expect((await result).status).toBe(200);
       expect(proceed).toHaveBeenCalledWith(leased);
     });
+  });
+});
+
+/**
+ * MYK9-2340, Codex round 1 on #4969: stripe-checkout's early read runs the same
+ * refusals before the lease. A stale tab whose server cart gained an
+ * addressless line it never showed must get the reload (409), not a 422 for a
+ * line the exhibitor cannot see.
+ */
+describe('cartSnapshotRefusal (the early read)', () => {
+  it('answers cart_changed before the address gate when the screen is stale', () => {
+    expect(cartSnapshotRefusal([cleanLine, addresslessAkcLine], ['line-uki'])).toEqual({
+      body: { error: CART_CHANGED_MESSAGE, code: CART_CHANGED_CODE },
+      status: 409,
+    });
+  });
+
+  it('still answers the address gate when the screen showed every line', () => {
+    expect(
+      cartSnapshotRefusal([cleanLine, addresslessAkcLine], ['line-uki', 'line-rex'])
+    ).toMatchObject({ status: 422, body: { code: OWNER_ADDRESS_REQUIRED_CODE } });
+  });
+
+  it('passes a clean cart that matches the screen, and skips the comparison with no ids', () => {
+    expect(cartSnapshotRefusal([cleanLine], ['line-uki'])).toBeNull();
+    expect(cartSnapshotRefusal([cleanLine], null)).toBeNull();
   });
 });

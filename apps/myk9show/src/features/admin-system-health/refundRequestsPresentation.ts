@@ -35,6 +35,8 @@ export interface RefundRequest {
   showId: string | null;
   cartId: string | null;
   paymentLinkId: string | null;
+  /** The duplicate subscription a 'duplicate_subscription' request refunds (MYK9-2497). */
+  subscriptionId: string | null;
 }
 
 export interface RefundRequestRow {
@@ -50,6 +52,7 @@ export interface RefundRequestRow {
   show_id: string | null;
   cart_id: string | null;
   entry_payment_link_id: string | null;
+  stripe_subscription_id?: string | null;
 }
 
 export function parseRefundRequest(row: RefundRequestRow): RefundRequest {
@@ -66,6 +69,7 @@ export function parseRefundRequest(row: RefundRequestRow): RefundRequest {
     showId: row.show_id ?? null,
     cartId: row.cart_id ?? null,
     paymentLinkId: row.entry_payment_link_id ?? null,
+    subscriptionId: row.stripe_subscription_id ?? null,
   };
 }
 

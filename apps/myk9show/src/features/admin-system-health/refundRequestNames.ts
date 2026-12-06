@@ -27,8 +27,12 @@ export interface RefundRowNames {
   club: string;
   /** Who the entries were for. Not who paid: Stripe refunds the card that paid. */
   exhibitor: string;
-  /** 'Exhibitors' when a payment link covered entries for more than one. */
-  exhibitorLabel: 'Exhibitor' | 'Exhibitors';
+  /**
+   * 'Exhibitors' when a payment link covered entries for more than one;
+   * 'Subscription' for a duplicate premium subscription (MYK9-2497), which
+   * has no show or entries.
+   */
+  exhibitorLabel: 'Exhibitor' | 'Exhibitors' | 'Subscription';
 }
 
 export const SHOW_GONE = 'Show no longer on record';
@@ -38,6 +42,8 @@ export const CLUB_UNREADABLE = 'Club name could not be read';
 export const EXHIBITOR_GONE = 'Exhibitor not on record';
 export const EXHIBITOR_UNREADABLE = 'Exhibitor name could not be read';
 export const NAMES_LOADING = 'Looking up names';
+export const SUBSCRIPTION_CLUB = 'myK9 Premium';
+export const SUBSCRIPTION_SHOW = 'not a show entry';
 
 function showAndClub(
   request: RefundRequest,
@@ -67,6 +73,14 @@ export function resolveRefundRowNames(
   request: RefundRequest,
   lookup: RefundNameLookup | undefined
 ): RefundRowNames {
+  if (request.kind === 'duplicate_subscription') {
+    return {
+      club: SUBSCRIPTION_CLUB,
+      show: SUBSCRIPTION_SHOW,
+      exhibitor: request.subscriptionId ?? 'not recorded',
+      exhibitorLabel: 'Subscription',
+    };
+  }
   if (!lookup) {
     return {
       show: NAMES_LOADING,
@@ -115,6 +129,18 @@ const REASON_TEXT: Record<string, string> = {
   duplicate_subscription:
     'A second premium subscription for a customer who already had one, so its first payment is owed back.',
 };
+
+/**
+ * What else a request needs besides the refund, or null (MYK9-2497): a
+ * duplicate subscription keeps billing until someone cancels it in Stripe,
+ * and the refund approval does not cancel it.
+ */
+export function refundFollowUpText(
+  request: Pick<RefundRequest, 'kind' | 'subscriptionId'>
+): string | null {
+  if (request.kind !== 'duplicate_subscription') return null;
+  return `Also cancel subscription ${request.subscriptionId ?? '(see the Stripe customer)'} in the Stripe dashboard, with no prorated refund or credit, or it bills again at renewal. Approving the refund does not cancel it.`;
+}
 
 /** An unknown value falls back to what the kind says, never the raw code. */
 export function refundReasonText(request: Pick<RefundRequest, 'reason' | 'kind'>): string {

@@ -76,6 +76,8 @@ export interface ConfirmedRequest {
   title?: string;
   /** One email for this alert across redeliveries (MYK9-2497). */
   skipEmailOnDuplicate?: boolean;
+  /** More stored detail, e.g. a plain-text `summary` System Health shows (MYK9-2497). */
+  detail?: Record<string, unknown>;
 }
 
 /**
@@ -128,6 +130,7 @@ export async function ensureRefundRequestAlert(
         amount_cents: request.amountCents,
         payment_intent_id: request.paymentIntentId,
         checkout_session_id: request.sessionId,
+        ...request.detail,
       },
     }
   );

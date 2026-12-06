@@ -24,6 +24,7 @@
 
 import { BLOCKING_SUBSCRIPTION_STATUSES } from '../_shared/existingSubscriptionGuard.ts';
 import {
+  duplicateSubscriptionCancelText,
   duplicateSubscriptionNotQueuedAlert,
   duplicateSubscriptionQueuedSummary,
   queueUnconfirmedAlert,
@@ -106,6 +107,15 @@ interface QueueRow {
   stripe_payment_intent_id: string | null;
   stripe_checkout_session_id: string | null;
 }
+
+/** The stored alert's first sentence for each not-queued reason. */
+const NOT_QUEUED_TEXT: Record<DuplicateNotQueuedReason, string> = {
+  nothing_charged: 'Nothing was charged on the duplicate yet (a trial), so no refund is owed.',
+  missing_charge:
+    'No refund was queued: its first charge could not be found. Queue that charge before cancelling.',
+  other_request:
+    'No refund was queued: another open request already holds its first payment. Check the refund queue before cancelling.',
+};
 
 const OUTCOMES: ReadonlySet<string> = new Set(['queued', 'already_queued', 'other_request']);
 
@@ -190,6 +200,7 @@ async function alertNotQueued(
     detail: {
       kind: KIND,
       reason,
+      summary: `${NOT_QUEUED_TEXT[reason]} ${duplicateSubscriptionCancelText(ids)}`,
       duplicate_subscription_id: ids.duplicateSubscriptionId,
       kept_subscription_id: ids.keptSubscriptionId,
       stripe_customer_id: ids.customerId,
@@ -291,6 +302,12 @@ async function queueOne(
     summaryHtml: duplicateSubscriptionQueuedSummary(ids),
     title: 'Duplicate subscription: refund awaiting approval',
     skipEmailOnDuplicate: true,
+    detail: {
+      summary: duplicateSubscriptionCancelText(ids),
+      duplicate_subscription_id: ids.duplicateSubscriptionId,
+      kept_subscription_id: ids.keptSubscriptionId,
+      stripe_customer_id: ids.customerId,
+    },
   });
   return row.outcome as 'queued' | 'already_queued';
 }

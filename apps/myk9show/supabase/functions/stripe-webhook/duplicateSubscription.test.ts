@@ -35,7 +35,12 @@ interface StoredRequest {
  */
 function harness(opts: { failQueue?: boolean } = {}) {
   const requests: StoredRequest[] = [];
-  const storedAlerts: { key: string; title: string; html: string }[] = [];
+  const storedAlerts: {
+    key: string;
+    title: string;
+    html: string;
+    detail?: Record<string, unknown>;
+  }[] = [];
   const emails: string[] = [];
   const rpcCalls: Record<string, unknown>[] = [];
   const deps: RefundQueueDeps = {
@@ -80,7 +85,7 @@ function harness(opts: { failQueue?: boolean } = {}) {
           if (storedAlerts.some(a => a.key === alertOpts.dedupeKey)) {
             return { error: { code: '23505', message: 'duplicate key' } };
           }
-          storedAlerts.push({ key: alertOpts.dedupeKey, title, html });
+          storedAlerts.push({ key: alertOpts.dedupeKey, title, html, detail: alertOpts.detail });
           return { error: null };
         },
         sendEmail: async () => {
@@ -182,6 +187,15 @@ describe('queueDuplicateSubscriptions', () => {
     expect(h.storedAlerts[0].html).toContain('Cancel the newer one, <code>sub_dup</code>');
     expect(h.storedAlerts[0].html).toContain('Keep <code>sub_kept</code>');
     expect(h.storedAlerts[0].html).toContain('no prorated refund or credit');
+    // System Health shows the stored detail, not the email (Codex round 1 on #4959).
+    expect(h.storedAlerts[0].detail).toMatchObject({
+      kind: 'duplicate_subscription',
+      refund_request_id: 'rr-1',
+      duplicate_subscription_id: 'sub_dup',
+      kept_subscription_id: 'sub_kept',
+      summary:
+        'Customer cus_1 holds two live premium subscriptions. Keep sub_kept. Cancel sub_dup in the Stripe dashboard with no prorated refund or credit, or it bills again at renewal.',
+    });
     expect(instructsManualRefund(h.storedAlerts[0].html)).toBe(false);
   });
 
@@ -236,6 +250,10 @@ describe('queueDuplicateSubscriptions', () => {
     expect(h.rpcCalls).toEqual([]);
     expect(h.storedAlerts).toHaveLength(1);
     expect(h.storedAlerts[0].key).toBe('duplicate-subscription-sub_dup-nothing_charged');
+    expect(String(h.storedAlerts[0].detail?.summary)).toContain(
+      'Nothing was charged on the duplicate yet (a trial)'
+    );
+    expect(String(h.storedAlerts[0].detail?.summary)).toContain('Cancel sub_dup');
     expect(h.emails).toHaveLength(1);
   });
 
@@ -251,6 +269,9 @@ describe('queueDuplicateSubscriptions', () => {
     const { html } = h.storedAlerts[0];
     expect(html).toContain('queue_duplicate_subscription_refund');
     expect(html).toContain('Cancel the duplicate once its refund is queued');
+    expect(String(h.storedAlerts[0].detail?.summary)).toContain(
+      'Queue that charge before cancelling'
+    );
     expect(instructsManualRefund(html)).toBe(false);
   });
 

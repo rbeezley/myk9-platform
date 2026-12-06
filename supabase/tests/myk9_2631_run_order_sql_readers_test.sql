@@ -96,8 +96,8 @@ cross join lateral jsonb_to_record(f.row) as r(
 create temp table expected as
 select $expected$
 {
-  "places": {"202": 1, "201": 2, "205": 3, "res-wd": 4, "12": 5, "12A": 6, "moveup": 7, "lc-done": 8, "lc-ring": 9, "tie-lo": 10, "tie-hi": 11},
-  "tv": ["202", "201", "205", "ci-ring", "flag-ring", "scored-ring", "res-wd", "12", "12A", "moveup", "lc-done", "lc-ring", "tie-lo", "tie-hi", "done-ring", "203", "204", "none", "signed"],
+  "places": {"202": 1, "201": 2, "205": 3, "12": 4, "12A": 5, "moveup": 6, "lc-done": 7, "lc-ring": 8, "tie-lo": 9, "tie-hi": 10},
+  "tv": ["202", "201", "205", "ci-ring", "flag-ring", "scored-ring", "12", "12A", "moveup", "lc-done", "lc-ring", "tie-lo", "tie-hi", "done-ring", "203", "204", "none", "signed"],
   "tv_in_ring": ["ci-ring", "flag-ring", "scored-ring", "done-ring"]
 }
 $expected$::jsonb as doc;

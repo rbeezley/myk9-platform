@@ -61,9 +61,9 @@ export type LifecycleClass = Pick<
  *  - `paid`, the other override, classifies as `accepted` and is not settled.
  *
  * Entry status ONLY. A WD result (`result_status = 'withdrawn'`) is never a
- * lifecycle here: the server's accounting still expects that row and does not
- * count it accounted for, so it stays in the chip's and the stats' denominator.
- * It is a ROW-level outcome instead — see `isSettledByOutcome`.
+ * lifecycle here: the row stays in the chip's and the stats' denominator, and
+ * the server's accounting counts it accounted for, like Absent (MYK9-2770). It
+ * is a ROW-level outcome instead — see `isSettledByOutcome`.
  *
  * Deliberately blind to `check_in_status = 'pulled'`: that is a DAY-OF state
  * with its own row kind, chip and "change" link. `isExpectedClass` below is
@@ -105,5 +105,5 @@ export function isOutstandingClass(cls: LifecycleClass): boolean {
  */
 export function isSettledByOutcome(cls: LifecycleClass): boolean {
   if (cls.isScored === true) return false;
-  return isAccountedFor(cls) || cls.resultStatus === 'withdrawn';
+  return isAccountedFor(cls);
 }

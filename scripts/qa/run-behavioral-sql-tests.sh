@@ -256,6 +256,7 @@ TEST_FILES=(
   "$TEST_DIR/update_own_entry_jump_height_test.sql"
   "$TEST_DIR/myk9_995_my_entry_queue_places_test.sql"
   "$TEST_DIR/myk9_2631_run_order_sql_readers_test.sql"
+  "$TEST_DIR/myk9_2770_withdrawn_result_settles_test.sql"
   "$TEST_DIR/myk9_1969_place_in_line_claim_state_test.sql"
   "$TEST_DIR/myk9_1963_entry_receipt_marker_test.sql"
   "$TEST_DIR/myk9_2088_confirmation_claim_lease_test.sql"

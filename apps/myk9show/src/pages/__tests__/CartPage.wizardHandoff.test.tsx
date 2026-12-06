@@ -140,11 +140,12 @@ async function submitShowA(entryFee: number) {
       clearCart: store.clearCart,
       addItem: store.addItem,
       abandonCart: store.abandonCart,
-      startCheckout: () =>
+      startCheckout: filled =>
         startWizardCardCheckout({
           showId: SHOW_A,
           exhibitorProfileId: 'exhibitor-1',
           getCart: () => useCartStore.getState().cart,
+          filled,
           checkoutWithWaitlist: store.checkoutWithWaitlist,
           removeItem: store.removeItem,
         }),

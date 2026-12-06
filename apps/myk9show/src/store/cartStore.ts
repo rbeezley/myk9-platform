@@ -53,6 +53,7 @@ import {
 } from './cartStore.session';
 import {
   cartRevision,
+  cartWritesInFlight,
   finishCartWrite,
   isSettleCurrent,
   resetCartWriteTracking,
@@ -916,6 +917,16 @@ export const useCartStore = create<CartState>()(
     { name: 'CartStore', enabled: import.meta.env.DEV }
   )
 );
+
+// MYK9-2340, Codex round 1 on #4972: the Pay latch counts the CURRENT cart's
+// writes. When the store moves to another cart (a clear that retires a cart
+// with a Stripe session opens a new one), re-read the count for the new cart,
+// or a write still finishing on the old one would hold Pay disabled.
+useCartStore.subscribe((state, previous) => {
+  if (state.cart?.id === previous.cart?.id) return;
+  const pending = state.cart ? cartWritesInFlight(state.cart.id) : 0;
+  if (state.pendingCartWrites !== pending) useCartStore.setState({ pendingCartWrites: pending });
+});
 
 // The persisted cart must not outlive the account that built it (MYK9-651).
 onAccountBoundary(() => useCartStore.getState().reset());

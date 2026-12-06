@@ -280,6 +280,26 @@ describe('fast chip clicks settle on the database rows (MYK9-2340)', () => {
     expect(useCartStore.getState().pendingCartWrites).toBe(0);
   });
 
+  // Codex round 1 on #4972: a clear that retires a session-linked cart opens a
+  // new one while its own write is still counted. The latch follows the
+  // current cart, so Pay on the new cart is not left disabled.
+  it('Pay is not held on a new cart by a write still finishing on the old one', async () => {
+    seed();
+    const added = useCartStore.getState().addItem(line('class-a'));
+    await flush();
+    expect(useCartStore.getState().pendingCartWrites).toBe(1);
+
+    const current = useCartStore.getState().cart!;
+    useCartStore.setState({ cart: { ...current, id: 'cart-2', items: [] } });
+    expect(useCartStore.getState().pendingCartWrites).toBe(0);
+
+    (await take('entry_cart_items', 'insert')).release();
+    await drain();
+    await added;
+    expect(useCartStore.getState().pendingCartWrites).toBe(0);
+    expect(useCartStore.getState().cart?.id).toBe('cart-2');
+  });
+
   it('add, remove and clear write no cart totals', async () => {
     seed([row('item-a', 'class-a')]);
     const work = [

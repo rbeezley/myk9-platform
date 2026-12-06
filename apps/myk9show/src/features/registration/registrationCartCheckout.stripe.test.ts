@@ -21,6 +21,7 @@ vi.mock('@/services/LoggingService', () => ({
 
 import { CAPACITY_UNCONFIRMED_MESSAGE } from '@/features/payments/startCartCheckout';
 import { CheckoutSessionError } from '@/lib/stripe';
+import { CART_ERROR } from '@/pages/cartErrorCopy';
 import type {
   CartItemWithDetails,
   CartWithDetails,
@@ -75,6 +76,10 @@ describe('submitRegistrationCartCheckout opens Stripe (MYK9-1964)', () => {
 
     await expect(submit(deps)).resolves.toEqual({ kind: 'redirecting' });
     expect(order).toEqual(['addItem', 'startCheckout']);
+    // MYK9-2340: checkout is told which lines this hand-off filled.
+    expect(deps.startCheckout).toHaveBeenCalledWith([
+      expect.objectContaining({ dogId: 'dog-1', classId: 'class-1' }),
+    ]);
     expect(deps.navigate).not.toHaveBeenCalled();
   });
 
@@ -162,11 +167,15 @@ describe('startWizardCardCheckout', () => {
       .mockResolvedValue({ judgeDays: [], classSpots: [], waitlistClassIds: [] });
   });
 
-  const run = (cart: CartWithDetails | null) =>
+  const run = (
+    cart: CartWithDetails | null,
+    filled: { dogId: string; classId: string }[] = [{ dogId: 'dog-1', classId: 'class-1' }]
+  ) =>
     startWizardCardCheckout({
       showId: 'show-1',
       exhibitorProfileId: 'profile-1',
       getCart: () => cart,
+      filled,
       checkoutWithWaitlist: vi.fn().mockResolvedValue({ confirmed: ['class-1'], waitlisted: [] }),
       removeItem: vi.fn().mockResolvedValue(true),
     });
@@ -195,6 +204,30 @@ describe('startWizardCardCheckout', () => {
   it("refuses a store cart that is not this show's", async () => {
     await expect(run(cartFor('show-other'))).resolves.toMatchObject({ kind: 'failed' });
     await expect(run(null)).resolves.toMatchObject({ kind: 'failed' });
+    expect(createEntryCheckoutSessionMock).not.toHaveBeenCalled();
+  });
+
+  // MYK9-2340, Codex round 1 on #4972: each add settles on the server's lines,
+  // so a line another window added reaches the store. Stripe opens only for the
+  // lines the wizard filled; anything else is reviewed on /cart (409).
+  it('refuses a cart holding a line the wizard did not fill, and opens no session', async () => {
+    const cart = cartFor('show-1');
+    const other = {
+      ...cart.items[0],
+      id: 'item-2',
+      class_id: 'class-other',
+    } as CartItemWithDetails;
+    await expect(run({ ...cart, items: [...cart.items, other] })).resolves.toEqual({
+      kind: 'failed',
+      message: CART_ERROR.cartHasOtherLines,
+      status: 409,
+    });
+    await expect(
+      run(cart, [
+        { dogId: 'dog-1', classId: 'class-1' },
+        { dogId: 'dog-1', classId: 'class-2' },
+      ])
+    ).resolves.toMatchObject({ kind: 'failed', status: 409 });
     expect(createEntryCheckoutSessionMock).not.toHaveBeenCalled();
   });
 
@@ -273,11 +306,12 @@ describe('a mixed entry whose payment does not start after a wait list is saved'
         } as CartItemWithDetails);
         return true;
       }),
-      startCheckout: vi.fn(() =>
+      startCheckout: vi.fn((filled: readonly NewCartItem[]) =>
         startWizardCardCheckout({
           showId: 'show-1',
           exhibitorProfileId: 'profile-1',
           getCart,
+          filled,
           checkoutWithWaitlist,
           removeItem,
           nothingPayableExpected,

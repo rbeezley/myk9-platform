@@ -30,6 +30,11 @@ export function finishCartWrite(cartId: string): number {
   return count;
 }
 
+/** The writes on `cartId` still in flight. */
+export function cartWritesInFlight(cartId: string): number {
+  return inFlight.get(cartId) ?? 0;
+}
+
 /** The cart's revision: bumped by every line write that starts. */
 export function cartRevision(cartId: string): number {
   return revisions.get(cartId) ?? 0;

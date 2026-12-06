@@ -11,6 +11,17 @@ import {
 
 const roots: string[] = [];
 
+function gitAvailable(): boolean {
+  try {
+    execFileSync('git', ['--version'], { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const hasGit = gitAvailable();
+
 function git(cwd: string, ...args: string[]) {
   execFileSync('git', args, { cwd, stdio: 'ignore' });
 }
@@ -33,7 +44,7 @@ afterEach(() => {
 });
 
 describe('untracked migration files', () => {
-  it('names an untracked .sql and says what to do', () => {
+  it.skipIf(!hasGit)('names an untracked .sql and says what to do', () => {
     const { dir } = makeRepo();
     writeFileSync(join(dir, 'scratch.sql'), 'select 2;\n');
     expect(listUntrackedMigrationFiles(dir)).toEqual(['scratch.sql']);
@@ -42,7 +53,7 @@ describe('untracked migration files', () => {
     );
   });
 
-  it('passes once the file is staged or removed', () => {
+  it.skipIf(!hasGit)('passes once the file is staged or removed', () => {
     const { root, dir } = makeRepo();
     const file = join(dir, 'scratch.sql');
     writeFileSync(file, 'select 2;\n');

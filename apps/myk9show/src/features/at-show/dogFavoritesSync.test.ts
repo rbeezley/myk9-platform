@@ -101,21 +101,21 @@ afterEach(() => {
 
 describe('reconcileFavorites', () => {
   it('seeds the server from localStorage on the first sync', () => {
-    expect(reconcileFavorites([10, 20], [20, 30], false)).toEqual({
-      resolved: [10, 20, 30],
-      toInsert: [10],
+    expect(reconcileFavorites(['10', '20'], ['20', '30'], false)).toEqual({
+      resolved: ['10', '20', '30'],
+      toInsert: ['10'],
     });
   });
 
   it('lets the server win after the first sync, so an unstar propagates', () => {
-    expect(reconcileFavorites([10, 20], [20], true)).toEqual({
-      resolved: [20],
+    expect(reconcileFavorites(['10', '20'], ['20'], true)).toEqual({
+      resolved: ['20'],
       toInsert: [],
     });
   });
 
   it('is a no-op when both sides already agree', () => {
-    expect(reconcileFavorites([20], [20], true)).toEqual({ resolved: [20], toInsert: [] });
+    expect(reconcileFavorites(['20'], ['20'], true)).toEqual({ resolved: ['20'], toInsert: [] });
   });
 });
 

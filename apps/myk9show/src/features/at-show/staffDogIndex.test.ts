@@ -70,7 +70,7 @@ const entries = [
 ];
 const EMPTY_MAPS = buildShowArmbandMaps([]);
 const dogs = buildStaffDogs(entries, classes, EMPTY_MAPS);
-const none = new Set<number>();
+const none = new Set<string>();
 
 describe('buildStaffDogs', () => {
   it('groups one row per dog across classes and drops deleted entries', () => {

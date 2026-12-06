@@ -114,6 +114,19 @@ export function getEntryStatusKind(raw: string | null | undefined): EntryStatusK
 }
 
 /**
+ * An open wait-list offer's entry row (MYK9-2811). `promote_waitlist_entry`
+ * creates it at `pending-payment` to hold the seat while the exhibitor decides;
+ * nothing has been paid and nobody is reviewing it. The exhibitor's wait-list
+ * card already shows the offer with its claim deadline, Complete payment and
+ * Decline, so an exhibitor surface that also lists the row as an entry says the
+ * same thing twice, and wrongly ("Paid", "Pending review"). Payment moves the
+ * row off this status, and it then reads as an ordinary entry.
+ */
+export function isOpenWaitlistOfferEntry(raw: string | null | undefined): boolean {
+  return raw === 'pending-payment';
+}
+
+/**
  * Terminal "removal" kinds: the entry will never produce a normal run result, so
  * its removal label must WIN over any pending/result/"Upcoming" label. `moved`
  * and `absent` are deliberately excluded (a move-up source stays visible beside

@@ -655,4 +655,30 @@ BEGIN
 END;
 $$;
 
+-- MYK9-2785: the shared predicate counts a LIVE person only. J's person record is soft-deleted;
+-- soft_delete_person keeps the assignment and the auth_user_id link. J is refused on F1's entry,
+-- the class J scored above, and by the report.
+UPDATE public.people SET deleted_at = now() WHERE id = '00000000-0000-0000-0000-0000002402a3';
+SELECT pg_temp.act_as('00000000-0000-0000-0000-0000002402b3');
+SET LOCAL ROLE authenticated;
+INSERT INTO myk9_2402_report VALUES
+  ('deleted_j_f1', pg_temp.try_score('00000000-0000-0000-0000-0000002402e5')),
+  ('deleted_j_report', pg_temp.try_report());
+RESET ROLE;
+UPDATE public.people SET deleted_at = NULL WHERE id = '00000000-0000-0000-0000-0000002402a3';
+DO $$
+BEGIN
+  IF (SELECT value FROM myk9_2402_report WHERE step = 'deleted_j_f1')
+     NOT LIKE '42501:Not authorized to update entry %' THEN
+    RAISE EXCEPTION 'FAIL MYK9-2785: a deleted judge was not refused by ringside_update_entry: %',
+      (SELECT value FROM myk9_2402_report WHERE step = 'deleted_j_f1');
+  END IF;
+  IF (SELECT value FROM myk9_2402_report WHERE step = 'deleted_j_report') IS DISTINCT FROM '42501:Permission denied' THEN
+    RAISE EXCEPTION 'FAIL MYK9-2785: a deleted judge was not refused by the report: %',
+      (SELECT value FROM myk9_2402_report WHERE step = 'deleted_j_report');
+  END IF;
+  RAISE NOTICE 'PASS MYK9-2785 a deleted judge''s account is refused by the shared judge predicate';
+END;
+$$;
+
 ROLLBACK;

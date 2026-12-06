@@ -5,6 +5,8 @@
 -- Part 1: the trial switch. Part 2: the server action - a matching set marks exactly
 -- those dogs absent; a grown, shrunk or empty set changes nothing and returns the
 -- current ids; an unauthorized caller is refused; a manual-status class completes.
+-- MYK9-2785: a judge whose person record is soft-deleted is refused from their own account,
+-- although soft_delete_person keeps their assignment and sign-in link.
 --
 -- Run with psql -X -v ON_ERROR_STOP=1 against a migrated local database; the
 -- fixture rolls back. A clean run prints PASS notices.
@@ -89,6 +91,11 @@ $$;
 insert into public.people (id, first_name, last_name, auth_user_id) values
   ('00000000-0000-0000-0000-000001514011', 'Jay', 'Judge', '00000000-0000-0000-0000-000001514101'),
   ('00000000-0000-0000-0000-000001514012', 'Nora', 'Nobody', '00000000-0000-0000-0000-000001514102');
+-- MYK9-2785: Dee was this class's judge; her person record is soft-deleted, and what
+-- soft_delete_person leaves behind stays (her invited assignment, the auth_user_id link;
+-- the class's one confirmed slot is Jay's).
+insert into public.people (id, first_name, last_name, auth_user_id, deleted_at) values
+  ('00000000-0000-0000-0000-000001514013', 'Dee', 'Deleted', '00000000-0000-0000-0000-000001514103', now());
 
 insert into public.classes (id, trial_id, name, status, element, level, section) values
   ('00000000-0000-0000-0000-000001514021', '00000000-0000-0000-0000-000001514003',
@@ -102,7 +109,10 @@ insert into public.judge_assignments (person_id, show_id, trial_id, class_id, st
    'confirmed', now()),
   ('00000000-0000-0000-0000-000001514011', '00000000-0000-0000-0000-000001514002',
    '00000000-0000-0000-0000-000001514003', '00000000-0000-0000-0000-000001514022',
-   'confirmed', now());
+   'confirmed', now()),
+  ('00000000-0000-0000-0000-000001514013', '00000000-0000-0000-0000-000001514002',
+   '00000000-0000-0000-0000-000001514003', '00000000-0000-0000-0000-000001514021',
+   'invited', null);
 
 -- Six dogs: 031/032 are unscored, 033 is scored, 034 is pulled, 035 starts in the ring,
 -- 036 is the manual class's only dog.
@@ -212,6 +222,17 @@ begin
     raise exception 'FAIL U a steward passcode was allowed';
   exception when insufficient_privilege then
     raise notice 'PASS U a steward passcode is refused (absent is a scoring write)';
+  end;
+end $$;
+select pg_temp.as_account('00000000-0000-0000-0000-000001514103');
+do $$
+begin
+  begin
+    perform public.ringside_complete_stale_class('00000000-0000-0000-0000-000001514021',
+      array['00000000-0000-0000-0000-000001514131', '00000000-0000-0000-0000-000001514132']::uuid[]);
+    raise exception 'FAIL U a deleted judge''s account was allowed (MYK9-2785)';
+  exception when insufficient_privilege then
+    raise notice 'PASS U a deleted judge''s account is refused (MYK9-2785)';
   end;
 end $$;
 do $$

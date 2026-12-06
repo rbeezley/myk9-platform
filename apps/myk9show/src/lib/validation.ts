@@ -308,18 +308,6 @@ export const clubSchemas = {
       .regex(/^[A-Z0-9\s-]{3,10}$/i, 'Please enter a valid postal/ZIP code'),
     country: z.string().min(2, 'Please select a country').max(3, 'Invalid country code'),
 
-    // Additional fields
-    founded: z
-      .string()
-      .regex(/^\d{4}-\d{2}-\d{2}$/, 'Please enter a valid date (YYYY-MM-DD)')
-      .optional()
-      .or(z.literal('')),
-    clubType: z
-      .enum(['specialty', 'all-breed', 'local', 'regional', 'national'], {
-        message: 'Please select a club type',
-      })
-      .optional()
-      .or(z.literal('')),
     accentColor: commonValidations.optionalString,
   }),
 };

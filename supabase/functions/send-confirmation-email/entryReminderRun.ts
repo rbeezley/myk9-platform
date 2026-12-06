@@ -69,6 +69,8 @@ export interface EntryReminderDeps {
     subject: string;
     html: string;
     idempotencyKey: string;
+    /** The show's secretary_email: replies go there (MYK9-2802). */
+    secretaryEmail: string | null;
   }): Promise<ConfirmationSendResult>;
   log(row: ReminderLogRow): Promise<void>;
 }
@@ -179,6 +181,7 @@ export async function runEntryReminders(deps: EntryReminderDeps): Promise<EntryR
         subject,
         html,
         idempotencyKey: await reminderIdempotencyKey(group.key, claimed),
+        secretaryEmail: show.secretary_email ?? null,
       });
     } catch {
       result = { ok: false, error: 'email_delivery_error' };

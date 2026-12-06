@@ -48,6 +48,7 @@ import {
 import { decideFreshSessionGate } from '../_shared/freshSessionGate.ts';
 import { buildReceiptStampPayload } from '../_shared/entryReceiptStamp.ts';
 import { sendResendEmailWithRetry } from '../_shared/resendEmail.ts';
+import { secretaryReplyTo } from '../_shared/secretaryReplyTo.ts';
 import { createWebhookRequestHandler } from './webhookHandler.ts';
 import { createPayoutsDisabledDeps, notifyPayoutsTurnedOff } from './payoutsDisabledNotice.ts';
 import { createPayoutsReturnedDeps, resolvePayoutsReturned } from './payoutsReturnedNotice.ts';
@@ -2929,7 +2930,9 @@ async function sendEntryConfirmationEmail(
     // Get show details. `location` is where the show wizard saves the street address (MYK9-2486).
     const { data: show } = await supabase
       .from('shows')
-      .select('name, start_date, end_date, location, venue_name, address, city, state, zip_code')
+      .select(
+        'name, start_date, end_date, location, venue_name, address, city, state, zip_code, secretary_email'
+      )
       .eq('id', cart.show_id)
       .single();
 
@@ -3041,6 +3044,7 @@ async function sendEntryConfirmationEmail(
         to: person.email,
         subject: receipt.subject,
         html: receipt.html,
+        ...secretaryReplyTo(show.secretary_email),
       }),
     });
 

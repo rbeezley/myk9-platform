@@ -15,6 +15,7 @@ import { formatUsShowDateRange } from './dateFormat.ts';
 import { buildRegistrationEmailHtml, payAtShowMethod } from './registrationEmailHtml.ts';
 import { REGISTRATION_ENTRIES_SELECT, mapRegistrationEntries } from './registrationEntries.ts';
 import { showPublicFacts } from '../_shared/showPublicFacts.ts';
+import { secretaryReplyTo } from '../_shared/secretaryReplyTo.ts';
 import {
   JUDGE_ASSIGNMENT_NAME_SELECT,
   judgeNamesByClass,
@@ -258,11 +259,13 @@ handle<SendRegistrationEmailPayload>(
         subject: string;
         html: string;
         cc?: string[];
+        reply_to?: string;
       } = {
         from: FROM_EMAIL,
         to: recipientEmail,
         subject: `Entry received - ${show?.name || 'myK9Show'}`,
         html,
+        ...secretaryReplyTo(show?.secretary_email),
       };
 
       if (secretaryCc.length > 0) {

@@ -146,6 +146,7 @@ describe('send-targeted-message person scope', () => {
     expect(sender).toHaveBeenCalledWith({
       showId: 'show-1',
       showName: 'Fall Trial',
+      secretaryEmail: null,
       body: 'Please bring your vet papers',
       messageId: 'msg-1',
       recipients: [{ email: 'ann@example.com', name: 'Ann Smith' }],

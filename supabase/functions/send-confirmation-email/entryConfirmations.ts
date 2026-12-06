@@ -68,6 +68,8 @@ export interface ConfirmationShow {
   id: string;
   name: string;
   status: string | null;
+  /** Where an exhibitor's reply goes (MYK9-2802). */
+  secretary_email?: string | null;
   start_date: string;
   end_date: string;
   /** The address as the secretary typed it; the only address field the show wizard fills. */

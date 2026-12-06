@@ -56,11 +56,12 @@ import { renderConfirmationEmail } from './renderConfirmationEmail.ts';
 import { claimableFilter } from './confirmationFilter.ts';
 import { insertEmailLogOnce } from './emailLogOnce.ts';
 import { readAllPages, type PageResult } from './pagedRead.ts';
+import { secretaryReplyTo } from '../_shared/secretaryReplyTo.ts';
 
 const FROM_EMAIL = 'myK9Show <notifications@myk9show.com>';
 
 const SHOW_SELECT =
-  'id, name, status, start_date, end_date, location, venue_name, address, city, state, zip_code, latitude, longitude, organization, clubs(name), confirmation_message, style, brand_color, experience_is_published, experience_published_style, experience_published_content, trials(id, name, trial_number, display_order, date, timezone, registry_id, planned_start_time, deleted_at)';
+  'id, name, status, secretary_email, start_date, end_date, location, venue_name, address, city, state, zip_code, latitude, longitude, organization, clubs(name), confirmation_message, style, brand_color, experience_is_published, experience_published_style, experience_published_content, trials(id, name, trial_number, display_order, date, timezone, registry_id, planned_start_time, deleted_at)';
 const ENTRY_SELECT =
   'id, show_id, trial_id, class_id, registration_id, handler_id, dog_id, armband, entry_fee, confirmation_email_status, dog:dogs(name, call_name, breed, sex, owner_id), class:classes(name, level, element)';
 
@@ -296,7 +297,7 @@ function confirmationDeps(supabase: ServiceClient, resendApiKey: string): EntryC
       }
     },
     render: (data, show) => renderConfirmationEmail(data, show, showRegistry(show)),
-    send: async ({ to, subject, html, idempotencyKey }) => {
+    send: async ({ to, subject, html, idempotencyKey, secretaryEmail }) => {
       const res = await sendResendEmailWithRetry({
         method: 'POST',
         headers: {
@@ -304,7 +305,13 @@ function confirmationDeps(supabase: ServiceClient, resendApiKey: string): EntryC
           Authorization: `Bearer ${resendApiKey}`,
           'Idempotency-Key': idempotencyKey,
         },
-        body: JSON.stringify({ from: FROM_EMAIL, to, subject, html }),
+        body: JSON.stringify({
+          from: FROM_EMAIL,
+          to,
+          subject,
+          html,
+          ...secretaryReplyTo(secretaryEmail),
+        }),
       });
       if (!res.ok) {
         await res.text();

@@ -108,25 +108,48 @@ describe('latest by timestamp (criterion 2)', () => {
 
 describe('overloads (criterion 3)', () => {
   const two = fn('f', 'p_id uuid, p_n integer', ['a := 1;', 'extra := 2;']);
-  it('compares an overload with its own earlier definition', () => {
+  it('does not compare a function whose argument lists differ: overloads of different arity', () => {
     const all = [
       m('20260101000000_a.sql', two),
       m('20260201000000_b.sql', V2),
       m('20260301000000_c.sql', fn('f', 'p_id uuid, p_n integer', ['a := 1;'])),
     ];
     const [result] = compareAdded([all[2]!], all);
-    expect(result?.comparedWith).toBe('20260101000000_a.sql');
-    expect(result?.dropped.map(l => l.text)).toEqual(['extra := 2;']);
+    expect(result?.comparedWith).toBeUndefined();
+    expect(result?.dropped).toEqual([]);
+    expect(formatReport([result!])).toContain('could not match: 2 different argument lists');
   });
 
-  it('says it could not match when no earlier definition has the same number of arguments', () => {
+  it('does not compare overloads of the SAME arity and different types (round 3)', () => {
     const all = [
-      m('20260101000000_a.sql', V1),
+      m('20260101000000_a.sql', fn('f', 'p_id uuid, p_n integer', ['a := 1;', 'int_only := 2;'])),
+      m('20260201000000_b.sql', fn('f', 'p_id uuid, p_t text', ['a := 1;', 'text_only := 3;'])),
       m('20260301000000_c.sql', fn('f', 'p_id uuid, p_n integer', ['a := 1;'])),
     ];
-    const [result] = compareAdded([all[1]!], all);
+    const [result] = compareAdded([all[2]!], all);
     expect(result?.comparedWith).toBeUndefined();
-    expect(formatReport([result!])).toContain('could not match: no earlier definition with 2 args');
+    expect(result?.unmatched).toContain('not compared');
+  });
+
+  it('does not let two overloads defined in one new migration overwrite each other', () => {
+    const all = [
+      m('20260101000000_a.sql', V1),
+      m(
+        '20260201000000_b.sql',
+        fn('f', 'p_id uuid', ['a := 1;']) + fn('f', 'p_id uuid, p_t text', ['a := 1;'])
+      ),
+    ];
+    const results = compareAdded([all[1]!], all);
+    expect(results.map(r => r.unmatched !== undefined)).toEqual([true, true]);
+  });
+
+  it('compares a function whose argument list never changed', () => {
+    const all = [
+      m('20260101000000_a.sql', V2),
+      m('20260201000000_b.sql', fn('f', 'p_id uuid', ['a := 1;'])),
+    ];
+    const [result] = compareAdded([all[1]!], all);
+    expect(result?.dropped.map(l => l.text)).toEqual(['registry_id := p_registry;']);
   });
 
   it('keys an overload by its number of input arguments', () => {
@@ -145,14 +168,14 @@ describe('overloads (criterion 3)', () => {
     ).toBe('2 args');
   });
 
-  it('treats a renamed type spelling as the same overload', () => {
+  it('says so, rather than guessing, when the same list is spelled two ways', () => {
     const all = [
       m('20260101000000_a.sql', fn('f', 'p_t timestamptz', ['a := 1;', 'old := 2;'])),
       m('20260201000000_b.sql', fn('f', 'p_t timestamp with time zone', ['a := 1;'])),
     ];
     const [result] = compareAdded([all[1]!], all);
-    expect(result?.comparedWith).toBe('20260101000000_a.sql');
-    expect(result?.dropped.map(l => l.text)).toContain('old := 2;');
+    expect(result?.comparedWith).toBeUndefined();
+    expect(result?.unmatched).toContain('not compared');
   });
 
   it('ignores comments inside the argument list, even ones holding parentheses', () => {

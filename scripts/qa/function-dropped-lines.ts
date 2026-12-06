@@ -22,6 +22,8 @@ export interface FunctionDef {
   name: string;
   /** Overload key from `normalizeSignature`, e.g. `2 args`. */
   signature: string;
+  /** The argument list as written, comments dropped and whitespace collapsed; two spellings of one list may differ. */
+  argText: string;
   /** The whole statement, `CREATE` through the closing `;`. */
   text: string;
   /** 1-based line of `CREATE` in its file. */
@@ -127,6 +129,10 @@ export function parseFunctionDefs(sql: string): FunctionDef[] {
     defs.push({
       name,
       signature: normalizeSignature(sql.slice(open + 1, close)),
+      argText: stripComments(sql.slice(open + 1, close))
+        .replace(/\s+/g, ' ')
+        .trim()
+        .toLowerCase(),
       text: sql.slice(match.index, end),
       startLine: sql.slice(0, match.index).split('\n').length,
     });
@@ -201,29 +207,33 @@ export function compareAdded(
   const results: DroppedLines[] = [];
   for (const migration of [...added].sort((a, b) => compareMigrations(a.file, b.file))) {
     const earlier = parsed.filter(p => compareMigrations(p.file, migration.file) < 0);
+    const inFile = parseFunctionDefs(migration.sql);
     // Within one file, the last definition of a function is the one that stands.
     const latestInFile = new Map<string, FunctionDef>();
-    for (const def of parseFunctionDefs(migration.sql))
-      latestInFile.set(`${def.name}(${def.signature})`, def);
+    for (const def of inFile)
+      latestInFile.set(def.argText ? `${def.name}(${def.argText})` : def.name, def);
     for (const def of latestInFile.values()) {
-      let match: { file: string; def: FunctionDef } | undefined;
-      const sameName: string[] = [];
-      for (const p of earlier)
-        for (const d of p.defs) {
-          if (d.name !== def.name) continue;
-          sameName.push(`${p.file} (${d.signature})`);
-          if (d.signature === def.signature) match = { file: p.file, def: d };
-        }
+      const earlierDefs = earlier.flatMap(p =>
+        p.defs.filter(d => d.name === def.name).map(d => ({ file: p.file, def: d }))
+      );
       const base = { file: migration.file, fn: def.name, signature: def.signature };
-      if (!match) {
-        if (sameName.length > 0)
-          results.push({
-            ...base,
-            dropped: [],
-            unmatched: `no earlier definition with ${def.signature}; earlier overloads: ${[...new Set(sameName)].slice(-3).join('; ')}`,
-          });
+      if (earlierDefs.length === 0) continue;
+      // Argument lists are compared as written, never parsed into types: when the lists this
+      // function has had (earlier files and this one) are not all identical, which definition
+      // is its predecessor is a guess, so the report says so instead of making one.
+      const lists = new Set([
+        ...earlierDefs.map(e => e.def.argText),
+        ...inFile.filter(d => d.name === def.name).map(d => d.argText),
+      ]);
+      if (lists.size > 1) {
+        results.push({
+          ...base,
+          dropped: [],
+          unmatched: `${lists.size} different argument lists have been used for this name (overloads, or a changed signature), so it was not compared; earlier definitions: ${[...new Set(earlierDefs.map(e => e.file))].slice(-3).join(', ')}`,
+        });
         continue;
       }
+      const match = earlierDefs[earlierDefs.length - 1]!;
       const kept = new Map<string, number>();
       for (const l of significantLines(def)) kept.set(l.text, (kept.get(l.text) ?? 0) + 1);
       const dropped = significantLines(match.def).filter(l => {

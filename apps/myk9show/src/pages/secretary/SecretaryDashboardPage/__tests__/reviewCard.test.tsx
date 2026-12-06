@@ -118,6 +118,7 @@ describe('ReviewEntriesCard', () => {
     render(
       <MemoryRouter>
         <ReviewEntriesCard
+          showName="Spring Classic"
           model={buildReviewCardModel([group!])}
           openHref="/shows/show-1/entries?attention=pending&mode=review"
           offline={options.offline ?? false}
@@ -143,6 +144,11 @@ describe('ReviewEntriesCard', () => {
     const { onChoose, group } = renderCard();
     await userEvent.click(screen.getByRole('button', { name: 'Waitlist' }));
     expect(onChoose).toHaveBeenCalledWith('waitlist', group);
+  });
+
+  it('names the show in the detail line', () => {
+    renderCard();
+    expect(screen.getByText(/^Spring Classic · /)).toBeInTheDocument();
   });
 
   it('leaves out Decline on a paid form', () => {

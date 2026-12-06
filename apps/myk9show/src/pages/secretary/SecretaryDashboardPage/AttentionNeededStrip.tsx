@@ -109,7 +109,9 @@ export function AttentionNeededStrip({
           );
           return item.choice === 'review-entries' ? (
             <ReviewEntriesChoice
-              key={`${item.showId}-${item.text}`}
+              // Not the text: it carries the count, and a count change must not remount the card
+              // (and drop an open decision-email preview).
+              key={`${item.showId}-review-entries`}
               showId={item.showId}
               showName={item.showName ?? 'this show'}
               fallback={row}

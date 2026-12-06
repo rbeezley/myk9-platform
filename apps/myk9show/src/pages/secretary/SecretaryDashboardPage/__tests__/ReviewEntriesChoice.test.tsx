@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -11,9 +11,21 @@ const mocks = vi.hoisted(() => ({
   bulk: vi.fn(),
   online: true,
   showStatus: 'published',
+  dialog: false,
+  readData: vi.fn(),
+  invalidate: vi.fn(),
 }));
 
-vi.mock('@/hooks/useEntryManagementData', () => ({ useEntryManagementData: () => mocks.data }));
+vi.mock('@/hooks/useEntryManagementData', () => ({
+  useEntryManagementData: (...args: unknown[]) => {
+    mocks.readData(...args);
+    return mocks.data;
+  },
+}));
+vi.mock('@tanstack/react-query', async importOriginal => ({
+  ...(await importOriginal<typeof import('@tanstack/react-query')>()),
+  useQueryClient: () => ({ invalidateQueries: mocks.invalidate }),
+}));
 vi.mock('@/hooks/useEntryManagementActions', () => ({
   useEntryManagementActions: () => ({
     isProcessing: false,
@@ -22,7 +34,9 @@ vi.mock('@/hooks/useEntryManagementActions', () => ({
   }),
 }));
 vi.mock('@/features/lifecycle-emails', () => ({
-  useEntryDecisionLifecycleEmails: () => ({ dialog: <div data-testid="email-dialog" /> }),
+  useEntryDecisionLifecycleEmails: () => ({
+    dialog: mocks.dialog ? <div data-testid="email-dialog" /> : null,
+  }),
 }));
 vi.mock('@/components/entries/management/useDecisionEmailedStatusChange', () => ({
   useDecisionEmailedStatusChange: () => ({
@@ -86,7 +100,11 @@ function renderChoice() {
 }
 
 beforeEach(() => {
+  vi.useRealTimers();
   mocks.bulk.mockReset();
+  mocks.readData.mockReset();
+  mocks.invalidate.mockReset();
+  mocks.dialog = false;
   mocks.online = true;
   mocks.showStatus = 'published';
 });
@@ -138,5 +156,78 @@ describe('ReviewEntriesChoice', () => {
     loaded([pending('e1', 'reg-1')]);
     renderChoice();
     expect(screen.getByRole('button', { name: 'Accept' })).toBeDisabled();
+  });
+
+  it('reads the show without making it the Entries page’s remembered show', () => {
+    loaded([pending('e1', 'reg-1')]);
+    renderChoice();
+    expect(mocks.readData).toHaveBeenCalledWith('show-1', { rememberShow: false });
+  });
+
+  it('names the show on the card', () => {
+    loaded([pending('e1', 'reg-1')]);
+    renderChoice();
+    expect(screen.getByText(/Spring Classic ·/)).toBeInTheDocument();
+  });
+
+  it('keeps the decision-email preview mounted after the last form is decided', () => {
+    mocks.dialog = true;
+    loaded([]);
+    renderChoice();
+    expect(screen.getByTestId('email-dialog')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '3 pending entries' })).toBeInTheDocument();
+  });
+
+  describe('dashboard count', () => {
+    function twoThenNone() {
+      vi.useFakeTimers();
+      loaded([pending('e1', 'reg-1')]);
+      const view = renderChoice();
+      loaded([]);
+      view.rerender(
+        <MemoryRouter>
+          <ReviewEntriesChoice showId="show-1" showName="Spring Classic" fallback={<span />} />
+        </MemoryRouter>
+      );
+      return view;
+    }
+
+    it('is re-read once the Undo window has passed, not before', () => {
+      twoThenNone();
+      act(() => {
+        vi.advanceTimersByTime(8000);
+      });
+      expect(mocks.invalidate).not.toHaveBeenCalled();
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(mocks.invalidate).toHaveBeenCalledWith({ queryKey: ['pending-entries'] });
+    });
+
+    it('waits while a decision-email preview is open', () => {
+      mocks.dialog = true;
+      twoThenNone();
+      act(() => {
+        vi.advanceTimersByTime(20000);
+      });
+      expect(mocks.invalidate).not.toHaveBeenCalled();
+    });
+
+    it('is re-read when the card leaves the page with a change not yet re-read', () => {
+      const view = twoThenNone();
+      view.unmount();
+      expect(mocks.invalidate).toHaveBeenCalledWith({ queryKey: ['pending-entries'] });
+    });
+
+    it('is left alone when nothing was decided', () => {
+      vi.useFakeTimers();
+      loaded([pending('e1', 'reg-1')]);
+      const view = renderChoice();
+      act(() => {
+        vi.advanceTimersByTime(20000);
+      });
+      view.unmount();
+      expect(mocks.invalidate).not.toHaveBeenCalled();
+    });
   });
 });

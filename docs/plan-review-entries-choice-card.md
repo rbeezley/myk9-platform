@@ -33,6 +33,12 @@ No new page. The card is a shortcut onto the review screen's own status changes;
   the plain link is shown, so the item never disappears. Offline the buttons are disabled with the
   reason and the link stays.
 - Undo is the review screen's toast, not a second one on the card.
+- The email preview is rendered outside the card, so deciding the last form does not unmount it; the
+  strip keys the card by show, not by its count text.
+- The dashboard's pending count is re-read after the Undo window (and never while a preview is open),
+  and on unmount if a change is unread.
+- The card reads the show with `rememberShow: false`, so it never changes the Entries page's last show.
+- The detail line starts with the show's name.
 
 ## Testing
 

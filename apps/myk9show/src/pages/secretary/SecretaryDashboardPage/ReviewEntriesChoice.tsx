@@ -1,4 +1,5 @@
-import { useCallback, useMemo, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { groupEntriesByShowRegistration } from '@/components/entries/management/showRegistrationProjection';
 import { useDecisionEmailedStatusChange } from '@/components/entries/management/useDecisionEmailedStatusChange';
 import { isShowClosedForEntries } from '@/features/show-map/closedShowEntryBlock';
@@ -7,6 +8,8 @@ import { useEntryDecisionLifecycleEmails } from '@/features/lifecycle-emails';
 import { showSendsDecisionEmailsUnasked } from '@/features/lifecycle-emails/decisionEmail';
 import { useEntryManagementActions } from '@/hooks/useEntryManagementActions';
 import { useEntryManagementData } from '@/hooks/useEntryManagementData';
+import { PENDING_ENTRIES_KEY } from '@/hooks/queries/usePendingEntries';
+import { STATUS_UNDO_WINDOW_MS } from '@/lib/undoToast';
 import { useIsOnline } from '@/hooks/useNetworkStatus';
 import { useShowStore } from '@/store/showStore';
 import { EntryStatus } from '@/types/show-registration-types';
@@ -35,7 +38,8 @@ export function ReviewEntriesChoice({
   showName: string;
   fallback: ReactNode;
 }) {
-  const data = useEntryManagementData(showId);
+  // A card for a show in the background must not become the Entries page's remembered show.
+  const data = useEntryManagementData(showId, { rememberShow: false });
   const { entries, setEntries, setError, user, loadError, isLoading, loadedEntriesShowId } = data;
   const online = useIsOnline();
   const showRecord = useShowStore(state => state.shows.find(show => show.id === showId));
@@ -78,17 +82,70 @@ export function ReviewEntriesChoice({
   );
 
   const ready = loadedEntriesShowId === showId && !isLoading && !loadError;
-  if (!ready || isShowClosed || !model.next) return <>{fallback}</>;
 
+  // The dashboard's own count is a separate read. Re-read it once the decisions have settled: after
+  // the Undo toast's window, and not while a decision-email preview is open (the item may leave the
+  // strip when the count reaches zero, and the preview lives in this component). An Undo changes the
+  // waiting count again, so it restarts the wait.
+  const queryClient = useQueryClient();
+  const refreshPendingCount = useCallback(
+    () => queryClient.invalidateQueries({ queryKey: [PENDING_ENTRIES_KEY] }),
+    [queryClient]
+  );
+  const dialogOpen = Boolean(lifecycleEmails.dialog);
+  const countChanged = useRef(false);
+  // Adjusted while rendering (React's derive-state pattern): the first count read is the baseline,
+  // every later difference is a decision or an Undo.
+  const [seen, setSeen] = useState<{ waiting: number | null; changes: number }>({
+    waiting: null,
+    changes: 0,
+  });
+  if (ready && seen.waiting !== model.waiting) {
+    setSeen({
+      waiting: model.waiting,
+      changes: seen.waiting === null ? 0 : seen.changes + 1,
+    });
+  }
+  const { changes } = seen;
+  useEffect(() => {
+    if (changes > 0) countChanged.current = true;
+  }, [changes]);
+  useEffect(() => {
+    if (changes === 0 || dialogOpen) return;
+    const timer = setTimeout(() => {
+      countChanged.current = false;
+      void refreshPendingCount();
+    }, STATUS_UNDO_WINDOW_MS + 500);
+    return () => clearTimeout(timer);
+  }, [changes, dialogOpen, refreshPendingCount]);
+  const refreshRef = useRef(refreshPendingCount);
+  useEffect(() => {
+    refreshRef.current = refreshPendingCount;
+  }, [refreshPendingCount]);
+  // Leaving the page (or the item leaving the strip) must not leave a change unread.
+  useEffect(
+    () => () => {
+      if (countChanged.current) void refreshRef.current();
+    },
+    []
+  );
+
+  const showCard = ready && !isShowClosed && model.next !== null;
   return (
     <>
-      <ReviewEntriesCard
-        model={model}
-        openHref={getEntryManagementHref({ showId, attention: 'pending', mode: 'review' })}
-        offline={!online}
-        busy={actions.isProcessing}
-        onChoose={onChoose}
-      />
+      {showCard ? (
+        <ReviewEntriesCard
+          showName={showName}
+          model={model}
+          openHref={getEntryManagementHref({ showId, attention: 'pending', mode: 'review' })}
+          offline={!online}
+          busy={actions.isProcessing}
+          onChoose={onChoose}
+        />
+      ) : (
+        fallback
+      )}
+      {/* Outside the card: accepting the last form removes the card, not the email preview. */}
       {lifecycleEmails.dialog}
     </>
   );

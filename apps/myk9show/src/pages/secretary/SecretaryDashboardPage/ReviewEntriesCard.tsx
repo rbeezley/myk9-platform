@@ -15,12 +15,15 @@ export type ReviewChoiceId = 'accept' | 'waitlist' | 'decline';
  * and decision-email step are the review screen's.
  */
 export function ReviewEntriesCard({
+  showName,
   model,
   openHref,
   offline,
   busy,
   onChoose,
 }: {
+  /** Which show this form is in: a secretary with several shows, or one dog in two, must be able to tell. */
+  showName: string;
   model: ReviewCardModel;
   /** The review screen on this form's queue: where "Open entry" goes. */
   openHref: string;
@@ -62,8 +65,8 @@ export function ReviewEntriesCard({
       heading={reviewHeading(group)}
       detail={
         offline
-          ? `${reviewDetail(group, model)}. You're offline: reviews need a connection.`
-          : reviewDetail(group, model)
+          ? `${showName} · ${reviewDetail(group, model)}. You're offline: reviews need a connection.`
+          : `${showName} · ${reviewDetail(group, model)}`
       }
       choices={choices}
     />

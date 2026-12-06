@@ -224,4 +224,22 @@ describe('AttentionNeededStrip', () => {
     expect(choice).toHaveTextContent('3 pending entries');
     expect(screen.getAllByTestId('review-choice')).toHaveLength(1);
   });
+
+  it('keeps the card mounted when the review count changes', () => {
+    const item = (text: string) => ({
+      showId: 'show-1',
+      kind: 'info' as const,
+      text,
+      href: '/x',
+      choice: 'review-entries' as const,
+    });
+    const view = renderStrip([item('3 pending entries')]);
+    const before = screen.getByTestId('review-choice');
+    view.rerender(
+      <MemoryRouter>
+        <AttentionNeededStrip items={[item('2 pending entries')]} />
+      </MemoryRouter>
+    );
+    expect(screen.getByTestId('review-choice')).toBe(before);
+  });
 });

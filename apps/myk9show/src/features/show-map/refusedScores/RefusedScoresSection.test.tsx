@@ -33,7 +33,9 @@ function listAnswers(rows: RefusedScoreRecord[]) {
 }
 
 describe('RefusedScoresSection (MYK9-2017)', () => {
-  beforeEach(() => rpc.mockReset());
+  beforeEach(() => {
+    rpc.mockReset();
+  });
 
   it('lists each refused dog with its score, why, and a way to key it', async () => {
     listAnswers([ROW]);

@@ -48,7 +48,9 @@ describe('refused score reports (MYK9-2017)', () => {
     reportRefusedScore.mockReset();
     reportRefusedScore.mockResolvedValue('done');
   });
-  afterEach(() => resetRefusedScoreReportsForTests());
+  afterEach(() => {
+    resetRefusedScoreReportsForTests();
+  });
 
   it('reports only a refused score this session saved, in the judge’s words', () => {
     const reports = scoresToReport(

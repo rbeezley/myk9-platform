@@ -311,7 +311,7 @@ export interface DuplicateSubscriptionIds {
  * because the request already records what is owed.
  */
 export function duplicateSubscriptionQueuedSummary(ids: DuplicateSubscriptionIds): string {
-  return `Customer <code>${ids.customerId}</code> holds two live premium subscriptions. Keep <code>${ids.keptSubscriptionId}</code>. Cancel the newer one, <code>${ids.duplicateSubscriptionId}</code>, in the Stripe dashboard now, or it bills again at renewal; cancelling does not refund it. Its first invoice is queued for a refund below.`;
+  return `Customer <code>${ids.customerId}</code> holds two live premium subscriptions. Keep <code>${ids.keptSubscriptionId}</code>. Cancel the newer one, <code>${ids.duplicateSubscriptionId}</code>, in the Stripe dashboard now, or it bills again at renewal. Cancel it immediately with no prorated refund or credit: the approval below returns its first invoice, and a credit from the cancel would pay it twice. Its first invoice is queued for a refund below.`;
 }
 
 /**
@@ -349,8 +349,8 @@ export function duplicateSubscriptionNotQueuedAlert(
     title: 'Duplicate subscription: refund not queued',
     html: `<p>${summary}</p>
      <p>${why}</p>
-     <p>Cancel the duplicate once its refund is queued, or it bills again at renewal.
-     ${DO_NOT_REFUND_IN_DASHBOARD}</p>`,
+     <p>Cancel the duplicate once its refund is queued, or it bills again at renewal, with
+     no prorated refund or credit. ${DO_NOT_REFUND_IN_DASHBOARD}</p>`,
   };
 }
 

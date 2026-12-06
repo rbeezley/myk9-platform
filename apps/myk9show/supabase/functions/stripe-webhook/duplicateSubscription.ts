@@ -215,6 +215,15 @@ async function queueOne(
     session
   );
   const invoice = invoiceId ? await deps.stripe.invoices.retrieve(invoiceId) : null;
+  // A first invoice still being paid (a delayed payment method) has nothing to
+  // refund YET, and an alert now would invite a cancel that hides the
+  // duplicate from every later delivery: answer 5xx, so Stripe redelivers
+  // once it settles.
+  if (invoice && (invoice.status === 'draft' || invoice.status === 'open')) {
+    throw new Error(
+      `Duplicate subscription ${ids.duplicateSubscriptionId}: its first invoice is ${invoice.status}; Stripe will retry`
+    );
+  }
   const paymentIntentId = idOf(invoice?.payment_intent);
   if (invoice?.status === 'paid' && invoice.amount_paid === 0) {
     return alertNotQueued(deps.queue, ids, 'nothing_charged', sessionId, paymentIntentId);

@@ -91,7 +91,8 @@ export function resolveRefundRowNames(
  * Sources: entryPaymentAutoRefund.ts and cartOverflowRefund.ts (full_make_whole,
  * partial_*), refundRequests.ts (no_link_record), unfulfilledChargeRefund.ts
  * (UnfulfilledChargeReason), and claim_abandoned_cart_refund ('cart_' || status,
- * where only abandoned and expired carts are claimable).
+ * where only abandoned and expired carts are claimable), and
+ * queue_duplicate_subscription_refund (duplicate_subscription).
  */
 const REASON_TEXT: Record<string, string> = {
   // Not "the whole payment": for a payment link the service fee is kept (MYK9-966).
@@ -110,6 +111,9 @@ const REASON_TEXT: Record<string, string> = {
   paid_amount_mismatch: 'The amount paid did not match the cart total, so no entries were made.',
   cart_not_claimable: 'The cart could not be turned into entries, so no entries were made.',
   stale_checkout: 'Paid on an out-of-date checkout, so no entries were made.',
+  // MYK9-2497: queue_duplicate_subscription_refund.
+  duplicate_subscription:
+    'A second premium subscription for a customer who already had one, so its first payment is owed back.',
 };
 
 /** An unknown value falls back to what the kind says, never the raw code. */

@@ -181,6 +181,7 @@ describe('queueDuplicateSubscriptions', () => {
     expect(h.storedAlerts[0].title).toBe('Duplicate subscription: refund awaiting approval');
     expect(h.storedAlerts[0].html).toContain('Cancel the newer one, <code>sub_dup</code>');
     expect(h.storedAlerts[0].html).toContain('Keep <code>sub_kept</code>');
+    expect(h.storedAlerts[0].html).toContain('no prorated refund or credit');
     expect(instructsManualRefund(h.storedAlerts[0].html)).toBe(false);
   });
 
@@ -251,6 +252,18 @@ describe('queueDuplicateSubscriptions', () => {
     expect(html).toContain('queue_duplicate_subscription_refund');
     expect(html).toContain('Cancel the duplicate once its refund is queued');
     expect(instructsManualRefund(html)).toBe(false);
+  });
+
+  it('a first invoice still being paid throws (Stripe retries) and queues nothing', async () => {
+    const h = harness();
+    const { stripe } = fakeStripe([KEPT, DUP], {
+      in_dup: { status: 'open', amount_paid: 0, payment_intent: 'pi_dup' },
+    });
+    await expect(
+      queueDuplicateSubscriptions({ stripe, queue: h.deps }, 'cus_1', DUP_SESSION)
+    ).rejects.toThrow('first invoice is open');
+    expect(h.rpcCalls).toEqual([]);
+    expect(h.storedAlerts).toEqual([]);
   });
 
   it('another open request on the same payment: nothing inserted, one alert', async () => {

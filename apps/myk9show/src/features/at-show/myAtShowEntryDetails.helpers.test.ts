@@ -765,6 +765,16 @@ describe('place in line on a paper class (MYK9-1970)', () => {
       ownAbsent
     );
     expect(stillSettled?.isSettled).toBe(true);
+    // A reset on this device beats an own-read outcome cached before it (Codex round 7, MYK9-2826).
+    const staleOwn = new Map([[reset.id, { ...ownAbsent.get(released.id)! }]]);
+    const [resetAfterAbsent] = buildMyAtShowEntryDetails(
+      [reset],
+      new Set([reset.id]),
+      classesById,
+      noTrials,
+      staleOwn
+    );
+    expect(resetAfterAbsent?.isSettled).toBeUndefined();
     // Offline the own read masks the released result; the replica's flag still settles it (round 5).
     const [offline] = buildMyAtShowEntryDetails(
       [released],

@@ -222,12 +222,15 @@ export interface AtShowTrialSummary {
  * then masked by the own read offline still reads finished from the replica's flag and result.
  */
 function isSettledEntry(entry: ReplicatedEntry, own: OwnShowResult | undefined): boolean {
-  return (
-    isFinishedEntry({
-      isFinished: entry.isFinished ?? entry.is_finished,
-      resultStatus: entry.resultStatus ?? entry.result_status,
-    }) || isFinishedEntry({ resultStatus: own?.resultStatus ?? null })
-  );
+  const replicaResult = entry.resultStatus ?? entry.result_status;
+  const replica = isFinishedEntry({
+    isFinished: entry.isFinished ?? entry.is_finished,
+    resultStatus: replicaResult,
+  });
+  // A result on the replica row (a reset reads `pending`) is the freshest word on this device, so
+  // it beats the own read's cached outcome, which can predate the reset (MYK9-2826).
+  if ((replicaResult ?? '') !== '') return replica;
+  return replica || isFinishedEntry({ resultStatus: own?.resultStatus ?? null });
 }
 
 export function buildMyAtShowEntryDetails(

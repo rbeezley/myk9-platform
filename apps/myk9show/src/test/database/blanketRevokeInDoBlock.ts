@@ -25,13 +25,22 @@ const DO_BLOCK = /\bDO\s+(?:LANGUAGE\s+\w+\s+)?(\$[A-Za-z0-9_]*\$)([\s\S]*?)\1/g
 /** One statement's worth of blanket revoke; `[^;]` keeps it from running into the next statement. */
 const BLANKET_REVOKE = /\bREVOKE\b[^;]*?\bON\s+ALL\s+TABLES\s+IN\s+SCHEMA\b/i;
 
+/**
+ * Join string literals that are adjacent (`'a' 'b'`, which Postgres concatenates when
+ * a newline separates them) or `||`-joined, so a revoke split across literals still
+ * reads as one statement. `''` (an escaped quote) has no whitespace and is untouched.
+ */
+function joinAdjacentLiterals(body: string): string {
+  return body.replace(/'\s*\|\|\s*'/g, '').replace(/'\s+'/g, ' ');
+}
+
 /** One message per migration that holds a blanket revoke inside a `DO` block. */
 export function findBlanketRevokesInDoBlocks(migrations: readonly MigrationSource[]): string[] {
   const violations: string[] = [];
   for (const { filename, sql } of migrations) {
     const withoutLineComments = sql.replace(/--[^\n]*/g, '');
     for (const block of withoutLineComments.matchAll(DO_BLOCK)) {
-      if (BLANKET_REVOKE.test(block[2])) {
+      if (BLANKET_REVOKE.test(joinAdjacentLiterals(block[2]))) {
         violations.push(`${filename}: ${BLANKET_REVOKE_FIX}`);
         break;
       }

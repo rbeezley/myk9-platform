@@ -1242,6 +1242,19 @@ describe('ReplicatedTable', () => {
       expect(databaseManager.getStatus().consecutiveFailures).toBe(0);
     });
 
+    it('does not count a damaged database as a failed read (MYK9-2435)', async () => {
+      const { databaseManager, DamagedDatabaseError } = await import('./DatabaseManager');
+      const spy = vi
+        .spyOn(databaseManager, 'getDatabase')
+        .mockRejectedValue(new DamagedDatabaseError(['sync_metadata']));
+
+      const result = await table.getAllWithStatus();
+      spy.mockRestore();
+
+      expect(result.ok).toBe(false);
+      expect(databaseManager.getStatus().consecutiveFailures).toBe(0);
+    });
+
     it('should use GET_ALL_TIMEOUT_MS constant', async () => {
       // Verify the constant is imported and used (no hardcoded 20000).
       // Value raised 5s → 15s in a40154d7 to fix real IndexedDB timeouts;

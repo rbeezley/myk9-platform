@@ -118,7 +118,7 @@ export class ReplicatedTableQueryManager<T extends { id: string }> {
       return { ok: true, rows: result, error: null };
     } catch (error) {
       this.logger.error(`[${this.tableName}] ${label} failed:`, error);
-      databaseManager.recordFailure();
+      databaseManager.recordFailure(error);
       return { ok: false, rows: [], error };
     } finally {
       if (timeout !== undefined) clearTimeout(timeout);

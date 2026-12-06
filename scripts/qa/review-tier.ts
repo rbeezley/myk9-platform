@@ -247,6 +247,10 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { collectAssertionChanges, formatPreview } from './assertion-diff.ts';
+import {
+  collectDroppedLines,
+  formatPreview as formatDroppedLinesPreview,
+} from './function-dropped-lines.ts';
 import { exemptBaselineFilesViaGit } from './review-tier-exemptions.ts';
 
 /** Files changed against a base ref, for the CLI. */
@@ -363,5 +367,12 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     if (report) console.log(`\n${report}`);
   } catch {
     console.log('\nassertion-diff: could not read the test diff (not a gate input)');
+  }
+  // MYK9-2798: information for the reviewer only; never changes the tier or the exit code.
+  try {
+    const report = formatDroppedLinesPreview(collectDroppedLines(base));
+    if (report) console.log(`\n${report}`);
+  } catch {
+    console.log('\nfunction-dropped-lines: could not read the migrations (not a gate input)');
   }
 }

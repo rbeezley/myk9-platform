@@ -610,6 +610,28 @@ describe('ShowDetailsPage', () => {
     expect(screen.queryByTestId('monogram-landing')).toBeNull();
   });
 
+  it('keeps My Entries on a cold offline boot, where only the device-cached person id is known', () => {
+    // The people lookup behind `databaseUserId` is network-only; offline it never answers, but
+    // the cached pairing (`personId`) does. Keying ownership on the lookup alone dropped an
+    // exhibitor with a full replica onto the public landing (MYK9-2819).
+    mockAuthContext.userWithRoles = { scopes: [] };
+    mockDogs = [{ id: 'dog-1', ownerId: 'person-1' }];
+    mockShowEntries = [
+      {
+        id: 'entry-1',
+        show_id: 'show-1',
+        dog_id: 'dog-1',
+        class_id: 'class-1',
+        entry_status: 'confirmed',
+      },
+    ];
+
+    renderPage();
+
+    expect(screen.getByRole('tab', { name: /My Entries/ })).toHaveTextContent('1');
+    expect(screen.queryByTestId('monogram-landing')).toBeNull();
+  });
+
   it('keeps pulled or scratched owned entries visible as history without an active-entry CTA', () => {
     mockDogs = [{ id: 'dog-1', ownerId: 'person-1' }];
     mockShowEntries = [

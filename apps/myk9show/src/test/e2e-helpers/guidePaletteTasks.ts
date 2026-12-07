@@ -15,8 +15,8 @@ export const PALETTE_TASKS: readonly PaletteTask[] = [
   { task: 'Add entry', expects: /step 1 of 4/i },
   { task: 'Add trial', expects: /Add another trial to continue setting up this show/i },
   { task: 'Add classes', expects: /total classes configured across/i },
-  { task: 'Select classes', expects: /\d+ of \d+ done/i },
-  { task: 'Check-in desk', expects: /\d+ (person|people) here/i },
+  { task: 'Select classes', expects: /^Select every class in Trial/i },
+  { task: 'Check-in desk', expects: /^Back to entry forms$/i },
   { task: 'Self check-in', expects: /Control exhibitor self check-in by show, trial, or class/i },
   { task: 'Access codes', expects: /^Copy Admin code$/i },
   {
@@ -34,7 +34,16 @@ export const PALETTE_TASKS: readonly PaletteTask[] = [
   { task: 'Add club', expects: /^Brand color$/i },
 ];
 
-/** True when one of the recorded lines matches what the task's destination must show. */
-export function opensExpectedPanel(lines: readonly string[], expects: RegExp): boolean {
-  return lines.some(line => expects.test(line.trim()));
+/**
+ * True when one of the recorded lines matches what the task's destination must show, and none of
+ * the lines the page showed before the task was opened does. A text the page already carries
+ * proves nothing about a destination, so it can never pass this check.
+ */
+export function opensExpectedPanel(
+  lines: readonly string[],
+  expects: RegExp,
+  before: readonly string[] = []
+): boolean {
+  const matches = (all: readonly string[]) => all.some(line => expects.test(line.trim()));
+  return matches(lines) && !matches(before);
 }

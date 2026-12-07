@@ -89,7 +89,8 @@ test('records the text the secretary screens render', async ({ page }) => {
         .first()
         .click({ timeout: 5_000 });
       const lines = await capture(`palette: ${task}`, '[role="dialog"]');
-      if (!opensExpectedPanel(lines, expects)) {
+      const before = record.screens.find(r => r.screen === 'show-page')?.lines ?? [];
+      if (!opensExpectedPanel(lines, expects, before)) {
         skipped.push(`${task} (opened, but ${expects} is not on screen)`);
       }
     } catch {

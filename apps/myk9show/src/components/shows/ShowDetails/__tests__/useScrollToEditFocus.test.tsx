@@ -126,4 +126,44 @@ describe('useScrollToEditFocus inside a scroller (MYK9-2836, MYK9-2837)', () => 
     vi.advanceTimersByTime(200);
     expect(scroller.scrollTop).toBe(10);
   });
+
+  it('focuses a button target once, without scrolling, and still keeps it in view', () => {
+    const offset = { value: 900 };
+    const { scroller } = mountScroller(offset);
+    const button = document.createElement('button');
+    button.id = 'show-entry-period';
+    button.getBoundingClientRect = () =>
+      ({
+        top: offset.value - scroller.scrollTop,
+        bottom: offset.value - scroller.scrollTop + 40,
+        height: 40,
+      }) as DOMRect;
+    document.getElementById('show-entry-period')?.remove();
+    scroller.append(button);
+    const focus = vi.spyOn(button, 'focus');
+    renderHook(() => useScrollToEditFocus('entry-dates', 'basic', vi.fn()));
+
+    vi.advanceTimersByTime(200);
+    expect(focus).toHaveBeenCalledTimes(1);
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    expect(scroller.scrollTop).toBe(720);
+  });
+
+  it('removes every input listener it added, with the same capture option', () => {
+    const offset = { value: 900 };
+    mountScroller(offset);
+    const add = vi.spyOn(window, 'addEventListener');
+    const remove = vi.spyOn(window, 'removeEventListener');
+    const { unmount } = renderHook(() => useScrollToEditFocus('entry-dates', 'basic', vi.fn()));
+    vi.advanceTimersByTime(40);
+    unmount();
+
+    const added = add.mock.calls.filter(([type]) =>
+      ['wheel', 'touchstart', 'pointerdown', 'keydown'].includes(type)
+    );
+    expect(added).toHaveLength(4);
+    for (const [type, listener, options] of added) {
+      expect(remove).toHaveBeenCalledWith(type, listener, options);
+    }
+  });
 });

@@ -67,16 +67,22 @@ export function useScrollToEditFocus(
     let settled = 0;
     let handle = 0;
     let finished = false;
+    let focused = false;
+    const listenerOptions = { passive: true, capture: true } as const;
+    const removeListeners = () => {
+      for (const type of USER_INPUT_EVENTS)
+        window.removeEventListener(type, finish, listenerOptions);
+    };
 
     const finish = () => {
       if (finished) return;
       finished = true;
       cancelAnimationFrame(handle);
-      for (const type of USER_INPUT_EVENTS) window.removeEventListener(type, finish);
+      removeListeners();
       onDone();
     };
     for (const type of USER_INPUT_EVENTS) {
-      window.addEventListener(type, finish, { passive: true, capture: true });
+      window.addEventListener(type, finish, listenerOptions);
     }
 
     const step = () => {
@@ -90,6 +96,10 @@ export function useScrollToEditFocus(
         if (target.tagName === 'BUTTON') target.focus({ preventScroll: true });
         return finish();
       } else {
+        // A button (the Entry Period picker) takes keyboard focus once, without scrolling: the
+        // loop below owns the scroll position.
+        if (!focused && target.tagName === 'BUTTON') target.focus({ preventScroll: true });
+        focused = true;
         settled += 1;
         if (settled >= SETTLE_FRAMES) return finish();
       }
@@ -100,7 +110,7 @@ export function useScrollToEditFocus(
     return () => {
       finished = true;
       cancelAnimationFrame(handle);
-      for (const type of USER_INPUT_EVENTS) window.removeEventListener(type, finish);
+      removeListeners();
     };
     // onDone is a state clear; re-running on its identity would restart the search every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps

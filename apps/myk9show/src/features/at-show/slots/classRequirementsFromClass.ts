@@ -64,11 +64,7 @@ export function classRequirementsFromClass(
  * the scoresheet does; an area with none says "Not set" without hiding the others.
  */
 export function setMaxTimeText(cls: ReplicatedClass | null, perArea: boolean): string {
-  // A rulebook-fixed time governs every area over any older saved time (MYK9-2858).
-  const ruleFixed = cls ? ruleFixedSeconds(cls) : undefined;
-  const times = ruleFixed
-    ? [ruleFixed, ruleFixed, ruleFixed]
-    : [cls?.timeLimitSeconds, cls?.timeLimitArea2Seconds, cls?.timeLimitArea3Seconds];
+  const times = [cls?.timeLimitSeconds, cls?.timeLimitArea2Seconds, cls?.timeLimitArea3Seconds];
   const areas = perArea ? Math.min(3, Math.max(1, cls?.areaCount ?? 1)) : 1;
   const fixed = cls ? classMaxTimeSeconds(cls) : 0;
   const shown = times.slice(0, areas).map(t => t || times[0] || fixed || undefined);

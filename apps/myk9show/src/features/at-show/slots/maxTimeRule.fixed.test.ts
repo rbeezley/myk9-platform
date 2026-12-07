@@ -21,19 +21,6 @@ describe('hasRulebookFixedTime', () => {
     ).toBe(true);
   });
 
-  it('is true even when an older, different time is saved', () => {
-    expect(
-      hasRulebookFixedTime(
-        cls({
-          element: 'Container',
-          level: 'Novice',
-          timeLimitSeconds: 300,
-          timeLimitRule: { fixed: 180, forElement: 'Container', forLevel: 'Novice' },
-        })
-      )
-    ).toBe(true);
-  });
-
   it('is false for a judge-set range', () => {
     expect(
       hasRulebookFixedTime(

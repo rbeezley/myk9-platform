@@ -22,13 +22,12 @@ export function ruleFixedSeconds(cls: ReplicatedClass): number | undefined {
 }
 
 /**
- * The one max time a class runs with (MYK9-2362): the rule's fixed time (the rulebook decides, so
- * a time saved before the class changed level never overrides it; MYK9-2858), else the saved
- * time, else 0 (no limit; a range rule leaves it to the judge). The scoresheet timer, its notice, the
+ * The one max time a class runs with (MYK9-2362): the saved time, else the rule's fixed time,
+ * else 0 (no limit; a range rule leaves it to the judge). The scoresheet timer, its notice, the
  * Requirements card and the Show Desk header all read this.
  */
 export function classMaxTimeSeconds(cls: ReplicatedClass): number {
-  return ruleFixedSeconds(cls) || cls.timeLimitSeconds || 0;
+  return cls.timeLimitSeconds || ruleFixedSeconds(cls) || 0;
 }
 
 export function classScoringRules(cls: ReplicatedClass): ResolvedClassRules {

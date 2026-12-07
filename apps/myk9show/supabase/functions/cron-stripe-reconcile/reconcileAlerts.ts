@@ -1,6 +1,7 @@
 // What the operator reads for each difference the nightly Stripe check finds (MYK9-1957).
-// One alert per difference, keyed `stripe-reconcile-<kind>-<id>`, so a difference that lasts
-// several nights keeps one open row and sends one email (skipEmailOnDuplicate).
+// One alert row per difference, keyed `stripe-reconcile-<kind>-<id>`, so a difference that
+// lasts several nights keeps one open row. The night's new differences share one email
+// (MYK9-2850): differenceDigest.
 import { usd } from './compare.ts';
 import type { Difference, DifferenceSide } from './reconcileTypes.ts';
 
@@ -25,16 +26,31 @@ function sideLine(label: string, side: DifferenceSide | null): string {
   return `<li>${label}: <code>${escapeHtml(side.ref)}</code>, ${usd(side.amountCents)}${state}</li>`;
 }
 
+function differenceSubject(difference: Difference): string {
+  return `Stripe check: a ${KIND_LABEL[difference.kind]} does not match the app's records`;
+}
+
+function differenceBody(difference: Difference): string {
+  return (
+    `<p>${escapeHtml(difference.summary)}</p>` +
+    `<ul>${sideLine('Stripe', difference.stripe)}${sideLine('App', difference.app)}</ul>`
+  );
+}
+
+function footer(mode: string): string {
+  return (
+    `<p>Found by the nightly Stripe check (${escapeHtml(mode)} mode). Nothing was changed, ` +
+    'refunded or sent. Compare both records and correct the one that is wrong. Each ' +
+    'difference has its own alert on System Health; it stays open, with no further email, ' +
+    'while the difference remains. Closing an alert before the record is corrected brings ' +
+    'it back the next night.</p>'
+  );
+}
+
 export function differenceAlert(difference: Difference, mode: string) {
-  const label = KIND_LABEL[difference.kind];
   return {
-    subject: `Stripe check: a ${label} does not match the app's records`,
-    html:
-      `<p>${escapeHtml(difference.summary)}</p>` +
-      `<ul>${sideLine('Stripe', difference.stripe)}${sideLine('App', difference.app)}</ul>` +
-      `<p>Found by the nightly Stripe check (${escapeHtml(mode)} mode). Nothing was changed, ` +
-      'refunded or sent. Compare both records and correct the one that is wrong; the alert ' +
-      'stays open, with no further email, while the difference remains.</p>',
+    subject: differenceSubject(difference),
+    html: differenceBody(difference) + footer(mode),
     dedupeKey: `stripe-reconcile-${difference.kind}-${difference.id}`,
     detail: {
       kind: difference.kind,
@@ -44,6 +60,42 @@ export function differenceAlert(difference: Difference, mode: string) {
       app: difference.app,
       mode,
     },
+  };
+}
+
+/** A difference for the summary email; `saved` false when its alert row was not stored. */
+export interface DigestEntry {
+  difference: Difference;
+  saved: boolean;
+}
+
+const NOT_SAVED =
+  '<p><strong>This alert could not be saved, so it is not on System Health; this email ' +
+  'is its only record.</strong></p>';
+
+function entryBody({ difference, saved }: DigestEntry): string {
+  return differenceBody(difference) + (saved ? '' : NOT_SAVED);
+}
+
+/**
+ * One email for the night's new differences (MYK9-2850), listing every one. One difference
+ * reads as its own alert did; several are numbered under one subject.
+ */
+export function differenceDigest(entries: DigestEntry[], mode: string) {
+  if (entries.length === 0) return null;
+  if (entries.length === 1) {
+    const only = entries[0]!;
+    return {
+      subject: differenceSubject(only.difference),
+      html: entryBody(only) + footer(mode),
+    };
+  }
+  return {
+    subject: `Stripe check: ${entries.length} records differ from the app's records`,
+    html:
+      `<p>The nightly Stripe check found ${entries.length} new differences.</p>` +
+      `<ol>${entries.map(e => `<li>${entryBody(e)}</li>`).join('')}</ol>` +
+      footer(mode),
   };
 }
 

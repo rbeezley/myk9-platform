@@ -230,11 +230,24 @@ export interface GuideStats {
   renderedOnly: number;
 }
 
-/** The normalized lines of the rendered-text record, one per line (empty when there is none). */
-export function renderedCorpus(json: string): string {
-  const record = JSON.parse(json) as { screens?: { lines?: string[] }[] };
+/** The role whose screens confirm a guide's quotes: a page another role walked proves nothing about it. */
+export function guideRole(guideFile: string): string | undefined {
+  if (/secretary-guide\.md$/.test(guideFile)) return 'secretary';
+  if (/exhibitor-guide\.md$/.test(guideFile)) return 'exhibitor';
+  if (/club-admin-guide\.md$/.test(guideFile)) return 'club-admin';
+  if (/judge-steward-quickstart\.md$/.test(guideFile)) return 'judge';
+  return undefined;
+}
+
+/**
+ * The normalized lines of the rendered-text record, one per line (empty when there is none).
+ * With `role`, only that role's screens count.
+ */
+export function renderedCorpus(json: string, role?: string): string {
+  const record = JSON.parse(json) as { screens?: { role?: string; lines?: string[] }[] };
   const lines: string[] = [];
   for (const screen of record.screens ?? []) {
+    if (role !== undefined && screen.role !== role) continue;
     for (const line of screen.lines ?? []) {
       const n = normalize(line);
       if (n) lines.push(n);
@@ -310,7 +323,7 @@ export function runGuides(
   guideDir: string,
   sourceRoots: string[],
   allow: Allowlist,
-  rendered = ''
+  rendered: string | ((guideFile: string) => string) = ''
 ): GuideRun {
   const corpus = buildCorpus(sourceRoots);
   const findings: Finding[] = [];
@@ -321,7 +334,10 @@ export function runGuides(
     if (!/-guide\.md$|quickstart\.md$/.test(name)) continue;
     const full = join(guideDir, name);
     const stats: GuideStats = { unwalked: 0, renderedOnly: 0 };
-    findings.push(...checkGuide(full, readFileSync(full, 'utf8'), corpus, allow, rendered, stats));
+    const renderedForGuide = typeof rendered === 'function' ? rendered(name) : rendered;
+    findings.push(
+      ...checkGuide(full, readFileSync(full, 'utf8'), corpus, allow, renderedForGuide, stats)
+    );
     unwalked[`docs/user-guides/${name}`] = stats.unwalked;
     renderedOnly[`docs/user-guides/${name}`] = stats.renderedOnly;
   }
@@ -379,9 +395,12 @@ function main(): void {
   const allow = JSON.parse(
     readFileSync(join(root, 'scripts/qa/guide-ui-strings.allowlist.json'), 'utf8')
   ) as Allowlist;
-  const rendered = renderedCorpus(
-    readFileSync(join(root, 'docs/user-guides/rendered-text.json'), 'utf8')
-  );
+  const renderedJson = readFileSync(join(root, 'docs/user-guides/rendered-text.json'), 'utf8');
+  // Each guide is confirmed only by the screens its own role walked; a guide with no role gets none.
+  const rendered = (guideFile: string) => {
+    const role = guideRole(guideFile);
+    return role === undefined ? '' : renderedCorpus(renderedJson, role);
+  };
   const { findings, unwalked, renderedOnly } = runGuides(
     join(root, 'docs/user-guides'),
     repoSourceRoots(root),

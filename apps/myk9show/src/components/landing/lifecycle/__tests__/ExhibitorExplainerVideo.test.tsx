@@ -4,7 +4,7 @@ import { ExhibitorExplainerVideo } from '../ExhibitorExplainerVideo';
 
 describe('ExhibitorExplainerVideo', () => {
   // MYK9-2517 (owner, 2026-11-27): a show is not paperless, so the page never promises that.
-  it('shows the exhibitor heading and never says paperwork or paperless', () => {
+  it('shows the exhibitor heading and never says paperwork, paperless or waitlist', () => {
     const { container } = render(<ExhibitorExplainerVideo />);
     expect(
       screen.getByRole('heading', {
@@ -12,7 +12,13 @@ describe('ExhibitorExplainerVideo', () => {
         name: 'Enter, run and see your results from your phone.',
       })
     ).toBeInTheDocument();
-    expect(container.textContent).not.toMatch(/paperwork|paperless/i);
+    expect(container.textContent).not.toMatch(/paperwork|paperless|waitlist/i);
+  });
+
+  // Clubs can turn the waiting list off, so the page says "where a club offers one" (Codex, PR 5000).
+  it('keeps the waiting list conditional', () => {
+    const { container } = render(<ExhibitorExplainerVideo />);
+    expect(container.textContent).toMatch(/Where a club offers one, you can join a waiting list/);
   });
 
   it('downloads nothing until play, and ships captions', () => {

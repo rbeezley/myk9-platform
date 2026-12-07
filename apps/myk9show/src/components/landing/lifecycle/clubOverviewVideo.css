@@ -86,7 +86,8 @@
   .landing-v2 .lc-video-frame {
     min-width: 0;
   }
-  .landing-v2 .lc-video-inner:has(iframe) {
+  .landing-v2 .lc-video-inner:has(iframe),
+  .landing-v2 .lc-video-inner:has(video) {
     grid-template-columns: minmax(0, 1fr);
   }
   .landing-v2 .lc-video-copy h2 {
@@ -104,6 +105,7 @@
     min-height: 44px;
   }
 }
+/* A native video is the whole point of its section, so it gets the same full width as the player. */
 .landing-v2 .lc-video-frame video {
   display: block;
   width: 100%;

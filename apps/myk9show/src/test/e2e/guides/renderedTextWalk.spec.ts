@@ -22,12 +22,38 @@ import {
 
 const ROLE = 'secretary';
 
+/**
+ * The tasks in the Actions and search palette (Ctrl K) a secretary opens from the show page. Each
+ * is opened and closed again, never submitted. A task that opens a page instead of a panel is
+ * recorded all the same; the walk returns to the show page before the next one.
+ */
+const PALETTE_TASKS = [
+  'Edit show',
+  'Add entry',
+  'Add trial',
+  'Add classes',
+  'Select classes',
+  'Check-in desk',
+  'Self check-in',
+  'Access codes',
+  'Message exhibitors',
+  'Email delivery',
+  'Lunch orders',
+  'Judge supplies',
+  'Tasks and notes',
+  'Incident log',
+  'Add show',
+  'Add dog',
+  'Add person',
+  'Add club',
+];
+
 test.skip(
   process.env.MYK9_PLAYWRIGHT_REGRESSION_ENABLED !== 'true',
   'Needs the seeded Heartland show (isolated target only)'
 );
 
-test.setTimeout(240_000);
+test.setTimeout(480_000);
 
 async function settle(page: Page) {
   await page.waitForLoadState('networkidle').catch(() => undefined);
@@ -40,9 +66,13 @@ test('records the text the secretary screens render', async ({ page }) => {
   await signInAsSecretary(page, '/', { reuseSession: false });
 
   let record: RenderedTextRecord = { version: 1, screens: [] };
-  const capture = async (screen: string) => {
+  const capture = async (screen: string, scope?: string) => {
     await settle(page);
-    record = upsertScreen(record, { screen, role: ROLE, lines: await readScreenLines(page) });
+    record = upsertScreen(record, {
+      screen,
+      role: ROLE,
+      lines: await readScreenLines(page, scope),
+    });
   };
 
   await page.goto('/secretary');
@@ -62,6 +92,39 @@ test('records the text the secretary screens render', async ({ page }) => {
       .trim();
     await tab.click();
     await capture(`show-tab: ${name || index}`);
+  }
+
+  // The palette itself, then each task it lists.
+  const openPalette = async () => {
+    await page.goto(`/shows/${LIVE_SECRETARY_SHOW_ID}`);
+    await settle(page);
+    await page
+      .getByRole('button', { name: /actions and search/i })
+      .first()
+      .click();
+    await page.getByPlaceholder(/search dogs, people, shows, clubs/i).waitFor();
+  };
+  await openPalette();
+  await capture('palette', '[role="dialog"]');
+  const skipped: string[] = [];
+  for (const task of PALETTE_TASKS) {
+    try {
+      await openPalette();
+      await page
+        .getByRole('dialog')
+        .getByText(task, { exact: true })
+        .first()
+        .click({ timeout: 5_000 });
+      await capture(`palette: ${task}`, '[role="dialog"]');
+    } catch {
+      skipped.push(task);
+    }
+  }
+  if (skipped.length > 0) {
+    test
+      .info()
+      .annotations.push({ type: 'skipped palette tasks', description: skipped.join(', ') });
+    console.log(`Palette tasks not recorded: ${skipped.join(', ')}`);
   }
 
   const out = process.env.GUIDE_TEXT_OUT;

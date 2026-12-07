@@ -170,6 +170,33 @@ describe('WaitlistSpotChoice', () => {
     expect(screen.getByText('This show is closed.')).toBeInTheDocument();
   });
 
+  it('blocks Send offer when the connection drops on the confirmation step, then sends once after reconnect', async () => {
+    const view = renderCard();
+    await userEvent.click(screen.getByRole('button', { name: 'Offer to Biscuit' }));
+    mocks.online = false;
+    view.again({});
+    expect(screen.getByRole('button', { name: 'Send offer' })).toBeDisabled();
+    expect(screen.getByText(/You're offline\. Offers need a connection\./)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Send offer' }));
+    expect(mocks.offer).not.toHaveBeenCalled();
+    mocks.online = true;
+    view.again({});
+    await userEvent.click(screen.getByRole('button', { name: 'Send offer' }));
+    expect(mocks.offer).toHaveBeenCalledTimes(1);
+  });
+
+  it('blocks Send offer when the show closes on the confirmation step, and Cancel still works', async () => {
+    const view = renderCard();
+    await userEvent.click(screen.getByRole('button', { name: 'Offer to Biscuit' }));
+    view.again({ closedBlock: 'This show is closed.' });
+    expect(screen.getByRole('button', { name: 'Send offer' })).toBeDisabled();
+    expect(screen.getByText(/This show is closed\./)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByRole('button', { name: 'Offer to Biscuit' })).toBeInTheDocument();
+    expect(mocks.offer).not.toHaveBeenCalled();
+  });
+
   it('Not now puts the question away, but a different dog in line asks again', async () => {
     const view = renderCard();
     await userEvent.click(screen.getByRole('button', { name: 'Not now' }));

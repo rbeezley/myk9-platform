@@ -1,14 +1,16 @@
 import { useState } from 'react';
-import { useLocation, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 
 /**
  * Whether the scheduled-email settings panel is open. The deep links (`?section=scheduled`,
  * and the `#scheduled-emails` recovery link) open it; the secretary's own open and close wins
- * until a deep link arrives again. Closing drops `?section=scheduled`, so a refresh stays closed.
+ * until a deep link arrives again. Closing drops `?section=scheduled` and the hash, and keeps the secretary on Email delivery, so a
+ * refresh stays closed and the same link opens it again.
  */
 export function useScheduledEmailsOpen(): [boolean, (open: boolean) => void] {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const { hash } = useLocation();
+  const [searchParams] = useSearchParams();
+  const { pathname, hash } = useLocation();
+  const navigate = useNavigate();
   const deepLink = searchParams.get('section') === 'scheduled' || hash === '#scheduled-emails';
   const [manual, setManual] = useState<boolean | null>(null);
   const [sawDeepLink, setSawDeepLink] = useState(deepLink);
@@ -21,15 +23,11 @@ export function useScheduledEmailsOpen(): [boolean, (open: boolean) => void] {
 
   function setOpen(open: boolean) {
     setManual(open);
-    if (!open && searchParams.get('section') === 'scheduled') {
-      setSearchParams(
-        prev => {
-          const next = new URLSearchParams(prev);
-          next.delete('section');
-          return next;
-        },
-        { replace: true }
-      );
+    if (!open && deepLink) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('section');
+      next.set('view', 'email');
+      navigate({ pathname, search: `?${next.toString()}`, hash: '' }, { replace: true });
     }
   }
 

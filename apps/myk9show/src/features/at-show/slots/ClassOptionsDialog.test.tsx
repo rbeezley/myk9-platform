@@ -242,12 +242,12 @@ describe('ClassOptionsDialog (MYK9-1502)', () => {
       { id: 'a', isScored: true, resultStatus: 'qualified', searchTimeSeconds: 60 },
     ];
     const { rerender } = render(
-      <ClassStatisticsDialog classId="c1" className="One" onClose={vi.fn()} />
+      <ClassStatisticsDialog classIds={['c1']} className="One" onClose={vi.fn()} />
     );
     const stat = (label: string) => screen.getByText(label).closest('div')!;
     await waitFor(() => expect(stat('Entries')).toHaveTextContent('1'));
     replica.hold = true;
-    rerender(<ClassStatisticsDialog classId="c2" className="Two" onClose={vi.fn()} />);
+    rerender(<ClassStatisticsDialog classIds={['c2']} className="Two" onClose={vi.fn()} />);
     expect(await screen.findByText('Loading statistics…')).toBeInTheDocument();
     expect(screen.queryByText('Fastest time')).not.toBeInTheDocument();
   });

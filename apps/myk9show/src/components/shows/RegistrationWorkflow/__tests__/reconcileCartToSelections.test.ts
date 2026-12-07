@@ -96,3 +96,12 @@ describe('reconcileCartToSelections', () => {
     expect(result?.[0].trialId).toBe('');
   });
 });
+
+describe('reconcileCartToSelections with selected dogs (MYK9-2860)', () => {
+  it('does not bring back held-cart rows of a dog taken off Step 1', () => {
+    const cartItems = [makeCartItem('doire', 'c1', 't1'), makeCartItem('zuzu', 'c1', 't1')];
+    const result = reconcileCartToSelections(cartItems, [], new Set(['zuzu']));
+    expect(result?.map(s => s.dogId)).toEqual(['zuzu']);
+    expect(reconcileCartToSelections(cartItems.slice(0, 1), [], new Set(['zuzu']))).toBeNull();
+  });
+});

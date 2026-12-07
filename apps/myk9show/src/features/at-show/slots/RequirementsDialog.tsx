@@ -23,6 +23,7 @@ import { useLiveClasses } from '../useLiveClasses';
 import { handleOpenChange } from './dialogHelpers';
 import { ClassRequirementsContent } from './ClassRequirementsContent';
 import { useClassRegistryId } from './useClassRegistryId';
+import { differingSectionTimes } from './pairedMaxTime';
 
 export const ClassRequirementsDialog: React.FC<
   ClassRequirementsDialogProps & {
@@ -32,6 +33,8 @@ export const ClassRequirementsDialog: React.FC<
     showEntryCount?: boolean | undefined;
     /** My Shows: no Ringside lookup tells it, so per-area times follow the class's own area count. */
     perAreaFromClass?: boolean | undefined;
+    /** A combined A & B card's other section: its saved time is shown when it differs. */
+    pairedClassId?: string | undefined;
   }
 > = ({
   isOpen,
@@ -41,10 +44,15 @@ export const ClassRequirementsDialog: React.FC<
   timeZone,
   showEntryCount = true,
   perAreaFromClass = false,
+  pairedClassId,
 }) => {
   // Live: a max time saved on another device shows without reopening.
   const live = useLiveClasses(classData.id ? [classData.id] : [], isOpen);
   const cls = live?.[0] ?? null;
+  const pairLive = useLiveClasses(
+    classData.id && pairedClassId ? [classData.id, pairedClassId] : [],
+    isOpen
+  );
   const registry = useClassRegistryId(cls?.trialId, classData.registry, isOpen);
   if (!isOpen) return null;
   const subtitle = [
@@ -57,6 +65,11 @@ export const ClassRequirementsDialog: React.FC<
     .join(' · ');
   // A finished read that found no class (or a list with no single class) is not
   // loading: say so, and keep Set Max Time reachable.
+  const sectionTimes = differingSectionTimes(
+    cls,
+    pairLive?.find(row => row.id === pairedClassId) ?? null,
+    classData.per_area_times ?? (perAreaFromClass ? (cls?.areaCount ?? 1) > 1 : false)
+  );
   const loading = !!classData.id && live === null;
 
   return (
@@ -69,6 +82,11 @@ export const ClassRequirementsDialog: React.FC<
           </DialogTitle>
         </DialogHeader>
         {subtitle && <p>{subtitle}</p>}
+        {sectionTimes && (
+          <p role="status" className="text-sm font-medium text-warning">
+            The sections have different max times: {sectionTimes}
+          </p>
+        )}
         <ClassRequirementsContent
           cls={cls}
           loading={loading}

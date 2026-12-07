@@ -40,8 +40,10 @@ export function upsertScreen(record: RenderedTextRecord, next: ScreenText): Rend
 }
 
 /** Visible text and names on the current page, for the walk to hand to `upsertScreen`. */
-export async function readScreenLines(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
+export async function readScreenLines(page: Page, scope?: string): Promise<string[]> {
+  return page.evaluate(selector => {
+    // With a scope (a dialog or sheet that is open) only its text counts, not the page behind it.
+    const root = (selector ? document.querySelector(selector) : null) ?? document.body;
     const out: string[] = [];
     const visible = (el: Element) => {
       const rect = (el as HTMLElement).getBoundingClientRect();
@@ -56,7 +58,7 @@ export async function readScreenLines(page: Page): Promise<string[]> {
     // A phrase is the text of the smallest element whose children are all inline (a label with a
     // bold number in it stays whole). Single text nodes would split "5 classes assigned".
     const inlineLevel = (el: Element) => getComputedStyle(el).display.startsWith('inline');
-    for (const el of document.body.querySelectorAll('*')) {
+    for (const el of root.querySelectorAll('*')) {
       if (/^(SCRIPT|STYLE|NOSCRIPT|SVG)$/i.test(el.tagName) || !visible(el)) continue;
       if (![...el.children].every(inlineLevel)) {
         // Mixed block children: text sitting directly in this element is still a phrase.
@@ -67,7 +69,7 @@ export async function readScreenLines(page: Page): Promise<string[]> {
       }
       out.push(el.textContent ?? '');
     }
-    for (const el of document.body.querySelectorAll('[aria-label],[title],[placeholder],[alt]')) {
+    for (const el of root.querySelectorAll('[aria-label],[title],[placeholder],[alt]')) {
       if (!visible(el)) continue;
       for (const attr of ['aria-label', 'title', 'placeholder', 'alt']) {
         const value = el.getAttribute(attr);
@@ -75,7 +77,7 @@ export async function readScreenLines(page: Page): Promise<string[]> {
       }
     }
     return out;
-  });
+  }, scope ?? null);
 }
 
 /**

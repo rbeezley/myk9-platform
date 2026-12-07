@@ -80,6 +80,10 @@ import { persistNoSubscription } from './noSubscription.ts';
 import { syncConnectAccount, type ConnectAccountState } from './connectAccountSync.ts';
 import { syncSubscription, type StripeSubscriptionState } from './subscriptionSync.ts';
 import {
+  queueDuplicateSubscriptions,
+  type DuplicateLookupStripe,
+} from './duplicateSubscription.ts';
+import {
   loadPaymentReconciliationEntries as loadPaymentReconciliationEntriesFrom,
   PAYMENT_RECONCILIATION_ENTRY_COLUMNS,
   type PaymentReconciliationEntry,
@@ -3136,7 +3140,20 @@ async function handleSubscriptionCheckoutCompleted(session: Stripe.Checkout.Sess
       ? session.subscription
       : (session.subscription as { id?: string } | null)?.id;
 
-  await syncSubscriptionFromStripe(customerId, subscriptionId ?? undefined, session.livemode);
+  const synced = await syncSubscriptionFromStripe(
+    customerId,
+    subscriptionId ?? undefined,
+    session.livemode
+  );
+  // MYK9-2497: a second live subscription is queued for a refund approval.
+  if (synced.kind === 'synced') {
+    const lookup = stripe as unknown as DuplicateLookupStripe;
+    await queueDuplicateSubscriptions(
+      { stripe: lookup, queue: refundQueueDeps },
+      customerId,
+      session
+    );
+  }
 }
 
 /**
@@ -3191,7 +3208,7 @@ async function syncSubscriptionFromStripe(
   knownSubscriptionId: string | undefined,
   livemode: boolean
 ) {
-  await syncSubscription(
+  return await syncSubscription(
     {
       keyLivemode: stripeLivemode,
       loadCustomer: async (customerId, mode) =>

@@ -1095,6 +1095,7 @@ const waitingRefund: RefundRequest = {
   showId: 's1',
   cartId: 'cart-1',
   paymentLinkId: null,
+  subscriptionId: null,
 };
 
 const waitingPayoutRow: LedgerRow = {

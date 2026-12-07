@@ -55,6 +55,7 @@ function request(overrides: Partial<RefundRequest> = {}): RefundRequest {
     showId: 'show-1',
     cartId: 'cart-1',
     paymentLinkId: null,
+    subscriptionId: null,
     ...overrides,
   };
 }
@@ -108,6 +109,34 @@ describe('RefundRequestsSection', () => {
     render(<RefundRequestsSection />);
     expect(screen.getByText(/Couldn.t load refunds/)).toBeInTheDocument();
     expect(screen.queryByText(/Nothing is waiting/)).not.toBeInTheDocument();
+  });
+
+  it('a duplicate subscription names the subscription and says to cancel it too (MYK9-2497)', () => {
+    withData([
+      request({
+        kind: 'duplicate_subscription',
+        reason: 'duplicate_subscription',
+        showId: null,
+        cartId: null,
+        subscriptionId: 'sub_dup',
+      }),
+    ]);
+    render(<RefundRequestsSection />);
+    const row = screen.getByTestId('waiting-refund');
+    expect(within(row).getByText('myK9 Premium, not a show entry')).toBeInTheDocument();
+    expect(within(row).getByText('sub_dup')).toBeInTheDocument();
+    expect(
+      within(row).getByText(
+        'Also cancel subscription sub_dup in the Stripe dashboard, with no prorated refund or credit, or it bills again at renewal. Approving the refund does not cancel it.'
+      )
+    ).toBeInTheDocument();
+    expect(within(row).queryByText(/not on record/)).not.toBeInTheDocument();
+  });
+
+  it('no other kind shows a follow-up line', () => {
+    withData([request()]);
+    render(<RefundRequestsSection />);
+    expect(screen.queryByText(/Also cancel subscription/)).not.toBeInTheDocument();
   });
 
   it('names the club, show, exhibitor and amount of a cart refund, with the reason in plain words', () => {

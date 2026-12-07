@@ -323,6 +323,7 @@ const launchCriticalSqlTests = [
   'myk9_2559_person_sign_in_status_test.sql',
   'myk9_1957_stripe_nightly_reconcile_test.sql',
   'myk9_2432_result_submission_withdraw_test.sql',
+  'myk9_2497_duplicate_subscription_refund_test.sql',
   'golden_replay_trial_27835_test.sql',
   'myk9_2291_club_template_asca_facts_test.sql',
   'myk9_2292_judge_affiliation_test.sql',

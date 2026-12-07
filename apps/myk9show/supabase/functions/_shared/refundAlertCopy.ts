@@ -297,6 +297,73 @@ export function instructsManualRefund(text: string): boolean {
     );
 }
 
+/** The two subscriptions of a customer who holds a duplicate (MYK9-2497). */
+export interface DuplicateSubscriptionIds {
+  customerId: string;
+  /** The newer live subscription: the one to refund and cancel. */
+  duplicateSubscriptionId: string;
+  /** The oldest live subscription: the one the customer keeps. */
+  keptSubscriptionId: string;
+}
+
+/**
+ * The summary of a duplicate whose refund IS queued: cancelling is safe now,
+ * because the request already records what is owed.
+ */
+export function duplicateSubscriptionQueuedSummary(ids: DuplicateSubscriptionIds): string {
+  return `Customer <code>${ids.customerId}</code> holds two live premium subscriptions. Keep <code>${ids.keptSubscriptionId}</code>. Cancel the newer one, <code>${ids.duplicateSubscriptionId}</code>, in the Stripe dashboard now, or it bills again at renewal. Cancel it immediately with no prorated refund or credit: the approval below returns its first invoice, and a credit from the cancel would pay it twice. Its first invoice is queued for a refund below.`;
+}
+
+/**
+ * The cancel step in plain text, stored on the alert's detail so System Health
+ * shows it, not only the email (Codex round 1 on #4959). System Health cuts
+ * each prose value at 240 characters (alertDetailPlain.ts), so this stays one
+ * short value of its own, never joined to another sentence (Codex round 2).
+ */
+export function duplicateSubscriptionCancelText(ids: DuplicateSubscriptionIds): string {
+  return `Cancel ${ids.duplicateSubscriptionId} in the Stripe dashboard with no prorated refund or credit, or it bills again at renewal. Keep ${ids.keptSubscriptionId}.`;
+}
+
+/**
+ * Why a duplicate's refund was not queued. nothing_charged: its first invoice
+ * was paid at $0 (a trial). missing_charge: its checkout session, invoice,
+ * payment intent or paid amount could not be found. other_request: another
+ * open request already holds its session or payment intent.
+ */
+export type DuplicateNotQueuedReason = 'nothing_charged' | 'missing_charge' | 'other_request';
+
+/** A duplicate subscription whose refund the webhook could not queue. */
+export function duplicateSubscriptionNotQueuedAlert(
+  input: DuplicateSubscriptionIds & {
+    reason: DuplicateNotQueuedReason;
+    sessionId: string | null;
+    paymentIntentId: string | null;
+  }
+): AlertCopy {
+  const summary = `Customer <code>${input.customerId}</code> holds two live premium subscriptions. Keep <code>${input.keptSubscriptionId}</code>; the newer one, <code>${input.duplicateSubscriptionId}</code>, is the duplicate.`;
+  const queueByHand = `queue it with <code>queue_duplicate_subscription_refund</code> (service role: subscription, checkout session, payment intent, amount) so it appears under ${REFUND_APPROVAL_PLACE_HTML}, then approve it there.`;
+  const ids = `(session <code>${input.sessionId ?? 'unknown'}</code>, payment intent <code>${input.paymentIntentId ?? 'unknown'}</code>)`;
+  if (input.reason === 'nothing_charged') {
+    return {
+      title: 'Duplicate subscription: nothing charged yet, cancel it',
+      html: `<p>${summary}</p>
+     <p>Its first invoice charged nothing (a trial), so there is no refund to queue. Cancel
+     it in the Stripe dashboard now, before it bills. If it was already charged, ${queueByHand}</p>`,
+    };
+  }
+  const why =
+    input.reason === 'other_request'
+      ? `Another open refund request already holds its first payment ${ids}, so no second one was queued. Check ${REFUND_APPROVAL_PLACE_HTML} for it.`
+      : `Its first charge could not be found ${ids}, so nothing was queued. Find its first paid invoice in Stripe and ${queueByHand}`;
+  return {
+    title: 'Duplicate subscription: refund not queued',
+    html: `<p>${summary}</p>
+     <p>${why}</p>
+     <p>Cancel the duplicate once its refund is queued, or it bills again at renewal, with
+     no prorated refund or credit. ${DO_NOT_REFUND_IN_DASHBOARD}</p>`,
+  };
+}
+
 /**
  * The declared list the copy sweep test runs: every builder above, with
  * sample input. Adding a builder without listing it here fails that test.
@@ -362,5 +429,14 @@ export const REFUND_ALERT_BUILDERS: Record<string, () => AlertCopy> = {
       sessionId: 'cs_1',
       invalidCartItemIds: ['ci-1'],
       reason: 'missing_payment_intent',
+    }),
+  duplicateSubscriptionNotQueuedAlert: () =>
+    duplicateSubscriptionNotQueuedAlert({
+      customerId: 'cus_1',
+      duplicateSubscriptionId: 'sub_new',
+      keptSubscriptionId: 'sub_old',
+      reason: 'missing_charge',
+      sessionId: null,
+      paymentIntentId: null,
     }),
 };

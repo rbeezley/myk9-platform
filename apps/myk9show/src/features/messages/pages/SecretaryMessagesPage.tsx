@@ -13,7 +13,8 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { EmptyState } from '@/components/common/EmptyState';
 import { MessageSquare } from 'lucide-react';
-import { ScheduledLifecycleEmailsPanel } from '@/features/lifecycle-emails';
+import { useScheduledEmailsOpen } from '@/features/messages/useScheduledEmailsOpen';
+import { ScheduledEmailsSheet } from '@/features/messages/components/ScheduledEmailsSheet';
 import { EmailDeliveryHistory } from '@/features/email-delivery-history';
 import { ListFilterBar, ListResultLine, ListViewTabs } from '@/components/list-toolkit';
 import type { ListFilterField, ListView } from '@/components/list-toolkit';
@@ -24,8 +25,10 @@ export default function SecretaryMessagesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const showIdParam = searchParams.get('showId');
   const sectionParam = searchParams.get('section');
+  const [scheduledOpen, setScheduledOpen] = useScheduledEmailsOpen();
   const threadIdParam = searchParams.get('threadId');
-  const isEmailView = searchParams.get('view') === 'email';
+  // The Scheduled link in the show composer carries only ?section=scheduled: it lands on Email delivery.
+  const isEmailView = searchParams.get('view') === 'email' || sectionParam === 'scheduled';
   const filterShowId = showIdParam ?? ALL_SHOWS;
 
   const { user } = useAuth();
@@ -116,12 +119,6 @@ export default function SecretaryMessagesPage() {
     messagesEndRef.current?.scrollIntoView?.({ behavior: 'smooth' });
   }, [activeMessages.length]);
 
-  useEffect(() => {
-    if (sectionParam !== 'scheduled') return;
-    const section = document.getElementById('scheduled-emails');
-    section?.scrollIntoView({ block: 'start' });
-  }, [sectionParam, selectedShowId]);
-
   function handleFilterChange(next: string) {
     const params = new URLSearchParams(searchParams);
     if (next === ALL_SHOWS) params.delete('showId');
@@ -148,6 +145,7 @@ export default function SecretaryMessagesPage() {
         const next = new URLSearchParams(prev);
         if (nextView === 'email') next.set('view', 'email');
         else next.delete('view');
+        next.delete('section');
         next.delete('threadId');
         return next;
       },
@@ -245,7 +243,13 @@ export default function SecretaryMessagesPage() {
         {isEmailView ? (
           <div className="flex-1 space-y-4 overflow-y-auto p-4 md:p-6">
             {selectedShowId ? (
-              <ScheduledLifecycleEmailsPanel showId={selectedShowId} />
+              <div className="flex justify-end">
+                <ScheduledEmailsSheet
+                  showId={selectedShowId}
+                  open={scheduledOpen}
+                  onOpenChange={setScheduledOpen}
+                />
+              </div>
             ) : (
               <p className="text-sm text-muted-foreground">
                 Choose a show to see its scheduled emails

@@ -308,6 +308,25 @@ describe('SecretaryMessagesPage — filtered mode', () => {
     expect(screen.queryByText('Choose a show to see its scheduled emails')).not.toBeInTheDocument();
   });
 
+  it('Email delivery keeps the scheduled settings in a slide-out panel, closed until asked', async () => {
+    renderAtUrl('/secretary/messages?showId=show-1&view=email');
+    expect(screen.queryByRole('heading', { name: 'Scheduled emails' })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Scheduled email settings' }));
+    expect(await screen.findByRole('heading', { name: 'Scheduled emails' })).toBeInTheDocument();
+  });
+
+  it('the ?section=scheduled link opens Email delivery with the panel open', async () => {
+    renderAtUrl('/secretary/messages?showId=show-1&section=scheduled');
+    expect(await screen.findByRole('heading', { name: 'Scheduled emails' })).toBeInTheDocument();
+    expect(screen.getByTestId('email-delivery-history')).toBeInTheDocument();
+  });
+
+  it('the #scheduled-emails recovery link opens the panel', async () => {
+    renderAtUrl('/secretary/messages?showId=show-1&view=email#scheduled-emails');
+    expect(await screen.findByRole('heading', { name: 'Scheduled emails' })).toBeInTheDocument();
+  });
+
   it('search narrows the thread list by participant name', async () => {
     renderAtUrl('/secretary/messages');
     await userEvent.type(screen.getByPlaceholderText('Search conversations...'), 'Bob');

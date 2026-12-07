@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, renderHook, screen } from '@testing-library/react';
 import { useDefaultLayout } from 'react-resizable-panels';
 import { MasterDetailLayout } from '../MasterDetailLayout';
@@ -86,5 +86,36 @@ describe('readSavedListPercent', () => {
       JSON.stringify({ list: 'wide' })
     );
     expect(readSavedListPercent('shows')).toBeNull();
+  });
+});
+
+describe('MasterDetailLayout height', () => {
+  it('fills from its own top edge to the bottom of the viewport', () => {
+    mockViewportWidth(1600);
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 900 });
+    const rect = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockReturnValue({ top: 200 } as DOMRect);
+    renderLayout(<Detail />);
+    // 900 viewport - 200 top - 16 bottom gap
+    expect(screen.getByTestId('master-detail-layout')).toHaveStyle({ height: '684px' });
+    rect.mockRestore();
+  });
+
+  it('keeps a caller-supplied height class and sets no inline height', () => {
+    mockViewportWidth(1600);
+    render(
+      <MasterDetailLayout
+        id="test"
+        listLabel="Test list"
+        detailLabel="Test detail"
+        list={<p>the list</p>}
+        detail={<Detail />}
+        heightClassName="h-[20rem]"
+      />
+    );
+    const el = screen.getByTestId('master-detail-layout');
+    expect(el).toHaveClass('h-[20rem]');
+    expect(el.style.height).toBe('');
   });
 });

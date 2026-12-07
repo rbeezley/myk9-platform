@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useDefaultLayout } from 'react-resizable-panels';
 
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -19,7 +19,43 @@ export interface MasterDetailListSize {
 }
 
 const DEFAULT_LIST_SIZE: MasterDetailListSize = { default: '38%', min: '26%', max: '55%' };
-const DEFAULT_SPLIT_HEIGHT = 'h-[calc(100dvh-14rem)] min-h-[32rem]';
+/** Floor so a short window still leaves a usable split (matches the old fixed `min-h-[32rem]`). */
+const MIN_SPLIT_HEIGHT_PX = 512;
+/** Page bottom padding left under the split, so it stops at the page edge instead of the glass. */
+const BOTTOM_GAP_PX = 16;
+
+/**
+ * Height that runs from the split's own top edge to the bottom of the viewport. Measured, because
+ * what sits above it (page title, toolbar, banners) differs per route; a fixed `calc(100dvh - Nrem)`
+ * is right for one header and leaves a blank band for any other (MYK9-2867).
+ */
+function useFillViewportHeight(enabled: boolean) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState<number | undefined>(undefined);
+  useLayoutEffect(() => {
+    if (!enabled) return;
+    const measure = () => {
+      const el = ref.current;
+      if (!el) return;
+      const top = el.getBoundingClientRect().top;
+      const viewport = window.visualViewport?.height ?? window.innerHeight;
+      const next = Math.max(MIN_SPLIT_HEIGHT_PX, Math.round(viewport - top - BOTTOM_GAP_PX));
+      setHeight(prev => (prev === next ? prev : next));
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    // Content above the split can change height (filters wrap, banners appear) without a resize.
+    const above = ref.current?.parentElement;
+    const observer =
+      above && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    if (above) observer?.observe(above);
+    return () => {
+      window.removeEventListener('resize', measure);
+      observer?.disconnect();
+    };
+  }, [enabled]);
+  return { ref, height };
+}
 
 interface MasterDetailLayoutProps {
   /** Unique per entity; the dragged pane sizes are remembered under it. */
@@ -33,7 +69,7 @@ interface MasterDetailLayoutProps {
   listLabel: string;
   detailLabel: string;
   listSize?: MasterDetailListSize;
-  /** Height of the split; each pane scrolls on its own inside it. */
+  /** Fixed height of the split; each pane scrolls on its own inside it. Omit to fill the viewport. */
   heightClassName?: string;
   /**
    * Fold the list away and give the detail the whole width. The detail stays in the same tree
@@ -57,7 +93,7 @@ export function MasterDetailLayout({
   listLabel,
   detailLabel,
   listSize = DEFAULT_LIST_SIZE,
-  heightClassName = DEFAULT_SPLIT_HEIGHT,
+  heightClassName,
   listHidden = false,
 }: MasterDetailLayoutProps) {
   const isWide = useMediaQuery(MASTER_DETAIL_QUERY);
@@ -66,6 +102,8 @@ export function MasterDetailLayout({
     panelIds: listHidden ? DETAIL_ONLY_IDS : LIST_PANEL_IDS,
     storage: layoutStorage,
   });
+
+  const fill = useFillViewportHeight(!heightClassName && Boolean(detail) && isWide);
 
   if (!detail) {
     return (
@@ -82,7 +120,12 @@ export function MasterDetailLayout({
     // height lives on this wrapper. Each pane then scrolls on its own inside it.
     // Position the scrollers so absolute children (including sr-only labels) stay contained
     // instead of extending the document and letting the whole workspace scroll out of view.
-    <div className={heightClassName} data-testid="master-detail-layout">
+    <div
+      ref={fill.ref}
+      className={heightClassName ?? 'min-h-[32rem]'}
+      style={heightClassName || fill.height === undefined ? undefined : { height: fill.height }}
+      data-testid="master-detail-layout"
+    >
       <ResizablePanelGroup orientation="horizontal" {...defaultLayout}>
         {/* Fixed slots (false when folded), so the detail panel keeps its position. */}
         {!listHidden && (

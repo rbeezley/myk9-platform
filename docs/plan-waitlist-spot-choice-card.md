@@ -45,4 +45,4 @@ and "Open waitlist" stays.
   server refusal thrown, warnings when the link or message fails.
 - `WaitlistSpotChoice`: ask, confirm line, show's own window, mail-in, send, sent line after the spot
   leaves, failure and the database's own refusal, offline, closed show, Not now, several classes.
-- Not done here: a Playwright walk of the Show Desk card (needs a seeded show with a spot open).
+- Playwright walk of the Show Desk card: `secretary/waitlistSpotChoiceCard.spec.ts` (MYK9-2844).

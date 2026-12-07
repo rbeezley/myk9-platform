@@ -205,6 +205,30 @@ describe('cartStore.removeDogLines (MYK9-2862)', () => {
     expect(dogsShown()).toEqual([]);
   });
 
+  it('two dogs unticked while an add is pending both finish, and checkout unblocks', async () => {
+    seed([row('a1', 'ace', 'c1'), row('b1', 'bree', 'c1'), row('c1', 'cody', 'c1')]);
+    const adding = useCartStore
+      .getState()
+      .addItem({ dogId: 'ace', classId: 'c2', entryFeeCents: 3000 });
+    const insert = await take('entry_cart_items', 'insert');
+
+    const first = useCartStore.getState().removeDogLines(['ace']);
+    const second = useCartStore.getState().removeDogLines(['bree']);
+    await flush();
+    expect(held.filter(c => c.op === 'delete')).toEqual([]);
+
+    insert.release();
+    (await take('entry_cart_items', 'delete', 0)).release();
+    (await take('entry_cart_items', 'delete', 0)).release();
+    await drain();
+
+    expect(await adding).toBe(true);
+    expect(await first).toBe(true);
+    expect(await second).toBe(true);
+    expect(db.rows.map(r => r.dog_id)).toEqual(['cody']);
+    expect(pending()).toBe(0);
+  });
+
   it('keeps checkout blocked from the start of the removal until its delete returns', async () => {
     seed([row('a1', 'ace', 'c1'), row('a2', 'ace', 'c2')]);
 

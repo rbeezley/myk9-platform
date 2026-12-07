@@ -460,7 +460,7 @@ describe('useNotificationMonitor', () => {
       );
     });
 
-    it('keeps a private result private: an unreleased result opens My Shows, never the class page', async () => {
+    it('keeps a non-qualified result private: a released class opens My Shows, never the result', async () => {
       vi.setSystemTime(new Date('2026-06-20T20:00:00Z'));
       mockRefetch.mockResolvedValue({
         data: {
@@ -468,11 +468,11 @@ describe('useNotificationMonitor', () => {
             classRow({
               status: 'Complete',
               is_scoring_finalized: true,
-              results_released_at: null,
+              results_released_at: '2026-06-19T16:00:00.000Z',
               trial: trial('2026-06-19'),
             }),
           ],
-          entries: [entry({ is_scored: true, result_status: 'qualified' })],
+          entries: [entry({ is_scored: true, result_status: 'nq' })],
         },
       });
       mountWithBaseline({

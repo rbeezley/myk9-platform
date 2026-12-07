@@ -29,6 +29,7 @@ import { useLiveClasses } from '../useLiveClasses';
 import { ClassDialogShell } from './ClassDialogShell';
 import { ClassStatisticsDialog } from './ClassStatisticsDialog';
 import { classTimeDisplay } from './classRequirementsFromClass';
+import { hasRulebookFixedTime } from './maxTimeRule';
 import { differingSectionTimes } from './pairedMaxTime';
 
 type Tone = 'primary' | 'class' | 'run';
@@ -132,7 +133,12 @@ const ClassOptionsBody: React.FC<HostClassOptionsProps> = ({
   }
 
   const showRequirements = !hideRequirements && !!onRequirements;
-  const showMaxTime = !hideMaxTime && !!onSetMaxTime;
+  // A rulebook-fixed time has nothing to set; Requirements already shows it (MYK9-2858). A
+  // combined A & B card hides it only when both sections are rulebook-fixed.
+  const rulebookFixed = pairLive?.length
+    ? pairLive.every(hasRulebookFixedTime)
+    : hasRulebookFixedTime(live?.[0]);
+  const showMaxTime = !hideMaxTime && !!onSetMaxTime && !rulebookFixed;
   const showStatisticsTile = !hideStatistics && !!onStatistics;
   const showStatusTile = !hideStatus && !!onStatus;
   const showSettingsTile = !hideSettings && !!onSettings;

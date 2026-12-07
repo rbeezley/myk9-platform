@@ -62,6 +62,7 @@ import { useAtShowEntryListActions } from './useAtShowEntryListActions';
 import { useAtShowEntryListUiState } from './useAtShowEntryListUiState';
 import { useAtShowEntryListHandlers } from './useAtShowEntryListHandlers';
 import { useMaxTimeGate } from './useMaxTimeGate';
+import { useRulebookFixedTime } from './slots/maxTimeRule';
 import { atShowLayoutSlots } from './slots/atShowLayoutSlots';
 import { atShowDialogSlots } from './slots/atShowDialogSlots';
 import { useAtShowDogFavoritesSynced } from './dogFavoritesSync';
@@ -402,6 +403,9 @@ export const AtShowCombinedEntryListPage: React.FC = () => {
 
   // ── Context ────────────────────────────────────────────────────────────
   const canManageClasses = hasPermission('canManageClasses');
+  const rulebookFixedTime = useRulebookFixedTime(
+    [classIdA, classIdB].filter((id): id is string => !!id)
+  );
   return (
     <>
       <main className="ringside-root">
@@ -453,7 +457,7 @@ export const AtShowCombinedEntryListPage: React.FC = () => {
             hasPermission,
             statusAccess,
             entriesIncomplete,
-            hideMaxTimeOption: !canManageClasses,
+            hideMaxTimeOption: !canManageClasses || rulebookFixedTime,
             // A combined A/B view has no single class to carry to the Settings links (the page's
             // dialog gets an empty class id), so it never offers Settings (MYK9-1627).
             hideSettingsOption: true,

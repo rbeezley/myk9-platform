@@ -9,6 +9,7 @@
  */
 import { useEffect, useState } from 'react';
 import { replicatedClassesTable } from '@/services/replication';
+import type { ReplicatedClass } from '@/services/replication/ReplicatedClassesTable';
 import { useLiveClasses } from '../useLiveClasses';
 import {
   type TimeLimitRule,
@@ -84,4 +85,20 @@ export function useMaxTimeRange(classId: string): MaxTimeRange | null {
     };
   }, [classId, ruleKey]);
   return range;
+}
+
+/**
+ * True when the rulebook fixes this class's time (UKC, ASCA Open, AKC Novice), so there is
+ * nothing for a judge to set (MYK9-2858). Reads only the rule cached on the class for its
+ * CURRENT element and level; a stale or missing rule reads as "not fixed", which keeps Set Max
+ * Time offered, and MaxTimeDialog then settles it with the full lookup.
+ */
+export function hasRulebookFixedTime(cls: ReplicatedClass | null | undefined): boolean {
+  return !!cls && isRuleCurrent(cls.timeLimitRule, cls) && !!cls.timeLimitRule.fixed;
+}
+
+/** Whether every one of these classes has a rulebook-fixed time; false while they load. */
+export function useRulebookFixedTime(classIds: string[]): boolean {
+  const classes = useLiveClasses(classIds, classIds.length > 0);
+  return !!classes && classes.length > 0 && classes.every(hasRulebookFixedTime);
 }

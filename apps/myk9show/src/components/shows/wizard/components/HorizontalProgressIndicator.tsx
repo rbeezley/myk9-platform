@@ -140,9 +140,10 @@ export const HorizontalProgressIndicator: React.FC<HorizontalProgressIndicatorPr
                     className={cn(
                       'flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 bg-background transition-colors',
                       isCompleted && 'border-primary bg-primary text-primary-foreground',
-                      isCurrent &&
-                        !isCompleted &&
-                        'border-primary text-primary ring-2 ring-primary/30',
+                      // MYK9-2861: position is visible even on a step already done, so Back
+                      // marks where she is now, not only a check on every earlier step.
+                      isCurrent && 'ring-2 ring-primary/30',
+                      isCurrent && !isCompleted && 'border-primary text-primary',
                       !isCompleted && !isCurrent && 'border-border text-muted-foreground'
                     )}
                   >
@@ -155,8 +156,8 @@ export const HorizontalProgressIndicator: React.FC<HorizontalProgressIndicatorPr
                   <span
                     className={cn(
                       'block w-full min-w-0 truncate text-center text-xs font-semibold leading-tight',
-                      isCurrent && !isCompleted && 'text-primary',
-                      isCompleted && 'text-foreground',
+                      isCurrent && 'text-primary',
+                      isCompleted && !isCurrent && 'text-foreground',
                       !isCompleted && !isCurrent && 'text-muted-foreground'
                     )}
                   >

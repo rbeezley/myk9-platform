@@ -23,6 +23,11 @@ import {
 import type { StepId } from '@/components/shows/RegistrationWorkflow/RegistrationWorkflow.types';
 import { resolveReturnFormKey } from '@/features/registration/entryExhibitorContext';
 import { selectedDogsOwner } from '@/features/registration/selectedDogsOwner';
+import {
+  pruneClassSelections,
+  pruneDeferredPairKeys,
+  pruneHandlerAssignments,
+} from './pruneDeselectedDogs';
 import { resolveRegistrationCompletionPath } from '../RegistrationWizardPage.routes';
 import { invalidateAccountTodayEntries } from '@/features/show-today/accountTodayEntriesKey';
 import { submitPaymentStep } from './submitPaymentStep';
@@ -271,6 +276,11 @@ export function createWizardHandlers(state: RegistrationWizardState) {
   // Dog selection handler
   const handleDogSelectionChange = async (selectedDogs: string[]) => {
     setRegistrationData(prev => ({ ...prev, selectedDogs }));
+    // MYK9-2860: a deselected dog takes its class picks, handlers and deferrals with it.
+    const stillSelected = new Set(selectedDogs);
+    setClassSelections(prev => pruneClassSelections(prev, stillSelected));
+    setHandlerAssignments(prev => pruneHandlerAssignments(prev, stillSelected));
+    setHandlerClashDeferred(prev => pruneDeferredPairKeys(prev, stillSelected));
   };
 
   const draftDogsAvailable = (selectedDogs: string[]) => {

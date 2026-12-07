@@ -643,15 +643,18 @@ export function useRegistrationWizardState() {
   // Validation — proceedBlockedReason is the single source of truth; the
   // returned copy renders next to the disabled Next button so the user is
   // never left guessing why the wizard won't advance.
-  const allEntryKeys = classSelections.flatMap(s =>
+  // MYK9-2860: only dogs still selected count, matching what submit files (a restored draft
+  // may still hold picks of a dog that is no longer ticked).
+  const selectedDogSet = new Set(registrationData.selectedDogs);
+  const selectedDogSelections = classSelections.filter(s => selectedDogSet.has(s.dogId));
+  const allEntryKeys = selectedDogSelections.flatMap(s =>
     s.selectedClasses.map(c => makeHandlerKey(s.dogId, c.classId))
   );
   const proceedBlocked = proceedBlockedReason({
     stepId: currentStepId,
     selectedDogsCount: registrationData.selectedDogs.length,
     ownerSelectionOk: ownerResolution.ok,
-    hasSelectedClasses:
-      classSelections.length > 0 && classSelections.some(s => s.selectedClasses.length > 0),
+    hasSelectedClasses: selectedDogSelections.some(s => s.selectedClasses.length > 0),
     entryCount: allEntryKeys.length,
     unansweredHandlerClashCount: handlerClashPending,
     unassignedHandlerCount: allEntryKeys.filter(key => !handlerAssignments[key]?.handlerName)

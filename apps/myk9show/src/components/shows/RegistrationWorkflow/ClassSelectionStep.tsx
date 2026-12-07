@@ -456,11 +456,15 @@ export const ClassSelectionStep: React.FC<ClassSelectionStepProps> = ({
     if (!useCartFlow) return;
     if (!cartReady) return;
     if (cartItems.length === 0) return;
-    const reconstructed = reconcileCartToSelections(cartItems, classSelections);
+    const reconstructed = reconcileCartToSelections(
+      cartItems,
+      classSelections,
+      new Set(selectedDogs)
+    );
     if (!reconstructed) return;
     hasReconciledFromCart.current = true;
     onSelectionChange(reconstructed);
-  }, [cartItems, classSelections, useCartFlow, cartReady, onSelectionChange]);
+  }, [cartItems, classSelections, selectedDogs, useCartFlow, cartReady, onSelectionChange]);
 
   const handleClassToggle = async (
     dogId: string,

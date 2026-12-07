@@ -313,7 +313,8 @@ export function buildDisplayLabel(
  */
 export function reconcileCartToSelections(
   cartItems: CartItemWithDetails[],
-  classSelections: ClassSelectionData[]
+  classSelections: ClassSelectionData[],
+  selectedDogIds?: ReadonlySet<string>
 ): ClassSelectionData[] | null {
   const existingPairs = new Set(
     classSelections.flatMap(s => s.selectedClasses.map(c => `${s.dogId}:${c.classId}`))
@@ -323,6 +324,8 @@ export function reconcileCartToSelections(
   const additions = new Map<string, { trialId: string; classIds: string[] }>();
   for (const item of cartItems) {
     if (!item.dog_id || !item.class_id) continue;
+    // MYK9-2860: a dog taken off Step 1 keeps its rows in the held cart; never bring them back.
+    if (selectedDogIds && !selectedDogIds.has(item.dog_id)) continue;
     if (existingPairs.has(`${item.dog_id}:${item.class_id}`)) continue;
     const trialId = item.class?.trial_id ?? '';
     const entry = additions.get(item.dog_id);
